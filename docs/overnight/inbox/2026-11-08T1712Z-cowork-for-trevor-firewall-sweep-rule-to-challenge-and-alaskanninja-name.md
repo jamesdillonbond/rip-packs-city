@@ -15,7 +15,13 @@
 - **Verify:** the Overview's "Challenged" (or "Denied") count rises on the next sweep, and `vercel.function_invocation.count` no longer spikes to 500–1,400/min.
 - **Revert:** set the action back to Log.
 
-## 2. Display name for `alaskanninja` (left out of the 11-08 backfill)
+## 2. ✅ DECIDED 2026-11-28 ~1:45 PM PT (Trevor: "Leave that profile the way that user wanted it. Figure out the rest") — Display name for `alaskanninja` (left out of the 11-08 backfill)
+
+- **alaskanninja: NO WRITE, and none to make later.** The user set `profile_bio.display_name = AlaskanNinja` themselves 3 min after signup (11-07 6:31 PM PT), and the public profile already renders **AlaskanNinja**. ⛔ Do not write `selanne8kariya9` or fill `user_profiles.display_name` from the handle. The fill trigger cannot touch it (mixed case, and a different handle).
+- **mavhill / awesemo: upgraded to MavHill / Awesemo.** Their lowercase names were a system write, not a choice: both users, both tables, the same microsecond (11-08 09:06:43.528743, the backfill). Guarded on the old lowercase value (2 + 2 rows); live profiles verified.
+- ⚠ **Residual, not changed:** `fill_display_name_from_wallet_username` treats ANY all-lowercase display name as unchosen. So a user who deliberately types their own handle in lowercase gets it re-cased on the next `wallet_usernames` write (only ever to their own handle's casing).
+
+### Original filing
 
 - ⏳ **Still open (11-08 10:20 PM PT).** Also now open, same decision class: `mavhill` and `awesemo` show all-lowercase display names while their handles are `MavHill` / `Awesemo`; the new signup trigger would upgrade them the next time their handle row is written. Say "upgrade them" and any session runs the one write.
 
