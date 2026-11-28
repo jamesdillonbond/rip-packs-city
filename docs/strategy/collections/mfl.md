@@ -1,0 +1,66 @@
+# MFL (Metaverse Football League) — collection plan (2026-11-28, PT)
+> Dated snapshot; every number is a dated sample — re-derive before quoting. Canonical plan: [roadmap-2026-10-17.md](../roadmap-2026-10-17.md); strategy read: [strategy-2026-11-22.md](../strategy-2026-11-22.md). Sibling: [ballerz.md](ballerz.md).
+
+Trevor, 2026-11-28 1:32 PM PT: "Do you think we should add MFL and Ballerz from Flow to RPC?", then "Do it all. Make sure you keep an eye on all the MFL collections", then 1:46 PM "do it all and figure out how we can go live with both collections, and how they fit into our overall strategy and UI flow".
+
+## Why MFL
+
+- **It is a real market, and bigger than first estimated.** The on-chain sample (Project doc `claude/mfl-ballerz-scoping-2026-11-28.md`) read ~$122k / 30 d for November. The full backfill since 2025-12-29 reads **$170k–$215k a month** in full months (Jan $215k, Feb $197k, Jun $181k, Jul $172k, Aug $193k): second on Flow after Top Shot, about 2× Pinnacle's ~$80k / 30 d and far above All Day ($25k), Candy MLB ($16k) and Golazos.
+- **The same rails as Top Shot.** Sales settle in DUC on Dapper's NFTStorefront v1 / v2 and OffersV2, which RPC already decodes (`attributeV1MultiSalePrices` priced 12/12 MFL v1 sales exactly).
+- **It fits the strategy as Trevor amended it on 11-22**: every collection is built out ("users won't come to halfway built features"); the lane budget holds — MFL and BALLERZ share ONE lane and add no pg_cron job.
+- **Where RPC adds something:** MFL players are one of a kind and their value comes from rating, position and age, so no edition floor exists. "What is a 78 CB worth?" has no answer on the marketplace itself; RPC's rating × position ladder of realised sales is that answer, and the wallet view values a whole squad from it.
+
+## What "item grain" means here
+
+Every MFL Player, Club and Pack is one NFT — no edition, no serial. RPC's tables, pages and FMV assume editions, so MFL (and BALLERZ) got a parallel, smaller stack rather than being forced into `editions`:
+
+| layer | what | where |
+|---|---|---|
+| collections rows | `mfl` (46701f87…), `ballerz` (8ea6e910…) | `collections`, `lib/collections.ts` (`grain: "item"`) |
+| tables | `flow_items`, `flow_item_sales`, `mfl_pack_templates`, `ballerz_templates` | `20261128220000` |
+| ingest | one lane, both collections: `/api/flow-items-indexer` (Vercel cron every 10 min, watch armed), `?mode=backfill`, `?mode=catalog` | `lib/flow-items/*` |
+| reads | `get_flow_item_overview`, `get_mfl_comp_ladder`, `mfl_position_group` | `20261128223000` |
+| pages | overview · market (sales browser) · collection (binder, live chain read) · `/mfl/item/{player|club|pack}/{id}` | `components/item-collection/*` |
+
+**Contracts watched (all of them, per Trevor):** MFLPlayer, MFLClub, MFLPack on `0x8ebcbfd516b1da27` — the only three MFL NFT types moving on Flow (30-day Withdrawn census, 2026-11-28). MFLPackTemplate (pack catalog, read by the catalog mode), MFLViews, MFLAdmin and MFLOffersResolver are not NFTs. Squads live inside MFLClub.
+
+**Traits:** MFL keeps player metadata `access(contract)`, so traits are read from the NFT in its HOLDER's collection (MetadataViews Display + Traits). The lane reads the buyer at ingest, which also snapshots the rating at the time of sale (`overall_at_sale`, `traits_source`). Historic backfill rows are traited only when the buyer still holds the NFT (~41 % of the backfill at first read); recent sales — the ones the 30-day comparables use — are traited best.
+
+## Pricing — comparable sales, shown as a RANGE (backtest 2026-11-28)
+
+Walk-forward on August 2026 MFL Player secondary sales, each priced from the 30 days before it (same rating × position group, ≥ 3 sales):
+
+| test | result | bar |
+|---|---|---|
+| single value (median) within ±25 % of the sale | **27.7 %** (n 5,915; median ratio 1.000; MdAPE 52 %) | 70 % → **fails: no point price is published** |
+| sale inside the prior middle half (p25–p75) | **55.7 %** (n 1,500 sample) | 50 % expected → calibrated |
+| sale inside p10–p90 | **78.7 %** (misses 22.9 % below / 21.4 % above) | 80 % expected → calibrated |
+| squad total: Σ comparable means ÷ realised | **0.959** (Σ medians 0.648) | ≈ 1 → used for the binder's squad estimate |
+
+So a Player shows "Similar Players sold for $p25–$p75" with "8 in 10 sold between $p10 and $p90" and its basis (count, group, 30 days); the binder sums comparable AVERAGES as a labelled squad estimate. Fewer than 3 comparable sales → "No comparable sales". Clubs, Packs and Ballerz are not priced. Confidence is never shown (Trevor 10-18). Rating × position explains the price band, not the price: age, potential and stat lines are the next levers to test before any point value.
+
+## UI flow
+
+- **Discovery:** the collection switcher, top-nav Collections menu, footer and sitemap list MFL with a BETA badge (`listedCollections()`). Home, About, Help, the login tagline and the root description do NOT name MFL: their copy promises live FMV and pack EV, which MFL does not have (`publishedCollections()` = edition grain only; pinned).
+- **Overview** → last-30-day sales by Players / Clubs / Packs (with MFL's own primary Pack sales called out), the "Player prices by rating" ladder, recent and top sales.
+- **Market** → every recorded sale, filter by type and rating range, sort by recency or price.
+- **Item page** → traits read from the holder, comparable-sales value with its basis, full sales history with Flowscan links.
+- **Binder** → its own wallet box (the shared wallet band goes to `/share`, which has no MFL rows, so it is suppressed on item-grain collections); a wallet's Players / Clubs / Packs read live from chain (1,364 items in ~2 s), Players valued by comparables.
+
+## Go-live checklist (status at writing)
+
+- [x] Data lane live, every tick ok, cadence watch armed.
+- [x] Catalog: 108 pack templates.
+- [x] Backfill 2025-12-29 → live cursor (dispatch-only workflow, 2 slices, 429 back-off).
+- [x] Pages built, rendered and screenshotted locally (desktop + 390 px), anon access, honest metadata, no data consumer fans out to item grain.
+- [x] Comparable-sales backtest read → range, not a point price (above). ⚠ Its migration (`20261129000500`, DROP + CREATE of `get_mfl_comp_ladder`) waits on Trevor's confirmation in the Supabase tool.
+- [ ] `published: true` + BETA, deployed, rendered QA on production.
+
+## Next (in order)
+
+1. **Dashboard Saved Wallets tile** for MFL (and BALLERZ) from `/api/flow-items/holdings` — today a saved wallet's MFL squad is visible only on the MFL Binder.
+2. **Concierge**: answer "what is my MFL squad worth / what does a 78 CB sell for" from the same reads; until then it should say MFL is covered on the MFL pages.
+3. **Club prices by division** and **Pack EV** — `mfl_pack_templates.slots` carries each slot's odds by rating band, which the comps ladder can price.
+4. **Traits coverage**: a holder read for sales whose buyer has since sold (latest buyer from our own rows), stamped `holder_read_later`.
+5. **History before 2025-12-29** from Dune when credits renew (2026-12-14).
+6. **MFL's own API** (first party, allowed by the data-sourcing rule) is not reachable from the cloud sandbox and a pg_net probe was refused this session; ask Trevor before using it.
