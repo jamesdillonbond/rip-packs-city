@@ -46,6 +46,10 @@ Maximises P(every target cleared). Each stat total ~ Normal(Σ projected, k_stat
 
 Backtest on the 10 completed nights of the Nov 16–29 run, whole slate, no ownership limit: **9 of 10 nights won**, stated odds averaged 0.89 vs 0.90 realised (calibrated). The real constraint is the collector's own Moments and uses.
 
+## Looking one night ahead (11-28)
+
+A run is won on nights won and a play spent tonight is gone tomorrow. On Classic nights, when the run's next night has targets and projections, `planTwoNights()` picks tonight's lineup for both nights. The candidates are tonight's 12 most likely lineups, plus the best lineup without each limited-play player of tonight's best, and without each pair of them. It keeps the one with the highest P(tonight) + P(best tomorrow with the plays it leaves). It moves off tonight's best only for at least +0.02 expected nights. The page names who is held and both expected-night figures. Pro is skipped because a Pro night's eligible Moments are known only for tonight. ~0.3 s on a 120-player slate.
+
 ## Surfaces
 
 - `/nba-top-shot/fast-break` (un-parked 11-27) → `ThresholdLineupClient` when the active run's objective is `thresholds`. **Classic / Pro tabs** (`?mode=pro`, 11-28) — each mode has its own active run (`fast_break_runs.mode`, `fetchActiveRun(db, mode)`).
