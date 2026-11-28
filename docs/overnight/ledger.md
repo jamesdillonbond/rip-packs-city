@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 2:10 PM PT — 🛠 DB (new tables) — MFL + BALLERZ item-grain schema (collections rows inactive until go-live)
+- **What:** Trevor 1:46 PM PT "do it all and figure out how we can go live with both collections". `20261128220000_audit_20261128_mfl_ballerz_item_grain_collections`: two `collections` rows (`mfl` 46701f87…, `ballerz` 8ea6e910…, both `is_active=false`), and one shared ITEM-grain schema (no edition, no serial): `flow_items`, `flow_item_sales`, `mfl_pack_templates`, `ballerz_templates`; RLS on, anon/authenticated SELECT only; `event_cursor` row `flow-items-indexer` at 172,646,057. No function. Scoping + numbers: Project doc claude/mfl-ballerz-scoping-2026-11-28.md.
+- **Revert:** the DROP/DELETE list in the migration header.
+
 ### 2026-11-28 · 1:46 PM PT — 🧰 FIX — a GraphQL "failed with 5xx/429" is also a retryable 503 (completes the 12:24 PM fix)
 - **What:** the 48 h UFC check found /api/ufc-set-progress's one error (11-26 2:30 PM PT): "username lookup failed: … Top Shot GraphQL failed with 530" answered as `internal` 500. The 12:24 PM regex only matches `HTTP 5xx`; the GraphQL clients (`lib/chains/flow/topshot.ts`, `allday.ts`, the external market adapter) throw `<source> failed with ${status}` with no HTTP token. `UPSTREAM_HTTP_RETRYABLE` (lib/api-error.ts) now matches `(http|failed with) (5xx|429)`. Tests: 3 new cases (planted defect reds exactly those 3); 2 new controls (a GraphQL 400 and "failed with 5300 rows" stay internal). Full preflight green (tsc, lint:ratchet, 3,768 related, 253 tree-walkers).
 - **Revert:** `git revert` the code commit (code only; no DB change).
