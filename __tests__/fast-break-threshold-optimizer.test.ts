@@ -1,6 +1,8 @@
 // Regular-season Fast Break (2026-27) optimizer: nightly combined-stat targets.
 import { describe, expect, it } from "vitest"
 import {
+  bvnCdf,
+  statCorrelation,
   runHasCaptain,
   buildThresholdLineup,
   lineupOutlook,
@@ -135,3 +137,39 @@ describe("usesForMoment (2026-27: higher of price band and tier)", () => {
     expect(usesForMoment(0, "RARE")).toBeNull()
   })
 })
+
+describe("correlated targets (bivariate normal)", () => {
+  // Reference by direct integration: P(X<=x, Y<=y) = ∫_{-∞}^{x} φ(u) Φ((y - r u)/√(1-r²)) du.
+  const ref = (x: number, y: number, r: number) => {
+    let s = 0
+    const lo = -9, n = 8000, du = (x - lo) / n
+    for (let i = 0; i < n; i++) {
+      const u = lo + (i + 0.5) * du
+      s += (Math.exp(-u * u / 2) / Math.sqrt(2 * Math.PI)) * normCdf((y - r * u) / Math.sqrt(1 - r * r)) * du
+    }
+    return s
+  }
+  it("matches direct integration across every branch of the algorithm", () => {
+    for (const r of [0, 0.1, 0.5, 0.67, 0.76, 0.94, 0.99, -0.3, -0.95])
+      for (const [x, y] of [[0, 0], [1, -0.5], [-1.2, 0.8], [2, 2], [0.3, 1.7]])
+        expect(Math.abs(bvnCdf(x, y, r) - ref(x, y, r))).toBeLessThan(1e-4)
+    expect(bvnCdf(0, 0, 0.5)).toBeCloseTo(0.25 + Math.asin(0.5) / (2 * Math.PI), 8)
+  })
+
+  it("gives 3PM + 3PA a higher joint chance than multiplying them, and leaves unrelated stats independent", () => {
+    expect(statCorrelation("fg3m", "fg3a")).toBeCloseTo(0.67)
+    expect(statCorrelation("blk", "tov")).toBe(0)
+    const p = (id: string) => ({
+      nbaPlayerId: id, fullName: id, teamAbbr: "POR", proj: { fg3m: 2.2, fg3a: 4.4, blk: 1, tov: 2 }, injuryStatus: null,
+      remainingUses: null, totalUses: null, highestTier: "COMMON", bestMomentId: "", bestSerial: 0, gameId: "g", opponentTeamAbbr: "",
+    })
+    const five = ["a", "b", "c", "d", "e"].map(p)
+    const both = lineupOutlook(five, null, { fg3m: 11, fg3a: 22 })
+    const product = both.targets[0].probability * both.targets[1].probability
+    expect(both.probability).toBeGreaterThan(product + 0.02)
+    expect(both.probability).toBeLessThanOrEqual(Math.min(...both.targets.map(t => t.probability)) + 1e-9)
+    const indep = lineupOutlook(five, null, { blk: 5, tov: 10 })
+    expect(indep.probability).toBeCloseTo(indep.targets[0].probability * indep.targets[1].probability, 9)
+  })
+})
+

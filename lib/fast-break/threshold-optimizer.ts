@@ -38,6 +38,28 @@ export const STAT_DISPERSION: Record<StatKey, number> = {
 /** Extra variance for the projection's own error (a projection is not the player's true mean). */
 export const PROJECTION_ERROR_INFLATION = 1.3
 
+/**
+ * Correlation between two stats' night-to-night swings for one player (each game minus that
+ * player's own average; 4,747 player-games of 10+ minutes, 2026-10-20..11-27). A lineup's total is
+ * a sum of independent players, so its correlation is the same. Targets are NOT independent:
+ * 3PM rides with 3PA (0.67) and FGM with FGA (0.76), so multiplying their chances understated
+ * nights like "10 3PM + 20 3PA". Pairs not listed are treated as independent (all measured < 0.1).
+ */
+export const STAT_CORRELATION: Record<string, number> = {
+  "fg3a|fg3m": 0.67, "fga|fgm": 0.76, "fta|ftm": 0.94,
+  "fg3a|fga": 0.66, "fg3a|fgm": 0.45, "fg3m|fga": 0.43, "fg3m|fgm": 0.58,
+  "fg3a|pts": 0.52, "fg3m|pts": 0.67, "fga|pts": 0.72, "fgm|pts": 0.93, "fta|pts": 0.43, "ftm|pts": 0.45,
+  "fga|reb": 0.3, "fgm|reb": 0.23, "pts|reb": 0.23, "ast|reb": 0.18, "ast|fga": 0.16, "ast|pts": 0.13,
+  "ast|fgm": 0.12, "ast|fg3a": 0.11, "ast|stl": 0.1, "fga|stl": 0.14, "fgm|stl": 0.14, "pts|stl": 0.13,
+  "fga|fta": 0.14, "fga|ftm": 0.14, "fgm|fta": 0.14, "fgm|ftm": 0.13, "fg3a|reb": 0.14, "fta|reb": 0.13,
+  "reb|tov": 0.12, "ftm|reb": 0.11,
+}
+
+export function statCorrelation(a: StatKey, b: StatKey): number {
+  if (a === b) return 1
+  return STAT_CORRELATION[a < b ? `${a}|${b}` : `${b}|${a}`] ?? 0
+}
+
 export const DEFAULT_CAPTAIN_MULTIPLIER = 1.5
 
 export type Targets = Partial<Record<StatKey, number>>
@@ -90,6 +112,76 @@ export function normCdf(z: number): number {
   return z >= 0 ? 0.5 * (1 + y) : 0.5 * (1 - y)
 }
 
+// Gauss–Legendre half-nodes and weights (Genz, "Numerical computation of rectangular bivariate
+// and trivariate normal and t probabilities", 2004).
+const GL: Array<{ w: number[]; x: number[] }> = [
+  { w: [0.1713244923791705, 0.3607615730481384, 0.4679139345726904],
+    x: [0.9324695142031522, 0.6612093864662647, 0.238619186083197] },
+  { w: [0.04717533638651177, 0.1069393259953183, 0.1600783285433464, 0.2031674267230659, 0.2334925365383547, 0.2491470458134029],
+    x: [0.9815606342467191, 0.904117256370475, 0.769902674194305, 0.5873179542866171, 0.3678314989981802, 0.1252334085114692] },
+  { w: [0.01761400713915212, 0.04060142980038694, 0.06267204833410906, 0.08327674157670475, 0.1019301198172404,
+        0.1181945319615184, 0.1316886384491766, 0.1420961093183821, 0.1491729864726037, 0.1527533871307259],
+    x: [0.9931285991850949, 0.9639719272779138, 0.9122344282513259, 0.8391169718222188, 0.7463319064601508,
+        0.636053680726515, 0.5108670019508271, 0.3737060887154196, 0.2277858511416451, 0.07652652113349733] },
+]
+
+/** P(X > h, Y > k) for a standard bivariate normal with correlation r (Genz's BVNU). */
+function bvnUpper(h: number, k: number, r: number): number {
+  if (r === 0) return normCdf(-h) * normCdf(-k)
+  const tp = 2 * Math.PI
+  const g = Math.abs(r) < 0.3 ? GL[0] : Math.abs(r) < 0.75 ? GL[1] : GL[2]
+  const xs = [...g.x.map(x => 1 - x), ...g.x.map(x => 1 + x)]
+  const ws = [...g.w, ...g.w]
+  let hk = h * k
+  let bvn = 0
+  if (Math.abs(r) < 0.925) {
+    const hs = (h * h + k * k) / 2
+    const asr = Math.asin(r) / 2
+    for (let i = 0; i < xs.length; i++) {
+      const sn = Math.sin(asr * xs[i])
+      bvn += ws[i] * Math.exp((sn * hk - hs) / (1 - sn * sn))
+    }
+    bvn = (bvn * asr) / tp + normCdf(-h) * normCdf(-k)
+  } else {
+    if (r < 0) { k = -k; hk = -hk }
+    if (Math.abs(r) < 1) {
+      const as = 1 - r * r
+      let a = Math.sqrt(as)
+      const bs = (h - k) * (h - k)
+      const c = (4 - hk) / 8
+      const d = (12 - hk) / 80
+      let asr = -(bs / as + hk) / 2
+      if (asr > -100) bvn = a * Math.exp(asr) * (1 - (c * (bs - as) * (1 - d * bs)) / 3 + c * d * as * as)
+      if (hk > -100) {
+        const b = Math.sqrt(bs)
+        const sp = Math.sqrt(tp) * normCdf(-b / a)
+        bvn -= Math.exp(-hk / 2) * sp * b * (1 - (c * bs * (1 - d * bs)) / 3)
+      }
+      a /= 2
+      let sum = 0
+      for (let i = 0; i < xs.length; i++) {
+        const x2 = (a * xs[i]) ** 2
+        asr = -(bs / x2 + hk) / 2
+        if (asr <= -100) continue
+        const sp2 = 1 + c * x2 * (1 + 5 * d * x2)
+        const rs = Math.sqrt(1 - x2)
+        const ep = Math.exp((-(hk / 2) * x2) / ((1 + rs) * (1 + rs))) / rs
+        sum += ws[i] * Math.exp(asr) * (sp2 - ep)
+      }
+      bvn = (a * sum - bvn) / tp
+    }
+    if (r > 0) bvn += normCdf(-Math.max(h, k))
+    else if (h >= k) bvn = -bvn
+    else bvn = (h < 0 ? normCdf(k) - normCdf(h) : normCdf(-h) - normCdf(-k)) - bvn
+  }
+  return Math.max(0, Math.min(1, bvn))
+}
+
+/** Standard bivariate normal CDF: P(X <= x, Y <= y) with correlation r. */
+export function bvnCdf(x: number, y: number, r: number): number {
+  return bvnUpper(-x, -y, r)
+}
+
 function statKeys(targets: Targets): StatKey[] {
   return (Object.keys(targets) as StatKey[]).filter(k => Number(targets[k]) > 0)
 }
@@ -101,8 +193,8 @@ export function lineupOutlook(
   targets: Targets,
   captainMultiplier = DEFAULT_CAPTAIN_MULTIPLIER,
 ): { probability: number; targets: TargetOutlook[] } {
-  let probability = 1
   const out: TargetOutlook[] = []
+  const zs: Array<{ stat: StatKey; z: number }> = []
   for (const stat of statKeys(targets)) {
     const target = Number(targets[stat])
     let mean = 0
@@ -115,11 +207,31 @@ export function lineupOutlook(
     }
     variance *= PROJECTION_ERROR_INFLATION
     // Clearing a target of T means a total >= T; the continuity correction is -0.5.
-    const pr = variance > 0 ? normCdf((mean - (target - 0.5)) / Math.sqrt(variance)) : mean >= target ? 1 : 0
-    probability *= pr
+    const z = variance > 0 ? (mean - (target - 0.5)) / Math.sqrt(variance) : mean >= target ? 40 : -40
+    const pr = normCdf(z)
+    zs.push({ stat, z })
     out.push({ stat, label: STAT_LABELS[stat], target, projected: Math.round(mean * 10) / 10, probability: pr })
   }
-  return { probability, targets: out }
+  return { probability: jointProbability(zs), targets: out }
+}
+
+/**
+ * P(every target cleared) from each target's z-score. Two targets: the exact bivariate normal with
+ * their measured correlation. More: the most correlated pair jointly, the rest independent (no
+ * 2026-27 night has had more than two targets).
+ */
+function jointProbability(zs: Array<{ stat: StatKey; z: number }>): number {
+  if (zs.length === 0) return 1
+  if (zs.length === 1) return normCdf(zs[0].z)
+  let bi = 0, bj = 1, best = -1
+  for (let i = 0; i < zs.length; i++)
+    for (let j = i + 1; j < zs.length; j++) {
+      const c = Math.abs(statCorrelation(zs[i].stat, zs[j].stat))
+      if (c > best) { best = c; bi = i; bj = j }
+    }
+  let p = bvnCdf(zs[bi].z, zs[bj].z, statCorrelation(zs[bi].stat, zs[bj].stat))
+  zs.forEach((t, i) => { if (i !== bi && i !== bj) p *= normCdf(t.z) })
+  return p
 }
 
 function combinations<T>(arr: T[], k: number): T[][] {
