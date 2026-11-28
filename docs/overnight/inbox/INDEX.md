@@ -39,7 +39,7 @@ failure it documents.
 
 - [✅ FIXED 11-28 ~7:44 AM PT (Claude Code cloud): `20261128154406` — a box-score 404 is not_found, not a run error; verified 8:21 AM PT — nba-espn-projections (new Fast Break box-score lane, shipped 11-27 ~9:45 PM PT) failed a whole run on ONE ESPN gamesummary HTTP 404 — box-score drain should skip the 404'd game and finish ok; 1/24 runs in 14h, self-recovered, no data lost — rpc-daytime-monitor, LOW](2026-11-28T0713Z-rpc-daytime-monitor-nba-espn-projections-boxscore-404-fails-run.md)
 
-- [Top Shot sold-floor republish uptick — clear absorbed 12→147 rows/tick over ~45 min; trust metric grazed 51 (breach_at 50) then fell to 47 (ok); re-measure writer vs sales-burst vs cadence — rpc-daytime-monitor, LOW](2026-11-28T1912Z-rpc-daytime-monitor-topshot-sold-floor-republish-uptick.md)
+- [✅ DISPOSITIONED 11-28 (Claude Code cloud): sales bursts (09:04 AM 66 on the old schedule), not a republishing writer — Top Shot sold-floor republish uptick — clear absorbed 12→147 rows/tick over ~45 min; trust metric grazed 51 (breach_at 50) then fell to 47 (ok); re-measure writer vs sales-burst vs cadence — rpc-daytime-monitor, LOW](2026-11-28T1912Z-rpc-daytime-monitor-topshot-sold-floor-republish-uptick.md)
 
 ## 2026-11-27 — 4 filings
 - [✅ DISPOSITIONED 11-27 ~2:31 PM PT (Claude Code cloud): SESSION PROBE, no caller; aged out — pg_net_http_401 — 2 HTTP 401 on flowscan /flow/v1/transaction, not attributable to the three Atlas lanes; nil blast radius (all Flow freshness current, stalled/pg_cron clean); night pass: attribute (edge-fn gate vs self-probe) — rpc-daytime-monitor, LOW](2026-11-27T2213Z-rpc-daytime-monitor-pgnet-401-flowscan-transaction.md)
