@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 11:22 AM PT — 📝 DOCS — the Candy force resync's real job: new holdings arrive with a NULL price
+- The one drifted Candy wallet row at 11:10 AM PT was a holding created 11:04 AM PT with NULL `fmv_usd` (edition priced 10:28). The NULL-fill path limits to the first N NULL rows before matching, and ~1.29M unpriced Candy NULL rows crowd out the fillable ones, so the force resync fills them. `docs/reference/database.md` note corrected to this mechanism; force job stays.
+- **Revert:** docs only.
+
 ### 2026-11-28 · 11:20 AM PT — 📝 DOCS — #141's original miss is closed; the Candy force resync now covers another writer (keep it)
 - Measured: for Candy, 3,127 of 3,128 priced editions have `rwfc_applied` equal to their latest snapshot, so job 303 keeps up (its confidence-only miss was fixed by #248, 11-14). The force job's 5–28 rows/run are wallet rows another writer set to a stale non-null price after 303 applied the edition. Recorded in `docs/reference/database.md` with the next step (log what the force pass changes, name the writer) and a do-not-retire note.
 - **Revert:** docs only.
