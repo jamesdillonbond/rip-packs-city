@@ -13,6 +13,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 10:31 AM PT — 🗄 APPLIED `20261128183106` — pg_cron 825 (ts-sold-floor-clear) every 10 min on :x0
+- **What:** `cron.alter_job(825)` `4,10,14,24,30,34,44,50,54` → `0,10,20,30,40,50`; cadence-watchlist note updated. Function untouched. Still all even minutes (the 11-26 deadlock fix holds); max gap still 10 min; 9 → 6 ticks/h.
+- **Why:** the #1 query by disk reads (24 h to 8:05 AM PT: 216 calls × 33 s / 38,523 blocks). The 11-26 move put six ticks on `:x4`, where the `4-59/5` lanes 625 and 619 start: those ticks went p50 15.5 → 32.1 s, while the never-moved `:10/:30/:50` control went 12.6 → 14.7 s. Expected ~237 → ~90 s/h of DB time. Cost: average wait for a sold floor ~3.3 → ~5 min (max unchanged); verify capacity 54 → 36/h (eligible queue 0). Lesson appended to `cron-and-schedulers.md` under the 11-26 entry.
+- **Verify:** the next ticks' `extra.duration_ms` should sit near the 13–19 s the `:10/:30/:50` ticks show.
+- **Revert:** `SELECT cron.alter_job(825, schedule := '4,10,14,24,30,34,44,50,54 * * * *');` + restore the note (migration header).
+
 ### 2026-11-28 · 10:13 AM PT — 📝 DOCS — `20261128170903` verified on production calls
 - The production picker call (PostgREST, pg_stat_statements queryid 696026922022888777 — my manual tests use a different queryid) diffed across the 10:08 AM PT `lock-check-batch` run alone: **2 calls, 18.0 s and 24,516 blocks read per call**, vs **32–34 s and 33,600–39,000** per call before the change (24 h to 8:05 AM PT, and the 8:08–9:08 AM runs). Matches the session-copy prediction (Pinnacle ~0.6 s + Top Shot ~33 s ≈ 17 s average). Whole run 42.7 s with 8 wallet groups, vs 54.2 s for the comparable 8-group run at 8:08 AM PT.
 - **Revert:** docs only (the change's revert is in its own entry).
