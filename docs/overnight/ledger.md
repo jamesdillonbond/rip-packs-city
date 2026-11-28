@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 1:30 PM PT — 🧰 FIX — an all-stale profile row shows "—" and its stale value, not "$0.00"
+- **What:** found by the mobile sweep (218-path stratified sitemap sample, 390 px: 0 errors, 0 non-200s, 0 overflow) on `/profile/wizwit`. UFC Strike read "8 · $0.00 + $4.04 no recent sales": every priced moment was stale, so the live part was a sum over no live price. The saved-wallet rows were worse: a bare `$0.00` with no stale caption at all. Now both show "—" (the share card's `shareCollectionFmvLabel` rule), and saved-wallet rows disclose "+ $X no recent sales" like the breakdown card. The existing all-stale test asserted `$0.00` under a title that promised only "still shows the FMV column"; it now asserts the absence. Planted defect reds 3; the negative-total formatter test is untouched. Preflight 0 failed. UFC's `market_closed_at` NULL is correct (reopened 11-26, `20261126174033`). Other sweep flags were read in place and are legit: Pinnacle Genesis 1-of-1 art is unpublished upstream, All Day Genesis Ultimate 228/234 have no CDN media, the UFC IPFS 429s were transient, and the `$0` hits are copy.
+- **Revert:** `git revert` this commit (code only).
+
 ### 2026-11-28 · 1:20 PM PT — 📝 DOCS — UFC Aptos reopen verified at 48 h (all six checks held; no change)
 
 - **Lanes:** since 11-26 11:45 AM PT — sales-ingest 5/5 ok (last 11-28 1:15 PM), wallet-link 5/5 (1:15 PM), identity-link 5/5 (1:15 PM), holdings 4/4 (1:24 AM), listings 4/4 (1:29 AM). Watchlist: listings (hand-armed 11-26) + holdings, sales-ingest, wallet-link auto-armed by `arm_unwatched_pipelines()` 11-28 2:19 AM PT (info); identity-link not yet armed. `detect_stalled_pipelines()` 0 rows total, 0 ufc-aptos.
