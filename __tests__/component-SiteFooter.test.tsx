@@ -20,7 +20,7 @@ import { readFileSync } from "node:fs"
 
 import SiteFooter from "@/components/SiteFooter"
 import { CANDY_MLB_PUBLIC, PANINI_PUBLIC } from "@/lib/launch-flags"
-import { publishedCollections, publishedChainsBadge } from "@/lib/collections"
+import { listedCollections, publishedChainsBadge } from "@/lib/collections"
 import { stripComments } from "../scripts/lib/strip-comments.mjs"
 
 afterEach(cleanup)
@@ -89,7 +89,7 @@ describe("SiteFooter — collection links come from the registry", () => {
   it("links every published collection's overview, and no unpublished one", () => {
     const { container } = render(<SiteFooter />)
     const h = hrefs(container)
-    const published = publishedCollections()
+    const published = listedCollections()
     expect(published.length).toBeGreaterThan(0)
     for (const c of published) {
       expect(h, `footer must link /${c.id}/overview`).toContain(`/${c.id}/overview`)

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { publishedCollections, type CollectionPage } from "@/lib/collections";
+import { type CollectionPage, listedCollections } from "@/lib/collections";
 import { accentText } from "@/lib/accent-text";
 
 interface CollectionSwitcherProps {
@@ -34,7 +34,7 @@ function derivePageType(pathname: string | null): CollectionPage {
 }
 
 export default function CollectionSwitcher({ activeCollectionId }: CollectionSwitcherProps) {
-  const collections = publishedCollections();
+  const collections = listedCollections();
   const pathname = usePathname();
   const pageType = derivePageType(pathname);
 

@@ -69,7 +69,7 @@
 import type { MetadataRoute } from 'next'
 import { paniniSubjectIsPlayer } from '@/lib/panini/subjects'
 import { createClient } from '@supabase/supabase-js'
-import { publishedCollections } from '@/lib/collections'
+import { listedCollections } from '@/lib/collections'
 import { getCollectionByDbSlug, getCollectionByUuid } from '@/lib/collection-slug'
 import { slugifyName, slugifyPlayerName } from '@/lib/entity-labels'
 import { isTeamMoment, pinnacleFranchiseName } from '@/lib/entity-href'
@@ -1333,7 +1333,7 @@ async function buildSitemapSegmentUncapped(id: number): Promise<MetadataRoute.Si
   // not ship a tab never gets a URL for it) intersected with PUBLIC_TAB_PAGES.
   // See the corrected header note for why that intersection IS the indexability
   // test and not a convenience.
-  const featurePages: MetadataRoute.Sitemap = publishedCollections().flatMap((col) => [
+  const featurePages: MetadataRoute.Sitemap = listedCollections().flatMap((col) => [
     {
       url: `${BASE_URL}/${col.id}/overview`,
       changeFrequency: 'daily' as const,

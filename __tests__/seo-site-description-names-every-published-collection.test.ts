@@ -8,7 +8,9 @@ import { publishedCollectionsPhrase, organizationJsonLd, rootMetadata, collectio
 // site's own description of itself, and the whole catalogue was called Flow.
 // Both now derive from the registry; this pins the property, not the spelling.
 
-const published = COLLECTIONS.filter((c) => c.published)
+// Edition-grain: the site description is an FMV / pack-EV claim; MFL and BALLERZ (item grain,
+// 2026-11-28) have neither, so they are deliberately not named in it (pinned below).
+const published = COLLECTIONS.filter((c) => c.published && c.grain !== "item")
 
 describe("site-wide description derives from the published registry", () => {
   it("names every published collection, in the phrase, the root description and the root JSON-LD", () => {

@@ -575,7 +575,24 @@ export const COLLECTIONS: Collection[] = [
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
+/**
+ * Published EDITION-grain collections — what every data consumer (wallet fan-outs, FMV,
+ * dashboards, trophies, sniper, concierge coverage, marketing copy that says "priced at
+ * live FMV") iterates. ⚠ ITEM-grain collections (MFL, BALLERZ: `grain: "item"`) are left
+ * out BY DEFAULT: they have no editions, wallet_moments_cache rows or FMV, so a consumer
+ * fanning out over them would manufacture a "0 moments" tile. Navigation opts in with
+ * listedCollections(). 2026-11-28.
+ */
 export function publishedCollections(): Collection[] {
+  return COLLECTIONS.filter(c => c.published && c.grain !== "item")
+}
+
+/**
+ * Every published collection a visitor can navigate to, item grain included: the
+ * collection switcher, top-nav menu, footer and sitemap. Use publishedCollections() for
+ * anything that reads collection data.
+ */
+export function listedCollections(): Collection[] {
   return COLLECTIONS.filter(c => c.published)
 }
 

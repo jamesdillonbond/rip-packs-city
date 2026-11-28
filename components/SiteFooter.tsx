@@ -1,7 +1,7 @@
 import Link from "next/link";
 import RpcLogo from "@/components/RpcLogo";
 import ThemeToggle from "@/components/ThemeToggle";
-import { publishedCollections, publishedChainsBadge } from "@/lib/collections";
+import { publishedChainsBadge, listedCollections } from "@/lib/collections";
 import { CANDY_MLB_PUBLIC, PANINI_PUBLIC } from "@/lib/launch-flags";
 import { IA_GROUPS, resolveHref, visibleItems, DEFAULT_COLLECTION } from "@/lib/ia";
 
@@ -48,7 +48,7 @@ const FOOTER_LINK_STYLE: React.CSSProperties = {
 export default function SiteFooter() {
   // Public per-collection front doors — derived from the registry so a newly
   // published collection appears automatically.
-  const collectionLinks = publishedCollections().map((c) => ({
+  const collectionLinks = listedCollections().map((c) => ({
     href: `/${c.id}/overview`,
     label: c.label,
   }));

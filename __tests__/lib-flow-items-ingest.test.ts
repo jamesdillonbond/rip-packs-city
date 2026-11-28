@@ -126,3 +126,16 @@ describe("compValueFor (MFL comparable-sales value)", () => {
     expect(positionGroup(["XX"])).toBeNull()
   })
 })
+
+import { COLLECTIONS, listedCollections, publishedCollections } from "@/lib/collections"
+
+describe("publishedCollections vs listedCollections (item grain, 2026-11-28)", () => {
+  it("data consumers never receive an item-grain collection; navigation lists it when published", () => {
+    const items = COLLECTIONS.filter((c) => c.grain === "item")
+    expect(items.map((c) => c.id).sort()).toEqual(["ballerz", "mfl"])
+    for (const c of publishedCollections()) expect(c.grain).not.toBe("item")
+    for (const c of items.filter((x) => x.published)) expect(listedCollections()).toContain(c)
+    // Every edition-grain published collection is in both.
+    for (const c of publishedCollections()) expect(listedCollections()).toContain(c)
+  })
+})

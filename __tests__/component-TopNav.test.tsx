@@ -40,7 +40,7 @@ vi.mock("@/lib/auth/supabase-client", () => ({
 
 import TopNav from "@/components/TopNav"
 import { isPublicPath } from "@/proxy"
-import { publishedCollections } from "@/lib/collections"
+import { listedCollections } from "@/lib/collections"
 import { IA_GROUPS, visibleItems, resolveHref, DEFAULT_COLLECTION } from "@/lib/ia"
 
 const labels = (container: HTMLElement) =>
@@ -77,7 +77,8 @@ describe("TopNav — groups, by audience", () => {
     for (const l of ["Alerts", "My teams", "Trade room", "My pack history", "Dashboard"]) expect(ls).toContain(l)
   })
 
-  it("no collection is a top-level destination: the seven collections are ONE switcher chip with a menu", async () => {
+  // 2026-11-28: nine — MFL and BALLERZ (item grain) joined the menu via listedCollections().
+  it("no collection is a top-level destination: the listed collections are ONE switcher chip with a menu", async () => {
     const { container } = render(<TopNav />)
     await waitFor(() => {})
     const chip = container.querySelector('[data-tour-anchor="collection-switcher"]')!
@@ -85,7 +86,7 @@ describe("TopNav — groups, by audience", () => {
     expect(chip.getAttribute("href")).toBe("/nba-top-shot/overview")
     const menu = container.querySelector('[data-ia-menu="collections"]')!
     const items = Array.from(menu.querySelectorAll("a")).map((a) => a.getAttribute("href"))
-    expect(items).toEqual(publishedCollections().map((c) => `/${c.id}/overview`))
+    expect(items).toEqual(listedCollections().map((c) => `/${c.id}/overview`))
     expect(groupLabels(container)).not.toContain("Top Shot")
   })
 

@@ -11,7 +11,9 @@ import { rootMetadata, ROOT_DESCRIPTION_MAX, ROOT_OG_CONTENT, ROOT_OG_IMAGE } fr
 
 describe("root description fits an unfurl", () => {
   const description = rootMetadata.description as string
-  const published = COLLECTIONS.filter((c) => c.published)
+  // Edition-grain only: the description is an FMV / pack-EV claim, and item-grain collections
+  // (MFL, BALLERZ, 2026-11-28) have neither — naming them there would be the false claim.
+  const published = COLLECTIONS.filter((c) => c.published && c.grain !== "item")
 
   it("stays within the unfurl limit", () => {
     expect(description.length).toBeGreaterThan(40)
@@ -22,6 +24,8 @@ describe("root description fits an unfurl", () => {
     // Count inspected, so an empty registry walk cannot pass vacuously.
     expect(published.length).toBeGreaterThan(0)
     for (const c of published) expect(description).toContain(c.label)
+    // …and never an item-grain collection: it has no FMV or pack EV to claim.
+    for (const c of COLLECTIONS.filter((x) => x.grain === "item")) expect(description).not.toContain(c.label)
   })
 
   it("is the same sentence in the meta, OG and Twitter blocks", () => {

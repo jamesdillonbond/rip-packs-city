@@ -38,7 +38,8 @@ const CHAIN_NAMES: Record<string, string> = { flow: 'Flow', solana: 'Solana' }
  */
 export function publishedCollectionsPhrase(): string {
   const groups: Array<{ chain: string | null; labels: string[] }> = []
-  for (const c of COLLECTIONS.filter((x) => x.published)) {
+  // Edition-grain only: this phrase sits under FMV / pack-EV claims MFL and BALLERZ do not have.
+  for (const c of COLLECTIONS.filter((x) => x.published && x.grain !== "item")) {
     const chain = c.dbChain && CHAIN_NAMES[c.dbChain] ? CHAIN_NAMES[c.dbChain] : null
     const g = groups.find((x) => x.chain === chain && chain !== null)
     if (g) g.labels.push(c.label)
@@ -61,7 +62,7 @@ export function publishedCollectionsPhrase(): string {
 // __tests__/seo-root-description-fits-an-unfurl.test.ts fails if that pushes it
 // past the limit, which is the moment to shorten the lead-in, not drop a name.
 export const ROOT_DESCRIPTION_MAX = 155
-const ROOT_DESCRIPTION = `Live FMV, deals, pack EV and wallet analytics for ${listPhrase(COLLECTIONS.filter((c) => c.published).map((c) => c.label))}.`
+const ROOT_DESCRIPTION = `Live FMV, deals, pack EV and wallet analytics for ${listPhrase(COLLECTIONS.filter((c) => c.published && c.grain !== "item").map((c) => c.label))}.`
 
 function listPhrase(items: string[]): string {
   return items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : (items[0] ?? '')
@@ -378,6 +379,32 @@ export const PUBLIC_TAB_PAGES: string[] = Object.keys(PAGE_META)
 const PINNACLE_ID = 'disney-pinnacle'
 const PANINI_ID = 'panini-blockchain'
 const PAGE_META_OVERRIDES: Record<string, PageMeta> = {
+  // 2026-11-28: MFL + BALLERZ are ITEM grain — no editions, FMV, asks or moments, so the
+  // generic tab templates ("Edition-level market intelligence… FMV, ask/offer depth") were false.
+  'overview:mfl': {
+    title: 'MFL Sales & Player Prices',
+    description: 'Every MFL Player, Club and Pack sale on Flow, the last 30 days at a glance, and what Players sell for by rating and position.',
+  },
+  'market:mfl': {
+    title: 'MFL Sales — Players, Clubs & Packs',
+    description: 'Search every recorded MFL sale on Flow by type and Player rating: price, listing or offer, and when.',
+  },
+  'collection:mfl': {
+    title: 'MFL Wallet — Your Players, Clubs & Packs',
+    description: 'See any Flow wallet\'s MFL Players, Clubs and Packs, read straight from the chain, with Players valued by comparable sales.',
+  },
+  'overview:ballerz': {
+    title: 'BALLERZ — Catalog & Sales',
+    description: 'Every BALLERZ ever minted on Flow with team, look and ratings, plus every on-chain sale.',
+  },
+  'market:ballerz': {
+    title: 'BALLERZ Catalog — Browse Every Baller',
+    description: 'Browse every minted Baller by team and sort by shooting, playmaking, defense or dunks.',
+  },
+  'collection:ballerz': {
+    title: 'BALLERZ Wallet — Your Ballerz',
+    description: 'See the Ballerz any Flow wallet holds, read straight from the chain.',
+  },
   [`overview:${PINNACLE_ID}`]: {
     title: '{label} Value — Pin FMV, Floor Prices & Market Pulse',
     description:
@@ -746,6 +773,17 @@ function ownMeta<T>(map: Record<string, T>, key: string): T | undefined {
 
 // Per-collection layout metadata (used by [collection]/layout.tsx).
 const COLLECTION_LAYOUT_META: Record<string, PageMeta> = {
+  // 2026-11-28: item-grain collections — no FMV / pack EV / sniper claims (they have none).
+  'mfl': {
+    title: 'MFL Sales, Player Prices and Wallets — Rip Packs City',
+    description:
+      'Every MFL (Metaverse Football League) Player, Club and Pack sale on Flow, Player prices from comparable sales by rating and position, and wallet views.',
+  },
+  'ballerz': {
+    title: 'BALLERZ Catalog, Sales and Wallets — Rip Packs City',
+    description:
+      'Every BALLERZ ever minted on Flow with team, traits and ratings, every on-chain sale, and wallet views.',
+  },
   'nba-top-shot': {
     title: 'NBA Top Shot Analytics — Rip Packs City',
     description:

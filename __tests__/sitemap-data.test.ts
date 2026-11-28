@@ -1,5 +1,5 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest"
-import { publishedCollections } from "@/lib/collections"
+import { listedCollections } from "@/lib/collections"
 import { SitemapReadIncomplete, assertUsableTiebreak } from "@/lib/sitemap-data"
 
 // lib/sitemap-data.ts::buildSitemapSegment enumerates every anon-indexable URL
@@ -330,7 +330,7 @@ describe("segment 0 — static + insights + overviews + series + profiles", () =
     expect(s.find((x) => x.url === `${BASE}/insights/squeeze`)?.priority).toBe(0.8)
     // One overview per published collection, all at 0.9.
     const overviews = s.filter((x) => x.url.endsWith("/overview"))
-    expect(overviews).toHaveLength(publishedCollections().length)
+    expect(overviews).toHaveLength(listedCollections().length)
     expect(overviews.every((x) => x.priority === 0.9)).toBe(true)
     expect(s.some((x) => x.url === `${BASE}/nba-top-shot/overview`)).toBe(true)
   })

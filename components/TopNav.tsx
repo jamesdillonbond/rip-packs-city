@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { getSupabaseBrowser } from "@/lib/auth/supabase-client"
-import { getCollection, publishedCollections } from "@/lib/collections"
+import { getCollection, listedCollections } from "@/lib/collections"
 import { groupForPath, resolveHref, visibleGroups, visibleItems, DEFAULT_COLLECTION } from "@/lib/ia"
 import { accentText } from "@/lib/accent-text"
 import { readRecordedLastCollection, setLastCollection, subscribeLastCollection } from "@/lib/active-collection"
@@ -107,7 +107,7 @@ export default function TopNav() {
         </Link>
         <div className="rpc-topnav-menu" role="group" aria-label="Collections" data-ia-menu="collections">
           <span className="rpc-topnav-job">Collections</span>
-          {publishedCollections().map((c) => (
+          {listedCollections().map((c) => (
             <Link key={c.id} href={`/${c.id}/overview`} data-ia-item prefetch={false} aria-current={c.id === current.id ? "true" : undefined}
               style={c.id === current.id ? { color: accentText(c.accent) } : undefined}>
               {c.icon} {c.shortLabel}
