@@ -34,6 +34,12 @@ interface TonightResponse {
   eligibleCount: number
   onSlateCount: number
   lineup: TonightLineup | null
+  lookahead?: {
+    date: string; objective: string | null; tonightProbability: number; tomorrowProbability: number
+    expectedNights: number; greedyExpectedNights: number
+    held: Array<{ nbaPlayerId: string; fullName: string }>
+  } | null
+  lookaheadFailed?: boolean
   runRecord?: { won: number; lost: number; missed: number; toPlay: number } | null
   runRecordFailed?: boolean
   runRecordPartial?: boolean
@@ -153,6 +159,11 @@ function PlayerRow({ p, captain, keys }: { p: ThresholdPlayer; captain: boolean;
       </div>
     </div>
   )
+}
+
+function weekday(isoDate: string): string {
+  const d = new Date(`${isoDate}T12:00:00Z`)
+  return Number.isNaN(d.getTime()) ? isoDate : d.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })
 }
 
 export default function ThresholdLineupClient({ walletAddr, runId, gameDate, mode = "classic" }: Props) {
@@ -295,6 +306,24 @@ export default function ThresholdLineupClient({ walletAddr, runId, gameDate, mod
           </>
         )}
       </div>
+
+      {data.dataStatus === "ok" && data.lookahead && (
+        <div style={{ ...CARD, padding: 16 }}>
+          <div style={LABEL}>Next night · {weekday(data.lookahead.date)}{data.lookahead.objective ? ` · ${data.lookahead.objective}` : ""}</div>
+          <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-secondary)", lineHeight: 1.6, marginTop: 6 }}>
+            {data.lookahead.held.length > 0 ? (
+              <>
+                Holding {data.lookahead.held.map(h => h.fullName).join(" and ")} for {weekday(data.lookahead.date)}:{" "}
+                {pct(data.lookahead.tomorrowProbability)} chance then with the plays left. Across both nights that is{" "}
+                {data.lookahead.expectedNights.toFixed(2)} nights won on average, against {data.lookahead.greedyExpectedNights.toFixed(2)} if
+                they played tonight.
+              </>
+            ) : (
+              <>{pct(data.lookahead.tomorrowProbability)} chance on {weekday(data.lookahead.date)} with the plays this lineup leaves.</>
+            )}
+          </div>
+        </div>
+      )}
 
       {data.dataStatus === "ok" && data.slateBest && data.slateBest.missing.length > 0 && (
         <div style={CARD}>

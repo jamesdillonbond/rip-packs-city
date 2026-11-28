@@ -281,16 +281,17 @@ export type BuildOptions = {
   tolerance?: number
 }
 
-export function buildThresholdLineup(
+type Candidate = { combo: ThresholdPlayer[]; captain: string | null; p: number; cost: number; key: string }
+
+function rankCandidates(
   players: ThresholdPlayer[],
   targets: Targets,
-  opts: BuildOptions = {},
-): ThresholdLineup | null {
+  opts: BuildOptions,
+): { pool: ThresholdPlayer[]; cands: Candidate[]; best: number } | null {
   const lineupSize = opts.lineupSize ?? 5
   const hasCaptain = opts.hasCaptain ?? false
   const mult = opts.captainMultiplier ?? DEFAULT_CAPTAIN_MULTIPLIER
   const poolSize = opts.poolSize ?? 20
-  const tolerance = opts.tolerance ?? 0.01
   if (statKeys(targets).length === 0) return null
 
   const available = players.filter(isAvailable)
@@ -300,8 +301,7 @@ export function buildThresholdLineup(
     .sort((a, b) => coverageScore(b, targets) - coverageScore(a, targets) || a.fullName.localeCompare(b.fullName))
     .slice(0, Math.max(poolSize, lineupSize))
 
-  type Cand = { combo: ThresholdPlayer[]; captain: string | null; p: number; cost: number; key: string }
-  const cands: Cand[] = []
+  const cands: Candidate[] = []
   let best = 0
   for (const combo of combinations(pool, lineupSize)) {
     const captains: (string | null)[] = hasCaptain ? combo.map(c => c.nbaPlayerId) : [null]
@@ -321,23 +321,117 @@ export function buildThresholdLineup(
     })
   }
   if (!cands.length) return null
+  return { pool, cands, best }
+}
 
-  // Deterministic: within `tolerance` of the best odds, fewest scarce plays, then higher
-  // odds, then name order — the same inputs always give the same lineup.
-  const chosen = cands
-    .filter(c => c.p >= best - tolerance)
-    .sort((a, b) => a.cost - b.cost || b.p - a.p || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))[0]
-
-  const inLineup = new Set(chosen.combo.map(c => c.nbaPlayerId))
+function toLineup(c: Candidate, pool: ThresholdPlayer[], targets: Targets, mult: number): ThresholdLineup {
+  const inLineup = new Set(c.combo.map(x => x.nbaPlayerId))
   const bench = pool.find(p => !inLineup.has(p.nbaPlayerId)) ?? null
-  const outlook = lineupOutlook(chosen.combo, chosen.captain, targets, mult)
+  const outlook = lineupOutlook(c.combo, c.captain, targets, mult)
   return {
-    players: chosen.combo,
-    captainNbaPlayerId: chosen.captain,
+    players: c.combo,
+    captainNbaPlayerId: c.captain,
     bench,
     winProbability: outlook.probability,
     targets: outlook.targets,
-    serialSum: chosen.combo.reduce((a, c) => a + (c.bestSerial || 0), 0),
+    serialSum: c.combo.reduce((a, x) => a + (x.bestSerial || 0), 0),
+  }
+}
+
+export function buildThresholdLineup(
+  players: ThresholdPlayer[],
+  targets: Targets,
+  opts: BuildOptions = {},
+): ThresholdLineup | null {
+  const ranked = rankCandidates(players, targets, opts)
+  if (!ranked) return null
+  const tolerance = opts.tolerance ?? 0.01
+  // Deterministic: within `tolerance` of the best odds, fewest scarce plays, then higher
+  // odds, then name order — the same inputs always give the same lineup.
+  const chosen = ranked.cands
+    .filter(c => c.p >= ranked.best - tolerance)
+    .sort((a, b) => a.cost - b.cost || b.p - a.p || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))[0]
+  return toLineup(chosen, ranked.pool, targets, opts.captainMultiplier ?? DEFAULT_CAPTAIN_MULTIPLIER)
+}
+
+export type TwoNightPlan = {
+  tonight: ThresholdLineup
+  /** Best chance tomorrow with the plays this plan leaves. */
+  tomorrowProbability: number
+  /** Expected nights won over the two (tonight + tomorrow) for this plan… */
+  expectedNights: number
+  /** …and for simply playing tonight's best lineup. */
+  greedyExpectedNights: number
+  /** Tonight's-best players this plan holds back for tomorrow (empty when it is the same lineup). */
+  heldForTomorrow: ThresholdPlayer[]
+}
+
+/**
+ * Tonight's lineup chosen for the two nights together. A run is won on nights won, and a play
+ * spent tonight is gone tomorrow, so the best tonight can cost more tomorrow than it gains. Among
+ * tonight's `candidates` most likely lineups, pick the one maximising P(tonight) + P(best tomorrow
+ * with what it leaves). `tomorrowPlayers` carry the same remainingUses as tonight (one Moment's
+ * plays are shared across the run); playing someone tonight takes one off.
+ * Keeps tonight's best unless the plan gains at least `minGain` expected nights.
+ */
+export function planTwoNights(
+  tonightPlayers: ThresholdPlayer[],
+  tonightTargets: Targets,
+  tomorrowPlayers: ThresholdPlayer[],
+  tomorrowTargets: Targets,
+  opts: BuildOptions & { candidates?: number; minGain?: number } = {},
+): TwoNightPlan | null {
+  const greedy = buildThresholdLineup(tonightPlayers, tonightTargets, opts)
+  if (!greedy) return null
+  const ranked = rankCandidates(tonightPlayers, tonightTargets, opts)
+  if (!ranked) return null
+  const mult = opts.captainMultiplier ?? DEFAULT_CAPTAIN_MULTIPLIER
+  const k = opts.candidates ?? 12
+  const minGain = opts.minGain ?? 0.02
+
+  const tomorrowAfter = (spent: ThresholdPlayer[]) => {
+    const used = new Set(spent.map(p => p.nbaPlayerId))
+    const left = tomorrowPlayers.map(p =>
+      used.has(p.nbaPlayerId) && p.remainingUses != null ? { ...p, remainingUses: Math.max(0, p.remainingUses - 1) } : p,
+    )
+    return buildThresholdLineup(left, tomorrowTargets, { ...opts, tolerance: 0 })?.winProbability ?? 0
+  }
+
+  const greedyTomorrow = tomorrowAfter(greedy.players)
+  const greedyTotal = greedy.winProbability + greedyTomorrow
+  let bestPlan = { lineup: greedy, tomorrow: greedyTomorrow, total: greedyTotal }
+  // Candidates: tonight's most likely lineups, plus the best lineup WITHOUT each limited-play
+  // player of tonight's best (and each pair of them). The top-k alone is not enough: a dominant
+  // player fills every one of tonight's top lineups, so "hold him" would never be considered.
+  const candidates: ThresholdLineup[] = ranked.cands
+    .slice()
+    .sort((a, b) => b.p - a.p || (a.key < b.key ? -1 : 1))
+    .slice(0, k)
+    .map(c => toLineup(c, ranked.pool, tonightTargets, mult))
+  const scarce = greedy.players.filter(p => p.remainingUses != null)
+  const holds: string[][] = []
+  scarce.forEach((x, i) => {
+    holds.push([x.nbaPlayerId])
+    scarce.slice(i + 1).forEach(y => holds.push([x.nbaPlayerId, y.nbaPlayerId]))
+  })
+  for (const hold of holds) {
+    const without = tonightPlayers.filter(p => !hold.includes(p.nbaPlayerId))
+    const alt = buildThresholdLineup(without, tonightTargets, { ...opts, tolerance: 0 })
+    if (alt) candidates.push(alt)
+  }
+  for (const lineup of candidates) {
+    const tomorrow = tomorrowAfter(lineup.players)
+    const total = lineup.winProbability + tomorrow
+    if (total > bestPlan.total + 1e-9) bestPlan = { lineup, tomorrow, total }
+  }
+  if (bestPlan.total < greedyTotal + minGain) bestPlan = { lineup: greedy, tomorrow: greedyTomorrow, total: greedyTotal }
+  const chosenIds = new Set(bestPlan.lineup.players.map(p => p.nbaPlayerId))
+  return {
+    tonight: bestPlan.lineup,
+    tomorrowProbability: bestPlan.tomorrow,
+    expectedNights: bestPlan.total,
+    greedyExpectedNights: greedyTotal,
+    heldForTomorrow: greedy.players.filter(p => !chosenIds.has(p.nbaPlayerId)),
   }
 }
 

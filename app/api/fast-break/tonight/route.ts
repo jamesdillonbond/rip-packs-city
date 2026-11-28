@@ -26,6 +26,7 @@ import {
   coverageScore,
   isAvailable,
   lineupOutlook,
+  planTwoNights,
   runHasCaptain,
   type StatKey,
   type Targets,
@@ -230,9 +231,82 @@ export async function POST(req: NextRequest) {
     }
 
     const lineupSize = Number(run.lineup_size) || 5
-    const lineup = dataStatus === "ok"
+    let lineup = dataStatus === "ok"
       ? buildThresholdLineup(onSlate, targets, { lineupSize, hasCaptain: runHasCaptain(run) })
       : null
+
+    // Look one night ahead (2026-11-28). A run is won on nights won and a play spent tonight is
+    // gone tomorrow, so tonight's lineup is chosen for both nights when tomorrow's targets and
+    // projections are known. Classic only: a Pro night's eligible Moments are known only for
+    // tonight. A failed read here drops the look-ahead (tonight's lineup stands), never the route.
+    let lookahead: {
+      date: string; objective: string | null; tonightProbability: number; tomorrowProbability: number
+      expectedNights: number; greedyExpectedNights: number
+      held: Array<{ nbaPlayerId: string; fullName: string }>
+    } | null = null
+    let lookaheadFailed = false
+    if (lineup && !isPro) {
+      try {
+        const { data: next, error: nextErr } = await supabase
+          .from("fast_break_nights")
+          .select("game_date, objective, targets")
+          .eq("run_id", runId)
+          .gt("game_date", gameDate)
+          .order("game_date", { ascending: true })
+          .limit(1)
+          .maybeSingle()
+        if (nextErr) throw new Error(`next night: ${nextErr.message}`)
+        const nextTargets = (next?.targets ?? {}) as Targets
+        if (next && Object.keys(nextTargets).length > 0) {
+          const { data: nextGames, error: ngErr } = await supabase
+            .from("nba_games").select("id").eq("game_date", next.game_date)
+          if (ngErr) throw new Error(`next games: ${ngErr.message}`)
+          const nextIds = (nextGames ?? []).map(g => g.id as string)
+          const nextCols = Array.from(new Set((Object.keys(nextTargets) as StatKey[]).map(k => PROJ_COLUMN[k]).filter(Boolean)))
+          let nextProj: any[] = []
+          if (nextIds.length) {
+            const { data: np, error: npErr } = await supabase
+              .from("nba_player_projections")
+              .select(["nba_player_id", "game_id", "injury_status", ...nextCols].join(", "))
+              .in("game_id", nextIds)
+              .eq("game_date", next.game_date)
+              .not("proj_fp_dk", "is", null)
+            if (npErr) throw new Error(`next projections: ${npErr.message}`)
+            nextProj = np ?? []
+          }
+          const nextByPlayer = new Map<string, any>(nextProj.map(r => [r.nba_player_id, r]))
+          const tomorrowPlayers: ThresholdPlayer[] = []
+          for (const e of eligible) {
+            const pr = nextByPlayer.get(e.nba_player_id)
+            if (!pr) continue
+            const projStats: Partial<Record<StatKey, number>> = {}
+            for (const k of Object.keys(nextTargets) as StatKey[]) {
+              const v = pr[PROJ_COLUMN[k]]
+              if (v != null) projStats[k] = Number(v)
+            }
+            tomorrowPlayers.push({ ...toPlayer(e, { ...pr, game_id: pr.game_id }), proj: projStats })
+          }
+          if (tomorrowPlayers.length >= lineupSize) {
+            const plan = planTwoNights(onSlate, targets, tomorrowPlayers, nextTargets, { lineupSize, hasCaptain: runHasCaptain(run) })
+            if (plan) {
+              lineup = plan.tonight
+              lookahead = {
+                date: next.game_date,
+                objective: next.objective ?? null,
+                tonightProbability: plan.tonight.winProbability,
+                tomorrowProbability: plan.tomorrowProbability,
+                expectedNights: plan.expectedNights,
+                greedyExpectedNights: plan.greedyExpectedNights,
+                held: plan.heldForTomorrow.map(p => ({ nbaPlayerId: p.nbaPlayerId, fullName: p.fullName })),
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.error("[fast-break-tonight] look-ahead:", err instanceof Error ? err.message : err)
+        lookaheadFailed = true
+      }
+    }
 
     // The same night with no ownership limit: what the best possible lineup's odds are,
     // and which of its players this wallet lacks or has no plays left for.
@@ -325,6 +399,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         walletAddr,
+        lookahead,
+        lookaheadFailed,
         runRecord,
         runRecordFailed,
         runRecordPartial,

@@ -149,5 +149,23 @@ describe("ThresholdLineupClient", () => {
     warm = { data: { ...okData, runRecord: null, runRecordPartial: true }, loading: false, error: null }
     expect(render(<ThresholdLineupClient {...props} />).container.textContent).toContain("only partly synced")
   })
+
+  it("explains a held player and the two-night trade-off", () => {
+    warm = {
+      data: {
+        ...okData,
+        lookahead: {
+          date: "2026-11-29", objective: "Combine for 125 Points", tonightProbability: 0.8, tomorrowProbability: 0.71,
+          expectedNights: 1.51, greedyExpectedNights: 1.32, held: [{ nbaPlayerId: "x", fullName: "Tyler Herro" }],
+        },
+      },
+      loading: false,
+      error: null,
+    }
+    const text = render(<ThresholdLineupClient {...props} />).container.textContent ?? ""
+    expect(text).toContain("Next night · Sunday · Combine for 125 Points")
+    expect(text).toContain("Holding Tyler Herro for Sunday")
+    expect(text).toContain("1.51 nights won on average, against 1.32")
+  })
 })
 

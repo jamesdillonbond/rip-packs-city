@@ -1,6 +1,7 @@
 // Regular-season Fast Break (2026-27) optimizer: nightly combined-stat targets.
 import { describe, expect, it } from "vitest"
 import {
+  planTwoNights,
   bvnCdf,
   statCorrelation,
   runHasCaptain,
@@ -170,6 +171,36 @@ describe("correlated targets (bivariate normal)", () => {
     expect(both.probability).toBeLessThanOrEqual(Math.min(...both.targets.map(t => t.probability)) + 1e-9)
     const indep = lineupOutlook(five, null, { blk: 5, tov: 10 })
     expect(indep.probability).toBeCloseTo(indep.targets[0].probability * indep.targets[1].probability, 9)
+  })
+})
+
+describe("planTwoNights (look one night ahead)", () => {
+  const mk = (id: string, pts: number, reb: number, uses: number | null) => ({
+    nbaPlayerId: id, fullName: id, teamAbbr: "POR", proj: { pts, reb }, injuryStatus: null,
+    remainingUses: uses, totalUses: uses, highestTier: "RARE", bestMomentId: "", bestSerial: 0, gameId: "g", opponentTeamAbbr: "",
+  })
+  // Tonight: 95 points. Big has the most points but one play left — and he is the only real
+  // rebounder for tomorrow's 40 rebounds.
+  const tonight = [mk("big", 26, 14, 1), mk("a", 21, 4, null), mk("b", 21, 4, null), mk("c", 21, 4, null), mk("d", 21, 4, null), mk("e", 20, 4, null), mk("f", 20, 4, null)]
+  const tomorrow = tonight.map(p => ({ ...p, proj: { reb: p.proj.reb, pts: p.proj.pts } }))
+
+  it("holds a one-play player for tomorrow when that wins more nights over the two", () => {
+    const plan = planTwoNights(tonight, { pts: 95 }, tomorrow, { reb: 26 }, { lineupSize: 5 })!
+    expect(plan.heldForTomorrow.map(p => p.nbaPlayerId)).toEqual(["big"])
+    expect(plan.tonight.players.map(p => p.nbaPlayerId)).not.toContain("big")
+    expect(plan.expectedNights).toBeGreaterThan(plan.greedyExpectedNights + 0.02)
+  })
+
+  it("plays tonight's best when tomorrow does not need anyone it would spend", () => {
+    const plan = planTwoNights(tonight, { pts: 95 }, tomorrow, { pts: 90 }, { lineupSize: 5 })!
+    expect(plan.heldForTomorrow).toEqual([])
+    expect(plan.expectedNights).toBeCloseTo(plan.greedyExpectedNights, 9)
+  })
+
+  it("never spends a play that is not there: unlimited Moments are free to play both nights", () => {
+    const unlimited = tonight.map(p => ({ ...p, remainingUses: null }))
+    const plan = planTwoNights(unlimited, { pts: 95 }, unlimited.map(p => ({ ...p })), { reb: 26 }, { lineupSize: 5 })!
+    expect(plan.heldForTomorrow).toEqual([])
   })
 })
 

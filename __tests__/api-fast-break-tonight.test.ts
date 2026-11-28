@@ -11,7 +11,12 @@ vi.mock("@/lib/supabase", () => {
     const b: any = {}
     for (const m of ["select", "eq", "in", "not", "order", "gt", "gte", "lt", "limit"]) b[m] = () => b
     b.single = async () => state.tables[table]?.single ?? { data: null, error: null }
-    b.maybeSingle = async () => state.tables[table]?.single ?? { data: null, error: null }
+    b.maybeSingle = async () => {
+      const v = state.tables[table]?.single
+      // An array answers successive maybeSingle() calls in order (tonight's night, then the next).
+      if (Array.isArray(v)) return v.length > 1 ? v.shift() : v[0]
+      return v ?? { data: null, error: null }
+    }
     b.then = (resolve: any) => resolve(state.tables[table]?.list ?? { data: [], error: null })
     return b
   }
@@ -215,6 +220,47 @@ describe("POST /api/fast-break/tonight", () => {
     expect(body.runRecord).toBeNull()
     expect(body.runRecordFailed).toBe(true)
     expect(body.lineup).not.toBeNull()
+  })
+
+  it("holds a one-play star for tomorrow when that wins more nights over the two (Classic)", async () => {
+    const ids = ["big", "a", "b", "c", "d", "e", "f"].map((k, i) => `00000000-0000-4000-8000-00000000010${i}`)
+    const pts = [26, 21, 21, 21, 21, 20, 20]
+    const reb = [14, 4, 4, 4, 4, 4, 4]
+    state.tables.fast_break_runs = { single: { data: RUN, error: null } }
+    state.tables.fast_break_nights = {
+      single: [
+        { data: { objective: "Combine for 95 Points", targets: { pts: 95 } }, error: null },
+        { data: { game_date: "2026-11-28", objective: "Combine for 26 Rebounds", targets: { reb: 26 } }, error: null },
+      ],
+      list: { data: null, count: 2, error: null },
+    }
+    state.tables.nba_games = { list: { data: [{ id: "g1", home_team_abbr: "POR", away_team_abbr: "LAL" }], error: null } }
+    state.tables.nba_player_projections = {
+      list: { data: ids.map((id, i) => ({ nba_player_id: id, game_id: "g1", injury_status: "ACTIVE", proj_points: pts[i], proj_rebounds: reb[i] })), error: null },
+    }
+    state.rpc.get_fb_eligible_players_v3 = {
+      data: ids.map((id, i) => ({
+        nba_player_id: id, full_name: i === 0 ? "Big Man" : `Guard ${i}`, current_team_abbr: "POR", highest_tier: "RARE",
+        total_allowed: i === 0 ? 1 : null, remaining_uses: i === 0 ? 1 : null, best_moment_id: `m${i}`, best_serial: 5,
+      })),
+      error: null,
+    }
+    const body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    expect(body.dataStatus).toBe("ok")
+    expect(body.lookahead.held.map((h: any) => h.fullName)).toEqual(["Big Man"])
+    expect(body.lineup.players.map((p: any) => p.fullName)).not.toContain("Big Man")
+    expect(body.lookahead.expectedNights).toBeGreaterThan(body.lookahead.greedyExpectedNights)
+  })
+
+  it("skips the look-ahead on a Pro night (only tonight's eligible Moments are known)", async () => {
+    const s = slate(7)
+    readyNight(s, PRO_RUN)
+    state.tables.fast_break_topshot_cards = {
+      list: { data: s.eligible.map(e => ({ nba_player_id: e.nba_player_id, plays_left: 2, plays_total: 2 })), error: null },
+    }
+    const body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    expect(body.dataStatus).toBe("ok")
+    expect(body.lookahead).toBeNull()
   })
 })
 
