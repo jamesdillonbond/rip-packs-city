@@ -95,7 +95,8 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
     for (let attempt = 0; attempt < 3 && !night.objective; attempt++) {
       const el = chips().filter((e) => norm(e) === lab).pop(); if (!el) break;
       const before = new URLSearchParams(location.search).get("contest"); el.click(); let c = before;
-      for (let w = 0; w < 25; w++) { await sleep(200); c = new URLSearchParams(location.search).get("contest"); if (c && c !== before) break; }
+      // Done when the URL names THIS night — including a chip that was already selected.
+      for (let w = 0; w < 25; w++) { await sleep(200); c = new URLSearchParams(location.search).get("contest"); if (c && (c !== before || c.endsWith("-" + date))) break; }
       const m = (c || "").match(/^(contest-run-nba-(classic|pro)-\d{4}-\d{2}-\d{2})-(\d{4}-\d{2}-\d{2})$/);
       if (!m || m[3] !== date) continue;
       await sleep(700); runPrefix = m[1]; night.objective = objective();
