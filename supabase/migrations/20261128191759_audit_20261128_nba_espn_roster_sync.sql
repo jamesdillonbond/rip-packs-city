@@ -34,6 +34,9 @@ create table if not exists public.nba_espn_roster_requests (
 alter table public.nba_espn_roster_requests enable row level security;
 revoke all on public.nba_espn_roster_requests from anon, authenticated;
 
+-- when-others-timeout-blind: intentional — the per-team handler below ("exception when others") records a team's failure
+-- and continues to the next team; a 57014 kill must end the statement, not be swallowed into the next team. (The guard
+-- anchors this marker at the declaration, not the handler — 2026-11-28, comment only, no body change.)
 create or replace function public.nba_espn_roster_sync()
 returns jsonb
 language plpgsql

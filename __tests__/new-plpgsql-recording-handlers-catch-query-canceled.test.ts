@@ -213,8 +213,9 @@ describe("a migration after R118 may not add a recording handler blind to a time
         ? ""
         : "these new plpgsql handlers record a failure but cannot see a statement_timeout kill " +
           `(57014 escapes \`WHEN OTHERS\`). Name query_canceled — \`WHEN query_canceled OR OTHERS THEN\` ` +
-          `— or, if the handler tail is unbounded (a LOOP), add \`${MARKER}\` in a comment above it ` +
-          "with the reason:\n" +
+          `— or, if the handler tail is unbounded (a LOOP), add \`${MARKER}\` in a comment within ${LOOKBACK} lines ` +
+          "ABOVE THE FUNCTION'S `CREATE OR REPLACE` LINE (not above the handler — 2026-11-28, a marker placed at the " +
+          "handler was ignored and main went red), with the reason:\n" +
           violations.map((v) => `  ${v.file}  ${v.fn}  (WHEN ${v.conds} THEN)`).join("\n"),
     ).toEqual([])
   })
