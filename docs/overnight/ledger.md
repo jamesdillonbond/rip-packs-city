@@ -13,6 +13,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 1:05 PM PT — 🛠 DB (prod function) — lock-check picker: the OR split into two index ranges; this morning's plan_cache_mode fix was inert
+- **What:** `20261128210509` replaces `get_lock_check_batch`'s body (md5-asserted base `7f0dfdc5…`). Each "never checked OR checked before the cutoff" read is now two index ranges merged in index order instead of one range with the OR as a Filter. The Filter walked every recently-checked row of each hot wallet, 812 per wallet and each a heap fetch, before LIMIT could stop it. Measured through a function call (a `pg_temp` copy with the same SET clauses): Top Shot 211,241 → 108,444 buffers (41.8 s → 22.4 s); Pinnacle 68,003 → 4,271 (11 s → 32 ms). Output is identical: Top Shot 1000 vs 1000, EXCEPT empty both ways. ACL unchanged (postgres and service_role only); live body md5 = file.
+- **Correction (`20261128170903`, 9:09 AM PT):** `plan_cache_mode = force_custom_plan` had no effect. On PG 17 a `LANGUAGE sql` body doesn't go through the plan cache. Production pgss never moved (~112k blocks/call over 10:05–12:05). The morning's "556 ms / 22 read" was blocks READ on a warm cache. The setting is dropped by this replace. The morning's "split was no better" test used a default `ASC` (NULLS LAST), which sorts each wallet's whole range (518k buffers). Both are written up in database.md.
+- **Also verified:** the Candy targeted fill's first pg_cron run (12:18 PM PT) was ok: `mode: targeted`, 9 filled, 10.3 s (force runs took 100–435 s).
+- **Revert:** re-apply the `CREATE OR REPLACE` from `20260929235000`.
+
 ### 2026-11-28 · 12:49 PM PT — 🚀 code (df0b7c9) + data — Fast Break reader: an already-selected chip resolves at once; both run records synced complete
 - **What:** Follow-up to e4e9e1b: the click wait now also ends when the URL already names that night (a selected chip never changes the URL). Re-synced from Trevor's Chrome: Classic 13/13 nights (won 9, lost 2, 2 to play), Pro 13/13 (won 11, 2 to play); the RPC page shows "Your run on Top Shot: won 11 of 11 nights · 2 to play" on Pro.
 - **Revert:** `git revert df0b7c9`.
