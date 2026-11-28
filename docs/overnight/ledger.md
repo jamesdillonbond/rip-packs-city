@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 11:45 AM PT — 📝 DOCS — Hardcourt.io research: what it is, what RPC already has for it, four ways to support it
+- **What:** Trevor's 11-27 ask (support, not compete). docs/features/hardcourt.md: their lineup scoring (5 layers), games and paid tiers, Challenge Tracker; RPC's matching data; four support options for Trevor to pick from.
+- **Revert:** `git revert` this commit.
+
 ### 2026-11-28 · 11:41 AM PT — 🚀 code — Fast Break odds join correlated targets (3PM + 3PA, FGM + FGA)
 - **What:** Trevor: "Keep going". The threshold optimizer multiplied each target's chance as if independent. Measured on 4,747 player-games (10+ min, 10-20..11-27, each game minus the player's own average): 3PM↔3PA 0.67, FGM↔FGA 0.76, PTS↔FGM 0.93, FTM↔FTA 0.94; most other pairs < 0.2. Two targets now use the exact bivariate normal (Genz's algorithm, checked against direct integration to 1e-4 across every branch; `STAT_CORRELATION` in lib/fast-break/threshold-optimizer.ts). Multiplying had understated nights like "10 3PM + 20 3PA". The lineup picked and the shown chance can both change on two-target nights; the track record measures whether the new chance is right.
 - **Revert:** `git revert` this commit.
