@@ -835,8 +835,16 @@ export default function ProfileClient(props: {
                     {rowFmv != null && (
                       <div style={{ textAlign: "right" }}>
                         <div style={{ fontFamily: condensedFont, fontWeight: 700, fontSize: 14, color: rowClosed ? "var(--rpc-text-secondary)" : "var(--rpc-text-primary)" }}>
-                          {rowClosed ? "market closed" : fmtDollars(rowFmv)}
+                          {/* 2026-11-28: a row whose every priced moment is stale has rowFmv 0. "$0.00" with
+                              no caption hid the stale value entirely; show "—" and disclose it, as the
+                              breakdown card does. */}
+                          {rowClosed ? "market closed" : Math.abs(rowFmv) < 0.005 ? "—" : fmtDollars(rowFmv)}
                         </div>
+                        {!rowClosed && (w.cached_fmv_stale ?? 0) > 0 && (
+                          <div data-stale-caption style={{ fontSize: 8, fontFamily: monoFont, color: "var(--rpc-text-muted)", letterSpacing: "0.06em", whiteSpace: "nowrap" }}>
+                            + {fmtDollars(w.cached_fmv_stale ?? 0)} no recent sales
+                          </div>
+                        )}
                         <div style={{ fontSize: 8, fontFamily: monoFont, color: "var(--rpc-text-muted)" }}>
                           {w.cached_moment_count != null ? `${w.cached_moment_count.toLocaleString("en-US")} MOMENTS` : "— MOMENTS"}
                           <CacheAgeCaption iso={w.cache_updated_at} />

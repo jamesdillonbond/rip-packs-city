@@ -97,8 +97,12 @@ export default function CollectionBreakdownCard(props: { ownerKey: string }) {
                     </span>
                   ) : showFmv && (
                     <span style={{ minWidth: 64, textAlign: "right" }}>
-                      <span style={{ display: "block", fontSize: 11, fontFamily: monoFont, color: "var(--rpc-text-primary)" }}>
-                        {fmtDollars(liveFmv(r))}
+                      <span data-live-fmv style={{ display: "block", fontSize: 11, fontFamily: monoFont, color: "var(--rpc-text-primary)" }}>
+                        {/* 2026-11-28: a live total of 0 is a sum over NO live price (every priced moment is
+                            stale, or none is priced), not a value of zero; "$0.00" read "8 moments, worth
+                            nothing" beside a "+ $4.04 no recent sales" caption. Same rule as the share card's
+                            shareCollectionFmvLabel. */}
+                        {liveFmv(r) > 0 ? fmtDollars(liveFmv(r)) : "—"}
                       </span>
                       {(Number(r.stale_fmv) || 0) > 0 && (
                         <span

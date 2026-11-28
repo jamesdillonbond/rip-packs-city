@@ -247,4 +247,21 @@ describe("public profile — saved-wallet rows are honest about closed markets a
     const loads = screen.getAllByText(/LOAD/).map((el) => el.closest("a")!.getAttribute("href"))
     expect(loads).toContain("/ufc/collection?wallet=jamesdillonbond")
   })
+
+  // 2026-11-28 (live, /profile/wizwit): a row whose every priced moment is stale has
+  // cached_fmv − cached_fmv_stale = 0 and printed a bare "$0.00", hiding the stale value.
+  it("an all-stale row shows a dash and discloses the stale value, never a bare $0.00", async () => {
+    installFetch({
+      ...PROFILE,
+      wallets: [
+        { ...PROFILE.wallets[0], username: "jamesdillonbond", collection_id: "9b4824a8-736d-4a96-b450-8dcc0c46b023", cached_fmv: 4.04, cached_fmv_stale: 4.04, cached_moment_count: 8 },
+      ],
+    })
+    render(<ProfileClient />)
+    await waitFor(() => expect(screen.getByText(/SAVED WALLETS/i)).toBeTruthy())
+    const caption = document.querySelector("[data-stale-caption]")
+    expect(caption?.textContent).toMatch(/\$4\.04 no recent sales/)
+    expect(caption?.parentElement?.textContent ?? "").not.toMatch(/\$0\.00/)
+    expect(caption?.parentElement?.textContent ?? "").toContain("—")
+  })
 })

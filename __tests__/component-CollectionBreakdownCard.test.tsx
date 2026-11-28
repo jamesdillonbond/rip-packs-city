@@ -119,8 +119,27 @@ describe("CollectionBreakdownCard", () => {
     )
     const { container } = render(<CollectionBreakdownCard ownerKey="0xabc" />)
     await waitFor(() => expect(container.textContent).toContain("UFC Strike"))
-    expect(container.textContent).toContain("$0.00")
+    // 2026-11-28: the live part is a sum over NO live price, so it must not read as a value of zero.
+    expect(container.textContent, 'an all-stale row must not claim it is worth $0.00').not.toContain("$0.00")
+    expect(container.querySelector("[data-live-fmv]")?.textContent).toBe("—")
     expect(container.querySelector("[data-stale-caption]")?.textContent).toContain("$1.3K")
+  })
+
+  it("a row with no priced moment beside a priced one shows a dash, not $0.00 (2026-11-28)", async () => {
+    fetchMock.mockReturnValue(
+      okJson({
+        collections: [
+          { collection_id: "ts", collection_name: "NBA Top Shot", moment_count: 10, total_fmv: 500, stale_fmv: 0, stale_count: 0, color: "#E03A2F" },
+          { collection_id: "gz", collection_name: "LaLiga Golazos", moment_count: 3, total_fmv: 0, stale_fmv: 0, stale_count: 0, color: "#FBBF24" },
+        ],
+      })
+    )
+    const { container } = render(<CollectionBreakdownCard ownerKey="0xabc" />)
+    await waitFor(() => expect(container.textContent).toContain("LaLiga Golazos"))
+    const live = [...container.querySelectorAll("[data-live-fmv]")].map((n) => n.textContent)
+    expect(live[1]).toBe("—")
+    expect(live[0], "CONTROL: a priced row still shows its dollars").toMatch(/^\$\d/)
+    expect(container.textContent).not.toContain("$0.00")
   })
 
   it("omits per-row FMV figures when total FMV is zero", async () => {
