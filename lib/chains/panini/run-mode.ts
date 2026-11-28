@@ -6,8 +6,11 @@
 // runs alternate:
 //   "full" — grids (discovery of new cards/products), the secondary pack grid and pack pages, then cards.
 //   "walk" — cards only: priority (aged + held) and the stalest known editions, for the whole run.
-// The four-hourly slots the box has always run (2, 6, 10 AM/PM PT) stay FULL; the new in-between
-// slots (12, 4, 8 AM/PM PT) are WALK. A late start (a missed run caught up) at any other hour is FULL.
+// 2026-11-28 (Trevor): FULL only every 8 h — 2 AM, 10 AM and 6 PM PT; every other even hour (12, 4, 6,
+// 8 AM; 12, 2, 4, 8, 10 PM PT) is WALK. Was: the 4-hourly slots (2, 6, 10 AM/PM PT) FULL. Measured cost:
+// ~1,000 more editions priced a day (~14 %), so a full pass ~7 days instead of ~8; new cards, products
+// and pack pages are discovered every 8 h instead of 4. A late start (a missed run caught up) at any
+// odd hour is FULL. Revert: `return ptHour(at) % 4 === 0 ? "walk" : "full"`.
 // `PANINI_RUN_MODE` = "full" | "walk" pins it (unset/"auto" = by the clock).
 
 export type PaniniRunMode = "full" | "walk"
@@ -20,5 +23,7 @@ export function ptHour(at: Date): number {
 
 export function paniniRunMode(at: Date, override: string | undefined = process.env.PANINI_RUN_MODE): PaniniRunMode {
   if (override === "full" || override === "walk") return override
-  return ptHour(at) % 4 === 0 ? "walk" : "full"
+  const h = ptHour(at)
+  if (h % 2 === 1) return "full"
+  return (h + 6) % 8 === 0 ? "full" : "walk" // 2, 10, 18
 }
