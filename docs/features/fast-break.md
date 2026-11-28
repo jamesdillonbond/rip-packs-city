@@ -48,7 +48,21 @@ Backtest on the 10 completed nights of the Nov 16–29 run, whole slate, no owne
 
 ## Looking one night ahead (11-28)
 
-A run is won on nights won and a play spent tonight is gone tomorrow. On Classic nights, when the run's next night has targets and projections, `planTwoNights()` picks tonight's lineup for both nights. The candidates are tonight's 12 most likely lineups, plus the best lineup without each limited-play player of tonight's best, and without each pair of them. It keeps the one with the highest P(tonight) + P(best tomorrow with the plays it leaves). It moves off tonight's best only for at least +0.02 expected nights. The page names who is held and both expected-night figures. Pro is skipped because a Pro night's eligible Moments are known only for tonight. ~0.3 s on a 120-player slate.
+A run is won on nights won and a play spent tonight is gone tomorrow. On Classic nights, when the run's next night has targets and projections, `planTwoNights()` picks tonight's lineup for both nights. The candidates are tonight's 12 most likely lineups, plus the best lineup without each limited-play player of tonight's best, and without each pair of them. It keeps the one with the highest P(tonight) + P(best tomorrow with the plays it leaves). It moves off tonight's best only for at least +0.02 expected nights. The page names who is held and both expected-night figures. Pro runs it too, over the next night's own Moment list (below). ~0.3 s on a 120-player slate.
+
+## Pro look-ahead (11-28)
+
+Pro restricts each night to its own Moment list, so the look-ahead could not reuse tonight's Pro pool. The sync reader now also opens the NEXT night's chip and records that night's cards (`fast_break_topshot_cards`, `next_night_cards` in the ingest result). `/api/fast-break/tonight` on Pro plans tomorrow from every eligible Moment restricted to tomorrow's cards, with tomorrow's plays-left. No cards synced for tomorrow → no look-ahead (never a plan over the wrong pool).
+
+## Historic (11-28) — `?mode=historic`
+
+Top Shot's Historic mode (`nbatopshot.com/fastbreak?league=simulation`, contests `run-fb-historic-*`): pick 5 legends with Roster Points ≤ 350; score = PTS + REB + 2·AST + 3·STL + 3·BLK (fits all 45 cards observed exactly). The pool is the legends of tonight's real NBA matchups' franchises, and each legend's Roster Points already carry the collector's own discount, so the pool is per-collector and comes only from the sync reader.
+
+- Writer: reader on the Historic page → `POST /api/fast-break/topshot-sync` with `kind:"historic"` → `fast_break_ingest_historic` → `fast_break_historic_pool` (per user × night, delete-then-insert). Service role only.
+- Optimizer: `lib/fast-break/historic.ts` `bestHistoricLineup` — exact DP over count × Roster Points (checked against brute force).
+- ⚠ Legends already in the collector's saved lineup show only PTS/REB/AST on Top Shot (no STL/BLK), so their score is a LOWER BOUND; the route and page say "at least".
+- Read: `GET /api/fast-break/historic` (signed in) — failed read = 500, nothing synced = `not_synced`.
+- The Atlas GameEngineService needs a Top Shot JWT; RPC does not use it.
 
 ## Surfaces
 

@@ -9,7 +9,9 @@ const state: { tables: Record<string, any>; rpc: Record<string, any> } = { table
 vi.mock("@/lib/supabase", () => {
   const makeBuilder = (table: string) => {
     const b: any = {}
-    for (const m of ["select", "eq", "in", "not", "order", "gt", "gte", "lt", "limit"]) b[m] = () => b
+    const filters: Record<string, unknown> = {}
+    for (const m of ["select", "in", "not", "order", "gt", "gte", "lt", "limit"]) b[m] = () => b
+    b.eq = (col: string, val: unknown) => { filters[col] = val; return b }
     b.single = async () => state.tables[table]?.single ?? { data: null, error: null }
     b.maybeSingle = async () => {
       const v = state.tables[table]?.single
@@ -17,7 +19,11 @@ vi.mock("@/lib/supabase", () => {
       if (Array.isArray(v)) return v.length > 1 ? v.shift() : v[0]
       return v ?? { data: null, error: null }
     }
-    b.then = (resolve: any) => resolve(state.tables[table]?.list ?? { data: [], error: null })
+    b.then = (resolve: any) => {
+      const l = state.tables[table]?.list
+      // A function answers per filter set (e.g. tonight's cards vs the next night's).
+      resolve(typeof l === "function" ? l(filters) : l ?? { data: [], error: null })
+    }
     return b
   }
   const admin: any = {
@@ -252,15 +258,32 @@ describe("POST /api/fast-break/tonight", () => {
     expect(body.lookahead.expectedNights).toBeGreaterThan(body.lookahead.greedyExpectedNights)
   })
 
-  it("skips the look-ahead on a Pro night (only tonight's eligible Moments are known)", async () => {
+  it("plans a Pro night ahead only from the next night's own synced list — none synced, no look-ahead", async () => {
     const s = slate(7)
     readyNight(s, PRO_RUN)
+    state.tables.fast_break_nights.single = [
+      { data: { objective: "Combine for 18 3-Pointers Made", targets: { fg3m: 18 } }, error: null },
+      { data: { game_date: "2026-11-28", objective: "Combine for 30 Rebounds", targets: { reb: 30 } }, error: null },
+    ]
+    const tonightCards = s.eligible.map(e => ({ nba_player_id: e.nba_player_id, plays_left: 2, plays_total: 2 }))
     state.tables.fast_break_topshot_cards = {
-      list: { data: s.eligible.map(e => ({ nba_player_id: e.nba_player_id, plays_left: 2, plays_total: 2 })), error: null },
+      list: (f: any) => ({ data: f.game_date === DATE ? tonightCards : [], error: null }),
     }
-    const body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    let body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
     expect(body.dataStatus).toBe("ok")
     expect(body.lookahead).toBeNull()
+
+    // With the next night's list synced, the plan runs — and only from that list.
+    state.tables.fast_break_nights.single = [
+      { data: { objective: "Combine for 18 3-Pointers Made", targets: { fg3m: 18 } }, error: null },
+      { data: { game_date: "2026-11-29", objective: "Combine for 10 3-Pointers Made", targets: { fg3m: 10 } }, error: null },
+    ]
+    state.tables.fast_break_topshot_cards = {
+      list: (f: any) => ({ data: f.game_date === DATE ? tonightCards : tonightCards.slice(0, 6), error: null }),
+    }
+    body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    expect(body.lookahead).not.toBeNull()
+    expect(body.lookahead.date).toBe("2026-11-29")
   })
 })
 

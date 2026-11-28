@@ -148,6 +148,9 @@ export async function POST(req: NextRequest) {
       return fail("eligible_rpc_failed")
     }
     let eligible = (eligibleRaw ?? []) as any[]
+    // Every Moment-holding player, before a Pro night narrows to tonight's list (the next Pro night
+    // allows a different set).
+    const allEligible = eligible
 
     // Top Shot's own player cards for this night, synced from nbatopshot.com/fastbreak
     // (fast_break_topshot_cards). When present they are the authority on plays left;
@@ -237,15 +240,16 @@ export async function POST(req: NextRequest) {
 
     // Look one night ahead (2026-11-28). A run is won on nights won and a play spent tonight is
     // gone tomorrow, so tonight's lineup is chosen for both nights when tomorrow's targets and
-    // projections are known. Classic only: a Pro night's eligible Moments are known only for
-    // tonight. A failed read here drops the look-ahead (tonight's lineup stands), never the route.
+    // projections are known. On Pro the next night's own eligible list must have been synced
+    // (the sync reads the next night's cards too); without it there is no look-ahead. A failed
+    // read here drops the look-ahead (tonight's lineup stands), never the route.
     let lookahead: {
       date: string; objective: string | null; tonightProbability: number; tomorrowProbability: number
       expectedNights: number; greedyExpectedNights: number
       held: Array<{ nbaPlayerId: string; fullName: string }>
     } | null = null
     let lookaheadFailed = false
-    if (lineup && !isPro) {
+    if (lineup) {
       try {
         const { data: next, error: nextErr } = await supabase
           .from("fast_break_nights")
@@ -275,8 +279,28 @@ export async function POST(req: NextRequest) {
             nextProj = np ?? []
           }
           const nextByPlayer = new Map<string, any>(nextProj.map(r => [r.nba_player_id, r]))
+          let nextAllowed: Set<string> | null = null
+          let nextCards: Map<string, any> | null = null
+          if (isPro) {
+            const { data: nc, error: ncErr } = await supabase
+              .from("fast_break_topshot_cards")
+              .select("nba_player_id, plays_left, plays_total")
+              .eq("user_id", user.id)
+              .eq("run_id", runId)
+              .eq("game_date", next.game_date)
+            if (ncErr) throw new Error(`next cards: ${ncErr.message}`)
+            nextAllowed = new Set(((nc ?? []) as any[]).map(c => c.nba_player_id).filter(Boolean))
+            nextCards = new Map(((nc ?? []) as any[]).filter(c => c.nba_player_id).map(c => [c.nba_player_id as string, c]))
+          }
           const tomorrowPlayers: ThresholdPlayer[] = []
-          for (const e of eligible) {
+          // Pro: tomorrow's own list, with Top Shot's plays left as of the sync (tonight's picks
+          // then come off them in planTwoNights). Classic: the same wallet as tonight.
+          for (const e0 of isPro ? allEligible : eligible) {
+            if (nextAllowed && !nextAllowed.has(e0.nba_player_id)) continue
+            const nc0 = nextCards?.get(e0.nba_player_id)
+            const e = nc0
+              ? { ...e0, total_allowed: nc0.plays_total, remaining_uses: nc0.plays_total == null ? null : nc0.plays_left }
+              : e0
             const pr = nextByPlayer.get(e.nba_player_id)
             if (!pr) continue
             const projStats: Partial<Record<StatKey, number>> = {}
@@ -286,7 +310,7 @@ export async function POST(req: NextRequest) {
             }
             tomorrowPlayers.push({ ...toPlayer(e, { ...pr, game_id: pr.game_id }), proj: projStats })
           }
-          if (tomorrowPlayers.length >= lineupSize) {
+          if (tomorrowPlayers.length >= lineupSize && (!nextAllowed || nextAllowed.size > 0)) {
             const plan = planTwoNights(onSlate, targets, tomorrowPlayers, nextTargets, { lineupSize, hasCaptain: runHasCaptain(run) })
             if (plan) {
               lineup = plan.tonight

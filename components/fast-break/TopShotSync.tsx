@@ -61,7 +61,9 @@ export function TopShotSyncReceiver() {
         const r = json?.result ?? {}
         setState({
           kind: "done",
-          text: `Synced ${r.run ?? "the run"}: ${r.nights_upserted ?? 0} nights, ${r.cards ?? 0} players with their plays left${json?.walletPinned ? "" : " (pin your Top Shot wallet to track uses)"}.`,
+          text: json?.kind === "historic"
+            ? `Synced tonight's Historic pool: ${r.legends ?? 0} legends with your Roster Points.`
+            : `Synced ${r.run ?? "the run"}: ${r.nights_upserted ?? 0} nights, ${r.cards ?? 0} players with their plays left${r.next_night_cards ? `, ${r.next_night_cards} for the next night` : ""}${json?.walletPinned ? "" : " (pin your Top Shot wallet to track uses)"}.`,
         })
         router.refresh()
       } catch {
@@ -92,7 +94,7 @@ export function TopShotSyncCard() {
       <div style={NOTE}>
         RPC can&apos;t see the plays you&apos;ve already made or which of your Moments a Pro night allows — Top Shot shows those only to you. Drag this button to your bookmarks bar, open{" "}
         <a href="https://nbatopshot.com/fastbreak" target="_blank" rel="noreferrer" style={{ color: "var(--rpc-text-primary)" }}>Top Shot Fast Break</a>{" "}
-        (Classic or Pro), and click the bookmark. It reads the page and brings you back here with your run, tonight&apos;s targets and your plays left.
+        (Classic, Pro or Historic), and click the bookmark. It reads the page and brings you back here with your run, tonight&apos;s targets and your plays left — or, on Historic, tonight&apos;s legends and your Roster Points.
       </div>
       {/* href starts as the Top Shot page (a real link before hydration); the effect swaps
           in the bookmarklet. Clicked here on RPC, the reader says to open Top Shot first. */}

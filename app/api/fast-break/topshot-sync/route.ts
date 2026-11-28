@@ -13,7 +13,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin as supabase } from "@/lib/supabase"
 import { requireUser } from "@/lib/auth/supabase-server"
 import { fetchPinnedWallet } from "@/lib/wallet/pinned-wallet"
-import { normalizePlayers, topShotSyncSchema } from "@/lib/fast-break/topshot-sync"
+import { historicSyncSchema, normalizePlayers, topShotSyncSchema } from "@/lib/fast-break/topshot-sync"
 
 export const dynamic = "force-dynamic"
 
@@ -38,6 +38,20 @@ export async function POST(req: NextRequest) {
   } catch {
     return fail("malformed_json", 400)
   }
+  // Historic (league=simulation) is its own payload: tonight's legend pool, no wallet needed.
+  if ((raw as { kind?: unknown } | null)?.kind === "historic") {
+    const h = historicSyncSchema.safeParse(raw)
+    if (!h.success) return fail("invalid_payload", 400, h.error.format())
+    const { data, error } = await (supabase as any).rpc("fast_break_ingest_historic", {
+      p: { contest_id: h.data.contest_id, today: h.data.today, pool: h.data.pool, user_id: user.id },
+    })
+    if (error) {
+      console.error("[fast-break-topshot-sync] historic ingest:", error.message)
+      return fail("ingest_failed", 500)
+    }
+    return NextResponse.json({ ok: true, kind: "historic", result: data }, { headers: ROUTE_HEADERS })
+  }
+
   const parsed = topShotSyncSchema.safeParse(raw)
   if (!parsed.success) return fail("invalid_payload", 400, parsed.error.format())
 
@@ -49,6 +63,9 @@ export async function POST(req: NextRequest) {
     today: parsed.data.today,
     nights: parsed.data.nights,
     players: normalizePlayers(parsed.data.players),
+    next_night: parsed.data.next_night
+      ? { date: parsed.data.next_night.date, players: normalizePlayers(parsed.data.next_night.players) }
+      : null,
     user_id: user.id,
     // Without a pinned wallet the run, nights and cards are still recorded; the uses
     // budget (which needs the wallet's Moments) is skipped.

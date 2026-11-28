@@ -124,5 +124,29 @@ describe("POST /api/fast-break/topshot-sync", () => {
     expect(() => new Function(`return ${TOPSHOT_READER_SOURCE}`)).not.toThrow()
     expect(TOPSHOT_READER_SOURCE).toContain("labelDate")
   })
+
+  it("passes the next night's cards through, normalized", async () => {
+    await POST(req({ ...PAYLOAD, next_night: { date: "2026-11-29", players: [["Deni Avdija", 0, 2]] } }))
+    expect(calls.rpc[0].args.p.next_night).toEqual({ date: "2026-11-29", players: [{ name: "Deni Avdija", left: 0, total: 2 }] })
+  })
+
+  it("routes a Historic sync to its own ingest, keyed to the SESSION user, with no wallet read", async () => {
+    const pool = Array.from({ length: 6 }, (_, i) => [`Legend Number${i}`, 60 + i, 20, 5, 4, 1, 1, 0])
+    const res = await POST(req({ kind: "historic", contest_id: "run-fb-historic-2026-11-16-v2-d12", today: "2026-11-28", pool, user_id: "99999999-9999-4999-8999-999999999999" }))
+    expect(res.status).toBe(200)
+    expect((await res.json()).kind).toBe("historic")
+    expect(calls.rpc[0].name).toBe("fast_break_ingest_historic")
+    expect(calls.rpc[0].args.p.user_id).toBe("22222222-2222-4222-8222-222222222222")
+    expect(calls.rpc[0].args.p.pool).toHaveLength(6)
+  })
+
+  it("rejects a Historic sync whose contest is not a Historic run, and 500s a failed ingest", async () => {
+    const pool = Array.from({ length: 6 }, (_, i) => [`Legend Number${i}`, 60, 20, 5, 4, 1, 1, 0])
+    expect((await POST(req({ kind: "historic", contest_id: "contest-run-nba-pro-2026-11-16", today: "2026-11-28", pool }))).status).toBe(400)
+    rpcResult = { data: null, error: { message: "boom" } }
+    const res = await POST(req({ kind: "historic", contest_id: "run-fb-historic-2026-11-16-v2-d12", today: "2026-11-28", pool }))
+    expect(res.status).toBe(500)
+    expect((await res.json()).ok).not.toBe(true)
+  })
 })
 

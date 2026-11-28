@@ -49,6 +49,19 @@ describe("TopShotSyncReceiver", () => {
     expect(refresh).toHaveBeenCalled()
   })
 
+  it("reports a Historic sync as the legend pool, and the next night's cards on a run sync", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ok: true, kind: "historic", result: { legends: 45 } }) }))
+    vi.stubGlobal("fetch", fetchMock)
+    setHash(SYNC_HASH_PREFIX + encodeURIComponent(JSON.stringify({ kind: "historic" })))
+    render(<TopShotSyncReceiver />)
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Historic pool: 45 legends"))
+    cleanup()
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ok: true, walletPinned: true, result: { run: "Pro Run", nights_upserted: 13, cards: 79, next_night_cards: 40 } }) })))
+    setHash(SYNC_HASH_PREFIX + encodeURIComponent(JSON.stringify(payload)))
+    render(<TopShotSyncReceiver />)
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("40 for the next night"))
+  })
+
   it("reports a failed post as a failure and does not claim a sync", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 500, json: async () => ({ error: "ingest_failed" }) })))
     setHash(SYNC_HASH_PREFIX + encodeURIComponent(JSON.stringify(payload)))

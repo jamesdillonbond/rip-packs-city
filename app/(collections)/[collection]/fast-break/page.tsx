@@ -16,6 +16,7 @@ import FastBreakClient from "@/components/fast-break/FastBreakClient"
 import ThresholdLineupClient from "@/components/fast-break/ThresholdLineupClient"
 import { runHasCaptain } from "@/lib/fast-break/threshold-optimizer"
 import { TopShotSyncCard, TopShotSyncReceiver } from "@/components/fast-break/TopShotSync"
+import HistoricLineupClient from "@/components/fast-break/HistoricLineupClient"
 import SlateRow from "@/components/fast-break/SlateRow"
 
 export const dynamic = "force-dynamic"
@@ -65,7 +66,9 @@ export default async function FastBreakPage(props: {
   const params = await props.params
   const collectionId = params.collection
   // Classic and Pro run side by side (2026-27); ?mode=pro picks the Pro run.
-  const mode: "classic" | "pro" = (await props.searchParams)?.mode === "pro" ? "pro" : "classic"
+  const requested = (await props.searchParams)?.mode
+  const historic = requested === "historic"
+  const mode: "classic" | "pro" = requested === "pro" ? "pro" : "classic"
 
   // 1. Collection gate — Top Shot only for now.
   if (collectionId !== "nba-top-shot") {
@@ -138,17 +141,17 @@ export default async function FastBreakPage(props: {
         <h1 style={PAGE_HEADER_STYLE}>Fast Break Optimizer</h1>
         <div style={SUBTITLE_STYLE}>{subtitle}</div>
         <nav aria-label="Fast Break mode" style={{ display: "flex", gap: 8, marginTop: 12 }}>
-          {(["classic", "pro"] as const).map(m => (
+          {(["classic", "pro", "historic"] as const).map(m => (
             <Link
               key={m}
-              href={m === "pro" ? "/nba-top-shot/fast-break?mode=pro" : "/nba-top-shot/fast-break"}
-              aria-current={m === mode ? "page" : undefined}
+              href={m === "classic" ? "/nba-top-shot/fast-break" : `/nba-top-shot/fast-break?mode=${m}`}
+              aria-current={(historic ? m === "historic" : m === mode) ? "page" : undefined}
               style={{
                 padding: "6px 14px",
                 borderRadius: 999,
                 border: "1px solid var(--rpc-border)",
-                background: m === mode ? "var(--rpc-red-fill)" : "transparent",
-                color: m === mode ? "#fff" : "var(--rpc-text-secondary)",
+                background: (historic ? m === "historic" : m === mode) ? "var(--rpc-red-fill)" : "transparent",
+                color: (historic ? m === "historic" : m === mode) ? "#fff" : "var(--rpc-text-secondary)",
                 fontFamily: "var(--font-mono)",
                 fontSize: 11,
                 fontWeight: 700,
@@ -157,7 +160,7 @@ export default async function FastBreakPage(props: {
                 textDecoration: "none",
               }}
             >
-              {m === "pro" ? "Pro" : "Classic"}
+              {m === "pro" ? "Pro" : m === "historic" ? "Historic" : "Classic"}
             </Link>
           ))}
         </nav>
@@ -166,6 +169,13 @@ export default async function FastBreakPage(props: {
 
       {!user ? (
         <SignInCard />
+      ) : historic ? (
+        /* Historic needs no Top Shot wallet on RPC: the pool, with the collector's own
+           discounts, comes from their synced Top Shot page. */
+        <>
+          <HistoricLineupClient />
+          <TopShotSyncCard />
+        </>
       ) : !walletOk ? (
         /* BEFORE the connect-wallet card: an unread wallet is not an absent
            one, and that card tells a collector who HAS pinned one to go connect
