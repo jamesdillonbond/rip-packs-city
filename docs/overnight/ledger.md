@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 1:15 PM PT — 📝 DOCS — Panini 8-hourly FULL: stale schedule text corrected + pre-change baseline recorded
+
+Comment/doc only (`run-mode.ts` header says forecast not measured; `panini-schedule.bat` comment; `database.md` scheduler row; `chain-strategy.md`; `panini-multi-product` runbook). Baseline appended to `docs/handoff-2026-11-28-panini-full-every-8h.md`: writes/day 11-26 7,092 · 11-27 6,681; oldest `last_seen_at` 194.3 h. ⚠ The freshness check gates on "the ~06:50 walk"; from 11-29 the 6 AM slot is WALK, so its 11-29 11 AM run may misread Query 2. **Revert:** revert this commit by message.
+
 ### 2026-11-28 · 1:13 PM PT — 🚀 code — Fast Break picks tonight's lineup for tonight AND tomorrow (Classic)
 - **What:** Trevor: "Keep going" (FB focus). `planTwoNights()` (lib/fast-break/threshold-optimizer.ts): among tonight's 12 likeliest lineups plus the best lineup without each limited-play player of tonight's best (and each pair), keep the one maximising P(tonight) + P(best tomorrow with the plays it leaves); switch from tonight's best only for ≥ +0.02 expected nights. `/api/fast-break/tonight` applies it when the run's next night has targets and projections (Classic only — Pro eligibility is known for tonight only) and returns `lookahead`; the page names who is held and both expected-night figures. A failed look-ahead read leaves tonight's lineup standing (`lookaheadFailed`). ~0.3 s on a 120-player slate.
 - **Revert:** `git revert` this commit.
