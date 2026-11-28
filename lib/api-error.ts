@@ -155,8 +155,14 @@ function isUpstreamTransportFailure(code: string | null, message: string): boole
  * ⚠ Its copy is deliberately NOT the transport branch's "couldn't reach the
  * database": the failing host here is usually not ours, and the copy must not
  * state a cause the error did not.
+ *
+ * ⚠ WIDENED 2026-11-28 (afternoon): the GraphQL clients throw a SECOND shape,
+ * `<source> failed with ${status}` (`lib/chains/flow/topshot.ts`,
+ * `lib/chains/flow/allday.ts`, the external market adapter), which has no
+ * `HTTP` token. `/api/ufc-set-progress` answered "username lookup failed: …
+ * Top Shot GraphQL failed with 530" as an internal 500 on 11-26 2:30 PM PT.
  */
-const UPSTREAM_HTTP_RETRYABLE = /\bhttp (5\d\d|429)\b/
+const UPSTREAM_HTTP_RETRYABLE = /\b(?:http|failed with) (5\d\d|429)\b/
 
 /**
  * Classify a thrown value into a publishable error.

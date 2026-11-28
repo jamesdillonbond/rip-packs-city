@@ -221,6 +221,10 @@ describe("safeApiError — a third-party HTTP 5xx/429 is transient, not internal
     "Top Shot GQL HTTP 502: <html>bad gateway</html>",
     "ME activities HTTP 429: rate limited",
     "script HTTP 500",
+    // the GraphQL clients' shape, no HTTP token (11-26 ufc-set-progress 500)
+    "username lookup failed: atlas: bad_username; gql: Top Shot GraphQL failed with 530. Response body: <head>",
+    "NFL All Day GraphQL failed with 502. Response body: x",
+    "External market adapter failed with 429",
   ])("covers the other throw-site prefixes: %s", (message) => {
     expect(safeApiError(new Error(message)).code).toBe("upstream_unavailable")
   })
@@ -237,6 +241,8 @@ describe("safeApiError — a third-party HTTP 5xx/429 is transient, not internal
     ["a 400 likewise", "Flow script HTTP 400: invalid argument"],
     ["a status with no HTTP token", "this edition sold 530 times"],
     ["a status run into other digits", "pack listings HTTP 5030"],
+    ["a GraphQL 4xx is our request being wrong", "Top Shot GraphQL failed with 400. Response body: x"],
+    ["a 'failed with' count that is not a status", "backfill failed with 5300 rows left"],
   ])("CONTROL — %s stays a non-retryable 500", (_label, message) => {
     const safe = safeApiError(new Error(message))
     expect(safe.code).toBe("internal")
