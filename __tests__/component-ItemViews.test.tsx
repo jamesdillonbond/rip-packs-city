@@ -123,12 +123,14 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
   })
 
   it("BALLERZ catalog: renders Ballerz with their ratings and the team filter", async () => {
-    reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [{ template_id: 1, baller_number: 1, title: "BALLER #1", team: "Anaheim Yachts", body: "Human III", hair: null, jersey: null, accessories: null, jersey_number: "57", shooting: 91, playmaking: 73, defense: 76, dunks: 73, image_url: "https://ipfs.io/ipfs/x/1.png" }], total: 1 } })
+    reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [{ template_id: 1, set_id: 1, baller_number: 1, title: "BALLER #1", team: "Anaheim Yachts", body: "Human III", hair: null, jersey: null, accessories: null, jersey_number: "57", shooting: 91, playmaking: 73, defense: 76, dunks: 73, image_url: "https://ipfs.io/ipfs/x/1.png" }], total: 1 } })
     const out = await html(ItemMarket({ collection: ballerz, searchParams: { sort: "shooting" } }))
     expect(out).toContain("BALLER #1")
     expect(out).toContain("SHT 91")
     expect(out).toContain("Anaheim Yachts (230)")
     expect(out).toContain("Page 1 · 1 total")
+    // Numbers repeat across Gaia sets, so a Baller outside the main set names its set.
+    expect(out).toContain("Gaia set 1")
   })
 
   it("an item RPC has never seen says so instead of inventing details", async () => {

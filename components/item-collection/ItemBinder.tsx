@@ -39,6 +39,16 @@ type State = { kind: "idle" } | { kind: "loading" } | { kind: "failed" } | { kin
 const muted: React.CSSProperties = { fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--rpc-text-secondary)", lineHeight: 1.6 }
 const h2: React.CSSProperties = { fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--rpc-text-primary)", margin: "0 0 12px" }
 
+/** A plain GET form: the page reads ?wallet=, so no client routing is needed. */
+function WalletForm({ collection, initial }: { collection: "mfl" | "ballerz"; initial?: string | null }) {
+  return (
+    <form method="get" action={`/${collection}/collection`} style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }} role="search" aria-label="Look up a Flow wallet">
+      <input name="wallet" defaultValue={initial ?? ""} placeholder="Flow wallet address (0x…)" aria-label="Flow wallet address" spellCheck={false} autoCapitalize="none" autoCorrect="off" pattern="^(0x)?[0-9a-fA-F]{16}$" required style={{ flex: "1 1 260px", maxWidth: 420, padding: "8px 10px" }} />
+      <button type="submit" className="rpc-chip">{"Look up"}</button>
+    </form>
+  )
+}
+
 export default function ItemBinder({ collection, label }: { collection: "mfl" | "ballerz"; label: string }) {
   const params = useSearchParams()
   const wallet = params.get("wallet") || params.get("address")
@@ -74,7 +84,8 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
     return (
       <section className="rpc-card" style={{ padding: 16 }} data-state="no-wallet">
         <h2 style={h2}>{`Your ${label}`}</h2>
-        <p style={muted}>{`Enter a Flow wallet above to see its ${collection === "mfl" ? "Players, Clubs and Packs" : "Ballerz"}, read straight from the chain.`}</p>
+        <p style={muted}>{`Enter a Flow wallet to see its ${collection === "mfl" ? "Players, Clubs and Packs" : "Ballerz"}, read straight from the chain.`}</p>
+        <WalletForm collection={collection} />
       </section>
     )
   }
@@ -90,6 +101,7 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
       <section className="rpc-card" style={{ padding: 16 }} data-state="empty">
         <h2 style={h2}>{`Your ${label}`}</h2>
         <p style={muted}>{`This wallet holds no ${collection === "mfl" ? "MFL Players, Clubs or Packs" : "Ballerz"}.`}</p>
+        <WalletForm collection={collection} initial={wallet} />
       </section>
     )
   }
@@ -98,7 +110,8 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
   return (
     <section className="rpc-card" style={{ padding: 16 }} data-state="holdings">
       <h2 style={h2}>{`Your ${label}`}</h2>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+      <WalletForm collection={collection} initial={wallet} />
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "12px 0" }}>
         <button type="button" className="rpc-chip" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All</button>
         {kinds.map((k) => (
           <button key={k} type="button" className="rpc-chip" aria-pressed={filter === k} onClick={() => setFilter(k)}>

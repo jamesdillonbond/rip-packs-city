@@ -112,6 +112,14 @@ describe("WalletSearchBand", () => {
   // Panini — still holds; Panini now gets a USERNAME band routed to its own
   // public collection tab, because its edition pages were half of Google's
   // landings and had no next step at all.
+  it("renders NOTHING on MFL / BALLERZ — /share has no item-grain rows; their Binder has its own box (2026-11-28)", () => {
+    for (const id of ["mfl", "ballerz"]) {
+      const { container } = render(<WalletSearchBand scope="collection" collectionId={id} />)
+      expect(container.querySelector("[data-rpc-wallet-band]")).toBeNull()
+      cleanup()
+    }
+  })
+
   it("puts NO Flow wallet box on Panini (owners are usernames) — a username band instead", () => {
     const { container } = render(<WalletSearchBand scope="collection" collectionId="panini-blockchain" />)
     expect(container.querySelector("[data-rpc-wallet-band]")).toBeNull()

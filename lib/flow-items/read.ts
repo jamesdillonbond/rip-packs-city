@@ -243,6 +243,7 @@ export async function readItem(collectionId: string, kind: FlowItemKind, nftId: 
 
 export interface BallerRow {
   template_id: number
+  set_id: number
   baller_number: number | null
   title: string | null
   team: string | null
@@ -267,11 +268,12 @@ export interface BallerzQuery {
   offset?: number
 }
 
-const BALLER_COLS = "template_id,baller_number,title,team,body,hair,jersey,accessories,jersey_number,shooting,playmaking,defense,dunks,image_url"
+const BALLER_COLS = "template_id,set_id,baller_number,title,team,body,hair,jersey,accessories,jersey_number,shooting,playmaking,defense,dunks,image_url"
 
 export async function readBallerz(q: BallerzQuery = {}): Promise<Read<{ rows: BallerRow[]; total: number | null }>> {
   try {
-    let query = db.from("ballerz_templates").select(BALLER_COLS, { count: "exact" })
+    // A Baller is a MINTED template (2026-11-28: 122 set-2 templates were never minted).
+    let query = db.from("ballerz_templates").select(BALLER_COLS, { count: "exact" }).gt("minted", 0)
     if (q.team) query = query.eq("team", q.team)
     if (q.body) query = query.eq("body", q.body)
     if (q.number != null) query = query.eq("baller_number", q.number)
@@ -296,7 +298,7 @@ export async function readBallerzFacets(): Promise<Read<{ teams: Array<{ team: s
     let total = 0
     for (let from = 0; from < 12_000; from += 1000) {
       const { data, error } = await boundedRead(
-        db.from("ballerz_templates").select("template_id,team").order("template_id", { ascending: true }).range(from, from + 999),
+        db.from("ballerz_templates").select("template_id,team").gt("minted", 0).order("template_id", { ascending: true }).range(from, from + 999),
         "flow-items/ballerz-facets",
       )
       if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }

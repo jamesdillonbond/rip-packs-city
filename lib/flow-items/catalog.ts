@@ -6,7 +6,7 @@
 //     Baller #, with team, body, hair, jersey, accessories and four 0-99 ratings.
 // Both are readable without any holder (unlike MFL player traits).
 
-import { BALLERZ_TEMPLATE_IDS_SCRIPT, GAIA_TEMPLATES_SCRIPT, PACK_TEMPLATES_SCRIPT, cadenceU64Array, runScript } from "@/lib/flow-items/chain"
+import { BALLERZ_TEMPLATE_IDS_SCRIPT, GAIA_MINTED_SCRIPT, GAIA_TEMPLATES_SCRIPT, PACK_TEMPLATES_SCRIPT, cadenceU64Array, runScript } from "@/lib/flow-items/chain"
 import { BALLERZ_SET_IDS, intTrait } from "@/lib/flow-items/registry"
 
 const IPFS_GATEWAY = "https://ipfs.io/ipfs/"
@@ -65,6 +65,8 @@ export interface BallerzTemplateRow {
   dunks: number | null
   image_url: string | null
   metadata: Record<string, string>
+  /** NFTs minted from this template; null = not read. A Baller is a template with minted > 0. */
+  minted: number | null
   read_at: string
 }
 
@@ -89,6 +91,7 @@ export function ballerzRow(templateId: number, setId: number, m: Record<string, 
     dunks: intTrait(m.dunks),
     image_url: ipfsToHttp(m.img),
     metadata: m,
+    minted: null,
     read_at: nowIso,
   }
 }
@@ -107,5 +110,33 @@ export async function readBallerzTemplates(nowIso: string): Promise<BallerzTempl
       if (m) rows.push(ballerzRow(p.id, p.set, m, nowIso))
     }
   }
+  // Minted count per template. Gaia.getTotalMinted moves the whole Set resource in and out of
+  // storage, so a call over more than ~5 templates of set 2 (9,899 entries) exceeds the script
+  // computation limit (measured 2026-11-28): 5 per call, 12 in flight. A failed call leaves its
+  // templates' `minted` NULL — unread, not zero.
+  const jobs: Array<{ set: number; ids: number[] }> = []
+  for (const s of setIds) {
+    const ids = pairs.filter((p) => p.set === s).map((p) => p.id)
+    for (let i = 0; i < ids.length; i += 5) jobs.push({ set: s, ids: ids.slice(i, i + 5) })
+  }
+  const minted = new Map<number, number>()
+  let next = 0
+  await Promise.all(
+    Array.from({ length: 12 }, async () => {
+      while (next < jobs.length) {
+        const j = jobs[next++]
+        try {
+          const r = (await runScript(GAIA_MINTED_SCRIPT, [{ type: "UInt64", value: String(j.set) }, cadenceU64Array(j.ids)])) as Record<string, string>
+          for (const [k, v] of Object.entries(r)) {
+            const n = Number(v)
+            if (Number.isInteger(n) && n >= 0) minted.set(Number(k), n)
+          }
+        } catch {
+          /* left NULL */
+        }
+      }
+    }),
+  )
+  for (const r of rows) r.minted = minted.get(r.template_id) ?? null
   return rows
 }

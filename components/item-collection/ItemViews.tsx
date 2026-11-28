@@ -143,7 +143,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
         <p style={muted}>
           {isMfl
             ? "Every MFL Player, Club and Pack is one of a kind, so there is no edition price. RPC tracks every sale on Dapper's marketplace and prices a Player by recent sales of Players with the same rating and position."
-            : "Every Baller is one of a kind: 10,024 basketball avatars across 44 teams, each with its own ratings. RPC carries the full catalog and every on-chain sale."}
+            : "Every Baller is one of a kind: a basketball avatar with its own team, look and ratings. RPC carries every Baller ever minted and every on-chain sale."}
         </p>
       </section>
 
@@ -165,7 +165,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
                   />
                 )
               })}
-              {!isMfl && ballerFacets?.ok ? <Stat label="Ballerz in the catalog" value={formatCount(ballerFacets.value.total)} caption={`${formatCount(ballerFacets.value.teams.length)} teams`} /> : null}
+              {!isMfl && ballerFacets?.ok ? <Stat label="Ballerz minted" value={formatCount(ballerFacets.value.total)} caption={`${formatCount(ballerFacets.value.teams.length)} teams`} /> : null}
             </div>
             {isMfl && overview.value.byKind.pack && overview.value.byKind.pack.primary_sales > 0 ? (
               <p style={{ ...muted, marginTop: 12 }}>
@@ -269,6 +269,7 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
                     <img src={b.image_url} alt={b.title ?? `Baller #${b.baller_number}`} width={140} height={140} style={{ width: "100%", height: "auto", borderRadius: 6 }} loading="lazy" />
                   ) : null}
                   <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, marginTop: 6 }}>{b.title ?? `Baller #${b.baller_number ?? "?"}`}</div>
+                  {b.set_id !== 2 ? <div className="rpc-label">{`Gaia set ${b.set_id}`}</div> : null}
                   <div style={{ ...muted, fontSize: 12 }}>{b.team ?? "—"}</div>
                   <div style={{ ...muted, fontSize: 12 }}>{`SHT ${b.shooting ?? "—"} · PLY ${b.playmaking ?? "—"} · DEF ${b.defense ?? "—"} · DNK ${b.dunks ?? "—"}`}</div>
                 </div>

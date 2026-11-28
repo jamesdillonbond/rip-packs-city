@@ -241,6 +241,10 @@ export default function WalletSearchBand({
       return <PaniniUsernameBand collectionId={collectionId} />
     }
     if (c && c.dbChain !== "flow") return null
+    // 2026-11-28: MFL / BALLERZ (item grain) — /share is the edition-collection Total-FMV card
+    // and has no MFL or BALLERZ rows, so the band would answer a holder with an empty card.
+    // Their Binder tab carries its own wallet box (components/item-collection/ItemBinder).
+    if (c && c.grain === "item") return null
   }
 
   // 2026-10-20 live sweep: /insights/panini-premiums and /insights/panini-squeeze

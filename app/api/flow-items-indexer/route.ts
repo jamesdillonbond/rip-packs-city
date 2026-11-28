@@ -180,6 +180,10 @@ export async function POST(req: NextRequest) {
       }
       extra.ballerz_templates_read = ballerz.length
       extra.ballerz_templates_written = bw
+      extra.ballerz_minted_read = ballerz.filter((b) => b.minted !== null).length
+      extra.ballerz_minted_templates = ballerz.filter((b) => (b.minted ?? 0) > 0).length
+      // An unread minted count is not a failure of the write, but it is reported.
+      if (ballerz.some((b) => b.minted === null)) extra.ballerz_minted_unread = ballerz.filter((b) => b.minted === null).length
       written = (pd?.length ?? 0) + bw
       if (bw !== ballerz.length || (pd?.length ?? 0) !== packs.length) {
         ok = false

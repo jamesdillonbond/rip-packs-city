@@ -222,4 +222,12 @@ access(all) fun main(ids: [UInt64]): {UInt64: {String: String}} {
   return out
 }`
 
+/** Minted NFTs per template in one Gaia set (absent template → no entry). Keep calls ≤ 5 ids. */
+export const GAIA_MINTED_SCRIPT = `import Gaia from ${GAIA_ADDRESS}
+access(all) fun main(setID: UInt64, ids: [UInt64]): {UInt64: UInt64} {
+  let out: {UInt64: UInt64} = {}
+  for t in ids { if let n = Gaia.getTotalMinted(setID: setID, templateID: t) { out[t] = n } }
+  return out
+}`
+
 export { u64s as cadenceU64Array }

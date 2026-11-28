@@ -1099,6 +1099,23 @@ export function isPublicPath(pathname: string, method: string): boolean {
     return true
   }
 
+  // MFL + BALLERZ (item-grain, 2026-11-28): their two real tabs, the per-item page and the
+  // binder's holdings read are anon-public, like the published Flow collections' tabs above.
+  // ITS OWN RULE with the exact tab list — these collections have no sniper / packs / sets
+  // tab, so appending the slugs to the alternation above would open eight non-pages. The item
+  // route admits only the kinds each collection has and a numeric id. Anon-safety: every read
+  // is public on-chain data (sales, traits, a wallet's public collection) — the same class the
+  // 2026-07-17 audit cleared; nothing personal, no write. GET/HEAD only.
+  if (
+    (method === "GET" || method === "HEAD") &&
+    (/^\/(?:mfl|ballerz)\/(?:collection|market)$/.test(pathname) ||
+      /^\/mfl\/item\/(?:player|club|pack)\/\d{1,15}$/.test(pathname) ||
+      /^\/ballerz\/item\/baller\/\d{1,15}$/.test(pathname) ||
+      pathname === "/api/flow-items/holdings")
+  ) {
+    return true
+  }
+
   // Candy MLB's Market tab — anon-public, 2026-09-12. Collection joined it
   // 2026-09-19; see the dated note below.
   //

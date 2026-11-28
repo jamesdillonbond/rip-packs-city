@@ -87,6 +87,8 @@ describe("ballerz catalog rows", () => {
     const row = ballerzRow(1, 1, { id: "1", title: "BALLER #1", team: "Anaheim Yachts", body: "Human III", shooting: "91", dunks: "73", number: "57", img: "ipfs://Qmc7/1.png" }, "2026-11-28T00:00:00Z")
     expect(row).toMatchObject({ baller_number: 1, team: "Anaheim Yachts", shooting: 91, dunks: 73, jersey_number: "57", image_url: "https://ipfs.io/ipfs/Qmc7/1.png" })
     expect(row.defense).toBeNull()
+    // Minted is read separately; a row starts UNREAD, never assumed minted or unminted.
+    expect(row.minted).toBeNull()
     expect(row.hair).toBeNull()
   })
 
