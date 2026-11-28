@@ -105,6 +105,12 @@ export interface Collection {
    * (lib/candy/properties.ts). "property" is a URL / code word only — never rendered.
    */
   propertyPages?: "panini" | "candy"
+  /**
+   * "item": every NFT is one of a kind (no edition, no serial) — MFL players / clubs / packs and
+   * BALLERZ avatars (2026-11-28). Rows live in flow_items / flow_item_sales (lib/flow-items), and
+   * the shared pages render the item-grain views for these entries. Absent = edition grain.
+   */
+  grain?: "item"
 }
 
 export const COLLECTIONS: Collection[] = [
@@ -498,6 +504,53 @@ export const COLLECTIONS: Collection[] = [
     published: true,
     supabaseCollectionId: "209ade70-32c5-4470-bc7c-4793d660f713",
     pitch: "Wallet analytics, FMV, and pack/edition intelligence for Candy MLB on Solana — Metaplex Core, secondary on Magic Eden and OpenSea.",
+  },
+  {
+    // 2026-11-28 (Trevor: "go live with both collections"). ITEM grain: an MFL Player, Club or Pack
+    // is one NFT, priced by comparable Players (rating × position), not edition FMV. Data: the
+    // flow-items-indexer lane. Unpublished until the go-live checklist in
+    // docs/strategy/collections/mfl.md reads met.
+    id: "mfl",
+    label: "MFL",
+    shortLabel: "MFL",
+    sport: "Soccer",
+    chain: "flow",
+    dbChain: "flow",
+    partner: "MFL",
+    accent: "#14B8A6",
+    accentSoft: "#2DD4BF",
+    icon: "\u{1F3DF}\u{FE0F}",
+    pages: ["overview", "market", "collection"],
+    grain: "item",
+    published: false,
+    contractAddress: "0x8ebcbfd516b1da27",
+    contractName: "MFLPlayer",
+    cadenceCollectionPath: "/public/MFLPlayerCollection",
+    supabaseCollectionId: "46701f87-dc58-4edd-b38a-7b44d7acf6d4",
+    pitch: "Sales, comparable-player prices and wallet views for MFL (Metaverse Football League) Players, Clubs and Packs on Flow.",
+  },
+  {
+    // 2026-11-28. ITEM grain: 10,024 one-of-a-kind Ballerz (Gaia sets 1-3). Community-run since
+    // 2024; no on-chain sale since at least 2025-12-29, so no price is published — catalog,
+    // traits and wallet views only, and an honest "no recent sales" where a price would be.
+    id: "ballerz",
+    label: "BALLERZ",
+    shortLabel: "Ballerz",
+    sport: "Basketball",
+    chain: "flow",
+    dbChain: "flow",
+    partner: "BALLERZ community",
+    accent: "#F97316",
+    accentSoft: "#FB923C",
+    icon: "\u{1F3C0}",
+    pages: ["overview", "market", "collection"],
+    grain: "item",
+    published: false,
+    contractAddress: "0x8b148183c28ff88f",
+    contractName: "Gaia",
+    cadenceCollectionPath: "/public/GaiaCollection001",
+    supabaseCollectionId: "8ea6e910-7755-4130-8372-59693ee9b187",
+    pitch: "The full BALLERZ catalog — 10,024 Ballerz with team, traits and ratings — plus wallet views and sales on Flow.",
   },
   {
     id: "rwa",
