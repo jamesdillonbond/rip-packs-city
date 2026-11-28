@@ -42,7 +42,7 @@ ESPN's "season projection" never moved (all 277 players checked were identical e
 
 ## Optimizer — `lib/fast-break/threshold-optimizer.ts`
 
-Maximises P(every target cleared). Each stat total ~ Normal(Σ projected, k_stat × Σ projected × 1.3), k from this season's box scores (pts 3.02, reb 1.39, ast 1.22, stl 1.09, blk 1.08, 3PM 1.15, 3PA 1.06, FGM 1.20, FGA 1.33); (a Captain would count 1.5×, but thresholds runs have none); targets multiplied as independent. Pool = top 20 by coverage, all 5-combinations (× each Captain when a run has one). Within 1 point of the best odds it prefers the lineup that spends the fewest scarce plays (unlimited Moments are free).
+Maximises P(every target cleared). Each stat total ~ Normal(Σ projected, k_stat × Σ projected × 1.3), k from this season's box scores (pts 3.02, reb 1.39, ast 1.22, stl 1.09, blk 1.08, 3PM 1.15, 3PA 1.06, FGM 1.20, FGA 1.33); (a Captain would count 1.5×, but thresholds runs have none); targets are joined with their measured correlation (11-28): two targets use the exact bivariate normal — 3PM↔3PA 0.67, FGM↔FGA 0.76, PTS↔FGM 0.93, FTM↔FTA 0.94; pairs under 0.1 stay independent (`STAT_CORRELATION`, from 4,747 player-games of 10+ minutes, each game minus the player's own average). Multiplying the two chances had understated nights like "10 3PM + 20 3PA". Pool = top 20 by coverage, all 5-combinations (× each Captain when a run has one). Within 1 point of the best odds it prefers the lineup that spends the fewest scarce plays (unlimited Moments are free).
 
 Backtest on the 10 completed nights of the Nov 16–29 run, whole slate, no ownership limit: **9 of 10 nights won**, stated odds averaged 0.89 vs 0.90 realised (calibrated). The real constraint is the collector's own Moments and uses.
 
@@ -67,6 +67,6 @@ Backtest on the 10 completed nights of the Nov 16–29 run, whole slate, no owne
 
 ## Owed / next
 
-1. Correlated targets (3PM with 3PA) are modelled simply; revisit with a season of saved lineups.
+1. Re-measure `STAT_CORRELATION` and `STAT_DISPERSION` mid-season; read the track record's predicted-vs-cleared gap before changing either.
 2. Historic mode (350 roster points, ownership discounts) is not modelled.
 3. Hardcourt.io support and an X "tonight's targets" post are open ideas (areas/hardcourt-io-support).

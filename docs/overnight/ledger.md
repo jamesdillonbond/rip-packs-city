@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 11:41 AM PT — 🚀 code — Fast Break odds join correlated targets (3PM + 3PA, FGM + FGA)
+- **What:** Trevor: "Keep going". The threshold optimizer multiplied each target's chance as if independent. Measured on 4,747 player-games (10+ min, 10-20..11-27, each game minus the player's own average): 3PM↔3PA 0.67, FGM↔FGA 0.76, PTS↔FGM 0.93, FTM↔FTA 0.94; most other pairs < 0.2. Two targets now use the exact bivariate normal (Genz's algorithm, checked against direct integration to 1e-4 across every branch; `STAT_CORRELATION` in lib/fast-break/threshold-optimizer.ts). Multiplying had understated nights like "10 3PM + 20 3PA". The lineup picked and the shown chance can both change on two-target nights; the track record measures whether the new chance is right.
+- **Revert:** `git revert` this commit.
+
 ### 2026-11-28 · 11:36 AM PT — 🚀 code — Panini: FULL runs every 8 h (2 AM, 10 AM, 6 PM PT), WALK at the other even hours
 
 `lib/chains/panini/run-mode.ts` + `__tests__/panini-run-mode.test.ts` (Trevor decision 11-28). Was FULL at 2/6/10 AM-PM PT. Odd-hour catch-up starts stay FULL; `PANINI_RUN_MODE` override unchanged. Server decides; no laptop change. Expect ~1,000 more editions priced/day (~14%), full rotation ~7 d vs ~8; discovery/pack pages every 8 h not 4. ⚠ The daily freshness check still expects 06:00 PT to be FULL — re-tune it after a day of real runs. **Revert:** revert the code commit by message, or restore `return ptHour(at) % 4 === 0 ? "walk" : "full"`.
