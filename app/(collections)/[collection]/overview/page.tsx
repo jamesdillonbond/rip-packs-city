@@ -15,6 +15,8 @@ import { getCollectionByUrlSlug } from "@/lib/collection-slug";
 import { readCollectionStatsForPage } from "@/lib/collection-stats/read";
 import PaniniPropertyGrid from "@/components/collection/PaniniPropertyGrid";
 import CandyPropertyGrid from "@/components/collection/CandyPropertyGrid";
+import { getCollection } from "@/lib/collections";
+import { ItemOverview } from "@/components/item-collection/ItemViews";
 
 export default async function OverviewPage({
   params,
@@ -22,6 +24,10 @@ export default async function OverviewPage({
   params: Promise<{ collection: string }>;
 }) {
   const { collection } = await params;
+  // 2026-11-28: ITEM-grain collections (MFL, BALLERZ) have no editions, so none of the edition
+  // overview applies; they render their own sales / comparable-price view (registry switch).
+  const registry = getCollection(collection);
+  if (registry?.grain === "item") return <ItemOverview collection={registry} />;
   // Market cap is a server read (bounded, Suspense-wrapped) handed to the client as
   // a slot, so a slow read never holds the overview. An unknown slug gets no tile.
   const dbSlug = getCollectionByUrlSlug(collection)?.dbSlug ?? null;

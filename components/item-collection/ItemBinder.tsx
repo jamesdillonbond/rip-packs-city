@@ -1,0 +1,140 @@
+"use client"
+// components/item-collection/ItemBinder.tsx
+//
+// The item-grain binder (MFL, BALLERZ): a wallet's Players / Clubs / Packs or Ballerz, read
+// live from chain by /api/flow-items/holdings. Four states, never conflated:
+//   no wallet given · the read failed · the wallet holds none · the holdings.
+
+import Link from "next/link"
+import { useEffect, useState } from "react"
+import { useSearchParams } from "next/navigation"
+import { formatCount, formatCurrency } from "@/lib/format"
+import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
+import { itemHref, itemSubtitle } from "@/lib/flow-items/format"
+
+interface Held {
+  kind: FlowItemKind
+  nft_id: string
+  read: boolean
+  name: string | null
+  image_url: string | null
+  overall: number | null
+  positions: string[] | null
+  division: number | null
+}
+interface CompValue { median_usd: number; sales: number }
+interface Answer {
+  counts: Partial<Record<FlowItemKind, number>>
+  capped: boolean
+  unread: number
+  items: Held[]
+  priced: { value_usd: number; priced: number; players: number } | null
+  ladder_error: string | null
+  values: Record<string, CompValue | null>
+}
+
+type Result = { wallet: string; kind: "failed" } | { wallet: string; kind: "ok"; data: Answer }
+type State = { kind: "idle" } | { kind: "loading" } | { kind: "failed" } | { kind: "ok"; data: Answer }
+
+const muted: React.CSSProperties = { fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--rpc-text-secondary)", lineHeight: 1.6 }
+const h2: React.CSSProperties = { fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--rpc-text-primary)", margin: "0 0 12px" }
+
+export default function ItemBinder({ collection, label }: { collection: "mfl" | "ballerz"; label: string }) {
+  const params = useSearchParams()
+  const wallet = params.get("wallet") || params.get("address")
+  // The last answer, tagged with the wallet it answers for: "loading" is derived (no answer
+  // for THIS wallet yet), so a new wallet can never show the previous wallet's holdings.
+  const [result, setResult] = useState<Result | null>(null)
+  const [filter, setFilter] = useState<FlowItemKind | "all">("all")
+
+  useEffect(() => {
+    if (!wallet) return
+    let live = true
+    fetch(`/api/flow-items/holdings?collection=${collection}&wallet=${encodeURIComponent(wallet)}`)
+      .then(async (r) => {
+        if (!r.ok) throw new Error(String(r.status))
+        return (await r.json()) as Answer
+      })
+      .then((data) => live && setResult({ wallet, kind: "ok", data }))
+      .catch(() => live && setResult({ wallet, kind: "failed" }))
+    return () => {
+      live = false
+    }
+  }, [collection, wallet])
+
+  const state: State = !wallet
+    ? { kind: "idle" }
+    : !result || result.wallet !== wallet
+      ? { kind: "loading" }
+      : result.kind === "ok"
+        ? { kind: "ok", data: result.data }
+        : { kind: "failed" }
+
+  if (state.kind === "idle") {
+    return (
+      <section className="rpc-card" style={{ padding: 16 }} data-state="no-wallet">
+        <h2 style={h2}>{`Your ${label}`}</h2>
+        <p style={muted}>{`Enter a Flow wallet above to see its ${collection === "mfl" ? "Players, Clubs and Packs" : "Ballerz"}, read straight from the chain.`}</p>
+      </section>
+    )
+  }
+  if (state.kind === "loading") return <p style={muted} role="status">Reading the wallet from Flow…</p>
+  if (state.kind === "failed") {
+    return <p style={muted} role="status" data-state="read-failed">{"Couldn't read this wallet from Flow right now. Try again in a minute."}</p>
+  }
+
+  const d = state.data
+  const kinds = (Object.keys(d.counts) as FlowItemKind[]).filter((k) => (d.counts[k] ?? 0) > 0)
+  if (kinds.length === 0) {
+    return (
+      <section className="rpc-card" style={{ padding: 16 }} data-state="empty">
+        <h2 style={h2}>{`Your ${label}`}</h2>
+        <p style={muted}>{`This wallet holds no ${collection === "mfl" ? "MFL Players, Clubs or Packs" : "Ballerz"}.`}</p>
+      </section>
+    )
+  }
+  const shown = d.items.filter((i) => filter === "all" || i.kind === filter)
+
+  return (
+    <section className="rpc-card" style={{ padding: 16 }} data-state="holdings">
+      <h2 style={h2}>{`Your ${label}`}</h2>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+        <button type="button" className="rpc-chip" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All</button>
+        {kinds.map((k) => (
+          <button key={k} type="button" className="rpc-chip" aria-pressed={filter === k} onClick={() => setFilter(k)}>
+            {`${FLOW_ITEM_UNITS[k].many} · ${formatCount(d.counts[k] ?? 0)}`}
+          </button>
+        ))}
+      </div>
+      {collection === "mfl" ? (
+        <p style={muted}>
+          {d.priced
+            ? `Players valued by comparable sales: ${formatCurrency(d.priced.value_usd)} across ${formatCount(d.priced.priced)} of ${formatCount(d.priced.players)} Players. Players without 3 recent comparable sales, Clubs and Packs are not priced yet.`
+            : "Comparable-sales values are unavailable right now; the holdings below are complete."}
+        </p>
+      ) : (
+        <p style={muted}>Ballerz are not priced: there are too few recent sales to price one fairly.</p>
+      )}
+      {d.capped ? <p style={muted}>{`Showing the newest ${formatCount(d.items.length)}; this wallet holds more.`}</p> : null}
+      {d.unread > 0 ? <p style={muted}>{`${formatCount(d.unread)} items could not be read this time and show without details.`}</p> : null}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 12, marginTop: 12 }}>
+        {shown.map((i) => {
+          const v = d.values[i.nft_id]
+          return (
+            <Link key={`${i.kind}:${i.nft_id}`} href={itemHref(collection, i.kind, i.nft_id)} className="rpc-card" style={{ padding: 8, color: "inherit" }}>
+              {i.image_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={i.image_url} alt="" width={140} height={140} style={{ width: "100%", height: "auto", borderRadius: 6 }} loading="lazy" />
+              ) : null}
+              <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, marginTop: 6 }}>{i.name ?? `${FLOW_ITEM_UNITS[i.kind].one} #${i.nft_id}`}</div>
+              <div style={{ ...muted, fontSize: 12 }}>{i.read ? itemSubtitle(i.kind, i.overall, i.positions, i.division) : "Details not read"}</div>
+              {i.kind === "player" && collection === "mfl" ? (
+                <div style={{ ...muted, fontSize: 12 }}>{v ? `≈ ${formatCurrency(v.median_usd)} (${v.sales} sales)` : "No comparable sales"}</div>
+              ) : null}
+            </Link>
+          )
+        })}
+      </div>
+    </section>
+  )
+}

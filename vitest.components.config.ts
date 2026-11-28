@@ -75,6 +75,8 @@ export default defineConfig({
         "components/panini/**/*.tsx",
         "components/alerts/**/*.tsx",
         "components/fast-break/**/*.tsx",
+        // 2026-11-28: MFL + BALLERZ item-grain views (__tests__/component-ItemViews, component-ItemBinder).
+        "components/item-collection/**/*.tsx",
         "components/rtr/**/*.tsx",
         "components/insights/**/*.tsx",
         // Added 2026-07-31 (test-coverage pass): three previously-UNMEASURED

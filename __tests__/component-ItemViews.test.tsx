@@ -1,0 +1,168 @@
+import { describe, it, expect, vi, beforeEach } from "vitest"
+import { renderToStaticMarkup } from "react-dom/server"
+import type { ReactElement } from "react"
+
+// 2026-11-28: item-grain views (MFL, BALLERZ). Pinned: a failed read says it failed and shows
+// no number; an empty read says what empty means; a Player is priced only with ≥ 3 comparable
+// sales; units are Players / Clubs / Packs / Ballerz, never Moments.
+
+const reads = {
+  overview: vi.fn(),
+  sales: vi.fn(),
+  ladder: vi.fn(),
+  item: vi.fn(),
+  ballerz: vi.fn(),
+  facets: vi.fn(),
+}
+vi.mock("@/lib/flow-items/read", async (orig) => {
+  const actual = await orig<typeof import("@/lib/flow-items/read")>()
+  return {
+    ...actual,
+    readItemOverview: (...a: unknown[]) => reads.overview(...a),
+    readSales: (...a: unknown[]) => reads.sales(...a),
+    readCompLadder: (...a: unknown[]) => reads.ladder(...a),
+    readItem: (...a: unknown[]) => reads.item(...a),
+    readBallerz: (...a: unknown[]) => reads.ballerz(...a),
+    readBallerzFacets: (...a: unknown[]) => reads.facets(...a),
+  }
+})
+
+import { ItemDetail, ItemMarket, ItemOverview } from "@/components/item-collection/ItemViews"
+import { getCollection } from "@/lib/collections"
+
+const mfl = getCollection("mfl")!
+const ballerz = getCollection("ballerz")!
+const sale = { kind: "player", nft_id: 93952, price_usd: 29, venue: "dapper_storefront_v1", is_primary: false, sold_at: new Date().toISOString(), overall_at_sale: 81, positions_at_sale: ["CB", "LB"], division_at_sale: null, buyer_address: "0x1", seller_address: "0x2", transaction_hash: "abc", name: "Satoshi Miyoshi", image_url: null }
+const ladderRow = { overall: 81, position_group: "DEF", sales: 4, median_usd: 29, p25_usd: 25, p75_usd: 35, last_sale_at: "2026-11-28" }
+
+async function html(el: Promise<ReactElement | null>) {
+  const e = await el
+  return e ? renderToStaticMarkup(e) : ""
+}
+
+beforeEach(() => {
+  reads.overview.mockResolvedValue({ ok: true, value: { days: 30, byKind: { player: { sales: 10, volume_usd: 200, buyers: 7, primary_sales: 0, primary_volume_usd: 0, last_sale_at: "2026-11-28" } }, buyers: 7, lastSaleAt: "2026-11-28", firstSaleAt: "2025-12-29" } })
+  reads.sales.mockResolvedValue({ ok: true, value: { rows: [sale], total: 1 } })
+  reads.ladder.mockResolvedValue({ ok: true, value: [ladderRow] })
+  reads.item.mockResolvedValue({ ok: true, value: { kind: "player", nft_id: 93952, name: "Satoshi Miyoshi", image_url: null, traits: { overall: "81", positions: "CB, LB" }, overall: 81, positions: ["CB", "LB"], division: null, holder_address: "0x1", holder_checked_at: null, traits_read_at: null } })
+  reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
+  reads.facets.mockResolvedValue({ ok: true, value: { teams: [{ team: "Anaheim Yachts", n: 230 }], total: 10024 } })
+})
+
+describe("ItemOverview", () => {
+  it("renders the 30-day totals, the price ladder and recent sales", async () => {
+    const out = await html(ItemOverview({ collection: mfl }))
+    expect(out).toContain("Players sold")
+    expect(out).toContain("Player prices by rating")
+    expect(out).toContain("Satoshi Miyoshi")
+    expect(out).not.toMatch(/moment/i)
+  })
+
+  it("a failed totals read says so and shows no count", async () => {
+    reads.overview.mockResolvedValue({ ok: false, error: "timeout" })
+    const out = await html(ItemOverview({ collection: mfl }))
+    expect(out).toContain('data-state="read-failed"')
+    expect(out).not.toContain("Players sold")
+  })
+
+  it("BALLERZ with no sale says why, not just an empty table", async () => {
+    reads.overview.mockResolvedValue({ ok: true, value: { days: 30, byKind: {}, buyers: 0, lastSaleAt: null, firstSaleAt: null } })
+    reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
+    const out = await html(ItemOverview({ collection: ballerz }))
+    expect(out).toContain('data-state="no-sales"')
+    expect(out).toContain("10,024")
+  })
+})
+
+describe("ItemDetail", () => {
+  it("prices a Player from ≥ 3 comparable sales and states the basis", async () => {
+    const out = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
+    expect(out).toContain("Comparable sales")
+    expect(out).toContain("$29.00")
+    expect(out).toContain("Median of 4 sales of DEF Players rated 81")
+  })
+
+  it("does not price a Player with too few comparable sales", async () => {
+    reads.ladder.mockResolvedValue({ ok: true, value: [{ ...ladderRow, sales: 2 }] })
+    const out = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
+    expect(out).not.toContain("Comparable sales</div>")
+    expect(out).toContain("Fewer than 3 sales of Players rated 81")
+  })
+
+  it("a failed comps read is reported, not rendered as no price", async () => {
+    reads.ladder.mockResolvedValue({ ok: false, error: "timeout" })
+    const out = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
+    expect(out).toContain("comparable sales right now")
+    expect(out).not.toContain("Fewer than 3")
+  })
+})
+
+describe("ItemMarket", () => {
+  it("BALLERZ catalog: an empty filter result says no match", async () => {
+    const out = await html(ItemMarket({ collection: ballerz, searchParams: { team: "Nobody" } }))
+    expect(out).toContain('data-state="empty"')
+  })
+
+  it("MFL sales: a failed read says so", async () => {
+    reads.sales.mockResolvedValue({ ok: false, error: "timeout" })
+    const out = await html(ItemMarket({ collection: mfl, searchParams: {} }))
+    expect(out).toContain('data-state="read-failed"')
+  })
+})
+
+describe("ItemMarket / ItemDetail — populated paths", () => {
+  it("MFL sales: filters are echoed and a full page offers the next one", async () => {
+    reads.sales.mockResolvedValue({ ok: true, value: { rows: Array.from({ length: 50 }, (_, i) => ({ ...sale, nft_id: i + 1, transaction_hash: `t${i}` })), total: 120 } })
+    const out = await html(ItemMarket({ collection: mfl, searchParams: { kind: "player", min: "80", max: "90", sort: "price", page: "2" } }))
+    expect(out).toContain("Page 2 · 120 total")
+    expect(out).toContain("← Newer")
+    expect(out).toContain("Older →")
+    expect(out).toContain("/mfl/market?kind=player&amp;min=80&amp;max=90&amp;sort=price&amp;page=3")
+    const call = reads.sales.mock.calls.at(-1)?.[1] as Record<string, unknown>
+    expect(call).toMatchObject({ kind: "player", minOverall: 80, maxOverall: 90, sort: "price", offset: 50 })
+  })
+
+  it("BALLERZ catalog: renders Ballerz with their ratings and the team filter", async () => {
+    reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [{ template_id: 1, baller_number: 1, title: "BALLER #1", team: "Anaheim Yachts", body: "Human III", hair: null, jersey: null, accessories: null, jersey_number: "57", shooting: 91, playmaking: 73, defense: 76, dunks: 73, image_url: "https://ipfs.io/ipfs/x/1.png" }], total: 1 } })
+    const out = await html(ItemMarket({ collection: ballerz, searchParams: { sort: "shooting" } }))
+    expect(out).toContain("BALLER #1")
+    expect(out).toContain("SHT 91")
+    expect(out).toContain("Anaheim Yachts (230)")
+    expect(out).toContain("Page 1 · 1 total")
+  })
+
+  it("an item RPC has never seen says so instead of inventing details", async () => {
+    reads.item.mockResolvedValue({ ok: true, value: null })
+    reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
+    const out = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 5 }))
+    expect(out).toContain("Player #5")
+    expect(out).toContain("has not read this item")
+    expect(out).toContain('data-state="empty"')
+  })
+
+  it("a Club shows its division and traits, and is never priced", async () => {
+    reads.item.mockResolvedValue({ ok: true, value: { kind: "club", nft_id: 3108, name: "Vitoria Setubal", image_url: "https://x/logo.webp", traits: { city: "Setúbal", division: "9" }, overall: null, positions: null, division: 9, holder_address: "0x1", holder_checked_at: null, traits_read_at: new Date().toISOString() } })
+    reads.sales.mockResolvedValue({ ok: true, value: { rows: [{ ...sale, kind: "club", nft_id: 3108, overall_at_sale: null, positions_at_sale: null, division_at_sale: 9, is_primary: false, venue: "dapper_offers_v2" }], total: 1 } })
+    const out = await html(ItemDetail({ collection: mfl, kind: "club", nftId: 3108 }))
+    expect(out).toContain("Division 9")
+    expect(out).toContain("Setúbal")
+    expect(out).toContain("Offer")
+    expect(out).not.toContain("Comparable sales")
+  })
+
+  it("failed item and sales reads both say so", async () => {
+    reads.item.mockResolvedValue({ ok: false, error: "x" })
+    reads.sales.mockResolvedValue({ ok: false, error: "x" })
+    const out = await html(ItemDetail({ collection: mfl, kind: "pack", nftId: 9 }))
+    expect(out.match(/data-state="read-failed"/g)?.length).toBe(2)
+  })
+
+  it("the overview names MFL's own primary Pack sales and the top-sales table", async () => {
+    reads.overview.mockResolvedValue({ ok: true, value: { days: 30, byKind: { pack: { sales: 20, volume_usd: 300, buyers: 9, primary_sales: 8, primary_volume_usd: 160, last_sale_at: "2026-11-28" } }, buyers: 9, lastSaleAt: "2026-11-28", firstSaleAt: "2025-12-29" } })
+    reads.ladder.mockResolvedValue({ ok: true, value: [] })
+    const out = await html(ItemOverview({ collection: mfl }))
+    expect(out).toContain("8 of the Pack sales ($160.00) were sold by MFL itself.")
+    expect(out).toContain("Top sales · 30 days")
+    expect(out).toContain("Not enough Player sales")
+  })
+})

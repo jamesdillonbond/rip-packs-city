@@ -1,0 +1,408 @@
+// components/item-collection/ItemViews.tsx
+//
+// Server views for the ITEM-grain collections (MFL, BALLERZ — lib/collections.ts `grain:
+// "item"`). Every panel renders one of three states: the read failed (says so), the read
+// succeeded and is empty (says what that means), or rows. No panel fabricates a number.
+
+import Link from "next/link"
+import { formatCount, formatCurrency } from "@/lib/format"
+import type { Collection } from "@/lib/collections"
+import {
+  collectionIdForSlug,
+  readBallerz,
+  readBallerzFacets,
+  readCompLadder,
+  readItem,
+  readItemOverview,
+  readSales,
+  compValueFor,
+  positionGroup,
+  type CompRow,
+  type SaleView,
+} from "@/lib/flow-items/read"
+import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
+import { VENUE_LABEL, flowscanTxHref, itemHref, itemSubtitle, shortDatePt, timeAgo } from "@/lib/flow-items/format"
+
+const card: React.CSSProperties = { padding: 16, marginBottom: 16 }
+const h2: React.CSSProperties = { fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--rpc-text-primary)", margin: "0 0 12px" }
+const muted: React.CSSProperties = { fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--rpc-text-secondary)", lineHeight: 1.6 }
+const grid = (min: number): React.CSSProperties => ({ display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${min}px, 1fr))`, gap: 12 })
+
+function Unavailable({ what }: { what: string }) {
+  return (
+    <p style={muted} role="status" data-state="read-failed">
+      {`Couldn't load ${what} right now. Try again in a minute.`}
+    </p>
+  )
+}
+
+function Stat({ label, value, caption }: { label: string; value: string; caption?: string }) {
+  return (
+    <div className="rpc-stat-tile" style={{ padding: 12 }}>
+      <div className="rpc-stat-eyebrow">{label}</div>
+      <div className="rpc-stat-value">{value}</div>
+      {caption ? <div className="rpc-stat-caption">{caption}</div> : null}
+    </div>
+  )
+}
+
+function SalesTable({ rows, urlSlug, showItem = true }: { rows: SaleView[]; urlSlug: string; showItem?: boolean }) {
+  return (
+    <div className="rpc-table-wrapper">
+      <table className="rpc-table">
+        <thead>
+          <tr>
+            {showItem ? <th scope="col">Item</th> : null}
+            <th scope="col">Details at sale</th>
+            <th scope="col" style={{ textAlign: "right" }}>Price</th>
+            <th scope="col">Type</th>
+            <th scope="col">When</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={`${r.transaction_hash}:${r.kind}:${r.nft_id}`}>
+              {showItem ? (
+                <td className="rpc-table-cell--player">
+                  <Link href={itemHref(urlSlug, r.kind, r.nft_id)} style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "inherit" }}>
+                    {r.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={r.image_url} alt="" width={32} height={32} style={{ borderRadius: 4, objectFit: "cover" }} loading="lazy" />
+                    ) : null}
+                    <span>{r.name ?? `${FLOW_ITEM_UNITS[r.kind].one} #${r.nft_id}`}</span>
+                  </Link>
+                </td>
+              ) : null}
+              <td className="rpc-table-cell--muted">{itemSubtitle(r.kind, r.overall_at_sale, r.positions_at_sale, r.division_at_sale)}</td>
+              <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCurrency(r.price_usd)}</td>
+              <td className="rpc-table-cell--muted">{r.is_primary ? "Primary" : (VENUE_LABEL[r.venue] ?? r.venue)}</td>
+              <td className="rpc-table-cell--muted">
+                <a href={flowscanTxHref(r.transaction_hash)} target="_blank" rel="noopener noreferrer" title={shortDatePt(r.sold_at)}>
+                  {timeAgo(r.sold_at)}
+                </a>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/** Median sale by rating × position group — the comparable-sales ladder Players are priced from. */
+function CompLadder({ rows }: { rows: CompRow[] }) {
+  const groups = ["GK", "DEF", "MID", "FWD"]
+  const ratings = [...new Set(rows.filter((r) => r.sales >= 3).map((r) => r.overall))].sort((a, b) => b - a)
+  if (ratings.length === 0) return <p style={muted}>Not enough Player sales in the last 30 days to compare by rating yet.</p>
+  return (
+    <div className="rpc-table-wrapper">
+      <table className="rpc-table">
+        <thead>
+          <tr>
+            <th scope="col">Rating</th>
+            {groups.map((g) => <th key={g} scope="col" style={{ textAlign: "right" }}>{g}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {ratings.map((o) => (
+            <tr key={o}>
+              <td className="rpc-table-cell--mono">{o}</td>
+              {groups.map((g) => {
+                const c = rows.find((r) => r.overall === o && r.position_group === g)
+                return (
+                  <td key={g} className="rpc-table-cell--mono" style={{ textAlign: "right" }}>
+                    {c && c.sales >= 3 ? <span title={`${c.sales} sales · middle half ${formatCurrency(c.p25_usd)}–${formatCurrency(c.p75_usd)}`}>{formatCurrency(c.median_usd)} <span style={{ opacity: 0.6 }}>({c.sales})</span></span> : "—"}
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export async function ItemOverview({ collection }: { collection: Collection }) {
+  const cid = collectionIdForSlug(collection.id)
+  if (!cid) return null
+  const isMfl = collection.id === "mfl"
+  const [overview, recent, top, ladder] = await Promise.all([
+    readItemOverview(cid, 30),
+    readSales(cid, { limit: 15 }),
+    readSales(cid, { sort: "price", days: 30, limit: 10 }),
+    isMfl ? readCompLadder(30) : Promise.resolve(null),
+  ])
+  const ballerFacets = isMfl ? null : await readBallerzFacets()
+  const kinds: FlowItemKind[] = isMfl ? ["player", "club", "pack"] : ["baller"]
+
+  return (
+    <div data-item-grain={collection.id}>
+      <section className="rpc-card" style={card}>
+        <h2 style={h2}>{isMfl ? "MFL on RPC" : "BALLERZ on RPC"}</h2>
+        <p style={muted}>
+          {isMfl
+            ? "Every MFL Player, Club and Pack is one of a kind, so there is no edition price. RPC tracks every sale on Dapper's marketplace and prices a Player by recent sales of Players with the same rating and position."
+            : "Every Baller is one of a kind: 10,024 basketball avatars across 44 teams, each with its own ratings. RPC carries the full catalog and every on-chain sale."}
+        </p>
+      </section>
+
+      <section className="rpc-card" style={card} aria-label="Last 30 days">
+        <h2 style={h2}>Last 30 days</h2>
+        {!overview.ok ? (
+          <Unavailable what="sales totals" />
+        ) : (
+          <>
+            <div style={grid(170)}>
+              {kinds.map((k) => {
+                const s = overview.value.byKind[k]
+                return (
+                  <Stat
+                    key={k}
+                    label={`${FLOW_ITEM_UNITS[k].many} sold`}
+                    value={formatCount(s?.sales ?? 0)}
+                    caption={s ? `${formatCurrency(s.volume_usd)} · ${formatCount(s.buyers)} buyers` : "No sales in 30 days"}
+                  />
+                )
+              })}
+              {!isMfl && ballerFacets?.ok ? <Stat label="Ballerz in the catalog" value={formatCount(ballerFacets.value.total)} caption={`${formatCount(ballerFacets.value.teams.length)} teams`} /> : null}
+            </div>
+            {isMfl && overview.value.byKind.pack && overview.value.byKind.pack.primary_sales > 0 ? (
+              <p style={{ ...muted, marginTop: 12 }}>
+                {`${formatCount(overview.value.byKind.pack.primary_sales)} of the Pack sales (${formatCurrency(overview.value.byKind.pack.primary_volume_usd)}) were sold by MFL itself.`}
+              </p>
+            ) : null}
+            {overview.value.lastSaleAt === null ? (
+              <p style={{ ...muted, marginTop: 12 }} data-state="no-sales">
+                {`No ${collection.label} sale on chain since December 29, 2025, the earliest block RPC reads. Older history is being added.`}
+              </p>
+            ) : null}
+          </>
+        )}
+      </section>
+
+      {isMfl && ladder ? (
+        <section className="rpc-card" style={card} aria-label="Player prices by rating">
+          <h2 style={h2}>Player prices by rating</h2>
+          <p style={{ ...muted, marginBottom: 12 }}>Median sale over the last 30 days, by rating at the time of sale and position group. Sales count in brackets; cells with fewer than 3 sales are left blank.</p>
+          {ladder.ok ? <CompLadder rows={ladder.value} /> : <Unavailable what="Player prices" />}
+        </section>
+      ) : null}
+
+      <section className="rpc-card" style={card} aria-label="Recent sales">
+        <h2 style={h2}>Recent sales</h2>
+        {!recent.ok ? <Unavailable what="recent sales" /> : recent.value.rows.length === 0 ? (
+          <p style={muted} data-state="empty">No sales recorded yet.</p>
+        ) : (
+          <SalesTable rows={recent.value.rows} urlSlug={collection.id} />
+        )}
+        <p style={{ ...muted, marginTop: 8 }}><Link href={`/${collection.id}/market`}>{isMfl ? "All sales →" : "Browse the catalog →"}</Link></p>
+      </section>
+
+      {top.ok && top.value.rows.length > 0 ? (
+        <section className="rpc-card" style={card} aria-label="Top sales, 30 days">
+          <h2 style={h2}>Top sales · 30 days</h2>
+          <SalesTable rows={top.value.rows} urlSlug={collection.id} />
+        </section>
+      ) : null}
+    </div>
+  )
+}
+
+type SP = Record<string, string | string[] | undefined>
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? null
+const intOrNull = (v: string | null) => (v !== null && /^\d+$/.test(v) ? Number(v) : null)
+
+export async function ItemMarket({ collection, searchParams }: { collection: Collection; searchParams: SP }) {
+  const cid = collectionIdForSlug(collection.id)
+  if (!cid) return null
+  const page = Math.max(1, intOrNull(one(searchParams.page)) ?? 1)
+
+  if (collection.id === "ballerz") {
+    const team = one(searchParams.team)
+    const sortRaw = one(searchParams.sort)
+    const sort = (["shooting", "playmaking", "defense", "dunks"] as const).find((s) => s === sortRaw) ?? "number"
+    const per = 48
+    const [list, facets] = await Promise.all([
+      readBallerz({ team, sort, limit: per, offset: (page - 1) * per }),
+      readBallerzFacets(),
+    ])
+    const q = (p: Record<string, string | number | null>) => {
+      const u = new URLSearchParams()
+      const merged = { team, sort: sort === "number" ? null : sort, page: null, ...p }
+      for (const [k, v] of Object.entries(merged)) if (v !== null && v !== undefined && v !== "") u.set(k, String(v))
+      const s = u.toString()
+      return `/ballerz/market${s ? `?${s}` : ""}`
+    }
+    return (
+      <section className="rpc-card" style={card} aria-label="BALLERZ catalog">
+        <h2 style={h2}>BALLERZ catalog</h2>
+        <form method="get" action="/ballerz/market" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+          <label style={muted}>
+            {"Team "}
+            <select name="team" defaultValue={team ?? ""} aria-label="Team">
+              <option value="">All teams</option>
+              {facets.ok ? facets.value.teams.map((t) => <option key={t.team} value={t.team}>{`${t.team} (${t.n})`}</option>) : null}
+            </select>
+          </label>
+          <label style={muted}>
+            {"Sort "}
+            <select name="sort" defaultValue={sort} aria-label="Sort">
+              <option value="number">Baller #</option>
+              <option value="shooting">Shooting</option>
+              <option value="playmaking">Playmaking</option>
+              <option value="defense">Defense</option>
+              <option value="dunks">Dunks</option>
+            </select>
+          </label>
+          <button type="submit" className="rpc-chip">Apply</button>
+        </form>
+        {!list.ok ? <Unavailable what="the catalog" /> : list.value.rows.length === 0 ? (
+          <p style={muted} data-state="empty">No Ballerz match these filters.</p>
+        ) : (
+          <>
+            <div style={grid(150)}>
+              {list.value.rows.map((b) => (
+                <div key={b.template_id} className="rpc-card" style={{ padding: 8 }}>
+                  {b.image_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={b.image_url} alt={b.title ?? `Baller #${b.baller_number}`} width={140} height={140} style={{ width: "100%", height: "auto", borderRadius: 6 }} loading="lazy" />
+                  ) : null}
+                  <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, marginTop: 6 }}>{b.title ?? `Baller #${b.baller_number ?? "?"}`}</div>
+                  <div style={{ ...muted, fontSize: 12 }}>{b.team ?? "—"}</div>
+                  <div style={{ ...muted, fontSize: 12 }}>{`SHT ${b.shooting ?? "—"} · PLY ${b.playmaking ?? "—"} · DEF ${b.defense ?? "—"} · DNK ${b.dunks ?? "—"}`}</div>
+                </div>
+              ))}
+            </div>
+            <Pager page={page} hasMore={list.value.total !== null ? page * per < list.value.total : list.value.rows.length === per} total={list.value.total} hrefFor={(p) => q({ page: p })} />
+          </>
+        )}
+      </section>
+    )
+  }
+
+  const kindRaw = one(searchParams.kind)
+  const kind = (["player", "club", "pack"] as const).find((k) => k === kindRaw) ?? null
+  const min = intOrNull(one(searchParams.min))
+  const max = intOrNull(one(searchParams.max))
+  const sort = one(searchParams.sort) === "price" ? "price" : "recent"
+  const per = 50
+  const res = await readSales(cid, { kind, minOverall: min, maxOverall: max, sort, limit: per, offset: (page - 1) * per, days: sort === "price" ? 30 : undefined })
+  const q = (p: Record<string, string | number | null>) => {
+    const u = new URLSearchParams()
+    const merged = { kind, min, max, sort: sort === "recent" ? null : sort, page: null, ...p }
+    for (const [k, v] of Object.entries(merged)) if (v !== null && v !== undefined && v !== "") u.set(k, String(v))
+    const s = u.toString()
+    return `/mfl/market${s ? `?${s}` : ""}`
+  }
+  return (
+    <section className="rpc-card" style={card} aria-label="MFL sales">
+      <h2 style={h2}>MFL sales</h2>
+      <form method="get" action="/mfl/market" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12, alignItems: "center" }}>
+        <label style={muted}>
+          {"Type "}
+          <select name="kind" defaultValue={kind ?? ""} aria-label="Type">
+            <option value="">All</option>
+            <option value="player">Players</option>
+            <option value="club">Clubs</option>
+            <option value="pack">Packs</option>
+          </select>
+        </label>
+        <label style={muted}>{"Rating "}<input name="min" inputMode="numeric" defaultValue={min ?? ""} placeholder="min" size={4} aria-label="Minimum rating" /></label>
+        <label style={muted}><input name="max" inputMode="numeric" defaultValue={max ?? ""} placeholder="max" size={4} aria-label="Maximum rating" /></label>
+        <label style={muted}>
+          {"Sort "}
+          <select name="sort" defaultValue={sort} aria-label="Sort">
+            <option value="recent">Most recent</option>
+            <option value="price">Highest price (30 days)</option>
+          </select>
+        </label>
+        <button type="submit" className="rpc-chip">Apply</button>
+      </form>
+      {!res.ok ? <Unavailable what="sales" /> : res.value.rows.length === 0 ? (
+        <p style={muted} data-state="empty">No sales match these filters.</p>
+      ) : (
+        <>
+          <SalesTable rows={res.value.rows} urlSlug="mfl" />
+          <Pager page={page} hasMore={res.value.total !== null ? page * per < res.value.total : res.value.rows.length === per} total={res.value.total} hrefFor={(p) => q({ page: p })} />
+        </>
+      )}
+    </section>
+  )
+}
+
+function Pager({ page, hasMore, total, hrefFor }: { page: number; hasMore: boolean; total: number | null; hrefFor: (p: number) => string }) {
+  return (
+    <nav aria-label="Pages" style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 12, ...muted }}>
+      {page > 1 ? <Link href={hrefFor(page - 1)}>← Newer</Link> : null}
+      <span>{`Page ${page}${total !== null ? ` · ${formatCount(total)} total` : ""}`}</span>
+      {hasMore ? <Link href={hrefFor(page + 1)}>Older →</Link> : null}
+    </nav>
+  )
+}
+
+export async function ItemDetail({ collection, kind, nftId }: { collection: Collection; kind: FlowItemKind; nftId: number }) {
+  const cid = collectionIdForSlug(collection.id)
+  if (!cid) return null
+  const [item, sales, ladder] = await Promise.all([
+    readItem(cid, kind, nftId),
+    readSales(cid, { kind, nftId, limit: 50 }),
+    kind === "player" ? readCompLadder(30) : Promise.resolve(null),
+  ])
+  const unit = FLOW_ITEM_UNITS[kind].one
+  const it = item.ok ? item.value : null
+  const lastSale = sales.ok ? sales.value.rows[0] : undefined
+  const title = it?.name ?? lastSale?.name ?? `${unit} #${nftId}`
+  const comp = kind === "player" && ladder?.ok && it ? compValueFor(ladder.value, it.overall, positionGroup(it.positions)) : null
+  const traits = it?.traits ? Object.entries(it.traits).filter(([k]) => k !== "name") : []
+
+  return (
+    <div data-item-grain={collection.id} data-item-kind={kind}>
+      <section className="rpc-card" style={{ ...card, display: "flex", gap: 16, flexWrap: "wrap" }}>
+        {it?.image_url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={it.image_url} alt={title} width={180} height={180} style={{ borderRadius: 8, objectFit: "contain" }} />
+        ) : null}
+        <div style={{ flex: "1 1 260px" }}>
+          <div className="rpc-label">{`${collection.label} ${unit} · #${nftId}`}</div>
+          <h1 style={{ ...h2, fontSize: 26, margin: "6px 0 8px" }}>{title}</h1>
+          {it ? <p style={muted}>{itemSubtitle(kind, it.overall, it.positions, it.division)}</p> : null}
+          {!item.ok ? <Unavailable what="this item" /> : null}
+          {item.ok && !it ? <p style={muted}>{"RPC has not read this item's details yet; it appears here once it trades."}</p> : null}
+          {kind === "player" ? (
+            <div style={{ marginTop: 12 }}>
+              {ladder && !ladder.ok ? <Unavailable what="comparable sales" /> : comp ? (
+                <Stat
+                  label="Comparable sales"
+                  value={formatCurrency(comp.median_usd)}
+                  caption={`Median of ${comp.sales} sales of ${comp.basis === "rating_and_position" ? `${positionGroup(it?.positions)} Players` : "Players"} rated ${it?.overall}, last 30 days · middle half ${formatCurrency(comp.p25_usd)}–${formatCurrency(comp.p75_usd)}`}
+                />
+              ) : (
+                <p style={muted}>{it?.overall != null ? `Fewer than 3 sales of Players rated ${it.overall} in the last 30 days, so no comparable price.` : "No rating read yet, so no comparable price."}</p>
+              )}
+            </div>
+          ) : null}
+        </div>
+      </section>
+
+      {traits.length > 0 ? (
+        <section className="rpc-card" style={card} aria-label="Traits">
+          <h2 style={h2}>Traits</h2>
+          <div style={grid(140)}>
+            {traits.map(([k, v]) => <Stat key={k} label={k.replace(/([A-Z])/g, " $1")} value={String(v ?? "—")} />)}
+          </div>
+          {it?.traits_read_at ? <p style={{ ...muted, marginTop: 8 }}>{`Read from the holder's collection ${timeAgo(it.traits_read_at)}.`}</p> : null}
+        </section>
+      ) : null}
+
+      <section className="rpc-card" style={card} aria-label="Sales history">
+        <h2 style={h2}>Sales history</h2>
+        {!sales.ok ? <Unavailable what="sales history" /> : sales.value.rows.length === 0 ? (
+          <p style={muted} data-state="empty">No sale of this item since December 29, 2025.</p>
+        ) : (
+          <SalesTable rows={sales.value.rows} urlSlug={collection.id} showItem={false} />
+        )}
+      </section>
+    </div>
+  )
+}
