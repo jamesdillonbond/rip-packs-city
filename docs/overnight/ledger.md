@@ -13,6 +13,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 2:20 PM PT — 🚀 code + DB — Fast Break: Pro plans tomorrow too; Historic mode gets an optimizer and sync
+
+- **Pro look-ahead:** the sync reader also opens the next night's chip and records that night's Moment list; `/api/fast-break/tonight` on Pro plans tonight against tomorrow's own list and plays-left (skipped when tomorrow has no cards).
+- **Historic (`?mode=historic`):** reader on `nbatopshot.com/fastbreak?league=simulation` → `fast_break_ingest_historic` → `fast_break_historic_pool` (per user × night, Roster Points with the collector's discount). `GET /api/fast-break/historic` + `HistoricLineupClient`: best 5 legends ≤ 350 RP by exact DP; legends in the saved lineup (no STL/BLK on Top Shot) count as a lower bound ("at least").
+- **DB:** migration `20261128213553_audit_20261128_fast_break_pro_next_night_and_historic` (applied earlier this session; file committed now). `fast_break_ingest_topshot` re-created from the 20261128195017 body plus next-night cards.
+- **Revert:** `git revert` the code commit (message "Fast Break: Pro plans tomorrow too…"). DB: `drop function public.fast_break_ingest_historic(jsonb); drop table public.fast_break_historic_pool;` and re-apply `fast_break_ingest_topshot` from `20261128195017`.
+
 ### 2026-11-28 · 1:45 PM PT — 🗄 APPLIED `20261128214412` — the display-name trigger fills only an EMPTY name; a typed lowercase name is a choice
 - **What:** Trevor: "Do what you think is best". Since `20261109060000`, `fill_display_name_from_wallet_username` also overwrote any all-lowercase display name with the handle's casing whenever that wallet's `wallet_usernames` row was written. The branch had no remaining legitimate use. No writer produces a system lowercase name (`save_user_wallet` stores the caller's value or NULL, and signup leaves it NULL). The one batch that did was the 11-08 backfill: mavhill / awesemo, re-cased today. The other 14 lowercase names all match an all-lowercase handle. Its only remaining effect was re-casing a name a user typed on purpose. Proven in a rolled-back block on a real row: a typed `mavhill` survives a handle write, and the control (NULL) still fills `MavHill`. Live body md5 `a81a9cce…` = file. Live row unchanged.
 - **Revert:** re-apply the function body from `20261109060000_audit_20261109_display_name_signup_trigger.sql`.
