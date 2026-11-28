@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 10:40 AM PT — 🗄 APPLIED `20261128184001` — Sold-tab container search enrols hourly, not every 5 min
+- **What:** `run_sold_container_open_search()` (pg_cron 946, `3-59/5`): the enrol scan runs only on the :03 tick; reading answered windows and asking the next ones still run every tick. The run log gains `enrol_ran`. md5-asserted splice of the live body (`940fc962…` → `3628c790…`); SECURITY DEFINER, config and grants verified unchanged; old body in `flowty_archive.audit_20261128_sold_container_search_body`.
+- **Why:** a finished backfill (70 containers enrolled 11-27 10–11 AM PT, all resolved by 5 PM PT, 0 enrolled since) still re-ran a 142,734-buffer enrol scan every 5 min that returned only already-enrolled rows; ticks took 10–29 s (#5 by disk reads, 24 h to 8:05 AM PT). Cost: a newly sold box joins the search within 60 min instead of 5.
+- **Revert:** `CREATE OR REPLACE` from the archived prosrc (header: plpgsql, SECURITY DEFINER, `search_path public, pg_temp`, `statement_timeout 60s`).
+
 ### 2026-11-28 · 10:31 AM PT — 🗄 APPLIED `20261128183106` — pg_cron 825 (ts-sold-floor-clear) every 10 min on :x0
 - **What:** `cron.alter_job(825)` `4,10,14,24,30,34,44,50,54` → `0,10,20,30,40,50`; cadence-watchlist note updated. Function untouched. Still all even minutes (the 11-26 deadlock fix holds); max gap still 10 min; 9 → 6 ticks/h.
 - **Why:** the #1 query by disk reads (24 h to 8:05 AM PT: 216 calls × 33 s / 38,523 blocks). The 11-26 move put six ticks on `:x4`, where the `4-59/5` lanes 625 and 619 start: those ticks went p50 15.5 → 32.1 s, while the never-moved `:10/:30/:50` control went 12.6 → 14.7 s. Expected ~237 → ~90 s/h of DB time. Cost: average wait for a sold floor ~3.3 → ~5 min (max unchanged); verify capacity 54 → 36/h (eligible queue 0). Lesson appended to `cron-and-schedulers.md` under the 11-26 entry.
