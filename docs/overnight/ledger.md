@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 11:18 AM PT — 📝 DOCS — Candy force-resync read measured; the LATERAL rewrite is the #121 trade, not shipped
+- `docs/reference/database.md`: `DISTINCT ON` 12.1 s / 108,737 buffers vs `LATERAL` 4.8 s / 151,154 buffers (same 3,128 rows) for the #141 Candy force resync's read; recorded beside #121 so it is not re-tried blind. The lever is #141's root cause in job 303, not this read.
+- **Revert:** docs only.
+
 ### 2026-11-28 · 11:05 AM PT — 📝 DOCS — `20261128183106` and `20261128184001` verified on production ticks
 - **ts-sold-floor-clear on :x0:** 10:40 / 10:50 / 11:00 AM PT ticks took 21.4 / 16.4 / 16.8 s (`extra.duration_ms`; 11:00 handled 51 floors), inside the 13–19 s band of the never-moved control ticks, vs p50 32.1 s on the old :x4 slots.
 - **Sold-tab container search:** skip ticks 10:43–10:58 AM PT took 50–90 ms (were 10–44 s) and log `enrol_ran: false`; the 11:03 AM PT tick ran the scan (`enrol_ran: true`, 21.6 s, 0 new boxes).
