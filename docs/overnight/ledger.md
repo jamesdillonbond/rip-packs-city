@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 11:05 AM PT — 📝 DOCS — `20261128183106` and `20261128184001` verified on production ticks
+- **ts-sold-floor-clear on :x0:** 10:40 / 10:50 / 11:00 AM PT ticks took 21.4 / 16.4 / 16.8 s (`extra.duration_ms`; 11:00 handled 51 floors), inside the 13–19 s band of the never-moved control ticks, vs p50 32.1 s on the old :x4 slots.
+- **Sold-tab container search:** skip ticks 10:43–10:58 AM PT took 50–90 ms (were 10–44 s) and log `enrol_ran: false`; the 11:03 AM PT tick ran the scan (`enrol_ran: true`, 21.6 s, 0 new boxes).
+- **Revert:** docs only (each change's revert is in its own entry).
+
 ### 2026-11-28 · 11:00 AM PT — 🗄 APPLIED `20261128184259` — sold-pack open-tx reads: packs the 60-read cap leaves out stay due (scheduled Sold-tab lane check)
 - **What:** `dispatch_sold_pack_open_tx_reads` (pg_cron 945, `6-56/10`) pushed every pack it examined an hour on, including readable unread ones its `p_max` cap left out; due packs mostly arrive on one tick an hour, so the drain ran ~60–100 reads an hour, not 60 a tick (10:40 AM PT: 922 readable Top Shot sold packs with no pulls, 824 never read; 2 of the last 4 ticks dispatched 0). Now a pack the cap leaves out keeps its `read_next_at`. Body = live prosrc (md5 `485f2811…`, = `20261127233707`) + 3 changes. Verified: 10:56 tick dispatched 60 and left 813 due (before, they would have moved to 11:56). Check numbers (lanes all ok, no alarm rows, Trevor’s Sold tab TS 97/36/61/0, AD 99/30/37/31) in packs.md’s running-state bullet. Job stays every 10 min until the drain hits ~0, then hourly.
 - **Revert:** re-apply the `dispatch_sold_pack_open_tx_reads` block of `20261127233707`.
