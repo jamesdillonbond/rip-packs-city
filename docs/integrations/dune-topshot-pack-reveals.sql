@@ -15,6 +15,21 @@
 --    WHERE wallet_addr ~ '^0x[0-9a-f]{16}$';
 -- Never save a wallet list as a Dune query's default value.
 --
+-- PARAMETER {{extra}} (added 2026-11-28): pulls ALREADY ON RECORD but unnamed whose pack was opened
+--   on or after 2025-10-15, so no reveal row above carries them (11-28: 47 pulls, mostly All Day). One
+--   token per pull, '<coll>:<pack_nft_id>:<nft_id>', built at run time from
+--   SELECT string_agg(CASE WHEN o.collection_id = '95f28a17-224a-4025-96ad-adf8a4c63bfd' THEN 'ts' ELSE 'ad' END
+--                     || ':' || o.pack_nft_id || ':' || o.nft_id, ',')
+--     FROM public.pack_open_pulls o
+--     JOIN LATERAL (SELECT block_height FROM public.pack_rips r0
+--                    WHERE r0.collection_id = o.collection_id AND r0.pack_nft_id = o.pack_nft_id LIMIT 1) r ON true
+--    WHERE o.edition_id IS NULL AND r.block_height >= 130290659
+--      AND o.collection_id IN ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'dee28451-5d62-409e-a1ad-a83f763ac070')
+--      AND o.nft_id ~ '^[0-9]+$' AND o.pack_nft_id ~ '^[0-9]+$';
+--   Pass 'none' when that is empty. Their mint lookups run to the run date (they may postdate 2025-10-15);
+--   load_pack_reveal_import() names the existing row (keyed by collection, pack, nft) and never
+--   overwrites a named one. reveal_tx / reveal_block are NULL for these rows.
+--
 -- OUTPUT -> public.pack_reveal_import (collection = 'ts' -> 95f28a17-224a-4025-96ad-adf8a4c63bfd,
 -- 'ad' -> dee28451-5d62-409e-a1ad-a83f763ac070; edition_key = All Day editionID; source = 'dune'),
 -- then SELECT public.load_pack_reveal_import();
@@ -44,6 +59,13 @@ revealed AS (
     AND cardinality(e.topics) > 0
     AND (c.coll, json_extract_scalar(e.data, '$.id')) IN (SELECT coll, pack_id FROM left_wallet)
 ),
+extra_items AS (
+  SELECT split_part(trim(t.tok), ':', 1) AS coll, split_part(trim(t.tok), ':', 2) AS pack_id,
+         CAST(NULL AS varchar) AS reveal_tx, CAST(NULL AS bigint) AS reveal_block,
+         'moment' AS item_kind, split_part(trim(t.tok), ':', 3) AS item_id
+  FROM UNNEST(split('{{extra}}', ',')) AS t(tok)
+  WHERE regexp_like(trim(t.tok), '^(ts|ad):[0-9]+:[0-9]+$')
+),
 items AS (
   SELECT r.coll, r.pack_id, r.reveal_tx, r.reveal_block,
          CASE WHEN strpos(t.tok, '.PackNFT.') > 0 THEN 'pack' ELSE 'moment' END AS item_kind,
@@ -51,6 +73,8 @@ items AS (
   FROM revealed r
   CROSS JOIN UNNEST(split(r.nfts, ',')) AS t(tok)
   WHERE regexp_like(trim(t.tok), '^A\.(0b2a3299cc857e29\.(TopShot|PackNFT)|e4cf4bdc1751c65d\.(AllDay|PackNFT))\.[0-9]+$')
+  UNION ALL
+  SELECT * FROM extra_items
 ),
 ts_mint AS (
   SELECT json_extract_scalar(data, '$.momentID') AS moment_id,
@@ -59,7 +83,8 @@ ts_mint AS (
          CAST(json_extract_scalar(data, '$.subeditionID') AS integer) AS subedition_id,
          CAST(json_extract_scalar(data, '$.serialNumber') AS integer) AS serial_number
   FROM flow.cadence_events
-  WHERE block_date >= DATE '2020-10-01' AND block_date < DATE '2025-10-15'
+  WHERE block_date >= DATE '2020-10-01'
+    AND (block_date < DATE '2025-10-15' OR EXISTS (SELECT 1 FROM extra_items x WHERE x.coll = 'ts'))
     AND cardinality(topics) > 0
     AND topics[1] = 'A.0b2a3299cc857e29.TopShot.MomentMinted'
     AND json_extract_scalar(data, '$.momentID') IN (SELECT item_id FROM items WHERE coll = 'ts' AND item_kind = 'moment')
@@ -69,7 +94,8 @@ ad_mint AS (
          json_extract_scalar(data, '$.editionID') AS edition_key,
          CAST(json_extract_scalar(data, '$.serialNumber') AS integer) AS serial_number
   FROM flow.cadence_events
-  WHERE block_date >= DATE '2021-06-01' AND block_date < DATE '2025-10-15'
+  WHERE block_date >= DATE '2021-06-01'
+    AND (block_date < DATE '2025-10-15' OR EXISTS (SELECT 1 FROM extra_items x WHERE x.coll = 'ad'))
     AND cardinality(topics) > 0
     AND topics[1] = 'A.e4cf4bdc1751c65d.AllDay.MomentNFTMinted'
     AND json_extract_scalar(data, '$.id') IN (SELECT item_id FROM items WHERE coll = 'ad' AND item_kind = 'moment')
