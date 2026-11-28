@@ -145,6 +145,9 @@ describe("ThresholdLineupClient", () => {
     r2.unmount()
     warm = { data: { ...okData, runRecord: null }, loading: false, error: null }
     expect(render(<ThresholdLineupClient {...props} />).container.textContent).not.toContain("Your run on Top Shot")
+    cleanup()
+    warm = { data: { ...okData, runRecord: null, runRecordPartial: true }, loading: false, error: null }
+    expect(render(<ThresholdLineupClient {...props} />).container.textContent).toContain("only partly synced")
   })
 })
 

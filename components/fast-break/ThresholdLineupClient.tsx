@@ -36,6 +36,7 @@ interface TonightResponse {
   lineup: TonightLineup | null
   runRecord?: { won: number; lost: number; missed: number; toPlay: number } | null
   runRecordFailed?: boolean
+  runRecordPartial?: boolean
   trackRecord?: { scored: number; cleared: number; avgPredicted: number | null; pending: number } | null
   trackRecordFailed?: boolean
   slateBest: {
@@ -234,6 +235,8 @@ export default function ThresholdLineupClient({ walletAddr, runId, gameDate, mod
         </div>
         {data.runRecordFailed ? (
           <div style={{ ...LABEL, marginBottom: 12 }}>Your run record couldn&apos;t be loaded.</div>
+        ) : data.runRecordPartial ? (
+          <div style={{ ...LABEL, marginBottom: 12 }}>Your run record is only partly synced — use Sync from Top Shot below.</div>
         ) : data.runRecord ? (
           <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-secondary)", marginBottom: 12 }}>
             Your run on Top Shot: won {data.runRecord.won} of {data.runRecord.won + data.runRecord.lost + data.runRecord.missed} night

@@ -27,7 +27,8 @@ export const topShotSyncSchema = z.object({
     .array(
       z.object({
         date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-        objective: z.string().min(5).max(200),
+        // Null when the night's chip could not be opened; its status still counts.
+        objective: z.string().min(5).max(200).nullable(),
         // The collector's own result for that night, read off the date chip (2026-11-28).
         status: z.enum(NIGHT_STATUSES).nullable().optional(),
       }),
@@ -56,7 +57,9 @@ export function modeOf(contestId: string): "classic" | "pro" {
  *   - every night is a date chip; Pro chips carry a set-count badge ("WON Mon, Nov 16 +5");
  *   - clicking a chip sets ?contest=contest-run-nba-<mode>-<runStart>-<nightDate>;
  *   - each player card carries title="N of M plays left" or "Unlimited plays".
- * Returns {error} instead of a partial payload when the page does not look as measured.
+ * Returns {error} instead of a partial payload when the page does not look as measured. Every date
+ * chip is recorded from its own label (date + result); a chip that will not open keeps its result
+ * and sends objective null rather than dropping the night (2026-11-28: one run lost 5 of 13 nights).
  */
 export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
   const RPC = "https://www.rippackscity.com/nba-top-shot/fast-break";
@@ -75,16 +78,28 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
   const objective = () => (main().innerText.match(/Combine for[^\n]+/) || [null])[0];
   const et = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map((p) => [p.type, p.value]));
   const today = et.year + "-" + et.month + "-" + et.day;
-  const nights = []; const seenDates = new Set(); let runPrefix = null;
+  // A chip's own text carries its date and the collector's result ("WON Mon, Nov 16"), so every
+  // night is recorded from the label even if clicking it fails; the click only adds the objective.
+  const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+  const labelDate = (g) => {
+    if (g[2] === "Today") return today;
+    const mo = MONTHS[g[4]]; if (!mo) return null;
+    let y = Number(et.year); if (mo - Number(et.month) > 6) y -= 1; else if (Number(et.month) - mo > 6) y += 1;
+    return y + "-" + String(mo).padStart(2, "0") + "-" + String(Number(g[5])).padStart(2, "0");
+  };
+  const nights = []; const byDate = new Map(); let runPrefix = null;
   for (const lab of [...new Set(chips().map(norm))]) {
-    const el = chips().filter((e) => norm(e) === lab).pop(); if (!el) continue;
-    const before = new URLSearchParams(location.search).get("contest"); el.click(); let c = before;
-    for (let w = 0; w < 20; w++) { await sleep(200); c = new URLSearchParams(location.search).get("contest"); if (c && c !== before) break; }
-    const m = (c || "").match(/^(contest-run-nba-(classic|pro)-\d{4}-\d{2}-\d{2})-(\d{4}-\d{2}-\d{2})$/);
-    if (!m || seenDates.has(m[3])) continue;
-    await sleep(900); const o = objective(); if (!o) continue;
-    const st = (lab.match(chipRe) || [])[1];
-    runPrefix = m[1]; seenDates.add(m[3]); nights.push({ date: m[3], objective: o, status: st ? st.toLowerCase().replace(" ", "_") : null });
+    const g = lab.match(chipRe); const date = g && labelDate(g); if (!date || byDate.has(date)) continue;
+    const night = { date, objective: null, status: g[1] ? g[1].toLowerCase().replace(" ", "_") : null };
+    byDate.set(date, night); nights.push(night);
+    for (let attempt = 0; attempt < 3 && !night.objective; attempt++) {
+      const el = chips().filter((e) => norm(e) === lab).pop(); if (!el) break;
+      const before = new URLSearchParams(location.search).get("contest"); el.click(); let c = before;
+      for (let w = 0; w < 25; w++) { await sleep(200); c = new URLSearchParams(location.search).get("contest"); if (c && c !== before) break; }
+      const m = (c || "").match(/^(contest-run-nba-(classic|pro)-\d{4}-\d{2}-\d{2})-(\d{4}-\d{2}-\d{2})$/);
+      if (!m || m[3] !== date) continue;
+      await sleep(700); runPrefix = m[1]; night.objective = objective();
+    }
   }
   if (!runPrefix) return JSON.stringify({ error: "no_contest_id" });
   nights.sort((a, b) => (a.date < b.date ? -1 : 1));

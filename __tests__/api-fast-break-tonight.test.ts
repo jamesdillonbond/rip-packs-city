@@ -196,10 +196,18 @@ describe("POST /api/fast-break/tonight", () => {
 
   it("returns the collector's synced run record, and flags a failed read instead of a zero record", async () => {
     readyNight(slate(7))
+    state.tables.fast_break_nights.list = { data: null, count: 4, error: null }
     state.tables.fast_break_user_nights = { list: { data: [{ status: "won" }, { status: "won" }, { status: "lost" }, { status: "open" }], error: null } }
     let body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
     expect(body.runRecord).toEqual({ won: 2, lost: 1, missed: 0, toPlay: 1 })
     expect(body.runRecordFailed).toBe(false)
+
+    // Fewer synced results than the run has nights: partial, never a short record.
+    state.tables.fast_break_nights.list = { data: null, count: 13, error: null }
+    body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    expect(body.runRecord).toBeNull()
+    expect(body.runRecordPartial).toBe(true)
+    state.tables.fast_break_nights.list = { data: null, count: 4, error: null }
     state.tables.fast_break_user_nights = { list: { data: null, error: { message: "boom" } } }
     const res = await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))
     expect(res.status).toBe(200) // tonight's lineup still builds

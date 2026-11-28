@@ -302,17 +302,23 @@ export async function POST(req: NextRequest) {
     // reports as failed; no rows means not synced yet — never "0 nights won".
     let runRecord: RunRecord | null = null
     let runRecordFailed = false
+    let runRecordPartial = false
     {
       const { data: un, error: unErr } = await supabase
         .from("fast_break_user_nights")
         .select("status")
         .eq("user_id", user.id)
         .eq("run_id", runId)
-      if (unErr) {
-        console.error("[fast-break-tonight] user nights:", unErr.message)
+      const { count: runNights, error: rnErr } = await supabase
+        .from("fast_break_nights")
+        .select("game_date", { count: "exact", head: true })
+        .eq("run_id", runId)
+      if (unErr || rnErr || runNights == null) {
+        console.error("[fast-break-tonight] user nights:", unErr?.message ?? rnErr?.message ?? "no count")
         runRecordFailed = true
       } else {
-        runRecord = summarizeRunRecord((un ?? []) as any[])
+        runRecord = summarizeRunRecord((un ?? []) as any[], runNights)
+        runRecordPartial = runRecord == null && (un ?? []).length > 0
       }
     }
 
@@ -321,6 +327,7 @@ export async function POST(req: NextRequest) {
         walletAddr,
         runRecord,
         runRecordFailed,
+        runRecordPartial,
         trackRecord,
         trackRecordFailed,
         runId,

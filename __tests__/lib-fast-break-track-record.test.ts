@@ -63,6 +63,10 @@ describe("summarizeRunRecord", () => {
     const rows = ["won", "won", "lost", "won", "missed", "open", "upcoming"].map(status => ({ status }))
     expect(summarizeRunRecord(rows)).toEqual({ won: 3, lost: 1, missed: 1, toPlay: 2 })
   })
+  it("is null when fewer nights are synced than the run has — a short record is not the record", () => {
+    expect(summarizeRunRecord([{ status: "won" }, { status: "lost" }], 13)).toBeNull()
+    expect(summarizeRunRecord([{ status: "won" }, { status: "lost" }], 2)).toEqual({ won: 1, lost: 1, missed: 0, toPlay: 0 })
+  })
   it("is null — not a 0-win record — when nothing has been synced", () => {
     expect(summarizeRunRecord([])).toBeNull()
   })

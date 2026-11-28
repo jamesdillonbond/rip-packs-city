@@ -112,4 +112,17 @@ describe("POST /api/fast-break/topshot-sync", () => {
     const bad = await POST(req({ ...PAYLOAD, nights: [{ date: "2026-11-27", objective: "Combine for 35 Rebounds", status: "champion" }] }))
     expect(bad.status).toBe(400)
   })
+
+  it("keeps a night whose chip would not open — its result counts, its objective is null", async () => {
+    const res = await POST(req({ ...PAYLOAD, nights: [...PAYLOAD.nights, { date: "2026-11-20", objective: null, status: "won" }] }))
+    expect(res.status).toBe(200)
+    expect(calls.rpc[0].args.p.nights).toContainEqual({ date: "2026-11-20", objective: null, status: "won" })
+  })
+
+  it("ships a reader that parses as JavaScript", async () => {
+    const { TOPSHOT_READER_SOURCE } = await import("@/lib/fast-break/topshot-sync")
+    expect(() => new Function(`return ${TOPSHOT_READER_SOURCE}`)).not.toThrow()
+    expect(TOPSHOT_READER_SOURCE).toContain("labelDate")
+  })
 })
+

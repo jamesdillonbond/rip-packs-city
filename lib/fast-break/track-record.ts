@@ -92,8 +92,11 @@ export type RunRecord = { won: number; lost: number; missed: number; toPlay: num
  * The collector's own run so far, from the Top Shot date chips synced into fast_break_user_nights.
  * Top Shot ranks a run on nights WON (the top 50 qualify for the Finals). Null when nothing synced.
  */
-export function summarizeRunRecord(rows: Array<{ status: string }>): RunRecord | null {
+export function summarizeRunRecord(rows: Array<{ status: string }>, runNights?: number): RunRecord | null {
   if (rows.length === 0) return null
+  // A record missing nights is not the record: 5 of 13 nights lost to a flaky read would publish
+  // "won 5 of 6" for a collector who had won 9 of 11.
+  if (runNights != null && rows.length < runNights) return null
   const n = (s: string[]) => rows.filter(r => s.includes(r.status)).length
   return { won: n(["won"]), lost: n(["lost"]), missed: n(["missed", "no_entry"]), toPlay: n(["open", "upcoming", "live"]) }
 }
