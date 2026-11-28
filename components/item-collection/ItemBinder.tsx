@@ -22,7 +22,7 @@ interface Held {
   positions: string[] | null
   division: number | null
 }
-interface CompValue { median_usd: number; sales: number }
+interface CompValue { p25_usd: number; p75_usd: number; sales: number }
 interface Answer {
   counts: Partial<Record<FlowItemKind, number>>
   capped: boolean
@@ -122,7 +122,7 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
       {collection === "mfl" ? (
         <p style={muted}>
           {d.priced
-            ? `Players valued by comparable sales: ${formatCurrency(d.priced.value_usd)} across ${formatCount(d.priced.priced)} of ${formatCount(d.priced.players)} Players. Players without 3 recent comparable sales, Clubs and Packs are not priced yet.`
+            ? `Squad estimate from comparable sales: ${formatCurrency(d.priced.value_usd)} across ${formatCount(d.priced.priced)} of ${formatCount(d.priced.players)} Players (the average recent sale of Players with the same rating and position). One Player can sell well above or below it; Players without 3 comparable sales, Clubs and Packs are not counted.`
             : "Comparable-sales values are unavailable right now; the holdings below are complete."}
         </p>
       ) : (
@@ -142,7 +142,7 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
               <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, marginTop: 6 }}>{i.name ?? `${FLOW_ITEM_UNITS[i.kind].one} #${i.nft_id}`}</div>
               <div style={{ ...muted, fontSize: 12 }}>{i.read ? itemSubtitle(i.kind, i.overall, i.positions, i.division) : "Details not read"}</div>
               {i.kind === "player" && collection === "mfl" ? (
-                <div style={{ ...muted, fontSize: 12 }}>{v ? `≈ ${formatCurrency(v.median_usd)} (${v.sales} sales)` : "No comparable sales"}</div>
+                <div style={{ ...muted, fontSize: 12 }}>{v ? `Similar: ${formatCurrency(v.p25_usd)}–${formatCurrency(v.p75_usd)}` : "No comparable sales"}</div>
               ) : null}
             </Link>
           )

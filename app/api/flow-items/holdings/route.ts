@@ -7,9 +7,11 @@ import { compValueFor, positionGroup, readCompLadder, type CompValue } from "@/l
 // GET /api/flow-items/holdings?collection=mfl|ballerz&wallet=0x…
 //
 // A wallet's MFL Players / Clubs / Packs or BALLERZ, read live from chain (lib/flow-items/
-// holdings.ts). MFL Players carry a comparable-sales value (median recent secondary sale of
-// Players with the same rating and position group, ≥ 3 sales) or null — "no comparable
-// sales" — never a guess. Clubs, Packs and Ballerz are not priced yet and say so.
+// holdings.ts). MFL Players carry their comparable sales (recent secondary sales of Players
+// with the same rating and position group, ≥ 3 sales): a RANGE per Player, and a squad
+// estimate that sums the comparables' averages (backtest: lib/flow-items/read.ts
+// compValueFor). Null = "no comparable sales" — never a guess. Clubs, Packs and Ballerz are
+// not priced yet and say so.
 //
 // Three states: a failed chain read is an error response (never "holds nothing"); a read
 // that succeeded with no collection is `counts: {}`; a priced total sums only priced items
@@ -48,7 +50,7 @@ export async function GET(req: NextRequest) {
         const v = it.read ? compValueFor(ladder.value, it.overall, positionGroup(it.positions)) : null
         values[it.nft_id] = v
         if (v) {
-          value += v.median_usd
+          value += v.mean_usd
           n++
         }
       }

@@ -33,7 +33,7 @@ import { getCollection } from "@/lib/collections"
 const mfl = getCollection("mfl")!
 const ballerz = getCollection("ballerz")!
 const sale = { kind: "player", nft_id: 93952, price_usd: 29, venue: "dapper_storefront_v1", is_primary: false, sold_at: new Date().toISOString(), overall_at_sale: 81, positions_at_sale: ["CB", "LB"], division_at_sale: null, buyer_address: "0x1", seller_address: "0x2", transaction_hash: "abc", name: "Satoshi Miyoshi", image_url: null }
-const ladderRow = { overall: 81, position_group: "DEF", sales: 4, median_usd: 29, p25_usd: 25, p75_usd: 35, last_sale_at: "2026-11-28" }
+const ladderRow = { overall: 81, position_group: "DEF", sales: 4, median_usd: 29, p25_usd: 25, p75_usd: 35, last_sale_at: "2026-11-28", mean_usd: 31, p10_usd: 20, p90_usd: 40 }
 
 async function html(el: Promise<ReactElement | null>) {
   const e = await el
@@ -41,7 +41,7 @@ async function html(el: Promise<ReactElement | null>) {
 }
 
 beforeEach(() => {
-  reads.overview.mockResolvedValue({ ok: true, value: { days: 30, byKind: { player: { sales: 10, volume_usd: 200, buyers: 7, primary_sales: 0, primary_volume_usd: 0, last_sale_at: "2026-11-28" } }, buyers: 7, lastSaleAt: "2026-11-28", firstSaleAt: "2025-12-29" } })
+  reads.overview.mockResolvedValue({ ok: true, value: { days: 30, byKind: { player: { sales: 10, volume_usd: 200, buyers: 7, primary_sales: 0, primary_volume_usd: 0, last_sale_at: "2026-11-28", mean_usd: 31, p10_usd: 20, p90_usd: 40 } }, buyers: 7, lastSaleAt: "2026-11-28", firstSaleAt: "2025-12-29" } })
   reads.sales.mockResolvedValue({ ok: true, value: { rows: [sale], total: 1 } })
   reads.ladder.mockResolvedValue({ ok: true, value: [ladderRow] })
   reads.item.mockResolvedValue({ ok: true, value: { kind: "player", nft_id: 93952, name: "Satoshi Miyoshi", image_url: null, traits: { overall: "81", positions: "CB, LB" }, overall: 81, positions: ["CB", "LB"], division: null, holder_address: "0x1", holder_checked_at: null, traits_read_at: null } })
@@ -75,17 +75,20 @@ describe("ItemOverview", () => {
 })
 
 describe("ItemDetail", () => {
-  it("prices a Player from ≥ 3 comparable sales and states the basis", async () => {
+  it("shows a Player's comparable sales as a RANGE with its basis — never a single price (backtest 2026-11-28)", async () => {
     const out = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
-    expect(out).toContain("Comparable sales")
-    expect(out).toContain("$29.00")
-    expect(out).toContain("Median of 4 sales of DEF Players rated 81")
+    expect(out).toContain("Similar Players sold for")
+    expect(out).toContain("$25.00–$35.00")
+    expect(out).toContain("Middle half of 4 sales of DEF Players rated 81")
+    expect(out).toContain("8 in 10 sold between $20.00 and $40.00")
+    // The stat is the range; the $29.00 sale appears only in the sales-history table.
+    expect(out).not.toContain('rpc-stat-value">$29.00')
   })
 
   it("does not price a Player with too few comparable sales", async () => {
     reads.ladder.mockResolvedValue({ ok: true, value: [{ ...ladderRow, sales: 2 }] })
     const out = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
-    expect(out).not.toContain("Comparable sales</div>")
+    expect(out).not.toContain("Similar Players sold for")
     expect(out).toContain("Fewer than 3 sales of Players rated 81")
   })
 
@@ -149,7 +152,7 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
     expect(out).toContain("Division 9")
     expect(out).toContain("Setúbal")
     expect(out).toContain("Offer")
-    expect(out).not.toContain("Comparable sales")
+    expect(out).not.toContain("Similar Players sold for")
   })
 
   it("failed item and sales reads both say so", async () => {
@@ -160,7 +163,7 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
   })
 
   it("the overview names MFL's own primary Pack sales and the top-sales table", async () => {
-    reads.overview.mockResolvedValue({ ok: true, value: { days: 30, byKind: { pack: { sales: 20, volume_usd: 300, buyers: 9, primary_sales: 8, primary_volume_usd: 160, last_sale_at: "2026-11-28" } }, buyers: 9, lastSaleAt: "2026-11-28", firstSaleAt: "2025-12-29" } })
+    reads.overview.mockResolvedValue({ ok: true, value: { days: 30, byKind: { pack: { sales: 20, volume_usd: 300, buyers: 9, primary_sales: 8, primary_volume_usd: 160, last_sale_at: "2026-11-28", mean_usd: 31, p10_usd: 20, p90_usd: 40 } }, buyers: 9, lastSaleAt: "2026-11-28", firstSaleAt: "2025-12-29" } })
     reads.ladder.mockResolvedValue({ ok: true, value: [] })
     const out = await html(ItemOverview({ collection: mfl }))
     expect(out).toContain("8 of the Pack sales ($160.00) were sold by MFL itself.")

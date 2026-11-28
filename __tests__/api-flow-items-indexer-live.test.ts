@@ -1,0 +1,163 @@
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest"
+import { makeReq } from "./cron-req-helper"
+
+// /api/flow-items-indexer live + catalog modes (2026-11-28). The live tick runs in after();
+// here after() is captured and awaited so the cursor contract can be read:
+//   * every window read → cursor moves to the target and the run is ok;
+//   * a window failed → cursor held just BELOW it and the run is ok:false;
+//   * a cursor write that fails → ok:false, cursor_after left where it truly is;
+//   * already at head → no scan, a logged no-op.
+// Catalog: a write returning fewer rows than offered is ok:false (never a logged success).
+
+const logged: Array<Record<string, unknown>> = []
+const deferred: Array<() => Promise<unknown>> = []
+const db = vi.hoisted(() => ({
+  cursor: 1000 as number | null,
+  cursorReadError: null as { message: string } | null,
+  cursorWriteError: null as { message: string } | null,
+  writes: [] as Array<{ table: string; rows: unknown[] }>,
+  shortWrite: false,
+}))
+const scan = vi.fn()
+const resolve = vi.fn()
+const write = vi.fn()
+let head = 1500
+
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/server")>()
+  return { ...actual, after: (fn: () => Promise<unknown>) => { deferred.push(fn) } }
+})
+vi.mock("@/lib/supabase", () => {
+  const from = (table: string) => {
+    const q: Record<string, unknown> = {}
+    q.select = () => q
+    q.eq = () => q
+    q.single = async () => (db.cursorReadError ? { data: null, error: db.cursorReadError } : { data: { last_processed_block: db.cursor }, error: null })
+    q.update = (row: { last_processed_block: number }) => ({
+      eq: async () => {
+        if (db.cursorWriteError) return { error: db.cursorWriteError }
+        db.cursor = row.last_processed_block
+        return { error: null }
+      },
+    })
+    q.upsert = (rows: unknown[]) => ({
+      select: async () => {
+        db.writes.push({ table, rows })
+        return { data: db.shortWrite ? rows.slice(1) : rows, error: null }
+      },
+    })
+    return q
+  }
+  return { supabaseAdmin: { from, rpc: async (_f: string, a: Record<string, unknown>) => { logged.push(a); return { data: null, error: null } } } }
+})
+vi.mock("@/lib/pipeline/heartbeat", () => ({ writeInvocationHeartbeat: async () => true }))
+vi.mock("@/lib/flow-items/ingest", () => ({
+  scanSales: (...a: unknown[]) => scan(...a),
+  resolveSales: (...a: unknown[]) => resolve(...a),
+  writeIngest: (...a: unknown[]) => write(...a),
+}))
+vi.mock("@/lib/flow-items/chain", () => ({ getSealedHeight: async () => head }))
+vi.mock("@/lib/flow-items/catalog", () => ({
+  readPackTemplates: async () => [{ id: 1 }, { id: 2 }],
+  readBallerzTemplates: async () => [{ template_id: 1, minted: 1 }, { template_id: 2, minted: null }],
+}))
+
+const url = "https://t/api/flow-items-indexer"
+const TOKEN = "live-token"
+const okScan = { candidates: [{}, {}], counts: { windows: 6 }, firstFailed: null, firstError: null }
+const okResolve = { sales: [{ kind: "player" }], items: [], counts: {}, priced: 2 }
+
+async function tick() {
+  const res = await POST(makeReq({ url, auth: `Bearer ${TOKEN}` }))
+  expect(res.status).toBe(202)
+  while (deferred.length) await deferred.shift()!()
+  return logged.at(-1) as Record<string, unknown>
+}
+
+let POST: (req: any) => Promise<Response>
+beforeAll(async () => {
+  vi.resetModules()
+  process.env.INGEST_SECRET_TOKEN = TOKEN
+  POST = (await import("@/app/api/flow-items-indexer/route")).POST as any
+})
+beforeEach(() => {
+  logged.length = 0
+  deferred.length = 0
+  db.cursor = 1000
+  db.cursorReadError = null
+  db.cursorWriteError = null
+  db.writes = []
+  db.shortWrite = false
+  head = 1500
+  scan.mockReset().mockResolvedValue(okScan)
+  resolve.mockReset().mockResolvedValue(okResolve)
+  write.mockReset().mockResolvedValue({ written: 1, itemsWritten: 0 })
+})
+
+describe("live tick", () => {
+  it("scans cursor+1 → head, advances the cursor, logs ok", async () => {
+    const run = await tick()
+    expect(scan.mock.calls[0].slice(0, 2)).toEqual([1001, 1500])
+    expect(db.cursor).toBe(1500)
+    expect(run).toMatchObject({ p_pipeline: "flow-items-indexer", p_ok: true, p_rows_written: 1, p_cursor_before: "1000", p_cursor_after: "1500" })
+  })
+
+  it("holds the cursor just below a window that failed, and the run is ok:false", async () => {
+    scan.mockResolvedValue({ ...okScan, firstFailed: 1251, firstError: "HTTP 503" })
+    const run = await tick()
+    expect(db.cursor).toBe(1250)
+    expect(run).toMatchObject({ p_ok: false, p_cursor_after: "1250" })
+    expect(String(run.p_error)).toContain("1251")
+  })
+
+  it("a failed cursor write is ok:false and reports the cursor where it IS", async () => {
+    db.cursorWriteError = { message: "permission denied" }
+    const run = await tick()
+    expect(run).toMatchObject({ p_ok: false, p_cursor_after: "1000" })
+    expect(String(run.p_error)).toContain("cursor advance")
+  })
+
+  it("a failed sale write fails the run and leaves the cursor unmoved", async () => {
+    write.mockRejectedValue(new Error("flow_item_sales write: boom"))
+    const run = await tick()
+    expect(db.cursor).toBe(1000)
+    expect(run).toMatchObject({ p_ok: false })
+  })
+
+  it("an unreadable cursor fails the run without scanning", async () => {
+    db.cursorReadError = { message: "timeout" }
+    const run = await tick()
+    expect(scan).not.toHaveBeenCalled()
+    expect(run).toMatchObject({ p_ok: false })
+  })
+
+  it("at the head it is a logged no-op", async () => {
+    head = 1000
+    const run = await tick()
+    expect(scan).not.toHaveBeenCalled()
+    expect(run).toMatchObject({ p_ok: true, p_rows_written: 0 })
+  })
+
+  it("caps one tick at 60,000 blocks", async () => {
+    head = 1_000_000
+    await tick()
+    expect(scan.mock.calls[0].slice(0, 2)).toEqual([1001, 61000])
+  })
+})
+
+describe("catalog mode", () => {
+  it("writes pack templates and Ballerz, and reports unread minted counts", async () => {
+    const res = await POST(makeReq({ url: url + "?mode=catalog", auth: `Bearer ${TOKEN}` }))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body).toMatchObject({ ok: true, pack_templates_written: 2, ballerz_templates_written: 2, ballerz_minted_templates: 1, ballerz_minted_unread: 1 })
+    expect(db.writes.map((w) => w.table)).toEqual(["mfl_pack_templates", "ballerz_templates"])
+  })
+
+  it("a write returning fewer rows than offered is ok:false, never a logged success", async () => {
+    db.shortWrite = true
+    const res = await POST(makeReq({ url: url + "?mode=catalog", auth: `Bearer ${TOKEN}` }))
+    expect(res.status).toBe(500)
+    expect(logged.at(-1)).toMatchObject({ p_pipeline: "flow-items-catalog", p_ok: false })
+  })
+})

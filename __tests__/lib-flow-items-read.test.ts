@@ -71,12 +71,12 @@ describe("collectionIdForSlug / positionGroup", () => {
 
 describe("compValueFor — no comparable sales is an answer, a guessed price is not", () => {
   const ladder: CompRow[] = [
-    { overall: 80, position_group: "DEF", sales: 5, median_usd: 10, p25_usd: 8, p75_usd: 12, last_sale_at: "t" },
-    { overall: 80, position_group: "MID", sales: 2, median_usd: 20, p25_usd: 18, p75_usd: 22, last_sale_at: "t" },
-    { overall: 70, position_group: "FWD", sales: 1, median_usd: 5, p25_usd: 5, p75_usd: 5, last_sale_at: "t" },
+    { overall: 80, position_group: "DEF", sales: 5, median_usd: 10, p25_usd: 8, p75_usd: 12, last_sale_at: "t", mean_usd: 11, p10_usd: 6, p90_usd: 15 },
+    { overall: 80, position_group: "MID", sales: 2, median_usd: 20, p25_usd: 18, p75_usd: 22, last_sale_at: "t", mean_usd: 0, p10_usd: 0, p90_usd: 0 },
+    { overall: 70, position_group: "FWD", sales: 1, median_usd: 5, p25_usd: 5, p75_usd: 5, last_sale_at: "t", mean_usd: 0, p10_usd: 0, p90_usd: 0 },
   ]
   it("uses the exact rating + position bucket when it has enough sales", () => {
-    expect(compValueFor(ladder, 80, "DEF")).toMatchObject({ median_usd: 10, basis: "rating_and_position", sales: 5 })
+    expect(compValueFor(ladder, 80, "DEF")).toMatchObject({ median_usd: 10, p25_usd: 8, p75_usd: 12, p10_usd: 6, p90_usd: 15, mean_usd: 11, basis: "rating_and_position", sales: 5 })
   })
   it("falls back to the rating's biggest bucket when the exact one is thin", () => {
     expect(compValueFor(ladder, 80, "MID")).toMatchObject({ median_usd: 10, basis: "rating", sales: 7 })
@@ -105,9 +105,9 @@ describe("readItemOverview / readCompLadder", () => {
   })
 
   it("reads the comp ladder, coercing numbers", async () => {
-    state.queue.push({ data: [{ overall: "80", position_group: "DEF", sales: "5", median_usd: "10.5", p25_usd: "9", p75_usd: "12", last_sale_at: "t" }], error: null })
+    state.queue.push({ data: [{ overall: "80", position_group: "DEF", sales: "5", median_usd: "10.5", p25_usd: "9", p75_usd: "12", last_sale_at: "t", mean_usd: "11.25", p10_usd: "7", p90_usd: "15" }], error: null })
     const r = await readCompLadder()
-    expect(r.ok && r.value[0]).toEqual({ overall: 80, position_group: "DEF", sales: 5, median_usd: 10.5, p25_usd: 9, p75_usd: 12, last_sale_at: "t" })
+    expect(r.ok && r.value[0]).toEqual({ overall: 80, position_group: "DEF", sales: 5, median_usd: 10.5, p25_usd: 9, p75_usd: 12, last_sale_at: "t", mean_usd: 11.25, p10_usd: 7, p90_usd: 15 })
   })
 
   it("comp ladder: a non-array is ok:false; [] is ok:true and empty", async () => {
@@ -181,5 +181,17 @@ describe("readBallerz / readBallerzFacets", () => {
     state.queue.push({ data: Array.from({ length: 1000 }, () => ({ team: "A" })), error: null })
     state.queue.push({ data: null, error: { message: "page 2 failed" } })
     expect(await readBallerzFacets()).toEqual({ ok: false, error: "page 2 failed" })
+  })
+})
+
+describe("BALLERZ reads list MINTED templates only (2026-11-28: 122 set-2 templates were never minted)", () => {
+  it("readBallerz and readBallerzFacets both filter minted > 0", async () => {
+    state.queue.push({ data: [], error: null, count: 0 })
+    await readBallerz({})
+    state.queue.push({ data: [], error: null })
+    await readBallerzFacets()
+    const gts = called("gt")
+    expect(gts.length).toBe(2)
+    for (const a of gts) expect(a).toEqual(["minted", 0])
   })
 })

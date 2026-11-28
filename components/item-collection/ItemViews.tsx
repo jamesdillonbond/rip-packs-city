@@ -374,9 +374,9 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
             <div style={{ marginTop: 12 }}>
               {ladder && !ladder.ok ? <Unavailable what="comparable sales" /> : comp ? (
                 <Stat
-                  label="Comparable sales"
-                  value={formatCurrency(comp.median_usd)}
-                  caption={`Median of ${comp.sales} sales of ${comp.basis === "rating_and_position" ? `${positionGroup(it?.positions)} Players` : "Players"} rated ${it?.overall}, last 30 days · middle half ${formatCurrency(comp.p25_usd)}–${formatCurrency(comp.p75_usd)}`}
+                  label="Similar Players sold for"
+                  value={`${formatCurrency(comp.p25_usd)}–${formatCurrency(comp.p75_usd)}`}
+                  caption={`Middle half of ${comp.sales} sales of ${comp.basis === "rating_and_position" ? `${positionGroup(it?.positions)} Players` : "Players"} rated ${it?.overall}, last 30 days. 8 in 10 sold between ${formatCurrency(comp.p10_usd)} and ${formatCurrency(comp.p90_usd)}.`}
                 />
               ) : (
                 <p style={muted}>{it?.overall != null ? `Fewer than 3 sales of Players rated ${it.overall} in the last 30 days, so no comparable price.` : "No rating read yet, so no comparable price."}</p>

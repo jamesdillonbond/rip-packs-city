@@ -101,7 +101,7 @@ describe("ballerz catalog rows", () => {
 import { compValueFor, positionGroup } from "@/lib/flow-items/read"
 
 describe("compValueFor (MFL comparable-sales value)", () => {
-  const row = (overall: number, group: string | null, sales: number, median: number) => ({ overall, position_group: group, sales, median_usd: median, p25_usd: median - 1, p75_usd: median + 1, last_sale_at: "2026-11-28" })
+  const row = (overall: number, group: string | null, sales: number, median: number) => ({ overall, position_group: group, sales, median_usd: median, p25_usd: median - 1, p75_usd: median + 1, last_sale_at: "2026-11-28", mean_usd: median + 2, p10_usd: median - 3, p90_usd: median + 5 })
 
   it("uses the same rating AND position group when it has ≥ 3 sales", () => {
     expect(compValueFor([row(81, "DEF", 4, 29), row(81, "FWD", 9, 60)], 81, "DEF")).toMatchObject({ median_usd: 29, basis: "rating_and_position", sales: 4 })

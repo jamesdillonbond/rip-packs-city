@@ -64,6 +64,9 @@ export interface CompRow {
   p25_usd: number
   p75_usd: number
   last_sale_at: string
+  mean_usd: number
+  p10_usd: number
+  p90_usd: number
 }
 
 export async function readCompLadder(days = 30): Promise<Read<CompRow[]>> {
@@ -80,6 +83,9 @@ export async function readCompLadder(days = 30): Promise<Read<CompRow[]>> {
         p25_usd: Number(r.p25_usd),
         p75_usd: Number(r.p75_usd),
         last_sale_at: String(r.last_sale_at),
+        mean_usd: Number(r.mean_usd),
+        p10_usd: Number(r.p10_usd),
+        p90_usd: Number(r.p90_usd),
       })),
     }
   } catch (e) {
@@ -94,28 +100,36 @@ export interface CompValue {
   median_usd: number
   p25_usd: number
   p75_usd: number
+  p10_usd: number
+  p90_usd: number
+  /** Average of the comparable sales — used ONLY to sum a squad (see below), never shown per Player. */
+  mean_usd: number
   sales: number
   basis: "rating_and_position" | "rating"
 }
 
 /**
- * Pure: the comparable-sales value of a Player — the median of recent secondary sales of
- * Players with the same rating AND position group; failing that, the same rating across
- * groups (pooled by sales-weighted median of the buckets' medians is NOT used — the pooled
- * value is the bucket with the most sales). Null when neither has COMP_MIN_SALES sales:
- * "no comparable sales" is an answer, a guessed price is not.
+ * Pure: the comparable sales for a Player — recent secondary sales of Players with the same
+ * rating AND position group; failing that, the same rating across groups (the bucket with the
+ * most sales); null when neither has COMP_MIN_SALES sales ("no comparable sales").
+ *
+ * ⚠ HOW TO SHOW IT (backtest 2026-11-28, walk-forward on August 2026, 20261129000500): the
+ * median is within ±25 % of the sale only 27.7 % of the time, so a Player gets a RANGE —
+ * p25–p75 caught 55.7 % of sales, p10–p90 78.7 % — never a single price. A SQUAD total sums
+ * `mean_usd` (0.959 of realised in aggregate; a sum of medians read 0.648).
  */
 export function compValueFor(ladder: CompRow[], overall: number | null, group: string | null): CompValue | null {
   if (overall === null) return null
   const same = ladder.filter((r) => r.overall === overall)
+  const pick = (r: CompRow, sales: number, basis: CompValue["basis"]): CompValue => ({
+    median_usd: r.median_usd, p25_usd: r.p25_usd, p75_usd: r.p75_usd, p10_usd: r.p10_usd, p90_usd: r.p90_usd, mean_usd: r.mean_usd, sales, basis,
+  })
   const exact = same.find((r) => r.position_group === group && group !== null)
-  if (exact && exact.sales >= COMP_MIN_SALES) {
-    return { median_usd: exact.median_usd, p25_usd: exact.p25_usd, p75_usd: exact.p75_usd, sales: exact.sales, basis: "rating_and_position" }
-  }
+  if (exact && exact.sales >= COMP_MIN_SALES) return pick(exact, exact.sales, "rating_and_position")
   const total = same.reduce((a, r) => a + r.sales, 0)
   if (total < COMP_MIN_SALES) return null
   const biggest = [...same].sort((a, b) => b.sales - a.sales)[0]
-  return { median_usd: biggest.median_usd, p25_usd: biggest.p25_usd, p75_usd: biggest.p75_usd, sales: total, basis: "rating" }
+  return pick(biggest, total, "rating")
 }
 
 /** Pure mirror of public.mfl_position_group. */

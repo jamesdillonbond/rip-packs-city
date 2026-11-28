@@ -24,7 +24,7 @@ const answer = (over: Record<string, unknown> = {}) => ({
     { kind: "player", nft_id: "2", read: true, name: "Rare Keeper", image_url: null, overall: 99, positions: ["GK"], division: null },
   ],
   priced: { value_usd: 29, priced: 1, players: 2 }, ladder_error: null,
-  values: { "1": { median_usd: 29, sales: 4 }, "2": null },
+  values: { "1": { p25_usd: 25, p75_usd: 35, sales: 4 }, "2": null },
   ...over,
 })
 
@@ -63,7 +63,8 @@ describe("ItemBinder", () => {
     mockFetch(200, answer())
     render(<ItemBinder collection="mfl" label="MFL" />)
     await waitFor(() => expect(screen.getByText("Satoshi Miyoshi")).toBeTruthy())
-    expect(screen.getByText(/\$29\.00 across 1 of 2 Players/)).toBeTruthy()
+    expect(screen.getByText(/Squad estimate from comparable sales: \$29\.00 across 1 of 2 Players/)).toBeTruthy()
+    expect(screen.getByText("Similar: $25.00–$35.00")).toBeTruthy()
     expect(screen.getByText("No comparable sales")).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/moment/i)
   })

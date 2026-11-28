@@ -51,11 +51,11 @@ describe("GET /api/flow-items/holdings", () => {
     expect(body.counts).toBeUndefined()
   })
 
-  it("prices only Players with ≥ 3 comparable sales, and says how many it priced", async () => {
+  it("estimates the squad from comparable AVERAGES (backtest: sums of medians understate), only for Players with ≥ 3 comparable sales", async () => {
     readHoldings.mockResolvedValue({ wallet: W, counts: { player: 3 }, capped: false, unread: 1, items: [player("1", 81, ["CB"]), player("2", 99, ["ST"]), player("3", null, null, false)] })
-    readCompLadder.mockResolvedValue({ ok: true, value: [{ overall: 81, position_group: "DEF", sales: 4, median_usd: 29, p25_usd: 25, p75_usd: 35, last_sale_at: "2026-11-28" }] })
+    readCompLadder.mockResolvedValue({ ok: true, value: [{ overall: 81, position_group: "DEF", sales: 4, median_usd: 29, p25_usd: 25, p75_usd: 35, last_sale_at: "2026-11-28", mean_usd: 31, p10_usd: 20, p90_usd: 40 }] })
     const body = await (await GET(makeReq({ url: `${url}?collection=mfl&wallet=${W}`, method: "GET" }))).json()
-    expect(body.priced).toEqual({ value_usd: 29, priced: 1, players: 3 })
+    expect(body.priced).toEqual({ value_usd: 31, priced: 1, players: 3 })
     expect(body.values["2"]).toBeNull()
     expect(body.values["3"]).toBeNull()
   })
