@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 10:55 AM PT — 🚀 code — Fast Break: no Captain in 2026-27
+- **What:** Trevor: "There are no captains anymore" (confirmed on the live Top Shot page: five plain slots + a bench that subs in after the last game). `runHasCaptain()` returns false for every `thresholds` run; the tonight route, the page subtitle and the track-record job use it, and the optimizer's default is no Captain. `fast_break_runs.has_captain` is still true on both 2026-27 runs (the DB update and the ingest default are drafted, not applied — Project doc claude/patches/2026-11-28-fast-break-no-captain-and-roster/README.md); the code no longer reads it for these runs. Tonight's stored picks are rebuilt without a Captain on the next hourly tick before tipoff.
+- **Revert:** `git revert` this commit.
+
 ### 2026-11-28 · 10:40 AM PT — 🗄 APPLIED `20261128184001` — Sold-tab container search enrols hourly, not every 5 min
 - **What:** `run_sold_container_open_search()` (pg_cron 946, `3-59/5`): the enrol scan runs only on the :03 tick; reading answered windows and asking the next ones still run every tick. The run log gains `enrol_ran`. md5-asserted splice of the live body (`940fc962…` → `3628c790…`); SECURITY DEFINER, config and grants verified unchanged; old body in `flowty_archive.audit_20261128_sold_container_search_body`.
 - **Why:** a finished backfill (70 containers enrolled 11-27 10–11 AM PT, all resolved by 5 PM PT, 0 enrolled since) still re-ran a 142,734-buffer enrol scan every 5 min that returned only already-enrolled rows; ticks took 10–29 s (#5 by disk reads, 24 h to 8:05 AM PT). Cost: a newly sold box joins the search within 60 min instead of 5.

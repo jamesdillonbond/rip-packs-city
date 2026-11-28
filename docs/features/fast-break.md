@@ -11,7 +11,7 @@ Trevor, 2026-11-27: "How can we continue to build what we've started with Fastbr
 
 **A night (Classic / Pro)**
 - Pick five players; each night names stat targets ("Combine for 32 Assists", "… 18 3PM + 40 3PA") the lineup's combined line must beat to WIN the night.
-- One **Captain**, score × 1.5; changeable until lineup lock.
+- **No Captain** in the 2026-27 regular season (Trevor 11-28; the live page shows five plain slots — "Empty" ×5 — and a BENCH that "subs in after the last game" if a starter sits). An earlier version of this doc listed a 1.5× Captain carried over from the playoff format; that was wrong. `runHasCaptain()` returns false for every `thresholds` run whatever `fast_break_runs.has_captain` says.
 - One **bench** player subs in after the last game if a starter sits; a "Ruled Out" player can be swapped after his tip-off if he did not play. Injury tags appear only on game day.
 - A player is locked once his game starts.
 
@@ -42,14 +42,14 @@ ESPN's "season projection" never moved (all 277 players checked were identical e
 
 ## Optimizer — `lib/fast-break/threshold-optimizer.ts`
 
-Maximises P(every target cleared). Each stat total ~ Normal(Σ projected, k_stat × Σ projected × 1.3), k from this season's box scores (pts 3.02, reb 1.39, ast 1.22, stl 1.09, blk 1.08, 3PM 1.15, 3PA 1.06, FGM 1.20, FGA 1.33); the Captain's contribution counts 1.5×; targets multiplied as independent. Pool = top 20 by coverage, all 5-combinations × each Captain. Within 1 point of the best odds it prefers the lineup that spends the fewest scarce plays (unlimited Moments are free).
+Maximises P(every target cleared). Each stat total ~ Normal(Σ projected, k_stat × Σ projected × 1.3), k from this season's box scores (pts 3.02, reb 1.39, ast 1.22, stl 1.09, blk 1.08, 3PM 1.15, 3PA 1.06, FGM 1.20, FGA 1.33); (a Captain would count 1.5×, but thresholds runs have none); targets multiplied as independent. Pool = top 20 by coverage, all 5-combinations (× each Captain when a run has one). Within 1 point of the best odds it prefers the lineup that spends the fewest scarce plays (unlimited Moments are free).
 
 Backtest on the 10 completed nights of the Nov 16–29 run, whole slate, no ownership limit: **9 of 10 nights won**, stated odds averaged 0.89 vs 0.90 realised (calibrated). The real constraint is the collector's own Moments and uses.
 
 ## Surfaces
 
 - `/nba-top-shot/fast-break` (un-parked 11-27) → `ThresholdLineupClient` when the active run's objective is `thresholds`. **Classic / Pro tabs** (`?mode=pro`, 11-28) — each mode has its own active run (`fast_break_runs.mode`, `fetchActiveRun(db, mode)`).
-- `POST /api/fast-break/tonight` → targets, lineup + Captain + bench, odds per target, the whole-slate best and who the wallet lacks. When synced Top Shot cards exist for (user, run, night) their plays left override RPC's count. **Pro night:** picks only from the synced card list (Pro restricts Moments; RPC cannot derive which); no synced list → `pro_eligibility_unknown`, never "no eligible players"; the whole-slate comparison is omitted (it would ignore the restriction).
+- `POST /api/fast-break/tonight` → targets, lineup + bench, odds per target, the whole-slate best and who the wallet lacks. When synced Top Shot cards exist for (user, run, night) their plays left override RPC's count. **Pro night:** picks only from the synced card list (Pro restricts Moments; RPC cannot derive which); no synced list → `pro_eligibility_unknown`, never "no eligible players"; the whole-slate comparison is omitted (it would ignore the restriction).
 - `POST /api/fast-break/lineup` → saving counts plays against `get_fb_eligible_players_v3` uses (this user only) on a `thresholds` run (unlimited stored as 99).
 
 ## Sync from Top Shot (11-28) — the run/night/plays-left writer
@@ -61,12 +61,12 @@ Backtest on the 10 completed nights of the Nov 16–29 run, whole slate, no owne
 
 ## Track record (11-28) — is the model right?
 
-- `/api/cron/fast-break-predictions` (vercel.json, hourly at :41) writes `fast_break_predictions` for each active `thresholds` run: the best 5 + Captain + bench from the WHOLE slate (no ownership) and the chance it gave of clearing every target. Re-written each hour until the night's first tipoff, never after — the projection blend folds finished games into the season line, so a later write would know the answer. No known tipoff → written once.
-- The same route scores past nights from `nba_player_game_stats` (`lib/fast-break/track-record.ts`): Captain 1.5×, the bench replaces the first starter who sat (at 1× — Top Shot does not say a sub inherits the Captain bonus), a pick with no row in a final, box-scored game did not play. `cleared` stays NULL until every pick's game is final **and** has box rows.
+- `/api/cron/fast-break-predictions` (vercel.json, hourly at :41) writes `fast_break_predictions` for each active `thresholds` run: the best 5 + bench from the WHOLE slate (no ownership) and the chance it gave of clearing every target. Re-written each hour until the night's first tipoff, never after — the projection blend folds finished games into the season line, so a later write would know the answer. No known tipoff → written once.
+- The same route scores past nights from `nba_player_game_stats` (`lib/fast-break/track-record.ts`): the bench replaces the first starter who sat (a Captain, on a run that had one, would count 1.5×), a pick with no row in a final, box-scored game did not play. `cleared` stays NULL until every pick's game is final **and** has box rows.
 - Shown on the page as "This run, the best lineup RPC picked from the whole slate cleared X of Y nights; it had given those nights a Z% chance on average" — the gap between the two numbers is the calibration read. Telemetry: `pipeline_runs` 'fast-break-predictions' (`extra.scored / predicted / locked / still_pending`).
 
 ## Owed / next
 
-1. Captain-variance and correlated targets (3PM with 3PA) are modelled simply; revisit with a season of saved lineups.
+1. Correlated targets (3PM with 3PA) are modelled simply; revisit with a season of saved lineups.
 2. Historic mode (350 roster points, ownership discounts) is not modelled.
 3. Hardcourt.io support and an X "tonight's targets" post are open ideas (areas/hardcourt-io-support).
