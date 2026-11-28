@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 12:08 PM PT — 🗄 APPLIED `20261128195017` + 🚀 code — Fast Break: your run record (nights won) from the Top Shot sync
+- **What:** Trevor: "Focus on fb itself". A run is ranked on nights won. The Top Shot reader now records each date chip's status (WON / LOST / OPEN / UPCOMING …); `fast_break_user_nights` stores it per collector via `fast_break_ingest_topshot()` (base 20261128191734, md5 matched live); `/api/fast-break/tonight` returns `runRecord`, and the page shows "Your run on Top Shot: won X of Y nights · N to play". Not synced → nothing shown; a failed read says so. Fills on the next sync (3:23 PM PT scheduled task).
+- **Revert:** code — `git revert` this commit; DB — re-apply 20261128191734's function body, then `drop table public.fast_break_user_nights;`
+
 ### 2026-11-28 · 11:45 AM PT — 📝 DOCS — Hardcourt.io research: what it is, what RPC already has for it, four ways to support it
 - **What:** Trevor's 11-27 ask (support, not compete). docs/features/hardcourt.md: their lineup scoring (5 layers), games and paid tiers, Challenge Tracker; RPC's matching data; four support options for Trevor to pick from.
 - **Revert:** `git revert` this commit.
