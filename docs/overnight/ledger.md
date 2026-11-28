@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 10:13 AM PT — 📝 DOCS — `20261128170903` verified on production calls
+- The production picker call (PostgREST, pg_stat_statements queryid 696026922022888777 — my manual tests use a different queryid) diffed across the 10:08 AM PT `lock-check-batch` run alone: **2 calls, 18.0 s and 24,516 blocks read per call**, vs **32–34 s and 33,600–39,000** per call before the change (24 h to 8:05 AM PT, and the 8:08–9:08 AM runs). Matches the session-copy prediction (Pinnacle ~0.6 s + Top Shot ~33 s ≈ 17 s average). Whole run 42.7 s with 8 wallet groups, vs 54.2 s for the comparable 8-group run at 8:08 AM PT.
+- **Revert:** docs only (the change's revert is in its own entry).
+
 ### 2026-11-28 · 9:35 AM PT — 🗄 APPLIED `20261128170025` + 🚀 code — Fast Break track record: the model's nightly pick, stored before tipoff and scored from box scores
 - **What:** Trevor: "Keep going". `fast_break_predictions` (RLS on, service_role only) + `/api/cron/fast-break-predictions` (vercel.json, hourly :41): before each night's first tipoff it stores the whole-slate best 5 + Captain + bench and its predicted chance for every active `thresholds` run (Classic and Pro); after games are final with box scores it scores them (Captain 1.5×, bench for a starter who sat). The Fast Break page states "cleared X of Y nights; it had given those nights Z% on average" once a night is scored. Terminal `pipeline_runs` row 'fast-break-predictions'. First prediction: tonight (11-28); first score: tomorrow's 12:41 AM PT tick at the earliest.
 - **Revert:** code — `git revert` this commit (removes the cron entry); DB — `drop table public.fast_break_predictions;`
