@@ -132,4 +132,19 @@ describe("ThresholdLineupClient", () => {
     expect(container.textContent).toContain("Pro · Tonight")
     expect(container.textContent).toContain("Sync from Top Shot")
   })
+
+  it("shows the collector's run record from Top Shot, or that it failed — never a made-up zero", () => {
+    warm = { data: { ...okData, runRecord: { won: 9, lost: 2, missed: 0, toPlay: 2 } }, loading: false, error: null }
+    const { container, unmount } = render(<ThresholdLineupClient {...props} />)
+    expect(container.textContent).toContain("Your run on Top Shot: won 9 of 11 nights · 2 to play")
+    unmount()
+    warm = { data: { ...okData, runRecord: null, runRecordFailed: true }, loading: false, error: null }
+    const r2 = render(<ThresholdLineupClient {...props} />)
+    expect(r2.container.textContent).toContain("run record couldn't be loaded")
+    expect(r2.container.textContent).not.toContain("won 0")
+    r2.unmount()
+    warm = { data: { ...okData, runRecord: null }, loading: false, error: null }
+    expect(render(<ThresholdLineupClient {...props} />).container.textContent).not.toContain("Your run on Top Shot")
+  })
 })
+

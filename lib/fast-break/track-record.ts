@@ -86,6 +86,18 @@ export function scorePrediction(
   return { state: "scored", cleared, totals, used: lineup.map(l => l.pick.id), benchUsed }
 }
 
+export type RunRecord = { won: number; lost: number; missed: number; toPlay: number }
+
+/**
+ * The collector's own run so far, from the Top Shot date chips synced into fast_break_user_nights.
+ * Top Shot ranks a run on nights WON (the top 50 qualify for the Finals). Null when nothing synced.
+ */
+export function summarizeRunRecord(rows: Array<{ status: string }>): RunRecord | null {
+  if (rows.length === 0) return null
+  const n = (s: string[]) => rows.filter(r => s.includes(r.status)).length
+  return { won: n(["won"]), lost: n(["lost"]), missed: n(["missed", "no_entry"]), toPlay: n(["open", "upcoming", "live"]) }
+}
+
 export type TrackRecord = { scored: number; cleared: number; avgPredicted: number | null; pending: number }
 
 /** Summarise prediction rows; avgPredicted is over the SCORED nights only, so the two compare. */

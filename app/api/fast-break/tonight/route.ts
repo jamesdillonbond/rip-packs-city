@@ -31,7 +31,7 @@ import {
   type Targets,
   type ThresholdPlayer,
 } from "@/lib/fast-break/threshold-optimizer"
-import { PROJ_COLUMN, summarizeTrackRecord, type TrackRecord } from "@/lib/fast-break/track-record"
+import { PROJ_COLUMN, summarizeRunRecord, summarizeTrackRecord, type RunRecord, type TrackRecord } from "@/lib/fast-break/track-record"
 
 export const dynamic = "force-dynamic"
 
@@ -298,9 +298,29 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // The collector's own results this run, from the Top Shot date chips (sync). A failed read
+    // reports as failed; no rows means not synced yet — never "0 nights won".
+    let runRecord: RunRecord | null = null
+    let runRecordFailed = false
+    {
+      const { data: un, error: unErr } = await supabase
+        .from("fast_break_user_nights")
+        .select("status")
+        .eq("user_id", user.id)
+        .eq("run_id", runId)
+      if (unErr) {
+        console.error("[fast-break-tonight] user nights:", unErr.message)
+        runRecordFailed = true
+      } else {
+        runRecord = summarizeRunRecord((un ?? []) as any[])
+      }
+    }
+
     return NextResponse.json(
       {
         walletAddr,
+        runRecord,
+        runRecordFailed,
         trackRecord,
         trackRecordFailed,
         runId,

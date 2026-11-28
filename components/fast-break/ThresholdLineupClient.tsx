@@ -34,6 +34,8 @@ interface TonightResponse {
   eligibleCount: number
   onSlateCount: number
   lineup: TonightLineup | null
+  runRecord?: { won: number; lost: number; missed: number; toPlay: number } | null
+  runRecordFailed?: boolean
   trackRecord?: { scored: number; cleared: number; avgPredicted: number | null; pending: number } | null
   trackRecordFailed?: boolean
   slateBest: {
@@ -230,6 +232,15 @@ export default function ThresholdLineupClient({ walletAddr, runId, gameDate, mod
         <div style={{ fontFamily: "var(--font-display)", fontWeight: 900, fontSize: 22, color: "var(--rpc-text-primary)", margin: "6px 0 14px", letterSpacing: "0.02em" }}>
           {data.objective ?? "Targets not recorded yet"}
         </div>
+        {data.runRecordFailed ? (
+          <div style={{ ...LABEL, marginBottom: 12 }}>Your run record couldn&apos;t be loaded.</div>
+        ) : data.runRecord ? (
+          <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-secondary)", marginBottom: 12 }}>
+            Your run on Top Shot: won {data.runRecord.won} of {data.runRecord.won + data.runRecord.lost + data.runRecord.missed} night
+            {data.runRecord.won + data.runRecord.lost + data.runRecord.missed === 1 ? "" : "s"}
+            {data.runRecord.toPlay > 0 ? ` · ${data.runRecord.toPlay} to play` : ""}
+          </div>
+        ) : null}
 
         {data.dataStatus !== "ok" ? (
           <div style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--rpc-text-muted)" }}>{statusCopy[data.dataStatus]}</div>

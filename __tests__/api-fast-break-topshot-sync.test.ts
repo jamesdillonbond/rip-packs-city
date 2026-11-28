@@ -35,7 +35,10 @@ const req = (body: any, bad = false) =>
 const PAYLOAD = {
   contest_id: "contest-run-nba-pro-2026-11-16",
   today: "2026-11-28",
-  nights: [{ date: "2026-11-28", objective: "Combine for 10 3-Pointers Made + 20 3-Pointers Attempted" }],
+  nights: [
+    { date: "2026-11-27", objective: "Combine for 35 Rebounds", status: "won" },
+    { date: "2026-11-28", objective: "Combine for 10 3-Pointers Made + 20 3-Pointers Attempted", status: "open" },
+  ],
   players: [["Deni Avdija", 1, 2], { name: "Shaedon Sharpe", left: null, total: null }],
   // A body that tries to name another collector must be ignored.
   user_id: "99999999-9999-4999-8999-999999999999",
@@ -101,5 +104,12 @@ describe("POST /api/fast-break/topshot-sync", () => {
     const body = await (await POST(req(PAYLOAD))).json()
     expect(body.walletPinned).toBe(false)
     expect(calls.rpc[0].args.p.wallet).toBeNull()
+  })
+
+  it("passes each night's own result through, and rejects a status Top Shot does not show", async () => {
+    await POST(req(PAYLOAD))
+    expect(calls.rpc[0].args.p.nights.map((n: any) => n.status)).toEqual(["won", "open"])
+    const bad = await POST(req({ ...PAYLOAD, nights: [{ date: "2026-11-27", objective: "Combine for 35 Rebounds", status: "champion" }] }))
+    expect(bad.status).toBe(400)
   })
 })

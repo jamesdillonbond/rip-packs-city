@@ -193,4 +193,20 @@ describe("POST /api/fast-break/tonight", () => {
     expect(body.lineup.players.map((p: any) => p.nbaPlayerId)).not.toContain(best)
     expect(body.lineup.bench?.nbaPlayerId).not.toBe(best)
   })
+
+  it("returns the collector's synced run record, and flags a failed read instead of a zero record", async () => {
+    readyNight(slate(7))
+    state.tables.fast_break_user_nights = { list: { data: [{ status: "won" }, { status: "won" }, { status: "lost" }, { status: "open" }], error: null } }
+    let body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    expect(body.runRecord).toEqual({ won: 2, lost: 1, missed: 0, toPlay: 1 })
+    expect(body.runRecordFailed).toBe(false)
+    state.tables.fast_break_user_nights = { list: { data: null, error: { message: "boom" } } }
+    const res = await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))
+    expect(res.status).toBe(200) // tonight's lineup still builds
+    body = await res.json()
+    expect(body.runRecord).toBeNull()
+    expect(body.runRecordFailed).toBe(true)
+    expect(body.lineup).not.toBeNull()
+  })
 })
+

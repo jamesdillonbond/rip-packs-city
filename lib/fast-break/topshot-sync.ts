@@ -1,7 +1,7 @@
 // lib/fast-break/topshot-sync.ts
 //
 // The payload a collector's own nbatopshot.com/fastbreak page hands to RPC ("Sync from Top Shot"):
-// the run's contest id, every night's objective, and — for tonight — each player card the mode
+// the run's contest id, every night's objective and the collector's result on it, and — for tonight — each player card the mode
 // lists with its "N of M plays left". Read in the collector's browser by TOPSHOT_READER_SOURCE
 // (the bookmarklet / scheduled task), carried to rippackscity.com in the URL fragment, POSTed to
 // /api/fast-break/topshot-sync, and written by public.fast_break_ingest_topshot().
@@ -9,6 +9,9 @@
 import { z } from "zod"
 
 export const SYNC_HASH_PREFIX = "#topshot-sync="
+
+/** A night's chip on nbatopshot.com/fastbreak, lower-cased: "WON Mon, Nov 16", "OPEN Today"… */
+export const NIGHT_STATUSES = ["won", "lost", "live", "open", "upcoming", "missed", "no_entry"] as const
 
 const playerTuple = z.tuple([z.string().min(2).max(80), z.number().int().min(0).max(99).nullable(), z.number().int().min(0).max(99).nullable()])
 const playerObject = z.object({
@@ -21,7 +24,14 @@ export const topShotSyncSchema = z.object({
   contest_id: z.string().regex(/^contest-run-nba-(classic|pro)-\d{4}-\d{2}-\d{2}$/, "unrecognised contest id"),
   today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   nights: z
-    .array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), objective: z.string().min(5).max(200) }))
+    .array(
+      z.object({
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        objective: z.string().min(5).max(200),
+        // The collector's own result for that night, read off the date chip (2026-11-28).
+        status: z.enum(NIGHT_STATUSES).nullable().optional(),
+      }),
+    )
     .min(1)
     .max(30),
   players: z.array(z.union([playerTuple, playerObject])).max(800),
@@ -73,7 +83,8 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
     const m = (c || "").match(/^(contest-run-nba-(classic|pro)-\d{4}-\d{2}-\d{2})-(\d{4}-\d{2}-\d{2})$/);
     if (!m || seenDates.has(m[3])) continue;
     await sleep(900); const o = objective(); if (!o) continue;
-    runPrefix = m[1]; seenDates.add(m[3]); nights.push({ date: m[3], objective: o });
+    const st = (lab.match(chipRe) || [])[1];
+    runPrefix = m[1]; seenDates.add(m[3]); nights.push({ date: m[3], objective: o, status: st ? st.toLowerCase().replace(" ", "_") : null });
   }
   if (!runPrefix) return JSON.stringify({ error: "no_contest_id" });
   nights.sort((a, b) => (a.date < b.date ? -1 : 1));

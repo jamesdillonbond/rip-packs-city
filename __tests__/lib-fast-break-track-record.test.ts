@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { scorePrediction, summarizeTrackRecord, type BoxLine, type GameState, type PredictedPick } from "@/lib/fast-break/track-record"
+import { scorePrediction, summarizeRunRecord, summarizeTrackRecord, type BoxLine, type GameState, type PredictedPick } from "@/lib/fast-break/track-record"
 
 // Fast Break track record scoring: three states (pending until every game is final WITH box
 // rows), Captain 1.5×, the bench replaces a starter who sat, and a sub never takes the bonus.
@@ -55,5 +55,15 @@ describe("summarizeTrackRecord", () => {
       { predicted_p: 0.8, cleared: true }, { predicted_p: "0.6", cleared: false }, { predicted_p: 0.9, cleared: null },
     ])).toEqual({ scored: 2, cleared: 1, avgPredicted: 0.7, pending: 1 })
     expect(summarizeTrackRecord([{ predicted_p: 0.9, cleared: null }]).avgPredicted).toBeNull()
+  })
+})
+
+describe("summarizeRunRecord", () => {
+  it("counts nights won, lost, missed and still to play from the synced Top Shot chips", () => {
+    const rows = ["won", "won", "lost", "won", "missed", "open", "upcoming"].map(status => ({ status }))
+    expect(summarizeRunRecord(rows)).toEqual({ won: 3, lost: 1, missed: 1, toPlay: 2 })
+  })
+  it("is null — not a 0-win record — when nothing has been synced", () => {
+    expect(summarizeRunRecord([])).toBeNull()
   })
 })
