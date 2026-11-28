@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 11:33 AM PT — 🧰 FIX (red main) — roster-sync migration's timeout-blind marker moved where the guard reads it
+- **What:** `main` was red since `7035aab237` (11:19 AM PT): `new-plpgsql-recording-handlers-catch-query-canceled` flagged `nba_espn_roster_sync`. Its author's `when-others-timeout-blind: intentional` marker sat above the per-team handler, but the guard reads it within 8 lines above the `CREATE OR REPLACE` line. Added the marker (with the author's reason) above the declaration in `20261128191759_…_nba_espn_roster_sync.sql` — a comment outside the function body, so no database change; parity matches by name. The guard's failure message now says where the marker must go.
+- **Revert:** revert this commit (migration comment + test message only).
+
 ### 2026-11-28 · 11:28 AM PT — 🗄 APPLIED `20261128192807` — Candy wallet-price resync: targeted NULL fill every run, force pass once a day
 - **What:** new `fill_candy_wmc_null_fmv()` (SECURITY DEFINER; EXECUTE cron_heavy/postgres/service_role) fills NULL-priced Candy wallet rows of priced editions from their latest snapshot. `run_candy_wmc_fmv_resync_job()` (pg_cron 616, `18 */2`) runs it every time and the full force pass only on the 2:18 AM PT run; the log records `mode`, `null_filled`, `force_updated`. Prior body archived in `flowty_archive.audit_20261128_candy_resync_job_body`.
 - **Why:** the force pass cost 100–435 s (~347k blocks read) per 2-hourly run to fix 5–28 rows, which are new holdings that arrive with a NULL price after job 303 applied the edition. The targeted read is 5.5 s / ~161k buffers / 6,235 read. First run (manual, 11:28 AM PT): 5.9 s, 1 row filled. Safety net kept: daily force pass + hourly `resync_stuck_wmc_fmv`.
