@@ -133,6 +133,10 @@ const PATTERN_PARAM_VALUES = {
   // 2026-11-23 (Candy parity pass 3): the set page 404s a malformed id before any read; a UUID reaches the read,
   // which fails here, so the page must render its degraded notice (200) — never a 404 for an outage.
   "/insights/candy-squeeze/set/[setId]": { setId: "00000000-0000-4000-8000-000000000001" },
+  // 2026-11-28 (MFL / BALLERZ item pages): parse() 404s an unknown kind before any read. "player" is a
+  // valid MFL kind, so /mfl/item/player/1 reaches ItemDetail's reads (which fail here and must degrade,
+  // < 500); every other collection 404s, which is the honest answer for a route it does not have.
+  "/[collection]/item/[kind]/[id]": { kind: "player", id: "1" },
 }
 
 /** Collection ids from the registry itself — never a hand-kept list (a list

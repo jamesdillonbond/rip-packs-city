@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({ queue: [] as Array<Result | Error>, calls: [] 
 
 function builder() {
   const b: Record<string, unknown> = {}
-  for (const m of ["from", "select", "eq", "gte", "lte", "in", "order", "range", "maybeSingle"]) {
+  for (const m of ["from", "select", "eq", "gt", "gte", "lte", "in", "order", "range", "maybeSingle"]) {
     b[m] = (...args: unknown[]) => {
       state.calls.push([m, args])
       return b
@@ -163,6 +163,8 @@ describe("readBallerz / readBallerzFacets", () => {
     expect(r).toEqual({ ok: true, value: { rows: [{ template_id: 1 }], total: 1 } })
     expect(called("order")[0]).toEqual(["dunks", { ascending: false, nullsFirst: false }])
     expect(called("range")[0]).toEqual([0, 0])
+    // 2026-11-28: a Baller is a MINTED template (122 set-2 templates were never minted).
+    expect(called("gt")[0]).toEqual(["minted", 0])
   })
 
   it("default sort is by number; a failed read is ok:false", async () => {
@@ -175,6 +177,7 @@ describe("readBallerz / readBallerzFacets", () => {
     state.queue.push({ data: Array.from({ length: 1000 }, (_, i) => ({ team: i % 2 ? "B" : "A" })), error: null })
     state.queue.push({ data: [{ team: "A" }, { team: null }], error: null })
     expect(await readBallerzFacets()).toEqual({ ok: true, value: { teams: [{ team: "A", n: 501 }, { team: "B", n: 500 }], total: 1002 } })
+    expect(called("gt").every((a) => a[0] === "minted" && a[1] === 0)).toBe(true)
     state.queue.push({ data: Array.from({ length: 1000 }, () => ({ team: "A" })), error: null })
     state.queue.push({ data: null, error: { message: "page 2 failed" } })
     expect(await readBallerzFacets()).toEqual({ ok: false, error: "page 2 failed" })
