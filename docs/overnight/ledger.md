@@ -13,6 +13,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 1:20 PM PT — 📝 DOCS — UFC Aptos reopen verified at 48 h (all six checks held; no change)
+
+- **Lanes:** since 11-26 11:45 AM PT — sales-ingest 5/5 ok (last 11-28 1:15 PM), wallet-link 5/5 (1:15 PM), identity-link 5/5 (1:15 PM), holdings 4/4 (1:24 AM), listings 4/4 (1:29 AM). Watchlist: listings (hand-armed 11-26) + holdings, sales-ingest, wallet-link auto-armed by `arm_unwatched_pipelines()` 11-28 2:19 AM PT (info); identity-link not yet armed. `detect_stalled_pipelines()` 0 rows total, 0 ufc-aptos.
+- **Sniper:** `/api/sniper-feed?collection=ufc` count 466, every row chain `aptos`.
+- **Overview:** `/api/collection-stats?collection=ufc` sniper_deals array of 5, sniper_deals_failed false; rendered /ufc/overview DOM has FLOW + APTOS, CHEAPEST APTOS ASKS, PER SALE, no ARCHIVED.
+- **Analytics:** listings summary ufc row chain aptos, count 466 (median ask $1.57).
+- **Set Tracker:** owned editions RRX69 530 · Edogg1976 126 · awesemo 13 · Pashock8 14; cached_moment_count 1,855 / 188 / 132 / 14 — identical to 11-26, not zeroed by jobid 259.
+- **Vercel errors:** none on /api/ufc/*. /api/ufc-set-progress 1× (11-26 2:30 PM PT) = upstream Top Shot GraphQL 530 (Cloudflare 1033) on a username lookup, transient. /api/sniper-feed 2× `get_topshot_sniper_deals` 8 s timeout (Top Shot path, pre-existing group). Nothing on collection-stats / listings summary.
+- **Revert:** docs-only; drop this entry.
+
 ### 2026-11-28 · 1:15 PM PT — 📝 DOCS — Panini 8-hourly FULL: stale schedule text corrected + pre-change baseline recorded
 
 Comment/doc only (`run-mode.ts` header says forecast not measured; `panini-schedule.bat` comment; `database.md` scheduler row; `chain-strategy.md`; `panini-multi-product` runbook). Baseline appended to `docs/handoff-2026-11-28-panini-full-every-8h.md`: writes/day 11-26 7,092 · 11-27 6,681; oldest `last_seen_at` 194.3 h. ⚠ The freshness check gates on "the ~06:50 walk"; from 11-29 the 6 AM slot is WALK, so its 11-29 11 AM run may misread Query 2. **Revert:** revert this commit by message.
