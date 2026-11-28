@@ -1,0 +1,202 @@
+import { NextRequest, NextResponse, after } from "next/server"
+import { tokenMatches } from "@/lib/auth/bearer-secret"
+import { supabaseAdmin } from "@/lib/supabase"
+import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
+import { getSealedHeight } from "@/lib/flow-items/chain"
+import { resolveSales, scanSales, writeIngest } from "@/lib/flow-items/ingest"
+import { readBallerzTemplates, readPackTemplates } from "@/lib/flow-items/catalog"
+
+// ── Item-grain Flow sales indexer: MFL (players, clubs, packs) + BALLERZ ──────────
+//
+// One lane for both collections (strategy 2026-11-22 lane budget). Three modes:
+//   GET/POST                     live: block cursor `flow-items-indexer`, ≤ 60k blocks a tick,
+//                                runs in after() (202 to the caller). Scheduled from vercel.json
+//                                every 10 min (Vercel injects CRON_SECRET), backstopped by the
+//                                Sales Indexers Backstop workflow (INGEST_SECRET_TOKEN).
+//   POST ?mode=backfill&from&to  one explicit range (≤ 60k blocks), synchronous: the
+//                                caller (the backfill workflow) reads the counts.
+//   POST ?mode=catalog           MFL pack templates + all BALLERZ templates, synchronous.
+// Every run logs one pipeline_runs row; ok is derived from what LANDED (cursor and rows),
+// and every dropped candidate is counted by reason in extra.
+
+export const maxDuration = 300
+
+const PIPELINE = "flow-items-indexer"
+const BACKFILL_PIPELINE = "flow-items-backfill"
+const CATALOG_PIPELINE = "flow-items-catalog"
+const CURSOR_ID = "flow-items-indexer"
+const MAX_RANGE = 60_000
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const db = supabaseAdmin as any
+
+async function logRun(pipeline: string, startedAt: string, r: {
+  found: number; written: number; skipped: number; ok: boolean; error: string | null
+  cursorBefore?: string | null; cursorAfter?: string | null; extra: Record<string, unknown>
+}) {
+  try {
+    await db.rpc("log_pipeline_run", {
+      p_pipeline: pipeline,
+      p_started_at: startedAt,
+      p_rows_found: r.found,
+      p_rows_written: r.written,
+      p_rows_skipped: r.skipped,
+      p_ok: r.ok,
+      p_error: r.error,
+      p_collection_slug: "mfl",
+      p_cursor_before: r.cursorBefore ?? null,
+      p_cursor_after: r.cursorAfter ?? null,
+      p_extra: r.extra,
+    })
+  } catch (e) {
+    console.log(`[${pipeline}] log_pipeline_run err:`, e instanceof Error ? e.message : String(e))
+  }
+}
+
+/** Scan + resolve + write one range. Throws on a write failure. */
+async function ingestRange(from: number, to: number) {
+  const nowIso = new Date().toISOString()
+  const scan = await scanSales(from, to)
+  const resolved = await resolveSales(scan.candidates, nowIso)
+  const w = await writeIngest(db, resolved.sales, resolved.items)
+  return {
+    scan,
+    resolved,
+    written: w.written,
+    itemsWritten: w.itemsWritten,
+    extra: {
+      ...scan.counts,
+      ...resolved.counts,
+      candidates: scan.candidates.length,
+      priced: resolved.priced,
+      sale_rows_offered: resolved.sales.length,
+      sale_rows_written: w.written,
+      item_rows_written: w.itemsWritten,
+      by_kind: resolved.sales.reduce<Record<string, number>>((a, s) => ((a[s.kind] = (a[s.kind] ?? 0) + 1), a), {}),
+      first_failed_window: scan.firstFailed,
+      first_failed_error: scan.firstError,
+    } as Record<string, unknown>,
+  }
+}
+
+async function runLive(start: number, startedAt: string) {
+  await writeInvocationHeartbeat({ pipeline: PIPELINE, startedAtMs: start })
+  let cursorBefore: string | null = null
+  let cursorAfter: string | null = null
+  let ok = true
+  let error: string | null = null
+  let found = 0
+  let written = 0
+  let skipped = 0
+  let extra: Record<string, unknown> = {}
+  try {
+    const { data: row, error: cErr } = await db.from("event_cursor").select("last_processed_block").eq("id", CURSOR_ID).single()
+    if (cErr) throw new Error(`cursor read: ${cErr.message}`)
+    const last = Number(row?.last_processed_block)
+    if (!Number.isFinite(last) || last <= 0) throw new Error("cursor unreadable")
+    cursorBefore = cursorAfter = String(last)
+    const head = await getSealedHeight()
+    if (last >= head) {
+      extra.message = "already up to date"
+      return
+    }
+    const target = Math.min(last + MAX_RANGE, head)
+    const r = await ingestRange(last + 1, target)
+    found = r.scan.candidates.length
+    written = r.written
+    skipped = r.resolved.priced - r.resolved.sales.length + (r.scan.candidates.length - r.resolved.priced)
+    extra = r.extra
+    // Hold the cursor just below the first window that failed to read.
+    const cursorTarget = r.scan.firstFailed !== null ? r.scan.firstFailed - 1 : target
+    if (cursorTarget > last) {
+      const { error: wErr } = await db.from("event_cursor").update({ last_processed_block: cursorTarget, updated_at: new Date().toISOString() }).eq("id", CURSOR_ID)
+      if (wErr) throw new Error(`cursor advance: ${wErr.message}`)
+      cursorAfter = String(cursorTarget)
+    }
+    if (r.scan.firstFailed !== null) {
+      ok = false
+      error = `window ${r.scan.firstFailed} failed to read (${r.scan.firstError}); cursor held below it`
+    }
+    extra.blocks_scanned = Number(cursorAfter) - last
+    extra.elapsed_ms = Date.now() - start
+  } catch (err) {
+    ok = false
+    error = err instanceof Error ? err.message : String(err)
+  } finally {
+    await logRun(PIPELINE, startedAt, { found, written, skipped, ok, error, cursorBefore, cursorAfter, extra })
+  }
+}
+
+export async function POST(req: NextRequest) {
+  const start = Date.now()
+  const startedAt = new Date().toISOString()
+  const bearer = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "")
+  if (!tokenMatches(bearer, "INGEST_SECRET_TOKEN", "CRON_SECRET")) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+
+  const mode = req.nextUrl.searchParams.get("mode") ?? "live"
+
+  if (mode === "backfill") {
+    const from = Number(req.nextUrl.searchParams.get("from"))
+    const to = Number(req.nextUrl.searchParams.get("to"))
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from <= 0 || to < from || to - from + 1 > MAX_RANGE) {
+      return NextResponse.json({ error: `from/to must be integers with 0 < from <= to and a span ≤ ${MAX_RANGE}` }, { status: 400 })
+    }
+    await writeInvocationHeartbeat({ pipeline: BACKFILL_PIPELINE, startedAtMs: start })
+    try {
+      const r = await ingestRange(from, to)
+      const ok = r.scan.firstFailed === null
+      const error = ok ? null : `window ${r.scan.firstFailed} failed to read (${r.scan.firstError})`
+      const extra = { ...r.extra, from, to, elapsed_ms: Date.now() - start }
+      await logRun(BACKFILL_PIPELINE, startedAt, { found: r.scan.candidates.length, written: r.written, skipped: r.scan.candidates.length - r.resolved.sales.length, ok, error, cursorBefore: String(from), cursorAfter: String(to), extra })
+      // 200 only when every window read; the workflow re-runs a 207 range.
+      return NextResponse.json({ ok, error, ...extra }, { status: ok ? 200 : 207 })
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err)
+      await logRun(BACKFILL_PIPELINE, startedAt, { found: 0, written: 0, skipped: 0, ok: false, error, cursorBefore: String(from), cursorAfter: null, extra: { from, to } })
+      return NextResponse.json({ ok: false, error }, { status: 500 })
+    }
+  }
+
+  if (mode === "catalog") {
+    await writeInvocationHeartbeat({ pipeline: CATALOG_PIPELINE, startedAtMs: start })
+    const nowIso = new Date().toISOString()
+    const extra: Record<string, unknown> = {}
+    let ok = true
+    let error: string | null = null
+    let written = 0
+    try {
+      const packs = await readPackTemplates(nowIso)
+      const { data: pd, error: pErr } = await db.from("mfl_pack_templates").upsert(packs, { onConflict: "id" }).select("id")
+      if (pErr) throw new Error(`mfl_pack_templates write: ${pErr.message}`)
+      extra.pack_templates_read = packs.length
+      extra.pack_templates_written = pd?.length ?? 0
+      const ballerz = await readBallerzTemplates(nowIso)
+      let bw = 0
+      for (let i = 0; i < ballerz.length; i += 1000) {
+        const { data, error: bErr } = await db.from("ballerz_templates").upsert(ballerz.slice(i, i + 1000), { onConflict: "template_id" }).select("template_id")
+        if (bErr) throw new Error(`ballerz_templates write: ${bErr.message}`)
+        bw += data?.length ?? 0
+      }
+      extra.ballerz_templates_read = ballerz.length
+      extra.ballerz_templates_written = bw
+      written = (pd?.length ?? 0) + bw
+      if (bw !== ballerz.length || (pd?.length ?? 0) !== packs.length) {
+        ok = false
+        error = "a catalog write returned fewer rows than offered"
+      }
+    } catch (err) {
+      ok = false
+      error = err instanceof Error ? err.message : String(err)
+    }
+    extra.elapsed_ms = Date.now() - start
+    await logRun(CATALOG_PIPELINE, startedAt, { found: Number(extra.pack_templates_read ?? 0) + Number(extra.ballerz_templates_read ?? 0), written, skipped: 0, ok, error, extra })
+    return NextResponse.json({ ok, error, ...extra }, { status: ok ? 200 : 500 })
+  }
+
+  after(() => runLive(start, startedAt))
+  return NextResponse.json({ ok: true, message: "indexing started" }, { status: 202 })
+}
+
+export async function GET(req: NextRequest) {
+  return POST(req)
+}

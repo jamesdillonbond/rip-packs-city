@@ -1,0 +1,116 @@
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest"
+import { makeReq } from "./cron-req-helper"
+
+// Route test for /api/flow-items-indexer (MFL + BALLERZ item-grain lane, 2026-11-28).
+// The chain + write core is mocked; what is pinned here is the route's honesty:
+//   * fail-closed auth;
+//   * backfill rejects a malformed or oversized range before any work;
+//   * a window that failed to read makes the run ok:false (207), never a 200;
+//   * a write failure is a logged ok:false 500, never a success;
+//   * the live mode answers 202 and defers its work.
+
+const logged: Array<Record<string, unknown>> = []
+const scan = vi.fn()
+const resolve = vi.fn()
+const write = vi.fn()
+
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/server")>()
+  return { ...actual, after: () => {} }
+})
+vi.mock("@/lib/supabase", () => ({
+  supabaseAdmin: {
+    from: () => ({}),
+    rpc: async (_fn: string, args: Record<string, unknown>) => {
+      logged.push(args)
+      return { data: null, error: null }
+    },
+  },
+}))
+vi.mock("@/lib/pipeline/heartbeat", () => ({ writeInvocationHeartbeat: async () => true }))
+vi.mock("@/lib/flow-items/ingest", () => ({
+  scanSales: (...a: unknown[]) => scan(...a),
+  resolveSales: (...a: unknown[]) => resolve(...a),
+  writeIngest: (...a: unknown[]) => write(...a),
+}))
+vi.mock("@/lib/flow-items/catalog", () => ({ readPackTemplates: async () => [], readBallerzTemplates: async () => [] }))
+vi.mock("@/lib/flow-items/chain", () => ({ getSealedHeight: async () => 100 }))
+
+const url = "https://t/api/flow-items-indexer"
+const TOKEN = "flow-items-token"
+const okScan = { candidates: [{}], counts: { windows: 3 }, firstFailed: null, firstError: null }
+const okResolve = { sales: [{ kind: "player" }], items: [], counts: {}, priced: 1 }
+
+describe("POST /api/flow-items-indexer", () => {
+  let POST: (req: any) => Promise<Response>
+  beforeAll(async () => {
+    vi.resetModules()
+    process.env.INGEST_SECRET_TOKEN = TOKEN
+    POST = (await import("@/app/api/flow-items-indexer/route")).POST as any
+  })
+  beforeEach(() => {
+    logged.length = 0
+    scan.mockReset().mockResolvedValue(okScan)
+    resolve.mockReset().mockResolvedValue(okResolve)
+    write.mockReset().mockResolvedValue({ written: 1, itemsWritten: 0 })
+  })
+
+  it("401s without the bearer token", async () => {
+    expect((await POST(makeReq({ url }))).status).toBe(401)
+    expect((await POST(makeReq({ url, auth: "Bearer wrong" }))).status).toBe(401)
+  })
+
+  it("live mode accepts with 202 and defers the work", async () => {
+    const res = await POST(makeReq({ url, auth: `Bearer ${TOKEN}` }))
+    expect(res.status).toBe(202)
+    expect(scan).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["missing range", "?mode=backfill"],
+    ["inverted range", "?mode=backfill&from=200&to=100"],
+    ["oversized range", "?mode=backfill&from=1&to=70000"],
+  ])("backfill rejects a %s with 400 before any work", async (_n, q) => {
+    const res = await POST(makeReq({ url: url + q, auth: `Bearer ${TOKEN}` }))
+    expect(res.status).toBe(400)
+    expect(scan).not.toHaveBeenCalled()
+  })
+
+  it("backfill reports what it wrote", async () => {
+    const res = await POST(makeReq({ url: url + "?mode=backfill&from=1&to=1000", auth: `Bearer ${TOKEN}` }))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.ok).toBe(true)
+    expect(logged.at(-1)).toMatchObject({ p_pipeline: "flow-items-backfill", p_ok: true, p_rows_written: 1 })
+  })
+
+  it("a window that failed to read is ok:false (207), never a clean 200", async () => {
+    scan.mockResolvedValue({ ...okScan, firstFailed: 251, firstError: "HTTP 503" })
+    const res = await POST(makeReq({ url: url + "?mode=backfill&from=1&to=1000", auth: `Bearer ${TOKEN}` }))
+    expect(res.status).toBe(207)
+    expect((await res.json()).ok).toBe(false)
+    expect(logged.at(-1)).toMatchObject({ p_ok: false })
+    expect(String(logged.at(-1)?.p_error)).toContain("251")
+  })
+
+  it("a write failure is a logged ok:false 500, not a success", async () => {
+    write.mockRejectedValue(new Error("flow_item_sales write: boom"))
+    const res = await POST(makeReq({ url: url + "?mode=backfill&from=1&to=1000", auth: `Bearer ${TOKEN}` }))
+    expect(res.status).toBe(500)
+    expect(logged.at(-1)).toMatchObject({ p_ok: false, p_rows_written: 0 })
+  })
+})
+
+describe("flow-items-indexer schedule", () => {
+  it("vercel.json schedules the live lane, and the route accepts the CRON_SECRET Vercel injects", async () => {
+    const { readFileSync } = await import("fs")
+    const v = JSON.parse(readFileSync("vercel.json", "utf8"))
+    expect(v.crons.some((c: { path: string }) => c.path === "/api/flow-items-indexer")).toBe(true)
+    vi.resetModules()
+    process.env.INGEST_SECRET_TOKEN = "ingest-x"
+    process.env.CRON_SECRET = "cron-x"
+    const { GET } = await import("@/app/api/flow-items-indexer/route")
+    expect((await (GET as any)(makeReq({ url, method: "GET", auth: "Bearer cron-x" }))).status).toBe(202)
+    expect((await (GET as any)(makeReq({ url, method: "GET", auth: "Bearer nope" }))).status).toBe(401)
+  })
+})

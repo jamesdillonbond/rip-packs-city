@@ -1,0 +1,111 @@
+// lib/flow-items/catalog.ts
+//
+// Public on-chain catalogs for the item-grain collections:
+//   * MFL pack templates — MFLPackTemplate.getPackTemplates() (name, supply, slots, image).
+//   * BALLERZ — every template in Gaia sets 1-3 (the three sets named "Ballerz"): one per
+//     Baller #, with team, body, hair, jersey, accessories and four 0-99 ratings.
+// Both are readable without any holder (unlike MFL player traits).
+
+import { BALLERZ_TEMPLATE_IDS_SCRIPT, GAIA_TEMPLATES_SCRIPT, PACK_TEMPLATES_SCRIPT, cadenceU64Array, runScript } from "@/lib/flow-items/chain"
+import { BALLERZ_SET_IDS, intTrait } from "@/lib/flow-items/registry"
+
+const IPFS_GATEWAY = "https://ipfs.io/ipfs/"
+
+export function ipfsToHttp(uri: unknown): string | null {
+  if (typeof uri !== "string" || uri === "") return null
+  if (uri.startsWith("ipfs://")) return IPFS_GATEWAY + uri.slice("ipfs://".length)
+  return uri.startsWith("http") ? uri : null
+}
+
+export interface PackTemplateRow {
+  id: number
+  name: string
+  description: string | null
+  max_supply: number | null
+  current_supply: number | null
+  is_openable: boolean | null
+  image_url: string | null
+  type: string | null
+  slots: unknown
+  read_at: string
+}
+
+export async function readPackTemplates(nowIso: string): Promise<PackTemplateRow[]> {
+  const res = await runScript(PACK_TEMPLATES_SCRIPT, [])
+  if (!Array.isArray(res)) throw new Error("pack templates: not an array")
+  return (res as Array<Record<string, unknown>>).map((t) => ({
+    id: Number(t.id),
+    name: String(t.name ?? ""),
+    description: typeof t.description === "string" ? t.description : null,
+    max_supply: intTrait(t.maxSupply),
+    current_supply: intTrait(t.currentSupply),
+    is_openable: typeof t.isOpenable === "boolean" ? t.isOpenable : null,
+    image_url: typeof t.imageUrl === "string" ? t.imageUrl : null,
+    type: typeof t.type === "string" ? t.type : null,
+    slots: t.slots ?? null,
+    read_at: nowIso,
+  }))
+}
+
+export interface BallerzTemplateRow {
+  template_id: number
+  set_id: number
+  baller_number: number | null
+  title: string | null
+  team: string | null
+  role: string | null
+  body: string | null
+  hair: string | null
+  jersey: string | null
+  accessories: string | null
+  jersey_number: string | null
+  shooting: number | null
+  playmaking: number | null
+  defense: number | null
+  dunks: number | null
+  image_url: string | null
+  metadata: Record<string, string>
+  read_at: string
+}
+
+/** Pure: one Gaia template's metadata → a ballerz_templates row. */
+export function ballerzRow(templateId: number, setId: number, m: Record<string, string>, nowIso: string): BallerzTemplateRow {
+  const s = (k: string) => (typeof m[k] === "string" && m[k] !== "" ? m[k] : null)
+  return {
+    template_id: templateId,
+    set_id: setId,
+    baller_number: intTrait(m.id),
+    title: s("title"),
+    team: s("team"),
+    role: s("role"),
+    body: s("body"),
+    hair: s("hair"),
+    jersey: s("jersey"),
+    accessories: s("accessories"),
+    jersey_number: s("number"),
+    shooting: intTrait(m.shooting),
+    playmaking: intTrait(m.playmaking),
+    defense: intTrait(m.defense),
+    dunks: intTrait(m.dunks),
+    image_url: ipfsToHttp(m.img),
+    metadata: m,
+    read_at: nowIso,
+  }
+}
+
+export async function readBallerzTemplates(nowIso: string): Promise<BallerzTemplateRow[]> {
+  const setIds = [...BALLERZ_SET_IDS]
+  const bySet = (await runScript(BALLERZ_TEMPLATE_IDS_SCRIPT, [cadenceU64Array(setIds)])) as Record<string, string[]>
+  const pairs: Array<{ id: number; set: number }> = []
+  for (const s of setIds) for (const id of bySet[String(s)] ?? []) pairs.push({ id: Number(id), set: s })
+  const rows: BallerzTemplateRow[] = []
+  for (let i = 0; i < pairs.length; i += 400) {
+    const slice = pairs.slice(i, i + 400)
+    const meta = (await runScript(GAIA_TEMPLATES_SCRIPT, [cadenceU64Array(slice.map((p) => p.id))])) as Record<string, Record<string, string>>
+    for (const p of slice) {
+      const m = meta[String(p.id)]
+      if (m) rows.push(ballerzRow(p.id, p.set, m, nowIso))
+    }
+  }
+  return rows
+}

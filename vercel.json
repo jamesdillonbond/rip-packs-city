@@ -193,6 +193,10 @@
     {
       "path": "/api/cron/wallet-backfill-resume",
       "schedule": "3-59/10 * * * *"
+    },
+    {
+      "path": "/api/flow-items-indexer",
+      "schedule": "3,13,23,33,43,53 * * * *"
     }
   ]
 }

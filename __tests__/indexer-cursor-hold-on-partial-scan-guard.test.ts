@@ -365,6 +365,9 @@ describe("block-scan indexers hold the cursor at a failed chunk", () => {
     const OTHER_FETCHERS: Record<string, string> = {
       "app/api/admin/backfill-offer-fill-sales/route.ts": "fetchCompletedRange",
       "lib/pinnacle/flow-events.ts": "fetchCompletedPinnacleSales",
+      // 2026-11-28: MFL + BALLERZ item-grain lane; the scan records the first failed
+      // window and app/api/flow-items-indexer holds `flow-items-indexer` below it.
+      "lib/flow-items/chain.ts": "fetchEventRange",
     }
 
     it("every file that reads a Flow event range is accounted for", () => {
