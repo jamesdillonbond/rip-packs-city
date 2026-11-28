@@ -1,0 +1,182 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+// lib/flow-items/read.ts promises THREE states and never a fabricated value: { ok: false }
+// when the read failed, { ok: true } with an empty list when there is nothing, and rows
+// otherwise. These tests hold that promise for each reader, plus the pure comp-value rule
+// ("no comparable sales" is an answer; a guessed price is not).
+
+type Result = { data?: unknown; error?: { message: string } | null; count?: number | null }
+const state = vi.hoisted(() => ({ queue: [] as Array<Result | Error>, calls: [] as Array<[string, unknown[]]> }))
+
+function builder() {
+  const b: Record<string, unknown> = {}
+  for (const m of ["from", "select", "eq", "gte", "lte", "in", "order", "range", "maybeSingle"]) {
+    b[m] = (...args: unknown[]) => {
+      state.calls.push([m, args])
+      return b
+    }
+  }
+  b.rpc = (...args: unknown[]) => {
+    state.calls.push(["rpc", args])
+    return b
+  }
+  b.then = (res: (v: Result) => unknown, rej: (e: unknown) => unknown) => {
+    const next = state.queue.shift() ?? { data: null, error: null }
+    return next instanceof Error ? Promise.reject(next).then(res, rej) : Promise.resolve(next).then(res, rej)
+  }
+  return b
+}
+
+vi.mock("@/lib/supabase", () => ({ supabaseAdmin: new Proxy({}, { get: (_t, k) => (builder() as Record<string, unknown>)[k as string] }) }))
+vi.mock("@/lib/api/bounded-read", () => ({ boundedRead: (q: PromiseLike<unknown>) => q }))
+
+import {
+  COMP_MIN_SALES,
+  collectionIdForSlug,
+  compValueFor,
+  positionGroup,
+  readBallerz,
+  readBallerzFacets,
+  readCompLadder,
+  readItem,
+  readItemOverview,
+  readSales,
+  type CompRow,
+} from "@/lib/flow-items/read"
+import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID } from "@/lib/flow-items/registry"
+
+beforeEach(() => {
+  state.queue = []
+  state.calls = []
+})
+
+const called = (m: string) => state.calls.filter(([n]) => n === m).map(([, a]) => a)
+
+describe("collectionIdForSlug / positionGroup", () => {
+  it("maps only the two item-grain slugs", () => {
+    expect(collectionIdForSlug("mfl")).toBe(MFL_COLLECTION_ID)
+    expect(collectionIdForSlug("ballerz")).toBe(BALLERZ_COLLECTION_ID)
+    expect(collectionIdForSlug("nba-top-shot")).toBeNull()
+  })
+
+  it("groups positions like public.mfl_position_group, and null for unknown", () => {
+    expect(positionGroup(["GK"])).toBe("GK")
+    expect(positionGroup(["LWB", "CB"])).toBe("DEF")
+    expect(positionGroup(["CAM"])).toBe("MID")
+    expect(positionGroup(["ST"])).toBe("FWD")
+    expect(positionGroup(["XX"])).toBeNull()
+    expect(positionGroup(null)).toBeNull()
+  })
+})
+
+describe("compValueFor — no comparable sales is an answer, a guessed price is not", () => {
+  const ladder: CompRow[] = [
+    { overall: 80, position_group: "DEF", sales: 5, median_usd: 10, p25_usd: 8, p75_usd: 12, last_sale_at: "t" },
+    { overall: 80, position_group: "MID", sales: 2, median_usd: 20, p25_usd: 18, p75_usd: 22, last_sale_at: "t" },
+    { overall: 70, position_group: "FWD", sales: 1, median_usd: 5, p25_usd: 5, p75_usd: 5, last_sale_at: "t" },
+  ]
+  it("uses the exact rating + position bucket when it has enough sales", () => {
+    expect(compValueFor(ladder, 80, "DEF")).toMatchObject({ median_usd: 10, basis: "rating_and_position", sales: 5 })
+  })
+  it("falls back to the rating's biggest bucket when the exact one is thin", () => {
+    expect(compValueFor(ladder, 80, "MID")).toMatchObject({ median_usd: 10, basis: "rating", sales: 7 })
+  })
+  it("returns null below COMP_MIN_SALES, and for an unknown rating", () => {
+    expect(COMP_MIN_SALES).toBe(3)
+    expect(compValueFor(ladder, 70, "FWD")).toBeNull()
+    expect(compValueFor(ladder, null, "DEF")).toBeNull()
+    expect(compValueFor(ladder, 99, "DEF")).toBeNull()
+  })
+})
+
+describe("readItemOverview / readCompLadder", () => {
+  it("reads the overview", async () => {
+    state.queue.push({ data: { days: 30, by_kind: { player: { sales: 3 } }, buyers: 4, last_sale_at: "L", first_sale_at: "F" }, error: null })
+    const r = await readItemOverview(MFL_COLLECTION_ID)
+    expect(r).toEqual({ ok: true, value: { days: 30, byKind: { player: { sales: 3 } }, buyers: 4, lastSaleAt: "L", firstSaleAt: "F" } })
+    expect(called("rpc")[0]).toEqual(["get_flow_item_overview", { p_collection_id: MFL_COLLECTION_ID, p_days: 30 }])
+  })
+
+  it("a failed or empty RPC is ok:false, never zeros", async () => {
+    state.queue.push({ data: null, error: { message: "canceling statement due to statement timeout" } })
+    expect(await readItemOverview(MFL_COLLECTION_ID)).toEqual({ ok: false, error: "canceling statement due to statement timeout" })
+    state.queue.push(new Error("read exceeded 8000ms"))
+    expect(await readItemOverview(MFL_COLLECTION_ID)).toEqual({ ok: false, error: "read exceeded 8000ms" })
+  })
+
+  it("reads the comp ladder, coercing numbers", async () => {
+    state.queue.push({ data: [{ overall: "80", position_group: "DEF", sales: "5", median_usd: "10.5", p25_usd: "9", p75_usd: "12", last_sale_at: "t" }], error: null })
+    const r = await readCompLadder()
+    expect(r.ok && r.value[0]).toEqual({ overall: 80, position_group: "DEF", sales: 5, median_usd: 10.5, p25_usd: 9, p75_usd: 12, last_sale_at: "t" })
+  })
+
+  it("comp ladder: a non-array is ok:false; [] is ok:true and empty", async () => {
+    state.queue.push({ data: null, error: null })
+    expect((await readCompLadder()).ok).toBe(false)
+    state.queue.push({ data: [], error: null })
+    expect(await readCompLadder()).toEqual({ ok: true, value: [] })
+  })
+})
+
+describe("readSales", () => {
+  it("applies every filter, clamps the page, and attaches names", async () => {
+    state.queue.push({ data: [{ kind: "player", nft_id: "7", price_usd: "12.5", venue: "v", is_primary: false, sold_at: "t", transaction_hash: "h" }], error: null, count: 41 })
+    state.queue.push({ data: [{ kind: "player", nft_id: 7, name: "Mbappé", image_url: "i" }], error: null })
+    const r = await readSales(MFL_COLLECTION_ID, { kind: "player", nftId: 7, minOverall: 70, maxOverall: 90, days: 7, sort: "price", limit: 500, offset: -3 })
+    expect(r.ok && r.value).toMatchObject({ total: 41, rows: [{ nft_id: 7, price_usd: 12.5, name: "Mbappé", image_url: "i" }] })
+    expect(called("range")[0]).toEqual([0, 99])
+    expect(called("order")[0]).toEqual(["price_usd", { ascending: false }])
+    expect(called("gte").map((a) => a[0])).toEqual(["overall_at_sale", "sold_at"])
+  })
+
+  it("a failed names lookup still returns the rows, unnamed (honest rows, not a failure)", async () => {
+    state.queue.push({ data: [{ kind: "club", nft_id: 3, price_usd: 1, sold_at: "t" }], error: null, count: null })
+    state.queue.push(new Error("names timeout"))
+    const r = await readSales(MFL_COLLECTION_ID)
+    expect(r.ok && r.value).toMatchObject({ total: null, rows: [{ nft_id: 3, name: null }] })
+    expect(called("order")[0]).toEqual(["sold_at", { ascending: false }])
+  })
+
+  it("a failed sales read is ok:false", async () => {
+    state.queue.push({ data: null, error: { message: "boom" } })
+    expect(await readSales(MFL_COLLECTION_ID)).toEqual({ ok: false, error: "boom" })
+  })
+})
+
+describe("readItem — never seen is ok:true null, a failure is ok:false", () => {
+  it("returns the item with a numeric id", async () => {
+    state.queue.push({ data: { kind: "player", nft_id: "9", name: "x" }, error: null })
+    expect(await readItem(MFL_COLLECTION_ID, "player", 9)).toEqual({ ok: true, value: { kind: "player", nft_id: 9, name: "x" } })
+  })
+  it("distinguishes not-seen from failed", async () => {
+    state.queue.push({ data: null, error: null })
+    expect(await readItem(MFL_COLLECTION_ID, "player", 9)).toEqual({ ok: true, value: null })
+    state.queue.push({ data: null, error: { message: "down" } })
+    expect(await readItem(MFL_COLLECTION_ID, "player", 9)).toEqual({ ok: false, error: "down" })
+  })
+})
+
+describe("readBallerz / readBallerzFacets", () => {
+  it("filters and sorts by a rating with nulls last", async () => {
+    state.queue.push({ data: [{ template_id: 1 }], error: null, count: 1 })
+    const r = await readBallerz({ team: "Hawks", body: "Robot", number: 5, sort: "dunks", limit: 0 })
+    expect(r).toEqual({ ok: true, value: { rows: [{ template_id: 1 }], total: 1 } })
+    expect(called("order")[0]).toEqual(["dunks", { ascending: false, nullsFirst: false }])
+    expect(called("range")[0]).toEqual([0, 0])
+  })
+
+  it("default sort is by number; a failed read is ok:false", async () => {
+    state.queue.push({ data: null, error: { message: "x" } })
+    expect((await readBallerz()).ok).toBe(false)
+    expect(called("order")[0]).toEqual(["baller_number", { ascending: true }])
+  })
+
+  it("facets page until a short page, counting teams; a failed page is ok:false, not a partial count", async () => {
+    state.queue.push({ data: Array.from({ length: 1000 }, (_, i) => ({ team: i % 2 ? "B" : "A" })), error: null })
+    state.queue.push({ data: [{ team: "A" }, { team: null }], error: null })
+    expect(await readBallerzFacets()).toEqual({ ok: true, value: { teams: [{ team: "A", n: 501 }, { team: "B", n: 500 }], total: 1002 } })
+    state.queue.push({ data: Array.from({ length: 1000 }, () => ({ team: "A" })), error: null })
+    state.queue.push({ data: null, error: { message: "page 2 failed" } })
+    expect(await readBallerzFacets()).toEqual({ ok: false, error: "page 2 failed" })
+  })
+})
