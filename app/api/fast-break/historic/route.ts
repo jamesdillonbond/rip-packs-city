@@ -12,7 +12,7 @@ import { NextResponse } from "next/server"
 import { supabaseAdmin as supabase } from "@/lib/supabase"
 import { requireUser } from "@/lib/auth/supabase-server"
 import { apiErrorResponse } from "@/lib/api-error"
-import { bestHistoricLineup, fastBreakPoints, type HistoricLegend } from "@/lib/fast-break/historic"
+import { bestHistoricLineup, discountUpgrades, projectedPoints, type HistoricLegend } from "@/lib/fast-break/historic"
 
 export const dynamic = "force-dynamic"
 
@@ -37,7 +37,7 @@ export async function GET() {
   const date = todayInET()
   const { data, error } = await supabase
     .from("fast_break_historic_pool")
-    .select("player_name, rp, pts, reb, ast, stl, blk, in_lineup, contest_id, captured_at")
+    .select("player_name, rp, pts, reb, ast, stl, blk, in_lineup, base_rp, discount_pct, started, contest_id, captured_at")
     .eq("user_id", user.id)
     .eq("game_date", date)
     .abortSignal(AbortSignal.timeout(8000))
@@ -55,9 +55,16 @@ export async function GET() {
     stl: r.stl == null ? null : Number(r.stl),
     blk: r.blk == null ? null : Number(r.blk),
     inLineup: !!r.in_lineup,
+    baseRp: r.base_rp == null ? null : Number(r.base_rp),
+    discountPct: r.discount_pct == null ? null : Number(r.discount_pct),
+    started: r.started == null ? null : !!r.started,
   }))
   const lineup = bestHistoricLineup(pool)
   const savedLineup = pool.filter(p => p.inLineup)
+  const upgrades = lineup ? discountUpgrades(pool) : []
+  // Started-state is known only from a reader that sends it; say so rather than imply "none started".
+  const startedKnown = pool.some(p => p.started != null)
+  const startedCount = pool.filter(p => p.started).length
   return NextResponse.json(
     {
       dataStatus: lineup ? "ok" : "pool_too_small",
@@ -66,11 +73,15 @@ export async function GET() {
       capturedAt: rows.reduce((a, r) => (r.captured_at > a ? r.captured_at : a), rows[0].captured_at),
       poolSize: pool.length,
       lineup,
+      startedKnown,
+      startedCount,
+      upgrades,
       saved: savedLineup.length
         ? {
-            players: savedLineup.map(p => ({ name: p.name, rp: p.rp, fbpAtLeast: Math.round(fastBreakPoints(p) * 10) / 10 })),
+            players: savedLineup.map(p => ({ name: p.name, rp: p.rp, projected: Math.round(projectedPoints(p) * 10) / 10, started: !!p.started })),
             rpUsed: savedLineup.reduce((a, p) => a + p.rp, 0),
-            pointsAtLeast: Math.round(savedLineup.reduce((a, p) => a + fastBreakPoints(p), 0) * 10) / 10,
+            projected: Math.round(savedLineup.reduce((a, p) => a + projectedPoints(p), 0) * 10) / 10,
+            isLowerBound: savedLineup.some(p => p.stl == null || p.blk == null),
           }
         : null,
     },

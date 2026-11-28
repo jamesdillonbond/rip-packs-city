@@ -33,6 +33,10 @@ interface TonightResponse {
   hasCaptain: boolean
   eligibleCount: number
   onSlateCount: number
+  /** Tonight's games that have tipped off; their players can no longer be added on Top Shot. */
+  startedGames?: number
+  /** Your players on those games, left out of the pick. */
+  startedLeftOut?: number
   lineup: TonightLineup | null
   lookahead?: {
     date: string; objective: string | null; tonightProbability: number; tomorrowProbability: number
@@ -260,9 +264,11 @@ export default function ThresholdLineupClient({ walletAddr, runId, gameDate, mod
           <div style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--rpc-text-muted)" }}>{statusCopy[data.dataStatus]}</div>
         ) : !lineup ? (
           <div style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--rpc-text-muted)" }}>
-            {data.onSlateCount === 0
-              ? "None of your players are on tonight's slate."
-              : `Only ${data.onSlateCount} of your players are on tonight's slate with plays left — a lineup needs ${data.lineupSize}.`}
+            {(data.startedLeftOut ?? 0) > 0
+              ? `${data.startedLeftOut} of your players are in games that have already started, so Top Shot won't let you add them — ${data.onSlateCount === 0 ? "none" : `only ${data.onSlateCount}`} of your players ${data.onSlateCount === 1 ? "is" : "are"} still open tonight, and a lineup needs ${data.lineupSize}. Anyone already in your Top Shot lineup stays there.`
+              : data.onSlateCount === 0
+                ? "None of your players are on tonight's slate."
+                : `Only ${data.onSlateCount} of your players are on tonight's slate with plays left — a lineup needs ${data.lineupSize}.`}
           </div>
         ) : (
           <>
@@ -273,6 +279,11 @@ export default function ThresholdLineupClient({ walletAddr, runId, gameDate, mod
                 {data.slateBest ? ` · best lineup on the whole slate: ${pct(data.slateBest.winProbability)}` : ""}
               </span>
             </div>
+            {(data.startedLeftOut ?? 0) > 0 && (
+              <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-muted)", marginTop: -8, marginBottom: 12 }}>
+                {data.startedGames} of tonight&apos;s games have started — {data.startedLeftOut} of your players in them are left out, because Top Shot won&apos;t let you add them now. Anyone already in your Top Shot lineup stays there.
+              </div>
+            )}
             <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 18 }}>
               {lineup.targets.map(t => <TargetBar key={t.stat} t={t} />)}
             </div>

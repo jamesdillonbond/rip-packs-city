@@ -1,20 +1,41 @@
 // lib/fast-break/historic.ts
 //
-// Top Shot Fast Break HISTORIC (nbatopshot.com/fastbreak?league=simulation, read 2026-11-28):
-// simulated games between franchise legends. Pick five legends whose Roster Points total at most
-// 350; the highest Fast Break Points total wins the night. Owning a Moment of a legend cuts his
-// Roster Points (Common/Fandom 5 %, Rare 10 %, Legendary 15 %, Ultimate 20 %) — the RP the page
-// shows the collector already carries that discount, so RPC takes it as read.
+// Top Shot Fast Break HISTORIC (nbatopshot.com/fastbreak?league=simulation): simulated games
+// between franchise legends, built from career averages with variance. Pick five legends whose
+// Roster Points total at most 350; the daily contest is "Score the most Fast Break Points" (prizes
+// for the top 20 each night, top 100 for the run; tied entrants share the places they cover).
 //
-// Fast Break Points per player = PTS + REB + 2·AST + 3·STL + 3·BLK. Fitted to all 45 cards on the
-// 11-28 page (PTS/REB/AST/STL/BLK against the card's AVG): exact, residual 0.0 on every card.
+// Rules as Top Shot's own page states them (read 2026-11-28 ~3:40 PM PT):
+//   * Scoring: Point +1 · Rebound +1 · Assist +2 · Steal +3 · Block +3 · Turnover −1 ·
+//     Three-pointer made +0.5 · Double-double +5 · Triple-double +10.
+//   * Collector discount: the best tier you own of a legend sets his rate — Common/Fandom 5 %,
+//     Rare 10 %, Legendary 15 %, Ultimate 20 % — for that legend only. The card shows both
+//     ("89 Roster Points, down from 99 with a 10% Collector discount"); every card read fits
+//     discounted = base − round(base × rate).
+//   * Games lock one by one through the evening; a card whose game has started reads
+//     "Game started" and can no longer be picked or swapped out.
 //
-// The pool is only tonight's franchises (the page lists the legends of tonight's real NBA
-// matchups). A legend already in the collector's saved lineup is shown without STL/BLK, so his
-// points are a lower bound (PTS + REB + 2·AST) until he is taken out of the lineup on Top Shot.
+// The card's AVG is PTS + REB + 2·AST + 3·STL + 3·BLK (exact on all 45 cards read 11-28) — it
+// leaves out turnovers, threes and the double-/triple-double bonuses. The cards show no TOV or 3PM,
+// so those two stay out of RPC's projection too; the bonuses are estimated from PTS/REB/AST/STL/BLK
+// (each stat Poisson around its average, independent). ⚠ Whether a triple-double also earns the
+// double-double +5 is not stated; RPC assumes it does (stacked) — at these averages it moves a
+// projection by well under a point.
+//
+// A legend already in the saved lineup can show without STL/BLK (the lineup panel lists only
+// PTS/REB/AST); his points are then a lower bound.
 
 export const HISTORIC_BUDGET = 350
 export const HISTORIC_LINEUP_SIZE = 5
+export const DOUBLE_DOUBLE_BONUS = 5
+export const TRIPLE_DOUBLE_BONUS = 10
+/** Collector-discount rate by the best tier owned (percent). */
+export const DISCOUNT_TIERS: Array<{ tier: string; pct: number }> = [
+  { tier: "Common or Fandom", pct: 5 },
+  { tier: "Rare", pct: 10 },
+  { tier: "Legendary", pct: 15 },
+  { tier: "Ultimate", pct: 20 },
+]
 
 export type HistoricLegend = {
   name: string
@@ -24,16 +45,72 @@ export type HistoricLegend = {
   ast: number
   stl: number | null
   blk: number | null
-  /** In the collector's saved lineup on Top Shot (STL/BLK not shown there). */
+  /** In the collector's saved lineup on Top Shot. */
   inLineup?: boolean
+  /** Roster Points before the collector discount (null when the reader did not send it). */
+  baseRp?: number | null
+  /** The discount the collector already gets on this legend, percent. */
+  discountPct?: number | null
+  /** His simulated game has started: he cannot be picked, and if in the lineup cannot leave it. */
+  started?: boolean | null
 }
 
+/** The card's AVG: PTS + REB + 2·AST + 3·STL + 3·BLK (a missing STL/BLK counts 0). */
 export function fastBreakPoints(p: Pick<HistoricLegend, "pts" | "reb" | "ast" | "stl" | "blk">): number {
   return p.pts + p.reb + 2 * p.ast + 3 * (p.stl ?? 0) + 3 * (p.blk ?? 0)
 }
 
+/** P(X ≥ k) for X ~ Poisson(mean). */
+function poissonAtLeast(mean: number, k: number): number {
+  if (!(mean > 0)) return 0
+  let term = Math.exp(-mean)
+  let below = 0
+  for (let i = 0; i < k; i++) {
+    below += term
+    term *= mean / (i + 1)
+  }
+  return Math.min(1, Math.max(0, 1 - below))
+}
+
+/** Expected double-/triple-double bonus from a legend's averages (see header). */
+export function bonusPoints(p: Pick<HistoricLegend, "pts" | "reb" | "ast" | "stl" | "blk">): number {
+  const q = [p.pts, p.reb, p.ast, p.stl ?? 0, p.blk ?? 0].map(m => poissonAtLeast(m, 10))
+  // Distribution of how many categories reach 10 (independent Bernoullis).
+  let dist = [1]
+  for (const x of q) {
+    const next = Array(dist.length + 1).fill(0)
+    dist.forEach((v, i) => {
+      next[i] += v * (1 - x)
+      next[i + 1] += v * x
+    })
+    dist = next
+  }
+  const atLeast = (n: number) => dist.slice(n).reduce((a, b) => a + b, 0)
+  return DOUBLE_DOUBLE_BONUS * atLeast(2) + TRIPLE_DOUBLE_BONUS * atLeast(3)
+}
+
+/** RPC's projection for one legend: the card's AVG plus the expected bonus. */
+export function projectedPoints(p: HistoricLegend): number {
+  return fastBreakPoints(p) + bonusPoints(p)
+}
+
+/** Discounted Roster Points as Top Shot computes them: base − round(base × rate). */
+export function discountedRp(baseRp: number, pct: number): number {
+  return baseRp - Math.round((baseRp * pct) / 100)
+}
+
+export type HistoricPick = HistoricLegend & {
+  /** Card AVG (no bonuses). */
+  fbp: number
+  /** fbp + expected double-/triple-double bonus. */
+  projected: number
+  fbpIsLowerBound: boolean
+  /** Already in the lineup and his game has started — Top Shot keeps him there. */
+  locked: boolean
+}
+
 export type HistoricLineup = {
-  players: Array<HistoricLegend & { fbp: number; fbpIsLowerBound: boolean }>
+  players: HistoricPick[]
   rpUsed: number
   projectedPoints: number
   /** True when any pick's points are a lower bound (saved-lineup legend without STL/BLK). */
@@ -41,30 +118,34 @@ export type HistoricLineup = {
 }
 
 /**
- * Highest projected Fast Break Points total of exactly `size` legends within `budget` Roster
- * Points. Exact (dynamic programme over count × RP), ties broken by fewer RP then name order, so
- * the same pool always gives the same lineup.
+ * Highest projected total of exactly `size` legends within `budget` Roster Points, honouring
+ * what has already locked: a legend whose game started is unavailable unless he is in the saved
+ * lineup, in which case he is kept. Exact (dynamic programme over count × RP over the free
+ * legends); ties broken by fewer RP then name order, so the same pool always gives the same lineup.
  */
 export function bestHistoricLineup(
   pool: HistoricLegend[],
   budget = HISTORIC_BUDGET,
   size = HISTORIC_LINEUP_SIZE,
 ): HistoricLineup | null {
-  const legends = pool
-    .filter(p => Number.isFinite(p.rp) && p.rp > 0 && p.rp <= budget)
+  const ok = pool.filter(p => Number.isFinite(p.rp) && p.rp > 0 && p.rp <= budget)
+  const locked = ok.filter(p => p.started && p.inLineup)
+  const free = ok
+    .filter(p => !p.started)
     .slice()
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-  if (legends.length < size) return null
-  const val = legends.map(fastBreakPoints)
-  const rp = legends.map(p => Math.round(p.rp))
-  // best[k][c] = best points using k legends with exactly c RP; keep the chosen set as a bitmask
-  // string of indexes (pool is ~50, so a small array is fine).
+  const lockedRp = locked.reduce((a, p) => a + Math.round(p.rp), 0)
+  const slots = size - locked.length
+  const left = budget - lockedRp
+  if (slots < 0 || left < 0 || free.length < slots) return null
+  const val = free.map(projectedPoints)
+  const rp = free.map(p => Math.round(p.rp))
   type Cell = { v: number; picks: number[] } | null
-  const best: Cell[][] = Array.from({ length: size + 1 }, () => Array<Cell>(budget + 1).fill(null))
+  const best: Cell[][] = Array.from({ length: slots + 1 }, () => Array<Cell>(left + 1).fill(null))
   best[0][0] = { v: 0, picks: [] }
-  for (let i = 0; i < legends.length; i++) {
-    for (let k = Math.min(size, i + 1); k >= 1; k--) {
-      for (let c = budget; c >= rp[i]; c--) {
+  for (let i = 0; i < free.length; i++) {
+    for (let k = Math.min(slots, i + 1); k >= 1; k--) {
+      for (let c = left; c >= rp[i]; c--) {
         const prev = best[k - 1][c - rp[i]]
         if (!prev) continue
         const v = prev.v + val[i]
@@ -74,21 +155,70 @@ export function bestHistoricLineup(
     }
   }
   let pick: { v: number; picks: number[]; c: number } | null = null
-  for (let c = 0; c <= budget; c++) {
-    const cell = best[size][c]
+  for (let c = 0; c <= left; c++) {
+    const cell = best[slots][c]
     if (cell && (!pick || cell.v > pick.v + 1e-9)) pick = { ...cell, c }
   }
   if (!pick) return null
-  const players = pick.picks.map(i => ({
-    ...legends[i],
-    fbp: Math.round(val[i] * 10) / 10,
-    fbpIsLowerBound: legends[i].stl == null || legends[i].blk == null,
-  }))
-  players.sort((a, b) => b.fbp - a.fbp)
+  const toPick = (p: HistoricLegend, isLocked: boolean): HistoricPick => ({
+    ...p,
+    fbp: Math.round(fastBreakPoints(p) * 10) / 10,
+    projected: Math.round(projectedPoints(p) * 10) / 10,
+    fbpIsLowerBound: p.stl == null || p.blk == null,
+    locked: isLocked,
+  })
+  const players = [...locked.map(p => toPick(p, true)), ...pick.picks.map(i => toPick(free[i], false))]
+  players.sort((a, b) => b.projected - a.projected)
+  const total = locked.reduce((a, p) => a + projectedPoints(p), 0) + pick.v
   return {
     players,
-    rpUsed: pick.c,
-    projectedPoints: Math.round(pick.v * 10) / 10,
+    rpUsed: lockedRp + pick.c,
+    projectedPoints: Math.round(total * 10) / 10,
     projectedIsLowerBound: players.some(p => p.fbpIsLowerBound),
   }
+}
+
+export type DiscountUpgrade = {
+  name: string
+  /** The tier to own (its rate beats the collector's current one). */
+  tier: string
+  pct: number
+  rpNow: number
+  rpAfter: number
+  /** Projected points the best lineup gains with that discount. */
+  gain: number
+}
+
+/**
+ * Which single Moment upgrade would most improve tonight's best lineup: for every legend still
+ * pickable whose undiscounted RP is known, try each better discount tier, re-run the optimizer
+ * with his lowered RP, and keep the cheapest tier that reaches his largest gain. Returns at most
+ * `limit` legends with a gain of at least `minGain` points, largest first.
+ */
+export function discountUpgrades(
+  pool: HistoricLegend[],
+  { budget = HISTORIC_BUDGET, size = HISTORIC_LINEUP_SIZE, limit = 3, minGain = 0.5 } = {},
+): DiscountUpgrade[] {
+  const base = bestHistoricLineup(pool, budget, size)
+  if (!base) return []
+  const out: DiscountUpgrade[] = []
+  pool.forEach((p, idx) => {
+    if (p.started || p.baseRp == null) return
+    const now = p.discountPct ?? 0
+    let bestFor: DiscountUpgrade | null = null
+    for (const t of DISCOUNT_TIERS) {
+      if (t.pct <= now) continue
+      const rpAfter = discountedRp(p.baseRp, t.pct)
+      if (rpAfter >= p.rp) continue
+      const trial = pool.map((q, j) => (j === idx ? { ...q, rp: rpAfter } : q))
+      const lu = bestHistoricLineup(trial, budget, size)
+      if (!lu) continue
+      const gain = Math.round((lu.projectedPoints - base.projectedPoints) * 10) / 10
+      if (gain >= minGain && (!bestFor || gain > bestFor.gain + 1e-9)) {
+        bestFor = { name: p.name, tier: t.tier, pct: t.pct, rpNow: p.rp, rpAfter, gain }
+      }
+    }
+    if (bestFor) out.push(bestFor)
+  })
+  return out.sort((a, b) => b.gain - a.gain || (a.name < b.name ? -1 : 1)).slice(0, limit)
 }

@@ -47,7 +47,16 @@ export type TopShotSyncPayload = z.infer<typeof topShotSyncSchema>
 
 const num = z.number().min(0).max(1000)
 /** One legend as the Historic page shows him: name, Roster Points (discount applied), PTS, REB, AST, STL, BLK, in saved lineup. */
-const legendTuple = z.tuple([z.string().min(2).max(80), z.number().int().min(1).max(350), num, num, num, num.nullable(), num.nullable(), z.union([z.literal(0), z.literal(1)])])
+// [name, rp, pts, reb, ast, stl, blk, inLineup, baseRp, discountPct, started] — the last three
+// arrived 2026-11-28 evening; an older reader sends only the first eight.
+const flag = z.union([z.literal(0), z.literal(1)])
+const legendTuple = z.union([
+  z.tuple([z.string().min(2).max(80), z.number().int().min(1).max(350), num, num, num, num.nullable(), num.nullable(), flag]),
+  z.tuple([
+    z.string().min(2).max(80), z.number().int().min(1).max(350), num, num, num, num.nullable(), num.nullable(), flag,
+    z.number().int().min(1).max(500).nullable(), z.number().int().min(0).max(50).nullable(), flag.nullable(),
+  ]),
+])
 
 export const historicSyncSchema = z.object({
   kind: z.literal("historic"),
@@ -108,7 +117,12 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
       const L = (c.innerText || "").split("\n").map((s) => s.trim()).filter(Boolean);
       const name = L.find((l) => NAME_RE.test(l) && !/Roster|Upgrade|Collect|Lineup/.test(l)); if (!name || seen.has(name)) continue;
       const g = (k) => { const i = L.indexOf(k); return i > 0 ? Number(L[i - 1]) : null; };
-      seen.add(name); pool.push([name, Number(m[1]), g("PTS"), g("REB"), g("AST"), g("STL"), g("BLK"), 0]);
+      // "89 Roster Points, down from 99 with a 10% Collector discount": keep the undiscounted RP
+      // and the rate, so RPC can say which Moment upgrade would lower a legend's cost.
+      const d = (sr.textContent || "").match(/down from (\d+) with a (\d+)% Collector discount/);
+      // A legend whose simulated game has started can no longer be picked (or swapped out).
+      const started = /Game started|\bFinal\b/.test(c.innerText || "") ? 1 : 0;
+      seen.add(name); pool.push([name, Number(m[1]), g("PTS"), g("REB"), g("AST"), g("STL"), g("BLK"), 0, d ? Number(d[1]) : Number(m[1]), d ? Number(d[2]) : 0, started]);
     }
     // Legends already in the saved lineup sit in the top panel ("First | Last | 68 RP | PTS | 18.8 …"), without STL/BLK.
     const t = main().innerText; const a = t.indexOf("Fast Break Points"); const b = t.indexOf("HISTORIC", a);
@@ -116,9 +130,11 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
       const L = t.slice(a, b).split("\n").map((s) => s.trim()).filter(Boolean);
       for (let i = 0; i < L.length; i++) {
         const rp = (L[i] || "").match(/^(\d+) RP$/); if (!rp || i < 2) continue;
-        const name = L[i - 2] + " " + L[i - 1]; if (seen.has(name)) continue;
+        const name = L[i - 2] + " " + L[i - 1];
+        // Also listed as a card: keep the card's full stats, just mark it as in the lineup.
+        if (seen.has(name)) { const e = pool.find((x) => x[0] === name); if (e) e[7] = 1; continue; }
         const num = (k) => { const j = L.indexOf(k, i); return j > 0 && j < i + 8 ? Number(L[j + 1]) : null; };
-        seen.add(name); pool.push([name, Number(rp[1]), num("PTS"), num("REB"), num("AST"), null, null, 1]);
+        seen.add(name); pool.push([name, Number(rp[1]), num("PTS"), num("REB"), num("AST"), null, null, 1, null, null, null]);
       }
     }
     if (pool.length < 5) return JSON.stringify({ error: "pool_not_loaded" });

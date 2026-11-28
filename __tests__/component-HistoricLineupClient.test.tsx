@@ -12,7 +12,7 @@ function respond(body: unknown, ok = true) {
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 const legend = (name: string, extra: Record<string, unknown> = {}) =>
-  ({ name, rp: 70, pts: 25, reb: 6, ast: 4, stl: 1, blk: 1, fbp: 45, fbpIsLowerBound: false, ...extra })
+  ({ name, rp: 70, pts: 25, reb: 6, ast: 4, stl: 1, blk: 1, fbp: 45, projected: 46.2, fbpIsLowerBound: false, locked: false, ...extra })
 
 describe("HistoricLineupClient", () => {
   it("names a failed read", async () => {
@@ -30,22 +30,39 @@ describe("HistoricLineupClient", () => {
   it("asks for a re-sync when the pool is too small", async () => {
     respond({ dataStatus: "pool_too_small", date: "2026-11-28", lineup: null })
     render(<HistoricLineupClient />)
-    await waitFor(() => expect(document.body.textContent).toContain("Fewer than five legends"))
+    await waitFor(() => expect(document.body.textContent).toContain("Fewer than five legends are still open"))
   })
 
   it("renders the lineup, the budget used, and 'at least' for a lower bound", async () => {
     respond({
       dataStatus: "ok", date: "2026-11-28", capturedAt: "2026-11-28T20:00:00Z", poolSize: 45,
       lineup: {
-        players: [legend("Damian Lillard", { stl: null, blk: null, fbpIsLowerBound: true }), legend("Clyde Drexler"), legend("Bill Walton"), legend("Brandon Roy"), legend("LaMarcus Aldridge")],
+        players: [legend("Damian Lillard", { stl: null, blk: null, fbpIsLowerBound: true, locked: true }), legend("Clyde Drexler"), legend("Bill Walton"), legend("Brandon Roy"), legend("LaMarcus Aldridge")],
         rpUsed: 348, projectedPoints: 225, projectedIsLowerBound: true,
       },
-      saved: { players: [{ name: "Damian Lillard", rp: 70, fbpAtLeast: 41 }], rpUsed: 70, pointsAtLeast: 41 },
+      startedKnown: true, startedCount: 3,
+      upgrades: [{ name: "Clyde Drexler", tier: "Rare", pct: 10, rpNow: 76, rpAfter: 72, gain: 4.1 }],
+      saved: { players: [{ name: "Damian Lillard", rp: 70, projected: 41, started: true }], rpUsed: 70, projected: 41, isLowerBound: true },
     })
     render(<HistoricLineupClient />)
     await waitFor(() => expect(screen.getByText(/At least 225 Fast Break Points/)).toBeTruthy())
     expect(document.body.textContent).toContain("348 / 350 Roster Points")
-    expect(document.body.textContent).toContain("≥ 45")
+    expect(document.body.textContent).toContain("≥ 46.2")
+    expect(document.body.textContent).toContain("card avg 45")
+    expect(document.body.textContent).toContain("Damian Lillard · locked in")
+    expect(document.body.textContent).toContain("3 legends' games have started")
+    expect(document.body.textContent).toContain("Own a Rare Clyde Drexler Moment (−10 %): 76 → 72 RP")
+    expect(document.body.textContent).toContain("Double-double +5")
+    // Synced well over 30 minutes ago: the page says a since-started game isn't reflected.
+    expect(document.body.textContent).toContain("a game that has started since then isn't reflected")
     expect(document.body.textContent).toContain("Your saved lineup on Top Shot")
+  })
+
+  it("asks for a fresh sync when the stored pool predates the started flag", async () => {
+    respond({ dataStatus: "ok", date: "2026-11-28", poolSize: 5, startedKnown: false, startedCount: 0,
+      lineup: { players: [legend("A A"), legend("B B"), legend("C C"), legend("D D"), legend("E E")], rpUsed: 350, projectedPoints: 230, projectedIsLowerBound: false } })
+    render(<HistoricLineupClient />)
+    await waitFor(() => expect(document.body.textContent).toContain("About 230 Fast Break Points"))
+    expect(document.body.textContent).toContain("sync again so it can leave those legends out")
   })
 })

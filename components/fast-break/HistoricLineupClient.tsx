@@ -2,18 +2,35 @@
 // components/fast-break/HistoricLineupClient.tsx
 //
 // Fast Break HISTORIC on RPC: tonight's best five legends under 350 Roster Points, from the pool the
-// collector synced off their own Top Shot Historic page. Reads /api/fast-break/historic.
+// collector synced off their own Top Shot Historic page. Reads /api/fast-break/historic. Rules and
+// scoring: lib/fast-break/historic.ts.
 
 import { useEffect, useState } from "react"
 
-type Legend = { name: string; rp: number; pts: number; reb: number; ast: number; stl: number | null; blk: number | null; fbp: number; fbpIsLowerBound: boolean }
+type Legend = {
+  name: string
+  rp: number
+  pts: number
+  reb: number
+  ast: number
+  stl: number | null
+  blk: number | null
+  fbp: number
+  projected: number
+  fbpIsLowerBound: boolean
+  locked: boolean
+}
+type Upgrade = { name: string; tier: string; pct: number; rpNow: number; rpAfter: number; gain: number }
 type Resp = {
   dataStatus: "ok" | "not_synced" | "pool_too_small"
   date: string
   capturedAt?: string
   poolSize?: number
+  startedKnown?: boolean
+  startedCount?: number
   lineup?: { players: Legend[]; rpUsed: number; projectedPoints: number; projectedIsLowerBound: boolean } | null
-  saved?: { players: Array<{ name: string; rp: number; fbpAtLeast: number }>; rpUsed: number; pointsAtLeast: number } | null
+  upgrades?: Upgrade[]
+  saved?: { players: Array<{ name: string; rp: number; projected: number; started: boolean }>; rpUsed: number; projected: number; isLowerBound: boolean } | null
 }
 
 const CARD: React.CSSProperties = { background: "var(--rpc-surface)", border: "1px solid var(--rpc-border)", borderRadius: "var(--radius-lg)", padding: 20 }
@@ -57,46 +74,86 @@ export default function HistoricLineupClient() {
     )
   }
   if (data.dataStatus !== "ok" || !data.lineup) {
-    return <div style={CARD}><div style={MONO}>Fewer than five legends were synced for tonight — run Sync from Top Shot again.</div></div>
+    return (
+      <div style={CARD}>
+        <div style={MONO}>
+          Fewer than five legends are still open for tonight in the synced pool{data.startedCount ? ` (${data.startedCount} games already started)` : ""}. Run Sync from Top Shot again before the next game locks.
+        </div>
+      </div>
+    )
   }
   const L = data.lineup
+  const lockedCount = L.players.filter(p => p.locked).length
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <div style={CARD}>
         <div style={LABEL}>Historic · Tonight · {data.date}</div>
         <div style={{ fontFamily: "var(--font-display)", fontWeight: 900, fontSize: 22, color: "var(--rpc-text-primary)", margin: "6px 0 4px" }}>
-          {L.projectedIsLowerBound ? "At least " : ""}{L.projectedPoints} Fast Break Points
+          {L.projectedIsLowerBound ? "At least " : "About "}{L.projectedPoints} Fast Break Points
         </div>
         <div style={MONO}>
           Best five of {data.poolSize} legends tonight · {L.rpUsed} / 350 Roster Points (your collector discounts applied){data.capturedAt ? ` · synced ${syncedAt(data.capturedAt)}` : ""}
         </div>
+        {data.startedKnown && (data.startedCount ?? 0) > 0 && (
+          <div style={{ ...MONO, marginTop: 4 }}>
+            {data.startedCount} legend{data.startedCount === 1 ? "'s game has" : "s' games have"} started — left out{lockedCount ? `, except ${lockedCount === 1 ? "the one" : `the ${lockedCount}`} already in your lineup, who stay${lockedCount === 1 ? "s" : ""}` : ""}.
+          </div>
+        )}
+        {data.capturedAt && Date.now() - Date.parse(data.capturedAt) > 30 * 60_000 && (
+          <div style={{ ...MONO, marginTop: 4 }}>
+            Synced {syncedAt(data.capturedAt)} — a game that has started since then isn&apos;t reflected. Sync again before the next game locks.
+          </div>
+        )}
+        {data.startedKnown === false && (
+          <div style={{ ...MONO, marginTop: 4 }}>This sync predates RPC reading which games have started — sync again so it can leave those legends out.</div>
+        )}
         <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 16 }}>
           {L.players.map(p => (
             <div key={p.name} style={{ display: "flex", justifyContent: "space-between", gap: 12, borderTop: "1px solid var(--rpc-border)", paddingTop: 10 }}>
               <div>
-                <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 16, color: "var(--rpc-text-primary)" }}>{p.name}</div>
+                <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 16, color: "var(--rpc-text-primary)" }}>
+                  {p.name}{p.locked ? " · locked in" : ""}
+                </div>
                 <div style={MONO}>
                   {p.rp} RP · {p.pts} PTS · {p.reb} REB · {p.ast} AST{p.stl != null ? ` · ${p.stl} STL` : ""}{p.blk != null ? ` · ${p.blk} BLK` : ""}
                 </div>
               </div>
-              <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: 16, color: "var(--rpc-text-primary)" }}>
-                {p.fbpIsLowerBound ? "≥ " : ""}{p.fbp}
+              <div style={{ textAlign: "right" }}>
+                <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: 16, color: "var(--rpc-text-primary)" }}>
+                  {p.fbpIsLowerBound ? "≥ " : ""}{p.projected}
+                </div>
+                <div style={{ ...MONO, fontSize: 10 }}>card avg {p.fbp}</div>
               </div>
             </div>
           ))}
         </div>
       </div>
+      {data.upgrades && data.upgrades.length > 0 && (
+        <div style={{ ...CARD, padding: 16 }}>
+          <div style={LABEL}>Collector discount — what one Moment would change</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
+            {data.upgrades.map(u => (
+              <div key={u.name} style={MONO}>
+                Own a {u.tier} {u.name} Moment (−{u.pct} %): {u.rpNow} → {u.rpAfter} RP, and tonight&apos;s best lineup gains about {u.gain} points.
+              </div>
+            ))}
+          </div>
+          <div style={{ ...MONO, fontSize: 11, marginTop: 6, color: "var(--rpc-text-muted)" }}>
+            Top Shot sets a legend&apos;s discount by the best tier you own of him — any Moment of that player counts, not only historic ones.
+          </div>
+        </div>
+      )}
       {data.saved && (
         <div style={{ ...CARD, padding: 16 }}>
           <div style={LABEL}>Your saved lineup on Top Shot</div>
           <div style={{ ...MONO, marginTop: 6 }}>
-            {data.saved.players.map(p => p.name).join(", ")} · {data.saved.rpUsed} RP · at least {data.saved.pointsAtLeast} points.
-            Top Shot hides steals and blocks for legends already in your lineup, so RPC counts them at their points, rebounds and assists only.
+            {data.saved.players.map(p => `${p.name}${p.started ? " (started)" : ""}`).join(", ")} · {data.saved.rpUsed} RP · {data.saved.isLowerBound ? "at least " : "about "}{data.saved.projected} points.
+            {data.saved.isLowerBound ? " Top Shot's lineup panel shows only points, rebounds and assists, so steals and blocks aren't counted for those legends." : ""}
           </div>
         </div>
       )}
       <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-muted)", lineHeight: 1.6 }}>
-        Fast Break Points = PTS + REB + 2×AST + 3×STL + 3×BLK, from each legend&apos;s card on Top Shot. The pool is the legends of tonight&apos;s NBA matchups. Set your lineup on Top Shot — RPC doesn&apos;t submit it.
+        Top Shot scores Point +1, Rebound +1, Assist +2, Steal +3, Block +3, Turnover −1, Three-pointer +0.5, Double-double +5, Triple-double +10. RPC projects from each legend&apos;s card averages plus his chance of a double- or triple-double; the cards don&apos;t show turnovers or threes, so those aren&apos;t in it. Games are simulated and lock one by one — set your lineup on Top Shot; RPC doesn&apos;t submit it.
       </div>
     </div>
   )

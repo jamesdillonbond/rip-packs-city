@@ -7,13 +7,16 @@ Trevor, 2026-11-27: "How can we continue to build what we've started with Fastbr
 **Modes**
 - **Classic** — any Moment in your collection counts.
 - **Pro** — each run is themed to upcoming drops; nights are built around the next drop's sets, flagship Rare/Legendary sets (MGLE, Holo Icon incl. Top Shot 50, Cosmic, Holo MMXX), Top Shot Debut Moments and reward-badge Moments (Challenges, Leaderboards, Crafting). Pro targets run lower (11-28: 10 3PM + 20 3PA vs Classic's 32 assists). Pro run prizes (Nov 16–29): 1st an NBA Origins Case, 2–10 a Box each, 11–50 two Collector Packs each.
-- **Historic** — free; simulated games between legends (career averages scaled to 36 min, all teams play nightly, games lock from 7 PM ET every 15 min to 10:45 PM ET). Highest FastBreak Points total wins the night. Five legends under a **350 Roster Points** budget; owning a legend's Moment cuts his rating 5 % (Common/Fandom), 10 % (Rare), 15 % (Legendary), 20 % (Ultimate); any Moment of the player counts. Top-100 daily prizes, top-240 run prizes, a pack for 5+ wins.
+- **Historic** — free; simulated games between legends (career averages scaled to 36 min, with variance). Night contest: **"Score the most Fast Break Points"**. Five legends under a **350 Roster Points** budget; owning a Moment of a legend cuts his rating — the best tier you own sets it: 5 % (Common/Fandom), 10 % (Rare), 15 % (Legendary), 20 % (Ultimate); any Moment of the player counts, for that player only. Re-read on the live page 11-28 ~3:40 PM PT (it supersedes the help article where they differ):
+  - **Scoring:** Point +1 · Rebound +1 · Assist +2 · Steal +3 · Block +3 · Turnover −1 · Three-pointer made +0.5 · Double-double +5 · Triple-double +10. (The card "AVG" is only PTS + REB + 2·AST + 3·STL + 3·BLK.)
+  - **Games lock one by one** (11-28: five simulated games, two already Final mid-afternoon, the rest 5:00–5:30 PM PT). A card whose game has started reads **"Game started"** and cannot be picked or swapped out.
+  - **Prizes (Nov 16 – 29):** daily 1st $25 … 11–20th $3 credit; run 1st $100 … 51–100th $3 credit. "Tied entrants share the prizes for the places they cover." The help article's older text (top-100 daily, top-240 run, a 5-win pack) no longer matches the page.
 
 **A night (Classic / Pro)**
 - Pick five players; each night names stat targets ("Combine for 32 Assists", "… 18 3PM + 40 3PA") the lineup's combined line must beat to WIN the night.
 - **No Captain** in the 2026-27 regular season (Trevor 11-28; the live page shows five plain slots — "Empty" ×5 — and a BENCH that "subs in after the last game" if a starter sits). An earlier version of this doc listed a 1.5× Captain carried over from the playoff format; that was wrong. `runHasCaptain()` returns false for every `thresholds` run whatever `fast_break_runs.has_captain` says.
 - One **bench** player subs in after the last game if a starter sits; a "Ruled Out" player can be swapped after his tip-off if he did not play. Injury tags appear only on game day.
-- A player is locked once his game starts.
+- A player is locked once his game starts. **RPC (11-28 evening):** `/api/fast-break/tonight` leaves out players whose game has started (status not `scheduled`, or tip-off passed), from both the lineup and the whole-slate comparison, and says how many (`startedGames`, `startedLeftOut`) — a lineup that includes them is one Top Shot will not let you set. Anyone already in the collector's Top Shot lineup stays there; RPC cannot see that lineup for Classic/Pro.
 
 **Runs, leaderboards, prizes**
 - A run is 11–13 game nights. **Run leaderboard = total nights won**; tiebreak = average daily-leaderboard finish across the run. **Daily leaderboard = total accumulated score for that night's stat(s)**; ties split the combined prizes for the places covered (serial tiebreakers are NOT used for prizes).
@@ -56,10 +59,13 @@ Pro restricts each night to its own Moment list, so the look-ahead could not reu
 
 ## Historic (11-28) — `?mode=historic`
 
-Top Shot's Historic mode (`nbatopshot.com/fastbreak?league=simulation`, contests `run-fb-historic-*`): pick 5 legends with Roster Points ≤ 350; score = PTS + REB + 2·AST + 3·STL + 3·BLK (fits all 45 cards observed exactly). The pool is the legends of tonight's real NBA matchups' franchises, and each legend's Roster Points already carry the collector's own discount, so the pool is per-collector and comes only from the sync reader.
+Top Shot's Historic mode (`nbatopshot.com/fastbreak?league=simulation`, contests `run-fb-historic-*`): pick 5 legends with Roster Points ≤ 350 (rules above). The pool is the legends of tonight's simulated games, and each legend's Roster Points carry the collector's own discount, so the pool is per-collector and comes only from the sync reader.
 
 - Writer: reader on the Historic page → `POST /api/fast-break/topshot-sync` with `kind:"historic"` → `fast_break_ingest_historic` → `fast_break_historic_pool` (per user × night, delete-then-insert). Service role only.
-- Optimizer: `lib/fast-break/historic.ts` `bestHistoricLineup` — exact DP over count × Roster Points (checked against brute force).
+- Optimizer: `lib/fast-break/historic.ts` `bestHistoricLineup` — exact DP over count × Roster Points (checked against brute force). **Projection = card AVG + expected double-/triple-double bonus** (each stat Poisson around its average; a 21.8/11.1 big gains ~+3.4). Turnovers and threes are not on the cards, so they stay out. ⚠ Whether a triple-double also earns the +5 is not stated; RPC assumes it stacks (well under a point at these averages).
+- **Started games (11-28 evening):** the reader records "Game started" per card; the optimizer drops a started legend unless he is already in the saved lineup, in which case he is **kept** (locked) and the other slots are filled with what is left. The 2:20 PM ship missed this — it recommended Elvin Hayes after his game had started.
+- **Collector discount (11-28 evening):** the reader keeps each card's undiscounted RP and rate (`base_rp`, `discount_pct`; Top Shot's discounted RP = base − round(base × rate), true on every card read). `discountUpgrades()` re-runs the optimizer with each better tier for every pickable legend and names the cheapest tier that most improves tonight's lineup ("Own a Rare X Moment (−10 %): 76 → 72 RP, +4 points").
+- The reader also marks saved-lineup legends that appear as cards (in_lineup) instead of skipping the panel entry.
 - ⚠ Legends already in the collector's saved lineup show only PTS/REB/AST on Top Shot (no STL/BLK), so their score is a LOWER BOUND; the route and page say "at least".
 - Read: `GET /api/fast-break/historic` (signed in) — failed read = 500, nothing synced = `not_synced`.
 - The Atlas GameEngineService needs a Top Shot JWT; RPC does not use it.

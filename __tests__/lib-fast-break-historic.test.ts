@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { bestHistoricLineup, fastBreakPoints, type HistoricLegend } from "@/lib/fast-break/historic"
+import { bestHistoricLineup, bonusPoints, discountUpgrades, discountedRp, fastBreakPoints, projectedPoints, type HistoricLegend } from "@/lib/fast-break/historic"
 
 // Fast Break Historic: pick 5 legends ≤ 350 Roster Points, maximise PTS+REB+2·AST+3·STL+3·BLK.
 
@@ -13,7 +13,7 @@ function brute(pool: HistoricLegend[], budget: number) {
     for (let d = c + 1; d < n; d++) for (let e = d + 1; e < n; e++) {
       const pick = [a, b, c, d, e].map(i => pool[i])
       if (pick.reduce((s, p) => s + p.rp, 0) > budget) continue
-      best = Math.max(best, pick.reduce((s, p) => s + fastBreakPoints(p), 0))
+      best = Math.max(best, pick.reduce((s, p) => s + projectedPoints(p), 0))
     }
   return best
 }
@@ -33,7 +33,7 @@ describe("Fast Break Historic optimizer", () => {
       if (b < 0) { expect(r).toBeNull(); continue }
       expect(r!.players).toHaveLength(5)
       expect(r!.rpUsed).toBeLessThanOrEqual(300)
-      expect(r!.projectedPoints).toBeCloseTo(b, 6)
+      expect(Math.abs(r!.projectedPoints - b)).toBeLessThan(0.051) // published total is rounded to 0.1
     }
   })
 
@@ -53,5 +53,47 @@ describe("Fast Break Historic optimizer", () => {
   it("returns null when fewer than five legends fit", () => {
     expect(bestHistoricLineup([L("A A", 60, 1), L("B B", 60, 1)], 350)).toBeNull()
     expect(bestHistoricLineup(Array.from({ length: 6 }, (_, i) => L(`X ${i}`, 100, 5)), 350)).toBeNull()
+  })
+
+  it("adds Top Shot's double-double bonus: a 20-and-11 big projects above his card average", () => {
+    const big = L("Big Man", 80, 21.8, 11.1, 2.5, 1.7, 3.1)
+    expect(fastBreakPoints(big)).toBeCloseTo(52.3, 6) // the card's AVG
+    expect(bonusPoints(big)).toBeGreaterThan(2.5)
+    expect(bonusPoints(L("Guard Two", 60, 12, 3, 3, 1, 0))).toBeLessThan(0.3)
+  })
+
+  it("never picks a legend whose game has started, and keeps a started legend already in the lineup", () => {
+    const pool = [
+      L("Gone Early", 60, 40), // best on paper, but his game started and he is not in the lineup
+      { ...L("Kept Inline", 80, 5), inLineup: true, started: true },
+      L("A A", 60, 20), L("B B", 60, 19), L("C C", 60, 18), L("D D", 60, 17), L("E E", 60, 16),
+    ].map(p => (p.name === "Gone Early" ? { ...p, started: true } : p))
+    const r = bestHistoricLineup(pool, 350)!
+    const names = r.players.map(p => p.name)
+    expect(names).not.toContain("Gone Early")
+    expect(names).toContain("Kept Inline")
+    expect(r.players.find(p => p.name === "Kept Inline")!.locked).toBe(true)
+    expect(r.rpUsed).toBeLessThanOrEqual(350)
+  })
+
+  it("computes a discounted price the way Top Shot's cards show it", () => {
+    // Read off the 11-28 page: 99→89 (10 %), 84→76 (10 %), 75→67 (10 %), 76→72 (5 %), 70→63 (10 %).
+    expect([discountedRp(99, 10), discountedRp(84, 10), discountedRp(75, 10), discountedRp(76, 5), discountedRp(70, 10)]).toEqual([89, 76, 67, 72, 63])
+  })
+
+  it("names the Moment upgrade that would unlock a better lineup", () => {
+    // With the star, the cheapest lineup is 100 + 4×63 = 352 RP — 2 over; any discount brings him under the cap.
+    const pool = [
+      { ...L("Star Big", 100, 60), baseRp: 100, discountPct: 0 },
+      L("A A", 63, 20), L("B B", 63, 19), L("C C", 63, 18), L("D D", 63, 17), L("E E", 63, 5),
+    ]
+    const before = bestHistoricLineup(pool, 350)!
+    expect(before.players.map(p => p.name)).not.toContain("Star Big")
+    const ups = discountUpgrades(pool, { budget: 350 })
+    expect(ups[0]).toMatchObject({ name: "Star Big", rpNow: 100 })
+    expect(ups[0].rpAfter).toBeLessThanOrEqual(98)
+    expect(ups[0].gain).toBeGreaterThan(0)
+    // The cheapest tier that reaches the gain is named, not the most expensive.
+    expect(ups[0].pct).toBe(5)
   })
 })

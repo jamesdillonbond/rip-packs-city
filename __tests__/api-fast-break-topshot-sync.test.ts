@@ -148,5 +148,17 @@ describe("POST /api/fast-break/topshot-sync", () => {
     expect(res.status).toBe(500)
     expect((await res.json()).ok).not.toBe(true)
   })
+
+  it("accepts the 11-slot Historic tuple (base RP, discount, started) alongside the old 8-slot one", async () => {
+    const pool = [
+      ["Hakeem Olajuwon", 89, 21.8, 11.1, 2.5, 1.7, 3.1, 0, 99, 10, 0],
+      ["Elvin Hayes", 76, 21, 12.5, 1.8, 1, 2, 0, 84, 10, 1],
+      ["Allen Iverson", 84, 26.7, 3.7, 6.2, null, null, 1, null, null, null],
+      ...Array.from({ length: 3 }, (_, i) => [`Legend Number${i}`, 60, 20, 5, 4, 1, 1, 0]),
+    ]
+    const res = await POST(req({ kind: "historic", contest_id: "run-fb-historic-2026-11-16-v2-d12", today: "2026-11-28", pool }))
+    expect(res.status).toBe(200)
+    expect(calls.rpc[0].args.p.pool[1]).toEqual(["Elvin Hayes", 76, 21, 12.5, 1.8, 1, 2, 0, 84, 10, 1])
+  })
 })
 

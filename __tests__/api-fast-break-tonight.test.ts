@@ -149,6 +149,26 @@ describe("POST /api/fast-break/tonight", () => {
     expect(body.lineup.winProbability).toBeGreaterThan(0)
   })
 
+  it("leaves out players whose game has started — Top Shot won't let them be added — and says how many", async () => {
+    const s = slate(8)
+    // Players 0–2 play in g2, which tipped off an hour ago; the other five are in g1, still to come.
+    s.proj = s.proj.map((p, i) => (i < 3 ? { ...p, game_id: "g2", proj_threes: 9 } : p))
+    state.tables.fast_break_runs = { single: { data: RUN, error: null } }
+    state.tables.fast_break_nights = { single: { data: { objective: "Combine for 18 3-Pointers Made", targets: { fg3m: 18 } }, error: null } }
+    state.tables.nba_games = { list: { data: [
+      { id: "g1", home_team_abbr: "POR", away_team_abbr: "LAL", status: "scheduled", tipoff_at: new Date(Date.now() + 3600_000).toISOString() },
+      { id: "g2", home_team_abbr: "BOS", away_team_abbr: "NYK", status: "scheduled", tipoff_at: new Date(Date.now() - 3600_000).toISOString() },
+    ], error: null } }
+    state.tables.nba_player_projections = { list: { data: s.proj, error: null } }
+    state.rpc.get_fb_eligible_players_v3 = { data: s.eligible, error: null }
+    const body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    expect(body.startedGames).toBe(1)
+    expect(body.startedLeftOut).toBe(3)
+    // The three best shooters are in the started game, so they are NOT in the lineup.
+    const ids = body.lineup.players.map((p: any) => p.nbaPlayerId)
+    for (let i = 0; i < 3; i++) expect(ids).not.toContain(`00000000-0000-4000-8000-00000000000${i}`)
+  })
+
   function readyNight(s: ReturnType<typeof slate>, run: any = RUN) {
     state.tables.fast_break_runs = { single: { data: run, error: null } }
     state.tables.fast_break_nights = {

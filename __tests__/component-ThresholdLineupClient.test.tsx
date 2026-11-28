@@ -92,6 +92,19 @@ describe("ThresholdLineupClient", () => {
     expect(screen.getByText(/Only 3 of your players/)).toBeTruthy()
   })
 
+  it("blames started games, not the roster, when tip-off has taken players out", () => {
+    warm = { data: { ...okData, lineup: null, onSlateCount: 2, startedGames: 3, startedLeftOut: 6, slateBest: null }, loading: false, error: null }
+    render(<ThresholdLineupClient {...props} />)
+    expect(screen.getByText(/6 of your players are in games that have already started/)).toBeTruthy()
+    expect(screen.queryByText(/None of your players are on tonight's slate/)).toBeNull()
+  })
+
+  it("notes the players left out because their game started, beside a lineup", () => {
+    warm = { data: { ...okData, startedGames: 2, startedLeftOut: 4 }, loading: false, error: null }
+    render(<ThresholdLineupClient {...props} />)
+    expect(screen.getByText(/2 of tonight's games have started — 4 of your players in them are left out/)).toBeTruthy()
+  })
+
   it("saves the lineup with its Captain and confirms", async () => {
     warm = { data: okData, loading: false, error: null }
     render(<ThresholdLineupClient {...props} />)

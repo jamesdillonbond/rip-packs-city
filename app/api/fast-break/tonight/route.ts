@@ -227,10 +227,22 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Top Shot locks a player once his game starts: he can no longer be added (or removed). A
+    // started game is left out of tonight's pick — recommending him would be a lineup the
+    // collector cannot set. Started = the game's status says so, or its tip-off time has passed.
+    const nowMs = Date.now()
+    const startedGameIds = new Set(
+      (games ?? [])
+        .filter(g => (g.status && g.status !== "scheduled") || (g.tipoff_at && Date.parse(g.tipoff_at as string) <= nowMs))
+        .map(g => g.id as string),
+    )
     const onSlate: ThresholdPlayer[] = []
+    let startedLeftOut = 0
     for (const e of eligible) {
       const proj = projByPlayer.get(e.nba_player_id)
-      if (proj) onSlate.push(toPlayer(e, proj))
+      if (!proj) continue
+      if (startedGameIds.has(proj.game_id)) { startedLeftOut++; continue }
+      onSlate.push(toPlayer(e, proj))
     }
 
     const lineupSize = Number(run.lineup_size) || 5
@@ -339,7 +351,7 @@ export async function POST(req: NextRequest) {
     // so it would claim odds no lineup can reach. Leave it out rather than mislead.
     if (dataStatus === "ok" && !isPro) {
       const ownedById = new Map(onSlate.map(p => [p.nbaPlayerId, p]))
-      const everyone: ThresholdPlayer[] = projRows.map(r => {
+      const everyone: ThresholdPlayer[] = projRows.filter(r => !startedGameIds.has(r.game_id)).map(r => {
         const owned = ownedById.get(r.nba_player_id)
         const stub = owned ?? toPlayer({ nba_player_id: r.nba_player_id, full_name: r.nba_player_id, current_team_abbr: "", remaining_uses: null }, r)
         return { ...stub, remainingUses: null }
@@ -442,6 +454,8 @@ export async function POST(req: NextRequest) {
         hasCaptain: runHasCaptain(run),
         eligibleCount: eligible.length,
         onSlateCount: onSlate.length,
+        startedGames: startedGameIds.size,
+        startedLeftOut,
         lineup,
         slateBest,
         options: options.map(p => ({ ...p, outlookAlone: lineupOutlook([p], null, targets).targets })),
