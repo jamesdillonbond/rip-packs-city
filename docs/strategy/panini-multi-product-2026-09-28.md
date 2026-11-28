@@ -395,8 +395,8 @@ refreshed in the last 24 h, > 6 d 1,830, **> 7 d 0**; walk order `2641 held-prio
 ~348 pack pages (100 not yet opened); 144 of 146 products unnamed. All Panini lanes ok in 24 h except two
 `panini-collector-walk` partial reads (the by-design 10-min per-profile cap on a 54-collection profile).
 
-**Running unattended (nothing to do unless it breaks):** the box runs every 2 h — FULL at 2/6/10 AM-PM PT, WALK-only at
-12/4/8 (`run_mode` in each `panini-ingest-enum` marker); stall watchdog (`extra ? 'stall'`), closed-tab recovery
+**Running unattended (nothing to do unless it breaks):** the box runs every 2 h — FULL at 2 AM / 10 AM / 6 PM PT (since 2026-11-28;
+was 2/6/10 AM-PM), WALK-only at every other even hour (`run_mode` in each `panini-ingest-enum` marker); stall watchdog (`extra ? 'stall'`), closed-tab recovery
 (`enum.page_recoveries`), per-sport secondary pack listings (`enum.pack_grid`), pack pages stalest-walk first (60 per full
 run), aged/held alternating in `priority_pskus`, `panini_pack_ev_board` models only packs 1038/1039/1055/1056.
 

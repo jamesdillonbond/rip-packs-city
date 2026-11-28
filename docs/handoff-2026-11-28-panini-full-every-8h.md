@@ -125,3 +125,12 @@ The freshness check's prompt describes FULL at 02/06/10/14/18/22 PT and says to 
 - No-push note scope: this handoff exists because the change needs a test run and a deploy. Trevor's machine and Claude Code push normally via Git Credential Manager / `gh auth setup-git`.
 
 **End state:** one commit on `main`, deploy READY, 06/14/22 PT enum rows read `run_mode=walk`, and daily Panini editions priced up ~14% within two days.
+
+## Shipped (Claude Code, 11-28)
+- `f316c2d974` (11:37 AM PT; ledger `287b37aaf1`): rule `(h + 6) % 8 === 0` on even hours, which picks the same hours as `h % 8 === 2` (2, 10, 18). The test pins all 12 even PT hours in PST and PDT plus every odd hour. Putting the old rule back makes it fail 2 tests. Deploy `dpl_3d8pG2HxdpToWApBckwcELqL9hYU` READY and aliased to www at ~11:39 AM PT. `run-mode.test` + `api-cron-panini-ingest-walk-order.test`: 38/38 pass.
+- The first slot that changes is **2 PM PT 11-28** (FULL before, WALK now); 12:00 PM was WALK under both rules.
+
+## Baseline before the change (measured 11-28 ~1:00 PM PT, before any changed slot ran)
+- `pipeline_runs` `panini-ingest` `sum(rows_written)` per PT day (writes, not distinct editions; ~73 h retention): **11-26 7,092 · 11-27 6,681**. 11-28 is mixed: old rule until 2 PM.
+- `panini_editions`: 58,341 total; `last_seen_at` within 24 h **7,940**; oldest **194.3 h**; older than 7 d **7,715**; older than 8 d **511**.
+- Re-read the same two queries on 11-30 (the first full PT day on the new rule is 11-29). Expect ~8,000–8,700 writes/day and the oldest age falling.

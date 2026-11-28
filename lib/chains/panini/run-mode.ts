@@ -7,7 +7,7 @@
 //   "full" — grids (discovery of new cards/products), the secondary pack grid and pack pages, then cards.
 //   "walk" — cards only: priority (aged + held) and the stalest known editions, for the whole run.
 // 2026-11-28 (Trevor): FULL only every 8 h — 2 AM, 10 AM and 6 PM PT; every other even hour (12, 4, 6,
-// 8 AM; 12, 2, 4, 8, 10 PM PT) is WALK. Was: the 4-hourly slots (2, 6, 10 AM/PM PT) FULL. Measured cost:
+// 8 AM; 12, 2, 4, 8, 10 PM PT) is WALK. Was: the 4-hourly slots (2, 6, 10 AM/PM PT) FULL. Expected (forecast, not yet measured):
 // ~1,000 more editions priced a day (~14 %), so a full pass ~7 days instead of ~8; new cards, products
 // and pack pages are discovered every 8 h instead of 4. A late start (a missed run caught up) at any
 // odd hour is FULL. Revert: `return ptHour(at) % 4 === 0 ? "walk" : "full"`.

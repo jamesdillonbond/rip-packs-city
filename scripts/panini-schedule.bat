@@ -20,7 +20,7 @@ if not exist "%RUN%" (
   pause & exit /b 1
 )
 
-REM Every 2 h since 2026-10-03: FULL runs at 2/6/10 AM-PM PT, WALK-only runs between (lib/chains/panini/run-mode.ts).
+REM Every 2 h since 2026-10-03: FULL runs at 2 AM/10 AM/6 PM PT (since 2026-11-28; was 2/6/10 AM-PM), WALK-only runs at the other even hours (lib/chains/panini/run-mode.ts).
 schtasks /create /f /tn "%TASK%" /tr "\"%RUN%\"" /sc hourly /mo 2 /st 06:00
 if %errorlevel%==0 (
   echo.
