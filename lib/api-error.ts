@@ -136,6 +136,29 @@ function isUpstreamTransportFailure(code: string | null, message: string): boole
 }
 
 /**
+ * A THIRD-PARTY HTTP source answered 5xx or 429.
+ *
+ * 🚨 ADDED 2026-11-28, from a live production cluster. Top Shot's GraphQL
+ * answered **HTTP 530** (a Cloudflare origin error) for ~7 min, 11:38–11:45 AM
+ * PT. `lib/packs/live-pack-listings.ts` threw `pack listings HTTP 530`, which
+ * matched none of the branches here, so `/api/pack-listings` and
+ * `/api/public/insights/pack-sniper` answered a transient upstream outage as
+ * `{ code: "internal", retryable: false }` at **500** — the same defect the
+ * timeout (09-04) and transport (09-18) notes above record, through a third
+ * door. 43 log lines; the hard smoke check went red on 4 runs.
+ *
+ * ⭐ The shape `… HTTP ${res.status}` is thrown at ~87 sites (Flow REST, Top
+ * Shot GQL, Magic Eden, DAS …) with varied prefixes, so this is matched on the
+ * STATUS TOKEN, not on any one prefix. Only 5xx and 429: a 4xx means OUR
+ * request was wrong and stays a non-retryable internal error.
+ *
+ * ⚠ Its copy is deliberately NOT the transport branch's "couldn't reach the
+ * database": the failing host here is usually not ours, and the copy must not
+ * state a cause the error did not.
+ */
+const UPSTREAM_HTTP_RETRYABLE = /\bhttp (5\d\d|429)\b/
+
+/**
  * Classify a thrown value into a publishable error.
  *
  * Matches on SQLSTATE first and only falls back to message sniffing, because a
@@ -169,6 +192,17 @@ export function safeApiError(err: unknown, fallback = "Something went wrong."): 
     return {
       error:
         "We couldn't reach the database just now — this is a temporary problem on our side, not an empty result. Try again in a minute.",
+      code: "upstream_unavailable",
+      retryable: true,
+    };
+  }
+
+  // After the transport branch: a DB-host gateway page that also carries an
+  // HTTP status keeps its existing, more specific classification.
+  if (UPSTREAM_HTTP_RETRYABLE.test(message)) {
+    return {
+      error:
+        "A data source we read from isn't answering right now — this is temporary, not an empty result. Try again in a minute.",
       code: "upstream_unavailable",
       retryable: true,
     };

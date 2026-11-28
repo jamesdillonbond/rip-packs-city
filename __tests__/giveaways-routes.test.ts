@@ -637,7 +637,7 @@ describe("/api/admin/giveaways", () => {
     expect(await c.json()).toEqual(checked)
     expect(store.listCheckedCandidates).toHaveBeenCalledWith({}, "0x00000000000000aa")
     store.listCheckedCandidates.mockRejectedValueOnce(new Error("Flow script HTTP 500"))
-    expect((await adminList.GET(new NextRequest("http://x/api/admin/giveaways?candidates=0x00000000000000aa", { headers: auth }))).status).toBe(500)
+    expect((await adminList.GET(new NextRequest("http://x/api/admin/giveaways?candidates=0x00000000000000aa", { headers: auth }))).status).toBe(503) // an upstream Flow 5xx is transient: retryable 503 (lib/api-error.ts, 2026-11-28)
     expect((await adminList.GET(new NextRequest("http://x/api/admin/giveaways?candidates=not%20a%20wallet!", { headers: auth }))).status).toBe(400)
     store.listDrops.mockRejectedValueOnce({ message: "x" })
     expect((await adminList.GET(new NextRequest("http://x/api/admin/giveaways", { headers: auth }))).status).toBe(500)
@@ -801,7 +801,7 @@ describe("/api/admin/giveaways", () => {
     expect(await locked.json()).toEqual({ error: "Locked on chain: 5", code: "locked" })
 
     store.sealDrop.mockRejectedValueOnce(new Error("Flow script HTTP 500"))
-    expect((await act("seal")).status).toBe(500)
+    expect((await act("seal")).status).toBe(503) // upstream Flow 5xx = retryable 503 (2026-11-28)
 
     store.getDrop.mockResolvedValueOnce(null)
     expect((await act("seal")).status).toBe(404)

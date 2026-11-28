@@ -205,3 +205,47 @@ describe("safeApiError — Supabase edge / transport failures", () => {
     expect(safeApiError({ code: "42P01", message: "relation x does not exist" }).code).toBe("unavailable")
   })
 })
+
+// 2026-11-28: Top Shot GraphQL answered HTTP 530 for ~7 min and
+// /api/pack-listings published it as `internal`, non-retryable, at 500.
+describe("safeApiError — a third-party HTTP 5xx/429 is transient, not internal", () => {
+  it("classifies the real production message as a retryable 503", () => {
+    const safe = safeApiError(new Error("pack listings HTTP 530"))
+    expect(safe.code).toBe("upstream_unavailable")
+    expect(safe.retryable).toBe(true)
+    expect(statusForSafeError(safe)).toBe(503)
+  })
+
+  it.each([
+    "Flow REST HTTP 503: upstream busy",
+    "Top Shot GQL HTTP 502: <html>bad gateway</html>",
+    "ME activities HTTP 429: rate limited",
+    "script HTTP 500",
+  ])("covers the other throw-site prefixes: %s", (message) => {
+    expect(safeApiError(new Error(message)).code).toBe("upstream_unavailable")
+  })
+
+  it("names no cause it cannot know — not the database, not the status", () => {
+    const safe = safeApiError(new Error("pack listings HTTP 530"))
+    expect(safe.error).not.toMatch(/database/i)
+    expect(safe.error).not.toContain("530")
+    expect(safe.error).not.toContain("pack listings")
+  })
+
+  it.each([
+    ["a 4xx is our request being wrong", "listed read HTTP 404"],
+    ["a 400 likewise", "Flow script HTTP 400: invalid argument"],
+    ["a status with no HTTP token", "this edition sold 530 times"],
+    ["a status run into other digits", "pack listings HTTP 5030"],
+  ])("CONTROL — %s stays a non-retryable 500", (_label, message) => {
+    const safe = safeApiError(new Error(message))
+    expect(safe.code).toBe("internal")
+    expect(safe.retryable).toBe(false)
+    expect(statusForSafeError(safe)).toBe(500)
+  })
+
+  it("CONTROL — the Supabase 522 page keeps its own, more specific copy", () => {
+    const safe = safeApiError(new Error("read failed: <!DOCTYPE html><title>supabase.co | 522: Connection timed out</title> HTTP 522"))
+    expect(safe.error).toMatch(/database/)
+  })
+})
