@@ -95,3 +95,32 @@ describe("ballerz catalog rows", () => {
     expect(ipfsToHttp("https://x/y.png")).toBe("https://x/y.png")
   })
 })
+
+import { compValueFor, positionGroup } from "@/lib/flow-items/read"
+
+describe("compValueFor (MFL comparable-sales value)", () => {
+  const row = (overall: number, group: string | null, sales: number, median: number) => ({ overall, position_group: group, sales, median_usd: median, p25_usd: median - 1, p75_usd: median + 1, last_sale_at: "2026-11-28" })
+
+  it("uses the same rating AND position group when it has ≥ 3 sales", () => {
+    expect(compValueFor([row(81, "DEF", 4, 29), row(81, "FWD", 9, 60)], 81, "DEF")).toMatchObject({ median_usd: 29, basis: "rating_and_position", sales: 4 })
+  })
+
+  it("falls back to the same rating across groups only when the exact bucket is thin", () => {
+    expect(compValueFor([row(81, "DEF", 1, 29), row(81, "FWD", 5, 60)], 81, "DEF")).toMatchObject({ median_usd: 60, basis: "rating", sales: 6 })
+  })
+
+  it("is null with fewer than 3 comparable sales or no rating — never a guessed price", () => {
+    expect(compValueFor([row(81, "DEF", 1, 29), row(81, "MID", 1, 30)], 81, "DEF")).toBeNull()
+    expect(compValueFor([row(81, "DEF", 9, 29)], 82, "DEF")).toBeNull()
+    expect(compValueFor([row(81, "DEF", 9, 29)], null, "DEF")).toBeNull()
+  })
+
+  it("groups positions the way the SQL helper does", () => {
+    expect(positionGroup(["GK"])).toBe("GK")
+    expect(positionGroup(["RB", "CB"])).toBe("DEF")
+    expect(positionGroup(["CAM"])).toBe("MID")
+    expect(positionGroup(["ST"])).toBe("FWD")
+    expect(positionGroup(null)).toBeNull()
+    expect(positionGroup(["XX"])).toBeNull()
+  })
+})

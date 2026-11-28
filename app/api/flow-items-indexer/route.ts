@@ -54,9 +54,9 @@ async function logRun(pipeline: string, startedAt: string, r: {
 }
 
 /** Scan + resolve + write one range. Throws on a write failure. */
-async function ingestRange(from: number, to: number) {
+async function ingestRange(from: number, to: number, concurrency = 12) {
   const nowIso = new Date().toISOString()
-  const scan = await scanSales(from, to)
+  const scan = await scanSales(from, to, concurrency)
   const resolved = await resolveSales(scan.candidates, nowIso)
   const w = await writeIngest(db, resolved.sales, resolved.items)
   return {
@@ -143,7 +143,8 @@ export async function POST(req: NextRequest) {
     }
     await writeInvocationHeartbeat({ pipeline: BACKFILL_PIPELINE, startedAtMs: start })
     try {
-      const r = await ingestRange(from, to)
+      // A backfill shares the access node with the live lanes: 6 in flight, not 12.
+      const r = await ingestRange(from, to, 6)
       const ok = r.scan.firstFailed === null
       const error = ok ? null : `window ${r.scan.firstFailed} failed to read (${r.scan.firstError})`
       const extra = { ...r.extra, from, to, elapsed_ms: Date.now() - start }

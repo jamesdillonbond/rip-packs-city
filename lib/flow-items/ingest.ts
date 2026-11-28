@@ -142,19 +142,24 @@ export async function scanSales(from: number, to: number, concurrency = 12) {
   let firstError: string | null = null
   const candidates: Candidate[] = []
   await pool(jobs, concurrency, async (j) => {
+    // Up to 4 attempts with backoff: the access node answers 429 under a parallel
+    // backfill (measured 2026-11-28: 15 of 22 runs at 4 slices × 12 in flight).
     let blocks
-    try {
-      blocks = await fetchEventRange(j.event, j.start, j.end)
-    } catch (err) {
+    let lastErr: unknown = null
+    for (let attempt = 0; attempt < 4 && blocks === undefined; attempt++) {
       try {
         blocks = await fetchEventRange(j.event, j.start, j.end)
-      } catch (err2) {
-        if (firstFailed === null || j.start < firstFailed) {
-          firstFailed = j.start
-          firstError = err2 instanceof Error ? err2.message : String(err2 ?? err)
-        }
-        return
+      } catch (err) {
+        lastErr = err
+        await new Promise((r) => setTimeout(r, 400 * 2 ** attempt + Math.floor(Math.random() * 200)))
       }
+    }
+    if (blocks === undefined) {
+      if (firstFailed === null || j.start < firstFailed) {
+        firstFailed = j.start
+        firstError = lastErr instanceof Error ? lastErr.message : String(lastErr)
+      }
+      return
     }
     for (const b of blocks) {
       for (const ev of b.events ?? []) {

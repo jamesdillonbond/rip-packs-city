@@ -1,0 +1,313 @@
+// lib/flow-items/read.ts
+//
+// Server reads for the item-grain pages (MFL, BALLERZ). Every read returns one of three
+// states, never a fabricated value: { ok: false } (the read failed), { ok: true } with an
+// empty list (read fine, nothing there), or { ok: true } with rows.
+
+import { supabaseAdmin } from "@/lib/supabase"
+import { boundedRead } from "@/lib/api/bounded-read"
+import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID, type FlowItemKind } from "@/lib/flow-items/registry"
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const db = supabaseAdmin as any
+
+export type Read<T> = { ok: true; value: T } | { ok: false; error: string }
+
+export function collectionIdForSlug(urlSlug: string): string | null {
+  if (urlSlug === "mfl") return MFL_COLLECTION_ID
+  if (urlSlug === "ballerz") return BALLERZ_COLLECTION_ID
+  return null
+}
+
+export interface KindStats {
+  sales: number
+  volume_usd: number
+  buyers: number
+  primary_sales: number
+  primary_volume_usd: number
+  last_sale_at: string | null
+}
+
+export interface ItemOverview {
+  days: number
+  byKind: Partial<Record<FlowItemKind, KindStats>>
+  buyers: number
+  lastSaleAt: string | null
+  firstSaleAt: string | null
+}
+
+export async function readItemOverview(collectionId: string, days = 30): Promise<Read<ItemOverview>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_flow_item_overview", { p_collection_id: collectionId, p_days: days }), "flow-items/overview")
+    if (error || !data || typeof data !== "object") return { ok: false, error: String(error?.message ?? "no data") }
+    const d = data as Record<string, unknown>
+    return {
+      ok: true,
+      value: {
+        days: Number(d.days),
+        byKind: (d.by_kind ?? {}) as ItemOverview["byKind"],
+        buyers: Number(d.buyers ?? 0),
+        lastSaleAt: (d.last_sale_at as string | null) ?? null,
+        firstSaleAt: (d.first_sale_at as string | null) ?? null,
+      },
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+export interface CompRow {
+  overall: number
+  position_group: string | null
+  sales: number
+  median_usd: number
+  p25_usd: number
+  p75_usd: number
+  last_sale_at: string
+}
+
+export async function readCompLadder(days = 30): Promise<Read<CompRow[]>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_comp_ladder", { p_days: days }), "flow-items/comp-ladder")
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    return {
+      ok: true,
+      value: (data as Array<Record<string, unknown>>).map((r) => ({
+        overall: Number(r.overall),
+        position_group: (r.position_group as string | null) ?? null,
+        sales: Number(r.sales),
+        median_usd: Number(r.median_usd),
+        p25_usd: Number(r.p25_usd),
+        p75_usd: Number(r.p75_usd),
+        last_sale_at: String(r.last_sale_at),
+      })),
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** Comparable sales are a value only with this many sales in the bucket. */
+export const COMP_MIN_SALES = 3
+
+export interface CompValue {
+  median_usd: number
+  p25_usd: number
+  p75_usd: number
+  sales: number
+  basis: "rating_and_position" | "rating"
+}
+
+/**
+ * Pure: the comparable-sales value of a Player — the median of recent secondary sales of
+ * Players with the same rating AND position group; failing that, the same rating across
+ * groups (pooled by sales-weighted median of the buckets' medians is NOT used — the pooled
+ * value is the bucket with the most sales). Null when neither has COMP_MIN_SALES sales:
+ * "no comparable sales" is an answer, a guessed price is not.
+ */
+export function compValueFor(ladder: CompRow[], overall: number | null, group: string | null): CompValue | null {
+  if (overall === null) return null
+  const same = ladder.filter((r) => r.overall === overall)
+  const exact = same.find((r) => r.position_group === group && group !== null)
+  if (exact && exact.sales >= COMP_MIN_SALES) {
+    return { median_usd: exact.median_usd, p25_usd: exact.p25_usd, p75_usd: exact.p75_usd, sales: exact.sales, basis: "rating_and_position" }
+  }
+  const total = same.reduce((a, r) => a + r.sales, 0)
+  if (total < COMP_MIN_SALES) return null
+  const biggest = [...same].sort((a, b) => b.sales - a.sales)[0]
+  return { median_usd: biggest.median_usd, p25_usd: biggest.p25_usd, p75_usd: biggest.p75_usd, sales: total, basis: "rating" }
+}
+
+/** Pure mirror of public.mfl_position_group. */
+export function positionGroup(positions: string[] | null | undefined): string | null {
+  const p = positions?.[0]
+  if (!p) return null
+  if (p === "GK") return "GK"
+  if (["CB", "LB", "RB", "LWB", "RWB"].includes(p)) return "DEF"
+  if (["CDM", "CM", "CAM", "LM", "RM"].includes(p)) return "MID"
+  if (["LW", "RW", "CF", "ST"].includes(p)) return "FWD"
+  return null
+}
+
+export interface SaleView {
+  kind: FlowItemKind
+  nft_id: number
+  price_usd: number
+  venue: string
+  is_primary: boolean
+  sold_at: string
+  overall_at_sale: number | null
+  positions_at_sale: string[] | null
+  division_at_sale: number | null
+  buyer_address: string | null
+  seller_address: string | null
+  transaction_hash: string
+  name: string | null
+  image_url: string | null
+}
+
+export interface SalesQuery {
+  kind?: FlowItemKind | null
+  minOverall?: number | null
+  maxOverall?: number | null
+  nftId?: number | null
+  sort?: "recent" | "price"
+  days?: number
+  limit?: number
+  offset?: number
+}
+
+export async function readSales(collectionId: string, q: SalesQuery = {}): Promise<Read<{ rows: SaleView[]; total: number | null }>> {
+  try {
+    let query = db
+      .from("flow_item_sales")
+      .select("kind,nft_id,price_usd,venue,is_primary,sold_at,overall_at_sale,positions_at_sale,division_at_sale,buyer_address,seller_address,transaction_hash", { count: "exact" })
+      .eq("collection_id", collectionId)
+    if (q.kind) query = query.eq("kind", q.kind)
+    if (q.nftId != null) query = query.eq("nft_id", q.nftId)
+    if (q.minOverall != null) query = query.gte("overall_at_sale", q.minOverall)
+    if (q.maxOverall != null) query = query.lte("overall_at_sale", q.maxOverall)
+    if (q.days) query = query.gte("sold_at", new Date(Date.now() - q.days * 86_400_000).toISOString())
+    query = q.sort === "price"
+      ? query.order("price_usd", { ascending: false }).order("id", { ascending: false })
+      : query.order("sold_at", { ascending: false }).order("id", { ascending: false })
+    const limit = Math.min(Math.max(q.limit ?? 25, 1), 100)
+    const offset = Math.max(q.offset ?? 0, 0)
+    const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/sales")
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    const rows = data as Array<Omit<SaleView, "name" | "image_url">>
+    const names = await readItemNames(collectionId, rows.map((r) => ({ kind: r.kind, nft_id: Number(r.nft_id) })))
+    return {
+      ok: true,
+      value: {
+        rows: rows.map((r) => {
+          const n = names.get(`${r.kind}:${r.nft_id}`)
+          return { ...r, nft_id: Number(r.nft_id), price_usd: Number(r.price_usd), name: n?.name ?? null, image_url: n?.image_url ?? null }
+        }),
+        total: typeof count === "number" ? count : null,
+      },
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** Names/images for a set of items. A failed lookup yields an empty map (rows still render, unnamed). */
+async function readItemNames(collectionId: string, keys: Array<{ kind: string; nft_id: number }>) {
+  const out = new Map<string, { name: string | null; image_url: string | null }>()
+  if (keys.length === 0) return out
+  try {
+    const ids = [...new Set(keys.map((k) => k.nft_id))]
+    const { data } = await boundedRead(
+      db.from("flow_items").select("kind,nft_id,name,image_url").eq("collection_id", collectionId).in("nft_id", ids),
+      "flow-items/names",
+    )
+    for (const r of (data ?? []) as Array<{ kind: string; nft_id: number; name: string | null; image_url: string | null }>) {
+      out.set(`${r.kind}:${Number(r.nft_id)}`, { name: r.name, image_url: r.image_url })
+    }
+  } catch {
+    /* unnamed rows are still honest rows */
+  }
+  return out
+}
+
+export interface ItemRecord {
+  kind: FlowItemKind
+  nft_id: number
+  name: string | null
+  image_url: string | null
+  traits: Record<string, unknown> | null
+  overall: number | null
+  positions: string[] | null
+  division: number | null
+  holder_address: string | null
+  holder_checked_at: string | null
+  traits_read_at: string | null
+}
+
+/** One item, or { ok: true, value: null } when RPC has never seen it. */
+export async function readItem(collectionId: string, kind: FlowItemKind, nftId: number): Promise<Read<ItemRecord | null>> {
+  try {
+    const { data, error } = await boundedRead(
+      db.from("flow_items")
+        .select("kind,nft_id,name,image_url,traits,overall,positions,division,holder_address,holder_checked_at,traits_read_at")
+        .eq("collection_id", collectionId).eq("kind", kind).eq("nft_id", nftId).maybeSingle(),
+      "flow-items/item",
+    )
+    if (error) return { ok: false, error: String(error.message ?? error) }
+    return { ok: true, value: data ? ({ ...data, nft_id: Number(data.nft_id) } as ItemRecord) : null }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+export interface BallerRow {
+  template_id: number
+  baller_number: number | null
+  title: string | null
+  team: string | null
+  body: string | null
+  hair: string | null
+  jersey: string | null
+  accessories: string | null
+  jersey_number: string | null
+  shooting: number | null
+  playmaking: number | null
+  defense: number | null
+  dunks: number | null
+  image_url: string | null
+}
+
+export interface BallerzQuery {
+  team?: string | null
+  body?: string | null
+  number?: number | null
+  sort?: "number" | "shooting" | "playmaking" | "defense" | "dunks"
+  limit?: number
+  offset?: number
+}
+
+const BALLER_COLS = "template_id,baller_number,title,team,body,hair,jersey,accessories,jersey_number,shooting,playmaking,defense,dunks,image_url"
+
+export async function readBallerz(q: BallerzQuery = {}): Promise<Read<{ rows: BallerRow[]; total: number | null }>> {
+  try {
+    let query = db.from("ballerz_templates").select(BALLER_COLS, { count: "exact" })
+    if (q.team) query = query.eq("team", q.team)
+    if (q.body) query = query.eq("body", q.body)
+    if (q.number != null) query = query.eq("baller_number", q.number)
+    const sort = q.sort ?? "number"
+    query = sort === "number"
+      ? query.order("baller_number", { ascending: true }).order("template_id", { ascending: true })
+      : query.order(sort, { ascending: false, nullsFirst: false }).order("template_id", { ascending: true })
+    const limit = Math.min(Math.max(q.limit ?? 48, 1), 96)
+    const offset = Math.max(q.offset ?? 0, 0)
+    const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/ballerz")
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    return { ok: true, value: { rows: data as BallerRow[], total: typeof count === "number" ? count : null } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** Distinct Ballerz teams with counts (44 fictional teams; small, read whole). */
+export async function readBallerzFacets(): Promise<Read<{ teams: Array<{ team: string; n: number }>; total: number }>> {
+  try {
+    const teams = new Map<string, number>()
+    let total = 0
+    for (let from = 0; from < 12_000; from += 1000) {
+      const { data, error } = await boundedRead(
+        db.from("ballerz_templates").select("template_id,team").order("template_id", { ascending: true }).range(from, from + 999),
+        "flow-items/ballerz-facets",
+      )
+      if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+      for (const r of data as Array<{ team: string | null }>) {
+        total++
+        if (r.team) teams.set(r.team, (teams.get(r.team) ?? 0) + 1)
+      }
+      if (data.length < 1000) break
+    }
+    return { ok: true, value: { teams: [...teams.entries()].map(([team, n]) => ({ team, n })).sort((a, b) => a.team.localeCompare(b.team)), total } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}

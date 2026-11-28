@@ -1,0 +1,66 @@
+import { NextRequest, NextResponse } from "next/server"
+import { apiErrorResponse } from "@/lib/api-error"
+import { normalizeFlowAddress } from "@/lib/address"
+import { readHoldings } from "@/lib/flow-items/holdings"
+import { compValueFor, positionGroup, readCompLadder, type CompValue } from "@/lib/flow-items/read"
+
+// GET /api/flow-items/holdings?collection=mfl|ballerz&wallet=0x…
+//
+// A wallet's MFL Players / Clubs / Packs or BALLERZ, read live from chain (lib/flow-items/
+// holdings.ts). MFL Players carry a comparable-sales value (median recent secondary sale of
+// Players with the same rating and position group, ≥ 3 sales) or null — "no comparable
+// sales" — never a guess. Clubs, Packs and Ballerz are not priced yet and say so.
+//
+// Three states: a failed chain read is an error response (never "holds nothing"); a read
+// that succeeded with no collection is `counts: {}`; a priced total sums only priced items
+// and states how many were priced.
+
+export const dynamic = "force-dynamic"
+export const maxDuration = 60
+
+export async function GET(req: NextRequest) {
+  const collection = req.nextUrl.searchParams.get("collection")
+  const wallet = normalizeFlowAddress(req.nextUrl.searchParams.get("wallet"))
+  if (collection !== "mfl" && collection !== "ballerz") {
+    return NextResponse.json({ error: "collection must be mfl or ballerz" }, { status: 400 })
+  }
+  if (!wallet) return NextResponse.json({ error: "wallet must be a Flow address (0x + 16 hex)" }, { status: 400 })
+
+  let holdings
+  try {
+    holdings = await readHoldings(wallet, collection)
+  } catch (err) {
+    return apiErrorResponse(err, "flow-items/holdings", "Couldn't read this wallet from Flow right now.")
+  }
+
+  let priced: { value_usd: number; priced: number; players: number } | null = null
+  let ladderError: string | null = null
+  const values: Record<string, CompValue | null> = {}
+  if (collection === "mfl") {
+    const ladder = await readCompLadder(30)
+    if (ladder.ok) {
+      let value = 0
+      let n = 0
+      let players = 0
+      for (const it of holdings.items) {
+        if (it.kind !== "player") continue
+        players++
+        const v = it.read ? compValueFor(ladder.value, it.overall, positionGroup(it.positions)) : null
+        values[it.nft_id] = v
+        if (v) {
+          value += v.median_usd
+          n++
+        }
+      }
+      priced = { value_usd: Math.round(value * 100) / 100, priced: n, players }
+    } else {
+      // The holdings still render; the values say "unavailable", not $0.
+      ladderError = "comparable sales unavailable"
+    }
+  }
+
+  return NextResponse.json(
+    { ...holdings, priced, ladder_error: ladderError, values },
+    { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },
+  )
+}

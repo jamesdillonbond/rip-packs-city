@@ -1,7 +1,7 @@
 name: Flow items backfill (MFL + BALLERZ, dispatch-only)
 # One-shot history load for the item-grain lane added 2026-11-28 (app/api/flow-items-indexer).
 #   task=catalog   MFL pack templates + all 10,024 BALLERZ templates (one call).
-#   task=backfill  sales history [from, to], walked in 60k-block calls by 4 parallel slices.
+#   task=backfill  sales history [from, to], walked in 60k-block calls by 2 parallel slices (4 drew HTTP 429).
 # The access node serves blocks from height 137,390,342 (2025-12-29); older history waits
 # for Dune (credits renew 2026-12-14). The live lane (vercel.json) starts at 172,646,057.
 # A call answering 207 had a window it could not read: it is re-run up to 3 times, and a
@@ -53,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        slice: [0, 1, 2, 3]
+        slice: [0, 1]
     steps:
       - name: Walk this slice
         env:
@@ -64,7 +64,7 @@ jobs:
         run: |
           SPAN=60000
           total=$(( TO - FROM + 1 ))
-          per=$(( (total + 3) / 4 ))
+          per=$(( (total + 1) / 2 ))
           s=$(( FROM + SLICE * per ))
           e=$(( s + per - 1 )); [ "$e" -gt "$TO" ] && e=$TO
           echo "slice $SLICE: $s → $e"

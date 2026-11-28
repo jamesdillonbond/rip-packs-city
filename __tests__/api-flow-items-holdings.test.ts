@@ -1,0 +1,71 @@
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest"
+import { makeReq } from "./cron-req-helper"
+
+// /api/flow-items/holdings — MFL / BALLERZ wallet read (2026-11-28).
+// Pinned: input validation; a failed chain read is an ERROR, never "holds nothing";
+// a failed comparable-sales read keeps the holdings and says values are unavailable
+// (priced: null), never a $0 total; a priced total counts only priced Players.
+
+const readHoldings = vi.fn()
+const readCompLadder = vi.fn()
+
+vi.mock("@/lib/flow-items/holdings", () => ({ readHoldings: (...a: unknown[]) => readHoldings(...a) }))
+vi.mock("@/lib/flow-items/read", async (orig) => {
+  const actual = await orig<typeof import("@/lib/flow-items/read")>()
+  return { ...actual, readCompLadder: (...a: unknown[]) => readCompLadder(...a) }
+})
+
+const url = "https://t/api/flow-items/holdings"
+const W = "0x016d63f926372090"
+const player = (id: string, overall: number | null, positions: string[] | null, read = true) => ({
+  kind: "player", nft_id: id, read, name: "P", image_url: null, overall, positions, division: null,
+  pack_template_id: null, template_id: null, set_id: null, traits: {},
+})
+
+describe("GET /api/flow-items/holdings", () => {
+  let GET: (req: any) => Promise<Response>
+  beforeAll(async () => {
+    GET = (await import("@/app/api/flow-items/holdings/route")).GET as any
+  })
+  beforeEach(() => {
+    readHoldings.mockReset()
+    readCompLadder.mockReset()
+  })
+
+  it.each([
+    ["unknown collection", `?collection=topshot&wallet=${W}`],
+    ["missing wallet", "?collection=mfl"],
+    ["non-Flow wallet", "?collection=mfl&wallet=JkJA4yUBweFQdKAWNDhoFj8zHMZrQ1uZEYfjbkc3p8n"],
+  ])("400s on %s before any chain read", async (_n, q) => {
+    const res = await GET(makeReq({ url: url + q, method: "GET" }))
+    expect(res.status).toBe(400)
+    expect(readHoldings).not.toHaveBeenCalled()
+  })
+
+  it("a failed chain read is an error response, not an empty wallet", async () => {
+    readHoldings.mockRejectedValue(new Error("script: HTTP 503"))
+    const res = await GET(makeReq({ url: `${url}?collection=mfl&wallet=${W}`, method: "GET" }))
+    expect(res.status).toBeGreaterThanOrEqual(500)
+    const body = await res.json()
+    expect(body.items).toBeUndefined()
+    expect(body.counts).toBeUndefined()
+  })
+
+  it("prices only Players with ≥ 3 comparable sales, and says how many it priced", async () => {
+    readHoldings.mockResolvedValue({ wallet: W, counts: { player: 3 }, capped: false, unread: 1, items: [player("1", 81, ["CB"]), player("2", 99, ["ST"]), player("3", null, null, false)] })
+    readCompLadder.mockResolvedValue({ ok: true, value: [{ overall: 81, position_group: "DEF", sales: 4, median_usd: 29, p25_usd: 25, p75_usd: 35, last_sale_at: "2026-11-28" }] })
+    const body = await (await GET(makeReq({ url: `${url}?collection=mfl&wallet=${W}`, method: "GET" }))).json()
+    expect(body.priced).toEqual({ value_usd: 29, priced: 1, players: 3 })
+    expect(body.values["2"]).toBeNull()
+    expect(body.values["3"]).toBeNull()
+  })
+
+  it("a failed comparable-sales read keeps the holdings and reports values unavailable, never $0", async () => {
+    readHoldings.mockResolvedValue({ wallet: W, counts: { player: 1 }, capped: false, unread: 0, items: [player("1", 81, ["CB"])] })
+    readCompLadder.mockResolvedValue({ ok: false, error: "timeout" })
+    const body = await (await GET(makeReq({ url: `${url}?collection=mfl&wallet=${W}`, method: "GET" }))).json()
+    expect(body.items).toHaveLength(1)
+    expect(body.priced).toBeNull()
+    expect(body.ladder_error).toBeTruthy()
+  })
+})
