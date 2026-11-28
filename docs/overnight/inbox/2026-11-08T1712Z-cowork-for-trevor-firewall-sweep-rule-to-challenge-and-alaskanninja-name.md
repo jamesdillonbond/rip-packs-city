@@ -19,7 +19,7 @@
 
 - **alaskanninja: NO WRITE, and none to make later.** The user set `profile_bio.display_name = AlaskanNinja` themselves 3 min after signup (11-07 6:31 PM PT), and the public profile already renders **AlaskanNinja**. ⛔ Do not write `selanne8kariya9` or fill `user_profiles.display_name` from the handle. The fill trigger cannot touch it (mixed case, and a different handle).
 - **mavhill / awesemo: upgraded to MavHill / Awesemo.** Their lowercase names were a system write, not a choice: both users, both tables, the same microsecond (11-08 09:06:43.528743, the backfill). Guarded on the old lowercase value (2 + 2 rows); live profiles verified.
-- ⚠ **Residual, not changed:** `fill_display_name_from_wallet_username` treats ANY all-lowercase display name as unchosen. So a user who deliberately types their own handle in lowercase gets it re-cased on the next `wallet_usernames` write (only ever to their own handle's casing).
+- ✅ **Residual FIXED 11-28 1:44 PM PT (`20261128214412`, Trevor: "Do what you think is best"): the trigger now fills only a NULL name.** Was: `fill_display_name_from_wallet_username` treats ANY all-lowercase display name as unchosen. So a user who deliberately types their own handle in lowercase gets it re-cased on the next `wallet_usernames` write (only ever to their own handle's casing).
 
 ### Original filing
 
