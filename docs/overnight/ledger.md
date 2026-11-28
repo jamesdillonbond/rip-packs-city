@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 4:05 PM PT — 🚀 code + 🛠 DB — MFL / BALLERZ: anon tabs, own wallet box, minted Ballerz only (rendered QA findings)
+- **What:** found by rendering the pages locally (dev server on the public anon key, both entries flipped published in a throwaway worktree only): (1) `/mfl|ballerz/market|collection`, `/mfl/item/(player|club|pack)/<n>`, `/ballerz/item/baller/<n>` and `GET /api/flow-items/holdings` 307'd anonymous visitors to /login — `proxy.ts` gets its own narrow GET/HEAD rule (18-case test, both directions); (2) the shared wallet band said "Total FMV + your top moments" and submits to `/share`, which has no item-grain rows — suppressed on `grain: "item"`; the Binder carries its own wallet form (no auto-capitalise); (3) "10,024 Ballerz" was a TEMPLATE count: `Gaia.getTotalMinted` shows 122 set-2 templates never minted, and sets 1 (#1–100) and 3 (#1001–1025) re-use numbers set 2 also minted — `20261128233000_audit_20261128_ballerz_templates_minted` adds `ballerz_templates.minted` (NULL = unread), the catalog loader reads it (5 templates per call: more exceeds the script computation limit), the catalog shows only minted templates and names the Gaia set where a number repeats.
+- **Revert:** `git revert` the code commit; `ALTER TABLE public.ballerz_templates DROP COLUMN minted`.
+
 ### 2026-11-28 · 3:09 PM PT — 🚀 code — Fast Break: a sync no longer re-posts on reload; Historic tab stops naming the Classic run
 
 - **Sync fragment:** verified live after the 2:20 PM ship that the `#topshot-sync=` fragment survived the receiver's `replaceState` (router.refresh() re-applied the router's own URL), so a reload re-posted the sync. The receiver now also `router.replace`s the clean URL before refreshing.
