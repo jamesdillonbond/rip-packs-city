@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 11:20 AM PT — 📝 DOCS — #141's original miss is closed; the Candy force resync now covers another writer (keep it)
+- Measured: for Candy, 3,127 of 3,128 priced editions have `rwfc_applied` equal to their latest snapshot, so job 303 keeps up (its confidence-only miss was fixed by #248, 11-14). The force job's 5–28 rows/run are wallet rows another writer set to a stale non-null price after 303 applied the edition. Recorded in `docs/reference/database.md` with the next step (log what the force pass changes, name the writer) and a do-not-retire note.
+- **Revert:** docs only.
+
 ### 2026-11-28 · 11:19 AM PT — 🗄 APPLIED `20261128191734` `20261128191759` — Fast Break runs have no Captain in the DB; daily ESPN roster sync (Noah Penda matched)
 - **What:** Trevor approved ("I approve it"). (1) `fast_break_runs.has_captain` false on both 2026-27 runs; `fast_break_ingest_topshot()` now creates runs with no Captain. (2) `nba_espn_roster_sync()` + `nba_espn_roster_requests` + pg_cron `rpc-nba-espn-roster-sync` (`13,19 15 * * *`, 7:13/7:19 AM PST): pulls ESPN's 30 team rosters daily, injured players included, through `nba_resolve_espn_player`. First run: 30 teams, 531 players, 15 new to RPC (Penda among them — out all season, so no projection or box score ever added him), 3 matched by name, 0 conflicts; 2 Top Shot cards re-linked, 0 cards left unmatched. `pipeline_runs` 'nba-espn-roster'.
 - **Revert:** `select cron.unschedule('rpc-nba-espn-roster-sync'); drop function public.nba_espn_roster_sync(); drop table public.nba_espn_roster_requests;` — `update fast_break_runs set has_captain = true where objective='thresholds';` and re-apply 20261128160956's ingest body. The 15 inserted players are ordinary nba_players rows.
