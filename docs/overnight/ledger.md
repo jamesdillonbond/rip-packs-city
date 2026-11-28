@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 3:39 PM PT — 🧰 FIX (red main) — render smoke learns the new item route; read test follows the minted-Ballerz filter
+- **What:** `5f553aede` went red on two jobs, neither from its own code. (1) **Build + render smoke**: `✗ no PARAM_VALUES entry for: /[collection]/item/[kind]/[id]`, the MFL / BALLERZ item page from `0870e69b6`. `scripts/qa/built-render-smoke.mjs` now carries a per-route `kind: "player"` (a valid MFL kind, so `/mfl/item/player/1` reaches ItemDetail's reads; other collections 404, which is honest). Every page segment name in `app/` now has a value. (2) **Shard 4**: `9f9b96804` (another session, after my test run) added `.gt("minted", 0)` to the two Ballerz reads, and my fake builder had no `gt`. It does now, and the test pins the minted filter. All 92 flow-items + smoke tests pass on current main.
+- **Revert:** `git revert` this commit (test + QA script only).
+
 ### 2026-11-28 · 3:45 PM PT — 🚀 code + DB — Fast Break follows Top Shot's live rules: started games, Historic scoring bonuses, collector-discount upgrades
 
 - **Rules re-read** (help center, the 10-30 season-updates post, and the live Classic/Pro/Historic pages) and written into `docs/features/fast-break.md`.
