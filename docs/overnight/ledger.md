@@ -13,6 +13,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 3:09 PM PT — 🚀 code — Fast Break: a sync no longer re-posts on reload; Historic tab stops naming the Classic run
+
+- **Sync fragment:** verified live after the 2:20 PM ship that the `#topshot-sync=` fragment survived the receiver's `replaceState` (router.refresh() re-applied the router's own URL), so a reload re-posted the sync. The receiver now also `router.replace`s the clean URL before refreshing.
+- **Historic tab subtitle:** read "Classic Run — Nov 16–29 · 5 players"; now "Historic · 5 legends · 350 Roster Points".
+- **Live check (2:22–2:25 PM PT):** Pro sync stored 214 cards for Sun 11-29 and the Pro page shows the next-night plan; the Historic sync stored 45 legends and the Historic tab shows 209.2 Fast Break Points at 350/350 RP.
+- **Revert:** `git revert` the code commit (message "Fast Break: a sync no longer re-posts on reload…").
+
 ### 2026-11-28 · 3:25 PM PT — 🚀 code — MFL / BALLERZ pages (item-grain overview, market, binder, item page) — still UNPUBLISHED
 - **What:** registry switch `grain: "item"` routes the shared pages to new views (`components/item-collection/`): **overview** (30-day sales / volume / buyers per kind, MFL's own primary Pack sales, the "Player prices by rating" ladder from `get_mfl_comp_ladder`, recent + top sales), **market** (MFL sales browser: type, rating range, sort, paging; BALLERZ catalog: team, rating sort, paging), **collection** (`ItemBinder`, live chain read via /api/flow-items/holdings), and a new **`/[collection]/item/[kind]/[id]`** page (traits read from the holder, comparable-sales price for Players with ≥ 3 sales and its basis, sales history). Every panel has a read-failed state distinct from empty. `components/item-collection/**` added to the component coverage gate (87–95 % statements, 19 tests). Both entries stay `published: false`, so production serves "check back soon" until the flip.
 - **Revert:** `git revert` the code commit (code only).
