@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 12:49 PM PT — 🚀 code (df0b7c9) + data — Fast Break reader: an already-selected chip resolves at once; both run records synced complete
+- **What:** Follow-up to e4e9e1b: the click wait now also ends when the URL already names that night (a selected chip never changes the URL). Re-synced from Trevor's Chrome: Classic 13/13 nights (won 9, lost 2, 2 to play), Pro 13/13 (won 11, 2 to play); the RPC page shows "Your run on Top Shot: won 11 of 11 nights · 2 to play" on Pro.
+- **Revert:** `git revert df0b7c9`.
+
 ### 2026-11-28 · 12:37 PM PT — 🚀 code — Fast Break sync: every night recorded from its chip label; a short run record is never shown
 - **What:** The first run-record sync (12:1x PM PT) stored 8 of 13 Classic nights: a chip whose click didn't register within 4 s was dropped, so the page would have read "won 5 of 6" for a 9–2 run. The reader now takes each night's date and result from the chip's own text ("WON Mon, Nov 16") and retries the click 3× only for the objective (null if it never opens; the ingest skips null objectives for targets). `/api/fast-break/tonight` compares synced results with the run's nights and returns `runRecordPartial` (page: "only partly synced") instead of a short record.
 - **Revert:** `git revert` this commit.
