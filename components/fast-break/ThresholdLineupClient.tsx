@@ -2,7 +2,7 @@
 // components/fast-break/ThresholdLineupClient.tsx
 //
 // Regular-season Fast Break (2026-27): tonight's stat targets, the five players plus
-// Captain from the collector's own wallet most likely to clear them, a bench pick, and
+// (no Captain in 2026-27) from the collector's own wallet most likely to clear them, a bench pick, and
 // how the best lineup from the whole slate compares. Reads /api/fast-break/tonight;
 // saving reuses /api/fast-break/lineup, which counts the plays against each Moment's
 // uses for the run. The playoff format ("score the most points") stays in

@@ -2,7 +2,9 @@
 //
 // Regular-season Fast Break (2026-27): a night is a set of COMBINED STAT TARGETS
 // ("Combine for 18 3-Pointers Made + 40 3-Pointers Attempted"), five players, one
-// optional Captain at 1.5x, and the collector who wins the most nights takes the run.
+// and the collector who wins the most nights takes the run. There is NO Captain in the 2026-27
+// regular season (Trevor 2026-11-28; the live page shows five plain slots and a bench) — the
+// Captain math below stays for a run that has one, and runHasCaptain() says which do.
 // So the right objective is the PROBABILITY that the lineup's combined stats clear
 // every target — not the most projected fantasy points (lib/fast-break-optimizer.ts,
 // which is the playoff "score the most points" format and stays for that objective).
@@ -149,6 +151,15 @@ function usageCost(p: ThresholdPlayer): number {
   return p.remainingUses == null ? 0 : 1 / Math.max(1, p.remainingUses)
 }
 
+/**
+ * Whether a run scores a Captain. The 2026-27 regular season ('thresholds') has none, whatever the
+ * row's has_captain flag says — that flag was seeded true from last spring's playoff format.
+ */
+export function runHasCaptain(run: { objective?: string | null; has_captain?: boolean | null }): boolean {
+  if (run.objective === "thresholds") return false
+  return !!run.has_captain
+}
+
 export type BuildOptions = {
   lineupSize?: number
   hasCaptain?: boolean
@@ -164,7 +175,7 @@ export function buildThresholdLineup(
   opts: BuildOptions = {},
 ): ThresholdLineup | null {
   const lineupSize = opts.lineupSize ?? 5
-  const hasCaptain = opts.hasCaptain ?? true
+  const hasCaptain = opts.hasCaptain ?? false
   const mult = opts.captainMultiplier ?? DEFAULT_CAPTAIN_MULTIPLIER
   const poolSize = opts.poolSize ?? 20
   const tolerance = opts.tolerance ?? 0.01

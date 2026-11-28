@@ -33,7 +33,7 @@ vi.mock("@/lib/supabase", () => {
 
 import { GET } from "@/app/api/cron/fast-break-predictions/route"
 
-const RUN = { id: "11111111-1111-4111-8111-111111111111", lineup_size: 5, has_captain: true, start_date: "2026-11-16", end_date: "2026-11-29" }
+const RUN = { id: "11111111-1111-4111-8111-111111111111", lineup_size: 5, has_captain: true, objective: "thresholds", start_date: "2026-11-16", end_date: "2026-11-29" }
 const req = (auth = "Bearer test-cron") => ({ headers: new Headers({ authorization: auth }) }) as any
 
 function slate(n: number) {
@@ -73,7 +73,8 @@ describe("GET /api/cron/fast-break-predictions", () => {
     expect(up).toHaveLength(1)
     expect(up[0].row.game_date).toBe("2026-11-28")
     expect(up[0].row.players.filter((p: any) => !p.bench)).toHaveLength(5)
-    expect(up[0].row.players.filter((p: any) => p.captain)).toHaveLength(1)
+    // 2026-27 has no Captain, even though the run row's has_captain was seeded true.
+    expect(up[0].row.players.filter((p: any) => p.captain)).toHaveLength(0)
     expect(up[0].row.predicted_p).toBeGreaterThan(0)
     expect(state.runs[0]).toMatchObject({ p_pipeline: "fast-break-predictions", p_ok: true, p_rows_written: 1 })
   })

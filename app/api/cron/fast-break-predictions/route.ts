@@ -3,7 +3,7 @@
 // Fast Break track record (2026-11-28). Hourly (vercel.json). Two halves:
 //   1. SCORE every stored prediction for a past night whose games are all final with box
 //      scores in (nba_player_game_stats) — lib/fast-break/track-record.ts scorePrediction.
-//   2. PREDICT tonight for each active `thresholds` run: the model's best lineup from the whole
+//   2. PREDICT tonight for each active `thresholds` run: the model's best five (plus bench) from the whole
 //      slate (no ownership limit) and its chance of clearing every target, stored in
 //      fast_break_predictions. Re-written each hour until the first tipoff, never after — the
 //      projection blend folds finished games into the season line, so a later write would leak
@@ -16,7 +16,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { supabaseAdmin } from "@/lib/supabase"
 import { logTerminalRun } from "@/lib/pipeline/terminal-run"
-import { buildThresholdLineup, type StatKey, type Targets, type ThresholdPlayer } from "@/lib/fast-break/threshold-optimizer"
+import { buildThresholdLineup, runHasCaptain, type StatKey, type Targets, type ThresholdPlayer } from "@/lib/fast-break/threshold-optimizer"
 import { PROJ_COLUMN, scorePrediction, type BoxLine, type GameState, type PredictedPick } from "@/lib/fast-break/track-record"
 
 export const dynamic = "force-dynamic"
@@ -91,7 +91,7 @@ async function predictTonight(db: Db, today: string, now: Date, errors: string[]
   const locked = 0
   const { data: runs, error: rErr } = await db
     .from("fast_break_runs")
-    .select("id, lineup_size, has_captain, start_date, end_date")
+    .select("id, lineup_size, has_captain, start_date, end_date, objective")
     .eq("is_active", true)
     .eq("objective", "thresholds")
   if (rErr) { errors.push(`runs_read: ${rErr.message}`); return { written, locked, skipped } }
@@ -155,7 +155,7 @@ async function predictTonight(db: Db, today: string, now: Date, errors: string[]
         highestTier: "COMMON", bestMomentId: "", bestSerial: 0, gameId: r.game_id, opponentTeamAbbr: "",
       }
     })
-    const lineup = buildThresholdLineup(players, targets, { lineupSize: Number(run.lineup_size) || 5, hasCaptain: !!run.has_captain })
+    const lineup = buildThresholdLineup(players, targets, { lineupSize: Number(run.lineup_size) || 5, hasCaptain: runHasCaptain(run) })
     if (!lineup) { skipped++; continue }
     const pick = (p: ThresholdPlayer, bench: boolean): PredictedPick => ({
       id: p.nbaPlayerId, name: metaById.has(p.nbaPlayerId) ? p.fullName : null, team: p.teamAbbr || null,

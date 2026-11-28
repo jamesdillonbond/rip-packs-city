@@ -1,7 +1,7 @@
 // app/api/fast-break/tonight/route.ts
 //
 // Regular-season Fast Break (2026-27): tonight's stat targets, and the five players
-// plus Captain from THIS wallet most likely to clear them. Runs whose objective is
+// (plus a bench pick) from THIS wallet most likely to clear them. Runs whose objective is
 // 'thresholds' use this route; playoff runs ('max_points') keep /api/fast-break/optimize.
 //
 // Reads, all service-role:
@@ -26,6 +26,7 @@ import {
   coverageScore,
   isAvailable,
   lineupOutlook,
+  runHasCaptain,
   type StatKey,
   type Targets,
   type ThresholdPlayer,
@@ -230,7 +231,7 @@ export async function POST(req: NextRequest) {
 
     const lineupSize = Number(run.lineup_size) || 5
     const lineup = dataStatus === "ok"
-      ? buildThresholdLineup(onSlate, targets, { lineupSize, hasCaptain: !!run.has_captain })
+      ? buildThresholdLineup(onSlate, targets, { lineupSize, hasCaptain: runHasCaptain(run) })
       : null
 
     // The same night with no ownership limit: what the best possible lineup's odds are,
@@ -245,7 +246,7 @@ export async function POST(req: NextRequest) {
         const stub = owned ?? toPlayer({ nba_player_id: r.nba_player_id, full_name: r.nba_player_id, current_team_abbr: "", remaining_uses: null }, r)
         return { ...stub, remainingUses: null }
       })
-      const best = buildThresholdLineup(everyone, targets, { lineupSize, hasCaptain: !!run.has_captain })
+      const best = buildThresholdLineup(everyone, targets, { lineupSize, hasCaptain: runHasCaptain(run) })
       if (best) {
         const missingIds = best.players
           .filter(p => { const o = ownedById.get(p.nbaPlayerId); return !o || !isAvailable(o) })
@@ -311,7 +312,7 @@ export async function POST(req: NextRequest) {
         objective: night?.objective ?? null,
         targets,
         lineupSize,
-        hasCaptain: !!run.has_captain,
+        hasCaptain: runHasCaptain(run),
         eligibleCount: eligible.length,
         onSlateCount: onSlate.length,
         lineup,

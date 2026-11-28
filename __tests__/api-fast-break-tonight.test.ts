@@ -118,7 +118,7 @@ describe("POST /api/fast-break/tonight", () => {
     expect(body.lineup).toBeNull()
   })
 
-  it("builds five players plus Captain and a bench pick when every read answers", async () => {
+  it("builds five players and a bench pick — no Captain in 2026-27 — when every read answers", async () => {
     const s = slate(7)
     state.tables.fast_break_runs = { single: { data: RUN, error: null } }
     state.tables.fast_break_nights = {
@@ -130,7 +130,9 @@ describe("POST /api/fast-break/tonight", () => {
     const body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
     expect(body.dataStatus).toBe("ok")
     expect(body.lineup.players).toHaveLength(5)
-    expect(body.lineup.captainNbaPlayerId).toBeTruthy()
+    // The run row still says has_captain (seeded from the playoff format); thresholds runs have none.
+    expect(body.lineup.captainNbaPlayerId).toBeNull()
+    expect(body.hasCaptain).toBe(false)
     expect(body.lineup.bench).toBeTruthy()
     expect(body.lineup.targets.map((t: any) => t.stat).sort()).toEqual(["fg3a", "fg3m"])
     expect(body.lineup.winProbability).toBeGreaterThan(0)

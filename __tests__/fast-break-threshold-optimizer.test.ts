@@ -1,6 +1,7 @@
 // Regular-season Fast Break (2026-27) optimizer: nightly combined-stat targets.
 import { describe, expect, it } from "vitest"
 import {
+  runHasCaptain,
   buildThresholdLineup,
   lineupOutlook,
   normCdf,
@@ -53,6 +54,14 @@ describe("lineupOutlook", () => {
   })
 })
 
+describe("no Captain in the 2026-27 regular season", () => {
+  it("runHasCaptain is false for every thresholds run whatever the row's flag says", () => {
+    expect(runHasCaptain({ objective: "thresholds", has_captain: true })).toBe(false)
+    expect(runHasCaptain({ objective: "max_points", has_captain: true })).toBe(true)
+    expect(runHasCaptain({ objective: "max_points", has_captain: false })).toBe(false)
+  })
+})
+
 describe("buildThresholdLineup", () => {
   const targets = { reb: 40 }
   const slate = [
@@ -63,7 +72,7 @@ describe("buildThresholdLineup", () => {
   ]
 
   it("picks the five most likely to clear the target and never an OUT or spent player", () => {
-    const L = buildThresholdLineup(slate, targets)!
+    const L = buildThresholdLineup(slate, targets, { hasCaptain: true })!
     const ids = L.players.map(p => p.nbaPlayerId).sort()
     expect(ids).toEqual(["big1", "big2", "big3", "big4", "big5"])
     expect(ids).not.toContain("hurt")
@@ -74,6 +83,7 @@ describe("buildThresholdLineup", () => {
   })
 
   it("returns null when fewer than five players can play — an honest 'not enough', not a short lineup", () => {
+    expect(buildThresholdLineup(slate, targets)!.captainNbaPlayerId).toBeNull() // no Captain unless asked
     expect(buildThresholdLineup(slate.slice(0, 4), targets)).toBeNull()
   })
 

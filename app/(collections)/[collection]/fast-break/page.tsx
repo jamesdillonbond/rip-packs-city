@@ -14,6 +14,7 @@ import { fetchActiveRun, fetchSlate } from "@/lib/fast-break/page-data"
 import { fetchPinnedWallet } from "@/lib/wallet/pinned-wallet"
 import FastBreakClient from "@/components/fast-break/FastBreakClient"
 import ThresholdLineupClient from "@/components/fast-break/ThresholdLineupClient"
+import { runHasCaptain } from "@/lib/fast-break/threshold-optimizer"
 import { TopShotSyncCard, TopShotSyncReceiver } from "@/components/fast-break/TopShotSync"
 import SlateRow from "@/components/fast-break/SlateRow"
 
@@ -126,7 +127,7 @@ export default async function FastBreakPage(props: {
   // "No active run" is a claim about Top Shot's schedule. A failed read must
   // not make it — the em-dash says nothing rather than something false.
   const subtitle = run
-    ? `${run.name} · ${run.lineup_size} players${run.has_captain ? " + Captain" : ""}`
+    ? `${run.name} · ${run.lineup_size} players${runHasCaptain(run) ? " + Captain" : ""}`
     : runOk
       ? "No active run"
       : "—"
@@ -240,7 +241,7 @@ export default async function FastBreakPage(props: {
           Connect your Top Shot wallet to see your optimal lineup
         </div>
         <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-secondary)", lineHeight: 1.6, marginBottom: 16 }}>
-          The optimizer reads your Moments and their uses left this run, projects tonight&apos;s stats, and picks the five players plus Captain most likely to clear tonight&apos;s Fast Break targets.
+          The optimizer reads your Moments and their uses left this run, projects tonight&apos;s stats, and picks the five players, plus a bench pick, most likely to clear tonight&apos;s Fast Break targets.
         </div>
         <Link href="/dashboard" className="rpc-btn-primary" style={{ display: "inline-block", textDecoration: "none" }}>
           Pin a wallet on your dashboard
