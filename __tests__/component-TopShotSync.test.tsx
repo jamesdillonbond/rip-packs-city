@@ -5,7 +5,8 @@ import { render, cleanup, waitFor, screen } from "@testing-library/react"
 // "Sync from Top Shot": the receiver posts a #topshot-sync= fragment once, clears it, and
 // reports a FAILED post as a failure (never "Synced"); the card offers the reader bookmarklet.
 const refresh = vi.fn()
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }))
+const replace = vi.fn()
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, replace }) }))
 
 import { TopShotSyncCard, TopShotSyncReceiver } from "@/components/fast-break/TopShotSync"
 import { SYNC_HASH_PREFIX } from "@/lib/fast-break/topshot-sync"
@@ -47,6 +48,8 @@ describe("TopShotSyncReceiver", () => {
     expect(JSON.parse((fetchMock.mock.calls[0] as any)[1].body)).toEqual(payload)
     expect(window.location.hash).toBe("")
     expect(refresh).toHaveBeenCalled()
+    // The router's own URL loses the fragment too, so its refresh cannot put it back.
+    expect(replace).toHaveBeenCalledWith("/nba-top-shot/fast-break", { scroll: false })
   })
 
   it("reports a Historic sync as the legend pool, and the next night's cards on a run sync", async () => {

@@ -129,7 +129,10 @@ export default async function FastBreakPage(props: {
   // 4. Header — same shape regardless of auth state, so the page never jumps.
   // "No active run" is a claim about Top Shot's schedule. A failed read must
   // not make it — the em-dash says nothing rather than something false.
-  const subtitle = run
+  // Historic is not a run (a nightly contest over legends), so it never names the Classic run.
+  const subtitle = historic
+    ? "Historic · 5 legends · 350 Roster Points"
+    : run
     ? `${run.name} · ${run.lineup_size} players${runHasCaptain(run) ? " + Captain" : ""}`
     : runOk
       ? "No active run"

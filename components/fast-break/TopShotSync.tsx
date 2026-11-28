@@ -65,6 +65,10 @@ export function TopShotSyncReceiver() {
             ? `Synced tonight's Historic pool: ${r.legends ?? 0} legends with your Roster Points.`
             : `Synced ${r.run ?? "the run"}: ${r.nights_upserted ?? 0} nights, ${r.cards ?? 0} players with their plays left${r.next_night_cards ? `, ${r.next_night_cards} for the next night` : ""}${json?.walletPinned ? "" : " (pin your Top Shot wallet to track uses)"}.`,
         })
+        // router.refresh() re-applies the router's own URL, which still carries the fragment from
+        // the first load — so update the router's URL too, or a reload re-posts the sync (seen live
+        // 11-28: the fragment survived the replaceState above).
+        router.replace(window.location.pathname + window.location.search, { scroll: false })
         router.refresh()
       } catch {
         setState({ kind: "error", text: "Sync failed — the request didn't reach RPC. Nothing on your account changed." })
