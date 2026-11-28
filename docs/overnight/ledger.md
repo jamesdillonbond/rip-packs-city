@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 11:36 AM PT — 🚀 code — Panini: FULL runs every 8 h (2 AM, 10 AM, 6 PM PT), WALK at the other even hours
+
+`lib/chains/panini/run-mode.ts` + `__tests__/panini-run-mode.test.ts` (Trevor decision 11-28). Was FULL at 2/6/10 AM-PM PT. Odd-hour catch-up starts stay FULL; `PANINI_RUN_MODE` override unchanged. Server decides; no laptop change. Expect ~1,000 more editions priced/day (~14%), full rotation ~7 d vs ~8; discovery/pack pages every 8 h not 4. ⚠ The daily freshness check still expects 06:00 PT to be FULL — re-tune it after a day of real runs. **Revert:** revert the code commit by message, or restore `return ptHour(at) % 4 === 0 ? "walk" : "full"`.
+
 ### 2026-11-28 · 11:33 AM PT — 🧰 FIX (red main) — roster-sync migration's timeout-blind marker moved where the guard reads it
 - **What:** `main` was red since `7035aab237` (11:19 AM PT): `new-plpgsql-recording-handlers-catch-query-canceled` flagged `nba_espn_roster_sync`. Its author's `when-others-timeout-blind: intentional` marker sat above the per-team handler, but the guard reads it within 8 lines above the `CREATE OR REPLACE` line. Added the marker (with the author's reason) above the declaration in `20261128191759_…_nba_espn_roster_sync.sql` — a comment outside the function body, so no database change; parity matches by name. The guard's failure message now says where the marker must go.
 - **Revert:** revert this commit (migration comment + test message only).
