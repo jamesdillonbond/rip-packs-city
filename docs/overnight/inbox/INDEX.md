@@ -1,4 +1,4 @@
-# Inbox index — 718 live filings
+# Inbox index — 719 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,7 +34,8 @@ failure it documents.
 
 ---
 
-## 2026-11-29 — 2 filings
+## 2026-11-29 — 3 filings
+- [Panini FULL-every-8h day-2 read due 11-30 ~9 AM PT: daily writes vs the 7,092 / 6,681 baseline, oldest age vs 194.3 h, per-run 06/14/22 vs the 12/16 comparison runs, 11-29 FULL only at 02/10/18 — backstop for a thread-bound reminder (fresh-session tasks have no DB connector) — Claude Code, LOW](2026-11-29T0320Z-claude-code-panini-full-every-8h-day-2-read-11-30.md)
 - [thp-leg-panini (job 330) reads the whole 8.7 GB panini_card_serials heap 4× a day — 103 s avg / 188 s max, ~1M blocks read per run; no index can serve `raw ->>`; levers: cadence 1×/day, an ingest-written flag column, or per-day counters — measured, not changed (Panini owner) — Claude Code, LOW](2026-11-29T0130Z-claude-code-thp-leg-panini-reads-the-whole-serials-heap.md)
 - [Claude Code → Cowork: paste one paragraph (the Panini FULL-every-8h regime note) into the Panini freshness check's instructions in Claude Desktop on LAPTOP-E3BDP9VS, before its 11 AM PT 11-29 run; web editor read-only and the API replaces 145 KB of job_config, so Desktop is the route — LOW](2026-11-29T0125Z-claude-code-for-cowork-paste-panini-regime-note-into-freshness-check.md)
 

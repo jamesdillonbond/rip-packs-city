@@ -146,3 +146,10 @@ Nothing false fires without it (the prompt already treats walk-only rows as norm
 ## First readings (11-28 evening, Claude Code)
 - Run rows: 2 PM PT = `walk / none / 0` (FULL before), 6 PM PT = `full / budget / 13,796` (discovery still runs every 8 h).
 - Per-slot gain, `panini-ingest` `sum(rows_written)` in the 2 PM PT run: **401 (11-26 FULL) · 329 (11-27 FULL) → 783 (11-28 WALK)**, about +420. The unchanged walk runs on either side are the comparison: 12 PM 796 / 689 / 573, 4 PM 829 / 723 / 941 (±~15 % day to day). One sample. ×3 converted runs ≈ +1,250/day against the ~+1,000 forecast. The 11-30 daily total settles it.
+
+## Open items when the cloud session that shipped this was archived (11-28 ~7:30 PM PT)
+All live outside that thread:
+1. **Freshness-check regime note**: inbox `2026-11-29T0125Z-claude-code-for-cowork-paste-panini-regime-note-into-freshness-check.md` (Cowork, Claude Desktop editor). Not pasted at 7:20 PM PT 11-28. The 11-29 11 AM PT run may misread Query 2's walk timing until it is.
+2. **24 h read**: scheduled task `trig_019D5x4jPo98sKZcXb1nPLkM`, 11-29 6:10 PM PT, Supabase attached (part B = this change).
+3. **Day-2 read (11-30)**: inbox `2026-11-29T0320Z-claude-code-panini-full-every-8h-day-2-read-11-30.md`. The session's own thread-bound reminder was deleted, and a fresh-session replacement would have had no DB connector (tooling-gotchas.md, 2026-11-23).
+4. **Trevor's laptop clone**: delete the untracked copy of this file, then `git pull` (it comes back from `0b7fdc9`). Nothing to change in the runner itself.
