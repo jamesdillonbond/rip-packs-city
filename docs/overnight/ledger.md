@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 6:25 PM PT — 🚀 code + 📝 DOCS — BALLERZ catalog cards link to known Ballerz; MFL pricing re-backtested on Oct–Nov
+- Code: readBallerz attaches the NFT id RPC has recorded for each (set, template) — ids are not derivable (6 of 43 equal the template) — and the catalog card links only then; a failed id lookup drops links, never the catalog. 43 of 9,902 link today; the rest wait on pre-Dec-2025 mint history (Dune, 12-14). Tests: lib-flow-items-read + component-ItemViews. Revert: find the commit by message "BALLERZ catalog cards link to known Ballerz".
+- Docs (mfl.md): Oct 1 → Nov 28 walk-forward on full history — 10,824 sales priced; point ±25 % 22.9 % (fails), p25–p75 53.4 %, p10–p90 76.5 %, Σ means 0.969. Finer grouping (exact position × age band) tested and rejected (43.7 % / 64.2 %). No code or DB change from it.
+
 ### 2026-11-28 · 8:05 PM PT — 🚀 code — pack-pull-source-rip-id backfill: heartbeat first, failed runs log NULL counts (E5 21 → 20)
 - `app/api/cron/backfill-pack-pull-source-rip-id` (cron-job.org, every 30 min; max 35.5 s of a 300 s wall) now writes `pack-pull-source-rip-id-backfill-heartbeat` before the work, logs `rows_*` NULL (not 0) when the backfill RPC fails, and reads the error its terminal `log_pipeline_run` returns. The deep test that pinned "every count defaults to 0" is INVERTED; new arms (marker order, empty-success control) fail without the fix. Heartbeat ratchet budget 21 → 20; register E5 updated. Revert: `git revert` the commit titled "pack-pull-source backfill: heartbeat first; a failed run logs NULL counts".
 
