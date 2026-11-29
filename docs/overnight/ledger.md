@@ -13,6 +13,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 8:08 PM PT — 🚀 code — /nba-top-shot/fast-break reachable signed out (it renders its own sign-in card)
+- Signed-out link crawl (186 route shapes from sitemap 0's 6,011 links, served HTML) found ONE remaining bounce: the public `/nba-top-shot/play` hub's Fast Break card → `/nba-top-shot/fast-break` → 307 `/login`. The page was built for anon (no user → slate header + `SignInCard`; the pinned-wallet read and sync receiver run only `if (user)`), so the gate only hid that card. `proxy.ts` admits the EXACT path, GET/HEAD; other collections' `/fast-break` shells (linked from nowhere) stay gated — pinned. ⚠ Fast Break is another session's active area: proxy-only change, no page code touched. Revert: `git revert` the commit titled "proxy: /nba-top-shot/fast-break is anon-reachable".
+
 ### 2026-11-28 · 8:35 PM PT — 🚀 code + 🗄️ DB — MFL Clubs priced by division (typical price only at ≥ 20 sales)
 - DB: `audit_20261128_mfl_club_ladder` applied 7:55 PM PT — new `get_mfl_club_ladder(p_days)` (per-division sales ≥ $1: median, p25/p75, mean); anon EXECUTE granted, verified. Revert: `drop function public.get_mfl_club_ladder(integer);`.
 - Backtest (Aug 1 → Nov 28, walk-forward, sales ≥ $1): accuracy follows the comparable count — ≥ 20 sales → median within ±25 % ~90 % (978 sales); 3–19 → 46–64 %. Rule (`clubValueFor`): ≥ 20 → typical price; 3–19 → middle half only; < 3 → none.
