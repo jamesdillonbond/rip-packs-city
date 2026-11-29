@@ -144,6 +144,10 @@ describe("/api/admin/cron/detect-league-drift — deferred body", () => {
     const p = logParams()
     expect(p.p_ok).toBe(false)
     expect(p.p_error).toBe("drift rpc down")
+    // 2026-11-28: a failed detect measured nothing — NULL counts, never a fabricated 0.
+    expect(p.p_rows_found).toBeNull()
+    expect(p.p_rows_written).toBeNull()
+    expect(p.p_rows_skipped).toBeNull()
     expect(fetchCalls().length).toBe(0)
   })
 
@@ -153,6 +157,7 @@ describe("/api/admin/cron/detect-league-drift — deferred body", () => {
     const p = logParams()
     expect(p.p_ok).toBe(false)
     expect(p.p_error).toContain("detect exploded")
+    expect(p.p_rows_written).toBeNull()
   })
 
   it("log_pipeline_run throwing is swallowed — callback never rejects", async () => {

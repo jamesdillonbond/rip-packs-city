@@ -158,7 +158,10 @@ describe("/api/cron/backfill-pack-rip-metadata — deferred body", () => {
     const p = logParams()
     expect(p.p_ok).toBe(false)
     expect(p.p_error).toBe("backfill timeout")
-    expect(p.p_rows_found).toBe(0)
+    // INVERTED 2026-11-28: a failed run measured nothing, so its counts are NULL (was toBe(0)).
+    expect(p.p_rows_found).toBeNull()
+    expect(p.p_rows_written).toBeNull()
+    expect(p.p_rows_skipped).toBeNull()
   })
 
   it("the backfill RPC THROWING is caught and STILL logged (the 2026-06-11 dark-window regression)", async () => {

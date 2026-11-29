@@ -92,9 +92,11 @@ async function run(request: NextRequest) {
       const { error: logError } = await supabaseAdmin.rpc("log_pipeline_run", {
         p_pipeline: PIPELINE_NAME,
         p_started_at: startedAt,
-        p_rows_found: Number(data?.processed ?? 0),
-        p_rows_written: Number(data?.value_resolved ?? 0),
-        p_rows_skipped: 0,
+        // A FAILED run measured nothing: NULL, never 0 (2026-11-28 sweep of the
+        // `Number(data?.x ?? 0)` shape — a failed run read as "processed 0, wrote 0").
+        p_rows_found: ok ? Number(data?.processed ?? 0) : null,
+        p_rows_written: ok ? Number(data?.value_resolved ?? 0) : null,
+        p_rows_skipped: ok ? 0 : null,
         p_ok: ok,
         p_error: errMsg,
         p_extra: {

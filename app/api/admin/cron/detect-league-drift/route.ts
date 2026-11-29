@@ -182,9 +182,11 @@ export async function GET(req: NextRequest) {
       const { error: logError } = await (supabaseAdmin as any).rpc("log_pipeline_run", {
         p_pipeline: PIPELINE_NAME,
         p_started_at: startedAtIso,
-        p_rows_found: inserted + skipped,
-        p_rows_written: inserted,
-        p_rows_skipped: skipped,
+        // A FAILED detect measured nothing: NULL, never 0 (2026-11-28 sweep of the
+        // `Number(result?.x ?? 0)` shape — a failed run read as "found 0, wrote 0").
+        p_rows_found: ok ? inserted + skipped : null,
+        p_rows_written: ok ? inserted : null,
+        p_rows_skipped: ok ? skipped : null,
         p_ok: ok,
         p_error: errMsg,
         p_collection_slug: null,
