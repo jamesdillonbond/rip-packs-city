@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 12:15 PM PT — 🚀 SHIP + 🗄 DATA — Fast Break: a partly-read finished night is never stored or scored; 4 one-player rows repaired
+- The 11:24 AM PT scheduled sync kept ONE player on 4 of 6 finished nights (stats read as "—" placeholders; reader fix 7989005 by that session). Now the sync route drops a result with fewer than 5 counted players (`resultsIncomplete`), so a short read can't overwrite a complete row, and `scoreUserNight` marks fewer than 5 as `incomplete` (no projection; the page says the night was only partly read).
+- DATA: Pro 11-28 restored from Trevor's screenshot (6 players, 3PM 11 / 3PA 35). Deleted the 3 one-player rows the 3:23 PM sync will re-read: Classic 11-25 (won, 974th, Assists 29 / Rebounds 55), Classic 11-27 (lost, 664th, 3PM 9 / 3PA 41), Pro 11-25 (won, 120th, FGM 57 / FGA 112).
+- Revert: `git revert` the commit "Fast Break: a partly-read finished night is never stored or scored" (no schema change).
+
 ### 2026-11-29 · 12:10 PM PT — 🗄️ DB — MFL fresh-pull comparables: get_mfl_comp_ladder_fresh + mfl_fresh_players + GIN on deliveries
 - New read functions (SECURITY INVOKER, anon-readable like get_mfl_comp_ladder) and a GIN index on mfl_player_deliveries.player_ids. Walk-forward backtest (Oct 1 → Nov 28, 11,339 sales) in the migration header: fresh pulls Σ sold÷mean 2.00 → 1.05 with fresh-only comparables; others 0.86 → 1.03 with the non-fresh mean. Nothing reads them yet (app wiring next).
 - Revert: drop function public.get_mfl_comp_ladder_fresh(integer, integer); drop function public.mfl_fresh_players(bigint[], integer); drop index public.mfl_player_deliveries_player_ids_gin;
