@@ -183,7 +183,7 @@ describe("POST /api/fast-break/tonight", () => {
     state.tables.nba_player_projections = { list: { data: s.proj, error: null } }
     state.rpc.get_fb_eligible_players_v3 = { data: s.eligible, error: null }
     state.tables.fast_break_saved_lineup = { list: { data: [
-      { player_name: "Player 0", nba_player_id: s.eligible[0].nba_player_id, on_bench: false, locked: false }, // synced before tip-off
+      { player_name: "Player 0", nba_player_id: s.eligible[0].nba_player_id, on_bench: false, locked: false, captured_at: new Date(Date.now() - 7200_000).toISOString() }, // synced before tip-off
       { player_name: "Player 5", nba_player_id: s.eligible[5].nba_player_id, on_bench: true, locked: false },
     ], error: null } }
     const body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
@@ -198,6 +198,30 @@ describe("POST /api/fast-break/tonight", () => {
     expect(body.lockedInLineup).toBe(2)
     // His 9 projected threes count toward the 18.
     expect(body.lineup.targets[0].projected).toBeGreaterThan(9)
+  })
+
+  it("trusts Top Shot's open slot when it was read AFTER tip-off (a ruled-out player can still be swapped)", async () => {
+    const s = slate(8)
+    s.proj = s.proj.map((p, i) => (i < 2 ? { ...p, game_id: "g2", proj_threes: 9 } : p))
+    state.tables.fast_break_runs = { single: { data: RUN, error: null } }
+    state.tables.fast_break_nights = { single: { data: { objective: "Combine for 18 3-Pointers Made", targets: { fg3m: 18 } }, error: null } }
+    state.tables.nba_games = { list: { data: [
+      { id: "g1", home_team_abbr: "POR", away_team_abbr: "LAL", status: "scheduled", tipoff_at: new Date(Date.now() + 3600_000).toISOString() },
+      { id: "g2", home_team_abbr: "BOS", away_team_abbr: "NYK", status: "live", tipoff_at: new Date(Date.now() - 3600_000).toISOString() },
+    ], error: null } }
+    state.tables.nba_player_projections = { list: { data: s.proj, error: null } }
+    state.rpc.get_fb_eligible_players_v3 = { data: s.eligible, error: null }
+    const after = new Date(Date.now() - 60_000).toISOString() // read 59 min after g2 tipped
+    state.tables.fast_break_saved_lineup = { list: { data: [
+      // Top Shot still showed "Remove Player 0 from Slot 1" after his game started → open (ruled out).
+      { player_name: "Player 0", nba_player_id: s.eligible[0].nba_player_id, on_bench: false, locked: false, captured_at: after },
+      { player_name: "Player 1", nba_player_id: s.eligible[1].nba_player_id, on_bench: false, locked: true, captured_at: after },
+    ], error: null } }
+    const body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    const ids = body.lineup.players.map((p: any) => p.nbaPlayerId)
+    expect(ids).not.toContain(s.eligible[0].nba_player_id) // not forced in: his slot is open
+    expect(ids).toContain(s.eligible[1].nba_player_id) // Top Shot said locked → kept
+    expect(body.lockedInLineup).toBe(1)
   })
 
   it("names a failed saved-lineup read instead of treating it as no lineup", async () => {

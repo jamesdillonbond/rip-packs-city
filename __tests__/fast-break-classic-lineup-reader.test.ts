@@ -40,4 +40,27 @@ describe("Classic reader — saved lineup", () => {
       { name: "Shai Gilgeous-Alexander", slot: null, bench: true, locked: true },
     ])
   })
+
+  it("expands a collapsed lineup panel before reading it, and omits an unread lineup", async () => {
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent?.trim() ?? "" },
+    })
+    // 11-28 5:51 PM PT live: the panel is collapsed; its slots render only after "Expand lineup".
+    document.body.innerHTML = `<main><button>Today</button><button aria-label="Expand lineup">^</button><div id="slots"></div></main>`
+    document.querySelector('[aria-label="Expand lineup"]')!.addEventListener("click", () => {
+      document.getElementById("slots")!.innerHTML = `<svg aria-label="Trae Young locked in - game started"></svg><svg aria-label="Shai Gilgeous-Alexander locked on the bench"></svg>`
+    })
+    vi.useFakeTimers({ now: new Date("2026-11-28T23:00:00Z") })
+    let run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+    await vi.runAllTimersAsync()
+    let out = JSON.parse(await run)
+    expect(out.lineup.map((l: { name: string }) => l.name)).toEqual(["Trae Young", "Shai Gilgeous-Alexander"])
+
+    document.body.innerHTML = `<main><button>Today</button></main>`
+    run = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+    await vi.runAllTimersAsync()
+    out = JSON.parse(await run)
+    expect("lineup" in out).toBe(false)
+  })
 })

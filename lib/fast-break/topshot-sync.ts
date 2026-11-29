@@ -141,6 +141,7 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
     // Once that legend's game starts, the Remove button is GONE and the slot carries
     // "<name> locked in - game started" instead (seen 11-28 5:01 PM PT) — read both, or a
     // started lineup legend silently drops out of the lineup.
+    const expand0 = document.querySelector('button[aria-label="Expand lineup"]'); if (expand0) { expand0.click(); await sleep(1200); }
     for (const btn of document.querySelectorAll('button[aria-label^="Remove "], [aria-label$=" locked in - game started"]')) {
       const label = btn.getAttribute("aria-label") || "";
       const lm = label.match(/^Remove (.+) from Slot \d+$/) || label.match(/^(.+) locked in - game started$/); if (!lm) continue;
@@ -210,6 +211,9 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
   // The collector's SAVED lineup for tonight (2026-11-28): an open slot carries "Remove <name> from
   // Slot N"; once his game starts it becomes "<name> locked in - game started"; once the slate tips
   // the bench reads "<name> locked on the bench". RPC keeps what is locked and fills the rest.
+  // At narrower windows the panel is collapsed behind "Expand lineup" and its slots are NOT in the
+  // DOM — the first live run (11-28 5:51 PM PT) read an empty lineup that way. Expand it first.
+  const expand = document.querySelector('button[aria-label="Expand lineup"]'); if (expand) { expand.click(); await sleep(1200); }
   const lineup = []; const inLineup = new Set();
   for (const el of document.querySelectorAll("[aria-label]")) {
     const l = el.getAttribute("aria-label") || ""; let m;
@@ -231,7 +235,8 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
       if (c && c.endsWith("-" + nextDate)) { await sleep(1500); await scrollAll(); next_night = { date: nextDate, players: readCards() }; }
     }
   }
-  const payload = JSON.stringify({ contest_id: runPrefix, today, nights, players, next_night, lineup });
+  // No slot read = UNKNOWN, not "nothing saved": omit it so a stored lineup is not wiped.
+  const payload = JSON.stringify({ contest_id: runPrefix, today, nights, players, next_night, lineup: lineup.length ? lineup : undefined });
   const mode = runPrefix.indexOf("-pro-") > 0 ? "pro" : "classic";
   location.href = RPC + "?mode=" + mode + "#topshot-sync=" + encodeURIComponent(payload);
   return payload;

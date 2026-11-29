@@ -258,7 +258,7 @@ export async function POST(req: NextRequest) {
     {
       const { data: sl, error: slErr } = await supabase
         .from("fast_break_saved_lineup")
-        .select("player_name, nba_player_id, on_bench, locked")
+        .select("player_name, nba_player_id, on_bench, locked, captured_at")
         .eq("user_id", user.id)
         .eq("run_id", runId)
         .eq("game_date", gameDate)
@@ -267,11 +267,21 @@ export async function POST(req: NextRequest) {
         savedLineupFailed = true
       } else {
         const eligById = new Map((allEligible as any[]).map(e => [e.nba_player_id as string, e]))
-        for (const r of (sl ?? []) as Array<{ player_name: string; nba_player_id: string | null; on_bench: boolean; locked: boolean }>) {
+        // Top Shot's own label wins once it was read AFTER the tip-off it would reflect: a ruled-out
+        // player who did not play can still be swapped after his game starts, and Top Shot keeps his
+        // Remove button (Josh Giddey, 11-28 5:56 PM PT). A capture from BEFORE tip-off cannot know,
+        // so then the started game decides. An unknown tip-off time counts as before (locked).
+        const tipoffMs = new Map((games ?? []).map(g => [g.id as string, g.tipoff_at ? Date.parse(g.tipoff_at as string) : NaN]))
+        const firstStartedTip = Math.min(...[...startedGameIds].map(id => tipoffMs.get(id) ?? NaN).filter(Number.isFinite))
+        const readAfter = (capturedAt: string | null, tip: number | undefined) =>
+          capturedAt != null && tip != null && Number.isFinite(tip) && Date.parse(capturedAt) >= tip
+        for (const r of (sl ?? []) as Array<{ player_name: string; nba_player_id: string | null; on_bench: boolean; locked: boolean; captured_at: string | null }>) {
           if (!r.nba_player_id) continue
           const proj = projByPlayer.get(r.nba_player_id)
           const gameStarted = proj ? startedGameIds.has(proj.game_id) : false
-          const isLocked = r.on_bench ? r.locked || startedGameIds.size > 0 : r.locked || gameStarted
+          const isLocked = r.on_bench
+            ? r.locked || (startedGameIds.size > 0 && !readAfter(r.captured_at, firstStartedTip))
+            : r.locked || (gameStarted && !readAfter(r.captured_at, proj ? tipoffMs.get(proj.game_id) : undefined))
           if (!isLocked) continue
           const e = eligById.get(r.nba_player_id) ?? { nba_player_id: r.nba_player_id, full_name: r.player_name, current_team_abbr: "", remaining_uses: null }
           if (!proj) lockedWithoutProjection++
