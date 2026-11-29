@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 6:44 PM PT — 📏 VERIFIED — Panini 6 PM slot ran FULL under the 8-hour rule
+- **What:** `panini-ingest-enum` rows: 2 PM `walk/none/0`, 4 PM `walk/none/0`, 6 PM `full/budget/13,796` (row 6:42 PM PT). Both halves of the FULL-every-8h rule (`f316c2d97`) hold on production. Day-2 throughput stays with `trig_019D5x4jPo98sKZcXb1nPLkM` (11-29 6:10 PM PT). focus.md updated.
+- **Revert:** none (read only; docs line).
+
 ### 2026-11-28 · 6:55 PM PT — 🚀 code — Concierge answers MFL / BALLERZ (get_item_collection) and refuses them on every edition tool
 - Before: the concierge listed only publishedCollections() (edition grain), so it would say RPC does not cover MFL; on an MFL page it was told MFL is the default scope while no tool could read it, and edition tools defaulted to the page collection (substitution / false-empty).
 - Now: new tool get_item_collection (lib/concierge/item-collection-tool.ts) — 30-day sales by type, MFL comparable Players as a RANGE only, a Flow wallet's holdings + MFL squad estimate; Ballerz / Clubs / Packs never priced; failed reads are 'unavailable'. Guard itemGrainRefusal runs first in executeTool: any tool outside a 7-tool collection-free set refuses an MFL / BALLERZ subject (named or page default; a new tool is refused by default). Prompt gains a registry-built item-grain paragraph (deploy-constant, inside the cache breakpoint; ship-guard allowlist updated). Tests: concierge-item-collection-tool (15). Revert: find the commit by message "Concierge answers MFL / BALLERZ".
