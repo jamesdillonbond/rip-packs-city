@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 9:35 AM PT — 🚀 code — big-sale image draws All Day's "ALL DAY Debut" badge
+- Trevor (screenshot of the Bucs What a Drive #/29 page): "it needs to include the badge." The badge API returns "ALL DAY Debut"; `x-image.mjs`'s icon map keyed "All Day Debut", so the lookup missed and the badge was left off with a warning. Lookup is now case-blind (`AD_BADGE_ICON_CI`); re-rendered: 1 badge icon, no warnings.
+- Revert: `git revert` the commit "big-sale image: All Day badge lookup is case-blind" (script only).
+
 ### 2026-11-29 · 9:44 AM PT — 🗄️ DB — MFL pack returns merge re-released pack types (Limited Pack 52 + 98 = one row)
 - refresh_mfl_pack_returns() now reports templates sharing (name, slots) under the lowest id, pooling openings and MFL price. Migration `audit_20261129_mfl_pack_returns_merge_rereleases` (applied with Trevor's Go). anon-exec unchanged (verified false).
 - Revert: re-apply the function block of 20261129171500_audit_20261129_mfl_pack_returns.sql.
