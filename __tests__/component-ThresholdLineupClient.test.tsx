@@ -127,6 +127,15 @@ describe("ThresholdLineupClient", () => {
     expect(screen.getByText(/No pre-tip projection saved for Somebody Else/)).toBeTruthy()
   })
 
+  it("says a partly-read night's RPC number is left out, instead of showing a one-player projection", () => {
+    warm = { data: { ...okData, yourNightsFailed: false, yourNights: [
+      { date: "2026-11-27", status: "lost", rank: 664, targets: [{ stat: "fg3m", label: "3-Pointers Made", target: 18, actual: 9, projected: null }], probability: null, counted: ["Luka Dončić"], subIn: null, missingProjection: [], incomplete: true },
+    ] }, loading: false, error: null }
+    render(<ThresholdLineupClient {...props} />)
+    expect(screen.getByText(/Only part of this night's lineup was read from Top Shot/)).toBeTruthy()
+    expect(screen.queryByText(/RPC gave these five/)).toBeNull()
+  })
+
   it("tells the collector the run has ended", () => {
     warm = { data: { ...okData, dataStatus: "run_ended", lineup: null, objective: null }, loading: false, error: null }
     render(<ThresholdLineupClient {...props} />)

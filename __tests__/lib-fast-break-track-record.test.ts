@@ -107,4 +107,13 @@ describe("scoreUserNight (the collector's own finished night, 2026-11-29)", () =
     expect(n.missingProjection).toEqual(["Alperen Şengün"])
     expect(n.counted).not.toContain("Bench Guy")
   })
+
+  it("never scores a partial read as the lineup (11-29 11:24 AM PT: one player kept on two-stat nights)", () => {
+    const one = { ...result, players: [result.players[0]] }
+    const n = scoreUserNight(one, { ast: 32 }, snaps as any)
+    expect(n.incomplete).toBe(true)
+    expect(n.probability).toBeNull()
+    expect(n.targets[0].projected).toBeNull()
+    expect(n.targets[0].actual).toBe(31)
+  })
 })

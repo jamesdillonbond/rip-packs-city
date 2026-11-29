@@ -123,14 +123,19 @@ export async function POST(req: NextRequest) {
   // Finished nights' results (2026-11-29), their own write: a failure is reported, the sync stands.
   let resultsFailed = false
   let resultsWritten: number | null = null
-  if (parsed.data.results?.length) {
+  // A result whose counted lineup did not read in full (fewer than 5 non-bench players — the 11-29
+  // 11:24 AM PT sync kept ONE player on 4 of 6 nights) is not stored: it would overwrite a complete
+  // row and be scored as if one player were the lineup.
+  const completeResults = (parsed.data.results ?? []).filter(r => r.players.filter(p => !p.bench).length >= 5)
+  const resultsIncomplete = (parsed.data.results?.length ?? 0) - completeResults.length
+  if (completeResults.length) {
     const { data: rd, error: rsErr } = await (supabase as any).rpc("fast_break_ingest_user_results", {
-      p: { contest_id: parsed.data.contest_id, user_id: user.id, results: parsed.data.results },
+      p: { contest_id: parsed.data.contest_id, user_id: user.id, results: completeResults },
     })
     if (rsErr) {
       console.error("[fast-break-topshot-sync] user results:", rsErr.message)
       resultsFailed = true
     } else resultsWritten = Number((rd as { nights?: number } | null)?.nights ?? 0)
   }
-  return NextResponse.json({ ok: true, result: data, walletPinned: !!wallet, lineup, lineupFailed, requirementsFailed, resultsWritten, resultsFailed }, { headers: ROUTE_HEADERS })
+  return NextResponse.json({ ok: true, result: data, walletPinned: !!wallet, lineup, lineupFailed, requirementsFailed, resultsWritten, resultsFailed, resultsIncomplete }, { headers: ROUTE_HEADERS })
 }

@@ -147,6 +147,8 @@ export type ScoredUserNight = {
   subIn: { name: string; for: string } | null
   /** Players who counted but had no pre-tip snapshot (projection left out rather than guessed). */
   missingProjection: string[]
+  /** Fewer than five counted players were read: totals stand, RPC's number is left out. */
+  incomplete: boolean
 }
 
 const LABEL_TO_STAT = new Map(Object.entries(STAT_LABELS).map(([k, v]) => [v, k as StatKey]))
@@ -158,6 +160,8 @@ export function scoreUserNight(
 ): ScoredUserNight {
   const counted = r.players.filter(p => !p.bench)
   const missing = counted.filter(p => !p.nba_player_id || !snapshots.has(p.nba_player_id)).map(p => p.name)
+  // A partial read (e.g. one player of five) must not be scored as the lineup.
+  const incomplete = counted.length < 5
   const actualByStat = new Map<StatKey, number>()
   for (const [label, v] of Object.entries(r.totals)) {
     const k = LABEL_TO_STAT.get(label)
@@ -167,7 +171,7 @@ export function scoreUserNight(
   const keys = (Object.keys(targets) as StatKey[]).filter(k => Number(targets[k]) > 0)
   let probability: number | null = null
   let projected = new Map<StatKey, number>()
-  if (missing.length === 0 && counted.length > 0) {
+  if (missing.length === 0 && !incomplete) {
     const players = counted.map(p => ({ nbaPlayerId: p.nba_player_id as string, proj: snapshots.get(p.nba_player_id as string) ?? {} })) as never
     const o = lineupOutlook(players, null, targets)
     probability = o.probability
@@ -185,5 +189,6 @@ export function scoreUserNight(
     counted: counted.map(p => p.name),
     subIn: sub ? { name: sub.name, for: sub.sub_for as string } : null,
     missingProjection: missing,
+    incomplete,
   }
 }

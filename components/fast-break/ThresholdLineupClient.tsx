@@ -78,6 +78,7 @@ type YourNight = {
   counted: string[]
   subIn: { name: string; for: string } | null
   missingProjection: string[]
+  incomplete?: boolean
 }
 
 function ordinal(n: number): string {
@@ -108,7 +109,11 @@ function YourNights({ nights, failed }: { nights?: YourNight[]; failed?: boolean
             {n.subIn && (
               <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-muted)" }}>{n.subIn.name} came in for {n.subIn.for}.</div>
             )}
-            {n.missingProjection.length > 0 && (
+            {n.incomplete ? (
+              <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-muted)" }}>
+                Only part of this night&apos;s lineup was read from Top Shot, so RPC&apos;s number is left out — the next sync re-reads it.
+              </div>
+            ) : n.missingProjection.length > 0 && (
               <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-muted)" }}>
                 No pre-tip projection saved for {n.missingProjection.join(", ")}, so RPC&apos;s number for this night is left out.
               </div>

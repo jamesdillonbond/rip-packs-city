@@ -220,7 +220,8 @@ describe("POST /api/fast-break/topshot-sync", () => {
 
   it("writes finished nights' results as their own call and reports a failure without failing the sync", async () => {
     const results = [{ date: "2026-11-28", status: "lost", rank: 580, points: 31, totals: { Assists: 31 },
-      players: [{ name: "Shai Gilgeous-Alexander", bench: false, stats: { value: 8 }, sub_for: "Josh Giddey", not_needed: false }] }]
+      players: [{ name: "Shai Gilgeous-Alexander", bench: false, stats: { value: 8 }, sub_for: "Josh Giddey", not_needed: false },
+        ...["Trae Young", "Andrew Nembhard", "Alperen Şengün", "Fred VanVleet"].map(name => ({ name, bench: false, stats: { value: 5 }, sub_for: null, not_needed: false }))] }]
     calls.rpc = []
     let res = await POST(req({ ...PAYLOAD, results }))
     let body = await res.json()
@@ -236,6 +237,21 @@ describe("POST /api/fast-break/topshot-sync", () => {
     expect(body.ok).toBe(true)
     expect(body.resultsFailed).toBe(true)
     rpcResultFn = null
+  })
+
+  it("does not store a finished night whose counted lineup read short — it would overwrite a complete row", async () => {
+    const five = ["A A", "B B", "C C", "D D", "E E"].map(name => ({ name, bench: false, stats: { value: 5 }, sub_for: null, not_needed: false }))
+    const full = { date: "2026-11-27", status: "lost", rank: 664, points: 50, totals: { Assists: 25 }, players: five }
+    const short = { date: "2026-11-28", status: "won", rank: 369, points: 46, totals: { "3-Pointers Made": 11 }, players: [five[0]] }
+    calls.rpc = []
+    const body = await (await POST(req({ ...PAYLOAD, results: [full, short] }))).json()
+    const call = calls.rpc.find(c => c.name === "fast_break_ingest_user_results")!
+    expect(call.args.p.results).toEqual([full])
+    expect(body.resultsIncomplete).toBe(1)
+    calls.rpc = []
+    const only = await (await POST(req({ ...PAYLOAD, results: [short] }))).json()
+    expect(calls.rpc.find(c => c.name === "fast_break_ingest_user_results")).toBeUndefined()
+    expect(only.resultsIncomplete).toBe(1)
   })
 })
 
