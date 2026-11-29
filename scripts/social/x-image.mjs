@@ -718,7 +718,7 @@ async function wedMain(out, outDir) {
 //   node scripts/social/x-image.mjs --slot big --out /tmp/xdraft                 # the day's first big sale
 //   ... --sale <sale_id>                    # a named sale (x-draft.mjs's breaking[].sale.sale_id)
 //   ... --headline "This season's first|Rookie Ultimate sale"   # two lines, the second in red
-//   ... --video                             # also an MP4 (Top Shot; needs ffmpeg) — muted on purpose:
+//   ... --video                             # also an MP4 (Top Shot, All Day; needs ffmpeg) — muted on purpose:
 //                                           # the moment's audio is NBA game sound
 const BIG_SALE_USD = 1000
 // Top Shot badge titles -> /api/badge-image names (TOPSHOT_SLUGS there). Autographed is left off on
@@ -874,6 +874,14 @@ async function bigSaleItem(warnings) {
     icons,
     serials: drawSerials,
     serialArt,
+    // The moment's own video: Top Shot per moment (nft id), All Day per edition (Trevor, 11-29: "we need
+    // the video for the all day moment on that big sale post"). Others have none.
+    video_url:
+      r.collection === "nba_top_shot" && /^[0-9]+$/.test(String(r.nft_id ?? ""))
+        ? `https://assets.nbatopshot.com/media/${r.nft_id}?type=video`
+        : r.collection === "nfl_all_day" && /^[0-9]+$/.test(String(r.external_id ?? ""))
+          ? `https://media.nflallday.com/editions/${r.external_id}/media/video`
+          : null,
   }
 }
 
@@ -976,10 +984,10 @@ async function bigMain(out, outDir) {
     out.images.push(still)
     if (wantVideo) {
       const { spawnSync } = await import("node:child_process")
-      if (it.collection !== "nba_top_shot") out.warnings.push("--video: only Top Shot moments have a video — still image only")
+      if (!it.video_url) out.warnings.push("--video: only Top Shot and All Day moments have a video — still image only")
       else if (spawnSync("ffmpeg", ["-version"]).status !== 0) out.warnings.push("--video: ffmpeg is not installed — still image only")
       else {
-        const vr = await fetch(`https://assets.nbatopshot.com/media/${it.nft_id}?type=video`, { signal: AbortSignal.timeout(60_000) }).catch(() => null)
+        const vr = await fetch(it.video_url, { signal: AbortSignal.timeout(120_000) }).catch(() => null)
         if (!vr?.ok || !String(vr.headers.get("content-type")).startsWith("video/")) out.warnings.push("--video: the moment video could not be fetched — still image only")
         else {
           const src = join(outDir, "rpc-big-src.mp4")
