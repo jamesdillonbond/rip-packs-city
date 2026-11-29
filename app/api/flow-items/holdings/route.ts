@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { apiErrorResponse } from "@/lib/api-error"
 import { normalizeFlowAddress } from "@/lib/address"
 import { readHoldings } from "@/lib/flow-items/holdings"
-import { clubValueFor, compValueFor, positionGroup, readClubLadder, readCompLadder, type ClubValue, type CompValue } from "@/lib/flow-items/read"
+import { clubValueFor, compValueForPlayer, positionGroup, readClubLadder, readFreshPlayers, readPlayerComps, type ClubValue, type CompValue } from "@/lib/flow-items/read"
 
 // GET /api/flow-items/holdings?collection=mfl|ballerz&wallet=0x…
 //
@@ -39,15 +39,19 @@ export async function GET(req: NextRequest) {
   let ladderError: string | null = null
   const values: Record<string, CompValue | null> = {}
   if (collection === "mfl") {
-    const ladder = await readCompLadder(30)
-    if (ladder.ok) {
+    // Fresh pulls (delivered from a Pack within FRESH_DAYS) have their own comparables — they sell
+    // 2–4× other Players at the same rating + position (2026-11-29). Both reads must succeed: a
+    // failed freshness read would price fresh pulls as old Players, so it fails the value instead.
+    const playerIds = holdings.items.filter((it) => it.kind === "player").map((it) => Number(it.nft_id))
+    const [ladder, freshIds] = await Promise.all([readPlayerComps(30), readFreshPlayers(playerIds)])
+    if (ladder.ok && freshIds.ok) {
       let value = 0
       let n = 0
       let players = 0
       for (const it of holdings.items) {
         if (it.kind !== "player") continue
         players++
-        const v = it.read ? compValueFor(ladder.value, it.overall, positionGroup(it.positions)) : null
+        const v = it.read ? compValueForPlayer(ladder.value, it.overall, positionGroup(it.positions), freshIds.value.has(Number(it.nft_id))) : null
         values[it.nft_id] = v
         if (v) {
           value += v.mean_usd

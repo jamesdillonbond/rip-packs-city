@@ -161,6 +161,8 @@ export interface CompValue {
   mean_usd: number
   sales: number
   basis: "rating_and_position" | "rating"
+  /** Set by compValueForPlayer: true = priced from recently PULLED Players only (see FRESH_DAYS). */
+  fresh?: boolean
 }
 
 /**
@@ -185,6 +187,102 @@ export function compValueFor(ladder: CompRow[], overall: number | null, group: s
   if (total < COMP_MIN_SALES) return null
   const biggest = [...same].sort((a, b) => b.sales - a.sales)[0]
   return pick(biggest, total, "rating")
+}
+
+// ── Fresh pulls (2026-11-29, 20261129203000) ─────────────────────────────────────────────────
+/**
+ * A Player delivered from a Pack within this many days is a FRESH pull. Fresh pulls sold for a
+ * median 2.0–3.7× other Players at the same rating + position (30 days to 2026-11-29), so they
+ * get their own comparables. Walk-forward backtest (Oct 1 → Nov 28, 11,339 sales):
+ *   fresh, all-sales comparables   → p10–p90 67.7 %, Σ sold ÷ Σ mean 2.00
+ *   fresh, fresh-only comparables  → p10–p90 73.3 %, Σ 1.05
+ *   other, all-sales comparables   → p10–p90 86.2 %, Σ 0.86
+ *   other, non-fresh comparables   → p10–p90 80.1 %, Σ 1.03
+ * Hence compValueForPlayer: fresh → fresh range + mean; other → all-sales RANGE + non-fresh MEAN.
+ */
+export const FRESH_DAYS = 90
+
+export interface PlayerComps {
+  all: CompRow[]
+  fresh: CompRow[]
+  nonFresh: CompRow[]
+}
+
+/** Both ladders, or ok:false if EITHER failed — a half-read would price fresh pulls as old ones. */
+export async function readPlayerComps(days = 30): Promise<Read<PlayerComps>> {
+  const [all, split] = await Promise.all([readCompLadder(days), readSplitCompLadder(days)])
+  if (!all.ok) return all
+  if (!split.ok) return split
+  return {
+    ok: true,
+    value: {
+      all: all.value,
+      fresh: split.value.filter((r) => r.fresh).map(({ fresh: _f, ...r }) => r),
+      nonFresh: split.value.filter((r) => !r.fresh).map(({ fresh: _f, ...r }) => r),
+    },
+  }
+}
+
+async function readSplitCompLadder(days: number): Promise<Read<Array<CompRow & { fresh: boolean }>>> {
+  try {
+    const { data, error } = await boundedRead(
+      db.rpc("get_mfl_comp_ladder_fresh", { p_days: days, p_fresh_days: FRESH_DAYS }),
+      "flow-items/comp-ladder-fresh",
+    )
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    return {
+      ok: true,
+      value: (data as Array<Record<string, unknown>>).map((r) => ({
+        overall: Number(r.overall),
+        position_group: (r.position_group as string | null) ?? null,
+        fresh: r.fresh === true,
+        sales: Number(r.sales),
+        median_usd: Number(r.median_usd),
+        p25_usd: Number(r.p25_usd),
+        p75_usd: Number(r.p75_usd),
+        last_sale_at: String(r.last_sale_at),
+        mean_usd: Number(r.mean_usd),
+        p10_usd: Number(r.p10_usd),
+        p90_usd: Number(r.p90_usd),
+      })),
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** Which of these Player ids are fresh pulls now. Chunked under the function's 2,000-id cap; any failed chunk fails the read. */
+export async function readFreshPlayers(ids: number[]): Promise<Read<Set<number>>> {
+  const out = new Set<number>()
+  try {
+    for (let i = 0; i < ids.length; i += 1000) {
+      const chunk = ids.slice(i, i + 1000)
+      const { data, error } = await boundedRead(
+        db.rpc("mfl_fresh_players", { p_ids: chunk, p_fresh_days: FRESH_DAYS }),
+        "flow-items/fresh-players",
+      )
+      if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+      for (const v of data as unknown[]) {
+        const n = Number(typeof v === "object" && v !== null ? Object.values(v)[0] : v)
+        if (Number.isFinite(n)) out.add(n)
+      }
+    }
+    return { ok: true, value: out }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** Pure: the comparable value for one Player, fresh-aware (see FRESH_DAYS for the backtest). */
+export function compValueForPlayer(comps: PlayerComps, overall: number | null, group: string | null, fresh: boolean): CompValue | null {
+  if (fresh) {
+    const v = compValueFor(comps.fresh, overall, group)
+    return v ? { ...v, fresh: true } : null
+  }
+  const range = compValueFor(comps.all, overall, group)
+  if (!range) return null
+  const mean = compValueFor(comps.nonFresh, overall, group)
+  return { ...range, mean_usd: mean ? mean.mean_usd : range.mean_usd, fresh: false }
 }
 
 /** Pure mirror of public.mfl_position_group. */

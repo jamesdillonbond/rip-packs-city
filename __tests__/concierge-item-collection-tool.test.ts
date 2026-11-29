@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { runItemCollectionTool, itemGrainRefusal, itemCollectionSlug, ITEM_GRAIN_SAFE_TOOLS, type ItemCollectionToolDeps } from "@/lib/concierge/item-collection-tool"
-import { clubValueFor, compValueFor, positionGroup, type CompRow } from "@/lib/flow-items/read"
+import { clubValueFor, compValueFor, compValueForPlayer, positionGroup, type CompRow } from "@/lib/flow-items/read"
 import { normalizeFlowAddress } from "@/lib/address"
 
 // The concierge's MFL / BALLERZ tool (2026-11-28). Pins: an MFL Player is valued only as a
@@ -14,7 +14,9 @@ const W = "0x6b0fc26d750b656a"
 
 const deps = (over: Partial<ItemCollectionToolDeps> = {}): ItemCollectionToolDeps => ({
   readItemOverview: async () => ({ ok: true, value: { days: 30, byKind: { player: { sales: 10, volume_usd: 100.123, buyers: 4, primary_sales: 0, primary_volume_usd: 0, last_sale_at: "2026-11-28T00:00:00Z" }, pack: { sales: 3, volume_usd: 90, buyers: 2, primary_sales: 2, primary_volume_usd: 60, last_sale_at: null } }, buyers: 5, lastSaleAt: "2026-11-28T00:00:00Z", firstSaleAt: null } }),
-  readCompLadder: async () => ({ ok: true, value: [row({}), row({ position_group: "FWD", sales: 1 })] }),
+  readPlayerComps: async () => ({ ok: true, value: { all: [row({}), row({ position_group: "FWD", sales: 1 })], fresh: [row({ sales: 4, p25_usd: 60, p75_usd: 90, p10_usd: 40, p90_usd: 140, mean_usd: 80 })], nonFresh: [row({ mean_usd: 33 })] } }),
+  readFreshPlayers: async () => ({ ok: true, value: new Set<number>() }),
+  compValueForPlayer,
   readHoldings: async () => ({
     wallet: W, counts: { player: 3, club: 1 }, capped: false, unread: 1,
     items: [
@@ -55,7 +57,7 @@ describe("get_item_collection", () => {
   })
 
   it("a failed comps read is unavailable, never a price from elsewhere", async () => {
-    const out = await runItemCollectionTool({ overall: 78 }, "mfl", deps({ readCompLadder: async () => ({ ok: false, error: "down" }) }))
+    const out = await runItemCollectionTool({ overall: 78 }, "mfl", deps({ readPlayerComps: async () => ({ ok: false, error: "down" }) }))
     expect((out.comparables as any).status).toBe("unavailable")
   })
 
@@ -81,9 +83,22 @@ describe("get_item_collection", () => {
     const w = out.wallet as any
     expect(w.status).toBe("ok")
     expect(w.counts).toEqual({ player: 3, club: 1 })
-    expect(w.squad_estimate).toMatchObject({ status: "ok", value_usd: 38, players_priced: 1, players_held: 3 })
+    // Non-fresh Player: priced at the NON-FRESH average (33), not the all-sales one (38).
+    expect(w.squad_estimate).toMatchObject({ status: "ok", value_usd: 33, players_priced: 1, players_held: 3 })
     expect(w.items_whose_traits_could_not_be_read).toBe(1)
     expect(w.binder).toBe(`https://rpc.test/mfl/collection?wallet=${W}`)
+  })
+
+  it("fresh pulls (2026-11-29): a rating answer carries the recently-pulled range; a fresh Player in a squad is summed at the fresh average; a failed freshness read gives counts and no value", async () => {
+    const r = await runItemCollectionTool({ overall: 78, position: "CB" }, "mfl", deps())
+    expect((r.comparables as any).recently_pulled).toMatchObject({ middle_half_usd: [60, 90], eight_in_ten_usd: [40, 140] })
+    expect(JSON.stringify(r.comparables)).not.toMatch(/median|mean|fmv|"value_usd"|"price_usd"/i)
+    const fresh = await runItemCollectionTool({ wallet: W }, "mfl", deps({ readFreshPlayers: async () => ({ ok: true, value: new Set([1]) }) }))
+    expect((fresh.wallet as any).squad_estimate).toMatchObject({ status: "ok", value_usd: 80, players_priced: 1 })
+    const bad = await runItemCollectionTool({ wallet: W }, "mfl", deps({ readFreshPlayers: async () => ({ ok: false, error: "down" }) }))
+    expect((bad.wallet as any).squad_estimate.status).toBe("unavailable")
+    expect((bad.wallet as any).squad_estimate.value_usd).toBeUndefined()
+    expect((bad.wallet as any).counts).toEqual({ player: 3, club: 1 })
   })
 
   it("a failed wallet read is unavailable — never 'holds nothing'", async () => {

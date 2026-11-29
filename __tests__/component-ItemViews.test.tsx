@@ -16,7 +16,9 @@ const reads = {
   clubs: vi.fn(),
   opening: vi.fn(),
   packReturns: vi.fn(),
+  fresh: vi.fn(),
   published: true,
+  freshRows: [] as unknown[],
 }
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
@@ -25,6 +27,11 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readItemOverview: (...a: unknown[]) => reads.overview(...a),
     readSales: (...a: unknown[]) => reads.sales(...a),
     readCompLadder: (...a: unknown[]) => reads.ladder(...a),
+    readPlayerComps: async (...a: unknown[]) => {
+      const r = await reads.ladder(...a)
+      return r?.ok ? { ok: true, value: { all: r.value, fresh: reads.freshRows, nonFresh: r.value } } : r
+    },
+    readFreshPlayers: (...a: unknown[]) => reads.fresh(...a),
     readItem: (...a: unknown[]) => reads.item(...a),
     readBallerz: (...a: unknown[]) => reads.ballerz(...a),
     readBallerzFacets: (...a: unknown[]) => reads.facets(...a),
@@ -58,6 +65,8 @@ beforeEach(() => {
   reads.opening.mockResolvedValue({ ok: true, value: null })
   reads.packReturns.mockResolvedValue({ ok: true, value: [] })
   reads.published = true
+  reads.freshRows = []
+  reads.fresh.mockResolvedValue({ ok: true, value: new Set<number>() })
   reads.facets.mockResolvedValue({ ok: true, value: { teams: [{ team: "Anaheim Yachts", n: 230 }], total: 10024 } })
 })
 
@@ -102,6 +111,21 @@ describe("ItemDetail", () => {
     const out = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
     expect(out).not.toContain("Similar Players sold for")
     expect(out).toContain("Fewer than 3 sales of Players rated 81")
+  })
+
+  it("a FRESH pull is priced from recently pulled Players and says so; a failed freshness read is unavailable, never an old-Player price", async () => {
+    reads.freshRows = [{ ...ladderRow, sales: 6, p25_usd: 70, p75_usd: 95, p10_usd: 55, p90_usd: 130, mean_usd: 88 }]
+    reads.fresh.mockResolvedValue({ ok: true, value: new Set([93952]) })
+    const out = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
+    expect(out).toContain("Recently pulled Players like this sold for")
+    expect(out).toContain("$70.00–$95.00")
+    expect(out).not.toContain("$25.00–$35.00")
+    expect(out).toContain("came out of a Pack in the last 90 days")
+    reads.fresh.mockResolvedValue({ ok: false, error: "down" })
+    const bad = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
+    expect(bad).toContain("comparable sales right now")
+    expect(bad).not.toContain("$25.00–$35.00")
+    expect(bad).not.toContain("$70.00–$95.00")
   })
 
   it("a failed comps read is reported, not rendered as no price", async () => {

@@ -79,7 +79,7 @@ import { readsCatalogDealsFromIndex, fetchIndexCatalogDeals } from "@/lib/concie
 import { safeApiError } from "@/lib/api-error";
 import { runMarketCapTool } from "@/lib/concierge/market-cap-tool";
 import { runItemCollectionTool, itemGrainRefusal } from "@/lib/concierge/item-collection-tool";
-import { readItemOverview as readFlowItemOverview, readCompLadder as readMflCompLadder, compValueFor as mflCompValueFor, positionGroup as mflPositionGroup, readClubLadder as readMflClubLadder, clubValueFor as mflClubValueFor } from "@/lib/flow-items/read";
+import { readItemOverview as readFlowItemOverview, readPlayerComps as readMflPlayerComps, readFreshPlayers as readMflFreshPlayers, compValueForPlayer as mflCompValueForPlayer, compValueFor as mflCompValueFor, positionGroup as mflPositionGroup, readClubLadder as readMflClubLadder, clubValueFor as mflClubValueFor } from "@/lib/flow-items/read";
 import { readHoldings as readFlowItemHoldings } from "@/lib/flow-items/holdings";
 import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID } from "@/lib/flow-items/registry";
 import { runPlayerGamesTool } from "@/lib/concierge/player-games-tool";
@@ -6768,7 +6768,9 @@ async function executeToolInner(
     try {
       const out = await runItemCollectionTool(toolInput ?? {}, ctx.collectionId ?? null, {
         readItemOverview: readFlowItemOverview,
-        readCompLadder: readMflCompLadder,
+        readPlayerComps: readMflPlayerComps,
+        readFreshPlayers: readMflFreshPlayers,
+        compValueForPlayer: mflCompValueForPlayer,
         readClubLadder: readMflClubLadder,
         clubValueFor: mflClubValueFor,
         readHoldings: readFlowItemHoldings,

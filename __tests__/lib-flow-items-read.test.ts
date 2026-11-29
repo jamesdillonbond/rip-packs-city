@@ -302,3 +302,35 @@ describe("readPackReturns (2026-11-29)", () => {
     expect(await readPackReturns()).toEqual({ ok: false, error: "down" })
   })
 })
+
+describe("fresh-pull comparables (2026-11-29)", () => {
+  const row = (o: Record<string, unknown>) => ({ overall: 70, position_group: "MID", sales: 5, median_usd: 10, p25_usd: 8, p75_usd: 12, last_sale_at: "t", mean_usd: 11, p10_usd: 6, p90_usd: 15, ...o })
+
+  it("compValueForPlayer: fresh → fresh range + mean; other → all-sales RANGE with the non-fresh MEAN; a fresh pull with too few fresh comps is unpriced, not priced as old", async () => {
+    const { compValueForPlayer } = await import("@/lib/flow-items/read")
+    const comps = {
+      all: [row({ p25_usd: 9, p75_usd: 20, mean_usd: 16 })],
+      fresh: [row({ p25_usd: 25, p75_usd: 40, mean_usd: 33 })],
+      nonFresh: [row({ p25_usd: 7, p75_usd: 11, mean_usd: 10 })],
+    }
+    expect(compValueForPlayer(comps, 70, "MID", true)).toMatchObject({ p25_usd: 25, p75_usd: 40, mean_usd: 33, fresh: true })
+    expect(compValueForPlayer(comps, 70, "MID", false)).toMatchObject({ p25_usd: 9, p75_usd: 20, mean_usd: 10, fresh: false })
+    expect(compValueForPlayer({ ...comps, fresh: [row({ sales: 2 })] }, 70, "MID", true)).toBeNull()
+  })
+
+  it("readPlayerComps fails if EITHER ladder fails (a half-read would price fresh pulls as old)", async () => {
+    const { readPlayerComps } = await import("@/lib/flow-items/read")
+    state.queue.push({ data: [], error: null }, { data: null, error: { message: "down" } })
+    expect(await readPlayerComps()).toMatchObject({ ok: false })
+  })
+
+  it("readFreshPlayers chunks under the 2,000-id cap and any failed chunk fails the read", async () => {
+    const { readFreshPlayers } = await import("@/lib/flow-items/read")
+    const ids = Array.from({ length: 2500 }, (_, i) => i + 1)
+    state.queue.push({ data: [5, 7], error: null }, { data: [], error: null }, { data: [2400], error: null })
+    const r = await readFreshPlayers(ids)
+    expect(r).toEqual({ ok: true, value: new Set([5, 7, 2400]) })
+    state.queue.push({ data: [5], error: null }, { data: null, error: { message: "x" } })
+    expect(await readFreshPlayers(ids)).toEqual({ ok: false, error: "x" })
+  })
+})

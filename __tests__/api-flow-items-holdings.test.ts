@@ -9,11 +9,23 @@ import { makeReq } from "./cron-req-helper"
 const readHoldings = vi.fn()
 const readCompLadder = vi.fn()
 const readClubLadder = vi.fn()
+const readFreshPlayers = vi.fn()
+let freshRows: unknown[] = []
 
 vi.mock("@/lib/flow-items/holdings", () => ({ readHoldings: (...a: unknown[]) => readHoldings(...a) }))
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
-  return { ...actual, readCompLadder: (...a: unknown[]) => readCompLadder(...a), readClubLadder: (...a: unknown[]) => readClubLadder(...a) }
+  return {
+    ...actual,
+    // readPlayerComps is the real wiring under test's control: all-sales rows double as the
+    // non-fresh rows unless a test sets freshRows.
+    readPlayerComps: async (...a: unknown[]) => {
+      const r = await readCompLadder(...a)
+      return r?.ok ? { ok: true, value: { all: r.value, fresh: freshRows, nonFresh: r.value } } : r
+    },
+    readFreshPlayers: (...a: unknown[]) => readFreshPlayers(...a),
+    readClubLadder: (...a: unknown[]) => readClubLadder(...a),
+  }
 })
 
 const url = "https://t/api/flow-items/holdings"
@@ -32,6 +44,26 @@ describe("GET /api/flow-items/holdings", () => {
     readHoldings.mockReset()
     readCompLadder.mockReset()
     readClubLadder.mockReset()
+    readFreshPlayers.mockReset()
+    readFreshPlayers.mockResolvedValue({ ok: true, value: new Set<number>() })
+    freshRows = []
+  })
+
+  it("a FRESH pull is priced from fresh-pull comparables (they sell 2–4× other Players, 11-29); a failed freshness read prices nothing, never as an old Player", async () => {
+    readHoldings.mockResolvedValue({ wallet: W, counts: { player: 2 }, capped: false, unread: 0, items: [player("1", 81, ["CB"]), player("2", 81, ["CB"])] })
+    readCompLadder.mockResolvedValue({ ok: true, value: [{ overall: 81, position_group: "DEF", sales: 4, median_usd: 29, p25_usd: 25, p75_usd: 35, last_sale_at: "2026-11-28", mean_usd: 31, p10_usd: 20, p90_usd: 40 }] })
+    freshRows = [{ overall: 81, position_group: "DEF", sales: 5, median_usd: 90, p25_usd: 80, p75_usd: 110, last_sale_at: "2026-11-28", mean_usd: 95, p10_usd: 60, p90_usd: 150 }]
+    readFreshPlayers.mockResolvedValue({ ok: true, value: new Set([2]) })
+    const body = await (await GET(makeReq({ url: `${url}?collection=mfl&wallet=${W}`, method: "GET" }))).json()
+    expect(readFreshPlayers).toHaveBeenCalledWith([1, 2])
+    expect(body.values["1"]).toMatchObject({ p25_usd: 25, mean_usd: 31, fresh: false })
+    expect(body.values["2"]).toMatchObject({ p25_usd: 80, mean_usd: 95, fresh: true })
+    expect(body.priced).toEqual({ value_usd: 126, priced: 2, players: 2 })
+    readFreshPlayers.mockResolvedValue({ ok: false, error: "down" })
+    const bad = await (await GET(makeReq({ url: `${url}?collection=mfl&wallet=${W}`, method: "GET" }))).json()
+    expect(bad.priced).toBeNull()
+    expect(bad.ladder_error).toBeTruthy()
+    expect(bad.values).toEqual({})
   })
 
   it.each([

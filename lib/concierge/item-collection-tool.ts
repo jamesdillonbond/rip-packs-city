@@ -20,13 +20,16 @@
 // Three states per part: a failed read is `status: "unavailable"`, never a zero; an empty
 // read is an answer; rows otherwise.
 
-import type { ClubRow, ClubValue, CompRow, CompValue, ItemOverview, Read } from "@/lib/flow-items/read"
+import type { ClubRow, ClubValue, CompRow, CompValue, ItemOverview, PlayerComps, Read } from "@/lib/flow-items/read"
 import type { Holdings } from "@/lib/flow-items/holdings"
 import type { FlowItemKind } from "@/lib/flow-items/registry"
 
 export interface ItemCollectionToolDeps {
   readItemOverview: (collectionId: string, days?: number) => Promise<Read<ItemOverview>>
-  readCompLadder: (days?: number) => Promise<Read<CompRow[]>>
+  /** Fresh-aware comparables (2026-11-29): fresh pulls sell 2–4× other Players at the same rating. */
+  readPlayerComps: (days?: number) => Promise<Read<PlayerComps>>
+  readFreshPlayers: (ids: number[]) => Promise<Read<Set<number>>>
+  compValueForPlayer: (comps: PlayerComps, overall: number | null, group: string | null, fresh: boolean) => CompValue | null
   readClubLadder: (days?: number) => Promise<Read<ClubRow[]>>
   clubValueFor: (ladder: ClubRow[], division: number | null) => ClubValue | null
   readHoldings: (wallet: string, collection: "mfl" | "ballerz") => Promise<Holdings>
@@ -106,17 +109,18 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
   // 2 · comparable Players for a rating (MFL only).
   const overallRaw = input.overall ?? input.rating
   const overall = overallRaw == null || overallRaw === "" ? null : Number(overallRaw)
-  let ladder: Read<CompRow[]> | null = null
+  let ladder: Read<PlayerComps> | null = null
   if (slug === "mfl" && overall !== null) {
     if (!Number.isInteger(overall) || overall < 1 || overall > 99) {
       out.comparables = { status: "error", message: "overall must be a whole rating from 1 to 99." }
     } else {
-      ladder = await deps.readCompLadder(30)
+      ladder = await deps.readPlayerComps(30)
       const group = groupFrom(input.position, deps.positionGroup)
       if (!ladder.ok) {
         out.comparables = { status: "unavailable", message: "The comparable-sales read failed — say so; never quote a price from memory." }
       } else {
-        const v = deps.compValueFor(ladder.value, overall, group)
+        const v = deps.compValueFor(ladder.value.all, overall, group)
+        const fresh = deps.compValueFor(ladder.value.fresh, overall, group)
         out.comparables = v
           ? {
               status: "ok",
@@ -125,6 +129,14 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
               sales_last_30d: v.sales,
               middle_half_usd: [round2(v.p25_usd), round2(v.p75_usd)],
               eight_in_ten_usd: [round2(v.p10_usd), round2(v.p90_usd)],
+              recently_pulled: fresh
+                ? {
+                    note: "Players that came out of a Pack in the last 90 days sell for more than older Players at the same rating — quote this range for a fresh pull.",
+                    sales_last_30d: fresh.sales,
+                    middle_half_usd: [round2(fresh.p25_usd), round2(fresh.p75_usd)],
+                    eight_in_ten_usd: [round2(fresh.p10_usd), round2(fresh.p90_usd)],
+                  }
+                : { note: "Fewer than 3 sales of recently pulled Players at this rating — RPC has no separate price for a fresh pull." },
             }
           : { status: "no_comparable_sales", for: `${group ? `${group} ` : ""}Players rated ${overall}`, message: "Fewer than 3 comparable sales in 30 days — say RPC has no comparable sales for it; do not estimate." }
       }
@@ -176,8 +188,9 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
           binder: `${pages.binder}?wallet=${wallet}`,
         }
         if (slug === "mfl") {
-          if (!ladder) ladder = await deps.readCompLadder(30)
-          if (!ladder.ok) {
+          if (!ladder) ladder = await deps.readPlayerComps(30)
+          const freshIds = await deps.readFreshPlayers(h.items.filter((it) => it.kind === "player").map((it) => Number(it.nft_id)))
+          if (!ladder.ok || !freshIds.ok) {
             w.squad_estimate = { status: "unavailable", message: "Comparable sales could not be read — give the counts, no value." }
           } else {
             let sum = 0
@@ -186,7 +199,7 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
             for (const it of h.items) {
               if (it.kind !== "player") continue
               players++
-              const v = it.read ? deps.compValueFor(ladder.value, it.overall, deps.positionGroup(it.positions)) : null
+              const v = it.read ? deps.compValueForPlayer(ladder.value, it.overall, deps.positionGroup(it.positions), freshIds.value.has(Number(it.nft_id))) : null
               if (v) {
                 sum += v.mean_usd
                 priced++
@@ -197,7 +210,7 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
               value_usd: priced ? round2(sum) : null,
               players_priced: priced,
               players_held: players,
-              how: "Sum of the average recent sale of Players with the same rating and position. An estimate, not an offer: one Player can sell well above or below it. Clubs and Packs are not counted.",
+              how: "Sum of the average recent sale of Players with the same rating and position (Players pulled from a Pack in the last 90 days are compared only with other recent pulls, which sell for more). An estimate, not an offer: one Player can sell well above or below it. Clubs and Packs are not counted.",
             }
           }
         }

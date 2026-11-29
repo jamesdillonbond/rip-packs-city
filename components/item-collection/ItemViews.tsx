@@ -19,10 +19,13 @@ import {
   readItemOverview,
   readPackOpening,
   readPackReturns,
+  readPlayerComps,
+  readFreshPlayers,
+  compValueForPlayer,
+  FRESH_DAYS,
   PACK_RETURNS_PUBLISHED,
   PACK_RETURNS_MIN_VALUED,
   readSales,
-  compValueFor,
   positionGroup,
   type CompRow,
   type ClubRow,
@@ -451,19 +454,24 @@ function Pager({ page, hasMore, total, hrefFor }: { page: number; hasMore: boole
 export async function ItemDetail({ collection, kind, nftId }: { collection: Collection; kind: FlowItemKind; nftId: number }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
-  const [item, sales, ladder, clubLadder, opening] = await Promise.all([
+  const [item, sales, ladder, clubLadder, opening, freshRead] = await Promise.all([
     readItem(cid, kind, nftId),
     readSales(cid, { kind, nftId, limit: 50 }),
-    kind === "player" ? readCompLadder(30) : Promise.resolve(null),
+    kind === "player" ? readPlayerComps(30) : Promise.resolve(null),
     kind === "club" ? readClubLadder(30) : Promise.resolve(null),
     kind === "pack" ? readPackOpening(nftId) : Promise.resolve(null),
+    kind === "player" ? readFreshPlayers([nftId]) : Promise.resolve(null),
   ])
+  // Fresh pulls have their own comparables (2026-11-29). A failed freshness read leaves the
+  // Player unpriced ("unavailable") rather than pricing it as an old Player.
+  const compsFailed = kind === "player" && (!ladder?.ok || !freshRead?.ok)
+  const isFresh = freshRead?.ok === true && freshRead.value.has(nftId)
   const opened = opening?.ok ? opening.value : null
   const unit = FLOW_ITEM_UNITS[kind].one
   const it = item.ok ? item.value : null
   const lastSale = sales.ok ? sales.value.rows[0] : undefined
   const title = it?.name ?? lastSale?.name ?? `${unit} #${nftId}`
-  const comp = kind === "player" && ladder?.ok && it ? compValueFor(ladder.value, it.overall, positionGroup(it.positions)) : null
+  const comp = kind === "player" && !compsFailed && ladder?.ok && it ? compValueForPlayer(ladder.value, it.overall, positionGroup(it.positions), isFresh) : null
   const club = kind === "club" && clubLadder?.ok && it ? clubValueFor(clubLadder.value, it.division) : null
   const traits = it?.traits ? Object.entries(it.traits).filter(([k]) => k !== "name") : []
 
@@ -483,14 +491,14 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
           {opened ? <p style={muted} data-state="opened">{`${opened.template_name ? `This ${opened.template_name}` : "This Pack"} was opened ${timeAgo(opened.opened_at)} (${shortDatePt(opened.opened_at)}) and no longer exists on chain.`}</p> : null}
           {kind === "player" ? (
             <div style={{ marginTop: 12 }}>
-              {ladder && !ladder.ok ? <Unavailable what="comparable sales" /> : comp ? (
+              {compsFailed ? <Unavailable what="comparable sales" /> : comp ? (
                 <Stat
-                  label="Similar Players sold for"
+                  label={comp.fresh ? "Recently pulled Players like this sold for" : "Similar Players sold for"}
                   value={`${formatCurrency(comp.p25_usd)}–${formatCurrency(comp.p75_usd)}`}
-                  caption={`Middle half of ${comp.sales} sales of ${comp.basis === "rating_and_position" ? `${positionGroup(it?.positions)} Players` : "Players"} rated ${it?.overall}, last 30 days. 8 in 10 sold between ${formatCurrency(comp.p10_usd)} and ${formatCurrency(comp.p90_usd)}.`}
+                  caption={`Middle half of ${comp.sales} sales of ${comp.fresh ? "recently pulled " : ""}${comp.basis === "rating_and_position" ? `${positionGroup(it?.positions)} Players` : "Players"} rated ${it?.overall}, last 30 days. 8 in 10 sold between ${formatCurrency(comp.p10_usd)} and ${formatCurrency(comp.p90_usd)}.${comp.fresh ? ` This Player came out of a Pack in the last ${FRESH_DAYS} days; recently pulled Players sell for more than older ones at the same rating.` : ""}`}
                 />
               ) : (
-                <p style={muted}>{it?.overall != null ? `Fewer than 3 sales of Players rated ${it.overall} in the last 30 days, so no comparable price.` : "No rating read yet, so no comparable price."}</p>
+                <p style={muted}>{it?.overall != null ? `Fewer than 3 sales of ${isFresh ? "recently pulled " : ""}Players rated ${it.overall} in the last 30 days, so no comparable price.` : "No rating read yet, so no comparable price."}</p>
               )}
             </div>
           ) : null}
