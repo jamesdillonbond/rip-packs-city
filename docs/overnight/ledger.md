@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 9:56 PM PT — 🚀 code — MFL item pages: an opened Pack shows what it produced; item titles + share cards name the item
+- An opened Pack's page said "RPC has not read this item's details yet; it appears here once it trades" — false, an opened Pack is burned and never trades. Now: "This Pack was opened <when>" and a "What this Pack produced" list of the delivered Players (linked; "rating not read" when unread), from `mfl_pack_opens` + `mfl_player_deliveries` (`readPackOpening`; a failed read says unavailable, never "not opened"). Shows for openings recorded since 9:04 PM PT until the openings history is loaded.
+- Item page metadata: title and og/twitter carry the item's name ("Rudi Böhme — MFL Player #288284"); og/twitter keep the site fields (OG_INHERITED / TWITTER_INHERITED) and the collection card image. Tests: component-ItemViews (+2), lib-flow-items-read (+2), item-page-noindex-unknown-item (+1). Revert: find the commit by message "an opened Pack shows what it produced".
+
 ### 2026-11-28 · 9:24 PM PT — 🚀 SHIP — Fast Break Historic results dated from the contest id, not the clock
 - After midnight ET Top Shot still labels the night "Today"; the reader now dates each finished night from its contest id (run start + day index). Verified live 9:14 PM PT: 11-26, 11-27 and 11-28 results landed with the right dates through the sync route (`pool: []`) and show on the Historic page.
 - Revert: `git revert` the commit "Fast Break Historic results dated from the contest id" (no DB change; the three rows stay correct).
