@@ -94,11 +94,51 @@ describe("backfill-pack-pull-source-rip-id — deferred body", () => {
     expect(log).toMatchObject({
       p_ok: false,
       p_error: "deadlock detected",
-      // No result -> every count defaults to 0.
-      p_rows_found: 0,
-      p_rows_written: 0,
-      p_rows_skipped: 0,
+      // INVERTED 2026-11-28: a failed run measured nothing, so its counts are NULL. This test
+      // used to pin "No result -> every count defaults to 0" — a fabricated measurement.
+      p_rows_found: null,
+      p_rows_written: null,
+      p_rows_skipped: null,
     })
+    expect(log?.p_rows_written).not.toBe(0)
+  })
+
+  it("writes the -heartbeat marker BEFORE the backfill RPC runs", async () => {
+    const order: string[] = []
+    const spy = install({})
+    const baseFrom = (spy.fixture as any).from.bind(spy.fixture)
+    const inserted: any[] = []
+    ;(spy.fixture as any).from = (table: string) => {
+      const q = baseFrom(table)
+      if (table === "pipeline_runs") {
+        q.insert = async (row: any) => {
+          order.push("heartbeat")
+          inserted.push(row)
+          return { data: null, error: null }
+        }
+      }
+      return q
+    }
+    ;(spy.fixture as any).rpc = async (name: string) => {
+      order.push(name)
+      if (name === "backfill_pack_pull_source_rip_id") {
+        return { data: { examined: 1, exact_match: 1, inferred: 0, no_match: 0 }, error: null }
+      }
+      return { data: null, error: null }
+    }
+    await POST(makeReq({ url, auth: "Bearer test-ingest-secret" }))
+    await runDeferred()
+    expect(order.slice(0, 2)).toEqual(["heartbeat", "backfill_pack_pull_source_rip_id"])
+    expect(inserted[0]).toMatchObject({ pipeline: "pack-pull-source-rip-id-backfill-heartbeat", rows_written: null })
+  })
+
+  it("a SUCCESSFUL empty pass still logs a real 0 (no-change control)", async () => {
+    const spy = install({
+      "rpc:backfill_pack_pull_source_rip_id": { data: { examined: 0, exact_match: 0, inferred: 0, no_match: 0 }, error: null },
+    })
+    await POST(makeReq({ url, auth: "Bearer test-ingest-secret" }))
+    await runDeferred()
+    expect(logRun(spy.rpcCalls)).toMatchObject({ p_ok: true, p_rows_found: 0, p_rows_written: 0, p_rows_skipped: 0 })
   })
 
   it("logs ok=false when the RPC call THROWS (defensive catch)", async () => {

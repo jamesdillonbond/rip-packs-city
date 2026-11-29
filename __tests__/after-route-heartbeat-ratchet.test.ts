@@ -493,7 +493,12 @@ const MISSING = QUALIFYING.filter((r) => !r.hasHeartbeat)
 //   admin/cron/refresh-error-triage (10,082 / 60,000, 17 %) converted (23 -> 21); both after()-only.
 //   refresh-error-triage also wrote rows_* = 0 on EVERY run while counting nothing -> NULL (the
 //   zero-yield arm keys on a FALL from a non-zero baseline, which this lane never had).
-const BUDGET = 21
+//   2026-11-28: cron/backfill-pack-pull-source-rip-id converted (21 -> 20). Max 35,518 / 300,000 ms
+//   (12 %) over 72 h, cron-job.org every 30 min. Its failed-RPC run had logged rows_* = 0 -> NULL,
+//   and the terminal log's error is now read (R123). ⛔ NOT next by margin: ingest-topshot-challenges,
+//   refresh-serial-fmv-multipliers, signup-reminder and resolve-wallet-usernames have NO caller in
+//   retention (the 72 `ingest-topshot-challenges` rows are pg_cron 771/772's Atlas lane, same name).
+const BUDGET = 20
 
 describe("after() routes that log a pipeline run must write an invocation heartbeat", () => {
   it(`is at or below the frozen budget of ${BUDGET}`, () => {

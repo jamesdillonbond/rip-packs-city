@@ -12,6 +12,7 @@
 import { NextRequest, NextResponse, after } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
+import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 300
@@ -37,6 +38,10 @@ export async function POST(req: NextRequest) {
   // auto-disabled on a timeout. pipeline_runs is the real success signal.
   after(async () => {
     const startedMs = Date.now()
+    // INVOCATION MARKER FIRST (deep-audit E5, 2026-11-28): a maxDuration kill runs no terminal
+    // log. Max 35,518 ms of a 300,000 ms wall over 72 h (12 %), all on this after() path; caller
+    // is cron-job.org every 30 min, so a killed tick and a missed tick read identically without it.
+    await writeInvocationHeartbeat({ pipeline: PIPELINE_NAME, startedAtMs: startedMs, collectionSlug: "nba_top_shot", extra: { limit } }, supabaseAdmin)
     let ok = true
     let errMsg: string | null = null
     let result: any = null
@@ -57,14 +62,22 @@ export async function POST(req: NextRequest) {
       errMsg = e instanceof Error ? e.message : String(e)
     }
 
-    const examined = Number(result?.examined ?? 0)
-    const exact = Number(result?.exact_match ?? 0)
-    const inferred = Number(result?.inferred ?? 0)
-    const noMatch = Number(result?.no_match ?? 0)
-    const rowsWritten = exact + inferred
+    // ⚠ A FAILED call measured nothing: its counts are NULL, never 0 (2026-11-28). The old
+    // `result?.examined ?? 0` logged a failed run as "examined 0, wrote 0" — a measurement —
+    // which the zero-yield arm reads exactly like an exhausted backlog.
+    const count = (v: unknown): number | null => {
+      const n = Number(v)
+      return v != null && Number.isFinite(n) ? n : null
+    }
+    const examined = ok ? count(result?.examined) : null
+    const exact = ok ? count(result?.exact_match) : null
+    const inferred = ok ? count(result?.inferred) : null
+    const noMatch = ok ? count(result?.no_match) : null
+    const rowsWritten = exact != null && inferred != null ? exact + inferred : null
 
     try {
-      await (supabaseAdmin as any).rpc("log_pipeline_run", {
+      // R123: READ the error the terminal write returns — an un-destructured await cannot see it.
+      const { error: logErr } = await (supabaseAdmin as any).rpc("log_pipeline_run", {
         p_pipeline: PIPELINE_NAME,
         p_started_at: startedAtIso,
         p_rows_found: examined,
@@ -84,6 +97,7 @@ export async function POST(req: NextRequest) {
           duration_ms: Date.now() - startedMs,
         },
       })
+      if (logErr) console.log(`[${PIPELINE_NAME}] log_pipeline_run err: ${logErr.message}`)
     } catch (e) {
       console.log(
         `[${PIPELINE_NAME}] log_pipeline_run err: ${e instanceof Error ? e.message : String(e)}`
