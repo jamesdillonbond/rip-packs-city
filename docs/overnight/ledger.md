@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 8:08 AM PT — 📝 DOCS — candy-edition-holders refresh re-opened (300 s budget staged); 8 stale inbox index lines marked resolved
+- Jobid 920 timed out at 120 s in quiet hours (11-28 7:33 AM and 7:33 PM PT, the only pg_cron timeout among ~1,670 runs in each hour), which meets focus.md's re-open rule. The job-632 lever (`SET statement_timeout = '300s';` prefix) is staged at `docs/proposals/candy-edition-holders-refresh-300s-budget-STAGED.sql`. NOT applied: this Cowork session's `apply_migration` was refused by its permission check; verified jobid 920 unchanged and no migration row.
+- Index hygiene: 8 filings (11-14/15 and 11-26) were resolved inside the file but their `INDEX.md` lines carried no marker; marked from the in-file resolutions. The three-staged-migrations filing gets the resolution it never had (all three applied 11-15).
+- **Revert:** revert this commit by message.
+
 ### 2026-11-29 · 5:37 AM PT — 📏 read-only — the five 11-28 DB-fix checks: 4 PASS, 1 attributed (Candy force run lost a deadlock); nothing changed
 - Run by this session's scheduled check-in (the standalone `trig_01ENXo43GSdc6zUmrRTkkKtg` had no Supabase connector).
 - **(1) `candy-wmc-fmv-resync` — mode ✅, run ❌.** 2:18 AM = `force+targeted` as designed, but `ok=false` after 128 s: **40P01 deadlock** on `wallet_moments_cache` with `refresh_wmc_fmv_changed` (pid 1442981, started 2:17, waited 101 s), which then deadlocked again 16 s later with `prune_stale_wmc` (Postgres log 10:20:08 / 10:20:24 UTC). Targeted runs ok (12:18 AM 8.8 s; 4:18 AM 72.9 s — above the ~30 s expectation). **No change:** the 11-25 decision (handoff 11-26 item 1, "SKIP-LOCKED DECLINED") holds that wmc-writer rollback-and-retry is correct at ≲6/24 h; the forced pass retries 2:18 AM 11-30. Falsifier: a SECOND consecutive force-run failure → move the force slot off the `refresh_wmc_fmv_changed` / `prune_stale_wmc` overlap (not SKIP LOCKED).

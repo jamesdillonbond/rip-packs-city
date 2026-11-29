@@ -39,3 +39,6 @@ Measured independently before seeing this filing: the 11-15 failures are the Sun
 - **2026-11-15 ~10:00 AM PT (Claude Code):** the Luis Garcia/García split is DONE separately (`20261115180005`, Nationals row renamed "Luis García Jr."; #258 tracks the residual) — when closing R153, do not carry it as open.
 
 - **2026-11-15 ~10:34 AM PT — ✅ #3 R153 APPLIED by Cowork (Chrome → Supabase SQL editor).** Pre-check matched (backup table absent, 7/7 drop ids, 48 part-2 pairs, Luis rows 2). The file (sha256 `5d2ee075…`, fetched at `b63baed`) ran as one batch with the history INSERT appended; the destructive-statement dialog was confirmed. Recorded as `20261115183435`. Read back: `player_name_aliases` R153 rows 4; `audit_20261115_r153_players_backup` 55; editions backup 126; Yordan Alvarez kept row now carries 65 editions. File moved to `supabase/migrations/20261115183435_audit_20261115_r153_player_spelling_merges.sql`; register R153 noted resolved. **All three items of this filing are now applied.**
+
+## ✅ RESOLVED — all three applied 2026-11-15 (recorded 2026-11-29 by Cowork; the Resolution placeholder above was never filled)
+- #1 `20261115172732`, #2 `20261115172736` (Claude Code), #3 R153 `20261115183435` (Cowork, SQL editor) — all three migration files are on `main`. Live re-check 11-29: `get_hybrid_custody_candidates` carries `statement_timeout TO '90s'`.
