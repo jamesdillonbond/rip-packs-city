@@ -125,7 +125,10 @@ async function runTopShotSeeder(
     // Read totalMoments so the orchestrator can record a real count in
     // prewarm_summary._meta and the reconciler can distinguish a truly empty
     // wallet from a silent scan failure.
-    let found = 0
+    // ⚠ An unreadable body leaves `found` UNSET, never 0 (2026-11-28): a 0 here
+    // was persisted as `_meta.found: 0` — "scanned and empty" — which is the
+    // exact conflation this count exists to prevent (known-issues, 11-02 sweep).
+    let found: number | undefined
     try {
       const body = (await res.json().catch(() => null)) as {
         summary?: { totalMoments?: number }
@@ -133,8 +136,7 @@ async function runTopShotSeeder(
       const tm = body?.summary?.totalMoments
       if (typeof tm === "number" && Number.isFinite(tm)) found = tm
     } catch {
-      // body parse failure is non-fatal — leave found=0 and let the meta line
-      // record scanned=true,found=0 so monitoring can flag the divergence.
+      // body parse failure is non-fatal — the seed ran; only its count is unknown.
     }
     return { status: "complete", found }
   } catch (err) {
@@ -582,7 +584,7 @@ export async function processSinglePrewarmRow(
       summary.nba_top_shot = r.status
       meta.nba_top_shot = {
         scanned: r.status === "complete",
-        found: typeof r.found === "number" ? r.found : 0,
+        found: typeof r.found === "number" ? r.found : null,
       }
       if (r.status === "failed") tsError = r.error ?? "unknown seeder failure"
     }

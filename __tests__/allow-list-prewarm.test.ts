@@ -14,7 +14,10 @@ function makeResp(spec: any = {}) {
   return {
     ok: spec.ok ?? true,
     status: spec.status ?? 200,
-    json: async () => spec.json ?? {},
+    json: async () => {
+      if (spec.jsonThrows) throw new SyntaxError("Unexpected token < in JSON")
+      return spec.json ?? {}
+    },
     text: async () => spec.text ?? "",
   }
 }
@@ -181,6 +184,28 @@ describe("processSinglePrewarmRow — finish status + seeder branches", () => {
     expect(out.attempts).toBe(1)
     expect(finishCall().args.p_status).toBe("complete")
     expect(markCalls()[0].args.p_error).toBeNull()
+  })
+
+  // 2026-11-28: an unreadable wallet-search body used to persist `found: 0` —
+  // "scanned and empty" — the exact conflation `_meta` exists to prevent.
+  it("an UNREADABLE seeder body records found: null, never a fabricated 0", async () => {
+    state.walletSearch = { ok: true, status: 200, jsonThrows: true }
+    const out = await processSinglePrewarmRow(baseRow(), ORIGIN)
+    const m = (out.prewarm_summary as any)._meta.nba_top_shot
+    expect(m.found).not.toBe(0)
+    expect(m).toEqual({ scanned: true, found: null })
+  })
+
+  it("a body with no totalMoments also records found: null, not 0", async () => {
+    state.walletSearch = { ok: true, status: 200, json: { summary: {} } }
+    const out = await processSinglePrewarmRow(baseRow(), ORIGIN)
+    expect((out.prewarm_summary as any)._meta.nba_top_shot).toEqual({ scanned: true, found: null })
+  })
+
+  it("NO-CHANGE CONTROL: a genuinely empty wallet still records found: 0", async () => {
+    state.walletSearch = { ok: true, status: 200, json: { summary: { totalMoments: 0 } } }
+    const out = await processSinglePrewarmRow(baseRow(), ORIGIN)
+    expect((out.prewarm_summary as any)._meta.nba_top_shot).toEqual({ scanned: true, found: 0 })
   })
 
   it("failed: seeder HTTP non-ok → status failed, ts_error set, no welcome email", async () => {

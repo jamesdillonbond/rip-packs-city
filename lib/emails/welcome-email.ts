@@ -29,7 +29,9 @@ export type PrewarmStatusValue =
 
 export interface PrewarmCollectionMeta {
   scanned: boolean
-  found: number
+  // null = the seeder ran but its count could not be read (an unparseable
+  // body) — never recorded as 0, which would read as a scanned-and-empty wallet.
+  found: number | null
 }
 
 // Per-collection status values plus an optional `_meta` bag of structured
