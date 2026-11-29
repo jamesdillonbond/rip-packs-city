@@ -13,6 +13,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 9:11 PM PT — 🚀 code — ledger no-clobber detector: a time correction in the `<date> · H:MM PM PT` form is not a lost entry
+- `main` went red on cfa8c7a: correcting six of my MFL/BALLERZ headings to their real commit times (the 8:42 PM same-day clock guard's demand) failed the no-clobber arm, because `headingBody` stripped a `~3:20 PM PT` time but not one written after `·` — the same "guard punishes compliance" class its header documents. Fix: the `·` before a time is part of the stamp. Reworded and deleted headings are still reported (test). Tests: ledger-clobber-detector (+1). Revert: find the commit by message "no-clobber detector: a time correction".
+
 ### 2026-11-28 · 9:05 PM PT — 🚀 SHIP + 🗄 DB — Fast Break Historic track record: finished nights vs RPC's projection
 - Reader opens the newest three FINAL Historic nights and sends rank, Fast Break Points, the five legends' points, the winning / best-possible totals and top performers (results-only when tonight's cards are gone). New `fast_break_historic_results` + `fast_break_ingest_historic_results` (migration `20261129044548`, applied, service_role only). `/api/fast-break/historic` returns `trackRecord` scored against the projection from THAT night's synced cards; the page shows "Your finished Historic nights" on every state.
 - Revert: `git revert` the commit "Fast Break Historic track record"; DB: `drop function public.fast_break_ingest_historic_results(jsonb); drop table public.fast_break_historic_results;`
