@@ -64,6 +64,9 @@ async function handle(req: NextRequest) {
     wmc_repointed: result.wmc_repointed,
     // 2026-11-15: NULL serials filled from a fresh read (name "(N/M)" or the serial trait)
     wmc_serial_filled: result.wmc_serial_filled,
+    // 2026-11-29: held cards re-marked seen so the weekly prune stops deleting them (+ its failures)
+    wmc_touched: result.wmc_touched,
+    wmc_touch_errors: result.wmc_touch_errors,
     listings_repointed: result.listings_repointed,
     offers_repointed: result.offers_repointed,
     // 2026-11-15 (#259): merged-edition cards re-read once; their sales follow a repoint

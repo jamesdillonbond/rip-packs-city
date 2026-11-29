@@ -77,6 +77,10 @@ function db() {
     rpc: async (name: string, args: any) => {
       state.rpcs.push(name); state.rpcArgs.push(args)
       if (name === "candy_repoint_listings_to_card_edition" && (state as any).listingsError) return { data: null, error: (state as any).listingsError }
+      if (name === "candy_touch_wmc_seen") {
+        if ((state as any).touchError) return { data: null, error: (state as any).touchError }
+        return { data: (args.p_wallets as string[]).length, error: null }
+      }
       if (name === "candy_retire_noncard_wmc") {
         const gone = state.existingWmc.filter((r) => args.p_moment_ids.includes(r.moment_id))
         ;(state as any).deleted.push(...gone)
@@ -547,6 +551,55 @@ describe("runCollectionsCensus", () => {
     const r = await runCollectionsCensus(db(), { budgetMs: 60_000 })
     expect(r.wmc_repointed).toBe(0)
     expect(state.wmcUpserts.every((u) => u.opts.ignoreDuplicates === true)).toBe(true)
+  })
+
+  // 2026-11-29: the insert-only write never advanced last_seen_at, so prune_stale_wmc deleted held cards
+  // 14 days after they were first cached and the census re-inserted them with no FMV (1.28M rows pruned).
+  describe("TOUCH — rows this walk SEES are marked seen once > 3 days stale", () => {
+    const old = new Date(Date.now() - 10 * 86_400_000).toISOString()
+    const fresh = new Date(Date.now() - 3_600_000).toISOString()
+    const touchCalls = () => state.rpcArgs.filter((_, i) => state.rpcs[i] === "candy_touch_wmc_seen")
+
+    it("a held card whose row is stale is touched (wallet + moment), and counted", async () => {
+      state.queue = [{ address: "A", name: "A", census_page: 1, census_cursor: null, census_walk_started_at: null }]
+      state.pages.A = [[{ id: "m1", owner: "W", ed: "a" }]]
+      state.existingWmc = [{ moment_id: "m1", wallet_address: "W", edition_key: "ed-a", serial_number: 1, last_seen_at: old }]
+      const r = await runCollectionsCensus(db(), { budgetMs: 60_000 })
+      expect(touchCalls()).toEqual([{ p_wallets: ["W"], p_moments: ["m1"] }])
+      expect(r.wmc_touched).toBe(1)
+      expect(r.wmc_touch_errors).toBe(0)
+    })
+
+    it("a row seen recently is NOT re-written (each row at most every ~3 days, not every lap)", async () => {
+      state.queue = [{ address: "A", name: "A", census_page: 1, census_cursor: null, census_walk_started_at: null }]
+      state.pages.A = [[{ id: "m1", owner: "W", ed: "a" }]]
+      state.existingWmc = [{ moment_id: "m1", wallet_address: "W", edition_key: "ed-a", serial_number: 1, last_seen_at: fresh }]
+      const r = await runCollectionsCensus(db(), { budgetMs: 60_000 })
+      expect(touchCalls()).toEqual([])
+      expect(r.wmc_touched).toBe(0)
+    })
+
+    it("a SOLD card's old-owner row is NOT touched — the walk sees the new owner, so prune can still retire it", async () => {
+      state.queue = [{ address: "A", name: "A", census_page: 1, census_cursor: null, census_walk_started_at: null }]
+      state.pages.A = [[{ id: "m1", owner: "W", ed: "a" }]]
+      state.existingWmc = [{ moment_id: "m1", wallet_address: "OLD", edition_key: "ed-a", serial_number: 1, last_seen_at: old }]
+      await runCollectionsCensus(db(), { budgetMs: 60_000 })
+      // No touch at all: the walk's wallet (W) has no row for m1 yet, and OLD's row was not seen.
+      // (The SQL also matches on wallet, but the code must not even ask — mutation-checked 11-29.)
+      expect(touchCalls()).toEqual([])
+    })
+
+    it("a FAILED touch is counted and does NOT fail the page (the next lap retries inside the 14-day window)", async () => {
+      ;(state as any).touchError = { message: "lock timeout" }
+      state.queue = [{ address: "A", name: "A", census_page: 1, census_cursor: null, census_walk_started_at: null }]
+      state.pages.A = [[{ id: "m1", owner: "W", ed: "a" }]]
+      state.existingWmc = [{ moment_id: "m1", wallet_address: "W", edition_key: "ed-a", serial_number: 1, last_seen_at: old }]
+      const r = await runCollectionsCensus(db(), { budgetMs: 60_000 })
+      ;(state as any).touchError = null
+      expect(r.wmc_touch_errors).toBe(1)
+      expect(r.wmc_touched).toBe(0)
+      expect(r.ok).toBe(true)
+    })
   })
 
   it("a failed existing-row read fails the page and does not advance the cursor", async () => {

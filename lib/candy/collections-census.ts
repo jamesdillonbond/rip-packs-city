@@ -50,6 +50,9 @@ const PAGE_LIMIT = 1000
 const WRITE_CHUNK = 500
 // PostgREST carries .in() in the URL; ~44-char base58 ids x 150 keeps it well under limits.
 const READ_CHUNK = 150
+// A held card's row is re-marked seen once it is this stale (see TOUCH below): each row is written at most
+// every ~3 days, not every lap, and stays far inside prune_stale_wmc's 14-day window.
+const TOUCH_AFTER_MS = 3 * 86_400_000
 
 // Unhydrated assets (2026-11-09, Trevor: "Fetch it. We want data accuracy"). DAS sometimes
 // returns an asset without its off-chain JSON (no traits, no image); normalized as-is it
@@ -86,6 +89,10 @@ export interface CollectionCensusReport {
   wmc_repointed: number
   /** Rows whose stored serial was NULL and this walk read one (2026-11-15). */
   wmc_serial_filled: number
+  /** 2026-11-29: rows this walk SAW whose last_seen_at was > 3 days old, marked seen (keeps prune_stale_wmc off held cards). */
+  wmc_touched: number
+  /** Touch calls that failed (non-fatal: the next lap retries well inside the 14-day prune window). */
+  wmc_touch_errors: number
   listings_repointed: number
   offers_repointed: number
   /** #259: historical sales moved with a repointed card (2026-11-15). */
@@ -108,20 +115,20 @@ type EditionLabels = { external_id: string; tier: string | null; player_name: st
  * Existing holdings rows for these cards, the COMPLETE editions they point at, and the
  * INCOMPLETE ones (no thumbnail) — the latter drive FILL.
  */
-async function readExisting(db: Db, ids: string[]): Promise<{ rows: Map<string, Array<{ wallet: string; edition_key: string; serial: number | null }>>; complete: Map<string, EditionLabels>; incomplete: Map<string, EditionLabels>; error: string | null }> {
-  const rows = new Map<string, Array<{ wallet: string; edition_key: string; serial: number | null }>>()
+async function readExisting(db: Db, ids: string[]): Promise<{ rows: Map<string, Array<{ wallet: string; edition_key: string; serial: number | null; seen: string | null }>>; complete: Map<string, EditionLabels>; incomplete: Map<string, EditionLabels>; error: string | null }> {
+  const rows = new Map<string, Array<{ wallet: string; edition_key: string; serial: number | null; seen: string | null }>>()
   const complete = new Map<string, EditionLabels>()
   const incomplete = new Map<string, EditionLabels>()
   for (let i = 0; i < ids.length; i += READ_CHUNK) {
     const { data, error } = await db.from("wallet_moments_cache")
-      .select("moment_id,wallet_address,edition_key,serial_number")
+      .select("moment_id,wallet_address,edition_key,serial_number,last_seen_at")
       .eq("collection_id", CANDY_MLB_UUID)
       .in("moment_id", ids.slice(i, i + READ_CHUNK))
     if (error) return { rows, complete, incomplete, error: `wmc read: ${error.message}` }
-    for (const r of (data ?? []) as Array<{ moment_id: string; wallet_address: string; edition_key: string | null; serial_number: number | null }>) {
+    for (const r of (data ?? []) as Array<{ moment_id: string; wallet_address: string; edition_key: string | null; serial_number: number | null; last_seen_at?: string | null }>) {
       if (!r.edition_key) continue
       const list = rows.get(r.moment_id) ?? []
-      list.push({ wallet: r.wallet_address, edition_key: r.edition_key, serial: r.serial_number })
+      list.push({ wallet: r.wallet_address, edition_key: r.edition_key, serial: r.serial_number, seen: r.last_seen_at ?? null })
       rows.set(r.moment_id, list)
     }
   }
@@ -150,6 +157,10 @@ export interface CollectionsCensusResult {
   wmc_repointed: number
   /** Rows whose stored serial was NULL and this walk read one (2026-11-15). */
   wmc_serial_filled: number
+  /** 2026-11-29: rows this walk SAW whose last_seen_at was > 3 days old, marked seen (keeps prune_stale_wmc off held cards). */
+  wmc_touched: number
+  /** Touch calls that failed (non-fatal: the next lap retries well inside the 14-day prune window). */
+  wmc_touch_errors: number
   listings_repointed: number
   offers_repointed: number
   /** #259: historical sales moved with a repointed card (2026-11-15). */
@@ -260,7 +271,7 @@ export async function runCollectionsCensus(
   const lockOpts = opts.lockSleep ? { sleep: opts.lockSleep } : {}
   const out: CollectionsCensusResult = {
     ok: false, collections: [], pages: 0, cards: 0, wmc_inserted: 0, editions_inserted: 0,
-    hydrated_fetched: 0, hydrated_reused: 0, unhydrated_skipped: 0, wmc_repointed: 0, wmc_serial_filled: 0, listings_repointed: 0, offers_repointed: 0, sales_repointed: 0, split_rechecked: 0, editions_filled: 0, wmc_retired: 0, wmc_noncard_retired: 0, hydrate_fail_reasons: {}, hydrate_fetches: 0, hydrate_unverified_groups: 0, hydrate_rate_limit_retries: 0, hydrate_min_concurrency: null, hydrate_max_gap_ms: 0, unhydrated_sample: [],
+    hydrated_fetched: 0, hydrated_reused: 0, unhydrated_skipped: 0, wmc_repointed: 0, wmc_serial_filled: 0, wmc_touched: 0, wmc_touch_errors: 0, listings_repointed: 0, offers_repointed: 0, sales_repointed: 0, split_rechecked: 0, editions_filled: 0, wmc_retired: 0, wmc_noncard_retired: 0, hydrate_fail_reasons: {}, hydrate_fetches: 0, hydrate_unverified_groups: 0, hydrate_rate_limit_retries: 0, hydrate_min_concurrency: null, hydrate_max_gap_ms: 0, unhydrated_sample: [],
     completed: 0, escrow_remapped: 0, ghosts_purged: null, error: null,
   }
 
@@ -294,7 +305,7 @@ export async function runCollectionsCensus(
   const breakerOpen = () => fetchAttempts >= BREAKER_MIN_ATTEMPTS && fetchFailures / fetchAttempts > BREAKER_FAIL_SHARE
   for (const c of (queue ?? []) as Array<{ address: string; name: string; edition_prefix?: string | null; census_page: number; census_cursor: string | null; census_walk_started_at: string | null; census_walk_tracked?: boolean | null; census_walk_labelless_seen?: string[] | null; census_walk_skipped?: number | null; census_walk_cards?: number | null }>) {
     if (now() > deadline) break
-    const rep: CollectionCensusReport = { address: c.address, name: c.name, pages: 0, cards: 0, wmc_inserted: 0, editions_inserted: 0, hydrated_fetched: 0, hydrated_reused: 0, unhydrated_skipped: 0, wmc_repointed: 0, wmc_serial_filled: 0, listings_repointed: 0, offers_repointed: 0, sales_repointed: 0, split_rechecked: 0, editions_filled: 0, wmc_retired: 0, wmc_noncard_retired: 0, completed: false, error: null }
+    const rep: CollectionCensusReport = { address: c.address, name: c.name, pages: 0, cards: 0, wmc_inserted: 0, editions_inserted: 0, hydrated_fetched: 0, hydrated_reused: 0, unhydrated_skipped: 0, wmc_repointed: 0, wmc_serial_filled: 0, wmc_touched: 0, wmc_touch_errors: 0, listings_repointed: 0, offers_repointed: 0, sales_repointed: 0, split_rechecked: 0, editions_filled: 0, wmc_retired: 0, wmc_noncard_retired: 0, completed: false, error: null }
     out.collections.push(rep)
     let page = Math.max(1, c.census_page || 1)
     let cursor: string | null = c.census_cursor || null
@@ -581,6 +592,26 @@ export async function runCollectionsCensus(
         if (error) failed = `wallet_moments_cache serial fill: ${error.message}`
         else rep.wmc_serial_filled += data?.length ?? 0
       }
+      // TOUCH (2026-11-29): the insert-only write never advanced last_seen_at on a row this walk SEES, so
+      // prune_stale_wmc (weekly; non-saved wallets' rows unseen 14 days) deleted still-held cards and this
+      // census re-inserted them with no FMV — 11-29: 1,284,252 rows pruned, ~26k Candy rows re-priced per
+      // 2-hourly fill. Same class as #227. Mark the rows this walk saw as seen, only once > 3 days stale;
+      // a SOLD card's old-owner row is not seen here and still ages out. NON-FATAL by design: the next lap
+      // (hours, against a 14-day window) retries, so a failure is counted, not allowed to fail the page.
+      if (!failed) {
+        const staleBefore = now() - TOUCH_AFTER_MS
+        const touch = attributed.rows.filter((r) =>
+          (ex.rows.get(String(r.moment_id)) ?? []).some((e) => e.wallet === r.wallet_address && e.seen != null && Date.parse(e.seen) < staleBefore))
+        for (let i = 0; i < touch.length; i += WRITE_CHUNK) {
+          const chunk = touch.slice(i, i + WRITE_CHUNK)
+          const { data, error } = await db.rpc("candy_touch_wmc_seen", {
+            p_wallets: chunk.map((r) => r.wallet_address),
+            p_moments: chunk.map((r) => String(r.moment_id)),
+          })
+          if (error) rep.wmc_touch_errors++
+          else rep.wmc_touched += typeof data === "number" ? data : 0
+        }
+      }
       // A listing follows its CARD (2026-11-09, inbox 2026-11-10T0430Z): the repointed cards'
       // candy_listings rows (both venues, active or retired) move to the card's new edition, so
       // listing history stays on the real edition and the orphan cleanups can retire the old one.
@@ -683,6 +714,8 @@ export async function runCollectionsCensus(
     out.unhydrated_skipped += rep.unhydrated_skipped
     out.wmc_repointed += rep.wmc_repointed
     out.wmc_serial_filled += rep.wmc_serial_filled
+    out.wmc_touched += rep.wmc_touched
+    out.wmc_touch_errors += rep.wmc_touch_errors
     out.listings_repointed += rep.listings_repointed
     out.offers_repointed += rep.offers_repointed
     out.sales_repointed += rep.sales_repointed
