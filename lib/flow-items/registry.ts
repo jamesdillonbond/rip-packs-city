@@ -23,6 +23,13 @@ export const BALLERZ_SET_IDS: ReadonlySet<number> = new Set([1, 2, 3])
  */
 export const MFL_PUBLISHER_WALLETS: ReadonlySet<string> = new Set(["0x15e71a9f7fe7d53d"])
 
+/**
+ * MFL's pack-distribution wallet: after MFLPack.Opened burns a pack, this wallet signs and pays
+ * a SEPARATE tx that withdraws the Players from itself and deposits them to the opener (3 of 3
+ * probed openings, 2026-11-28, ~25 blocks later). A Player transfer FROM it is a pack delivery.
+ */
+export const MFL_DISTRIBUTOR_WALLETS: ReadonlySet<string> = new Set(["0xff8d2bbed8164db0"])
+
 export type FlowItemKind = "player" | "club" | "pack" | "baller"
 
 export interface FlowItemType {

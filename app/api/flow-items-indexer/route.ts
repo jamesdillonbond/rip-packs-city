@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { getSealedHeight } from "@/lib/flow-items/chain"
 import { resolveSales, scanSales, writeIngest } from "@/lib/flow-items/ingest"
+import { scanOpenings, writeOpenings } from "@/lib/flow-items/openings"
 import { readBallerzTemplates, readPackTemplates } from "@/lib/flow-items/catalog"
 
 // ── Item-grain Flow sales indexer: MFL (players, clubs, packs) + BALLERZ ──────────
@@ -23,6 +24,7 @@ export const maxDuration = 300
 
 const PIPELINE = "flow-items-indexer"
 const BACKFILL_PIPELINE = "flow-items-backfill"
+const OPENINGS_PIPELINE = "flow-items-openings-backfill"
 const CATALOG_PIPELINE = "flow-items-catalog"
 const CURSOR_ID = "flow-items-indexer"
 const MAX_RANGE = 60_000
@@ -103,6 +105,9 @@ async function runLive(start: number, startedAt: string) {
     }
     const target = Math.min(last + MAX_RANGE, head)
     const r = await ingestRange(last + 1, target)
+    // MFL Pack openings + the Players MFL delivered for them (2026-11-28), same range, same rules.
+    const op = await scanOpenings(last + 1, target)
+    const ow = await writeOpenings(db, op)
     found = r.scan.candidates.length
     written = r.written
     skipped = r.resolved.priced - r.resolved.sales.length + (r.scan.candidates.length - r.resolved.priced)
@@ -110,7 +115,7 @@ async function runLive(start: number, startedAt: string) {
     // Hold the cursor just below the first window that failed to read, AND below the first sale
     // whose transaction could not be read (that sale was dropped; the next run re-reads it —
     // writes ignore duplicates).
-    const holds = [r.scan.firstFailed, r.resolved.firstTxFailedHeight].filter((h): h is number => typeof h === "number")
+    const holds = [r.scan.firstFailed, r.resolved.firstTxFailedHeight, op.firstFailed, op.firstTxFailedHeight].filter((h): h is number => typeof h === "number")
     const cursorTarget = holds.length ? Math.min(...holds) - 1 : target
     if (cursorTarget > last) {
       const { error: wErr } = await db.from("event_cursor").update({ last_processed_block: cursorTarget, updated_at: new Date().toISOString() }).eq("id", CURSOR_ID)
@@ -123,7 +128,13 @@ async function runLive(start: number, startedAt: string) {
     } else if (typeof r.resolved.firstTxFailedHeight === "number") {
       ok = false
       error = `${r.resolved.counts.tx_read_failed} sale(s) dropped: transaction read failed from block ${r.resolved.firstTxFailedHeight}; cursor held below it`
+    } else if (op.firstFailed !== null || op.firstTxFailedHeight !== null) {
+      ok = false
+      error = op.firstFailed !== null
+        ? `openings window ${op.firstFailed} failed to read (${op.firstError}); cursor held below it`
+        : `${op.counts.tx_read_failed} opening/delivery tx(s) unread from block ${op.firstTxFailedHeight}; cursor held below it`
     }
+    extra.openings = { ...op.counts, opens_found: op.opens.length, deliveries_found: op.deliveries.length, opens_written: ow.opens, deliveries_written: ow.deliveries, players_read: ow.items }
     extra.blocks_scanned = Number(cursorAfter) - last
     extra.elapsed_ms = Date.now() - start
   } catch (err) {
@@ -141,6 +152,30 @@ export async function POST(req: NextRequest) {
   if (!tokenMatches(bearer, "INGEST_SECRET_TOKEN", "CRON_SECRET")) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
   const mode = req.nextUrl.searchParams.get("mode") ?? "live"
+
+  if (mode === "openings") {
+    // MFL Pack openings history for one explicit range (≤ 60k blocks), synchronous; 207 when any
+    // window or tx failed to read, so the caller re-runs the range. Writes ignore duplicates.
+    const from = Number(req.nextUrl.searchParams.get("from"))
+    const to = Number(req.nextUrl.searchParams.get("to"))
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from <= 0 || to < from || to - from + 1 > MAX_RANGE) {
+      return NextResponse.json({ error: `from/to must be integers with 0 < from <= to and a span ≤ ${MAX_RANGE}` }, { status: 400 })
+    }
+    await writeInvocationHeartbeat({ pipeline: OPENINGS_PIPELINE, startedAtMs: start })
+    try {
+      const op = await scanOpenings(from, to, 6)
+      const ow = await writeOpenings(db, op)
+      const ok = op.firstFailed === null && op.firstTxFailedHeight === null
+      const error = ok ? null : op.firstFailed !== null ? `window ${op.firstFailed} failed to read (${op.firstError})` : `${op.counts.tx_read_failed} tx(s) unread from block ${op.firstTxFailedHeight}`
+      const extra = { ...op.counts, from, to, opens_found: op.opens.length, deliveries_found: op.deliveries.length, opens_written: ow.opens, deliveries_written: ow.deliveries, players_read: ow.items, elapsed_ms: Date.now() - start }
+      await logRun(OPENINGS_PIPELINE, startedAt, { found: op.opens.length, written: ow.opens, skipped: op.counts.opener_not_found, ok, error, cursorBefore: String(from), cursorAfter: String(to), extra })
+      return NextResponse.json({ ok, error, ...extra }, { status: ok ? 200 : 207 })
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err)
+      await logRun(OPENINGS_PIPELINE, startedAt, { found: 0, written: 0, skipped: 0, ok: false, error, cursorBefore: String(from), cursorAfter: null, extra: { from, to } })
+      return NextResponse.json({ ok: false, error }, { status: 500 })
+    }
+  }
 
   if (mode === "backfill") {
     const from = Number(req.nextUrl.searchParams.get("from"))

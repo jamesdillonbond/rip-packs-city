@@ -2,6 +2,7 @@ name: Flow items backfill (MFL + BALLERZ, dispatch-only)
 # One-shot history load for the item-grain lane added 2026-11-28 (app/api/flow-items-indexer).
 #   task=catalog   MFL pack templates + all 10,024 BALLERZ templates (one call).
 #   task=backfill  sales history [from, to], walked in 60k-block calls by 2 parallel slices (4 drew HTTP 429).
+#   task=openings  MFL Pack openings + the Players MFL delivered for them, same walk (2026-11-28).
 # The access node serves blocks from height 137,390,342 (2025-12-29); older history waits
 # for Dune (credits renew 2026-12-14). The live lane (vercel.json) starts at 172,646,057.
 # A call answering 207 had a window it could not read: it is re-run up to 3 times, and a
@@ -10,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: "catalog or backfill"
+        description: "catalog, backfill or openings"
         required: true
         default: "backfill"
       from:
@@ -47,7 +48,7 @@ jobs:
           [ "$code" = "200" ]
 
   backfill:
-    if: ${{ inputs.task == 'backfill' }}
+    if: ${{ inputs.task == 'backfill' || inputs.task == 'openings' }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
@@ -61,7 +62,9 @@ jobs:
           FROM: ${{ inputs.from }}
           TO: ${{ inputs.to }}
           SLICE: ${{ matrix.slice }}
+          TASK: ${{ inputs.task }}
         run: |
+          if [ "$TASK" = "openings" ]; then KEY=opens_written; else KEY=sale_rows_written; fi
           SPAN=60000
           total=$(( TO - FROM + 1 ))
           per=$(( (total + 1) / 2 ))
@@ -77,14 +80,14 @@ jobs:
             for attempt in 1 2 3 4; do
               code=$(curl -sS -o out.json -w '%{http_code}' --max-time 295 -X POST \
                 -H "Authorization: Bearer $TOKEN" \
-                "https://www.rippackscity.com/api/flow-items-indexer?mode=backfill&from=$cur&to=$to") || code=000
+                "https://www.rippackscity.com/api/flow-items-indexer?mode=$TASK&from=$cur&to=$to") || code=000
               if [ "$code" = "200" ]; then ok=yes; break; fi
               echo "  $cur-$to attempt $attempt: HTTP $code $(head -c 300 out.json)"
               sleep $(( attempt * 10 ))
             done
             if [ "$ok" = "yes" ]; then
-              n=$(jq -r '.sale_rows_written // empty' out.json) || n=""
-              if [ -z "$n" ]; then echo "::error::$cur-$to answered 200 without sale_rows_written"; failed="$failed $cur-$to"; cur=$(( to + 1 )); continue; fi
+              n=$(jq -r --arg k "$KEY" '.[$k] // empty' out.json) || n=""
+              if [ -z "$n" ]; then echo "::error::$cur-$to answered 200 without $KEY"; failed="$failed $cur-$to"; cur=$(( to + 1 )); continue; fi
               written=$(( written + n ))
               echo "  $cur-$to ok, sales written $n"
             else
@@ -92,7 +95,7 @@ jobs:
             fi
             cur=$(( to + 1 ))
           done
-          echo "slice $SLICE done: $written sale rows written"
+          echo "slice $SLICE done: $written rows written ($KEY)"
           if [ -n "$failed" ]; then
             echo "::error::ranges that never read cleanly:$failed"
             exit 1

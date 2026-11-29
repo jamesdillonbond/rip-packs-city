@@ -13,6 +13,9 @@ const logged: Array<Record<string, unknown>> = []
 const scan = vi.fn()
 const resolve = vi.fn()
 const write = vi.fn()
+const openScan = vi.fn()
+const openWrite = vi.fn()
+const okOpenings = { opens: [], deliveries: [], items: [], counts: { windows: 0, opened_events: 0, distributor_withdrawals: 0, tx_read_failed: 0, opener_not_found: 0, holder_read_failed: 0 }, firstFailed: null, firstError: null, firstTxFailedHeight: null }
 
 vi.mock("next/server", async (importOriginal) => {
   const actual = await importOriginal<typeof import("next/server")>()
@@ -32,6 +35,10 @@ vi.mock("@/lib/flow-items/ingest", () => ({
   scanSales: (...a: unknown[]) => scan(...a),
   resolveSales: (...a: unknown[]) => resolve(...a),
   writeIngest: (...a: unknown[]) => write(...a),
+}))
+vi.mock("@/lib/flow-items/openings", () => ({
+  scanOpenings: (...a: unknown[]) => openScan(...a),
+  writeOpenings: (...a: unknown[]) => openWrite(...a),
 }))
 vi.mock("@/lib/flow-items/catalog", () => ({ readPackTemplates: async () => [], readBallerzTemplates: async () => [] }))
 vi.mock("@/lib/flow-items/chain", () => ({ getSealedHeight: async () => 100 }))
@@ -53,6 +60,8 @@ describe("POST /api/flow-items-indexer", () => {
     scan.mockReset().mockResolvedValue(okScan)
     resolve.mockReset().mockResolvedValue(okResolve)
     write.mockReset().mockResolvedValue({ written: 1, itemsWritten: 0 })
+  openScan.mockReset().mockResolvedValue(okOpenings)
+  openWrite.mockReset().mockResolvedValue({ opens: 0, deliveries: 0, items: 0 })
   })
 
   it("401s without the bearer token", async () => {
@@ -100,6 +109,19 @@ describe("POST /api/flow-items-indexer", () => {
     expect((await res.json()).ok).toBe(false)
     expect(logged.at(-1)).toMatchObject({ p_ok: false })
     expect(String(logged.at(-1)?.p_error)).toMatch(/3 sale\(s\) dropped.*640/)
+  })
+
+  it("openings mode writes what it read, and a failed window or tx is a 207 the workflow re-runs", async () => {
+    openWrite.mockResolvedValue({ opens: 4, deliveries: 3, items: 9 })
+    let res = await POST(makeReq({ url: url + "?mode=openings&from=1&to=1000", auth: `Bearer ${TOKEN}` }))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ ok: true, opens_written: 4, deliveries_written: 3, players_read: 9 })
+    expect(logged.at(-1)).toMatchObject({ p_pipeline: "flow-items-openings-backfill", p_ok: true })
+    openScan.mockResolvedValue({ ...okOpenings, firstTxFailedHeight: 55, counts: { ...okOpenings.counts, tx_read_failed: 2 } })
+    res = await POST(makeReq({ url: url + "?mode=openings&from=1&to=1000", auth: `Bearer ${TOKEN}` }))
+    expect(res.status).toBe(207)
+    expect(logged.at(-1)).toMatchObject({ p_ok: false })
+    expect((await POST(makeReq({ url: url + "?mode=openings&from=5&to=1", auth: `Bearer ${TOKEN}` }))).status).toBe(400)
   })
 
   it("a write failure is a logged ok:false 500, not a success", async () => {

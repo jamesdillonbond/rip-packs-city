@@ -21,6 +21,9 @@ const db = vi.hoisted(() => ({
 const scan = vi.fn()
 const resolve = vi.fn()
 const write = vi.fn()
+const openScan = vi.fn()
+const openWrite = vi.fn()
+const okOpenings = { opens: [], deliveries: [], items: [], counts: { windows: 0, opened_events: 0, distributor_withdrawals: 0, tx_read_failed: 0, opener_not_found: 0, holder_read_failed: 0 }, firstFailed: null, firstError: null, firstTxFailedHeight: null }
 let head = 1500
 
 vi.mock("next/server", async (importOriginal) => {
@@ -55,6 +58,10 @@ vi.mock("@/lib/flow-items/ingest", () => ({
   scanSales: (...a: unknown[]) => scan(...a),
   resolveSales: (...a: unknown[]) => resolve(...a),
   writeIngest: (...a: unknown[]) => write(...a),
+}))
+vi.mock("@/lib/flow-items/openings", () => ({
+  scanOpenings: (...a: unknown[]) => openScan(...a),
+  writeOpenings: (...a: unknown[]) => openWrite(...a),
 }))
 vi.mock("@/lib/flow-items/chain", () => ({ getSealedHeight: async () => head }))
 vi.mock("@/lib/flow-items/catalog", () => ({
@@ -92,6 +99,8 @@ beforeEach(() => {
   scan.mockReset().mockResolvedValue(okScan)
   resolve.mockReset().mockResolvedValue(okResolve)
   write.mockReset().mockResolvedValue({ written: 1, itemsWritten: 0 })
+  openScan.mockReset().mockResolvedValue(okOpenings)
+  openWrite.mockReset().mockResolvedValue({ opens: 0, deliveries: 0, items: 0 })
 })
 
 describe("live tick", () => {
@@ -123,6 +132,28 @@ describe("live tick", () => {
     resolve.mockResolvedValue({ ...okResolve, counts: { tx_read_failed: 1 }, firstTxFailedHeight: 1100 })
     await tick()
     expect(db.cursor).toBe(1099)
+  })
+
+  it("scans MFL Pack openings over the SAME range and records what it found", async () => {
+    openScan.mockResolvedValue({ ...okOpenings, opens: [{ open_tx: "o1" }], deliveries: [{ delivery_tx: "d1" }] })
+    openWrite.mockResolvedValue({ opens: 1, deliveries: 1, items: 3 })
+    const run = await tick()
+    expect(openScan.mock.calls[0].slice(0, 2)).toEqual([1001, 1500])
+    expect(run).toMatchObject({ p_ok: true, p_cursor_after: "1500" })
+    expect((run.p_extra as Record<string, any>).openings).toMatchObject({ opens_written: 1, deliveries_written: 1, players_read: 3 })
+  })
+
+  it("an openings window or tx that failed holds the cursor below it — a missed opening is never a finished run", async () => {
+    openScan.mockResolvedValue({ ...okOpenings, firstFailed: 1301, firstError: "HTTP 429" })
+    let run = await tick()
+    expect(db.cursor).toBe(1300)
+    expect(run).toMatchObject({ p_ok: false })
+    expect(String(run.p_error)).toContain("openings window 1301")
+    db.cursor = 1000
+    openScan.mockResolvedValue({ ...okOpenings, firstTxFailedHeight: 1450, counts: { ...okOpenings.counts, tx_read_failed: 1 } })
+    run = await tick()
+    expect(db.cursor).toBe(1449)
+    expect(String(run.p_error)).toMatch(/opening\/delivery tx.*1450/)
   })
 
   it("a failed cursor write is ok:false and reports the cursor where it IS", async () => {
