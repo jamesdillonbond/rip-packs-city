@@ -428,7 +428,7 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
           {it ? <p style={muted}>{itemSubtitle(kind, it.overall, it.positions, it.division)}</p> : null}
           {!item.ok ? <Unavailable what="this item" /> : null}
           {item.ok && !it && !opened ? <p style={muted}>{"RPC has not read this item's details yet; it appears here once it trades."}</p> : null}
-          {opened ? <p style={muted} data-state="opened">{`This Pack was opened ${timeAgo(opened.opened_at)} (${shortDatePt(opened.opened_at)}) and no longer exists on chain.`}</p> : null}
+          {opened ? <p style={muted} data-state="opened">{`${opened.template_name ? `This ${opened.template_name}` : "This Pack"} was opened ${timeAgo(opened.opened_at)} (${shortDatePt(opened.opened_at)}) and no longer exists on chain.`}</p> : null}
           {kind === "player" ? (
             <div style={{ marginTop: 12 }}>
               {ladder && !ladder.ok ? <Unavailable what="comparable sales" /> : comp ? (
@@ -469,8 +469,16 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
       {kind === "pack" && opened ? (
         <section className="rpc-card" style={card} aria-label="What this Pack produced">
           <h2 style={h2}>What this Pack produced</h2>
-          {opened.players === null ? (
+          {opened.attribution === "club_only" ? (
+            <p style={muted}>{"This Pack type yields a Club. RPC does not record Club deliveries yet, so the Club it produced isn't shown."}</p>
+          ) : opened.attribution === "none_yet" ? (
             <p style={muted}>{"RPC recorded the opening but not yet MFL's delivery of the Players."}</p>
+          ) : opened.attribution === "unattributable" || opened.players === null ? (
+            <p style={muted}>
+              {opened.expected_players === null
+                ? "RPC recorded MFL delivering Players to this collector after the opening, but doesn't know this Pack's type, so it can't tell which Players came from it."
+                : `This Pack type yields ${opened.expected_players} Players, and the deliveries RPC recorded after the opening don't match that, so it can't tell which Players came from it.`}
+            </p>
           ) : (
             <ul style={{ ...muted, margin: 0, paddingLeft: 18 }}>
               {opened.players.map((pl) => (

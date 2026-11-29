@@ -211,12 +211,12 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
   it("an opened Pack says it was opened and lists the Players it produced — not 'appears once it trades'", async () => {
     reads.item.mockResolvedValue({ ok: true, value: null })
     reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
-    reads.opening.mockResolvedValue({ ok: true, value: { opened_at: new Date().toISOString(), opener: "0x1", open_tx: "t", players: [
+    reads.opening.mockResolvedValue({ ok: true, value: { opened_at: new Date().toISOString(), opener: "0x1", open_tx: "t", template_name: "Kickoff Pack", expected_players: 2, yields_club: false, attribution: "exact", players: [
       { nft_id: 255040, name: "Kelvin Dale", overall: 70, positions: ["RW", "CAM"] },
       { nft_id: 336398, name: null, overall: null, positions: null },
     ] } })
     const out = await html(ItemDetail({ collection: mfl, kind: "pack", nftId: 251758 }))
-    expect(out).toContain("This Pack was opened")
+    expect(out).toContain("This Kickoff Pack was opened")
     expect(out).not.toContain("appears here once it trades")
     expect(out).toContain("What this Pack produced")
     expect(out).toContain('href="/mfl/item/player/255040"')
@@ -228,8 +228,16 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
   it("an opening without a recorded delivery says so; a failed opening read says unavailable", async () => {
     reads.item.mockResolvedValue({ ok: true, value: null })
     reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
-    reads.opening.mockResolvedValue({ ok: true, value: { opened_at: new Date().toISOString(), opener: "0x1", open_tx: "t", players: null } })
+    const op = { opened_at: new Date().toISOString(), opener: "0x1", open_tx: "t", template_name: null, expected_players: null, yields_club: false, players: null }
+    reads.opening.mockResolvedValue({ ok: true, value: { ...op, attribution: "none_yet" } })
     expect(await html(ItemDetail({ collection: mfl, kind: "pack", nftId: 1 }))).toMatch(/not yet MFL(?:&#x27;|')s delivery/)
+    // Deliveries that don't match the Pack's type: no list, and it says why (never a partial list).
+    reads.opening.mockResolvedValue({ ok: true, value: { ...op, template_name: "Standard Pack", expected_players: 3, attribution: "unattributable" } })
+    const un = await html(ItemDetail({ collection: mfl, kind: "pack", nftId: 1 }))
+    expect(un).toContain("yields 3 Players")
+    expect(un).not.toContain("/mfl/item/player/")
+    reads.opening.mockResolvedValue({ ok: true, value: { ...op, template_name: "Club Pack", expected_players: 0, yields_club: true, attribution: "club_only" } })
+    expect(await html(ItemDetail({ collection: mfl, kind: "pack", nftId: 1 }))).toContain("yields a Club")
     reads.opening.mockResolvedValue({ ok: false, error: "x" })
     const failed = await html(ItemDetail({ collection: mfl, kind: "pack", nftId: 1 }))
     expect(failed).not.toContain("This Pack was opened")

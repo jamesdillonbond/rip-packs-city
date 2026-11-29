@@ -404,13 +404,42 @@ export async function readBallerzFacets(): Promise<Read<{ teams: Array<{ team: s
   }
 }
 
-// ── An MFL Pack's opening and the Players it produced (2026-11-28, lib/flow-items/openings.ts) ──
+// ── An MFL Pack's opening and the Players it produced (2026-11-28; attribution rewritten 11-29) ──
+//
+// ⚠ MFL often delivers a Pack's Players ONE PER TX (11-29: of 3,000 openings, 1,500+ were followed by
+// several deliveries), so "the first delivery after the opening" listed only part of a Pack. A
+// Pack's Players are now the deliveries to its opener from the opening up to that opener's NEXT
+// opening (or 300 blocks), and they are attributed only when their count equals what the Pack's
+// type yields (its non-Club slot counts, mfl_pack_templates.slots). Anything else is reported as
+// unattributable — never a partial or a borrowed list.
 export interface PackOpening {
   opened_at: string
   opener: string
   open_tx: string
-  /** null = no MFL delivery to the opener within 300 blocks of the opening recorded (yet). */
+  template_name: string | null
+  /** Players the Pack's type yields; null when the type is unknown. */
+  expected_players: number | null
+  /** The Pack's type yields a Club (Club Packs) — RPC does not record Club deliveries yet. */
+  yields_club: boolean
+  /** exact = players listed are this Pack's; none_yet = no delivery recorded yet; unattributable = deliveries do not match the Pack's type (or the type is unknown). */
+  attribution: "exact" | "none_yet" | "unattributable" | "club_only"
   players: Array<{ nft_id: number; name: string | null; overall: number | null; positions: string[] | null }> | null
+}
+
+type Slot = { type?: string; count?: string | number }
+
+/** Pure: Players a template yields and whether it yields a Club. */
+export function packYield(slots: unknown): { players: number; club: boolean } | null {
+  if (!Array.isArray(slots) || slots.length === 0) return null
+  let players = 0
+  let club = false
+  for (const sl of slots as Slot[]) {
+    const n = Number(sl?.count)
+    if (!Number.isInteger(n) || n < 0) return null
+    if (String(sl?.type ?? "").toUpperCase() === "CLUB") club = club || n > 0
+    else players += n
+  }
+  return { players, club }
 }
 
 /** ok + null = RPC has not recorded this Pack being opened. A failed read is ok:false. */
@@ -424,27 +453,49 @@ export async function readPackOpening(packId: number): Promise<Read<PackOpening 
     if (!open) return { ok: true, value: null }
     const o = open as { open_tx: string; opener: string; block_height: number | string; opened_at: string }
     const h = Number(o.block_height)
-    const { data: del, error: dErr } = await boundedRead(
-      db.from("mfl_player_deliveries").select("player_ids,block_height").eq("to_address", o.opener).gte("block_height", h).lte("block_height", h + 300).order("block_height", { ascending: true }).limit(1).maybeSingle(),
+
+    // The Pack's type: from RPC's own read of the Pack, else its mint record.
+    const [{ data: item, error: itErr }, { data: mint, error: mErr }, { data: nextOpen, error: nErr }] = await Promise.all([
+      boundedRead(db.from("flow_items").select("pack_template_id").eq("collection_id", MFL_COLLECTION_ID).eq("kind", "pack").eq("nft_id", packId).maybeSingle(), "flow-items/pack-item"),
+      boundedRead(db.from("mfl_pack_mints").select("template_id").eq("pack_id", packId).maybeSingle(), "flow-items/pack-mint"),
+      boundedRead(db.from("mfl_pack_opens").select("block_height").eq("opener", o.opener).gt("block_height", h).order("block_height", { ascending: true }).limit(1).maybeSingle(), "flow-items/pack-next-open"),
+    ])
+    if (itErr || mErr || nErr) return { ok: false, error: String((itErr ?? mErr ?? nErr)?.message ?? "read failed") }
+    const templateId = (item as { pack_template_id?: number | null } | null)?.pack_template_id ?? (mint as { template_id?: number } | null)?.template_id ?? null
+    let templateName: string | null = null
+    let yieldOf: { players: number; club: boolean } | null = null
+    if (templateId != null) {
+      const { data: t, error: tErr } = await boundedRead(db.from("mfl_pack_templates").select("name,slots").eq("id", templateId).maybeSingle(), "flow-items/pack-template")
+      if (tErr) return { ok: false, error: String(tErr.message ?? tErr) }
+      templateName = (t as { name?: string } | null)?.name ?? null
+      yieldOf = packYield((t as { slots?: unknown } | null)?.slots)
+    }
+
+    const base = { opened_at: o.opened_at, opener: o.opener, open_tx: o.open_tx, template_name: templateName, expected_players: yieldOf ? yieldOf.players : null, yields_club: yieldOf?.club ?? false }
+    if (yieldOf && yieldOf.players === 0) return { ok: true, value: { ...base, attribution: yieldOf.club ? "club_only" : "unattributable", players: null } }
+
+    const until = Math.min(h + 300, nextOpen ? Number((nextOpen as { block_height: number | string }).block_height) - 1 : h + 300)
+    const { data: dels, error: dErr } = await boundedRead(
+      db.from("mfl_player_deliveries").select("player_ids,block_height").eq("to_address", o.opener).gte("block_height", h).lte("block_height", until).order("block_height", { ascending: true }),
       "flow-items/pack-delivery",
     )
     if (dErr) return { ok: false, error: String(dErr.message ?? dErr) }
-    let players: PackOpening["players"] = null
-    const ids = (del as { player_ids?: Array<number | string> } | null)?.player_ids?.map(Number) ?? null
-    if (ids && ids.length) {
-      const { data: rows, error: iErr } = await boundedRead(
-        db.from("flow_items").select("nft_id,name,overall,positions").eq("collection_id", MFL_COLLECTION_ID).eq("kind", "player").in("nft_id", ids),
-        "flow-items/pack-players",
-      )
-      if (iErr) return { ok: false, error: String(iErr.message ?? iErr) }
-      type PlayerRow = { nft_id: number | string; name: string | null; overall: number | null; positions: string[] | null }
-      const byId = new Map<number, PlayerRow>(((rows ?? []) as PlayerRow[]).map((r) => [Number(r.nft_id), r]))
-      players = ids.map((id) => {
-        const r = byId.get(id)
-        return { nft_id: id, name: r?.name ?? null, overall: r?.overall ?? null, positions: r?.positions ?? null }
-      })
-    }
-    return { ok: true, value: { opened_at: o.opened_at, opener: o.opener, open_tx: o.open_tx, players } }
+    const ids = ((dels ?? []) as Array<{ player_ids?: Array<number | string> }>).flatMap((d) => (d.player_ids ?? []).map(Number))
+    if (ids.length === 0) return { ok: true, value: { ...base, attribution: "none_yet", players: null } }
+    if (!yieldOf || ids.length !== yieldOf.players) return { ok: true, value: { ...base, attribution: "unattributable", players: null } }
+
+    const { data: rows, error: iErr } = await boundedRead(
+      db.from("flow_items").select("nft_id,name,overall,positions").eq("collection_id", MFL_COLLECTION_ID).eq("kind", "player").in("nft_id", ids),
+      "flow-items/pack-players",
+    )
+    if (iErr) return { ok: false, error: String(iErr.message ?? iErr) }
+    type PlayerRow = { nft_id: number | string; name: string | null; overall: number | null; positions: string[] | null }
+    const byId = new Map<number, PlayerRow>(((rows ?? []) as PlayerRow[]).map((r) => [Number(r.nft_id), r]))
+    const players = ids.map((id) => {
+      const r = byId.get(id)
+      return { nft_id: id, name: r?.name ?? null, overall: r?.overall ?? null, positions: r?.positions ?? null }
+    })
+    return { ok: true, value: { ...base, attribution: "exact", players } }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }

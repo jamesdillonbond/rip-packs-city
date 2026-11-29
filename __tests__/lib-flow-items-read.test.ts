@@ -238,29 +238,56 @@ describe("MFL Clubs by division (backtest 2026-11-28: a typical price only at �
   })
 })
 
-describe("readPackOpening (2026-11-28)", () => {
-  it("not opened is ok:null; an opening pairs with the opener's delivery within 300 blocks and names its Players", async () => {
+describe("readPackOpening — attribution by pack type (2026-11-29)", () => {
+  const open = { open_tx: "t", opener: "0xab", block_height: "1000", opened_at: "2026-11-29T00:00:00Z" }
+  const kickoff = { name: "Kickoff Pack", slots: [{ type: "COMMON", count: "2" }] }
+
+  it("not opened is ok:null", async () => {
     const { readPackOpening } = await import("@/lib/flow-items/read")
     state.queue.push({ data: null, error: null })
     expect(await readPackOpening(5)).toEqual({ ok: true, value: null })
-    state.queue.push({ data: { open_tx: "t", opener: "0xab", block_height: "1000", opened_at: "2026-11-29T00:00:00Z" }, error: null })
-    state.queue.push({ data: { player_ids: ["7", "8"], block_height: 1025 }, error: null })
-    state.queue.push({ data: [{ nft_id: "7", name: "A", overall: 70, positions: ["CB"] }], error: null })
-    const r = await readPackOpening(5)
-    expect(r).toEqual({ ok: true, value: { opened_at: "2026-11-29T00:00:00Z", opener: "0xab", open_tx: "t", players: [
-      { nft_id: 7, name: "A", overall: 70, positions: ["CB"] },
-      { nft_id: 8, name: null, overall: null, positions: null },
-    ] } })
-    expect(called("gte").at(-1)).toEqual(["block_height", 1000])
-    expect(called("lte").at(-1)).toEqual(["block_height", 1300])
   })
 
-  it("a failed read at any step is ok:false, never 'not opened'", async () => {
+  it("lists the Players only when the deliveries before the opener's next opening match the Pack's yield — one-per-tx deliveries are summed", async () => {
     const { readPackOpening } = await import("@/lib/flow-items/read")
+    state.queue.push({ data: open, error: null }) // the opening
+    state.queue.push({ data: null, error: null }) // RPC never saw the Pack held
+    state.queue.push({ data: { template_id: 53 }, error: null }) // its mint record
+    state.queue.push({ data: { block_height: 1100 }, error: null }) // the opener's next opening
+    state.queue.push({ data: kickoff, error: null })
+    state.queue.push({ data: [{ player_ids: ["7"], block_height: 1020 }, { player_ids: ["8"], block_height: 1030 }], error: null })
+    state.queue.push({ data: [{ nft_id: "7", name: "A", overall: 70, positions: ["CB"] }], error: null })
+    const r = await readPackOpening(5)
+    expect(r).toMatchObject({ ok: true, value: { attribution: "exact", template_name: "Kickoff Pack", expected_players: 2 } })
+    expect(r.ok && r.value?.players?.map((x) => x.nft_id)).toEqual([7, 8])
+    // The window ends before the opener's next opening.
+    expect(called("lte").at(-1)).toEqual(["block_height", 1099])
+  })
+
+  it("a count that does not match the yield is unattributable — no partial list", async () => {
+    const { readPackOpening } = await import("@/lib/flow-items/read")
+    state.queue.push({ data: open, error: null })
+    state.queue.push({ data: null, error: null })
+    state.queue.push({ data: { template_id: 53 }, error: null })
+    state.queue.push({ data: null, error: null })
+    state.queue.push({ data: kickoff, error: null })
+    state.queue.push({ data: [{ player_ids: ["7"], block_height: 1020 }], error: null })
+    const r = await readPackOpening(5)
+    expect(r).toMatchObject({ ok: true, value: { attribution: "unattributable", players: null, expected_players: 2 } })
+  })
+
+  it("a Club Pack is club_only; an unknown type with deliveries is unattributable; a failed read is ok:false", async () => {
+    const { readPackOpening, packYield } = await import("@/lib/flow-items/read")
+    expect(packYield([{ type: "CLUB", count: "1" }])).toEqual({ players: 0, club: true })
+    expect(packYield([{ type: "COMMON", count: "1" }, { type: "LIMITED", count: "1" }, { type: "UNCOMMON", count: 1 }])).toEqual({ players: 3, club: false })
+    expect(packYield([])).toBeNull()
+    state.queue.push({ data: open, error: null })
+    state.queue.push({ data: null, error: null })
+    state.queue.push({ data: null, error: null }) // no mint record either
+    state.queue.push({ data: null, error: null })
+    state.queue.push({ data: [{ player_ids: ["7"], block_height: 1020 }], error: null })
+    expect(await readPackOpening(5)).toMatchObject({ ok: true, value: { attribution: "unattributable", expected_players: null } })
     state.queue.push({ data: null, error: { message: "down" } })
     expect(await readPackOpening(5)).toEqual({ ok: false, error: "down" })
-    state.queue.push({ data: { open_tx: "t", opener: "0xab", block_height: 1, opened_at: "x" }, error: null })
-    state.queue.push({ data: null, error: { message: "deliv down" } })
-    expect(await readPackOpening(5)).toEqual({ ok: false, error: "deliv down" })
   })
 })
