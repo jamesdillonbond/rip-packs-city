@@ -13,6 +13,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 7:13 PM PT — 🚀 code — legacy /edition/<uuid> no longer bounces anonymous visitors to /login
+- The flat `/edition/<uuid>` route only redirects to the public `/<collection>/edition/<key>`, but the proxy gated it — so the **25 row links on the anon-public `/analytics/fmv`** (`FmvDashboard`; `EditionGrid` links the same way) and every old share of the flat URL sent signed-out readers to `/login` (verified live, 307). Found by tracing the one `client_error` beacon of the last 72 h to its route. `proxy.ts` now admits UUID-shaped `/edition/<uuid>` on GET/HEAD, anchored (`/edition/12345`, deeper paths, `.png` suffixes and POST stay gated — pinned). Revert: `git revert` the commit titled "proxy: legacy /edition/<uuid> resolver is anon-public".
+
 ### 2026-11-28 · 7:06 PM PT — 📝 DOCS — Panini 8-hourly FULL verified on live runs (2 PM walk, 6 PM full) + first per-run gain reading
 
 2 PM PT run `walk/none/0`, 6 PM PT `full/budget/13,796`. 2 PM run writes 401 / 329 (FULL) → 783 (WALK); unchanged walk runs ±~15 %. Appended to `docs/handoff-2026-11-28-panini-full-every-8h.md`. **Revert:** revert this commit by message.
