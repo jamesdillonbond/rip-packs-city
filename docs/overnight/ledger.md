@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 8:35 PM PT — 🚀 code + 🗄️ DB — MFL Clubs priced by division (typical price only at ≥ 20 sales)
+- DB: `audit_20261128_mfl_club_ladder` applied 7:55 PM PT — new `get_mfl_club_ladder(p_days)` (per-division sales ≥ $1: median, p25/p75, mean); anon EXECUTE granted, verified. Revert: `drop function public.get_mfl_club_ladder(integer);`.
+- Backtest (Aug 1 → Nov 28, walk-forward, sales ≥ $1): accuracy follows the comparable count — ≥ 20 sales → median within ±25 % ~90 % (978 sales); 3–19 → 46–64 %. Rule (`clubValueFor`): ≥ 20 → typical price; 3–19 → middle half only; < 3 → none.
+- Code: Club item page shows the typical price or range; MFL overview gains a "Club prices by division" table; binder Club cards show "Typical" / "Division sold" (holdings API `club_values`, read only when a Club is held; a failed read → "Club prices unavailable"); concierge get_item_collection takes `division`. Clubs stay out of the squad estimate. Tests: component-ItemViews (inverted "a Club is never priced" → priced by division), component-ItemBinder, api-flow-items-holdings, lib-flow-items-read, concierge-item-collection-tool. Revert: find the commit by message "MFL Clubs priced by division".
+
 ### 2026-11-28 · 7:44 PM PT — 🚀 code — two more watchlisted after() routes write their heartbeat first (E5 16 → 14)
 - `cron/ufc-enrichment-drain` and `cron/golazos-discover-buyers` (both on the original watchlist-32; 74 / 138 ms maxima) now write `<pipeline>-heartbeat` as the first statement of `after()`. Coverage only. Ratchet 16 → 14; register E5 updated. (The earlier 5 conversions verified landing in prod 7:06 PM PT: heartbeat rows paired with terminal rows, `rows_*` NULL.) Revert: `git revert` the commit titled "two watchlisted after() routes: heartbeat first (E5 16 -> 14)".
 
