@@ -152,4 +152,44 @@ ready to field</div>`)
       vi.useRealTimers()
     }
   })
+
+  // 11-29 11:24 AM PT live: a two-stat night first renders every stat as "—" (~1 s, measured in
+  // Trevor's Chrome) and the reader read it at 0.7 s — 4 of 6 finished nights landed with ONE
+  // player and no stats. The reader must wait for the box scores, and a placeholder it still sees
+  // must not end the player list.
+  it("waits for a finished night's box scores, and never truncates the lineup on a '—' placeholder", async () => {
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent ?? "" },
+    })
+    const head = "Combine for 30 Field Goals Made + 45 Field Goals Attempted\nYour Lineup\nStandings\n\nYour Rank: 120th\n\n169pts\n\nWON\nYour lineup came through\nField Goals Made\n57\nField Goals Attempted\n112\n\n"
+    const names = ["Shai\n\nGilgeous-Alexander", "Victor\n\nWembanyama", "Donovan\n\nMitchell", "Nikola\n\nJokić", "Jalen\n\nBrunson"]
+    const loaded = [[13, 26], [17, 30], [9, 20], [10, 18], [8, 18]]
+    const placeholder = head + names.map((n) => `${n}\n\nFGM\n—\nFGA\n—`).join("\n\n") + "\n\nBENCH\n\nPascal\n\nSiakam\n\n—"
+    const real = head + names.map((n, k) => `${n}\n\nFGM\n${loaded[k][0]}\nFGA\n${loaded[k][1]}`).join("\n\n") + "\n\nBENCH\n\nPascal\n\nSiakam\n\nNot needed"
+    for (const resolves of [true, false]) {
+      history.replaceState(null, "", "?mode=pro&contest=contest-run-nba-pro-2026-11-16-2026-11-29")
+      document.body.innerHTML = `<main><button id="c25">WON Wed, Nov 25</button><div id="v"></div></main>`
+      document.getElementById("c25")!.addEventListener("click", () => {
+        history.replaceState(null, "", "?mode=pro&contest=contest-run-nba-pro-2026-11-16-2026-11-25")
+        document.getElementById("v")!.textContent = placeholder
+        if (resolves) setTimeout(() => { document.getElementById("v")!.textContent = real }, 1500)
+      })
+      vi.useFakeTimers({ now: new Date("2026-11-29T19:24:00Z") })
+      const go: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+      await vi.runAllTimersAsync()
+      const out = JSON.parse(await go)
+      const players = out.results[0].players
+      // Absence of the false claim: never a one-player lineup on a five-player night.
+      expect(players.map((p: { name: string }) => p.name)).toEqual(["Shai Gilgeous-Alexander", "Victor Wembanyama", "Donovan Mitchell", "Nikola Jokić", "Jalen Brunson", "Pascal Siakam"])
+      if (resolves) {
+        expect(players[0].stats).toEqual({ FGM: 13, FGA: 26 })
+        expect(players[5]).toMatchObject({ bench: true, not_needed: true })
+      } else {
+        // Still loading after the wait: names kept, values UNKNOWN (absent), never a fabricated 0.
+        expect(players.every((p: { stats: object }) => Object.keys(p.stats).length === 0)).toBe(true)
+      }
+      vi.useRealTimers()
+    }
+  })
 })

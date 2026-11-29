@@ -293,15 +293,19 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
     const rk = T.match(/Your Rank: (\d+)(?:st|nd|rd|th)/); const pt = T.match(/\n(\d+(?:\.\d+)?)\s*pts\n/);
     const L = T.slice(T.indexOf(st[0]) + st[0].length).split("\n").map((x) => x.trim()).filter(Boolean).slice(1);
     const isNum = (x) => x != null && /^\d+(\.\d+)?$/.test(x); const isCode = (x) => x != null && /^[0-9]?[A-Z]{2,4}$/.test(x);
+    // Until a night's box scores load, every stat reads "—" (2026-11-29: "FGM" / "—" for ~1 s).
+    // The old parser stopped at the first "<code> / —" and kept ONE player on every two-stat night.
+    // A placeholder is an UNKNOWN value: skip it, keep reading names.
+    const isDash = (x) => x != null && /^[—–-]$/.test(x);
     const totals = {}; const players = []; let i = 0; let bench = false;
     while (i < L.length && /^(Points|Rebounds|Assists|Steals|Blocks|Turnovers|3-Pointers|Field Goals|Free Throws)/.test(L[i]) && isNum(L[i + 1])) { totals[L[i]] = Number(L[i + 1]); i += 2; }
     while (i < L.length && players.length < 8) {
       if (L[i] === "BENCH") { bench = true; i++; continue; }
-      if (isNum(L[i]) || isCode(L[i]) || /^(Came in for|Not needed)/.test(L[i])) break;
-      const name = L[i] + (L[i + 1] != null && !isNum(L[i + 1]) && !isCode(L[i + 1]) && !/^(Came in for|Not needed|BENCH)/.test(L[i + 1]) ? " " + L[++i] : ""); i++;
+      if (isNum(L[i]) || isCode(L[i]) || isDash(L[i]) || /^(Came in for|Not needed)/.test(L[i])) break;
+      const name = L[i] + (L[i + 1] != null && !isNum(L[i + 1]) && !isCode(L[i + 1]) && !isDash(L[i + 1]) && !/^(Came in for|Not needed|BENCH)/.test(L[i + 1]) ? " " + L[++i] : ""); i++;
       const pl = { name, bench, stats: {}, sub_for: null, not_needed: false };
-      if (isNum(L[i])) { pl.stats.value = Number(L[i]); i++; }
-      while (isCode(L[i]) && isNum(L[i + 1])) { pl.stats[L[i]] = Number(L[i + 1]); i += 2; }
+      if (isNum(L[i])) { pl.stats.value = Number(L[i]); i++; } else if (isDash(L[i])) i++;
+      while (isCode(L[i]) && (isNum(L[i + 1]) || isDash(L[i + 1]))) { if (isNum(L[i + 1])) pl.stats[L[i]] = Number(L[i + 1]); i += 2; }
       const cf = (L[i] || "").match(/^Came in for (.+)$/); if (cf) { pl.sub_for = cf[1]; i++; }
       if (L[i] === "Not needed") { pl.not_needed = true; i++; }
       players.push(pl);
@@ -323,7 +327,12 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
       if (!m || m[3] !== date) continue;
       await sleep(700); runPrefix = m[1]; night.objective = objective();
       if (night.objective) Object.assign(night, await requirement());
-      if (night.status === "won" || night.status === "lost") { const r = finishedResult(main().innerText); if (r && r.players.length) results.push({ date, ...r }); }
+      if (night.status === "won" || night.status === "lost") {
+        // Wait (up to ~6 s) for the box scores to replace the "—" placeholders before reading.
+        const pending = () => { const T = main().innerText; const at = T.search(/Your Rank:/); return at < 0 || /\n\s*[—–]\s*\n/.test(T.slice(at)); };
+        for (let w = 0; w < 20 && pending(); w++) await sleep(300);
+        const r = finishedResult(main().innerText); if (r && r.players.length) results.push({ date, ...r });
+      }
     }
   }
   if (!runPrefix) return JSON.stringify({ error: "no_contest_id" });
