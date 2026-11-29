@@ -53,6 +53,7 @@ import { buildCollectionCsv } from "@/lib/collection/export-csv"
 import { serverMomentToRow, type ServerMoment } from "@/lib/collection/server-moment"
 import { buildEditionBadgeMap, badgeInfoForRow } from "@/lib/collection/badge-match"
 import { computeCollectionTotals } from "@/lib/collection/totals"
+import { appendUniqueRows } from "@/lib/collection/append-rows"
 import { computeFilteredSortedRows, SERVER_SORTABLE_KEYS } from "@/lib/collection/filter-sort"
 import { resolveSeriesParam } from "@/lib/collection/series-param"
 import { ASK_STALE_HOURS, fmtAskAge } from "@/lib/market/ask-freshness"
@@ -848,7 +849,7 @@ function WalletMomentsBody() {
     // Append new pages at end — API returns pre-sorted results, so concat
     // preserves sort order without client-side re-sort (see filteredRows memo).
     if (append) {
-      setRows(function(prev) { return prev.concat(withFmv) })
+      setRows(function(prev) { return appendUniqueRows(prev, withFmv) })
     } else {
       setRows(withFmv)
     }
@@ -1260,7 +1261,12 @@ function WalletMomentsBody() {
     if (!hasSearched || !activeWallet || paginatedPage >= paginatedTotalPages || loading) return
     let cancelled = false
     const isMobileNow = typeof window !== "undefined" && window.innerWidth < 768
-    const pageLimit = isMobileNow ? 25 : 50
+    // ⛔ MUST equal the first page's limit (fetchPaginatedMoments: 50). The API
+    // pages by offset ((page-1)*limit) and total_pages was computed at 50, so a
+    // 25 here re-fetched rows 26-50 as "page 2" and never reached the tail
+    // (2026-11-29: doubled Moments on every mobile binder). Phones are capped by
+    // maxRows below, not by a smaller page.
+    const pageLimit = 50
     const maxRows = isMobileNow ? 150 : Infinity
 
     async function autoPaginate() {
@@ -1294,7 +1300,7 @@ function WalletMomentsBody() {
           const withBadges = await enrichWithBadges(momentRows)
           const withFmv = await enrichFmv(withBadges)
           if (cancelled) break
-          setRows(function(prev) { return prev.concat(withFmv) })
+          setRows(function(prev) { return appendUniqueRows(prev, withFmv) })
           currentPage += 1
           setPaginatedPage(currentPage)
           enrichOffers(withFmv)
