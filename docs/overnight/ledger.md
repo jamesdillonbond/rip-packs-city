@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 9:00 AM PT — 🚀 code — MFL Pack page: Players attributed by pack type, never a partial list
+- Found: MFL often delivers a Pack's Players ONE PER TX (of 3,000 openings, 1,500+ were followed by several deliveries), so the Pack page's "first delivery after the opening" listed only part of a Pack (and the SQL pairing `get_mfl_pack_openings` undercounts the same way — not shown on any page; superseded by the summary being built).
+- Fix (`readPackOpening`): a Pack's Players = deliveries to its opener from the opening to that opener's next opening (≤ 300 blocks), attributed only when their count equals the Pack type's yield (non-Club slot counts in `mfl_pack_templates.slots`; type from RPC's read of the Pack, else `mfl_pack_mints`). Otherwise the page says it can't tell which Players came from it. Club Packs say they yield a Club RPC doesn't record yet. The page names the pack type ("This Kickoff Pack was opened…"). Tests: lib-flow-items-read (4 rewritten), component-ItemViews (+3 states). Revert: find the commit by message "Players attributed by pack type".
+
 ### 2026-11-29 · 9:00 AM PT — 🚀 code — big-sale video now renders for All Day moments too
 - Trevor, 11-29: "we need the video for the all day moment on that big sale post." `x-image.mjs --slot big --video` took video only from Top Shot (per nft); it now also reads an All Day edition's video (`media.nflallday.com/editions/<external_id>/media/video`, 1080² MP4 — probed 200 for edition 679). Rendered today's Bucs What a Drive #20/29 sale: 1920×1080, 79 s, 60 MB. `docs/social/x-calendar.md` updated.
 - Revert: `git revert` the commit "big-sale video for All Day moments" (script only; no DB change).
