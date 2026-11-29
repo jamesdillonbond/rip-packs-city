@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 8:26 AM PT — 🚀 SHIP — Fast Break: an ended run says so (no old run name over tonight's games)
+- The Nov 16–29 runs stay `is_active` until a sync reads the next run; from 11-30 `/api/fast-break/tonight` returns `dataStatus: "run_ended"` when tonight is past the run's end date, and the page says the run has ended and to sync the next one. Prediction lane already filtered by date.
+- Revert: `git revert` the commit "Fast Break: an ended run says so" (no DB change).
+
 ### 2026-11-29 · 8:24 AM PT — 🚀 code — phone binders stopped loading 25 Moments twice (a Locked card under "Unlocked", "×2" on a single copy)
 - **Found from Trevor's screenshot:** Wembanyama Honors #17/150 showed "×2 (2🔒)" and stayed on screen with the lock filter on Unlocked; `wallet_moments_cache` holds ONE copy. Cause: the binder's first page loads at limit 50, the mobile auto-paginator asked for page 2 at limit 25, and `/api/collection-moments` pages by OFFSET — so phone "page 2" was rows 26–50 again, later pages missed the tail, held counts doubled, and two cards sharing one React key could survive a filter that removed both.
 - **Fix:** auto-paginate `pageLimit` = 50 on every viewport (phones still capped by `maxRows` 150); both append paths go through new `lib/collection/append-rows.ts` `appendUniqueRows` (drops a Moment already loaded). Test `__tests__/collection-append-rows.test.ts`; filter-sort suite green; tsc clean on the touched files.
