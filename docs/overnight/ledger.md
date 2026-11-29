@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 9:43 AM PT — 🗄 DATA — Trevor's 11-28 Classic + Pro results written from his screenshots; first snapshot run verified
+- `fast_break_ingest_user_results` called for 2026-11-28: Classic LOST 580th, Assists 31 (SGA came in for Giddey); Pro WON 369th, 3PM 11 / 3PA 35 (VanVleet bench, not needed). All 11 names resolved. The 11:23 AM sync re-reads and overwrites these from Top Shot.
+- First `fast-break-predictions` run with snapshots: 9:41 AM PT, ok, 326 pre-tip projections for 11-29.
+- Revert: `delete from public.fast_break_user_results where game_date = '2026-11-28';`
+
 ### 2026-11-29 · 9:29 AM PT — 🚀 SHIP — MFL overview: "What MFL Packs returned" (past openings by pack type, valued from comparable Player sales)
 - Table `mfl_pack_returns` (migration `audit_20261129_mfl_pack_returns`, applied earlier) is now refreshed hourly by the flow-items indexer's live run (minute < 10); a failed refresh is recorded in `extra.pack_returns.error` and does not fail the run. The overview shows a pack type only once ≥ 30 openings are VALUED (provisional, a split-half backtest will set it); fewer → "Not enough openings matched"; failed read → unavailable, never an empty table. No EV/odds wording.
 - Revert: revert this commit by message (route refresh is one `if` block; the section is one component). DB: `drop function refresh_mfl_pack_returns(); drop table mfl_pack_returns;`
