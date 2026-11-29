@@ -88,7 +88,7 @@ Build (after the 11-28 history re-walk frees the access node):
   **Re-run 2026-11-29 ~11:20 AM PT on the COMPLETE load** (99.9 % of 30-day openings typed; 9 pack types with ≥ 60 valued openings, adding Rare Player, Rare Pack, Limited Pack, Kickoff Pack): at n=30 every type ≥ 93.7 % within ±25 %; at n=20 the worst is 89 % (Common 50-54). **30 confirmed.**
 
 
-### Pack returns — pulled 2026-11-29 ~12:00 PM PT (values 2–4× too low)
+### Pack returns — pulled 2026-11-29 11:44 AM PT (values 2–4× too low)
 
 Checked against two independent signals after the full load:
 - **Sealed packs resell** (30 days) for 3–4× what their openings returned: Rare Player $109 vs $26.60, Uncommon Player $24 vs $7.79, Standard Pack $64 vs $13.73.
