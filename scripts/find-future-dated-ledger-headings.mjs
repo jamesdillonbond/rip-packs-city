@@ -46,14 +46,19 @@ const file = args.find((a) => !a.startsWith("--")) ?? "docs/overnight/ledger.md"
 // every non-en-US locale silently falls back to en-US, which formats M/D/YYYY —
 // the comparison below would then be string-comparing "8/18/2026" and never fire.
 // Parts are locale-independent, so this cannot drift.
+// RPC_LEDGER_NOW (ISO) pins "now" for the tests only; production always reads the real clock.
+const now = process.env.RPC_LEDGER_NOW ? new Date(process.env.RPC_LEDGER_NOW) : new Date();
 const parts = Object.fromEntries(
   new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Los_Angeles",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
   })
-    .formatToParts(new Date())
+    .formatToParts(now)
     .map((p) => [p.type, p.value]),
 );
 const todayPT = `${parts.year}-${parts.month}-${parts.day}`;
@@ -62,12 +67,31 @@ if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(todayPT)) {
   process.exit(2);
 }
 
+// 2026-11-28: a heading dated TODAY whose clock time is still ahead is the same defect
+// a day later — a session stamped four entries 23 min to 2 h ahead of the clock and
+// this script, which compared DATES only, passed every one. Same-day headings carrying
+// an `H:MM AM|PM PT` stamp are flagged when it is more than SLACK_MIN past now (PT).
+// A heading with no parseable time ("evening", "~morning") is not judged.
+const SLACK_MIN = 20;
+const nowMinPT = Number(parts.hour) * 60 + Number(parts.minute);
+function headingMinutes(line) {
+  const t = /·\s*~?(\d{1,2}):(\d{2})\s*(AM|PM)\s*PT\b/i.exec(line);
+  if (!t) return null;
+  const h = Number(t[1]) % 12 + (t[3].toUpperCase() === "PM" ? 12 : 0);
+  return h * 60 + Number(t[2]);
+}
+
 const offenders = [];
 readFileSync(file, "utf8")
   .split("\n")
   .forEach((line, i) => {
     const m = /^### (\d{4}-\d{2}-\d{2})\b/.exec(line);
-    if (m && m[1] > todayPT) offenders.push({ n: i + 1, date: m[1], line });
+    if (!m) return;
+    if (m[1] > todayPT) offenders.push({ n: i + 1, date: m[1], line });
+    else if (m[1] === todayPT) {
+      const hm = headingMinutes(line);
+      if (hm != null && hm > nowMinPT + SLACK_MIN) offenders.push({ n: i + 1, date: m[1], line });
+    }
   });
 
 if (show) {

@@ -200,3 +200,52 @@ function writeTemp(content: string): string {
   writeFileSync(f, content)
   return f
 }
+
+// 2026-11-28: a same-day heading whose CLOCK TIME is still ahead. A session stamped four
+// entries 23 min to 2 h ahead of the clock (ledger 11-28 6:20 PM PT correction) and the
+// date-only comparison passed every one. "Now" is pinned with RPC_LEDGER_NOW so these
+// assertions never depend on when the suite runs.
+describe("find-future-dated-ledger-headings.mjs — same-day clock times", () => {
+  // 2026-11-29T02:18Z = 2026-11-28 6:18 PM PST.
+  const NOW = "2026-11-29T02:18:00Z"
+  function countAt(content: string, tz = "UTC"): number {
+    const dir = mkdtempSync(path.join(tmpdir(), "futuretime-"))
+    const f = path.join(dir, "ledger.md")
+    writeFileSync(f, content)
+    return Number(
+      execFileSync(process.execPath, [SCRIPT, f], {
+        encoding: "utf8",
+        env: { ...process.env, TZ: tz, RPC_LEDGER_NOW: NOW },
+      }).trim(),
+    )
+  }
+
+  it("flags a heading dated today whose time is hours ahead (the 11-28 defect)", () => {
+    expect(countAt("### 2026-11-28 · 8:20 PM PT — 🚀 code — stamped two hours early\n")).toBe(1)
+  })
+
+  it("passes a heading dated today at or before now, and within the 20-minute slack", () => {
+    expect(countAt("### 2026-11-28 · 6:02 PM PT — a\n### 2026-11-28 · 6:30 PM PT — b (12 min ahead)\n")).toBe(0)
+  })
+
+  it("flags just past the slack and reads `~` approximations", () => {
+    expect(countAt("### 2026-11-28 · ~6:40 PM PT — 22 min ahead\n")).toBe(1)
+  })
+
+  it("reads 12 AM / 12 PM correctly (12:05 AM is just after midnight, not noon)", () => {
+    expect(countAt("### 2026-11-28 · 12:05 AM PT — a\n### 2026-11-28 · 12:30 PM PT — b\n")).toBe(0)
+  })
+
+  it("does not judge a same-day heading with no parseable time", () => {
+    expect(countAt("### 2026-11-28 · evening — no clock time\n### 2026-11-28 — bare date\n")).toBe(0)
+  })
+
+  it("leaves earlier days alone, even with a late clock time", () => {
+    expect(countAt("### 2026-11-27 · 11:59 PM PT — yesterday\n")).toBe(0)
+  })
+
+  it("gives the same answer whatever the host timezone", () => {
+    const c = "### 2026-11-28 · 8:20 PM PT — x\n### 2026-11-28 · 6:00 PM PT — y\n"
+    for (const tz of ["UTC", "America/Los_Angeles", "Asia/Tokyo", "Pacific/Kiritimati"]) expect(countAt(c, tz)).toBe(1)
+  })
+})
