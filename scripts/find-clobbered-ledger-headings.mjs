@@ -60,9 +60,12 @@ const HEADING = /^### .*/gm
 // correcting "~3:20 PM PT" to "~3:10 PM PT" — the timestamp rule CLAUDE.md asks for —
 // failed this arm (bbe360f) exactly as a re-date did before 2026-08-23. A heading with no
 // leading date keeps its whole text as its body; a reworded body is still reported.
+// 2026-11-28: the `### 2026-11-28 · 9:45 PM PT — …` form (a `·` BEFORE the time) is a stamp too —
+// correcting six of them to their real commit times reddened this arm (cfa8c7a). The `·` is
+// consumed only when a time follows it, so `### <date> · SHIPPED — x` keeps its body unchanged.
 export function headingBody(heading) {
   return heading
-    .replace(/^###\s+\d{4}-\d{2}-\d{2}\s*(?:~?\d{1,2}:\d{2}\s*[AP]M(?:\s*P[SD]?T)?\s*)?/i, "")
+    .replace(/^###\s+\d{4}-\d{2}-\d{2}\s*(?:(?:·\s*)?~?\d{1,2}:\d{2}\s*[AP]M(?:\s*P[SD]?T)?\s*)?/i, "")
     .trim()
 }
 

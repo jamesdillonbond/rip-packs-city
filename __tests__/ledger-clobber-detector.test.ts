@@ -44,6 +44,15 @@ describe("the ledger clobber detector", () => {
     expect(lostHeadings(before, after)).toEqual([])
   })
 
+  it("does NOT report a time correction in the `<date> · H:MM PM PT —` form either (2026-11-28, cfa8c7a)", () => {
+    const before = entry("### 2026-11-28 · 9:45 PM PT — 🚀 code — timed thing") + LEDGER
+    const after = entry("### 2026-11-28 · 9:04 PM PT — 🚀 code — timed thing") + LEDGER
+    expect(lostHeadings(before, after)).toEqual([])
+    const reworded = entry("### 2026-11-28 · 9:04 PM PT — 🚀 code — another thing") + LEDGER
+    expect(lostHeadings(before, reworded)).toEqual(["### 2026-11-28 · 9:45 PM PT — 🚀 code — timed thing"])
+    expect(headingBody("### 2026-11-28 · 9:45 PM PT — x")).toBe("— x")
+  })
+
   it("still REPORTS a timed heading whose WORDING changed or that was deleted", () => {
     const before = entry("### 2026-11-22 ~3:20 PM PT · SHIPPED — timed thing") + LEDGER
     const reworded = entry("### 2026-11-22 ~3:10 PM PT · SHIPPED — another thing") + LEDGER
