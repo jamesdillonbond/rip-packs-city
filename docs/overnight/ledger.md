@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 9:00 AM PT — 🚀 code — big-sale video now renders for All Day moments too
+- Trevor, 11-29: "we need the video for the all day moment on that big sale post." `x-image.mjs --slot big --video` took video only from Top Shot (per nft); it now also reads an All Day edition's video (`media.nflallday.com/editions/<external_id>/media/video`, 1080² MP4 — probed 200 for edition 679). Rendered today's Bucs What a Drive #20/29 sale: 1920×1080, 79 s, 60 MB. `docs/social/x-calendar.md` updated.
+- Revert: `git revert` the commit "big-sale video for All Day moments" (script only; no DB change).
+
 ### 2026-11-29 · 8:51 AM PT — 🚀 SHIP + 🗄 APPLIED `audit_20261129_panini_pack_drops_art` — the Sunday drops image shows each pack's own art; drops carry their pack description
 - Trevor, 11-29 after the drops draft: "can we include pack art on these graphics?" and yes to naming a pack's contents from its own description (the draft had labelled Rare Air "Kon Knueppel" from Top Shot's day label; it is a multi-player pack).
 - **API:** `/api/public/insights/pack-calendar` drops gain `image_url` (Dapper book art; Panini store `pack_img`) and `description` (Dapper `pack_distributions.metadata.description`, read scoped by collection_id; Panini `pack_label` guarantees). Description is decoration: a failed read leaves it absent. **DB:** `panini_pack_drops.image_url`, `.description` (nullable), Track Kings (1067) seeded; the runner's next pass fills the rest via `lib/panini/pack-drops.ts`.
