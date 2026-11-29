@@ -528,8 +528,8 @@ export default function RookieBoardClient({ initialRows, initialFetchedAt, initi
             </div>
           ) : (
             // 2026-11-28: 62 player blocks ran ~54,000px on a phone and buried the
-            // Burn rankings below — a phone shows 6, then Show all.
-            <ShowMoreItems initial={6} mobileOnly noun="players" testId="rookie-board-players">
+            // Burn rankings below — a phone shows 3 (each block is ~2,000px), then Show all.
+            <ShowMoreItems initial={3} mobileOnly noun="players" testId="rookie-board-players">
               {playerGroups.map((g) => <PlayerCard key={g.player} g={g} />)}
             </ShowMoreItems>
           )}
