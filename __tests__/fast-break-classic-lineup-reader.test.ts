@@ -111,8 +111,10 @@ ready to field</div>`)
       get() { return (this as HTMLElement).textContent ?? "" },
     })
     // Verbatim main.innerText from Top Shot, 11-29 8:45 AM PT (Trevor's account).
-    const classic28 = "Combine for 32 Assists\nYour Lineup\nStandings\nPrizes\nStats\n\nYour Rank: 580th\n\n31pts\n\nLOST\nBetter luck next slate\nAssists\n31\n\nShai\n\nGilgeous-Alexander\n\n8\n\nCame in for Josh Giddey\n\nTrae\n\nYoung\n\n7\n\nAndrew\n\nNembhard\n\n9\n\nAlperen\n\nŞengün\n\n4\n\nFred\n\nVanVleet\n\n3"
-    const pro28 = "Combine for 10 3-Pointers Made + 20 3-Pointers Attempted\nYour Lineup\nStandings\nPrizes\nStats\n\nYour Rank: 369th\n\n46pts\n\nWON\nYour lineup came through\n3-Pointers Made\n11\n3-Pointers Attempted\n35\n\nDesmond\n\nBane\n\n3PM\n1\n3PA\n7\n\nTristan\n\nda Silva\n\n3PM\n6\n3PA\n11\n\nBrandon\n\nMiller\n\n3PM\n0\n3PA\n7\n\nMichael\n\nPorter Jr.\n\n3PM\n4\n3PA\n7\n\nKyshawn\n\nGeorge\n\n3PM\n0\n3PA\n3\n\nBENCH\n\nFred\n\nVanVleet\n\nNot needed"
+    // The chip strip above the result reads WON / LOST too (verbatim prefix of the Pro page).
+    const chipStrip = "Classic\nPro\nNBA\nWON\nMon, Nov 16\n+5\nLOST\nTue, Nov 17\n+4\nWON\nSat, Nov 28\nOPEN\nToday\nYesterday's Games\n"
+    const classic28 = chipStrip + "Combine for 32 Assists\nYour Lineup\nStandings\nPrizes\nStats\n\nYour Rank: 580th\n\n31pts\n\nLOST\nBetter luck next slate\nAssists\n31\n\nShai\n\nGilgeous-Alexander\n\n8\n\nCame in for Josh Giddey\n\nTrae\n\nYoung\n\n7\n\nAndrew\n\nNembhard\n\n9\n\nAlperen\n\nŞengün\n\n4\n\nFred\n\nVanVleet\n\n3"
+    const pro28 = chipStrip + "Combine for 10 3-Pointers Made + 20 3-Pointers Attempted\nYour Lineup\nStandings\nPrizes\nStats\n\nYour Rank: 369th\n\n46pts\n\nWON\nYour lineup came through\n3-Pointers Made\n11\n3-Pointers Attempted\n35\n\nDesmond\n\nBane\n\n3PM\n1\n3PA\n7\n\nTristan\n\nda Silva\n\n3PM\n6\n3PA\n11\n\nBrandon\n\nMiller\n\n3PM\n0\n3PA\n7\n\nMichael\n\nPorter Jr.\n\n3PM\n4\n3PA\n7\n\nKyshawn\n\nGeorge\n\n3PM\n0\n3PA\n3\n\nBENCH\n\nFred\n\nVanVleet\n\nNot needed"
     for (const [run, text, want] of [
       ["classic", classic28, {
         date: "2026-11-28", status: "lost", rank: 580, points: 31, totals: { Assists: 31 },

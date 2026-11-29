@@ -285,7 +285,10 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
   // "35"), then each player as first / last name lines and either one number (single-stat night)
   // or "3PM" / "1" / "3PA" / "7" pairs; "Came in for Josh Giddey" under a sub; "BENCH" before the
   // bench player, whose line can read "Not needed".
-  const finishedResult = (T) => {
+  // The date chips above it ALSO read "WON" / "LOST", so read only from "Your Rank" on.
+  const finishedResult = (T0) => {
+    const at = T0.search(/Your Rank:/); if (at < 0) return null;
+    const T = T0.slice(at);
     const st = T.match(/\n(WON|LOST)\n/); if (!st) return null;
     const rk = T.match(/Your Rank: (\d+)(?:st|nd|rd|th)/); const pt = T.match(/\n(\d+(?:\.\d+)?)\s*pts\n/);
     const L = T.slice(T.indexOf(st[0]) + st[0].length).split("\n").map((x) => x.trim()).filter(Boolean).slice(1);
