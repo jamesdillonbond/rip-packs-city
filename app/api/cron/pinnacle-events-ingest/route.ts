@@ -17,6 +17,7 @@
 
 import { NextRequest, NextResponse, after } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
+import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 
 export const dynamic = "force-dynamic"
@@ -132,6 +133,9 @@ export async function POST(req: NextRequest) {
   const startedMs = Date.now()
 
   after(async () => {
+    // INVOCATION MARKER FIRST (deep-audit E5, 2026-11-28): a maxDuration kill writes no terminal row.
+    // Max 3,180 ms of a 300,000 ms wall over 72 h; watchlisted, so a kill reads as a missed tick.
+    await writeInvocationHeartbeat({ pipeline: PIPELINE, startedAtMs: startedMs, collectionSlug: "disney_pinnacle" }, supabaseAdmin)
     let ok = true
     let errorMsg: string | null = null
     const extra: Record<string, unknown> = {}

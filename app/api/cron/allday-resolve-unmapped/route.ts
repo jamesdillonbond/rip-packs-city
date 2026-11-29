@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse, after } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
+import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { decodeV1SaleTx } from "@/lib/chains/flow/dapper-v1-tx-decode"
 import { loadRotatingWindow } from "@/lib/unmapped-rotating-window"
 import {
@@ -591,6 +592,9 @@ export async function POST(req: NextRequest) {
   const startedAt = new Date().toISOString()
 
   after(async () => {
+    // INVOCATION MARKER FIRST (deep-audit E5, 2026-11-28): a maxDuration kill writes no terminal row.
+    // Max 31,453 ms of a 300,000 ms wall over 72 h (10 %); watchlisted, so a kill reads as a missed tick.
+    await writeInvocationHeartbeat({ pipeline: "allday-unmapped-resolver", startedAtMs: Date.parse(startedAt), collectionSlug: "nfl_all_day" }, supabaseAdmin)
     try {
       await run(startedAt)
     } catch (err) {

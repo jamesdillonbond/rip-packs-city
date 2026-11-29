@@ -9,6 +9,7 @@
 
 import { NextRequest, NextResponse, after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
+import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat";
 import { bearerMatches } from "@/lib/auth/bearer-secret";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,9 @@ export async function GET(req: NextRequest) {
   // signal now that the HTTP status is always 202.
   after(async () => {
     const startedAt = Date.now();
+    // INVOCATION MARKER FIRST (deep-audit E5, 2026-11-28): a maxDuration kill writes no terminal row.
+    // Max 30,737 ms of a 300,000 ms wall over 72 h (10 %), once a day — a killed day otherwise reads as no run.
+    await writeInvocationHeartbeat({ pipeline: "daily-portfolio-snapshot", startedAtMs: startedAt }, supabaseAdmin);
     let ok = true;
     let errMsg: string | null = null;
     let result: any = null;

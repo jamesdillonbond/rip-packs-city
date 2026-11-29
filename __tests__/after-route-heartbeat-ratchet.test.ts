@@ -498,7 +498,12 @@ const MISSING = QUALIFYING.filter((r) => !r.hasHeartbeat)
 //   and the terminal log's error is now read (R123). ⛔ NOT next by margin: ingest-topshot-challenges,
 //   refresh-serial-fmv-multipliers, signup-reminder and resolve-wallet-usernames have NO caller in
 //   retention (the 72 `ingest-topshot-challenges` rows are pg_cron 771/772's Atlas lane, same name).
-const BUDGET = 20
+//   2026-11-28: four live-caller routes converted together (20 -> 16), one shape, marker as the first
+//   statement of after(): cron/allday-resolve-unmapped (31,453 / 300,000 ms, watchlisted),
+//   cron/pinnacle-events-ingest (3,180 / 300,000, watchlisted), pinnacle-listings-retry (9,346 /
+//   300,000) and cron/daily-portfolio-snapshot (30,737 / 300,000, once a day). Coverage, not a
+//   measured emergency; the 72 h maxima are all <= 11 % of the wall.
+const BUDGET = 16
 
 describe("after() routes that log a pipeline run must write an invocation heartbeat", () => {
   it(`is at or below the frozen budget of ${BUDGET}`, () => {

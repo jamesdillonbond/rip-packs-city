@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server"
 import { tokenMatches } from "@/lib/auth/bearer-secret"
 import { supabaseAdmin } from "@/lib/supabase"
+import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 
 // ── Pinnacle listing-resolution retry cron ──────────────────────────────────
 //
@@ -214,6 +215,9 @@ export async function POST(req: NextRequest) {
   let rowsSkipped = 0
 
   after(async () => {
+    // INVOCATION MARKER FIRST (deep-audit E5, 2026-11-28): a maxDuration kill writes no terminal row.
+    // Max 9,346 ms of a 300,000 ms wall over 72 h; a kill otherwise reads as a missed tick.
+    await writeInvocationHeartbeat({ pipeline: PIPELINE_NAME, startedAtMs: start, collectionSlug: "disney_pinnacle" }, supabaseAdmin)
     let resolved = 0
     let stillUnresolved = 0
     let retryCountHitCap = 0
