@@ -169,10 +169,15 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
       let c = before; for (let w = 0; w < 25; w++) { await sleep(200); c = new URLSearchParams(location.search).get("contest"); if (c && c !== before) break; }
       await sleep(1800);
       if (!c || !/^run-fb-historic-/.test(c)) continue;
+      // The night's date comes from its contest id when it can (start date + day index: d12 of a
+      // run from 11-16 is 11-28) — after midnight ET Top Shot still labels the night "Today" while
+      // the clock says the next day (seen 11-28 9:13 PM PT).
+      const cd = c.match(/^run-fb-historic-(\d{4})-(\d{2})-(\d{2})-.*-d(\d+)$/);
+      const night = cd ? new Date(Date.UTC(Number(cd[1]), Number(cd[2]) - 1, Number(cd[3]) + Number(cd[4]))).toISOString().slice(0, 10) : date;
       const T = main().innerText;
       const rk = T.match(/You finished (\d+)(?:st|nd|rd|th)/); const fp = T.match(/Fast Break Points\s*\n\s*(\d+(?:\.\d+)?)\s*\n/);
       const after = fp ? T.slice(T.indexOf(fp[0]) + fp[0].length).split("\n").map((x) => x.trim()).filter(Boolean) : [];
-      const r = { contest_id: c, date, rank: rk ? Number(rk[1]) : null, points: fp ? Number(fp[1]) : null, winner_points: null, best_possible: null, legends: pairs(after).slice(0, 5), top_performers: [] };
+      const r = { contest_id: c, date: night, rank: rk ? Number(rk[1]) : null, points: fp ? Number(fp[1]) : null, winner_points: null, best_possible: null, legends: pairs(after).slice(0, 5), top_performers: [] };
       const stats = chipEls0().find((e) => norm(e) === "Stats");
       if (stats) {
         stats.click(); await sleep(2200);

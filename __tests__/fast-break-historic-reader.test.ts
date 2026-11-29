@@ -107,7 +107,9 @@ PTS
     document.getElementById("stats")!.addEventListener("click", () => { view.textContent = stats })
     document.getElementById("lineup")!.addEventListener("click", () => { view.textContent = result })
     history.replaceState(null, "", "?league=simulation")
-    vi.useFakeTimers({ now: new Date("2026-11-29T04:55:00Z") }) // 11:55 PM ET 11-28
+    // 12:13 AM ET 11-29: the clock has rolled, Top Shot still calls the 11-28 night "Today" — the
+    // date must come from the contest id (d12 of a run from 11-16), not the clock.
+    vi.useFakeTimers({ now: new Date("2026-11-29T05:13:00Z") })
     const run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
     await vi.runAllTimersAsync()
     const out = JSON.parse(await run)
