@@ -1856,6 +1856,24 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
 [data-theme="light"] .bg-amber-950\/10 { background-color: color-mix(in srgb, var(--color-amber-500) 12%, transparent); }
 [data-theme="light"] .hover\:bg-emerald-900\/70:hover { background-color: color-mix(in srgb, var(--color-emerald-500) 20%, transparent); }
 
+/* Image-tile grids (roster, team checklist): the same rule as
+   .rpc-edition-grid. On a phone a 200px-minimum track left one ~350px-wide
+   tile per row (the Steelers roster: ~770px per player). Two columns there. */
+.rpc-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  .rpc-tile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .rpc-tile-grid > .rpc-card {
+    padding: 8px !important;
+  }
+}
+
 /* Section jump links (SectionJumpNav): land below the sticky header + nav. */
 [data-jump-section] {
   scroll-margin-top: 112px;

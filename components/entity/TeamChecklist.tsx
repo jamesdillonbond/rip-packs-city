@@ -774,7 +774,7 @@ export default function TeamChecklist({ collectionUrlSlug, teamSlug, seriesOptio
               Nothing matches these filters — {ownFilterOn ? "turn a state above back on" : "add a tier back"} to see more.
             </div>
           ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 10 }}>
+          <div className="rpc-tile-grid" data-testid="team-checklist-grid">
             {shownRows.map((e, idx) => (
               <ChecklistCard key={`${e.route_slug}-${idx}`} collectionUrlSlug={collectionUrlSlug} e={e} hasWallet={hasWallet} eager={idx < 12} />
             ))}
@@ -882,7 +882,7 @@ function ChecklistCard({ collectionUrlSlug, e, hasWallet, eager }: { collectionU
       className="rpc-card"
       style={{ padding: 10, textDecoration: "none", color: "inherit", display: "block", opacity: dim ? 0.82 : 1, position: "relative" }}
     >
-      <div style={{ position: "relative", aspectRatio: "1 / 1", minHeight: 150, background: "rgba(0,0,0,0.35)", borderRadius: 4, overflow: "hidden", marginBottom: 8 }}>
+      <div style={{ position: "relative", aspectRatio: "1 / 1", width: "100%", background: "rgba(0,0,0,0.35)", borderRadius: 4, overflow: "hidden", marginBottom: 8 }}>
         {e.thumbnail_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -929,7 +929,7 @@ function ChecklistCard({ collectionUrlSlug, e, hasWallet, eager }: { collectionU
         {/* The API sends the on-chain series NUMBER ("8"); decode it per collection (2026-11-07). */}
         {e.series_label && <span className="rpc-mono" style={{ fontSize: 10, color: "var(--rpc-text-muted)" }}>{tileSeriesLabel(e.series_label, collectionUrlSlug)}</span>}
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", columnGap: 8 }}>
         <div>
           <div className="rpc-mono" style={{ fontSize: 9, color: "var(--rpc-text-muted)", letterSpacing: "0.14em" }}>FMV</div>
           <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15, color: "var(--rpc-text-primary)" }}>{fmtUsd(e.fmv_usd)}</div>

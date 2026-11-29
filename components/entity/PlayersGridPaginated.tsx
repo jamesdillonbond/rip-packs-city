@@ -144,7 +144,7 @@ export default function PlayersGridPaginated({ collectionUrlSlug, fetchUrl, init
           Current = active per our roster data; some players may be unflagged.
         </div>
       )}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 10 }}>
+      <div className="rpc-tile-grid" data-testid="players-grid">
         {display.map(p => (
           <Link
             key={p.player_slug}
@@ -193,7 +193,7 @@ export default function PlayersGridPaginated({ collectionUrlSlug, fetchUrl, init
                 {p.jersey_number !== null ? `#${p.jersey_number}` : EM_DASH}{p.position ? ` · ${p.position}` : ""}
               </div>
             )}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", columnGap: 8 }}>
               <div>
                 <div className="rpc-mono" style={{ fontSize: 9, color: "var(--rpc-text-muted)", letterSpacing: "0.14em" }}>EDITIONS</div>
                 <div className="rpc-mono" style={{ fontSize: 12, color: "var(--rpc-text-primary)" }}>{fmtCount(p.edition_count)}</div>
