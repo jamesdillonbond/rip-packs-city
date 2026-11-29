@@ -86,7 +86,11 @@ describe("the site-wide chain claim cannot be widened by a `published` flip alon
     // coverage even if publishedChainsBadge() were hardcoded or the patch helper
     // silently failed to mutate the registry.
     const baseline = publishedChainsBadge()
-    const i = COLLECTIONS.findIndex((c) => !c.published)
+    // 2026-11-28: the control's subject must be one a flip would actually bring INTO
+    // publishedCollections(). Item-grain entries (MFL, BALLERZ) stay out of it when
+    // published (387ac1b75), so picking "the first unpublished" landed on MFL and the
+    // control could not fire: a subject that lacks the property proves nothing.
+    const i = COLLECTIONS.findIndex((c) => !c.published && c.grain !== "item")
     expect(i).toBeGreaterThanOrEqual(0)
 
     const widened = withPatchedEntry(i, { published: true, dbChain: "ethereum" }, () =>

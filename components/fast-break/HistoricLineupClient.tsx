@@ -99,6 +99,7 @@ export default function HistoricLineupClient() {
             {data.startedCount} legend{data.startedCount === 1 ? "'s game has" : "s' games have"} started — left out{lockedCount ? `, except ${lockedCount === 1 ? "the one" : `the ${lockedCount}`} already in your lineup, who stay${lockedCount === 1 ? "s" : ""}` : ""}.
           </div>
         )}
+        {/* hydration-safe: `data` is null at SSR and on the hydrating render; it is set only by the fetch in useEffect, so this clock read runs post-mount only */}
         {data.capturedAt && Date.now() - Date.parse(data.capturedAt) > 30 * 60_000 && (
           <div style={{ ...MONO, marginTop: 4 }}>
             Synced {syncedAt(data.capturedAt)} — a game that has started since then isn&apos;t reflected. Sync again before the next game locks.
