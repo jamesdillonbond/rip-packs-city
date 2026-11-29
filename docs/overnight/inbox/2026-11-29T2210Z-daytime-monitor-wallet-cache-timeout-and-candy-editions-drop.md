@@ -1,0 +1,18 @@
+# Daytime monitor — 2026-11-29T22:10Z (~2:10 PM PT 11-29)
+
+Read-only daytime health pass. Platform **GREEN**: security `[]` on all 4 snapshot arms; trust 43/43 ok (0 breaches); `stalled_pipelines` `[]`; sentinel_ts_uuid_48h 0; 13/13 live dashboards' queries validate (every referenced relation + function resolves); CI guards 6/6 on mount HEAD; Vercel prod `af7b1eb006` READY (`c7a983c7` docs-only CANCELED via ignoreCommand, expected); runtime errors = 14 chronic read-timeout / schema-cache-reload groups, none new from today's MFL wave. Positive control at pass time: **13/21 active sessions in IO wait** — a light afternoon-PT saturation window, so the duration-derived item (1) is filed as a SYMPTOM per §1c.
+
+Two low-risk candidates for the night pass.
+
+## 1. SYMPTOM — pg_cron `rpc-wallet-pack-value-cache` (hourly :16) hits its 120 s statement_timeout under afternoon-PT load
+- **Source:** `check_pgcron_recent_failures()` + `cron.job_run_details`. 2 failed runs today, both exactly 120 s `canceling statement due to statement timeout` on the `WITH buy_src AS (...)` CTE: 19:16Z and 21:16Z. Surrounding ticks succeeded with a clear afternoon creep — 10:16–18:16Z 76–99 s, then 116 s (20:16Z) and the two 120 s timeouts. Not in the ledger, not on the Declined list; no same-day fix predates it (so not a stale pre-fix run).
+- **Risk read:** LOW / not user-facing. A missed hour leaves `wallet_pack_value_cache` ≤1 h stale; `fill_portfolio_snapshot_pack_values` only fills owner columns when every saved wallet is <2 h fresh, so one miss is tolerated and the next tick refills. No trust-arm breach. But it is a genuine recurring pg_cron failure that will re-trip `check_pgcron_recent_failures()` each afternoon.
+- **§1c discipline:** observed under IO-wait majority — the 120 s wall is NOT interpretable as "the CTE got more expensive." Defer the causal claim to a quiet-window re-measure.
+- **Suggested action (night pass, quiet window):** re-measure `refresh_wallet_pack_value_cache` per-run duration over a ≥several-day tail split by UTC hour (not an 8-run tail), confirm the afternoon band, then take the cheapest lever — raise the job's statement_timeout above 120 s, OR move the :16 slot out of the ~19–01Z (noon–5 PM PT) saturation band, OR optimize `buy_src`. Sense-only; no change made.
+
+## 2. candy_mlb editions dropped 21,536 → 17,463 (−4,073, −19%) since the 11-28 baseline — characterize the cause
+- **Source:** `rpc_ops_snapshot().editions_by_collection` candy_mlb = 17,463 vs `docs/overnight/metrics-latest.json` baseline 21,536 (its note: "21,534 → 21,536 (+2)" at 11-28 09:30Z). Confirmed against the base table: `editions` JOIN `collections` = 17,463 candy_mlb rows now, so it's a real row-count change in `editions`, not a snapshot-predicate shift. Every other collection flat (panini 58,812, nba 15,163, nfl 6,190, golazos 575, ufc 625).
+- **Risk read:** controlled-recompute signature, NOT destructive loss. Every candy trust arm is ok — candy_fmv_pct_stale_30d 0, candy_fmv_stale_hours 0.3, candy_sales_stale_hours 1.6, candy_offers_unverified_pct 0, candy_revival_sales 0; edition_integrity_flags 8/ok; candy FMV still substantial (LOW 1,033 / STALE 2,030 / MEDIUM 99). A destructive 4 k-row loss would have surfaced as board/FMV breakage or integrity flags; none did. Candy has active census/dedup work (candy-collections-census), the likely cause.
+- **Suggested action (night pass):** confirm the drop was a deliberate candy dedup / census / canonical recompute (recent candy migrations + candy-collections-census runs around 11-28→11-29), record the new baseline; escalate only if it maps to unintended deletes. Read-only until confirmed.
+
+— rpc-daytime-monitor, read-only. Lock was RELEASED (stale 09:14Z), no concurrency hold.
