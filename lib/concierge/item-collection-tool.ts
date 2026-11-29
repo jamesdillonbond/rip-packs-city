@@ -1,0 +1,203 @@
+// lib/concierge/item-collection-tool.ts
+//
+// The concierge's get_item_collection tool (2026-11-28): MFL and BALLERZ, the two ITEM-grain
+// collections. Every NFT there is one of a kind, so none of the edition tools (get_fmv,
+// deals, market cap, wallet cache…) can answer for them — the route refuses those tools for
+// an item-grain subject and points here instead.
+//
+// What it can say, and nothing more:
+//   * the last 30 days of sales by type (Players / Clubs / Packs, or Ballerz), with MFL's own
+//     primary Pack sales separated out;
+//   * for an MFL Player of a given rating (and position), what COMPARABLE Players sold for —
+//     a RANGE (middle half, and 8-in-10), never a single price: a backtest on 10,824
+//     Oct–Nov sales put a point estimate within ±25 % only 22.9 % of the time;
+//   * a wallet's holdings read live from Flow, and for MFL a squad estimate that sums the
+//     comparables' averages (Σ means read 0.969 of realised), with how many Players it priced.
+//   * Ballerz, Clubs and Packs are NOT priced.
+//
+// Three states per part: a failed read is `status: "unavailable"`, never a zero; an empty
+// read is an answer; rows otherwise.
+
+import type { CompRow, CompValue, ItemOverview, Read } from "@/lib/flow-items/read"
+import type { Holdings } from "@/lib/flow-items/holdings"
+import type { FlowItemKind } from "@/lib/flow-items/registry"
+
+export interface ItemCollectionToolDeps {
+  readItemOverview: (collectionId: string, days?: number) => Promise<Read<ItemOverview>>
+  readCompLadder: (days?: number) => Promise<Read<CompRow[]>>
+  readHoldings: (wallet: string, collection: "mfl" | "ballerz") => Promise<Holdings>
+  compValueFor: (ladder: CompRow[], overall: number | null, group: string | null) => CompValue | null
+  positionGroup: (positions: string[] | null) => string | null
+  normalizeFlowAddress: (input: unknown) => string | null
+  collectionIdFor: (slug: "mfl" | "ballerz") => string
+  siteBase: string
+}
+
+const GROUPS = new Set(["GK", "DEF", "MID", "FWD"])
+const round2 = (n: number) => Math.round(n * 100) / 100
+
+/** "mfl" | "ballerz" from what the model passed, else null. */
+export function itemCollectionSlug(raw: unknown): "mfl" | "ballerz" | null {
+  const s = String(raw ?? "").trim().toLowerCase().replace(/[\s_]+/g, "-")
+  if (s === "mfl" || s === "metaverse-football-league") return "mfl"
+  if (s === "ballerz" || s === "ballers" || s === "gaia") return "ballerz"
+  return null
+}
+
+/** A position name or group → the comps group (GK/DEF/MID/FWD), or null. */
+function groupFrom(raw: unknown, positionGroup: ItemCollectionToolDeps["positionGroup"]): string | null {
+  const s = String(raw ?? "").trim().toUpperCase()
+  if (!s) return null
+  if (GROUPS.has(s)) return s
+  const aliases: Record<string, string> = { GOALKEEPER: "GK", DEFENDER: "DEF", DEFENCE: "DEF", DEFENSE: "DEF", MIDFIELDER: "MID", MIDFIELD: "MID", FORWARD: "FWD", STRIKER: "FWD", ATTACKER: "FWD" }
+  if (aliases[s]) return aliases[s]
+  return positionGroup([s])
+}
+
+export async function runItemCollectionTool(input: Record<string, unknown>, activeCollectionId: string | null | undefined, deps: ItemCollectionToolDeps): Promise<Record<string, unknown>> {
+  const slug = itemCollectionSlug(input.collectionId) ?? itemCollectionSlug(activeCollectionId)
+  if (!slug) {
+    return { status: "error", message: "collectionId must be mfl or ballerz. This tool covers only the two one-of-a-kind collections; every other collection has its own tools." }
+  }
+  const cid = deps.collectionIdFor(slug)
+  const pages = {
+    overview: `${deps.siteBase}/${slug}/overview`,
+    market: `${deps.siteBase}/${slug}/market`,
+    binder: `${deps.siteBase}/${slug}/collection`,
+  }
+  const out: Record<string, unknown> = {
+    status: "ok",
+    collection: slug === "mfl" ? "MFL (Metaverse Football League)" : "BALLERZ",
+    grain: "item — every NFT is one of a kind; there is no edition, serial, floor or FMV",
+    pages,
+    pricing_rule: slug === "mfl"
+      ? "MFL Players are valued only as a RANGE of what comparable Players (same rating and position group, last 30 days, at least 3 sales) sold for. Quote the range and its basis; NEVER state a single price or call it FMV. Clubs and Packs are not priced."
+      : "Ballerz are NOT priced: too few recent sales to price one fairly. Quote recorded sales as sales, never as a value.",
+  }
+
+  // 1 · the market, last 30 days.
+  const ov = await deps.readItemOverview(cid, 30)
+  if (!ov.ok) {
+    out.market_30d = { status: "unavailable", message: "The sales read failed — say you could not read it right now; never say nothing sold." }
+  } else {
+    const byKind: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(ov.value.byKind) as Array<[FlowItemKind, NonNullable<ItemOverview["byKind"][FlowItemKind]>]>) {
+      byKind[k] = {
+        sales: v.sales,
+        volume_usd: round2(v.volume_usd),
+        buyers: v.buyers,
+        ...(v.primary_sales ? { of_which_sold_by_the_publisher: { sales: v.primary_sales, volume_usd: round2(v.primary_volume_usd) } } : {}),
+        last_sale_at: v.last_sale_at,
+      }
+    }
+    out.market_30d = {
+      status: Object.keys(byKind).length ? "ok" : "no_sales_in_window",
+      by_type: byKind,
+      buyers: ov.value.buyers,
+      last_sale_at: ov.value.lastSaleAt,
+      recorded_since: "2025-12-29 (the earliest Flow history RPC reads)",
+    }
+  }
+
+  // 2 · comparable Players for a rating (MFL only).
+  const overallRaw = input.overall ?? input.rating
+  const overall = overallRaw == null || overallRaw === "" ? null : Number(overallRaw)
+  let ladder: Read<CompRow[]> | null = null
+  if (slug === "mfl" && overall !== null) {
+    if (!Number.isInteger(overall) || overall < 1 || overall > 99) {
+      out.comparables = { status: "error", message: "overall must be a whole rating from 1 to 99." }
+    } else {
+      ladder = await deps.readCompLadder(30)
+      const group = groupFrom(input.position, deps.positionGroup)
+      if (!ladder.ok) {
+        out.comparables = { status: "unavailable", message: "The comparable-sales read failed — say so; never quote a price from memory." }
+      } else {
+        const v = deps.compValueFor(ladder.value, overall, group)
+        out.comparables = v
+          ? {
+              status: "ok",
+              for: `${group ? `${group} ` : ""}Players rated ${overall}`,
+              basis: v.basis === "rating_and_position" ? "same rating and position group" : "same rating, all positions (too few sales in the position group)",
+              sales_last_30d: v.sales,
+              middle_half_usd: [round2(v.p25_usd), round2(v.p75_usd)],
+              eight_in_ten_usd: [round2(v.p10_usd), round2(v.p90_usd)],
+            }
+          : { status: "no_comparable_sales", for: `${group ? `${group} ` : ""}Players rated ${overall}`, message: "Fewer than 3 comparable sales in 30 days — say RPC has no comparable sales for it; do not estimate." }
+      }
+    }
+  } else if (slug === "ballerz" && overall !== null) {
+    out.comparables = { status: "not_priced", message: "Ballerz are not priced." }
+  }
+
+  // 3 · a wallet.
+  const walletRaw = input.wallet
+  if (walletRaw != null && String(walletRaw).trim() !== "") {
+    const wallet = deps.normalizeFlowAddress(walletRaw)
+    if (!wallet) {
+      out.wallet = { status: "error", message: "This tool needs a Flow address (0x + 16 hex characters). Ask for it — a Top Shot username does not identify MFL or BALLERZ holdings here." }
+    } else {
+      let h: Holdings | null = null
+      try {
+        h = await deps.readHoldings(wallet, slug)
+      } catch {
+        out.wallet = { status: "unavailable", wallet, message: "Reading this wallet from Flow failed — say you could not read it right now; NEVER say it holds nothing." }
+      }
+      if (h) {
+        const w: Record<string, unknown> = {
+          status: "ok",
+          wallet,
+          counts: h.counts,
+          ...(h.capped ? { capped: "the wallet holds more than RPC reads in one go; counts are a floor" } : {}),
+          ...(h.unread ? { items_whose_traits_could_not_be_read: h.unread } : {}),
+          binder: `${pages.binder}?wallet=${wallet}`,
+        }
+        if (slug === "mfl") {
+          if (!ladder) ladder = await deps.readCompLadder(30)
+          if (!ladder.ok) {
+            w.squad_estimate = { status: "unavailable", message: "Comparable sales could not be read — give the counts, no value." }
+          } else {
+            let sum = 0
+            let priced = 0
+            let players = 0
+            for (const it of h.items) {
+              if (it.kind !== "player") continue
+              players++
+              const v = it.read ? deps.compValueFor(ladder.value, it.overall, deps.positionGroup(it.positions)) : null
+              if (v) {
+                sum += v.mean_usd
+                priced++
+              }
+            }
+            w.squad_estimate = {
+              status: priced ? "ok" : "none_priced",
+              value_usd: priced ? round2(sum) : null,
+              players_priced: priced,
+              players_held: players,
+              how: "Sum of the average recent sale of Players with the same rating and position. An estimate, not an offer: one Player can sell well above or below it. Clubs and Packs are not counted.",
+            }
+          }
+        }
+        out.wallet = w
+      }
+    }
+  }
+  return out
+}
+
+// ⛔ SUBSTITUTION GUARD, item grain (2026-11-28). MFL and BALLERZ have no editions, so an edition tool
+// asked about them (named, or by default on an MFL / BALLERZ page) would answer with another
+// collection's rows, or an empty read rendered as "nothing". Refuse — no rows, no subject name — and
+// point at get_item_collection. Only collection-free tools pass. A NEW tool is refused by default.
+export const ITEM_GRAIN_SAFE_TOOLS = new Set([
+  "get_item_collection", "log_bug", "log_feature_request", "log_feedback", "get_my_feedback_status", "escalate_to_human", "explain_ui_field",
+]);
+export function itemGrainRefusal(toolName: string, toolInput: unknown, pageCollectionId: string | null | undefined): string | null {
+  if (ITEM_GRAIN_SAFE_TOOLS.has(toolName)) return null;
+  const named = toolInput && typeof toolInput === "object" ? (toolInput as Record<string, unknown>).collectionId : undefined;
+  const subject = named != null && String(named).trim() !== "" ? named : pageCollectionId;
+  if (!itemCollectionSlug(subject)) return null;
+  return JSON.stringify({
+    status: "item_grain_collection",
+    message: "MFL and BALLERZ are one-of-a-kind collections this tool does not cover. Call get_item_collection for them. For a question about another collection, call this tool again with that collection's collectionId.",
+  });
+}

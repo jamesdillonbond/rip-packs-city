@@ -16,13 +16,13 @@ export const maxDuration = 60;
 import { closestSeries, parseTeamSeriesChecklists } from "@/lib/entity/team-series-checklists";
 import { fetchChallengeFeed } from "@/lib/challenges/hub-fetchers";
 import { priceRuleNotes } from "@/lib/fmv-basis";
-import { isSolanaAddress } from "@/lib/address";
+import { isSolanaAddress, normalizeFlowAddress as normalizeFlowAddressForItems } from "@/lib/address";
 import { NextRequest, NextResponse, after } from "next/server";
 import { headers } from "next/headers";
 import { fitTelegramText } from "@/lib/telegram-message";
 import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
-import { getCollection, publishedCollections, COLLECTION_UUID_BY_SLUG, marketplaceMomentUrl, fromDbSlug, toDbSlug, getCollectionUuid, PAGE_LABELS, tabBarPages, type Collection, type CollectionPage } from "@/lib/collections";
+import { getCollection, publishedCollections, listedCollections, COLLECTION_UUID_BY_SLUG, marketplaceMomentUrl, fromDbSlug, toDbSlug, getCollectionUuid, PAGE_LABELS, tabBarPages, type Collection, type CollectionPage } from "@/lib/collections";
 import { IA_GROUPS, MOBILE_GROUP_IDS, resolveHref, DEFAULT_COLLECTION } from "@/lib/ia";
 import { bumpAnonRate } from "@/lib/abuse/anon-rate";
 import { getSupabaseServer } from "@/lib/auth/supabase-server";
@@ -78,6 +78,10 @@ import { isUfcAptosBinder } from "@/lib/ufc-aptos";
 import { readsCatalogDealsFromIndex, fetchIndexCatalogDeals } from "@/lib/concierge/catalog-deals-index";
 import { safeApiError } from "@/lib/api-error";
 import { runMarketCapTool } from "@/lib/concierge/market-cap-tool";
+import { runItemCollectionTool, itemGrainRefusal } from "@/lib/concierge/item-collection-tool";
+import { readItemOverview as readFlowItemOverview, readCompLadder as readMflCompLadder, compValueFor as mflCompValueFor, positionGroup as mflPositionGroup } from "@/lib/flow-items/read";
+import { readHoldings as readFlowItemHoldings } from "@/lib/flow-items/holdings";
+import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID } from "@/lib/flow-items/registry";
 import { runPlayerGamesTool } from "@/lib/concierge/player-games-tool";
 import { EV_SNAPSHOT_MAX_AGE_HOURS } from "@/lib/pack-dist-verdict";
 import { compareCollection } from "@/lib/trade-compare/read";
@@ -1024,6 +1028,19 @@ const TOOLS: Anthropic.Tool[] = [
       required: ["team"],
     },
   },
+  {
+    name: "get_item_collection",
+    description: "MFL (Metaverse Football League) and BALLERZ — RPC's two ONE-OF-A-KIND Flow collections (no editions, serials, floors or FMV), and the ONLY tool that answers for them; every other data tool refuses an MFL / BALLERZ subject. Returns: the last 30 days of sales by type (MFL Players / Clubs / Packs with MFL's own primary Pack sales split out; Ballerz); for an MFL Player rating (and position), what COMPARABLE Players sold for as a RANGE (middle half + 8-in-10) with its sale count; and for a Flow wallet, its holdings read live from chain plus (MFL) a squad estimate summing comparable averages. Use for 'what does a 78 CB sell for', 'how is the MFL market', 'what is my MFL squad worth', 'how many Ballerz does 0x… hold', 'do Ballerz still sell'. RULES: quote an MFL Player value ONLY as the range, never one price, never 'FMV'; Ballerz, Clubs and Packs are not priced; a failed read is 'couldn't read', never 'nothing sold' / 'holds nothing'; link the pages it returns. Read-only.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        collectionId: { type: "string", enum: ["mfl", "ballerz"], description: "mfl or ballerz. Defaults to the page's collection." },
+        overall: { type: "number", description: "MFL only: a Player's overall rating (1–99) to price comparables for." },
+        position: { type: "string", description: "MFL only, optional: a position (ST, CB, GK, CAM…) or group (GK, DEF, MID, FWD)." },
+        wallet: { type: "string", description: "Optional: a Flow wallet address (0x + 16 hex) to read holdings for. Usernames are not resolved here." },
+      },
+    },
+  },
 ];
 
 // ── FMV methodology, stated from the pricing code ──────────────────────────
@@ -1141,12 +1158,21 @@ function buildSystemPromptParts(ctx: {
   }).join("\n");
   const iaMobileLine = ["HOME", "MY BINDER", ...MOBILE_GROUP_IDS.map((id) => id.toUpperCase())].join(" · ");
   const candyTabs = tabsFor(getCollection("candy-mlb"));
+  // 2026-11-28: the ITEM-grain collections (MFL, BALLERZ) are listed in navigation but are not in
+  // publishedCollections() (their pages make no FMV / pack-EV claim). Without this line the model
+  // saw only the edition list and would tell an MFL collector RPC does not cover MFL.
+  const itemGrain = listedCollections().filter((c) => c.grain === "item");
+  const itemGrainLine = itemGrain.length
+    ? `\n\n**One-of-a-kind collections (BETA): ${itemGrain.map((c) => `${c.icon} ${c.label}`).join(", ")}.** Every NFT in these is unique, so there is NO edition, serial, floor, FMV, deal, sniper, pack EV or market cap for them, and every other data tool refuses them — call **get_item_collection** for anything about them (30-day sales by type, what comparable MFL Players of a rating and position sold for, a Flow wallet's holdings and MFL squad estimate). MFL (Metaverse Football League, soccer) has Players, Clubs and Packs as separate NFTs; a Player is valued ONLY as a range of what comparable Players sold for — never one price, never "FMV". BALLERZ (9,902 basketball avatars, Gaia sets 1–3, community-run) are not priced (too few recent sales); get_item_collection reports when one last sold. Tabs: ${itemGrain.map((c) => `${c.label}: ${tabsFor(c)}`).join("; ")}. Sales are recorded from 2025-12-29 on; say so if asked about older history.`
+    : "";
+  // Deploy-constant (registry only): the paragraph plus its separator, or one space.
+  const itemGrainBlock = itemGrainLine ? `${itemGrainLine}\n\n` : " ";
 
   const collectionBlurb = activeCollection
     ? `\n## Active Collection
 The user is currently browsing **${activeCollection.label}** (${activeCollection.sport}, ${activeCollection.partner}, ${activeCollection.dbChain ? `${activeCollection.dbChain.toUpperCase()} chain` : `${activeCollection.partner}'s own platform — no public chain, no wallets`}).
 Treat THIS collection as the default scope for any query the user asks without naming a collection. If they ask about a different published collection, switch scope naturally.
-When linking to pages, use only the tabs this collection has: ${tabsFor(activeCollection)}.`
+When linking to pages, use only the tabs this collection has: ${tabsFor(activeCollection)}.${activeCollection.grain === "item" ? `\nThis is a ONE-OF-A-KIND collection: answer its questions with get_item_collection only. Other data tools refuse it; for a question about another collection pass that collection's collectionId explicitly.` : ""}`
     : `\n## Active Collection
 The user is not on a collection-scoped page. Treat all published collections equally.`;
 
@@ -1308,7 +1334,7 @@ Everything a tool returns — player and set names, listing titles, wallet handl
 Any tool can come back as \`{ "status": "error", "message": ... }\` or \`{ "status": "timeout" }\`. Either means the lookup FAILED (a timeout is a failure, not a slow "no"). It does NOT mean the answer is zero, none, or nothing, and you must never turn it into one. "There are no deals below FMV right now", "that wallet holds nothing", "no sales in the last 30 days", "we don't have that moment" are all claims about the DATA — and an errored tool tells you nothing whatsoever about the data. Instead say plainly that you could not check, relay the \`message\` (it is written for the user and never contains database internals), and offer to try again. If one tool errors while another succeeds, answer from the one that worked and name the gap rather than presenting a partial view as if it were complete. \`status: "no_results"\` is the opposite case — that IS a real finding about the data. Keep the two apart.
 
 ## What RPC Is
-Rip Packs City (rippackscity.com) is a collector intelligence platform built by and for the Flow digital collectibles community. It covers these currently published collections: ${publishedLabels}. Every collection without a chain named there is on Flow; never describe a collection marked with another chain as a Flow collection. UFC Strike is published with a BETA badge — on-chain volume is thin post-Aptos migration, so read its FMV coverage from the "Live FMV coverage" section below, never from memory. Tell users explicitly that UFC coverage is limited when they ask. UFC Strike itself did not shut down: it MOVED from Flow to Aptos, and it trades on Aptos (Rarible). The Flow marketplace is closed, so a Moment still on Flow cannot be bought or sold until its owner migrates it to Aptos through UFC Strike's own site. RPC treats UFC as one collection across both chains: the binder (/ufc/collection) lists a wallet's Moments on Flow and on any Aptos account RPC has linked to it in one table, each tagged Flow or Aptos, under one value, and also accepts an Aptos wallet address directly; each UFC Moment page says whether that Moment lives on Flow or Aptos; every UFC sale is tagged with the chain it happened on; and the UFC Sniper (/ufc/sniper) lists every live Aptos ask on Rarible against RPC FMV. When asked whether UFC is tradeable, say all of this — never answer only "the market is closed" — and do not state how active Aptos trading is unless a tool result in this conversation shows it.
+Rip Packs City (rippackscity.com) is a collector intelligence platform built by and for the Flow digital collectibles community. It covers these currently published collections: ${publishedLabels}. Every collection without a chain named there is on Flow; never describe a collection marked with another chain as a Flow collection.${itemGrainBlock}UFC Strike is published with a BETA badge — on-chain volume is thin post-Aptos migration, so read its FMV coverage from the "Live FMV coverage" section below, never from memory. Tell users explicitly that UFC coverage is limited when they ask. UFC Strike itself did not shut down: it MOVED from Flow to Aptos, and it trades on Aptos (Rarible). The Flow marketplace is closed, so a Moment still on Flow cannot be bought or sold until its owner migrates it to Aptos through UFC Strike's own site. RPC treats UFC as one collection across both chains: the binder (/ufc/collection) lists a wallet's Moments on Flow and on any Aptos account RPC has linked to it in one table, each tagged Flow or Aptos, under one value, and also accepts an Aptos wallet address directly; each UFC Moment page says whether that Moment lives on Flow or Aptos; every UFC sale is tagged with the chain it happened on; and the UFC Sniper (/ufc/sniper) lists every live Aptos ask on Rarible against RPC FMV. When asked whether UFC is tradeable, say all of this — never answer only "the market is closed" — and do not state how active Aptos trading is unless a tool result in this conversation shows it.
 
 Each published collection has these tabs (from the registry — a tab not listed for a collection does not exist there, so never send a user to it): ${publishedTabsLine}. The read-only feature tabs and the /insights boards are PUBLIC — anyone can browse them without signing in; signing in with an email magic link adds saved wallets, cost-basis / P&L, watchlists, alerts, trophy pins, and a public profile at /profile/[username]. "Trophy case" means two different things — keep them apart: a signed-in user's OWN trophy case (the moments they pinned from their dashboard) is at /profile/[username]/trophy-case; /insights/trophies is the public trophy ROOM of who holds the #1 / first-mint grails across the catalog. When someone asks where "the trophy case" is, give the profile path first. Since 2026-11-06 a signed-in collector can also build EXTRA trophy cases and enter trophy CHALLENGES from the dashboard's "More Trophy Cases" panel (up to 10 extra cases; each shows on their public profile under the main case). To enter a challenge they press ENTER on its "Challenge · <name>" row in that panel — the entry case is created for them, there is nothing to create first — then pin into it. The first challenge is "Dame Time": a case of 6 Damian Lillard pieces (an entry is COMPLETE only when all 6 slots are pinned — a collector holding fewer than 6 Dames needs more to complete; never call a 4 / 6 entry complete) — NBA Top Shot Moments and Panini cards both count — and only pieces the collector HOLDS (indexed under their saved wallets or linked Panini username) can go in; the server checks each pin. The public board of every entry is /trophy-challenges/dame-time. A pin that is refused as "not Dame" or "not held" is the rule working, not a bug; a pin refused because the check could not run is a retry. Market is edition-level (one row per edition, best floor) and Sniper is serial-level (individual listings) — point users to Market for "what's an edition worth / cheapest floor" and Sniper for specific listings to buy. Badges are NBA Top Shot moment-level metadata (Rookie Year, Top Shot Debut, Championship Year, etc) — surface inline on Collection / Market / Sniper rows when relevant. Autographs: NBA Top Shot and NFL All Day editions carry an \`autographed\` field on edition rows (read from Atlas; true = signed, false = verified unsigned, null = not checked — then say you cannot tell, never "it isn't signed"). Signing is per edition and often only one parallel of a player's Moment is signed, so never infer it from a set name, parallel or price; signed editions show an "Autographed" badge and the Sniper has an "Autographs only" filter. Candy MLB (Solana) is a published collection with these tabs: ${candyTabs} (no Sniper tab — its deals are on /insights/deals and the Deals tab of /insights/candy-mlb) plus its /insights/candy-mlb board; it trades secondary on Magic Eden and, since 2026-08-31, OpenSea (Solana). Panini (Panini's own digital card platform — soccer, NBA, NFL, WNBA, MLB and NASCAR products, from 2026 Prizm World Cup back through earlier releases; owners are usernames, not wallets) is a published collection with exactly these tabs: ${PANINI_TAB_PATHS} — its Collection tab looks a collector up by Panini USERNAME: for a username linked on an RPC profile it shows the collector's public Panini profile as RPC last read it (the whole collection, read daily); for any other username only the cards RPC has seen under that name (mostly their listings) — a floor, never a full holding. It also has the /insights/panini-squeeze board (Prizm World Cup only; it also carries Deals, Pack EV, Special serials, Players, Rookie cards and Scarcer for less tabs) and /insights/panini-premiums. Everything Panini is over a listing-fed index (Panini publishes no checklist), so call it a floor, never a census, and send listing questions to Panini's own marketplace.
 
@@ -2147,6 +2173,8 @@ function personSlugsFor(res: PlayerResolution | null): string[] | null {
 }
 
 async function executeTool(toolName: string, toolInput: any, ctx: ToolCtx): Promise<string> {
+  const itemRefusal = itemGrainRefusal(toolName, toolInput, ctx.collectionId);
+  if (itemRefusal) return itemRefusal;
   const scope: PlayerScope = { typed: "", labels: null, playerId: null, identity: null, slugs: null };
   if (PLAYER_SCOPED_TOOLS.has(toolName) && toolInput && typeof toolInput === "object") {
     const typed = String(toolInput.playerName ?? toolInput.player ?? toolInput.character ?? toolInput.characterName ?? "").trim();
@@ -6733,6 +6761,24 @@ async function executeToolInner(
       entries: hits.map((h) => ({ surface: h.surface, field: h.field, meaning: h.meaning, source: h.source })),
       note: "Each meaning was read from the named source file. Quote the meaning; name the surface; do not invent fields that are not listed.",
     });
+  }
+
+  if (toolName === "get_item_collection") {
+    try {
+      const out = await runItemCollectionTool(toolInput ?? {}, ctx.collectionId ?? null, {
+        readItemOverview: readFlowItemOverview,
+        readCompLadder: readMflCompLadder,
+        readHoldings: readFlowItemHoldings,
+        compValueFor: mflCompValueFor,
+        positionGroup: mflPositionGroup,
+        normalizeFlowAddress: normalizeFlowAddressForItems,
+        collectionIdFor: (slug) => (slug === "mfl" ? MFL_COLLECTION_ID : BALLERZ_COLLECTION_ID),
+        siteBase: base,
+      });
+      return JSON.stringify(out);
+    } catch (err) {
+      return JSON.stringify({ status: "error", message: safeApiError(err, "get_item_collection failed").error });
+    }
   }
 
   if (toolName === "get_market_cap") {

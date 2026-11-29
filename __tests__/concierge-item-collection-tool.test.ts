@@ -1,0 +1,148 @@
+import { describe, it, expect } from "vitest"
+import { runItemCollectionTool, itemGrainRefusal, itemCollectionSlug, ITEM_GRAIN_SAFE_TOOLS, type ItemCollectionToolDeps } from "@/lib/concierge/item-collection-tool"
+import { compValueFor, positionGroup, type CompRow } from "@/lib/flow-items/read"
+import { normalizeFlowAddress } from "@/lib/address"
+
+// The concierge's MFL / BALLERZ tool (2026-11-28). Pins: an MFL Player is valued only as a
+// RANGE (never one price — backtest: a point estimate was within ±25 % only 22.9 % of the
+// time); Ballerz / Clubs / Packs are never priced; a failed read is "unavailable", never a
+// zero or "holds nothing"; and every edition tool REFUSES an MFL / BALLERZ subject instead
+// of answering with another collection's rows.
+
+const row = (over: Partial<CompRow>): CompRow => ({ overall: 78, position_group: "DEF", sales: 12, median_usd: 30, p25_usd: 20, p75_usd: 45, last_sale_at: "2026-11-28T00:00:00Z", mean_usd: 38, p10_usd: 12, p90_usd: 80, ...over })
+const W = "0x6b0fc26d750b656a"
+
+const deps = (over: Partial<ItemCollectionToolDeps> = {}): ItemCollectionToolDeps => ({
+  readItemOverview: async () => ({ ok: true, value: { days: 30, byKind: { player: { sales: 10, volume_usd: 100.123, buyers: 4, primary_sales: 0, primary_volume_usd: 0, last_sale_at: "2026-11-28T00:00:00Z" }, pack: { sales: 3, volume_usd: 90, buyers: 2, primary_sales: 2, primary_volume_usd: 60, last_sale_at: null } }, buyers: 5, lastSaleAt: "2026-11-28T00:00:00Z", firstSaleAt: null } }),
+  readCompLadder: async () => ({ ok: true, value: [row({}), row({ position_group: "FWD", sales: 1 })] }),
+  readHoldings: async () => ({
+    wallet: W, counts: { player: 3, club: 1 }, capped: false, unread: 1,
+    items: [
+      { kind: "player", nft_id: "1", read: true, name: "A", image_url: null, overall: 78, positions: ["CB"], division: null, pack_template_id: null, template_id: null, set_id: null, traits: null },
+      { kind: "player", nft_id: "2", read: true, name: "B", image_url: null, overall: 40, positions: ["ST"], division: null, pack_template_id: null, template_id: null, set_id: null, traits: null },
+      { kind: "player", nft_id: "3", read: false, name: null, image_url: null, overall: null, positions: null, division: null, pack_template_id: null, template_id: null, set_id: null, traits: null },
+      { kind: "club", nft_id: "9", read: true, name: "C", image_url: null, overall: null, positions: null, division: 3, pack_template_id: null, template_id: null, set_id: null, traits: null },
+    ],
+  }),
+  compValueFor,
+  positionGroup,
+  normalizeFlowAddress,
+  collectionIdFor: (s) => `uuid-${s}`,
+  siteBase: "https://rpc.test",
+  ...over,
+})
+
+describe("get_item_collection", () => {
+  it("prices a rating + position as a RANGE with its basis — no single price field at all", async () => {
+    const out = await runItemCollectionTool({ collectionId: "mfl", overall: 78, position: "CB" }, null, deps())
+    const c = out.comparables as Record<string, unknown>
+    expect(c.status).toBe("ok")
+    expect(c.middle_half_usd).toEqual([20, 45])
+    expect(c.eight_in_ten_usd).toEqual([12, 80])
+    expect(c.basis).toBe("same rating and position group")
+    // The promise in the title: no point value leaks out under any name.
+    expect(JSON.stringify(c)).not.toMatch(/median|mean|fmv|"value_usd"|"price_usd"/i)
+  })
+
+  it("position groups and spelled-out positions both work; too few sales is an answer, not a guess", async () => {
+    const g = await runItemCollectionTool({ overall: 78, position: "defender" }, "mfl", deps())
+    expect((g.comparables as any).for).toBe("DEF Players rated 78")
+    const none = await runItemCollectionTool({ overall: 50 }, "mfl", deps())
+    expect((none.comparables as any).status).toBe("no_comparable_sales")
+    expect(JSON.stringify(none.comparables)).not.toMatch(/\d+\.\d\d/)
+  })
+
+  it("a failed comps read is unavailable, never a price from elsewhere", async () => {
+    const out = await runItemCollectionTool({ overall: 78 }, "mfl", deps({ readCompLadder: async () => ({ ok: false, error: "down" }) }))
+    expect((out.comparables as any).status).toBe("unavailable")
+  })
+
+  it("30-day market splits MFL's own primary Pack sales and rounds; a failed read is unavailable, not zero", async () => {
+    const out = await runItemCollectionTool({}, "mfl", deps())
+    const m = out.market_30d as any
+    expect(m.by_type.player.volume_usd).toBe(100.12)
+    expect(m.by_type.pack.of_which_sold_by_the_publisher).toEqual({ sales: 2, volume_usd: 60 })
+    expect(m.by_type.player.of_which_sold_by_the_publisher).toBeUndefined()
+    const bad = await runItemCollectionTool({}, "mfl", deps({ readItemOverview: async () => ({ ok: false, error: "x" }) }))
+    expect((bad.market_30d as any).status).toBe("unavailable")
+    expect(JSON.stringify(bad.market_30d)).not.toMatch(/"sales":0/)
+  })
+
+  it("an empty window says no sales in the window", async () => {
+    const out = await runItemCollectionTool({ collectionId: "ballerz" }, null, deps({ readItemOverview: async () => ({ ok: true, value: { days: 30, byKind: {}, buyers: 0, lastSaleAt: "2026-04-08T00:00:00Z", firstSaleAt: null } }) }))
+    expect((out.market_30d as any).status).toBe("no_sales_in_window")
+    expect((out.market_30d as any).last_sale_at).toBe("2026-04-08T00:00:00Z")
+  })
+
+  it("wallet squad estimate sums comparable AVERAGES over priced Players only and says how many", async () => {
+    const out = await runItemCollectionTool({ wallet: W.toUpperCase().replace("0X", "0x") }, "mfl", deps())
+    const w = out.wallet as any
+    expect(w.status).toBe("ok")
+    expect(w.counts).toEqual({ player: 3, club: 1 })
+    expect(w.squad_estimate).toMatchObject({ status: "ok", value_usd: 38, players_priced: 1, players_held: 3 })
+    expect(w.items_whose_traits_could_not_be_read).toBe(1)
+    expect(w.binder).toBe(`https://rpc.test/mfl/collection?wallet=${W}`)
+  })
+
+  it("a failed wallet read is unavailable — never 'holds nothing'", async () => {
+    const out = await runItemCollectionTool({ wallet: W }, "mfl", deps({ readHoldings: async () => { throw new Error("flow down") } }))
+    expect((out.wallet as any).status).toBe("unavailable")
+    expect((out.wallet as any).counts).toBeUndefined()
+  })
+
+  it("a username is not resolved into a wallet", async () => {
+    const out = await runItemCollectionTool({ wallet: "tdillonbond" }, "ballerz", deps())
+    expect((out.wallet as any).status).toBe("error")
+  })
+
+  it("Ballerz are never priced, even with a wallet or a rating", async () => {
+    const out = await runItemCollectionTool({ wallet: W, overall: 90 }, "ballerz", deps())
+    expect((out.comparables as any).status).toBe("not_priced")
+    expect((out.wallet as any).squad_estimate).toBeUndefined()
+    expect(out.pricing_rule).toMatch(/NOT priced/)
+  })
+
+  it("refuses any other collection — no rows", async () => {
+    const out = await runItemCollectionTool({ collectionId: "nba-top-shot" }, null, deps())
+    expect(out.status).toBe("error")
+    expect(out.market_30d).toBeUndefined()
+  })
+})
+
+describe("item-grain substitution guard", () => {
+  it("refuses an edition tool asked about MFL / BALLERZ, named or by page default", () => {
+    expect(itemGrainRefusal("get_fmv", { collectionId: "mfl" }, "nba-top-shot")).toMatch(/get_item_collection/)
+    expect(itemGrainRefusal("search_live_deals", {}, "ballerz")).toMatch(/item_grain_collection/)
+    expect(itemGrainRefusal("check_wallet", { collectionId: "" }, "mfl")).not.toBeNull()
+  })
+
+  it("lets a tool through for another collection named explicitly, and off item-grain pages", () => {
+    expect(itemGrainRefusal("get_fmv", { collectionId: "nba-top-shot" }, "mfl")).toBeNull()
+    expect(itemGrainRefusal("get_fmv", {}, "nba-top-shot")).toBeNull()
+    expect(itemGrainRefusal("get_fmv", {}, null)).toBeNull()
+  })
+
+  it("collection-free tools always pass; an unknown NEW tool is refused by default", () => {
+    for (const t of ITEM_GRAIN_SAFE_TOOLS) expect(itemGrainRefusal(t, {}, "mfl")).toBeNull()
+    expect(itemGrainRefusal("some_future_tool", {}, "mfl")).not.toBeNull()
+  })
+
+  it("names the two collections in the forms a model passes", () => {
+    for (const s of ["mfl", "MFL", "metaverse football league"]) expect(itemCollectionSlug(s)).toBe("mfl")
+    for (const s of ["ballerz", "BALLERZ", "gaia"]) expect(itemCollectionSlug(s)).toBe("ballerz")
+    expect(itemCollectionSlug("nba-top-shot")).toBeNull()
+  })
+})
+
+describe("the route wires it", () => {
+  it("runs the item-grain guard before any tool, declares the tool, and dispatches it", async () => {
+    const { readFileSync } = await import("node:fs")
+    const src = readFileSync("app/api/support-chat/route.ts", "utf8")
+    const exec = src.slice(src.indexOf("async function executeTool(toolName: string"), src.indexOf("const out = await executeToolInner("))
+    expect(exec).toMatch(/itemGrainRefusal\(toolName, toolInput, ctx\.collectionId\)/)
+    expect(src).toMatch(/name: "get_item_collection"/)
+    expect(src).toMatch(/toolName === "get_item_collection"/)
+    // The prompt names the item-grain collections from the registry, not by hand.
+    expect(src).toMatch(/listedCollections\(\)\.filter\(\(c\) => c\.grain === "item"\)/)
+  })
+})
