@@ -88,6 +88,22 @@ Build (after the 11-28 history re-walk frees the access node):
   **Re-run 2026-11-29 ~11:20 AM PT on the COMPLETE load** (99.9 % of 30-day openings typed; 9 pack types with ≥ 60 valued openings, adding Rare Player, Rare Pack, Limited Pack, Kickoff Pack): at n=30 every type ≥ 93.7 % within ±25 %; at n=20 the worst is 89 % (Common 50-54). **30 confirmed.**
 
 
+### Pack returns — pulled 2026-11-29 ~12:00 PM PT (values 2–4× too low)
+
+Checked against two independent signals after the full load:
+- **Sealed packs resell** (30 days) for 3–4× what their openings returned: Rare Player $109 vs $26.60, Uncommon Player $24 vs $7.79, Standard Pack $64 vs $13.73.
+- **Fresh pulls are not comparable to other Players.** Player sales in the last 30 days, each priced against the median of NON-fresh sales at the same rating + position group (fresh = delivered from a pack within 90 days):
+
+| rating | fresh sales | median fresh ÷ comparable | Σ fresh ÷ Σ comparable |
+|---|---|---|---|
+| < 55 | 383 | 2.00 | 3.05 |
+| 55–64 | 317 | 3.00 | 3.71 |
+| 65–74 | 248 | 3.26 | 3.81 |
+| 75+ | 84 | 3.71 | 4.57 |
+
+So valuing an opening at rating + position comparables understates it 2–4×, and the section implied packs return less than they cost. It is OFF (`PACK_RETURNS_PUBLISHED = false`); the table keeps refreshing for internal use. To bring it back: value pulls at FRESH comparables (or the factor that makes fresh pulls dear, likely age/potential), re-run the split-half backtest, and check the result against sealed-pack resale. ⚠ The same bias likely hits Player ranges and the binder squad estimate for recently pulled Players — re-check those next.
+
+## UI flow
 
 - **Discovery:** the collection switcher, top-nav Collections menu, footer and sitemap list MFL with a BETA badge (`listedCollections()`). Home, About, Help, the login tagline and the root description do NOT name MFL: their copy promises live FMV and pack EV, which MFL does not have (`publishedCollections()` = edition grain only; pinned).
 - **Overview** → last-30-day sales by Players / Clubs / Packs (with MFL's own primary Pack sales called out), the "Player prices by rating" ladder, recent and top sales.
