@@ -309,6 +309,9 @@ function useEditionLiveAsks(enabled: boolean, collectionUrlSlug: string, slugs: 
   return map
 }
 
+/** Tiles shown before "Show all" — 4 rows on a phone (2 columns), ~2 on desktop. */
+export const COLLAPSED_COUNT = 8
+
 export default function EditionsGridPaginated({ collectionUrlSlug, fetchUrl, initial, initialFailed = false, pageSize, showSetLink = true, showSort = false, pageOrder, packMode = false, exhaustedTotal = 0, showFilters = false, showOwnership = false }: Props) {
   const [rows, setRows] = useState<EditionTile[]>(initial)
   const [offset, setOffset] = useState<number>(initial.length)
@@ -318,6 +321,12 @@ export default function EditionsGridPaginated({ collectionUrlSlug, fetchUrl, ini
   const [exhausted, setExhausted] = useState(initial.length < pageSize)
   const [sortKey, setSortKey] = useState<EditionSortKey>("fmv_desc")
   const [showExhausted, setShowExhausted] = useState(false)
+  // 2026-11-28: long grids start collapsed to COLLAPSED_COUNT tiles so the
+  // sections under them stay in reach (Trevor, on a phone: "it's easy to
+  // overlook any sections underneath as they get buried").
+  const [expanded, setExpanded] = useState(false)
+  const gridTopRef = useRef<HTMLDivElement | null>(null)
+  const reducedMotion = usePrefersReducedMotion()
 
   const [filters, setFilters] = useState<EditionFilters>(EMPTY_EDITION_FILTERS)
   const ownership = useWalletEditionOwnership(showOwnership && collectionUrlSlug !== "disney-pinnacle", collectionUrlSlug)
@@ -348,6 +357,16 @@ export default function EditionsGridPaginated({ collectionUrlSlug, fetchUrl, ini
   // stay in the grid, so those pages are unaffected.
   const { gridRows, exhaustedRows } = partitionPackRows(sorted, packMode)
   const exhaustedCount = computeExhaustedCount(exhaustedTotal, exhaustedRows.length)
+  const collapsible = gridRows.length > COLLAPSED_COUNT
+  const shownRows = collapsible && !expanded ? gridRows.slice(0, COLLAPSED_COUNT) : gridRows
+  const hiddenCount = gridRows.length - shownRows.length
+
+  function collapse() {
+    setExpanded(false)
+    // Put the reader back at the top of the grid they just shrank, not
+    // somewhere far below it.
+    gridTopRef.current?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" })
+  }
 
   // Hover-video only for collections that actually carry moment clips. Top Shot,
   // All Day, Golazos, and UFC all have editions.video_url populated as of 2026-06-24
@@ -387,7 +406,7 @@ export default function EditionsGridPaginated({ collectionUrlSlug, fetchUrl, ini
   }
 
   return (
-    <div>
+    <div ref={gridTopRef} style={{ scrollMarginTop: 72 }}>
       {showFilters && (
         <EditionFilterBar
           filters={filters}
@@ -471,13 +490,26 @@ export default function EditionsGridPaginated({ collectionUrlSlug, fetchUrl, ini
           Nothing among the loaded editions matches these filters{!exhausted ? " \u2014 load more to search the rest" : ""}.
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 10 }}>
-          {gridRows.map((e, idx) => (
+        <div className="rpc-edition-grid" data-testid="edition-grid">
+          {shownRows.map((e, idx) => (
             <EditionTileCard key={e.route_slug} e={e} idx={idx} collectionUrlSlug={collectionUrlSlug} showSetLink={showSetLink} videoEnabled={videoEnabled} ownership={ownershipMap ? (ownershipMap.get(e.route_slug) ?? { owned: 0, locked: 0 }) : null} liveAsk={liveAsks.get(e.route_slug) ?? null} />
           ))}
         </div>
       )}
-      {!exhausted && (
+      {collapsible && !expanded && (
+        <div style={{ marginTop: 14, display: "flex", justifyContent: "center" }}>
+          <button
+            type="button"
+            className="rpc-btn-ghost"
+            data-testid="edition-grid-show-all"
+            aria-expanded={false}
+            onClick={() => setExpanded(true)}
+          >
+            Show all {gridRows.length}{!exhausted ? "+" : ""} &#9662;
+          </button>
+        </div>
+      )}
+      {!exhausted && hiddenCount === 0 && (
         <div style={{ marginTop: 14, display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
           {/* ⚠ The failure line, and the button STAYS so the reader can retry.
               Previously a failed fetch set `exhausted`, which removed the button
@@ -497,6 +529,20 @@ export default function EditionsGridPaginated({ collectionUrlSlug, fetchUrl, ini
             }}
           >
             {loading ? "Loading…" : loadFailed ? "Retry" : `Load ${pageSize} more`}
+          </button>
+        </div>
+      )}
+
+      {collapsible && expanded && (
+        <div style={{ marginTop: 10, display: "flex", justifyContent: "center" }}>
+          <button
+            type="button"
+            className="rpc-btn-ghost"
+            data-testid="edition-grid-collapse"
+            aria-expanded={true}
+            onClick={collapse}
+          >
+            Collapse &#9652;
           </button>
         </div>
       )}
@@ -526,7 +572,7 @@ export default function EditionsGridPaginated({ collectionUrlSlug, fetchUrl, ini
                 Load more above to reveal the exhausted editions (they sort after the pullable ones).
               </div>
             ) : (
-              <div style={{ marginTop: 10, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 10, opacity: 0.6 }}>
+              <div className="rpc-edition-grid" style={{ marginTop: 10, opacity: 0.6 }}>
                 {exhaustedRows.map((e, idx) => (
                   <EditionTileCard key={e.route_slug} e={e} idx={idx} collectionUrlSlug={collectionUrlSlug} showSetLink={showSetLink} videoEnabled={videoEnabled} ownership={ownershipMap ? (ownershipMap.get(e.route_slug) ?? { owned: 0, locked: 0 }) : null} liveAsk={liveAsks.get(e.route_slug) ?? null} />
                 ))}
@@ -598,7 +644,7 @@ function EditionTileCard({
           </span>
         ) : null}
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: "2px 8px" }}>
         <div>
           <div className="rpc-mono" style={{ fontSize: 9, color: "var(--rpc-text-muted)", letterSpacing: "0.14em" }}>FMV</div>
           <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 16, color: "var(--rpc-text-primary)" }}>{fmtUsd(e.fmv_usd)}</div>
@@ -620,7 +666,7 @@ function EditionTileCard({
         </div>
       </div>
       {/* ConfidencePill removed 2026-07-11 — confidence is build-time signal. */}
-      <div style={{ marginTop: 6, display: "flex", justifyContent: ownership ? "space-between" : "flex-end", alignItems: "center", gap: 8 }}>
+      <div style={{ marginTop: 6, display: "flex", justifyContent: ownership ? "space-between" : "flex-end", alignItems: "center", gap: "2px 8px", flexWrap: "wrap" }}>
         {ownership && (
           <span className="rpc-mono" data-testid="tile-ownership" style={{ fontSize: 10, color: "var(--rpc-text-muted)", letterSpacing: "0.04em", whiteSpace: "nowrap" }}>
             Owned: <span style={{ color: ownership.owned > 0 ? "var(--rpc-text-primary)" : "var(--rpc-text-muted)", fontWeight: ownership.owned > 0 ? 700 : 400 }}>{fmtCount(ownership.owned)}</span>

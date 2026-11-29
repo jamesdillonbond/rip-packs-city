@@ -810,6 +810,25 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
   border-color: var(--rpc-border-hover);
 }
 
+/* Edition tile grid (EditionsGridPaginated). 2026-11-28: on a phone the
+   220px-minimum track left ONE tile per row, so a 24-Moment pack was several
+   screens tall and the sections under it were easy to miss. Phones get two
+   columns and tighter tiles. */
+.rpc-edition-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  .rpc-edition-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .rpc-edition-grid > .rpc-card {
+    padding: 8px !important;
+  }
+}
+
 .rpc-btn-primary {
   background: linear-gradient(135deg, var(--rpc-red-fill), var(--rpc-red-fill-hover));
   border: none;
