@@ -446,6 +446,26 @@ The Phase 1 surface is read-plane only. Agent execution / writes / on-chain tran
 - Auth uses Supabase IMPLICIT flow; magic links return tokens in URL hash fragment. `/auth/confirm` parses `window.location.hash → setSession`.
 - Respect safe-area insets on full-bleed sections (`env(safe-area-inset-*)`)
 - Mobile screen budget: ~6–8 sentences visible at a time. Don't bury CTAs below 2 screenfuls.
+- **Long lists must not bury what is under them (Trevor, 2026-11-28, on a phone).** A list of
+  Moments in a pack "or anything else" may not take long to scroll past. Measured at 390px that
+  night: the team page ran 36,000px, the rookie board 58,000 (Burn rankings buried under it), the
+  Packs board 17,500, 20+ Insights boards 7,000–16,000. Every new list uses one of these:
+  - `components/ui/ShowMoreBox` — clips ANY content by height (1,100px phone / 1,600px desktop),
+    fade + Show all / Collapse, opens when focus enters the clipped part. **The shared entity
+    `Section` (`components/entity/_shared.tsx`) uses it by default** — pass `collapse={false}`
+    only where the child already collapses itself (`EditionsGridPaginated`), so a reader never
+    meets two nested "Show all" buttons.
+  - `components/ui/ShowMoreRows` — a `<tbody>` that shows the first N rows; `mobileOnly` caps
+    only at ≤640px (every Insights board table caps at 25 on a phone); colSpan is read from the
+    header row when omitted.
+  - `components/ui/ShowMoreItems` — takes a card-list container's place (keeps its className) and
+    shows the first N items; `mobileOnly` as above.
+  - `EditionsGridPaginated` starts at 8 tiles (2 columns on a phone via `.rpc-edition-grid`).
+  - Pages with many sections tag them `id` + `data-pack-section="<label>"` and mount
+    `components/packs/PackSectionNav` (sticky jump links that discover the tagged sections,
+    including streamed ones).
+  - Check a change at 390×844 in Playwright against production; page height before/after is the
+    measure. jsdom has no layout, so unit tests cannot see this class.
 
 ---
 
