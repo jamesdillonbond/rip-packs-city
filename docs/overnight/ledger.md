@@ -13,6 +13,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 4:14 PM PT — 🚀 code — Fast Break Historic: clock read moved out of render; upgrade panel names the cheapest tier
+
+- **Red main, mine:** `eea311b` read `Date.now()` during render in `HistoricLineupClient` (the "synced over 30 min ago" note), growing the site-wide wall-clock ratchet past 57 (`insights-client-dates-are-hydration-safe-guard`). Another session's `f41f322` had already turned `main` green with a `hydration-safe:` marker on that line (and fixed the unrelated chain-claim control); this commit takes the clock read out of render entirely — computed once on fetch arrival — so the marker moves to the new call.
+- **Upgrade panel:** names the cheapest tier that gains at least 0.5 points (live 11-28 it always named Ultimate, the costliest); "an Ultimate", not "a Ultimate".
+- **Live check 3:53 PM PT:** Historic sync stored 45 legends, 20 with started games, undiscounted RP on all 45; RPC's Historic tab showed about 210.6 points at 347/350 RP with the 20 left out.
+- **Revert:** `git revert` the code commit (message "Fast Break Historic: clock read moved out of render…").
+
 ### 2026-11-28 · 4:05 PM PT — 🗄 APPLIED `20261129000514` — All Day pulls named from sales, daily (Trevor approved)
 - **What:** `run_allday_pull_sales_naming()` + pg_cron 964 `rpc-allday-pull-sales-naming` (`27 20 * * *`, 12:27 PM PST) + watchlist row (1800/4320, info). Makes the 2:55 PM one-off standing: an unnamed All Day pull is named once a sale of that NFT id lands with one agreeing edition; NULL rows only. `ok` is derived from whether the UPDATE ran; `named` counts rows written. Positive control run now: ok, named 0 (the one-off already took all 543), 2,455 left, logged to `pipeline_runs`.
 - **Revert:** `SELECT cron.unschedule('rpc-allday-pull-sales-naming'); DELETE FROM pipeline_cadence_watchlist WHERE pipeline = 'allday-pull-sales-naming'; DROP FUNCTION public.run_allday_pull_sales_naming();`
