@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 6:45 PM PT — 🗄 APPLIED `20261129024358` + `20261129024503` — Sold tab: an unknown open no longer reads "Not opened yet"
+- **What:** 599 sold packs (490 Top Shot, 109 All Day) had no rip and no `pack_nft_identity` row, so `opened` was NULL and the Sold tab printed "Not opened yet" from the absence of a record (2 in Trevor's first 100). (1) `20261129024358`: all 599 enqueued for the identity lane (queue was empty; ~2 h at 30 per 5 min) — they were never queued because the lane's top-up reads only the last day and its targeted path needs a rip or purchase row. (2) `20261129024503`: md5-asserted splice of `get_wallet_sold_pack_outcomes` — `open_status_unknown` is also true when `opened` IS NULL ("Open status unknown"); an index row saying Sealed still reads "Not opened yet". Verified on Trevor's first 100: TS 1 + AD 1 now unknown, TS 2 index-Sealed unchanged, valued unchanged (40 / 35); function settings and grants unchanged.
+- **Revert:** (2) splice back (base prosrc md5 `9590e701…`; see the file header). (1) `DELETE FROM pack_nft_identity_queue q USING sold_pack_work w WHERE q.collection_id = w.collection_id AND q.pack_nft_id = w.pack_nft_id AND q.enqueued_at >= '2026-11-29 02:43+00' AND q.attempts = 0;`
+
 ### 2026-11-28 · 6:44 PM PT — 📏 VERIFIED — Panini 6 PM slot ran FULL under the 8-hour rule
 - **What:** `panini-ingest-enum` rows: 2 PM `walk/none/0`, 4 PM `walk/none/0`, 6 PM `full/budget/13,796` (row 6:42 PM PT). Both halves of the FULL-every-8h rule (`f316c2d97`) hold on production. Day-2 throughput stays with `trig_019D5x4jPo98sKZcXb1nPLkM` (11-29 6:10 PM PT). focus.md updated.
 - **Revert:** none (read only; docs line).
