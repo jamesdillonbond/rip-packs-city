@@ -23,3 +23,4 @@ that sweep commit). No git was run against the mounted `.git`.
 ## ✅ APPLIED — 2026-11-29 8:20 AM PT (Cowork; Trevor: "Fix all you can") as `20261129162032`
 - Jobid 920's command now reads `SET statement_timeout = '300s'; REFRESH MATERIALIZED VIEW CONCURRENTLY public.mv_candy_edition_holders`; schedule `33 */3 * * *`, active. Migration file committed under that version (stored statement md5 `11ad4237…` = the file without its trailing newline).
 - Watch: the next 8 ticks (from 10:33 AM PT 11-29) all succeed. Falsifier: a run killed at 300 s.
+- 2026-11-29 11:25 AM PT check-in: first tick under the 300 s budget (10:33 AM PT) **succeeded in 27 s**; command still carries the prefix. 1 of 8 watch ticks done.
