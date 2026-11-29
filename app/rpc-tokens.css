@@ -69,7 +69,10 @@
      values below are byte-identical to the literals they replace. */
   --rpc-bg: #000000;
   --rpc-bg-elev: rgba(255, 255, 255, 0.02);
-  --rpc-header-bg: rgba(8, 8, 8, 0.97);
+  /* 2026-11-29: solid (was 0.97). At 0.97 large white numbers scrolled under
+     the sticky header and the section jump row stayed readable through it
+     (Steelers team page, 390px). */
+  --rpc-header-bg: rgb(8, 8, 8);
   --rpc-scrim: rgba(0, 0, 0, 0.85);
   --rpc-scrim-soft: rgba(0, 0, 0, 0.55);
 
@@ -213,7 +216,7 @@
      (inherited from :root) so modal backdrops still dim in light mode. */
   --rpc-bg: #FFFFFF;
   --rpc-bg-elev: rgba(0, 0, 0, 0.02);
-  --rpc-header-bg: rgba(247, 247, 245, 0.97);
+  --rpc-header-bg: rgb(247, 247, 245);
 
   --rpc-text-primary: #141414;
   --rpc-text-secondary: rgba(0, 0, 0, 0.62);
