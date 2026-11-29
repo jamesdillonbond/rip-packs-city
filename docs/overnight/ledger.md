@@ -13,6 +13,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 5:22 PM PT — 🚀 code — Fast Break Historic: started lineup legends stay locked; "keep him unless" check for hidden steals/blocks
+
+- **Probed live at 5:01 PM PT:** once a lineup legend's game starts, Top Shot removes his `Remove … from Slot N` button and shows `<svg aria-label="<name> locked in - game started">` — the 4:20 PM reader would have dropped Gilmore and Payton from the lineup. The reader now reads both; a planted test fails on the old reader and passes on the new.
+- **Keep checks:** Top Shot hides a lineup legend's steals/blocks, so RPC's pick can wrongly drop him. For each open lineup legend it would drop, the page now shows the steals + blocks per game he'd need to stay (11-28: Malone 0.9, Cheeks 2.0, Iverson 4.1). The saved-lineup note says the gap to RPC's pick is overstated by those stats.
+- Typed the route's two `any` casts. Re-synced by hand 5:02 PM: Gilmore and Payton locked, 40 of 50 started.
+- **Revert:** `git revert` the code commit (message "Fast Break Historic: started lineup legends stay locked…").
+
 ### 2026-11-28 · 5:09 PM PT — 📝 DOCS — freshness-check prompt edit re-tested from the bound laptop: stays with Trevor (Desktop)
 - **What:** on Trevor's "connect to the repo and to the laptop", from Claude Code on LAPTOP-E3BDP9VS. A no-op `RemoteTrigger update` on `trig_01K68ddYeWqUumNN2RavC4ht` now returns 200 and changed only `updated_at` (diffed). But `job_config` is replaced wholesale (proven by a rejected partial update on `trig_019D5x4jPo98sKZcXb1nPLkM`, which was left unchanged), and this Cowork task's job_config is 145 KB, including its stored system prompt. The claude.ai editor is read-only for its instructions. Prompt unchanged; the 858-char regime paragraph is on Trevor's clipboard for one paste in Claude Desktop. focus.md (`cfd02ef18`) and memory corrected.
 - **Revert:** none needed (no prompt change was made).
