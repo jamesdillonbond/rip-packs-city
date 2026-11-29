@@ -13,6 +13,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 8:21 AM PT — 🗄 APPLIED `20261129162032` — pg_cron 920 (Candy edition holders MV) runs under a 300 s budget
+- **What:** `cron.alter_job(920)` adds `SET statement_timeout = '300s';` before `REFRESH MATERIALIZED VIEW CONCURRENTLY public.mv_candy_edition_holders`. Schedule unchanged (`33 */3 * * *`). No view change.
+- **Why:** 4 of 24 runs killed at the 120 s default (11-26 → 11-28); on 11-28 7:33 AM and 7:33 PM PT it was the only pg_cron timeout in those hours (~1,670 runs each), meeting focus.md's re-open rule. Healthy runs 18–108 s. CONCURRENTLY never blocks readers. Same lever as job 632 (`20261128162818`). Inbox `2026-11-26T2207Z` closed. Trevor: "Fix all you can".
+- **Watch:** next 8 ticks from 10:33 AM PT succeed. Falsifier: a run killed at 300 s (then the read is the lever — 217k wmc heap fetches).
+- **Revert:** `SELECT cron.alter_job(920, command := 'REFRESH MATERIALIZED VIEW CONCURRENTLY public.mv_candy_edition_holders');`
+
 ### 2026-11-29 · 8:21 AM PT — 🚀 code + 🗄️ DB — MFL Pack openings carry their pack type; a delivery shared by two openings no longer counts twice
 - DB: `audit_20261128_mfl_pack_mints` applied ~8:06 AM PT with Trevor's approval (prod version 20261129160640; live body md5 = file) — table `mfl_pack_mints` (RLS on, anon SELECT only, verified) and `get_mfl_pack_openings`: template falls back to the mint record; a delivery claimed by more than one opening is ambiguous and those openings are left unmatched (was 152 of 13,807 in the 60-day load; dry-run 13,655 matched ↔ 13,655 distinct deliveries). Revert: re-apply 20261129050000's get_mfl_pack_openings body; `drop table public.mfl_pack_mints;`.
 - Code: the openings scan also reads `MFLPack.Minted(id, packTemplateID)` and writes `mfl_pack_mints` (real-chain check: 80 mints on blocks 172,512,900–3,000, 0 failures). Tests: lib-flow-items-openings (+1), route fixtures. Revert: find the commit by message "Pack openings carry their pack type".
