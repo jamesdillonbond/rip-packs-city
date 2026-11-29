@@ -15,7 +15,7 @@ It costs nothing extra (same lane, same pages, same tables as MFL), it is a bask
 
 ## UI flow
 
-Overview (catalog size, teams, recent sales — the backfill found ~25+ Offers sales in March–April 2026 and none since) → Market = the catalog (team filter; sort by shooting, playmaking, defense, dunks) → Binder (own wallet box; a wallet's Ballerz read live from Gaia, non-Ballerz Gaia sets filtered out). Listed in navigation with a BETA badge; never named under FMV / pack-EV copy.
+Overview (catalog size, teams, recent sales — the full backfill found 43 Offers sales, 2026-03-18 → 04-22, and none since) → Market = the catalog (team filter; sort by shooting, playmaking, defense, dunks) → Binder (own wallet box; a wallet's Ballerz read live from Gaia, non-Ballerz Gaia sets filtered out). Listed in navigation with a BETA badge; never named under FMV / pack-EV copy.
 
 ## Next
 
