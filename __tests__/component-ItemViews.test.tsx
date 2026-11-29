@@ -15,6 +15,7 @@ const reads = {
   facets: vi.fn(),
   clubs: vi.fn(),
   opening: vi.fn(),
+  packReturns: vi.fn(),
 }
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
@@ -28,6 +29,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readBallerzFacets: (...a: unknown[]) => reads.facets(...a),
     readClubLadder: (...a: unknown[]) => reads.clubs(...a),
     readPackOpening: (...a: unknown[]) => reads.opening(...a),
+    readPackReturns: (...a: unknown[]) => reads.packReturns(...a),
   }
 })
 
@@ -52,6 +54,7 @@ beforeEach(() => {
   reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
   reads.clubs.mockResolvedValue({ ok: true, value: [] })
   reads.opening.mockResolvedValue({ ok: true, value: null })
+  reads.packReturns.mockResolvedValue({ ok: true, value: [] })
   reads.facets.mockResolvedValue({ ok: true, value: { teams: [{ team: "Anaheim Yachts", n: 230 }], total: 10024 } })
 })
 
@@ -191,6 +194,27 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
     reads.clubs.mockResolvedValue({ ok: false, error: "down" })
     const failed = await html(ItemDetail({ collection: mfl, kind: "club", nftId: 3108 }))
     expect(failed).not.toMatch(/typically sell for|Fewer than 3/)
+  })
+
+  it("What MFL Packs returned: only pack types with enough VALUED openings; price and counts shown; a failed read says unavailable", async () => {
+    const row = (o: Record<string, unknown>) => ({ template_id: 1, template_name: "Kickoff Pack", players_per_pack: 2, openings: 60, attributed: 50, valued: 45, median_usd: 3.15, p25_usd: 2.1, p75_usd: 4.4, mean_usd: 3.6, pack_price_usd: 4.99, computed_at: new Date().toISOString(), ...o })
+    reads.packReturns.mockResolvedValue({ ok: true, value: [row({}), row({ template_id: 2, template_name: "Rare Pack", valued: 5, median_usd: 45.14 })] })
+    const out = await html(ItemOverview({ collection: mfl }))
+    expect(out).toContain("What MFL Packs returned")
+    expect(out).toContain("Kickoff Pack")
+    expect(out).toContain("$4.99")
+    expect(out).toContain("$3.15")
+    expect(out).toContain("45 of 60")
+    // Too few valued openings → not shown at all.
+    expect(out).not.toContain("Rare Pack")
+    expect(out).not.toContain("$45.14")
+    expect(out).not.toMatch(/\bEV\b|expected value/i)
+    reads.packReturns.mockResolvedValue({ ok: true, value: [row({ valued: 3 })] })
+    expect(await html(ItemOverview({ collection: mfl }))).toContain("Not enough openings matched")
+    reads.packReturns.mockResolvedValue({ ok: false, error: "x" })
+    const failed = await html(ItemOverview({ collection: mfl }))
+    expect(failed).not.toContain("Not enough openings matched")
+    expect(failed).toContain("Pack returns")
   })
 
   it("the overview's Club table shows a typical price only for a division with ≥ 20 sales", async () => {

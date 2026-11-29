@@ -134,6 +134,13 @@ async function runLive(start: number, startedAt: string) {
         ? `openings window ${op.firstFailed} failed to read (${op.firstError}); cursor held below it`
         : `${op.counts.tx_read_failed} opening/delivery tx(s) unread from block ${op.firstTxFailedHeight}; cursor held below it`
     }
+    // "What MFL Packs returned" (mfl_pack_returns) — refreshed on the first tick of each hour. A failed
+    // refresh is recorded here and leaves the previous rows (the table carries computed_at); it does
+    // not fail the run, because the sales and openings this run ingested did land.
+    if (new Date().getUTCMinutes() < 10) {
+      const { data: n, error: rErr } = await db.rpc("refresh_mfl_pack_returns")
+      extra.pack_returns = rErr ? { error: rErr.message } : { rows: n }
+    }
     extra.openings = { ...op.counts, mints_written: ow.mints, opens_found: op.opens.length, deliveries_found: op.deliveries.length, opens_written: ow.opens, deliveries_written: ow.deliveries, players_read: ow.items }
     extra.blocks_scanned = Number(cursorAfter) - last
     extra.elapsed_ms = Date.now() - start

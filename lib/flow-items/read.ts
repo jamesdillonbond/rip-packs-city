@@ -500,3 +500,55 @@ export async function readPackOpening(packId: number): Promise<Read<PackOpening 
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
 }
+
+// ── What MFL Packs returned (2026-11-29, mfl_pack_returns — refreshed hourly by the lane) ──
+export interface PackReturnRow {
+  template_id: number
+  template_name: string | null
+  players_per_pack: number | null
+  openings: number
+  attributed: number
+  valued: number
+  median_usd: number | null
+  p25_usd: number | null
+  p75_usd: number | null
+  mean_usd: number | null
+  pack_price_usd: number | null
+  computed_at: string
+}
+
+/**
+ * A pack type is shown only with this many VALUED openings in 30 days. Set by the split-half
+ * stability backtest in docs/strategy/collections/mfl.md ("Pack returns"), not by feel.
+ */
+export const PACK_RETURNS_MIN_VALUED = 30
+
+export async function readPackReturns(): Promise<Read<PackReturnRow[]>> {
+  try {
+    const { data, error } = await boundedRead(
+      db.from("mfl_pack_returns").select("template_id,template_name,players_per_pack,openings,attributed,valued,median_usd,p25_usd,p75_usd,mean_usd,pack_price_usd,computed_at").order("valued", { ascending: false }),
+      "flow-items/pack-returns",
+    )
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    const num = (v: unknown) => (v === null || v === undefined ? null : Number(v))
+    return {
+      ok: true,
+      value: (data as Array<Record<string, unknown>>).map((r) => ({
+        template_id: Number(r.template_id),
+        template_name: (r.template_name as string | null) ?? null,
+        players_per_pack: num(r.players_per_pack),
+        openings: Number(r.openings),
+        attributed: Number(r.attributed),
+        valued: Number(r.valued),
+        median_usd: num(r.median_usd),
+        p25_usd: num(r.p25_usd),
+        p75_usd: num(r.p75_usd),
+        mean_usd: num(r.mean_usd),
+        pack_price_usd: num(r.pack_price_usd),
+        computed_at: String(r.computed_at),
+      })),
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}

@@ -17,6 +17,8 @@ const db = vi.hoisted(() => ({
   cursorWriteError: null as { message: string } | null,
   writes: [] as Array<{ table: string; rows: unknown[] }>,
   shortWrite: false,
+  refreshCalls: 0,
+  refreshError: null as { message: string } | null,
 }))
 const scan = vi.fn()
 const resolve = vi.fn()
@@ -51,7 +53,14 @@ vi.mock("@/lib/supabase", () => {
     })
     return q
   }
-  return { supabaseAdmin: { from, rpc: async (_f: string, a: Record<string, unknown>) => { logged.push(a); return { data: null, error: null } } } }
+  return { supabaseAdmin: { from, rpc: async (f: string, a: Record<string, unknown>) => {
+    if (f === "refresh_mfl_pack_returns") {
+      db.refreshCalls++
+      return db.refreshError ? { data: null, error: db.refreshError } : { data: 6, error: null }
+    }
+    logged.push(a)
+    return { data: null, error: null }
+  } } }
 })
 vi.mock("@/lib/pipeline/heartbeat", () => ({ writeInvocationHeartbeat: async () => true }))
 vi.mock("@/lib/flow-items/ingest", () => ({
@@ -154,6 +163,32 @@ describe("live tick", () => {
     run = await tick()
     expect(db.cursor).toBe(1449)
     expect(String(run.p_error)).toMatch(/opening\/delivery tx.*1450/)
+  })
+
+  it("refreshes What MFL Packs returned on the first tick of an hour only; a failed refresh is recorded and does not fail the run", async () => {
+    db.refreshCalls = 0
+    db.refreshError = null
+    vi.useFakeTimers({ toFake: ["Date"] })
+    try {
+      vi.setSystemTime(new Date("2026-11-29T17:03:00Z"))
+      let run = await tick()
+      expect(db.refreshCalls).toBe(1)
+      expect((run.p_extra as Record<string, any>).pack_returns).toEqual({ rows: 6 })
+      db.cursor = 1000
+      vi.setSystemTime(new Date("2026-11-29T17:23:00Z"))
+      run = await tick()
+      expect(db.refreshCalls).toBe(1)
+      expect((run.p_extra as Record<string, any>).pack_returns).toBeUndefined()
+      db.cursor = 1000
+      db.refreshError = { message: "timeout" }
+      vi.setSystemTime(new Date("2026-11-29T18:03:00Z"))
+      run = await tick()
+      expect((run.p_extra as Record<string, any>).pack_returns).toEqual({ error: "timeout" })
+      expect(run).toMatchObject({ p_ok: true })
+    } finally {
+      vi.useRealTimers()
+      db.refreshError = null
+    }
   })
 
   it("a failed cursor write is ok:false and reports the cursor where it IS", async () => {
