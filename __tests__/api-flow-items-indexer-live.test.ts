@@ -110,6 +110,21 @@ describe("live tick", () => {
     expect(String(run.p_error)).toContain("1251")
   })
 
+  it("holds the cursor below a sale whose transaction could not be read (it was dropped), ok:false", async () => {
+    resolve.mockResolvedValue({ ...okResolve, counts: { tx_read_failed: 1 }, firstTxFailedHeight: 1400 })
+    const run = await tick()
+    expect(db.cursor).toBe(1399)
+    expect(run).toMatchObject({ p_ok: false, p_cursor_after: "1399" })
+    expect(String(run.p_error)).toMatch(/dropped.*1400/)
+  })
+
+  it("with both a failed window and a dropped sale, the cursor holds below the LOWER one", async () => {
+    scan.mockResolvedValue({ ...okScan, firstFailed: 1251, firstError: "HTTP 503" })
+    resolve.mockResolvedValue({ ...okResolve, counts: { tx_read_failed: 1 }, firstTxFailedHeight: 1100 })
+    await tick()
+    expect(db.cursor).toBe(1099)
+  })
+
   it("a failed cursor write is ok:false and reports the cursor where it IS", async () => {
     db.cursorWriteError = { message: "permission denied" }
     const run = await tick()

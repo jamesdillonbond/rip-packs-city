@@ -134,6 +134,31 @@ describe("resolveSales", () => {
     expect(r.counts).toMatchObject({ tx_read_failed: 1, non_usd_vault: 2, price_uncertain: 2 })
   })
 
+  it("retries a tx read before dropping it, and reports the LOWEST block of a sale it still had to drop (2026-11-28)", async () => {
+    let tries = 0
+    chain.fetchTxEvents.mockImplementation(async (tx: string) => {
+      if (tx === "flaky") return ++tries < 3 ? null : [ftWithdrawn("5.00", DUC)]
+      return tx === "gone" ? null : [ftWithdrawn("5.00", DUC)]
+    })
+    chain.readFromHolders.mockResolvedValue([])
+    const r = await resolveSales(
+      [
+        cand({ txId: "flaky", venue: "dapper_offers_v2", eventPrice: 5, height: 300 }),
+        cand({ txId: "gone", venue: "dapper_offers_v2", eventPrice: 5, height: 250 }),
+        cand({ txId: "gone2", venue: "dapper_offers_v2", eventPrice: 5, height: 400 }),
+      ].map((c, i) => (i === 2 ? { ...c, txId: "gone" } : c)),
+      "NOW",
+    )
+    expect(tries).toBe(3)
+    expect(r.sales).toHaveLength(1)
+    expect(r.counts.tx_read_failed).toBe(2)
+    expect(r.firstTxFailedHeight).toBe(250)
+    // A clean run reports none.
+    chain.fetchTxEvents.mockResolvedValue([ftWithdrawn("5.00", DUC)])
+    const ok = await resolveSales([cand({ txId: "t9", venue: "dapper_offers_v2", eventPrice: 5 })], "NOW")
+    expect(ok.firstTxFailedHeight).toBeNull()
+  })
+
   it("an OffersV2 sale is priced only when a $1 vault paid exactly the offer amount", async () => {
     chain.fetchTxEvents.mockResolvedValue([ftWithdrawn("5.00", DUC)])
     chain.readFromHolders.mockResolvedValue([])

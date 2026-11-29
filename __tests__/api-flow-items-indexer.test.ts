@@ -93,6 +93,15 @@ describe("POST /api/flow-items-indexer", () => {
     expect(String(logged.at(-1)?.p_error)).toContain("251")
   })
 
+  it("a sale dropped because its transaction could not be read fails the range (207) so the workflow re-runs it", async () => {
+    resolve.mockResolvedValue({ ...okResolve, counts: { tx_read_failed: 3 }, firstTxFailedHeight: 640 })
+    const res = await POST(makeReq({ url: url + "?mode=backfill&from=1&to=1000", auth: `Bearer ${TOKEN}` }))
+    expect(res.status).toBe(207)
+    expect((await res.json()).ok).toBe(false)
+    expect(logged.at(-1)).toMatchObject({ p_ok: false })
+    expect(String(logged.at(-1)?.p_error)).toMatch(/3 sale\(s\) dropped.*640/)
+  })
+
   it("a write failure is a logged ok:false 500, not a success", async () => {
     write.mockRejectedValue(new Error("flow_item_sales write: boom"))
     const res = await POST(makeReq({ url: url + "?mode=backfill&from=1&to=1000", auth: `Bearer ${TOKEN}` }))

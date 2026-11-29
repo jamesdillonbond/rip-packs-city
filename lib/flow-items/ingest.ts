@@ -241,15 +241,27 @@ export async function resolveSales(candidates: Candidate[], nowIso: string) {
   for (const c of candidates) byTx.set(c.txId, [...(byTx.get(c.txId) ?? []), c])
   const txIds = [...byTx.keys()]
   const txEvents = new Map<string, RawTxEvent[] | null>()
+  // 2026-11-28: retried like the event scan. Without it a tx read that hit a 429 dropped the sale
+  // and the run still said ok — 345 of 615 backfill calls dropped sales (14,547 reads; one
+  // 6-hour window on 11-27/28 recorded nothing).
   await pool(txIds, 8, async (tx) => {
-    txEvents.set(tx, await fetchTxEvents(tx))
+    let ev: RawTxEvent[] | null = null
+    for (let attempt = 0; attempt < 4 && ev === null; attempt++) {
+      ev = await fetchTxEvents(tx)
+      if (ev === null && attempt < 3) await new Promise((r) => setTimeout(r, 400 * 2 ** attempt + Math.floor(Math.random() * 200)))
+    }
+    txEvents.set(tx, ev)
   })
+  // The lowest block holding a sale whose tx could not be read: the caller holds its cursor
+  // below it (live) or fails the range (backfill) — a dropped sale must never read as done.
+  let firstTxFailedHeight: number | null = null
 
   const priced: Array<Candidate & { price: number; currency: string; seller: string | null; buyer: string | null }> = []
   for (const [tx, list] of byTx) {
     const events = txEvents.get(tx)
     if (!events) {
       counts.tx_read_failed += list.length
+      for (const c of list) if (firstTxFailedHeight === null || c.height < firstTxFailedHeight) firstTxFailedHeight = c.height
       continue
     }
     for (const c of list) {
@@ -367,7 +379,7 @@ export async function resolveSales(candidates: Candidate[], nowIso: string) {
       }
     }
   }
-  return { sales, items: [...items.values()], counts, priced: priced.length }
+  return { sales, items: [...items.values()], counts, priced: priced.length, firstTxFailedHeight }
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

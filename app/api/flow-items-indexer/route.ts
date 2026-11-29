@@ -75,6 +75,7 @@ async function ingestRange(from: number, to: number, concurrency = 12) {
       by_kind: resolved.sales.reduce<Record<string, number>>((a, s) => ((a[s.kind] = (a[s.kind] ?? 0) + 1), a), {}),
       first_failed_window: scan.firstFailed,
       first_failed_error: scan.firstError,
+      first_tx_failed_height: resolved.firstTxFailedHeight,
     } as Record<string, unknown>,
   }
 }
@@ -106,8 +107,11 @@ async function runLive(start: number, startedAt: string) {
     written = r.written
     skipped = r.resolved.priced - r.resolved.sales.length + (r.scan.candidates.length - r.resolved.priced)
     extra = r.extra
-    // Hold the cursor just below the first window that failed to read.
-    const cursorTarget = r.scan.firstFailed !== null ? r.scan.firstFailed - 1 : target
+    // Hold the cursor just below the first window that failed to read, AND below the first sale
+    // whose transaction could not be read (that sale was dropped; the next run re-reads it —
+    // writes ignore duplicates).
+    const holds = [r.scan.firstFailed, r.resolved.firstTxFailedHeight].filter((h): h is number => typeof h === "number")
+    const cursorTarget = holds.length ? Math.min(...holds) - 1 : target
     if (cursorTarget > last) {
       const { error: wErr } = await db.from("event_cursor").update({ last_processed_block: cursorTarget, updated_at: new Date().toISOString() }).eq("id", CURSOR_ID)
       if (wErr) throw new Error(`cursor advance: ${wErr.message}`)
@@ -116,6 +120,9 @@ async function runLive(start: number, startedAt: string) {
     if (r.scan.firstFailed !== null) {
       ok = false
       error = `window ${r.scan.firstFailed} failed to read (${r.scan.firstError}); cursor held below it`
+    } else if (typeof r.resolved.firstTxFailedHeight === "number") {
+      ok = false
+      error = `${r.resolved.counts.tx_read_failed} sale(s) dropped: transaction read failed from block ${r.resolved.firstTxFailedHeight}; cursor held below it`
     }
     extra.blocks_scanned = Number(cursorAfter) - last
     extra.elapsed_ms = Date.now() - start
@@ -145,8 +152,13 @@ export async function POST(req: NextRequest) {
     try {
       // A backfill shares the access node with the live lanes: 6 in flight, not 12.
       const r = await ingestRange(from, to, 6)
-      const ok = r.scan.firstFailed === null
-      const error = ok ? null : `window ${r.scan.firstFailed} failed to read (${r.scan.firstError})`
+      // A dropped sale (tx read failed) fails the range too, so the workflow re-runs it.
+      const ok = r.scan.firstFailed === null && typeof r.resolved.firstTxFailedHeight !== "number"
+      const error = ok
+        ? null
+        : r.scan.firstFailed !== null
+          ? `window ${r.scan.firstFailed} failed to read (${r.scan.firstError})`
+          : `${r.resolved.counts.tx_read_failed} sale(s) dropped: transaction read failed from block ${r.resolved.firstTxFailedHeight}`
       const extra = { ...r.extra, from, to, elapsed_ms: Date.now() - start }
       await logRun(BACKFILL_PIPELINE, startedAt, { found: r.scan.candidates.length, written: r.written, skipped: r.scan.candidates.length - r.resolved.sales.length, ok, error, cursorBefore: String(from), cursorAfter: String(to), extra })
       // 200 only when every window read; the workflow re-runs a 207 range.
