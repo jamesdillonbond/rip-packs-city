@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 9:44 AM PT — 🗄️ DB — MFL pack returns merge re-released pack types (Limited Pack 52 + 98 = one row)
+- refresh_mfl_pack_returns() now reports templates sharing (name, slots) under the lowest id, pooling openings and MFL price. Migration `audit_20261129_mfl_pack_returns_merge_rereleases` (applied with Trevor's Go). anon-exec unchanged (verified false).
+- Revert: re-apply the function block of 20261129171500_audit_20261129_mfl_pack_returns.sql.
+
 ### 2026-11-29 · 9:43 AM PT — 🗄 DATA — Trevor's 11-28 Classic + Pro results written from his screenshots; first snapshot run verified
 - `fast_break_ingest_user_results` called for 2026-11-28: Classic LOST 580th, Assists 31 (SGA came in for Giddey); Pro WON 369th, 3PM 11 / 3PA 35 (VanVleet bench, not needed). All 11 names resolved. The 11:23 AM sync re-reads and overwrites these from Top Shot.
 - First `fast-break-predictions` run with snapshots: 9:41 AM PT, ok, 326 pre-tip projections for 11-29.
