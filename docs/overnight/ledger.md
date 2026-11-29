@@ -13,6 +13,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 9:11 AM PT — 📏 verified — Candy census touch is live: first production run touched 114, 0 errors
+- `candy-collections-census` 8:57 AM PT (first run on deploy `512301e`, READY 8:19 AM): `ok=true`, `wmc_touched` 114, `wmc_touch_errors` 0. `wmc_inserted` 21,164 is the tail of re-inserting this morning's pruned rows — expected to fall as the lap completes. Next falsifiers: the 12-06 prune's `weekly-wmc-prune.rows_written` (Candy share should collapse) and the next morning's `candy-wmc-fmv-resync.null_filled` (tens, not tens of thousands). No revert needed.
+
 ### 2026-11-29 · 9:04 AM PT — 🚀 SHIP + 🗄 DB — Fast Break: score the lineup you actually played (finished nights + pre-tip projection snapshots)
 - Reader parses Top Shot's finished Classic/Pro nights (rank, totals, each player's line, "Came in for …", bench "Not needed"); new `fast_break_user_results` + `fast_break_ingest_user_results` and `fast_break_projection_snapshots` (migration `20261129164006`, applied, service_role only). `/api/cron/fast-break-predictions` now snapshots each player's projection until his game tips. `/tonight` returns `yourNights`; the page shows "Your finished nights".
 - DATA: backfilled 5 `fast_break_projection_snapshots` rows for 2026-11-28 (Trevor's Classic five) from their 11-28 projection rows; they match RPC's 6:16 PM PT display. Revert: `delete from public.fast_break_projection_snapshots where game_date = '2026-11-28';`
