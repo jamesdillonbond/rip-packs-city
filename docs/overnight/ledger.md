@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 5:50 PM PT — 🚀 code — MFL/BALLERZ item pages: an id with no record is noindex
+- Go-live QA on production found /mfl/item/player/999999999999 serving 200 + `index, follow` + self-canonical (unbounded duplicates). generateMetadata now reads the item: no row → `noindex, follow`; a FAILED read keeps the default. Test: __tests__/item-page-noindex-unknown-item.test.ts. Revert: find the commit by message "item pages: an id with no record is noindex" and revert it.
+- QA (desktop 1280 + 390, signed out): all 6 tabs, a Player, a Baller, a 1,306-Player wallet and a 28-Baller wallet render; 0 overflow, 0 page errors.
+
 ### 2026-11-28 · 5:44 PM PT — 🚀 SHIP + 🗄 DB — Fast Break Classic/Pro: RPC keeps what Top Shot has locked
 - Reader sends the saved lineup (open / locked starters / bench) from aria-labels; `fast_break_ingest_saved_lineup` stores it in new `fast_break_saved_lineup` (migration `20261129012315`, applied, service_role only). `/api/fast-break/tonight` passes locked players as `fixed`/`fixedBench`; the optimizer fills only open slots; the page tags "Locked in" and says when the saved lineup couldn't be read.
 - Revert: `git revert` this commit (find by message "Fast Break Classic/Pro: keep locked"); DB: `drop function public.fast_break_ingest_saved_lineup(jsonb); drop table public.fast_break_saved_lineup;` (nothing else reads it).
