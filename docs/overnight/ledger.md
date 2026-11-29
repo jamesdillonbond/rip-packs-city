@@ -13,6 +13,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 7:44 PM PT — 🚀 code — two more watchlisted after() routes write their heartbeat first (E5 16 → 14)
+- `cron/ufc-enrichment-drain` and `cron/golazos-discover-buyers` (both on the original watchlist-32; 74 / 138 ms maxima) now write `<pipeline>-heartbeat` as the first statement of `after()`. Coverage only. Ratchet 16 → 14; register E5 updated. (The earlier 5 conversions verified landing in prod 7:06 PM PT: heartbeat rows paired with terminal rows, `rows_*` NULL.) Revert: `git revert` the commit titled "two watchlisted after() routes: heartbeat first (E5 16 -> 14)".
+
 ### 2026-11-28 · 7:38 PM PT — 🗄 DATA — Pro 11-28 night's lineup rule written by hand (Chrome stopped answering mid-sync)
 - `fast_break_ingest_night_requirements` called once for the active Pro run, 2026-11-28: count 1, "Only Moments with the Rookie Year badge can be fielded." (read off the live Top Shot page at 7:10 PM PT). A repeat call updated 0 rows (idempotent). The next scheduled sync (11-29 11:23 AM PT) reads every night itself.
 - Revert: `update public.fast_break_nights set requirement = null, requirement_count = null where game_date = '2026-11-28' and run_id = (select id from public.fast_break_runs where is_active and mode = 'pro');`
