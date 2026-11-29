@@ -237,6 +237,14 @@ const TABLE: Row[] = [
   ["/nfl-all-day/set/some-set", "GET", true],
   ["/laliga-golazos/player/some-player", "GET", true],
   ["/nba-top-shot/edition/some-slug", "POST", false],
+  // 2026-11-28: the legacy flat /edition/<uuid> resolver (redirect-only, to the public nested page).
+  // 25 links on the anon-public /analytics/fmv bounced signed-out readers to /login.
+  ["/edition/95fde868-7124-4379-ae3e-1e223d384120", "GET", true, "legacy uuid resolver redirects to the public canonical page"],
+  ["/edition/95FDE868-7124-4379-AE3E-1E223D384120", "HEAD", true, "uuid match is case-insensitive"],
+  ["/edition/95fde868-7124-4379-ae3e-1e223d384120", "POST", false, "GET/HEAD only"],
+  ["/edition/95fde868-7124-4379-ae3e-1e223d384120/extra", "GET", false, "anchored: no deeper path"],
+  ["/edition/95fde868-7124-4379-ae3e-1e223d384120.png", "GET", false, "anchored: no static-suffix ride-along"],
+  ["/edition/not-a-uuid", "GET", false, "only uuid-shaped ids"],
   ["/api/entity/set-editions", "GET", true],
   ["/api/entity/set-editions", "POST", false],
   // The player-page Badge filter's read. It first shipped as a POST and every

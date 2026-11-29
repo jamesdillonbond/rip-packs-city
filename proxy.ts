@@ -947,6 +947,18 @@ export function isPublicPath(pathname: string, method: string): boolean {
   ) {
     return true
   }
+  // The LEGACY flat /edition/<uuid> (app/edition/[id]/page.tsx) — added 2026-11-28. Same shape as
+  // the `moment` resolver above: it renders nothing and only redirects to
+  // /<collection>/edition/<external_id>, which is public above. It was gated, so the 25 row links
+  // on the anon-public /analytics/fmv (FmvDashboard) and EditionGrid, plus every old share of the
+  // flat URL, sent signed-out readers to /login. UUID-shaped ids only and anchored, so
+  // `/edition/12345` stays gated and no static-suffix form can ride along. GET/HEAD only.
+  if (
+    (method === "GET" || method === "HEAD") &&
+    /^\/edition\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pathname)
+  ) {
+    return true
+  }
   // `property` added 2026-11-26: a page per league / brand a Panini product is made under
   // (/panini-blockchain/property/<slug>) — read-only, sitemap-advertised, linked from the anon-public overview
   // and products index. The first deploy shipped it behind the sign-in wall (307 → /login, read live ~11:50 AM
