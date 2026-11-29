@@ -134,3 +134,11 @@ The freshness check's prompt describes FULL at 02/06/10/14/18/22 PT and says to 
 - `pipeline_runs` `panini-ingest` `sum(rows_written)` per PT day (writes, not distinct editions; ~73 h retention): **11-26 7,092 · 11-27 6,681**. 11-28 is mixed: old rule until 2 PM.
 - `panini_editions`: 58,341 total; `last_seen_at` within 24 h **7,940**; oldest **194.3 h**; older than 7 d **7,715**; older than 8 d **511**.
 - Re-read the same two queries on 11-30 (the first full PT day on the new rule is 11-29). Expect ~8,000–8,700 writes/day and the oldest age falling.
+
+## Freshness-check note (for Trevor to paste; added 2026-11-28 5:01 PM PT by Claude Code)
+
+`trig_01K68ddYeWqUumNN2RavC4ht` is device-bound, so no session can edit it (403 `routine_bind_update_proof_required`). Open it in Claude Desktop on LAPTOP-E3BDP9VS and add this paragraph after its last REGIME CHANGE block:
+
+> ⚠ **REGIME CHANGE 2026-11-28 — FULL runs every 8 h, not every 4 h.** From the 2 PM PT run on 11-28 (`f316c2d97`, `lib/chains/panini/run-mode.ts`): FULL (grids + pack pages, then cards) only at **02 / 10 / 18 PT**; every other even hour (00/04/06/08/12/14/16/20/22) is a WALK-only run that walks cards for the whole run. So walk-only rows (`run_mode = 'walk'`, `enum_stop = 'none'`, `wc_pskus` 0) now also appear at 06/14/22 PT, and are NORMAL. Cards start at ~:00 on those slots, not ~:50, so walk boundaries move and back-to-back walks may merge into longer rows. Do not read the changed walk-start times or the missing 06/14/22 grid enumeration as a fault. Expected effect from day 2: daily edition-writes rise from ~7,000–7,700 to ~8,000–8,700 and `old_max_age_h` starts falling. Report the first two days against that, as a forecast to confirm or refute.
+
+Nothing false fires without it (the prompt already treats walk-only rows as normal). Only its description of walk timing is stale.
