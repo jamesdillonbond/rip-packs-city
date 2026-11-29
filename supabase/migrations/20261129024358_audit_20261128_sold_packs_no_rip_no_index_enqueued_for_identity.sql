@@ -8,7 +8,7 @@
 -- proves; ON CONFLICT DO NOTHING.
 -- Revert: DELETE FROM public.pack_nft_identity_queue q USING public.sold_pack_work w
 --          WHERE q.collection_id = w.collection_id AND q.pack_nft_id = w.pack_nft_id
---            AND q.enqueued_at >= '2026-11-29 02:43+00' AND q.attempts = 0;
+--            AND q.enqueued_at >= '2026-11-29 02:45+00' AND q.attempts = 0;
 DO $mig$
 DECLARE
   v_n integer;

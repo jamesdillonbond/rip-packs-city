@@ -1,6 +1,6 @@
 -- audit_20261128_sold_pack_outcomes_unknown_open_is_not_sealed
 --
--- 2026-11-28 (PT, ~6:45 PM; Claude Code cloud; Trevor: "Keep going").
+-- 2026-11-28 (PT, ~6:50 PM; Claude Code cloud; Trevor: "Keep going").
 --
 -- WHY: get_wallet_sold_pack_outcomes computes `opened` as (rip on record OR container OR index says
 -- Opened OR Top Shot index says Revealed). For a pack with NO rip and NO pack_nft_identity row (or an
