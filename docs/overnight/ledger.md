@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 7:30 PM PT — 🚀 code — allow-list prewarm: an unreadable seeder body records `found: null`, never 0
+- `lib/allow-list/prewarm.ts` turned an unparseable wallet-search body into `_meta.nba_top_shot.found: 0` — "scanned and empty", the conflation `_meta` exists to prevent (known-issues 11-02 sweep, remainder 1). It is now `null`; `PrewarmCollectionMeta.found` is `number | null` (the email renderer never reads `_meta`). Tests: two new arms fail without the fix; a genuinely empty wallet still records 0 (control). Revert: `git revert` the commit titled "allow-list prewarm: an unreadable seeder count is null, not 0".
+- Docs in the same push: known-issues "Deferred hardening" — the anon INSERT size caps are already live (re-read from `pg_policies`); `thp-leg-panini` filing addendum — the 1×/day cadence lever would breach `trust_precompute_max_age_hours` (13 h) and the 24 h → 999 rule, so it needs a monitor change first.
+
 ### 2026-11-28 · 6:07 PM PT — 🚀 SHIP — Fast Break saved lineup: expand the collapsed panel; trust Top Shot's label read after tip-off
 - Live run 1 read an empty lineup (panel collapsed behind "Expand lineup" at that width); the reader now expands it, and omits `lineup` when no slot is read. Live run 2 stored all six; RPC kept them. `/tonight` now treats a slot Top Shot still showed open AFTER tip-off as open (ruled-out swap — Giddey).
 - Revert: `git revert` the commit "Fast Break saved lineup: expand collapsed panel" (no DB change).
