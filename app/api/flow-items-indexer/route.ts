@@ -134,7 +134,7 @@ async function runLive(start: number, startedAt: string) {
         ? `openings window ${op.firstFailed} failed to read (${op.firstError}); cursor held below it`
         : `${op.counts.tx_read_failed} opening/delivery tx(s) unread from block ${op.firstTxFailedHeight}; cursor held below it`
     }
-    extra.openings = { ...op.counts, opens_found: op.opens.length, deliveries_found: op.deliveries.length, opens_written: ow.opens, deliveries_written: ow.deliveries, players_read: ow.items }
+    extra.openings = { ...op.counts, mints_written: ow.mints, opens_found: op.opens.length, deliveries_found: op.deliveries.length, opens_written: ow.opens, deliveries_written: ow.deliveries, players_read: ow.items }
     extra.blocks_scanned = Number(cursorAfter) - last
     extra.elapsed_ms = Date.now() - start
   } catch (err) {
@@ -167,7 +167,7 @@ export async function POST(req: NextRequest) {
       const ow = await writeOpenings(db, op)
       const ok = op.firstFailed === null && op.firstTxFailedHeight === null
       const error = ok ? null : op.firstFailed !== null ? `window ${op.firstFailed} failed to read (${op.firstError})` : `${op.counts.tx_read_failed} tx(s) unread from block ${op.firstTxFailedHeight}`
-      const extra = { ...op.counts, from, to, opens_found: op.opens.length, deliveries_found: op.deliveries.length, opens_written: ow.opens, deliveries_written: ow.deliveries, players_read: ow.items, elapsed_ms: Date.now() - start }
+      const extra = { ...op.counts, from, to, mints_written: ow.mints, opens_found: op.opens.length, deliveries_found: op.deliveries.length, opens_written: ow.opens, deliveries_written: ow.deliveries, players_read: ow.items, elapsed_ms: Date.now() - start }
       await logRun(OPENINGS_PIPELINE, startedAt, { found: op.opens.length, written: ow.opens, skipped: op.counts.opener_not_found, ok, error, cursorBefore: String(from), cursorAfter: String(to), extra })
       return NextResponse.json({ ok, error, ...extra }, { status: ok ? 200 : 207 })
     } catch (err) {

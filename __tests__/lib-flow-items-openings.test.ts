@@ -10,7 +10,7 @@ import { cdc, cdcEvent } from "./helpers/flow-cdc-fixture"
 const chain = vi.hoisted(() => ({ fetchEventRange: vi.fn(), fetchTxEvents: vi.fn(), readFromHolders: vi.fn() }))
 vi.mock("@/lib/flow-items/chain", async (orig) => ({ ...(await orig<typeof import("@/lib/flow-items/chain")>()), ...chain }))
 
-import { PACK_OPENED, PACK_WITHDRAW, PLAYER_DEPOSIT, PLAYER_WITHDRAW, deliveriesFromTx, openerFromTx, scanOpenings, writeOpenings } from "@/lib/flow-items/openings"
+import { PACK_MINTED, PACK_OPENED, PACK_WITHDRAW, PLAYER_DEPOSIT, PLAYER_WITHDRAW, deliveriesFromTx, openerFromTx, scanOpenings, writeOpenings } from "@/lib/flow-items/openings"
 import { MFL_DISTRIBUTOR_WALLETS } from "@/lib/flow-items/registry"
 
 const DIST = [...MFL_DISTRIBUTOR_WALLETS][0]
@@ -115,6 +115,22 @@ describe("scanOpenings", () => {
   })
 })
 
+describe("pack mints (20261129060500)", () => {
+  it("MFLPack.Minted becomes a pack → template row; a malformed one is skipped", async () => {
+    chain.fetchEventRange.mockImplementation(async (type: string) =>
+      type === PACK_MINTED
+        ? [block(172512950, [
+            { type, tx: "m1", payload: enc(cdcEvent("E", { id: cdc.uint64("254636"), packTemplateID: cdc.uint64("98") })) },
+            { type, tx: "m2", payload: enc(cdcEvent("E", { id: cdc.uint64("254637") })) },
+          ])]
+        : [],
+    )
+    const r = await scanOpenings(172512900, 172513000)
+    expect(r.mints).toEqual([{ pack_id: 254636, template_id: 98, block_height: 172512950, minted_at: "2026-11-29T03:36:54.000Z" }])
+    expect(r.counts.minted_events).toBe(1)
+  })
+})
+
 describe("writeOpenings", () => {
   it("writes ignoring duplicates and THROWS on a write error", async () => {
     const calls: Array<[string, unknown]> = []
@@ -126,8 +142,9 @@ describe("writeOpenings", () => {
         },
       }),
     })
-    const scan = { opens: [{} as never], deliveries: [{} as never], items: [{} as never] }
-    expect(await writeOpenings(db(null), scan)).toEqual({ opens: 1, deliveries: 1, items: 1 })
+    const scan = { mints: [{} as never], opens: [{} as never], deliveries: [{} as never], items: [{} as never] }
+    expect(await writeOpenings(db(null), scan)).toEqual({ mints: 1, opens: 1, deliveries: 1, items: 1 })
+    expect(calls.find(([t]) => t === "mfl_pack_mints")?.[1]).toEqual({ onConflict: "pack_id", ignoreDuplicates: true })
     expect(calls.find(([t]) => t === "mfl_player_deliveries")?.[1]).toEqual({ onConflict: "delivery_tx,to_address", ignoreDuplicates: true })
     await expect(writeOpenings(db("boom"), scan)).rejects.toThrow("mfl_player_deliveries write: boom")
   })

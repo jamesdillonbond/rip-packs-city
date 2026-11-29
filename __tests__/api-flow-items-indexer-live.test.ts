@@ -23,7 +23,7 @@ const resolve = vi.fn()
 const write = vi.fn()
 const openScan = vi.fn()
 const openWrite = vi.fn()
-const okOpenings = { opens: [], deliveries: [], items: [], counts: { windows: 0, opened_events: 0, distributor_withdrawals: 0, tx_read_failed: 0, opener_not_found: 0, holder_read_failed: 0 }, firstFailed: null, firstError: null, firstTxFailedHeight: null }
+const okOpenings = { mints: [], opens: [], deliveries: [], items: [], counts: { windows: 0, minted_events: 0, opened_events: 0, distributor_withdrawals: 0, tx_read_failed: 0, opener_not_found: 0, holder_read_failed: 0 }, firstFailed: null, firstError: null, firstTxFailedHeight: null }
 let head = 1500
 
 vi.mock("next/server", async (importOriginal) => {
