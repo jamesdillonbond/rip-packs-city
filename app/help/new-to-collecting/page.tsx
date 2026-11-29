@@ -25,6 +25,7 @@ import type { Metadata } from "next"
 import GlobalSiteHeader from "@/components/GlobalSiteHeader"
 import { PageContentAnchor } from "@/components/SkipToContent"
 import SiteFooter from "@/components/SiteFooter"
+import SectionJumpNav from "@/components/ui/SectionJumpNav"
 import SupportChatConnected from "@/components/SupportChatConnected"
 import { OG_INHERITED } from "@/lib/seo"
 
@@ -213,7 +214,11 @@ export default function NewToCollectingPage() {
             </ol>
           </nav>
 
-          <h2 id="collectibles" style={H2}>What is a digital collectible?</h2>
+          {/* 2026-11-29: the guide runs ~11,700px on a phone and the list above
+              scrolls away — the same sticky jump row the collection pages use. */}
+          <SectionJumpNav />
+
+          <h2 id="collectibles" data-jump-section="Collectibles" style={H2}>What is a digital collectible?</h2>
           <p style={P}>
             It&apos;s the digital version of a trading card. Each one is an officially licensed item — an NBA highlight, an NFL
             play, a Disney Pin, a Panini card — issued in a fixed number of copies, and each copy carries its own serial
@@ -226,7 +231,7 @@ export default function NewToCollectingPage() {
             an edition than was announced. You may also hear them called NFTs (non-fungible tokens) — it means the same thing.
           </p>
 
-          <h2 id="blockchain" style={H2}>What is a blockchain?</h2>
+          <h2 id="blockchain" data-jump-section="Blockchains" style={H2}>What is a blockchain?</h2>
           <p style={P}>
             A blockchain is a shared public ledger — a record book that many computers keep in sync, so no single company
             can quietly change it. Every time a collectible is created, sold or moved, the ledger records it. That&apos;s how
@@ -240,7 +245,7 @@ export default function NewToCollectingPage() {
             <li><strong>Panini&apos;s own blockchain</strong> — a private chain run by Panini for Panini Blockchain cards.</li>
           </ul>
 
-          <h2 id="wallets" style={H2}>What is a wallet?</h2>
+          <h2 id="wallets" data-jump-section="Wallets" style={H2}>What is a wallet?</h2>
           <p style={P}>
             A wallet is the account that holds your collectibles on a blockchain. It has a public <strong>address</strong>{" "}
             (a long string like <code>0x1a2b…</code>) that anyone can look up, like a mailing address, and private keys that
@@ -264,7 +269,7 @@ export default function NewToCollectingPage() {
             link a wallet to it, sign anything, or share a password or recovery phrase.
           </p>
 
-          <h2 id="by-collection" style={H2}>Each collection, its chain and its wallet</h2>
+          <h2 id="by-collection" data-jump-section="By collection" style={H2}>Each collection, its chain and its wallet</h2>
           <p style={P}>Where each collection lives, which wallet holds it, how you pay, and what to give RPC to see it:</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {ROWS.map((r) => (
@@ -290,7 +295,7 @@ export default function NewToCollectingPage() {
             All Day, LaLiga Golazos and Disney Pinnacle too.
           </p>
 
-          <h2 id="funding" style={H2}>Adding funds to buy</h2>
+          <h2 id="funding" data-jump-section="Adding funds" style={H2}>Adding funds to buy</h2>
           <p style={P}>
             RPC sells nothing and never touches your money — you buy on each collection&apos;s own site or marketplace. Here&apos;s how
             funding works on each. Payment options can change, and some depend on your country, so check the platform&apos;s own
@@ -345,7 +350,7 @@ export default function NewToCollectingPage() {
             go down as well as up, and nothing on RPC is financial advice.
           </p>
 
-          <h2 id="using-rpc" style={H2}>Using Rip Packs City across everything</h2>
+          <h2 id="using-rpc" data-jump-section="Using RPC" style={H2}>Using Rip Packs City across everything</h2>
           <p style={P}>
             RPC is an independent, read-only research site. It reads every collection&apos;s public sales and listings and puts them
             in one place, with the same tools for each: fair market values, deals below FMV, pack EV, set and team checklists,
@@ -376,7 +381,7 @@ export default function NewToCollectingPage() {
             <Link href="/market" style={LINK}>Market</Link>, and read <Link href="/legal/fmv-methodology" style={LINK}>how FMV works</Link>.
           </p>
 
-          <h2 id="safety" style={H2}>Staying safe</h2>
+          <h2 id="safety" data-jump-section="Safety" style={H2}>Staying safe</h2>
           <ul style={UL}>
             <li><strong>Never share a recovery phrase or password</strong> — not with RPC, a &quot;support agent&quot; or anyone else. No real support team will ask for one.</li>
             <li>RPC will never DM you first, ask you to link a wallet, or ask you to sign a transaction to &quot;verify&quot; or &quot;claim&quot; something.</li>
@@ -385,7 +390,7 @@ export default function NewToCollectingPage() {
             <li>Marketplaces charge fees when you sell, so a quick resale usually has to beat the price you paid by more than you&apos;d think.</li>
           </ul>
 
-          <h2 id="glossary" style={H2}>Words you&apos;ll see</h2>
+          <h2 id="glossary" data-jump-section="Glossary" style={H2}>Words you&apos;ll see</h2>
           <dl style={{ margin: 0, display: "flex", flexDirection: "column", gap: 10 }}>
             {GLOSSARY.map((g) => (
               <div key={g.term} style={CARD}>
