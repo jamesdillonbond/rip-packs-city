@@ -59,6 +59,28 @@ export async function GET() {
     discountPct: r.discount_pct == null ? null : Number(r.discount_pct),
     started: r.started == null ? null : !!r.started,
   }))
+  // A legend in the saved lineup leaves Top Shot's card list, and his slot row shows no steals or
+  // blocks. Career averages don't change, so take them from the newest earlier sync (any night,
+  // any collector) that read him as a card. Best-effort: a failed read leaves the lower bound.
+  const missing = pool.filter(p => p.stl == null || p.blk == null).map(p => p.name)
+  if (missing.length) {
+    const { data: hist, error: histErr } = await supabase
+      .from("fast_break_historic_pool")
+      .select("player_name, stl, blk, captured_at")
+      .in("player_name", missing)
+      .not("stl", "is", null)
+      .not("blk", "is", null)
+      .order("captured_at", { ascending: false })
+      .limit(200)
+      .abortSignal(AbortSignal.timeout(5000))
+    if (histErr) console.error("[fast-break-historic] stl/blk fill:", histErr.message)
+    const byName = new Map<string, { stl: number; blk: number }>()
+    for (const h of (hist ?? []) as any[]) if (!byName.has(h.player_name)) byName.set(h.player_name, { stl: Number(h.stl), blk: Number(h.blk) })
+    for (const p of pool) {
+      const f = byName.get(p.name)
+      if (f && (p.stl == null || p.blk == null)) { p.stl = f.stl; p.blk = f.blk }
+    }
+  }
   const lineup = bestHistoricLineup(pool)
   const savedLineup = pool.filter(p => p.inLineup)
   const upgrades = lineup ? discountUpgrades(pool) : []

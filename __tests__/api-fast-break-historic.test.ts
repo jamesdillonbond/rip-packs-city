@@ -4,13 +4,22 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 // empty pool); nothing synced tonight is `not_synced` (never "no legends"); otherwise the lineup.
 
 let result: { data: any; error: any } = { data: [], error: null }
+let hist: { data: any; error: any } = { data: [], error: null }
 const filters: Array<[string, any]> = []
 vi.mock("@/lib/supabase", () => {
   const q: any = {
     select: () => q,
     eq: (c: string, v: any) => { filters.push([c, v]); return q },
+    in: () => { q._hist = true; return q },
+    not: () => q,
+    order: () => q,
+    limit: () => q,
     abortSignal: () => q,
-    then: (res: any, rej: any) => Promise.resolve(result).then(res, rej),
+    then: (res: any, rej: any) => {
+      const r = q._hist ? hist : result
+      q._hist = false
+      return Promise.resolve(r).then(res, rej)
+    },
   }
   const admin = { from: () => q }
   return { supabaseAdmin: admin, supabase: admin }
@@ -31,7 +40,7 @@ const row = (name: string, rp: number, pts: number, inLineup = false, extra: Rec
   contest_id: "run-fb-historic-x", captured_at: "2026-11-28T20:00:00Z", ...extra,
 })
 
-beforeEach(() => { signedIn = true; filters.length = 0; result = { data: [], error: null } })
+beforeEach(() => { signedIn = true; filters.length = 0; result = { data: [], error: null }; hist = { data: [], error: null } })
 
 describe("GET /api/fast-break/historic", () => {
   it("401s signed out", async () => {
@@ -72,5 +81,24 @@ describe("GET /api/fast-break/historic", () => {
     expect(body.startedCount).toBe(1)
     result = { data: [row("A A", 80, 30), row("B B", 70, 25), row("C C", 70, 24), row("D D", 60, 20), row("E E", 60, 19)], error: null }
     expect((await (await GET()).json()).startedKnown).toBe(false)
+  })
+
+  it("fills a lineup legend's missing steals/blocks from an earlier sync that read him as a card", async () => {
+    result = { data: [row("A A", 80, 30, true), row("B B", 70, 25), row("C C", 70, 24), row("D D", 60, 20), row("E E", 60, 19)], error: null }
+    hist = { data: [{ player_name: "A A", stl: 2.2, blk: 0.2, captured_at: "2026-11-20T00:00:00Z" }], error: null }
+    const body = await (await GET()).json()
+    const a = body.lineup.players.find((p: any) => p.name === "A A")
+    expect(a.stl).toBe(2.2)
+    expect(a.fbpIsLowerBound).toBe(false)
+    expect(body.saved.isLowerBound).toBe(false)
+  })
+
+  it("keeps the lower bound when the fill read fails — never a fabricated zero", async () => {
+    result = { data: [row("A A", 80, 30, true), row("B B", 70, 25), row("C C", 70, 24), row("D D", 60, 20), row("E E", 60, 19)], error: null }
+    hist = { data: null, error: { message: "timeout" } }
+    const res = await GET()
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.lineup.players.find((p: any) => p.name === "A A").fbpIsLowerBound).toBe(true)
   })
 })
