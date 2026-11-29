@@ -16,6 +16,7 @@ const reads = {
   clubs: vi.fn(),
   opening: vi.fn(),
   packReturns: vi.fn(),
+  published: true,
 }
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
@@ -30,6 +31,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readClubLadder: (...a: unknown[]) => reads.clubs(...a),
     readPackOpening: (...a: unknown[]) => reads.opening(...a),
     readPackReturns: (...a: unknown[]) => reads.packReturns(...a),
+    get PACK_RETURNS_PUBLISHED() { return reads.published },
   }
 })
 
@@ -55,6 +57,7 @@ beforeEach(() => {
   reads.clubs.mockResolvedValue({ ok: true, value: [] })
   reads.opening.mockResolvedValue({ ok: true, value: null })
   reads.packReturns.mockResolvedValue({ ok: true, value: [] })
+  reads.published = true
   reads.facets.mockResolvedValue({ ok: true, value: { teams: [{ team: "Anaheim Yachts", n: 230 }], total: 10024 } })
 })
 
@@ -194,6 +197,16 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
     reads.clubs.mockResolvedValue({ ok: false, error: "down" })
     const failed = await html(ItemDetail({ collection: mfl, kind: "club", nftId: 3108 }))
     expect(failed).not.toMatch(/typically sell for|Fewer than 3/)
+  })
+
+  it("while PACK_RETURNS_PUBLISHED is off (opening values 2–4× low, 11-29) the section is absent and its table is never read", async () => {
+    reads.published = false
+    reads.packReturns.mockClear()
+    reads.packReturns.mockResolvedValue({ ok: true, value: [{ template_id: 1, template_name: "Kickoff Pack", players_per_pack: 2, openings: 60, attributed: 50, valued: 45, median_usd: 3.15, p25_usd: 2.1, p75_usd: 4.4, mean_usd: 3.6, pack_price_usd: 4.99, computed_at: new Date().toISOString() }] })
+    const out = await html(ItemOverview({ collection: mfl }))
+    expect(out).not.toContain("What MFL Packs returned")
+    expect(out).not.toContain("$3.15")
+    expect(reads.packReturns).not.toHaveBeenCalled()
   })
 
   it("What MFL Packs returned: only pack types with enough VALUED openings; price and counts shown; a failed read says unavailable", async () => {

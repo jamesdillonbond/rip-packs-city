@@ -19,6 +19,7 @@ import {
   readItemOverview,
   readPackOpening,
   readPackReturns,
+  PACK_RETURNS_PUBLISHED,
   PACK_RETURNS_MIN_VALUED,
   readSales,
   compValueFor,
@@ -207,7 +208,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
     readSales(cid, { sort: "price", days: 30, limit: 10 }),
     isMfl ? readCompLadder(30) : Promise.resolve(null),
     isMfl ? readClubLadder(30) : Promise.resolve(null),
-    isMfl ? readPackReturns() : Promise.resolve(null),
+    isMfl && PACK_RETURNS_PUBLISHED ? readPackReturns() : Promise.resolve(null),
   ])
   const ballerFacets = isMfl ? null : await readBallerzFacets()
   const kinds: FlowItemKind[] = isMfl ? ["player", "club", "pack"] : ["baller"]
@@ -265,7 +266,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
         </section>
       ) : null}
 
-      {isMfl && packReturns ? (
+      {isMfl && PACK_RETURNS_PUBLISHED && packReturns ? (
         <section className="rpc-card" style={card} aria-label="What MFL Packs returned">
           <h2 style={h2}>What MFL Packs returned</h2>
           <p style={{ ...muted, marginBottom: 12 }}>

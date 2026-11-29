@@ -524,6 +524,16 @@ export interface PackReturnRow {
  */
 export const PACK_RETURNS_MIN_VALUED = 30
 
+/**
+ * OFF since 2026-11-29 ~12:00 PM PT. Opening values use comparable Players (same rating + position),
+ * but FRESH pulls (delivered from a pack within 90 days) sold in the last 30 days for a median 2.0–3.7×
+ * the price of other Players at the same rating + position (higher at higher ratings). So every
+ * opening was valued 2–4× too low, and the section implied packs return less than they cost.
+ * Re-enable only after opening values are re-based on fresh-pull comparables and re-backtested
+ * (docs/strategy/collections/mfl.md, "Pack returns — pulled 2026-11-29").
+ */
+export const PACK_RETURNS_PUBLISHED = false
+
 export async function readPackReturns(): Promise<Read<PackReturnRow[]>> {
   try {
     const { data, error } = await boundedRead(
