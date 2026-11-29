@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 9:18 AM PT — 🚀 SHIP — Fast Break finished-night parser reads from "Your Rank" on (the date chips also say WON/LOST)
+- The first version would have matched a WON/LOST date chip above the result; found by re-reading the parser against the live page text. Test fixture now carries the real chip strip (fails on the old parser, passes on the fix).
+- Revert: `git revert` the commit "Fast Break finished-night parser reads from Your Rank on" (no DB change).
+
 ### 2026-11-29 · 9:11 AM PT — 📏 verified — Candy census touch is live: first production run touched 114, 0 errors
 - `candy-collections-census` 8:57 AM PT (first run on deploy `512301e`, READY 8:19 AM): `ok=true`, `wmc_touched` 114, `wmc_touch_errors` 0. `wmc_inserted` 21,164 is the tail of re-inserting this morning's pruned rows — expected to fall as the lap completes. Next falsifiers: the 12-06 prune's `weekly-wmc-prune.rows_written` (Candy share should collapse) and the next morning's `candy-wmc-fmv-resync.null_filled` (tens, not tens of thousands). No revert needed.
 
