@@ -40,6 +40,7 @@
 //
 // UFC STRIKE: market closed; not read. Say so; never imply it had no drops.
 
+import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections"
 import { applyDropCorrections, buildManualDrops, DROP_CORRECTIONS, MANUAL_DROPS, type DropCorrection, type ManualDrop } from "@/lib/insights/manual-drops"
 
 export type PackCalendarProduct = "nba" | "nfl" | "laliga" | "disney"
@@ -96,6 +97,21 @@ export interface PackCalendarDrop {
    * has no count — never 0.
    */
   minted?: number
+  /**
+   * The pack's own art (2026-11-29, Trevor: "can we include pack art on these graphics?"): Dapper's
+   * pack image from the book (atlas_pack_market.image_url), Panini's from its store (`pack_img`).
+   * Absent when the source has none (Golazos rows carry no image) — the drops image then shows the
+   * card without art, never a stand-in.
+   */
+  image_url?: string | null
+  /**
+   * What the pack holds, in the publisher's own words: Dapper's pack description
+   * (pack_distributions.metadata.description, seeded from the book — "Freshman Gems and Metallic Gold
+   * LE rookies, four Mojo Legendaries…"), Panini's guarantee list (`pack_label`). The daily X draft
+   * names a pack's notable contents from THIS, never from a guess at the players (11-29: the draft
+   * labelled Rare Air "Kon Knueppel" from the official page's day label; it is a multi-player pack).
+   */
+  description?: string | null
 }
 
 const COLLECTION: Record<PackCalendarProduct, PackCalendarDrop["collection"]> = {
@@ -167,6 +183,7 @@ export function buildPackCalendar(
       end_time: Number.isFinite(end) ? new Date(end).toISOString() : null,
       status,
       detail_href: `/${URL_SLUG[r.product]}/pack/dist/${r.dist_id}`,
+      image_url: r.image_url && /^https:\/\//.test(r.image_url) ? r.image_url : null,
     })
   }
   return out.sort((a, b) => a.start_time.localeCompare(b.start_time) || a.dist_id.localeCompare(b.dist_id))
@@ -239,6 +256,8 @@ export interface PaniniDropSourceRow {
   is_available: boolean | null
   remaining_qty?: number | string | null
   total_qty?: number | string | null
+  image_url?: string | null
+  description?: string | null
   last_seen_at: string
 }
 
@@ -282,6 +301,8 @@ export function buildPaniniDrops(rows: PaniniDropSourceRow[], now: Date, opts: {
       status,
       detail_href: "/panini-blockchain/packs",
       sport: r.sport ?? null,
+      image_url: r.image_url && /^https:\/\//.test(r.image_url) ? r.image_url : null,
+      description: r.description ?? null,
       low_stock: status === "open" && Number.isFinite(remaining) && Number.isFinite(total) && total > 0 && remaining / total < LOW_STOCK_SHARE,
     })
   }
@@ -515,6 +536,35 @@ export function mintedForTitle(title: string, rows: MintedRow[]): number | null 
   return sum
 }
 
+// Dapper pack drops: attach the pack's own description (pack_distributions.metadata.description,
+// seeded from the book when the dist is discovered). Optional: a failed read leaves `description`
+// absent and the drop listed — it decorates a drop, it never decides one. dist ids repeat across
+// collections, so the read is scoped by collection_id.
+const DAPPER_UUID: Partial<Record<PackCalendarDrop["collection"], string>> = {
+  nba_top_shot: COLLECTION_UUID_BY_SLUG["nba-top-shot"],
+  nfl_all_day: COLLECTION_UUID_BY_SLUG["nfl-all-day"],
+  laliga_golazos: COLLECTION_UUID_BY_SLUG["laliga-golazos"],
+  disney_pinnacle: COLLECTION_UUID_BY_SLUG["disney-pinnacle"],
+}
+export async function attachDapperDescriptions(sb: any, drops: PackCalendarDrop[]): Promise<void> {
+  for (const [collection, uuid] of Object.entries(DAPPER_UUID)) {
+    const ids = drops.filter((d) => d.collection === collection && d.description == null).map((d) => d.dist_id)
+    if (!uuid || !ids.length) continue
+    try {
+      const { data, error } = await sb.from("pack_distributions").select("dist_id, metadata").eq("collection_id", uuid).in("dist_id", ids)
+      if (error) continue
+      const byId = new Map<string, string>()
+      for (const r of (data ?? []) as { dist_id: string; metadata: { description?: unknown } | null }[]) {
+        const t = typeof r.metadata?.description === "string" ? r.metadata.description.trim() : ""
+        if (t) byId.set(String(r.dist_id), t)
+      }
+      for (const d of drops) if (d.collection === collection && byId.has(d.dist_id)) d.description = byId.get(d.dist_id)!
+    } catch {
+      // decoration only — see above
+    }
+  }
+}
+
 // Pinnacle pack drops: attach the set's minted supply (see PackCalendarDrop.minted). An optional
 // detail: a failed read leaves it ABSENT (no supply stated, never a number) and does not fail the
 // calendar, whose drops and times come from other reads.
@@ -600,7 +650,7 @@ export async function fetchPackCalendar(
   const since = new Date(now.getTime() - 60 * DAY_MS).toISOString()
   const { data: pRows, error: pErr } = await sb
     .from("panini_pack_drops")
-    .select("pack_id, name, sport, price_usd, cards_per_pack, start_at, end_at, in_stock, is_available, remaining_qty, total_qty, last_seen_at")
+    .select("pack_id, name, sport, price_usd, cards_per_pack, start_at, end_at, in_stock, is_available, remaining_qty, total_qty, image_url, description, last_seen_at")
     .gte("start_at", since)
     .order("start_at", { ascending: true })
     .limit(1000)
@@ -638,6 +688,7 @@ export async function fetchPackCalendar(
   dropOpenEditionsSoldAsCapsules(drops)
   await markDeliveredDraws(sb, drops)
   await attachPinnacleMinted(sb, drops)
+  await attachDapperDescriptions(sb, drops)
   // Drops no feed carries (Top Shot This trade-ins), hand-entered from the official page.
   drops.push(...buildManualDrops(now, manual, drops))
 

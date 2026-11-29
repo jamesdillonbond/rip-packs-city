@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { buildPackCalendar, mintedForTitle, topShotThisNeedingEntry, dropOpenEditionsSoldAsCapsules, buildPinnacleOpenEditionDrops, fetchPackCalendar, openEditionTitle, type PackCalendarSourceRow, resolveUnnamedOpenEditionSets, deliveredOpenEditionSets } from "@/lib/insights/pack-calendar"
+import { attachDapperDescriptions, buildPaniniDrops, buildPackCalendar, mintedForTitle, topShotThisNeedingEntry, dropOpenEditionsSoldAsCapsules, buildPinnacleOpenEditionDrops, fetchPackCalendar, openEditionTitle, type PackCalendarSourceRow, resolveUnnamedOpenEditionSets, deliveredOpenEditionSets } from "@/lib/insights/pack-calendar"
 
 // 2026-11-08 12:00 PT
 const NOW = new Date("2026-11-08T20:00:00Z")
@@ -105,7 +105,7 @@ function fakeSb(tables: Record<string, { data?: unknown; error?: { message: stri
       // pinnacle_mint_events defaults to "a pin reached a collector" (a delivered Open Edition).
       const res = tables[table] ?? { data: table === "pinnacle_mint_events" ? [{ nft_id: "1", edition_id: 1 }] : [], error: null }
       const b: Record<string, unknown> = {}
-      for (const m of ["select", "eq", "gte", "lte", "like", "neq", "not", "order", "limit"]) b[m] = () => b
+      for (const m of ["select", "eq", "gte", "lte", "like", "neq", "not", "order", "limit", "in"]) b[m] = () => b
       b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: res.data ?? null, error: res.error ?? null }).then(ok)
       return b
     },
@@ -452,5 +452,59 @@ describe("topShotThisNeedingEntry", () => {
   it("is empty when every one is covered, or none started this week", () => {
     expect(topShotThisNeedingEntry([row({ ...curry, start_time: "2026-10-01T00:00:00Z" })], now, [])).toEqual([])
     expect(topShotThisNeedingEntry([], now, [])).toEqual([])
+  })
+})
+
+
+// PACK ART + DESCRIPTION (2026-11-29, Trevor: "can we include pack art on these graphics?"; the draft
+// had labelled Rare Air "Kon Knueppel" from the official page's day label — it is a multi-player pack).
+describe("pack art and description", () => {
+  it("carries the book's https pack art onto the drop, and never a non-https value", () => {
+    const art = "https://assets.nbatopshot.com/misc/NBATS_2627_Warmup_03_1130_edgecombe-knueppel-queen_front.png"
+    const [d] = buildPackCalendar([row({ image_url: art })], NOW)
+    expect(d.image_url).toBe(art)
+    const [bad] = buildPackCalendar([row({ image_url: "javascript:alert(1)" })], NOW)
+    expect(bad.image_url).toBeNull()
+  })
+
+  it("carries Panini's pack art and guarantee list", () => {
+    const [p] = buildPaniniDrops(
+      [{ ...freshPanini[0], image_url: "https://assets.paniniamerica.net/catalog/product/pack/x.png", description: "Guaranteed: 1 Insert" }],
+      NOW,
+    )
+    expect(p).toMatchObject({ image_url: "https://assets.paniniamerica.net/catalog/product/pack/x.png", description: "Guaranteed: 1 Insert" })
+  })
+
+  it("attaches each Dapper pack's own description, scoped by collection (dist ids repeat across collections)", async () => {
+    const drops = buildPackCalendar([row({ dist_id: "8956", title: "Rare Air Pack" }), row({ product: "nfl", dist_id: "8956", title: "Some All Day Pack" })], NOW)
+    const calls: { table: string; eq: unknown[]; in: unknown[] }[] = []
+    const sb = {
+      from(table: string) {
+        const call = { table, eq: [] as unknown[], in: [] as unknown[] }
+        calls.push(call)
+        const b: Record<string, unknown> = {}
+        b.select = () => b
+        b.eq = (...a: unknown[]) => (call.eq.push(a), b)
+        b.in = (...a: unknown[]) => {
+          call.in.push(a)
+          const isTs = (call.eq[0] as unknown[])[1] === "95f28a17-224a-4025-96ad-adf8a4c63bfd"
+          return Promise.resolve({ data: isTs ? [{ dist_id: "8956", metadata: { description: "Freshman Gems and Metallic Gold LE rookies." } }] : [], error: null })
+        }
+        return b
+      },
+    }
+    await attachDapperDescriptions(sb, drops)
+    expect(drops.find((d) => d.collection === "nba_top_shot")?.description).toBe("Freshman Gems and Metallic Gold LE rookies.")
+    // the All Day pack with the same dist id does NOT take Top Shot's description
+    expect(drops.find((d) => d.collection === "nfl_all_day")?.description).toBeUndefined()
+    expect(calls.every((c) => c.table === "pack_distributions" && (c.eq[0] as unknown[])[0] === "collection_id")).toBe(true)
+  })
+
+  it("a failed description read leaves the drop listed without one — it decorates, never decides", async () => {
+    const drops = buildPackCalendar([row({})], NOW)
+    const sb = { from: () => ({ select() { return this }, eq() { return this }, in: () => Promise.resolve({ data: null, error: { message: "timeout" } }) }) }
+    await attachDapperDescriptions(sb, drops)
+    expect(drops).toHaveLength(1)
+    expect(drops[0].description).toBeUndefined()
   })
 })

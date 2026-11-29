@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { normalizePaniniPackDrops, paniniUtcToIso } from "@/lib/panini/pack-drops"
+import { normalizePaniniPackDrops, paniniPackDescription, paniniPackImageUrl, paniniUtcToIso } from "@/lib/panini/pack-drops"
 
 // Shapes read from Panini's store in Trevor's Chrome, 2026-11-08 (`packs` and `packsTimeline`).
 const storeRolling = { pack_id: 1060, pack_name: "2026 Panini NFT Prizm The Rolling Stones Packs", sport: "ENTERTAINMENT", subpack_price: 25, cards_per_subpack: 5, start_date: "2026-11-06 16:00:00", end_date: "", in_stock: true, is_available: true, status: 1, url_key: "pack-2026_Panini_NFT_Prizm_The_Rolling_Stones_Packs", subpack_qty: 18586 }
@@ -30,5 +30,31 @@ describe("normalizePaniniPackDrops", () => {
     expect(normalizePaniniPackDrops({ store: [{ pack_id: "x", pack_name: "A" }, { pack_id: 7 }, null] })).toEqual([])
     expect(normalizePaniniPackDrops(null)).toEqual([])
     expect(normalizePaniniPackDrops([storeRolling])).toEqual([])
+  })
+})
+
+
+// PACK ART (2026-11-29): the store's `pack_img` / `pack_label`, read 11-29 for Track Kings Racing (1067).
+describe("pack art and guarantees", () => {
+  const trackKings = {
+    pack_id: 1067, pack_name: "2026 Panini NFT Track Kings Racing Packs", sport: "RACING", subpack_price: 10, cards_per_subpack: 4,
+    start_date: "2026-12-04 16:00:00", end_date: null, in_stock: true, is_available: true, status: 1, subpack_qty: 11390,
+    pack_img: "pack/bcpacktrackkings6491.png",
+    pack_label: [{ label: "GUARANTEED", children: ["1 Insert card (#/25, #/25–#/10, or #/49–1/1)", "2 Base cards from Base or Base Cars (#/272 each)"] }],
+  }
+  it("turns pack_img into the CDN URL and pack_label into a guarantee line", () => {
+    const [r] = normalizePaniniPackDrops({ store: [trackKings] })
+    expect(r.image_url).toBe("https://assets.paniniamerica.net/catalog/product/pack/bcpacktrackkings6491.png")
+    expect(r.description).toBe("Guaranteed: 1 Insert card (#/25, #/25–#/10, or #/49–1/1); 2 Base cards from Base or Base Cars (#/272 each)")
+  })
+  it("refuses an image path that could leave Panini's asset host, and an empty label", () => {
+    for (const v of ["../x.png", "/etc/passwd", "https://evil.example/x.png", "pack/a b.png", "", null]) expect(paniniPackImageUrl(v)).toBeNull()
+    expect(paniniPackDescription([])).toBeNull()
+    expect(paniniPackDescription([{ label: "GUARANTEED", children: [] }])).toBeNull()
+    expect(paniniPackDescription("x")).toBeNull()
+  })
+  it("a pack with no art keeps null, never another pack's", () => {
+    const [r] = normalizePaniniPackDrops({ store: [{ ...trackKings, pack_img: undefined, pack_label: undefined }] })
+    expect(r).toMatchObject({ image_url: null, description: null })
   })
 })

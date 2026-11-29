@@ -129,6 +129,7 @@ async function dropsItems() {
     status: statusLine(x),
     upcoming: x.status === "upcoming",
     detail: x.detail ?? (Number.isFinite(x.minted) && x.minted > 0 ? `${x.minted.toLocaleString("en-US")} minted` : null),
+    image_url: x.image_url ?? null,
   }))
   for (const a of d.announcements ?? []) items.push({ collection: "candy_mlb", title: a.title, price: null, status: "Announced", upcoming: false })
   // Verified extras go in at the position the post lists them (after the named title, else last).
@@ -136,7 +137,7 @@ async function dropsItems() {
   if (extraPath) {
     for (const e of JSON.parse(readFileSync(extraPath, "utf8"))) {
       const at = e.after ? items.findIndex((i) => i.title === e.after) : -1
-      const it = { collection: e.collection, title: e.title, price: e.price ?? null, status: e.status, upcoming: !!e.upcoming, detail: e.detail ?? null }
+      const it = { collection: e.collection, title: e.title, price: e.price ?? null, status: e.status, upcoming: !!e.upcoming, detail: e.detail ?? null, image_url: e.image_url ?? null }
       if (at >= 0) items.splice(at + 1, 0, it)
       else items.push(it)
     }
@@ -144,13 +145,34 @@ async function dropsItems() {
   return { items, unread }
 }
 
-function card(it, big) {
+// PACK ART (Trevor, 11-29: "can we include pack art on these graphics?"). Each drop's own pack image
+// (x.image_url from the calendar API: Dapper's book art, Panini's store art) as a data URI, so the
+// page needs no network. A drop with no art, or art that will not load, keeps its card without it
+// (and a warning) — never another pack's art.
+async function attachDropArt(items, warnings) {
+  await Promise.all(
+    items.map(async (it) => {
+      if (!it.image_url) {
+        warnings.push(`no pack art for "${it.title}" — card shown without it`)
+        return
+      }
+      it.art = await imageData(it.image_url)
+      if (!it.art) warnings.push(`pack art for "${it.title}" could not be fetched — card shown without it`)
+    }),
+  )
+}
+
+// One row: the art sits above the text. Two or more rows: beside it (a card is too short for both).
+function card(it, big, side) {
   const c = COLL[it.collection] ?? { label: it.collection, accent: "#E03A2F" }
-  return `<div class="card${big ? " big" : ""}" style="--acc:${c.accent}">
+  return `<div class="card${big ? " big" : ""}${side ? " side" : ""}" style="--acc:${c.accent}">
+    ${it.art ? `<div class="art"><img src="${it.art}"></div>` : ""}
+    <div class="body">
     <div class="chip"><span class="dot"></span>${esc(c.label)}</div>
     <div class="title">${esc(it.title)}</div>
     ${big && it.detail ? `<div class="detail">${esc(it.detail).replace(/-/g, "\u2011")}</div>` : ""}
     <div class="row">${it.price ? `<span class="price">${esc(it.price)}</span>` : ""}<span class="when${it.upcoming ? " soon" : ""}">${esc(it.status)}</span></div>
+    </div>
   </div>`
 }
 
@@ -172,12 +194,16 @@ function page({ items, pageNo, pages, fonts, logo, now }) {
   const sz = nRows === 1
     ? { title: n <= 2 ? 42 : 34, price: n <= 2 ? 58 : 46, pill: 16, chip: 15, pad: "26px 30px 28px", minH: n <= 2 ? 300 : 280, detail: 15 }
     : nRows === 2
-      ? { title: maxK >= 4 ? 22 : 25, price: maxK >= 4 ? 26 : 30, pill: 12, chip: 12, pad: "14px 20px 16px", minH: 0, detail: 12 }
+      ? { title: maxK >= 4 ? 20 : 22, price: maxK >= 4 ? 24 : 26, pill: 12, chip: 12, pad: "14px 20px 16px", minH: 0, detail: 12 }
       : { title: 21, price: 24, pill: 12, chip: 12, pad: "11px 15px 13px", minH: 0, detail: 12 }
+  // Art box height steps down with the rows: room for the pack in one row, a thumbnail in three.
+  const artH = nRows === 1 ? (n <= 2 ? 170 : 210) : 0
+  // Beside the text in 2+ rows: a column a third of the card (narrower when four sit in a row).
+  const artW = nRows === 1 ? 0 : Math.round(cardW * (maxK >= 4 ? 0.26 : 0.34))
   const rowsHtml = []
   let at = 0
   for (const k of split) {
-    rowsHtml.push(`<div class="r">${items.slice(at, at + k).map((it) => card(it, showDetail)).join("")}</div>`)
+    rowsHtml.push(`<div class="r">${items.slice(at, at + k).map((it) => card(it, showDetail, nRows > 1)).join("")}</div>`)
     at += k
   }
   const range = `${dayPT(now)} – ${dayPT(new Date(now.getTime() + 7 * 86400000))}`
@@ -202,6 +228,13 @@ h1 em{font-style:normal;color:#E03A2F}
   border:1px solid rgba(255,255,255,.12);border-top:${nRows === 1 ? 5 : 4}px solid var(--acc);display:flex;flex-direction:column;min-width:0;
   background:linear-gradient(165deg,color-mix(in srgb,var(--acc) 20%,transparent),rgba(255,255,255,.03) 55%);
   box-shadow:0 0 0 1px rgba(255,255,255,.04),0 24px 70px -24px color-mix(in srgb,var(--acc) 70%,transparent)}
+.art{height:${artH}px;display:flex;align-items:center;justify-content:center;margin:0 0 12px;flex:0 0 auto}
+.body{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;min-height:0}
+.card.side{flex-direction:row;gap:${dense ? 12 : 16}px}
+.card.side .art{height:auto;width:${artW}px;align-self:stretch;margin:0;min-height:0}
+.card.side .art img{position:absolute;inset:0;margin:auto}
+.card.side .art{position:relative}
+.art img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 14px 26px rgba(0,0,0,.6)) drop-shadow(0 0 22px color-mix(in srgb,var(--acc) 35%,transparent))}
 .chip{font-family:Mono,monospace;font-size:${sz.chip}px;color:#BFC0BF;text-transform:uppercase;letter-spacing:1px;display:flex;align-items:center;gap:8px}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--acc)}
 .title{font-size:${sz.title}px;line-height:1;text-transform:uppercase;margin:${dense ? 6 : 10}px 0 0;overflow-wrap:anywhere}
@@ -518,6 +551,8 @@ async function main() {
     console.log(JSON.stringify(out, null, 2))
     return
   }
+  await attachDropArt(items, out.warnings)
+  out.items = items.map(({ art, ...rest }) => ({ ...rest, art: !!art }))
   const fonts = {
     barlow: (await asset("public/fonts/BarlowCondensed-Black.ttf")).toString("base64"),
     mono: (await asset("public/fonts/ShareTechMono-Regular.ttf")).toString("base64"),

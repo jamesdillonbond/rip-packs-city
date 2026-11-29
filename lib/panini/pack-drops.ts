@@ -24,6 +24,10 @@ export interface PaniniPackDropRow {
   url_key: string | null
   total_qty: number | null
   remaining_qty: number | null
+  /** The pack's art on Panini's CDN (from `pack_img`), for the drops image. */
+  image_url: string | null
+  /** What the pack guarantees (from `pack_label`), e.g. "Guaranteed: 1 Insert card (#/25 …); 2 Base cards …". */
+  description: string | null
   seen_in: string[]
 }
 
@@ -33,6 +37,35 @@ const num = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null
 }
 const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null)
+/** Panini serves store art under this prefix; `pack_img` is the path below it ("pack/bcpack….png"). */
+export const PANINI_ASSET_BASE = "https://assets.paniniamerica.net/catalog/product/"
+
+/** `pack_img` → an absolute https URL on Panini's asset host; anything else (or a path escaping it) → null. */
+export function paniniPackImageUrl(v: unknown): string | null {
+  const s = str(v)
+  if (!s) return null
+  if (/^https:\/\/assets\.paniniamerica\.net\//.test(s)) return s
+  if (!/^[A-Za-z0-9_./-]+$/.test(s) || s.includes("..") || s.startsWith("/")) return null
+  return PANINI_ASSET_BASE + s
+}
+
+/** `pack_label` ([{label, children[]}]) → "Guaranteed: a; b; c" lines joined by " · "; null when empty. */
+export function paniniPackDescription(v: unknown): string | null {
+  if (!Array.isArray(v)) return null
+  const parts: string[] = []
+  for (const g of v) {
+    if (!g || typeof g !== "object") continue
+    const label = str((g as Record<string, unknown>).label)
+    const kids = Array.isArray((g as Record<string, unknown>).children)
+      ? ((g as Record<string, unknown>).children as unknown[]).map(str).filter((x): x is string => !!x)
+      : []
+    if (!kids.length) continue
+    const head = label ? label.charAt(0).toUpperCase() + label.slice(1).toLowerCase() + ": " : ""
+    parts.push(head + kids.join("; "))
+  }
+  return parts.length ? parts.join(" · ") : null
+}
+
 const bool = (v: unknown): boolean | null =>
   v === true || v === 1 || v === "1" || v === "true" ? true : v === false || v === 0 || v === "0" || v === "false" ? false : null
 
@@ -67,6 +100,8 @@ function one(raw: unknown, source: "store" | "timeline"): PaniniPackDropRow | nu
     url_key: str(r.url_key),
     total_qty: num(r.total_subpack_qty),
     remaining_qty: num(r.subpack_qty),
+    image_url: paniniPackImageUrl(r.pack_img),
+    description: paniniPackDescription(r.pack_label),
     seen_in: [source],
   }
 }
