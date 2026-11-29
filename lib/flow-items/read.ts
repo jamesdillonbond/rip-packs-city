@@ -518,8 +518,9 @@ export interface PackReturnRow {
 }
 
 /**
- * A pack type is shown only with this many VALUED openings in 30 days. Set by the split-half
- * stability backtest in docs/strategy/collections/mfl.md ("Pack returns"), not by feel.
+ * A pack type is shown only with this many VALUED openings in 30 days. Backtest 2026-11-29
+ * (docs/strategy/collections/mfl.md, "Shipped 2026-11-29"): at 30, every testable pack type's
+ * sample median landed within ±25 % of the newer half's ≥ 91 % of the time; at 20 the noisiest fell to 88 %.
  */
 export const PACK_RETURNS_MIN_VALUED = 30
 

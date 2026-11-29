@@ -70,7 +70,22 @@ Build (after the 11-28 history re-walk frees the access node):
 2. Match each open to the first Player-deposit tx to the opener within N blocks whose Player count equals the template's slot count; unmatched opens stay unmatched (counted), never guessed.
 3. Value each opening at the Players' comparable AVERAGES (the squad-estimate basis, Σ means ≈ 0.97 of realised); per template publish the distribution of opening values over 30 days next to the pack's primary price — "what openings returned", not an EV promise — and only with enough openings (threshold set by a backtest, like Clubs).
 
-## UI flow
+### Shipped 2026-11-29 — "What MFL Packs returned" + minimum-openings backtest
+
+- Built as `mfl_pack_returns` (precomputed; `refresh_mfl_pack_returns()` runs hourly from the flow-items indexer's live run). Players are matched to an opening by the deliveries to its opener up to that opener's next opening (≤ 300 blocks; MFL often delivers ONE Player per tx), counted only when the number equals the pack type's yield. Re-released products (same name + slots, e.g. Limited Pack 52 and 98) are one row.
+- **Minimum 30 valued openings per pack type** (`PACK_RETURNS_MIN_VALUED`). Backtest 2026-11-29 ~10:35 AM PT on 30 days of openings (76 % of them typed at the time): for each pack type with ≥ 60 valued openings, the NEWER half's median is the answer; 300 random samples of n from the OLDER half. Share of sample medians within ±25 %:
+
+| pack type (id) | n=10 | n=20 | n=30 | n=40 | newer-half median |
+|---|---|---|---|---|---|
+| Common Player (49) | 83 % | 93 % | 99 % | 99 % | $1.67 |
+| Common 50-54 (57) | 79 % | 91 % | 93 % | 97 % | $1.80 |
+| Limited Player (48) | 95 % | 100 % | 100 % | 100 % | $2.75 |
+| Uncommon Player (33) | 90 % | 97 % | 99 % | 100 % | $7.64 |
+| Standard Pack (51) | 75 % | 88 % | 91 % | 100 % | $13.74 |
+
+  At 30 every type is ≥ 91 %; at 20 the noisiest (Standard, long right tail from 100–250 $ pulls) drops to 88 %. Caveat: only high-volume types could be tested; low-volume types may be noisier — re-run when more types pass 60.
+
+
 
 - **Discovery:** the collection switcher, top-nav Collections menu, footer and sitemap list MFL with a BETA badge (`listedCollections()`). Home, About, Help, the login tagline and the root description do NOT name MFL: their copy promises live FMV and pack EV, which MFL does not have (`publishedCollections()` = edition grain only; pinned).
 - **Overview** → last-30-day sales by Players / Clubs / Packs (with MFL's own primary Pack sales called out), the "Player prices by rating" ladder, recent and top sales.
