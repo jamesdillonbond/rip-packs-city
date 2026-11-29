@@ -13,6 +13,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 8:51 AM PT — 🚀 SHIP + 🗄 APPLIED `audit_20261129_panini_pack_drops_art` — the Sunday drops image shows each pack's own art; drops carry their pack description
+- Trevor, 11-29 after the drops draft: "can we include pack art on these graphics?" and yes to naming a pack's contents from its own description (the draft had labelled Rare Air "Kon Knueppel" from Top Shot's day label; it is a multi-player pack).
+- **API:** `/api/public/insights/pack-calendar` drops gain `image_url` (Dapper book art; Panini store `pack_img`) and `description` (Dapper `pack_distributions.metadata.description`, read scoped by collection_id; Panini `pack_label` guarantees). Description is decoration: a failed read leaves it absent. **DB:** `panini_pack_drops.image_url`, `.description` (nullable), Track Kings (1067) seeded; the runner's next pass fills the rest via `lib/panini/pack-drops.ts`.
+- **Image:** `x-image.mjs --slot sun` embeds the art (above the text in one row, beside it in 2–3 rows; no art → card without it + warning). Rendered 1–9 cards with no overflow warnings. `docs/social/x-calendar.md` rule changed from "brand art only".
+- Revert: `git revert` the commit "drops image: pack art + pack descriptions"; DB: `ALTER TABLE public.panini_pack_drops DROP COLUMN IF EXISTS image_url, DROP COLUMN IF EXISTS description;`
+
 ### 2026-11-29 · 8:38 AM PT — 📝 DOCS — inbox index reconciled for 11-01 → 11-14: 20 dispositioned filings marked
 - 20 of 54 filings dated 11-01 → 11-14 carried no marker on their `INDEX.md` line. 10 were resolved inside the file; the other 10 were dispositioned only in a handoff or the ledger (benign, applied, fixed, superseded or self-healed) — each now carries an appended close-out citing where. Nothing was open; no prod change.
 - **Revert:** revert this commit by message.
