@@ -13,6 +13,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 4:33 PM PT — 🚀 code — Fast Break Historic reads the saved lineup from its slot rows (pool was 45 of 50)
+
+- **Trevor's screenshot** (lineup Gilmore, Malone, Cheeks, Iverson, Payton, 348/350): legends in a saved lineup LEAVE Top Shot's card list, and the reader parsed the lineup panel's text, which `main.innerText` includes only at some window widths — so RPC optimised over 45 of the night's 50 legends and never saw his lineup. The reader now reads each lineup legend from its slot row (`Remove <name> from Slot N`).
+- `/api/fast-break/historic` fills a lineup legend's missing STL/BLK from the newest earlier sync that read him as a card (best-effort; a failed read keeps the "at least" lower bound).
+- Re-synced by hand 4:21 PM PT: 50 legends, 5 in lineup, 20 in started games; RPC's pick ≥ 211.7 (Hakeem, Gilmore, Coleman, Theus, G. Robinson) at 350/350.
+- New test `__tests__/fast-break-historic-reader.test.ts` runs the real reader on a page of that shape.
+- **Revert:** `git revert` the code commit (message "Fast Break Historic reads the saved lineup from its slot rows…").
+
 ### 2026-11-28 · 4:14 PM PT — 🚀 code — Fast Break Historic: clock read moved out of render; upgrade panel names the cheapest tier
 
 - **Red main, mine:** `eea311b` read `Date.now()` during render in `HistoricLineupClient` (the "synced over 30 min ago" note), growing the site-wide wall-clock ratchet past 57 (`insights-client-dates-are-hydration-safe-guard`). Another session's `f41f322` had already turned `main` green with a `hydration-safe:` marker on that line (and fixed the unrelated chain-claim control); this commit takes the clock read out of render entirely — computed once on fetch arrival — so the marker moves to the new call.
