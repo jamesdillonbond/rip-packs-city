@@ -255,6 +255,14 @@ describe("POST /api/fast-break/tonight", () => {
     expect(body.lineup.targets[0].projected).toBeCloseTo(20, 0)
   })
 
+  it("says the run has ended instead of showing an ended run over tonight's games (11-30, before the next run is synced)", async () => {
+    const s = slate(7)
+    readyNight(s)
+    const body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: "2026-11-30" }))).json()
+    expect(body.dataStatus).toBe("run_ended")
+    expect(body.lineup).toBeNull()
+  })
+
   it("passes the night's Pro lineup rule through, and null when the night was never read", async () => {
     const s = slate(7)
     readyNight(s)

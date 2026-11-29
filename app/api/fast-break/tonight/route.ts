@@ -188,8 +188,12 @@ export async function POST(req: NextRequest) {
       feedAnsweredRecently = await nbaFeedAnsweredRecently(supabase, "[fast-break-tonight]")
     }
     const dataStatus:
-      | "ok" | "no_games" | "slate_unavailable" | "projections_unavailable" | "targets_unknown" | "pro_eligibility_unknown" =
-      gameIds.length === 0
+      | "ok" | "no_games" | "slate_unavailable" | "projections_unavailable" | "targets_unknown" | "pro_eligibility_unknown" | "run_ended" =
+      // The run RPC holds as active ended before tonight (2026-11-29: the Nov 16–29 runs stay
+      // "active" until a sync reads the next one) — never show its name over tonight's games.
+      gameDate > run.end_date
+        ? "run_ended"
+        : gameIds.length === 0
         ? runLiveToday && !feedAnsweredRecently ? "slate_unavailable" : "no_games"
         : projRows.length === 0
           ? "projections_unavailable"

@@ -26,7 +26,7 @@ interface TonightLineup {
 interface TonightResponse {
   runName: string
   gameDate: string
-  dataStatus: "ok" | "no_games" | "slate_unavailable" | "projections_unavailable" | "targets_unknown" | "pro_eligibility_unknown"
+  dataStatus: "ok" | "no_games" | "slate_unavailable" | "projections_unavailable" | "targets_unknown" | "pro_eligibility_unknown" | "run_ended"
   objective: string | null
   /** Pro LINEUP REQUIREMENTS from Top Shot; requirementCount null = not synced, >0 with no text = unreadable. */
   requirement?: string | null
@@ -257,6 +257,7 @@ export default function ThresholdLineupClient({ walletAddr, runId, gameDate, mod
     slate_unavailable: "Tonight's NBA schedule couldn't be loaded. This is our data, not your roster.",
     projections_unavailable: "Tonight's projections aren't in yet. This is our data, not your roster.",
     targets_unknown: "Tonight's Fast Break targets haven't been recorded on RPC yet. Check back shortly.",
+    run_ended: "This run has ended. When Top Shot opens the next one, use Sync from Top Shot below and RPC will switch to it.",
     pro_eligibility_unknown:
       "Pro nights only allow some Moments, and RPC hasn't read tonight's eligible list from Top Shot yet. Use the Sync from Top Shot button below while signed in to Top Shot.",
   }

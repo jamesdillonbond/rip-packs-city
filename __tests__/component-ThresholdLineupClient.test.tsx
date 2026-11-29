@@ -115,6 +115,12 @@ describe("ThresholdLineupClient", () => {
     expect(screen.getByText(/Top Shot lists 2 lineup rules for this night that RPC couldn't read/)).toBeTruthy()
   })
 
+  it("tells the collector the run has ended", () => {
+    warm = { data: { ...okData, dataStatus: "run_ended", lineup: null, objective: null }, loading: false, error: null }
+    render(<ThresholdLineupClient {...props} />)
+    expect(screen.getByText(/This run has ended/)).toBeTruthy()
+  })
+
   it("does not claim open slots are being filled when every slot is locked", () => {
     const all = okData.lineup.players.map((p: any) => ({ ...p, locked: true }))
     warm = { data: { ...okData, startedGames: 5, startedLeftOut: 9, lockedInLineup: 5, lineup: { ...okData.lineup, players: all } }, loading: false, error: null }
