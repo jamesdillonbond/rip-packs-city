@@ -13,6 +13,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 6:25 PM PT — 🚀 code — `main` red fixed: rpc-with-retry gives the first attempt the whole budget
+- CI shard 2/4 red on `07c25bcfe` (`rpc-with-retry-message-guarantee.test.ts`): the RPC_TIMEOUT message said "timed out after 19ms" for a 20 ms budget because the first attempt was handed `deadline - Date.now()`, which can already be 1 ms short. The first attempt now gets `budget`; later attempts still get what remains. Passes locally (shard 2/4: 6,758 tests; the 8 files importing the module: 91). Revert: `git revert` the commit titled "rpc-with-retry: first attempt gets the whole budget".
+
 ### 2026-11-28 · 5:50 PM PT — 🚀 code — MFL/BALLERZ item pages: an id with no record is noindex
 - Go-live QA on production found /mfl/item/player/999999999999 serving 200 + `index, follow` + self-canonical (unbounded duplicates). generateMetadata now reads the item: no row → `noindex, follow`; a FAILED read keeps the default. Test: __tests__/item-page-noindex-unknown-item.test.ts. Revert: find the commit by message "item pages: an id with no record is noindex" and revert it.
 - QA (desktop 1280 + 390, signed out): all 6 tabs, a Player, a Baller, a 1,306-Player wallet and a 28-Baller wallet render; 0 overflow, 0 page errors.
