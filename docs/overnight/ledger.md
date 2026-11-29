@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 11:17 AM PT — 📏 verified — MFL openings full-history load done clean; pack-returns minimum 30 re-confirmed on complete data
+- gh run 46283716956 completed success, no unread range (slices 40,770 + 35,319 openings written). Now 85,684 mints, 90,491 openings, 89,583 deliveries since 2025-12-29; 3,628 of 3,633 last-30-day openings typed. Re-ran refresh_mfl_pack_returns() (21 rows). Backtest on 9 pack types: ≥ 93.7 % within ±25 % at 30. Docs only.
+- Revert: revert this commit by message (docs only).
+
 ### 2026-11-29 · 10:32 AM PT — 📏 verified — MFL pack-returns minimum (30 valued openings) backed by a split-half backtest
 - 5 pack types with ≥ 60 valued openings; at 30, sample medians within ±25 % of the newer half ≥ 91 % (88 % at 20 for Standard). Table in docs/strategy/collections/mfl.md; comment on PACK_RETURNS_MIN_VALUED. No behaviour change.
 - Revert: revert this commit by message (docs + comment only).

@@ -85,6 +85,8 @@ Build (after the 11-28 history re-walk frees the access node):
 
   At 30 every type is ≥ 91 %; at 20 the noisiest (Standard, long right tail from 100–250 $ pulls) drops to 88 %. Caveat: only high-volume types could be tested; low-volume types may be noisier — re-run when more types pass 60.
 
+  **Re-run 2026-11-29 ~11:20 AM PT on the COMPLETE load** (99.9 % of 30-day openings typed; 9 pack types with ≥ 60 valued openings, adding Rare Player, Rare Pack, Limited Pack, Kickoff Pack): at n=30 every type ≥ 93.7 % within ±25 %; at n=20 the worst is 89 % (Common 50-54). **30 confirmed.**
+
 
 
 - **Discovery:** the collection switcher, top-nav Collections menu, footer and sitemap list MFL with a BETA badge (`listedCollections()`). Home, About, Help, the login tagline and the root description do NOT name MFL: their copy promises live FMV and pack EV, which MFL does not have (`publishedCollections()` = edition grain only; pinned).
