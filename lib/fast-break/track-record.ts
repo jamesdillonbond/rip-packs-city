@@ -15,7 +15,7 @@
 // Three states, never two: `pending` until every game a pick played in is final AND has box-score
 // rows. A final game with box rows but no row for a pick means he did not play.
 
-import { DEFAULT_CAPTAIN_MULTIPLIER, type StatKey, type Targets } from "./threshold-optimizer"
+import { DEFAULT_CAPTAIN_MULTIPLIER, lineupOutlook, STAT_LABELS, type StatKey, type Targets } from "./threshold-optimizer"
 
 /** Projection column for each target stat (nba_player_projections). */
 export const PROJ_COLUMN: Record<StatKey, string> = {
@@ -111,5 +111,79 @@ export function summarizeTrackRecord(rows: Array<{ predicted_p: number | string;
     cleared: scored.filter(r => r.cleared === true).length,
     avgPredicted: scored.length ? scored.reduce((a, r) => a + Number(r.predicted_p), 0) / scored.length : null,
     pending: rows.length - scored.length,
+  }
+}
+
+// ── The collector's own finished nights (2026-11-29) ─────────────────────────────────────────
+// Scored against RPC's PRE-TIP projection (fast_break_projection_snapshots) for the five who
+// actually counted. Top Shot lists the counted five first (a sub carries "Came in for <starter>")
+// and an unused bench player under BENCH, so `bench: false` = counted.
+
+
+export type UserResultPlayer = {
+  name: string
+  bench: boolean
+  sub_for: string | null
+  not_needed: boolean
+  nba_player_id: string | null
+}
+
+export type UserResult = {
+  date: string
+  status: "won" | "lost"
+  rank: number | null
+  totals: Record<string, number>
+  players: UserResultPlayer[]
+}
+
+export type ScoredUserNight = {
+  date: string
+  status: "won" | "lost"
+  rank: number | null
+  targets: Array<{ stat: StatKey; label: string; target: number; actual: number | null; projected: number | null }>
+  /** P(every target) RPC gave the five who counted, before tip-off; null when a projection is missing. */
+  probability: number | null
+  counted: string[]
+  subIn: { name: string; for: string } | null
+  /** Players who counted but had no pre-tip snapshot (projection left out rather than guessed). */
+  missingProjection: string[]
+}
+
+const LABEL_TO_STAT = new Map(Object.entries(STAT_LABELS).map(([k, v]) => [v, k as StatKey]))
+
+export function scoreUserNight(
+  r: UserResult,
+  targets: Targets,
+  snapshots: Map<string, Partial<Record<StatKey, number>>>,
+): ScoredUserNight {
+  const counted = r.players.filter(p => !p.bench)
+  const missing = counted.filter(p => !p.nba_player_id || !snapshots.has(p.nba_player_id)).map(p => p.name)
+  const actualByStat = new Map<StatKey, number>()
+  for (const [label, v] of Object.entries(r.totals)) {
+    const k = LABEL_TO_STAT.get(label)
+    if (k) actualByStat.set(k, Number(v))
+  }
+  const sub = counted.find(p => p.sub_for)
+  const keys = (Object.keys(targets) as StatKey[]).filter(k => Number(targets[k]) > 0)
+  let probability: number | null = null
+  let projected = new Map<StatKey, number>()
+  if (missing.length === 0 && counted.length > 0) {
+    const players = counted.map(p => ({ nbaPlayerId: p.nba_player_id as string, proj: snapshots.get(p.nba_player_id as string) ?? {} })) as never
+    const o = lineupOutlook(players, null, targets)
+    probability = o.probability
+    projected = new Map(o.targets.map(t => [t.stat, t.projected]))
+  }
+  return {
+    date: r.date,
+    status: r.status,
+    rank: r.rank,
+    targets: keys.map(k => ({
+      stat: k, label: STAT_LABELS[k], target: Number(targets[k]),
+      actual: actualByStat.get(k) ?? null, projected: projected.get(k) ?? null,
+    })),
+    probability,
+    counted: counted.map(p => p.name),
+    subIn: sub ? { name: sub.name, for: sub.sub_for as string } : null,
+    missingProjection: missing,
   }
 }

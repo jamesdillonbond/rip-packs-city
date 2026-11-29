@@ -255,6 +255,40 @@ describe("POST /api/fast-break/tonight", () => {
     expect(body.lineup.targets[0].projected).toBeCloseTo(20, 0)
   })
 
+  it("scores the collector's own finished night against RPC's pre-tip projection for the five who counted", async () => {
+    const s = slate(7)
+    readyNight(s)
+    state.tables.fast_break_nights.list = { data: [{ game_date: "2026-11-26", targets: { ast: 32 } }], error: null, count: 14 }
+    state.tables.fast_break_user_results = { list: { data: [{
+      game_date: "2026-11-26", status: "lost", rank: 580, totals: { Assists: 31 },
+      players: [
+        { name: "A A", bench: false, sub_for: "Out Guy", not_needed: false, nba_player_id: "a" },
+        { name: "B B", bench: false, sub_for: null, not_needed: false, nba_player_id: "b" },
+        { name: "C C", bench: true, sub_for: null, not_needed: true, nba_player_id: "c" },
+      ],
+    }], error: null } }
+    state.tables.fast_break_projection_snapshots = { list: { data: [
+      { game_date: "2026-11-26", nba_player_id: "a", stats: { ast: 20 } },
+      { game_date: "2026-11-26", nba_player_id: "b", stats: { ast: 13.5 } },
+    ], error: null } }
+    const body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    expect(body.yourNightsFailed).toBe(false)
+    const n = body.yourNights[0]
+    expect(n).toMatchObject({ date: "2026-11-26", status: "lost", rank: 580, subIn: { name: "A A", for: "Out Guy" }, counted: ["A A", "B B"] })
+    expect(n.targets).toEqual([{ stat: "ast", label: "Assists", target: 32, actual: 31, projected: 33.5 }])
+    expect(n.probability).toBeGreaterThan(0)
+  })
+
+  it("names a failed finished-nights read instead of showing none, and keeps tonight's lineup", async () => {
+    const s = slate(7)
+    readyNight(s)
+    state.tables.fast_break_user_results = { list: { data: null, error: { message: "timeout" } } }
+    const body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    expect(body.yourNightsFailed).toBe(true)
+    expect(body.yourNights).toEqual([])
+    expect(body.lineup).not.toBeNull()
+  })
+
   it("says the run has ended instead of showing an ended run over tonight's games (11-30, before the next run is synced)", async () => {
     const s = slate(7)
     readyNight(s)

@@ -32,7 +32,7 @@ import {
   type Targets,
   type ThresholdPlayer,
 } from "@/lib/fast-break/threshold-optimizer"
-import { PROJ_COLUMN, summarizeRunRecord, summarizeTrackRecord, type RunRecord, type TrackRecord } from "@/lib/fast-break/track-record"
+import { PROJ_COLUMN, scoreUserNight, summarizeRunRecord, summarizeTrackRecord, type RunRecord, type ScoredUserNight, type TrackRecord, type UserResult } from "@/lib/fast-break/track-record"
 
 export const dynamic = "force-dynamic"
 
@@ -505,9 +505,49 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // The collector's own finished nights (2026-11-29): Top Shot's result for the lineup he played,
+    // beside RPC's pre-tip projection for the five who counted. Its own reads: a failure says so
+    // (`yourNightsFailed`), never "no finished nights", and never sinks tonight's lineup.
+    let yourNights: ScoredUserNight[] = []
+    let yourNightsFailed = false
+    {
+      const { data: ur, error: urErr } = await supabase
+        .from("fast_break_user_results")
+        .select("game_date, status, rank, totals, players")
+        .eq("user_id", user.id)
+        .eq("run_id", runId)
+        .lt("game_date", gameDate)
+        .order("game_date", { ascending: false })
+        .limit(5)
+      if (urErr) {
+        console.error("[fast-break-tonight] your nights:", urErr.message)
+        yourNightsFailed = true
+      } else if ((ur ?? []).length) {
+        const rows = (ur ?? []) as Array<{ game_date: string; status: "won" | "lost"; rank: number | null; totals: Record<string, number>; players: UserResult["players"] }>
+        const dates = rows.map(r => r.game_date)
+        const ids = [...new Set(rows.flatMap(r => r.players.map(p => p.nba_player_id).filter((x): x is string => !!x)))]
+        const [{ data: nn, error: nnErr }, { data: sn, error: snErr }] = await Promise.all([
+          supabase.from("fast_break_nights").select("game_date, targets").eq("run_id", runId).in("game_date", dates),
+          supabase.from("fast_break_projection_snapshots").select("game_date, nba_player_id, stats").in("game_date", dates).in("nba_player_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]),
+        ])
+        if (nnErr || snErr) {
+          console.error("[fast-break-tonight] your nights detail:", nnErr?.message ?? snErr?.message)
+          yourNightsFailed = true
+        } else {
+          const tByDate = new Map((nn ?? []).map((n: any) => [n.game_date as string, (n.targets ?? {}) as Record<string, number>]))
+          yourNights = rows.map(r => {
+            const snaps = new Map(((sn ?? []) as any[]).filter(x => x.game_date === r.game_date).map(x => [x.nba_player_id as string, x.stats as Record<string, number>]))
+            return scoreUserNight({ date: r.game_date, status: r.status, rank: r.rank, totals: r.totals ?? {}, players: r.players ?? [] }, tByDate.get(r.game_date) ?? {}, snaps)
+          })
+        }
+      }
+    }
+
     return NextResponse.json(
       {
         walletAddr,
+        yourNights,
+        yourNightsFailed,
         lookahead,
         lookaheadFailed,
         runRecord,

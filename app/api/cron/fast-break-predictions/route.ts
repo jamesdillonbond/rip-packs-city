@@ -177,6 +177,43 @@ async function predictTonight(db: Db, today: string, now: Date, errors: string[]
   return { written, locked, skipped }
 }
 
+/**
+ * Each player's projection as it stood before his game tipped (2026-11-29), so a collector's own
+ * lineup can be scored against what RPC said before the game. The live projection row keeps
+ * syncing after the game and its recent-form term takes in that game, so it cannot be used.
+ * Only games still scheduled with a future tip-off are written; once a game starts its players'
+ * snapshots freeze at the last pre-tip run.
+ */
+async function snapshotProjections(db: Db, today: string, now: Date, errors: string[]): Promise<number> {
+  const { data: games, error: gErr } = await db
+    .from("nba_games")
+    .select("id, tipoff_at, status")
+    .eq("game_date", today)
+  if (gErr) { errors.push(`snapshot_games_read: ${gErr.message}`); return 0 }
+  const open = (games ?? [])
+    .filter((g: any) => g.tipoff_at && Date.parse(g.tipoff_at) > now.getTime() && (g.status ?? "scheduled") === "scheduled")
+    .map((g: any) => g.id as string)
+  if (!open.length) return 0
+  const { data: proj, error: pErr } = await db
+    .from("nba_player_projections")
+    .select(["nba_player_id", "game_id", "injury_status", ...Object.values(PROJ_COLUMN)].join(", "))
+    .in("game_id", open)
+    .eq("game_date", today)
+  if (pErr) { errors.push(`snapshot_projections_read: ${pErr.message}`); return 0 }
+  const rows = (proj ?? []).map((r: any) => {
+    const stats: Partial<Record<StatKey, number>> = {}
+    for (const k of Object.keys(PROJ_COLUMN) as StatKey[]) {
+      const v = r[PROJ_COLUMN[k]]
+      if (v != null) stats[k] = Number(v)
+    }
+    return { game_date: today, nba_player_id: r.nba_player_id, game_id: r.game_id, stats, injury_status: r.injury_status ?? null, taken_at: now.toISOString() }
+  })
+  if (!rows.length) return 0
+  const { error: wErr } = await db.from("fast_break_projection_snapshots").upsert(rows, { onConflict: "game_date,nba_player_id" })
+  if (wErr) { errors.push(`snapshot_write: ${wErr.message}`); return 0 }
+  return rows.length
+}
+
 export async function GET(req: NextRequest) {
   if (!bearerMatches(req.headers.get("authorization"), "CRON_SECRET", "INGEST_SECRET_TOKEN")) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 })
@@ -186,7 +223,9 @@ export async function GET(req: NextRequest) {
   const errors: string[] = []
   let score = { scored: 0, pending: 0 }
   let predict = { written: 0, locked: 0, skipped: 0 }
+  let snapshots = 0
   try {
+    snapshots = await snapshotProjections(supabaseAdmin, today, startedAt, errors)
     score = await scorePending(supabaseAdmin, today, errors)
     predict = await predictTonight(supabaseAdmin, today, startedAt, errors)
   } catch (err) {
@@ -198,10 +237,10 @@ export async function GET(req: NextRequest) {
     startedAt,
     ok,
     error: ok ? null : errors.join("; ").slice(0, 1000),
-    rowsWritten: score.scored + predict.written,
-    extra: { today, scored: score.scored, still_pending: score.pending, predicted: predict.written, locked: predict.locked, skipped: predict.skipped, errors: errors.length },
+    rowsWritten: score.scored + predict.written + snapshots,
+    extra: { today, snapshots, scored: score.scored, still_pending: score.pending, predicted: predict.written, locked: predict.locked, skipped: predict.skipped, errors: errors.length },
   })
-  return NextResponse.json({ ok, today, ...score, ...predict, errors }, { status: ok ? 200 : 500 })
+  return NextResponse.json({ ok, today, snapshots, ...score, ...predict, errors }, { status: ok ? 200 : 500 })
 }
 
 export async function POST(req: NextRequest) {

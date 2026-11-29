@@ -115,6 +115,18 @@ describe("ThresholdLineupClient", () => {
     expect(screen.getByText(/Top Shot lists 2 lineup rules for this night that RPC couldn't read/)).toBeTruthy()
   })
 
+  it("shows the collector's finished nights beside RPC's pre-tip projection, and a missing projection honestly", () => {
+    warm = { data: { ...okData, yourNightsFailed: false, yourNights: [
+      { date: "2026-11-28", status: "lost", rank: 580, targets: [{ stat: "ast", label: "Assists", target: 32, actual: 31, projected: 33.5 }], probability: 0.61, counted: [], subIn: { name: "Shai Gilgeous-Alexander", for: "Josh Giddey" }, missingProjection: [] },
+      { date: "2026-11-27", status: "lost", rank: null, targets: [{ stat: "fg3m", label: "3-Pointers Made", target: 18, actual: 15, projected: null }], probability: null, counted: [], subIn: null, missingProjection: ["Somebody Else"] },
+    ] }, loading: false, error: null }
+    render(<ThresholdLineupClient {...props} />)
+    expect(screen.getByText("Your finished nights")).toBeTruthy()
+    expect(screen.getByText(/Assists 31 \/ 32 \(RPC projected 33.5\) · RPC gave these five 61%/)).toBeTruthy()
+    expect(screen.getByText(/Shai Gilgeous-Alexander came in for Josh Giddey/)).toBeTruthy()
+    expect(screen.getByText(/No pre-tip projection saved for Somebody Else/)).toBeTruthy()
+  })
+
   it("tells the collector the run has ended", () => {
     warm = { data: { ...okData, dataStatus: "run_ended", lineup: null, objective: null }, loading: false, error: null }
     render(<ThresholdLineupClient {...props} />)

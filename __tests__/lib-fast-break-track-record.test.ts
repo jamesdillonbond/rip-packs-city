@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { scorePrediction, summarizeRunRecord, summarizeTrackRecord, type BoxLine, type GameState, type PredictedPick } from "@/lib/fast-break/track-record"
+import { scoreUserNight, scorePrediction, summarizeRunRecord, summarizeTrackRecord, type BoxLine, type GameState, type PredictedPick } from "@/lib/fast-break/track-record"
 
 // Fast Break track record scoring: three states (pending until every game is final WITH box
 // rows), Captain 1.5×, the bench replaces a starter who sat, and a sub never takes the bonus.
@@ -69,5 +69,42 @@ describe("summarizeRunRecord", () => {
   })
   it("is null — not a 0-win record — when nothing has been synced", () => {
     expect(summarizeRunRecord([])).toBeNull()
+  })
+})
+
+describe("scoreUserNight (the collector's own finished night, 2026-11-29)", () => {
+  // 11-28 Classic, as Top Shot showed it: SGA came in for Giddey; 31 assists against 32.
+  const result = {
+    date: "2026-11-28", status: "lost" as const, rank: 580, totals: { Assists: 31 },
+    players: [
+      { name: "Shai Gilgeous-Alexander", bench: false, sub_for: "Josh Giddey", not_needed: false, nba_player_id: "sga" },
+      { name: "Trae Young", bench: false, sub_for: null, not_needed: false, nba_player_id: "trae" },
+      { name: "Andrew Nembhard", bench: false, sub_for: null, not_needed: false, nba_player_id: "nem" },
+      { name: "Alperen Şengün", bench: false, sub_for: null, not_needed: false, nba_player_id: "sen" },
+      { name: "Fred VanVleet", bench: false, sub_for: null, not_needed: false, nba_player_id: "fvv" },
+    ],
+  }
+  const snaps = new Map<string, Record<string, number>>([
+    ["sga", { ast: 5.06 }], ["trae", { ast: 9.02 }], ["nem", { ast: 6.92 }], ["sen", { ast: 7.11 }], ["fvv", { ast: 5.39 }],
+  ])
+
+  it("scores the five who counted against the pre-tip projection and Top Shot's own total", () => {
+    const n = scoreUserNight(result, { ast: 32 }, snaps as any)
+    expect(n.targets).toEqual([{ stat: "ast", label: "Assists", target: 32, actual: 31, projected: 33.5 }])
+    expect(n.probability).toBeGreaterThan(0.5)
+    expect(n.probability).toBeLessThan(0.75)
+    expect(n.subIn).toEqual({ name: "Shai Gilgeous-Alexander", for: "Josh Giddey" })
+    expect(n.missingProjection).toEqual([])
+  })
+
+  it("leaves RPC's number out (not a guess) when a counted player has no pre-tip snapshot, and ignores an unused bench", () => {
+    const withBench = { ...result, players: [...result.players, { name: "Bench Guy", bench: true, sub_for: null, not_needed: true, nba_player_id: "b" }] }
+    const partial = new Map(snaps); partial.delete("sen")
+    const n = scoreUserNight(withBench, { ast: 32 }, partial as any)
+    expect(n.probability).toBeNull()
+    expect(n.targets[0].projected).toBeNull()
+    expect(n.targets[0].actual).toBe(31)
+    expect(n.missingProjection).toEqual(["Alperen Şengün"])
+    expect(n.counted).not.toContain("Bench Guy")
   })
 })

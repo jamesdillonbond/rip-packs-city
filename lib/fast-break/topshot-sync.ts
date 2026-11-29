@@ -55,6 +55,25 @@ export const topShotSyncSchema = z.object({
     }))
     .max(12)
     .optional(),
+  // Finished nights as Top Shot shows them (2026-11-29): WON/LOST, rank, points, target totals and
+  // each player's line. Lets RPC score the lineup the collector actually played.
+  results: z
+    .array(z.object({
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      status: z.enum(["won", "lost"]),
+      rank: z.number().int().min(1).max(10_000_000).nullable(),
+      points: z.number().min(0).max(100_000).nullable(),
+      totals: z.record(z.string().max(60), z.number().min(0).max(100_000)),
+      players: z.array(z.object({
+        name: z.string().min(2).max(80),
+        bench: z.boolean(),
+        stats: z.record(z.string().max(10), z.number().min(0).max(1_000)),
+        sub_for: z.string().max(80).nullable(),
+        not_needed: z.boolean(),
+      })).max(8),
+    }))
+    .max(5)
+    .optional(),
 })
 
 export type TopShotSyncPayload = z.infer<typeof topShotSyncSchema>
@@ -261,6 +280,32 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
     let y = Number(et.year); if (mo - Number(et.month) > 6) y -= 1; else if (Number(et.month) - mo > 6) y += 1;
     return y + "-" + String(mo).padStart(2, "0") + "-" + String(Number(g[5])).padStart(2, "0");
   };
+  // A FINISHED night's view (2026-11-29, live): "Your Rank: 580th", "31pts", "LOST" + a tagline,
+  // the target totals ("Assists" / "31", or "3-Pointers Made" / "11" + "3-Pointers Attempted" /
+  // "35"), then each player as first / last name lines and either one number (single-stat night)
+  // or "3PM" / "1" / "3PA" / "7" pairs; "Came in for Josh Giddey" under a sub; "BENCH" before the
+  // bench player, whose line can read "Not needed".
+  const finishedResult = (T) => {
+    const st = T.match(/\n(WON|LOST)\n/); if (!st) return null;
+    const rk = T.match(/Your Rank: (\d+)(?:st|nd|rd|th)/); const pt = T.match(/\n(\d+(?:\.\d+)?)\s*pts\n/);
+    const L = T.slice(T.indexOf(st[0]) + st[0].length).split("\n").map((x) => x.trim()).filter(Boolean).slice(1);
+    const isNum = (x) => x != null && /^\d+(\.\d+)?$/.test(x); const isCode = (x) => x != null && /^[0-9]?[A-Z]{2,4}$/.test(x);
+    const totals = {}; const players = []; let i = 0; let bench = false;
+    while (i < L.length && /^(Points|Rebounds|Assists|Steals|Blocks|Turnovers|3-Pointers|Field Goals|Free Throws)/.test(L[i]) && isNum(L[i + 1])) { totals[L[i]] = Number(L[i + 1]); i += 2; }
+    while (i < L.length && players.length < 8) {
+      if (L[i] === "BENCH") { bench = true; i++; continue; }
+      if (isNum(L[i]) || isCode(L[i]) || /^(Came in for|Not needed)/.test(L[i])) break;
+      const name = L[i] + (L[i + 1] != null && !isNum(L[i + 1]) && !isCode(L[i + 1]) && !/^(Came in for|Not needed|BENCH)/.test(L[i + 1]) ? " " + L[++i] : ""); i++;
+      const pl = { name, bench, stats: {}, sub_for: null, not_needed: false };
+      if (isNum(L[i])) { pl.stats.value = Number(L[i]); i++; }
+      while (isCode(L[i]) && isNum(L[i + 1])) { pl.stats[L[i]] = Number(L[i + 1]); i += 2; }
+      const cf = (L[i] || "").match(/^Came in for (.+)$/); if (cf) { pl.sub_for = cf[1]; i++; }
+      if (L[i] === "Not needed") { pl.not_needed = true; i++; }
+      players.push(pl);
+    }
+    return { status: st[1].toLowerCase(), rank: rk ? Number(rk[1]) : null, points: pt ? Number(pt[1]) : null, totals, players };
+  };
+  const results = [];
   const nights = []; const byDate = new Map(); let runPrefix = null;
   for (const lab of [...new Set(chips().map(norm))]) {
     const g = lab.match(chipRe); const date = g && labelDate(g); if (!date || byDate.has(date)) continue;
@@ -275,6 +320,7 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
       if (!m || m[3] !== date) continue;
       await sleep(700); runPrefix = m[1]; night.objective = objective();
       if (night.objective) Object.assign(night, await requirement());
+      if (night.status === "won" || night.status === "lost") { const r = finishedResult(main().innerText); if (r && r.players.length) results.push({ date, ...r }); }
     }
   }
   if (!runPrefix) return JSON.stringify({ error: "no_contest_id" });
@@ -324,7 +370,8 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
     }
   }
   // No slot read = UNKNOWN, not "nothing saved": omit it so a stored lineup is not wiped.
-  const payload = JSON.stringify({ contest_id: runPrefix, today, nights, players, next_night, lineup: lineup.length ? lineup : undefined });
+  results.sort((a, b) => (a.date < b.date ? -1 : 1));
+  const payload = JSON.stringify({ contest_id: runPrefix, today, nights, players, next_night, lineup: lineup.length ? lineup : undefined, results: results.length ? results.slice(-3) : undefined });
   const mode = runPrefix.indexOf("-pro-") > 0 ? "pro" : "classic";
   location.href = RPC + "?mode=" + mode + "#topshot-sync=" + encodeURIComponent(payload);
   return payload;

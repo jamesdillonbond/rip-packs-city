@@ -59,6 +59,9 @@ interface TonightResponse {
   runRecordPartial?: boolean
   trackRecord?: { scored: number; cleared: number; avgPredicted: number | null; pending: number } | null
   trackRecordFailed?: boolean
+  /** The collector's own finished nights this run, beside RPC's pre-tip projection (2026-11-29). */
+  yourNights?: YourNight[]
+  yourNightsFailed?: boolean
   slateBest: {
     winProbability: number
     missing: Array<{ nbaPlayerId: string; fullName: string | null; teamAbbr: string | null; reason: "not_owned" | "no_uses_left" }>
@@ -66,6 +69,57 @@ interface TonightResponse {
 }
 
 /** A Pro night's LINEUP REQUIREMENTS line (2026-11-28). Nothing when the night has none or was not synced. */
+type YourNight = {
+  date: string
+  status: "won" | "lost"
+  rank: number | null
+  targets: Array<{ stat: string; label: string; target: number; actual: number | null; projected: number | null }>
+  probability: number | null
+  counted: string[]
+  subIn: { name: string; for: string } | null
+  missingProjection: string[]
+}
+
+function ordinal(n: number): string {
+  const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"
+  return `${n}${s}`
+}
+
+/**
+ * The lineup the collector actually played on each finished night, from Top Shot's own result,
+ * beside what RPC projected for the five who counted before tip-off (2026-11-29).
+ */
+function YourNights({ nights, failed }: { nights?: YourNight[]; failed?: boolean }) {
+  if (failed) return <div style={CARD}><div style={{ ...LABEL }}>Your finished nights couldn&apos;t be loaded right now.</div></div>
+  if (!nights || nights.length === 0) return null
+  return (
+    <div style={CARD}>
+      <h2 style={HEADING}>Your finished nights</h2>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {nights.map(n => (
+          <div key={n.date} style={{ borderTop: "1px solid var(--rpc-border)", paddingTop: 8 }}>
+            <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15, color: "var(--rpc-text-primary)" }}>
+              {weekday(n.date)} · {n.status === "won" ? "Won" : "Lost"}{n.rank != null ? ` · ${ordinal(n.rank)}` : ""}
+            </div>
+            <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-secondary)", lineHeight: 1.6 }}>
+              {n.targets.map(t => `${t.label} ${t.actual ?? "?"} / ${t.target}${t.projected != null ? ` (RPC projected ${t.projected})` : ""}`).join(" · ")}
+              {n.probability != null ? ` · RPC gave these five ${pct(n.probability)}` : ""}
+            </div>
+            {n.subIn && (
+              <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-muted)" }}>{n.subIn.name} came in for {n.subIn.for}.</div>
+            )}
+            {n.missingProjection.length > 0 && (
+              <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-muted)" }}>
+                No pre-tip projection saved for {n.missingProjection.join(", ")}, so RPC&apos;s number for this night is left out.
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function RequirementLine({ text, count, when }: { text?: string | null; count?: number | null; when: string }) {
   if (text) return <div style={{ ...LABEL, marginBottom: 12, color: "var(--rpc-text-primary)" }}>{when}&apos;s lineup rule (Top Shot): {text}</div>
   if ((count ?? 0) > 0) return <div style={{ ...LABEL, marginBottom: 12 }}>Top Shot lists {count} lineup rule{count === 1 ? "" : "s"} for this night that RPC couldn&apos;t read — open Details on Top Shot.</div>
@@ -382,6 +436,8 @@ export default function ThresholdLineupClient({ walletAddr, runId, gameDate, mod
           </ul>
         </div>
       )}
+
+      <YourNights nights={data.yourNights} failed={data.yourNightsFailed} />
 
       <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-muted)", lineHeight: 1.6 }}>
         {data.trackRecordFailed

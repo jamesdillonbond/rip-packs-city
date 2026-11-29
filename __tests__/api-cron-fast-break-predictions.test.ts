@@ -69,14 +69,32 @@ describe("GET /api/cron/fast-break-predictions", () => {
     state.tables.fast_break_nights = { single: { data: { objective: "Combine for 110 Points", targets: { pts: 110 } }, error: null } }
     const res = await GET(req())
     expect(res.status).toBe(200)
-    const up = state.writes.filter(w => w.op === "upsert")
+    const up = state.writes.filter(w => w.op === "upsert" && w.table === "fast_break_predictions")
     expect(up).toHaveLength(1)
     expect(up[0].row.game_date).toBe("2026-11-28")
     expect(up[0].row.players.filter((p: any) => !p.bench)).toHaveLength(5)
     // 2026-27 has no Captain, even though the run row's has_captain was seeded true.
     expect(up[0].row.players.filter((p: any) => p.captain)).toHaveLength(0)
     expect(up[0].row.predicted_p).toBeGreaterThan(0)
-    expect(state.runs[0]).toMatchObject({ p_pipeline: "fast-break-predictions", p_ok: true, p_rows_written: 1 })
+    // Plus each player's pre-tip projection (2026-11-29), for scoring the collector's own lineup.
+    const snaps = state.writes.filter(w => w.op === "upsert" && w.table === "fast_break_projection_snapshots")
+    expect(snaps).toHaveLength(1)
+    expect(snaps[0].row).toHaveLength(7)
+    expect(snaps[0].row[0]).toMatchObject({ game_date: "2026-11-28", game_id: "g1" })
+    expect(Object.keys(snaps[0].row[0].stats).length).toBeGreaterThan(0)
+    expect(state.runs[0]).toMatchObject({ p_pipeline: "fast-break-predictions", p_ok: true, p_rows_written: 8 })
+    expect(state.runs[0].p_extra.snapshots).toBe(7)
+  })
+
+  it("freezes a player's projection once his game has tipped: no snapshot for a started game", async () => {
+    vi.useFakeTimers({ now: new Date("2026-11-28T23:30:00Z"), toFake: ["Date"] })
+    const s = slate(7)
+    state.tables.fast_break_runs = { list: { data: [], error: null } }
+    state.tables.nba_games = { list: { data: [{ id: "g1", tipoff_at: "2026-11-28T22:00:00Z", status: "live" }], error: null } }
+    state.tables.nba_player_projections = { list: { data: s.proj, error: null } }
+    await GET(req())
+    expect(state.writes.filter(w => w.table === "fast_break_projection_snapshots")).toHaveLength(0)
+    expect(state.runs[0].p_extra.snapshots).toBe(0)
   })
 
   it("never writes once the first game has tipped off", async () => {

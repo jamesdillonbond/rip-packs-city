@@ -120,5 +120,17 @@ export async function POST(req: NextRequest) {
       requirementsFailed = true
     }
   }
-  return NextResponse.json({ ok: true, result: data, walletPinned: !!wallet, lineup, lineupFailed, requirementsFailed }, { headers: ROUTE_HEADERS })
+  // Finished nights' results (2026-11-29), their own write: a failure is reported, the sync stands.
+  let resultsFailed = false
+  let resultsWritten: number | null = null
+  if (parsed.data.results?.length) {
+    const { data: rd, error: rsErr } = await (supabase as any).rpc("fast_break_ingest_user_results", {
+      p: { contest_id: parsed.data.contest_id, user_id: user.id, results: parsed.data.results },
+    })
+    if (rsErr) {
+      console.error("[fast-break-topshot-sync] user results:", rsErr.message)
+      resultsFailed = true
+    } else resultsWritten = Number((rd as { nights?: number } | null)?.nights ?? 0)
+  }
+  return NextResponse.json({ ok: true, result: data, walletPinned: !!wallet, lineup, lineupFailed, requirementsFailed, resultsWritten, resultsFailed }, { headers: ROUTE_HEADERS })
 }

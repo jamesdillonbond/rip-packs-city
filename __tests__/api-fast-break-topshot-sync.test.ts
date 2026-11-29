@@ -217,5 +217,25 @@ describe("POST /api/fast-break/topshot-sync", () => {
     expect(bad.status).toBe(400)
     expect(calls.rpc).toEqual([])
   })
+
+  it("writes finished nights' results as their own call and reports a failure without failing the sync", async () => {
+    const results = [{ date: "2026-11-28", status: "lost", rank: 580, points: 31, totals: { Assists: 31 },
+      players: [{ name: "Shai Gilgeous-Alexander", bench: false, stats: { value: 8 }, sub_for: "Josh Giddey", not_needed: false }] }]
+    calls.rpc = []
+    let res = await POST(req({ ...PAYLOAD, results }))
+    let body = await res.json()
+    const call = calls.rpc.find(c => c.name === "fast_break_ingest_user_results")!
+    expect(call.args.p.results).toEqual(results)
+    expect(call.args.p.user_id).toBe("22222222-2222-4222-8222-222222222222")
+    expect(body.resultsFailed).toBe(false)
+    calls.rpc = []
+    rpcResultFn = () => (calls.rpc.at(-1)?.name === "fast_break_ingest_user_results" ? { data: null, error: { message: "boom" } } : rpcResult)
+    res = await POST(req({ ...PAYLOAD, results }))
+    body = await res.json()
+    expect(res.status).toBe(200)
+    expect(body.ok).toBe(true)
+    expect(body.resultsFailed).toBe(true)
+    rpcResultFn = null
+  })
 })
 
