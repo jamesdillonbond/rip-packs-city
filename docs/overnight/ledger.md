@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 6:40 PM PT — 🗄 APPLIED `20261129023652` — sold-pack open-tx reads hourly: drain finished, 429 backlog gone
+- **What:** pg_cron 945 `rpc-sold-pack-open-tx-reads` `6-56/10` → `6 * * * *` (command md5-asserted, unchanged), watchlist 40/120 → 150/360. Since the 20-a-tick mainnet27 cap (2:50 PM) every tick read 20 with 0 `http_429`; at 6:36 PM: 0 candidates left, 0 in flight, outcomes 5,189 pulls · 232 contents · 0 `http_429`.
+- **Revert:** `SELECT cron.alter_job(945, schedule := '6-56/10 * * * *');` + watchlist back to 40/120.
+
 ### 2026-11-28 · 6:36 PM PT — 🚀 SHIP — Fast Break: a ruled-out starter left in → the locked bench subs in and is counted
 - Trevor kept Giddey (OUT) because SGA was on the bench. `/tonight` now scores that lineup with the bench in his slot and picks it when it is at least as good as a swap; before, with every game tipped, it returned no lineup. Page: "Bench · subs in · For Josh Giddey (out)".
 - Revert: `git revert` the commit "Fast Break: ruled-out starter left in, bench subs in" (no DB change).
