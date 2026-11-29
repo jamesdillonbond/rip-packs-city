@@ -13,6 +13,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 7:40 PM PT — 🚀 code — Dashboard Saved Wallets: MFL / BALLERZ tiles per Flow wallet
+- components/item-collection/ItemWalletTiles.tsx on each saved Flow wallet card (not Solana / Aptos): reads /api/flow-items/holdings?summary=1 live (new summary mode drops the item list). Shows a tile only when a SUCCESSFUL read finds some — empty or failed reads render nothing, never 0. MFL shows Players + "Squad est." (sum of comparable averages; NOT FMV, NOT added to Portfolio FMV) and Clubs / Packs counts; BALLERZ shows a count, no price. Tests: component-ItemWalletTiles (3), api-flow-items-holdings (+1). Revert: find the commit by message "Dashboard Saved Wallets: MFL / BALLERZ tiles".
+
 ### 2026-11-28 · 7:26 PM PT — 🚀 SHIP + 🗄 DB — Fast Break Pro: show the night's lineup rule; honest "nothing left to pick" copy
 - Reader opens a Pro night's LINEUP REQUIREMENTS "Details" and sends the rule ("Only Moments with the Rookie Year badge can be fielded."); `fast_break_ingest_night_requirements` stores it on new `fast_break_nights.requirement` / `requirement_count` (migration `20261129030848`, applied, service_role only). Page shows "Tonight's lineup rule (Top Shot): …". The locked-lineup note no longer says "fills only your open slots" when every slot is set.
 - Revert: `git revert` the commit "Fast Break Pro: night lineup rule"; DB: `drop function public.fast_break_ingest_night_requirements(jsonb); alter table public.fast_break_nights drop column requirement, drop column requirement_count;`
