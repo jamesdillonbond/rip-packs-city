@@ -42,3 +42,7 @@ DROP MATERIALIZED VIEW IF EXISTS public.mv_panini_squeeze_retired_20261110;
 ```
 
 Ledger entry first (date · what · revert: none needed — nothing read it), then the migration file; mark this filing ✅ in INDEX.md and item 6 of `docs/handoff-2026-11-10-autonomous-afternoon-pass.md`.
+
+
+## ✅ Dispositioned — recorded 2026-11-29 (Cowork, index reconciliation; Trevor: "Keep going")
+- Applied by Cowork on 11-12 as `20261112150101` (`audit_20261111_drop_retired_panini_squeeze_mv`): `mv_panini_squeeze_retired_20261110` dropped. Ledger 11-12.

@@ -8,3 +8,7 @@
 - **Not a spell:** positive control io_wait 5 / active 6; `rpc_ops_snapshot()` and every probe returned instantly. This is a logic signal (zero rows written / zero ticks), not a duration read.
 
 **Disposition — 11-02 ~2:55 PM PT (Claude Code cloud): SELF-HEALED, nothing to ship.** `gha-schedule-watchdog` is back to `verdict: delivering`, ok=true on every tick from 11:38 AM PT onward (read 1:38 PM PT). GitHub's run list shows schedule-event runs delivered from 10:25 AM PT on (Scheduler liveness, Clock sweep, Pipeline Sentinel, RPC Data Pipeline, Site Availability Alarm, Dead Lane Backstop, …), no workflow disabled, no cron-syntax change. The gap was a GitHub-side schedule delay; `detect_stalled_pipelines()` never turned non-empty. The one RED scheduled run in that list was unrelated: Migration parity 10:24 AM PT (a fileless `trade_block` migration, committed by its session since) plus Migration auto-recover 10:16 AM PT, which aborted on a NULL-statements prod row — fixed in `abb7566e3`.
+
+
+## ✅ Dispositioned — recorded 2026-11-29 (Cowork, index reconciliation; Trevor: "Keep going")
+- Self-healed 11-02 (GitHub-side schedule delay; `gha-schedule-watchdog` back to delivering from 11:38 AM PT; `detect_stalled_pipelines()` never non-empty) — handoffs 11-03 and 11-05 overnight.

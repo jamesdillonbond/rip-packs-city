@@ -19,3 +19,7 @@
 Ledger: the 11-09 entries "signup-wave remediation roll-up", "thread close-out", "a 1-of-1 card is keyed as its own edition".
 
 **↳ Item 2 done — 2026-11-10 ~7:10 PM PT (Claude Code cloud):** #242 exit met (25/25 :53 runs 6:53 PM PT 11-09 → 6:53 PM PT 11-10 ok, 0 timeouts, max 23.0 s); register #242 flipped to ✅ RESOLVED, index regenerated (diff balanced, 8 → 7 partial).
+
+
+## ✅ Dispositioned — recorded 2026-11-29 (Cowork, index reconciliation; Trevor: "Keep going")
+- The 11-09 signup-wave thread was closed out the same evening (ledger archive, "thread close-out for the 11-09 signup-wave thread", ~9:55 PM PT 11-09); its lessons were promoted to the reference docs.

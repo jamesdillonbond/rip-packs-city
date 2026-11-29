@@ -18,3 +18,7 @@ Full sweep otherwise GREEN (2026-11-13 04:05Z):
 - Dashboards: 13/13 live artifacts' referenced relations + functions all resolve against the live DB.
 - Vercel: latest production READY (`c5e28b8f3`, = repo HEAD at sweep time); CANCELED builds are Trevor's superseded push train, no ERROR state.
 - Other recent `ok=false`: Atlas `403`/`404`/`400` info rows (by-design, lanes fresh); `candy-collections-census` RETIRE "refused" rows (the shipped completeness/cap guard working as designed — Overdrive Rewards 0-card walk, Absolute Batman 718-card vs 25% cap); isolated census lock-timeout / set timeout during the active Candy remediation. None new, all owned.
+
+
+## ✅ Dispositioned — recorded 2026-11-29 (Cowork, index reconciliation; Trevor: "Keep going")
+- Confirmed benign in `docs/handoff-2026-11-13-overnight-pass.md`: a single `egress_blocked` (5:58 PM PT 11-12), 1 in 7 days, no freshness impact. Nothing to do.

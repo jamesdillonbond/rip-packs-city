@@ -9,3 +9,7 @@
 **Suggested action (night pass / Trevor):** tune the arm so a momentary sawtooth peak is not a breach — either (a) raise `breach_at` modestly (e.g. 75-80, still far under the 1,933 pre-fix level and the 999 dead-job/stale-row sentinel), or (b) have the arm read a short rolling max/median of the precompute rather than the single latest pre-clear count. Do NOT widen so far that a genuine writer-outpaces-clearer regression (hundreds) is masked. First sample the precompute across several ticks to confirm the true steady-state peak before picking a number.
 
 **Source:** `rpc_ops_snapshot()` trust_health_breaches @ 2026-11-06T01:05:11Z; `v_rpc_trust_health` metric=topshot_sold_floor_asks_found direct read value=30 status=ok ~01:1xZ. Arm shipped 2026-11-04 (`20261104155301`; ledger 2026-11-04 "Top Shot sold-floor clear is LIVE").
+
+
+## ✅ Dispositioned — recorded 2026-11-29 (Cowork, index reconciliation; Trevor: "Keep going")
+- Dispositioned NO CHANGE 11-05 by Claude Code: not a false positive, a real seller-wave backlog (`docs/archive/handoffs/handoff-2026-11-06-overnight-pass.md`).

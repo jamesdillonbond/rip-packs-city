@@ -13,3 +13,7 @@
 **Suggested action (night pass):** reconcile the #114 name->URL map and the monitor's §1b roster to the 16 live sources — add the 5 above, or record why any are excluded from validation. Pure docs; no DB or code change.
 
 **Disposition — 11-02 ~2:25 PM PT (Claude Code cloud): RESOLVED in the register at 8:45 AM PT** (`docs(#114): roster reconciled — 13 live dashboards, 3 retired sources`, Cowork cloud). Independently confirmed from the live artifact listing: 13 published claude.ai artifacts (the 11 + Rookie Supply Ladder + Trade-In Value Finder, Candy Chain Two Onboarding among the 11); `rpc-insights-health`, `rpc-pipeline-reliability`, `rpc-security-drift` have no artifact and are the documented retired sources. The daytime-monitor prompt's §1b roster is Trevor's to edit (not a repo file).
+
+
+## ✅ Dispositioned — recorded 2026-11-29 (Cowork, index reconciliation; Trevor: "Keep going")
+- Resolved in the register (#114: 13 live dashboards, 3 retired source files); all SQL objects resolve live (`docs/archive/handoffs/handoff-2026-11-05-overnight-pass.md`).

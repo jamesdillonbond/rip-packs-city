@@ -88,3 +88,7 @@ Fixed in `bfe6467` (wait ends on a RESPONSE; an empty TOP answer still reads REC
 - **Separate finding:** every full run's walk order lists 5,250–6,521 grid-discovered pskus that are not yet in `panini_editions` ("+ 6345 new" on 11-03 6 PM, 5,261 on 11-04 6 AM). Known grew only +93 in a day, so at the present interleave they take months to get a first walk. Worth a look by whoever owns discovery scope (which products they belong to is in the run's enum record, not measured here).
 
 **DECIDED (Trevor, 11-04 ~10:40 AM PT): leave the full-run cadence as is** (6 full runs/day). Precondition: the backlog keeps clearing on its own. Re-check `old_older_7d` over 3 days (11-05 to 11-07); re-raise the cadence lever only if it is not falling.
+
+
+## ✅ Dispositioned — recorded 2026-11-29 (Cowork, index reconciliation; Trevor: "Keep going")
+- Superseded: Trevor decided 11-04 to keep 6 full runs/day (ledger archive 11-04); throughput diagnosed in `claude/panini-throughput-diagnosis-2026-11-02.md`; the freshness check was recalibrated 11-26 (capacity, not starvation) and FULL runs moved to every 8 h on 11-28 (`f316c2d97`). Current watch: inbox `2026-11-29` day-2 read.

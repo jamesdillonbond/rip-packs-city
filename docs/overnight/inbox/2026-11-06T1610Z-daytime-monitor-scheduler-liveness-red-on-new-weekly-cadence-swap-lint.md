@@ -56,3 +56,7 @@ So the one red check on `main` right now is this liveness detector, not a broken
 - `.github/workflows/cadence-swap-lint.yml` (`cron: "41 17 * * 1"`, added 11-02).
 - `actions/workflows/cadence-swap-lint.yml/runs`: total 2, 0 schedule-event.
 - Ledger: 2026-11-02 cadence-swap-lint ship (~L382); 2026-10-26 liveness daily-late fix (~L1146).
+
+
+## ✅ Dispositioned — recorded 2026-11-29 (Cowork, index reconciliation; Trevor: "Keep going")
+- Fixed 11-06 by Claude Code (ledger archive 11-06, "Scheduler-liveness no longer reds main on a new WEEKLY workflow"); confirmed in `docs/archive/handoffs/handoff-2026-11-07-overnight-pass.md`.

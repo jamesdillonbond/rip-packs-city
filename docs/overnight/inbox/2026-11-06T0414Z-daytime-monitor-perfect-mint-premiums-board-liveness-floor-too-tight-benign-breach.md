@@ -37,3 +37,7 @@ week-long slope + fresh TS sales), not a sudden drop.
 Low. Read-only observation; the public board is live and correct. The only defect is a miscalibrated liveness floor
 producing a benign trust BREACH that will keep tripping on normal churn until re-baselined (cf. the 2026-08-02
 `audit_20260802_recalibrate_materialized_board_liveness_budgets` precedent for this same board's max_ms arm).
+
+
+## ✅ Dispositioned — recorded 2026-11-29 (Cowork, index reconciliation; Trevor: "Keep going")
+- Fixed 11-05: the perfect-mint premiums board liveness floor re-baselined 44 → 10 (ledger archive 11-05; handoff 11-06 overnight).

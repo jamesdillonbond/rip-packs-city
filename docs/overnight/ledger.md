@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 8:38 AM PT — 📝 DOCS — inbox index reconciled for 11-01 → 11-14: 20 dispositioned filings marked
+- 20 of 54 filings dated 11-01 → 11-14 carried no marker on their `INDEX.md` line. 10 were resolved inside the file; the other 10 were dispositioned only in a handoff or the ledger (benign, applied, fixed, superseded or self-healed) — each now carries an appended close-out citing where. Nothing was open; no prod change.
+- **Revert:** revert this commit by message.
+
 ### 2026-11-29 · 8:26 AM PT — 🚀 SHIP — Fast Break: an ended run says so (no old run name over tonight's games)
 - The Nov 16–29 runs stay `is_active` until a sync reads the next run; from 11-30 `/api/fast-break/tonight` returns `dataStatus: "run_ended"` when tonight is past the run's end date, and the page says the run has ended and to sync the next one. Prediction lane already filtered by date.
 - Revert: `git revert` the commit "Fast Break: an ended run says so" (no DB change).
