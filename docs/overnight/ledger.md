@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 6:55 PM PT — 🚀 code — Concierge answers MFL / BALLERZ (get_item_collection) and refuses them on every edition tool
+- Before: the concierge listed only publishedCollections() (edition grain), so it would say RPC does not cover MFL; on an MFL page it was told MFL is the default scope while no tool could read it, and edition tools defaulted to the page collection (substitution / false-empty).
+- Now: new tool get_item_collection (lib/concierge/item-collection-tool.ts) — 30-day sales by type, MFL comparable Players as a RANGE only, a Flow wallet's holdings + MFL squad estimate; Ballerz / Clubs / Packs never priced; failed reads are 'unavailable'. Guard itemGrainRefusal runs first in executeTool: any tool outside a 7-tool collection-free set refuses an MFL / BALLERZ subject (named or page default; a new tool is refused by default). Prompt gains a registry-built item-grain paragraph (deploy-constant, inside the cache breakpoint; ship-guard allowlist updated). Tests: concierge-item-collection-tool (15). Revert: find the commit by message "Concierge answers MFL / BALLERZ".
+
 ### 2026-11-28 · 6:40 PM PT — 🗄 APPLIED `20261129023652` — sold-pack open-tx reads hourly: drain finished, 429 backlog gone
 - **What:** pg_cron 945 `rpc-sold-pack-open-tx-reads` `6-56/10` → `6 * * * *` (command md5-asserted, unchanged), watchlist 40/120 → 150/360. Since the 20-a-tick mainnet27 cap (2:50 PM) every tick read 20 with 0 `http_429`; at 6:36 PM: 0 candidates left, 0 in flight, outcomes 5,189 pulls · 232 contents · 0 `http_429`.
 - **Revert:** `SELECT cron.alter_job(945, schedule := '6-56/10 * * * *');` + watchlist back to 40/120.
