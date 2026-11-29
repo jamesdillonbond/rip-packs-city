@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 7:38 PM PT — 🗄 DATA — Pro 11-28 night's lineup rule written by hand (Chrome stopped answering mid-sync)
+- `fast_break_ingest_night_requirements` called once for the active Pro run, 2026-11-28: count 1, "Only Moments with the Rookie Year badge can be fielded." (read off the live Top Shot page at 7:10 PM PT). A repeat call updated 0 rows (idempotent). The next scheduled sync (11-29 11:23 AM PT) reads every night itself.
+- Revert: `update public.fast_break_nights set requirement = null, requirement_count = null where game_date = '2026-11-28' and run_id = (select id from public.fast_break_runs where is_active and mode = 'pro');`
+
 ### 2026-11-28 · 7:40 PM PT — 🚀 code — Dashboard Saved Wallets: MFL / BALLERZ tiles per Flow wallet
 - components/item-collection/ItemWalletTiles.tsx on each saved Flow wallet card (not Solana / Aptos): reads /api/flow-items/holdings?summary=1 live (new summary mode drops the item list). Shows a tile only when a SUCCESSFUL read finds some — empty or failed reads render nothing, never 0. MFL shows Players + "Squad est." (sum of comparable averages; NOT FMV, NOT added to Portfolio FMV) and Clubs / Packs counts; BALLERZ shows a count, no price. Tests: component-ItemWalletTiles (3), api-flow-items-holdings (+1). Revert: find the commit by message "Dashboard Saved Wallets: MFL / BALLERZ tiles".
 
