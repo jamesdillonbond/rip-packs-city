@@ -68,4 +68,14 @@ describe("GET /api/flow-items/holdings", () => {
     expect(body.priced).toBeNull()
     expect(body.ladder_error).toBeTruthy()
   })
+
+  it("?summary=1 returns counts and the priced total without the item list (dashboard tiles)", async () => {
+    readHoldings.mockResolvedValue({ wallet: W, counts: { player: 1, club: 2 }, capped: false, unread: 0, items: [player("1", 81, ["CB"])] })
+    readCompLadder.mockResolvedValue({ ok: true, value: [{ overall: 81, position_group: "DEF", sales: 4, median_usd: 29, p25_usd: 25, p75_usd: 35, last_sale_at: "2026-11-28", mean_usd: 31, p10_usd: 20, p90_usd: 40 }] })
+    const body = await (await GET(makeReq({ url: `${url}?collection=mfl&wallet=${W}&summary=1`, method: "GET" }))).json()
+    expect(body.items).toBeUndefined()
+    expect(body.values).toBeUndefined()
+    expect(body.counts).toEqual({ player: 1, club: 2 })
+    expect(body.priced).toEqual({ value_usd: 31, priced: 1, players: 1 })
+  })
 })

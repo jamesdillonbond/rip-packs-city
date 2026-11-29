@@ -61,6 +61,15 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  // ?summary=1 (dashboard tiles, 2026-11-28): counts and the priced total only — a big wallet's
+  // item list is ~1 MB the dashboard never renders.
+  if (req.nextUrl.searchParams.get("summary") === "1") {
+    return NextResponse.json(
+      { wallet: holdings.wallet, counts: holdings.counts, capped: holdings.capped, unread: holdings.unread, priced, ladder_error: ladderError },
+      { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },
+    )
+  }
+
   return NextResponse.json(
     { ...holdings, priced, ladder_error: ladderError, values },
     { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },

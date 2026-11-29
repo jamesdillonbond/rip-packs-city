@@ -19,6 +19,7 @@ import { walletTotalUsd, walletTotalCaption, type CollectionPacks, type HeldPack
 import { getEntityLabels } from "@/lib/entity-labels";
 import { paniniCaption, sumPaniniIdentities } from "@/lib/dashboard/panini-total";
 import LeagueSplitLine from "@/components/dashboard/LeagueSplitLine";
+import ItemWalletTiles from "@/components/item-collection/ItemWalletTiles";
 import { publishedCollections, getPublishedCollection } from "@/lib/collections";
 import { detectAddressChain, isCadenceAddress, isSolanaAddress, normalizeAddress, truncateAddressForDisplay } from "@/lib/address";
 import { isAptosAccountAddress } from "@/lib/ufc-aptos";
@@ -2732,6 +2733,9 @@ function WalletGroupCard({
             </Link>
           );
         })}
+        {/* 2026-11-28: MFL / BALLERZ (one-of-a-kind, not in the wallet cache) read live per Flow wallet;
+            a tile appears only when the wallet holds some. Their squad estimate is NOT Portfolio FMV. */}
+        {detectAddressChain(group.addr) !== "solana" && !isAptosAccountAddress(group.addr) ? <ItemWalletTiles wallet={group.addr} /> : null}
         {extraTiles}
       </div>
     </div>
