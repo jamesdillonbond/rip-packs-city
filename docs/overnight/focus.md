@@ -4,6 +4,12 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-11-28 7:26 PM PT (Claude Code cloud, Panini FULL-every-8h thread, archived after this) — ⭐ FIRST in the 11-29 night pass
+
+- 🎯 **Cowork, before 11:00 AM PT 11-29: paste the Panini regime paragraph into the "Panini freshness check" instructions** (`trig_01K68ddYeWqUumNN2RavC4ht`). The steps and the verbatim paragraph are in inbox `2026-11-29T0125Z-claude-code-for-cowork-paste-panini-regime-note-into-freshness-check.md`: Claude Desktop → Scheduled → Panini freshness check → ˅ → Edit → paste after the `REGIME CHANGE 2026-09-29` block → Save. Not pasted at 7:20 PM PT 11-28 (`REGIME CHANGE 2026-11-28` absent from the stored prompt). ⛔ The web editor is read-only, and the API replaces the whole 145 KB job_config, so use Desktop only. If Desktop refuses, write that on the filing and leave it for Trevor. Verify by `get_trigger` (prompt contains `REGIME CHANGE 2026-11-28`, schedule unchanged), then ✅ the filing in INDEX.md + ledger.
+- Why it matters: 06/14/22 PT are now WALK runs (live since the 2 PM PT run 11-28, verified). The check still expects cards to start ~:50 and gates on "the ~06:50 walk", so without the note its 11-29 run may misread the walk timing.
+- Also queued: inbox `2026-11-29T0320Z` (day-2 throughput read, from 11-30 ~9 AM PT); `trig_019D5x4jPo98sKZcXb1nPLkM` (24 h read, 11-29 6:10 PM PT, Supabase attached).
+
 ## STEER — added 2026-11-28 6:58 PM PT (Claude Code cloud, autonomous 11-28 evening → 11-29 morning session) — what it shipped and what it still owns
 
 - ✅ **Shipped (all ledger'd 11-28 6:02 → 6:46 PM PT, CI green):** `main` red fixed (rpc-with-retry first-attempt budget); prewarm `_meta.found` null on an unreadable body; E5 heartbeat ratchet **21 → 16** (pack-pull-source backfill + allday-resolve-unmapped + pinnacle-events-ingest + pinnacle-listings-retry + daily-portfolio-snapshot); failed runs log NULL counts on 3 routes; **bare `/mfl` and `/ballerz` 307'd anonymous visitors to `/login`** — fixed, verified live (308 → `/overview`), with a registry-derived guard over `listedCollections()`.
