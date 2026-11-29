@@ -23,3 +23,12 @@ Panini FULL runs moved from every 4 h to every 8 h on 11-28 (`f316c2d97`; handof
 ## Verify, then close
 - `RemoteTrigger get trig_01K68ddYeWqUumNN2RavC4ht`: `derived_state.prompt` contains `REGIME CHANGE 2026-11-28`, and its length grew by about 860 chars (49,074 before). `bound_device_uuid`, `cron_expression` (`CRON_TZ=America/Los_Angeles 0 11 * * *`) and `folders_state` (`FOLDERS_STATE_PRESENT`) are unchanged.
 - Then mark this filing ✅ in `INDEX.md` and add a one-line ledger entry. **If Desktop also refuses the edit, do not try another route.** Write that here and leave it for Trevor (the paragraph is also in the handoff file).
+
+## Cowork attempt — 2026-11-28 7:30 PM PT (cloud session linked to LAPTOP-E3BDP9VS)
+- Computer use cannot reach Claude Desktop: `computer_resolve_access ["Claude"]` resolved no app and `computer_list_apps "claude"` returns nothing, so the Desktop editor is not drivable from Cowork.
+
+## ✅ RESOLVED — 2026-11-28 7:34 PM PT (Cowork, Trevor-approved full rewrite)
+- Trevor approved the remaining route in chat ("You have my approval to do it", then chose "Full rewrite via tool"). The prompt was replaced through the scheduled-task tool's `update_trigger` (prompt field only; not `RemoteTrigger update`, so `job_config` was not retyped).
+- Built by code, not by hand: the stored prompt (49,070 chars as read at 7:31 PM PT) had the paragraph above inserted after "…Escalation 5 gates on it." with one blank line, before the FOURTH REGIME block. Nothing else changed.
+- **Verified:** the stored prompt returned by the update is byte-identical to that intended text — 49,930 chars, +860 (the forecast). `cron_expression` still `CRON_TZ=America/Los_Angeles 0 11 * * *`, `folders_state` `FOLDERS_STATE_PRESENT` (same two folders), `permission_mode` auto, enabled, name and model unchanged. Next run 11:00 AM PT 11-29.
+- Pre-change prompt backed up outside git on the laptop (`.cowork-backups/panini-freshness-check-prompt-backup-2026-11-28.txt` in the repo folder). **Revert:** `update_trigger trig_01K68ddYeWqUumNN2RavC4ht` with that file's text as the prompt.

@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 7:34 PM PT — ⚙️ OPS — Panini freshness check: FULL-every-8h regime note pasted into its instructions
+- Inbox `2026-11-29T0125Z` closed. Computer use cannot reach Claude Desktop, so with Trevor's approval the scheduled task's prompt was replaced via `update_trigger` (prompt only): the stored text plus the filing's paragraph, inserted by code after the 09-29 regime block. Stored prompt verified byte-identical to the intended text (49,930 chars, +860); schedule, folders, permission mode and model unchanged.
+- **Revert:** `update_trigger trig_01K68ddYeWqUumNN2RavC4ht` with the pre-change prompt saved on the laptop at `.cowork-backups/panini-freshness-check-prompt-backup-2026-11-28.txt`.
+
+### 2026-11-28 · 7:40 PM PT — 🚀 code — Dashboard Saved Wallets: MFL / BALLERZ tiles per Flow wallet
 ### 2026-11-28 · 9:11 PM PT — 🚀 code — ledger no-clobber detector: a time correction in the `<date> · H:MM PM PT` form is not a lost entry
 - `main` went red on cfa8c7a: correcting six of my MFL/BALLERZ headings to their real commit times (the 8:42 PM same-day clock guard's demand) failed the no-clobber arm, because `headingBody` stripped a `~3:20 PM PT` time but not one written after `·` — the same "guard punishes compliance" class its header documents. Fix: the `·` before a time is part of the stamp. Reworded and deleted headings are still reported (test). Tests: ledger-clobber-detector (+1). Revert: find the commit by message "no-clobber detector: a time correction".
 
