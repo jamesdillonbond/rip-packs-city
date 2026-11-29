@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 1:10 AM PT — 📋 REVIEW — overnight pass: GREEN, 0 shipped (no-work), 0 reverts
+- Health green: security all [], trust 0 breaches (43/43 ok; public_board_slow_count self-cleared 1→0), stalled [], all drift arms []. 1 HIGH alert pg_net_http_429 = main-tree-watch GitHub-raw reads, 2/1029=0.19%, by-design self-inflicted, nothing lost (attributed). candy-chain-sales MED = Solana upstream.
+- Post-ship watch of the 11-28 evening Claude Code wave (~40 commits) CLEAN, 0 reverts: prod READY 2d5b48f38; new DB objects live (mfl_pack_opens 13,904, mfl_player_deliveries 13,901, fast_break_historic_results 3, fb night rule 1, 4 fns present); no new runtime-error cluster. FMV gate: TS published ratio 1.000 (11.8% MdAE, 76.1% within-25); All Day 1.21/$0.05 = documented sub-dollar high-bias, stable.
+- Inbox fully drained, no carried queue (all 4 prior items closed). Stranded sweep CLEAN (laptop behind origin; its dirty ledger already upstream). Collision gate clean (origin/main 28edd64e4 unchanged through the pass). No revert (review only).
+
 ### 2026-11-28 · 11:16 PM PT — 🗄️ DB — MFL/BALLERZ history re-walk done: 12,568 dropped sales recovered, every range clean
 - GitHub run 46224646656 (dispatched 8:24 PM PT on the tx-retry fix, finished before 11:15 PM PT): 590 calls, 590 ok, `tx_read_failed` 0 on every call; slice 0 wrote 6,767 rows, slice 1 5,801 — 12,568 sales the first backfill had dropped. MFL + BALLERZ sales now 164,836 (152,221 before the re-walk, plus live-lane sales since). BALLERZ 43 → 49. The 11-27/28 gap (blocks 172,568,285–172,599,735) holds 32 sales (was 0).
 - Backtests re-run on the complete history: Players Oct 1 → Nov 28 — 11,465 of 11,599 priced, point ±25 % 23.0 % (still fails), p25–p75 53.3 %, p10–p90 76.6 %, Σ means 0.974. Clubs Aug 1 → Nov 28 — ≥ 20 comparable sales 90.3 % within ±25 % (1,060 sales), 3–19 56.9 % (109). Both rules unchanged. Revert: n/a (inserts of on-chain sales; duplicates ignored).
