@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 7:26 PM PT — 📝 DOCS — focus.md steer: Cowork pastes the Panini regime note before the 11-29 11 AM freshness check
+
+Points the 11-29 night pass at inbox `2026-11-29T0125Z` first (Desktop editor only). **Revert:** revert this commit by message.
+
 ### 2026-11-28 · 7:24 PM PT — 📝 DOCS — Panini 8-hourly FULL: follow-ups moved out of the archived thread
 
 Inbox `2026-11-29T0320Z-claude-code-panini-full-every-8h-day-2-read-11-30.md` (+ INDEX) carries the 11-30 day-2 read. The thread-bound reminder `trig_01QQCiiK38FjvP1AphX7fKMg` was deleted, as was a connector-less fresh-session copy (`trig_01NWzcGnFRpUQPda2FvTbeR5`). Still scheduled: `trig_019D5x4jPo98sKZcXb1nPLkM` (11-29 6:10 PM PT, Supabase). Handoff gets an "Open items" section. **Revert:** revert this commit by message.
