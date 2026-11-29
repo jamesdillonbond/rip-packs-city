@@ -508,8 +508,8 @@ export const COLLECTIONS: Collection[] = [
   {
     // 2026-11-28 (Trevor: "go live with both collections"). ITEM grain: an MFL Player, Club or Pack
     // is one NFT, priced by comparable Players (rating × position), not edition FMV. Data: the
-    // flow-items-indexer lane. Unpublished until the go-live checklist in
-    // docs/strategy/collections/mfl.md reads met.
+    // flow-items-indexer lane. Published BETA 2026-11-28 once the go-live checklist in
+    // docs/strategy/collections/mfl.md read met.
     id: "mfl",
     label: "MFL",
     shortLabel: "MFL",
@@ -522,7 +522,8 @@ export const COLLECTIONS: Collection[] = [
     icon: "\u{1F3DF}\u{FE0F}",
     pages: ["overview", "market", "collection"],
     grain: "item",
-    published: false,
+    published: true,
+    badge: "BETA",
     contractAddress: "0x8ebcbfd516b1da27",
     contractName: "MFLPlayer",
     cadenceCollectionPath: "/public/MFLPlayerCollection",
@@ -530,9 +531,10 @@ export const COLLECTIONS: Collection[] = [
     pitch: "Sales, comparable-player prices and wallet views for MFL (Metaverse Football League) Players, Clubs and Packs on Flow.",
   },
   {
-    // 2026-11-28. ITEM grain: 10,024 one-of-a-kind Ballerz (Gaia sets 1-3). Community-run since
-    // 2024; no on-chain sale since at least 2025-12-29, so no price is published — catalog,
-    // traits and wallet views only, and an honest "no recent sales" where a price would be.
+    // 2026-11-28. ITEM grain: 9,902 minted one-of-a-kind Ballerz (Gaia sets 1-3; 10,024 templates,
+    // 122 never minted). Community-run since 2024; the backfill found a burst of Offers sales in
+    // March-April 2026 and none since, so no price is published — catalog, traits, sales and
+    // wallet views, and an honest "not priced" where a price would be.
     id: "ballerz",
     label: "BALLERZ",
     shortLabel: "Ballerz",
@@ -545,12 +547,13 @@ export const COLLECTIONS: Collection[] = [
     icon: "\u{1F3C0}",
     pages: ["overview", "market", "collection"],
     grain: "item",
-    published: false,
+    published: true,
+    badge: "BETA",
     contractAddress: "0x8b148183c28ff88f",
     contractName: "Gaia",
     cadenceCollectionPath: "/public/GaiaCollection001",
     supabaseCollectionId: "8ea6e910-7755-4130-8372-59693ee9b187",
-    pitch: "The full BALLERZ catalog — 10,024 Ballerz with team, traits and ratings — plus wallet views and sales on Flow.",
+    pitch: "The full BALLERZ catalog — 9,902 Ballerz with team, traits and ratings — plus wallet views and sales on Flow.",
   },
   {
     id: "rwa",

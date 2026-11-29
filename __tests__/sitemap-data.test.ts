@@ -275,7 +275,8 @@ describe("segment 0 — static + insights + overviews + series + profiles", () =
     // 109 → 110 on 2026-11-26: /leagues (the coverage map).
     // 110 → 111 on 2026-11-27: /help/new-to-collecting (the beginner's guide).
     // 111 → 112 the same afternoon: /insights/whales (Whale Watch).
-    expect(s).toHaveLength(112)
+    // 112 → 118 2026-11-28: MFL + BALLERZ published (overview, market, collection each).
+    expect(s).toHaveLength(118)
     expect(s.find((x) => x.url === `${BASE}/insights/whales`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/candy-squeeze`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/candy-serial-premiums`)).toBeTruthy()
