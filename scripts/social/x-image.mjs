@@ -746,6 +746,7 @@ const AD_BADGE_ICON = {
   "Dynamic Moment": "dynamic-moment",
   "Crafted Reward": "crafted-reward",
 }
+const AD_BADGE_ICON_CI = Object.fromEntries(Object.entries(AD_BADGE_ICON).map(([k, v]) => [k.toLowerCase(), v]))
 const AD_SERIAL_ART = { first: "first-serial", perfect: "perfect-serial", jersey: "player-number" }
 // The exact Top Shot v2 special-serial glyphs (components/SpecialSerialGlyph.tsx), currentColor.
 const SERIAL_GLYPH = {
@@ -800,7 +801,9 @@ async function bigSaleItem(warnings) {
       if (!Array.isArray(titles)) warnings.push(`badges unknown for ${r.external_id} — none drawn`)
       else for (const t of titles) {
         if (SILENT_BADGES.has(t)) continue
-        const slug = AD_BADGE_ICON[t]
+        // The API spells it "ALL DAY Debut"; the map says "All Day Debut" — match case-blind (11-29:
+        // the Bucs What a Drive big sale shipped without its Debut badge for this).
+        const slug = AD_BADGE_ICON[t] ?? AD_BADGE_ICON_CI[String(t).toLowerCase()]
         const icon = slug ? await imageData(`${SITE}/api/badge-image?name=${slug}&src=allday&v=2`) : null
         if (icon) icons.push(icon)
         else warnings.push(`badge "${t}" has no All Day icon — left off the image`)
