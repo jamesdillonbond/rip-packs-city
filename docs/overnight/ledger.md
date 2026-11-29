@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 11:49 AM PT — 🚀 code — Fast Break sync keeps every player on two-stat finished nights
+- The Top Shot reader read a finished night 0.7 s after opening it, while each stat still showed "—" (~1 s, measured live); on two-stat nights the parser stopped at the first "FGM / —" and saved ONE player with no stats (4 of 6 nights on the 11:24 AM sync: Classic 11-25, 11-27; Pro 11-25, 11-28). Now it waits up to 6 s for the box scores, and a leftover "—" is skipped as unknown instead of ending the lineup. Test plants the live placeholder sequence (fails on the old reader). The next scheduled sync rewrites those nights.
+- Revert: revert the commit "Fast Break reader: wait for finished-night box scores" by message (client-side reader + test only; no DB change).
+
 ### 2026-11-29 · 11:44 AM PT — 🚀 SHIP — PULLED "What MFL Packs returned" from the MFL overview (opening values 2–4× too low)
 - Fresh pack pulls sell for a median 2.0–3.7× other Players at the same rating + position (30 days, 1,032 fresh sales), and sealed packs resell for 3–4× what openings returned — so the section's values understated returns and implied packs return less than they cost. New `PACK_RETURNS_PUBLISHED = false` in lib/flow-items/read.ts; overview no longer reads the table (test pins absence + no read). Table/refresh unchanged. Detail: docs/strategy/collections/mfl.md.
 - Revert: revert this commit by message (or set PACK_RETURNS_PUBLISHED = true — only after re-basing values).
