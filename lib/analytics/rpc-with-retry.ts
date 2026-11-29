@@ -395,7 +395,11 @@ async function retryLoop<T>(
   for (let i = 0; i < attempts; i++) {
     // Each attempt may use whatever is LEFT of the shared budget, so the whole
     // call still settles within `budget` no matter how the attempts fall.
-    const remaining = deadline - Date.now()
+    // ⚠ The FIRST attempt gets the whole budget, not `deadline - now`: nothing
+    // has run yet, and re-reading the clock can already be 1 ms short, so the
+    // RPC_TIMEOUT message named a bound of 19 ms for a 20 ms budget (a CI red
+    // on `main`, 2026-11-28 — rpc-with-retry-message-guarantee.test.ts).
+    const remaining = i === 0 ? budget : deadline - Date.now()
     if (remaining <= 0) {
       lastErr = lastErr ?? timeoutError(budget, label)
       break
