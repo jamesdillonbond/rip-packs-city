@@ -23,7 +23,7 @@
 
 - `2026-11-28T2211Z-rpc-daytime-monitor-panini-sale-feed-status-refresh-statement-timeout.md`: job 714's `refresh_panini_sale_feed_status()` is the same full-table pattern (~790k buffers) on the same table. Today's fix there was the run count. These two jobs plus `VACUUM (ANALYZE) panini_card_serials` (1 call, 1,001,765 blocks read in the same window) together read this one table in full more than a dozen times a day (leg 4×, job 714 8×, plus vacuums), several million blocks a day.
 
-## Addendum — 2026-11-28 ~7:05 PM PT (Claude Code cloud, autonomous pass): lever 1 is NOT free
+## Addendum — 2026-11-28 ~6:06 PM PT (Claude Code cloud, autonomous pass): lever 1 is NOT free
 
 Checked before acting. The trust view reads these two metrics from `rpc_trust_health_precompute`, and two rules bound how stale that table may be:
 - `trust_precompute_max_age_hours` = the OLDEST precompute row's age, `breach_at 13` (its catches text: "do NOT raise it to 24 or above").
