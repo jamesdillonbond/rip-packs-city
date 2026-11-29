@@ -90,5 +90,17 @@ export async function POST(req: NextRequest) {
       lineupFailed = true
     } else lineup = { players: Number((ln as { players?: number } | null)?.players ?? 0) }
   }
-  return NextResponse.json({ ok: true, result: data, walletPinned: !!wallet, lineup, lineupFailed }, { headers: ROUTE_HEADERS })
+  // Pro nights' LINEUP REQUIREMENTS (2026-11-28), its own write: a failure is reported, the sync stands.
+  let requirementsFailed = false
+  const reqNights = parsed.data.nights.filter(n => n.requirement_count !== undefined)
+  if (reqNights.length) {
+    const { error: rqErr } = await (supabase as any).rpc("fast_break_ingest_night_requirements", {
+      p: { contest_id: parsed.data.contest_id, nights: reqNights.map(n => ({ date: n.date, requirement_count: n.requirement_count, requirement: n.requirement ?? null })) },
+    })
+    if (rqErr) {
+      console.error("[fast-break-topshot-sync] night requirements:", rqErr.message)
+      requirementsFailed = true
+    }
+  }
+  return NextResponse.json({ ok: true, result: data, walletPinned: !!wallet, lineup, lineupFailed, requirementsFailed }, { headers: ROUTE_HEADERS })
 }

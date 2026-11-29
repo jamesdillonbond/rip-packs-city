@@ -105,6 +105,24 @@ describe("ThresholdLineupClient", () => {
     expect(screen.getByText(/2 of tonight's games have started — 4 of your players in them are left out/)).toBeTruthy()
   })
 
+  it("shows a Pro night's lineup rule, and names an unreadable one instead of hiding it", () => {
+    warm = { data: { ...okData, requirement: "Only Moments with the Rookie Year badge can be fielded.", requirementCount: 1 }, loading: false, error: null }
+    const { unmount } = render(<ThresholdLineupClient {...props} />)
+    expect(screen.getByText(/Tonight's lineup rule \(Top Shot\): Only Moments with the Rookie Year badge can be fielded\./)).toBeTruthy()
+    unmount()
+    warm = { data: { ...okData, requirement: null, requirementCount: 2 }, loading: false, error: null }
+    render(<ThresholdLineupClient {...props} />)
+    expect(screen.getByText(/Top Shot lists 2 lineup rules for this night that RPC couldn't read/)).toBeTruthy()
+  })
+
+  it("does not claim open slots are being filled when every slot is locked", () => {
+    const all = okData.lineup.players.map((p: any) => ({ ...p, locked: true }))
+    warm = { data: { ...okData, startedGames: 5, startedLeftOut: 9, lockedInLineup: 5, lineup: { ...okData.lineup, players: all } }, loading: false, error: null }
+    render(<ThresholdLineupClient {...props} />)
+    expect(screen.queryByText(/fills only your open slots/)).toBeNull()
+    expect(screen.getByText(/every slot is set, so there is nothing left to pick/)).toBeTruthy()
+  })
+
   it("says locked players are kept and tags them", () => {
     const locked = { ...okData.lineup.players[0], locked: true }
     warm = { data: { ...okData, startedGames: 2, startedLeftOut: 4, lockedInLineup: 2, lineup: { ...okData.lineup, players: [locked, ...okData.lineup.players.slice(1)] } }, loading: false, error: null }
@@ -120,6 +138,8 @@ describe("ThresholdLineupClient", () => {
     expect(screen.getByText(/Josh Giddey is out, so .* subs in from your bench and is counted in his slot/)).toBeTruthy()
     expect(screen.getByText("Bench · subs in")).toBeTruthy()
     expect(screen.getByText(/For Josh Giddey \(out\)/)).toBeTruthy()
+    // okData's other four are not locked here, so open slots remain.
+    expect(screen.getByText(/RPC fills only your open slots/)).toBeTruthy()
   })
 
   it("names a failed saved-lineup read rather than implying nothing is locked", () => {

@@ -28,6 +28,9 @@ interface TonightResponse {
   gameDate: string
   dataStatus: "ok" | "no_games" | "slate_unavailable" | "projections_unavailable" | "targets_unknown" | "pro_eligibility_unknown"
   objective: string | null
+  /** Pro LINEUP REQUIREMENTS from Top Shot; requirementCount null = not synced, >0 with no text = unreadable. */
+  requirement?: string | null
+  requirementCount?: number | null
   targets: Partial<Record<StatKey, number>>
   lineupSize: number
   hasCaptain: boolean
@@ -45,7 +48,8 @@ interface TonightResponse {
   benchSub?: { out: string; sub: string } | null
   lineup: TonightLineup | null
   lookahead?: {
-    date: string; objective: string | null; tonightProbability: number; tomorrowProbability: number
+    date: string; objective: string | null; requirement?: string | null; requirementCount?: number | null
+    tonightProbability: number; tomorrowProbability: number
     expectedNights: number; greedyExpectedNights: number
     held: Array<{ nbaPlayerId: string; fullName: string }>
   } | null
@@ -59,6 +63,13 @@ interface TonightResponse {
     winProbability: number
     missing: Array<{ nbaPlayerId: string; fullName: string | null; teamAbbr: string | null; reason: "not_owned" | "no_uses_left" }>
   } | null
+}
+
+/** A Pro night's LINEUP REQUIREMENTS line (2026-11-28). Nothing when the night has none or was not synced. */
+function RequirementLine({ text, count, when }: { text?: string | null; count?: number | null; when: string }) {
+  if (text) return <div style={{ ...LABEL, marginBottom: 12, color: "var(--rpc-text-primary)" }}>{when}&apos;s lineup rule (Top Shot): {text}</div>
+  if ((count ?? 0) > 0) return <div style={{ ...LABEL, marginBottom: 12 }}>Top Shot lists {count} lineup rule{count === 1 ? "" : "s"} for this night that RPC couldn&apos;t read — open Details on Top Shot.</div>
+  return null
 }
 
 interface Props {
@@ -257,6 +268,7 @@ export default function ThresholdLineupClient({ walletAddr, runId, gameDate, mod
         <div style={{ fontFamily: "var(--font-display)", fontWeight: 900, fontSize: 22, color: "var(--rpc-text-primary)", margin: "6px 0 14px", letterSpacing: "0.02em" }}>
           {data.objective ?? "Targets not recorded yet"}
         </div>
+        <RequirementLine text={data.requirement} count={data.requirementCount} when="Tonight" />
         {data.runRecordFailed ? (
           <div style={{ ...LABEL, marginBottom: 12 }}>Your run record couldn&apos;t be loaded.</div>
         ) : data.runRecordPartial ? (
@@ -292,7 +304,8 @@ export default function ThresholdLineupClient({ walletAddr, runId, gameDate, mod
               <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-muted)", marginTop: -8, marginBottom: 12 }}>
                 {data.startedGames} of tonight&apos;s games have started — {data.startedLeftOut} of your players in them are left out, because Top Shot won&apos;t let you add them now.
                 {(data.lockedInLineup ?? 0) > 0
-                  ? ` The ${data.lockedInLineup} already locked in your Top Shot lineup are kept and counted, and RPC fills only your open slots.`
+                  ? ` The ${data.lockedInLineup} already locked in your Top Shot lineup are kept and counted${
+                      lineup.players.some(p => !p.locked) ? ", and RPC fills only your open slots." : " — every slot is set, so there is nothing left to pick."}`
                   : data.savedLineupFailed
                     ? " RPC couldn't read your saved Top Shot lineup, so anyone already locked in it isn't counted here."
                     : " Sync from Top Shot to have RPC keep the players already locked in your lineup."}
@@ -336,6 +349,7 @@ export default function ThresholdLineupClient({ walletAddr, runId, gameDate, mod
       {data.dataStatus === "ok" && data.lookahead && (
         <div style={{ ...CARD, padding: 16 }}>
           <div style={LABEL}>Next night · {weekday(data.lookahead.date)}{data.lookahead.objective ? ` · ${data.lookahead.objective}` : ""}</div>
+          <RequirementLine text={data.lookahead.requirement} count={data.lookahead.requirementCount} when="That night" />
           <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-secondary)", lineHeight: 1.6, marginTop: 6 }}>
             {data.lookahead.held.length > 0 ? (
               <>

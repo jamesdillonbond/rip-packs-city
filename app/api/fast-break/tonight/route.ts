@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
 
     const { data: night, error: nightErr } = await supabase
       .from("fast_break_nights")
-      .select("objective, targets")
+      .select("objective, targets, requirement, requirement_count")
       .eq("run_id", runId)
       .eq("game_date", gameDate)
       .maybeSingle()
@@ -322,7 +322,8 @@ export async function POST(req: NextRequest) {
     // (the sync reads the next night's cards too); without it there is no look-ahead. A failed
     // read here drops the look-ahead (tonight's lineup stands), never the route.
     let lookahead: {
-      date: string; objective: string | null; tonightProbability: number; tomorrowProbability: number
+      date: string; objective: string | null; requirement?: string | null; requirementCount?: number | null
+      tonightProbability: number; tomorrowProbability: number
       expectedNights: number; greedyExpectedNights: number
       held: Array<{ nbaPlayerId: string; fullName: string }>
     } | null = null
@@ -331,7 +332,7 @@ export async function POST(req: NextRequest) {
       try {
         const { data: next, error: nextErr } = await supabase
           .from("fast_break_nights")
-          .select("game_date, objective, targets")
+          .select("game_date, objective, targets, requirement, requirement_count")
           .eq("run_id", runId)
           .gt("game_date", gameDate)
           .order("game_date", { ascending: true })
@@ -395,6 +396,8 @@ export async function POST(req: NextRequest) {
               lookahead = {
                 date: next.game_date,
                 objective: next.objective ?? null,
+                requirement: (next as { requirement?: string | null }).requirement ?? null,
+                requirementCount: (next as { requirement_count?: number | null }).requirement_count ?? null,
                 tonightProbability: plan.tonight.winProbability,
                 tomorrowProbability: plan.tomorrowProbability,
                 expectedNights: plan.expectedNights,
@@ -515,6 +518,9 @@ export async function POST(req: NextRequest) {
         gameDate,
         dataStatus,
         objective: night?.objective ?? null,
+        // Pro LINEUP REQUIREMENTS read off Top Shot (2026-11-28); count null = not synced yet.
+        requirement: (night as { requirement?: string | null } | null)?.requirement ?? null,
+        requirementCount: (night as { requirement_count?: number | null } | null)?.requirement_count ?? null,
         targets,
         lineupSize,
         hasCaptain: runHasCaptain(run),

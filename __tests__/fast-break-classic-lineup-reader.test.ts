@@ -63,4 +63,45 @@ describe("Classic reader — saved lineup", () => {
     out = JSON.parse(await run)
     expect("lineup" in out).toBe(false)
   })
+
+  it("opens a night's LINEUP REQUIREMENTS Details and reads the rule (Pro, 11-28)", async () => {
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent ?? "" },
+    })
+    // Collapsed, the panel shows only its header and the Details toggle (11-28 7:10 PM PT live).
+    document.body.innerHTML = `<main><button>Today</button>
+<div>Combine for 10 3-Pointers Made</div>
+<div id="req">LINEUP REQUIREMENTS (1)
+<button data-testid="fastbreak-requirement-details" aria-expanded="false">Details</button>
+</div></main>`
+    const btn = document.querySelector('[data-testid="fastbreak-requirement-details"]')!
+    btn.addEventListener("click", () => {
+      btn.setAttribute("aria-expanded", "true")
+      btn.insertAdjacentHTML("afterend", `<div>
+Only Moments with the Rookie Year badge can be fielded.
+</div><div>0
+ready to field</div>`)
+    })
+    vi.useFakeTimers({ now: new Date("2026-11-28T23:00:00Z") })
+    const run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+    await vi.runAllTimersAsync()
+    const out = JSON.parse(await run)
+    const tonight = out.nights.find((n: { date: string }) => n.date === "2026-11-28")
+    expect(tonight.requirement_count).toBe(1)
+    expect(tonight.requirement).toBe("Only Moments with the Rookie Year badge can be fielded.")
+  })
+
+  it("records 0 rules when the night shows none (Classic)", async () => {
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent ?? "" },
+    })
+    document.body.innerHTML = `<main><button>Today</button><div>Combine for 32 Assists</div></main>`
+    vi.useFakeTimers({ now: new Date("2026-11-28T23:00:00Z") })
+    const run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+    await vi.runAllTimersAsync()
+    const out = JSON.parse(await run)
+    expect(out.nights[0]).toMatchObject({ date: "2026-11-28", requirement_count: 0, requirement: null })
+  })
 })

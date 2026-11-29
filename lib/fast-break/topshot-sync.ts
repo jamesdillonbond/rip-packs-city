@@ -31,6 +31,10 @@ export const topShotSyncSchema = z.object({
         objective: z.string().min(5).max(200).nullable(),
         // The collector's own result for that night, read off the date chip (2026-11-28).
         status: z.enum(NIGHT_STATUSES).nullable().optional(),
+        // A Pro night's LINEUP REQUIREMENTS (2026-11-28): how many the page listed (0 = none) and
+        // their text ("Only Moments with the Rookie Year badge can be fielded."). Absent = not read.
+        requirement_count: z.number().int().min(0).max(20).optional(),
+        requirement: z.string().min(5).max(400).nullable().optional(),
       }),
     )
     .min(1)
@@ -163,6 +167,17 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
   const chipRe = /^(WON|LOST|LIVE|OPEN|UPCOMING|MISSED|NO ENTRY)?\s*((Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\w+) (\d+)|Today)(\s*\+\d+)?$/;
   const chips = () => [...main().querySelectorAll("button, a, [role=tab], [role=button]")].filter((e) => chipRe.test(norm(e)));
   const objective = () => (main().innerText.match(/Combine for[^\n]+/) || [null])[0];
+  // A Pro night's LINEUP REQUIREMENTS sit behind a "Details" toggle (2026-11-28): open it, read
+  // the rule text between "Details" and "<n> ready to field". No header = the night has none.
+  const requirement = async () => {
+    const h = main().innerText.match(/LINEUP REQUIREMENTS \((\d+)\)/i);
+    if (!h) return { requirement_count: 0, requirement: null };
+    const b = main().querySelector('[data-testid="fastbreak-requirement-details"]');
+    if (b && b.getAttribute("aria-expanded") !== "true") { b.click(); await sleep(700); }
+    const m = main().innerText.match(/LINEUP REQUIREMENTS \(\d+\)\s*\n\s*Details\s*\n([\s\S]*?)\n\s*\d+\s*\n\s*ready to field/i);
+    const text = m ? m[1].split("\n").map((x) => x.trim()).filter(Boolean).join(" ").slice(0, 400) : "";
+    return { requirement_count: Number(h[1]), requirement: text.length >= 5 ? text : null };
+  };
   const et = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map((p) => [p.type, p.value]));
   const today = et.year + "-" + et.month + "-" + et.day;
   // A chip's own text carries its date and the collector's result ("WON Mon, Nov 16"), so every
@@ -187,6 +202,7 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
       const m = (c || "").match(/^(contest-run-nba-(classic|pro)-\d{4}-\d{2}-\d{2})-(\d{4}-\d{2}-\d{2})$/);
       if (!m || m[3] !== date) continue;
       await sleep(700); runPrefix = m[1]; night.objective = objective();
+      if (night.objective) Object.assign(night, await requirement());
     }
   }
   if (!runPrefix) return JSON.stringify({ error: "no_contest_id" });

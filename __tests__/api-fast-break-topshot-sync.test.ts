@@ -181,5 +181,25 @@ describe("POST /api/fast-break/topshot-sync", () => {
     expect(body.lineupFailed).toBe(true)
     rpcResultFn = null
   })
+
+  it("writes nights' lineup requirements as their own call and reports a failure without failing the sync", async () => {
+    const nights = [{ date: "2026-11-28", objective: "Combine for 10 3-Pointers Made", status: "live", requirement_count: 1, requirement: "Only Moments with the Rookie Year badge can be fielded." },
+      { date: "2026-11-27", objective: "Combine for 32 Assists", status: "won" }]
+    calls.rpc = []
+    let res = await POST(req({ ...PAYLOAD, nights }))
+    let body = await res.json()
+    const rq = calls.rpc.find(c => c.name === "fast_break_ingest_night_requirements")!
+    // Only nights the reader read: a night without requirement_count is not sent (not "none").
+    expect(rq.args.p.nights).toEqual([{ date: "2026-11-28", requirement_count: 1, requirement: "Only Moments with the Rookie Year badge can be fielded." }])
+    expect(body.requirementsFailed).toBe(false)
+    calls.rpc = []
+    rpcResultFn = () => (calls.rpc.length === 1 ? rpcResult : { data: null, error: { message: "boom" } })
+    res = await POST(req({ ...PAYLOAD, nights }))
+    body = await res.json()
+    expect(res.status).toBe(200)
+    expect(body.ok).toBe(true)
+    expect(body.requirementsFailed).toBe(true)
+    rpcResultFn = null
+  })
 })
 

@@ -255,6 +255,19 @@ describe("POST /api/fast-break/tonight", () => {
     expect(body.lineup.targets[0].projected).toBeCloseTo(20, 0)
   })
 
+  it("passes the night's Pro lineup rule through, and null when the night was never read", async () => {
+    const s = slate(7)
+    readyNight(s)
+    state.tables.fast_break_nights.single.data = { ...state.tables.fast_break_nights.single.data, requirement: "Only Moments with the Rookie Year badge can be fielded.", requirement_count: 1 }
+    const body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    expect(body.requirement).toBe("Only Moments with the Rookie Year badge can be fielded.")
+    expect(body.requirementCount).toBe(1)
+    readyNight(s)
+    const body2 = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    expect(body2.requirement).toBeNull()
+    expect(body2.requirementCount).toBeNull()
+  })
+
   it("names a failed saved-lineup read instead of treating it as no lineup", async () => {
     const s = slate(7)
     readyNight(s)
