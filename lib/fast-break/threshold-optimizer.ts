@@ -78,6 +78,8 @@ export type ThresholdPlayer = {
   bestSerial: number
   gameId: string
   opponentTeamAbbr: string
+  /** Already locked into the collector's lineup on Top Shot (his game has started). */
+  locked?: boolean
 }
 
 export type TargetOutlook = {
@@ -279,6 +281,13 @@ export type BuildOptions = {
   poolSize?: number
   /** Lineups within this many probability points of the best compete on usage cost. */
   tolerance?: number
+  /**
+   * Starters already LOCKED into the collector's lineup on Top Shot (their game has started): they
+   * stay, count toward the targets, and only the remaining slots are chosen (2026-11-28).
+   */
+  fixed?: ThresholdPlayer[]
+  /** The bench, when Top Shot has locked it (the slate has tipped). */
+  fixedBench?: ThresholdPlayer | null
 }
 
 type Candidate = { combo: ThresholdPlayer[]; captain: string | null; p: number; cost: number; key: string }
@@ -287,23 +296,28 @@ function rankCandidates(
   players: ThresholdPlayer[],
   targets: Targets,
   opts: BuildOptions,
-): { pool: ThresholdPlayer[]; cands: Candidate[]; best: number } | null {
+): { pool: ThresholdPlayer[]; cands: Candidate[]; best: number; fixedBench: ThresholdPlayer | null } | null {
   const lineupSize = opts.lineupSize ?? 5
   const hasCaptain = opts.hasCaptain ?? false
   const mult = opts.captainMultiplier ?? DEFAULT_CAPTAIN_MULTIPLIER
   const poolSize = opts.poolSize ?? 20
   if (statKeys(targets).length === 0) return null
 
-  const available = players.filter(isAvailable)
-  if (available.length < lineupSize) return null
+  const fixed = (opts.fixed ?? []).slice(0, lineupSize)
+  const taken = new Set([...fixed, ...(opts.fixedBench ? [opts.fixedBench] : [])].map(p => p.nbaPlayerId))
+  const open = lineupSize - fixed.length
+  const available = players.filter(p => isAvailable(p) && !taken.has(p.nbaPlayerId))
+  if (available.length < open) return null
   const pool = available
     .slice()
     .sort((a, b) => coverageScore(b, targets) - coverageScore(a, targets) || a.fullName.localeCompare(b.fullName))
-    .slice(0, Math.max(poolSize, lineupSize))
+    .slice(0, Math.max(poolSize, open))
 
   const cands: Candidate[] = []
   let best = 0
-  for (const combo of combinations(pool, lineupSize)) {
+  const combos = open === 0 ? [[] as ThresholdPlayer[]] : combinations(pool, open)
+  for (const free of combos) {
+    const combo = [...fixed, ...free]
     const captains: (string | null)[] = hasCaptain ? combo.map(c => c.nbaPlayerId) : [null]
     let top: { captain: string | null; p: number } | null = null
     for (const cap of captains) {
@@ -316,17 +330,20 @@ function rankCandidates(
       combo,
       captain: top.captain,
       p: top.p,
-      cost: combo.reduce((a, c) => a + usageCost(c), 0),
+      // A locked starter's play is already spent: only the open slots carry a usage cost.
+      cost: free.reduce((a, c) => a + usageCost(c), 0),
       key: combo.map(c => c.fullName).sort().join("|"),
     })
   }
   if (!cands.length) return null
-  return { pool, cands, best }
+  return { pool, cands, best, fixedBench: opts.fixedBench ?? null }
 }
 
-function toLineup(c: Candidate, pool: ThresholdPlayer[], targets: Targets, mult: number): ThresholdLineup {
+function toLineup(
+  c: Candidate, pool: ThresholdPlayer[], targets: Targets, mult: number, fixedBench: ThresholdPlayer | null = null,
+): ThresholdLineup {
   const inLineup = new Set(c.combo.map(x => x.nbaPlayerId))
-  const bench = pool.find(p => !inLineup.has(p.nbaPlayerId)) ?? null
+  const bench = fixedBench ?? pool.find(p => !inLineup.has(p.nbaPlayerId)) ?? null
   const outlook = lineupOutlook(c.combo, c.captain, targets, mult)
   return {
     players: c.combo,
@@ -351,7 +368,7 @@ export function buildThresholdLineup(
   const chosen = ranked.cands
     .filter(c => c.p >= ranked.best - tolerance)
     .sort((a, b) => a.cost - b.cost || b.p - a.p || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))[0]
-  return toLineup(chosen, ranked.pool, targets, opts.captainMultiplier ?? DEFAULT_CAPTAIN_MULTIPLIER)
+  return toLineup(chosen, ranked.pool, targets, opts.captainMultiplier ?? DEFAULT_CAPTAIN_MULTIPLIER, ranked.fixedBench)
 }
 
 export type TwoNightPlan = {
@@ -394,7 +411,8 @@ export function planTwoNights(
     const left = tomorrowPlayers.map(p =>
       used.has(p.nbaPlayerId) && p.remainingUses != null ? { ...p, remainingUses: Math.max(0, p.remainingUses - 1) } : p,
     )
-    return buildThresholdLineup(left, tomorrowTargets, { ...opts, tolerance: 0 })?.winProbability ?? 0
+    // Tonight's locked lineup says nothing about tomorrow's: never carry it over.
+    return buildThresholdLineup(left, tomorrowTargets, { ...opts, tolerance: 0, fixed: undefined, fixedBench: undefined })?.winProbability ?? 0
   }
 
   const greedyTomorrow = tomorrowAfter(greedy.players)
@@ -407,8 +425,9 @@ export function planTwoNights(
     .slice()
     .sort((a, b) => b.p - a.p || (a.key < b.key ? -1 : 1))
     .slice(0, k)
-    .map(c => toLineup(c, ranked.pool, tonightTargets, mult))
-  const scarce = greedy.players.filter(p => p.remainingUses != null)
+    .map(c => toLineup(c, ranked.pool, tonightTargets, mult, ranked.fixedBench))
+  // A locked starter cannot be held back for tomorrow — he is already playing tonight.
+  const scarce = greedy.players.filter(p => p.remainingUses != null && !p.locked)
   const holds: string[][] = []
   scarce.forEach((x, i) => {
     holds.push([x.nbaPlayerId])

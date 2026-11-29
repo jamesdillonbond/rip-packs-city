@@ -202,5 +202,37 @@ describe("planTwoNights (look one night ahead)", () => {
     const plan = planTwoNights(unlimited, { pts: 95 }, unlimited.map(p => ({ ...p })), { reb: 26 }, { lineupSize: 5 })!
     expect(plan.heldForTomorrow).toEqual([])
   })
+
+describe("locked starters and bench (2026-11-28)", () => {
+  const P = (id: string, threes: number, extra: Record<string, unknown> = {}) => ({
+    nbaPlayerId: id, fullName: id, teamAbbr: "POR", proj: { fg3m: threes }, injuryStatus: "ACTIVE",
+    remainingUses: 2, totalUses: 2, highestTier: "RARE", bestMomentId: "m", bestSerial: 1, gameId: "g", opponentTeamAbbr: "LAL", ...extra,
+  })
+  it("keeps the fixed starters, fills only the open slots, and never starts the locked bench", async () => {
+    const { buildThresholdLineup } = await import("@/lib/fast-break/threshold-optimizer")
+    const locked = [P("L1", 1, { locked: true }), P("L2", 1, { locked: true })]
+    const bench = P("B", 9, { locked: true })
+    const free = [P("A", 5), P("C", 4), P("D", 3), P("E", 2), P("F", 1)]
+    const r = buildThresholdLineup([...free, bench], { fg3m: 10 }, { lineupSize: 5, fixed: locked, fixedBench: bench })!
+    const ids = r.players.map(p => p.nbaPlayerId)
+    expect(ids.slice(0, 2)).toEqual(["L1", "L2"])
+    expect(ids).toHaveLength(5)
+    expect(ids).not.toContain("B")
+    expect(r.bench?.nbaPlayerId).toBe("B")
+    expect(ids).toEqual(expect.arrayContaining(["A", "C", "D"]))
+  })
+
+  it("does not carry tonight's locked lineup into tomorrow's plan", async () => {
+    const { planTwoNights } = await import("@/lib/fast-break/threshold-optimizer")
+    const locked = [P("L1", 1, { locked: true })]
+    const free = [P("A", 5), P("C", 4), P("D", 3), P("E", 2), P("F", 1)]
+    const tomorrow = [P("T1", 5), P("T2", 5), P("T3", 5), P("T4", 5), P("T5", 5)]
+    const plan = planTwoNights(free, { fg3m: 10 }, tomorrow, { fg3m: 10 }, { lineupSize: 5, fixed: locked })!
+    expect(plan.tonight.players.map(p => p.nbaPlayerId)[0]).toBe("L1")
+    // Tomorrow is planned from tomorrow's players only (L1 is not among them, and must not be forced in).
+    expect(plan.tomorrowProbability).toBeGreaterThan(0.5)
+  })
 })
 
+
+})

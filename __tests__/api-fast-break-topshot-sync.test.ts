@@ -6,11 +6,12 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 
 const calls: { rpc: Array<{ name: string; args: any }> } = { rpc: [] }
 let rpcResult: { data: any; error: any } = { data: { run: "Pro Run — Nov 16–29", nights_upserted: 13, cards: 79 }, error: null }
+let rpcResultFn: null | (() => { data: any; error: any }) = null
 vi.mock("@/lib/supabase", () => {
   const admin: any = {
     rpc: async (name: string, args: any) => {
       calls.rpc.push({ name, args })
-      return rpcResult
+      return rpcResultFn ? rpcResultFn() : rpcResult
     },
   }
   return { supabaseAdmin: admin, supabase: admin }
@@ -159,6 +160,26 @@ describe("POST /api/fast-break/topshot-sync", () => {
     const res = await POST(req({ kind: "historic", contest_id: "run-fb-historic-2026-11-16-v2-d12", today: "2026-11-28", pool }))
     expect(res.status).toBe(200)
     expect(calls.rpc[0].args.p.pool[1]).toEqual(["Elvin Hayes", 76, 21, 12.5, 1.8, 1, 2, 0, 84, 10, 1])
+  })
+
+  it("stores the saved lineup as its own write and reports its failure without erasing the sync", async () => {
+    const lineup = [{ name: "Trae Young", slot: null, bench: false, locked: true }, { name: "Josh Giddey", slot: 1, bench: false, locked: false }]
+    let res = await POST(req({ ...PAYLOAD, lineup }))
+    let body = await res.json()
+    expect(calls.rpc.map(c => c.name)).toEqual(["fast_break_ingest_topshot", "fast_break_ingest_saved_lineup"])
+    expect(calls.rpc[1].args.p.lineup).toEqual(lineup)
+    expect(calls.rpc[1].args.p.user_id).toBe("22222222-2222-4222-8222-222222222222")
+    expect(body.lineupFailed).toBe(false)
+    calls.rpc = []
+    let n = 0
+    const ok = rpcResult
+    rpcResultFn = () => (n++ === 0 ? ok : { data: null, error: { message: "boom" } })
+    res = await POST(req({ ...PAYLOAD, lineup }))
+    body = await res.json()
+    expect(res.status).toBe(200)
+    expect(body.ok).toBe(true)
+    expect(body.lineupFailed).toBe(true)
+    rpcResultFn = null
   })
 })
 

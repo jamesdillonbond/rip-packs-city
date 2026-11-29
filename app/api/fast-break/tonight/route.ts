@@ -246,8 +246,45 @@ export async function POST(req: NextRequest) {
     }
 
     const lineupSize = Number(run.lineup_size) || 5
+
+    // The collector's SAVED lineup on Top Shot (synced; fast_break_saved_lineup, 2026-11-28). After
+    // tip-off part of it is locked: a starter whose game has started stays, and so does the bench
+    // once any game has tipped. Those are kept and counted toward the targets; only the open slots
+    // are chosen. A failed read is reported, never silently treated as "no lineup".
+    let savedLineupFailed = false
+    const fixed: ThresholdPlayer[] = []
+    let fixedBench: ThresholdPlayer | null = null
+    let lockedWithoutProjection = 0
+    {
+      const { data: sl, error: slErr } = await supabase
+        .from("fast_break_saved_lineup")
+        .select("player_name, nba_player_id, on_bench, locked")
+        .eq("user_id", user.id)
+        .eq("run_id", runId)
+        .eq("game_date", gameDate)
+      if (slErr) {
+        console.error("[fast-break-tonight] saved lineup:", slErr.message)
+        savedLineupFailed = true
+      } else {
+        const eligById = new Map((allEligible as any[]).map(e => [e.nba_player_id as string, e]))
+        for (const r of (sl ?? []) as Array<{ player_name: string; nba_player_id: string | null; on_bench: boolean; locked: boolean }>) {
+          if (!r.nba_player_id) continue
+          const proj = projByPlayer.get(r.nba_player_id)
+          const gameStarted = proj ? startedGameIds.has(proj.game_id) : false
+          const isLocked = r.on_bench ? r.locked || startedGameIds.size > 0 : r.locked || gameStarted
+          if (!isLocked) continue
+          const e = eligById.get(r.nba_player_id) ?? { nba_player_id: r.nba_player_id, full_name: r.player_name, current_team_abbr: "", remaining_uses: null }
+          if (!proj) lockedWithoutProjection++
+          const p: ThresholdPlayer = { ...toPlayer(e, proj ?? { game_id: "" }), locked: true }
+          if (r.on_bench) fixedBench = p
+          else fixed.push(p)
+        }
+      }
+    }
+    const buildOpts = { lineupSize, hasCaptain: runHasCaptain(run), fixed, fixedBench }
+
     let lineup = dataStatus === "ok"
-      ? buildThresholdLineup(onSlate, targets, { lineupSize, hasCaptain: runHasCaptain(run) })
+      ? buildThresholdLineup(onSlate, targets, buildOpts)
       : null
 
     // Look one night ahead (2026-11-28). A run is won on nights won and a play spent tonight is
@@ -323,7 +360,7 @@ export async function POST(req: NextRequest) {
             tomorrowPlayers.push({ ...toPlayer(e, { ...pr, game_id: pr.game_id }), proj: projStats })
           }
           if (tomorrowPlayers.length >= lineupSize && (!nextAllowed || nextAllowed.size > 0)) {
-            const plan = planTwoNights(onSlate, targets, tomorrowPlayers, nextTargets, { lineupSize, hasCaptain: runHasCaptain(run) })
+            const plan = planTwoNights(onSlate, targets, tomorrowPlayers, nextTargets, buildOpts)
             if (plan) {
               lineup = plan.tonight
               lookahead = {
@@ -356,7 +393,7 @@ export async function POST(req: NextRequest) {
         const stub = owned ?? toPlayer({ nba_player_id: r.nba_player_id, full_name: r.nba_player_id, current_team_abbr: "", remaining_uses: null }, r)
         return { ...stub, remainingUses: null }
       })
-      const best = buildThresholdLineup(everyone, targets, { lineupSize, hasCaptain: runHasCaptain(run) })
+      const best = buildThresholdLineup(everyone, targets, buildOpts)
       if (best) {
         const missingIds = best.players
           .filter(p => { const o = ownedById.get(p.nbaPlayerId); return !o || !isAvailable(o) })
@@ -456,6 +493,9 @@ export async function POST(req: NextRequest) {
         onSlateCount: onSlate.length,
         startedGames: startedGameIds.size,
         startedLeftOut,
+        lockedInLineup: fixed.length + (fixedBench ? 1 : 0),
+        lockedWithoutProjection,
+        savedLineupFailed,
         lineup,
         slateBest,
         options: options.map(p => ({ ...p, outlookAlone: lineupOutlook([p], null, targets).targets })),

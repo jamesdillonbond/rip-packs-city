@@ -77,5 +77,18 @@ export async function POST(req: NextRequest) {
     console.error("[fast-break-topshot-sync] ingest:", error.message)
     return fail("ingest_failed", 500)
   }
-  return NextResponse.json({ ok: true, result: data, walletPinned: !!wallet }, { headers: ROUTE_HEADERS })
+  // The saved lineup is a second write. Its failure must not erase the sync that landed, and must
+  // not read as success either: report it on its own field.
+  let lineup: { players: number } | null = null
+  let lineupFailed = false
+  if (parsed.data.lineup) {
+    const { data: ln, error: lnErr } = await (supabase as any).rpc("fast_break_ingest_saved_lineup", {
+      p: { contest_id: parsed.data.contest_id, today: parsed.data.today, lineup: parsed.data.lineup, user_id: user.id },
+    })
+    if (lnErr) {
+      console.error("[fast-break-topshot-sync] saved lineup:", lnErr.message)
+      lineupFailed = true
+    } else lineup = { players: Number((ln as { players?: number } | null)?.players ?? 0) }
+  }
+  return NextResponse.json({ ok: true, result: data, walletPinned: !!wallet, lineup, lineupFailed }, { headers: ROUTE_HEADERS })
 }

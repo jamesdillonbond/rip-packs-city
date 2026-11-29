@@ -37,6 +37,10 @@ interface TonightResponse {
   startedGames?: number
   /** Your players on those games, left out of the pick. */
   startedLeftOut?: number
+  /** Players already locked into the collector's Top Shot lineup (kept by RPC), incl. a locked bench. */
+  lockedInLineup?: number
+  /** The saved-lineup read failed: RPC could not keep what is locked. */
+  savedLineupFailed?: boolean
   lineup: TonightLineup | null
   lookahead?: {
     date: string; objective: string | null; tonightProbability: number; tomorrowProbability: number
@@ -147,6 +151,9 @@ function PlayerRow({ p, captain, keys }: { p: ThresholdPlayer; captain: boolean;
             <span style={{ ...LABEL, color: "var(--rpc-text-primary)", border: "1px solid var(--rpc-border)", borderRadius: 999, padding: "1px 6px" }}>Captain 1.5×</span>
           )}
           <TierChip tier={p.highestTier} />
+          {p.locked && (
+            <span style={{ ...LABEL, color: "var(--rpc-text-primary)", border: "1px solid var(--rpc-border)", borderRadius: 999, padding: "1px 6px" }}>Locked in</span>
+          )}
         </div>
         <div style={{ ...LABEL, marginTop: 3 }}>
           {p.teamAbbr}{p.opponentTeamAbbr ? ` vs ${p.opponentTeamAbbr}` : ""} · {usesLabel(p)}
@@ -281,7 +288,12 @@ export default function ThresholdLineupClient({ walletAddr, runId, gameDate, mod
             </div>
             {(data.startedLeftOut ?? 0) > 0 && (
               <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-muted)", marginTop: -8, marginBottom: 12 }}>
-                {data.startedGames} of tonight&apos;s games have started — {data.startedLeftOut} of your players in them are left out, because Top Shot won&apos;t let you add them now. Anyone already in your Top Shot lineup stays there.
+                {data.startedGames} of tonight&apos;s games have started — {data.startedLeftOut} of your players in them are left out, because Top Shot won&apos;t let you add them now.
+                {(data.lockedInLineup ?? 0) > 0
+                  ? ` The ${data.lockedInLineup} already locked in your Top Shot lineup are kept and counted, and RPC fills only your open slots.`
+                  : data.savedLineupFailed
+                    ? " RPC couldn't read your saved Top Shot lineup, so anyone already locked in it isn't counted here."
+                    : " Sync from Top Shot to have RPC keep the players already locked in your lineup."}
               </div>
             )}
             <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 18 }}>

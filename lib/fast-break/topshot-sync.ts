@@ -41,6 +41,16 @@ export const topShotSyncSchema = z.object({
     .object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), players: z.array(z.union([playerTuple, playerObject])).max(800) })
     .nullable()
     .optional(),
+  // The collector's saved lineup for tonight (open / locked starters, the bench), 2026-11-28.
+  lineup: z
+    .array(z.object({
+      name: z.string().min(2).max(80),
+      slot: z.number().int().min(1).max(10).nullable(),
+      bench: z.boolean(),
+      locked: z.boolean(),
+    }))
+    .max(12)
+    .optional(),
 })
 
 export type TopShotSyncPayload = z.infer<typeof topShotSyncSchema>
@@ -197,6 +207,17 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
   const scrollAll = async () => { for (let i = 0; i < 40; i++) { main().querySelectorAll("*").forEach((el) => { if (el.scrollHeight > el.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop += 2000; }); window.scrollBy(0, 2000); await sleep(200); } };
   await scrollAll();
   const players = readCards();
+  // The collector's SAVED lineup for tonight (2026-11-28): an open slot carries "Remove <name> from
+  // Slot N"; once his game starts it becomes "<name> locked in - game started"; once the slate tips
+  // the bench reads "<name> locked on the bench". RPC keeps what is locked and fills the rest.
+  const lineup = []; const inLineup = new Set();
+  for (const el of document.querySelectorAll("[aria-label]")) {
+    const l = el.getAttribute("aria-label") || ""; let m;
+    if ((m = l.match(/^Remove (.+) from Slot (\d+)$/))) { if (!inLineup.has(m[1])) { inLineup.add(m[1]); lineup.push({ name: m[1], slot: Number(m[2]), bench: false, locked: false }); } }
+    else if ((m = l.match(/^Remove (.+) from (?:the )?[Bb]ench$/))) { if (!inLineup.has(m[1])) { inLineup.add(m[1]); lineup.push({ name: m[1], slot: null, bench: true, locked: false }); } }
+    else if ((m = l.match(/^(.+) locked in - game started$/))) { if (!inLineup.has(m[1])) { inLineup.add(m[1]); lineup.push({ name: m[1], slot: null, bench: false, locked: true }); } }
+    else if ((m = l.match(/^(.+) locked on the bench$/))) { if (!inLineup.has(m[1])) { inLineup.add(m[1]); lineup.push({ name: m[1], slot: null, bench: true, locked: true }); } }
+  }
   // The next night's cards too: on a Pro night they are the only list of which Moments that
   // night allows, so RPC can plan tonight around tomorrow (2026-11-28).
   let next_night = null;
@@ -210,7 +231,7 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
       if (c && c.endsWith("-" + nextDate)) { await sleep(1500); await scrollAll(); next_night = { date: nextDate, players: readCards() }; }
     }
   }
-  const payload = JSON.stringify({ contest_id: runPrefix, today, nights, players, next_night });
+  const payload = JSON.stringify({ contest_id: runPrefix, today, nights, players, next_night, lineup });
   const mode = runPrefix.indexOf("-pro-") > 0 ? "pro" : "classic";
   location.href = RPC + "?mode=" + mode + "#topshot-sync=" + encodeURIComponent(payload);
   return payload;

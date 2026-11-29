@@ -105,6 +105,20 @@ describe("ThresholdLineupClient", () => {
     expect(screen.getByText(/2 of tonight's games have started — 4 of your players in them are left out/)).toBeTruthy()
   })
 
+  it("says locked players are kept and tags them", () => {
+    const locked = { ...okData.lineup.players[0], locked: true }
+    warm = { data: { ...okData, startedGames: 2, startedLeftOut: 4, lockedInLineup: 2, lineup: { ...okData.lineup, players: [locked, ...okData.lineup.players.slice(1)] } }, loading: false, error: null }
+    render(<ThresholdLineupClient {...props} />)
+    expect(screen.getByText(/The 2 already locked in your Top Shot lineup are kept and counted/)).toBeTruthy()
+    expect(screen.getAllByText("Locked in").length).toBe(1)
+  })
+
+  it("names a failed saved-lineup read rather than implying nothing is locked", () => {
+    warm = { data: { ...okData, startedGames: 2, startedLeftOut: 4, savedLineupFailed: true }, loading: false, error: null }
+    render(<ThresholdLineupClient {...props} />)
+    expect(screen.getByText(/couldn't read your saved Top Shot lineup/)).toBeTruthy()
+  })
+
   it("saves the lineup with its Captain and confirms", async () => {
     warm = { data: okData, loading: false, error: null }
     render(<ThresholdLineupClient {...props} />)

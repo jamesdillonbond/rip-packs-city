@@ -169,6 +169,46 @@ describe("POST /api/fast-break/tonight", () => {
     for (let i = 0; i < 3; i++) expect(ids).not.toContain(`00000000-0000-4000-8000-00000000000${i}`)
   })
 
+  it("keeps a starter LOCKED in the saved lineup (his game started), counts him, and fills only the open slots", async () => {
+    const s = slate(8)
+    // Player 0 is in g2, which has tipped; he is in the collector's saved lineup → locked, kept.
+    // Player 1 is in g2 too but NOT in the lineup → left out. Players 2–7 are in g1 (still to come).
+    s.proj = s.proj.map((p, i) => (i < 2 ? { ...p, game_id: "g2", proj_threes: 9 } : p))
+    state.tables.fast_break_runs = { single: { data: RUN, error: null } }
+    state.tables.fast_break_nights = { single: { data: { objective: "Combine for 18 3-Pointers Made", targets: { fg3m: 18 } }, error: null } }
+    state.tables.nba_games = { list: { data: [
+      { id: "g1", home_team_abbr: "POR", away_team_abbr: "LAL", status: "scheduled", tipoff_at: new Date(Date.now() + 3600_000).toISOString() },
+      { id: "g2", home_team_abbr: "BOS", away_team_abbr: "NYK", status: "live", tipoff_at: new Date(Date.now() - 3600_000).toISOString() },
+    ], error: null } }
+    state.tables.nba_player_projections = { list: { data: s.proj, error: null } }
+    state.rpc.get_fb_eligible_players_v3 = { data: s.eligible, error: null }
+    state.tables.fast_break_saved_lineup = { list: { data: [
+      { player_name: "Player 0", nba_player_id: s.eligible[0].nba_player_id, on_bench: false, locked: false }, // synced before tip-off
+      { player_name: "Player 5", nba_player_id: s.eligible[5].nba_player_id, on_bench: true, locked: false },
+    ], error: null } }
+    const body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    const ids = body.lineup.players.map((p: any) => p.nbaPlayerId)
+    expect(ids).toContain(s.eligible[0].nba_player_id) // locked starter kept
+    expect(body.lineup.players.find((p: any) => p.nbaPlayerId === s.eligible[0].nba_player_id).locked).toBe(true)
+    expect(ids).not.toContain(s.eligible[1].nba_player_id) // started, not his → left out
+    expect(body.lineup.players).toHaveLength(5)
+    // The slate has tipped, so the saved bench is locked too — and is not used as a starter.
+    expect(body.lineup.bench.nbaPlayerId).toBe(s.eligible[5].nba_player_id)
+    expect(ids).not.toContain(s.eligible[5].nba_player_id)
+    expect(body.lockedInLineup).toBe(2)
+    // His 9 projected threes count toward the 18.
+    expect(body.lineup.targets[0].projected).toBeGreaterThan(9)
+  })
+
+  it("names a failed saved-lineup read instead of treating it as no lineup", async () => {
+    const s = slate(7)
+    readyNight(s)
+    state.tables.fast_break_saved_lineup = { list: { data: null, error: { message: "timeout" } } }
+    const body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    expect(body.savedLineupFailed).toBe(true)
+    expect(body.lineup.players).toHaveLength(5)
+  })
+
   function readyNight(s: ReturnType<typeof slate>, run: any = RUN) {
     state.tables.fast_break_runs = { single: { data: run, error: null } }
     state.tables.fast_break_nights = {
