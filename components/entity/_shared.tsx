@@ -338,8 +338,14 @@ export function WalletLink({ address, name, collectionUrlSlug }: { address: stri
 
 // ── Card section wrapper ────────────────────────────────────────────────────
 
+/** Stable anchor id for a Section title ("Sets featuring X" → "sec-sets-featuring-x"). */
+export function sectionId(title: string): string {
+  return "sec-" + title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+}
+
 /**
- * A titled card. 2026-11-28 (Trevor, on a phone): its content is clipped to
+ * A titled card. 2026-11-29: tagged for SectionJumpNav (id + data-jump-section).
+ * 2026-11-28 (Trevor, on a phone): its content is clipped to
  * ~1.3 phone screens (1,600px on desktop) with "Show all" / "Collapse" when it
  * runs longer, so one long checklist or roster no longer buries every section
  * under it. Content that fits is untouched. Pass `collapse={false}` where the
@@ -348,7 +354,7 @@ export function WalletLink({ address, name, collectionUrlSlug }: { address: stri
  */
 export function Section({ title, action, children, collapse = true }: { title: string; action?: ReactNode; children: ReactNode; collapse?: boolean }) {
   return (
-    <section className="rpc-card" style={{ padding: 18, marginTop: 14, ["--smb-fade-bg" as string]: "var(--rpc-surface-raised)" }}>
+    <section id={sectionId(title)} data-jump-section={title} className="rpc-card" style={{ padding: 18, marginTop: 14, ["--smb-fade-bg" as string]: "var(--rpc-surface-raised)" }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 12, gap: 8, flexWrap: "wrap" }}>
         <h2 style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16, letterSpacing: "0.10em", textTransform: "uppercase", color: "var(--rpc-text-primary)", margin: 0 }}>{title}</h2>
         {action}

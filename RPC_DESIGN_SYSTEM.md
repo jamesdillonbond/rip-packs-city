@@ -461,9 +461,11 @@ The Phase 1 surface is read-plane only. Agent execution / writes / on-chain tran
   - `components/ui/ShowMoreItems` — takes a card-list container's place (keeps its className) and
     shows the first N items; `mobileOnly` as above.
   - `EditionsGridPaginated` starts at 8 tiles (2 columns on a phone via `.rpc-edition-grid`).
-  - Pages with many sections tag them `id` + `data-pack-section="<label>"` and mount
-    `components/packs/PackSectionNav` (sticky jump links that discover the tagged sections,
-    including streamed ones).
+  - `components/ui/SectionJumpNav` — sticky jump links under the header, mounted ONCE in the
+    collection layout; it lists every element tagged `id` + `data-jump-section="<label>"`
+    (streamed ones included) and renders only at 3+. The shared `Section` tags itself, so a
+    new section on a team/player/set/series/edition page is in the row with no extra work;
+    a hand-built `<section>` (as on the pack page) adds the two attributes.
   - Check a change at 390×844 in Playwright against production; page height before/after is the
     measure. jsdom has no layout, so unit tests cannot see this class.
 

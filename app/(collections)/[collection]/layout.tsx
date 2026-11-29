@@ -9,6 +9,7 @@ import FunnelTracker from "@/components/FunnelTracker"
 import WalletSearchBand from "@/components/WalletSearchBand"
 import { PageContentAnchor } from "@/components/SkipToContent"
 import { CollectionTicker, CollectionBanner } from "@/components/collection-chrome"
+import SectionJumpNav from "@/components/ui/SectionJumpNav"
 
 export async function generateMetadata(
   props: { params: Promise<{ collection: string }> }
@@ -90,6 +91,9 @@ export default async function CollectionSegmentLayout(props: any) {
             "layout owns the header" rule is not violated. See
             components/WalletSearchBand.tsx for the full rationale. */}
         <WalletSearchBand scope="collection" collectionId={collection.id} />
+        {/* 2026-11-28/29 (Trevor, on a phone): sticky jump links to the page's
+            sections — renders only when a page has 3+ tagged sections. */}
+        <SectionJumpNav />
         {props.children}
       </main>
     </div>
