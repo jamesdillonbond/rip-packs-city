@@ -13,9 +13,13 @@ function card(name: string, rp: number, base: number, pct: number, started = fal
     <div>${name}</div><div>21.8</div><div>PTS</div><div>11.1</div><div>REB</div><div>2.5</div><div>AST</div>
     <div>1.7</div><div>STL</div><div>3.1</div><div>BLK</div><div>52.3</div><div>AVG</div>${started ? "<div>Game started</div>" : "<div>Upgrade</div>"}</div>`
 }
-function slot(first: string, last: string, rp: number, n: number) {
-  return `<div><div>${first}</div><div>${last}</div><div>${rp} RP</div><div>PTS</div><div>26.7</div><div>REB</div><div>3.7</div><div>AST</div><div>6.2</div>
-    <button aria-label="Remove ${first} ${last} from Slot ${n}">x</button></div>`
+function slot(first: string, last: string, rp: number, n: number, locked = false) {
+  // Before his game: a Remove button. After it starts (11-28 5:01 PM PT): no Remove button, an
+  // <svg aria-label="<name> locked in - game started"> instead.
+  const ctl = locked
+    ? `<svg aria-label="${first} ${last} locked in - game started"></svg>`
+    : `<button aria-label="Remove ${first} ${last} from Slot ${n}">x</button>`
+  return `<div><div>${first}</div><div>${last}</div><div>${rp} RP</div><div>PTS</div><div>26.7</div><div>REB</div><div>3.7</div><div>AST</div><div>6.2</div>${ctl}</div>`
 }
 
 afterEach(() => { vi.useRealTimers(); document.body.innerHTML = "" })
@@ -28,7 +32,7 @@ describe("Historic reader", () => {
       get() { return (this as HTMLElement).textContent?.replace(/\s*\n\s*/g, "\n").replace(/></g, "") ?? "" },
     })
     document.body.innerHTML = `<main>
-      ${[slot("Allen", "Iverson", 84, 1), slot("Artis", "Gilmore", 68, 2), slot("Moses", "Malone", 70, 3), slot("Maurice", "Cheeks", 58, 4), slot("Gary", "Payton", 68, 5)].join("")}
+      ${[slot("Allen", "Iverson", 84, 1), slot("Artis", "Gilmore", 68, 2, true), slot("Moses", "Malone", 70, 3), slot("Maurice", "Cheeks", 58, 4), slot("Gary", "Payton", 68, 5)].join("")}
       ${card("Hakeem Olajuwon", 89, 99, 10)}${card("Elvin Hayes", 76, 84, 10, true)}
     </main>`
     // Lines per element: make each <div>'s text its own line.
@@ -45,6 +49,8 @@ describe("Historic reader", () => {
     expect(byName["Hakeem Olajuwon"].slice(7)).toEqual([0, 99, 10, 0])
     expect(byName["Elvin Hayes"][10]).toBe(1)
     // A slot row: in the lineup, its RP and PTS/REB/AST, no STL/BLK.
-    expect(byName["Allen Iverson"]).toEqual(["Allen Iverson", 84, 26.7, 3.7, 6.2, null, null, 1, null, null, null])
+    expect(byName["Allen Iverson"]).toEqual(["Allen Iverson", 84, 26.7, 3.7, 6.2, null, null, 1, null, null, 0])
+    // A lineup legend whose game has started has no Remove button — still in the lineup, now locked.
+    expect(byName["Artis Gilmore"]).toEqual(["Artis Gilmore", 68, 26.7, 3.7, 6.2, null, null, 1, null, null, 1])
   })
 })

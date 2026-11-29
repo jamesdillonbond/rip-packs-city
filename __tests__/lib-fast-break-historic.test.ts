@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { bestHistoricLineup, bonusPoints, discountUpgrades, discountedRp, fastBreakPoints, projectedPoints, type HistoricLegend } from "@/lib/fast-break/historic"
+import { bestHistoricLineup, bonusPoints, keepChecks, discountUpgrades, discountedRp, fastBreakPoints, projectedPoints, type HistoricLegend } from "@/lib/fast-break/historic"
 
 // Fast Break Historic: pick 5 legends ≤ 350 Roster Points, maximise PTS+REB+2·AST+3·STL+3·BLK.
 
@@ -95,5 +95,31 @@ describe("Fast Break Historic optimizer", () => {
     expect(ups[0].gain).toBeGreaterThan(0)
     // The cheapest tier that gives a real gain is named, not the most expensive.
     expect(ups[0].pct).toBe(5)
+  })
+})
+
+
+describe("keepChecks — advice about a lineup legend whose steals/blocks are hidden", () => {
+  it("gives the steals+blocks a dropped lineup legend needs to match RPC's pick", () => {
+    const pool = [
+      { ...L("Guard Inline", 80, 14, 3, 4, null, null), inLineup: true }, // stats hidden in the slot
+      L("Big One", 80, 30, 10, 3, 1, 1),
+      L("A A", 60, 20, 5, 4, 1, 1), L("B B", 60, 19, 5, 4, 1, 1), L("C C", 60, 18, 5, 4, 1, 1), L("D D", 60, 17, 5, 4, 1, 1),
+    ]
+    const best = bestHistoricLineup(pool, 350)!
+    expect(best.players.map(p => p.name)).not.toContain("Guard Inline")
+    const [k] = keepChecks(pool, 350)
+    expect(k.name).toBe("Guard Inline")
+    expect(k.gap).toBeGreaterThan(0)
+    expect(k.breakEvenStlBlk).toBeCloseTo(k.gap / 3, 1)
+  })
+
+  it("says nothing about a legend whose full stats are known, or one RPC keeps, or one already locked", () => {
+    const pool = [
+      { ...L("Known Stats", 80, 5, 1, 1, 0, 0), inLineup: true },
+      { ...L("Locked In", 60, 5, 1, 1, null, null), inLineup: true, started: true },
+      L("A A", 60, 20), L("B B", 60, 19), L("C C", 60, 18), L("D D", 60, 17), L("E E", 60, 16),
+    ]
+    expect(keepChecks(pool, 350)).toEqual([])
   })
 })

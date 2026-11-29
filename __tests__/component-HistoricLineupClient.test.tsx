@@ -41,6 +41,7 @@ describe("HistoricLineupClient", () => {
         rpUsed: 348, projectedPoints: 225, projectedIsLowerBound: true,
       },
       startedKnown: true, startedCount: 3,
+      keepChecks: [{ name: "Allen Iverson", gap: 9.3, breakEvenStlBlk: 3.1 }],
       upgrades: [{ name: "Clyde Drexler", tier: "Rare", pct: 10, rpNow: 76, rpAfter: 72, gain: 4.1 }, { name: "Bill Walton", tier: "Ultimate", pct: 20, rpNow: 70, rpAfter: 56, gain: 2 }],
       saved: { players: [{ name: "Damian Lillard", rp: 70, projected: 41, started: true }], rpUsed: 70, projected: 41, isLowerBound: true },
     })
@@ -57,6 +58,9 @@ describe("HistoricLineupClient", () => {
     // Synced well over 30 minutes ago: the page says a since-started game isn't reflected.
     expect(document.body.textContent).toContain("a game that has started since then isn't reflected")
     expect(document.body.textContent).toContain("Your saved lineup on Top Shot")
+    expect(document.body.textContent).toContain("Allen Iverson: 3.1 a game (RPC's pick is 9.3 points ahead without them)")
+    // A lower-bound saved lineup says the gap to RPC's pick is overstated, and how to compare fully.
+    expect(document.body.textContent).toContain("any gap to RPC's pick above is overstated")
   })
 
   it("asks for a fresh sync when the stored pool predates the started flag", async () => {

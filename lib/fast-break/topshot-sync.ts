@@ -128,16 +128,21 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
     // Read them from their slot rows, keyed by the "Remove <name> from Slot N" button — the lineup
     // panel's text reaches main.innerText only at some window widths, so the panel-text parse
     // missed all five on 11-28. A slot row shows only RP / PTS / REB / AST (no STL / BLK).
-    for (const btn of document.querySelectorAll('button[aria-label^="Remove "]')) {
-      const lm = (btn.getAttribute("aria-label") || "").match(/^Remove (.+) from Slot \d+$/); if (!lm) continue;
+    // Once that legend's game starts, the Remove button is GONE and the slot carries
+    // "<name> locked in - game started" instead (seen 11-28 5:01 PM PT) — read both, or a
+    // started lineup legend silently drops out of the lineup.
+    for (const btn of document.querySelectorAll('button[aria-label^="Remove "], [aria-label$=" locked in - game started"]')) {
+      const label = btn.getAttribute("aria-label") || "";
+      const lm = label.match(/^Remove (.+) from Slot \d+$/) || label.match(/^(.+) locked in - game started$/); if (!lm) continue;
       const name = lm[1];
+      const lockedIn = / locked in - game started$/.test(label);
       let c = btn; for (let k = 0; k < 6 && c && !/\d+ RP/.test(c.textContent || ""); k++) c = c.parentElement; if (!c) continue;
       const txt = c.innerText || c.textContent || "";
       const L = txt.split("\n").map((s) => s.trim()).filter(Boolean);
       const rp = (txt.match(/(\d+) RP/) || [])[1]; if (!rp) continue;
       const num = (k) => { const j = L.indexOf(k); return j >= 0 && j + 1 < L.length ? Number(L[j + 1]) : null; };
       if (seen.has(name)) { const e = pool.find((x) => x[0] === name); if (e) e[7] = 1; continue; }
-      seen.add(name); pool.push([name, Number(rp), num("PTS"), num("REB"), num("AST"), null, null, 1, null, null, /started|locked|\bFinal\b/i.test(txt) ? 1 : null]);
+      seen.add(name); pool.push([name, Number(rp), num("PTS"), num("REB"), num("AST"), null, null, 1, null, null, lockedIn ? 1 : 0]);
     }
     if (pool.length < 5) return JSON.stringify({ error: "pool_not_loaded" });
     const payload = JSON.stringify({ kind: "historic", contest_id: contest, today: today0, pool });

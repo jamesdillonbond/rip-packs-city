@@ -12,7 +12,7 @@ import { NextResponse } from "next/server"
 import { supabaseAdmin as supabase } from "@/lib/supabase"
 import { requireUser } from "@/lib/auth/supabase-server"
 import { apiErrorResponse } from "@/lib/api-error"
-import { bestHistoricLineup, discountUpgrades, projectedPoints, type HistoricLegend } from "@/lib/fast-break/historic"
+import { bestHistoricLineup, discountUpgrades, keepChecks, projectedPoints, type HistoricLegend } from "@/lib/fast-break/historic"
 
 export const dynamic = "force-dynamic"
 
@@ -42,7 +42,12 @@ export async function GET() {
     .eq("game_date", date)
     .abortSignal(AbortSignal.timeout(8000))
   if (error) return apiErrorResponse(error, "fast-break-historic", "Couldn't load tonight's Historic pool.")
-  const rows = (data ?? []) as any[]
+  type PoolRow = {
+    player_name: string; rp: number; pts: number; reb: number; ast: number; stl: number | null; blk: number | null
+    in_lineup: boolean | null; base_rp: number | null; discount_pct: number | null; started: boolean | null
+    contest_id: string; captured_at: string
+  }
+  const rows = (data ?? []) as unknown as PoolRow[]
   if (rows.length === 0) {
     return NextResponse.json({ dataStatus: "not_synced", date }, { headers: ROUTE_HEADERS })
   }
@@ -75,7 +80,7 @@ export async function GET() {
       .abortSignal(AbortSignal.timeout(5000))
     if (histErr) console.error("[fast-break-historic] stl/blk fill:", histErr.message)
     const byName = new Map<string, { stl: number; blk: number }>()
-    for (const h of (hist ?? []) as any[]) if (!byName.has(h.player_name)) byName.set(h.player_name, { stl: Number(h.stl), blk: Number(h.blk) })
+    for (const h of (hist ?? []) as unknown as Array<{ player_name: string; stl: number; blk: number }>) if (!byName.has(h.player_name)) byName.set(h.player_name, { stl: Number(h.stl), blk: Number(h.blk) })
     for (const p of pool) {
       const f = byName.get(p.name)
       if (f && (p.stl == null || p.blk == null)) { p.stl = f.stl; p.blk = f.blk }
@@ -84,6 +89,7 @@ export async function GET() {
   const lineup = bestHistoricLineup(pool)
   const savedLineup = pool.filter(p => p.inLineup)
   const upgrades = lineup ? discountUpgrades(pool) : []
+  const keep = lineup ? keepChecks(pool) : []
   // Started-state is known only from a reader that sends it; say so rather than imply "none started".
   const startedKnown = pool.some(p => p.started != null)
   const startedCount = pool.filter(p => p.started).length
@@ -98,6 +104,7 @@ export async function GET() {
       startedKnown,
       startedCount,
       upgrades,
+      keepChecks: keep,
       saved: savedLineup.length
         ? {
             players: savedLineup.map(p => ({ name: p.name, rp: p.rp, projected: Math.round(projectedPoints(p) * 10) / 10, started: !!p.started })),

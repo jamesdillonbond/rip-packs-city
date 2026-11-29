@@ -224,3 +224,34 @@ export function discountUpgrades(
   })
   return out.sort((a, b) => b.gain - a.gain || (a.name < b.name ? -1 : 1)).slice(0, limit)
 }
+
+export type KeepCheck = {
+  name: string
+  /** RPC's pick minus the best lineup that keeps him (projected points, his STL/BLK counted as 0). */
+  gap: number
+  /** Steals + blocks per game at which keeping him matches RPC's pick (each is worth 3). */
+  breakEvenStlBlk: number
+}
+
+/**
+ * For each saved-lineup legend RPC would DROP whose steals/blocks Top Shot did not show (a lineup
+ * slot hides them): how much better RPC's pick is than the best lineup that keeps him, and the
+ * steals + blocks per game he would need to close that gap. RPC cannot see those two stats for
+ * him, so this is the honest form of the advice — never a recommendation built on a zero.
+ */
+export function keepChecks(pool: HistoricLegend[], budget = HISTORIC_BUDGET, size = HISTORIC_LINEUP_SIZE): KeepCheck[] {
+  const best = bestHistoricLineup(pool, budget, size)
+  if (!best) return []
+  const picked = new Set(best.players.map(p => p.name))
+  const out: KeepCheck[] = []
+  for (const p of pool) {
+    if (!p.inLineup || p.started || picked.has(p.name)) continue
+    if (p.stl != null && p.blk != null) continue
+    // "Keep him" = treat him as locked into the lineup and fill the rest optimally.
+    const forced = bestHistoricLineup(pool.map(q => (q.name === p.name ? { ...q, started: true, inLineup: true } : q)), budget, size)
+    if (!forced) continue
+    const gap = Math.round((best.projectedPoints - forced.projectedPoints) * 10) / 10
+    out.push({ name: p.name, gap, breakEvenStlBlk: Math.round((gap / 3) * 10) / 10 })
+  }
+  return out.sort((a, b) => a.gap - b.gap)
+}

@@ -30,6 +30,7 @@ type Resp = {
   startedCount?: number
   lineup?: { players: Legend[]; rpUsed: number; projectedPoints: number; projectedIsLowerBound: boolean } | null
   upgrades?: Upgrade[]
+  keepChecks?: Array<{ name: string; gap: number; breakEvenStlBlk: number }>
   /** Set on arrival (never during render): the sync is over 30 min old. */
   stale?: boolean
   saved?: { players: Array<{ name: string; rp: number; projected: number; started: boolean }>; rpUsed: number; projected: number; isLowerBound: boolean } | null
@@ -132,6 +133,21 @@ export default function HistoricLineupClient() {
           ))}
         </div>
       </div>
+      {data.keepChecks && data.keepChecks.length > 0 && (
+        <div style={{ ...CARD, padding: 16 }}>
+          <div style={LABEL}>Before you swap out a legend from your lineup</div>
+          <div style={{ ...MONO, marginTop: 6 }}>
+            Top Shot doesn&apos;t show steals or blocks for legends in your lineup, so RPC counts them as zero for these — the pick above may be wrong about them. Keeping each one is only worse if he averages fewer steals + blocks than:
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 6 }}>
+            {data.keepChecks.map(k => (
+              <div key={k.name} style={MONO}>
+                {k.name}: {k.breakEvenStlBlk} a game (RPC&apos;s pick is {k.gap} points ahead without them)
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {data.upgrades && data.upgrades.length > 0 && (
         <div style={{ ...CARD, padding: 16 }}>
           <div style={LABEL}>Collector discount — what one Moment would change</div>
@@ -152,7 +168,7 @@ export default function HistoricLineupClient() {
           <div style={LABEL}>Your saved lineup on Top Shot</div>
           <div style={{ ...MONO, marginTop: 6 }}>
             {data.saved.players.map(p => `${p.name}${p.started ? " (started)" : ""}`).join(", ")} · {data.saved.rpUsed} RP · {data.saved.isLowerBound ? "at least " : "about "}{data.saved.projected} points.
-            {data.saved.isLowerBound ? " Top Shot's lineup panel shows only points, rebounds and assists, so steals and blocks aren't counted for those legends." : ""}
+            {data.saved.isLowerBound ? " Top Shot's lineup panel shows only points, rebounds and assists, so steals and blocks aren't counted for those legends — any gap to RPC's pick above is overstated by them (a steal is worth 3). To compare fully, take a legend out of your lineup on Top Shot and sync again: his card then shows every stat." : ""}
           </div>
         </div>
       )}
