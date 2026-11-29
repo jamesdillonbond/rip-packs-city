@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 9:29 AM PT — 🚀 SHIP — MFL overview: "What MFL Packs returned" (past openings by pack type, valued from comparable Player sales)
+- Table `mfl_pack_returns` (migration `audit_20261129_mfl_pack_returns`, applied earlier) is now refreshed hourly by the flow-items indexer's live run (minute < 10); a failed refresh is recorded in `extra.pack_returns.error` and does not fail the run. The overview shows a pack type only once ≥ 30 openings are VALUED (provisional, a split-half backtest will set it); fewer → "Not enough openings matched"; failed read → unavailable, never an empty table. No EV/odds wording.
+- Revert: revert this commit by message (route refresh is one `if` block; the section is one component). DB: `drop function refresh_mfl_pack_returns(); drop table mfl_pack_returns;`
+
 ### 2026-11-29 · 9:20 AM PT — 📝 docs — Sunday drops report posted; pack lines stay short (Trevor's rule)
 - Posted https://x.com/rippackscity/status/2127089605279379671; archived in `docs/social/posts/2026-11-29/` (text + first pack-art image). Trevor: "those lines are too wordy, get rid of the extra stuff" → `docs/social/x-calendar.md` now says pack lines are price + one fact, no contents or player names; a pack's description goes to Trevor under the draft. The "RPC daily X draft" scheduled task's prompt says the same.
 - Revert: `git revert` the commit "x calendar: short pack lines + 11-29 archive" (docs only).
