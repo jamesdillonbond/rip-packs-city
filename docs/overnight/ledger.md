@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 5:26 PM PT — 📝 HANDOFF — Panini freshness-check paragraph handed to Cowork (inbox 2026-11-29T0125Z)
+- **What:** Trevor: "Can you hand that off to cowork or something?" No Cowork session was reachable (ListAgents: two idle cloud sessions), so the edit is filed in the inbox for the Cowork overnight pass, which runs on LAPTOP-E3BDP9VS in Claude Desktop before the task's 11 AM PT 11-29 run. The filing has the verbatim paragraph, the exact insertion point, a verification with `RemoteTrigger get` (prompt contains `REGIME CHANGE 2026-11-28`; binding, cron and folders unchanged), and a stop rule (if Desktop refuses too, leave it for Trevor). INDEX: 717, new 2026-11-29 section; all 27 inbox tests pass. focus.md steer points at it.
+- **Revert:** `git revert` this commit (docs only).
+
 ### 2026-11-28 · 5:25 PM PT — 🚀 code + 🗄️ DB — MFL and BALLERZ published (BETA); comp-ladder ranges applied; history loaded
 - DB: `audit_20261128_mfl_comp_ladder_ranges` applied 4:08 PM PT (get_mfl_comp_ladder gains mean/p10/p90; anon EXECUTE re-granted, verified). Revert: drop it and re-apply 20261128223000's get_mfl_comp_ladder.
 - Data: backfill done — 152,170 MFL sales (2025-12-29 → now), every range read clean; BALLERZ catalog: 9,902 minted of 10,024 templates (122 never minted), 0 unread. BALLERZ has 43 sales (Offers, Mar–Apr 2026), none since.
