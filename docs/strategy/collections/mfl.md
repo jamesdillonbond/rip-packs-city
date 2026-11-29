@@ -56,6 +56,20 @@ Walk-forward, Aug 1 → Nov 28 2026, each Club secondary sale priced from the 30
 
 Accuracy follows the comparable COUNT, not the division number, so the rule is on the count: ≥ 20 → the division median is shown as the Club's **typical price** (≈ 90 % within ±25 %, over the 70 % bar); 3–19 → the middle half only, with no 8-in-10 claim (its p10–p90 caught ~70 %, not 80 %); under 3 → "no comparable sales". On 11-28 that put Divisions 8–10 at a typical $35–36, 5–7 at a range, 1–4 at none. `get_mfl_club_ladder` (20261129034500) + `clubValueFor`. Clubs are not added to the squad estimate. ~30 % of Club sales carry no division (traits not read at ingest) and price nothing.
 
+## Pack value — measure openings, don't model odds (design, 2026-11-28 ~8:55 PM PT)
+
+`mfl_pack_templates.slots` gives each slot's odds by RARITY (common / uncommon / rare / legendary), not by rating, and no first-party source found gives MFL's rarity → rating bands. Turning the odds into a dollar value would need an invented mapping, so it is not built that way.
+
+Measured instead, from chain events (probe 11-28):
+- `A.8ebcbfd516b1da27.MFLPack.Opened(id, from)` burns the pack; the opener is the `MFLPack.Withdraw.from` in the same tx.
+- The Players arrive in a SEPARATE MFL tx shortly after: `MFLPlayer.Deposit(id, to = opener)` — the probe's Legendary-style open (tx ba626aa0…, block 172,673,183) got 3 Players 25 blocks later, in one tx.
+- The pack's template comes from `MFLPack.Minted(id, packTemplateID)` or from `flow_items.pack_template_id` when RPC saw the pack sell.
+
+Build (after the 11-28 history re-walk frees the access node):
+1. `mfl_pack_openings` (open tx PK, pack id, template id, opener, opened_at, delivery tx, player ids, players_read, value_usd NULL until priced) fed by the flow-items lane scanning `MFLPack.Opened` + `MFLPlayer.Deposit` (same retry / cursor-hold rules as sales: a failed read holds the cursor).
+2. Match each open to the first Player-deposit tx to the opener within N blocks whose Player count equals the template's slot count; unmatched opens stay unmatched (counted), never guessed.
+3. Value each opening at the Players' comparable AVERAGES (the squad-estimate basis, Σ means ≈ 0.97 of realised); per template publish the distribution of opening values over 30 days next to the pack's primary price — "what openings returned", not an EV promise — and only with enough openings (threshold set by a backtest, like Clubs).
+
 ## UI flow
 
 - **Discovery:** the collection switcher, top-nav Collections menu, footer and sitemap list MFL with a BETA badge (`listedCollections()`). Home, About, Help, the login tagline and the root description do NOT name MFL: their copy promises live FMV and pack EV, which MFL does not have (`publishedCollections()` = edition grain only; pinned).
