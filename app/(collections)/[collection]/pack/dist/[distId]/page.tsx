@@ -32,6 +32,8 @@ import PackHeroArt from "@/components/packs/PackHeroArt"
 // runtime — that's the bug this page was hitting before 2026-05-26.
 import { tierChip } from "@/lib/tier-style"
 import PackShareButton from "@/components/packs/PackShareButton"
+import PackSectionNav from "@/components/packs/PackSectionNav"
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import TrackedOutboundLink from "@/components/TrackedOutboundLink"
 import EditionsGridPaginated, { type EditionTile } from "@/components/entity/EditionsGridPaginated"
 import Breadcrumbs from "@/components/entity/Breadcrumbs"
@@ -1264,6 +1266,9 @@ export default async function PackDetailPage(
           drives the remaining EV · sealed-pack resale. Fetched off the shell
           critical path so the connection burst staggers and a slow section
           degrades to nothing instead of timing out the whole page. ── */}
+      {/* 2026-11-28: sticky jump links — the page runs ~9,000px on a phone. */}
+      <PackSectionNav />
+
       <Suspense fallback={null}>
         <PackStreamedTop
           collection={collection}
@@ -1718,7 +1723,7 @@ function Td({ children, align = "left", color }: { children: React.ReactNode; al
 
 function PackHeroStrip({ collection, editions }: { collection: string; editions: HeroEdition[] }) {
   return (
-    <section
+    <section id="top-chases" data-pack-section="Top chases"
       style={{
         background: "var(--rpc-surface)",
         border: "1px solid var(--rpc-border-subtle)",
@@ -1877,7 +1882,7 @@ function TierOddsPanel({
   if (tiers.length === 0) return null
 
   return (
-    <section
+    <section id="odds" data-pack-section="Odds"
       style={{
         background: "var(--rpc-surface)",
         border: "1px solid var(--rpc-border-subtle)",
@@ -2007,7 +2012,7 @@ function PacksContentRemaining({
   const tiers = hasBars ? orderedTiersWithSupply(originalByTier!) : []
 
   return (
-    <section
+    <section id="remaining" data-pack-section="Remaining"
       style={{
         background: "var(--rpc-surface)",
         border: "1px solid var(--rpc-border-subtle)",
@@ -2192,7 +2197,7 @@ function PackSalesHistory({ rows, names }: { rows: PackSaleRow[]; names: Map<str
   const recent = rows.filter((r) => r.kind === "recent")
 
   return (
-    <section
+    <section id="sales" data-pack-section="Sales"
       style={{
         background: "var(--rpc-surface)",
         border: "1px solid var(--rpc-border-subtle)",
@@ -2287,7 +2292,7 @@ function PackContentsSection({
   // theme tokens (dark text in light mode). On the always-dark CARD_STYLE they
   // rendered black on black, so this card is theme-aware like its contents.
   return (
-    <section style={{ ...CARD_STYLE, background: "var(--rpc-surface)", border: "1px solid var(--rpc-border)" }}>
+    <section id="whats-inside" data-pack-section={"What's Inside"} style={{ ...CARD_STYLE, background: "var(--rpc-surface)", border: "1px solid var(--rpc-border)" }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 12 }}>
         <h2 style={{ margin: 0, fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, letterSpacing: "0.06em", color: "var(--rpc-text-primary)", textTransform: "uppercase" }}>
           What&apos;s Inside
@@ -2341,7 +2346,7 @@ function ContainerContentsSection({
   const cell: React.CSSProperties = { padding: "8px 10px", borderBottom: "1px solid var(--rpc-border)", fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-secondary)" }
   const numCell: React.CSSProperties = { ...cell, textAlign: "right", whiteSpace: "nowrap" }
   return (
-    <section data-testid="container-contents" style={{ ...CARD_STYLE, background: "var(--rpc-surface)", border: "1px solid var(--rpc-border)" }}>
+    <section id="box-contents" data-pack-section="In the box" data-testid="container-contents" style={{ ...CARD_STYLE, background: "var(--rpc-surface)", border: "1px solid var(--rpc-border)" }}>
       <div style={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
         <h2 style={{ margin: 0, fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, letterSpacing: "0.06em", color: "var(--rpc-text-primary)", textTransform: "uppercase" }}>
           What&apos;s inside this {unit}
@@ -2412,7 +2417,7 @@ function ContainerContentsSection({
 function PinnacleDistPinsSection({ pins, listed }: { pins: PinnacleDistPin[]; listed: boolean }) {
   const total = Number(pins[0]?.pulls_named_total ?? 0)
   return (
-    <section style={{ ...CARD_STYLE, background: "var(--rpc-surface)", border: "1px solid var(--rpc-border)" }}>
+    <section id="pins" data-pack-section="Pins" style={{ ...CARD_STYLE, background: "var(--rpc-surface)", border: "1px solid var(--rpc-border)" }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 6, flexWrap: "wrap" }}>
         <h2 style={{ margin: 0, fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, letterSpacing: "0.06em", color: "var(--rpc-text-primary)", textTransform: "uppercase" }}>
           {listed ? "Pins in this drop" : "Pins pulled so far"}
@@ -2438,7 +2443,7 @@ function PinnacleDistPinsSection({ pins, listed }: { pins: PinnacleDistPin[]; li
               <Th align="right">Pulled</Th>
             </tr>
           </thead>
-          <tbody>
+          <ShowMoreRows colSpan={5}>
             {pins.map((p) => {
               const n = Number(p.pulls_observed)
               return (
@@ -2458,7 +2463,7 @@ function PinnacleDistPinsSection({ pins, listed }: { pins: PinnacleDistPin[]; li
                 </tr>
               )
             })}
-          </tbody>
+          </ShowMoreRows>
         </table>
       </div>
     </section>
@@ -2657,7 +2662,7 @@ async function PackStreamedTop({
       )}
 
       {showEvContributors && (
-        <section style={CARD_STYLE}>
+        <section id="ev-drivers" data-pack-section="EV drivers" style={CARD_STYLE}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 6 }}>
             <h2 style={{ margin: 0, fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, letterSpacing: "0.06em", color: "var(--rpc-text-primary)", textTransform: "uppercase" }}>
               What drives the remaining EV
@@ -2681,7 +2686,7 @@ async function PackStreamedTop({
                   <Th align="right">EV share</Th>
                 </tr>
               </thead>
-              <tbody>
+              <ShowMoreRows colSpan={5}>
                 {evContributors.map((c) => {
                   const pull = num(c.pull_prob)
                   const evShare = num(c.pct_of_ev)
@@ -2706,7 +2711,7 @@ async function PackStreamedTop({
                     </tr>
                   )
                 })}
-              </tbody>
+              </ShowMoreRows>
             </table>
           </div>
           <div style={{ marginTop: 10, fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--rpc-text-muted)" }}>
@@ -2796,7 +2801,7 @@ async function PackStreamedBottom({
       <DegradedDataNotice summary={bottomDegraded} />
       <PackSalesHistory rows={salesHistory} names={packSaleNames} />
 
-      {hasDropPool && <section style={CARD_STYLE}>
+      {hasDropPool && <section id="top-pulls" data-pack-section="Top pulls" style={CARD_STYLE}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 10 }}>
           <h2 style={{ margin: 0, fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, letterSpacing: "0.06em", color: "var(--rpc-text-primary)", textTransform: "uppercase" }}>
             Top pulls by EV
@@ -2837,7 +2842,7 @@ async function PackStreamedBottom({
                   <Th align="right">Edition EV</Th>
                 </tr>
               </thead>
-              <tbody>
+              <ShowMoreRows colSpan={6}>
                 {topPulls.map((p) => (
                   <tr key={p.editionId} style={{ borderBottom: "1px solid var(--rpc-border-subtle)" }}>
                     <Td>
@@ -2858,7 +2863,7 @@ async function PackStreamedBottom({
                     </Td>
                   </tr>
                 ))}
-              </tbody>
+              </ShowMoreRows>
             </table>
           </div>
         )}

@@ -791,7 +791,11 @@ function TileMedia({
       style={{
         position: "relative",
         aspectRatio: "1 / 1",
-        minHeight: 160,
+        // 2026-11-28: was `minHeight: 160`. With aspect-ratio 1/1 a 160px
+        // minimum height forces a 160px WIDTH, wider than a phone's 2-column
+        // tile (~138px), so the art spilled out of its card. aspect-ratio
+        // alone reserves the square.
+        width: "100%",
         background: "rgba(0,0,0,0.35)",
         borderRadius: 4,
         overflow: "hidden",

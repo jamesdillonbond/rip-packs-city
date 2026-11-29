@@ -1855,3 +1855,8 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
 [data-theme="light"] .bg-cyan-950 { background-color: color-mix(in srgb, var(--color-cyan-500) 12%, transparent); }
 [data-theme="light"] .bg-amber-950\/10 { background-color: color-mix(in srgb, var(--color-amber-500) 12%, transparent); }
 [data-theme="light"] .hover\:bg-emerald-900\/70:hover { background-color: color-mix(in srgb, var(--color-emerald-500) 20%, transparent); }
+
+/* Pack page jump links (PackSectionNav): land below the sticky header + nav. */
+[data-pack-section] {
+  scroll-margin-top: 112px;
+}
