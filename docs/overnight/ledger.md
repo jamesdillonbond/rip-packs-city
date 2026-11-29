@@ -13,6 +13,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 9:21 PM PT — 🗄 DB — Zero-Yield WARN cleared: atlas-ownership-stage claim moved to the table the arm reads (Trevor approved)
+- `20261129052046` (held for confirmation earlier; Trevor: "I approve") deleted the misplaced row from `pipeline_alert_suppression` and put the paused-lane claim in `pipeline_zero_yield_suppressions`. Read back: `check_zero_yield_lanes()` offenders `[]` (suppressed 13 → 14); md5 of the applied statements = the file (`abf7b57c…`). ⚠ That table has no `expires_at`: **delete the row on/after 2026-12-07, or at once if job 894 is re-activated** (focus.md carries it). Revert: `DELETE FROM public.pipeline_zero_yield_suppressions WHERE pipeline = 'atlas-ownership-stage';`
+
 ### 2026-11-28 · 9:05 PM PT — 📝 DOCS — Candy whale-walk + set-progress filings closed: it is Candy's inventory wallet
 - Inbox `2026-11-27T0107Z` and `2026-11-27T1532Z` dispositioned, no code change. The wallet behind 5 of 6 failed `candy-wallet-refresh` runs is on `candy_holder_board_exclusions` (`candy_inventory`, 11-08): 125,045 Candy MLB rows, 0 sales in 30 d, in no saved wallet. The caps and the partial-count refusal are correct on it. Falsifier in the filings: a collector wallet over 20,000 Candy rows.
 - **Revert:** revert this commit by message.
