@@ -30,3 +30,7 @@ Checked before acting. The trust view reads these two metrics from `rpc_trust_he
 - Every precomputed arm reports **999 (a breach)** once its row is more than 24 h old.
 
 So moving job 330 to 1×/day would breach `trust_precompute_max_age_hours` every afternoon and both Panini arms around the 24 h mark. 2×/day would put the leg's age at ~12 h + run time against a 13 h line. **Lever 1 needs the leg's rows exempted from the max-age arm (and a >24 h tolerance on its two arms) in the same migration — a monitor change, so it is left for an attended session.** Levers 2 and 3 are unaffected. Nothing changed.
+
+## Decision — 2026-11-28 ~8:50 PM PT (Trevor, attended Cowork session): leave it for now
+- Asked with the three levers laid out (2×/day + exempt the two Panini rows from `trust_precompute_max_age_hours` with a ~26 h tolerance; an ingest-written sale-price flag + bounded backfill; per-day counters). Trevor chose **leave it for now**: cost only, no wrong output.
+- Filing stays OPEN. Revisit when Panini ingest work is quiet (not during the FULL-every-8h day-2 read, due 11-30). Do not move job 330's cadence without the monitor exemption in the same migration (see the 6:06 PM addendum).
