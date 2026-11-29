@@ -503,7 +503,9 @@ const MISSING = QUALIFYING.filter((r) => !r.hasHeartbeat)
 //   cron/pinnacle-events-ingest (3,180 / 300,000, watchlisted), pinnacle-listings-retry (9,346 /
 //   300,000) and cron/daily-portfolio-snapshot (30,737 / 300,000, once a day). Coverage, not a
 //   measured emergency; the 72 h maxima are all <= 11 % of the wall.
-const BUDGET = 16
+//   2026-11-28 (later): cron/ufc-enrichment-drain and cron/golazos-discover-buyers converted (16 -> 14) —
+//   both on the original watchlist-32, both tiny (74 / 138 ms maxima), so coverage only.
+const BUDGET = 14
 
 describe("after() routes that log a pipeline run must write an invocation heartbeat", () => {
   it(`is at or below the frozen budget of ${BUDGET}`, () => {

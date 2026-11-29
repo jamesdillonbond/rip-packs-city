@@ -61,6 +61,7 @@
 import { NextRequest, NextResponse, after } from "next/server"
 import { CANONICAL_ORIGIN } from "@/lib/canonical-origin"
 import { supabaseAdmin } from "@/lib/supabase"
+import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import {
   EXCLUDED_ADDRESSES,
@@ -124,6 +125,9 @@ function handle(req: NextRequest) {
   const startedAtIso = new Date().toISOString()
 
   after(async () => {
+    // INVOCATION MARKER FIRST (deep-audit E5, 2026-11-28): a maxDuration kill writes no terminal row,
+    // and this lane is watchlisted, so a kill would read as a cron that never fired.
+    await writeInvocationHeartbeat({ pipeline: PIPELINE_NAME, startedAtMs: Date.parse(startedAtIso), collectionSlug: "laliga_golazos" }, supabaseAdmin)
     try {
       await runDiscovery(origin, startedAtIso)
     } catch (e) {

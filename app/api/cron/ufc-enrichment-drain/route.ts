@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server"
 import { tokenMatches } from "@/lib/auth/bearer-secret"
 import { supabaseAdmin } from "@/lib/supabase"
+import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections"
 
 // 🚨 IMPORTED FROM THE CONSTANTS TABLE, NOT FROM `wallet-backfill-helpers`, AND
@@ -186,6 +187,9 @@ export async function POST(req: NextRequest) {
   // crash before it. (precedent lock-check-batch 36eee2f)
   const startedAtIso = new Date().toISOString()
   after(async () => {
+    // INVOCATION MARKER FIRST (deep-audit E5, 2026-11-28): a maxDuration kill writes no terminal row,
+    // and this lane is watchlisted, so a kill would read as a cron that never fired.
+    await writeInvocationHeartbeat({ pipeline: PIPELINE_NAME, startedAtMs: Date.parse(startedAtIso), collectionSlug: "ufc_strike" }, supabaseAdmin)
     try {
       await runDrain(startedAtIso)
     } catch (e) {
