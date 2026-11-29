@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 5:30 PM PT — ⏰ SCHEDULED + 📝 DOCS — the 11-29 standalone check now also verifies the Panini 8-hour slots
+- **What:** `trig_019D5x4jPo98sKZcXb1nPLkM` (standalone cloud task, Supabase, `persist_session:false`, 11-29 6:10 PM PT) was re-written in full. It now reads (A) job 714 on its 3-hour grid and (B) the Panini FULL-every-8h slots (02/10/18 PT full, other even hours walk) plus the day-2 throughput forecast. The Panini verification no longer depends on `trig_01BciqSGBKJnSvXyTVNmtJ6X`, a reminder that posts into another session. Re-read after the update: environment, connector and run time kept. Errors since MFL / BALLERZ went public (5:23 PM PT): none from them; one first-seen `panini-franchise-checklist` 8 s timeout, honest and retryable. focus.md, the session log and memory updated.
+- **Revert:** `git revert` this commit; its earlier scope was A only (ledger 5:03 PM PT, "thread close-out").
+
 ### 2026-11-28 · 5:26 PM PT — 📝 HANDOFF — Panini freshness-check paragraph handed to Cowork (inbox 2026-11-29T0125Z)
 - **What:** Trevor: "Can you hand that off to cowork or something?" No Cowork session was reachable (ListAgents: two idle cloud sessions), so the edit is filed in the inbox for the Cowork overnight pass, which runs on LAPTOP-E3BDP9VS in Claude Desktop before the task's 11 AM PT 11-29 run. The filing has the verbatim paragraph, the exact insertion point, a verification with `RemoteTrigger get` (prompt contains `REGIME CHANGE 2026-11-28`; binding, cron and folders unchanged), and a stop rule (if Desktop refuses too, leave it for Trevor). INDEX: 717, new 2026-11-29 section; all 27 inbox tests pass. focus.md steer points at it.
 - **Revert:** `git revert` this commit (docs only).
