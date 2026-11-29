@@ -23,6 +23,7 @@
 //
 // See app/insights/top-sales/page.tsx for the data source + server fetch.
 
+import ShowMoreItems from "@/components/ui/ShowMoreItems"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { sectionEmptyCopy } from "@/lib/entity/section-empty-copy"
 import Link from "next/link"
@@ -723,11 +724,11 @@ export default function TopSalesBoardClient({ initialRows, initialFetchedAt, ini
             {sectionEmptyCopy(!seedFailed, "Top sales", "No sales match those filters.")}
           </div>
         ) : (
-          <div className="rpc-ts-list">
+          <ShowMoreItems className="rpc-ts-list" initial={20} mobileOnly noun="sales">
             {rows.map((r, i) => (
               <SaleRow key={r.sale_id} r={r} rank={i + 1} nowMs={nowMs} />
             ))}
-          </div>
+          </ShowMoreItems>
         )}
       </section>
 

@@ -10,6 +10,7 @@
 // HTML (crawlable) instead of only after JS. This component layers on tier /
 // sort filters as progressive enhancement and only refetches when those change.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
@@ -216,7 +217,7 @@ export default function AllDayScarcityBoardClient({
                 <th scope="col" className="rpc-ads-th-num">FMV</th>
               </tr>
             </thead>
-            <tbody>
+            <ShowMoreRows initial={25} mobileOnly>
               {rows.map((r) => (
                 <tr key={r.external_id}>
                   <td className="rpc-ads-td-edition">
@@ -249,7 +250,7 @@ export default function AllDayScarcityBoardClient({
                   </td>
                 </tr>
               ))}
-            </tbody>
+            </ShowMoreRows>
           </table>
         )}
       </section>

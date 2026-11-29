@@ -16,6 +16,7 @@
 // debiased count + the accurate metrics and carries the caveat inline + in the
 // methodology footer.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
@@ -337,7 +338,7 @@ export default function NewCollectorsBoardClient({ initialBoard, initialFetchedA
                     <th scope="col">Days to 10th</th>
                   </tr>
                 </thead>
-                <tbody>
+                <ShowMoreRows initial={25} mobileOnly>
                   {visibleCohorts.map((c: NCCohortRow) => (
                     <tr key={c.cohort_month}>
                       <td className="rpc-nc-td-left">{cohortLabel(c.cohort_month)}</td>
@@ -350,7 +351,7 @@ export default function NewCollectorsBoardClient({ initialBoard, initialFetchedA
                       <td>{fmtDays(c.median_days_to_10th)}</td>
                     </tr>
                   ))}
-                </tbody>
+                </ShowMoreRows>
               </table>
             </div>
             {cohortsDesc.length > COHORT_DEFAULT_MONTHS ? (

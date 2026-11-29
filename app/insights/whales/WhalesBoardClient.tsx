@@ -13,6 +13,7 @@
 // The collection chips switch the leaderboard to one collection's own top 10, so
 // Panini's six-figure prints don't drown every other collection.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useState } from "react"
 import Link from "next/link"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
@@ -177,7 +178,7 @@ export default function WhalesBoardClient({ initialBoard, initialFailed = false 
                         <th scope="col" style={th}>Last buy</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <ShowMoreRows initial={25} mobileOnly>
                       {leaders.map((l) => (
                         <tr key={`${win}-${l.rank}`} style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
                           <td style={{ ...td, ...mono, color: dim }}>{l.rank}</td>
@@ -196,7 +197,7 @@ export default function WhalesBoardClient({ initialBoard, initialFailed = false 
                           <td style={{ ...td, ...mono, color: dim }}>{fmtDay(l.last_at)}</td>
                         </tr>
                       ))}
-                    </tbody>
+                    </ShowMoreRows>
                   </table>
                 </div>
               )}

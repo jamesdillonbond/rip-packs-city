@@ -9,6 +9,7 @@
 // (crawlable) instead of only after JS. This component layers on sort as
 // progressive enhancement and only refetches when the sort changes.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { sectionEmptyCopy } from "@/lib/entity/section-empty-copy"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
@@ -293,7 +294,7 @@ export default function CrossCollectionBoardClient({ initial, initialFailed = fa
                 <th scope="col" className="rpc-cc-th-num rpc-cc-th-emph">Approx FMV</th>
               </tr>
             </thead>
-            <tbody>
+            <ShowMoreRows initial={25} mobileOnly>
               {wallets.map((w) => {
                 const hasTs = Number(w.ts_moments ?? 0) > 0
                 // NFL All Day joined the squeeze check 2026-10-27: an All Day-only bag links there on its own leg.
@@ -345,7 +346,7 @@ export default function CrossCollectionBoardClient({ initial, initialFailed = fa
                   </tr>
                 )
               })}
-            </tbody>
+            </ShowMoreRows>
           </table>
         )}
       </section>
@@ -376,7 +377,7 @@ export default function CrossCollectionBoardClient({ initial, initialFailed = fa
                 <th scope="col" className="rpc-cc-th-num">Cohort moments</th>
               </tr>
             </thead>
-            <tbody>
+            <ShowMoreRows initial={25} mobileOnly>
               {overlap.map((o) => (
                 <tr key={o.set_id}>
                   <td>
@@ -406,7 +407,7 @@ export default function CrossCollectionBoardClient({ initial, initialFailed = fa
                   <td className="rpc-cc-td-num">{fmtInt(o.moments_in_cohort)}</td>
                 </tr>
               ))}
-            </tbody>
+            </ShowMoreRows>
           </table>
         )}
       </section>

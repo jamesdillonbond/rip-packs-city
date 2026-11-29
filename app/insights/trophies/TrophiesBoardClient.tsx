@@ -17,6 +17,7 @@
 //
 // See app/insights/trophies/page.tsx for the data source + server fetch.
 
+import ShowMoreItems from "@/components/ui/ShowMoreItems"
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
@@ -470,11 +471,11 @@ export default function TrophiesBoardClient({
         ) : rows.length === 0 ? (
           <div className="rpc-tr-state">No trophies match those filters.</div>
         ) : (
-          <div className="rpc-tr-grid">
+          <ShowMoreItems className="rpc-tr-grid" initial={20} mobileOnly noun="trophies">
             {rows.map((r) => (
               <TrophyTile key={r.edition_id} r={r} />
             ))}
-          </div>
+          </ShowMoreItems>
         )}
       </section>
 

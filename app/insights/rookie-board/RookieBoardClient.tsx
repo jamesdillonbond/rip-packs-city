@@ -18,6 +18,7 @@
 // off 2026-08-01 under the standing no-confidence-UI policy — the tag was never
 // rendered in the table anyway, only promised in the prose.)
 
+import ShowMoreItems from "@/components/ui/ShowMoreItems"
 import { useMemo, useState } from "react"
 import { sectionEmptyCopy } from "@/lib/entity/section-empty-copy"
 import Link from "next/link"
@@ -526,7 +527,11 @@ export default function RookieBoardClient({ initialRows, initialFetchedAt, initi
               {sectionEmptyCopy(!initialFailed, "Rookie editions", "No rookie editions match those filters.")}
             </div>
           ) : (
-            playerGroups.map((g) => <PlayerCard key={g.player} g={g} />)
+            // 2026-11-28: 62 player blocks ran ~54,000px on a phone and buried the
+            // Burn rankings below — a phone shows 6, then Show all.
+            <ShowMoreItems initial={6} mobileOnly noun="players" testId="rookie-board-players">
+              {playerGroups.map((g) => <PlayerCard key={g.player} g={g} />)}
+            </ShowMoreItems>
           )}
         </section>
       ) : (

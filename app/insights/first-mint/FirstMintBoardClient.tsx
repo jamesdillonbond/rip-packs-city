@@ -10,6 +10,7 @@
 // component layers on the multiplier / tier / drill-down filters as
 // progressive enhancement and only refetches when those change.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
@@ -420,7 +421,7 @@ export default function FirstMintBoardClient({ initial, initialDegraded = null }
                 <th scope="col" className="rpc-fm-th-num rpc-fm-th-emph">Multiplier</th>
               </tr>
             </thead>
-            <tbody>
+            <ShowMoreRows initial={25} mobileOnly>
               {trophies.map((r) => (
                 <tr key={`${r.edition_id}-${r.mint_one_sold_at}`}>
                   <td className="rpc-fm-td-edition">
@@ -460,7 +461,7 @@ export default function FirstMintBoardClient({ initial, initialDegraded = null }
                   <td className="rpc-fm-td-num rpc-fm-td-emph">{fmtMult(r.multiplier)}</td>
                 </tr>
               ))}
-            </tbody>
+            </ShowMoreRows>
           </table>
         )}
       </section>

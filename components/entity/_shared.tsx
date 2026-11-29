@@ -8,6 +8,7 @@
 import Link from "next/link"
 import { displayAddress, truncateAddressForDisplay } from "@/lib/address"
 import type { ReactNode } from "react"
+import ShowMoreBox from "@/components/ui/ShowMoreBox"
 import { fmvBasis } from "@/lib/fmv-basis"
 
 export const EM_DASH = "—"
@@ -337,14 +338,22 @@ export function WalletLink({ address, name, collectionUrlSlug }: { address: stri
 
 // ── Card section wrapper ────────────────────────────────────────────────────
 
-export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+/**
+ * A titled card. 2026-11-28 (Trevor, on a phone): its content is clipped to
+ * ~1.3 phone screens (1,600px on desktop) with "Show all" / "Collapse" when it
+ * runs longer, so one long checklist or roster no longer buries every section
+ * under it. Content that fits is untouched. Pass `collapse={false}` where the
+ * child already collapses itself (EditionsGridPaginated shows 8 tiles + Show
+ * all) so the reader never meets two nested "Show all" buttons.
+ */
+export function Section({ title, action, children, collapse = true }: { title: string; action?: ReactNode; children: ReactNode; collapse?: boolean }) {
   return (
-    <section className="rpc-card" style={{ padding: 18, marginTop: 14 }}>
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 12 }}>
+    <section className="rpc-card" style={{ padding: 18, marginTop: 14, ["--smb-fade-bg" as string]: "var(--rpc-surface-raised)" }}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 12, gap: 8, flexWrap: "wrap" }}>
         <h2 style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16, letterSpacing: "0.10em", textTransform: "uppercase", color: "var(--rpc-text-primary)", margin: 0 }}>{title}</h2>
         {action}
       </div>
-      {children}
+      {collapse ? <ShowMoreBox>{children}</ShowMoreBox> : children}
     </section>
   )
 }

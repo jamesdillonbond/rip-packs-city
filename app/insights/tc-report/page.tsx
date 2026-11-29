@@ -17,6 +17,7 @@
 // indexing (/api/public/queue-wallet) and re-checks; empty says what OUR SCAN found, never what the wallet holds;
 // unknown says we could not tell.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useOwnFlowWallet } from "@/lib/hooks/useOwnFlowWallet"
@@ -564,7 +565,7 @@ function TopSetsBlock({ title, sets, collection }: { title: string; sets: TopSet
             <th scope="col" className="rpc-tc-th-num rpc-tc-th-emph">Completion</th>
           </tr>
         </thead>
-        <tbody>
+        <ShowMoreRows initial={25} mobileOnly>
           {sets.map((s) => (
             <tr key={`${s.set_name}::${s.series ?? "?"}`}>
               <td className="rpc-tc-td-ed">
@@ -585,7 +586,7 @@ function TopSetsBlock({ title, sets, collection }: { title: string; sets: TopSet
               <td className="rpc-tc-td-num rpc-tc-td-emph">{fmtPct(s.completion_pct)}</td>
             </tr>
           ))}
-        </tbody>
+        </ShowMoreRows>
       </table>
       </div>
     </section>
@@ -611,7 +612,7 @@ function AcquisitionsBlock({ title, rows, collection }: { title: string; rows: R
             <th scope="col" className="rpc-tc-th-num">When</th>
           </tr>
         </thead>
-        <tbody>
+        <ShowMoreRows initial={25} mobileOnly>
           {rows.map((a, i) => {
             const h = href(a)
             return (
@@ -639,7 +640,7 @@ function AcquisitionsBlock({ title, rows, collection }: { title: string; rows: R
               </tr>
             )
           })}
-        </tbody>
+        </ShowMoreRows>
       </table>
       </div>
     </section>
@@ -695,7 +696,7 @@ function SqueezeBlock({ title, label, sq, testId }: { title: string; label: stri
               <th scope="col" className="rpc-tc-th-num rpc-tc-th-emph">Squeeze</th>
             </tr>
           </thead>
-          <tbody>
+          <ShowMoreRows initial={25} mobileOnly>
             {sq.top_squeezed.slice(0, 10).map((r, i) => (
               <tr key={r.edition_key ?? `unkeyed-${i}`}>
                 <td className="rpc-tc-td-ed">
@@ -714,7 +715,7 @@ function SqueezeBlock({ title, label, sq, testId }: { title: string; label: stri
                 <td className="rpc-tc-td-num rpc-tc-td-emph">{fmtPct(r.squeeze_pct)}</td>
               </tr>
             ))}
-          </tbody>
+          </ShowMoreRows>
         </table>
         </div>
       ) : null}

@@ -10,6 +10,7 @@
 // layers on franchise / chasers / sort filters as progressive enhancement and
 // only refetches when those change.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
@@ -226,7 +227,7 @@ export default function PinnacleScarcityBoardClient({
                 <th scope="col" className="rpc-ps-th-num">Ask</th>
               </tr>
             </thead>
-            <tbody>
+            <ShowMoreRows initial={25} mobileOnly>
               {rows.map((r) => (
                 <tr key={r.render_id}>
                   <td className="rpc-ps-td-edition">
@@ -252,7 +253,7 @@ export default function PinnacleScarcityBoardClient({
                   <td className="rpc-ps-td-num">{fmtUsd(r.floor_ask)}</td>
                 </tr>
               ))}
-            </tbody>
+            </ShowMoreRows>
           </table>
         )}
       </section>

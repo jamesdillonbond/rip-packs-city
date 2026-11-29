@@ -14,6 +14,7 @@
 // Top Shot's lowest ask. No FMV and no confidence (lib/insights/trade-in-board.ts).
 // A failed read is a banner, never "no editions" or "no Moments".
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import Link from "next/link"
 import {
@@ -239,7 +240,7 @@ export default function TradeInBoardClient({
               <th scope="col" style={{ ...th, textAlign: "right" }}>Cost / pack</th>
             </tr>
           </thead>
-          <tbody>
+          <ShowMoreRows initial={25} mobileOnly>
             {rows.map((r) => (
               <tr key={r.edition_id} style={{ borderTop: "1px solid var(--rpc-border)" }}>
                 <td style={td}>
@@ -266,7 +267,7 @@ export default function TradeInBoardClient({
                 <td style={{ ...td, textAlign: "right", color: "var(--rpc-text-primary)", fontWeight: 700 }}>{fmtUsd(r.cost_per_pack)}</td>
               </tr>
             ))}
-          </tbody>
+          </ShowMoreRows>
         </table>
         {loadFailed ? (
           <div style={{ textAlign: "center", padding: 40, color: "var(--rpc-text-muted)" }}>
@@ -316,7 +317,7 @@ export default function TradeInBoardClient({
                     <th scope="col" style={th}>Cheapest way there</th>
                   </tr>
                 </thead>
-                <tbody>
+                <ShowMoreRows initial={25} mobileOnly>
                   {portfolio.players.map((p) => (
                     <tr key={p.player_name} style={{ borderTop: "1px solid var(--rpc-border)" }}>
                       <td style={td}>
@@ -334,7 +335,7 @@ export default function TradeInBoardClient({
                       <td style={td}>{p.fill ? <FillCell fill={p.fill} /> : <span style={{ color: "var(--rpc-text-muted)" }}>no priced listing right now</span>}</td>
                     </tr>
                   ))}
-                </tbody>
+                </ShowMoreRows>
               </table>
               {portfolio.nextPack.length > 0 ? (
                 <div style={{ marginTop: 24 }}>
@@ -353,7 +354,7 @@ export default function TradeInBoardClient({
                         <th scope="col" style={{ ...th, textAlign: "right" }}>Cost</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <ShowMoreRows initial={25} mobileOnly>
                       {(showAllNext ? portfolio.nextPack : portfolio.nextPack.slice(0, NEXT_PACK_FOLD)).map((f) => (
                         <tr key={`${f.player_name}:${f.edition_id}`} style={{ borderTop: "1px solid var(--rpc-border)" }}>
                           <td style={td}>
@@ -367,7 +368,7 @@ export default function TradeInBoardClient({
                           <td style={{ ...td, textAlign: "right", color: "var(--rpc-red-text)", fontWeight: 800 }}>{fmtUsd(f.cost)}</td>
                         </tr>
                       ))}
-                    </tbody>
+                    </ShowMoreRows>
                   </table>
                   {portfolio.nextPack.length > NEXT_PACK_FOLD && !showAllNext ? (
                     <button type="button" onClick={() => setShowAllNext(true)} style={{ ...chipBtn(false), marginTop: 10 }}>

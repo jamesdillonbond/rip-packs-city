@@ -12,6 +12,7 @@
 // where both sides traded at least 3 times in 90 days; the view leaves it NULL
 // otherwise, and this renders "—", never a guessed number.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import Link from "next/link"
 import {
@@ -169,7 +170,7 @@ export default function AutographsBoardClient({
               <th scope="col" style={{ ...th, textAlign: "right" }}>Premium</th>
             </tr>
           </thead>
-          <tbody>
+          <ShowMoreRows initial={25} mobileOnly>
             {rows.map((r) => (
               <tr key={r.edition_id} style={{ borderTop: "1px solid var(--rpc-border)" }}>
                 <td style={td}>
@@ -203,7 +204,7 @@ export default function AutographsBoardClient({
                 <td style={{ ...td, textAlign: "right", color: "var(--rpc-red-text)", fontWeight: 800 }}>{fmtMult(r.premium_x)}</td>
               </tr>
             ))}
-          </tbody>
+          </ShowMoreRows>
         </table>
         {loadFailed ? (
           <div style={{ textAlign: "center", padding: 40, color: "var(--rpc-text-muted)" }}>

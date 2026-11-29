@@ -14,6 +14,7 @@
 // nothing user-facing shows our confidence in the pricing. The API still
 // accepts conf=all; the board never sends it.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import Link from "next/link"
 import type { ParallelRow, ParallelSortKey } from "@/lib/parallel-premiums-board"
@@ -216,7 +217,7 @@ export default function ParallelPremiumsBoardClient({
               <th scope="col" style={{ ...th, textAlign: "right" }}>Premium</th>
             </tr>
           </thead>
-          <tbody>
+          <ShowMoreRows initial={25} mobileOnly>
             {rows.map((r) => (
               <tr key={r.edition_id} style={{ borderTop: "1px solid var(--rpc-border)" }}>
                 <td style={td}>
@@ -232,7 +233,7 @@ export default function ParallelPremiumsBoardClient({
                 <td style={{ ...td, textAlign: "right", color: "var(--rpc-red-text)", fontWeight: 800 }}>{fmtMult(r.premium_mult)}</td>
               </tr>
             ))}
-          </tbody>
+          </ShowMoreRows>
         </table>
         {loadFailed ? (
           <div style={{ textAlign: "center", padding: 40, color: "var(--rpc-text-muted)" }}>

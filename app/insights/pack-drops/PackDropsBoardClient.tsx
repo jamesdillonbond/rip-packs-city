@@ -15,6 +15,7 @@
 // level (the parallel premium is the serial-FMV layer's job), and a name/set
 // mismatch can miss an edition — both flagged, never papered over.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { slugifyPlayerName } from "@/lib/entity-labels"
 // ⓘ Lives under lib/entity/ but is deliberately NOT entity-scoped: its own header
@@ -164,7 +165,7 @@ function OddsTable({ drop }: { drop: ScoredDrop }) {
             <th scope="col" className="rpc-pd-th rpc-pd-num">≥1 per pack</th>
           </tr>
         </thead>
-        <tbody>
+        <ShowMoreRows initial={25} mobileOnly>
           {tiers.map((t) => (
             <tr key={t.tier} className="rpc-pd-tr">
               <td className="rpc-pd-td">{t.tier}</td>
@@ -173,7 +174,7 @@ function OddsTable({ drop }: { drop: ScoredDrop }) {
               <td className="rpc-pd-td rpc-pd-num">{fmtProb(t.perPackAtLeastOne)}</td>
             </tr>
           ))}
-        </tbody>
+        </ShowMoreRows>
       </table>
       {drop.odds?.disclaimer ? <p className="rpc-pd-disclaimer">{drop.odds.disclaimer}</p> : null}
     </div>
@@ -245,11 +246,11 @@ function DropCard({ drop }: { drop: ScoredDrop }) {
               <th scope="col" className="rpc-pd-th rpc-pd-match">Matched</th>
             </tr>
           </thead>
-          <tbody>
+          <ShowMoreRows initial={25} mobileOnly>
             {drop.rows.map((r, i) => (
               <EditionRow key={`${r.player}-${r.set}-${r.series}-${i}`} r={r} />
             ))}
-          </tbody>
+          </ShowMoreRows>
         </table>
       </div>
 

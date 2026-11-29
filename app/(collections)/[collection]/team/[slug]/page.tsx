@@ -330,7 +330,7 @@ export default async function TeamPage(props: { params: Promise<{ collection: st
           collapse: on a franchise that plainly has editions, an absent section
           reads as "there are none". Now it renders and says which it is. */}
       {(topEditions.rows.length > 0 || !topEditions.ok) && (
-        <Section title="Top Editions">
+        <Section title="Top Editions" collapse={false}>
           {!topEditions.ok ? (
             <SectionUnavailable noun={`${detail.team_name}\u2019s top editions`} />
           ) : (

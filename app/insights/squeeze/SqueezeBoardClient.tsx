@@ -20,6 +20,7 @@
 // show under the All Day toggle, not while its read is in flight, not after it
 // fails. All Day has no owner census, so the Top-5 column and sort are hidden.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { setWithParallel } from "@/lib/edition-parallel"
@@ -814,7 +815,7 @@ export default function SqueezeBoardClient({
                 <th scope="col" className="rpc-sq-th-num">Low ask</th>
               </tr>
             </thead>
-            <tbody>
+            <ShowMoreRows initial={25} mobileOnly>
               {filtered.map((r) => {
                 // Prefer the canonical edition page (corpus internal link);
                 // fall back to /moment/<uuid> when external_id is absent.
@@ -891,7 +892,7 @@ export default function SqueezeBoardClient({
                 </tr>
                 )
               })}
-            </tbody>
+            </ShowMoreRows>
           </table>
         )}
       </section>

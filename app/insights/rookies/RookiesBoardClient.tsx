@@ -14,6 +14,7 @@
 // enhancement and only refetches when the user changes the sort — the default
 // (GMV-desc) view never refetches on mount.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
@@ -320,7 +321,7 @@ export default function RookiesBoardClient({ initial, initialDegraded = null }: 
                 <th scope="col" className="rpc-rk-th-num">Top mint-1</th>
               </tr>
             </thead>
-            <tbody>
+            <ShowMoreRows initial={25} mobileOnly>
               {rows.map((r) => (
                 <tr key={r.player_name}>
                   <td>
@@ -361,7 +362,7 @@ export default function RookiesBoardClient({ initial, initialDegraded = null }: 
                   <td className="rpc-rk-td-num">{fmtUsd(r.max_mint_one_sale_usd)}</td>
                 </tr>
               ))}
-            </tbody>
+            </ShowMoreRows>
           </table>
         )}
       </section>

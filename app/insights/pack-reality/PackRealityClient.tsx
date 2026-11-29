@@ -24,6 +24,7 @@
 //   4. Top-EV pack ranker with high-variance caveat flag
 //   5. Methodology + share button
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { usdSignFirst } from "@/lib/usd-format"
@@ -475,7 +476,7 @@ export default function PackRealityClient({
                 <th scope="col" className="rpc-pr-th-num">Flag</th>
               </tr>
             </thead>
-            <tbody>
+            <ShowMoreRows initial={25} mobileOnly>
               {(data?.top_ev ?? []).map((row) => (
                 <tr key={row.pack_listing_id}>
                   <td className="rpc-pr-td-pack">
@@ -524,7 +525,7 @@ export default function PackRealityClient({
                   </td>
                 </tr>
               ))}
-            </tbody>
+            </ShowMoreRows>
           </table>
           </div>
         )}
@@ -609,7 +610,7 @@ function MvrTable({
             <th scope="col" className="rpc-pr-th-num">Opens</th>
           </tr>
         </thead>
-        <tbody>
+        <ShowMoreRows initial={25} mobileOnly>
           {rows.map((row) => (
             <tr key={row.dist_id}>
               <td className="rpc-pr-td-pack">
@@ -651,7 +652,7 @@ function MvrTable({
               <td className="rpc-pr-td-num rpc-pr-td-soft">{fmtInt(row.n_opens)}</td>
             </tr>
           ))}
-        </tbody>
+        </ShowMoreRows>
       </table>
     </div>
   )

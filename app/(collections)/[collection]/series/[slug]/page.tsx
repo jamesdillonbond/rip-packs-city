@@ -334,7 +334,7 @@ export default async function SeriesPage(props: { params: Promise<{ collection: 
       ) : (
         <>
           {/* ── Top 25 ────────────────────────────────────────────────────── */}
-          <Section title="Top Editions">
+          <Section title="Top Editions" collapse={false}>
             {editionsOk ? (
               <EditionsGridPaginated
                 collectionUrlSlug={collection}

@@ -429,7 +429,7 @@ export default async function SetPage(props: { params: Promise<{ collection: str
       )}
 
       {/* ── Editions grid ────────────────────────────────────────────────── */}
-      <Section title="Editions">
+      <Section title="Editions" collapse={false}>
         {editionsOk ? (
           <EditionsGridPaginated
             collectionUrlSlug={collection}

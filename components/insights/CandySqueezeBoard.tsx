@@ -8,6 +8,7 @@
 // dated by the newest sweep; a missing floor is "none listed", never $0. A set RPC cannot vouch for (no Magic Eden
 // market, a stale or failed sweep, no clean census walk) is never offered in the picker, so it can never read "0 listed".
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import Link from "next/link"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
@@ -156,7 +157,7 @@ export default function CandySqueezeBoard({
                   <th scope="col" style={head}>Sales 30d</th>
                 </tr>
               </thead>
-              <tbody>
+              <ShowMoreRows initial={25} mobileOnly>
                 {d.rows.map((r) => (
                   <tr key={r.external_id} style={{ borderTop: "1px solid var(--rpc-border-subtle)" }}>
                     <td style={{ ...cell, textAlign: "left", whiteSpace: "normal", minWidth: 200 }}>
@@ -176,7 +177,7 @@ export default function CandySqueezeBoard({
                     <td style={cell}>{r.sales_30d.toLocaleString("en-US")}</td>
                   </tr>
                 ))}
-              </tbody>
+              </ShowMoreRows>
             </table>
           </div>
           {d.editions_ranked > d.rows.length ? (

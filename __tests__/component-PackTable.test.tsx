@@ -17,7 +17,7 @@ vi.mock("next/link", () => ({
   ),
 }))
 
-import PackTable, { type PackRow, depletionAgeLabel, PACK_PAGE } from "@/components/packs/PackTable"
+import PackTable, { type PackRow, depletionAgeLabel, PACK_PAGE, MOBILE_PACK_PAGE } from "@/components/packs/PackTable"
 
 afterEach(() => {
   cleanup()
@@ -456,11 +456,22 @@ describe("PackTable — row navigation + header sort", () => {
 describe("PackTable — rows render a page at a time", () => {
   const many = () => Array.from({ length: 250 }, (_, i) => row({ title: `Pack ${i}`, evMarginPct: (250 - i) / 1000 }))
 
-  it("renders the first PACK_PAGE rows in BOTH layouts, not all of them", () => {
+  it("renders the first page in each layout, not all of them (desktop PACK_PAGE, phone MOBILE_PACK_PAGE)", () => {
     const { container } = render(<PackTable rows={many()} collection="nba-top-shot" />)
     expect(container.querySelectorAll("tbody tr")).toHaveLength(PACK_PAGE)
-    expect(container.querySelectorAll(".md\\:hidden > div")).toHaveLength(PACK_PAGE)
+    expect(container.querySelectorAll("[data-testid='pack-cards-mobile'] > div")).toHaveLength(MOBILE_PACK_PAGE)
     expect(container.textContent).toContain(`SHOWING ${PACK_PAGE} OF 250`)
+    expect(container.textContent).toContain(`${MOBILE_PACK_PAGE} OF 250 PACKS`)
+  })
+
+  // 2026-11-28 (Trevor, on a phone): 100 cards ran ~17,500px; a phone pages by 20.
+  it("the phone list grows by MOBILE_PACK_PAGE and resets with the rows", () => {
+    const { container, getByRole, rerender } = render(<PackTable rows={many()} collection="nba-top-shot" />)
+    fireEvent.click(getByRole("button", { name: `SHOW ${MOBILE_PACK_PAGE} MORE PACKS` }))
+    expect(container.querySelectorAll("[data-testid='pack-cards-mobile'] > div")).toHaveLength(2 * MOBILE_PACK_PAGE)
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(PACK_PAGE) // desktop untouched
+    rerender(<PackTable rows={many()} collection="nba-top-shot" />)
+    expect(container.querySelectorAll("[data-testid='pack-cards-mobile'] > div")).toHaveLength(MOBILE_PACK_PAGE)
   })
 
   it("SHOW MORE adds the next page, and the last page names only what is left", () => {
@@ -469,7 +480,7 @@ describe("PackTable — rows render a page at a time", () => {
     expect(container.querySelectorAll("tbody tr")).toHaveLength(2 * PACK_PAGE)
     fireEvent.click(getByRole("button", { name: "SHOW 50 MORE" }))
     expect(container.querySelectorAll("tbody tr")).toHaveLength(250)
-    expect(container.textContent).not.toContain("SHOWING")
+    expect(container.querySelector("[data-testid='pack-table-pager']")).toBeNull()
   })
 
   it("a new row set starts again at the first page", () => {
@@ -479,9 +490,14 @@ describe("PackTable — rows render a page at a time", () => {
     expect(container.querySelectorAll("tbody tr")).toHaveLength(PACK_PAGE)
   })
 
-  it("a board of PACK_PAGE or fewer shows no pager", () => {
+  it("a board of MOBILE_PACK_PAGE or fewer shows no pager in either layout", () => {
+    const { container } = render(<PackTable rows={many().slice(0, MOBILE_PACK_PAGE)} collection="nba-top-shot" />)
+    expect(container.textContent).not.toContain("SHOW")
+  })
+
+  it("a board of PACK_PAGE or fewer shows no desktop pager", () => {
     const { container } = render(<PackTable rows={many().slice(0, 40)} collection="nba-top-shot" />)
     expect(container.querySelectorAll("tbody tr")).toHaveLength(40)
-    expect(container.textContent).not.toContain("SHOW")
+    expect(container.querySelector("[data-testid='pack-table-pager']")).toBeNull()
   })
 })

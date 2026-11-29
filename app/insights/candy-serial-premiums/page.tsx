@@ -10,6 +10,7 @@
 // is lib/insights/candy-parity-boards.ts. A failed read renders the degraded notice, never an empty board; a premium
 // without ≥ 3 comparables is "—", never 1.0×. Buyers never named.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import Link from "next/link"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
@@ -120,7 +121,7 @@ export default async function CandySerialPremiumsPage() {
                   <th scope="col" style={head}>Premium</th>
                 </tr>
               </thead>
-              <tbody>
+              <ShowMoreRows initial={25} mobileOnly>
                 {rows.map((r) => (
                   <tr key={`${r.external_id}-${r.serial_number}-${r.sold_at}`} style={{ borderTop: "1px solid var(--rpc-border-subtle)" }}>
                     <td style={{ ...cell, textAlign: "left", whiteSpace: "normal", minWidth: 200 }}>
@@ -144,7 +145,7 @@ export default async function CandySerialPremiumsPage() {
                     <td style={{ ...cell, fontWeight: 700 }}>{fmtMultiplier(r.multiplier)}</td>
                   </tr>
                 ))}
-              </tbody>
+              </ShowMoreRows>
             </table>
           </div>
         </section>

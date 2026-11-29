@@ -1,4 +1,5 @@
 "use client";
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useState } from "react";
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp";
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice";
@@ -500,7 +501,7 @@ export default function PaniniSqueezeClient({
             {th("serial_low_ask_usd", "Ask", true)}
             {th("fmv_usd", "FMV", true)}
           </tr></thead>
-          <tbody>
+          <ShowMoreRows initial={25} mobileOnly>
             {visible.length === 0 ? (
               <tr><td colSpan={10} className="psq-par">{readFailed ? "Couldn't load this board — treat it as unknown, not zero. Reload shortly." : "No editions match."}</td></tr>
             ) : visible.map((r) => (
@@ -533,7 +534,7 @@ export default function PaniniSqueezeClient({
                 </td>
               </tr>
             ))}
-          </tbody>
+          </ShowMoreRows>
         </table>
       </div>
 

@@ -16,6 +16,7 @@
 //   · capped lists say they are capped; dates are absolute PT (no reader clock in render)
 //   · RPC is read-only: rows link the edition page, nothing else
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useState, type CSSProperties } from "react"
 import Link from "next/link"
 import type { PaniniPremiumsPayload, PaniniParallelPremium, PaniniSerialPremium } from "@/lib/insights/panini-premiums"
@@ -250,7 +251,7 @@ function ParallelTable({ rows }: { rows: PaniniParallelPremium[] }) {
             ))}
           </tr>
         </thead>
-        <tbody>
+        <ShowMoreRows initial={25} mobileOnly>
           {rows.map((r) => (
             <tr key={r.external_id}>
               <td style={{ ...td, color: "var(--rpc-text-primary)" }}>
@@ -267,7 +268,7 @@ function ParallelTable({ rows }: { rows: PaniniParallelPremium[] }) {
               <td style={{ ...td, color: "var(--rpc-text-primary)", fontFamily: mono }}>{mult(r.premium_mult)}</td>
             </tr>
           ))}
-        </tbody>
+        </ShowMoreRows>
       </table>
     </div>
   )
@@ -284,7 +285,7 @@ function SerialTable({ rows }: { rows: PaniniSerialPremium[] }) {
             ))}
           </tr>
         </thead>
-        <tbody>
+        <ShowMoreRows initial={25} mobileOnly>
           {rows.map((r) => (
             <tr key={`${r.sku}|${r.sold_at ?? ""}`}>
               <td style={{ ...td, color: "var(--rpc-text-primary)" }}>
@@ -308,7 +309,7 @@ function SerialTable({ rows }: { rows: PaniniSerialPremium[] }) {
               <td style={td}>{ptWhen(r.sold_at, false)}</td>
             </tr>
           ))}
-        </tbody>
+        </ShowMoreRows>
       </table>
     </div>
   )

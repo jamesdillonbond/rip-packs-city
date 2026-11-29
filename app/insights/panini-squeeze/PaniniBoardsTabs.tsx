@@ -16,6 +16,7 @@
 //     tab sorts by edition count and says so, rather than ranking by a sum an
 //     ask can inflate.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice";
@@ -329,7 +330,7 @@ function Table({ head, children }: { head: string[]; children: React.ReactNode }
         <thead>
           <tr>{head.map((h) => <th scope="col" key={h} style={th}>{h}</th>)}</tr>
         </thead>
-        <tbody>{children}</tbody>
+        <ShowMoreRows initial={25} mobileOnly>{children}</ShowMoreRows>
       </table>
     </div>
   );

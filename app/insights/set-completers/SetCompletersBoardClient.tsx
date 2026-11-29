@@ -5,6 +5,7 @@
 // local sort and renders the freshness stamp. RPC tokens only — no hardcoded hex.
 "use client"
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useMemo, useState, type CSSProperties } from "react"
 import Link from "next/link"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
@@ -112,7 +113,7 @@ export default function SetCompletersBoardClient({
                 <th scope="col" style={thStyle("right")}>Completion rate</th>
               </tr>
             </thead>
-            <tbody>
+            <ShowMoreRows initial={25} mobileOnly>
               {rows.map((r) => (
                 <tr key={r.set_id_onchain}>
                   <td style={tdStyle("left")}>
@@ -125,7 +126,7 @@ export default function SetCompletersBoardClient({
                   <td style={tdStyle("right")}><span className="rpc-mono" style={{ color: "var(--rpc-text-primary)" }}>{fmtPct(r.completion_rate)}</span></td>
                 </tr>
               ))}
-            </tbody>
+            </ShowMoreRows>
           </table>
         </div>
       )}

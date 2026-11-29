@@ -15,6 +15,7 @@
 // route. The server seed is Top Shot's, so the rows and stamp on screen are
 // gated on the collection they were READ for — never Top Shot's under All Day.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { seriesDisplay, CURRENT_TOP_SHOT_SERIES } from "@/lib/series-label"
 import Link from "next/link"
@@ -315,7 +316,7 @@ export default function SetSqueezeBoardClient({
                 <th scope="col" className="rpc-ss-th-num">Max</th>
               </tr>
             </thead>
-            <tbody>
+            <ShowMoreRows initial={25} mobileOnly>
               {shownRows.map((r) => (
                 <tr key={r.set_id}>
                   <td className="rpc-ss-td-set">
@@ -365,7 +366,7 @@ export default function SetSqueezeBoardClient({
                   <td className="rpc-ss-td-num">{fmtPct(r.max_squeeze_pct)}</td>
                 </tr>
               ))}
-            </tbody>
+            </ShowMoreRows>
           </table>
         )}
       </section>

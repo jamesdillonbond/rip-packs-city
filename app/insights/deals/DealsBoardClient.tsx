@@ -12,6 +12,7 @@
 // and only refetches when those change — the default view never refetches on
 // mount.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
@@ -607,7 +608,7 @@ export default function DealsBoardClient({
                   <th scope="col" className="rpc-dl-th-num">Mint</th>
                 </tr>
               </thead>
-              <tbody>
+              <ShowMoreRows initial={25} mobileOnly>
                 {rows.map((r) => {
                   const title = r.player_name ?? r.name ?? "—"
                   const inner = (
@@ -707,7 +708,7 @@ export default function DealsBoardClient({
                   </tr>
                   )
                 })}
-              </tbody>
+              </ShowMoreRows>
             </table>
           </div>
         )}

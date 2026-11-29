@@ -17,6 +17,8 @@
 // live pack book (every few min), NOT an exact on-chain listing timestamp —
 // Top Shot's pack API doesn't expose one. Honest framing in the methodology.
 
+import ShowMoreItems from "@/components/ui/ShowMoreItems"
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
@@ -681,7 +683,7 @@ export default function PackSniperClient({ initialDeals, initialFetchedAt, initi
             listed.
           </div>
         ) : isNarrow ? (
-          <div className="rpc-ps-cards">
+          <ShowMoreItems className="rpc-ps-cards" initial={20} mobileOnly noun="packs">
             {processed.map((d) => (
               <div key={`${collection}-${d.distId}`} className="rpc-ps-card">
                 <Link href={d.detailHref} className="rpc-ps-card-head">
@@ -760,7 +762,7 @@ export default function PackSniperClient({ initialDeals, initialFetchedAt, initi
                 </div>
               </div>
             ))}
-          </div>
+          </ShowMoreItems>
         ) : (
           <table className="rpc-ps-table">
             <thead>
@@ -774,7 +776,7 @@ export default function PackSniperClient({ initialDeals, initialFetchedAt, initi
                 <th scope="col" className="rpc-ps-th-act">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <ShowMoreRows initial={25} mobileOnly>
               {processed.map((d) => (
                 <tr key={`${collection}-${d.distId}`} className="rpc-ps-row">
                   <td className="rpc-ps-td-pack">
@@ -866,7 +868,7 @@ export default function PackSniperClient({ initialDeals, initialFetchedAt, initi
                   </td>
                 </tr>
               ))}
-            </tbody>
+            </ShowMoreRows>
           </table>
         )}
       </section>

@@ -10,6 +10,7 @@
 // after JS. This component layers on tier / bid-meets-floor / sort / drill-down
 // as progressive enhancement and only refetches when those change.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { boardCountFloor } from "@/lib/insights/board-meta"
 import Link from "next/link"
@@ -470,7 +471,7 @@ export default function OfferSpreadBoardClient({
                   <th scope="col" className="rpc-os-th-num">Mint</th>
                 </tr>
               </thead>
-              <tbody>
+              <ShowMoreRows initial={25} mobileOnly>
                 {rows.map((r) => (
                   <tr key={r.external_id ?? `${r.player_name}-${r.set_name}`} className="rpc-os-row">
                     <td className="rpc-os-td-player">
@@ -537,7 +538,7 @@ export default function OfferSpreadBoardClient({
                     <td className="rpc-os-td-num">{fmtInt(r.circulation_count)}</td>
                   </tr>
                 ))}
-              </tbody>
+              </ShowMoreRows>
             </table>
           </div>
         )}

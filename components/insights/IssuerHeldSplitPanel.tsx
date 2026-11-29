@@ -7,6 +7,7 @@
 // Three states, never two: `failed` (the read died — say so), a split that is not
 // provable yet (render its status, never a 0), and a known split.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import type { CSSProperties } from "react"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
 import { fmtCount } from "@/lib/insights/market-cap-format"
@@ -62,7 +63,7 @@ export default function IssuerHeldSplitPanel({ rows, failed }: { rows: IssuerSpl
                   <th scope="col" style={th("right")}>Reserve, never packed</th>
                 </tr>
               </thead>
-              <tbody>
+              <ShowMoreRows initial={25} mobileOnly>
                 {[...tiers, total].map((r) => {
                   const k = isSplitKnown(r)
                   return (
@@ -79,7 +80,7 @@ export default function IssuerHeldSplitPanel({ rows, failed }: { rows: IssuerSpl
                     </tr>
                   )
                 })}
-              </tbody>
+              </ShowMoreRows>
             </table>
           </div>
           <p className="rpc-mono" style={{ marginTop: 10, maxWidth: 820, fontSize: 11, lineHeight: 1.6, color: "var(--rpc-text-muted)" }}>

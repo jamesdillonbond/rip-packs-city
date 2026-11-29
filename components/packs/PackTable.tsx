@@ -400,6 +400,9 @@ function trackPackBuyClick(collection: string, r: PackRow, href: string, surface
 // Sniper (SNIPER_PAGE): the count resets whenever the rows or the sort change
 // (keyed, not reset in an effect).
 export const PACK_PAGE = 100
+// 2026-11-28 (Trevor, on a phone): 100 mobile cards ran ~17,500px — a phone
+// pages by 20 instead (its own counter; the desktop table keeps PACK_PAGE).
+export const MOBILE_PACK_PAGE = 20
 
 export default function PackTable({
   rows,
@@ -439,6 +442,11 @@ export default function PackTable({
   )
   const shownCount = pageSel.rows === rows && pageSel.sortKey === sortKey && pageSel.sortDir === sortDir ? pageSel.n : PACK_PAGE
   const shown = sorted.slice(0, shownCount)
+  const [mobileSel, setMobileSel] = useState<{ rows: PackRow[]; sortKey: SortKey; sortDir: 'asc' | 'desc'; n: number }>(
+    { rows, sortKey, sortDir, n: MOBILE_PACK_PAGE },
+  )
+  const mobileCount = mobileSel.rows === rows && mobileSel.sortKey === sortKey && mobileSel.sortDir === sortDir ? mobileSel.n : MOBILE_PACK_PAGE
+  const mobileShown = sorted.slice(0, mobileCount)
 
   const setSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -684,8 +692,8 @@ export default function PackTable({
       </div>
 
       {/* Mobile + small tablet: card layout */}
-      <div className={`md:hidden space-y-2 ${className}`}>
-        {shown.map((r) => (
+      <div className={`md:hidden space-y-2 ${className}`} data-testid="pack-cards-mobile">
+        {mobileShown.map((r) => (
           <div key={r.id} role="presentation" onClick={(e) => { const t = e.target as HTMLElement; if (t.closest('a,button')) return; if (r.detailHref) router.push(r.detailHref) }} className={'rounded-xl border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-3' + (r.detailHref ? ' cursor-pointer' : '')}>
             <div className="flex items-start gap-3">
               {r.detailHref ? (
@@ -845,8 +853,20 @@ export default function PackTable({
         ))}
       </div>
 
+      {sorted.length > mobileShown.length && (
+        <div className="md:hidden flex items-center justify-center gap-3 flex-wrap" data-testid="pack-cards-mobile-pager" style={{ marginTop: 12, fontFamily: 'var(--font-mono)', fontSize: 'var(--text-sm)', color: 'var(--rpc-text-muted)' }}>
+          <span>{mobileShown.length} OF {sorted.length} PACKS</span>
+          <button
+            type="button"
+            className="rpc-chip min-h-[44px]"
+            onClick={() => setMobileSel({ rows, sortKey, sortDir, n: mobileShown.length + MOBILE_PACK_PAGE })}
+          >
+            SHOW {Math.min(MOBILE_PACK_PAGE, sorted.length - mobileShown.length)} MORE PACKS
+          </button>
+        </div>
+      )}
       {sorted.length > shown.length && (
-        <div className="flex items-center justify-center gap-3 flex-wrap" style={{ marginTop: 12, fontFamily: 'var(--font-mono)', fontSize: 'var(--text-sm)', color: 'var(--rpc-text-muted)' }}>
+        <div className="hidden md:flex items-center justify-center gap-3 flex-wrap" data-testid="pack-table-pager" style={{ marginTop: 12, fontFamily: 'var(--font-mono)', fontSize: 'var(--text-sm)', color: 'var(--rpc-text-muted)' }}>
           <span>SHOWING {shown.length} OF {sorted.length}</span>
           <button
             type="button"

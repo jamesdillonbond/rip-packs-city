@@ -12,6 +12,7 @@
 // attributes opened packs to PAID distributions. Until a paid dist clears the
 // open threshold the board renders an honest "still gathering" empty state.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import Link from "next/link"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
@@ -80,7 +81,7 @@ function RealizedTable({ rows, accent }: { rows: PackRealityRow[]; accent: strin
             <th scope="col" style={{ padding: "6px 10px", fontWeight: 600, textAlign: "right" }}>Opens · valued</th>
           </tr>
         </thead>
-        <tbody>
+        <ShowMoreRows initial={25} mobileOnly>
           {rows.map((r) => {
             const ratio = num(r.realized_to_modeled_ratio)
             return (
@@ -101,7 +102,7 @@ function RealizedTable({ rows, accent }: { rows: PackRealityRow[]; accent: strin
               </tr>
             )
           })}
-        </tbody>
+        </ShowMoreRows>
       </table>
     </div>
   )

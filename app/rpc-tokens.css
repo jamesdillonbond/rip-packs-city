@@ -1860,3 +1860,25 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
 [data-pack-section] {
   scroll-margin-top: 112px;
 }
+
+/* ShowMoreBox (components/ui/ShowMoreBox.tsx): clip long content to a height
+   that depends on the viewport, with a fade over the cut edge. The fade uses
+   --smb-fade-bg, which defaults to the page background; a box inside a card
+   sets it to the card's surface. */
+.rpc-show-more-box {
+  --smb-max: var(--smb-desktop, 1600px);
+}
+@media (max-width: 640px) {
+  .rpc-show-more-box {
+    --smb-max: var(--smb-mobile, 1100px);
+  }
+}
+.rpc-show-more-box__fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 96px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--smb-fade-bg, var(--rpc-bg)));
+}

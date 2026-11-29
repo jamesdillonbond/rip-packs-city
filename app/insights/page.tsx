@@ -6,6 +6,7 @@
 // get_insights_hub_stats RPC, plus a compact market-overview band. ISR-cached
 // every 30 minutes so the numbers stay current without hitting the DB per hit.
 
+import ShowMoreBox from "@/components/ui/ShowMoreBox"
 import Link from "next/link"
 import { IA_GROUPS, groupForPath, type IaGroupId } from "@/lib/ia"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
@@ -573,6 +574,9 @@ export default async function InsightsIndexPage() {
             {/* the separator is real text, so a screen reader does not read "InsightsWhat the…" */}
             <span className="rpc-ins-group-job">{" · "}{IA_GROUPS.find((g) => g.id === gid)?.job}</span>
           </h2>
+      {/* 2026-11-28: the first group holds 31 boards (8,700px on a phone) and
+          buried Market / Packs / Trade under it — clipped with Show all. */}
+      <ShowMoreBox label={`${cards.length} boards`} testId={`ins-group-${gid}-more`}>
       <section className="rpc-ins-grid">
         {cards.map((c) => {
           const stat = stats ? liveStat(c.slug, stats.insights) : null
@@ -599,6 +603,7 @@ export default async function InsightsIndexPage() {
           )
         })}
       </section>
+      </ShowMoreBox>
         </section>
       ))}
 

@@ -16,6 +16,7 @@
 // wallet published as an empty one. A bag renders ONLY when the read found moments; a never-scanned wallet
 // is queued for indexing (/api/public/queue-wallet, as /share does) and re-checked.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useOwnFlowWallet } from "@/lib/hooks/useOwnFlowWallet"
@@ -394,7 +395,7 @@ export default function SqueezeCheckPage() {
                     <th scope="col" className="rpc-sc-th-num rpc-sc-th-emph">Squeeze</th>
                   </tr>
                 </thead>
-                <tbody>
+                <ShowMoreRows initial={25} mobileOnly>
                   {summary.top_squeezed.map((r, i) => (
                     <tr key={r.edition_key ?? `unkeyed-${i}`}>
                       <td className="rpc-sc-td-ed">
@@ -413,7 +414,7 @@ export default function SqueezeCheckPage() {
                       <td className="rpc-sc-td-num rpc-sc-td-emph">{fmtPct(r.squeeze_pct)}</td>
                     </tr>
                   ))}
-                </tbody>
+                </ShowMoreRows>
               </table>
               </div>
             )}

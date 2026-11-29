@@ -8,6 +8,7 @@
 // lib/insights/pinnacle-pack-reality-board.ts; a failed read renders the degraded notice, never an
 // empty board, and an unknown value renders "—", never $0. No FMV confidence anywhere (internal only).
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import Link from "next/link"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
@@ -92,7 +93,7 @@ export default async function PinnaclePackRealityPage() {
                   <th scope="col" style={head}>Best pull</th>
                 </tr>
               </thead>
-              <tbody>
+              <ShowMoreRows initial={25} mobileOnly>
                 {drops.map((d) => {
                   const ratio = valueToPriceRatio(d)
                   const color = ratio == null ? "var(--rpc-text-secondary)" : ratio >= 1 ? "var(--rpc-success, var(--rpc-text-primary))" : "var(--rpc-red-text)"
@@ -125,7 +126,7 @@ export default async function PinnaclePackRealityPage() {
                     </tr>
                   )
                 })}
-              </tbody>
+              </ShowMoreRows>
             </table>
           </div>
         </section>

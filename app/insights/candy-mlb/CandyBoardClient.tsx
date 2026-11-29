@@ -1,4 +1,5 @@
 "use client";
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useState } from "react";
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp";
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice";
@@ -274,7 +275,7 @@ function DataTable({
             ))}
           </tr>
         </thead>
-        <tbody>
+        <ShowMoreRows initial={25} mobileOnly>
           {sorted.length === 0 ? (
             <tr>
               <td colSpan={cols.length} className="cdy-par">
@@ -307,7 +308,7 @@ function DataTable({
               </tr>
             ))
           )}
-        </tbody>
+        </ShowMoreRows>
       </table>
       {truncated ? (
         <p className="cdy-par cdy-trunc" role="status">
@@ -811,7 +812,7 @@ export default function CandyBoardClient({
                   {th("fmv_usd", "FMV", true)}
                 </tr>
               </thead>
-              <tbody>
+              <ShowMoreRows initial={25} mobileOnly>
                 {visible.length === 0 ? (
                   <tr>
                     <td colSpan={10} className="cdy-par">
@@ -854,7 +855,7 @@ export default function CandyBoardClient({
                     </tr>
                   ))
                 )}
-              </tbody>
+              </ShowMoreRows>
             </table>
           </div>
 

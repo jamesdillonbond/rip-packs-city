@@ -23,6 +23,7 @@
 // ?collection=nfl-all-day, shows All Day's tiers (Uncommon, no Fandom), uses the edition thumbnail (Top Shot's
 // media CDN does not serve All Day), links /nfl-all-day/moment|edition, and shares its own page.
 
+import ShowMoreItems from "@/components/ui/ShowMoreItems"
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { setWithParallel } from "@/lib/edition-parallel"
@@ -582,11 +583,11 @@ export default function SerialPremiumsBoardClient({ initialRows, initialFetchedA
             )}
           </div>
         ) : (
-          <div className="rpc-sp-list">
+          <ShowMoreItems className="rpc-sp-list" initial={20} mobileOnly noun="editions">
             {rows.map((r, i) => (
               <PremiumRow key={r.edition_id ?? r.external_id ?? i} r={r} rank={i + 1} collection={collection} />
             ))}
-          </div>
+          </ShowMoreItems>
         )}
       </section>
 

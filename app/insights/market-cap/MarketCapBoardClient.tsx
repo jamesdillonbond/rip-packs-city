@@ -9,6 +9,7 @@
 // the minted-supply upper bound beside it — never as $0 and never as the bound.
 "use client"
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useState, type CSSProperties } from "react"
 import Link from "next/link"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
@@ -121,7 +122,7 @@ function CollectionsTable({ rows }: { rows: MarketCapRow[] }) {
             <th scope="col" style={thStyle("right")} title="Editions with a known burned / issuer-held split, of all editions. Collector-held, Burned and Issuer-held cover only these; Minted covers all.">Split known on</th>
           </tr>
         </thead>
-        <tbody>
+        <ShowMoreRows initial={25} mobileOnly>
           {rows.map((r) => (
             <tr key={r.collection_slug}>
               <td style={tdStyle("left")}><Label r={r} group="collection" /></td>
@@ -136,7 +137,7 @@ function CollectionsTable({ rows }: { rows: MarketCapRow[] }) {
               <td style={tdStyle("right")} className="rpc-mono"><Coverage r={r} /></td>
             </tr>
           ))}
-        </tbody>
+        </ShowMoreRows>
       </table>
     </div>
   )
@@ -155,7 +156,7 @@ function DrillTable({ rows, group, collection }: { rows: MarketCapRow[]; group: 
             <th scope="col" style={thStyle("right")}>Editions</th>
           </tr>
         </thead>
-        <tbody>
+        <ShowMoreRows initial={25} mobileOnly>
           {rows.map((r, i) => (
             <tr key={`${r.collection_slug}|${r.group_key}`}>
               <td style={tdStyle("right")} className="rpc-mono">{i + 1}</td>
@@ -165,7 +166,7 @@ function DrillTable({ rows, group, collection }: { rows: MarketCapRow[]; group: 
               <td style={tdStyle("right")} className="rpc-mono"><Coverage r={r} /></td>
             </tr>
           ))}
-        </tbody>
+        </ShowMoreRows>
       </table>
     </div>
   )

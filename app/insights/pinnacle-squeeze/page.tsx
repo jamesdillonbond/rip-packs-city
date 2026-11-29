@@ -7,6 +7,7 @@
 // Server-rendered; the read is lib/insights/pinnacle-boards.ts. A failed read renders the degraded notice, never an
 // empty board; the sweep's own time is shown so "0 listed" is dated. No FMV confidence.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import Link from "next/link"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
@@ -73,7 +74,7 @@ export default async function PinnacleSqueezePage() {
                   <th scope="col" style={head}>Sales 30d</th>
                 </tr>
               </thead>
-              <tbody>
+              <ShowMoreRows initial={25} mobileOnly>
                 {d.rows.map((r) => (
                   <tr key={r.render_id} style={{ borderTop: "1px solid var(--rpc-border-subtle)" }}>
                     <td style={{ ...cell, textAlign: "left", whiteSpace: "normal", minWidth: 200 }}>
@@ -95,7 +96,7 @@ export default async function PinnacleSqueezePage() {
                     <td style={cell}>{r.sales_30d.toLocaleString("en-US")}</td>
                   </tr>
                 ))}
-              </tbody>
+              </ShowMoreRows>
             </table>
           </div>
         </section>

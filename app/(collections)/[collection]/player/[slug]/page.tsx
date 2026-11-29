@@ -651,7 +651,7 @@ export default async function PlayerPage(props: { params: Promise<{ collection: 
       ) : null}
 
       {/* ── Editions grid ────────────────────────────────────────────────── */}
-      <Section title="Editions">
+      <Section title="Editions" collapse={false}>
         {editionsOk ? (
           <EditionsGridPaginated
             collectionUrlSlug={collection}

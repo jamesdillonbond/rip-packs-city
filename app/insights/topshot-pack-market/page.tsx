@@ -11,6 +11,7 @@
 // This is genuinely novel — Top Shot's own site never surfaces what an unopened
 // pack resells for, or whether it trades above or below the price it dropped at.
 
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import Link from "next/link"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
@@ -89,7 +90,7 @@ function MarketTable({ rows, accent, showRatio }: { rows: PackMarketRow[]; accen
             <th scope="col" style={{ padding: "6px 10px", fontWeight: 600, textAlign: "right" }}>Opened</th>
           </tr>
         </thead>
-        <tbody>
+        <ShowMoreRows initial={25} mobileOnly>
           {rows.map((r) => {
             const opened = num(r.opened_pct)
             return (
@@ -113,7 +114,7 @@ function MarketTable({ rows, accent, showRatio }: { rows: PackMarketRow[]; accen
               </tr>
             )
           })}
-        </tbody>
+        </ShowMoreRows>
       </table>
     </div>
   )
