@@ -13,6 +13,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 6:33 PM PT — 🚀 code — four more after() routes write their invocation heartbeat first (E5 20 → 16)
+- `cron/allday-resolve-unmapped` and `cron/pinnacle-events-ingest` (both on the cadence watchlist, so a kill read as a missed tick), `pinnacle-listings-retry` and `cron/daily-portfolio-snapshot` now write `<pipeline>-heartbeat` as the first statement of `after()`. 72 h maxima are all ≤ 11 % of their 300 s walls: coverage, not an emergency. Heartbeat ratchet 20 → 16; register E5 updated. Revert: `git revert` the commit titled "four after() routes: invocation heartbeat first (E5 20 -> 16)".
+
 ### 2026-11-28 · 6:20 PM PT — 📝 docs — CORRECTION: four headings below were stamped AHEAD of the clock
 - This session (Claude Code cloud, autonomous pass) stamped its first four entries from an estimated time instead of reading the clock. The real commit times (PT): "6:25 PM" rpc-with-retry = **6:02 PM**; "7:30 PM" prewarm = **6:11 PM**; "8:05 PM" pack-pull-source heartbeat = **6:15 PM**; "8:20 PM" drift + pack-rip-metadata = **6:16 PM**. Headings are append-only (the ledger guard reads an edited heading as a deletion), so they stay as written and this entry corrects them. The same wrong stamps in known-issues, the register and the thp-leg-panini addendum were fixed in place. ⚠ `find-future-dated-ledger-headings.mjs` checks the DATE only, so a same-day time ahead of the clock passes it. No revert needed (docs only).
 
