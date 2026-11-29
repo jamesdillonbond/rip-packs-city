@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 6:36 PM PT — 🚀 SHIP — Fast Break: a ruled-out starter left in → the locked bench subs in and is counted
+- Trevor kept Giddey (OUT) because SGA was on the bench. `/tonight` now scores that lineup with the bench in his slot and picks it when it is at least as good as a swap; before, with every game tipped, it returned no lineup. Page: "Bench · subs in · For Josh Giddey (out)".
+- Revert: `git revert` the commit "Fast Break: ruled-out starter left in, bench subs in" (no DB change).
+
 ### 2026-11-28 · 6:33 PM PT — 🚀 code — four more after() routes write their invocation heartbeat first (E5 20 → 16)
 - `cron/allday-resolve-unmapped` and `cron/pinnacle-events-ingest` (both on the cadence watchlist, so a kill read as a missed tick), `pinnacle-listings-retry` and `cron/daily-portfolio-snapshot` now write `<pipeline>-heartbeat` as the first statement of `after()`. 72 h maxima are all ≤ 11 % of their 300 s walls: coverage, not an emergency. Heartbeat ratchet 20 → 16; register E5 updated. Revert: `git revert` the commit titled "four after() routes: invocation heartbeat first (E5 20 -> 16)".
 
