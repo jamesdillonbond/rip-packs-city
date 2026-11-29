@@ -103,6 +103,8 @@ Checked against two independent signals after the full load:
 
 So valuing an opening at rating + position comparables understates it 2–4×, and the section implied packs return less than they cost. It is OFF (`PACK_RETURNS_PUBLISHED = false`); the table keeps refreshing for internal use. To bring it back: value pulls at FRESH comparables (or the factor that makes fresh pulls dear, likely age/potential), re-run the split-half backtest, and check the result against sealed-pack resale. ⚠ The same bias likely hits Player ranges and the binder squad estimate for recently pulled Players — re-check those next.
 
+**Fix, 2026-11-29 12:42 PM PT.** Walk-forward (Oct 1 → Nov 28, 11,339 sales): fresh pulls priced from fresh-only comparables Σ sold ÷ estimate 2.00 → **1.05** (p10–p90 67.7 → 73.3 %); other Players with the non-fresh average 0.86 → **1.03**, keeping the all-sales range (86.2 % beats 80.1 %). Shipped for item pages, the binder squad estimate and the concierge (`compValueForPlayer`, `FRESH_DAYS = 90`; migration 20261129203000). Pack returns re-valued the same way give typical returns close to and below sealed resale (Common Player $2.32 vs $2.00 resale, Uncommon Player $17.71 vs $24, Rare Player $82.67 vs $109); that refresh change awaits Trevor's confirmation, then the section can be re-enabled after a re-run of the minimum-openings backtest.
+
 ## UI flow
 
 - **Discovery:** the collection switcher, top-nav Collections menu, footer and sitemap list MFL with a BETA badge (`listedCollections()`). Home, About, Help, the login tagline and the root description do NOT name MFL: their copy promises live FMV and pack EV, which MFL does not have (`publishedCollections()` = edition grain only; pinned).
