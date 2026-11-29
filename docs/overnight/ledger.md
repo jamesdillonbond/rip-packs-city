@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 9:05 PM PT — 📝 DOCS — Candy whale-walk + set-progress filings closed: it is Candy's inventory wallet
+- Inbox `2026-11-27T0107Z` and `2026-11-27T1532Z` dispositioned, no code change. The wallet behind 5 of 6 failed `candy-wallet-refresh` runs is on `candy_holder_board_exclusions` (`candy_inventory`, 11-08): 125,045 Candy MLB rows, 0 sales in 30 d, in no saved wallet. The caps and the partial-count refusal are correct on it. Falsifier in the filings: a collector wallet over 20,000 Candy rows.
+- **Revert:** revert this commit by message.
+
 ### 2026-11-28 · 7:34 PM PT — ⚙️ OPS — Panini freshness check: FULL-every-8h regime note pasted into its instructions
 - Inbox `2026-11-29T0125Z` closed. Computer use cannot reach Claude Desktop, so with Trevor's approval the scheduled task's prompt was replaced via `update_trigger` (prompt only): the stored text plus the filing's paragraph, inserted by code after the 09-29 regime block. Stored prompt verified byte-identical to the intended text (49,930 chars, +860); schedule, folders, permission mode and model unchanged.
 - **Revert:** `update_trigger trig_01K68ddYeWqUumNN2RavC4ht` with the pre-change prompt saved on the laptop at `.cowork-backups/panini-freshness-check-prompt-backup-2026-11-28.txt`.

@@ -37,3 +37,8 @@ Not in the ledger or on the Declined list as of this run. Not a spell (no satura
 
 ## Risk read
 Any of the three options is low-risk (one lane; a cursor/budget change is additive and reversible). Pure sensing by the monitor — no change made.
+
+## ✅ RESOLVED — 2026-11-28 ~9:05 PM PT (Cowork, attended): not a collector, working as designed
+- 5 of the 6 `candy-wallet-refresh` runs (11-26 3:23–4:48 PM PT) walked ONE wallet, which is on `candy_holder_board_exclusions` (holder_kind `candy_inventory`, decided 2026-11-08 under Trevor's request: "Candy inventory wallet … Not a collector"). It is in no saved wallet. Measured tonight: it holds **125,045** Candy MLB rows in `wallet_moments_cache` (9 % of all 1,370,942, across 15,920 wallets), 98,446 of them last seen > 7 days ago, 0 Candy MLB sales as buyer or seller in 30 days. The 6th run (a different, normal wallet) completed in 24 s.
+- So the walk hitting its time budget / 20,000-asset cap, and set-progress refusing a partial count (its `owned` read caps at 20 pages; the route's own comment puts the largest real holder at ~1,900 rows), are the guards doing their job on Candy's own stock. INFERRED: the set-progress events (same window, 11-26 3:24–4:49 PM PT) are lookups of the same wallet; refuted if a collector wallet with > 20,000 Candy rows appears (`… group by wallet_address having count(*) > 20000`, excluding `candy_holder_board_exclusions`). No collector's numbers are affected.
+- No change made. A possible saving later (not needed): skip `candy_holder_board_exclusions` wallets in the on-demand refresh.
