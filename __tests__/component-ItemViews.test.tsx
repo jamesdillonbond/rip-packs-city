@@ -136,6 +136,16 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
     expect(out).toContain("Gaia set 1")
   })
 
+  it("BALLERZ catalog: a card links to its Baller page only when RPC knows the NFT id", async () => {
+    const row = { set_id: 2, baller_number: 1, title: null, team: "T", body: null, hair: null, jersey: null, accessories: null, jersey_number: null, shooting: 1, playmaking: 1, defense: 1, dunks: 1, image_url: null }
+    reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [{ ...row, template_id: 3383, nft_id: 5402 }, { ...row, template_id: 3384, nft_id: null }], total: 2 } })
+    const out = await html(ItemMarket({ collection: ballerz, searchParams: {} }))
+    expect(out).toContain('href="/ballerz/item/baller/5402"')
+    // The unknown one must not invent a link (its template number is not its NFT id).
+    expect(out).not.toContain('href="/ballerz/item/baller/3384"')
+    expect(out.match(/href="\/ballerz\/item\/baller\//g)?.length).toBe(1)
+  })
+
   it("an item RPC has never seen says so instead of inventing details", async () => {
     reads.item.mockResolvedValue({ ok: true, value: null })
     reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })

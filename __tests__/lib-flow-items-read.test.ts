@@ -160,7 +160,8 @@ describe("readBallerz / readBallerzFacets", () => {
   it("filters and sorts by a rating with nulls last", async () => {
     state.queue.push({ data: [{ template_id: 1 }], error: null, count: 1 })
     const r = await readBallerz({ team: "Hawks", body: "Robot", number: 5, sort: "dunks", limit: 0 })
-    expect(r).toEqual({ ok: true, value: { rows: [{ template_id: 1 }], total: 1 } })
+    // The id lookup that follows answers nothing here (empty queue), so no link: nft_id null.
+    expect(r).toEqual({ ok: true, value: { rows: [{ template_id: 1, nft_id: null }], total: 1 } })
     expect(called("order")[0]).toEqual(["dunks", { ascending: false, nullsFirst: false }])
     expect(called("range")[0]).toEqual([0, 0])
     // 2026-11-28: a Baller is a MINTED template (122 set-2 templates were never minted).
@@ -181,6 +182,22 @@ describe("readBallerz / readBallerzFacets", () => {
     state.queue.push({ data: Array.from({ length: 1000 }, () => ({ team: "A" })), error: null })
     state.queue.push({ data: null, error: { message: "page 2 failed" } })
     expect(await readBallerzFacets()).toEqual({ ok: false, error: "page 2 failed" })
+  })
+})
+
+describe("readBallerz links a catalog card only to an NFT id RPC has recorded (2026-11-28)", () => {
+  it("matches on (set, template) — the same template number in another set is NOT this Baller", async () => {
+    state.queue.push({ data: [{ template_id: 7, set_id: 2 }, { template_id: 8, set_id: 2 }], error: null, count: 2 })
+    state.queue.push({ data: [{ nft_id: "5402", template_id: 7, traits: { setID: 2 } }, { nft_id: 99, template_id: 8, traits: { setID: 1 } }], error: null })
+    const r = await readBallerz({})
+    expect(r.ok && r.value.rows.map((x) => x.nft_id)).toEqual([5402, null])
+    expect(called("in").at(-1)).toEqual(["template_id", [7, 8]])
+  })
+
+  it("a FAILED id lookup drops the links, never the catalog", async () => {
+    state.queue.push({ data: [{ template_id: 7, set_id: 2 }], error: null, count: 1 })
+    state.queue.push({ data: null, error: { message: "ids down" } })
+    expect(await readBallerz({})).toEqual({ ok: true, value: { rows: [{ template_id: 7, set_id: 2, nft_id: null }], total: 1 } })
   })
 })
 

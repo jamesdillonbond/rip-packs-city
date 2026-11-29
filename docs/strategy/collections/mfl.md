@@ -37,7 +37,11 @@ Walk-forward on August 2026 MFL Player secondary sales, each priced from the 30 
 | sale inside p10–p90 | **78.7 %** (misses 22.9 % below / 21.4 % above) | 80 % expected → calibrated |
 | squad total: Σ comparable means ÷ realised | **0.959** (Σ medians 0.648) | ≈ 1 → used for the binder's squad estimate |
 
-So a Player shows "Similar Players sold for $p25–$p75" with "8 in 10 sold between $p10 and $p90" and its basis (count, group, 30 days); the binder sums comparable AVERAGES as a labelled squad estimate. Fewer than 3 comparable sales → "No comparable sales". Clubs, Packs and Ballerz are not priced. Confidence is never shown (Trevor 10-18). Rating × position explains the price band, not the price: age, potential and stat lines are the next levers to test before any point value.
+So a Player shows "Similar Players sold for $p25–$p75" with "8 in 10 sold between $p10 and $p90" and its basis (count, group, 30 days); the binder sums comparable AVERAGES as a labelled squad estimate. Fewer than 3 comparable sales → "No comparable sales". Clubs, Packs and Ballerz are not priced. Confidence is never shown (Trevor 10-18). Rating × position explains the price band, not the price.
+
+**Re-run on full history (2026-11-28 6:05 PM PT, Oct 1 → Nov 28, same method):** 10,824 of 10,957 Player sales priced (98.8 %); point within ±25 % **22.9 %** (still fails); p25–p75 caught **53.4 %**, p10–p90 **76.5 %** (11.4 % below / 12.1 % above); Σ means ÷ realised **0.969** (Σ medians 0.625). The August read holds out of sample.
+
+**Finer grouping tested and rejected:** rating × exact first position × age-at-mint band (≤22 / 23–27 / 28+) priced only 8,702 sales and was LESS calibrated (p25–p75 43.7 %, p10–p90 64.2 %, point 21.9 %, Σ means 0.927) — thinner cohorts, noisier quantiles. Potential and stat lines are not in the on-chain traits; they are the remaining levers, via MFL's own API.
 
 ## UI flow
 
@@ -53,8 +57,8 @@ So a Player shows "Similar Players sold for $p25–$p75" with "8 in 10 sold betw
 - [x] Catalog: 108 pack templates.
 - [x] Backfill 2025-12-29 → live cursor (dispatch-only workflow, 2 slices, 429 back-off).
 - [x] Pages built, rendered and screenshotted locally (desktop + 390 px), anon access, honest metadata, no data consumer fans out to item grain.
-- [x] Comparable-sales backtest read → range, not a point price (above). ⚠ Its migration (`20261129000500`, DROP + CREATE of `get_mfl_comp_ladder`) waits on Trevor's confirmation in the Supabase tool.
-- [ ] `published: true` + BETA, deployed, rendered QA on production.
+- [x] Comparable-sales backtest read → range, not a point price (above). Migration `20261129000500` applied 2026-11-28 4:08 PM PT (Trevor approved).
+- [x] `published: true` + BETA 2026-11-28 5:25 PM PT, deployed, rendered QA on production (1280 + 390, signed out; 0 overflow, 0 page errors). Unknown item ids serve noindex.
 
 ## Next (in order)
 

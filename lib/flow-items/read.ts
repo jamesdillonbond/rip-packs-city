@@ -271,6 +271,8 @@ export interface BallerRow {
   defense: number | null
   dunks: number | null
   image_url: string | null
+  /** The NFT id of this Baller when RPC has recorded it (from a sale); null = not known yet, so the catalog card is not a link. */
+  nft_id?: number | null
 }
 
 export interface BallerzQuery {
@@ -299,7 +301,26 @@ export async function readBallerz(q: BallerzQuery = {}): Promise<Read<{ rows: Ba
     const offset = Math.max(q.offset ?? 0, 0)
     const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/ballerz")
     if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
-    return { ok: true, value: { rows: data as BallerRow[], total: typeof count === "number" ? count : null } }
+    const rows = (data as BallerRow[]).map((r) => ({ ...r, nft_id: null as number | null }))
+    // NFT ids are not derivable from (set, template) (2026-11-28: 6 of 43 known ids equal the
+    // template). Link the ones RPC has seen; a failed lookup only drops links, never the catalog.
+    if (rows.length) {
+      const ids = await boundedRead(
+        db.from("flow_items").select("nft_id,template_id,traits")
+          .eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller")
+          .in("template_id", [...new Set(rows.map((r) => r.template_id))]),
+        "flow-items/ballerz-ids",
+      )
+      if (!ids.error && Array.isArray(ids.data)) {
+        const bySetTpl = new Map<string, number>()
+        for (const it of ids.data as Array<{ nft_id: number | string; template_id: number | null; traits: Record<string, unknown> | null }>) {
+          const set = Number(it.traits?.setID)
+          if (it.template_id != null && Number.isFinite(set)) bySetTpl.set(`${set}:${it.template_id}`, Number(it.nft_id))
+        }
+        for (const r of rows) r.nft_id = bySetTpl.get(`${r.set_id}:${r.template_id}`) ?? null
+      }
+    }
+    return { ok: true, value: { rows, total: typeof count === "number" ? count : null } }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }

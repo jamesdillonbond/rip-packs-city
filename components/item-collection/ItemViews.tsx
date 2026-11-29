@@ -262,8 +262,9 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
         ) : (
           <>
             <div style={grid(150)}>
-              {list.value.rows.map((b) => (
-                <div key={b.template_id} className="rpc-card" style={{ padding: 8 }}>
+              {list.value.rows.map((b) => {
+                const inner = (
+                <>
                   {b.image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={b.image_url} alt={b.title ?? `Baller #${b.baller_number}`} width={140} height={140} style={{ width: "100%", height: "auto", borderRadius: 6 }} loading="lazy" />
@@ -272,8 +273,18 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
                   {b.set_id !== 2 ? <div className="rpc-label">{`Gaia set ${b.set_id}`}</div> : null}
                   <div style={{ ...muted, fontSize: 12 }}>{b.team ?? "—"}</div>
                   <div style={{ ...muted, fontSize: 12 }}>{`SHT ${b.shooting ?? "—"} · PLY ${b.playmaking ?? "—"} · DEF ${b.defense ?? "—"} · DNK ${b.dunks ?? "—"}`}</div>
-                </div>
-              ))}
+                </>
+                )
+                return b.nft_id != null ? (
+                  <Link key={`${b.set_id}:${b.template_id}`} href={itemHref("ballerz", "baller", b.nft_id)} prefetch={false} className="rpc-card" style={{ padding: 8, display: "block", color: "inherit", textDecoration: "none" }}>
+                    {inner}
+                  </Link>
+                ) : (
+                  <div key={`${b.set_id}:${b.template_id}`} className="rpc-card" style={{ padding: 8 }}>
+                    {inner}
+                  </div>
+                )
+              })}
             </div>
             <Pager page={page} hasMore={list.value.total !== null ? page * per < list.value.total : list.value.rows.length === per} total={list.value.total} hrefFor={(p) => q({ page: p })} />
           </>
