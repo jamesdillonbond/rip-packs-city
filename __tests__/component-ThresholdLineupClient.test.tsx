@@ -113,6 +113,15 @@ describe("ThresholdLineupClient", () => {
     expect(screen.getAllByText("Locked in").length).toBe(1)
   })
 
+  it("says the bench subs in for a ruled-out starter and tags him in that slot", () => {
+    const sub = { ...okData.lineup.players[0], locked: true, subFor: "Josh Giddey" }
+    warm = { data: { ...okData, startedGames: 5, startedLeftOut: 9, lockedInLineup: 6, benchSub: { out: "Josh Giddey", sub: sub.fullName }, lineup: { ...okData.lineup, bench: null, players: [sub, ...okData.lineup.players.slice(1)] } }, loading: false, error: null }
+    render(<ThresholdLineupClient {...props} />)
+    expect(screen.getByText(/Josh Giddey is out, so .* subs in from your bench and is counted in his slot/)).toBeTruthy()
+    expect(screen.getByText("Bench · subs in")).toBeTruthy()
+    expect(screen.getByText(/For Josh Giddey \(out\)/)).toBeTruthy()
+  })
+
   it("names a failed saved-lineup read rather than implying nothing is locked", () => {
     warm = { data: { ...okData, startedGames: 2, startedLeftOut: 4, savedLineupFailed: true }, loading: false, error: null }
     render(<ThresholdLineupClient {...props} />)

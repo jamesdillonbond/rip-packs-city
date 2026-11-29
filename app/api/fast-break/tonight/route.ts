@@ -255,6 +255,9 @@ export async function POST(req: NextRequest) {
     const fixed: ThresholdPlayer[] = []
     let fixedBench: ThresholdPlayer | null = null
     let lockedWithoutProjection = 0
+    // Saved starters Top Shot still shows OPEN after their game started: only a ruled-out player
+    // who did not play can be (11-28, Josh Giddey). Left in, he sits and the locked bench subs in.
+    const openStartedSaved: string[] = []
     {
       const { data: sl, error: slErr } = await supabase
         .from("fast_break_saved_lineup")
@@ -282,7 +285,7 @@ export async function POST(req: NextRequest) {
           const isLocked = r.on_bench
             ? r.locked || (startedGameIds.size > 0 && !readAfter(r.captured_at, firstStartedTip))
             : r.locked || (gameStarted && !readAfter(r.captured_at, proj ? tipoffMs.get(proj.game_id) : undefined))
-          if (!isLocked) continue
+          if (!isLocked) { if (!r.on_bench && gameStarted) openStartedSaved.push(r.player_name); continue }
           const e = eligById.get(r.nba_player_id) ?? { nba_player_id: r.nba_player_id, full_name: r.player_name, current_team_abbr: "", remaining_uses: null }
           if (!proj) lockedWithoutProjection++
           const p: ThresholdPlayer = { ...toPlayer(e, proj ?? { game_id: "" }), locked: true }
@@ -291,11 +294,27 @@ export async function POST(req: NextRequest) {
         }
       }
     }
-    const buildOpts = { lineupSize, hasCaptain: runHasCaptain(run), fixed, fixedBench }
+    let buildOpts: Parameters<typeof buildThresholdLineup>[2] = { lineupSize, hasCaptain: runHasCaptain(run), fixed, fixedBench }
 
     let lineup = dataStatus === "ok"
       ? buildThresholdLineup(onSlate, targets, buildOpts)
       : null
+
+    // A ruled-out saved starter left in his slot sits, and the locked bench subs in — so "keep him"
+    // is a real option, scored with the bench's stats in that slot. Swapping him for an open player
+    // (only possible from a game not yet started) leaves the bench unused. Take whichever clears
+    // the targets more often; with every game tipped, keeping is the only lineup Top Shot allows.
+    let benchSub: { out: string; sub: string } | null = null
+    if (dataStatus === "ok" && fixedBench && openStartedSaved.length > 0) {
+      const sub: ThresholdPlayer = { ...fixedBench, subFor: openStartedSaved[0] }
+      const keepOpts = { ...buildOpts, fixed: [...fixed, sub], fixedBench: null, benchSpent: true }
+      const keep = buildThresholdLineup(onSlate, targets, keepOpts)
+      if (keep && (!lineup || keep.winProbability >= lineup.winProbability)) {
+        lineup = keep
+        buildOpts = keepOpts
+        benchSub = { out: openStartedSaved[0], sub: fixedBench.fullName }
+      }
+    }
 
     // Look one night ahead (2026-11-28). A run is won on nights won and a play spent tonight is
     // gone tomorrow, so tonight's lineup is chosen for both nights when tomorrow's targets and
@@ -504,6 +523,7 @@ export async function POST(req: NextRequest) {
         startedGames: startedGameIds.size,
         startedLeftOut,
         lockedInLineup: fixed.length + (fixedBench ? 1 : 0),
+        benchSub,
         lockedWithoutProjection,
         savedLineupFailed,
         lineup,

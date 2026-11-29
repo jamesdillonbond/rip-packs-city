@@ -224,6 +224,37 @@ describe("POST /api/fast-break/tonight", () => {
     expect(body.lockedInLineup).toBe(1)
   })
 
+  it("a ruled-out saved starter left in: the locked bench subs in and is counted in his slot (11-28 Giddey/SGA)", async () => {
+    const s = slate(8)
+    // Every game has tipped (g2): nobody can be added. Players 0–3 locked starters, 4 = Giddey
+    // (OUT, still open on Top Shot after tip-off), 5 = SGA locked on the bench.
+    s.proj = s.proj.map((p, i) => ({ ...p, game_id: "g2", proj_threes: 4, ...(i === 4 ? { injury_status: "OUT" } : {}) }))
+    state.tables.fast_break_runs = { single: { data: RUN, error: null } }
+    state.tables.fast_break_nights = { single: { data: { objective: "Combine for 18 3-Pointers Made", targets: { fg3m: 18 } }, error: null } }
+    state.tables.nba_games = { list: { data: [
+      { id: "g2", home_team_abbr: "BOS", away_team_abbr: "NYK", status: "live", tipoff_at: new Date(Date.now() - 3600_000).toISOString() },
+    ], error: null } }
+    state.tables.nba_player_projections = { list: { data: s.proj, error: null } }
+    state.rpc.get_fb_eligible_players_v3 = { data: s.eligible, error: null }
+    const after = new Date(Date.now() - 60_000).toISOString()
+    state.tables.fast_break_saved_lineup = { list: { data: [
+      ...[0, 1, 2, 3].map(i => ({ player_name: `Player ${i}`, nba_player_id: s.eligible[i].nba_player_id, on_bench: false, locked: true, captured_at: after })),
+      { player_name: "Josh Giddey", nba_player_id: s.eligible[4].nba_player_id, on_bench: false, locked: false, captured_at: after },
+      { player_name: "Shai Gilgeous-Alexander", nba_player_id: s.eligible[5].nba_player_id, on_bench: true, locked: true, captured_at: after },
+    ], error: null } }
+    const body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    expect(body.lineup).not.toBeNull()
+    const ids = body.lineup.players.map((p: any) => p.nbaPlayerId)
+    expect(ids).toHaveLength(5)
+    const sub = body.lineup.players.find((p: any) => p.nbaPlayerId === s.eligible[5].nba_player_id)
+    expect(sub.subFor).toBe("Josh Giddey")
+    expect(ids).not.toContain(s.eligible[4].nba_player_id)
+    expect(body.lineup.bench).toBeNull() // the bench is spent, not re-shown as an idle sub
+    expect(body.benchSub).toEqual({ out: "Josh Giddey", sub: "Player 5" })
+    // Five players × 4 projected threes count toward the 18.
+    expect(body.lineup.targets[0].projected).toBeCloseTo(20, 0)
+  })
+
   it("names a failed saved-lineup read instead of treating it as no lineup", async () => {
     const s = slate(7)
     readyNight(s)

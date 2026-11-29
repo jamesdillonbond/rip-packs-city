@@ -41,6 +41,8 @@ interface TonightResponse {
   lockedInLineup?: number
   /** The saved-lineup read failed: RPC could not keep what is locked. */
   savedLineupFailed?: boolean
+  /** A ruled-out saved starter left in his slot: the locked bench subs in and is counted there. */
+  benchSub?: { out: string; sub: string } | null
   lineup: TonightLineup | null
   lookahead?: {
     date: string; objective: string | null; tonightProbability: number; tomorrowProbability: number
@@ -152,11 +154,11 @@ function PlayerRow({ p, captain, keys }: { p: ThresholdPlayer; captain: boolean;
           )}
           <TierChip tier={p.highestTier} />
           {p.locked && (
-            <span style={{ ...LABEL, color: "var(--rpc-text-primary)", border: "1px solid var(--rpc-border)", borderRadius: 999, padding: "1px 6px" }}>Locked in</span>
+            <span style={{ ...LABEL, color: "var(--rpc-text-primary)", border: "1px solid var(--rpc-border)", borderRadius: 999, padding: "1px 6px" }}>{p.subFor ? "Bench · subs in" : "Locked in"}</span>
           )}
         </div>
         <div style={{ ...LABEL, marginTop: 3 }}>
-          {p.teamAbbr}{p.opponentTeamAbbr ? ` vs ${p.opponentTeamAbbr}` : ""} · {usesLabel(p)}
+          {p.subFor ? `For ${p.subFor} (out) · ` : ""}{p.teamAbbr}{p.opponentTeamAbbr ? ` vs ${p.opponentTeamAbbr}` : ""} · {usesLabel(p)}
           {p.injuryStatus && p.injuryStatus.toUpperCase() !== "ACTIVE" ? ` · ${p.injuryStatus.replace(/_/g, " ")}` : ""}
         </div>
       </div>
@@ -294,6 +296,7 @@ export default function ThresholdLineupClient({ walletAddr, runId, gameDate, mod
                   : data.savedLineupFailed
                     ? " RPC couldn't read your saved Top Shot lineup, so anyone already locked in it isn't counted here."
                     : " Sync from Top Shot to have RPC keep the players already locked in your lineup."}
+                {data.benchSub ? ` ${data.benchSub.out} is out, so ${data.benchSub.sub} subs in from your bench and is counted in his slot — leaving him in is the right call.` : ""}
               </div>
             )}
             <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 18 }}>

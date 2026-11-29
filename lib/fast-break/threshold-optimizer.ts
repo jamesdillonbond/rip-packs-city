@@ -80,6 +80,8 @@ export type ThresholdPlayer = {
   opponentTeamAbbr: string
   /** Already locked into the collector's lineup on Top Shot (his game has started). */
   locked?: boolean
+  /** The locked bench, counted as a starter because this ruled-out saved starter sits (2026-11-28). */
+  subFor?: string
 }
 
 export type TargetOutlook = {
@@ -288,6 +290,8 @@ export type BuildOptions = {
   fixed?: ThresholdPlayer[]
   /** The bench, when Top Shot has locked it (the slate has tipped). */
   fixedBench?: ThresholdPlayer | null
+  /** The bench is already subbing in for a ruled-out starter (it is in `fixed`): show no bench. */
+  benchSpent?: boolean
 }
 
 type Candidate = { combo: ThresholdPlayer[]; captain: string | null; p: number; cost: number; key: string }
@@ -296,7 +300,7 @@ function rankCandidates(
   players: ThresholdPlayer[],
   targets: Targets,
   opts: BuildOptions,
-): { pool: ThresholdPlayer[]; cands: Candidate[]; best: number; fixedBench: ThresholdPlayer | null } | null {
+): { pool: ThresholdPlayer[]; cands: Candidate[]; best: number; fixedBench: ThresholdPlayer | null | "spent" } | null {
   const lineupSize = opts.lineupSize ?? 5
   const hasCaptain = opts.hasCaptain ?? false
   const mult = opts.captainMultiplier ?? DEFAULT_CAPTAIN_MULTIPLIER
@@ -336,14 +340,14 @@ function rankCandidates(
     })
   }
   if (!cands.length) return null
-  return { pool, cands, best, fixedBench: opts.fixedBench ?? null }
+  return { pool, cands, best, fixedBench: opts.benchSpent ? "spent" : opts.fixedBench ?? null }
 }
 
 function toLineup(
-  c: Candidate, pool: ThresholdPlayer[], targets: Targets, mult: number, fixedBench: ThresholdPlayer | null = null,
+  c: Candidate, pool: ThresholdPlayer[], targets: Targets, mult: number, fixedBench: ThresholdPlayer | null | "spent" = null,
 ): ThresholdLineup {
   const inLineup = new Set(c.combo.map(x => x.nbaPlayerId))
-  const bench = fixedBench ?? pool.find(p => !inLineup.has(p.nbaPlayerId)) ?? null
+  const bench = fixedBench === "spent" ? null : fixedBench ?? pool.find(p => !inLineup.has(p.nbaPlayerId)) ?? null
   const outlook = lineupOutlook(c.combo, c.captain, targets, mult)
   return {
     players: c.combo,
@@ -412,7 +416,7 @@ export function planTwoNights(
       used.has(p.nbaPlayerId) && p.remainingUses != null ? { ...p, remainingUses: Math.max(0, p.remainingUses - 1) } : p,
     )
     // Tonight's locked lineup says nothing about tomorrow's: never carry it over.
-    return buildThresholdLineup(left, tomorrowTargets, { ...opts, tolerance: 0, fixed: undefined, fixedBench: undefined })?.winProbability ?? 0
+    return buildThresholdLineup(left, tomorrowTargets, { ...opts, tolerance: 0, fixed: undefined, fixedBench: undefined, benchSpent: undefined })?.winProbability ?? 0
   }
 
   const greedyTomorrow = tomorrowAfter(greedy.players)
