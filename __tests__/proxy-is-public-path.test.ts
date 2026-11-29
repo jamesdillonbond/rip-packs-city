@@ -24,6 +24,7 @@ import { describe, it, expect, vi, afterEach } from "vitest"
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { isPublicPath } from "@/proxy"
+import { listedCollections } from "@/lib/collections"
 
 type Row = [path: string, method: string, expected: boolean, why?: string]
 
@@ -222,6 +223,10 @@ const TABLE: Row[] = [
   ["/panini-blockchain/collection", "GET", true, "Panini Collection tab by username (2026-09-27)"],
   ["/panini-blockchain/challenges", "GET", false, "not a Panini tab"],
   ["/panini", "GET", false, "unpublished root stays gated"],
+  // 2026-11-28: MFL + BALLERZ (item grain, published BETA 11-28) — their roots 307'd to /login.
+  ["/mfl", "GET", true, "published 2026-11-28 — root redirects to the public /mfl/overview"],
+  ["/ballerz", "HEAD", true, "published 2026-11-28 — root redirects to the public /ballerz/overview"],
+  ["/mfl", "POST", false, "GET/HEAD only"],
   ["/api/collection-stats", "GET", true],
   ["/api/collection-stats", "POST", false],
   ["/api/marketplace-status", "GET", true],
@@ -553,4 +558,22 @@ describe("the Panini full-collection CSV is reachable signed-out (2026-10-26)", 
     expect(isPublicPath("/api/panini-collection/export", "GET")).toBe(true)
     expect(isPublicPath("/api/panini-collection/export", "POST")).toBe(false)
   })
+})
+
+// 2026-11-28: the bare-root rule is a hardcoded slug list beside the registry, and it went stale
+// the afternoon MFL + BALLERZ were published — /mfl and /ballerz bounced anonymous visitors to
+// /login while every other collection's root 308'd to its public overview. Derive from the
+// registry: EVERY listed (published, any grain) collection's root and overview are anon-public.
+describe("every published collection's bare root is anon-public (registry-derived)", () => {
+  const listed = listedCollections()
+  it("walks a real population, item grain included", () => {
+    expect(listed.length).toBeGreaterThanOrEqual(7)
+    expect(listed.some((c) => c.grain === "item")).toBe(true)
+  })
+  for (const c of listed) {
+    it(`/${c.id} and /${c.id}/overview are public on GET`, () => {
+      expect(isPublicPath(`/${c.id}`, "GET"), `/${c.id} would 307 an anonymous visitor to /login`).toBe(true)
+      expect(isPublicPath(`/${c.id}/overview`, "GET")).toBe(true)
+    })
+  }
 })

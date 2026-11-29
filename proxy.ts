@@ -1224,10 +1224,13 @@ export function isPublicPath(pathname: string, method: string): boolean {
   // candy-mlb joined 2026-09-06 (published, overview-only) — its root is the
   // breadcrumb + BreadcrumbList JSON-LD target, so an anon 307 there is a
   // crawl dead-end. panini-blockchain joined 2026-09-25 (published, Overview +
-  // Market), same reason.
+  // Market), same reason. mfl + ballerz joined 2026-11-28 (published BETA that afternoon, item
+  // grain): their bare roots 307'd to /login while /mfl/overview rendered the real landing —
+  // found by the surface QA the same evening. publishedCollections() excludes item grain, so
+  // the registry guard in proxy-is-public-path.test.ts walks listedCollections() instead.
   if (
     (method === "GET" || method === "HEAD") &&
-    /^\/(?:nba-top-shot|nfl-all-day|laliga-golazos|disney-pinnacle|ufc|candy-mlb|panini-blockchain)$/.test(pathname)
+    /^\/(?:nba-top-shot|nfl-all-day|laliga-golazos|disney-pinnacle|ufc|candy-mlb|panini-blockchain|mfl|ballerz)$/.test(pathname)
   ) {
     return true
   }
