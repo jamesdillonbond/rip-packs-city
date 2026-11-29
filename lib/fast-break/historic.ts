@@ -255,3 +255,63 @@ export function keepChecks(pool: HistoricLegend[], budget = HISTORIC_BUDGET, siz
   }
   return out.sort((a, b) => a.gap - b.gap)
 }
+
+/** A finished Historic night as Top Shot showed it (fast_break_historic_results, 2026-11-28). */
+export type HistoricResult = {
+  date: string
+  rank: number | null
+  points: number | null
+  winnerPoints: number | null
+  bestPossible: number | null
+  legends: Array<{ name: string; points: number }>
+}
+
+export type ScoredHistoricNight = {
+  date: string
+  rank: number | null
+  points: number | null
+  winnerPoints: number | null
+  bestPossible: number | null
+  /** RPC's projection for the five the collector fielded, from that night's synced cards. */
+  projected: number | null
+  /** Some legend had no STL/BLK (or no synced card): the projection is a floor. */
+  projectedIsLowerBound: boolean
+  /** Per legend, actual vs RPC's projection (null projection = his card was never synced). */
+  legends: Array<{ name: string; points: number; projected: number | null }>
+}
+
+/**
+ * Score finished nights against RPC's projection (2026-11-28). The projection is rebuilt from the
+ * cards synced for THAT night (`poolByDate`), never from a later night's, so it is what RPC could
+ * have said before tip-off. A night with no synced card for any of its legends has projected null.
+ */
+export function scoreHistoricNights(
+  results: HistoricResult[],
+  poolByDate: Map<string, HistoricLegend[]>,
+): ScoredHistoricNight[] {
+  return results.map(r => {
+    const pool = new Map((poolByDate.get(r.date) ?? []).map(p => [p.name, p]))
+    let projected = 0
+    let found = 0
+    let lowerBound = false
+    const legends = r.legends.map(l => {
+      const p = pool.get(l.name)
+      if (!p) { lowerBound = true; return { name: l.name, points: l.points, projected: null } }
+      const v = projectedPoints(p)
+      if (p.stl == null || p.blk == null) lowerBound = true
+      projected += v
+      found++
+      return { name: l.name, points: l.points, projected: Math.round(v * 10) / 10 }
+    })
+    return {
+      date: r.date,
+      rank: r.rank,
+      points: r.points,
+      winnerPoints: r.winnerPoints,
+      bestPossible: r.bestPossible,
+      projected: found ? Math.round(projected * 10) / 10 : null,
+      projectedIsLowerBound: lowerBound,
+      legends,
+    }
+  })
+}

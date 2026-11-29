@@ -76,8 +76,26 @@ export const historicSyncSchema = z.object({
   kind: z.literal("historic"),
   contest_id: z.string().regex(/^run-fb-historic-[a-z0-9-]{4,60}$/, "unrecognised contest id"),
   today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  pool: z.array(legendTuple).min(5).max(300),
-})
+  // Fewer than 5 = tonight's cards did not render (e.g. the night is FINAL): allowed only with
+  // results, and then the pool is not written (the route skips it).
+  pool: z.array(legendTuple).max(300),
+  // Finished nights' results (2026-11-28): the collector's rank and Fast Break Points, his five
+  // legends' points, the winning and best-possible totals and the night's top performers — read
+  // off each FINAL night's chip, so RPC can score its projections. Absent = not read.
+  results: z
+    .array(z.object({
+      contest_id: z.string().regex(/^run-fb-historic-[a-z0-9-]{4,60}$/),
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      rank: z.number().int().min(1).max(1_000_000).nullable(),
+      points: num.nullable(),
+      winner_points: num.nullable(),
+      best_possible: num.nullable(),
+      legends: z.array(z.object({ name: z.string().min(2).max(80), points: num })).max(5),
+      top_performers: z.array(z.object({ name: z.string().min(2).max(80), points: num })).max(10),
+    }))
+    .max(10)
+    .optional(),
+}).refine((h) => h.pool.length >= 5 || (h.results?.length ?? 0) > 0, { message: "pool_too_small", path: ["pool"] })
 
 export type HistoricSyncPayload = z.infer<typeof historicSyncSchema>
 
@@ -119,7 +137,55 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
     // HISTORIC: tonight's legend pool with the collector's own Roster Points (discount applied).
     const et0 = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map((p) => [p.type, p.value]));
     const today0 = et0.year + "-" + et0.month + "-" + et0.day;
-    const todayChip0 = [...main().querySelectorAll("button, a, [role=tab], [role=button]")].find((e) => /Today/.test(norm(e)));
+    // FINISHED nights first (2026-11-28): each FINAL chip opens that night's result — "You finished
+    // 310th", "Fast Break Points 197.5", then the five legends as first / last / points lines; the
+    // Stats tab adds the winning lineup's and the best possible lineup's totals and the top five
+    // performers. The newest three finals are enough (a sync runs twice a day).
+    const MON0 = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+    const finalRe = /^FINAL\s+(?:(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\w+) (\d+)|(Today))$/;
+    const chipEls0 = () => [...main().querySelectorAll("button, a, [role=tab], [role=button]")];
+    const chipDate0 = (g) => {
+      if (g[4]) return today0;
+      const mo = MON0[g[2]]; if (!mo) return null;
+      let y = Number(et0.year); if (mo - Number(et0.month) > 6) y -= 1; else if (Number(et0.month) - mo > 6) y += 1;
+      return y + "-" + String(mo).padStart(2, "0") + "-" + String(Number(g[3])).padStart(2, "0");
+    };
+    const pairs = (lines) => {
+      const out = []; let words = [];
+      for (const l of lines) {
+        if (/^\d+(\.\d+)?$/.test(l)) { if (words.length) out.push({ name: words.join(" "), points: Number(l) }); words = []; }
+        else if (/^PTS$/.test(l)) continue;
+        else if (/^[\p{Lu}][\p{L}'.\-]*$/u.test(l)) words.push(l);
+        else break;
+      }
+      return out;
+    };
+    const results = [];
+    const finalLabels = [...new Set(chipEls0().map(norm).filter((l) => finalRe.test(l)))].slice(-3);
+    for (const lab of finalLabels) {
+      const g = lab.match(finalRe); const date = chipDate0(g); const el = chipEls0().filter((e) => norm(e) === lab).pop();
+      if (!date || !el) continue;
+      const before = new URLSearchParams(location.search).get("contest"); el.click();
+      let c = before; for (let w = 0; w < 25; w++) { await sleep(200); c = new URLSearchParams(location.search).get("contest"); if (c && c !== before) break; }
+      await sleep(1800);
+      if (!c || !/^run-fb-historic-/.test(c)) continue;
+      const T = main().innerText;
+      const rk = T.match(/You finished (\d+)(?:st|nd|rd|th)/); const fp = T.match(/Fast Break Points\s*\n\s*(\d+(?:\.\d+)?)\s*\n/);
+      const after = fp ? T.slice(T.indexOf(fp[0]) + fp[0].length).split("\n").map((x) => x.trim()).filter(Boolean) : [];
+      const r = { contest_id: c, date, rank: rk ? Number(rk[1]) : null, points: fp ? Number(fp[1]) : null, winner_points: null, best_possible: null, legends: pairs(after).slice(0, 5), top_performers: [] };
+      const stats = chipEls0().find((e) => norm(e) === "Stats");
+      if (stats) {
+        stats.click(); await sleep(2200);
+        const S = main().innerText;
+        const w = S.match(/Top Lineup\s*\n\s*Total Points: (\d+(?:\.\d+)?)/); const b = S.match(/Best Possible Lineup\s*\n\s*Total Points: (\d+(?:\.\d+)?)/);
+        r.winner_points = w ? Number(w[1]) : null; r.best_possible = b ? Number(b[1]) : null;
+        const tp = S.indexOf("Top Performers");
+        if (tp >= 0) r.top_performers = pairs(S.slice(tp).split("\n").map((x) => x.trim()).filter(Boolean).slice(2)).slice(0, 10);
+        const back = chipEls0().find((e) => norm(e) === "Your Lineup"); if (back) { back.click(); await sleep(1200); }
+      }
+      if (r.points != null || r.rank != null) results.push(r);
+    }
+    const todayChip0 = [...main().querySelectorAll("button, a, [role=tab], [role=button]")].find((e) => /Today/.test(norm(e)) && !/^FINAL/.test(norm(e))) || [...main().querySelectorAll("button, a, [role=tab], [role=button]")].find((e) => /Today/.test(norm(e)));
     if (todayChip0) { todayChip0.click(); await sleep(2500); }
     const contest = new URLSearchParams(location.search).get("contest") || "";
     if (!/^run-fb-historic-/.test(contest)) return JSON.stringify({ error: "no_contest_id" });
@@ -159,8 +225,9 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
       if (seen.has(name)) { const e = pool.find((x) => x[0] === name); if (e) e[7] = 1; continue; }
       seen.add(name); pool.push([name, Number(rp), num("PTS"), num("REB"), num("AST"), null, null, 1, null, null, lockedIn ? 1 : 0]);
     }
-    if (pool.length < 5) return JSON.stringify({ error: "pool_not_loaded" });
-    const payload = JSON.stringify({ kind: "historic", contest_id: contest, today: today0, pool });
+    // After a night goes FINAL its cards are gone; results alone are still worth sending.
+    if (pool.length < 5 && !results.length) return JSON.stringify({ error: "pool_not_loaded" });
+    const payload = JSON.stringify({ kind: "historic", contest_id: contest, today: today0, pool, results: results.length ? results : undefined });
     location.href = RPC + "?mode=historic#topshot-sync=" + encodeURIComponent(payload);
     return payload;
   }

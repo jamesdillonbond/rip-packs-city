@@ -42,14 +42,32 @@ export async function POST(req: NextRequest) {
   if ((raw as { kind?: unknown } | null)?.kind === "historic") {
     const h = historicSyncSchema.safeParse(raw)
     if (!h.success) return fail("invalid_payload", 400, h.error.format())
-    const { data, error } = await (supabase as any).rpc("fast_break_ingest_historic", {
-      p: { contest_id: h.data.contest_id, today: h.data.today, pool: h.data.pool, user_id: user.id },
-    })
-    if (error) {
-      console.error("[fast-break-topshot-sync] historic ingest:", error.message)
-      return fail("ingest_failed", 500)
+    // Tonight's pool — only when the cards rendered (a FINAL night shows none; then only results).
+    let data: unknown = null
+    if (h.data.pool.length >= 5) {
+      const { data: d, error } = await (supabase as any).rpc("fast_break_ingest_historic", {
+        p: { contest_id: h.data.contest_id, today: h.data.today, pool: h.data.pool, user_id: user.id },
+      })
+      if (error) {
+        console.error("[fast-break-topshot-sync] historic ingest:", error.message)
+        return fail("ingest_failed", 500)
+      }
+      data = d
     }
-    return NextResponse.json({ ok: true, kind: "historic", result: data }, { headers: ROUTE_HEADERS })
+    // Finished nights' results (2026-11-28), their own write: a failure is reported, the pool stands.
+    let resultsFailed = false
+    let resultsWritten: number | null = null
+    if (h.data.results?.length) {
+      const { data: rd, error: rErr } = await (supabase as any).rpc("fast_break_ingest_historic_results", {
+        p: { user_id: user.id, results: h.data.results },
+      })
+      if (rErr) {
+        console.error("[fast-break-topshot-sync] historic results:", rErr.message)
+        resultsFailed = true
+      } else resultsWritten = Number((rd as { nights?: number } | null)?.nights ?? 0)
+    }
+    if (data == null && resultsFailed) return fail("ingest_failed", 500)
+    return NextResponse.json({ ok: true, kind: "historic", result: data, poolWritten: data != null, resultsWritten, resultsFailed }, { headers: ROUTE_HEADERS })
   }
 
   const parsed = topShotSyncSchema.safeParse(raw)

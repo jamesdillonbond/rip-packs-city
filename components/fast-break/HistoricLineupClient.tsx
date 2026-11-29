@@ -34,6 +34,13 @@ type Resp = {
   /** Set on arrival (never during render): the sync is over 30 min old. */
   stale?: boolean
   saved?: { players: Array<{ name: string; rp: number; projected: number; started: boolean }>; rpUsed: number; projected: number; isLowerBound: boolean } | null
+  trackRecord?: Night[]
+  trackRecordFailed?: boolean
+}
+type Night = {
+  date: string; rank: number | null; points: number | null; winnerPoints: number | null; bestPossible: number | null
+  projected: number | null; projectedIsLowerBound: boolean
+  legends: Array<{ name: string; points: number; projected: number | null }>
 }
 
 const CARD: React.CSSProperties = { background: "var(--rpc-surface)", border: "1px solid var(--rpc-border)", borderRadius: "var(--radius-lg)", padding: 20 }
@@ -44,6 +51,50 @@ function syncedAt(iso?: string): string {
   if (!iso) return ""
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" }) + " PT"
+}
+
+function ordinal(n: number): string {
+  const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"
+  return `${n}${s}`
+}
+
+/**
+ * Finished nights (2026-11-28): what the collector scored, where he finished, the winner, and what
+ * RPC had projected for the five he fielded — the calibration read for the Historic model.
+ */
+function TrackRecord({ nights, failed }: { nights?: Night[]; failed?: boolean }) {
+  if (failed) return <div style={CARD}><div style={MONO}>Your finished Historic nights couldn&apos;t be loaded right now.</div></div>
+  if (!nights || nights.length === 0) return null
+  const scored = nights.filter(n => n.points != null && n.projected != null)
+  const diff = scored.length ? scored.reduce((a, n) => a + ((n.points as number) - (n.projected as number)), 0) / scored.length : null
+  return (
+    <div style={CARD}>
+      <div style={LABEL}>Your finished Historic nights</div>
+      {diff != null && (
+        <div style={{ ...MONO, marginTop: 8 }}>
+          Over {scored.length} night{scored.length === 1 ? "" : "s"} your lineup scored {Math.abs(diff).toFixed(1)} {diff >= 0 ? "more" : "fewer"} Fast Break Points than RPC projected for it, on average{scored.some(n => n.projectedIsLowerBound) ? " (some projections are floors — a legend's steals and blocks weren't on his card)" : ""}.
+        </div>
+      )}
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
+        {nights.map(n => (
+          <div key={n.date} style={{ borderTop: "1px solid var(--rpc-border)", paddingTop: 8 }}>
+            <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15, color: "var(--rpc-text-primary)" }}>
+              {n.date} · {n.points != null ? `${n.points} pts` : "score not read"}{n.rank != null ? ` · ${ordinal(n.rank)}` : ""}
+            </div>
+            <div style={MONO}>
+              {n.projected != null ? `RPC projected ${n.projectedIsLowerBound ? "at least " : "about "}${n.projected}` : "No synced cards for that night to project from"}
+              {n.winnerPoints != null ? ` · winner ${n.winnerPoints}` : ""}{n.bestPossible != null ? ` · best possible ${n.bestPossible}` : ""}
+            </div>
+            {n.legends.length > 0 && (
+              <div style={{ ...MONO, fontSize: 11 }}>
+                {n.legends.map(l => `${l.name} ${l.points}${l.projected != null ? ` (proj ${l.projected})` : ""}`).join(" · ")}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 export default function HistoricLineupClient() {
@@ -68,22 +119,29 @@ export default function HistoricLineupClient() {
 
   if (failed) return <div style={CARD}><div style={MONO}>Couldn&apos;t load tonight&apos;s Historic lineup. This is a problem on our side — reload in a moment.</div></div>
   if (!data) return <div style={CARD}><div style={MONO}>Building tonight&apos;s Historic lineup…</div></div>
+  const track = <TrackRecord nights={data.trackRecord} failed={data.trackRecordFailed} />
   if (data.dataStatus === "not_synced") {
     return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <div style={CARD}>
         <div style={LABEL}>Historic · Tonight · {data.date}</div>
         <div style={{ ...MONO, marginTop: 8 }}>
           RPC hasn&apos;t read tonight&apos;s Historic pool yet. Your Roster Points depend on the Moments you own, so it comes from your own Top Shot page: open Historic there and use Sync from Top Shot below.
         </div>
       </div>
+      {track}
+      </div>
     )
   }
   if (data.dataStatus !== "ok" || !data.lineup) {
     return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <div style={CARD}>
         <div style={MONO}>
           Fewer than five legends are still open for tonight in the synced pool{data.startedCount ? ` (${data.startedCount} games already started)` : ""}. Run Sync from Top Shot again before the next game locks.
         </div>
+      </div>
+      {track}
       </div>
     )
   }
@@ -172,6 +230,7 @@ export default function HistoricLineupClient() {
           </div>
         </div>
       )}
+      {track}
       <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-muted)", lineHeight: 1.6 }}>
         Top Shot scores Point +1, Rebound +1, Assist +2, Steal +3, Block +3, Turnover −1, Three-pointer +0.5, Double-double +5, Triple-double +10. RPC projects from each legend&apos;s card averages plus his chance of a double- or triple-double; the cards don&apos;t show turnovers or threes, so those aren&apos;t in it. Games are simulated and lock one by one — set your lineup on Top Shot; RPC doesn&apos;t submit it.
       </div>

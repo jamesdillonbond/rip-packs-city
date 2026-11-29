@@ -62,7 +62,10 @@ export function TopShotSyncReceiver() {
         setState({
           kind: "done",
           text: json?.kind === "historic"
-            ? `Synced tonight's Historic pool: ${r.legends ?? 0} legends with your Roster Points.`
+            ? [
+                json?.poolWritten === false ? "Tonight's Historic legends weren't on the page (the night may be final)." : `Synced tonight's Historic pool: ${r.legends ?? 0} legends with your Roster Points.`,
+                json?.resultsFailed ? "Your finished nights' results couldn't be saved." : json?.resultsWritten ? `Saved ${json.resultsWritten} finished night${json.resultsWritten === 1 ? "" : "s"}' results.` : "",
+              ].filter(Boolean).join(" ")
             : `Synced ${r.run ?? "the run"}: ${r.nights_upserted ?? 0} nights, ${r.cards ?? 0} players with their plays left${r.next_night_cards ? `, ${r.next_night_cards} for the next night` : ""}${json?.walletPinned ? "" : " (pin your Top Shot wallet to track uses)"}.`,
         })
         // router.refresh() re-applies the router's own URL, which still carries the fragment from

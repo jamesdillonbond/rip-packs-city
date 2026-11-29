@@ -70,4 +70,23 @@ describe("HistoricLineupClient", () => {
     await waitFor(() => expect(document.body.textContent).toContain("About 230 Fast Break Points"))
     expect(document.body.textContent).toContain("sync again so it can leave those legends out")
   })
+
+  it("shows finished nights with RPC's projection beside the score, even when tonight isn't synced", async () => {
+    respond({
+      dataStatus: "not_synced", date: "2026-11-29", trackRecordFailed: false,
+      trackRecord: [{ date: "2026-11-28", rank: 310, points: 197.5, winnerPoints: 266, bestPossible: 269.5, projected: 184.1, projectedIsLowerBound: true, legends: [{ name: "Artis Gilmore", points: 51, projected: 39.6 }] }],
+    })
+    render(<HistoricLineupClient />)
+    await waitFor(() => expect(document.body.textContent).toContain("Your finished Historic nights"))
+    expect(document.body.textContent).toContain("2026-11-28 · 197.5 pts · 310th")
+    expect(document.body.textContent).toContain("RPC projected at least 184.1 · winner 266 · best possible 269.5")
+    expect(document.body.textContent).toContain("13.4 more Fast Break Points than RPC projected")
+    expect(document.body.textContent).toContain("Artis Gilmore 51 (proj 39.6)")
+  })
+
+  it("names a failed finished-nights read", async () => {
+    respond({ dataStatus: "not_synced", date: "2026-11-29", trackRecord: [], trackRecordFailed: true })
+    render(<HistoricLineupClient />)
+    await waitFor(() => expect(document.body.textContent).toContain("finished Historic nights couldn't be loaded"))
+  })
 })

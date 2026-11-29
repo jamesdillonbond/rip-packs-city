@@ -74,6 +74,12 @@ Top Shot's Historic mode (`nbatopshot.com/fastbreak?league=simulation`, contests
 - Read: `GET /api/fast-break/historic` (signed in) — failed read = 500, nothing synced = `not_synced`.
 - The Atlas GameEngineService needs a Top Shot JWT; RPC does not use it.
 
+## Historic track record (11-28 late evening)
+Historic games are simulated, so there is no box score to score RPC against — Top Shot's own FINAL night view is the only record. It shows (11-28, live): "You finished 310th", "Fast Break Points 197.5", then the collector's five legends as first / last / points lines (Gilmore 51, Malone 45, Cheeks 37, Iverson 32.5, Payton 32); the **Stats** tab adds "Top Lineup — Total Points: 266", "Best Possible Lineup — Total Points: 269.5" and the top five performers. After a night is FINAL its legend cards are gone. Past nights' chips open the same view (11-27: 207th, 208.5).
+- The reader now opens the newest three FINAL chips first and sends `results` (contest, date, rank, points, winner/best-possible totals, legends, top performers); when tonight's cards are gone it sends results alone (`pool: []` is accepted only with results, and the sync route then skips the pool write). `fast_break_ingest_historic_results` (migration `20261129044548`) upserts `fast_break_historic_results` per (user, contest).
+- `/api/fast-break/historic` returns `trackRecord`: each night scored against RPC's projection for the five fielded, rebuilt from the cards synced for THAT night (never a later night's), STL/BLK filled from earlier syncs; a legend with no synced card makes the night's projection a floor. `trackRecordFailed` names a failed read. The page shows "Your finished Historic nights" on every state, including not-synced.
+- First read (11-28): RPC projected ≥ 184.1 for Trevor's five, he scored 197.5 (310th); the winner had 266. Top performers ran far above their card averages (Kidd 69 vs 45.0 projected, Redd 50 vs 30.0) — one night, and a selection of the best outcomes, so no calibration conclusion yet.
+
 ## Surfaces
 
 - `/nba-top-shot/fast-break` (un-parked 11-27) → `ThresholdLineupClient` when the active run's objective is `thresholds`. **Classic / Pro tabs** (`?mode=pro`, 11-28) — each mode has its own active run (`fast_break_runs.mode`, `fetchActiveRun(db, mode)`).
@@ -97,5 +103,5 @@ Top Shot's Historic mode (`nbatopshot.com/fastbreak?league=simulation`, contests
 ## Owed / next
 
 1. Re-measure `STAT_CORRELATION` and `STAT_DISPERSION` mid-season; read the track record's predicted-vs-cleared gap before changing either.
-2. Historic mode (350 roster points, ownership discounts) is not modelled.
+2. Historic: modelled (350 RP, collector discounts, started locks, keep checks, track record). Next read: once ~10 finished nights are captured, compare projected vs scored per legend and decide whether the bonus model or the missing TOV/3PM terms need work.
 3. Hardcourt.io support and an X "tonight's targets" post are open ideas (areas/hardcourt-io-support).

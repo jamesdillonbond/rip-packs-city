@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { bestHistoricLineup, bonusPoints, keepChecks, discountUpgrades, discountedRp, fastBreakPoints, projectedPoints, type HistoricLegend } from "@/lib/fast-break/historic"
+import { scoreHistoricNights } from "@/lib/fast-break/historic"
 
 // Fast Break Historic: pick 5 legends ≤ 350 Roster Points, maximise PTS+REB+2·AST+3·STL+3·BLK.
 
@@ -121,5 +122,22 @@ describe("keepChecks — advice about a lineup legend whose steals/blocks are hi
       L("A A", 60, 20), L("B B", 60, 19), L("C C", 60, 18), L("D D", 60, 17), L("E E", 60, 16),
     ]
     expect(keepChecks(pool, 350)).toEqual([])
+  })
+})
+
+
+describe("scoreHistoricNights", () => {
+  const leg = (name: string, pts: number, stl: number | null = 1, blk: number | null = 1) => ({ name, rp: 60, pts, reb: 5, ast: 3, stl, blk })
+  it("projects from that night's cards only, and marks a floor when a card is missing or lacks STL/BLK", () => {
+    const pool = new Map([["2026-11-27", [leg("A A", 30), leg("B B", 20, null, null)]], ["2026-11-28", [leg("A A", 99)]]])
+    const [n] = scoreHistoricNights([{ date: "2026-11-27", rank: 5, points: 100, winnerPoints: 120, bestPossible: 130, legends: [{ name: "A A", points: 60 }, { name: "B B", points: 40 }] }], pool)
+    expect(n.legends[0].projected).toBeGreaterThanOrEqual(47) // 11-27's 30-point card, not 11-28's 99
+    expect(n.legends[0].projected).toBeLessThan(60)
+    expect(n.projectedIsLowerBound).toBe(true)
+    expect(n.projected).toBeCloseTo((n.legends[0].projected ?? 0) + (n.legends[1].projected ?? 0), 0)
+  })
+  it("has no projection for a night with no synced cards", () => {
+    const [n] = scoreHistoricNights([{ date: "2026-11-20", rank: null, points: 150, winnerPoints: null, bestPossible: null, legends: [{ name: "X X", points: 30 }] }], new Map())
+    expect(n.projected).toBeNull()
   })
 })

@@ -201,5 +201,21 @@ describe("POST /api/fast-break/topshot-sync", () => {
     expect(body.requirementsFailed).toBe(true)
     rpcResultFn = null
   })
+
+  it("Historic: a results-only sync (the night is FINAL, no cards) writes results and not an empty pool", async () => {
+    calls.rpc = []
+    const res0 = { contest_id: "run-fb-historic-2026-11-16-v2-d12", date: "2026-11-28", rank: 310, points: 197.5, winner_points: 266, best_possible: 269.5, legends: [{ name: "Artis Gilmore", points: 51 }], top_performers: [] }
+    rpcResult = { data: { nights: 1 }, error: null }
+    const res = await POST(req({ kind: "historic", contest_id: "run-fb-historic-2026-11-16-v2-d12", today: "2026-11-28", pool: [], results: [res0] }))
+    const body = await res.json()
+    expect(res.status).toBe(200)
+    expect(calls.rpc.map(c => c.name)).toEqual(["fast_break_ingest_historic_results"])
+    expect(body).toMatchObject({ ok: true, poolWritten: false, resultsWritten: 1, resultsFailed: false })
+    // Neither cards nor results → refused, never an empty write.
+    calls.rpc = []
+    const bad = await POST(req({ kind: "historic", contest_id: "run-fb-historic-2026-11-16-v2-d12", today: "2026-11-28", pool: [] }))
+    expect(bad.status).toBe(400)
+    expect(calls.rpc).toEqual([])
+  })
 })
 

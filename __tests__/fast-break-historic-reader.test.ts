@@ -53,4 +53,74 @@ describe("Historic reader", () => {
     // A lineup legend whose game has started has no Remove button — still in the lineup, now locked.
     expect(byName["Artis Gilmore"]).toEqual(["Artis Gilmore", 68, 26.7, 3.7, 6.2, null, null, 1, null, null, 1])
   })
+
+  it("reads each FINAL night's result and the Stats totals, and still sends them when tonight's cards are gone", async () => {
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent ?? "" },
+    })
+    // 11-28 ~8:55 PM PT live: the night is FINAL, its legend cards are gone, and the view shows the
+    // collector's result; the Stats tab shows the winning and best-possible totals.
+    const result = `
+Score the most Fast Break Points
+You finished 310th
+Fast Break Points
+197.5
+Artis
+Gilmore
+51
+Moses
+Malone
+45
+Maurice
+Cheeks
+37
+Allen
+Iverson
+32.5
+Gary
+Payton
+32
+`
+    const stats = `
+Top Lineup
+Total Points: 266
+Best Possible Lineup
+Total Points: 269.5
+Top Performers
+Top 5
+Jason
+Kidd
+PTS
+69
+Derrick
+Coleman
+PTS
+52.5
+`
+    document.body.innerHTML = `<main><button id="chip">FINAL Today</button><button id="lineup">Your Lineup</button><button id="stats">Stats</button><div id="view"></div></main>`
+    const view = document.getElementById("view")!
+    document.getElementById("chip")!.addEventListener("click", () => {
+      history.replaceState(null, "", "?league=simulation&contest=run-fb-historic-2026-11-16-v2-d12")
+      view.textContent = result
+    })
+    document.getElementById("stats")!.addEventListener("click", () => { view.textContent = stats })
+    document.getElementById("lineup")!.addEventListener("click", () => { view.textContent = result })
+    history.replaceState(null, "", "?league=simulation")
+    vi.useFakeTimers({ now: new Date("2026-11-29T04:55:00Z") }) // 11:55 PM ET 11-28
+    const run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+    await vi.runAllTimersAsync()
+    const out = JSON.parse(await run)
+    expect(out.kind).toBe("historic")
+    expect(out.pool).toEqual([])
+    expect(out.results).toEqual([{
+      contest_id: "run-fb-historic-2026-11-16-v2-d12", date: "2026-11-28", rank: 310, points: 197.5,
+      winner_points: 266, best_possible: 269.5,
+      legends: [
+        { name: "Artis Gilmore", points: 51 }, { name: "Moses Malone", points: 45 }, { name: "Maurice Cheeks", points: 37 },
+        { name: "Allen Iverson", points: 32.5 }, { name: "Gary Payton", points: 32 },
+      ],
+      top_performers: [{ name: "Jason Kidd", points: 69 }, { name: "Derrick Coleman", points: 52.5 }],
+    }])
+  })
 })

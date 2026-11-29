@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 
 let result: { data: any; error: any } = { data: [], error: null }
 let hist: { data: any; error: any } = { data: [], error: null }
+let results: { data: any; error: any } = { data: [], error: null }
 const filters: Array<[string, any]> = []
 vi.mock("@/lib/supabase", () => {
   const q: any = {
@@ -16,12 +17,12 @@ vi.mock("@/lib/supabase", () => {
     limit: () => q,
     abortSignal: () => q,
     then: (res: any, rej: any) => {
-      const r = q._hist ? hist : result
+      const r = q._table === "fast_break_historic_results" ? results : q._hist ? hist : result
       q._hist = false
       return Promise.resolve(r).then(res, rej)
     },
   }
-  const admin = { from: () => q }
+  const admin = { from: (t: string) => { q._table = t; return q } }
   return { supabaseAdmin: admin, supabase: admin }
 })
 let signedIn = true
@@ -40,7 +41,7 @@ const row = (name: string, rp: number, pts: number, inLineup = false, extra: Rec
   contest_id: "run-fb-historic-x", captured_at: "2026-11-28T20:00:00Z", ...extra,
 })
 
-beforeEach(() => { signedIn = true; filters.length = 0; result = { data: [], error: null }; hist = { data: [], error: null } })
+beforeEach(() => { signedIn = true; filters.length = 0; result = { data: [], error: null }; hist = { data: [], error: null }; results = { data: [], error: null } })
 
 describe("GET /api/fast-break/historic", () => {
   it("401s signed out", async () => {
@@ -100,5 +101,28 @@ describe("GET /api/fast-break/historic", () => {
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.lineup.players.find((p: any) => p.name === "A A").fbpIsLowerBound).toBe(true)
+  })
+
+  it("scores finished nights against the projection from THAT night's synced cards, even when tonight is not synced", async () => {
+    results = { data: [{ game_date: "2026-11-27", rank: 207, points: 208.5, winner_points: 250, best_possible: 260, legends: [{ name: "A A", points: 40 }, { name: "Ghost", points: 30 }] }], error: null }
+    hist = { data: [row("A A", 80, 30, false, { game_date: "2026-11-27" })], error: null }
+    const body = await (await GET()).json()
+    expect(body.dataStatus).toBe("not_synced")
+    expect(body.trackRecordFailed).toBe(false)
+    const n = body.trackRecord[0]
+    expect(n).toMatchObject({ date: "2026-11-27", rank: 207, points: 208.5, winnerPoints: 250, bestPossible: 260 })
+    // A A: 30 + 5 + 2·3 + 3 + 3 = 47 card avg; "Ghost" had no synced card → projection is a floor.
+    expect(n.legends[0].projected).toBeGreaterThanOrEqual(47)
+    expect(n.legends[1].projected).toBeNull()
+    expect(n.projectedIsLowerBound).toBe(true)
+  })
+
+  it("names a failed results read instead of showing no finished nights, and keeps tonight's lineup", async () => {
+    result = { data: [row("A A", 80, 30), row("B B", 70, 25), row("C C", 70, 24), row("D D", 60, 20), row("E E", 60, 19)], error: null }
+    results = { data: null, error: { message: "timeout" } }
+    const body = await (await GET()).json()
+    expect(body.dataStatus).toBe("ok")
+    expect(body.trackRecordFailed).toBe(true)
+    expect(body.trackRecord).toEqual([])
   })
 })
