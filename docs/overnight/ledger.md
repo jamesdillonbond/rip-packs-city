@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 7:06 PM PT — 📝 DOCS — Panini 8-hourly FULL verified on live runs (2 PM walk, 6 PM full) + first per-run gain reading
+
+2 PM PT run `walk/none/0`, 6 PM PT `full/budget/13,796`. 2 PM run writes 401 / 329 (FULL) → 783 (WALK); unchanged walk runs ±~15 %. Appended to `docs/handoff-2026-11-28-panini-full-every-8h.md`. **Revert:** revert this commit by message.
+
 ### 2026-11-28 · 6:46 PM PT — 🚀 code — bare /mfl and /ballerz no longer bounce anonymous visitors to /login
 - Found by tonight's surface QA: signed out, `/mfl` and `/ballerz` answered 307 → `/login?next=…` while every other published collection's root 308s to its public `/overview` (and `/mfl/overview`, `/ballerz/overview` render the real landings). The bare-root rule in `proxy.ts` is a hardcoded slug list and was not extended when both went live this afternoon. Added `mfl|ballerz`; pinned both rows; new registry-derived test walks `listedCollections()` (item grain included — `publishedCollections()` excludes it) so the next published collection cannot repeat this. 4 assertions fail without the fix. Revert: `git revert` the commit titled "proxy: MFL + BALLERZ bare roots are anon-public".
 
