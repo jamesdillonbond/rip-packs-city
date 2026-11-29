@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-28 · 9:24 PM PT — 🚀 SHIP — Fast Break Historic results dated from the contest id, not the clock
+- After midnight ET Top Shot still labels the night "Today"; the reader now dates each finished night from its contest id (run start + day index). Verified live 9:14 PM PT: 11-26, 11-27 and 11-28 results landed with the right dates through the sync route (`pool: []`) and show on the Historic page.
+- Revert: `git revert` the commit "Fast Break Historic results dated from the contest id" (no DB change; the three rows stay correct).
+
 ### 2026-11-28 · 9:21 PM PT — 🗄 DB — Zero-Yield WARN cleared: atlas-ownership-stage claim moved to the table the arm reads (Trevor approved)
 - `20261129052046` (held for confirmation earlier; Trevor: "I approve") deleted the misplaced row from `pipeline_alert_suppression` and put the paused-lane claim in `pipeline_zero_yield_suppressions`. Read back: `check_zero_yield_lanes()` offenders `[]` (suppressed 13 → 14); md5 of the applied statements = the file (`abf7b57c…`). ⚠ That table has no `expires_at`: **delete the row on/after 2026-12-07, or at once if job 894 is re-activated** (focus.md carries it). Revert: `DELETE FROM public.pipeline_zero_yield_suppressions WHERE pipeline = 'atlas-ownership-stage';`
 
