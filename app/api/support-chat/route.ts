@@ -79,7 +79,7 @@ import { readsCatalogDealsFromIndex, fetchIndexCatalogDeals } from "@/lib/concie
 import { safeApiError } from "@/lib/api-error";
 import { runMarketCapTool } from "@/lib/concierge/market-cap-tool";
 import { runItemCollectionTool, itemGrainRefusal } from "@/lib/concierge/item-collection-tool";
-import { readItemOverview as readFlowItemOverview, readCompLadder as readMflCompLadder, compValueFor as mflCompValueFor, positionGroup as mflPositionGroup } from "@/lib/flow-items/read";
+import { readItemOverview as readFlowItemOverview, readCompLadder as readMflCompLadder, compValueFor as mflCompValueFor, positionGroup as mflPositionGroup, readClubLadder as readMflClubLadder, clubValueFor as mflClubValueFor } from "@/lib/flow-items/read";
 import { readHoldings as readFlowItemHoldings } from "@/lib/flow-items/holdings";
 import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID } from "@/lib/flow-items/registry";
 import { runPlayerGamesTool } from "@/lib/concierge/player-games-tool";
@@ -1030,13 +1030,14 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "get_item_collection",
-    description: "MFL (Metaverse Football League) and BALLERZ — RPC's two ONE-OF-A-KIND Flow collections (no editions, serials, floors or FMV), and the ONLY tool that answers for them; every other data tool refuses an MFL / BALLERZ subject. Returns: the last 30 days of sales by type (MFL Players / Clubs / Packs with MFL's own primary Pack sales split out; Ballerz); for an MFL Player rating (and position), what COMPARABLE Players sold for as a RANGE (middle half + 8-in-10) with its sale count; and for a Flow wallet, its holdings read live from chain plus (MFL) a squad estimate summing comparable averages. Use for 'what does a 78 CB sell for', 'how is the MFL market', 'what is my MFL squad worth', 'how many Ballerz does 0x… hold', 'do Ballerz still sell'. RULES: quote an MFL Player value ONLY as the range, never one price, never 'FMV'; Ballerz, Clubs and Packs are not priced; a failed read is 'couldn't read', never 'nothing sold' / 'holds nothing'; link the pages it returns. Read-only.",
+    description: "MFL (Metaverse Football League) and BALLERZ — RPC's two ONE-OF-A-KIND Flow collections (no editions, serials, floors or FMV), and the ONLY tool that answers for them; every other data tool refuses an MFL / BALLERZ subject. Returns: the last 30 days of sales by type (MFL Players / Clubs / Packs with MFL's own primary Pack sales split out; Ballerz); for an MFL Player rating (and position), what COMPARABLE Players sold for as a RANGE (middle half + 8-in-10) with its sale count; for an MFL Club division, a TYPICAL price where the division has enough sales, else its range; and for a Flow wallet, its holdings read live from chain plus (MFL) a squad estimate summing comparable averages. Use for 'what does a 78 CB sell for', 'how is the MFL market', 'what is my MFL squad worth', 'how many Ballerz does 0x… hold', 'do Ballerz still sell'. RULES: quote an MFL Player value ONLY as the range, never one price, never 'FMV'; a Club gets a typical price ONLY when club_prices.kind is 'typical'; Ballerz and Packs are not priced; a failed read is 'couldn't read', never 'nothing sold' / 'holds nothing'; link the pages it returns. Read-only.",
     input_schema: {
       type: "object" as const,
       properties: {
         collectionId: { type: "string", enum: ["mfl", "ballerz"], description: "mfl or ballerz. Defaults to the page's collection." },
         overall: { type: "number", description: "MFL only: a Player's overall rating (1–99) to price comparables for." },
         position: { type: "string", description: "MFL only, optional: a position (ST, CB, GK, CAM…) or group (GK, DEF, MID, FWD)." },
+        division: { type: "number", description: "MFL only, optional: a Club division (1–10) to price Clubs for." },
         wallet: { type: "string", description: "Optional: a Flow wallet address (0x + 16 hex) to read holdings for. Usernames are not resolved here." },
       },
     },
@@ -1163,7 +1164,7 @@ function buildSystemPromptParts(ctx: {
   // saw only the edition list and would tell an MFL collector RPC does not cover MFL.
   const itemGrain = listedCollections().filter((c) => c.grain === "item");
   const itemGrainLine = itemGrain.length
-    ? `\n\n**One-of-a-kind collections (BETA): ${itemGrain.map((c) => `${c.icon} ${c.label}`).join(", ")}.** Every NFT in these is unique, so there is NO edition, serial, floor, FMV, deal, sniper, pack EV or market cap for them, and every other data tool refuses them — call **get_item_collection** for anything about them (30-day sales by type, what comparable MFL Players of a rating and position sold for, a Flow wallet's holdings and MFL squad estimate). MFL (Metaverse Football League, soccer) has Players, Clubs and Packs as separate NFTs; a Player is valued ONLY as a range of what comparable Players sold for — never one price, never "FMV". BALLERZ (9,902 basketball avatars, Gaia sets 1–3, community-run) are not priced (too few recent sales); get_item_collection reports when one last sold. Tabs: ${itemGrain.map((c) => `${c.label}: ${tabsFor(c)}`).join("; ")}. Sales are recorded from 2025-12-29 on; say so if asked about older history.`
+    ? `\n\n**One-of-a-kind collections (BETA): ${itemGrain.map((c) => `${c.icon} ${c.label}`).join(", ")}.** Every NFT in these is unique, so there is NO edition, serial, floor, FMV, deal, sniper, pack EV or market cap for them, and every other data tool refuses them — call **get_item_collection** for anything about them (30-day sales by type, what comparable MFL Players of a rating and position sold for, a Flow wallet's holdings and MFL squad estimate). MFL (Metaverse Football League, soccer) has Players, Clubs and Packs as separate NFTs; a Player is valued ONLY as a range of what comparable Players sold for — never one price, never "FMV"; a Club is priced by its division (a typical price only where the tool says so). BALLERZ (9,902 basketball avatars, Gaia sets 1–3, community-run) are not priced (too few recent sales); get_item_collection reports when one last sold. Tabs: ${itemGrain.map((c) => `${c.label}: ${tabsFor(c)}`).join("; ")}. Sales are recorded from 2025-12-29 on; say so if asked about older history.`
     : "";
   // Deploy-constant (registry only): the paragraph plus its separator, or one space.
   const itemGrainBlock = itemGrainLine ? `${itemGrainLine}\n\n` : " ";
@@ -6768,6 +6769,8 @@ async function executeToolInner(
       const out = await runItemCollectionTool(toolInput ?? {}, ctx.collectionId ?? null, {
         readItemOverview: readFlowItemOverview,
         readCompLadder: readMflCompLadder,
+        readClubLadder: readMflClubLadder,
+        clubValueFor: mflClubValueFor,
         readHoldings: readFlowItemHoldings,
         compValueFor: mflCompValueFor,
         positionGroup: mflPositionGroup,

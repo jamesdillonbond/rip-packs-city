@@ -13,6 +13,7 @@ const reads = {
   item: vi.fn(),
   ballerz: vi.fn(),
   facets: vi.fn(),
+  clubs: vi.fn(),
 }
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
@@ -24,6 +25,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readItem: (...a: unknown[]) => reads.item(...a),
     readBallerz: (...a: unknown[]) => reads.ballerz(...a),
     readBallerzFacets: (...a: unknown[]) => reads.facets(...a),
+    readClubLadder: (...a: unknown[]) => reads.clubs(...a),
   }
 })
 
@@ -46,6 +48,7 @@ beforeEach(() => {
   reads.ladder.mockResolvedValue({ ok: true, value: [ladderRow] })
   reads.item.mockResolvedValue({ ok: true, value: { kind: "player", nft_id: 93952, name: "Satoshi Miyoshi", image_url: null, traits: { overall: "81", positions: "CB, LB" }, overall: 81, positions: ["CB", "LB"], division: null, holder_address: "0x1", holder_checked_at: null, traits_read_at: null } })
   reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
+  reads.clubs.mockResolvedValue({ ok: true, value: [] })
   reads.facets.mockResolvedValue({ ok: true, value: { teams: [{ team: "Anaheim Yachts", n: 230 }], total: 10024 } })
 })
 
@@ -155,7 +158,7 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
     expect(out).toContain('data-state="empty"')
   })
 
-  it("a Club shows its division and traits, and is never priced", async () => {
+  it("a Club shows its division and traits; with too few division sales it is not priced", async () => {
     reads.item.mockResolvedValue({ ok: true, value: { kind: "club", nft_id: 3108, name: "Vitoria Setubal", image_url: "https://x/logo.webp", traits: { city: "Setúbal", division: "9" }, overall: null, positions: null, division: 9, holder_address: "0x1", holder_checked_at: null, traits_read_at: new Date().toISOString() } })
     reads.sales.mockResolvedValue({ ok: true, value: { rows: [{ ...sale, kind: "club", nft_id: 3108, overall_at_sale: null, positions_at_sale: null, division_at_sale: 9, is_primary: false, venue: "dapper_offers_v2" }], total: 1 } })
     const out = await html(ItemDetail({ collection: mfl, kind: "club", nftId: 3108 }))
@@ -163,6 +166,43 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
     expect(out).toContain("Setúbal")
     expect(out).toContain("Offer")
     expect(out).not.toContain("Similar Players sold for")
+    // The club ladder (default mock) has no Division 9 row: no price, and it says why.
+    expect(out).toContain("Fewer than 3 Division 9 Club sales")
+    expect(out).not.toMatch(/typically sell for/)
+  })
+
+  it("a Club in a division with ≥ 20 sales shows its TYPICAL price; 3–19 shows only the range (backtest 2026-11-28)", async () => {
+    const clubItem = { kind: "club", nft_id: 3108, name: "Vitoria Setubal", image_url: null, traits: {}, overall: null, positions: null, division: 9, holder_address: "0x1", holder_checked_at: null, traits_read_at: null }
+    reads.item.mockResolvedValue({ ok: true, value: clubItem })
+    reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
+    reads.clubs.mockResolvedValue({ ok: true, value: [{ division: 9, sales: 56, median_usd: 35, p25_usd: 35, p75_usd: 37, mean_usd: 37.2, last_sale_at: "2026-11-28" }] })
+    const typical = await html(ItemDetail({ collection: mfl, kind: "club", nftId: 3108 }))
+    expect(typical).toContain("Division 9 Clubs typically sell for")
+    expect(typical).toContain("$35.00")
+    expect(typical).toContain("Median of 56")
+    reads.clubs.mockResolvedValue({ ok: true, value: [{ division: 9, sales: 11, median_usd: 49, p25_usd: 42.5, p75_usd: 53.5, mean_usd: 48, last_sale_at: "2026-11-28" }] })
+    const range = await html(ItemDetail({ collection: mfl, kind: "club", nftId: 3108 }))
+    expect(range).not.toMatch(/typically sell for/)
+    expect(range).toContain("$42.50–$53.50")
+    expect(range).toContain("too few for a typical price")
+    reads.clubs.mockResolvedValue({ ok: false, error: "down" })
+    const failed = await html(ItemDetail({ collection: mfl, kind: "club", nftId: 3108 }))
+    expect(failed).not.toMatch(/typically sell for|Fewer than 3/)
+  })
+
+  it("the overview's Club table shows a typical price only for a division with ≥ 20 sales", async () => {
+    reads.clubs.mockResolvedValue({ ok: true, value: [
+      { division: 9, sales: 56, median_usd: 35, p25_usd: 35, p75_usd: 37, mean_usd: 37.2, last_sale_at: "2026-11-28" },
+      { division: 6, sales: 11, median_usd: 49, p25_usd: 42.5, p75_usd: 53.5, mean_usd: 48, last_sale_at: "2026-11-28" },
+      { division: 3, sales: 2, median_usd: 1152.5, p25_usd: 728.75, p75_usd: 1576.25, mean_usd: 1152.5, last_sale_at: "2026-11-01" },
+    ] })
+    const out = await html(ItemOverview({ collection: mfl }))
+    expect(out).toContain("Club prices by division")
+    expect(out).toContain("$35.00")
+    expect(out).not.toContain("$49.00")
+    expect(out).toContain("$42.50–$53.50")
+    // A division under 3 sales is not shown at all.
+    expect(out).not.toContain("$1,152.50")
   })
 
   it("failed item and sales reads both say so", async () => {

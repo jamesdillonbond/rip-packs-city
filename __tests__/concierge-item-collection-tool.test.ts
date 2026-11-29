@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { runItemCollectionTool, itemGrainRefusal, itemCollectionSlug, ITEM_GRAIN_SAFE_TOOLS, type ItemCollectionToolDeps } from "@/lib/concierge/item-collection-tool"
-import { compValueFor, positionGroup, type CompRow } from "@/lib/flow-items/read"
+import { clubValueFor, compValueFor, positionGroup, type CompRow } from "@/lib/flow-items/read"
 import { normalizeFlowAddress } from "@/lib/address"
 
 // The concierge's MFL / BALLERZ tool (2026-11-28). Pins: an MFL Player is valued only as a
@@ -26,6 +26,8 @@ const deps = (over: Partial<ItemCollectionToolDeps> = {}): ItemCollectionToolDep
   }),
   compValueFor,
   positionGroup,
+  readClubLadder: async () => ({ ok: true, value: [{ division: 9, sales: 56, median_usd: 35, p25_usd: 35, p75_usd: 37, mean_usd: 37.2, last_sale_at: "x" }, { division: 6, sales: 11, median_usd: 49, p25_usd: 42.5, p75_usd: 53.5, mean_usd: 48, last_sale_at: "x" }] }),
+  clubValueFor,
   normalizeFlowAddress,
   collectionIdFor: (s) => `uuid-${s}`,
   siteBase: "https://rpc.test",
@@ -106,6 +108,22 @@ describe("get_item_collection", () => {
     const out = await runItemCollectionTool({ collectionId: "nba-top-shot" }, null, deps())
     expect(out.status).toBe("error")
     expect(out.market_30d).toBeUndefined()
+  })
+})
+
+describe("get_item_collection — Clubs by division", () => {
+  it("a division with ≥ 20 sales gets a typical price; 3–19 only the range; under 3 none; a failed read is unavailable", async () => {
+    const t = await runItemCollectionTool({ division: 9 }, "mfl", deps())
+    expect(t.club_prices).toMatchObject({ status: "ok", kind: "typical", typical_usd: 35, sales_last_30d: 56 })
+    const r = await runItemCollectionTool({ division: 6 }, "mfl", deps())
+    expect(r.club_prices).toMatchObject({ status: "ok", kind: "range", middle_half_usd: [42.5, 53.5] })
+    expect((r.club_prices as Record<string, unknown>).typical_usd).toBeUndefined()
+    const n = await runItemCollectionTool({ division: 2 }, "mfl", deps())
+    expect((n.club_prices as Record<string, unknown>).status).toBe("no_comparable_sales")
+    const f = await runItemCollectionTool({ division: 9 }, "mfl", deps({ readClubLadder: async () => ({ ok: false, error: "x" }) }))
+    expect((f.club_prices as Record<string, unknown>).status).toBe("unavailable")
+    const bad = await runItemCollectionTool({ division: 11 }, "mfl", deps())
+    expect((bad.club_prices as Record<string, unknown>).status).toBe("error")
   })
 })
 

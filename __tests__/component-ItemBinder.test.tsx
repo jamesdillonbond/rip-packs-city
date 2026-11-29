@@ -76,4 +76,22 @@ describe("ItemBinder", () => {
     await waitFor(() => expect(screen.getByText(/values are unavailable right now/)).toBeTruthy())
     expect(document.body.textContent).not.toContain("$0")
   })
+
+  it("a Club shows its division price; a failed club-price read says unavailable, not 'no comparable sales'", async () => {
+    SEARCH = new URLSearchParams({ wallet: W })
+    const clubs = { counts: { club: 2 }, capped: false, unread: 0, priced: { value_usd: 0, priced: 0, players: 0 }, ladder_error: null, values: {},
+      items: [
+        { kind: "club", nft_id: "7", read: true, name: "Moose FC", image_url: null, overall: null, positions: null, division: 9 },
+        { kind: "club", nft_id: "8", read: true, name: "Small FC", image_url: null, overall: null, positions: null, division: 6 },
+      ] }
+    mockFetch(200, { ...clubs, club_values: { "7": { kind: "typical", median_usd: 35, sales: 56 }, "8": { kind: "range", p25_usd: 42.5, p75_usd: 53.5, sales: 11 } }, club_ladder_error: null })
+    render(<ItemBinder collection="mfl" label="MFL" />)
+    await screen.findByText("Typical: $35.00")
+    expect(screen.getByText("Division sold: $42.50–$53.50")).toBeTruthy()
+    cleanup()
+    mockFetch(200, { ...clubs, club_values: {}, club_ladder_error: "club prices unavailable" })
+    render(<ItemBinder collection="mfl" label="MFL" />)
+    expect((await screen.findAllByText("Club prices unavailable")).length).toBe(2)
+    expect(screen.queryByText("No comparable sales")).toBeNull()
+  })
 })

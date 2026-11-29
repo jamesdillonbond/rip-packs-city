@@ -23,6 +23,7 @@ interface Held {
   division: number | null
 }
 interface CompValue { p25_usd: number; p75_usd: number; sales: number }
+type ClubValue = { kind: "typical"; median_usd: number; sales: number } | { kind: "range"; p25_usd: number; p75_usd: number; sales: number }
 interface Answer {
   counts: Partial<Record<FlowItemKind, number>>
   capped: boolean
@@ -31,6 +32,16 @@ interface Answer {
   priced: { value_usd: number; priced: number; players: number } | null
   ladder_error: string | null
   values: Record<string, CompValue | null>
+  club_values?: Record<string, ClubValue | null>
+  club_ladder_error?: string | null
+}
+
+/** A Club's value line: a failed ladder read is "unavailable", never "no comparable sales". */
+function clubLine(d: Answer, id: string): string {
+  if (d.club_ladder_error) return "Club prices unavailable"
+  const c = d.club_values?.[id]
+  if (!c) return "No comparable sales"
+  return c.kind === "typical" ? `Typical: ${formatCurrency(c.median_usd)}` : `Division sold: ${formatCurrency(c.p25_usd)}–${formatCurrency(c.p75_usd)}`
 }
 
 type Result = { wallet: string; kind: "failed" } | { wallet: string; kind: "ok"; data: Answer }
@@ -143,6 +154,9 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
               <div style={{ ...muted, fontSize: 12 }}>{i.read ? itemSubtitle(i.kind, i.overall, i.positions, i.division) : "Details not read"}</div>
               {i.kind === "player" && collection === "mfl" ? (
                 <div style={{ ...muted, fontSize: 12 }}>{v ? `Similar: ${formatCurrency(v.p25_usd)}–${formatCurrency(v.p75_usd)}` : "No comparable sales"}</div>
+              ) : null}
+              {i.kind === "club" && collection === "mfl" ? (
+                <div style={{ ...muted, fontSize: 12 }}>{clubLine(d, i.nft_id)}</div>
               ) : null}
             </Link>
           )

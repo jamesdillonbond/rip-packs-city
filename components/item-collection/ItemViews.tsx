@@ -12,12 +12,16 @@ import {
   readBallerz,
   readBallerzFacets,
   readCompLadder,
+  readClubLadder,
+  clubValueFor,
+  CLUB_TYPICAL_MIN_SALES,
   readItem,
   readItemOverview,
   readSales,
   compValueFor,
   positionGroup,
   type CompRow,
+  type ClubRow,
   type SaleView,
 } from "@/lib/flow-items/read"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
@@ -123,15 +127,45 @@ function CompLadder({ rows }: { rows: CompRow[] }) {
   )
 }
 
+function ClubLadder({ rows }: { rows: ClubRow[] }) {
+  const shown = rows.filter((r) => r.sales >= 3).sort((a, b) => a.division - b.division)
+  if (shown.length === 0) return <p style={muted}>Not enough Club sales in the last 30 days to compare by division yet.</p>
+  return (
+    <div className="rpc-table-wrapper">
+      <table className="rpc-table">
+        <thead>
+          <tr>
+            <th scope="col">Division</th>
+            <th scope="col" style={{ textAlign: "right" }}>Typical price</th>
+            <th scope="col" style={{ textAlign: "right" }}>Middle half</th>
+            <th scope="col" style={{ textAlign: "right" }}>Sales</th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((r) => (
+            <tr key={r.division}>
+              <td className="rpc-table-cell--mono">{r.division}</td>
+              <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{r.sales >= CLUB_TYPICAL_MIN_SALES ? formatCurrency(r.median_usd) : "—"}</td>
+              <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{`${formatCurrency(r.p25_usd)}–${formatCurrency(r.p75_usd)}`}</td>
+              <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCount(r.sales)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 export async function ItemOverview({ collection }: { collection: Collection }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
   const isMfl = collection.id === "mfl"
-  const [overview, recent, top, ladder] = await Promise.all([
+  const [overview, recent, top, ladder, clubs] = await Promise.all([
     readItemOverview(cid, 30),
     readSales(cid, { limit: 15 }),
     readSales(cid, { sort: "price", days: 30, limit: 10 }),
     isMfl ? readCompLadder(30) : Promise.resolve(null),
+    isMfl ? readClubLadder(30) : Promise.resolve(null),
   ])
   const ballerFacets = isMfl ? null : await readBallerzFacets()
   const kinds: FlowItemKind[] = isMfl ? ["player", "club", "pack"] : ["baller"]
@@ -142,7 +176,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
         <h2 style={h2}>{isMfl ? "MFL on RPC" : "BALLERZ on RPC"}</h2>
         <p style={muted}>
           {isMfl
-            ? "Every MFL Player, Club and Pack is one of a kind, so there is no edition price. RPC tracks every sale on Dapper's marketplace and prices a Player by recent sales of Players with the same rating and position."
+            ? "Every MFL Player, Club and Pack is one of a kind, so there is no edition price. RPC tracks every sale on Dapper's marketplace, prices a Player by recent sales of Players with the same rating and position, and a Club by recent sales of Clubs in its division."
             : "Every Baller is one of a kind: a basketball avatar with its own team, look and ratings. RPC carries every Baller ever minted and every on-chain sale."}
         </p>
       </section>
@@ -186,6 +220,14 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
           <h2 style={h2}>Player prices by rating</h2>
           <p style={{ ...muted, marginBottom: 12 }}>Median sale over the last 30 days, by rating at the time of sale and position group. Sales count in brackets; cells with fewer than 3 sales are left blank.</p>
           {ladder.ok ? <CompLadder rows={ladder.value} /> : <Unavailable what="Player prices" />}
+        </section>
+      ) : null}
+
+      {isMfl && clubs ? (
+        <section className="rpc-card" style={card} aria-label="Club prices by division">
+          <h2 style={h2}>Club prices by division</h2>
+          <p style={{ ...muted, marginBottom: 12 }}>{`Club sales over the last 30 days by division at the time of sale; sales under $1 (transfers) are left out. A typical price is shown only for a division with at least ${CLUB_TYPICAL_MIN_SALES} sales — below that a single price is too often wrong, so only the middle half is shown.`}</p>
+          {clubs.ok ? <ClubLadder rows={clubs.value} /> : <Unavailable what="Club prices" />}
         </section>
       ) : null}
 
@@ -356,16 +398,18 @@ function Pager({ page, hasMore, total, hrefFor }: { page: number; hasMore: boole
 export async function ItemDetail({ collection, kind, nftId }: { collection: Collection; kind: FlowItemKind; nftId: number }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
-  const [item, sales, ladder] = await Promise.all([
+  const [item, sales, ladder, clubLadder] = await Promise.all([
     readItem(cid, kind, nftId),
     readSales(cid, { kind, nftId, limit: 50 }),
     kind === "player" ? readCompLadder(30) : Promise.resolve(null),
+    kind === "club" ? readClubLadder(30) : Promise.resolve(null),
   ])
   const unit = FLOW_ITEM_UNITS[kind].one
   const it = item.ok ? item.value : null
   const lastSale = sales.ok ? sales.value.rows[0] : undefined
   const title = it?.name ?? lastSale?.name ?? `${unit} #${nftId}`
   const comp = kind === "player" && ladder?.ok && it ? compValueFor(ladder.value, it.overall, positionGroup(it.positions)) : null
+  const club = kind === "club" && clubLadder?.ok && it ? clubValueFor(clubLadder.value, it.division) : null
   const traits = it?.traits ? Object.entries(it.traits).filter(([k]) => k !== "name") : []
 
   return (
@@ -391,6 +435,27 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
                 />
               ) : (
                 <p style={muted}>{it?.overall != null ? `Fewer than 3 sales of Players rated ${it.overall} in the last 30 days, so no comparable price.` : "No rating read yet, so no comparable price."}</p>
+              )}
+            </div>
+          ) : null}
+          {kind === "club" ? (
+            <div style={{ marginTop: 12 }}>
+              {clubLadder && !clubLadder.ok ? <Unavailable what="Club prices" /> : club ? (
+                club.kind === "typical" ? (
+                  <Stat
+                    label={`Division ${club.division} Clubs typically sell for`}
+                    value={formatCurrency(club.median_usd)}
+                    caption={`Median of ${club.sales} Division ${club.division} Club sales in the last 30 days (middle half ${formatCurrency(club.p25_usd)}–${formatCurrency(club.p75_usd)}). This Club can sell above or below it.`}
+                  />
+                ) : (
+                  <Stat
+                    label={`Division ${club.division} Clubs sold for`}
+                    value={`${formatCurrency(club.p25_usd)}–${formatCurrency(club.p75_usd)}`}
+                    caption={`Middle half of ${club.sales} Division ${club.division} Club sales in the last 30 days — too few for a typical price.`}
+                  />
+                )
+              ) : (
+                <p style={muted}>{it?.division != null ? `Fewer than 3 Division ${it.division} Club sales in the last 30 days, so no comparable price.` : "No division read yet, so no comparable price."}</p>
               )}
             </div>
           ) : null}

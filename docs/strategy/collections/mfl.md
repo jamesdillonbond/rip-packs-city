@@ -43,6 +43,19 @@ So a Player shows "Similar Players sold for $p25–$p75" with "8 in 10 sold betw
 
 **Finer grouping tested and rejected:** rating × exact first position × age-at-mint band (≤22 / 23–27 / 28+) priced only 8,702 sales and was LESS calibrated (p25–p75 43.7 %, p10–p90 64.2 %, point 21.9 %, Σ means 0.927) — thinner cohorts, noisier quantiles. Potential and stat lines are not in the on-chain traits; they are the remaining levers, via MFL's own API.
 
+## Clubs — priced by division (backtest 2026-11-28 ~7:50 PM PT)
+
+Walk-forward, Aug 1 → Nov 28 2026, each Club secondary sale priced from the 30 days before it in the same division. Sales under $1 are left out on both sides (Divisions 1–3 are mostly $0.01 transfers — median $0.01).
+
+| comparable sales in the division | sales tested | median within ±25 % | inside middle half |
+|---|---|---|---|
+| 3–9 | 43 | 46.5 % | 34.9 % |
+| 10–19 | 58 | 63.8 % | 44.8 % |
+| 20–39 | 106 | 78.3 % | 41.5 % |
+| 40+ | 872 | 91.6 % | 45.0 % |
+
+Accuracy follows the comparable COUNT, not the division number, so the rule is on the count: ≥ 20 → the division median is shown as the Club's **typical price** (≈ 90 % within ±25 %, over the 70 % bar); 3–19 → the middle half only, with no 8-in-10 claim (its p10–p90 caught ~70 %, not 80 %); under 3 → "no comparable sales". On 11-28 that put Divisions 8–10 at a typical $35–36, 5–7 at a range, 1–4 at none. `get_mfl_club_ladder` (20261129034500) + `clubValueFor`. Clubs are not added to the squad estimate. ~30 % of Club sales carry no division (traits not read at ingest) and price nothing.
+
 ## UI flow
 
 - **Discovery:** the collection switcher, top-nav Collections menu, footer and sitemap list MFL with a BETA badge (`listedCollections()`). Home, About, Help, the login tagline and the root description do NOT name MFL: their copy promises live FMV and pack EV, which MFL does not have (`publishedCollections()` = edition grain only; pinned).

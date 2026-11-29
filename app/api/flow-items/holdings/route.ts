@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { apiErrorResponse } from "@/lib/api-error"
 import { normalizeFlowAddress } from "@/lib/address"
 import { readHoldings } from "@/lib/flow-items/holdings"
-import { compValueFor, positionGroup, readCompLadder, type CompValue } from "@/lib/flow-items/read"
+import { clubValueFor, compValueFor, positionGroup, readClubLadder, readCompLadder, type ClubValue, type CompValue } from "@/lib/flow-items/read"
 
 // GET /api/flow-items/holdings?collection=mfl|ballerz&wallet=0x…
 //
@@ -63,6 +63,17 @@ export async function GET(req: NextRequest) {
 
   // ?summary=1 (dashboard tiles, 2026-11-28): counts and the priced total only — a big wallet's
   // item list is ~1 MB the dashboard never renders.
+  // Clubs by division (2026-11-28): a TYPICAL price at ≥ 20 division sales, else a range, else
+  // null. Read only when the wallet holds a Club; a failed read says so and prices no Club.
+  const clubValues: Record<string, ClubValue | null> = {}
+  let clubLadderError: string | null = null
+  const clubs = collection === "mfl" ? holdings.items.filter((it) => it.kind === "club") : []
+  if (clubs.length) {
+    const cl = await readClubLadder(30)
+    if (cl.ok) for (const it of clubs) clubValues[it.nft_id] = it.read ? clubValueFor(cl.value, it.division) : null
+    else clubLadderError = "club prices unavailable"
+  }
+
   if (req.nextUrl.searchParams.get("summary") === "1") {
     return NextResponse.json(
       { wallet: holdings.wallet, counts: holdings.counts, capped: holdings.capped, unread: holdings.unread, priced, ladder_error: ladderError },
@@ -71,7 +82,7 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json(
-    { ...holdings, priced, ladder_error: ladderError, values },
+    { ...holdings, priced, ladder_error: ladderError, values, club_values: clubValues, club_ladder_error: clubLadderError },
     { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },
   )
 }

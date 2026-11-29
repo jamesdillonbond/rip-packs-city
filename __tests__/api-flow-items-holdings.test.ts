@@ -8,11 +8,12 @@ import { makeReq } from "./cron-req-helper"
 
 const readHoldings = vi.fn()
 const readCompLadder = vi.fn()
+const readClubLadder = vi.fn()
 
 vi.mock("@/lib/flow-items/holdings", () => ({ readHoldings: (...a: unknown[]) => readHoldings(...a) }))
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
-  return { ...actual, readCompLadder: (...a: unknown[]) => readCompLadder(...a) }
+  return { ...actual, readCompLadder: (...a: unknown[]) => readCompLadder(...a), readClubLadder: (...a: unknown[]) => readClubLadder(...a) }
 })
 
 const url = "https://t/api/flow-items/holdings"
@@ -30,6 +31,7 @@ describe("GET /api/flow-items/holdings", () => {
   beforeEach(() => {
     readHoldings.mockReset()
     readCompLadder.mockReset()
+    readClubLadder.mockReset()
   })
 
   it.each([
@@ -77,5 +79,25 @@ describe("GET /api/flow-items/holdings", () => {
     expect(body.values).toBeUndefined()
     expect(body.counts).toEqual({ player: 1, club: 2 })
     expect(body.priced).toEqual({ value_usd: 31, priced: 1, players: 1 })
+  })
+
+  it("prices Clubs by division (typical at ≥ 20 sales), reads the club ladder only when a Club is held, and a failed read prices none", async () => {
+    const club = (id: string, division: number | null) => ({ ...player(id, null, null), kind: "club", division })
+    readCompLadder.mockResolvedValue({ ok: true, value: [] })
+    readHoldings.mockResolvedValue({ wallet: W, counts: { club: 2 }, capped: false, unread: 0, items: [club("7", 9), club("8", 3)] })
+    readClubLadder.mockResolvedValue({ ok: true, value: [{ division: 9, sales: 56, median_usd: 35, p25_usd: 35, p75_usd: 37, mean_usd: 37.2, last_sale_at: "x" }] })
+    const body = await (await GET(makeReq({ url: `${url}?collection=mfl&wallet=${W}`, method: "GET" }))).json()
+    expect(body.club_values["7"]).toMatchObject({ kind: "typical", median_usd: 35 })
+    expect(body.club_values["8"]).toBeNull()
+    // The Club figure is not folded into the Players' squad estimate.
+    expect(body.priced).toEqual({ value_usd: 0, priced: 0, players: 0 })
+    readClubLadder.mockResolvedValue({ ok: false, error: "down" })
+    const bad = await (await GET(makeReq({ url: `${url}?collection=mfl&wallet=${W}`, method: "GET" }))).json()
+    expect(bad.club_ladder_error).toBeTruthy()
+    expect(bad.club_values).toEqual({})
+    readClubLadder.mockClear()
+    readHoldings.mockResolvedValue({ wallet: W, counts: { player: 1 }, capped: false, unread: 0, items: [player("1", 81, ["CB"])] })
+    await GET(makeReq({ url: `${url}?collection=mfl&wallet=${W}`, method: "GET" }))
+    expect(readClubLadder).not.toHaveBeenCalled()
   })
 })

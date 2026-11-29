@@ -93,6 +93,61 @@ export async function readCompLadder(days = 30): Promise<Read<CompRow[]>> {
   }
 }
 
+// ── MFL Clubs by division (2026-11-28, 20261129034500) ──────────────────────────────────────
+export interface ClubRow {
+  division: number
+  sales: number
+  median_usd: number
+  p25_usd: number
+  p75_usd: number
+  mean_usd: number
+  last_sale_at: string
+}
+
+export async function readClubLadder(days = 30): Promise<Read<ClubRow[]>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_club_ladder", { p_days: days }), "flow-items/club-ladder")
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    return {
+      ok: true,
+      value: (data as Array<Record<string, unknown>>).map((r) => ({
+        division: Number(r.division),
+        sales: Number(r.sales),
+        median_usd: Number(r.median_usd),
+        p25_usd: Number(r.p25_usd),
+        p75_usd: Number(r.p75_usd),
+        mean_usd: Number(r.mean_usd),
+        last_sale_at: String(r.last_sale_at),
+      })),
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** A Club gets a TYPICAL price (its division's median) only with this many comparable sales. */
+export const CLUB_TYPICAL_MIN_SALES = 20
+
+export type ClubValue =
+  | { kind: "typical"; division: number; median_usd: number; p25_usd: number; p75_usd: number; mean_usd: number; sales: number }
+  | { kind: "range"; division: number; p25_usd: number; p75_usd: number; mean_usd: number; sales: number }
+
+/**
+ * Pure: what a Club of a division sells for. ⚠ Backtest (walk-forward Aug 1 → Nov 28 2026,
+ * sales ≥ $1 — Division 1–3 are mostly $0.01 transfers): with ≥ 20 comparable sales the
+ * division median was within ±25 % of the sale 90 % of the time (978 sales), so it is shown as
+ * the TYPICAL price; with 3–19 it was 46–64 %, so only the range (middle half) is shown, with
+ * no 8-in-10 claim; under COMP_MIN_SALES, null ("no comparable sales").
+ */
+export function clubValueFor(ladder: ClubRow[], division: number | null): ClubValue | null {
+  if (division === null) return null
+  const r = ladder.find((x) => x.division === division)
+  if (!r || r.sales < COMP_MIN_SALES) return null
+  return r.sales >= CLUB_TYPICAL_MIN_SALES
+    ? { kind: "typical", division, median_usd: r.median_usd, p25_usd: r.p25_usd, p75_usd: r.p75_usd, mean_usd: r.mean_usd, sales: r.sales }
+    : { kind: "range", division, p25_usd: r.p25_usd, p75_usd: r.p75_usd, mean_usd: r.mean_usd, sales: r.sales }
+}
+
 /** Comparable sales are a value only with this many sales in the bucket. */
 export const COMP_MIN_SALES = 3
 

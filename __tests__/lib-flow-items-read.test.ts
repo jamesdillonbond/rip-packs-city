@@ -212,3 +212,28 @@ describe("BALLERZ reads list MINTED templates only (2026-11-28: 122 set-2 templa
     for (const a of gts) expect(a).toEqual(["minted", 0])
   })
 })
+
+describe("MFL Clubs by division (backtest 2026-11-28: a typical price only at ≥ 20 comparable sales)", () => {
+  it("readClubLadder maps the rows; a failed read is ok:false, never an empty ladder", async () => {
+    const { readClubLadder } = await import("@/lib/flow-items/read")
+    state.queue.push({ data: [{ division: "9", sales: "56", median_usd: "35.00", p25_usd: "35.00", p75_usd: "37.00", mean_usd: "37.20", last_sale_at: "2026-11-28" }], error: null })
+    expect(await readClubLadder(30)).toEqual({ ok: true, value: [{ division: 9, sales: 56, median_usd: 35, p25_usd: 35, p75_usd: 37, mean_usd: 37.2, last_sale_at: "2026-11-28" }] })
+    expect(called("rpc").at(-1)).toEqual(["get_mfl_club_ladder", { p_days: 30 }])
+    state.queue.push({ data: null, error: { message: "down" } })
+    expect(await readClubLadder()).toEqual({ ok: false, error: "down" })
+  })
+
+  it("clubValueFor: typical at ≥ 20, range at 3–19, null under 3 or with no division", async () => {
+    const { clubValueFor, CLUB_TYPICAL_MIN_SALES } = await import("@/lib/flow-items/read")
+    const row = (division: number, sales: number) => ({ division, sales, median_usd: 35, p25_usd: 30, p75_usd: 40, mean_usd: 36, last_sale_at: "x" })
+    const ladder = [row(9, CLUB_TYPICAL_MIN_SALES), row(6, CLUB_TYPICAL_MIN_SALES - 1), row(3, 2)]
+    expect(clubValueFor(ladder, 9)).toMatchObject({ kind: "typical", median_usd: 35, sales: 20 })
+    const r = clubValueFor(ladder, 6)
+    expect(r).toMatchObject({ kind: "range", p25_usd: 30, p75_usd: 40, sales: 19 })
+    // The range carries no point price under any name.
+    expect(r && "median_usd" in r).toBe(false)
+    expect(clubValueFor(ladder, 3)).toBeNull()
+    expect(clubValueFor(ladder, 1)).toBeNull()
+    expect(clubValueFor(ladder, null)).toBeNull()
+  })
+})

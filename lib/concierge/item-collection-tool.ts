@@ -13,18 +13,22 @@
 //     Oct–Nov sales put a point estimate within ±25 % only 22.9 % of the time;
 //   * a wallet's holdings read live from Flow, and for MFL a squad estimate that sums the
 //     comparables' averages (Σ means read 0.969 of realised), with how many Players it priced.
-//   * Ballerz, Clubs and Packs are NOT priced.
+//   * an MFL Club of a division: its TYPICAL price (the division median) only with ≥ 20 sales in
+//     30 days (backtest: within ±25 % 90 % of the time there), else the middle half, else none;
+//   * Ballerz and Packs are NOT priced.
 //
 // Three states per part: a failed read is `status: "unavailable"`, never a zero; an empty
 // read is an answer; rows otherwise.
 
-import type { CompRow, CompValue, ItemOverview, Read } from "@/lib/flow-items/read"
+import type { ClubRow, ClubValue, CompRow, CompValue, ItemOverview, Read } from "@/lib/flow-items/read"
 import type { Holdings } from "@/lib/flow-items/holdings"
 import type { FlowItemKind } from "@/lib/flow-items/registry"
 
 export interface ItemCollectionToolDeps {
   readItemOverview: (collectionId: string, days?: number) => Promise<Read<ItemOverview>>
   readCompLadder: (days?: number) => Promise<Read<CompRow[]>>
+  readClubLadder: (days?: number) => Promise<Read<ClubRow[]>>
+  clubValueFor: (ladder: ClubRow[], division: number | null) => ClubValue | null
   readHoldings: (wallet: string, collection: "mfl" | "ballerz") => Promise<Holdings>
   compValueFor: (ladder: CompRow[], overall: number | null, group: string | null) => CompValue | null
   positionGroup: (positions: string[] | null) => string | null
@@ -71,7 +75,7 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
     grain: "item — every NFT is one of a kind; there is no edition, serial, floor or FMV",
     pages,
     pricing_rule: slug === "mfl"
-      ? "MFL Players are valued only as a RANGE of what comparable Players (same rating and position group, last 30 days, at least 3 sales) sold for. Quote the range and its basis; NEVER state a single price or call it FMV. Clubs and Packs are not priced."
+      ? "MFL Players are valued only as a RANGE of what comparable Players (same rating and position group, last 30 days, at least 3 sales) sold for. Quote the range and its basis; NEVER state a single price or call it FMV. A Club is priced by its division: a TYPICAL price only when club_prices says kind 'typical', otherwise only its range. Packs are not priced."
       : "Ballerz are NOT priced: too few recent sales to price one fairly. Quote recorded sales as sales, never as a value.",
   }
 
@@ -127,6 +131,26 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
     }
   } else if (slug === "ballerz" && overall !== null) {
     out.comparables = { status: "not_priced", message: "Ballerz are not priced." }
+  }
+
+  // 2b · Clubs by division (MFL only).
+  const divRaw = input.division
+  const division = divRaw == null || divRaw === "" ? null : Number(divRaw)
+  if (slug === "mfl" && division !== null) {
+    if (!Number.isInteger(division) || division < 1 || division > 10) {
+      out.club_prices = { status: "error", message: "division must be a whole number from 1 to 10." }
+    } else {
+      const cl = await deps.readClubLadder(30)
+      if (!cl.ok) out.club_prices = { status: "unavailable", message: "The Club-price read failed — say so; never quote a price from memory." }
+      else {
+        const v = deps.clubValueFor(cl.value, division)
+        out.club_prices = !v
+          ? { status: "no_comparable_sales", for: `Division ${division} Clubs`, message: "Fewer than 3 Division sales of $1+ in 30 days — say RPC has no comparable sales; do not estimate." }
+          : v.kind === "typical"
+            ? { status: "ok", kind: "typical", for: `Division ${division} Clubs`, typical_usd: round2(v.median_usd), middle_half_usd: [round2(v.p25_usd), round2(v.p75_usd)], sales_last_30d: v.sales, note: "Median of the division's sales of $1+; one Club can sell above or below it." }
+            : { status: "ok", kind: "range", for: `Division ${division} Clubs`, middle_half_usd: [round2(v.p25_usd), round2(v.p75_usd)], sales_last_30d: v.sales, note: "Too few sales for a typical price — quote only the range." }
+      }
+    }
   }
 
   // 3 · a wallet.
