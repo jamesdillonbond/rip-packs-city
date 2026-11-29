@@ -14,6 +14,7 @@ const reads = {
   ballerz: vi.fn(),
   facets: vi.fn(),
   clubs: vi.fn(),
+  opening: vi.fn(),
 }
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
@@ -26,6 +27,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readBallerz: (...a: unknown[]) => reads.ballerz(...a),
     readBallerzFacets: (...a: unknown[]) => reads.facets(...a),
     readClubLadder: (...a: unknown[]) => reads.clubs(...a),
+    readPackOpening: (...a: unknown[]) => reads.opening(...a),
   }
 })
 
@@ -49,6 +51,7 @@ beforeEach(() => {
   reads.item.mockResolvedValue({ ok: true, value: { kind: "player", nft_id: 93952, name: "Satoshi Miyoshi", image_url: null, traits: { overall: "81", positions: "CB, LB" }, overall: 81, positions: ["CB", "LB"], division: null, holder_address: "0x1", holder_checked_at: null, traits_read_at: null } })
   reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
   reads.clubs.mockResolvedValue({ ok: true, value: [] })
+  reads.opening.mockResolvedValue({ ok: true, value: null })
   reads.facets.mockResolvedValue({ ok: true, value: { teams: [{ team: "Anaheim Yachts", n: 230 }], total: 10024 } })
 })
 
@@ -203,6 +206,34 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
     expect(out).toContain("$42.50–$53.50")
     // A division under 3 sales is not shown at all.
     expect(out).not.toContain("$1,152.50")
+  })
+
+  it("an opened Pack says it was opened and lists the Players it produced — not 'appears once it trades'", async () => {
+    reads.item.mockResolvedValue({ ok: true, value: null })
+    reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
+    reads.opening.mockResolvedValue({ ok: true, value: { opened_at: new Date().toISOString(), opener: "0x1", open_tx: "t", players: [
+      { nft_id: 255040, name: "Kelvin Dale", overall: 70, positions: ["RW", "CAM"] },
+      { nft_id: 336398, name: null, overall: null, positions: null },
+    ] } })
+    const out = await html(ItemDetail({ collection: mfl, kind: "pack", nftId: 251758 }))
+    expect(out).toContain("This Pack was opened")
+    expect(out).not.toContain("appears here once it trades")
+    expect(out).toContain("What this Pack produced")
+    expect(out).toContain('href="/mfl/item/player/255040"')
+    expect(out).toContain("Kelvin Dale")
+    expect(out).toContain("Player #336398")
+    expect(out).toContain("rating not read")
+  })
+
+  it("an opening without a recorded delivery says so; a failed opening read says unavailable", async () => {
+    reads.item.mockResolvedValue({ ok: true, value: null })
+    reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
+    reads.opening.mockResolvedValue({ ok: true, value: { opened_at: new Date().toISOString(), opener: "0x1", open_tx: "t", players: null } })
+    expect(await html(ItemDetail({ collection: mfl, kind: "pack", nftId: 1 }))).toMatch(/not yet MFL(?:&#x27;|')s delivery/)
+    reads.opening.mockResolvedValue({ ok: false, error: "x" })
+    const failed = await html(ItemDetail({ collection: mfl, kind: "pack", nftId: 1 }))
+    expect(failed).not.toContain("This Pack was opened")
+    expect(failed).toMatch(/this Pack(?:&#x27;|')s opening/)
   })
 
   it("failed item and sales reads both say so", async () => {

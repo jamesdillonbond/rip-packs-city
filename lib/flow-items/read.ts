@@ -403,3 +403,49 @@ export async function readBallerzFacets(): Promise<Read<{ teams: Array<{ team: s
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
 }
+
+// ── An MFL Pack's opening and the Players it produced (2026-11-28, lib/flow-items/openings.ts) ──
+export interface PackOpening {
+  opened_at: string
+  opener: string
+  open_tx: string
+  /** null = no MFL delivery to the opener within 300 blocks of the opening recorded (yet). */
+  players: Array<{ nft_id: number; name: string | null; overall: number | null; positions: string[] | null }> | null
+}
+
+/** ok + null = RPC has not recorded this Pack being opened. A failed read is ok:false. */
+export async function readPackOpening(packId: number): Promise<Read<PackOpening | null>> {
+  try {
+    const { data: open, error } = await boundedRead(
+      db.from("mfl_pack_opens").select("open_tx,opener,block_height,opened_at").eq("pack_id", packId).order("block_height", { ascending: true }).limit(1).maybeSingle(),
+      "flow-items/pack-open",
+    )
+    if (error) return { ok: false, error: String(error.message ?? error) }
+    if (!open) return { ok: true, value: null }
+    const o = open as { open_tx: string; opener: string; block_height: number | string; opened_at: string }
+    const h = Number(o.block_height)
+    const { data: del, error: dErr } = await boundedRead(
+      db.from("mfl_player_deliveries").select("player_ids,block_height").eq("to_address", o.opener).gte("block_height", h).lte("block_height", h + 300).order("block_height", { ascending: true }).limit(1).maybeSingle(),
+      "flow-items/pack-delivery",
+    )
+    if (dErr) return { ok: false, error: String(dErr.message ?? dErr) }
+    let players: PackOpening["players"] = null
+    const ids = (del as { player_ids?: Array<number | string> } | null)?.player_ids?.map(Number) ?? null
+    if (ids && ids.length) {
+      const { data: rows, error: iErr } = await boundedRead(
+        db.from("flow_items").select("nft_id,name,overall,positions").eq("collection_id", MFL_COLLECTION_ID).eq("kind", "player").in("nft_id", ids),
+        "flow-items/pack-players",
+      )
+      if (iErr) return { ok: false, error: String(iErr.message ?? iErr) }
+      type PlayerRow = { nft_id: number | string; name: string | null; overall: number | null; positions: string[] | null }
+      const byId = new Map<number, PlayerRow>(((rows ?? []) as PlayerRow[]).map((r) => [Number(r.nft_id), r]))
+      players = ids.map((id) => {
+        const r = byId.get(id)
+        return { nft_id: id, name: r?.name ?? null, overall: r?.overall ?? null, positions: r?.positions ?? null }
+      })
+    }
+    return { ok: true, value: { opened_at: o.opened_at, opener: o.opener, open_tx: o.open_tx, players } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}

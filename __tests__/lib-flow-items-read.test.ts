@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({ queue: [] as Array<Result | Error>, calls: [] 
 
 function builder() {
   const b: Record<string, unknown> = {}
-  for (const m of ["from", "select", "eq", "gt", "gte", "lte", "in", "order", "range", "maybeSingle"]) {
+  for (const m of ["from", "select", "eq", "gt", "gte", "lte", "in", "order", "range", "limit", "maybeSingle"]) {
     b[m] = (...args: unknown[]) => {
       state.calls.push([m, args])
       return b
@@ -235,5 +235,32 @@ describe("MFL Clubs by division (backtest 2026-11-28: a typical price only at â‰
     expect(clubValueFor(ladder, 3)).toBeNull()
     expect(clubValueFor(ladder, 1)).toBeNull()
     expect(clubValueFor(ladder, null)).toBeNull()
+  })
+})
+
+describe("readPackOpening (2026-11-28)", () => {
+  it("not opened is ok:null; an opening pairs with the opener's delivery within 300 blocks and names its Players", async () => {
+    const { readPackOpening } = await import("@/lib/flow-items/read")
+    state.queue.push({ data: null, error: null })
+    expect(await readPackOpening(5)).toEqual({ ok: true, value: null })
+    state.queue.push({ data: { open_tx: "t", opener: "0xab", block_height: "1000", opened_at: "2026-11-29T00:00:00Z" }, error: null })
+    state.queue.push({ data: { player_ids: ["7", "8"], block_height: 1025 }, error: null })
+    state.queue.push({ data: [{ nft_id: "7", name: "A", overall: 70, positions: ["CB"] }], error: null })
+    const r = await readPackOpening(5)
+    expect(r).toEqual({ ok: true, value: { opened_at: "2026-11-29T00:00:00Z", opener: "0xab", open_tx: "t", players: [
+      { nft_id: 7, name: "A", overall: 70, positions: ["CB"] },
+      { nft_id: 8, name: null, overall: null, positions: null },
+    ] } })
+    expect(called("gte").at(-1)).toEqual(["block_height", 1000])
+    expect(called("lte").at(-1)).toEqual(["block_height", 1300])
+  })
+
+  it("a failed read at any step is ok:false, never 'not opened'", async () => {
+    const { readPackOpening } = await import("@/lib/flow-items/read")
+    state.queue.push({ data: null, error: { message: "down" } })
+    expect(await readPackOpening(5)).toEqual({ ok: false, error: "down" })
+    state.queue.push({ data: { open_tx: "t", opener: "0xab", block_height: 1, opened_at: "x" }, error: null })
+    state.queue.push({ data: null, error: { message: "deliv down" } })
+    expect(await readPackOpening(5)).toEqual({ ok: false, error: "deliv down" })
   })
 })

@@ -17,6 +17,7 @@ import {
   CLUB_TYPICAL_MIN_SALES,
   readItem,
   readItemOverview,
+  readPackOpening,
   readSales,
   compValueFor,
   positionGroup,
@@ -398,12 +399,14 @@ function Pager({ page, hasMore, total, hrefFor }: { page: number; hasMore: boole
 export async function ItemDetail({ collection, kind, nftId }: { collection: Collection; kind: FlowItemKind; nftId: number }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
-  const [item, sales, ladder, clubLadder] = await Promise.all([
+  const [item, sales, ladder, clubLadder, opening] = await Promise.all([
     readItem(cid, kind, nftId),
     readSales(cid, { kind, nftId, limit: 50 }),
     kind === "player" ? readCompLadder(30) : Promise.resolve(null),
     kind === "club" ? readClubLadder(30) : Promise.resolve(null),
+    kind === "pack" ? readPackOpening(nftId) : Promise.resolve(null),
   ])
+  const opened = opening?.ok ? opening.value : null
   const unit = FLOW_ITEM_UNITS[kind].one
   const it = item.ok ? item.value : null
   const lastSale = sales.ok ? sales.value.rows[0] : undefined
@@ -424,7 +427,8 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
           <h1 style={{ ...h2, fontSize: 26, margin: "6px 0 8px" }}>{title}</h1>
           {it ? <p style={muted}>{itemSubtitle(kind, it.overall, it.positions, it.division)}</p> : null}
           {!item.ok ? <Unavailable what="this item" /> : null}
-          {item.ok && !it ? <p style={muted}>{"RPC has not read this item's details yet; it appears here once it trades."}</p> : null}
+          {item.ok && !it && !opened ? <p style={muted}>{"RPC has not read this item's details yet; it appears here once it trades."}</p> : null}
+          {opened ? <p style={muted} data-state="opened">{`This Pack was opened ${timeAgo(opened.opened_at)} (${shortDatePt(opened.opened_at)}) and no longer exists on chain.`}</p> : null}
           {kind === "player" ? (
             <div style={{ marginTop: 12 }}>
               {ladder && !ladder.ok ? <Unavailable what="comparable sales" /> : comp ? (
@@ -461,6 +465,26 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
           ) : null}
         </div>
       </section>
+
+      {kind === "pack" && opened ? (
+        <section className="rpc-card" style={card} aria-label="What this Pack produced">
+          <h2 style={h2}>What this Pack produced</h2>
+          {opened.players === null ? (
+            <p style={muted}>{"RPC recorded the opening but not yet MFL's delivery of the Players."}</p>
+          ) : (
+            <ul style={{ ...muted, margin: 0, paddingLeft: 18 }}>
+              {opened.players.map((pl) => (
+                <li key={pl.nft_id}>
+                  <Link href={itemHref("mfl", "player", pl.nft_id)}>{pl.name ?? `Player #${pl.nft_id}`}</Link>
+                  {pl.overall !== null ? ` · ${itemSubtitle("player", pl.overall, pl.positions, null)}` : " · rating not read"}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : opening && !opening.ok ? (
+        <section className="rpc-card" style={card} aria-label="What this Pack produced"><Unavailable what="this Pack's opening" /></section>
+      ) : null}
 
       {traits.length > 0 ? (
         <section className="rpc-card" style={card} aria-label="Traits">
