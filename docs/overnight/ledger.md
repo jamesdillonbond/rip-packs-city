@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 9:20 AM PT — 📝 docs — Sunday drops report posted; pack lines stay short (Trevor's rule)
+- Posted https://x.com/rippackscity/status/2127089605279379671; archived in `docs/social/posts/2026-11-29/` (text + first pack-art image). Trevor: "those lines are too wordy, get rid of the extra stuff" → `docs/social/x-calendar.md` now says pack lines are price + one fact, no contents or player names; a pack's description goes to Trevor under the draft. The "RPC daily X draft" scheduled task's prompt says the same.
+- Revert: `git revert` the commit "x calendar: short pack lines + 11-29 archive" (docs only).
+
 ### 2026-11-29 · 9:18 AM PT — 🚀 SHIP — Fast Break finished-night parser reads from "Your Rank" on (the date chips also say WON/LOST)
 - The first version would have matched a WON/LOST date chip above the result; found by re-reading the parser against the live page text. Test fixture now carries the real chip strip (fails on the old parser, passes on the fix).
 - Revert: `git revert` the commit "Fast Break finished-night parser reads from Your Rank on" (no DB change).
