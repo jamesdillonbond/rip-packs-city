@@ -30,6 +30,8 @@ type Resp = {
   startedCount?: number
   lineup?: { players: Legend[]; rpUsed: number; projectedPoints: number; projectedIsLowerBound: boolean } | null
   upgrades?: Upgrade[]
+  /** Set on arrival (never during render): the sync is over 30 min old. */
+  stale?: boolean
   saved?: { players: Array<{ name: string; rp: number; projected: number; started: boolean }>; rpUsed: number; projected: number; isLowerBound: boolean } | null
 }
 
@@ -53,7 +55,9 @@ export default function HistoricLineupClient() {
         const res = await fetch("/api/fast-break/historic", { cache: "no-store" })
         if (!res.ok) throw new Error(String(res.status))
         const json = (await res.json()) as Resp
-        if (live) setData(json)
+        // hydration-safe: post-mount only, inside useEffect's fetch callback — never during render.
+        const stale = !!json.capturedAt && Date.now() - Date.parse(json.capturedAt) > 30 * 60_000
+        if (live) setData({ ...json, stale })
       } catch {
         if (live) setFailed(true)
       }
@@ -99,8 +103,7 @@ export default function HistoricLineupClient() {
             {data.startedCount} legend{data.startedCount === 1 ? "'s game has" : "s' games have"} started — left out{lockedCount ? `, except ${lockedCount === 1 ? "the one" : `the ${lockedCount}`} already in your lineup, who stay${lockedCount === 1 ? "s" : ""}` : ""}.
           </div>
         )}
-        {/* hydration-safe: `data` is null at SSR and on the hydrating render; it is set only by the fetch in useEffect, so this clock read runs post-mount only */}
-        {data.capturedAt && Date.now() - Date.parse(data.capturedAt) > 30 * 60_000 && (
+        {data.stale && (
           <div style={{ ...MONO, marginTop: 4 }}>
             Synced {syncedAt(data.capturedAt)} — a game that has started since then isn&apos;t reflected. Sync again before the next game locks.
           </div>
@@ -135,7 +138,7 @@ export default function HistoricLineupClient() {
           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
             {data.upgrades.map(u => (
               <div key={u.name} style={MONO}>
-                Own a {u.tier} {u.name} Moment (−{u.pct} %): {u.rpNow} → {u.rpAfter} RP, and tonight&apos;s best lineup gains about {u.gain} points.
+                Own {/^[AEIOU]/.test(u.tier) ? "an" : "a"} {u.tier} {u.name} Moment (−{u.pct} %): {u.rpNow} → {u.rpAfter} RP, and tonight&apos;s best lineup gains about {u.gain} points.
               </div>
             ))}
           </div>

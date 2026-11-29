@@ -191,9 +191,10 @@ export type DiscountUpgrade = {
 
 /**
  * Which single Moment upgrade would most improve tonight's best lineup: for every legend still
- * pickable whose undiscounted RP is known, try each better discount tier, re-run the optimizer
- * with his lowered RP, and keep the cheapest tier that reaches his largest gain. Returns at most
- * `limit` legends with a gain of at least `minGain` points, largest first.
+ * pickable whose undiscounted RP is known, try each better discount tier from the cheapest up,
+ * re-run the optimizer with his lowered RP, and keep the FIRST (cheapest-to-own) tier that gains
+ * at least `minGain` points — a Common of a player costs far less than his Ultimate. Returns at
+ * most `limit` legends, largest gain first.
  */
 export function discountUpgrades(
   pool: HistoricLegend[],
@@ -214,8 +215,9 @@ export function discountUpgrades(
       const lu = bestHistoricLineup(trial, budget, size)
       if (!lu) continue
       const gain = Math.round((lu.projectedPoints - base.projectedPoints) * 10) / 10
-      if (gain >= minGain && (!bestFor || gain > bestFor.gain + 1e-9)) {
+      if (gain >= minGain) {
         bestFor = { name: p.name, tier: t.tier, pct: t.pct, rpNow: p.rp, rpAfter, gain }
+        break
       }
     }
     if (bestFor) out.push(bestFor)

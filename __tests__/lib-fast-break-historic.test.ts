@@ -93,7 +93,7 @@ describe("Fast Break Historic optimizer", () => {
     expect(ups[0]).toMatchObject({ name: "Star Big", rpNow: 100 })
     expect(ups[0].rpAfter).toBeLessThanOrEqual(98)
     expect(ups[0].gain).toBeGreaterThan(0)
-    // The cheapest tier that reaches the gain is named, not the most expensive.
+    // The cheapest tier that gives a real gain is named, not the most expensive.
     expect(ups[0].pct).toBe(5)
   })
 })

@@ -41,7 +41,7 @@ describe("HistoricLineupClient", () => {
         rpUsed: 348, projectedPoints: 225, projectedIsLowerBound: true,
       },
       startedKnown: true, startedCount: 3,
-      upgrades: [{ name: "Clyde Drexler", tier: "Rare", pct: 10, rpNow: 76, rpAfter: 72, gain: 4.1 }],
+      upgrades: [{ name: "Clyde Drexler", tier: "Rare", pct: 10, rpNow: 76, rpAfter: 72, gain: 4.1 }, { name: "Bill Walton", tier: "Ultimate", pct: 20, rpNow: 70, rpAfter: 56, gain: 2 }],
       saved: { players: [{ name: "Damian Lillard", rp: 70, projected: 41, started: true }], rpUsed: 70, projected: 41, isLowerBound: true },
     })
     render(<HistoricLineupClient />)
@@ -52,6 +52,7 @@ describe("HistoricLineupClient", () => {
     expect(document.body.textContent).toContain("Damian Lillard · locked in")
     expect(document.body.textContent).toContain("3 legends' games have started")
     expect(document.body.textContent).toContain("Own a Rare Clyde Drexler Moment (−10 %): 76 → 72 RP")
+    expect(document.body.textContent).toContain("Own an Ultimate Bill Walton Moment")
     expect(document.body.textContent).toContain("Double-double +5")
     // Synced well over 30 minutes ago: the page says a since-started game isn't reflected.
     expect(document.body.textContent).toContain("a game that has started since then isn't reflected")
