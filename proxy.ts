@@ -837,6 +837,14 @@ export function isPublicPath(pathname: string, method: string): boolean {
   // /nba/fast-break is the public, SEO-targeted Fast Break lineup
   // optimizer. Anyone (signed-in or not) can reach it.
   if (pathname === "/nba/fast-break" || pathname.startsWith("/nba/fast-break/")) return true
+  // /nba-top-shot/fast-break — added 2026-11-28. The public /nba-top-shot/play hub links it
+  // (PlayHub's Fast Break card), and the page was BUILT for a signed-out reader: with no user it
+  // renders the public slate header + a SignInCard and fetches nothing personal (the pinned-wallet
+  // read and the sync receiver run only `if (user)`). The gate meant that card was never seen —
+  // a signed-out click from /play went to /login instead. EXACT path (the ?mode= query is not part
+  // of pathname), GET/HEAD only; the other collections' /fast-break (a "Top Shot only" shell,
+  // linked from nowhere) stay gated. Found by the 11-28 signed-out link crawl.
+  if ((method === "GET" || method === "HEAD") && pathname === "/nba-top-shot/fast-break") return true
 
   // ── Public insights surface ──────────────────────────────────────────
   // /insights/* is the no-auth-friction public intelligence surface

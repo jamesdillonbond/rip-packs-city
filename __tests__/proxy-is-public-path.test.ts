@@ -177,6 +177,11 @@ const TABLE: Row[] = [
 
   // ── Public wedge surfaces ────────────────────────────────────────────────────
   ["/nba/fast-break", "GET", true],
+  // 2026-11-28: linked from the public /nba-top-shot/play; the page renders a SignInCard for anon.
+  ["/nba-top-shot/fast-break", "GET", true, "Top Shot Fast Break renders its own sign-in card for anon"],
+  ["/nba-top-shot/fast-break", "POST", false, "GET/HEAD only"],
+  ["/nba-top-shot/fast-break/x", "GET", false, "exact path only"],
+  ["/nfl-all-day/fast-break", "GET", false, "Top-Shot-only feature; other collections' shell stays gated"],
   ["/api/nba/fast-break/optimize", "GET", true],
   ["/insights", "GET", true],
   ["/insights/rookie-index", "GET", true],
