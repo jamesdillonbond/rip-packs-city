@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 12:58 PM PT — ⚡ Fast Break sync reader: Pro lineup rule read past Run 4's "+N" badge
+
+Run 4 Pro nights render `LINEUP REQUIREMENTS (6)` / `+2` / `Details` / rule; the reader's regex expected `Details` right after the header, so 6 of 12 rule nights landed `requirement_count > 0` with `requirement = NULL` (11-30, 12-01, 12-06, 12-08, 12-10, 12-11, 12-12 partly). Regex now allows an optional `+N` line. New test (red on the old reader). Pro Run 4 itself landed earlier this hour (13 nights, 0 empty targets, is_active moved; 32 tonight / 28 ELIGIBLE = Top Shot's "28 ready to field"); Historic Run v2 d1 pool 68. **Revert:** revert the commit by message (reader-only).
+
 ### 2026-11-30 · 12:52 PM PT — 🔧 Atlas pack book: a page out of attempts is RE-ASKED in the same pass (All Day fallback book was 4 h stale through the Studio 530 outage)
 - Migration `20261130205150_audit_20261130_atlas_pack_market_reask_failed_pages` (`atlas_pack_market_tick`, base md5 `fa351647…` verified live = file = pin; new `048b3903…`): in dispatch, an offset of the current INCOMPLETE pass whose every request drained with none landing is re-asked at attempt 1 once its last failure is ≥ 5 min old (same MAX_INFLIGHT cap, same Atlas-challenge hold). New field `pages_reasked`.
 - Why: Studio's pack GraphQL has answered HTTP 530 since ~10:55 AM PT. Top Shot/Golazos fell back to the Atlas book; **All Day could not** — no nfl pass completed after 8:58 AM PT (> the 2 h book age limit) because each pass (10:05 AM, 11:06 AM, 12:06 PM) lost one page to three consecutive 1-min Cloudflare 403s, stranding it for the 60-min abandon window. The 12:06 loss was page 0, so the pass never sized.
