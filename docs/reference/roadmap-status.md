@@ -2,6 +2,17 @@
 char limit. Content is VERBATIM; CLAUDE.md carries a one-line pointer to this file.
 Same rules apply: every number here is a dated sample - re-measure before quoting. -->
 
+## ✅ CLOSED 2026-11-30 — the "stale June ~4.2 GB DB-size baseline doc" housekeeping item has no doc behind it
+
+The weekly health report has carried *"reset the stale ~4.2 GB DB-size baseline doc"* every week since
+10-05. Traced 11-30 (Claude Code, laptop): **no file in the repo holds ~4.2 GB as a current baseline.**
+The live baseline is the one in the "Rpc weekly health check" scheduled-task prompt, and it was already
+reset to **54.9 GB** (64 GB / 5 GB-a-week watch line) in the ~11-19 evening audit (ledger, "Scheduled
+tasks" bullet). The 4.2 GB figures left in the repo are dated June handoffs under `docs/archive/` and the
+`flowty_archive` schema size (~4.2 GB, an expected size, not a baseline). Operating size at the 11-30
+1:10 AM PT pass: **60,330 MB** (`docs/overnight/metrics-latest.json`). **Health reports: drop this item;
+judge growth against the task prompt's line, over ≥ 5 days (database.md, "sawtooth").**
+
 ## Displaced from CLAUDE.md 2026-09-08 (verbatim) — the fmv-recalc sizing figures
 
 CLAUDE.md keeps the verdict (*wasteful, NOT broken, SIZED*); the numbers behind it live here so that
