@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 6:29 PM PT — 📝 DOCS — inbox index: 126 August–September filings marked resolved from their own resolution headings
+- Of 465 pre-October filings with no marker on their `INDEX.md` line, 173 carry a resolution heading inside the file (✅/RESOLVED/FIXED/SHIPPED/CLOSED/DISPOSITIONED…). 47 of those were excluded because the heading is a negation or partial state (⛔, NOT, "remains", "open", AMENDMENT, STATUS, REFUTED); the other **126** are marked `✅ RESOLVED (see file)`. The remaining 339 are untouched — reading each is a separate pass, and archiving is Trevor's call. No filing moved; no prod change.
+- **Revert:** revert this commit by message.
+
 ### 2026-11-29 · 6:17 PM PT — 🛠 Code + 🗄️ DB — Fast Break fields only the cards Top Shot marks fieldable (Pro rule left 20 of 215)
 
 Sync reads each card's `data-eligibility` and writes it (`fast_break_topshot_cards.eligibility`, `fast_break_ingest_card_eligibility`, migration `20261130015811`, applied, anon/authenticated EXECUTE false). `/api/fast-break/tonight` leaves out cards marked anything but ELIGIBLE/GAME_STARTED, tonight and next night, and the page says how many. Tests + planted defects (4) red as expected; preflight 7/0.

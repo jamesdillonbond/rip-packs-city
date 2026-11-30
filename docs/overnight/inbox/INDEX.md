@@ -412,62 +412,62 @@ failure it documents.
 
 ## 2026-09-23 — 2 filings
 
-- [🔴 **A fourth ASK_ONLY writer, `fmv_from_cached_listings`, republishes Flowty's valuation as RPC FMV over $1,000,000 troll floors, and re-created a retired All Day price within 4 h**](2026-09-23T0510Z-a-fourth-ask-only-writer-republishes-third-party-valuations-over-troll-floors.md)
+- [✅ RESOLVED (see file) — 🔴 **A fourth ASK_ONLY writer, `fmv_from_cached_listings`, republishes Flowty's valuation as RPC FMV over $1,000,000 troll floors, and re-created a retired All Day price within 4 h**](2026-09-23T0510Z-a-fourth-ask-only-writer-republishes-third-party-valuations-over-troll-floors.md)
 
 - [🔴 **Deal alerts are NOT blocked by ask freshness — both subscriptions refuted, and the proposed Atlas widening buys nothing**](2026-09-23T0155Z-deal-alerts-are-not-blocked-by-ask-freshness-both-subscriptions-refuted.md)
 
 ## 2026-09-22 — 1 filing
 
-- [🔴 **All Day FMV is capped by month-old floor listings the market keeps clearing ABOVE — 55 % of HIGH editions sit below every one of their last 7 sales**](2026-09-22T2045Z-allday-fmv-is-capped-by-month-old-floor-listings-the-market-clears-above.md)
+- [✅ RESOLVED (see file) — 🔴 **All Day FMV is capped by month-old floor listings the market keeps clearing ABOVE — 55 % of HIGH editions sit below every one of their last 7 sales**](2026-09-22T2045Z-allday-fmv-is-capped-by-month-old-floor-listings-the-market-clears-above.md)
 
 ## 2026-09-21 — 3 filings
 
-- [🔴 **Daytime monitor — `compute-allday-pack-ev` fails EVERY run on `pool prune 5349: Bad Request` (post-R123)**](2026-09-21T1813Z-daytime-monitor-compute-allday-pack-ev-pool-prune-5349-400.md)
+- [✅ RESOLVED (see file) — 🔴 **Daytime monitor — `compute-allday-pack-ev` fails EVERY run on `pool prune 5349: Bad Request` (post-R123)**](2026-09-21T1813Z-daytime-monitor-compute-allday-pack-ev-pool-prune-5349-400.md)
 
 - [⚠ **Daytime monitor — `snapshot-institutional-wallets` silent ~31h, known chronic class, hand-dispatch not re-investigate**](2026-09-21T0318Z-daytime-monitor-institutional-wallet-snapshot-silent-31h.md)
 
-- [📏 **Daytime monitor — Top Shot HIGH+MED fell ~974 vs the 08:10Z baseline, filed as a RE-MEASURE and not an alarm**](2026-09-21T0011Z-daytime-monitor-topshot-high-med-confidence-fell-974-vs-the-0810z-baseline.md)
+- [✅ RESOLVED (see file) — 📏 **Daytime monitor — Top Shot HIGH+MED fell ~974 vs the 08:10Z baseline, filed as a RE-MEASURE and not an alarm**](2026-09-21T0011Z-daytime-monitor-topshot-high-med-confidence-fell-974-vs-the-0810z-baseline.md)
 
 ## 2026-09-20 — 5 filings
 
-- [⏳ **Verify the thin-FMV self-heal, and the cadence arm that is dormant until 09-21 17:30 PT**](2026-09-20T1930Z-verify-the-thin-fmv-self-heal-and-the-refresh-conflated-editions-cadence-arm.md)
+- [✅ RESOLVED (see file) — ⏳ **Verify the thin-FMV self-heal, and the cadence arm that is dormant until 09-21 17:30 PT**](2026-09-20T1930Z-verify-the-thin-fmv-self-heal-and-the-refresh-conflated-editions-cadence-arm.md)
 
 - [✅ **Daytime monitor mid-day tick — both items CLOSED the same day: the reindex HIGH was already fixed 11 min after the failure it cites, and the #126 escalation cleared on its own**](2026-09-20T1812Z.md)
 
 - [⛔ **The "22 MB/s floor" is not folklore — it is Supabase Small's PUBLISHED baseline, and the instance is sitting on it at 93%**](2026-09-20T1730Z-the-22-mb-s-floor-is-supabase-smalls-published-baseline-and-we-are-sitting-on-it.md)
 
-- [⚠ **The Panini "what this total is made of" disclosure annotates a DIFFERENT population than the KPI above it — and errs in the flattering direction**](2026-09-20T1709Z-the-panini-ask-only-disclosure-annotates-a-different-population-than-the-kpi-above-it.md)
+- [✅ RESOLVED (see file) — ⚠ **The Panini "what this total is made of" disclosure annotates a DIFFERENT population than the KPI above it — and errs in the flattering direction**](2026-09-20T1709Z-the-panini-ask-only-disclosure-annotates-a-different-population-than-the-kpi-above-it.md)
 
 - [**Two watched pipelines read `invoked_but_never_logged` — but the reading was taken DURING a live saturation spell, so it is filed as a symptom, not a stall**](2026-09-20T1513Z-two-hourly-pipelines-invoked-but-never-logged-under-a-live-morning-saturation-spell.md)
 
 ## 2026-09-19 — 22 filings
 
-- [🚨 **The `edition_fmv_current` full reconcile is AFFORDABLE and UNREACHABLE — the fix its own column comment names is dead code in production, and so is the prune**](2026-09-19T2350Z-the-edition-fmv-current-full-reconcile-is-affordable-but-unreachable.md)
+- [✅ RESOLVED (see file) — 🚨 **The `edition_fmv_current` full reconcile is AFFORDABLE and UNREACHABLE — the fix its own column comment names is dead code in production, and so is the prune**](2026-09-19T2350Z-the-edition-fmv-current-full-reconcile-is-affordable-but-unreachable.md)
 
-- [🚨 **The confidence precompute's collection list is HARDCODED and has drifted BOTH ways — Candy (the best-covered collection in the estate) is invisible, and Pinnacle publishes a `{}` that has never meant anything else**](2026-09-19T2346Z-the-confidence-precomputes-collection-list-is-hardcoded-and-has-drifted-from-reality.md)
+- [✅ RESOLVED (see file) — 🚨 **The confidence precompute's collection list is HARDCODED and has drifted BOTH ways — Candy (the best-covered collection in the estate) is invisible, and Pinnacle publishes a `{}` that has never meant anything else**](2026-09-19T2346Z-the-confidence-precomputes-collection-list-is-hardcoded-and-has-drifted-from-reality.md)
 
-- [🚨 **jobid 506 is STRUCTURALLY over budget — one arm is 85% of the 120 s, and the obvious fix is forbidden in writing** *(⚠ CORRECTED: a headline-KPI claim in the first push is RETRACTED)*](2026-09-19T2324Z-jobid-506-is-structurally-over-budget-and-the-stale-cache-understates-the-headline-kpi.md)
+- [✅ RESOLVED (see file) — 🚨 **jobid 506 is STRUCTURALLY over budget — one arm is 85% of the 120 s, and the obvious fix is forbidden in writing** *(⚠ CORRECTED: a headline-KPI claim in the first push is RETRACTED)*](2026-09-19T2324Z-jobid-506-is-structurally-over-budget-and-the-stale-cache-understates-the-headline-kpi.md)
 
-- [⚠ **The trust/confidence precompute writer (jobid 506) misses about half its daytime ticks on the 120 s ceiling — the trust surface serves ~20 h-old confidence by afternoon**](2026-09-19T2106Z.md)
+- [✅ RESOLVED (see file) — ⚠ **The trust/confidence precompute writer (jobid 506) misses about half its daytime ticks on the 120 s ceiling — the trust surface serves ~20 h-old confidence by afternoon**](2026-09-19T2106Z.md)
 
-- [🚨 **The Underpriced board's "only feeder" is silent — and the box-dark explanation is REFUTED, while a datacenter-independent mirror is already running**](2026-09-19T2012Z-the-underpriced-board-s-only-feeder-is-silent-and-a-live-alternative-is-already-running.md)
+- [✅ RESOLVED (see file) — 🚨 **The Underpriced board's "only feeder" is silent — and the box-dark explanation is REFUTED, while a datacenter-independent mirror is already running**](2026-09-19T2012Z-the-underpriced-board-s-only-feeder-is-silent-and-a-live-alternative-is-already-running.md)
 - [🚨 **`Cadence Collapse` is CRITICAL on 9 lanes and SEVEN OF THE NINE ARE FALSE POSITIVES — they are the entire reason it pages at CRITICAL**](2026-09-19T1800Z-cadence-collapse-is-critical-on-9-lanes-and-7-of-them-are-false-positives.md)
-- [⚠ **The sentinel's wall budget starves the END of its arm list — `Ops Probe Cost` was refused on 22 of 22 findings in 48 h**](2026-09-19T1755Z-the-sentinels-wall-budget-starves-the-end-of-its-arm-list-systematically.md)
-- [⚠ **`daily-portfolio-snapshot` has missed two days of portfolio history — and THREE obvious hypotheses are already dead**](2026-09-19T1745Z-daily-portfolio-snapshot-has-missed-two-days-and-three-hypotheses-are-already-dead.md)
-- [🎯 **The pack-sales "head-check" the 2026-08-26 entry called UNAVAILABLE is implementable after all — the walker's whole position is state in OUR database**](2026-09-19T1730Z-the-head-check-the-08-26-entry-called-impossible-is-implementable-from-the-cursor-table.md)
-- [🚨 **Five edge-function cron lanes write NO `pipeline_runs` row and are structurally invisible to the sentinel — two of them were DEAD for 6 and 7 days**](2026-09-19T1715Z-five-edge-function-cron-lanes-write-no-pipeline-runs-row-and-are-structurally-invisible-to-the-sentinel.md)
+- [✅ RESOLVED (see file) — ⚠ **The sentinel's wall budget starves the END of its arm list — `Ops Probe Cost` was refused on 22 of 22 findings in 48 h**](2026-09-19T1755Z-the-sentinels-wall-budget-starves-the-end-of-its-arm-list-systematically.md)
+- [✅ RESOLVED (see file) — ⚠ **`daily-portfolio-snapshot` has missed two days of portfolio history — and THREE obvious hypotheses are already dead**](2026-09-19T1745Z-daily-portfolio-snapshot-has-missed-two-days-and-three-hypotheses-are-already-dead.md)
+- [✅ RESOLVED (see file) — 🎯 **The pack-sales "head-check" the 2026-08-26 entry called UNAVAILABLE is implementable after all — the walker's whole position is state in OUR database**](2026-09-19T1730Z-the-head-check-the-08-26-entry-called-impossible-is-implementable-from-the-cursor-table.md)
+- [✅ RESOLVED (see file) — 🚨 **Five edge-function cron lanes write NO `pipeline_runs` row and are structurally invisible to the sentinel — two of them were DEAD for 6 and 7 days**](2026-09-19T1715Z-five-edge-function-cron-lanes-write-no-pipeline-runs-row-and-are-structurally-invisible-to-the-sentinel.md)
 - [⚠ **All 224 Golazos `pack_distributions` rows carry DEFAULTED zeros, not measurements — frozen since 2026-07-10**](2026-09-19T1720Z-all-224-golazos-pack-distributions-carry-defaulted-zeros-not-measurements.md)
-- [⚙️ **`cron.max_running_jobs` is 32 on a box with `max_worker_processes` = 6 — a 5× overcommit, and it is the `job startup timeout` class**](2026-09-19T1245Z-pg_cron-is-configured-to-run-32-concurrent-jobs-on-a-box-with-6-worker-slots.md)
+- [✅ RESOLVED (see file) — ⚙️ **`cron.max_running_jobs` is 32 on a box with `max_worker_processes` = 6 — a 5× overcommit, and it is the `job startup timeout` class**](2026-09-19T1245Z-pg_cron-is-configured-to-run-32-concurrent-jobs-on-a-box-with-6-worker-slots.md)
 
 - [⚠ **The unhandled-third-state guard sees ONE syntactic shape — the class was alive in five places it cannot see, and a weekly pricing lane has no telemetry at all**](2026-09-19T1237Z-the-third-state-guard-sees-one-syntactic-shape-and-the-class-was-alive-in-five-places.md)
 
 - [🟡 **Daytime monitor 06:11Z — the answer to the 02:45Z re-read: NOT recovered. The saturation has persisted ~4.5 h, and a HEALTHY verdict tonight would be the “sweep ok ≠ lanes ok” shape**](2026-09-19T0611Z-daytime-monitor.md)
 
-- [🔴 **`rpc-ts-listings-atlas-sync` is at 100% failure, has written nothing for 35 minutes, and its own `*/2` cadence is now the ratchet holding it there**](2026-09-19T0531Z-ts-listings-atlas-sync-is-at-100-percent-failure-and-its-own-cadence-is-the-ratchet.md)
+- [✅ RESOLVED (see file) — 🔴 **`rpc-ts-listings-atlas-sync` is at 100% failure, has written nothing for 35 minutes, and its own `*/2` cadence is now the ratchet holding it there**](2026-09-19T0531Z-ts-listings-atlas-sync-is-at-100-percent-failure-and-its-own-cadence-is-the-ratchet.md)
 
 - [⚠ **`cross_collection_cohort_mat` is 53.5 h stale — and the index-bloat cause the filing proposes is refuted by arithmetic before a probe is needed**](2026-09-19T0310Z-daytime-monitor.md)
 
-- [🔴 **IO saturation since ~6:30 PM PT persists after the R101 revert AND the 940 MB `wallet_moments_cache` autovacuum — the Atlas listing lane times out on 9 of 12 ticks, no single hog in `pipeline_runs`**](2026-09-19T0245Z-io-saturation-persists-after-the-r101-revert-and-the-wmc-vacuum.md)
+- [✅ RESOLVED (see file) — 🔴 **IO saturation since ~6:30 PM PT persists after the R101 revert AND the 940 MB `wallet_moments_cache` autovacuum — the Atlas listing lane times out on 9 of 12 ticks, no single hog in `pipeline_runs`**](2026-09-19T0245Z-io-saturation-persists-after-the-r101-revert-and-the-wmc-vacuum.md)
 - [🚨 **`edition_fmv_current` serves a value its own source row contradicts — 162 of 14,016 Top Shot editions, skewed HIGH, and it is what eleven public boards read**](2026-09-19T0230Z-edition_fmv_current-serves-a-value-its-own-source-row-contradicts.md)
 
 - [⛔ **R103 re-derived — the ask-corroboration bound reads a stamp that stopped meaning "confirmed", and 4,561 of 4,561 past-bound Top Shot asks are confirmed LIVE by an independent mirror**](2026-09-19T0130Z-the-ask-corroboration-bound-reads-a-stamp-that-stopped-meaning-confirmed.md)
@@ -503,7 +503,7 @@ failure it documents.
 - [⭐⭐ **The first RATE-based IO ranking this platform has had — the Atlas lanes are 37 % of it and `fmv-recalc` is 4.8 %, not the top reader**](2026-09-14T1440Z-the-first-rate-based-io-ranking-and-fmv-recalc-is-not-the-top-reader.md)
 
 - [🟡 **#75's exit condition needs an owner that HAS Supabase MCP — the `connectors` parameter that would have fixed it is ORG-GATED**](2026-09-14T1430Z-75-re-measure-the-pg-net-store-on-or-after-09-20-the-connectors-param-is-org-gated.md)
-- [🚨 **GitHub caps scheduled delivery at ~0.3 ticks/hour PER WORKFLOW — a tighter cron buys nothing, and the site-down alarm runs at 7.8 % of its schedule**](2026-09-14T1400Z-github-caps-scheduled-delivery-at-about-one-tick-every-three-hours-per-workflow.md)
+- [✅ RESOLVED (see file) — 🚨 **GitHub caps scheduled delivery at ~0.3 ticks/hour PER WORKFLOW — a tighter cron buys nothing, and the site-down alarm runs at 7.8 % of its schedule**](2026-09-14T1400Z-github-caps-scheduled-delivery-at-about-one-tick-every-three-hours-per-workflow.md)
 
 - [⛔ **The "platform's largest addressable IO waste" is ALREADY OVER — the rate is ZERO and the R21 priority it set dissolves**](2026-09-14T1330Z-the-platforms-largest-io-waste-is-already-over-and-the-priority-it-set-dissolves.md)
 
@@ -525,10 +525,10 @@ failure it documents.
 
 - [🟠 **The counterparty claim needs partial indexes that carry its source exclusions — owed, in a calm window**](2026-09-13T1800Z-sales-claimable-partial-indexes-owed-in-a-calm-window.md)
 
-- [🟡 **The IPFS-served art is 2–8 MB of PNG going into tiles as small as 28px**](2026-09-13T1708Z-the-ipfs-served-art-is-2-to-8-mb-of-png-going-into-tiles-as-small-as-28px.md)
+- [✅ RESOLVED (see file) — 🟡 **The IPFS-served art is 2–8 MB of PNG going into tiles as small as 28px**](2026-09-13T1708Z-the-ipfs-served-art-is-2-to-8-mb-of-png-going-into-tiles-as-small-as-28px.md)
 
 - [🟡 **The master alarm goes BLIND under the exact condition it exists to catch — 3 of 11 arms INCONCLUSIVE, rising 0→1→2→3 in seven hours — and the marker an observer would count is not applied uniformly**](2026-09-13T1707Z-the-master-alarm-goes-blind-under-the-exact-condition-it-exists-to-catch-and-its-blind-marker-is-inconsistent.md)
-- [🟡 **The UFC "zero edge caching" leg is NOT our proxy's header — and two of its three gateways are dead for UFC**](2026-09-13T1512Z-the-ufc-zero-ttl-leg-is-not-our-proxys-header-and-two-of-its-three-gateways-are-dead-for-ufc.md)
+- [✅ RESOLVED (see file) — 🟡 **The UFC "zero edge caching" leg is NOT our proxy's header — and two of its three gateways are dead for UFC**](2026-09-13T1512Z-the-ufc-zero-ttl-leg-is-not-our-proxys-header-and-two-of-its-three-gateways-are-dead-for-ufc.md)
 
 - [🟡 **Daytime monitor — 2026-09-13T15:10Z (08:10 PT, first tick of day): cross-collection step2 missed a cycle and the overlap mat is ~39 h stale**](2026-09-13T1510Z.md)
 
@@ -539,7 +539,7 @@ failure it documents.
 
 - [✅ **Daytime monitor — 2026-09-13T03:06Z (09-12 20:06 PT): no new candidates, and it CLOSES the 00:09Z precompute/board pair as spell collateral**](2026-09-13T0306Z-daytime-monitor.md)
 
-- [🟡 **341 source files sit in NO coverage gate — and until today nothing watched the DENOMINATOR**](2026-09-13T0108Z-341-source-files-sit-in-no-coverage-gate-and-nothing-watched-the-denominator.md)
+- [✅ RESOLVED (see file) — 🟡 **341 source files sit in NO coverage gate — and until today nothing watched the DENOMINATOR**](2026-09-13T0108Z-341-source-files-sit-in-no-coverage-gate-and-nothing-watched-the-denominator.md)
 
 - [✅ **Daytime monitor — 2026-09-13T00:09Z (09-12 17:09 PT): the pack-ask and Golazos feeds stopped at the same second — both since RECOVERED**](2026-09-13T0009Z-daytime-monitor.md)
 
@@ -550,10 +550,10 @@ failure it documents.
 - [🔴 **The `net._http_response` fix treats the 17 MB HEAP — the 10 GB TOAST has NEVER been autovacuumed and is still growing at the pre-fix rate**](2026-09-12T0910Z-the-net-http-response-fix-treats-the-17mb-heap-and-the-10gb-toast-has-never-been-autovacuumed.md)
 - [🔴 **58 % of this estate's pg_cron edge dispatches leave NO trace in `pipeline_runs` — five jobs, 1,392/day, invisible to every instrument built on that table**](2026-09-12T0840Z-58-percent-of-pg-cron-edge-dispatches-leave-no-trace-in-pipeline-runs-and-the-mapping-to-build-it.md)
 - [🚨 **The Top Shot 530 is CLOUDFLARE ERROR 1033 — the host's own tunnel is down, it is NOT a gated query, and the proof has been in our database since 2026-08-28**](2026-09-12T0805Z-the-top-shot-530-is-cloudflare-1033-the-host-tunnel-is-down-and-the-proof-was-in-our-db-all-along.md)
-- [⭐⭐ **Two collections, two lanes, ONE defect: a candidate predicate that SELECTS ON THE COLUMN IT FILLS — and it is indistinguishable from a healthy drain the moment it finishes**](2026-09-12T0730Z-two-collections-two-lanes-one-defect-a-candidate-predicate-that-selects-on-the-column-it-fills.md)
-- [⭐ **The missing All Day offer-fill lane, COSTED against M2's bar: +1.1 to +2.7 points, not the fix — and the already-MEDIUM check cut it by two thirds**](2026-09-12T0610Z-the-offer-fill-lane-costed-against-the-go-live-bar-is-plus-1-to-3-points-not-the-fix-for-m2.md)
+- [✅ RESOLVED (see file) — ⭐⭐ **Two collections, two lanes, ONE defect: a candidate predicate that SELECTS ON THE COLUMN IT FILLS — and it is indistinguishable from a healthy drain the moment it finishes**](2026-09-12T0730Z-two-collections-two-lanes-one-defect-a-candidate-predicate-that-selects-on-the-column-it-fills.md)
+- [✅ RESOLVED (see file) — ⭐ **The missing All Day offer-fill lane, COSTED against M2's bar: +1.1 to +2.7 points, not the fix — and the already-MEDIUM check cut it by two thirds**](2026-09-12T0610Z-the-offer-fill-lane-costed-against-the-go-live-bar-is-plus-1-to-3-points-not-the-fix-for-m2.md)
 - [🔴 **NINE lanes — including BOTH user-facing alert-delivery lanes — have run only on the GHA backstop for two days, 8 ticks/day instead of 96–2,016**](2026-09-12T0540Z-nine-lanes-including-user-facing-alert-delivery-have-run-only-on-the-gha-floor-for-two-days.md)
-- [🔴 **`pinnacle-metadata-backfill` reported `ok` 63 times in a row while three of its four queues wrote NOTHING**](2026-09-12T0435Z-pinnacle-metadata-backfill-reported-ok-63-times-while-three-of-its-four-queues-wrote-nothing.md)
+- [✅ RESOLVED (see file) — 🔴 **`pinnacle-metadata-backfill` reported `ok` 63 times in a row while three of its four queues wrote NOTHING**](2026-09-12T0435Z-pinnacle-metadata-backfill-reported-ok-63-times-while-three-of-its-four-queues-wrote-nothing.md)
 - [🚨 **The backstop FIRED, got a `202 {"accepted":true}`, and produced NOTHING — and all three of the monitor's suggested actions were wrong**](2026-09-12T0400Z-the-backstop-fired-got-a-202-and-produced-nothing-and-two-of-the-three-monitor-items-dissolve.md)
 - [Daytime monitor — 2026-09-12T03:09Z (2026-09-11 20:09 PT): three candidates, DB not in a spell](2026-09-12T0309Z-daytime-monitor.md)
 - [🔴 **`sales-counterparty-backfill` is PERMANENTLY EXHAUSTED and rescans BOTH `sales` partitions 286×/day to discard every row — 47% of ticks die on `statement timeout`**](2026-09-12T0117Z-sales-counterparty-backfill-is-permanently-exhausted-and-rescans-both-partitions-286-times-a-day.md)
@@ -562,7 +562,7 @@ failure it documents.
 
 ## 2026-09-12 — 1 filing
 
-- [⭐ **The quiet-window ranking that found a 36 % consumer — and the control that refuted #84 culprit**](2026-09-12T1500Z-the-quiet-window-ranking-that-found-a-36-percent-consumer.md)
+- [✅ RESOLVED (see file) — ⭐ **The quiet-window ranking that found a 36 % consumer — and the control that refuted #84 culprit**](2026-09-12T1500Z-the-quiet-window-ranking-that-found-a-36-percent-consumer.md)
 
 ## 2026-09-11 — 9 filings
 
@@ -573,7 +573,7 @@ failure it documents.
 - [⭐⭐ **#70 ANSWERED with an independent index — the All Day decline is REAL, our listing ingest is EXACT, and we are missing the entire accepted-offer lane (~24% of sales)**](2026-09-11T1030Z-70-answered-the-allday-decline-is-real-and-we-are-missing-the-entire-accepted-offer-lane.md)
 - [🚨 **9,486 All Day sales record the Dapper CUSTODIAN as the buyer — the exact value this repo decided, in writing, "would be a lie"**](2026-09-11T1014Z-9486-allday-sales-record-the-dapper-custodian-as-the-buyer-which-this-repo-decided-was-a-lie.md)
 - [🚨 **The parallel-circulation self-heal is a STRUCTURAL NO-OP, its audit table is a fabricated repair log, and its DB-invariant pin cannot see either**](2026-09-11T0927Z-the-parallel-circulation-selfheal-is-a-structural-no-op-and-its-pin-test-cannot-see-it.md)
-- [Daytime monitor — 2026-09-11T03:09Z (≈20:09 PT 09-10): the 13-lane freeze is RESOLVED, and the one thread it leaves open](2026-09-11T0309Z.md)
+- [✅ RESOLVED (see file) — Daytime monitor — 2026-09-11T03:09Z (≈20:09 PT 09-10): the 13-lane freeze is RESOLVED, and the one thread it leaves open](2026-09-11T0309Z.md)
 - [🚨 HIGH — a 13-pipeline external-scheduler cluster STOPPED FIRING ~13:45–14:03Z 09-10 and has not run in ~10.7h](2026-09-11T0045Z.md)
 
 ## 2026-09-10 — 1 filing
@@ -594,7 +594,7 @@ failure it documents.
 - [⭐ **Five lanes still fire into the dead Top Shot GraphQL host — ten days after its sibling was paused for exactly this**, and every one is a permanently-red instrument](2026-09-08T0530Z-five-lanes-still-fire-into-the-dead-topshot-gql-host-ten-days-after-its-sibling-was-paused.md)
 - [⭐ **`v_offer_sanity_flags` is a CROSS-INSTRUMENT ARTIFACT, not a backlog — 98.9 % of its flags can NEVER clear**, because the view counts all offer types and the job that clears it deliberately excludes `subedition`/`serial`](2026-09-08T0110Z-offsan-is-a-cross-instrument-artifact-98-percent-of-its-flags-can-never-clear.md)
 
-- [`topshot_atlas_market_events` grows ~90K rows / 45 MB a day with no retention — and four lanes now read it](2026-09-08T0015Z-the-atlas-events-table-grows-90k-rows-a-day-with-no-retention-and-four-lanes-now-read-it.md)
+- [✅ RESOLVED (see file) — `topshot_atlas_market_events` grows ~90K rows / 45 MB a day with no retention — and four lanes now read it](2026-09-08T0015Z-the-atlas-events-table-grows-90k-rows-a-day-with-no-retention-and-four-lanes-now-read-it.md)
 
 - [`v_offer_sanity_flags` = 1313 while the pipeline its own scorecard card names as the self-clear (`offers-sweep`) has been INACTIVE ~21h — re-measure the trend before touching anything](2026-09-08T0010Z.md)
 
@@ -624,7 +624,7 @@ failure it documents.
 
 ## 2026-09-05 — 18 filings
 
-- [⚠ **`topshot-badge-set-backfill`'s cadence-stall arm is a FALSE POSITIVE — the pipeline was deliberately unscheduled 2026-09-04, but its stall arm was seeded the same day and now trips**](2026-09-05T1810Z-badge-set-backfill-stall-arm-is-a-false-positive-the-pipeline-was-deliberately-unscheduled.md)
+- [✅ RESOLVED (see file) — ⚠ **`topshot-badge-set-backfill`'s cadence-stall arm is a FALSE POSITIVE — the pipeline was deliberately unscheduled 2026-09-04, but its stall arm was seeded the same day and now trips**](2026-09-05T1810Z-badge-set-backfill-stall-arm-is-a-false-positive-the-pipeline-was-deliberately-unscheduled.md)
 
 - [🚨 **DEP0169 root-caused at last: it is `node-fetch` via `cross-fetch`, NOT the Flow SDK — and it fires on USE, not on import**](2026-09-05T1746Z-dep0169-root-caused-it-is-node-fetch-via-cross-fetch-not-the-flow-sdk-and-it-fires-on-use-not-import.md)
 
@@ -632,16 +632,16 @@ failure it documents.
 
 - [🚨 **The platform's #1 physical reader finished its job 20 hours ago and still runs at full drain cadence**](2026-09-05T1630Z-the-platforms-1-physical-reader-finished-its-job-20-hours-ago-and-still-runs-at-full-drain-cadence.md)
 
-- [**The edition-page alarm I nearly raised was a UNITS ERROR, the `query_sql` attribution HOLDS under its own falsifier, and the #1 physical reader has changed hands**](2026-09-05T1626Z-the-edition-page-alarm-was-a-units-error-and-the-fmv-recalc-attribution-holds-under-its-own-falsifier.md)
+- [✅ RESOLVED (see file) — **The edition-page alarm I nearly raised was a UNITS ERROR, the `query_sql` attribution HOLDS under its own falsifier, and the #1 physical reader has changed hands**](2026-09-05T1626Z-the-edition-page-alarm-was-a-units-error-and-the-fmv-recalc-attribution-holds-under-its-own-falsifier.md)
 - [**The image-weight finding is REAL and bigger than filed — but 90% of it is `assets.nbatopshot.com`, not our proxy — and the free 190x lever destroys transparency**](2026-09-05T1400Z-the-image-weight-is-real-but-90pct-is-the-CDN-not-our-proxy-and-the-free-190x-lever-flattens-alpha.md)
 - [**2,334 editions serve 2.6–7.7 MB full-resolution PNGs for a 281 px tile — and the proxy that could fix it is ours**](2026-09-05T1235Z-2334-editions-serve-multi-MB-full-resolution-pngs-for-a-281px-tile-and-we-own-the-proxy.md)
 - [**The unmapped-sales "drain has STALLED" test fires 46% of the time on a working drain — and the obvious retune measures WORSE**](2026-09-05T1125Z-the-unmapped-drain-stall-test-fires-46pct-of-the-time-and-the-obvious-retune-is-worse.md)
 - [**Two NEW route timeouts appeared in 18h, they share ONE root (`pack_ev_latest`), and the cheap fix is REFUTED**](2026-09-05T1120Z-two-new-route-timeouts-share-one-root-and-pack_ev_latest-has-no-materialized-alternative.md)
 - [**Two DB pins went stale on 2026-09-04 and the daily drift check has been red since — the repo is COMPLETE, the pins were just not repointed**](2026-09-05T1040Z-two-db-pins-went-stale-on-09-04-and-the-daily-drift-check-has-been-red-since.md)
-- [**Three Top Shot pipelines died on 2026-08-29 with the dead host — not 09-04 — and the fleet alarm has been unreadable for 8 days**](2026-09-05T1015Z-three-topshot-pipelines-died-on-08-29-with-the-dead-host-and-the-fleet-alarm-has-been-unreadable-since.md)
+- [✅ RESOLVED (see file) — **Three Top Shot pipelines died on 2026-08-29 with the dead host — not 09-04 — and the fleet alarm has been unreadable for 8 days**](2026-09-05T1015Z-three-topshot-pipelines-died-on-08-29-with-the-dead-host-and-the-fleet-alarm-has-been-unreadable-since.md)
 - [**The entire NFL All Day `Genesis` set (352 editions, Series 1, all ULTIMATE 1/1) has NO ART at its upstream — 47 of 52 images blank on its set page, 0 of 15 sampled ids return 200 against 15 of 15 in the control group — and the new blank-art smoke gate is scoped to media-PROXY routes so it cannot see it**](2026-09-05T0940Z-the-entire-allday-genesis-set-has-no-art-upstream-and-the-new-blank-art-gate-is-scoped-past-it.md)
 
-- [**The `entity-smoke` `/moment/` flake is NOT a soft-404 and NOT a slow cold render — 0 reproductions in 28 attempts**](2026-09-05T1100Z-the-entity-smoke-moment-flake-is-not-a-soft-404-and-i-could-not-reproduce-it-in-28-attempts.md)
+- [✅ RESOLVED (see file) — **The `entity-smoke` `/moment/` flake is NOT a soft-404 and NOT a slow cold render — 0 reproductions in 28 attempts**](2026-09-05T1100Z-the-entity-smoke-moment-flake-is-not-a-soft-404-and-i-could-not-reproduce-it-in-28-attempts.md)
 
 - [**Candy MLB sale art is STILL blank on `/insights/top-sales` — today's fix moved the failure from a CSP refusal to a 502, and the obvious next fix (follow the redirect) is measurably wrong too**](2026-09-05T0700Z-candy-mlb-sale-art-is-still-blank-on-top-sales-and-following-the-redirect-would-not-fix-it.md)
 - [**The upstream cause of the fabricated-empty is COUNTED — 197 sites of the `const { data } = await` shape, of which only 28 can reach a reader, and about 1 in 9 of THOSE is a real false claim**](2026-09-05T0555Z-the-upstream-cause-of-the-fabricated-empty-is-counted-197-sites-but-only-28-can-reach-a-reader.md)
@@ -661,7 +661,7 @@ failure it documents.
 - [**✅ RESOLVED 09-03 (board materialised instead) — Daytime monitor 18:07Z — `candy_scarcity_board` sits AT the 3000 ms liveness floor and flickers `public_board_slow_count` into BREACH on ordinary variance**](2026-09-03T181027Z.md)
 - [**`days_to_drain` says 25 days while the resolver's own telemetry says `onchain_unproductive: true` — the AllDay unmapped pile is at its FLOOR, not draining**](2026-09-03T1430Z-the-unmapped-backlog-eta-says-25-days-while-the-resolver-reports-onchain-unproductive.md)
 - [**2 in 7 IPFS transfers die MID-BODY after a successful headers read — and the obvious cause is refuted by the same seven rows**](2026-09-03T1400Z-two-in-seven-ipfs-transfers-die-mid-body-and-it-is-not-about-size.md)
-- [**`/api/sniper-feed` is a LATENCY problem and NOT a cost one — and none of its reads is bounded**](2026-09-03T0850Z-sniper-feed-is-a-latency-problem-and-not-a-cost-one-and-none-of-its-reads-is-bounded.md)
+- [✅ RESOLVED (see file) — **`/api/sniper-feed` is a LATENCY problem and NOT a cost one — and none of its reads is bounded**](2026-09-03T0850Z-sniper-feed-is-a-latency-problem-and-not-a-cost-one-and-none-of-its-reads-is-bounded.md)
 - [**The per-route wall map exists now, and its first fleet sweep DIAGNOSES ITS OWN mapping errors**](2026-09-03T0830Z-the-per-route-wall-map-exists-now-and-its-first-sweep-diagnoses-itself.md)
 - [**A KILLED tick can carry a CLEAN heartbeat correlation — measured 90 minutes after converting the route**](2026-09-03T0800Z-a-killed-tick-can-carry-a-clean-heartbeat-correlation.md)
 - [**54 bounded fetches read their body OUTSIDE the catch — but the scan OVER-REPORTS and nobody should act on the list as-is**](2026-09-03T0745Z-fifty-four-bounded-fetches-read-their-body-outside-the-catch-and-the-scan-over-reports.md)
@@ -673,11 +673,11 @@ failure it documents.
 ## 2026-09-02 — 18 filings
 
 - [⚡ **Sixteen routes filter `fmv_current` by an id list — and THREE ids cost the same 1.33M buffers as five hundred**](2026-09-02T2329Z-sixteen-routes-filter-fmv_current-by-an-id-list-and-three-ids-cost-the-same-1_33m-buffers-as-five-hundred.md)
-- [⏳ **Two pg_cron failures caught by the daytime sweep — and BOTH are stale pre-fix runs, each superseded by a same-day ship**](2026-09-02T1510Z-daytime-two-pgcron-fails-onchain-rekey-perm-and-challenge-costs-timeout.md)
-- [Fourteen of 52 cron-route pipeline names have no runs, and seven ran for weeks then STOPPED — found after fixing one of them by mistake](2026-09-02T2015Z-fourteen-cron-route-pipeline-names-have-no-runs-and-seven-of-them-stopped-mid-august.md)
+- [✅ RESOLVED (see file) — ⏳ **Two pg_cron failures caught by the daytime sweep — and BOTH are stale pre-fix runs, each superseded by a same-day ship**](2026-09-02T1510Z-daytime-two-pgcron-fails-onchain-rekey-perm-and-challenge-costs-timeout.md)
+- [✅ RESOLVED (see file) — Fourteen of 52 cron-route pipeline names have no runs, and seven ran for weeks then STOPPED — found after fixing one of them by mistake](2026-09-02T2015Z-fourteen-cron-route-pipeline-names-have-no-runs-and-seven-of-them-stopped-mid-august.md)
 - [⚡ **The concierge is unreachable on every page anonymous traffic lands on — and signing in makes it 8x more restrictive**](2026-09-02T0645Z-the-concierge-is-unreachable-on-every-page-anonymous-traffic-lands-on.md)
 - [🚨 All 14 pg_cron HTTP jobs put their gate key in the URL and none uses a header — and the standing "no hardcoded credentials" probe greps origin/main, so it is structurally blind to every one of them](2026-09-02T1100Z-all-14-pg-cron-http-jobs-put-their-gate-key-in-the-URL-and-the-credential-probe-cannot-see-them.md)
-- [Ten Top Shot players (and one Golazos) are split across two spellings of their own name, 55 editions stranded on a second near-empty page — Alperen Şengün's page says 43 when he has 74; the cause is two ingests disagreeing, NOT diacritics](2026-09-02T1045Z-ten-topshot-players-are-split-across-two-spellings-and-half-their-editions-sit-on-a-second-page.md)
+- [✅ RESOLVED (see file) — Ten Top Shot players (and one Golazos) are split across two spellings of their own name, 55 editions stranded on a second near-empty page — Alperen Şengün's page says 43 when he has 74; the cause is two ingests disagreeing, NOT diacritics](2026-09-02T1045Z-ten-topshot-players-are-split-across-two-spellings-and-half-their-editions-sit-on-a-second-page.md)
 - [`wallet_moments_cache` carries 19 indexes / 1,924 MB against a 941 MB heap — and ranking them by scan count would have recommended dropping the hottest one, created 5.6 hours earlier](2026-09-02T0940Z-wmc-carries-19-indexes-and-scan-counts-lie-about-which-are-cold.md)
 - [⚠ HALF RESOLVED, falsifier NOT met — `sales-serial-backfill`'s Top Shot lane is 100% dead for 6 days (`1033`/`1015` still growing at +245/+436 per 6 h), and `pipeline_runs` only says `unknown`; the AllDay half is EMPTY across every failure reason, not just the `not_in` treadmill the filing scoped](2026-09-02T0855Z-sales-serial-backfill-topshot-lane-is-100pct-dead-for-6-days-and-pipeline_runs-only-says-unknown.md)
 - [106 `audit_*` scratch tables hold 221 MB of a 14 GB database — and that number is the argument for leaving them alone](2026-09-02T0815Z-106-audit-scratch-tables-are-221mb-of-14gb-and-that-is-the-argument-for-leaving-them.md)
@@ -685,11 +685,11 @@ failure it documents.
 - [`/api/collection-stats` runs the same 19,942-probe FMV scan twice per request — and the number it recomputes is already precomputed](2026-09-02T0545Z-collection-stats-runs-the-same-19942-probe-fmv-scan-twice-per-request.md)
 - [Top Shot on Flow EVM / OpenSea — BUILD IT, and `tokenId` is already our `moment_id`](2026-09-02T0430Z-topshot-on-flow-evm-build-it-tokenid-is-momentid.md)
 - [✅ HALF SHIPPED — `resolve-topshot-stubs` has written 37 rows in 74,800 attempts over 36 days; 267 of the 520 stuck editions were named from `wallet_moments_cache`, which had the answer all along, and the queue is now 253](2026-09-02T0435Z-resolve-topshot-stubs-has-written-37-rows-in-74800-attempts-over-36-days.md)
-- [Candy secondary is no longer Magic-Eden-only — OpenSea added Solana, Candy is a launch partner](2026-09-02T0400Z-candy-secondary-is-no-longer-magic-eden-only-opensea-added-solana.md)
-- [⚠ FIX VERIFIED, capacity gap untouched — `lock-check-batch` is at full rate, fully green, and starving 237 of 249 wallets (Top Shot's user-wallet share of checks went 0% → 100% at constant throughput; a breadth arm would have called that a regression)](2026-09-02T0330Z-lock-check-is-full-rate-and-starving-237-of-249-wallets.md)
-- [📏 `backfill_wmc_metadata_from_editions` had 152 rows left, now filled — and its partial index is a 100% false positive](2026-09-02T0215Z-wmc-metadata-backfill-is-done-and-its-partial-index-is-now-a-100pct-false-positive.md)
+- [✅ RESOLVED (see file) — Candy secondary is no longer Magic-Eden-only — OpenSea added Solana, Candy is a launch partner](2026-09-02T0400Z-candy-secondary-is-no-longer-magic-eden-only-opensea-added-solana.md)
+- [✅ RESOLVED (see file) — ⚠ FIX VERIFIED, capacity gap untouched — `lock-check-batch` is at full rate, fully green, and starving 237 of 249 wallets (Top Shot's user-wallet share of checks went 0% → 100% at constant throughput; a breadth arm would have called that a regression)](2026-09-02T0330Z-lock-check-is-full-rate-and-starving-237-of-249-wallets.md)
+- [✅ RESOLVED (see file) — 📏 `backfill_wmc_metadata_from_editions` had 152 rows left, now filled — and its partial index is a 100% false positive](2026-09-02T0215Z-wmc-metadata-backfill-is-done-and-its-partial-index-is-now-a-100pct-false-positive.md)
 - [The deploy tool's *safe* default was the outage — and a green pipeline proved nothing about the secret](2026-09-02T0045Z-the-deploy-tools-safe-default-was-the-outage-and-a-green-pipeline-proved-nothing-about-the-secret.md)
-- [Daytime monitor — offers-sweep logs Top Shot 530 as a hard fail on half its ticks](2026-09-02T0010Z-daytime-monitor-offers-sweep-logs-topshot-530-as-hard-fail-on-half-its-ticks.md)
+- [✅ RESOLVED (see file) — Daytime monitor — offers-sweep logs Top Shot 530 as a hard fail on half its ticks](2026-09-02T0010Z-daytime-monitor-offers-sweep-logs-topshot-530-as-hard-fail-on-half-its-ticks.md)
 
 ## 2026-09-01 — 23 filings
 
@@ -697,27 +697,27 @@ failure it documents.
 - [2026-09-01T21:00Z — a public team-page RPC was over its own timeout, and the obvious fix was a regression](2026-09-01T2100Z-a-public-team-page-rpc-was-over-its-own-timeout-and-the-obvious-fix-was-a-regression.md)
 - [2026-09-01T20:18Z — the queued index drop would have turned its own verify function into a hard ERROR](2026-09-01T2018Z-the-queued-index-drop-would-have-turned-its-own-verify-into-a-hard-error.md)
 - [2026-09-01T1858Z — this pass is the duplicate task, and the queued index lever is confirmed](2026-09-01T1858Z-this-pass-is-the-duplicate-task-and-the-index-lever-is-confirmed.md)
-- [2026-09-01T1818Z — the task created to fix the push blocker has the same missing binding, and the reindex verify has flipped back to `ok:false`](2026-09-01T1818Z-the-task-created-to-fix-the-push-blocker-has-the-same-missing-binding.md)
+- [✅ RESOLVED (see file) — 2026-09-01T1818Z — the task created to fix the push blocker has the same missing binding, and the reindex verify has flipped back to `ok:false`](2026-09-01T1818Z-the-task-created-to-fix-the-push-blocker-has-the-same-missing-binding.md)
 - [2026-09-01T1058Z — three passes booked `shared_blks_read` and called it "blocks", and the #4 consumer is 19× bigger than its own post-ship watch says](2026-09-01T1058Z-three-passes-booked-reads-as-blocks-and-the-smoke-suite-is-19x-bigger-than-its-watch-says.md)
-- [2026-09-01T1030Z — the instance's #2 consumer fails 48% of its calls, and the REINDEX that was supposed to relieve it lost a third of its gain in 30 hours](2026-09-01T1030Z-the-number-two-consumer-is-48pct-failing-and-the-reindex-gain-is-a-third-gone.md)
+- [✅ RESOLVED (see file) — 2026-09-01T1030Z — the instance's #2 consumer fails 48% of its calls, and the REINDEX that was supposed to relieve it lost a third of its gain in 30 hours](2026-09-01T1030Z-the-number-two-consumer-is-48pct-failing-and-the-reindex-gain-is-a-third-gone.md)
 - [Inbox — 2026-09-01T08:59Z (cloud) — the saturation diff's #1 line item was my own measurement channel](2026-09-01T0859Z-the-diffs-top-line-item-was-my-own-measurement-channel.md)
 - [2026-09-01T0818Z — the top non-self consumer was not just expensive, it was FAILING 46% of the time, and no instrument could see it](2026-09-01T0818Z-the-top-consumer-was-46pct-failing-and-no-instrument-could-see-it.md)
 - [2026-09-01T07:00Z — the job that fills AllDay's open counter selects on that counter being empty](2026-09-01T0700Z-the-job-that-fills-alldays-open-counter-selects-on-that-counter-being-empty.md)
 - [A post-ship baseline taken *after* the apply is still not a clean A/B — the warm-up buckets are](2026-09-01T0630Z-a-post-ship-baseline-after-the-apply-is-still-not-a-clean-ab-the-warm-up-buckets-are.md)
-- [Inbox — 2026-09-01T04:58Z (cloud pass)](2026-09-01T0458Z-the-obvious-port-of-last-nights-win-would-silently-stop-refreshing-1133-wallets.md)
+- [✅ RESOLVED (see file) — Inbox — 2026-09-01T04:58Z (cloud pass)](2026-09-01T0458Z-the-obvious-port-of-last-nights-win-would-silently-stop-refreshing-1133-wallets.md)
 - [2026-09-01T04:30Z — the instance's #1 per-call consumer is a ~48 GB/day scan whose only cloud-shippable fixes are both already refuted](2026-09-01T0430Z-top-per-call-consumer-is-48gb-day-and-its-only-cloud-shippable-fixes-are-both-refuted.md)
 - [2026-09-01T0219Z — the instance's top pg_stat_statements line item was misattributed for four passes, and the read nobody could explain is an ordering-index walk](2026-09-01T0219Z-the-instances-top-consumer-was-misattributed-for-four-passes.md)
 - [2026-09-01T0100Z — the top non-self consumer is UNCHUNKED (~4,000+ ids), so it is not the UFC functions — and one of the two named callers is not even deployed](2026-09-01T0100Z-the-top-non-self-consumer-is-unchunked-and-one-named-caller-is-not-deployed.md)
 - [2026-09-01T0030Z — the top non-self consumer is a known anti-pattern in two UFC edge functions, and both of my explanations for its cost are wrong](2026-09-01T0030Z-the-top-non-self-consumer-is-a-known-anti-pattern-and-both-of-my-explanations-for-it-are-wrong.md)
 - [Daytime monitor — 2026-09-01T21:11Z](2026-09-01T2111Z-daytime-monitor.md)
-- [🚨 `sales-counterparty-backfill` has walked past Flow's spork wall — and the wall answers HTTP 200, so 288 of 288 runs a day recover nothing](2026-09-01T0600Z-sales-counterparty-backfill-has-walked-past-the-flow-spork-wall-and-the-wall-answers-200.md)
-- [🚨 fmv-recalc's historical-sales fallback has been failing on 100% of runs, reporting `historicalFallback=0`, and starving 4,277 editions of FMV](2026-09-01T0530Z-fmv-recalc-historical-fallback-has-been-failing-on-100pct-of-runs-and-reporting-zero.md)
+- [✅ RESOLVED (see file) — 🚨 `sales-counterparty-backfill` has walked past Flow's spork wall — and the wall answers HTTP 200, so 288 of 288 runs a day recover nothing](2026-09-01T0600Z-sales-counterparty-backfill-has-walked-past-the-flow-spork-wall-and-the-wall-answers-200.md)
+- [✅ RESOLVED (see file) — 🚨 fmv-recalc's historical-sales fallback has been failing on 100% of runs, reporting `historicalFallback=0`, and starving 4,277 editions of FMV](2026-09-01T0530Z-fmv-recalc-historical-fallback-has-been-failing-on-100pct-of-runs-and-reporting-zero.md)
 - [⚡ **The instance's top consumer fetched 9,613 rows to reject them — and the planner would not take the fix without a fence**](2026-09-01T0410Z-the-instances-top-consumer-fetched-9613-rows-to-reject-them-and-the-planner-would-not-take-the-fix-without-a-fence.md)
 
 ---
 
 - [⛔ The queued `edition_fmv_current` swap in fmv-recalc would have corrupted 4 editions — the LATERAL is the fix, and it is proven equivalent](2026-09-01T0400Z-edition-fmv-current-is-not-substitutable-in-fmv-recalc-and-the-lateral-is.md)
-- [item 13 names four functions as carrying the `plan_cache_mode` fix; the catalog says two](2026-09-01T0300Z-item-13-names-four-functions-as-fixed-and-the-catalog-says-two.md)
+- [✅ RESOLVED (see file) — item 13 names four functions as carrying the `plan_cache_mode` fix; the catalog says two](2026-09-01T0300Z-item-13-names-four-functions-as-fixed-and-the-catalog-says-two.md)
 - [Daytime monitor candidate — 2026-09-01T00:12Z (RESOLVED: arm self-healed 10 → 0; hypothesis refuted)](2026-09-01T0012Z-daytime-monitor.md)
 
 ## 2026-08-31 — 25 filings
@@ -737,10 +737,10 @@ failure it documents.
 - [90% of every uncached moment-image load 502s, and the route's own instrumentation now names the cause: our 8-second abort, not a dead object](2026-08-31T0710Z-ninety-percent-of-uncached-moment-art-502s-on-our-own-eight-second-abort.md)
 - [The AllDay pull drain's premise expired: it now costs ~7% of all instance disk reads to resolve ~63 rows a day, and the backlog it is nibbling at clears in ~50 years](2026-08-31T0510Z-the-allday-pull-drain-costs-7pct-of-instance-reads-to-resolve-63-rows-a-day-and-its-backlog-clears-in-50-years.md)
 - [2026-08-31T01:10Z — Top Shot player matching is a no-op because the roster holds 174 of 1,432 names](2026-08-31T0110Z-topshot-player-matching-is-a-no-op-because-the-nba-roster-holds-174-of-1432-names.md)
-- [Daytime monitor — 2026-08-31 ~21:10Z (RESOLVED: arm self-healed 10 → 0)](2026-08-31T2111Z-daytime-monitor.md)
+- [✅ RESOLVED (see file) — Daytime monitor — 2026-08-31 ~21:10Z (RESOLVED: arm self-healed 10 → 0)](2026-08-31T2111Z-daytime-monitor.md)
 - [⛔ **`atlas-proxy` is DEPLOYED and the lane it exists to open is MEASURED DEAD — Cloudflare egress is Atlas-WAF-blocked, 46 of 46**](2026-08-31T1521Z-atlas-proxy-is-DEPLOYED-and-MEASURED-DEAD-cloudflare-egress-is-atlas-waf-blocked.md)
 
-- [📏 **Five `postgres` cron jobs are clipped at the DB-default 120 s purely because their command lacks the two-statement `SET statement_timeout` prefix — 18 siblings already have it**](2026-08-31T1425Z-five-postgres-cron-jobs-are-clipped-at-the-db-default-120s-because-their-command-lacks-the-SET-prefix.md)
+- [✅ RESOLVED (see file) — 📏 **Five `postgres` cron jobs are clipped at the DB-default 120 s purely because their command lacks the two-statement `SET statement_timeout` prefix — 18 siblings already have it**](2026-08-31T1425Z-five-postgres-cron-jobs-are-clipped-at-the-db-default-120s-because-their-command-lacks-the-SET-prefix.md)
 
 - [🚨 **REFUTED — the drift sweep's own falsifier overturns the 07:1xZ filing, and `last_cutoff` climbs a STAIRCASE, not a ramp**](2026-08-31T0920Z-the-drift-sweeps-own-falsifier-refutes-the-0710Z-filing-the-cutoff-is-a-staircase.md)
 
@@ -748,11 +748,11 @@ failure it documents.
 
 - [✅ **ANSWERED — Top Shot FMV freshness recovered, but the legacy host is STILL 530: the recovery is sourced elsewhere and the queued items do NOT auto-clear**](2026-08-31T0610Z-daytime-monitor-topshot-legacy-endpoint-freshness-recovered-reassess-queued-studio-migration-and-packev-unpause.md)
 
-- [⚠ **PARTLY RETRACTED — the fleet alarm is permanently CRITICAL, and the real point is that its clearing condition is OUTSIDE the estate**](2026-08-31T0700Z-the-fleet-alarm-went-permanently-critical-tonight-because-a-CORRECT-detector-is-red.md)
+- [✅ RESOLVED (see file) — ⚠ **PARTLY RETRACTED — the fleet alarm is permanently CRITICAL, and the real point is that its clearing condition is OUTSIDE the estate**](2026-08-31T0700Z-the-fleet-alarm-went-permanently-critical-tonight-because-a-CORRECT-detector-is-red.md)
 
 - [✅ **CLOSED (characterisation) — jobid 71 is NOT retirable — it is the SOLE feeder for 89 of 598 Top Shot packs — and its daily working set is FROZEN**](2026-08-31T0620Z-jobid71-is-not-retirable-it-is-the-sole-feeder-for-89-packs-and-its-working-set-is-frozen.md)
 
-- [📏 **`mv_pack_ev_latest` touches 304,034 buffers to produce 1,855 rows — the rewrite is equivalence-proven at 17.2× fewer, and it is a DROP…CASCADE**](2026-08-31T0545Z-mv-pack-ev-latest-reads-304k-buffers-to-produce-1855-rows-and-the-rewrite-is-equivalence-proven.md)
+- [✅ RESOLVED (see file) — 📏 **`mv_pack_ev_latest` touches 304,034 buffers to produce 1,855 rows — the rewrite is equivalence-proven at 17.2× fewer, and it is a DROP…CASCADE**](2026-08-31T0545Z-mv-pack-ev-latest-reads-304k-buffers-to-produce-1855-rows-and-the-rewrite-is-equivalence-proven.md)
 
 - [✅ **CLOSED — the pack-EV watermark gate skips single digits, not the ~50% it was sized for — `count(DISTINCT hour)` cannot see sub-hourly cadence**](2026-08-31T0525Z-the-pack-ev-watermark-gate-skips-12pct-not-50pct-because-distinct-hours-saturates.md)
 
@@ -776,7 +776,7 @@ failure it documents.
 
 - [✅ **ACTIONED — the Top Shot 530 outage: only pack-pool was paused, so `offers-sweep` and `topshot-moments-hydrator` kept firing 100%-failing runs at the dead host**](2026-08-30T0311Z-topshot-530-outage-only-pack-pool-was-paused-offers-sweep-and-moments-hydrator-still-hammer-the-dead-endpoint.md)
 
-- [🚨 **`sales-counterparty-backfill` walked past the mainnet19 spork — and the access node answers 200 WITH NOTHING, so nothing can tell**](2026-08-30T0300Z-the-counterparty-backfill-walked-past-the-mainnet19-spork-and-the-node-answers-200-with-nothing.md)
+- [✅ RESOLVED (see file) — 🚨 **`sales-counterparty-backfill` walked past the mainnet19 spork — and the access node answers 200 WITH NOTHING, so nothing can tell**](2026-08-30T0300Z-the-counterparty-backfill-walked-past-the-mainnet19-spork-and-the-node-answers-200-with-nothing.md)
 
 - [**The pack-reality drain is a dead POOL source, not a dead ASK source — and the pool does not need refreshing**](2026-08-30T0230Z-the-pack-reality-drain-is-a-dead-pool-source-not-a-dead-ask-source-and-the-pool-does-not-need-refreshing.md)
 
@@ -796,17 +796,17 @@ failure it documents.
 
 - [⚠ **`fmv-recalc` has completed NOTHING for 90 minutes and `fmv_sweep_wedge_hours` is BREACHING — and it kept killing AFTER the IO band cleared**](2026-08-29T2030Z-fmv-recalc-has-completed-nothing-for-90-minutes-and-the-wedge-arm-is-breaching-after-the-band-cleared.md)
 
-- [**Applying my own Class C recommendation: jobid 237 is the SAME defect as 211, and #42's triage query still ranks the already-FIXED jobid 211 first**](2026-08-29T1850Z-applying-my-own-class-C-recommendation-jobid-237-is-the-same-defect-as-211-and-the-triage-query-still-ranks-a-FIXED-job-first.md)
+- [✅ RESOLVED (see file) — **Applying my own Class C recommendation: jobid 237 is the SAME defect as 211, and #42's triage query still ranks the already-FIXED jobid 211 first**](2026-08-29T1850Z-applying-my-own-class-C-recommendation-jobid-237-is-the-same-defect-as-211-and-the-triage-query-still-ranks-a-FIXED-job-first.md)
 
 - [⛔ **CORRECTION to my own filing 12 h old — jobid 211 was fixed by an INDEX, and #42's Class C signature is REFUTED on its own exemplar**](2026-08-29T1815Z-CORRECTION-my-own-jobid-211-dosimeter-filing-is-superseded-an-index-fixed-it-and-42s-class-C-signature-is-wrong.md)
 - [⚠ **Daytime monitor 18:06Z — the IO band is materially WORSE than yesterday and has crossed a new threshold: a LIGHT catalog function now times out**](2026-08-29T1806Z-daytime-IO-band-materially-worse-than-yesterday-light-catalog-fn-now-times-out.md)
 
 - [🚨 **The saturation breaker counts failures that touch NO database — so a Top Shot API outage is throttling sales-history backfills for FOUR collections**](2026-08-29T1830Z-the-saturation-breaker-counts-failures-that-touch-no-database-and-a-topshot-outage-throttles-four-collections.md)
-- [🚨 **CI & testing audit — the GATES are strong, the DETECTORS are not firing**](2026-08-29T1741Z-ci-testing-audit-the-gates-are-strong-the-detectors-are-not-firing.md)
+- [✅ RESOLVED (see file) — 🚨 **CI & testing audit — the GATES are strong, the DETECTORS are not firing**](2026-08-29T1741Z-ci-testing-audit-the-gates-are-strong-the-detectors-are-not-firing.md)
 - [⭐ **`searchTopShotMarketplaceHistory` EXISTS — and a June decision deferred it on a premise that died yesterday**](2026-08-29T1810Z-the-studio-endpoint-has-searchTopShotMarketplaceHistory-and-a-june-decision-deferred-it-on-a-now-dead-premise.md)
 - [🚨 **`migration-parity` is RED on 11 files right now — and the queued anon-TRUNCATE revoke would close almost nothing**](2026-08-29T1800Z-migration-parity-is-red-on-11-and-the-queued-anon-truncate-revoke-closes-almost-nothing.md)
 - [⛔ **CORRECTION — it is NOT a “Top Shot outage”, and five pipelines report `ok: true` straight through it**](2026-08-29T1630Z-CORRECTION-it-is-not-a-topshot-outage-and-five-pipelines-report-ok-through-it.md)
-- [🚨 **`/insights/deals` says “Updated 9 minutes ago” over Top Shot asks last verified 23 HOURS ago** — the MV-freshness fix stopped one layer short](2026-08-29T1605Z-the-deals-board-stamps-mv-refresh-time-over-asks-verified-23-hours-ago.md)
+- [✅ RESOLVED (see file) — 🚨 **`/insights/deals` says “Updated 9 minutes ago” over Top Shot asks last verified 23 HOURS ago** — the MV-freshness fix stopped one layer short](2026-08-29T1605Z-the-deals-board-stamps-mv-refresh-time-over-asks-verified-23-hours-ago.md)
 - [⛔ **10 s is NOT enough, and the query cut did not change that** — the measurement `20260828225925` explicitly asked for, taken](2026-08-29T1545Z-reconcile-10s-deadline-measured-not-enough.md)
 - [🚨 **The platform's largest single addressable IO waste is blocked behind R21's CREDENTIAL ROTATION** — and nobody had drawn the line](2026-08-29T1359Z-the-platforms-largest-IO-waste-is-blocked-behind-R21s-credential-rotation.md)
 - [⭐ `duration_ms` vs `extra.elapsed_ms` is a **fleet-wide contamination detector** nobody was running](2026-08-29T1353Z-duration_ms-vs-elapsed_ms-is-a-fleet-wide-contamination-detector-nobody-was-running.md)
@@ -821,7 +821,7 @@ failure it documents.
 - [`pack_rips` insert rate MEASURED at **~1,200/day**: copying `2000 / 0.01` fires every **32 days**, not weekly — and setting the class in one batch fires **nine vacuums at once**](2026-08-29T0241Z-pack-rips-insert-rate-measured-copying-2000-001-fires-every-32-days-and-the-class-fires-nine-vacuums-at-once.md)
 - [⭐ **My own falsifier fired** — after the build fix, the drift drain still reads **~1.8M `wallet_moments_cache` rows per pass to serve 26 wallets**](2026-08-29T0237Z-my-own-falsifier-fired-the-drift-drain-reads-1.8M-wmc-rows-a-run-to-serve-26-wallets.md)
 - [⛔ **REFUTED** — the `wallet_moments_cache` lock contention is NOT the backfill wave, and **my own retry fix is still unexercised**](2026-08-29T0158Z-the-wmc-lock-contention-is-NOT-the-backfill-wave-and-my-retry-fix-is-still-unexercised.md)
-- [🚨 **`detect_stalled_pipelines()` reported ALL CLEAR through a 7-hour total outage** — it measures whether the cron FIRED, not whether it WORKED](2026-08-29T0130Z-detect-stalled-pipelines-is-blind-to-a-pipeline-that-RUNS-and-FAILS.md)
+- [✅ RESOLVED (see file) — 🚨 **`detect_stalled_pipelines()` reported ALL CLEAR through a 7-hour total outage** — it measures whether the cron FIRED, not whether it WORKED](2026-08-29T0130Z-detect-stalled-pipelines-is-blind-to-a-pipeline-that-RUNS-and-FAILS.md)
 - [The advisor's **289 unused indexes** is unactionable as stated — ranked by the RIGHT cost model it is a shortlist of ~6, and **HOT updates reorder it**](2026-08-29T0015Z-the-289-unused-indexes-ranked-by-the-RIGHT-cost-model-and-HOT-reorders-it.md)
 - [⭐ **NEGATIVE RESULT — the "server-seeded prop has no provenance" class is 33/35 COVERED**, and the one residual is LOW severity](2026-08-29T0000Z-the-server-seeded-prop-class-is-33-of-35-COVERED-and-the-one-residual-is-low-severity.md)
 - [`wallet-username-resolver` rebuilds a **21-day, ~118k-row** candidate universe every 3 h to find **0–11** wallets, and dies at its own **60 s** ceiling on 57% of ticks](2026-08-28T2350Z-wallet-username-resolver-scans-21-days-of-sales-every-3h-to-find-zero-wallets.md)
@@ -833,20 +833,20 @@ failure it documents.
 ## 2026-08-27 — 32 filings
 
 - [✅ SHIPPED — E5: four more `after()` routes made auditable (47 → 42), and the ratchet was counting a **correctly instrumented** route as missing](2026-08-28T0445Z-E5-four-more-heartbeats-and-the-ratchet-was-counting-a-correctly-instrumented-route-as-missing.md)
-- [🚨 Wallet backfill is killed on **41.5%** of dispatches — and the **redundant GHA backstop is 4.3× worse than the primary it protects**](2026-08-28T0420Z-wallet-backfill-is-killed-on-41pct-of-dispatches-and-the-REDUNDANT-BACKSTOP-is-4x-worse-than-the-primary.md)
+- [✅ RESOLVED (see file) — 🚨 Wallet backfill is killed on **41.5%** of dispatches — and the **redundant GHA backstop is 4.3× worse than the primary it protects**](2026-08-28T0420Z-wallet-backfill-is-killed-on-41pct-of-dispatches-and-the-REDUNDANT-BACKSTOP-is-4x-worse-than-the-primary.md)
 - [⛔ RETRACTION — my own kill-rate table **pooled across a fix**, and two of six verdicts were wrong; the instrument now lives in code](2026-08-28T0350Z-RETRACTION-my-own-kill-rate-table-pooled-across-a-fix-and-two-of-six-verdicts-were-wrong.md)
 - [⚠ `candy-editions-ingest` missed its 08-27 22:10Z tick — the **first miss since the 08-22 move to the quiet slot**](2026-08-28T0310Z-candy-editions-missed-its-first-tick-at-the-new-quiet-slot.md)
 - [🚨 `compute-laliga-pack-ev` has written **ZERO rows in its entire life** — three defects — and its failure was **PROTECTING the honesty canon**](2026-08-28T0330Z-compute-laliga-pack-ev-has-written-ZERO-rows-in-its-entire-life-and-its-failure-was-protecting-us.md)
 - [🚨 `candy-editions-ingest` is KILLED on ~45% of nights, and every kill is invisible in **both** rollups — moved out of the peak band](2026-08-28T0305Z-candy-editions-ingest-is-killed-45pct-of-nights-and-every-kill-is-invisible-in-both-rollups.md)
 - [✅ SHIPPED (DB) — the pack-pool wedge is FIXED: a tier of **8** can no longer consume a **3**-wide window](2026-08-28T0255Z-SHIPPED-the-pack-pool-wedge-is-fixed-a-tier-of-8-can-no-longer-consume-a-3-wide-window.md)
 - [⚠ ADDENDUM — the liveness probe **DIES at the busy hours**, so ⛔ do NOT add a slot to measure them; and my own ranking-bias claim is **REFUTED**](2026-08-28T0245Z-ADDENDUM-the-liveness-probe-DIES-at-the-busy-hours-so-do-not-add-a-slot-and-my-ranking-claim-is-refuted.md)
-- [🚨 R50's numbers are measured at the FASTEST hour — the probe samples 4 fixed slots, **42% of them at 00Z**, and latency is **5× worse at 18Z**](2026-08-28T0235Z-R50-is-measured-at-the-fastest-hour-the-probe-samples-4-slots-and-42pct-are-00Z.md)
-- [🚨 `refresh_wmc_fmv_changed` — the CLEAN A/B is in, and the fast path **FAILS its own exit condition on BOTH callers**](2026-08-28T0215Z-rwfc-CLEAN-AB-the-fast-path-fails-its-own-exit-condition-on-both-callers.md)
+- [✅ RESOLVED (see file) — 🚨 R50's numbers are measured at the FASTEST hour — the probe samples 4 fixed slots, **42% of them at 00Z**, and latency is **5× worse at 18Z**](2026-08-28T0235Z-R50-is-measured-at-the-fastest-hour-the-probe-samples-4-slots-and-42pct-are-00Z.md)
+- [✅ RESOLVED (see file) — 🚨 `refresh_wmc_fmv_changed` — the CLEAN A/B is in, and the fast path **FAILS its own exit condition on BOTH callers**](2026-08-28T0215Z-rwfc-CLEAN-AB-the-fast-path-fails-its-own-exit-condition-on-both-callers.md)
 - [✅ D30 — three production-dead components removed, and a **same-named LIVE sibling** is why they survived](2026-08-28T0230Z-D30-three-dead-components-removed-and-a-same-named-live-sibling-is-why-they-survived.md)
 - [✅ E5 — two `after()` routes converted on **measured kill risk**, budget 49 → 47; and `duration_ms` is not execution time](2026-08-28T0205Z-E5-two-after-routes-converted-on-measured-kill-risk-and-duration-ms-is-not-execution-time.md)
 - [✅ #41 CONFIRMED on a **three-point dose–response**, its confound ruled out — and the cadence cut bought **2.7×, not 6×**](2026-08-28T0155Z-41-CONFIRMED-on-a-three-point-dose-response-and-the-cadence-cut-bought-2.7x-not-6x.md)
 - [🚨 RESOLVED — the pack-pool stall is a **WEDGE**, and the mechanism is **8 permanently-empty dists in front of a 3-wide window**](2026-08-28T0145Z-the-pack-pool-stall-is-a-WEDGE-and-the-mechanism-is-8-dists-in-front-of-a-3-wide-window.md)
-- [⚠ jobid 256 — "the cheapest decision on the list" rests on **two wrong premises** and hides a CI-reddening ordering trap](2026-08-28T0130Z-jobid-256-the-cheapest-decision-rests-on-two-wrong-premises-and-hides-an-ordering-trap.md)
+- [✅ RESOLVED (see file) — ⚠ jobid 256 — "the cheapest decision on the list" rests on **two wrong premises** and hides a CI-reddening ordering trap](2026-08-28T0130Z-jobid-256-the-cheapest-decision-rests-on-two-wrong-premises-and-hides-an-ordering-trap.md)
 - [✅ CLOSED — the unbounded-`fetch()` class is down to **1**, and that one is a CHECKED exclusion](2026-08-28T0115Z-the-unbounded-fetch-class-is-CLOSED-at-1-and-the-last-one-is-a-CHECKED-exclusion.md)
 - [✅ ROOT CAUSE FOUND AND FIXED — the shared comment stripper desyncs on a nested template literal, and fails BOTH ways at once](2026-08-28T0056Z-ROOT-CAUSE-FOUND-the-shared-stripper-desyncs-on-nested-template-literals-and-fails-BOTH-ways.md)
 - [✅ SHIPPED — all three `*-dune` routes bounded, unbounded-fetch ratchet **21 → 11**, and the bound is DERIVED not guessed](2026-08-28T0100Z-the-three-dune-routes-are-bounded-by-a-DERIVED-deadline-and-the-ratchet-falls-21-to-11.md)
@@ -858,10 +858,10 @@ failure it documents.
 - [⚠ The SHARED comment stripper leaves a `//` line INTACT in one file — symptom confirmed, root cause NOT found, four hypotheses falsified](2026-08-27T0500Z-the-shared-comment-stripper-leaves-a-comment-line-intact-in-one-file.md)
 
 
-- [🚨 PROVEN BY EXPERIMENT — **48 pg_cron jobs declare a `statement_timeout` that has no effect**](2026-08-27T0450Z-PROVEN-48-cron-jobs-declare-a-statement-timeout-that-does-nothing.md)
+- [✅ RESOLVED (see file) — 🚨 PROVEN BY EXPERIMENT — **48 pg_cron jobs declare a `statement_timeout` that has no effect**](2026-08-27T0450Z-PROVEN-48-cron-jobs-declare-a-statement-timeout-that-does-nothing.md)
 
 
-- [⭐ 22.6% of this instance's cron time is thrown away — and it is **schedule ALIGNMENT**, not a load band, not a slow job](2026-08-27T0430Z-cron-waste-is-SCHEDULE-ALIGNMENT-not-a-load-band-and-one-third-of-the-hours-carry-72pct-of-it.md)
+- [✅ RESOLVED (see file) — ⭐ 22.6% of this instance's cron time is thrown away — and it is **schedule ALIGNMENT**, not a load band, not a slow job](2026-08-27T0430Z-cron-waste-is-SCHEDULE-ALIGNMENT-not-a-load-band-and-one-third-of-the-hours-carry-72pct-of-it.md)
 
 
 - [Claude Code handoff — Cowork cloud session, 2026-08-26 PT](2026-08-27T0420Z-CLAUDE-CODE-HANDOFF.md)
@@ -873,13 +873,13 @@ failure it documents.
 - [🚨 SECOND RETRACTION, same night, same route — I refused to guess a number and then reasoned as if it were zero](2026-08-27T0405Z-SECOND-RETRACTION-refusing-to-guess-a-number-is-not-a-reason-to-assume-it-is-small.md)
 
 
-- [⭐ The Sentry read scope is NOT blocked in a Cowork session — and with it the shipped quota guard checks out at **93.8% coverage**](2026-08-27T0400Z-the-sentry-read-scope-is-NOT-blocked-here-and-the-quota-guard-checks-out-at-93.8pct.md)
+- [✅ RESOLVED (see file) — ⭐ The Sentry read scope is NOT blocked in a Cowork session — and with it the shipped quota guard checks out at **93.8% coverage**](2026-08-27T0400Z-the-sentry-read-scope-is-NOT-blocked-here-and-the-quota-guard-checks-out-at-93.8pct.md)
 
 
-- [🚨 I shipped a guard a concurrent session had explicitly argued against — and the argument was circular, but I did not know it existed](2026-08-27T0340Z-i-shipped-a-guard-a-concurrent-session-had-argued-against-and-the-argument-was-circular.md)
+- [✅ RESOLVED (see file) — 🚨 I shipped a guard a concurrent session had explicitly argued against — and the argument was circular, but I did not know it existed](2026-08-27T0340Z-i-shipped-a-guard-a-concurrent-session-had-argued-against-and-the-argument-was-circular.md)
 
 
-- [🚨 RETRACTION — I fit the constant to the answer on the candy indexer, and a concurrent session had already falsified the premise](2026-08-27T0330Z-RETRACTION-i-fit-the-constant-to-the-answer-on-the-candy-indexer.md)
+- [✅ RESOLVED (see file) — 🚨 RETRACTION — I fit the constant to the answer on the candy indexer, and a concurrent session had already falsified the premise](2026-08-27T0330Z-RETRACTION-i-fit-the-constant-to-the-answer-on-the-candy-indexer.md)
 
 
 - [`fetch()` with no timeout is a CLASS — **115 sites**, and **29 carry the shape whose failure is INVISIBLE**](2026-08-27T0320Z-unbounded-fetch-is-a-class-29-sites-carry-the-shape-whose-failure-is-invisible.md)
@@ -889,13 +889,13 @@ failure it documents.
 
 ## 2026-08-26 — 9 filings
 
-- [🚨 HIGH — CANDY LISTINGS FEED DARK ~38h while the heartbeat fires (+2 lower-priority)](2026-08-26T2120Z-candy-listings-feed-dark-38h-while-heartbeat-fires.md)
+- [✅ RESOLVED (see file) — 🚨 HIGH — CANDY LISTINGS FEED DARK ~38h while the heartbeat fires (+2 lower-priority)](2026-08-26T2120Z-candy-listings-feed-dark-38h-while-heartbeat-fires.md)
 
 - [✅ CLOSED — the `roll_pack_ask_hourly_low` deadlock WATCH did not graduate: **2 deadlocks ever, none in 8 days**](2026-08-26T1745Z-CLOSED-the-roll-pack-ask-deadlock-watch-did-not-graduate.md)
 
-- [Sentry without paying: Vercel already covers the **server** half for free — and the residual gap is client-side](2026-08-26T1730Z-sentry-without-paying-vercel-already-covers-the-server-half.md)
+- [✅ RESOLVED (see file) — Sentry without paying: Vercel already covers the **server** half for free — and the residual gap is client-side](2026-08-26T1730Z-sentry-without-paying-vercel-already-covers-the-server-half.md)
 
-- [The four change-detection-less writers, measured — and the list is really ONE, not four](2026-08-26T1650Z-the-four-unguarded-upserts-measured-and-only-one-is-pinned.md)
+- [✅ RESOLVED (see file) — The four change-detection-less writers, measured — and the list is really ONE, not four](2026-08-26T1650Z-the-four-unguarded-upserts-measured-and-only-one-is-pinned.md)
 
 - [The OG honesty convention is structurally UNAVAILABLE to a supabase-backed card — and one card claims "Live" on a failed read because of it](2026-08-26T1640Z-the-og-honesty-convention-is-structurally-unavailable-to-supabase-backed-cards.md)
 
@@ -903,7 +903,7 @@ failure it documents.
 
 - [Daytime monitor — 2026-08-26 08:19 PT (first tick of day)](2026-08-26T1519Z-daytime-monitor.md)
 
-- [🚨 Sentry is STILL dropping everything — but the 429 is gone, so the probe that "SETTLED" it now returns a clean 200](2026-08-26T1545Z-sentry-still-drops-everything-but-the-429-is-gone-so-the-probe-that-settled-it-now-reads-clean.md)
+- [✅ RESOLVED (see file) — 🚨 Sentry is STILL dropping everything — but the 429 is gone, so the probe that "SETTLED" it now returns a clean 200](2026-08-26T1545Z-sentry-still-drops-everything-but-the-429-is-gone-so-the-probe-that-settled-it-now-reads-clean.md)
 
 - [⭐ The `targets` RPC: #30's hypothesis is now MEASURED and CONFIRMED, three candidate fixes falsified, and the fix is one INCLUDE column](2026-08-26T1500Z-the-targets-rpc-is-50s-of-DISTINCT-ON-and-edition-fmv-current-is-NOT-a-drop-in.md)
 
@@ -915,7 +915,7 @@ failure it documents.
 
 - [⭐ SHIPPED (cadence) — two pack-sales backfills were **71.9 GB/day of disk reads and 4.55 GB/day of WAL** to add ~165 rows a day](2026-08-26T0635Z-SHIPPED-two-pack-sales-backfills-were-72GB-a-day-of-disk-reads-for-165-new-rows.md)
 
-- [🚨 `refresh_wmc_fmv_changed` is **40% of every block this database dirties** — and its lever is a 13 MB table that already exists](2026-08-26T0645Z-refresh-wmc-fmv-changed-is-40pct-of-all-writes-and-the-lever-is-a-13MB-table-that-already-exists.md)
+- [✅ RESOLVED (see file) — 🚨 `refresh_wmc_fmv_changed` is **40% of every block this database dirties** — and its lever is a 13 MB table that already exists](2026-08-26T0645Z-refresh-wmc-fmv-changed-is-40pct-of-all-writes-and-the-lever-is-a-13MB-table-that-already-exists.md)
 
 - [⛔ Git push from a Cowork cloud session — the credential is PRESENT AND VALID; the repo is not in the session's authorized set](2026-08-26T0650Z-git-push-is-a-repo-AUTHORIZATION-problem-the-credential-is-present-and-valid.md)
 
@@ -928,7 +928,7 @@ failure it documents.
 - [⭐ PROMOTED 2026-08-25 — a stale `.git/index.lock` makes `git checkout --` and `git merge` SILENTLY no-op — and `merge` PRINTS `Updating X..Y` while HEAD never moves](2026-08-26T0411Z-git-gotcha-a-stale-index-lock-makes-merge-print-Updating-while-HEAD-never-moves.md)
 
 
-- [🚨 `candy-listings-indexer` is NOT silent — the cron fires, the route runs, and the work is KILLED at 300 s on 73% of ticks; zero completions in 21 h](2026-08-26T0400Z-candy-listings-indexer-is-not-silent-it-is-killed-at-300s-on-73pct-of-ticks.md)
+- [✅ RESOLVED (see file) — 🚨 `candy-listings-indexer` is NOT silent — the cron fires, the route runs, and the work is KILLED at 300 s on 73% of ticks; zero completions in 21 h](2026-08-26T0400Z-candy-listings-indexer-is-not-silent-it-is-killed-at-300s-on-73pct-of-ticks.md)
 
 
 - [⭐ SHIPPED — `weekly-db-maintenance` is DAILY not weekly, and the 24h floor was marking a perfectly healthy WEEKLY job red ~6 days in 7](2026-08-26T0320Z-weekly-db-maintenance-is-daily-and-the-24h-floor-makes-a-healthy-weekly-job-permanently-red.md)
@@ -944,77 +944,77 @@ failure it documents.
 
 - [⛔ SUPERSEDED (root cause) — `compute-golazos-pack-ev` has skipped ~2–3 scheduled ticks (cadence-silent ~17.5 h) while the pipeline is healthy every time it runs](2026-08-25T1809Z-compute-golazos-pack-ev-cadence-silent-17h-pipeline-healthy-when-it-runs.md)
 
-- [🚨 `rpc-ccm-step2` is NOT saturation collateral — it nested-loops 220 whale wallets holding **72% of the Top Shot partition**](2026-08-25T1535Z-ccm-step2-is-not-saturation-collateral-it-nested-loops-72pct-of-wmc.md)
+- [✅ RESOLVED (see file) — 🚨 `rpc-ccm-step2` is NOT saturation collateral — it nested-loops 220 whale wallets holding **72% of the Top Shot partition**](2026-08-25T1535Z-ccm-step2-is-not-saturation-collateral-it-nested-loops-72pct-of-wmc.md)
 
 ## 2026-08-24 — 7 filings
 
 - [🚨 All three Flowty listing caches hold EXACTLY 100 rows, because `offset` does not paginate — at least 5,000 are obtainable in ONE request](2026-08-25T0620Z-every-flowty-listing-cache-holds-exactly-100-rows-because-offset-does-not-paginate.md)
 
-- [`topshot-pack-pool-backfill`'s last error shifted from the ledger's documented 403 to a 200-level "no editions"](2026-08-25T0312Z-pack-pool-backfill-error-shifted-from-403-to-a-200-level-no-editions.md)
+- [✅ RESOLVED (see file) — `topshot-pack-pool-backfill`'s last error shifted from the ledger's documented 403 to a 200-level "no editions"](2026-08-25T0312Z-pack-pool-backfill-error-shifted-from-403-to-a-200-level-no-editions.md)
 
 - [`cross_collection_ts_set_overlap_mat` is ~51h stale and NO standing instrument watches it](2026-08-25T0011Z-cross-collection-overlap-mat-is-51h-stale-and-no-standing-metric-watches-it.md)
 
 - [⭐ SHIPPED — nothing ever checked whether a materialized view is anon-readable, and every new one is born that way](2026-08-24T2345Z-nothing-ever-checked-whether-a-materialized-view-is-anon-readable.md)
 - [There are TWO client `Sentry.init()` calls, and which one wins depends on the BUNDLER — under production's turbopack the richer config is INERT](2026-08-24T1510Z-there-are-two-client-sentry-inits-and-which-one-wins-depends-on-the-bundler.md)
-- [`allday-pack-opens-backfill` `cron_silent` watchlist arm is now a FALSE POSITIVE — the finite walk finished and the arm cannot tell "done" from "scheduler stopped"](2026-08-24T1507Z-allday-pack-opens-cron-silent-arm-is-a-false-positive-now-the-finite-walk-is-done.md)
+- [✅ RESOLVED (see file) — `allday-pack-opens-backfill` `cron_silent` watchlist arm is now a FALSE POSITIVE — the finite walk finished and the arm cannot tell "done" from "scheduler stopped"](2026-08-24T1507Z-allday-pack-opens-cron-silent-arm-is-a-false-positive-now-the-finite-walk-is-done.md)
 - [A COLD ISR regeneration can exceed the 8 s board budget and bake the failure into 15 minutes of cached HTML — and `pack-drops` has no stale snapshot](2026-08-24T1441Z-a-cold-isr-regeneration-can-bake-a-failed-read-into-15-minutes-of-cached-html.md)
 
 ## 2026-08-23 — 23 filings
 
 - [⛔ The FMV haircut's Top Shot leg is **800,545 buffers / 101 s to find 14 rows** — and the obvious `edition_fmv_current` fix **silently loses 71% of them**](2026-08-24T0455Z-the-fmv-haircut-topshot-leg-costs-800k-buffers-and-the-obvious-fix-loses-71pct-of-it.md)
-- [🔴 `topshot-active-listings-ingest` is 100% red for 5+ days, and the documented cause is 22% of it](2026-08-24T0430Z-topshot-active-listings-ingest-is-100pct-red-and-the-documented-cause-is-22pct-of-it.md)
+- [✅ RESOLVED (see file) — 🔴 `topshot-active-listings-ingest` is 100% red for 5+ days, and the documented cause is 22% of it](2026-08-24T0430Z-topshot-active-listings-ingest-is-100pct-red-and-the-documented-cause-is-22pct-of-it.md)
 - [⛔ The largest job on the instance writes NO telemetry — and a second, cheaper caller wears its name in `pipeline_runs`](2026-08-24T0400Z-the-biggest-job-on-the-instance-has-no-telemetry-and-another-caller-wears-its-name.md)
 - [⭐ SHIPPED — the UFC and Golazos promote legs are parked, using the function's own recheck mechanism rather than a new gate](2026-08-24T0345Z-ufc-and-golazos-promote-legs-parked-using-the-functions-own-mechanism.md)
 - [⛔ The public-board watchdog discards ALL completed probes when any single board times out — and a "succeeded" tick covered 6 of 45](2026-08-24T0225Z-the-board-watchdog-loses-every-probe-it-completed-when-any-one-times-out.md)
 - [The read path ATTRIBUTED — 15 RPCs are 93 h of DB time in 11 d, and 0.9% of the calls are 14.6% of it; plus `apply-fmv-haircut` is NOT an FMV-staleness incident and `sync-nba-projections` is off-season](2026-08-23T2235Z-the-read-path-attributed-and-two-severity-corrections.md)
 - [⭐ SHIPPED — one leading-wildcard `LIKE` was seq-scanning 88,086 rows 4,684 times per refresh, and it cost 13,000 worker-seconds a day](2026-08-23T2210Z-one-leading-wildcard-LIKE-was-costing-13000-worker-seconds-a-day.md)
-- [🚨 ~1,000 editions are labelled LOW confidence while their own row records them as the MOST-traded on the platform — in every collection the LOW cohort trades ~2× the MEDIUM cohort](2026-08-24T0225Z-a-thousand-editions-are-labelled-LOW-while-they-are-the-most-traded-on-the-platform.md)
+- [✅ RESOLVED (see file) — 🚨 ~1,000 editions are labelled LOW confidence while their own row records them as the MOST-traded on the platform — in every collection the LOW cohort trades ~2× the MEDIUM cohort](2026-08-24T0225Z-a-thousand-editions-are-labelled-LOW-while-they-are-the-most-traded-on-the-platform.md)
 - [⭐ PRIORITY 1 CAPTURED, first time since 2026-07-26: signed-in WAU is 0, and the accuracy gate stands at 30.1% HIGH/MEDIUM — with three denominator caveats](2026-08-23T2205Z-priority-1-captured-wau-is-zero-and-the-accuracy-gate-is-30-percent.md)
 - [⭐ The series-rollup fix WAS load-tested — its best run happened in the day’s worst hour, and I spent all evening saying it was unverified](2026-08-23T2055Z-the-series-rollup-fix-was-already-load-tested-i-just-never-read-the-neighbours.md)
 - [Daytime monitor — the saturation spell DEEPENED since 18:10Z and `apply-fmv-haircut` missed a full daily cycle](2026-08-23T2110Z-daytime-monitor-spell-deepened-and-apply-fmv-haircut-missed-a-full-daily-cycle.md)
-- [SIXTEEN more migrations applied today still have no committed file — a SECOND batch, after this morning's recovery](2026-08-23T2030Z-sixteen-more-migrations-applied-today-still-have-no-committed-file.md)
+- [✅ RESOLVED (see file) — SIXTEEN more migrations applied today still have no committed file — a SECOND batch, after this morning's recovery](2026-08-23T2030Z-sixteen-more-migrations-applied-today-still-have-no-committed-file.md)
 - [Postgres 17 makes a partial index UNREACHABLE when its predicate says `col IS NOT NULL` and the column is declared NOT NULL — including the 98 MB index `fmv-recalc` needs](2026-08-23T2130Z-postgres-17-makes-partial-indexes-with-is-not-null-predicates-unreachable.md)
 - [`fmv-recalc` is NOT wedged mid-catalogue — page 0 can no longer COMPLETE, and the trust board has been breaching for 20 h unread](2026-08-23T2000Z-fmv-recalc-is-not-wedged-mid-catalogue-page-0-can-no-longer-complete.md)
 - [Sentry went dark at a precise minute, and the burst before it is the defect fixed today](2026-08-23T1930Z-sentry-went-dark-at-a-precise-minute-and-the-burst-before-it-is-the-defect-fixed-today.md)
 - [`promote_unmapped_sales` burns 1,598 s/week on two collections that promote ZERO rows — visible only now that duration_ms works](2026-08-23T1930Z-promote-unmapped-sales-burns-1598s-a-week-on-two-collections-that-promote-nothing.md)
 - [The index built for fmv-recalc has never been used in 72 days, and is bigger than the one that beats it](2026-08-23T1910Z-the-index-built-for-fmv-recalc-has-never-been-used-and-is-bigger-than-the-one-that-beats-it.md)
-- [⭐ `pipeline_runs.duration_ms` was structurally 0 for TEN pipelines — fixing one word exposed a 37.8s job and a 78.4s job that had always reported 0](2026-08-23T1910Z-pipeline-runs-duration-ms-was-structurally-zero-for-ten-pipelines.md)
+- [✅ RESOLVED (see file) — ⭐ `pipeline_runs.duration_ms` was structurally 0 for TEN pipelines — fixing one word exposed a 37.8s job and a 78.4s job that had always reported 0](2026-08-23T1910Z-pipeline-runs-duration-ms-was-structurally-zero-for-ten-pipelines.md)
 - [`get_team_detail` is the same defect family, but the expensive half is 30d SALES not FMV — and it needs a rollup, not a rewrite (measured, NOT shipped)](2026-08-23T1850Z-team-detail-is-the-same-defect-family-and-the-sales-half-needs-a-rollup-not-a-rewrite.md)
 - [Daytime monitor — saturation spell ACTIVE at ~18:10Z; everything measured in that window is a SYMPTOM, re-measure quiet](2026-08-23T1812Z-daytime-monitor-saturation-spell-symptoms.md)
 - [R6 re-measured in-band: 1 of 5 not 4 of 5, and the expensive lateral runs TWICE per request](2026-08-23T1805Z-r6-re-measured-in-band-one-of-five-not-four-and-the-lateral-runs-twice.md)
 - [The allday-pack-opens-backfill mechanism is REFUTED and the proposed fix would lose data](2026-08-23T1609Z-the-pack-opens-backfill-mechanism-is-refuted-and-the-proposed-fix-would-lose-data.md)
-- [R46 is a working-set problem not an IOPS one and the first lever may be free](2026-08-23T1610Z-R46-is-a-working-set-problem-not-an-IOPS-one-and-the-first-lever-may-be-free.md)
+- [✅ RESOLVED (see file) — R46 is a working-set problem not an IOPS one and the first lever may be free](2026-08-23T1610Z-R46-is-a-working-set-problem-not-an-IOPS-one-and-the-first-lever-may-be-free.md)
 ## 2026-08-22 — 35 filings
 
 - [The pack simulator's flip animation keeps calling `setState` after unmount — an intermittent unhandled rejection that fails `npm test` while every test passes](2026-08-23T0555Z-the-pack-simulator-flip-loop-keeps-setting-state-after-unmount.md)
 - [R21 re-derived: 67 / 38 / 29 reproduces exactly — but its named example LEFT the set, and nobody had enumerated it](2026-08-23T0555Z-r21-re-derived-the-count-held-and-the-set-did-not.md)
-- [`check_public_security_invariants()` is RED for the first time since it was written — on a table whose grants are correct](2026-08-23T0510Z-the-rls-invariant-check-is-red-on-a-table-that-is-correctly-locked.md)
+- [✅ RESOLVED (see file) — `check_public_security_invariants()` is RED for the first time since it was written — on a table whose grants are correct](2026-08-23T0510Z-the-rls-invariant-check-is-red-on-a-table-that-is-correctly-locked.md)
 - [HIGH-PRIORITY — `reconcile_all_saved_wallet_stats` broken by today's R14 `ALTER PROCEDURE … SET search_path` (a SET-clause procedure cannot COMMIT)](2026-08-23T0311Z-reconcile-saved-wallet-stats-broken-by-set-clause-on-committing-procedure.md)
 - [`public_board_slow_count` / `public_board_empty_count` write their "could not measure" sentinel at 21 of their last 36 slots — the standing breach is partly an unmeasured arm, not 45 unhealthy boards](2026-08-23T0255Z-the-board-liveness-arms-read-their-999-cannot-measure-sentinel-at-21-of-36-slots.md)
 - [🚨 Sentry has ingested NOTHING since 2026-08-18 13:21:59Z — and Vercel logged the *identical* error string 447 times in the last 24 hours](2026-08-23T0250Z-sentry-has-received-nothing-since-08-18-while-production-throws-the-same-error-hundreds-of-times-a-day.md)
-- [The `.range()` guard states the uniqueness rule in its own header and asserts something weaker — a repo-wide measurement of what it cannot see](2026-08-23T0236Z-the-paginated-range-guard-states-the-uniqueness-rule-in-a-comment-and-cannot-check-it.md)
-- [`/sitemap/3.xml` truncates on a statement timeout and returns the partial set as if it were complete — and it pages on a key where 72% of rows are ties](2026-08-23T0228Z-the-sitemap-truncates-on-a-statement-timeout-and-pages-on-a-key-that-is-72pct-ties.md)
+- [✅ RESOLVED (see file) — The `.range()` guard states the uniqueness rule in its own header and asserts something weaker — a repo-wide measurement of what it cannot see](2026-08-23T0236Z-the-paginated-range-guard-states-the-uniqueness-rule-in-a-comment-and-cannot-check-it.md)
+- [✅ RESOLVED (see file) — `/sitemap/3.xml` truncates on a statement timeout and returns the partial set as if it were complete — and it pages on a key where 72% of rows are ties](2026-08-23T0228Z-the-sitemap-truncates-on-a-statement-timeout-and-pages-on-a-key-that-is-72pct-ties.md)
 - [Pinnacle bulk ONE-WAY transfers are a real, untracked ownership change](2026-08-22T2030Z-pinnacle-bulk-one-way-transfers-are-untracked.md)
 
 - [RESOLVED, SHIPPED, and carrying three of my own corrections: Golazos Series 2/3 never existed on chain (nextSeriesID=2) and the rows are deleted; the series route was 500ing on every collection because a rollup that ALREADY EXISTED had no reader — now 26/26 URLs return 200](2026-08-23T0210Z-golazos-series-2-and-3-never-existed-and-the-whole-series-route-is-dead.md)
 
-- [/api/ready has been 500ing for eight days, and it settles a disagreement](2026-08-23T0025Z-api-ready-has-been-500ing-for-eight-days-and-it-settles-a-disagreement.md)
+- [✅ RESOLVED (see file) — /api/ready has been 500ing for eight days, and it settles a disagreement](2026-08-23T0025Z-api-ready-has-been-500ing-for-eight-days-and-it-settles-a-disagreement.md)
 
 - [pg_cron reports 141/144 successes while allday-pack-opens-backfill has written nothing for 12.6h](2026-08-23T0200Z-allday-pack-opens-backfill-silent-while-pg-cron-reports-141-successes.md)
 
 - [`collection_series` claims LaLiga Golazos has Series 2 and Series 3 — no instrument we own can see a single moment from either, and the series filter offers both](2026-08-23T0020Z-golazos-collection-series-claims-two-seasons-that-no-instrument-can-see.md)
 - [The production bundle rendered a user-facing sentence that the committed source does not contain — a `+`-joined template literal lost the tail of its first chunk](2026-08-22T2135Z-production-bundle-dropped-a-string-segment-the-source-contained.md)
-- [20 guards share a copy-pasted `stripComments` that hides 109,123 characters of real source — a `//` comment containing `/*` swallows every line until the next `*/`](2026-08-22T2105Z-stripcomments-hides-109k-chars-of-real-source-from-20-guards.md)
-- [The cross-collection board hardcodes "143 wallets" in its SEO description and in the text users share — the true count is 221](2026-08-22T2050Z-cross-collection-board-hardcodes-143-wallets-in-seo-and-share-text.md)
-- [The saturation is structural, not a spell — a measured waste ledger](2026-08-22T1956Z-the-saturation-is-structural-a-waste-ledger-from-pg-stat-statements.md)
-- [The unbounded-server-read class bit a FOURTH time — and 23 more instances sit outside the guard written to stop it](2026-08-22T1929Z-23-unbounded-server-reads-live-outside-the-guard-that-exists-for-them.md)
+- [✅ RESOLVED (see file) — 20 guards share a copy-pasted `stripComments` that hides 109,123 characters of real source — a `//` comment containing `/*` swallows every line until the next `*/`](2026-08-22T2105Z-stripcomments-hides-109k-chars-of-real-source-from-20-guards.md)
+- [✅ RESOLVED (see file) — The cross-collection board hardcodes "143 wallets" in its SEO description and in the text users share — the true count is 221](2026-08-22T2050Z-cross-collection-board-hardcodes-143-wallets-in-seo-and-share-text.md)
+- [✅ RESOLVED (see file) — The saturation is structural, not a spell — a measured waste ledger](2026-08-22T1956Z-the-saturation-is-structural-a-waste-ledger-from-pg-stat-statements.md)
+- [✅ RESOLVED (see file) — The unbounded-server-read class bit a FOURTH time — and 23 more instances sit outside the guard written to stop it](2026-08-22T1929Z-23-unbounded-server-reads-live-outside-the-guard-that-exists-for-them.md)
 - [Five public pages exceeded 30s to `domcontentloaded` in the 13:15Z e2e run — and the same pages were clean at 07:16Z and 18:58Z](2026-08-22T1905Z-five-public-pages-exceeded-30s-to-domcontentloaded-inside-the-degraded-band.md)
-- [The zero-denominator percentage family: two gate meters fixed, three write-sites filed rather than changed](2026-08-22T1850Z-zero-denominator-percentages-two-gate-meters-fixed-three-write-sites-filed.md)
+- [✅ RESOLVED (see file) — The zero-denominator percentage family: two gate meters fixed, three write-sites filed rather than changed](2026-08-22T1850Z-zero-denominator-percentages-two-gate-meters-fixed-three-write-sites-filed.md)
 - [86 distinct mobile controls are under the 44px tap-target floor — a DESIGN decision, not a bug list](2026-08-22T1836Z-86-mobile-tap-targets-under-44px-and-the-instrument-that-found-them.md)
-- [The roadmap's #1 metric is unreadable ~20 hours a day, and the cause is structural — but my candidate fix did NOT validate](2026-08-22T1745Z-the-headline-accuracy-metric-is-unreadable-20h-a-day-and-the-cause-is-structural.md)
+- [✅ RESOLVED (see file) — The roadmap's #1 metric is unreadable ~20 hours a day, and the cause is structural — but my candidate fix did NOT validate](2026-08-22T1745Z-the-headline-accuracy-metric-is-unreadable-20h-a-day-and-the-cause-is-structural.md)
 - [🚨 P0 — the 2026-08-03 credential purge was DEFEATED: the purged blob is still reachable on a stale branch of the PUBLIC repo](2026-08-22T1620Z-P0-the-08-03-credential-purge-was-defeated-by-a-stale-public-branch.md)
 - [The pg_cron `job startup timeout` class finally has a named cause — and a near-miss that would have frozen a stale MV permanently](2026-08-22T1600Z-the-startup-timeout-class-has-a-named-cause-and-a-near-miss-that-would-have-frozen-an-mv.md)
-- [`candy-editions-ingest` — the 08-04 timeout fix SHIPPED and it is silent again for the same reason at a higher ceiling](2026-08-22T1600Z-candy-editions-is-band-killed-not-timeout-fixed.md)
+- [✅ RESOLVED (see file) — `candy-editions-ingest` — the 08-04 timeout fix SHIPPED and it is silent again for the same reason at a higher ceiling](2026-08-22T1600Z-candy-editions-is-band-killed-not-timeout-fixed.md)
 - [`pinnacle-sync` was a FALSE stall — the arm watched a self-report while the outcome had no arm at all. Plus: the hydrator's schedule is declared nowhere in the repo](2026-08-22T1545Z-pinnacle-sync-was-a-false-stall-and-the-hydrator-schedule-is-in-no-repo-file.md)
 - [Daytime monitor — 2026-08-22T1509Z (~08:06 PT, first-tick-of-day)](2026-08-22T1509Z-daytime-monitor.md)
 - [One of the four never-run walkers is a DUPLICATE of a live pipeline, not a gap — and that halves the decision](2026-08-22T1500Z-one-of-the-four-never-run-walkers-duplicates-a-live-pipeline.md)
@@ -1028,22 +1028,22 @@ failure it documents.
 
 ## 2026-08-21 — 16 filings
 
-- [ESCALATION — the cross-collection mats have failed EVERY daily run since 08-18, the board is 4d19h stale, and the 08-18 filing's own escalation trigger fired three days ago](2026-08-21T2340Z-ESCALATION-the-cross-collection-mats-have-failed-every-day-since-08-18.md)
-- [The `deals` board is a VICTIM of a global 20h/day slowdown, not its cause — and the same window costs FMV recalc ~19 hours a day](2026-08-21T2315Z-the-deals-board-is-a-victim-and-fmv-recalc-loses-19-hours-a-day.md)
+- [✅ RESOLVED (see file) — ESCALATION — the cross-collection mats have failed EVERY daily run since 08-18, the board is 4d19h stale, and the 08-18 filing's own escalation trigger fired three days ago](2026-08-21T2340Z-ESCALATION-the-cross-collection-mats-have-failed-every-day-since-08-18.md)
+- [✅ RESOLVED (see file) — The `deals` board is a VICTIM of a global 20h/day slowdown, not its cause — and the same window costs FMV recalc ~19 hours a day](2026-08-21T2315Z-the-deals-board-is-a-victim-and-fmv-recalc-loses-19-hours-a-day.md)
 - [The flagship `deals` board fails ~80% of refreshes, is up to 15.1h stale, and the failure is ~20h/day — not the 05–08:30Z saturation window](2026-08-21T2245Z-the-deals-board-fails-80pct-of-refreshes-and-is-20h-a-day-not-a-saturation-window.md)
 - [Daytime monitor — 2026-08-21T21:05Z (14:05 PT)](2026-08-21T2105Z-daytime-monitor.md)
-- [259 reads in `app/api/**` never destructure `error` — and two existing honesty guards exclude that tree on a premise that is false](2026-08-21T1945Z-259-route-reads-never-look-at-their-error-and-two-guards-exclude-app-api-on-a-false-premise.md)
+- [✅ RESOLVED (see file) — 259 reads in `app/api/**` never destructure `error` — and two existing honesty guards exclude that tree on a premise that is false](2026-08-21T1945Z-259-route-reads-never-look-at-their-error-and-two-guards-exclude-app-api-on-a-false-premise.md)
 - [`allday-pack-opens-backfill` throughput collapsed ~1,000× on 2026-08-11 — ETA to floor is now ~12 years](2026-08-21T1735Z-allday-pack-opens-backfill-throughput-collapsed-1000x.md)
 - [Vercel's runtime-error ROUTE attribution is smeared — the homepage is not failing on a Panini board](2026-08-21T1730Z-vercel-runtime-error-route-attribution-is-smeared.md)
 - [Four of the nineteen hardened event-range walkers have never run](2026-08-21T1701Z-four-of-the-nineteen-hardened-walkers-have-never-run.md)
 - [Daytime monitor — 2026-08-21T15:05Z (≈08:05 PT, first tick of day)](2026-08-21T1505Z-daytime-monitor.md)
 - [An upstream HTTP error defeats the cursor hold in 7 of 8 block-scan indexers](2026-08-21T1420Z-an-http-error-defeats-the-cursor-hold-in-7-of-8-indexers.md)
-- [Two wrangler configs deployed to ONE Cloudflare worker, and the fossil would have silently downgraded the live one](2026-08-21T0510Z-two-wrangler-configs-deployed-to-one-worker-and-the-fossil-would-have-downgraded-it.md)
+- [✅ RESOLVED (see file) — Two wrangler configs deployed to ONE Cloudflare worker, and the fossil would have silently downgraded the live one](2026-08-21T0510Z-two-wrangler-configs-deployed-to-one-worker-and-the-fossil-would-have-downgraded-it.md)
 - [Two findings from the coverage pass's tail — 2026-08-20 (PT)](2026-08-21T0400Z-two-findings-from-the-coverage-pass-tail.md)
 - [Daytime monitor — 2026-08-21T03:09Z (≈20:09 PT, 08-20 evening)](2026-08-21T0309Z-daytime-monitor.md)
 - [Area (7)'s render-layer gap is already closed — 30 of 31 server pages discriminate, and a source guard would red on correct code](2026-08-21T0245Z-area-7s-render-layer-gap-is-already-closed-and-a-source-guard-would-red-on-correct-code.md)
-- [The five-source caller rule is blind to `pg_trigger` — 33 live functions read as dead, and area (5)'s headline item is a false positive](2026-08-21T0140Z-the-caller-rule-is-blind-to-triggers-and-item-5s-headline-is-a-false-positive.md)
-- [Three anon-public tabs declare a canonical pointing at a URL that 302s Googlebot to /login](2026-08-21T0030Z-three-anon-public-tabs-canonicalise-to-a-login-wall.md)
+- [✅ RESOLVED (see file) — The five-source caller rule is blind to `pg_trigger` — 33 live functions read as dead, and area (5)'s headline item is a false positive](2026-08-21T0140Z-the-caller-rule-is-blind-to-triggers-and-item-5s-headline-is-a-false-positive.md)
+- [✅ RESOLVED (see file) — Three anon-public tabs declare a canonical pointing at a URL that 302s Googlebot to /login](2026-08-21T0030Z-three-anon-public-tabs-canonicalise-to-a-login-wall.md)
 
 ## 2026-08-20 — 4 filings
 
@@ -1063,24 +1063,24 @@ failure it documents.
 - [Daytime monitor — 2026-08-18T21:10Z (in an active saturation spell)](2026-08-18T2110Z-daytime-monitor.md)
 - [UFC dormancy: every DB-side instrument agrees, one apparent counter-signal is REFUTED, and the decisive test is still operator-only](2026-08-18T2100Z-ufc-dormancy-is-consistent-but-the-decisive-test-is-still-operator-only.md)
 - [⛔ RETRACTION — Top Shot is NOT losing ground. I read a burst as a trend, from two points.](2026-08-18T2100Z-RETRACTION-top-shot-is-not-losing-ground-i-read-a-burst-as-a-trend.md)
-- [The rotation works — and Top Shot is still losing ground. The one unverified inference is refuted.](2026-08-18T1930Z-the-rotation-works-and-top-shot-is-still-losing-ground.md)
+- [✅ RESOLVED (see file) — The rotation works — and Top Shot is still losing ground. The one unverified inference is refuted.](2026-08-18T1930Z-the-rotation-works-and-top-shot-is-still-losing-ground.md)
 - [The wmc backfill converts again (0 → 1,000 a tick), and the cross-collection mat timeout was saturation, not growth](2026-08-18T1835Z-the-wmc-backfill-starvation-is-fixed-by-scoping-and-the-ccm-timeout-was-saturation.md)
 - [52% of `net._http_response` is one HEALTHY pipeline abandoning its own replies at the 5000 ms default](2026-08-18T1835Z-half-of-net-http-response-is-one-healthy-pipeline-at-the-5000ms-default.md)
-- [Six of the eight "de-hardcoded" gate functions never had that code deployed — their secrets are inert](2026-08-18T1830Z-six-de-hardcoded-gate-fns-never-had-that-code-deployed-BLOCKER.md)
+- [✅ RESOLVED (see file) — Six of the eight "de-hardcoded" gate functions never had that code deployed — their secrets are inert](2026-08-18T1830Z-six-de-hardcoded-gate-fns-never-had-that-code-deployed-BLOCKER.md)
 - [Candidate — `rpc-roll-pack-ask-hourly-low` shows a `deadlock detected` signature (SYMPTOM, observed in a spell)](2026-08-18T1808Z-roll-pack-ask-hourly-low-deadlock-signature-during-a-saturation-spell-SYMPTOM.md)
-- [`idx_wmc_fmv_conf_null` is BUILT — and the route that built it overturns a recorded "impossible". The backfill is still converting ~0 rows, for a different reason.](2026-08-18T1725Z-wmc-fmv-conf-index-SHIPPED-via-pg_cron-and-the-backfill-is-starved-by-a-pinnacle-head-block.md)
+- [✅ RESOLVED (see file) — `idx_wmc_fmv_conf_null` is BUILT — and the route that built it overturns a recorded "impossible". The backfill is still converting ~0 rows, for a different reason.](2026-08-18T1725Z-wmc-fmv-conf-index-SHIPPED-via-pg_cron-and-the-backfill-is-starved-by-a-pinnacle-head-block.md)
 - [The four-source caller rule is blind to Cowork artifacts — 8 live objects read as dead](2026-08-18T1620Z-the-four-source-caller-rule-is-blind-to-cowork-artifacts.md)
 - [`idx_wmc_fmv_conf_null` — finding VERIFIED, fix READY, build BLOCKED on an idle window (and it left an INVALID index you must drop first)](2026-08-18T1545Z-wmc-fmv-confidence-index-verified-and-ready-but-BLOCKED-on-an-idle-window.md)
 - [`get_fmv_coverage()` plans the SAME correlated `EXISTS` twice — and it took the whole data-integrity monitor down](2026-08-18T1510Z-get-fmv-coverage-plans-the-same-exists-twice.md)
 - [Daytime monitor — 2026-08-18 ~08:06 PT (15:06Z) · FIRST-TICK-OF-DAY](2026-08-18T1506Z.md)
 - [pack-EV / `fmv_current`: the LATERAL fix is verified equivalent — and the fixture-preserving alternative is refuted](2026-08-18T1410Z-pack-ev-lateral-verified-and-the-array-pushdown-does-not-transfer.md)
 - [`compute-golazos-pack-ev` is SETTLED: not cron, not retention, NOT saturation — and the freshness arm reads green through it](2026-08-18T1406Z-golazos-pack-ev-is-not-saturation-and-the-freshness-arm-cannot-see-it.md)
-- [`drain-fmv-cold-tail`: the caller is healthy — the `after()` work is killed at `maxDuration`, and has been since June](2026-08-18T1400Z-drain-fmv-cold-tail-is-killed-by-maxduration-not-its-caller.md)
+- [✅ RESOLVED (see file) — `drain-fmv-cold-tail`: the caller is healthy — the `after()` work is killed at `maxDuration`, and has been since June](2026-08-18T1400Z-drain-fmv-cold-tail-is-killed-by-maxduration-not-its-caller.md)
 - [`drain-fmv-cold-tail` has STOPPED — and the other "genuine miss" was a false positive](2026-08-18T0515Z-drain-fmv-cold-tail-has-stopped-and-resolve-topshot-stubs-was-a-false-positive.md)
 - [Blast radius of the watchlist derivation: 67 added → 4 breaching, 0 chronic — but only under a rule the rows do not use](2026-08-18T0455Z-watchlist-derivation-blast-radius-measured.md)
-- [Watchlist coverage was measured against rows the monitor ignores — the blind spot is 67, not 62](2026-08-18T0450Z-watchlist-coverage-was-measured-against-rows-the-monitor-ignores.md)
+- [✅ RESOLVED (see file) — Watchlist coverage was measured against rows the monitor ignores — the blind spot is 67, not 62](2026-08-18T0450Z-watchlist-coverage-was-measured-against-rows-the-monitor-ignores.md)
 - [Candidate — the durable fix for jobid 218: make the `LIMIT` bind. Plans + cardinalities MEASURED; the timing A/B is NOT](2026-08-18T0425Z-the-durable-fix-for-jobid-218-make-the-limit-bind-plans-measured-timing-not.md)
-- [Candidate — systemic hourly heavy-cron pileup in the :13–:34 band is manufacturing IO-saturation spells](2026-08-18T0330Z-heavy-cron-collision-pinnacle-backfill-io.md)
+- [✅ RESOLVED (see file) — Candidate — systemic hourly heavy-cron pileup in the :13–:34 band is manufacturing IO-saturation spells](2026-08-18T0330Z-heavy-cron-collision-pinnacle-backfill-io.md)
 - [Test-coverage analysis — where the remaining risk actually is (2026-08-18 02:30Z / 2026-08-17 19:30 PT)](2026-08-18T0230Z-test-coverage-analysis.md)
 - [Answering the open question on #8: restoring ESPN alone will NOT refill `nba_players` — the roster fetch is SLATE-GATED, and the season is over](2026-08-18T0120Z-restoring-espn-alone-will-not-refill-nba_players-the-roster-fetch-is-slate-gated.md)
 - [The Pinnacle null-edition pool IS the catalog-coverage gap — and parking those rows would hide a hole that is still widening](2026-08-18T0112Z-pinnacle-null-edition-pool-is-the-catalog-gap-and-parking-it-would-hide-a-widening-hole.md)
@@ -1092,10 +1092,10 @@ failure it documents.
 
 ## 2026-08-17 — 21 filings
 
-- [The 2026-08-15 conflated-subedition reorder FIXED the drain — and its `ok` flag makes the recovery invisible](2026-08-17T2345Z-the-conflated-subedition-drain-fix-WORKED-and-its-ok-flag-hides-it.md)
+- [✅ RESOLVED (see file) — The 2026-08-15 conflated-subedition reorder FIXED the drain — and its `ok` flag makes the recovery invisible](2026-08-17T2345Z-the-conflated-subedition-drain-fix-WORKED-and-its-ok-flag-hides-it.md)
 - [Watchlist coverage audit: 62 of 149 active pipelines are unwatched, 5 of them have zero successes — and a curated list is why](2026-08-17T2320Z-watchlist-coverage-audit-62-of-149-pipelines-are-unwatched.md)
 - [`panini_sale_field_mapping_shortfall` is mathematically incapable of firing while `panini_sale_price_capture_dry_days` is breached — and its own comment says it "Reads 0" when it reads −19](2026-08-17T2245Z-the-panini-mapping-shortfall-arm-cannot-fire-while-its-sibling-is-breached.md)
-- [UFC Strike has recorded ZERO sales for 96 days, and `ufc-sales-indexer` reports 112/113 ok while writing 0 rows](2026-08-17T2210Z-ufc-strike-has-had-zero-sales-for-96-days-and-the-indexer-reports-ok.md)
+- [✅ RESOLVED (see file) — UFC Strike has recorded ZERO sales for 96 days, and `ufc-sales-indexer` reports 112/113 ok while writing 0 rows](2026-08-17T2210Z-ufc-strike-has-had-zero-sales-for-96-days-and-the-indexer-reports-ok.md)
 - [Daytime monitor — 2026-08-17T21:06Z (14:06 PT, afternoon tick)](2026-08-17T2106Z-daytime-monitor.md)
 - [The sports-proxy 403 is NOT a secret problem — it is three upstreams 403'ing across TWO independent egress networks](2026-08-17T1845Z-the-sports-proxy-403-is-not-a-secret-it-is-three-upstreams-across-two-egress-networks.md)
 - [Daytime monitor — 2026-08-17T18:06Z (11:06 PT, later tick)](2026-08-17T1806Z-daytime-monitor.md)
@@ -1103,21 +1103,21 @@ failure it documents.
 - [`topshot-wmc-fossil-drain` times out proving emptiness — and it is on no watchlist, so neither arm sees it](2026-08-17T1656Z-the-fossil-drain-times-out-proving-emptiness-and-nothing-watches-it.md)
 - [Daytime monitor — 2026-08-17T15:18Z (08:18 PT, first tick of day)](2026-08-17T1518Z-daytime-monitor.md)
 - [The saturation self-throttle fails OPEN on a returned error — 9 routes, and it fails open exactly when it is needed](2026-08-17T1211Z-the-saturation-self-throttle-fails-OPEN-on-a-returned-error-in-9-routes.md)
-- [`fmv-recalc` re-breached ~4 h after being marked CLOSED, and current saturation does not explain it](2026-08-17T0450Z-fmv-sweep-re-breached-4h-after-being-marked-CLOSED-and-saturation-does-not-explain-it.md)
-- [`wallet-username-resolver` dies in its CANDIDATE SELECTION — and chasing why exposed an untested half of this repo's `statement_timeout` rule](2026-08-17T0440Z-wallet-username-resolver-dies-in-its-candidate-selection-and-the-proconfig-rule-has-an-untested-half.md)
+- [✅ RESOLVED (see file) — `fmv-recalc` re-breached ~4 h after being marked CLOSED, and current saturation does not explain it](2026-08-17T0450Z-fmv-sweep-re-breached-4h-after-being-marked-CLOSED-and-saturation-does-not-explain-it.md)
+- [✅ RESOLVED (see file) — `wallet-username-resolver` dies in its CANDIDATE SELECTION — and chasing why exposed an untested half of this repo's `statement_timeout` rule](2026-08-17T0440Z-wallet-username-resolver-dies-in-its-candidate-selection-and-the-proconfig-rule-has-an-untested-half.md)
 - [The pg_cron startup timeout is NOT a worker-slot cap — it is the saturation, and the obvious config fix does nothing](2026-08-17T0410Z-the-pgcron-startup-timeout-is-not-a-worker-slot-cap-it-is-the-saturation.md)
-- [Pipeline restoration sweep — 2 restored, 3 blocked on access I don't have, and the monitoring gap that let all of it run for days](2026-08-17T0320Z-pipeline-restoration-sweep-what-is-fixed-what-is-blocked-and-the-monitoring-gap.md)
+- [✅ RESOLVED (see file) — Pipeline restoration sweep — 2 restored, 3 blocked on access I don't have, and the monitoring gap that let all of it run for days](2026-08-17T0320Z-pipeline-restoration-sweep-what-is-fixed-what-is-blocked-and-the-monitoring-gap.md)
 - [Daytime monitor — 2026-08-17 03:10Z (20:10 PT Aug 16)](2026-08-17T0310Z-daytime-monitor.md)
 - [⛔ REFUTED TWICE, ROOT CAUSE FOUND: pack-EV is slow because `fmv_current` never pushes down — not because the 12 h target is unaffordable](2026-08-17T0225Z-backfill-historical-pack-ev-chases-a-12h-target-it-can-never-hit.md)
 - [`match-topshot-players` — failing every daily run since 08-14, and its declared 300 s budget is INERT](2026-08-17T0200Z-match-topshot-players-has-failed-every-run-since-08-14-and-its-300s-budget-is-inert.md)
 - [`allday-unmapped-resolver-tail` — NOT broken; it is grinding an exhausted backlog at ~52 min / 3 days for 5 rows](2026-08-17T0130Z-the-allday-tail-resolver-is-not-broken-it-is-grinding-an-exhausted-backlog.md)
-- [`candy-editions-ingest` — the runtime is unbounded on fixed work, and the maxDuration lever is exhausted](2026-08-17T0030Z-candy-editions-runtime-is-unbounded-and-the-clock-lever-is-exhausted.md)
+- [✅ RESOLVED (see file) — `candy-editions-ingest` — the runtime is unbounded on fixed work, and the maxDuration lever is exhausted](2026-08-17T0030Z-candy-editions-runtime-is-unbounded-and-the-clock-lever-is-exhausted.md)
 - [⛔ The concierge is TWO faults stacked. Topping up fixes the newer one and leaves a ~94% failure rate in place.](2026-08-17T0015Z-concierge-is-TWO-faults-topping-up-leaves-a-94pct-failure-rate.md)
 
 ## 2026-08-16 — 33 filings
 
 - [`panini_sale_price_capture_dry_days` is CRYING WOLF — it watches a field abandoned on 2026-08-08 while the live replacement works](2026-08-16T2355Z-panini-sale-price-is-wallet-scoped-not-a-lighter-payload.md)
-- [`unmapped-sales-nfl_all_day` — the resolver is stuck in December, and the approved lever is NOT lossless](2026-08-16T2145Z-unmapped-resolver-is-stuck-in-december.md)
+- [✅ RESOLVED (see file) — `unmapped-sales-nfl_all_day` — the resolver is stuck in December, and the approved lever is NOT lossless](2026-08-16T2145Z-unmapped-resolver-is-stuck-in-december.md)
 - [Daytime monitor — 2026-08-16T21:06Z (14:06 PT)](2026-08-16T2106Z-daytime-monitor.md)
 - [✅ RESOLVED — the denominator existed all along: `fmv-recalc-heartbeat`. It was in my own 16:40Z query output and I read it as noise.](2026-08-16T2030Z-RESOLVED-the-denominator-existed-fmv-recalc-heartbeat-and-I-had-it-at-1640Z.md)
 - [⛔⛔ CORRECTION #2 — `pipeline_runs` recorded **1 of 6** `fmv-recalc` invocations. My "deterministic page-0 poison" was a SELECTION ARTIFACT.](2026-08-16T2020Z-CORRECTION-2-pipeline_runs-sees-1-of-6-fmv-recalc-invocations.md)
@@ -1130,24 +1130,24 @@ failure it documents.
 - [`fmv_current` does not push a JOIN predicate through its `DISTINCT ON` — 1.05M buffers to fetch 40 rows](2026-08-16T1829Z-fmv-current-does-not-push-down-through-distinct-on.md)
 - [Two operator-only blockers, both currently degrading a live user-facing path](2026-08-16T1750Z-two-operator-only-blockers-anthropic-403-and-atlas-proxy.md)
 - [✅ SHIPPED 17:38Z — the trust-health freshness view is APPLIED. Its first query proves the pre-split monolith needed **928.6 s of a 600 s budget**.](2026-08-16T1740Z-SHIPPED-freshness-view-applied-and-the-monolith-needed-928s-of-a-600s-budget.md)
-- [`ownership-onchain-walk` has failed two consecutive daily ticks, and nothing watches it](2026-08-16T1734Z-ownership-onchain-walk-has-failed-two-daily-ticks-unwatched.md)
+- [✅ RESOLVED (see file) — `ownership-onchain-walk` has failed two consecutive daily ticks, and nothing watches it](2026-08-16T1734Z-ownership-onchain-walk-has-failed-two-daily-ticks-unwatched.md)
 - [⛔ The 08-12 "cheapest first" fix for wmc FMV drift is FALSIFIED — the catch-all sweep already times out on **26 wallets**](2026-08-16T1710Z-the-08-12-cheapest-fix-for-wmc-drift-is-FALSIFIED-the-sweep-times-out-on-26-wallets.md)
-- [The React #418 hydration class is wider than `/insights` — 17 more date/time sites, FILED not fixed](2026-08-16T1706Z-the-418-hydration-class-is-wider-than-insights.md)
+- [✅ RESOLVED (see file) — The React #418 hydration class is wider than `/insights` — 17 more date/time sites, FILED not fixed](2026-08-16T1706Z-the-418-hydration-class-is-wider-than-insights.md)
 - [✅ VERIFIED 16:47Z — the `:13` collision fix passed its positive control. And the "contradiction" was never one.](2026-08-16T1650Z-VERIFIED-the-13-collision-fix-passed-its-positive-control.md)
-- [2026-08-16T16:40Z — `fmv_sweep_wedge_hours` is diagnosed: the sweep FINISHED its catalogue pass, then died on the next pass's first page. Its dedicated stall arm reads **49.0 against breach 50.**](2026-08-16T1640Z-the-fmv-sweep-climber-is-diagnosed-and-its-own-stall-arm-is-1-point-from-firing.md)
-- [The `:13` pg_cron collision — ✅ FIXED 2026-08-16, and the "operator-only" premise in this title was WRONG](2026-08-16T1630Z-the-13-collision-is-operator-only-and-thats-why-it-persists.md)
+- [✅ RESOLVED (see file) — 2026-08-16T16:40Z — `fmv_sweep_wedge_hours` is diagnosed: the sweep FINISHED its catalogue pass, then died on the next pass's first page. Its dedicated stall arm reads **49.0 against breach 50.**](2026-08-16T1640Z-the-fmv-sweep-climber-is-diagnosed-and-its-own-stall-arm-is-1-point-from-firing.md)
+- [✅ RESOLVED (see file) — The `:13` pg_cron collision — ✅ FIXED 2026-08-16, and the "operator-only" premise in this title was WRONG](2026-08-16T1630Z-the-13-collision-is-operator-only-and-thats-why-it-persists.md)
 - [2026-08-16T16:15Z — the leg split will clear, RE-BREACH for ~40 min, then go green; and `pipeline_runs_daily` nearly made me file a fake 4-hour stall](2026-08-16T1615Z-leg-split-will-re-breach-at-2007Z-and-runs-daily-is-a-6h-stale-rollup.md)
 - [DECISION — `rpc-panini-squeeze-v2`'s "not yet public" footer is WRONG and has been for 15 days: refresh it](2026-08-16T1600Z-DECISION-panini-squeeze-artifact-footer-is-15-days-stale.md)
 - [`candy-editions-ingest`: the `maxDuration` lever is EXHAUSTED, not unshipped — and the route is not the defect](2026-08-16T1545Z-candy-editions-the-maxDuration-lever-is-EXHAUSTED-not-unshipped.md)
-- [Daytime monitor candidates — 2026-08-16T15:25Z (~08:25 PT, first-tick)](2026-08-16T1525Z-daytime-monitor.md)
+- [✅ RESOLVED (see file) — Daytime monitor candidates — 2026-08-16T15:25Z (~08:25 PT, first-tick)](2026-08-16T1525Z-daytime-monitor.md)
 - [⛔ DO NOT RUN THE `:13` STAGGER — it is harmful as written, and it is currently QUEUED as "ready-to-run"](2026-08-16T1520Z-the-13-stagger-is-REFUTED-do-not-run-it.md)
 - [Session close — 2026-08-15/16, Cowork cloud: the gate-key rotation item is closed, and three of my own filings were refuted](2026-08-16T1500Z-session-close-gate-key-closed-and-three-of-my-filings-refuted.md)
 - [The trust precompute is starving leg-by-leg — and the fix I filed 15 h ago is already obsolete](2026-08-16T1455Z-trust-precompute-starving-leg-by-leg-and-my-own-fix-is-obsolete.md)
-- [The gate-key rotation item is CLOSED — all 14 gate-keyed crons verified passing](2026-08-16T1455Z-gate-key-rotation-item-is-CLOSED-all-14-verified.md)
+- [✅ RESOLVED (see file) — The gate-key rotation item is CLOSED — all 14 gate-keyed crons verified passing](2026-08-16T1455Z-gate-key-rotation-item-is-CLOSED-all-14-verified.md)
 - [Daytime monitor — 2026-08-16T14:46Z (2026-08-16 07:46 PT · first tick of day)](2026-08-16T1446Z-daytime-monitor.md)
 - [MEMORY / CORRECTION — `cron_heavy`-owned pg_cron jobs ARE reschedulable from the MCP/SQL editor; the "needs superuser/dashboard" claim is WRONG](2026-08-16T0030Z-cron-heavy-jobs-ARE-reschedulable-from-mcp-via-set-local-role.md)
 - [The wallet-backfill error classifiers miss object-shaped rejections, and the cost is a permanently-red mega-wallet](2026-08-16T0025Z-wallet-backfill-error-classifiers-miss-object-shaped-rejections.md)
-- [Daytime monitor — 2026-08-16T00:15Z (2026-08-15 ~17:15 PT)](2026-08-16T0015Z-daytime-monitor.md)
+- [✅ RESOLVED (see file) — Daytime monitor — 2026-08-16T00:15Z (2026-08-15 ~17:15 PT)](2026-08-16T0015Z-daytime-monitor.md)
 - [R8's heal would write TEAM NAMES into `editions.player_name` — do not run it](2026-08-16T0010Z-R8-would-write-team-names-into-player-name.md)
 
 ## 2026-08-15 — 20 filings
@@ -1155,18 +1155,18 @@ failure it documents.
 - [`remap_topshot_realign_miskeyed_subeditions` is SCAN-bound, so the filed p_limit fix is a no-op](2026-08-15T2350Z-realign-is-scan-bound-not-row-bound.md)
 - [The driver-message leak has a SIXTH spelling, and both shared guards are blind to it by construction](2026-08-15T2341Z-the-driver-message-leak-has-a-sixth-spelling-in-a-sibling-key.md)
 - [The trust-precompute 999 sentinel is unreachable on a timeout, and the fix is structural](2026-08-15T2240Z-the-999-sentinel-is-unreachable-on-a-timeout.md)
-- [The Panini throughput gate will self-silence on the collapse it is currently catching](2026-08-15T2140Z-panini-throughput-gate-self-silences.md)
+- [✅ RESOLVED (see file) — The Panini throughput gate will self-silence on the collapse it is currently catching](2026-08-15T2140Z-panini-throughput-gate-self-silences.md)
 - [`drain-conflated-subeditions`: the route really is dead, but R7's stated impact is wrong — and the real one is worse](2026-08-15T1930Z-the-drain-is-dead-but-not-for-the-reason-filed.md)
 - [The static-extension bypass is REAL — but the proof it ships with is not, and the control test settles it](2026-08-15T1838Z-static-ext-bypass-is-real-but-its-headline-proof-is-not.md)
 - [Panini ingest: enumeration stops early, throughput down ~6×, and the freshness check is blind to it](2026-08-15T1830Z-panini-enumeration-stops-early-and-the-freshness-gate-is-blind-to-it.md)
 - [Daytime monitor — 2026-08-15T~1810Z (≈11:10 PT)](2026-08-15T1810Z-daytime-monitor.md)
 - [The nightly reconcile is failing and the cards are stale — but the proposed query-shape fix is REFUTED by measurement](2026-08-15T1700Z-reconcile-saved-wallet-stats-the-query-shape-fix-is-refuted.md)
 - [Three heavy pg_cron jobs collide at minute :13 — the saturation has a schedule, and the fix is two `cron.alter_job` calls](2026-08-15T1630Z-three-heavy-pg-cron-jobs-collide-at-minute-13.md)
-- [`fmv-recalc` is not running less — it is being KILLED at maxDuration, and nothing watches that](2026-08-15T1600Z-fmv-recalc-is-not-running-less-it-is-being-killed.md)
+- [✅ RESOLVED (see file) — `fmv-recalc` is not running less — it is being KILLED at maxDuration, and nothing watches that](2026-08-15T1600Z-fmv-recalc-is-not-running-less-it-is-being-killed.md)
 - [R4 is a CATALOG COVERAGE gap, not an indexer regression — and the FK is what makes it unfixable in place](2026-08-15T1530Z-R4-is-a-catalog-coverage-gap-not-an-indexer-regression.md)
 - [Daytime monitor — 2026-08-15T15:10Z (~08:10 PT, first tick)](2026-08-15T1510Z-daytime-monitor.md)
-- [The platform has TWO serial-multiplier models, and deep-audit run 2's P2 compared the homepage against the wrong one](2026-08-15T1507Z-two-serial-multiplier-models-and-the-audit-p2-is-wrong.md)
-- [`refresh-insights-cache` fails to warm half its boards and has logged `ok: true` every single time](2026-08-15T1200Z-the-insights-cache-warms-half-its-boards-and-reports-perfect-health.md)
+- [✅ RESOLVED (see file) — The platform has TWO serial-multiplier models, and deep-audit run 2's P2 compared the homepage against the wrong one](2026-08-15T1507Z-two-serial-multiplier-models-and-the-audit-p2-is-wrong.md)
+- [✅ RESOLVED (see file) — `refresh-insights-cache` fails to warm half its boards and has logged `ok: true` every single time](2026-08-15T1200Z-the-insights-cache-warms-half-its-boards-and-reports-perfect-health.md)
 - [`pinnacle_fmv_history` silently drops the ASK_ONLY revision — 776 renders currently show a history value the catalog never published](2026-08-15T0620Z-pinnacle-fmv-history-silently-drops-the-ask-only-revision.md)
 - [Daytime monitor — 2026-08-15T06:12Z (off-hours, 23:12 PT Aug 14)](2026-08-15T0612Z-daytime-monitor.md)
 - [The `pg_net_http_403` CRITICAL is ONE job, and the Pinnacle "deployed or ineffective?" question is closed](2026-08-15T0540Z-the-403-critical-is-one-job-and-the-pinnacle-deploy-question-is-closed.md)
@@ -1178,14 +1178,14 @@ failure it documents.
 - [The Top Shot catalog walk faulted 11 of 258 sets and nothing watches that counter](2026-08-14T2300Z-topshot-catalog-walk-faulted-11-sets-and-nothing-watches.md)
 - [Two schedulers run the same wmc FMV propagation, and they lock each other out](2026-08-14T2230Z-two-schedulers-run-the-same-fmv-propagation-and-lock-each-other-out.md)
 - [The Pinnacle FMV drift guard compares `pinnacle_catalog` to itself](2026-08-14T1930Z-pinnacle-fmv-drift-guard-is-a-tautology.md)
-- [`get_pack_detail_bundle` cold-scans 3k× per pack page — the top user-facing error on the board](2026-08-14T1830Z-pack-detail-bundle-cold-scan-is-the-top-user-facing-error.md)
+- [✅ RESOLVED (see file) — `get_pack_detail_bundle` cold-scans 3k× per pack page — the top user-facing error on the board](2026-08-14T1830Z-pack-detail-bundle-cold-scan-is-the-top-user-facing-error.md)
 - [All Day's WAF 403 is almost certainly a ONE-LINE env change — `ALLDAY_PROXY_URL` route](2026-08-14T0500Z-allday-waf-403-is-a-one-line-env-fix.md)
 - [Search players by college — a real collector hook RPC cannot answer today](2026-08-14T0330Z-search-players-by-college.md)
 - [Daytime monitor — 2026-08-14T03:12Z (~20:12 PT, 08-13)](2026-08-14T0312Z-daytime-monitor.md)
-- [Narrative search does not work: set names outrank the prose that answers the question](2026-08-14T0310Z-narrative-search-is-outranked-by-set-names.md)
+- [✅ RESOLVED (see file) — Narrative search does not work: set names outrank the prose that answers the question](2026-08-14T0310Z-narrative-search-is-outranked-by-set-names.md)
 - [Three older swallowed ledger headings (2026-08-11), unrepaired](2026-08-14T0210Z-three-older-swallowed-ledger-headings.md)
 - [`/api/search` has no smoke probe, and it now has two consumers](2026-08-14T0204Z-api-search-has-no-smoke-probe-and-now-has-two-consumers.md)
-- [Daytime monitor — 2026-08-14T00:14Z (~17:14 PT, 08-13)](2026-08-14T0014Z-daytime-monitor.md)
+- [✅ RESOLVED (see file) — Daytime monitor — 2026-08-14T00:14Z (~17:14 PT, 08-13)](2026-08-14T0014Z-daytime-monitor.md)
 
 ## 2026-08-13 — 14 filings
 
@@ -1198,7 +1198,7 @@ failure it documents.
 - [Golazos is genuinely market-limited (measured ceiling ~2.8%), and the trust board's "stale" metric does not mean what its name implies](2026-08-13T2030Z-golazos-is-genuinely-market-limited-and-two-different-stales.md)
 - [Inbox triage — 2026-08-13](2026-08-13T2000Z-inbox-triage.md)
 - [The AllDay drain attribution is settled (keep jobid 22), and the insider-detector telemetry can drop 12 scans to 3](2026-08-13T1950Z-allday-drain-attribution-settled-and-the-insider-telemetry-merge.md)
-- [Both open attribution questions are CLOSED — and neither needed the instrumentation we thought](2026-08-13T1930Z-403s-fully-attributed-and-jobid22-cleared.md)
+- [✅ RESOLVED (see file) — Both open attribution questions are CLOSED — and neither needed the instrumentation we thought](2026-08-13T1930Z-403s-fully-attributed-and-jobid22-cleared.md)
 - [Correction to the `get_allday_unresolved_pulls` prescription — the `ORDER BY` is load-bearing, and dropping it would break the only useful work this pipeline does](2026-08-13T1845Z-allday-pull-drain-is-a-forward-resolver-not-a-backlog-drain.md)
 - [Rank the DB by disk reads and cache-hit ratio, not by time — and the one "obvious" index that turned out to be a regression](2026-08-13T1730Z-disk-read-ranking-and-the-pack-rips-plan-defect.md)
 - [The recurring `pg_net_http_403` CRITICAL is ONE job — jobid 16 — and it is one of the three D2b calls "rotated + verified"](2026-08-13T1530Z-pg-net-403-attributed-to-jobid-16.md)
@@ -1208,7 +1208,7 @@ failure it documents.
 
 - [The board-warm failures now have names, and the numbers say capacity — not a missing index](2026-08-12T2330Z-board-view-timeouts-now-named.md)
 - [pg_cron jobid 16 is 403ing 100% of its dispatches — real misconfiguration, LOW data impact, but it makes a brand-new CRITICAL arm permanently red](2026-08-12T1354Z-jobid16-403s-and-a-newly-critical-arm.md)
-- [Three follow-ups on the D2 outage — one hazard, one confirmation, one fix that isn't a new monitor](2026-08-12T0430Z-suppression-predicate-and-secret-echo.md)
+- [✅ RESOLVED (see file) — Three follow-ups on the D2 outage — one hazard, one confirmation, one fix that isn't a new monitor](2026-08-12T0430Z-suppression-predicate-and-secret-echo.md)
 - [AllDay GraphQL returns 403 (HTML WAF block) through `ALLDAY_PROXY_URL` — edition hydrate may be silently dead](2026-08-12T0428Z-allday-graphql-403-waf-block.md)
 - [Finding (CORRECTED) — the STALE label does not survive denormalization into wmc](2026-08-12T0358Z-stale-label-lost-in-wmc-denorm.md)
 - [RESOLVED — the pack-opens "spork stall" was a 403 auth outage across 7 pg_cron jobs](2026-08-12T0330Z-edge-fn-403-outage-RESOLVED.md)
@@ -1219,12 +1219,12 @@ failure it documents.
 ## 2026-08-11 — 2 filings
 
 - [Inbox — 2026-08-11T17:46Z (10:46 PDT Aug 11) — Claude Code (interactive, read-only DB)](2026-08-11T1746Z-precompute-split-silent-stale-under-role-timeout.md)
-- [The gate-key rotation — sized, and an ordering that does NOT reproduce the outage](2026-08-11T0300Z-gate-key-rotation-runbook.md)
+- [✅ RESOLVED (see file) — The gate-key rotation — sized, and an ordering that does NOT reproduce the outage](2026-08-11T0300Z-gate-key-rotation-runbook.md)
 
 ## 2026-08-10 — 3 filings
 
 - [Daytime monitor — 2026-08-10T21:07Z](2026-08-10T2107Z-daytime-monitor.md)
-- [Queued — the liveness probe can be pruned by the planner, and 2 boards are still genuinely slow](2026-08-10T1900Z-board-liveness-probe-prunes-and-remaining-slow-boards.md)
+- [✅ RESOLVED (see file) — Queued — the liveness probe can be pruned by the planner, and 2 boards are still genuinely slow](2026-08-10T1900Z-board-liveness-probe-prunes-and-remaining-slow-boards.md)
 - [Queued — cron budget headroom audit, the post-ship closes, and the next MV lever](2026-08-10T0555Z-cron-budget-headroom-audit.md)
 
 ## 2026-08-09 — 1 filing
