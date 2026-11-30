@@ -123,6 +123,7 @@ So valuing an opening at rating + position comparables understates it 2–4×, a
 - [x] Pages built, rendered and screenshotted locally (desktop + 390 px), anon access, honest metadata, no data consumer fans out to item grain.
 - [x] Comparable-sales backtest read → range, not a point price (above). Migration `20261129000500` applied 2026-11-28 4:08 PM PT (Trevor approved).
 - [x] `published: true` + BETA 2026-11-28 5:25 PM PT, deployed, rendered QA on production (1280 + 390, signed out; 0 overflow, 0 page errors). Unknown item ids serve noindex.
+- [x] **Signed-in QA — missed at go-live, done 2026-11-29.** The signed-out QA above could not see two defects Trevor hit on his phone: the binder asked a signed-in collector for a wallet (it read only `?wallet=`; fixed 9ed0426) and every Player card was blank (MFL art host `d13e14gtps4iwl.cloudfront.net` not in the CSP; fixed bd8e436). ⚠ For the next collection: QA the Binder SIGNED IN on a real account, and check every new image host against `proxy.ts` img-src + `CSP_ALLOWED_IMAGE_HOSTS` (architecture-notes.md, end).
 
 ## Next (in order) — updated 2026-11-29 evening
 

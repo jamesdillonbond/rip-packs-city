@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 10:40 PM PT — 📝 data + docs — Trevor's MFL binder report logged as shipped in the feedback queue; MFL/BALLERZ docs + lesson
+
+DB: one INSERT into `support_conversations` (id 13591, session `relayed_20261129_jamesdillonbond_mfl_binder_wallet`, type bug, status shipped) — the 9:05/9:15 PM PT fixes, per Trevor's rule that implemented feedback is logged. Docs: mfl.md go-live checklist (signed-in QA missed), ballerz.md, architecture-notes.md (end: per-collection saved wallets + CSP image host for a new collection), sessions/2026-11.md. **Revert:** `delete from support_conversations where id = 13591;` and revert the docs commit by message.
+
 ### 2026-11-29 · 9:15 PM PT — 🐛 FIX — MFL Player card art host allowed in the CSP (binder Player cards were blank)
 
 Every MFLPlayer `image_url` read from chain is on `d13e14gtps4iwl.cloudfront.net` (95/95 Players in a 277-item wallet; Clubs and Packs carry none), which proxy.ts img-src did not name, so the MFL binder rendered every Player card blank in Trevor's Chrome. Added to the page CSP img-src and to `CSP_ALLOWED_IMAGE_HOSTS` (lib/media/avatar-proxy.ts), guard `__tests__/csp-allows-mfl-player-art.test.ts`. Verified signed-in in Trevor's Chrome after deploy: Player art renders. Commit bd8e436. **Revert:** revert the commit by message (no DB change).
