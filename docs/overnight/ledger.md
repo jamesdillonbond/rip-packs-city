@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 6:10 PM PT — 🛠 Code — Panini collector walk reopens its browser after a dead-context throw instead of failing every remaining profile
+- From daytime-monitor inbox `2026-11-30T0107Z`. The walk shares ONE Playwright context, so when it died at 3:49 PM PT all 8 remaining walks threw `Target page, context or browser has been closed` within 1.6 s and posted as failed walks that never reached Panini. Once in 72 h (the 5 PM session ran 8/8 clean). Now `isDeadBrowserError` triggers one reopen; if the reopen fails or hangs 60 s, the run stops and the rest lead the next run (same as the budget path). Local-box script only, nothing deploys. Tests added; preflight 6/6.
+- **Revert:** `git revert` this commit (message "Panini collector walk: reopen the browser after a dead-context throw").
+
 ### 2026-11-29 · 5:58 PM PT — 🗄️ DB — MFL pack returns valued at fresh-pull comparables; hourly refresh fixed (`delete … where true`)
 - refresh_mfl_pack_returns() now values pulls against `get_mfl_comp_ladder_fresh(30, 90) where fresh`. Also: all 8 hourly refreshes from the indexer (10:03 AM → 5:03 PM PT) failed with "DELETE requires a WHERE clause" (safe-update guard on the PostgREST path; manual SQL refreshes didn't hit it) — fixed with `where true`. Section still OFF (PACK_RETURNS_PUBLISHED=false) until the backtest re-run. Applied with Trevor's go-ahead ("Keep going" after the confirmation request).
 - Revert: re-apply the function block of 20261129174500_audit_20261129_mfl_pack_returns_merge_rereleases.sql.
