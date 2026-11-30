@@ -235,3 +235,6 @@ id_ed25519.*
 # It must never carry an _authToken: __tests__/npmrc-carries-no-credential.test.ts
 # allow-lists its keys, and GitHub push protection catches an npm_ token anyway.
 !.npmrc
+
+# Local-only backups of scheduled-task prompts (revert paths cite them by laptop path; may hold credentials)
+.cowork-backups/
