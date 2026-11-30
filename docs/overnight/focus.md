@@ -4,6 +4,12 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-11-30 6:12 AM PT (Claude Code, laptop) — thp-leg-panini phase 2 due ~Tue 12-08 (attended only)
+
+- Phase 1 is live (`20261130140819`): trigger-maintained `raw_has_sale_price` / `raw_has_sale_time` on `panini_card_serials`. Nothing reads them yet, so both Panini trust metrics are unchanged.
+- **Do not** build the covering index or swap the view in a night pass. The CIC needs the role-timeout pg_cron recipe and the view swap resets reloptions. Runbook with step order, verification and revert: `docs/proposals/panini-serials-raw-sale-flags-phase2.sql`. Filing: inbox `2026-11-29T0130Z`.
+- **If you touch Panini ingest before then:** do not disable triggers on that table (`session_replication_role=replica`, or a trigger-less COPY). Rows written that way stay NULL, and the phase-2 leg will then report 999 (unknown) for both arms.
+
 ## STEER — added 2026-11-29 2:19 PM PT (Claude Code, attended) — ⛔ pg_cron 851 `rpc-candy-orphan-one-of-one-editions` is PAUSED; resume only after a full Candy census lap
 
 - **Why:** its only "nobody holds this" test is "no `wallet_moments_cache` row". The 11-29 2:20 AM PT `prune_stale_wmc` deleted 1,284,252 wmc rows of Candy cards still held (fixed 8:16 AM, `20261129161018`), and from **2:22 AM PT** job 851 went from 0 candidates/run to 500, deleting **5,284** held 1-of-1 editions by 1:22 PM PT (~430/h). Paused 2:18 PM PT with 5,200 more queued. Loss is bounded: `fmv_snapshots`, `sales` and `candy_listings` FK editions NO ACTION, so anything priced, sold or listed raised and was skipped; the deleted rows were unpriced, never-sold 1/1s, and the census re-creates them on its next walk of each collection (1,212 re-created by 2:19 PM PT, all held).
