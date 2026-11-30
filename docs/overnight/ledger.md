@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 12:20 PM PT — 🕐 two heavy cron lanes moved off minute x4 (binder burst)
+- **DB (applied 12:16 PM PT):** `cron.alter_job` 933 rpc-topshot-rip-pricing-backlog `4-54/10` → `5-55/10`; 629 rpc-pinnacle-sale-serials `4-59/10` → `8-58/10`. Measured over 24 h: 619 (avg 21.5 s), 933 (21.9 s) and 629 (4.7 s) all started at x4; busy-seconds per minute-of-ten x4 15,028 vs x5 7,567 (quietest) and x8 10,150. Same cadence and commands. Migration `20261130201500_audit_20261130_stagger_two_lanes_off_minute_four.sql`; `docs/operations/cron-schedule.md` updated.
+- Also dropped the leftover A/B scratch `zz_ab2_get_wallet_moments_with_fmv`.
+- **Revert:** `cron.alter_job(933, schedule => '4-54/10 * * * *')`; `cron.alter_job(629, schedule => '4-59/10 * * * *')`.
+
 ### 2026-11-30 · 11:52 AM PT — ⚡ whale binders price only the page shown (KnotBean 9,208 Moments: 77,147 → 29,144 buffers/page)
 - **DB (applied 11:50 AM PT):** `get_wallet_moments_with_fmv` — an unfiltered value sort on Top Shot / All Day picks the page's ids from `wallet_moments_cache.fmv_usd`, then reads editions + latest snapshot only for those. Shown prices unchanged (page re-sorted on the exact snapshot). A/B vs live: 18/18 unchanged-path calls and 24/24 fast-path calls byte-identical, KnotBean identical (total 9,208). Migration `20261130194500_audit_20261130_wallet_moments_fast_value_page.sql`; pin + 9 new fast-page assertions in `supabase/tests/get_wallet_moments_with_fmv.sql`.
 - **Code:** `/api/collection-moments` starts `get_wallet_total_fmv` + `get_acquisition_stats` BEFORE awaiting the page read (they used to run after it). Test `__tests__/collection-moments-side-reads-start-with-the-page.test.ts` (times out on the old route).
