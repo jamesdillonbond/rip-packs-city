@@ -92,6 +92,38 @@ ready to field</div>`)
     expect(tonight.requirement).toBe("Only Moments with the Rookie Year badge can be fielded.")
   })
 
+  it("reads the rule when a '+N' badge sits between the header and Details (Pro Run 4, 11-30)", async () => {
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent ?? "" },
+    })
+    // Verbatim shape of main.innerText, 11-30 12:55 PM PT: "LINEUP REQUIREMENTS (6)\n\n+2\nDetails\n\n<rule>\n\n28\nready to field".
+    document.body.innerHTML = `<main><button>Today</button>
+<div>Combine for 30 Rebounds</div>
+<div>LINEUP REQUIREMENTS (6)
+
++2
+<button data-testid="fastbreak-requirement-details" aria-expanded="true">Details</button>
+
+Only Origins, Run It Back: Origins, Run It Back: Origins 2014-19, Equinox, Mojo, or Deck the Hoops Moments can be fielded.
+
+28
+ready to field
+19
+need a qualifying Moment</div></main>`
+    history.replaceState(null, "", "?mode=pro&contest=contest-run-nba-pro-2026-11-30-2026-11-30")
+    vi.useFakeTimers({ now: new Date("2026-11-30T20:55:00Z") })
+    const run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+    await vi.runAllTimersAsync()
+    const out = JSON.parse(await run)
+    history.replaceState(null, "", "?contest=contest-run-nba-classic-2026-11-16-2026-11-28")
+    expect(out.nights[0]).toMatchObject({
+      date: "2026-11-30",
+      requirement_count: 6,
+      requirement: "Only Origins, Run It Back: Origins, Run It Back: Origins 2014-19, Equinox, Mojo, or Deck the Hoops Moments can be fielded.",
+    })
+  })
+
   it("records 0 rules when the night shows none (Classic)", async () => {
     Object.defineProperty(HTMLElement.prototype, "innerText", {
       configurable: true,

@@ -280,7 +280,8 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
     if (!h) return { requirement_count: 0, requirement: null };
     const b = main().querySelector('[data-testid="fastbreak-requirement-details"]');
     if (b && b.getAttribute("aria-expanded") !== "true") { b.click(); await sleep(700); }
-    const m = main().innerText.match(/LINEUP REQUIREMENTS \(\d+\)\s*\n\s*Details\s*\n([\s\S]*?)\n\s*\d+\s*\n\s*ready to field/i);
+    // Run 4 (11-30) adds a "+2" badge line between the header and "Details" on some nights.
+    const m = main().innerText.match(/LINEUP REQUIREMENTS \(\d+\)\s*\n(?:\s*\+\d+\s*\n)?\s*Details\s*\n([\s\S]*?)\n\s*\d+\s*\n\s*ready to field/i);
     const text = m ? m[1].split("\n").map((x) => x.trim()).filter(Boolean).join(" ").slice(0, 400) : "";
     return { requirement_count: Number(h[1]), requirement: text.length >= 5 ? text : null };
   };
