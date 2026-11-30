@@ -162,6 +162,8 @@ export const CSP_ALLOWED_IMAGE_HOSTS: readonly string[] = [
   "assets.paniniamerica.net",
   // 2026-11-29: BALLERZ (Gaia) art (lib/flow-items/media.ts), same commit as the CSP entry.
   "ipfs.filebase.io",
+  // 2026-11-29: MFL Player card art (MFLPlayer chain metadata), same commit as the CSP entry.
+  "d13e14gtps4iwl.cloudfront.net",
   // ⛔ `cloudflare-ipfs.com` WAS HERE AND WAS REMOVED 2026-09-05, together with
   // its two entries in the proxy.ts CSP. The host is DECOMMISSIONED — it fails
   // DNS instantly, measured 0/8 CIDs in under 0.1 s — and nothing references it:
