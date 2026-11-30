@@ -30,25 +30,30 @@ export function cronCommands(sql: string): string[] {
   return out
 }
 
-/** True when the command is `SET …;` followed by at least one more statement. */
+/**
+ * True when the command carries more than one statement (`a; b`). 2026-11-30, widened from SET-prefixed only: jobid 62
+ * (`SELECT a(); SELECT b()`, no SET) froze the scheduler 4× in 3 days — the hazard is ANY multi-statement command.
+ * Naive on purpose: a `;` inside a string literal in a cron command would be a false positive, and none exists.
+ */
 export function isSetPrefixedMultiStatement(cmd: string): boolean {
   const t = cmd.trim()
-  if (!/^SET\s/i.test(t)) return false
   const firstSemi = t.indexOf(";")
   return firstSemi >= 0 && t.slice(firstSemi + 1).trim().length > 0
 }
 
 const newFiles = () => migrationFiles().filter((f) => /^\d{14}_/.test(f.name) && f.name.slice(0, 14) > CUTOFF)
 
-describe("a pg_cron command scheduled by a migration is ONE statement (no SET-prefix)", () => {
+describe("a pg_cron command scheduled by a migration is ONE statement (no SET-prefix, no `a; b`)", () => {
   it("PLANTED DEFECT: finds the 20261128162818 shape, in each command-literal form", () => {
     const planted = [
       `SELECT cron.alter_job(632, command := 'SET statement_timeout = ''300s''; SELECT public.refresh_topshot_moment_id_editions();');`,
       `SELECT cron.schedule('rpc-x', '1-56/5 * * * *', $$SET statement_timeout = '240s'; SELECT public.atlas_listing_verify_tick(2)$$);`,
       `SELECT cron.schedule_in_database('rpc-y', '23 10 * * *', $cmd$SET statement_timeout = '300s'; SELECT 1$cmd$, 'postgres');`,
+      // jobid 62's shape: two statements, no SET
+      `SELECT cron.alter_job(62, command := 'SELECT public.remap_misattributed_topshot_sales(); SELECT public.refresh_topshot_conflated_editions_detector_only()');`,
     ].join("\n")
     const cmds = cronCommands(planted)
-    expect(cmds).toHaveLength(3)
+    expect(cmds).toHaveLength(4)
     expect(cmds.every(isSetPrefixedMultiStatement)).toBe(true)
   })
 
@@ -56,10 +61,11 @@ describe("a pg_cron command scheduled by a migration is ONE statement (no SET-pr
     const ok = [
       `SELECT cron.schedule('rpc-ok', '23 10 * * *', $$SELECT public.refresh_topshot_moment_id_editions();$$);`,
       `SELECT cron.schedule('rpc-ok2', '*/5 * * * *', 'SELECT public.f(''a'')');`,
+      `SELECT cron.alter_job(62, command := $$SELECT public.a(), public.b()$$);`,
       `-- SELECT cron.schedule('rpc-commented', '* * * * *', $$SET statement_timeout = '9s'; SELECT 1$$);`,
     ].join("\n")
     const cmds = cronCommands(ok)
-    expect(cmds).toHaveLength(2)
+    expect(cmds).toHaveLength(3)
     expect(cmds.some(isSetPrefixedMultiStatement)).toBe(false)
     expect(isSetPrefixedMultiStatement("SET statement_timeout = '9s';")).toBe(false)
   })
@@ -73,7 +79,7 @@ describe("a pg_cron command scheduled by a migration is ONE statement (no SET-pr
     expect(scheduled.length).toBeGreaterThanOrEqual(2)
   })
 
-  it("BAN: no migration newer than the cutoff schedules a SET-prefixed multi-statement pg_cron command", () => {
+  it("BAN: no migration newer than the cutoff schedules a multi-statement pg_cron command", () => {
     const offenders = newFiles().flatMap((f) =>
       cronCommands(f.src).filter(isSetPrefixedMultiStatement).map((c) => `${f.name}: ${c.slice(0, 80)}`),
     )
