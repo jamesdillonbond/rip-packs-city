@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 5:25 AM PT — 📝 DOCS — Top Shot go-live gate WEEK 3 met (11-23: HIGH 82.2 / MEDIUM 73.3, n 5,996 / 10,269) — 3 of 4
+
+Read `fmv_accuracy_weekly` (job 828 succeeded Mon 11-30 3:37 AM PT); recorded in go-live-2026-09.md §6 item 5. Week 4 row lands Mon 12-07. Docs-only. **Revert:** `git revert` this commit.
+
 ### 2026-11-30 · 5:25 AM PT — 🗄 Trust Health timeout: open-offers covering index now covers `offer_id` (6.8 s → 1.3 s); two cadence bridges for planned rate changes
 
 - **Trust Health INCONCLUSIVE (statement timeout, 4:13 AM PT):** `v_offer_sanity_flags`' open-offers CTE needs `offer_id` (its `top_offer_id` lateral), which `idx_offers_open_edition_rollup` did not INCLUDE → heap fetch of all ~42k open rows (39k buffers, 7.4k disk reads, 3.8 s). Built `idx_offers_open_edition_rollup_v2` (same keys/predicate, + `offer_id`) CONCURRENTLY, dropped the old one CONCURRENTLY; migration `20261130131942` replays both. After: Index Only Scan, 0 disk reads, 38 ms; whole view 1,320 ms. **Revert:** two CONCURRENTLY statements in the file header.
