@@ -6,6 +6,7 @@
 //
 // Pure formatting — no DB, no network. Safe to import anywhere server-side.
 
+import { emailBrandHeader } from "@/lib/emails/brand";
 import type { Delivery, DealPayload, FmvPayload } from "@/lib/alerts";
 import { marketplaceMomentUrl } from "@/lib/collections";
 import { askAgeHours, askStampKind, fmtAskAge, isAskStale } from "@/lib/market/ask-freshness";
@@ -417,7 +418,7 @@ export function buildEmailMessage(deliveries: Delivery[], now: Date = new Date()
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#18181b;border:1px solid #27272a;border-radius:14px;">
         <tr><td style="padding:28px 28px 8px 28px;">
-          <div style="font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:#e55a4c;font-weight:700;margin-bottom:8px;">Rip Packs City</div>
+          ${emailBrandHeader({ subtitle: "Deal alert" })}
           <h1 style="margin:0 0 4px 0;font-size:22px;">${esc(subject)}</h1>
         </td></tr>
         <tr><td style="padding:8px 28px 24px 28px;">

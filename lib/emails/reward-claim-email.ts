@@ -13,6 +13,7 @@
 //
 // Pure builders (no I/O) so the copy is unit-testable.
 
+import { emailBrandHeader } from "@/lib/emails/brand"
 import { SENDER_LINE } from "@/lib/emails/sender-identity"
 import { emailLink } from "./email-link"
 
@@ -72,6 +73,7 @@ export function buildRewardClaimHtml(opts: RewardClaimEmailOpts): string {
       <tr><td align="center" style="padding:32px 16px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
           <tr><td style="padding:0 0 16px;">
+            ${emailBrandHeader()}
             <div style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:${ACCENT};font-weight:700;">${esc(opts.challengeTitle)} reward</div>
             <div style="font-size:22px;font-weight:700;line-height:1.25;margin-top:6px;">Your reward pack is waiting</div>
           </td></tr>

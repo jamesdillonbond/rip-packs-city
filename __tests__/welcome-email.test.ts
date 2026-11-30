@@ -60,7 +60,7 @@ describe("buildWelcomeEmailHtml", () => {
     const html = buildWelcomeEmailHtml(opts)
     expect(html).toContain(ACCENT)
     expect(html).toContain(BG)
-    expect(html).toContain("https://www.rippackscity.com/rip-packs-city-logo.png")
+    expect(html).toContain("https://www.rippackscity.com/rip-packs-city-logo-320.png")
     expect(html).toContain("https://www.rippackscity.com/login")
     expect(html).toContain("Welcome to RPC")
   })

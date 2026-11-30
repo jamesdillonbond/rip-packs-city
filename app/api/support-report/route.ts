@@ -1,3 +1,4 @@
+import { emailBrandHeader } from "@/lib/emails/brand"
 import { NextRequest, NextResponse } from "next/server";
 
 /* ------------------------------------------------------------------ */
@@ -148,7 +149,8 @@ export async function GET(req: NextRequest) {
   const html = `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>RPC Support Report</title></head>
 <body style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;max-width:640px;margin:0 auto;padding:20px;color:#e0e0e0;background:#111;">
-  <h1 style="color:#E03A2F;font-size:22px;">🏙️ RPC Support Report</h1>
+  ${emailBrandHeader({ subtitle: "Support report" })}
+  <h1 style="color:#E55A4C;font-size:22px;">RPC Support Report</h1>
   <p style="color:#888;font-size:13px;">${days}-day window ending ${new Date().toLocaleDateString()}</p>
   <table style="width:100%;border-collapse:collapse;margin:16px 0;">
     <tr>

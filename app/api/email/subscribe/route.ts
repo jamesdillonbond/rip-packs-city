@@ -6,6 +6,7 @@
 // arbitrary `email` field. verification_token defaults to a 32-byte hex
 // on insert; we surface it back through a confirmation link.
 
+import { emailBrandHeader } from "@/lib/emails/brand"
 import { NextRequest, NextResponse } from "next/server"
 import { apiErrorResponse } from "@/lib/api-error";
 import { supabaseAdmin } from "@/lib/supabase"
@@ -42,7 +43,8 @@ function buildConfirmationEmail(email: string, token: string): { html: string; t
   const html = `
     <div style="background:#0a0a0a;color:#fafafa;font-family:system-ui,sans-serif;padding:32px;">
       <div style="max-width:520px;margin:0 auto;background:#18181b;border:1px solid #27272a;border-radius:12px;padding:32px;">
-        <h1 style="color:#e55a4c;font-size:24px;margin:0 0 16px;">Confirm your subscription</h1>
+        ${emailBrandHeader()}
+        <h1 style="color:#fafafa;font-size:24px;margin:0 0 16px;">Confirm your subscription</h1>
         <p style="color:#fafafa;font-size:16px;line-height:1.55;margin:0 0 24px;">
           Click the button below to verify <strong>${email}</strong> and start receiving Rip Packs City alerts based on your preferences.
         </p>

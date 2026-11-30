@@ -1,3 +1,4 @@
+import { EMAIL_LOGO_URL } from "@/lib/emails/brand"
 import { SENDER_LINE } from "@/lib/emails/sender-identity"
 // lib/emails/welcome-email.ts
 //
@@ -17,7 +18,7 @@ const SUCCESS = "#34d399"
 const WARN = "#f59e0b"
 const ERROR = "#f87171"
 
-const LOGO_URL = "https://www.rippackscity.com/rip-packs-city-logo.png"
+const LOGO_URL = EMAIL_LOGO_URL
 const LOGIN_URL = "https://www.rippackscity.com/login"
 
 export type PrewarmStatusValue =

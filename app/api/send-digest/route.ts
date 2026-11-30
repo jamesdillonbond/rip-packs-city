@@ -6,6 +6,7 @@
 // HTML + plain-text email (portfolio summary + market pulse + top deals), and sends
 // via Resend with a one-click List-Unsubscribe header.
 
+import { emailBrandHeader } from "@/lib/emails/brand"
 import { NextRequest, NextResponse } from "next/server"
 import { normalizeAddress } from "@/lib/address"
 import { supabaseAdmin } from "@/lib/supabase"
@@ -126,7 +127,7 @@ async function buildEmail(origin: string, sub: Subscriber, market: MarketBlocks)
 
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#222">
-      <h1 style="color:#E55A4C">Rip Packs City — Weekly Digest</h1>
+      ${emailBrandHeader({ subtitle: "Weekly Digest", light: true })}
       ${portfolioBlock}
       ${dealsBlock}
       ${pulseBlock}

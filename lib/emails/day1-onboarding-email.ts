@@ -1,3 +1,4 @@
+import { EMAIL_LOGO_URL } from "@/lib/emails/brand"
 import { commercialSenderLine } from "@/lib/emails/sender-identity"
 import { alertSuggestionLine, alertSuggestionUrl, type AlertSuggestion } from "@/lib/emails/alert-suggestion"
 
@@ -37,7 +38,7 @@ const TEXT = "#fafafa"
 const TEXT_MUTED = "rgba(255,255,255,0.65)"
 const TEXT_SUBTLE = "rgba(255,255,255,0.5)"
 const SITE = "https://www.rippackscity.com"
-const LOGO_URL = `${SITE}/rip-packs-city-logo.png`
+const LOGO_URL = EMAIL_LOGO_URL
 
 export type Day1Segment = "no_wallet" | "wallet"
 

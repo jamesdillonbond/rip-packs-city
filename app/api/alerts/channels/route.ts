@@ -13,6 +13,7 @@
 export const maxDuration = 15;
 export const dynamic = "force-dynamic";
 
+import { emailBrandHeader } from "@/lib/emails/brand"
 import { NextRequest, NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
 import { supabaseAdmin as supabase } from "@/lib/supabase";
@@ -195,7 +196,7 @@ async function sendVerifyEmail(to: string, verifyUrl: string): Promise<boolean> 
       subject: "Confirm email alerts — Rip Packs City",
       html: `
         <div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#0a0a0a;color:#fafafa;padding:32px;border-radius:14px;max-width:520px;margin:auto;">
-          <div style="font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:#e55a4c;font-weight:700;margin-bottom:10px;">Rip Packs City</div>
+          ${emailBrandHeader()}
           <h2 style="margin:0 0 12px 0;">Confirm your alert emails</h2>
           <p style="color:rgba(255,255,255,0.65);line-height:1.55;">Click below to start receiving deal &amp; FMV alerts at this address.</p>
           <p style="margin:24px 0;"><a href="${verifyUrl}" style="display:inline-block;padding:13px 28px;background:#e55a4c;color:#0a0a0a;font-weight:800;text-decoration:none;border-radius:8px;">Confirm email alerts</a></p>

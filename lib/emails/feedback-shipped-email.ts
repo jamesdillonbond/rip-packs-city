@@ -10,6 +10,7 @@
 // palette as welcome-email.ts (email red #e55a4c is hardcoded on purpose —
 // mail clients have no CSS custom properties).
 
+import { emailBrandHeader } from "@/lib/emails/brand"
 import { emailLink } from "./email-link"
 
 const ACCENT = "#e55a4c"
@@ -88,6 +89,7 @@ export function buildFeedbackShippedHtml(opts: FeedbackShippedOpts): string {
       <tr><td align="center" style="padding:32px 16px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
           <tr><td style="padding:0 0 16px;">
+            ${emailBrandHeader()}
             <div style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:${ACCENT};font-weight:700;">${esc(head)}</div>
             <div style="font-size:22px;font-weight:700;line-height:1.25;margin-top:6px;">Your ${esc(what)} just shipped</div>
           </td></tr>
@@ -156,6 +158,7 @@ export function buildFeedbackShippedDigestHtml(opts: FeedbackShippedDigestOpts):
       <tr><td align="center" style="padding:32px 16px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
           <tr><td style="padding:0 0 16px;">
+            ${emailBrandHeader()}
             <div style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:${ACCENT};font-weight:700;">Shipped</div>
             <div style="font-size:22px;font-weight:700;line-height:1.25;margin-top:6px;">${opts.items.length} things you asked for just shipped</div>
             <div style="font-size:14px;line-height:1.5;color:${TEXT_MUTED};margin-top:8px;">Thank you for telling us &mdash; this is what the beta is for.</div>

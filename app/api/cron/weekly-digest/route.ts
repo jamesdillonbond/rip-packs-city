@@ -34,6 +34,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat";
 import { commercialSendBlockedReason, commercialSenderLine, REPLY_TO } from "@/lib/emails/sender-identity";
 import { emailLink } from "@/lib/emails/email-link";
+import { emailBrandHeader } from "@/lib/emails/brand";
 import { buildNewItemsBlock } from "@/lib/emails/weekly-digest-news";
 import { buildWeeklyAlertBlock, loadAlertSuggestion, type AlertSuggestion } from "@/lib/emails/alert-suggestion";
 import { buildWeeklyPacksBlock, loadPackWeek, weeklyHeadline, type PackWeek } from "@/lib/emails/weekly-packs";
@@ -142,10 +143,7 @@ function buildEmail(m: CompleteMover, unsubscribeUrl: string, now: Date = new Da
   const dashUrl = emailLink(`${ORIGIN}/dashboard`, "weekly_digest", "dashboard");
   const html = `<!doctype html><html><body style="margin:0;background:#080808;font-family:'Share Tech Mono',Menlo,monospace;color:#fff">
   <div style="max-width:480px;margin:0 auto;padding:32px 24px">
-    <h1 style="font-family:'Barlow Condensed',Arial,sans-serif;font-weight:900;letter-spacing:.04em;text-transform:uppercase;font-size:24px;margin:0 0 4px">
-      Rip Packs <span style="color:#E55A4C">City</span>
-    </h1>
-    <p style="color:rgba(255,255,255,0.55);font-size:12px;margin:0 0 24px">Your weekly portfolio</p>
+    ${emailBrandHeader({ subtitle: "Your weekly portfolio" })}
 
     <div style="border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:20px;margin-bottom:20px">
       <div style="font-size:11px;color:rgba(255,255,255,0.5);text-transform:uppercase;letter-spacing:.12em;margin-bottom:6px">Estimated value</div>

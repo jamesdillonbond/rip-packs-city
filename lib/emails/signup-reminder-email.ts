@@ -1,3 +1,4 @@
+import { EMAIL_LOGO_URL } from "@/lib/emails/brand"
 import { SENDER_LINE, senderPostalAddress, commercialSenderLine } from "@/lib/emails/sender-identity"
 // lib/emails/signup-reminder-email.ts
 //
@@ -16,7 +17,7 @@ const TEXT = "#fafafa"
 const TEXT_MUTED = "rgba(255,255,255,0.65)"
 const TEXT_SUBTLE = "rgba(255,255,255,0.5)" // 0.45 is below AA on the dark email body
 
-const LOGO_URL = "https://www.rippackscity.com/rip-packs-city-logo.png"
+const LOGO_URL = EMAIL_LOGO_URL
 const LOGIN_URL = "https://www.rippackscity.com/login"
 
 export type ReminderStage = "nudge1" | "nudge2"

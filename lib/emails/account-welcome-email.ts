@@ -1,3 +1,4 @@
+import { EMAIL_LOGO_URL } from "@/lib/emails/brand"
 import { SENDER_LINE } from "@/lib/emails/sender-identity"
 import { emailLink } from "./email-link"
 // lib/emails/account-welcome-email.ts
@@ -30,7 +31,7 @@ const TEXT_MUTED = "rgba(255,255,255,0.65)"
 const TEXT_SUBTLE = "rgba(255,255,255,0.5)" // 0.45 is below AA on the dark email body
 
 const SITE = "https://www.rippackscity.com"
-const LOGO_URL = `${SITE}/rip-packs-city-logo.png`
+const LOGO_URL = EMAIL_LOGO_URL
 
 /** Where "manage your account" points. /profile is the signed-in account page. */
 export const ACCOUNT_WELCOME_MANAGE_URL = `${SITE}/profile`

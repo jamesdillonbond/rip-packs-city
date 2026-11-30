@@ -13,6 +13,7 @@
 
 export const maxDuration = 60;
 
+import { brandedOpsHtml } from "@/lib/ops-alert";
 import { closestSeries, parseTeamSeriesChecklists } from "@/lib/entity/team-series-checklists";
 import { fetchChallengeFeed } from "@/lib/challenges/hub-fetchers";
 import { priceRuleNotes } from "@/lib/fmv-basis";
@@ -5100,6 +5101,8 @@ async function executeToolInner(
               to: process.env.ALERT_EMAIL,
               subject: `[RPC Support] ${category} — HIGH urgency`,
               text: `Session: ${ctx.sessionId}\nUser: ${ctx.ownerKey ?? "(anon)"}\nCategory: ${category}\nUrgency: high\n\nIssue:\n${reason}`,
+              // 2026-11-30: branded like every other RPC email (the text, escaped, under the header).
+              html: brandedOpsHtml(`Session: ${ctx.sessionId}\nUser: ${ctx.ownerKey ?? "(anon)"}\nCategory: ${category}\nUrgency: high\n\nIssue:\n${reason}`),
             }),
             // 10s cap — the email half of the same HIGH page; see the Telegram
             // call above for why an unbounded send here is the worst case in

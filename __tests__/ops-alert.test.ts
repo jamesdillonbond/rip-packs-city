@@ -109,8 +109,11 @@ describe("sendOpsAlert per-channel delivery reporting", () => {
     const emailCall = fetchSpy.mock.calls.find((c) => String(c[0]).includes("resend.com"))
     expect(emailCall).toBeDefined()
     const body = JSON.parse((emailCall![1] as any).body)
-    expect(body.html).toBe("<b>RED</b>")
-    // text-only sends must NOT carry an html key (the `...(html ? {html} : {})` arm)
+    // 2026-11-30: ops mail carries the RPC brand header; the caller's html follows it, unchanged.
+    expect(body.html).toContain("<b>RED</b>")
+    expect(body.html).toContain("rip-packs-city-logo-320.png")
+    expect(body.html.indexOf("data-rpc-email-brand")).toBeLessThan(body.html.indexOf("<b>RED</b>"))
+    // (Re-pinned 11-30: text-only sends now carry a branded html wrapper too — see brandedOpsHtml.)
     const telegramCall = fetchSpy.mock.calls.find((c) => String(c[0]).includes("telegram.org"))
     expect(telegramCall).toBeDefined()
   })

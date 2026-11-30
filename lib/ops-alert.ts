@@ -16,6 +16,7 @@
 // distinct from the per-user deal/FMV outbox in lib/alerts.ts. NEVER import
 // this into a "use client" component (it uses the service-role client).
 
+import { emailBrandHeader } from "@/lib/emails/brand";
 import { supabaseAdmin } from "@/lib/supabase";
 import { redactSecrets } from "@/lib/redact-secrets";
 import { escapeTelegramHtml, fitTelegramText } from "@/lib/telegram-message";
@@ -104,13 +105,22 @@ async function sendTelegram(text: string): Promise<Delivery> {
   }
 }
 
+// 2026-11-30 (Trevor: every email carries the RPC logo and branding): ops mail always goes out as
+// HTML with the brand header — a caller's own HTML gets the header prepended (unless it already
+// carries one), and a text-only alert is wrapped (escaped, whitespace kept) under it.
+export function brandedOpsHtml(text: string, html?: string): string {
+  if (html) return html.includes("data-rpc-email-brand") ? html : `${emailBrandHeader({ subtitle: "Ops alert", light: true })}${html}`
+  const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  return `<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto">${emailBrandHeader({ subtitle: "Ops alert", light: true })}<pre style="white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.45;color:#111;margin:0">${esc}</pre></div>`
+}
+
 async function sendEmail(subject: string, text: string, html?: string): Promise<Delivery> {
   if (!RESEND_API_KEY || !ALERT_EMAIL) return { ok: false, reason: "not_configured" };
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: OPS_FROM, reply_to: REPLY_TO, to: [ALERT_EMAIL], subject, text, ...(html ? { html } : {}) }),
+      body: JSON.stringify({ from: OPS_FROM, reply_to: REPLY_TO, to: [ALERT_EMAIL], subject, text, html: brandedOpsHtml(text, html) }),
     });
     if (!res.ok) {
       const body = redactSecrets((await res.text().catch(() => "")).slice(0, 200));
