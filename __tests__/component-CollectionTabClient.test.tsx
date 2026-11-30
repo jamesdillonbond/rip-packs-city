@@ -362,6 +362,35 @@ describe("CollectionTabClient — a failed wallet read must not read as an empty
     }
   })
 
+  // All Day custody: chain count 0, yet the walk fills it (live 11-30: 0 → 6,415). Quiet re-read.
+  it("All Day: a wallet reading 0 on chain is re-read quietly and fills, with no 'still reading' claim", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      PARAMS.collection = "nfl-all-day"
+      searchParams = new URLSearchParams("wallet=0xb09562a023f25262")
+      let filled = false
+      momentsResponse = () =>
+        filled
+          ? json(200, { moments: [MOMENT()], wallet: "0xb09562a023f25262", page: 1, total_count: 6415, total_pages: 129 })
+          : json(200, { moments: [], wallet: "0xb09562a023f25262", page: 1, total_count: 0, total_pages: 0 })
+      const base = fetchMock.getMockImplementation()! as (input: unknown, init?: unknown) => Promise<Response>
+      fetchMock.mockImplementation(async (input: unknown, init?: unknown) => {
+        if (String(input).startsWith("/api/wallet-search")) return json(200, { rows: [], summary: { totalMoments: 0, returnedMoments: 0, remainingMoments: 0 } })
+        return base(input, init)
+      })
+      render(<CollectionTabClient />)
+      await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).startsWith("/api/wallet-search"))).toBe(true))
+      expect(screen.queryByTestId("binder-chain-read-note")).toBeNull()
+      filled = true
+      await act(async () => { await vi.advanceTimersByTimeAsync(20500) })
+      await waitFor(() => expect(screen.getByTestId("moment-table").getAttribute("data-rows")).toBe("1"))
+      expect(screen.queryByTestId("binder-chain-read-note")).toBeNull()
+    } finally {
+      PARAMS.collection = "nba-top-shot"
+      vi.useRealTimers()
+    }
+  })
+
   it("control: a wallet the chain also shows as empty gets no 'still reading' note", async () => {
     searchParams = new URLSearchParams("wallet=0xmine")
     momentsResponse = () => json(200, { moments: [], wallet: "0xmine", page: 1, total_count: 0, total_pages: 0 })

@@ -1116,6 +1116,24 @@ function WalletMomentsBody() {
             // First look at an unwalked wallet: the chain holds moments the cache has none of yet.
             // The server queued the walk (wallet-search after()); re-read page 1 on a backoff.
             const chainTotal = Number(json.summary?.totalMoments ?? 0)
+            // All Day only: a wallet whose moments are all in Dapper custody reads 0 on chain too,
+            // yet the queued walk's studio-index union fills it (live 11-30: 0 on chain → 6,415 in
+            // ~90 s). Re-read quietly — no "still reading" claim about a wallet that may be empty.
+            if (totalCount === 0 && chainTotal === 0 && collectionSlug === "nfl-all-day") {
+              chainPollRef.current = [20000, 45000, 90000].map(function(delay) {
+                return setTimeout(function() {
+                  if (lastSearchedRef.current !== trimmed) return
+                  fetchPaginatedMoments(trimmed, 1, sort, false)
+                    .then(function(r) {
+                      if (lastSearchedRef.current !== trimmed || r.totalCount === 0) return
+                      chainPollRef.current.forEach(function(t) { clearTimeout(t) })
+                      chainPollRef.current = []
+                      track("binder-first-read-filled", { collection: collectionSlug, total: r.totalCount, after_ms: delay, quiet: true })
+                    })
+                    .catch(function() {})
+                }, delay)
+              })
+            }
             if (totalCount === 0 && chainTotal > 0) {
               setChainReadNote(
                 "Reading this wallet from the blockchain for the first time — it holds " +
