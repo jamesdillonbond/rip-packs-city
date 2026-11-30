@@ -90,6 +90,25 @@ describe("readBoardOrLive", () => {
     expect(state.upserts).toHaveLength(0) // consumers never write
   })
 
+  // 2026-11-30 (the Pack Sniper): live prices must not be pre-empted by a 20-minute snapshot.
+  it("liveFirst: a FRESH snapshot does NOT pre-empt a healthy live read", async () => {
+    state.read = snapshotRow(1000, { rows: [{ id: 42 }] })
+    const live = liveOk({ rows: [{ id: 9 }] })
+    const { payload, source } = await readBoardOrLive("pack-sniper", live, 8_000, { liveFirst: true })
+    expect(source).toBe("live")
+    expect((payload as any).rows[0].id).toBe(9)
+    expect(live).toHaveBeenCalledOnce()
+  })
+
+  it("liveFirst: a failed live read still falls back to the last-good snapshot", async () => {
+    state.read = snapshotRow(1000, { rows: [{ id: 42 }] })
+    const live = vi.fn(async () => ({ payload: { rows: [] }, ok: false, rowCount: 0 }))
+    const { payload, source } = await readBoardOrLive("pack-sniper", live, 8_000, { liveFirst: true })
+    expect(source).toBe("stale-cache")
+    expect((payload as any).rows[0].id).toBe(42)
+    expect((payload as any).meta.served_from_cache).toBe(true)
+  })
+
   it("runs live when no snapshot exists and does NOT write", async () => {
     state.read = { data: null, error: null }
     const live = liveOk({ rows: [{ id: 7 }] })

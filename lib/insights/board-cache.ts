@@ -83,6 +83,7 @@ export type BoardCacheKey =
   | "panini-boards"
   | "pack-drops"
   | "squeeze"
+  | "pack-sniper"
 
 /** The hot boards the cron proactively warms. `label` feeds the cron's per-board
  *  telemetry; `key` is the snapshot row + the value each page passes to the cache. */
@@ -103,6 +104,10 @@ export const WARM_BOARDS: { key: BoardCacheKey; label: string; warmEveryMs?: num
   // 2026-11-26: the Top Shot lock-rate squeeze board's default view (~72k buffers per read). Every tick:
   // lock counts move hourly (badge_editions) and asks continuously, so 15 min is the right staleness bound.
   { key: "squeeze", label: "Squeeze board" },
+  // 2026-11-30: the Pack Sniper's crawlable default (Top Shot, 200 rows, high-variance included). Read
+  // LIVE-FIRST by its page (see readBoardOrLive's `liveFirst`): asks move by the minute, so this snapshot is
+  // only the last-good fallback for a cold regeneration that overruns the budget (10 in 24 h, #33's class).
+  { key: "pack-sniper", label: "Pack Sniper" },
 ]
 
 /**
@@ -412,16 +417,24 @@ async function withinBudget<T>(run: () => Promise<T | null>, ms: number): Promis
  *   else live query ok      → serve it            (source: "live")
  *   else stale snapshot     → serve it, marked    (source: "stale-cache")
  *   else                    → serve live's payload (source: "live-degraded", may be empty)
+ *
+ * `liveFirst` (2026-11-30, the Pack Sniper) SKIPS the fresh rung: live → last-good →
+ * degraded. For a board whose numbers are live PRICES, a 20-minute snapshot served
+ * ahead of a healthy live read would make every render staler than the ISR window;
+ * the snapshot's job there is only to stand in when live fails or overruns.
  */
 export async function readBoardOrLive<T extends Record<string, unknown>>(
   key: BoardCacheKey,
   live: () => Promise<BoardLiveResult<T>>,
-  timeoutMs: number = BOARD_LIVE_TIMEOUT_MS
+  timeoutMs: number = BOARD_LIVE_TIMEOUT_MS,
+  opts: { liveFirst?: boolean } = {}
 ): Promise<{ payload: T; source: BoardSource }> {
   // ⚠ BOUNDED. See BOARD_SNAPSHOT_TIMEOUT_MS: this leg cannot throw but it can
   // HANG, and it runs before the live bound gets a say. An unbounded fresh-check
   // is the ladder's own worst case, not the live query's.
-  const fresh = await withinBudget(() => readBoardSnapshot(key), BOARD_SNAPSHOT_TIMEOUT_MS)
+  const fresh = opts.liveFirst
+    ? null
+    : await withinBudget(() => readBoardSnapshot(key), BOARD_SNAPSHOT_TIMEOUT_MS)
   if (fresh && !fresh.stale) {
     return { payload: withCacheMeta(fresh.payload, fresh) as T, source: "fresh-cache" }
   }

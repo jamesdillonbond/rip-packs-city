@@ -30,7 +30,10 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { stripComments } from "../scripts/lib/strip-comments.mjs"
 
-const SERVER = join(process.cwd(), "app", "insights", "pack-sniper", "page.tsx")
+// 2026-11-30: the seed's getPackDeals call moved into the board-cache builder (the page now reads
+// live-first through readBoardOrLive, #33). SERVER is where the seed IS; PAGE must still read through it.
+const SERVER = join(process.cwd(), "lib", "insights", "pack-sniper-default.ts")
+const PAGE = join(process.cwd(), "app", "insights", "pack-sniper", "page.tsx")
 const CLIENT = join(process.cwd(), "app", "insights", "pack-sniper", "PackSniperClient.tsx")
 
 /** ⚠ Comments stripped: both files EXPLAIN this defect in prose, quoting both spellings. */
@@ -41,6 +44,7 @@ function code(p: string): string {
 describe("pack-sniper: the server seed and the client default agree", () => {
   it("locates both halves — a walk that finds nothing reads as coverage", () => {
     expect(code(SERVER)).toContain("getPackDeals(")
+    expect(code(PAGE), "the page no longer seeds through the builder this guard reads").toContain("fetchPackSniperDefault(")
     expect(code(CLIENT)).toContain("showHighVariance")
   })
 
@@ -74,6 +78,6 @@ describe("pack-sniper: the server seed and the client default agree", () => {
   it("the page still claims crawlable rows in its header — the promise this guard keeps", () => {
     // If someone deletes the claim, this guard is arguing for a property the page
     // no longer asserts, and should be revisited rather than silently kept.
-    expect(readFileSync(SERVER, "utf8")).toMatch(/raw server HTML/)
+    expect(readFileSync(PAGE, "utf8")).toMatch(/raw server HTML/)
   })
 })

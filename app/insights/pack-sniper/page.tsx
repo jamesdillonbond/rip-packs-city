@@ -12,10 +12,11 @@
 // RANK, DON'T PRICE — see lib/packs/pack-deals.ts for the honesty rationale.
 // Metadata + JSON-LD live in layout.tsx.
 
-import { getPackDeals, type BookFreshness, type PackDeal } from "@/lib/packs/pack-deals"
+import type { BookFreshness, PackDeal } from "@/lib/packs/pack-deals"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
-import { withBoardBudget } from "@/lib/insights/board-page-fetch"
+import { BOARD_LIVE_TIMEOUT_MS, readBoardOrLive } from "@/lib/insights/board-cache"
+import { fetchPackSniperDefault } from "@/lib/insights/pack-sniper-default"
 import PackSniperClient from "./PackSniperClient"
 
 // Live Dapper Studio fetch is memoized 2m; the API CDN-caches 5m. Match here.
@@ -47,11 +48,24 @@ async function fetchInitial(): Promise<{ deals: PackDeal[]; book: BookFreshness 
     //
     // High-variance rows are flagged in the row rendering, so this does not
     // present lottery packs as honest deals.
-    const res = await withBoardBudget(
-      getPackDeals("nba-top-shot", { limit: 200, includeHighVariance: true }),
+    //
+    // 2026-11-30 (#33's class): read LIVE-FIRST through the board-cache ladder. A cold
+    // regeneration that overran the 8 s budget (10 times on 11-29/30, every backing read
+    // < 100 ms warm) used to cache a degraded page for the whole revalidate window; now
+    // it serves the last COMPLETE board under that board's own fetchedAt. `liveFirst`
+    // because these are live asks: the snapshot never pre-empts a healthy live read.
+    const { payload, source } = await readBoardOrLive(
       "pack-sniper",
+      () => fetchPackSniperDefault(),
+      BOARD_LIVE_TIMEOUT_MS,
+      { liveFirst: true },
     )
-    return { deals: res.deals, book: res.book, fetchedAt: new Date().toISOString(), ok: true }
+    if (source === "live-degraded") {
+      console.error("[insights/pack-sniper] initial fetch: live read failed and no snapshot to fall back to")
+      return { deals: [], book: null, fetchedAt: null, ok: false }
+    }
+    const p = payload as { deals?: PackDeal[]; book?: BookFreshness | null; fetchedAt?: string | null }
+    return { deals: p.deals ?? [], book: p.book ?? null, fetchedAt: p.fetchedAt ?? null, ok: true }
   } catch (e) {
     console.error("[insights/pack-sniper] initial fetch", e instanceof Error ? e.message : e)
     // ⚠ R95: NULL, never the render clock. Found by the structural arm in
