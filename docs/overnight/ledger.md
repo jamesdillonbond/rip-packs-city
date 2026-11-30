@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 6:08 AM PT — 📝 DOCS — the "stale ~4.2 GB DB-size baseline doc" health-report item closed as phantom; 11-30 health report committed; `.cowork-backups/` gitignored
+
+Traced: no repo doc holds ~4.2 GB as a current baseline; the live baseline (the "Rpc weekly health check" task prompt) was reset to 54.9 GB in the ~11-19 audit. Closure recorded at the top of `docs/reference/roadmap-status.md` so the weekly report stops carrying it. Also: `docs/health/PROJECT_HEALTH_2026-11-30.md` committed (4a5464318); `.cowork-backups/` (local scheduled-task prompt backup, holds a credential-shaped string) added to `.gitignore`, kept on disk as the 11-28 freshness-check revert path. Read-only checks: job 851 gate NOT met (274/401 Candy collections lapped, 182 candidates; stays paused for the 5 PM PT task); Vercel error groups all last fired on the pre-fix deployment. **Revert:** revert both commits by message.
+
 ### 2026-11-30 · 5:50 AM PT — 🗄 `gha-schedule-watchdog` stall window 6 h → 9 h (handoff 11-30 queued item 2, now measured)
 
 The measurement the handoff asked for, over the full 72 h retention: 18 schedule-tagged ticks, median gap 2.86 h, **5 gaps > 6 h** (each a false `stalled` → the daily MEDIUM running_but_not_succeeding cluster), 1 > 8 h (max 8.37 h), **0 > 9 h**. Migration `20261130134717` (md5-asserted splice on `cceb594a…`, header rebuilt from the live functiondef): verdict = "a schedule-tagged tick in the last 9 h" (`v_last_sched`), deploy grace 6 h → 9 h. `scheduled_ticks_6h` telemetry unchanged. Trade: a truly dark GHA scheduler is flagged at 9 h instead of 6 h. pg_cron job 484 (`8,38 * * * *`) picks it up next tick. Live md5 `de6c714b…`. **Revert:** invert the two replacements in the file's DO block.
