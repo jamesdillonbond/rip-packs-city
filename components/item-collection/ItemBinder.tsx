@@ -11,6 +11,7 @@ import { useSearchParams } from "next/navigation"
 import { formatCount, formatCurrency } from "@/lib/format"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
 import { itemHref, itemSubtitle } from "@/lib/flow-items/format"
+import { fetchSavedFlowWalletForItems } from "@/lib/profile/saved-wallet-for-collection"
 
 interface Held {
   kind: FlowItemKind
@@ -62,7 +63,21 @@ function WalletForm({ collection, initial }: { collection: "mfl" | "ballerz"; in
 
 export default function ItemBinder({ collection, label }: { collection: "mfl" | "ballerz"; label: string }) {
   const params = useSearchParams()
-  const wallet = params.get("wallet") || params.get("address")
+  const urlWallet = params.get("wallet") || params.get("address")
+  // 2026-11-29: a signed-in collector's saved Dapper wallet opens their binder with no address
+  // typed (Trevor: signed in, the MFL binder asked him for a wallet). `undefined` = still asking;
+  // `null` = signed out or no Flow wallet saved — only then does the address box show.
+  const [saved, setSaved] = useState<string | null | undefined>(undefined)
+  useEffect(() => {
+    let live = true
+    fetchSavedFlowWalletForItems(collection).then((addr) => live && setSaved(addr))
+    return () => {
+      live = false
+    }
+  }, [collection])
+  const wallet = urlWallet || saved || null
+  // Their own binder: no address box (2026-11-07 rule — none for a signed-in collector's own wallet).
+  const own = !!wallet && !!saved && wallet.trim().toLowerCase() === saved
   // The last answer, tagged with the wallet it answers for: "loading" is derived (no answer
   // for THIS wallet yet), so a new wallet can never show the previous wallet's holdings.
   const [result, setResult] = useState<Result | null>(null)
@@ -84,7 +99,9 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
   }, [collection, wallet])
 
   const state: State = !wallet
-    ? { kind: "idle" }
+    ? saved === undefined
+      ? { kind: "loading" }
+      : { kind: "idle" }
     : !result || result.wallet !== wallet
       ? { kind: "loading" }
       : result.kind === "ok"
@@ -112,7 +129,7 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
       <section className="rpc-card" style={{ padding: 16 }} data-state="empty">
         <h2 style={h2}>{`Your ${label}`}</h2>
         <p style={muted}>{`This wallet holds no ${collection === "mfl" ? "MFL Players, Clubs or Packs" : "Ballerz"}.`}</p>
-        <WalletForm collection={collection} initial={wallet} />
+        {own ? null : <WalletForm collection={collection} initial={wallet} />}
       </section>
     )
   }
@@ -121,7 +138,7 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
   return (
     <section className="rpc-card" style={{ padding: 16 }} data-state="holdings">
       <h2 style={h2}>{`Your ${label}`}</h2>
-      <WalletForm collection={collection} initial={wallet} />
+      {own ? null : <WalletForm collection={collection} initial={wallet} />}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "12px 0" }}>
         <button type="button" className="rpc-chip" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All</button>
         {kinds.map((k) => (

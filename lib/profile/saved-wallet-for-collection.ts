@@ -64,3 +64,33 @@ export async function fetchSavedUfcAptosAccount(): Promise<string | null> {
     return null;
   }
 }
+
+/**
+ * The signed-in collector's Dapper (Flow) wallet for an ITEM-grain Flow collection (MFL, BALLERZ),
+ * or null — signed out, no Flow wallet saved, or the read failed (2026-11-29).
+ *
+ * Why not fetchSavedWalletForCollection: saved wallets are scoped per collection, and nobody has
+ * saved a wallet "under MFL" — a collector saves their ONE Dapper wallet (one per account,
+ * 2026-11-07) under Top Shot / All Day / Pinnacle. MFL and BALLERZ live in that same Dapper wallet,
+ * so a wallet saved under this collection wins, and otherwise any saved Flow (0x + 16 hex) wallet.
+ * Trevor, 11-29: signed in, the MFL binder asked him for a wallet address.
+ */
+export async function fetchSavedFlowWalletForItems(collectionSlug: string): Promise<string | null> {
+  const uuid = ownLookup(COLLECTION_UUID_BY_SLUG, collectionSlug);
+  try {
+    const me = await fetch("/api/profile/me", { cache: "no-store", credentials: "include" }).catch(() => null);
+    if (me?.ok) {
+      const body = await me.json().catch(() => null);
+      if (body && typeof body === "object" && "user" in body && body.user == null) return null;
+    }
+    const res = await fetch("/api/profile/saved-wallets", { cache: "no-store" });
+    if (!res.ok) return null;
+    const json = await res.json().catch(() => null);
+    const wallets: Array<{ wallet_addr?: string; collection_id?: string }> = Array.isArray(json?.wallets) ? json.wallets : [];
+    const flow = wallets.filter((w) => typeof w?.wallet_addr === "string" && /^0x[0-9a-fA-F]{16}$/.test(w.wallet_addr.trim()));
+    const pick = (uuid ? flow.find((w) => w.collection_id === uuid) : undefined) ?? flow[0];
+    return pick?.wallet_addr ? pick.wallet_addr.trim().toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}

@@ -36,11 +36,56 @@ beforeEach(() => { SEARCH = new URLSearchParams() })
 afterEach(() => cleanup())
 
 describe("ItemBinder", () => {
-  it("asks for a wallet when none is given, without fetching", () => {
-    const f = vi.fn(); globalThis.fetch = f as unknown as typeof fetch
+  function routed(routes: { me?: unknown; saved?: unknown; savedStatus?: number; holdings?: unknown }) {
+    const f = vi.fn(async (url: string) => {
+      if (url.startsWith("/api/profile/me")) return new Response(JSON.stringify(routes.me ?? { user: null }), { status: 200 })
+      if (url.startsWith("/api/profile/saved-wallets")) return new Response(JSON.stringify(routes.saved ?? { wallets: [] }), { status: routes.savedStatus ?? 200 })
+      return new Response(JSON.stringify(routes.holdings ?? answer()), { status: 200 })
+    })
+    globalThis.fetch = f as unknown as typeof fetch
+    return f
+  }
+  const holdingsCalls = (f: ReturnType<typeof vi.fn>) => f.mock.calls.filter((c) => String(c[0]).startsWith("/api/flow-items/holdings"))
+
+  it("signed out with no wallet given: asks for one, without reading holdings", async () => {
+    const f = routed({ me: { user: null } })
     render(<ItemBinder collection="mfl" label="MFL" />)
-    expect(screen.getByText(/Enter a Flow wallet/)).toBeTruthy()
-    expect(f).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.getByText(/Enter a Flow wallet/)).toBeTruthy())
+    expect(holdingsCalls(f)).toHaveLength(0)
+  })
+
+  // 2026-11-29 (Trevor, signed in: "it is asking me for a wallet address"): the saved Dapper wallet
+  // is saved under Top Shot, not MFL — the binder must open it anyway, with no address box.
+  it("signed in: opens the saved Dapper wallet from another collection, no address box", async () => {
+    const f = routed({
+      me: { user: { id: "u1" } },
+      saved: { wallets: [{ wallet_addr: "0x016D63F926372090", collection_id: "95f28a17-224a-4025-96ad-adf8a4c63bfd" }] },
+    })
+    render(<ItemBinder collection="mfl" label="MFL" />)
+    await waitFor(() => expect(screen.getByText("Satoshi Miyoshi")).toBeTruthy())
+    expect(String(holdingsCalls(f)[0][0])).toContain(`wallet=${W}`)
+    expect(screen.queryByText(/Enter a Flow wallet/)).toBeNull()
+    expect(screen.queryByPlaceholderText(/Flow wallet address/)).toBeNull()
+  })
+
+  it("signed in: never shows the address box while the saved wallet is still being looked up", () => {
+    globalThis.fetch = vi.fn(() => new Promise<Response>(() => {})) as unknown as typeof fetch
+    render(<ItemBinder collection="mfl" label="MFL" />)
+    expect(screen.queryByPlaceholderText(/Flow wallet address/)).toBeNull()
+  })
+
+  it("a non-Flow saved wallet (Solana) is not used; the address box shows", async () => {
+    routed({ me: { user: { id: "u1" } }, saved: { wallets: [{ wallet_addr: "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU", collection_id: "x" }] } })
+    render(<ItemBinder collection="mfl" label="MFL" />)
+    await waitFor(() => expect(screen.getByText(/Enter a Flow wallet/)).toBeTruthy())
+  })
+
+  it("a friend's ?wallet= keeps the address box for a signed-in reader", async () => {
+    SEARCH = new URLSearchParams({ wallet: "0x1111111111111111" })
+    routed({ me: { user: { id: "u1" } }, saved: { wallets: [{ wallet_addr: W, collection_id: "x" }] } })
+    render(<ItemBinder collection="mfl" label="MFL" />)
+    await waitFor(() => expect(screen.getByText("Satoshi Miyoshi")).toBeTruthy())
+    expect(screen.getByPlaceholderText(/Flow wallet address/)).toBeTruthy()
   })
 
   it("a failed read says it couldn't read — never that the wallet holds nothing", async () => {
