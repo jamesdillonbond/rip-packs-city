@@ -62,5 +62,27 @@ export function initFcl() {
 // because it no longer touches wallet discovery — see the note above MAINNET_CONFIG.
 initFcl()
 
-// Default export for compatibility with any existing imports of this module
-export default fcl
+// ⭐ 2026-11-30 — server-side reads run at the latest SEALED block, not FCL's default `final`.
+//
+// fcl.query defaults to isSealed=false → POST /v1/scripts?block_height=final, and the public
+// access node (rest-mainnet.onflow.org) stalls ~3 s on a large share of `final` script
+// executions. Measured 11-30 ~1:00 PM PT with curl, KnotBean's Top Shot getIDs script, same
+// connection and payload: `final` 7 of 24 calls at 3.6–4.4 s (median ~1.1 s); `sealed` 0 of
+// 24 (0.37–0.80 s, median ~0.56 s). In production that was /api/wallet-search's bimodal
+// fetch_owned_ids (1.1 s / 4.1 s) and enrich_moments (0.9 s / 3.9 s).
+//
+// Sealed trails final by a few seconds — irrelevant for ownership / metadata / catalogue reads,
+// which is everything that imports this default export. Code that must read its own just-sent
+// transaction (trade room, breaks, giveaways) imports @onflow/fcl directly and is unaffected; a
+// caller here that needs `final` can still pass isSealed: false explicitly.
+// Pinned by __tests__/flow-reads-run-at-sealed.test.ts.
+type QueryOpts = NonNullable<Parameters<typeof fcl.query>[0]>
+export function querySealed(opts: QueryOpts = {} as QueryOpts) {
+  return fcl.query({ isSealed: true, ...opts })
+}
+
+// Default export for compatibility with any existing imports of this module — FCL with
+// query() defaulting to sealed.
+const serverFcl = { ...fcl, query: querySealed } as typeof fcl
+
+export default serverFcl
