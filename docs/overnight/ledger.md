@@ -13,6 +13,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 12:40 PM PT — ⚡ wallet search stops making a user wait to rediscover the dead Top Shot GraphQL host
+- **Why:** `public-api.nbatopshot.com` still answers 530 / Cloudflare 1033 (re-checked 12:25 PM PT). The 11-15 breaker kept its state per serverless instance and started CLOSED, so every fresh instance made one search pay ~3 s (8 calls: 429 → 2 s retry sleep → 530) before tripping. 375 `failed with 530` lines in 6 h, all `/api/wallet-search`; `enrich_moments` split 0.9 s / 3.9 s by that wait (KnotBean 12:13 PM PT: 8.9 s total, enrich 3.9 s).
+- **Code:** `lib/wallet-search/topshot-gql-breaker.ts` v2 — unknown (cold) or stale-dead state → skip the call at once and start ONE deduplicated background probe (`{ __typename }`, 5 s bound, passed in by the route so the breaker imports no Top Shot client); a probe that answers re-enables the leg, no deploy needed. Skipped rows take the same chain-metadata + wallet-cache path a dead host already produced. Tests: 4 new cold-start cases (all red on the old breaker) + 1 re-pinned window case; 3 healthy-host route suites now say "alive" explicitly.
+- **Expect:** cold-instance searches ~3 s faster; `failed with 530` lines → ~0 (probe failures are silent).
+- **Revert:** `git revert` the code commit (find by message "dead Top Shot GraphQL host").
+
 ### 2026-11-30 · 12:38 PM PT — 📝 ipfs-media fix VERIFIED live, Error group NOT fully closed (one unexplained occurrence); lesson filed
 - `8b6b53b` READY 12:26 PM PT, aliased to www. Live: two real CIDs → 200 image/png (5.5 MB, 3.9 MB), `ok` + `streamed` lines for each.
 - ⚠ One "another gateway answered first" still logged at 12:27 PM PT on the new deployment (filebase won in 101 ms, oversize redirect). Local Node 22 repro prints nothing for any abort timing; Next's fetch-cache path suppresses aborted-signal warnings. Emitter unidentified, benign — handoff item stays OPEN with this evidence (testing-and-ci.md).
