@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 1:32 PM PT — 📏 wallet-search timing line names where enrich time goes
+- **Code:** `[wallet-search] timing` now adds `enrich_meta` (chain metadata batch, from enrich start), `enrich_subnames` (parallel names read) and `chain_hedges` (how many chain reads started a second attempt). `hedged()` takes an optional `onHedge` callback. Logging only — no behaviour change. Tests: hedge callback case + timing-line assertion.
+- **Why:** after 9174a35 + 72c4c39 one search still spent 3.5 s in `enrich_moments` and the line could not say on what.
+- **Revert:** `git revert` the code commit (find by message "names where enrich time goes").
+
 ### 2026-11-30 · 1:13 PM PT — ⚡ wallet search hedges a stalled chain read
 - **Why:** after 9174a35 (sealed reads) the median `enrich_moments` fell ~0.9 → ~0.3 s, but a ~3 s stall remained on some calls (1:05 PM PT: 3 of 14 stage reads); a sandbox saw one 3.4 s stall on a fresh connection at sealed — the shape of a lost connection packet being resent.
 - **Code:** new `lib/upstream/hedge.ts` `hedged(attempt, ms)` — if the first attempt has not answered in `ms`, start one identical second attempt; first success wins; a fast failure returns at once (never hedged); at most two attempts. Used ONLY for wallet search's three chain reads (Top Shot getIDs, All Day getIDs, metadata batch) at 1.8 s — not the backfill walks (access node caps at 100 req/s). Test `__tests__/upstream-hedge.test.ts` (8 cases).
