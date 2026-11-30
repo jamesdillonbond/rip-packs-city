@@ -13,6 +13,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 12:24 PM PT — 🐛 ipfs-media loser cancel made SYNCHRONOUS (the morning fix aborted first); its test was vacuous on ORDER
+- `app/api/public/ipfs-media/[cid]/route.ts`: this morning's fix scheduled each settled loser's `body.cancel()` with `attempts[i].then(...)` and aborted on the next line — the `.then` runs a microtask later, so the abort always errored the stream first. The Error group "ipfs-media: another gateway answered first" fired again at 11:46 AM PT on the deployment carrying the fix (`e28316d`). Now each attempt records its 2xx body synchronously in `settledBodies[i]`, and the loser loop cancels it before `abort()` on the same tick.
+- `__tests__/api-public-ipfs-media-cid.test.ts`: the loser test asserted only that cancel was CALLED, which the broken ordering satisfied. It now records `cancel:i`/`abort:i` events off the real signal and requires cancel before abort — RED on the shipped code ("cancel must precede abort: expected 3 to be less than 0"), green after.
+- Also observed, not ours: Dapper's studio-platform GraphQL has answered **HTTP 530** since ~10:55 AM PT (`snapshot-pack-asks` last ok 10:53 AM PT; `/api/pack-listings` + Pack Sniper answer honest 503 `upstream_unavailable`). No change — a stale fallback on a sniper would show sold packs as live deals.
+- Revert: `git revert` the code commit "ipfs-media: cancel a settled loser's body synchronously, before its abort".
+
 ### 2026-11-30 · 12:20 PM PT — 🕐 two heavy cron lanes moved off minute x4 (binder burst)
 - **DB (applied 12:16 PM PT):** `cron.alter_job` 933 rpc-topshot-rip-pricing-backlog `4-54/10` → `5-55/10`; 629 rpc-pinnacle-sale-serials `4-59/10` → `8-58/10`. Measured over 24 h: 619 (avg 21.5 s), 933 (21.9 s) and 629 (4.7 s) all started at x4; busy-seconds per minute-of-ten x4 15,028 vs x5 7,567 (quietest) and x8 10,150. Same cadence and commands. Migration `20261130201500_audit_20261130_stagger_two_lanes_off_minute_four.sql`; `docs/operations/cron-schedule.md` updated.
 - Also dropped the leftover A/B scratch `zz_ab2_get_wallet_moments_with_fmv`.
