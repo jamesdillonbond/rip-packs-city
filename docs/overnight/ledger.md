@@ -13,6 +13,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 11:52 AM PT — ⚡ whale binders price only the page shown (KnotBean 9,208 Moments: 77,147 → 29,144 buffers/page)
+- **DB (applied 11:50 AM PT):** `get_wallet_moments_with_fmv` — an unfiltered value sort on Top Shot / All Day picks the page's ids from `wallet_moments_cache.fmv_usd`, then reads editions + latest snapshot only for those. Shown prices unchanged (page re-sorted on the exact snapshot). A/B vs live: 18/18 unchanged-path calls and 24/24 fast-path calls byte-identical, KnotBean identical (total 9,208). Migration `20261130194500_audit_20261130_wallet_moments_fast_value_page.sql`; pin + 9 new fast-page assertions in `supabase/tests/get_wallet_moments_with_fmv.sql`.
+- **Code:** `/api/collection-moments` starts `get_wallet_total_fmv` + `get_acquisition_stats` BEFORE awaiting the page read (they used to run after it). Test `__tests__/collection-moments-side-reads-start-with-the-page.test.ts` (times out on the old route).
+- **Not done:** staggering cron jobs 629/933 off the shared minute — needs a fresh read of the live schedules first.
+- **Revert:** re-apply `20261101163512`'s function body; `git revert` the code commit (find by message "whale binders").
+
 ### 2026-11-30 · 11:44 AM PT — ⚡ Fast Break sync reader: Top Shot Run 4 night contests are UUIDs now
 
 Top Shot's Run 4 (11-30) changed each night's `?contest=` from `contest-run-nba-<mode>-<runStart>-<night>` to an opaque `contest-<uuid>`; the reader returned `no_contest_id` and the new run never reached RPC. `TOPSHOT_READER_SOURCE` now waits for the chip's own `data-testid="fastbreak-day-contest-<uuid>"` and rebuilds the unchanged `contest-run-nba-<mode>-<runStart>` prefix from the page's embedded live `atlas.v1.Run` (status 2, mode 1/2), scanned once per sync; the old format still works. Verified live: Classic Run 4 (Nov 30–Dec 13) landed 13 nights, 0 empty targets, is_active moved. New test pins it (planted-defect red on the old reader). **Revert:** revert the commit by message (reader-only; no DB change).
