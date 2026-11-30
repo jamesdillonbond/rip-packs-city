@@ -6,6 +6,7 @@
 //   no wallet given · the read failed · the wallet holds none · the holdings.
 
 import Link from "next/link"
+import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
 import { useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { formatCount, formatCurrency } from "@/lib/format"
@@ -165,7 +166,7 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
             <Link key={`${i.kind}:${i.nft_id}`} href={itemHref(collection, i.kind, i.nft_id)} className="rpc-card" style={{ padding: 8, color: "inherit" }}>
               {i.image_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={i.image_url} alt="" width={140} height={140} style={{ width: "100%", height: "auto", borderRadius: 6 }} loading="lazy" />
+                <img src={proxyIpfsImageUrl(i.image_url, 320) ?? undefined} alt="" width={140} height={140} style={{ width: "100%", height: "auto", borderRadius: 6 }} loading="lazy" />
               ) : null}
               <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, marginTop: 6 }}>{i.name ?? `${FLOW_ITEM_UNITS[i.kind].one} #${i.nft_id}`}</div>
               <div style={{ ...muted, fontSize: 12 }}>{i.read ? itemSubtitle(i.kind, i.overall, i.positions, i.division) : "Details not read"}</div>

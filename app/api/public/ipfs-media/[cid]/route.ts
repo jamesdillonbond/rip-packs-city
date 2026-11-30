@@ -44,6 +44,11 @@ export const runtime = "edge";
 // echoed into the upstream path, so this allowlist regex is the SSRF guard —
 // alnum only, no slashes/dots/query that could redirect the fetch elsewhere.
 const CID_RE = /^(Qm[1-9A-HJ-NP-Za-km-z]{44}|b[a-z2-7]{40,})$/;
+// 🚨 OPTIONAL `?f=<file>` — ONE FILE INSIDE A FOLDER CID (BALLERZ art, 2026-11-29: every Baller
+// image is `<dir-cid>/<n>.png`). It is echoed into the upstream path, so it is held to the same
+// standard as CID_RE: ONE segment, alnum/`_`/`-`, an optional short extension — no `/`, no `..`,
+// no `%`, no query. Anything else is a 400, never a fetch. Built by lib/ipfs-media.ts IPFS_DIR_FILE_RE.
+const FILE_RE = /^[A-Za-z0-9_-]{1,64}(?:\.[A-Za-z0-9]{1,8})?$/;
 // ⭐ ORDERED BY MEASURED AVAILABILITY, primary first — see the note in GET().
 // Both hosts are ALREADY in proxy.ts CSP `img-src` AND `media-src`, which is why
 // this list is these two: the oversize path below 302s the browser straight at
@@ -93,10 +98,17 @@ const CID_RE = /^(Qm[1-9A-HJ-NP-Za-km-z]{44}|b[a-z2-7]{40,})$/;
 // CID, and these bases are literals — never build one from request input.
 // ⚠ Adding a host here REQUIRES adding it to proxy.ts CSP `img-src` AND
 // `media-src`, because the oversize path 302s the browser straight at it.
+// ⭐ FOURTH GATEWAY 2026-11-29 — ipfs.filebase.io. Probed on BALLERZ folder paths that night:
+// filebase 5/5 200 image/png in <1 s; ipfs.io answered a Cloudflare bot challenge (browser) or
+// 429 (sandbox); gateway.pinata.cloud 429; ipfs.dapperlabs.com 403 (not Dapper-pinned). It is
+// LAST so the order of statuses passed through on total failure is unchanged for every other
+// collection; losers are aborted the moment one answers, so the extra slot costs nothing.
+// Already in proxy.ts CSP img-src + media-src (same night), as the oversize redirect requires.
 const GATEWAYS = [
   "https://ipfs.dapperlabs.com/ipfs/",
   "https://gateway.pinata.cloud/ipfs/",
   "https://ipfs.io/ipfs/",
+  "https://ipfs.filebase.io/ipfs/",
 ] as const;
 
 // Objects at or below this stream through us and cache at the edge; above it we
@@ -160,6 +172,12 @@ export async function GET(
   if (!CID_RE.test(cid)) {
     return new NextResponse(null, { status: 400 });
   }
+  const file = _req?.nextUrl?.searchParams.get("f") ?? null;
+  if (file !== null && !FILE_RE.test(file)) {
+    return new NextResponse(null, { status: 400 });
+  }
+  // The upstream object: the CID itself, or one file inside it.
+  const target = file === null ? cid : `${cid}/${file}`;
 
   const startedMs = Date.now();
 
@@ -240,7 +258,7 @@ export async function GET(
   const attempts = GATEWAYS.map(async (base, i) => {
     let res: Response;
     try {
-      res = await fetch(`${base}${cid}`, {
+      res = await fetch(`${base}${target}`, {
         headers: { "User-Agent": "rip-packs-city/ipfs-media" },
         signal: controllers[i].signal,
       });
@@ -355,7 +373,7 @@ export async function GET(
   // and leave the logs saying nothing about why. Fixing the behaviour without
   // fixing the record leaves the incidence unmeasurable.
   const gateway = new URL(winner.base).host;
-  const upstreamUrl = `${winner.base}${cid}`;
+  const upstreamUrl = `${winner.base}${target}`;
 
   // Headers are in. Re-arm the WINNER's controller for the transfer, so the body
   // gets its own budget instead of inheriting the remainder of the headers one.

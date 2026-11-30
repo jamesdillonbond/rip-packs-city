@@ -5,6 +5,7 @@
 // succeeded and is empty (says what that means), or rows. No panel fabricates a number.
 
 import Link from "next/link"
+import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
 import { formatCount, formatCurrency } from "@/lib/format"
 import type { Collection } from "@/lib/collections"
 import {
@@ -83,7 +84,7 @@ function SalesTable({ rows, urlSlug, showItem = true }: { rows: SaleView[]; urlS
                   <Link href={itemHref(urlSlug, r.kind, r.nft_id)} style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "inherit" }}>
                     {r.image_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={r.image_url} alt="" width={32} height={32} style={{ borderRadius: 4, objectFit: "cover" }} loading="lazy" />
+                      <img src={proxyIpfsImageUrl(r.image_url, 160) ?? undefined} alt="" width={32} height={32} style={{ borderRadius: 4, objectFit: "cover" }} loading="lazy" />
                     ) : null}
                     <span>{r.name ?? `${FLOW_ITEM_UNITS[r.kind].one} #${r.nft_id}`}</span>
                   </Link>
@@ -389,7 +390,7 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
                 <>
                   {b.image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={b.image_url} alt={b.title ?? `Baller #${b.baller_number}`} width={140} height={140} style={{ width: "100%", height: "auto", borderRadius: 6 }} loading="lazy" />
+                    <img src={proxyIpfsImageUrl(b.image_url, 320) ?? undefined} alt={b.title ?? `Baller #${b.baller_number}`} width={140} height={140} style={{ width: "100%", height: "auto", borderRadius: 6 }} loading="lazy" />
                   ) : null}
                   <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, marginTop: 6 }}>{b.title ?? `Baller #${b.baller_number ?? "?"}`}</div>
                   {b.set_id !== 2 ? <div className="rpc-label">{`Gaia set ${b.set_id}`}</div> : null}
@@ -504,7 +505,7 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
       <section className="rpc-card" style={{ ...card, display: "flex", gap: 16, flexWrap: "wrap" }}>
         {it?.image_url ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={it.image_url} alt={title} width={180} height={180} style={{ borderRadius: 8, objectFit: "contain" }} />
+          <img src={proxyIpfsImageUrl(it.image_url, 640) ?? undefined} alt={title} width={180} height={180} style={{ borderRadius: 8, objectFit: "contain" }} />
         ) : null}
         <div style={{ flex: "1 1 260px" }}>
           <div className="rpc-label">{`${collection.label} ${unit} · #${nftId}`}</div>

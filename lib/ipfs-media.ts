@@ -19,11 +19,22 @@
 // the CID from a gateway that is still alive. Deleting it would leave such a URL
 // hotlinking a decommissioned host — i.e. removing it makes the failure WORSE,
 // which is the opposite of what "keep it in sync with the CSP" would suggest.
+// 2026-11-29: ipfs.filebase.io added — BALLERZ (Gaia) art is stored on it (lib/flow-items/media.ts).
 const IPFS_GATEWAY_RE =
-  /^https?:\/\/(?:ipfs\.io|ipfs\.dapperlabs\.com|cloudflare-ipfs\.com)\/ipfs\/([A-Za-z0-9]+)/;
+  /^https?:\/\/(?:ipfs\.io|ipfs\.dapperlabs\.com|cloudflare-ipfs\.com|ipfs\.filebase\.io)\/ipfs\/([A-Za-z0-9]+)/;
+
+// 🚨 A FILE INSIDE A FOLDER CID — `<gateway>/ipfs/<dir-cid>/<file>` (BALLERZ art, 2026-11-29).
+// IPFS_GATEWAY_RE above captures only the CID and so DROPPED the file: the proxy then
+// served the folder, not the picture. This form is checked FIRST and carries the file as
+// `?f=`, which the route validates against the same strict one-segment pattern (no `/`,
+// no `..`) before it reaches an upstream URL. Anything looser falls through unchanged.
+export const IPFS_DIR_FILE_RE =
+  /^https?:\/\/(?:ipfs\.io|ipfs\.dapperlabs\.com|cloudflare-ipfs\.com|ipfs\.filebase\.io)\/ipfs\/([A-Za-z0-9]+)\/([A-Za-z0-9_-]{1,64}(?:\.[A-Za-z0-9]{1,8})?)$/;
 
 export function proxyIpfsUrl(url: string | null | undefined): string | null {
   if (!url) return null;
+  const f = url.match(IPFS_DIR_FILE_RE);
+  if (f) return `/api/public/ipfs-media/${f[1]}?f=${f[2]}`;
   const m = url.match(IPFS_GATEWAY_RE);
   if (!m) return url;
   return `/api/public/ipfs-media/${m[1]}`;
@@ -61,6 +72,9 @@ export function proxyIpfsImageUrl(
   width: IpfsThumbWidth = IPFS_THUMB_DEFAULT_WIDTH,
 ): string | null {
   if (!url) return null;
+  // A file inside a folder CID cannot be resized by CID (the resizer would get the folder):
+  // serve it unresized through the media proxy. Ballerz art is a few-KB pixel PNG.
+  if (IPFS_DIR_FILE_RE.test(url)) return proxyIpfsUrl(url);
   const m = url.match(IPFS_GATEWAY_RE);
   if (m) return `/api/public/ipfs-thumb/${m[1]}?w=${width}`;
   // 2026-10-26: Candy MLB's card art is a full-size 3.9–7.5 MB PNG on arweave.net; the same resize,
@@ -82,6 +96,8 @@ export function proxyIpfsUrlAbsolute(
   baseUrl: string
 ): string | null {
   if (!url) return null;
+  const f = url.match(IPFS_DIR_FILE_RE);
+  if (f) return `${baseUrl}/api/public/ipfs-media/${f[1]}?f=${f[2]}`;
   const m = url.match(IPFS_GATEWAY_RE);
   if (!m) return url;
   return `${baseUrl}/api/public/ipfs-media/${m[1]}`;
