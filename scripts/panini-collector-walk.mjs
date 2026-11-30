@@ -295,6 +295,18 @@ export function thrownWalkResult(e) {
   return failedWalkResult(`walk threw: ${String(msg).split("\n")[0].slice(0, 300)}${frame ? ` (${frame.slice(0, 200)})` : ""}; posted as an incomplete read, nothing retired`)
 }
 
+/**
+ * True when a walk's throw means the shared browser / context itself is gone, not that this one profile
+ * failed. On 11-29 (3:49 PM PT) the context died mid-run and every walk left in the batch threw
+ * `browserContext.newPage: Target page, context or browser has been closed` within 1.6 s: 8 profiles
+ * posted as failed walks that never reached Panini at all. After this error main() reopens the browser
+ * once; if that fails it stops, and the rest wait for the next run (as with the budget).
+ */
+export function isDeadBrowserError(e) {
+  const msg = e instanceof Error ? e.message : String(e ?? "")
+  return /Target page, context or browser has been closed|Target closed|Browser has been closed|browser has disconnected/i.test(msg)
+}
+
 /** The ingest body a walk that never returned posts (watchdog / fatal exit): nothing retires. */
 export function abortedWalkBody(nickname, walkStartedAt, reason) {
   return {
@@ -784,15 +796,25 @@ async function main() {
 
   const { chromium } = await import("playwright")
   const cdp = process.env.PANINI_CDP_URL
-  const browser = cdp
-    ? await chromium.connectOverCDP(cdp, { timeout: 30_000 })
-    : await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) })
-  const ctx = cdp ? browser.contexts()[0] ?? (await browser.newContext()) : await browser.newContext({ viewport: { width: 1366, height: 900 } })
+  const openBrowser = async () => {
+    const b = cdp
+      ? await chromium.connectOverCDP(cdp, { timeout: 30_000 })
+      : await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) })
+    const c = cdp ? b.contexts()[0] ?? (await b.newContext()) : await b.newContext({ viewport: { width: 1366, height: 900 } })
+    return { b, c }
+  }
+  let { b: browser, c: ctx } = await openBrowser()
+  let browserGone = false
   const summary = []
   let anyFailed = false
   const allNames = new Map()
   try {
     for (const [i, nickname] of targets.entries()) {
+      if (browserGone) {
+        log(`browser could not be reopened — not starting: ${targets.slice(i).join(", ")} (they lead the next run)`)
+        anyFailed = true
+        break
+      }
       if (!mayStartWalk(runStartedMs, Date.now(), budgetMin)) {
         log(`budget of ${budgetMin} min reached — not starting: ${targets.slice(i).join(", ")} (the plan puts the least recently walked first, so they lead the next run)`)
         break
@@ -812,6 +834,23 @@ async function main() {
       } catch (e) {
         log(`  ${nickname}: walk threw — ${e instanceof Error ? e.stack : e} — recording it and moving on`)
         walked = thrownWalkResult(e)
+        if (isDeadBrowserError(e)) {
+          log("  browser/context is gone — reopening it for the rest of the batch")
+          await withDeadline(browser.close().catch(() => {}), 15_000)
+          try {
+            const reopened = await withDeadline(openBrowser(), 60_000)
+            if (reopened === TIMED_OUT) {
+              log("  reopen did not finish in 60 s")
+              browserGone = true
+            } else {
+              browser = reopened.b
+              ctx = reopened.c
+            }
+          } catch (re) {
+            log(`  reopen failed — ${re instanceof Error ? re.message : re}`)
+            browserGone = true
+          }
+        }
       }
       if (walked === TIMED_OUT) log(`  ${nickname}: walk did not finish within ${(deadlineMs / 60_000).toFixed(1)} min — abandoning it and moving on`)
       const res = walked === TIMED_OUT ? hungWalkResult(deadlineMs) : walked

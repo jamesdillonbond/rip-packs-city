@@ -29,6 +29,7 @@ import {
   walkDeadlineMs,
   hungWalkResult,
   thrownWalkResult,
+  isDeadBrowserError,
   abortedWalkBody,
   walkOrder,
   mergeTargets,
@@ -374,5 +375,18 @@ describe("thrownWalkResult / abortedWalkBody", () => {
     expect(b).toMatchObject({ op: "ingest", username: "someone", complete: false, profile_state: "unknown", holdings: [], error: "WATCHDOG: x" })
     // the same shape the receiver takes from a normal walk (ingestPayloads keeps it as ONE body)
     expect(ingestPayloads(b, [])).toHaveLength(1)
+  })
+})
+
+describe("isDeadBrowserError — a dead shared browser is not one profile's failure", () => {
+  it("recognises the 11-29 Playwright message and its siblings", () => {
+    expect(isDeadBrowserError(new Error("browserContext.newPage: Target page, context or browser has been closed"))).toBe(true)
+    expect(isDeadBrowserError(new Error("page.goto: Target closed"))).toBe(true)
+    expect(isDeadBrowserError("Browser has been closed")).toBe(true)
+  })
+  it("does not treat an ordinary walk failure as a dead browser", () => {
+    expect(isDeadBrowserError(new Error("page.goto: Timeout 30000ms exceeded"))).toBe(false)
+    expect(isDeadBrowserError(new Error("net::ERR_NAME_NOT_RESOLVED"))).toBe(false)
+    expect(isDeadBrowserError(undefined)).toBe(false)
   })
 })
