@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 11:44 AM PT — ⚡ Fast Break sync reader: Top Shot Run 4 night contests are UUIDs now
+
+Top Shot's Run 4 (11-30) changed each night's `?contest=` from `contest-run-nba-<mode>-<runStart>-<night>` to an opaque `contest-<uuid>`; the reader returned `no_contest_id` and the new run never reached RPC. `TOPSHOT_READER_SOURCE` now waits for the chip's own `data-testid="fastbreak-day-contest-<uuid>"` and rebuilds the unchanged `contest-run-nba-<mode>-<runStart>` prefix from the page's embedded live `atlas.v1.Run` (status 2, mode 1/2), scanned once per sync; the old format still works. Verified live: Classic Run 4 (Nov 30–Dec 13) landed 13 nights, 0 empty targets, is_active moved. New test pins it (planted-defect red on the old reader). **Revert:** revert the commit by message (reader-only; no DB change).
+
 ### 2026-11-30 · 9:51 AM PT — 📝 weekly email Panini block VERIFIED on its first real send
 
 Docs only. `weekly-digest` 8:33 AM PT: ok, sent 57, 0 guard errors. Trevor's email shows "Panini cards · included above" $280.00 / 151 cards; Estimated value $68,304.74 = moments + packs + Panini exactly; +3.28% like-for-like (Panini prior 11-23 $277 at 151 cards). 16 recipients have a linked Panini username; block present/absent spot-checked correctly. ✅ line added to `docs/strategy/features/wallet-and-portfolio.md` (2026-11-25/26 section). **Revert:** revert the commit by message.
