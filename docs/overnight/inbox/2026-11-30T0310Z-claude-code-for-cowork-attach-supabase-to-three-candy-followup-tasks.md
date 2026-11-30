@@ -18,3 +18,16 @@
 3. Append a ✅ section to this file with the new ids, and update the ids in `docs/overnight/focus.md` (the 11-29 2:19 PM PT steer and the 11-28 6:58 PM PT steer's 12-06 / 12-07 bullets).
 
 If this isn't done in time, nothing is lost: the nightly pass owns the same three checks from `focus.md`.
+
+## ✅ Done 2026-11-29 7:20 PM PT (Claude Code, laptop session — not Cowork)
+
+A laptop Claude Code session can attach connectors (`mcp_connections`, read back as "Connectors: Supabase"). The three originals are **disabled**. Their prompts now run on Supabase-attached tasks, with a fallback added:
+
+| was | now | fires (PT) |
+|---|---|---|
+| `trig_01ExVG7VZAvKeBCNcPRa2C9g` | `trig_018k63k1brao16CdDUpqHZP8` (also the Panini day-2 read) | Mon 11-30 5 PM |
+| — | `trig_01PaNqsK661ZQfyF7UzsKGfV` (851 gate fallback) | Tue 12-01 5 PM |
+| `trig_019hBpsmn2o25V4dzNJTjHx7` | `trig_01S9pPwsYb9SMjoibwe3uHSL` | Sun 12-06 4:45 AM |
+| `trig_01BhhvsqaVGffj6E1ZFfeXYs` | `trig_01Q3udMHJhNQERDYAyGVMhJz` | Mon 12-07 9:30 AM |
+
+The 11-30 gate moved from 10:41 AM to 5 PM because at ~9 collections/h the census lap (246/401 at 7:08 PM PT 11-29) should finish around 2 PM.

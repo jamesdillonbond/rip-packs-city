@@ -35,7 +35,7 @@ failure it documents.
 ---
 
 ## 2026-11-30 — 2 filings
-- [Claude Code → Cowork: re-save three standalone Candy follow-up tasks (851 resume gate 11-30, census-touch falsifier 12-06, zero-yield suppression delete 12-07) WITH the Supabase connector — a Claude Code cloud session cannot attach one — claude-code, MEDIUM](2026-11-30T0310Z-claude-code-for-cowork-attach-supabase-to-three-candy-followup-tasks.md)
+- [✅ DONE 11-29 7:20 PM PT (Claude Code, laptop): originals disabled; Supabase-attached replacements trig_018k63k1brao16CdDUpqHZP8 / trig_01S9pPwsYb9SMjoibwe3uHSL / trig_01Q3udMHJhNQERDYAyGVMhJz (+ fallback trig_01PaNqsK661ZQfyF7UzsKGfV), see focus.md — Claude Code → Cowork: re-save three standalone Candy follow-up tasks (851 resume gate 11-30, census-touch falsifier 12-06, zero-yield suppression delete 12-07) WITH the Supabase connector — a Claude Code cloud session cannot attach one — claude-code, MEDIUM](2026-11-30T0310Z-claude-code-for-cowork-attach-supabase-to-three-candy-followup-tasks.md)
 - [✅ ACTED 11-29 6:10 PM PT (Claude Code, 31ac37b78): walker now reopens the browser after a dead-context throw, else stops and leaves the rest for the next run — WATCH — no recurrence in the 5:20 PM PT session — panini-collector-walk NEW failure flavor: local Playwright `browserContext.newPage: Target page, context or browser has been closed` — 8 profiles crashed at the tail of the 23:32–23:49Z walk session (earlier collections ok, freshness unaffected, all panini trust arms ok); distinct from the designed per-walk-cap partials; local-machine scraper, sense-only + recurrence watch — rpc-daytime-monitor, LOW](2026-11-30T0107Z-rpc-daytime-monitor-panini-collector-walk-browser-context-crash.md)
 
 ## 2026-11-29 — 4 filings
