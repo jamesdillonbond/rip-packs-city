@@ -235,6 +235,24 @@ Done 10-15 → 10-17 (Claude Code cloud, session_014vWuubmVKLyyyMQAwWzT2W; Trevo
 - ❓ **Needs Trevor:** how the 2026-27 Yearbook / Blue Chip / Squad Goals leaderboards are scored. RPC will not publish its own rank as Top Shot's. The board worth building is "cost to climb into the top N", and it needs the official scoring.
 - **Tracked since 2026-10-19:** `editions.autographed_at` (from Atlas `autographedAt`, swept daily by pg_cron `rpc-autograph-sweep`; 236 Top Shot + 226 All Day signed editions at the census). Partner-athlete status itself is still not stored: Atlas's `activePartnerAthlete` flag marks only 4 players and is not the signer list. Research: [autographs-topshot-allday-2026-10-19.md](../research/autographs-topshot-allday-2026-10-19.md). **Not tracked yet:** Constellations trade-ins burn older-season Rares that the index does not walk (Dune-era sets), so holder counts there lag.
 
+## ⭐ NEW 2026-11-30 — TWO-WEEK ACTIVITY + CONCIERGE REVIEW (PT weeks 11-15..11-22 and 11-22..11-29, `scripts/demand-read.sql` unchanged; Claude Code cloud) and the fixes Trevor approved ("do all except 4-6")
+
+| PT week | 11-15 → 11-22 | **11-22 → 11-29** |
+|---|---:|---:|
+| engaged browsers | 66 | **48** |
+| external signed-in members | 17 | **12** |
+| signups (minus internal) | 2 | **3** (1 saved a wallet) |
+| visits direct / Google / ChatGPT / X / email | 297 / 18 / 17 / 3 / 0 | **273 / 19 / 16 / 3 / 4** |
+| concierge human messages (sessions) | 0 (0) | **2 (1)** |
+
+- **Signed-out All Day binder read EMPTY for any wallet RPC had not walked** — 8 of 8 human signed-out look-ups 0, 4 of 4 signed-in fine; live 11-30: `0x812e37ada34744f0` = 302 on chain (`/api/wallet-search`), 0 in `/api/collection-moments`. Cause: the binder reads wmc only; `/api/cache-refresh` is session-gated; `/api/wallet-search` queued a walk only `!isAllDay`. **Fixed:** wallet-search queues `/api/wallet-backfill-allday` (wmc count < owned, or wmc empty — all-locked wallets live in Dapper custody; 1/wallet/24 h, 20/h global, fail closed); the binder says "Reading this wallet from the blockchain… holds N" and re-reads page 1 at 8/20/40/75/120 s when the chain count exceeds an empty first read (Top Shot too). Events `binder-first-read-pending` / `-filled`.
+- **Day-1 email skipped returning members with no wallet** (daniel.maltzman: 15 opens of `/dashboard/packs`, no wallet, never emailed). **Fixed:** `get_day1_onboarding_candidates` keeps `no_wallet` for the whole 20–72 h window (migration `20261130161000`, applied as `20261130160417`; one send per account ever still holds). `/dashboard/packs` empty state carries an inline add-wallet form (`components/dashboard/InlineWalletSave.tsx`, events `inline-wallet-save-*`).
+- **Alerts on an unlinked channel could never send** (`dispatch_due_deal_alerts` skips them silently; tetrisLblock: 3 Discord alerts, no Discord link). **Fixed:** `/api/alerts/subscriptions` POST 409s `channel_not_linked` when none of the chosen channels is verified (a failed channel read never blocks); /alerts says so before saving and marks saved alerts "Not sending: … isn't linked". `demand-read.sql` has a row for active alerts with no linked channel (3 / 1 member on 11-30).
+- **New pages had zero external views.** The "New on RPC" list (`lib/emails/weekly-digest-news.ts`, +slab, Top Collector Leaderboard, MFL/Ballerz) now also renders on /dashboard (`NewOnRpcStrip`, dismiss per device until something newer ships).
+- **Packs board instrumented:** `pack-detail-open`, `pack-sort`, `pack-show-more` (PackTable). **Rookie board:** next-step links at the top (binder, class index; `rookie-board-next-click`).
+- **Not done, Trevor's call:** alert-fatigue digest for mxtthxw (103 deliveries, 0 clicks), concierge brevity, the Dame Time page (items 4–6, declined for now). Emails to tetrisLblock (dead alerts) and daniel.maltzman (outside the Day-1 window now) await his OK.
+- **Next read:** `binder-first-read-*`, `inline-wallet-save-ok`, `new-on-rpc-click`, `pack-detail-open`, `rookie-board-next-click`, Day-1 `no_wallet` sends, and the dead-alert row → 0.
+
 ## ⭐ NEW 2026-11-24 — DEMAND RE-READ (the read owed "on/after 11-24"), 11-17 8:30 PM → 11-24 8:30 PM PT (`scripts/demand-read.sql`, params 11-18 04:30 → 11-25 04:30 UTC; Claude Code cloud, autonomous pass, ~7:20 PM PT). Measurement only, nothing changed.
 
 - **The 11-23 weekly email went to all eligible members:** `weekly-digest` Mon 8:33 AM PT sent **56**, skipped 0, guard_errors 0 (the 11-21 note expected ~50–53). **It brought 4 visits** (`utm_source=email`, all one-page) in the ~36 h since.
