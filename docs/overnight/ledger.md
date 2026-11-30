@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 1:57 PM PT — ⚡ wallet search hedges the metadata batch at 0.8 s (was 1.8 s)
+- **Measured after 5058eaa (1:50 PM PT):** `acquisition_enrich` 66–153 ms in all 4 timing lines (was up to 9.4 s). One search still had `enrich_meta=3256ms chain_hedges=1`: the metadata batch normally answers in 0.19–0.28 s, so a hedge at 1.8 s came far too late for it.
+- **Code:** `/api/wallet-search` metadata batch hedges at `METADATA_HEDGE_MS = 800`; the owned-ids reads keep 1.8 s (whale getIDs 0.75–1.2 s).
+- **Revert:** `git revert` the code commit (find by message "metadata batch at 0.8 s").
+
 ### 2026-11-30 · 1:49 PM PT — 🕐 two hourly cron jobs moved off minute :39
 - **DB (applied 1:50 PM PT):** 704 rpc-pack-rips-chain-rekey `3,39` → `13,43`; 912 panini-pack-ev-pool `39` → `53`. A 15.5 s wallet search at 1:39 PM PT ran while six heavy jobs started together at :39 beside 795's 97 s run from :38. Busy-s/24 h: :03 3,746 · :39 2,626 vs :13 1,078 · :43 1,334 · :53 1,161 (x5/x8 skipped — today's 933/629 moves). Same commands and cadence; 704 is cursor-based and idempotent. Migration `20261130214907_audit_20261130_move_two_hourly_jobs_off_minute_39.sql`; `docs/operations/cron-schedule.md` rows added.
 - **Revert:** `cron.alter_job(704, schedule => '3,39 * * * *')`; `cron.alter_job(912, schedule => '39 * * * *')`.
