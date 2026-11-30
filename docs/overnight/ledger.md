@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 7:50 PM PT — 📝 docs — MFL API findings (Trevor approved its use): current age explains the fresh-pull premium; two MFL scheduled tasks created
+- api.playmfl.com read in Trevor's Chrome: 200-sale sample shows price vs same rating + position falls with CURRENT age (fresh ≤22 4.0×, other 29+ 0.6×); age cannot be derived on-chain; production (sandbox, pg_net) gets Cloudflare 403 — routes are MFL developer access or a Chrome-run read. Detail in docs/strategy/collections/mfl.md Next §3. Scheduled tasks created with Trevor's approval: trig_011yGaV5xHunbNQ2kCffkkCs (12-06 health read), trig_01Gm5GcD6GC8Gf2VAuSXoVFU (12-16 Dune). No code or DB change.
+- Revert: n/a (docs only).
+
 ### 2026-11-29 · 7:34 PM PT — 🚀 SHIP — MFL pack returns: "Sealed resells for" column + Club Pack note; docs close-out
 - Pack-returns table gains the median sealed-pack resale (get_mfl_pack_resale(30), shown at ≥ 5 resales, "—" below; a failed read drops the column and says so). Club Packs: every opened Club Pack holds exactly one Division 10 Club, so the section points to the Club prices table (no attribution needed). Docs: database.md bare-DELETE/PostgREST lesson, mfl.md Next rewritten, sessions entry.
 - Revert: revert this commit by message.
