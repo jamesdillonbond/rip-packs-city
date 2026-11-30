@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 1:13 PM PT — ⚡ wallet search hedges a stalled chain read
+- **Why:** after 9174a35 (sealed reads) the median `enrich_moments` fell ~0.9 → ~0.3 s, but a ~3 s stall remained on some calls (1:05 PM PT: 3 of 14 stage reads); a sandbox saw one 3.4 s stall on a fresh connection at sealed — the shape of a lost connection packet being resent.
+- **Code:** new `lib/upstream/hedge.ts` `hedged(attempt, ms)` — if the first attempt has not answered in `ms`, start one identical second attempt; first success wins; a fast failure returns at once (never hedged); at most two attempts. Used ONLY for wallet search's three chain reads (Top Shot getIDs, All Day getIDs, metadata batch) at 1.8 s — not the backfill walks (access node caps at 100 req/s). Test `__tests__/upstream-hedge.test.ts` (8 cases).
+- **Revert:** `git revert` the code commit (find by message "hedges a stalled chain read").
+
 ### 2026-11-30 · 1:18 PM PT — ⚡ Fast Break sync reader: a late Pro rule panel no longer reads as "no rule"
 
 Two syncs 20 min apart disagreed on Pro Run 4's rules (Dec 4 "Rookie Year" vs none; Dec 7 none vs "Top Shot Debut") — the panel renders after the objective, and the reader took an absent header as `requirement_count = 0`. On Pro it now polls up to ~3 s for the header before concluding none. The rule text also ends at an `Empty` slot line (Dec 8/11 show no "ready to field" count), which left `requirement` NULL on those nights. Live check: Dec 4 Rookie Year, Dec 7/8 Top Shot Debut. New test (red on the old reader). **Revert:** revert the commit by message (reader-only).
