@@ -363,6 +363,51 @@ describe("wallet-search — league filter", () => {
     })
   })
 
+  // 2026-11-30: an All Day wallet RPC had never walked read EMPTY for every signed-out
+  // reader (the binder reads wmc only; /api/cache-refresh is session-gated) — 8 of 8
+  // signed-out All Day look-ups in the 11-30 review, and a 302-moment wallet read 0.
+  // wallet-search now queues the All Day walk the way it queues Top Shot's.
+  describe("All Day backfill trigger", () => {
+    const dispatches = (f: ReturnType<typeof vi.fn>, path: string) =>
+      f.mock.calls.filter((c: unknown[]) => String(c[0]).endsWith(path))
+    const run = async (wmcCount: { count?: number | null; error?: unknown }, owned = [101, 102]) => {
+      process.env.INGEST_SECRET_TOKEN = "t"
+      state.ownedIds = owned
+      const fetchSpy = vi.fn(async () => new Response("{}"))
+      vi.stubGlobal("fetch", fetchSpy)
+      try {
+        install(baseFixtures({ wallet_moments_cache: [{ data: null, error: null, ...wmcCount }, { data: [], error: null }] }))
+        await POST(post({ input: WALLET, collection: "nfl-all-day" }))
+        for (let i = 0; i < 5; i++) await flush()
+        return { fetchSpy }
+      } finally {
+        vi.unstubAllGlobals()
+        delete process.env.INGEST_SECRET_TOKEN
+      }
+    }
+
+    it("dispatches the All Day walk (not Top Shot's) for a wallet the cache has never seen", async () => {
+      const { fetchSpy } = await run({ count: 0 })
+      const d = dispatches(fetchSpy, "/api/wallet-backfill-allday")
+      expect(d).toHaveLength(1)
+      expect(JSON.parse((d[0][1] as RequestInit).body as string)).toEqual({ wallet: WALLET })
+      expect(dispatches(fetchSpy, "/api/wallet-backfill")).toHaveLength(0)
+    })
+
+    it("dispatches when the chain shows NONE but the cache is empty (all-locked wallets live in Dapper custody)", async () => {
+      expect(dispatches((await run({ count: 0 }, [])).fetchSpy, "/api/wallet-backfill-allday")).toHaveLength(1)
+    })
+
+    it("control: a fully cached wallet dispatches nothing", async () => {
+      expect(dispatches((await run({ count: 2 })).fetchSpy, "/api/wallet-backfill-allday")).toHaveLength(0)
+    })
+
+    it("an unreadable wmc count dispatches nothing (fail closed)", async () => {
+      expect(dispatches((await run({ error: { message: "timeout" } })).fetchSpy, "/api/wallet-backfill-allday")).toHaveLength(0)
+      expect(dispatches((await run({ count: null })).fetchSpy, "/api/wallet-backfill-allday")).toHaveLength(0)
+    })
+  })
+
   it("pages past the PostgREST 1000-row clamp instead of truncating the allowed set", async () => {
     // A full first page forces a second .range() window; without paging the
     // second page's moment would be filtered out of a wallet that owns it.

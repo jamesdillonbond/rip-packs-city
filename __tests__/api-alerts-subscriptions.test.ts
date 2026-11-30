@@ -9,12 +9,14 @@ import { NextRequest } from "next/server"
 // The chainable Supabase stub lives in vi.hoisted (see channels test for why).
 
 const h = vi.hoisted(() => {
-  const state: { listResult: any; singleResult: any } = {
+  const state: { listResult: any; singleResult: any; channelsResult: any; table: string } = {
     listResult: { data: [], error: null },
     singleResult: { data: null, error: null },
+    channelsResult: { data: [{ channel: "email", verified: true }], error: null },
+    table: "",
   }
   const sb: any = {
-    from: () => sb,
+    from: (t: string) => { state.table = t; return sb },
     select: () => sb,
     eq: () => sb,
     order: () => sb,
@@ -23,7 +25,7 @@ const h = vi.hoisted(() => {
     delete: () => sb,
     single: async () => state.singleResult,
     maybeSingle: async () => state.singleResult,
-    then: (resolve: any) => resolve(state.listResult),
+    then: (resolve: any) => resolve(state.table === "notification_channels" ? state.channelsResult : state.listResult),
   }
   return { sb, state }
 })
@@ -61,6 +63,7 @@ beforeEach(() => {
   auth.user = null
   h.state.listResult = { data: [], error: null }
   h.state.singleResult = { data: null, error: null }
+  h.state.channelsResult = { data: [{ channel: "email", verified: true }], error: null }
 })
 
 describe("/api/alerts/subscriptions", () => {
@@ -106,5 +109,28 @@ describe("/api/alerts/subscriptions", () => {
     const body = await res.json()
     expect(body.subscription.id).toBe("sub1")
     expect(body.subscription.preview_count).toBe(3)
+  })
+
+  // 2026-11-30: the dispatcher skips an unlinked channel silently, so an alert none of whose
+  // channels is linked listed as live and never sent (11-30 review). The route refuses it…
+  it("POST 409s an alert none of whose channels is linked, naming the channel", async () => {
+    auth.user = { id: "u1" }
+    h.state.channelsResult = { data: [{ channel: "discord", verified: false }], error: null }
+    h.state.singleResult = { data: { id: "should-not-insert" }, error: null }
+    const res = await POST(post(JSON.stringify({ label: "x", channels: ["discord"] })))
+    expect(res.status).toBe(409)
+    const body = await res.json()
+    expect(body.code).toBe("channel_not_linked")
+    expect(body.error).toMatch(/Discord/)
+    expect(body.subscription).toBeUndefined()
+  })
+
+  // …but a FAILED channel read is "unknown", never "nothing linked": it must not block.
+  it("POST still saves when the channel read fails (unknown link state never blocks)", async () => {
+    auth.user = { id: "u1" }
+    h.state.channelsResult = { data: null, error: { message: "boom" } }
+    h.state.singleResult = { data: { id: "sub2", label: "x" }, error: null }
+    const res = await POST(post(JSON.stringify({ label: "x", channels: ["discord"] })))
+    expect(res.status).toBe(201)
   })
 })

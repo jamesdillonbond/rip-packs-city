@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import React, { useEffect, useMemo, useState } from 'react'
 import { derivePackAvailability } from '@/lib/pack-availability'
 import { trackOutboundClick } from '@/lib/track-click'
+import { track } from '@/lib/telemetry/track'
 import { asOfLabel } from '@/lib/pack-dist/as-of'
 
 // PackTable — unified pack listings/EV row renderer shared by Top Shot and
@@ -448,7 +449,14 @@ export default function PackTable({
   const mobileCount = mobileSel.rows === rows && mobileSel.sortKey === sortKey && mobileSel.sortDir === sortDir ? mobileSel.n : MOBILE_PACK_PAGE
   const mobileShown = sorted.slice(0, mobileCount)
 
+  // 2026-11-30 (activity review): members open the packs board as a start page (one member:
+  // 16 of his visits) and it logged nothing but the page-view, so what they used it for was
+  // unreadable. Three events: a pack opened, a sort picked, more rows asked for.
+  const trackPackOpen = (r: PackRow) => {
+    track('pack-detail-open', { collection, pack: r.id, sort: sortKey })
+  }
   const setSort = (key: SortKey) => {
+    track('pack-sort', { collection, key })
     if (sortKey === key) {
       setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))
     } else {
@@ -512,7 +520,7 @@ export default function PackTable({
             {shown.map((r) => (
               <tr
                 key={r.id}
-                onClick={(e) => { const t = e.target as HTMLElement; if (t.closest('a,button')) return; if (r.detailHref) router.push(r.detailHref) }}
+                onClick={(e) => { const t = e.target as HTMLElement; if (t.closest('a,button')) return; if (r.detailHref) { trackPackOpen(r); router.push(r.detailHref) } }}
                 style={{ borderBottom: '1px solid var(--rpc-border)', transition: 'background var(--transition-fast)', cursor: r.detailHref ? 'pointer' : 'default' }}
                 onMouseEnter={(e) => {
                   ;(e.currentTarget as HTMLElement).style.background = 'var(--rpc-surface-hover)'
@@ -529,7 +537,7 @@ export default function PackTable({
                 <td className="p-3 min-w-[240px]">
                   <div className="flex items-center gap-3">
                     {r.detailHref ? (
-                      <Link href={r.detailHref} prefetch={false} aria-label={r.title} className="flex-shrink-0">
+                      <Link href={r.detailHref} onClick={() => trackPackOpen(r)} prefetch={false} aria-label={r.title} className="flex-shrink-0">
                         <PackThumb url={r.thumbnailUrl} tier={r.tier} title={r.title} size={40} />
                       </Link>
                     ) : (
@@ -537,7 +545,7 @@ export default function PackTable({
                     )}
                     <div className="min-w-0">
                       {r.detailHref ? (
-                        <Link href={r.detailHref} prefetch={false} className="font-medium text-[color:var(--rpc-text-primary)] hover:underline">
+                        <Link href={r.detailHref} onClick={() => trackPackOpen(r)} prefetch={false} className="font-medium text-[color:var(--rpc-text-primary)] hover:underline">
                           {r.title}
                         </Link>
                       ) : (
@@ -675,7 +683,7 @@ export default function PackTable({
                     // 2026-11-12 (Trevor): a pack click opens its detail page; the rip
                     // simulator is reached only from a link ON that page.
                     <Link
-                      href={r.detailHref}
+                      href={r.detailHref} onClick={() => trackPackOpen(r)}
                       prefetch={false}
                       className="rounded border border-[color:var(--rpc-border)] bg-[color:var(--rpc-surface-raised)] px-3 py-1 text-xs font-semibold text-[color:var(--rpc-text-primary)] hover:bg-[color:var(--rpc-surface-hover)] transition inline-block"
                     >
@@ -694,10 +702,10 @@ export default function PackTable({
       {/* Mobile + small tablet: card layout */}
       <div className={`md:hidden space-y-2 ${className}`} data-testid="pack-cards-mobile">
         {mobileShown.map((r) => (
-          <div key={r.id} role="presentation" onClick={(e) => { const t = e.target as HTMLElement; if (t.closest('a,button')) return; if (r.detailHref) router.push(r.detailHref) }} className={'rounded-xl border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-3' + (r.detailHref ? ' cursor-pointer' : '')}>
+          <div key={r.id} role="presentation" onClick={(e) => { const t = e.target as HTMLElement; if (t.closest('a,button')) return; if (r.detailHref) { trackPackOpen(r); router.push(r.detailHref) } }} className={'rounded-xl border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-3' + (r.detailHref ? ' cursor-pointer' : '')}>
             <div className="flex items-start gap-3">
               {r.detailHref ? (
-                <Link href={r.detailHref} prefetch={false} aria-label={r.title} className="flex-shrink-0">
+                <Link href={r.detailHref} onClick={() => trackPackOpen(r)} prefetch={false} aria-label={r.title} className="flex-shrink-0">
                   <PackThumb url={r.thumbnailUrl} tier={r.tier} title={r.title} size={48} />
                 </Link>
               ) : (
@@ -706,7 +714,7 @@ export default function PackTable({
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-semibold text-[color:var(--rpc-text-primary)] truncate">
                   {r.detailHref ? (
-                    <Link href={r.detailHref} prefetch={false} className="hover:underline">
+                    <Link href={r.detailHref} onClick={() => trackPackOpen(r)} prefetch={false} className="hover:underline">
                       {r.title}
                     </Link>
                   ) : (
@@ -841,7 +849,7 @@ export default function PackTable({
                 </a>
               ) : r.detailHref ? (
                 <Link
-                  href={r.detailHref}
+                  href={r.detailHref} onClick={() => trackPackOpen(r)}
                   prefetch={false}
                   className="ml-auto rounded border border-[color:var(--rpc-border)] bg-[color:var(--rpc-surface-raised)] px-2.5 py-1 text-[11px] font-semibold text-[color:var(--rpc-text-primary)] hover:bg-[color:var(--rpc-surface-hover)] transition"
                 >
@@ -859,7 +867,7 @@ export default function PackTable({
           <button
             type="button"
             className="rpc-chip min-h-[44px]"
-            onClick={() => setMobileSel({ rows, sortKey, sortDir, n: mobileShown.length + MOBILE_PACK_PAGE })}
+            onClick={() => { track('pack-show-more', { collection, surface: 'mobile' }); setMobileSel({ rows, sortKey, sortDir, n: mobileShown.length + MOBILE_PACK_PAGE }) }}
           >
             SHOW {Math.min(MOBILE_PACK_PAGE, sorted.length - mobileShown.length)} MORE PACKS
           </button>
@@ -871,7 +879,7 @@ export default function PackTable({
           <button
             type="button"
             className="rpc-chip min-h-[44px]"
-            onClick={() => setPageSel({ rows, sortKey, sortDir, n: shown.length + PACK_PAGE })}
+            onClick={() => { track('pack-show-more', { collection, surface: 'desktop' }); setPageSel({ rows, sortKey, sortDir, n: shown.length + PACK_PAGE }) }}
           >
             SHOW {Math.min(PACK_PAGE, sorted.length - shown.length)} MORE
           </button>

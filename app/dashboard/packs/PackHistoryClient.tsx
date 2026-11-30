@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import DashboardTabs from "@/components/dashboard/DashboardTabs"
+import InlineWalletSave from "@/components/dashboard/InlineWalletSave"
 import UnclaimedRewardCard from "@/components/profile/UnclaimedRewardCard"
 import { fmtUsd, relativeTime } from "@/lib/dashboard/format"
 import { currencySuffix, displayCurrency, isUsdPegged } from "@/lib/usd-format"
@@ -315,7 +316,8 @@ export default function PackHistoryClient() {
   const [expanded, setExpanded] = useState<string | null>(null)
   const [lifecycleCache, setLifecycleCache] = useState<Record<string, any>>({})
 
-  // ── Load saved wallets on mount ───────────────────────────────────────
+  // ── Load saved wallets on mount (and again after an inline save, 2026-11-30) ──
+  const [walletsReload, setWalletsReload] = useState(0)
   useEffect(() => {
     let cancelled = false
     async function load() {
@@ -334,7 +336,7 @@ export default function PackHistoryClient() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [walletsReload])
 
   // ── Load summary when wallet changes ─────────────────────────────────────
   useEffect(() => {
@@ -496,11 +498,11 @@ export default function PackHistoryClient() {
               No saved wallets yet
             </div>
             <div style={{ fontFamily: monoFont, fontSize: 11, color: "var(--rpc-text-secondary)", marginBottom: 12 }}>
-              Pack history reads from your saved wallets. Save a wallet from your dashboard, then come back here.
+              Pack history reads from your saved wallets. Add yours here and your packs, rips and pulls appear on this page.
             </div>
-            <Link href="/dashboard" style={{ display: "inline-block", padding: "8px 16px", background: "var(--rpc-red-fill)", color: "#fff", borderRadius: 6, fontFamily: condensedFont, fontWeight: 700, fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase", textDecoration: "none" }}>
-              Open dashboard
-            </Link>
+            {/* 2026-11-30: the form, not a link away — a member re-opened this page 15 times in six
+                days without ever reaching the dashboard's add-wallet box (11-30 activity review). */}
+            <InlineWalletSave surface="dashboard_packs_empty" onSaved={() => setWalletsReload((n) => n + 1)} />
           </div>
         ) : (
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>

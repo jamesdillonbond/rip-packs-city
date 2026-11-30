@@ -16,6 +16,7 @@ const st = vi.hoisted(() => ({
   updatedRow: null as any,
   deleted: { data: [] as any[] | null, error: null as any },
   preview: { deals_count: 3, deals: [{ a: 1 }, { b: 2 }] } as any,
+  channels: { data: [{ channel: "email", verified: true }, { channel: "telegram", verified: true }] as any[] | null, error: null as any },
 }))
 vi.mock("@/lib/auth/supabase-server", () => ({
   requireUser: async () => { if (st.requireThrows) throw new Response(JSON.stringify({ error: "unauth" }), { status: 401 }); return st.user },
@@ -26,14 +27,14 @@ vi.mock("@/lib/alerts", () => ({
 }))
 vi.mock("@/lib/supabase", () => ({
   supabaseAdmin: {
-    from() {
+    from(table: string) {
       let op: "select" | "update" | "insert" | "delete" = "select"
       const b: any = {
         select: () => b, update: (row: any) => { op = "update"; st.updatedRow = row; return b }, insert: (row: any) => { op = "insert"; st.insertedRow = row; return b }, delete: () => { op = "delete"; return b },
         eq: () => b, order: () => b,
         maybeSingle: async () => st.updated,
         single: async () => st.inserted,
-        then: (resolve: any) => resolve(op === "delete" ? st.deleted : st.list),
+        then: (resolve: any) => resolve(table === "notification_channels" ? st.channels : op === "delete" ? st.deleted : st.list),
       }
       return b
     },
@@ -54,6 +55,7 @@ beforeEach(() => {
   st.insertedRow = null
   st.deleted = { data: [], error: null }
   st.preview = { deals_count: 3, deals: [{ a: 1 }] }
+  st.channels = { data: [{ channel: "email", verified: true }, { channel: "telegram", verified: true }], error: null }
 })
 
 describe("GET /api/alerts/subscriptions", () => {

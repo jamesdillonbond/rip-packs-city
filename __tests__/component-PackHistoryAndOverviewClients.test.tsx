@@ -113,6 +113,9 @@ describe("PackHistoryClient", () => {
     await waitFor(() => expect(document.body.textContent).not.toMatch(/Loading wallets/))
     expect(document.body.textContent).not.toMatch(/No saved wallets yet/)
     expect(document.body.textContent).not.toMatch(/Open dashboard/)
+    // 2026-11-30: the empty state now carries an inline add-wallet form; a failed read must
+    // not offer it either (it would invite re-adding a wallet the account already holds).
+    expect(screen.queryByTestId("inline-wallet-save")).toBeNull()
   })
 
   it("does not say the account has no verified wallets after a thrown fetch", async () => {
@@ -127,6 +130,31 @@ describe("PackHistoryClient", () => {
   it("does say the account has no saved wallets when the read succeeded with none", async () => {
     mount({ wallets: () => json(200, { wallets: [] }) })
     await waitFor(() => expect(document.body.textContent).toMatch(/No saved wallets yet/))
+  })
+
+  // 2026-11-30 (activity review): a member re-opened this page 15 times in six days with no
+  // wallet and only a link away. The add-wallet step is now on the page: saving re-reads the
+  // wallet list, so the page fills without a navigation.
+  it("an empty read offers an inline add-wallet form; saving re-reads the wallet list", async () => {
+    let walletReads = 0
+    const f = vi.fn(async (input: unknown, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes("/api/profile/resolve-and-associate")) {
+        expect(init?.method).toBe("POST")
+        expect(JSON.parse(String(init?.body))).toEqual({ username: "someone" })
+        return json(200, { walletAddress: "0x1234567890abcdef", associatedCollections: ["a"] })
+      }
+      if (url.includes("saved-wallets") || url.includes("verified")) { walletReads++; return json(200, { wallets: [] }) }
+      return json(200, {})
+    })
+    vi.stubGlobal("fetch", f)
+    render(<PackHistoryClient />)
+    const form = await screen.findByTestId("inline-wallet-save")
+    const before = walletReads
+    fireEvent.change(form.querySelector("input")!, { target: { value: "someone" } })
+    fireEvent.submit(form)
+    await waitFor(() => expect(walletReads).toBeGreaterThan(before))
+    expect(f.mock.calls.some(([u]) => String(u).includes("/api/profile/resolve-and-associate"))).toBe(true)
   })
 
   // 2026-11-13 (history v27): the "Still held" column -- an opened pack's pulls still in the

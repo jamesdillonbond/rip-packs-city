@@ -48,6 +48,7 @@ import { proxyIpfsImageUrl } from "@/lib/ipfs-media";
 import { momentSubjectName } from "@/lib/entity-href"
 import FirstAlertPrompt from "@/components/alerts/FirstAlertPrompt";
 import ChallengeProgressNudge from "@/components/profile/ChallengeProgressNudge";
+import NewOnRpcStrip from "@/components/dashboard/NewOnRpcStrip";
 import UnclaimedRewardCard from "@/components/profile/UnclaimedRewardCard";
 import { accentText } from "@/lib/accent-text"
 
@@ -1140,6 +1141,8 @@ function ProfilePageInner() {
           <>
             <ChallengeProgressNudge />
             <FirstAlertPrompt />
+            {/* 2026-11-30: what shipped lately (expires per item) — see NewOnRpcStrip.tsx. */}
+            <NewOnRpcStrip />
           </>
         )}
         {/* ── Hero: onboarding CTA / HeroMoment / Trophy Case ── */}

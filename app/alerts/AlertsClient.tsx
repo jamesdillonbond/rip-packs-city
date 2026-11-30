@@ -14,6 +14,7 @@ import Link from "next/link";
 import { readAlertPrefill } from "@/lib/sniper/saved-filters";
 import { csvToArr, arrToCsv, toggle, alertPayloadFromForm, subscriptionFilterSummary } from "@/lib/alerts/form";
 import { FMV_ALERT_LABEL, editionHref } from "@/lib/alerts/edition-link";
+import { canDeliver, channelList, noLinkedChannelMessage, unlinkedChannels } from "@/lib/alerts/channel-link-status";
 import {
   DEFAULT_NOTIFY_MODE,
   NOTIFY_MODES,
@@ -263,6 +264,11 @@ export default function AlertsClient() {
     (name: ChannelName): ChannelState | undefined => channels.find((c) => c.channel === name),
     [channels]
   );
+  // Channels the dispatcher can deliver on (verified links only) — read with channelsKnown.
+  const verifiedSet = useMemo(
+    () => new Set(channels.filter((c) => c.verified).map((c) => c.channel as string)),
+    [channels]
+  );
 
   async function startLink(channel: ChannelName) {
     setMsg(null);
@@ -318,6 +324,13 @@ export default function AlertsClient() {
   async function save() {
     if (form.channels.length === 0) {
       setMsg("Pick at least one delivery channel.");
+      return;
+    }
+    // 2026-11-30: an alert whose channels are all unlinked can never send (the dispatcher skips
+    // them silently). Say so before saving. Only when the channel read SUCCEEDED — an unknown
+    // link state never blocks (the route re-checks).
+    if (channelsKnown && !canDeliver(form.channels, verifiedSet)) {
+      setMsg(noLinkedChannelMessage(form.channels));
       return;
     }
     setSaving(true);
@@ -639,6 +652,13 @@ export default function AlertsClient() {
                         {subscriptionFilterSummary(s)} · {s.channels.join(", ")} · {NOTIFY_MODE_SHORT[notifyModeOr(s.notify_mode)]}
                         {s.preview_count != null && ` · ${s.preview_count} match now`}
                       </div>
+                      {channelsKnown && s.active && unlinkedChannels(s.channels, verifiedSet).length > 0 ? (
+                        <div data-testid="alert-unlinked-channels" style={{ fontSize: 12, marginTop: 4, color: canDeliver(s.channels, verifiedSet) ? "var(--rpc-text-muted)" : accentText("#d6a13a") }}>
+                          {canDeliver(s.channels, verifiedSet)
+                            ? `${channelList(unlinkedChannels(s.channels, verifiedSet))} isn't linked, so this alert sends on its other channel${s.channels.length - unlinkedChannels(s.channels, verifiedSet).length === 1 ? "" : "s"} only.`
+                            : `Not sending: ${channelList(s.channels)} ${s.channels.length === 1 ? "isn't" : "aren't"} linked. Link ${s.channels.length === 1 ? "it" : "one"} under Delivery channels above.`}
+                        </div>
+                      ) : null}
                     </div>
                     <div style={{ display: "flex", gap: 8 }}>
                       <button onClick={() => editSub(s)} style={btnGhost}>Edit</button>

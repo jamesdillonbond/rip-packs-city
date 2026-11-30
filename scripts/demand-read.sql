@@ -62,6 +62,9 @@
 --   alerts       = TWO tables: alert_subscriptions (/alerts, the Sniper's "Alert me") AND fmv_alerts (the
 --                  edition page's "Watch this edition"; events watch-edition-open/-saved/-signin-needed from
 --                  11-15). The 11-15 review counted only the first; fmv_alerts had 0 rows ever.
+--   dead alerts  = (2026-11-30) active alert_subscriptions none of whose channels has a VERIFIED
+--                  notification_channels row — dispatch_due_deal_alerts() skips those silently. Current
+--                  state, not windowed. /api/alerts/subscriptions refuses new ones from 11-30.
 WITH params AS (
   SELECT timestamptz '2026-11-03 08:00+00' AS s, timestamptz '2026-11-10 08:00+00' AS e
 ), ev AS (
@@ -134,5 +137,10 @@ UNION ALL SELECT 'concierge: human messages (sessions)', count(*)::text || ' (' 
   FROM support_conversations sc, params p
   WHERE sc.created_at >= p.s AND sc.created_at < p.e AND sc.is_smoke_test IS NOT TRUE
     AND sc.visit_session_id IS NOT NULL AND sc.feedback_type IS NULL
+UNION ALL SELECT 'alerts: active with NO linked channel (cannot send; 2026-11-30)', count(*)::text || ' (' || count(DISTINCT a.owner_key) || ' members)'
+  FROM alert_subscriptions a
+  WHERE a.active
+    AND NOT EXISTS (SELECT 1 FROM notification_channels n
+                    WHERE n.owner_key = a.owner_key AND n.verified AND n.channel = ANY (a.channels))
 UNION ALL SELECT 'event: ' || feature_name, count(*)::text FROM ev GROUP BY feature_name
 ORDER BY 1;

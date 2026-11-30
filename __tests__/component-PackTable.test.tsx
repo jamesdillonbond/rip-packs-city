@@ -17,11 +17,15 @@ vi.mock("next/link", () => ({
   ),
 }))
 
+const trackSpy = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/telemetry/track", () => ({ track: (...a: unknown[]) => trackSpy(...a) }))
+
 import PackTable, { type PackRow, depletionAgeLabel, PACK_PAGE, MOBILE_PACK_PAGE } from "@/components/packs/PackTable"
 
 afterEach(() => {
   cleanup()
   routerState.push.mockReset()
+  trackSpy.mockReset()
 })
 
 let nextId = 0
@@ -408,6 +412,19 @@ describe("PackTable — row navigation + header sort", () => {
     const titleLink = container.querySelector("tbody a") as HTMLElement
     fireEvent.click(titleLink)
     expect(routerState.push).not.toHaveBeenCalled()
+  })
+
+  // 2026-11-30 (activity review): the packs board is a member's start page and logged only the
+  // page-view. A pack opened — by row or by link, counted ONCE — and a sort pick are now events.
+  it("logs one pack-detail-open per open, by row or by link, never twice", () => {
+    const { container } = render(
+      <PackTable collection="nba-top-shot" rows={[row({ id: "dist-9", title: "Ev Pack", detailHref: "/nba-top-shot/pack/dist/9" })]} />,
+    )
+    fireEvent.click(container.querySelectorAll("tbody tr td")[2])
+    fireEvent.click(container.querySelector("tbody a") as HTMLElement)
+    const opens = trackSpy.mock.calls.filter((c) => c[0] === "pack-detail-open")
+    expect(opens).toHaveLength(2)
+    expect(opens[0][1]).toMatchObject({ collection: "nba-top-shot", pack: "dist-9" })
   })
 
   it("switching to a NEW sort column sets that column's default direction", () => {

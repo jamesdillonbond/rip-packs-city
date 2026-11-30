@@ -20,6 +20,7 @@ import { awardPoints } from "@/lib/rewards"
 import { serverMomentToRow, type ServerMoment } from "@/lib/collection/server-moment"
 import { bucketAcquisitionCounts, acquisitionMethodLabel } from "@/lib/analytics/shape"
 import { ownLookup } from "@/lib/safe-lookup"
+import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections"
 import { askCapFlag, type FmvCapFlag } from "@/lib/fmv-basis"
 import { anonIpKey, bumpAnonRates } from "@/lib/abuse/anon-rate"
 import { isSeedableRow, seedTier } from "@/lib/wallet-search/seed-edition"
@@ -1445,6 +1446,46 @@ async function triggerTopShotBackfill(req: NextRequest, wallet: string, ownedCou
   }).catch(() => {})
 }
 
+// Fire-and-forget: queue the All Day walk for a wallet whose wmc rows cover fewer
+// moments than it owns (2026-11-30). Before this, only Top Shot (above) and Golazos
+// self-warmed here; an All Day wallet RPC had never walked stayed EMPTY for every
+// signed-out reader, because the binder reads wmc only and the other filler
+// (/api/cache-refresh) is session-gated. The 11-30 activity review measured it: 8 of 8
+// signed-out All Day look-ups returned 0 moments, and a wallet holding 302 on chain
+// read 0 in /api/collection-moments. A wallet with NO wmc rows also dispatches when the
+// chain shows none: an all-locked All Day wallet holds nothing in its own account
+// (Dapper custody), and only the backfill's studio-index union can see it.
+// Caps: one dispatch per wallet per 24 h, 20/h globally (a walk can run minutes);
+// an unreadable wmc count or counter dispatches NOTHING.
+async function triggerAllDayBackfill(req: NextRequest, wallet: string, ownedCount: number): Promise<void> {
+  const token = process.env.INGEST_SECRET_TOKEN
+  if (!token) return
+  let origin: string
+  try {
+    origin = new URL(req.url).origin
+  } catch {
+    return
+  }
+  const { count, error } = await (supabaseAdmin as any)
+    .from("wallet_moments_cache")
+    .select("moment_id", { count: "exact", head: true })
+    .eq("wallet_address", wallet)
+    .eq("collection_id", COLLECTION_UUID_BY_SLUG["nfl-all-day"])
+  if (error || typeof count !== "number") return
+  if (count > 0 && count >= ownedCount) return
+  const verdict = await bumpAnonRates([
+    { bucket: "allday_backfill:global", key: "*", limit: 20, windowSecs: 3600 },
+    { bucket: "allday_backfill:wallet", key: wallet, limit: 1, windowSecs: 24 * 3600 },
+  ])
+  if (!verdict.allowed) return
+  await fetch(`${origin}/api/wallet-backfill-allday`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ wallet }),
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => {})
+}
+
 export async function POST(req: NextRequest) {
   // topLevelStage is updated as the handler progresses through phases so the
   // top-level catch can pin the failure to a specific stage instead of
@@ -1755,11 +1796,11 @@ export async function POST(req: NextRequest) {
     // ids.length is read NOW: the league filter below narrows `ids`. Guarded:
     // after() throws outside a request scope, and a fire-and-forget walk must
     // never be able to fail the search it rides on.
-    if (!isAllDay) {
+    {
       const ownedCount = ids.length
       const wmcWallet = isWalletAddress(wallet) ? wallet : ensureFlowPrefix(wallet)
       try {
-        after(() => triggerTopShotBackfill(req, wmcWallet, ownedCount))
+        after(() => (isAllDay ? triggerAllDayBackfill(req, wmcWallet, ownedCount) : triggerTopShotBackfill(req, wmcWallet, ownedCount)))
       } catch (err) {
         console.warn("[wallet-search] backfill trigger not scheduled:", err instanceof Error ? err.message : String(err))
       }

@@ -125,6 +125,13 @@ function WalletMomentsBody() {
   // Candy MLB: the searched wallet's OTHER Candy collectibles (2021–2025 ICONs, pins…),
   // which RPC does not catalogue — named so an empty binder never reads as "holds nothing".
   const [candyOtherNote, setCandyOtherNote] = useState("")
+  // 2026-11-30: the binder reads RPC's cache; a wallet RPC has never walked reads EMPTY on its
+  // first look even when the chain shows moments (the 11-30 review: 8 of 8 signed-out All Day
+  // look-ups read 0; a 302-moment wallet read 0). When /api/wallet-search's chain count says the
+  // wallet holds moments the cache does not have yet, say so and re-read while the walk fills it —
+  // an empty table there is "not read yet", never "holds nothing".
+  const [chainReadNote, setChainReadNote] = useState("")
+  const chainPollRef = useRef<ReturnType<typeof setTimeout>[]>([])
   const [summary, setSummary] = useState<WalletSearchResponse["summary"]>()
   // VIEW state (filter/sort/expand/modal controls) lives in one reducer so the
   // filter bar + moment table can extract with a single {view, dispatchView}
@@ -981,6 +988,9 @@ function WalletMomentsBody() {
       // the cached holdings — with a note that says they are the last daily read.
       setCandyLiveNote("")
       setCandyOtherNote("")
+      setChainReadNote("")
+      chainPollRef.current.forEach(function(t) { clearTimeout(t) })
+      chainPollRef.current = []
       if (collectionSlug === "candy-mlb" && isValidAddressForChain(trimmed, "solana")) {
         setError("Reading this wallet on Solana…")
         let live: { ok?: boolean; complete?: boolean; skipped?: string; other_candy?: { items?: number; collections?: Array<{ name?: string | null }> } | null } | null = null
@@ -1103,6 +1113,35 @@ function WalletMomentsBody() {
             // A slower response for a wallet the user has since replaced must not land on the new one.
             if (!json || lastSearchedRef.current !== trimmed) return
             setSummary(json.summary)
+            // First look at an unwalked wallet: the chain holds moments the cache has none of yet.
+            // The server queued the walk (wallet-search after()); re-read page 1 on a backoff.
+            const chainTotal = Number(json.summary?.totalMoments ?? 0)
+            if (totalCount === 0 && chainTotal > 0) {
+              setChainReadNote(
+                "Reading this wallet from the blockchain for the first time — it holds " +
+                chainTotal.toLocaleString("en-US") + " moment" + (chainTotal === 1 ? "" : "s") +
+                ". They will appear here in a minute or two; no need to search again."
+              )
+              track("binder-first-read-pending", { collection: collectionSlug, chain_total: chainTotal })
+              chainPollRef.current = [8000, 20000, 40000, 75000, 120000].map(function(delay, i, all) {
+                return setTimeout(function() {
+                  if (lastSearchedRef.current !== trimmed) return
+                  fetchPaginatedMoments(trimmed, 1, sort, false)
+                    .then(function(r) {
+                      if (lastSearchedRef.current !== trimmed) return
+                      if (r.totalCount > 0) {
+                        setChainReadNote("")
+                        chainPollRef.current.forEach(function(t) { clearTimeout(t) })
+                        chainPollRef.current = []
+                        track("binder-first-read-filled", { collection: collectionSlug, total: r.totalCount, after_ms: delay })
+                      } else if (i === all.length - 1) {
+                        setChainReadNote("We're still reading this wallet from the blockchain. Check back in a few minutes — the moments it holds are not lost, just not loaded yet.")
+                      }
+                    })
+                    .catch(function() {})
+                }, delay)
+              })
+            }
             // (The client no longer echoes these rows to /api/wallet-cache:
             // /api/wallet-search persists them server-side, and the echo let a
             // client write arbitrary holdings into any wallet's cache.)
@@ -1812,6 +1851,7 @@ function WalletMomentsBody() {
         {collectionSlug === "candy-mlb" && !error && isValidAddressForChain(activeWallet, "solana") ? <LeagueSplitStrip publisher="candy" owner={activeWallet} collection={collectionSlug} selected={candyBrand} onSelect={pickCandyBrand} /> : null}
         {candyLiveNote && !error ? <div role="status" aria-live="polite" className="mb-4 rounded-lg border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-3 text-sm text-[color:var(--rpc-text-secondary)]" data-testid="candy-live-note">{candyLiveNote}</div> : null}
         {candyOtherNote && !error ? <div role="status" aria-live="polite" className="mb-4 rounded-lg border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-3 text-sm text-[color:var(--rpc-text-secondary)]" data-testid="candy-other-note">{candyOtherNote}</div> : null}
+        {chainReadNote && !error ? <div role="status" aria-live="polite" className="mb-4 rounded-lg border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-3 text-sm text-[color:var(--rpc-text-secondary)]" data-testid="binder-chain-read-note">{chainReadNote}</div> : null}
         {/* The RESULT is announced too (2026-11-07): after Enter, focus stays in
             the wallet box and nothing told a screen reader the binder had
             loaded. sr-only, polite, and silent on a failed read — the error box

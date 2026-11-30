@@ -328,6 +328,54 @@ describe("CollectionTabClient — a failed wallet read must not read as an empty
     )
   })
 
+  // 2026-11-30 (activity review): a wallet RPC had never walked read EMPTY on its first look
+  // — 8 of 8 signed-out All Day look-ups, a 302-moment wallet read 0. When wallet-search's
+  // chain count says the wallet holds moments the cache does not have yet, the page says it
+  // is still reading (never "nothing here") and re-reads page 1 while the walk fills it.
+  it("a first look at an unwalked wallet says it is reading the chain, then fills on a re-read", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      searchParams = new URLSearchParams("wallet=0x812e37ada34744f0")
+      let filled = false
+      momentsResponse = () =>
+        filled
+          ? json(200, { moments: [MOMENT()], wallet: "0x812e37ada34744f0", page: 1, total_count: 302, total_pages: 7 })
+          : json(200, { moments: [], wallet: "0x812e37ada34744f0", page: 1, total_count: 0, total_pages: 0 })
+      const base = fetchMock.getMockImplementation()! as (input: unknown, init?: unknown) => Promise<Response>
+      fetchMock.mockImplementation(async (input: unknown, init?: unknown) => {
+        if (String(input).startsWith("/api/wallet-search")) {
+          return json(200, { rows: [], summary: { totalMoments: 302, returnedMoments: 0, remainingMoments: 302 } })
+        }
+        return base(input, init)
+      })
+      render(<CollectionTabClient />)
+      const note = await screen.findByTestId("binder-chain-read-note")
+      expect(note.textContent).toMatch(/Reading this wallet from the blockchain/)
+      expect(note.textContent).toMatch(/302 moments/)
+      expect(track).toHaveBeenCalledWith("binder-first-read-pending", expect.objectContaining({ chain_total: 302 }))
+      filled = true
+      await act(async () => { await vi.advanceTimersByTimeAsync(8500) })
+      await waitFor(() => expect(screen.queryByTestId("binder-chain-read-note")).toBeNull())
+      expect(screen.getByTestId("moment-table").getAttribute("data-rows")).toBe("1")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("control: a wallet the chain also shows as empty gets no 'still reading' note", async () => {
+    searchParams = new URLSearchParams("wallet=0xmine")
+    momentsResponse = () => json(200, { moments: [], wallet: "0xmine", page: 1, total_count: 0, total_pages: 0 })
+    const base = fetchMock.getMockImplementation()! as (input: unknown, init?: unknown) => Promise<Response>
+    fetchMock.mockImplementation(async (input: unknown, init?: unknown) => {
+      if (String(input).startsWith("/api/wallet-search")) return json(200, { rows: [], summary: { totalMoments: 0, returnedMoments: 0, remainingMoments: 0 } })
+      return base(input, init)
+    })
+    render(<CollectionTabClient />)
+    await waitFor(() => expect(screen.getByTestId("moment-table").getAttribute("data-has-searched")).toBe("true"))
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).startsWith("/api/wallet-search"))).toBe(true))
+    expect(screen.queryByTestId("binder-chain-read-note")).toBeNull()
+  })
+
   it("announces the result politely — a count on success, no count on a failed read (2026-11-07)", async () => {
     searchParams = new URLSearchParams("wallet=0xmine")
     momentsResponse = () =>

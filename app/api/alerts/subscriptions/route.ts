@@ -26,6 +26,7 @@ import {
 import { notifyModeOr } from "@/lib/alerts/notify-mode";
 import { canonicalPlayerNames } from "@/lib/search/player-search-retry";
 import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections";
+import { canDeliver, noLinkedChannelMessage, verifiedChannelSet } from "@/lib/alerts/channel-link-status";
 
 // ⚠ `cadence` (instant / daily / weekly) is NOT read by the dispatcher and is no
 // longer accepted from the body: "Daily digest" and "Weekly digest" were never
@@ -149,6 +150,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: result.error }, { status: 400 });
   }
   const row = result.row;
+
+  // 2026-11-30: refuse an alert none of whose channels is linked. The dispatcher skips an
+  // unlinked channel silently, so such an alert listed as live and never sent (tetrisLblock:
+  // three Discord-only alerts, no Discord link). A failed channel read does NOT block — the
+  // member's links may be fine, and the page re-checks on load.
+  {
+    const { data: links, error: linkErr } = await supabase
+      .from("notification_channels")
+      .select("channel, verified")
+      .eq("owner_key", user.id);
+    const chosen = (row.channels as string[]) ?? [];
+    if (!linkErr && Array.isArray(links) && !canDeliver(chosen, verifiedChannelSet(links))) {
+      return NextResponse.json({ error: noLinkedChannelMessage(chosen), code: "channel_not_linked" }, { status: 409 });
+    }
+  }
 
   // #207: player_names are matched by EQUALITY when the alert runs, so a typed
   // "luka doncic" would never fire. Store the catalog spelling instead, and say so.

@@ -22,6 +22,7 @@ import ShowMoreItems from "@/components/ui/ShowMoreItems"
 import { useMemo, useState } from "react"
 import { sectionEmptyCopy } from "@/lib/entity/section-empty-copy"
 import Link from "next/link"
+import { track } from "@/lib/telemetry/track"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
 import type { RookieEditionRow as Row } from "@/lib/rookie-edition-board"
 import { PARALLEL_ORDER, ROOKIE_CLASSES, type RookieClass } from "@/lib/rookie-edition-board"
@@ -400,6 +401,25 @@ export default function RookieBoardClient({ initialRows, initialFetchedAt, initi
           <span className="rpc-rb-meta-sep">·</span>
           <span className="rpc-rb-meta">No signup</span>
         </div>
+        {/* 2026-11-30 (activity review): every visit that LANDED here (9 in two weeks, from Google
+            and ChatGPT) left after this one page — the only onward links sat at the very bottom.
+            A next step at the top: check your own rookies, or the class index. */}
+        <nav className="rpc-rb-next" aria-label="Next steps" data-testid="rookie-board-next">
+          <Link
+            href="/nba-top-shot/collection"
+            className="rpc-rb-next-primary"
+            onClick={() => track("rookie-board-next-click", { to: "binder" })}
+          >
+            Hold any of these? See what your rookies are worth →
+          </Link>
+          <Link
+            href="/insights/rookies"
+            className="rpc-rb-back"
+            onClick={() => track("rookie-board-next-click", { to: "rookies_index" })}
+          >
+            Rookie class index →
+          </Link>
+        </nav>
       </section>
 
       <section className="rpc-rb-kpi-row" aria-label="Summary">
@@ -699,6 +719,10 @@ const CSS = `
 .rpc-rb-copy-btn:hover { border-color: var(--rpc-red); color: var(--rpc-red-text); }
 .rpc-rb-back { font-family: var(--font-mono); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--rpc-text-secondary); text-decoration: none; padding: 10px; text-align: center; }
 .rpc-rb-back:hover { color: var(--rpc-red-text); }
+.rpc-rb-next { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; }
+.rpc-rb-next .rpc-rb-back { padding: 10px 0; }
+.rpc-rb-next-primary { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border-radius: 8px; background: var(--rpc-red-fill); color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; }
+.rpc-rb-next-primary:hover { background: var(--rpc-red-fill-hover); }
 
 @media (max-width: 1100px) { .rpc-rb-hero-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 860px) {

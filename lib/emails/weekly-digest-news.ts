@@ -3,6 +3,8 @@
 // "New on Rip Packs City" (2026-11-17): features members asked for, shipped, and then did not find
 // (zero human use in the week after each shipped). Each item drops out of the email by itself
 // NEW_ITEM_DAYS after it shipped, so a stale "new" line cannot linger.
+// 2026-11-30: the SAME list feeds the dashboard's "New on RPC" strip (components/dashboard/
+// NewOnRpcStrip.tsx) — the email brought ~4 clicks a week, so the news also goes where members are.
 
 import { emailLink } from "./email-link"
 
@@ -12,6 +14,10 @@ export const NEW_ITEMS: NewItem[] = [
   { shipped: "2026-11-14", title: "Serial search", line: "Find every listed copy of a serial number across all editions.", path: "/nba-top-shot/sniper", campaign: "new_serial_search" },
   { shipped: "2026-11-14", title: "Your open offers", line: "See every offer you have out and which ones have been outbid.", path: "/nba-top-shot/analytics", campaign: "new_open_offers" },
   { shipped: "2026-11-16", title: "Compare collections", line: "Put two collections side by side before you trade.", path: "/trades/compare", campaign: "new_compare" },
+  // 2026-11-30 (activity review): every page-view of these in their first days was internal.
+  { shipped: "2026-11-26", title: "Interactive slab", line: "Open any Moment, Pin or Card to tilt and flip it — that season's stats are on the back.", path: "/nba-top-shot/collection", campaign: "new_slab" },
+  { shipped: "2026-11-27", title: "Top Collector Leaderboard", line: "See who holds the most of every team and player, on each team hub.", path: "/teams", campaign: "new_top_collectors" },
+  { shipped: "2026-11-28", title: "MFL and Ballerz", line: "Two more Flow collections: binders, markets and values for MFL and Ballerz.", path: "/mfl/overview", campaign: "new_mfl_ballerz" },
 ];
 export function currentNewItems(now: Date): NewItem[] {
   return NEW_ITEMS.filter((i) => {
