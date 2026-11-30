@@ -383,9 +383,23 @@ export async function GET(
   // returns, and cancelled before the abort on the same tick. The `.then` remains for
   // a loser that settles after this loop (its abort already rejected the fetch, so
   // there is normally nothing to cancel; the call is a harmless no-op if there is).
+  //
+  // ⭐ 2026-11-30 (afternoon): A SETTLED LOSER IS CANCELLED AND NOT ABORTED. Even with the cancel moved first,
+  // the Error group fired once more on the fixed deployment (12:27 PM PT: filebase won in 101 ms, dapperlabs
+  // answered right behind it). The majority case -- losers still IN FLIGHT when the winner answers, aborted
+  // -- has never produced the line; every occurrence is the near-tie where the loser had already answered.
+  // So the trigger is aborting a fetch that already RESOLVED, observed by something in the Vercel / Node 24
+  // runtime: it does NOT reproduce on Node 22 + this repo's Next 16.4.5 under `next start` (30+ race
+  // combinations, both orderings, stream and redirect paths), and undici 7.30's abort path rejects only the
+  // promise the attempt already awaits. Cancelling the body already releases the connection, so the abort
+  // bought nothing for a settled loser; it is now sent only to a loser still in flight, which needs it.
   for (let i = 0; i < controllers.length; i += 1) {
     if (i === winner.index) continue;
-    settledBodies[i]?.cancel().catch(() => {});
+    const settled = settledBodies[i];
+    if (settled) {
+      settled.cancel().catch(() => {});
+      continue;
+    }
     attempts[i].then(
       (loser) => loser.body.cancel().catch(() => {}),
       () => {},

@@ -101,7 +101,34 @@ describe("GET /api/public/ipfs-media/[cid]", () => {
       expect(events.indexOf(`cancel:${i}`), `loser ${i}: cancel must precede abort`).toBeLessThan(
         events.indexOf(`abort:${i}`) === -1 ? Infinity : events.indexOf(`abort:${i}`),
       )
+      // 11-30 afternoon: a loser that already ANSWERED is cancelled and never aborted -- aborting a
+      // resolved fetch is what the runtime reported as the Error group, even after cancel-first.
+      expect(events, `loser ${i}: a settled loser is not aborted`).not.toContain(`abort:${i}`)
     }
+  })
+
+  it("a loser still IN FLIGHT when the winner answers IS aborted (it would otherwise keep connecting)", async () => {
+    const aborted: number[] = []
+    let n = 0
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init?: { signal?: AbortSignal }) => {
+        const i = n++
+        if (i === 0) return Promise.resolve({ ok: true, status: 200, body: streamOf("binarydata"), headers: { get: () => "image/png" } })
+        // Never answers: only the abort can end it.
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            aborted.push(i)
+            reject(init.signal?.reason)
+          })
+        })
+      }),
+    )
+    const res = await GET(req, ctx(GOOD_CID))
+    expect(res.status).toBe(200)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(n).toBeGreaterThan(1)
+    expect(aborted.sort()).toEqual(Array.from({ length: n - 1 }, (_, k) => k + 1))
   })
 
   it("passes through a non-ok upstream status", async () => {
@@ -698,7 +725,7 @@ describe("the gateway fallback", () => {
     expect(line).toContain("upstreamStatus=504")
   })
 
-  it("🚨 ABORTS the losing gateway — a race that pulls both bodies costs twice", async () => {
+  it("🚨 RELEASES the losing gateway — a race that pulls both bodies costs twice", async () => {
     // ⚠ THIS CASE EXISTS BECAUSE ITS ABSENCE SURVIVED MUTATION TESTING. Deleting
     // the loser-abort loop entirely left all 26 other cases GREEN, because every
     // one of them asserts on what the CLIENT receives — and the client receives
@@ -712,9 +739,15 @@ describe("the gateway fallback", () => {
     // was the oversize redirect. A fan-out that forgot to cancel would have
     // quietly reintroduced it at N× for every cached image.
     //
-    // The observable is the SIGNAL, not the payload, which is why no assertion
+    // The observable is the RELEASE, not the payload, which is why no assertion
     // about the response body could ever have caught it.
+    //
+    // 2026-11-30 RE-PIN (premise changed, property kept): a loser that already ANSWERED is now released by
+    // CANCELLING its body, not by aborting its signal (aborting a resolved fetch is what the runtime reported
+    // as the "another gateway answered first" Error group). This case's loser answers 2xx, so the release it
+    // pins is the cancel; the in-flight loser's ABORT is pinned by "a loser still IN FLIGHT ... IS aborted".
     const signals: Record<string, AbortSignal> = {}
+    const loserCancel = vi.fn(async () => {})
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init: { signal: AbortSignal }) => {
@@ -731,7 +764,7 @@ describe("the gateway fallback", () => {
         return {
           ok: true,
           status: 200,
-          body: { cancel: async () => {}, pipeThrough: () => streamOf("loser") },
+          body: { cancel: loserCancel, pipeThrough: () => streamOf("loser") },
           headers: { get: () => null },
         }
       }),
@@ -740,8 +773,8 @@ describe("the gateway fallback", () => {
     const res = await GET(req, ctx(GOOD_CID))
     expect(res.status).toBe(200)
 
-    // The loser is cancelled...
-    expect(signals["ipfs.io"]?.aborted).toBe(true)
+    // The loser is released (its body cancelled, so no byte of it is pulled)...
+    expect(loserCancel).toHaveBeenCalled()
     // ...and the winner is NOT. Without this control, a mutation that aborted
     // every controller would satisfy the line above while breaking the transfer.
     expect(signals["ipfs.dapperlabs.com"]?.aborted).toBe(false)
