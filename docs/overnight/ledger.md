@@ -13,6 +13,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 12:16 PM PT — ⚡ moments gets insert-driven autovacuum (VM 62.6 % → 100 %; hydrator head probe 7,955 → 0 heap fetches)
+- Migration `20261130201559_audit_20261130_moments_insert_driven_autovacuum`: `ALTER TABLE public.moments SET (autovacuum_vacuum_insert_threshold = 5000, autovacuum_vacuum_insert_scale_factor = 0.0)` — the override `moment_acquisitions` has carried since 08-31. `moments` had 235,686 inserts since its 11-11 autovacuum; the default insert trigger (~287k) left 37 % of pages not all-visible, so every index-only probe paid a heap fetch.
+- Out-of-band `VACUUM (ANALYZE) public.moments` the same turn. EXPLAIN of `topshot_moment_hydrate_dispatch_head`'s select: 32,815 → 24,841 buffers, heap fetches on moments 7,955 → 0. Every other index-only reader of `moments` gains the same way.
+- Checked, not changed: the history walk (`topshot_moment_hydrate_dispatch`) dispatched 3 requests in 4 days but costs only ~9.7k buffers / 0.46 s per tick (EXPLAIN at the live cursor) — not the tick's cost.
+- Also: scratch table `public.audit_20261130_pgss_snap` DROPPED (owed by the 11:51 AM entry); `to_regclass` → NULL.
+- Revert: `ALTER TABLE public.moments RESET (autovacuum_vacuum_insert_threshold, autovacuum_vacuum_insert_scale_factor);`
+
 ### 2026-11-30 · 11:52 AM PT — ⚡ whale binders price only the page shown (KnotBean 9,208 Moments: 77,147 → 29,144 buffers/page)
 - **DB (applied 11:50 AM PT):** `get_wallet_moments_with_fmv` — an unfiltered value sort on Top Shot / All Day picks the page's ids from `wallet_moments_cache.fmv_usd`, then reads editions + latest snapshot only for those. Shown prices unchanged (page re-sorted on the exact snapshot). A/B vs live: 18/18 unchanged-path calls and 24/24 fast-path calls byte-identical, KnotBean identical (total 9,208). Migration `20261130194500_audit_20261130_wallet_moments_fast_value_page.sql`; pin + 9 new fast-page assertions in `supabase/tests/get_wallet_moments_with_fmv.sql`.
 - **Code:** `/api/collection-moments` starts `get_wallet_total_fmv` + `get_acquisition_stats` BEFORE awaiting the page read (they used to run after it). Test `__tests__/collection-moments-side-reads-start-with-the-page.test.ts` (times out on the old route).
