@@ -1,6 +1,6 @@
 import { readAcquisitionData } from "@/lib/acquisitions/read-acquisition-data"
 import { NextRequest, NextResponse, after } from "next/server"
-import { GQL_BREAKER_REASON, guardTopshotGql } from "@/lib/wallet-search/topshot-gql-breaker"
+import { GQL_BREAKER_REASON, GQL_UNVERIFIED_REASON, guardTopshotGql } from "@/lib/wallet-search/topshot-gql-breaker"
 import { z } from "zod"
 import fcl from "@/lib/chains/flow/flow"
 import * as t from "@onflow/types"
@@ -439,7 +439,12 @@ function chainEditionKey(setId: number | null, playId: number | null, sub: numbe
 
 // 2026-11-15: guarded by a dead-host breaker (lib/wallet-search/topshot-gql-breaker.ts).
 async function fetchMomentGraphQL(id: string) {
-  return guardTopshotGql(() => fetchMomentGraphQLUnguarded(id))
+  return guardTopshotGql(() => fetchMomentGraphQLUnguarded(id), probeTopshotGql)
+}
+
+// The breaker's background probe (2026-11-30): one tiny request, never awaited by a search.
+async function probeTopshotGql(): Promise<void> {
+  await topshotGraphql<{ __typename: string }>("{ __typename }")
 }
 
 async function fetchMomentGraphQLUnguarded(id: string) {
@@ -2008,8 +2013,9 @@ export async function POST(req: NextRequest) {
         const reason = ((momentErr?.message ?? "unknown") as string).slice(0, 80)
         const walletShort = wallet ? wallet.slice(0, 10) : "none"
         // An All Day id skipped the Top Shot legs on purpose — not a failure; nor is a
-        // moment skipped by the open dead-host breaker (one line per moment was 24 a search).
-        if (!isAllDay && reason !== GQL_BREAKER_REASON.slice(0, 80)) console.warn(
+        // moment skipped by the open dead-host breaker (one line per moment was 24 a search),
+        // nor one skipped while the breaker probes an unverified host (2026-11-30).
+        if (!isAllDay && reason !== GQL_BREAKER_REASON.slice(0, 80) && reason !== GQL_UNVERIFIED_REASON.slice(0, 80)) console.warn(
           `[wallet-search] moment-fail momentId=${id} ` +
             `wallet=${walletShort} ` +
             `stage=${stage} ` +

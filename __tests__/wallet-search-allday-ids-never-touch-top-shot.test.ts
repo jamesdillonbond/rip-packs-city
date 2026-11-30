@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest"
 import { NextRequest } from "next/server"
 import { makeInstrumentedSupabaseFixture } from "./helpers/route-harness"
+// 2026-11-30: the dead-host breaker starts UNKNOWN on a cold instance and skips the GraphQL leg
+// until a background probe answers; these cases model a host that is ALIVE, so they say so.
+import { resetTopshotGqlBreaker } from "@/lib/wallet-search/topshot-gql-breaker"
 
 // ── WHY THIS EXISTS ──────────────────────────────────────────────────────────
 // `/api/wallet-search` serves `collection: "nfl-all-day"` by reading the
@@ -117,6 +120,7 @@ const settle = async () => {
 
 let spy: ReturnType<typeof install>
 beforeEach(() => {
+  resetTopshotGqlBreaker()
   state.ownedIds = [3345250, 5936304, 10644371]
   state.gqlCalls = []
   state.metaCalls = []

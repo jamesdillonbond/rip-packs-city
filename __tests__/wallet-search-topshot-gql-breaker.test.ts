@@ -11,7 +11,11 @@ import { makeInstrumentedSupabaseFixture } from "./helpers/route-harness"
 import {
   GQL_BREAKER_MS,
   GQL_BREAKER_REASON,
+  GQL_UNVERIFIED_REASON,
+  PROBE_TIMEOUT_MS,
+  coldStartTopshotGqlBreaker,
   guardTopshotGql,
+  pendingTopshotGqlProbe,
   resetTopshotGqlBreaker,
   topshotGqlBreakerOpen,
   tripsTopshotGqlBreaker,
@@ -172,7 +176,10 @@ describe("what trips the breaker", () => {
 })
 
 describe("guardTopshotGql", () => {
-  it("opens after a host-down error, skips calls while open, and retries once the window passes", async () => {
+  // Re-pinned 2026-11-30 (v2): once the window passes, the breaker no longer lets a USER call
+  // rediscover the host (that cost ~3 s per fresh instance in production). It starts ONE
+  // background probe and skips the call; a probe that answers makes the next call go through.
+  it("opens after a host-down error, skips calls while open, and after the window probes in the background", async () => {
     const t0 = 1_800_000_000_000
     const now = vi.spyOn(Date, "now").mockReturnValue(t0)
     const call = vi.fn(async () => { throw new Error(CF_530) })
@@ -180,8 +187,16 @@ describe("guardTopshotGql", () => {
     expect(topshotGqlBreakerOpen(t0 + 1)).toBe(true)
     await expect(guardTopshotGql(call)).rejects.toThrow(GQL_BREAKER_REASON)
     expect(call).toHaveBeenCalledTimes(1)
+    // window passed: the call is skipped at once, a probe runs instead
+    const probe = vi.fn(async () => {})
+    coldStartTopshotGqlBreaker(probe)
     now.mockReturnValue(t0 + GQL_BREAKER_MS + 1)
     const ok = vi.fn(async () => "revived")
+    await expect(guardTopshotGql(ok)).rejects.toThrow(GQL_UNVERIFIED_REASON)
+    expect(ok).not.toHaveBeenCalled()
+    await pendingTopshotGqlProbe()
+    expect(probe).toHaveBeenCalledTimes(1)
+    // the probe answered: the host is used again
     await expect(guardTopshotGql(ok)).resolves.toBe("revived")
     expect(ok).toHaveBeenCalledTimes(1)
   })
@@ -189,6 +204,56 @@ describe("guardTopshotGql", () => {
     await guardTopshotGql(async () => 1)
     await expect(guardTopshotGql(async () => { throw new Error("moment not found") })).rejects.toThrow()
     expect(topshotGqlBreakerOpen()).toBe(false)
+  })
+})
+
+describe("a cold instance never makes a user wait on an unverified host (2026-11-30)", () => {
+  it("skips every concurrent call at once and starts exactly one probe", async () => {
+    let release: () => void = () => {}
+    const probe = vi.fn(() => new Promise<void>((r) => { release = r }))
+    coldStartTopshotGqlBreaker(probe)
+    const call = vi.fn(async () => "x")
+    const results = await Promise.allSettled(Array.from({ length: 8 }, () => guardTopshotGql(call)))
+    expect(results.every((r) => r.status === "rejected")).toBe(true)
+    expect(call).not.toHaveBeenCalled()
+    expect(probe).toHaveBeenCalledTimes(1)
+    release()
+    await pendingTopshotGqlProbe()
+  })
+
+  it("a probe that fails marks the host dead for the window (no second probe meanwhile)", async () => {
+    const probe = vi.fn(async () => { throw new Error(CF_530) })
+    coldStartTopshotGqlBreaker(probe)
+    await expect(guardTopshotGql(async () => 1)).rejects.toThrow(GQL_UNVERIFIED_REASON)
+    await pendingTopshotGqlProbe()
+    expect(topshotGqlBreakerOpen()).toBe(true)
+    await expect(guardTopshotGql(async () => 1)).rejects.toThrow(GQL_BREAKER_REASON)
+    expect(probe).toHaveBeenCalledTimes(1)
+  })
+
+  it("a probe that hangs is bounded: it counts as dead after PROBE_TIMEOUT_MS", async () => {
+    vi.useFakeTimers()
+    try {
+      coldStartTopshotGqlBreaker(() => new Promise<void>(() => {}))
+      await expect(guardTopshotGql(async () => 1)).rejects.toThrow(GQL_UNVERIFIED_REASON)
+      const p = pendingTopshotGqlProbe()
+      await vi.advanceTimersByTimeAsync(PROBE_TIMEOUT_MS + 1)
+      await p
+      expect(topshotGqlBreakerOpen()).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("on the route: a cold instance asks the host nothing per moment and still builds every row from chain metadata", async () => {
+    coldStartTopshotGqlBreaker(async () => { throw new Error(CF_530) })
+    const body = await (await POST(post({ input: WALLET, limit: 20 }))).json()
+    expect(state.gqlCalls).toEqual([])
+    expect(body.rows.length).toBe(20)
+    for (const row of body.rows) {
+      expect(row.playerName).toBe("Damian Lillard")
+      expect(row.enrichFailed).toBe(true)
+    }
   })
 })
 

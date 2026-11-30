@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest"
 import { NextRequest } from "next/server"
 import { makeInstrumentedSupabaseFixture } from "./helpers/route-harness"
+// 2026-11-30: the dead-host breaker starts UNKNOWN on a cold instance and skips the GraphQL leg
+// until a background probe answers; these cases model a host that is ALIVE, so they say so.
+import { resetTopshotGqlBreaker } from "@/lib/wallet-search/topshot-gql-breaker"
 
 // The wallet-search legs the sibling deep test doesn't reach — all of them
 // "quietly wrong" failure modes rather than loud ones:
@@ -141,6 +144,7 @@ function baseFixtures(over: Fixtures = {}): Fixtures {
 const flush = () => new Promise((r) => setTimeout(r, 0))
 
 beforeEach(() => {
+  resetTopshotGqlBreaker()
   state.ownedIds = [101, 102]
   state.metadataById = { "101": momentMeta("5"), "102": momentMeta("777") }
   state.gqlById = { "101": momentGql("flow-101", "5"), "102": momentGql("flow-102", "777") }

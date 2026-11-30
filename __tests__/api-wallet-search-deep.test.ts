@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest"
 import { NextRequest } from "next/server"
 import { makeInstrumentedSupabaseFixture } from "./helpers/route-harness"
+// 2026-11-30: the dead-host breaker starts UNKNOWN on a cold instance and skips the GraphQL leg
+// until a background probe answers; these cases model a host that is ALIVE, so they say so.
+import { resetTopshotGqlBreaker } from "@/lib/wallet-search/topshot-gql-breaker"
 
 // Deep test for POST /api/wallet-search — drives the real enrichment body (the
 // Cadence owned-ids walk -> per-moment GQL+metadata fan-out -> FMV/ask batch
@@ -167,6 +170,7 @@ function baseFixtures(overrides: Fixtures = {}): Fixtures {
 }
 
 beforeEach(() => {
+  resetTopshotGqlBreaker()
   state.ownedIds = [101, 102]
   state.metadataById = { "101": momentMeta("5"), "102": momentMeta("777") }
   state.gqlById = {
