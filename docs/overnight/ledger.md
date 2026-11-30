@@ -13,6 +13,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 1:00 PM PT — ⚡ server-side Flow reads run at the SEALED block (the access node stalls ~3 s on `final`)
+- **Why:** `fcl.query` defaults to `block_height=final`. Measured 11-30 ~1:00 PM PT, KnotBean's Top Shot getIDs script: curl `final` 7 of 24 calls at 3.6–4.4 s, `sealed` 0 of 24 (0.37–0.80 s); through real FCL `final` ~950 ms with ~4 s stalls, `sealed` 127–845 ms with none. That stall was wallet search's bimodal `fetch_owned_ids` (1.1 / 4.1 s) and `enrich_moments` (0.9 / 3.9 s) — still visible after e23f9b6.
+- **Code:** `lib/chains/flow/flow.ts` default export = FCL with `query` defaulting to `isSealed: true` (`querySealed`). Covers every importer of that export: wallet-search, cache-refresh, wallet-backfill + its helpers, ownership-onchain-walk, owned-flow-ids, cost-basis backfills, allday-sets, backfill-edition-names. Trade room / breaks / giveaways import `@onflow/fcl` directly — unchanged. Test `__tests__/flow-reads-run-at-sealed.test.ts` (red before the change).
+- **Expect:** `[wallet-search] timing` with no ~4 s FCL mode; fewer Flow timeouts in the wallet backfill walks.
+- **Revert:** `git revert` the code commit (find by message "SEALED block").
+
 ### 2026-11-30 · 12:58 PM PT — ⚡ Fast Break sync reader: Pro lineup rule read past Run 4's "+N" badge
 
 Run 4 Pro nights render `LINEUP REQUIREMENTS (6)` / `+2` / `Details` / rule; the reader's regex expected `Details` right after the header, so 6 of 12 rule nights landed `requirement_count > 0` with `requirement = NULL` (11-30, 12-01, 12-06, 12-08, 12-10, 12-11, 12-12 partly). Regex now allows an optional `+N` line. New test (red on the old reader). Pro Run 4 itself landed earlier this hour (13 nights, 0 empty targets, is_active moved; 32 tonight / 28 ELIGIBLE = Top Shot's "28 ready to field"); Historic Run v2 d1 pool 68. **Revert:** revert the commit by message (reader-only).
