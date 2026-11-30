@@ -107,7 +107,7 @@ describe("catalog reads", () => {
       .mockResolvedValueOnce({ "10": { id: "1", team: "Hawks", img: "ipfs://Qm1", shooting: "88" }, "20": { id: "2" } })
     const rows = await readBallerzTemplates("t")
     expect(rows.map((r) => [r.template_id, r.set_id])).toEqual([[10, 1], [20, 2]])
-    expect(rows[0]).toMatchObject({ baller_number: 1, team: "Hawks", shooting: 88, image_url: "https://ipfs.io/ipfs/Qm1" })
+    expect(rows[0]).toMatchObject({ baller_number: 1, team: "Hawks", shooting: 88, image_url: "https://ipfs.filebase.io/ipfs/Qm1" })
     expect(rows[1]).toMatchObject({ team: null, shooting: null })
   })
 })

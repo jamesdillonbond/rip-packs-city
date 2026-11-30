@@ -8,12 +8,12 @@
 
 import { BALLERZ_TEMPLATE_IDS_SCRIPT, GAIA_MINTED_SCRIPT, GAIA_TEMPLATES_SCRIPT, PACK_TEMPLATES_SCRIPT, cadenceU64Array, runScript } from "@/lib/flow-items/chain"
 import { BALLERZ_SET_IDS, intTrait } from "@/lib/flow-items/registry"
+import { flowItemImageUrl } from "@/lib/flow-items/media"
 
-const IPFS_GATEWAY = "https://ipfs.io/ipfs/"
-
+// Gateway choice (Filebase, not ipfs.io — ipfs.io bot-challenges browsers): lib/flow-items/media.ts.
 export function ipfsToHttp(uri: unknown): string | null {
   if (typeof uri !== "string" || uri === "") return null
-  if (uri.startsWith("ipfs://")) return IPFS_GATEWAY + uri.slice("ipfs://".length)
+  if (uri.startsWith("ipfs://")) return flowItemImageUrl(uri)
   return uri.startsWith("http") ? uri : null
 }
 
