@@ -220,4 +220,42 @@ ${card("Franz Wagner", "REQUIREMENT_NOT_MET", "0 of 2 plays left")}
       ["Franz Wagner", 0, 2, "REQUIREMENT_NOT_MET"],
     ])
   })
+
+  // 11-30 11:25 AM PT live (Run 4): ?contest= became an opaque "contest-<uuid>" named on each chip's
+  // data-testid; the run id survives only in the page's embedded atlas.v1.Run objects. The reader
+  // returned no_contest_id and the new run never reached RPC.
+  it("reads a Run-4 page whose night contests are UUIDs: run prefix from the live atlas.v1.Run of this mode", async () => {
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent ?? "" },
+    })
+    const runs = (s: string) => `<script>self.__next_f.push([1,"${s}"])</script>`
+    const embed = runs(String.raw`{\"$typeName\":\"atlas.v1.Run\",\"id\":\"run-nba-pro-2026-11-16\",\"product\":2,\"name\":\"PRO - RUN 3\",\"status\":3,\"leaderboardId\":\"run:run-nba-pro-2026-11-16\",\"mode\":2,\"startsAt\":{}},{\"$typeName\":\"atlas.v1.Run\",\"id\":\"run-nba-classic-2026-11-30\",\"product\":2,\"name\":\"CLASSIC - RUN 4\",\"status\":2,\"leaderboardId\":\"run:run-nba-classic-2026-11-30\",\"mode\":1,\"startsAt\":{}},{\"$typeName\":\"atlas.v1.Run\",\"id\":\"run-nba-pro-2026-11-30\",\"product\":2,\"name\":\"PRO - RUN 4\",\"status\":2,\"leaderboardId\":\"run:run-nba-pro-2026-11-30\",\"mode\":2,\"startsAt\":{}}`)
+    for (const mode of ["classic", "pro"] as const) {
+      history.replaceState(null, "", `?mode=${mode}`)
+      document.head.innerHTML = embed
+      document.body.innerHTML = `<main>
+<button role="tab" data-testid="fastbreak-day-contest-402aa1da-7cad-422d-93e1-a7a4d8ac12d2">OPEN Today</button>
+<button role="tab" data-testid="fastbreak-day-contest-3854afbc-c660-4c7c-9a92-452e38f6ffcb">UPCOMING Tue, Dec 1</button>
+<div id="obj"></div></main>`
+      const objs: Record<string, string> = { "402aa1da-7cad-422d-93e1-a7a4d8ac12d2": "Combine for 125 Points", "3854afbc-c660-4c7c-9a92-452e38f6ffcb": "Combine for 35 Assists + 6 Steals" }
+      for (const b of document.querySelectorAll("main button")) b.addEventListener("click", () => {
+        const id = b.getAttribute("data-testid")!.replace("fastbreak-day-", "")
+        history.replaceState(null, "", `?mode=${mode}&contest=${id}`)
+        document.getElementById("obj")!.textContent = objs[id.replace("contest-", "")]
+      })
+      vi.useFakeTimers({ now: new Date("2026-11-30T19:30:00Z") })
+      const run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+      await vi.runAllTimersAsync()
+      const out = JSON.parse(await run)
+      expect(out.contest_id).toBe(`contest-run-nba-${mode}-2026-11-30`)
+      expect(out.nights.map((n: { date: string; objective: string }) => [n.date, n.objective])).toEqual([
+        ["2026-11-30", "Combine for 125 Points"],
+        ["2026-12-01", "Combine for 35 Assists + 6 Steals"],
+      ])
+      expect(out.next_night).toMatchObject({ date: "2026-12-01" })
+      vi.useRealTimers()
+      document.head.innerHTML = ""
+    }
+  })
 })

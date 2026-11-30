@@ -146,7 +146,9 @@ export function modeOf(contestId: string): "classic" | "pro" {
  * FRAGMENT (never sent to any server by the browser; RPC's page reads it and POSTs it to its own
  * API). No tokens, no cross-site requests. Measured against the live page 2026-11-28:
  *   - every night is a date chip; Pro chips carry a set-count badge ("WON Mon, Nov 16 +5");
- *   - clicking a chip sets ?contest=contest-run-nba-<mode>-<runStart>-<nightDate>;
+ *   - clicking a chip sets ?contest=contest-run-nba-<mode>-<runStart>-<nightDate> (to Run 3); from
+ *     Run 4 (2026-11-30) ?contest=contest-<uuid>, named on the chip's data-testid, and the run id
+ *     is read from the page's embedded atlas.v1.Run objects;
  *   - each player card carries title="N of M plays left" or "Unlimited plays".
  * Returns {error} instead of a partial payload when the page does not look as measured. Every date
  * chip is recorded from its own label (date + result); a chip that will not open keeps its result
@@ -327,18 +329,36 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
   };
   const results = [];
   const nights = []; const byDate = new Map(); let runPrefix = null;
+  // Since Run 4 (2026-11-30) a night's ?contest= is an opaque "contest-<uuid>", no longer
+  // "contest-run-nba-<mode>-<runStart>-<night>". Each date chip names its own contest in
+  // data-testid="fastbreak-day-contest-<uuid>", and the run id lives only in the page's embedded
+  // atlas.v1.Run objects (status 2 = live; mode 1 = Classic, 2 = Pro). RPC's contract keeps the
+  // "contest-run-nba-<mode>-<runStart>" prefix, rebuilt here from that run id.
+  const chipContest = (el) => { const t = (el.getAttribute("data-testid") || "").match(/^fastbreak-day-(contest-[a-z0-9-]+)$/); return t ? t[1] : null; };
+  // Read ONCE per sync: the page HTML is large, and the first Run-4 Pro sync (11-30) froze its tab
+  // mid-run (cause unconfirmed) while this scan ran once per chip.
+  let livePrefix;
+  const liveRunPrefix = () => livePrefix !== undefined ? livePrefix : (livePrefix = scanRunPrefix());
+  const scanRunPrefix = () => {
+    const want = new URLSearchParams(location.search).get("mode") === "pro" ? 2 : 1;
+    const h = document.documentElement.innerHTML.replace(/\\/g, "");
+    for (const m of h.matchAll(/"id":"(run-nba-(classic|pro)-\d{4}-\d{2}-\d{2})"[^{}]*?"status":(\d+)[^{}]*?"mode":(\d+)/g)) if (Number(m[3]) === 2 && Number(m[4]) === want) return "contest-" + m[1];
+    return null;
+  };
   for (const lab of [...new Set(chips().map(norm))]) {
     const g = lab.match(chipRe); const date = g && labelDate(g); if (!date || byDate.has(date)) continue;
     const night = { date, objective: null, status: g[1] ? g[1].toLowerCase().replace(" ", "_") : null };
     byDate.set(date, night); nights.push(night);
     for (let attempt = 0; attempt < 3 && !night.objective; attempt++) {
       const el = chips().filter((e) => norm(e) === lab).pop(); if (!el) break;
+      const want = chipContest(el);
       const before = new URLSearchParams(location.search).get("contest"); el.click(); let c = before;
       // Done when the URL names THIS night — including a chip that was already selected.
-      for (let w = 0; w < 25; w++) { await sleep(200); c = new URLSearchParams(location.search).get("contest"); if (c && (c !== before || c.endsWith("-" + date))) break; }
+      for (let w = 0; w < 25; w++) { await sleep(200); c = new URLSearchParams(location.search).get("contest"); if (c && (want ? c === want : (c !== before || c.endsWith("-" + date)))) break; }
       const m = (c || "").match(/^(contest-run-nba-(classic|pro)-\d{4}-\d{2}-\d{2})-(\d{4}-\d{2}-\d{2})$/);
-      if (!m || m[3] !== date) continue;
-      await sleep(700); runPrefix = m[1]; night.objective = objective();
+      const prefix = m && m[3] === date ? m[1] : want && c === want ? liveRunPrefix() : null;
+      if (!prefix) continue;
+      await sleep(700); runPrefix = prefix; night.objective = objective();
       if (night.objective) Object.assign(night, await requirement());
       if (night.status === "won" || night.status === "lost") {
         // Wait (up to ~6 s) for the box scores to replace the "—" placeholders before reading.
@@ -392,9 +412,10 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
     const lab = [...byDate.keys()].length ? [...new Set(chips().map(norm))].find((l) => { const g = l.match(chipRe); return g && labelDate(g) === nextDate; }) : null;
     const el = lab ? chips().filter((e) => norm(e) === lab).pop() : null;
     if (el) {
-      el.click(); let c = null;
-      for (let w = 0; w < 25; w++) { await sleep(200); c = new URLSearchParams(location.search).get("contest"); if (c && c.endsWith("-" + nextDate)) break; }
-      if (c && c.endsWith("-" + nextDate)) { await sleep(1500); await scrollAll(); next_night = { date: nextDate, players: readCards() }; }
+      const want = chipContest(el); el.click(); let c = null;
+      const isNext = (x) => !!x && (x.endsWith("-" + nextDate) || (!!want && x === want));
+      for (let w = 0; w < 25; w++) { await sleep(200); c = new URLSearchParams(location.search).get("contest"); if (isNext(c)) break; }
+      if (isNext(c)) { await sleep(1500); await scrollAll(); next_night = { date: nextDate, players: readCards() }; }
     }
   }
   // No slot read = UNKNOWN, not "nothing saved": omit it so a stored lineup is not wiped.
