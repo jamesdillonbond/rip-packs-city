@@ -30,6 +30,8 @@ const state = vi.hoisted(() => ({
   metaThrows: false,
   gqlCalls: [] as string[],
   metaCalls: [] as string[],
+  // 2026-11-30: when set, the owned-ids chain read waits on it (models a slow chain read).
+  idsGate: null as Promise<void> | null,
 }))
 
 vi.mock("@/lib/cache", () => ({
@@ -38,7 +40,10 @@ vi.mock("@/lib/cache", () => ({
 vi.mock("@/lib/chains/flow/flow", () => ({
   default: {
     query: async (opts: { cadence: string; args?: (arg: unknown, t: unknown) => unknown[] }) => {
-      if (opts.cadence.includes("getIDs")) return state.ownedIds
+      if (opts.cadence.includes("getIDs")) {
+        if (state.idsGate) await state.idsGate
+        return state.ownedIds
+      }
       // Batched metadata script (2026-11-15): one call carries the page's ids;
       // each id is still asked once. A moment the wallet does not hold is ABSENT
       // from the returned dictionary, as the Cadence returns it.
@@ -153,6 +158,7 @@ beforeEach(() => {
   state.metaThrows = false
   state.gqlCalls = []
   state.metaCalls = []
+  state.idsGate = null
   install()
 })
 
@@ -299,5 +305,23 @@ describe("per-stage timing line (2026-11-15)", () => {
     // 2026-11-30: enrich detail + hedge count ride on the same line
     expect(timing[0]).toMatch(/\benrich_meta=\d+ms\b/)
     expect(timing[0]).toMatch(/\bchain_hedges=\d+\b/)
+  })
+})
+
+describe("acquisition stats overlap the chain read (2026-11-30)", () => {
+  it("get_acquisition_stats is issued while the owned-ids chain read is still pending", async () => {
+    const spy = install()
+    let release: () => void = () => {}
+    state.idsGate = new Promise<void>((r) => { release = r })
+    const pending = POST(post({ input: WALLET, limit: 20 }))
+    // let the route reach the chain read, then look before releasing it
+    for (let i = 0; i < 20 && !spy.rpcCalls.some((c) => c.name === "get_acquisition_stats"); i++) {
+      await new Promise((r) => setTimeout(r, 5))
+    }
+    const issuedEarly = spy.rpcCalls.some((c) => c.name === "get_acquisition_stats")
+    release()
+    const res = await pending
+    expect(res.status).toBe(200)
+    expect(issuedEarly).toBe(true)
   })
 })

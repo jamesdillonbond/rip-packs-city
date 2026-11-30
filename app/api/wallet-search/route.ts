@@ -1761,9 +1761,47 @@ export async function POST(req: NextRequest) {
 
     let wallet: string
     let ids: number[]
+    let acquisitionStatsP: Promise<AcquisitionStats | null> = Promise.resolve(null)
     try {
       mark("resolve_wallet")
       wallet = await resolveWalletFromInput(input)
+      // ⚠ STARTED HERE, NOT AT ITS USE SITE (2026-11-30). get_acquisition_stats needs only the
+      // wallet + collection, and it used to start after the chain read, the GraphQL leg, the FMV
+      // reads and the per-row acquisition read had all finished — so its contention tail (mean
+      // 657 ms, max 30 s in pg_stat_statements on 11-30) added to every search instead of
+      // overlapping them. Same fix as /api/collection-moments (12bc79b). Caught to null: the panel
+      // renders only when non-null, so a failure hides it rather than publishing zeros.
+      acquisitionStatsP = (async () => {
+      try {
+        const walletAddrForStats = wallet.startsWith("0x") ? wallet : "0x" + wallet
+        const acqParams: Record<string, any> = { p_wallet: walletAddrForStats }
+        const collectionUuid = await getCollectionIdForSlug(collection)
+        // No id (an unmapped slug or a failed lookup) must not fall through to an
+        // UNSCOPED call: that answers every collection's stats under this one's name.
+        if (!collectionUuid) throw new Error("collection id unresolved")
+        acqParams.p_collection_id = collectionUuid
+        const { data: acqRaw, error: acqErr } = await (supabaseAdmin as any).rpc("get_acquisition_stats", acqParams)
+        if (!acqErr && acqRaw) {
+          const result = (Array.isArray(acqRaw) ? acqRaw[0] : acqRaw) as { breakdown?: Array<{ method: string; count: number; total_spent?: number }>; total_moments?: number; total_spent?: number; locked_count?: number }
+          const counts = bucketAcquisitionCounts(result?.breakdown)
+          return {
+            pack_pull_count: counts.pack_pull,
+            marketplace_count: counts.marketplace,
+            challenge_reward_count: counts.challenge_reward,
+            gift_count: counts.gift,
+            trade_count: counts.trade,
+            total_count: Number(result?.total_moments ?? 0),
+            locked_count: Number(result?.locked_count ?? 0),
+            total_spent: Number(result?.total_spent ?? 0),
+          }
+        }
+        return null
+      } catch (err) {
+        console.log("[wallet-search] acquisition-stats lookup failed:", err instanceof Error ? err.message : String(err))
+        return null
+      }
+      })()
+
       mark("fetch_owned_ids")
       ids = isAllDay ? await getAllDayOwnedIds(wallet, onChainHedge) : await getOwnedMomentIds(wallet, onChainHedge)
     } catch (err) {
@@ -2291,34 +2329,8 @@ export async function POST(req: NextRequest) {
       })())
     }
 
-    // Acquisition stats (non-blocking — fail silently if missing)
-    let acquisitionStats: AcquisitionStats | null = null
-    try {
-      const walletAddrForStats = wallet.startsWith("0x") ? wallet : "0x" + wallet
-      const acqParams: Record<string, any> = { p_wallet: walletAddrForStats }
-      const collectionUuid = await getCollectionIdForSlug(collection)
-      // No id (an unmapped slug or a failed lookup) must not fall through to an
-      // UNSCOPED call: that answers every collection's stats under this one's name.
-      if (!collectionUuid) throw new Error("collection id unresolved")
-      acqParams.p_collection_id = collectionUuid
-      const { data: acqRaw, error: acqErr } = await (supabaseAdmin as any).rpc("get_acquisition_stats", acqParams)
-      if (!acqErr && acqRaw) {
-        const result = (Array.isArray(acqRaw) ? acqRaw[0] : acqRaw) as { breakdown?: Array<{ method: string; count: number; total_spent?: number }>; total_moments?: number; total_spent?: number; locked_count?: number }
-        const counts = bucketAcquisitionCounts(result?.breakdown)
-        acquisitionStats = {
-          pack_pull_count: counts.pack_pull,
-          marketplace_count: counts.marketplace,
-          challenge_reward_count: counts.challenge_reward,
-          gift_count: counts.gift,
-          trade_count: counts.trade,
-          total_count: Number(result?.total_moments ?? 0),
-          locked_count: Number(result?.locked_count ?? 0),
-          total_spent: Number(result?.total_spent ?? 0),
-        }
-      }
-    } catch (err) {
-      console.log("[wallet-search] acquisition-stats lookup failed:", err instanceof Error ? err.message : String(err))
-    }
+    // Acquisition stats: started before the chain read (2026-11-30), awaited here.
+    const acquisitionStats: AcquisitionStats | null = await acquisitionStatsP
 
     mark("respond")
     console.log(
