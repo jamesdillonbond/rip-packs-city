@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 7:10 PM PT — 📝 DOCS — thread close-out: Cowork lessons promoted; job 920 watch moved to a scheduled task
+- tooling-gotchas.md: a conflicted rebase makes `ls-remote == HEAD` a false PUSHED (gate on the tip's subject); landed patches that block the laptop push queue; RFC 2047 patch subjects. autonomous-tasks.md: editing a computer-bound task's instructions via `update_trigger` (prompt only, code-built, byte-verified). Session entry in docs/sessions/2026-11.md.
+- Follow-ups outside the thread: job 920 8-tick close-out `trig_01QkgjEb4w2BUNLnq1onG2SD` (11-30 9:47 AM PT); Panini 8-hourly day-2 read `trig_019D5x4jPo98sKZcXb1nPLkM` (11-30). Laptop queue: a landed 11-29 overnight patch moved to `applied\`.
+- **Revert:** revert this commit by message.
+
 ### 2026-11-29 · 7:09 PM PT — 🗄️ DB — get_mfl_pack_resale: sealed MFL pack resales per pack type
 - New read function (SECURITY INVOKER, anon-readable): count + median of secondary sales of sealed packs per pack type, last N days, re-releases merged. For the "Sealed resells for" column beside pack returns (app wiring next). Nothing reads it yet.
 - Revert: drop function public.get_mfl_pack_resale(integer);
