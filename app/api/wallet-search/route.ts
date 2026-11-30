@@ -298,6 +298,9 @@ async function resolveWalletFromInput(input: string): Promise<string> {
 // 2026-11-30: wallet search's chain reads start a second identical attempt if the first has not
 // answered in this long (whale getIDs ~0.8–1.4 s at sealed; a stalled call ~3–4 s).
 const CHAIN_READ_HEDGE_MS = 1_800
+// The 25-id metadata batch normally answers in 0.19–0.28 s (11-30 timing lines), so 1.8 s was far
+// too late for it: a stalled batch read 3.26 s with the hedge firing at 1.8 s. It hedges at 0.8 s.
+const METADATA_HEDGE_MS = 800
 
 async function getOwnedMomentIds(wallet: string, onHedge?: () => void): Promise<number[]> {
   return getOrSetCache(`owned:${wallet}`, OWNED_IDS_TTL, async () => {
@@ -429,7 +432,7 @@ async function getMomentMetadataBatch(wallet: string, ids: number[], onHedge?: (
         const result = await hedged(() => fcl.query({
           cadence: METADATA_BATCH_CADENCE,
           args: (arg: any) => [arg(wallet, t.Address), arg(chunk.map(String), t.Array(t.UInt64))],
-        }), CHAIN_READ_HEDGE_MS, onHedge)
+        }), METADATA_HEDGE_MS, onHedge)
         return (result && typeof result === "object" ? result : {}) as Record<string, Record<string, string>>
       }),
     ),
