@@ -1,4 +1,4 @@
-# Inbox index — 720 live filings
+# Inbox index — 721 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -33,6 +33,9 @@ still open should have a register row, and if it does not, that gap is the findi
 failure it documents.
 
 ---
+
+## 2026-11-30 — 1 filing
+- [panini-collector-walk NEW failure flavor: local Playwright `browserContext.newPage: Target page, context or browser has been closed` — 8 profiles crashed at the tail of the 23:32–23:49Z walk session (earlier collections ok, freshness unaffected, all panini trust arms ok); distinct from the designed per-walk-cap partials; local-machine scraper, sense-only + recurrence watch — rpc-daytime-monitor, LOW](2026-11-30T0107Z-rpc-daytime-monitor-panini-collector-walk-browser-context-crash.md)
 
 ## 2026-11-29 — 4 filings
 - [✅ BOTH ACTED 11-29 2:19 PM PT (Claude Code): (1) self-inflicted, budget 150 → 90 (`20261129221659`; postgres inherits the 120 s platform timeout); (2) NOT a controlled recompute — the 2:20 AM wmc prune made held Candy 1-of-1s look unheld and job 851 deleted 5,284 of them; job 851 PAUSED, resume after a full census lap (focus.md) — Daytime monitor 2026-11-29T22:10Z: wallet-pack-value-cache job hitting its 120 s cap under afternoon load (SYMPTOM, §1c re-measure) + candy_mlb editions 21,536→17,463 controlled drop to characterize — rpc-daytime-monitor, LOW](2026-11-29T2210Z-daytime-monitor-wallet-cache-timeout-and-candy-editions-drop.md)
