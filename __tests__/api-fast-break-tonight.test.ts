@@ -367,6 +367,36 @@ describe("POST /api/fast-break/tonight", () => {
     expect(body.slateBest).toBeNull()
   })
 
+  it("fields only cards Top Shot marks fieldable: a Pro rule's REQUIREMENT_NOT_MET and a Classic PLAYER_OUT are left out", async () => {
+    const s = slate(8)
+    readyNight(s, PRO_RUN)
+    const ids = s.eligible.map(e => e.nba_player_id)
+    // Pro 11-29: everything synced, only six pass the night's rule.
+    state.tables.fast_break_topshot_cards = {
+      list: { data: ids.map((id, i) => ({ nba_player_id: id, plays_left: 1, plays_total: 2, eligibility: i < 6 ? "ELIGIBLE" : "REQUIREMENT_NOT_MET" })), error: null },
+    }
+    let body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    expect(body.dataStatus).toBe("ok")
+    let picked = [...body.lineup.players.map((p: any) => p.nbaPlayerId), body.lineup.bench?.nbaPlayerId].filter(Boolean)
+    for (const id of picked) expect(ids.slice(0, 6)).toContain(id)
+    expect(body.notFieldable).toBe(2)
+    expect(body.cardCount).toBe(8)
+
+    // Classic: the best projection is ruled out; GAME_STARTED and no value stay as before.
+    const c = slate(7)
+    readyNight(c)
+    const best = c.eligible[6].nba_player_id
+    state.tables.fast_break_topshot_cards = {
+      list: { data: [{ nba_player_id: best, plays_left: 2, plays_total: 2, eligibility: "PLAYER_OUT" },
+        { nba_player_id: c.eligible[0].nba_player_id, plays_left: 2, plays_total: 2, eligibility: "GAME_STARTED" },
+        { nba_player_id: c.eligible[1].nba_player_id, plays_left: 2, plays_total: 2, eligibility: null }], error: null },
+    }
+    body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    picked = [...body.lineup.players.map((p: any) => p.nbaPlayerId), body.lineup.bench?.nbaPlayerId].filter(Boolean)
+    expect(picked).not.toContain(best)
+    expect(body.notFieldable).toBe(1)
+  })
+
   it("takes plays left from the synced Top Shot cards over RPC's own count", async () => {
     const s = slate(7)
     readyNight(s)

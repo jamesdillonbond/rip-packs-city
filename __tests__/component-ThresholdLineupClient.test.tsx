@@ -105,6 +105,16 @@ describe("ThresholdLineupClient", () => {
     expect(screen.getByText(/2 of tonight's games have started — 4 of your players in them are left out/)).toBeTruthy()
   })
 
+  it("says how many Moments Top Shot marks not fieldable tonight, and says nothing when none are", () => {
+    warm = { data: { ...okData, notFieldable: 195, cardCount: 215 }, loading: false, error: null }
+    const { unmount } = render(<ThresholdLineupClient {...props} />)
+    expect(screen.getByText(/Top Shot marks 195 of your 215 Moments as not fieldable tonight/)).toBeTruthy()
+    unmount()
+    warm = { data: { ...okData, notFieldable: 0, cardCount: 215 }, loading: false, error: null }
+    render(<ThresholdLineupClient {...props} />)
+    expect(screen.queryByText(/not fieldable tonight/)).toBeNull()
+  })
+
   it("shows a Pro night's lineup rule, and names an unreadable one instead of hiding it", () => {
     warm = { data: { ...okData, requirement: "Only Moments with the Rookie Year badge can be fielded.", requirementCount: 1 }, loading: false, error: null }
     const { unmount } = render(<ThresholdLineupClient {...props} />)

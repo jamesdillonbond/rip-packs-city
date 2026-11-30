@@ -192,4 +192,32 @@ ready to field</div>`)
       vi.useRealTimers()
     }
   })
+
+  it("sends each card's Top Shot eligibility (Pro 11-29: 20 of 215 ELIGIBLE under the Debut-badge rule)", async () => {
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent ?? "" },
+    })
+    const card = (name: string, elig: string, title: string) =>
+      `<div data-eligibility="${elig}">
+<div>${name}</div>
+<div>next game estimate</div>
+<span title="${title}">p</span>
+</div>`
+    history.replaceState(null, "", "?mode=pro&contest=contest-run-nba-pro-2026-11-16-2026-11-29")
+    document.body.innerHTML = `<main><button>Today</button><div>Combine for 25 Assists + 4 Steals</div>
+${card("Domantas Sabonis", "ELIGIBLE", "2 of 3 plays left")}
+${card("Cade Cunningham", "PLAYER_OUT", "1 of 2 plays left")}
+${card("Franz Wagner", "REQUIREMENT_NOT_MET", "0 of 2 plays left")}
+</main>`
+    vi.useFakeTimers({ now: new Date("2026-11-29T19:30:00Z") })
+    const run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+    await vi.runAllTimersAsync()
+    const out = JSON.parse(await run)
+    expect(out.players).toEqual([
+      ["Domantas Sabonis", 2, 3, "ELIGIBLE"],
+      ["Cade Cunningham", 1, 2, "PLAYER_OUT"],
+      ["Franz Wagner", 0, 2, "REQUIREMENT_NOT_MET"],
+    ])
+  })
 })

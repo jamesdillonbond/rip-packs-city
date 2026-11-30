@@ -62,6 +62,15 @@ Trevor asked (11-29, with screenshots of the 11-28 finals) for RPC to score the 
 - `/api/fast-break/tonight` returns `yourNights` (last 5 finished nights of the run): Top Shot's totals and result, RPC's pre-tip projection and chance for the five who counted (`lineupOutlook`, no Captain), the sub, and any counted player without a snapshot (then RPC's number is left out, not guessed). `yourNightsFailed` names a failed read. The page shows "Your finished nights" in every state, including `run_ended`.
 - 11-28 is the only night before snapshots began. The Classic five were backfilled from their 11-28 rows (as of 11:21 PM PT), which match the values RPC showed for them at 6:16 PM PT (Şengün 7.1, Nembhard 6.9, VanVleet 5.4, Trae 9.0, SGA 5.1 assists). Pro's 11-28 five were not backfilled (no earlier reading to check against), so that night shows no RPC number.
 
+## Which cards can be fielded (11-29)
+
+Top Shot puts its own verdict on every player card as `data-eligibility`. Values seen live on Pro 11-29 at 5:58 PM PT (rule "Only Moments with the Top Shot Debut badge can be fielded."): `ELIGIBLE` 20 (matches the panel's "20 ready to field"), `GAME_STARTED` 271, `PLAYER_OUT` 7, `NOT_OWNED` 2. Before this, RPC treated all 215 Pro cards as fieldable and could pick a lineup Top Shot would refuse.
+
+- The reader sends each card as `[name, left, total, eligibility]` (a 3-tuple still parses; no value is `null`).
+- The sync writes it with `fast_break_ingest_card_eligibility` (tonight and the next night), its own call, `eligibilityFailed` on failure. No values → no call, never a wipe.
+- `/api/fast-break/tonight` leaves out any card whose value is set and is not `ELIGIBLE` or `GAME_STARTED` (started games are already handled by tip-off), on Pro and Classic, tonight and the next night. A card with no value is kept as before. It returns `notFieldable` / `cardCount`; the page says how many Top Shot marks not fieldable.
+- Revert: `drop function public.fast_break_ingest_card_eligibility(jsonb); alter table public.fast_break_topshot_cards drop column eligibility;` plus the commit.
+
 ## Between runs (11-29)
 The Nov 16–29 Classic and Pro runs stay `is_active` until a sync reads the next run (the ingest flips `is_active` only when today falls inside the new run's dates). So on 11-30, before that sync, `/tonight` would have shown the ended run's name over tonight's games with "targets not recorded". It now returns `dataStatus: "run_ended"` whenever `gameDate > run.end_date`, and the page says the run has ended and to sync once Top Shot opens the next one. The prediction lane (`/api/cron/fast-break-predictions`) already filters to `start_date <= today <= end_date`.
 

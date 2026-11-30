@@ -13,7 +13,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin as supabase } from "@/lib/supabase"
 import { requireUser } from "@/lib/auth/supabase-server"
 import { fetchPinnedWallet } from "@/lib/wallet/pinned-wallet"
-import { historicSyncSchema, normalizePlayers, topShotSyncSchema } from "@/lib/fast-break/topshot-sync"
+import { cardEligibility, historicSyncSchema, normalizePlayers, topShotSyncSchema } from "@/lib/fast-break/topshot-sync"
 
 export const dynamic = "force-dynamic"
 
@@ -108,6 +108,22 @@ export async function POST(req: NextRequest) {
       lineupFailed = true
     } else lineup = { players: Number((ln as { players?: number } | null)?.players ?? 0) }
   }
+  // Each card's Top Shot eligibility (2026-11-29), its own write: on a Pro night with a rule it is
+  // the only record of which Moments can be fielded; a failure is reported, the sync stands.
+  let eligibilityFailed = false
+  const days = [
+    { date: parsed.data.today, cards: cardEligibility(parsed.data.players) },
+    ...(parsed.data.next_night ? [{ date: parsed.data.next_night.date, cards: cardEligibility(parsed.data.next_night.players) }] : []),
+  ].filter(d => d.cards.length > 0)
+  if (days.length) {
+    const { error: elErr } = await (supabase as any).rpc("fast_break_ingest_card_eligibility", {
+      p: { contest_id: parsed.data.contest_id, user_id: user.id, days },
+    })
+    if (elErr) {
+      console.error("[fast-break-topshot-sync] card eligibility:", elErr.message)
+      eligibilityFailed = true
+    }
+  }
   // Pro nights' LINEUP REQUIREMENTS (2026-11-28), its own write: a failure is reported, the sync stands.
   let requirementsFailed = false
   const reqNights = parsed.data.nights.filter(n => n.requirement_count !== undefined)
@@ -137,5 +153,5 @@ export async function POST(req: NextRequest) {
       resultsFailed = true
     } else resultsWritten = Number((rd as { nights?: number } | null)?.nights ?? 0)
   }
-  return NextResponse.json({ ok: true, result: data, walletPinned: !!wallet, lineup, lineupFailed, requirementsFailed, resultsWritten, resultsFailed, resultsIncomplete }, { headers: ROUTE_HEADERS })
+  return NextResponse.json({ ok: true, result: data, walletPinned: !!wallet, lineup, lineupFailed, requirementsFailed, resultsWritten, resultsFailed, resultsIncomplete, eligibilityFailed }, { headers: ROUTE_HEADERS })
 }

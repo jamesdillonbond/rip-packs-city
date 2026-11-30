@@ -159,7 +159,7 @@ export async function POST(req: NextRequest) {
     const isPro = run.mode === "pro"
     const { data: cardRows, error: cardsErr } = await supabase
       .from("fast_break_topshot_cards")
-      .select("nba_player_id, plays_left, plays_total")
+      .select("nba_player_id, plays_left, plays_total, eligibility")
       .eq("user_id", user.id)
       .eq("run_id", runId)
       .eq("game_date", gameDate)
@@ -167,11 +167,18 @@ export async function POST(req: NextRequest) {
       console.error("[fast-break-tonight] topshot cards:", cardsErr.message)
       return fail("topshot_cards_lookup_failed")
     }
-    const cards = (cardRows ?? []) as Array<{ nba_player_id: string | null; plays_left: number | null; plays_total: number | null }>
-    const cardById = new Map(cards.filter(c => c.nba_player_id).map(c => [c.nba_player_id as string, c]))
+    const cards = (cardRows ?? []) as Array<{ nba_player_id: string | null; plays_left: number | null; plays_total: number | null; eligibility?: string | null }>
+    // Top Shot's own verdict per card (2026-11-29, data-eligibility). Only ELIGIBLE can be fielded;
+    // GAME_STARTED's game is already left out below. Anything else — PLAYER_OUT, NOT_OWNED, or a
+    // Pro night's rule failing ("Only Moments with the Top Shot Debut badge…": 20 of 215 ELIGIBLE)
+    // — is not fieldable. A card with no value (older reader) is kept, as before.
+    const notFieldable = cards.filter(c => c.eligibility != null && c.eligibility !== "ELIGIBLE" && c.eligibility !== "GAME_STARTED")
+    const notFieldableIds = new Set(notFieldable.map(c => c.nba_player_id).filter((x): x is string => !!x))
+    const cardById = new Map(cards.filter(c => c.nba_player_id && !notFieldableIds.has(c.nba_player_id)).map(c => [c.nba_player_id as string, c]))
     const haveSnapshot = cards.length > 0
     if (haveSnapshot) {
       if (isPro) eligible = eligible.filter(e => cardById.has(e.nba_player_id))
+      else eligible = eligible.filter(e => !notFieldableIds.has(e.nba_player_id))
       eligible = eligible.map(e => {
         const c = cardById.get(e.nba_player_id)
         if (!c) return e
@@ -367,13 +374,15 @@ export async function POST(req: NextRequest) {
           if (isPro) {
             const { data: nc, error: ncErr } = await supabase
               .from("fast_break_topshot_cards")
-              .select("nba_player_id, plays_left, plays_total")
+              .select("nba_player_id, plays_left, plays_total, eligibility")
               .eq("user_id", user.id)
               .eq("run_id", runId)
               .eq("game_date", next.game_date)
             if (ncErr) throw new Error(`next cards: ${ncErr.message}`)
-            nextAllowed = new Set(((nc ?? []) as any[]).map(c => c.nba_player_id).filter(Boolean))
-            nextCards = new Map(((nc ?? []) as any[]).filter(c => c.nba_player_id).map(c => [c.nba_player_id as string, c]))
+            // The next night's rule too: only what Top Shot marks fieldable for it (2026-11-29).
+            const ncOk = ((nc ?? []) as any[]).filter(c => c.nba_player_id && (c.eligibility == null || c.eligibility === "ELIGIBLE" || c.eligibility === "GAME_STARTED"))
+            nextAllowed = new Set(ncOk.map(c => c.nba_player_id))
+            nextCards = new Map(ncOk.map(c => [c.nba_player_id as string, c]))
           }
           const tomorrowPlayers: ThresholdPlayer[] = []
           // Pro: tomorrow's own list, with Top Shot's plays left as of the sync (tonight's picks
@@ -548,6 +557,9 @@ export async function POST(req: NextRequest) {
         walletAddr,
         yourNights,
         yourNightsFailed,
+        // Cards Top Shot marks not fieldable tonight (the night's rule, ruled out, not owned).
+        notFieldable: notFieldable.length,
+        cardCount: cards.length,
         lookahead,
         lookaheadFailed,
         runRecord,

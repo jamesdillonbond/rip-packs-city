@@ -62,6 +62,9 @@ interface TonightResponse {
   /** The collector's own finished nights this run, beside RPC's pre-tip projection (2026-11-29). */
   yourNights?: YourNight[]
   yourNightsFailed?: boolean
+  /** Cards Top Shot marks not fieldable tonight (rule / ruled out / not owned), of cardCount (2026-11-29). */
+  notFieldable?: number
+  cardCount?: number
   slateBest: {
     winProbability: number
     missing: Array<{ nbaPlayerId: string; fullName: string | null; teamAbbr: string | null; reason: "not_owned" | "no_uses_left" }>
@@ -329,6 +332,11 @@ export default function ThresholdLineupClient({ walletAddr, runId, gameDate, mod
           {data.objective ?? "Targets not recorded yet"}
         </div>
         <RequirementLine text={data.requirement} count={data.requirementCount} when="Tonight" />
+        {(data.notFieldable ?? 0) > 0 && (
+          <div style={{ ...LABEL, marginBottom: 12 }}>
+            Top Shot marks {data.notFieldable} of your {data.cardCount} Moments as not fieldable tonight (the night&apos;s rule, a ruled-out player, or not owned), so RPC picks only from the rest.
+          </div>
+        )}
         {data.runRecordFailed ? (
           <div style={{ ...LABEL, marginBottom: 12 }}>Your run record couldn&apos;t be loaded.</div>
         ) : data.runRecordPartial ? (

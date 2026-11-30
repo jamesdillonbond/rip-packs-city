@@ -253,5 +253,30 @@ describe("POST /api/fast-break/topshot-sync", () => {
     expect(calls.rpc.find(c => c.name === "fast_break_ingest_user_results")).toBeUndefined()
     expect(only.resultsIncomplete).toBe(1)
   })
+
+  it("writes each card's Top Shot eligibility for tonight and the next night, and reports a failed write", async () => {
+    calls.rpc = []
+    const players = [["Deni Avdija", 1, 2, "ELIGIBLE"], ["Shaedon Sharpe", 2, 2, "REQUIREMENT_NOT_MET"], ["Jerami Grant", 1, 2]]
+    let body = await (await POST(req({ ...PAYLOAD, players, next_night: { date: "2026-11-30", players: [["Deni Avdija", 0, 2, "PLAYER_OUT"]] } }))).json()
+    const call = calls.rpc.find(c => c.name === "fast_break_ingest_card_eligibility")!
+    expect(call.args.p.days).toEqual([
+      { date: PAYLOAD.today, cards: [["Deni Avdija", "ELIGIBLE"], ["Shaedon Sharpe", "REQUIREMENT_NOT_MET"]] },
+      { date: "2026-11-30", cards: [["Deni Avdija", "PLAYER_OUT"]] },
+    ])
+    expect(call.args.p.user_id).toBe("22222222-2222-4222-8222-222222222222")
+    expect(body.eligibilityFailed).toBe(false)
+    // A reader without eligibility sends 3-tuples: no write at all, never a wipe.
+    calls.rpc = []
+    await POST(req(PAYLOAD))
+    expect(calls.rpc.find(c => c.name === "fast_break_ingest_card_eligibility")).toBeUndefined()
+    calls.rpc = []
+    rpcResultFn = () => (calls.rpc.at(-1)?.name === "fast_break_ingest_card_eligibility" ? { data: null, error: { message: "boom" } } : rpcResult)
+    const res = await POST(req({ ...PAYLOAD, players }))
+    body = await res.json()
+    expect(res.status).toBe(200)
+    expect(body.ok).toBe(true)
+    expect(body.eligibilityFailed).toBe(true)
+    rpcResultFn = null
+  })
 })
 

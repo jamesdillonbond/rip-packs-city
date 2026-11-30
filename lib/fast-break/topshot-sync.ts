@@ -13,7 +13,13 @@ export const SYNC_HASH_PREFIX = "#topshot-sync="
 /** A night's chip on nbatopshot.com/fastbreak, lower-cased: "WON Mon, Nov 16", "OPEN Today"… */
 export const NIGHT_STATUSES = ["won", "lost", "live", "open", "upcoming", "missed", "no_entry"] as const
 
-const playerTuple = z.tuple([z.string().min(2).max(80), z.number().int().min(0).max(99).nullable(), z.number().int().min(0).max(99).nullable()])
+// [name, plays left, plays total, eligibility?] — the 4th is the card's data-eligibility
+// ("ELIGIBLE", "GAME_STARTED", "PLAYER_OUT", "NOT_OWNED", …; 2026-11-29), absent on older readers.
+const ELIGIBILITY = z.string().regex(/^[A-Z_]{2,40}$/).nullable()
+const playerTuple = z.union([
+  z.tuple([z.string().min(2).max(80), z.number().int().min(0).max(99).nullable(), z.number().int().min(0).max(99).nullable()]),
+  z.tuple([z.string().min(2).max(80), z.number().int().min(0).max(99).nullable(), z.number().int().min(0).max(99).nullable(), ELIGIBILITY]),
+])
 const playerObject = z.object({
   name: z.string().min(2).max(80),
   left: z.number().int().min(0).max(99).nullable(),
@@ -120,7 +126,14 @@ export type HistoricSyncPayload = z.infer<typeof historicSyncSchema>
 
 /** The ingest function's player shape. */
 export function normalizePlayers(players: TopShotSyncPayload["players"]): Array<{ name: string; left: number | null; total: number | null }> {
-  return players.map(p => (Array.isArray(p) ? { name: p[0], left: p[1], total: p[2] } : p))
+  return players.map(p => (Array.isArray(p) ? { name: p[0], left: p[1], total: p[2] } : { name: p.name, left: p.left, total: p.total }))
+}
+
+/** [name, eligibility] for every card that carried Top Shot's data-eligibility (2026-11-29). */
+export function cardEligibility(players: TopShotSyncPayload["players"]): Array<[string, string]> {
+  const out: Array<[string, string]> = []
+  for (const p of players) if (Array.isArray(p) && p.length === 4 && p[3]) out.push([p[0], p[3]])
+  return out
 }
 
 export function modeOf(contestId: string): "classic" | "pro" {
@@ -347,7 +360,10 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
       const lines = (c.innerText || "").split("\n").map((s) => s.trim()).filter(Boolean);
       const name = lines.find((l) => NAME_RE.test(l) && !/next game|Season avg|Lineup|Upgrade|Game started/.test(l));
       if (!name || seen.has(name)) continue; seen.add(name);
-      const m = v.match(/(\d+) of (\d+)/); out.push([name, m ? Number(m[1]) : null, m ? Number(m[2]) : null]);
+      // Top Shot's own verdict on the card (2026-11-29): ELIGIBLE, GAME_STARTED, PLAYER_OUT,
+      // NOT_OWNED, or the night's rule failing — only it separates a Pro night's fieldable Moments.
+      const el = t.closest("[data-eligibility]"); const elig = el ? el.getAttribute("data-eligibility") : null;
+      const m = v.match(/(\d+) of (\d+)/); out.push([name, m ? Number(m[1]) : null, m ? Number(m[2]) : null, elig && /^[A-Z_]{2,40}$/.test(elig) ? elig : null]);
     }
     return out;
   };
