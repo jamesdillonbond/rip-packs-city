@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 1:48 PM PT — ⚡ wallet search starts its acquisition-stats read before the chain read
+- **Why:** with the new timing detail (cb662fd), chain metadata reads 0.19–0.28 s and one hedge cut a stall to 2.2 s; the remaining tail is `acquisition_enrich` (9.4 / 4.3 / 2.6 / 1.4 s). `get_acquisition_stats` was awaited LAST, after every other stage; pg_stat_statements 11-30: mean 657 ms, max 30 s (KnotBean warm: 20 ms / 3,624 blocks — the tail is contention).
+- **Code:** `/api/wallet-search` starts `get_acquisition_stats` right after the wallet resolves and awaits it at the end (same fix as `/api/collection-moments` in 12bc79b). Test in `__tests__/wallet-search-topshot-gql-breaker.test.ts`: the RPC is issued while the owned-ids chain read is still pending (red on the old order).
+- **Revert:** `git revert` the code commit (find by message "acquisition-stats read before the chain read").
+
 ### 2026-11-30 · 1:36 PM PT — ✅ dated read: Atlas re-ask (`20261130205150`) — every product's book completing; All Day served from Atlas
 - `atlas_pack_market_state` last_complete_at: nfl 1:33 PM PT (also 1:16; was stuck at 8:58 AM), nba 1:35, disney 1:33, laliga 1:26.
 - Re-asks since 12:53 PM PT: 5 (laliga 1, nba 2, nfl 2), **3 landed**. `pages_reasked` per tick: 0 on 42 logged ticks, 2 on one, 3 on one.
