@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 7:35 AM PT — 🧪 guard: new migrations may not schedule a `SET …; <stmt>` pg_cron command
+
+`__tests__/migration-cron-command-is-one-statement.test.ts` (commit e4aa47fe): tree walk over migrations newer than `20261130151848`, parses `cron.schedule` / `schedule_in_database` / `alter_job(command := …)` literals (comments stripped), bans a SET-prefixed multi-statement command — the shape that froze the scheduler (7:19 / 7:29 entries). Planted-defect + no-change controls; mutating `20261130152200` back to the prefix reds the ban. Test-only. **Revert:** delete the file.
+
 ### 2026-11-30 · 7:29 AM PT — 🗄 second scheduler-freezer moved: `rpc-ts-listings-atlas-sync` → `cron_heavy`, single statement (466 → 969)
 
 Same freeze as the 7:19 entry, found by scanning 24 h for scheduler gaps that end off the minute (7 in 24 h, 495 s): jobid 466 (`SET statement_timeout = '240s'; SELECT public.atlas_listing_verify_tick(2)`, every 5 min) froze every pg_cron start at 6:06 AM PT 11-30 (63 s), 2:06 PM PT 11-29 (106 s) and ~6:06 AM PT 11-28 (122 s). Its 240 s budget is load-bearing (20260920175200), so it moves to `cron_heavy`'s 600 s role default with a one-statement command; atlas_listing_verify_tick is SECURITY DEFINER, so GRANT EXECUTE to cron_heavy only. Migration `20261130152200`. **Verified with the production caller:** jobid 969 ran 7:26 AM PT as cron_heavy, succeeded 23 s, `ts-listings-atlas-sync` ok. Remaining unattributed gaps (~63 s at 4:23 PM, 6:14 PM, 9:06 PM PT 11-29) span no SET-prefixed job — not this mechanism. **Revert:** in the file header.
