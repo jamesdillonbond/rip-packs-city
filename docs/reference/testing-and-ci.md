@@ -2,6 +2,28 @@
 char limit. Content is VERBATIM; CLAUDE.md carries a one-line pointer to this file.
 Same rules apply: every number here is a dated sample - re-measure before quoting. -->
 
+## 🚨 A FIX FOR AN ORDERING BUG NEEDS A TEST THAT ASSERTS THE ORDER — "it was CALLED" passes the bug (2026-11-30)
+
+`app/api/public/ipfs-media/[cid]/route.ts` races IPFS gateways; a losing gateway that already answered 2xx holds
+an unread body, and aborting it errors that stream (the Vercel Error group "ipfs-media: another gateway answered
+first"). The 11-30 morning fix cancelled the body before the abort — in INTENT. In code it scheduled
+`attempts[i].then(l => l.body.cancel())` and called `controllers[i].abort()` on the NEXT LINE. A `.then` runs a
+microtask later, so the abort always landed first and the defect was untouched. Its test asserted only that
+`cancel()` was CALLED for every loser, which the broken order satisfies; the stub's body was not tied to the abort
+signal at all. The Error group fired again on the deployment carrying the fix (11:46 AM PT).
+
+**Rule:** when the defect is an ORDER, record events in the order they happen (here `cancel:i` from the body,
+`abort:i` from the real `AbortSignal`) and assert the order. Then show it RED on the shipped code before fixing — it
+went red with "cancel must precede abort: expected 3 to be less than 0". The fix records each settled body
+synchronously (`settledBodies[i]`) so the cancel runs on the same tick, before the abort (`8b6b53b`).
+
+⚠ **NOT CLOSED BY THAT FIX — the claim is "the shipped ordering bug is gone", not "the Error group is gone".** It fired
+once more on `8b6b53b` (12:27 PM PT, filebase won in 101 ms, oversize-redirect path, 40 MB). A local Node 22 repro
+(settled-unread body aborted, in-flight fetch aborted, Error vs DOMException reason, with and without cancel) prints
+NOTHING to stderr in any combination, and Next 16.4.5's patched-fetch cache path skips its warning when the signal is
+aborted. So the emitter is in the Vercel/Node 24 runtime and is unidentified. Benign (the client got its response).
+Next step if it matters: capture one occurrence with `process.on('unhandledRejection')` logging the promise's origin.
+
 ## ⭐⭐ THREE QA GATES THAT WERE GREEN BY NOT LOOKING, AND WHAT EACH NOW ASSERTS (2026-10-20)
 
 All three were found from two red checks one morning. Every fix below was proven with a planted defect AND a positive control; the numbers are dated samples.

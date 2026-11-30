@@ -13,6 +13,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 12:38 PM PT — 📝 ipfs-media fix VERIFIED live, Error group NOT fully closed (one unexplained occurrence); lesson filed
+- `8b6b53b` READY 12:26 PM PT, aliased to www. Live: two real CIDs → 200 image/png (5.5 MB, 3.9 MB), `ok` + `streamed` lines for each.
+- ⚠ One "another gateway answered first" still logged at 12:27 PM PT on the new deployment (filebase won in 101 ms, oversize redirect). Local Node 22 repro prints nothing for any abort timing; Next's fetch-cache path suppresses aborted-signal warnings. Emitter unidentified, benign — handoff item stays OPEN with this evidence (testing-and-ci.md).
+- `docs/reference/testing-and-ci.md`: new section "A FIX FOR AN ORDERING BUG NEEDS A TEST THAT ASSERTS THE ORDER".
+- Revert: docs only.
+
 ### 2026-11-30 · 12:24 PM PT — 🐛 ipfs-media loser cancel made SYNCHRONOUS (the morning fix aborted first); its test was vacuous on ORDER
 - `app/api/public/ipfs-media/[cid]/route.ts`: this morning's fix scheduled each settled loser's `body.cancel()` with `attempts[i].then(...)` and aborted on the next line — the `.then` runs a microtask later, so the abort always errored the stream first. The Error group "ipfs-media: another gateway answered first" fired again at 11:46 AM PT on the deployment carrying the fix (`e28316d`). Now each attempt records its 2xx body synchronously in `settledBodies[i]`, and the loser loop cancels it before `abort()` on the same tick.
 - `__tests__/api-public-ipfs-media-cid.test.ts`: the loser test asserted only that cancel was CALLED, which the broken ordering satisfied. It now records `cancel:i`/`abort:i` events off the real signal and requires cancel before abort — RED on the shipped code ("cancel must precede abort: expected 3 to be less than 0"), green after.
