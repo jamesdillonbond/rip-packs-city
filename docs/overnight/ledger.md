@@ -13,6 +13,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 1:36 PM PT — ✅ dated read: Atlas re-ask (`20261130205150`) — every product's book completing; All Day served from Atlas
+- `atlas_pack_market_state` last_complete_at: nfl 1:33 PM PT (also 1:16; was stuck at 8:58 AM), nba 1:35, disney 1:33, laliga 1:26.
+- Re-asks since 12:53 PM PT: 5 (laliga 1, nba 2, nfl 2), **3 landed**. `pages_reasked` per tick: 0 on 42 logged ticks, 2 on one, 3 on one.
+- `snapshot-pack-asks` All Day leg: `source=atlas`, ok, on every run from 1:18 PM PT (Studio still HTTP 530).
+- Revert: n/a (read-only).
+
 ### 2026-11-30 · 1:33 PM PT — 🐛 ipfs-media: a settled race loser is CANCELLED, not aborted (the remaining "another gateway answered first" trigger); All Day Atlas book back
 - `app/api/public/ipfs-media/[cid]/route.ts`: the loser loop now cancels an already-answered loser's body and SKIPS its abort; only a loser still in flight is aborted. Evidence: 10 occurrences / 7 d, all near-ties; the in-flight-abort majority case never logs it; not reproducible on Node 22 + Next 16.4.5 `next start` (30+ combos) or in undici 7.30.1's abort path → the trigger is aborting a RESOLVED fetch in the Vercel/Node 24 layer. Tests: settled loser never aborted; NEW in-flight loser IS aborted; "pulls both bodies" re-pinned to the release (cancel spy). Planted defects: no-cancel → 2 red, no-abort → 1 red. tsc 0, ratchet 150/150.
 - Watch: the Error group should stop. If it fires again on this deploy, the trigger is not the settled-loser abort — record it, do not re-guess.
