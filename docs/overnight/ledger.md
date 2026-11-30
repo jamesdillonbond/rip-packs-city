@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 5:40 AM PT — 🐛 FIX — IPFS proxy cancels a losing gateway's 2xx body before aborting it (the "another gateway answered first" Vercel Error group)
+
+Handoff 2026-11-30 queued item 1. A raced gateway that had ALREADY answered 2xx held an unread body; aborting its controller errored that stream with the abort reason, which is the Vercel runtime Error group `ipfs-media: another gateway answered first` (first seen 09-05, ~4/week). `app/api/public/ipfs-media/[cid]/route.ts` now cancels a settled loser's body first (clean release), then aborts (an in-flight loser's fetch rejection is already handled by Promise.any). New route test; planted-defect control: it FAILS on the old code. Watch: the error group should stop growing. **Revert:** revert this commit (find by message "ipfs-media: cancel losing gateway bodies").
+
 ### 2026-11-30 · 5:25 AM PT — 📝 DOCS — Top Shot go-live gate WEEK 3 met (11-23: HIGH 82.2 / MEDIUM 73.3, n 5,996 / 10,269) — 3 of 4
 
 Read `fmv_accuracy_weekly` (job 828 succeeded Mon 11-30 3:37 AM PT); recorded in go-live-2026-09.md §6 item 5. Week 4 row lands Mon 12-07. Docs-only. **Revert:** `git revert` this commit.
