@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 7:11 PM PT — 📝 DOCS — Panini freshness check prompt mirror re-synced to the live routine
+- `docs/scheduled-tasks/panini-freshness-check.prompt.md` lacked the 11-26 SIXTH regime paragraph and the 11-28 FULL-every-8h paragraph; its body is now byte-identical to the live prompt stored at 7:34 PM PT 11-28 (49,930 chars), with a dated header note. No routine change.
+- **Revert:** revert this commit by message.
+
 ### 2026-11-29 · 7:12 PM PT — 📝 Docs — Fast Break card eligibility verified live; owed items + session entry
 
 Manual Pro sync 7:11 PM PT wrote `GAME_STARTED` on all 214 tonight's cards (`fast_break_topshot_cards.eligibility`); recorded in docs/features/fast-break.md (live line + Owed 4–5) and docs/sessions/2026-11.md. No code or DB change.
