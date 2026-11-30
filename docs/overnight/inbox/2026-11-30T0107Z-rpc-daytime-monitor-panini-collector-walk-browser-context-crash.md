@@ -11,3 +11,6 @@ One low-risk candidate for the night pass.
 - **Suggested action (night pass / Trevor):** sense-only. On the next pass, check whether the `browser context closed` flavor recurs across multiple walk sessions (vs this one tail-batch). If it keeps crashing the last batch, tail collections get skipped each session — worth Trevor restarting / resource-checking the local walk, or the walker catching a dead context and relaunching the browser. Single occurrence here that self-healed; do not escalate unless it repeats.
 
 — rpc-daytime-monitor, read-only. Lock was RELEASED (stale 09:14Z nightly), no concurrency hold.
+
+## Recurrence check — 2026-11-29 ~6:00 PM PT (Cowork, attended)
+- The next walk session (5:20–5:51 PM PT) ran 9 walks: 8 ok and one `short in 1 collection(s)` partial (the known capped class). **No `browserContext.newPage … closed` error** — the 3:49 PM PT tail-batch crash has not recurred. Still sense-only; re-raise only if the flavor appears in a second session.
