@@ -66,17 +66,26 @@ describe("GET /api/public/ipfs-media/[cid]", () => {
     // 11-30: an unread loser body errored by the abort was the Vercel runtime Error
     // group "ipfs-media: another gateway answered first". Every stub answers 200 here,
     // so the primary wins and every other gateway is a settled loser.
-    const cancels: number[] = []
+    //
+    // ⚠ ORDER IS THE PROPERTY, not the call. The runtime errors a settled response's
+    // body the moment its signal aborts, so a cancel that runs AFTER the abort finds
+    // the stream already errored -- the defect is still there. The first version of
+    // this test only asserted cancel() was CALLED, and stayed green while the route
+    // scheduled cancel in a microtask and aborted synchronously (the Error group kept
+    // firing on the fixed deployment, 11-30 11:46 AM PT). Each event is recorded in
+    // the order it happens, and every loser's cancel must precede its abort.
+    const events: string[] = []
     let n = 0
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => {
+      vi.fn(async (_url: string, init?: { signal?: AbortSignal }) => {
         const i = n++
         const body = streamOf("binarydata")
         if (i > 0) {
+          init?.signal?.addEventListener("abort", () => events.push(`abort:${i}`))
           const orig = body.cancel.bind(body)
           body.cancel = (reason?: unknown) => {
-            cancels.push(i)
+            events.push(`cancel:${i}`)
             return orig(reason)
           }
         }
@@ -87,7 +96,12 @@ describe("GET /api/public/ipfs-media/[cid]", () => {
     expect(res.status).toBe(200)
     await new Promise((r) => setTimeout(r, 0))
     expect(n).toBeGreaterThan(1) // a real race: more than one gateway was asked
-    expect(cancels.sort()).toEqual(Array.from({ length: n - 1 }, (_, k) => k + 1))
+    for (let i = 1; i < n; i += 1) {
+      expect(events, `loser ${i}`).toContain(`cancel:${i}`)
+      expect(events.indexOf(`cancel:${i}`), `loser ${i}: cancel must precede abort`).toBeLessThan(
+        events.indexOf(`abort:${i}`) === -1 ? Infinity : events.indexOf(`abort:${i}`),
+      )
+    }
   })
 
   it("passes through a non-ok upstream status", async () => {

@@ -255,6 +255,10 @@ export async function GET(
     name: string;
   };
 
+  // A loser's 2xx body, recorded SYNCHRONOUSLY the moment its attempt settles, so
+  // the loser loop below can cancel it BEFORE aborting (see that loop's note).
+  const settledBodies: (ReadableStream<Uint8Array> | undefined)[] = GATEWAYS.map(() => undefined);
+
   const attempts = GATEWAYS.map(async (base, i) => {
     let res: Response;
     try {
@@ -295,6 +299,7 @@ export async function GET(
     // `body` is returned NARROWED, not re-read downstream: the check above is
     // what proves it non-null, and carrying the proof is cheaper than an
     // unreachable re-check that would read as a real branch.
+    settledBodies[i] = res.body;
     return { base, res, body: res.body, index: i };
   });
 
@@ -369,8 +374,18 @@ export async function GET(
   // flight the abort rejects its fetch, which the attempt's own catch and
   // Promise.any already handle. The rejection handler here only keeps the
   // `.then` from creating an unhandled rejection of its own.
+  //
+  // 🚨 THE CANCEL MUST BE SYNCHRONOUS. The 11-30 morning version scheduled it with
+  // `attempts[i].then(...)` and aborted on the next line: the `.then` runs in a later
+  // microtask, so the abort always landed FIRST and errored the stream anyway -- the
+  // Error group fired again on the fixed deployment (11:46 AM PT). A settled loser's
+  // body is therefore read from `settledBodies`, set inside the attempt before it
+  // returns, and cancelled before the abort on the same tick. The `.then` remains for
+  // a loser that settles after this loop (its abort already rejected the fetch, so
+  // there is normally nothing to cancel; the call is a harmless no-op if there is).
   for (let i = 0; i < controllers.length; i += 1) {
     if (i === winner.index) continue;
+    settledBodies[i]?.cancel().catch(() => {});
     attempts[i].then(
       (loser) => loser.body.cancel().catch(() => {}),
       () => {},
