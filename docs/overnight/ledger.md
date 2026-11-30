@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 7:11 PM PT — 📝 DOCS — 11-28/29 autonomous-sweep follow-ups moved to standalone scheduled tasks
+- Three fresh-session tasks replace this thread's open items: `trig_01ExVG7VZAvKeBCNcPRa2C9g` (Mon 11-30 10:41 AM — Candy job 851 resume gate + 11-30 2:18 AM force-resync deadlock falsifier), `trig_019hBpsmn2o25V4dzNJTjHx7` (Sun 12-06 5:13 AM — falsify the census touch), `trig_01BhhvsqaVGffj6E1ZFfeXYs` (Mon 12-07 11:19 AM — delete the atlas-ownership-stage zero-yield suppression). ⚠ Saved WITHOUT Supabase (the org refuses `connectors` from this surface): inbox `2026-11-30T0310Z` asks Cowork to re-save them with it; focus.md steers carry all three for the nightly pass. Gate progress 7:05 PM PT: 246/401 collections lapped, 3,016 candidates (5,200 at pause), 851 still paused. Session log 2026-11.md updated.
+- Revert: disable the three tasks (`update_trigger enabled:false`); `git revert` this commit for the docs.
+
 ### 2026-11-29 · 7:10 PM PT — 📝 DOCS — thread close-out: Cowork lessons promoted; job 920 watch moved to a scheduled task
 - tooling-gotchas.md: a conflicted rebase makes `ls-remote == HEAD` a false PUSHED (gate on the tip's subject); landed patches that block the laptop push queue; RFC 2047 patch subjects. autonomous-tasks.md: editing a computer-bound task's instructions via `update_trigger` (prompt only, code-built, byte-verified). Session entry in docs/sessions/2026-11.md.
 - Follow-ups outside the thread: job 920 8-tick close-out `trig_01QkgjEb4w2BUNLnq1onG2SD` (11-30 9:47 AM PT); Panini 8-hourly day-2 read `trig_019D5x4jPo98sKZcXb1nPLkM` (11-30). Laptop queue: a landed 11-29 overnight patch moved to `applied\`.
