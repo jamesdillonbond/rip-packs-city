@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 6:17 PM PT — 🛠 Code + 🗄️ DB — Fast Break fields only the cards Top Shot marks fieldable (Pro rule left 20 of 215)
+
+Sync reads each card's `data-eligibility` and writes it (`fast_break_topshot_cards.eligibility`, `fast_break_ingest_card_eligibility`, migration `20261130015811`, applied, anon/authenticated EXECUTE false). `/api/fast-break/tonight` leaves out cards marked anything but ELIGIBLE/GAME_STARTED, tonight and next night, and the page says how many. Tests + planted defects (4) red as expected; preflight 7/0.
+Revert: revert this commit by message; `drop function public.fast_break_ingest_card_eligibility(jsonb); alter table public.fast_break_topshot_cards drop column eligibility;`
+
 ### 2026-11-29 · 6:10 PM PT — 🛠 Code — Panini collector walk reopens its browser after a dead-context throw instead of failing every remaining profile
 - From daytime-monitor inbox `2026-11-30T0107Z`. The walk shares ONE Playwright context, so when it died at 3:49 PM PT all 8 remaining walks threw `Target page, context or browser has been closed` within 1.6 s and posted as failed walks that never reached Panini. Once in 72 h (the 5 PM session ran 8/8 clean). Now `isDeadBrowserError` triggers one reopen; if the reopen fails or hangs 60 s, the run stops and the rest lead the next run (same as the budget path). Local-box script only, nothing deploys. Tests added; preflight 6/6.
 - **Revert:** `git revert` this commit (message "Panini collector walk: reopen the browser after a dead-context throw").
