@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 8:55 AM PT — 🗄 partial index for the "does this collection have parallels?" probe (new 8 s timeout on team-checklist-full-editions)
+
+New Vercel error group since 11-29 4:05 PM PT: `/api/entity/team-checklist-full-editions` probe read > 8 s. The probe (`editions … collection_id = $1 AND external_id LIKE '%::%' LIMIT 1`) matches nothing outside Top Shot, so it walked the whole external_id-led index for the collection (Panini: 59,210 rows / 10,578 buffers; the overrun is the cold read). `idx_editions_parallel_by_collection (collection_id) WHERE external_id LIKE '%::%'` built CONCURRENTLY; migration `20261130165402` replays it. After: 3 buffers / 0.13 ms. Also serves the same `%::%` reads in `cron/offers-sweep` and the subedition-circulation admin backfill. **Revert:** `DROP INDEX CONCURRENTLY IF EXISTS public.idx_editions_parallel_by_collection;`
+
 ### 2026-11-30 · 8:52 AM PT — 🗄 dropped `idx_tame_seller` (33 MB, 0 scans since 08-11) from the hottest write table
 
 `topshot_atlas_market_events` takes `atlas_market_drain`'s upserts every 2 min (38.7 M updates since 08-11, 0.05 % HOT — `last_seen_at` is a key in 7 of its indexes, so nearly every update writes into every index). `idx_tame_seller` was created speculatively with the table (`20260906203504`) and has never been scanned; no function/view/app query filters the table by `seller_address` (the one prosrc hit is an upsert assignment into `ts_listings`). Dropped CONCURRENTLY; migration `20261130165215` replays it. `idx_tame_sales` (used through 11-14) kept. **Revert:** `CREATE INDEX CONCURRENTLY idx_tame_seller ON public.topshot_atlas_market_events (seller_address) WHERE seller_address IS NOT NULL AND seller_address <> '';`
