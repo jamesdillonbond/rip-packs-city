@@ -613,24 +613,27 @@ export interface PackReturnRow {
   mean_usd: number | null
   pack_price_usd: number | null
   computed_at: string
+  /** Set at READ time: computed_at older than PACK_RETURNS_MAX_AGE_HOURS (the refresh stopped). */
+  stale: boolean
 }
 
 /**
- * A pack type is shown only with this many VALUED openings in 30 days. Backtest 2026-11-29
- * (docs/strategy/collections/mfl.md, "Shipped 2026-11-29"): at 30, every testable pack type's
- * sample median landed within ±25 % of the newer half's ≥ 91 % of the time; at 20 the noisiest fell to 88 %.
+ * A pack type is shown only with this many VALUED openings in 30 days. Re-run 2026-11-29 evening on
+ * FRESH-pull values (1,000 samples per size from the older half, newer half's median = answer):
+ * at 50 every testable pack type landed within ±25 % ≥ 94.7 % of the time; at 40 Limited Player
+ * fell to 89.6 %, at 30 to 86.9 %. (The earlier 30 was set on the all-Player values, since replaced.)
  */
-export const PACK_RETURNS_MIN_VALUED = 30
+export const PACK_RETURNS_MIN_VALUED = 50
+
+/** Rows older than this render as "out of date", never as current (all 8 hourly refreshes failed silently on 11-29). */
+export const PACK_RETURNS_MAX_AGE_HOURS = 3
 
 /**
- * OFF since 2026-11-29 11:44 AM PT. Opening values use comparable Players (same rating + position),
- * but FRESH pulls (delivered from a pack within 90 days) sold in the last 30 days for a median 2.0–3.7×
- * the price of other Players at the same rating + position (higher at higher ratings). So every
- * opening was valued 2–4× too low, and the section implied packs return less than they cost.
- * Re-enable only after opening values are re-based on fresh-pull comparables and re-backtested
- * (docs/strategy/collections/mfl.md, "Pack returns — pulled 2026-11-29").
+ * ON again 2026-11-29 evening. It was OFF 11:44 AM → evening because openings were valued at
+ * all-Player comparables while FRESH pulls sell for a median 2.0–3.7× those (2026-11-29); values are
+ * now fresh-pull comparables (20261129211500) and line up with — and sit below — sealed-pack resale.
  */
-export const PACK_RETURNS_PUBLISHED = false
+export const PACK_RETURNS_PUBLISHED = true
 
 export async function readPackReturns(): Promise<Read<PackReturnRow[]>> {
   try {
@@ -640,6 +643,7 @@ export async function readPackReturns(): Promise<Read<PackReturnRow[]>> {
     )
     if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
     const num = (v: unknown) => (v === null || v === undefined ? null : Number(v))
+    const staleBefore = Date.now() - PACK_RETURNS_MAX_AGE_HOURS * 3_600_000
     return {
       ok: true,
       value: (data as Array<Record<string, unknown>>).map((r) => ({
@@ -655,6 +659,7 @@ export async function readPackReturns(): Promise<Read<PackReturnRow[]>> {
         mean_usd: num(r.mean_usd),
         pack_price_usd: num(r.pack_price_usd),
         computed_at: String(r.computed_at),
+        stale: !(new Date(String(r.computed_at)).getTime() >= staleBefore),
       })),
     }
   } catch (e) {

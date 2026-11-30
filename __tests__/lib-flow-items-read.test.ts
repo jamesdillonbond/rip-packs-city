@@ -298,6 +298,8 @@ describe("readPackReturns (2026-11-29)", () => {
     state.queue.push({ data: [{ template_id: "53", template_name: "Kickoff Pack", players_per_pack: 2, openings: 60, attributed: 50, valued: 45, median_usd: "3.15", p25_usd: "2.10", p75_usd: "4.40", mean_usd: "3.60", pack_price_usd: null, computed_at: "2026-11-29T17:03:00Z" }], error: null })
     const r = await readPackReturns()
     expect(r).toMatchObject({ ok: true, value: [{ template_id: 53, median_usd: 3.15, pack_price_usd: null, valued: 45 }] })
+    // 2026-11-29T17:03Z is hours old by now → stale, so the page says "out of date".
+    expect(r.ok && r.value[0].stale).toBe(true)
     state.queue.push({ data: null, error: { message: "down" } })
     expect(await readPackReturns()).toEqual({ ok: false, error: "down" })
   })

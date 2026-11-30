@@ -170,6 +170,10 @@ function PackReturns({ rows }: { rows: PackReturnRow[] }) {
     return <p style={muted}>{`Not enough openings matched to the Players they produced yet — a pack type shows here once ${PACK_RETURNS_MIN_VALUED} of its openings in 30 days are.`}</p>
   }
   const asOf = rows.reduce((m, r) => (r.computed_at > m ? r.computed_at : m), "")
+  // A refresh that stopped (11-29: all 8 failed silently) must not pass as current.
+  if (!asOf || rows.some((r) => r.stale)) {
+    return <p style={muted} data-state="stale">{`Pack returns are out of date${asOf ? ` (last updated ${timeAgo(asOf)})` : ""} — RPC refreshes them hourly and will show them again once it has.`}</p>
+  }
   return (
     <>
       <div className="rpc-table-wrapper">
@@ -273,7 +277,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
         <section className="rpc-card" style={card} aria-label="What MFL Packs returned">
           <h2 style={h2}>What MFL Packs returned</h2>
           <p style={{ ...muted, marginBottom: 12 }}>
-            {"Openings in the last 30 days, each valued at what comparable Players (same rating and position) sold for — the Players MFL delivered for that opening. Openings RPC couldn't match to their Players are left out, and Club Packs aren't covered yet. Past openings, not odds."}
+            {"Openings in the last 30 days, each valued at what recently pulled Players with the same rating and position sold for — the Players MFL delivered for that opening. Openings RPC couldn't match to their Players are left out, and Club Packs aren't covered yet. Past openings, not odds."}
           </p>
           {packReturns.ok ? <PackReturns rows={packReturns.value} /> : <Unavailable what="Pack returns" />}
         </section>
