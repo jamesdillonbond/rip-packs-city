@@ -276,12 +276,18 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
   // A Pro night's LINEUP REQUIREMENTS sit behind a "Details" toggle (2026-11-28): open it, read
   // the rule text between "Details" and "<n> ready to field". No header = the night has none.
   const requirement = async () => {
-    const h = main().innerText.match(/LINEUP REQUIREMENTS \((\d+)\)/i);
+    // A Pro night's panel can render a beat AFTER the objective (11-30: Dec 4's "Rookie Year" rule
+    // read as "none" on one sync, Dec 7's on another). An absent header is only "none" once the
+    // panel has had time to appear — a 0 read too early is a false "no rule".
+    const pro = new URLSearchParams(location.search).get("mode") === "pro";
+    let h = null;
+    for (let w = 0; w < (pro ? 15 : 1); w++) { h = main().innerText.match(/LINEUP REQUIREMENTS \((\d+)\)/i); if (h) break; await sleep(200); }
     if (!h) return { requirement_count: 0, requirement: null };
     const b = main().querySelector('[data-testid="fastbreak-requirement-details"]');
     if (b && b.getAttribute("aria-expanded") !== "true") { b.click(); await sleep(700); }
-    // Run 4 (11-30) adds a "+2" badge line between the header and "Details" on some nights.
-    const m = main().innerText.match(/LINEUP REQUIREMENTS \(\d+\)\s*\n(?:\s*\+\d+\s*\n)?\s*Details\s*\n([\s\S]*?)\n\s*\d+\s*\n\s*ready to field/i);
+    // Run 4 (11-30) adds a "+2" badge line between the header and "Details" on some nights, and
+    // a night can show the rule with no "<n> ready to field" under it (Dec 8: straight to "Empty").
+    const m = main().innerText.match(/LINEUP REQUIREMENTS \(\d+\)\s*\n(?:\s*\+\d+\s*\n)?\s*Details\s*\n([\s\S]*?)(?:\n\s*\d+\s*\n\s*ready to field|\n\s*Empty\s*(?:\n|$))/i);
     const text = m ? m[1].split("\n").map((x) => x.trim()).filter(Boolean).join(" ").slice(0, 400) : "";
     return { requirement_count: Number(h[1]), requirement: text.length >= 5 ? text : null };
   };

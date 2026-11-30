@@ -124,6 +124,37 @@ need a qualifying Moment</div></main>`
     })
   })
 
+  it("waits for a late Pro rule panel, and reads a rule with no 'ready to field' line (Pro Run 4, 11-30)", async () => {
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent ?? "" },
+    })
+    // Dec 8, 11-30 1:10 PM PT live: "LINEUP REQUIREMENTS (1)\n\nDetails\n\n<rule>\n\nEmpty\nEmpty…"; and on
+    // another night the panel rendered after the objective, so an immediate read said "no rule".
+    history.replaceState(null, "", "?mode=pro&contest=contest-run-nba-pro-2026-11-30-2026-11-30")
+    document.body.innerHTML = `<main><button>Today</button><div>Combine for 55 Points</div><div id="p"></div></main>`
+    vi.useFakeTimers({ now: new Date("2026-11-30T21:10:00Z") })
+    setTimeout(() => {
+      document.getElementById("p")!.innerHTML = `LINEUP REQUIREMENTS (1)
+
+<button data-testid="fastbreak-requirement-details" aria-expanded="true">Details</button>
+
+Only Moments with the Top Shot Debut badge can be fielded.
+
+Empty
+Empty`
+    }, 3500)
+    const run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+    await vi.runAllTimersAsync()
+    const out = JSON.parse(await run)
+    history.replaceState(null, "", "?contest=contest-run-nba-classic-2026-11-16-2026-11-28")
+    expect(out.nights[0]).toMatchObject({
+      date: "2026-11-30",
+      requirement_count: 1,
+      requirement: "Only Moments with the Top Shot Debut badge can be fielded.",
+    })
+  })
+
   it("records 0 rules when the night shows none (Classic)", async () => {
     Object.defineProperty(HTMLElement.prototype, "innerText", {
       configurable: true,
