@@ -24,6 +24,15 @@ NOTHING to stderr in any combination, and Next 16.4.5's patched-fetch cache path
 aborted. So the emitter is in the Vercel/Node 24 runtime and is unidentified. Benign (the client got its response).
 Next step if it matters: capture one occurrence with `process.on('unhandledRejection')` logging the promise's origin.
 
+⭐ **Same afternoon, narrowed and acted on.** 10 occurrences / 7 days, every one the NEAR-TIE (the loser had already
+answered); the majority case — losers still in flight, aborted — has never produced it. A real `next start` of this
+repo's Next 16.4.5 on Node 22 (stub gateways, 30+ combinations: tie/in-flight, both cancel orderings, stream and
+oversize-redirect paths) printed nothing, and undici 7.30.1's `fetch()` abort path rejects only the promise the
+attempt already awaits. So the trigger is ABORTING A FETCH THAT ALREADY RESOLVED, seen by something in the Vercel /
+Node 24 layer (Node 24 could not be fetched into this sandbox). A settled loser is now CANCELLED AND NOT ABORTED —
+the cancel already releases it — and only an in-flight loser is aborted. Tests: settled loser never aborted, in-flight
+loser aborted, the "pulls both bodies" case re-pinned to the release (cancel); planted defects for both halves red.
+
 ## ⭐⭐ THREE QA GATES THAT WERE GREEN BY NOT LOOKING, AND WHAT EACH NOW ASSERTS (2026-10-20)
 
 All three were found from two red checks one morning. Every fix below was proven with a planted defect AND a positive control; the numbers are dated samples.

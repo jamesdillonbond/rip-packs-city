@@ -13,6 +13,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 1:33 PM PT — 🐛 ipfs-media: a settled race loser is CANCELLED, not aborted (the remaining "another gateway answered first" trigger); All Day Atlas book back
+- `app/api/public/ipfs-media/[cid]/route.ts`: the loser loop now cancels an already-answered loser's body and SKIPS its abort; only a loser still in flight is aborted. Evidence: 10 occurrences / 7 d, all near-ties; the in-flight-abort majority case never logs it; not reproducible on Node 22 + Next 16.4.5 `next start` (30+ combos) or in undici 7.30.1's abort path → the trigger is aborting a RESOLVED fetch in the Vercel/Node 24 layer. Tests: settled loser never aborted; NEW in-flight loser IS aborted; "pulls both bodies" re-pinned to the release (cancel spy). Planted defects: no-cancel → 2 red, no-abort → 1 red. tsc 0, ratchet 150/150.
+- Watch: the Error group should stop. If it fires again on this deploy, the trigger is not the settled-loser abort — record it, do not re-guess.
+- Atlas nfl: a complete pass landed 1:16 PM PT (first since 8:58 AM); snapshot-pack-asks All Day leg ok via atlas (952 listed) from 1:18 PM. Note: that pass was the PASS_ABANDON restart, not a re-ask save — the 12:53 re-ask of page 0 lost three more 403s, the 1:02 one landed but the pass hit 60 min at 1:06.
+- Revert: `git revert` "ipfs-media: cancel a settled race loser without aborting it".
+
 ### 2026-11-30 · 1:32 PM PT — 📏 wallet-search timing line names where enrich time goes
 - **Code:** `[wallet-search] timing` now adds `enrich_meta` (chain metadata batch, from enrich start), `enrich_subnames` (parallel names read) and `chain_hedges` (how many chain reads started a second attempt). `hedged()` takes an optional `onHedge` callback. Logging only — no behaviour change. Tests: hedge callback case + timing-line assertion.
 - **Why:** after 9174a35 + 72c4c39 one search still spent 3.5 s in `enrich_moments` and the line could not say on what.
