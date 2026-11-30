@@ -178,6 +178,12 @@ DECLARE
   MAX_INFLIGHT  constant integer  := 4;   -- undrained pages per product
   PASS_EVERY    constant interval := interval '15 minutes';
   PASS_ABANDON  constant interval := interval '60 minutes';
+  -- 2026-11-30: a page that failed for good is re-asked IN THE SAME PASS after this cooldown,
+  -- instead of stranding the pass until PASS_ABANDON. Measured that day: one page losing three
+  -- consecutive 1-minute 403 challenges cost a whole nfl pass, three passes in a row (10:05 AM,
+  -- 11:06 AM, 12:06 PM PT), so the All Day fallback book went 4 h without a complete walk --
+  -- through a Studio HTTP 530 outage, when it was the only book there was.
+  REASK_COOLDOWN constant interval := interval '5 minutes';
   v_started   timestamptz := clock_timestamp();
   r           record;
   s           record;
@@ -197,6 +203,8 @@ DECLARE
   v_inflight  integer;
   v_k         integer;
   v_ok_pages  integer;
+  v_reasked   integer := 0;
+  q2          record;
 BEGIN
   DELETE FROM public.atlas_pack_market_requests WHERE drained_at < now() - interval '2 days';
 
@@ -289,6 +297,25 @@ BEGIN
       END IF;
       SELECT count(*) INTO v_inflight FROM public.atlas_pack_market_requests
        WHERE product = s.product AND drained_at IS NULL;
+      -- Re-ask (attempt 1) an offset of THIS incomplete pass whose every request has drained and
+      -- none landed, once its last failure is REASK_COOLDOWN old. Page 0 included: an unsized pass
+      -- dispatches nothing else, so a lost page 0 is the costliest page to strand.
+      IF s.last_complete_pass_started_at IS DISTINCT FROM s.pass_started_at THEN
+        FOR q2 IN
+          SELECT q.offset_at
+            FROM public.atlas_pack_market_requests q
+           WHERE q.product = s.product AND q.pass_started_at = s.pass_started_at
+             AND (s.pages_expected IS NULL OR q.offset_at < s.pages_expected * 100)
+           GROUP BY q.offset_at
+          HAVING bool_and(q.drained_at IS NOT NULL) AND bool_and(q.rows_upserted IS NULL)
+             AND max(q.drained_at) < now() - REASK_COOLDOWN
+           ORDER BY q.offset_at
+           LIMIT greatest(MAX_INFLIGHT - v_inflight, 0)
+        LOOP
+          PERFORM public.atlas_pack_market_request_page(s.product, q2.offset_at, 1, s.pass_started_at);
+          v_inflight := v_inflight + 1; v_sent := v_sent + 1; v_reasked := v_reasked + 1;
+        END LOOP;
+      END IF;
       v_k := 0;
       WHILE v_k < PER_TICK AND v_inflight < MAX_INFLIGHT
             -- Page 0 alone until it sizes the pass; then up to the last page.
@@ -311,10 +338,12 @@ BEGIN
       CASE WHEN v_failed > 0 THEN v_failed || ' page(s) failed' END,
       NULL, NULL, NULL,
       jsonb_build_object('pages', v_pages, 'pages_failed', v_failed, 'pages_retried', v_retried,
+                         'pages_reasked', v_reasked,
                          'rows_upserted', v_written, 'pages_sent', v_sent, 'held', v_held,
                          'passes_completed', v_completed, 'errors_sample', v_errors));
   END IF;
   RETURN jsonb_build_object('pages', v_pages, 'pages_failed', v_failed, 'pages_retried', v_retried,
+                            'pages_reasked', v_reasked,
                             'rows_upserted', v_written, 'pages_sent', v_sent, 'held', v_held,
                             'passes_completed', v_completed);
 END;
@@ -442,6 +471,30 @@ BEGIN
   ASSERT (v->>'pages_failed')::integer = 1, format('last-attempt failure counted: %s', v);
   ASSERT NOT (SELECT ok FROM public.pipeline_log ORDER BY ctid DESC LIMIT 1), 'a page out of attempts fails the run';
   ASSERT (public.atlas_pack_book('nfl')->>'complete_at') IS NULL, 'nfl never completed';
+
+  -- 2026-11-30: a page out of attempts is RE-ASKED in the same pass once REASK_COOLDOWN has passed --
+  -- not stranded until PASS_ABANDON. Inside the cooldown nothing is re-sent.
+  v := public.atlas_pack_market_tick();
+  ASSERT (v->>'pages_reasked')::integer = 0, format('no re-ask inside the cooldown: %s', v);
+  ASSERT (SELECT count(*) FROM public.atlas_pack_market_requests WHERE product = 'nfl' AND drained_at IS NULL) = 0,
+    'nothing nfl in flight inside the cooldown';
+  UPDATE public.atlas_pack_market_requests SET drained_at = now() - interval '6 minutes' WHERE product = 'nfl';
+  v := public.atlas_pack_market_tick();
+  ASSERT (v->>'pages_reasked')::integer = 1, format('the failed page 0 is re-asked after the cooldown: %s', v);
+  ASSERT (SELECT count(*) FROM public.atlas_pack_market_requests
+           WHERE product = 'nfl' AND offset_at = 0 AND attempt = 1 AND drained_at IS NULL) = 1,
+    're-ask is a fresh attempt 1 of the SAME pass';
+  ASSERT (SELECT count(DISTINCT pass_started_at) FROM public.atlas_pack_market_requests WHERE product = 'nfl') = 1,
+    'the pass was not thrown away';
+  -- The re-asked page 0 lands: the pass sizes and proceeds.
+  PERFORM pg_temp.answer('nfl', 0, 200, pg_temp.page(ARRAY['1201'], 50));
+  v := public.atlas_pack_market_tick();
+  ASSERT v->'passes_completed' ? 'nfl', format('a re-asked page completes the pass: %s', v);
+  -- A page that already LANDED is never re-asked, however old.
+  UPDATE public.atlas_pack_market_requests SET drained_at = now() - interval '6 minutes' WHERE product = 'nba';
+  v := public.atlas_pack_market_tick();
+  ASSERT (SELECT count(*) FROM public.atlas_pack_market_requests WHERE product = 'nba' AND drained_at IS NULL) = 0,
+    'a completed pass re-asks nothing';
 
   -- The reader is not callable by anon.
   ASSERT NOT has_function_privilege('anon', 'public.atlas_pack_book(text)', 'EXECUTE'), 'anon cannot read the book';

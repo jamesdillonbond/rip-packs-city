@@ -440,9 +440,10 @@ const PINS = [
   },
   {
     // Added 2026-10-31 (#218). Drain (403/5xx re-asked up to 3 attempts), a pass is complete only when every page landed, dispatch <=4 pages/product/min.
+    // 2026-11-30: a page out of attempts is re-asked IN THE SAME PASS after a 5-min cooldown (not stranded 60 min).
     fn: "atlas_pack_market_tick",
     test: "supabase/tests/atlas_pack_market_tick.sql",
-    migration: "supabase/migrations/20261101022135_audit_20261031_atlas_pack_market_book.sql",
+    migration: "supabase/migrations/20261130205150_audit_20261130_atlas_pack_market_reask_failed_pages.sql",
   },
   {
     // Added 2026-10-31 (#218). Publishes only a COMPLETE pass and only dists with a real ask; carries Studio vs Atlas newest listing. 2026-11-18: the Studio watermark excludes atlas: rows.
