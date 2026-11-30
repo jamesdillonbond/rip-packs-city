@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 7:12 PM PT — 📝 Docs — Fast Break card eligibility verified live; owed items + session entry
+
+Manual Pro sync 7:11 PM PT wrote `GAME_STARTED` on all 214 tonight's cards (`fast_break_topshot_cards.eligibility`); recorded in docs/features/fast-break.md (live line + Owed 4–5) and docs/sessions/2026-11.md. No code or DB change.
+Revert: revert this commit by message.
+
 ### 2026-11-29 · 7:11 PM PT — 📝 DOCS — 11-28/29 autonomous-sweep follow-ups moved to standalone scheduled tasks
 - Three fresh-session tasks replace this thread's open items: `trig_01ExVG7VZAvKeBCNcPRa2C9g` (Mon 11-30 10:41 AM — Candy job 851 resume gate + 11-30 2:18 AM force-resync deadlock falsifier), `trig_019hBpsmn2o25V4dzNJTjHx7` (Sun 12-06 5:13 AM — falsify the census touch), `trig_01BhhvsqaVGffj6E1ZFfeXYs` (Mon 12-07 11:19 AM — delete the atlas-ownership-stage zero-yield suppression). ⚠ Saved WITHOUT Supabase (the org refuses `connectors` from this surface): inbox `2026-11-30T0310Z` asks Cowork to re-save them with it; focus.md steers carry all three for the nightly pass. Gate progress 7:05 PM PT: 246/401 collections lapped, 3,016 candidates (5,200 at pause), 851 still paused. Session log 2026-11.md updated.
 - Revert: disable the three tasks (`update_trigger enabled:false`); `git revert` this commit for the docs.
