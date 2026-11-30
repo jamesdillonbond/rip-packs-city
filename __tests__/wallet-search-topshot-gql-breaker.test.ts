@@ -296,5 +296,8 @@ describe("per-stage timing line (2026-11-15)", () => {
       expect(timing[0]).toMatch(new RegExp(`\\b${stage}=\\d+ms\\b`))
     }
     expect(timing[0]).toMatch(/total=\d+ms/)
+    // 2026-11-30: enrich detail + hedge count ride on the same line
+    expect(timing[0]).toMatch(/\benrich_meta=\d+ms\b/)
+    expect(timing[0]).toMatch(/\bchain_hedges=\d+\b/)
   })
 })

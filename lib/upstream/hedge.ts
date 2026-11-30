@@ -16,7 +16,8 @@
 //     never starts a hedge. A first attempt that fails AFTER the hedge started waits for the hedge.
 //   * At most two attempts. The losing attempt is left to finish; its result is ignored.
 
-export async function hedged<T>(attempt: () => Promise<T>, hedgeAfterMs: number): Promise<T> {
+/** `onHedge` is called once if the second attempt starts (for per-request timing lines). */
+export async function hedged<T>(attempt: () => Promise<T>, hedgeAfterMs: number, onHedge?: () => void): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     let settled = false
     let running = 0
@@ -54,7 +55,9 @@ export async function hedged<T>(attempt: () => Promise<T>, hedgeAfterMs: number)
     start()
     timer = setTimeout(() => {
       timer = undefined
-      if (!settled) start()
+      if (settled) return
+      onHedge?.()
+      start()
     }, hedgeAfterMs)
   })
 }

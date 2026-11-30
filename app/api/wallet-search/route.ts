@@ -299,7 +299,7 @@ async function resolveWalletFromInput(input: string): Promise<string> {
 // answered in this long (whale getIDs ~0.8–1.4 s at sealed; a stalled call ~3–4 s).
 const CHAIN_READ_HEDGE_MS = 1_800
 
-async function getOwnedMomentIds(wallet: string): Promise<number[]> {
+async function getOwnedMomentIds(wallet: string, onHedge?: () => void): Promise<number[]> {
   return getOrSetCache(`owned:${wallet}`, OWNED_IDS_TTL, async () => {
     const cadence = `
       import TopShot from 0x0b2a3299cc857e29
@@ -315,12 +315,12 @@ async function getOwnedMomentIds(wallet: string): Promise<number[]> {
     const result = await hedged(() => fcl.query({
       cadence,
       args: (arg: any) => [arg(wallet, t.Address)],
-    }), CHAIN_READ_HEDGE_MS)
+    }), CHAIN_READ_HEDGE_MS, onHedge)
     return Array.isArray(result) ? (result as number[]) : []
   })
 }
 
-async function getAllDayOwnedIds(wallet: string): Promise<number[]> {
+async function getAllDayOwnedIds(wallet: string, onHedge?: () => void): Promise<number[]> {
   return getOrSetCache(`owned-allday:${wallet}`, OWNED_IDS_TTL, async () => {
     const cadence = `
       import AllDay from 0xe4cf4bdc1751c65d
@@ -336,7 +336,7 @@ async function getAllDayOwnedIds(wallet: string): Promise<number[]> {
     const result = await hedged(() => fcl.query({
       cadence,
       args: (arg: any) => [arg(wallet, t.Address)],
-    }), CHAIN_READ_HEDGE_MS)
+    }), CHAIN_READ_HEDGE_MS, onHedge)
     return Array.isArray(result) ? (result as number[]) : []
   })
 }
@@ -419,7 +419,7 @@ const METADATA_BATCH_CADENCE = `
  * REJECTS (its moments then take the degraded row, as a failed per-moment read
  * did); a moment absent from a successful chunk is simply not in the map.
  */
-async function getMomentMetadataBatch(wallet: string, ids: number[]): Promise<Map<string, Record<string, string>>> {
+async function getMomentMetadataBatch(wallet: string, ids: number[], onHedge?: () => void): Promise<Map<string, Record<string, string>>> {
   const chunks: number[][] = []
   for (let i = 0; i < ids.length; i += METADATA_BATCH) chunks.push(ids.slice(i, i + METADATA_BATCH))
   const results = await Promise.all(
@@ -429,7 +429,7 @@ async function getMomentMetadataBatch(wallet: string, ids: number[]): Promise<Ma
         const result = await hedged(() => fcl.query({
           cadence: METADATA_BATCH_CADENCE,
           args: (arg: any) => [arg(wallet, t.Address), arg(chunk.map(String), t.Array(t.UInt64))],
-        }), CHAIN_READ_HEDGE_MS)
+        }), CHAIN_READ_HEDGE_MS, onHedge)
         return (result && typeof result === "object" ? result : {}) as Record<string, Record<string, string>>
       }),
     ),
@@ -1521,6 +1521,10 @@ export async function POST(req: NextRequest) {
   const searchStartedAt = Date.now()
   let stageEnteredAt = searchStartedAt
   const stageMs: Record<string, number> = {}
+  // 2026-11-30: finer detail for the enrich stage + how often a chain read was hedged.
+  const detailMs: Record<string, number> = {}
+  let chainHedges = 0
+  const onChainHedge = () => { chainHedges++ }
   const mark = (next: typeof topLevelStage) => {
     const now = Date.now()
     stageMs[topLevelStage] = (stageMs[topLevelStage] ?? 0) + (now - stageEnteredAt)
@@ -1761,7 +1765,7 @@ export async function POST(req: NextRequest) {
       mark("resolve_wallet")
       wallet = await resolveWalletFromInput(input)
       mark("fetch_owned_ids")
-      ids = isAllDay ? await getAllDayOwnedIds(wallet) : await getOwnedMomentIds(wallet)
+      ids = isAllDay ? await getAllDayOwnedIds(wallet, onChainHedge) : await getOwnedMomentIds(wallet, onChainHedge)
     } catch (err) {
       if (err instanceof UsernameLookupError) return usernameLookupResponse(err)
       const detail = err instanceof Error ? err.message : String(err)
@@ -1907,14 +1911,21 @@ export async function POST(req: NextRequest) {
     // One batched chain read for the page (see getMomentMetadataBatch). Started
     // before the per-moment loop so it overlaps the GraphQL leg; each moment
     // awaits its own entry. Never created for an All Day page (#142).
-    const metaBatchP = !isAllDay && slice.length > 0 ? getMomentMetadataBatch(wallet, slice) : null
+    const enrichStartedAt = Date.now()
+    const metaBatchP = !isAllDay && slice.length > 0 ? getMomentMetadataBatch(wallet, slice, onChainHedge) : null
+    metaBatchP?.then(
+      () => { detailMs.enrich_meta = Date.now() - enrichStartedAt },
+      () => { detailMs.enrich_meta_failed = Date.now() - enrichStartedAt },
+    )
     // Parallel names, read only when the page holds a parallel. A failed read
     // leaves the name null (never "Parallel N"); the key is still correct.
     const subNamesP: Promise<SubeditionNames | null> = metaBatchP
       ? metaBatchP.then(
           async (m) => {
             if (![...m.values()].some((v) => (toNum(v.sub) ?? 0) > 0)) return null
+            const subAt = Date.now()
             const r = await loadTopshotSubeditionNames()
+            detailMs.enrich_subnames = Date.now() - subAt
             return r.ok ? r.names : null
           },
           () => null,
@@ -2313,7 +2324,9 @@ export async function POST(req: NextRequest) {
     console.log(
       `[wallet-search] timing total=${Date.now() - searchStartedAt}ms ` +
         Object.entries(stageMs).map(([k, v]) => `${k}=${v}ms`).join(" ") +
-        ` moments=${rows.length}`,
+        ` moments=${rows.length}` +
+        Object.entries(detailMs).map(([k, v]) => ` ${k}=${v}ms`).join("") +
+        ` chain_hedges=${chainHedges}`,
     )
     return NextResponse.json({
       rows,

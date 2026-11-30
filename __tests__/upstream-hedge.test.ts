@@ -63,4 +63,15 @@ describe("hedged()", () => {
     await hedged(attempt, 20)
     expect(attempt).toHaveBeenCalledTimes(2)
   })
+
+  it("onHedge fires once when the second attempt starts, and never for a fast answer", async () => {
+    const fast = vi.fn()
+    await hedged(() => wait(5, "a"), 50, fast)
+    await wait(80, null)
+    expect(fast).not.toHaveBeenCalled()
+    const slow = vi.fn()
+    let n = 0
+    await hedged(() => (++n === 1 ? wait(300, "s") : wait(10, "f")), 30, slow)
+    expect(slow).toHaveBeenCalledTimes(1)
+  })
 })
