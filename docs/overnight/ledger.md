@@ -13,6 +13,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 3:51 PM PT — 🔬 ipfs-media "another gateway answered first": settled-loser theory REFUTED; comments corrected, no third fix
+- It fired at 2:09 PM PT on `dpl_FNDYt…` (carries `3cae642`): filebase won in 32 ms, the line printed 48 ms after `ok` — and no settled loser can be aborted on that code. All three logged occurrences (11:46, 12:27, 2:09 PM PT) = filebase win ≤101 ms; control: a 23 ms filebase win at 3:22 PM logged nothing. Node 22 repros (redirect-during-abort, abort mid-TLS-handshake, real `next start`) all clean. Emitter: Vercel/Node 24 runtime, UNIDENTIFIED; ~1.4/day, benign.
+- Shipped: comment-only corrections in the route + test and `docs/reference/testing-and-ci.md` (the shipped comments asserted the refuted mechanism). Behaviour unchanged (settled loser cancelled, in-flight aborted — harmless). Deleted my 12-01 2:10 PM falsification task `trig_01FhEvvpuAs5zRNQVtv1Zbgw` (already answered).
+- Handoff item stays OPEN: next step only with a Node 24 reproduction.
+- Revert: `git revert` the comment commit.
+
 ### 2026-11-30 · 2:55 PM PT — ⚡ Hardcourt.io scoring library (not yet wired to a page)
 
 `lib/hardcourt/scoring.ts` + `__tests__/hardcourt-scoring.test.ts`: Hardcourt's five slot layers (base, play-type boost over the 10-game average as an expectation, tier, serial, depth), best Moment per player, best five + bench. Play type → stat map read from Hardcourt's public client bundle 11-30. Not imported by any route yet; the page waits on two read-only DB functions Trevor has not approved. **Revert:** revert the commit by message.

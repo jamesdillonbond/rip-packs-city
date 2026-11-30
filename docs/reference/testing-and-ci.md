@@ -28,10 +28,15 @@ Next step if it matters: capture one occurrence with `process.on('unhandledRejec
 answered); the majority case — losers still in flight, aborted — has never produced it. A real `next start` of this
 repo's Next 16.4.5 on Node 22 (stub gateways, 30+ combinations: tie/in-flight, both cancel orderings, stream and
 oversize-redirect paths) printed nothing, and undici 7.30.1's `fetch()` abort path rejects only the promise the
-attempt already awaits. So the trigger is ABORTING A FETCH THAT ALREADY RESOLVED, seen by something in the Vercel /
-Node 24 layer (Node 24 could not be fetched into this sandbox). A settled loser is now CANCELLED AND NOT ABORTED —
-the cancel already releases it — and only an in-flight loser is aborted. Tests: settled loser never aborted, in-flight
-loser aborted, the "pulls both bodies" case re-pinned to the release (cancel); planted defects for both halves red.
+attempt already awaits. So ~~the trigger is ABORTING A FETCH THAT ALREADY RESOLVED~~ (shipped as `3cae642`: a settled
+loser is now cancelled and not aborted; only an in-flight loser is aborted).
+
+🚨 **REFUTED THE SAME DAY.** It fired at 2:09 PM PT on a deployment carrying `3cae642`, where no settled loser can be
+aborted (filebase won in 32 ms). All three logged occurrences had filebase win in ≤101 ms — but a 23 ms filebase win
+at 3:22 PM logged nothing, so that is a correlate, not a cause; aborts mid-TLS-handshake and during a redirect are
+clean on Node 22 too. **Two fixes shipped on two plausible mechanisms, both wrong — the lesson of this section applied
+to its own author: a mechanism that cannot be reproduced is a hypothesis, and a benign 1.4/day log line does not
+justify a third blind change.** Next step only with a Node 24 reproduction. The behaviour change stays (harmless).
 
 ## ⭐⭐ THREE QA GATES THAT WERE GREEN BY NOT LOOKING, AND WHAT EACH NOW ASSERTS (2026-10-20)
 
