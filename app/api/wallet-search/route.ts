@@ -3,6 +3,7 @@ import { NextRequest, NextResponse, after } from "next/server"
 import { GQL_BREAKER_REASON, GQL_UNVERIFIED_REASON, guardTopshotGql } from "@/lib/wallet-search/topshot-gql-breaker"
 import { z } from "zod"
 import fcl from "@/lib/chains/flow/flow"
+import { hedged } from "@/lib/upstream/hedge"
 import * as t from "@onflow/types"
 import { topshotGraphql } from "@/lib/chains/flow/topshot"
 import { getOrSetCache } from "@/lib/cache"
@@ -294,6 +295,10 @@ async function resolveWalletFromInput(input: string): Promise<string> {
   )
 }
 
+// 2026-11-30: wallet search's chain reads start a second identical attempt if the first has not
+// answered in this long (whale getIDs ~0.8–1.4 s at sealed; a stalled call ~3–4 s).
+const CHAIN_READ_HEDGE_MS = 1_800
+
 async function getOwnedMomentIds(wallet: string): Promise<number[]> {
   return getOrSetCache(`owned:${wallet}`, OWNED_IDS_TTL, async () => {
     const cadence = `
@@ -306,10 +311,11 @@ async function getOwnedMomentIds(wallet: string): Promise<number[]> {
         return col!.getIDs()
       }
     `
-    const result = await fcl.query({
+    // Hedged (2026-11-30): a user is waiting; see lib/upstream/hedge.ts.
+    const result = await hedged(() => fcl.query({
       cadence,
       args: (arg: any) => [arg(wallet, t.Address)],
-    })
+    }), CHAIN_READ_HEDGE_MS)
     return Array.isArray(result) ? (result as number[]) : []
   })
 }
@@ -326,10 +332,11 @@ async function getAllDayOwnedIds(wallet: string): Promise<number[]> {
         return col!.getIDs()
       }
     `
-    const result = await fcl.query({
+    // Hedged (2026-11-30): a user is waiting; see lib/upstream/hedge.ts.
+    const result = await hedged(() => fcl.query({
       cadence,
       args: (arg: any) => [arg(wallet, t.Address)],
-    })
+    }), CHAIN_READ_HEDGE_MS)
     return Array.isArray(result) ? (result as number[]) : []
   })
 }
@@ -418,10 +425,11 @@ async function getMomentMetadataBatch(wallet: string, ids: number[]): Promise<Ma
   const results = await Promise.all(
     chunks.map((chunk) =>
       getOrSetCache(`metadata-batch:${wallet}:${chunk.join(",")}`, METADATA_TTL, async () => {
-        const result = await fcl.query({
+        // Hedged (2026-11-30): a user is waiting; see lib/upstream/hedge.ts.
+        const result = await hedged(() => fcl.query({
           cadence: METADATA_BATCH_CADENCE,
           args: (arg: any) => [arg(wallet, t.Address), arg(chunk.map(String), t.Array(t.UInt64))],
-        })
+        }), CHAIN_READ_HEDGE_MS)
         return (result && typeof result === "object" ? result : {}) as Record<string, Record<string, string>>
       }),
     ),
