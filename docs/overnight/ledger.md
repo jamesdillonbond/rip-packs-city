@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 12:20 PM PT — 🕐 two heavy cron lanes moved off minute x4 (binder burst)
+- **DB (applied 12:16 PM PT):** `cron.alter_job` 933 rpc-topshot-rip-pricing-backlog `4-54/10` → `5-55/10`; 629 rpc-pinnacle-sale-serials `4-59/10` → `8-58/10`. Measured over 24 h: 619 (avg 21.5 s), 933 (21.9 s) and 629 (4.7 s) all started at x4; busy-seconds per minute-of-ten x4 15,028 vs x5 7,567 (quietest) and x8 10,150. Same cadence and commands. Migration `20261130201500_audit_20261130_stagger_two_lanes_off_minute_four.sql`; `docs/operations/cron-schedule.md` updated.
+- Also dropped the leftover A/B scratch `zz_ab2_get_wallet_moments_with_fmv`.
+- **Revert:** `cron.alter_job(933, schedule => '4-54/10 * * * *')`; `cron.alter_job(629, schedule => '4-59/10 * * * *')`.
+
 ### 2026-11-30 · 12:16 PM PT — ⚡ moments gets insert-driven autovacuum (VM 62.6 % → 100 %; hydrator head probe 7,955 → 0 heap fetches)
 - Migration `20261130201559_audit_20261130_moments_insert_driven_autovacuum`: `ALTER TABLE public.moments SET (autovacuum_vacuum_insert_threshold = 5000, autovacuum_vacuum_insert_scale_factor = 0.0)` — the override `moment_acquisitions` has carried since 08-31. `moments` had 235,686 inserts since its 11-11 autovacuum; the default insert trigger (~287k) left 37 % of pages not all-visible, so every index-only probe paid a heap fetch.
 - Out-of-band `VACUUM (ANALYZE) public.moments` the same turn. EXPLAIN of `topshot_moment_hydrate_dispatch_head`'s select: 32,815 → 24,841 buffers, heap fetches on moments 7,955 → 0. Every other index-only reader of `moments` gains the same way.
