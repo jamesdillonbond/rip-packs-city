@@ -13,6 +13,19 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 7:21 PM PT — 🎨 UI — Phones: long lists no longer bury what is under them (backfilled entry for 9 pushes, 11-28 7:45 PM → 11-29 8:45 AM PT)
+Trevor on his phone 11-28: "When showing the moments in a pack, or anything else … it's easy to overlook any sections underneath." Measured at 390×844 against production before/after (team page 36,300 → 10,600 px; rookie board 58,900 → 10,500; Pack Sniper 42,500 → 7,600; Packs 19,900 → 5,900). Each push below is its own commit; **revert any by message**. Rule + components: RPC_DESIGN_SYSTEM.md → Mobile → "Long lists must not bury what is under them". These entries were owed at push time and are written here at thread close.
+- "Edition grids: 2 columns on phones, collapse long grids to 8 with Show all / Collapse" — `EditionsGridPaginated` + `.rpc-edition-grid`.
+- "Pack page on phones: jump links, collapsible long tables, tile art fits" — `ShowMoreRows`; tile art lost its 160px min-height (it forced a width wider than a phone tile).
+- "Phones: long sections, board tables and card lists collapse with Show all" — `ShowMoreBox` (the shared entity `Section` uses it by default; `collapse={false}` where the child is the edition grid), `ShowMoreRows` mobileOnly on every Insights board table (25 rows), `ShowMoreItems` on card-list boards, Insights index groups, Packs board 20 per phone page (desktop unchanged at 100; PackTable tests updated deliberately).
+- "Rookie Board: a phone shows 3 player blocks (each ~2,000px), not 6".
+- "docs(design-system): long lists must not bury what is under them".
+- "Jump links on every collection page with 3+ sections" — `components/ui/SectionJumpNav` (renamed from components/packs/PackSectionNav) mounted once in the collection layout; `Section` tags itself (`sec-<title>`); re-collects per pathname.
+- "Beginner's guide: sticky jump row to its eight sections".
+- "Roster and team checklist: two tiles per row on phones" — `.rpc-tile-grid`; checklist art min-height dropped.
+- "Sticky header and jump row are solid, not 97% opaque" — `--rpc-header-bg` alpha 0.97 → solid, both themes.
+CI: every check green on all nine; dom-smoke was cancelled by newer pushes on each, then passed on later main commits that contain them (e.g. 9e0deb4, 11-29 6:47 PM PT).
+
 ### 2026-11-29 · 7:11 PM PT — 📝 DOCS — Panini freshness check prompt mirror re-synced to the live routine
 - `docs/scheduled-tasks/panini-freshness-check.prompt.md` lacked the 11-26 SIXTH regime paragraph and the 11-28 FULL-every-8h paragraph; its body is now byte-identical to the live prompt stored at 7:34 PM PT 11-28 (49,930 chars), with a dated header note. No routine change.
 - **Revert:** revert this commit by message.

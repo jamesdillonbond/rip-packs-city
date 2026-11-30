@@ -461,6 +461,11 @@ The Phase 1 surface is read-plane only. Agent execution / writes / on-chain tran
   - `components/ui/ShowMoreItems` — takes a card-list container's place (keeps its className) and
     shows the first N items; `mobileOnly` as above.
   - `EditionsGridPaginated` starts at 8 tiles (2 columns on a phone via `.rpc-edition-grid`).
+  - Image-tile grids use `.rpc-edition-grid` / `.rpc-tile-grid` (2 columns at ≤640px), never an
+    inline `minmax(200px+, 1fr)` — that leaves ONE ~350px tile per row on a phone (Steelers roster:
+    ~770px per player). Tile art: `aspectRatio: "1 / 1"` + `width: "100%"`, **no `minHeight`** —
+    with a square ratio a min-height forces that width and the art spills out of a ~138px tile.
+  - Sticky chrome (`--rpc-header-bg`) is solid, not 0.97 — at 0.97 large prices read through it.
   - `components/ui/SectionJumpNav` — sticky jump links under the header, mounted ONCE in the
     collection layout; it lists every element tagged `id` + `data-jump-section="<label>"`
     (streamed ones included) and renders only at 3+. The shared `Section` tags itself, so a
