@@ -24,3 +24,8 @@ that sweep commit). No git was run against the mounted `.git`.
 - Jobid 920's command now reads `SET statement_timeout = '300s'; REFRESH MATERIALIZED VIEW CONCURRENTLY public.mv_candy_edition_holders`; schedule `33 */3 * * *`, active. Migration file committed under that version (stored statement md5 `11ad4237…` = the file without its trailing newline).
 - Watch: the next 8 ticks (from 10:33 AM PT 11-29) all succeed. Falsifier: a run killed at 300 s.
 - 2026-11-29 11:25 AM PT check-in: first tick under the 300 s budget (10:33 AM PT) **succeeded in 27 s**; command still carries the prefix. 1 of 8 watch ticks done.
+
+## ✅ VERIFIED — 11-30 9:50 AM PT (scheduled follow-up, read-only check)
+- All 8 watch ticks under the 300 s budget **succeeded** (`cron.job_run_details`, jobid 920, PT): 11-29 10:33 ✅ · 13:33 ✅ · 16:33 ✅ · 19:33 ✅ · 22:33 ✅ · 11-30 01:33 ✅ · 04:33 ✅ · 07:33 ✅ — each `REFRESH MATERIALIZED VIEW`. No run killed at 300 s; falsifier not met.
+- Command still reads `SET statement_timeout = '300s'; REFRESH MATERIALIZED VIEW CONCURRENTLY public.mv_candy_edition_holders`.
+- Recorded durations 19–103 s (end_time can be batch-stamped, so judged on status only). Watch closed.
