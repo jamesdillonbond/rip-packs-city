@@ -276,42 +276,13 @@ export async function GET(req: NextRequest) {
       candyProperty = slug
     }
 
-    // Single SQL call: joins wallet_moments_cache → editions → fmv_snapshots,
-    // sorts by real FMV BEFORE pagination, returns one page + total count.
-    const rpcParams: Record<string, any> = {
-      p_wallet: wallet,
-      p_sort_by: sortBy,
-      p_limit: limit,
-      p_offset: offset,
-      p_player: playerFilter || null,
-      p_series: seriesFilter !== null && !isNaN(seriesFilter) ? seriesFilter : null,
-      p_tier: tierFilter || null,
-    }
-    if (collectionId) rpcParams.p_collection_id = collectionId
-    console.log("[collection-moments] calling RPC with:", JSON.stringify(rpcParams))
-
-    const pageDb = supabaseAdmin as any
-    const { data, error: rpcError } = await (candyProperty
-      ? pageDb.rpc("get_candy_wallet_cards_for_property", {
-          p_wallet: wallet, p_property: candyProperty, p_sort_by: sortBy, p_limit: limit, p_offset: offset,
-          p_player: playerFilter || null,
-          p_tier: tierFilter || null,
-        })
-      : pageDb.rpc("get_wallet_moments_with_fmv", rpcParams))
-
-    console.log("[collection-moments] RPC result data type:", typeof data, "isArray:", Array.isArray(data), "data:", JSON.stringify(data)?.slice(0, 200))
-
-    if (rpcError) {
-      console.log("[collection-moments] RPC error:", JSON.stringify(rpcError))
-      return NextResponse.json({ error: "Database query failed" }, { status: 500 })
-    }
-
-    // PostgREST wraps RETURNS json in an array — unwrap if needed
-    const rpcResult = (Array.isArray(data) ? data[0] : data) as { moments: any[]; total_count: number } | null
-    const rawMoments: any[] = rpcResult?.moments ?? []
-    const totalCount = Number(rpcResult?.total_count ?? 0)
-
-    // Compute total portfolio FMV in parallel (non-blocking for pagination)
+    // Compute total portfolio FMV in parallel (non-blocking for pagination).
+    //
+    // ⚠ 2026-11-30: both side reads below now START BEFORE the page read is
+    // awaited. They used to begin only after it returned, so a whale binder
+    // (KnotBean, 9,208 Moments) paid page + total + stats back to back. A
+    // failed page read still returns 500; these two are caught to null, so an
+    // abandoned promise cannot throw.
     const totalFmvRpcParams: Record<string, any> = { p_wallet: wallet }
     if (collectionId) totalFmvRpcParams.p_collection_id = collectionId
 
@@ -348,6 +319,42 @@ export async function GET(req: NextRequest) {
         console.log("[collection-moments] acquisition-stats lookup failed:", err instanceof Error ? err.message : String(err))
         return null
       })
+
+    // Single SQL call: joins wallet_moments_cache → editions → fmv_snapshots,
+    // sorts by real FMV BEFORE pagination, returns one page + total count.
+    const rpcParams: Record<string, any> = {
+      p_wallet: wallet,
+      p_sort_by: sortBy,
+      p_limit: limit,
+      p_offset: offset,
+      p_player: playerFilter || null,
+      p_series: seriesFilter !== null && !isNaN(seriesFilter) ? seriesFilter : null,
+      p_tier: tierFilter || null,
+    }
+    if (collectionId) rpcParams.p_collection_id = collectionId
+    console.log("[collection-moments] calling RPC with:", JSON.stringify(rpcParams))
+
+    const pageDb = supabaseAdmin as any
+    const { data, error: rpcError } = await (candyProperty
+      ? pageDb.rpc("get_candy_wallet_cards_for_property", {
+          p_wallet: wallet, p_property: candyProperty, p_sort_by: sortBy, p_limit: limit, p_offset: offset,
+          p_player: playerFilter || null,
+          p_tier: tierFilter || null,
+        })
+      : pageDb.rpc("get_wallet_moments_with_fmv", rpcParams))
+
+    console.log("[collection-moments] RPC result data type:", typeof data, "isArray:", Array.isArray(data), "data:", JSON.stringify(data)?.slice(0, 200))
+
+    if (rpcError) {
+      console.log("[collection-moments] RPC error:", JSON.stringify(rpcError))
+      return NextResponse.json({ error: "Database query failed" }, { status: 500 })
+    }
+
+    // PostgREST wraps RETURNS json in an array — unwrap if needed
+    const rpcResult = (Array.isArray(data) ? data[0] : data) as { moments: any[]; total_count: number } | null
+    const rawMoments: any[] = rpcResult?.moments ?? []
+    const totalCount = Number(rpcResult?.total_count ?? 0)
+
 
     // Add thumbnail URLs: prefer RPC thumbnail_url, fall back to edition_key construction, then moment media URL
     //

@@ -1692,7 +1692,8 @@ const PINS = [
     // param-blind on PG 17, so a 15k-moment wallet got the generic nested-loop plan:
     // 139,922 buffers -> 80,986). The SELECT body is byte-identical, wrapped in
     // RETURN ( ... ).
-    migration: "supabase/migrations/20261101163512_audit_20261101_wallet_moments_player_filter_folds_spelling.sql",
+    // Re-pointed 2026-11-30: the fast value page (whale binders price only the page shown).
+    migration: "supabase/migrations/20261130194500_audit_20261130_wallet_moments_fast_value_page.sql",
   },
   {
     fn: "upsert_topshot_marketplace_fmv",

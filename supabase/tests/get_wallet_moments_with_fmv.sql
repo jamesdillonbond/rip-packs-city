@@ -26,7 +26,7 @@
 --
 -- serial_fmv_estimate is stubbed (separately pinned). The function DDL below is a
 -- VERBATIM copy of the committed migration
--- (supabase/migrations/20261101163512_audit_20261101_wallet_moments_player_filter_folds_spelling.sql
+-- (supabase/migrations/20261130194500_audit_20261130_wallet_moments_fast_value_page.sql
 -- — LANGUAGE plpgsql + plan_cache_mode=force_custom_plan since 2026-08-30; the SQL body is
 -- byte-identical to the 20260806033000 version, wrapped in RETURN ( ... ));
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts.
@@ -53,7 +53,10 @@ CREATE TABLE public.wallet_moments_cache (
   acquired_at timestamptz, last_seen_at timestamptz, is_locked boolean,
   -- The provenance half of the lock: NULL means nobody ever checked, which is
   -- NOT the same as "not locked" (register #112).
-  lock_checked_at timestamptz
+  lock_checked_at timestamptz,
+  -- The maintained per-Moment value mirror; the fast value page (2026-11-30) picks
+  -- its page ids from it.
+  fmv_usd numeric
 );
 CREATE TABLE public.editions (
   id uuid PRIMARY KEY, external_id text, collection_id uuid, player_name text, set_name text,
@@ -159,10 +162,39 @@ CREATE OR REPLACE FUNCTION public.get_wallet_moments_with_fmv(p_wallet text, p_s
  SET search_path TO 'public', 'pg_temp'
  SET plan_cache_mode TO 'force_custom_plan'
 AS $function$
+DECLARE
+  -- 2026-11-30 FAST PAGE (activity review, KnotBean): an UNFILTERED value sort of a
+  -- Top Shot or All Day binder picks the page from wallet_moments_cache.fmv_usd — the
+  -- per-moment FMV mirror kept current by refresh_wmc_fmv_changed (10 min),
+  -- wmc-fmv-populate (5 min, with a pg_cron backstop) and the daily stuck-resync — and
+  -- reads editions + the latest fmv_snapshots row only for the rows on that page.
+  -- Before, both were probed for EVERY moment: 77,147 buffers per page for a 9,208-moment
+  -- wallet, 23.6 s cold beside a cron burst; the fast page measured 29,144. Every
+  -- DISPLAYED value is still the exact latest snapshot, and the page is re-ordered by
+  -- it; only WHICH rows land on the page follows the mirror (99.97 % Top Shot / 99.98 %
+  -- All Day rows equal, sample 11-30). Filters, the serial / recent / paid sorts,
+  -- Pinnacle and every other collection keep the exact full path.
+  v_fast boolean := p_collection_id IN ('95f28a17-224a-4025-96ad-adf8a4c63bfd'::uuid, 'dee28451-5d62-409e-a1ad-a83f763ac070'::uuid)
+    AND p_player IS NULL AND p_series IS NULL AND p_tier IS NULL
+    AND p_sort_by IS NOT NULL
+    AND p_sort_by NOT IN ('serial_asc', 'recent', 'recent_asc', 'paid_desc', 'paid_asc');
+  v_asc boolean := COALESCE(p_sort_by, '') IN ('fmv_asc', 'price_asc');
 BEGIN
   RETURN (
   WITH
   pin_uuid AS (SELECT '7dd9dd11-e8b6-45c4-ac99-71331f959714'::uuid AS u),
+  fast_page AS (
+    SELECT w.moment_id
+    FROM wallet_moments_cache w
+    WHERE v_fast
+      AND w.wallet_address = p_wallet
+      AND w.collection_id = p_collection_id
+    ORDER BY
+      CASE WHEN v_asc THEN w.fmv_usd END ASC NULLS LAST,
+      CASE WHEN NOT v_asc THEN w.fmv_usd END DESC NULLS LAST,
+      w.moment_id
+    LIMIT p_limit OFFSET p_offset
+  ),
   base_other AS (
     SELECT
       wmc.moment_id,
@@ -211,6 +243,7 @@ BEGIN
     WHERE wmc.wallet_address = p_wallet
       AND wmc.collection_id = p_collection_id
       AND p_collection_id <> (SELECT u FROM pin_uuid)
+      AND (NOT v_fast OR wmc.moment_id IN (SELECT fp.moment_id FROM fast_page fp))
   ),
   base_pinnacle AS (
     SELECT
@@ -255,8 +288,14 @@ BEGIN
       AND (p_series IS NULL OR series_number = p_series)
       AND (p_tier IS NULL OR lower(tier) = lower(p_tier))
   ),
+  -- With no filter the FILTERED count is the wallet's row count; on the fast page
+  -- `filtered` holds only the page, so count the wallet directly.
   total AS (
-    SELECT count(*) AS cnt FROM filtered
+    SELECT CASE WHEN v_fast
+      THEN (SELECT count(*) FROM wallet_moments_cache w2
+            WHERE w2.wallet_address = p_wallet AND w2.collection_id = p_collection_id)
+      ELSE (SELECT count(*) FROM filtered)
+    END AS cnt
   ),
   -- The acquisition row the DISPLAY uses (the enriched LATERAL below: newest
   -- created_at per moment for this wallet AND collection), materialised ONLY
@@ -283,7 +322,7 @@ BEGIN
       CASE WHEN p_sort_by = 'paid_asc' THEN acq.buy_price END ASC NULLS LAST,
       CASE WHEN p_sort_by NOT IN ('fmv_desc','price_desc','fmv_asc','price_asc','serial_asc','recent','recent_asc','paid_desc','paid_asc') THEN f.fmv_usd END DESC NULLS LAST,
       f.moment_id
-    LIMIT p_limit OFFSET p_offset
+    LIMIT p_limit OFFSET (CASE WHEN v_fast THEN 0 ELSE p_offset END)
   ),
   enriched AS (
     SELECT
@@ -361,6 +400,7 @@ BEGIN
   );
 END;
 $function$;
+
 -- <<< END verbatim get_wallet_moments_with_fmv <<<
 
 -- (1) JSON envelope + total_count = 2 (both held moments).
@@ -504,6 +544,34 @@ SELECT public.get_wallet_moments_with_fmv('0xfold', 'fmv_desc', 100, 0, 'OG Anun
 SELECT _assert_eq((:'r15d'::jsonb->>'total_count'), '1', 'punctuation does not split a player');
 SELECT public.get_wallet_moments_with_fmv('0xfold', 'fmv_desc', 100, 0, 'Bob Baller') AS r15e \gset
 SELECT _assert_eq((:'r15e'::jsonb->>'total_count'), '0', 'control: a player the wallet does not hold still matches nothing');
+
+-- (16) FAST VALUE PAGE (2026-11-30). Unfiltered value sorts on Top Shot / All Day pick
+-- the page from wmc.fmv_usd, then price only that page. A separate wallet of three:
+-- fmv mirror p1=30, p2=20, p3=10 (exact snapshot prices agree: editionA 100 ≠ mirror is
+-- fine — the page is chosen by the mirror, the price shown is the snapshot).
+INSERT INTO public.wallet_moments_cache (wallet_address, collection_id, moment_id, edition_key, serial_number, last_seen_at, is_locked, fmv_usd) VALUES
+  ('0xpage', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'p1', 'setA:playA', 21, now(), false, 30),
+  ('0xpage', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'p2', 'setB:playB', 22, now(), false, 20),
+  ('0xpage', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'p3', 'setB:playB', 23, now(), false, 10);
+-- page 2 of size 1, value high→low = the MIDDLE Moment; total is the whole holding.
+SELECT public.get_wallet_moments_with_fmv('0xpage', 'fmv_desc', 1, 1) AS r16 \gset
+SELECT _assert_eq((:'r16'::jsonb->>'total_count'), '3', 'fast page: total_count is the full holding, not the page');
+SELECT _assert_eq(jsonb_array_length(:'r16'::jsonb->'moments')::text, '1', 'fast page: one row for a page of one');
+SELECT _assert_eq(((:'r16'::jsonb->'moments')->0->>'moment_id'), 'p2', 'fast page: offset 1 of high→low is the middle Moment');
+-- the shown price is still the exact snapshot (editionB latest = 20), not the mirror.
+SELECT _assert_eq(((:'r16'::jsonb->'moments')->0->>'fmv_usd'), '20', 'fast page: the displayed price is the snapshot price');
+-- low→high, first page of one = the cheapest.
+SELECT public.get_wallet_moments_with_fmv('0xpage', 'fmv_asc', 1, 0) AS r16b \gset
+SELECT _assert_eq(((:'r16b'::jsonb->'moments')->0->>'moment_id'), 'p3', 'fast page: fmv_asc page 1 is the cheapest by the mirror');
+-- the last page holds the rest; past the end is empty with the true total.
+SELECT public.get_wallet_moments_with_fmv('0xpage', 'fmv_desc', 2, 2) AS r16c \gset
+SELECT _assert_eq(((:'r16c'::jsonb->'moments')->0->>'moment_id'), 'p3', 'fast page: the last page holds the remainder');
+SELECT public.get_wallet_moments_with_fmv('0xpage', 'fmv_desc', 2, 9) AS r16d \gset
+SELECT _assert_eq((:'r16d'::jsonb->'moments')::text, '[]', 'fast page: past the end is empty');
+SELECT _assert_eq((:'r16d'::jsonb->>'total_count'), '3', 'fast page: past the end still reports the true total');
+-- a FILTER takes the old path: offset/total follow the filter, not the holding.
+SELECT public.get_wallet_moments_with_fmv('0xpage', 'fmv_desc', 1, 0, NULL, NULL, 'rare') AS r16e \gset
+SELECT _assert_eq((:'r16e'::jsonb->>'total_count'), '2', 'a tier filter still narrows total_count (old path)');
 
 SELECT '✓ get_wallet_moments_with_fmv invariants pass' AS result;
 ROLLBACK;
