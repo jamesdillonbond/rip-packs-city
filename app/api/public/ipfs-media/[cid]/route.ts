@@ -360,8 +360,22 @@ export async function GET(
   }
 
   // Won. Stop the losers before they stream anything to us.
+  // ⚠ A LOSER THAT ALREADY ANSWERED 2xx HOLDS AN UNREAD BODY. Aborting its
+  // controller then ERRORS that stream with the abort reason, and an errored
+  // stream nobody reads is what surfaced as the Vercel runtime Error group
+  // "ipfs-media: another gateway answered first" (first seen 09-05, ~4/week) —
+  // a by-design race loss filed next to real failures. CANCEL a settled loser's
+  // body first (a clean release, no error), then abort: for a loser still in
+  // flight the abort rejects its fetch, which the attempt's own catch and
+  // Promise.any already handle. The rejection handler here only keeps the
+  // `.then` from creating an unhandled rejection of its own.
   for (let i = 0; i < controllers.length; i += 1) {
-    if (i !== winner.index) controllers[i].abort(new Error("ipfs-media: another gateway answered first"));
+    if (i === winner.index) continue;
+    attempts[i].then(
+      (loser) => loser.body.cancel().catch(() => {}),
+      () => {},
+    );
+    controllers[i].abort(new Error("ipfs-media: another gateway answered first"));
   }
 
   const upstream = winner.res;

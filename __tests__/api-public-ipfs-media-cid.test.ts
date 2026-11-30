@@ -62,6 +62,34 @@ describe("GET /api/public/ipfs-media/[cid]", () => {
     expect(res.headers.get("Cache-Control")).toContain("immutable")
   })
 
+  it("cancels the body of a LOSING gateway that also answered 2xx (no errored, unread stream left behind)", async () => {
+    // 11-30: an unread loser body errored by the abort was the Vercel runtime Error
+    // group "ipfs-media: another gateway answered first". Every stub answers 200 here,
+    // so the primary wins and every other gateway is a settled loser.
+    const cancels: number[] = []
+    let n = 0
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        const i = n++
+        const body = streamOf("binarydata")
+        if (i > 0) {
+          const orig = body.cancel.bind(body)
+          body.cancel = (reason?: unknown) => {
+            cancels.push(i)
+            return orig(reason)
+          }
+        }
+        return { ok: true, status: 200, body, headers: { get: () => "image/png" } }
+      }),
+    )
+    const res = await GET(req, ctx(GOOD_CID))
+    expect(res.status).toBe(200)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(n).toBeGreaterThan(1) // a real race: more than one gateway was asked
+    expect(cancels.sort()).toEqual(Array.from({ length: n - 1 }, (_, k) => k + 1))
+  })
+
   it("passes through a non-ok upstream status", async () => {
     vi.stubGlobal(
       "fetch",
