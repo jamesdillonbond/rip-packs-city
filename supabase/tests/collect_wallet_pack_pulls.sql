@@ -507,6 +507,8 @@ BEGIN
     SELECT p.collection_id, p.pack_nft_id, p.nft_id
     FROM public.pack_open_pulls p
     WHERE p.edition_id IS NULL
+      -- 2026-11-30: re-probe a pull at most hourly (the whole 3,900-row pool was re-probed every 5 min for ~7 names/day)
+      AND (p.local_checked_at IS NULL OR p.local_checked_at < now() - interval '1 hour')
     ORDER BY p.local_checked_at NULLS FIRST
     LIMIT 4000
   ), found AS (
@@ -1026,6 +1028,32 @@ BEGIN
   PERFORM _assert((SELECT count(DISTINCT u) = 250 FROM public.pack_pull_requests q, unnest(q.nft_ids) u
                     WHERE q.kind = 'editions' AND u::bigint BETWEEN 900001 AND 900250),
                   'all 250 unnamed ids are asked');
+END $$;
+
+
+-- 2026-11-30: step (2) re-probes an unresolved pull at most HOURLY (20261130161217). The whole unresolved pool
+-- (3,900) used to be re-probed every 5-minute tick for ~7 names a day. Three Top Shot pulls whose moment the
+-- `moments` table names: one never checked (named on its first tick), one checked 2 h ago (due again -> named),
+-- one checked 10 min ago (NOT re-probed this tick -> stays unnamed, its check stamp untouched).
+INSERT INTO public.moments VALUES
+  ('880001', '95f28a17-224a-4025-96ad-adf8a4c63bfd', '00000000-0000-0000-0000-0000000000a2'),
+  ('880002', '95f28a17-224a-4025-96ad-adf8a4c63bfd', '00000000-0000-0000-0000-0000000000a2'),
+  ('880003', '95f28a17-224a-4025-96ad-adf8a4c63bfd', '00000000-0000-0000-0000-0000000000a2');
+INSERT INTO public.pack_open_pulls (collection_id, pack_nft_id, nft_id, opener_address, local_checked_at) VALUES
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '880000', '880001', '0x6666666666666666', NULL),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '880000', '880002', '0x6666666666666666', now() - interval '2 hours'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '880000', '880003', '0x6666666666666666', now() - interval '10 minutes');
+
+DO $$
+BEGIN
+  PERFORM public.collect_wallet_pack_pulls();
+  PERFORM _assert((SELECT edition_id = '00000000-0000-0000-0000-0000000000a2' FROM public.pack_open_pulls WHERE nft_id = '880001'),
+                  'a NEVER-checked unresolved pull is probed on its first tick and named');
+  PERFORM _assert((SELECT edition_id = '00000000-0000-0000-0000-0000000000a2' FROM public.pack_open_pulls WHERE nft_id = '880002'),
+                  'a pull last checked over an hour ago is probed again and named');
+  PERFORM _assert((SELECT edition_id IS NULL AND local_checked_at < now() - interval '9 minutes'
+                     FROM public.pack_open_pulls WHERE nft_id = '880003'),
+                  'a pull checked 10 min ago is NOT re-probed this tick (stays unnamed, stamp untouched)');
 END $$;
 
 ROLLBACK;

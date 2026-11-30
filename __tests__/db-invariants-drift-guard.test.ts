@@ -1087,8 +1087,9 @@ const PINS = [
     // the Studio shape, walks product by product, "0" pull ids dropped, Studio-era walks end with a reason.
     // 2026-11-19: a Cloudflare challenge (403/429) counts as requests_challenged, not a failed run.
     // 2026-11-27: Atlas GetNFTs takes at most 100 nft_ids -- step (3) asks 100 a request, 10 a tick.
+    // 2026-11-30: step (2) re-probes an unresolved pull at most hourly (never-checked rows still every tick).
     migration:
-      "supabase/migrations/20261127201001_audit_20261127_atlas_getnfts_batches_of_100.sql",
+      "supabase/migrations/20261130161218_audit_20261130_snapshot_collect_wallet_pack_pulls_after_hourly_recheck.sql",
   },
   {
     // Added 2026-09-18. Pins the FIX for "my wallet shows 0 sold packs when I have
