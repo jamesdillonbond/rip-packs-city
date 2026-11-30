@@ -17,7 +17,7 @@ It costs nothing extra (same lane, same pages, same tables as MFL), it is a bask
 
 Overview (catalog size, teams, recent sales — the full backfill found 43 Offers sales, 2026-03-18 → 04-22, and none since) → Market = the catalog (team filter; sort by shooting, playmaking, defense, dunks) → Binder (own wallet box; a wallet's Ballerz read live from Gaia, non-Ballerz Gaia sets filtered out). Listed in navigation with a BETA badge; never named under FMV / pack-EV copy.
 
-**2026-11-29:** signed in, the BALLERZ binder opens the collector's saved Dapper wallet with no address box (shared `ItemBinder` fix, 9ed0426; verified 9 Ballerz on Trevor's account). Baller art is served from `ipfs.filebase.io` (ledger 11-29 9:20 PM PT).
+**2026-11-29:** signed in, the BALLERZ binder opens the collector's saved Dapper wallet with no address box (shared `ItemBinder` fix, 9ed0426; verified 9 Ballerz on Trevor's account). Baller art: Gaia's Display thumbnail is `ipfs://<folder-cid>/<n>.png`. Stored (`flow_items`, `ballerz_templates`) as `https://ipfs.filebase.io/ipfs/…` and rendered through the same-origin proxy `/api/public/ipfs-media/<cid>?f=<n>.png`, which races four gateways (ledger 11-29 8:45, 9:20 and 10:55 PM PT; `lib/flow-items/media.ts`, `lib/ipfs-media.ts` `IPFS_DIR_FILE_RE`). ⛔ Never hotlink `ipfs.io`: it answers a browser with a Cloudflare bot check, so every image blanks (`DeadImageGuard`). Verified in Chrome: 9/9 binder cards, 15/15 overview images.
 
 ## Next
 

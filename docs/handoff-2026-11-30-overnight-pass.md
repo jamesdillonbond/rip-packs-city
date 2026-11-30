@@ -62,3 +62,7 @@ None.
 
 ---
 *Metrics: `docs/overnight/metrics-latest.json`. Ledger: `docs/overnight/ledger.md`.*
+
+## Correction — 2026-11-30 5:10 AM PT (Claude Code cloud, the Ballerz-art thread)
+
+Queued item 1 above is **not new**: Vercel's error group `ipfs-media: another gateway answered first` was first seen **2026-09-05** (count 4 in the last 7 days, the same rate as before), so it predates `27d723393`, which did not change the race or its abort. Its Error-level origin is not yet traced (minified stack); the recommended level change is a guess about where it surfaces until that path is found. Detail: docs/reference/brand-auth-proxy.md (end).
