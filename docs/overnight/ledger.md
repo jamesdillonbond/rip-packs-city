@@ -19,6 +19,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Not done:** staggering cron jobs 629/933 off the shared minute — needs a fresh read of the live schedules first.
 - **Revert:** re-apply `20261101163512`'s function body; `git revert` the code commit (find by message "whale binders").
 
+### 2026-11-30 · 11:51 AM PT — ✅ dated read: one-statement cron jobs 62 + 215 VERIFIED; per-call IO of the day's fixes
+- **Job 62** ran 10:23 AM PT with `SELECT a(), b()` — succeeded, 37.2 s (prior 7 runs 36–75 s). **Job 215** ran 11:37 AM PT, succeeded, 0.5 s. No scheduler gap > 60 s between 10:15 and 10:35 AM PT (every gap is the on-minute 60 s); **0 failed / 0 `startup timeout` of 2,435 runs** 10:15 AM–11:45 AM PT.
+- pg_stat_statements, blocks/call (before = lifetime avg to the 7:15 AM snapshot, after = the 4.5 h since — not a matched window): `close_sold_topshot_listings_and_floors` 184k → 109k (15.6 → 9.3 s); `apply_chain_arrival_pack_pulls` 473k → 1.7k; `run_chain_arrival_flip_lane` disk reads 6,721 → 2,002; `atlas_listing_verify_tick` (postgres queryid) 422k → 300k. The ESTATE-wide per-hour total is NOT a measure of these fixes (110-day average vs a midday window) — not quoted.
+- ⚠ `DROP TABLE public.audit_20261130_pgss_snap` NOT done: the MCP call waited on a confirmation prompt that was not answered. Table is RLS-on, access revoked, inert. Drop it next session.
+- Revert: n/a (read-only).
+
 ### 2026-11-30 · 11:44 AM PT — ⚡ Fast Break sync reader: Top Shot Run 4 night contests are UUIDs now
 
 Top Shot's Run 4 (11-30) changed each night's `?contest=` from `contest-run-nba-<mode>-<runStart>-<night>` to an opaque `contest-<uuid>`; the reader returned `no_contest_id` and the new run never reached RPC. `TOPSHOT_READER_SOURCE` now waits for the chip's own `data-testid="fastbreak-day-contest-<uuid>"` and rebuilds the unchanged `contest-run-nba-<mode>-<runStart>` prefix from the page's embedded live `atlas.v1.Run` (status 2, mode 1/2), scanned once per sync; the old format still works. Verified live: Classic Run 4 (Nov 30–Dec 13) landed 13 nights, 0 empty targets, is_active moved. New test pins it (planted-defect red on the old reader). **Revert:** revert the commit by message (reader-only; no DB change).
