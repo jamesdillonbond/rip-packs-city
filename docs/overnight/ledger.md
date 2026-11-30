@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 8:51 AM PT — ✉️ two one-off member emails sent (Trevor approved "Send"): Day-1 add-a-wallet to daniel.maltzman, dead-alert notice to tetrisLblock
+
+From the 11-30 activity review. (1) daniel.maltzman (no wallet, past the 72 h Day-1 window): the standard `no_wallet` Day-1 email, rendered by `lib/emails/day1-onboarding-email.ts` and sent via Resend (id `01a22d5d-7a1f…`); data writes mirroring the cron — `email_subscribers` row inserted (unsubscribe token), `alert_deliveries` `day1_onboarding` row `92a00dfa…` stamped `sent`, so the cron can never send it again. (2) tetrisLblock: a service notice that his 3 Discord alerts can't send until Discord is linked (Resend `01a22d5d-7b90…`, tag `alert_channel_notice`; no DB write). Both from `rpc-alerts@rippackscity.com`, reply-to rippackscity@gmail.com. **Revert:** emails can't be unsent; delete the two rows by id if needed (the delivery row's absence would let the cron re-select him only inside 20–72 h, which he is past).
+
 ### 2026-11-30 · 8:26 AM PT — 🩹 All Day binder: quiet re-read when the chain count is 0 (custody wallets)
 
 Live check of e4759ba: unwalked All Day wallet `0xb09562a023f25262` read 0 in the binder, 0 on chain (`/api/wallet-search` totalMoments 0 — its moments are in Dapper custody), then 1,415 at ~60 s and 6,415 at ~90 s as the queued walk filled wmc. The binder re-read only when the chain count was > 0, so this reader would have kept the empty page. Now an All Day first read of 0 with a chain count of 0 re-reads page 1 quietly at 20/45/90 s (no "still reading" claim, the wallet may be empty). Test + planted defect. **Revert:** `git revert` this commit.
