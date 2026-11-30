@@ -101,8 +101,8 @@ describe("GET /api/public/ipfs-media/[cid]", () => {
       expect(events.indexOf(`cancel:${i}`), `loser ${i}: cancel must precede abort`).toBeLessThan(
         events.indexOf(`abort:${i}`) === -1 ? Infinity : events.indexOf(`abort:${i}`),
       )
-      // 11-30 afternoon: a loser that already ANSWERED is cancelled and never aborted -- aborting a
-      // resolved fetch is what the runtime reported as the Error group, even after cancel-first.
+      // 11-30 afternoon: a loser that already ANSWERED is cancelled and never aborted (the cancel releases
+      // it). Shipped as a fix for the Error group; that theory was refuted the same day -- see the route.
       expect(events, `loser ${i}: a settled loser is not aborted`).not.toContain(`abort:${i}`)
     }
   })
@@ -743,8 +743,8 @@ describe("the gateway fallback", () => {
     // about the response body could ever have caught it.
     //
     // 2026-11-30 RE-PIN (premise changed, property kept): a loser that already ANSWERED is now released by
-    // CANCELLING its body, not by aborting its signal (aborting a resolved fetch is what the runtime reported
-    // as the "another gateway answered first" Error group). This case's loser answers 2xx, so the release it
+    // CANCELLING its body, not by aborting its signal (the cancel already releases it). This case's loser
+    // answers 2xx, so the release it
     // pins is the cancel; the in-flight loser's ABORT is pinned by "a loser still IN FLIGHT ... IS aborted".
     const signals: Record<string, AbortSignal> = {}
     const loserCancel = vi.fn(async () => {})

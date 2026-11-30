@@ -384,15 +384,16 @@ export async function GET(
   // a loser that settles after this loop (its abort already rejected the fetch, so
   // there is normally nothing to cancel; the call is a harmless no-op if there is).
   //
-  // ⭐ 2026-11-30 (afternoon): A SETTLED LOSER IS CANCELLED AND NOT ABORTED. Even with the cancel moved first,
-  // the Error group fired once more on the fixed deployment (12:27 PM PT: filebase won in 101 ms, dapperlabs
-  // answered right behind it). The majority case -- losers still IN FLIGHT when the winner answers, aborted
-  // -- has never produced the line; every occurrence is the near-tie where the loser had already answered.
-  // So the trigger is aborting a fetch that already RESOLVED, observed by something in the Vercel / Node 24
-  // runtime: it does NOT reproduce on Node 22 + this repo's Next 16.4.5 under `next start` (30+ race
-  // combinations, both orderings, stream and redirect paths), and undici 7.30's abort path rejects only the
-  // promise the attempt already awaits. Cancelling the body already releases the connection, so the abort
-  // bought nothing for a settled loser; it is now sent only to a loser still in flight, which needs it.
+  // ⭐ 2026-11-30 (afternoon): a SETTLED loser is cancelled and not aborted -- cancelling its body already
+  // releases it, so the abort bought nothing; only a loser still IN FLIGHT is aborted.
+  //
+  // ⚠ This did NOT stop the Error group, and the theory it was shipped on is REFUTED: the line fired again
+  // at 2:09 PM PT on a deployment carrying this change (filebase won in 32 ms), where no settled loser can
+  // be aborted. What is known: every logged occurrence (11:46, 12:27, 2:09 PM PT) had filebase win in <=101 ms,
+  // yet a 23 ms filebase win at 3:22 PM PT logged nothing; it does not reproduce on Node 22 + this repo's
+  // Next 16.4.5 under `next start` (30+ race combinations, redirects, aborts mid-TLS-handshake). The
+  // emitter is in the Vercel / Node 24 runtime and is UNIDENTIFIED. Benign (~1.4/day, the client gets its
+  // response). Do not ship another fix for it without a reproduction on Node 24.
   for (let i = 0; i < controllers.length; i += 1) {
     if (i === winner.index) continue;
     const settled = settledBodies[i];
