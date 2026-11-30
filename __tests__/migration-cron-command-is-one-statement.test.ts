@@ -1,0 +1,86 @@
+import { describe, it, expect } from "vitest"
+import { migrationFiles } from "./helpers/migration-defs"
+import { stripSqlComments } from "../scripts/lib/strip-sql-comments.mjs"
+
+// A pg_cron command of the shape `SET statement_timeout = '300s'; SELECT …` can FREEZE THE WHOLE SCHEDULER for the
+// rest of its run (measured 2026-11-30, docs/reference/database.md "a `SET …; SELECT …` pg_cron command CAN FREEZE
+// THE WHOLE SCHEDULER"). In libpq mode the launcher, having read the first result (the SET) on its own, waits
+// SYNCHRONOUSLY for the second: on 11-29 / 11-30 NO job started for 231 s / 100 s after 2:23 AM PT (job 632), and
+// job 466 did the same at ~6:06 AM PT. Every minute lane due in the gap failed `job startup timeout`.
+//
+// The remedy is a budget from the ROLE (cron_heavy, 600 s) and a ONE-statement command (20261130151849 /
+// 20261130152200). This guard bans the shape in new migrations: a cron.schedule / cron.schedule_in_database /
+// cron.alter_job(command := …) whose command starts with SET and carries another statement after the `;`.
+//
+// POPULATION: every migration newer than CUTOFF (the 39 older SET-prefixed postgres jobs are live history; moving them
+// is a per-job decision, not a lint). Comments are stripped, so a REVERT recipe quoting the old shape is not a hit.
+
+const CUTOFF = "20261130151848" // just before the first fix; both fixes are inside the population
+
+/** pg_cron command texts a migration schedules or alters to. */
+export function cronCommands(sql: string): string[] {
+  const code = stripSqlComments(sql) as string
+  const out: string[] = []
+  const lit = String.raw`(\$([A-Za-z_]*)\$([\s\S]*?)\$\2\$|'((?:[^']|'')*)')`
+  // cron.schedule('name', 'sched', <cmd>) · cron.schedule('sched', <cmd>) · cron.schedule_in_database('name','sched',<cmd>,…)
+  const sched = new RegExp(String.raw`cron\.schedule(?:_in_database)?\s*\(\s*(?:'(?:[^']|'')*'\s*,\s*)?'(?:[^']|'')*'\s*,\s*` + lit, "gi")
+  for (const m of code.matchAll(sched)) out.push(m[3] ?? (m[4] ?? "").replace(/''/g, "'"))
+  const alter = new RegExp(String.raw`cron\.alter_job\s*\([^;]*?command\s*:=\s*` + lit, "gi")
+  for (const m of code.matchAll(alter)) out.push(m[3] ?? (m[4] ?? "").replace(/''/g, "'"))
+  return out
+}
+
+/** True when the command is `SET …;` followed by at least one more statement. */
+export function isSetPrefixedMultiStatement(cmd: string): boolean {
+  const t = cmd.trim()
+  if (!/^SET\s/i.test(t)) return false
+  const firstSemi = t.indexOf(";")
+  return firstSemi >= 0 && t.slice(firstSemi + 1).trim().length > 0
+}
+
+const newFiles = () => migrationFiles().filter((f) => /^\d{14}_/.test(f.name) && f.name.slice(0, 14) > CUTOFF)
+
+describe("a pg_cron command scheduled by a migration is ONE statement (no SET-prefix)", () => {
+  it("PLANTED DEFECT: finds the 20261128162818 shape, in each command-literal form", () => {
+    const planted = [
+      `SELECT cron.alter_job(632, command := 'SET statement_timeout = ''300s''; SELECT public.refresh_topshot_moment_id_editions();');`,
+      `SELECT cron.schedule('rpc-x', '1-56/5 * * * *', $$SET statement_timeout = '240s'; SELECT public.atlas_listing_verify_tick(2)$$);`,
+      `SELECT cron.schedule_in_database('rpc-y', '23 10 * * *', $cmd$SET statement_timeout = '300s'; SELECT 1$cmd$, 'postgres');`,
+    ].join("\n")
+    const cmds = cronCommands(planted)
+    expect(cmds).toHaveLength(3)
+    expect(cmds.every(isSetPrefixedMultiStatement)).toBe(true)
+  })
+
+  it("NO-CHANGE CONTROL: one-statement commands, and a bare SET with nothing after it, are not hits", () => {
+    const ok = [
+      `SELECT cron.schedule('rpc-ok', '23 10 * * *', $$SELECT public.refresh_topshot_moment_id_editions();$$);`,
+      `SELECT cron.schedule('rpc-ok2', '*/5 * * * *', 'SELECT public.f(''a'')');`,
+      `-- SELECT cron.schedule('rpc-commented', '* * * * *', $$SET statement_timeout = '9s'; SELECT 1$$);`,
+    ].join("\n")
+    const cmds = cronCommands(ok)
+    expect(cmds).toHaveLength(2)
+    expect(cmds.some(isSetPrefixedMultiStatement)).toBe(false)
+    expect(isSetPrefixedMultiStatement("SET statement_timeout = '9s';")).toBe(false)
+  })
+
+  it("inspects a real population (the two 11-30 fixes are inside it and schedule one-statement commands)", () => {
+    const files = newFiles()
+    const names = files.map((f) => f.name)
+    expect(names.some((n) => n.startsWith("20261130151849_"))).toBe(true)
+    expect(names.some((n) => n.startsWith("20261130152200_"))).toBe(true)
+    const scheduled = files.flatMap((f) => cronCommands(f.src))
+    expect(scheduled.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it("BAN: no migration newer than the cutoff schedules a SET-prefixed multi-statement pg_cron command", () => {
+    const offenders = newFiles().flatMap((f) =>
+      cronCommands(f.src).filter(isSetPrefixedMultiStatement).map((c) => `${f.name}: ${c.slice(0, 80)}`),
+    )
+    expect(
+      offenders,
+      "give the job its budget from the ROLE (cron_heavy, 600 s) and a one-statement command — see database.md " +
+        '"a `SET …; SELECT …` pg_cron command CAN FREEZE THE WHOLE SCHEDULER"',
+    ).toEqual([])
+  })
+})
