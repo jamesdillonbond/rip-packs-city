@@ -124,11 +124,15 @@ So valuing an opening at rating + position comparables understates it 2–4×, a
 - [x] Comparable-sales backtest read → range, not a point price (above). Migration `20261129000500` applied 2026-11-28 4:08 PM PT (Trevor approved).
 - [x] `published: true` + BETA 2026-11-28 5:25 PM PT, deployed, rendered QA on production (1280 + 390, signed out; 0 overflow, 0 page errors). Unknown item ids serve noindex.
 
-## Next (in order)
+## Next (in order) — updated 2026-11-29 evening
 
-1. **Dashboard Saved Wallets tile** for MFL (and BALLERZ) from `/api/flow-items/holdings` — today a saved wallet's MFL squad is visible only on the MFL Binder.
-2. **Concierge**: answer "what is my MFL squad worth / what does a 78 CB sell for" from the same reads; until then it should say MFL is covered on the MFL pages.
-3. **Club prices by division** and **Pack EV** — `mfl_pack_templates.slots` carries each slot's odds by rating band, which the comps ladder can price.
-4. **Traits coverage**: a holder read for sales whose buyer has since sold (latest buyer from our own rows), stamped `holder_read_later`.
-5. **History before 2025-12-29** from Dune when credits renew (2026-12-14).
-6. **MFL's own API** (first party, allowed by the data-sourcing rule) is not reachable from the cloud sandbox and a pg_net probe was refused this session; ask Trevor before using it.
+Done since this list was first written: Dashboard tiles (11-28; Trevor has not eyeballed them signed in), concierge `get_item_collection` (11-28), Club prices by division (11-28), pack value as measured openings (11-29, "What MFL Packs returned"), traits coverage (100 % on the live lane), fresh-pull Player pricing (11-29).
+
+**Club Packs — decided 2026-11-29, no attribution needed.** Every Club Pack template that is actually opened holds exactly ONE Division 10 Club (slot odds 100 %; templates 68, 87 — 581 openings ever, 10 in the last 30 days). So a Club Pack's contents are priced by the "Club prices by division" table, and the pack-returns section says so instead of listing it (10 openings would not clear the 50 minimum anyway).
+
+**Sealed resale (2026-11-29).** `get_mfl_pack_resale(30)` beside pack returns: median of sealed-pack secondary sales at ≥ 5 resales, "—" below; a failed read drops the column and says so. Sealed packs resell somewhat above what openings returned (Uncommon Player $24 vs $18.25, Rare Player $109 vs $73.25) — the gamble premium.
+
+1. **History before 2025-12-29** and **BALLERZ NFT ids for the other ~9,850 Ballers** from Dune when credits renew (2026-12-14) — own scheduled task, 12-16.
+2. **One-week health read** of the fresh-pull pricing, pack-returns refresh and minimum — own scheduled task, 12-06.
+3. **MFL's own API** (first party, allowed by the data-sourcing rule) for potential / stats: not reachable from the cloud sandbox and a pg_net probe was refused; **ask Trevor before using it.**
+4. **Why fresh pulls sell 2–4× higher** is unexplained (age at mint and mint date explain only part). Worth a look if MFL's API exposes progression / contract / energy state.

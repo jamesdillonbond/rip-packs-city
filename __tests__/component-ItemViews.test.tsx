@@ -17,6 +17,7 @@ const reads = {
   opening: vi.fn(),
   packReturns: vi.fn(),
   fresh: vi.fn(),
+  resale: vi.fn(),
   published: true,
   freshRows: [] as unknown[],
 }
@@ -32,6 +33,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
       return r?.ok ? { ok: true, value: { all: r.value, fresh: reads.freshRows, nonFresh: r.value } } : r
     },
     readFreshPlayers: (...a: unknown[]) => reads.fresh(...a),
+    readPackResale: (...a: unknown[]) => reads.resale(...a),
     readItem: (...a: unknown[]) => reads.item(...a),
     readBallerz: (...a: unknown[]) => reads.ballerz(...a),
     readBallerzFacets: (...a: unknown[]) => reads.facets(...a),
@@ -67,6 +69,7 @@ beforeEach(() => {
   reads.published = true
   reads.freshRows = []
   reads.fresh.mockResolvedValue({ ok: true, value: new Set<number>() })
+  reads.resale.mockResolvedValue({ ok: true, value: [] })
   reads.facets.mockResolvedValue({ ok: true, value: { teams: [{ team: "Anaheim Yachts", n: 230 }], total: 10024 } })
 })
 
@@ -231,6 +234,23 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
     expect(out).not.toContain("What MFL Packs returned")
     expect(out).not.toContain("$3.15")
     expect(reads.packReturns).not.toHaveBeenCalled()
+  })
+
+  it("pack returns show sealed resale at ≥ 5 resales (else —); a failed resale read drops the column and says so; Club Packs point to the Club table", async () => {
+    const row = (o: Record<string, unknown>) => ({ template_id: 1, template_name: "Kickoff Pack", players_per_pack: 2, openings: 70, attributed: 65, valued: 60, median_usd: 3.15, p25_usd: 2.1, p75_usd: 4.4, mean_usd: 3.6, pack_price_usd: 4.99, computed_at: new Date().toISOString(), stale: false, ...o })
+    reads.packReturns.mockResolvedValue({ ok: true, value: [row({}), row({ template_id: 2, template_name: "Rare Player", pack_price_usd: null, median_usd: 73.25 })] })
+    reads.resale.mockResolvedValue({ ok: true, value: [{ template_id: 1, resales: 4, median_usd: 9.5, last_sale_at: "x" }, { template_id: 2, resales: 47, median_usd: 109, last_sale_at: "x" }] })
+    const out = await html(ItemOverview({ collection: mfl }))
+    expect(out).toContain("Sealed resells for")
+    expect(out).toContain("$109.00")
+    expect(out).not.toContain("$9.50")
+    expect(out).toContain("one Division 10 Club")
+    expect(out).not.toContain("Club Packs aren")
+    reads.resale.mockResolvedValue({ ok: false, error: "down" })
+    const bad = await html(ItemOverview({ collection: mfl }))
+    expect(bad).not.toContain("Sealed resells for")
+    expect(bad).toContain("resale prices are unavailable")
+    expect(bad).toContain("$73.25")
   })
 
   it("What MFL Packs returned: only pack types with enough VALUED openings; price and counts shown; a failed read says unavailable", async () => {

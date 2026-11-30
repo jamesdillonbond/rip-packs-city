@@ -19,6 +19,10 @@ import {
   readItemOverview,
   readPackOpening,
   readPackReturns,
+  readPackResale,
+  type PackResaleRow,
+  type Read,
+  PACK_RESALE_MIN_SALES,
   readPlayerComps,
   readFreshPlayers,
   compValueForPlayer,
@@ -164,7 +168,8 @@ function ClubLadder({ rows }: { rows: ClubRow[] }) {
   )
 }
 
-function PackReturns({ rows }: { rows: PackReturnRow[] }) {
+function PackReturns({ rows, resale }: { rows: PackReturnRow[]; resale: Read<PackResaleRow[]> | null }) {
+  const resaleBy = resale?.ok ? new Map(resale.value.map((r) => [r.template_id, r])) : null
   const shown = rows.filter((r) => r.valued >= PACK_RETURNS_MIN_VALUED && r.median_usd !== null)
   if (shown.length === 0) {
     return <p style={muted}>{`Not enough openings matched to the Players they produced yet — a pack type shows here once ${PACK_RETURNS_MIN_VALUED} of its openings in 30 days are.`}</p>
@@ -182,6 +187,7 @@ function PackReturns({ rows }: { rows: PackReturnRow[] }) {
             <tr>
               <th scope="col">Pack</th>
               <th scope="col" style={{ textAlign: "right" }}>MFL price</th>
+              {resaleBy ? <th scope="col" style={{ textAlign: "right" }}>Sealed resells for</th> : null}
               <th scope="col" style={{ textAlign: "right" }}>Typical return</th>
               <th scope="col" style={{ textAlign: "right" }}>Middle half</th>
               <th scope="col" style={{ textAlign: "right" }}>Openings</th>
@@ -192,6 +198,14 @@ function PackReturns({ rows }: { rows: PackReturnRow[] }) {
               <tr key={r.template_id}>
                 <td>{r.template_name ?? `Pack type ${r.template_id}`}</td>
                 <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{r.pack_price_usd !== null ? formatCurrency(r.pack_price_usd) : "—"}</td>
+                {resaleBy ? (
+                  <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>
+                    {(() => {
+                      const rs = resaleBy.get(r.template_id)
+                      return rs && rs.resales >= PACK_RESALE_MIN_SALES ? formatCurrency(rs.median_usd) : "—"
+                    })()}
+                  </td>
+                ) : null}
                 <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCurrency(r.median_usd as number)}</td>
                 <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{r.p25_usd !== null && r.p75_usd !== null ? `${formatCurrency(r.p25_usd)}–${formatCurrency(r.p75_usd)}` : "—"}</td>
                 <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{`${formatCount(r.valued)} of ${formatCount(r.openings)}`}</td>
@@ -200,7 +214,12 @@ function PackReturns({ rows }: { rows: PackReturnRow[] }) {
           </tbody>
         </table>
       </div>
-      {asOf ? <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`Updated ${timeAgo(asOf)}.`}</p> : null}
+      <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
+        {resaleBy
+          ? `MFL price: what MFL sells the pack for ("—" = MFL doesn't sell it; those come as rewards). Sealed resells for: the middle sale of unopened packs in the last 30 days, with at least ${PACK_RESALE_MIN_SALES} sales.`
+          : "Sealed-pack resale prices are unavailable right now."}
+        {asOf ? ` Updated ${timeAgo(asOf)}.` : ""}
+      </p>
     </>
   )
 }
@@ -209,13 +228,14 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
   const isMfl = collection.id === "mfl"
-  const [overview, recent, top, ladder, clubs, packReturns] = await Promise.all([
+  const [overview, recent, top, ladder, clubs, packReturns, packResale] = await Promise.all([
     readItemOverview(cid, 30),
     readSales(cid, { limit: 15 }),
     readSales(cid, { sort: "price", days: 30, limit: 10 }),
     isMfl ? readCompLadder(30) : Promise.resolve(null),
     isMfl ? readClubLadder(30) : Promise.resolve(null),
     isMfl && PACK_RETURNS_PUBLISHED ? readPackReturns() : Promise.resolve(null),
+    isMfl && PACK_RETURNS_PUBLISHED ? readPackResale(30) : Promise.resolve(null),
   ])
   const ballerFacets = isMfl ? null : await readBallerzFacets()
   const kinds: FlowItemKind[] = isMfl ? ["player", "club", "pack"] : ["baller"]
@@ -277,9 +297,9 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
         <section className="rpc-card" style={card} aria-label="What MFL Packs returned">
           <h2 style={h2}>What MFL Packs returned</h2>
           <p style={{ ...muted, marginBottom: 12 }}>
-            {"Openings in the last 30 days, each valued at what recently pulled Players with the same rating and position sold for — the Players MFL delivered for that opening. Openings RPC couldn't match to their Players are left out, and Club Packs aren't covered yet. Past openings, not odds."}
+            {"Openings in the last 30 days, each valued at what recently pulled Players with the same rating and position sold for — the Players MFL delivered for that opening. Openings RPC couldn't match to their Players are left out. A Club Pack always holds one Division 10 Club — see Club prices by division below. Past openings, not odds."}
           </p>
-          {packReturns.ok ? <PackReturns rows={packReturns.value} /> : <Unavailable what="Pack returns" />}
+          {packReturns.ok ? <PackReturns rows={packReturns.value} resale={packResale} /> : <Unavailable what="Pack returns" />}
         </section>
       ) : null}
 

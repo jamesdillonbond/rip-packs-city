@@ -617,6 +617,35 @@ export interface PackReturnRow {
   stale: boolean
 }
 
+/** Sealed-pack resale median is shown only with at least this many resales in the window. */
+export const PACK_RESALE_MIN_SALES = 5
+
+export interface PackResaleRow {
+  template_id: number
+  resales: number
+  median_usd: number
+  last_sale_at: string
+}
+
+/** Secondary sales of SEALED MFL packs per pack type, last `days` (get_mfl_pack_resale). */
+export async function readPackResale(days = 30): Promise<Read<PackResaleRow[]>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_pack_resale", { p_days: days }), "flow-items/pack-resale")
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    return {
+      ok: true,
+      value: (data as Array<Record<string, unknown>>).map((r) => ({
+        template_id: Number(r.template_id),
+        resales: Number(r.resales),
+        median_usd: Number(r.median_usd),
+        last_sale_at: String(r.last_sale_at),
+      })),
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
 /**
  * A pack type is shown only with this many VALUED openings in 30 days. Re-run 2026-11-29 evening on
  * FRESH-pull values (1,000 samples per size from the older half, newer half's median = answer):

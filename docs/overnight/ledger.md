@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-29 · 7:34 PM PT — 🚀 SHIP — MFL pack returns: "Sealed resells for" column + Club Pack note; docs close-out
+- Pack-returns table gains the median sealed-pack resale (get_mfl_pack_resale(30), shown at ≥ 5 resales, "—" below; a failed read drops the column and says so). Club Packs: every opened Club Pack holds exactly one Division 10 Club, so the section points to the Club prices table (no attribution needed). Docs: database.md bare-DELETE/PostgREST lesson, mfl.md Next rewritten, sessions entry.
+- Revert: revert this commit by message.
+
 ### 2026-11-29 · 7:25 PM PT — 📅 Scheduled tasks — Candy 851 / 12-06 / 12-07 follow-ups now run WITH Supabase; three connectorless originals disabled
 - A parallel cloud thread created three follow-ups without connectors (inbox `2026-11-30T0310Z`). They are disabled (`trig_01ExVG7VZAvKeBCNcPRa2C9g`, `trig_019hBpsmn2o25V4dzNJTjHx7`, `trig_01BhhvsqaVGffj6E1ZFfeXYs`) and their prompts now run on Supabase-attached tasks created from this laptop session: `trig_018k63k1brao16CdDUpqHZP8` (11-30 5 PM PT: 851 gate + force-resync falsifier + Panini day-2 read), `trig_01PaNqsK661ZQfyF7UzsKGfV` (12-01 5 PM PT fallback), `trig_01S9pPwsYb9SMjoibwe3uHSL` (12-06 4:45 AM PT), `trig_01Q3udMHJhNQERDYAyGVMhJz` (12-07 9:30 AM PT). No prod data or code changed. Docs: focus.md ids; lessons in chain-strategy.md (cleanup lanes) and database.md (120 s budget cap).
 - **Revert:** re-enable the originals and disable the replacements at https://claude.ai/code/routines.

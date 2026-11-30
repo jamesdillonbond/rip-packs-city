@@ -336,3 +336,13 @@ describe("fresh-pull comparables (2026-11-29)", () => {
     expect(await readFreshPlayers(ids)).toEqual({ ok: false, error: "x" })
   })
 })
+
+describe("readPackResale (2026-11-29)", () => {
+  it("maps numerics; a failed read is ok:false, never an empty list", async () => {
+    const { readPackResale } = await import("@/lib/flow-items/read")
+    state.queue.push({ data: [{ template_id: "32", resales: "47", median_usd: "109.00", last_sale_at: "t" }], error: null })
+    expect(await readPackResale()).toEqual({ ok: true, value: [{ template_id: 32, resales: 47, median_usd: 109, last_sale_at: "t" }] })
+    state.queue.push({ data: null, error: { message: "down" } })
+    expect(await readPackResale()).toEqual({ ok: false, error: "down" })
+  })
+})
