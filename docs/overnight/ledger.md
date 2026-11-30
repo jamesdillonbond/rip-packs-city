@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 9:51 AM PT — 📝 weekly email Panini block VERIFIED on its first real send
+
+Docs only. `weekly-digest` 8:33 AM PT: ok, sent 57, 0 guard errors. Trevor's email shows "Panini cards · included above" $280.00 / 151 cards; Estimated value $68,304.74 = moments + packs + Panini exactly; +3.28% like-for-like (Panini prior 11-23 $277 at 151 cards). 16 recipients have a linked Panini username; block present/absent spot-checked correctly. ✅ line added to `docs/strategy/features/wallet-and-portfolio.md` (2026-11-25/26 section). **Revert:** revert the commit by message.
+
 ### 2026-11-30 · 9:50 AM PT — 📝 job 920 (candy-edition-holders refresh) 300 s budget VERIFIED 8/8
 
 Docs only. All 8 watch ticks since `20261129162032` (11-29 10:33 AM → 11-30 7:33 AM PT) succeeded; command still carries the `SET statement_timeout = '300s';` prefix. Appended `✅ VERIFIED` to inbox `2026-11-26T2207Z-daytime-monitor-candy-edition-holders-2nd-timeout.md`; INDEX line marker → `✅ FIXED + VERIFIED 8/8`. **Revert:** revert the commit by message.
