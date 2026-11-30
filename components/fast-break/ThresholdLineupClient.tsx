@@ -54,6 +54,9 @@ interface TonightResponse {
     held: Array<{ nbaPlayerId: string; fullName: string }>
   } | null
   lookaheadFailed?: boolean
+  /** Tonight chosen for the WHOLE run (2026-11-30): every remaining night's planned five. */
+  runPlan?: RunPlan | null
+  runPlanFailed?: boolean
   runRecord?: { won: number; lost: number; missed: number; toPlay: number } | null
   runRecordFailed?: boolean
   runRecordPartial?: boolean
@@ -69,6 +72,70 @@ interface TonightResponse {
     winProbability: number
     missing: Array<{ nbaPlayerId: string; fullName: string | null; teamAbbr: string | null; reason: "not_owned" | "no_uses_left" }>
   } | null
+}
+
+type RunPlan = {
+  nights: Array<{
+    date: string; objective: string | null; requirement: string | null
+    probability: number | null
+    players: Array<{ nbaPlayerId: string; fullName: string; teamAbbr: string }>
+    unplannedReason?: "slate_unknown" | "rule_unknown" | "no_targets" | "too_few_players"
+  }>
+  expectedNights: number
+  greedyExpectedNights: number
+  plannedNights: number
+  held: Array<{ nbaPlayerId: string; fullName: string; nights: string[] }>
+}
+
+const UNPLANNED: Record<string, string> = {
+  slate_unknown: "Games not set yet (NBA Cup) — planned once the teams are known",
+  rule_unknown: "Top Shot's lineup rule for this night couldn't be read — not planned",
+  no_targets: "Targets not synced yet",
+  too_few_players: "Not enough of your players on this slate to plan",
+}
+
+function shortDate(isoDate: string): string {
+  const d = new Date(`${isoDate}T12:00:00Z`)
+  return Number.isNaN(d.getTime()) ? isoDate : d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })
+}
+
+/**
+ * The plan for every remaining night of the run (2026-11-30). Tonight's lineup above is its first
+ * night; the rest re-plan on every sync as plays are spent, injuries change and slates are set.
+ */
+function RunPlanCard({ plan, gameDate }: { plan: RunPlan; gameDate: string }) {
+  const later = plan.nights.filter(n => n.date !== gameDate)
+  if (later.length === 0) return null
+  return (
+    <div style={CARD}>
+      <h2 style={HEADING}>Your plan for the rest of the run</h2>
+      <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-secondary)", lineHeight: 1.6, marginBottom: 12 }}>
+        {plan.held.length > 0 ? (
+          <>
+            Tonight saves {plan.held.map(h => `${h.fullName}${h.nights.length ? ` (for ${h.nights.map(shortDate).join(", ")})` : ""}`).join(" and ")}.{" "}
+          </>
+        ) : null}
+        Planned over {plan.plannedNights} night{plan.plannedNights === 1 ? "" : "s"} with your plays: {plan.expectedNights.toFixed(1)} nights won on average,
+        against {plan.greedyExpectedNights.toFixed(1)} playing each night&apos;s best five in turn. It re-plans after every sync.
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {later.map(n => (
+          <div key={n.date} style={{ borderTop: "1px solid var(--rpc-border)", paddingTop: 8 }}>
+            <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 14, color: "var(--rpc-text-primary)" }}>
+              {shortDate(n.date)}{n.objective ? ` · ${n.objective.replace(/^Combine for /, "")}` : ""}
+              {n.probability != null ? <span style={{ color: "var(--rpc-text-secondary)" }}> · {pct(n.probability)}</span> : null}
+            </div>
+            {n.requirement && (
+              <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-muted)" }}>{n.requirement}</div>
+            )}
+            <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-secondary)", lineHeight: 1.6 }}>
+              {n.players.length > 0 ? n.players.map(p => p.fullName).join(", ") : UNPLANNED[n.unplannedReason ?? "too_few_players"]}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 /** A Pro night's LINEUP REQUIREMENTS line (2026-11-28). Nothing when the night has none or was not synced. */
@@ -413,6 +480,8 @@ export default function ThresholdLineupClient({ walletAddr, runId, gameDate, mod
           </>
         )}
       </div>
+
+      {data.dataStatus === "ok" && data.runPlan && <RunPlanCard plan={data.runPlan} gameDate={data.gameDate} />}
 
       {data.dataStatus === "ok" && data.lookahead && (
         <div style={{ ...CARD, padding: 16 }}>

@@ -12,6 +12,9 @@
 //   get_fb_eligible_players_v3 the wallet's players and THIS user's uses left this run
 //                              (higher of Top Shot ASP band and tier, 2026-27 rule)
 //   nba_games + nba_player_projections  tonight's slate and the blended projections
+//   (whole-run plan, 2026-11-30) every later night of the run, each night's games, each
+//   player's latest projection (get_fb_latest_projections) and, on Pro, the sets / badges of
+//   the wallet's Moments (get_fb_player_moment_traits) to apply each night's rule
 //
 // Three states, never two (CLAUDE.md honesty rules): every failed read is a 500 with
 // a named error; an empty answer is only returned when every read succeeded.
@@ -32,6 +35,8 @@ import {
   type Targets,
   type ThresholdPlayer,
 } from "@/lib/fast-break/threshold-optimizer"
+import { planRun, type RunPlanNight } from "@/lib/fast-break/run-planner"
+import { parseProRule, qualifies, type MomentTraits } from "@/lib/fast-break/pro-rules"
 import { PROJ_COLUMN, scoreUserNight, summarizeRunRecord, summarizeTrackRecord, type RunRecord, type ScoredUserNight, type TrackRecord, type UserResult } from "@/lib/fast-break/track-record"
 
 export const dynamic = "force-dynamic"
@@ -327,6 +332,141 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Plan the WHOLE run (2026-11-30, Trevor: "optimizing for the entire run with the amount of
+    // uses I have"). Every later night's targets, games and (Pro) rule; each player's latest
+    // projection stands in for a night that has none yet. Tonight's lineup is the first night of
+    // that plan. Only while nothing of tonight's lineup is locked — once part of it is, the
+    // open slots are filled as before. Any failed read drops the plan (runPlanFailed) and the
+    // one-night look-ahead below runs instead; it never sinks tonight's lineup.
+    let runPlan: {
+      nights: Array<{
+        date: string; objective: string | null; requirement: string | null
+        probability: number | null
+        players: Array<{ nbaPlayerId: string; fullName: string; teamAbbr: string }>
+        unplannedReason?: string
+      }>
+      expectedNights: number; greedyExpectedNights: number; plannedNights: number
+      held: Array<{ nbaPlayerId: string; fullName: string; nights: string[] }>
+    } | null = null
+    let runPlanFailed = false
+    if (lineup && fixed.length === 0 && !fixedBench && !benchSub) {
+      try {
+        const { data: later, error: laterErr } = await supabase
+          .from("fast_break_nights")
+          .select("game_date, objective, targets, requirement, requirement_count")
+          .eq("run_id", runId)
+          .gt("game_date", gameDate)
+          .order("game_date", { ascending: true })
+        if (laterErr) throw new Error(`later nights: ${laterErr.message}`)
+        const laterNights = ((later ?? []) as any[]).filter(n => n.game_date <= run.end_date)
+        if (laterNights.length > 0) {
+          const dates = laterNights.map(n => n.game_date as string)
+          const ids = (allEligible as any[]).map(e => e.nba_player_id as string)
+          const [gamesRes, projRes, traitsRes, cardsRes] = await Promise.all([
+            supabase.from("nba_games").select("game_date, home_team_abbr, away_team_abbr").in("game_date", dates),
+            (supabase as any).rpc("get_fb_latest_projections", { p_player_ids: ids, p_as_of: gameDate }),
+            isPro
+              ? (supabase as any).rpc("get_fb_player_moment_traits", { p_wallet_addr: walletAddr })
+              : Promise.resolve({ data: [], error: null }),
+            isPro
+              ? supabase.from("fast_break_topshot_cards").select("nba_player_id, game_date, eligibility")
+                  .eq("user_id", user.id).eq("run_id", runId).in("game_date", dates)
+              : Promise.resolve({ data: [], error: null }),
+          ])
+          if (gamesRes.error) throw new Error(`later games: ${gamesRes.error.message}`)
+          if (projRes.error) throw new Error(`latest projections: ${projRes.error.message}`)
+          if (traitsRes.error) throw new Error(`moment traits: ${traitsRes.error.message}`)
+          if (cardsRes.error) throw new Error(`later cards: ${cardsRes.error.message}`)
+          const teamsByDate = new Map<string, Set<string>>()
+          for (const g of (gamesRes.data ?? []) as any[]) {
+            const set = teamsByDate.get(g.game_date) ?? new Set<string>()
+            if (g.home_team_abbr) set.add(g.home_team_abbr)
+            if (g.away_team_abbr) set.add(g.away_team_abbr)
+            teamsByDate.set(g.game_date, set)
+          }
+          const latest = new Map<string, any>(((projRes.data ?? []) as any[]).map(r => [r.nba_player_id as string, r]))
+          const traits = new Map<string, MomentTraits>(((traitsRes.data ?? []) as any[]).map(r => [
+            r.nba_player_id as string, { setNames: r.set_names ?? [], badges: r.badges ?? [] },
+          ]))
+          // Top Shot's own list for a night it has already shown (Pro: the next night) wins over
+          // RPC's reading of the rule.
+          const cardsByDate = new Map<string, Set<string>>()
+          for (const c of (cardsRes.data ?? []) as any[]) {
+            if (!c.nba_player_id) continue
+            const set = cardsByDate.get(c.game_date) ?? new Set<string>()
+            if (c.eligibility == null || c.eligibility === "ELIGIBLE") set.add(c.nba_player_id)
+            cardsByDate.set(c.game_date, set)
+          }
+          // Plays left: tonight's (Top Shot's own count where synced), else the wallet model's.
+          const tonightById = new Map((eligible as any[]).map(e => [e.nba_player_id as string, e]))
+          const allProjKeys = Object.keys(PROJ_COLUMN) as StatKey[]
+          const futurePlayer = (e0: any, pr: any): ThresholdPlayer => {
+            const e = tonightById.get(e0.nba_player_id) ?? e0
+            const proj: Partial<Record<StatKey, number>> = {}
+            for (const k of allProjKeys) { const v = pr[PROJ_COLUMN[k]]; if (v != null) proj[k] = Number(v) }
+            return {
+              ...toPlayer(e, { ...pr, game_id: "" }),
+              proj,
+              injuryStatus: pr.injury_status ?? null,
+              gameId: "",
+              opponentTeamAbbr: "",
+            }
+          }
+          const runNights: RunPlanNight[] = [{ date: gameDate, targets, players: onSlate }]
+          for (const n of laterNights) {
+            const t = (n.targets ?? {}) as Targets
+            const teams = teamsByDate.get(n.game_date)
+            if (!teams || teams.size === 0) { runNights.push({ date: n.game_date, targets: t, players: null, unplannedReason: "slate_unknown" }); continue }
+            let allow: ((id: string) => boolean) | null = null
+            if (isPro) {
+              const shown = cardsByDate.get(n.game_date)
+              const count = n.requirement_count as number | null
+              if (shown && shown.size > 0) allow = id => shown.has(id)
+              else if (count === 0) allow = null
+              else {
+                const rule = parseProRule(n.requirement)
+                if (!rule) { runNights.push({ date: n.game_date, targets: t, players: null, unplannedReason: "rule_unknown" }); continue }
+                allow = id => qualifies(rule, traits.get(id))
+              }
+            }
+            const players: ThresholdPlayer[] = []
+            for (const e of allEligible as any[]) {
+              if (!teams.has(e.current_team_abbr)) continue
+              if (allow && !allow(e.nba_player_id)) continue
+              const pr = latest.get(e.nba_player_id)
+              if (!pr) continue
+              players.push(futurePlayer(e, pr))
+            }
+            runNights.push({ date: n.game_date, targets: t, players })
+          }
+          const plan = planRun(runNights, { lineupSize })
+          if (plan) {
+            lineup = plan.tonight
+            const byDate = new Map(laterNights.map(n => [n.game_date as string, n]))
+            runPlan = {
+              nights: plan.nights.map(pn => ({
+                date: pn.date,
+                objective: pn.date === gameDate ? night?.objective ?? null : byDate.get(pn.date)?.objective ?? null,
+                requirement: pn.date === gameDate
+                  ? (night as { requirement?: string | null } | null)?.requirement ?? null
+                  : byDate.get(pn.date)?.requirement ?? null,
+                probability: pn.probability,
+                players: pn.players.map(p => ({ nbaPlayerId: p.nbaPlayerId, fullName: p.fullName, teamAbbr: p.teamAbbr })),
+                ...(pn.unplannedReason ? { unplannedReason: pn.unplannedReason } : {}),
+              })),
+              expectedNights: plan.expectedNights,
+              greedyExpectedNights: plan.greedyExpectedNights,
+              plannedNights: plan.plannedNights,
+              held: plan.held,
+            }
+          }
+        }
+      } catch (err) {
+        console.error("[fast-break-tonight] run plan:", err instanceof Error ? err.message : err)
+        runPlanFailed = true
+      }
+    }
+
     // Look one night ahead (2026-11-28). A run is won on nights won and a play spent tonight is
     // gone tomorrow, so tonight's lineup is chosen for both nights when tomorrow's targets and
     // projections are known. On Pro the next night's own eligible list must have been synced
@@ -339,7 +479,7 @@ export async function POST(req: NextRequest) {
       held: Array<{ nbaPlayerId: string; fullName: string }>
     } | null = null
     let lookaheadFailed = false
-    if (lineup) {
+    if (lineup && !runPlan) {
       try {
         const { data: next, error: nextErr } = await supabase
           .from("fast_break_nights")
@@ -562,6 +702,8 @@ export async function POST(req: NextRequest) {
         cardCount: cards.length,
         lookahead,
         lookaheadFailed,
+        runPlan,
+        runPlanFailed,
         runRecord,
         runRecordFailed,
         runRecordPartial,

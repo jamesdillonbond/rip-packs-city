@@ -491,5 +491,108 @@ describe("POST /api/fast-break/tonight", () => {
     expect(body.lookahead).not.toBeNull()
     expect(body.lookahead.date).toBe("2026-11-29")
   })
-})
 
+  // Whole-run plan (Trevor 2026-11-30: "optimizing for the entire run with the amount of uses I
+  // have"). The star is needed TWO nights out, which a one-night look-ahead cannot see.
+  it("holds a one-play star for a night two days out when that wins more nights over the run (Classic)", async () => {
+    const ids = ["big", "a", "b", "c", "d", "e", "f"].map((k, i) => `00000000-0000-4000-8000-00000000020${i}`)
+    const pts = [26, 21, 21, 21, 21, 20, 20]
+    const reb = [14, 4, 4, 4, 4, 4, 4]
+    const ast = [2, 3, 3, 3, 3, 3, 3]
+    state.tables.fast_break_runs = { single: { data: RUN, error: null } }
+    state.tables.fast_break_nights = {
+      single: { data: { objective: "Combine for 95 Points", targets: { pts: 95 } }, error: null },
+      list: {
+        data: [
+          { game_date: "2026-11-28", objective: "Combine for 5 Assists", targets: { ast: 5 }, requirement: null, requirement_count: 0 },
+          { game_date: "2026-11-29", objective: "Combine for 26 Rebounds", targets: { reb: 26 }, requirement: null, requirement_count: 0 },
+        ],
+        count: 3,
+        error: null,
+      },
+    }
+    state.tables.nba_games = {
+      list: (f: any) => f.game_date === DATE
+        ? { data: [{ id: "g1", home_team_abbr: "POR", away_team_abbr: "LAL" }], error: null }
+        : { data: [
+            { game_date: "2026-11-28", home_team_abbr: "POR", away_team_abbr: "LAL" },
+            { game_date: "2026-11-29", home_team_abbr: "POR", away_team_abbr: "DEN" },
+          ], error: null },
+    }
+    const projRows = ids.map((id, i) => ({ nba_player_id: id, game_id: "g1", injury_status: "ACTIVE", proj_points: pts[i], proj_rebounds: reb[i], proj_assists: ast[i] }))
+    state.tables.nba_player_projections = { list: { data: projRows, error: null } }
+    state.rpc.get_fb_latest_projections = { data: projRows.map(r => ({ ...r, game_date: DATE })), error: null }
+    state.rpc.get_fb_eligible_players_v3 = {
+      data: ids.map((id, i) => ({
+        nba_player_id: id, full_name: i === 0 ? "Big Man" : `Guard ${i}`, current_team_abbr: "POR", highest_tier: "RARE",
+        total_allowed: i === 0 ? 1 : null, remaining_uses: i === 0 ? 1 : null, best_moment_id: `m${i}`, best_serial: 5,
+      })),
+      error: null,
+    }
+    const body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    expect(body.dataStatus).toBe("ok")
+    expect(body.runPlanFailed).toBe(false)
+    expect(body.lookahead).toBeNull()
+    expect(body.lineup.players.map((p: any) => p.fullName)).not.toContain("Big Man")
+    expect(body.runPlan.held).toEqual([{ nbaPlayerId: ids[0], fullName: "Big Man", nights: ["2026-11-29"] }])
+    expect(body.runPlan.nights.map((n: any) => n.date)).toEqual([DATE, "2026-11-28", "2026-11-29"])
+    expect(body.runPlan.nights[2].players.map((p: any) => p.fullName)).toContain("Big Man")
+    expect(body.runPlan.expectedNights).toBeGreaterThan(body.runPlan.greedyExpectedNights)
+  })
+
+  it("applies a later Pro night's rule to the wallet's Moments, and never plans a night whose rule it cannot read", async () => {
+    const s = slate(7)
+    readyNight(s, PRO_RUN)
+    state.tables.fast_break_nights.list = {
+      data: [
+        { game_date: "2026-11-28", objective: "Combine for 12 3-Pointers Made", targets: { fg3m: 12 },
+          requirement: "Only Moments with the Rookie Year badge can be fielded.", requirement_count: 1 },
+        { game_date: "2026-11-29", objective: "Combine for 12 3-Pointers Made", targets: { fg3m: 12 },
+          requirement: "Only Rare or higher Moments of players under 25 can be fielded.", requirement_count: 1 },
+      ],
+      count: 3,
+      error: null,
+    }
+    const tonightCards = s.eligible.map(e => ({ nba_player_id: e.nba_player_id, plays_left: 2, plays_total: 2 }))
+    state.tables.fast_break_topshot_cards = { list: (f: any) => ({ data: f.game_date === DATE ? tonightCards : [], error: null }) }
+    state.tables.nba_games = {
+      list: (f: any) => f.game_date === DATE
+        ? { data: [{ id: "g1", home_team_abbr: "POR", away_team_abbr: "LAL" }], error: null }
+        : { data: [
+            { game_date: "2026-11-28", home_team_abbr: "POR", away_team_abbr: "LAL" },
+            { game_date: "2026-11-29", home_team_abbr: "POR", away_team_abbr: "LAL" },
+          ], error: null },
+    }
+    state.rpc.get_fb_latest_projections = { data: s.proj.map(r => ({ ...r, game_date: DATE })), error: null }
+    // Players 1–5 carry a Rookie Year Moment; 0 and 6 do not.
+    state.rpc.get_fb_player_moment_traits = {
+      data: s.eligible.map((e, i) => ({ nba_player_id: e.nba_player_id, set_names: ["Base Set"], badges: i >= 1 && i <= 5 ? ["Rookie Year"] : [] })),
+      error: null,
+    }
+    const body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
+    expect(body.dataStatus).toBe("ok")
+    expect(body.runPlan).not.toBeNull()
+    const ruled = body.runPlan.nights.find((n: any) => n.date === "2026-11-28")
+    expect(ruled.players.map((p: any) => p.fullName).sort()).toEqual(["Player 1", "Player 2", "Player 3", "Player 4", "Player 5"])
+    const unread = body.runPlan.nights.find((n: any) => n.date === "2026-11-29")
+    // Absence of the false claim: an unreadable rule is not "anyone can be fielded".
+    expect(unread.players).toEqual([])
+    expect(unread.probability).toBeNull()
+    expect(unread.unplannedReason).toBe("rule_unknown")
+  })
+
+  it("drops the run plan on a failed read and falls back to the one-night look-ahead, keeping tonight's lineup", async () => {
+    readyNight(slate(7))
+    state.tables.fast_break_nights.list = {
+      data: [{ game_date: "2026-11-28", objective: "x", targets: { fg3m: 10 }, requirement: null, requirement_count: 0 }],
+      count: 2, error: null,
+    }
+    state.rpc.get_fb_latest_projections = { data: null, error: { message: "boom" } }
+    const res = await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.runPlan).toBeNull()
+    expect(body.runPlanFailed).toBe(true)
+    expect(body.lineup).not.toBeNull()
+  })
+})

@@ -260,5 +260,35 @@ describe("ThresholdLineupClient", () => {
     expect(text).toContain("Holding Tyler Herro for Sunday")
     expect(text).toContain("1.51 nights won on average, against 1.32")
   })
-})
 
+  it("shows the plan for every remaining night, who tonight saves and for when, and an unplanned night's reason", () => {
+    warm = {
+      data: {
+        ...okData,
+        runPlan: {
+          nights: [
+            { date: "2026-11-27", objective: okData.objective, requirement: null, probability: 0.83, players: [] },
+            { date: "2026-12-02", objective: "Combine for 48 Rebounds + 5 Blocks", requirement: null, probability: 0.55,
+              players: [{ nbaPlayerId: "j", fullName: "Nikola Jokic", teamAbbr: "DEN" }] },
+            { date: "2026-12-08", objective: "Combine for 22 Assists", requirement: null, probability: null, players: [], unplannedReason: "slate_unknown" },
+            { date: "2026-12-11", objective: "Combine for 50 Points", requirement: "Only Rare or higher Moments of players under 25 can be fielded.",
+              probability: null, players: [], unplannedReason: "rule_unknown" },
+          ],
+          expectedNights: 8.23, greedyExpectedNights: 8.14, plannedNights: 11,
+          held: [{ nbaPlayerId: "j", fullName: "Nikola Jokic", nights: ["2026-12-02"] }],
+        },
+      },
+      loading: false,
+      error: null,
+    }
+    const text = render(<ThresholdLineupClient {...props} />).container.textContent ?? ""
+    expect(text).toContain("Your plan for the rest of the run")
+    expect(text).toContain("Tonight saves Nikola Jokic (for Wed, Dec 2)")
+    expect(text).toContain("8.2 nights won on average")
+    expect(text).toContain("48 Rebounds + 5 Blocks · 55%")
+    expect(text).toContain("Games not set yet (NBA Cup)")
+    expect(text).toContain("couldn't be read — not planned")
+    // Tonight is the lineup card above, not a row of the plan.
+    expect(text.match(/Fri, Nov 27/g)).toBeNull()
+  })
+})
