@@ -40,6 +40,7 @@ import {
   type FlowItemKind,
   type FlowItemType,
 } from "@/lib/flow-items/registry"
+import { flowItemImageUrl } from "@/lib/flow-items/media"
 
 export const V1_COMPLETED = "A.4eb8a10cb9f87357.NFTStorefront.ListingCompleted"
 export const V2_COMPLETED = "A.4eb8a10cb9f87357.NFTStorefrontV2.ListingCompleted"
@@ -364,7 +365,7 @@ export async function resolveSales(candidates: Candidate[], nowIso: string) {
           kind: p.type.kind,
           nft_id: Number(p.nftId),
           name: read?.name ?? null,
-          image_url: read?.img ?? null,
+          image_url: flowItemImageUrl(read?.img), // Gaia thumbnails are ipfs:// (2026-11-29)
           traits,
           overall,
           positions,

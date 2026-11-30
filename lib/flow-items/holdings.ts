@@ -10,6 +10,7 @@
 
 import { MFL_ADDRESS, GAIA_ADDRESS, BALLERZ_SET_IDS, intTrait, parsePositions, type FlowItemKind } from "@/lib/flow-items/registry"
 import { readFromHolders, runScript } from "@/lib/flow-items/chain"
+import { flowItemImageUrl } from "@/lib/flow-items/media"
 
 export const MAX_ITEMS = 3000
 const BATCH = 150
@@ -106,7 +107,8 @@ export async function readHoldings(wallet: string, collection: "mfl" | "ballerz"
         nft_id: b.id,
         read: true,
         name: r.name ?? null,
-        image_url: r.img ?? null,
+        // Gaia (Ballerz) Display thumbnails are ipfs:// URIs a browser cannot load (2026-11-29).
+        image_url: flowItemImageUrl(r.img),
         overall: intTrait(t.overall),
         positions: parsePositions(t.positions),
         division: intTrait(t.division),
