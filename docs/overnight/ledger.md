@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 7:17 PM PT — 🔧 last 2 wrong-base Top Shot parallels re-keyed from Top Shot's own Moment pages; `124:4360::16` unpriced (#264)
+- **DB (applied ~7:15 PM PT, `20261201031438`):** `50633316` → `218:7592::16` (Top Shot page: Cade Cunningham, Base Set Series 2025-26, #33/99) and `44802657` → `124:4360::1` (Cade Cunningham, Base Set Series 2023-24, #98/500); 2 queue rows, 1 sale, 1 moments row moved (audit src `repair_20261130c_*`). `124:4360::16` then held nothing and got a NO_DATA snapshot (was STALE $9); efc reads NO_DATA.
+- **Left:** `39192471` (on `26:690::3`, $1) — Top Shot says "Moment not found" (likely burned); unproven, untouched.
+- **Revert:** see the migration header.
+
 ### 2026-11-30 · 7:13 PM PT — 🔧 8 emptied Top Shot phantom parallels stop publishing a price (#264)
 - **DB (applied ~7:12 PM PT, `20261201031147`):** one NO_DATA `fmv_snapshots` row each (algo `repair-20261130-phantom`) for `124:4905::16` ($9), `171:7020::16` ($16), `171:6496::16` ($4), `26:1241::3`, `26:690::2`, `51:1862::3`, `51:1862::4`, `51:1789::4` ($1 each) — each holds 0 sales / moments / queue / cache rows after the two wrong-base repairs; `refresh_edition_fmv_current()` run, all 8 read NO_DATA. History kept, edition rows kept.
 - **Revert:** `DELETE FROM fmv_snapshots WHERE algo_version = 'repair-20261130-phantom'; SELECT public.refresh_edition_fmv_current(true);`
