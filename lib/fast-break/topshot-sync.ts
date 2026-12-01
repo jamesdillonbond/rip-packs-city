@@ -167,10 +167,26 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
   await sleep(2500);
   const norm = (e) => (e.innerText || "").trim().replace(/\n/g, " ");
   const NAME_RE = /^\p{Lu}[\p{L}'.\-]+( [\p{L}'.\-]+)+$/u;
+  // WHICH NIGHT IS "TODAY" (2026-11-30). Top Shot keeps calling the evening's slate "Today" for
+  // hours after midnight ET — at 2:11 AM ET Dec 1 the strip still read "LOST Today" (= Nov 30)
+  // next to "UPCOMING Tue, Dec 1". Dated by the ET clock, that night became Dec 1: it overwrote
+  // Dec 1's objective, skipped Dec 1's look-ahead, and filed the Historic result a day late.
+  // "Today" is the night BEFORE the clock date when another chip already carries the clock date,
+  // or when it is morning ET (no slate has tipped yet) and "Today" is past UPCOMING / OPEN.
+  const etNow = () => Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((p) => [p.type, p.value]));
+  const dayBefore = (d) => new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)) - 1)).toISOString().slice(0, 10);
+  const resolveToday = (clock, hour, todayStatus, otherDates) =>
+    otherDates.includes(clock) || (hour < 12 && !!todayStatus && !/^(UPCOMING|OPEN)$/i.test(todayStatus)) ? dayBefore(clock) : clock;
   if (new URLSearchParams(location.search).get("league") === "simulation") {
     // HISTORIC: tonight's legend pool with the collector's own Roster Points (discount applied).
-    const et0 = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map((p) => [p.type, p.value]));
-    const today0 = et0.year + "-" + et0.month + "-" + et0.day;
+    const et0 = etNow();
+    const clock0 = et0.year + "-" + et0.month + "-" + et0.day;
+    const MON1 = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+    const stripRe0 = /^(FINAL|LIVE|OPEN|UPCOMING|MISSED|NO ENTRY|WON|LOST)?\s*(?:(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\w+) (\d+)|(Today))$/;
+    const strip0 = [...main().querySelectorAll("button, a, [role=tab], [role=button]")].map(norm).map((l) => l.match(stripRe0)).filter(Boolean);
+    const dated0 = strip0.filter((g) => !g[5] && MON1[g[3]]).map((g) => { const mo = MON1[g[3]]; let y = Number(et0.year); if (mo - Number(et0.month) > 6) y -= 1; else if (Number(et0.month) - mo > 6) y += 1; return y + "-" + String(mo).padStart(2, "0") + "-" + String(Number(g[4])).padStart(2, "0"); });
+    const todayG0 = strip0.find((g) => g[5]);
+    const today0 = resolveToday(clock0, Number(et0.hour), todayG0 ? todayG0[1] || null : null, dated0);
     // FINISHED nights first (2026-11-28): each FINAL chip opens that night's result — "You finished
     // 310th", "Fast Break Points 197.5", then the five legends as first / last / points lines; the
     // Stats tab adds the winning lineup's and the best possible lineup's totals and the top five
@@ -203,11 +219,10 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
       let c = before; for (let w = 0; w < 25; w++) { await sleep(200); c = new URLSearchParams(location.search).get("contest"); if (c && c !== before) break; }
       await sleep(1800);
       if (!c || !/^run-fb-historic-/.test(c)) continue;
-      // The night's date comes from its contest id when it can (start date + day index: d12 of a
-      // run from 11-16 is 11-28) — after midnight ET Top Shot still labels the night "Today" while
-      // the clock says the next day (seen 11-28 9:13 PM PT).
-      const cd = c.match(/^run-fb-historic-(\d{4})-(\d{2})-(\d{2})-.*-d(\d+)$/);
-      const night = cd ? new Date(Date.UTC(Number(cd[1]), Number(cd[2]) - 1, Number(cd[3]) + Number(cd[4]))).toISOString().slice(0, 10) : date;
+      // The night's date is its chip's — "Today" resolved by resolveToday above. NOT start + day
+      // index from the contest id: Run 3 counted from 0 (d12 of 11-16 = 11-28) but Run 4 counts
+      // from 1 (d1 of 11-30 = 11-30), so that arithmetic filed Run 4's first result as Dec 1.
+      const night = date;
       const T = main().innerText;
       const rk = T.match(/You finished (\d+)(?:st|nd|rd|th)/); const fp = T.match(/Fast Break Points\s*\n\s*(\d+(?:\.\d+)?)\s*\n/);
       const after = fp ? T.slice(T.indexOf(fp[0]) + fp[0].length).split("\n").map((x) => x.trim()).filter(Boolean) : [];
@@ -291,17 +306,19 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
     const text = m ? m[1].split("\n").map((x) => x.trim()).filter(Boolean).join(" ").slice(0, 400) : "";
     return { requirement_count: Number(h[1]), requirement: text.length >= 5 ? text : null };
   };
-  const et = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map((p) => [p.type, p.value]));
-  const today = et.year + "-" + et.month + "-" + et.day;
+  const et = etNow();
   // A chip's own text carries its date and the collector's result ("WON Mon, Nov 16"), so every
   // night is recorded from the label even if clicking it fails; the click only adds the objective.
   const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
-  const labelDate = (g) => {
-    if (g[2] === "Today") return today;
+  const namedDate = (g) => {
     const mo = MONTHS[g[4]]; if (!mo) return null;
     let y = Number(et.year); if (mo - Number(et.month) > 6) y -= 1; else if (Number(et.month) - mo > 6) y += 1;
     return y + "-" + String(mo).padStart(2, "0") + "-" + String(Number(g[5])).padStart(2, "0");
   };
+  const strip = [...new Set(chips().map(norm))].map((l) => l.match(chipRe)).filter(Boolean);
+  const todayG = strip.find((g) => g[2] === "Today");
+  const today = resolveToday(et.year + "-" + et.month + "-" + et.day, Number(et.hour), todayG ? todayG[1] || null : null, strip.filter((g) => g[2] !== "Today").map(namedDate));
+  const labelDate = (g) => (g[2] === "Today" ? today : namedDate(g));
   // A FINISHED night's view (2026-11-29, live): "Your Rank: 580th", "31pts", "LOST" + a tagline,
   // the target totals ("Assists" / "31", or "3-Pointers Made" / "11" + "3-Pointers Attempted" /
   // "35"), then each player as first / last name lines and either one number (single-stat night)

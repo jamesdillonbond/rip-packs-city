@@ -321,4 +321,72 @@ ${card("Franz Wagner", "REQUIREMENT_NOT_MET", "0 of 2 plays left")}
       document.head.innerHTML = ""
     }
   })
+
+  // 2026-11-30, live: the scheduled sync ran at 9:44 PM PT = 12:44 AM ET Dec 1. Top Shot still called
+  // the Nov 30 slate "Today" (it did until at least 2:11 AM ET), next to "UPCOMING Tue, Dec 1". Dated
+  // by the ET clock, Nov 30's "125 Points" overwrote Dec 1's objective, the look-ahead skipped Dec 1
+  // for Dec 2, and tonight's cards and lineup were filed under Dec 1.
+  describe("which night 'Today' is after midnight ET", () => {
+    const embed = `<script>self.__next_f.push([1,"${String.raw`{\"$typeName\":\"atlas.v1.Run\",\"id\":\"run-nba-classic-2026-11-30\",\"product\":2,\"name\":\"CLASSIC - RUN 4\",\"status\":2,\"leaderboardId\":\"run:run-nba-classic-2026-11-30\",\"mode\":1,\"startsAt\":{}}`}"])</script>`
+    async function sync(now: string, chips: Array<[string, string, string]>) {
+      Object.defineProperty(HTMLElement.prototype, "innerText", {
+        configurable: true,
+        get() { return (this as HTMLElement).textContent ?? "" },
+      })
+      history.replaceState(null, "", "?mode=classic")
+      document.head.innerHTML = embed
+      document.body.innerHTML = `<main>${chips.map(([label, id]) => `<button role="tab" data-testid="fastbreak-day-contest-${id}">${label}</button>`).join("")}<div id="obj"></div></main>`
+      for (const b of document.querySelectorAll("main button")) b.addEventListener("click", () => {
+        const id = b.getAttribute("data-testid")!.replace("fastbreak-day-", "")
+        history.replaceState(null, "", `?mode=classic&contest=${id}`)
+        document.getElementById("obj")!.textContent = chips.find(c => "contest-" + c[1] === id)![2]
+      })
+      vi.useFakeTimers({ now: new Date(now) })
+      const run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+      await vi.runAllTimersAsync()
+      const out = JSON.parse(await run)
+      vi.useRealTimers()
+      document.head.innerHTML = ""
+      return out as { today: string; nights: Array<{ date: string; objective: string }>; next_night: { date: string } | null }
+    }
+    const nov30 = "402aa1da-7cad-422d-93e1-a7a4d8ac12d2", dec1 = "3854afbc-c660-4c7c-9a92-452e38f6ffcb", dec10 = "beb1e08e-1e2e-4046-874b-cf7410634c1e"
+
+    it("dates 'Today' the night before the clock when another chip already carries the clock date", async () => {
+      const out = await sync("2026-12-01T05:44:00Z", [
+        ["LIVE Today", nov30, "Combine for 125 Points"],
+        ["UPCOMING Tue, Dec 1", dec1, "Combine for 35 Assists + 6 Steals"],
+      ])
+      expect(out.today).toBe("2026-11-30")
+      expect(out.nights.map(n => [n.date, n.objective])).toEqual([
+        ["2026-11-30", "Combine for 125 Points"],
+        ["2026-12-01", "Combine for 35 Assists + 6 Steals"],
+      ])
+      expect(out.next_night).toMatchObject({ date: "2026-12-01" })
+    })
+
+    it("dates a finished 'Today' the night before in the ET morning even when no slate falls on the clock date", async () => {
+      // Dec 9 has no Classic night: after midnight ET Dec 8's slate is still "Today", Dec 10 is next.
+      const out = await sync("2026-12-09T07:00:00Z", [
+        ["LOST Today", nov30, "Combine for 22 Assists"],
+        ["UPCOMING Thu, Dec 10", dec10, "Combine for 50 Rebounds + 18 Assists"],
+      ])
+      expect(out.today).toBe("2026-12-08")
+      expect(out.nights.map(n => n.date)).toEqual(["2026-12-08", "2026-12-10"])
+    })
+
+    it("keeps the clock date for 'Today' in the evening ET, live or not", async () => {
+      // 10 PM ET Nov 30 (already Dec 1 in UTC): the slate is live and really is Nov 30.
+      const out = await sync("2026-12-01T03:00:00Z", [
+        ["LIVE Today", nov30, "Combine for 125 Points"],
+        ["UPCOMING Tue, Dec 1", dec1, "Combine for 35 Assists + 6 Steals"],
+      ])
+      expect(out.today).toBe("2026-11-30")
+      // ...and an UPCOMING "Today" early in the ET morning is the new day, not yesterday.
+      const am = await sync("2026-12-01T13:00:00Z", [
+        ["UPCOMING Today", dec1, "Combine for 35 Assists + 6 Steals"],
+        ["UPCOMING Thu, Dec 10", dec10, "Combine for 50 Rebounds + 18 Assists"],
+      ])
+      expect(am.today).toBe("2026-12-01")
+    })
+  })
 })

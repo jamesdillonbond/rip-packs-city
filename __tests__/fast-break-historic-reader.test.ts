@@ -107,8 +107,8 @@ PTS
     document.getElementById("stats")!.addEventListener("click", () => { view.textContent = stats })
     document.getElementById("lineup")!.addEventListener("click", () => { view.textContent = result })
     history.replaceState(null, "", "?league=simulation")
-    // 12:13 AM ET 11-29: the clock has rolled, Top Shot still calls the 11-28 night "Today" — the
-    // date must come from the contest id (d12 of a run from 11-16), not the clock.
+    // 12:13 AM ET 11-29: the clock has rolled, Top Shot still calls the 11-28 night "Today" — a
+    // FINISHED "Today" in the ET morning is the night before the clock date.
     vi.useFakeTimers({ now: new Date("2026-11-29T05:13:00Z") })
     const run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
     await vi.runAllTimersAsync()
@@ -124,5 +124,37 @@ PTS
       ],
       top_performers: [{ name: "Jason Kidd", points: 69 }, { name: "Derrick Coleman", points: 52.5 }],
     }])
+  })
+
+  it("dates Run 4's first result by its chip, not start + day index (d1 of 11-30 IS 11-30)", async () => {
+    // 2026-11-30 9:44 PM PT live: "FINAL Today" (run-fb-historic-2026-11-30-v2-d1) beside
+    // "OPEN Tue, Dec 1". Run 3 counted days from 0 and Run 4 from 1, so start + d filed this as Dec 1.
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent ?? "" },
+    })
+    const result = `
+Score the most Fast Break Points
+You finished 334th
+Fast Break Points
+235
+Hakeem
+Olajuwon
+63
+`
+    document.body.innerHTML = `<main><button id="chip">FINAL Today</button><button id="next">OPEN Tue, Dec 1</button><div id="view"></div></main>`
+    document.getElementById("chip")!.addEventListener("click", () => {
+      history.replaceState(null, "", "?league=simulation&contest=run-fb-historic-2026-11-30-v2-d1")
+      document.getElementById("view")!.textContent = result
+    })
+    history.replaceState(null, "", "?league=simulation")
+    vi.useFakeTimers({ now: new Date("2026-12-01T05:44:00Z") })
+    const run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+    await vi.runAllTimersAsync()
+    const out = JSON.parse(await run)
+    expect(out.today).toBe("2026-11-30")
+    expect(out.results.map((r: { contest_id: string; date: string; points: number }) => [r.contest_id, r.date, r.points])).toEqual([
+      ["run-fb-historic-2026-11-30-v2-d1", "2026-11-30", 235],
+    ])
   })
 })
