@@ -153,3 +153,10 @@ All live outside that thread:
 2. **24 h read**: scheduled task `trig_019D5x4jPo98sKZcXb1nPLkM`, 11-29 6:10 PM PT, Supabase attached (part B = this change).
 3. **Day-2 read (11-30)**: inbox `2026-11-29T0320Z-claude-code-panini-full-every-8h-day-2-read-11-30.md`. The session's own thread-bound reminder was deleted, and a fresh-session replacement would have had no DB connector (tooling-gotchas.md, 2026-11-23).
 4. **Trevor's laptop clone**: delete the untracked copy of this file, then `git pull` (it comes back from `0b7fdc9`). Nothing to change in the runner itself.
+
+## Day-2 read (11-30 ~5:05 PM PT, Claude Code, scheduled `trig_018k63k1brao16CdDUpqHZP8`) — PASS
+
+1. **Writes per PT day** (`panini-ingest` `rows_written`): 11-28 **9,152** · 11-29 **10,022** · 11-30 7,174 so far (11-27 shows 2,295 only because its early rows aged out of the ~73 h retention). Baseline 11-26 7,092 / 11-27 6,681; forecast for 11-29 was 8,000–8,700. **11-29 came in above the forecast (+45 % on the baseline mean).**
+2. **`panini_editions` freshness** (59,467 rows): seen in 24 h **10,190** (baseline 7,940) · oldest age **180.1 h** (194.3, falling) · older than 7 d **3,257** (7,715) · older than 8 d **0** (511).
+3. **Per run, 11-28 → 11-29** (2-h PT buckets): 06 548 → 970 · 14 783 → 718 · 22 961 → 1,028; comparison 12 573 → 910 · 16 941 → 1,029; FULL slots 02 472 → 530 · 10 612 → 554 · 18 530 → 544. ⚠ Caveat: 11-28's 14 and 22 slots already ran under the new rule (shipped ~1 PM PT 11-28), so only 06 is a clean before/after; and the 12/16 comparison runs ALSO rose, so not all of the daily rise is attributable to the change. The freshness numbers (oldest age, >8 d → 0) are the cleaner pass signal.
+4. **`panini-ingest-enum` 11-29:** FULL (`enum_stop=budget`, `wc_pskus` 14,191 / 13,428 / 13,574) only at **2:42 AM, 10:40 AM and 6:42 PM PT** (the 02/10/18 slots, recorded ~42 min after start); every other even hour `walk/none/0`. ✅
