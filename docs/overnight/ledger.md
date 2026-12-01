@@ -13,6 +13,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 7:13 PM PT — 🔧 8 emptied Top Shot phantom parallels stop publishing a price (#264)
+- **DB (applied ~7:12 PM PT, `20261201031147`):** one NO_DATA `fmv_snapshots` row each (algo `repair-20261130-phantom`) for `124:4905::16` ($9), `171:7020::16` ($16), `171:6496::16` ($4), `26:1241::3`, `26:690::2`, `51:1862::3`, `51:1862::4`, `51:1789::4` ($1 each) — each holds 0 sales / moments / queue / cache rows after the two wrong-base repairs; `refresh_edition_fmv_current()` run, all 8 read NO_DATA. History kept, edition rows kept.
+- **Revert:** `DELETE FROM fmv_snapshots WHERE algo_version = 'repair-20261130-phantom'; SELECT public.refresh_edition_fmv_current(true);`
+
 ### 2026-11-30 · 7:00 PM PT — ⚡ panini_deal_board_all probes listed serials per edition (the hourly Panini boards warm was timing out)
 - Vercel: "[panini-more-boards] panini_deal_board_all: canceling statement due to statement timeout" **12× / 3 h** (+6× panini_deal_board) — the hourly `panini-boards` warm (cron refresh-insights-cache) hitting service_role's 30 s; the snapshot readers were fine (fresh 6:22 PM). pgss: 1,226 calls, mean 9.5 s, 258k buffers.
 - Cold EXPLAIN of the board's query: **23.0 s / 377k buffers / 49k disk reads**, of which the Index Only Scan over EVERY listed serial (392,391 rows, hash-joined to 7,911 editions) was 17.6 s / 120k / 36.6k reads.
