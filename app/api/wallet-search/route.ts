@@ -23,7 +23,7 @@ import { bucketAcquisitionCounts, acquisitionMethodLabel } from "@/lib/analytics
 import { ownLookup } from "@/lib/safe-lookup"
 import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections"
 import { askCapFlag, type FmvCapFlag } from "@/lib/fmv-basis"
-import { anonIpKey, bumpAnonRates } from "@/lib/abuse/anon-rate"
+import { ALLDAY_WALLET_DISPATCH_BUCKET, anonIpKey, bumpAnonRates } from "@/lib/abuse/anon-rate"
 import { isSeedableRow, seedTier } from "@/lib/wallet-search/seed-edition"
 import { loadTopshotSubeditionNames, subeditionName, type SubeditionNames } from "@/lib/topshot-subeditions"
 
@@ -1491,7 +1491,7 @@ async function triggerAllDayBackfill(req: NextRequest, wallet: string, ownedCoun
   if (count > 0 && count >= ownedCount) return
   const verdict = await bumpAnonRates([
     { bucket: "allday_backfill:global", key: "*", limit: 20, windowSecs: 3600 },
-    { bucket: "allday_backfill:wallet", key: wallet, limit: 1, windowSecs: 24 * 3600 },
+    { bucket: ALLDAY_WALLET_DISPATCH_BUCKET, key: wallet, limit: 1, windowSecs: 24 * 3600 },
   ])
   if (!verdict.allowed) return
   await fetch(`${origin}/api/wallet-backfill-allday`, {

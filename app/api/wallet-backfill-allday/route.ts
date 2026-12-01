@@ -15,6 +15,7 @@ import {
   ALLDAY_COLLECTION_UUID,
 } from "@/lib/chains/flow/wallet-backfill-helpers"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
+import { ALLDAY_WALLET_DISPATCH_BUCKET, releaseAnonRate } from "@/lib/abuse/anon-rate"
 
 export const dynamic = "force-dynamic"
 // 600s ceiling supports the paginated mega-wallet recovery path
@@ -121,6 +122,7 @@ export async function POST(req: NextRequest) {
       softDeadlineAt,
       startIndex,
     })
+    if (result.custodyUnread) await releaseAnonRate(ALLDAY_WALLET_DISPATCH_BUCKET, wallet)
     // A failed or unfinished walk must not record a scan (BackfillRunResult.scanned, 2026-10-27);
     // a checkpointed pass records on its final chunk.
     if (result.scanned) {
@@ -153,7 +155,7 @@ export async function POST(req: NextRequest) {
   }
 
   after(async () => {
-    const { rowsFound, scanned } = await runAllDayDetailsBackfill({
+    const { rowsFound, scanned, custodyUnread } = await runAllDayDetailsBackfill({
       config: CONFIG,
       startedAtIso,
       startedMs,
@@ -161,6 +163,9 @@ export async function POST(req: NextRequest) {
       skipCached,
       force,
     })
+    // 2026-11-30: the custody read failed on a wallet that shows nothing on chain — give back the
+    // one-per-24h dispatch slot /api/wallet-search spent, so the next look-up can try again.
+    if (custodyUnread) await releaseAnonRate(ALLDAY_WALLET_DISPATCH_BUCKET, wallet)
     // A failed walk must not record a scan (BackfillRunResult.scanned, 2026-10-27).
     if (scanned) {
       try {

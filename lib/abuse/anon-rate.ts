@@ -74,6 +74,29 @@ export async function bumpAnonRates(caps: AnonCap[], db?: RpcClient): Promise<An
   return { ...last, refusedBucket: null }
 }
 
+/** /api/wallet-search's one-dispatch-per-wallet-per-24h cap on the All Day walk; /api/wallet-backfill-allday releases it on a custody failure. */
+export const ALLDAY_WALLET_DISPATCH_BUCKET = "allday_backfill:wallet"
+
+/**
+ * Give back a PER-KEY slot whose action failed for a reason that was not the caller's (2026-11-30:
+ * the All Day walk's custody read answering 403). Never a global ("*") key — the global cap is what
+ * bounds total load. Best-effort: false on any error, and the caller has nothing to undo.
+ */
+export async function releaseAnonRate(bucket: string, rawKey: string, db: RpcClient = supabaseAdmin as unknown as RpcClient): Promise<boolean> {
+  if (!rawKey || rawKey === "*") return false
+  try {
+    const { data, error } = await db.rpc("release_anon_action_rate", { p_bucket: bucket, p_key: hashKey(rawKey) })
+    if (error) {
+      console.warn(`[anon-rate] ${bucket} release failed: ${(error as { message?: string })?.message ?? String(error)}`)
+      return false
+    }
+    return data === true
+  } catch (err) {
+    console.warn(`[anon-rate] ${bucket} release threw: ${err instanceof Error ? err.message : String(err)}`)
+    return false
+  }
+}
+
 /** The caller's IP from platform headers, or null. A null key cannot be capped per-IP. */
 export function anonIpKey(headers: { get(name: string): string | null }): string | null {
   return clientKeyFrom(headers)

@@ -1872,6 +1872,7 @@ describe("runAllDayDetailsBackfill — studio custody union", () => {
     expect(out.rowsFound).toBe(0)
     expect(out.scanned).toBe(false) // the route must not record a scan that found 0
     expect(out.complete).toBe(false)
+    expect(out.custodyUnread).toBe(true) // the route gives back the wallet's dispatch slot on this
     expect(lastLog().p_ok).toBe(false)
     expect(lastLog().p_extra.terminated_reason).toBe("empty_scan_custody_unread")
     expect(lastLog().p_extra.terminated_reason).not.toBe("no_more_moments")
@@ -1889,6 +1890,7 @@ describe("runAllDayDetailsBackfill — studio custody union", () => {
     expect(out.complete).toBe(true)
     expect(lastLog().p_extra.terminated_reason).toBe("no_more_moments")
     expect(lastLog().p_ok).toBe(true)
+    expect(out.custodyUnread).toBeUndefined()
   })
 
   // ── delete-not-seen interaction ────────────────────────────────────────────

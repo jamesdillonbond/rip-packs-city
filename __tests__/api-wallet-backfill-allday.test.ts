@@ -16,7 +16,8 @@ import { makeReq } from "./cron-req-helper"
 
 const st = vi.hoisted(() => ({
   cap: null as null | (() => Promise<void>),
-  result: { rowsFound: 12, complete: true, nextStartIndex: null as number | null, scanned: true },
+  result: { rowsFound: 12, complete: true, nextStartIndex: null as number | null, scanned: true } as any,
+  releaseCalls: [] as any[],
   runArgs: [] as any[],
   scanCalls: [] as any[],
   scanThrows: false,
@@ -30,6 +31,10 @@ vi.mock("next/server", async (importOriginal) => {
 vi.mock("@/lib/supabase", () => ({
   supabaseAdmin: {
     rpc: async (name: string, args: any) => {
+      if (name === "release_anon_action_rate") {
+        st.releaseCalls.push(args)
+        return { data: true, error: null }
+      }
       if (name === "record_wallet_backfill_scan") {
         if (st.scanThrows) throw new Error("scan rpc down")
         st.scanCalls.push(args)
@@ -59,6 +64,7 @@ beforeEach(() => {
   st.cap = null
   st.result = { rowsFound: 12, complete: true, nextStartIndex: null, scanned: true }
   st.runArgs = []
+  st.releaseCalls = []
   st.scanCalls = []
   st.scanThrows = false
   st.resolve = { ok: true, wallet: "0xbd94cade097e50ac", input: "", reason: null }
@@ -128,6 +134,28 @@ describe("POST /api/wallet-backfill-allday — default fire-and-forget", () => {
     expect(st.scanCalls).toHaveLength(0)
   })
 
+  // 2026-11-30: a walk whose custody read failed on a wallet that shows nothing on chain gives back
+  // the one-per-24h dispatch slot /api/wallet-search spent, so the next look-up can try again.
+  it("custodyUnread → releases the wallet's dispatch slot (hashed key), and records no scan", async () => {
+    st.result = { rowsFound: 0, complete: false, nextStartIndex: null, scanned: false, custodyUnread: true }
+    await POST(ok())
+    await st.cap!()
+    expect(st.releaseCalls).toHaveLength(1)
+    expect(st.releaseCalls[0].p_bucket).toBe("allday_backfill:wallet")
+    expect(st.releaseCalls[0].p_key).toMatch(/^[0-9a-f]{40}$/) // hashed, never the raw address
+    expect(st.releaseCalls[0].p_key).not.toContain("bd94cade")
+    expect(st.scanCalls).toHaveLength(0)
+  })
+
+  it("an ordinary run (scanned, or failed for another reason) releases NOTHING", async () => {
+    await POST(ok())
+    await st.cap!()
+    st.result = { rowsFound: 0, complete: true, nextStartIndex: null, scanned: false }
+    await POST(ok())
+    await st.cap!()
+    expect(st.releaseCalls).toHaveLength(0)
+  })
+
   it("swallows a record_wallet_backfill_scan failure inside after()", async () => {
     st.scanThrows = true
     await POST(ok())
@@ -168,6 +196,13 @@ describe("POST /api/wallet-backfill-allday — ?sync=true checkpoint mode", () =
     expect(body.rows_processed).toBe(12)
     expect(st.cap).toBeNull() // no after() in sync mode
     expect(st.scanCalls).toHaveLength(1)
+  })
+
+  it("custodyUnread in sync mode also releases the dispatch slot", async () => {
+    st.result = { rowsFound: 0, complete: false, nextStartIndex: null, scanned: false, custodyUnread: true }
+    await POST(sync())
+    expect(st.releaseCalls).toHaveLength(1)
+    expect(st.releaseCalls[0].p_bucket).toBe("allday_backfill:wallet")
   })
 
   it("returns next_checkpoint as a string when the walk is incomplete", async () => {

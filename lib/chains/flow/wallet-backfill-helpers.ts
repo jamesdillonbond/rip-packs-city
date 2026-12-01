@@ -233,6 +233,12 @@ export interface BackfillRunResult {
    * never select again" by golazos-discover-buyers. A failed read must not record a scan.
    */
   scanned: boolean
+  /**
+   * 2026-11-30: the run ended as empty_scan_custody_unread — the chain showed nothing and the custody
+   * walk (the only source that can see a locked All Day moment) FAILED. The route uses it to give back
+   * the wallet's one-per-24h dispatch slot.
+   */
+  custodyUnread?: boolean
 }
 
 // fcl.query (used for the AllDay/Pinnacle DETAILS calls below) has no
@@ -1074,7 +1080,7 @@ export async function runAllDayDetailsBackfill(args: BackfillArgs): Promise<Back
             ...studioExtra,
           },
         })
-        return { rowsFound: 0, complete: false, nextStartIndex: null, scanned: false }
+        return { rowsFound: 0, complete: false, nextStartIndex: null, scanned: false, custodyUnread: true }
       }
       await stampLastRefreshed(wallet, config.slug, 0)
       await logRun({
