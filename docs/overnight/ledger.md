@@ -13,6 +13,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 7:24 PM PT — 📝 #264 narrowed to one Moment; proof recipe + Top Shot series map documented; two follow-ups scheduled
+- **Docs only.** known-issues #264 rewritten (now 🟠 partial): all 67 wrong-base Moments, the 9 unpriced phantoms, corrected season labels (set 90 = 2022-23, 124 = 2023-24, 171 = 2024-25, 218 = 2025-26 — earlier write-ups called 90 "2023-24" and 124 "2024-25"; applied migration headers keep the old labels), and the one Moment left (`39192471`, likely burned). apis-and-cadence.md: how to prove a parallel's real edition (holder → Top Shot page → mint event) + the series map.
+- **Scheduled (outside this thread):** "RPC: held Top Shot parallels — first drain runs with seed 1e (12-02)" (Wed 12-02 1:47 PM PT) and "RPC: #264 last Moment + phantom-price hold check (12-15)" (Tue 12-15 1:23 PM PT).
+- **Also:** `d84cc45` (7:18 PM PT) pushed a broken ledger (a failed `git stash pop` left the splice line number empty, so the heading was inserted before every line) and conflict markers in known-issues; reverted ~1 min later by `6082c92` (restored upstream's files). Docs only, no deploy. Lesson: the splice must abort when the line number is empty.
+- **Revert:** `git revert` this commit.
+
 ### 2026-11-30 · 7:17 PM PT — 📝 thread close-out: IPFS emitter traced to Vercel's runtime (#265, accepted) · 3 stranded All Day wallets re-walked · dated reads moved to focus.md · docs
 - **IPFS "another gateway answered first":** reproduced NEGATIVE in a Vercel Sandbox on Node v24.23.0 against the real gateways (240 bare races + 150 requests through a real Next 16.4.5 server; 0 unhandled / uncaught / stderr) → the printer is Vercel's function runtime. known-issues **#265** closed (accepted noise). Sandbox `rpc-ipfs-abort-repro` stopped (41 s CPU, non-persistent).
 - **Stranded wallets** `0xa0f6264c7cb917aa`, `0x97d0a92270d82a74`, `0x2aabd10b0d999a6f`: one signed-out /api/wallet-search each (All Day) → walks 7:14 PM PT, custody read ok, 0 in both sources — genuinely empty, the earlier "unknown" is now known.
