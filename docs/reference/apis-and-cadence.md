@@ -580,3 +580,24 @@ Vercel external-API metrics: `api.production.studio-platform.dapperlabs.com` fai
 **All Day plays that are not games.** 355 / 6,079 dated All Day editions have no home/away team — 280 "Player Melt" composites dated to the 2023 opener, Team Melts on Jan 1, Draft Picks on draft day, unfilled placeholders. Their date names no game and no season: the reader returns NULL and the lane skips them (`20261126021927`). Every real All Day game carries both teams (0 editions whose team is outside its own game). Top Shot's date clusters (opening nights, Rookie Debut) are real games.
 
 **Page side.** `lib/moment-detail/slab-stats-fetch.ts` reads the context under one 4 s budget (three states: failed read → no stats, nothing keyed → no stats, lines → blocks); on PGRST202 it falls back to `get_player_season_stats` (season only). `lib/slab-stats.ts` shapes chips: basketball PTS·REB·AST·FG·3PT and PPG·RPG·APG·FG%·3P% (game stats above the season average are marked); NFL chips are named by RPC because ESPN's labels repeat `YDS`; a traded season uses the total line; an all-zero line renders nothing.
+
+## Top Shot parallel mint counts ARE readable on chain — `SubeditionAdmin` via a storage borrow (2026-11-30, PT)
+
+⛔ **The header of `app/api/admin/backfill-topshot-subedition-circulation/route.ts` said this was impossible ("no public contract view"). It is not.** `getNumberMintedPerSubedition` is not a contract function (`TopShot.getNumberMintedPerSubedition(...)` fails: "`&TopShot` has no member"), but it IS an `access(all) fun` on the `SubeditionAdmin` resource stored in the TopShot account, and a script may borrow from another account's storage:
+
+```cadence
+import TopShot from 0x0b2a3299cc857e29
+access(all) fun main(q: [[UInt32]]): [UInt32] {          // q = [[setID, playID, subeditionID], …]
+  let acct = getAuthAccount<auth(BorrowValue) &Account>(0x0b2a3299cc857e29)
+  let admin = acct.storage.borrow<&TopShot.SubeditionAdmin>(from: TopShot.SubeditionAdminStoragePath())  // a FUNCTION, not a constant
+    ?? panic("no subedition admin")
+  let out: [UInt32] = []
+  for x in q { out.append(admin.getNumberMintedPerSubedition(setID: x[0], playID: x[1], subeditionID: x[2])) }
+  return out }
+```
+
+Verified 11-30 against controls: `124:4360::1` → 500, `124:4842::1` → 500, `90:3164::4` → 4000 (each equal to our catalogue). 400 triples per call answer in a few seconds; all 5,223 catalogued parallels in ~1 minute.
+
+⛔ **The counter is a FLOOR, not a census — 0 does NOT prove an edition is fake.** It is incremented only by the mint-with-subedition path (contract lines ~461–467). `Admin.setMomentsSubedition` (→ `SubeditionAdmin.setMomentsSubedition`) assigns a parallel to an ALREADY-MINTED Moment and touches only `momentsSubedition` — never `numberMintedPerSubedition`. Corrected the same evening it was first misread: the 11-30 census found 91 of 5,223 catalogued parallels at 0, but some carry live asks (e.g. `149:53xx::8`, 2023-24 Honors, ASK_ONLY prices), i.e. real Moments assigned after mint. To prove a parallel is fake you need the MOMENTS' own metadata (per-Moment setID/playID from the holder's collection + `getMomentsSubedition`), which is how the 44-Moment repair `20261201022856` was proven.
+
+**What it does settle:** **circulation floors** — where the counter is ABOVE our stored circulation, ours is stale: exactly 1 of 5,223 (`218:8066::16` stored 1, chain ≥ 99; raised with GREATEST, `20261201023324`). Equal or lower → keep ours. The parallel-circulation lane above is unscheduled since 2026-09-08 because its GraphQL feed died; **this read is the replacement source** if it is ever re-scheduled. ⚠ The function inserts 0 into the admin's map for an unseen key — harmless in a script (nothing persists), but never call it from a transaction.

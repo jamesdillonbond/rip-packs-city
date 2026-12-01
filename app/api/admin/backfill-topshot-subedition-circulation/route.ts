@@ -12,9 +12,16 @@
 // Top Shot editions cataloged by Stage B (979d06f). Stage B seeded each
 // parallel's circulation_count from the MAX OBSERVED SERIAL — a documented
 // FLOOR, because on-chain `getNumberMintedPerSubedition` lives on the
-// resource-bound SubeditionAdmin (no public contract view, verified against the
-// live TopShot source) and our subedition resolver only saw the traded/held
-// subset of mints.
+// resource-bound SubeditionAdmin and our subedition resolver only saw the
+// traded/held subset of mints.
+// ⛔ CORRECTED 2026-11-30: "no public contract view" did NOT mean unreadable — a
+// SCRIPT can borrow &TopShot.SubeditionAdmin from the TopShot account's storage
+// (getAuthAccount + TopShot.SubeditionAdminStoragePath()) and call
+// getNumberMintedPerSubedition. Recipe + census results:
+// docs/reference/apis-and-cadence.md, "Top Shot parallel mint counts". It is a
+// FLOOR (setMomentsSubedition assigns parallels after mint without incrementing it),
+// so it can raise a stale circulation under this route's GREATEST rule but never
+// lower one, and a 0 from it does not prove an edition is fake.
 //
 // The authoritative gross mint of each parallel is exposed by the Top Shot
 // GraphQL `searchMarketplaceEditions` feed: every parallel of a (set, play)
