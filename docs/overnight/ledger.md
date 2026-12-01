@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-12-01 · 6:21 AM PT — 📏 #264 scale check: 600 / 600 held June–August parallel rows carry the right base on chain
+- **Docs only (read-only measurement).** 600 held `topshot_moment_subeditions` rows resolved 2026-06..08 (from ~105k held), each read on chain at its holder: 0 wrong base, 0 wrong subedition — the 67 repaired 11-30 were the residue. Noted in #264.
+- **Also read:** the 9 phantom editions still NO_DATA; 8,296 rows queued since 11-30 4 PM PT await today's 12:30 PM PT drain (the resolver runs inside it); 0 runtime errors on wallet-search / collection-moments / the drain route in 12 h.
+- **Revert:** `git revert` this commit.
+
 ### 2026-12-01 · 2:37 AM PT — ✅ dated read: job-968 2:23 AM pg_cron freeze-fix VERIFIED PASS
 - Job 968 `rpc-topshot-moment-id-editions` first run under the one-statement rewrite (`20261130151849`) ran 10:23:00Z, **status succeeded, 136.5 s, "1 row"**. Startup-timeout cluster in the 10:22–10:30Z window: **0** (11-30 was 9, 11-29 was 25 — both the OLD multi-statement command freezing the launcher). The one-statement rewrite fixed the scheduler freeze.
 - Closes the focus.md 11-30 ~7:25 PM steer's 2:23 AM read (the other arm, job 851, confirmed still paused in the 1:15 AM pass). Remaining one-statement first-run verify from the 11-30 family: job 969 (466→969) if not already read.
