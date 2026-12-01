@@ -13,6 +13,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 5:46 PM PT — 🔧 Sentinel "Panini Ingest INCONCLUSIVE": the arm read cold, unvacuumed pages — vacuumed + index (out of band)
+- `sentinel_panini_health()` measured **13.7 s, 46k buffers, 20.6k disk reads, 11k pages dirtied** (setting hint bits) → the sentinel's statement timeout. `panini_sales` 16.5 % all-visible / 187k dead, `panini_editions` 10.1 % / 7.4k dead (last autovacuum 11-28 / 11-27; the default 20 % trigger had not fired).
+- Out of band: `VACUUM (ANALYZE)` both → 100 % all-visible; `CREATE INDEX CONCURRENTLY idx_panini_editions_last_seen_at` (valid). Arm **41.1k → 28.0k buffers** (−32 %; the three seq scans of panini_editions were 13.4k). Honest note: the 13.7 s → 0.3 s wall-time drop is mostly cache warmth — buffers are the measure.
+- Remaining 28k: newest-20k captures on panini_card_serials (15.4k, fresh pages = heap fetches, inherent) + two passes over 6,435 panini-ingest pipeline_runs/24 h (10.7k) — a function rewrite, not done.
+- PENDING Trevor's apply approval (apply_migration prompts timed out twice): the index's replay migration, retiring the two lapsed espn cadence bridges (designed lapse; arm reports no lane below cadence), and the `release_anon_action_rate` change. Files in the session scratchpad; nothing committed that would red migration-parity.
+- Revert: `DROP INDEX CONCURRENTLY public.idx_panini_editions_last_seen_at;` (vacuum needs none).
+
 ### 2026-11-30 · 5:08 PM PT — 📏 read-only — Candy 851 gate NOT met (337/401 lapped, 83 candidates; stays paused) · force resync ✅ · Panini day-2 read PASS
 - Scheduled task `trig_018k63k1brao16CdDUpqHZP8`. **(A)** census lap 337 / 401 since 11-29 2:20 AM PT (no early runs aged out), candidates **83** (5,200 at pause) — lap incomplete, so job 851 left paused; fallback `trig_01PaNqsK661ZQfyF7UzsKGfV` 12-01 5 PM PT. **(B)** 11-30 2:18 AM PT `candy-wmc-fmv-resync`: ok, `force+targeted`, null_filled 7,124, force_updated 0, 139 s — no second deadlock, slot unchanged. **(C)** Panini FULL-every-8h day 2: 11-29 writes 10,022 (baseline 7,092 / 6,681), oldest age 180.1 h (194.3), >8 d 0 (511), FULL only at 2/10/18; inbox `2026-11-29T0320Z` marked ✅, numbers in the handoff. Docs only (focus.md, INDEX.md, handoff). **No production change — no revert path.**
 
