@@ -1049,6 +1049,33 @@ export async function runAllDayDetailsBackfill(args: BackfillArgs): Promise<Back
           return { rowsFound: 0, complete: false, nextStartIndex: null, scanned: false }
         }
       }
+      // 2026-11-30: EMPTY ON CHAIN + A FAILED CUSTODY READ IS NOT AN EMPTY WALLET. For All Day the
+      // custody walk is the ONLY source that can see a locked moment (no on-chain locking contract),
+      // so when the chain shows nothing and that walk failed, "holds nothing" is unknown, not true.
+      // This branch used to stamp the wallet refreshed, log ok:true / no_more_moments and return
+      // scanned:true (the route then recorded a completed scan that found 0) -- 24 such runs in the
+      // 7 days to 11-30, three wallets still at 0 rows (`0xa0f6264c7cb917aa` 11-30 11:37 AM PT on
+      // "atlas http_403"), and the signed-out wallet-search dispatch had spent that wallet's
+      // one-per-24h budget on it. Same shape, same remedy as empty_scan_but_cached_holdings above:
+      // a FAILED scan -- ok:false, no refresh stamp, not a scan -- so the wallet stays stale and is
+      // re-walked.
+      if (config.studioCustodyHoldings && studio && !studio.ok) {
+        await logRun({
+          pipelineName: config.pipelineName,
+          collectionSlug: config.slug,
+          startedAt: startedAtIso, wallet,
+          rowsFound: 0, rowsWritten: 0, rowsSkipped: 0,
+          ok: false,
+          error: `empty_scan_custody_unread: ${(studio.error ?? "custody walk degraded").slice(0, 160)}`,
+          extra: {
+            on_chain_count: 0, terminated_reason: "empty_scan_custody_unread",
+            skip_cached: skipCached, force: !!force, elapsed_ms: Date.now() - startedMs,
+            mode: detailsMode,
+            ...studioExtra,
+          },
+        })
+        return { rowsFound: 0, complete: false, nextStartIndex: null, scanned: false }
+      }
       await stampLastRefreshed(wallet, config.slug, 0)
       await logRun({
         pipelineName: config.pipelineName,

@@ -1860,6 +1860,25 @@ describe("runAllDayDetailsBackfill — studio custody union", () => {
     expect(H.state.rpcCalls.some((c: any) => c.name === "atlas_allday_nfts_by_owner_begin")).toBe(false)
   })
 
+  // 2026-11-30: 24 runs in 7 days logged ok:true / no_more_moments with studio_ok:false and nothing
+  // written -- an All Day wallet whose moments are all LOCKED read as empty because the one source
+  // that can see them had failed. Empty-on-chain + failed custody is a FAILED scan.
+  it("a wallet EMPTY ON CHAIN whose custody read FAILED is a failed scan, never an empty wallet", async () => {
+    H.state.fclQuery = async () => []
+    H.state.atlas = { status: 403 }
+
+    const out = await runAllDayDetailsBackfill(baseArgs({ config: STUDIO_CFG }))
+
+    expect(out.rowsFound).toBe(0)
+    expect(out.scanned).toBe(false) // the route must not record a scan that found 0
+    expect(out.complete).toBe(false)
+    expect(lastLog().p_ok).toBe(false)
+    expect(lastLog().p_extra.terminated_reason).toBe("empty_scan_custody_unread")
+    expect(lastLog().p_extra.terminated_reason).not.toBe("no_more_moments")
+    // Not stamped refreshed, so the refresh lanes re-walk it.
+    expect(H.state.rpcCalls.some((c: any) => c.name === "refresh_seeded_wallet_stats")).toBe(false)
+  })
+
   it("a wallet genuinely empty in BOTH sources still logs the clean empty path", async () => {
     H.state.fclQuery = async () => []
     studioResponse([], 0)
