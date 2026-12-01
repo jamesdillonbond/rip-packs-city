@@ -2289,6 +2289,15 @@ const PINS = [
       "supabase/migrations/20260828231031_audit_20260828_r55_conflated_step_timeouts_beat_the_gateway.sql",
   },
   {
+    // 2026-11-30: queues never-checked HELD Top Shot Moments on a Standard key whose edition has
+    // parallels (17 % of such held rows were never checked; 35/100 of a chain sample were parallels).
+    // Pins: queues only that population, skips resolved/pending, the limit binds, re-run is free.
+    fn: "seed_topshot_held_base_subedition_targets",
+    test: "supabase/tests/seed_topshot_held_base_subedition_targets.sql",
+    migration:
+      "supabase/migrations/20261201004113_audit_20261130_seed_held_topshot_moments_for_parallel_check.sql",
+  },
+  {
     // Realigns rows already carrying a ::N suffix onto the RIGHT parallel (or
     // back to the base). Pins the `LIKE base || '::%'` confinement, which is the
     // only thing stopping a realign dragging a row across bases.

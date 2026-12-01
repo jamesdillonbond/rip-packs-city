@@ -110,6 +110,20 @@ describe("/api/admin/drain-conflated-subeditions", () => {
       .toBeGreaterThan(order.indexOf("remap_topshot_split_resolved_subeditions"))
   })
 
+  // 2026-11-30: step 1e queues never-checked HELD Moments on parallel-capable Standard keys,
+  // (it sits before the on-chain resolve trigger in the route; that trigger is a fetch, not asserted here).
+  it("seeds held Moments (1e) within the resolver budget and records the count", async () => {
+    process.env.RPC_ADMIN_TOKEN = "secret"
+    const res = await POST(adminReq("https://t/api/admin/drain-conflated-subeditions", { authorization: "Bearer secret" }))
+    const order = h.rpcCalls.map((c) => c.fn)
+    const at = order.indexOf("seed_topshot_held_base_subedition_targets")
+    expect(at, "step 1e must run").toBeGreaterThanOrEqual(0)
+    expect(h.rpcCalls[at].args.p_limit).toBeGreaterThan(0)
+    expect(h.rpcCalls[at].args.p_limit).toBeLessThanOrEqual(20000)
+    const body = await res.json()
+    expect(body).toHaveProperty("seeded_held")
+  })
+
   // ── `ok` must be REACHABLE ────────────────────────────────────────────────
   //
   // Several steps here are expected to be cancelled at their own 120s

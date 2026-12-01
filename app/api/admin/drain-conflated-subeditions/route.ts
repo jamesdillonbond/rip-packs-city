@@ -16,6 +16,8 @@
 //   1c. seed_topshot_recent_base_subedition_targets     — queue unresolved base nfts in the
 //       current parallel era (newest 2 series); catches brand-new parallel sets that neither
 //       seed above reaches (no sales collision yet + no ::N editions) — the set-263 gap
+//   1e. seed_topshot_held_base_subedition_targets        — queue never-checked HELD base nfts
+//       (any series) on editions with parallels (2026-11-30)
 //   1d. seed_topshot_collision_knot_targets              — queue the OCCUPANTS of collision
 //       knots that aren't yet on-chain-resolved, so step 2 resolves their subedition; the
 //       knot resolver (step 6) can then permute them on a later tick
@@ -451,6 +453,17 @@ async function handle(req: NextRequest): Promise<NextResponse> {
     await step("seed_knot_occupants", STEP_WORST_MS, async () => {
       const { data: seededKnots, error: skErr } = await sb.rpc("seed_topshot_collision_knot_targets", { p_limit: 200 });
       if (skErr) stepFailed("seed_knot_occupants", "seed_knot_error", skErr); else out.seeded_knot_occupants = seededKnots;
+    });
+
+    // 1e. Queue HELD Moments (any series) on a Standard key whose edition has parallels and that
+    // were never checked (2026-11-30). Seeds 1–1d never reach an older-series parallel sitting
+    // quietly in a wallet: 17 % of such held rows had never been checked, and 35/100 of a chain
+    // sample were parallels shown at the Standard edition's circulation and price. Index-only
+    // (~0.8 s per 5,000). 8,000/tick beside seed_recent's 15,000 stays near the resolver's
+    // 20,000/day, so the ~115k backlog drains in ~2 weeks.
+    await step("seed_held", STEP_WORST_MS, async () => {
+      const { data: seededHeld, error: shErr } = await sb.rpc("seed_topshot_held_base_subedition_targets", { p_limit: 8000 });
+      if (shErr) stepFailed("seed_held", "seed_held_error", shErr); else out.seeded_held = seededHeld;
     });
 
     // 2. Kick the on-chain subedition resolver for the pending queue. Its own 20s
