@@ -13,7 +13,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
-### 2026-12-01 · 6:21 AM PT — 📏 #264 scale check: 600 / 600 held June–August parallel rows carry the right base on chain
+### 2026-12-01 · 6:13 AM PT — 📏 #264 scale check: 600 / 600 held June–August parallel rows carry the right base on chain
 - **Docs only (read-only measurement).** 600 held `topshot_moment_subeditions` rows resolved 2026-06..08 (from ~105k held), each read on chain at its holder: 0 wrong base, 0 wrong subedition — the 67 repaired 11-30 were the residue. Noted in #264.
 - **Also read:** the 9 phantom editions still NO_DATA; 8,296 rows queued since 11-30 4 PM PT await today's 12:30 PM PT drain (the resolver runs inside it); 0 runtime errors on wallet-search / collection-moments / the drain route in 12 h.
 - **Revert:** `git revert` this commit.
