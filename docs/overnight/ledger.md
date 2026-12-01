@@ -13,6 +13,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 7:17 PM PT — 📝 thread close-out: IPFS emitter traced to Vercel's runtime (#265, accepted) · 3 stranded All Day wallets re-walked · dated reads moved to focus.md · docs
+- **IPFS "another gateway answered first":** reproduced NEGATIVE in a Vercel Sandbox on Node v24.23.0 against the real gateways (240 bare races + 150 requests through a real Next 16.4.5 server; 0 unhandled / uncaught / stderr) → the printer is Vercel's function runtime. known-issues **#265** closed (accepted noise). Sandbox `rpc-ipfs-abort-repro` stopped (41 s CPU, non-persistent).
+- **Stranded wallets** `0xa0f6264c7cb917aa`, `0x97d0a92270d82a74`, `0x2aabd10b0d999a6f`: one signed-out /api/wallet-search each (All Day) → walks 7:14 PM PT, custody read ok, 0 in both sources — genuinely empty, the earlier "unknown" is now known.
+- **Scheduled follow-ups out of this thread:** create_trigger cannot attach connectors here ("not available for this organization"), so the Panini deal-board read and the 2:23 AM job-968 read moved to a focus.md STEER (11-30 ~7:25 PM PT) for the night/day pass. Deleted: thread-bound `trig_01FvrWNoZD4tyESHMx4Tj8nw`, `trig_01VTQcWKvzmZsJzJsA3YJNZz` and the two connectorless replacements `trig_01KESUAmSrbq13vk9LpUzYZy`, `trig_01FanpjcR9wrsBp3KvTEd9Kp`.
+- Docs: known-issues #265/#266 (+ regenerated index, additions only), database.md "four lessons from one IO pass", testing-and-ci.md (Node 24 evidence + method), handoff 11-30 items 1–2 marked, sessions/2026-11.md.
+- Revert: docs only.
+
 ### 2026-11-30 · 7:17 PM PT — 🔧 last 2 wrong-base Top Shot parallels re-keyed from Top Shot's own Moment pages; `124:4360::16` unpriced (#264)
 - **DB (applied ~7:15 PM PT, `20261201031438`):** `50633316` → `218:7592::16` (Top Shot page: Cade Cunningham, Base Set Series 2025-26, #33/99) and `44802657` → `124:4360::1` (Cade Cunningham, Base Set Series 2023-24, #98/500); 2 queue rows, 1 sale, 1 moments row moved (audit src `repair_20261130c_*`). `124:4360::16` then held nothing and got a NO_DATA snapshot (was STALE $9); efc reads NO_DATA.
 - **Left:** `39192471` (on `26:690::3`, $1) — Top Shot says "Moment not found" (likely burned); unproven, untouched.
