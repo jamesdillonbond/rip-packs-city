@@ -24,6 +24,13 @@ NOTHING to stderr in any combination, and Next 16.4.5's patched-fetch cache path
 aborted. So the emitter is in the Vercel/Node 24 runtime and is unidentified. Benign (the client got its response).
 Next step if it matters: capture one occurrence with `process.on('unhandledRejection')` logging the promise's origin.
 
+⭐ **Evening 11-30 — reproduced NEGATIVE on Node 24, so the emitter is Vercel's runtime.** In a Vercel Sandbox (Node v24.23.0)
+against the four REAL gateways and the CIDs that triggered it: 240 bare races (current and old loser handling) and 150
+requests through a real Next 16.4.5 `next start` (48 filebase wins, 50 oversize redirects) — 0 unhandled rejections, 0
+uncaught, 0 stderr lines. Accepted as known-issues #265. ⚠ **The method is the lesson: when production prints something a
+local repro cannot, change ONE dimension at a time toward production (runtime version, framework, real upstreams) before
+changing code** — the two shipped "fixes" here each skipped that step.
+
 ⭐ **Same afternoon, narrowed and acted on.** 10 occurrences / 7 days, every one the NEAR-TIE (the loser had already
 answered); the majority case — losers still in flight, aborted — has never produced it. A real `next start` of this
 repo's Next 16.4.5 on Node 22 (stub gateways, 30+ combinations: tie/in-flight, both cancel orderings, stream and

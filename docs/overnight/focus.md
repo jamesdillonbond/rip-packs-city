@@ -4,6 +4,15 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-11-30 ~7:25 PM PT (Claude Code cloud, 11-30 autonomous sentinel/IO thread, archived after this; Trevor: "Make sure any scheduled tasks live outside this thread") — TWO dated reads now OWNED BY THE NIGHT/DAY PASS
+
+Scheduled tasks created from that thread could not carry connectors (create_trigger: "connectors parameter is not available for this organization"), so a standalone task would have fired with no Supabase/Vercel and stopped. Both reads live HERE instead; the thread-bound reminders were deleted.
+
+- **Panini deal board (after 7:05 PM PT 11-30), READ-ONLY:** migration `20261201030021` rewrote `panini_deal_board_all` (per-edition serial probe, `OFFSET 0` load-bearing). PASS = Vercel group "[panini-more-boards] panini_deal_board_all / panini_deal_board: canceling statement due to statement timeout" ~0 since 7:05 PM PT 11-30 (baseline 12 + 6 per 3 h), `public_board_snapshots` 'panini-boards' refreshed about hourly, and `EXPLAIN` of the board query (ledger 11-30 ~7:05 PM PT) shows a Nested Loop with a per-edition Index Only Scan, NOT a Hash Join over `idx_panini_serials_listed_edition_cover`. FAIL → record the plan before changing anything.
+- **2:23 AM PT pg_cron freeze (12-01), READ-ONLY:** job 968 `rpc-topshot-moment-id-editions` (cron_heavy, one-statement command, `20261130151849`) succeeded ~90–240 s; no gap > ~75 s in the distinct job start times 10:22–10:30 UTC; 0 `job startup timeout`. FAIL on privileges → revert per that migration's header. Background: database.md "a `SET …; SELECT …` pg_cron command CAN FREEZE THE WHOLE SCHEDULER".
+- **Closed in that thread, do not re-open:** `ipfs-media: another gateway answered first` → known-issues **#265** (accepted; not reproducible on Node 24 + Next 16.4.5 + the real gateways in a Vercel Sandbox — the emitter is Vercel's runtime). The three All Day wallets stranded by `empty_scan_custody_unread` (`0xa0f6264c7cb917aa`, `0x97d0a92270d82a74`, `0x2aabd10b0d999a6f`) were re-walked 7:14 PM PT: custody read ok, genuinely empty.
+- **Open, Trevor's call (not a night-pass item):** known-issues **#266** (an ISR entity page caches a degraded panel for 10 min). Observation only: `atlas_pack_market_tick` still abandons a pass by AGE (60 min) — the 12:06 PM nfl pass was dropped ~3 min from completing; revisit only if All Day's Atlas book goes > 2 h stale again while Studio is down (Studio pack GraphQL HTTP 530 since ~10:55 AM PT 11-30, Atlas carries every collection).
+
 ## STEER — added 2026-11-30 6:12 AM PT (Claude Code, laptop) — thp-leg-panini phase 2 due ~Tue 12-08 (attended only)
 
 - Phase 1 is live (`20261130140819`): trigger-maintained `raw_has_sale_price` / `raw_has_sale_time` on `panini_card_serials`. Nothing reads them yet, so both Panini trust metrics are unchanged.
