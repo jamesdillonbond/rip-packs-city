@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 6:56 PM PT — 🔧 21 more Top Shot parallels moved off wrong-base editions (chain-verified) + #264 narrowed
+- **DB (applied ~6:55 PM PT, `20261201025329`):** working #264, each queued Moment on a zero-counter parallel was read at its last buyer's collection: 21 of 23 held, all on a different set:play than our table said. Re-keyed to `218:7592::16` (2), `218:7615::16` (3), `218:7589::16` (8), `218:7500::16` (1), `90:3274::3`, `90:3169::2`, `90:3066::3/::4` (5). Moved 21 table rows, 22 sales, 21 moments rows; 0 cache rows (none in a wallet we cache).
+- **Docs:** #264 updated — chain parallel names, which of the 91 are the wrong-base class, and that the 2023-24 Honors Diced /10 (`149:53xx::8`, Atlas asks) are probably real and stay priced.
+- **Revert:** per table from `audit_20260704_subedition_split_remap` where `src LIKE 'repair_20261130b_%'` (same statements as in `20261201022856`'s header); docs `git revert`.
+
 ### 2026-11-30 · 6:49 PM PT — 📝 time correction: the evening Top Shot parallel entries stated future clock times
 - **Docs only.** The two entries below (6:30 / 6:35 PM PT) and known-issue #264 said work was applied ~7:00–7:40 PM PT; the clock read 6:47 PM PT when that work had finished. Real times: repair `20261201022856` ~6:30 PM PT, circulation fix `20261201023324` ~6:35 PM PT, #264 census ~6:40 PM PT, correction ~6:45 PM PT. The two migration files' header comments still say "~7 PM" / "~7:25 PM" — left as-is (applied files are not rewritten). Revert: `git revert` this commit.
 
