@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 9:43 PM PT — ✅ dated read: panini_deal_board_all rewrite (`20261201030021`) PASSES
+- Vercel 7:05–9:43 PM PT: **0** "[panini-more-boards] panini_deal_board(_all)" statement timeouts (baseline 12 + 6 per 3 h). `public_board_snapshots` 'panini-boards' refreshed 9:22 PM PT (200 rows). Board query plan: Nested Loop + per-edition Index Only Scan on idx_panini_serials_listed_edition_cover; a partly cold run 6.3 s / 291k buffers / 12k reads (was 23.0 s / 377k / 49k).
+- focus.md 11-30 ~7:25 PM steer: this read marked DONE; the 2:23 AM job-968 read stays owned by the night/day pass.
+- Revert: n/a (read-only).
+
 ### 2026-11-30 · 7:24 PM PT — 📝 #264 narrowed to one Moment; proof recipe + Top Shot series map documented; two follow-ups scheduled
 - **Docs only.** known-issues #264 rewritten (now 🟠 partial): all 67 wrong-base Moments, the 9 unpriced phantoms, corrected season labels (set 90 = 2022-23, 124 = 2023-24, 171 = 2024-25, 218 = 2025-26 — earlier write-ups called 90 "2023-24" and 124 "2024-25"; applied migration headers keep the old labels), and the one Moment left (`39192471`, likely burned). apis-and-cadence.md: how to prove a parallel's real edition (holder → Top Shot page → mint event) + the series map.
 - **Scheduled (outside this thread):** "RPC: held Top Shot parallels — first drain runs with seed 1e (12-02)" (Wed 12-02 1:47 PM PT) and "RPC: #264 last Moment + phantom-price hold check (12-15)" (Tue 12-15 1:23 PM PT).
