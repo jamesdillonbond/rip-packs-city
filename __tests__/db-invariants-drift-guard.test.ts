@@ -2283,10 +2283,12 @@ const PINS = [
     // drain samples an arbitrary slice of a ~99%-already-split 673k-row table and
     // reports success while making no progress) and the knot skip holding across
     // all three tables at once.
+    // 2026-12-01: the candidate scan now drives from rows resolved in the last 14 days (it timed out
+    // at 110 s walking all ~375k resolved parallels); the fixture pins the window.
     fn: "remap_topshot_split_resolved_subeditions",
     test: "supabase/tests/remap_topshot_split_resolved_subeditions.sql",
     migration:
-      "supabase/migrations/20260828231031_audit_20260828_r55_conflated_step_timeouts_beat_the_gateway.sql",
+      "supabase/migrations/20261201230134_audit_20261201_split_resolved_subeditions_drives_from_recent_resolutions.sql",
   },
   {
     // 2026-11-30: queues never-checked HELD Top Shot Moments on a Standard key whose edition has

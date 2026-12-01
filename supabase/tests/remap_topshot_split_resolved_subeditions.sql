@@ -31,8 +31,8 @@
 -- endorsed — a future change that adds one should update this assertion.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20260729030000_audit_20260729_split_resolved_subeditions_limit_binds_on_actionable.sql),
--- which was verified byte-identical to the LIVE prod definition on 2026-08-15;
+-- (supabase/migrations/20261201230134_audit_20261201_split_resolved_subeditions_drives_from_recent_resolutions.sql;
+-- earlier: 20260729030000, verified byte-identical to LIVE on 2026-08-15);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -48,7 +48,8 @@ CREATE TABLE editions (
 CREATE TABLE topshot_moment_subeditions (
   nft_id           text,
   subedition_id    integer,
-  base_external_id text
+  base_external_id text,
+  resolved_at      timestamptz
 );
 
 CREATE TABLE sales (
@@ -101,6 +102,12 @@ BEGIN
   JOIN editions be ON be.collection_id = v_ts AND be.external_id = sub.base_external_id
   JOIN editions se ON se.collection_id = v_ts AND se.external_id = sub.base_external_id || '::' || sub.subedition_id
   WHERE sub.subedition_id > 0 AND sub.base_external_id ~ '^[0-9]+:[0-9]+$'
+    -- 2026-12-01: bound the DRIVING side to rows resolved in the last 14 days. Unbounded, the
+    -- candidate scan probed three EXISTS per row over all ~375k resolved parallels and hit the
+    -- 110 s statement_timeout (drain 12-01 12:30 PM PT: split + realign truncated) — so the
+    -- backstop moved nothing. Measured 12-01: 14-day-old-and-older rows still base-keyed in
+    -- sales / moments = 0 of an 18,209-row sample, in wmc = 0; a 3-day window plans in 2.6 s.
+    AND sub.resolved_at >= now() - interval '14 days'
     -- Bind the LIMIT to rows with real work: still base-keyed somewhere.
     -- Without this the LIMIT samples an arbitrary slice of a 673k-row table that
     -- is ~99% already-split, and the drain is structurally blind to the backlog.
@@ -174,11 +181,14 @@ INSERT INTO editions (id, collection_id, external_id) VALUES
   -- falls out of the join anyway, so the guard looks tested when it is masked.
   ('00000000-0000-0000-0000-0000000000a0', '95f28a17-224a-4025-96ad-adf8a4c63bfd', '48:1652::0');
 
-INSERT INTO topshot_moment_subeditions (nft_id, subedition_id, base_external_id) VALUES
-  ('n-ok',      5, '48:1652'),
-  ('n-collide', 5, '48:1652'),
-  ('n-zero',    0, '48:1652'),        -- subedition_id 0 is not a parallel
-  ('n-badbase', 5, 'uuid-a:uuid-b');  -- base fails the int regex
+INSERT INTO topshot_moment_subeditions (nft_id, subedition_id, base_external_id, resolved_at) VALUES
+  ('n-ok',      5, '48:1652',       now() - interval '1 day'),
+  ('n-collide', 5, '48:1652',       now() - interval '1 day'),
+  ('n-zero',    0, '48:1652',       now() - interval '1 day'),   -- subedition_id 0 is not a parallel
+  ('n-badbase', 5, 'uuid-a:uuid-b', now() - interval '1 day'),   -- base fails the int regex
+  -- 2026-12-01: resolved 20 days ago and still base-keyed — OUTSIDE the 14-day driving window, so the
+  -- daily split leaves it (the window is what keeps the scan under its 110 s statement_timeout).
+  ('n-old',     5, '48:1652',       now() - interval '20 days');
 
 INSERT INTO sales (id, collection_id, nft_id, edition_id) VALUES
   (1, '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'n-ok',      '00000000-0000-0000-0000-0000000000b1'),
@@ -186,7 +196,8 @@ INSERT INTO sales (id, collection_id, nft_id, edition_id) VALUES
   (3, '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'n-zero',    '00000000-0000-0000-0000-0000000000b1'),
   (4, '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'n-badbase', '00000000-0000-0000-0000-0000000000f1'),
   -- Already on the parallel → nothing to do (and proves re-runs are no-ops).
-  (5, '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'n-ok',      '00000000-0000-0000-0000-0000000000a5');
+  (5, '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'n-ok',      '00000000-0000-0000-0000-0000000000a5'),
+  (6, '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'n-old',     '00000000-0000-0000-0000-0000000000b1');
 
 INSERT INTO wallet_moments_cache (wallet_address, collection_id, moment_id, edition_key) VALUES
   ('0xaaa', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'n-ok',      '48:1652'),
@@ -227,6 +238,7 @@ SELECT _assert_eq((SELECT edition_id::text FROM moments WHERE nft_id='n-ok'), '0
 -- Scope guards.
 SELECT _assert_eq((SELECT edition_id::text FROM sales WHERE id=3), '00000000-0000-0000-0000-0000000000b1', 'subedition_id 0 is not a parallel → untouched');
 SELECT _assert_eq((SELECT edition_id::text FROM sales WHERE id=4), '00000000-0000-0000-0000-0000000000f1', 'non-int base fails the regex → untouched even though both editions exist');
+SELECT _assert_eq((SELECT edition_id::text FROM sales WHERE id=6), '00000000-0000-0000-0000-0000000000b1', 'a parallel resolved 20 days ago is outside the 14-day window → left on the base');
 SELECT _assert_eq((SELECT edition_id::text FROM sales WHERE id=5), '00000000-0000-0000-0000-0000000000a5', 'a sale already on the parallel is a no-op (re-runs do not double-hop)');
 SELECT _assert_eq((SELECT edition_key FROM wallet_moments_cache WHERE wallet_address='0xccc'), '48:1652', 'other-collection wmc row untouched');
 SELECT _assert_eq((SELECT edition_key FROM wallet_moments_cache WHERE wallet_address='0xddd'), '48:9999', 'a wmc row not sitting on the base is NOT swept up — only base-keyed rows move');
