@@ -13,6 +13,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-11-30 · 11:24 PM PT — 🐛 Fast Break sync after midnight ET: "Today" dated by the clock → reader fixed + 2 rows repaired
+- **Cause:** the 9:44 PM PT scheduled sync (12:44 AM ET Dec 1) — Top Shot still calls the Nov 30 slate "Today" for hours after midnight ET; the reader dated it by the ET clock. Classic Dec 1's objective was overwritten with Nov 30's "125 Points", the look-ahead skipped Dec 1, and the Historic result (Run 4 `-d1`) was filed as Dec 1 (start + day index is 0-based in Run 3, 1-based in Run 4).
+- **Code:** `lib/fast-break/topshot-sync.ts` — `resolveToday`: "Today" is the night before the clock date when another chip carries the clock date, or in the ET morning when "Today" is past UPCOMING/OPEN; Historic results take their chip's date. 4 tests (3 fail on the old reader). Pro was NOT synced this run, so nothing there to repair.
+- **DB (execute_sql, guarded on the bad values):** `fast_break_nights` Classic run `fe6a846b…` 2026-12-01 → "Combine for 35 Assists + 6 Steals" / {ast:35, stl:6}; `fast_break_historic_results` `run-fb-historic-2026-11-30-v2-d1` game_date 12-01 → 11-30.
+- Revert: code — `git revert` the "fast-break reader: date Today" commit; DB — set the two rows back (not wanted: both were wrong).
+
 ### 2026-11-30 · 11:13 PM PT — 🔧 Sentinel 11:04 PM PT: Trust Health board_slow (stale value) refreshed · moment-game-lines cadence bridge
 - **Trust Health `public_board_slow_count=2`:** the precompute row was written 6:48 PM PT (the 6-hourly thp leg, during an IO-heavy spell); the board sweep at 10:28 PM PT read 48/48 boards, 0 slow / 0 empty. Ran the leg's own function `rpc_thp_leg_board_liveness()` at 11:12 PM PT → slow 0 / empty 0. No code change.
 - **Cadence Collapse `moment-game-lines` 2/day vs 127:** not a failure — jobs 930/931 144/144 succeeded, `moment_gamelog_targets()` = 0; the drain logs only when it drained, and the launch backfill drained 11-26 (127 runs / 17,401 lines). Migration `20261201071246_audit_20261130_cadence_bridge_moment_game_lines` adds a dated bridge (review_by 12-14, when the baseline window is post-drain). check_pipeline_cadence_collapse now: 0 degraded, 4 suppressed.
