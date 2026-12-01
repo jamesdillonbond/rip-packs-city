@@ -13,6 +13,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-12-01 · 2:58 PM PT — ▶️ job 851 `rpc-candy-orphan-one-of-one-editions` RESUMED (Candy census lap gate met)
+- **Gate (focus.md 11-29 steer), read 2:5x PM PT:** 393 / 401 `candy_collections` have a `completed:true` census entry since 11-29 2:20 AM PT. The other 8 have **never** been walked by the census (`last_census_at` NULL, 0 entries in the retained window; MLB registry sets `base26`/`asg26`/gold/prototypes/test + Collection Quests + 2024 Team Ball), so "every address" cannot be met by them and is not what the gate protects. Candidates **2** (5,200 at pause, 83 on 11-30): both unsold 0-sale DC comic 1/1s from census-walked collections, none from the 8. Pre-incident baseline was ~0/run.
+- **Action:** `select cron.alter_job(851, active := true)` (execute_sql; the pause was not a migration either). Schedule unchanged `22 * * * *`, as `postgres`.
+- **Falsifier:** the 3:22 PM PT run should delete ≤ a handful; hundreds = re-pause and find why those editions look unheld. The 5 PM PT fallback task `trig_01PaNqsK661ZQfyF7UzsKGfV` will find it already active (idempotent).
+- **Also swept, no action:** Vercel 8 h = 6 singleton groups (all known); `gha-schedule-watchdog` red 1:08–2:38 PM PT = GitHub skipped scheduled ticks 3:26 AM → 1:53 PM PT (known class), self-cleared; its 2nd breach lane `topshot-sales-history-backfill` is queue_empty every run. #264's 12:30 PM PT drain ran: 8,000 held seeded, 20,000 resolved, ~1,800 wmc + 214 sales re-keyed.
+- **Revert:** `select cron.alter_job(851, active := false);`
+
 ### 2026-12-01 · 6:13 AM PT — 📏 #264 scale check: 600 / 600 held June–August parallel rows carry the right base on chain
 - **Docs only (read-only measurement).** 600 held `topshot_moment_subeditions` rows resolved 2026-06..08 (from ~105k held), each read on chain at its holder: 0 wrong base, 0 wrong subedition — the 67 repaired 11-30 were the residue. Noted in #264.
 - **Also read:** the 9 phantom editions still NO_DATA; 8,296 rows queued since 11-30 4 PM PT await today's 12:30 PM PT drain (the resolver runs inside it); 0 runtime errors on wallet-search / collection-moments / the drain route in 12 h.
