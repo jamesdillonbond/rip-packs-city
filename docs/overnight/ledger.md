@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-12-02 · 12:38 AM PT — 🔒 deps: ws 8.21.0 → 8.23.0 (viem override) and 7.5.13 → 7.5.14 (Dependabot high ×2, pong-flood DoS)
+- **Code:** `package.json` override `viem → ws 8.23.0` (viem pins ws exactly) and a lockfile-only update of the nested `@walletconnect/jsonrpc-ws-connection` ws to 7.5.14; lockfile written with npm 11 so the `libc` metadata stays (npm 10 strips it). `npm ci` + `npm run preflight` green (tsc, ci:guards, lint:ratchet, 255 tree-walking guards).
+- **Not done:** cross-spawn 7.0.6 → 7.1.x (Dependabot critical, Windows-only batch-file injection, dev-only dependency). Every fixed release is under the repo's 7-day `min-release-age` (7.1.0 published 11-28 10:48 AM PT); it becomes installable 12-05 ~10:48 AM PT, and Dependabot's cooldown will offer it.
+- **Revert:** `git revert` this commit.
+
 ### 2026-12-02 · 12:45 AM PT — 🧪 Fast Break test stops pinning the year (would have reddened CI every 1 Jan)
 - **What:** `__tests__/component-RewardsConsoleAndFastBreak.test.tsx` "an empty lineup with NO status … makes no schedule claim" asserted `/No lineup for 2026-/`, but the date it renders is the CLIENT's today (`selected`), not the fixture's `game_date`. The daily Clock sweep (9:55 PM PT 12-01 run) flagged it: fails at +30 d (2027-01-01), passes at every hour offset. Now pins the date SHAPE `\d{4}-\d{2}-\d{2}`; verified green at offsets 0, +30 d, +400 d.
 - **Also read (12:30 AM PT):** job 966 `rpc-weekly-tame-cover-reindex` first run 11:55 PM PT 12-01 succeeded in 7.5 s → `idx_tame_open_listing_seen_cover` **88.9 %** leaf density, 247 → **78 MB**, 0 `_ccnew` / invalid indexes (focus 11-29 steer: PASS). Job 851 since its resume: 0 candidates / 0 deleted on every run.
