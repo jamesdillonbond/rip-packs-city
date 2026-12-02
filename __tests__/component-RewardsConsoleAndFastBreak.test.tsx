@@ -419,7 +419,9 @@ describe("FastBreakClient", () => {
 
   it("an empty lineup with NO status (an old cached response) makes no schedule claim", async () => {
     mount(() => json(200, RESP({ lineup: [], meta: { no_active_run: false, run_name: "Fast Break 12", game_date: "2026-10-22" } })))
-    await waitFor(() => expect(document.body.textContent).toMatch(/No lineup for 2026-/))
+    // ⚠ 2026-12-02: `selected` is the CLIENT's today, so a year literal here reds every 1 Jan
+    // (clock sweep +30 d caught it). Pin the date SHAPE, not the year.
+    await waitFor(() => expect(document.body.textContent).toMatch(/No lineup for \d{4}-\d{2}-\d{2}/))
     expect(document.body.textContent).not.toMatch(/No NBA games on/)
   })
 
