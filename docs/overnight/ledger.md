@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-02 · 1:36 AM PT — 📏 Top Shot ≥ $1 naive-vs-published gap localized (freshness, not model) + hub recovery confirmed
+- **Read:** HIGH+MEDIUM ≥ $1 Top Shot, 14 d (n 8,818): naive last-3's edge sits where the edition's newest prior sale is newer than the snapshot scored (41 % of rows; $1–5 61.4 vs 68.9); otherwise near-parity (WAPE within 0.9 pt). Top Shot keeps ~1.26 snapshot rows per edition-day, so part may be a backtest artifact. Noted in nba-top-shot.md for the 12-07 gate read; no lever pulled.
+- **Confirmed:** the hubs cached "unavailable" by the 1:20 AM PT Supabase blip (`/players/aaron-donald`, `/players/vernon-davis`, `/teams/nba/clippers`) served the failure once more after expiry and rebuilt correctly by 1:34 AM PT (~15 min exposure).
+- **Revert:** docs only — `git revert` "docs: Top Shot paired-read gap localized …".
+
 ### 2026-12-02 · 1:27 AM PT — 🔎 surface sweep (Playwright, 41 URLs × desktop + 390 px) clean; Supabase API blip 1:20 AM PT cached "unavailable" hubs → #266 evidence
 - **Sweep:** home, every collection hub (incl. Pinnacle / MFL / BALLERZ), a random edition + player per collection, 12 insights boards, /sniper /pricing /teams /market — 78 loads, **0 console errors, 0 failed subrequests, 0 horizontal overflow at 390 px**, no NaN/undefined text. `/players` and `/trades` redirect signed-out visitors to /login (by design). Sitemap: 9 segments all 200, ~130K URLs, 4,040 Pinnacle (a curl pass from this sandbox is challenged by the `Entity page sweep` firewall rule, #235 — not a site defect).
 - **Incident (not ours, no action):** 1:20:21 AM PT Supabase's API layer returned 27 HTTP 503s in one second and held other calls to the 45 s cap; Postgres idle, no DDL, no restart; the only such minute in 24 h. Entity pages that regenerated then cached their failure for 10 min, including whole player/franchise HUB pages ("PLAYER HUB UNAVAILABLE" on `/players/aaron-donald` etc.).
