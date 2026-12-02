@@ -11,24 +11,26 @@ should point here for these facts rather than duplicating them, because they dri
 > drift vs CLAUDE.md to `docs/overnight/ledger.md` (Queued). A dropped/renamed table that
 > CLAUDE.md still names = HIGH-priority footgun.
 
-✅ **FULL REGENERATION 2026-11-24 (PT, ~7:55 PM — commit time; first written as ~10:05 PM, a future time; Claude Code cloud, Supabase MCP `execute_sql`) — every query in "Regeneration SQL" below re-run against live, plus five tables CLAUDE.md now leans on (`sales_market`, `edition_fmv_current`, `candy_listings`, `panini_sales`, `panini_card_serials`). ZERO drift in any fact this file asserts; only the growth counts moved.** Previous full regeneration 2026-10-09 (column kept below).
+✅ **FULL REGENERATION 2026-12-02 (PT, ~3:40 PM; Cowork cloud via the weekly `rpc-data-quality-sweep`, Supabase MCP `execute_sql`) — every query in "Regeneration SQL" below re-run against live. ONE drift, corrected here: `public.collections` is now 9 rows (was 7) — `ballerz` + `mfl` were added 2026-11-28 (both `is_active=false`, the MFL/Ballerz go-live), so the old "all seven rows are active" claim is retired. Every other asserted fact is unchanged (enums, FMV homes, RLS invariants 0/0, named tables, `editions` 38 cols, partitions); the rest of the moves are growth counts.**
+
+*Previous:* **FULL REGENERATION 2026-11-24 (PT, ~7:55 PM — commit time; first written as ~10:05 PM, a future time; Claude Code cloud, Supabase MCP `execute_sql`) — every query in "Regeneration SQL" below re-run against live, plus five tables CLAUDE.md now leans on (`sales_market`, `edition_fmv_current`, `candy_listings`, `panini_sales`, `panini_card_serials`). ZERO drift in any fact this file asserts; only the growth counts moved.** Previous full regeneration 2026-10-09 (column kept below).
 
 *Previous:* **FULL REGENERATION 2026-10-09 (PT, ~11:15 PM; Claude Code, Supabase MCP `execute_sql`) — every query in "Regeneration SQL" below re-run against live. ZERO drift in any fact this file asserts; only the growth counts moved.**
 
-| fact | 09-08 | 10-09 | **11-24** | note |
-|---|---|---|---|---|
-| `public` base tables | 423 | 602 | **838** | informational |
-| `public` views | 137 | 158 | **190** | |
-| `public` materialized views | — | 36 | **57** | |
-| `public` functions | 731 | 963 | **1,291** | |
-| active `cron.job` rows | 133 | 221 | **324** | |
-| `editions` columns | 36 | 36 | **38** | +`autographed_at`, +`rarity_label` (11-12) |
-| `sales` partitions | 2020–2027 | 2020–2027 | **2020–2027** | unchanged; `fmv_snapshots` = 2025, 2026, 2027 |
-| `public.collections` | 7 (6 active) | 7 (6 active) | **7 (7 active)** | all 7 active since 2026-10-19 (Panini) |
-| tables with `rowsecurity = false` | 0 | 0 | **0** | invariant HOLDS |
-| `check_public_security_invariants()` | 0 rows | 0 rows | **0 rows** | clean |
-| `check_anon_write_surface()` | 0 rows | 0 rows | **0 rows** | clean |
-| `check_secdef_anon_exec_drift()` | — | array length 0 | **array length 0** | clean |
+| fact | 09-08 | 10-09 | 11-24 | **12-02** | note |
+|---|---|---|---|---|---|
+| `public` base tables | 423 | 602 | 838 | **899** | informational |
+| `public` views | 137 | 158 | 190 | **190** | |
+| `public` materialized views | — | 36 | 57 | **58** | |
+| `public` functions | 731 | 963 | 1,291 | **1,411** | |
+| active `cron.job` rows | 133 | 221 | 324 | **357** | |
+| `editions` columns | 36 | 36 | 38 | **38** | +`autographed_at`, +`rarity_label` (11-12) |
+| `sales` partitions | 2020–2027 | 2020–2027 | 2020–2027 | **2020–2027** | unchanged; `fmv_snapshots` = 2025, 2026, 2027 |
+| `public.collections` | 7 (6 active) | 7 (6 active) | 7 (7 active) | **9 (7 active)** | 🚨 +`ballerz` +`mfl` 2026-11-28, both `is_active=false` |
+| tables with `rowsecurity = false` | 0 | 0 | 0 | **0** | invariant HOLDS |
+| `check_public_security_invariants()` | 0 rows | 0 rows | 0 rows | **0 rows** | clean |
+| `check_anon_write_surface()` | 0 rows | 0 rows | 0 rows | **0 rows** | clean |
+| `check_secdef_anon_exec_drift()` | — | array length 0 | array length 0 | **array length 0** | clean |
 
 Enums byte-identical to the table below. FMV homes unchanged: `pinnacle_fmv_snapshots` absent, its `_backup_20260608` present, `pinnacle_catalog` carries the same 9 `fmv_*` columns. Every table named in the existence sweep exists with the same kind; `analytics_sales`, `sales_market` and `fmv_current` are VIEWS, `edition_fmv_current` is a base table, and `sales` / `fmv_snapshots` are partitioned parents. ⚠ The 09-08 note below said the column inventories were 08-22 vintage. This file carries no per-table column inventory beyond the ones the SQL re-reads, so this run covers everything it generates; the dated sections further down (Pinnacle grain, trophy case, …) are prose, not generated.
 
@@ -36,7 +38,7 @@ Enums byte-identical to the table below. FMV homes unchanged: `pinnacle_fmv_snap
 
 🚨 **`public.collections` is no longer 5 active / 2 inactive — it is 6 / 1.** `candy_mlb` (`solana`,
 `209ade70-32c5-4470-bc7c-4793d660f713`) flipped to **`is_active = true`** when Candy MLB went live
-(register **#63**, 2026-09-06), leaving **`panini_blockchain` (`ethereum`) as the ONLY `is_active=false` row** — until **2026-10-19**, when it was flipped `true` (`20261019181627`, #64); all seven rows are active now.
+(register **#63**, 2026-09-06), leaving **`panini_blockchain` (`ethereum`) as the ONLY `is_active=false` row** — until **2026-10-19**, when it was flipped `true` (`20261019181627`, #64); all 7 of those rows are active. ⚠ **2026-12-02: the `collections` registry grew to 9 rows** — `ballerz` (`8ea6e910-7755-4130-8372-59693ee9b187`) and `mfl` (`46701f87-dc58-4edd-b38a-7b44d7acf6d4`) were added 2026-11-28 (both `is_active=false`), so it is now **9 rows (7 active)**; the collections table below is updated.
 CLAUDE.md still read *"both are the `is_active=false` rows"* and was corrected in the same commit as this
 stamp. ⭐ **This is exactly the drift this file is for** — the prose had been true for months and quietly
 stopped being true, and only a live read could tell.
@@ -204,9 +206,9 @@ conflation is exactly what this file's header warns about.
 honesty rule, exactly as this file's header prescribes) — **so this table is now the only in-repo copy
 a session will read, and a stale stamp here is a silent failure rather than a redundant one.**
 Re-verified against live `public.collections` 2026-08-24: **all 7 ids, chains and `is_active` flags
-identical to the table below — zero drift.** ⚠ **Re-read 2026-11-03 (Cowork, live `SELECT … FROM public.collections`): ids, slugs and chains identical; `panini_blockchain.is_active` is `true` (flipped 2026-10-19, `20261019181627`, #64) — the row below is corrected; all 7 rows are active.**
+identical to the table below — zero drift.** ⚠ **Re-read 2026-11-03 (Cowork, live `SELECT … FROM public.collections`): ids, slugs and chains identical; `panini_blockchain.is_active` is `true` (flipped 2026-10-19, `20261019181627`, #64) — the row below is corrected; all 7 rows are active.** ⚠ **Re-read 2026-12-02 (Cowork, live `SELECT … FROM public.collections`): 2 rows ADDED — `ballerz` + `mfl` (2026-11-28 go-live, both `is_active=false`); the registry is now 9 rows (7 active). The other 7 ids/slugs/chains/flags are byte-identical to the table below.**
 
-7 rows. The 5 published Flow collections' UUIDs:
+9 rows (7 active). The 5 published Flow collections' UUIDs (plus `ballerz` + `mfl`, the 2026-11-28 Flow go-lives, both `is_active=false`):
 
 | slug | id | chain | is_active |
 |---|---|---|---|
@@ -217,6 +219,8 @@ identical to the table below — zero drift.** ⚠ **Re-read 2026-11-03 (Cowork,
 | `ufc_strike` | `9b4824a8-736d-4a96-b450-8dcc0c46b023` | flow | true |
 | `candy_mlb` | `209ade70-32c5-4470-bc7c-4793d660f713` | **solana** | **true** (live re-read 2026-10-09; flipped 2026-09-06, #63) |
 | `panini_blockchain` | `d1a0a7f5-609a-49f4-a1a7-4eaac55b020b` | **ethereum** | **true** (live re-read 2026-11-03; flipped 2026-10-19, #64) |
+| `ballerz` | `8ea6e910-7755-4130-8372-59693ee9b187` | flow | **false** (added 2026-11-28 go-live; not yet published-active) |
+| `mfl` | `46701f87-dc58-4edd-b38a-7b44d7acf6d4` | flow | **false** (added 2026-11-28; not yet published-active) |
 
 - The `collections` table now carries non-Flow rows (`candy_mlb`, `panini_blockchain`).
   CLAUDE.md's "All 5 published collections currently `chain='flow'`" is still true for the
