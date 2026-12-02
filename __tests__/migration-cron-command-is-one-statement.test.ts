@@ -43,6 +43,20 @@ export function isSetPrefixedMultiStatement(cmd: string): boolean {
 
 const newFiles = () => migrationFiles().filter((f) => /^\d{14}_/.test(f.name) && f.name.slice(0, 14) > CUTOFF)
 
+/**
+ * Applied migrations that scheduled the banned shape and were UNSCHEDULED by a later migration before the job ever ran.
+ * The applied file must stay committed verbatim (migration parity), so it is exempt only while the named superseding
+ * migration exists and unschedules the same job name — asserted below, so the exemption cannot outlive its reason.
+ */
+export const SUPERSEDED: Record<string, { by: string; job: string }> = {
+  // 2026-12-02 ~12:26 AM PT: job 972 scheduled with `SET statement_timeout = '600s'; INSERT …`; replaced ~12:27 AM PT
+  // (first run was 4:51 AM PT) by a cron_heavy one-statement job. This guard caught it before the push.
+  "20261202082545_audit_20261202_weekly_quiet_hour_topshot_realign.sql": {
+    by: "20261202082709_audit_20261202_weekly_realign_runs_as_cron_heavy_single_statement.sql",
+    job: "rpc-weekly-topshot-realign",
+  },
+}
+
 describe("a pg_cron command scheduled by a migration is ONE statement (no SET-prefix, no `a; b`)", () => {
   it("PLANTED DEFECT: finds the 20261128162818 shape, in each command-literal form", () => {
     const planted = [
@@ -79,8 +93,22 @@ describe("a pg_cron command scheduled by a migration is ONE statement (no SET-pr
     expect(scheduled.length).toBeGreaterThanOrEqual(2)
   })
 
+  it("SUPERSEDED exemptions are real: each superseding migration exists and unschedules the same job", () => {
+    const all = migrationFiles()
+    for (const [file, { by, job }] of Object.entries(SUPERSEDED)) {
+      const orig = all.find((f) => f.name === file)
+      const sup = all.find((f) => f.name === by)
+      expect(orig, file).toBeDefined()
+      expect(sup, by).toBeDefined()
+      expect(cronCommands(orig!.src).some(isSetPrefixedMultiStatement), `${file} still holds the banned shape`).toBe(true)
+      const code = stripSqlComments(sup!.src) as string
+      expect(code.includes(`cron.unschedule('${job}')`), `${by} unschedules ${job}`).toBe(true)
+      expect(cronCommands(sup!.src).some(isSetPrefixedMultiStatement)).toBe(false)
+    }
+  })
+
   it("BAN: no migration newer than the cutoff schedules a multi-statement pg_cron command", () => {
-    const offenders = newFiles().flatMap((f) =>
+    const offenders = newFiles().filter((f) => !(f.name in SUPERSEDED)).flatMap((f) =>
       cronCommands(f.src).filter(isSetPrefixedMultiStatement).map((c) => `${f.name}: ${c.slice(0, 80)}`),
     )
     expect(
