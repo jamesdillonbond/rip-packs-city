@@ -13,6 +13,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 
+### 2026-12-02 · 1:15 AM PT — ✉️ every RPC email button is now Outlook-safe (`emailButton()`)
+- **Code:** new `emailButton()` in `lib/emails/brand.ts` (colour on a `bgcolor` table cell + `mso-padding-alt` for Outlook, padding on the `<a>` for everyone else, label in a coloured `<span>`). It replaces 11 hand-styled `<a>` CTAs: welcome, signup reminder, account welcome, Day-1, feedback shipped, reward claim, trade room, Trade Block, alert-channel confirm, both subscribe confirms. Three moved out of a `<p>` into a `<div>` (a table inside a `<p>` is invalid). Guard `__tests__/email-buttons-are-outlook-safe.test.ts` walks app/ + lib/ for any email source that pads an `<a>`. Full suite 2,429 files green; tsc, ci:guards and lint:ratchet green.
+- **Why:** the 12:15 AM entry below fixed the Supabase sign-in templates; RPC's own emails had the same defect.
+- **Revert:** `git revert` the `emails: Outlook-safe buttons` commit.
+
 ### 2026-12-02 · 1:00 AM PT — 📏 weekly R125 paired FMV read codified (`scripts/fmv-paired-read.sql`) + run for All Day / Top Shot / Golazos / Candy
 - **What:** the All Day weekly paired read had lapsed (11-05 → 11-22 → none since). New read-only script scores published FMV and naive last-3 on the SAME sales, last two 7-day windows side by side, split by price band (< $1 / ≥ $1), with dollar-weighted error. Panini keeps its own script.
 - **All Day:** ALL −3.2 pts vs naive this week (HIGH −8.1, ratio 1.33), +4.3 last week — entirely in < $1 sales (median sale $0.08–0.15, drifting $0.12 → $0.08; one tick = 50 %). ≥ $1: level on count, WAPE 44 vs 58 (published better). R125 does not reopen.

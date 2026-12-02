@@ -38,4 +38,4 @@ Verified saved on both by reloading the dashboard (Magic link 3,756 → 4,023 ch
 </td>
 ```
 
-Only Outlook reads `mso-padding-alt`, so it gets a full-size, square-cornered button. Every other client still uses the `<a>` padding, so its tap target is the whole button. **No `<!--[if mso]>` / VML on purpose:** Supabase renders these through Go templates, which may strip HTML comments. If a template is reset, re-add these lines along with the reply footer above.
+Only Outlook reads `mso-padding-alt`, so it gets a full-size, square-cornered button. Every other client still uses the `<a>` padding, so its tap target is the whole button. **No `<!--[if mso]>` / VML on purpose:** Supabase renders these through Go templates, which may strip HTML comments. If a template is reset, re-add these lines along with the reply footer above. The emails RPC sends itself (welcome, signup reminder, Day-1, reward claim, feedback shipped, subscription/alert confirmations, trade room / Trade Block) build the same button through `emailButton()` in `lib/emails/brand.ts` (rule: docs/reference/brand-auth-proxy.md).
