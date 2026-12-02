@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-02 · 6:42 AM PT — ✅ verified: GHA watchdog repo-wide heartbeat (`20261202083832`), liveness 36 h, Fast Break year fix, Dependabot
+- **Watchdog falsifier PASS:** first scheduled `gha-schedule-heartbeat` from a newly-tagged workflow 2:41 AM PT (Pinnacle Owner Discovery); verdict `stalled` → `delivering` on the 3:08 AM tick and every tick since (5 scheduled heartbeats from 5 workflows by 5:17 AM).
+- **Scheduler liveness PASS** (dispatched 5:55 AM): green under `SUB_DAILY_MAX_SILENT_HOURS = 36`; still prints the shortfall (dead-lane-backstop 1/96, wallet-backfill-backstop 1/4).
+- **Clock sweep PASS** (dispatched 5:55 AM, `clean: true`): the Fast Break test is no longer flagged; only the two known child-process artifacts remain listed (not failures).
+- **Dependabot:** all 3 alerts (ws ×2, cross-spawn) closed 1:11 AM PT; 0 open. CI green on `fc58541e5` and the current tip.
+- **Revert:** n/a (read-only verification).
+
 ### 2026-12-02 · 1:36 AM PT — 📏 Top Shot ≥ $1 naive-vs-published gap localized (freshness, not model) + hub recovery confirmed
 - **Read:** HIGH+MEDIUM ≥ $1 Top Shot, 14 d (n 8,818): naive last-3's edge sits where the edition's newest prior sale is newer than the snapshot scored (41 % of rows; $1–5 61.4 vs 68.9); otherwise near-parity (WAPE within 0.9 pt). Top Shot keeps ~1.26 snapshot rows per edition-day, so part may be a backtest artifact. Noted in nba-top-shot.md for the 12-07 gate read; no lever pulled.
 - **Confirmed:** the hubs cached "unavailable" by the 1:20 AM PT Supabase blip (`/players/aaron-donald`, `/players/vernon-davis`, `/teams/nba/clippers`) served the failure once more after expiry and rebuilt correctly by 1:34 AM PT (~15 min exposure).
