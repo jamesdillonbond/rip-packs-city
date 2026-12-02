@@ -111,6 +111,9 @@
     "viem": {
       "ws": "8.23.0"
     },
-    "deepmerge": "$deepmerge"
+    "deepmerge": "$deepmerge",
+    "eslint": {
+      "cross-spawn": "7.1.2"
+    }
   }
 }
