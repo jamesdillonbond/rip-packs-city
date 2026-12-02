@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-02 · 1:27 AM PT — 🔎 surface sweep (Playwright, 41 URLs × desktop + 390 px) clean; Supabase API blip 1:20 AM PT cached "unavailable" hubs → #266 evidence
+- **Sweep:** home, every collection hub (incl. Pinnacle / MFL / BALLERZ), a random edition + player per collection, 12 insights boards, /sniper /pricing /teams /market — 78 loads, **0 console errors, 0 failed subrequests, 0 horizontal overflow at 390 px**, no NaN/undefined text. `/players` and `/trades` redirect signed-out visitors to /login (by design). Sitemap: 9 segments all 200, ~130K URLs, 4,040 Pinnacle (a curl pass from this sandbox is challenged by the `Entity page sweep` firewall rule, #235 — not a site defect).
+- **Incident (not ours, no action):** 1:20:21 AM PT Supabase's API layer returned 27 HTTP 503s in one second and held other calls to the 45 s cap; Postgres idle, no DDL, no restart; the only such minute in 24 h. Entity pages that regenerated then cached their failure for 10 min, including whole player/franchise HUB pages ("PLAYER HUB UNAVAILABLE" on `/players/aaron-donald` etc.).
+- **Docs:** known-issues #266 gets the whole-page evidence and the narrower option (hub-level `!ok` → throw on regeneration) for Trevor's decision. No code changed.
+- **Revert:** `git revert` the commit "docs: #266 evidence …".
+
 ### 2026-12-02 · 1:14 AM PT — ✅ overnight pass: GREEN, 0 shipped, 0 reverts (QUEUE-ONLY — concurrent session pushing live)
 - **Why 0 shipped:** collision gate closed. `origin/main` advanced `ec4f78993 → 01c69006b` DURING the pass (concurrent Claude Code + Trevor — Outlook-safe email buttons, 1:06 AM PT) atop ~10 commits in the prior 30 min. Per Section 3.1/5 an actively-advancing `main` → queue-only. Independently nothing was clearly-safe AND overnight-eligible (estate green; 0 new inbox filings since 2026-11-30T0310Z).
 - **Health GREEN:** security `[]`×4, `check_pgcron_recent_failures()` `[]`, FMV HIGH+MED flat (nba 7149, panini 26012, nfl 1803, pinnacle 749, candy MED 127), editions normal, db 61751→62110 MB (+359). Prod `dpl_8gZjc3` (01c69006) READY.
