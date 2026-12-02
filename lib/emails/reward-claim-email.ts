@@ -13,7 +13,7 @@
 //
 // Pure builders (no I/O) so the copy is unit-testable.
 
-import { emailBrandHeader } from "@/lib/emails/brand"
+import { emailBrandHeader, emailButton } from "@/lib/emails/brand"
 import { SENDER_LINE } from "@/lib/emails/sender-identity"
 import { emailLink } from "./email-link"
 
@@ -80,7 +80,7 @@ export function buildRewardClaimHtml(opts: RewardClaimEmailOpts): string {
           <tr><td style="background:${PANEL};border:1px solid ${PANEL_BORDER};border-radius:12px;padding:18px 20px;">
             <div style="font-size:15px;line-height:1.55;color:${TEXT};">${hi}</div>
             <div style="font-size:15px;line-height:1.55;margin-top:10px;color:${TEXT_MUTED};">You completed <span style="color:${TEXT};font-weight:600;">${esc(opts.challengeTitle)}</span>, so one ${esc(opts.dropTitle)} is yours. It hasn&rsquo;t been claimed yet, and it isn&rsquo;t sent until you claim it.</div>
-            <div style="margin-top:18px;"><a href="${esc(url)}" style="display:inline-block;background:${ACCENT};color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:10px 16px;border-radius:8px;">Claim your pack &rarr;</a></div>
+            <div style="margin-top:18px;">${emailButton({ href: esc(url), labelHtml: "Claim your pack &rarr;", bg: ACCENT, padY: 10, padX: 16 })}</div>
             <div style="font-size:13px;line-height:1.5;margin-top:14px;color:${TEXT_SUBTLE};">It&rsquo;s also waiting at the top of your dashboard.</div>
           </td></tr>
           <tr><td style="padding:18px 4px 0;font-size:12px;line-height:1.5;color:${TEXT_SUBTLE};">

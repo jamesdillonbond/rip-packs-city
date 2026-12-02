@@ -46,5 +46,48 @@ export function emailBrandHeader(opts: { subtitle?: string | null; light?: boole
 </table>`
 }
 
+/**
+ * The ONE email call-to-action button (2026-12-02). Classic Outlook for Windows renders mail with
+ * Word, which IGNORES padding on an <a>: a button styled on the link alone came out as a thin
+ * colour strip behind the text (Trevor's screenshot of the sign-in email). This shape is the
+ * "bulletproof" one without conditional comments:
+ *   - the colour sits on a table cell (`bgcolor` attribute + `background`), which Word paints in full;
+ *   - `mso-padding-alt` on that cell gives Outlook the padding (every other client ignores mso-*);
+ *   - every other client keeps the padding on the <a>, so the WHOLE button is the tap target;
+ *   - the label sits in a coloured <span> so Outlook's link recolouring cannot turn it blue/dark.
+ * It is a <table>, so never put it inside a <p> (wrap in a <div> or a <td>).
+ *
+ * `href` and `labelHtml` are inserted VERBATIM — escape them at the call site, as before.
+ */
+export function emailButton(opts: {
+  href: string
+  labelHtml: string
+  bg?: string
+  color?: string
+  padY?: number
+  padX?: number
+  radius?: number
+  fontSize?: number
+  fontWeight?: number
+  /** Extra declarations for the <a> (letter-spacing, text-transform…). */
+  extraStyle?: string
+  center?: boolean
+  /** CSS margin on the outer table. */
+  margin?: string
+}): string {
+  const bg = opts.bg ?? EMAIL_RED
+  const fg = opts.color ?? "#ffffff"
+  const py = opts.padY ?? 12
+  const px = opts.padX ?? 22
+  const r = opts.radius ?? 8
+  const fs = opts.fontSize ?? 14
+  const lh = Math.round(fs * 1.3)
+  const fw = opts.fontWeight ?? 700
+  const extra = opts.extraStyle ? `${opts.extraStyle.replace(/;?\s*$/, "")};` : ""
+  const align = opts.center ? ` align="center"` : ""
+  const margin = opts.margin ? `margin:${opts.margin};` : ""
+  return `<table role="presentation" data-rpc-email-button${align} cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;${margin}"><tr><td align="center" bgcolor="${bg}" style="background:${bg};border-radius:${r}px;mso-padding-alt:${py}px ${px}px;"><a href="${opts.href}" target="_blank" style="display:inline-block;padding:${py}px ${px}px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:${fs}px;line-height:${lh}px;mso-line-height-rule:exactly;font-weight:${fw};color:${fg};text-decoration:none;border-radius:${r}px;${extra}"><span style="color:${fg};">${opts.labelHtml}</span></a></td></tr></table>`
+}
+
 /** The plain-text counterpart's first line. */
 export const EMAIL_BRAND_TEXT = "Rip Packs City — www.rippackscity.com"

@@ -17,7 +17,7 @@
 // reveal whether an address is subscribed. Preference changes for a known
 // address go through the signed-in /api/email/subscribe, pinned to user.email.
 
-import { emailBrandHeader } from "@/lib/emails/brand"
+import { emailBrandHeader, emailButton } from "@/lib/emails/brand"
 import { NextRequest, NextResponse } from "next/server"
 import { randomUUID } from "crypto"
 import { supabaseAdmin } from "@/lib/supabase"
@@ -58,7 +58,7 @@ async function sendVerification(origin: string, email: string, token: string): P
               ${emailBrandHeader()}
               <h2 style="margin:0 0 12px 0;">One more step</h2>
               <p style="color:rgba(255,255,255,0.75);line-height:1.55;">Click the button below to confirm your subscription to Rip Packs City alerts and digests.</p>
-              <p style="margin:22px 0;"><a href="${verifyUrl}" style="display:inline-block;background:#e55a4c;color:#ffffff;font-weight:700;padding:12px 22px;border-radius:8px;text-decoration:none;">Verify your email &rarr;</a></p>
+              <div style="margin:22px 0;">${emailButton({ href: verifyUrl, labelHtml: "Verify your email &rarr;", fontSize: 15 })}</div>
               <p style="color:rgba(255,255,255,0.5);font-size:12px">If you didn't request this, you can safely ignore this email or <a href="${unsubscribeUrl}" style="color:rgba(255,255,255,0.6);">unsubscribe</a>.</p>
             </div>
           </div>

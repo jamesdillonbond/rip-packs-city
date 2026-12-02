@@ -1,4 +1,4 @@
-import { EMAIL_LOGO_URL } from "@/lib/emails/brand"
+import { EMAIL_LOGO_URL, emailButton } from "@/lib/emails/brand"
 import { commercialSenderLine } from "@/lib/emails/sender-identity"
 import { alertSuggestionLine, alertSuggestionUrl, type AlertSuggestion } from "@/lib/emails/alert-suggestion"
 
@@ -155,7 +155,7 @@ export function buildDay1Html(opts: Day1EmailOpts): string {
             <div style="font-size:15px;line-height:1.55;color:${TEXT};">${esc(l.greeting)}</div>
             <div style="font-size:15px;line-height:1.55;margin-top:10px;color:${TEXT};">${esc(l.lead)}</div>
             <ul style="font-size:14px;line-height:1.5;color:${TEXT_MUTED};margin:14px 0 0;padding-left:18px;">${bullets}</ul>
-            <div style="margin-top:18px;"><a href="${esc(cta)}" style="display:inline-block;background:${ACCENT};color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:10px 16px;border-radius:8px;">${esc(l.cta)} &rarr;</a></div>
+            <div style="margin-top:18px;">${emailButton({ href: esc(cta), labelHtml: `${esc(l.cta)} &rarr;`, bg: ACCENT, padY: 10, padX: 16 })}</div>
             ${alertHtml}
           </td></tr>
           <tr><td style="padding:18px 4px 0;font-size:12px;line-height:1.5;color:${TEXT_SUBTLE};">

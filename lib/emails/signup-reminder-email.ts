@@ -1,4 +1,4 @@
-import { EMAIL_LOGO_URL } from "@/lib/emails/brand"
+import { EMAIL_LOGO_URL, emailButton } from "@/lib/emails/brand"
 import { SENDER_LINE, senderPostalAddress, commercialSenderLine } from "@/lib/emails/sender-identity"
 // lib/emails/signup-reminder-email.ts
 //
@@ -101,15 +101,7 @@ export function buildSignupReminderHtml(opts: SignupReminderOpts): string {
                   ${loadedLine}
                 </p>
 
-                <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:8px auto 20px auto;">
-                  <tr>
-                    <td align="center" style="background:${ACCENT};border-radius:8px;">
-                      <a href="${LOGIN_URL}" style="display:inline-block;padding:13px 28px;font-size:14px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#0a0a0a;text-decoration:none;">
-                        Sign in to Rip Packs City
-                      </a>
-                    </td>
-                  </tr>
-                </table>
+                ${emailButton({ href: LOGIN_URL, labelHtml: "Sign in to Rip Packs City", bg: ACCENT, color: "#0a0a0a", padY: 13, padX: 28, fontWeight: 800, extraStyle: "letter-spacing:0.08em;text-transform:uppercase", center: true, margin: "8px auto 20px auto" })}
 
                 <p style="margin:0 0 24px 0;font-size:13px;line-height:1.55;color:${TEXT_SUBTLE};text-align:center;">
                   Use the same email you signed up with — we'll send a one-time magic link. No password.

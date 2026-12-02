@@ -23,6 +23,7 @@ import { sendViaResend, WELCOME_FROM_ADDRESS, type SendEmailArgs, type SendResul
 import { usernamesFor } from "@/lib/trade-room/view"
 import type { LoadedRoom } from "@/lib/trade-room/store"
 import { bumpAnonRate } from "@/lib/abuse/anon-rate"
+import { emailButton } from "@/lib/emails/brand"
 
 export type TradeNotice = "joined" | "accepted" | "ready" | "cancelled" | "sealed"
 
@@ -90,7 +91,7 @@ export function buildTradeNoticeEmail(notice: TradeNotice, opts: { code: string;
 <tr><td style="padding:28px 28px 8px;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:${ACCENT};font-weight:700;">Rip Packs City · Trade room</td></tr>
 <tr><td style="padding:0 28px 8px;font-size:24px;font-weight:800;color:${TEXT};">${esc(headline)}</td></tr>
 <tr><td style="padding:0 28px 20px;font-size:15px;line-height:1.55;color:${TEXT_MUTED};">${esc(body)}</td></tr>
-<tr><td style="padding:0 28px 28px;"><a href="${esc(link)}" style="display:inline-block;padding:12px 18px;background:${ACCENT};color:#ffffff;text-decoration:none;font-weight:700;border-radius:6px;font-size:14px;">${esc(cta)} →</a></td></tr>
+<tr><td style="padding:0 28px 28px;">${emailButton({ href: esc(link), labelHtml: `${esc(cta)} →`, bg: ACCENT, padX: 18, radius: 6 })}</td></tr>
 <tr><td style="padding:0 28px 24px;font-size:12px;line-height:1.5;color:${TEXT_MUTED};">You get this because you are one of the two collectors in this trade room. ${esc(SITE_URL)}</td></tr>
 </table></td></tr></table></body></html>`
   return { subject, html, text }

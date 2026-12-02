@@ -10,7 +10,7 @@
 // palette as welcome-email.ts (email red #e55a4c is hardcoded on purpose —
 // mail clients have no CSS custom properties).
 
-import { emailBrandHeader } from "@/lib/emails/brand"
+import { emailBrandHeader, emailButton } from "@/lib/emails/brand"
 import { emailLink } from "./email-link"
 
 const ACCENT = "#e55a4c"
@@ -98,7 +98,7 @@ export function buildFeedbackShippedHtml(opts: FeedbackShippedOpts): string {
             <div style="font-size:16px;line-height:1.45;margin-top:6px;color:${TEXT};">&ldquo;${esc(opts.summary.trim())}&rdquo;</div>
             ${opts.pageContext ? `<div style="font-size:12px;color:${TEXT_SUBTLE};margin-top:8px;">Page: ${esc(opts.pageContext)}</div>` : ""}
             ${note ? `<div style="font-size:14px;line-height:1.5;margin-top:14px;color:${TEXT_MUTED};"><span style="color:${TEXT};font-weight:600;">From the team:</span> ${esc(note)}</div>` : ""}
-            ${link ? `<div style="margin-top:18px;"><a href="${esc(link)}" style="display:inline-block;background:${ACCENT};color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:10px 16px;border-radius:8px;">Have a look &rarr;</a></div>` : ""}
+            ${link ? `<div style="margin-top:18px;">${emailButton({ href: esc(link), labelHtml: "Have a look &rarr;", bg: ACCENT, padY: 10, padX: 16 })}</div>` : ""}
           </td></tr>
           <tr><td style="padding:18px 4px 0;font-size:12px;line-height:1.5;color:${TEXT_SUBTLE};">
             ${esc(shippedEmailReason(opts.relayed))}

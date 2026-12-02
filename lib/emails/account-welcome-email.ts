@@ -1,4 +1,4 @@
-import { EMAIL_LOGO_URL } from "@/lib/emails/brand"
+import { EMAIL_LOGO_URL, emailButton } from "@/lib/emails/brand"
 import { SENDER_LINE } from "@/lib/emails/sender-identity"
 import { emailLink } from "./email-link"
 // lib/emails/account-welcome-email.ts
@@ -112,7 +112,7 @@ export function buildAccountWelcomeHtml(opts: AccountWelcomeOpts): string {
             </tr>
             <tr>
               <td align="center" style="padding:24px 28px 8px 28px;">
-                <a href="${emailLink(`${SITE}/login`, "account_welcome", "sign_in")}" style="display:inline-block;background:${ACCENT};color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;letter-spacing:0.04em;padding:12px 22px;border-radius:8px;">Sign in</a>
+                ${emailButton({ href: emailLink(`${SITE}/login`, "account_welcome", "sign_in"), labelHtml: "Sign in", bg: ACCENT, extraStyle: "letter-spacing:0.04em", center: true })}
               </td>
             </tr>
             <tr>

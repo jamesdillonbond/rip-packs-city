@@ -16,6 +16,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { sendViaResend, WELCOME_FROM_ADDRESS, type SendEmailArgs, type SendResult } from "@/lib/welcome/send-account-welcome"
 import { usernamesFor } from "@/lib/trade-room/view"
 import { bumpAnonRate } from "@/lib/abuse/anon-rate"
+import { emailButton } from "@/lib/emails/brand"
 
 export type BlockNotice = "proposal" | "accepted" | "declined" | "match"
 
@@ -83,7 +84,7 @@ export function buildBlockNoticeEmail(
 <tr><td style="padding:28px 28px 8px;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:${ACCENT};font-weight:700;">Rip Packs City · Trade Block</td></tr>
 <tr><td style="padding:0 28px 8px;font-size:24px;font-weight:800;color:${TEXT};">${esc(headline)}</td></tr>
 <tr><td style="padding:0 28px 20px;font-size:15px;line-height:1.55;color:${TEXT_MUTED};">${esc(body)}</td></tr>
-<tr><td style="padding:0 28px 28px;"><a href="${esc(link)}" style="display:inline-block;padding:12px 18px;background:${ACCENT};color:#ffffff;text-decoration:none;font-weight:700;border-radius:6px;font-size:14px;">${esc(cta)} →</a></td></tr>
+<tr><td style="padding:0 28px 28px;">${emailButton({ href: esc(link), labelHtml: `${esc(cta)} →`, bg: ACCENT, padX: 18, radius: 6 })}</td></tr>
 <tr><td style="padding:0 28px 24px;font-size:12px;line-height:1.5;color:${TEXT_MUTED};">${notice === "match" ? "You get this because you proved an account on the RPC Trade Block. At most one of these a day." : "You get this because of a trade proposal on the RPC Trade Block."} ${esc(SITE_URL)}</td></tr>
 </table></td></tr></table></body></html>`
   return { subject, html, text }
