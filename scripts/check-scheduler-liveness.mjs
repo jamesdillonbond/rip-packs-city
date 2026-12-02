@@ -47,7 +47,13 @@
  *    (39 → 48 between 09-01 and 09-02 with nothing changed) is as large as the
  *    effect being looked for.
  *
- * THE BOUND. MAX_SILENT_HOURS is 24 — 1.9x the worst gap ever observed (12.7h).
+ * THE BOUND. SUB_DAILY_MAX_SILENT_HOURS is 36 (RE-DERIVED 2026-12-02; was MAX_SILENT_HOURS = 24 =
+ * 1.9x the 08-29 worst gap of 12.7h). MAX_SILENT_HOURS (24) stays the SLACK added to one period
+ * for daily-or-slower schedules, which still arrive on time. GitHub's per-workflow delivery has since fallen to ~3/day (~6 in Sept): over
+ * 2026-11-10..12-02, 14 scheduled workflows, the worst ORDINARY gap (outside the 11-16/17
+ * repo-wide stall) was 25.1h (wallet-backfill-backstop), 24.8h (ufc-aptos-sales-ingest), and
+ * the 24h bound read wallet-backfill-backstop DEAD at 24.9h on 12-02 05:51Z with its next run
+ * 14 min later. 36h = 1.4x that worst ordinary gap; the 11-16/17 stall still trips it (35.1h).
  * ⚠ It is deliberately loose and it is derived, not chosen: re-measure before
  * tightening it. If the high-frequency crons move off GitHub (the actual fix),
  * the remaining schedules get quiet and this can drop to ~3x nominal period.
@@ -68,6 +74,8 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 
 export const MAX_SILENT_HOURS = 24
+/** Silence bound for schedules firing MORE than once a day (re-derived 2026-12-02, see header). */
+export const SUB_DAILY_MAX_SILENT_HOURS = 36
 /** A never-fired workflow younger than this is PENDING (first fire delayed by GitHub), not dead. */
 export const NEW_WORKFLOW_GRACE_HOURS = 48
 
@@ -137,9 +145,9 @@ export function firingsPerDay(cron) {
  * running, and the 10-26 15:13Z check read 24.8 h silent → red, with the day's
  * run arriving 95 min later. The 24 h allowance was derived from HOURLY gaps.
  */
-export function silenceThresholdHours(perDay, maxSilentHours = MAX_SILENT_HOURS) {
+export function silenceThresholdHours(perDay, maxSilentHours = MAX_SILENT_HOURS, subDailyMaxSilentHours = SUB_DAILY_MAX_SILENT_HOURS) {
   if (!(perDay > 0)) return maxSilentHours
-  return perDay > 1 ? maxSilentHours : 24 / perDay + maxSilentHours
+  return perDay > 1 ? subDailyMaxSilentHours : 24 / perDay + maxSilentHours
 }
 
 /**
@@ -342,7 +350,7 @@ export function renderReport(result, { maxSilentHours = MAX_SILENT_HOURS, window
   if (!result.dead.length && !result.configErrors.length) {
     lines.push(
       "",
-      `no workflow is silent beyond its bound (${maxSilentHours}h sub-daily; one period + ${maxSilentHours}h daily or slower). ` +
+      `no workflow is silent beyond its bound (${SUB_DAILY_MAX_SILENT_HOURS}h sub-daily; one period + ${maxSilentHours}h daily or slower). ` +
         `⚠ That is NOT "the schedules are healthy" — the percentages above are the real cadence, ` +
         `and this check deliberately does not fail on them (see the header).`,
     )

@@ -9,6 +9,7 @@ import {
   fetchObserved,
   ApiError,
   MAX_SILENT_HOURS,
+  SUB_DAILY_MAX_SILENT_HOURS,
   silenceThresholdHours,
 } from "@/scripts/check-scheduler-liveness.mjs"
 
@@ -41,8 +42,8 @@ describe("cron expansion", () => {
   })
 
   it("gives a slower-than-daily schedule one full period plus the usual allowance", () => {
-    expect(silenceThresholdHours(48)).toBe(MAX_SILENT_HOURS)
-    expect(silenceThresholdHours(2)).toBe(MAX_SILENT_HOURS)
+    expect(silenceThresholdHours(48)).toBe(SUB_DAILY_MAX_SILENT_HOURS)
+    expect(silenceThresholdHours(2)).toBe(SUB_DAILY_MAX_SILENT_HOURS)
     // Exactly-daily is a PERIOD case (2026-10-26): at a bare 24 h bound a daily job's normal
     // gap is the bound, and a 95-minute-late delivery read as a dead scheduler.
     expect(silenceThresholdHours(1)).toBe(24 + MAX_SILENT_HOURS)
@@ -135,7 +136,7 @@ describe("the liveness decision", () => {
   it("fails a workflow silent past the bound", () => {
     const r = classifyLiveness({
       workflows: wf,
-      observed: { "x.yml": { lastScheduledRunAt: hoursAgo(30), scheduledRuns: 0 } },
+      observed: { "x.yml": { lastScheduledRunAt: hoursAgo(SUB_DAILY_MAX_SILENT_HOURS + 6), scheduledRuns: 0 } },
       now: NOW,
     })
     expect(r.dead.map((d) => d.file)).toEqual(["x.yml"])
@@ -186,7 +187,7 @@ describe("the liveness decision", () => {
   it("the grace never covers a workflow that HAS fired and then went silent", () => {
     const r = classifyLiveness({
       workflows: wf,
-      observed: { "x.yml": { lastScheduledRunAt: hoursAgo(30), scheduledRuns: 0, createdAt: hoursAgo(2) } },
+      observed: { "x.yml": { lastScheduledRunAt: hoursAgo(SUB_DAILY_MAX_SILENT_HOURS + 6), scheduledRuns: 0, createdAt: hoursAgo(2) } },
       now: NOW,
     })
     expect(r.dead.map((d) => d.file)).toEqual(["x.yml"])
@@ -230,13 +231,14 @@ describe("the liveness decision", () => {
   })
 
   it("clears the worst gap ever measured, so it is green on today's shedding", () => {
-    // The bound is DERIVED: 24h against a measured maximum of 12.7h (Pipeline
-    // Sentinel, 2026-08-29, contiguous pages). A guard that is red on day one
-    // with no code fix available teaches people to ignore it.
-    expect(MAX_SILENT_HOURS).toBeGreaterThan(12.7 * 1.5)
+    // The bound is DERIVED: re-derived 2026-12-02 against a worst ORDINARY gap of
+    // 25.1h (wallet-backfill-backstop, 11-10..12-02, outside the 11-16/17 repo-wide
+    // stall); the 08-29 maximum was 12.7h. A guard that is red on noise with no code
+    // fix available teaches people to ignore it.
+    expect(SUB_DAILY_MAX_SILENT_HOURS).toBeGreaterThan(25.1 * 1.3)
     const r = classifyLiveness({
       workflows: wf,
-      observed: { "x.yml": { lastScheduledRunAt: hoursAgo(12.7), scheduledRuns: 2 } },
+      observed: { "x.yml": { lastScheduledRunAt: hoursAgo(25.1), scheduledRuns: 2 } },
       now: NOW,
     })
     expect(r.dead).toHaveLength(0)

@@ -57,6 +57,42 @@ jobs:
       # when a step is added or removed.
       EXPECTED_STEPS: "5"
     steps:
+      # ⭐ REPO-WIDE SCHEDULER HEARTBEAT (2026-12-02). One `gha-schedule-heartbeat`
+      # row per run, tagged with the trigger, read by the pg_cron watchdog
+      # `rpc_gha_schedule_watchdog()` (migration audit_20261202_gha_watchdog_reads_
+      # a_repo_wide_heartbeat). GitHub now delivers each scheduled workflow only
+      # ~2x/day, so "is the scheduler delivering" must be sampled across MANY
+      # workflows, not two. Never fails the job. Guard:
+      # __tests__/gha-schedule-watchdog-covers-every-tagged-heartbeat.test.ts
+      - name: Scheduler heartbeat (which trigger delivered this run)
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          WORKFLOW: ${{ github.workflow }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::warning::No Supabase credentials on this runner — no scheduler heartbeat was written."
+            exit 0
+          fi
+          STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ) || STARTED=""
+          WF=$(printf '%s' "${WORKFLOW:-unknown}" | tr -d '"\\') || WF="unknown"
+          # rows_* NULL, not 0: a heartbeat measures nothing.
+          PAYLOAD=$(printf '{"p_pipeline":"gha-schedule-heartbeat","p_started_at":"%s","p_rows_found":null,"p_rows_written":null,"p_rows_skipped":null,"p_ok":true,"p_error":null,"p_collection_slug":null,"p_cursor_before":null,"p_cursor_after":null,"p_extra":{"source":"github-actions","event":"%s","workflow":"%s","run_id":"%s","run_attempt":"%s"}}' "$STARTED" "${EVENT:-unknown}" "$WF" "$RUN_ID" "$RUN_ATTEMPT") || PAYLOAD=""
+          RESP=$(curl -s --max-time 20 -X POST "$SUPABASE_URL/rest/v1/rpc/log_pipeline_run" \
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_KEY" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD" \
+            -w "\n%{http_code}") || RESP=""
+          CODE=$(printf '%s' "$RESP" | tail -1) || CODE=""
+          case "$CODE" in
+            2*) echo "gha-schedule-heartbeat written (HTTP $CODE)" ;;
+            *)  echo "::warning::gha-schedule-heartbeat NOT written (HTTP ${CODE:-none})" ;;
+          esac
       - name: Prepare status directory
         run: mkdir -p "$STATUS_DIR"
 

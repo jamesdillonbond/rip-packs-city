@@ -835,6 +835,8 @@ stall out of a missing field).
 sandbox session cannot reach, and delivery is the sentinel's arms). And it does **not** restore cadence:
 🚨 **re-enabling the cron-job.org entries remains the only lever that restores a 5-minute cadence — operator.**
 
+🔁 **RE-DERIVED 2026-12-02 (PT) — THE PROBE'S POPULATION, NOT ITS WINDOW, WAS THE DEFECT.** GitHub's per-workflow delivery kept falling (dead-lane-backstop scheduled runs/day: 7 mid-Oct → 3 late Nov → 1 on 12-01; ~3/day for every high-frequency workflow), so the two-workflow probe's union gaps reached 10.7 h and the 11-30 9 h window read `stalled` from 11:08 PM PT 12-01 while GitHub delivered 20+ scheduled runs of other workflows. ⭐ "Is the scheduler delivering" is a property of the REPO, so twelve high-frequency workflows now write one event-tagged lane, `gha-schedule-heartbeat` (first step of their first job), and the window is **7 h**: over 22 days the 14-workflow union's gaps were 18.1 h (11-17) and 9.6 h (12-01) — both repo-wide stalls — then 6.04 h. Migration `20261202083832`. Same day, same cause: `scripts/check-scheduler-liveness.mjs` got `SUB_DAILY_MAX_SILENT_HOURS = 36` (worst ordinary per-workflow gap 25.1 h; the 24 h bound read wallet-backfill-backstop dead at 24.9 h with its next run 14 min later); daily/weekly slack stays 24 h. ⚠ Lanes whose ONLY caller is a GHA schedule now run ~3×/day whatever their cron says — measured 12-02: `ufc-enrichment-drain` 1/24 h, `ownership-onchain-walk` 2/24 h; the rest of the backstop's lanes run 97/24 h from another caller.
+
 **Read it:** `SELECT started_at, ok, error, extra FROM pipeline_runs WHERE pipeline = 'gha-schedule-watchdog'
 ORDER BY started_at DESC LIMIT 5;`
 

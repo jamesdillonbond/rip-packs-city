@@ -25,7 +25,10 @@ const ROOT = join(__dirname, "..")
 const WORKFLOWS = join(ROOT, ".github", "workflows")
 const SELF = "site-availability-alarm.yml"
 const doc = parse(readFileSync(join(WORKFLOWS, SELF), "utf8")) as any
-const step = doc.jobs.availability.steps.find((s: any) => typeof s.run === "string")
+// ⚠ By NAME, not "the first step with a run:" — 2026-12-02 a scheduler-heartbeat step was
+// prepended to this job, and a positional lookup silently tested the wrong body.
+const step = doc.jobs.availability.steps.find((s: any) => s.name === "Read site availability from the database")
+if (!step || typeof step.run !== "string") throw new Error("the availability-read step was not found by name")
 /**
  * ⚠ THE SHIPPED THRESHOLD, NOT ONE THE HARNESS INVENTS. The first version of this
  * file passed FAIL_STREAK: "3" into every run, so changing the workflow's own

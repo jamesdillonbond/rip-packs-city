@@ -26,7 +26,11 @@ const wf: any = parse(raw)
 const steps: any[] = wf.jobs.pipeline.steps
 
 /** Steps that call a production endpoint, found by their curl, not by a name list. */
-const curlSteps = steps.filter((s) => typeof s.run === "string" && /curl\s/.test(s.run))
+// ⚠ 2026-12-02: the scheduler heartbeat (gha-schedule-heartbeat, read by the pg_cron watchdog) also
+// curls — Supabase, not a production endpoint — so it is excluded BY ITS LANE NAME, not by position.
+const curlSteps = steps.filter(
+  (s) => typeof s.run === "string" && /curl\s/.test(s.run) && !s.run.includes('"p_pipeline":"gha-schedule-heartbeat"'),
+)
 const gateStep = steps.find((s) => typeof s.run === "string" && /STATUS_DIR\/\$name/.test(s.run))
 
 /** The route paths this workflow actually calls, read off the URLs. */
