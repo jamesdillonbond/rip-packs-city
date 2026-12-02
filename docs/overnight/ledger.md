@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-02 · 8:08 AM PT — 📏 Top Shot FMV freshness checked live: 93.5 % of editions with a ≥ $1 sale in 24 h are priced after it (no lever)
+- `fmv_current`: 620 editions, 6.5 % older than their last ≥ $1 sale, median live FMV age 2.3 h. The overnight backtest "freshness gap" is a snapshot-storage artifact (≈1 surviving row per edition-day). Noted in nba-top-shot.md. Docs only.
+- **Revert:** `git revert` "docs: Top Shot FMV freshness …".
+
 ### 2026-12-02 · 8:07 AM PT — 📝 #266: overnight "throw on hub failure" recommendation RETRACTED (not shipped)
 - Trevor: "Do what you think is best". Re-derived before shipping: a throw during ISR generation serves Next's bare 500 (R19: 15,388/wk on editions before the bound), and the 12-02 blip hit 13 min after a deploy, so most affected renders had no cached good copy. Throwing would have made those readers worse off. Option (a) stands; reopen only with a STALE-vs-first-render measurement. Docs only.
 - **Revert:** `git revert` "docs: #266 retract …".
