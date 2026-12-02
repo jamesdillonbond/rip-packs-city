@@ -1,4 +1,4 @@
-# Inbox index — 723 live filings
+# Inbox index — 724 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,7 +34,8 @@ failure it documents.
 
 ---
 
-## 2026-12-02 — 1 filing
+## 2026-12-02 — 2 filings
+- [candy-wallet-refresh new MEDIUM failure_rate (5/19, 'time budget reached before the last page') — demand-driven page-truncation that defers to the next run, same accepted deferred-page class as wallet-pack-value-cache; NOT in yesterday's baseline; quiet-window re-measure whether deferred pages catch up before any budget sizing — rpc-daytime-monitor, LOW](2026-12-02T1913Z-rpc-daytime-monitor-candy-wallet-refresh-time-budget-truncation.md)
 - [rpc-weekly-topshot-realign first run FAILED — run_weekly_topshot_realign() inserts into the GENERATED column duration_ms (the twin bug fixed in 184251 / 213338, uncaught in the new weekly wrapper); WEEKLY job so it won't retry for ~7 days and the miskeyed-subedition realign did not land this week — rpc-daytime-monitor, HIGH](2026-12-02T1610Z-rpc-daytime-monitor-weekly-topshot-realign-duration-ms-generated-column.md)
 
 ## 2026-11-30 — 2 filings
