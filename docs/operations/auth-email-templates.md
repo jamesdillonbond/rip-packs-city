@@ -26,3 +26,16 @@ The two bodies are byte-identical apart from `type=`: dark table layout, RPC log
 ```
 
 Verified saved on both by reloading the dashboard (Magic link 3,756 → 4,023 chars). Trevor chose this over Cloudflare Email Routing. If a template is reset, re-add it.
+
+**Outlook-safe button (2026-12-02).** In classic Outlook for Windows the button showed as a thin salmon highlight behind dark text. Outlook's Word engine drops `padding` on an `<a>`, so only the text's own box got the background. The grey card in the same screenshot was Outlook's dark-mode "light background" view recoloring this dark email, not a template fault. Both templates now carry (Magic link 4,023 → 4,226 chars, Confirm signup 4,014 → 4,217; both re-read after reload):
+
+```html
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+…
+<td align="center" bgcolor="#e55a4c" style="border-radius:8px;mso-padding-alt:14px 32px;">
+  <a href="…" target="_blank" style="display:inline-block;padding:14px 32px;font-size:15px;line-height:18px;mso-line-height-rule:exactly;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;letter-spacing:0.01em;"><span style="color:#ffffff;">Sign in to RPC</span></a>
+</td>
+```
+
+Only Outlook reads `mso-padding-alt`, so it gets a full-size, square-cornered button. Every other client still uses the `<a>` padding, so its tap target is the whole button. **No `<!--[if mso]>` / VML on purpose:** Supabase renders these through Go templates, which may strip HTML comments. If a template is reset, re-add these lines along with the reply footer above.
