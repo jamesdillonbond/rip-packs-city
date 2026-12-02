@@ -2309,6 +2309,15 @@ const PINS = [
       "supabase/migrations/20260828231031_audit_20260828_r55_conflated_step_timeouts_beat_the_gateway.sql",
   },
   {
+    // 2026-12-02: the weekly quiet-hour realign wrapper (pg_cron rpc-weekly-topshot-realign, cron_heavy).
+    // Its first body wrote the GENERATED pipeline_runs.duration_ms and failed its first run; the pin's
+    // fixture copies the generated column so that write fails here too.
+    fn: "run_weekly_topshot_realign",
+    test: "supabase/tests/run_weekly_topshot_realign.sql",
+    migration:
+      "supabase/migrations/20261202160808_audit_20261202_weekly_realign_wrapper_stops_writing_generated_duration.sql",
+  },
+  {
     // The function the rest of the family defers TO: every other remapper detects
     // a knot and skips it, this is the only thing that unties one. Pins the
     // 2-move permutation's DISTINCT transient serial parks (+3M/+4M — parking
