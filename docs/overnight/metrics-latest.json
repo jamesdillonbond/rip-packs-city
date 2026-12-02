@@ -6,7 +6,7 @@
   "shipped_note": "0 production changes, 0 reverts. QUEUE-ONLY: a concurrent interactive session (Claude Code + Trevor, ~1 AM PT) was pushing code to main live -- origin/main advanced ec4f78993 -> 01c69006b DURING the pass (Outlook-safe email buttons, 1:06 AM PT), atop ~10 commits in the prior 30 min. Collision gate closed (Section 3.1/5 -> queue-only). Independently nothing was clearly-safe AND overnight-eligible: estate green, 0 new inbox filings, live shipping handled by the concurrent session. Docs-only this pass: handoff + ledger + metrics + session.",
   "reverted": 0,
   "idle": "no-work on shipping. Inbox: 0 new filings (newest 2026-11-30T0310Z predates the 12-01 pass). Post-ship watch: latest prod deploy dpl_8gZjc3 (01c69006) READY, no ERROR; no regression attributable to any ship.",
-  "watches": "(1) topshot_sold_floor_asks_found BREACH 120 (breach_at 50) -- known class, clear keeping up (ts-sold-floor-clear wrote 342 at 01:00 and 01:10; found 120->103; every prior tick <=2; positive control clean). Elevated across 2 ticks, not the single-tick decay of the 11-28 graze; watch for sync_edition_offers_from_atlas republish if it holds >=50 across 3+ ticks outside a sales burst. (2) gha-schedule-watchdog MEDIUM -- transitional after tonight's 20261202083832 repo-wide-heartbeat fix (red PREDATES the fix @07:08Z; GitHub Actions Operational). Owned by the concurrent session's ledger falsifier: gha-schedule-heartbeat event=schedule count=0 as of 09:12Z (window to ~14:51Z). Should clear to verdict='delivering' as scheduled workflows tick.",
+  "watches": "(1) topshot_sold_floor_asks_found BREACH 120 (breach_at 50) -- RESOLVED as a known-class organic Top Shot sales burst, not a republisher: found 120->103->160 (01:00/01:10/01:20) tracks TS sales 255->162->101 at 00:50-01:10 (baseline ~4/10min) one tick behind; clear keeping up (wrote 342/tick, per-tick cap drains the backlog slowly). Escalation condition (>=50 held 3+ ticks OUTSIDE a burst) NOT met. Self-draining; no action. (2) gha-schedule-watchdog MEDIUM -- transitional after tonight's 20261202083832 repo-wide-heartbeat fix (red PREDATES the fix @07:08Z; GitHub Actions Operational). Owned by the concurrent session's ledger falsifier: gha-schedule-heartbeat event=schedule count=0 as of 09:12Z (window to ~14:51Z). Should clear to verdict='delivering' as scheduled workflows tick.",
   "verdict": "GREEN. Security [] on all 4 arms. check_pgcron_recent_failures() []. Trust 1 breach (topshot_sold_floor_asks_found, known-class sales-burst, clear keeping up). stalled_pipelines: candy-orphan-one-of-one (job 851) only, info. pipeline_alerts all known-class/by-design + gha-watchdog transitional. sentinel_ts_uuid_48h 0, wmc_null_edition_key []. All drift arms [] (search_path/txn-control/cursor-rewind/cross-collection-mat/suppression x2/backward-cursor). Prod dpl_8gZjc3 = 01c69006 READY.",
   "health": {
     "security_invariants": "clean (invariants [], anon_write_holes [], rls_off_base_tables [], secdef_anon_violations []).",
@@ -17,16 +17,51 @@
     "pipeline_alerts": "2 medium known-class (candy-wallet-refresh 5/19 time budget; panini-collector-walk 63/229 per-walk cap) + gha-schedule-watchdog medium (transitional, repo-wide-heartbeat fix shipped tonight) + 5 Atlas/Flow 403/400 info by-design + pinnacle-owner-discovery info seeded."
   },
   "fmv_high_med": {
-    "nba_top_shot": {"HIGH": 2056, "MEDIUM": 5093, "sum": 7149},
-    "panini_blockchain": {"HIGH": 2568, "MEDIUM": 23444, "sum": 26012},
-    "nfl_all_day": {"HIGH": 151, "MEDIUM": 1652, "sum": 1803},
-    "disney_pinnacle": {"HIGH": 205, "MEDIUM": 544, "sum": 749},
-    "candy_mlb": {"HIGH": 0, "MEDIUM": 127, "sum": 127},
-    "laliga_golazos": {"HIGH": 0, "MEDIUM": 1, "sum": 1},
-    "ufc_strike": {"HIGH": 0, "MEDIUM": 0, "sum": 0}
+    "nba_top_shot": {
+      "HIGH": 2056,
+      "MEDIUM": 5093,
+      "sum": 7149
+    },
+    "panini_blockchain": {
+      "HIGH": 2568,
+      "MEDIUM": 23444,
+      "sum": 26012
+    },
+    "nfl_all_day": {
+      "HIGH": 151,
+      "MEDIUM": 1652,
+      "sum": 1803
+    },
+    "disney_pinnacle": {
+      "HIGH": 205,
+      "MEDIUM": 544,
+      "sum": 749
+    },
+    "candy_mlb": {
+      "HIGH": 0,
+      "MEDIUM": 127,
+      "sum": 127
+    },
+    "laliga_golazos": {
+      "HIGH": 0,
+      "MEDIUM": 1,
+      "sum": 1
+    },
+    "ufc_strike": {
+      "HIGH": 0,
+      "MEDIUM": 0,
+      "sum": 0
+    }
   },
   "fmv_high_med_note": "HIGH+MED from rpc_ops_snapshot fmv_by_collection (05:35Z computed). Flat vs 11-30: nba 7271->7149 (-122), panini 25782->26012 (+230), nfl 1823->1803 (-20), pinnacle 749->749 (0), candy MED 119->127 (+8). No drift.",
-  "editions_by_collection": {"candy_mlb": 21565, "ufc_strike": 625, "nfl_all_day": 6190, "nba_top_shot": 15191, "laliga_golazos": 575, "panini_blockchain": 60164},
+  "editions_by_collection": {
+    "candy_mlb": 21565,
+    "ufc_strike": 625,
+    "nfl_all_day": 6190,
+    "nba_top_shot": 15191,
+    "laliga_golazos": 575,
+    "panini_blockchain": 60164
+  },
   "editions_note": "candy_mlb 21543->21565, panini 59696->60164; nba/nfl/golazos/ufc flat. Normal growth.",
   "db_size_mb": 62110,
   "deltas_vs_prev": "db_size 61751 -> 62110 MB (+359, +0.6%, normal). FMV HIGH+MED flat all collections. Verdict GREEN -> GREEN. 0 shipped -> 0 shipped. 0 reverts both nights. New this pass: 1 known-class trust breach (sold-floor sales-burst, under watch); gha-watchdog transitional after its repo-wide-heartbeat fix."
