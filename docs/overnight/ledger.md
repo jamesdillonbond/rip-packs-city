@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-02 · 8:15 AM PT — 🔧 weekly realign wrapper stops writing the generated `duration_ms` (its first run failed at 4:51 AM PT)
+- **DB (applied ~8:12 AM PT, `20261202160808`):** `run_weekly_topshot_realign()` no longer inserts `pipeline_runs.duration_ms` (a GENERATED column). The 4:51 AM PST run of job 973 ran the realign for 94 s, then failed at that INSERT and rolled everything back; the scheduler was fine (393 job runs 4:50–5:05 AM PST, 0 startup timeouts). New pin `supabase/tests/run_weekly_topshot_realign.sql` copies the generated column; the old body fails it with the production error (scratch Postgres). Drift-guard entry added; lesson in database.md. Next run Wed 12-09 4:51 AM PST (checked by a scheduled task).
+- **Revert:** re-apply the body in `20261202082709`.
+
 ### 2026-12-02 · 8:08 AM PT — 📏 Top Shot FMV freshness checked live: 93.5 % of editions with a ≥ $1 sale in 24 h are priced after it (no lever)
 - `fmv_current`: 620 editions, 6.5 % older than their last ≥ $1 sale, median live FMV age 2.3 h. The overnight backtest "freshness gap" is a snapshot-storage artifact (≈1 surviving row per edition-day). Noted in nba-top-shot.md. Docs only.
 - **Revert:** `git revert` "docs: Top Shot FMV freshness …".
