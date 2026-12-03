@@ -73,12 +73,12 @@ export async function GET(req: NextRequest) {
 
     // ── 1. Pull tracked acquisitions (buy_price > 0) ────────────────────────
     const PAGE = 1000
-    type AcqRow = { nft_id: string; buy_price: string | number }
-    const acqRows: AcqRow[] = []
+    type AcqRow = { nft_id: string; buy_price: string | number; acquired_date?: string | null }
+    const fetchedAcqRows: AcqRow[] = []
     for (let page = 0; page < 50; page++) {
       const { data, error } = await boundedRead((supabaseAdmin as any)
         .from("moment_acquisitions")
-        .select("nft_id, buy_price")
+        .select("nft_id, buy_price, acquired_date")
         .eq("wallet", wallet)
         .eq("collection_id", TOPSHOT_UUID)
         .not("buy_price", "is", null)
@@ -87,9 +87,22 @@ export async function GET(req: NextRequest) {
         .range(page * PAGE, page * PAGE + PAGE - 1), "api/wallet-cost-basis/moment_acquisitions")
       if (error) throw error // 2026-12-02: the original object keeps its code — a bound timeout (RPC_READ_TIMEOUT) answers 503, not 500
       const batch = (data ?? []) as AcqRow[]
-      acqRows.push(...batch)
+      fetchedAcqRows.push(...batch)
       if (batch.length < PAGE) break
     }
+    // 2026-12-02: one purchase can sit in moment_acquisitions twice — two April
+    // browser backfills wrote the same buy under synthetic tx ids `smm:<id>` and
+    // `ws:<id>`, so the (nft_id, wallet, transaction_hash) key let both in (33
+    // rows over 3 wallets; the dashboard's own wallet counted 16 Moments' cost AND
+    // FMV twice). A held Moment is ONE Moment: its cost basis is the latest price
+    // paid for it, so a re-buy after a sale counts once too, at the newer price.
+    // (get_wallet_summary already keeps one acquisition row per Moment.)
+    const latestByMoment = new Map<string, AcqRow>()
+    for (const r of fetchedAcqRows) {
+      const prev = latestByMoment.get(r.nft_id)
+      if (!prev || (r.acquired_date ?? "") > (prev.acquired_date ?? "")) latestByMoment.set(r.nft_id, r)
+    }
+    const acqRows: AcqRow[] = Array.from(latestByMoment.values())
 
     // ── 2. Total wallet acquisition count for sample-size note ───────────────
     // ⚠ Bound to `error`: supabase-js returns a failed count as `{ count: null, error }`,

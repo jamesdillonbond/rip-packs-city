@@ -120,6 +120,54 @@ describe("wallet-cost-basis — P&L fold", () => {
     expect("pnl_usd" in body.top_movers.gainers[0]).toBe(false)
   })
 
+  it("counts a Moment ONCE when its purchase was recorded twice under two synthetic tx ids (2026-12-02)", async () => {
+    // The smm:/ws: backfill pair: same Moment, same date, same price. Before the
+    // fix the fold summed both rows — cost 20 and FMV 100 for one Moment.
+    install({
+      moment_acquisitions: [
+        {
+          data: [
+            { nft_id: "111", buy_price: 10, acquired_date: "2021-05-12T23:23:32Z" },
+            { nft_id: "111", buy_price: "10", acquired_date: "2021-05-12T23:23:32Z" },
+          ],
+          error: null,
+        },
+        { count: 2, error: null } as never,
+      ],
+      wallet_moments_cache: {
+        data: [{ moment_id: "111", edition_key: "3:45", player_name: "Dame", set_name: "Base", tier: "RARE", serial_number: 5 }],
+        error: null,
+      },
+      editions: { data: [{ id: "edA", external_id: "3:45", tier: "RARE", player_name: "Damian", set_name: "Base Set" }], error: null },
+      "rpc:get_fmv_for_editions": { data: [{ edition_id: "edA", fmv_usd: 50 }], error: null },
+    })
+    const body = await (await GET(req("wallet=" + WALLET + "&collection=nba-top-shot"))).json()
+    expect(body.summary).toMatchObject({ tracked_count: 1, total_cost_basis: 10, total_current_fmv: 50, total_pnl_usd: 40 })
+  })
+
+  it("a Moment sold and bought back is still ONE held Moment, costed at the latest price paid", async () => {
+    install({
+      moment_acquisitions: [
+        {
+          data: [
+            { nft_id: "111", buy_price: 30, acquired_date: "2024-01-03T10:00:00Z" },
+            { nft_id: "111", buy_price: 10, acquired_date: "2021-05-12T23:23:32Z" },
+          ],
+          error: null,
+        },
+        { count: 2, error: null } as never,
+      ],
+      wallet_moments_cache: {
+        data: [{ moment_id: "111", edition_key: "3:45", player_name: "Dame", set_name: "Base", tier: "RARE", serial_number: 5 }],
+        error: null,
+      },
+      editions: { data: [{ id: "edA", external_id: "3:45", tier: "RARE", player_name: "Damian", set_name: "Base Set" }], error: null },
+      "rpc:get_fmv_for_editions": { data: [{ edition_id: "edA", fmv_usd: 50 }], error: null },
+    })
+    const body = await (await GET(req("wallet=" + WALLET + "&collection=nba-top-shot"))).json()
+    expect(body.summary).toMatchObject({ tracked_count: 1, total_cost_basis: 30, total_current_fmv: 50 })
+  })
+
   it("short-circuits non-TopShot collections to cost_basis_unavailable", async () => {
     install({})
     const res = await GET(req("wallet=" + WALLET + "&collection=nfl-all-day"))
