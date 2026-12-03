@@ -90,11 +90,12 @@ export async function GET(req: NextRequest) {
       fetchedAcqRows.push(...batch)
       if (batch.length < PAGE) break
     }
-    // 2026-12-02: one purchase can sit in moment_acquisitions twice — two April
-    // browser backfills wrote the same buy under synthetic tx ids `smm:<id>` and
-    // `ws:<id>`, so the (nft_id, wallet, transaction_hash) key let both in (33
+    // 2026-12-02: one purchase could sit in moment_acquisitions twice — placeholder
+    // tx ids `ws:<id>` (wallet-search) and `smm:<id>` (April backfills) sat beside
+    // the real row, and the (nft_id, wallet, transaction_hash) key let both in (20
     // rows over 3 wallets; the dashboard's own wallet counted 16 Moments' cost AND
-    // FMV twice). A held Moment is ONE Moment: its cost basis is the latest price
+    // FMV twice). Those rows were deleted and new twins are skipped at insert
+    // (migration 20261203052358); this read stays defensive. A held Moment is ONE Moment: its cost basis is the latest price
     // paid for it, so a re-buy after a sale counts once too, at the newer price.
     // (get_wallet_summary already keeps one acquisition row per Moment.)
     const latestByMoment = new Map<string, AcqRow>()
