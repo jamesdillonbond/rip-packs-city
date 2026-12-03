@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-02 · 7:12 PM PT — ⏱️ wallet-backfill stops its walk at 220 s, not 260 s (whale walks were killed before their run row)
+
+Two first-time walks today (0xb09c3e1b, 16,145 Moments, 4:12 PM PT; 0xcfda068e, 6:44 PM PT) were killed at the 300 s wall with NO run row and NO continuation. The loop honoured its 260 s deadline (last progress at 254 s) but the post-loop work (final upsert, `backfill_wmc_metadata_from_editions`, stamp, logRun, dispatch) ran ~6 s p50 / ~50 s p99; 142 deadline-cut runs in 73 h logged elapsed p50 266 / p90 282 / p99 311 / max 313 s. `SOFT_DEADLINE_MS` 260_000 → 220_000 (a cut walk re-dispatches itself, so this costs a hop, not coverage) + `__tests__/wallet-backfill-deadline-margin.test.ts` pins wall − deadline ≥ 60 s (planted 260 s fails it). Falsifier: heartbeat rows with no matching `wallet-backfill` row should drop toward 0/day. Revert: `git revert` this commit.
+
 ### 2026-12-02 · 6:45 PM PT — 🔁 Wallet analysis retries a cold-read timeout once (whale portfolios load on first visit)
 
 Post-deploy check of fbe409f on 0xbd94cade097e50ac (15.9k Moments): cold /api/analytics answered an honest retryable 503 at 26.8 s (budget 25 s), the next request 200 at 17.5 s, then 2 s warm — the DB function itself is ~1 s warm (8.6 MB jsonb), so the miss is cold cache only. The analytics page showed "try again in a minute" on that first 503. `CollectionAnalyticsClient` now retries ONCE when the 503 body carries `retryable: true`; a second failure is reported, a non-retryable one is not retried. 3 tests (2 fail on the old component). Revert: `git revert` this commit (single file + its test).
