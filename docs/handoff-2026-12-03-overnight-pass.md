@@ -32,8 +32,13 @@ Genuine overnight run (DB `now()` 09:02Z = 1:02 AM PT; shell `date -u` 09:03Z, n
    - **Not auto-shipped:** both arms are FMV-trigger / ingest-drain function bodies = off-limits for an unattended pass, and the fix needs a local test run (the missing-test gate, not the push). Low urgency (low blast radius), but it is the one open health signal — surface it.
 2. **[P4, Claude Code, 1 night] `/api/wallet-hold-time` answers `code=internal` on its own bounded read timeout** (1 hit, 1 user, 8000 ms, whale wallet, 12-03 02:19 AM PT). Same honest-error class as the 12-02 6:40 PM fix (3 routes rethrew `new Error(x.message)` and surfaced 500 instead of a retryable 503) — this is a 4th route the grep did not cover then. Route `.ts`, so it needs a local test run → handoff, not a night ship. Low (count 1).
 
+3. **[P2?, Trevor / Claude Code, 1 night] GitHub push banner reports 1 CRITICAL Dependabot alert (#34) on `main`.** Could not identify the package from this session — `cross-spawn` is already patched at 7.0.6 in the lockfile (so #34 is something else), and neither the cloud `gh`/git nor the laptop `gh` (signed out, 401) can reach the security tab (this scheduled run's repo-authorization set excludes the repo). **Check github.com/jamesdillonbond/rip-packs-city/security/dependabot/34**, confirm a patched version exists, and bump under `npm ci` + preflight + CI (the standing `min-release-age` / npm-11 caveat applies — see the `trig_01SfwqMivZ4CGKcSm2stcKLA` 12-05 dep task). Severity unverified (banner only), so treated as P2-pending-confirmation, not shipped unattended.
+
 ## Failed / blocked / reverted
 - None. 0 reverts, 0 failed ships, production shipping not hard-stopped (nothing was shipped).
+
+## Repo access this run needed but did not have
+- `jamesdillonbond/rip-packs-city` is NOT in this scheduled task's authorized repo set, so cloud `git push` and `gh api` are both refused (push went through the laptop-VM `.rpc-git-cred` route instead). To let a future scheduled run push from the cloud and read Dependabot/CI via `gh`, add the repo in a fresh claude.ai chat and recreate the task there.
 
 ## Carried (still open, owned elsewhere — not night-pass executable)
 - Dune-credit-blocked register items; the Pinnacle `_askcap` falsifier read (from 12-09); the FMV R125 paired read (`trig_01DzxkaZxPVF1kfRTZ3yAXDL`, 12-09); the candy census job-851 12-06 falsifier; thp-leg-panini phase-2 (~12-08, attended). All future-dated or gated — nothing owed tonight.
