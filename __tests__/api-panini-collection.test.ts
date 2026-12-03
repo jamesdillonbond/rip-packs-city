@@ -6,9 +6,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
  * collection, a malformed username is not "0 cards", an unpriced card is not $0.
  */
 
-const state: { rpc: { data: unknown; error: unknown }; profile: { data: unknown; error: unknown }; history: { data: unknown; error: unknown } } = {
+const state: { rpc: { data: unknown; error: unknown }; profile: { data: unknown; error: unknown; delayMs?: number }; history: { data: unknown; error: unknown } } = {
   rpc: { data: null, error: null },
-  profile: { data: null, error: null },
+  profile: { data: null, error: null, delayMs: 0 },
   history: { data: [], error: null },
 }
 const historyCalls: unknown[][] = []
@@ -26,7 +26,9 @@ vi.mock("@/lib/supabase", () => ({
     rpc: (fn: string, args: unknown) => {
       if (fn === "panini_profile_holdings") {
         profileCalls.push(args)
-        return { then: (resolve: any) => resolve(state.profile) }
+        const d = state.profile.delayMs ?? 0
+        const out = { data: state.profile.data, error: state.profile.error }
+        return { then: (resolve: any) => (d > 0 ? setTimeout(() => resolve(out), d) : resolve(out)) }
       }
       calls.push(args)
       return { then: (resolve: any) => resolve(state.rpc) }
@@ -150,6 +152,38 @@ describe("GET /api/panini-collection", () => {
   it("an unread pack count stays null, never 0", () => {
     const p = parsePaniniProfileHoldings({ ...WALKED, walk: { ...WALKED.walk, unopened_packs: null } })
     expect(p?.walk?.unopenedPacks).toBeNull()
+  })
+
+  it("waits past the 8 s default for a cold whale read that completes — an answer, not a 503 (2026-12-02, #228 class)", async () => {
+    vi.useFakeTimers()
+    try {
+      state.profile = { data: WALKED, error: null, delayMs: 12_000 }
+      const pending = GET(req("?username=jamesdillonbond"))
+      await vi.advanceTimersByTimeAsync(12_500)
+      const res = await pending
+      expect(res.status).toBe(200)
+      expect((await res.json()).profile.cardsHeld).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("a read still running at the 25 s budget is an honest retryable error, never a collection (control)", async () => {
+    vi.useFakeTimers()
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const err = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      state.profile = { data: WALKED, error: null, delayMs: 60_000 }
+      const pending = GET(req("?username=jamesdillonbond"))
+      await vi.advanceTimersByTimeAsync(25_500)
+      const res = await pending
+      expect(res.status).toBeGreaterThanOrEqual(500)
+      expect(JSON.stringify(await res.json())).not.toContain("packcard-1__1_10")
+    } finally {
+      warn.mockRestore()
+      err.mockRestore()
+      vi.useRealTimers()
+    }
   })
 })
 

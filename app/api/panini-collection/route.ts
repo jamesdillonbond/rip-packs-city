@@ -41,6 +41,14 @@ const PANINI_VALUE_HISTORY_DAYS = 30
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
 
+/** 2026-12-02 (#228 class, the lever that worked on /api/wallet-summary): the two collection reads
+ *  wait up to 25 s, not the 8 s default. Measured: `scottyj111` (29,422 cards) took 24 s cold for both
+ *  functions run back to back, 0.9 s + 1.6 s warm; the cost is ~146k buffers of per-card serial lookups
+ *  on the 15 GB panini_card_serials, which no rewrite removes. Three 8 s RPC_READ_TIMEOUTs 12-02
+ *  11:25 AM – 12:20 PM PT turned reads that would have COMPLETED into 503s. 25 s stays under
+ *  maxDuration (30 s) and the service_role statement_timeout (30 s). */
+export const PANINI_COLLECTION_READ_BUDGET_MS = 25_000
+
 export async function GET(req: NextRequest) {
   const raw = (req.nextUrl.searchParams.get("username") ?? "").trim()
   if (!raw) {
@@ -57,8 +65,8 @@ export async function GET(req: NextRequest) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const db = supabaseAdmin as any
     const [seen, held, history] = await Promise.all([
-      boundedRead(db.rpc("panini_owner_cards", { p_username: username, p_limit: 200 }), "panini-collection"),
-      boundedRead(db.rpc("panini_profile_holdings", { p_username: username, p_limit: 500 }), "panini-collection-profile"),
+      boundedRead(db.rpc("panini_owner_cards", { p_username: username, p_limit: 200 }), "panini-collection", PANINI_COLLECTION_READ_BUDGET_MS),
+      boundedRead(db.rpc("panini_profile_holdings", { p_username: username, p_limit: 500 }), "panini-collection-profile", PANINI_COLLECTION_READ_BUDGET_MS),
       // 2026-10-26: recorded collection value (panini_portfolio_daily). Its own panel: a failure
       // here is `valueHistory: null` ("couldn't load"), never a failed collection.
       boundedRead(
