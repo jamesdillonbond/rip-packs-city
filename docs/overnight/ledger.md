@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-02 · 5:50 PM PT — 🐋 Panini Collection tab waits 25 s for a cold whale instead of 503ing at 8 s (#228 class)
+- **Why:** 3 `RPC_READ_TIMEOUT` (8 s) on `/api/panini-collection` 11:25 AM – 12:20 PM PT today. Measured on the largest walked collector (`scottyj111`, 29,422 cards): `panini_owner_cards` + `panini_profile_holdings` 24.1 s cold back to back (52k disk reads), 0.9 s + 1.6 s warm. Per-node buffers: ~146k are per-card serial lookups on the 15 GB `panini_card_serials`, which a rewrite cannot remove (de-duplicating the edition joins would save ~10–20 %), so the lever is the route's wait — the one that closed the same class on `/api/wallet-summary` and `/api/collection-snapshot`.
+- **Code:** both reads take `PANINI_COLLECTION_READ_BUDGET_MS = 25_000` (under `maxDuration` 30 and the service_role 30 s statement_timeout). The tab's client fetch has no deadline of its own. Tests: a 12 s read → 200; control: a 60 s read → honest error at 25 s with no collection bytes; planted defect (8 s default) reds the first. tsc + lint:ratchet green.
+- **Exit / falsifier:** no `RPC_READ_TIMEOUT` on this route for 30 days; a hit now means a read past 25 s → a stored per-username snapshot is the next lever.
+- **Revert:** `git revert` "panini-collection: 25 s read budget …".
+
 ### 2026-12-02 · 5:42 PM PT — 🔐 edge: pinnacle-owner-discovery accepts the Vault cron gate (step 1 of moving it off GitHub schedules)
 - **Why:** its only caller is a GitHub schedule that now fires ~1–3×/day; at 2,000 blocks a run the backward Deposit scan (window ~144.17M → floor 137.39M, ~3,400 runs) would take years, and the resolver's unresolved head waits on its owner rows. Step 2 (next entry) adds a pg_cron job.
 - **Code:** `supabase/functions/pinnacle-owner-discovery/index.ts` — Bearer INGEST_SECRET_TOKEN OR `x-rpc-gate-key` checked by `_shared/cron-gate.ts` (exact `compute-pinnacle-pack-ev` precedent); also closes the unset-env hole (`Bearer undefined` passed when the secret was missing). `deno check` + `deno lint` + Deno harness (127/127) + preflight green. Deployed via `edge-fn-deploy.yml`.
