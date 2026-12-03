@@ -123,7 +123,10 @@ Run from the connected repo. Flag only NEW violations.
 
 - `app/sitemap.ts` / `/sitemap.xml` — an index of child sitemaps; sum `<loc>` across children. **Dated
   samples, not a target:** 33,423 on 2026-08-27; **~75.2K on 2026-10-17** (9 children, 0–8, all 200;
-  children 1–8 = 75,078). The growth is catalogue growth (more collections and editions), not a defect. Flag a
+  children 1–8 = 75,078); **~130.4K on 2026-12-02** (9 children all 200; child 0 = 202 incl. Pinnacle hubs, child 4 = 8,649 incl.
+  4,023 Pinnacle). ⚠ **Fetch the children through a BROWSER, never a curl burst** — the `Entity page sweep` firewall rule (#235)
+  answers a scripted fetcher's rapid requests with a Vercel Security Checkpoint 403, which reads like missing children (12-02: 6 of 9).
+  The growth is catalogue growth (more collections and editions), not a defect. Flag a
   child that is not 200, or a total that FALLS sharply, not a total above an old sample.
 - Spot-check 2–3 entity/insights pages (raw HTML): self-canonical + `application/ld+json` +
   `<meta name="robots" content="index, follow">`. **Home page** was the known gap (no canonical / no

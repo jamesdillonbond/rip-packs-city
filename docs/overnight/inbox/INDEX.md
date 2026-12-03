@@ -35,7 +35,7 @@ failure it documents.
 ---
 
 ## 2026-12-02 — 2 filings
-- [candy-wallet-refresh new MEDIUM failure_rate (5/19, 'time budget reached before the last page') — demand-driven page-truncation that defers to the next run, same accepted deferred-page class as wallet-pack-value-cache; NOT in yesterday's baseline; quiet-window re-measure whether deferred pages catch up before any budget sizing — rpc-daytime-monitor, LOW](2026-12-02T1913Z-rpc-daytime-monitor-candy-wallet-refresh-time-budget-truncation.md)
+- [✅ DISPOSITIONED 12-02 5:27 PM PT (Claude Code cloud): working as designed, no budget change — the lane does NOT re-run a truncated wallet (0 re-runs of the 5 truncated wallets in 72 h; the filing's premise is wrong) but the Candy census covers them (all 5 seen within minutes, 470–8,472 rows each in 2 d) — candy-wallet-refresh new MEDIUM failure_rate (5/19, 'time budget reached before the last page') — demand-driven page-truncation that defers to the next run, same accepted deferred-page class as wallet-pack-value-cache; NOT in yesterday's baseline; quiet-window re-measure whether deferred pages catch up before any budget sizing — rpc-daytime-monitor, LOW](2026-12-02T1913Z-rpc-daytime-monitor-candy-wallet-refresh-time-budget-truncation.md)
 - [rpc-weekly-topshot-realign first run FAILED — run_weekly_topshot_realign() inserts into the GENERATED column duration_ms (the twin bug fixed in 184251 / 213338, uncaught in the new weekly wrapper); WEEKLY job so it won't retry for ~7 days and the miskeyed-subedition realign did not land this week — rpc-daytime-monitor, HIGH](2026-12-02T1610Z-rpc-daytime-monitor-weekly-topshot-realign-duration-ms-generated-column.md)
 
 ## 2026-11-30 — 2 filings
