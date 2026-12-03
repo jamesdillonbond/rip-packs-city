@@ -1,4 +1,4 @@
-# Inbox index — 725 live filings
+# Inbox index — 726 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,7 +34,8 @@ failure it documents.
 
 ---
 
-## 2026-12-03 — 1 filing
+## 2026-12-03 — 2 filings
+- [⚙ TUNING (info-class): topshot-sales-history-backfill cron_silent is a miscalibrated watchlist threshold — real cadence ~14–19h exceeds max_silent_minutes=1014 (seed "338 min" is stale), so the detector trips on healthy "nothing-to-backfill" ticks (last 4 runs all ok, ~0.15s); re-seed/raise the threshold, one config UPDATE, no code — rpc-daytime-monitor, LOW](2026-12-03T1617Z-rpc-daytime-monitor-topshot-sales-history-backfill-cadence-watchlist-miscalibrated.md)
 - [⏸ DISPOSITIONED 12-02 9:33 PM PT: Origins Box 8967 / Case 8968; cannot seed until the Origins topper + Premium Pack dists exist (only Collector Pack 8966 does) — partial seed forbidden, focus steer owns it — designed-class / NOT a regression; self-healing (clears when a container is opened); fix is additive data only — topshot_container_missing_recipe_count BREACH (value 2, breach_at 1): 2 new Top Shot box/case drops (first seen ≤30 d) have no pack_container_recipes row so refresh_container_pack_ev shows NO EV; seed a description recipe from Dapper metadata.description (packs.md box/case; template 20261112144751) — rpc-daytime-monitor, LOW](2026-12-03T0504Z-rpc-daytime-monitor-topshot-container-missing-recipe-breach.md)
 
 ## 2026-12-02 — 2 filings
