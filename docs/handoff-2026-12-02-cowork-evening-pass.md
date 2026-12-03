@@ -1,6 +1,6 @@
 # Cowork evening pass — 2026-12-02 (from ~5:22 PM PT)
 
-**Verdict: GREEN · 4 shipped · 0 reverted.** Trevor: "work autonomously for the next 12 hours … fix any issues you encounter." Cowork cloud with the repo attached (`add_repo`, push direct). A Claude Code session was committing concurrently until ~5:30 PM PT; every push was rebased onto its tip.
+**Verdict: GREEN · 9 shipped · 0 reverted.** Trevor: "work autonomously for the next 12 hours … fix any issues you encounter." Cowork cloud with the repo attached (`add_repo`, push direct). A Claude Code session was committing concurrently until ~5:30 PM PT; every push was rebased onto its tip.
 
 ## Health at start (5:23 PM PT)
 Security arms all `[]`, 0 trust-health breaches, `topshot_sold_floor_asks_found` 3. Pipeline alerts are the known classes (Panini per-walk cap, Atlas/Flow 403 base rates, candy-wallet-refresh budget). Vercel 24 h errors: the 1:20 AM PT Supabase API blip plus single section timeouts.
@@ -10,6 +10,11 @@ Security arms all `[]`, 0 trust-health breaches, `topshot_sold_floor_asks_found`
 2. **Our own QA sweeps counted as human traffic** (same commit): `lib/bot-ua.ts` flags `rpc-qa`, `rpc-built-render`, `claude-code` (69 one-event sessions in 30 days).
 3. **Pinnacle HIGH / MEDIUM / LOW held to the pin's live ask** (`20261203013410`, `_askcap`, ledger 5:45 PM PT). The 11-24 read had measured the win and left it "gated on #193", which shipped 10-23. Out-of-sample on sales since 11-24: HIGH 80.6 → 82.3 % within ±25 % (WAPE 24.3 → 22.3), MEDIUM 81.7 → 84.8 (35.9 → 29.2), LOW 71.1 → 71.1 (25.5 → 22.9). Only an ask updated within 7 days counts. The real writer applied it within the hour: 79 pins capped, 0 left above a fresh ask; the live pin page shows FMV = floor ask. Pin + drift-guard registration; 326/326 DB pins green locally.
 4. **Panini Collection tab: 25 s read budget** (`bba17e5`, ledger 5:50 PM PT). Three 8 s `RPC_READ_TIMEOUT`s today. The largest walked collector (29,422 cards) reads in 24 s cold / 2.5 s warm; the cost is per-card serial lookups on the 15 GB serials table, so the lever is the wait (same as `/api/wallet-summary`). Tests + planted defect.
+5. **Panini binder opens on the reader's linked Panini username** (ledger 6:05 PM PT). With no URL / device wallet, `PaniniCollection` asks `/api/profile/me` then `/api/profile/collector-identities?summary=0` (new flag skips the expensive summary) and loads the first `panini-blockchain` username, unless the reader already typed one.
+6. **Email-settings copy stopped promising what nothing does** (ledger 6:10 PM PT). `/dashboard/notifications`: the address is the sign-in one; the weekly digest goes out every week; saving does not wait on the confirmation link. Concierge field dictionary corrected to match.
+7. **Analytics portfolio reads a whale wallet in one call; hold-time counts in SQL** (`fbe409f`, `20261203022119`, ledger 6:30 PM PT). `/api/analytics` read `get_wallet_moments_with_fmv` as 10 offset pages that each re-ranked the wallet; now one 10k-row read on a 25 s budget (`maxDuration` 30). `/api/wallet-hold-time` paged `moment_acquisitions` and 500'd on its own 8 s timeout; now `get_wallet_hold_time_buckets()` (identical counts on the 6 largest wallets) and timeouts answer 503.
+8. **Three more routes answered their own read timeout as 500** (`bbbc3a2`, ledger 6:40 PM PT). `wallet-cost-basis`, `wallet-sales-history` and `topshot-serial-search` rethrew read errors as `new Error(message)`, dropping `RPC_READ_TIMEOUT`. Fixed + a tree-walk guard over every `boundedRead` route (139) banning the expression at zero.
+9. **Analytics page retries a retryable wallet timeout once** (`54a137d`, ledger 6:45 PM PT). Live check of item 7 on the 15.9k-Moment wallet behind your dashboard's "My offers" link: cold 503 at 26.8 s (honest, retryable), then 200 at 17.5 s, then 2 s warm; the function is ~1 s warm, so only a cold cache misses. The page now asks once more on a `retryable: true` 503 instead of showing "try again in a minute".
 
 ## Measured, nothing to change
 - **Sign-in is not leaking.** 56 magic-link requests from 40 browsers in 30 days; every account created in 45 days confirmed. The one leak after sign-up (accounts with no saved wallet) was already addressed 11-30 (inline add-wallet form on `/dashboard/packs`); its most persistent case last visited before that fix.
@@ -17,6 +22,7 @@ Security arms all `[]`, 0 trust-health breaches, `topshot_sold_floor_asks_found`
 - **`ownership-onchain-walk`** walked 3,200 wallets/day through 11-30 and 1,600/day on 12-01 and 12-02 (4 → 2 runs/day), because its only trigger is a GitHub schedule. It hits its budget every run. Moving it to cron-job.org needs the ingest token — yours (already listed in focus.md's 12-02 5:28 PM steer).
 - **Entity-page section timeouts** are rare tails (means 50–300 ms over 4 months) and degrade one section, not the page.
 - **Register / feedback / inbox:** 6 open + 2 partial known-issues, all blocked (Dune credits until 12-13, your decisions, or the 12-07 gate read). Feedback queue and beta inbox fully drained. Inbox dispositioned.
+- **Dependabot #34 (cross-spawn, critical)** is deliberate: `f22eb5b` pinned 7.0.6 back because 7.1.2 is inside the 7-day `min-release-age` gate; the 12-05 scheduled task bumps it. Dev-only, Windows-only exploit path.
 - **Panini parity matrix** is complete for every row RPC has data for. All Day and Candy already apply the ask ceiling in fmv-recalc.
 
 ## Queued for Trevor / Claude Code
@@ -42,4 +48,4 @@ from j group by 1 order by 1;
 ```
 
 ## Revert paths
-All in the ledger entries above (5:35, 5:45, 5:50 PM PT 12-02).
+All in the ledger entries above (5:35, 5:45, 5:50, 6:05, 6:10, 6:30, 6:40, 6:45 PM PT 12-02).
