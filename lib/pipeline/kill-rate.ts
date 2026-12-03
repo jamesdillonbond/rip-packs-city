@@ -400,6 +400,37 @@ export type WallMap = ReadonlyMap<string, number | null>
 export const HEARTBEAT_SUFFIX = '-heartbeat'
 
 /**
+ * Lanes that write `<name>-heartbeat` and BY DESIGN never a terminal `<name>`
+ * row, so they always read `unverified`. Used ONLY to word the report — the
+ * VERDICT stays data-discriminated (see the UNVERIFIED block in classifyKillRate):
+ * a lane named here that ever writes a terminal row is classified on its rows.
+ *
+ * Why the report needs it (2026-12-02): `gha-schedule-heartbeat` (the repo-wide
+ * scheduler sample, written by ~10 workflows and read by
+ * `rpc_gha_schedule_watchdog()`) printed as `gha-schedule` under "Any OTHER name
+ * here needs the sentinel silence/zero-yield arms" — a false lead on every run,
+ * which teaches a reader to skip the one block that names an unwatched lane.
+ *
+ * ⚠ Not a stale-able allowlist: `__tests__/pipeline-kill-rate-heartbeat-only-lanes.test.ts`
+ * asserts each name still has a `<name>-heartbeat` writer under `.github/workflows`.
+ */
+export const HEARTBEAT_ONLY_BY_DESIGN: Readonly<Record<string, string>> = {
+  'dead-lane-backstop': 'GHA scheduler-liveness probe (.github/workflows/dead-lane-backstop.yml)',
+  'gha-schedule': 'repo-wide GHA scheduler heartbeat, read by rpc_gha_schedule_watchdog()',
+}
+
+/** Split `unverified` records into the by-design heartbeat-only lanes and the rest. */
+export function splitUnverified<T extends { pipeline: string; verdict: string }>(
+  records: readonly T[],
+): { byDesign: T[]; unexplained: T[] } {
+  const unverified = records.filter((r) => r.verdict === 'unverified')
+  return {
+    byDesign: unverified.filter((r) => Object.hasOwn(HEARTBEAT_ONLY_BY_DESIGN, r.pipeline)),
+    unexplained: unverified.filter((r) => !Object.hasOwn(HEARTBEAT_ONLY_BY_DESIGN, r.pipeline)),
+  }
+}
+
+/**
  * ⚠ THE SECOND MARKER CONVENTION, and why this is not scope creep.
  *
  * `app/api/wallet-backfill-multicollection` predates `lib/pipeline/heartbeat.ts`

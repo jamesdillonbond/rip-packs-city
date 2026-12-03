@@ -35,7 +35,7 @@
 import { readFileSync, existsSync, readdirSync, statSync } from 'fs'
 import { resolve, join, relative, sep } from 'path'
 import { createClient } from '@supabase/supabase-js'
-import { correlateRuns } from '../../lib/pipeline/kill-rate.ts'
+import { correlateRuns, splitUnverified, HEARTBEAT_ONLY_BY_DESIGN } from '../../lib/pipeline/kill-rate.ts'
 import { extractRouteWall } from '../../lib/pipeline/route-walls.ts'
 import { stripComments } from '../lib/strip-comments.mjs'
 
@@ -181,13 +181,25 @@ if (JSON_OUT) {
   // measure, and a reader skimming for 🚨 would otherwise read that as a clean
   // bill of health for a lane nothing is watching.
   if (unverified.length) {
+    const { byDesign, unexplained } = splitUnverified(records)
+    const fmt = (rs) => rs.map((r) => `${r.pipeline} (${r.ticks} markers)`).join(', ')
     console.log(
       `\n❔ ${unverified.length} pipeline(s) UNVERIFIED — a marker with no terminal writer anywhere in` +
-        '\n  the window. NOT a 100% kill rate; this instrument cannot see them at all.' +
-        `\n  ${unverified.map((r) => `${r.pipeline} (${r.ticks} markers)`).join(', ')}` +
-        '\n  Expected for dead-lane-backstop (a GHA liveness probe, heartbeat-only by design).' +
-        '\n  Any OTHER name here needs the sentinel silence/zero-yield arms, not this one.'
+        '\n  the window. NOT a 100% kill rate; this instrument cannot see them at all.'
     )
+    if (byDesign.length) {
+      console.log(
+        `  Expected — heartbeat-only by design: ${fmt(byDesign)}` +
+          byDesign.map((r) => `\n    ${r.pipeline}: ${HEARTBEAT_ONLY_BY_DESIGN[r.pipeline]}`).join('')
+      )
+    }
+    if (unexplained.length) {
+      console.log(
+        `  ⚠ NOT explained — needs the sentinel silence/zero-yield arms, not this one: ${fmt(unexplained)}`
+      )
+    } else {
+      console.log('  No unexplained UNVERIFIED lane.')
+    }
   }
   console.log('')
 }
