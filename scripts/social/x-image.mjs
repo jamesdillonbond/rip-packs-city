@@ -595,7 +595,8 @@ async function main() {
 // Ten cards, 5×2: rank, "No. N pick" (2026 draft; none when not drafted in 2026), the player's
 // STANDARD Rookie Debut moment (Trevor: "use their standard Rookie Debut moment image, some seem
 // to use parallel images" — the API returns a sold moment of the base edition only), name, team,
-// season per-game line, sales volume and count. Same data as the text: /api/public/insights/rookie-sales.
+// season per-game line, sales volume and count, and the standard Rookie Debut's low ask (Trevor, 12-02),
+// with the time those asks were read in the subtitle. Same data as the text: /api/public/insights/rookie-sales.
 async function wedItems(warnings) {
   const d = await getJson("rookie-sales?class=2026&limit=10")
   const rows = (d.rows ?? []).filter((r) => r.sales > 0).slice(0, 10)
@@ -612,6 +613,8 @@ async function wedItems(warnings) {
       line: r.season ? `${r.season.ppg.toFixed(1)} PPG · ${r.season.rpg.toFixed(1)} RPG · ${r.season.apg.toFixed(1)} APG` : "",
       price: usd(r.gmv_usd),
       sales: `${Number(r.sales).toLocaleString("en-US")} sales`,
+      ask: r.rd_low_ask != null ? `Rookie Debut low ask $${Number(r.rd_low_ask).toLocaleString("en-US", { minimumFractionDigits: r.rd_low_ask % 1 ? 2 : 0, maximumFractionDigits: 2 })}` : "",
+      askAt: r.rd_low_ask_at ?? null,
       img: imgs[i] ? String(imgs[i]) : null,
     }
   })
@@ -623,10 +626,15 @@ function wedPage({ items, meta, fonts, logo, now }) {
   const through = meta.stats_through
     ? new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "numeric", day: "numeric" }).format(new Date(`${meta.stats_through}T12:00:00Z`))
     : null
+  // The asks are read in a rolling cycle: the subtitle states the OLDEST read among the ten.
+  const askTimes = items.map((it) => it.askAt).filter(Boolean).sort()
+  const asksAt = askTimes.length
+    ? new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(new Date(askTimes[0]))
+    : null
   const card = (it) => `<div class="card"><div class="top"><span class="rank">${it.rank}</span>${it.pick ? `<span class="pick">No. ${it.pick} pick</span>` : ""}</div>
     <div class="art">${it.img ? `<img src="${it.img}">` : `<span class="noimg">${esc(it.title)}</span>`}</div>
     <div class="name">${esc(it.title)}</div><div class="team">${esc(it.team)}</div><div class="stat">${esc(it.line) || "&nbsp;"}</div>
-    <div class="price">${esc(it.price)}</div><div class="sales">${esc(it.sales)}</div></div>`
+    <div class="price">${esc(it.price)}</div><div class="sales">${esc(it.sales)}</div><div class="ask">${esc(it.ask) || "&nbsp;"}</div></div>`
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face{font-family:Barlow;src:url(data:font/ttf;base64,${fonts.barlow}) format("truetype")}
 @font-face{font-family:Mono;src:url(data:font/ttf;base64,${fonts.mono}) format("truetype")}
@@ -652,9 +660,10 @@ h1{font-size:54px;line-height:.9;text-transform:uppercase}h1 em{font-style:norma
 .stat{font-family:Mono,monospace;font-size:10.5px;color:#F2F2F2;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .price{font-family:Mono,monospace;font-size:24px;color:#fff;margin-top:4px;line-height:1}
 .sales{font-family:Mono,monospace;font-size:12.5px;color:#FF4D40;margin-top:3px}
+.ask{font-family:Mono,monospace;font-size:12.5px;color:#fff;opacity:.85;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 footer{display:flex;justify-content:space-between;gap:16px;font-family:Mono,monospace;font-size:16px;color:#BFC0BF}footer b{color:#fff;font-weight:400}
 </style></head><body><div class="bg"></div><div class="stripe"></div><div class="wrap">
-<header><div><h1>2026 rookie class · <em>top 10 by sales</em></h1><div class="sub">NBA Top Shot · marketplace sales since release, every edition · as of ${esc(asOf)} PT · USD</div></div>
+<header><div><h1>2026 rookie class · <em>top 10 by sales</em></h1><div class="sub">NBA Top Shot · marketplace sales since release, every edition · as of ${esc(asOf)} PT${asksAt ? ` · low asks ${esc(asksAt)} PT` : " · USD"}</div></div>
 <img class="logo" src="data:image/png;base64,${logo}"></header>
 <div class="grid">${items.map(card).join("")}</div>
 <footer><span><b>rippackscity.com/insights/rookies</b></span><span>Pick = 2026 NBA Draft${through ? ` · per-game stats: ${meta.stats_season ? `${meta.stats_season - 1}-${String(meta.stats_season).slice(2)} ` : ""}regular season through ${through}` : ""}</span><span>@RipPacksCity</span></footer>
@@ -663,7 +672,7 @@ footer{display:flex;justify-content:space-between;gap:16px;font-family:Mono,mono
 
 async function wedMain(out, outDir) {
   const { items, meta } = await wedItems(out.warnings)
-  out.items = items.map(({ img, ...it }) => it)
+  out.items = items.map(({ img, askAt, ...it }) => it)
   if (!items.length) {
     out.warnings.push("no rookie sales on the board — no image")
     console.log(JSON.stringify(out, null, 2))
@@ -685,13 +694,16 @@ async function wedMain(out, outDir) {
       const foot = document.querySelector("footer")?.getBoundingClientRect().top ?? h
       return {
         off: [...document.querySelectorAll(".card")].filter((c) => c.getBoundingClientRect().bottom > Math.min(foot, h) + 1).map((c) => c.querySelector(".name")?.textContent),
-        cut: [...document.querySelectorAll(".name,.team,.stat")].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent),
+        cut: [...document.querySelectorAll(".name,.team,.stat,.ask")].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent),
         footer: (() => { const f = document.querySelector("footer"); return f && f.scrollWidth > f.clientWidth + 1 })(),
+        // The subtitle carries the asks' read time; one wrapping onto a second line pushes the grid down.
+        subWrap: (() => { const s = document.querySelector(".sub"); return s && s.getBoundingClientRect().height > 30 })(),
       }
     }, H)
     if (bad.off.length) out.warnings.push(`card pushed off the canvas for ${bad.off.join("; ")}`)
     if (bad.cut.length) out.warnings.push(`text ellipsized on the image: ${bad.cut.join("; ")}`)
     if (bad.footer) out.warnings.push("footer text overflows")
+    if (bad.subWrap) out.warnings.push("subtitle wraps to two lines")
     const file = join(outDir, "rpc-wed-1.png")
     await pg.screenshot({ path: file, type: "png" })
     writeFileSync(join(outDir, "rpc-wed-1.html"), html)

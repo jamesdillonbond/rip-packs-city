@@ -25,6 +25,11 @@
 //     display name; a name with zero or several ESPN athletes gets NO season line (null), never
 //     one of them.
 //   • Draft pick = lib/insights/draft-2026.ts (null = not drafted in 2026).
+//   • Low ask = Top Shot's lowest listing on the player's STANDARD Rookie Debut edition, from
+//     `badge_editions.low_ask` (re-read from Top Shot in a ~2 h rolling cycle), with that row's
+//     `updated_at` as `rd_low_ask_at` (Trevor, 12-02: "incorporate a rookie debut standard's low
+//     ask for each of these"). THREE states, never two: no badge row read yet → both null; a row
+//     read with no listing → rd_low_ask null, rd_low_ask_at set; a listing → both set.
 //
 // Every read is paged past PostgREST's 1,000-row cap, and a failed or truncated read THROWS —
 // a partial count must never publish as the class total.
@@ -63,7 +68,14 @@ export type RookieSalesRow = {
   first_sale_at: string | null
   image_nft_id: string | null
   season: SeasonLine | null
+  /** Lowest ask on the standard Rookie Debut (USD); null = no listing seen or not read. */
+  rd_low_ask: number | null
+  /** When that ask was read from Top Shot; null = the edition has not been read at all. */
+  rd_low_ask_at: string | null
 }
+
+/** One `badge_editions` row: the standard Rookie Debut edition's live low ask. */
+export type AskRow = { external_id: string; low_ask: number | string | null; updated_at: string | null }
 
 export type RookieSalesBoard = {
   rows: RookieSalesRow[]
@@ -90,18 +102,22 @@ export function buildRookieSalesBoard(input: {
   games: GameRow[]
   /** Atlas's parallel name per nft_id ('Standard' for the base moment). Missing = unconfirmed. */
   nftParallel?: Record<string, string>
+  /** badge_editions rows for the standard Rookie Debut editions. Missing row = not read. */
+  asks?: AskRow[]
 }): RookieSalesBoard {
   const parallelOf = input.nftParallel ?? {}
+  const askByExt = new Map((input.asks ?? []).map((a) => [a.external_id, a]))
   const cohort = new Set(input.cohort)
   const edById = new Map(input.editions.filter((e) => cohort.has(e.player_name)).map((e) => [e.id, e]))
 
-  type Acc = { team: string | null; sales: number; gmv: number; first: string | null; img: { nft: string; at: string } | null }
+  type Acc = { team: string | null; sales: number; gmv: number; first: string | null; img: { nft: string; at: string } | null; rdExt: string | null }
   const acc = new Map<string, Acc>()
-  for (const name of cohort) acc.set(name, { team: null, sales: 0, gmv: 0, first: null, img: null })
+  for (const name of cohort) acc.set(name, { team: null, sales: 0, gmv: 0, first: null, img: null, rdExt: null })
   // Team: the newest edition's team is no better than any other for a rookie, so take any non-null.
   for (const e of edById.values()) {
     const a = acc.get(e.player_name)!
     if (!a.team && e.team_name) a.team = e.team_name
+    if (isStandardRookieDebut(e)) a.rdExt = e.external_id
   }
   let latest: string | null = null
   for (const s of input.sales) {
@@ -139,6 +155,13 @@ export function buildRookieSalesBoard(input: {
     return { games: gs.length, ppg: avg("points"), rpg: avg("rebounds"), apg: avg("assists"), through: last }
   }
 
+  const lowAsk = (ext: string | null): { rd_low_ask: number | null; rd_low_ask_at: string | null } => {
+    const r = ext ? askByExt.get(ext) : undefined
+    if (!r) return { rd_low_ask: null, rd_low_ask_at: null }
+    const n = r.low_ask == null ? NaN : Number(r.low_ask)
+    return { rd_low_ask: n > 0 ? round2(n) : null, rd_low_ask_at: r.updated_at ?? null }
+  }
+
   const rows = [...acc.entries()]
     .map(([player_name, a]) => ({
       rank: 0,
@@ -150,6 +173,7 @@ export function buildRookieSalesBoard(input: {
       first_sale_at: a.first,
       image_nft_id: a.img?.nft ?? null,
       season: seasonLine(player_name),
+      ...lowAsk(a.rdExt),
     }))
     .sort((x, y) => y.gmv_usd - x.gmv_usd || y.sales - x.sales || x.player_name.localeCompare(y.player_name))
     .map((r, i) => ({ ...r, rank: i + 1 }))
@@ -267,5 +291,15 @@ export async function fetchRookieSales2026(db: Db): Promise<RookieSalesBoard> {
     }
   }
 
-  return buildRookieSalesBoard({ cohort, editions, sales, athletes, games, nftParallel })
+  // The standard Rookie Debut's live low ask (see the header). A failed read throws like the rest.
+  const rdExts = [...new Set(editions.filter(isStandardRookieDebut).map((e) => e.external_id))]
+  const asks: AskRow[] = []
+  for (let i = 0; i < rdExts.length; i += 100) {
+    const r = await db.from("badge_editions").select("external_id, low_ask, updated_at")
+      .eq("collection_id", TOP_SHOT).in("external_id", rdExts.slice(i, i + 100)).limit(1000)
+    if (r.error) throw new Error(`badge_editions: ${r.error.message}`)
+    asks.push(...((r.data ?? []) as AskRow[]))
+  }
+
+  return buildRookieSalesBoard({ cohort, editions, sales, athletes, games, nftParallel, asks })
 }

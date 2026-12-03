@@ -328,6 +328,11 @@ async function tue() {
 // made weekly). One long post naming all ten, each line ending with the team's official hashtag,
 // the image (x-image.mjs --slot wed: standard Rookie Debut moment, draft pick, season per-game
 // line) attached, and the link in a 2/2 reply. Source: /api/public/insights/rookie-sales.
+// Each line also carries the low ask on the player's STANDARD Rookie Debut (Trevor, 12-02: "We should
+// also incorporate a rookie debut standard's low ask" → "Instead of putting RD on these, just put
+// 'low ask'"; posted with no explainer line: https://x.com/rippackscity/status/2128308688410865722).
+// The ask is RPC's rolling Top Shot read (~2 h cycle): one older than LOW_ASK_STALE_H, or missing,
+// is a warning — re-run after the next read, or check it on Top Shot.
 // Team hashtags: only ones Trevor confirmed live (they show the team's logo emoji on X); a team
 // missing here gets no hashtag and a warning — never a guessed one.
 const TEAM_HASHTAG = {
@@ -405,6 +410,11 @@ async function espnSeasonCheck(rows, warnings) {
   return out
 }
 
+const LOW_ASK_STALE_H = 2.5
+const ptTime = (iso) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(new Date(iso)) + " PT"
+// A low ask keeps its cents ($99.79, $107.97) — usd() rounds $100+ to whole dollars.
+const askUsd = (n) => "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })
+
 async function wed(ctx) {
   const link = `${SITE}/insights/rookies?class=2026`
   const skip = SKIP_DATES[ctx.date]?.wed
@@ -416,8 +426,19 @@ async function wed(ctx) {
   const lines = rows.map((r) => {
     const tag = TEAM_HASHTAG[r.team_name]
     if (!tag) warnings.push(`no confirmed hashtag for ${r.team_name ?? "unknown team"} (${r.player_name}) — line has none; ask Trevor`)
-    return `${r.rank}. ${r.player_name} — ${usd(r.gmv_usd)} · ${int(r.sales)} sales${tag ? ` ${tag}` : ""}`
+    const ask = r.rd_low_ask != null ? ` · low ask ${askUsd(r.rd_low_ask)}` : ""
+    return `${r.rank}. ${r.player_name} — ${usd(r.gmv_usd)} · ${int(r.sales)} sales${ask}${tag ? ` ${tag}` : ""}`
   })
+  const askTimes = []
+  for (const r of rows) {
+    if (r.rd_low_ask_at == null) warnings.push(`low ask: ${r.player_name}'s standard Rookie Debut has not been read from Top Shot — line has no low ask; check it on Top Shot`)
+    else if (r.rd_low_ask == null) warnings.push(`low ask: no standard Rookie Debut listed for ${r.player_name} (read ${ptTime(r.rd_low_ask_at)}) — line has no low ask; check Top Shot`)
+    if (r.rd_low_ask_at) {
+      askTimes.push(r.rd_low_ask_at)
+      const h = (Date.now() - Date.parse(r.rd_low_ask_at)) / 3600000
+      if (h > LOW_ASK_STALE_H) warnings.push(`low ask: ${r.player_name}'s was read ${ptTime(r.rd_low_ask_at)} (${h.toFixed(1)} h ago) — re-run after the next read (~2 h cycle) or check it on Top Shot`)
+    }
+  }
   for (const r of rows) {
     if (!r.season) warnings.push(`no season line for ${r.player_name} (ESPN name not matched once) — the image card shows none`)
     if (!r.image_nft_id) warnings.push(`no standard Rookie Debut moment sold for ${r.player_name} — the image tile is name-only`)
@@ -430,7 +451,10 @@ async function wed(ctx) {
     title: "Rookie class top 10",
     link,
     long_form: true,
-    facts: { totals: t, top: rows, latest_sale_at: d.meta?.latest_sale_at, stats_through: d.meta?.stats_through, espn_check },
+    facts: {
+      totals: t, top: rows, latest_sale_at: d.meta?.latest_sale_at, stats_through: d.meta?.stats_through, espn_check,
+      low_asks_read: askTimes.length ? { oldest_pt: ptTime(askTimes.reduce((a, b) => (a < b ? a : b))), newest_pt: ptTime(askTimes.reduce((a, b) => (a > b ? a : b))) } : null,
+    },
     draft: [head, "", ...lines, "", tail].join("\n"),
     reply: [{ n: 2, of: 2, text: `See the full 2026 rookie class here 👇\n${link}` }],
     warnings_extra: warnings,

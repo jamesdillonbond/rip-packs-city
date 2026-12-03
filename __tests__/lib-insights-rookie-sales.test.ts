@@ -97,6 +97,41 @@ describe("buildRookieSalesBoard", () => {
   })
 })
 
+describe("Rookie Debut low ask (Trevor, 12-02)", () => {
+  const ed2 = [
+    ed("e1", "Alpha One", "281:1"),
+    ed("e1p", "Alpha One", "281:1::18"),
+    ed("e2", "Beta Two", "281:2"),
+    ed("e3", "Gamma Three", "281:3"),
+  ]
+  const board = (asks: { external_id: string; low_ask: number | string | null; updated_at: string | null }[]) =>
+    buildRookieSalesBoard({ cohort: ["Alpha One", "Beta Two", "Gamma Three"], editions: ed2, sales: [], athletes: [], games: [], asks })
+  const row = (b: ReturnType<typeof board>, n: string) => b.rows.find((r) => r.player_name === n)!
+
+  it("takes the STANDARD Rookie Debut's ask, never a parallel's, with the time it was read", () => {
+    const b = board([
+      { external_id: "281:1::18", low_ask: "5.00", updated_at: "2026-12-03T01:53:00Z" },
+      { external_id: "281:1", low_ask: "99.7900", updated_at: "2026-12-03T01:53:00Z" },
+    ])
+    expect(row(b, "Alpha One")).toMatchObject({ rd_low_ask: 99.79, rd_low_ask_at: "2026-12-03T01:53:00Z" })
+  })
+
+  it("keeps the three states apart: not read, read with no listing, listed", () => {
+    const b = board([
+      { external_id: "281:2", low_ask: null, updated_at: "2026-12-03T01:51:00Z" },
+      { external_id: "281:3", low_ask: "22", updated_at: "2026-12-03T01:51:00Z" },
+    ])
+    expect(row(b, "Alpha One")).toMatchObject({ rd_low_ask: null, rd_low_ask_at: null })
+    expect(row(b, "Beta Two")).toMatchObject({ rd_low_ask: null, rd_low_ask_at: "2026-12-03T01:51:00Z" })
+    expect(row(b, "Gamma Three")).toMatchObject({ rd_low_ask: 22, rd_low_ask_at: "2026-12-03T01:51:00Z" })
+  })
+
+  it("never publishes a $0 ask as a price", () => {
+    const b = board([{ external_id: "281:1", low_ask: "0", updated_at: "2026-12-03T01:53:00Z" }])
+    expect(row(b, "Alpha One").rd_low_ask).toBeNull()
+  })
+})
+
 describe("isStandardRookieDebut", () => {
   it("is the base Rookie Debut edition only", () => {
     expect(isStandardRookieDebut({ external_id: "281:9324", set_name: "Rookie Debut" })).toBe(true)
