@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-02 · 5:28 PM PT — 📝 12-02 autonomous thread close-out: candy-wallet-refresh dispositioned · 12-09 read scheduled outside the thread · docs
+- **candy-wallet-refresh (inbox `2026-12-02T1913Z`):** working as designed, no budget change. The lane does NOT re-run a truncated wallet (0 re-runs of the 5 truncated wallets in 72 h) but the Candy census covers them (all 5 seen within minutes; 470–8,472 rows each in 2 d). INDEX.md marked.
+- **Scheduled outside this thread:** `trig_01DzxkaZxPVF1kfRTZ3yAXDL` Wed 12-09 1:37 PM PT (fresh session) — weekly paired FMV read (All Day + Top Shot) + one-week GHA watchdog check. ⚠ Saved without connectors (org limit); focus.md steer is the fallback. The thread-bound 5:54 AM reminder `trig_01DoUzsSD6XtYV4K27MdwgKT` fired and is disabled.
+- **Docs:** focus.md steer; docs/sessions/2026-12.md entry; rpc-surface-qa checklist sitemap sample (~130.4K) + "fetch through a browser" caveat (bundle repacked, `skills:bundles:check` 11/11).
+- **Revert:** docs only — `git revert` "docs: 12-02 autonomous thread close-out …".
+
 ### 2026-12-02 · 5:25 PM PT — ↩️ deps: cross-spawn 7.1.2 REVERTED to 7.0.6 (my 12:55 AM PT bump broke the 7-day min-release-age rule)
 - **Why:** `.npmrc` `min-release-age=7` (CISO 11-04). This sandbox's npm 10.9.9 silently ignores it, so `cb06a3c9b` pulled 7.1.2 three days after publish; the concurrent 12:38 AM PT entry had deliberately left it. Reverted with `git revert` of that commit (package.json override + 1 lock entry). `npm ci` + `npm run preflight` green. Dependabot's critical cross-spawn alert (Windows-only, dev-only) reopens until the existing 12-05 task `trig_01SfwqMivZ4CGKcSm2stcKLA` bumps it with npm 11.
 - **Docs:** tooling-gotchas.md min-release-age entry — dated recurrence + "check `npm --version` first".
