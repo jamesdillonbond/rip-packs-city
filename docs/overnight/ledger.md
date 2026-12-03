@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-02 · 5:25 PM PT — ↩️ deps: cross-spawn 7.1.2 REVERTED to 7.0.6 (my 12:55 AM PT bump broke the 7-day min-release-age rule)
+- **Why:** `.npmrc` `min-release-age=7` (CISO 11-04). This sandbox's npm 10.9.9 silently ignores it, so `cb06a3c9b` pulled 7.1.2 three days after publish; the concurrent 12:38 AM PT entry had deliberately left it. Reverted with `git revert` of that commit (package.json override + 1 lock entry). `npm ci` + `npm run preflight` green. Dependabot's critical cross-spawn alert (Windows-only, dev-only) reopens until the existing 12-05 task `trig_01SfwqMivZ4CGKcSm2stcKLA` bumps it with npm 11.
+- **Docs:** tooling-gotchas.md min-release-age entry — dated recurrence + "check `npm --version` first".
+- **Revert:** `git revert` this commit (re-applies 7.1.2 — only after 12-05 ~7:57 PM PT).
+
 ### 2026-12-02 · 5:25 PM PT — ⏰ daily follow-up Top Shot split after the resolver (pg_cron 974, 2:15 PM PST), approved by Trevor
 - **DB (applied ~5:25 PM PT, `20261203012439`; Trevor: "Yes approve and proceed"):** `run_topshot_split_followup()` (SECURITY DEFINER, EXECUTE for cron_heavy only) runs `remap_topshot_split_resolved_subeditions(8000)` and records pipeline_runs `topshot-split-followup`; pg_cron job 974 `rpc-topshot-split-followup` runs it daily at `15 22 * * *` UTC as cron_heavy, one statement. Closes the one-day lag from the 5:22 PM PT entry (the drain splits before its resolver finishes). Pin `supabase/tests/run_topshot_split_followup.sql` (generated-column fixture) + drift-guard entry. First run Thu 12-03 2:15 PM PST.
 - **Revert:** `SET LOCAL ROLE cron_heavy; SELECT cron.unschedule('rpc-topshot-split-followup'); RESET ROLE; DROP FUNCTION public.run_topshot_split_followup();`
