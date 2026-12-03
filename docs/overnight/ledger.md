@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-02 · 8:47 PM PT — 🧮 Cost basis counted a Moment twice when one purchase sat in moment_acquisitions twice
+
+Found on the dashboard wallet (0xbd94cade, 15.9k Moments): `/api/wallet-cost-basis` summed every priced acquisition row with no per-Moment dedupe, and two April browser backfills wrote the same buy under synthetic tx ids `smm:<id>` and `ws:<id>` (the `(nft_id, wallet, transaction_hash)` key let both in) — 33 extra rows over 3 wallets, ~$4.2k of cost (and the matching FMV) counted twice; 16 Moments on that wallet. The route now keeps ONE row per Moment, the latest purchase (a re-buy is still one held Moment, costed at the newer price), matching `get_wallet_summary`, which already keeps one row per Moment. The duplicate rows are left in place (a delete is yours to approve). 2 tests, both fail on the old route. Revert: `git revert` this commit.
+
 ### 2026-12-02 · 8:33 PM PT — 📋 catch-up: weekly-realign inbox filing closed, 12-02 ecosystem watch landed, GHA schedule gap read
 - **Inbox `2026-12-02T1610Z` (weekly Top Shot realign failed on the generated `duration_ms`): RESOLVED.** The fix `20261202160808` (8:08 AM PT) is live. The filing asked for a re-run this week, which is not needed: the daily `drain-conflated-subeditions` run at 12:30 PM PT completed the same step (0 moments / 0 sales / 0 wmc to realign, 16 collisions skipped). The first `ok=true` `weekly-topshot-realign` row is due Wed 12-09 4:51 AM PT. Keep the daily step until then. INDEX line + a ✅ section on the filing.
 - **`docs/overnight/flow-ecosystem-watch.md` 12-02 entry committed.** It was written by the weekly ecosystem watch and left uncommitted on the laptop. Verdict: nothing new, no notification.
