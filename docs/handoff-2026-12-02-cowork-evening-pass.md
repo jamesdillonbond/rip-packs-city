@@ -1,6 +1,6 @@
 # Cowork evening pass — 2026-12-02 (from ~5:22 PM PT)
 
-**Verdict: GREEN · 11 shipped · 0 reverted.** Trevor: "work autonomously for the next 12 hours … fix any issues you encounter." Cowork cloud with the repo attached (`add_repo`, push direct). A Claude Code session was committing concurrently until ~5:30 PM PT; every push was rebased onto its tip.
+**Verdict: GREEN · 12 shipped · 0 reverted.** Trevor: "work autonomously for the next 12 hours … fix any issues you encounter." Cowork cloud with the repo attached (`add_repo`, push direct). A Claude Code session was committing concurrently until ~5:30 PM PT; every push was rebased onto its tip.
 
 ## Health at start (5:23 PM PT)
 Security arms all `[]`, 0 trust-health breaches, `topshot_sold_floor_asks_found` 3. Pipeline alerts are the known classes (Panini per-walk cap, Atlas/Flow 403 base rates, candy-wallet-refresh budget). Vercel 24 h errors: the 1:20 AM PT Supabase API blip plus single section timeouts.
@@ -16,7 +16,7 @@ Security arms all `[]`, 0 trust-health breaches, `topshot_sold_floor_asks_found`
 8. **Three more routes answered their own read timeout as 500** (`bbbc3a2`, ledger 6:40 PM PT). `wallet-cost-basis`, `wallet-sales-history` and `topshot-serial-search` rethrew read errors as `new Error(message)`, dropping `RPC_READ_TIMEOUT`. Fixed + a tree-walk guard over every `boundedRead` route (139) banning the expression at zero.
 9. **Analytics page retries a retryable wallet timeout once** (`54a137d`, ledger 6:45 PM PT). Live check of item 7 on the 15.9k-Moment wallet behind your dashboard's "My offers" link: cold 503 at 26.8 s (honest, retryable), then 200 at 17.5 s, then 2 s warm; the function is ~1 s warm, so only a cold cache misses. The page now asks once more on a `retryable: true` 503 instead of showing "try again in a minute".
 10. **`/api/wallet-backfill` stops its walk at 220 s, not 260 s** (`dadd4d1`, ledger 7:12 PM PT). Two first-time whale walks today were killed at the 300 s wall with no run row and no continuation: the loop honoured its deadline, but the post-loop steps ran ~50 s at p99 (142 deadline-cut runs logged elapsed p99 311 s). A cut walk re-dispatches itself, so this costs a hop, not coverage. `__tests__/wallet-backfill-deadline-margin.test.ts` pins wall − deadline ≥ 60 s. **Falsifier:** heartbeat rows with no matching `wallet-backfill` row should fall from ~2/day toward 0. First read (9:20 PM PT): 19 of 19 walks since the deploy wrote their row; slowest deadline-cut run 250 s (was up to 313 s).
-11. **Cost basis counted a Moment twice when one purchase sat in `moment_acquisitions` twice** (`ef4c5a6`, ledger 8:47 PM PT). Two April browser backfills wrote the same buys under synthetic tx ids `smm:<id>` / `ws:<id>` (33 extra rows over 3 wallets, ~$4.2k of cost and its FMV counted twice). `/api/wallet-cost-basis` now keeps one row per held Moment, the latest purchase, as `get_wallet_summary` already did. Live on the dashboard wallet: tracked 8,788 → 8,770. **The 33 duplicate rows are still in the table** — deleting them is yours to approve (they are the `ws:` twin of an `smm:` row with the same Moment, date and price).
+11. **Cost basis counted a Moment twice when one purchase sat in `moment_acquisitions` twice** (`ef4c5a6`, ledger 8:47 PM PT). Two April browser backfills wrote the same buys under synthetic tx ids `smm:<id>` / `ws:<id>` (20 extra rows over 3 wallets, $4,009 of cost and its FMV counted twice; an earlier "33" was a join fan-out). `/api/wallet-cost-basis` now keeps one row per held Moment, the latest purchase, as `get_wallet_summary` already did. Live on the dashboard wallet: tracked 8,788 → 8,770. **12. Trevor approved the delete (9:20 PM PT):** migration `20261203052358` backed up and deleted the 20 rows and added a guard that skips a new `ws:`/`smm:` placeholder whose purchase is already recorded (ledger 9:26 PM PT, `383e585`). 0 repeat groups left; pin + 328/328 DB invariants green locally.
 
 ## Measured, nothing to change
 - **All Day backtest drift (7 d median ratio 1.27, HIGH 32 % within ±25 %) is a clearance sweep, not mispricing.** One buyer (`0x76e47ffc`) bought 2,086 listings from 30 sellers across 682 editions since 11-18 at ~13¢, clearing the 5–8¢ asks; the backtest scores each sale against a price ≥ 1 day old. Today's FMV on the 197 editions that sold under 8¢ in 2 days: median 9¢, under the current floor ask 12¢, 5 h old; 15 above their ask. Top Shot: published ratio 1.00, HIGH 81 % within ±25.
@@ -31,7 +31,6 @@ Security arms all `[]`, 0 trust-health breaches, `topshot_sold_floor_asks_found`
 
 ## Queued for Trevor / Claude Code
 1. **[P3, Trevor, 0 nights] Re-sign the monthly strategy review prompt before 01-01.** The repo copy now reads the right traction fields; the live task `trig_01J7M3Qv6XoiB3u8kvQWhdJB` is laptop-bound, so only a laptop-linked Cowork session can update it (`update_trigger` + your approval).
-3. **[P4, Trevor, 0 nights] Approve deleting 33 duplicate `moment_acquisitions` rows** (the `ws:` twin of an `smm:` row with the same Moment, wallet, collection, date and price). Readers no longer double-count them; deleting them stops the next new reader from doing so. Pre-count, then `DELETE … WHERE transaction_hash LIKE 'ws:%' AND EXISTS (matching smm: row)`.
 2. **[P3, Trevor, carried] cron-job.org entry for `ownership-onchain-walk`** if you want it back at 4 runs/day (needs the ingest token typed into the console — not something I do).
 
 ## Falsifier owed (from Wed 12-09) — Pinnacle `_askcap`
@@ -53,4 +52,4 @@ from j group by 1 order by 1;
 ```
 
 ## Revert paths
-All in the ledger entries above (5:35, 5:45, 5:50, 6:05, 6:10, 6:30, 6:40, 6:45, 7:12, 8:47 PM PT 12-02).
+All in the ledger entries above (5:35, 5:45, 5:50, 6:05, 6:10, 6:30, 6:40, 6:45, 7:12, 8:47, 9:26 PM PT 12-02).
