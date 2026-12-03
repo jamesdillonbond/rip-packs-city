@@ -33,13 +33,6 @@ async function resolveWallet(input: string): Promise<string> {
   return resolveToFlowAddress(t)
 }
 
-function bucketFor(daysAgo: number): Bucket {
-  if (daysAgo < 30) return "0-30d"
-  if (daysAgo < 90) return "30-90d"
-  if (daysAgo < 180) return "90-180d"
-  if (daysAgo < 365) return "180-365d"
-  return "365d+"
-}
 
 export async function GET(req: NextRequest) {
   try {
@@ -61,35 +54,29 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    // Page through moment_acquisitions to bypass the 1000-row PostgREST cap.
-    const PAGE = 1000
-    const rows: Array<{ acquired_date: string }> = []
-    for (let page = 0; page < 50; page++) {
-      const { data, error } = await boundedRead((supabaseAdmin as any)
-        .from("moment_acquisitions")
-        .select("acquired_date")
-        .eq("wallet", wallet)
-        .eq("collection_id", TOPSHOT_UUID)
-        .not("acquired_date", "is", null)
-        .order("id", { ascending: true })
-        .range(page * PAGE, page * PAGE + PAGE - 1), "api/wallet-hold-time/moment_acquisitions")
-      if (error) throw new Error(error.message)
-      const batch = (data ?? []) as Array<{ acquired_date: string }>
-      rows.push(...batch)
-      if (batch.length < PAGE) break
-    }
-
-    const counts: Record<Bucket, number> = { "0-30d": 0, "30-90d": 0, "90-180d": 0, "180-365d": 0, "365d+": 0 }
-    const now = Date.now()
-    for (const r of rows) {
-      const t = new Date(r.acquired_date).getTime()
-      if (!Number.isFinite(t)) continue
-      const days = Math.max(0, Math.floor((now - t) / 86400000))
-      counts[bucketFor(days)]++
+    // 2026-12-02: ONE aggregate (get_wallet_hold_time_buckets, 20261203022119) in place of paging
+    // moment_acquisitions 1,000 rows at a time (ORDER BY id + OFFSET, up to 50 sequential reads) just
+    // to count them into five buckets — 17 reads on a 16k-row wallet hit the 8 s bound (6:20 PM PT
+    // 12-02); the aggregate is ~18 ms. Bucket edges are the SQL function's, pinned in
+    // supabase/tests/get_wallet_hold_time_buckets.sql. ⚠ `throw error` keeps the read's code, so a
+    // timeout answers a retryable 503 — it was rethrown as `new Error(message)` and answered 500.
+    const { data, error } = await boundedRead(
+      (supabaseAdmin as any).rpc("get_wallet_hold_time_buckets", { p_wallet: wallet, p_collection_id: TOPSHOT_UUID }),
+      "api/wallet-hold-time/get_wallet_hold_time_buckets",
+    )
+    if (error) throw error
+    const d = (data ?? null) as Record<string, unknown> | null
+    const KEYS: Record<Bucket, string> = { "0-30d": "b0_30", "30-90d": "b30_90", "90-180d": "b90_180", "180-365d": "b180_365", "365d+": "b365" }
+    const num = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN)
+    const total = num(d?.total)
+    const counts = {} as Record<Bucket, number>
+    for (const b of BUCKET_ORDER) counts[b] = num(d?.[KEYS[b]])
+    // An unreadable payload is a failed read, never a wallet with no acquisitions.
+    if (!Number.isFinite(total) || BUCKET_ORDER.some((b) => !Number.isFinite(counts[b]))) {
+      throw new Error("get_wallet_hold_time_buckets returned an unexpected shape")
     }
 
     const buckets = BUCKET_ORDER.map((b) => ({ bucket: b, count: counts[b] }))
-    const total = rows.length
 
     console.log("[wallet-hold-time]", wallet, collectionSlug, total)
 

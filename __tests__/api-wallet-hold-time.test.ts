@@ -1,34 +1,28 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 
 // Drives GET /api/wallet-hold-time end-to-end. Pins the param guards, the
-// non-TopShot short-circuit, username→wallet resolution, and — the real logic —
-// the hold-time bucketing of moment_acquisitions rows (deterministic via fake
-// timers). moment_acquisitions is TopShot-only, so other collections return a
+// non-TopShot short-circuit, username→wallet resolution, the mapping of the
+// get_wallet_hold_time_buckets aggregate, and timeout → 503 (deterministic via
+// fake timers). The bucket edges themselves are pinned in the DB test. moment_acquisitions is TopShot-only, so other collections return a
 // 200 empty payload the card hides on, not a 404.
 
 type Result = { data: any; error: any }
-const state: { rows: Array<{ acquired_date: string }>; error: any; username: any } = {
-  rows: [],
+// 2026-12-02: the route reads ONE aggregate, get_wallet_hold_time_buckets (bucket edges are pinned in
+// supabase/tests/get_wallet_hold_time_buckets.sql). The stub answers that rpc with `state.payload`.
+const state: { payload: any; error: any; username: any; rpcCalls: any[]; delayMs: number } = {
+  payload: null,
   error: null,
   username: null,
+  rpcCalls: [],
+  delayMs: 0,
 }
 
 vi.mock("@/lib/supabase", () => ({
   supabaseAdmin: {
-    from: () => {
-      const b: any = {
-        select: () => b,
-        eq: () => b,
-        not: () => b,
-        // The route offset-pages, so it carries a deterministic .order() — the
-        // stub must accept it or the chain breaks before .range(). Ordering is
-        // by the PK `id`: moment_acquisitions.nft_id is NOT unique (the unique
-        // constraint is (nft_id, wallet, transaction_hash)).
-        order: () => b,
-        range: (start: number): Promise<Result> =>
-          Promise.resolve(state.error ? { data: null, error: state.error } : { data: state.rows.slice(start, start + 1000), error: null }),
-      }
-      return b
+    rpc: (fn: string, args: any): Promise<Result> => {
+      state.rpcCalls.push({ fn, args })
+      const out: Result = state.error ? { data: null, error: state.error } : { data: state.payload, error: null }
+      return state.delayMs > 0 ? new Promise((r) => setTimeout(() => r(out), state.delayMs)) : Promise.resolve(out)
     },
   },
 }))
@@ -56,12 +50,13 @@ import { GET } from "@/app/api/wallet-hold-time/route"
 const req = (qs: string) => ({ nextUrl: new URL("https://t/api/wallet-hold-time" + qs) }) as any
 const WALLET = "0x1234567890abcdef" // 18 chars → resolveWallet returns it directly
 const NOW = new Date("2026-07-19T00:00:00Z")
-const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86400000).toISOString()
 
 beforeEach(() => {
-  state.rows = []
+  state.payload = { total: 0, b0_30: 0, b30_90: 0, b90_180: 0, b180_365: 0, b365: 0 }
   state.error = null
   state.username = null
+  state.rpcCalls = []
+  state.delayMs = 0
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
 })
@@ -105,47 +100,45 @@ describe("GET /api/wallet-hold-time — guards", () => {
   })
 })
 
-describe("GET /api/wallet-hold-time — bucketing", () => {
-  it("buckets acquisitions by hold time and reports the canonical bucket order", async () => {
-    state.rows = [
-      { acquired_date: daysAgo(10) }, // 0-30d
-      { acquired_date: daysAgo(60) }, // 30-90d
-      { acquired_date: daysAgo(120) }, // 90-180d
-      { acquired_date: daysAgo(300) }, // 180-365d
-      { acquired_date: daysAgo(400) }, // 365d+
-      { acquired_date: "not-a-date" }, // unparseable → skipped in counts, still in total
-    ]
+describe("GET /api/wallet-hold-time — buckets", () => {
+  it("maps the aggregate into the canonical bucket order, scoped to the wallet AND Top Shot", async () => {
+    state.payload = { total: 7, b0_30: 2, b30_90: 1, b90_180: 1, b180_365: 1, b365: 2 }
     const body = await (await GET(req(`?wallet=${WALLET}&collection=nba-top-shot`))).json()
-    expect(body.total).toBe(6) // total is row count, including the unparseable row
+    expect(state.rpcCalls).toEqual([
+      { fn: "get_wallet_hold_time_buckets", args: { p_wallet: WALLET, p_collection_id: "95f28a17-224a-4025-96ad-adf8a4c63bfd" } },
+    ])
+    expect(body.total).toBe(7)
     expect(body.buckets).toEqual([
-      { bucket: "0-30d", count: 1 },
+      { bucket: "0-30d", count: 2 },
       { bucket: "30-90d", count: 1 },
       { bucket: "90-180d", count: 1 },
       { bucket: "180-365d", count: 1 },
-      { bucket: "365d+", count: 1 },
+      { bucket: "365d+", count: 2 },
     ])
   })
 
-  it("bucket edges are lower-inclusive (30d → 30-90d, 365d → 365d+)", async () => {
-    state.rows = [{ acquired_date: daysAgo(30) }, { acquired_date: daysAgo(365) }]
-    const body = await (await GET(req(`?wallet=${WALLET}&collection=nba-top-shot`))).json()
-    const byBucket = Object.fromEntries(body.buckets.map((b: any) => [b.bucket, b.count]))
-    expect(byBucket["30-90d"]).toBe(1) // 30 is NOT < 30
-    expect(byBucket["365d+"]).toBe(1) // 365 is NOT < 365
-    expect(byBucket["0-30d"]).toBe(0)
+  it("an unreadable payload is a failed read, never a wallet with no acquisitions", async () => {
+    state.payload = { total: 3 } // bucket keys missing
+    const res = await GET(req(`?wallet=${WALLET}&collection=nba-top-shot`))
+    expect(res.status).toBeGreaterThanOrEqual(500)
+    expect((await res.json()).buckets).toBeUndefined()
   })
 
-  it("a future acquired_date clamps to 0 days (0-30d, never negative)", async () => {
-    state.rows = [{ acquired_date: daysAgo(-5) }] // 5 days in the future
-    const body = await (await GET(req(`?wallet=${WALLET}&collection=nba-top-shot`))).json()
-    expect(body.buckets.find((b: any) => b.bucket === "0-30d").count).toBe(1)
+  it("a read past the bound is a retryable 503, not a 500 'internal' (2026-12-02: the code was dropped by a rethrow)", async () => {
+    state.delayMs = 60_000
+    const pending = GET(req(`?wallet=${WALLET}&collection=nba-top-shot`))
+    await vi.advanceTimersByTimeAsync(9_000)
+    const res = await pending
+    expect(res.status).toBe(503)
+    expect((await res.json()).buckets).toBeUndefined()
   })
 
-  it("resolves a username to its flowAddress before bucketing", async () => {
+  it("resolves a username to its flowAddress before reading", async () => {
     state.username = { getUserProfileByUsername: { publicInfo: { flowAddress: "0xabc0000000000001" } } }
-    state.rows = [{ acquired_date: daysAgo(5) }]
+    state.payload = { total: 1, b0_30: 1, b30_90: 0, b90_180: 0, b180_365: 0, b365: 0 }
     const body = await (await GET(req(`?wallet=someuser&collection=nba-top-shot`))).json()
     expect(body.wallet).toBe("0xabc0000000000001")
+    expect(state.rpcCalls[0].args.p_wallet).toBe("0xabc0000000000001")
     expect(body.total).toBe(1)
   })
 

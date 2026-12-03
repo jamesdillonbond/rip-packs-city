@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
   acqError: null as unknown,
   pageErrorAt: null as number | null,
   totalCount: 0,
+  momentsDelayMs: 0,
   catalog: [] as Array<{ render_id: string; series_name: string | null }>,
 }))
 
@@ -35,8 +36,11 @@ vi.mock("@/lib/supabase", () => ({
       state.rpcCalls.push({ name, args })
       if (name === "get_acquisition_stats") return { data: state.acqError ? null : state.acq, error: state.acqError }
       if (name === "get_wallet_moments_with_fmv") {
-        const page = Number(args.p_offset ?? 0) / 1000
+        // 2026-12-02: the route reads ONE call of up to 10,000 rows; `page` stays offset-derived so a
+        // regression back to offset paging is still visible to these tests.
+        const page = Number(args.p_offset ?? 0) / Math.max(1, Number(args.p_limit ?? 1000))
         if (state.pageErrorAt === page) return { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } }
+        if (state.momentsDelayMs > 0) await new Promise((r) => setTimeout(r, state.momentsDelayMs))
         return { data: [{ moments: state.pages[page] ?? [], total_count: state.totalCount }], error: null }
       }
       return { data: null, error: null }
@@ -99,6 +103,7 @@ beforeEach(() => {
   state.acqError = null
   state.pageErrorAt = null
   state.totalCount = 0
+  state.momentsDelayMs = 0
   state.catalog = []
 })
 
@@ -292,16 +297,23 @@ describe("GET /api/analytics — aggregation", () => {
     expect(body.portfolio_clarity_score).toBe(0)
   })
 
-  it("pages a whale past the 1,000-row window and stops on the first short page", async () => {
-    state.pages = [
-      Array.from({ length: 1000 }, () => moment()),
-      Array.from({ length: 4 }, () => moment()),
-    ]
+  it("reads a whale past 1,000 rows in ONE call of up to 10,000 (2026-12-02 — was 10 offset pages)", async () => {
+    // RE-PINNED (premise changed): the route used to walk 1,000-row offset pages, each re-ranking the
+    // whole wallet; the property kept is "a whale is read past the 1,000-row window, not cut at it".
+    state.pages = [Array.from({ length: 1004 }, () => moment())]
     const body = await (await GET(req(`?wallet=${WALLET}&collection_id=nba-top-shot`))).json()
     expect(body.total_moments).toBe(1004)
     const momentCalls = state.rpcCalls.filter((c) => c.name === "get_wallet_moments_with_fmv")
-    expect(momentCalls).toHaveLength(2) // short page 2 ends the walk
-    expect(momentCalls[1].args.p_offset).toBe(1000)
+    expect(momentCalls).toHaveLength(1)
+    expect(momentCalls[0].args).toMatchObject({ p_limit: 10000, p_offset: 0 })
+  })
+
+  it("a full 10,000-row read is disclosed as truncated even with no total from the source", async () => {
+    state.pages = [Array.from({ length: 10000 }, () => moment({ fmv_usd: 1 }))]
+    state.totalCount = null as any
+    const body = await (await GET(req(`?wallet=${WALLET}&collection_id=nba-top-shot`))).json()
+    expect(body.total_moments).toBe(10000)
+    expect(body.truncated).toBe(true)
   })
 
   it("scopes every RPC to the resolved wallet AND collection", async () => {
@@ -319,9 +331,10 @@ describe("GET /api/analytics — aggregation", () => {
 describe("GET /api/analytics — a failed read is never published as the wallet", () => {
   const PINNACLE = "7dd9dd11-e8b6-45c4-ac99-71331f959714"
 
-  it("⛔ a failed moments page fails the request — no $0 / partial wallet at 200", async () => {
+  it("⛔ a failed moments read fails the request — no $0 / partial wallet at 200", async () => {
+    // RE-PINNED 2026-12-02: one read now, so the failure is on it (was page 2 of a walk).
     state.pages = [Array.from({ length: 1000 }, () => moment({ fmv_usd: 5 }))]
-    state.pageErrorAt = 1
+    state.pageErrorAt = 0
     const res = await GET(req(`?wallet=${WALLET}&collection_id=nba-top-shot`))
     expect(res.status).toBeGreaterThanOrEqual(500)
     const body = await res.json()
@@ -356,6 +369,39 @@ describe("GET /api/analytics — a failed read is never published as the wallet"
     expect(body.truncated).toBe(true)
     expect(body.moments_total).toBe(12000)
     expect(body.total_moments).toBe(2)
+  })
+
+  it("a cold whale read past the 8 s default still answers (25 s budget, 2026-12-02 — #228 class)", async () => {
+    vi.useFakeTimers()
+    try {
+      state.momentsDelayMs = 12_000
+      state.pages = [[moment(), moment()]]
+      state.totalCount = 2
+      const pending = GET(req(`?wallet=${WALLET}&collection_id=nba-top-shot`))
+      await vi.advanceTimersByTimeAsync(12_500)
+      const res = await pending
+      expect(res.status).toBe(200)
+      expect((await res.json()).total_moments).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("CONTROL: a moments read still running at the 25 s budget is an honest error, never a wallet", async () => {
+    vi.useFakeTimers()
+    const err = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      state.momentsDelayMs = 60_000
+      state.pages = [[moment(), moment()]]
+      const pending = GET(req(`?wallet=${WALLET}&collection_id=nba-top-shot`))
+      await vi.advanceTimersByTimeAsync(25_500)
+      const res = await pending
+      expect(res.status).toBeGreaterThanOrEqual(500)
+      expect((await res.json()).total_moments).toBeUndefined()
+    } finally {
+      err.mockRestore()
+      vi.useRealTimers()
+    }
   })
 
   it("CONTROL: a fully-read wallet is not truncated", async () => {

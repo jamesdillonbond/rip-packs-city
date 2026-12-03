@@ -2667,6 +2667,13 @@ const PINS = [
     migration: "supabase/migrations/20261203013410_audit_20261203_pinnacle_priced_fmv_capped_at_live_ask.sql",
   },
   {
+    // 2026-12-02: /api/wallet-hold-time's five hold-time buckets as ONE aggregate (was a 50-page offset
+    // loop that hit the 8 s bound on a 16k-row wallet). Equivalent to the old JS on the 6 largest wallets.
+    fn: "get_wallet_hold_time_buckets",
+    test: "supabase/tests/get_wallet_hold_time_buckets.sql",
+    migration: "supabase/migrations/20261203022119_audit_20261203_wallet_hold_time_buckets.sql",
+  },
+  {
     // 2026-10-23: the sitemap's readers for the cross-collection hubs — the bulk form
     // of the predicate each hub page applies (and get_player_hub's canonical slug).
     fn: "list_indexable_player_hubs",

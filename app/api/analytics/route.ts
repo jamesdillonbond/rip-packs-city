@@ -11,8 +11,15 @@ import { seriesDisplay } from "@/lib/series-label"
 
 const TOPSHOT_COLLECTION_ID = "95f28a17-224a-4025-96ad-adf8a4c63bfd"
 const PINNACLE_COLLECTION_ID = "7dd9dd11-e8b6-45c4-ac99-71331f959714"
-// Pages of get_wallet_moments_with_fmv read per request (1,000 each, FMV-desc).
-const MAX_PAGES = 10
+// get_wallet_moments_with_fmv is read in ONE call of up to 10,000 rows (FMV-desc) — the same cap the
+// old 10 × 1,000 offset pages gave. 2026-12-02: every page re-ranked the whole wallet (~50k buffers,
+// 0.8–1.6 s warm on a 15.9k-Moment wallet), so ten pages cost 10–15 s warm and the FIRST cold page alone
+// passed the 8 s bound ("the database is under heavy load" on the dashboard's My offers link, 6:19 PM PT
+// 12-02). One 10,000-row call: 4.0 s, ~196k buffers. The read gets MOMENTS_READ_BUDGET_MS (#228 lever).
+const MAX_PAGES = 1
+const PAGE_SIZE = 10_000
+export const MOMENTS_READ_BUDGET_MS = 25_000
+export const maxDuration = 30
 const VALID_UUIDS = new Set(Object.values(COLLECTION_UUID_BY_SLUG))
 
 // 2026-11-14: the Top Shot decode lives in lib/series-label.ts, and ONLY Top Shot uses it. This route
@@ -137,7 +144,6 @@ export async function GET(req: NextRequest) {
     )
 
     // Wallet moments (page 1, large limit) via get_wallet_moments_with_fmv — returns tier/series/is_locked/fmv/confidence
-    const PAGE_SIZE = 1000
     const rows: any[] = []
     // ⚠ 2026-09-28: a failed or timed-out page used to read as an EMPTY page —
     // the loop broke and the route published a partial (or $0) wallet as the
@@ -154,7 +160,7 @@ export async function GET(req: NextRequest) {
         p_series: null,
         p_tier: null,
         p_collection_id: collectionId,
-      }), "api/analytics/get_wallet_moments_with_fmv")
+      }), "api/analytics/get_wallet_moments_with_fmv", MOMENTS_READ_BUDGET_MS)
       if (error) throw error
       const result = (Array.isArray(data) ? data[0] : data) as { moments?: any[]; total_count?: number } | null
       const batch = result?.moments ?? []
