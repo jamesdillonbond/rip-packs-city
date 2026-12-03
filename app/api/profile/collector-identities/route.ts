@@ -155,7 +155,12 @@ async function readPaniniSummary(username: string): Promise<SummaryRead> {
   };
 }
 
-export async function GET() {
+// 2026-12-02: `?summary=0` returns the linked usernames WITHOUT the per-username Panini summary
+// reads (owner summary + walk + holdings + value history per row). The Panini binder only needs the
+// name to open a signed-in member's own collection, and the summary is a whale-sized read. Each row
+// then carries `summary_skipped: true` — never `summary: null` alone, which reads as "nothing known".
+export async function GET(req?: NextRequest) {
+  const withSummary = req?.nextUrl?.searchParams?.get("summary") !== "0";
   let user;
   try {
     user = await requireUser();
@@ -177,7 +182,7 @@ export async function GET() {
       const isPanini = r.collection_id === paniniId;
       // Per-row failure flag: one failed summary must not blank the list, and
       // must not render as "0 cards seen" either.
-      const read = isPanini ? await readPaniniSummary(r.identity_value) : null;
+      const read = isPanini && withSummary ? await readPaniniSummary(r.identity_value) : null;
       if (read && !read.ok) {
         console.error("[collector-identities GET] summary read failed:", (read.error as any)?.message ?? read.error);
       }
@@ -187,6 +192,7 @@ export async function GET() {
         created_at: r.created_at as string,
         summary: read && read.ok ? read.summary : null,
         summary_failed: !!read && !read.ok,
+        ...(isPanini && !withSummary ? { summary_skipped: true } : {}),
       };
     })
   );

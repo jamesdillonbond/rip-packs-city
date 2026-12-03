@@ -44,6 +44,7 @@ import {
 import { paniniSportLabel } from "@/lib/panini/sport-label"
 import { PANINI_FMV_SOURCE_NOTE } from "@/lib/panini/fmv-source-note"
 import { PANINI_USERNAME_STORAGE_KEY } from "@/lib/panini/username-storage"
+import { fetchSavedPaniniUsername } from "@/lib/profile/saved-wallet-for-collection"
 
 const STORAGE_KEY = PANINI_USERNAME_STORAGE_KEY
 const mono = "var(--font-mono)"
@@ -105,6 +106,21 @@ export default function PaniniCollection() {
     if (u === null) {
       u = initialUsername()
       if (inputRef.current) inputRef.current.value = u
+      // 2026-12-02: nothing in the URL or this browser — open a signed-in member's OWN linked Panini
+      // username (as the Flow binders open the saved wallet). Signed out or none linked: the box stays.
+      if (!u) {
+        let off = false
+        fetchSavedPaniniUsername().then((saved) => {
+          if (off || !saved) return
+          if (inputRef.current && inputRef.current.value.trim()) return // the reader started typing
+          if (inputRef.current) inputRef.current.value = saved
+          setState({ kind: "loading" })
+          setUsername(saved)
+        })
+        return () => {
+          off = true
+        }
+      }
     }
     if (!u) return
     let cancelled = false

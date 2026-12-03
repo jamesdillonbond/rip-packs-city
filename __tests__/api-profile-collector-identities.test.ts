@@ -202,6 +202,20 @@ describe("GET /api/profile/collector-identities", () => {
     expect(body.identities[0].summary_failed).toBe(true)
   })
 
+  it("?summary=0 returns the names without the per-username summary read, and says it skipped it (2026-12-02)", async () => {
+    state.tables.saved_collector_identities = {
+      data: [{ collection_id: PANINI_UUID, identity_kind: "username", identity_value: "moesidani", created_at: "x" }],
+      error: null,
+    }
+    let rpcCalled = false
+    state.rpc = new Proxy({}, { get: () => { rpcCalled = true; return undefined } })
+    const res = await GET({ nextUrl: new URL("https://t/api/profile/collector-identities?summary=0") } as any)
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.identities[0]).toMatchObject({ collection: "panini-blockchain", username: "moesidani", summary: null, summary_failed: false, summary_skipped: true })
+    expect(rpcCalled).toBe(false)
+  })
+
   it("a failed list read is an error, not an empty list", async () => {
     state.tables.saved_collector_identities = { data: null, error: { message: "down" } }
     const res = await GET()

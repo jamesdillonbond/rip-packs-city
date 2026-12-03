@@ -94,3 +94,29 @@ export async function fetchSavedFlowWalletForItems(collectionSlug: string): Prom
     return null;
   }
 }
+
+/**
+ * The signed-in collector's linked Panini USERNAME (2026-12-02), or null — signed out, none linked,
+ * or the read failed. Panini has no wallet: a member links a username on their profile
+ * (saved_collector_identities), and 16 had, yet the Panini binder only read the URL or this browser's
+ * last lookup, so a signed-in member landed on an empty "Enter a Panini username" box — the class
+ * Trevor reported on the MFL binder 11-29. Asks who is signed in first (no 401 for anon readers), and
+ * reads the names WITHOUT the per-username summary (`?summary=0`).
+ */
+export async function fetchSavedPaniniUsername(): Promise<string | null> {
+  try {
+    const me = await fetch("/api/profile/me", { cache: "no-store", credentials: "include" }).catch(() => null);
+    if (me?.ok) {
+      const body = await me.json().catch(() => null);
+      if (body && typeof body === "object" && "user" in body && body.user == null) return null;
+    }
+    const res = await fetch("/api/profile/collector-identities?summary=0", { cache: "no-store" });
+    if (!res.ok) return null;
+    const json = await res.json().catch(() => null);
+    const rows: Array<{ collection?: string; username?: string }> = Array.isArray(json?.identities) ? json.identities : [];
+    const hit = rows.find((r) => r?.collection === "panini-blockchain" && typeof r.username === "string" && r.username.trim());
+    return hit?.username ? hit.username.trim() : null;
+  } catch {
+    return null;
+  }
+}

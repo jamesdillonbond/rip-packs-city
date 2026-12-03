@@ -30,10 +30,17 @@ function payload(over: Record<string, unknown> = {}) {
   }
 }
 const calls: string[] = []
+const profileCalls: string[] = []
+// 2026-12-02: the binder asks who is signed in on mount (to open a member's linked username). These
+// tests are the ANONYMOUS reader: /api/profile/me answers { user: null }, and profile reads are kept
+// out of `calls` so `calls[0]` is still the collection read.
 function mockFetch(status: number, json: unknown) {
-  vi.stubGlobal("fetch", vi.fn(async (u: string) => { calls.push(u); return { ok: status >= 200 && status < 300, status, json: async () => json } }))
+  vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+    if (u.startsWith("/api/profile/")) { profileCalls.push(u); return { ok: true, status: 200, json: async () => ({ user: null }) } }
+    calls.push(u); return { ok: status >= 200 && status < 300, status, json: async () => json }
+  }))
 }
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); calls.length = 0; window.history.pushState({}, "", "/"); try { window.localStorage.clear() } catch {} })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); calls.length = 0; profileCalls.length = 0; window.history.pushState({}, "", "/"); try { window.localStorage.clear() } catch {} })
 
 async function lookUp(name: string) {
   const r = render(<PaniniCollection />)
@@ -252,3 +259,38 @@ describe("PaniniCollection — collection value by day (2026-10-26)", () => {
   })
 })
 
+describe("PaniniCollection — a signed-in member's linked username (2026-12-02)", () => {
+  function mockSignedIn(identities: unknown[], collection: unknown) {
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+      if (u.startsWith("/api/profile/me")) { profileCalls.push(u); return { ok: true, status: 200, json: async () => ({ user: { id: "u1" } }) } }
+      if (u.startsWith("/api/profile/collector-identities")) { profileCalls.push(u); return { ok: true, status: 200, json: async () => ({ identities }) } }
+      calls.push(u); return { ok: true, status: 200, json: async () => collection }
+    }))
+  }
+
+  it("opens the member's own linked username with nothing in the URL or this browser", async () => {
+    mockSignedIn([{ collection: "panini-blockchain", username: "jamesdillonbond" }], payload({ username: "jamesdillonbond" }))
+    const r = render(<PaniniCollection />)
+    await waitFor(() => expect(calls.some((u) => u.includes("username=jamesdillonbond"))).toBe(true))
+    expect(profileCalls.some((u) => u.includes("collector-identities?summary=0"))).toBe(true)
+    const input = r.container.querySelector("#panini-collection-username") as HTMLInputElement
+    expect(input.value).toBe("jamesdillonbond")
+  })
+
+  it("control: signed out, the box stays empty and no collection is read", async () => {
+    mockFetch(200, payload())
+    render(<PaniniCollection />)
+    await waitFor(() => expect(profileCalls.length).toBeGreaterThan(0))
+    await new Promise((res) => setTimeout(res, 20))
+    expect(calls).toHaveLength(0)
+  })
+
+  it("a username in the URL wins over the linked one", async () => {
+    window.history.pushState({}, "", "/?username=adlcards")
+    mockSignedIn([{ collection: "panini-blockchain", username: "jamesdillonbond" }], payload())
+    render(<PaniniCollection />)
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    expect(calls[0]).toContain("username=adlcards")
+    expect(calls.some((u) => u.includes("jamesdillonbond"))).toBe(false)
+  })
+})
