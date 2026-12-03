@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-03 · 8:06 AM PT — 📝 Dependabot #34 identified as cross-spawn (deliberate hold to 12-05); handoff item closed
+- Docs only: dispositioned item 3 of `docs/handoff-2026-12-03-overnight-pass.md` (its "7.0.6 is patched" premise was wrong). No code/lock change. Revert: `git revert` this commit.
+
 ### 2026-12-03 · 1:05 AM PT — 🩺 HEALTH (overnight pass, Cowork cloud, laptop-VM clone + `.rpc-git-cred` push) — **GREEN; 0 shipped; one standing finding queued (R118=8), everything else healthy or a known watch**
 - Genuine overnight (DB now() 1:02 AM PT; no clock skew). Not frozen. Push GREEN via VM route (cloud repo not attached, no `add_repo` for a scheduled run). Security `[]` ×4; `check_zero_yield_lanes` 474/0 offenders; `detect_stalled_pipelines` → only `backfill-offer-fill-sales` (info backstop, primary indexer covers, sales ingest fresh). **1 trust breach, known/by-design:** `topshot_container_missing_recipe_count` 2 (Origins Box 8967 / Case 8968 — inner topper/premium dists still absent in `pack_distributions`, un-seedable; focus owns it).
 - **Post-ship watch — both prior watches CLOSED:** `topshot_sold_floor_asks_found` 120→103→160 → **5** (self-drained, organic TS sales burst as predicted); `gha-schedule-watchdog` verdict **`delivering`** (13 ticks/24h, 92 tagged heartbeats/72h — the 12-02 repo-wide-heartbeat fix `20261202083832` cleared it). 12-02 evening/overnight ships: prod `dpl_GKhvP4j1` = `048dd972` READY, alias on newest code commit, no ERROR, no new runtime group attributable.
