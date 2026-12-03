@@ -40,7 +40,17 @@ const NBA_TOP_SHOT_UUID = "95f28a17-224a-4025-96ad-adf8a4c63bfd"
 // Stop the inner walk before Vercel kills the function so the upserts that
 // already landed are not abandoned mid-batch and the pipeline_runs row gets
 // a clean "timeout" termination_reason instead of a generic 504.
-const SOFT_DEADLINE_MS = 260_000
+//
+// 2026-12-02: 260 s → 220 s. What runs AFTER the loop (final upsert, the
+// backfill_wmc_metadata_from_editions post-pass, stamp, logRun, continuation
+// dispatch) took ~6 s at p50 but ~50 s at p99 over 73 h (142 deadline-cut runs
+// logged elapsed p50 266 s / p90 282 s / p99 311 s / max 313 s), and the RPCs
+// themselves peak at 56 s (upsert_wmc_batch) and 117 s (post-pass). With a 40 s
+// margin the tail hit the 300 s wall: 0xb09c3e1b (16,145 Moments, first walk,
+// 4:12 PM PT) was killed 36 s after its deadline, so no run row, no continuation.
+// A cut walk re-dispatches itself, so a smaller slice costs one more hop, not
+// coverage. Margin pinned ≥ 60 s by __tests__/wallet-backfill-deadline-margin.test.ts.
+const SOFT_DEADLINE_MS = 220_000
 // Defensive cap. Largest known TopShot wallet is ~70k; 200k leaves room and
 // also short-circuits any pathological response. Beyond this we mark the
 // run safety_ceiling and stop walking.
