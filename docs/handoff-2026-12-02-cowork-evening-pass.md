@@ -1,6 +1,6 @@
 # Cowork evening pass — 2026-12-02 (from ~5:22 PM PT)
 
-**Verdict: GREEN · 9 shipped · 0 reverted.** Trevor: "work autonomously for the next 12 hours … fix any issues you encounter." Cowork cloud with the repo attached (`add_repo`, push direct). A Claude Code session was committing concurrently until ~5:30 PM PT; every push was rebased onto its tip.
+**Verdict: GREEN · 10 shipped · 0 reverted.** Trevor: "work autonomously for the next 12 hours … fix any issues you encounter." Cowork cloud with the repo attached (`add_repo`, push direct). A Claude Code session was committing concurrently until ~5:30 PM PT; every push was rebased onto its tip.
 
 ## Health at start (5:23 PM PT)
 Security arms all `[]`, 0 trust-health breaches, `topshot_sold_floor_asks_found` 3. Pipeline alerts are the known classes (Panini per-walk cap, Atlas/Flow 403 base rates, candy-wallet-refresh budget). Vercel 24 h errors: the 1:20 AM PT Supabase API blip plus single section timeouts.
@@ -15,6 +15,7 @@ Security arms all `[]`, 0 trust-health breaches, `topshot_sold_floor_asks_found`
 7. **Analytics portfolio reads a whale wallet in one call; hold-time counts in SQL** (`fbe409f`, `20261203022119`, ledger 6:30 PM PT). `/api/analytics` read `get_wallet_moments_with_fmv` as 10 offset pages that each re-ranked the wallet; now one 10k-row read on a 25 s budget (`maxDuration` 30). `/api/wallet-hold-time` paged `moment_acquisitions` and 500'd on its own 8 s timeout; now `get_wallet_hold_time_buckets()` (identical counts on the 6 largest wallets) and timeouts answer 503.
 8. **Three more routes answered their own read timeout as 500** (`bbbc3a2`, ledger 6:40 PM PT). `wallet-cost-basis`, `wallet-sales-history` and `topshot-serial-search` rethrew read errors as `new Error(message)`, dropping `RPC_READ_TIMEOUT`. Fixed + a tree-walk guard over every `boundedRead` route (139) banning the expression at zero.
 9. **Analytics page retries a retryable wallet timeout once** (`54a137d`, ledger 6:45 PM PT). Live check of item 7 on the 15.9k-Moment wallet behind your dashboard's "My offers" link: cold 503 at 26.8 s (honest, retryable), then 200 at 17.5 s, then 2 s warm; the function is ~1 s warm, so only a cold cache misses. The page now asks once more on a `retryable: true` 503 instead of showing "try again in a minute".
+10. **`/api/wallet-backfill` stops its walk at 220 s, not 260 s** (`dadd4d1`, ledger 7:12 PM PT). Two first-time whale walks today were killed at the 300 s wall with no run row and no continuation: the loop honoured its deadline, but the post-loop steps ran ~50 s at p99 (142 deadline-cut runs logged elapsed p99 311 s). A cut walk re-dispatches itself, so this costs a hop, not coverage. `__tests__/wallet-backfill-deadline-margin.test.ts` pins wall − deadline ≥ 60 s. **Falsifier:** heartbeat rows with no matching `wallet-backfill` row should fall from ~2/day toward 0.
 
 ## Measured, nothing to change
 - **Sign-in is not leaking.** 56 magic-link requests from 40 browsers in 30 days; every account created in 45 days confirmed. The one leak after sign-up (accounts with no saved wallet) was already addressed 11-30 (inline add-wallet form on `/dashboard/packs`); its most persistent case last visited before that fix.
@@ -48,4 +49,4 @@ from j group by 1 order by 1;
 ```
 
 ## Revert paths
-All in the ledger entries above (5:35, 5:45, 5:50, 6:05, 6:10, 6:30, 6:40, 6:45 PM PT 12-02).
+All in the ledger entries above (5:35, 5:45, 5:50, 6:05, 6:10, 6:30, 6:40, 6:45, 7:12 PM PT 12-02).
