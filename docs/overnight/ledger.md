@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-02 · 10:28 PM PT — 🗓️ Monthly strategy review prompt re-signed live (traction from accounts, non-bot funnel)
+
+Trevor: "Do it". `trig_01J7M3Qv6XoiB3u8kvQWhdJB` updated with `update_trigger` (re-signed by the laptop), read back identical to `docs/scheduled-tasks/rpc-monthly-strategy-review.prompt.md`, which now merges the 12-02 traction steps with the live 11-17 product-rules line (the repo copy had the older "no trading" line). Ownership walk second run NOT added: re-derived as daily by design with a live cron-job.org primary (see handoff); the console was signed out. Revert: `update_trigger` with the 11-17 prompt (the repo file before this commit).
+
 ### 2026-12-02 · 9:33 PM PT — ⏸ Origins Box / Case recipe seed: blocked on the inner packs (inbox `2026-12-03T0504Z`)
 - `topshot_container_missing_recipe_count` = 2 is Origins Box 8967 and Origins Case 8968 (first seen 7:25 PM PT). Only their Collector Pack (8966) exists. The Box Topper, Case Topper and Premium Pack dists are on neither Atlas nor `pack_distributions`, so no complete recipe can be written. A partial one would publish an understated EV, and the template's DO block refuses it. No DB change. Filing dispositioned, INDEX marked, focus steer added.
 - **Also (8:55 PM PT):** CI on `1d4a7e1` (pipelines:kills wording) passed. The client-error beacon is alive (10 in 30 d, latest 11-30) and recorded 0 in 48 h. Pipeline alerts ≥ medium are the 3 known classes. Vercel 24 h error groups are the 1:20 AM PT Supabase blip plus single bounded section tails.

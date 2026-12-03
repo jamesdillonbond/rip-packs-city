@@ -30,8 +30,8 @@ Security arms all `[]`, 0 trust-health breaches, `topshot_sold_floor_asks_found`
 - **Panini parity matrix** is complete for every row RPC has data for. All Day and Candy already apply the ask ceiling in fmv-recalc.
 
 ## Queued for Trevor / Claude Code
-1. **[P3, Trevor, 0 nights] Re-sign the monthly strategy review prompt before 01-01.** The repo copy now reads the right traction fields; the live task `trig_01J7M3Qv6XoiB3u8kvQWhdJB` is laptop-bound, so only a laptop-linked Cowork session can update it (`update_trigger` + your approval).
-2. **[P3, Trevor, carried] cron-job.org entry for `ownership-onchain-walk`** if you want it back at 4 runs/day (needs the ingest token typed into the console — not something I do).
+1. ✅ **RESOLVED 10:26 PM PT** — monthly strategy review prompt pushed live with `update_trigger` ("prompt re-signed by LAPTOP-E3BDP9VS"), read back identical: signups from accounts, non-bot funnel, the 11-17 product-rules line kept. Repo copy updated to match.
+2. **[P4, Trevor, optional] A second daily ownership-walk run.** Re-derived 12-02 ~10:30 PM PT: the walk is daily BY DESIGN and its primary caller already exists (cron-job.org, 5:30 AM PT, fired every day in the 73 h window); GitHub's extra runs were a bonus, so "back to 4/day" was my mis-framing. At 1,600 wallets/run the 18,099-wallet index re-verifies every ~11 days (today: median 4.2 d, max 10.2 d); nothing sets a tighter target. If you want ~6 days: sign in to console.cron-job.org in Chrome and I clone the 5:30 AM job (it carries the header, so nobody types the token) to 5:30 PM PT. The console was signed out at 10:31 PM PT.
 
 ## Falsifier owed (from Wed 12-09) — Pinnacle `_askcap`
 Read-only. Holds if HIGH ≥ ~80 and MEDIUM ≥ ~81 within ±25 %; clearly worse → `DROP TRIGGER pinnacle_catalog_cap_priced_at_live_ask_trg ON public.pinnacle_catalog; DROP FUNCTION public.pinnacle_catalog_cap_priced_at_live_ask();`
