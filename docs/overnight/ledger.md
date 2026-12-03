@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-02 · 6:05 PM PT — 🧭 Panini binder opens a signed-in member's linked Panini username (was an empty lookup box)
+- **Why:** 16 members (Trevor included) have a Panini username linked on their profile (`saved_collector_identities`), but `PaniniCollection` read only `?username=` and this browser's last lookup, so a signed-in member landed on "Enter a Panini username" — the class Trevor reported on the MFL binder 11-29 (fixed there in 9ed0426). Found in a signed-in Chrome QA pass of every binder.
+- **Code:** `fetchSavedPaniniUsername()` (`lib/profile/saved-wallet-for-collection.ts`) asks `/api/profile/me` first (no 401 for anon), then `/api/profile/collector-identities?summary=0`; the new `summary=0` skips the per-username summary reads (a whale-sized read the binder does not need) and marks rows `summary_skipped: true`. The binder falls back to it only when the URL and this browser hold nothing, and never overwrites what the reader started typing. Tests: linked username opens; signed-out control reads nothing; URL username wins; route skips the summary read; planted defect reds the first. tsc, lint:ratchet, 197 related test files green.
+- **Revert:** `git revert` "panini binder: open the member's linked username …".
+
 ### 2026-12-02 · 5:50 PM PT — ⏰ pinnacle-owner-discovery off GitHub schedules: pg_cron job 975 via the Vault gate (`20261203014606`)
 - **DB (applied ~5:46 PM PT):** Vault secret `cron_gate_key__pinnacle-owner-discovery` generated in SQL (shape + no-collision asserted, never selected); pg_cron 975 `rpc-pinnacle-owner-discovery` `9,29,49 * * * *`, blocks=6000, `x-rpc-gate-key` header, runs as postgres. Function v57 accepts it (previous entry).
 - **Verified as the real caller:** fired job 975's own command 5:46 PM PT → `pipeline_runs` ok, 6,000 blocks in 10.4 s, 31 owners written, window 144,168,289→144,162,290 contiguous with the last GitHub run. ~18k blocks/h ≈ 16 days to the access-node floor (~137.39M).
