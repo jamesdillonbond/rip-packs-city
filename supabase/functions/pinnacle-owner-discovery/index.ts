@@ -23,8 +23,9 @@
 // Auth: Bearer ${INGEST_SECRET_TOKEN} (matches the rest of the RPC infra).
 
 import { createClient } from "@supabase/supabase-js"
+import { checkCronGate, cronGateResponse } from "../_shared/cron-gate.ts"
 
-const INGEST_SECRET_TOKEN = Deno.env.get("INGEST_SECRET_TOKEN")
+const INGEST_SECRET_TOKEN = Deno.env.get("INGEST_SECRET_TOKEN") ?? ""
 if (!INGEST_SECRET_TOKEN) {
   throw new Error("INGEST_SECRET_TOKEN env var is required")
 }
@@ -216,10 +217,17 @@ async function logPipelineRun(args: {
 }
 
 Deno.serve(async (req: Request) => {
+  // TWO callers (2026-12-02): the GitHub workflow and any operator send Bearer
+  // INGEST_SECRET_TOKEN; pg_cron `rpc-pinnacle-owner-discovery` sends the Vault gate
+  // (`x-rpc-gate-key` = public.cron_gate_key('pinnacle-owner-discovery'), _shared/cron-gate.ts),
+  // so the token never enters cron.job. GitHub delivers this schedule ~1-3x/day, which at
+  // 2,000 blocks a run would take years to walk back to block 137,390,342.
+  // `INGEST_SECRET_TOKEN !== ""` closes the unset-env hole: the old check accepted
+  // "Bearer undefined" when the secret was missing.
   const auth = req.headers.get("Authorization") ?? ""
-  if (auth !== `Bearer ${INGEST_SECRET_TOKEN}`) {
-    return new Response("Unauthorized", { status: 401 })
-  }
+  const bearerOk = INGEST_SECRET_TOKEN !== "" && auth === `Bearer ${INGEST_SECRET_TOKEN}`
+  const gate = bearerOk ? "ok" : await checkCronGate(req, supabase, "pinnacle-owner-discovery")
+  if (gate !== "ok") return cronGateResponse(gate)!
 
   const url = new URL(req.url)
   const blocksPerRunParam = Number(
