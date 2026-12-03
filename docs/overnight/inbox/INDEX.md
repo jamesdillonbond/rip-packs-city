@@ -1,4 +1,4 @@
-# Inbox index — 724 live filings
+# Inbox index — 725 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -33,6 +33,9 @@ still open should have a register row, and if it does not, that gap is the findi
 failure it documents.
 
 ---
+
+## 2026-12-03 — 1 filing
+- [designed-class / NOT a regression; self-healing (clears when a container is opened); fix is additive data only — topshot_container_missing_recipe_count BREACH (value 2, breach_at 1): 2 new Top Shot box/case drops (first seen ≤30 d) have no pack_container_recipes row so refresh_container_pack_ev shows NO EV; seed a description recipe from Dapper metadata.description (packs.md box/case; template 20261112144751) — rpc-daytime-monitor, LOW](2026-12-03T0504Z-rpc-daytime-monitor-topshot-container-missing-recipe-breach.md)
 
 ## 2026-12-02 — 2 filings
 - [✅ DISPOSITIONED 12-02 5:27 PM PT (Claude Code cloud): working as designed, no budget change — the lane does NOT re-run a truncated wallet (0 re-runs of the 5 truncated wallets in 72 h; the filing's premise is wrong) but the Candy census covers them (all 5 seen within minutes, 470–8,472 rows each in 2 d) — candy-wallet-refresh new MEDIUM failure_rate (5/19, 'time budget reached before the last page') — demand-driven page-truncation that defers to the next run, same accepted deferred-page class as wallet-pack-value-cache; NOT in yesterday's baseline; quiet-window re-measure whether deferred pages catch up before any budget sizing — rpc-daytime-monitor, LOW](2026-12-02T1913Z-rpc-daytime-monitor-candy-wallet-refresh-time-budget-truncation.md)
