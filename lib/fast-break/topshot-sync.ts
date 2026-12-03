@@ -399,7 +399,9 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
   const readCards = () => {
     const out = []; const seen = new Set();
     for (const t of document.querySelectorAll("[title]")) {
-      const v = t.getAttribute("title") || ""; if (!/plays left|Unlimited plays/.test(v)) continue;
+      // A Moment with ONE play reads "1 of 1 play left" (singular). The plural-only test dropped
+      // them all: Pro 12-02 read 201 ELIGIBLE against Top Shot's "258 ready to field".
+      const v = t.getAttribute("title") || ""; if (!/plays? left|Unlimited plays/.test(v)) continue;
       let c = t; for (let k = 0; k < 8 && c && !/next game estimate|GP/.test(c.innerText || ""); k++) c = c.parentElement; if (!c) continue;
       const lines = (c.innerText || "").split("\n").map((s) => s.trim()).filter(Boolean);
       const name = lines.find((l) => NAME_RE.test(l) && !/next game|Season avg|Lineup|Upgrade|Game started/.test(l));

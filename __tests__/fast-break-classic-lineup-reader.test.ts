@@ -272,6 +272,7 @@ Empty`
 ${card("Domantas Sabonis", "ELIGIBLE", "2 of 3 plays left")}
 ${card("Cade Cunningham", "PLAYER_OUT", "1 of 2 plays left")}
 ${card("Franz Wagner", "REQUIREMENT_NOT_MET", "0 of 2 plays left")}
+${card("Jakob Poeltl", "ELIGIBLE", "1 of 1 play left")}
 </main>`
     vi.useFakeTimers({ now: new Date("2026-11-29T19:30:00Z") })
     const run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
@@ -281,6 +282,8 @@ ${card("Franz Wagner", "REQUIREMENT_NOT_MET", "0 of 2 plays left")}
       ["Domantas Sabonis", 2, 3, "ELIGIBLE"],
       ["Cade Cunningham", 1, 2, "PLAYER_OUT"],
       ["Franz Wagner", 0, 2, "REQUIREMENT_NOT_MET"],
+      // 12-02 live: a one-play Moment's title is singular — 57 ELIGIBLE cards were dropped.
+      ["Jakob Poeltl", 1, 1, "ELIGIBLE"],
     ])
   })
 
