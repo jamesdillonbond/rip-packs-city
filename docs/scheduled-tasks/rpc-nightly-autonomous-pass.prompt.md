@@ -1,6 +1,6 @@
 # RPC nightly autonomous pass — scheduled-task prompt (source of truth)
 
-Scheduled task `trig_01ANm9nPL2WqknwMaJedfaAA` ("Rpc nightly autonomous pass", 1:00 AM PT daily). It is **device-bound** (folders `C:\Users\TDill\rip-packs-city` + `…\Rip Packs City`): a prompt edit applies only from a Cowork session linked to that laptop (or pasted in Claude Desktop). Edit here first, then push everything below the line with `update_trigger` from a linked session, and read the stored prompt back.
+Scheduled task `trig_01LVyAsFmq1rfhx7JGBhCM39` ("Rpc nightly autonomous pass", 1:00 AM PT daily; recreated 2026-12-03 from a chat with `jamesdillonbond/rip-packs-city` attached so cloud `git push` and `gh api` work in its runs — the old `trig_01ANm9nPL2WqknwMaJedfaAA` is DISABLED, kept for rollback). ⚠ The live prompt also LEADS with the 2026-10-24 "⭐ PUSH ROUTE + STRANDED-OUTPUT SWEEP" block, which this copy does not carry — read the live text with `list_triggers` before pushing an edit from here. It is **device-bound** (folders `C:\Users\TDill\rip-packs-city` + `…\Rip Packs City`): a prompt edit applies only from a Cowork session linked to that laptop (or pasted in Claude Desktop). Edit here first, then push everything below the line with `update_trigger` from a linked session, and read the stored prompt back.
 
 2026-10-19 (~7:10 AM PT, Cowork cloud linked to the laptop): the inbox is APPEND-ONLY — every "archive the inbox" instruction removed (the 10-19 overnight pass caught the conflict with `inbox-is-append-only-since-the-rule`).
 

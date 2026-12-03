@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-03 · 8:35 AM PT — ⚙ SCHEDULED TASK: nightly pass recreated with the repo in scope (closes 12-03 handoff note "add the repo … and recreate the task")
+- Trevor (8:27 AM PT): attach `jamesdillonbond/rip-packs-city`, recreate "Rpc nightly autonomous pass" so it inherits the repo, verify cloud push, retire the old task. Done from a claude.ai chat (cloud, repo attached with push).
+- **New:** `trig_01LVyAsFmq1rfhx7JGBhCM39` — prompt identical to the live old one (incl. the 10-24 ⭐ push-route block), `CRON_TZ=America/Los_Angeles 0 1 * * *`, device-bound to the laptop with the same two folders, auto-approval. **Old:** `trig_01ANm9nPL2WqknwMaJedfaAA` **disabled, not deleted** (keeps run history for rollback).
+- **Verified in the creating chat:** fresh clone of main → `git push --dry-run origin main` exit 0; `gh api …/dependabot/alerts` → 30 alerts, no "repository not enabled" 403. The trigger record does not list its repos, so the 12-04 1 AM run is the real proof: its handoff should say it pushed via the CLOUD clone and read Dependabot with `gh`.
+- **Diffs that could not be avoided:** model `claude-opus-5-5` (old `claude-opus-4-8`; `update_trigger` refuses a model patch on a device-bound task — re-sign from a laptop-linked Cowork chat to change it) and two extra connectors (Gmail, Dune; unused by the prompt).
+- Docs: `docs/scheduled-tasks/rpc-nightly-autonomous-pass.prompt.md` header (new id; notes the live prompt's leading ⭐ block is missing from this copy) and `docs/reference/autonomous-tasks.md` (CLOUD FIRST section note + id).
+- **Revert:** re-enable `trig_01ANm9nPL2WqknwMaJedfaAA` and disable `trig_01LVyAsFmq1rfhx7JGBhCM39` (`update_trigger enabled`); docs — `git revert` the commit found by message "nightly pass recreated with the repo in scope".
+
 ### 2026-12-03 · 8:20 AM PT — 🔎 cron-job.org audit (78 jobs, 0 failures) + evening ownership walk + two alert-noise fixes
 
 Trevor (8:02 AM PT): "should be signed in now. Do that, and audit the rest of the pipeline from cron job".
