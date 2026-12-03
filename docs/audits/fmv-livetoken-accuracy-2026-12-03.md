@@ -79,3 +79,15 @@ Both core accuracy metrics — Moment FMV and Pack EV — are **well-calibrated 
 - **Serial-FMV calibration** (`serial_fmv_calibration`, computed 2026-11-29, 90-day window) is fresh and correcting the documented premium bias: the uncalibrated model overstates premium serials (`raw_median_bias` TS #1 1.347, jersey 1.794, perfect 1.418) and the live `factor` (1.319 / 1.717 / 1.389) divides it back out, so calibrated est/sale ≈ 1.0 (11-25 walk-forward: within ±25% #1 27%, jersey 27.5%, perfect 30% — serial-level variance is inherently high, but median est/sale moved 1.41–1.72 → 1.07–1.12, i.e. **unbiased**). Fresh, validated, in force; no drift intervention needed.
 
 **Pricing estate fully covered:** Moment FMV (NBA Top Shot, NFL All Day, Candy, Golazos edition-level + Pinnacle per-render), Pack EV (modeled → calibrated), and serial FMV — every layer calibrated and unbiased against RPC's own realized market. No actionable mispricing defect anywhere in the estate.
+
+## Addendum 3 — Panini FMV (own pricing path, newest expansion)
+
+Panini prices through its own `panini_fmv_snapshots` (not `fmv_snapshots`), so it was outside the edition-level pass. Calibrated vs `panini_sales` (editions ≥3 sales/30 d):
+
+| conf | liquid editions | median ratio | within ±25% | >30% under | >30% over |
+|---|---|---|---|---|---|
+| HIGH | 1,914 | 1.000 | 93% | 3% | 4% |
+| MEDIUM | 1,256 | 1.000 | 76% | 12% | 12% |
+| LOW | 265 | 1.000 | 63% | 17% | 17% |
+
+Unbiased (median ratio 1.000) with **symmetric** errors in every band — HIGH as tight as Top Shot (93%). A strong result for the newest, largest recent collection. **Every collection and every pricing layer in the estate is now audited and clean.**
