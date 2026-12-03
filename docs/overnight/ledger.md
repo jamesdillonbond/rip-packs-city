@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-03 · 8:16 AM PT — 🛠️ DB: R118 check reads code not comments + excludes 5 ESPN loop drains → `[]` (was 8)
+- **Shipped:** migration `20261203161119` (applied + file): `check_when_others_timeout_blind()` strips `--` comments before its keyword pre-filter / handler count, and adds `moment_gamelog_drain`, `espn_soccer_scoreboard_drain`, `espn_soccer_athlete_stats_drain`, `espn_mma_scoreboard_drain`, `nba_espn_roster_sync` to the per-item-loop exclusion list. **No flagged function's body changed.**
+- **Why:** the 3 FMV offer-pull triggers were flagged only by their own comment text (`statement_timeout`); their handler is a bare `null;` that records nothing. The 5 drains are per-item LOOP handlers with `log_pipeline_run` after the loop — the handoff's proposed `WHEN query_canceled OR OTHERS` fix would have disarmed the timer for the rest of each loop. Measured first: stripping drops exactly those 3 (+ already-excluded `autograph_sweep_tick`), adds none.
+- **Verified:** live `[]`; ACL unchanged; live prosrc md5 `bfced68e…` = file body; planted controls in a rolled-back DO: real blind handler still flagged (t), comment-only keyword not (f). `npm run preflight` green.
+- **Also closed (no change):** handoff item 2 (`/api/wallet-hold-time` `code=internal`) was the 6:20 PM PT **12-02** pre-fix hit (handoff stamped a UTC 02:19 as PT); `fbe409fc4` replaced that read 11 min later; 0 runtime errors on the route since.
+- **Revert:** re-apply the body from `20261110060836`.
+
 ### 2026-12-03 · 8:06 AM PT — 📝 Dependabot #34 identified as cross-spawn (deliberate hold to 12-05); handoff item closed
 - Docs only: dispositioned item 3 of `docs/handoff-2026-12-03-overnight-pass.md` (its "7.0.6 is patched" premise was wrong). No code/lock change. Revert: `git revert` this commit.
 
