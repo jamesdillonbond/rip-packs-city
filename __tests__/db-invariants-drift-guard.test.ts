@@ -2674,6 +2674,13 @@ const PINS = [
     migration: "supabase/migrations/20261203022119_audit_20261203_wallet_hold_time_buckets.sql",
   },
   {
+    // 2026-12-02: a `ws:` / `smm:` placeholder for a purchase already recorded (same wallet, Moment,
+    // collection, date, price) is skipped at insert; 20 historical twins deleted (backup table kept).
+    fn: "moment_acquisitions_skip_placeholder_twin",
+    test: "supabase/tests/moment_acquisitions_skip_placeholder_twin.sql",
+    migration: "supabase/migrations/20261203052358_audit_20261203_moment_acquisitions_placeholder_twins.sql",
+  },
+  {
     // 2026-10-23: the sitemap's readers for the cross-collection hubs — the bulk form
     // of the predicate each hub page applies (and get_player_hub's canonical slug).
     fn: "list_indexable_player_hubs",
