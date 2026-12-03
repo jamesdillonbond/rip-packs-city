@@ -4,6 +4,10 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-02 9:33 PM PT (Claude Code, laptop) — seed the Origins Box / Case recipes once their inner packs exist
+
+- 📦 **Origins Box 8967 + Origins Case 8968 have no EV, and the trust arm `topshot_container_missing_recipe_count` reads 2 (breach 1).** They can't be seeded yet: only the Origins Collector Pack (8966) exists. No Box Topper, Case Topper or Premium Pack dist is on Atlas or in `pack_distributions`. Each pass, check `pack_distributions` (Top Shot, `first_seen_at` ≥ 12-02) for them. When they appear, follow `docs/runbooks/topshot-box-case-drop-day.md`. From the descriptions: Box Topper = 1 Moment; Case Topper + 8 Premium = 9 Moments. ⛔ Never a partial recipe (it would publish an understated EV). Detail: inbox `2026-12-03T0504Z`.
+
 ## STEER — added 2026-12-02 ~6:00 PM PT (Cowork cloud, 12-02 evening autonomous pass; Trevor: "work autonomously for the next 12 hours") — one falsifier read owed from Wed 12-09, one prompt to re-sign before 01-01
 
 - 📅 **From Wed 12-09 — Pinnacle `_askcap` falsifier (`20261203013410`, ledger 12-02 5:45 PM PT), READ-ONLY.** Score `pinnacle_sales` sold after 2026-12-03 01:35 UTC against `pinnacle_fmv_history` (price in force ≥ 1 day before the sale) — the same query as the ship (Project doc `claude/handoff-2026-12-02-cowork-evening-pass.md` has it). Compare published vs the uncapped counterfactual is no longer possible from history alone (capped rows store the ask), so compare against the 12-02 pre-ship baseline: HIGH within ±25 % ≥ 80 and MEDIUM ≥ 81 holds the ship; clearly worse on HIGH or MEDIUM → revert (DROP TRIGGER + FUNCTION, header). Ledger the read either way.
