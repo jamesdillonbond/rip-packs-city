@@ -85,7 +85,7 @@ export async function GET(req: NextRequest) {
         .gt("buy_price", 0)
         .order("id", { ascending: true })
         .range(page * PAGE, page * PAGE + PAGE - 1), "api/wallet-cost-basis/moment_acquisitions")
-      if (error) throw new Error(error.message)
+      if (error) throw error // 2026-12-02: the original object keeps its code — a bound timeout (RPC_READ_TIMEOUT) answers 503, not 500
       const batch = (data ?? []) as AcqRow[]
       acqRows.push(...batch)
       if (batch.length < PAGE) break
@@ -122,7 +122,7 @@ export async function GET(req: NextRequest) {
         .eq("wallet_address", wallet)
         .eq("collection_id", TOPSHOT_UUID)
         .in("moment_id", slice), "api/wallet-cost-basis/wallet_moments_cache")
-      if (error) throw new Error(error.message)
+      if (error) throw error // 2026-12-02: the original object keeps its code — a bound timeout (RPC_READ_TIMEOUT) answers 503, not 500
       cacheRows.push(...(data ?? []))
     }
     const cacheByMoment = new Map(cacheRows.map((r) => [r.moment_id, r]))
@@ -137,7 +137,7 @@ export async function GET(req: NextRequest) {
         .select("id, external_id, tier, player_name, set_name")
         .eq("collection_id", TOPSHOT_UUID)
         .in("external_id", slice), "api/wallet-cost-basis/editions")
-      if (error) throw new Error(error.message)
+      if (error) throw error // 2026-12-02: the original object keeps its code — a bound timeout (RPC_READ_TIMEOUT) answers 503, not 500
       for (const e of data ?? []) editionMeta.set(e.external_id, e)
     }
 
@@ -153,7 +153,7 @@ export async function GET(req: NextRequest) {
         p_collection_id: TOPSHOT_UUID,
         p_edition_ids: editionUuids.slice(i, i + 500),
       }), "api/wallet-cost-basis/get_fmv_for_editions")
-      if (error) throw new Error(error.message)
+      if (error) throw error // 2026-12-02: the original object keeps its code — a bound timeout (RPC_READ_TIMEOUT) answers 503, not 500
       for (const row of (data ?? []) as Array<{ edition_id: string; fmv_usd: number | string }>) {
         const v = Number(row.fmv_usd)
         if (Number.isFinite(v) && v > 0) fmvByEdition.set(row.edition_id, v)
@@ -246,7 +246,7 @@ export async function GET(req: NextRequest) {
       { headers: { "Cache-Control": "public, max-age=300, stale-while-revalidate=600" } }
     )
   } catch (err) {
-    console.log("[wallet-cost-basis] error:", err instanceof Error ? err.message : String(err))
+    console.log("[wallet-cost-basis] error:", err instanceof Error ? err.message : ((err as { message?: unknown } | null)?.message ?? String(err)))
     if (err instanceof UsernameLookupUnavailableError) return usernameLookupUnavailableResponse();
     if (isUnresolvedIdentifierError(err)) return unresolvedIdentifierResponse();
     return apiErrorResponse(err, "api/wallet-cost-basis");

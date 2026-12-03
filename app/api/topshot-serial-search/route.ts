@@ -101,7 +101,7 @@ export async function GET(req: NextRequest) {
       }),
       "api/topshot-serial-search",
     )
-    if (error) throw new Error(error.message)
+    if (error) throw error // 2026-12-02: the original object keeps its code — a bound timeout (RPC_READ_TIMEOUT) answers 503, not 500
     // A read that returned no envelope is not "no listings" — it is a read we cannot interpret.
     if (!data || typeof data !== "object" || !Array.isArray(data.rows) || !data.coverage || typeof data.coverage !== "object") {
       throw new Error("get_topshot_listings_by_serial returned no rows/coverage envelope")
@@ -134,7 +134,7 @@ export async function GET(req: NextRequest) {
       { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" } },
     )
   } catch (err) {
-    console.log("[topshot-serial-search] error:", err instanceof Error ? err.message : String(err))
+    console.log("[topshot-serial-search] error:", err instanceof Error ? err.message : ((err as { message?: unknown } | null)?.message ?? String(err)))
     return apiErrorResponse(err, "api/topshot-serial-search")
   }
 }

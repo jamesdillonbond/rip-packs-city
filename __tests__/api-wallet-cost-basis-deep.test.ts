@@ -193,6 +193,13 @@ describe("wallet-cost-basis — error + edge legs (the 54%->branch gap)", () => 
     expect(body.error).toMatch(/wallet or username/i)
   })
 
+  it("a read that hit its time bound answers a retryable 503, not 500 (2026-12-02: the code survived the rethrow)", async () => {
+    install({ moment_acquisitions: { data: null, error: { code: "RPC_READ_TIMEOUT", message: "[api/wallet-cost-basis] read exceeded 8000ms" } } })
+    const res = await GET(req("wallet=" + WALLET + "&collection=nba-top-shot"))
+    expect(res.status).toBe(503)
+    expect((await res.json()).retryable).toBe(true)
+  })
+
   it("500s when the acquisitions read errors", async () => {
     install({ moment_acquisitions: { data: null, error: { message: "acq boom" } } })
     const res = await GET(req("wallet=" + WALLET + "&collection=nba-top-shot"))

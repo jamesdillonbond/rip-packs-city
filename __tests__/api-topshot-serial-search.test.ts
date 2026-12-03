@@ -74,6 +74,12 @@ describe("GET /api/topshot-serial-search", () => {
     expect(state.calls[0].args.p_tier).toBeNull()
   })
 
+  it("a read that hit its time bound answers a retryable 503 (2026-12-02: the code survived the rethrow)", async () => {
+    state.result = { data: null, error: { code: "RPC_READ_TIMEOUT", message: "[api/topshot-serial-search] read exceeded 8000ms" } } as any
+    const res = await GET(req("serial=23"))
+    expect(res.status).toBe(503)
+  })
+
   it("a failed RPC is a 5xx, never rows: []", async () => {
     state.result = { data: null, error: { message: "canceling statement due to statement timeout" } }
     const res = await GET(req("serial=23"))

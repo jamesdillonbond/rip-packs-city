@@ -92,7 +92,7 @@ export async function GET(req: NextRequest) {
         .or(`buyer_address.eq.${wallet},seller_address.eq.${wallet}`)
         .order("sold_at", { ascending: false })
         .limit(limit), "api/wallet-sales-history/pinnacle_sales")
-      if (error) throw new Error(error.message)
+      if (error) throw error // 2026-12-02: the original object keeps its code — a bound timeout (RPC_READ_TIMEOUT) answers 503, not 500
       const renderIds = [...new Set((data ?? []).map((r: any) => r.render_id).filter((v: unknown): v is string => typeof v === "string" && v !== ""))]
       const pinByRender = new Map<string, { character_name: string | null; set_name: string | null; edition_type: string | null }>()
       if (renderIds.length) {
@@ -101,7 +101,7 @@ export async function GET(req: NextRequest) {
           .select("render_id, character_name, set_name, edition_type")
           .in("render_id", renderIds), "api/wallet-sales-history/pinnacle_catalog")
         // A failed name read fails the request — never a list of nameless or mis-named rows.
-        if (pinErr) throw new Error(pinErr.message)
+        if (pinErr) throw pinErr // 2026-12-02: the original object keeps its code — a bound timeout (RPC_READ_TIMEOUT) answers 503, not 500
         for (const p of pins ?? []) pinByRender.set(p.render_id, p)
       }
       rows = (data ?? []).map((r: any) => {
@@ -128,7 +128,7 @@ export async function GET(req: NextRequest) {
         .or(`buyer_address.eq.${wallet},seller_address.eq.${wallet}`)
         .order("sold_at", { ascending: false })
         .limit(limit), "api/wallet-sales-history/sales")
-      if (error) throw new Error(error.message)
+      if (error) throw error // 2026-12-02: the original object keeps its code — a bound timeout (RPC_READ_TIMEOUT) answers 503, not 500
       rows = (data ?? []).map((r: any) => {
         const edition = Array.isArray(r.editions) ? r.editions[0] : r.editions
         const isBuyer = normalizeAddress(r.buyer_address ?? "") === walletKey
@@ -157,7 +157,7 @@ export async function GET(req: NextRequest) {
       { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" } }
     )
   } catch (err) {
-    console.log("[wallet-sales-history] error:", err instanceof Error ? err.message : String(err))
+    console.log("[wallet-sales-history] error:", err instanceof Error ? err.message : ((err as { message?: unknown } | null)?.message ?? String(err)))
     if (err instanceof UsernameLookupUnavailableError) return usernameLookupUnavailableResponse();
     if (isUnresolvedIdentifierError(err)) return unresolvedIdentifierResponse();
     return apiErrorResponse(err, "api/wallet-sales-history");

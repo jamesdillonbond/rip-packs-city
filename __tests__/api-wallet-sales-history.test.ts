@@ -158,6 +158,11 @@ describe("GET /api/wallet-sales-history — sales (uuid) path", () => {
     expect(Array.isArray(body.rows)).toBe(true)
   })
 
+  it("a sales read that hit its time bound → retryable 503, not 500 (2026-12-02)", async () => {
+    state.rows = { data: null, error: { code: "RPC_READ_TIMEOUT", message: "[api/wallet-sales-history] read exceeded 8000ms" } } as any
+    expect((await GET(req("https://t/api/wallet-sales-history?wallet=0xbd94cade097e50ac&collection=nba-top-shot"))).status).toBe(503)
+  })
+
   it("sales error → 500", async () => {
     state.rows = { data: null, error: { message: "sales down" } }
     expect((await GET(req("https://t/api/wallet-sales-history?wallet=0xbd94cade097e50ac&collection=nba-top-shot"))).status).toBe(500)
