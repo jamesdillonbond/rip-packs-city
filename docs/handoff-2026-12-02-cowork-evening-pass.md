@@ -31,7 +31,7 @@ Security arms all `[]`, 0 trust-health breaches, `topshot_sold_floor_asks_found`
 
 ## Queued for Trevor / Claude Code
 1. ✅ **RESOLVED 10:26 PM PT** — monthly strategy review prompt pushed live with `update_trigger` ("prompt re-signed by LAPTOP-E3BDP9VS"), read back identical: signups from accounts, non-bot funnel, the 11-17 product-rules line kept. Repo copy updated to match.
-2. **[P4, Trevor, optional] A second daily ownership-walk run.** Re-derived 12-02 ~10:30 PM PT: the walk is daily BY DESIGN and its primary caller already exists (cron-job.org, 5:30 AM PT, fired every day in the 73 h window); GitHub's extra runs were a bonus, so "back to 4/day" was my mis-framing. At 1,600 wallets/run the 18,099-wallet index re-verifies every ~11 days (today: median 4.2 d, max 10.2 d); nothing sets a tighter target. If you want ~6 days: sign in to console.cron-job.org in Chrome and I clone the 5:30 AM job (it carries the header, so nobody types the token) to 5:30 PM PT. The console was signed out at 10:31 PM PT.
+2. ✅ **RESOLVED 12-03 ~8:20 AM PT** — second daily ownership-walk run added: cron-job.org job 9002262, a clone of 8021675 (auth header carried, never read), `30 1 * * *` UTC = 5:30 PM PT; read back from a fresh load (same route, no query, Authorization key present). First tick 12-03 5:30 PM PT — expect an `ownership-onchain-walk` run row then. Same session audited all 78 console jobs: see the 12-03 9:1x AM PT ledger entry.
 
 ## Falsifier owed (from Wed 12-09) — Pinnacle `_askcap`
 Read-only. Holds if HIGH ≥ ~80 and MEDIUM ≥ ~81 within ±25 %; clearly worse → `DROP TRIGGER pinnacle_catalog_cap_priced_at_live_ask_trg ON public.pinnacle_catalog; DROP FUNCTION public.pinnacle_catalog_cap_priced_at_live_ask();`
