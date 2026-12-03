@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-02 · 4:04 PM PT — 🔧 Fast Break reader keeps one-play Moments ("1 of 1 play left")
+
+The card reader matched only the plural "plays left", so every Moment with a single play was dropped. Live Pro 12-02: Top Shot showed 258 ELIGIBLE cards (= its "258 ready to field"), the reader sent 201; Classic lost the same set (≈68 cards incl. 11 PLAYER_OUT). Regex now `plays? left`. Test extended (red on the old reader). **Revert:** revert the commit by message (reader-only, no DB).
+
 ### 2026-12-02 · 1:45 PM PT — 📏 12-02 close-out read: Top Shot pull backlog drained, `calibrated_ev` still beats recent rips, hot-lane drift arm 34.6 %
 - **Pull backlog:** the pg_cron 932 cursor wrapped 11-30 10:18 AM and 12-01 4:54 PM PT; 0 errors in 1,120 runs. Unpriced Top Shot rips are 0.0–0.1 % a week from 07-13 to 11-23. Still unpriced from April on: 8,500 rips with fewer linked pulls than `moments_pulled` (no lane repairs these), 128 where a pull's edition has no FMV, and 4 with no `moments` row.
 - **Walk-forward (folds 80/60/40/20 d):** within ±25 % on 98 dist-folds: `calibrated_ev` 53.1 % (WAPE 0.286), 30-day rip mean 50.0 % (0.415), model 34.7 % (0.407). Recent rips do not win, so nothing changes.
