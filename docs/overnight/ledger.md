@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-02 · 10:28 PM PT — 🔎 read-only checks of the evening's ships (no change)
+- **wallet-backfill 220 s cutoff (`dadd4d1`):** since 7:20 PM PT, 21 heartbeats → 21 run rows, 0 orphan heartbeats, longest run 250 s, none over 280 s. This is an early reading of the falsifier, not the full one (it wants heartbeat-without-row → ~0/day over days).
+- **pg_cron 975 `pinnacle-owner-discovery`:** every 20 min since 6:29 PM PT, all ok, contiguous 6,000-block steps (cursor 144,144,290 → 144,078,290 by 10:09 PM PT).
+- **Pinnacle `_askcap`:** 1,448 priced pins with an ask < 7 d old, 0 above their ask. 79 carry `_askcap` (all at the ask; matches the ship). The other 471 at the ask are the model's own floor prices, not the cap.
+- **Prod alias** = `048dd97` (newest code commit), so no late old build took the alias. **Mobile sweep** (320 px, 26 pages incl. Origins Box/Case and Rookie Debut Box): 0 overflow, 0 console errors, 0 broken images, 0 stuck pages. The Origins container pages read "no Gross EV … no verdict" (honest; no recipe yet, see 9:33 PM entry).
+- **Revert:** n/a (reads only).
+
 ### 2026-12-02 · 10:28 PM PT — 🗓️ Monthly strategy review prompt re-signed live (traction from accounts, non-bot funnel)
 
 Trevor: "Do it". `trig_01J7M3Qv6XoiB3u8kvQWhdJB` updated with `update_trigger` (re-signed by the laptop), read back identical to `docs/scheduled-tasks/rpc-monthly-strategy-review.prompt.md`, which now merges the 12-02 traction steps with the live 11-17 product-rules line (the repo copy had the older "no trading" line). Ownership walk second run NOT added: re-derived as daily by design with a live cron-job.org primary (see handoff); the console was signed out. Revert: `update_trigger` with the 11-17 prompt (the repo file before this commit).
