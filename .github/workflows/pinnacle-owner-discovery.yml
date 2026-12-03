@@ -1,5 +1,11 @@
 name: Pinnacle Owner Discovery + Edition Resolver
 
+# ⭐ 2026-12-02: step 1 is now PRIMARILY pg_cron `rpc-pinnacle-owner-discovery` (job 975, 9,29,49 * * * *,
+# blocks=6000, Vault gate `cron_gate_key('pinnacle-owner-discovery')`, migration 20261203014606). GitHub was
+# delivering this schedule ~1-3x/day, which would have taken years to walk the Deposit scan back to the floor.
+# This workflow stays as a BACKSTOP for both steps (idempotent upserts; the scan holds its cursor on a partial
+# window). Unschedule job 975 once the scan reaches the access-node floor (~block 137,390,342; runs go ok=false).
+#
 # Two Supabase edge functions run on a staggered 6,26,46 cron (off the :00 rush):
 #   1. pinnacle-owner-discovery scans A.edf9df96c92f4595.Pinnacle.Deposit
 #      events backward in 2000-block windows and upserts nft_id → owner pairs
