@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-03 · 9:28 AM PT — 📝 DOCS (weekly surface QA): repo mirror of rpc-live-health synced to the live page (stale Item-B leak prose)
+
+Weekly surface-QA pass. The live `rpc-live-health` artifact (last republished 11-22) carries the current Open-Issues leak prose ("The DUPE1 backlog is cleared: 0 UUID-keyed Top Shot editions remain … a non-zero count here is a NEW regression"), but the repo source `docs/cowork-skills/rpc-live-health.html` still carried the superseded wording ("Residual is the pack-EV pipeline path … drafted, not yet applied"). A future refresh-from-source would have regressed the live page's accurate prose. This is the long-known WEEKLY-SURFACE-QA-PROSE item (06-26), now closed on the source side.
+- **Changed:** one display-string line in `docs/cowork-skills/rpc-live-health.html` to match the published bytes. No SQL, no route/worker code, no republish (the live page is already correct).
+- **Verified live before syncing:** 0 UUID-keyed TS editions total and 0 in the last 48h (`editions.external_id !~ '^[0-9]+:[0-9]+(::[0-9]+)?$'` on `nba_top_shot`), so the baked "0 remain" baseline is accurate today.
+- **Revert:** `git revert` this commit (restores the prior "Residual is the pack-EV pipeline path …" line).
+
 ### 2026-12-03 · 8:35 AM PT — ⚙ SCHEDULED TASK: nightly pass recreated with the repo in scope (closes 12-03 handoff note "add the repo … and recreate the task")
 - Trevor (8:27 AM PT): attach `jamesdillonbond/rip-packs-city`, recreate "Rpc nightly autonomous pass" so it inherits the repo, verify cloud push, retire the old task. Done from a claude.ai chat (cloud, repo attached with push).
 - **New:** `trig_01LVyAsFmq1rfhx7JGBhCM39` — prompt identical to the live old one (incl. the 10-24 ⭐ push-route block), `CRON_TZ=America/Los_Angeles 0 1 * * *`, device-bound to the laptop with the same two folders, auto-approval. **Old:** `trig_01ANm9nPL2WqknwMaJedfaAA` **disabled, not deleted** (keeps run history for rollback).

@@ -499,7 +499,7 @@ function renderIssues(alerts, n24, n48) {
   // <2000/48h = warn (normal residual), else bad (regression).
   n24 = Number(n24); n48 = Number(n48);
   const leakCls = n48 < 500 ? "good" : (n48 < 2000 ? "warn" : "bad");
-  blocks.push(`<div style="margin-top:10px;">${pill("Edition writer leak", leakCls)} <strong>${num(n48)}</strong> TS UUID-keyed editions written in last 48h (<strong>${num(n24)}</strong> in last 24h). Item B fix shipped 2026-05-30 — <code>/api/ingest</code> UUID→int redirect is live. Residual is the pack-EV pipeline path; full canonical merger plan in <code>docs/audits/item-b2-uuid-merger-plan-2026-05-30.md</code> (drafted, not yet applied). Rows are inert (trigger nulls onchain IDs) so no canonical corruption.</div>`);
+  blocks.push(`<div style="margin-top:10px;">${pill("Edition writer leak", leakCls)} <strong>${num(n48)}</strong> TS UUID-keyed editions written in last 48h (<strong>${num(n24)}</strong> in last 24h). Item B fix shipped 2026-05-30 — <code>/api/ingest</code> UUID→int redirect is live. The DUPE1 backlog is cleared: 0 UUID-keyed Top Shot editions remain (read 2026-11-22), so a non-zero count here is a NEW regression.</div>`);
   document.getElementById("issues").innerHTML = blocks.join("");
 }
 
