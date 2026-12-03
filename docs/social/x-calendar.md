@@ -21,7 +21,7 @@ Every post links one insights page. Each page carries a `summary_large_image` ca
 |---|---|---|---|---|
 | Mon | The week's top sales | `top-sales?window=7d&sort=price` (trailing 7 days) | `/insights/top-sales` (rides the 2/2 reply) | **One long post naming the top 10 sales** — asset, serial, price, collection and the buyer's username — with a top-10 image, then the link as a reply. Weekend-only until 11-09; Trevor, 11-09: "We should have it be top sales from a week" → "include the full top 10 in the text, with an accompanying graphic to use, that has the images of the assets, the sale price, and the buyer" |
 | Tue | Top Shot pack check | `pack-sniper` | `/insights/pack-sniper` | Packs listed below the expected value of what's still inside. Qualifies only if EV × 0.95 (Top Shot's 5% selling fee) beats the ask, EV covers ≥ 90% of the pool, and the pack isn't high-variance. None qualifying is posted as "none today", not skipped |
-| Wed | The 2026 rookie class top 10 | `rookie-sales?class=2026&limit=10` | `/insights/rookies?class=2026` (rides the 2/2 reply) | **One long post naming the class's top 10 by Top Shot sales since release**, every edition, each line ending with the team's confirmed hashtag, with the top-10 image (`--slot wed`), then the link as a reply. Trevor, 11-14 (first posted that Saturday: https://x.com/rippackscity/status/2121696498002084324) → "Yes do that, but might be worth skipping the one in a few days since we did today": **Wed 11/18 is skipped** (`SKIP_DATES` in `x-draft.mjs`; `--force` drafts it anyway). The open slot carries a draft about the no-account collection look-up: `docs/social/posts/2026-11-18/` (11-17) |
+| Wed | The 2026 rookie class top 10 | `rookie-sales?class=2026&limit=10` | `/insights/rookies?class=2026` (rides the 2/2 reply) | **One long post naming the class's top 10 by Top Shot sales since release**, every edition, each line carrying the standard Rookie Debut's low ask (12-02) and ending with the team's confirmed hashtag, with the top-10 image (`--slot wed`), then the link as a reply. Trevor, 11-14 (first posted that Saturday: https://x.com/rippackscity/status/2121696498002084324) → "Yes do that, but might be worth skipping the one in a few days since we did today": **Wed 11/18 is skipped** (`SKIP_DATES` in `x-draft.mjs`; `--force` drafts it anyway). The open slot carries a draft about the no-account collection look-up: `docs/social/posts/2026-11-18/` (11-17) |
 | Thu | Deal of the week | `deals?sort=discount` | `/insights/deals` | Up to three listings $10+ **and** 15%+ under value. Falls back to Saturday's trade-in post when none qualify |
 | Fri | Board drop | one board a week, rotating by ISO week | `/insights/<board>` | A hook written from the board's live stats/rows. The script's draft is a placeholder (`needs_rewrite`) |
 | Sat | Week in numbers | `market-pulse` | `/insights/market-pulse` | 7-day sales volume per collection and in total. **Each collection is tagged by its official account** (Trevor, 11-28), header "7-day sales: $N"; a week that will not fit 280 becomes a numbered thread. **Candy is "Candy", never "Candy MLB"**, in every post (Trevor, 11-28) |
@@ -114,12 +114,14 @@ This past week's top 10 sales, 11/2-11/9 📈
 ```
 The 2026 rookie class on @NBATopShot: top 10 by sales since release 📈
 
-1. AJ Dybantsa — $15,061 · 92 sales #ForTheDistrict
-2. Darius Acuff Jr. — $12,966 · 108 sales #LightTheBeam
+1. AJ Dybantsa — $26,896 · 192 sales · low ask $99.79 #ForTheDistrict
+2. Cameron Boozer — $24,420 · 196 sales · low ask $103 #GrindCity
 …
 
-All 38 rookies: $98,114 across 2,971 sales.
+All 40 rookies: $190,596 across 6,195 sales.
 ```
+
+- **Low ask on every line** (Trevor, 12-02: "We should also incorporate a rookie debut standard's low ask for each of these" → "Instead of putting RD on these, just put 'low ask'"; posted with **no explainer line** under the total: https://x.com/rippackscity/status/2128308688410865722, archive `docs/social/posts/2026-12-02/`). It is Top Shot's lowest listing on the player's **standard** Rookie Debut (never a parallel), from `badge_editions.low_ask` via the API's `rd_low_ask` / `rd_low_ask_at`. RPC re-reads Top Shot's asks in a rolling ~2 h cycle (every 2 min, a slice at a time), so the draft warns on an ask read more than 2.5 h ago, one never read, or no listing — re-run after the next read (`rd_low_ask_at` + ~2 h) or check it on Top Shot. A low ask keeps its cents ($99.79); a line with no ask leaves it out, never "$0". The image card reads "Rookie Debut low ask $N" and the subtitle "low asks <oldest read time> PT".
 
 - **Posted 11-25** (first with the ESPN live check; archive `docs/social/posts/2026-11-25/`): https://x.com/rippackscity/status/2125692265284894921
 - **Since release, every edition** (parallels and Ultimates included): `/api/public/insights/rookie-sales` (`lib/insights/rookie-sales.ts`). Not the rookies board's 30-day views — the first 2026 rookie sale was 10-22, so the two part ways from 11-21.
