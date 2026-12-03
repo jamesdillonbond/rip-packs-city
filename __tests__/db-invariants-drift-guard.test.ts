@@ -2318,6 +2318,13 @@ const PINS = [
       "supabase/migrations/20261202160808_audit_20261202_weekly_realign_wrapper_stops_writing_generated_duration.sql",
   },
   {
+    // 2026-12-02: daily follow-up split after the on-chain resolver (pg_cron rpc-topshot-split-followup).
+    fn: "run_topshot_split_followup",
+    test: "supabase/tests/run_topshot_split_followup.sql",
+    migration:
+      "supabase/migrations/20261203012439_audit_20261202_topshot_split_followup_after_the_resolver.sql",
+  },
+  {
     // The function the rest of the family defers TO: every other remapper detects
     // a knot and skips it, this is the only thing that unties one. Pins the
     // 2-move permutation's DISTINCT transient serial parks (+3M/+4M — parking
