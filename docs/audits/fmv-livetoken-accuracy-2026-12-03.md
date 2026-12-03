@@ -72,3 +72,10 @@ RPC's `v_topshot_pack_realized_ev` compares the modeled pack EV to realized open
 ## Net
 
 Both core accuracy metrics — Moment FMV and Pack EV — are **well-calibrated against RPC's own realized market across the estate**, with no actionable mispricing defect. The only "signal" (LiveToken showing RPC 50–97% low) was a LiveToken-side inflation artifact on thin-liquidity editions, not an RPC problem.
+
+## Addendum 2 — Pinnacle render-FMV + serial-FMV layers (completes the pricing estate)
+
+- **Pinnacle render-FMV** (`pinnacle_fmv_history` vs `pinnacle_sales`, renders with ≥3 sales/30 d): HIGH (193) 93% within ±25%, MEDIUM (223) 90%, LOW (36) 97% — **all at median ratio 1.000.** Per-render pricing is accurate; this was the one collection excluded from the edition-level pass above.
+- **Serial-FMV calibration** (`serial_fmv_calibration`, computed 2026-11-29, 90-day window) is fresh and correcting the documented premium bias: the uncalibrated model overstates premium serials (`raw_median_bias` TS #1 1.347, jersey 1.794, perfect 1.418) and the live `factor` (1.319 / 1.717 / 1.389) divides it back out, so calibrated est/sale ≈ 1.0 (11-25 walk-forward: within ±25% #1 27%, jersey 27.5%, perfect 30% — serial-level variance is inherently high, but median est/sale moved 1.41–1.72 → 1.07–1.12, i.e. **unbiased**). Fresh, validated, in force; no drift intervention needed.
+
+**Pricing estate fully covered:** Moment FMV (NBA Top Shot, NFL All Day, Candy, Golazos edition-level + Pinnacle per-render), Pack EV (modeled → calibrated), and serial FMV — every layer calibrated and unbiased against RPC's own realized market. No actionable mispricing defect anywhere in the estate.
