@@ -24,3 +24,8 @@ This is NOT upstream/saturation. The 16:05Z `rpc_ops_snapshot()` returned fine (
 
 ## Revert
 n/a — this is a sense-only filing; the fix above is a `CREATE OR REPLACE FUNCTION` migration whose revert is re-applying the prior body (which is already broken), so the forward fix is the only sane direction.
+
+## ✅ RESOLVED — 2026-12-02 8:33 PM PT (Claude Code, laptop)
+- **Step 1 done** ~8:08 AM PT: `20261202160808` drops `duration_ms` from the wrapper's INSERT, with a pin (`supabase/tests/run_weekly_topshot_realign.sql`) that fails on the old body (ledger 12-02 8:10 AM PT).
+- **Step 2 not needed:** the failed call rolled back its 94 s of work, but the daily `drain-conflated-subeditions` run at 12:30 PM PT completed the same step: `realign` = 0 moments / 0 sales / 0 wmc realigned, 16 collisions skipped. A one-shot of the weekly wrapper now would realign nothing.
+- **Step 3 still open:** the first `ok=true` `weekly-topshot-realign` row is expected Wed 12-09 4:51 AM PT. The daily step stays in the route until then (ledger 12-02 12:27 AM PT).
