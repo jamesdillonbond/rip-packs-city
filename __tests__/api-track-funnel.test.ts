@@ -81,6 +81,9 @@ describe("R23 — bot_ua classification", () => {
       // "bot" nor "headless".
       "Lightpanda/1.0",
       "Java/1.8.0_181",
+      // 2026-12-02: our own sweeps — 69 one-event "human" sessions in 30 days.
+      "rpc-qa-sweep/1 (claude-code)",
+      "rpc-built-render-smoke",
     ]) {
       expect(isBotUserAgent(ua), ua).toBe(true)
     }

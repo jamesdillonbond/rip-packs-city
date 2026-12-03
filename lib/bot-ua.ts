@@ -23,7 +23,12 @@
 // null referrer) stay in the analysis, not in this column.
 //
 // ⚠ Slice by this BEFORE slicing by time. That is the whole lesson.
-export const BOT_UA = /bot|crawl|spider|slurp|bingpreview|headless|phantomjs|puppeteer|playwright|curl|wget|python-requests|httpx|axios|go-http-client|java\/|scrapy|facebookexternalhit|embedly|whatsapp|telegrambot|discordbot|semrush|ahrefs|mj12|dotbot|petalbot|bytespider|gptbot|claudebot|ccbot|perplexity|amazonbot|applebot|yandex|baiduspider|duckduckbot|lightpanda/i
+//
+// 2026-12-02: our OWN probes added (`rpc-qa…`, `rpc-built-render…`,
+// `claude-code`). 30 days to 12-02: 69 one-event sessions with UA
+// `rpc-qa-sweep/1 (claude-code)` were counted as human visitors. A probe we
+// wrote is the one automated visitor we can name with certainty.
+export const BOT_UA = /bot|crawl|spider|slurp|bingpreview|headless|phantomjs|puppeteer|playwright|curl|wget|python-requests|httpx|axios|go-http-client|java\/|scrapy|facebookexternalhit|embedly|whatsapp|telegrambot|discordbot|semrush|ahrefs|mj12|dotbot|petalbot|bytespider|gptbot|claudebot|ccbot|perplexity|amazonbot|applebot|yandex|baiduspider|duckduckbot|lightpanda|rpc-qa|rpc-built-render|claude-code/i
 
 // ── Impossible iOS/Safari pairing (2026-09-30) ──────────────────────────────
 // MEASURED 14 days to 2026-09-30: 940 events / 930 sessions (1.01 per session,
