@@ -142,7 +142,9 @@ export default function NotificationsClient() {
         unsubscribed_at: null,
       })
       if (!j.verified && j.confirmation_email_sent) {
-        setSavedNote("Preferences saved. Confirmation email sent — click the link to activate alerts.")
+        // 2026-12-02: was "click the link to activate alerts" — nothing here waits for that link (the
+        // digest does not read it, and the email alert switches were removed 11-06).
+        setSavedNote("Preferences saved. We also emailed you a link to confirm this address — nothing on this page waits for it.")
       } else if (!j.verified && j.confirmation_email_error) {
         setSavedNote(`Saved, but confirmation email failed: ${j.confirmation_email_error}`)
       } else {
@@ -188,7 +190,10 @@ export default function NotificationsClient() {
 
         {sub && (
           <p style={{ color: "var(--rpc-text-secondary)", margin: "0 0 24px" }}>
-            <strong>{sub.email}</strong> — {sub.verified ? "verified" : "pending confirmation"}
+            {/* 2026-12-02: was `verified ? "verified" : "pending confirmation"` — 64 of 65 members read
+                "pending confirmation" for the address they SIGN IN with (already proven), and nothing on this
+                page waits for that flag: the weekly digest mails members whatever it says. */}
+            <strong>{sub.email}</strong> — the address you sign in with
           </p>
         )}
 
@@ -199,8 +204,8 @@ export default function NotificationsClient() {
             <div>
               <label htmlFor="pref-digest-weekly" style={{ display: "block", fontWeight: 600, cursor: "pointer" }}>Weekly digest</label>
               <div style={{ fontSize: 13, color: "var(--rpc-text-secondary)", lineHeight: 1.45 }}>
-                One email on Monday morning with how your saved wallets&apos; value moved over the week. It is only
-                sent in a week your collection&apos;s value moved by 5% or more.
+                One email on Monday morning with how your saved wallets&apos; value moved over the week. It goes
+                out every week, a quiet one included.
               </div>
             </div>
           </div>

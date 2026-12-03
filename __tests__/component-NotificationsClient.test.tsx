@@ -63,7 +63,7 @@ describe("NotificationsClient — hydrate", () => {
     render(<NotificationsClient />)
 
     await waitFor(() => expect(screen.getByText("collector@example.com")).toBeTruthy())
-    expect(screen.getByText(/verified/)).toBeTruthy()
+    expect(screen.getByText(/the address you sign in with/)).toBeTruthy()
     // The digest switch reflects the saved value (SUB has it on); a hydrate of
     // `false` must untick it — proving the saved value drove the form.
     expect((screen.getByLabelText("Weekly digest") as HTMLInputElement).checked).toBe(true)
@@ -187,9 +187,10 @@ describe("NotificationsClient — save", () => {
     expect(body.deal_tiers).toEqual(["RARE"])
   })
 
-  it("an unverified save that sent a confirmation says the alerts are NOT live yet", async () => {
-    // The three notes are not cosmetic: this one is the only thing telling a
-    // collector their alerts will not fire until they click the email.
+  it("an unverified save that sent a confirmation never claims something waits for the link (2026-12-02)", async () => {
+    // RE-PINNED 2026-12-02 (premise changed): this note used to say "click the link to activate
+    // alerts". The email alert switches were removed 11-06 and the weekly digest never reads the
+    // confirmation flag, so nothing a member sees waits for that link — a note saying so was false.
     vi.stubGlobal(
       "fetch",
       hydrateThen(ok({ id: "s1", email: SUB.email, verified: false, confirmation_email_sent: true })),
@@ -198,7 +199,19 @@ describe("NotificationsClient — save", () => {
     await waitFor(() => expect(screen.getByText("What to receive")).toBeTruthy())
     fireEvent.click(screen.getByText("Save preferences"))
 
-    await waitFor(() => expect(screen.getByText(/Confirmation email sent/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/Preferences saved/)).toBeTruthy())
+    expect(document.body.textContent).not.toMatch(/activate alerts/i)
+    expect(document.body.textContent).toMatch(/nothing on this page waits for it/)
+  })
+
+  it("an unconfirmed member is never told their sign-in address is 'pending confirmation', and the digest copy keeps no 5% rule (2026-12-02)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ok({ subscriber: { ...SUB, verified: false } }) as any))
+    render(<NotificationsClient />)
+    await waitFor(() => expect(screen.getByText("collector@example.com")).toBeTruthy())
+    expect(document.body.textContent).not.toMatch(/pending confirmation/i)
+    expect(document.body.textContent).toMatch(/the address you sign in with/)
+    expect(document.body.textContent).not.toMatch(/5% or more/)
+    expect(document.body.textContent).toMatch(/every week, a quiet one included/)
   })
 
   it("a failed confirmation email is reported, not silently treated as saved", async () => {
