@@ -543,6 +543,38 @@ describe("CollectionAnalyticsClient — tabs and wallet search", () => {
   })
 })
 
+describe("CollectionAnalyticsClient — a retryable wallet timeout is retried once (2026-12-02)", () => {
+  const walletCalls = () =>
+    fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.startsWith("/api/analytics?wallet="))
+
+  it("a cold-read 503 marked retryable is asked again and the portfolio renders", async () => {
+    searchParams = new URLSearchParams("wallet=0xmine&tab=portfolio")
+    let n = 0
+    const ok = baseRoutes()["/api/analytics"]
+    routes["/api/analytics"] = () =>
+      ++n === 1 ? json(503, { error: "This is taking longer than it should right now", code: "timeout", retryable: true }) : ok()
+    render(<CollectionAnalyticsClient />)
+    await waitFor(() => expect(walletCalls().length).toBe(2))
+    await waitFor(() => expect(document.body.textContent).not.toContain("taking longer than it should"))
+  })
+
+  it("asks only once more — a second retryable 503 is reported, not looped", async () => {
+    searchParams = new URLSearchParams("wallet=0xmine&tab=portfolio")
+    routes["/api/analytics"] = () => json(503, { error: "This is taking longer than it should right now", code: "timeout", retryable: true })
+    render(<CollectionAnalyticsClient />)
+    await waitFor(() => expect(document.body.textContent).toContain("taking longer than it should"))
+    expect(walletCalls().length).toBe(2)
+  })
+
+  it("does not retry a failure the server did not mark retryable", async () => {
+    searchParams = new URLSearchParams("wallet=0xmine&tab=portfolio")
+    routes["/api/analytics"] = () => json(503, { error: "analytics unavailable" })
+    render(<CollectionAnalyticsClient />)
+    await waitFor(() => expect(document.body.textContent).toContain("analytics unavailable"))
+    expect(walletCalls().length).toBe(1)
+  })
+})
+
 // ─── Portfolio honesty (2026-09-28) ──────────────────────────────────────────
 
 describe("CollectionAnalyticsClient — portfolio read failures and truncation", () => {

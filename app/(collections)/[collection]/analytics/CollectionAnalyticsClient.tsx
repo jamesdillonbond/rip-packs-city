@@ -1184,8 +1184,18 @@ function AnalyticsInner() {
           ? fetch(`/api/marketplace-breakdown?wallet=${encodeURIComponent(trimmed)}&collection=${encodeURIComponent(collection)}`)
           : Promise.resolve(null),
       ])
-      const json = await analyticsRes.json()
-      if (!analyticsRes.ok) throw new Error(json.error || "Failed to load analytics")
+      let res = analyticsRes
+      let json = await res.json().catch(() => ({}))
+      // 2026-12-02 — a cold read of a whale wallet (15.9k Moments) can exceed the
+      // route's 25 s budget; the route then answers a retryable 503, and that
+      // attempt is what warms the cache, so the same request lands on a second
+      // try (measured: 503 at 26.8 s, then 200 at 17.5 s, then 2 s warm). Retry
+      // ONCE, only when the server said the failure is retryable.
+      if (!res.ok && res.status === 503 && json?.retryable === true) {
+        res = await fetch(`/api/analytics?wallet=${encodeURIComponent(trimmed)}&collection_id=${encodeURIComponent(collection)}`)
+        json = await res.json().catch(() => ({}))
+      }
+      if (!res.ok) throw new Error(json.error || "Failed to load analytics")
       setData(json)
       if (mpRes && mpRes.ok) {
         const mp = await mpRes.json()
