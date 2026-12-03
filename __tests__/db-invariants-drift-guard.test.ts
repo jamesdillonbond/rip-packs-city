@@ -2660,6 +2660,13 @@ const PINS = [
     migration: "supabase/migrations/20261105010815_audit_20261104_pinnacle_ask_only_histcap.sql",
   },
   {
+    // 2026-12-02: a Pinnacle HIGH / MEDIUM / LOW price above the pin's fresh (<= 7 d) live floor ask is held to the
+    // ask (_askcap). Out-of-sample since 11-24: HIGH within25 80.6 -> 82.3, MEDIUM 81.7 -> 84.8, never worse.
+    fn: "pinnacle_catalog_cap_priced_at_live_ask",
+    test: "supabase/tests/pinnacle_catalog_cap_priced_at_live_ask.sql",
+    migration: "supabase/migrations/20261203013410_audit_20261203_pinnacle_priced_fmv_capped_at_live_ask.sql",
+  },
+  {
     // 2026-10-23: the sitemap's readers for the cross-collection hubs — the bulk form
     // of the predicate each hub page applies (and get_player_hub's canonical slug).
     fn: "list_indexable_player_hubs",
