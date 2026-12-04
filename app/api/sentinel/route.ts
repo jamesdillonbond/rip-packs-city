@@ -466,6 +466,39 @@ export function summarizeSentinelChange(
 }
 
 /**
+ * Whether this sweep should email + Telegram.
+ *
+ * 2026-12-03: every WARN run notified, so one standing warn (Trust Health on two
+ * not-yet-minted Origins containers, 12-03) became 24 identical emails a day —
+ * and Trevor deletes routine alert mail unread, so a repeat is not a reminder, it
+ * is cover for the one that matters. Now:
+ *   - CRITICAL always notifies;
+ *   - the 6-hourly scheduled report always notifies (the standing state is still
+ *     restated four times a day);
+ *   - a WARN-only sweep notifies when its non-ok SET differs from the previous
+ *     sweep's (a check added or cleared), and a sweep that clears everything the
+ *     last one flagged notifies too;
+ *   - a previous sweep that could not be read notifies (fail OPEN: "unchanged" is
+ *     a claim, and it must not be made out of a failed read).
+ */
+export function sentinelShouldNotify(args: {
+  checks: Array<{ name: string; status: string }>;
+  previous: SentinelPrevious;
+  isScheduledReport: boolean;
+}): { notify: boolean; reason: string } {
+  const { checks, previous, isScheduledReport } = args;
+  const nonOk = checks.filter((c) => c.status !== "ok").map((c) => c.name);
+  if (checks.some((c) => c.status === "critical")) return { notify: true, reason: "critical" };
+  if (isScheduledReport) return { notify: true, reason: "scheduled" };
+  if (!previous.ok) return { notify: nonOk.length > 0, reason: "previous-unavailable" };
+  const prev = new Set(previous.names);
+  const now = new Set(nonOk);
+  const changed =
+    nonOk.some((n) => !prev.has(n)) || previous.names.some((n) => !now.has(n));
+  return changed ? { notify: true, reason: "changed" } : { notify: false, reason: "unchanged" };
+}
+
+/**
  * One Telegram line per check. The NAME and DETAIL are values, so they are
  * escaped; the `<b>` around the name is ours and is not.
  *
@@ -3421,7 +3454,14 @@ async function runSentinelWithin(clock: WallBudgetClock) {
 
   const hour = now.getUTCHours();
   const isScheduledReport = hour % 6 === 0;
-  const shouldNotify = hasCritical || hasWarn || isScheduledReport;
+  // 2026-12-03: a WARN whose set is unchanged since the last sweep no longer
+  // re-sends every hour (see sentinelShouldNotify). The run row still records
+  // every check, and `notifications` names why nothing was sent.
+  const notifyDecision = sentinelShouldNotify({ checks, previous, isScheduledReport });
+  const shouldNotify = notifyDecision.notify;
+  if (!shouldNotify && (hasCritical || hasWarn)) {
+    report.notifications.push(`suppressed:${notifyDecision.reason}`);
+  }
 
   if (shouldNotify) {
     const emoji = (s: string) =>
