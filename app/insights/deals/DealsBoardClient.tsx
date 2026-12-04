@@ -19,7 +19,7 @@ import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import type { DegradedSummary } from "@/lib/insights/board-status"
 import { sectionEmptyCopy } from "@/lib/entity/section-empty-copy"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
-import { feeNetDeal } from "@/lib/marketplace-fees"
+import { feeNetDeal, netMarginSign } from "@/lib/marketplace-fees"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
 import { askAgeTitle, askStampKind } from "@/lib/market/ask-freshness"
 import { usdSignFirst } from "@/lib/usd-format"
@@ -171,8 +171,11 @@ function netCell(r: Row) {
 
   const d = feeNetDeal(r.low_ask, r.fmv_usd, r.collection_slug)
   if (!d) return <span className="rpc-dl-net-none">—</span>
-  const sign = d.netMarginUsd >= 0 ? "+" : "−"
-  const cls = d.flipsNegative || d.netMarginUsd < 0 ? "rpc-dl-net-neg" : "rpc-dl-net-pos"
+  // The dollars are rounded to the cent: a sub-cent loss is 0 (or -0, and `-0 >= 0` is true), which
+  // printed "+$0.00 · +5%" for a -5% return. netMarginSign falls back to the percentage's direction.
+  const dir = netMarginSign(d)
+  const sign = dir > 0 ? "+" : dir < 0 ? "−" : ""
+  const cls = d.flipsNegative || dir < 0 ? "rpc-dl-net-neg" : "rpc-dl-net-pos"
   return (
     <span
       className={cls}

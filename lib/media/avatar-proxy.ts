@@ -164,6 +164,8 @@ export const CSP_ALLOWED_IMAGE_HOSTS: readonly string[] = [
   "ipfs.filebase.io",
   // 2026-11-29: MFL Player card art (MFLPlayer chain metadata), same commit as the CSP entry.
   "d13e14gtps4iwl.cloudfront.net",
+  // 2026-12-04: Candy MLB card art on Candy's own CDN (4 editions), same commit as the CSP entry.
+  "assets.candy.io",
   // ⛔ `cloudflare-ipfs.com` WAS HERE AND WAS REMOVED 2026-09-05, together with
   // its two entries in the proxy.ts CSP. The host is DECOMMISSIONED — it fails
   // DNS instantly, measured 0/8 CIDs in under 0.1 s — and nothing references it:

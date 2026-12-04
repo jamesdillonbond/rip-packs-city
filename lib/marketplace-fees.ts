@@ -194,6 +194,23 @@ export function netProceeds(price: number, fee: MarketplaceFee): number {
   return Math.max(0, price - feeOnSale(price, fee))
 }
 
+/**
+ * The SIGN of a fee-net margin: -1 a loss, 1 a gain, 0 neither.
+ *
+ * ⚠ `netMarginUsd` is rounded to the cent, so a SUB-CENT loss arrives as 0 — or as -0, and
+ * `-0 >= 0` is true. A $0.09 ask at a $0.09 FMV loses $0.0045 to a 5% fee: every surface that
+ * took the sign from the dollars printed "net +$0.00", and the deals board printed "+5%" beside
+ * it for a -5% return (/ufc/sniper, 2026-12-04). `netMarginPct` is computed from the UNROUNDED
+ * margin, so when the dollars round away it still carries the direction.
+ */
+export function netMarginSign(net: { netMarginUsd: number; netMarginPct: number }): -1 | 0 | 1 {
+  if (net.netMarginUsd > 0) return 1
+  if (net.netMarginUsd < 0) return -1
+  if (net.netMarginPct > 0) return 1
+  if (net.netMarginPct < 0) return -1
+  return 0
+}
+
 export interface FeeNetDeal {
   /** What you'd keep reselling at FMV, after the operator's cut. */
   netIfResold: number

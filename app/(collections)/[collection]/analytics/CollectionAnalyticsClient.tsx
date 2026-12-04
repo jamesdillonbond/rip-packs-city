@@ -1345,6 +1345,11 @@ function AnalyticsInner() {
             // so when the period-comparison read is degraded (200 + degraded:["periodComparison"]) the
             // tile printed "Unique Editions 0" beside real totals. Unknown, not zero.
             const uniqueEds: number | null = typeof cur?.uniqueEditions === "number" ? cur.uniqueEditions : null
+            // 2026-12-04: a change needs BOTH ends. With no sales this period there is no average, so
+            // there is no change in it either — /ufc/analytics read "Avg Sale Price — ▼ 100.0% vs prev
+            // 30d" (0 sales now, 1 in the 30 days before): the server divides a coalesced 0 by last
+            // period's real average and gets -100%. Volume, sales and editions DID fall 100%; those stay.
+            const avgPricePct = avgPrice == null ? null : ch?.avgPricePct
             // Failed fetch => em-dash, not 0. Rendering 0 here told visitors the
             // Top Shot market had no sales in 30 days while the Overview tab on
             // the same collection showed $32,584 in 24h (deep-audit D12).
@@ -1361,7 +1366,7 @@ function AnalyticsInner() {
               <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
                 <KpiCard label="Total Volume" value={kpi(fmt(totalVolume))} pct={pc ? ch?.volumePct : undefined} period={periodLabel} />
                 <KpiCard label="Total Sales" value={kpi(totalSalesLocal.toLocaleString("en-US"))} pct={pc ? ch?.salesPct : undefined} period={periodLabel} />
-                <KpiCard label="Avg Sale Price" value={kpi(avgPrice == null ? dash : fmtUsd(avgPrice))} pct={pc ? ch?.avgPricePct : undefined} period={periodLabel} />
+                <KpiCard label="Avg Sale Price" value={kpi(avgPrice == null ? dash : fmtUsd(avgPrice))} pct={pc ? avgPricePct : undefined} period={periodLabel} />
                 <KpiCard label={isPinnacle ? "Unique Pins" : "Unique Editions"} value={kpi(uniqueEds == null ? dash : uniqueEds.toLocaleString("en-US"))} pct={pc ? ch?.uniqueEditionsPct : undefined} period={periodLabel} />
               </div>
             )

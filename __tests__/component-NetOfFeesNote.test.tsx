@@ -57,6 +57,31 @@ describe("NetOfFeesNote", () => {
     expect(screen.getByText(/net \+\$0\.50 after/)).toBeTruthy()
   })
 
+  it("a SUB-CENT loss never gets a plus sign — the dollars round to 0 but the return is negative (2026-12-04, /ufc/sniper)", () => {
+    // Live: ask $0.09, FMV $0.09, 5% fee → margin -$0.0045, rounded to 0; netMarginPct -5.
+    // The card read "net +$0.00 after 5% fee".
+    const { container } = render(<NetOfFeesNote net={net({ netIfResold: 0.09, netMarginUsd: 0, netMarginPct: -5 })} />)
+    expect(container.textContent).not.toContain("+")
+    const el = screen.getByText(/net −\$0\.00 after 5% fee/)
+    expect((el as HTMLElement).style.color).toContain("rpc-warning")
+  })
+
+  it("…including when the rounded dollars arrive as NEGATIVE zero (Math.round(-0.45) / 100)", () => {
+    const { container } = render(<NetOfFeesNote net={net({ netIfResold: 0.09, netMarginUsd: -0, netMarginPct: -5 })} />)
+    expect(container.textContent).not.toContain("+")
+    expect(screen.getByText(/net −\$0\.00 after 5% fee/)).toBeTruthy()
+  })
+
+  it("an exact break-even carries no sign at all", () => {
+    const { container } = render(<NetOfFeesNote net={net({ netMarginUsd: 0, netMarginPct: 0 })} />)
+    expect(container.textContent).toBe("net $0.00 after 5% fee")
+  })
+
+  it("CONTROL: a sub-cent GAIN keeps its plus", () => {
+    render(<NetOfFeesNote net={net({ netMarginUsd: 0, netMarginPct: 0.4 })} />)
+    expect(screen.getByText(/net \+\$0\.00 after 5% fee/)).toBeTruthy()
+  })
+
   it("shows a NEGATIVE net on a zero-spread row, where flipsNegative is false", () => {
     // deep-audit D9, the dominant case on the Top Shot sniper: ASK $5.00 /
     // FMV $5.00. The 5% fee leaves $4.75, so the margin is −$0.25 — but

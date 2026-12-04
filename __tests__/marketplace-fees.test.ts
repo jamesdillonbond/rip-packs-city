@@ -3,6 +3,7 @@ import {
   allMarketplaceFees,
   feeNetDeal,
   feeOnSale,
+  netMarginSign,
   netProceeds,
   sellerFeeFor,
 } from "@/lib/marketplace-fees"
@@ -150,5 +151,29 @@ describe("feeNetDeal", () => {
 
   it("returns null for an unverified collection rather than assuming 5%", () => {
     expect(feeNetDeal(80, 100, "candy_mlb")).toBeNull()
+  })
+})
+
+describe("netMarginSign — the direction of a margin whose dollars rounded away (2026-12-04)", () => {
+  it("a real sub-cent loss from feeNetDeal reads as a LOSS", () => {
+    // $0.09 at $0.09 on UFC's 5%: -$0.0045, which Math.round turns into -0.
+    const d = feeNetDeal(0.09, 0.09, "ufc_strike")
+    expect(d).not.toBeNull()
+    expect(Math.abs(d!.netMarginUsd)).toBe(0)
+    expect(d!.netMarginPct).toBeLessThan(0)
+    expect(netMarginSign(d!)).toBe(-1)
+  })
+
+  it("the dollars decide whenever they are not zero", () => {
+    expect(netMarginSign({ netMarginUsd: 2.5, netMarginPct: 3 })).toBe(1)
+    expect(netMarginSign({ netMarginUsd: -2.5, netMarginPct: -3 })).toBe(-1)
+  })
+
+  it("negative zero is not a gain", () => {
+    expect(netMarginSign({ netMarginUsd: -0, netMarginPct: -5 })).toBe(-1)
+  })
+
+  it("an exact break-even is neither", () => {
+    expect(netMarginSign({ netMarginUsd: 0, netMarginPct: 0 })).toBe(0)
   })
 })

@@ -1518,12 +1518,17 @@ function applySecurityHeaders(response: NextResponse, pathname?: string) {
   // img-src gained d13e14gtps4iwl.cloudfront.net 2026-11-29 for MFL Player card art: every
   // MFLPlayer image_url read from chain is on that host (95/95 in a 277-item wallet), so the
   // binder rendered blank Player cards. Clubs and Packs carry no image.
+  // img-src gained assets.candy.io 2026-12-04 for Candy MLB card art: 4 editions (the 2022 Vaulted
+  // Leadoff Icons Josh Hader / Juan Soto Rare + Epic, 271 holdings) store their thumbnail on Candy's
+  // own CDN, not Arweave, so the browser blocked it on every player hub, edition page and binder
+  // that showed them (found by the 12-03 mobile sweep on /players/josh-hader; all 4 URLs answer
+  // 200 image/png via pg_net). The other 21,546 Candy editions are on arweave.net.
   const policy = (scriptSrc: string) =>
     [
       "default-src 'self'",
       scriptSrc,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "img-src 'self' data: blob: https://assets.nbatopshot.com https://asset-preview.nbatopshot.com https://assets.nflallday.com https://asset-preview.nflallday.com https://media.nflallday.com https://assets.laligagolazos.com https://asset-preview.laligagolazos.com https://assets.disneypinnacle.com https://asset-preview.disneypinnacle.com https://asset-preview.ufcstrike.com https://ipfs.dapperlabs.com https://gateway.pinata.cloud https://ipfs.io https://ipfs.filebase.io https://storage.googleapis.com https://cdn.nba.com https://cdn.wnba.com https://*.supabase.co https://arweave.net https://*.arweave.net https://assets.paniniamerica.net https://d13e14gtps4iwl.cloudfront.net" + (wallet ? ` ${WALLETCONNECT_IMAGES} ${FLOW_WALLET_IMAGES}` : ""),
+      "img-src 'self' data: blob: https://assets.nbatopshot.com https://asset-preview.nbatopshot.com https://assets.nflallday.com https://asset-preview.nflallday.com https://media.nflallday.com https://assets.laligagolazos.com https://asset-preview.laligagolazos.com https://assets.disneypinnacle.com https://asset-preview.disneypinnacle.com https://asset-preview.ufcstrike.com https://ipfs.dapperlabs.com https://gateway.pinata.cloud https://ipfs.io https://ipfs.filebase.io https://storage.googleapis.com https://cdn.nba.com https://cdn.wnba.com https://*.supabase.co https://arweave.net https://*.arweave.net https://assets.paniniamerica.net https://d13e14gtps4iwl.cloudfront.net https://assets.candy.io" + (wallet ? ` ${WALLETCONNECT_IMAGES} ${FLOW_WALLET_IMAGES}` : ""),
       "media-src 'self' data: blob: https://assets.nbatopshot.com https://asset-preview.nbatopshot.com https://assets.nflallday.com https://asset-preview.nflallday.com https://media.nflallday.com https://assets.laligagolazos.com https://asset-preview.laligagolazos.com https://assets.disneypinnacle.com https://asset-preview.disneypinnacle.com https://asset-preview.ufcstrike.com https://ipfs.dapperlabs.com https://gateway.pinata.cloud https://ipfs.io https://ipfs.filebase.io https://storage.googleapis.com https://arweave.net https://*.arweave.net https://assets.paniniamerica.net",
       "font-src 'self' https://fonts.gstatic.com",
       "connect-src 'self' https://*.supabase.co https://public-api.nbatopshot.com https://public-api.nflallday.com https://public-api.laligagolazos.com https://api2.flowty.io https://rest-mainnet.onflow.org https://access-mainnet.onflow.org wss://*.supabase.co" +

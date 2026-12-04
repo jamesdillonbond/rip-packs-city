@@ -1,6 +1,7 @@
 "use client"
 
 import type { SniperDeal } from "@/lib/sniper/types"
+import { netMarginSign } from "@/lib/marketplace-fees"
 
 // Fee-net note for a sniper deal.
 //
@@ -38,7 +39,12 @@ export default function NetOfFeesNote({ net }: { net: SniperDeal["netOfFees"] })
   // app/insights/deals/DealsBoardClient.tsx:99 already had the correct guard
   // (`flipsNegative || netMarginUsd < 0`); this component just never got it.
   // `flipsNegative` still selects the WORDING below, which is its real job.
-  if (net.netMarginUsd < 0) {
+  //
+  // ⚠ 2026-12-04: and take the sign from `netMarginSign`, not from the dollars alone. The dollars
+  // are rounded to the cent, so a $0.09 ask at a $0.09 FMV (a $0.0045 loss to the fee) arrived
+  // as 0 and printed "net +$0.00" — a plus sign on a loss, on three /ufc/sniper rows that day.
+  const sign = netMarginSign(net)
+  if (sign < 0) {
     return (
       <span
         title={
@@ -69,7 +75,7 @@ export default function NetOfFeesNote({ net }: { net: SniperDeal["netOfFees"] })
         whiteSpace: "nowrap",
       }}
     >
-      net +{money(net.netMarginUsd)} after {pct} fee
+      net {sign > 0 ? "+" : ""}{money(net.netMarginUsd)} after {pct} fee
     </span>
   )
 }

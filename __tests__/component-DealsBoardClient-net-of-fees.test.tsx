@@ -101,6 +101,18 @@ describe("the fee-net cell reports the SIGN of the outcome, not just its size", 
     expect(container.textContent).not.toContain("fees erase this discount")
   })
 
+  it("a SUB-CENT loss is still a loss — never \"+$0.00 · +5%\" for a -5% return (2026-12-04)", () => {
+    // Ask $0.09 at FMV $0.09: the fee leaves a $0.0045 loss, which rounds to 0 dollars (as -0,
+    // and `-0 >= 0` is true). The sign came from the dollars, so the cell printed a plus on
+    // both the dollars and the percentage. The percentage keeps the direction.
+    const { container } = mount([row({ low_ask: 0.09, fmv_usd: 0.09, discount_pct: 0 })])
+    const cell = container.querySelector(".rpc-dl-net-neg")
+    expect(cell, "a sub-cent loss must style as negative").toBeTruthy()
+    expect(container.querySelector(".rpc-dl-net-pos")).toBeNull()
+    expect(cell?.textContent).toContain("−")
+    expect(cell?.textContent).not.toContain("+")
+  })
+
   it("applies Pinnacle's higher rate and its $0.50 floor", () => {
     // Pinnacle charges 7.5% plus a $0.50 completed-sale floor. On a $1 pin — the
     // board's real minimum ask — that floor is a 50% haircut, so a gross

@@ -66,6 +66,12 @@ function kpiValue(label: string): string | null {
   return el?.nextElementSibling?.textContent?.trim() ?? null
 }
 
+/** The change badge under a KPI tile's value ("▲ 3.8%", "▼ 100.0%", "— 0%" or "—"). */
+function kpiChange(label: string): string | null {
+  const el = Array.from(document.querySelectorAll("div")).find((d) => d.textContent?.trim() === label)
+  return el?.nextElementSibling?.nextElementSibling?.querySelector("span")?.textContent?.trim() ?? null
+}
+
 // ⚠ Shape read off the component's own `MarketAnalyticsResponse`, not invented.
 // An invented shape leaves `totals.totalSales` undefined, which falls back to 0
 // and silently puts the page into thin-volume mode — a fixture that tests the
@@ -180,6 +186,34 @@ describe("CollectionAnalyticsClient — the market KPI band", () => {
     await waitFor(() => expect(kpiValue("Total Sales")).toBe("0"))
     expect(kpiValue("Avg Sale Price")).toBe("—")
     expect(kpiValue("Avg Sale Price")).not.toContain("$0")
+  })
+
+  it("no sales this period means NO change in the average either — \"—\", never \"▼ 100.0%\" beside a missing average (2026-12-04, /ufc/analytics)", async () => {
+    // Live: 0 UFC sales in the last 30 days, 1 in the 30 before. The server reports
+    // avgPricePct -100 (a coalesced 0 over last period's real average). Volume, sales and
+    // editions really did fall 100%; the average did not fall, it stopped existing.
+    routes["/api/market-analytics"] = () =>
+      json(200, {
+        ...MARKET,
+        totals: { totalSales: 0, totalVolume: 0 },
+        periodComparison: {
+          ...MARKET.periodComparison,
+          current: { volume: 0, sales: 0, avgPrice: 0, uniqueEditions: 0 },
+          changes: { volumePct: -100, salesPct: -100, avgPricePct: -100, uniqueEditionsPct: -100 },
+        },
+      })
+    render(<CollectionAnalyticsClient />)
+    await waitFor(() => expect(kpiValue("Total Sales")).toBe("0"))
+    expect(kpiChange("Avg Sale Price")).toBe("—")
+    // CONTROL: the measured falls keep their number.
+    expect(kpiChange("Total Volume")).toBe("▼ 100.0%")
+    expect(kpiChange("Total Sales")).toBe("▼ 100.0%")
+  })
+
+  it("CONTROL: with sales this period the average keeps its change", async () => {
+    render(<CollectionAnalyticsClient />)
+    await waitFor(() => expect(kpiValue("Total Sales")).not.toBe("—"))
+    expect(kpiChange("Avg Sale Price")).toBe("▲ 3.8%")
   })
 
   it("a DEGRADED period comparison leaves Unique Editions unknown, never 0 — the other tiles keep their totals (2026-11-14)", async () => {
