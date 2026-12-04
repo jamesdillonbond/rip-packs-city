@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 3:34 AM PT — 📊 /api/collection-stats: MFL and BALLERZ sales fields are null, not zeros from a feed that does not carry them
+
+**What.** `lib/collection-stats/read.ts`: for an item-grain collection (registry `grain: "item"` — MFL and BALLERZ today) the sales and listing fields of `/api/collection-stats` are now `null` with `sales_tracked: false`. `get_collection_stats`' generic arm reads the edition sales feeds, which hold no MFL row; MFL's sales are in `flow_item_sales`. Read on prod ~3:30 AM PT: the route answered `sales_24h: 0, volume_7d: 0, top_sales: []` for MFL while `flow_item_sales` held 843 MFL sales in 24 h and $40,934 in 7 days. No page drew it (item-grain collections render `ItemOverview`, which reads their own table), but the route is public. Same treatment the Panini 24 h fields have had since 09-25; resolved through the registry, not a slug list.
+
+**Found by** the API collection probe's REVIEW list — on a line I had first filed as "true" without checking the data. The README's dated list of true REVIEW lines is corrected in the next docs commit.
+
+**Test.** `__tests__/api-collection-stats-item-grain.test.ts` (MFL, BALLERZ, and Golazos as the control that keeps its real zeros). Two planted defects (arm never fires; arm fires for every collection) each fail it. `npm run preflight` green.
+
+**Revert.** `git revert` the commit with subject "collection-stats: an item-grain collection's sales are not tracked by the edition feeds". No DB change.
+
 ### 2026-12-04 · 3:13 AM PT — 🧭 Relative deals refuse a collection with no listing book · Pinnacle derive not started when it cannot fit the wall · API collection probe
 
 **What, in three commits.**
