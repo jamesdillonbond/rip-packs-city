@@ -12,6 +12,22 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 6:59 AM PT — 🗄 APPLIED `20261204145558` / `145620` / `145649` — the three staged fixes: player Top sales prune, stuck-resync per collection, Pinnacle derive drift-arm kill
+
+**What.** Trevor approved the three migrations this session had staged overnight; all three were applied at 6:55–6:57 AM PT, attended. Each `CREATE OR REPLACE` keeps its signature and ACL.
+
+- `20261204145558` `audit_20261204_player_top_sales_threshold_prune` — `get_player_top_sales` (a player page's Top sales panel; 31 statement timeouts across 30 visitors in 7 days). Full sale rows are now read only for editions whose best sale can reach the list. Same list as before on 462 of 462 comparisons (measured 12-03 on a scratch copy).
+- `20261204145620` `audit_20261204_stuck_wmc_fmv_resync_one_block_per_collection` — `resync_stuck_wmc_fmv` (daily 4:33 AM PT wallet-price backstop). One block per collection, exit on a kill, visiting order rotates by day. This morning's run was killed at 600 s and kept none of its 3,564 fixes.
+- `20261204145649` `audit_20261204_derive_pinnacle_wmc_drift_arm_kill_keeps_underived` — `derive_pinnacle_wmc_from_catalog` (hourly :37). A `statement_timeout` kill in the drift arm keeps the rows already named and logs one failed `pinnacle-wmc-drift-arm` run.
+
+**Verified after applying (6:56 AM PT).** Normalised `prosrc` md5 of each function equals the hash its file was written to produce (`8c977e47…`, `1ceccbcb…`, `7119ffc5…`); `anon` and `authenticated` EXECUTE still false on all three, `cron_heavy` still true on the resync, `proconfig` unchanged; `check_when_others_timeout_blind()` length 0. `get_player_top_sales` answered 10 rows each for LeBron James, Nikola Jokić, Luka Dončić and Shai Gilgeous-Alexander. The three pins pass on a local Postgres 16 (`supabase/tests/get_player_top_sales.sql`, `resync_stuck_wmc_fmv.sql` (new), `derive_pinnacle_wmc_from_catalog.sql`) and the drift guard points at the new files.
+
+**Also.** The A/B scratch copy from 12-03 is gone from prod: `DROP FUNCTION scratch_gpts_20261204.gpts_new(uuid, text, integer); DROP SCHEMA scratch_gpts_20261204` (it held that one function, no relations, no dependents). The six `docs/proposals/*-STAGED-*` files for these three are deleted; the migration files carry their headers.
+
+**Watch.** Top sales: the Vercel group "player top sales get_player_top_sales failed after retries" should fall well below 31 in 7 days. Resync: tomorrow's 4:33 AM PT `wmc-fmv-stuck-resync` row carries `extra.order`; a killed run must show `rows_written > 0` or `failed_in` equal to the first id in `extra.order`. Derive: a `pinnacle-wmc-render-id` run with `derive_error` = statement timeout AND `derived 0` whose `postgres_logs` context is the drift arm's UPDATE means the third one did not take.
+
+**Revert.** Each file's header names it: re-apply the function block from `20261021134844_…` (Top sales), `20261110205340_…` with the R118 handler line (resync), `20261204071537_…` (derive). The scratch drop needs no revert.
+
 ### 2026-12-04 · 5:53 AM PT — STAGED, not applied: Pinnacle derive keeps its naming work when the drift arm is killed
 
 **What.** A third migration is STAGED and **not applied**: `docs/proposals/derive-pinnacle-wmc-drift-arm-kill-STAGED-MIGRATION.sql` and `…-STAGED-pin.sql` (runbook in the file header). `derive_pinnacle_wmc_from_catalog()` runs its rotating drift arm in its own block that catches a `statement_timeout` kill: the drift arm's work is discarded, the rows the underived arm already named are kept, one failed `pinnacle-wmc-drift-arm` run is logged, and the call returns the underived count. The underived arm, the drift statement and a clean call's return value are byte-identical to `20261204071537`.
