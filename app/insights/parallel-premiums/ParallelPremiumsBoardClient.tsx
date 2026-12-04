@@ -15,6 +15,7 @@
 // accepts conf=all; the board never sends it.
 
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
+import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import Link from "next/link"
 import type { ParallelRow, ParallelSortKey } from "@/lib/parallel-premiums-board"
@@ -249,9 +250,11 @@ export default function ParallelPremiumsBoardClient({
 
       <p style={{ marginTop: 18, fontSize: 11, color: "var(--rpc-text-muted)", lineHeight: 1.5 }}>
         Premium = parallel FMV ÷ Standard-base FMV for the same play.{" "}
-        {fetchedAt
-          ? `Updated ${new Date(fetchedAt).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} PT.`
-          : "Updated — (the read did not complete, so there is no data time to show)."}
+        {fetchedAt ? (
+          <>Updated <FreshnessStamp iso={fetchedAt} />.</>
+        ) : (
+          "Updated — (the read did not complete, so there is no data time to show)."
+        )}
       </p>
     </main>
   )

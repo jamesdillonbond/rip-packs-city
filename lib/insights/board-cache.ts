@@ -85,6 +85,7 @@ export type BoardCacheKey =
   | "squeeze"
   | "pack-sniper"
   | "autographs"
+  | "parallel-premiums"
 
 /** The hot boards the cron proactively warms. `label` feeds the cron's per-board
  *  telemetry; `key` is the snapshot row + the value each page passes to the cache. */
@@ -114,6 +115,11 @@ export const WARM_BOARDS: { key: BoardCacheKey; label: string; warmEveryMs?: num
   // in two days overran the 8 s budget, each caching "Couldn't load this view" for the hour. Every tick:
   // the warm keeps the view's pages hot, which is what makes it cheap. See lib/insights/autographs-default.ts.
   { key: "autographs", label: "Autographs" },
+  // 2026-12-04: the Parallel Premiums board's default view (~76k buffers; 0.6 s warm, 11.5 s cold, 29.9 s
+  // worst seen). Its page read it directly under 25 s, and a deploy's build prerender that overran served the
+  // degraded notice as the whole board. Every tick, like the squeeze board at ~72k: the warm keeps the view's
+  // pages hot, and FMV behind it moves all day. See lib/insights/parallel-premiums-default.ts.
+  { key: "parallel-premiums", label: "Parallel premiums" },
 ]
 
 /**
