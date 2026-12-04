@@ -12,6 +12,20 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 5:09 AM PT — ⏸ STAGED: wmc-fmv-stuck-resync killed at 600 s and kept nothing; per-collection fix written and proven locally, needs an attended apply
+
+**What.** The daily wallet-price backstop `wmc-fmv-stuck-resync` (pg_cron `rpc-wmc-fmv-stuck-resync`, 4:33 AM PT) was killed at cron_heavy's 600 s statement timeout this morning and kept nothing: it had fixed 13 Candy rows and 3,551 Top Shot rows, was killed in the next collection, and its single handler wraps the whole loop, so all of it rolled back (`rows_written` NULL, `ok=false`). First kill in the 15 daily runs on record (11-20 to 12-04), but those took 144–572 s against the 600 s cap. The job has no retry, so tomorrow's run carries two days of backlog under the same cap. Nothing was changed on production.
+
+**Staged, not applied** (`apply_migration` is held for an operator in this session): `docs/proposals/wmc-fmv-stuck-resync-per-collection-STAGED-MIGRATION.sql`, runbook in its header. One block per collection, so a kill rolls back only the collection in flight; EXIT on a kill; the visiting order rotates by day, so the same collections are not always the ones a killed run never reaches; the log gains `extra.order`, `failed_in`, `not_reached`, and `rows_written` counts what stayed written. The per-collection statement is unchanged.
+
+**Proof.** Local Postgres 16.15, `docs/proposals/wmc-fmv-stuck-resync-per-collection-STAGED-pin.sql`: clean run fixes exactly the stuck rows; a 57014 kill in the second collection keeps the first, rolls back the second, never starts the third; the next run fixes the rest with no row fixed twice. The live body (normalised md5 `01fb0a86…`, identical to the 20261110205340 file) fails the pin; five planted defects each fail it; the migration file applies over the live body and its md5 guard refuses a changed base. Not measured: cost on production (the statement is unchanged, so none is expected).
+
+**Not established.** Why today's run was slow. Top Shot had 3,551 rows to fix against 364–612 on the two days before. The run's window (4:33–4:43 AM PT) also contained this session's 4:37 AM production build, which prerenders ~350 pages against the database, and a 44-page read of the insights boards at ~4:42. I cannot say either contributed, and cannot say they did not.
+
+**Watch.** Tomorrow's 4:33 AM PT run: `select started_at, ok, duration_ms, rows_written, error, extra from pipeline_runs where pipeline='wmc-fmv-stuck-resync' order by started_at desc limit 3`. A second kill in a row means the backlog is compounding and the staged fix should be applied that day.
+
+**Revert.** Nothing to revert on production. To drop the proposal, delete the two STAGED files.
+
 ### 2026-12-04 · 4:59 AM PT — 🧾 Parallel premiums board served a failed build-time read as its whole page; new census finds boards doing that
 
 **What.** A second board was serving a failed read as its whole page, and nothing was looking for that. Both are fixed.
