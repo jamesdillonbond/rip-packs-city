@@ -26,7 +26,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **What.** `atlas_pack_market_ingest_page` stored Atlas's `imageUrl` verbatim; 10 old Top Shot dists (7871, 7937, 8141, …) carry placeholder TEXT there. Every pass rewrites the row, so a one-off UPDATE would be undone within the hour — the writer is the fix: `nullif(x->>'imageUrl','')` → `CASE WHEN x->>'imageUrl' ~* '^https://' THEN … END`. No page showed it (the pack calendar already keeps https:// only); closes handoff 12-04 item 10's Atlas half. Live body verified = committed file before the apply (md5 `89367749…`) and after (`e7903dec…`). Applied on Trevor's go-ahead in-session.
 - **Test.** `supabase/tests/atlas_pack_market_tick.sql` (placeholder → NULL, https kept, empty → NULL); planted defect (old `nullif`) fails it. Preflight green (tsc, ratchet, 331 DB-invariant files). Pin repointed in the drift guard.
 - **Not done.** The 1 `pinnacle_editions` row (`placeholder_thumbnail_path`) — different writer, unread.
-- **Watch.** `select count(*) from atlas_pack_market where image_url !~ '^https://'` → 0 after the next pass (~hourly).
+- ✅ **Verified 11:01 AM PT** on the real caller (the pg_cron import): placeholder rows 10 → 0 (7871/7937/8141 now NULL), and 2,428 real https:// images rewritten since the apply were kept.
 - **Revert.** Re-run the `atlas_pack_market_ingest_page` CREATE OR REPLACE from `20261101022135`, then `git revert` the code commit (subject: "atlas pack import: keep only https:// image URLs").
 
 ### 2026-12-04 · 10:51 AM PT — Open 12-04 decisions made (Insider Signals, Pinnacle deals, Golazos Sniper, placeholder rows); UFC withdrawal reads sales_market
