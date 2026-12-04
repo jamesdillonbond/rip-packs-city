@@ -108,6 +108,7 @@ FMV is the product's core claim and the accuracy gate's subject. One engine per 
 - **Pinnacle and Panini shares** are never folded into an estate average.
 - **All Day dispersion gate stays** (10-10). M2 is met by accuracy or by more sales, not by relabelling. Q3 drift was ACCEPTED (09-25).
 - **UFC 0.0 % is the honest label** of a closed market. Do not loosen Candy's gate to lift its share (10-10).
+- **UFC, 12-04: a price with nothing current behind it is withdrawn.** No live single Aptos ask and no sale in 365 days → the snapshot is written NULL / `NO_DATA` (`_silent`) by the UFC ask-cap trigger (`20261204184349`, `20261204184705`). 29 editions; UFC went from 582 priced / $20,567 to 552 priced / $6,849. Wallets keep a held Moment's last price on the stale line. The listings lane must be reporting for the rule to fire. Scoped to UFC by measurement: it is the one collection whose only venue is a different chain from where its old sales happened.
 - **Panini:**
   - Keep serials as the HIGH/MED input (09-30).
   - The ASK_ONLY multiplier is unchanged (10-15).

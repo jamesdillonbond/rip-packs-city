@@ -184,6 +184,25 @@ Verified 11-17 ~7:08 AM PT on a local clone: without `read-tree` every file is s
 
 **The gate before any push, from any clone:** `git diff --stat HEAD~1 HEAD | tail -1` — a deletion count in the hundreds or thousands means STOP; reset to `origin/main` and redo. The `/sessions` disk itself (85 stale `rcw-*` homes, owned by `nobody`) needed Trevor on the laptop; see `docs/handoff-2026-11-17-overnight-pass.md`. **Trevor reports it cleared (11-17 morning, not yet verified from a VM).** Next pass on the VM: run `df -h /sessions` first and record the free space in the handoff; with room, use a NORMAL full clone and keep the recipe above only as the low-disk fallback.
 
+## ⏱ Pacing rules for any unattended session (binding; decided 2026-12-04)
+
+Decided 12-04 ~11:00 AM PT on Trevor's instruction ("make decisions on these yourself based upon long term sustainability of the platform"). They bind every session nobody is watching: the nightly pass, the daytime monitor, a one-off scheduled task, and a Claude Code or Cowork thread told to work on its own for hours. An attended session may break them when the person watching says so.
+
+**Why.** The 12-04 overnight thread pushed 12 production builds and ran three page sweeps (313, 251 and 107 pages) in six hours; 7 pipeline runs were killed by `statement_timeout` in that window against 0 and 1 on the two nights before. Six nights of `cron.job_run_details` did not separate the builds from an ordinary heavy night, except in the 3 and 4 AM hours where that thread's activity was densest. The missing fact was measured 12-04 at 10:56 AM PT: **every production deploy starts with an empty page cache.** 14 entity pages (Top Shot, Golazos, Candy) all answered `x-vercel-cache: HIT` before a deploy and all 14 answered `MISS` on their first request after it. So a code push does not cost one build. It makes every page's next request a fresh render against the database, and a sweep run after a deploy is a few hundred of those in a row.
+
+**The rules.**
+
+1. **One code push an hour, at most.** Commit as you go and push the batch. Docs-only pushes do not build and are not counted. Before pushing, read the production deployment list: another session's deploy in the last 30 minutes counts as this hour's push, so wait.
+2. **No page sweep in the 30 minutes after a production deploy, and never while a build is running.** One sweep at a time, at most two pages in flight. A sweep is any crawl of more than about 50 pages, Playwright or curl.
+3. **One heavy read at a time, and none in the 10 minutes after a deploy.** Heavy means an `EXPLAIN (ANALYZE)` or A/B on `sales`, `fmv_snapshots`, `wallet_moments_cache` or a Panini serial table, or any statement expected to run past 20 seconds.
+4. **Batch migrations.** Each `apply_migration` bursts user-facing `PGRST002` errors for 10 to 20 seconds, so apply a batch together rather than one every few minutes.
+5. **Read the kill count before each push and each sweep, not at the end.** Count `pipeline_runs` rows with `ok = false and error ilike '%statement timeout%'` since the session began, and the same clock window on each of the three nights before. If tonight is higher than the highest of those three by 3 or more, stop pushing code and sweeping for an hour, then read again. Say in the handoff that you stopped and what the numbers were.
+6. **A watch belongs to a scheduled task or a `focus.md` steer, never to a sleep loop in the session.**
+
+**What these do not cover.** A fix for something that is down for users goes out when it is ready. Say in the ledger that rule 1 was set aside and why.
+
+**Falsifier.** If a night that kept these rules still shows a kill count 3 or more above the three nights before, the rules are not the lever: file it with the per-hour table and look at what else ran (the 12-04 handoff's "Failed / blocked" section has the six-night table to compare against).
+
 ## The two tasks, in one line each (moved verbatim from CLAUDE.md, 2026-09-19)
 
 - **`rpc-daytime-monitor`** — READ-ONLY, ~3-hourly. Sweeps health, files candidates to `docs/overnight/inbox/`. Ships nothing.

@@ -53,7 +53,7 @@ Any time you ship something that changes `main` or production DB/data state — 
 
 Two scheduled Cowork tasks; coordinate via the shared ledger.
 
-**What each task does + the off-limits list: [autonomous-tasks.md](docs/reference/autonomous-tasks.md)** (moved 2026-09-19).
+**What each task does, the off-limits list + ⏱ BINDING pacing rules (12-04): [autonomous-tasks.md](docs/reference/autonomous-tasks.md).**
 
 Shared state in `docs/overnight/`: `ledger.md` (**"Declined — do not re-suggest"** is Trevor's heading), `inbox/` (⚠ read autonomous-tasks.md BEFORE archiving a filing — `INDEX.md` carries CI assertions), `metrics-latest.json`, `focus.md`, `.lock`. **Skim `ledger.md` first**; the night pass will not edit files committed in the last 24–48h. To halt autonomous shipping, create `docs/FREEZE.md`. Detail: [autonomous-tasks.md](docs/reference/autonomous-tasks.md).
 

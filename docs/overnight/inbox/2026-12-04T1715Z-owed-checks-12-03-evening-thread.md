@@ -40,3 +40,12 @@ Method: for every `%-heartbeat` row in the last 24 h (excluding the last 16 min,
 - **Every `after()`-route pipeline (all the rest): 0 unpaired heartbeats.** Net count mismatches seen in the first pass (`allday-storefront-reconcile` 12/11, `candy-chain-sales` 24/23, `pinnacle-events-ingest` 105/104) vanish under per-heartbeat pairing — they are window-edge and multi-row-terminal effects, not kills.
 - `npm run pipelines:kills` was not run (no `npm ci` in this pass); this was SQL only.
 - **Caveat:** the pinnacle 2:37 AM tick has no heartbeat, so a missing tick is invisible to this check by construction (it needs a schedule-side alarm).
+
+## ✅ RESOLVED 12-04 ~11:05 AM PT (Claude Code cloud, the 12-04 overnight→morning thread) — item 1 was already answered; decision recorded
+
+- **The 1:37 AM PT kill in arm B is the kill `20261204145649` was written for** (applied 6:56 AM PT, before this filing; its header quotes the same line 85 and time). Since then a `statement_timeout` kill inside the drift arm discards that arm only: the underived arm's rows are kept, the tick reports its count, and the miss is logged as a failed `pinnacle-wmc-drift-arm` run. The missed slot is checked again 24 hours later.
+- **Read at 10:40 AM PT:** 4 of 4 ticks ok since the migration (7:37, 8:37, 9:37, 10:37 AM PT), 0 `pinnacle-wmc-drift-arm` rows, backlog 0.
+- **Decision (Trevor: "make decisions on these yourself"): arm B is not chunked now.** Chunking it adds a loop and a cursor to a statement that is fast warm (25 ms) and reads about 3,440 cold blocks; with the kill contained and recorded, the cost of a miss is one slot's drift waiting a day. Chunk it if `pinnacle-wmc-drift-arm` logs more than 2 failures in 7 days. That threshold is in the 12-04 steer in `docs/overnight/focus.md` and in the 12-05 morning read.
+- **The 2:37 AM tick with no row** stays unexplained (no heartbeat, so the scheduler did not reach the route). One missed hourly tick; the 12-05 read reports any other hour with no row.
+- Items 2 and 3 passed as filed.
+

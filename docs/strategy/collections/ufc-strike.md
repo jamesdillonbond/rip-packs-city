@@ -17,7 +17,7 @@ Dated sample, 11-26 ~3:30 PM PT. Sessions log 2026-11 holds the full list, and t
 - **Market reality:** 465 live Aptos asks, median $1.49. The last Aptos sale was 10-22, so "Priced from recent sales" reads 0 % and that is true.
 - **Open:**
   - The Aug–Oct 2025 migrants link on 12-14 (Dune).
-  - No sales-silence ceiling (≈1 sale/month).
+  - ~~No sales-silence ceiling (≈1 sale/month).~~ **Decided and shipped 12-04 (`20261204184349` + `20261204184705`):** an edition with no live single ask on Aptos and no sale in the trailing 365 days publishes no price (29 editions that day, $13,717 of a $20,567 catalog sum; a 1/1 at $6,300 on one sale 680 days old). Not a day count on the whole collection: at about one sale a month, silence is this market's normal state, and the 435 editions with a live ask have a price a buyer can act on. A new ask or a new sale restores the price on the next weekly re-price. First full re-price read owed from 12-11 (`docs/overnight/focus.md`, 12-04 steer).
   - A $1.86M troll ask sits in the book (medians are safe).
 
 ## 2026-11-15/16 — UFC Strike on Aptos is being built (supersedes "Aptos: watch, don't build" below)
