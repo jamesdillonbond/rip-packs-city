@@ -1,5 +1,7 @@
 # Claude Code handoff — R65: edge-function logic into `_shared/` for coverage (2026-12-03)
 
+> ✅ **DISPOSITIONED 2026-12-03 ~4:45 PM PT (Claude Code, laptop): premise stale — nothing to extract.** Every target in the table below already has its pure logic mirrored in `_shared/` under vitest with a source-drift guard (topshot-pack-ev{,-pricing,-row}, cdc-reduced, nba-odds-parse, nba-projections-parse, institutional-snapshot, hybrid-custody-parse, sales-serial-parse, topshot-stub-parse, pack-distribution-parse; fleet guard `edge-inline-copy-drift-guard.test.ts`). What is left is rewiring each `index.ts` to import its mirror: a prod redeploy per function with no collector-visible change, deliberately avoided for `compute-topshot-pack-ev`. Not done; see the 12-03 📌 note on R65 in `docs/audits/deep-audit-register.md`.
+
 **HEAD at authoring:** `60c258aa8` (origin/main). No code shipped by this Cowork pass for R65 — handoff only. The work is edge-function refactoring + `npx vitest` coverage, neither runnable from the device-bridge VM, and it is a multi-session refactor better done attended on your box.
 
 ## Context

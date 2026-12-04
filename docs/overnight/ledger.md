@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-03 · 4:45 PM PT — 📝 DOCS: R65 handoff dispositioned — every target already extracted (mirror + drift guard); only deploy-gated rewires remain
+- Re-derived: 63 functions, 22 import `_shared/`. All ten largest `index.ts` bodies already have their pure logic mirrored in `_shared/` under vitest and pinned to the inline copy by a source-drift guard (incl. `compute-topshot-pack-ev` → `topshot-pack-ev{,-pricing,-row}.ts`; `backfill-allday-listing-serials` → `cdc-reduced.ts`). The handoff’s “best first cut” (a shared pack-EV core) already exists. What is left is rewiring each `index.ts` to import its mirror: a prod redeploy per function, no collector-visible change, deliberately avoided for the flagship pack-EV writer. **Not done**; recommended re-scope in a 📌 note on R65 in `docs/audits/deep-audit-register.md`.
+- **Revert:** `git revert` this commit (docs only).
+
 ### 2026-12-03 · 4:25 PM PT — ⚙ WATCHLIST: topshot-sales-history-backfill silence threshold matches GitHub delivery (closes inbox 2026-12-03T1617Z)
 - **Shipped:** migration `20261204002537` (applied + file): `pipeline_cadence_watchlist` row 1014/2028 → **2880/2880 min** (48 h), severity stays `info`.
 - **Why:** re-derived — not a stall and not a stale seed alone. The lane is a GitHub-scheduled queue drain (asks 96/day); GitHub now delivers it ~1/day (3–5/day through 11-29, 1/day 12-02 and 12-03). Gaps 1,135–1,521 min, every run ok, `rows_written` 0 every day for 90 d (`queue_empty`). The filing’s suggested 1,300–1,500 was already beaten by the 12-02 → 12-03 gap (1,521). Delivery is watched repo-wide by `rpc_gha_schedule_watchdog`; 48 h stays inside the ~73 h `pipeline_runs` retention (#56).
