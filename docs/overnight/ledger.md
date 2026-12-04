@@ -12,6 +12,17 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 7:17 AM PT — 🗄 APPLIED `20261204151601` — Candy's nightly full price-sync (killed at 600 s on 12-04) became a one-twelfth slice on every two-hourly run
+**What shipped (prod DB, applied 7:16 AM PT as `20261204151601`; file, pin and guard in the next commit).** Candy's wallet-price job (`rpc-candy-wmc-fmv-resync`, every 2 hours) no longer runs the once-a-day full force pass. Every run now fills NULL-priced rows as before and then checks one twelfth of the priced editions against their wallet rows (new `resync_candy_wmc_fmv_slice(slot, 12)`, slot = UTC hour / 2), so each wallet row is still compared with its edition's latest snapshot once a day. Each step has its own block, so a failed slice keeps the fill; after a kill in the fill the slice is skipped and logged as skipped. `rows_written` is now the rows that stayed written.
+
+**Why.** The 2:18 AM PT force run took 188 s on 12-02, 281 s on 12-03 and was killed at 600 s on 12-04 (and the kill rolled back the fill with it). Measured ~7:05 AM PT, read-only: the latest-price read for all 21,550 Candy editions is 7.5 s and is not the cost. The wallet side is: about 780k wallet rows sit on the 3,206 priced editions, one heap page each. A one-twelfth slice read 64,913 rows with 32,364 disk reads in 44 s (43.6 s of it disk), so the full pass is about 390k cold reads in one statement.
+
+**Checked.** For slot 0 on production the old form and the new one name the same 277 editions at the same price and confidence (0 differences either way) and select the same wallet rows (0 stale at that moment). The 12 slots hold 239–293 priced editions each, 3,206 together. The pin (`supabase/tests/run_candy_wmc_fmv_resync_job.sql`, local Postgres 16) fails on each of 13 planted defects and passes unmutated. After the apply: both function hashes equal the committed file, anon/authenticated cannot execute either, `check_when_others_timeout_blind()` = 0, and `resync_candy_wmc_fmv_slice(0, 12)` ran on production in 25.6 s and returned 0.
+
+**Not yet seen.** A scheduled run by the real caller. The next one is 8:18 AM PT (slot 8); read its `pipeline_runs` row (`extra.mode = 'targeted+slice'`, `slice_updated`, `duration_ms`) before calling this closed. Not covered by the pin: SKIP LOCKED (needs two sessions).
+
+**Revert.** Re-apply `run_candy_wmc_fmv_resync_job` from `20261128192807_audit_20261128_candy_wmc_fmv_targeted_null_fill.sql`, then `DROP FUNCTION public.resync_candy_wmc_fmv_slice(integer, integer);`.
+
 ### 2026-12-04 · 6:59 AM PT — 🗄 APPLIED `20261204145558` / `145620` / `145649` — the three staged fixes: player Top sales prune, stuck-resync per collection, Pinnacle derive drift-arm kill
 
 **What.** Trevor approved the three migrations this session had staged overnight; all three were applied at 6:55–6:57 AM PT, attended. Each `CREATE OR REPLACE` keeps its signature and ACL.
