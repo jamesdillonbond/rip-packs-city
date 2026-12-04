@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 10:42 AM PT — 🔎 One-week check of the 11-27 Top Shot changes (read-only): parallel hold n = 0 first sales (deferred to 12-14), caches and pool-skew healthy, 476 of 982 drawn pools cleared, Fit Check still $40 / not +EV
+
+- Detail in focus.md, 11-27 ~10:58 AM steer, "12-04 read". No falsifier tripped; nothing changed in prod. Revert: none (docs only).
+
 ### 2026-12-04 · 10:21 AM PT — 🔎 Recreated scheduled tasks verified (report-only): new nightly pushed from the cloud, new monitor's inbox commits came by the cloud route; old five still disabled and safe to delete
 
 - This check: `git push --dry-run origin main` exit 0; `gh api …/dependabot/alerts --jq length` exit 0 → 30.
