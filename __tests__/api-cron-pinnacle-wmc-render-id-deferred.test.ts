@@ -297,6 +297,83 @@ describe("/api/cron/pinnacle-wmc-render-id — deferred body", () => {
     expect(p.p_ok).toBe(false)
   })
 
+  // ── 2026-12-04: the derive killed by statement_timeout is re-sent once ─────
+  // postgres_logs 1:39:42 AM PT: 57014 at function line 85 (the drift arm), derived 0. Its read
+  // is 3,440 disk reads cold (4.8 s on a quiet minute) and 25 ms straight after, so a killed call
+  // leaves the pages cached and the re-send does the same work warm.
+  const KILLED = { code: "57014", message: "canceling statement due to statement timeout" }
+  const deriveCalls = () => rpc.mock.calls.filter((c) => c[0] === "derive_pinnacle_wmc_from_catalog").length
+  function oneResolvedPin() {
+    st.selectResult = { data: [{ moment_id: "1" }], error: null }
+    atlasFixture["1"] = { serialNumber: "1", renderId: "r1" }
+  }
+
+  it("a derive killed once and then answering ends ok with the SECOND call's count, and says it took two", async () => {
+    oneResolvedPin()
+    let n = 0
+    st.rpcImpl.derive_pinnacle_wmc_from_catalog = async () => (++n === 1 ? { data: null, error: KILLED } : { data: 1003, error: null })
+    await drive()
+    const p = logParams()
+    expect(deriveCalls()).toBe(2)
+    expect(p.p_ok).toBe(true)
+    expect(p.p_error).toBeNull()
+    expect(p.p_extra.derived).toBe(1003)
+    expect(p.p_extra.derive_error).toBeNull()
+    expect(p.p_extra.derive_attempts).toBe(2)
+  })
+
+  it("a derive killed on BOTH calls is a failed run with derived 0 — and is not sent a third time", async () => {
+    oneResolvedPin()
+    st.rpcImpl.derive_pinnacle_wmc_from_catalog = async () => ({ data: null, error: KILLED })
+    await drive()
+    const p = logParams()
+    expect(deriveCalls()).toBe(2)
+    expect(p.p_ok).toBe(false)
+    expect(p.p_error).toBe("derive: canceling statement due to statement timeout")
+    expect(p.p_extra.derived).toBe(0)
+    expect(p.p_extra.derive_attempts).toBe(2)
+  })
+
+  it("no other derive error is re-sent (a lock timeout or a missing grant is not fixed by asking again)", async () => {
+    oneResolvedPin()
+    st.rpcImpl.derive_pinnacle_wmc_from_catalog = async () => ({ data: null, error: { code: "55P03", message: "canceling statement due to lock timeout" } })
+    await drive()
+    expect(deriveCalls()).toBe(1)
+    const p = logParams()
+    expect(p.p_ok).toBe(false)
+    expect(p.p_extra.derive_error).toBe("canceling statement due to lock timeout")
+    expect(p.p_extra.derive_attempts).toBe(1)
+  })
+
+  it("a kill that lands too late to fit another full call inside maxDuration is recorded, not re-sent", async () => {
+    oneResolvedPin()
+    const realNow = Date.now.bind(Date)
+    let skewMs = 0
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => realNow() + skewMs)
+    try {
+      // The kill comes back 200 s into the run: 200 s + another 90 s call would cross the 300 s wall.
+      st.rpcImpl.derive_pinnacle_wmc_from_catalog = async () => { skewMs = 200_000; return { data: null, error: KILLED } }
+      await drive()
+    } finally {
+      clock.mockRestore()
+    }
+    expect(deriveCalls()).toBe(1)
+    const p = logParams()
+    expect(p.p_ok).toBe(false)
+    expect(p.p_extra.derive_error).toBe("canceling statement due to statement timeout")
+    expect(p.p_extra.derive_attempts).toBe(1)
+  })
+
+  it("derive_attempts is 0 when the derive was not called, 1 on the ordinary path", async () => {
+    await drive()
+    expect(logParams().p_extra.derive_attempts).toBe(0)
+    rpc.mockClear()
+    oneResolvedPin()
+    await drive()
+    expect(deriveCalls()).toBe(1)
+    expect(logParams().p_extra.derive_attempts).toBe(1)
+  })
+
   // ── 2026-11-08 (handoff pinnacle-wmc-render-gap) ──────────────────────────
   it("names pins from RPC's own mint records first — no Atlas call for them", async () => {
     st.selectResult = { data: [{ moment_id: "m1" }, { moment_id: "m2" }], error: null }

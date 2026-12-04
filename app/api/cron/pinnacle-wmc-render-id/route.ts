@@ -84,6 +84,26 @@ const SALES_CAP = 1000;
 // stragglers neither source knows stay visible in extra.unresolvable without
 // turning the lane permanently red.
 const STUCK_BACKLOG = 50;
+// The derive is re-sent ONCE when Postgres kills it on statement_timeout (57014), and only then.
+//
+// WHY (2026-12-04 ~1:50 AM PT). After the time-bounded rewrite (20261204071537) the 1:37 AM PT tick was
+// still killed at 90 s — postgres_logs: 57014 at 1:39:42 AM PT, function line 85, the rotating drift
+// arm. That arm has no budget of its own and may start up to 45 s into the call, and a kill there
+// rolls back the underived arm's chunks too. The same kill left derived 0 on 8 of the 24 ticks
+// to 1:37 AM PT (7 before that rewrite, 1 after it).
+// Measured the same hour on a quiet minute: the drift arm's read is 4,375 joined rows = 3,440 block
+// reads from disk, 4.8 s; the identical read straight after it, 25 ms with 0 disk reads. So the cost
+// is cold pages, and a killed call leaves them cached: the re-send does the same work warm. This is
+// the one case where repeating a 57014 is right (see scripts/lib/retry-statement-timeout.mjs for the
+// same measurement on another lane); every other error is returned at once, as before.
+//
+// The re-send is skipped when the run is already too far in to fit another full 90 s call, the sales
+// drain and the terminal row inside maxDuration (300 s): a second kill must still be RECORDED.
+// extra.derive_attempts says how many calls were made, so a tick that needed the re-send is visible
+// even though it ends ok. The durable fix is in the function (bound the drift arm); this keeps the
+// lane writing until that lands.
+const DERIVE_MAX_ATTEMPTS = 2;
+const DERIVE_RESEND_DEADLINE_MS = 170_000;
 
 export async function GET(req: NextRequest) {
   const auth = req.headers.get("authorization") ?? "";
@@ -187,10 +207,22 @@ export async function GET(req: NextRequest) {
     // derived is the RPC's own row count, never `resolved` restated.
     let derived = 0;
     let deriveError: string | null = null;
+    let deriveAttempts = 0;
     if (resolved > 0) {
-      const { data: derCount, error: derErr } = await supabaseAdmin.rpc("derive_pinnacle_wmc_from_catalog");
-      if (derErr) deriveError = derErr.message;
-      else derived = typeof derCount === "number" ? derCount : 0;
+      for (;;) {
+        deriveAttempts++;
+        const { data: derCount, error: derErr } = await supabaseAdmin.rpc("derive_pinnacle_wmc_from_catalog");
+        if (!derErr) {
+          derived = typeof derCount === "number" ? derCount : 0;
+          deriveError = null;
+          break;
+        }
+        deriveError = derErr.message;
+        const killedByTimeout = derErr.code === "57014";
+        const roomForAnother = Date.now() - started <= DERIVE_RESEND_DEADLINE_MS;
+        if (!killedByTimeout || deriveAttempts >= DERIVE_MAX_ATTEMPTS || !roomForAnother) break;
+        console.warn(`[${PIPELINE_NAME}] derive killed by statement_timeout on attempt ${deriveAttempts}; re-sending once`);
+      }
     }
 
     // Q2 — drain a small batch of unresolved pinnacle_sales render_ids (same lookup).
@@ -258,6 +290,7 @@ export async function GET(req: NextRequest) {
         write_error: writeError,
         derived,
         derive_error: deriveError,
+        derive_attempts: deriveAttempts,
         sales_resolved: salesResolved,
         sales_from_mint_records: salesFromMintRecords,
         sales_updated: salesUpdated,
