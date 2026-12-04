@@ -38,6 +38,21 @@ describe("GET /api/market-analytics", () => {
     }
   })
 
+  // 2026-12-04: `sales` holds zero Panini rows (its sales are in panini_sales), so the shared RPCs
+  // answered 0 sales / $0 for a collection with 36,219 sales in 30 days. The route must not publish that.
+  it("refuses Panini instead of answering a zero from a table that holds none of its sales", async () => {
+    let dailyReads = 0
+    state.daily = { get data() { dailyReads++; return [] }, error: null }
+    const res = await GET(req("https://t/api/market-analytics?collection=panini-blockchain&period=30d&detail=full&comparison=true"))
+    expect(res.status).toBe(400)
+    const body = await res.json()
+    expect(body.totals).toBeUndefined()
+    expect(body.daily).toBeUndefined()
+    expect(JSON.stringify(body)).not.toContain("totalSales")
+    expect(body.see).toBe("/panini-blockchain/analytics")
+    expect(dailyReads).toBe(0)
+  })
+
   it("returns a basic-detail payload with empty totals when there are no sales", async () => {
     const res = await GET(req("https://t/api/market-analytics?collection=nba-top-shot&period=30d"))
     expect(res.status).toBe(200)

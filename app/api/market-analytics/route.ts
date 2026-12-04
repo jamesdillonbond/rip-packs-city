@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
-import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections"
+import { COLLECTION_UUID_BY_SLUG, getCollection } from "@/lib/collections"
 import { resolvePlayerName, singleRetryLabel } from "@/lib/concierge/player-identity"
 import { ownLookup } from "@/lib/safe-lookup"
 
@@ -55,6 +55,19 @@ export async function GET(req: NextRequest) {
   const collectionId = ownLookup(COLLECTION_UUID_MAP, collectionSlug)
   if (!collectionId) {
     return NextResponse.json({ error: "Unknown collection" }, { status: 400 })
+  }
+
+  // 2026-12-04: Panini's sales live in panini_sales — `sales` holds ZERO Panini rows (lib/collections.ts,
+  // known-issues #64) and none of the shared RPCs below has a Panini arm. So this route answered
+  // `totalSales: 0, totalVolume: 0, degraded: []` for a collection with 36,219 sales in the last 30 days,
+  // and cached it for five minutes. That is a measured-looking zero nothing measured. Refuse, and name the
+  // surface that does read Panini's sales (panini_sales_analytics, behind /panini-blockchain/analytics).
+  // Keyed on the registry's chain plane, not the slug, so a second collection on that plane is refused too.
+  if (getCollection(collectionSlug)?.chain === "panini") {
+    return NextResponse.json(
+      { error: "Sales analytics for this collection are not served by this route", see: `/${collectionSlug}/analytics` },
+      { status: 400 },
+    )
   }
 
   const isPinnacle = collectionSlug === "disney-pinnacle"
