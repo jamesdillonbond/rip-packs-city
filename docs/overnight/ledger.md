@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 10:51 AM PT — Open 12-04 decisions made (Insider Signals, Pinnacle deals, Golazos Sniper, placeholder rows); UFC withdrawal reads sales_market
+**Decisions made for Trevor on the open 12-04 queue ("make decisions on these yourself"), with the one code change they needed.** `lib/insider/detector-collections.ts` gains a comment block recording the Insider Signals decision; no behaviour changes.
+
+- **Insider Signals:** Golazos stays off (403 sales in 90 days on 14 days; 3 edition-days with 5+ sales; 0 concentration-buy candidates; the panel would have read "no signals" all 90 days). Pinnacle stays off (0 Pinnacle rows in `sales`; a pin is not an `editions` row, so the detectors have nothing to read). UFC Strike stays on (the detectors read `sales`, which holds its Aptos sales; the market reopened 11-26).
+- **Pinnacle deals after the ask cap:** no "under recent sales" comparison is added; #203 stands. The cap's own 12-09 check is already a scheduled task.
+- **Golazos Sniper vs Overview:** left as they are. They answer different questions and each says which: the Overview lists asks under a sales-backed FMV; the Sniper panel is headed "DEALS BASED ON TIER MEDIAN PRICING (LIMITED SALES DATA)" and shows ask against tier median, with no FMV in it. The 12-04 note that the Sniper "also lists LOW-confidence prices" was wrong and is corrected in `key-files-and-honesty.md`.
+- **Placeholder text stored as image URLs (11 rows):** left alone. No page reads them as images, and the daily stored-image-host check does not count them.
+- **Follow-up to the 10:44 AM entry below:** `20261204184705` (10:47 AM PT) makes the UFC withdrawal read `sales_market`, the view every FMV function reads; the pre-push guard caught the raw `sales` read before it reached `main`. Same 29 rows.
+- **Revert:** revert the commit titled "insider: record the 12-04 decision on which collections the detectors read" (a comment only).
+
 ### 2026-12-04 · 10:44 AM PT — UFC Strike: no live ask and no sale in a year means no published price (29 editions withdrawn)
 **Decision made for Trevor ("make decisions on these yourself", ~10:30 AM PT): a UFC Strike edition with no live single ask on Aptos AND no sale in the trailing 365 days publishes no price.** Migration `20261204184349_audit_20261204_ufc_price_withdrawn_without_ask_or_sale_in_a_year` (applied 10:43 AM PT) adds one arm to the UFC ask-cap trigger `fmv_snapshots_cap_ufc_to_aptos_ask`: such a snapshot is written as a withdrawn price (`fmv_usd` NULL, `NO_DATA`, `algo_version` + `_silent`). The same migration inserted one fresh snapshot for each edition the rule covers today.
 

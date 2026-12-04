@@ -2577,9 +2577,12 @@ v1 `cached_listings`, which holds Top Shot's feed only (0 rows for anything else
 "No deals ≥15% off right now" from a table that could not hold one, and Candy's route answered `sniper_deals: []`.
 Golazos now reads its on-chain floor (the All Day arm's rule: HIGH / MEDIUM price, 15 %+ under, asks of $1 or
 more); every collection with no arm returns JSON `null`, which the Overview treats as "couldn't load", never
-as "No deals". **Before trusting an empty list, count the source table's rows for THAT collection.** One
-difference left standing: the Golazos Sniper tab also lists LOW-confidence prices, so it can show a deal the
-Overview panel will not. The same day `/api/packs/grails` stopped answering `200 { rows: [] }` for a collection
+as "No deals". **Before trusting an empty list, count the source table's rows for THAT collection.** The
+Golazos Sniper tab can list a row the Overview panel will not, and that is by design (decided 12-04, re-read in
+code the same morning; an earlier version of this note said the Sniper "also lists LOW-confidence prices",
+which was wrong): the Sniper panel there is `/api/relative-deals`, headed "DEALS BASED ON TIER MEDIAN PRICING
+(LIMITED SALES DATA)", and compares an ask with its tier's median ask. It shows no FMV, so no confidence rule
+applies to it. The Overview compares an ask with a sales-backed FMV. Two questions, each labelled. The same day `/api/packs/grails` stopped answering `200 { rows: [] }` for a collection
 with no drop pool (`400 { reason: "no_drop_pool" }`, decided by `collectionHasDropPool`, before any read).
 
 **Rules.**
