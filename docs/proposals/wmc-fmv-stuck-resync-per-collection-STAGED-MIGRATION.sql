@@ -1,9 +1,9 @@
--- ⏸ STAGED 2026-12-04 ~5:30 AM PT — NOT APPLIED. Proven on a local Postgres 16; the apply needs an operator.
+-- ⏸ STAGED 2026-12-04 ~5:10 AM PT — NOT APPLIED. Proven on a local Postgres 16; the apply needs an operator.
 --
 -- Why it is staged: this session's `apply_migration` was held for an operator confirmation at
 -- ~11:40 PM PT 12-03 and nobody was there, so no migration was sent again. Live
 -- resync_stuck_wmc_fmv is still the 20261110205340 body (whitespace-normalised prosrc md5
--- 01fb0a8671f170343d236f434a288f1d, read 5:10 AM PT 12-04).
+-- 01fb0a8671f170343d236f434a288f1d, read ~5:05 AM PT 12-04).
 --
 -- TO APPLY (attended, ~10 minutes; not between 4:25 and 4:50 AM PT, when the job runs):
 --   1. Re-read the base: select md5(trim(regexp_replace(prosrc,'\s+',' ','g'))) from pg_proc
@@ -30,7 +30,7 @@
 
 -- audit_20261204_stuck_wmc_fmv_resync_one_block_per_collection
 --
--- Claude Code cloud, written 2026-12-04 ~5:30 AM PT (autonomous session). One function:
+-- Claude Code cloud, written 2026-12-04 ~5:10 AM PT (autonomous session). One function:
 -- resync_stuck_wmc_fmv (job rpc-wmc-fmv-stuck-resync, cron_heavy, daily 4:33 AM PT).
 --
 -- WHY. The run is one transaction over every collection, and its only handler wrapped the whole loop.
@@ -65,7 +65,7 @@
 -- list is the same EXISTS probe as before, so no cost change is expected, but nothing here ran
 -- against production data.
 --
--- anon-exec: unchanged (resync_stuck_wmc_fmv) — CREATE OR REPLACE of an existing fn; ACL preserved, verified has_function_privilege anon=false, authenticated=false, cron_heavy=true (read 5:10 AM PT 12-04).
+-- anon-exec: unchanged (resync_stuck_wmc_fmv) — CREATE OR REPLACE of an existing fn; ACL preserved, verified has_function_privilege anon=false, authenticated=false, cron_heavy=true (read ~5:05 AM PT 12-04).
 --
 -- REVERT: re-apply the CREATE OR REPLACE block of
 -- 20261110205340_audit_20261110_stuck_wmc_fmv_resync_skips_collections_without_wallet_rows.sql
