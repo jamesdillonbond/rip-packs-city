@@ -292,11 +292,13 @@ node scripts/qa/api-collection-probe.mjs --out /tmp/qa/probe.jsonl          # ~8
 node scripts/qa/api-collection-probe.mjs --only /api/insider-signals,/api/market-analytics
 ```
 
-It found three false answers the night it was written, all well-formed 200s that nothing else flagged:
+It found four false answers the night it was written, all well-formed 200s that nothing else flagged:
 `/api/market-analytics?collection=panini-blockchain` answered `totalSales: 0` (Panini's sales are in
 another table); `/api/insider-signals` answered any string at all with `{ ok: true, alerts: [] }`; and
 `/api/relative-deals` answered `count: 0, deals: []` for five collections that have no listing book for
-it to rank (the sniper's fallback panel reads that as "Benchmark data may be too thin").
+it to rank (the sniper's fallback panel reads that as "Benchmark data may be too thin"); and
+`/api/collection-stats?collection=mfl` answered `sales_24h: 0, volume_7d: 0` while `flow_item_sales`
+held 843 MFL sales in 24 hours.
 
 ### Reading it
 
@@ -305,7 +307,7 @@ it to rank (the sniper's fallback panel reads that as "Benchmark data may be too
 - **FAIL `server-error`** — a 5xx, or no HTTP answer at all, that survived one re-ask. Exit 1. From the cloud sandbox, re-probe
   before believing it (the egress proxy can produce a 502 of its own — see above).
 - **REVIEW `zero`** — a named collection got a 200 with no rows while another got some. This is where
-  all three findings above were. An empty answer can be TRUE, so it is listed, not failed: for each line ask
+  all four findings above were. An empty answer can be TRUE, so it is listed, not failed: for each line ask
   whether the route has that collection's data at all. If it does not, the honest answer is a refusal.
 - **REVIEW `unknown-empty`** — a value naming no collection got a 200 with no rows.
 - **NOT COMPARED / NOT SENT** — printed with the reason, by name. That list is what a clean run is
@@ -332,8 +334,11 @@ The verdict logic is pure and pinned with planted cases: `scripts/lib/collection
 Each was checked against the data, not assumed: `/api/analytics/buyback` `nfl_all_day` (no buyback in
 the window) · `/api/analytics/top-buyers` and `/api/public/insights/top-sales` for Golazos and UFC
 Strike (no sale in the window; UFC's Flow venue is closed) · `/api/market-analytics` `ufc` ·
-`/api/collection-stats` Golazos, `mfl`, `ballerz` · `/api/collection-series` for the five collections
-with no series · `/api/public/insights/deals` Pinnacle and Candy (the board held none) ·
+`/api/collection-stats` Golazos (last sale 11-24) and, after `b2e0318f5`, `mfl` and `ballerz` (their
+sales fields are now `null` with `sales_tracked: false`; the line still prints because nothing in the
+answer is a row) · `/api/collection-series` for the five collections
+with no series · `/api/public/insights/deals` Pinnacle and Candy (the board held none; for Pinnacle that is by
+construction since the 12-02 ask cap — see the ledger, 12-04 3:57 AM PT) ·
 `/api/insider-signals` All Day and UFC Strike (detectors ran, nothing active) · `/api/packs/grails` for
 collections with no drop pool (the page hides the view for those) · `/api/marketplace-status` and
 `/api/search` on the unknown value (`status: "unknown"`; search needs a `q`).
@@ -341,3 +346,8 @@ collections with no drop pool (the page hides the view for those) · `/api/marke
 The same run's two FAILs were both "no answer" on `/api/public/insights/market-cap`, at 2:35–2:38 AM
 PT, inside a five-minute window when the database gateway was refusing most requests. Before believing
 a FAIL, check what else was failing in that minute.
+
+⚠ **"Checked against the data" was first written over one line that had not been.** The `mfl` /
+`ballerz` line was filed here as true on the reasoning "item-grain collections have no edition sales".
+The data said 843 sales in 24 hours, in another table. For each REVIEW line, read the collection's own
+table before calling an empty answer true.
