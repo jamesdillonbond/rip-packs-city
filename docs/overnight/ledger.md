@@ -12,6 +12,20 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 5:20 AM PT — 🔔 Smoke Tests now runs the degraded-board census after every production deploy
+
+**What.** The degraded-board census now runs by itself after every production deploy: a `board-census` job in `.github/workflows/smoke-tests.yml` (same trigger as the smoke job, plus that workflow's daily schedule). It fetches every `/insights` board's served HTML and goes red, naming the board, when one is serving a failed read. This morning both such boards were found by hand, hours apart; this job would have flagged each within minutes of its deploy.
+
+**Three outcomes, on purpose.** Red: at least one board is serving its "could not be loaded" notice. Warning (job passes): the boards could not be read, so nothing was concluded. Red: the script printed no count line, so it did not run. The census also gained a positive control: a page counts as healthy only if it is that board's own page (self-canonical link). A bot-challenge page answers 200 with no notice in it and would otherwise read as 46 healthy boards; those are now UNREADABLE.
+
+**Expect it to go red sometimes, and what that means.** 20 of 46 boards still read their view directly. If a build bakes a failed read into one of them, this job is red for that deploy while the board itself recovers at its next regeneration (15–60 min). That red is true: visitors were served the failure. The remedy is moving that board to the snapshot ladder, as for Autographs and Parallel premiums, and not softening the job.
+
+**Tests.** `__tests__/qa-insights-degraded-census.test.ts` is now 12: the UNREADABLE arm and `isBoardPage` (two planted defects each fail one), and three source pins on the workflow job (runs the script; exit 2 is a warning and other non-zero fails; no count line fails). The job's shell step was run locally in four modes: healthy (exit 0), unreadable (warning, exit 0), degraded (error, exit 1), silent script (error, exit 1). Live control: the script against a base where no page is a board exits 2.
+
+**Watch.** The `board-census` job on the Smoke Tests run for the next production deploy. It cannot be seen running until then (a workflow-only push does not deploy).
+
+**Revert.** `git revert` the commit (subject: "smoke: run the insights degraded census after every production deploy"). No DB change.
+
 ### 2026-12-04 · 5:09 AM PT — ⏸ STAGED: wmc-fmv-stuck-resync killed at 600 s and kept nothing; per-collection fix written and proven locally, needs an attended apply
 
 **What.** The daily wallet-price backstop `wmc-fmv-stuck-resync` (pg_cron `rpc-wmc-fmv-stuck-resync`, 4:33 AM PT) was killed at cron_heavy's 600 s statement timeout this morning and kept nothing: it had fixed 13 Candy rows and 3,551 Top Shot rows, was killed in the next collection, and its single handler wraps the whole loop, so all of it rolled back (`rows_written` NULL, `ok=false`). First kill in the 15 daily runs on record (11-20 to 12-04), but those took 144–572 s against the 600 s cap. The job has no retry, so tomorrow's run carries two days of backlog under the same cap. Nothing was changed on production.

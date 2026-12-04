@@ -364,7 +364,12 @@ regeneration, the page is cached with its "could not be loaded" notice for the w
 window, at HTTP 200, while the same read answers in milliseconds a minute later (known-issues #33's
 class). The script fetches the served HTML of every board and prints each one carrying the notice
 element (`components/insights/DegradedDataNotice.tsx`) or a board's own "Couldn't load" sentence,
-with `x-vercel-cache` and `age`. Exit 0 none, 1 at least one, 2 too few pages answered to conclude.
+with `x-vercel-cache` and `age`. Exit 0 none, 1 at least one, 2 too few pages were readable to conclude.
+
+**It runs by itself after every production deploy** (job `board-census` in
+`.github/workflows/smoke-tests.yml`, and once a day on that workflow's schedule). Exit 1 turns the
+job red and names the board; exit 2 is a warning, because nothing was concluded; a run that prints no
+count line fails.
 
 **Why it exists: a failed read during a deploy's BUILD is in no runtime log.** The build prerenders
 every board. A read that fails there writes one line to the build log ("`[insights/<label>] initial
@@ -375,13 +380,17 @@ snapshot ladder (`readBoardOrLive`), which lets a slow live read fall back to th
 
 ### Reading it
 
-- **Run it a minute after a deploy goes READY, then again about 20 minutes later.** `age` near the
-  deploy's own age means the build baked it; a board degraded on both runs is failing at runtime.
+- **A red `board-census` job right after a deploy means the build baked a failed read into that
+  board.** Run the script by hand about 20 minutes later: `age` near the deploy's own age means the
+  build did it; a board degraded on both runs is failing at runtime.
+- **A page only counts as ok if it is that board's page** (it carries the board's self-canonical
+  link). A bot-challenge page answers 200 with no notice in it, and would otherwise be counted as 46
+  healthy boards. Those print as UNREADABLE.
 - A DEGRADED board is a fact about what visitors are being served, not about why. The build log
   (`list_deployment_events`, `builds: 1`) or the runtime error log has the error string.
 - The population is the tree (`discoverInsightsBoards`), so a new board is covered without an edit.
   A page that does not answer 200 prints as NOT-200 and is never counted as ok (on 12-04 all 46
-  boards answered 200).
+  boards answered 200 with their own canonical).
 - It reads only the default view. A board that fails only on a filter or a second collection is
   not seen here; `api-collection-probe.mjs` asks those.
 
