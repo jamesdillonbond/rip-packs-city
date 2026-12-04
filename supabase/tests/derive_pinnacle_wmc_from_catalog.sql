@@ -11,11 +11,12 @@
 --   * an existing player_name is never rewritten;
 --   * a non-Pinnacle row with the same render_id is untouched;
 --   * the return value is the number of rows updated, and a second run updates 0;
---   * the underived arm writes at most 1,200 rows per call, never jams on a row with no named catalog
---     match, and drains the remainder on the next call.
+--   * the underived arm works in 200-row chunks (time-bounded at 45 s, not testable here), drains the
+--     whole matchable backlog when there is time, and never stops early on rows with no named catalog
+--     match.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261204014756_audit_20261203_derive_pinnacle_wmc_cap_underived_arm_1200.sql).
+-- (supabase/migrations/20261204071537_audit_20261203_derive_pinnacle_wmc_time_bounded_chunks.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 -- Runs inside a rolled-back transaction so it leaves no residue.
 
@@ -37,9 +38,11 @@ CREATE OR REPLACE FUNCTION public.derive_pinnacle_wmc_from_catalog()
  SET statement_timeout TO '90s'
 AS $function$
 DECLARE
-  v_count integer;
-  v_drift integer;
+  v_count integer := 0;
+  v_n     integer;
+  v_drift integer := 0;
   v_slot  integer := extract(hour FROM (now() AT TIME ZONE 'UTC'))::integer;
+  v_t0    timestamptz := clock_timestamp();
 BEGIN
   -- 2026-12-03: TWO ARMS instead of one full sweep (the full sweep read 91k joined rows to update ~1k,
   -- 87 s cold, and timed out at 90 s on 1 run in 3 once owner discovery grew the backlog).
@@ -56,6 +59,13 @@ BEGIN
   --   cold), so an uncapped arm A facing a failed tick's leftovers (~2,000 rows) ran past 90 s, failed,
   --   and doubled the next tick's backlog. The cap picks only rows WITH a named catalog match, so every
   --   picked row is updated and leaves the partial index: the head can never jam on unmatchable rows.
+  -- 2026-12-03 (night): a fixed cap is a guess at a per-row cost that is not stable — 2 ms/row alone,
+  --   >75 ms/row at :38 PT among the wmc writers that share that minute (4 ticks killed after the cap).
+  --   So the work is TIME-BOUNDED instead: arm A runs in 200-row chunks and starts no chunk after 45 s;
+  --   arm B runs only if the budget is not spent (a skipped slot waits a day). Every chunk is a separate
+  --   statement inside this call, so a slow hour derives fewer rows instead of none, and the call ends
+  --   well inside the 90 s statement_timeout. The return value is still the rows actually updated.
+  LOOP
   UPDATE wallet_moments_cache w
   SET character_name = c.character_name,
       set_name       = c.set_name,
@@ -99,9 +109,16 @@ BEGIN
          AND u.render_id IS NOT NULL
          AND u.character_name IS NULL
          AND uc.character_name IS NOT NULL
-       LIMIT 1200
+       LIMIT 200
     );
-  GET DIAGNOSTICS v_count = ROW_COUNT;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_count := v_count + v_n;
+  EXIT WHEN v_n < 200 OR clock_timestamp() - v_t0 > interval '45 seconds';
+  END LOOP;
+
+  IF clock_timestamp() - v_t0 > interval '45 seconds' THEN
+    RETURN v_count;
+  END IF;
 
   UPDATE wallet_moments_cache w
   SET character_name = c.character_name,
@@ -206,19 +223,18 @@ SELECT _assert_eq((SELECT set_name FROM public.wallet_moments_cache WHERE moment
 SELECT _assert_eq((SELECT character_name || '|' || set_name || '|' || player_name FROM public.wallet_moments_cache WHERE moment_id='u-out'), 'Dory|Reef NEW|Dory', 'an underived row is filled whatever its slot (arm A)');
 SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '0', 'idempotent within the hour');
 
--- 2026-12-03 — the underived arm is CAPPED at 1,200 rows per call (each derived row is a non-HOT write
--- through 22 indexes in production). 1,201 matchable underived rows + 5 underived rows whose render has NO
--- named catalog row (unmatchable, and inserted FIRST so a naive LIMIT would pick them and jam): the first
--- call derives exactly 1,200, the second the last 1, and the unmatchable rows are never counted.
+-- 2026-12-03 — the underived arm works in 200-row CHUNKS (each derived row is a non-HOT write through 22
+-- indexes in production; the 45 s budget is not exercised here). 1,201 matchable underived rows + 5 underived
+-- rows whose render has NO named catalog row (unmatchable, inserted FIRST so a chunk that picked them would
+-- come back short and stop the loop): one call derives all 1,201, the unmatchable rows are never counted.
 INSERT INTO public.pinnacle_catalog VALUES ('R-CAP', 'Stitch', ARRAY['Stitch'], 'Ohana', 9, 'https://img/cap');
 INSERT INTO public.pinnacle_catalog VALUES ('R-NONAME', NULL, ARRAY[]::text[], 'Ohana', 9, 'https://img/noname');
 INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id)
   SELECT :pin::uuid, 'jam-' || g, CASE WHEN g % 2 = 0 THEN 'R-NONAME' ELSE 'R-NOT-IN-CATALOG' END FROM generate_series(1, 5) g;
 INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id)
   SELECT :pin::uuid, 'cap-' || g, 'R-CAP' FROM generate_series(1, 1201) g;
-SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '1200', 'the underived arm writes at most 1,200 rows per call');
-SELECT _assert_eq((SELECT count(*) FROM public.wallet_moments_cache WHERE moment_id LIKE 'cap-%' AND character_name IS NULL)::text, '1', 'one matchable row is left for the next call');
-SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '1', 'the next call drains the remainder: the unmatchable rows did not take the cap');
+SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '1201', 'chunks drain the whole matchable backlog in one call (7 chunks of <= 200)');
+SELECT _assert_eq((SELECT count(*) FROM public.wallet_moments_cache WHERE moment_id LIKE 'cap-%' AND character_name IS NULL)::text, '0', 'no matchable row left');
 SELECT _assert_eq((SELECT count(*) FROM public.wallet_moments_cache WHERE moment_id LIKE 'jam-%' AND character_name IS NULL)::text, '5', 'rows with no named catalog match stay underived and uncounted');
 SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '0', 'idempotent after the drain');
 

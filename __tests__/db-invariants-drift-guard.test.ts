@@ -1818,7 +1818,7 @@ const PINS = [
     fn: "derive_pinnacle_wmc_from_catalog",
     test: "supabase/tests/derive_pinnacle_wmc_from_catalog.sql",
     // Repointed 2026-12-03: two arms (underived every call + rotating 1/24 drift slot).
-    migration: "supabase/migrations/20261204014756_audit_20261203_derive_pinnacle_wmc_cap_underived_arm_1200.sql",
+    migration: "supabase/migrations/20261204071537_audit_20261203_derive_pinnacle_wmc_time_bounded_chunks.sql",
   },
   {
     fn: "get_user_top_owned_moments",
