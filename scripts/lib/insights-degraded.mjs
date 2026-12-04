@@ -32,9 +32,23 @@ export function readDegraded(html) {
   return { notice: n ? decode(n[1]) : null, failedCopy: c ? decode(c[1]) : null }
 }
 
-/** One board's verdict from its response. `degraded` is true only on evidence in the HTML. */
-export function boardVerdict({ status, html, cache, age }) {
+/** True when the HTML is this board's own page: it carries the board's self-canonical link. */
+export function isBoardPage(html, board) {
+  const m = /<link rel="canonical" href="([^"]+)"/.exec(html)
+  return Boolean(m) && new URL(m[1], "https://x.invalid").pathname.replace(/\/$/, "") === `/insights/${board}`
+}
+
+/**
+ * One board's verdict from its response.
+ *   DEGRADED   — 200, and the HTML carries the notice or a board's failed-read sentence.
+ *   ok         — 200, the HTML is this board's page (self-canonical), and it carries neither.
+ *   UNREADABLE — 200, but not this board's page. A bot-challenge or error shell answers 200 with
+ *                no notice in it; without this arm it would be counted as a healthy board.
+ *   NOT-200    — anything else.
+ */
+export function boardVerdict({ board, status, html, cache, age }) {
   if (status !== 200) return { verdict: "NOT-200", status, cache, age, notice: null, failedCopy: null }
   const d = readDegraded(html)
-  return { verdict: d.notice || d.failedCopy ? "DEGRADED" : "ok", status, cache, age, ...d }
+  if (d.notice || d.failedCopy) return { verdict: "DEGRADED", status, cache, age, ...d }
+  return { verdict: isBoardPage(html, board) ? "ok" : "UNREADABLE", status, cache, age, ...d }
 }

@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest"
 import { renderToString } from "react-dom/server"
 import { createElement } from "react"
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { readDegraded, boardVerdict, discoverInsightsBoards } from "../scripts/lib/insights-degraded.mjs"
+import { readDegraded, boardVerdict, isBoardPage, discoverInsightsBoards } from "../scripts/lib/insights-degraded.mjs"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
 
@@ -40,19 +40,38 @@ describe("readDegraded", () => {
   })
 })
 
+const page = (board: string, body: string) =>
+  `<html><head><link rel="canonical" href="https://www.rippackscity.com/insights/${board}"/></head><body>${body}</body></html>`
+
 describe("boardVerdict", () => {
   it("a 200 with the notice is DEGRADED, and carries the cache state it was served from", () => {
-    const v = boardVerdict({ status: 200, html: notice(false), cache: "HIT", age: "129" })
+    const v = boardVerdict({ board: "parallel-premiums", status: 200, html: page("parallel-premiums", notice(false)), cache: "HIT", age: "129" })
     expect(v).toMatchObject({ verdict: "DEGRADED", cache: "HIT", age: "129" })
   })
 
-  it("a 200 with neither marker is ok", () => {
-    expect(boardVerdict({ status: 200, html: "<main>rows</main>", cache: "HIT", age: "3" }).verdict).toBe("ok")
+  it("a 200 that is this board's own page with neither marker is ok", () => {
+    expect(boardVerdict({ board: "squeeze", status: 200, html: page("squeeze", "<main>rows</main>"), cache: "HIT", age: "3" }).verdict).toBe("ok")
+  })
+
+  it("a 200 that is NOT this board's page is UNREADABLE, never ok — a challenge page has no notice in it either", () => {
+    const challenge = "<html><head><title>Vercel Security Checkpoint</title></head><body>Verifying your browser</body></html>"
+    expect(boardVerdict({ board: "squeeze", status: 200, html: challenge, cache: null, age: null }).verdict).toBe("UNREADABLE")
+    // Another board's page served at this path is not this board either.
+    expect(boardVerdict({ board: "squeeze", status: 200, html: page("deals", "<main>rows</main>"), cache: null, age: null }).verdict).toBe("UNREADABLE")
   })
 
   it("a page that did not answer 200 is NOT-200, never ok — an unread page proves nothing", () => {
-    expect(boardVerdict({ status: 503, html: "", cache: null, age: null }).verdict).toBe("NOT-200")
-    expect(boardVerdict({ status: 307, html: "", cache: null, age: null }).verdict).toBe("NOT-200")
+    expect(boardVerdict({ board: "squeeze", status: 503, html: "", cache: null, age: null }).verdict).toBe("NOT-200")
+    expect(boardVerdict({ board: "squeeze", status: 307, html: "", cache: null, age: null }).verdict).toBe("NOT-200")
+  })
+})
+
+describe("isBoardPage", () => {
+  it("matches the board's self-canonical, with or without a trailing slash, and nothing else", () => {
+    expect(isBoardPage(page("pack-reality", ""), "pack-reality")).toBe(true)
+    expect(isBoardPage('<link rel="canonical" href="https://www.rippackscity.com/insights/pack-reality/"/>', "pack-reality")).toBe(true)
+    expect(isBoardPage(page("pinnacle-pack-reality", ""), "pack-reality")).toBe(false)
+    expect(isBoardPage("<html></html>", "pack-reality")).toBe(false)
   })
 })
 
@@ -66,5 +85,28 @@ describe("discoverInsightsBoards", () => {
     }
     expect(boards).toContain("parallel-premiums")
     expect(boards).toContain("autographs")
+  })
+})
+
+describe("the wiring: Smoke Tests runs the census after every production deploy", () => {
+  const wf = readFileSync(join(process.cwd(), ".github", "workflows", "smoke-tests.yml"), "utf8")
+  const job = wf.slice(wf.indexOf("\n  board-census:"))
+
+  it("there is a board-census job, gated like the smoke job, that runs the script", () => {
+    expect(wf.indexOf("\n  board-census:")).toBeGreaterThan(-1)
+    expect(job).toMatch(/github\.event\.deployment_status\.state == 'success'/)
+    expect(job).toContain("node scripts/qa/insights-degraded-census.mjs")
+  })
+
+  it("exit 2 (could not read the boards) is a warning, and any other non-zero exit fails the job", () => {
+    expect(job).toMatch(/if \[ "\$code" = "2" \]; then\s+echo "::warning::[^"]+"\s+exit 0/)
+    expect(job).toMatch(/if \[ "\$code" != "0" \]; then\s+echo "::error::[^"]+"\s+exit 1/)
+  })
+
+  it("a run that printed no count line fails: silence is not a pass", () => {
+    expect(job).toMatch(/if ! grep -q '\^insights-degraded-census — \[0-9\]\[0-9\]\* boards asked' census\.log; then\s+echo "::error::[^"]+"\s+exit 1/)
+    // …and the script really does print that line, in that shape.
+    const script = readFileSync(join(process.cwd(), "scripts", "qa", "insights-degraded-census.mjs"), "utf8")
+    expect(script).toContain("`insights-degraded-census — ${results.length} boards asked, ")
   })
 })

@@ -108,3 +108,52 @@ jobs:
           # route never emits, so it passed unconditionally; the gate now fails
           # loudly if any expected key is absent. See scripts/smoke-gate.py.
           echo "$BODY" | python3 scripts/smoke-gate.py
+
+  # 2026-12-04: every /insights board's served HTML, read for the "could not be loaded" notice.
+  #
+  # A production build prerenders every board. A board read that fails during the build is served
+  # with that notice at HTTP 200 until the page regenerates, and nothing above sees it: the smoke
+  # route asks its own questions, and a build-time render writes no runtime log. On 12-04 three of
+  # eight production builds baked a failed board in this way and each was found by hand.
+  #
+  # Exit codes of the script: 0 none degraded, 1 at least one board is serving a failed read (this
+  # job goes red and names it), 2 the boards could not be READ (a bot challenge, an outage) — a
+  # warning, not a pass and not a failure, because nothing was concluded.
+  board-census:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: >-
+      github.event_name != 'deployment_status' ||
+      (github.event.deployment_status.state == 'success' &&
+       (github.event.deployment.environment == 'Production' ||
+        github.event.deployment.environment == 'production'))
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24'
+
+      - name: Boards serving a failed read
+        run: |
+          code=0
+          node scripts/qa/insights-degraded-census.mjs > census.log 2>&1 || code=$?
+          cat census.log
+          {
+            echo '### Insights boards serving a failed read'
+            echo '```'
+            cat census.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # The script always ends with its count line. No count line means it did not run.
+          if ! grep -q '^insights-degraded-census — [0-9][0-9]* boards asked' census.log; then
+            echo "::error::insights-degraded-census printed no count line (exit $code) — it did not run"
+            exit 1
+          fi
+          if [ "$code" = "2" ]; then
+            echo "::warning::insights-degraded-census could not read the boards — nothing concluded (see the log)"
+            exit 0
+          fi
+          if [ "$code" != "0" ]; then
+            echo "::error::at least one /insights board is serving a failed read to visitors (see the log; fix = the snapshot ladder, scripts/qa/README.md)"
+            exit 1
+          fi

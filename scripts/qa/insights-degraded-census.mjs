@@ -15,7 +15,8 @@
 // its cache state and age. Run it a minute after a deploy goes READY, and again 20 minutes later:
 // a board degraded both times is failing at runtime, not only at build.
 //
-// Exit 0 none degraded · 1 at least one DEGRADED or NOT-200 · 2 too few pages answered to conclude.
+// Exit 0 none degraded · 1 at least one DEGRADED, NOT-200 or UNREADABLE · 2 too few pages were
+// readable board pages to conclude anything (a bot challenge, an outage).
 
 import { discoverInsightsBoards, boardVerdict } from "../lib/insights-degraded.mjs"
 
@@ -35,7 +36,7 @@ for (const board of boards) {
   try {
     const res = await fetch(`${BASE}/insights/${board}`, { headers: { accept: "text/html" }, redirect: "manual", signal: AbortSignal.timeout(45_000) })
     const html = res.status === 200 ? await res.text() : ""
-    r = boardVerdict({ status: res.status, html, cache: res.headers.get("x-vercel-cache"), age: res.headers.get("age") })
+    r = boardVerdict({ board, status: res.status, html, cache: res.headers.get("x-vercel-cache"), age: res.headers.get("age") })
   } catch (e) {
     r = { verdict: "NOT-200", status: null, cache: null, age: null, notice: null, failedCopy: null, error: e instanceof Error ? e.message : String(e) }
   }
@@ -52,9 +53,14 @@ for (const board of boards) {
 const ok = results.filter((r) => r.verdict === "ok").length
 const degraded = results.filter((r) => r.verdict === "DEGRADED").length
 const not200 = results.filter((r) => r.verdict === "NOT-200").length
-console.log(`insights-degraded-census — ${results.length} boards asked, ${ok} ok, ${degraded} degraded, ${not200} not 200 (${BASE})`)
+const unreadable = results.filter((r) => r.verdict === "UNREADABLE").length
+console.log(
+  `insights-degraded-census — ${results.length} boards asked, ${ok} ok, ${degraded} degraded, ${not200} not 200, ${unreadable} unreadable (${BASE})`,
+)
+// A census that could not READ the boards has not found them healthy. Checked first, so a run
+// blocked by a bot challenge reports "nothing concluded" rather than a list of 46 failures.
 if (ok + degraded < MIN_OK) {
-  console.log(`only ${ok + degraded} pages answered 200 (need ${MIN_OK}) — nothing concluded`)
+  console.log(`only ${ok + degraded} of ${results.length} pages were readable board pages (need ${MIN_OK}) — nothing concluded`)
   process.exit(2)
 }
-process.exit(degraded + not200 > 0 ? 1 : 0)
+process.exit(degraded + not200 + unreadable > 0 ? 1 : 0)
