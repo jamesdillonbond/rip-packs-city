@@ -21,6 +21,7 @@ import { NextRequest, NextResponse, after } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { tokenMatches } from "@/lib/auth/bearer-secret"
+import { INSIDER_DETECTOR_DB_SLUGS } from "@/lib/insider/detector-collections"
 
 export const dynamic = "force-dynamic"
 // 2026-06-10 (DBSAT residual fix): the detector RPC + 12 candidate-count RPCs
@@ -31,7 +32,8 @@ export const maxDuration = 300
 
 const TOKEN = process.env.INGEST_SECRET_TOKEN ?? ""
 const PIPELINE_NAME = "run-insider-detectors"
-const COLLECTIONS = ["nba_top_shot", "nfl_all_day", "ufc_strike"]
+// One list for the cron, the API and the overview panel: lib/insider/detector-collections.ts.
+const COLLECTIONS = INSIDER_DETECTOR_DB_SLUGS
 
 interface DetectorBreakdown {
   alerts_emitted: number

@@ -8,6 +8,7 @@ import InsiderSignalsPanel from "@/components/InsiderSignalsPanel"
 import { MarketplaceStatusBanner } from "@/components/marketplace-status"
 import { toolCardDesc } from "@/lib/collection/closed-market-chrome"
 import { closedMarket, formatClosedOn } from "@/lib/market-closed"
+import { insiderDetectorDbSlug } from "@/lib/insider/detector-collections"
 import PaniniCoverageNote from "@/components/collection/PaniniCoverageNote"
 import { trackOutboundClick } from "@/lib/track-click"
 import type { PaniniCoverage } from "@/lib/panini/coverage"
@@ -320,7 +321,10 @@ export default function CollectionOverviewClient({
   // has no trades. It is a Flow-chain panel for OPEN markets only.
   // UFC Strike (2026-11-26): its dbChain is still "flow", but it trades on Aptos — the Flow
   // detectors would watch a venue with no trades and report "no signals" about it.
-  const hasInsiderDetectors = (collectionObj ? collectionObj.dbChain === "flow" : true) && !closedMarket(collection) && !isUfc
+  // 2026-12-04: "any open Flow market" was a wider set than the detectors read — Golazos and
+  // Pinnacle drew "No active insider signals — check back later" with no detector behind it.
+  // The panel now follows the detector list itself (lib/insider/detector-collections.ts).
+  const hasInsiderDetectors = insiderDetectorDbSlug(collection) !== null && !closedMarket(collection) && !isUfc
   // Panini (published 2026-09-25): its 24h sales KPIs stay null (Panini sales
   // reach RPC ~2 days late), its list panels read Panini's own deal snapshot and
   // $100+ sales (2026-10-14, lib/panini/overview-feeds.ts), and every surface

@@ -1,9 +1,9 @@
 // app/api/insider-signals/route.ts
 //
 // Returns non-expired topshot_insider_alerts. Two modes:
-//   • GET ?collection=<kebab>&limit=N — collection-scoped via SECDEF
+//   • GET ?collection=<id or DB slug>&limit=N — collection-scoped via SECDEF
 //     get_insider_signals_top_n RPC. Used by /[collection]/overview's
-//     InsiderSignalsPanel.
+//     InsiderSignalsPanel. 400 for a collection no detector reads.
 //   • GET (no params) — legacy ungated read of the alert pool for the
 //     dashboard surface (components/InsiderSignals.tsx). Limited to 50,
 //     order: severity DESC, generated_at DESC, expires_at gate.
@@ -18,20 +18,9 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { getCurrentUser } from "@/lib/auth/supabase-server"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
-import { ownLookup } from "@/lib/safe-lookup"
+import { INSIDER_DETECTOR_DB_SLUGS, insiderDetectorDbSlug } from "@/lib/insider/detector-collections"
 
 export const dynamic = "force-dynamic"
-
-// Kebab-case (URL) → underscored DB slug (collections.slug). UFC's DB slug is
-// `ufc_strike`, not `ufc`, because the detectors run against that exact value
-// (see app/api/cron/run-insider-detectors/route.ts COLLECTIONS).
-const KEBAB_TO_DB_SLUG: Record<string, string> = {
-  "nba-top-shot": "nba_top_shot",
-  "nfl-all-day": "nfl_all_day",
-  "laliga-golazos": "laliga_golazos",
-  "disney-pinnacle": "disney_pinnacle",
-  "ufc": "ufc_strike",
-}
 
 export async function GET(req: NextRequest) {
   const url = new URL(req.url)
@@ -41,7 +30,21 @@ export async function GET(req: NextRequest) {
 
   if (collection) {
     // Public, collection-scoped market intelligence — no session required.
-    const dbSlug = ownLookup(KEBAB_TO_DB_SLUG, collection) ?? collection
+    // Only the collections the detectors READ can be answered (lib/insider/detector-collections.ts).
+    // Before 2026-12-04 any string — "candy-mlb", a made-up slug — was passed to the RPC and came
+    // back `{ ok: true, alerts: [] }`: "no signals" about a market no detector had looked at.
+    // Refused without naming the subject, so the body cannot be read as an answer about it.
+    const dbSlug = insiderDetectorDbSlug(collection)
+    if (!dbSlug) {
+      return NextResponse.json(
+        {
+          error: "unsupported_collection",
+          message: "Insider signals are not computed for this collection.",
+          supported: INSIDER_DETECTOR_DB_SLUGS,
+        },
+        { status: 400 },
+      )
+    }
     const { data, error } = await boundedRead((supabaseAdmin as any).rpc(
       "get_insider_signals_top_n",
       { p_collection_slug: dbSlug, p_limit: limit }

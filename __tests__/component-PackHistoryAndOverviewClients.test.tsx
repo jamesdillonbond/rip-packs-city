@@ -684,19 +684,22 @@ describe("CollectionOverviewClient — the three-way sales claim", () => {
 
   // 2026-10-20 sweep: /ufc/overview (market closed 13 May 2026) rendered "Insider Signals —
   // Anomalies in the last 24h", a live-trading monitor over a market with no trades.
-  // 2026-11-26: UFC reopened on Aptos, so the closed half runs on the fixture market
-  // (keyed on Golazos) and UFC now keeps the panel like any open market.
+  // 2026-11-26: UFC reopened on Aptos, so the closed half runs on a fixture market.
+  // 2026-12-04: the panel follows the detector list (lib/insider/detector-collections.ts), so the
+  // fixture moved from Golazos — which no detector reads, and so has no panel open OR closed and
+  // would prove nothing here — to All Day, which has the panel while open. The old "ufc-strike"
+  // leg named no registry collection and passed on a default that is gone.
   it("renders no Insider Signals panel on a closed market, and keeps it on an open one", async () => {
-    installClosedMarketFixture("laliga-golazos")
+    installClosedMarketFixture("nfl-all-day")
     try {
-      mount(() => json(200, STATS({ fmv_pct: 73.6, fmv_high_medium_pct: 0 })), "laliga-golazos")
+      mount(() => json(200, STATS({ fmv_pct: 73.6, fmv_high_medium_pct: 0 })), "nfl-all-day")
       await waitFor(() => expect(document.body.textContent).toMatch(/Priced from Recent Sales/))
       expect(document.querySelector('[data-testid="insider"]')).toBeNull()
     } finally {
-      removeClosedMarketFixture("laliga-golazos")
+      removeClosedMarketFixture("nfl-all-day")
     }
     cleanup()
-    mount(() => json(200, STATS({})), "ufc-strike")
+    mount(() => json(200, STATS({})), "nfl-all-day")
     await waitFor(() => expect(document.body.textContent).toMatch(/Priced from Recent Sales/))
     expect(document.querySelector('[data-testid="insider"]')).not.toBeNull()
     cleanup()

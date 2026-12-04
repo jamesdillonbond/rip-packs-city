@@ -119,17 +119,37 @@ describe("GET /api/insider-signals — limit + slug handling", () => {
     expect(body.collection).toBe("ufc_strike")
   })
 
-  it("passes an unmapped collection through unchanged", async () => {
-    const body = await (await GET(req("https://t/api/insider-signals?collection=candy_mlb"))).json()
-    expect(state.rpcArgs.p_collection_slug).toBe("candy_mlb")
-    expect(body.collection).toBe("candy_mlb")
+  it("accepts the DB slug as well as the registry id", async () => {
+    const body = await (await GET(req("https://t/api/insider-signals?collection=nfl_all_day"))).json()
+    expect(state.rpcArgs.p_collection_slug).toBe("nfl_all_day")
+    expect(body.collection).toBe("nfl_all_day")
   })
 
-  it("passes an Object.prototype key through as a STRING, never a function", async () => {
+  // 2026-12-04: these used to be passed to the RPC and answered `{ ok: true, alerts: [] }` — "no
+  // signals" about a market no detector reads (live: LaLiga Golazos, Disney Pinnacle, Candy MLB,
+  // Panini, and a made-up slug all returned it). Each is refused now, the RPC is never called, and
+  // the body carries neither an `alerts` list nor the name that was asked about.
+  it("refuses a collection no detector reads: no alerts list, no RPC call, no subject in the body", async () => {
+    state.rpc = { data: [{ id: 1, title: "would be someone else's signal" }], error: null }
+    for (const c of ["laliga-golazos", "laliga_golazos", "disney-pinnacle", "candy-mlb", "candy_mlb", "panini-blockchain", "ballerz", "bogus-zzz"]) {
+      state.rpcArgs = null
+      const res = await GET(req(`https://t/api/insider-signals?collection=${c}`))
+      expect(res.status, c).toBe(400)
+      const body = await res.json()
+      expect(body.error, c).toBe("unsupported_collection")
+      expect("alerts" in body, c).toBe(false)
+      expect("ok" in body, c).toBe(false)
+      expect(JSON.stringify(body), c).not.toContain(c)
+      expect(state.rpcArgs, c).toBeNull()
+    }
+  })
+
+  it("an Object.prototype key is refused and never reaches the RPC", async () => {
     for (const key of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
-      await GET(req(`https://t/api/insider-signals?collection=${key}`))
-      expect(typeof state.rpcArgs.p_collection_slug, key).toBe("string")
-      expect(state.rpcArgs.p_collection_slug, key).toBe(key)
+      state.rpcArgs = null
+      const res = await GET(req(`https://t/api/insider-signals?collection=${key}`))
+      expect(res.status, key).toBe(400)
+      expect(state.rpcArgs, key).toBeNull()
     }
   })
 
