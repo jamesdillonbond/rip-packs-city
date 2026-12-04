@@ -105,25 +105,28 @@ export async function GET(req: NextRequest) {
     }
     const acqRows: AcqRow[] = Array.from(latestByMoment.values())
 
-    // ── 2. Total wallet acquisition count for sample-size note ───────────────
-    // ⚠ Bound to `error`: supabase-js returns a failed count as `{ count: null, error }`,
-    // and the old `totalAcq ?? trackedCount` turned that into "tracked on 42 of 42" —
-    // a 100 % coverage claim manufactured from a read that never returned, on the
-    // one line whose job is to DISCLOSE sample size (2026-09-03).
-    const { count: totalAcqRaw, error: totalAcqErr } = await boundedRead((supabaseAdmin as any)
-      .from("moment_acquisitions")
-      .select("nft_id", { count: "exact", head: true })
-      .eq("wallet", wallet)
-      .eq("collection_id", TOPSHOT_UUID), "api/wallet-cost-basis/moment_acquisitions")
-    const totalAcq: number | null = totalAcqErr ? null : (typeof totalAcqRaw === "number" ? totalAcqRaw : null)
-    if (totalAcqErr) console.warn("[wallet-cost-basis] acquisition count failed:", totalAcqErr.message)
-
     if (acqRows.length === 0) {
       return NextResponse.json(
         { wallet, collection: collectionSlug, rows: [], reason: "no_tracked_acquisitions" },
         { headers: { "Cache-Control": "public, max-age=300, stale-while-revalidate=600" } }
       )
     }
+
+    // ── 2. Held-Moment count for the sample-size note ─────────────────────────
+    // ⚠ Bound to `error`: supabase-js returns a failed count as `{ count: null, error }`,
+    // and the old `totalAcq ?? trackedCount` turned that into "tracked on 42 of 42" —
+    // a 100 % coverage claim manufactured from a read that never returned, on the
+    // one line whose job is to DISCLOSE sample size (2026-09-03).
+    // 2026-12-03: the denominator is the Moments the wallet HOLDS (wallet_moments_cache, this
+    // collection), not moment_acquisitions rows — those include Moments since sold and every
+    // re-buy, so the note read "tracked on 8,770 of 16,200 moments" under a 15,929-Moment header.
+    const { count: totalAcqRaw, error: totalAcqErr } = await boundedRead((supabaseAdmin as any)
+      .from("wallet_moments_cache")
+      .select("moment_id", { count: "exact", head: true })
+      .eq("wallet_address", wallet)
+      .eq("collection_id", TOPSHOT_UUID), "api/wallet-cost-basis/held_count")
+    const totalAcq: number | null = totalAcqErr ? null : (typeof totalAcqRaw === "number" ? totalAcqRaw : null)
+    if (totalAcqErr) console.warn("[wallet-cost-basis] held-Moment count failed:", totalAcqErr.message)
 
     // ── 3. Enrich with edition_key + denorm metadata via wallet_moments_cache ─
     const nftIds = acqRows.map((r) => r.nft_id).filter(Boolean)

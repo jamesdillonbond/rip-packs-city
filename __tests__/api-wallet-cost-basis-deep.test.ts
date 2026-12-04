@@ -75,15 +75,14 @@ describe("wallet-cost-basis — P&L fold", () => {
     install({
       moment_acquisitions: [
         { data: [{ nft_id: "111", buy_price: 10 }, { nft_id: "222", buy_price: 100 }], error: null },
-        { count: 5, error: null } as never, // total-acq count for the sample note
       ],
-      wallet_moments_cache: {
+      wallet_moments_cache: [{ count: 5, error: null } as never, {
         data: [
           { moment_id: "111", edition_key: "3:45", player_name: "Dame", set_name: "Base", tier: "RARE", serial_number: 5 },
           { moment_id: "222", edition_key: "7:77", player_name: "CJ", set_name: "Base", tier: "COMMON", serial_number: 100 },
         ],
         error: null,
-      },
+      }],
       editions: {
         data: [
           { id: "edA", external_id: "3:45", tier: "RARE", player_name: "Damian", set_name: "Base Set" },
@@ -132,12 +131,11 @@ describe("wallet-cost-basis — P&L fold", () => {
           ],
           error: null,
         },
-        { count: 2, error: null } as never,
       ],
-      wallet_moments_cache: {
+      wallet_moments_cache: [{ count: 2, error: null } as never, {
         data: [{ moment_id: "111", edition_key: "3:45", player_name: "Dame", set_name: "Base", tier: "RARE", serial_number: 5 }],
         error: null,
-      },
+      }],
       editions: { data: [{ id: "edA", external_id: "3:45", tier: "RARE", player_name: "Damian", set_name: "Base Set" }], error: null },
       "rpc:get_fmv_for_editions": { data: [{ edition_id: "edA", fmv_usd: 50 }], error: null },
     })
@@ -155,12 +153,11 @@ describe("wallet-cost-basis — P&L fold", () => {
           ],
           error: null,
         },
-        { count: 2, error: null } as never,
       ],
-      wallet_moments_cache: {
+      wallet_moments_cache: [{ count: 2, error: null } as never, {
         data: [{ moment_id: "111", edition_key: "3:45", player_name: "Dame", set_name: "Base", tier: "RARE", serial_number: 5 }],
         error: null,
-      },
+      }],
       editions: { data: [{ id: "edA", external_id: "3:45", tier: "RARE", player_name: "Damian", set_name: "Base Set" }], error: null },
       "rpc:get_fmv_for_editions": { data: [{ edition_id: "edA", fmv_usd: 50 }], error: null },
     })
@@ -259,9 +256,8 @@ describe("wallet-cost-basis — error + edge legs (the 54%->branch gap)", () => 
     install({
       moment_acquisitions: [
         { data: [{ nft_id: "111", buy_price: 10 }], error: null },
-        { count: 1, error: null } as never,
       ],
-      wallet_moments_cache: { data: null, error: { message: "cache boom" } },
+      wallet_moments_cache: [{ count: 1, error: null } as never, { data: null, error: { message: "cache boom" } }],
     })
     const res = await GET(req("wallet=" + WALLET + "&collection=nba-top-shot"))
     expect(res.status).toBe(500)
@@ -272,12 +268,11 @@ describe("wallet-cost-basis — error + edge legs (the 54%->branch gap)", () => 
     install({
       moment_acquisitions: [
         { data: [{ nft_id: "111", buy_price: 10 }], error: null },
-        { count: 1, error: null } as never,
       ],
-      wallet_moments_cache: {
+      wallet_moments_cache: [{ count: 1, error: null } as never, {
         data: [{ moment_id: "111", edition_key: "3:45", player_name: "Dame", set_name: "Base", tier: "RARE", serial_number: 5 }],
         error: null,
-      },
+      }],
       editions: { data: null, error: { message: "editions boom" } },
     })
     const res = await GET(req("wallet=" + WALLET + "&collection=nba-top-shot"))
@@ -289,12 +284,11 @@ describe("wallet-cost-basis — error + edge legs (the 54%->branch gap)", () => 
     install({
       moment_acquisitions: [
         { data: [{ nft_id: "111", buy_price: 10 }], error: null },
-        { count: 1, error: null } as never,
       ],
-      wallet_moments_cache: {
+      wallet_moments_cache: [{ count: 1, error: null } as never, {
         data: [{ moment_id: "111", edition_key: "3:45", player_name: "Dame", set_name: "Base", tier: "RARE", serial_number: 5 }],
         error: null,
-      },
+      }],
       editions: { data: [{ id: "edA", external_id: "3:45", tier: "RARE", player_name: "Dame", set_name: "Base" }], error: null },
       "rpc:get_fmv_for_editions": { data: null, error: { message: "fmv boom" } },
     })
@@ -312,12 +306,11 @@ describe("wallet-cost-basis — error + edge legs (the 54%->branch gap)", () => 
           { nft_id: "111", buy_price: 25 }, // fmv 25 -> pnl 0 (flat, no win/no loss)
           { nft_id: "999", buy_price: 30 }, // no cache row -> no FMV -> excluded, counted as unpriced
         ], error: null },
-        { count: 2, error: null } as never,
       ],
-      wallet_moments_cache: {
+      wallet_moments_cache: [{ count: 2, error: null } as never, {
         data: [{ moment_id: "111", edition_key: "3:45", player_name: "Dame", set_name: "Base", tier: "RARE", serial_number: 5 }],
         error: null,
-      },
+      }],
       editions: { data: [{ id: "edA", external_id: "3:45", tier: "RARE", player_name: "Dame", set_name: "Base" }], error: null },
       "rpc:get_fmv_for_editions": { data: [{ edition_id: "edA", fmv_usd: 25 }], error: null },
     })
@@ -338,9 +331,8 @@ describe("wallet-cost-basis — error + edge legs (the 54%->branch gap)", () => 
     install({
       moment_acquisitions: [
         { data: [{ nft_id: "111", buy_price: 0 }, { nft_id: "222", buy_price: -5 }], error: null },
-        { count: 2, error: null } as never,
       ],
-      wallet_moments_cache: { data: [], error: null },
+      wallet_moments_cache: [{ count: 2, error: null } as never, { data: [], error: null }],
       editions: { data: [], error: null },
     })
     const res = await GET(req("wallet=" + WALLET + "&collection=nba-top-shot"))
@@ -356,9 +348,8 @@ describe("wallet-cost-basis — error + edge legs (the 54%->branch gap)", () => 
       moment_acquisitions: [
         { data: page0, error: null },      // page 0 full -> loop continues
         { data: [{ nft_id: "extra", buy_price: 5 }], error: null }, // page 1 short -> break
-        { count: 1001, error: null } as never,
       ],
-      wallet_moments_cache: { data: [], error: null }, // all unpriced -> excluded, counted
+      wallet_moments_cache: [{ count: 1001, error: null } as never, { data: [], error: null }], // all unpriced -> excluded, counted
       editions: { data: [], error: null },
     })
     const res = await GET(req("wallet=" + WALLET + "&collection=nba-top-shot"))
@@ -379,15 +370,14 @@ describe("wallet-cost-basis — a failed total-acquisition count", () => {
     install({
       moment_acquisitions: [
         { data: [{ nft_id: "111", buy_price: 10 }, { nft_id: "222", buy_price: 100 }], error: null },
-        { count: null, error: { message: "canceling statement due to statement timeout" } } as never,
       ],
-      wallet_moments_cache: {
+      wallet_moments_cache: [{ count: null, error: { message: "canceling statement due to statement timeout" } } as never, {
         data: [
           { moment_id: "111", edition_key: "3:45", player_name: "Dame", set_name: "Base", tier: "RARE", serial_number: 5 },
           { moment_id: "222", edition_key: "7:77", player_name: "CJ", set_name: "Base", tier: "COMMON", serial_number: 100 },
         ],
         error: null,
-      },
+      }],
       editions: {
         data: [
           { id: "edA", external_id: "3:45", tier: "RARE", player_name: "Damian", set_name: "Base Set" },
