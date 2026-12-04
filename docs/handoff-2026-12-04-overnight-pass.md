@@ -1,0 +1,39 @@
+# RPC overnight pass — 2026-12-04 (~1:05 AM PT)
+
+**Verdict: GREEN · 0 shipped · idle: no-work (every carried item is closed; nothing clearly-safe AND overnight-eligible; all recent files inside the 24–48 h hot window) · oldest routed: none open (Origins Box/Case recipe is a focus steer, blocked upstream, 2 nights).**
+
+> ⚠ **Scope:** the lock / FREEZE file / stranded-output sweep could not be done because **this cloud session** had no laptop folders connected (`get_device_info.connectedFolders` = []). That is a fact about this session, not about the repo — Trevor's machine and Claude Code are unaffected. Push worked from the cloud clone (repo attached; `git push --dry-run` exit 0).
+
+Genuine overnight run: DB `now()` 09:03Z = **1:03 AM PT**; shell clock and newest sale ingest (09:03Z) agree, no skew. `docs/FREEZE.md` absent on origin/main (the mount copy could not be read). `origin/main` = `ade8cba` for the whole pass.
+
+## What was reviewed
+- **Inbox (via INDEX.md):** 4 filings dated 12-03/12-04, every one already carries a ✅/⏸ marker (three Pinnacle-derive filings closed by `20261204071537`; Origins recipe dispositioned to the focus steer; watchlist tuning closed `20261204002537`). Nothing to drain.
+- **Ready-queue (`scripts/report-ready-queue.mjs`):** the 3 items carried from the 12-03 overnight handoff are all closed — R118 → `20261203161119` (live check now `0`); `/api/wallet-hold-time` → already fixed `fbe409fc4`; Dependabot #34 (cross-spawn, still open, critical) → deliberate hold, scheduled task `trig_01SfwqMivZ4CGKcSm2stcKLA` bumps it 12-05.
+- **Origins steer:** `pack_distributions` (Top Shot, first seen ≥ 12-02) holds 19 dists — Collector Pack 8966, Box 8967, Case 8968, Tip-Off / Overtime / Trade Ticket packs — but **no Box Topper, Case Topper or Premium Pack**. Still un-seedable; no partial recipe written.
+- **Dashboards:** none flagged by the monitor; none touched.
+- **Stranded-output sweep:** not possible — no mount this run.
+
+## Post-ship watch (last 24–48 h)
+- **Pinnacle derive time-bound (`20261204071537`, 11:20 PM PT):** both ticks since are ok — 11:37 PM derived 1,000 (95 s total lane run), 12:37 AM derived 1,003 (65 s). The four 7:37–10:37 PM failures are all before the change point. **PASS so far**; the 9:13 AM PT scheduled task `trig_01QSBUGQupd37eUb4Egy8sBg` reads the full night.
+- **UFC Aptos identity-link retry (`1b40997`):** no run since the ship (daily GHA). Watch `pipeline_runs.extra->>'candidates_read_attempts'`.
+- **Sweep fixes (`ade8cba`):** deploy `dpl_AYpZWZHRdJNTcuECkLpzCvc1i2F8` READY; every CI check on `ade8cba` success/skipped (0 failures, incl. smoke + dom-smoke). No new runtime error group.
+
+## Health (GREEN)
+- **Security:** all 4 arms `[]`. R118 `check_when_others_timeout_blind()` = **0** (was 8).
+- **Trust health:** 42/43 ok; 1 breach = `topshot_container_missing_recipe_count` 2 (Origins Box/Case, by design). trust_precompute age 5.3 h, fmv_sanity 0, public_board_empty/slow 0.
+- **Pipelines:** `stalled_pipelines` `[]`. fails_24h all upstream=0 and known-class: pinnacle-wmc-render-id 9 (pre-fix), atlas-pack-market 8 (Cloudflare 403 base rate, retried), panini-collector-walk 7 (per-walk cap), refresh_wmc_fmv_changed 6 (3 in the last 6 h, 8:08–9:34 PM PT, 77 ok), drain-fmv-cold-tail 3. Alerts: two `info` by-design rows only.
+- **Vercel runtime errors (6 h):** 5 groups, 1 hit each except ipfs-media #265 (4) — all chronic degrade-honestly timeouts (get_set_activity, allday-squeeze, market-cap tile, team squeeze). No new group.
+- **Client-error beacon:** 0 in 24 h / 48 h (latest 11-30 1:23 AM PT).
+- **FMV accuracy (R125, Top Shot 7 d):** published ALL median_ratio **1.000**, median abs err 12.5 %, within-25 **70.6 %** vs naive last3 67.9 %; HIGH 78.5 % within-25. Estimator on the market.
+- **Deltas vs 12-03:** FMV HIGH+MED — nba 7,088 → 6,920, panini 25,966 → 25,901, nfl 1,784 → 1,699, pinnacle 735 → 710, candy MED 122 → 132. Small drift down, within the usual daily range (confidence follows sale recency). Editions: nba +72, panini +738, candy +2. DB 63,633 → 64,887 MB (+2.0 %; second +2 % day running — watch).
+
+## Shipped
+Nothing. Production unchanged by this pass.
+
+## Queued for Trevor / Claude Code
+None new. Standing, not night-pass items:
+1. **[P3, Claude Code / attended, 1 night] Apply the staged player Top Sales prune** (`docs/proposals/player-top-sales-threshold-prune-STAGED-MIGRATION.sql`, runbook in its header; drops `scratch_gpts_20261204`). Not auto-shipped: it replaces a live RPC and its apply needs operator confirmation.
+2. **[watch] DB size +2 %/day two days running** (62.1 → 63.6 → 64.9 GB). No disk arm fired; worth one attended look at which relations grew if it continues.
+
+## Failed / blocked / reverted
+- Lock / FREEZE (mount copy) / stranded-output sweep skipped: no laptop folders connected to this session. No reverts.

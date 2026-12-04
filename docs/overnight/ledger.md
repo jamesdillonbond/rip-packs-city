@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 1:10 AM PT — 🩺 HEALTH (overnight pass, cloud clone, repo attached) — **GREEN; 0 shipped; every carried item closed**
+- Security `[]` ×4, R118 0, stalled `[]`, trust 1 breach (Origins Box/Case recipe — inner packs still absent from `pack_distributions`), beacon 0/24 h, Vercel 5 chronic groups/6 h, CI on `ade8cba` all green, prod `dpl_AYpZWZHR` READY.
+- Post-ship watch: Pinnacle derive time-bound (`20261204071537`) ok on both ticks since (11:37 PM 1,000; 12:37 AM 1,003). UFC Aptos retry not yet run.
+- Top Shot 7 d backtest: published median_ratio 1.000, within-25 70.6 % (naive 67.9 %).
+- Not done this run: lock, mount FREEZE check, stranded-output sweep — this cloud session had no laptop folders connected.
+- Handoff: `docs/handoff-2026-12-04-overnight-pass.md`. Revert: docs only — `git revert` this commit.
+
 ### 2026-12-04 · 12:29 AM PT — 🧹 Live-site sweep (313 pages): Candy art blocked by CSP, a ▼100% on an average that does not exist, a plus sign on a sub-cent loss — all fixed
 - **How found:** a 313-page mobile sweep of the live site (`scripts/qa/mobile-sweep.mjs`, 390 px, 11:35 PM–12:50 AM PT): 0 overflow, 0 errored, 0 stuck loaders. Three real defects, all fixed here. (The 8 edition-page 429s were the sweep tripping the 120/min page limiter; the image `ERR_TUNNEL` noise is the sandbox proxy.)
 - **Candy card art blocked by our own CSP:** 4 Candy MLB editions (2022 Vaulted Leadoff Icons — Josh Hader, Juan Soto; Rare + Epic; 271 holdings) keep their thumbnail on `assets.candy.io`, which was not in `img-src`, so the browser refused it on `/players/josh-hader`, the edition pages and binders. All 4 URLs answer 200 `image/png` (pg_net). Host added to `img-src` only (exact host, no wildcard) and to the avatar mirror list that a guard keeps in step with it.
