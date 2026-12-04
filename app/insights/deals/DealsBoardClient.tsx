@@ -736,13 +736,19 @@ export default function DealsBoardClient({
               capped at the cheapest live ask (fmv-recalc's ask ceiling), so the floor/FMV ratio
               of every HIGH/MEDIUM All Day edition was >= 1.00 (1,665 of 1,665, 213 exactly
               equal) and only 2 Top Shot rows qualified. Say so, rather than let an empty leg
-              read as "no deals" or as an outage. Register #203. */}
-          <p>
-            <strong>Why most rows are Disney Pinnacle:</strong> on NBA Top Shot, NFL All
-            Day and Candy MLB, a sales-based FMV is never published above the cheapest
-            live ask, so a listing sits below FMV there only between a new, cheaper ask
-            and the next re-price. Those rows are real but rare and short-lived. Disney
-            Pinnacle&apos;s FMV is not capped at its floor, so its gaps persist.
+              read as "no deals" or as an outage. Register #203.
+              2026-12-04: Pinnacle joined the capped collections on 12-02 (`_askcap`, migration
+              20261203013410 — a trigger that re-sets the price in the same write that changes the
+              floor), so its leg holds 0 rows by construction (0 of 690 HIGH/MEDIUM pins with a floor
+              below their price). This note still said "Why most rows are Disney Pinnacle … its gaps
+              persist" over a board with no Pinnacle row. */}
+          <p data-testid="deals-why-few-rows">
+            <strong>Why rows are few:</strong> on NBA Top Shot, NFL All Day, Candy MLB and
+            Disney Pinnacle, a sales-based FMV is never published above the cheapest live
+            ask. On Top Shot, All Day and Candy MLB a listing sits below FMV only between a
+            new, cheaper ask and the next re-price, so those rows are real but rare and
+            short-lived. A Disney Pinnacle price is re-set the moment its floor changes
+            (since December 2, 2026), so no pin lists below its FMV and none appears here.
           </p>
           <p>
             <strong>Panini rows</strong> are the cheapest regular serial (never a #1, jersey-number or perfect-mint copy)

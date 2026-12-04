@@ -98,6 +98,20 @@ describe("overview panels: a failed read must not render as a market fact", () =
     expect(screen.queryByText(/Couldn.t load this right now/i)).toBeNull()
   })
 
+  it("Disney Pinnacle with no deals says 'No deals', never 'No active listings' (it had 8,053 live listings)", async () => {
+    // 2026-12-04. The Pinnacle arm of get_collection_stats returns pins listed 15%+ under a
+    // HIGH / MEDIUM price, but the panel was still titled "Cheapest Available Asks" and its empty
+    // line read "No active listings right now". The 12-02 ask cap emptied the arm for good, so
+    // that line sat on the overview beside `listing_count: 2739`.
+    mockFetch(() => jsonResponse({ ...EMPTY_BUT_SUCCESSFUL, listing_count: 2739 }, 200))
+    render(<OverviewPage collection="disney-pinnacle" />)
+
+    await waitFor(() => expect(screen.getByText(/No deals/i)).toBeTruthy())
+    expect(screen.getByText(/Top Sniper Deals/i)).toBeTruthy()
+    expect(screen.queryByText(/No active listings/i)).toBeNull()
+    expect(screen.queryByText(/Cheapest Available Asks/i)).toBeNull()
+  })
+
   it("top sales that all fail the name filter say so — they must NOT read as 'no sales'", async () => {
     // Deep-audit R4, in two stages. The guard used to test the RAW array: when
     // every row resolved to a dash it saw length 5, skipped the empty state,

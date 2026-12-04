@@ -58,6 +58,21 @@ const read = (p: string) => readFileSync(p, "utf8")
  * removed labels to be useful — don't trip the vocabulary scan.
  */
 
+describe("/insights/deals methodology matches how each collection is priced", () => {
+  it("does not say Disney Pinnacle's FMV is uncapped: since 12-02 it is held to the floor like the others", () => {
+    // 2026-12-04. The note read "Why most rows are Disney Pinnacle … Disney Pinnacle's FMV is not
+    // capped at its floor, so its gaps persist" two days after migration 20261203013410 capped it,
+    // over a board holding 0 Pinnacle rows (0 of 690 HIGH/MEDIUM pins had a floor under the price).
+    const src = stripComments(read(CLIENT)).replace(/\s+/g, " ")
+    expect(src).not.toMatch(/Pinnacle(&apos;|')s FMV is not capped/i)
+    expect(src).not.toMatch(/Why most rows are Disney Pinnacle/i)
+    // The paragraph that explains a near-empty board must count Pinnacle among the capped.
+    const few = src.match(/<strong>Why rows are few:<\/strong>(.*?)<\/p>/)
+    expect(few, "the 'Why rows are few' paragraph is gone").not.toBeNull()
+    expect(few![1]).toMatch(/Disney Pinnacle, a sales-based FMV is never published above the cheapest live ask/)
+  })
+})
+
 describe("/insights/deals names every collection it serves", () => {
   it("the client exposes an All Day filter chip alongside Top Shot and Pinnacle", () => {
     const src = read(CLIENT)

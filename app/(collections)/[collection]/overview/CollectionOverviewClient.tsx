@@ -533,7 +533,7 @@ export default function CollectionOverviewClient({
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
             <div style={{ width: 6, height: 6, borderRadius: "50%", background: accent }} />
             <span className="rpc-label">
-              {collection === "disney-pinnacle" ? "Cheapest Available Asks" : isUfc ? "Cheapest Aptos Asks" : "Top Sniper Deals"}
+              {isUfc ? "Cheapest Aptos Asks" : "Top Sniper Deals"}
             </span>
             <Link href={basePath + "/sniper"} className="rpc-mono rpc-tap44" style={{ marginLeft: "auto", fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)", textDecoration: "none" }}>
               View all {"\u2192"}
@@ -545,11 +545,14 @@ export default function CollectionOverviewClient({
             <PanelUnavailable />
           ) : sniperDeals.length === 0 ? (
             <div className="rpc-mono" style={{ color: "var(--rpc-text-muted)", padding: "16px 0", textAlign: "center" }}>
-              {collection === "disney-pinnacle"
-                ? "No active listings right now"
-                : isUfc
-                  ? "No live Aptos asks right now"
-                  : <>No deals {"\u2265"}15% off right now</>}
+              {/* 2026-12-04: the Pinnacle arm of get_collection_stats has returned pins listed 15%+ under a
+                  HIGH / MEDIUM price since D13b, but this panel kept its ask-only-era title ("Cheapest
+                  Available Asks") and empty line ("No active listings right now"). Once the 12-02 ask cap
+                  emptied the arm, that line sat beside 8,053 live listings. Same title and line as every
+                  other FMV collection now. */}
+              {isUfc
+                ? "No live Aptos asks right now"
+                : <>No deals {"\u2265"}15% off right now</>}
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

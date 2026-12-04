@@ -990,6 +990,13 @@ function SniperMomentsBody() {
     ownedIds: ownedForBoard,
     ...boardFilterOpts,
   });
+  // 2026-12-04: since 12-02 (`_askcap`, migration 20261203013410) a Pinnacle HIGH / MEDIUM / LOW price is
+  // held to the pin's lowest live ask the moment that ask changes, and no ASK_ONLY price is above its ask
+  // (0 of 2,734 priced pins with a floor had the floor below the price at 4 AM PT 12-04). So
+  // "ask below FMV" is reachable only through a #1 / perfect serial premium: the feed answered 0 deals over
+  // 8,053 live listings and this page said THE FLOOR IS QUIET / "Try widening your search". Say why instead.
+  // Keyed on what the SERVER sent (zero deals, no failed source), never on the client filters.
+  const pinnacleNoneBelowPrice = isPinnacle && !feedDegraded && data != null && data.deals.length === 0;
 
   // ── Empty-sniper diagnostic beacon (beta_feedback_inbox #402) ────────────
   // Fires once per browser session when the empty-state renders, so we can
@@ -1471,7 +1478,8 @@ function SniperMomentsBody() {
               {feedDegraded
                 ? SNIPER_DEGRADED_EMPTY_HEADING
                 : hiddenByVerifiedGate > 0 ? "NO SALE-PRICED DEALS RIGHT NOW"
-                : hiddenByFeeGate > 0 ? "NOTHING BEATS THE FEE RIGHT NOW" : "THE FLOOR IS QUIET"}
+                : hiddenByFeeGate > 0 ? "NOTHING BEATS THE FEE RIGHT NOW"
+                : pinnacleNoneBelowPrice ? "NO PIN LISTED BELOW ITS PRICE" : "THE FLOOR IS QUIET"}
             </p>
             {feedDegraded && hiddenByVerifiedGate > 0 && (
               <p className="rpc-mono" style={{ color: "var(--rpc-text-muted)", maxWidth: 460, lineHeight: 1.5 }}>
@@ -1491,6 +1499,12 @@ function SniperMomentsBody() {
                 the <strong>Deals after fees</strong> filter, which is on by default. Those listings sit
                 below FMV, but once the marketplace fee comes out of a resale at FMV there is nothing
                 left — the discount does not survive the fee. You can still browse them.
+              </p>
+            ) : pinnacleNoneBelowPrice ? (
+              <p className="rpc-mono" data-testid="sniper-pinnacle-none-below-price" style={{ color: "var(--rpc-text-muted)", maxWidth: 460, lineHeight: 1.5 }}>
+                No pin is listed 5% or more below its price with these filters. A Disney Pinnacle price is held
+                to the pin&apos;s lowest live ask, so a pin rarely lists below it. A #1 or perfect serial priced
+                under its premium still shows here.
               </p>
             ) : (
               <p className="rpc-mono" style={{ color: "var(--rpc-text-muted)", maxWidth: 460, lineHeight: 1.5 }}>

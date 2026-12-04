@@ -236,6 +236,40 @@ describe("SniperClient — a failed feed must not read as a quiet market", () =>
     expect(screen.queryByText(/THE FLOOR IS QUIET/i)).toBeNull()
     expect(screen.queryByText(/No deals match your filters/i)).toBeNull()
   })
+
+  it("Disney Pinnacle with zero deals says WHY — its prices are held to the lowest ask — not 'try widening your search'", async () => {
+    // 2026-12-04. Since the 12-02 ask cap no Pinnacle listing can sit below its pin's price (0 of
+    // 8,053 live listings did), so the feed answers `deals: []` on a healthy read and the page said
+    // THE FLOOR IS QUIET / "Try widening your search" — advice no filter change can satisfy.
+    routeCollection = "disney-pinnacle"
+    warm = { data: feed({ deals: [], tsCount: 0, flowtyCount: 8053 }), loading: false, error: null, refresh: vi.fn() }
+    render(<SniperClient />)
+
+    const note = await screen.findByTestId("sniper-pinnacle-none-below-price")
+    expect(note.textContent).toMatch(/held\s+to the pin.s lowest live ask/)
+    expect(screen.getByText(/NO PIN LISTED BELOW ITS PRICE/i)).toBeTruthy()
+    expect(screen.queryByText(/THE FLOOR IS QUIET/i)).toBeNull()
+    expect(screen.queryByText(/Try widening your search/i)).toBeNull()
+  })
+
+  it("the Pinnacle note is about a healthy read only: a degraded Pinnacle feed keeps the degraded copy", async () => {
+    routeCollection = "disney-pinnacle"
+    warm = { data: feed({ deals: [], tsCount: 0, sourcesFailed: ["pinnacle"], degraded: true }), loading: false, error: null, refresh: vi.fn() }
+    render(<SniperClient />)
+
+    expect(await screen.findByText(/COULDN.T LOAD THE FLOOR/i)).toBeTruthy()
+    expect(screen.queryByTestId("sniper-pinnacle-none-below-price")).toBeNull()
+    expect(screen.queryByText(/NO PIN LISTED BELOW ITS PRICE/i)).toBeNull()
+  })
+
+  it("another collection with zero deals keeps the quiet-floor line (the note is Pinnacle's alone)", async () => {
+    routeCollection = "nfl-all-day"
+    warm = { data: feed({ deals: [], tsCount: 0 }), loading: false, error: null, refresh: vi.fn() }
+    render(<SniperClient />)
+
+    expect(await screen.findByText(/THE FLOOR IS QUIET/i)).toBeTruthy()
+    expect(screen.queryByTestId("sniper-pinnacle-none-below-price")).toBeNull()
+  })
 })
 
 describe("SniperClient — the Verified-FMV gate names the real cause", () => {
