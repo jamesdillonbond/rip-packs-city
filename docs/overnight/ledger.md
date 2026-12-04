@@ -12,6 +12,20 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 3:57 AM PT — 🏷️ Pinnacle: three surfaces still described prices as uncapped after the 12-02 ask cap (Sniper, overview panel, deals-board note)
+**Finding.** The 12-02 ask cap (`_askcap`, `20261203013410`) holds a Disney Pinnacle HIGH / MEDIUM / LOW price to the pin's lowest live ask, in the same write that changes the ask. Its header says "no reader changes". Three surfaces compare a Pinnacle ask against that price, and all three have read empty since. Read on prod ~4:00 AM PT 12-04: 0 of 8,053 live listings sit below the pin's price; 0 of 690 HIGH/MEDIUM pins with a floor have the floor under the price (271 equal); the Pinnacle leg of `mv_cross_collection_deals` holds 0 rows; `/api/sniper-feed?collection=disney-pinnacle` answers `count: 0`. This is the "upstream cap deletes every strict comparison" class from 11-23 (Panini), recurring.
+
+**Not changed, on purpose.** Whether Pinnacle deals should compare the ask against the pre-cap sales price. Register #203 (10-21) decided that for the capped collections: no, because the board would call a listing "below FMV" against a number no page shows as the FMV. Pinnacle is now one of them. Sized for Trevor in the handoff: 69 pins carry `_askcap`; against the model's own uncapped price (`pinnacle_fmv_recalc_render`, read-only) 64 have an ask 5 %+ under it, 42 at 15 %+, 13 of those HIGH/MEDIUM.
+
+**Shipped (copy on three surfaces, code only).**
+- `/disney-pinnacle/sniper` said "THE FLOOR IS QUIET — No deals match your filters. Try widening your search." Now: "NO PIN LISTED BELOW ITS PRICE", with the reason (price held to the lowest live ask; a #1 or perfect serial under its premium still shows). Only on a healthy read that returned zero deals; a degraded feed keeps the degraded copy.
+- `/disney-pinnacle/overview` panel was titled "Cheapest Available Asks" and read "No active listings right now" beside 8,053 live listings. Its arm has returned 15 %+ deals on HIGH/MEDIUM pins since D13b; the title and line were left from the ask-only era. Now "Top Sniper Deals" / "No deals ≥15% off right now", as on every other FMV collection.
+- `/insights/deals` methodology said "Why most rows are Disney Pinnacle … Disney Pinnacle's FMV is not capped at its floor, so its gaps persist." Now "Why rows are few", naming Pinnacle among the capped collections and saying no pin appears.
+
+**Tests.** `component-SniperClient` (+3: Pinnacle empty, Pinnacle degraded, another collection unchanged), `component-overview-failed-read-vs-empty` (+1), `insights-deals-surface-contract` (+1). Five planted defects each fail one. `npm run preflight` green.
+
+**Revert.** `git revert` the commit with subject "pinnacle: say why no pin lists below its price". No DB change.
+
 ### 2026-12-04 · 3:34 AM PT — 📊 /api/collection-stats: MFL and BALLERZ sales fields are null, not zeros from a feed that does not carry them
 
 **What.** `lib/collection-stats/read.ts`: for an item-grain collection (registry `grain: "item"` — MFL and BALLERZ today) the sales and listing fields of `/api/collection-stats` are now `null` with `sales_tracked: false`. `get_collection_stats`' generic arm reads the edition sales feeds, which hold no MFL row; MFL's sales are in `flow_item_sales`. Read on prod ~3:30 AM PT: the route answered `sales_24h: 0, volume_7d: 0, top_sales: []` for MFL while `flow_item_sales` held 843 MFL sales in 24 h and $40,934 in 7 days. No page drew it (item-grain collections render `ItemOverview`, which reads their own table), but the route is public. Same treatment the Panini 24 h fields have had since 09-25; resolved through the registry, not a slug list.
