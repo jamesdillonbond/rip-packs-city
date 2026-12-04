@@ -20,7 +20,6 @@ const SUPPRESSED: Record<string, string> = {
   // Reads v1 for Top Shot (its own feed: 25k `source='topshot'` rows); All Day
   // and Golazos come from its `onchain` arm — pinned by EXCLUDES_INDEX_COLLECTIONS below.
   analytics_listings_summary: "Top Shot arm only; All Day + Golazos excluded from the v1 arm",
-  get_collection_stats: "its listing_count reads v2 since 20261030172307; only the generic (Golazos / UFC) sniper-deals arm reads v1, now empty of Flowty rows",
   fmv_from_cached_listings: "returns 0 for All Day and Golazos before reading (their ASK_ONLY lanes read v2)",
   update_badge_low_ask_from_cached_listings: "Top Shot badge low-ask aggregator; no All Day / Golazos rows in badge_editions",
   sync_cached_listings_from_atlas: "the Top Shot v1 WRITER (Atlas feed), not an All Day / Golazos reader",
@@ -31,12 +30,16 @@ const SUPPRESSED: Record<string, string> = {
     "listing-challenge verification: its v1 leg is Top Shot's own feed; All Day / Golazos match through its v2 leg (pinned below)",
 }
 
-// The readers moved on 10-18: each must read v2 and must not read v1.
+// The readers moved on 10-18 (and get_collection_stats on 12-04): each must read v2 and must not read v1.
 const MOVED_TO_V2 = [
   "get_relative_deals",
   "get_tier_pricing_benchmarks",
   "get_golazos_market_editions",
   "get_golazos_catalog_deals",
+  // 2026-12-04 (20261204153553): its Golazos deals arm reads golazos_edition_floor_ask and its
+  // generic arm reads no listing table at all (sniper_deals is JSON null there). Until then it was
+  // a SUPPRESSED v1 reader whose arm answered an empty list from a table with no Golazos row.
+  "get_collection_stats",
 ]
 
 // cached_listings_v2 itself, or the edition floor views defined over it.
