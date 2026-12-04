@@ -23,6 +23,7 @@ import {
   type AutographRow,
 } from "@/lib/insights/autographs-board"
 import { fetchJson } from "@/lib/analytics/fetch-json"
+import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
 import { usdSignFirst } from "@/lib/usd-format"
 import { onTablistKeyDown } from "@/lib/a11y/tablist-keys"
 
@@ -223,9 +224,14 @@ export default function AutographsBoardClient({
         median ÷ unsigned 90-day median, shown only when both sides traded at least 3 times. Panini: an autograph card is
         one whose insert is a Signatures or Autographs line; Panini prints those as their own cards, so there is no
         unsigned printing to compare and no premium. Lowest ask = the cheapest listing RPC re-read in the last 7 days.{" "}
-        {fetchedAt
-          ? `Updated ${new Date(fetchedAt).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} PT.`
-          : "Updated — (the read did not complete, so there is no data time to show)."}
+        {/* FreshnessStamp, not a hand-formatted date (2026-12-04): this board is now served through the
+            snapshot ladder, whose last-good rung can be hours old with no notice — the stamp is the only
+            thing that says so, and `cached-boards-surface-their-snapshot-age` checks for this component. */}
+        {fetchedAt ? (
+          <>Updated <FreshnessStamp iso={fetchedAt} />.</>
+        ) : (
+          "Updated — (the read did not complete, so there is no data time to show)."
+        )}
       </p>
     </main>
   )

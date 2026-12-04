@@ -268,7 +268,7 @@ export default function AllDayScarcityBoardClient({
             <strong>Family</strong> = every All Day edition sharing the same set
             and tier — the natural mint cohort. <strong>FMV</strong> = the latest
             sales-weighted value; many of the scarcest editions have never traded
-            (<code>NO_DATA</code>), which is exactly what makes them scarce.
+            and show no FMV, which is exactly what makes them scarce.
           </p>
         </div>
         <div className="rpc-ads-share">

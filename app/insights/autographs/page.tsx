@@ -10,23 +10,25 @@
 import AutographsBoardClient from "./AutographsBoardClient"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
-import { fetchBoardForPage } from "@/lib/insights/board-page-fetch"
-import { fetchAutographsBoard, type AutographRow } from "@/lib/insights/autographs-board"
+import { readBoardOrLive } from "@/lib/insights/board-cache"
+import { fetchAutographsDefault } from "@/lib/insights/autographs-default"
+import type { AutographRow } from "@/lib/insights/autographs-board"
 
-// The view reads live asks and sales; one hour matches the route's edge cache.
-export const revalidate = 3600
+// 15 minutes — the warm cron's interval. It was an hour while every regeneration ran the view
+// itself; through the ladder a regeneration is one snapshot row, and a shorter window also bounds
+// how long a build-time render that found neither a live read nor a snapshot can be served.
+export const revalidate = 900
 
 export default async function AutographsPage() {
-  const { data: rows, fetchedAt, ok } = await fetchBoardForPage<AutographRow[]>(
-    "Autographs",
-    [],
-    async (db) => {
-      const r = await fetchAutographsBoard(db, { collection: "nba_top_shot", sort: "listed", limit: 200 })
-      // A failed read must reach the degraded branch, never render as "no signed editions".
-      if (r.error || !r.data) throw new Error(r.error?.message ?? "autographs board read failed")
-      return r.data
-    },
-  )
+  // Fresh snapshot → live → last-good snapshot (#33's class, 2026-12-04). A cold read of the
+  // view that overran the 8 s budget used to cache "Couldn't load this view" as the whole board
+  // for this page's full hour (three times in two days, once baked in by a deploy's prerender).
+  // Only "live-degraded" — no live read AND no snapshot at all — is a failed board now; a
+  // last-good snapshot is a complete board under its own fetchedAt, which the client stamps.
+  const { payload, source } = await readBoardOrLive("autographs", () => fetchAutographsDefault())
+  const ok = source !== "live-degraded"
+  const rows: AutographRow[] = ok ? ((payload.rows as AutographRow[] | undefined) ?? []) : []
+  const fetchedAt = ok ? ((payload.fetchedAt as string | null | undefined) ?? null) : null
   return (
     <>
       <DegradedDataNotice summary={summarizeDegraded([boardStatus("Autographs", ok)])} />

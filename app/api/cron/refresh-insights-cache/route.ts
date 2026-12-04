@@ -35,6 +35,7 @@ import { fetchPaniniMoreBoards } from "@/lib/insights/panini-more-boards"
 import { fetchPackDropsDefault } from "@/lib/insights/pack-drops-default"
 import { fetchSqueezeDefault } from "@/lib/insights/squeeze-board"
 import { fetchPackSniperDefault } from "@/lib/insights/pack-sniper-default"
+import { fetchAutographsDefault } from "@/lib/insights/autographs-default"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 
 export const dynamic = "force-dynamic"
@@ -53,6 +54,7 @@ const BUILDERS: Record<BoardCacheKey, () => Promise<any>> = {
   "pack-drops": () => fetchPackDropsDefault(),
   squeeze: () => fetchSqueezeDefault(),
   "pack-sniper": () => fetchPackSniperDefault(),
+  autographs: () => fetchAutographsDefault(),
 }
 
 async function run(request: NextRequest) {

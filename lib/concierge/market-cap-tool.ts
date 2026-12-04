@@ -28,6 +28,7 @@ import {
   type MarketCapEntityGroup,
   type MarketCapRow,
 } from "@/lib/insights/market-cap-board"
+import { unknownCapReason } from "@/lib/insights/market-cap-format"
 import { SERIES_DISPLAY } from "@/lib/series-label"
 
 const ENTITY_GRAINS: ReadonlySet<string> = new Set(["player", "team", "set", "series", "edition"])
@@ -48,13 +49,23 @@ function round2(n: number | null): number | null {
   return n == null ? null : Math.round(n * 100) / 100
 }
 
+// 2026-12-04: every null cap said "unknown — no published burn count", including an edition
+// whose burn count IS published and which simply has no price (511 Top Shot editions that day).
+// The reason now comes from the same function as the page tile.
+function capStatus(
+  r: { mcap_usd: number | null; editions: number; editions_priced: number; editions_supply_known: number },
+  isEdition: boolean,
+): string {
+  return r.mcap_usd == null ? `unknown — ${unknownCapReason(r, isEdition)}` : "known"
+}
+
 function compactRow(r: MarketCapRow, grain: Parameters<typeof rowLabel>[1], base: string) {
   const href = rowHref(r, grain)
   return {
     name: rowLabel(r, grain),
     collection: r.collection_slug,
     market_cap_usd: round2(r.mcap_usd),
-    market_cap_status: r.mcap_usd == null ? "unknown — no published burn count" : "known",
+    market_cap_status: capStatus(r, grain === "edition"),
     minted_supply_upper_bound_usd: r.mcap_usd == null ? round2(r.mcap_minted_usd) : undefined,
     collector_held: r.collector_held,
     minted: r.minted,
@@ -161,7 +172,7 @@ export async function runMarketCapTool(
     name: row.group_label || label,
     collection: info.dbSlug,
     market_cap_usd: round2(row.mcap_usd),
-    market_cap_status: row.mcap_usd == null ? "unknown — no published burn count" : "known",
+    market_cap_status: capStatus(row, grain === "edition"),
     minted_supply_upper_bound_usd: row.mcap_usd == null ? round2(row.mcap_minted_usd) : undefined,
     rank: row.mcap_rank,
     // Counts only the entities WITH a known cap; named so a 0 cannot be read as

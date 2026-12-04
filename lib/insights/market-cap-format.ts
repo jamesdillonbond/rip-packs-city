@@ -45,19 +45,27 @@ export function sevenDayChange(now: number | null, ago: number | null): number |
  * names a cause the row PROVES, in this order:
  *   · a minted-supply bound exists  → the bound (the caller formats it)
  *   · nothing in it has a price     → say so ("no price yet")
- *   · burns unpublished somewhere   → "no burn count published"
+ *   · holder split missing somewhere → "holder split not known yet"
  *   · otherwise                     → a cause we cannot name, stated as such
  *
  * ⛔ 2026-10-14: this used to fall through to "no burn count published" for every
  * Unknown without a bound. On a 1/1 Top Shot edition with no sale (253:9148) that
  * printed "no burn count published" directly beside a rendered "Burned 0" — the
  * burn count WAS published; the edition simply has no price.
+ *
+ * ⛔ 2026-12-04: the third clause read "no burn count published". What the row
+ * proves there is `editions_supply_known < editions`, and that column counts
+ * editions whose COLLECTOR-HELD figure is known. On Candy MLB the missing input
+ * is a holder census (125 of 21,550 editions have one); UFC Strike has no supply
+ * source at all. In production the clause was reached only by 29 Candy editions
+ * (every other unknown cap has a minted bound or no price). It now says what the
+ * column measures, in the words the Collector-held cell already uses.
  */
 export function unknownCapReason(
   row: { editions: number; editions_priced: number; editions_supply_known: number },
   isEdition: boolean,
 ): string {
   if (row.editions_priced === 0) return isEdition ? "no price for this edition yet" : "none of its editions has a price yet"
-  if (row.editions_supply_known < row.editions) return "no burn count published"
+  if (row.editions_supply_known < row.editions) return "holder split not known yet"
   return "price or supply incomplete"
 }

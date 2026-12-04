@@ -420,15 +420,18 @@ export default function CrossCollectionBoardClient({ initial, initialFailed = fa
             tracker with at least one moment in 3 or more Flow blockchain
             collections (the 5 Flow collections: Top Shot, All Day,
             Golazos, Pinnacle, UFC Strike — Candy MLB is Solana and sits
-            outside this cohort). Cohort refreshes manually
-            via a SECURITY DEFINER RPC.
+            outside this cohort). The cohort is recomputed once a day;
+            the line under the title says when.
           </p>
+          {/* 2026-12-04: read "Cohort refreshes manually via a SECURITY DEFINER RPC" — false since the
+              daily rpc-ccm-step1 / step2 jobs (last ran 2:02 and 2:35 AM PT that day) — and named an
+              internal table. The per-collection "FMV quality" ranking that followed was unmeasured
+              and is dropped. */}
           <p>
-            <strong>Approx FMV</strong> sums each moment&apos;s last-cached
-            FMV in <code>wallet_moments_cache</code>. Per-collection FMV
-            quality varies (TS / Pinnacle high; AllDay / Golazos / UFC
-            sparser) so treat the column as a lower-bound indicator, not
-            a portfolio valuation.
+            <strong>Approx FMV</strong> sums the FMV RPC last recorded for
+            each moment when it read the wallet. Not every moment has one,
+            so treat the column as a lower-bound indicator, not a portfolio
+            valuation.
           </p>
         </div>
         <div className="rpc-cc-share">

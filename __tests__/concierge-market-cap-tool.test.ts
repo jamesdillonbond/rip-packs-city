@@ -69,6 +69,27 @@ describe("get_market_cap", () => {
     expect(ufc.minted_supply_upper_bound_usd).toBe(4862354.3)
   })
 
+  // 2026-12-04: every null cap answered "unknown — no published burn count" — also for an
+  // edition whose burn count IS published and which simply has no price.
+  it("market_cap_status gives the reason the row proves, never a burn-count cause", async () => {
+    boardRows = [
+      BOARD_ROW({ group_key: "priced-no-split", mcap_usd: null, collector_held: null, editions: 625, editions_supply_known: 0, editions_priced: 400 }),
+      BOARD_ROW({ group_key: "no-price", mcap_usd: null, mcap_minted_usd: null, editions: 4, editions_supply_known: 4, editions_priced: 0 }),
+      BOARD_ROW({ group_key: "known" }),
+    ]
+    const out: any = await runMarketCapTool({}, "nfl-all-day", deps())
+    expect(out.rows.map((r: any) => r.market_cap_status)).toEqual([
+      "unknown — holder split not known yet",
+      "unknown — none of its editions has a price yet",
+      "known",
+    ])
+    expect(JSON.stringify(out.rows)).not.toMatch(/burn count/i)
+
+    entityRows = [{ ...ENTITY, editions: 1, editions_supply_known: 1, editions_priced: 0, mcap_usd: null, mcap_minted_usd: null, mcap_rank: null }]
+    const one: any = await runMarketCapTool({ grain: "player", name: "lebron" }, "nba-top-shot", deps())
+    expect(one.market_cap_status).toBe("unknown — none of its editions has a price yet")
+  })
+
   it("a player name is resolved to the PERSON, then read by that page's slug", async () => {
     entityRows = [ENTITY]
     const out: any = await runMarketCapTool({ grain: "player", name: "lebron" }, "nba-top-shot", deps())

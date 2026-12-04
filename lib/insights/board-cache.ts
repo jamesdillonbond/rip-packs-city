@@ -84,6 +84,7 @@ export type BoardCacheKey =
   | "pack-drops"
   | "squeeze"
   | "pack-sniper"
+  | "autographs"
 
 /** The hot boards the cron proactively warms. `label` feeds the cron's per-board
  *  telemetry; `key` is the snapshot row + the value each page passes to the cache. */
@@ -108,6 +109,11 @@ export const WARM_BOARDS: { key: BoardCacheKey; label: string; warmEveryMs?: num
   // LIVE-FIRST by its page (see readBoardOrLive's `liveFirst`): asks move by the minute, so this snapshot is
   // only the last-good fallback for a cold regeneration that overruns the budget (10 in 24 h, #33's class).
   { key: "pack-sniper", label: "Pack Sniper" },
+  // 2026-12-04: the Autographs board's default view (Top Shot, cheapest ask first). ~9.8k buffers and
+  // 47 ms warm, 5.6 s+ cold — and its page revalidates hourly, so every regeneration met it cold and three
+  // in two days overran the 8 s budget, each caching "Couldn't load this view" for the hour. Every tick:
+  // the warm keeps the view's pages hot, which is what makes it cheap. See lib/insights/autographs-default.ts.
+  { key: "autographs", label: "Autographs" },
 ]
 
 /**

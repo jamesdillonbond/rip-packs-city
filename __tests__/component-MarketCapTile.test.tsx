@@ -177,12 +177,30 @@ describe("MarketCapTileBody", () => {
     expect(t).toContain("no price for this edition yet")
     expect(t).not.toContain("no burn count published")
     cleanup()
-    // burns genuinely unpublished, prices present → the burn clause is the true one
-    const noBurns = render(<MarketCapTileBody group="player" row={{ ...oneOfOne, editions: 3, editions_supply_known: 1, editions_priced: 3, burned: null }} />)
-    expect(noBurns.container.textContent).toContain("no burn count published")
+    // Re-pinned 2026-12-04. Prices present, collector-held unknown on 2 of 3 editions: the row
+    // proves a missing HOLDER SPLIT, not a missing burn count (Candy MLB has no holder census
+    // for most editions; UFC Strike has no supply source at all).
+    const noSplit = render(<MarketCapTileBody group="player" row={{ ...oneOfOne, editions: 3, editions_supply_known: 1, editions_priced: 3, burned: null }} />)
+    expect(noSplit.container.textContent).toContain("holder split not known yet")
+    expect(noSplit.container.textContent).not.toMatch(/burn count/i)
     cleanup()
     const groupNoPrice = render(<MarketCapTileBody group="set" row={{ ...oneOfOne, editions: 4, editions_supply_known: 4 }} />)
     expect(groupNoPrice.container.textContent).toContain("none of its editions has a price yet")
+  })
+
+  // 2026-12-04, live: Candy MLB's tile read "Covers 125 of 21,550 editions; the rest have no
+  // published burn count" and UFC Strike's "0 of 625 … no published burn count". The count is
+  // editions with a known collector-held figure, so the line may not name a burn count as the cause.
+  it("the partial-coverage line states what it counts and names no burn count as the cause", () => {
+    const partial = render(<MarketCapTileBody group="player" row={{ ...ROW, editions: 21550, editions_supply_known: 125 }} />)
+    const t = partial.container.textContent ?? ""
+    expect(t).toContain("Covers 125 of 21,550 editions")
+    expect(t).toContain("holder split of the rest is not known yet")
+    expect(t).not.toMatch(/the rest have no published burn count/i)
+    cleanup()
+    // Fully covered: no coverage line at all.
+    const full = render(<MarketCapTileBody group="player" row={{ ...ROW, editions: 10, editions_supply_known: 10 }} />)
+    expect(full.container.textContent).not.toContain("Covers")
   })
 
   // Re-pinned 2026-10-21: a missing baseline is not only "before Oct 3" — regrouped player keys had

@@ -171,7 +171,10 @@ export function MarketCapTileBody({
       <div className="rpc-mono" style={{ marginTop: 10, fontSize: 10, lineHeight: 1.6, color: "var(--rpc-text-muted)" }}>
         FMV × collector-held supply — burned Moments and the issuer&apos;s sealed / unreleased stock taken out.
         {partial && group !== "edition" && (
-          <> Covers {fmtCount(row.editions_supply_known)} of {fmtCount(row.editions)} editions; the rest have no published burn count.</>
+          // 2026-12-04: ended "; the rest have no published burn count". The count is editions
+          // with a known collector-held figure — Candy MLB read "125 of 21,550" (no holder census
+          // for the rest) and UFC Strike "0 of 625" (no supply source), neither a burn-count gap.
+          <> Covers {fmtCount(row.editions_supply_known)} of {fmtCount(row.editions)} editions; the holder split of the rest is not known yet.</>
         )}{" "}
         <Link href="/insights/market-cap" style={{ color: "var(--rpc-text-secondary)", textDecoration: "underline", textUnderlineOffset: 3 }}>All market caps →</Link>
       </div>
