@@ -12,6 +12,19 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 8:33 AM PT — ✅ VERIFIED live: queue batch `d46b3cc50` (Panini stale flags 219 → 0 of 390, grails refusal, set page cached on demand, search order); CI, smoke and DOM smoke green
+
+**What:** the after-deploy read of the 8:19 AM PT queue batch (`d46b3cc50`). Nothing shipped here.
+
+- **CI on `d46b3cc50`:** 29 checks passed, 3 skipped by design (docs-only jobs, a11y-audit). Smoke Tests (with board-census) and E2E DOM Smoke passed on the deployment. The production deploy was serving by 8:26 AM PT.
+- **Panini packs:** `/api/panini-pack-market` went from 219 of 390 products flagged stale under the 24 h bound (read at ~8:24 AM PT, before the deploy) to 0 of 390 under the derived bound (`stale_after_hours: 80`); `refresh_behind: false`, newest stamp 2:47 AM PT today. Rendered `/panini-blockchain/packs`: 0 stale banners, 390 "Updated" labels, no board-level notice.
+- **Grails:** `disney-pinnacle` and `disney_pinnacle` answer `400 { reason: "no_drop_pool" }` (200 with an empty list before the deploy). Top Shot, All Day and Golazos answer 200 with 25 rows each; an unknown slug is still the unknown-collection 400.
+- **Set page:** `/analytics/sets/bbdeb724-…` rendered "Supernova" on its first request and answered `x-vercel-cache: HIT` on the next two, so the empty prerender list keeps the route cached on demand.
+- **Search, in the rendered search box and through `/api/search`:** "curry" leads with Steph Curry, "james" with LeBron James, "d.j. moore" finds DJ Moore, "cj stroud" finds C.J. Stroud.
+- **Not yet seen:** the stored-image-host check by its real caller. Its first run is tonight's `/api/cron/data-integrity` at about 10:41 PM PT; it is item 8 in the open queue.
+
+**Revert:** nothing to revert here.
+
 ### 2026-12-04 · 8:19 AM PT — 🧹 Queue batch: sets prerender list removed, grails refuses collections with no drop pool, Panini pack staleness derived from the runner's page list, stored image hosts checked against the image policy daily (🗄 `20261204160108`)
 
 **What:** five items from the 12-04 handoff queue, attended, on Trevor's "proceed with all". One migration (a new read-only function) and one code push.
