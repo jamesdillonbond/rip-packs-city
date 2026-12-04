@@ -1824,6 +1824,26 @@ const PINS = [
     migration: "supabase/migrations/20261204145649_audit_20261204_derive_pinnacle_wmc_drift_arm_kill_keeps_underived.sql",
   },
   {
+    // Pinned 2026-12-04 (new): Candy's wallet-price sync. The once-a-day full force pass (killed at
+    // 600 s on the 12-04 2:18 AM PT run) became a rotating slice: one twelfth of the priced editions
+    // on each two-hourly run, each step in its own block.
+    fn: "run_candy_wmc_fmv_resync_job",
+    test: "supabase/tests/run_candy_wmc_fmv_resync_job.sql",
+    migration: "supabase/migrations/20261204151601_audit_20261204_candy_wmc_fmv_force_pass_becomes_rotating_slice.sql",
+  },
+  {
+    // Pinned 2026-12-04 (new): one slice of Candy's priced editions against their wallet rows.
+    fn: "resync_candy_wmc_fmv_slice",
+    test: "supabase/tests/run_candy_wmc_fmv_resync_job.sql",
+    migration: "supabase/migrations/20261204151601_audit_20261204_candy_wmc_fmv_force_pass_becomes_rotating_slice.sql",
+  },
+  {
+    // Pinned 2026-12-04 (the job's pin runs the real fill): NULL-priced Candy rows of priced editions.
+    fn: "fill_candy_wmc_null_fmv",
+    test: "supabase/tests/run_candy_wmc_fmv_resync_job.sql",
+    migration: "supabase/migrations/20261128192807_audit_20261128_candy_wmc_fmv_targeted_null_fill.sql",
+  },
+  {
     // Pinned 2026-12-04 (new): the daily wallet-price backstop runs one block per collection,
     // so a statement_timeout kill keeps the collections already finished (the 12-04 4:33 AM PT
     // run fixed 3,564 rows in two collections, was killed in the third and kept nothing).
