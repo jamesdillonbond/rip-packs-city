@@ -13,10 +13,13 @@
 --   * the return value is the number of rows updated, and a second run updates 0;
 --   * the underived arm works in 200-row chunks (time-bounded at 45 s, not testable here), drains the
 --     whole matchable backlog when there is time, and never stops early on rows with no named catalog
---     match.
+--     match;
+--   * a statement_timeout kill INSIDE the drift arm keeps the underived arm's rows, discards the drift
+--     arm's own work, returns the underived count instead of raising, and records the miss as a failed
+--     `pinnacle-wmc-drift-arm` run; the next call heals the drift (2026-12-04).
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261204071537_audit_20261203_derive_pinnacle_wmc_time_bounded_chunks.sql).
+-- (supabase/migrations/20261204145649_audit_20261204_derive_pinnacle_wmc_drift_arm_kill_keeps_underived.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 -- Runs inside a rolled-back transaction so it leaves no residue.
 
@@ -28,6 +31,20 @@ CREATE TABLE public.wallet_moments_cache (
 CREATE TABLE public.pinnacle_catalog (
   render_id text, character_name text, characters text[], set_name text,
   total_minted int, thumbnail_url text);
+-- The run log, with the production argument list of the 11-argument log_pipeline_run.
+CREATE TABLE public.pipeline_runs (
+  id bigserial PRIMARY KEY, pipeline text, collection_slug text, started_at timestamptz,
+  finished_at timestamptz, rows_found int, rows_written int, rows_skipped int,
+  cursor_before text, cursor_after text, ok boolean, error text, extra jsonb);
+CREATE FUNCTION public.log_pipeline_run(
+  p_pipeline text, p_started_at timestamptz, p_rows_found int DEFAULT 0, p_rows_written int DEFAULT 0,
+  p_rows_skipped int DEFAULT 0, p_ok boolean DEFAULT true, p_error text DEFAULT NULL,
+  p_collection_slug text DEFAULT NULL, p_cursor_before text DEFAULT NULL, p_cursor_after text DEFAULT NULL,
+  p_extra jsonb DEFAULT NULL) RETURNS bigint LANGUAGE sql AS
+'INSERT INTO pipeline_runs (pipeline, collection_slug, started_at, finished_at, rows_found, rows_written,
+   rows_skipped, cursor_before, cursor_after, ok, error, extra)
+ VALUES (p_pipeline, p_collection_slug, p_started_at, clock_timestamp(), p_rows_found, p_rows_written,
+   p_rows_skipped, p_cursor_before, p_cursor_after, p_ok, p_error, p_extra) RETURNING id';
 
 -- >>> BEGIN verbatim derive_pinnacle_wmc_from_catalog (keep byte-identical to the migration) >>>
 CREATE OR REPLACE FUNCTION public.derive_pinnacle_wmc_from_catalog()
@@ -120,6 +137,17 @@ BEGIN
     RETURN v_count;
   END IF;
 
+  -- 2026-12-04: the drift arm runs in its OWN block. It has no budget of its own (it starts whenever the
+  --   underived arm finished inside 45 s) and its read is ~3.4k random page reads when wallet_moments_cache
+  --   is cold (4.8 s alone on a quiet minute, 25 ms straight after), so beside the other wmc writers at :38
+  --   it can run out the 90 s. A kill there rolled back the underived arm's chunks too: the 12-04 1:37 AM PT
+  --   tick derived 0. Now the kill is caught: the block is a subtransaction, so the drift arm's own work is
+  --   discarded, the underived arm's rows stay, and the miss is RECORDED as a failed
+  --   `pinnacle-wmc-drift-arm` run (the slot it missed is next checked in 24 h). The statement timer is not
+  --   re-armed after the catch; what follows it is one log_pipeline_run and the RETURN, the only shape in
+  --   which catching query_canceled is safe (R118). ONLY query_canceled is caught: any other error in the
+  --   drift arm still fails the call, as before.
+  BEGIN
   UPDATE wallet_moments_cache w
   SET character_name = c.character_name,
       set_name       = c.set_name,
@@ -162,6 +190,13 @@ BEGIN
       OR ((w.player_name IS NULL OR w.player_name = 'Unknown') AND ch.player IS NOT NULL)
     );
   GET DIAGNOSTICS v_drift = ROW_COUNT;
+  EXCEPTION WHEN query_canceled THEN
+    v_drift := 0;
+    PERFORM public.log_pipeline_run('pinnacle-wmc-drift-arm', v_t0, NULL, 0, NULL, false,
+                                    SQLSTATE || ': ' || SQLERRM, 'disney_pinnacle', NULL, NULL,
+                                    jsonb_build_object('slot', v_slot, 'kept_derived', v_count,
+                                                       'elapsed_ms', (extract(epoch from clock_timestamp() - v_t0) * 1000)::int));
+  END;
   RETURN v_count + v_drift;
 END;
 $function$;
@@ -237,6 +272,63 @@ SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '1201', 'chun
 SELECT _assert_eq((SELECT count(*) FROM public.wallet_moments_cache WHERE moment_id LIKE 'cap-%' AND character_name IS NULL)::text, '0', 'no matchable row left');
 SELECT _assert_eq((SELECT count(*) FROM public.wallet_moments_cache WHERE moment_id LIKE 'jam-%' AND character_name IS NULL)::text, '5', 'rows with no named catalog match stay underived and uncounted');
 SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '0', 'idempotent after the drain');
+
+-- Nothing above was killed, so nothing above may have logged a drift-arm miss.
+SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs), '0', 'a clean call logs no drift-arm run');
+
+-- 2026-12-04 — a statement_timeout kill INSIDE the drift arm. Seed first: the in-slot render drifts again
+-- and three new underived rows arrive. Then a trigger makes any update of an ALREADY-DERIVED row slow, which
+-- is the drift arm's rows and only those (the underived arm's rows have no character_name before the update).
+-- The timer is armed as its own statement; the function's own SET statement_timeout does not re-arm it.
+UPDATE public.wallet_moments_cache SET set_name = 'Reef OLD' WHERE moment_id = 'd-in';
+INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id)
+  SELECT :pin::uuid, 'k-' || g, 'R-CAP' FROM generate_series(1, 3) g;
+CREATE FUNCTION _slow_drift() RETURNS trigger LANGUAGE plpgsql AS $sl$
+BEGIN
+  PERFORM pg_sleep(10);
+  RETURN NEW;
+END $sl$;
+CREATE TRIGGER _slow_drift BEFORE UPDATE ON public.wallet_moments_cache
+  FOR EACH ROW WHEN (OLD.character_name IS NOT NULL) EXECUTE FUNCTION _slow_drift();
+SET LOCAL statement_timeout = '1500ms';
+CREATE TEMP TABLE _killed AS SELECT public.derive_pinnacle_wmc_from_catalog() AS n;
+SET LOCAL statement_timeout = 0;
+DROP TRIGGER _slow_drift ON public.wallet_moments_cache;
+SELECT _assert_eq((SELECT n::text FROM _killed), '3', '57014 in the drift arm: the call returns the underived arm''s count instead of raising');
+SELECT _assert_eq((SELECT count(*)::text FROM public.wallet_moments_cache WHERE moment_id LIKE 'k-%' AND character_name = 'Stitch'), '3',
+  '57014 in the drift arm: the rows the underived arm named stay named');
+SELECT _assert_eq((SELECT set_name FROM public.wallet_moments_cache WHERE moment_id = 'd-in'), 'Reef OLD',
+  '57014 in the drift arm: the drift arm''s own work is discarded, not half-applied');
+SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs), '1', '57014 in the drift arm: exactly one run is logged');
+SELECT _assert_eq(
+  (SELECT pipeline || '|' || ok::text || '|' || rows_written::text || '|' || collection_slug || '|' || (extra->>'kept_derived') || '|' || (extra->>'slot')
+     FROM public.pipeline_runs ORDER BY id DESC LIMIT 1),
+  'pinnacle-wmc-drift-arm|false|0|disney_pinnacle|3|' || extract(hour FROM (now() AT TIME ZONE 'UTC'))::int::text,
+  '57014 in the drift arm: logged as a FAILED pinnacle-wmc-drift-arm run with 0 rows written, the rows kept and the slot missed');
+SELECT _assert((SELECT error LIKE '57014:%statement timeout%' FROM public.pipeline_runs ORDER BY id DESC LIMIT 1),
+  '57014 in the drift arm: the cancel text is recorded');
+-- The next call in the hour is not killed: it heals the drift and logs nothing new.
+SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '1', 'the call after a killed drift arm heals the drift it missed');
+SELECT _assert_eq((SELECT set_name FROM public.wallet_moments_cache WHERE moment_id = 'd-in'), 'Reef NEW', 'the missed drift is healed');
+SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs), '1', 'a clean drift arm logs no failed run');
+
+-- Any OTHER error in the drift arm still fails the call (only query_canceled is caught).
+CREATE FUNCTION _boom() RETURNS trigger LANGUAGE plpgsql AS $bm$
+BEGIN
+  RAISE EXCEPTION 'boom' USING ERRCODE = '23514';
+END $bm$;
+UPDATE public.wallet_moments_cache SET set_name = 'Reef OLD' WHERE moment_id = 'd-in';
+CREATE TRIGGER _boom BEFORE UPDATE ON public.wallet_moments_cache
+  FOR EACH ROW WHEN (OLD.character_name IS NOT NULL) EXECUTE FUNCTION _boom();
+DO $chk$
+BEGIN
+  PERFORM public.derive_pinnacle_wmc_from_catalog();
+  RAISE EXCEPTION 'ASSERT FAILED: an error other than a cancel in the drift arm must still fail the call';
+EXCEPTION WHEN check_violation THEN
+  NULL;
+END $chk$;
+DROP TRIGGER _boom ON public.wallet_moments_cache;
+SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs), '1', 'an uncaught drift-arm error logs no drift-arm run (the caller records it)');
 
 SELECT '✓ derive_pinnacle_wmc_from_catalog: all assertions passed' AS result;
 

@@ -775,8 +775,9 @@ const PINS = [
     fn: "get_player_top_sales",
     test: "supabase/tests/get_player_top_sales.sql",
     // Re-pinned 2026-10-21: the name fallback skips another person's editions (rule 2).
-    migration:
-      "supabase/migrations/20261021134844_audit_20261021_player_top_sales_and_related_editions_skip_another_persons_editions.sql",
+    // Repointed 2026-12-04: threshold prune on the standard path (full sale rows only for
+    // editions whose best sale can reach the list); same list as reading every edition.
+    migration: "supabase/migrations/20261204145558_audit_20261204_player_top_sales_threshold_prune.sql",
   },
   {
     // Added 2026-09-26. The Pinnacle franchise checklist joined wallet holdings on
@@ -1818,7 +1819,17 @@ const PINS = [
     fn: "derive_pinnacle_wmc_from_catalog",
     test: "supabase/tests/derive_pinnacle_wmc_from_catalog.sql",
     // Repointed 2026-12-03: two arms (underived every call + rotating 1/24 drift slot).
-    migration: "supabase/migrations/20261204071537_audit_20261203_derive_pinnacle_wmc_time_bounded_chunks.sql",
+    // Repointed 2026-12-04: a statement_timeout kill in the drift arm keeps the rows the
+    // underived arm named and is recorded as a failed `pinnacle-wmc-drift-arm` run.
+    migration: "supabase/migrations/20261204145649_audit_20261204_derive_pinnacle_wmc_drift_arm_kill_keeps_underived.sql",
+  },
+  {
+    // Pinned 2026-12-04 (new): the daily wallet-price backstop runs one block per collection,
+    // so a statement_timeout kill keeps the collections already finished (the 12-04 4:33 AM PT
+    // run fixed 3,564 rows in two collections, was killed in the third and kept nothing).
+    fn: "resync_stuck_wmc_fmv",
+    test: "supabase/tests/resync_stuck_wmc_fmv.sql",
+    migration: "supabase/migrations/20261204145620_audit_20261204_stuck_wmc_fmv_resync_one_block_per_collection.sql",
   },
   {
     fn: "get_user_top_owned_moments",
