@@ -1,0 +1,11 @@
+# pinnacle-wmc-render-id: derive runtime ramped ~33x in 2 days, now timing out ~1 run in 3
+
+Filed by rpc-daytime-monitor, 2026-12-03 ~5:10 PM PT. Read-only observation; nothing changed.
+
+- **Source:** `pipeline_runs` pipeline `pinnacle-wmc-render-id` (hourly at :37 UTC). Function `derive_pinnacle_wmc_from_catalog()` (its own `statement_timeout = 90s`, `20261124055144`).
+- **Observed (per UTC day, ok-run avg `duration_ms` / failures):** 12-01: 3.4 s / 1 (Atlas 403) · 12-02: 10.2 s, max 80.5 s / 0 · 12-03: **112.7 s**, max 147 s / **7** (5× `derive: canceling statement due to statement timeout`, 2× `lock timeout`) · 12-04: first run (4:37 PM PT 12-03) timed out again. The 9 days after the 11-24 90 s raise were clean.
+- **NOT a saturation spell at filing time:** positive control `io_wait=0, active=0`. The rise holds across a whole day of ticks, not one window.
+- **Candidate change points (hypotheses, NOT causes — confirm before acting):** first failure 12-03 02:37Z sits ~50 min after `20261203014606_audit_20261202_pinnacle_owner_discovery_on_pg_cron` (more Pinnacle wmc rows → bigger full sweep?) and ~1 h after `20261203013410` (BEFORE trigger on `pinnacle_catalog`). The 11-23 ledger note says the scan is a deliberate full sweep ("scoping needs an equivalence proof").
+- **Risk:** MEDIUM-LOW. Failing runs write nothing, so new Pinnacle wmc rows wait for an ok tick (2/3 still succeed); rows don't go wrong. But runtime is still climbing, so the ok share may keep falling. The alarm pools across the change point (R124), so look at the split above, not the failure_rate row.
+- **Suggested action (night pass):** compare the Pinnacle `wallet_moments_cache` row count / NULL-`render_id` population before and after 12-03 01:46Z, plus the derive's pgss blocks/call. If owner discovery grew the population, size the MARGINAL set and make the derive walk only NULL/changed rows (prove it's equivalent first). Do NOT just raise the timeout again without the population number.
+- **Same-tick note (symptom only):** around 01:00–01:02Z three unrelated statement timeouts hit at once (`ts-sold-floor-clear`, the `get_player_top_sales` entity panel, and the franchise-hub nfl_all_day panel over 10 s; all degraded honestly). That's one cluster, not three bugs. Re-measure in a quiet window only if it repeats.

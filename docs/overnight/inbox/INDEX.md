@@ -1,4 +1,4 @@
-# Inbox index — 726 live filings
+# Inbox index — 727 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -33,6 +33,10 @@ still open should have a register row, and if it does not, that gap is the findi
 failure it documents.
 
 ---
+
+## 2026-12-04 — 1 filing
+
+- [pinnacle-wmc-render-id derive runtime 3.4 s → 113 s avg over 12-01→12-03, 7 statement/lock timeouts on 12-03 (clean for 9 days before); hypotheses: 12-03 01:46Z Pinnacle owner-discovery / catalog trigger — size the population before raising the timeout — rpc-daytime-monitor, MEDIUM-LOW](2026-12-04T0110Z-rpc-daytime-monitor-pinnacle-wmc-render-id-derive-runtime-ramp.md)
 
 ## 2026-12-03 — 2 filings
 - [✅ FIXED 12-03 4:25 PM PT (Claude Code, `20261204002537`): watchlist 1014/2028 → 2880/2880 min — the slow cadence is GitHub delivering this workflow ~1/day (max gap 1,521 min, above the filing’s suggested 1,300–1,500), queue empty 90 d; delivery is the gha watchdog’s job — ⚙ TUNING (info-class): topshot-sales-history-backfill cron_silent is a miscalibrated watchlist threshold — real cadence ~14–19h exceeds max_silent_minutes=1014 (seed "338 min" is stale), so the detector trips on healthy "nothing-to-backfill" ticks (last 4 runs all ok, ~0.15s); re-seed/raise the threshold, one config UPDATE, no code — rpc-daytime-monitor, LOW](2026-12-03T1617Z-rpc-daytime-monitor-topshot-sales-history-backfill-cadence-watchlist-miscalibrated.md)
