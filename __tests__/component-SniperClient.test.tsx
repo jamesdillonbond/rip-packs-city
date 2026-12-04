@@ -448,7 +448,7 @@ describe("SniperClient — the feed request carries the filters", () => {
 })
 
 describe("SniperClient — the relative-deals leg reports a failure as a failure", () => {
-  // This panel only exists for the ASK_ONLY collections (Golazos, UFC) and only
+  // This panel only exists for Golazos (ASK_ONLY, with an on-chain book) and only
   // when the main feed came back genuinely empty — that combination is what the
   // fixtures below set up.
   const failureCopy = /Couldn't load relative deals/i
@@ -503,6 +503,28 @@ describe("SniperClient — the relative-deals leg reports a failure as a failure
 
     expect(await screen.findByText(thinCopy)).toBeTruthy()
     expect(screen.queryByText(failureCopy)).toBeNull()
+  })
+
+  it("UFC Strike with an empty feed asks for no relative deals and draws no tier-median panel", async () => {
+    // Until 2026-12-04 UFC shared this fallback. Its Flow venue is closed and cached_listings_v2
+    // holds no UFC row, so the ranking had nothing to read and an empty Aptos feed was answered
+    // with "No relative deals right now. Benchmark data may be too thin."
+    routeCollection = "ufc"
+    warm = { data: feed({ deals: [], tsCount: 0 }), loading: false, error: null, refresh: vi.fn() }
+    const asked: string[] = []
+    fetchMock.mockImplementation(async (input: unknown) => {
+      asked.push(String(input))
+      return { ok: true, status: 200, json: async () => ({ deals: [], benchmarks: {} }) }
+    })
+    render(<SniperClient />)
+
+    // Positive control: the page settled on its ordinary empty state.
+    expect(await screen.findByText(/No deals match your filters/i)).toBeTruthy()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(asked.filter((u) => u.startsWith("/api/relative-deals") || u.startsWith("/api/tier-pricing-benchmarks"))).toEqual([])
+    expect(screen.queryByText(thinCopy)).toBeNull()
+    expect(screen.queryByText(/RELATIVE DEALS/i)).toBeNull()
+    expect(screen.queryByText(/TIER MEDIAN PRICING/i)).toBeNull()
   })
 })
 
@@ -2000,7 +2022,8 @@ describe("SniperClient — relative deals never link a dead Flowty listing", () 
 
 describe("SniperClient — relative deals with missing fields", () => {
   it("renders em-dashes rather than fabricating names or prices", async () => {
-    routeCollection = "ufc"
+    // Golazos since 2026-12-04: UFC no longer has this panel (no listing book to rank).
+    routeCollection = "laliga-golazos"
     warm = { data: feed({ deals: [], tsCount: 0 }), loading: false, error: null, refresh: vi.fn() }
     fetchMock.mockImplementation(async (input: unknown) => {
       const u = String(input)

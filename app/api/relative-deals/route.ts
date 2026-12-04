@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { getCollectionUuid } from "@/lib/collections"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
+import { hasOpenEditionBook, NO_EDITION_BOOK } from "@/lib/market/edition-book"
 
 // ── Relative-deals fallback for ASK_ONLY collections ──────────────────────────
 //
@@ -48,6 +49,14 @@ export async function GET(req: NextRequest) {
   }
 
   const deals = Array.isArray(data) ? data : []
+  // An empty ranking has two meanings: no ask sits under its tier median, or there is no book to
+  // rank (Top Shot, Pinnacle, UFC Strike, Panini and Candy on 2026-12-04). Only the first is
+  // "0 deals"; the second is refused, and a probe that fails is a failed read, not either answer.
+  if (deals.length === 0) {
+    const book = await hasOpenEditionBook(supabaseAdmin, collectionId, "api/relative-deals")
+    if (!book.ok) return apiErrorResponse(book.error, "api/relative-deals")
+    if (!book.has) return NextResponse.json(NO_EDITION_BOOK, { status: 400 })
+  }
   return NextResponse.json({
     collection: slug,
     minDiscount,

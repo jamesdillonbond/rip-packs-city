@@ -371,7 +371,7 @@ function SniperMomentsBody() {
   useEffect(() => () => { if (copyLinkTimerRef.current) clearTimeout(copyLinkTimerRef.current); }, []);
 
   // ── Relative deals fallback (ASK_ONLY collections) ────────────────────────
-  // When the sniper feed is empty on an ASK_ONLY collection (Golazos, UFC),
+  // When the sniper feed is empty on Golazos (ASK_ONLY, with an on-chain book),
   // fall back to /api/relative-deals which ranks listings against tier
   // median instead of the circular "ask vs FMV" discount.
   interface RelativeDeal {
@@ -700,12 +700,15 @@ function SniperMomentsBody() {
     prevDataRef.current = data;
   }, [data, dataKey]);
 
-  // ── ASK_ONLY fallback: when the feed comes back empty for Golazos or UFC
+  // ── ASK_ONLY fallback: when the feed comes back empty for Golazos
   // (whose FMV is just ask = circular), load tier-median-based deals + a
   // benchmark reference so the page isn't blank.
   useEffect(() => {
     if (!data) return;
-    if (!(isGolazos || isUfc) || data.deals.length !== 0) {
+    // Golazos only. UFC Strike was here too until 2026-12-04, but its Flow venue is closed and
+    // cached_listings_v2 holds no UFC row, so the tier-median ranking has nothing to read: an empty
+    // Aptos feed got "No relative deals right now. Benchmark data may be too thin."
+    if (!isGolazos || data.deals.length !== 0) {
       setRelativeDeals(null);
       setBenchmarks(null);
       return;
@@ -742,7 +745,7 @@ function SniperMomentsBody() {
       }
     })();
     return () => { cancelled = true; };
-  }, [data, isGolazos, isUfc, collectionSlug]);
+  }, [data, isGolazos, collectionSlug]);
 
   // Reset countdown whenever the feed key (filters) changes.
   useEffect(() => {
@@ -1328,7 +1331,7 @@ function SniperMomentsBody() {
         )}
 
         {/* ── Relative-deals fallback for ASK_ONLY collections ─────────────── */}
-        {(isGolazos || isUfc) && !loading && relativeDeals !== null && (
+        {isGolazos && !loading && relativeDeals !== null && (
           <div style={{ marginBottom: 24 }}>
             <div className="rpc-hud" style={{ marginBottom: 12, borderColor: `${accent}66`, color: accentText(accent), fontSize: "var(--text-sm)", fontFamily: "var(--font-mono)" }}>
               DEALS BASED ON TIER MEDIAN PRICING (LIMITED SALES DATA)
