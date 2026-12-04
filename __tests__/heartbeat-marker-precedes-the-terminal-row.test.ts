@@ -689,3 +689,65 @@ describe("admin/cron/detect-league-drift writes its marker first", () => {
     expect(rec.rows.length).toBe(0)
   })
 })
+
+// ── 2026-12-03 (ratchet 10 -> 8): the buyer backfills, both after()-only with live callers ──
+// admin/backfill-topshot-buyers (topshot-buyer-backfill, watchlist-32; 156 runs / 73 h, max
+// 34,017 / 800,000 ms) and admin/backfill-allday-buyers (vercel.json cron, allday every 3 h +
+// golazos daily; max 6,258 / 800,000). Coverage, not a measured emergency. Their terminal row is
+// a DIRECT `pipeline_runs` insert (not log_pipeline_run), so the ordering is read off the two
+// inserts: the marker must be the FIRST, the terminal row a LATER one under the real name.
+function assertInsertOrder(rec: ReturnType<typeof recorder>, pipeline: string) {
+  const runRows = rec.rows.filter((r) => typeof r.pipeline === "string")
+  const markerAt = runRows.findIndex((r) => r.pipeline === `${pipeline}-heartbeat`)
+  const terminalAt = runRows.findIndex((r) => r.pipeline === pipeline)
+  expect(markerAt, "no marker row was written").toBeGreaterThanOrEqual(0)
+  expect(terminalAt, "no terminal row was written, so this tick proves nothing").toBeGreaterThanOrEqual(0)
+  expect(markerAt, "a marker written after the work cannot survive the kill it records").toBeLessThan(terminalAt)
+  expect(markerAt).toBe(0)
+  const marker = runRows[markerAt]
+  expect(marker.finished_at).toBe(marker.started_at)
+  expect(marker.rows_found).toBeNull()
+  expect(marker.rows_written).toBeNull()
+  expect(marker.rows_skipped).toBeNull()
+  expect(marker.ok).toBe(true)
+}
+
+describe("admin/backfill-topshot-buyers writes its marker first", () => {
+  it("marker is the first pipeline_runs row, terminal row later, under the real name", async () => {
+    const rec = recorder()
+    mockAfter()
+    vi.doMock("@/lib/supabase", () => ({ supabaseAdmin: rec.db }))
+    const { POST } = await import("@/app/api/admin/backfill-topshot-buyers/route")
+    const res = await POST(authedNext("https://t/api/admin/backfill-topshot-buyers") as never)
+    expect(res.status).toBeLessThan(300)
+    await runDeferred()
+    assertInsertOrder(rec, "topshot-buyer-backfill")
+  })
+
+  it("POSITIVE CONTROL — an unauthorized call writes NO marker", async () => {
+    const rec = recorder()
+    mockAfter()
+    vi.doMock("@/lib/supabase", () => ({ supabaseAdmin: rec.db }))
+    const { POST } = await import("@/app/api/admin/backfill-topshot-buyers/route")
+    const res = await POST(new NextRequest("https://t/api/admin/backfill-topshot-buyers", { method: "POST" }) as never)
+    expect(res.status).toBe(401)
+    await runDeferred()
+    expect(rec.rows.length).toBe(0)
+  })
+})
+
+describe("admin/backfill-allday-buyers writes its marker first, per collection", () => {
+  it.each([
+    ["https://t/api/admin/backfill-allday-buyers", "allday-buyer-backfill"],
+    ["https://t/api/admin/backfill-allday-buyers?collection=golazos", "golazos-buyer-backfill"],
+  ])("%s → %s", async (url, pipeline) => {
+    const rec = recorder()
+    mockAfter()
+    vi.doMock("@/lib/supabase", () => ({ supabaseAdmin: rec.db }))
+    const { POST } = await import("@/app/api/admin/backfill-allday-buyers/route")
+    const res = await POST(authedNext(url) as never)
+    expect(res.status).toBeLessThan(300)
+    await runDeferred()
+    assertInsertOrder(rec, pipeline)
+  })
+})

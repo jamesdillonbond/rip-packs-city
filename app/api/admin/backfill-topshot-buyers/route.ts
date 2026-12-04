@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { decodeTopShotSaleTx, decodeTopShotSaleTxViaSpork } from "@/lib/chains/flow/dapper-v1-tx-decode"
 import { CURRENT_SPORK_START_ISO, cursorOrFilter, cursorRowBelow, type SaleCursorRow } from "@/lib/pipeline/buyer-backfill-window"
 import { tokenMatches } from "@/lib/auth/bearer-secret"
+import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 
 // POST /api/admin/backfill-topshot-buyers — Authorization: Bearer $INGEST_SECRET_TOKEN
 //
@@ -182,6 +183,8 @@ export async function POST(req: NextRequest) {
     }
 
     after(async () => {
+      // E5: marker BEFORE the work, so a maxDuration kill is distinguishable from a cron that never fired.
+      await writeInvocationHeartbeat({ pipeline: HIST_PIPELINE_NAME, startedAtMs: startedAt, collectionSlug: "nba-top-shot", extra: { mode: "historical" } })
       let cursorBefore: string | null = null
       let cursorBeforeId: string | null = null
       let cursorAfter: string | null = null
@@ -398,6 +401,8 @@ export async function POST(req: NextRequest) {
   }
 
   after(async () => {
+    // E5: marker BEFORE the work, so a maxDuration kill is distinguishable from a cron that never fired.
+    await writeInvocationHeartbeat({ pipeline: PIPELINE_NAME, startedAtMs: startedAt, collectionSlug: "nba-top-shot" })
     let cursorBefore: string | null = null
     let cursorBeforeId: string | null = null
     let cursorAfter: string | null = null

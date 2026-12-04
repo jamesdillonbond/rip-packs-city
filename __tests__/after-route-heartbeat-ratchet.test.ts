@@ -505,7 +505,13 @@ const MISSING = QUALIFYING.filter((r) => !r.hasHeartbeat)
 //   measured emergency; the 72 h maxima are all <= 11 % of the wall.
 //   2026-11-28 (later): cron/ufc-enrichment-drain and cron/golazos-discover-buyers converted (16 -> 14) —
 //   both on the original watchlist-32, both tiny (74 / 138 ms maxima), so coverage only.
-const BUDGET = 10
+//   2026-12-03: admin/backfill-topshot-buyers and admin/backfill-allday-buyers converted (10 -> 8) — the
+//   last two after()-only routes with a LIVE caller (topshot 156 runs / 73 h, max 34,017 / 800,000 ms;
+//   allday+golazos via vercel.json, max 6,258). Coverage only. The other 8: offer-fill-sales's after()
+//   is the legacy path (live caller is sync GHA); ingest-topshot-challenges' rows are pg_cron's Atlas
+//   lane; resolve-wallet-usernames is PAUSED (dead host); serial-fmv-multipliers, signup-reminder,
+//   support-chat, profile/verify-challenge and topshot-listings-indexer have no run in retention.
+const BUDGET = 8
 
 describe("after() routes that log a pipeline run must write an invocation heartbeat", () => {
   it(`is at or below the frozen budget of ${BUDGET}`, () => {

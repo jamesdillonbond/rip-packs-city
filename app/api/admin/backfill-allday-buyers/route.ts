@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse, after } from "next/server"
 import { tokenMatches } from "@/lib/auth/bearer-secret"
+import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { supabaseAdmin } from "@/lib/supabase"
 import { decodeV1SaleTx } from "@/lib/chains/flow/dapper-v1-tx-decode"
 import { normalizeFlowEventAddress } from "@/lib/address"
@@ -210,6 +211,8 @@ async function handle(req: NextRequest) {
     "buyer_address.is.null," + Array.from(EXCLUDED_ADDRESSES).map((a) => `buyer_address.eq.${a}`).join(",")
 
   after(async () => {
+    // E5: marker BEFORE the work, so a maxDuration kill is distinguishable from a cron that never fired.
+    await writeInvocationHeartbeat({ pipeline: cfg.pipeline, startedAtMs: startedAt, collectionSlug: cfg.slug })
     let cursorBefore: string | null = null
     let cursorBeforeId: string | null = null
     let cursorAfter: string | null = null

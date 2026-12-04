@@ -77,6 +77,18 @@ const tsRoute = await import("@/app/api/admin/backfill-topshot-buyers/route")
 const alldayRoute = await import("@/app/api/admin/backfill-allday-buyers/route")
 
 type Fixtures = Parameters<typeof makeInstrumentedSupabaseFixture>[0]
+// 2026-12-03: both routes now write a `<pipeline>-heartbeat` marker FIRST (E5), so "the first
+// pipeline_runs insert" is the marker, not the run. Select the TERMINAL row by name, never by position.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function terminalRun(spy: any): Record<string, any> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = (spy.writes.pipeline_runs ?? []).filter((w: any) => w.method === "insert").flatMap((w: any) => w.rows)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const terminal = rows.filter((r: any) => !String(r.pipeline).endsWith("-heartbeat"))
+  expect(terminal.length, "exactly one terminal pipeline_runs row").toBe(1)
+  return terminal[0]
+}
+
 function install(fixtures: Fixtures) {
   const spy = makeInstrumentedSupabaseFixture(fixtures)
   state.sb = spy.fixture
@@ -187,7 +199,7 @@ describe("POST /api/admin/backfill-topshot-buyers (forward lane)", () => {
 
     // The finally-block observability row: found 2, wrote 1, skipped 1, and the
     // cursor WRAPPED to null (2 < BATCH → bottom reached → fresh top-down pass).
-    const runRow = (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0]
+    const runRow = terminalRun(spy)
     expect(runRow).toMatchObject({
       pipeline: "topshot-buyer-backfill",
       collection_slug: "nba-top-shot",
@@ -259,7 +271,7 @@ describe("POST /api/admin/backfill-topshot-buyers (forward lane)", () => {
     await vi.runAllTimersAsync()
     await deferred
 
-    const runRow = (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0]
+    const runRow = terminalRun(spy)
     expect(runRow).toMatchObject({ rows_found: 100, rows_written: 0, rows_skipped: 100, ok: true })
     expect(runRow.extra).toMatchObject({ cursor_sold_at: oldest, cursor_id: "s99", wrapped: false })
     // the below-floor band is counted only on a WRAPPING run: null here, never a 0
@@ -294,7 +306,7 @@ describe("POST /api/admin/backfill-topshot-buyers (forward lane)", () => {
     const deferred = runDeferred()
     await vi.runAllTimersAsync()
     await deferred
-    const runRow = (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0]
+    const runRow = terminalRun(spy)
     expect(runRow.rows_found).toBe(100)
     expect(runRow.extra).toMatchObject({
       cursor_before: "2026-10-23T07:00:00.000Z",
@@ -324,7 +336,7 @@ describe("POST /api/admin/backfill-topshot-buyers (forward lane)", () => {
       await runDeferred()
       const call = spy.rpcCalls.find((c) => c.name === "topshot_buyer_backfill_window_counts")
       return {
-        extra: (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0].extra as Record<string, unknown>,
+        extra: terminalRun(spy).extra as Record<string, unknown>,
         args: call?.args,
       }
     }
@@ -352,7 +364,7 @@ describe("POST /api/admin/backfill-topshot-buyers (forward lane)", () => {
     )
     await runDeferred()
 
-    const runRow = (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0]
+    const runRow = terminalRun(spy)
     expect(runRow).toMatchObject({ ok: false, error: "select boom", rows_found: 0, rows_written: 0 })
   })
 
@@ -365,7 +377,7 @@ describe("POST /api/admin/backfill-topshot-buyers (forward lane)", () => {
     })
     await tsRoute.POST(adminReq("https://t/api/admin/backfill-topshot-buyers", { authorization: "Bearer ingest-secret" }))
     await runDeferred()
-    const runRow = (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0]
+    const runRow = terminalRun(spy)
     expect(runRow.ok).toBe(false)
     expect(runRow.extra).toMatchObject({ cursor_sold_at: "2026-07-01T00:00:00Z", cursor_id: "sX", wrapped: false })
   })
@@ -377,7 +389,7 @@ describe("POST /api/admin/backfill-topshot-buyers (forward lane)", () => {
     })
     await tsRoute.POST(adminReq("https://t/api/admin/backfill-topshot-buyers", { authorization: "Bearer ingest-secret" }))
     await runDeferred()
-    const runRow = (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0]
+    const runRow = terminalRun(spy)
     expect(runRow.ok).toBe(false)
     expect(String(runRow.error)).toMatch(/cursor read failed/)
     expect(runRow.extra).toMatchObject({ wrapped: false })
@@ -420,7 +432,7 @@ describe("POST /api/admin/backfill-topshot-buyers (forward lane)", () => {
     expect(updates).toHaveLength(1)
     expect(updates[0].rows[0]).toEqual({ payer_address: "0xpay1", proposer_address: "0xprop1" })
 
-    const runRow = (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0]
+    const runRow = terminalRun(spy)
     // The buyer lane's own counts are untouched by the phase.
     expect(runRow).toMatchObject({ ok: true, error: null, rows_found: 0, rows_written: 0 })
     expect(runRow.extra).toMatchObject({
@@ -447,7 +459,7 @@ describe("POST /api/admin/backfill-topshot-buyers (forward lane)", () => {
     )
     await runDeferred()
 
-    const runRow = (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0]
+    const runRow = terminalRun(spy)
     expect(runRow).toMatchObject({ ok: false, error: "exec fill: exec boom" })
     expect(runRow.extra).toMatchObject({ exec_fill_found: 0, exec_fill_written: 0, exec_fill_error: "exec boom" })
   })
@@ -467,7 +479,7 @@ describe("POST /api/admin/backfill-topshot-buyers (forward lane)", () => {
     )
     await runDeferred()
 
-    const runRow = (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0]
+    const runRow = terminalRun(spy)
     const extra = runRow.extra as Record<string, unknown>
     expect(extra.exec_fill_backlog).toBe(-1)
     expect(extra.exec_fill_backlog).not.toBe(0)
@@ -517,7 +529,7 @@ describe("POST /api/admin/backfill-topshot-buyers?mode=historical (spork lane)",
       { tx: "txh", nftId: "999", url: "https://spork-proxy.test/", secret: "spork-secret" },
     ])
     expect(state.tsDecodeCalls).toHaveLength(0) // forward decoder untouched
-    const runRow = (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0]
+    const runRow = terminalRun(spy)
     expect(runRow).toMatchObject({ pipeline: "topshot-buyer-backfill-historical", rows_written: 1, ok: true })
     expect(runRow.extra).toMatchObject({ lane: "historical", buyers_resolved: 1, wrapped: true })
   })
@@ -618,7 +630,7 @@ describe("/api/admin/backfill-allday-buyers", () => {
       }),
     ])
 
-    const runRow = (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0]
+    const runRow = terminalRun(spy)
     expect(runRow).toMatchObject({
       pipeline: "allday-buyer-backfill",
       collection_slug: "nfl-all-day",
@@ -709,7 +721,7 @@ describe("/api/admin/backfill-allday-buyers", () => {
     expect(audit).toHaveLength(1)
     expect(audit[0].rows.map((r) => r.sale_id)).toEqual(["r1"])
 
-    const runRow = (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0]
+    const runRow = terminalRun(spy)
     expect(runRow).toMatchObject({ rows_found: 3, rows_written: 1, rows_skipped: 2, ok: true })
     expect(runRow.extra).toMatchObject({ custodial_deposit: 1, custodial_recorded: 1, decode_failed: 1, buyers_resolved: 1 })
   })
@@ -737,7 +749,7 @@ describe("/api/admin/backfill-allday-buyers", () => {
     await runDeferred()
 
     expect((spy.writes.sales ?? []).filter((w) => w.method === "update")).toHaveLength(0)
-    const runRow = (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0]
+    const runRow = terminalRun(spy)
     expect(runRow.extra).toMatchObject({ custodial_deposit: 1, custodial_recorded: 0, decode_failed: 0 })
     expect(runRow.ok).toBe(true)
   })
@@ -762,7 +774,7 @@ describe("/api/admin/backfill-allday-buyers", () => {
     await alldayRoute.POST(alldayReq("https://t/api/admin/backfill-allday-buyers", "Bearer ingest-secret"))
     await runDeferred()
 
-    const runRow = (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0]
+    const runRow = terminalRun(spy)
     expect(runRow.ok).toBe(false)
     expect(runRow.error).toMatch(/update\(s\) failed/)
     expect(runRow.extra).toMatchObject({ custodial_deposit: 1, custodial_recorded: 0, update_failed: 1 })
@@ -798,7 +810,7 @@ describe("/api/admin/backfill-allday-buyers", () => {
       buyer_address: "0xg0000000000001aa",
       seller_address: "0xg0000000000002bb",
     })
-    const runRow = (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0]
+    const runRow = terminalRun(spy)
     expect(runRow).toMatchObject({ pipeline: "golazos-buyer-backfill", collection_slug: "laliga-golazos" })
     expect(runRow.extra).toMatchObject({ sellers_filled: 1, buyers_resolved: 1 })
   })
@@ -833,7 +845,7 @@ describe("/api/admin/backfill-allday-buyers", () => {
     const deferred = runDeferred()
     await vi.runAllTimersAsync()
     await deferred
-    const runRow = (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0]
+    const runRow = terminalRun(spy)
     expect(runRow.rows_found).toBe(480)
     expect(runRow.extra).toMatchObject({ cursor_sold_at: rows[479].sold_at, cursor_id: "a0001", wrapped: false })
   })
@@ -849,7 +861,7 @@ describe("/api/admin/backfill-allday-buyers", () => {
     state.decodeResults["txw1"] = { ...EMPTY_V1_DECODE, buyer: "0xw000000000000001", seller: null }
     await alldayRoute.POST(alldayReq("https://t/api/admin/backfill-allday-buyers", "Bearer ingest-secret"))
     await runDeferred()
-    const runRow = (spy.writes.pipeline_runs ?? []).find((w) => w.method === "insert")!.rows[0]
+    const runRow = terminalRun(spy)
     expect(runRow.extra).toMatchObject({ cursor_before: "2026-07-10T00:00:00Z", cursor_sold_at: null, cursor_id: null, wrapped: true })
   })
 })
