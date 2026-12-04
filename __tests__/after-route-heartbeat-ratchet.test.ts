@@ -505,7 +505,7 @@ const MISSING = QUALIFYING.filter((r) => !r.hasHeartbeat)
 //   measured emergency; the 72 h maxima are all <= 11 % of the wall.
 //   2026-11-28 (later): cron/ufc-enrichment-drain and cron/golazos-discover-buyers converted (16 -> 14) —
 //   both on the original watchlist-32, both tiny (74 / 138 ms maxima), so coverage only.
-const BUDGET = 14
+const BUDGET = 10
 
 describe("after() routes that log a pipeline run must write an invocation heartbeat", () => {
   it(`is at or below the frozen budget of ${BUDGET}`, () => {

@@ -18,6 +18,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { CANDY_MLB_SLUG, candyDiscoveryReady } from "@/lib/chains/solana/normalize"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { refreshCandyWallet } from "@/lib/candy/refresh-wallet"
+import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 300
@@ -97,6 +98,12 @@ export async function POST(req: NextRequest) {
   }
 
   after(async () => {
+    await writeInvocationHeartbeat({
+      pipeline: PIPELINE_NAME,
+      startedAtMs: startedMs,
+      collectionSlug: CANDY_MLB_SLUG,
+      extra: { wallet, force },
+    })
     try {
       const r = await refreshCandyWallet(supabaseAdmin, wallet, { retire: true, deadlineAt: startedMs + WALK_BUDGET_MS })
       // ok is DERIVED from the walk: every page read, every listed card read, every write

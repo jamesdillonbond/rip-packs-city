@@ -17,6 +17,7 @@ import {
 } from "@/lib/chains/flow/wallet-backfill-helpers"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { fireUfcEnrichmentDrain } from "@/lib/chains/flow/ufc-drain-handoff"
+import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 
 export const dynamic = "force-dynamic"
 // maxDuration must cover the WHOLE after() chain: runIdOnlyBackfill (the
@@ -85,6 +86,12 @@ export async function POST(req: NextRequest) {
   const startedAtIso = new Date(startedMs).toISOString()
 
   after(async () => {
+    await writeInvocationHeartbeat({
+      pipeline: CONFIG.pipelineName,
+      startedAtMs: startedMs,
+      collectionSlug: CONFIG.slug,
+      extra: { wallet, skip_cached: skipCached },
+    })
     const { rowsFound, scanned } = await runIdOnlyBackfill({
       config: CONFIG,
       startedAtIso,

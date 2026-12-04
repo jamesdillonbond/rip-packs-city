@@ -22,6 +22,7 @@ import {
   resolveWalletInput,
   PINNACLE_COLLECTION_UUID,
 } from "@/lib/chains/flow/wallet-backfill-helpers"
+import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 
 export const dynamic = "force-dynamic"
 // 600s ceiling supports the paginated mega-wallet recovery path
@@ -133,6 +134,12 @@ export async function POST(req: NextRequest) {
   }
 
   after(async () => {
+    await writeInvocationHeartbeat({
+      pipeline: CONFIG.pipelineName,
+      startedAtMs: startedMs,
+      collectionSlug: CONFIG.slug,
+      extra: { wallet, skip_cached: skipCached },
+    })
     const { rowsFound, scanned } = await runPinnacleDetailsBackfill({
       config: CONFIG,
       startedAtIso,

@@ -16,6 +16,7 @@ import {
 } from "@/lib/chains/flow/wallet-backfill-helpers"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { ALLDAY_WALLET_DISPATCH_BUCKET, releaseAnonRate } from "@/lib/abuse/anon-rate"
+import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 
 export const dynamic = "force-dynamic"
 // 600s ceiling supports the paginated mega-wallet recovery path
@@ -155,6 +156,12 @@ export async function POST(req: NextRequest) {
   }
 
   after(async () => {
+    await writeInvocationHeartbeat({
+      pipeline: CONFIG.pipelineName,
+      startedAtMs: startedMs,
+      collectionSlug: CONFIG.slug,
+      extra: { wallet, skip_cached: skipCached },
+    })
     const { rowsFound, scanned, custodyUnread } = await runAllDayDetailsBackfill({
       config: CONFIG,
       startedAtIso,
