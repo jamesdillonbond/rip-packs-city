@@ -109,6 +109,26 @@ describe("CollectionRecentSales", () => {
     await waitFor(() => expect(container.innerHTML).toBe(""))
   })
 
+  // 2026-12-04: Math.round(-0.4) is −0, and `-0 >= 0` is true — a sale just UNDER the price was
+  // painted as a green "+0%". Zero carries no sign and no gain/loss colour, whichever side it rounded from.
+  it("a sale that rounds to 0% of FMV shows a plain 0%, not a green +0%, from either side", async () => {
+    mockFetchOnce([
+      { ...SALE, playerName: "Just Under", price: 49.8, fmv: 50 },
+      { ...SALE, playerName: "Just Over", price: 50.2, fmv: 50 },
+      { ...SALE, playerName: "Exactly", price: 50, fmv: 50 },
+      { ...SALE, playerName: "Real Loss", price: 45, fmv: 50 },
+    ])
+    render(<CollectionRecentSales collectionSlug="nba-top-shot" collectionLabel="NBA Top Shot" searchNonce={1} visible={true} />)
+    await waitFor(() => expect(screen.getByText("Just Under")).toBeTruthy())
+    const cellFor = (name: string) => screen.getByText(name).closest("tr")!.querySelectorAll("td")[3].querySelector("span")!
+    for (const name of ["Just Under", "Just Over", "Exactly"]) {
+      expect(cellFor(name).textContent, name).toBe("0%")
+      expect(cellFor(name).className, name).not.toMatch(/emerald|red/)
+    }
+    expect(cellFor("Real Loss").textContent).toBe("-10%")
+    expect(cellFor("Real Loss").className).toMatch(/red/)
+  })
+
   it("formats a missing fmv as an em dash rather than a percentage", async () => {
     mockFetchOnce([{ ...SALE, fmv: null }])
     render(<CollectionRecentSales collectionSlug="nba-top-shot" collectionLabel="NBA Top Shot" searchNonce={1} visible={true} />)

@@ -104,7 +104,9 @@ export default function CollectionRecentSales({
                     <td className="py-1.5 text-right font-semibold text-emerald-400">{s.price ? "$" + Number(s.price).toFixed(2) : "—"}</td>
                     <td className="py-1.5 text-right">
                       {pct !== null ? (
-                        <span className={"font-semibold " + (pct >= 0 ? "text-emerald-400" : "text-red-400")}>{pct >= 0 ? "+" : ""}{pct}%</span>
+                        // A sale within half a percent of FMV rounds to 0 — or to −0, which `>= 0` painted
+                        // as a green "+0%" on a sale BELOW the price (2026-12-04). Zero has no sign and no colour.
+                        <span className={"font-semibold " + (pct === 0 ? "text-[color:var(--rpc-text-muted)]" : pct > 0 ? "text-emerald-400" : "text-red-400")}>{pct > 0 ? "+" : ""}{pct === 0 ? 0 : pct}%</span>
                       ) : <span className="text-[color:var(--rpc-text-muted)]">—</span>}
                     </td>
                     <td className="py-1.5 text-right text-[color:var(--rpc-text-muted)]">{ageStr}</td>

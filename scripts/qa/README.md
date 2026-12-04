@@ -278,3 +278,66 @@ Three things the 11-16 save-confirm fix taught about layout fixes:
 ## Light-theme contrast — `light-contrast-sweep.mjs` (2026-11-17)
 
 The mobile sweep measures layout; nothing measured what the LIGHT theme paints. `light-contrast-sweep.mjs` sets `rpc_theme=light` before boot, then flags visible text below 1.6:1 against its first opaque background, plus near-black panels covering ≥ 15 % of the viewport. Run `MSYS_NO_PATHCONV=1 node scripts/qa/light-contrast-sweep.mjs /insights /nba-top-shot/analytics …` (Git Bash rewrites a leading `/` without the prefix). It exits 1 when anything is flagged. First run (11-17, 177 pages) found two labels: the squeeze board's pale-amber "ask ≫ FMV" flag and recharts legend text in the tier gold. ⚠ recharts colours a bare `<Legend />`'s label with the series hue, so pass `formatter` with a theme-aware text colour. Re-run the positive control in the script header after changing the measurement.
+
+## API answers across collections — `api-collection-probe.mjs` (2026-12-04)
+
+`mobile-sweep.mjs` reads pages. This reads the API under them, and asks one question no single-route
+test can: **does a collection-scoped route answer the collection it was asked about?** It walks
+`app/api` for every GET route that reads a `collection` query param, sends each one every collection in
+BOTH spellings (registry id `nba-top-shot` and DB slug `nba_top_shot`), no param, and a value that names
+nothing, then compares the answers across collections.
+
+```bash
+node scripts/qa/api-collection-probe.mjs --out /tmp/qa/probe.jsonl          # ~800 requests, ~25 min
+node scripts/qa/api-collection-probe.mjs --only /api/insider-signals,/api/market-analytics
+```
+
+It found three false answers the night it was written, all well-formed 200s that nothing else flagged:
+`/api/market-analytics?collection=panini-blockchain` answered `totalSales: 0` (Panini's sales are in
+another table); `/api/insider-signals` answered any string at all with `{ ok: true, alerts: [] }`; and
+`/api/relative-deals` answered `count: 0, deals: []` for five collections that have no listing book for
+it to rank (the sniper's fallback panel reads that as "Benchmark data may be too thin").
+
+### Reading it
+
+- **FAIL `substitution`** — two different collections got the same non-empty rows. Exit 1.
+- **FAIL `unknown-answered`** — a value naming no collection got rows. Exit 1.
+- **FAIL `server-error`** — a 5xx, or no HTTP answer at all, that survived one re-ask. Exit 1. From the cloud sandbox, re-probe
+  before believing it (the egress proxy can produce a 502 of its own — see above).
+- **REVIEW `zero`** — a named collection got a 200 with no rows while another got some. This is where
+  all three findings above were. An empty answer can be TRUE, so it is listed, not failed: for each line ask
+  whether the route has that collection's data at all. If it does not, the honest answer is a refusal.
+- **REVIEW `unknown-empty`** — a value naming no collection got a 200 with no rows.
+- **NOT COMPARED / NOT SENT** — printed with the reason, by name. That list is what a clean run is
+  silent about. Wallet- and entity-scoped routes need more than a collection and are not compared.
+- **Exit 2** — it did not see enough to conclude anything: fewer than `--min-answering` routes
+  answered, a route was still rate-limited after a minute's wait, or Vercel answered with its
+  "Security Checkpoint" page. None of these is a pass.
+
+### Three traps, each hit on the first night
+
+- ⚠ **Send both spellings.** The hand-run version sent mostly registry ids; routes that accept only DB
+  slugs refused nearly all of them, so it compared two accepted values and called those routes clean.
+- ⚠ **`/api/public/**` allows 60 requests a minute per IP.** At 350 ms spacing every public board
+  answered 429 and was filed as "needs more params" — the probe had measured the rate limiter. Default
+  spacing is 1100 ms; a 429 is its own verdict.
+- ⚠ **Run it alone.** With a Playwright sweep going from the same machine, Vercel's bot mitigation
+  began answering plain HTTP clients with an HTML checkpoint page. The probe stops on that page.
+
+The verdict logic is pure and pinned with planted cases: `scripts/lib/collection-probe.mjs`,
+`__tests__/qa-api-collection-probe-verdicts.test.ts`.
+
+### REVIEW lines that were true on 2026-12-04 (a dated sample — re-ask, do not copy)
+
+Each was checked against the data, not assumed: `/api/analytics/buyback` `nfl_all_day` (no buyback in
+the window) · `/api/analytics/top-buyers` and `/api/public/insights/top-sales` for Golazos and UFC
+Strike (no sale in the window; UFC's Flow venue is closed) · `/api/market-analytics` `ufc` ·
+`/api/collection-stats` Golazos, `mfl`, `ballerz` · `/api/collection-series` for the five collections
+with no series · `/api/public/insights/deals` Pinnacle and Candy (the board held none) ·
+`/api/insider-signals` All Day and UFC Strike (detectors ran, nothing active) · `/api/packs/grails` for
+collections with no drop pool (the page hides the view for those) · `/api/marketplace-status` and
+`/api/search` on the unknown value (`status: "unknown"`; search needs a `q`).
+
+The same run's two FAILs were both "no answer" on `/api/public/insights/market-cap`, at 2:35–2:38 AM
+PT, inside a five-minute window when the database gateway was refusing most requests. Before believing
+a FAIL, check what else was failing in that minute.
