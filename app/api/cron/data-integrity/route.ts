@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { sendOpsAlert } from "@/lib/ops-alert";
 import { rpcWithRetry, withQueryDeadline } from "@/lib/analytics/rpc-with-retry";
+import { describeStoredMediaOffenders, judgeStoredMediaHosts } from "@/lib/media/stored-host-census";
 
 // EVERY DB leg is bounded, and the budgets are chosen so their SUM fits inside
 // maxDuration=30: 6 + 8 + 3 + 3 + 3 = 23s worst case, leaving headroom for cold
@@ -72,6 +73,12 @@ export const maxDuration = 30;
 //      stopped (check_wallet_pack_sync_floor_drift()). Added 2026-09-20: the
 //      guard it watches disarms SILENTLY, and its own SQL pin cannot see the
 //      writer because that test sets the column by hand.
+//   5. stored media hosts (2026-12-04) — every absolute image / video URL host in
+//      the catalogue columns must be one the page CSP lets a browser load
+//      (get_stored_media_hosts() against lib/media/stored-host-census.ts). Four
+//      Candy editions were blank for months on a host outside img-src and only
+//      a browser sweep saw it. A census that returns NO rows is flagged: it
+//      inspected nothing, which is not the same as finding nothing.
 // Orphan counts are reported as informational stats only (no flag). Real
 // orphan-regression detection would need stored baselines — a separate feature.
 export async function GET(request: NextRequest) {
@@ -99,6 +106,7 @@ export async function GET(request: NextRequest) {
     const [
       { data: secViolations, error: secErr },
       { data: floorDrift, error: floorErr },
+      { data: mediaHosts, error: mediaErr },
     ] = await Promise.all([
       rpcWithRetry<any[]>(
         supabaseAdmin,
@@ -109,6 +117,14 @@ export async function GET(request: NextRequest) {
       rpcWithRetry<any>(
         supabaseAdmin,
         "check_wallet_pack_sync_floor_drift",
+        {},
+        { timeoutMs: SECURITY_RPC_TIMEOUT_MS }
+      ),
+      // 5. In the same Promise.all, so the route's worst case stays max(6, 6, 6),
+      //    not a fourth serial leg (see the budget note above).
+      rpcWithRetry<any[]>(
+        supabaseAdmin,
+        "get_stored_media_hosts",
         {},
         { timeoutMs: SECURITY_RPC_TIMEOUT_MS }
       ),
@@ -145,6 +161,36 @@ export async function GET(request: NextRequest) {
           `pack_wallet_sync_stamp_clean_floor_trg is not stamping, so wallet inventories ` +
           `can show packs the wallet no longer holds`
       );
+    }
+
+    // 5. Stored media hosts (2026-12-04). Null on a failed or unreadable read,
+    //    never a measured zero; an EMPTY census is flagged, because every one of
+    //    its source columns holds rows and "0 inspected" means the read is broken.
+    stats.stored_media_values_inspected = null;
+    stats.stored_media_sources_inspected = null;
+    stats.stored_media_hosts_outside_policy = null;
+    if (!mediaErr && Array.isArray(mediaHosts)) {
+      try {
+        const verdict = judgeStoredMediaHosts(mediaHosts);
+        stats.stored_media_values_inspected = verdict.values;
+        stats.stored_media_sources_inspected = verdict.sources;
+        if (verdict.values === 0) {
+          issues.push(
+            "Stored media host census inspected nothing — get_stored_media_hosts() returned no rows, " +
+              "so whether stored image hosts are loadable is unknown"
+          );
+        } else {
+          stats.stored_media_hosts_outside_policy = verdict.offenders.length;
+          if (verdict.offenders.length > 0) {
+            issues.push(
+              `${verdict.offenders.length} stored media host(s) the page CSP will not load, so their images render blank — ` +
+                describeStoredMediaOffenders(verdict.offenders)
+            );
+          }
+        }
+      } catch (e: any) {
+        console.error("[data-integrity] stored media census unreadable:", e?.message);
+      }
     }
 
     // 2. FMV activity gap (2026-11-14). The flag USED to be "overall coverage
@@ -311,6 +357,7 @@ export async function GET(request: NextRequest) {
           `Security violations: ${stats.security_invariant_violations}, ` +
           `FMV coverage: ${stats.fmv_coverage_pct ?? "?"}% (activity gap ${stats.fmv_activity_gap ?? "?"}), ` +
           `Badge age: ${stats.badge_data_age_hours ?? "?"}h, ` +
+          `Stored media hosts outside the CSP: ${stats.stored_media_hosts_outside_policy ?? "?"} (of ${stats.stored_media_values_inspected ?? "?"} URLs), ` +
           `(orphans informational: ${stats.editions_no_set ?? "?"} no-set / ${stats.editions_no_player_real ?? "?"} no-player)`
       );
     }

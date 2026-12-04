@@ -15,10 +15,14 @@
 //   · Every SECONDARY panel (product details, price history, coverage) carries its
 //     own `*_error` flag, so "no history" and "the history read failed" are
 //     different payloads (three states: failed · empty · rows).
-//   · THE PRICE IS PANINI'S OWN MARKET STAT, stamped by the residential runner
-//     (~4-hourly). It is not re-read per request, so each product carries its
-//     `updatedAt` and a `stale` flag past PANINI_PACK_STALE_HOURS — a price from
-//     three days ago must not read as "the price".
+//   · THE PRICE IS PANINI'S OWN MARKET STAT, stamped by the residential runner.
+//     It is not re-read per request, so each product carries its `updatedAt` and a
+//     `stale` flag once it is older than a full pass of the runner's page list plus
+//     two missed runs (paniniPackStaleAfterHours, sent as `stale_after_hours`). A
+//     price the runner should have re-read by now must not read as "the price".
+//   · A DARK RUNNER is a second, separate signal: `refresh_behind` is true when the
+//     NEWEST stamp on the whole board is older than three pack runs. One pack waiting
+//     its turn and the runner not running are different facts (2026-12-04).
 //   · `pack_cost_usd` in the view is COALESCE(floor, average sale). When the floor
 //     is missing the tile says the cost is an AVERAGE SALE (`costBasis`), not a
 //     floor someone could buy at.
@@ -41,18 +45,15 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { readPaniniCoverage } from "@/lib/panini/coverage"
-import { packLabel, parsePackDetails } from "@/lib/panini/pack-market"
+import {
+  packLabel,
+  parsePackDetails,
+  paniniPackStaleAfterHours,
+  PANINI_PACK_REFRESH_BEHIND_HOURS,
+} from "@/lib/panini/pack-market"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
-
-/**
- * Past this age a product's market stats are flagged stale.
- * ⚠ DERIVED FROM THE WRITER: the residential runner (scripts/ingest-panini-runner.mjs,
- * Windows Task Scheduler every 4 h) posts pack market data up-front on each run;
- * 24 h is six missed runs — the box is dark, not merely late.
- */
-export const PANINI_PACK_STALE_HOURS = 24
 
 /** How far back the price trail reaches. */
 export const PANINI_PACK_HISTORY_DAYS = 30
@@ -78,7 +79,7 @@ export async function GET() {
   const now = Date.now()
   try {
     const db = supabaseAdmin as any
-    const [evRes, stateRes, histRes, coverage] = await Promise.all([
+    const [evRes, stateRes, histRes, coverage, pagesRes] = await Promise.all([
       boundedRead(db.from("panini_pack_ev_board").select(EV_COLS).order("pack_type", { ascending: true }), "panini-pack-market/ev"),
       boundedRead(db.from("panini_pack_state").select("id,pack_type,raw,price_usd,page_url"), "panini-pack-market/state"),
       boundedRead(
@@ -92,6 +93,9 @@ export async function GET() {
         "panini-pack-market/history",
       ),
       readPaniniCoverage(db, "api/panini-pack-market"),
+      // The runner's page list: its length sets how long one full pass takes, and so how old a
+      // pack may be before it is overdue. A count only.
+      boundedRead(db.from("panini_pack_pages").select("url", { count: "exact", head: true }).eq("enabled", true), "panini-pack-market/pages"),
     ])
 
     // The primary read: a failure is a 503, never an empty board.
@@ -118,10 +122,21 @@ export async function GET() {
       }
     }
 
+    // The page list can be longer than the board (a page that has never captured has no board
+    // row), so the list's own count is the right input. If that read failed, the board's row
+    // count stands in: it can only be SMALLER, which makes the threshold shorter and flags more
+    // packs, never fewer.
+    const boardRows = ((evRes.data ?? []) as unknown[]).length
+    const pageCount = !pagesRes.error && typeof pagesRes.count === "number" && pagesRes.count > 0 ? pagesRes.count : null
+    if (pagesRes.error) console.error("[panini-pack-market] page count read failed:", pagesRes.error)
+    const staleAfterHours = paniniPackStaleAfterHours(Math.max(pageCount ?? 0, boardRows))
+    let newestMs: number | null = null
+
     const products = ((evRes.data ?? []) as Record<string, unknown>[]).map((p) => {
       const updatedAt = str(p.updated_at)
       const t = updatedAt ? Date.parse(updatedAt) : NaN
       const ageHours = Number.isNaN(t) ? null : Math.max(0, (now - t) / 3_600_000)
+      if (!Number.isNaN(t) && (newestMs === null || t > newestMs)) newestMs = t
       const floor = num(p.floor_usd)
       const d = details.get(String(p.id)) ?? null
       const packType = String(p.pack_type ?? "")
@@ -176,7 +191,7 @@ export async function GET() {
         },
         modelNote: str(p.model_note),
         updatedAt,
-        stale: ageHours === null || ageHours > PANINI_PACK_STALE_HOURS,
+        stale: ageHours === null || ageHours > staleAfterHours,
       }
     })
     // Modeled (WC) first, then by product and pack type — a stable order as products arrive.
@@ -206,7 +221,13 @@ export async function GET() {
         history,
         history_error: histRes.error ? true : false,
         history_days: PANINI_PACK_HISTORY_DAYS,
-        stale_after_hours: PANINI_PACK_STALE_HOURS,
+        stale_after_hours: staleAfterHours,
+        // The runner itself is behind: nothing on the board has been re-read in three pack runs.
+        // False for an empty board (there is nothing to be behind on). A board whose packs carry
+        // no stamp at all is behind: no read can be shown to have happened.
+        refresh_behind: products.length > 0 && (newestMs === null || (now - newestMs) / 3_600_000 > PANINI_PACK_REFRESH_BEHIND_HOURS),
+        refresh_behind_after_hours: PANINI_PACK_REFRESH_BEHIND_HOURS,
+        newest_updated_at: newestMs === null ? null : new Date(newestMs).toISOString(),
         coverage: coverage.ok ? coverage.coverage : null,
         coverage_error: !coverage.ok,
         generatedAt: new Date(now).toISOString(),

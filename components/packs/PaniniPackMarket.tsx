@@ -76,6 +76,10 @@ export interface PaniniPackMarketResponse {
   history_error: boolean
   history_days: number
   stale_after_hours: number
+  /** The runner is behind: the newest stamp on the whole board is older than `refresh_behind_after_hours`. Optional: a cached pre-12-04 payload has none. */
+  refresh_behind?: boolean
+  refresh_behind_after_hours?: number
+  newest_updated_at?: string | null
   coverage: PaniniCoverage | null
   coverage_error: boolean
 }
@@ -390,6 +394,16 @@ export default function PaniniPackMarket() {
       <div style={{ marginTop: 12 }}>
         <PaniniCoverageNote coverage={data.coverage} failed={data.coverage_error} />
       </div>
+
+      {data.refresh_behind === true ? (
+        <div role="status" data-testid="panini-packs-refresh-behind" style={{ marginTop: 12, padding: "8px 12px", background: "var(--rpc-red-bg)", border: "1px solid var(--rpc-red-border)", borderRadius: 6 }}>
+          <Note>
+            {data.newest_updated_at
+              ? `RPC last read any Panini pack's market stats ${ptStamp(data.newest_updated_at)}${data.refresh_behind_after_hours ? `, more than ${data.refresh_behind_after_hours} h ago` : ""}. Every price below is at least that old.`
+              : "RPC has no refresh time for any Panini pack, so the prices below may not be current."}
+          </Note>
+        </div>
+      ) : null}
 
       {data.products.length === 0 ? (
         <div style={{ marginTop: 16 }}>

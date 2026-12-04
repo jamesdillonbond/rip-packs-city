@@ -28,6 +28,10 @@ const SUPPRESSED: Record<string, string> = {
   compute_ultimate_non_special_fmv: "Top Shot Ultimate-tier FMV only; no caller in app, lib, scripts or edge functions",
   resolve_wallet_verification_challenges:
     "listing-challenge verification: its v1 leg is Top Shot's own feed; All Day / Golazos match through its v2 leg (pinned below)",
+  // 2026-12-04 (20261204160108): counts the image HOSTS stored in v1's thumbnail_url, beside 18 other
+  // image columns, for the daily check against the image policy. It answers no listing question
+  // (no ask, no floor, no count of listings) for any collection.
+  get_stored_media_hosts: "image-host census over stored URL columns; reads thumbnail_url hosts only, no listing answer",
 }
 
 // The readers moved on 10-18 (and get_collection_stats on 12-04): each must read v2 and must not read v1.

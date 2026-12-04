@@ -143,7 +143,14 @@ export async function readPaniniPackMarketForConcierge(base: string, limit: numb
         "positive_on_mean_only means most packs return less than they cost. " +
         "mean_ev_is_floor=true means the mean EV is a LOWER BOUND (rare cards missing from our catalogue) — say \"at least $X\"; " +
         "floor_below_cost means that bound is under cost, which does NOT show the mean is below cost — say it can't be told from the mean. ev_modeled=false means NOT MODELLED — never $0. " +
-        "A stats_stale price is older than 24 h — say so when you quote it.",
+        (typeof json.stale_after_hours === "number"
+          ? `A stats_stale price is older than ${json.stale_after_hours} h, longer than RPC takes to re-read every pack — say so when you quote it.`
+          : "A stats_stale price is overdue for a re-read — say so when you quote it.") +
+        (json.refresh_behind === true
+          ? " stats_refresh_behind is true: RPC has not re-read ANY Panini pack since newest_stats_at — say every pack price here is at least that old."
+          : ""),
+      stats_refresh_behind: json.refresh_behind === true,
+      newest_stats_at: typeof json.newest_updated_at === "string" ? json.newest_updated_at : null,
       coverage: json.coverage ?? null,
       coverage_error: json.coverage_error === true,
     })

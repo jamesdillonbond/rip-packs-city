@@ -348,7 +348,7 @@ export const COLLECTIONS: Collection[] = [
     // market → panini_pack_ev_board / panini_pack_state / _history), the Candy
     // pattern: the Flow pack board reads pack_distributions, where Panini has zero
     // rows. Two products (Hobby, FOTL); typical pull leads, the coverage note
-    // renders on the tab, and stats older than 24 h say so beside the price.
+    // renders on the tab, and stats overdue for a re-read say so beside the price.
     //
     // 2026-09-27 — SETS added, with its own backend (/api/panini-set-progress →
     // panini_set_progress): the shared Set Tracker keys on a wallet ADDRESS and

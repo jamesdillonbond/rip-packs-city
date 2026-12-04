@@ -2,13 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 
 import {
   loadSet,
-  setDetailStaticParams,
   UUID_RE,
   SET_DETAIL_TIMEOUT_MS,
 } from "@/lib/analytics/sets/detail-fetchers"
 
-// The two reads behind /analytics/sets/[set_id], now that they live in lib/ and
-// a gate can see them.
+// The read behind /analytics/sets/[set_id], now that it lives in lib/ and
+// a gate can see it.
 //
 // These are worth more than most page fetchers: this is the code that fixed a
 // PRODUCTION BUILD FAILURE and a soft-404 in one change (2026-08-13), and until
@@ -166,45 +165,6 @@ describe("loadSet — the timeout race", () => {
       expect(unhandled).toEqual([])
     } finally {
       process.off("unhandledRejection", onUnhandled)
-    }
-  })
-})
-
-describe("setDetailStaticParams — build-time prerender list", () => {
-  it("returns the uuid params on success", async () => {
-    const rows = [{ set_id: VALID }, { set_id: "00000000-0000-4000-8000-000000000001" }]
-    const res = await setDetailStaticParams(db(() => ({ data: rows, error: null })))
-    expect(res).toEqual([{ set_id: rows[0].set_id }, { set_id: rows[1].set_id }])
-  })
-
-  it("filters out non-uuid ids rather than prerendering a route that cannot resolve", async () => {
-    const res = await setDetailStaticParams(
-      db(() => ({ data: [{ set_id: VALID }, { set_id: "junk" }], error: null })),
-    )
-    expect(res).toEqual([{ set_id: VALID }])
-  })
-
-  // ⚠ The `if (error || !Array.isArray(data)) return []` early return is
-  // DEFENCE IN DEPTH and its two arms are NOT separately assertable — the outer
-  // try/catch absorbs both. Remove the `error` arm and the throw is caught;
-  // remove the `!Array.isArray` arm and `data.filter` throws on a non-array,
-  // which is also caught. Mutation-checked both ways: each survives, while
-  // removing the OUTER CATCH is killed. So the catch is the load-bearing guard
-  // and the early return is a faster path to the same answer. The test below
-  // asserts the OBSERVABLE contract — always `[]`, never a throw — rather than
-  // pretending to distinguish arms that produce identical results.
-  it("returns [] — never throws — when the directory read fails", async () => {
-    // ⚠ This one runs at BUILD time. A throw here fails `npm run build` and
-    // sends the production deploy to ERROR; [] simply means every set falls
-    // through to ISR, which dynamicParams already makes safe.
-    for (const bad of [
-      () => ({ data: null, error: { message: "timeout" } }),
-      () => ({ data: "not an array", error: null }),
-      () => {
-        throw new Error("pool exhausted")
-      },
-    ]) {
-      await expect(setDetailStaticParams(db(bad))).resolves.toEqual([])
     }
   })
 })

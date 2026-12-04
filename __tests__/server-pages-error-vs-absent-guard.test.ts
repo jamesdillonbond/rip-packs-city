@@ -144,7 +144,8 @@ describe("server pages distinguish a failed read from an absent record", () => {
   //    class is not merely cosmetic: `loadSet` returned a bare `null` for both a
   //    missing set and a failed RPC, and the page answered `notFound()`.
   //
-  //    This page is PRERENDERED (top-100 sets via generateStaticParams), so the
+  //    This page was meant to be PRERENDERED (top-100 sets via generateStaticParams;
+  //    that list was removed 2026-12-04, it had never returned a set), so the
   //    conflation had two costs, not one. At request time a statement timeout
   //    told a visitor a real set does not exist. At BUILD time it was worse: on
   //    2026-08-13 a connection-pool saturation spell made the RPC block, and

@@ -92,6 +92,21 @@ describe("readPaniniPackMarketForConcierge", () => {
     expect(out.rows[1].stats_stale).toBe(true)
     expect(out.rows[0].panini_url).toBe("https://nft.paniniamerica.net/pack/1043")
     expect(out.rows[1].panini_url).toBeNull()
+    // no bound in the payload → the note names no number (it used to say "24 h" whatever the route's bound was)
+    expect(out.coverage_note).not.toMatch(/older than \d+ h/)
+    expect(out.stats_refresh_behind).toBe(false)
+  })
+  it("quotes the route's own stale bound, and says when the runner is behind", async () => {
+    const products = [{ id: "1043", name: "WC pack", evModeled: true, costUsd: 200, stale: false }]
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      products, stale_after_hours: 80, refresh_behind: true, newest_updated_at: "2026-12-03T10:00:00.000Z", coverage: null, coverage_error: false,
+    }))))
+    const out = JSON.parse(await readPaniniPackMarketForConcierge("https://x", 5))
+    expect(out.coverage_note).toContain("older than 80 h")
+    expect(out.coverage_note).not.toContain("24 h")
+    expect(out.stats_refresh_behind).toBe(true)
+    expect(out.newest_stats_at).toBe("2026-12-03T10:00:00.000Z")
+    expect(out.coverage_note).toContain("stats_refresh_behind is true")
   })
 })
 

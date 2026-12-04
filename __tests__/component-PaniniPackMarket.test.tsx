@@ -229,6 +229,26 @@ describe("PaniniPackMarket", () => {
     expect(text).toContain("more than 24 h ago")
   })
 
+  // 2026-12-04: the board-level notice. One pack waiting its turn and the runner not running are
+  // different facts; this is the second one.
+  it("a runner that is behind says so once for the board, with the time of its last read", async () => {
+    mockFetch(200, payload({ refresh_behind: true, refresh_behind_after_hours: 24, newest_updated_at: "2026-09-20T12:00:00Z" }))
+    const c = await mount()
+    const notice = c.querySelector('[data-testid="panini-packs-refresh-behind"]')
+    expect(notice).not.toBeNull()
+    expect(notice!.textContent).toContain("more than 24 h ago")
+    expect(notice!.textContent).toContain("at least that old")
+    // the fixture's pack is not individually overdue, so its own banner stays off
+    expect(c.textContent).not.toContain("may not be current")
+  })
+
+  it("no board-level notice when the runner is on time, or when a cached payload has no such field", async () => {
+    mockFetch(200, payload({ refresh_behind: false }))
+    expect((await mount()).querySelector('[data-testid="panini-packs-refresh-behind"]')).toBeNull()
+    mockFetch(200, payload())
+    expect((await mount()).querySelector('[data-testid="panini-packs-refresh-behind"]')).toBeNull()
+  })
+
   it("an average-sale cost is labelled as such, never as a floor", async () => {
     mockFetch(200, payload({ products: [product({ costBasis: "avg_sale", floorUsd: null, costUsd: 112.38 })] }))
     const text = (await mount()).textContent ?? ""

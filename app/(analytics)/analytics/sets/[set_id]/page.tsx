@@ -2,9 +2,9 @@
 // tier), aggregate roll-ups (edition count, robust total FMV, median, outlier
 // flag), and a grid of edition cards.
 //
-// Pre-renders the top-100 most valuable sets via generateStaticParams so the
-// highest-traffic set pages are fast at build; lower-value sets fall through
-// to ISR on first request.
+// No set page is prerendered at build: generateStaticParams returns an empty
+// list, so every set renders on its first request and is then cached for
+// `revalidate` seconds.
 
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
@@ -55,7 +55,17 @@ function formatNumber(n: number | null | undefined): string {
   return n.toString()
 }
 
-export { setDetailStaticParams as generateStaticParams } from "@/lib/analytics/sets/detail-fetchers"
+// An EMPTY list, on purpose. It is what keeps this route cacheable on demand (a dynamic segment
+// with no generateStaticParams renders on every request), and it prerenders nothing at build.
+// 2026-12-04: this was `export { setDetailStaticParams as generateStaticParams }`, a helper
+// meant to prerender the top 100 sets. Next calls this export with `{ params }`, which landed
+// in the helper's injectable `db` parameter; the read threw, its catch returned [], and the
+// route prerendered 0 pages while its comment said 100. The helper is gone rather than fixed:
+// 100 database-reading renders in every build is the risk lib/analytics/sets/detail-fetchers.ts
+// describes (the 2026-08-13 build failure). Same shape as every [collection]/* entity route.
+export async function generateStaticParams(): Promise<{ set_id: string }[]> {
+  return []
+}
 
 export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
   const { set_id } = await params

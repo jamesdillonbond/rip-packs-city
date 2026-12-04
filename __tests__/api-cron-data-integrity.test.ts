@@ -23,6 +23,9 @@ const cfg = vi.hoisted(() => ({
   // check_wallet_pack_sync_floor_drift: saved wallets whose clean pack sync left
   // no ownership floor, i.e. the stamping trigger has stopped. [] = healthy.
   floorDrift: { data: [] as any[] | null, error: null as any },
+  // get_stored_media_hosts: one row per (source column, host). The healthy default is NOT
+  // empty: an empty census is itself flagged ("inspected nothing").
+  mediaHosts: { data: [] as any[] | null, error: null as any },
   counts: [] as Array<{ count: number | null }>,
   countIdx: 0,
   throwSingle: false,
@@ -55,6 +58,9 @@ const sb = vi.hoisted(() => {
     if (name === "check_wallet_pack_sync_floor_drift") {
       return { data: cfg.floorDrift.data, error: cfg.floorDrift.error }
     }
+    if (name === "get_stored_media_hosts") {
+      return { data: cfg.mediaHosts.data, error: cfg.mediaHosts.error }
+    }
     // ⚠ Named branches, not a fallthrough. This mock USED to return the security
     // array for every unrecognised rpc name, so the floor-drift leg added on
     // 2026-09-20 silently inherited the security fixture and three tests failed
@@ -75,6 +81,11 @@ const sb = vi.hoisted(() => {
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => sb }))
 vi.mock("@/lib/ops-alert", () => ({ sendOpsAlert: alertSpy }))
 
+const HEALTHY_MEDIA_HOSTS = () => [
+  { src: "editions.thumbnail_url", kind: "image", host: "assets.nbatopshot.com", n: 5559, n_plain_http: 0, sample: "https://assets.nbatopshot.com/a.png" },
+  { src: "editions.video_url", kind: "video", host: "arweave.net", n: 9931, n_plain_http: 0, sample: "https://arweave.net/x" },
+]
+
 function resetCfg() {
   cfg.security = { data: [], error: null }
   cfg.coverage = {
@@ -83,6 +94,7 @@ function resetCfg() {
   }
   cfg.badge = { data: { updated_at: new Date().toISOString() }, error: null }
   cfg.floorDrift = { data: [], error: null }
+  cfg.mediaHosts = { data: HEALTHY_MEDIA_HOSTS(), error: null }
   cfg.counts = []
   cfg.countIdx = 0
   cfg.throwSingle = false
@@ -262,6 +274,49 @@ describe("GET /api/cron/data-integrity — degrade + flag branches", () => {
     const body = await res.json()
     expect(body.stats.wallet_pack_sync_floor_drift).toBe(2)
     expect(body.issues.join(" ")).toMatch(/no ownership floor/)
+  })
+
+  // ── 5. stored media hosts (2026-12-04) ──────────────────────────────────
+  it("a census whose hosts are all in the CSP reads 0 and reports how many URLs it inspected", async () => {
+    const body = await (await GET(authedReq())).json()
+    expect(body.stats.stored_media_hosts_outside_policy).toBe(0)
+    expect(body.stats.stored_media_values_inspected).toBe(5559 + 9931)
+    expect(body.stats.stored_media_sources_inspected).toBe(2)
+    expect(body.issues).toEqual([])
+  })
+
+  it("flags a stored host the CSP will not load, naming host, count and column, and pages ops", async () => {
+    // The 2026-12-04 case, replayed against a host that is still outside the policy.
+    cfg.mediaHosts = { data: [...HEALTHY_MEDIA_HOSTS(), { src: "editions.thumbnail_url", kind: "image", host: "cdn.example-cards.io", n: 4, n_plain_http: 0, sample: "https://cdn.example-cards.io/a.png" }], error: null }
+    const body = await (await GET(authedReq())).json()
+    expect(body.status).toBe("issues_found")
+    expect(body.stats.stored_media_hosts_outside_policy).toBe(1)
+    expect(body.issues.join(" ")).toContain("cdn.example-cards.io (4 in editions.thumbnail_url)")
+    expect(alertSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it("a failed census is UNKNOWN (null), never a measured zero, and flags nothing", async () => {
+    cfg.mediaHosts = { data: null, error: new Error("boom") }
+    const body = await (await GET(authedReq())).json()
+    expect(body.stats.stored_media_hosts_outside_policy).toBeNull()
+    expect(body.stats.stored_media_values_inspected).toBeNull()
+    expect(body.issues).toEqual([])
+  })
+
+  it("an EMPTY census is flagged: it inspected nothing, which is not 'found nothing'", async () => {
+    cfg.mediaHosts = { data: [], error: null }
+    const body = await (await GET(authedReq())).json()
+    expect(body.stats.stored_media_values_inspected).toBe(0)
+    expect(body.stats.stored_media_hosts_outside_policy).toBeNull()
+    expect(body.issues.join(" ")).toMatch(/inspected nothing/)
+  })
+
+  it("a census with a row it cannot read is UNKNOWN, not clean", async () => {
+    cfg.mediaHosts = { data: [...HEALTHY_MEDIA_HOSTS(), { src: "editions.thumbnail_url", kind: "image", host: null, n: 3 }], error: null }
+    const body = await (await GET(authedReq())).json()
+    expect(body.stats.stored_media_hosts_outside_policy).toBeNull()
+    expect(body.stats.stored_media_values_inspected).toBeNull()
+    expect(body.issues).toEqual([])
   })
 
   it("reports the floor-drift leg as UNKNOWN on error, never a measured zero", async () => {

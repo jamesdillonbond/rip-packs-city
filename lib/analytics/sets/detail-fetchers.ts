@@ -1,7 +1,9 @@
 // lib/analytics/sets/detail-fetchers.ts
 //
-// The two database reads behind /analytics/sets/[set_id], extracted from that
-// page so a coverage gate can see them.
+// The database read behind /analytics/sets/[set_id], extracted from that page so
+// a coverage gate can see it. (A second one, the build-time prerender list, was
+// removed 2026-12-04: it had never returned a set. See the page's
+// generateStaticParams.)
 //
 // ── WHY THEY MATTER MORE THAN MOST ─────────────────────────────────────────
 // This is the code that fixed a PRODUCTION BUILD FAILURE and a soft-404 in one
@@ -29,7 +31,7 @@
 
 import { supabaseAdmin } from "@/lib/supabase"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
-import type { SetsDetailResponse, SetsDirectoryRow } from "@/lib/analytics-types"
+import type { SetsDetailResponse } from "@/lib/analytics-types"
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -107,29 +109,5 @@ export async function loadSet(setId: string, db: any = supabaseAdmin): Promise<S
     return await Promise.race([attempt, timeout])
   } finally {
     if (timer) clearTimeout(timer)
-  }
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function setDetailStaticParams(db: any = supabaseAdmin) {
-  // Pre-render the top-100 highest-value sets so the most-trafficked detail
-  // pages are pre-built. The rest fall through to ISR on first request.
-  try {
-    const { data, error } = await rpcWithRetry<SetsDirectoryRow[]>(
-      db,
-      "analytics_sets_directory",
-      {
-        p_collections: null,
-        p_sort: "value_desc",
-        p_min_coverage: 0,
-        p_limit: 100,
-      }
-    )
-    if (error || !Array.isArray(data)) return []
-    return data
-      .filter((r) => UUID_RE.test(r.set_id))
-      .map((r) => ({ set_id: r.set_id }))
-  } catch {
-    return []
   }
 }

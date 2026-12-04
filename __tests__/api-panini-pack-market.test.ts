@@ -9,7 +9,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
  * that is an average sale must not read as a floor.
  */
 
-type Res = { data: unknown; error: unknown }
+type Res = { data: unknown; error: unknown; count?: number | null }
 const state: Record<string, Res> = {}
 
 vi.mock("@/lib/supabase", () => {
@@ -27,11 +27,20 @@ vi.mock("@/lib/supabase", () => {
   return { supabaseAdmin: { from: (t: string) => builder(t) } }
 })
 
-import { GET, PANINI_PACK_STALE_HOURS } from "@/app/api/panini-pack-market/route"
-import { parsePackDetails } from "@/lib/panini/pack-market"
+import { GET } from "@/app/api/panini-pack-market/route"
+import {
+  parsePackDetails,
+  paniniPackStaleAfterHours,
+  PANINI_PACK_PAGES_PER_RUN,
+  PANINI_PACK_REFRESH_BEHIND_HOURS,
+} from "@/lib/panini/pack-market"
+import { readFileSync } from "node:fs"
 
 const FRESH = new Date(Date.now() - 2 * 3_600_000).toISOString()
-const STALE = new Date(Date.now() - (PANINI_PACK_STALE_HOURS + 30) * 3_600_000).toISOString()
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
+// The fixtures' page list is two pages (or unread), so the per-pack bound is the two-page one.
+const TWO_PAGE_BOUND = paniniPackStaleAfterHours(2)
+const STALE = hoursAgo(TWO_PAGE_BOUND + 30)
 
 const HOBBY = {
   id: "1038", pack_type: "hobby", pack_cost_usd: 144, floor_usd: 144, avg_sale_usd: 112.38, recent_sale_usd: 142,
@@ -136,7 +145,85 @@ describe("GET /api/panini-pack-market", () => {
     state.panini_pack_ev_board = { data: [{ ...HOBBY, updated_at: STALE }], error: null }
     const { json } = await body()
     expect(json.products[0].stale).toBe(true)
-    expect(json.stale_after_hours).toBe(PANINI_PACK_STALE_HOURS)
+    expect(json.stale_after_hours).toBe(TWO_PAGE_BOUND)
+  })
+
+  // 2026-12-04. The bound was a constant 24 h from when there were two products. With 423 pages
+  // at 60 a run a full pass takes 64 h, so 219 of 390 packs wore the red banner by construction.
+  describe("the per-pack bound follows the runner's page list", () => {
+    it("reproduces the original constant for two pages and today's value for 423", () => {
+      expect(paniniPackStaleAfterHours(2)).toBe(24)
+      expect(paniniPackStaleAfterHours(423)).toBe(80)
+      // one page past a whole number of runs adds a run
+      expect(paniniPackStaleAfterHours(420)).toBe(72)
+      expect(paniniPackStaleAfterHours(421)).toBe(80)
+      // an unreadable count never yields a bound of zero or NaN
+      expect(paniniPackStaleAfterHours(0)).toBe(24)
+      expect(paniniPackStaleAfterHours(Number.NaN)).toBe(24)
+    })
+
+    it("the pages-per-run figure is the runner's own default", () => {
+      const runner = readFileSync("scripts/ingest-panini-runner.mjs", "utf8")
+      const m = runner.match(/PACK_PAGES_MAX = Number\(process\.env\.PANINI_PACK_PAGES_MAX \|\| (\d+)\)/)
+      expect(m).not.toBeNull()
+      expect(Number(m![1])).toBe(PANINI_PACK_PAGES_PER_RUN)
+    })
+
+    it("a pack 30 h old is NOT stale when the page list takes 64 h to walk", async () => {
+      state.panini_pack_pages = { data: null, error: null, count: 423 }
+      state.panini_pack_ev_board = { data: [{ ...HOBBY, updated_at: hoursAgo(30) }, { ...FOTL, updated_at: hoursAgo(5) }], error: null }
+      const { json } = await body()
+      expect(json.stale_after_hours).toBe(80)
+      expect(json.products.map((p: any) => p.stale)).toEqual([false, false])
+    })
+
+    it("…and IS stale once it is older than a full pass plus two missed runs", async () => {
+      state.panini_pack_pages = { data: null, error: null, count: 423 }
+      state.panini_pack_ev_board = { data: [{ ...HOBBY, updated_at: hoursAgo(81) }, { ...FOTL, updated_at: hoursAgo(5) }], error: null }
+      const { json } = await body()
+      expect(json.products.find((p: any) => p.id === "1038").stale).toBe(true)
+      expect(json.products.find((p: any) => p.id === "1039").stale).toBe(false)
+    })
+
+    it("a failed page-count read shortens the bound (more flagged), never lengthens it", async () => {
+      state.panini_pack_pages = { data: null, error: { message: "canceling statement" }, count: null }
+      state.panini_pack_ev_board = { data: [{ ...HOBBY, updated_at: hoursAgo(30) }], error: null }
+      const { status, json } = await body()
+      expect(status).toBe(200)
+      expect(json.stale_after_hours).toBe(24)
+      expect(json.products[0].stale).toBe(true)
+    })
+  })
+
+  describe("a dark runner is its own signal", () => {
+    it("not behind while any pack was read inside three pack runs, however old the others are", async () => {
+      state.panini_pack_pages = { data: null, error: null, count: 423 }
+      state.panini_pack_ev_board = { data: [{ ...HOBBY, updated_at: hoursAgo(70) }, { ...FOTL, updated_at: hoursAgo(PANINI_PACK_REFRESH_BEHIND_HOURS - 1) }], error: null }
+      const { json } = await body()
+      expect(json.refresh_behind).toBe(false)
+      expect(json.refresh_behind_after_hours).toBe(PANINI_PACK_REFRESH_BEHIND_HOURS)
+    })
+
+    it("behind when the NEWEST stamp is older than three pack runs, and it names that stamp", async () => {
+      const newest = hoursAgo(PANINI_PACK_REFRESH_BEHIND_HOURS + 1)
+      state.panini_pack_pages = { data: null, error: null, count: 423 }
+      state.panini_pack_ev_board = { data: [{ ...HOBBY, updated_at: hoursAgo(60) }, { ...FOTL, updated_at: newest }], error: null }
+      const { json } = await body()
+      expect(json.refresh_behind).toBe(true)
+      expect(json.newest_updated_at).toBe(newest)
+      // neither pack is individually overdue: the board-level flag is the only thing saying so
+      expect(json.products.map((p: any) => p.stale)).toEqual([false, false])
+    })
+
+    it("a board with no stamp at all is behind; an empty board is not", async () => {
+      state.panini_pack_ev_board = { data: [{ ...HOBBY, updated_at: null }], error: null }
+      let { json } = await body()
+      expect(json.refresh_behind).toBe(true)
+      expect(json.newest_updated_at).toBeNull()
+      state.panini_pack_ev_board = { data: [], error: null }
+      ;({ json } = await body())
+      expect(json.refresh_behind).toBe(false)
+    })
   })
 
   it("a product with no refresh stamp is stale, not fresh", async () => {

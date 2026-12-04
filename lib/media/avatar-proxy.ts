@@ -194,6 +194,22 @@ export const CSP_ALLOWED_IMAGE_HOST_SUFFIXES: readonly string[] = [
   ".arweave.net",
 ]
 
+/**
+ * `img-src` hosts that are NOT in `media-src`: an <img> from these loads, a <video> does not.
+ * A mirror of proxy.ts like the two lists above, and held to it by the same test
+ * (`__tests__/avatar-proxy-hosts.test.ts` rebuilds media-src from img-src minus these).
+ * Read by lib/media/stored-host-census.ts, which checks stored VIDEO URLs against media-src.
+ */
+export const CSP_IMAGE_ONLY_HOSTS: readonly string[] = [
+  "cdn.nba.com",
+  "cdn.wnba.com",
+  "d13e14gtps4iwl.cloudfront.net",
+  "assets.candy.io",
+]
+
+/** Wildcard `img-src` entries absent from `media-src`, as suffixes with the leading dot. */
+export const CSP_IMAGE_ONLY_HOST_SUFFIXES: readonly string[] = [".supabase.co"]
+
 /** Our own origin — `'self'`, so always renderable. */
 const OWN_HOSTS = ["www.rippackscity.com", "rippackscity.com"]
 

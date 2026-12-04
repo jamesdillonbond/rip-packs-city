@@ -6,6 +6,8 @@ import {
   PROXY_CONTENT_TYPES,
   CSP_ALLOWED_IMAGE_HOSTS,
   CSP_ALLOWED_IMAGE_HOST_SUFFIXES,
+  CSP_IMAGE_ONLY_HOSTS,
+  CSP_IMAGE_ONLY_HOST_SUFFIXES,
   isProxyableAvatarUrl,
   avatarDisplayUrl,
   canDisplayAvatarUrl,
@@ -216,6 +218,29 @@ describe("CSP_ALLOWED_IMAGE_HOSTS mirrors the real img-src", () => {
       .sort()
     const fromMirror = [...CSP_ALLOWED_IMAGE_HOSTS, ...CSP_ALLOWED_IMAGE_HOST_SUFFIXES].sort()
     expect(fromMirror).toEqual(fromCsp)
+  })
+
+  // 2026-12-04: the image-only subset (hosts in img-src that media-src lacks). The stored-media
+  // census checks VIDEO urls against media-src, and it reads that from the mirror; so the
+  // mirror must rebuild the real media-src exactly, by the same parse.
+  it("img-src minus the image-only lists reconstructs the real media-src", () => {
+    const src = fs.readFileSync(path.join(process.cwd(), "proxy.ts"), "utf8")
+    const directives = [...src.matchAll(/"media-src ([^"]+)"/g)].map((m) => m[1])
+    // the page policy's media-src, not the sandboxed media response's "media-src 'self'"
+    const page = directives.filter((d) => d.includes("https://"))
+    expect(page).toHaveLength(1)
+    const fromCsp = [...page[0].matchAll(/https:\/\/(\S+)/g)]
+      .map((x) => x[1])
+      .map((h) => (h.startsWith("*.") ? h.slice(1) : h))
+      .sort()
+    const fromMirror = [
+      ...CSP_ALLOWED_IMAGE_HOSTS.filter((h) => !CSP_IMAGE_ONLY_HOSTS.includes(h)),
+      ...CSP_ALLOWED_IMAGE_HOST_SUFFIXES.filter((h) => !CSP_IMAGE_ONLY_HOST_SUFFIXES.includes(h)),
+    ].sort()
+    expect(fromMirror).toEqual(fromCsp)
+    // every image-only entry is a real img-src entry (a typo here would silently widen media)
+    for (const h of CSP_IMAGE_ONLY_HOSTS) expect(CSP_ALLOWED_IMAGE_HOSTS, h).toContain(h)
+    for (const h of CSP_IMAGE_ONLY_HOST_SUFFIXES) expect(CSP_ALLOWED_IMAGE_HOST_SUFFIXES, h).toContain(h)
   })
 
   it("every wildcard entry keeps its leading dot", () => {

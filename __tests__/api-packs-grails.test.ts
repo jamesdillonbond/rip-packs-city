@@ -2,10 +2,12 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 
 // Route integration test for GET /api/packs/grails.
 // Reads pack_grail_metrics_mv, then joins pack_table_rows client-side. Pins:
-// missing-collection 400, unknown-collection 400, the empty-grails 200
-// ({rows:[]}), and a happy path that joins meta onto the grail rows.
+// missing-collection 400, unknown-collection 400, a collection with no drop
+// pool 400 (before any read), the empty-grails 200 ({rows:[]}), and a happy
+// path that joins meta onto the grail rows.
 
-const state: { grails: any; gErr: any; meta: any; mErr: any; calls: Array<[string, ...any[]]> } = {
+const state: { grails: any; gErr: any; meta: any; mErr: any; reads: number; calls: Array<[string, ...any[]]> } = {
+  reads: 0,
   grails: [],
   gErr: null,
   meta: [],
@@ -17,8 +19,8 @@ const state: { grails: any; gErr: any; meta: any; mErr: any; calls: Array<[strin
 }
 
 vi.mock("@/lib/collections", () => ({
-  COLLECTION_UUID_BY_SLUG: { "nba-top-shot": "uuid-ts" },
-  SLUG_TO_DB_SLUG: { "nba-top-shot": "nba_top_shot" },
+  COLLECTION_UUID_BY_SLUG: { "nba-top-shot": "uuid-ts", "disney-pinnacle": "uuid-pin" },
+  SLUG_TO_DB_SLUG: { "nba-top-shot": "nba_top_shot", "disney-pinnacle": "disney_pinnacle" },
 }))
 
 vi.mock("@/lib/supabase", () => {
@@ -41,7 +43,7 @@ vi.mock("@/lib/supabase", () => {
     }
     return b
   }
-  return { supabaseAdmin: { from: (t: string) => make(t) } }
+  return { supabaseAdmin: { from: (t: string) => { state.reads++; return make(t) } } }
 })
 
 import { GET } from "@/app/api/packs/grails/route"
@@ -54,6 +56,7 @@ beforeEach(() => {
   state.meta = []
   state.mErr = null
   state.calls = []
+  state.reads = 0
 })
 
 describe("GET /api/packs/grails", () => {
@@ -67,6 +70,25 @@ describe("GET /api/packs/grails", () => {
     const res = await GET(req("https://t/api/packs/grails?collection=made-up"))
     expect(res.status).toBe(400)
     expect((await res.json()).error).toContain("unknown collection")
+  })
+
+  // 2026-12-04: Pinnacle is a registered collection with no drop pool, so the view has no rows
+  // for it by construction. The route used to answer 200 { rows: [] } — "no grail packs" about a
+  // market nothing measured. The mock would hand back rows here if the route asked for them.
+  it.each(["disney-pinnacle", "disney_pinnacle"])("refuses %s (no drop pool) before any read, and returns no rows", async (slug) => {
+    state.grails = [{ dist_id: "d1", collection_id: "uuid-pin" }]
+    state.meta = [{ dist_id: "d1", title: "A pack" }]
+    const res = await GET(req("https://x/api/packs/grails?collection=" + slug))
+    expect(res.status).toBe(400)
+    const json = await res.json()
+    expect(json.reason).toBe("no_drop_pool")
+    expect(json).not.toHaveProperty("rows")
+    expect(state.reads).toBe(0)
+  })
+
+  it("CONTROL: a collection with a drop pool is read", async () => {
+    await GET(req("https://x/api/packs/grails?collection=nba-top-shot"))
+    expect(state.reads).toBeGreaterThan(0)
   })
 
   it("returns an empty rows set when no grail rows match", async () => {

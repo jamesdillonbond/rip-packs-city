@@ -340,7 +340,8 @@ answer is a row) · `/api/collection-series` for the five collections
 with no series · `/api/public/insights/deals` Pinnacle and Candy (the board held none; for Pinnacle that is by
 construction since the 12-02 ask cap — see the ledger, 12-04 3:57 AM PT) ·
 `/api/insider-signals` All Day and UFC Strike (detectors ran, nothing active) · `/api/packs/grails` for
-collections with no drop pool (the page hides the view for those) · `/api/marketplace-status` and
+collections with no drop pool (the page hides the view for those; since 12-04 ~8 AM PT the route refuses
+them with a 400 and `reason: "no_drop_pool"`, so this line no longer prints) · `/api/marketplace-status` and
 `/api/search` on the unknown value (`status: "unknown"`; search needs a `q`).
 
 The same run's two FAILs were both "no answer" on `/api/public/insights/market-cap`, at 2:35–2:38 AM

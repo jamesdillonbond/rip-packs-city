@@ -22,6 +22,7 @@ import { boundedRead } from "@/lib/api/bounded-read";
 import { supabaseAdmin } from "@/lib/supabase"
 import { COLLECTION_UUID_BY_SLUG, SLUG_TO_DB_SLUG } from "@/lib/collections"
 import { EV_SNAPSHOT_MAX_AGE_HOURS } from "@/lib/pack-dist-verdict"
+import { collectionHasDropPool } from "@/lib/packs/drop-pool"
 import { ownLookup } from "@/lib/safe-lookup"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -90,14 +91,31 @@ export async function GET(req: NextRequest) {
 
   // Accept both hyphen-form (nba-top-shot) and DB underscore form (nba_top_shot).
   let collectionUuid: string | null = null
+  let collectionSlug: string | null = null
   if (ownLookup(COLLECTION_UUID_BY_SLUG, collectionRaw)) {
     collectionUuid = ownLookup(COLLECTION_UUID_BY_SLUG, collectionRaw) ?? null
+    collectionSlug = collectionRaw
   } else {
     const hyphen = Object.entries(SLUG_TO_DB_SLUG).find(([, db]) => db === collectionRaw)?.[0]
-    if (hyphen) collectionUuid = ownLookup(COLLECTION_UUID_BY_SLUG, hyphen) ?? null
+    if (hyphen) {
+      collectionUuid = ownLookup(COLLECTION_UUID_BY_SLUG, hyphen) ?? null
+      collectionSlug = hyphen
+    }
   }
-  if (!collectionUuid) {
+  if (!collectionUuid || !collectionSlug) {
     return NextResponse.json({ error: "unknown collection: " + collectionRaw }, { status: 400 })
+  }
+
+  // 2026-12-04: grail metrics are built from the per-distribution drop pool, and only three
+  // collections have one (lib/packs/drop-pool.ts). For any other collection the view holds no
+  // rows, so this route answered `rows: []`: "no grail-bearing packs" about a market nothing had
+  // measured. The pack page already hides the Grails view for those collections; the route now
+  // refuses too, before any read, so a direct caller gets the reason and not an empty list.
+  if (!collectionHasDropPool(collectionSlug)) {
+    return NextResponse.json(
+      { error: "Grail metrics are not computed for this collection", reason: "no_drop_pool" },
+      { status: 400 },
+    )
   }
 
   const sort: SortKey = ALLOWED_SORTS.has(sortRaw) ? sortRaw : "weightedGrailValue"
