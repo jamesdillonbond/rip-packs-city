@@ -1,4 +1,4 @@
-# Inbox index — 728 live filings
+# Inbox index — 729 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,8 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-04 — 2 filings
+## 2026-12-04 — 3 filings
 
+- [pinnacle-wmc-render-id derive failed 4 ticks in a row since the 1,200 cap (7:37–10:37 PM PT, derived 0, backlog +~1,000/h; quiet DB) — do 0406Z step 2: measure ms/row per arm, size the cap — rpc-daytime-monitor, MEDIUM](2026-12-04T0705Z-rpc-daytime-monitor-pinnacle-derive-four-straight-timeouts.md)
 - [pinnacle-wmc-render-id 7:37 PM PT tick timed out AFTER the 1,200-row cap (20261204014756) — backlog 1,000 < cap still hit 90 s; symptom, re-read the next 2 ticks then size the cap from measured ms/row — rpc-daytime-monitor, MEDIUM-LOW](2026-12-04T0406Z-rpc-daytime-monitor-pinnacle-derive-cap-tick-still-timed-out.md)
 - [✅ FIXED 12-03 5:30 PM PT (Claude Code, `20261204012837`) + 5:52 PM PT follow-up `20261204014756` (the 5:37 tick still timed out: the cost is the WRITE — non-HOT through 22 indexes, ~50 ms/row — so arm A is now capped at 1,200 rows/call; backlog cleared by hand): not the derive alone and not a step on 12-01 — the lane went to a capped 1,000 resolves/tick at 12-02 3 PM PT (114k Pinnacle rows lack render_id), and the full-sweep derive read 91k rows (87 s cold) to change ~1k. Now arm A (underived rows, new 48 kB partial index, 28 ms) + arm B (1/24 drift slot per hour, 6.3 s cold). Catalog drift heals within 24 h, not 1 h — pinnacle-wmc-render-id derive runtime 3.4 s → 113 s avg over 12-01→12-03, 7 statement/lock timeouts on 12-03 (clean for 9 days before); hypotheses: 12-03 01:46Z Pinnacle owner-discovery / catalog trigger — size the population before raising the timeout — rpc-daytime-monitor, MEDIUM-LOW](2026-12-04T0110Z-rpc-daytime-monitor-pinnacle-wmc-render-id-derive-runtime-ramp.md)
 
