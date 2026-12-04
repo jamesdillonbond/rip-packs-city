@@ -1,6 +1,6 @@
 # Cowork evening pass — 2026-12-02 (from ~5:22 PM PT)
 
-**Verdict: GREEN · 12 shipped · 0 reverted.** Trevor: "work autonomously for the next 12 hours … fix any issues you encounter." Cowork cloud with the repo attached (`add_repo`, push direct). A Claude Code session was committing concurrently until ~5:30 PM PT; every push was rebased onto its tip.
+**Verdict: GREEN · 14 shipped · 0 reverted** (12 on 12-02, 2 on 12-03 afternoon). Trevor: "work autonomously for the next 12 hours … fix any issues you encounter." Cowork cloud with the repo attached (`add_repo`, push direct). A Claude Code session was committing concurrently until ~5:30 PM PT; every push was rebased onto its tip.
 
 ## Health at start (5:23 PM PT)
 Security arms all `[]`, 0 trust-health breaches, `topshot_sold_floor_asks_found` 3. Pipeline alerts are the known classes (Panini per-walk cap, Atlas/Flow 403 base rates, candy-wallet-refresh budget). Vercel 24 h errors: the 1:20 AM PT Supabase API blip plus single section timeouts.
@@ -35,6 +35,8 @@ Security arms all `[]`, 0 trust-health breaches, `topshot_sold_floor_asks_found`
 ## Queued for Trevor / Claude Code
 1. ✅ **RESOLVED 10:26 PM PT** — monthly strategy review prompt pushed live with `update_trigger` ("prompt re-signed by LAPTOP-E3BDP9VS"), read back identical: signups from accounts, non-bot funnel, the 11-17 product-rules line kept. Repo copy updated to match.
 2. ✅ **RESOLVED 12-03 ~8:20 AM PT** — second daily ownership-walk run added: cron-job.org job 9002262, a clone of 8021675 (auth header carried, never read), `30 1 * * *` UTC = 5:30 PM PT; read back from a fresh load (same route, no query, Authorization key present). First tick 12-03 5:30 PM PT — expect an `ownership-onchain-walk` run row then. Same session audited all 78 console jobs: see the 12-03 9:1x AM PT ledger entry.
+
+3. ✅ **12-03 evening — owed checks moved out of the thread.** Sentinel suppression verified (5:04 PM PT sweep: `suppressed:unchanged`, nothing sent; 3:04 and 4:04 had sent). Evening ownership walk verified (5:30 PM PT: heartbeat + ok run, 37,746 rows, 800 wallets; with the morning runs today walked ~2,400 wallets). The Pinnacle `_askcap` and wallet-backfill deadline falsifiers below are now scheduled task `trig_01UyZT8LAjn4aDfKFCvj3Jn6` (Tue 12-09 2:13 PM PT, fresh session, writes "↳ Read 12-09" lines under items 3 and 10). The R125 paired read + GHA watchdog check stay on `trig_01DzxkaZxPVF1kfRTZ3yAXDL` (12-09 1:37 PM PT). Portfolio header vs held count (15,929 vs 15,940): not a defect — the wallet is still buying (cache 15,954 at 11:10 PM PT); each figure is a snapshot of a live list.
 
 ## Falsifier owed (from Wed 12-09) — Pinnacle `_askcap`
 Read-only. Holds if HIGH ≥ ~80 and MEDIUM ≥ ~81 within ±25 %; clearly worse → `DROP TRIGGER pinnacle_catalog_cap_priced_at_live_ask_trg ON public.pinnacle_catalog; DROP FUNCTION public.pinnacle_catalog_cap_priced_at_live_ask();`

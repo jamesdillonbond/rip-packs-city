@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-03 · 11:12 PM PT — 📝 DOCS: evening-pass thread closed — owed falsifiers moved to a scheduled task; held-only filter lesson
+- Verified live: the 5:04 PM PT sentinel sweep logged `suppressed:unchanged` and sent nothing (3:04 and 4:04 had sent); cron-job.org job 9002262's first tick (5:30 PM PT) wrote its heartbeat and an ok `ownership-onchain-walk` run (37,746 rows, 800 wallets).
+- The Pinnacle `_askcap` and wallet-backfill deadline falsifiers now live in scheduled task `trig_01UyZT8LAjn4aDfKFCvj3Jn6` (Tue 12-09 2:13 PM PT, fresh session, read-only + docs). The thread's own one-shot check (`trig_018FgUXEVoV9XGT9RBHyLEdh`) has fired; nothing else is bound to it.
+- `docs/reference/database.md`: per-wallet held-only filter — MATERIALIZE both sides (222k → 53k buffers on the 55k-row wallet). Handoff item list closed; session log updated.
+- Revert: docs only — `git revert` this commit; the scheduled task is deleted from the scheduled-tasks list if unwanted.
+
 ### 2026-12-03 · 5:52 PM PT — 🛠️ DB: Pinnacle derive arm A capped at 1,200 rows/call (the 5:30 PM two-arm fix did not stop the timeouts)
 - **Shipped:** migration `20261204014756` (applied + file; live prosrc md5 = file body md5 `3aade0b7`): arm A of `derive_pinnacle_wmc_from_catalog()` updates at most 1,200 rows per call, chosen only among rows WITH a named catalog match (so a capped head cannot jam on unmatchable rows). Arm B unchanged. Grants unchanged (postgres + service_role), 90 s budget restated.
 - **Why (measured, correcting the 5:30 PM diagnosis):** the 5:37 PM tick still timed out. Both arms' READS are cheap (arm B slot 1: 1.4 s); the cost is the WRITE — each derived row is a non-HOT update through 22 indexes / 7.1 GB (~45–56 ms/row cold; 300-row null-out probe 7.7 s). A direct call on the 1,998-row backlog took 112 s with no lock holder. pipeline_runs: every 1,000-row tick passes; a failed tick leaves 1,000 behind and the next ~2,000 times out (2:37 fail, 3:37 ok at 2,185, 4:37 + 5:37 fail) — a feedback loop. The cap breaks it: inflow ≤ 1,000/tick, so a backlog drains ≥ 200/tick.
