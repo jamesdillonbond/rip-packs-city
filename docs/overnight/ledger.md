@@ -12,6 +12,20 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 2:14 AM PT — 🕵 Insider Signals panel and API only where a detector reads the collection (Golazos and Pinnacle showed "No active insider signals" with no detector behind it)
+
+**What.** The LaLiga Golazos and Disney Pinnacle overview pages drew an Insider Signals panel reading "Anomalies in the last 24h · No active insider signals — check back later" (rendered DOM on prod, ~2:00 AM PT). No detector reads either collection. The hourly `run-insider-detectors` cron runs `nba_top_shot`, `nfl_all_day` and `ufc_strike`; `topshot_insider_alerts` holds 6,768 rows, all Top Shot or All Day; no pg_cron job calls the detectors. The overview decided "any open Flow market" on its own, and `/api/insider-signals?collection=<anything>` answered `{ ok: true, alerts: [] }` — for Candy MLB, Panini, and a made-up slug too.
+
+**Change.** One list, `lib/insider/detector-collections.ts`, read by all three: the cron runs exactly it, the API answers 400 `unsupported_collection` for a collection off it (no `alerts`, the asked-for name not echoed, RPC not called), and the overview draws the panel only for a collection on it. Top Shot and All Day are unchanged; UFC stays hidden (it trades on Aptos); Golazos and Pinnacle lose a panel that could never show anything. The API now also accepts the DB slug (`nfl_all_day`) as well as the registry id.
+
+**Not done.** Running the detectors for Pinnacle or Golazos. That is a product and cost call, and Pinnacle's grain differs (a pin is a `pinnacle_catalog` row). To switch one on: add its DB slug to the list — the cron and the panel follow.
+
+**How it was found.** Replaying tonight's API probe showed it had sent mostly registry ids, and this route answered every one of them with an empty list.
+
+**Test.** `__tests__/insider-signals-only-where-detectors-run.test.tsx` (new), `__tests__/api-insider-signals.test.ts` (two cases re-pinned from "passed through" to "refused"), `__tests__/component-PackHistoryAndOverviewClients.test.tsx` (the closed-market panel case moved from Golazos to All Day so it still exercises a collection that has the panel). Four planted defects (old overview rule; closed-market check removed; API pass-through; cron's own list) each fail at least one.
+
+**Revert.** `git revert` the code commit (subject: "insider signals: one detector list for the cron, the API and the overview panel"). No DB change.
+
 ### 2026-12-04 · 1:55 AM PT — 🔁 Pinnacle naming lane: the derive is re-sent once when statement_timeout kills it cold (3,440 disk reads, 4.8 s → 25 ms warm); DB-size watch and All Day ratio traced, no change
 
 **What.** The hourly `pinnacle-wmc-render-id` lane (names newly found Disney Pinnacle pins in wallets) failed again at the 1:37 AM PT tick, after last night's time-bounded rewrite of `derive_pinnacle_wmc_from_catalog()` (`20261204071537`) had passed two ticks. `postgres_logs`: killed by `statement_timeout` (57014) at 1:39:42 AM PT at function line 85, the rotating drift arm. That arm has no budget of its own, and a kill there rolls back the first arm's chunks too, so the tick wrote `derived 0`. The route now **re-sends the derive once when it is killed by 57014** — never on another error, and not when the run is too far in to fit another 90 s call inside the 300 s wall. `extra.derive_attempts` records how many calls were made.
