@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 10:21 AM PT — 🔎 Recreated scheduled tasks verified (report-only): new nightly pushed from the cloud, new monitor's inbox commits came by the cloud route; old five still disabled and safe to delete
+
+- This check: `git push --dry-run origin main` exit 0; `gh api …/dependabot/alerts --jq length` exit 0 → 30.
+- New nightly `trig_01LVyAsFmq1rfhx7JGBhCM39`: 1:03 AM PT 12-04, SUCCEEDED; handoff "Push worked from the cloud clone"; GREEN · 0 shipped; 7 commits 1:06–2:14 AM PT. Lock / FREEZE / stranded-output sweep skipped (no laptop folders in that cloud run). Dependabot #34 reported open, read method not stated.
+- New monitor `trig_01RjpeNFezFVewjJMDcUdEEZ`: inbox commits 5:06 / 8:06 / 11:05 PM PT 12-03, each with a `Claude-Session` trailer (cloud route); 8:03 AM PT 12-04 run SUCCEEDED, no filing.
+- Old five: all `enabled:false`, no run after 10 AM PT 12-03. Not touched. Line added under the 12-03 note in docs/reference/autonomous-tasks.md ("Push route for scheduled tasks — CLOUD FIRST").
+- Revert: `git revert <this commit>` (docs only).
+
 ### 2026-12-04 · 9:20 AM PT — 🔎 Owed checks from the 12-03 evening thread (read-only, filing only): Pinnacle derive 1 of 9 ticks FAILED (arm B), buyer-backfill heartbeats PASS, E5 kills PASS
 
 Filing: `docs/overnight/inbox/2026-12-04T1715Z-owed-checks-12-03-evening-thread.md`. (1) `pinnacle-wmc-render-id` after `20261204071537`: 8 of 9 ticks clean (derived 1,000–1,091); the 1:37 AM PT tick hit a statement timeout, killed at `derive_pinnacle_wmc_from_catalog()` line 85 = ARM B (un-chunked drift-slot UPDATE); the 2:37 AM tick has no row at all; backlog 0. (2) Top Shot / All Day / Golazos buyer-backfill heartbeats each paired with their terminal row. (3) 94 heartbeats without a terminal in 24 h, all `gha-schedule-heartbeat` (85) and `dead-lane-backstop-heartbeat` (9), which have no same-named terminal by design; every `after()` route paired. Nothing changed in prod or code. **Revert:** delete the filing, its INDEX line (count 730 → 729) and this entry.
