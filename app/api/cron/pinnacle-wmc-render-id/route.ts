@@ -102,8 +102,16 @@ const STUCK_BACKLOG = 50;
 // extra.derive_attempts says how many calls were made, so a tick that needed the re-send is visible
 // even though it ends ok. The durable fix is in the function (bound the drift arm); this keeps the
 // lane writing until that lands.
+//
+// 2026-12-04, the 2:37 AM PT tick: the deadline now gates EVERY derive call, the first included.
+// The database gateway refused most requests from about 2:33 to 2:38 AM PT (the heartbeat insert
+// took 44 s to fail with "Service temporarily unavailable"), so the reads before the derive took
+// 264 s instead of the usual few. The first derive then STARTED at 264 s, ran 66.6 s in Postgres and
+// finished 31 s after Vercel killed the function at 300 s: the work landed, and the run wrote no
+// pipeline_runs row at all. A derive that cannot finish inside the wall is now not started; the run
+// is recorded as failed with the reason, and the rows stay underived for the next call to pick up.
 const DERIVE_MAX_ATTEMPTS = 2;
-const DERIVE_RESEND_DEADLINE_MS = 170_000;
+const DERIVE_START_DEADLINE_MS = 170_000;
 
 export async function GET(req: NextRequest) {
   const auth = req.headers.get("authorization") ?? "";
@@ -208,7 +216,9 @@ export async function GET(req: NextRequest) {
     let derived = 0;
     let deriveError: string | null = null;
     let deriveAttempts = 0;
-    if (resolved > 0) {
+    if (resolved > 0 && Date.now() - started > DERIVE_START_DEADLINE_MS) {
+      deriveError = `not started: ${Math.round((Date.now() - started) / 1000)} s into a ${maxDuration} s run leaves no room for a 90 s call`;
+    } else if (resolved > 0) {
       for (;;) {
         deriveAttempts++;
         const { data: derCount, error: derErr } = await supabaseAdmin.rpc("derive_pinnacle_wmc_from_catalog");
@@ -219,7 +229,7 @@ export async function GET(req: NextRequest) {
         }
         deriveError = derErr.message;
         const killedByTimeout = derErr.code === "57014";
-        const roomForAnother = Date.now() - started <= DERIVE_RESEND_DEADLINE_MS;
+        const roomForAnother = Date.now() - started <= DERIVE_START_DEADLINE_MS;
         if (!killedByTimeout || deriveAttempts >= DERIVE_MAX_ATTEMPTS || !roomForAnother) break;
         console.warn(`[${PIPELINE_NAME}] derive killed by statement_timeout on attempt ${deriveAttempts}; re-sending once`);
       }

@@ -364,6 +364,35 @@ describe("/api/cron/pinnacle-wmc-render-id — deferred body", () => {
     expect(p.p_extra.derive_attempts).toBe(1)
   })
 
+  // ── 2026-12-04, the 2:37 AM PT tick ───────────────────────────────────────
+  // The database gateway refused requests for ~5 minutes; the reads before the derive took 264 s.
+  // The derive then started, outlived the 300 s wall, and the run wrote no pipeline_runs row.
+  it("a run already too far in does NOT start the derive: it is recorded as failed, the sales drain still runs", async () => {
+    oneResolvedPin()
+    const realNow = Date.now.bind(Date)
+    let skewMs = 0
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => realNow() + skewMs)
+    const begin = st.rpcImpl.atlas_disney_begin
+    try {
+      // The lookup before the derive is where the time goes.
+      st.rpcImpl.atlas_disney_begin = async (params: any) => { skewMs = 264_000; return begin(params) }
+      await drive()
+    } finally {
+      st.rpcImpl.atlas_disney_begin = begin
+      clock.mockRestore()
+    }
+    expect(deriveCalls()).toBe(0)
+    const p = logParams()
+    expect(p.p_ok).toBe(false)
+    expect(p.p_extra.resolved).toBe(1)
+    expect(p.p_extra.derived).toBe(0)
+    expect(p.p_extra.derive_attempts).toBe(0)
+    expect(p.p_extra.derive_error).toMatch(/^not started: 264 s into a 300 s run/)
+    expect(p.p_error).toContain("derive: not started")
+    // The cheap leg after it is not skipped with it.
+    expect(rpc.mock.calls.some((c) => c[0] === "pinnacle_sales_unresolved_render_nft_ids")).toBe(true)
+  })
+
   it("derive_attempts is 0 when the derive was not called, 1 on the ordinary path", async () => {
     await drive()
     expect(logParams().p_extra.derive_attempts).toBe(0)
