@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 1:06 AM PT — 🧾 /api/market-analytics reported 0 sales for Panini (36k in 30 days) — now refused; API substitution probe, link crawl and second page sweep otherwise clean
+
+**What.** `/api/market-analytics?collection=panini-blockchain` answered `totalSales: 0, totalVolume: 0, daily: [], degraded: []` and cached it for five minutes. Panini's sales are in `panini_sales` (36,219 in the last 30 days, read 12:50 AM PT); `sales` holds none of them, and neither `get_daily_marketplace_volume` nor `get_period_comparison` has a Panini arm. The route now returns 400 for any collection on the registry's `panini` chain plane, with `see: /panini-blockchain/analytics` (the page that reads `panini_sales_analytics`). No page in the product called the route for Panini — its Analytics tab has its own reader — so this only changes what a direct API caller sees.
+
+**Found by** a probe of 36 public collection-scoped API routes × 12 collection values (432 requests), looking for a named collection answered with another collection's rows. No route did that; this was the one false zero. The same pass ran a second page sweep (251 entity pages, all collections, mobile), a sitemap sample (347 of 131,877 URLs: all 200, self-canonical, indexable), 309 internal links (no dead link; the 19 redirects are sign-in pages and the scoped moment resolver) and the social card for 168 page types (167 fine; one is a CDN the sandbox cannot reach). No other defect.
+
+**Test.** `__tests__/api-market-analytics.test.ts` — the Panini request gets 400, no `totals`/`daily`, and the daily RPC is never read; fails with the guard removed (planted). Preflight green (6 steps, 258 tree-walking guards).
+
+**Revert.** `git revert` the code commit (subject: "market-analytics: refuse Panini instead of a zero from a table without its sales"). No DB change.
+
 ### 2026-12-04 · 1:10 AM PT — 🩺 HEALTH (overnight pass, cloud clone, repo attached) — **GREEN; 0 shipped; every carried item closed**
 - Security `[]` ×4, R118 0, stalled `[]`, trust 1 breach (Origins Box/Case recipe — inner packs still absent from `pack_distributions`), beacon 0/24 h, Vercel 5 chronic groups/6 h, CI on `ade8cba` all green, prod `dpl_AYpZWZHR` READY.
 - Post-ship watch: Pinnacle derive time-bound (`20261204071537`) ok on both ticks since (11:37 PM 1,000; 12:37 AM 1,003). UFC Aptos retry not yet run.
