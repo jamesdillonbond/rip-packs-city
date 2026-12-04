@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-03 · 4:25 PM PT — ⚙ WATCHLIST: topshot-sales-history-backfill silence threshold matches GitHub delivery (closes inbox 2026-12-03T1617Z)
+- **Shipped:** migration `20261204002537` (applied + file): `pipeline_cadence_watchlist` row 1014/2028 → **2880/2880 min** (48 h), severity stays `info`.
+- **Why:** re-derived — not a stall and not a stale seed alone. The lane is a GitHub-scheduled queue drain (asks 96/day); GitHub now delivers it ~1/day (3–5/day through 11-29, 1/day 12-02 and 12-03). Gaps 1,135–1,521 min, every run ok, `rows_written` 0 every day for 90 d (`queue_empty`). The filing’s suggested 1,300–1,500 was already beaten by the 12-02 → 12-03 gap (1,521). Delivery is watched repo-wide by `rpc_gha_schedule_watchdog`; 48 h stays inside the ~73 h `pipeline_runs` retention (#56).
+- **Revert:** `UPDATE public.pipeline_cadence_watchlist SET max_silent_minutes = 1014, max_minutes_without_success = 2028 WHERE pipeline = 'topshot-sales-history-backfill';`
+
 ### 2026-12-03 · 16:18 PT — 🛠 CODE (E5): invocation heartbeats on wallet-backfill-{allday,pinnacle,ufc,candy}; ratchet BUDGET 14→10
 
 Trevor live "do all you can" → executed the E5 code change (normally a handoff). **Verified in a cloud Linux clone** (the laptop VM can't load vitest's rolldown binding; this cloud container can): `npm ci` + after-route-heartbeat-ratchet + heartbeat-marker-precedes-the-terminal-row (39/39) + `tsc --noEmit` clean + `lint:ratchet` baseline 150 unchanged. The 4 highest-margin `after()` wallet-backfill routes (allday peak 478k/600k ms wall, pinnacle 351k/600k, candy/ufc 300k) wrote a terminal `pipeline_runs` row with no invocation heartbeat → a `maxDuration` kill was invisible. Added `writeInvocationHeartbeat(...)` as the first `after()` statement (golazos pattern) + import from `@/lib/pipeline/heartbeat`; BUDGET 14→10 (MISSING now 10). Shipped files are md5-identical to the cloud-tested ones.
