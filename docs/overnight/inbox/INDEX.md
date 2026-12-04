@@ -1,4 +1,4 @@
-# Inbox index — 730 live filings
+# Inbox index — 731 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,8 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-04 — 4 filings
+## 2026-12-04 — 5 filings
 
+- [pack-index-mints failing every run since 8:37 AM PT 12-04: HTTP 530 / Cloudflare 1033 from the Dapper studio-platform host (upstream down, 27 IDs waiting, lane already zero-yield) — re-read; act only if still down after ~12 h — rpc-daytime-monitor, MEDIUM-LOW](2026-12-04T1906Z-rpc-daytime-monitor-pack-index-mints-upstream-530-1033.md)
 - [✅ RESOLVED (the arm B kill is the one `20261204145649` already contains; 4 of 4 ticks ok since; arm B not chunked unless `pinnacle-wmc-drift-arm` fails more than 2× in 7 days) — ❌ FAIL 1 of 3 — owed checks from the 12-03 evening thread: pinnacle derive killed once at 1:37 AM PT in ARM B (line 85, un-chunked drift slot), 2:37 AM tick absent, backlog 0; buyer-backfill heartbeats PASS; E5 24 h kills PASS (94 unpaired = gha-schedule + dead-lane-backstop by design) — one-shot verification pass, MEDIUM](2026-12-04T1715Z-owed-checks-12-03-evening-thread.md)
 - [✅ FIXED 12-03 11:15 PM PT (Claude Code, `20261204071537`: arm A in 200-row chunks under a 45 s clock budget, arm B only with budget left; measured: 2 ms/row in isolation, killed in ARM B at 10:39:25 PM among the :37–:39 wmc writers, so no fixed cap is safe; 4,007-row backlog drained by hand in 13 s → 0) — pinnacle-wmc-render-id derive failed 4 ticks in a row since the 1,200 cap (7:37–10:37 PM PT, derived 0, backlog +~1,000/h; quiet DB) — do 0406Z step 2: measure ms/row per arm, size the cap — rpc-daytime-monitor, MEDIUM](2026-12-04T0705Z-rpc-daytime-monitor-pinnacle-derive-four-straight-timeouts.md)
 - [✅ FIXED 12-03 11:15 PM PT (with 0705Z, `20261204071537`) — pinnacle-wmc-render-id 7:37 PM PT tick timed out AFTER the 1,200-row cap (20261204014756) — backlog 1,000 < cap still hit 90 s; symptom, re-read the next 2 ticks then size the cap from measured ms/row — rpc-daytime-monitor, MEDIUM-LOW](2026-12-04T0406Z-rpc-daytime-monitor-pinnacle-derive-cap-tick-still-timed-out.md)
