@@ -41,6 +41,7 @@ Added 12-04 5:15 AM PT by the autonomous Claude Code session that ran alongside 
 4. **[P2, Claude Code / attended, 0 nights] Apply the staged `wmc-fmv-stuck-resync` fix** (`docs/proposals/wmc-fmv-stuck-resync-per-collection-STAGED-MIGRATION.sql`, runbook in its header). The daily run was killed at 600 s on 12-04 4:33 AM PT and kept nothing; read the 12-05 run first.
 5. **[P2, Claude Code / attended, 0 nights] Bound the drift arm of `derive_pinnacle_wmc_from_catalog()`.** The caller's re-send carried the 4:37 AM PT tick (2 attempts); the function itself still needs the bound.
 6. **[P3, Trevor, 0 nights] Panini packs: 219 of 390 show "stats last refreshed more than 24 h ago", by construction** (60 pack pages a run, ~56 h for a full pass, 24 h threshold). Raise the per-run cap or the threshold.
+7. **[P2, Trevor, 0 nights] Decide how an unattended session should pace its own load.** The 12-04 autonomous session saw 7 statement-timeout kills in its window against 0 and 1 on the two nights before; five overlap its own 14 builds or reads. Numbers and the proposed rules: `docs/handoff-2026-12-04-autonomous-session.md` (first bullet under "Failed / blocked", queue item 13).
 
 ## Failed / blocked / reverted
 - Lock / FREEZE (mount copy) / stranded-output sweep skipped: no laptop folders connected to this session. No reverts.
