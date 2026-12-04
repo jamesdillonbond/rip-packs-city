@@ -1817,7 +1817,8 @@ const PINS = [
     // after the wallet post-pass is not nameless until the daily heal.
     fn: "derive_pinnacle_wmc_from_catalog",
     test: "supabase/tests/derive_pinnacle_wmc_from_catalog.sql",
-    migration: "supabase/migrations/20261019010856_audit_20261018_derive_pinnacle_wmc_fills_player_name.sql",
+    // Repointed 2026-12-03: two arms (underived every call + rotating 1/24 drift slot).
+    migration: "supabase/migrations/20261204012837_audit_20261203_derive_pinnacle_wmc_two_arms_underived_plus_rotating_drift.sql",
   },
   {
     fn: "get_user_top_owned_moments",

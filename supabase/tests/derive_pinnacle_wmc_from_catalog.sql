@@ -13,7 +13,7 @@
 --   * the return value is the number of rows updated, and a second run updates 0.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261019010856_audit_20261018_derive_pinnacle_wmc_fills_player_name.sql).
+-- (supabase/migrations/20261204012837_audit_20261203_derive_pinnacle_wmc_two_arms_underived_plus_rotating_drift.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 -- Runs inside a rolled-back transaction so it leaves no residue.
 
@@ -32,17 +32,60 @@ CREATE OR REPLACE FUNCTION public.derive_pinnacle_wmc_from_catalog()
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
+ SET statement_timeout TO '90s'
 AS $function$
 DECLARE
   v_count integer;
+  v_drift integer;
+  v_slot  integer := extract(hour FROM (now() AT TIME ZONE 'UTC'))::integer;
 BEGIN
-  -- 2026-10-18: player_name is FILLED here too (NULL or the literal 'Unknown' only,
-  -- never rewritten). It is the pin's `characters` trait, formatted exactly as the
-  -- canonical heal backfill_pinnacle_wmc_metadata_from_editions formats it ("Simba",
-  -- "Poe Dameron & BB-8", "Simba, Timon & Pumbaa"; an object pin with no character
-  -- reads as its character_name). Before this, a row whose render_id landed after the
-  -- wallet post-pass got character_name here but player_name only from the daily
-  -- 3:33 AM PT heal, up to ~21 h later (41 rows of one wallet, 10-18).
+  -- 2026-12-03: TWO ARMS instead of one full sweep (the full sweep read 91k joined rows to update ~1k,
+  -- 87 s cold, and timed out at 90 s on 1 run in 3 once owner discovery grew the backlog).
+  -- ARM A (every call): rows that HAVE a render_id but were never derived (character_name IS NULL),
+  --   read through idx_wmc_pinnacle_render_set_underived. This is the hourly lane's own output and
+  --   any other writer's render_id; 998 of the 1,009 rows the full sweep would have changed on 12-03.
+  -- ARM B (rotating): the full drift check, but only for catalog render_ids in this UTC hour's slot
+  --   (abs(hashtext(render_id)) % 24). Every (row, catalog) pair is still checked once a day; catalog
+  --   drift (a renamed pin) and a row another writer named wrongly now heal within 24 h, not 1 h.
+  -- player_name is FILLED (NULL or the literal 'Unknown' only, never rewritten) in both arms, from the
+  -- pin's `characters` trait formatted as backfill_pinnacle_wmc_metadata_from_editions formats it.
+  UPDATE wallet_moments_cache w
+  SET character_name = c.character_name,
+      set_name       = c.set_name,
+      mint_count     = COALESCE(c.total_minted, w.mint_count),
+      image_url      = c.thumbnail_url,
+      player_name    = CASE
+                         WHEN w.player_name IS NULL OR w.player_name = 'Unknown'
+                         THEN COALESCE(ch.player, w.player_name)
+                         ELSE w.player_name
+                       END
+  FROM pinnacle_catalog c
+  CROSS JOIN LATERAL (
+    SELECT COALESCE(
+             CASE cardinality(a.arr)
+               WHEN 0 THEN NULL
+               WHEN 1 THEN a.arr[1]
+               ELSE array_to_string(a.arr[1:cardinality(a.arr) - 1], ', ')
+                    || ' & ' || a.arr[cardinality(a.arr)]
+             END,
+             NULLIF(btrim(c.character_name), '')
+           ) AS player
+      FROM (
+        SELECT ARRAY(
+          SELECT btrim(u.x)
+            FROM unnest(c.characters) WITH ORDINALITY AS u(x, o)
+           WHERE btrim(u.x) <> ''
+           ORDER BY u.o
+        ) AS arr
+      ) a
+  ) ch
+  WHERE w.render_id = c.render_id
+    AND w.collection_id = '7dd9dd11-e8b6-45c4-ac99-71331f959714'
+    AND w.render_id IS NOT NULL
+    AND w.character_name IS NULL
+    AND c.character_name IS NOT NULL;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+
   UPDATE wallet_moments_cache w
   SET character_name = c.character_name,
       set_name       = c.set_name,
@@ -76,6 +119,7 @@ BEGIN
   WHERE w.render_id = c.render_id
     AND w.collection_id = '7dd9dd11-e8b6-45c4-ac99-71331f959714'
     AND c.character_name IS NOT NULL
+    AND abs(hashtext(c.render_id)) % 24 = v_slot
     AND (
       w.character_name IS DISTINCT FROM c.character_name
       OR w.set_name IS DISTINCT FROM c.set_name
@@ -83,8 +127,8 @@ BEGIN
       OR w.mint_count IS DISTINCT FROM COALESCE(c.total_minted, w.mint_count)
       OR ((w.player_name IS NULL OR w.player_name = 'Unknown') AND ch.player IS NOT NULL)
     );
-  GET DIAGNOSTICS v_count = ROW_COUNT;
-  RETURN v_count;
+  GET DIAGNOSTICS v_drift = ROW_COUNT;
+  RETURN v_count + v_drift;
 END;
 $function$;
 -- <<< END verbatim derive_pinnacle_wmc_from_catalog <<<
@@ -121,6 +165,29 @@ SELECT _assert_eq((SELECT mint_count::text FROM public.wallet_moments_cache WHER
 SELECT _assert_eq((SELECT mint_count::text FROM public.wallet_moments_cache WHERE moment_id='m3'), '7', 'a NULL catalog total keeps the row''s own mint_count');
 
 SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '0', 'idempotent: a second run updates nothing');
+
+-- 2026-12-03 — the ROTATING drift arm. A row that is already derived (character_name set) but disagrees
+-- with its catalog row is fixed only on its catalog render's UTC-hour slot (abs(hashtext) % 24), and a
+-- render in another slot is left for its own hour. now() is fixed inside this transaction, so the slot
+-- computed here is the one the function sees. Render ids are picked so one is IN the slot, one is NOT.
+CREATE TEMP TABLE _slot AS
+  SELECT (SELECT 'R-IN-'  || g FROM generate_series(1,500) g WHERE abs(hashtext('R-IN-'  || g)) % 24 =  extract(hour FROM (now() AT TIME ZONE 'UTC'))::int LIMIT 1) AS r_in,
+         (SELECT 'R-OUT-' || g FROM generate_series(1,500) g WHERE abs(hashtext('R-OUT-' || g)) % 24 <> extract(hour FROM (now() AT TIME ZONE 'UTC'))::int LIMIT 1) AS r_out;
+INSERT INTO public.pinnacle_catalog SELECT r_in,  'Nemo', ARRAY['Nemo'], 'Reef NEW', 5, 'https://img/in'  FROM _slot;
+INSERT INTO public.pinnacle_catalog SELECT r_out, 'Dory', ARRAY['Dory'], 'Reef NEW', 5, 'https://img/out' FROM _slot;
+INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id, character_name, set_name, image_url, player_name, mint_count)
+  SELECT :pin::uuid, 'd-in',  r_in,  'Nemo', 'Reef OLD', 'https://img/in',  'Nemo', 5 FROM _slot;
+INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id, character_name, set_name, image_url, player_name, mint_count)
+  SELECT :pin::uuid, 'd-out', r_out, 'Dory', 'Reef OLD', 'https://img/out', 'Dory', 5 FROM _slot;
+-- an UNDERIVED row on the out-of-slot render: arm A must still fill it this hour
+INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id)
+  SELECT :pin::uuid, 'u-out', r_out FROM _slot;
+
+SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '2', 'one drifted row in this hour''s slot + one underived row; the out-of-slot drift waits');
+SELECT _assert_eq((SELECT set_name FROM public.wallet_moments_cache WHERE moment_id='d-in'),  'Reef NEW', 'drift on a render in this hour''s slot is healed');
+SELECT _assert_eq((SELECT set_name FROM public.wallet_moments_cache WHERE moment_id='d-out'), 'Reef OLD', 'drift on a render in ANOTHER slot is left for its own hour');
+SELECT _assert_eq((SELECT character_name || '|' || set_name || '|' || player_name FROM public.wallet_moments_cache WHERE moment_id='u-out'), 'Dory|Reef NEW|Dory', 'an underived row is filled whatever its slot (arm A)');
+SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '0', 'idempotent within the hour');
 
 SELECT '✓ derive_pinnacle_wmc_from_catalog: all assertions passed' AS result;
 
