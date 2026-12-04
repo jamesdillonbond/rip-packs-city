@@ -69,7 +69,7 @@ Every counter in a record is a hypothesis; the screenshot is the evidence.
   **Added 2026-10-04 (390 + 320 px sweeps, 228 paths):** `/insights` "9% of rips pull $0"
   (the pack-reality stat); `/insights/market` chart axis "$0.00" and the copy "(price > $0)";
   `/<c>/packs` the "Show $0 / reward packs" filter chip. Every "Unknown" on an entity
-  page's market-cap tile is its honest unknown-cap state ("no burn count published" /
+  page's market-cap tile is its honest unknown-cap state ("holder split not known yet", which read "no burn count published" until 2026-12-04 /
   "≤ $X on minted supply"), not a missing value.
   An anonymous `401 /api/profile/saved-wallets?collectionId=…` on every `/<c>/collection`
   and `/<c>/sets` page is the signed-in probe (`lib/profile/saved-wallet-for-collection.ts`;
