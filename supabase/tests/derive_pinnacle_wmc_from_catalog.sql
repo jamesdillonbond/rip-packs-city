@@ -10,10 +10,12 @@
 --     "A & B", "A, B & C" — falling back to character_name for a pin with no character;
 --   * an existing player_name is never rewritten;
 --   * a non-Pinnacle row with the same render_id is untouched;
---   * the return value is the number of rows updated, and a second run updates 0.
+--   * the return value is the number of rows updated, and a second run updates 0;
+--   * the underived arm writes at most 1,200 rows per call, never jams on a row with no named catalog
+--     match, and drains the remainder on the next call.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261204012837_audit_20261203_derive_pinnacle_wmc_two_arms_underived_plus_rotating_drift.sql).
+-- (supabase/migrations/20261204014756_audit_20261203_derive_pinnacle_wmc_cap_underived_arm_1200.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 -- Runs inside a rolled-back transaction so it leaves no residue.
 
@@ -49,6 +51,11 @@ BEGIN
   --   drift (a renamed pin) and a row another writer named wrongly now heal within 24 h, not 1 h.
   -- player_name is FILLED (NULL or the literal 'Unknown' only, never rewritten) in both arms, from the
   -- pin's `characters` trait formatted as backfill_pinnacle_wmc_metadata_from_editions formats it.
+  -- 2026-12-03 (later): ARM A is CAPPED at 1,200 rows per call. The cost is the WRITE, not the read:
+  --   every derived row is a non-HOT update through wallet_moments_cache's 22 indexes (~45-56 ms/row
+  --   cold), so an uncapped arm A facing a failed tick's leftovers (~2,000 rows) ran past 90 s, failed,
+  --   and doubled the next tick's backlog. The cap picks only rows WITH a named catalog match, so every
+  --   picked row is updated and leaves the partial index: the head can never jam on unmatchable rows.
   UPDATE wallet_moments_cache w
   SET character_name = c.character_name,
       set_name       = c.set_name,
@@ -83,7 +90,17 @@ BEGIN
     AND w.collection_id = '7dd9dd11-e8b6-45c4-ac99-71331f959714'
     AND w.render_id IS NOT NULL
     AND w.character_name IS NULL
-    AND c.character_name IS NOT NULL;
+    AND c.character_name IS NOT NULL
+    AND w.id IN (
+      SELECT u.id
+        FROM wallet_moments_cache u
+        JOIN pinnacle_catalog uc ON uc.render_id = u.render_id
+       WHERE u.collection_id = '7dd9dd11-e8b6-45c4-ac99-71331f959714'
+         AND u.render_id IS NOT NULL
+         AND u.character_name IS NULL
+         AND uc.character_name IS NOT NULL
+       LIMIT 1200
+    );
   GET DIAGNOSTICS v_count = ROW_COUNT;
 
   UPDATE wallet_moments_cache w
@@ -188,6 +205,22 @@ SELECT _assert_eq((SELECT set_name FROM public.wallet_moments_cache WHERE moment
 SELECT _assert_eq((SELECT set_name FROM public.wallet_moments_cache WHERE moment_id='d-out'), 'Reef OLD', 'drift on a render in ANOTHER slot is left for its own hour');
 SELECT _assert_eq((SELECT character_name || '|' || set_name || '|' || player_name FROM public.wallet_moments_cache WHERE moment_id='u-out'), 'Dory|Reef NEW|Dory', 'an underived row is filled whatever its slot (arm A)');
 SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '0', 'idempotent within the hour');
+
+-- 2026-12-03 — the underived arm is CAPPED at 1,200 rows per call (each derived row is a non-HOT write
+-- through 22 indexes in production). 1,201 matchable underived rows + 5 underived rows whose render has NO
+-- named catalog row (unmatchable, and inserted FIRST so a naive LIMIT would pick them and jam): the first
+-- call derives exactly 1,200, the second the last 1, and the unmatchable rows are never counted.
+INSERT INTO public.pinnacle_catalog VALUES ('R-CAP', 'Stitch', ARRAY['Stitch'], 'Ohana', 9, 'https://img/cap');
+INSERT INTO public.pinnacle_catalog VALUES ('R-NONAME', NULL, ARRAY[]::text[], 'Ohana', 9, 'https://img/noname');
+INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id)
+  SELECT :pin::uuid, 'jam-' || g, CASE WHEN g % 2 = 0 THEN 'R-NONAME' ELSE 'R-NOT-IN-CATALOG' END FROM generate_series(1, 5) g;
+INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id)
+  SELECT :pin::uuid, 'cap-' || g, 'R-CAP' FROM generate_series(1, 1201) g;
+SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '1200', 'the underived arm writes at most 1,200 rows per call');
+SELECT _assert_eq((SELECT count(*) FROM public.wallet_moments_cache WHERE moment_id LIKE 'cap-%' AND character_name IS NULL)::text, '1', 'one matchable row is left for the next call');
+SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '1', 'the next call drains the remainder: the unmatchable rows did not take the cap');
+SELECT _assert_eq((SELECT count(*) FROM public.wallet_moments_cache WHERE moment_id LIKE 'jam-%' AND character_name IS NULL)::text, '5', 'rows with no named catalog match stay underived and uncounted');
+SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '0', 'idempotent after the drain');
 
 SELECT '✓ derive_pinnacle_wmc_from_catalog: all assertions passed' AS result;
 
