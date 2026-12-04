@@ -56,6 +56,10 @@ The walk only knows wallets that are already indexed or in `topshot_ownership_wa
 - **Cost model.** The dispatch SELECT scores every candidate before its top-N sort, so its cost does NOT depend on `p_max`: ~155 k buffers whether the limit is 40 or 120.
   The three stock counts (`backlog`, `skipped_predicted_uncovered`, `unpredicted`) cost ~1.15 M buffers, so they run only on the :02 and :30 ticks. Other ticks log them as NULL, never 0.
   ⛔ Read pgss blocks/call before changing this lane's cadence (the 10-17 9:24 AM revert).
+- **Resolved rows are stamped, not re-checked (`20261204154557`).** A queue row whose id has since been mapped was never retired, and the dispatch probed all of them every tick: on 12-04, 46,939 of the 46,942 rows it read were already mapped (146 k buffers a tick to send 0; 113,731 of the 294,351 queue rows were resolved).
+  The stock ticks (:02 / :30) now set `resolved_at` on every live row whose id is in the id map or `moments`, and take the stock counts from the live rows straight after. A row is live while `resolved_at` is NULL or older than `last_seen_at`, so a row the walk re-queues is live again.
+  Every tick reads live rows only and keeps its three `NOT EXISTS` checks. Dispatch and stock step each have their own block. `SET LOCAL rpc.unmapped_stock_tick = 'on'` forces a stamp-and-count by hand; the pin uses the same seam.
+  ⚠ A stamped row whose id later leaves both maps waits for the walk to see it unplaced again before it is sent.
 - **Flow:** 60-request bursts at minute 2 mod 4; the other Flow script bursts sit at 1 and 3 mod 4. 24 h before the raise: 0 `http_429`.
 - 10-17 sample: 205,932 queue rows; actionable backlog ~23 k; ~166 k skipped as predicted-uncovered. One walk adds ~2 k actionable ids, so a backlog that stops falling between walks is the signal to revisit the rate.
 

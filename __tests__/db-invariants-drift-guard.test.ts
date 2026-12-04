@@ -1844,6 +1844,14 @@ const PINS = [
     migration: "supabase/migrations/20261128192807_audit_20261128_candy_wmc_fmv_targeted_null_fill.sql",
   },
   {
+    // Pinned 2026-12-04 (new): the Top Shot unmapped-id dispatch stamps queue rows whose id has since
+    // been mapped (resolved_at) and skips them; 46,939 of the 46,942 rows it read each 4-minute tick
+    // were already mapped. Dispatch and stock step each have their own block.
+    fn: "topshot_index_unmapped_dispatch",
+    test: "supabase/tests/topshot_index_unmapped_dispatch.sql",
+    migration: "supabase/migrations/20261204154557_audit_20261204_unmapped_dispatch_stamps_resolved_rows.sql",
+  },
+  {
     // Pinned 2026-12-04 (new): the daily wallet-price backstop runs one block per collection,
     // so a statement_timeout kill keeps the collections already finished (the 12-04 4:33 AM PT
     // run fixed 3,564 rows in two collections, was killed in the third and kept nothing).
