@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 10:44 AM PT — UFC Strike: no live ask and no sale in a year means no published price (29 editions withdrawn)
+**Decision made for Trevor ("make decisions on these yourself", ~10:30 AM PT): a UFC Strike edition with no live single ask on Aptos AND no sale in the trailing 365 days publishes no price.** Migration `20261204184349_audit_20261204_ufc_price_withdrawn_without_ask_or_sale_in_a_year` (applied 10:43 AM PT) adds one arm to the UFC ask-cap trigger `fmv_snapshots_cap_ufc_to_aptos_ask`: such a snapshot is written as a withdrawn price (`fmv_usd` NULL, `NO_DATA`, `algo_version` + `_silent`). The same migration inserted one fresh snapshot for each edition the rule covers today.
+
+- **Measured before, 12-04 ~10:30 AM PT, 582 priced UFC editions:** 435 with a live ask (untouched, the ask is already their ceiling); 147 without, of which 118 sold inside a year (untouched) and 29 did not. Those 29 carried $13,717 of the $20,567 catalog sum: a 1/1 at $6,300 on one sale 680 days old, a /10 at $4,500 on a sale 594 days old that went back to its seller's wallet.
+- **After:** 29 rows written, all NULL / `NO_DATA` / `_silent`; `edition_fmv_current` refreshed by hand: UFC 552 priced, 72 without a price, catalog sum $6,849, highest price $1,000. Held Moments affected: 5 across 5 wallets ($1,113); wallet readers keep the last cached price on the stale line (20261110175500).
+- **Why not a day count on the whole collection:** UFC clears about one sale a month, so collection-wide silence is its normal state, and a day count would withdraw the 435 prices a buyer can act on today.
+- **Fail-open:** with the listings lane dark (no `ufc_aptos_listings` row re-confirmed in 3 days) nothing is withdrawn. Not self-perpetuating: both UFC writers reprice from `sales`.
+- Pin `supabase/tests/fmv_snapshots_cap_ufc_to_aptos_ask.sql` re-pinned with R6–R9 (two planted defects each redden it: dropping the lane gate, dropping the 365-day bound); drift guard re-pointed. Function body md5 `474cf26b…` → `d2631063…`, verified equal to the file.
+- **Revert:** re-apply the function body in `20261126174033`, then `DELETE FROM fmv_snapshots WHERE collection_id = '9b4824a8-736d-4a96-b450-8dcc0c46b023' AND algo_version LIKE '%\_silent';` and `SELECT refresh_edition_fmv_current();`.
+
 ### 2026-12-04 · 10:42 AM PT — 🔎 One-week check of the 11-27 Top Shot changes (read-only): parallel hold n = 0 first sales (deferred to 12-14), caches and pool-skew healthy, 476 of 982 drawn pools cleared, Fit Check still $40 / not +EV
 
 - Detail in focus.md, 11-27 ~10:58 AM steer, "12-04 read". No falsifier tripped; nothing changed in prod. Revert: none (docs only).
