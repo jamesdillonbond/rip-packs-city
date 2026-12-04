@@ -12,6 +12,26 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 5:40 AM PT — All Day squeeze board on the snapshot ladder (it failed its page read 6 times in 7 days)
+
+**What.** `/insights/allday-squeeze` (NFL All Day's lock-rate squeeze board) now reads through the board snapshot ladder, as Top Shot's `/insights/squeeze` has since 11-26. New board key `allday-squeeze`, warmed every 15 min by `/api/cron/refresh-insights-cache` (12 boards now). The page serves the warmed snapshot, falls back to a live read, and on a failed live read serves the last complete board with its own read time; only with neither does it show the degraded notice.
+
+**Why.** Vercel's 7-day error groups: `[insights/allday-squeeze] initial fetch … read exceeded 8000ms` 6 times, most recently 12-03 8:38 PM PT. The page ran `allday_squeeze_board` directly on every 5-minute regeneration, and each overrun was served as "couldn't load" for the whole window. The page was added 10-27, a month before Top Shot's board moved to the ladder, and was never moved with it.
+
+**Cost (measured 5:30 AM PT, one `EXPLAIN (ANALYZE, BUFFERS)` of the page's own query).** 16,755 buffers, 668 ms with 1,221 of them read from disk; 923 editions match, top 200 returned. The warm adds one such read per 15 min and removes the per-regeneration read whenever the snapshot is fresh, so DB work goes down for any visited window. The warm cron runs its builders in parallel under a 60 s wall; its last 14 ticks took 2.8–16.2 s.
+
+**Also.** `fetchSqueezeDefault` and the new `fetchAllDaySqueezeDefault` share one helper; the failure label in the cron's telemetry is each collection's own view name.
+
+**Tests.** `__tests__/lib-insights-squeeze-default.test.ts` (All Day builder against a PostgREST stand-in; wiring pins for the cron and the page), `__tests__/insights-allday-squeeze-page.test.tsx` (own ladder key; failed read with no snapshot; rows arriving with a failed read are dropped; last-good snapshot served with its own stamp), the two cron tests (12 boards), `__tests__/insights-board-degraded-wiring-guard.test.ts` (added to the cached list). Seven planted defects (wrong ladder key, Top Shot's filter, render-clock stamp, not warmed, failed read reported ok, wrong failure label, rows kept on failure) each fail at least one test; the seventh survived the first draft and got its own case.
+
+**A guard corrected.** `__tests__/cached-boards-surface-their-snapshot-age.test.ts` derives its population from every page that calls `readBoardOrLive` and read only the files beside each page. All Day's page renders Top Shot's client from the sibling directory, so the guard called a page that does show its "Updated" stamp stampless (preflight red, 1 of 258 tree-walking guards). It now follows a page's import into a sibling board directory. Two planted defects: the borrowed client dropping its stamp fails both boards; the guard not following the import fails two cases.
+
+**Not moved.** `/insights/allday-set-squeeze` and `/insights/set-squeeze` still read directly; neither appears in the 7-day error groups.
+
+**Watch.** `select extra from pipeline_runs where pipeline='refresh-insights-cache' order by started_at desc limit 1` should list `allday-squeeze` among the warmed boards from the first tick after the deploy; `node scripts/qa/insights-degraded-census.mjs` (also the `board-census` job on Smoke Tests) reads the page.
+
+**Revert.** `git revert` the code commit (subject: "insights: All Day squeeze board on the snapshot ladder"). No DB change; the `allday-squeeze` row in `public_board_snapshots` is inert once nothing reads it.
+
 ### 2026-12-04 · 5:20 AM PT — 🔔 Smoke Tests now runs the degraded-board census after every production deploy
 
 **What.** The degraded-board census now runs by itself after every production deploy: a `board-census` job in `.github/workflows/smoke-tests.yml` (same trigger as the smoke job, plus that workflow's daily schedule). It fetches every `/insights` board's served HTML and goes red, naming the board, when one is serving a failed read. This morning both such boards were found by hand, hours apart; this job would have flagged each within minutes of its deploy.
