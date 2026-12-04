@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 9:20 AM PT — 🔎 Owed checks from the 12-03 evening thread (read-only, filing only): Pinnacle derive 1 of 9 ticks FAILED (arm B), buyer-backfill heartbeats PASS, E5 kills PASS
+
+Filing: `docs/overnight/inbox/2026-12-04T1715Z-owed-checks-12-03-evening-thread.md`. (1) `pinnacle-wmc-render-id` after `20261204071537`: 8 of 9 ticks clean (derived 1,000–1,091); the 1:37 AM PT tick hit a statement timeout, killed at `derive_pinnacle_wmc_from_catalog()` line 85 = ARM B (un-chunked drift-slot UPDATE); the 2:37 AM tick has no row at all; backlog 0. (2) Top Shot / All Day / Golazos buyer-backfill heartbeats each paired with their terminal row. (3) 94 heartbeats without a terminal in 24 h, all `gha-schedule-heartbeat` (85) and `dead-lane-backstop-heartbeat` (9), which have no same-named terminal by design; every `after()` route paired. Nothing changed in prod or code. **Revert:** delete the filing, its INDEX line (count 730 → 729) and this entry.
+
 ### 2026-12-04 · 8:33 AM PT — ✅ VERIFIED live: queue batch `d46b3cc50` (Panini stale flags 219 → 0 of 390, grails refusal, set page cached on demand, search order); CI, smoke and DOM smoke green
 
 **What:** the after-deploy read of the 8:19 AM PT queue batch (`d46b3cc50`). Nothing shipped here.
