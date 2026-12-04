@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 7:26 AM PT — 🔎 APPLIED `20261204152605` — search: last names rank by how much the player is collected, and dotted initials match ("curry" → Steph, "james" → LeBron, "d.j. moore" → DJ Moore)
+**What shipped (prod DB, applied 7:26 AM PT as `20261204152605`; the file is the next commit).** `rpc_search_catalog`, the function behind `/api/search` and the concierge's catalog search, by eight in-place splices of the live body. Three changes, players only: a name also matches with punctuation dropped on both sides; a player with any word of the name starting with the query counts as a prefix hit; among those, popularity weighs ln(1 + n) / 8 instead of / 20.
+
+**Before → after (the function called on production, then the live `/api/search`).** "curry": Seth Curry (23 editions) first → Steph Curry (235) first. "james": no LeBron James in the first ten → LeBron James first, James Harden second. "davis": Davis Mills first, no Anthony Davis in the first ten → Anthony Davis first. "d.j. moore": 0 rows, so the closest-spelling fallback listed A.J. Moore Jr. first → DJ Moore, no fallback. "cj stroud" and "oneal": 0 rows → C.J. Stroud (exact) and Shaquille O'Neal. Unchanged, compared against a temporary copy before the apply: "luka", "stephen curry", "lebron", "trail blazers", "metallic gold le", "buzzer beater".
+
+**Know about.** "wall-e" still leads with WALL•E and now also lists Darren Waller under it ("walle" is inside "waller"). Sets, teams and editions are ranked as before. Cost is flat: two calls of "an" took 2.5 s after and 2.7 s before. The function has no SQL pin (its body is spliced, not literal), so the before/after reads in the migration header are the record.
+
+**Revert.** The same DO block with each old/new pair swapped and the guard hash set to `9305d44f1697f41fc3bbb71be643d43c` (hash before: `dfee26ae14da6e7558339337135400bf`).
+
 ### 2026-12-04 · 7:17 AM PT — 🗄 APPLIED `20261204151601` — Candy's nightly full price-sync (killed at 600 s on 12-04) became a one-twelfth slice on every two-hourly run
 **What shipped (prod DB, applied 7:16 AM PT as `20261204151601`; file, pin and guard in the next commit).** Candy's wallet-price job (`rpc-candy-wmc-fmv-resync`, every 2 hours) no longer runs the once-a-day full force pass. Every run now fills NULL-priced rows as before and then checks one twelfth of the priced editions against their wallet rows (new `resync_candy_wmc_fmv_slice(slot, 12)`, slot = UTC hour / 2), so each wallet row is still compared with its edition's latest snapshot once a day. Each step has its own block, so a failed slice keeps the fill; after a kill in the fill the slice is skipped and logged as skipped. `rows_written` is now the rows that stayed written.
 
