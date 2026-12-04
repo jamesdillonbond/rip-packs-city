@@ -1,0 +1,111 @@
+diff --git a/supabase/tests/get_player_top_sales.sql b/supabase/tests/get_player_top_sales.sql
+index 5ba902f77..682a49448 100644
+--- a/supabase/tests/get_player_top_sales.sql
++++ b/supabase/tests/get_player_top_sales.sql
+@@ -12,8 +12,14 @@
+ --   4. A character the catalog does not name falls through to the legacy read;
+ --      an unknown slug is [].
+ --
++--   6. (2026-12-04) The standard path reads full sale rows only for editions whose best sale
++--      can reach the list (threshold prune) and returns the SAME list as reading every edition:
++--      a second top sale inside one edition, a tie at the cut price, fewer sold editions than
++--      p_limit, and an edition with no sales.
++--
+ -- The function DDL below is VERBATIM from the committed migration
+--- (supabase/migrations/20261021134844_audit_20261021_player_top_sales_and_related_editions_skip_another_persons_editions.sql; was:)
++-- (supabase/migrations/__VERSION___audit_20261204_player_top_sales_threshold_prune.sql; was:)
++-- (supabase/migrations/20261021134844_audit_20261021_player_top_sales_and_related_editions_skip_another_persons_editions.sql; before that:)
+ -- (supabase/migrations/20260929060006_audit_20260928_pinnacle_top_sales_say_which_pins_are_numbered.sql; before that:)
+ -- (supabase/migrations/20260926211939_audit_20260926_pinnacle_character_top_sales_read_the_pins.sql).
+ -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
+@@ -183,6 +189,15 @@ BEGIN
+     -- Merge Append of ordered index scans. The `sold_at DESC` tiebreak INSIDE the
+     -- LATERAL is equally load-bearing: without it, an edition whose sales tie at
+     -- the cut price truncates arbitrarily and the result set changes.
++    -- 2026-12-04: THRESHOLD PRUNE. The LATERAL used to run for EVERY edition of the player, so a
++    -- star's page (LeBron: 146 editions) fetched ~10 full sale rows per edition from the heap to keep
++    -- 10 overall — 10,028 buffers for Shai Gilgeous-Alexander, and an 8 s timeout when cold. Now
++    -- ed_max reads each edition's HIGHEST price index-only (the same per-partition price indexes,
++    -- no heap), cut.t is the p_limit-th highest of those, and the LATERAL runs only for editions whose
++    -- best sale reaches cut.t. That is the same answer: at least p_limit sales (those maxima) are
++    -- priced >= cut.t, so no sale of an edition whose best is below it can make the list. Ties AT
++    -- cut.t are kept (>=). With fewer than p_limit editions sold, cut.t is NULL and every sold edition
++    -- is read, as before. MATERIALIZED is load-bearing: ed_max must be computed once, not per reference.
+     WITH player_editions AS (
+       SELECT id, name, external_id, set_name, tier::text AS tier, thumbnail_url
+       FROM editions
+@@ -192,6 +207,16 @@ BEGIN
+         -- Revelation sales, labelled "Marvin Harrison" on chain.
+         AND (player_id = v_player.id OR (player_name = v_player.name AND NOT public.edition_player_is_other_person(player_id, v_player.id)))
+     ),
++    ed_max AS MATERIALIZED (
++      SELECT pe.id, pe.name, pe.external_id, pe.set_name, pe.tier, pe.thumbnail_url,
++             (SELECT s.price_usd FROM sales s WHERE s.edition_id = pe.id
++               ORDER BY s.price_usd DESC LIMIT 1) AS mx
++      FROM player_editions pe
++    ),
++    cut AS (
++      SELECT (SELECT em.mx FROM ed_max em WHERE em.mx IS NOT NULL
++               ORDER BY em.mx DESC OFFSET v_safe_limit - 1 LIMIT 1) AS t
++    ),
+     top_sales AS (
+       SELECT
+         sa.id::text                          AS sale_id,
+@@ -211,7 +236,8 @@ BEGIN
+         sa.nft_id::text                      AS nft_id,
+         sa.transaction_hash::text            AS transaction_hash,
+         sa.sold_at
+-      FROM player_editions pe
++      FROM ed_max pe
++      CROSS JOIN cut
+       JOIN LATERAL (
+         SELECT s.id, s.edition_id, s.serial_number, s.price_usd, s.marketplace,
+                s.source, s.buyer_address, s.seller_address, s.nft_id,
+@@ -221,6 +247,8 @@ BEGIN
+         ORDER BY s.price_usd DESC, s.sold_at DESC
+         LIMIT v_safe_limit
+       ) sa ON true
++      WHERE pe.mx IS NOT NULL
++        AND (cut.t IS NULL OR pe.mx >= cut.t)
+       ORDER BY sa.price_usd DESC NULLS LAST, sa.sold_at DESC
+       LIMIT v_safe_limit
+     )
+@@ -308,6 +336,38 @@ SELECT _assert_eq((SELECT string_agg(x->>'price_usd', ',') FROM jsonb_array_elem
+ SELECT _assert_eq((SELECT string_agg(x->>'price_usd', ',') FROM jsonb_array_elements(public.get_player_top_sales(:AD::uuid, 'shell-twin', 10)) x),
+   '20', 'CONTROL: a twin row with no recorded relation still matches by name');
+ 
++-- ── 6. (2026-12-04) threshold prune returns the list a full read would ───────
++-- Maxima per edition: P1 100, P2 80, P3 80, P4 5, P5 none.
++INSERT INTO public.players (id, collection_id, name) VALUES
++  ('d0000000-0000-4000-8000-000000000010', :AD::uuid, 'Prune Test');
++INSERT INTO public.editions (id, collection_id, player_id, player_name, name, external_id, set_name, tier) VALUES
++  ('e0000000-0000-4000-8000-000000000011', :AD::uuid, 'd0000000-0000-4000-8000-000000000010', 'Prune Test', 'P1', 'p1', 'Base', 'COMMON'),
++  ('e0000000-0000-4000-8000-000000000012', :AD::uuid, 'd0000000-0000-4000-8000-000000000010', 'Prune Test', 'P2', 'p2', 'Base', 'COMMON'),
++  ('e0000000-0000-4000-8000-000000000013', :AD::uuid, 'd0000000-0000-4000-8000-000000000010', 'Prune Test', 'P3', 'p3', 'Base', 'COMMON'),
++  ('e0000000-0000-4000-8000-000000000014', :AD::uuid, 'd0000000-0000-4000-8000-000000000010', 'Prune Test', 'P4', 'p4', 'Base', 'COMMON'),
++  ('e0000000-0000-4000-8000-000000000015', :AD::uuid, 'd0000000-0000-4000-8000-000000000010', 'Prune Test', 'P5', 'p5', 'Base', 'COMMON');
++INSERT INTO public.sales (edition_id, price_usd, sold_at) VALUES
++  ('e0000000-0000-4000-8000-000000000011', 100, now() - interval '5 days'),
++  ('e0000000-0000-4000-8000-000000000011',  90, now() - interval '4 days'),
++  ('e0000000-0000-4000-8000-000000000012',  80, now() - interval '3 days'),
++  ('e0000000-0000-4000-8000-000000000013',  80, now() - interval '2 days'),
++  ('e0000000-0000-4000-8000-000000000014',   5, now() - interval '1 day');
++-- p_limit 2: the cut is 80, but the SECOND row is P1's own $90 — an edition contributes every sale
++-- above the cut, not just its best one.
++SELECT _assert_eq((SELECT string_agg((x->>'price_usd') || '@' || (x->>'route_slug'), ',') FROM jsonb_array_elements(public.get_player_top_sales(:AD::uuid, 'prune-test', 2)) x),
++  '100@p1,90@p1', 'limit 2: both of P1''s sales outrank every other edition''s best');
++-- p_limit 3: P2 and P3 TIE at the cut (80). Both must be read; the newer sale takes the last slot.
++SELECT _assert_eq((SELECT string_agg((x->>'price_usd') || '@' || (x->>'route_slug'), ',') FROM jsonb_array_elements(public.get_player_top_sales(:AD::uuid, 'prune-test', 3)) x),
++  '100@p1,90@p1,80@p3', 'limit 3: an edition tied AT the cut price is still read (>=, not >)');
++-- p_limit 4: the cut falls to P4's 5, so every sold edition is a candidate.
++SELECT _assert_eq((SELECT string_agg((x->>'price_usd') || '@' || (x->>'route_slug'), ',') FROM jsonb_array_elements(public.get_player_top_sales(:AD::uuid, 'prune-test', 4)) x),
++  '100@p1,90@p1,80@p3,80@p2', 'limit 4: four highest sales, newer first within the tie');
++-- p_limit 10: only FOUR editions have sales, so there is no cut — every sale is returned and the
++-- unsold edition (P5) contributes nothing.
++SELECT _assert_eq((SELECT string_agg((x->>'price_usd') || '@' || (x->>'route_slug'), ',') FROM jsonb_array_elements(public.get_player_top_sales(:AD::uuid, 'prune-test', 10)) x),
++  '100@p1,90@p1,80@p3,80@p2,5@p4', 'limit 10: fewer sold editions than the limit -> every sale, no cut');
++SELECT _assert_eq((public.get_player_top_sales(:AD::uuid, 'prune-test', 3) -> 0 ->> 'edition_name'), 'P1', 'edition fields still come from the edition row');
++
+ SELECT '✓ get_player_top_sales: all assertions passed' AS result;
+ 
+ ROLLBACK;

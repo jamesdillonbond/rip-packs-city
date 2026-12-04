@@ -1,5 +1,7 @@
 # Claude Code handoff — E5: after-route invocation heartbeats (2026-12-03)
 
+> ✅ **DISPOSITIONED 2026-12-03 11:40 PM PT (Claude Code cloud): done the same day it was written.** Two commits on 12-03 (ledger 4:18 PM PT and 5:05 PM PT) converted six routes — `wallet-backfill-{allday,pinnacle,ufc,candy}`, `admin/backfill-topshot-buyers`, `admin/backfill-allday-buyers` — so `BUDGET` is **8**, not the 14 this handoff quotes. The 8 left have no live `after()` caller (named in the ratchet comment); nothing further is owed from this file.
+
 **HEAD at authoring:** `60c258aa8` (origin/main). No code shipped by this Cowork pass for E5 — this is a handoff only, because the change is Next.js route code and the gate is `npx vitest`, which does not run in the device-bridge VM (Windows `node_modules` can't load vitest's rolldown binding under the Linux bridge).
 
 ## Context
