@@ -351,3 +351,39 @@ a FAIL, check what else was failing in that minute.
 `ballerz` line was filed here as true on the reasoning "item-grain collections have no edition sales".
 The data said 843 sales in 24 hours, in another table. For each REVIEW line, read the collection's own
 table before calling an empty answer true.
+
+## Boards serving a failed read — `insights-degraded-census.mjs` (2026-12-04)
+
+```bash
+node scripts/qa/insights-degraded-census.mjs                    # every app/insights/<board>/page.tsx, ~40 s
+node scripts/qa/insights-degraded-census.mjs --base https://<preview>.vercel.app
+```
+
+A board page is prerendered and cached. If its read fails or overruns its budget during a
+regeneration, the page is cached with its "could not be loaded" notice for the whole `revalidate`
+window, at HTTP 200, while the same read answers in milliseconds a minute later (known-issues #33's
+class). The script fetches the served HTML of every board and prints each one carrying the notice
+element (`components/insights/DegradedDataNotice.tsx`) or a board's own "Couldn't load" sentence,
+with `x-vercel-cache` and `age`. Exit 0 none, 1 at least one, 2 too few pages answered to conclude.
+
+**Why it exists: a failed read during a deploy's BUILD is in no runtime log.** The build prerenders
+every board. A read that fails there writes one line to the build log ("`[insights/<label>] initial
+fetch … read exceeded …ms`") and nothing to `get_runtime_errors`, and the smoke test asks only for a
+200. On 2026-12-04 three of eight production builds baked a failed board in this way (Autographs in
+two, Parallel premiums in one); both were found by hand, hours apart. Each board's fix was the
+snapshot ladder (`readBoardOrLive`), which lets a slow live read fall back to the last good board.
+
+### Reading it
+
+- **Run it a minute after a deploy goes READY, then again about 20 minutes later.** `age` near the
+  deploy's own age means the build baked it; a board degraded on both runs is failing at runtime.
+- A DEGRADED board is a fact about what visitors are being served, not about why. The build log
+  (`list_deployment_events`, `builds: 1`) or the runtime error log has the error string.
+- The population is the tree (`discoverInsightsBoards`), so a new board is covered without an edit.
+  A page that does not answer 200 prints as NOT-200 and is never counted as ok (on 12-04 all 46
+  boards answered 200).
+- It reads only the default view. A board that fails only on a filter or a second collection is
+  not seen here; `api-collection-probe.mjs` asks those.
+
+The parser is pinned against the real component's markup, so a change to the notice cannot quietly
+blind the census: `scripts/lib/insights-degraded.mjs`, `__tests__/qa-insights-degraded-census.test.ts`.

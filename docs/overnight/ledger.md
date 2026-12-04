@@ -12,6 +12,21 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 4:59 AM PT — 🧾 Parallel premiums board served a failed build-time read as its whole page; new census finds boards doing that
+
+**What.** A second board was serving a failed read as its whole page, and nothing was looking for that. Both are fixed.
+
+1. **`/insights/parallel-premiums` on the snapshot ladder.** The page read `v_topshot_parallel_premiums` directly under a 25 s budget. The read is ~76k buffers: 0.6–0.7 s warm, 11.5 s on a cold call measured at ~4:42 AM PT, 29.9 s worst in pg_stat_statements. The 4:37 AM PT production build (`dc61ea997`) overran it during prerender — build log, 4:39:16 AM PT: `[insights/Parallel premiums] initial fetch … read exceeded 25000ms` — and the page served "1 of 1 section could not be loaded (Parallel premiums)" until its next regeneration, while the API answered in 0.6 s. The budget cannot go higher (service_role's statement timeout is 30 s). The board now reads through `readBoardOrLive("parallel-premiums", …)`: fresh snapshot → live (still 25 s) → last-good snapshot. The warm cron refreshes it every 15-minute tick (`lib/insights/parallel-premiums-default.ts`, eleventh board). Its "Updated" line is the shared `FreshnessStamp`, so a board served from a snapshot shows the snapshot's own time. The first render after this deploy can still be degraded once, until the first warm tick writes the snapshot (within 15 min).
+2. **New instrument: `scripts/qa/insights-degraded-census.mjs`.** Fetches the served HTML of every `app/insights/<board>/page.tsx` and prints each page carrying the degraded notice or a board's own "Couldn't load" sentence, with cache state and age. A build-time failed read is in no runtime log and the smoke test asks only for a 200. Tonight's build logs (8 most recent READY production builds, 12:30–4:37 AM PT): Autographs failed its prerender in 2, Parallel premiums in 1, no other board in any. First run at 4:44 AM PT: 46 boards asked, 44 ok, 2 degraded (those two). README section in `scripts/qa/README.md`.
+
+**Cost of the warm.** One more read of ~76k buffers per tick, the same order as the squeeze board (~72k, every tick since 11-26). Warm it is 0.6 s; the tick took 5.7–9.3 s before this against a 60 s limit.
+
+**Tests.** `__tests__/insights-parallel-premiums-snapshot-ladder.test.ts` (7; five planted defects each fail one: failed read reported ok, failed read stamped, last-good treated as failed, budget over the statement timeout, hourly warm). `__tests__/qa-insights-degraded-census.test.ts` (7, against the real notice component's markup; three planted defects each fail: parser blind to the notice, board sentence dropped, a redirect read as ok). The two warm-cron tests updated for the eleventh board.
+
+**Watch.** `select extra->'boards' from pipeline_runs where pipeline='refresh-insights-cache' order by started_at desc limit 1` should list `parallel-premiums` with `ok: true`; `duration_ms` on that row should stay well under 60,000. Then `node scripts/qa/insights-degraded-census.mjs` should print 0 degraded.
+
+**Revert.** `git revert` the code commit (subject: "parallel-premiums board on the snapshot ladder; insights degraded census"). No DB change; the `parallel-premiums` row in `public_board_snapshots` is inert without the code.
+
 ### 2026-12-04 · 4:35 AM PT — 🧾 Claims sweep: Autographs board cached a failed cold read for an hour; three false copy lines (market-cap tile, cross-collection, All Day scarcity)
 
 **What.** A 107-page sweep of the live site (every collection tab and every insights board) for sentences that state an empty result or a cause. Four were wrong; all four are fixed in code.
