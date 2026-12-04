@@ -2675,7 +2675,10 @@ const PINS = [
     // Rarible ask on Aptos is capped at it (_aptoscap). 350 of 438 editions read FMV above the ask; median 1.81x.
     fn: "fmv_snapshots_cap_ufc_to_aptos_ask",
     test: "supabase/tests/fmv_snapshots_cap_ufc_to_aptos_ask.sql",
-    migration: "supabase/migrations/20261126174033_audit_20261126_ufc_reopen_on_aptos_and_ask_cap.sql",
+    // Re-pinned 2026-12-04: with NO live ask and no sale of the edition in 365 days the price is withdrawn
+    // (NULL / NO_DATA, _silent) — 29 editions, $13,717 of a $20,567 catalog sum; a dark listings lane withdraws nothing.
+    // (20261204184705 is the same body reading sales_market, the view every FMV function reads — #169.)
+    migration: "supabase/migrations/20261204184705_audit_20261204_ufc_price_withdrawal_reads_sales_market.sql",
   },
   {
     // 2026-10-26 (#202, panini-1.4.1): a Panini LOW price is capped at the edition's lowest live ask.
