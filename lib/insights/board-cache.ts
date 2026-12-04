@@ -86,6 +86,7 @@ export type BoardCacheKey =
   | "pack-sniper"
   | "autographs"
   | "parallel-premiums"
+  | "allday-squeeze"
 
 /** The hot boards the cron proactively warms. `label` feeds the cron's per-board
  *  telemetry; `key` is the snapshot row + the value each page passes to the cache. */
@@ -120,6 +121,11 @@ export const WARM_BOARDS: { key: BoardCacheKey; label: string; warmEveryMs?: num
   // degraded notice as the whole board. Every tick, like the squeeze board at ~72k: the warm keeps the view's
   // pages hot, and FMV behind it moves all day. See lib/insights/parallel-premiums-default.ts.
   { key: "parallel-premiums", label: "Parallel premiums" },
+  // 2026-12-04: NFL All Day's lock-rate squeeze board (~16.7k buffers, 0.7 s with a cold tail). Its page read
+  // the view directly on every 5-minute regeneration and overran the 8 s budget 6 times in a week, each one
+  // served as "couldn't load" for the window. Every tick, like Top Shot's `squeeze` above and for the same
+  // reason: lock counts move hourly and asks continuously. See fetchAllDaySqueezeDefault.
+  { key: "allday-squeeze", label: "All Day squeeze board" },
 ]
 
 /**

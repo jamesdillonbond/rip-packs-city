@@ -72,7 +72,8 @@ describe("public /insights boards keep their honest-degradation wiring", () => {
   // and the board renders empty at HTTP 200. All five discarded `source` until
   // 2026-08-12. Pin that they read it and forward it.
   // squeeze moved here from INLINE_FETCH_BOARDS on 2026-11-26 (board-cache key `squeeze`).
-  const CACHED_BOARDS = ["deals", "first-mint", "rookies", "candy-mlb", "panini-squeeze", "squeeze"] as const
+  // allday-squeeze joined on 2026-12-04 (board-cache key `allday-squeeze`).
+  const CACHED_BOARDS = ["deals", "first-mint", "rookies", "candy-mlb", "panini-squeeze", "squeeze", "allday-squeeze"] as const
 
   for (const board of CACHED_BOARDS) {
     it(`${board} surfaces a live-degraded cache read`, () => {
@@ -132,7 +133,7 @@ describe("public /insights boards keep their honest-degradation wiring", () => {
     // Cheap rot-guard: if a board page still fetches inline via supabaseAdmin and
     // is not in the list above, it is unprotected. Enumerating known-cached boards
     // explicitly (rather than globbing) keeps the failure message actionable.
-    const CACHED = ["candy-mlb", "panini-squeeze", "deals", "first-mint", "rookies", "squeeze"]
+    const CACHED = ["candy-mlb", "panini-squeeze", "deals", "first-mint", "rookies", "squeeze", "allday-squeeze"]
     for (const board of INLINE_FETCH_BOARDS) {
       expect(CACHED).not.toContain(board)
     }

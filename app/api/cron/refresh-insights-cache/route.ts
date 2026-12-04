@@ -33,7 +33,7 @@ import { fetchCandyMlbDefault } from "@/lib/insights/candy-board"
 import { fetchPaniniSqueezeDefault } from "@/lib/insights/panini-board"
 import { fetchPaniniMoreBoards } from "@/lib/insights/panini-more-boards"
 import { fetchPackDropsDefault } from "@/lib/insights/pack-drops-default"
-import { fetchSqueezeDefault } from "@/lib/insights/squeeze-board"
+import { fetchAllDaySqueezeDefault, fetchSqueezeDefault } from "@/lib/insights/squeeze-board"
 import { fetchPackSniperDefault } from "@/lib/insights/pack-sniper-default"
 import { fetchAutographsDefault } from "@/lib/insights/autographs-default"
 import { fetchParallelPremiumsDefault } from "@/lib/insights/parallel-premiums-default"
@@ -57,6 +57,7 @@ const BUILDERS: Record<BoardCacheKey, () => Promise<any>> = {
   "pack-sniper": () => fetchPackSniperDefault(),
   autographs: () => fetchAutographsDefault(),
   "parallel-premiums": () => fetchParallelPremiumsDefault(),
+  "allday-squeeze": () => fetchAllDaySqueezeDefault(),
 }
 
 async function run(request: NextRequest) {

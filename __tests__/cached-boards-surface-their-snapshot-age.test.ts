@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { readFileSync, readdirSync, statSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
 import path from "node:path"
 
 // `degradedFromSource` deliberately returns NO notice for `source: "stale-cache"`,
@@ -47,11 +47,33 @@ function cachedBoards(): string[] {
   })
 }
 
-/** Every .tsx under a board dir, one level deep (clients live beside the page). */
-function boardSources(dir: string): string[] {
-  return readdirSync(path.join(INSIGHTS_DIR, dir))
+/**
+ * The files that render a board: every .tsx in its own dir (clients live beside the
+ * page), PLUS any component one of them imports from a SIBLING board dir.
+ *
+ * ⚠ The sibling leg was added 2026-12-04. /insights/allday-squeeze joined the ladder
+ * that day and renders `../squeeze/SqueezeBoardClient` — Top Shot's client, which
+ * carries the stamp. Reading only the board's own dir, this guard called that page
+ * stampless: a false red on a true property. Following the import keeps the guard
+ * about what is RENDERED, and it still fails if the borrowed client drops its stamp
+ * (see the control below).
+ */
+function boardSourceFiles(dir: string): string[] {
+  const own = readdirSync(path.join(INSIGHTS_DIR, dir))
     .filter((f) => f.endsWith(".tsx"))
-    .map((f) => readFileSync(path.join(INSIGHTS_DIR, dir, f), "utf8"))
+    .map((f) => path.join(INSIGHTS_DIR, dir, f))
+  const borrowed: string[] = []
+  for (const file of own) {
+    for (const m of readFileSync(file, "utf8").matchAll(/from\s+["'](\.\.\/[\w-]+\/[\w-]+)["']/g)) {
+      const target = path.join(INSIGHTS_DIR, dir, `${m[1]}.tsx`)
+      if (existsSync(target)) borrowed.push(target)
+    }
+  }
+  return [...new Set([...own, ...borrowed])]
+}
+
+function boardSources(dir: string): string[] {
+  return boardSourceFiles(dir).map((f) => readFileSync(f, "utf8"))
 }
 
 const CACHED = cachedBoards()
@@ -74,6 +96,22 @@ describe("the population is real (the guard is not vacuous)", () => {
     const typeOnly = `export type ApiResponse = { meta: { fetched_at: string } }`
     expect(/<FreshnessStamp\b/.test(renders)).toBe(true)
     expect(/<FreshnessStamp\b/.test(typeOnly)).toBe(false)
+  })
+})
+
+describe("a board that renders a sibling board's client is judged on that client", () => {
+  it("allday-squeeze's sources include the squeeze client it renders, and nothing it does not import", () => {
+    const files = boardSourceFiles("allday-squeeze").map((f) => path.relative(INSIGHTS_DIR, f).split(path.sep).join("/"))
+    expect(files).toContain("squeeze/SqueezeBoardClient.tsx")
+    expect(files).toContain("allday-squeeze/page.tsx")
+    // Only what is imported: the sibling's own page.tsx is not part of this board.
+    expect(files).not.toContain("squeeze/page.tsx")
+  })
+
+  it("a board that borrows nothing is still read from its own dir only", () => {
+    const files = boardSourceFiles("deals").map((f) => path.relative(INSIGHTS_DIR, f).split(path.sep).join("/"))
+    expect(files.length).toBeGreaterThan(0)
+    expect(files.every((f) => f.startsWith("deals/"))).toBe(true)
   })
 })
 

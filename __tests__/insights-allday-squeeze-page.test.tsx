@@ -17,6 +17,38 @@ vi.mock("@/lib/insights/squeeze-board", () => ({
     board.calls.push(opts)
     return Promise.resolve({ ...board.result, playerResolved: null })
   },
+  // 2026-12-04: the page's read goes through the board-cache ladder. This stands in for the real builder
+  // (pinned against a PostgREST stand-in in lib-insights-squeeze-default.test.ts) with the same contract:
+  // a failed read is ok:false with no rows and no stamp.
+  fetchAllDaySqueezeDefault: () => {
+    board.calls.push("allday-default")
+    const ok = !board.result.error
+    return Promise.resolve({
+      payload: { rows: ok ? (board.result.data ?? []) : [], fetched_at: ok ? "2026-12-04T13:00:00.000Z" : null },
+      ok,
+      rowCount: ok ? (board.result.data ?? []).length : null,
+    })
+  },
+}))
+
+// The ladder itself (fresh snapshot → live → last-good → degraded) is pinned in the board-cache tests. Here
+// it is a stand-in the test can steer: `snapshot` set = there is a last-good board to fall back on.
+const ladder = vi.hoisted(() => ({
+  keys: [] as string[],
+  snapshot: null as null | { rows: unknown[]; fetched_at: string },
+  // What a failed read with no snapshot hands back. The real builder's is empty; a later one's might not be.
+  degradedPayload: null as null | Record<string, unknown>,
+}))
+vi.mock("@/lib/insights/board-cache", async (orig) => ({
+  // The rest of the module stays real: the set-squeeze page's budget helper is built on it.
+  ...(await orig<typeof import("@/lib/insights/board-cache")>()),
+  readBoardOrLive: async (key: string, live: () => Promise<{ payload: Record<string, unknown>; ok: boolean }>) => {
+    ladder.keys.push(key)
+    const res = await live()
+    if (res.ok) return { payload: res.payload, source: "live" }
+    if (ladder.snapshot) return { payload: ladder.snapshot, source: "stale-cache" }
+    return { payload: ladder.degradedPayload ?? res.payload, source: "live-degraded" }
+  },
 }))
 
 const og = vi.hoisted(() => ({ urls: [] as string[], el: null as unknown }))
@@ -87,6 +119,7 @@ const tweetHref = (c: HTMLElement) => [...c.querySelectorAll("a")].map((a) => a.
 const realLocation = window.location
 beforeEach(() => {
   board.calls = []; board.result = { data: [], error: null }; og.urls = []; og.el = null
+  ladder.keys = []; ladder.snapshot = null; ladder.degradedPayload = null
   setBoard.calls = []; setBoard.result = { data: [], error: null }
   window.history.replaceState({}, "", "/insights/allday-squeeze")
   if (!window.matchMedia) {
@@ -103,22 +136,43 @@ afterEach(() => {
 })
 
 describe("/insights/allday-squeeze — server page", () => {
-  it("reads NFL All Day's board and seeds the client ON All Day", async () => {
+  it("reads NFL All Day's board through its OWN ladder key and seeds the client ON All Day", async () => {
     board.result = { data: adRows, error: null }
     const el = (await AllDaySqueezePage()) as ReactElement<any>
-    expect(board.calls).toEqual([expect.objectContaining({ collection: "nfl-all-day", minSqueeze: 50 })])
+    // Its own snapshot row — reading Top Shot's `squeeze` key here would seed All Day's page with Top Shot's rows.
+    expect(ladder.keys).toEqual(["allday-squeeze"])
+    expect(board.calls).toEqual(["allday-default"])
     expect(el.props.initialCollection).toBe("nfl-all-day")
     expect(el.props.initialRows).toEqual(adRows)
-    expect(el.props.initialFetchedAt).not.toBeNull()
+    // The time the rows were READ, carried in the payload — not the render clock.
+    expect(el.props.initialFetchedAt).toBe("2026-12-04T13:00:00.000Z")
     expect(el.props.initialDegraded).toBeNull()
   })
 
-  it("a failed read is degraded with no freshness stamp — never an empty board at 'now'", async () => {
+  it("a failed read with NO last-good snapshot is degraded with no freshness stamp — never an empty board at 'now'", async () => {
     board.result = { data: null, error: { message: "57014" } }
     const el = (await AllDaySqueezePage()) as ReactElement<any>
     expect(el.props.initialRows).toEqual([])
     expect(el.props.initialFetchedAt).toBeNull()
     expect(el.props.initialDegraded).not.toBeNull()
+  })
+
+  it("rows that arrive WITH a failed read are dropped, and so is their stamp — a partial board is not the board", async () => {
+    board.result = { data: null, error: { message: "57014" } }
+    ladder.degradedPayload = { rows: adRows, fetched_at: "2026-12-04T13:00:00.000Z" }
+    const el = (await AllDaySqueezePage()) as ReactElement<any>
+    expect(el.props.initialRows).toEqual([])
+    expect(el.props.initialFetchedAt).toBeNull()
+    expect(el.props.initialDegraded).not.toBeNull()
+  })
+
+  it("a failed read WITH a last-good snapshot serves that board and ITS read time, not the failure", async () => {
+    board.result = { data: null, error: { message: "57014" } }
+    ladder.snapshot = { rows: adRows, fetched_at: "2026-12-04T12:45:00.000Z" }
+    const el = (await AllDaySqueezePage()) as ReactElement<any>
+    expect(el.props.initialRows).toEqual(adRows)
+    expect(el.props.initialFetchedAt).toBe("2026-12-04T12:45:00.000Z")
+    expect(el.props.initialDegraded).toBeNull()
   })
 })
 

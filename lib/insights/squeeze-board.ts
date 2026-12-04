@@ -228,13 +228,43 @@ export const SQUEEZE_PAGE_DEFAULT = { limit: 200, minSqueeze: 50 } as const
 export async function fetchSqueezeDefault(
   db: Db = supabaseAdmin,
 ): Promise<BoardLiveResult<{ rows: unknown[]; fetched_at: string | null }>> {
-  const { data, error } = await fetchSqueezeBoard({ ...SQUEEZE_PAGE_DEFAULT }, db)
+  return squeezeDefaultFor("nba-top-shot", { ...SQUEEZE_PAGE_DEFAULT }, db)
+}
+
+/** The /insights/allday-squeeze page's default view (NFL All Day, 50%+ squeezed, top 200). */
+export const ALLDAY_SQUEEZE_PAGE_DEFAULT = { collection: "nfl-all-day", limit: 200, minSqueeze: 50 } as const
+
+/**
+ * NFL All Day's default view as a cached board payload (board-cache key
+ * `allday-squeeze`, 2026-12-04). Same contract as fetchSqueezeDefault above.
+ *
+ * WHY: the page read allday_squeeze_board directly on every 5-minute regeneration
+ * (~16.7k buffers; 0.67 s with 1,221 of them read from disk, measured 12-04 5:30 AM
+ * PT). That read crossed the 8 s board budget 6 times in the week to 12-04, and each
+ * one was served as "couldn't load" for the whole revalidate window. Top Shot's
+ * board left this shape on 11-26; All Day's page was added a month earlier and
+ * never followed it.
+ */
+export async function fetchAllDaySqueezeDefault(
+  db: Db = supabaseAdmin,
+): Promise<BoardLiveResult<{ rows: unknown[]; fetched_at: string | null }>> {
+  return squeezeDefaultFor("nfl-all-day", { ...ALLDAY_SQUEEZE_PAGE_DEFAULT }, db)
+}
+
+/** One collection's default view, reduced to the ladder's contract. The failure label
+ *  is the collection's OWN view, so the cron's telemetry names what actually failed. */
+async function squeezeDefaultFor(
+  collection: SqueezeCollection,
+  opts: Parameters<typeof fetchSqueezeBoard>[0],
+  db: Db,
+): Promise<BoardLiveResult<{ rows: unknown[]; fetched_at: string | null }>> {
+  const { data, error } = await fetchSqueezeBoard(opts, db)
   const ok = !error
   const rows = ok ? (data ?? []) : []
   return {
     payload: { rows, fetched_at: ok ? new Date().toISOString() : null },
     ok,
     rowCount: ok ? rows.length : null,
-    error: describeBoardFailures([{ label: "topshot_squeeze_board", ok, error: error?.message }]),
+    error: describeBoardFailures([{ label: SQUEEZE_SOURCES[collection].view, ok, error: error?.message }]),
   }
 }
