@@ -18,6 +18,7 @@ import { boundedRead } from "@/lib/api/bounded-read"
 import { readPaniniCoverage } from "@/lib/panini/coverage"
 import { readPaniniOverviewDeals, readPaniniTopSales, PANINI_TOP_SALES_DAYS, PANINI_TOP_SALES_MIN_USD } from "@/lib/panini/overview-feeds"
 import { computeUfcAptosSniperFeed } from "@/lib/sniper/ufc-aptos"
+import { fromDbSlug, getCollection } from "@/lib/collections"
 
 export type CollectionStatsRead =
   | { ok: true; stats: Record<string, unknown> }
@@ -108,6 +109,25 @@ export async function readCollectionStats(
         sales_tracked: true,
         coverage: cov.ok ? cov.coverage : null,
         coverage_failed: !cov.ok,
+      })
+    }
+
+    // ── Item-grain collections (MFL, BALLERZ — published 2026-11-28) ───────
+    // Their sales are in `flow_item_sales`, which get_collection_stats' generic arm does not
+    // read, so it answered `sales_24h: 0, volume_7d: 0, top_sales: []` for MFL on a day with 843
+    // sales and $40,934 traded in the week (read on prod 2026-12-04 ~3:30 AM PT). No page shows
+    // it — item-grain collections render ItemOverview, which reads their own table — but the
+    // route is public. Same treatment as Panini's 24h fields: null, with `sales_tracked: false`.
+    // Resolved through the registry's `grain`, so a third item-grain collection is covered.
+    if (getCollection(fromDbSlug(normalizedSlug) ?? normalizedSlug)?.grain === "item") {
+      Object.assign(enriched, {
+        volume_24h: null,
+        volume_7d: null,
+        sales_24h: null,
+        top_sales: null,
+        listing_count: null,
+        sniper_deals: null,
+        sales_tracked: false,
       })
     }
 
