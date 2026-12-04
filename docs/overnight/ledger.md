@@ -12,6 +12,18 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-04 · 5:53 AM PT — STAGED, not applied: Pinnacle derive keeps its naming work when the drift arm is killed
+
+**What.** A third migration is STAGED and **not applied**: `docs/proposals/derive-pinnacle-wmc-drift-arm-kill-STAGED-MIGRATION.sql` and `…-STAGED-pin.sql` (runbook in the file header). `derive_pinnacle_wmc_from_catalog()` runs its rotating drift arm in its own block that catches a `statement_timeout` kill: the drift arm's work is discarded, the rows the underived arm already named are kept, one failed `pinnacle-wmc-drift-arm` run is logged, and the call returns the underived count. The underived arm, the drift statement and a clean call's return value are byte-identical to `20261204071537`.
+
+**Why.** The 1:37 AM PT call was killed at function line 85, the drift arm's UPDATE, and the whole call rolled back: `derived 0`. The caller has re-sent the derive once on a kill since 1:57 AM PT, which works (4:37 AM PT took two calls) but redoes the underived arm's writes. This is queue item "bound the drift arm", written as a file instead of a sentence.
+
+**Not applied because** this session's `apply_migration` was held for an operator confirmation at ~11:40 PM PT 12-03 and timed out unanswered; none was sent again. Production is unchanged (live body md5 `1206a831…`, read 5:50 AM PT, equal to the migration file's).
+
+**Proof (local Postgres 16 only).** The staged pin passes. The previous body, run against the pin's kill section, dies on `canceling statement due to statement timeout` at line 85, the line production logged. Six planted defects each fail the pin (no catch; a catch that logs nothing; `WHEN OTHERS` without `query_canceled`; a catch of every error; the miss logged `ok=true`; the kept rows logged as the drift arm's `rows_written`). The staged file was applied over the production body on the scratch database: its base-hash guard passes, the installed body hashes to the value its header names (`7119ffc5…`), and the guard refuses a second apply.
+
+**Revert.** Nothing to revert on prod. To drop the proposal: delete the two files.
+
 ### 2026-12-04 · 5:40 AM PT — All Day squeeze board on the snapshot ladder (it failed its page read 6 times in 7 days)
 
 **What.** `/insights/allday-squeeze` (NFL All Day's lock-rate squeeze board) now reads through the board snapshot ladder, as Top Shot's `/insights/squeeze` has since 11-26. New board key `allday-squeeze`, warmed every 15 min by `/api/cron/refresh-insights-cache` (12 boards now). The page serves the warmed snapshot, falls back to a live read, and on a failed live read serves the last complete board with its own read time; only with neither does it show the degraded notice.
