@@ -428,9 +428,10 @@ const PINS = [
   },
   {
     // Added 2026-10-31 (#218). Upserts a SearchDistributions page; a late page from an older pass cannot roll a newer observation back.
+    // 2026-12-04: imageUrl stored only when https:// (Atlas sends placeholder text for some dists).
     fn: "atlas_pack_market_ingest_page",
     test: "supabase/tests/atlas_pack_market_tick.sql",
-    migration: "supabase/migrations/20261101022135_audit_20261031_atlas_pack_market_book.sql",
+    migration: "supabase/migrations/20261204185309_audit_20261204_atlas_pack_market_image_url_https_only.sql",
   },
   {
     // Added 2026-10-31 (#218). The one pg_net page request + request row (dispatch and retry).

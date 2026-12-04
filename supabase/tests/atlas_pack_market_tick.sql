@@ -113,7 +113,7 @@ BEGIN
      start_time, end_time, low_ask_usd, num_listed, latest_listed_at, last_purchase_usd, avg_sale_usd,
      observed_at, pass_started_at)
   SELECT DISTINCT ON (x->>'id')
-         p_product, x->>'id', x->>'uuid', x->>'title', x->>'tier', nullif(x->>'imageUrl', ''),
+         p_product, x->>'id', x->>'uuid', x->>'title', x->>'tier', CASE WHEN x->>'imageUrl' ~* '^https://' THEN x->>'imageUrl' END,
          x->>'packType', x->>'type',
          CASE WHEN x->>'numberOfPackSlots' ~ '^[0-9]+$' THEN (x->>'numberOfPackSlots')::integer END,
          CASE WHEN jsonb_typeof(x->'price') = 'number' THEN (x->>'price')::numeric END,
@@ -463,6 +463,15 @@ BEGIN
   UPDATE public.atlas_pack_market SET pass_started_at = now() + interval '1 hour', low_ask_usd = 99 WHERE dist_id = '8911';
   n := public.atlas_pack_market_ingest_page('nba', pg_temp.page(ARRAY['8911'], 150, '100')::jsonb, now());
   ASSERT n = 0 AND (SELECT low_ask_usd FROM public.atlas_pack_market WHERE dist_id = '8911') = 99, 'older pass cannot overwrite';
+
+  -- 2026-12-04: imageUrl is stored only when it is an https:// URL (Atlas sends placeholder TEXT for some dists).
+  n := public.atlas_pack_market_ingest_page('nba',
+         '{"distributions":[{"id":"7871","imageUrl":"Add a pack art to the Packs tab!"},{"id":"7872","imageUrl":"https://x.test/a.png"},{"id":"7873","imageUrl":""}]}'::jsonb,
+         now() + interval '2 hours');
+  ASSERT n = 3, format('three placeholder-image dists ingested: %s', n);
+  ASSERT (SELECT image_url FROM public.atlas_pack_market WHERE dist_id = '7871') IS NULL, 'placeholder text is not stored as an image';
+  ASSERT (SELECT image_url FROM public.atlas_pack_market WHERE dist_id = '7872') = 'https://x.test/a.png', 'a real https image is kept';
+  ASSERT (SELECT image_url FROM public.atlas_pack_market WHERE dist_id = '7873') IS NULL, 'empty imageUrl stays NULL';
 
   -- nfl page 0 fails on its last attempt: the run is NOT ok.
   UPDATE public.atlas_pack_market_requests SET attempt = 3 WHERE product = 'nfl' AND drained_at IS NULL;
