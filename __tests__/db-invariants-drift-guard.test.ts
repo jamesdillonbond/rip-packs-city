@@ -15,6 +15,13 @@ const root = process.cwd()
 
 const PINS = [
   {
+    // Added 2026-12-05 (new). A Candy edition's confirmed floor computed for the one edition (the view's
+    // per-tier median only when a listing is above 10 x the edition's own FMV); equal to candy_listing_floor.
+    fn: "candy_edition_confirmed_floor",
+    test: "supabase/tests/candy_edition_confirmed_floor.sql",
+    migration: "supabase/migrations/20261205171902_audit_20261205_candy_edition_confirmed_floor_per_edition.sql",
+  },
+  {
     // Added 2026-12-05 (new). The daily wallet-cache label heal: read the fillable ids once, write 100-row
     // chunks under an 80 s budget; a kill keeps earlier chunks (killed at 120 s two nights running, 0 written).
     fn: "rpc_wmc_selfheal_recent",
