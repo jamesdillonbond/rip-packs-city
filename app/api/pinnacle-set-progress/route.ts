@@ -45,7 +45,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { fetchAllPaged } from "@/lib/supabase-paginate"
-import { classifySetTier, type SetTier } from "@/lib/set-completion-tier"
+import { classifySetTier, completionPercent, type SetTier } from "@/lib/set-completion-tier"
 import { pinnacleRenderHref } from "@/lib/entity-href"
 
 export const dynamic = "force-dynamic"
@@ -315,15 +315,11 @@ export async function GET(req: NextRequest) {
       const totalEditions = shapes.size
       const ownedCount = ownedShapes.length
       const missingCount = missingShapes.length
-      const completionPct =
-        totalEditions > 0 ? Math.round((ownedCount / totalEditions) * 100) : 0
+      const completionPct = completionPercent(ownedCount, totalEditions)
 
       const lockedOwnedCount = ownedShapes.filter((o) => o.locked).length
       const tradeableOwnedCount = ownedCount - lockedOwnedCount
-      const tradeableCompletionPct =
-        totalEditions > 0
-          ? Math.round((tradeableOwnedCount / totalEditions) * 100)
-          : 0
+      const tradeableCompletionPct = completionPercent(tradeableOwnedCount, totalEditions)
 
       // Cost to finish = cheapest printing of each missing character. A `null`
       // ask is "nobody is selling one", NOT free.

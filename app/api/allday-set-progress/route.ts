@@ -23,7 +23,7 @@ import { ALLDAY_COLLECTION_ID } from "@/lib/allday-lock";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-import { classifySetTier, type SetTier } from "@/lib/set-completion-tier";
+import { classifySetTier, completionPercent, type SetTier } from "@/lib/set-completion-tier";
 
 interface MissingPiece {
   playId: string;
@@ -180,7 +180,8 @@ async function handleSetDetail(wallet: string, setId: string): Promise<NextRespo
     fmv: m.fmvUsd ?? null,
   }));
 
-  const cost = d.estimatedCostToComplete ?? null;
+  // A set missing pieces never costs $0 (unpriced plays summed as 0) → unknown.
+  const cost = d.missingPlays > 0 && (d.estimatedCostToComplete ?? 0) <= 0 ? null : (d.estimatedCostToComplete ?? null);
   const set: SetProgress = {
     setId: d.setId,
     setName: d.setName,
@@ -189,7 +190,7 @@ async function handleSetDetail(wallet: string, setId: string): Promise<NextRespo
     ownedCount: d.ownedPlays,
     missingCount: d.missingPlays,
     listedCount: 0,
-    completionPct: Math.round(d.completionPct ?? 0),
+    completionPct: completionPercent(d.ownedPlays, d.totalPlays),
     totalMissingCost: cost,
     lowestSingleAsk: null,
     bottleneckPrice: null,
@@ -289,7 +290,8 @@ export async function GET(req: NextRequest) {
       }));
 
       const tier = classifyTier(s);
-      const cost = s.estimatedCostToComplete ?? null;
+      // A set missing pieces never costs $0 (unpriced plays summed as 0) → unknown.
+      const cost = s.missingPlays > 0 && (s.estimatedCostToComplete ?? 0) <= 0 ? null : (s.estimatedCostToComplete ?? null);
 
       return {
         setId: s.setId,
@@ -300,7 +302,7 @@ export async function GET(req: NextRequest) {
         ownedCount: s.ownedPlays,
         missingCount: s.missingPlays,
         listedCount: 0,
-        completionPct: Math.round(s.completionPct ?? 0),
+        completionPct: completionPercent(s.ownedPlays, s.totalPlays),
         totalMissingCost: cost,
         lowestSingleAsk: null,
         bottleneckPrice: null,

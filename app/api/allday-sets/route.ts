@@ -21,7 +21,7 @@ import { resolveToFlowAddress, UsernameLookupUnavailableError, usernameLookupUna
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
-import { classifySetTier, type SetTier } from "@/lib/set-completion-tier";
+import { classifySetTier, completionPercent, type SetTier } from "@/lib/set-completion-tier";
 
 interface MomentMeta {
   momentId: string;
@@ -570,9 +570,7 @@ export async function GET(req: NextRequest) {
           : null;
 
       const lowestSingleAsk = asksWithValues.length > 0 ? Math.min(...asksWithValues) : null;
-      const completionPct = allPlayIds.length > 0
-        ? Math.round((owned.length / allPlayIds.length) * 100)
-        : 0;
+      const completionPct = completionPercent(owned.length, allPlayIds.length);
 
       const { tier, bottleneck } = classifySet(
         enrichedMissing, enrichedMissing.length, completionPct, totalMissingCost, shouldFetchAsks

@@ -15,7 +15,7 @@ import { detectAddressChain, isSupportedAddress } from "@/lib/address";
 
 const TOPSHOT_COLLECTION_ID = "95f28a17-224a-4025-96ad-adf8a4c63bfd";
 
-import { classifySetTier, type SetTier } from "@/lib/set-completion-tier";
+import { classifySetTier, completionPercent, type SetTier } from "@/lib/set-completion-tier";
 
 interface OwnedPiece {
   playId: string;
@@ -183,7 +183,9 @@ function mapSetSummary(s: RpcSetSummary): SetProgress {
   const totalPlays = s.totalPlays ?? 0;
   const ownedPlays = s.ownedPlays ?? 0;
   const missingPlays = s.missingPlays ?? Math.max(totalPlays - ownedPlays, 0);
-  const completionPct = Math.round(toNum(s.completionPct) ?? 0);
+  const completionPct = totalPlays > 0
+    ? completionPercent(ownedPlays, totalPlays)
+    : Math.round(toNum(s.completionPct) ?? 0);
   const missing = (s.missingPreview ?? []).map(mapMissing);
   const listedCount = missing.filter((m) => m.lowestAsk !== null).length;
   // 2026-09-24 — an UNKNOWN cost is not a zero. The RPC's
@@ -200,6 +202,11 @@ function mapSetSummary(s: RpcSetSummary): SetProgress {
   const estimatedCost: number | null =
     rawCost === null ? null
     : previewComplete && unpricedMissingCount === missingPlays && missingPlays > 0 ? null
+    // 2026-12-04: a set MISSING pieces cannot cost $0 to finish (every ask is > 0).
+    // The RPC sums COALESCE(low_ask, fmv, 0), so a set whose missing plays are all
+    // unpriced came back 0 when there were more than 5 of them (the preview test
+    // above cannot see past 5): Trevor's WNBA Base Set read "129 / 136 OWNED $0.00".
+    : missingPlays > 0 && rawCost <= 0 ? null
     : rawCost;
   // Explicit min across the whole missing array — relying on `missing[0]` was an
   // implicit dependency on RPC ordering (Set audit B2).
@@ -234,9 +241,7 @@ function mapSetDetail(d: RpcDetailPayload): SetProgress {
   const totalPlays = d.totalPlays ?? 0;
   const ownedPlays = d.ownedPlays ?? 0;
   const missingPlays = Math.max(totalPlays - ownedPlays, 0);
-  const completionPct = totalPlays > 0
-    ? Math.round((ownedPlays / totalPlays) * 100)
-    : 0;
+  const completionPct = completionPercent(ownedPlays, totalPlays);
   const owned = (d.owned ?? []).map(mapOwned);
   const missing = (d.missing ?? []).map(mapMissing);
   const listedCount = missing.filter((m) => m.lowestAsk !== null).length;

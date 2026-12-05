@@ -18,6 +18,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { fmtUsd } from "./_shared"
 import { tileSeriesLabel } from "@/lib/series-label"
+import { completionPercent } from "@/lib/set-completion-tier"
 import { editionRouteHref } from "@/lib/entity-href"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
 import {
@@ -123,7 +124,7 @@ function SeriesRow({ s, collectionUrlSlug, hasWallet, isClosest, expanded, onTog
 }) {
   const label = tileSeriesLabel(String(s.series_num), collectionUrlSlug) ?? `Series ${s.series_num}`
   const owned = s.players_owned ?? 0
-  const pct = hasWallet && s.players_total > 0 ? Math.round((owned / s.players_total) * 100) : 0
+  const pct = hasWallet ? completionPercent(owned, s.players_total) : 0
   const complete = hasWallet && s.complete === true
   const panelId = `series-cl-${s.series_num}`
 

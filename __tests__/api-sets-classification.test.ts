@@ -112,8 +112,26 @@ describe("GET /api/sets — classifyTier branches (list view)", () => {
     expect(s.tier).toBe("incomplete")
   })
 
-  it("rounds a fractional completionPct", async () => {
-    expect((await listTier(setRow({ completionPct: 66.6, missingPlays: 3, estimatedCostToComplete: 1 }))).completionPct).toBe(67)
+  // 2026-12-04 (re-pinned): the percent comes from the counts, and it never
+  // CLAIMS a finished set — 389 / 390 rounded to "100%" and painted the card
+  // complete on Trevor's WNBA set (live QA). 2 of 3 still rounds to 67.
+  it("derives completionPct from the counts and rounds between the ends", async () => {
+    expect((await listTier(setRow({ totalPlays: 3, missingPlays: 1, estimatedCostToComplete: 1 }))).completionPct).toBe(67)
+  })
+
+  it("never reads 100% (or complete) while a piece is missing", async () => {
+    const s = await listTier(setRow({ totalPlays: 390, missingPlays: 1, completionPct: 99.7, estimatedCostToComplete: 4 }))
+    expect(s.completionPct).toBe(99)
+    expect(s.tier).not.toBe("complete")
+  })
+
+  it("never reads 0% while a piece is owned", async () => {
+    expect((await listTier(setRow({ totalPlays: 400, missingPlays: 399, estimatedCostToComplete: 4 }))).completionPct).toBe(1)
+  })
+
+  // 2026-12-04: "129 / 136 OWNED $0.00" — 7 unpriced missing plays summed to 0.
+  it("a set missing pieces never costs $0.00 — an all-unpriced sum is unknown", async () => {
+    expect((await listTier(setRow({ totalPlays: 136, missingPlays: 7, estimatedCostToComplete: 0 }))).totalMissingCost).toBeNull()
   })
 })
 

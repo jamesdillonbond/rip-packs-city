@@ -81,7 +81,7 @@ describe("GET /api/ufc-set-progress", () => {
     expect(body.resolvedAddress).toBe("0xRESOLVED")
     expect(body.generatedAt).toBe("2026-01-01T00:00:00Z")
     const s = body.sets[0]
-    expect(s.completionPct).toBe(34) // Math.round(33.6)
+    expect(s.completionPct).toBe(33) // 1 of 3 owned — from the counts, not the RPC's rounded figure (2026-12-04)
     expect(s.totalMissingCost).toBe(250)
     expect(s.missing).toHaveLength(2)
     expect(s.missing[0]).toMatchObject({ playId: "s1:preview:0", playerName: "Fighter A", tier: "CONTENDER", fmv: 12 })

@@ -6,7 +6,7 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
-import { classifySetTier } from "@/lib/set-completion-tier"
+import { classifySetTier, completionPercent } from "@/lib/set-completion-tier"
 import { safeApiError, statusForSafeError } from "@/lib/api-error"
 import { ownLookup } from "@/lib/safe-lookup"
 import { momentSubjectName } from "@/lib/entity-href"
@@ -196,10 +196,8 @@ export async function GET(req: NextRequest) {
       const missingEds = eds.filter(e => !ownedEdSet.has(e.id))
       const lockedOwnedCount = ownedDedup.filter(o => o.isLocked).length
       const tradeableOwnedCount = ownedCount - lockedOwnedCount
-      const completionPct = totalEditions > 0 ? Math.round((ownedCount / totalEditions) * 100) : 0
-      const tradeableCompletionPct = totalEditions > 0
-        ? Math.round((tradeableOwnedCount / totalEditions) * 100)
-        : 0
+      const completionPct = completionPercent(ownedCount, totalEditions)
+      const tradeableCompletionPct = completionPercent(tradeableOwnedCount, totalEditions)
 
       sets.push({
         setId,

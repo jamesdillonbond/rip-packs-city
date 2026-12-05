@@ -139,3 +139,18 @@ export function classifySetTier(i: SetCompletionInput): SetTier {
 
   return "incomplete";
 }
+
+/**
+ * A set's completion as a whole percent that never CLAIMS what is not true:
+ * 100 only when every piece is owned, 0 only when none is. Plain rounding
+ * printed "100%" (green, complete) for 389 / 390 owned and "0%" for 1 / 400
+ * (2026-12-04 QA, Trevor's own Top Shot set tracker): 99.7 and 0.25 rounded
+ * across the boundary. Between the two ends it rounds as before, clamped to
+ * 1..99.
+ */
+export function completionPercent(owned: number, total: number): number {
+  if (!Number.isFinite(total) || total <= 0) return 0
+  if (!Number.isFinite(owned) || owned <= 0) return 0
+  if (owned >= total) return 100
+  return Math.min(99, Math.max(1, Math.round((owned / total) * 100)))
+}

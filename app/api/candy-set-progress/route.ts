@@ -44,7 +44,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { fetchAllPaged } from "@/lib/supabase-paginate"
-import { classifySetTier, type SetTier } from "@/lib/set-completion-tier"
+import { classifySetTier, completionPercent, type SetTier } from "@/lib/set-completion-tier"
 import { editionHref } from "@/lib/entity-href"
 import { isSolanaAddress } from "@/lib/address"
 // The name-suffix derivation the Collection tab already uses — not a fresh copy.
@@ -346,7 +346,7 @@ export async function GET(req: NextRequest) {
       const totalEditions = slots.size
       const ownedCount = ownedSlots.length
       const missingCount = missingSlots.length
-      const completionPct = totalEditions > 0 ? Math.round((ownedCount / totalEditions) * 100) : 0
+      const completionPct = completionPercent(ownedCount, totalEditions)
       const lockedOwnedCount = ownedSlots.filter((e) => e.external_id && ownedByExt.get(e.external_id)?.locked).length
       const tradeableOwnedCount = ownedCount - lockedOwnedCount
       const tradeableCompletionPct =

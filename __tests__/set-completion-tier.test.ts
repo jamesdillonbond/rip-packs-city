@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import {
   classifySetTier,
+  completionPercent,
   ALMOST_THERE_MAX_MISSING,
   PROGRESS_ALMOST_THERE_PCT,
 } from "@/lib/set-completion-tier"
@@ -86,5 +87,23 @@ describe("classifySetTier", () => {
     it("still reports 100% as complete", () => {
       expect(classifySetTier({ completionPct: 100, missingCount: 0, pricingAvailable: false })).toBe("complete")
     })
+  })
+})
+
+// 2026-12-04: Trevor's set tracker showed "100%" (green, complete) for 389 / 390.
+describe("completionPercent", () => {
+  it("is 100 only when every piece is owned", () => {
+    expect(completionPercent(390, 390)).toBe(100)
+    expect(completionPercent(389, 390)).toBe(99)
+    expect(completionPercent(999, 1000)).toBe(99)
+  })
+  it("is 0 only when nothing is owned", () => {
+    expect(completionPercent(0, 400)).toBe(0)
+    expect(completionPercent(1, 400)).toBe(1)
+  })
+  it("rounds between the ends, and an empty checklist is 0", () => {
+    expect(completionPercent(2, 3)).toBe(67)
+    expect(completionPercent(1, 3)).toBe(33)
+    expect(completionPercent(0, 0)).toBe(0)
   })
 })
