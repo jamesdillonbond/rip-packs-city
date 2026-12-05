@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-05 · 1:34 PM PT — cross-spawn 7.0.6 → 7.1.0 in the lockfile; closes Dependabot #34 (critical) + #37 (high) (Claude Code, scheduled follow-up to the 12-02 12:38 AM PT entry)
+
+- **What:** `package-lock.json` only — the `node_modules/cross-spawn` entry (version/resolved/integrity), via `npx -y npm@11 update cross-spawn --package-lock-only`; no other line moved, no override needed (`^7.0.6` already admits it). Dev-only dep. 7.1.0 (published 11-28 10:48 AM PT) is the first patched version for both GHSA-ghv9-86vm-4v8m and GHSA-m6qr-m48x-3xhh; 7.1.1/7.1.2 are still inside `.npmrc` `min-release-age=7` until ~7:57 PM PT tonight, so npm correctly resolved 7.1.0. Preflight 5/5 green.
+- **Revert:** `git revert` the commit titled "deps: cross-spawn 7.1.0 (Dependabot #34, #37)".
+
 ### 2026-12-05 · 1:19 PM PT — Hardcourt + Cage lineups set in Trevor's account; daily lineup picker in the repo (Claude Code, attended; Trevor: "set all my Fastbreak and hardcourt + cage lineups every day")
 
 - **Done in his Chrome (not prod DB):** Fast Break Classic + Pro lineups (RPC's picks), Hardcourt lineup saved (auto-entered in the free Daily Free only), Cage entry saved (Taylor Hendricks + Trail Blazers team card). No paid contest entered.
