@@ -15,6 +15,13 @@ const root = process.cwd()
 
 const PINS = [
   {
+    // Added 2026-12-05 (new). The daily wallet-cache label heal: read the fillable ids once, write 100-row
+    // chunks under an 80 s budget; a kill keeps earlier chunks (killed at 120 s two nights running, 0 written).
+    fn: "rpc_wmc_selfheal_recent",
+    test: "supabase/tests/rpc_wmc_selfheal_recent.sql",
+    migration: "supabase/migrations/20261205170759_audit_20261205_wmc_selfheal_recent_chunked.sql",
+  },
+  {
     // Added 2026-11-26 (the slab's back on UFC Strike). A fighter name as a comparable key (accents and punctuation folded).
     fn: "ufc_name_key",
     test: "supabase/tests/espn_mma_scoreboard_drain.sql",
@@ -1822,7 +1829,8 @@ const PINS = [
     // Repointed 2026-12-03: two arms (underived every call + rotating 1/24 drift slot).
     // Repointed 2026-12-04: a statement_timeout kill in the drift arm keeps the rows the
     // underived arm named and is recorded as a failed `pinnacle-wmc-drift-arm` run.
-    migration: "supabase/migrations/20261204145649_audit_20261204_derive_pinnacle_wmc_drift_arm_kill_keeps_underived.sql",
+    // Repointed 2026-12-05: the drift arm writes in 50-row chunks under a 75 s budget; a kill keeps earlier chunks.
+    migration: "supabase/migrations/20261205170447_audit_20261205_derive_pinnacle_wmc_drift_arm_time_bounded_chunks.sql",
   },
   {
     // Pinned 2026-12-04 (new): Candy's wallet-price sync. The once-a-day full force pass (killed at

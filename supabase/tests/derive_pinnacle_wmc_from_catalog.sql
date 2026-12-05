@@ -17,16 +17,19 @@
 --   * a statement_timeout kill INSIDE the drift arm keeps the underived arm's rows, discards the drift
 --     arm's own work, returns the underived count instead of raising, and records the miss as a failed
 --     `pinnacle-wmc-drift-arm` run; the next call heals the drift (2026-12-04).
+--   * the drift arm writes in 50-row chunks, each in its own subtransaction: a kill in a LATER chunk keeps
+--     the earlier chunks' rows and logs them as rows_written, with extra.left = ids not reached (2026-12-05;
+--     the 75 s budget is not exercised here). wallet_moments_cache.id is uuid, as in production.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261204145649_audit_20261204_derive_pinnacle_wmc_drift_arm_kill_keeps_underived.sql).
+-- (supabase/migrations/20261205170447_audit_20261205_derive_pinnacle_wmc_drift_arm_time_bounded_chunks.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 -- Runs inside a rolled-back transaction so it leaves no residue.
 
 BEGIN;
 
 CREATE TABLE public.wallet_moments_cache (
-  id serial PRIMARY KEY, collection_id uuid, moment_id text, render_id text,
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), collection_id uuid, moment_id text, render_id text,
   character_name text, set_name text, mint_count int, image_url text, player_name text);
 CREATE TABLE public.pinnacle_catalog (
   render_id text, character_name text, characters text[], set_name text,
@@ -60,6 +63,9 @@ DECLARE
   v_drift integer := 0;
   v_slot  integer := extract(hour FROM (now() AT TIME ZONE 'UTC'))::integer;
   v_t0    timestamptz := clock_timestamp();
+  v_ids   uuid[];
+  v_i     integer := 1;
+  v_left  integer := 0;
 BEGIN
   -- 2026-12-03: TWO ARMS instead of one full sweep (the full sweep read 91k joined rows to update ~1k,
   -- 87 s cold, and timed out at 90 s on 1 run in 3 once owner discovery grew the backlog).
@@ -147,59 +153,128 @@ BEGIN
   --   re-armed after the catch; what follows it is one log_pipeline_run and the RETURN, the only shape in
   --   which catching query_canceled is safe (R118). ONLY query_canceled is caught: any other error in the
   --   drift arm still fails the call, as before.
+  -- 2026-12-05: the drift arm is TIME-BOUNDED like the underived arm. It was still killed 3 times in 7 days
+  --   (slots 21, 3, 6 — three of the five heaviest), each time after the underived arm had kept its 1,000:
+  --   one UPDATE over the whole slot had nothing to stop it but the 90 s kill, and a kill discarded all of
+  --   it. Now the slot's drifted ids are READ once (2.4 s / 4,132 blocks cold for the slot read alone,
+  --   12-05 9 AM PT), then written in 50-row chunks, each chunk in its own subtransaction, starting no chunk
+  --   after 75 s. A kill inside a chunk discards only that chunk; the chunks before it stay. A slot cut short
+  --   by the budget is logged ok=true with what it wrote and how many ids it left (`left`); a kill is logged
+  --   ok=false as before. Either way the rest waits for the slot's next hour (24 h), as before. The chunk
+  --   UPDATE keeps the full drift predicate, so an id that stopped drifting since the read is not rewritten.
+  --   After a caught kill nothing runs but one log_pipeline_run and the RETURN (R118).
   BEGIN
-  UPDATE wallet_moments_cache w
-  SET character_name = c.character_name,
-      set_name       = c.set_name,
-      mint_count     = COALESCE(c.total_minted, w.mint_count),
-      image_url      = c.thumbnail_url,
-      player_name    = CASE
-                         WHEN w.player_name IS NULL OR w.player_name = 'Unknown'
-                         THEN COALESCE(ch.player, w.player_name)
-                         ELSE w.player_name
-                       END
-  FROM pinnacle_catalog c
-  CROSS JOIN LATERAL (
-    SELECT COALESCE(
-             CASE cardinality(a.arr)
-               WHEN 0 THEN NULL
-               WHEN 1 THEN a.arr[1]
-               ELSE array_to_string(a.arr[1:cardinality(a.arr) - 1], ', ')
-                    || ' & ' || a.arr[cardinality(a.arr)]
-             END,
-             NULLIF(btrim(c.character_name), '')
-           ) AS player
-      FROM (
-        SELECT ARRAY(
-          SELECT btrim(u.x)
-            FROM unnest(c.characters) WITH ORDINALITY AS u(x, o)
-           WHERE btrim(u.x) <> ''
-           ORDER BY u.o
-        ) AS arr
-      ) a
-  ) ch
-  WHERE w.render_id = c.render_id
-    AND w.collection_id = '7dd9dd11-e8b6-45c4-ac99-71331f959714'
-    AND c.character_name IS NOT NULL
-    AND abs(hashtext(c.render_id)) % 24 = v_slot
-    AND (
-      w.character_name IS DISTINCT FROM c.character_name
-      OR w.set_name IS DISTINCT FROM c.set_name
-      OR w.image_url IS DISTINCT FROM c.thumbnail_url
-      OR w.mint_count IS DISTINCT FROM COALESCE(c.total_minted, w.mint_count)
-      OR ((w.player_name IS NULL OR w.player_name = 'Unknown') AND ch.player IS NOT NULL)
-    );
-  GET DIAGNOSTICS v_drift = ROW_COUNT;
+    SELECT array_agg(w.id ORDER BY w.id) INTO v_ids
+      FROM wallet_moments_cache w
+      JOIN pinnacle_catalog c ON w.render_id = c.render_id
+      CROSS JOIN LATERAL (
+        SELECT COALESCE(
+                 CASE cardinality(a.arr)
+                   WHEN 0 THEN NULL
+                   WHEN 1 THEN a.arr[1]
+                   ELSE array_to_string(a.arr[1:cardinality(a.arr) - 1], ', ')
+                        || ' & ' || a.arr[cardinality(a.arr)]
+                 END,
+                 NULLIF(btrim(c.character_name), '')
+               ) AS player
+          FROM (
+            SELECT ARRAY(
+              SELECT btrim(u.x)
+                FROM unnest(c.characters) WITH ORDINALITY AS u(x, o)
+               WHERE btrim(u.x) <> ''
+               ORDER BY u.o
+            ) AS arr
+          ) a
+      ) ch
+     WHERE w.collection_id = '7dd9dd11-e8b6-45c4-ac99-71331f959714'
+       AND c.character_name IS NOT NULL
+       AND abs(hashtext(c.render_id)) % 24 = v_slot
+       AND (
+         w.character_name IS DISTINCT FROM c.character_name
+         OR w.set_name IS DISTINCT FROM c.set_name
+         OR w.image_url IS DISTINCT FROM c.thumbnail_url
+         OR w.mint_count IS DISTINCT FROM COALESCE(c.total_minted, w.mint_count)
+         OR ((w.player_name IS NULL OR w.player_name = 'Unknown') AND ch.player IS NOT NULL)
+       );
   EXCEPTION WHEN query_canceled THEN
-    v_drift := 0;
-    PERFORM public.log_pipeline_run('pinnacle-wmc-drift-arm', v_t0, NULL, 0, NULL, false,
+    PERFORM public.log_pipeline_run('pinnacle-wmc-drift-arm', v_t0, cardinality(v_ids), v_drift, NULL, false,
                                     SQLSTATE || ': ' || SQLERRM, 'disney_pinnacle', NULL, NULL,
-                                    jsonb_build_object('slot', v_slot, 'kept_derived', v_count,
+                                    jsonb_build_object('slot', v_slot, 'kept_derived', v_count, 'kept_drift', v_drift,
+                                                       'left', v_left,
                                                        'elapsed_ms', (extract(epoch from clock_timestamp() - v_t0) * 1000)::int));
+    RETURN v_count;
   END;
+
+  WHILE v_ids IS NOT NULL AND v_i <= cardinality(v_ids) LOOP
+    IF clock_timestamp() - v_t0 > interval '75 seconds' THEN
+      v_left := cardinality(v_ids) - v_i + 1;
+      PERFORM public.log_pipeline_run('pinnacle-wmc-drift-arm', v_t0, cardinality(v_ids), v_drift, NULL, true,
+                                      NULL, 'disney_pinnacle', NULL, NULL,
+                                      jsonb_build_object('slot', v_slot, 'kept_derived', v_count, 'kept_drift', v_drift,
+                                                         'left', v_left,
+                                                         'elapsed_ms', (extract(epoch from clock_timestamp() - v_t0) * 1000)::int));
+      RETURN v_count + v_drift;
+    END IF;
+    BEGIN
+    UPDATE wallet_moments_cache w
+    SET character_name = c.character_name,
+        set_name       = c.set_name,
+        mint_count     = COALESCE(c.total_minted, w.mint_count),
+        image_url      = c.thumbnail_url,
+        player_name    = CASE
+                           WHEN w.player_name IS NULL OR w.player_name = 'Unknown'
+                           THEN COALESCE(ch.player, w.player_name)
+                           ELSE w.player_name
+                         END
+    FROM pinnacle_catalog c
+    CROSS JOIN LATERAL (
+      SELECT COALESCE(
+               CASE cardinality(a.arr)
+                 WHEN 0 THEN NULL
+                 WHEN 1 THEN a.arr[1]
+                 ELSE array_to_string(a.arr[1:cardinality(a.arr) - 1], ', ')
+                      || ' & ' || a.arr[cardinality(a.arr)]
+               END,
+               NULLIF(btrim(c.character_name), '')
+             ) AS player
+        FROM (
+          SELECT ARRAY(
+            SELECT btrim(u.x)
+              FROM unnest(c.characters) WITH ORDINALITY AS u(x, o)
+             WHERE btrim(u.x) <> ''
+             ORDER BY u.o
+          ) AS arr
+        ) a
+    ) ch
+    WHERE w.render_id = c.render_id
+      AND w.id = ANY (v_ids[v_i : v_i + 49])
+      AND w.collection_id = '7dd9dd11-e8b6-45c4-ac99-71331f959714'
+      AND c.character_name IS NOT NULL
+      AND abs(hashtext(c.render_id)) % 24 = v_slot
+      AND (
+        w.character_name IS DISTINCT FROM c.character_name
+        OR w.set_name IS DISTINCT FROM c.set_name
+        OR w.image_url IS DISTINCT FROM c.thumbnail_url
+        OR w.mint_count IS DISTINCT FROM COALESCE(c.total_minted, w.mint_count)
+        OR ((w.player_name IS NULL OR w.player_name = 'Unknown') AND ch.player IS NOT NULL)
+      );
+    GET DIAGNOSTICS v_n = ROW_COUNT;
+    v_drift := v_drift + v_n;
+    EXCEPTION WHEN query_canceled THEN
+      v_left := cardinality(v_ids) - v_i + 1;
+      PERFORM public.log_pipeline_run('pinnacle-wmc-drift-arm', v_t0, cardinality(v_ids), v_drift, NULL, false,
+                                      SQLSTATE || ': ' || SQLERRM, 'disney_pinnacle', NULL, NULL,
+                                      jsonb_build_object('slot', v_slot, 'kept_derived', v_count, 'kept_drift', v_drift,
+                                                         'left', v_left,
+                                                         'elapsed_ms', (extract(epoch from clock_timestamp() - v_t0) * 1000)::int));
+      RETURN v_count + v_drift;
+    END;
+    v_i := v_i + 50;
+  END LOOP;
   RETURN v_count + v_drift;
 END;
 $function$;
+
 -- <<< END verbatim derive_pinnacle_wmc_from_catalog <<<
 
 \set pin '''7dd9dd11-e8b6-45c4-ac99-71331f959714'''
@@ -312,6 +387,36 @@ SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '1', 'the cal
 SELECT _assert_eq((SELECT set_name FROM public.wallet_moments_cache WHERE moment_id = 'd-in'), 'Reef NEW', 'the missed drift is healed');
 SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs), '1', 'a clean drift arm logs no failed run');
 
+-- 2026-12-05 — a kill in the SECOND chunk keeps the FIRST. 60 drifted rows on the in-slot render; a trigger
+-- lets the first 50 updates through and sleeps on the 51st, so chunk 1 (50 rows) completes and chunk 2 is killed.
+INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id, character_name, set_name, image_url, player_name, mint_count)
+  SELECT :pin::uuid, 'c2-' || g, r_in, 'Nemo', 'Reef OLD', 'https://img/in', 'Nemo', 5 FROM _slot, generate_series(1, 60) g;
+CREATE SEQUENCE _ctr;
+CREATE FUNCTION _slow_after_50() RETURNS trigger LANGUAGE plpgsql AS $sa$
+BEGIN
+  IF nextval('_ctr') > 50 THEN PERFORM pg_sleep(10); END IF;
+  RETURN NEW;
+END $sa$;
+CREATE TRIGGER _slow_after_50 BEFORE UPDATE ON public.wallet_moments_cache
+  FOR EACH ROW WHEN (OLD.character_name IS NOT NULL) EXECUTE FUNCTION _slow_after_50();
+SET LOCAL statement_timeout = '2500ms';
+CREATE TEMP TABLE _killed2 AS SELECT public.derive_pinnacle_wmc_from_catalog() AS n;
+SET LOCAL statement_timeout = 0;
+DROP TRIGGER _slow_after_50 ON public.wallet_moments_cache;
+SELECT _assert_eq((SELECT n::text FROM _killed2), '50', 'a kill in chunk 2: the call returns chunk 1''s 50 rows instead of raising');
+SELECT _assert_eq((SELECT count(*)::text FROM public.wallet_moments_cache WHERE moment_id LIKE 'c2-%' AND set_name = 'Reef NEW'), '50',
+  'a kill in chunk 2: chunk 1''s rows stay healed');
+SELECT _assert_eq((SELECT count(*)::text FROM public.wallet_moments_cache WHERE moment_id LIKE 'c2-%' AND set_name = 'Reef OLD'), '10',
+  'a kill in chunk 2: chunk 2''s own work is discarded, not half-applied');
+SELECT _assert_eq(
+  (SELECT ok::text || '|' || rows_found::text || '|' || rows_written::text || '|' || (extra->>'kept_drift') || '|' || (extra->>'left')
+     FROM public.pipeline_runs ORDER BY id DESC LIMIT 1),
+  'false|60|50|50|10',
+  'a kill in chunk 2: logged as a failed run with 60 ids read, 50 kept and 10 not reached');
+SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '10', 'the next call heals the 10 chunk 2 missed');
+SELECT _assert_eq((SELECT count(*)::text FROM public.wallet_moments_cache WHERE moment_id LIKE 'c2-%' AND set_name = 'Reef OLD'), '0', 'all 60 healed');
+SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs), '2', 'a clean chunked call logs no run');
+
 -- Any OTHER error in the drift arm still fails the call (only query_canceled is caught).
 CREATE FUNCTION _boom() RETURNS trigger LANGUAGE plpgsql AS $bm$
 BEGIN
@@ -328,7 +433,7 @@ EXCEPTION WHEN check_violation THEN
   NULL;
 END $chk$;
 DROP TRIGGER _boom ON public.wallet_moments_cache;
-SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs), '1', 'an uncaught drift-arm error logs no drift-arm run (the caller records it)');
+SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs), '2', 'an uncaught drift-arm error logs no drift-arm run (the caller records it)');
 
 SELECT '✓ derive_pinnacle_wmc_from_catalog: all assertions passed' AS result;
 
