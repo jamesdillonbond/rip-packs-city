@@ -45,7 +45,7 @@ Pacing: previous production deploy 5:23 PM PT; this pass made one code push; sta
 - Fixed: the 3 unwatched live lanes above. Still parked, and still running by design: `pack-index-mints` (paused, handoff item 6) and `ufc-enrichment-drain` (GHA-only, nothing to drain).
 
 ### User-facing errors still open (7 days, Vercel)
-- `get_wallet_collection_snapshot` past 20 s: 19 events / 14 users, clustered in DB-busy minutes (8 of them 4:03–4:06 AM PT 12-04, when the sentinel read "db saturated"). #228 closed this as an accepted residual on 11-23; your 11-04 rule is "we want no errors". The lever is the 4 AM PT pile-up (jobs 73 / 303 / 719 / 946 start within 3 minutes), not the function (mean 0.5 s).
+- `get_wallet_collection_snapshot` past 20 s: 19 events / 14 users, clustered in DB-busy minutes (8 of them 4:03–4:06 AM PT 12-04, when the sentinel read "db saturated"). #228 closed this as an accepted residual on 11-23; your 11-04 rule is "we want no errors". The lever is the 4 AM PT pile-up (jobs 73 / 303 / 719 / 946 start within 3 minutes), not the function (mean 0.5 s). **Re-derived 8:00 PM PT — the pile-up is NOT structural:** over 7 days of `cron.job_run_details`, the 4 AM PT hour failed 30 runs and 26 of them were `job startup timeout` on 12-04 alone (worker-slot exhaustion, one morning); every other 4 AM hour had at most 1 failure. 11-29 and 11-30 show the same one-off shape at 2 AM PT. Jobs 73/303 ran 329 s / 274 s that morning against a 7-day p50 of 36 s / 1 s. So moving schedules would treat a symptom that recurs about once a week; the open question is what saturated the box at ~3:57 AM PT 12-04 (no restart, postmaster up since 09-20).
 - Decorative entity panels: `get_set_activity` 14 / 7 d, `get_player_top_sales` 12 / 7 d (before today's prune), `get_team_squeeze` 8. This is #266, and the decision (a / b / c) is yours. `get_set_activity` reruns in 0.5 s.
 
 ### QA (anonymous, 390 px, at most 2 pages in flight)
@@ -66,5 +66,12 @@ Pacing: previous production deploy 5:23 PM PT; this pass made one code push; sta
 5. **[P3, Trevor, 0 nights] Prompt touch-ups:** add pacing to the deep audit and surface QA, fix the `flowty_archive` fact in the dependency digest, align models.
 6. **[P3, Trevor, 0 nights] Retire 3 artifacts** (Pack Board, Rewards Console, Candy onboarding) and delete the 9 disabled tasks, if you agree.
 7. **[P3, Trevor, 0 nights] #266:** pick (a) leave, (b) a failed decorative panel keeps the stale page, or (c) per-entity snapshots. Today's counts are above.
-8. **[P3, Claude Code, 0 nights] 4 AM PT job pile-up:** spread jobs 73 / 303 / 719 / 946 across the hour (attended; read `cron.job_run_details` first). This is what times out collection snapshots for real users.
+8. **[P3, Claude Code, 0 nights] Saturation at ~3:57 AM PT 12-04 (re-scoped 8:00 PM PT):** NOT a schedule pile-up (see Health above) — 26 `job startup timeout`s in one hour on one day. Find what took the worker slots (pg_stat_statements / Supabase logs for 11:50–12:10Z 12-04) before moving any job. This is what timed out collection snapshots for real users.
 9. **[watch] Tomorrow's 5:17 AM and 8 AM reads** carry on as planned (the 12-04 focus steer).
+
+## Later this evening (8:00 PM PT)
+
+- **Shipped:** Pins / Cards / Moments by collection on the market-cap tile footnote, the Moments | Packs toggle (market, sniper, binder) and the overview's unmatched-sales line. The live sweep found "burned Moments" on the Pinnacle, Panini and Candy overviews and a "MOMENTS" tab on Panini's and Candy's market pages. The cross-collection market-cap copy now says "burned copies". New guard `__tests__/pack-sub-nav-names-the-collections-unit.test.ts`.
+- **QA sweep:** 42 collection pages (7 collections × overview, market, packs, sets, sniper, analytics) plus 24 site pages, rendered DOM. No NaN / undefined / error states; every public page has a title, description and canonical; gated pages are `noindex`. `/login?intent=signup` opens the create-account form.
+- **Checked and already fixed:** `rpc-weekly-topshot-realign` (failed 12-02 on the generated `duration_ms` column; body fixed since) and `rpc-pack-pulls-id-neighbours` (timed out 11-29 → 12-01; green since 12-02).
+- **Left alone (cosmetic):** the UFC sniper can show "net −$0.00 after 5% fee" on a $0.09 listing.
