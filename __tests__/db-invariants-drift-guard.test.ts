@@ -15,6 +15,13 @@ const root = process.cwd()
 
 const PINS = [
   {
+    // Added 2026-12-05 (new). An OUT regular's projected stats handed to his teammates — 60 %, by minutes share
+    // (rebounds/assists/blocks by those stats' share), counted once against games they already played without him.
+    fn: "nba_apply_absence_boost",
+    test: "supabase/tests/nba_apply_absence_boost.sql",
+    migration: "supabase/migrations/20261206030000_audit_20261205_nba_out_player_stat_handoff.sql",
+  },
+  {
     // Added 2026-12-05 (new). A Candy edition's confirmed floor computed for the one edition (the view's
     // per-tier median only when a listing is above 10 x the edition's own FMV); equal to candy_listing_floor.
     fn: "candy_edition_confirmed_floor",
