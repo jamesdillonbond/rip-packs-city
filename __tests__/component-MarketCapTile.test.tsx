@@ -354,3 +354,21 @@ describe("CollectionMarketCapTile (collection overview)", () => {
     expect(state.calls).toHaveLength(0)
   })
 })
+
+describe("MarketCapTileBody — the burned-supply footnote names the collection's own unit", () => {
+  // 2026-12-04 live sweep: /disney-pinnacle/overview read "burned Moments". Pinnacle sells
+  // Pins; Panini and Candy sell Cards (Trevor, 2026-11-25). Never "Moments" off the sports lines.
+  const cases: Array<[string, string]> = [
+    ["nba_top_shot", "burned Moments"],
+    ["disney_pinnacle", "burned Pins"],
+    ["panini_blockchain", "burned Cards"],
+    ["candy_mlb", "burned Cards"],
+  ]
+  for (const [slug, want] of cases) {
+    it(`${slug} → "${want}"`, () => {
+      const t = render(<MarketCapTileBody group="collection" row={{ ...ROW, collection_slug: slug }} />).container.textContent ?? ""
+      expect(t).toContain(want)
+      if (slug !== "nba_top_shot") expect(t).not.toMatch(/\bMoments?\b/)
+    })
+  }
+})

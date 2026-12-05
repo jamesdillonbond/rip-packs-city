@@ -13,6 +13,7 @@ import PaniniCoverageNote from "@/components/collection/PaniniCoverageNote"
 import { trackOutboundClick } from "@/lib/track-click"
 import type { PaniniCoverage } from "@/lib/panini/coverage"
 import { accentText } from "@/lib/accent-text"
+import { getEntityLabels } from "@/lib/entity-labels"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -331,6 +332,8 @@ export default function CollectionOverviewClient({
   // carries the listing-gated coverage disclosure. `sales_tracked: false` still
   // means "no sale feed at all" for any collection that sets it.
   const isPanini = collection === "panini-blockchain"
+  // "not yet matched to a moment" read on Candy (2026-12-04 sweep) — Cards / Pins off the sports lines.
+  const unitSingular = getEntityLabels(collection).unit.toLowerCase()
   const salesUntracked = stats?.sales_tracked === false
   // Disney Pinnacle's FMV recomputes twice a day — a 12-hourly cadence, not a fault.
   const twiceDailyFmv = collection === "disney-pinnacle"
@@ -717,7 +720,7 @@ export default function CollectionOverviewClient({
             // it. Saying "no sales" here would be a false claim about the
             // market; this says the true thing, which is about our catalog.
             <div className="rpc-mono" style={{ color: "var(--rpc-text-muted)", padding: "16px 0", textAlign: "center" }}>
-              {rawTopSales.length} recent {rawTopSales.length === 1 ? "sale" : "sales"} not yet matched to a moment
+              {rawTopSales.length} recent {rawTopSales.length === 1 ? "sale" : "sales"} not yet matched to a {unitSingular}
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -753,7 +756,7 @@ export default function CollectionOverviewClient({
               )}
               {unnamedTopSales > 0 && (
                 <div className="rpc-mono" style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)", paddingTop: 2 }}>
-                  {unnamedTopSales} more {unnamedTopSales === 1 ? "sale" : "sales"} in this window not yet matched to a moment
+                  {unnamedTopSales} more {unnamedTopSales === 1 ? "sale" : "sales"} in this window not yet matched to a {unitSingular}
                 </div>
               )}
             </div>

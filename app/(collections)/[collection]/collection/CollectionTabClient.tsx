@@ -82,6 +82,7 @@ import {
 } from "@/lib/collection/helpers"
 import { ownLookup } from "@/lib/safe-lookup"
 import { signedInOnce } from "@/lib/auth/signed-in-client"
+import { getEntityLabels } from "@/lib/entity-labels"
 
 // A Flow address (UFC Strike: the Aptos holdings lookup keys on it).
 const FLOW_ADDRESS_RE = /^0x[0-9a-fA-F]{16}$/
@@ -2089,7 +2090,7 @@ function CollectionSection() {
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       {hasPacks && (
         <div style={{ display: "flex" }}>
-          <PackSubNav accent={accent} active={packsActive ? "packs" : "moments"} />
+          <PackSubNav accent={accent} active={packsActive ? "packs" : "moments"} momentsLabel={getEntityLabels(collectionSlug).units} />
         </div>
       )}
 

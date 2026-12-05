@@ -2366,7 +2366,7 @@ export default function SniperClient() {
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       {hasPacks && (
         <div style={{ display: "flex" }}>
-          <PackSubNav accent={accent} active={packsActive ? "packs" : "moments"} />
+          <PackSubNav accent={accent} active={packsActive ? "packs" : "moments"} momentsLabel={getEntityLabels(collectionSlug).units} />
         </div>
       )}
       {packsActive ? (

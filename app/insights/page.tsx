@@ -123,7 +123,7 @@ const CARDS: Card[] = [
     eyebrow: "Live",
     title: "Market Cap",
     blurb:
-      "What every collection, player, team, set and badge is worth on the supply collectors actually hold — fair market value times circulating copies, burned Moments and sealed packs taken out.",
+      "What every collection, player, team, set and badge is worth on the supply collectors actually hold — fair market value times circulating supply, burned copies and sealed packs taken out.",
     cta: "Open market cap",
     available: true,
   },

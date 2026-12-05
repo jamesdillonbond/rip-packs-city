@@ -1395,7 +1395,7 @@ function MarketSection() {
           <PackSubNav
             accent={accent}
             active={packsActive ? "packs" : "moments"}
-            momentsLabel={collectionId === "disney-pinnacle" ? "Pins" : "Moments"}
+            momentsLabel={getEntityLabels(collectionId).units}
           />
         </div>
       )}

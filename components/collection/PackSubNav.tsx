@@ -35,7 +35,7 @@ export function PackSubNav({
 }: {
   accent: string
   active: PackSubSection
-  /** "Moments" everywhere except Pinnacle, which uses "Pins". */
+  /** The collection's plural unit — getEntityLabels(slug).units: Moments, Pins (Pinnacle), Cards (Panini, Candy). */
   momentsLabel?: string
   packsLabel?: string
 }) {

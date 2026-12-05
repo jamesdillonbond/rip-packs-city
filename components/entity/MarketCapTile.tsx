@@ -25,6 +25,7 @@ import { isSplitKnown, splitStatusShort } from "@/lib/insights/topshot-issuer-sp
 import { Section, SectionUnavailable, StatCell } from "@/components/entity/_shared"
 import { closedMarket } from "@/lib/market-closed"
 import { fromDbSlug } from "@/lib/collections"
+import { getEntityLabels } from "@/lib/entity-labels"
 
 const GRAIN_NOUN: Record<MarketCapEntityGroup, string> = {
   collection: "collections",
@@ -98,6 +99,9 @@ export function MarketCapTileBody({
   // closing values; say it on both branches.
   const closing = closedMarket(fromDbSlug(row.collection_slug) ?? null) ? ", at closing prices" : ""
   const partial = row.editions_supply_known < row.editions
+  // 2026-12-04: the footnote read "burned Moments" on Disney Pinnacle, Panini and Candy
+  // (Pins / Cards — rule 2026-11-25). The unit follows the row's collection.
+  const units = getEntityLabels(fromDbSlug(row.collection_slug) ?? "").units
   return (
     <>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
@@ -169,7 +173,7 @@ export function MarketCapTileBody({
         </div>
       )}
       <div className="rpc-mono" style={{ marginTop: 10, fontSize: 10, lineHeight: 1.6, color: "var(--rpc-text-muted)" }}>
-        FMV × collector-held supply — burned Moments and the issuer&apos;s sealed / unreleased stock taken out.
+        FMV × collector-held supply — burned {units} and the issuer&apos;s sealed / unreleased stock taken out.
         {partial && group !== "edition" && (
           // 2026-12-04: ended "; the rest have no published burn count". The count is editions
           // with a known collector-held figure — Candy MLB read "125 of 21,550" (no holder census
