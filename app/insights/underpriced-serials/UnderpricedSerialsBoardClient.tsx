@@ -45,7 +45,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.c
 export type { Row }
 
 type ApiResponse = {
-  meta: { fetched_at: string; total_rows: number; elapsed_ms: number }
+  meta: { fetched_at: string; total_rows: number; elapsed_ms: number; listings_last_seen_at?: string | null }
   rows: Row[]
 }
 
@@ -258,9 +258,16 @@ type Props = {
    * and the empty copy here makes a claim about the MARKET.
    */
   initialFailed?: boolean
+  /**
+   * When the listings were last refreshed (newest `last_seen_at` in the listings
+   * table), read apart from the board rows. An EMPTY board has no rows to date it,
+   * so without this "No underpriced headline serials right now" was stated over
+   * listings 4+ hours old. Null = unknown (read failed or absent).
+   */
+  initialListingsSeenAt?: string | null
 }
 
-export default function UnderpricedSerialsBoardClient({ initialRows, initialFetchedAt, initialFailed = false }: Props) {
+export default function UnderpricedSerialsBoardClient({ initialRows, initialFetchedAt, initialFailed = false, initialListingsSeenAt = null }: Props) {
   // Tracks the SEED only. Cleared by a successful refresh: after that the rows on
   // screen are the client's own read, and a genuinely empty board must be allowed
   // to say so.
@@ -269,6 +276,7 @@ export default function UnderpricedSerialsBoardClient({ initialRows, initialFetc
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fetchedAt, setFetchedAt] = useState<string | null>(initialFetchedAt)
+  const [listingsSeenAt, setListingsSeenAt] = useState<string | null>(initialListingsSeenAt)
 
   /**
    * The clock this component renders against — anchored to a PROP for the first
@@ -356,6 +364,7 @@ export default function UnderpricedSerialsBoardClient({ initialRows, initialFetc
         setRows(j.rows ?? [])
         setSeedFailed(false)
         setFetchedAt(j.meta?.fetched_at ?? null)
+        setListingsSeenAt(j.meta?.listings_last_seen_at ?? null)
       } catch (e: unknown) {
         if ((e as { name?: string })?.name === "AbortError") return
         setError(e instanceof Error ? e.message : "Failed to load")
@@ -397,6 +406,13 @@ export default function UnderpricedSerialsBoardClient({ initialRows, initialFetc
   // ~every 3h from a residential runner and can skip overnight, so when the spine
   // is >4h old we surface an honest caption instead of implying the board is live.
   const listingsAgeHours = useMemo(() => {
+    // 2026-12-05: the listings table's own newest stamp first (it dates an EMPTY
+    // board too); the rows' max only when that read is unknown.
+    const seenTs = listingsSeenAt ? Date.parse(listingsSeenAt) : NaN
+    if (Number.isFinite(seenTs)) {
+      if (nowMs == null) return null
+      return (nowMs - seenTs) / 3_600_000
+    }
     let maxTs = 0
     for (const r of rows) {
       const t = r.last_seen_at ? Date.parse(r.last_seen_at) : NaN
@@ -407,7 +423,7 @@ export default function UnderpricedSerialsBoardClient({ initialRows, initialFetc
     // live clock read here is a server/client divergence by construction.
     if (nowMs == null) return null
     return (nowMs - maxTs) / 3_600_000
-  }, [rows, nowMs])
+  }, [rows, nowMs, listingsSeenAt])
   // 10-29: the lede and the KPI said "live, buyable" while this same check captioned the listings
   // as 7 h old. Both claims now follow the one staleness test.
   const listingsStale = listingsAgeHours != null && listingsAgeHours >= 4
@@ -555,10 +571,16 @@ export default function UnderpricedSerialsBoardClient({ initialRows, initialFetc
             {/* 2026-12-05: the empty line names the walked population. The ingest only fetches
                 editions whose #1 is estimated at $SCOPE_FLOOR+, so "nothing's listed below value"
                 was a market-wide conclusion from one slice (lib/insights/underpriced-serials-scope.ts). */}
+            {/* And the TIME it claims follows the listings' own age: "right now" only when the
+                listings are fresh, their age when they are stale, no time at all when unknown. */}
             {sectionEmptyCopy(
               !seedFailed,
               "Underpriced serials",
-              `No underpriced headline serials right now among editions whose #1 is estimated at $${SCOPE_FLOOR} or more.`,
+              listingsAgeHours == null
+                ? `No underpriced headline serials among editions whose #1 is estimated at $${SCOPE_FLOOR} or more.`
+                : listingsStale
+                  ? `No underpriced headline serials in the last listings refresh, ${Math.round(listingsAgeHours)}h ago, among editions whose #1 is estimated at $${SCOPE_FLOOR} or more.`
+                  : `No underpriced headline serials right now among editions whose #1 is estimated at $${SCOPE_FLOOR} or more.`,
             )}
           </div>
         ) : (

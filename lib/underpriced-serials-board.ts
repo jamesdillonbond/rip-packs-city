@@ -176,3 +176,23 @@ export async function fetchUnderpricedSerials(supabase: any, opts: FetchOpts): P
 
   return rows.slice(0, opts.limit)
 }
+
+// 2026-12-05: when the listings were last refreshed, read from the listings
+// table itself — NOT from the board's rows. The board's own rows carried the
+// only freshness signal, so an EMPTY board had none: at 12:26 PM PT the board
+// said "No underpriced headline serials right now" over listings last
+// refreshed at 8:18 AM PT (the ingest is scheduled every 3 h and GitHub skips
+// some runs: 17 of 24 delivered, 12-02 → 12-05). Every ingest run stamps
+// `last_seen_at` on each listing it sees, so the newest stamp is the last run.
+// Throws on a failed read; null means the table holds no listing at all.
+export async function fetchUnderpricedListingsSeenAt(supabase: any): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("topshot_active_listings")
+    .select("last_seen_at")
+    .not("last_seen_at", "is", null)
+    .order("last_seen_at", { ascending: false })
+    .limit(1)
+  if (error) throw new Error(error.message)
+  const v = (data as Array<{ last_seen_at: string | null }> | null)?.[0]?.last_seen_at
+  return v ?? null
+}

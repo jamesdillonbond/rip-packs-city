@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 // only the fetch fn — pinning the 400 tier guard, the happy path, and the
 // fetch-error → 500.
 
-const fetchState: { rows: any[]; err: any } = { rows: [], err: null }
+const fetchState: { rows: any[]; err: any; seenAt: string | null; seenErr: any } = { rows: [], err: null, seenAt: null, seenErr: null }
 
 vi.mock("@/lib/underpriced-serials-board", async (importOriginal) => {
   const actual = await importOriginal<any>()
@@ -15,6 +15,10 @@ vi.mock("@/lib/underpriced-serials-board", async (importOriginal) => {
     fetchUnderpricedSerials: async () => {
       if (fetchState.err) throw fetchState.err
       return fetchState.rows
+    },
+    fetchUnderpricedListingsSeenAt: async () => {
+      if (fetchState.seenErr) throw fetchState.seenErr
+      return fetchState.seenAt
     },
   }
 })
@@ -27,6 +31,8 @@ const BASE = "https://t/api/public/insights/underpriced-serials"
 beforeEach(() => {
   fetchState.rows = []
   fetchState.err = null
+  fetchState.seenAt = null
+  fetchState.seenErr = null
 })
 
 describe("GET /api/public/insights/underpriced-serials", () => {
@@ -44,6 +50,27 @@ describe("GET /api/public/insights/underpriced-serials", () => {
     expect(body.meta.source).toBe("topshot_underpriced_serials_board")
     expect(body.meta.total_rows).toBe(1)
     expect(body.rows).toHaveLength(1)
+  })
+
+  // 2026-12-05: an EMPTY board has no rows to date it, so the listings' own last
+  // refresh travels in meta — and its failure must not fail the board.
+  it("carries the listings' last refresh in meta even when the board is empty", async () => {
+    fetchState.seenAt = "2026-12-05T16:18:06.000Z"
+    const res = await GET(req(BASE))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.rows).toHaveLength(0)
+    expect(body.meta.listings_last_seen_at).toBe("2026-12-05T16:18:06.000Z")
+  })
+
+  it("a failed listings-refresh read is unknown (null), never a failed board", async () => {
+    fetchState.rows = [{ headline_serial: 1, discount_pct: 42, estimate_quality: "tight" }]
+    fetchState.seenErr = new Error("listings down")
+    const res = await GET(req(BASE))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.rows).toHaveLength(1)
+    expect(body.meta.listings_last_seen_at).toBeNull()
   })
 
   it("500s when the fetch throws", async () => {

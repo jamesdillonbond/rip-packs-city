@@ -34,6 +34,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin as supabase } from "@/lib/supabase"
 import { boardUnavailable } from "@/lib/insights/board-error"
 import {
+  fetchUnderpricedListingsSeenAt,
   fetchUnderpricedSerials,
   parseHeadlineMode,
   parseQuality,
@@ -72,6 +73,16 @@ export async function GET(req: NextRequest) {
     return boardUnavailable(e, "insights/underpriced-serials")
   }
 
+  // When the listings were last refreshed — read apart from the board rows so an
+  // empty board still carries it. Its failure must not fail the board: null is
+  // "unknown", and the client then states no freshness.
+  let listingsLastSeenAt: string | null = null
+  try {
+    listingsLastSeenAt = await fetchUnderpricedListingsSeenAt(supabase)
+  } catch (e) {
+    console.error("[public/insights/underpriced-serials] listings refresh read", e instanceof Error ? e.message : String(e))
+  }
+
   const elapsedMs = Date.now() - startedAt
   console.log(
     `[public/insights/underpriced-serials] headline=${headline} quality=${quality} returned=${rows.length} tier=${tier ?? "*"} min=${minDiscount} sort=${sort} elapsedMs=${elapsedMs}`
@@ -81,6 +92,7 @@ export async function GET(req: NextRequest) {
     meta: {
       fetched_at: new Date().toISOString(),
       source: SOURCE,
+      listings_last_seen_at: listingsLastSeenAt,
       ...boardRowMeta(rows.length, limit),
       elapsed_ms: elapsedMs,
       filters: { headline, quality, tier, min_discount: minDiscount, sort, limit },

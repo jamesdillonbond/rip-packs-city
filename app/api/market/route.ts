@@ -40,7 +40,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { EDITION_MARKET_ARMS, DB_FILTERED_MARKET_COLLECTION_IDS } from "@/lib/market/edition-market-arms"
 import { loadTopshotFmvGuard, guardTopshotFmv, type FmvGuardMap } from "@/lib/fmv-display-guard"
-import { apiErrorResponse } from "@/lib/api-error"
+import { apiErrorResponse, errorLogDetail } from "@/lib/api-error"
 import { readPaniniCoverage } from "@/lib/panini/coverage"
 import { PANINI_BOARD_LIVE, PANINI_BOARD_STORED, PANINI_MARKET_CACHE_CONTROL, paniniStoredBoardIsFresh } from "@/lib/panini/market-board"
 import { boundedRead } from "@/lib/api/bounded-read"
@@ -1847,7 +1847,7 @@ export async function GET(req: NextRequest) {
       },
     })
   } catch (err) {
-    console.log("[/api/market] error:", err instanceof Error ? err.message : String(err))
+    console.log("[/api/market] error:", errorLogDetail(err))
     return apiErrorResponse(err, "market", "The market board isn't available right now.")
   }
 }

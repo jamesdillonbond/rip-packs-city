@@ -105,7 +105,7 @@ describe("UnderpricedSerialsBoardClient", () => {
 
   it("renders the empty state when there are no underpriced serials", () => {
     const { container } = render(<UnderpricedSerialsBoardClient initialRows={[]} initialFetchedAt={null} />)
-    expect(container.textContent).toMatch(/No underpriced headline serials right now/i)
+    expect(container.textContent).toMatch(/No underpriced headline serials/i)
   })
 
   it("BoardImage falls back to thumbnail_url on error, then to the gradient placeholder", () => {

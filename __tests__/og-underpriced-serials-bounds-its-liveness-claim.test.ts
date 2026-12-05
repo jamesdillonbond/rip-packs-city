@@ -64,6 +64,21 @@ function mockBoard(ageHours: number | null) {
   }) as unknown as typeof globalThis.fetch
 }
 
+/**
+ * 2026-12-05: an EMPTY board whose listings were last refreshed `ageHours` ago,
+ * carried only in the route's `meta.listings_last_seen_at` (no rows to date it).
+ */
+function mockEmptyBoard(ageHours: number | null) {
+  const stamp =
+    ageHours == null ? null : new Date(Date.now() - ageHours * 3_600_000).toISOString()
+  globalThis.fetch = vi.fn(async () => {
+    return new Response(
+      JSON.stringify({ rows: [], meta: { returned_rows: 0, truncated: false, listings_last_seen_at: stamp } }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )
+  }) as unknown as typeof globalThis.fetch
+}
+
 async function renderCard(): Promise<string> {
   const mod = await import("@/app/api/og/insights/underpriced-serials/route")
   await mod.GET(new NextRequest("https://www.rippackscity.com/api/og/insights/underpriced-serials"))
@@ -161,6 +176,22 @@ describe("the Underpriced #1s OG card bounds its liveness claim", () => {
     expect(text).not.toMatch(/Live deals/)
     expect(text).not.toMatch(/last refreshed/)
     expect(text).toMatch(/buy on Dapper/)
+  })
+
+  // 2026-12-05: an empty board has no rows to date it; the age rides in meta.
+  it("an EMPTY board over stale listings says when the listings were read, not 'right now'", async () => {
+    mockEmptyBoard(6)
+    const text = await renderCard()
+    expect(text).not.toMatch(/Nothing qualifying on the board right now/)
+    expect(text).toMatch(/Nothing qualifying in the last listings refresh, 6h ago/)
+    expect(text).not.toMatch(/Live deals/)
+  })
+
+  it("an EMPTY board over fresh listings keeps the plain empty line", async () => {
+    mockEmptyBoard(1)
+    const text = await renderCard()
+    expect(text).toMatch(/Nothing qualifying on the board right now/)
+    expect(text).not.toMatch(/last listings refresh/)
   })
 
   it("keeps the headline count, which was never the defective part", async () => {

@@ -15,7 +15,7 @@
 
 import { normalizeAddress } from "@/lib/address"
 import { NextRequest, NextResponse } from "next/server"
-import { apiErrorResponse } from "@/lib/api-error"
+import { apiErrorResponse, errorLogDetail } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { supabaseAdmin } from "@/lib/supabase"
 import { requireUser } from "@/lib/auth/supabase-server"
@@ -79,7 +79,7 @@ export async function GET(req: NextRequest) {
       headers: { "Cache-Control": "no-cache, no-store, must-revalidate" },
     })
   } catch (err) {
-    console.error("[wallet/sold-pack-outcomes] unexpected", err instanceof Error ? err.message : String(err))
+    console.error("[wallet/sold-pack-outcomes] unexpected", errorLogDetail(err))
     return apiErrorResponse(err, "api/wallet/sold-pack-outcomes")
   }
 }

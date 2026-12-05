@@ -82,6 +82,10 @@ export async function GET(req: NextRequest) {
   let count: BoardCount | null = null
   // Did the board READ succeed? Not 'were there rows' — see lib/og/board-empty-copy.ts.
   let fetched = false
+  // 2026-12-05: the listings table's own last refresh, from the route's meta. The
+  // rows below cannot date an EMPTY board, which is exactly when this card states
+  // "Nothing qualifying … right now".
+  let listingsSeenAt: string | null = null
   try {
     const origin = new URL(req.url).origin
     count = await fetchBoardCount(origin, "/api/public/insights/underpriced-serials?sort=discount", 100)
@@ -94,6 +98,7 @@ export async function GET(req: NextRequest) {
       fetched = true
       const j = await r.json()
       if (Array.isArray(j?.rows)) rows = j.rows as Row[]
+      if (typeof j?.meta?.listings_last_seen_at === "string") listingsSeenAt = j.meta.listings_last_seen_at
     }
     // If no tight deals right now, fall back to all rows so the card isn't empty.
     if (rows.length === 0) {
@@ -105,6 +110,7 @@ export async function GET(req: NextRequest) {
         fetched = true
         const j2 = await r2.json()
         if (Array.isArray(j2?.rows)) rows = j2.rows as Row[]
+        if (typeof j2?.meta?.listings_last_seen_at === "string") listingsSeenAt = j2.meta.listings_last_seen_at
 
       }
     }
@@ -121,7 +127,10 @@ export async function GET(req: NextRequest) {
   // from the 3 hero rows — those are a `quality=tight` slice and a much smaller
   // population. The hero rows are appended only as a fallback for when the count
   // request itself failed, since a bound from 3 rows beats no bound at all.
-  const ageHours = boardMaxAgeHours([...(count?.rows ?? []), ...rows], "last_seen_at")
+  const ageHours = boardMaxAgeHours(
+    [...(count?.rows ?? []), ...rows, ...(listingsSeenAt ? [{ last_seen_at: listingsSeenAt }] : [])],
+    "last_seen_at",
+  )
   // null => age unknown => NO liveness claim at all. Three states, not two.
   const liveness = boardLivenessLabel(ageHours, "Live deals")
 
@@ -168,7 +177,9 @@ export async function GET(req: NextRequest) {
         <div style={{ marginTop: 26, display: "flex", flexDirection: "column", gap: 12 }}>
           {rows.length === 0 ? (
             <div style={{ fontSize: 22, color: "rgba(255,255,255,0.45)", display: "flex" }}>
-              {boardEmptyCopy(fetched, "board")}
+              {fetched && ageHours != null && ageHours >= 4
+                ? `Nothing qualifying in the last listings refresh, ${Math.round(ageHours)}h ago.`
+                : boardEmptyCopy(fetched, "board")}
             </div>
           ) : (
             rows.slice(0, 3).map((r, i) => (

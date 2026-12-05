@@ -165,7 +165,7 @@ describe("three more boards, same class, found by widening the sweep", () => {
     const html = await ssr(
       <UnderpricedSerialsBoardClient initialRows={[]} initialFetchedAt={null} initialFailed />,
     )
-    expect(html).not.toMatch(/No underpriced headline serials right now/)
+    expect(html).not.toMatch(/No underpriced headline serials/)
     expect(html).toMatch(/couldn.{1,8}t be loaded/i)
   })
 
@@ -177,7 +177,7 @@ describe("three more boards, same class, found by widening the sweep", () => {
         initialFailed={false}
       />,
     )
-    expect(html).toMatch(/No underpriced headline serials right now/)
+    expect(html).toMatch(/No underpriced headline serials/)
     expect(html).not.toMatch(/couldn.{1,8}t be loaded/i)
   })
 

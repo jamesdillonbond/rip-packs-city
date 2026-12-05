@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { apiErrorResponse } from "@/lib/api-error";
+import { apiErrorResponse, errorLogDetail } from "@/lib/api-error";
 import { supabaseAdmin } from "@/lib/supabase"
 import { refreshAllDayWalletLocks } from "@/lib/allday-lock"
 
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     const result = await refreshAllDayWalletLocks(wallet, supabaseAdmin)
     return NextResponse.json(result)
   } catch (err) {
-    console.log("[allday-lock-refresh] error:", err instanceof Error ? err.message : String(err))
+    console.log("[allday-lock-refresh] error:", errorLogDetail(err))
     return apiErrorResponse(err, "api/allday-lock-refresh");
   }
 }
