@@ -102,4 +102,28 @@ describe("SniperStatsBar", () => {
     )
     expect(container.textContent!).toMatch(/0\s*deals/)
   })
+
+  // 2026-12-05: UFC's sniper is an ASKS board (Aptos Rarible asks, 11-26) — every open
+  // ask, most priced ABOVE FMV. The bar read "463 deals · 0 hot (40%+) · avg 0.0% off"
+  // over rows marked +4,681%. Assert the ABSENCE of the deal/discount claims.
+  it("an all-asks board counts listed asks and claims no deals, hot or discount", () => {
+    const { container } = render(
+      <SniperStatsBar stats={{ total: 463, hot: 0, badge: 0, special: 0, avgDiscount: 0, asks: 463 }} isPinnacle={false} isAllDay={false} ownedCount={0} lastRefreshed={null} feedState="ok" />
+    )
+    const txt = container.textContent!
+    expect(txt).toMatch(/463\s*listed asks/)
+    expect(txt).not.toMatch(/deals/)
+    expect(txt).not.toContain("hot (40%+)")
+    expect(txt).not.toContain("% off")
+  })
+
+  it("a board with some non-ask rows keeps the deal summary", () => {
+    const { container } = render(
+      <SniperStatsBar stats={{ total: 10, hot: 2, badge: 0, special: 0, avgDiscount: 30, asks: 4 }} isPinnacle={false} isAllDay={false} ownedCount={0} lastRefreshed={null} feedState="ok" />
+    )
+    const txt = container.textContent!
+    expect(txt).toMatch(/10\s*deals/)
+    expect(txt).toContain("hot (40%+)")
+    expect(txt).toContain("30.0%")
+  })
 })

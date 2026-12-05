@@ -140,7 +140,12 @@ describe("computeSniperStats", () => {
     expect(s.hot).toBe(0)
     expect(s.total).toBe(1)
   })
-  it("empty input → all zeros", () => {
-    expect(computeSniperStats([])).toEqual({ total: 0, hot: 0, badge: 0, special: 0, avgDiscount: 0 })
+  it("asks counts only asks-board (ufc_aptos) rows", () => {
+    const s = computeSniperStats([thin({ discount: -500, source: "ufc_aptos" }), verified({ discount: 50 })])
+    expect(s.asks).toBe(1)
+    expect(s.total).toBe(2)
+  })
+    it("empty input → all zeros", () => {
+    expect(computeSniperStats([])).toEqual({ total: 0, hot: 0, badge: 0, special: 0, avgDiscount: 0, asks: 0 })
   })
 })

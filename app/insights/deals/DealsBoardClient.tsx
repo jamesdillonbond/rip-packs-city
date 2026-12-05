@@ -183,7 +183,7 @@ function netCell(r: Row) {
     >
       {fmtUsd(d.netIfResold)}
       <span className="rpc-dl-net-margin">
-        {sign}{fmtUsd(Math.abs(d.netMarginUsd))} · {sign}{Math.abs(d.netMarginPct).toFixed(0)}%
+        {sign}{dir !== 0 && Math.abs(d.netMarginUsd) < 0.005 ? "<$0.01" : fmtUsd(Math.abs(d.netMarginUsd))} · {sign}{Math.abs(d.netMarginPct).toFixed(0)}%
       </span>
       {d.flipsNegative ? <span className="rpc-dl-net-flag">fees erase this discount</span> : null}
     </span>

@@ -44,6 +44,10 @@ export default function NetOfFeesNote({ net }: { net: SniperDeal["netOfFees"] })
   // are rounded to the cent, so a $0.09 ask at a $0.09 FMV (a $0.0045 loss to the fee) arrived
   // as 0 and printed "net +$0.00" — a plus sign on a loss, on three /ufc/sniper rows that day.
   const sign = netMarginSign(net)
+  // A non-zero margin that rounds to the cent as 0 reads "<$0.01", not "$0.00":
+  // "net −$0.00" says the loss is nothing, and it is not (2026-12-05).
+  const marginMoney = (n: number) =>
+    sign !== 0 && Math.abs(n) < 0.005 ? "<$0.01" : money(n)
   if (sign < 0) {
     return (
       <span
@@ -60,7 +64,7 @@ export default function NetOfFeesNote({ net }: { net: SniperDeal["netOfFees"] })
           whiteSpace: "nowrap",
         }}
       >
-        net −{money(net.netMarginUsd)} after {pct} fee
+        net −{marginMoney(net.netMarginUsd)} after {pct} fee
       </span>
     )
   }
@@ -75,7 +79,7 @@ export default function NetOfFeesNote({ net }: { net: SniperDeal["netOfFees"] })
         whiteSpace: "nowrap",
       }}
     >
-      net {sign > 0 ? "+" : ""}{money(net.netMarginUsd)} after {pct} fee
+      net {sign > 0 ? "+" : ""}{marginMoney(net.netMarginUsd)} after {pct} fee
     </span>
   )
 }

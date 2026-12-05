@@ -62,14 +62,14 @@ describe("NetOfFeesNote", () => {
     // The card read "net +$0.00 after 5% fee".
     const { container } = render(<NetOfFeesNote net={net({ netIfResold: 0.09, netMarginUsd: 0, netMarginPct: -5 })} />)
     expect(container.textContent).not.toContain("+")
-    const el = screen.getByText(/net −\$0\.00 after 5% fee/)
+    const el = screen.getByText(/^net −<\$0\.01 after 5% fee$/)
     expect((el as HTMLElement).style.color).toContain("rpc-warning")
   })
 
   it("…including when the rounded dollars arrive as NEGATIVE zero (Math.round(-0.45) / 100)", () => {
     const { container } = render(<NetOfFeesNote net={net({ netIfResold: 0.09, netMarginUsd: -0, netMarginPct: -5 })} />)
     expect(container.textContent).not.toContain("+")
-    expect(screen.getByText(/net −\$0\.00 after 5% fee/)).toBeTruthy()
+    expect(screen.getByText(/^net −<\$0\.01 after 5% fee$/)).toBeTruthy()
   })
 
   it("an exact break-even carries no sign at all", () => {
@@ -79,7 +79,7 @@ describe("NetOfFeesNote", () => {
 
   it("CONTROL: a sub-cent GAIN keeps its plus", () => {
     render(<NetOfFeesNote net={net({ netMarginUsd: 0, netMarginPct: 0.4 })} />)
-    expect(screen.getByText(/net \+\$0\.00 after 5% fee/)).toBeTruthy()
+    expect(screen.getByText(/^net \+<\$0\.01 after 5% fee$/)).toBeTruthy()
   })
 
   it("shows a NEGATIVE net on a zero-spread row, where flipsNegative is false", () => {

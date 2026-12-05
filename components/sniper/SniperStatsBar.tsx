@@ -7,7 +7,7 @@ import { fmt } from "@/lib/sniper/helpers";
 import { accentText } from "@/lib/accent-text";
 
 export default function SniperStatsBar(props: {
-  stats: { total: number; hot: number; badge: number; special: number; avgDiscount: number };
+  stats: { total: number; hot: number; badge: number; special: number; avgDiscount: number; asks?: number };
   isPinnacle: boolean;
   isAllDay: boolean;
   ownedCount: number;
@@ -35,11 +35,18 @@ export default function SniperStatsBar(props: {
       </div>
     );
   }
+  // 2026-12-05: an ASKS board (UFC's Aptos Rarible asks, decided 11-26) lists every
+  // open ask, most priced ABOVE FMV — the bar read "463 deals · 0 hot · avg 0.0% off"
+  // over rows marked +4,681%. Neither "deals" nor a discount average is a claim
+  // those rows support, so an all-asks board counts listings and drops both.
+  const asksBoard = stats.total > 0 && (stats.asks ?? 0) === stats.total;
   return (
     <div style={{ borderBottom: "1px solid var(--rpc-border)", background: "var(--rpc-surface-raised)", padding: "8px 16px" }}>
       <div className="rpc-mono flex items-center gap-6 flex-wrap" style={{ maxWidth: "var(--max-width)", margin: "0 auto", color: "var(--rpc-text-muted)" }}>
-        <span><span style={{ color: "var(--rpc-text-primary)", fontWeight: 600 }}>{stats.total}</span> deals</span>
-        <span><span style={{ color: "var(--rpc-danger-text)", fontWeight: 600 }}>{stats.hot}</span> hot (40%+)</span>
+        <span><span style={{ color: "var(--rpc-text-primary)", fontWeight: 600 }}>{stats.total}</span> {asksBoard ? "listed asks" : "deals"}</span>
+        {!asksBoard && (
+          <span><span style={{ color: "var(--rpc-danger-text)", fontWeight: 600 }}>{stats.hot}</span> hot (40%+)</span>
+        )}
         {!isPinnacle && stats.badge > 0 && (
           <span><span style={{ color: "var(--tier-legendary-text)", fontWeight: 600 }}>{stats.badge}</span> badged</span>
         )}
@@ -47,7 +54,9 @@ export default function SniperStatsBar(props: {
         {stats.special > 0 && (
           <span><span style={{ color: accentText("#c084fc"), fontWeight: 600 }}>{stats.special}</span> special serials</span>
         )}
-        <span>avg <span style={{ color: "var(--rpc-text-primary)", fontWeight: 600 }}>{fmt(stats.avgDiscount, 1)}%</span> off</span>
+        {!asksBoard && (
+          <span>avg <span style={{ color: "var(--rpc-text-primary)", fontWeight: 600 }}>{fmt(stats.avgDiscount, 1)}%</span> off</span>
+        )}
         {feedState === "partial" && (
           <span role="status" style={{ color: "var(--rpc-warning-text)" }}>partial feed — counts cover only what loaded</span>
         )}

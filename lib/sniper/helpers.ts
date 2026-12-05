@@ -328,6 +328,8 @@ export interface SniperStats {
   badge: number;
   special: number;
   avgDiscount: number;
+  /** Rows from an asks board (UFC's Aptos Rarible asks) — listed asks, not discounts. */
+  asks: number;
 }
 
 // Headline stats. "hot" (discount>=40) and avgDiscount are computed over the
@@ -342,6 +344,7 @@ export function computeSniperStats(visibleDeals: SniperDeal[]): SniperStats {
     special: visibleDeals.filter((d) => d.isSpecialSerial).length,
     avgDiscount:
       verified.length > 0 ? verified.reduce((s, d) => s + d.discount, 0) / verified.length : 0,
+    asks: visibleDeals.filter(isAsksBoardRow).length,
   };
 }
 

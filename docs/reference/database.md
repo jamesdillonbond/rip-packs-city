@@ -972,6 +972,8 @@ a scratch `CALL` returns the same `2D000` from the **harness**, which is not evi
 limitation as `CREATE INDEX CONCURRENTLY`: a real answer needs a one-statement pg_cron job, or the live
 `proconfig`/`prosecdef` read above, which is cheaper and sufficient.
 
+📏 **RE-READ 2026-12-05 ~10:45 AM PT (Claude Code cloud): the advisor's `function_search_path_mutable` count is now 9, and all 9 are still the expected reading — do not pin them.** Six are COMMIT-ing procedures in the shape above (`prokind='p'`, `prosecdef=false`, `proconfig=null`, real `COMMIT;` statements): `fill_portfolio_snapshot_pack_values` 2, `reconcile_all_saved_wallet_stats` 3, `refresh_wallet_pack_value_cache` 3, `rpc_trust_health_precompute_refresh_p` 8, `run_panini_hourly_lanes` 2, `thin_pack_ev_history_all` 3. Three are plain INVOKER functions (`alert_sub_is_exact_serial`, `recent_low_usd`, `topshot_league_for`) with no anon/authenticated EXECUTE, so there is no escalation path; ⚠ a `SET` clause also stops a SQL-language function from being INLINED, so pinning one used inside a hot query can make it slower. `prosecdef AND proconfig IS NULL` across `public` is still the property that matters.
+
 ➡ **The usual escape is not a COMMIT at all: SLICE THE SCHEDULE.** Each pg_cron tick is already its own
 transaction, so running a rotating sweep more often with a smaller budget gives the same "completed work
 survives a timeout" property with no procedure conversion, no `search_path` strip and no privilege change.

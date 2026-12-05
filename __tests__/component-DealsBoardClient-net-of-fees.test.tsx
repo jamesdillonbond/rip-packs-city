@@ -111,6 +111,8 @@ describe("the fee-net cell reports the SIGN of the outcome, not just its size", 
     expect(container.querySelector(".rpc-dl-net-pos")).toBeNull()
     expect(cell?.textContent).toContain("−")
     expect(cell?.textContent).not.toContain("+")
+    // ...and the dollars read "<$0.01", not "$0.00": the loss is not nothing (2026-12-05).
+    expect(cell?.textContent).toContain("−<$0.01 · −5%")
   })
 
   it("applies Pinnacle's higher rate and its $0.50 floor", () => {
