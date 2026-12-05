@@ -445,20 +445,27 @@ async function fillPlayMetadata(): Promise<PlayMetaResult> {
     }
     // `x += await f()` reads x BEFORE the await, so concurrent tasks would overwrite
     // each other's counts: await into a local first (caught by the route test, 10-21).
+    // ONE task per play, its column writes in sequence: each write updates the
+    // SAME edition rows (every edition of the play), and running a play's four
+    // UPDATEs in parallel deadlocked against each other ("play-meta play_type
+    // write: deadlock detected", 3 runs to 12-05). Different plays touch
+    // disjoint rows, so plays stay parallel.
     const tasks: Array<() => Promise<void>> = []
     chunk.forEach((playId, k) => {
       const m = meta[k]
       const need = needs.get(playId)!
+      const steps: Array<() => Promise<void>> = []
       if (need.date) {
         if (!m.gameDate) out.no_date++
-        else tasks.push(async () => { const n = await fill(playId, "game_date", m.gameDate!); out.editions_dated += n })
+        else steps.push(async () => { const n = await fill(playId, "game_date", m.gameDate!); out.editions_dated += n })
       }
       if (need.jersey) {
         if (m.jersey == null) out.no_jersey++
-        else tasks.push(async () => { const n = await fill(playId, "jersey_number", m.jersey!); out.editions_jerseyed += n })
+        else steps.push(async () => { const n = await fill(playId, "jersey_number", m.jersey!); out.editions_jerseyed += n })
       }
-      if (need.type && m.playType) tasks.push(async () => { const n = await fill(playId, "play_type", m.playType!); out.editions_typed += n })
-      if (need.category && m.playCategory) tasks.push(async () => { const n = await fill(playId, "play_category", m.playCategory!); out.editions_categorised += n })
+      if (need.type && m.playType) steps.push(async () => { const n = await fill(playId, "play_type", m.playType!); out.editions_typed += n })
+      if (need.category && m.playCategory) steps.push(async () => { const n = await fill(playId, "play_category", m.playCategory!); out.editions_categorised += n })
+      if (steps.length > 0) tasks.push(async () => { for (const step of steps) await step() })
     })
     for (let j = 0; j < tasks.length; j += PLAY_META_CONCURRENCY) {
       await Promise.all(tasks.slice(j, j + PLAY_META_CONCURRENCY).map((t) => t()))

@@ -364,6 +364,32 @@ describe("the play-metadata pass", () => {
     })
   })
 
+  it("a play's column writes never overlap (they update the same rows: deadlock 12-05), while different plays still run together", async () => {
+    // Two plays, each missing all four columns: 8 writes. Each write is held open
+    // a tick so overlapping writes are visible as in-flight at once.
+    sb.playMetaEds = { data: [ed(9318), ed(2956)], error: null }
+    stubPlayMeta({ type: "Array", value: [REAL_SHAPE.value[0], REAL_SHAPE.value[1]] })
+    const origSelect = sb.select
+    let inFlight = 0
+    let maxInFlight = 0
+    sb.select = (cols?: string) => {
+      if (!sb._pendingUpdate || sb._table !== "editions") return origSelect(cols)
+      sb._pendingUpdate = false
+      inFlight++
+      maxInFlight = Math.max(maxInFlight, inFlight)
+      return new Promise((resolve) => setTimeout(() => { inFlight--; resolve(sb.updateResults.editions) }, 5))
+    }
+    try {
+      await GET(req("Bearer cron-tok")); await captured!()
+    } finally {
+      sb.select = origSelect
+    }
+    expect(sb.updates.filter((u: any) => u.table === "editions")).toHaveLength(8)
+    // One write in flight per play: exactly two at once, never more (the old fan-out held 8).
+    expect(maxInFlight).toBe(2)
+    expect(lastTerminal().ok).toBe(true)
+  })
+
   it("plays go newest first, so a launch day's plays lead", async () => {
     sb.playMetaEds = { data: [ed(3000), ed(9320), ed(5000)], error: null }
     const f = stubPlayMeta({ type: "Array", value: [row4(null, null, null, null), row4(null, null, null, null), row4(null, null, null, null)] })
