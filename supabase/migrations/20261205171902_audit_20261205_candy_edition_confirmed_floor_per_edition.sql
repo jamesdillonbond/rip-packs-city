@@ -1,6 +1,6 @@
 -- audit_20261205_candy_edition_confirmed_floor_per_edition
 --
--- Cowork (cloud, attended), written 2026-12-05 ~10:00 AM PT. One function: candy_edition_confirmed_floor(uuid),
+-- Cowork (cloud, attended), written 2026-12-05 ~9:15 AM PT. One function: candy_edition_confirmed_floor(uuid),
 -- called on every Candy edition page through get_edition_market_bundle -> get_edition_high_offer.
 --
 -- WHY. Vercel's #1 error group (24 h, 12-05): `[edition] market_bundle canceling statement due to statement
@@ -15,7 +15,7 @@
 -- 12 h confirmed floor under the ceiling, stamped with the newest last_seen_at. The view is unchanged
 -- (fmv-recalc reads it, lib/fmv-candy-ceiling.ts).
 -- Proof: equal to the view on all 2,139 Candy editions with a confirmed floor (0 differences in floor or
--- stamp; one statement, production, ~10 AM PT); 30,049 -> 1,123 buffers for the no-listing edition from
+-- stamp; one statement, production, ~9:15 AM PT); 30,049 -> 1,123 buffers for the no-listing edition from
 -- the burst. New pin supabase/tests/candy_edition_confirmed_floor.sql (hand-checked cases + equality with a
 -- verbatim copy of the view); two planted defects (median never computed; stamp from in-ceiling listings
 -- only) each fail it.

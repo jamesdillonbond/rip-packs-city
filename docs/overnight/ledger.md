@@ -12,7 +12,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
-### 2026-12-05 · 10:20 AM PT — 🗄️ Cowork daytime (attended) · every Candy edition page stops building the whole Candy tier-median for its floor (Vercel's top error group)
+### 2026-12-05 · 9:20 AM PT — 🗄️ Cowork daytime (attended) · every Candy edition page stops building the whole Candy tier-median for its floor (Vercel's top error group)
 
 `20261205171902` `candy_edition_confirmed_floor`: computed for the one edition instead of read from the `candy_listing_floor` view, whose first CTE built a percentile median over every Candy edition's FMV on every call (30,049 buffers even for an edition with no listing, 18,917 of 21,552). Same rule; the median only when a listing is above 10 x the edition's own FMV (it can only raise the ceiling). Equal to the view on all 2,139 Candy editions with a confirmed floor, before and after apply (0 differences). `get_edition_market_bundle` for a no-listing Candy edition: 32,536 → 3,731 buffers, 131 → 26 ms. Trigger: 4 `[edition] market_bundle` statement timeouts at 3:06 AM PT 12-05, one crawler burst on Candy pages. View unchanged (fmv-recalc reads it). New pin `supabase/tests/candy_edition_confirmed_floor.sql`. **Revert:** re-apply the function and its REVOKE/GRANT pair from `20261021062127`.
 
