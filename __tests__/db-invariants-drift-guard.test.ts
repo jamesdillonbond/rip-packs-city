@@ -15,6 +15,13 @@ const root = process.cwd()
 
 const PINS = [
   {
+    // Added 2026-12-05 (new). The Pinnacle wallet-cache drift arm on its own pg_cron job at :55 (jobid 976),
+    // moved out of derive_pinnacle_wmc_from_catalog's :37 call after a read-side kill.
+    fn: "derive_pinnacle_wmc_drift_slot",
+    test: "supabase/tests/derive_pinnacle_wmc_from_catalog.sql",
+    migration: "supabase/migrations/20261205224900_audit_20261205_pinnacle_drift_arm_own_job_at_55.sql",
+  },
+  {
     // Added 2026-12-05 (new). An OUT regular's projected stats handed to his teammates — 60 %, by minutes share
     // (rebounds/assists/blocks by those stats' share), counted once against games they already played without him.
     fn: "nba_apply_absence_boost",
@@ -1844,7 +1851,8 @@ const PINS = [
     // Repointed 2026-12-04: a statement_timeout kill in the drift arm keeps the rows the
     // underived arm named and is recorded as a failed `pinnacle-wmc-drift-arm` run.
     // Repointed 2026-12-05: the drift arm writes in 50-row chunks under a 75 s budget; a kill keeps earlier chunks.
-    migration: "supabase/migrations/20261205170447_audit_20261205_derive_pinnacle_wmc_drift_arm_time_bounded_chunks.sql",
+    // Repointed 2026-12-05 afternoon: the drift arm left this call for its own :55 job.
+    migration: "supabase/migrations/20261205224900_audit_20261205_pinnacle_drift_arm_own_job_at_55.sql",
   },
   {
     // Pinned 2026-12-04 (new): Candy's wallet-price sync. The once-a-day full force pass (killed at

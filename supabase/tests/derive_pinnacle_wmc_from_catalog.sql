@@ -20,9 +20,12 @@
 --   * the drift arm writes in 50-row chunks, each in its own subtransaction: a kill in a LATER chunk keeps
 --     the earlier chunks' rows and logs them as rows_written, with extra.left = ids not reached (2026-12-05;
 --     the 75 s budget is not exercised here). wallet_moments_cache.id is uuid, as in production.
+--   * the drift arm is its OWN function on its own :55 job (derive_pinnacle_wmc_drift_slot); the :37 call no
+--     longer touches drift, and a kill log carries kept_derived 0 (2026-12-05 afternoon). The cases below
+--     run both through _pin_both() unless they test the split.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261205170447_audit_20261205_derive_pinnacle_wmc_drift_arm_time_bounded_chunks.sql).
+-- (supabase/migrations/20261205224900_audit_20261205_pinnacle_drift_arm_own_job_at_55.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 -- Runs inside a rolled-back transaction so it leaves no residue.
 
@@ -60,12 +63,7 @@ AS $function$
 DECLARE
   v_count integer := 0;
   v_n     integer;
-  v_drift integer := 0;
-  v_slot  integer := extract(hour FROM (now() AT TIME ZONE 'UTC'))::integer;
   v_t0    timestamptz := clock_timestamp();
-  v_ids   uuid[];
-  v_i     integer := 1;
-  v_left  integer := 0;
 BEGIN
   -- 2026-12-03: TWO ARMS instead of one full sweep (the full sweep read 91k joined rows to update ~1k,
   -- 87 s cold, and timed out at 90 s on 1 run in 3 once owner discovery grew the backlog).
@@ -139,10 +137,43 @@ BEGIN
   EXIT WHEN v_n < 200 OR clock_timestamp() - v_t0 > interval '45 seconds';
   END LOOP;
 
-  IF clock_timestamp() - v_t0 > interval '45 seconds' THEN
-    RETURN v_count;
-  END IF;
+  -- 2026-12-05 (afternoon): the rotating drift arm moved OUT of this call into
+  --   public.derive_pinnacle_wmc_drift_slot(), its own pg_cron job at :55 (rpc-pinnacle-wmc-drift-slot). Chunking
+  --   its writes (20261205170447) was not enough: at 11:38 AM PT it was killed in its READ (rows_found NULL),
+  --   because it ran AFTER this arm's ~45 s, at :37/:38 — the two busiest minutes of the hour (192 / 251 busy
+  --   cron-seconds per hour over 48 h; :55 is the quietest at 7). The underived arm above is unchanged.
+  RETURN v_count;
+END;
+$function$;
 
+-- <<< END verbatim derive_pinnacle_wmc_from_catalog <<<
+
+-- >>> BEGIN verbatim derive_pinnacle_wmc_drift_slot (keep byte-identical to the migration) >>>
+CREATE OR REPLACE FUNCTION public.derive_pinnacle_wmc_drift_slot()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+ SET statement_timeout TO '90s'
+AS $function$
+DECLARE
+  v_n     integer;
+  v_count integer := 0;  -- always 0 here: the underived arm is derive_pinnacle_wmc_from_catalog's (kept for the log shape)
+  v_drift integer := 0;
+  v_slot  integer := extract(hour FROM (now() AT TIME ZONE 'UTC'))::integer;
+  v_t0    timestamptz := clock_timestamp();
+  v_ids   uuid[];
+  v_i     integer := 1;
+  v_left  integer := 0;
+BEGIN
+  -- 2026-12-05 (afternoon): the ROTATING DRIFT ARM of derive_pinnacle_wmc_from_catalog(), moved into its own
+  --   call on its own pg_cron job at :55 (rpc-pinnacle-wmc-drift-slot), the quietest minute of the hour (7
+  --   busy cron-seconds per hour over 48 h, against 192 / 251 at :37 / :38 where it used to run AFTER the
+  --   underived arm's ~45 s). At 11:38 AM PT 12-05 it was killed in its READ (rows_found NULL) with the chunked
+  --   writes of 20261205170447 already live: the read is 2.4 s cold on a quiet minute and could not finish in
+  --   the ~45 s left at :37. Slot rule, drift predicate, chunks, budget and log are unchanged; the 75 s budget
+  --   is now measured from THIS call's start. Each UTC hour still checks its slot, so every (row, catalog)
+  --   pair is still checked once a day.
   -- 2026-12-04: the drift arm runs in its OWN block. It has no budget of its own (it starts whenever the
   --   underived arm finished inside 45 s) and its read is ~3.4k random page reads when wallet_moments_cache
   --   is cold (4.8 s alone on a quiet minute, 25 ms straight after), so beside the other wmc writers at :38
@@ -271,11 +302,15 @@ BEGIN
     END;
     v_i := v_i + 50;
   END LOOP;
-  RETURN v_count + v_drift;
+  RETURN v_drift;
 END;
 $function$;
+-- <<< END verbatim derive_pinnacle_wmc_drift_slot <<<
 
--- <<< END verbatim derive_pinnacle_wmc_from_catalog <<<
+-- The two calls the hour now makes (:37 the underived arm, :55 the drift slot), back to back, so the cases
+-- written for the one combined call keep their meaning. 2026-12-05 afternoon.
+CREATE FUNCTION public._pin_both() RETURNS integer LANGUAGE sql AS
+'SELECT public.derive_pinnacle_wmc_from_catalog() + public.derive_pinnacle_wmc_drift_slot()';
 
 \set pin '''7dd9dd11-e8b6-45c4-ac99-71331f959714'''
 \set ts  '''95f28a17-224a-4025-96ad-adf8a4c63bfd'''
@@ -294,7 +329,7 @@ INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id, pl
   (:pin::uuid, 'm5', 'R-ONE',   'Remy & Django', NULL), -- an existing name is NEVER rewritten
   (:ts::uuid,  'm6', 'R-ONE',   NULL,          NULL);   -- not Pinnacle: untouched
 
-SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '5', 'five Pinnacle rows updated, the Top Shot row not');
+SELECT _assert_eq(public._pin_both()::text, '5', 'five Pinnacle rows updated, the Top Shot row not');
 
 SELECT _assert_eq((SELECT player_name FROM public.wallet_moments_cache WHERE moment_id='m1'), 'Django', 'NULL player_name filled from the characters trait');
 SELECT _assert_eq((SELECT player_name FROM public.wallet_moments_cache WHERE moment_id='m2'), 'Poe Dameron & BB-8', 'the literal Unknown replaced; two characters joined with &, trimmed');
@@ -308,7 +343,7 @@ SELECT _assert_eq((SELECT character_name || '|' || set_name || '|' || image_url 
 SELECT _assert_eq((SELECT mint_count::text FROM public.wallet_moments_cache WHERE moment_id='m1'), '100', 'mint_count from the catalog');
 SELECT _assert_eq((SELECT mint_count::text FROM public.wallet_moments_cache WHERE moment_id='m3'), '7', 'a NULL catalog total keeps the row''s own mint_count');
 
-SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '0', 'idempotent: a second run updates nothing');
+SELECT _assert_eq(public._pin_both()::text, '0', 'idempotent: a second run updates nothing');
 
 -- 2026-12-03 — the ROTATING drift arm. A row that is already derived (character_name set) but disagrees
 -- with its catalog row is fixed only on its catalog render's UTC-hour slot (abs(hashtext) % 24), and a
@@ -327,11 +362,13 @@ INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id, ch
 INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id)
   SELECT :pin::uuid, 'u-out', r_out FROM _slot;
 
-SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '2', 'one drifted row in this hour''s slot + one underived row; the out-of-slot drift waits');
+SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '1', 'the :37 call fills the underived row and no longer touches drift (2026-12-05)');
+SELECT _assert_eq((SELECT set_name FROM public.wallet_moments_cache WHERE moment_id='d-in'), 'Reef OLD', 'the :37 call leaves in-slot drift to the :55 call');
+SELECT _assert_eq(public.derive_pinnacle_wmc_drift_slot()::text, '1', 'the :55 call heals the one drifted row in this hour''s slot; the out-of-slot drift waits');
 SELECT _assert_eq((SELECT set_name FROM public.wallet_moments_cache WHERE moment_id='d-in'),  'Reef NEW', 'drift on a render in this hour''s slot is healed');
 SELECT _assert_eq((SELECT set_name FROM public.wallet_moments_cache WHERE moment_id='d-out'), 'Reef OLD', 'drift on a render in ANOTHER slot is left for its own hour');
 SELECT _assert_eq((SELECT character_name || '|' || set_name || '|' || player_name FROM public.wallet_moments_cache WHERE moment_id='u-out'), 'Dory|Reef NEW|Dory', 'an underived row is filled whatever its slot (arm A)');
-SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '0', 'idempotent within the hour');
+SELECT _assert_eq(public._pin_both()::text, '0', 'idempotent within the hour');
 
 -- 2026-12-03 — the underived arm works in 200-row CHUNKS (each derived row is a non-HOT write through 22
 -- indexes in production; the 45 s budget is not exercised here). 1,201 matchable underived rows + 5 underived
@@ -343,10 +380,10 @@ INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id)
   SELECT :pin::uuid, 'jam-' || g, CASE WHEN g % 2 = 0 THEN 'R-NONAME' ELSE 'R-NOT-IN-CATALOG' END FROM generate_series(1, 5) g;
 INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id)
   SELECT :pin::uuid, 'cap-' || g, 'R-CAP' FROM generate_series(1, 1201) g;
-SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '1201', 'chunks drain the whole matchable backlog in one call (7 chunks of <= 200)');
+SELECT _assert_eq(public._pin_both()::text, '1201', 'chunks drain the whole matchable backlog in one call (7 chunks of <= 200)');
 SELECT _assert_eq((SELECT count(*) FROM public.wallet_moments_cache WHERE moment_id LIKE 'cap-%' AND character_name IS NULL)::text, '0', 'no matchable row left');
 SELECT _assert_eq((SELECT count(*) FROM public.wallet_moments_cache WHERE moment_id LIKE 'jam-%' AND character_name IS NULL)::text, '5', 'rows with no named catalog match stay underived and uncounted');
-SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '0', 'idempotent after the drain');
+SELECT _assert_eq(public._pin_both()::text, '0', 'idempotent after the drain');
 
 -- Nothing above was killed, so nothing above may have logged a drift-arm miss.
 SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs), '0', 'a clean call logs no drift-arm run');
@@ -366,7 +403,7 @@ END $sl$;
 CREATE TRIGGER _slow_drift BEFORE UPDATE ON public.wallet_moments_cache
   FOR EACH ROW WHEN (OLD.character_name IS NOT NULL) EXECUTE FUNCTION _slow_drift();
 SET LOCAL statement_timeout = '1500ms';
-CREATE TEMP TABLE _killed AS SELECT public.derive_pinnacle_wmc_from_catalog() AS n;
+CREATE TEMP TABLE _killed AS SELECT public._pin_both() AS n;
 SET LOCAL statement_timeout = 0;
 DROP TRIGGER _slow_drift ON public.wallet_moments_cache;
 SELECT _assert_eq((SELECT n::text FROM _killed), '3', '57014 in the drift arm: the call returns the underived arm''s count instead of raising');
@@ -378,12 +415,12 @@ SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs), '1', '57014
 SELECT _assert_eq(
   (SELECT pipeline || '|' || ok::text || '|' || rows_written::text || '|' || collection_slug || '|' || (extra->>'kept_derived') || '|' || (extra->>'slot')
      FROM public.pipeline_runs ORDER BY id DESC LIMIT 1),
-  'pinnacle-wmc-drift-arm|false|0|disney_pinnacle|3|' || extract(hour FROM (now() AT TIME ZONE 'UTC'))::int::text,
+  'pinnacle-wmc-drift-arm|false|0|disney_pinnacle|0|' || extract(hour FROM (now() AT TIME ZONE 'UTC'))::int::text,
   '57014 in the drift arm: logged as a FAILED pinnacle-wmc-drift-arm run with 0 rows written, the rows kept and the slot missed');
 SELECT _assert((SELECT error LIKE '57014:%statement timeout%' FROM public.pipeline_runs ORDER BY id DESC LIMIT 1),
   '57014 in the drift arm: the cancel text is recorded');
 -- The next call in the hour is not killed: it heals the drift and logs nothing new.
-SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '1', 'the call after a killed drift arm heals the drift it missed');
+SELECT _assert_eq(public._pin_both()::text, '1', 'the call after a killed drift arm heals the drift it missed');
 SELECT _assert_eq((SELECT set_name FROM public.wallet_moments_cache WHERE moment_id = 'd-in'), 'Reef NEW', 'the missed drift is healed');
 SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs), '1', 'a clean drift arm logs no failed run');
 
@@ -400,7 +437,7 @@ END $sa$;
 CREATE TRIGGER _slow_after_50 BEFORE UPDATE ON public.wallet_moments_cache
   FOR EACH ROW WHEN (OLD.character_name IS NOT NULL) EXECUTE FUNCTION _slow_after_50();
 SET LOCAL statement_timeout = '2500ms';
-CREATE TEMP TABLE _killed2 AS SELECT public.derive_pinnacle_wmc_from_catalog() AS n;
+CREATE TEMP TABLE _killed2 AS SELECT public._pin_both() AS n;
 SET LOCAL statement_timeout = 0;
 DROP TRIGGER _slow_after_50 ON public.wallet_moments_cache;
 SELECT _assert_eq((SELECT n::text FROM _killed2), '50', 'a kill in chunk 2: the call returns chunk 1''s 50 rows instead of raising');
@@ -413,7 +450,7 @@ SELECT _assert_eq(
      FROM public.pipeline_runs ORDER BY id DESC LIMIT 1),
   'false|60|50|50|10',
   'a kill in chunk 2: logged as a failed run with 60 ids read, 50 kept and 10 not reached');
-SELECT _assert_eq(public.derive_pinnacle_wmc_from_catalog()::text, '10', 'the next call heals the 10 chunk 2 missed');
+SELECT _assert_eq(public._pin_both()::text, '10', 'the next call heals the 10 chunk 2 missed');
 SELECT _assert_eq((SELECT count(*)::text FROM public.wallet_moments_cache WHERE moment_id LIKE 'c2-%' AND set_name = 'Reef OLD'), '0', 'all 60 healed');
 SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs), '2', 'a clean chunked call logs no run');
 
@@ -427,7 +464,7 @@ CREATE TRIGGER _boom BEFORE UPDATE ON public.wallet_moments_cache
   FOR EACH ROW WHEN (OLD.character_name IS NOT NULL) EXECUTE FUNCTION _boom();
 DO $chk$
 BEGIN
-  PERFORM public.derive_pinnacle_wmc_from_catalog();
+  PERFORM public._pin_both();
   RAISE EXCEPTION 'ASSERT FAILED: an error other than a cancel in the drift arm must still fail the call';
 EXCEPTION WHEN check_violation THEN
   NULL;

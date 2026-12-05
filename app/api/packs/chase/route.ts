@@ -18,7 +18,7 @@
 // at the head of a list missing the rows that beat it.
 
 import { NextRequest, NextResponse } from "next/server"
-import { apiErrorResponse } from "@/lib/api-error"
+import { apiErrorResponse, errorLogDetail } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { supabaseAdmin } from "@/lib/supabase"
 import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections"
@@ -146,7 +146,9 @@ export async function GET(req: NextRequest) {
       { headers: { "Cache-Control": "s-maxage=300, stale-while-revalidate=900" } },
     )
   } catch (err) {
-    console.error("[packs/chase]", err instanceof Error ? err.message : String(err))
+    // errorLogDetail: a PostgREST error is a plain object, not an Error, and String() of it logged
+    // "[object Object]" (daytime monitor 12-05 2:05 PM PT). It reads code + message from either shape.
+    console.error("[packs/chase]", errorLogDetail(err))
     return apiErrorResponse(err, "api/packs/chase")
   }
 }
