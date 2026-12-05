@@ -1,4 +1,4 @@
-# Inbox index — 733 live filings
+# Inbox index — 734 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,7 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-05 — 1 filing
+## 2026-12-05 — 2 filings
+
+- [Pinnacle drift arm: 3 statement-timeout kills in 7 days (12-04 1:38/7:37/10:37 PM PT), past the 12-04 ">2 in 7 days" threshold to revisit chunking; underived arm healthy — rpc-daytime-monitor](2026-12-05T0705Z-rpc-daytime-monitor-pinnacle-drift-arm-past-revisit-threshold.md)
 
 - [↪ ROUTED 12-04 ~6:00 PM PT (floor + 429 stop live and verified; Helius account is item 5, pack-index-mints item 6 of the 12-04 handoff queue; watch parked) — Follow-up 12-04 ~4:55 PM PT: Helius DAS still 429 (5 census runs); census is the largest DAS caller (~3.3–3.7k getAssetsByGroup/day, continuous re-walk, re-walk floor is the lever); studio-platform host down ~8 h and pack-index-mints is its only live caller (pause or move to Atlas); wallet-backfill-continuation watch confirmed false, park blocked by permission check — Claude Code](2026-12-05T0055Z-follow-up-helius-burn-measured-studio-host-sole-caller.md)
 
