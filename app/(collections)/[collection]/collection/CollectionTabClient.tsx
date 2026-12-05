@@ -1018,8 +1018,10 @@ function WalletMomentsBody() {
             " that RPC doesn't catalogue, so they aren't shown here."
           )
         }
+        // 2026-12-04: the note named a clock time ("our last daily read (5:10 PM PT)"). That read goes through the
+        // same provider as this one, so on a day the provider refuses both, the time named a read that did not happen.
         if (!live || (live.skipped !== "fresh" && live.complete !== true)) {
-          setCandyLiveNote("Couldn't finish reading this wallet live from Solana — showing its holdings as of our last daily read (5:10 PM PT). Search again in a minute to retry.")
+          setCandyLiveNote("Couldn't finish reading this wallet live from Solana — showing its holdings from our last completed read. Search again in a minute to retry.")
         }
       }
 

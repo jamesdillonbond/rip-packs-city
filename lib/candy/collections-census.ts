@@ -60,6 +60,13 @@ const TOUCH_AFTER_MS = 3 * 86_400_000
 // in-flight walk always continues. 24 h keeps every collection walked at least daily, far inside the 3-day
 // TOUCH above and prune_stale_wmc's 14-day window. Revert: set to 0.
 export const REWALK_FLOOR_MS = 24 * 3_600_000
+// PROVIDER REFUSAL (2026-12-04). A 429 is the provider refusing the ACCOUNT, not this collection: on 12-04
+// six runs each asked all ~393 collections in turn and got the same answer every time, stamping a walk start
+// and an error on each. After this many collections IN A ROW fail on a 429 the run stops and says how many
+// due collections it did not ask. Two, not one: a single 429 costs one collection (it is retried next run),
+// not the rest of the run.
+export const PROVIDER_REFUSAL_STOP_AFTER = 2
+const isProviderRefusal = (msg: string) => /\bHTTP 429\b/.test(msg)
 
 // Unhydrated assets (2026-11-09, Trevor: "Fetch it. We want data accuracy"). DAS sometimes
 // returns an asset without its off-chain JSON (no traits, no image); normalized as-is it
@@ -193,6 +200,8 @@ export interface CollectionsCensusResult {
   completed: number
   /** 2026-12-04: collections not walked because their last completed walk is under REWALK_FLOOR_MS old. */
   skipped_fresh: number
+  /** 2026-12-04: DUE collections not asked because the run stopped on repeated provider 429s; 0 when it did not stop. */
+  not_attempted: number
   escrow_remapped: number
   ghosts_purged: number | null
   error: string | null
@@ -281,7 +290,7 @@ export async function runCollectionsCensus(
   const out: CollectionsCensusResult = {
     ok: false, collections: [], pages: 0, cards: 0, wmc_inserted: 0, editions_inserted: 0,
     hydrated_fetched: 0, hydrated_reused: 0, unhydrated_skipped: 0, wmc_repointed: 0, wmc_serial_filled: 0, wmc_touched: 0, wmc_touch_errors: 0, listings_repointed: 0, offers_repointed: 0, sales_repointed: 0, split_rechecked: 0, editions_filled: 0, wmc_retired: 0, wmc_noncard_retired: 0, hydrate_fail_reasons: {}, hydrate_fetches: 0, hydrate_unverified_groups: 0, hydrate_rate_limit_retries: 0, hydrate_min_concurrency: null, hydrate_max_gap_ms: 0, unhydrated_sample: [],
-    completed: 0, skipped_fresh: 0, escrow_remapped: 0, ghosts_purged: null, error: null,
+    completed: 0, skipped_fresh: 0, not_attempted: 0, escrow_remapped: 0, ghosts_purged: null, error: null,
   }
 
   const catalog = await loadCandyCollections(db)
@@ -312,12 +321,26 @@ export async function runCollectionsCensus(
   let fetchAttempts = 0
   let fetchFailures = 0
   const breakerOpen = () => fetchAttempts >= BREAKER_MIN_ATTEMPTS && fetchFailures / fetchAttempts > BREAKER_FAIL_SHARE
-  for (const c of (queue ?? []) as Array<{ address: string; name: string; edition_prefix?: string | null; census_page: number; census_cursor: string | null; census_walk_started_at: string | null; last_census_at?: string | null; census_walk_tracked?: boolean | null; census_walk_labelless_seen?: string[] | null; census_walk_skipped?: number | null; census_walk_cards?: number | null }>) {
+  type QueueRow = { address: string; name: string; edition_prefix?: string | null; census_page: number; census_cursor: string | null; census_walk_started_at: string | null; last_census_at?: string | null; census_walk_tracked?: boolean | null; census_walk_labelless_seen?: string[] | null; census_walk_skipped?: number | null; census_walk_cards?: number | null }
+  // RE-WALK FLOOR: a finished collection walked under REWALK_FLOOR_MS ago is not re-walked (no DAS call).
+  const isFresh = (c: QueueRow) => {
+    if (c.census_walk_started_at || !c.last_census_at) return false
+    const last = Date.parse(c.last_census_at)
+    return Number.isFinite(last) && now() - last < REWALK_FLOOR_MS
+  }
+  const rows = (queue ?? []) as QueueRow[]
+  let refusalsInARow = 0
+  for (let qi = 0; qi < rows.length; qi++) {
+    const c = rows[qi]
     if (now() > deadline) break
-    // RE-WALK FLOOR: a finished collection walked under REWALK_FLOOR_MS ago is not re-walked (no DAS call).
-    if (!c.census_walk_started_at && c.last_census_at) {
-      const last = Date.parse(c.last_census_at)
-      if (Number.isFinite(last) && now() - last < REWALK_FLOOR_MS) { out.skipped_fresh++; continue }
+    if (isFresh(c)) { out.skipped_fresh++; continue }
+    if (refusalsInARow >= PROVIDER_REFUSAL_STOP_AFTER) {
+      // Counted, not asked. The message repeats the provider's status and never states why it refused.
+      const rest = rows.slice(qi)
+      out.not_attempted = rest.filter((r) => !isFresh(r)).length
+      out.skipped_fresh += rest.length - out.not_attempted
+      errors.unshift(`DAS answered HTTP 429 for ${refusalsInARow} collections in a row; run stopped, ${out.not_attempted} due collection(s) not asked`)
+      break
     }
     const rep: CollectionCensusReport = { address: c.address, name: c.name, pages: 0, cards: 0, wmc_inserted: 0, editions_inserted: 0, hydrated_fetched: 0, hydrated_reused: 0, unhydrated_skipped: 0, wmc_repointed: 0, wmc_serial_filled: 0, wmc_touched: 0, wmc_touch_errors: 0, listings_repointed: 0, offers_repointed: 0, sales_repointed: 0, split_rechecked: 0, editions_filled: 0, wmc_retired: 0, wmc_noncard_retired: 0, completed: false, error: null }
     out.collections.push(rep)
@@ -368,6 +391,7 @@ export async function runCollectionsCensus(
     if (al.error) rep.error = al.error
     const canonOf = al.aliases.canonOf
     const canonLabels = al.aliases.labels
+    let dasRefused = false
     while (!rep.error && now() <= deadline) {
       let items: DasAsset[]
       let nextCursor: string | null
@@ -379,7 +403,9 @@ export async function runCollectionsCensus(
         // walk there (that would stamp a PARTIAL walk as complete).
         if (items.length >= PAGE_LIMIT && !nextCursor) throw new Error("DAS returned a full page without a cursor")
       } catch (e) {
-        rep.error = `page ${page}: ${(e instanceof Error ? e.message : String(e)).slice(0, 200)}`
+        const msg = e instanceof Error ? e.message : String(e)
+        rep.error = `page ${page}: ${msg.slice(0, 200)}`
+        dasRefused = isProviderRefusal(msg)
         break
       }
       // Existing holdings for every card on the page: drives REUSE and REPOINT.
@@ -738,6 +764,7 @@ export async function runCollectionsCensus(
     out.wmc_retired += rep.wmc_retired
     out.wmc_noncard_retired += rep.wmc_noncard_retired
     if (rep.completed) out.completed++
+    refusalsInARow = dasRefused ? refusalsInARow + 1 : 0
   }
 
   if (inserted.size > 0) {

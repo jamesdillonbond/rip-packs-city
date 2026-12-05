@@ -30,7 +30,7 @@ vi.mock("@/lib/chains/solana/das", () => ({
   getAssetsByGroupCursor: async (addr: string, cursor: string | null) => {
     state.dasCalls.push(cursor)
     const idx = cursor ? Number(cursor.split("#")[1]) : 0
-    if (state.dasThrows.has(`${addr}:${idx + 1}`)) throw new Error("DAS getAssetsByGroup HTTP 502")
+    if (state.dasThrows.has(`${addr}:${idx + 1}`)) throw new Error((state as any).dasThrowText ?? "DAS getAssetsByGroup HTTP 502")
     return { items: state.pages[addr]?.[idx] ?? [], total: 0, limit: 1000, page: 0, cursor: state.dasNoCursor ? undefined : `${addr}#${idx + 1}` }
   },
 }))
@@ -186,6 +186,7 @@ beforeEach(() => {
   ;(state as any).wmcErrOnce = []
   ;(state as any).hydrateOpts = []; (state as any).splitChecked = []; (state as any).splitUpserts = []
   ;(state as any).edUpdates = []; (state as any).thumb = "https://arweave.net/x"; (state as any).deleted = []; (state as any).escrowError = null
+  ;(state as any).dasThrowText = undefined
 })
 
 describe("runCollectionsCensus — re-walk floor (2026-12-04, Helius DAS credit cap)", () => {
@@ -213,6 +214,64 @@ describe("runCollectionsCensus — re-walk floor (2026-12-04, Helius DAS credit 
     expect(state.dasCalls).toContain("B#1")
     expect(state.dasCalls).toContain(null)
     expect(r.completed).toBe(2)
+  })
+  // The state every one of the 393 collections was left in by the 12-04 refusals: a walk start stamped, page 1,
+  // no cursor, an error recorded. It is retried however fresh its last completed walk, so the error can clear
+  // (candy_retire_listings_owner_moved() trusts no census while last_census_error is set).
+  it("a collection whose last attempt FAILED before its first page is retried inside the floor", async () => {
+    const t = Date.parse("2026-12-04T20:00:00Z")
+    state.queue = [{ address: "A", name: "Refused", census_page: 1, census_cursor: null, census_walk_started_at: new Date(t - HOUR).toISOString(), last_census_at: new Date(t - 5 * HOUR).toISOString(), last_census_error: "page 1: DAS getAssetsByGroup HTTP 429: max usage reached" }]
+    state.pages.A = [full(2, "x")]
+    state.dasNoCursor = true
+    const r = await runCollectionsCensus(db(), { budgetMs: 60_000, now: () => t })
+    expect(state.dasCalls).toEqual([null])
+    expect(r.completed).toBe(1)
+    expect(r.skipped_fresh).toBe(0)
+  })
+})
+
+// 2026-12-04: six runs each asked all ~393 collections and were refused ~393 times. A 429 refuses the account.
+describe("runCollectionsCensus — provider refusal: repeated HTTP 429 stops the run", () => {
+  const due = (address: string) => ({ address, name: address, census_page: 1, census_cursor: null, census_walk_started_at: null, last_census_at: null })
+  // A short page with no cursor ends a walk in one call, so call counts below are one per collection.
+  beforeEach(() => { state.dasNoCursor = true })
+
+  it("after two collections in a row answer 429 the rest are NOT asked, and the run says how many", async () => {
+    const t = Date.parse("2026-12-04T20:00:00Z")
+    state.queue = [...["A", "B", "C", "D", "E"].map(due), { ...due("F"), last_census_at: new Date(t - 3_600_000).toISOString() }]
+    for (const a of ["A", "B", "C", "D", "E", "F"]) { state.pages[a] = [full(1, a)]; state.dasThrows.add(`${a}:1`) }
+    ;(state as any).dasThrowText = "DAS getAssetsByGroup HTTP 429: max usage reached"
+    const r = await runCollectionsCensus(db(), { budgetMs: 60_000, now: () => t })
+    expect(r.ok).toBe(false)
+    expect(state.dasCalls.length).toBe(2)
+    // C, D, E were due and not asked; F is inside the floor — it is counted as fresh, never as "not asked".
+    expect(r.not_attempted).toBe(3)
+    expect(r.skipped_fresh).toBe(1)
+    expect(r.collections.map((c) => c.address)).toEqual(["A", "B"])
+    expect(r.error).toMatch(/^DAS answered HTTP 429 for 2 collections in a row; run stopped, 3 due collection\(s\) not asked/)
+    // The collections not asked keep their state rows untouched: no walk start, no error stamp.
+    expect(state.updates.some((u) => ["C", "D", "E", "F"].includes(u.address))).toBe(false)
+  })
+
+  it("a single 429 costs one collection: the next one is still walked and the count starts again", async () => {
+    state.queue = ["A", "B", "C", "D"].map(due)
+    for (const a of ["A", "B", "C", "D"]) state.pages[a] = [full(1, a)]
+    state.dasThrows.add("A:1"); state.dasThrows.add("C:1")
+    ;(state as any).dasThrowText = "DAS getAssetsByGroup HTTP 429: max usage reached"
+    const r = await runCollectionsCensus(db(), { budgetMs: 60_000 })
+    expect(state.dasCalls.length).toBe(4)
+    expect(r.completed).toBe(2)
+    expect(r.not_attempted).toBe(0)
+    expect(r.ok).toBe(false)
+  })
+
+  it("control: a failure that is NOT a 429 never stops the run (every collection is still asked)", async () => {
+    state.queue = ["A", "B", "C", "D"].map(due)
+    for (const a of ["A", "B", "C", "D"]) { state.pages[a] = [full(1, a)]; state.dasThrows.add(`${a}:1`) }
+    const r = await runCollectionsCensus(db(), { budgetMs: 60_000 })
+    expect(state.dasCalls.length).toBe(4)
+    expect(r.not_attempted).toBe(0)
+    expect(r.error).not.toMatch(/run stopped/)
   })
 })
 

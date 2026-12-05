@@ -87,6 +87,8 @@ async function handle(req: NextRequest) {
     unhydrated_sample: result.unhydrated_sample,
     // 2026-12-04: collections skipped by the 24 h re-walk floor (Helius DAS credit cap)
     skipped_fresh: result.skipped_fresh,
+    // 2026-12-04: due collections not asked because the run stopped on repeated provider 429s
+    not_attempted: result.not_attempted,
     collections_touched: result.collections.length,
     collections_completed: result.completed,
     escrow_remapped: result.escrow_remapped,
