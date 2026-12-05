@@ -54,6 +54,13 @@ const READ_CHUNK = 150
 // every ~3 days, not every lap, and stays far inside prune_stale_wmc's 14-day window.
 const TOUCH_AFTER_MS = 3 * 86_400_000
 
+// RE-WALK FLOOR (2026-12-04, Helius DAS "HTTP 429: max usage reached" from 11:57 AM PT). The census re-walked
+// every collection as soon as the lap came round, ~1.5-2 laps a day (3,279-3,663 getAssetsByGroup pages/day),
+// the largest DAS caller we can see. A collection whose last COMPLETED walk is under this age is skipped; an
+// in-flight walk always continues. 24 h keeps every collection walked at least daily, far inside the 3-day
+// TOUCH above and prune_stale_wmc's 14-day window. Revert: set to 0.
+export const REWALK_FLOOR_MS = 24 * 3_600_000
+
 // Unhydrated assets (2026-11-09, Trevor: "Fetch it. We want data accuracy"). DAS sometimes
 // returns an asset without its off-chain JSON (no traits, no image); normalized as-is it
 // FABRICATED a name-only edition (4,844 editions, 328,317 cards). Now, per page:
@@ -184,6 +191,8 @@ export interface CollectionsCensusResult {
   // the grouping key can be fixed from evidence, not from the on-chain name we expected.
   unhydrated_sample: Array<{ id: string; name: string | null; json_uri: string | null; group: string; content_keys: string[] }>
   completed: number
+  /** 2026-12-04: collections not walked because their last completed walk is under REWALK_FLOOR_MS old. */
+  skipped_fresh: number
   escrow_remapped: number
   ghosts_purged: number | null
   error: string | null
@@ -272,7 +281,7 @@ export async function runCollectionsCensus(
   const out: CollectionsCensusResult = {
     ok: false, collections: [], pages: 0, cards: 0, wmc_inserted: 0, editions_inserted: 0,
     hydrated_fetched: 0, hydrated_reused: 0, unhydrated_skipped: 0, wmc_repointed: 0, wmc_serial_filled: 0, wmc_touched: 0, wmc_touch_errors: 0, listings_repointed: 0, offers_repointed: 0, sales_repointed: 0, split_rechecked: 0, editions_filled: 0, wmc_retired: 0, wmc_noncard_retired: 0, hydrate_fail_reasons: {}, hydrate_fetches: 0, hydrate_unverified_groups: 0, hydrate_rate_limit_retries: 0, hydrate_min_concurrency: null, hydrate_max_gap_ms: 0, unhydrated_sample: [],
-    completed: 0, escrow_remapped: 0, ghosts_purged: null, error: null,
+    completed: 0, skipped_fresh: 0, escrow_remapped: 0, ghosts_purged: null, error: null,
   }
 
   const catalog = await loadCandyCollections(db)
@@ -303,8 +312,13 @@ export async function runCollectionsCensus(
   let fetchAttempts = 0
   let fetchFailures = 0
   const breakerOpen = () => fetchAttempts >= BREAKER_MIN_ATTEMPTS && fetchFailures / fetchAttempts > BREAKER_FAIL_SHARE
-  for (const c of (queue ?? []) as Array<{ address: string; name: string; edition_prefix?: string | null; census_page: number; census_cursor: string | null; census_walk_started_at: string | null; census_walk_tracked?: boolean | null; census_walk_labelless_seen?: string[] | null; census_walk_skipped?: number | null; census_walk_cards?: number | null }>) {
+  for (const c of (queue ?? []) as Array<{ address: string; name: string; edition_prefix?: string | null; census_page: number; census_cursor: string | null; census_walk_started_at: string | null; last_census_at?: string | null; census_walk_tracked?: boolean | null; census_walk_labelless_seen?: string[] | null; census_walk_skipped?: number | null; census_walk_cards?: number | null }>) {
     if (now() > deadline) break
+    // RE-WALK FLOOR: a finished collection walked under REWALK_FLOOR_MS ago is not re-walked (no DAS call).
+    if (!c.census_walk_started_at && c.last_census_at) {
+      const last = Date.parse(c.last_census_at)
+      if (Number.isFinite(last) && now() - last < REWALK_FLOOR_MS) { out.skipped_fresh++; continue }
+    }
     const rep: CollectionCensusReport = { address: c.address, name: c.name, pages: 0, cards: 0, wmc_inserted: 0, editions_inserted: 0, hydrated_fetched: 0, hydrated_reused: 0, unhydrated_skipped: 0, wmc_repointed: 0, wmc_serial_filled: 0, wmc_touched: 0, wmc_touch_errors: 0, listings_repointed: 0, offers_repointed: 0, sales_repointed: 0, split_rechecked: 0, editions_filled: 0, wmc_retired: 0, wmc_noncard_retired: 0, completed: false, error: null }
     out.collections.push(rep)
     let page = Math.max(1, c.census_page || 1)

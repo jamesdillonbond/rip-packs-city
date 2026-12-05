@@ -188,6 +188,34 @@ beforeEach(() => {
   ;(state as any).edUpdates = []; (state as any).thumb = "https://arweave.net/x"; (state as any).deleted = []; (state as any).escrowError = null
 })
 
+describe("runCollectionsCensus — re-walk floor (2026-12-04, Helius DAS credit cap)", () => {
+  const HOUR = 3_600_000
+  it("does not re-walk a collection whose last completed walk is under 24 h old: no DAS call, counted", async () => {
+    const t = Date.parse("2026-12-04T20:00:00Z")
+    state.queue = [{ address: "A", name: "Fresh", census_page: 1, census_walk_started_at: null, last_census_at: new Date(t - 23 * HOUR).toISOString() }]
+    state.pages.A = [full(3, "p1-")]
+    const r = await runCollectionsCensus(db(), { budgetMs: 60_000, now: () => t })
+    expect(r.ok).toBe(true)
+    expect(r.skipped_fresh).toBe(1)
+    expect(state.dasCalls).toEqual([])
+    expect(state.updates.filter((u) => u.address === "A")).toEqual([])
+  })
+  it("walks a collection last walked over 24 h ago, and never interrupts an in-flight walk however fresh its last one", async () => {
+    const t = Date.parse("2026-12-04T20:00:00Z")
+    state.queue = [
+      { address: "B", name: "In flight", census_page: 2, census_cursor: "B#1", census_walk_started_at: new Date(t - HOUR).toISOString(), last_census_at: new Date(t - 2 * HOUR).toISOString() },
+      { address: "A", name: "Stale", census_page: 1, census_walk_started_at: null, last_census_at: new Date(t - 25 * HOUR).toISOString() },
+    ]
+    state.pages.B = [full(1000, "b1-"), full(2, "b2-")]
+    state.pages.A = [full(3, "p1-")]
+    const r = await runCollectionsCensus(db(), { budgetMs: 60_000, now: () => t })
+    expect(r.skipped_fresh).toBe(0)
+    expect(state.dasCalls).toContain("B#1")
+    expect(state.dasCalls).toContain(null)
+    expect(r.completed).toBe(2)
+  })
+})
+
 describe("runCollectionsCensus", () => {
   it("walks a collection to its short page, insert-only, then resets the cursor and stamps the walk", async () => {
     state.queue = [{ address: "A", name: "2022 Leadoff ICONs", census_page: 1, census_walk_started_at: null }]
