@@ -129,9 +129,17 @@ export async function resolveFranchiseHubLongSlug(
       return { slug: null, ok: false }
     }
     const rows = (Array.isArray(data) ? data : []) as Array<{ slug: string | null; team_name: string | null }>
-    const hit = rows.find((r) => r.slug && r.team_name && r.slug !== slug &&
-      r.team_name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") === slug)
-    return { slug: hit?.slug ?? null, ok: true }
+    const named = rows
+      .filter((r): r is { slug: string; team_name: string } => !!r.slug && !!r.team_name && r.slug !== slug)
+      .map((r) => ({ slug: r.slug, full: r.team_name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") }))
+    const hit = named.find((r) => r.full === slug)
+    if (hit) return { slug: hit.slug, ok: true }
+    // 2026-12-04: the team's NICKNAME alone (/teams/nba/trail-blazers, /teams/nba/76ers)
+    // 404'd while the full name and the short slug both resolved. A slug that is a
+    // whole-word tail of exactly ONE active team's full name in this league goes
+    // there; two or more (madrid, sox, fc) stay a 404, never a guess.
+    const tail = named.filter((r) => r.full.endsWith(`-${slug}`))
+    return { slug: tail.length === 1 ? tail[0].slug : null, ok: true }
   } catch (e) {
     console.error("[teams/franchise-hub] long-slug lookup bound:", e instanceof Error ? e.message : e)
     return { slug: null, ok: false }

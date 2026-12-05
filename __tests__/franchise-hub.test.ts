@@ -222,6 +222,26 @@ describe("resolveFranchiseHubLongSlug", () => {
     expect(await resolveFranchiseHubLongSlug("NBA", "jazz", client)).toEqual({ slug: null, ok: true })
   })
 
+  // 2026-12-04: /teams/nba/trail-blazers and /teams/nba/76ers 404'd — the nickname alone.
+  it("maps a team's nickname (a whole-word tail of its full name) to the hub's short slug", async () => {
+    const { client } = db({ data: [...TEAMS, { slug: "sixers", team_name: "Philadelphia 76ers" }], error: null })
+    expect(await resolveFranchiseHubLongSlug("NBA", "trail-blazers", client)).toEqual({ slug: "blazers", ok: true })
+    expect(await resolveFranchiseHubLongSlug("NBA", "76ers", client)).toEqual({ slug: "sixers", ok: true })
+  })
+
+  it("a tail shared by two teams is a clean miss, never a guess", async () => {
+    const { client } = db({ data: [
+      { slug: "red-sox", team_name: "Boston Red Sox" },
+      { slug: "white-sox", team_name: "Chicago White Sox" },
+    ], error: null })
+    expect(await resolveFranchiseHubLongSlug("MLB", "sox", client)).toEqual({ slug: null, ok: true })
+  })
+
+  it("a partial word is not a tail (blazers-adjacent 'lazers' stays a 404)", async () => {
+    const { client } = db({ data: TEAMS, error: null })
+    expect(await resolveFranchiseHubLongSlug("NBA", "lazers", client)).toEqual({ slug: null, ok: true })
+  })
+
   it("a failed read is ok:false — never a 404 for a real franchise", async () => {
     const { client } = db({ data: null, error: { message: "boom" } })
     expect(await resolveFranchiseHubLongSlug("NBA", "portland-trail-blazers", client)).toEqual({ slug: null, ok: false })
