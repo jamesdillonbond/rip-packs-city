@@ -1,32 +1,33 @@
 {
-  "generated_at_pt": "2026-12-04 ~1:10 AM PT (genuine overnight pass, cloud clone with repo attached; no laptop folders connected)",
-  "generated_at_utc": "2026-12-04T09:10Z",
-  "pass": "OVERNIGHT, GREEN, 0 shipped. Clock no-skew: shell 09:03Z / DB now() 09:03Z / newest sale ingest 09:03Z -> 1:03 AM PT. Push GREEN from cloud clone. Lock/mount FREEZE/stranded sweep skipped (connectedFolders empty). Handoff: docs/handoff-2026-12-04-overnight-pass.md",
+  "generated_at_pt": "2026-12-05 ~1:05 AM PT (genuine overnight pass, cloud clone with repo attached; no laptop folders connected)",
+  "generated_at_utc": "2026-12-05T09:05Z",
+  "pass": "OVERNIGHT, GREEN, 0 shipped. Clock no-skew: DB now() 09:02Z = 1:02 AM PT; newest sale ingest 08:53Z. Push GREEN from cloud clone. Lock/mount FREEZE/stranded sweep skipped (connectedFolders empty). Handoff: docs/handoff-2026-12-05-overnight-pass.md",
   "shipped": 0,
   "reverted": 0,
-  "idle": "no-work: 3 carried items all closed (R118 20261203161119, wallet-hold-time fbe409fc4, Dependabot #34 held to 12-05); 4 inbox filings since last pass all dispositioned; recent files hot.",
-  "watches": "(1) Pinnacle derive time-bound 20261204071537: 2/2 ticks ok since (1000, 1003 derived). (2) UFC Aptos identity-link retry: no run yet, watch extra.candidates_read_attempts. (3) db_size +2%/day two days running.",
-  "verdict": "GREEN. Security [] x4. R118 0. stalled []. Trust 1 breach (topshot_container_missing_recipe_count 2, Origins Box/Case, by design). Beacon 0/24h. Vercel 5 chronic groups/6h. CI on ade8cba all green; prod dpl_AYpZWZHRdJNTcuECkLpzCvc1i2F8 READY.",
-  "fmv_accuracy_r125": "Top Shot 7d published ALL median_ratio 1.000, abs err 12.5%, within_25 70.6% (naive last3 67.9%); HIGH within_25 78.5%.",
+  "idle": "routed-to-claude-code: Pinnacle drift-arm bound (3 kills / 7 d, threshold met) is a full-body CREATE OR REPLACE of a wmc writer -> attended session (handoff item 7). Oldest routed: Helius dashboard read (Trevor, P2) 1 night.",
+  "watches": "(1) slot 9 (68 drifted rows) runs 1:37 AM PT 12-05: killed -> kills track slot weight. (2) UFC withdrawal snapshots PASS (both NULL/NO_DATA/_silent; 72 NO_DATA, 553 priced). (3) 12-05 morning reads owed by trig_01QMH8kL4Dh54amwLD3ELQzi / monitor.",
+  "verdict": "GREEN. Security [] x4. R118 0. stalled []. Trust 1 breach (topshot_container_missing_recipe_count 2, Origins Box/Case, by design). Beacon 1/24h. Vercel 4 chronic singleton groups/8h. Prod 991a8d1 dpl_9PVJtm5rdgrEWXomPEeaXUyNWXVx READY. Kills last 2h: 0.",
+  "fmv_accuracy_r125": "Top Shot 7d published ALL median_ratio 1.000, abs err 12.5%, within_25 70.0% (naive last3 67.8%); HIGH within_25 77.9%.",
   "fmv_high_med": {
-    "nba_top_shot": { "HIGH": 2051, "MEDIUM": 4869, "sum": 6920 },
-    "panini_blockchain": { "HIGH": 2126, "MEDIUM": 23775, "sum": 25901 },
-    "nfl_all_day": { "HIGH": 136, "MEDIUM": 1563, "sum": 1699 },
-    "disney_pinnacle": { "HIGH": 191, "MEDIUM": 519, "sum": 710 },
-    "candy_mlb": { "HIGH": 0, "MEDIUM": 132, "sum": 132 },
+    "nba_top_shot": { "HIGH": 2016, "MEDIUM": 5239, "sum": 7255 },
+    "panini_blockchain": { "HIGH": 2062, "MEDIUM": 23733, "sum": 25795 },
+    "nfl_all_day": { "HIGH": 122, "MEDIUM": 1671, "sum": 1793 },
+    "disney_pinnacle": { "HIGH": 192, "MEDIUM": 547, "sum": 739 },
+    "candy_mlb": { "HIGH": 0, "MEDIUM": 137, "sum": 137 },
     "laliga_golazos": { "HIGH": 0, "MEDIUM": 1, "sum": 1 },
     "ufc_strike": { "HIGH": 0, "MEDIUM": 0, "sum": 0 }
   },
   "editions_by_collection": {
-    "candy_mlb": 21550,
+    "candy_mlb": 21552,
     "ufc_strike": 625,
     "nfl_all_day": 6190,
-    "nba_top_shot": 15305,
+    "nba_top_shot": 15648,
     "laliga_golazos": 575,
-    "panini_blockchain": 61471
+    "panini_blockchain": 61726
   },
-  "db_size_mb": 64887,
+  "db_size_mb": 65224,
+  "unmapped_sales_open": 1058,
   "sentinel_ts_uuid_editions_48h": 0,
-  "client_errors_24h": 0,
-  "deltas_vs_prev": "FMV HIGH+MED: nba 7088->6920, panini 25966->25901, nfl 1784->1699, pinnacle 735->710, candy 122->132. Editions nba +72, panini +738. db 63633->64887 MB (+2.0%)."
+  "client_errors_24h": 1,
+  "deltas_vs_prev": "FMV HIGH+MED: nba 6920->7255, panini 25901->25795, nfl 1699->1793, pinnacle 710->739, candy 132->137. Editions nba +343, panini +255, candy +2. db 64887->65224 MB (+0.5%)."
 }

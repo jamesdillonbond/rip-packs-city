@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-05 · 1:05 AM PT — 🌙 Overnight pass · GREEN · 0 shipped · Pinnacle drift-arm kills diagnosed and routed
+- **Health:** security `[]` ×4, R118 0, stalled `[]`, trust 42/43 (Origins recipe breach by design), Vercel 4 chronic singletons / 8 h, beacon 1 / 24 h, Top Shot FMV backtest median_ratio 1.000 / within-25 70.0 %. DB 65,224 MB (+0.5 %).
+- **UFC price withdrawal:** both named editions' newest snapshots NULL / `NO_DATA` / `ultimate-v1_silent` after the 10:45 PM PT recalc; 72 unpriced, 553 priced. PASS (DB half).
+- **`pinnacle-wmc-drift-arm` (3 kills / 7 d, inbox `0455e40`):** killed slots 21, 3, 6 are three of the five heaviest drift slots (76 / 72 / 68 / 44 / 41 rows; ~90 % `mint_count` on still-minting editions). Proposed bound (start only under 30 s, cap 100 rows) queued for an attended session, handoff item 7 — not shipped: full-body rewrite of a wmc writer. Prediction: slot 9 (68 rows) at 1:37 AM PT.
+- **Scope:** no laptop folders connected to this cloud session, so lock / mount FREEZE / stranded sweep skipped; push from the cloud clone worked.
+- **Revert:** docs only (`docs/handoff-2026-12-05-overnight-pass.md`, `metrics-latest.json`, this entry, the session note).
+
 ### 2026-12-04 · 8:35 PM PT — 🧰 Cowork evening pass (cont.) · Pins / Cards / Moments by collection on the market-cap footnote, the Moments | Packs toggle and the overview's unmatched-sales line
 
 A live rendered-DOM sweep (42 collection pages + 24 site pages) found "burned Moments" on the Pinnacle, Panini and Candy overviews and a "MOMENTS" tab on Panini's and Candy's market pages. All read through `getEntityLabels` now; the cross-collection market-cap copy says "burned copies". Guard `__tests__/pack-sub-nav-names-the-collections-unit.test.ts`. The 4 AM PT pile-up (handoff item 8) re-derived as a one-off 12-04 saturation, not a schedule — no job moved. **Revert:** find the commit by message ("units: Pins, Cards and Moments by collection") and `git revert` it; no DB change.
