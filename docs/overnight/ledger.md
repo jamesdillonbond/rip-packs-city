@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-05 · 1:19 PM PT — Hardcourt + Cage lineups set in Trevor's account; daily lineup picker in the repo (Claude Code, attended; Trevor: "set all my Fastbreak and hardcourt + cage lineups every day")
+
+- **Done in his Chrome (not prod DB):** Fast Break Classic + Pro lineups (RPC's picks), Hardcourt lineup saved (auto-entered in the free Daily Free only), Cage entry saved (Taylor Hendricks + Trail Blazers team card). No paid contest entered.
+- **Repo:** `lib/hardcourt/lineup-picker.ts` (`HC_SCORE_JS` + `HARDCOURT_PICKER_SOURCE`, the browser picker the daily task pastes verbatim), `__tests__/hardcourt-lineup-picker.test.ts` (pins the browser copy to `lib/hardcourt/scoring.ts`; a planted Rare 1.0 multiplier fails it), `docs/features/hardcourt.md` section. Not imported by the app.
+- **Revert:** `git revert` the commit titled "hardcourt: daily lineup picker"; delete the scheduled task "Set Fast Break, Hardcourt and Cage lineups".
+
 ### 2026-12-05 · 1:04 PM PT — Fast Break projections: an OUT regular's stats go to his teammates, counted once (Claude Code, attended; Trevor: "yes, do #1")
 
 - **Committed (DB apply after the 6:45 PM PT Fast Break lock, so tonight's set lineups don't move):** migration `20261206030000` `audit_20261205_nba_out_player_stat_handoff` — new `nba_apply_absence_boost(date[])` (60 % of an OUT regular's projected stats to teammates; points/shooting/steals/turnovers by minutes share, rebounds/assists/blocks by those stats' share; scaled by `(3 + n·shared)/(3 + n)` so games the teammate already played without him are not counted twice; DraftKings rows untouched), new column `nba_player_projections.absence_boost`, md5-asserted splice of the live `nba_espn_drain` (upsert resets the column, hand-off called after each projections response, a failed hand-off fails the run visibly). Pin `supabase/tests/nba_apply_absence_boost.sql` (2 planted defects caught). Backtest: affected players' DK-FP error 7.74 → 7.52 out of sample.
