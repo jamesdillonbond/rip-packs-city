@@ -37,6 +37,8 @@ the brand tokens, and the two-collection-vocabulary footguns this QA leans on.
 - Respect anything in `docs/overnight/ledger.md` marked "Declined — do not re-suggest", and skim
   the recent ledger so a handoff doesn't collide with queued/declined work.
 
+⏱ **Pacing (binding since 2026-12-04, `docs/reference/autonomous-tasks.md` → "Pacing rules for any unattended session"):** a page crawl of more than ~50 pages is a sweep — never within 30 minutes of a production deploy or while a build runs, one sweep at a time, at most two pages in flight. Read the production deployment list before Part 2 and wait if a deploy landed in the last 30 minutes.
+
 ## The pass, in four parts
 
 Work the four parts in whatever order is efficient; the repo greps (Part 3) are local and fast,
