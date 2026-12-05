@@ -105,7 +105,9 @@ describe("HomePageMarketing", () => {
 // and the landing page never said the words. The block shows a REAL case (the
 // OG card a share link unfurls into), not a mock-up.
 describe("HomePageMarketing — the trophy-case block", () => {
-  it("names the trophy case, shows a real card, and sends new users to /login", () => {
+  // Re-pinned 2026-12-04: a new user lands on the CREATE-account head (?intent=signup),
+  // not the bare sign-in form ("SIGN IN TO YOUR ACCOUNT").
+  it("names the trophy case, shows a real card, and sends new users to the create-account form", () => {
     const { container } = render(<HomePageMarketing />)
     const block = container.querySelector("[data-home-trophy-case]") as HTMLElement
     expect(block).toBeTruthy()
@@ -114,7 +116,7 @@ describe("HomePageMarketing — the trophy-case block", () => {
     expect(img.getAttribute("src")).toMatch(/^\/api\/og\/trophy-case\//)
     expect(img.getAttribute("alt")).toMatch(/trophy case/i)
     const cta = Array.from(block.querySelectorAll("a")).find((a) => /build yours/i.test(a.textContent ?? ""))
-    expect(cta?.getAttribute("href")).toBe("/login")
+    expect(cta?.getAttribute("href")).toBe("/login?intent=signup")
   })
 })
 

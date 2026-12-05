@@ -686,7 +686,7 @@ export default function HomePageMarketing() {
               </p>
               <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
                 <Link
-                  href="/login"
+                  href="/login?intent=signup"
                   onClick={() => trackFunnelEvent({ eventType: "signin_click", surface: "home_trophy_case" })}
                   style={{
                     background: "var(--rpc-red-fill)",
@@ -792,7 +792,7 @@ export default function HomePageMarketing() {
             Searching wallets and public insights are free with no signup. A free account — instant, no invite needed — adds saved wallets, FMV alerts, and portfolio tracking over time.
           </p>
           <Link
-            href="/login"
+            href="/login?intent=signup"
             onClick={() => trackFunnelEvent({ eventType: "signin_click", surface: "home_pricing" })}
             style={{
               marginTop: 8,
