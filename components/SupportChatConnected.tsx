@@ -4,6 +4,7 @@ import SupportChat from "@/components/SupportChat";
 import { getCollection } from "@/lib/collections";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { fetchProfileMe } from "@/lib/auth/profile-me-client";
 
 type Identity = {
   email: string | null;
@@ -78,7 +79,7 @@ export default function SupportChatConnected() {
   // claiming Flow-wallet connection state.
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/profile/me", { cache: "no-store", credentials: "include" })
+    fetchProfileMe()
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (cancelled) return;

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { fetchProfileMe } from '@/lib/auth/profile-me-client'
 
 export interface SessionOwner {
   userId: string | null
@@ -52,7 +53,7 @@ export function useSessionOwner(): SessionOwner {
 
   useEffect(() => {
     let cancelled = false
-    fetch('/api/profile/me', { cache: 'no-store', credentials: 'include' })
+    fetchProfileMe()
       .then((r) => (r.ok ? r.json() : { __failed: true }))
       .then((d) => {
         if (cancelled) return

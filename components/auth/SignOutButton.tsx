@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import AccountCta from "@/components/auth/AccountCta"
 import { signOut } from "@/lib/auth/supabase-client"
+import { fetchProfileMe } from "@/lib/auth/profile-me-client"
 
 function initialsFromEmail(email: string): string {
   const local = email.split("@")[0] ?? email
@@ -30,7 +31,7 @@ export default function SignOutButton() {
 
   useEffect(() => {
     let cancelled = false
-    fetch("/api/profile/me", { cache: "no-store" })
+    fetchProfileMe()
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (cancelled) return

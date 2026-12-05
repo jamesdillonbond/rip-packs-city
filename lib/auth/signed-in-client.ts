@@ -19,6 +19,8 @@
 // signed-in reader's warm-up (the same rule lib/profile/saved-wallet-for-collection.ts
 // follows).
 
+import { fetchProfileMe } from "./profile-me-client"
+
 export const SIGNED_IN_TTL_MS = 60_000
 
 let memo: { at: number; p: Promise<boolean | null> } | null = null
@@ -27,7 +29,7 @@ export function signedInOnce(fetchImpl: typeof fetch = fetch, now: number = Date
   if (memo && now - memo.at < SIGNED_IN_TTL_MS) return memo.p
   const p = (async (): Promise<boolean | null> => {
     try {
-      const res = await fetchImpl("/api/profile/me", { cache: "no-store", credentials: "include" })
+      const res = await fetchProfileMe(fetchImpl)
       if (!res || !res.ok) return null
       const body: unknown = await res.json().catch(() => null)
       if (body && typeof body === "object" && "user" in body) {

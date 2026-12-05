@@ -109,3 +109,13 @@ if (Number.isFinite(RPC_CLOCK_OFFSET_MS) && RPC_CLOCK_OFFSET_MS !== 0) {
 // vi.stubEnv("NEXT_RUNTIME", "") (not "edge", which
 // also switches next/og to a wasm build that cannot load under Node).
 process.env.NEXT_RUNTIME ||= "nodejs"
+
+// ── SHARED IN-FLIGHT /api/profile/me SLOT IS CLEARED BETWEEN TESTS ─────────
+// lib/auth/profile-me-client.ts lets callers that ask at the same moment share
+// one request, held on globalThis until it settles. A test whose fetch double
+// never resolves (to pin a loading state) would otherwise hand that pending
+// request to the next test's callers.
+import { afterEach as __afterEach } from "vitest"
+__afterEach(() => {
+  delete (globalThis as Record<string, unknown>).__rpcProfileMeInflight
+})

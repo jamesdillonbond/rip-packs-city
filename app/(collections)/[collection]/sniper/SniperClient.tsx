@@ -1268,6 +1268,9 @@ function SniperMomentsBody() {
         ownedCount={ownedForBoard.size}
         lastRefreshed={data?.lastRefreshed}
         feedState={data ? (feedDegraded ? "partial" : "ok") : error ? "failed" : "loading"}
+        relative={isGolazos && relativeDeals !== null
+          ? { state: relativeLoading ? "loading" : relativeFailed ? "failed" : "ok", count: relativeDeals.length }
+          : null}
       />
 
       {/* Table */}

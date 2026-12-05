@@ -34,6 +34,7 @@ import type {
   UnderpricedSortKey,
 } from "@/lib/underpriced-serials-board"
 import { sectionEmptyCopy } from "@/lib/entity/section-empty-copy"
+import { UNDERPRICED_SERIALS_TARGET_FLOOR_USD as SCOPE_FLOOR } from "@/lib/insights/underpriced-serials-scope"
 import { usdSignFirst } from "@/lib/usd-format"
 import { trackOutboundClick } from "@/lib/track-click"
 import { accentText } from "@/lib/accent-text"
@@ -551,11 +552,13 @@ export default function UnderpricedSerialsBoardClient({ initialRows, initialFetc
           <div className="rpc-us-state">Loading…</div>
         ) : rows.length === 0 ? (
           <div className="rpc-us-state">
-            {/* ⚠ The empty wording is UNCHANGED; only the degraded case is new. */}
+            {/* 2026-12-05: the empty line names the walked population. The ingest only fetches
+                editions whose #1 is estimated at $SCOPE_FLOOR+, so "nothing's listed below value"
+                was a market-wide conclusion from one slice (lib/insights/underpriced-serials-scope.ts). */}
             {sectionEmptyCopy(
               !seedFailed,
               "Underpriced serials",
-              "No underpriced headline serials right now — the board is empty when nothing's listed below value.",
+              `No underpriced headline serials right now among editions whose #1 is estimated at $${SCOPE_FLOOR} or more.`,
             )}
           </div>
         ) : (
@@ -571,11 +574,13 @@ export default function UnderpricedSerialsBoardClient({ initialRows, initialFetc
         <div className="rpc-us-method">
           <h3 className="rpc-us-h3">What this board is</h3>
           <p>
-            For every Top Shot <strong>headline serial</strong> currently listed — the{" "}
-            <strong>#1 mint</strong> or the <strong>perfect mint</strong> (the last serial,
-            #N&nbsp;of&nbsp;N) — we compare the live ask against the{" "}
-            <strong>serial-FMV estimate</strong> (the same engine the moment page uses). A row
-            appears only when the ask is below that estimate, ranked by the discount.
+            For every Top Shot edition whose #1 is estimated at ${SCOPE_FLOOR} or more, we read the
+            live asks on its <strong>headline serials</strong> — the <strong>#1 mint</strong> and
+            the <strong>perfect mint</strong> (the last serial, #N&nbsp;of&nbsp;N) — every three
+            hours, and compare each against the <strong>serial-FMV estimate</strong> (the same
+            engine the moment page uses). A row appears only when the ask is below that estimate,
+            ranked by the discount. Cheaper editions are not read, so their headline serials never
+            appear here.
           </p>
           <p>
             For a Common #1 on a large edition, the serial estimate applies a population-wide

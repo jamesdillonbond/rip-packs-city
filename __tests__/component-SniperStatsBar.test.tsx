@@ -126,4 +126,40 @@ describe("SniperStatsBar", () => {
     expect(txt).toContain("hot (40%+)")
     expect(txt).toContain("30.0%")
   })
+
+  // 2026-12-05: Golazos' tier-median fallback. The FMV feed was empty, so the bar read
+  // "0 deals · 0 hot (40%+) · avg 0.0% off" directly above asks listed 93–96 % under their
+  // tier median. With the fallback active it counts those rows and makes no FMV claims.
+  it("with the tier-median fallback active, counts its deals and claims no FMV hot/avg", () => {
+    const { container } = render(
+      <SniperStatsBar stats={stats({ total: 0, hot: 0, badge: 0, special: 0, avgDiscount: 0 })} isPinnacle={false} isAllDay={false} ownedCount={0} lastRefreshed={null} feedState="ok" relative={{ state: "ok", count: 50 }} />
+    )
+    const txt = container.textContent!
+    expect(txt).toMatch(/50\s*tier-median deals/)
+    expect(txt).not.toMatch(/\b0\s*deals/)
+    expect(txt).not.toContain("hot (40%+)")
+    expect(txt).not.toContain("% off")
+  })
+
+  it("while the tier-median read is loading or failed, states no count", () => {
+    for (const state of ["loading", "failed"] as const) {
+      const { container } = render(
+        <SniperStatsBar stats={stats({ total: 0, hot: 0, badge: 0, special: 0, avgDiscount: 0 })} isPinnacle={false} isAllDay={false} ownedCount={0} lastRefreshed={null} feedState="ok" relative={{ state, count: 0 }} />
+      )
+      const txt = container.textContent!
+      expect(txt).toMatch(state === "loading" ? /Loading tier-median deals/ : /Tier-median deals unavailable/)
+      expect(txt).not.toMatch(/\b0\s*(tier-median )?deals/)
+      expect(txt).not.toContain("% off")
+      cleanup()
+    }
+  })
+
+  it("an FMV feed with deals ignores the fallback prop", () => {
+    const { container } = render(
+      <SniperStatsBar stats={stats()} isPinnacle={false} isAllDay={false} ownedCount={0} lastRefreshed={null} feedState="ok" relative={{ state: "ok", count: 50 }} />
+    )
+    const txt = container.textContent!
+    expect(txt).toMatch(/10\s*deals/)
+    expect(txt).not.toContain("tier-median")
+  })
 })

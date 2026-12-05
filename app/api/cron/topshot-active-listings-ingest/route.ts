@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { bearerMatches } from "@/lib/auth/bearer-secret";
+import { UNDERPRICED_SERIALS_TARGET_FLOOR_USD } from "@/lib/insights/underpriced-serials-scope";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Underpriced #1s deal-board ingest — DB-I/O half (the Atlas fetch CANNOT live
@@ -28,7 +29,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const PIPELINE_NAME = "topshot-active-listings-ingest";
-const DEFAULT_FLOOR = 100;
+const DEFAULT_FLOOR = UNDERPRICED_SERIALS_TARGET_FLOOR_USD;
 const STALE_MAX_AGE = "6 hours";
 
 function authed(req: NextRequest): boolean {

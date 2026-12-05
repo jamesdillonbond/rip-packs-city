@@ -18,6 +18,7 @@ import { useEffect, useState } from "react"
 import { signupHref } from "@/components/auth/AccountCta"
 import { trackFunnelEvent } from "@/lib/track-funnel"
 import { track } from "@/lib/telemetry/track"
+import { fetchProfileMe } from "@/lib/auth/profile-me-client"
 
 export function isSignedOutRead(res: { ok: boolean; json: unknown }): boolean {
   return (
@@ -73,7 +74,7 @@ export default function AnonCollectionValueCta(props: {
 
   useEffect(() => {
     let cancelled = false
-    fetch("/api/profile/me", { cache: "no-store" })
+    fetchProfileMe()
       .then(async (r) => ({ ok: r.ok, json: r.ok ? await r.json() : null }))
       .catch(() => ({ ok: false, json: null }))
       .then((res) => {

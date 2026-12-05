@@ -22,8 +22,16 @@ export default function SniperStatsBar(props: {
    * (`sourcesFailed`); the counts are shown, labelled as covering only what loaded.
    */
   feedState?: "loading" | "failed" | "ok" | "partial";
+  /**
+   * 2026-12-05: Golazos' tier-median fallback. When the FMV feed returns no deals the page
+   * lists asks ranked against their tier median instead, and this bar read "0 deals · 0 hot
+   * (40%+) · avg 0.0% off" directly above a list of asks 93–96 % under their tier median.
+   * When set (and the FMV feed is empty) the bar counts those rows and drops the hot /
+   * avg-off claims, which are FMV measures. `null`/absent = no fallback on this page.
+   */
+  relative?: { state: "loading" | "failed" | "ok"; count: number } | null;
 }) {
-  const { stats, isPinnacle, isAllDay, ownedCount, lastRefreshed, feedState = "ok" } = props;
+  const { stats, isPinnacle, isAllDay, ownedCount, lastRefreshed, feedState = "ok", relative = null } = props;
   if (feedState === "loading" || feedState === "failed") {
     return (
       <div style={{ borderBottom: "1px solid var(--rpc-border)", background: "var(--rpc-surface-raised)", padding: "8px 16px" }}>
@@ -40,11 +48,20 @@ export default function SniperStatsBar(props: {
   // over rows marked +4,681%. Neither "deals" nor a discount average is a claim
   // those rows support, so an all-asks board counts listings and drops both.
   const asksBoard = stats.total > 0 && (stats.asks ?? 0) === stats.total;
+  const relativeBoard = relative != null && stats.total === 0;
   return (
     <div style={{ borderBottom: "1px solid var(--rpc-border)", background: "var(--rpc-surface-raised)", padding: "8px 16px" }}>
       <div className="rpc-mono flex items-center gap-6 flex-wrap" style={{ maxWidth: "var(--max-width)", margin: "0 auto", color: "var(--rpc-text-muted)" }}>
-        <span><span style={{ color: "var(--rpc-text-primary)", fontWeight: 600 }}>{stats.total}</span> {asksBoard ? "listed asks" : "deals"}</span>
-        {!asksBoard && (
+        {relativeBoard ? (
+          relative.state === "ok" ? (
+            <span><span style={{ color: "var(--rpc-text-primary)", fontWeight: 600 }}>{relative.count}</span> tier-median deals</span>
+          ) : (
+            <span role="status">{relative.state === "loading" ? "Loading tier-median deals…" : "Tier-median deals unavailable"}</span>
+          )
+        ) : (
+          <span><span style={{ color: "var(--rpc-text-primary)", fontWeight: 600 }}>{stats.total}</span> {asksBoard ? "listed asks" : "deals"}</span>
+        )}
+        {!asksBoard && !relativeBoard && (
           <span><span style={{ color: "var(--rpc-danger-text)", fontWeight: 600 }}>{stats.hot}</span> hot (40%+)</span>
         )}
         {!isPinnacle && stats.badge > 0 && (
@@ -54,7 +71,7 @@ export default function SniperStatsBar(props: {
         {stats.special > 0 && (
           <span><span style={{ color: accentText("#c084fc"), fontWeight: 600 }}>{stats.special}</span> special serials</span>
         )}
-        {!asksBoard && (
+        {!asksBoard && !relativeBoard && (
           <span>avg <span style={{ color: "var(--rpc-text-primary)", fontWeight: 600 }}>{fmt(stats.avgDiscount, 1)}%</span> off</span>
         )}
         {feedState === "partial" && (
