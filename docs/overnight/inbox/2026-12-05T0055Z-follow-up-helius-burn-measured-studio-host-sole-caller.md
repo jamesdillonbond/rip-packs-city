@@ -26,3 +26,15 @@
 ## 3. `wallet-backfill-continuation` silence watch: confirmed false
 - The parent lanes are healthy: `wallet-backfill` ran 402–505 times a day 12-01→12-04, all ok, and `wallet-backfill-resume` ran 144 a day, all ok. The continuation row is written only when a deferral happens: 2, 18, 2, 7 a day in the last week, then none since 12-01.
 - Fix: set `pipeline_cadence_watchlist.is_active = false` for that row, with a note. The row must stay so `arm_unwatched_pipelines()` (`ON CONFLICT DO NOTHING`) does not re-arm it. Revert: `is_active = true`. **Attempted 12-04 ~4:50 PM PT and blocked by the session's permission check; needs Trevor's OK or the night pass.**
+
+## Addendum, 12-04 ~5:25 PM PT (Claude Code cloud, a second thread; Trevor: "keep going")
+
+Items 2 and 3 were done by the other session at about 5:00 PM PT (job 630 paused, both watch rows parked), and it shipped the 24 h re-walk floor (`c19024c32`). What this thread adds to item 1:
+
+- **The census's whole DAS history, from `pipeline_runs_daily.extra_num_sums.pages`: 93,363 pages from 11-08 (its first run) to the first refusal.** If one page costs 10 credits that is 934,000; `candy-editions-ingest` (57,723 assets a run, so 58 pages, twice a day) adds about 30,000 over the same days. That is 964,000 before any wallet read, which is what a monthly allowance of one million used from about 11-08 would look like. This is a model: the allowance, the cost per call and the reset day have not been read from the account.
+- **The refusal is not total.** On the 2:57, 3:57 and 4:57 PM PT runs the first collection in the queue ("2021 Play of the Day", a walk in flight) advanced exactly one page, to 5, 6 and 7, before the refusals began. About one call an hour succeeds.
+- **The floor alone changed nothing while refused.** The 4:57 PM PT run already had it (`skipped_fresh: 0` is in its row) and still asked all 393 collections, because each refusal leaves a walk start stamped and a collection with a walk start is always retried. Every one of the 393 rows now has `census_walk_started_at` and `last_census_error` set.
+- **Shipped:** after two collections in a row are refused with a 429 the run stops and reports `not_attempted` (three calls a run in place of about 394). A single 429 costs one collection. Tests with three planted defects.
+- **Shipped:** the binder's note for a Candy wallet whose live read failed said "showing its holdings as of our last daily read (5:10 PM PT)". That read goes through the same provider, so tonight the time names a read that did not happen: the 5:10 PM PT run was refused on its first call (172 ms, 0 rows). It now says "from our last completed read".
+- **Read from code, with no user affected in the window:** `candy-wallet-refresh` has no row in the last 8 h, so no collector hit the refusal. A failed live read returns `complete: false` and the binder shows the cached holdings under that note, never an empty wallet.
+- Trevor's part is item 5 of the 12-04 handoff queue (`docs/handoff-2026-12-04-overnight-pass.md`). What the next pass should and should not read is in the 5:25 PM PT steer in `docs/overnight/focus.md`.
