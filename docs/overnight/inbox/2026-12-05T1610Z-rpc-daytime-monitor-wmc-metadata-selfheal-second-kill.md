@@ -22,3 +22,6 @@
 ## Not re-filed (known, one cause each)
 - Helius DAS `429: max usage reached`: `candy-wallet-refresh` 75 fails / 24 h (68 of them 7–9 PM PT 12-04), `candy-collections-census`, `candy-editions-ingest`. Focus steer 12-04 5:25 PM PT; Helius account is item 5 of the 12-04 handoff queue (Trevor).
 - Trust `topshot_container_missing_recipe_count = 2` (Origins Box 8967 / Case 8968, inner dists absent).
+
+## ✅ RESOLVED 2026-12-05 ~9:10 AM PT (Cowork, attended) — `20261205170759`
+Measured first, as asked: the fillable `recent_3d` set was **508 rows, 1.8 s / 271 k buffers** (EXPLAIN ANALYZE), so the read is not the cost; the cost is ~0.4 s per non-HOT wmc write at 2:31 AM (12-03: 140 rows in 57.7 s), and each killed night wrote 0, so the backlog only grew. `rpc_wmc_selfheal_recent` now reads the fillable ids once and writes 100-row chunks, each in its own subtransaction, no chunk after 80 s; a kill keeps the chunks before it and logs `ok=false` with `extra.left`. The 120 s timeout was NOT raised. Run once by hand at 9:07 AM PT: **507 healed in 4.3 s, ok, left 0.** New pin `supabase/tests/rpc_wmc_selfheal_recent.sql` (the old body fails it). **Watch:** the 12-06 2:31 AM PT run (`ok`, `rows_written`, `extra.left`).

@@ -21,3 +21,6 @@ Positive control: 0 active sessions, 0 in IO wait — quiet window, not a spell.
 - Dashboards: 13/13 live sources, with 67 relations and 10 functions referenced, all present in the DB. The roster matches #114.
 - Client-error beacon: 1 in the last 6h (7-day average about 0.1 per 6h). Not a spike.
 - Concurrency lock: not checked, because the mount wasn't reachable this run.
+
+## ✅ RESOLVED 2026-12-05 ~9:05 AM PT (Cowork, attended) — `20261205170447`
+Not the overnight pass's 100-row cap: the slot's drift read alone measured **4,132 blocks from disk / 2.4 s** on a quiet minute to find a few dozen rows, so a row cap could not shorten it. The drift arm now reads the slot's drifted ids once and writes 50-row chunks, each in its own subtransaction, no chunk after 75 s; a kill discards only the chunk it hits (logged `ok=false`, `rows_written` = rows kept, `extra.left`), a budget cut logs `ok=true`. Pin gains a kill-in-chunk-2 case and a uuid id fixture; the previous body fails it. **Watch:** `pinnacle-wmc-drift-arm` `ok=false` rows over the next 7 days (expect 0).

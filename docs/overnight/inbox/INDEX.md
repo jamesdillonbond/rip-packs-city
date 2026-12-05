@@ -36,9 +36,9 @@ failure it documents.
 
 ## 2026-12-05 — 3 filings
 
-- [wmc-metadata-selfheal killed at 120 s two nights in a row (12-04, 12-05 2:31 AM PT, 0 rows) — symptom, quiet-window re-measure; plus the 12-04 watch reads (7 PASS, 1 FAIL) — rpc-daytime-monitor, MEDIUM-LOW](2026-12-05T1610Z-rpc-daytime-monitor-wmc-metadata-selfheal-second-kill.md)
+- [✅ FIXED 12-05 9:10 AM PT (`20261205170759`: read once, 100-row chunks under 80 s; 507 healed by hand in 4.3 s) — wmc-metadata-selfheal killed at 120 s two nights in a row (12-04, 12-05 2:31 AM PT, 0 rows) — symptom, quiet-window re-measure; plus the 12-04 watch reads (7 PASS, 1 FAIL) — rpc-daytime-monitor, MEDIUM-LOW](2026-12-05T1610Z-rpc-daytime-monitor-wmc-metadata-selfheal-second-kill.md)
 
-- [Pinnacle drift arm: 3 statement-timeout kills in 7 days (12-04 1:38/7:37/10:37 PM PT), past the 12-04 ">2 in 7 days" threshold to revisit chunking; underived arm healthy — rpc-daytime-monitor](2026-12-05T0705Z-rpc-daytime-monitor-pinnacle-drift-arm-past-revisit-threshold.md)
+- [✅ FIXED 12-05 9:05 AM PT (`20261205170447`: drift arm reads once, 50-row chunks under 75 s, a kill keeps earlier chunks) — Pinnacle drift arm: 3 statement-timeout kills in 7 days (12-04 1:38/7:37/10:37 PM PT), past the 12-04 ">2 in 7 days" threshold to revisit chunking; underived arm healthy — rpc-daytime-monitor](2026-12-05T0705Z-rpc-daytime-monitor-pinnacle-drift-arm-past-revisit-threshold.md)
 
 - [↪ ROUTED 12-04 ~6:00 PM PT (floor + 429 stop live and verified; Helius account is item 5, pack-index-mints item 6 of the 12-04 handoff queue; watch parked) — Follow-up 12-04 ~4:55 PM PT: Helius DAS still 429 (5 census runs); census is the largest DAS caller (~3.3–3.7k getAssetsByGroup/day, continuous re-walk, re-walk floor is the lever); studio-platform host down ~8 h and pack-index-mints is its only live caller (pause or move to Atlas); wallet-backfill-continuation watch confirmed false, park blocked by permission check — Claude Code](2026-12-05T0055Z-follow-up-helius-burn-measured-studio-host-sole-caller.md)
 
