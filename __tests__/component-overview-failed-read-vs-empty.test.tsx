@@ -72,7 +72,7 @@ describe("overview panels: a failed read must not render as a market fact", () =
 
     // The exact false claims this defect produced.
     expect(screen.queryByText(/No sales (indexed )?in the last 24h/i)).toBeNull()
-    expect(screen.queryByText(/No deals/i)).toBeNull()
+    expect(screen.queryByText(/No (sale-priced )?deals/i)).toBeNull()
   })
 
   it("a 200 body carrying `error` is also a failed read, not an empty market", async () => {
@@ -94,7 +94,9 @@ describe("overview panels: a failed read must not render as a market fact", () =
     await waitFor(() => {
       expect(screen.getByText(/No sales (indexed )?in the last 24h/i)).toBeTruthy()
     })
-    expect(screen.getByText(/No deals/i)).toBeTruthy()
+    // 2026-12-05: the arm counts only asks under a HIGH / MEDIUM price and the Sniper tab lists
+    // thinner ones too, so the empty line names the gate ("sale-priced") rather than the market.
+    expect(screen.getByText(/No sale-priced deals/i)).toBeTruthy()
     expect(screen.queryByText(/Couldn.t load this right now/i)).toBeNull()
   })
 
@@ -106,7 +108,7 @@ describe("overview panels: a failed read must not render as a market fact", () =
     mockFetch(() => jsonResponse({ ...EMPTY_BUT_SUCCESSFUL, listing_count: 2739 }, 200))
     render(<OverviewPage collection="disney-pinnacle" />)
 
-    await waitFor(() => expect(screen.getByText(/No deals/i)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/No (sale-priced )?deals/i)).toBeTruthy())
     expect(screen.getByText(/Top Sniper Deals/i)).toBeTruthy()
     expect(screen.queryByText(/No active listings/i)).toBeNull()
     expect(screen.queryByText(/Cheapest Available Asks/i)).toBeNull()

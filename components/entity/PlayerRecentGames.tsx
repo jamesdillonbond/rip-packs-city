@@ -6,7 +6,11 @@
 //   · read failed               → SectionUnavailable (the caller passes ok:false)
 //   · no feed / >1 athlete      → nothing (an absence is not a claim; two athletes
 //                                 behind one name are never merged)
-//   · linked, no games yet      → "No games from the feed yet."
+//   · linked, no games          → "No games recorded for this player in the feed."
+//                                 (2026-12-05: was "…from the feed yet", which promised games
+//                                 to Bob Feller, Kyle Korver, Jordy Nelson — the feed has no
+//                                 date window and starts ~Oct 2026, so a retired player's list
+//                                 stays empty for good; the copy no longer forecasts.)
 //   · games                     → one row per game
 //
 // No FMV confidence tier anywhere (internal only). A market-cap move is shown with its
@@ -77,7 +81,7 @@ export default function PlayerRecentGames({
     >
       {games.length === 0 ? (
         <div className="rpc-mono" data-testid="recent-games-empty" style={{ padding: 12, color: "var(--rpc-text-muted)", fontSize: 12 }}>
-          No games from the feed yet.
+          No games recorded for this player in the feed.
         </div>
       ) : (
         <>

@@ -49,7 +49,11 @@ describe("PlayerRecentGames — four states", () => {
 
   it("linked with no games says so", () => {
     render(<PlayerRecentGames result={result({ games: [] })} ok playerName="X" />)
-    expect(screen.getByTestId("recent-games-empty").textContent).toMatch(/No games from the feed yet/)
+    const txt = screen.getByTestId("recent-games-empty").textContent ?? ""
+    expect(txt).toMatch(/No games recorded for this player/)
+    // 2026-12-05: the feed has no date window, so a retired player stays at zero for good —
+    // the empty state must not forecast games ("yet").
+    expect(txt).not.toMatch(/\byet\b/)
   })
 })
 

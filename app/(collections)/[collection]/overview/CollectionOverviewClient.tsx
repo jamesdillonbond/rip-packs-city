@@ -552,10 +552,14 @@ export default function CollectionOverviewClient({
                   HIGH / MEDIUM price since D13b, but this panel kept its ask-only-era title ("Cheapest
                   Available Asks") and empty line ("No active listings right now"). Once the 12-02 ask cap
                   emptied the arm, that line sat beside 8,053 live listings. Same title and line as every
-                  other FMV collection now. */}
+                  other FMV collection now.
+                  2026-12-05: "sale-priced" — every arm counts only asks under a HIGH / MEDIUM price,
+                  and the Sniper tab lists thinner ones too (All Day: 22 asks ≥15% off, 0 sale-priced),
+                  so a bare "No deals" contradicted the tab one click away. Same word as the Sniper's
+                  own gate ("NO SALE-PRICED DEALS RIGHT NOW"); no confidence tier is named. */}
               {isUfc
                 ? "No live Aptos asks right now"
-                : <>No deals {"\u2265"}15% off right now</>}
+                : <>No sale-priced deals {"\u2265"}15% off right now</>}
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

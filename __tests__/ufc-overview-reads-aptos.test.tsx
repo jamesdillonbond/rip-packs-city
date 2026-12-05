@@ -48,7 +48,7 @@ describe("UFC overview reads Aptos, not the closed Flow venue", () => {
     vi.stubGlobal("fetch", vi.fn(() => jsonResponse({ ...STATS, sniper_deals: [] })) as unknown as typeof fetch)
     render(<OverviewPage collection="ufc" />)
     await waitFor(() => expect(screen.getByText(/No live Aptos asks right now/i)).toBeTruthy())
-    expect(screen.queryByText(/No deals/i)).toBeNull()
+    expect(screen.queryByText(/No (sale-priced )?deals/i)).toBeNull()
   })
 
   it("a FAILED Aptos read is 'couldn't load', never an empty board", async () => {
@@ -61,7 +61,7 @@ describe("UFC overview reads Aptos, not the closed Flow venue", () => {
   it("other Flow collections keep the deals panel and their detectors", async () => {
     vi.stubGlobal("fetch", vi.fn(() => jsonResponse({ ...STATS, fmv_age_minutes: 12, sniper_deals: [] })) as unknown as typeof fetch)
     render(<OverviewPage collection="nba-top-shot" />)
-    await waitFor(() => expect(screen.getByText(/No deals/i)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/No (sale-priced )?deals/i)).toBeTruthy())
     expect(screen.getByTestId("insider-signals")).toBeTruthy()
   })
 })

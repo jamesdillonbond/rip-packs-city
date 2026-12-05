@@ -732,7 +732,7 @@ describe("CollectionOverviewClient — the three-way sales claim", () => {
     mount(() => { throw new Error("network down") })
     await waitFor(() => expect(document.body.textContent).toMatch(/Couldn’t load/))
     expect(document.body.textContent).not.toMatch(/No sales (indexed )?in the last 24h/)
-    expect(document.body.textContent).not.toMatch(/No deals/)
+    expect(document.body.textContent).not.toMatch(/No (sale-priced )?deals/)
   })
 
   it("renders a deal when the sniper feed has one, and an honest empty state when it does not", async () => {

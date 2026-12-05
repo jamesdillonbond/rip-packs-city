@@ -79,7 +79,7 @@ describe("Panini overview", () => {
     await waitFor(() => expect(screen.getByText("Cristiano Ronaldo")).toBeTruthy())
     expect(screen.getByText("Luka Doncic")).toBeTruthy()
     expect(screen.getByTestId("top-sales-scope").textContent).toBe("$100+ sales indexed in the last 7 days")
-    expect(screen.queryByText(/No deals/)).toBeNull()
+    expect(screen.queryByText(/No (sale-priced )?deals/)).toBeNull()
     expect(screen.queryByText(/tracked feed/i)).toBeNull()
   })
 
@@ -87,7 +87,7 @@ describe("Panini overview", () => {
     okFetch({ ...WITH_LISTS, sniper_deals: null })
     render(<OverviewPage collection="panini-blockchain" />)
     await waitFor(() => expect(screen.getByText("Luka Doncic")).toBeTruthy())
-    expect(screen.queryByText(/No deals/)).toBeNull()
+    expect(screen.queryByText(/No (sale-priced )?deals/)).toBeNull()
     expect(screen.getAllByText(/Couldn.t load this right now/).length).toBeGreaterThan(0)
   })
 
