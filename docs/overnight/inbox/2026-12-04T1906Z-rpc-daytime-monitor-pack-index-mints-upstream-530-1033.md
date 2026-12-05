@@ -16,3 +16,10 @@ Small. This lane was filed as "finished work" on 10-09 (`20261009195532`, zero-y
 1. Re-read the lane in a few hours. If it recovers by itself, this was an upstream outage: mark the filing resolved, no change.
 2. If it is still 530/1033 after ~12 h, check whether Dapper moved or retired the studio-platform endpoint, and whether any other lane uses that host.
 3. Do not raise the alert severity on one upstream outage. The 1033 tells us it is their side.
+
+## ↪ ROUTED 12-04 ~5:00 PM PT (lane paused; one re-check owned by the handoff queue)
+
+- The host never came back: 49 of 54 runs from 8:37 AM to 4:37 PM PT answered `530 / 1033`. A second session paused pg_cron job 630 `rpc-pack-index-mints-lane` and parked its watch row at about 5:00 PM PT (ledger, 12-04 5:10 PM PT entry; revert there).
+- This lane is the host's last caller and has written 0 rows since 10-09 by design, so nothing a user sees depends on it.
+- What is left is one decision, retire or resume, and it has an owner: item 6 of the queue in `docs/handoff-2026-12-04-overnight-pass.md` (re-enable for one tick on or after 12-07, read the row, retire if still 530). Nothing else in this filing is open.
+
