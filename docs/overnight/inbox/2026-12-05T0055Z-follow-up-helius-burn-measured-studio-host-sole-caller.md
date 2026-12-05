@@ -38,3 +38,9 @@ Items 2 and 3 were done by the other session at about 5:00 PM PT (job 630 paused
 - **Shipped:** the binder's note for a Candy wallet whose live read failed said "showing its holdings as of our last daily read (5:10 PM PT)". That read goes through the same provider, so tonight the time names a read that did not happen: the 5:10 PM PT run was refused on its first call (172 ms, 0 rows). It now says "from our last completed read".
 - **Read from code, with no user affected in the window:** `candy-wallet-refresh` has no row in the last 8 h, so no collector hit the refusal. A failed live read returns `complete: false` and the binder shows the cached holdings under that note, never an empty wallet.
 - Trevor's part is item 5 of the 12-04 handoff queue (`docs/handoff-2026-12-04-overnight-pass.md`). What the next pass should and should not read is in the 5:25 PM PT steer in `docs/overnight/focus.md`.
+
+## ↪ ROUTED 12-04 ~6:00 PM PT (everything in the repo's reach is done; the rest is Trevor's and one re-check)
+
+- Item 1 (Helius): the floor and the stop are live. **Verified in production, 5:57 PM PT run:** 2 collections asked (393 on the 4:57 PM run), `not_attempted` 391, 3.9 s (92.9 s), and the error begins `DAS answered HTTP 429 for 2 collections in a row; run stopped, 391 due collection(s) not asked`. The served binder chunk carries "from our last completed read" and no longer the clock time. CI on `c1e96b773`: 27 success, 3 skipped. The refusal itself continues; reading the account is item 5 of the queue in `docs/handoff-2026-12-04-overnight-pass.md`, and what to read next is the 12-04 5:25 PM PT steer in `docs/overnight/focus.md`.
+- Item 2 (`pack-index-mints`): paused; retire-or-resume is item 6 of the same queue.
+- Item 3 (`wallet-backfill-continuation` watch): done, row parked.

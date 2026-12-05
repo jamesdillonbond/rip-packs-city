@@ -19,6 +19,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Pacing rule 1:** the other session's deploy was at 4:53 PM PT; this push waited until it was more than 30 minutes old. Statement-timeout kills between 4 and 6 PM PT: 2 today, against 3 and 6 on the two days before.
 - **Tests:** 4 new cases in `__tests__/lib-candy-collections-census.test.ts`; three planted defects (stop removed; any failure counted as a refusal; floor applied to a collection with a walk start) each fail the case written for them. Preflight green.
 - **Docs:** 5:25 PM PT steer in `docs/overnight/focus.md`; item 5 (Trevor: read the Helius dashboard) in `docs/handoff-2026-12-04-overnight-pass.md`; addendum on inbox `2026-12-05T0055Z`.
+- **Verified in production, 5:57 PM PT run:** 2 collections asked (393 on the 4:57 PM run), `not_attempted` 391, 3.9 s (92.9 s), and the error begins `DAS answered HTTP 429 for 2 collections in a row; run stopped, 391 due collection(s) not asked`. The served binder chunk carries "from our last completed read" and no longer the clock time. CI on `c1e96b773`: 27 success, 3 skipped.
 - **Revert:** `git revert` the commit with subject "candy census: stop a run after two provider 429s in a row". No DB change.
 
 ### 2026-12-04 · 5:10 PM PT — 🧰 Three 12-04 monitor filings acted on (Trevor: "take care of these, use your best judgement"): Candy census gets a 24 h re-walk floor (Helius DAS cap), `pack-index-mints` paused (studio host down 8 h+), false `wallet-backfill-continuation` watch parked

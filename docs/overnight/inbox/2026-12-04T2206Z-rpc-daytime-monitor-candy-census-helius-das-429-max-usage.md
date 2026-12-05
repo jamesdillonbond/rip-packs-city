@@ -20,3 +20,9 @@ Not in a saturation spell: 0 sessions in IO wait, 1 active, at sweep time.
 ## Status of open filings (no new candidate)
 - `pack-index-mints` (filing `2026-12-04T1906Z`): still failing every run with `http 530 error code: 1033`. The last ok run was 8:27 AM PT, so it has been failing about 5.5 h; `pipeline_fails_24h` shows 33, all upstream. Per that filing, check whether the endpoint moved only if it is still failing at about 12 h (around 8:30 PM PT).
 - `topshot_container_missing_recipe_count` = 2 (Origins Box 8967 / Case 8968): known and handled 12-02 (cannot be seeded yet; the focus steer owns it). Not re-raised.
+
+## ↪ ROUTED 12-04 ~6:00 PM PT
+
+- Item 1 (Helius 429): the census now uses about half the calls (24 h re-walk floor, `c19024c32`) and stops after two refusals in a row (`c1e96b773`; the 5:57 PM PT run asked 2 collections where the run before asked 393). The refusal continues until the account's allowance returns. (a) is item 5 of the queue in `docs/handoff-2026-12-04-overnight-pass.md`; (b) was done in the follow-up filing `2026-12-05T0055Z` and its addendum; (c) no retries were added.
+- Item 2 (`wallet-backfill-continuation` watch): ✅ done 12-04 ~5:00 PM PT, row parked (`is_active=false`, kept so it cannot be re-armed). The `arm_unwatched_pipelines()` exclusion for event-only logs was not built: one parked row is the whole population today.
+
