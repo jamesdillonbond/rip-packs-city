@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-05 · 9:10 AM PT — 🗄️ Cowork daytime (attended) · two wallet-cache writers time-bounded in chunks: Pinnacle drift arm (overnight queue item 7) and wmc-metadata-selfheal (monitor filing 12-05 8:10 AM PT)
+
+`20261205170447` `derive_pinnacle_wmc_from_catalog`: the drift arm reads the slot's drifted ids once, then writes 50-row chunks, each in its own subtransaction, no chunk after 75 s; a kill keeps earlier chunks. Not the proposed 100-row cap: the slot read alone is 4,132 blocks / 2.4 s cold to find a few dozen rows, so a row cap could not shorten it. `20261205170759` `rpc_wmc_selfheal_recent`: same shape, 100-row chunks under 80 s; killed at 120 s on 12-04 and 12-05 with 0 written, backlog 140 → 508. Run once by hand at 9:07 AM PT: 507 healed in 4.3 s, `ok`, 0 left. New pin `supabase/tests/rpc_wmc_selfheal_recent.sql`; both pins fail against the old bodies. **Watch:** `pinnacle-wmc-drift-arm` kills over 7 days (expect 0; a budget cut logs ok=true with `extra.left`), and `wmc-metadata-selfheal` at 2:31 AM PT 12-06 (`ok`, `left`). **Revert:** each migration header names the prior body (`20261204145649`, `20261110004700`); re-apply its CREATE OR REPLACE block only.
+
 ### 2026-12-05 · 1:05 AM PT — 🌙 Overnight pass · GREEN · 0 shipped · Pinnacle drift-arm kills diagnosed and routed
 - **Health:** security `[]` ×4, R118 0, stalled `[]`, trust 42/43 (Origins recipe breach by design), Vercel 4 chronic singletons / 8 h, beacon 1 / 24 h, Top Shot FMV backtest median_ratio 1.000 / within-25 70.0 %. DB 65,224 MB (+0.5 %).
 - **UFC price withdrawal:** both named editions' newest snapshots NULL / `NO_DATA` / `ultimate-v1_silent` after the 10:45 PM PT recalc; 72 unpriced, 553 priced. PASS (DB half).
