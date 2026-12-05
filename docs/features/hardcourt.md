@@ -55,6 +55,13 @@ Daily fantasy basketball (NBA and WNBA) played with your own Top Shot Moments. Y
 - **Paid games:** link only to Hardcourt's free games (Daily Free, Shootaround, free Pickup calls). Do not promote BC stakes, backing, or the paid passes.
 - **Verification:** Hardcourt verifies an account by having the collector list a real Moment, which anyone can buy until the listing is cancelled. Any RPC copy that points there should say so.
 
+## Daily lineups in Trevor's own account (12-05)
+
+Trevor 2026-12-05: "set all my Fastbreak and hardcourt + cage lineups every day". A daily scheduled task runs in his Chrome (signed in to Top Shot, Hardcourt and RPC). Only free entries are made: a saved Hardcourt lineup enters the Daily Free by itself, and the Cage is free. Paid contests (BC), Head to Head, Card Duels and Pickup backing are never touched. A lineup already set for the night is left alone.
+- **Hardcourt lineup:** `lib/hardcourt/lineup-picker.ts`. `HARDCOURT_PICKER_SOURCE` runs on hardcourt.io/lineup and reads every Moment Hardcourt lists for tonight from its `Add <name>, <Tier> <Play type>, serial <n>` buttons, plus each Moment's "Beat X" line, OUT flag and JERSEY tag. It scores each Moment with `HC_SCORE_JS`, which is pinned to `lib/hardcourt/scoring.ts` by `__tests__/hardcourt-lineup-picker.test.ts`. The projections come from RPC (`window.__rpcProj`). It then picks the 5 starters and the bench and clicks SAVE LINEUP. Hardcourt's own page names each play type by its stat (Points, 3 Pointer, Assist, Rebound, Block, Steal), so the play-type gap above does not apply here.
+- **The Cage:** play every card with a game tonight whose player is not OUT, up to five (12-05: 3 of 24 could play; Onyenso OUT, so Taylor Hendricks + the Trail Blazers team card), then SAVE ENTRY.
+- **First run, by hand, 12-05 ~1:30 PM PT:** Tatum (Rare Points), Avdija (#1 Ultimate Rebound), Clingan (#1 Legendary Block), Ty Jerome, Paul George; Ausar Thompson on the bench. Entered in the Daily Free.
+
 ## Decision for Trevor
 
 Which of 1–4 to build first. 1 and 2 need the play-type → stat map. 3 is a link and a qualifying-Moments list. 4 is outreach.

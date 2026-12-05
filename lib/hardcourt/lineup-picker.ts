@@ -1,0 +1,125 @@
+// lib/hardcourt/lineup-picker.ts
+//
+// Trevor 2026-12-05: "set all my Fastbreak and hardcourt + cage lineups every day". This is the
+// Hardcourt half, run by the daily lineup task in HIS Chrome on hardcourt.io/lineup (first used by
+// hand that afternoon: Tatum, Avdija, Clingan, Jerome, George + Ausar Thompson, saved and entered in
+// the Daily Free automatically).
+//
+// Two strings, both pasted VERBATIM by the task (print them with tsx, never from memory):
+//   HC_SCORE_JS            pure scoring — the same formula as lib/hardcourt/scoring.ts, checked against
+//                          it by __tests__/hardcourt-lineup-picker.test.ts;
+//   HARDCOURT_PICKER_SOURCE the page driver: loads every Moment Hardcourt lists for tonight, scores each
+//                          against RPC's projections (window.__rpcProj, set by the task first), fills
+//                          the 5 starters + bench, and clicks SAVE LINEUP.
+//
+// What the page gives per Moment (aria-label "Add <name>, <Tier> <Play type>, serial <n>", read 12-05):
+// tier, play type (Hardcourt already names it by stat: Points, 3 Pointer, Assist, Rebound, Block,
+// Steal), "Beat X.X <STAT>" (its 10-game line), an OUT flag, and JERSEY when the serial matches.
+// A lineup already set for the night (by Trevor or an earlier run) is left alone.
+// Depth = how many of the player's Moments at that tier the list holds (it lists every Moment of
+// tonight's players). Never touches paid contests: the saved lineup enters the Daily Free by itself.
+//
+// window.__rpcProj format: "Name~INJURY~pts~reb~ast~stl~blk~tov~fg3m;…" (the task's SQL builds it).
+
+export const HC_SCORE_JS = String.raw`function hcScore(moms, projRaw) {
+  const key = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/\b(jr|sr|ii|iii|iv)\b\.?/g, "").replace(/[^a-z ]/g, "").replace(/\bronald\b/, "ron").trim().replace(/\s+/g, " ");
+  const proj = new Map(projRaw.split(";").filter(Boolean).map((r) => {
+    const [n, inj, pts, reb, ast, stl, blk, tov, fg3m] = r.split("~");
+    return [key(n), { inj, pts: +pts, reb: +reb, ast: +ast, stl: +stl, blk: +blk, tov: +tov, fg3m: +fg3m }];
+  }));
+  const DISP = { pts: 3.02, reb: 1.39, ast: 1.22, stl: 1.09, blk: 1.08, fg3m: 1.15 };
+  const INFL = 1.3;
+  const RATE = { pts: 0.75, reb: 1.5, ast: 2, fg3m: 2, stl: 4.5, blk: 4.5 };
+  const TIER = { Common: 1, Fandom: 1, Rare: 1.1, Legendary: 1.25, Ultimate: 1.5 };
+  const STAT = { "Points": "pts", "3 Pointer": "fg3m", "Assist": "ast", "Rebound": "reb", "Block": "blk", "Steal": "stl" };
+  const ncdf = (z) => { const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2);
+    const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-(z * z) / 2);
+    return z >= 0 ? 0.5 * (1 + y) : 0.5 * (1 - y); };
+  const excess = (mu, sg, line) => { if (!(sg > 0)) return Math.max(0, mu - line); const d = (mu - line) / sg;
+    return (mu - line) * ncdf(d) + sg * Math.exp(-0.5 * d * d) / Math.sqrt(2 * Math.PI); };
+  const depthBonus = (tier, n) => tier === "Common" ? (n >= 100 ? 1 : 0) : tier === "Rare" ? (n >= 20 ? 2 : 0)
+    : tier === "Legendary" ? (n >= 5 ? 3 : 0) : tier === "Ultimate" ? (n >= 2 ? 4 : 0) : 0;
+  const count = {};
+  for (const m of moms) count[m.name + "|" + m.tier] = (count[m.name + "|" + m.tier] || 0) + 1;
+  const best = {}; const missing = [];
+  for (const m of moms) {
+    const p = proj.get(key(m.name));
+    if (!p) { if (!missing.includes(m.name)) missing.push(m.name); continue; }
+    const stat = STAT[m.playType] || "pts";
+    const base = p.pts + 1.2 * p.reb + 1.5 * p.ast + 3 * p.stl + 3 * p.blk - p.tov;
+    const mu = Math.max(0, p[stat]);
+    const sg = Math.sqrt(DISP[stat] * mu * INFL);
+    const line = m.beat != null && Number.isFinite(m.beat) ? m.beat : mu;
+    const boost = RATE[stat] * excess(mu, sg, line) * (TIER[m.tier] || 1);
+    const serial = m.serial === 1 ? 5 : m.jersey ? 3 : 0;
+    const depth = depthBonus(m.tier, count[m.name + "|" + m.tier]);
+    const ev = base + boost + serial + depth;
+    const ruledOut = m.out || /^(OUT|DOUBTFUL|SUSPENSION|INJURY_RESERVE)$/i.test(p.inj || "");
+    const dtd = /^DAY_TO_DAY$/i.test(p.inj || "");
+    if (!best[m.name] || ev > best[m.name].ev) best[m.name] = { ...m, ev, ruledOut, dtd };
+  }
+  const ranked = Object.values(best).filter((b) => !b.ruledOut).sort((a, b) => b.ev - a.ev || a.name.localeCompare(b.name));
+  const starters = ranked.slice(0, 5);
+  const rest = ranked.slice(5);
+  // The bench only matters if a starter is ruled out: prefer one whose game starts no earlier than
+  // the latest day-to-day starter's, so he can still come in (lib/hardcourt/scoring.ts).
+  const risky = starters.filter((s) => s.dtd).map((s) => s.tip || "").sort().pop();
+  const bench = (risky ? rest.find((r) => (r.tip || "") >= risky) : undefined) || rest[0] || null;
+  return { starters, bench, missing };
+}`
+
+export const HARDCOURT_PICKER_SOURCE = String.raw`(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  if (!/hardcourt\.io$/.test(location.hostname) || location.pathname !== "/lineup") return JSON.stringify({ error: "wrong_page" });
+  if (typeof window.__rpcProj !== "string" || !window.__rpcProj.includes("~")) return JSON.stringify({ error: "no_projections" });
+  for (let i = 0; i < 30 && !document.querySelector("main"); i++) await sleep(500);
+  await sleep(2500);
+  const main = () => document.querySelector("main");
+  const T0 = main().innerText;
+  if (/sign in|log in/i.test(T0.slice(0, 600)) && !/YOUR LINEUP/.test(T0)) return JSON.stringify({ error: "signed_out" });
+  const addBtns = () => [...main().querySelectorAll('button[aria-label^="Add "]')];
+  // Load every Moment playing tonight (the list loads in pages).
+  let last = -1;
+  for (let i = 0; i < 40 && addBtns().length !== last; i++) {
+    last = addBtns().length;
+    main().querySelectorAll("*").forEach((el) => { if (el.scrollHeight > el.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop = el.scrollHeight; });
+    window.scrollTo(0, document.body.scrollHeight);
+    const more = [...main().querySelectorAll("button")].find((b) => /^(SHOW MORE|LOAD MORE)$/i.test((b.innerText || "").trim()));
+    if (more) more.click();
+    await sleep(900);
+  }
+  const moms = addBtns().map((b) => {
+    const m = (b.getAttribute("aria-label") || "").match(/^Add (.+), (Common|Fandom|Rare|Legendary|Ultimate) (.+), serial (\d+)$/);
+    if (!m) return null;
+    const t = b.innerText || "";
+    const beat = t.match(/Beat ([\d.]+) /);
+    const tip = (t.match(/ · (\d{1,2}:\d{2} [AP]M)/) || [])[1] || null;
+    const tip24 = tip ? (() => { const [hm, ap] = tip.split(" "); let [h, mi] = hm.split(":").map(Number); if (ap === "PM" && h !== 12) h += 12; if (ap === "AM" && h === 12) h = 0; return String(h).padStart(2, "0") + ":" + String(mi).padStart(2, "0"); })() : null;
+    return { aria: b.getAttribute("aria-label"), name: m[1], tier: m[2], playType: m[3], serial: Number(m[4]),
+      beat: beat ? Number(beat[1]) : null, out: /\bOUT\b/.test(t), jersey: /JERSEY/.test(t), tip: tip24 };
+  }).filter(Boolean);
+  if (moms.length < 5) return JSON.stringify({ error: "pool_not_loaded", moments: moms.length });
+  const hcScore = ${"$"}{HC_SCORE_PLACEHOLDER};
+  const pick = hcScore(moms, window.__rpcProj);
+  if (pick.starters.length < 5) return JSON.stringify({ error: "fewer_than_5_playable", missing: pick.missing });
+  const slotsText = () => { const T = main().innerText; const i = T.indexOf("YOUR LINEUP"); return i < 0 ? "" : T.slice(i, T.indexOf("PROJECTED", i)); };
+  // A lineup already set tonight (by Trevor, or an earlier run) is left alone: never overwrite his
+  // picks. Hardcourt's bench already covers a starter ruled OUT later.
+  const filled = (slotsText().match(/(\d) \/ 5 starters/) || [])[1];
+  if (filled && filled !== "0") return JSON.stringify({ skipped: "lineup_already_set", lineup: slotsText().replace(/\n+/g, " | ").slice(0, 700) });
+  const clicked = [];
+  for (const s of [...pick.starters, ...(pick.bench ? [pick.bench] : [])]) {
+    const b = main().querySelector('button[aria-label="' + s.aria.replace(/"/g, '\\"') + '"]');
+    if (!b) { clicked.push("missing:" + s.name); continue; }
+    b.click(); await sleep(1300); clicked.push(s.name);
+  }
+  const save = [...main().querySelectorAll("button")].find((b) => /^SAVE LINEUP$/i.test((b.innerText || "").trim()));
+  if (save) { save.click(); await sleep(3000); }
+  return JSON.stringify({
+    saved: !!save, clicked, missing: pick.missing,
+    starters: pick.starters.map((s) => s.name + " (" + s.tier + " " + s.playType + " #" + s.serial + ", " + s.ev.toFixed(1) + ")"),
+    bench: pick.bench ? pick.bench.name : null,
+    lineup: slotsText().replace(/\n+/g, " | ").slice(0, 700),
+  });
+})()`.replace("${HC_SCORE_PLACEHOLDER}", "(" + HC_SCORE_JS + ")")
