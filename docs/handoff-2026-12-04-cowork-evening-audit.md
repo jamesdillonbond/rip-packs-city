@@ -75,3 +75,21 @@ Pacing: previous production deploy 5:23 PM PT; this pass made one code push; sta
 - **QA sweep:** 42 collection pages (7 collections × overview, market, packs, sets, sniper, analytics) plus 24 site pages, rendered DOM. No NaN / undefined / error states; every public page has a title, description and canonical; gated pages are `noindex`. `/login?intent=signup` opens the create-account form.
 - **Checked and already fixed:** `rpc-weekly-topshot-realign` (failed 12-02 on the generated `duration_ms` column; body fixed since) and `rpc-pack-pulls-id-neighbours` (timed out 11-29 → 12-01; green since 12-02).
 - **Left alone (cosmetic):** the UFC sniper can show "net −$0.00 after 5% fee" on a $0.09 listing.
+
+## Saturday 12-05 morning (attended, ~9:00–9:35 AM PT)
+
+**Shipped (DB, three migrations, each with a DB-invariant pin that fails on the old body):**
+
+| what | migration | measured | revert |
+|---|---|---|---|
+| Pinnacle drift arm (overnight queue item 7): reads its slot's drifted ids once, writes 50-row chunks, each in its own subtransaction, no chunk after 75 s; a kill keeps earlier chunks | `20261205170447` | not the proposed 100-row cap: the slot read alone is 4,132 blocks / 2.4 s cold, so a row cap could not shorten it | re-apply the function from `20261204145649` (its CREATE OR REPLACE only) |
+| `wmc-metadata-selfheal` (monitor filing 12-05 8:10 AM): same shape, 100-row chunks under 80 s | `20261205170759` | killed at 120 s on 12-04 and 12-05 with 0 written, backlog 140 → 508; read is 1.8 s; run by hand: **507 healed in 4.3 s** | re-apply from `20261110004700` |
+| Candy edition pages: `candy_edition_confirmed_floor` computes the one edition's floor instead of reading a view that builds the whole Candy tier-median per call | `20261205171902` | Vercel's top error group (4 market_bundle timeouts, one 3:06 AM crawler burst); bundle **32,536 → 3,731 buffers, 131 → 26 ms**; equal to the view on all 2,139 Candy floors | re-apply from `20261021062127` |
+
+Both inbox filings carry a ✅ RESOLVED section. CI green on `main` (`5749576`); one red commit in between (`34c24ea`) was my ledger heading stamped 10:20 AM at 9:20 AM PT, fixed in the next commit.
+
+**Checked, nothing to do:** a Panini player market-cap tile past 8 s at 8:17 AM PT (10 ms now; no refresh ran that minute; degraded honestly). `/api/profile/hero-moment` (mean 358 ms, 1 timeout/day). The two heaviest pg_stat_statements lanes (`backfill_topshot_historical_pack_ev`, `refresh_atlas_pack_ev`) are 6 s / 11 s median over the last 7 days: their totals are pre-September history.
+
+**Not doable here:** the Helius dashboard read (queue item 1). Your Chrome is not signed in to Helius, and signing in is yours.
+
+**Watch:** `wmc-metadata-selfheal` at 2:31 AM PT 12-06 (`ok`, `extra.left`); `pinnacle-wmc-drift-arm` `ok=false` rows for 7 days (expect 0); `[edition] market_bundle` in Vercel errors.
