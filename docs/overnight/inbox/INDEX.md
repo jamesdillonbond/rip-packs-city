@@ -36,7 +36,7 @@ failure it documents.
 
 ## 2026-12-05 — 4 filings
 
-- [pinnacle-wmc-drift-arm killed at 90 s at 11:38 AM PT 12-05 AFTER the 9:05 AM chunking fix `20261205170447` (kept_drift 0, left 0) — watch falsified, hypotheses only; plus /api/packs/chase logs `[object Object]` (LOW) — rpc-daytime-monitor, MEDIUM](2026-12-05T2205Z-rpc-daytime-monitor-pinnacle-drift-arm-killed-after-chunking-fix.md)
+- [✅ FIXED 12-05 2:52 PM PT (`20261205224900`: drift arm on its own :55 job; packs/chase logs errorLogDetail) — pinnacle-wmc-drift-arm killed at 90 s at 11:38 AM PT 12-05 AFTER the 9:05 AM chunking fix `20261205170447` (kept_drift 0, left 0) — watch falsified, hypotheses only; plus /api/packs/chase logs `[object Object]` (LOW) — rpc-daytime-monitor, MEDIUM](2026-12-05T2205Z-rpc-daytime-monitor-pinnacle-drift-arm-killed-after-chunking-fix.md)
 
 - [✅ FIXED 12-05 9:10 AM PT (`20261205170759`: read once, 100-row chunks under 80 s; 507 healed by hand in 4.3 s) — wmc-metadata-selfheal killed at 120 s two nights in a row (12-04, 12-05 2:31 AM PT, 0 rows) — symptom, quiet-window re-measure; plus the 12-04 watch reads (7 PASS, 1 FAIL) — rpc-daytime-monitor, MEDIUM-LOW](2026-12-05T1610Z-rpc-daytime-monitor-wmc-metadata-selfheal-second-kill.md)
 
