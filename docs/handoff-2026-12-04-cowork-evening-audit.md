@@ -93,3 +93,21 @@ Both inbox filings carry a ✅ RESOLVED section. CI green on `main` (`5749576`);
 **Not doable here:** the Helius dashboard read (queue item 1). Your Chrome is not signed in to Helius, and signing in is yours.
 
 **Watch:** `wmc-metadata-selfheal` at 2:31 AM PT 12-06 (`ok`, `extra.left`); `pinnacle-wmc-drift-arm` `ok=false` rows for 7 days (expect 0); `[edition] market_bundle` in Vercel errors.
+
+## Saturday 12-05 afternoon (attended, ~2:45–3:05 PM PT) — closing the thread
+
+- **The 9:05 AM drift-arm fix did not hold.** The daytime monitor filed a kill at 11:38 AM PT with `rows_found` NULL: the slot READ ran out the clock after arm A, at :37/:38, the hour's two busiest minutes. **Fixed `20261205224900`:** the drift arm is its own function, `derive_pinnacle_wmc_drift_slot()`, on its own pg_cron job (jobid 976, `55 * * * *`, the quietest minute). First run at 2:55 PM PT: 3.2 s, slot 22 healed to 0 drifted (slot 23, not yet run, still 21). Revert in the migration header.
+- **`/api/packs/chase`** logged `[object Object]` for a PostgREST error; it now logs `errorLogDetail(err)`.
+- **Out of this thread:** the focus steer "added 2026-12-05 ~3:00 PM PT" tells the 3-hourly monitor and the nightly pass what each 12-05 change should read and what not to re-file, and the one-time scheduled task **`trig_01LpoS3wDMn6HvW9bWhcUyLt` "RPC: verdict on the 12-05 DB fixes (12-12)"** (Sat 12-12 1:17 PM PT, cloud, Supabase attached) writes the 7-day verdict. No scheduled task fires into this thread.
+- Lesson recorded: docs/reference/cron-and-schedulers.md, end of the `derive_pinnacle_wmc_from_catalog` case.
+
+## Queued for Trevor / Claude Code (still open when this thread was archived, 12-05 ~3:05 PM PT)
+
+1. **[P2, Trevor, 1 night] Read the Helius dashboard** (allowance, usage, reset day). Every Candy census, wallet and editions read still answers 429. Your Chrome is not signed in to Helius, so no session can read it for you.
+2. **[P2, Trevor, 1 night] Dune plan for 12-13 → 12-16** (audit item 1 above): order, a cap per task, stagger the two 10:23 AM tasks.
+3. **[P3, Trevor, 1 night] Attach Supabase to `trig_01QMH8kL4Dh54amwLD3ELQzi` and `trig_01DzxkaZxPVF1kfRTZ3yAXDL`.**
+4. **[P3, Trevor, 1 night] Re-base the weekly health check's DB and `net` thresholds** before Mon 12-07 12:30 AM PT.
+5. **[P3, Trevor, 1 night] Prompt touch-ups, 3 artifact retirements, 9 disabled tasks, #266 decision** (audit items 4–9 above).
+6. **[P3, Claude Code, 0 nights] Error-log sweep:** 38 files under app/ log `err instanceof Error ? err.message : String(err)`. A PostgREST error is a plain object, so any of them can log `[object Object]`. Replace with `errorLogDetail(err)` from `lib/api-error.ts` (log line only; responses stay `apiErrorResponse`), and add a ratchet so the expression does not come back.
+7. **[P3, Claude Code, 0 nights] Saturation at ~3:57 AM PT 12-04** (item 8 above): still unexplained; read Supabase logs for that window before moving any job.
+
