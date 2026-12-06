@@ -1,4 +1,4 @@
-# Inbox index — 739 live filings
+# Inbox index — 740 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,7 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-06 — 3 filings
+## 2026-12-06 — 4 filings
+
+- [Candy: on 75 of 227 scored sales the published price sat > 10 % below a plain median of the edition's own recent sales (26.7 % within ±25 % vs 50.7 %); backtest 44.4 % / 35.0 %; worked example and paired query — Cowork Candy audit, MEDIUM](2026-12-06T1845Z-cowork-candy-thin-edition-price-held-below-its-own-sales.md)
 
 - [`rpc-topshot-unsold-tier-comps` 5:41 PM PT tick timed out at 120 s on 12-03 and 12-05 (2/12; other ticks 24–45 s) — symptom, quiet-window re-measure — rpc-daytime-monitor, LOW](2026-12-06T0410Z-rpc-daytime-monitor-unsold-tier-comps-541pm-tick-timeouts.md)
 
