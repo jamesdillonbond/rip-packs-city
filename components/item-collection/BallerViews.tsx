@@ -96,10 +96,14 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
   const p = profile.value
   const b = p.baller
   const title = ballerTitle(b)
-  const [sales, mates] = await Promise.all([
+  const [sales, mates, sameNumber] = await Promise.all([
     p.nft ? readSales(BALLERZ_COLLECTION_ID, { kind: "baller", nftId: p.nft.nft_id, limit: 50 }) : Promise.resolve(null),
     b.team ? readBallerz({ team: b.team, sort: "overall", limit: 7 }) : Promise.resolve(null),
+    // Gaia gave some numbers to more than one Baller (sets 1 and 3 re-use main-set numbers, and
+    // a few numbers repeat inside the main set). A failed read shows no list, never "no other".
+    b.baller_number != null ? readBallerz({ number: b.baller_number, limit: 12 }) : Promise.resolve(null),
   ])
+  const twins = sameNumber?.ok ? sameNumber.value.rows.filter((m) => m.template_id !== b.template_id) : []
   const share = (n: number) => `${formatCount(n)} · ${((n / p.total) * 100).toFixed(n / p.total < 0.01 ? 2 : 1)}%`
   const traitRows: Array<{ label: string; value: string | null; n: number; href?: string }> = [
     { label: "Team", value: b.team, n: p.counts.team, href: b.team ? marketHref({ team: b.team, sort: "overall" }) : undefined },
@@ -124,8 +128,19 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
           <p style={muted}>
             {[b.role, b.jersey_number ? `Jersey #${b.jersey_number}` : null, b.jersey ? `${b.jersey} kit` : null].filter(Boolean).join(" · ")}
           </p>
-          {b.set_id !== 2 ? (
-            <p style={{ ...muted, marginTop: 6 }}>{`Minted in Gaia set ${b.set_id}, a small set that re-uses Baller numbers from the main set — another Baller shares this number.`}</p>
+          {twins.length > 0 ? (
+            <p style={{ ...muted, marginTop: 6 }} data-state="shared-number">
+              {`${b.set_id !== 2 ? `Minted in Gaia set ${b.set_id}, a small set that re-uses Baller numbers from the main set. ` : ""}Gaia gave #${b.baller_number} to more than one Baller. The other${twins.length === 1 ? "" : "s"}: `}
+              {twins.map((t, i) => (
+                <span key={t.template_id}>
+                  {i > 0 ? ", " : ""}
+                  <Link href={ballerHref(t.template_id)}>{`${t.team ?? "no team"} (${t.set_id === 2 ? "main set" : `Gaia set ${t.set_id}`})`}</Link>
+                </span>
+              ))}
+              {"."}
+            </p>
+          ) : b.set_id !== 2 ? (
+            <p style={{ ...muted, marginTop: 6 }}>{`Minted in Gaia set ${b.set_id}, a small set that re-uses Baller numbers from the main set.`}</p>
           ) : null}
           <div style={{ ...grid(150), marginTop: 12 }}>
             <Stat label="Overall" value={fmtOverall(b.overall)} caption={rankCaption(p.ranks.overall, p.total)} />

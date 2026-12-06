@@ -61,7 +61,7 @@ describe("item page metadata", () => {
   })
 
   // 2026-12-06: a Baller's page is keyed by Gaia template ("t<id>"); the NFT-id URL resolves to it.
-  const profile = { baller: { template_id: 1741, baller_number: 1769, team: "Seattle Scream", overall: 84.8, shooting: 84, playmaking: 85, defense: 82, dunks: 88 }, total: 9902, ranks: { overall: 1047 } }
+  const profile = { baller: { template_id: 1741, set_id: 2, baller_number: 1769, team: "Seattle Scream", overall: 84.8, shooting: 84, playmaking: 85, defense: 82, dunks: 88 }, total: 9902, ranks: { overall: 1047 } }
 
   it("a Baller page is canonical on its template URL, from either URL form", async () => {
     readBallerProfile.mockResolvedValue({ ok: true, value: profile })
@@ -71,6 +71,10 @@ describe("item page metadata", () => {
     expect(t.title).toBe("Baller #1769 · Seattle Scream — BALLERZ")
     expect(t.robots).toBeUndefined()
     expect(t.openGraph).toMatchObject({ url: "/ballerz/item/baller/t1741", images: ["/api/og/collection?id=ballerz"] })
+    // Gaia sets 1 and 3 re-use main-set numbers: their titles name the set, so no two pages share one.
+    readBallerProfile.mockResolvedValue({ ok: true, value: { ...profile, baller: { ...profile.baller, template_id: 1, set_id: 1 } } })
+    expect((await generateMetadata(params("ballerz", "baller", "t1"))).title).toBe("Baller #1769 · Seattle Scream (Gaia set 1) — BALLERZ")
+    readBallerProfile.mockResolvedValue({ ok: true, value: profile })
     readBallerTemplateForNft.mockResolvedValue({ ok: true, value: 1741 })
     const n = await generateMetadata(params("ballerz", "baller", "5402"))
     expect(n.alternates?.canonical).toBe("/ballerz/item/baller/t1741")

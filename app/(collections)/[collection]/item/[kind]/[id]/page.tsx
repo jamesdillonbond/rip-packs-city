@@ -51,7 +51,8 @@ async function ballerMetadata(p: { nftId: number | null; templateId: number | nu
   if (prof.value === null) return { title: "No such Baller", robots: { index: false, follow: true } }
   const b = prof.value.baller
   const name = ballerTitle(b)
-  const title = `${name}${b.team ? ` · ${b.team}` : ""} — BALLERZ`
+  // Sets 1 and 3 re-use main-set numbers: name the set so two pages never share a title.
+  const title = `${name}${b.team ? ` · ${b.team}` : ""}${b.set_id !== 2 ? ` (Gaia set ${b.set_id})` : ""} — BALLERZ`
   const pct = topPercent(prof.value.ranks.overall, prof.value.total)
   const description = `${name}${b.team ? ` of the ${b.team}` : ""}: ${b.overall !== null ? `${b.overall.toFixed(1)} overall${pct !== null ? ` (top ${pct}% of ${prof.value.total.toLocaleString("en-US")} Ballerz)` : ""}, ` : ""}shooting ${b.shooting}, playmaking ${b.playmaking}, defense ${b.defense}, dunks ${b.dunks}. Traits, how many Ballerz share them, holder and sales on Flow.`
   return {

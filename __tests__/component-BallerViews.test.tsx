@@ -40,7 +40,10 @@ async function html(el: Promise<ReactElement | null> | ReactElement) {
 beforeEach(() => {
   for (const f of Object.values(reads)) f.mockReset()
   reads.profile.mockResolvedValue({ ok: true, value: profile })
-  reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [baller, { ...baller, template_id: 2000, baller_number: 2028 }], total: 242 } })
+  // The same-number read (q.number) finds only the Baller itself unless a test says otherwise.
+  reads.ballerz.mockImplementation(async (q: { number?: number } = {}) => q.number != null
+    ? { ok: true, value: { rows: [baller], total: 1 } }
+    : { ok: true, value: { rows: [baller, { ...baller, template_id: 2000, baller_number: 2028 }], total: 242 } })
   reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
 })
 
@@ -113,9 +116,36 @@ describe("BallerDetail", () => {
     expect(await html(BallerDetail({ templateId: 5, nftId: null }))).toContain('data-state="no-such-baller"')
   })
 
-  it("a Baller outside the main set says its number is shared", async () => {
+  it("a Baller outside the main set names its set", async () => {
     reads.profile.mockResolvedValue({ ok: true, value: { ...profile, baller: { ...baller, set_id: 1 } } })
     expect(await html(BallerDetail({ templateId: 1, nftId: null }))).toContain("Gaia set 1")
+  })
+
+  it("links the other Ballerz Gaia gave the same number, naming each one's set", async () => {
+    const twin = { ...baller, template_id: 1, set_id: 1, team: "Anaheim Yachts" }
+    reads.ballerz.mockImplementation(async (q: { number?: number } = {}) => q.number != null
+      ? { ok: true, value: { rows: [twin, baller], total: 2 } }
+      : { ok: true, value: { rows: [baller], total: 1 } })
+    const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(out).toContain('data-state="shared-number"')
+    expect(out).toContain('href="/ballerz/item/baller/t1"')
+    expect(out).toContain("Anaheim Yachts (Gaia set 1)")
+    expect(reads.ballerz).toHaveBeenCalledWith(expect.objectContaining({ number: 1769 }))
+    // From the twin's side the main-set Baller is the one linked.
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, baller: twin } })
+    const other = await html(BallerDetail({ templateId: 1, nftId: null }))
+    expect(other).toContain('href="/ballerz/item/baller/t1741"')
+    expect(other).toContain("Seattle Scream (main set)")
+  })
+
+  it("says nothing about a shared number when no other Baller has it, or when that read failed", async () => {
+    expect(await html(BallerDetail({ templateId: 1741, nftId: null }))).not.toContain("shared-number")
+    reads.ballerz.mockImplementation(async (q: { number?: number } = {}) => q.number != null
+      ? { ok: false, error: "timeout" }
+      : { ok: true, value: { rows: [baller], total: 1 } })
+    const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(out).not.toContain("shared-number")
+    expect(out).not.toContain("more than one Baller")
   })
 })
 
