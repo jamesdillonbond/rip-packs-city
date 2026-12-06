@@ -23,6 +23,7 @@
 import { retryEmptyWithAccentRegex } from "@/lib/search/accent-regex"
 import { PINNACLE_MARKETPLACE_URL } from "@/lib/pinnacle/pinnacleTypes"
 import { textIncludes } from "@/lib/filter-match"
+import { finishProgress } from "@/lib/pinnacle/finish-progress"
 
 const PINNACLE_COLLECTION_ID = "disney-pinnacle"
 
@@ -725,18 +726,37 @@ export async function readPinnacleChecklistForConcierge(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   db: any,
   base: string,
-  opts: { kind: "franchise" | "character"; name: string; wallet: string | null; missingLimit: number },
+  opts: { kind: "franchise" | "character" | "set"; name: string; wallet: string | null; missingLimit: number },
 ): Promise<string> {
   const failed = (why: string) =>
     JSON.stringify({ status: "error", collection: PINNACLE_COLLECTION_ID, message: `Disney Pinnacle ${opts.kind} checklist read failed: ${why} Ownership and cost are unknown — never say the collector owns none.` })
   const missingLimit = Math.min(Math.max(Math.trunc(opts.missingLimit) || 15, 1), 40)
   try {
-    const { data, error } = await db.rpc("get_pinnacle_checklist", { p_kind: opts.kind, p_name: opts.name, p_wallet: opts.wallet })
+    // 2026-12-06 — kind "set": the set page's checklist. The reader wants the set's FULL name
+    // ("<Studio> • <Set>"); a collector says "Gingerbread Vol.1". Resolve it against the catalog first:
+    // one match is used, several are offered back, none is "no such set" — never a guess.
+    let name = opts.name
+    if (opts.kind === "set") {
+      const like = `%${opts.name.replace(/[%_\\]/g, "").trim()}%`
+      const { data: sets, error: setErr } = await db.from("pinnacle_catalog").select("set_name").ilike("set_name", like).order("set_name", { ascending: true }).limit(400)
+      if (setErr) return failed(setErr.message ?? "set lookup failed.")
+      const names = [...new Set(((sets ?? []) as Array<{ set_name: string | null }>).map((r) => (r.set_name ?? "").trim()).filter(Boolean))]
+      const exact = names.filter((n) => n.toLowerCase() === opts.name.trim().toLowerCase() || n.toLowerCase().endsWith(`• ${opts.name.trim().toLowerCase()}`))
+      const pick = exact.length === 1 ? exact : names
+      if (pick.length === 0) {
+        return JSON.stringify({ status: "no_results", collection: PINNACLE_COLLECTION_ID, kind: "set", name: opts.name, message: `No Disney Pinnacle set matches "${opts.name}". Ask for the set's name as the site shows it.` })
+      }
+      if (pick.length > 1) {
+        return JSON.stringify({ status: "ambiguous", collection: PINNACLE_COLLECTION_ID, kind: "set", name: opts.name, candidates: pick.slice(0, 12), message: "More than one set matches — ask which, then call again with that exact set name." })
+      }
+      name = pick[0]
+    }
+    const { data, error } = await db.rpc("get_pinnacle_checklist", { p_kind: opts.kind, p_name: name, p_wallet: opts.wallet })
     if (error) return failed(error.message ?? "unknown error.")
     const slugPart = encodeURIComponent(
-      opts.name.replace(/[™®©]/g, "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""),
+      name.replace(/[™®©]/g, "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""),
     )
-    const pageUrl = `${base}/${PINNACLE_COLLECTION_ID}/${opts.kind === "franchise" ? "team" : "character"}/${slugPart}`
+    const pageUrl = `${base}/${PINNACLE_COLLECTION_ID}/${opts.kind === "franchise" ? "team" : opts.kind === "set" ? "set" : "character"}/${slugPart}`
     if (data == null) {
       return JSON.stringify({ status: "no_results", collection: PINNACLE_COLLECTION_ID, kind: opts.kind, name: opts.name, message: `No Disney Pinnacle pins match the ${opts.kind} "${opts.name}". Ask for the exact ${opts.kind} name as Disney Pinnacle spells it.` })
     }
@@ -760,7 +780,7 @@ export async function readPinnacleChecklistForConcierge(
       status: "ok",
       collection: PINNACLE_COLLECTION_ID,
       kind: opts.kind,
-      name: opts.name,
+      name,
       total_pins: num(data.total),
       wallet: opts.wallet,
       wallet_indexed: opts.wallet == null ? null : !walletUnindexed,
@@ -776,6 +796,22 @@ export async function readPinnacleChecklistForConcierge(
         unpriced_pins: num(data.unpriced),
       },
       most_valuable_missing: missing,
+      // A set only: the same per-finish numbers the set page's "Set Checklist" shows. Disney Pinnacle
+      // rewards holding every design of a set in ONE finish, so the answer a collector wants is per finish.
+      ...(opts.kind === "set"
+        ? {
+            by_finish: finishProgress(data.pins, opts.wallet != null && !walletUnindexed).map((f) => ({
+              finish: f.variant,
+              designs: f.designs,
+              designs_held: f.owned,
+              designs_to_buy: f.needed,
+              cost_usd: f.cost_usd,
+              not_priced: f.not_included,
+            })),
+            by_finish_note:
+              "cost_usd = the designs still to buy in that finish (all of them without a wallet), at live asks within 3x FMV, else FMV; not_priced pins are not in it. Completed finishes lead, then cheapest first.",
+          }
+        : {}),
       page_url: pageUrl,
       how_to_read:
         "Without a wallet the cost is the whole set at today's prices; with one, only the missing pins. The headline cost = at_live_asks_usd + at_fmv_usd (a live ask is used only within 3x the pin's FMV, else the FMV). never_sold_listed_usd is asks on pins that have never sold (often 1-of-1 grails) — quote it SEPARATELY, never inside the headline; unpriced pins are not counted, so the headline is a lower bound when unpriced_pins > 0. If wallet_indexed is false, RPC has not loaded that wallet's Pinnacle pins — say ownership is unknown and link the Collection tab; never say they own none.",

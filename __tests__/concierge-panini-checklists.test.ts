@@ -119,7 +119,8 @@ describe("support-chat wiring", () => {
   const route = readFileSync(join(process.cwd(), "app/api/support-chat/route.ts"), "utf8")
   it("get_team_checklist routes Panini usernames and kind player to the checklist readers", () => {
     expect(route).toContain('if (slug === "panini-blockchain") return readPaniniChecklistToolForConcierge(supabase, base, teamIn, toolInput)')
-    expect(route).toMatch(/enum: \["franchise", "character", "player"\]/)
+    // RE-PINNED 2026-12-06: Disney Pinnacle gained kind "set"; the property here is that "player" is offered.
+    expect(route).toMatch(/enum: \["franchise", "character", "set", "player"\]/)
   })
   it("the prompt no longer says Panini has no player checklist", () => {
     expect(route).not.toContain("Golazos and Candy MLB — not on Panini")

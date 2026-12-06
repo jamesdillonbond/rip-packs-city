@@ -398,7 +398,7 @@ const TOOLS: Anthropic.Tool[] = [
         scope: { type: "string", enum: ["all_time", "contemporary"], description: "all_time (default) includes every era the franchise minted under; contemporary is the current-label era only." },
         view: { type: "string", enum: ["all", "full"], description: "all (default) = every edition including parallels; full = the base editions only (one row per play)." },
         missingLimit: { type: "number", description: "How many of the most valuable missing editions to list (default 15, max 40)." },
-        kind: { type: "string", enum: ["franchise", "character", "player"], description: "Disney Pinnacle: 'franchise' (default — the team argument is a franchise) or 'character' (the team argument is a character name). Panini: 'player' makes the team argument a PLAYER name and returns that player's Panini checklist (the player page's)." },
+        kind: { type: "string", enum: ["franchise", "character", "set", "player"], description: "Disney Pinnacle: 'franchise' (default — the team argument is a franchise), 'character' (the team argument is a character name) or 'set' (the team argument is a SET name, e.g. 'Gingerbread Vol.1': returns by_finish — designs held and the cost to finish each finish — for 'what do I need to lock this set / finish' questions; an 'ambiguous' answer lists the sets to ask about). Panini: 'player' makes the team argument a PLAYER name and returns that player's Panini checklist (the player page's)." },
         username: { type: "string", description: "Panini only: the collector's PANINI username (not a wallet, not a Top Shot account). Scores the Panini franchise or player checklist owned vs missing with the cost to complete." },
       },
       required: ["team"],
@@ -6869,7 +6869,7 @@ async function executeToolInner(
       if (isPinnacle(slug)) {
         const pWalletIn = String(toolInput.wallet ?? ctx.userWallet ?? "").trim()
         return readPinnacleChecklistForConcierge(supabase, base, {
-          kind: toolInput.kind === "character" ? "character" : "franchise",
+          kind: toolInput.kind === "character" ? "character" : toolInput.kind === "set" ? "set" : "franchise",
           name: teamIn,
           wallet: /^0x[0-9a-f]{16}$/i.test(pWalletIn) ? pWalletIn.toLowerCase() : null,
           missingLimit: Number(toolInput.missingLimit ?? 15),
