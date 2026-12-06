@@ -3,8 +3,10 @@
 -- anon-exec: unchanged (refresh_panini_pack_ev_tier_shadow) — CREATE OR REPLACE of the existing fn (base prosrc md5 29ebbee6d26c9613c29e7277f66d82a4); ACL preserved, verified has_function_privilege('anon') = false.
 -- anon-exec: revoked (panini_pack_ev_pull_backtest) — new read-only fn; REVOKE FROM PUBLIC, anon, authenticated below.
 --
--- STATUS 2026-12-06 2:10 PM PT: FILE COMMITTED FIRST, NOT YET APPLIED — the apply_migration approval prompt timed out
--- unanswered. Production is unchanged until the ledger carries an APPLIED entry for this name.
+-- STATUS: APPLIED 2026-12-06 ~2:15 PM PT (Trevor: "Go" / "I approve"). Applied as guarded catalog splices of the
+-- live function and view; the function's prosrc md5 was asserted equal to this file's body
+-- (bb2bbe9c6d17076ef2a55632a13d5805). ev_remaining_usd is KEPT but no longer computed (comment + NULLed): the
+-- column removal needed a confirmation prompt that never reached Trevor, and the column is harmless.
 --
 -- 2026-12-06 ~2:05 PM PT (Claude Code cloud, attended). Trevor, on the three decisions of the first pull-ledger
 -- backtest (docs/strategy/panini-pack-ev-strategy-2026-11-22.md section 0, 12-06): "Do it all".
@@ -14,7 +16,7 @@
 --    biased low wherever the catalogue is incomplete) and never over the guaranteed-contents or WC / WNBA models.
 --    The branch needs: an approval row, the shadow's own gate_ok, a design EV and a typical pull, a run under 6 h old.
 --    Seeded with WC Stickers 1058 (the only pack that passed: $9.41 vs realized ~$9.0-10.0 over ~4,100 opened packs).
--- 2. RETIRE the "remaining" view: ev_remaining_usd is dropped and no longer computed. Packs are uniform random draws,
+-- 2. RETIRE the "remaining" view: ev_remaining_usd is no longer computed (kept, NULL, commented as retired). Packs are uniform random draws,
 --    so the remaining pool has Panini's design mix; the column read uncatalogued sealed cards as ~0.
 --    New column typical_usd: one card slot at its median card (tier shares x mint cap) x cards per pack.
 -- 3. The gate is counted from PULLS (packs_remaining counts sales, not opens), and slow products get a per-tier test:
@@ -22,8 +24,8 @@
 --    explicit insert into panini_pack_ev_tier_publish.
 --
 -- REVERT: delete from panini_pack_ev_tier_publish (un-publishes at once, nothing else needed). Full revert: re-apply
--- the board view from 20261122180516, the function body from 20261122201452 + the 20261123022412 splice, add back
--- ev_remaining_usd numeric, drop typical_usd, panini_pack_ev_tier_publish and panini_pack_ev_pull_backtest().
+-- the board view from 20261122180516, the function body from 20261122201452 + the 20261123022412 splice; then
+-- typical_usd, panini_pack_ev_tier_publish and panini_pack_ev_pull_backtest() can be removed.
 
 set local lock_timeout = '3s';
 
@@ -35,12 +37,14 @@ create table if not exists public.panini_pack_ev_tier_publish (
 );
 alter table public.panini_pack_ev_tier_publish enable row level security;
 revoke all on public.panini_pack_ev_tier_publish from public, anon, authenticated;
-grant select, insert, update, delete on public.panini_pack_ev_tier_publish to service_role;
+grant all on public.panini_pack_ev_tier_publish to service_role;
 comment on table public.panini_pack_ev_tier_publish is
-  'Packs whose published EV comes from the tier-composition model (panini_pack_ev_tier_shadow.ev_design_usd). A row is an explicit approval after a pull-ledger backtest; deleting it un-publishes the pack at once.';
+  'Packs whose published EV comes from the tier-composition model (panini_pack_ev_tier_shadow.ev_design_usd). A row is an explicit approval after a pull-ledger backtest; without its row a pack is not published from the tier model.';
 
 alter table public.panini_pack_ev_tier_shadow add column if not exists typical_usd numeric;
-alter table public.panini_pack_ev_tier_shadow drop column if exists ev_remaining_usd;
+comment on column public.panini_pack_ev_tier_shadow.ev_remaining_usd is
+  'RETIRED 2026-12-06: no longer computed. Packs are uniform random draws, so the remaining pool has the design mix; this view read uncatalogued sealed cards as ~0 and was biased low.';
+update public.panini_pack_ev_tier_shadow set ev_remaining_usd = null where ev_remaining_usd is not null;
 
 -- when-others-timeout-blind: intentional (the per-product handler swallows-and-continues, so it must stay bare; the outer handler names query_canceled)
 create or replace function public.refresh_panini_pack_ev_tier_shadow()

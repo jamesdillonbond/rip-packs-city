@@ -8,6 +8,25 @@ Companion: [panini-fmv-packev-methodology.md](panini-fmv-packev-methodology.md) 
 
 ## 0. Progress (dated — newest first)
 
+**2026-12-06 ~2:20 PM PT — the three backtest decisions, done** (Trevor: "Do it all"). Migration `audit_20261206_panini_pack_ev_tier_model_published_for_backtested_packs`.
+- ✅ **WC Stickers 1058 is published from the tier model's design view.** Live on the board: EV **$9.41**, typical pull **$5** (one card slot at its median card × 5), +$2 against the $7 pack floor. The pack card says the EV includes an estimate for cards nobody has listed yet.
+- **How a pack gets published from the tier model:** a row in `panini_pack_ev_tier_publish` (an explicit approval after a backtest), plus the model's own `gate_ok`, a design EV, a typical pull and a run under 6 hours old. Removing the row un-publishes the pack at once. The tier branch wins over the remaining-pool model and never over the guaranteed-contents, WC or WNBA models.
+- **Control:** every other pack's board row was identical before and after (390 rows, same hash, 35 modeled both times).
+- ✅ **The "remaining" view is retired.** `ev_remaining_usd` is no longer computed (the column is kept, empty, and commented as retired).
+- ✅ **The gate is counted from pulls, with a per-tier test for slow products:** `select * from panini_pack_ev_pull_backtest()` (read-only, on demand, every live pack with a `rarity_distribution`). Per pack it gives pulls, opened packs estimated from pulls, and realized vs expected value per pack over the **catalogued** cards (each tier's pulled cards against the same cards weighted by what was still in packs). `passes` = at least 500 pulled cards, at least 30 in every tier that is 1 % or more of expected pulls, and realized within 15 % of expected. It never publishes anything.
+- **First read of it (12-06):**
+
+  | Pack | Opened (est.) | Realized ÷ expected | Passes |
+  |---|---|---|---|
+  | WC Stickers 1058 | 4,120 | 1.01 | yes |
+  | 2022 WC Prizm 755 | 1,354 | 1.00 | yes |
+  | WNBA Hobby 1056 / FOTL 1055 (pooled: 3 packs share the cards) | 547 / 442 | 1.09 / 1.06 | yes |
+  | Rolling Stones 1060 | 4,626 | 0.76 | no |
+  | Pack 719 | 2,521 | 1.49 | no |
+
+  Only Stickers is published. This test covers the catalogued part of the model only, so a pass is necessary, not sufficient: 755's rare tiers are thinly catalogued (it passed the shadow's own validation on 11-22 with one live pack), and WNBA Hobby is still blocked by `gate_ok` (its Epic tier matches more cards than Panini lists) and by the un-catalogued Legendary slot.
+- **Open:** 755 is the next candidate, pending a look at its tier coverage. Rolling Stones 1060 and 719 pull 24 % below and 49 % above expectation — worth a look before any model prices them. Three unpublished packs (93, 787, 786) have a typical pull above their design EV, which a correct median cannot do for a multi-card pack; check before any of them is approved. 🗓 WNBA Hobby/FOTL re-run scheduled for 12-14.
+
 **2026-12-06 ~1:50 PM PT — first pull-ledger backtest (read-only; no EV published or changed)** (scheduled task set 11-22). Window: each card's first and last ledger reading, 11-14 → 12-06, median 15.1 days. Queries: read-only SELECTs, recorded in `claude/panini-pack-ev-backtest-2026-12-06.sql` in the project.
 
 *Step 1 — enough readings?* Yes. Cards with ≥ 2 readings: WC Stickers 3,341 / 3,681 (91 %) · Moonbirds 108 / 108 · WC Prizm 5,391 / 5,400 · WNBA 2,058 / 2,069. No card's `still_in_packs` ever rose between readings. The cards without 2 readings are mostly 1/1s, which are pulled before they are ever catalogued.

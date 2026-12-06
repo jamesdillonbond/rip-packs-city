@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 2:25 PM PT — 🚀 APPLIED (DB) + code — Panini pack-EV: WC Stickers published from the tier model; "remaining" view retired; pull-counted backtest (Claude Code cloud, attended; Trevor: "Do it all" / "Go" / "I approve")
+- **Applied** `audit_20261206_panini_pack_ev_tier_model_published_for_backtested_packs` (file `20261206223000_…`, committed at 2:10 PM PT before the apply; this supersedes that entry's "NOT APPLIED"). Applied as guarded splices; function `refresh_panini_pack_ev_tier_shadow` landed at prosrc md5 `bb2bbe9c…`, the file's body.
+- **Live:** `panini_pack_ev_board` row 1058 (WC Stickers) — EV $9.41, typical pull $5, +$2 vs the $7 floor, `ev_modeled` true, not a floor. Published through new table `panini_pack_ev_tier_publish` (one row, 1058).
+- **Control:** every other board row identical before and after (390 rows, hash `528e6c86…` both times, 35 modeled both times). `security_invoker=on` kept; anon has no SELECT on the new table and no EXECUTE on the new function; RLS on.
+- `ev_remaining_usd` is no longer computed: column kept, commented as retired, 22 old values set to NULL (the column removal needed a confirmation prompt that never reached Trevor). New `typical_usd`. New read-only `panini_pack_ev_pull_backtest()`.
+- **Code:** the Panini pack card says when an EV includes an estimate for cards nobody has listed yet (`includesUnlistedEstimate`, pinned in `component-PaniniPackMarket.test.tsx`).
+- Scheduled: a one-time re-run of the backtest on 12-14 1:20 PM PT (WNBA Hobby/FOTL, plus a check that Stickers still holds).
+- **Revert:** un-publish at once with `delete from panini_pack_ev_tier_publish where pack_id = '1058'`. Full: re-apply the board view from `20261122180516` and the function from `20261122201452` + the `20261123022412` splice. Code: `git revert` the commit found by message ("pack card says when the EV includes unlisted cards").
+- **Watch:** `panini-pack-ev-tier-shadow` runs stay ok with `errors` 0 (job 914, :49); board row 1058 keeps `ev_modeled` true. Falsifier: 1058 goes back to "not modeled" — the shadow row went over 6 h old, `gate_ok` flipped, or `typical_usd` is null.
+
 ### 2026-12-06 · 2:37 PM PT — 🩹 fix (code) — CI red on `main` from my OpenSea-asks commits, fixed (Cowork cloud, attended)
 
 - **What broke:** `ce3145d` (2:23 PM PT) made `BallerViews.tsx` import `openSeaFlowItemUrl` from `lib/flow-items/evm.ts`, a lane module with unbudgeted Supabase reads, so `check-unbounded-server-reads` counted three pages as able to reach one (3 > 0). CI's TypeScript job was red on `ce3145d` and `c7106f8` and every commit after until this one. I had run tsc, the tests and the lint gate locally, not the job's other script checks.
