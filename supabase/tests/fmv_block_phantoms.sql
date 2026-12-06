@@ -4,7 +4,7 @@
 -- attempt to fmv_phantom_attempts. This is the guard that keeps a phantom grail
 -- valuation off the public surface. The function DDL below is a VERBATIM copy of
 -- the committed migration
--- (supabase/migrations/20260711185416_audit_20260711_fmv_snapshots_rename_wap_to_asp.sql);
+-- (supabase/migrations/20261206175927_audit_20261206_panini_over_cap_price_published_when_sales_backed.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -12,7 +12,8 @@
 BEGIN;
 
 -- Minimal stand-ins for the three tables the guard touches.
-CREATE TABLE editions (id uuid PRIMARY KEY, collection_id uuid);
+CREATE TABLE editions (id uuid PRIMARY KEY, collection_id uuid, external_id text);
+CREATE TABLE panini_sales (edition_external_id text, sold_at timestamptz, amount_usd numeric);
 CREATE TABLE fmv_phantom_attempts (
   id bigserial PRIMARY KEY, edition_id uuid, collection_id uuid,
   attempted_fmv numeric, attempted_wap numeric, attempted_floor numeric,
@@ -20,6 +21,25 @@ CREATE TABLE fmv_phantom_attempts (
 CREATE TABLE fmv_snapshots (
   edition_id uuid, fmv_usd numeric, asp_usd numeric, floor_price_usd numeric,
   confidence text, sales_count_30d int);
+
+-- The helper the Panini arm calls (same migration; not the pinned function).
+CREATE OR REPLACE FUNCTION public.panini_sales_backed_price(p_external_id text)
+ RETURNS numeric
+ LANGUAGE sql
+ STABLE
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT CASE WHEN count(*) >= 3
+              THEN (percentile_cont(0.5) WITHIN GROUP (ORDER BY q.amount_usd::float8))::numeric
+         END
+    FROM (SELECT s.amount_usd
+            FROM panini_sales s
+           WHERE s.edition_external_id = p_external_id
+             AND s.amount_usd > 0
+           ORDER BY s.sold_at DESC
+           LIMIT 3) q
+$function$;
 
 -- >>> BEGIN verbatim fmv_snapshots_block_phantoms (keep byte-identical to the migration) >>>
 CREATE OR REPLACE FUNCTION public.fmv_snapshots_block_phantoms()
@@ -30,11 +50,23 @@ CREATE OR REPLACE FUNCTION public.fmv_snapshots_block_phantoms()
 AS $function$
 DECLARE
   v_collection_id uuid;
+  v_external_id text;
+  v_backed numeric;
 BEGIN
   IF NEW.fmv_usd > 10000
      AND NOT (NEW.confidence::text = 'HIGH' AND COALESCE(NEW.sales_count_30d, 0) >= 3) THEN
     -- Look up collection_id from edition for the audit row
-    SELECT collection_id INTO v_collection_id FROM editions WHERE id = NEW.edition_id;
+    SELECT collection_id, external_id INTO v_collection_id, v_external_id FROM editions WHERE id = NEW.edition_id;
+
+    -- Panini (2026-12-06): its bridge carries no sales count, so the HIGH + 3 exemption can never be met.
+    -- A Panini price is kept when the card has >= 3 recorded sales, at no more than the median of its last 3.
+    IF v_collection_id = 'd1a0a7f5-609a-49f4-a1a7-4eaac55b020b'::uuid THEN
+      v_backed := public.panini_sales_backed_price(v_external_id);
+      IF v_backed IS NOT NULL THEN
+        NEW.fmv_usd := LEAST(NEW.fmv_usd, v_backed);
+        RETURN NEW;
+      END IF;
+    END IF;
 
     -- Audit-log what would have been written
     INSERT INTO fmv_phantom_attempts (
@@ -94,6 +126,25 @@ SELECT _assert_eq(
 
 -- Exactly one phantom was audited across all four inserts.
 SELECT _assert_eq((SELECT count(*)::text FROM fmv_phantom_attempts), '2', 'exactly the two phantoms are audited');
+
+-- Case 5 (2026-12-06) — Panini: the bridge carries no sales count. A price above $10k is kept when the card has
+-- >= 3 recorded sales, at no more than the median of its last 3, with no audit row; with fewer it is a phantom.
+INSERT INTO editions VALUES
+  ('33333333-3333-3333-3333-333333333333', 'd1a0a7f5-609a-49f4-a1a7-4eaac55b020b', 'packcard-sold'),
+  ('44444444-4444-4444-4444-444444444444', 'd1a0a7f5-609a-49f4-a1a7-4eaac55b020b', 'packcard-unsold'),
+  ('55555555-5555-5555-5555-555555555555', '22222222-2222-2222-2222-222222222222', 'packcard-sold');
+INSERT INTO panini_sales VALUES
+  ('packcard-sold', now() - interval '3 days', 14000), ('packcard-sold', now() - interval '2 days', 15000), ('packcard-sold', now() - interval '1 days', 22000);
+INSERT INTO fmv_snapshots VALUES ('33333333-3333-3333-3333-333333333333', 62000, NULL, NULL, 'LOW', NULL);
+SELECT _assert_eq((SELECT fmv_usd::text FROM fmv_snapshots WHERE edition_id = '33333333-3333-3333-3333-333333333333'),
+  '15000', 'Panini with 3 recorded sales: kept at the last-3 median');
+INSERT INTO fmv_snapshots VALUES ('44444444-4444-4444-4444-444444444444', 500000, NULL, NULL, 'ASK_ONLY', NULL);
+SELECT _assert((SELECT fmv_usd IS NULL FROM fmv_snapshots WHERE edition_id = '44444444-4444-4444-4444-444444444444'),
+  'Panini with no recorded sale: still a phantom');
+INSERT INTO fmv_snapshots VALUES ('55555555-5555-5555-5555-555555555555', 62000, NULL, NULL, 'LOW', NULL);
+SELECT _assert((SELECT fmv_usd IS NULL FROM fmv_snapshots WHERE edition_id = '55555555-5555-5555-5555-555555555555'),
+  'another collection gets no sales exemption, whatever its external_id');
+SELECT _assert_eq((SELECT count(*)::text FROM fmv_phantom_attempts), '4', 'the kept Panini price is not audited; the two new phantoms are');
 
 SELECT '✓ fmv_snapshots_block_phantoms invariants pass' AS result;
 ROLLBACK;

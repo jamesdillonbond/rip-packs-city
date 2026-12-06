@@ -1450,7 +1450,7 @@ const PINS = [
   {
     fn: "fmv_snapshots_block_phantoms",
     test: "supabase/tests/fmv_block_phantoms.sql",
-    migration: "supabase/migrations/20260711185416_audit_20260711_fmv_snapshots_rename_wap_to_asp.sql",
+    migration: "supabase/migrations/20261206175927_audit_20261206_panini_over_cap_price_published_when_sales_backed.sql",
   },
   {
     fn: "expire_ended_challenges",
@@ -2724,7 +2724,7 @@ const PINS = [
     // fmv_snapshots_block_phantoms does on the published FMV. Was: a $500k ask-only FMV and a "30 % off" $44k deal.
     fn: "panini_fmv_snapshots_withhold_over_cap",
     test: "supabase/tests/panini_fmv_snapshots_withhold_over_cap.sql",
-    migration: "supabase/migrations/20261105000529_audit_20261104_panini_fmv_snapshots_withhold_over_cap.sql",
+    migration: "supabase/migrations/20261206175927_audit_20261206_panini_over_cap_price_published_when_sales_backed.sql",
   },
   {
     // 2026-11-04 (Trevor: "Ship it now"): a Pinnacle ASK_ONLY price above 3x the median of the pin's last 3 sales

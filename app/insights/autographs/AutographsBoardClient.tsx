@@ -134,15 +134,24 @@ export default function AutographsBoardClient({
           SURFACE · LIVE
         </div>
         <h1 style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: "clamp(28px, 5vw, 44px)", letterSpacing: "0.5px", textTransform: "uppercase", margin: "6px 0 10px", lineHeight: 1.02 }}>
-          Autographed Moments
+          {/* Panini assets are Cards, never Moments (Trevor, 2026-11-25); the heading follows the open tab. */}
+          {collection === "panini_blockchain" ? "Autograph Cards" : "Autographed Moments"}
         </h1>
-        <p style={{ color: "var(--rpc-text-secondary)", maxWidth: 760, fontSize: 15, lineHeight: 1.5 }}>
-          Every signed NBA Top Shot and NFL All Day edition, read from Dapper&apos;s own autograph data. Signing is per
-          edition — often only one parallel of a player&apos;s Moment carries the signature — so this lists the exact
-          signed printing, its lowest live ask, what it has traded for, and what the same Moment sells for unsigned.
-          The Panini tab lists every autograph card Panini has printed on chain: its lowest live ask and what it has
-          traded for.
-        </p>
+        {collection === "panini_blockchain" ? (
+          <p style={{ color: "var(--rpc-text-secondary)", maxWidth: 760, fontSize: 15, lineHeight: 1.5 }}>
+            Every autograph card Panini has printed on chain: its lowest live ask and what it has traded for. Panini
+            prints a signed card as its own card, so there is no unsigned printing to compare it against. The Top Shot
+            and All Day tabs list signed Moments.
+          </p>
+        ) : (
+          <p style={{ color: "var(--rpc-text-secondary)", maxWidth: 760, fontSize: 15, lineHeight: 1.5 }}>
+            Every signed NBA Top Shot and NFL All Day edition, read from Dapper&apos;s own autograph data. Signing is per
+            edition — often only one parallel of a player&apos;s Moment carries the signature — so this lists the exact
+            signed printing, its lowest live ask, what it has traded for, and what the same Moment sells for unsigned.
+            The Panini tab lists every autograph card Panini has printed on chain: its lowest live ask and what it has
+            traded for.
+          </p>
+        )}
       </header>
 
       <div role="tablist" onKeyDown={onTablistKeyDown} tabIndex={-1} aria-label="Collection" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
