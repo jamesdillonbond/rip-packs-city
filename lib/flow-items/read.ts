@@ -1001,6 +1001,8 @@ export async function readPackReturns(): Promise<Read<PackReturnRow[]>> {
 // Listings are a CENSUS per complete marketplace walk (20261206184050): no complete recent walk
 // means "RPC doesn't know what is listed", which is a different answer from "nothing is listed".
 
+/** The census covers listings made in this many days (the reader's MFL_LISTING_HORIZON_DAYS; pinned equal). */
+export const LISTINGS_HORIZON_DAYS = 3
 /** A walk older than this is not shown as current. The reader runs twice a day. */
 export const LISTINGS_MAX_AGE_HOURS = 30
 /** A listing is compared only against at least this many sales at its exact rating + position group. */

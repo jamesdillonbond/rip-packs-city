@@ -8,7 +8,11 @@
 // does not send browser-like headers from a server to get around that, and must not.
 //
 // WHAT IT READS, AT WHAT PACE (measured 12-06 in Trevor's Chrome):
-//   * /listings?type=PLAYER — every page (50 a page, cursor = beforeListingId). ⚠ 60 listing
+//   * /listings?type=PLAYER — newest first (50 a page, cursor = beforeListingId), back to
+//     MFL_LISTING_HORIZON_DAYS. The first run (12-06 11:14 AM PT) walked 105 pages and had only
+//     reached listings made 3 days earlier: the whole book is tens of thousands of rows, an hour
+//     at this pace. So the census is "listed in the last 3 days" — a walk is COMPLETE when it
+//     reaches a listing older than that (or the end). ⚠ 60 listing
 //     requests in 46 s got the endpoint refused for 8-17 minutes, so pages are 3.5 s apart and
 //     the walk STOPS on a refusal (one 90 s wait, one retry) and reports itself incomplete. An
 //     incomplete walk publishes nothing (get_mfl_open_listings reads complete walks only).
@@ -24,6 +28,11 @@ export const MFL_API_SYNC_PATH = "/api/public/mfl/api-sync"
 
 /** Gap between listing pages. 60 requests in 46 s was refused for 8-17 minutes (12-06). */
 export const MFL_LISTING_PAGE_GAP_MS = 3500
+/**
+ * The listings census covers listings made in the last this-many days. ⚠ Mirrored as
+ * `interval '3 days'` in public.get_mfl_open_listings (20261206192207) — the test pins both.
+ */
+export const MFL_LISTING_HORIZON_DAYS = 3
 /** Gap between single-Player reads. */
 export const MFL_PLAYER_GAP_MS = 1500
 /** The reader stops starting new work after this long; the run token lasts 30 minutes. */
@@ -37,6 +46,7 @@ export const MFL_API_READER_SOURCE = [
   "  var API = 'https://api.playmfl.com';",
   "  var T0 = Date.now();",
   "  var BUDGET = " + MFL_READER_BUDGET_MS + ";",
+  "  var HORIZON = T0 - " + MFL_LISTING_HORIZON_DAYS * 86_400_000 + ";",
   "  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }",
   "  async function post(body) {",
   "    body.token = TOKEN;",
@@ -78,8 +88,10 @@ export const MFL_API_READER_SOURCE = [
   "      var rows = res.json;",
   "      if (!Array.isArray(rows)) { S.errors.push('listings: not a list'); break; }",
   "      S.pages++;",
+  "      var oldest = null;",
   "      for (var i = 0; i < rows.length; i++) {",
   "        var l = rows[i];",
+  "        if (l && typeof l.createdDateTime === 'number' && (oldest === null || l.createdDateTime < oldest)) oldest = l.createdDateTime;",
   "        if (!l || !l.player || (l.status && l.status !== 'AVAILABLE')) continue;",
   "        bufL.push({ id: l.listingResourceId, player_id: l.player.id, price: l.price, seller: l.sellerAddress || (l.player.ownedBy && l.player.ownedBy.walletAddress) || '', listed_at_ms: l.createdDateTime });",
   "        var pr = playerRow(l.player, 'listing');",
@@ -87,6 +99,7 @@ export const MFL_API_READER_SOURCE = [
   "      }",
   "      S.listings += rows.length;",
   "      if (rows.length < 50) { complete = true; break; }",
+  "      if (oldest !== null && oldest < HORIZON) { complete = true; S.reachedHorizon = true; break; }",
   "      cursor = rows[rows.length - 1].listingResourceId;",
   "      if (bufL.length >= 500) { await post({ action: 'ingest', listings: bufL, players: bufP }); bufL = []; bufP = []; }",
   "      await sleep(" + MFL_LISTING_PAGE_GAP_MS + ");",

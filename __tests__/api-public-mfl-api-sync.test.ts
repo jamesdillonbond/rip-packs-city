@@ -26,7 +26,9 @@ vi.mock("@/lib/supabase", () => {
 })
 
 import { GET, OPTIONS, POST } from "@/app/api/public/mfl/api-sync/route"
-import { MFL_API_READER_SOURCE, MFL_APP_ORIGIN, MFL_LISTING_PAGE_GAP_MS } from "@/lib/flow-items/mfl-api-reader"
+import { readFileSync, readdirSync } from "node:fs"
+import { join } from "node:path"
+import { MFL_API_READER_SOURCE, MFL_APP_ORIGIN, MFL_LISTING_HORIZON_DAYS, MFL_LISTING_PAGE_GAP_MS } from "@/lib/flow-items/mfl-api-reader"
 
 const TOKEN = "a".repeat(64)
 const post = (body: unknown) => POST(new NextRequest("https://www.rippackscity.com/api/public/mfl/api-sync", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers: { "content-type": "text/plain" } }))
@@ -126,8 +128,21 @@ describe("the reader source", () => {
     expect(MFL_API_READER_SOURCE).toContain(`await sleep(${MFL_LISTING_PAGE_GAP_MS})`)
     expect(MFL_LISTING_PAGE_GAP_MS).toBeGreaterThanOrEqual(3000)
     expect(MFL_API_READER_SOURCE).not.toMatch(/[?&]token=/)
-    // A walk is complete ONLY on a short last page; a refusal breaks out with complete still false.
+    // A walk is complete ONLY on a short last page or on reaching the horizon; a refusal or the
+    // time cap breaks out with complete still false.
     expect(MFL_API_READER_SOURCE).toContain("if (rows.length < 50) { complete = true; break; }")
-    expect(MFL_API_READER_SOURCE.match(/complete = true/g)).toHaveLength(1)
+    expect(MFL_API_READER_SOURCE).toContain("if (oldest !== null && oldest < HORIZON) { complete = true;")
+    expect(MFL_API_READER_SOURCE.match(/complete = true/g)).toHaveLength(2)
+  })
+
+  it("the reader's horizon is the horizon the database publishes (3 days on both sides)", () => {
+    expect(MFL_API_READER_SOURCE).toContain("var HORIZON = T0 - " + MFL_LISTING_HORIZON_DAYS * 86_400_000 + ";")
+    const dir = join(process.cwd(), "supabase", "migrations")
+    // The NEWEST migration that (re)defines the function is the live body.
+    const files = readdirSync(dir).filter((f) => /^\d{14}_/.test(f)).sort()
+    const defs = files.filter((f) => /create or replace function public\.get_mfl_open_listings\(/.test(readFileSync(join(dir, f), "utf8")))
+    expect(defs.length).toBeGreaterThan(0)
+    const body = readFileSync(join(dir, defs[defs.length - 1]), "utf8")
+    expect(body).toContain("l.listed_at >= w.started_at - interval '" + MFL_LISTING_HORIZON_DAYS + " days'")
   })
 })

@@ -54,6 +54,7 @@ import {
   readListingBoard,
   readPlayerAge,
   LISTINGS_MAX_AGE_HOURS,
+  LISTINGS_HORIZON_DAYS,
   COMP_CLAIM_MIN_SALES,
   type CompRow,
 } from "@/lib/flow-items/read"
@@ -536,6 +537,11 @@ describe("2026-12-06 — transfers, pack type names, search, recent pulls", () =
 })
 
 describe("2026-12-06 — listings census reads", () => {
+  it("the page's horizon is the reader's horizon", async () => {
+    const { MFL_LISTING_HORIZON_DAYS } = await import("@/lib/flow-items/mfl-api-reader")
+    expect(LISTINGS_HORIZON_DAYS).toBe(MFL_LISTING_HORIZON_DAYS)
+  })
+
   it("readListingsStatus: open counts are reported only for a RECENT walk; an old walk reports null, never 0", async () => {
     state.queue.push({ data: { walk_finished_at: "2026-12-06T18:00:00Z", walk_is_recent: true, open: 4120, open_with_age: 4100 }, error: null })
     expect(await readListingsStatus()).toEqual({ ok: true, value: { walkFinishedAt: "2026-12-06T18:00:00Z", walkIsRecent: true, open: 4120, openWithAge: 4100 } })

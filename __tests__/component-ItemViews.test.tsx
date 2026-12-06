@@ -527,7 +527,8 @@ describe("2026-12-06 — MFL listings board and current age (read in a browser f
     expect(out).toContain("recent pull")
     expect(out).toContain('href="/mfl/item/player/257943"')
     expect(out).toContain('href="https://app.playmfl.com/players/257943"')
-    expect(out).toContain("4,120 Players listed")
+    expect(out).toContain("4,120 Players listed in the last 3 days")
+    expect(out).toContain("Older listings are not read")
     expect(out).toContain("Showing the 1 furthest under, of 73")
     expect(out).toContain("showing age 28 and under")
     // Never a verdict word the comparison cannot back.

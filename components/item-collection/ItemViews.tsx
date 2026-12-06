@@ -45,6 +45,7 @@ import {
   readPlayerAge,
   LISTING_BOARD_MIN_COMPS,
   LISTING_BOARD_DEFAULT_MAX_AGE,
+  LISTINGS_HORIZON_DAYS,
   type ListingBoardRow,
   type ListingsStatus,
   readSales,
@@ -240,7 +241,7 @@ function ListingBoard({ status, board, maxAge, hrefFor }: {
   if (!status.ok) return <Unavailable what="MFL listings" />
   const st = status.value
   if (!st.walkFinishedAt) {
-    return <p style={muted} data-state="no-walk">{"RPC reads MFL's marketplace listings twice a day. It has not finished a full read yet, so it can't say what is listed."}</p>
+    return <p style={muted} data-state="no-walk">{`RPC reads the last ${LISTINGS_HORIZON_DAYS} days of MFL's marketplace listings twice a day. It has not finished a read yet, so it can't say what is listed.`}</p>
   }
   if (!st.walkIsRecent) {
     return <p style={muted} data-state="stale">{`RPC last finished reading MFL's listings ${timeAgo(st.walkFinishedAt)}. That is too old to show as what is listed now.`}</p>
@@ -252,7 +253,7 @@ function ListingBoard({ status, board, maxAge, hrefFor }: {
     : <Link href={hrefFor({ lage: "all" })}>Show every age</Link>
   const foot = (
     <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
-      {`Read from MFL's marketplace ${timeAgo(st.walkFinishedAt)}${st.open !== null ? `: ${formatCount(st.open)} Players listed` : ""}. A listing can sell or be taken down before RPC's next read. Each is compared with the middle half of what Players with the same rating and position sold for in the last 30 days (recently pulled Players with other recent pulls), with at least ${LISTING_BOARD_MIN_COMPS} sales. Age is not in the comparison yet, and older Players sell for less at the same rating; showing ${ageNote}. `}
+      {`Read from MFL's marketplace ${timeAgo(st.walkFinishedAt)}${st.open !== null ? `: ${formatCount(st.open)} Players listed in the last ${LISTINGS_HORIZON_DAYS} days` : ""}. Older listings are not read. A listing can sell or be taken down before RPC's next read. Each is compared with the middle half of what Players with the same rating and position sold for in the last 30 days (recently pulled Players with other recent pulls), with at least ${LISTING_BOARD_MIN_COMPS} sales. Age is not in the comparison yet, and older Players sell for less at the same rating; showing ${ageNote}. `}
       {ageToggle}
     </p>
   )
@@ -587,7 +588,7 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
       ) : null}
     </section>
     <section className="rpc-card" style={card} aria-label="Listed under what similar Players sold for" id="listings">
-      <h2 style={h2}>Listed under what similar Players sold for</h2>
+      <h2 style={h2}>Newly listed under what similar Players sold for</h2>
       <form method="get" action="/mfl/market#listings" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12, alignItems: "center" }}>
         <label style={muted}>{"Rating "}<input name="lmin" inputMode="numeric" defaultValue={lmin ?? ""} placeholder="min" size={4} aria-label="Minimum rating of listed Players" /></label>
         <label style={muted}><input name="lmax" inputMode="numeric" defaultValue={lmax ?? ""} placeholder="max" size={4} aria-label="Maximum rating of listed Players" /></label>
