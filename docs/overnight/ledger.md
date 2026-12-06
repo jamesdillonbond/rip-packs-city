@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 3:09 PM PT — 🛠️ shipped (code) — Dashboard history + packs: the selected tab sits on the fill red (Claude Code cloud, attended; Trevor: "You do it")
+
+- Re-measured the 2:30 PM deploy at 375 px on production, both themes: /dashboard/history (347 text elements) and /dashboard/packs (544), no sideways scroll; the only text under 4.5:1 was white on the selected wallet / filter tab, painted with the brand red `#E03A2F` (4.36:1). Those backgrounds now use `--rpc-red-fill` (`#D93529`, the red made for white labels). Pinned in `dashboard-history-and-packs-follow-the-theme.test.ts`; planted brand red → red.
+- Probe note: `color-mix()` text resolves to `color(srgb 0–1 …)`; a contrast probe reading those as 0–255 reports ~1.1:1 on text that is fine.
+- Revert: revert this commit (find by message). No DB change.
+
 ### 2026-12-06 · 3:08 PM PT — 🛠️ shipped (DB + code) — MFL: strongest squads (best-11 average) and "Waiting to be pulled" (what MFL's distribution account still holds, by rating) (Cowork cloud, attended; Trevor: "Keep going")
 - Built on the 2:30 PM PT catalog + holder ids. `mfl_refresh_squad_stats()` (called by the squad census after its writes; its failure fails the run with its own `stats_error`) stores each squad's best Player, the average rating of its best 11 (only with 11+ rated Players) and its 85+ count on `mfl_wallet_holdings`, and writes one row to `mfl_unpulled_pool`: the Players in MFL's distribution account `0xff8d2bbed8164db0` by rating band, the ten highest rated, and how many have a rating RPC has not read (in no band — never a 0).
 - `/mfl/overview`: the squads table gains "Best" and "Best 11"; a second table "Strongest squads RPC found"; a new section "Waiting to be pulled" (#unpulled) with counts, shares of the Players whose rating was read, and the caveat that RPC does not know which Pack type draws which Player — no odds are stated. Three states each (not counted yet · unavailable · rows).
