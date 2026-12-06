@@ -60,6 +60,42 @@ describe("focusChildPlan — the parallel focus scan never touches the scheduled
   })
 })
 
+describe("focusChildPlan — hot mode: the child walks recently sold cards when no product needs a focus (2026-12-06)", () => {
+  const noFocus = { ...base, focusSetIds: [] as number[] }
+
+  it("starts a HOT child when recently sold cards are waiting, with the same separate tab and files", () => {
+    const p = focusChildPlan({ ...noFocus, hotAvailable: 412 })
+    expect(p.spawn).toBe(true)
+    expect(p.hot).toBe(true)
+    expect(p.reason).toMatch(/^hot: 412 recently sold/)
+    expect(p.env.PANINI_HOT).toBe("1")
+    expect(p.env.PANINI_FOCUS).toBe("1")
+    expect(p.env.PANINI_FOCUS_SPAWN).toBe("0")
+    expect(p.env.PANINI_PACK_GRID).toBe("0")
+    expect(p.env.PANINI_RUNNER_TAB_FILE).not.toMatch(/\.panini-runner-tab\.json$/)
+  })
+
+  it("a product focus wins, and its child is never hot — even with PANINI_HOT=1 in the box's own environment", () => {
+    const p = focusChildPlan({ ...base, hotAvailable: 412, env: { ...base.env, PANINI_HOT: "1" } })
+    expect(p.spawn).toBe(true)
+    expect(p.hot).toBe(false)
+    expect(p.env.PANINI_HOT).toBe("0")
+    expect(p.reason).toMatch(/^focus on/)
+  })
+
+  it("no hot child with nothing waiting, a non-integer count, PANINI_HOT_SPAWN=0 or PANINI_FOCUS_SPAWN=0", () => {
+    expect(focusChildPlan({ ...noFocus, hotAvailable: 0 }).spawn).toBe(false)
+    expect(focusChildPlan({ ...noFocus }).spawn).toBe(false)
+    expect(focusChildPlan({ ...noFocus, hotAvailable: Number.NaN }).spawn).toBe(false)
+    expect(focusChildPlan({ ...noFocus, hotAvailable: "412" as unknown as number }).spawn).toBe(false)
+    const off = focusChildPlan({ ...noFocus, hotAvailable: 412, env: { ...base.env, PANINI_HOT_SPAWN: "0" } })
+    expect(off.spawn).toBe(false)
+    expect(off.reason).toMatch(/PANINI_HOT_SPAWN=0/)
+    expect(focusChildPlan({ ...noFocus, hotAvailable: 412, env: { ...base.env, PANINI_FOCUS_SPAWN: "0" } }).spawn).toBe(false)
+    expect(focusChildPlan({ ...noFocus, hotAvailable: 412, isFocus: true }).spawn).toBe(false)
+  })
+})
+
 describe("waitForChild", () => {
   const fakeChild = () => Object.assign(new EventEmitter(), { exitCode: null as number | null, signalCode: null, killed: false, kill() { this.killed = true } })
 

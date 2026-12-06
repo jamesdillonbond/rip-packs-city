@@ -13,12 +13,22 @@
 // It starts AFTER the scheduled run's grid phase (both runs never enumerate at once) and its budget
 // ends before the scheduled run's deadline, so the Task Scheduler's 2 h kill never cuts it.
 
+//
+// HOT MODE (2026-12-06). With no product to focus on, the same child walks the RECENTLY SOLD cards
+// instead: editions with a sale in the last 30 days that were last seen 36-120 hours ago, which the
+// route counts in `hot_available` and serves to `?focus=1&hot=1` (lib/chains/panini/hot-walk.ts). The
+// scheduled walk is a ~6.5-day pass over 62k editions, so a sale took a median 80-145 hours to reach
+// RPC; the cards that are trading are 11k of those editions. A product focus always wins — the child
+// is one process. PANINI_HOT_SPAWN=0 turns hot mode off on the box; PANINI_FOCUS_SPAWN=0 turns off both.
+
 /** Whether to start a focus child, and with what environment. Pure — the runner does the spawn. */
-export function focusChildPlan({ focusSetIds, isFocus, mainDeadlineMs, nowMs, env, home, marginMin = 8, minBudgetMin = 20 }) {
+export function focusChildPlan({ focusSetIds, hotAvailable = 0, isFocus, mainDeadlineMs, nowMs, env, home, marginMin = 8, minBudgetMin = 20 }) {
   const ids = Array.isArray(focusSetIds) ? focusSetIds.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
   if (isFocus) return { spawn: false, reason: "this IS the focus child" };
   if (env?.PANINI_FOCUS_SPAWN === "0") return { spawn: false, reason: "disabled via PANINI_FOCUS_SPAWN=0" };
-  if (!ids.length) return { spawn: false, reason: "no focus products" };
+  const hotN = Number.isInteger(hotAvailable) && hotAvailable > 0 ? hotAvailable : 0;
+  const hot = !ids.length && hotN > 0 && env?.PANINI_HOT_SPAWN !== "0";
+  if (!ids.length && !hot) return { spawn: false, reason: hotN > 0 ? "no focus products; hot mode disabled via PANINI_HOT_SPAWN=0" : "no focus products and no recently sold cards waiting" };
   if (!env?.PANINI_CDP_URL) return { spawn: false, reason: "needs a CDP Chrome (a second persistent profile would need its own login)" };
   const budgetMin = Math.floor((mainDeadlineMs - nowMs) / 60000) - marginMin;
   if (!(budgetMin >= minBudgetMin)) return { spawn: false, reason: `only ${budgetMin} min left before the scheduled run's deadline` };
@@ -29,11 +39,15 @@ export function focusChildPlan({ focusSetIds, isFocus, mainDeadlineMs, nowMs, en
   };
   return {
     spawn: true,
-    reason: `focus on [${ids.join(",")}] for ${budgetMin} min`,
+    hot,
+    reason: hot ? `hot: ${hotN} recently sold cards waiting, for ${budgetMin} min` : `focus on [${ids.join(",")}] for ${budgetMin} min`,
     budgetMin,
     env: {
       ...env,
       PANINI_FOCUS: "1",
+      // "1" only for a hot child; written either way so a value inherited from the box's own
+      // environment can never turn a product focus into a hot walk.
+      PANINI_HOT: hot ? "1" : "0",
       PANINI_FOCUS_SPAWN: "0",
       PANINI_RUN_BUDGET_MIN: String(budgetMin),
       PANINI_WALK_BUDGET_MIN: String(budgetMin),

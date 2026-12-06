@@ -46,6 +46,7 @@ import { editionUpsertBatches } from "@/lib/chains/panini/edition-upsert-batches
 import { parseProductNameObservations, decideProductNames } from "@/lib/chains/panini/product-names";
 import { bearerMatches } from "@/lib/auth/bearer-secret";
 import { normalizePaniniPackDrops } from "@/lib/panini/pack-drops";
+import { selectHotPskus, PANINI_HOT_SOLD_DAYS } from "@/lib/chains/panini/hot-walk";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -879,7 +880,7 @@ export async function GET(req: NextRequest) {
   // discovery, and which pack pages it opens. Both reads fail SOFT to the historical WC scope —
   // the runner keeps its old behaviour — and say so in *_error, so a registry outage can narrow a
   // walk but never widen one.
-  const [prod, pagesRes, modeledRes] = await Promise.all([
+  const [prod, pagesRes, modeledRes, hotRes] = await Promise.all([
     readProducts(),
     (async () => {
       try {
@@ -900,6 +901,18 @@ export async function GET(req: NextRequest) {
         const ids = [...new Set(((data ?? []) as { product_set_id: unknown }[]).map((r) => Number(r.product_set_id)).filter((n) => Number.isFinite(n)))];
         return { ids, error: null as string | null };
       } catch (e) { return { ids: [PANINI_LEGACY_SET_ID], error: e instanceof Error ? e.message : String(e) }; }
+    })(),
+    // RECENTLY SOLD (2026-12-06): editions with a sale in the last 30 days, for the second walker
+    // (lib/chains/panini/hot-walk.ts). Fails SOFT to "none" and says so: without the list no hot child
+    // starts and the scheduled walk is exactly what it was. PANINI_HOT_WALK=0 turns the read off.
+    (async () => {
+      if (process.env.PANINI_HOT_WALK === "0") return { ids: [] as string[], error: "disabled via PANINI_HOT_WALK=0" as string | null };
+      try {
+        const { data, error } = await (supabaseAdmin as any).rpc("panini_recently_sold_pskus", { p_days: PANINI_HOT_SOLD_DAYS });
+        if (error) return { ids: [] as string[], error: (error.message ?? String(error)) as string | null };
+        if (!Array.isArray(data)) return { ids: [] as string[], error: "panini_recently_sold_pskus returned no array" as string | null };
+        return { ids: (data as unknown[]).filter((x): x is string => typeof x === "string"), error: null as string | null };
+      } catch (e) { return { ids: [] as string[], error: (e instanceof Error ? e.message : String(e)) as string | null }; }
     })(),
   ]);
   const admittedIds = prod.error ? [PANINI_LEGACY_SET_ID] : prod.rows.filter((r) => r.walk_cards).map((r) => Number(r.set_id)).sort((a, b) => a - b);
@@ -942,7 +955,16 @@ export async function GET(req: NextRequest) {
     .map((r) => Number(r.set_id)).sort((a, b) => a - b);
   // `?focus=1` is the focus child's read: its whole scope is the focus products (empty = it exits).
   const focusMode = sp.get("focus") === "1";
-  const walkSetIds = focusMode ? focusIds : bootstrapIds.length ? bootstrapIds : admittedIds;
+  // RECENTLY SOLD second walker (2026-12-06). Only on a complete catalogue read with the registry up and no
+  // bootstrap in hand: a truncated list cannot date an edition, and a bootstrap run owns the box.
+  const hotPskus = paged.truncated || prod.error || bootstrapIds.length
+    ? []
+    : selectHotPskus({ rows: paged.rows, sold: new Set(hotRes.ids), admitted: admittedSet, nowMs });
+  // `?focus=1&hot=1` is the hot child's read. A product focus wins: the child the runner starts is one
+  // process, and catching a new drop up comes first. In hot mode the scope is every admitted product,
+  // the list is `priority_pskus` alone, and there is no grid, no known list and no pack page.
+  const hotMode = focusMode && sp.get("hot") === "1" && focusIds.length === 0;
+  const walkSetIds = hotMode ? admittedIds : focusMode ? focusIds : bootstrapIds.length ? bootstrapIds : admittedIds;
   const walkSet = new Set(walkSetIds);
   // A catalogue row of a product that has since been switched off leaves the walk list; the row
   // itself stays (its history is real).
@@ -1041,7 +1063,7 @@ export async function GET(req: NextRequest) {
 
   const focusSports = [...new Set(prod.rows.filter((r) => focusIds.includes(Number(r.set_id)) && r.last_grid_sport).map((r) => String(r.last_grid_sport)))];
   const rows = trim ? inScope.slice(0, trim) : inScope;
-  const pskus = trim ? [...heldNew, ...rows.map((r) => r.external_id)].slice(0, trim) : [...heldNew, ...rows.map((r) => r.external_id)];
+  const pskus = hotMode ? [] : trim ? [...heldNew, ...rows.map((r) => r.external_id)].slice(0, trim) : [...heldNew, ...rows.map((r) => r.external_id)];
   return NextResponse.json({
     walk_set_ids: walkSetIds,
     // Non-empty = this run is narrowed to newly admitted products with no catalogue yet (above).
@@ -1056,12 +1078,19 @@ export async function GET(req: NextRequest) {
     // Products that get a parallel focus scan this run (above); every response carries it, and the
     // scheduled runner decides from it whether to start the child.
     focus_set_ids: focusIds,
-    discovery_sports: focusMode ? focusSports : discoverySports(),
+    // RECENTLY SOLD second walker (2026-12-06, lib/chains/panini/hot-walk.ts). `hot_available` rides on
+    // every response: with no product to focus on, a scheduled runner starts its child in hot mode when
+    // this is above zero. `hot` is true only on the hot child's own read (`?focus=1&hot=1`), which is how
+    // that child tells this answer from an older deploy's, where it must walk nothing.
+    hot: hotMode,
+    hot_available: hotPskus.length,
+    hot_error: hotRes.error,
+    discovery_sports: hotMode ? [] : focusMode ? focusSports : discoverySports(),
     // Sports whose grid gets the FULL enumeration budget (discovery of walked products' new
     // editions); every other sport gets a short discovery pass that only has to see its setIds.
     // Soccer always (the WC walk predates the registry); plus the sport each walked product was
     // last sighted in.
-    full_enum_sports: focusMode ? focusSports : [...new Set(["Soccer", ...(prod.error ? [] : prod.rows.filter((r) => r.walk_cards && r.last_grid_sport).map((r) => String(r.last_grid_sport)))])],
+    full_enum_sports: hotMode ? [] : focusMode ? focusSports : [...new Set(["Soccer", ...(prod.error ? [] : prod.rows.filter((r) => r.walk_cards && r.last_grid_sport).map((r) => String(r.last_grid_sport)))])],
     // null (not []) when the read failed: the runner then keeps its built-in pack list. A focus
     // child opens no pack pages — those are the scheduled run's.
     pack_urls: focusMode ? [] : pagesRes.urls,
@@ -1085,13 +1114,13 @@ export async function GET(req: NextRequest) {
     // run vs ~660 walked), and it derives "new" as grid minus `pskus`, so it cannot tell the held
     // ones apart from the list alone. A runner that reads this walks them before discoveries; an
     // older runner ignores it and keeps the prepend. Trimmed with the list so ?limit stays a bound.
-    priority_pskus: trim ? priority.slice(0, trim) : priority,
+    priority_pskus: hotMode ? (trim ? hotPskus.slice(0, trim) : hotPskus) : trim ? priority.slice(0, trim) : priority,
     held_error: heldRes.error ?? null,
     // ⚠ Load-bearing for correctness, not diagnostics: the runner may only treat "absent from
     // pskus" as "brand new" when this is false AND nothing was trimmed. See the note above.
     // (A truncated HELD read only loses queue entries; it cannot make a catalogued edition look
     // absent, so it does not touch `complete`.)
-    complete: !paged.truncated && !trim,
+    complete: !hotMode && !paged.truncated && !trim,
     truncated: paged.truncated,
     // The age of the two ends, so a reader of this response can tell a healthy rotation from a
     // stalled one without a second query.

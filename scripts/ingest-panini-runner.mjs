@@ -83,6 +83,11 @@ if (FOCUS) {
   for (const k of ["log", "error"]) { const f = console[k].bind(console); console[k] = (...a) => f("[focus]", ...a); }
 }
 let FOCUS_SET_IDS = [];
+// HOT MODE (2026-12-06) — a focus child that walks the recently sold cards the route serves to
+// `?focus=1&hot=1`, and nothing else: no grid, no known list, no pack page. See panini-focus-child.mjs.
+const HOT = FOCUS && process.env.PANINI_HOT === "1";
+let HOT_AVAILABLE = 0; // scheduled run: how many recently sold cards the route has waiting
+let HOT_ANSWER = false; // hot child: the route answered in hot mode (an older deploy does not)
 const INGEST_TOKEN = process.env.INGEST_SECRET_TOKEN;
 const BASE = "https://nft.paniniamerica.net";
 
@@ -197,7 +202,7 @@ async function fetchWalkOrder() {
     // recently-walked edition look like a brand-new discovery to the classifier below, and
     // brand-new discoveries are walked FIRST. `complete` is the route's own statement that
     // nothing was paged off or trimmed; without it the classifier must not run.
-    const getUrl = FOCUS ? `${INGEST_URL}${INGEST_URL.includes("?") ? "&" : "?"}focus=1` : INGEST_URL;
+    const getUrl = FOCUS ? `${INGEST_URL}${INGEST_URL.includes("?") ? "&" : "?"}focus=1${HOT ? "&hot=1" : ""}` : INGEST_URL;
     const r = await fetch(getUrl, { headers: { Authorization: `Bearer ${INGEST_TOKEN}` } });
     if (!r.ok) { console.log(`[panini-runner] walk-order GET -> ${r.status}; falling back to shuffle`); return { list: [], complete: false, priority: [] }; }
     const j = await r.json();
@@ -210,6 +215,11 @@ async function fetchWalkOrder() {
     if (j?.run_mode === "walk") RUN_MODE = "walk";
     if (j?.run_mode === "focus") RUN_MODE = "focus";
     FOCUS_SET_IDS = Array.isArray(j?.focus_set_ids) ? j.focus_set_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
+    HOT_AVAILABLE = Number.isInteger(j?.hot_available) && j.hot_available > 0 ? j.hot_available : 0;
+    HOT_ANSWER = j?.hot === true;
+    // A hot child enumerates NOTHING. The route sends discovery_sports [] in hot mode, and the line above
+    // keeps the built-in default on an empty list, so the scope is cleared here by name.
+    if (HOT) { DISCOVERY_SPORTS = []; FULL_ENUM_SPORTS = new Set(); }
     if (Array.isArray(j?.pack_urls)) SERVED_PACK_URLS = j.pack_urls.filter((x) => typeof x === "string" && x.startsWith(BASE + "/"));
     const list = Array.isArray(j?.pskus) ? j.pskus.filter((x) => typeof x === "string" && isWalked(x)) : [];
     const complete = j?.complete === true;
@@ -831,7 +841,17 @@ async function main() {
   watchdog.mark("walk-order");
   // A focus child with nothing to focus on (or an older route that does not know ?focus=1, which
   // answers with its normal full scope) must not walk anything: it would duplicate the scheduled run.
-  if (FOCUS && (RUN_MODE !== "focus" || !FOCUS_SET_IDS.length)) {
+  // A hot child walks only what a hot-mode answer served. Anything else — an older route that does not
+  // know `hot=1`, a product focus that appeared since the scheduled run read its list, an empty list —
+  // and it walks nothing.
+  if (HOT && (!HOT_ANSWER || RUN_MODE !== "focus" || !priorityPskus.length)) {
+    console.log(`[panini-runner] hot child: nothing to walk (hot_answer=${HOT_ANSWER}, run_mode=${RUN_MODE}, served=${priorityPskus.length}) - exiting`);
+    clearInterval(watchTimer);
+    await closeRunnerPage();
+    if (CDP) { await browser.close().catch(() => {}); } else { await ctx.close().catch(() => {}); }
+    return;
+  }
+  if (FOCUS && !HOT && (RUN_MODE !== "focus" || !FOCUS_SET_IDS.length)) {
     console.log(`[panini-runner] focus child: nothing to focus on (run_mode=${RUN_MODE}, focus_set_ids=[${FOCUS_SET_IDS.join(",")}]) - exiting`);
     clearInterval(watchTimer);
     await closeRunnerPage();
@@ -1026,7 +1046,12 @@ async function main() {
   // discovery, our own catalogue supplies refresh, oldest first.
   const discovered = enumPskus.size > 0 ? [...enumPskus] : fileList;
   let pskus, orderMode;
-  if (known.length > 0) {
+  if (HOT) {
+    // The served list IS the walk: recently sold, last seen 36-120 h ago, stalest first. Never the
+    // grid, the known list or the local file — any of those would repeat the scheduled run's work.
+    pskus = [...priorityPskus];
+    orderMode = `hot: recently sold, stalest first (${pskus.length} served)`;
+  } else if (known.length > 0) {
     // ⚠ "Absent from `known`" means BRAND NEW only when `known` is the COMPLETE catalogue.
     // On a partial list (a paging failure server-side) every recently-walked edition is also
     // absent, and promoting those to the front is precisely the re-walking this change exists
@@ -1068,7 +1093,7 @@ async function main() {
   let focusChild = null;
   {
     const plan = focusChildPlan({
-      focusSetIds: FOCUS_SET_IDS, isFocus: FOCUS,
+      focusSetIds: FOCUS_SET_IDS, hotAvailable: HOT_AVAILABLE, isFocus: FOCUS,
       mainDeadlineMs: RUN_STARTED_AT + Number(process.env.PANINI_RUN_BUDGET_MIN || 110) * 60000,
       nowMs: Date.now(), env: process.env, home: os.homedir(),
     });
@@ -1083,7 +1108,7 @@ async function main() {
 
   // --- 1b. PACK DROPS --- Panini's NFT store: what is on sale now and every pack's release date.
   //     Two page loads; the SPA's own signed queries fire on load and onResponse keeps their data.
-  for (const url of RUN_MODE === "focus" ? [] : [`${BASE}/nft-store/nft-pack.html?sport=All`, `${BASE}/nft-store/pack-timeline.html`]) {
+  for (const url of RUN_MODE === "focus" || HOT ? [] : [`${BASE}/nft-store/nft-pack.html?sport=All`, `${BASE}/nft-store/pack-timeline.html`]) {
     watchdog.mark("pack-drops", url.slice(-60));
     await ensurePage("pack drops");
     await page.goto(url, { waitUntil: "networkidle", timeout: 45000 }).catch(() => {});
@@ -1107,7 +1132,7 @@ async function main() {
   // subpack pages forever. See scripts/panini-pack-pages.mjs.
   const PACK_PAGES_MAX = Number(process.env.PANINI_PACK_PAGES_MAX || 60);
   const packVisits = [];
-  for (const url of RUN_MODE === "walk" || RUN_MODE === "focus" ? [] : selectPackPages(SERVED_PACK_URLS ?? PACK_URLS, [...harvestedPackUrls], PACK_PAGES_MAX)) {
+  for (const url of RUN_MODE === "walk" || RUN_MODE === "focus" || HOT ? [] : selectPackPages(SERVED_PACK_URLS ?? PACK_URLS, [...harvestedPackUrls], PACK_PAGES_MAX)) {
     currentPackId = (url.match(/subpack-\d+-(\d+)\.html$/) || [])[1] || null;
     currentPackUrl = url;
     watchdog.mark("packs", url.slice(-80));

@@ -37,6 +37,10 @@ const st = vi.hoisted(() => ({
   // panini_pack_ev_board (ev_modeled) — products with a live pack-EV model (2026-10-18). Empty by
   // default so the modeled slice stays out of tests about something else.
   modeled: { data: [] as unknown[] | null, error: null as null | { message: string } },
+  // panini_recently_sold_pskus — editions with a sale in 30 days (2026-12-06). null = the mock's
+  // default rpc answer (no array), which the route must read as "no hot list", never as a failure.
+  hotSold: null as null | unknown,
+  hotError: null as null | { message: string },
 }))
 
 vi.mock("next/server", async (importOriginal) => {
@@ -46,7 +50,8 @@ vi.mock("next/server", async (importOriginal) => {
 
 vi.mock("@/lib/supabase", () => ({
   supabaseAdmin: {
-    rpc: async () => ({ data: null, error: null }),
+    rpc: async (fn: string) =>
+      fn === "panini_recently_sold_pskus" ? { data: st.hotError ? null : st.hotSold, error: st.hotError } : { data: null, error: null },
     from: (table: string) => {
       if (table === "panini_user_holdings") {
         const h: any = {
@@ -101,6 +106,9 @@ beforeEach(async () => {
   st.seenAt = null
   st.pageOrder = []
   st.modeled = { data: [], error: null }
+  st.hotSold = null
+  st.hotError = null
+  delete process.env.PANINI_HOT_WALK
   process.env.INGEST_SECRET_TOKEN = "tok"
   ;({ GET } = await import("@/app/api/cron/panini-ingest/route"))
 })
@@ -539,6 +547,75 @@ describe("GET /api/cron/panini-ingest — modeled products are walked ahead of t
     expect(j.aged_priority).toBe(2)
     expect(j.modeled_priority).toBe(2)
     expect(j.priority_pskus).toEqual(["packcard-2332_1_0_1", "packcard-2332_1_1_1"])
+  })
+
+  // RECENTLY SOLD second walker (2026-12-06, lib/chains/panini/hot-walk.ts).
+  describe("hot mode — the recently sold second walker", () => {
+    const H = 3_600_000
+    // 10 editions, one every 20 hours: row 0 is 185 h old, row 9 is 5 h old (stalest first). No row sits
+    // on a window edge, so the clock moving between fixture and read cannot change the answer.
+    const tenRows = () => { st.total = 10; const now = Date.now(); st.seenAt = (i) => now - (185 - i * 20) * H }
+    const id = (i: number) => `packcard-2332_1_${i}_1`
+
+    it("every answer counts the sold cards last seen 36-120 h ago; the scheduled walk itself is unchanged", async () => {
+      tenRows()
+      st.hotSold = [id(0), id(1), id(4), id(5), id(7), id(8), id(9), "packcard-9999_1_5_1"]
+      const j = await (await GET(req())).json()
+      // rows 0-3 are over 120 h (the scheduled walk's next targets), rows 8-9 under 36 h (fresh).
+      expect(j.hot_available).toBe(3) // rows 4, 5, 7
+      expect(j.hot).toBe(false)
+      expect(j.hot_error).toBeNull()
+      expect(j.pskus).toHaveLength(10)
+      expect(j.complete).toBe(true)
+      expect(j.run_mode).not.toBe("focus")
+    })
+
+    it("?focus=1&hot=1 serves ONLY those cards: no known list, no grid, no pack page, never complete", async () => {
+      tenRows()
+      st.hotSold = [id(7), id(5), id(4), id(0), id(9)]
+      const j = await (await GET(req("?focus=1&hot=1"))).json()
+      expect(j.hot).toBe(true)
+      expect(j.run_mode).toBe("focus")
+      expect(j.priority_pskus).toEqual([id(4), id(5), id(7)]) // stalest first
+      expect(j.pskus).toEqual([])
+      expect(j.complete).toBe(false)
+      expect(j.discovery_sports).toEqual([])
+      expect(j.full_enum_sports).toEqual([])
+      expect(j.pack_urls).toEqual([])
+      expect(j.walk_set_ids).toEqual([2332])
+    })
+
+    it("a failed or switched-off read is no hot list and says why — it never fails the walk order", async () => {
+      tenRows()
+      st.hotError = { message: "57014" }
+      const failed = await GET(req())
+      expect(failed.status).toBe(200)
+      const f = await failed.json()
+      expect(f.hot_available).toBe(0)
+      expect(f.hot_error).toBe("57014")
+      expect(f.pskus).toHaveLength(10)
+      st.hotError = null
+      st.hotSold = [id(4), id(5)]
+      process.env.PANINI_HOT_WALK = "0"
+      const off = await (await GET(req("?focus=1&hot=1"))).json()
+      expect(off.hot_available).toBe(0)
+      expect(off.priority_pskus).toEqual([])
+      expect(off.hot_error).toMatch(/PANINI_HOT_WALK=0/)
+    })
+
+    it("a product focus wins: ?focus=1&hot=1 is then an ordinary focus answer", async () => {
+      tenRows()
+      st.hotSold = [id(4), id(5)]
+      st.products = { data: [
+        { set_id: 2332, name: "WC", walk_cards: true },
+        { set_id: 2478, name: "NWSL", walk_cards: true, last_grid_items: 900, last_grid_sport: "Womens Soccer", walk_cards_since: new Date(Date.now() - 86_400_000).toISOString() },
+      ], error: null }
+      const j = await (await GET(req("?focus=1&hot=1"))).json()
+      expect(j.focus_set_ids).toEqual([2478])
+      expect(j.hot).toBe(false)
+      expect(j.walk_set_ids).toEqual([2478])
+      expect(j.priority_pskus).not.toContain(id(4))
+    })
   })
 })
 
