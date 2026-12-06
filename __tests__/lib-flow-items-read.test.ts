@@ -229,7 +229,10 @@ describe("a Baller's page is keyed by template (2026-12-06)", () => {
   it("carries the located NFT, its holder and the last sale", async () => {
     state.queue.push({ data: { ...profile, nft: { nft_id: "5402", holder_address: "0xab", holder_checked_at: "2026-12-06T00:00:00Z", username: "windmill_jam19" }, sales: { n: 2, last_price_usd: "150.00", last_sold_at: "2026-04-22T21:02:08Z" } }, error: null })
     const r = await readBallerProfile(1741)
-    expect(r.ok && r.value?.nft).toEqual({ nft_id: 5402, holder_address: "0xab", holder_checked_at: "2026-12-06T00:00:00Z", username: "windmill_jam19" })
+    expect(r.ok && r.value?.nft).toEqual({ nft_id: 5402, holder_address: "0xab", holder_checked_at: "2026-12-06T00:00:00Z", username: "windmill_jam19", label: null })
+    state.queue.push({ data: { ...profile, nft: { nft_id: 1, holder_address: "0x9eef2e4511390ce4", holder_checked_at: null, username: null, label: "BALLERZ project wallet" } }, error: null })
+    const sys = await readBallerProfile(1741)
+    expect(sys.ok && sys.value?.nft?.label).toBe("BALLERZ project wallet")
     expect(r.ok && r.value?.sales).toEqual({ n: 2, last_price_usd: 150, last_sold_at: "2026-04-22T21:02:08Z" })
   })
 
@@ -256,7 +259,7 @@ describe("a Baller's page is keyed by template (2026-12-06)", () => {
 describe("BALLERZ holder board and summary (2026-12-06)", () => {
   it("the board maps rows; a failed or misshapen read is ok:false, never 'no holders'", async () => {
     state.queue.push({ data: { total: 9902, located: 49, holders: 10, oldest_check: "a", newest_check: "b", top: [{ holder_address: "0xab", username: null, ballerz: "11", best_overall: "91.5", teams: 9 }] }, error: null })
-    expect(await readBallerzHolderBoard(25)).toEqual({ ok: true, value: { total: 9902, located: 49, holders: 10, oldest_check: "a", newest_check: "b", top: [{ holder_address: "0xab", username: null, ballerz: 11, best_overall: 91.5, teams: 9 }] } })
+    expect(await readBallerzHolderBoard(25)).toEqual({ ok: true, value: { total: 9902, located: 49, holders: 10, system_held: 0, oldest_check: "a", newest_check: "b", top: [{ holder_address: "0xab", username: null, ballerz: 11, best_overall: 91.5, teams: 9 }] } })
     expect(called("rpc")[0]).toEqual(["get_ballerz_holder_board", { p_limit: 25 }])
     state.queue.push({ data: null, error: { message: "down" } })
     expect(await readBallerzHolderBoard()).toEqual({ ok: false, error: "down" })

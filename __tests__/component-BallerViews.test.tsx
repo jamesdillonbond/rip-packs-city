@@ -67,7 +67,7 @@ describe("BallerDetail", () => {
   })
 
   it("a located Baller names its holder by username and links their binder; the last sale is stated as past", async () => {
-    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 5402, holder_address: "0xab08c6d1bd71756a", holder_checked_at: new Date().toISOString(), username: "windmill_jam19" }, sales: { n: 1, last_price_usd: 150, last_sold_at: "2026-04-22T21:02:08Z" } } })
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 5402, holder_address: "0xab08c6d1bd71756a", holder_checked_at: new Date().toISOString(), username: "windmill_jam19", label: null }, sales: { n: 1, last_price_usd: 150, last_sold_at: "2026-04-22T21:02:08Z" } } })
     const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
     expect(out).toContain("@windmill_jam19")
     expect(out).toContain('href="/ballerz/collection?wallet=0xab08c6d1bd71756a"')
@@ -77,11 +77,21 @@ describe("BallerDetail", () => {
   })
 
   it("a holder without a username shows a short address, and a Baller that left its wallet says it was not found since", async () => {
-    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 5402, holder_address: "0xab08c6d1bd71756a", holder_checked_at: null, username: null } } })
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 5402, holder_address: "0xab08c6d1bd71756a", holder_checked_at: null, username: null, label: null } } })
     expect(await html(BallerDetail({ templateId: 1741, nftId: null }))).toContain("0xab08…756a")
     reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 5402, holder_address: null, holder_checked_at: null, username: null } } })
     const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
     expect(out).toContain('data-state="moved"')
+    expect(out).not.toContain("Held by")
+  })
+
+  // 2026-12-06: 23 Gaia set 3 Ballerz sit in the project's own wallet (a Gaia set creator).
+  it("a Baller in a system wallet names whose wallet it is and never says 'Held by'", async () => {
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 30937, holder_address: "0x9eef2e4511390ce4", holder_checked_at: null, username: null, label: "BALLERZ project wallet" } } })
+    const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(out).toContain('data-state="system-wallet"')
+    expect(out).toContain("In the BALLERZ project wallet (")
+    expect(out).toContain("not a collector")
     expect(out).not.toContain("Held by")
   })
 
@@ -112,12 +122,13 @@ describe("BallerDetail", () => {
 describe("BallerzOverviewPanels", () => {
   const facets = { ok: true as const, value: { total: 9902, teams: [{ team: "Oregon Wagons", n: 9 }], bodies: [], roles: [] } }
   const summary = { ok: true as const, value: { sales: { n: 48, transfers: 1, first_at: "2026-01-24T23:19:05Z", last_at: "2026-04-22T21:02:08Z", median_usd: 41, max_usd: 1000, volume_usd: 5851.71 }, top_rated: [baller] } }
-  const board = { ok: true as const, value: { total: 9902, located: 6100, holders: 640, oldest_check: null, newest_check: null, top: [{ holder_address: "0xab08c6d1bd71756a", username: "windmill_jam19", ballerz: 137, best_overall: 95.5, teams: 40 }, { holder_address: "0xf9a553d3cf85a4f4", username: null, ballerz: 66, best_overall: 91.5, teams: 30 }] } }
+  const board = { ok: true as const, value: { total: 9902, located: 6100, holders: 640, system_held: 23, oldest_check: null, newest_check: null, top: [{ holder_address: "0xab08c6d1bd71756a", username: "windmill_jam19", ballerz: 137, best_overall: 95.5, teams: 40 }, { holder_address: "0xf9a553d3cf85a4f4", username: null, ballerz: 66, best_overall: 91.5, teams: 30 }] } }
 
   it("the holder board is worded as what RPC found, by username where known", async () => {
     const out = await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} />)
     expect(out).toContain("RPC has found 6,100 of 9,902 Ballerz in 640 wallets")
     expect(out).toContain("this is not every holder")
+    expect(out).toContain("23 more are in the BALLERZ project&#x27;s own wallet")
     expect(out).toContain("@windmill_jam19")
     expect(out).toContain("0xf9a5…a4f4")
     expect(out).toContain("Oregon Wagons · 9")

@@ -313,6 +313,8 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
                 ? { status: "not_located", message: "RPC has not found this Baller in a wallet it knows. Say so; do not guess a holder." }
                 : v.nft.holder_address === null
                   ? { status: "moved", message: "It left the wallet RPC last found it in and has not been found since." }
+                  : v.nft.label
+                    ? { status: "system_wallet", wallet_is: v.nft.label, wallet: v.nft.holder_address, checked_at: v.nft.holder_checked_at, message: "Not a collector's wallet — say whose it is; do not call it the holder or a collector." }
                   : { status: "located", username: v.nft.username, wallet: v.nft.holder_address, checked_at: v.nft.holder_checked_at, binder: `${pages.binder}?wallet=${v.nft.holder_address}` },
               recorded_sales: v.nft === null
                 ? { status: "unknown", message: "Sales are recorded by NFT and RPC does not know this Baller's NFT yet." }
@@ -332,6 +334,7 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
             ballerz_minted: hb.value.total,
             ballerz_located: hb.value.located,
             wallets_holding: hb.value.holders,
+            ...(hb.value.system_held > 0 ? { held_by_the_project_wallet: hb.value.system_held } : {}),
             top_holders: hb.value.top.map((t) => ({ collector: t.username ? `@${t.username}` : t.holder_address, ballerz: t.ballerz, teams: t.teams, best_overall: t.best_overall, binder: `${pages.binder}?wallet=${t.holder_address}` })),
             rule: "RPC checks every Flow wallet it has seen once a day. Ballerz in wallets it has never seen are NOT counted, so say 'RPC has found N of M' and 'among wallets RPC knows' — never 'the top holder' or 'all holders' without that qualifier.",
           }

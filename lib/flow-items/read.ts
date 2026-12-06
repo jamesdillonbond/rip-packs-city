@@ -634,7 +634,8 @@ export interface BallerProfile {
   counts: { team: number; role: number; body: number; hair: number; jersey: number; accessories: number }
   team_rank: number
   /** The NFT and its holder, when the holder census or a sale has located it; null = not located. */
-  nft: { nft_id: number; holder_address: string | null; holder_checked_at: string | null; username: string | null } | null
+  /** `label` names a system account (flowty_excluded_addresses) — e.g. the BALLERZ project's own wallet — when the holder is one. */
+  nft: { nft_id: number; holder_address: string | null; holder_checked_at: string | null; username: string | null; label: string | null } | null
   sales: { n: number; last_price_usd: number | null; last_sold_at: string | null }
 }
 
@@ -659,7 +660,7 @@ export async function readBallerProfile(templateId: number): Promise<Read<Baller
         counts: d.counts as BallerProfile["counts"],
         team_rank: Number(d.team_rank),
         nft: nft && nft.nft_id != null
-          ? { nft_id: Number(nft.nft_id), holder_address: (nft.holder_address as string | null) ?? null, holder_checked_at: (nft.holder_checked_at as string | null) ?? null, username: (nft.username as string | null) ?? null }
+          ? { nft_id: Number(nft.nft_id), holder_address: (nft.holder_address as string | null) ?? null, holder_checked_at: (nft.holder_checked_at as string | null) ?? null, username: (nft.username as string | null) ?? null, label: (nft.label as string | null) ?? null }
           : null,
         sales: { n: Number(sales.n ?? 0), last_price_usd: num(sales.last_price_usd), last_sold_at: (sales.last_sold_at as string | null) ?? null },
       },
@@ -691,6 +692,8 @@ export interface HolderBoard {
   /** Ballerz RPC has found in a wallet it knows. Not every Baller: wallets RPC has never seen are not scanned. */
   located: number
   holders: number
+  /** Ballerz found in a system account (the BALLERZ project's own wallet): not in `located` or `holders`. 0 on a pre-12-06 function. */
+  system_held: number
   oldest_check: string | null
   newest_check: string | null
   top: Array<{ holder_address: string; username: string | null; ballerz: number; best_overall: number | null; teams: number }>
@@ -709,6 +712,7 @@ export async function readBallerzHolderBoard(limit = 25): Promise<Read<HolderBoa
       ok: true,
       value: {
         total, located, holders,
+        system_held: num(d.system_held) ?? 0,
         oldest_check: (d.oldest_check as string | null) ?? null,
         newest_check: (d.newest_check as string | null) ?? null,
         top: (d.top as Array<Record<string, unknown>>).map((t) => ({

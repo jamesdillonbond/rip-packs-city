@@ -37,6 +37,10 @@ The 11-28 plan waited on Dune for a Gaia Deposit history to learn (a) who holds 
 - **First run, 12-06 10:51 AM PT (workflow `task=census`, 88 s, ok):** 73,959 wallets scanned, 0 batches failed; 2,019 hold Gaia NFTs (19,866 NFTs, 14,018 of them other Gaia sets); **5,848 of 9,902 Ballerz located (59 %) in 1,434 wallets**, 5,848 written, 0 unread. Read back: 5,848 distinct templates, every one a minted template of the matching set, no row without a holder, all 49 sale NFTs present. The largest holder found is `0x85ba66d7c1735c27` (281 Ballerz, 818 Gaia NFTs, no RPC username) — not confirmed as a person or a custody account; add it to `flowty_excluded_addresses` if it turns out to be one.
 - **Wider list, 12-06 11:01 AM PT:** the wallet list grew to 296,591 (pack openers, Atlas market parties, recovered sale counterparties, Pinnacle and MFL wallets, Flowty loan parties; `source = 'widen_20261206'`). Second run: ok, 160 s, **7,591 of 9,902 located (77 %) in 2,165 wallets**. By set: main set 7,591 of 9,777; Gaia sets 1 and 3: 0 of 125 — none of those is in any wallet RPC knows. ⚠ 160 s of the route's 300 s budget: near ~500k wallets, raise `maxDuration` or the scan concurrency.
 - `0x85ba66d7c1735c27` read on chain 12-06: no contracts, 31 public collections (Doodles, Flunks, Top Shot, All Day…) — a collector, kept on the board.
+- **Third run, 12-06 11:52 AM PT (300,172 wallets, 183 s):** **7,641 located** — 7,618 with collectors in 2,178 wallets, 23 in the project's own wallet. Unlocated 2,261: 2,159 of the main set, all 100 of Gaia set 1, 2 of set 3. Every wallet-bearing table RPC has is now on the list, plus the 2023 Flowty sellers that hold Gaia NFTs; the next source is a Dune Gaia Deposit history (credits spent until 12-14).
+- **The project's own wallet:** `0x9eef2e4511390ce4` is a Gaia set creator / allowed minter (read from `Gaia.getSetInfo`). It holds 23 of the 25 set 3 Ballerz and 4,779 Bryson DeChambeau NFTs. It is in `flowty_excluded_addresses` as "BALLERZ project wallet": off the holder board, named on a Baller's page, counted as `system_held`. The other three Gaia project accounts (`0x2f0533311ae9ab7a`, `0x5f14b7e68e0bc3c3`, `0x8b148183c28ff88f`) hold no Gaia NFTs.
+- **Other Gaia sets seen in known wallets (12-06):** Sneakerz 16,505 · Shareef O'Neal 820 + Birthday 779 · Bryson DeChambeau 142 (+4,779 in the project wallet) · Championship Rings 73. RPC does not list them.
+- **Deposit watch proven on a real deposit (12-06):** run against blocks 149,282,000–149,282,499 with writes captured: Gaia NFT 5402 → wallet `0xf9a5…a4f4` → Baller #3383.
 - Probe before the lane existed: 2,000 known wallets → 56 holding 494 Gaia NFTs; the 10 wallets from recorded sales hold 2,123.
 - System accounts are kept off the holder board through `flowty_excluded_addresses`.
 
@@ -46,9 +50,9 @@ The 11-28 plan waited on Dune for a Gaia Deposit history to learn (a) who holds 
 
 ## Next
 
-1. ~~Holder census.~~ Done 12-06 without Dune. 2,311 Ballerz are still unlocated (incl. all 125 of sets 1 and 3); a Dune Gaia Deposit history (credits renew 12-14) is the remaining route. The 12-16 scheduled task still carries its 11-29 wording (step 1 asks for NFT ids for ~9,850 Ballerz); narrowing its prompt was refused from the 12-06 session and waits on Trevor.
+1. ~~Holder census.~~ Done 12-06 without Dune. 2,261 Ballerz are still unlocated (2,159 main set, all 100 of Gaia set 1, 2 of set 3); a Dune Gaia Deposit history (credits renew 12-14) is the remaining route. The 12-16 scheduled task still carries its 11-29 wording (step 1 asks for NFT ids for ~9,850 Ballerz); narrowing its prompt was refused from the 12-06 session and waits on Trevor.
 2. ~~A Baller page keyed by (set, template).~~ Done 12-06.
-3. ~~Baller pages in the sitemap.~~ Done 12-06 (segment 9). Read Search Console for them in ~2 weeks.
+3. ~~Baller pages in the sitemap.~~ Done 12-06 (segment 9). Read Search Console for them around 12-20 (a scheduled follow-up could not be created from the 12-06 session; its prompt is in the Project handoff doc).
 4. ~~Team header and "closest to a full team".~~ Done 12-06 (catalog `?team=`, binder). A team page opened from a binder (`?team=…&wallet=0x…`) outlines the Ballerz that wallet holds.
 5. ~~Concierge: Baller by number, holders.~~ Done 12-06; tried in the live chat signed in, correct.
 6. If sales resume: price by trait comparables (team rarity, ratings) the way MFL Players are priced by rating. Watch non-Dapper venues first — a Gaia Withdraw count settles "dead market vs blind venue" (see the 11-28 scan).
