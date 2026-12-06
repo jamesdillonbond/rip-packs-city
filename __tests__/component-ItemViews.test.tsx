@@ -678,7 +678,7 @@ describe("2026-12-06 — an MFL Player's holder and rating scarcity", () => {
   })
 })
 
-describe("2026-12-06 — MFL: waiting to be pulled", () => {
+describe("2026-12-06 — MFL: not pulled yet (MFL's distribution account)", () => {
   const pool = { players: 91568, unread: 68, checkedAt: new Date().toISOString(), bands: [
     { label: "90+", players: 3 }, { label: "85–89", players: 212 }, { label: "80–84", players: 1500 }, { label: "75–79", players: 6000 },
     { label: "70–74", players: 14000 }, { label: "65–69", players: 25785 }, { label: "Under 65", players: 44000 },
@@ -687,7 +687,7 @@ describe("2026-12-06 — MFL: waiting to be pulled", () => {
   it("counts by rating with shares of the Players whose rating was read, the best waiting, and the 'not a Pack's contents' caveat", async () => {
     reads.pool.mockResolvedValue({ ok: true, value: pool })
     const out = await html(ItemOverview({ collection: mfl }))
-    expect(out).toContain("Waiting to be pulled")
+    expect(out).toContain("Not pulled yet")
     expect(out).toContain("91,568 Players sit in MFL&#x27;s own distribution account")
     expect(out).toContain(">212<")
     expect(out).toContain(">0.23%<") // 212 of 91,500 read
@@ -706,7 +706,7 @@ describe("2026-12-06 — MFL: waiting to be pulled", () => {
     expect(none).toContain('data-state="no-pool"')
     expect(none).not.toMatch(/nothing (is )?left|0 Players sit/i)
     reads.pool.mockResolvedValue({ ok: false, error: "timeout" })
-    expect(await html(ItemOverview({ collection: mfl }))).toContain("Couldn&#x27;t load what is waiting to be pulled")
+    expect(await html(ItemOverview({ collection: mfl }))).toContain("Couldn&#x27;t load the Players not pulled yet")
     reads.pool.mockClear()
     await html(ItemOverview({ collection: ballerz }))
     expect(reads.pool).not.toHaveBeenCalled()

@@ -328,7 +328,7 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
             ...(up.value.unread > 0 ? { players_whose_rating_rpc_has_not_read: up.value.unread } : {}),
             highest_rated_waiting: up.value.best.slice(0, 5).map((b) => ({ name: b.name ?? `Player #${b.nft_id}`, rating: b.overall, positions: b.positions, page: `${deps.siteBase}/mfl/item/player/${b.nft_id}` })),
             page: `${deps.siteBase}/mfl/overview#unpulled`,
-            rule: "This is what MFL's distribution account holds — the account every Pack's Players come from. RPC does NOT know which Pack type draws which Player, so never state a Pack's odds or say a Pack 'can' or 'will' contain a Player; give the counts and say that.",
+            rule: "This is what MFL's distribution account holds — the account every Pack's Players come from. RPC does NOT know which Pack type draws which Player, or whether every Player there will ever be put in a Pack, so never state a Pack's odds or say a Pack 'can' or 'will' contain a Player; give the counts and say that.",
           }
   }
 

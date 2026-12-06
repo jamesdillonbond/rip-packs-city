@@ -240,7 +240,7 @@ const PULLS_DAYS = 7
  * ⚠ What the account holds — RPC does not know which Pack type draws which Player.
  */
 function UnpulledPoolPanel({ pool }: { pool: UnpulledPool | null }) {
-  if (!pool) return <p style={muted} data-state="no-pool">{"RPC has not counted what is waiting to be pulled yet. It counts once a day."}</p>
+  if (!pool) return <p style={muted} data-state="no-pool">{"RPC has not counted the Players MFL has not handed out yet. It counts once a day."}</p>
   const read = pool.players - pool.unread
   return (
     <>
@@ -252,7 +252,7 @@ function UnpulledPoolPanel({ pool }: { pool: UnpulledPool | null }) {
           <thead>
             <tr>
               <th scope="col">Rating</th>
-              <th scope="col" style={{ textAlign: "right" }}>Players waiting</th>
+              <th scope="col" style={{ textAlign: "right" }}>Players</th>
               <th scope="col" style={{ textAlign: "right" }}>Share</th>
             </tr>
           </thead>
@@ -269,7 +269,7 @@ function UnpulledPoolPanel({ pool }: { pool: UnpulledPool | null }) {
       </div>
       {pool.best.length > 0 ? (
         <p style={{ ...muted, marginTop: 8 }}>
-          {"Highest rated still waiting: "}
+          {"Highest rated there: "}
           {pool.best.slice(0, 5).map((b, i) => (
             <span key={b.nft_id}>
               {i > 0 ? ", " : ""}
@@ -281,7 +281,7 @@ function UnpulledPoolPanel({ pool }: { pool: UnpulledPool | null }) {
         </p>
       ) : null}
       <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
-        {`This is what the account holds, not what any one Pack contains: RPC does not know which Pack type draws which Player.${pool.unread > 0 ? ` ${formatCount(pool.unread)} Players there have a rating RPC has not read; they are in no row and the shares leave them out.` : ""}`}
+        {`This is what the account holds, not what any one Pack contains: RPC does not know which Pack type draws which Player, or whether every Player there will be put in a Pack.${pool.unread > 0 ? ` ${formatCount(pool.unread)} Players there have a rating RPC has not read; they are in no row and the shares leave them out.` : ""}`}
       </p>
     </>
   )
@@ -541,9 +541,9 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
       ) : null}
 
       {isMfl && pool ? (
-        <section className="rpc-card" style={card} aria-label="Waiting to be pulled" id="unpulled">
-          <h2 style={h2}>Waiting to be pulled</h2>
-          {pool.ok ? <UnpulledPoolPanel pool={pool.value} /> : <Unavailable what="what is waiting to be pulled" />}
+        <section className="rpc-card" style={card} aria-label="Not pulled yet" id="unpulled">
+          <h2 style={h2}>Not pulled yet</h2>
+          {pool.ok ? <UnpulledPoolPanel pool={pool.value} /> : <Unavailable what="the Players not pulled yet" />}
         </section>
       ) : null}
 
