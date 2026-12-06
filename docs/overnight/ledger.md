@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 1:47 PM PT — 🛠️ shipped (code) — BALLERZ EVM follow-up: a sold Baller that was bridged back is named, and its page shows the sale (Cowork cloud, attended)
+
+- **First real run 1:45 PM PT** (`task=evm`, 14.9 s, ok): 225 of 225 tokens read, 17 Ballerz on EVM stored in 6 wallets, 3 OpenSea sales stored ($75.34, $75.34, $50.23 on 2026-07-25 PT), 33 other transfers counted as not Seaport.
+- **Found by reading the outcome table:** the three sold Ballerz are back on Cadence in wallets RPC has not found, so they had no `flow_items` row; the sales table would have named them by NFT id ("Baller #443" for Baller #346) and their pages would not show the sale.
+- **What:** the EVM read adds an insert-only row (name, template, no holder) for a bridged Baller that is back on Cadence; the Baller page says RPC knows the NFT but not the wallet (never "left the wallet"); sales copy names OpenSea.
+- **Revert:** revert the code commit "BALLERZ EVM: name bridged-back Ballerz" (find it by message).
+
 ### 2026-12-06 · 1:55 PM PT — 📝 docs only — Panini pack-EV: first pull-ledger backtest (read-only; no EV changed) (Claude Code cloud, scheduled task set 11-22)
 - Findings in `docs/strategy/panini-pack-ev-strategy-2026-11-22.md` §0 (12-06 entry); queries in the project at `claude/panini-pack-ev-backtest-2026-12-06.sql`.
 - **WC Stickers 1058 passes the gate on the tier model's DESIGN view:** $9.41 vs realized ≈ $9.0–10.0 over ~4,100 opened packs. The REMAINING view ($7.29) fails, 19–27 % low. Stickers has no published EV today (the pool model's confidence gate withholds it).
