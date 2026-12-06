@@ -417,7 +417,14 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
       // A Moment with ONE play reads "1 of 1 play left" (singular). The plural-only test dropped
       // them all: Pro 12-02 read 201 ELIGIBLE against Top Shot's "258 ready to field".
       const v = t.getAttribute("title") || ""; if (!/plays? left|Unlimited plays/.test(v)) continue;
-      let c = t; for (let k = 0; k < 8 && c && !/next game estimate|GP/.test(c.innerText || ""); k++) c = c.parentElement; if (!c) continue;
+      // Name the card the verdict comes FROM (2026-12-06). A card with no season line (Fred
+      // VanVleet: "—" PTS, no "GP") made the climb below overshoot into the card grid and take the
+      // FIRST name in it: live Pro 12-06 his ELIGIBLE card read as "Anthony Edwards" (OUT) and was
+      // dropped as a duplicate (65 ELIGIBLE vs Top Shot's 66). Behind a rule-failing card (no
+      // "plays left" title, so never read itself) it would have filed that player as ELIGIBLE.
+      let c = t.closest("[data-eligibility]");
+      if (!c) { c = t; for (let k = 0; k < 8 && c && !/next game estimate|GP/.test(c.innerText || ""); k++) c = c.parentElement; }
+      if (!c) continue;
       const lines = (c.innerText || "").split("\n").map((s) => s.trim()).filter(Boolean);
       const name = lines.find((l) => NAME_RE.test(l) && !/next game|Season avg|Lineup|Upgrade|Game started/.test(l));
       if (!name || seen.has(name)) continue; seen.add(name);

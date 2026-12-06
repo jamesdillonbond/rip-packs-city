@@ -287,6 +287,38 @@ ${card("Jakob Poeltl", "ELIGIBLE", "1 of 1 play left")}
     ])
   })
 
+  // 12-06 live Pro: Fred VanVleet's card has no season line ("—" PTS, no "GP"), so the name lookup
+  // climbed out of his card into the grid and took the grid's first name. A rule-failing card
+  // carries no "plays left" title and is never read on its own — so his ELIGIBLE verdict was
+  // filed under THAT player's name, a fieldable claim about a player Top Shot refuses.
+  it("names each verdict from its own card, never a neighbour's (a card with no season line)", async () => {
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent ?? "" },
+    })
+    history.replaceState(null, "", "?mode=pro&contest=contest-run-nba-pro-2026-11-30-2026-12-06")
+    document.body.innerHTML = `<main><button>Today</button><div>Combine for 80 Points</div>
+<div class="grid">
+<div data-eligibility="REQUIREMENT_NOT_MET">
+<div>#1651</div>
+<div>Kevin Porter Jr.</div>
+<div>17.4</div><div>PTS</div><div>58</div><div>GP</div>
+</div>
+<div data-eligibility="ELIGIBLE">
+<div>#168</div>
+<div>Fred VanVleet</div>
+<div>—</div><div>PTS</div><div>Upgrade</div><div>Lineup full</div>
+<span title="2 of 2 plays left">p</span>
+</div>
+</div></main>`
+    vi.useFakeTimers({ now: new Date("2026-12-06T19:30:00Z") })
+    const run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+    await vi.runAllTimersAsync()
+    const out = JSON.parse(await run)
+    expect(out.players).toEqual([["Fred VanVleet", 2, 2, "ELIGIBLE"]])
+    expect(out.players.some((p: unknown[]) => p[0] === "Kevin Porter Jr.")).toBe(false)
+  })
+
   // 11-30 11:25 AM PT live (Run 4): ?contest= became an opaque "contest-<uuid>" named on each chip's
   // data-testid; the run id survives only in the page's embedded atlas.v1.Run objects. The reader
   // returned no_contest_id and the new run never reached RPC.
