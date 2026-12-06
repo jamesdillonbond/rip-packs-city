@@ -16,7 +16,7 @@ import { getCollection } from "@/lib/collections"
 import { ItemDetail } from "@/components/item-collection/ItemViews"
 import { BallerDetail, ballerTitle } from "@/components/item-collection/BallerViews"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
-import { readBallerProfile, readBallerTemplateForNft, readItem } from "@/lib/flow-items/read"
+import { readBallerProfile, readBallerTemplateForNft, readBallerz, readItem } from "@/lib/flow-items/read"
 import { ballerHref, topPercent } from "@/lib/flow-items/format"
 import { OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo"
 
@@ -52,7 +52,11 @@ async function ballerMetadata(p: { nftId: number | null; templateId: number | nu
   const b = prof.value.baller
   const name = ballerTitle(b)
   // Sets 1 and 3 re-use main-set numbers: name the set so two pages never share a title.
-  const title = `${name}${b.team ? ` · ${b.team}` : ""}${b.set_id !== 2 ? ` (Gaia set ${b.set_id})` : ""} — BALLERZ`
+  // Five main-set numbers (#1001–1005) were minted twice with the same team and art: the template
+  // id is then the only thing that tells the two pages apart. A failed read adds nothing.
+  const same = b.baller_number != null ? await readBallerz({ number: b.baller_number, limit: 12 }) : null
+  const twin = same?.ok ? same.value.rows.some((r) => r.template_id !== b.template_id && r.set_id === b.set_id && r.team === b.team) : false
+  const title = `${name}${b.team ? ` · ${b.team}` : ""}${b.set_id !== 2 ? ` (Gaia set ${b.set_id})` : ""}${twin ? ` (Gaia template ${b.template_id})` : ""} — BALLERZ`
   const pct = topPercent(prof.value.ranks.overall, prof.value.total)
   const description = `${name}${b.team ? ` of the ${b.team}` : ""}: ${b.overall !== null ? `${b.overall.toFixed(1)} overall${pct !== null ? ` (top ${pct}% of ${prof.value.total.toLocaleString("en-US")} Ballerz)` : ""}, ` : ""}shooting ${b.shooting}, playmaking ${b.playmaking}, defense ${b.defense}, dunks ${b.dunks}. Traits, how many Ballerz share them, holder and sales on Flow.`
   return {

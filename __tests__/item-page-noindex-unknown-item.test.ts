@@ -6,10 +6,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 const readItem = vi.fn()
 const readBallerTemplateForNft = vi.fn()
 const readBallerProfile = vi.fn()
+const readBallerz = vi.fn()
 vi.mock("@/lib/flow-items/read", () => ({
   readItem: (...a: unknown[]) => readItem(...a),
   readBallerTemplateForNft: (...a: unknown[]) => readBallerTemplateForNft(...a),
   readBallerProfile: (...a: unknown[]) => readBallerProfile(...a),
+  readBallerz: (...a: unknown[]) => readBallerz(...a),
 }))
 vi.mock("@/components/item-collection/ItemViews", () => ({ ItemDetail: () => null }))
 vi.mock("@/components/item-collection/BallerViews", () => ({ BallerDetail: () => null, ballerTitle: (b: { baller_number: number }) => `Baller #${b.baller_number}` }))
@@ -21,6 +23,8 @@ describe("item page metadata", () => {
     readItem.mockReset()
     readBallerTemplateForNft.mockReset()
     readBallerProfile.mockReset()
+    readBallerz.mockReset()
+    readBallerz.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
   })
 
   it("noindexes an id with no record, keeping links followable", async () => {
@@ -75,6 +79,11 @@ describe("item page metadata", () => {
     readBallerProfile.mockResolvedValue({ ok: true, value: { ...profile, baller: { ...profile.baller, template_id: 1, set_id: 1 } } })
     expect((await generateMetadata(params("ballerz", "baller", "t1"))).title).toBe("Baller #1769 · Seattle Scream (Gaia set 1) — BALLERZ")
     readBallerProfile.mockResolvedValue({ ok: true, value: profile })
+    // A number minted twice in one set with one team: the template id tells the two titles apart.
+    readBallerz.mockResolvedValue({ ok: true, value: { rows: [profile.baller, { ...profile.baller, template_id: 1791 }], total: 2 } })
+    expect((await generateMetadata(params("ballerz", "baller", "t1741"))).title).toBe("Baller #1769 · Seattle Scream (Gaia template 1741) — BALLERZ")
+    readBallerz.mockResolvedValue({ ok: false, error: "timeout" })
+    expect((await generateMetadata(params("ballerz", "baller", "t1741"))).title).toBe("Baller #1769 · Seattle Scream — BALLERZ")
     readBallerTemplateForNft.mockResolvedValue({ ok: true, value: 1741 })
     const n = await generateMetadata(params("ballerz", "baller", "5402"))
     expect(n.alternates?.canonical).toBe("/ballerz/item/baller/t1741")
