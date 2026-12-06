@@ -137,7 +137,9 @@ export function finishProgress(pins: PinnacleChecklistPin[], tracking: boolean):
       not_included: need.length - priced.length,
     })
   }
-  return out.sort((a, b) => (a.cost_usd ?? Infinity) - (b.cost_usd ?? Infinity) || a.variant.localeCompare(b.variant))
+  // A finish the wallet has completed leads; then the cheapest to finish; a finish with no priced pin last.
+  const rank = (r: FinishProgress) => (tracking && r.needed === 0 ? -1 : r.cost_usd ?? Infinity)
+  return out.sort((a, b) => rank(a) - rank(b) || a.variant.localeCompare(b.variant))
 }
 /** Tiles rendered before "Show all" — Star Wars has ~740 pins (11-23). */
 export const CHECKLIST_PAGE = 120
@@ -193,7 +195,9 @@ export default function PinnacleCharacterChecklist({ character, kind = "characte
   const pasted = useSyncExternalStore(subscribeWallet, readSavedWallet, () => null)
   const [draft, setDraft] = useState("")
   const [inputError, setInputError] = useState<string | null>(null)
-  const [missingOnly, setMissingOnly] = useState(false)
+  // A set page lists the set's pins already, and 60 tiles would bury what is below them on a phone:
+  // the set checklist opens on the missing pins (the box is still there to show all).
+  const [missingOnly, setMissingOnly] = useState(kind === "set")
   const [nonce, setNonce] = useState(0)
   const [showAll, setShowAll] = useState(false)
   // Keyed by the request it answers: a result for another wallet/character/retry is "loading".
@@ -224,7 +228,7 @@ export default function PinnacleCharacterChecklist({ character, kind = "characte
   }
   const onClear = () => {
     setDraft("")
-    setMissingOnly(false)
+    setMissingOnly(kind === "set")
     writeSavedWallet(null)
   }
 

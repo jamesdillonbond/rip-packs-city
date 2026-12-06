@@ -201,6 +201,15 @@ describe("set kind — designs per finish (2026-12-06)", () => {
     expect(rows.map((r) => r.variant)).toEqual(["Standard", "Golden", "Digital Display"])
     expect(rows[2]).toMatchObject({ cost_usd: null, not_included: 1 })
   })
+  it("a finish the wallet has completed leads the table", () => {
+    const done = [
+      pin({ render_id: "S1", variant: "Standard", cost_usd: 2, cost_source: "ask", owned_count: 1 }),
+      pin({ render_id: "G1", variant: "Golden", cost_usd: 1, cost_source: "ask", owned_count: 0 }),
+    ]
+    expect(finishProgress(done, true).map((r) => r.variant)).toEqual(["Standard", "Golden"])
+    // Without a wallet nothing is "complete": cheapest first.
+    expect(finishProgress(done, false).map((r) => r.variant)).toEqual(["Golden", "Standard"])
+  })
   it("asks the route for kind=set, shows the finish table, and keeps the pin tiles for a tracked wallet", async () => {
     const f = vi.fn(async () => new Response(JSON.stringify({ ...base, character: "Studio • Set", total: 4, pins: setPins }), { status: 200 }))
     vi.stubGlobal("fetch", f)
