@@ -3019,7 +3019,7 @@ const PINS = [
     fn: "prune_stale_wmc",
     test: "supabase/tests/prune_stale_wmc.sql",
     migration:
-      "supabase/migrations/20261102214905_audit_20261102_prune_stale_wmc_spares_saved_wallets.sql",
+      "supabase/migrations/20261206170423_audit_20261206_prune_stale_wmc_candy_needs_proof.sql",
   },
   // ── Added 2026-08-15: scheduled writers that already had a matching
   // committed migration, so they needed only a test. Worth checking for before
