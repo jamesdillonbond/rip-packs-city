@@ -48,6 +48,10 @@ import {
   cleanItemSearch,
   searchItems,
   readRecentPulls,
+  readListingsStatus,
+  readListingBoard,
+  readPlayerAge,
+  LISTINGS_MAX_AGE_HOURS,
   COMP_CLAIM_MIN_SALES,
   type CompRow,
 } from "@/lib/flow-items/read"
@@ -497,5 +501,39 @@ describe("2026-12-06 — transfers, pack type names, search, recent pulls", () =
     state.queue.push({ data: null, error: { message: "down" } })
     state.queue.push({ data: null, error: null, count: 3 })
     expect(await readRecentPulls()).toEqual({ ok: false, error: "down" })
+  })
+})
+
+describe("2026-12-06 — listings census reads", () => {
+  it("readListingsStatus: open counts are reported only for a RECENT walk; an old walk reports null, never 0", async () => {
+    state.queue.push({ data: { walk_finished_at: "2026-12-06T18:00:00Z", walk_is_recent: true, open: 4120, open_with_age: 4100 }, error: null })
+    expect(await readListingsStatus()).toEqual({ ok: true, value: { walkFinishedAt: "2026-12-06T18:00:00Z", walkIsRecent: true, open: 4120, openWithAge: 4100 } })
+    expect(called("rpc")[0]).toEqual(["get_mfl_listings_status", { p_max_age_hours: LISTINGS_MAX_AGE_HOURS }])
+    state.queue.push({ data: { walk_finished_at: "2026-12-01T18:00:00Z", walk_is_recent: false, open: 0, open_with_age: 0 }, error: null })
+    expect(await readListingsStatus()).toEqual({ ok: true, value: { walkFinishedAt: "2026-12-01T18:00:00Z", walkIsRecent: false, open: null, openWithAge: null } })
+    state.queue.push({ data: { walk_finished_at: null, walk_is_recent: false, open: 0 }, error: null })
+    expect(await readListingsStatus()).toMatchObject({ ok: true, value: { walkFinishedAt: null, open: null } })
+    state.queue.push({ data: null, error: { message: "down" } })
+    expect(await readListingsStatus()).toEqual({ ok: false, error: "down" })
+  })
+
+  it("readListingBoard: passes the filters, keeps an unknown age null, takes matched from the rows; a failed read is ok:false", async () => {
+    state.queue.push({ data: [{ listing_id: "9", player_id: "5", name: "A", image_url: null, overall: 83, positions: ["ST"], position_group: "FWD", age: null, fresh: true, price_usd: "90", listed_at: null, comp_sales: "12", comp_p25_usd: "150", comp_p75_usd: "260", matched: "73" }], error: null })
+    const r = await readListingBoard({ minOverall: 80, maxAge: 28, limit: 999 })
+    expect(r.ok && r.value).toMatchObject({ matched: 73, rows: [{ listing_id: 9, player_id: 5, age: null, fresh: true, price_usd: 90, comp_sales: 12, comp_p25_usd: 150 }] })
+    expect(called("rpc")[0][1]).toMatchObject({ p_min_overall: 80, p_max_overall: null, p_max_age: 28, p_limit: 200, p_min_comps: 10 })
+    state.queue.push({ data: [], error: null })
+    expect(await readListingBoard()).toEqual({ ok: true, value: { rows: [], matched: 0 } })
+    state.queue.push({ data: null, error: { message: "boom" } })
+    expect(await readListingBoard()).toEqual({ ok: false, error: "boom" })
+  })
+
+  it("readPlayerAge: read, not read yet, and failed are three answers", async () => {
+    state.queue.push({ data: { age: 24, read_at: "t" }, error: null })
+    expect(await readPlayerAge(5)).toEqual({ ok: true, value: { age: 24, read_at: "t" } })
+    state.queue.push({ data: null, error: null })
+    expect(await readPlayerAge(5)).toEqual({ ok: true, value: null })
+    state.queue.push({ data: null, error: { message: "down" } })
+    expect(await readPlayerAge(5)).toEqual({ ok: false, error: "down" })
   })
 })

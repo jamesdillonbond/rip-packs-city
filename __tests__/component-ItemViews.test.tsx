@@ -24,6 +24,9 @@ const reads = {
   freshRows: [] as unknown[],
   pulls: vi.fn(),
   search: vi.fn(),
+  listStatus: vi.fn(),
+  listBoard: vi.fn(),
+  age: vi.fn(),
 }
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
@@ -40,6 +43,9 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readPackResale: (...a: unknown[]) => reads.resale(...a),
     readRecentPulls: (...a: unknown[]) => reads.pulls(...a),
     searchItems: (...a: unknown[]) => reads.search(...a),
+    readListingsStatus: (...a: unknown[]) => reads.listStatus(...a),
+    readListingBoard: (...a: unknown[]) => reads.listBoard(...a),
+    readPlayerAge: (...a: unknown[]) => reads.age(...a),
     readItem: (...a: unknown[]) => reads.item(...a),
     readBallerz: (...a: unknown[]) => reads.ballerz(...a),
     readBallerzFacets: (...a: unknown[]) => reads.facets(...a),
@@ -81,6 +87,10 @@ beforeEach(() => {
   reads.fresh.mockResolvedValue({ ok: true, value: new Set<number>() })
   reads.resale.mockResolvedValue({ ok: true, value: [] })
   reads.pulls.mockResolvedValue({ ok: true, value: { pulls: [], openings: 0 } })
+  reads.listStatus.mockResolvedValue({ ok: true, value: { walkFinishedAt: null, walkIsRecent: false, open: null, openWithAge: null } })
+  reads.listBoard.mockReset()
+  reads.listBoard.mockResolvedValue({ ok: true, value: { rows: [], matched: 0 } })
+  reads.age.mockResolvedValue({ ok: true, value: null })
   reads.search.mockReset()
   reads.search.mockResolvedValue({ ok: true, value: [] })
   reads.facets.mockResolvedValue({ ok: true, value: { teams: [{ team: "Anaheim Yachts", n: 230 }], total: 10024, bodies: [{ v: "Human III", n: 1793 }], roles: [{ v: "Captain", n: 371 }] } })
@@ -438,5 +448,73 @@ describe("2026-12-06 — transfers, best pulls, name search, pack type names", (
     reads.search.mockClear()
     expect(await html(ItemMarket({ collection: mfl, searchParams: { q: "a" } }))).toContain("at least 2 letters")
     expect(reads.search).not.toHaveBeenCalled()
+  })
+})
+
+describe("2026-12-06 — MFL listings board and current age (read in a browser from MFL's API)", () => {
+  const recent = { ok: true, value: { walkFinishedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(), walkIsRecent: true, open: 4120, openWithAge: 4120 } }
+  const row = { listing_id: 9, player_id: 257943, name: "Philipp Hoffmann", image_url: null, overall: 83, positions: ["ST"], position_group: "FWD", age: 24, fresh: true, price_usd: 90, listed_at: null, comp_sales: 12, comp_p25_usd: 150, comp_p75_usd: 260 }
+
+  it("no complete walk yet: says RPC can't say what is listed — never 'nothing listed' — and reads no board", async () => {
+    const out = await html(ItemMarket({ collection: mfl, searchParams: {} }))
+    expect(out).toContain('data-state="no-walk"')
+    expect(out).not.toContain("None of the listings")
+    expect(reads.listBoard).not.toHaveBeenCalled()
+  })
+
+  it("a walk that is too old is called too old, and the board is not read", async () => {
+    reads.listStatus.mockResolvedValue({ ok: true, value: { walkFinishedAt: new Date(Date.now() - 50 * 3_600_000).toISOString(), walkIsRecent: false, open: null, openWithAge: null } })
+    const out = await html(ItemMarket({ collection: mfl, searchParams: {} }))
+    expect(out).toContain('data-state="stale"')
+    expect(out).toContain("too old to show")
+    expect(reads.listBoard).not.toHaveBeenCalled()
+  })
+
+  it("a failed status read and a failed board read both say unavailable", async () => {
+    reads.listStatus.mockResolvedValue({ ok: false, error: "timeout" })
+    expect(await html(ItemMarket({ collection: mfl, searchParams: {} }))).toContain("Couldn&#x27;t load MFL listings")
+    reads.listStatus.mockResolvedValue(recent)
+    reads.listBoard.mockResolvedValue({ ok: false, error: "timeout" })
+    const out = await html(ItemMarket({ collection: mfl, searchParams: {} }))
+    expect(out).toContain("Couldn&#x27;t load MFL listings")
+    expect(out).not.toContain("None of the listings")
+  })
+
+  it("rows: price beside the comparable range and its sale count, age shown, links to RPC's page and to MFL; default age ceiling 28", async () => {
+    reads.listStatus.mockResolvedValue(recent)
+    reads.listBoard.mockResolvedValue({ ok: true, value: { rows: [row], matched: 73 } })
+    const out = await html(ItemMarket({ collection: mfl, searchParams: { lmin: "80" } }))
+    expect(reads.listBoard.mock.calls[0][0]).toMatchObject({ minOverall: 80, maxOverall: null, maxAge: 28 })
+    expect(out).toContain("$90.00")
+    expect(out).toContain("$150.00–$260.00")
+    expect(out).toContain("(12)")
+    expect(out).toContain(">24<")
+    expect(out).toContain("recent pull")
+    expect(out).toContain('href="/mfl/item/player/257943"')
+    expect(out).toContain('href="https://app.playmfl.com/players/257943"')
+    expect(out).toContain("4,120 Players listed")
+    expect(out).toContain("Showing the 1 furthest under, of 73")
+    expect(out).toContain("showing age 28 and under")
+    // Never a verdict word the comparison cannot back.
+    expect(out).not.toMatch(/undervalued|bargain|steal|good deal/i)
+  })
+
+  it("lage=all lifts the age ceiling and says so; an empty current board says none match, with the read time", async () => {
+    reads.listStatus.mockResolvedValue(recent)
+    const out = await html(ItemMarket({ collection: mfl, searchParams: { lage: "all" } }))
+    expect(reads.listBoard.mock.calls[0][0]).toMatchObject({ maxAge: null })
+    expect(out).toContain('data-state="empty"')
+    expect(out).toContain("every age")
+    expect(out).toContain("Read from MFL&#x27;s marketplace 3 h ago")
+  })
+
+  it("a Player's current age shows when RPC has read it; unread or a failed read shows no age at all", async () => {
+    reads.age.mockResolvedValue({ ok: true, value: { age: 24, read_at: new Date().toISOString() } })
+    expect(await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))).toContain("· Age 24")
+    reads.age.mockResolvedValue({ ok: false, error: "x" })
+    expect(await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))).not.toContain("Age ")
+    reads.age.mockClear()
+    await html(ItemDetail({ collection: mfl, kind: "club", nftId: 460 }))
+    expect(reads.age).not.toHaveBeenCalled()
   })
 })

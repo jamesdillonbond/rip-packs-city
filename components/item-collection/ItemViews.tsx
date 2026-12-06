@@ -38,6 +38,13 @@ import {
   cleanItemSearch,
   type RecentPull,
   type ItemSearchRow,
+  readListingsStatus,
+  readListingBoard,
+  readPlayerAge,
+  LISTING_BOARD_MIN_COMPS,
+  LISTING_BOARD_DEFAULT_MAX_AGE,
+  type ListingBoardRow,
+  type ListingsStatus,
   readSales,
   positionGroup,
   type CompRow,
@@ -211,6 +218,93 @@ function SearchResults({ rows, q }: { rows: ItemSearchRow[]; q: string }) {
 }
 
 const PULLS_DAYS = 7
+
+/** MFL's own page for a Player (where a listing is bought). */
+function mflPlayerHref(playerId: number): string {
+  return `https://app.playmfl.com/players/${playerId}`
+}
+
+/**
+ * Open MFL listings priced under the middle half of what similar Players sold for. Four answers,
+ * never conflated: RPC has not read the marketplace · its last read is too old · the read is
+ * current and nothing matches · rows.
+ */
+function ListingBoard({ status, board, maxAge, hrefFor }: {
+  status: Read<ListingsStatus>
+  board: Read<{ rows: ListingBoardRow[]; matched: number }> | null
+  maxAge: number | null
+  hrefFor: (p: Record<string, string | number | null>) => string
+}) {
+  if (!status.ok) return <Unavailable what="MFL listings" />
+  const st = status.value
+  if (!st.walkFinishedAt) {
+    return <p style={muted} data-state="no-walk">{"RPC reads MFL's marketplace listings twice a day. It has not finished a full read yet, so it can't say what is listed."}</p>
+  }
+  if (!st.walkIsRecent) {
+    return <p style={muted} data-state="stale">{`RPC last finished reading MFL's listings ${timeAgo(st.walkFinishedAt)}. That is too old to show as what is listed now.`}</p>
+  }
+  if (!board || !board.ok) return <Unavailable what="MFL listings" />
+  const ageNote = maxAge === null ? "every age" : `age ${maxAge} and under`
+  const ageToggle = maxAge === null
+    ? <Link href={hrefFor({ lage: null })}>{`Show age ${LISTING_BOARD_DEFAULT_MAX_AGE} and under`}</Link>
+    : <Link href={hrefFor({ lage: "all" })}>Show every age</Link>
+  const foot = (
+    <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
+      {`Read from MFL's marketplace ${timeAgo(st.walkFinishedAt)}${st.open !== null ? `: ${formatCount(st.open)} Players listed` : ""}. A listing can sell or be taken down before RPC's next read. Each is compared with the middle half of what Players with the same rating and position sold for in the last 30 days (recently pulled Players with other recent pulls), with at least ${LISTING_BOARD_MIN_COMPS} sales. Age is not in the comparison yet, and older Players sell for less at the same rating; showing ${ageNote}. `}
+      {ageToggle}
+    </p>
+  )
+  if (board.value.rows.length === 0) {
+    return (
+      <>
+        <p style={muted} data-state="empty">{`None of the listings RPC read is priced under what similar Players sold for with these filters (${ageNote}).`}</p>
+        {foot}
+      </>
+    )
+  }
+  return (
+    <>
+      <div className="rpc-table-wrapper">
+        <table className="rpc-table">
+          <thead>
+            <tr>
+              <th scope="col">Player</th>
+              <th scope="col">Rating</th>
+              <th scope="col" style={{ textAlign: "right" }}>Age</th>
+              <th scope="col" style={{ textAlign: "right" }}>Listed for</th>
+              <th scope="col" style={{ textAlign: "right" }}>Similar sold for</th>
+              <th scope="col">Buy</th>
+            </tr>
+          </thead>
+          <tbody>
+            {board.value.rows.map((r) => (
+              <tr key={r.listing_id}>
+                <td className="rpc-table-cell--player">
+                  <Link href={itemHref("mfl", "player", r.player_id)} prefetch={false} style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "inherit" }}>
+                    {r.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={proxyIpfsImageUrl(r.image_url, 160) ?? undefined} alt="" width={32} height={32} style={{ borderRadius: 4, objectFit: "cover" }} loading="lazy" />
+                    ) : null}
+                    <span>{r.name ?? `Player #${r.player_id}`}</span>
+                  </Link>
+                </td>
+                <td className="rpc-table-cell--muted">{`${itemSubtitle("player", r.overall, r.positions, null)}${r.fresh ? " · recent pull" : ""}`}</td>
+                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{r.age ?? "—"}</td>
+                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCurrency(r.price_usd)}</td>
+                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>
+                  <span title={`Middle half of ${r.comp_sales} sales of ${r.fresh ? "recently pulled " : ""}${r.position_group ?? ""} Players rated ${r.overall}, last 30 days`}>{`${formatCurrency(r.comp_p25_usd)}–${formatCurrency(r.comp_p75_usd)}`} <span style={{ opacity: 0.6 }}>({r.comp_sales})</span></span>
+                </td>
+                <td className="rpc-table-cell--muted"><a href={mflPlayerHref(r.player_id)} target="_blank" rel="noopener noreferrer">On MFL</a></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {board.value.matched > board.value.rows.length ? <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`Showing the ${formatCount(board.value.rows.length)} furthest under, of ${formatCount(board.value.matched)}. Narrow the rating to see others.`}</p> : null}
+      {foot}
+    </>
+  )
+}
 
 export async function ItemOverview({ collection }: { collection: Collection }) {
   const cid = collectionIdForSlug(collection.id)
@@ -437,13 +531,20 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
   const per = 50
   const qRaw = one(searchParams.q)
   const q = cleanItemSearch(qRaw)
-  const [res, found] = await Promise.all([
+  const lmin = intOrNull(one(searchParams.lmin))
+  const lmax = intOrNull(one(searchParams.lmax))
+  const lageRaw = one(searchParams.lage)
+  const lage = lageRaw === "all" ? null : (intOrNull(lageRaw) ?? LISTING_BOARD_DEFAULT_MAX_AGE)
+  const [res, found, listStatus] = await Promise.all([
     readSales(cid, { kind, minOverall: min, maxOverall: max, sort, limit: per, offset: (page - 1) * per, days: sort === "price" ? 30 : undefined }),
     q ? searchItems(cid, q, 30) : Promise.resolve(null),
+    readListingsStatus(),
   ])
+  // The board is read only when there is a current census to read it from.
+  const board = listStatus.ok && listStatus.value.walkIsRecent ? await readListingBoard({ minOverall: lmin, maxOverall: lmax, maxAge: lage, limit: 50 }) : null
   const href = (p: Record<string, string | number | null>) => {
     const u = new URLSearchParams()
-    const merged = { kind, min, max, sort: sort === "recent" ? null : sort, page: null, ...p }
+    const merged = { kind, min, max, sort: sort === "recent" ? null : sort, lmin, lmax, lage: lageRaw === "all" ? "all" : (intOrNull(lageRaw) ?? null), page: null, ...p }
     for (const [k, v] of Object.entries(merged)) if (v !== null && v !== undefined && v !== "") u.set(k, String(v))
     const s = u.toString()
     return `/mfl/market${s ? `?${s}` : ""}`
@@ -463,6 +564,16 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
           {found.ok && found.value.length === 30 ? <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>Showing the 30 highest-rated matches. Add more of the name to narrow it.</p> : null}
         </div>
       ) : null}
+    </section>
+    <section className="rpc-card" style={card} aria-label="Listed under what similar Players sold for" id="listings">
+      <h2 style={h2}>Listed under what similar Players sold for</h2>
+      <form method="get" action="/mfl/market#listings" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12, alignItems: "center" }}>
+        <label style={muted}>{"Rating "}<input name="lmin" inputMode="numeric" defaultValue={lmin ?? ""} placeholder="min" size={4} aria-label="Minimum rating of listed Players" /></label>
+        <label style={muted}><input name="lmax" inputMode="numeric" defaultValue={lmax ?? ""} placeholder="max" size={4} aria-label="Maximum rating of listed Players" /></label>
+        {lageRaw ? <input type="hidden" name="lage" value={lageRaw} /> : null}
+        <button type="submit" className="rpc-chip">Apply</button>
+      </form>
+      <ListingBoard status={listStatus} board={board} maxAge={lage} hrefFor={(p) => `${href(p)}#listings`} />
     </section>
     <section className="rpc-card" style={card} aria-label="MFL sales">
       <h2 style={h2}>MFL sales</h2>
@@ -513,14 +624,17 @@ function Pager({ page, hasMore, total, hrefFor, prev = "← Newer", next = "Olde
 export async function ItemDetail({ collection, kind, nftId }: { collection: Collection; kind: FlowItemKind; nftId: number }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
-  const [item, sales, ladder, clubLadder, opening, freshRead] = await Promise.all([
+  const [item, sales, ladder, clubLadder, opening, freshRead, ageRead] = await Promise.all([
     readItem(cid, kind, nftId),
     readSales(cid, { kind, nftId, limit: 50 }),
     kind === "player" ? readPlayerComps(30) : Promise.resolve(null),
     kind === "club" ? readClubLadder(30) : Promise.resolve(null),
     kind === "pack" ? readPackOpening(nftId) : Promise.resolve(null),
     kind === "player" ? readFreshPlayers([nftId]) : Promise.resolve(null),
+    kind === "player" && collection.id === "mfl" ? readPlayerAge(nftId) : Promise.resolve(null),
   ])
+  // Current age comes from MFL's own API (not on chain). Unread or failed: the line is simply absent.
+  const age = ageRead?.ok ? ageRead.value : null
   // Fresh pulls have their own comparables (2026-11-29). A failed freshness read leaves the
   // Player unpriced ("unavailable") rather than pricing it as an old Player.
   const compsFailed = kind === "player" && (!ladder?.ok || !freshRead?.ok)
@@ -544,7 +658,7 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
         <div style={{ flex: "1 1 260px" }}>
           <div className="rpc-label">{`${collection.label} ${unit} · #${nftId}`}</div>
           <h1 style={{ ...h2, fontSize: 26, margin: "6px 0 8px" }}>{title}</h1>
-          {it ? <p style={muted}>{itemSubtitle(kind, it.overall, it.positions, it.division)}</p> : null}
+          {it ? <p style={muted}>{itemSubtitle(kind, it.overall, it.positions, it.division)}{age ? <span data-fact="age" title={`MFL's own figure, read ${timeAgo(age.read_at)}. Players age each season.`}>{` · Age ${age.age}`}</span> : null}</p> : null}
           {!item.ok ? <Unavailable what="this item" /> : null}
           {item.ok && !it && !opened ? <p style={muted}>{"RPC has not read this item's details yet; it appears here once it trades."}</p> : null}
           {opened ? <p style={muted} data-state="opened">{`${opened.template_name ? `This ${opened.template_name}` : "This Pack"} was opened ${timeAgo(opened.opened_at)} (${shortDatePt(opened.opened_at)}) and no longer exists on chain.`}</p> : null}

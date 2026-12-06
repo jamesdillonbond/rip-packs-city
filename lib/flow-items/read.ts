@@ -941,3 +941,125 @@ export async function readPackReturns(): Promise<Read<PackReturnRow[]>> {
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
 }
+
+// ── MFL's own API, read in a browser (2026-12-06, lib/flow-items/mfl-api-reader.ts) ───────────
+//
+// Listings are a CENSUS per complete marketplace walk (20261206184050): no complete recent walk
+// means "RPC doesn't know what is listed", which is a different answer from "nothing is listed".
+
+/** A walk older than this is not shown as current. The reader runs twice a day. */
+export const LISTINGS_MAX_AGE_HOURS = 30
+/** A listing is compared only against at least this many sales at its exact rating + position group. */
+export const LISTING_BOARD_MIN_COMPS = 10
+/** Default age ceiling on the board: age is not in the comparison yet, and Players 29+ sold for about 0.6× younger ones at the same rating (200-sale sample, 2026-11-29). */
+export const LISTING_BOARD_DEFAULT_MAX_AGE = 28
+
+export interface ListingsStatus {
+  /** When the latest COMPLETE walk finished; null = there has never been one. */
+  walkFinishedAt: string | null
+  walkIsRecent: boolean
+  /** Listings still open from that walk (sold ones removed); null unless the walk is recent. */
+  open: number | null
+  openWithAge: number | null
+}
+
+export async function readListingsStatus(): Promise<Read<ListingsStatus>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_listings_status", { p_max_age_hours: LISTINGS_MAX_AGE_HOURS }), "flow-items/listings-status")
+    if (error || !data || typeof data !== "object") return { ok: false, error: String(error?.message ?? "no data") }
+    const d = data as Record<string, unknown>
+    const recent = d.walk_is_recent === true
+    return {
+      ok: true,
+      value: {
+        walkFinishedAt: typeof d.walk_finished_at === "string" ? d.walk_finished_at : null,
+        walkIsRecent: recent,
+        open: recent && d.open != null ? Number(d.open) : null,
+        openWithAge: recent && d.open_with_age != null ? Number(d.open_with_age) : null,
+      },
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+export interface ListingBoardRow {
+  listing_id: number
+  player_id: number
+  name: string | null
+  image_url: string | null
+  overall: number
+  positions: string[] | null
+  position_group: string | null
+  age: number | null
+  fresh: boolean
+  price_usd: number
+  listed_at: string | null
+  comp_sales: number
+  comp_p25_usd: number
+  comp_p75_usd: number
+}
+
+export interface ListingBoardQuery {
+  minOverall?: number | null
+  maxOverall?: number | null
+  /** null = every age, including listings whose age RPC has not read. */
+  maxAge?: number | null
+  limit?: number
+}
+
+/** Open listings priced under the middle half of what similar Players sold for; `matched` counts all that qualify. */
+export async function readListingBoard(q: ListingBoardQuery = {}): Promise<Read<{ rows: ListingBoardRow[]; matched: number }>> {
+  try {
+    const { data, error } = await boundedRead(
+      db.rpc("get_mfl_listing_board", {
+        p_min_overall: q.minOverall ?? null,
+        p_max_overall: q.maxOverall ?? null,
+        p_max_age: q.maxAge ?? null,
+        p_min_comps: LISTING_BOARD_MIN_COMPS,
+        p_limit: Math.min(Math.max(q.limit ?? 50, 1), 200),
+        p_max_age_hours: LISTINGS_MAX_AGE_HOURS,
+      }),
+      "flow-items/listing-board",
+    )
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    const rows = data as Array<Record<string, unknown>>
+    return {
+      ok: true,
+      value: {
+        matched: rows.length ? Number(rows[0].matched) : 0,
+        rows: rows.map((r) => ({
+          listing_id: Number(r.listing_id),
+          player_id: Number(r.player_id),
+          name: (r.name as string | null) ?? null,
+          image_url: (r.image_url as string | null) ?? null,
+          overall: Number(r.overall),
+          positions: (r.positions as string[] | null) ?? null,
+          position_group: (r.position_group as string | null) ?? null,
+          age: r.age == null ? null : Number(r.age),
+          fresh: r.fresh === true,
+          price_usd: Number(r.price_usd),
+          listed_at: (r.listed_at as string | null) ?? null,
+          comp_sales: Number(r.comp_sales),
+          comp_p25_usd: Number(r.comp_p25_usd),
+          comp_p75_usd: Number(r.comp_p75_usd),
+        })),
+      },
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** A Player's current age as MFL's API gave it. ok + null = RPC has not read this Player there. */
+export async function readPlayerAge(playerId: number): Promise<Read<{ age: number; read_at: string } | null>> {
+  try {
+    const { data, error } = await boundedRead(db.from("mfl_player_api").select("age,read_at").eq("player_id", playerId).maybeSingle(), "flow-items/player-age")
+    if (error) return { ok: false, error: String(error.message ?? error) }
+    const d = data as { age: number | null; read_at: string } | null
+    return { ok: true, value: d && d.age != null ? { age: Number(d.age), read_at: d.read_at } : null }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
