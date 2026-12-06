@@ -29,6 +29,10 @@ Trevor, 12-06 ~9:46 AM PT: a full audit and QA of everything Candy, the roadmap,
 - **Decided (delegation):** header word is "Sports & Entertainment" (was "MLB"), and a held card's League field is blank on Candy and Panini. DC's unit stays "Cards" (the 11-25 rule covers all of Candy). Market cap stays Base-only until non-Base prices stop being mostly stale or thin. Helius: no lane waits on it; no action.
 - **QA:** 20 Candy pages at 390 px — 0 overflow, 0 broken images, 0 error copy. Not run: signed-in walk; concierge probes (they would log as real anonymous traffic without the smoke token).
 
+**Fourth pass, 12-06 ~12:45 → 12:55 PM PT ("Keep going"):** concierge told that Candy is every Candy Digital brand (DC, NASCAR, WWE, Netflix, Getty …), where the brand pages are, and that its assets are Cards — its instructions only ever said "Candy MLB (Solana)". 320 px sweep of 19 Candy pages: 0 overflow, 0 broken images, 0 error copy.
+
+**Next feature worth building — sealed-pack sales for the other Candy products.** `candy_pack_sales` already holds 488 pack sales that are not Base packs (DC comic packs, 2026 All-Star Game packs, legacy packs; 8 in the week to 12-06 while the Base pack had none since 10-09), and nothing publishes them. Needs: a `pack_collection` column the two sales indexers fill from the asset's collection (they already hold the asset), a paced backfill of the existing rows from the chain (`fetchCoreAsset`, ~20 a run), a per-product rollup joined to `candy_collections.name`, and a table under the Base pack on `/candy-mlb/packs`. Not started.
+
 1. ✅ **Registry sets under refusal — done 12-06 ~11:30 AM PT** by a full chain fallback for the page read (above), not the holders-only refresh first written here. Verify on the 5:10 PM PT `candy-editions-ingest` run (`ok=true`, five sets with assets > 0).
 2. **Trevor reads the Helius dashboard** (allowance, usage, reset day). It now decides one thing: whether the census should read the chain FIRST (zero provider calls for ~93,000 pages a month) rather than only on refusal.
 3. **Thin-edition price rule** (inbox `2026-12-06T1845Z`) — the pricing session; falsifier in the filing.
