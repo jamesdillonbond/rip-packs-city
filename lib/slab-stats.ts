@@ -553,6 +553,23 @@ export interface UfcFight {
   winner?: boolean | null
   opponent_name?: string | null
   set_name?: string | null
+  /** 'espn' (or absent: the ESPN-only reader) | 'ufc_strike' = the issuer's token traits, no result/round/clock/date. */
+  source?: string | null
+  /** UFC Strike's "Win Method" trait (source 'ufc_strike' only): "KO/TKO", "Submission", "Decision". */
+  win_method?: string | null
+}
+
+// UFC Strike's own traits, for an edition ESPN cannot place. The metadata names the opponent, the weight class,
+// the event and how the Moment's fighter won. It carries no round, clock or date, so none is shown, and no ESPN
+// link (there is no ESPN card to open).
+function strikeTraitsBlock(f: UfcFight): SlabStatBlock | null {
+  const opponent = (f.opponent_name ?? "").trim()
+  if (!opponent) return null
+  const chips: StatChip[] = []
+  const m = (f.win_method ?? "").trim()
+  if (m) chips.push({ label: "Method", value: /^submission$/i.test(m) ? "SUB" : /^decision$/i.test(m) ? "DEC" : m })
+  const detail = [`vs ${opponent}`, (f.weight_class ?? "").trim() || null, (f.event_name ?? "").trim() || null].filter(Boolean).join(" · ")
+  return { title: "This fight", detail, chips, link: null, linkLabel: null }
 }
 
 function methodFromSet(setName: string | null | undefined): string | null {
@@ -563,6 +580,7 @@ function methodFromSet(setName: string | null | undefined): string | null {
 }
 
 export function fightBlock(f: UfcFight | null | undefined): SlabStatBlock | null {
+  if (f && f.source === "ufc_strike") return strikeTraitsBlock(f)
   if (!f || f.completed !== true || typeof f.winner !== "boolean" || !f.opponent_name) return null
   const chips: StatChip[] = [{ label: "Result", value: f.winner ? "W" : "L" }]
   const method = f.winner ? methodFromSet(f.set_name) : null

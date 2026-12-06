@@ -234,3 +234,54 @@ export function ufcAptosSupplySentence(t: UfcAptosSupplyTotals): string {
   if (t.issuerHeld != null && t.issuerHeld > 0) parts.push(`UFC Strike's own wallets hold ${n(t.issuerHeld)}.`)
   return parts.join(" ")
 }
+
+// ── Supply boards on the UFC overview (2026-12-06) ───────────────────────────────────────────────────
+// Two short lists from the per-edition Aptos counts (ufc_aptos_collections, written by the census lane):
+// the editions with the fewest Moments in collectors' hands on Aptos, and the editions UFC Strike's own
+// wallets still hold the most of. Client-safe types + the pure picker; the reader is lib/ufc-aptos-supply-boards.ts.
+
+export interface UfcAptosSupplyBoardRow {
+  editionId: string
+  /** editions.external_id, for the edition link; null when the name read missed it. */
+  editionKey: string | null
+  fighter: string | null
+  setName: string | null
+  /** Moments on Aptos held by collectors (on Aptos minus UFC Strike's own stock). */
+  float: number
+  onAptos: number
+  minted: number
+  holders: number
+  issuerHeld: number
+}
+
+export interface UfcAptosSupplyBoards {
+  scarcest: UfcAptosSupplyBoardRow[]
+  storeStock: UfcAptosSupplyBoardRow[]
+}
+
+export interface UfcAptosSupplyCountRow {
+  edition_id: string | null
+  current_supply: number | null
+  max_supply: number | null
+  holders: number | null
+  issuer_held: number | null
+}
+
+/**
+ * Pure. Only editions whose supply, holder count and issuer stock were all read count (a missing read is not 0).
+ * Scarcest = smallest collector float of at least 1, ties broken by the smaller mint (rarer overall), then id.
+ * Store stock = most held by UFC Strike, at least 1.
+ */
+export function pickUfcAptosSupplyBoards(rows: readonly UfcAptosSupplyCountRow[], limit = 5): { scarcest: Omit<UfcAptosSupplyBoardRow, "editionKey" | "fighter" | "setName">[]; storeStock: Omit<UfcAptosSupplyBoardRow, "editionKey" | "fighter" | "setName">[] } {
+  const ok = [] as Omit<UfcAptosSupplyBoardRow, "editionKey" | "fighter" | "setName">[]
+  for (const r of rows) {
+    const { edition_id: id, current_supply: cur, max_supply: max, holders, issuer_held: iss } = r
+    if (!id || cur == null || max == null || holders == null || iss == null) continue
+    if (!(max > 0) || cur < 0 || cur > max || iss < 0 || iss > cur || holders < 0) continue
+    ok.push({ editionId: id, float: cur - iss, onAptos: cur, minted: max, holders, issuerHeld: iss })
+  }
+  const byId = (a: { editionId: string }, b: { editionId: string }) => (a.editionId < b.editionId ? -1 : a.editionId > b.editionId ? 1 : 0)
+  const scarcest = ok.filter((r) => r.float >= 1).sort((a, b) => a.float - b.float || a.minted - b.minted || byId(a, b)).slice(0, limit)
+  const storeStock = ok.filter((r) => r.issuerHeld >= 1).sort((a, b) => b.issuerHeld - a.issuerHeld || byId(a, b)).slice(0, limit)
+  return { scarcest, storeStock }
+}

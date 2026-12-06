@@ -46,8 +46,8 @@ concurrency:
 jobs:
   ingest:
     runs-on: ubuntu-latest
-    # Worst case: ingest 15 + wallet-link mint listing 12 + matching 9 + holdings 5 + listings 5 + supply 5 + census 27 min, plus setup.
-    timeout-minutes: 85
+    # Worst case: ingest 15 + wallet-link mint listing 12 + matching 9 + holdings 5 + listings 5 + traits 7 + supply 5 + census 27 min, plus setup.
+    timeout-minutes: 90
     steps:
       # ⭐ REPO-WIDE SCHEDULER HEARTBEAT (2026-12-02). One `gha-schedule-heartbeat`
       # row per run, tagged with the trigger, read by the pg_cron watchdog
@@ -155,6 +155,20 @@ jobs:
           flag=""
           if [ "$APPLY" = "true" ]; then flag="--apply"; fi
           node scripts/ufc-aptos-listings.mjs $flag --budget-sec 300
+      # 2026-12-06: UFC Strike's own fight traits per edition (opponent, method, weight class, event), read
+      # from one token's metadata. Fills only editions that have no row yet, so a normal run does nothing.
+      - name: Fight traits per edition (UFC Strike's token metadata)
+        if: ${{ !cancelled() }}
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          APTOS_API_KEY: ${{ secrets.APTOS_API_KEY }}
+          APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
+        run: |
+          set -euo pipefail
+          flag=""
+          if [ "$APPLY" = "true" ]; then flag="--apply"; fi
+          node scripts/ufc-aptos-traits.mjs $flag --budget-sec 420
       # 2026-12-06: how much of each edition exists on Aptos (current_supply had been read once, on 11-15) plus
       # holder counts, stalest first. Feeds the edition page's "On Aptos" tile and "% Listed". Last, so a slow
       # indexer never delays the sales / listings lanes above.

@@ -14,7 +14,8 @@ import { trackOutboundClick } from "@/lib/track-click"
 import type { PaniniCoverage } from "@/lib/panini/coverage"
 import { accentText } from "@/lib/accent-text"
 import { getEntityLabels } from "@/lib/entity-labels"
-import { ufcAptosSupplySentence, type UfcAptosSupplyTotals } from "@/lib/ufc-aptos"
+import { ufcAptosSupplySentence, type UfcAptosSupplyTotals, type UfcAptosSupplyBoards as UfcAptosSupplyBoardsData } from "@/lib/ufc-aptos"
+import UfcAptosSupplyBoards from "@/components/ufc/UfcAptosSupplyBoards"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -81,6 +82,8 @@ interface CollectionStats {
   // UFC Strike only (lib/ufc-aptos-supply.ts): how much of the mint exists on Aptos. null + failed = couldn't load.
   aptos_supply?: UfcAptosSupplyTotals | null
   aptos_supply_failed?: boolean
+  aptos_boards?: UfcAptosSupplyBoardsData | null
+  aptos_boards_failed?: boolean
   error?: string
 }
 
@@ -553,6 +556,11 @@ export default function CollectionOverviewClient({
       )}
 
       {marketCapSlot}
+
+      {/* UFC Strike: per-edition supply on Aptos, from the holder census (2026-12-06). Absent while stats load. */}
+      {isUfc && stats && !statsUnavailable && (
+        <UfcAptosSupplyBoards boards={stats.aptos_boards} failed={stats.aptos_boards_failed === true} accent={accent} />
+      )}
 
       {/* ── Sniper Deals + Pipeline Status ── */}
       <div className="rpc-ov-2col">

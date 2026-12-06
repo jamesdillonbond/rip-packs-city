@@ -205,10 +205,14 @@ export async function fetchFightSlabStats(
   try {
     return await withBoardBudget(
       (async (): Promise<CardSlabStatsRead> => {
-        const r = await client.rpc("get_ufc_moment_fight", { p_edition_id: edition.id })
+        // 2026-12-06: get_ufc_moment_fight_context = ESPN's answer, else UFC Strike's own token traits for the
+        // 63 editions ESPN cannot place (PRIDE FC, TUF finales, catchphrase sets). A database without it yet
+        // (migration 20261206203316 rolled back) falls back to the ESPN-only reader.
+        let r = await client.rpc("get_ufc_moment_fight_context", { p_edition_id: edition.id })
+        if (r.error && isFunctionMissing(r.error)) r = await client.rpc("get_ufc_moment_fight", { p_edition_id: edition.id })
         if (r.error) {
           if (isFunctionMissing(r.error)) return { ok: true, stats: null }
-          return { ok: false, error: r.error.message ?? "get_ufc_moment_fight failed" }
+          return { ok: false, error: r.error.message ?? "get_ufc_moment_fight_context failed" }
         }
         const block = fightBlock(r.data as UfcFight | null)
         return { ok: true, stats: block ? { game: block, season: null } : null }

@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { holderRow, holderQuery } from "../scripts/ufc-aptos-supply.mjs"
+import { holderRow, holderQuery, unmappedError } from "../scripts/ufc-aptos-supply.mjs"
 
 const read = (held: unknown, owners: unknown, issuer: unknown) => ({ h: { aggregate: { count: held, owners } }, s: { aggregate: { count: issuer } } })
 
@@ -54,5 +54,19 @@ describe("the lane's contract, read from its source", () => {
     const at = wf.indexOf("node scripts/ufc-aptos-supply.mjs $flag --budget-sec 300")
     expect(at).toBeGreaterThan(wf.indexOf("ufc-aptos-listings.mjs"))
     expect(wf.indexOf("ufc-aptos-census.mjs")).toBeGreaterThan(at)
+  })
+})
+
+describe("unmappedError (a new edition nobody has mapped)", () => {
+  it("none → null, so the run stays green", () => {
+    expect(unmappedError([])).toBeNull()
+  })
+  it("names the new collections and counts them", () => {
+    expect(unmappedError([{ id: "0x1", name: "ILIA TOPURIA | UFC 330", supply: 12 }])).toBe("1 new UFC Strike collection on Aptos not mapped to an edition: ILIA TOPURIA | UFC 330")
+    expect(unmappedError(Array.from({ length: 7 }, (_, i) => ({ id: "0x" + i, name: "N" + i })))).toMatch(/^7 new UFC Strike collections .*N4; …$/)
+  })
+  it("the logged row is red only for the supply listing or an unmapped collection", () => {
+    const src = readFileSync(join(process.cwd(), "scripts/ufc-aptos-supply.mjs"), "utf8")
+    expect(src).toMatch(/p_ok: supplyComplete && stats\.supply_read > 0 && stats\.unmapped_collections\.length === 0/)
   })
 })

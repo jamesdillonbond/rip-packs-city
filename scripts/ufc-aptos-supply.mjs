@@ -76,6 +76,13 @@ export function holderRow(data, supply) {
   return { holders: owners, issuer_held: issuerHeld }
 }
 
+// Pure: the pipeline error for issuer collections with no edition mapped, or null when there are none.
+export function unmappedError(unmapped) {
+  if (!Array.isArray(unmapped) || unmapped.length === 0) return null
+  const names = unmapped.slice(0, 5).map((u) => String(u?.name ?? u?.id ?? "?").slice(0, 60)).join("; ")
+  return `${unmapped.length} new UFC Strike collection${unmapped.length === 1 ? "" : "s"} on Aptos not mapped to an edition: ${names}${unmapped.length > 5 ? "; …" : ""}`
+}
+
 async function main() {
   let db = null
   let cols
@@ -156,7 +163,11 @@ async function main() {
     const { error } = await db.rpc("log_pipeline_run", {
       p_pipeline: "ufc-aptos-supply", p_started_at: new Date(t0).toISOString(), p_rows_found: cols.length,
       p_rows_written: stats.supply_read + stats.holders_read, p_rows_skipped: stats.supply_missing + stats.supply_rejected + stats.holders_failed,
-      p_ok: supplyComplete && stats.supply_read > 0, p_error: supplyComplete ? null : "supply listing incomplete", p_collection_slug: "ufc_strike",
+      // 2026-12-06: an issuer collection the crosswalk does not hold is a NEW EDITION nobody has mapped. It was
+      // only counted in extra, where nothing reads it; now the run is logged ok=false with the names, so the
+      // pipeline monitors surface it. The workflow step still passes (the supply read itself is fine).
+      p_ok: supplyComplete && stats.supply_read > 0 && stats.unmapped_collections.length === 0,
+      p_error: !supplyComplete ? "supply listing incomplete" : unmappedError(stats.unmapped_collections), p_collection_slug: "ufc_strike",
       p_cursor_before: null, p_cursor_after: null, p_extra: summary,
     })
     if (error) console.warn(`log_pipeline_run failed: ${error.message}`)

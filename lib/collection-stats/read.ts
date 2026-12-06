@@ -17,6 +17,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { readPaniniCoverage } from "@/lib/panini/coverage"
 import { readUfcAptosSupplyTotals } from "@/lib/ufc-aptos-supply"
+import { readUfcAptosSupplyBoards } from "@/lib/ufc-aptos-supply-boards"
 import { readPaniniOverviewDeals, readPaniniTopSales, PANINI_TOP_SALES_DAYS, PANINI_TOP_SALES_MIN_USD } from "@/lib/panini/overview-feeds"
 import { computeUfcAptosSniperFeed } from "@/lib/sniper/ufc-aptos"
 import { fromDbSlug, getCollection } from "@/lib/collections"
@@ -142,10 +143,13 @@ export async function readCollectionStats(
     if (isUfcSlug(normalizedSlug, (enriched as any).slug)) {
       // 2026-12-06: plus how much of the mint exists on Aptos (lib/ufc-aptos-supply.ts). A failed read nulls
       // the block and flags it; the overview then says it couldn't load, never a zero.
-      const [asks, supply] = await Promise.all([readUfcAptosOverviewAsks(), readUfcAptosSupplyTotals(client)])
+      const [asks, supply, boards] = await Promise.all([readUfcAptosOverviewAsks(), readUfcAptosSupplyTotals(client), readUfcAptosSupplyBoards(client)])
       Object.assign(enriched, asks, {
         aptos_supply: supply.ok ? supply.totals : null,
         aptos_supply_failed: !supply.ok,
+        // Per-edition lists (fewest on Aptos, most still held by UFC Strike): lib/ufc-aptos-supply-boards.ts.
+        aptos_boards: boards.ok ? boards.boards : null,
+        aptos_boards_failed: !boards.ok,
       })
     }
 

@@ -187,6 +187,22 @@ describe("UFC fight backs", () => {
     expect(fightBlock({ ...FIGHT, winner: null })).toBe(null)
     expect(fightBlock(null)).toBe(null)
   })
+  it("an edition ESPN cannot place shows UFC Strike's own traits: opponent, class, event, method; no round, clock, date or ESPN link", () => {
+    const b = fightBlock({ source: "ufc_strike", opponent_name: "Renzo Gracie", weight_class: "Openweight", event_name: "PRIDE FC 2000", win_method: "Submission" })
+    expect(b?.title).toBe("This fight")
+    expect(b?.detail).toBe("vs Renzo Gracie · Openweight · PRIDE FC 2000")
+    expect(b?.chips.map((c) => `${c.label} ${c.value}`)).toEqual(["Method SUB"])
+    expect(b?.link).toBeNull()
+  })
+  it("issuer traits with no method still name the opponent; with no opponent there is nothing to show", () => {
+    const b = fightBlock({ source: "ufc_strike", opponent_name: "Luke Rockhold", weight_class: null, event_name: null, win_method: null })
+    expect(b?.detail).toBe("vs Luke Rockhold")
+    expect(b?.chips).toEqual([])
+    expect(fightBlock({ source: "ufc_strike", opponent_name: null, win_method: "KO/TKO" })).toBe(null)
+  })
+  it("ESPN's answer tagged source 'espn' renders exactly as before", () => {
+    expect(fightBlock({ ...FIGHT, source: "espn" })).toEqual(fightBlock(FIGHT))
+  })
   it("the read: a UFC edition asks the fight reader; a missing reader is nothing; a failure is a failure", async () => {
     const card = { id: "u1", collection_slug: "ufc_strike", set_name: "UFC 303 KO TKO", player_names: ["Vinicius Oliveira"] }
     const calls: string[] = []
@@ -195,8 +211,20 @@ describe("UFC fight backs", () => {
       from() { throw new Error("no table reads") },
     })
     const r = await fetchCardSlabStats(card, mk({ data: FIGHT, error: null }) as never)
-    expect(calls).toEqual(["get_ufc_moment_fight"])
+    expect(calls).toEqual(["get_ufc_moment_fight_context"])
     expect(r.ok && r.stats?.game?.title).toBe("This fight")
+    // a database without the context reader yet falls back to the ESPN-only reader
+    const seen: string[] = []
+    const old = {
+      rpc(fn: string) {
+        seen.push(fn)
+        return Promise.resolve(fn === "get_ufc_moment_fight_context" ? { data: null, error: { code: "PGRST202", message: "Could not find the function" } } : { data: FIGHT, error: null })
+      },
+      from() { throw new Error("no table reads") },
+    }
+    const viaOld = await fetchCardSlabStats(card, old as never)
+    expect(seen).toEqual(["get_ufc_moment_fight_context", "get_ufc_moment_fight"])
+    expect(viaOld.ok && viaOld.stats?.game?.title).toBe("This fight")
     expect(await fetchCardSlabStats(card, mk({ data: null, error: { code: "PGRST202", message: "Could not find the function" } }) as never)).toEqual({ ok: true, stats: null })
     expect((await fetchCardSlabStats(card, mk({ data: null, error: { code: "57014", message: "canceling statement" } }) as never)).ok).toBe(false)
   })

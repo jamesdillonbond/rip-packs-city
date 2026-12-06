@@ -205,6 +205,30 @@ function looksLikeTypeParameterList(src, lt) {
   // text begins with `(`, and without it the tag reads as `<>` applied to a
   // call. It is the one live instance the first cut of this function got wrong.
   if (src[lt + 1] === ">") return false
+  // A CONSTRAINED type parameter, `<T extends { id: string }>(r: T) => …` (2026-12-06,
+  // lib/ufc-aptos-supply-boards.ts — a plain `.ts` file this helper read as JSX to its end, because the `{`
+  // bail-out below fired inside the constraint). `<Ident extends ` cannot open a JSX element in practice
+  // (it would be a boolean attribute named `extends`), so here the constraint's braces are balanced and
+  // skipped instead of ending the scan; quotes and newlines inside a constraint still end it. `=` is allowed
+  // (a default, `<T extends X = {}>`): the JSX attribute form `extends={…}` has no space and never gets here.
+  if (/^<[A-Za-z_$][\w$]*\s+extends\s/.test(src.slice(lt, lt + 80))) {
+    let angle = 0
+    let brace = 0
+    for (let j = lt; j < src.length && j < lt + 400; j++) {
+      const ch = src[j]
+      if (ch === "\n" || ch === "'" || ch === '"' || ch === "`") return false
+      if (ch === "{") { brace++; continue }
+      if (ch === "}") { brace--; if (brace < 0) return false; continue }
+      if (brace > 0) continue
+      if (ch === "<") { angle++; continue }
+      if (ch === ">" && src[j - 1] !== "=") {
+        angle--
+        if (angle > 0) continue
+        return src[j + 1] === "("
+      }
+    }
+    return false
+  }
   let depth = 0
   for (let j = lt; j < src.length; j++) {
     const ch = src[j]
