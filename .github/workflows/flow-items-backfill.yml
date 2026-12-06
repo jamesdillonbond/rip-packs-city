@@ -4,6 +4,7 @@ name: Flow items backfill (MFL + BALLERZ, dispatch-only)
 #   task=backfill  sales history [from, to], walked in 60k-block calls by 2 parallel slices (4 drew HTTP 429).
 #   task=openings  MFL Pack openings + the Players MFL delivered for them, same walk (2026-11-28).
 #   task=census    BALLERZ holder census, one call (2026-12-06); also runs daily from vercel.json.
+#   task=mfl-census  MFL squad census (Players / Clubs / Packs per known wallet), one call (2026-12-06); daily too.
 # The access node serves blocks from height 137,390,342 (2025-12-29); older history waits
 # for Dune (credits renew 2026-12-14). The live lane (vercel.json) starts at 172,646,057.
 # A call answering 207 had a window it could not read: it is re-run up to 3 times, and a
@@ -12,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: "catalog, backfill, openings or census"
+        description: "catalog, backfill, openings, census or mfl-census"
         required: true
         default: "backfill"
       from:
@@ -60,6 +61,22 @@ jobs:
           code=$(curl -sS -o out.json -w '%{http_code}' --max-time 590 -X POST \
             -H "Authorization: Bearer $TOKEN" \
             "https://www.rippackscity.com/api/flow-items-indexer?mode=census") || code=000
+          cat out.json; echo
+          echo "HTTP $code"
+          [ "$code" = "200" ]
+
+  mfl-census:
+    if: ${{ inputs.task == 'mfl-census' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Run the MFL squad census
+        env:
+          TOKEN: ${{ secrets.INGEST_SECRET_TOKEN }}
+        run: |
+          code=$(curl -sS -o out.json -w '%{http_code}' --max-time 590 -X POST \
+            -H "Authorization: Bearer $TOKEN" \
+            "https://www.rippackscity.com/api/flow-items-indexer?mode=mfl-census") || code=000
           cat out.json; echo
           echo "HTTP $code"
           [ "$code" = "200" ]

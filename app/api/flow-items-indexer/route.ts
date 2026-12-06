@@ -8,6 +8,7 @@ import { scanOpenings, writeOpenings } from "@/lib/flow-items/openings"
 import { readBallerzTemplates, readPackTemplates } from "@/lib/flow-items/catalog"
 import { fetchEventRange, readFromHolders, runScript } from "@/lib/flow-items/chain"
 import { applyGaiaDeposits, runBallerzCensus, scanGaiaDeposits } from "@/lib/flow-items/census"
+import { runMflSquadCensus } from "@/lib/flow-items/mfl-census"
 
 // ── Item-grain Flow sales indexer: MFL (players, clubs, packs) + BALLERZ ──────────
 //
@@ -34,6 +35,9 @@ const BACKFILL_PIPELINE = "flow-items-backfill"
 const OPENINGS_PIPELINE = "flow-items-openings-backfill"
 const CATALOG_PIPELINE = "flow-items-catalog"
 const CENSUS_PIPELINE = "ballerz-holder-census"
+// 2026-12-06: ?mode=mfl-census — how many MFL Players / Clubs / Packs each known wallet holds
+// (lib/flow-items/mfl-census.ts). Daily from vercel.json, 50 minutes after the BALLERZ census.
+const MFL_CENSUS_PIPELINE = "mfl-squad-census"
 const CURSOR_ID = "flow-items-indexer"
 const MAX_RANGE = 60_000
 
@@ -293,6 +297,21 @@ export async function POST(req: NextRequest) {
       error: r.error,
       extra,
     }, "ballerz")
+    return NextResponse.json({ ok: r.ok, error: r.error, ...extra }, { status: r.ok ? 200 : 500 })
+  }
+
+  if (mode === "mfl-census") {
+    await writeInvocationHeartbeat({ pipeline: MFL_CENSUS_PIPELINE, startedAtMs: start })
+    const r = await runMflSquadCensus(db, { runScript }, new Date().toISOString())
+    const extra = { ...r.counts, elapsed_ms: Date.now() - start }
+    await logRun(MFL_CENSUS_PIPELINE, startedAt, {
+      found: Number(r.counts.rows_offered ?? 0),
+      written: Number(r.counts.rows_written ?? 0),
+      skipped: 0,
+      ok: r.ok,
+      error: r.error,
+      extra,
+    })
     return NextResponse.json({ ok: r.ok, error: r.error, ...extra }, { status: r.ok ? 200 : 500 })
   }
 

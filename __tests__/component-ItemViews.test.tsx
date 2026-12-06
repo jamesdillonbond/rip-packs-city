@@ -27,6 +27,7 @@ const reads = {
   pulls: vi.fn(),
   search: vi.fn(),
   listStatus: vi.fn(),
+  squads: vi.fn(),
   listBoard: vi.fn(),
   age: vi.fn(),
 }
@@ -46,6 +47,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readRecentPulls: (...a: unknown[]) => reads.pulls(...a),
     searchItems: (...a: unknown[]) => reads.search(...a),
     readListingsStatus: (...a: unknown[]) => reads.listStatus(...a),
+    readMflSquadBoard: (...a: unknown[]) => reads.squads(...a),
     readListingBoard: (...a: unknown[]) => reads.listBoard(...a),
     readPlayerAge: (...a: unknown[]) => reads.age(...a),
     readItem: (...a: unknown[]) => reads.item(...a),
@@ -97,6 +99,8 @@ beforeEach(() => {
   reads.listBoard.mockReset()
   reads.listBoard.mockResolvedValue({ ok: true, value: { rows: [], matched: 0 } })
   reads.age.mockResolvedValue({ ok: true, value: null })
+  reads.squads.mockReset()
+  reads.squads.mockResolvedValue({ ok: true, value: { holders: 0, playerHolders: 0, players: 0, clubs: 0, packs: 0, systemPlayers: 0, oldestCheck: null, newestCheck: null, top: [] } })
   reads.search.mockReset()
   reads.search.mockResolvedValue({ ok: true, value: [] })
   reads.facets.mockResolvedValue({ ok: true, value: { teams: [{ team: "Anaheim Yachts", n: 230 }], total: 10024, bodies: [{ v: "Human III", n: 1793 }], roles: [{ v: "Captain", n: 371 }] } })
@@ -552,5 +556,39 @@ describe("2026-12-06 — MFL listings board and current age (read in a browser f
     reads.age.mockClear()
     await html(ItemDetail({ collection: mfl, kind: "club", nftId: 460 }))
     expect(reads.age).not.toHaveBeenCalled()
+  })
+})
+
+describe("2026-12-06 — biggest MFL squads RPC found", () => {
+  const board = { holders: 5120, playerHolders: 4800, players: 301234, clubs: 9100, packs: 21000, systemPlayers: 91669, oldestCheck: new Date().toISOString(), newestCheck: new Date().toISOString(), top: [
+    { address: "0xa03b3b2459971e5b", username: "TheVein", players: 588, clubs: 17, packs: 27 },
+    { address: "0x134afb685dcb97f8", username: null, players: 476, clubs: 16, packs: 6 },
+  ] }
+
+  it("before the first census: 'not counted yet' — never an empty board or 'nobody holds MFL'", async () => {
+    const out = await html(ItemOverview({ collection: mfl }))
+    expect(out).toContain('data-state="no-census"')
+    expect(out).not.toContain("found no MFL Players")
+  })
+
+  it("rows: username when RPC knows it, else a short address; each links that wallet's binder; says 'found', not 'all'", async () => {
+    reads.squads.mockResolvedValue({ ok: true, value: board })
+    const out = await html(ItemOverview({ collection: mfl }))
+    expect(out).toContain("Biggest squads RPC found")
+    expect(out).toContain("@TheVein")
+    expect(out).toContain('href="/mfl/collection?wallet=0xa03b3b2459971e5b"')
+    expect(out).not.toContain(">0x134afb685dcb97f8<") // shortened, not the raw address
+    expect(out).toContain("301,234 Players, 9,100 Clubs and 21,000 Packs in 5,120 wallets")
+    expect(out).toContain("this is not every holder")
+    expect(out).toContain("hold 91,669 more Players")
+    expect(out).not.toMatch(/all holders|every MFL holder/i)
+  })
+
+  it("a failed read says unavailable; BALLERZ never reads it", async () => {
+    reads.squads.mockResolvedValue({ ok: false, error: "timeout" })
+    expect(await html(ItemOverview({ collection: mfl }))).toContain("Couldn&#x27;t load MFL squads")
+    reads.squads.mockClear()
+    await html(ItemOverview({ collection: ballerz }))
+    expect(reads.squads).not.toHaveBeenCalled()
   })
 })

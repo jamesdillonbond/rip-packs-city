@@ -40,6 +40,8 @@ import {
   cleanItemSearch,
   type RecentPull,
   type ItemSearchRow,
+  readMflSquadBoard,
+  type SquadBoard,
   readListingsStatus,
   readListingBoard,
   readPlayerAge,
@@ -222,6 +224,45 @@ function SearchResults({ rows, q }: { rows: ItemSearchRow[]; q: string }) {
 
 const PULLS_DAYS = 7
 
+/**
+ * The biggest MFL squads RPC FOUND in the wallets it knows. Never "all holders": a wallet RPC has
+ * never seen is not scanned. Before the first census there is no check time — that is "not
+ * counted yet", not "nobody holds MFL".
+ */
+function SquadBoardPanel({ board }: { board: SquadBoard }) {
+  if (!board.newestCheck) return <p style={muted} data-state="no-census">{"RPC has not counted MFL squads yet. It counts them once a day."}</p>
+  if (board.top.length === 0) return <p style={muted} data-state="empty">{"RPC found no MFL Players in the wallets it knows."}</p>
+  return (
+    <>
+      <div className="rpc-table-wrapper">
+        <table className="rpc-table">
+          <thead>
+            <tr>
+              <th scope="col">Collector</th>
+              <th scope="col" style={{ textAlign: "right" }}>Players</th>
+              <th scope="col" style={{ textAlign: "right" }}>Clubs</th>
+              <th scope="col" style={{ textAlign: "right" }}>Packs</th>
+            </tr>
+          </thead>
+          <tbody>
+            {board.top.map((h) => (
+              <tr key={h.address}>
+                <td><Link href={`/mfl/collection?wallet=${encodeURIComponent(h.address)}`} prefetch={false}>{h.username ? `@${h.username}` : shortAddress(h.address)}</Link></td>
+                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCount(h.players)}</td>
+                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCount(h.clubs)}</td>
+                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCount(h.packs)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
+        {`Counted ${timeAgo(board.newestCheck)} across the Flow wallets RPC knows: ${formatCount(board.players)} Players, ${formatCount(board.clubs)} Clubs and ${formatCount(board.packs)} Packs in ${formatCount(board.holders)} wallets. A wallet RPC has never seen is not counted, so this is not every holder.${board.systemPlayers > 0 ? ` MFL's own accounts hold ${formatCount(board.systemPlayers)} more Players waiting to be pulled; they are left off.` : ""}`}
+      </p>
+    </>
+  )
+}
+
 /** MFL's own page for a Player (where a listing is bought). */
 function mflPlayerHref(playerId: number): string {
   return `https://app.playmfl.com/players/${playerId}`
@@ -313,7 +354,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
   const isMfl = collection.id === "mfl"
-  const [overview, recent, top, ladder, clubs, packReturns, packResale, pulls] = await Promise.all([
+  const [overview, recent, top, ladder, clubs, packReturns, packResale, pulls, squads] = await Promise.all([
     readItemOverview(cid, 30),
     readSales(cid, { limit: 15 }),
     readSales(cid, { sort: "price", days: 30, limit: 10 }),
@@ -322,6 +363,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
     isMfl && PACK_RETURNS_PUBLISHED ? readPackReturns() : Promise.resolve(null),
     isMfl && PACK_RETURNS_PUBLISHED ? readPackResale(30) : Promise.resolve(null),
     isMfl ? readRecentPulls(PULLS_DAYS, 12) : Promise.resolve(null),
+    isMfl ? readMflSquadBoard(25) : Promise.resolve(null),
   ])
   const transfers = overview.ok ? kinds0(isMfl).reduce((a, k) => a + (overview.value.byKind[k]?.transfers ?? 0), 0) : 0
   const [ballerFacets, ballerSummary, ballerBoard] = isMfl
@@ -402,6 +444,13 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
           <h2 style={h2}>{`Best pulls · ${PULLS_DAYS} days`}</h2>
           <p style={{ ...muted, marginBottom: 12 }}>The highest-rated Players collectors pulled from MFL Packs this week.</p>
           {pulls.ok ? <RecentPulls pulls={pulls.value.pulls} openings={pulls.value.openings} days={PULLS_DAYS} /> : <Unavailable what="recent pulls" />}
+        </section>
+      ) : null}
+
+      {isMfl && squads ? (
+        <section className="rpc-card" style={card} aria-label="Biggest squads" id="squads">
+          <h2 style={h2}>Biggest squads RPC found</h2>
+          {squads.ok ? <SquadBoardPanel board={squads.value} /> : <Unavailable what="MFL squads" />}
         </section>
       ) : null}
 

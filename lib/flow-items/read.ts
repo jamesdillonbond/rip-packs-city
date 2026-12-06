@@ -1123,3 +1123,46 @@ export async function readPlayerAge(playerId: number): Promise<Read<{ age: numbe
   }
 }
 
+// ── MFL squads found (2026-12-06, mfl_wallet_holdings — lib/flow-items/mfl-census.ts) ─────────
+export interface SquadBoard {
+  /** Wallets RPC found holding any MFL item, system accounts left out. NOT every holder. */
+  holders: number
+  playerHolders: number
+  players: number
+  clubs: number
+  packs: number
+  /** Players sitting in MFL's own accounts (pack distribution), not in `players`. */
+  systemPlayers: number
+  oldestCheck: string | null
+  newestCheck: string | null
+  top: Array<{ address: string; username: string | null; players: number; clubs: number; packs: number }>
+}
+
+/** ok + newestCheck null = the census has not run yet (not "nobody holds MFL"). */
+export async function readMflSquadBoard(limit = 25): Promise<Read<SquadBoard>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_squad_board", { p_limit: limit }), "flow-items/mfl-squads")
+    if (error || !data || typeof data !== "object") return { ok: false, error: String(error?.message ?? "no data") }
+    const d = data as Record<string, unknown>
+    const n = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v))
+    const holders = n(d.holders), players = n(d.players), clubs = n(d.clubs), packs = n(d.packs)
+    if (holders === null || players === null || clubs === null || packs === null || !Array.isArray(d.top)) return { ok: false, error: "squad board: unexpected shape" }
+    return {
+      ok: true,
+      value: {
+        holders, players, clubs, packs,
+        playerHolders: n(d.player_holders) ?? 0,
+        systemPlayers: n(d.system_players) ?? 0,
+        oldestCheck: (d.oldest_check as string | null) ?? null,
+        newestCheck: (d.newest_check as string | null) ?? null,
+        top: (d.top as Array<Record<string, unknown>>).map((t) => ({
+          address: String(t.address), username: (t.username as string | null) ?? null,
+          players: Number(t.players), clubs: Number(t.clubs), packs: Number(t.packs),
+        })),
+      },
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
