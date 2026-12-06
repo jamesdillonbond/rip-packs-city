@@ -1,5 +1,7 @@
 # Cowork (onboarding audit follow-up) — 2026-12-06 12:19 PM PT (20:19 UTC)
 
+> **PARTIALLY RESOLVED 2026-12-06 1:29 PM PT (same session; Trevor: "Don't stop until there's nothing left unresolved").** Shipped in `scripts/panini-collector-walk.mjs` (commit "Panini linked walk: rotate by batch, finish what fits"): option 1 (the linked batch rotates its start by 2-hour slot, stride 3) and a variant of the lever this filing said not to pull alone — a profile whose collection count fits the batch's REMAINING budget (estimate 45 s each, up to 20 min) gets the time to finish, so it completes and retires; start + cap never passes the 36-min budget. No `.bat` changed, so the laptop's self-update does not defer it. Option 2 (per-collection completeness) and option 3 (the 20 s → 40 s per collection) are NOT done. Watch: the falsifier below.
+
 Read-only finding. Nothing in the Panini walker, its receiver or its schedule was changed: another session is working Panini today, and the fix needs the walker's own browser on Trevor's box. Every number is a dated sample.
 
 ## 1. A linked Panini profile with 13 or more collections has not had a complete read since 11-25 (MEDIUM, member-visible — for the session that owns `panini-collector-walk`)

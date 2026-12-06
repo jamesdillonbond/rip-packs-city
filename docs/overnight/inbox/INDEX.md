@@ -36,7 +36,7 @@ failure it documents.
 
 ## 2026-12-06 — 5 filings
 
-- [Linked Panini profiles with 13+ collections have had no complete read since 11-25: 32 of 331 walks complete in 72 h, 36–46 s a collection against a 4-minute cap, and the day-keyed rotation re-reads the same six; three options, cheapest first — Cowork onboarding audit, MEDIUM](2026-12-06T2019Z-cowork-panini-linked-profile-walks-never-complete.md)
+- [PARTIALLY RESOLVED 12-06 (rotate by batch + finish what fits) — Linked Panini profiles with 13+ collections have had no complete read since 11-25: 32 of 331 walks complete in 72 h, 36–46 s a collection against a 4-minute cap, and the day-keyed rotation re-reads the same six; three options, cheapest first — Cowork onboarding audit, MEDIUM](2026-12-06T2019Z-cowork-panini-linked-profile-walks-never-complete.md)
 
 - [Candy: on 75 of 227 scored sales the published price sat > 10 % below a plain median of the edition's own recent sales (26.7 % within ±25 % vs 50.7 %); backtest 44.4 % / 35.0 %; worked example and paired query — Cowork Candy audit, MEDIUM](2026-12-06T1845Z-cowork-candy-thin-edition-price-held-below-its-own-sales.md)
 
