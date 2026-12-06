@@ -1108,6 +1108,39 @@ describe("CollectionTabClient — saved wallets", () => {
     expect(fetchMock.mock.calls.map((c) => String(c[0])).some((u) => u.startsWith("/api/profile/saved-wallets"))).toBe(false)
   })
 
+  // 2026-12-06 four-way sweep: a signed-out visitor who has looked a wallet up
+  // HAS an owner key on the device, so the case above (no key at all) never
+  // exercised the request that 401'd on every binder view.
+  it("a signed-out visitor WITH a device key never calls the session-gated route", async () => {
+    ownerKey = "0xmine"
+    searchParams = new URLSearchParams("wallet=0xmine")
+    const base = fetchMock.getMockImplementation() as (input: unknown) => Promise<Response>
+    fetchMock.mockImplementation(async (input: unknown) => {
+      if (String(input).startsWith("/api/profile/me")) return json(200, { user: null })
+      return base(input)
+    })
+    render(<CollectionTabClient />)
+    await waitFor(() => expect(screen.getByTestId("moment-table").getAttribute("data-rows")).toBe("1"))
+    await new Promise((r) => setTimeout(r, 40))
+    const urls = fetchMock.mock.calls.map((c) => String(c[0]))
+    expect(urls.some((u) => u.startsWith("/api/profile/me"))).toBe(true)
+    expect(urls.some((u) => u.startsWith("/api/profile/saved-wallets"))).toBe(false)
+  })
+
+  it("an UNKNOWN session (the identity read failed) still reads saved wallets", async () => {
+    ownerKey = "0xmine"
+    const base = fetchMock.getMockImplementation() as (input: unknown) => Promise<Response>
+    fetchMock.mockImplementation(async (input: unknown) => {
+      if (String(input).startsWith("/api/profile/me")) return json(500, {})
+      return base(input)
+    })
+    render(<CollectionTabClient />)
+    await waitFor(() => {
+      const urls = fetchMock.mock.calls.map((c) => String(c[0]))
+      expect(urls.some((u) => u.startsWith("/api/profile/saved-wallets"))).toBe(true)
+    })
+  })
+
   it("survives a saved-wallets read that fails", async () => {
     ownerKey = "0xmine"
     searchParams = new URLSearchParams("wallet=0xmine")

@@ -35,6 +35,13 @@ select optgroup {
   }
 }
 
+/* A placeholder longer than its field ends in an ellipsis, not half a letter.
+   Measured 2026-12-06 at 390px on seven fields. Short comment on purpose. */
+input:placeholder-shown,
+textarea:placeholder-shown {
+  text-overflow: ellipsis;
+}
+
 /* The keyboard focus ring lives in app/layout.tsx (FOCUS_RING_CSS), not here. */
 
 /* Tap targets in the nav and footer link columns. Measured 2026-09-20 at

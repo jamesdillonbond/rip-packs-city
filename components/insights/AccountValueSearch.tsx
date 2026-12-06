@@ -22,6 +22,7 @@ export default function AccountValueSearch() {
         variant="inline"
         destination="share"
         placeholder="Top Shot username or Flow wallet (0x…)"
+        compactPlaceholder="Username or 0x wallet"
         ariaLabel="See your account's total value — Top Shot username or Flow wallet"
         submitLabel="See value →"
         pendingLabel="…"

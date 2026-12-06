@@ -255,7 +255,8 @@ function SeriesOverview({ rows }: { rows: SetsSeriesOverviewRow[] }) {
                 ]}
               />
               <Legend
-                formatter={(v) => COLLECTION_LABEL[v] ?? v}
+                // The label takes the theme text colour, not the bar's hue (2026-12-06).
+                formatter={(v) => <span style={{ color: "var(--rpc-text-secondary)" }}>{COLLECTION_LABEL[v] ?? v}</span>}
                 wrapperStyle={{ fontSize: "11px" }}
               />
               {collectionsPresent.map((c) => (

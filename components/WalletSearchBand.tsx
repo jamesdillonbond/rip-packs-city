@@ -78,10 +78,13 @@ const SUPPRESSED = new Set([
   "/insights/squeeze-check", // wallet-scoped tool with its own input
 ])
 
-const COPY: Record<string, { title: string; placeholder: string; hint: ReactNode }> = {
+// `compact` is the phone-width placeholder (2026-12-06): only the entries whose
+// full line is cut off at 390 px carry one.
+const COPY: Record<string, { title: string; placeholder: string; compact?: string; hint: ReactNode }> = {
   "nba-top-shot": {
     title: "What's your collection worth?",
     placeholder: "Top Shot username or 0x wallet…",
+    compact: "Username or 0x wallet",
     hint: "Free, no signup. Total FMV + your top moments.",
   },
   // Candy MLB is on Solana, so the __default copy ("Flow wallet address (0x…)")
@@ -107,6 +110,7 @@ const COPY: Record<string, { title: string; placeholder: string; hint: ReactNode
   __insights: {
     title: "Check your own wallet",
     placeholder: "Top Shot username or 0x wallet…",
+    compact: "Username or 0x wallet",
     hint: "Free, no signup. Runs the full Top Collector Report.",
   },
 }
@@ -280,6 +284,7 @@ export default function WalletSearchBand({
         // tc-report is the public deep report. Never /dashboard (auth-gated).
         destination={scope === "insights" ? "tc-report" : "share"}
         placeholder={copy.placeholder}
+        compactPlaceholder={copy.compact}
         ariaLabel="Look up a Top Shot username or Flow wallet address"
         submitLabel="Go →"
         pendingLabel="…"

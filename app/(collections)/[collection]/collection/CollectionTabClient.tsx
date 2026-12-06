@@ -386,6 +386,12 @@ function WalletMomentsBody() {
   const savedWalletsKey = ownerKey ? "saved-wallets:" + ownerKey : "saved-wallets:none"
   const savedWalletsFetcher = useCallback(async function() {
     if (!ownerKey) return { wallets: [] as any[] }
+    // Session-gated route. A signed-OUT visitor who has looked a wallet up
+    // carries an owner key on the device, so this fired a request that could
+    // only 401 on every binder view (2026-12-06 four-way sweep) — the third
+    // caller the 10-18 gate missed. Skip ONLY on a definite signed-out; an
+    // unknown must not hide a signed-in collector's saved wallets.
+    if ((await signedInOnce()) === false) return { wallets: [] as any[] }
     const res = await fetch("/api/profile/saved-wallets?ownerKey=" + encodeURIComponent(ownerKey))
     if (!res.ok) return { wallets: [] as any[] }
     return await res.json()

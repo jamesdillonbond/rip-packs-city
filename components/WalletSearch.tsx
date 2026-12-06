@@ -28,6 +28,7 @@
 
 import { useCallback, useState, type CSSProperties, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
+import { useNarrowViewport } from "@/lib/hooks/use-narrow-viewport"
 import { trackFunnelEvent } from "@/lib/track-funnel"
 import { isSupportedAddress } from "@/lib/address"
 
@@ -111,11 +112,20 @@ const SCOPED_CSS = `
 .rpc-wallet-search-go:hover:not(:disabled){background:var(--rpc-red-fill-hover);}
 `
 
+// The box's own words when a caller supplies none. COMPACT is what a phone gets:
+// measured 2026-12-06 at 390 px the long one rendered as "Top Shot username, 0x w"
+// — cut mid-word on the first field a new visitor is asked to use. It names no
+// chain on purpose: the box takes a Dapper username, a Flow address and a Solana
+// one, and the line above it on every placement already says which.
+export const DEFAULT_WALLET_PLACEHOLDER = "Top Shot username, 0x wallet, or moment ID"
+export const COMPACT_WALLET_PLACEHOLDER = "Username or wallet"
+
 export default function WalletSearch({
   surface,
   variant = "hero",
   destination = "share",
-  placeholder = "Top Shot username, 0x wallet, or moment ID",
+  placeholder,
+  compactPlaceholder,
   ariaLabel = "Search Top Shot username, Flow wallet, or moment ID",
   submitLabel = "ANALYZE →",
   pendingLabel = "ANALYZING…",
@@ -134,6 +144,15 @@ export default function WalletSearch({
   variant?: WalletSearchVariant
   destination?: WalletSearchDestination
   placeholder?: string
+  /**
+   * Shown instead of `placeholder` at phone width (lib/hooks/use-narrow-viewport),
+   * where the long one is cut off mid-word. Omit it and a caller that also omits
+   * `placeholder` gets the default pair; a caller with its OWN placeholder keeps
+   * it at every width unless it passes this too — never swap a caller's words
+   * for a generic line it did not ask for. The accessible name is `ariaLabel`
+   * and does not change with width.
+   */
+  compactPlaceholder?: string
   ariaLabel?: string
   submitLabel?: string
   pendingLabel?: string
@@ -157,6 +176,10 @@ export default function WalletSearch({
   onSubmitValue?: (raw: string) => void
 }) {
   const router = useRouter()
+  const narrow = useNarrowViewport()
+  const fullPlaceholder = placeholder ?? DEFAULT_WALLET_PLACEHOLDER
+  const shortPlaceholder = compactPlaceholder ?? (placeholder == null ? COMPACT_WALLET_PLACEHOLDER : null)
+  const shownPlaceholder = narrow && shortPlaceholder ? shortPlaceholder : fullPlaceholder
   const [value, setValue] = useState("")
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -284,7 +307,7 @@ export default function WalletSearch({
           enterKeyHint="search"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder={placeholder}
+          placeholder={shownPlaceholder}
           style={{
             flex: 1,
             minWidth: 0,

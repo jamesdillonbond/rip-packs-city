@@ -60,6 +60,15 @@ export function totalLabel(p: Pick<Point, "moments_usd" | "packs_usd">): string 
 
 const mono = "var(--font-mono, monospace)"
 const PACK_COLOR = "#F59E0B"
+
+// recharts colours a bare <Legend />'s TEXT with the series hue. Measured
+// 2026-12-06 on the signed-in dashboard in light theme, 10px labels: "Sealed
+// packs" 2.0:1, "Panini cards" 2.4:1, "Moments" 4.1:1. The swatch keeps the hue;
+// the label takes the theme-aware text colour (the 11-17 analytics-legend fix,
+// which this card post-dates and never got).
+function legendLabel(value: string) {
+  return <span style={{ color: "var(--rpc-text-secondary)" }}>{value}</span>
+}
 const CARD_COLOR = "#60A5FA"
 
 type TipEntry = { dataKey?: unknown; value?: unknown; payload?: Point }
@@ -138,7 +147,7 @@ export default function ValueHistoryCard() {
                   <YAxis tickFormatter={fmtAxisUsd} tick={{ fill: "var(--rpc-text-muted)", fontSize: 9, fontFamily: mono }}
                     axisLine={{ stroke: "var(--rpc-border)" }} tickLine={false} width={50} />
                   <Tooltip content={<StackTooltip />} />
-                  {hasPacks || hasCards ? <Legend wrapperStyle={{ fontSize: 10, fontFamily: mono }} /> : null}
+                  {hasPacks || hasCards ? <Legend wrapperStyle={{ fontSize: 10, fontFamily: mono }} formatter={legendLabel} /> : null}
                   <Area type="monotone" stackId="value" dataKey="moments_usd" name="Moments"
                     stroke="var(--rpc-red, #E03A2F)" fill="var(--rpc-red, #E03A2F)" fillOpacity={0.35} strokeWidth={2}
                     dot={false} connectNulls={false} isAnimationActive={false} />

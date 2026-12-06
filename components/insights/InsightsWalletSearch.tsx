@@ -25,6 +25,7 @@ export default function InsightsWalletSearch() {
       variant="inline"
       destination="tc-report"
       placeholder="Run a report — Top Shot username or Flow wallet (0x…)"
+      compactPlaceholder="Username or 0x wallet"
       ariaLabel="Run a Top Collector Report for a Top Shot username or Flow wallet"
       submitLabel="Run →"
       pendingLabel="…"

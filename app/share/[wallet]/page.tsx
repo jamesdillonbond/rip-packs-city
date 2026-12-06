@@ -377,6 +377,7 @@ export default async function SharePage(props: { params: Promise<{ wallet: strin
             variant="inline"
             destination="share"
             placeholder="Top Shot username or 0x wallet…"
+            compactPlaceholder="Username or 0x wallet"
             ariaLabel="Look up your own Top Shot username or Flow wallet address"
             submitLabel="Go →"
             pendingLabel="…"

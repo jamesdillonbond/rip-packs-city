@@ -170,6 +170,8 @@ function HourlySparkline({ rows }: { rows: PulseHourlyRow[] }) {
           <Tooltip content={<HourlyTooltip />} />
           <Legend
             wrapperStyle={{ fontSize: 10, color: accentText("#a1a1aa") }}
+            // The label takes the theme text colour, not the bar's hue (2026-12-06).
+            formatter={(value: string) => <span style={{ color: "var(--rpc-text-secondary)" }}>{value}</span>}
             iconSize={8}
             verticalAlign="top"
             align="right"
