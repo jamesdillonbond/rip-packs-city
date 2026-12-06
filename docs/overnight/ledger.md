@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 11:28 AM PT — 🛠️ shipped (code) — Hardcourt lineup picker counts a player listed under two spellings once (daily lineup task, scheduled)
+- Tonight Hardcourt listed "Luka Dončić" + "Luka Doncic" and "Alperen Sengun" + "Alperen Şengün" as separate names; the picker keyed its best-Moment map by raw name, ranked Luka twice, the second click found no button, and the lineup stopped at 4/5 unsaved. Finished by hand with the same scoring (SGA 5th, Towns bench) and verified saved + Daily Free ENTERED.
+- Fix: `lib/hardcourt/lineup-picker.ts` groups by the normalised `key()` (best Moment and depth count); new test in `__tests__/hardcourt-lineup-picker.test.ts` (fails on the old code — planted-defect checked).
+- Revert: revert the code commit by message "hardcourt picker: one player under two spellings".
+
 ### 2026-12-06 · 11:24 AM PT — 🛠️ shipped (code) — BALLERZ: Gaia deposits on the 10-minute lane, census time limit 300 → 600 s, held Ballerz marked on a team page (Cowork cloud, attended; Trevor: "Keep going")
 - **Gaia deposits** (`lib/flow-items/census.ts` `scanGaiaDeposits` / `applyGaiaDeposits`, wired into the live tick of `/api/flow-items-indexer`): the lane now also reads `A.8b148183c28ff88f.Gaia.Deposit` over its range. Each deposited Baller is re-read from the wallet it arrived in and stored with that holder; a wallet RPC had not seen is added to `flow_wallet_candidates` (source `gaia_deposit`), so the next census reads the rest of what it holds. A failed window holds the cursor below it; a failed write holds the whole range; both fail the run. `extra.gaia_deposits` carries the counts.
 - **Budget:** `maxDuration` 300 → 600 on the route (the census used 160 s over 296,591 wallets); the workflow's `task=census` call waits 590 s.
