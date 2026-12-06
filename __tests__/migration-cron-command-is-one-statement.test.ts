@@ -55,6 +55,13 @@ export const SUPERSEDED: Record<string, { by: string; job: string }> = {
     by: "20261202082709_audit_20261202_weekly_realign_runs_as_cron_heavy_single_statement.sql",
     job: "rpc-weekly-topshot-realign",
   },
+  // 2026-12-06 ~12:20 PM PT: job 979 re-scheduled with `SET statement_timeout = '300s'; SELECT …`; replaced ~12:26 PM PT
+  // (first run would have been 3:15 PM PT) by a cron_heavy one-statement job (981). This guard caught it on CI, after
+  // the push: the local run that preceded the push did not include this file.
+  "20261206201643_audit_20261206_panini_set_sales_cache_every_3h_with_budget.sql": {
+    by: "20261206202610_audit_20261206_panini_set_sales_cache_job_runs_as_cron_heavy_single_statement.sql",
+    job: "rpc-panini-set-sales-cache",
+  },
 }
 
 describe("a pg_cron command scheduled by a migration is ONE statement (no SET-prefix, no `a; b`)", () => {
