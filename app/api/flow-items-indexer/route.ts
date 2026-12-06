@@ -9,6 +9,7 @@ import { readBallerzTemplates, readPackTemplates } from "@/lib/flow-items/catalo
 import { fetchEventRange, readFromHolders, runScript } from "@/lib/flow-items/chain"
 import { applyGaiaDeposits, runBallerzCensus, scanGaiaDeposits } from "@/lib/flow-items/census"
 import { runMflSquadCensus } from "@/lib/flow-items/mfl-census"
+import { runMflCatalogWalk } from "@/lib/flow-items/mfl-catalog"
 import { runBallerzEvmRead } from "@/lib/flow-items/evm"
 
 // ── Item-grain Flow sales indexer: MFL (players, clubs, packs) + BALLERZ ──────────
@@ -39,6 +40,7 @@ const CENSUS_PIPELINE = "ballerz-holder-census"
 // 2026-12-06: ?mode=mfl-census — how many MFL Players / Clubs / Packs each known wallet holds
 // (lib/flow-items/mfl-census.ts). Daily from vercel.json, 50 minutes after the BALLERZ census.
 const MFL_CENSUS_PIPELINE = "mfl-squad-census"
+const MFL_CATALOG_PIPELINE = "mfl-player-catalog"
 // 2026-12-06: ?mode=evm — BALLERZ bridged to Flow EVM: their holders and OpenSea (Seaport) sales,
 // read from the EVM explorer (lib/flow-items/evm.ts). Daily from vercel.json, after the census.
 const EVM_PIPELINE = "ballerz-evm-read"
@@ -333,6 +335,25 @@ export async function POST(req: NextRequest) {
     const r = await runMflSquadCensus(db, { runScript }, new Date().toISOString())
     const extra = { ...r.counts, elapsed_ms: Date.now() - start }
     await logRun(MFL_CENSUS_PIPELINE, startedAt, {
+      found: Number(r.counts.rows_offered ?? 0),
+      written: Number(r.counts.rows_written ?? 0),
+      skipped: 0,
+      ok: r.ok,
+      error: r.error,
+      extra,
+    })
+    return NextResponse.json({ ok: r.ok, error: r.error, ...extra }, { status: r.ok ? 200 : 500 })
+  }
+
+  // MFL Player catalog (2026-12-06): every Player's traits read from the contract with no holder.
+  // No from/to = today's seventh of the id space (daily cron); from/to = a backfill range.
+  if (mode === "mfl-catalog") {
+    await writeInvocationHeartbeat({ pipeline: MFL_CATALOG_PIPELINE, startedAtMs: start })
+    const fromRaw = req.nextUrl.searchParams.get("from")
+    const toRaw = req.nextUrl.searchParams.get("to")
+    const r = await runMflCatalogWalk(db, { runScript }, { from: fromRaw === null ? null : Number(fromRaw), to: toRaw === null ? null : Number(toRaw) }, new Date().toISOString())
+    const extra = { ...r.counts, elapsed_ms: Date.now() - start }
+    await logRun(MFL_CATALOG_PIPELINE, startedAt, {
       found: Number(r.counts.rows_offered ?? 0),
       written: Number(r.counts.rows_written ?? 0),
       skipped: 0,

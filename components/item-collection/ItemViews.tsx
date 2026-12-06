@@ -46,6 +46,8 @@ import {
   readListingsStatus,
   readListingBoard,
   readPlayerAge,
+  readMflPlayerHolder,
+  readMflRatingRarity,
   LISTING_BOARD_MIN_COMPS,
   LISTING_BOARD_DEFAULT_MAX_AGE,
   LISTINGS_HORIZON_DAYS,
@@ -696,7 +698,7 @@ function Pager({ page, hasMore, total, hrefFor, prev = "← Newer", next = "Olde
 export async function ItemDetail({ collection, kind, nftId }: { collection: Collection; kind: FlowItemKind; nftId: number }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
-  const [item, sales, ladder, clubLadder, opening, freshRead, ageRead] = await Promise.all([
+  const [item, sales, ladder, clubLadder, opening, freshRead, ageRead, holderRead] = await Promise.all([
     readItem(cid, kind, nftId),
     readSales(cid, { kind, nftId, limit: 50 }),
     kind === "player" ? readPlayerComps(30) : Promise.resolve(null),
@@ -704,6 +706,7 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
     kind === "pack" ? readPackOpening(nftId) : Promise.resolve(null),
     kind === "player" ? readFreshPlayers([nftId]) : Promise.resolve(null),
     kind === "player" && collection.id === "mfl" ? readPlayerAge(nftId) : Promise.resolve(null),
+    kind === "player" && collection.id === "mfl" ? readMflPlayerHolder(nftId) : Promise.resolve(null),
   ])
   // Current age comes from MFL's own API (not on chain). Unread or failed: the line is simply absent.
   const age = ageRead?.ok ? ageRead.value : null
@@ -719,6 +722,11 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
   const comp = kind === "player" && !compsFailed && ladder?.ok && it ? compValueForPlayer(ladder.value, it.overall, positionGroup(it.positions), isFresh) : null
   const club = kind === "club" && clubLadder?.ok && it ? clubValueFor(clubLadder.value, it.division) : null
   const traits = it?.traits ? Object.entries(it.traits).filter(([k]) => k !== "name") : []
+  // Scarcity by rating (2026-12-06): asked only once the Player's own rating is known. A failed
+  // read leaves the line out — it never says "1 of 0".
+  const rarityRead = kind === "player" && collection.id === "mfl" && it?.overall != null ? await readMflRatingRarity(it.overall) : null
+  const rarity = rarityRead?.ok && rarityRead.value.atOrAbove > 0 ? rarityRead.value : null
+  const holder = holderRead?.ok ? holderRead.value : undefined
 
   return (
     <div data-item-grain={collection.id} data-item-kind={kind}>
@@ -731,8 +739,22 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
           <div className="rpc-label">{`${collection.label} ${unit} · #${nftId}`}</div>
           <h1 style={{ ...h2, fontSize: 26, margin: "6px 0 8px" }}>{title}</h1>
           {it ? <p style={muted}>{itemSubtitle(kind, it.overall, it.positions, it.division)}{age ? <span data-fact="age" title={`MFL's own figure, read ${timeAgo(age.read_at)}. Players age each season.`}>{` · Age ${age.age}`}</span> : null}</p> : null}
+          {rarity && it?.overall != null ? (
+            <p style={muted} data-fact="rating-rarity">{`${formatCount(rarity.atOrAbove)} of the ${formatCount(rarity.playersRead)} Players RPC has read on chain are rated ${it.overall} or higher; ${formatCount(rarity.same)} are rated exactly ${it.overall}.`}</p>
+          ) : null}
+          {holder ? (
+            <p style={muted} data-fact="holder" data-holder-kind={holder.kind}>
+              {holder.kind === "mfl"
+                ? `Still in MFL's own distribution account: not pulled from a Pack yet (checked ${timeAgo(holder.checkedAt)}).`
+                : holder.kind === "collector"
+                  ? <>{"Held by "}<Link href={`/mfl/collection?wallet=${encodeURIComponent(holder.address)}`} prefetch={false}>{holder.username ? `@${holder.username}` : shortAddress(holder.address)}</Link>{` (checked ${timeAgo(holder.checkedAt)}).`}</>
+                  : `In an account RPC cannot identify as a collector's, ${shortAddress(holder.address)} (checked ${timeAgo(holder.checkedAt)}).`}
+            </p>
+          ) : holder === null && it ? (
+            <p style={muted} data-fact="holder" data-holder-kind="not-found">{"RPC has not found this Player in a wallet it knows."}</p>
+          ) : null}
           {!item.ok ? <Unavailable what="this item" /> : null}
-          {item.ok && !it && !opened ? <p style={muted}>{"RPC has not read this item's details yet; it appears here once it trades."}</p> : null}
+          {item.ok && !it && !opened ? <p style={muted}>{kind === "player" ? "RPC has not read this Player from the chain yet." : "RPC has not read this item's details yet; it appears here once it trades."}</p> : null}
           {opened ? <p style={muted} data-state="opened">{`${opened.template_name ? `This ${opened.template_name}` : "This Pack"} was opened ${timeAgo(opened.opened_at)} (${shortDatePt(opened.opened_at)}) and no longer exists on chain.`}</p> : null}
           {kind === "player" ? (
             <div style={{ marginTop: 12 }}>
@@ -805,7 +827,7 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
           <div style={grid(140)}>
             {traits.map(([k, v]) => <Stat key={k} label={k.replace(/([A-Z])/g, " $1")} value={String(v ?? "—")} />)}
           </div>
-          {it?.traits_read_at ? <p style={{ ...muted, marginTop: 8 }}>{`Read from the holder's collection ${timeAgo(it.traits_read_at)}.`}</p> : null}
+          {it?.traits_read_at ? <p style={{ ...muted, marginTop: 8 }}>{`Read from the chain ${timeAgo(it.traits_read_at)}.`}</p> : null}
         </section>
       ) : null}
 

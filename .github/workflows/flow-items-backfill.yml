@@ -6,6 +6,8 @@ name: Flow items backfill (MFL + BALLERZ, dispatch-only)
 #   task=census    BALLERZ holder census, one call (2026-12-06); also runs daily from vercel.json.
 #   task=evm       BALLERZ on Flow EVM: bridged holders + OpenSea sales, one call (2026-12-06); daily from vercel.json.
 #   task=mfl-census  MFL squad census (Players / Clubs / Packs per known wallet), one call (2026-12-06); daily too.
+#   task=mfl-catalog MFL Player catalog: every Player's traits read from the contract, ids [from, to] in
+#                    20,000-id calls (2026-12-06; defaults walk the whole id space). Daily, a seventh a day.
 # The access node serves blocks from height 137,390,342 (2025-12-29); older history waits
 # for Dune (credits renew 2026-12-14). The live lane (vercel.json) starts at 172,646,057.
 # A call answering 207 had a window it could not read: it is re-run up to 3 times, and a
@@ -14,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: "catalog, backfill, openings, census, mfl-census or evm"
+        description: "catalog, backfill, openings, census, mfl-census, mfl-catalog or evm"
         required: true
         default: "backfill"
       from:
@@ -97,6 +99,53 @@ jobs:
           cat out.json; echo
           echo "HTTP $code"
           [ "$code" = "200" ]
+
+  mfl-catalog:
+    if: ${{ inputs.task == 'mfl-catalog' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Walk the MFL Player id space
+        env:
+          TOKEN: ${{ secrets.INGEST_SECRET_TOKEN }}
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+        run: |
+          # The shared defaults are block heights; a Player id walk defaults to the whole id space.
+          if [ "$FROM" = "137390342" ]; then FROM=1; fi
+          if [ "$TO" = "172646056" ]; then TO=720000; fi
+          SPAN=20000
+          failed=""
+          written=0
+          cur=$FROM
+          while [ "$cur" -le "$TO" ]; do
+            to=$(( cur + SPAN - 1 )); [ "$to" -gt "$TO" ] && to=$TO
+            # Ids 430,001-700,000 are empty (measured 2026-12-06); the route answers "no ids in range".
+            if [ "$cur" -gt 430000 ] && [ "$to" -le 700000 ]; then cur=$(( to + 1 )); continue; fi
+            ok=no
+            for attempt in 1 2 3; do
+              code=$(curl -sS -o out.json -w '%{http_code}' --max-time 590 -X POST \
+                -H "Authorization: Bearer $TOKEN" \
+                "https://www.rippackscity.com/api/flow-items-indexer?mode=mfl-catalog&from=$cur&to=$to") || code=000
+              if [ "$code" = "200" ]; then ok=yes; break; fi
+              echo "  $cur-$to attempt $attempt: HTTP $code $(head -c 300 out.json)"
+              sleep $(( attempt * 15 ))
+            done
+            if [ "$ok" = "yes" ]; then
+              n=$(jq -r '.rows_written // empty' out.json) || n=""
+              if [ -z "$n" ]; then echo "::error::$cur-$to answered 200 without rows_written"; failed="$failed $cur-$to"; cur=$(( to + 1 )); continue; fi
+              written=$(( written + n ))
+              echo "  $cur-$to ok: $(jq -c '{players_found, rows_written, players_new, rating_changes, chain_supply, players_known}' out.json)"
+            else
+              failed="$failed $cur-$to"
+            fi
+            cur=$(( to + 1 ))
+          done
+          echo "done: $written Players written"
+          if [ -n "$failed" ]; then
+            echo "::error::ranges that never read cleanly:$failed"
+            exit 1
+          fi
 
   backfill:
     if: ${{ inputs.task == 'backfill' || inputs.task == 'openings' }}

@@ -211,6 +211,10 @@
       "schedule": "7 12 * * *"
     },
     {
+      "path": "/api/flow-items-indexer?mode=mfl-catalog",
+      "schedule": "23 13 * * *"
+    },
+    {
       "path": "/api/flow-items-indexer?mode=evm",
       "schedule": "37 11 * * *"
     }

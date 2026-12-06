@@ -1244,3 +1244,48 @@ export async function readMflSquadRank(address: string, players: number): Promis
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
 }
+
+/** Who holds an MFL Player, from the daily squad census (wallets RPC knows). `kind`: collector · mfl (MFL's own account: not pulled yet) · unidentified · system. */
+export interface PlayerHolder {
+  address: string
+  username: string | null
+  checkedAt: string
+  kind: "collector" | "mfl" | "unidentified" | "system"
+}
+
+/** ok + null = not found in any wallet RPC knows (NOT "nobody holds it"). */
+export async function readMflPlayerHolder(playerId: number): Promise<Read<PlayerHolder | null>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_player_holder", { p_player_id: playerId }), "flow-items/mfl-player-holder")
+    if (error) return { ok: false, error: String(error.message ?? "read failed") }
+    if (data === null || data === undefined) return { ok: true, value: null }
+    const d = data as Record<string, unknown>
+    const kind = d.kind === "mfl" || d.kind === "unidentified" || d.kind === "system" ? d.kind : "collector"
+    if (typeof d.address !== "string" || typeof d.checked_at !== "string") return { ok: false, error: "player holder: unexpected shape" }
+    return { ok: true, value: { address: d.address, username: (d.username as string | null) ?? null, checkedAt: d.checked_at, kind } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** How many of the Players RPC has read from the chain are rated `overall` or higher / exactly `overall`. */
+export interface RatingRarity {
+  overall: number
+  playersRead: number
+  atOrAbove: number
+  same: number
+}
+
+export async function readMflRatingRarity(overall: number): Promise<Read<RatingRarity>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_rating_rarity", { p_overall: overall }), "flow-items/mfl-rating-rarity")
+    if (error || !data || typeof data !== "object") return { ok: false, error: String(error?.message ?? "no data") }
+    const d = data as Record<string, unknown>
+    const n = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v))
+    const playersRead = n(d.players_read), atOrAbove = n(d.at_or_above), same = n(d.same)
+    if (playersRead === null || atOrAbove === null || same === null) return { ok: false, error: "rating rarity: unexpected shape" }
+    return { ok: true, value: { overall, playersRead, atOrAbove, same } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
