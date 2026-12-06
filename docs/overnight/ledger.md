@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 3:24 PM PT — 🛠️ shipped (code) + ↳ read-back — MFL catalog complete (421,335 = chain supply); "Waiting to be pulled" renamed "Not pulled yet" (Cowork cloud, attended; Trevor: "Keep going")
+- **Read back on prod, 3:17 PM PT:** backfill of ids 460,001–700,000 (run 47714583159) + census (run 47714591042, ok, 221 s, 0 failed batches, `squads_rated` 4,344): `flow_items` holds 421,335 MFL Players = the chain's `totalSupply`; `get_mfl_uncataloged_held_ids` returns none; the distribution account holds 91,480 Players, every rating read (103 rated 90+, 253 rated 85–89, 844 rated 80–84).
+- **Why the rename:** 7,881 Players were pulled in the last 7 days — 6,682 with ids ≥ 400,000, 1,193 from ids 100,000–399,999, 6 below 100,000 — while 83,332 of the 91,480 in the account are from the 100,000–399,999 range. Older Players are pulled, but slowly; RPC cannot say every Player there will be put in a Pack, so the section says what the account holds ("Not pulled yet") and the caveat says so. Concierge rule widened the same way.
+- Revert: revert this commit by message ("MFL: Not pulled yet").
+
 ### 2026-12-06 · 3:09 PM PT — 🛠️ shipped (code) — Dashboard history + packs: the selected tab sits on the fill red (Claude Code cloud, attended; Trevor: "You do it")
 
 - Re-measured the 2:30 PM deploy at 375 px on production, both themes: /dashboard/history (347 text elements) and /dashboard/packs (544), no sideways scroll; the only text under 4.5:1 was white on the selected wallet / filter tab, painted with the brand red `#E03A2F` (4.36:1). Those backgrounds now use `--rpc-red-fill` (`#D93529`, the red made for white labels). Pinned in `dashboard-history-and-packs-follow-the-theme.test.ts`; planted brand red → red.
