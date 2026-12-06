@@ -512,7 +512,7 @@ export default function PackHistoryClient() {
                 onClick={() => setActiveWallet(w.wallet_addr)}
                 style={{
                   padding: "8px 12px",
-                  background: w.wallet_addr === activeWallet ? "var(--rpc-red, #E03A2F)" : "var(--rpc-surface)",
+                  background: w.wallet_addr === activeWallet ? "var(--rpc-red-fill, #D93529)" : "var(--rpc-surface)",
                   border: `1px solid ${w.wallet_addr === activeWallet ? "var(--rpc-red, #E03A2F)" : "var(--rpc-border)"}`,
                   color: w.wallet_addr === activeWallet ? "#fff" : "var(--rpc-text-secondary)",
                   borderRadius: 6,

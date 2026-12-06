@@ -263,7 +263,7 @@ export default function TransactionHistoryClient() {
                 onClick={() => setActiveWallet(w.wallet_addr)}
                 style={{
                   padding: "8px 12px",
-                  background: w.wallet_addr === activeWallet ? ACCENT_RED : "var(--rpc-surface)",
+                  background: w.wallet_addr === activeWallet ? RED_FILL : "var(--rpc-surface)",
                   border: `1px solid ${w.wallet_addr === activeWallet ? ACCENT_RED : "var(--rpc-border)"}`,
                   color: w.wallet_addr === activeWallet ? "#fff" : "var(--rpc-text-secondary)",
                   borderRadius: 6,
@@ -288,7 +288,7 @@ export default function TransactionHistoryClient() {
                 onClick={() => setFilter(o.key)}
                 style={{
                   padding: "6px 14px",
-                  background: o.key === filter ? ACCENT_RED : "var(--rpc-surface)",
+                  background: o.key === filter ? RED_FILL : "var(--rpc-surface)",
                   color: o.key === filter ? "#fff" : "var(--rpc-text-secondary)",
                   border: `1px solid ${o.key === filter ? ACCENT_RED : "var(--rpc-border)"}`,
                   borderRadius: 5,

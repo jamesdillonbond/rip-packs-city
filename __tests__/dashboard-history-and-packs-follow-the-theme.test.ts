@@ -43,6 +43,15 @@ describe("dashboard history + packs pages follow the theme", () => {
     })
   }
 
+  it("a selected tab with white text sits on the fill red, not the brand red (4.36:1 on #E03A2F)", () => {
+    for (const f of FILES) {
+      const src: string = stripComments(readFileSync(join(process.cwd(), f), "utf8"))
+      const bgs = src.split("\n").filter((l) => /background:\s*(w\.wallet_addr === activeWallet|o\.key === filter)\s*\?/.test(l))
+      expect(bgs.length).toBeGreaterThan(0)
+      for (const l of bgs) expect(l).toMatch(/RED_FILL|--rpc-red-fill/)
+    }
+  })
+
   it("history kind chips draw their text through accentText()", () => {
     const src: string = stripComments(readFileSync(join(process.cwd(), FILES[0]), "utf8"))
     expect(src).toMatch(/color:\s*accentText\(meta\.tint\)/)
