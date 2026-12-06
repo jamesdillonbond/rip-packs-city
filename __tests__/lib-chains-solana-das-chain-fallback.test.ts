@@ -1,0 +1,133 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
+import type { CoreChainAsset } from "@/lib/chains/solana/core-chain"
+
+// lib/chains/solana/das.ts — when the DAS provider REFUSES (HTTP 429) three card reads answer from
+// the chain (2026-12-06). Three Candy lanes were dark for two days on `429: max usage reached`.
+
+const chain = { lists: 0, singles: 0, fail: null as string | null, assets: [] as CoreChainAsset[] }
+
+vi.mock("@/lib/chains/solana/core-chain", async (orig) => {
+  const real = (await orig()) as typeof import("@/lib/chains/solana/core-chain")
+  return {
+    ...real,
+    fetchCoreAssets: async () => {
+      chain.lists++
+      if (chain.fail) throw new Error(chain.fail)
+      return { assets: real.sortByIdBytes(chain.assets), bytes: 1234, url: "https://rpc.test", ms: 1 }
+    },
+    fetchCoreAsset: async (id: string) => {
+      chain.singles++
+      if (chain.fail) throw new Error(chain.fail)
+      return chain.assets.find((a) => a.id === id) ?? chain.assets[0]
+    },
+  }
+})
+
+type Das = typeof import("@/lib/chains/solana/das")
+let das: Das
+let base58Encode: (b: Uint8Array) => string
+let provider: { status: number; body: string; calls: unknown[] }
+
+const idFor = (n: number, enc: (b: Uint8Array) => string) => { const b = new Uint8Array(32); b[0] = n >> 8; b[1] = n & 255; b[31] = 7; return enc(b) }
+
+beforeEach(async () => {
+  vi.resetModules()
+  process.env.HELIUS_PROXY_URL = "https://proxy.test"
+  process.env.HELIUS_PROXY_SECRET = "secret-for-test"
+  provider = { status: 429, body: "max usage reached", calls: [] }
+  vi.stubGlobal("fetch", async (_u: string, init: { body: string }) => {
+    provider.calls.push(JSON.parse(String(init.body)))
+    return { ok: provider.status >= 200 && provider.status < 300, status: provider.status, text: async () => provider.body, json: async () => JSON.parse(provider.body) }
+  })
+  das = await import("@/lib/chains/solana/das")
+  base58Encode = (await import("@/lib/chains/solana/core-chain")).base58Encode
+  das.resetDasFallbackState()
+  chain.lists = 0
+  chain.singles = 0
+  chain.fail = null
+  // 2,500 assets handed over UNSORTED, so a page boundary proves the byte sort.
+  chain.assets = Array.from({ length: 2500 }, (_, i) => ({ id: idFor((i * 7919) % 2500, base58Encode), owner: "owner", collection: "coll", name: `card ${i}`, uri: "https://arweave.net/x" }))
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe("DAS → chain fallback", () => {
+  it("serves a refused cursor walk from the chain with the provider's page boundaries", async () => {
+    const p1 = await das.getAssetsByGroupCursor("coll", null, 1000)
+    expect(p1.items.length).toBe(1000)
+    expect(p1.items[0].id).toBe(idFor(0, base58Encode))
+    expect(p1.cursor).toBe(idFor(999, base58Encode))
+    const p2 = await das.getAssetsByGroupCursor("coll", p1.cursor!, 1000)
+    expect(p2.items[0].id).toBe(idFor(1000, base58Encode))
+    expect(p2.cursor).toBe(idFor(1999, base58Encode))
+    const p3 = await das.getAssetsByGroupCursor("coll", p2.cursor!, 1000)
+    expect(p3.items.length).toBe(500)
+    // A short last page carries NO cursor: the census ends the walk only then.
+    expect(p3.cursor).toBeNull()
+    expect(new Set([...p1.items, ...p2.items, ...p3.items].map((a) => a.id)).size).toBe(2500)
+  })
+
+  it("asks the provider once, then holds: three pages cost one refused call and one chain read", async () => {
+    const p1 = await das.getAssetsByGroupCursor("coll", null, 1000)
+    await das.getAssetsByGroupCursor("coll", p1.cursor!, 1000)
+    await das.getAssetsByGroupCursor("coll", idFor(1999, base58Encode), 1000)
+    expect(provider.calls.length).toBe(1)
+    expect(chain.lists).toBe(1)
+    expect(das.dasSourceStats()).toMatchObject({ das_calls: 1, das_refusals: 1, chain_reads: 1, chain_pages: 3, chain_assets: 2500 })
+  })
+
+  it("a full last page hands back a cursor and the page after it is empty", async () => {
+    chain.assets = chain.assets.slice(0, 1000)
+    const p1 = await das.getAssetsByGroupCursor("coll", null, 1000)
+    expect(p1.items.length).toBe(1000)
+    expect(typeof p1.cursor).toBe("string")
+    const p2 = await das.getAssetsByGroupCursor("coll", p1.cursor!, 1000)
+    expect(p2.items).toEqual([])
+    expect(p2.cursor).toBeNull()
+  })
+
+  it("does NOT fall back on a failure that is not a refusal", async () => {
+    provider.status = 500
+    provider.body = "upstream error"
+    await expect(das.getAssetsByGroupCursor("coll", null, 1000)).rejects.toThrow(/HTTP 500/)
+    expect(chain.lists).toBe(0)
+  })
+
+  it("uses the provider's own answer when it is not refused", async () => {
+    provider.status = 200
+    provider.body = JSON.stringify({ result: { total: 1, limit: 1000, page: 1, items: [{ id: "from-das" }], cursor: null } })
+    const p = await das.getAssetsByGroupCursor("coll", null, 1000)
+    expect(p.items[0].id).toBe("from-das")
+    expect(chain.lists).toBe(0)
+  })
+
+  it("names both failures when the chain read fails too, and keeps HTTP 429 in the message", async () => {
+    chain.fail = "chain getProgramAccounts HTTP 503: down"
+    await expect(das.getAssetsByGroupCursor("coll", null, 1000)).rejects.toThrow(/HTTP 429.*chain fallback failed.*503/)
+  })
+
+  it("page-mode group reads have NO fallback (one metadata fetch per registry-set asset otherwise)", async () => {
+    await expect(das.getAssetsByGroup("coll", 1, 1000)).rejects.toThrow(/HTTP 429/)
+    expect(chain.lists).toBe(0)
+  })
+
+  it("serves owner reads and single assets the same way", async () => {
+    const o = await das.getAssetsByOwner("owner", 1, 1000)
+    expect(o.items.length).toBe(1000)
+    const one = await das.getAsset(idFor(5, base58Encode))
+    expect(one.id).toBe(idFor(5, base58Encode))
+    expect(one.content?.json_uri).toBe("https://arweave.net/x")
+    expect(chain.singles).toBe(1)
+  })
+
+  it("paginateOwner walks every chain page of a large wallet", async () => {
+    const seen: string[] = []
+    const n = await das.paginateOwner("owner", (items) => { for (const a of items) seen.push(a.id) })
+    expect(n).toBe(2500)
+    expect(new Set(seen).size).toBe(2500)
+  })
+
+  it("getAssetBatch has no fallback: a refusal is still thrown", async () => {
+    await expect(das.getAssetBatch(["a"])).rejects.toThrow(/HTTP 429/)
+  })
+})

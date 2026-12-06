@@ -28,6 +28,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { refreshCandyWallet } from "@/lib/candy/refresh-wallet"
+import { dasSourceStats } from "@/lib/chains/solana/das"
 import { candyDiscoveryReady, CANDY_MLB_SLUG } from "@/lib/chains/solana/normalize"
 import { isValidAddressForChain } from "@/lib/address"
 import { makeInstanceRateLimiter, clientKeyFrom } from "@/lib/http/instance-rate-limit"
@@ -118,7 +119,7 @@ export async function POST(req: NextRequest) {
       p_collection_slug: CANDY_MLB_SLUG,
       p_cursor_before: null,
       p_cursor_after: null,
-      p_extra: { wallet, ...result, duration_ms: Date.now() - now },
+      p_extra: { wallet, ...result, duration_ms: Date.now() - now, das_source: dasSourceStats() },
     })
   } catch {
     // Logging is best-effort; the reader's answer does not depend on it.

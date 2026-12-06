@@ -16,6 +16,8 @@
 // DAS path + HELIUS_PROXY_SECRET verified live end-to-end FROM VERCEL 2026-07-17
 // (getAsset/getAssetsByGroup returned 200 via helius-proxy after reconciling the
 // shared secret between Vercel + the worker; the 2026-07-16 check was worker-direct only).
+import { coreAssetToDas, fetchCoreAsset, fetchCoreAssets, indexAfterCursor, type CoreChainAsset, type CoreChainFilter } from "@/lib/chains/solana/core-chain"
+
 const HELIUS_PROXY_URL = process.env.HELIUS_PROXY_URL || ""
 const HELIUS_PROXY_SECRET = process.env.HELIUS_PROXY_SECRET || ""
 
@@ -52,6 +54,77 @@ interface DasPage {
 /** Per-request cap on a DAS proxy call. See the note at the `fetch` below. */
 const DAS_FETCH_TIMEOUT_MS = 25_000
 
+// ── CHAIN FALLBACK (2026-12-06) ────────────────────────────────────────────
+// From 2026-12-04 11:57 AM PT the provider answered `HTTP 429: max usage reached` to every
+// call and three Candy lanes went dark for two days. A Metaplex Core asset is one account on
+// chain, readable with no key (lib/chains/solana/core-chain.ts), so when the provider REFUSES
+// (HTTP 429) three of the reads below answer from the chain instead:
+//   getAssetsByGroupCursor · getAssetsByOwner · getAsset   (page-mode getAssetsByGroup: see there)
+// Same page boundaries and the same cursor as the provider (byte order of the asset id —
+// measured on three collections), so a walk may change source between pages. A chain asset
+// has no traits and no image (it is "unhydrated"); every caller already handles that.
+// A refusal is remembered for REFUSAL_HOLD_MS per process so a refused account is not asked
+// again on every page. Any OTHER provider failure (timeout, 5xx, a JSON-RPC error) is thrown
+// as before — only a refusal changes the source. If the chain read fails too, the error
+// names both. getAssetBatch has no fallback.
+const REFUSAL_HOLD_MS = 10 * 60_000
+const CHAIN_MEMO_TTL_MS = 15 * 60_000
+let dasRefusedUntil = 0
+const sourceStats = { das_calls: 0, das_refusals: 0, chain_reads: 0, chain_pages: 0, chain_bytes: 0, chain_assets: 0 }
+
+/** What the DAS client did in this process: provider calls, refusals, and reads served from the chain. */
+export function dasSourceStats(): typeof sourceStats {
+  return { ...sourceStats }
+}
+
+/** Test seam. */
+export function resetDasFallbackState(): void {
+  dasRefusedUntil = 0
+  chainMemo = null
+  for (const k of Object.keys(sourceStats) as Array<keyof typeof sourceStats>) sourceStats[k] = 0
+}
+
+export const isProviderRefusalMessage = (msg: string): boolean => /\bHTTP 429\b/.test(msg)
+
+// One list at a time: the census walks one collection, then the next. 387k assets ≈ 150 MB.
+let chainMemo: { key: string; at: number; assets: CoreChainAsset[] } | null = null
+
+async function chainList(filter: CoreChainFilter): Promise<CoreChainAsset[]> {
+  const key = "collection" in filter ? `c:${filter.collection}` : `o:${filter.owner}`
+  if (chainMemo && chainMemo.key === key && Date.now() - chainMemo.at < CHAIN_MEMO_TTL_MS) return chainMemo.assets
+  chainMemo = null
+  const read = await fetchCoreAssets(filter)
+  sourceStats.chain_reads++
+  sourceStats.chain_bytes += read.bytes
+  sourceStats.chain_assets += read.assets.length
+  chainMemo = { key, at: Date.now(), assets: read.assets }
+  return read.assets
+}
+
+/** Run a provider read; on a REFUSAL (or inside the hold after one) run the chain read instead. */
+async function withChainFallback<T>(provider: () => Promise<T>, chain: () => Promise<T>): Promise<T> {
+  let refusal: string | null = null
+  if (Date.now() >= dasRefusedUntil) {
+    try {
+      return await provider()
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      if (!isProviderRefusalMessage(msg)) throw e
+      sourceStats.das_refusals++
+      dasRefusedUntil = Date.now() + REFUSAL_HOLD_MS
+      refusal = msg
+    }
+  }
+  try {
+    const out = await chain()
+    sourceStats.chain_pages++
+    return out
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    throw new Error(`${refusal ?? "DAS refused earlier in this run (HTTP 429)"}; chain fallback failed: ${msg}`.slice(0, 400))
+  }
+}
+
 /**
  * Low-level JSON-RPC call through helius-proxy. Returns the `result` field;
  * throws on a JSON-RPC `error`, a non-2xx proxy response, or a timeout.
@@ -65,6 +138,7 @@ export async function dasCall<T = unknown>(
       "helius-proxy not configured (HELIUS_PROXY_URL / HELIUS_PROXY_SECRET missing)"
     )
   }
+  sourceStats.das_calls++
   const resp = await fetch(HELIUS_PROXY_URL, {
     method: "POST",
     headers: {
@@ -108,6 +182,10 @@ export function getAssetsByGroup(
   page = 1,
   limit = 1000
 ): Promise<DasPage> {
+  // NO chain fallback here, on purpose (2026-12-06). The one caller is candy-editions-ingest, which
+  // fetches the off-chain JSON of every unhydrated asset it is handed. The registry sets' on-chain
+  // names ("2026 MLB Base Series ICONs 2356") do not name the card, so a chain page would mean one
+  // metadata fetch per asset (~57,000 a run). That lane keeps failing honestly on a refusal.
   return dasCall<DasPage>("getAssetsByGroup", {
     groupKey: "collection",
     groupValue: collection,
@@ -141,7 +219,16 @@ export function getAssetsByGroupCursor(
     sortBy: { sortBy: "id", sortDirection: "asc" },
   }
   if (cursor) params.cursor = cursor
-  return dasCall<DasPage & { cursor?: string | null }>("getAssetsByGroup", params)
+  return withChainFallback(
+    () => dasCall<DasPage & { cursor?: string | null }>("getAssetsByGroup", params),
+    async () => {
+      const all = await chainList({ collection })
+      const start = cursor ? indexAfterCursor(all, cursor) : 0
+      const slice = all.slice(start, start + limit)
+      // A full page always carries its last id as the cursor; the page after the last card is empty.
+      return { total: slice.length, limit, page: 1, items: slice.map(coreAssetToDas), cursor: slice.length >= limit ? slice[slice.length - 1].id : null }
+    },
+  )
 }
 
 /** A wallet's holdings, one page (unfiltered — caller filters to Candy). */
@@ -150,12 +237,22 @@ export function getAssetsByOwner(
   page = 1,
   limit = 1000
 ): Promise<DasPage> {
-  return dasCall<DasPage>("getAssetsByOwner", { ownerAddress: owner, page, limit })
+  return withChainFallback(
+    () => dasCall<DasPage>("getAssetsByOwner", { ownerAddress: owner, page, limit }),
+    async () => {
+      const all = await chainList({ owner })
+      const items = all.slice((page - 1) * limit, page * limit).map(coreAssetToDas)
+      return { total: items.length, limit, page, items }
+    },
+  )
 }
 
 /** One asset by mint pubkey — discovery / per-sale edition resolution. */
 export function getAsset(id: string): Promise<DasAsset> {
-  return dasCall<DasAsset>("getAsset", { id })
+  return withChainFallback(
+    () => dasCall<DasAsset>("getAsset", { id }),
+    async () => coreAssetToDas(await fetchCoreAsset(id)),
+  )
 }
 
 /** Several assets (or Core collection accounts) by id, one call — up to 1,000 ids. */
