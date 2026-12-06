@@ -5,6 +5,7 @@ import { PAYMENT_MEDIAN_MULTIPLE, PAYMENT_MIN_USD, isPaymentSale } from "@/lib/f
 import { stripComments } from "../scripts/lib/strip-comments.mjs"
 
 const MIGRATION = "supabase/migrations/20261206233321_audit_20261206_mfl_payments_out_of_prices.sql"
+const FRESH_REWRITE = "supabase/migrations/20261206234601_audit_20261206_mfl_fresh_ladder_group_once.sql"
 
 describe("MFL payments are not prices (20261206233321)", () => {
   it("isPaymentSale: an $800 sale of a Player whose group sells for $1 is a payment; a real high-rated price is not", () => {
@@ -29,5 +30,16 @@ describe("MFL payments are not prices (20261206233321)", () => {
       // Transfers stay out too.
       expect(body).toContain("price_usd > 0.02")
     }
+  })
+
+  it("the fresh ladder's later rewrite (20261206234601, group computed once) keeps the payment rule", () => {
+    const sql = stripComments(readFileSync(join(process.cwd(), FRESH_REWRITE), "utf8"))
+    const bodies = sql.split(/create or replace function public\./i).slice(1)
+    expect(bodies.map((b) => b.slice(0, b.indexOf("(")))).toEqual(["get_mfl_comp_ladder_fresh"])
+    expect(bodies[0]).toContain(`price_usd >= ${PAYMENT_MIN_USD} and`)
+    expect(bodies[0]).toContain(`>= ${PAYMENT_MEDIAN_MULTIPLE} * m.med`)
+    expect(bodies[0]).toContain("price_usd > 0.02")
+    // The cost fix: the group is computed once in the first CTE, not per row in the payment join.
+    expect(bodies[0]).toMatch(/m\.pg is not distinct from s\.pg/)
   })
 })
