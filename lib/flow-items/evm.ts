@@ -375,10 +375,12 @@ export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: st
 // ───────────────────────── OpenSea asks (2026-12-06) ─────────────────────────
 //
 // A Seaport listing is a signed order OpenSea holds, not a chain event, so asks come from
-// OpenSea's API. The API needs a key; OpenSea issues a free-tier one from a single unauthenticated
-// call (`POST /api/v2/auth/keys` — its docs: "No signup, no wallet, no human needed"; 600 reads an
-// hour, expires after 7 days). This lane asks for a fresh key on each daily run and never stores
-// or logs it; a full key in OPENSEA_API_KEY is used instead when one is set.
+// OpenSea's API, which needs a key: OPENSEA_API_KEY (opensea.io → Settings → Developer).
+// ⛔ NOT RUNNING until that env var exists (12-06): the route skips this step without one.
+// OpenSea also issues a no-signup free-tier key from one call (`POST /api/v2/auth/keys`, 600
+// reads an hour, expires after 7 days). The whole read below was proven with one from a cloud
+// session (key 201 → contract → 4 listings), but that call answered `HTTP 429` to Vercel on 3 of
+// 3 tries, and a key that dies weekly is not something a daily lane should depend on.
 //
 // History, same day: the first build read OpenSea's item PAGES (schema.org data). It worked from
 // the measuring session and drew `HTTP 403` on 17 of 17 pages from Vercel, three runs. RPC did

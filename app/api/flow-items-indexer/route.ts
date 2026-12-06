@@ -53,19 +53,18 @@ async function fetchJsonBounded(url: string): Promise<unknown> {
 }
 
 /**
- * OpenSea's API. A full key in OPENSEA_API_KEY is used when set; otherwise OpenSea's free-tier
- * key, which it issues from one unauthenticated call (7-day expiry). The key is held in memory
- * for the run only: never logged, never stored, never put in an error message.
+ * OpenSea's API, with the key in OPENSEA_API_KEY (opensea.io → Settings → Developer). Without
+ * one the asks step is NOT ATTEMPTED: OpenSea's no-signup free-tier key (`POST /auth/keys`)
+ * answered `HTTP 429` to Vercel on 3 of 3 tries on 12-06 (it issues fine elsewhere), and a key
+ * that expires every 7 days is not something a daily lane should depend on. The key is never
+ * logged and never put in an error message.
  */
+const openSeaKeyConfigured = () => (process.env.OPENSEA_API_KEY ?? "").trim() !== ""
 const openSeaApi: OpenSeaApi = {
   async key() {
     const configured = (process.env.OPENSEA_API_KEY ?? "").trim()
-    if (configured) return configured
-    const res = await fetch("https://api.opensea.io/api/v2/auth/keys", { method: "POST", headers: { accept: "application/json" }, signal: AbortSignal.timeout(20_000), cache: "no-store" })
-    if (!res.ok) throw new Error(`HTTP ${res.status} api.opensea.io/auth/keys`)
-    const k = ((await res.json()) as { api_key?: unknown }).api_key
-    if (typeof k !== "string" || k === "") throw new Error("no api_key in the answer")
-    return k
+    if (!configured) throw new Error("OPENSEA_API_KEY is not set")
+    return configured
   },
   async get(url, key) {
     const res = await fetch(url, { headers: { accept: "application/json", "x-api-key": key }, signal: AbortSignal.timeout(20_000), cache: "no-store" })
@@ -349,6 +348,10 @@ export async function POST(req: NextRequest) {
     }, "ballerz")
     // OpenSea asks, from OpenSea's API: its own pipeline row, so an OpenSea failure cannot paint
     // the holders-and-sales read red, or hide behind its green.
+    if (!openSeaKeyConfigured()) {
+      // Not attempted is not a failure: no row is logged, no ask is written, pages make no claim.
+      return NextResponse.json({ ok: r.ok, error: r.error, ...extra, asks: { attempted: false, reason: "OPENSEA_API_KEY is not set" } }, { status: r.ok ? 200 : 500 })
+    }
     const asksStart = Date.now()
     const asksStartedAt = new Date().toISOString()
     const a = await runBallerzOpenSeaAsks(db, openSeaApi, fetchJsonBounded, asksStartedAt)
