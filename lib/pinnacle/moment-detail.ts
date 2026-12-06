@@ -43,6 +43,9 @@ import { isStudioTwinOf, normFlowAddr } from "@/lib/pinnacle/studio-twin"
  * `{ data, error }` only when the query finishes — so without this the page
  * hangs on a streaming shell that Vercel logs as a 200.
  */
+/** Sales the pin page reads (newest first). lib/pinnacle/price-drop.ts needs it to know when the list may be cut. */
+export const PIN_PAGE_SALES_LIMIT = 25
+
 const PIN_LOAD_TIMEOUT_MS = 8_000
 
 /**
@@ -488,7 +491,7 @@ export async function load(
       .select("sale_price_usd, sold_at, serial_number, buyer_address, seller_address, source, nft_id")
       .eq("render_id", renderId)
       .order("sold_at", { ascending: false, nullsFirst: false })
-      .limit(25),
+      .limit(PIN_PAGE_SALES_LIMIT),
     // Wallet per cached copy (max 159 copies of one pin, measured 09-28), so
     // distinct holders are counted here; the exact count says whether the
     // page is complete.

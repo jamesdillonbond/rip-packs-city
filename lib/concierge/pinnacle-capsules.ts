@@ -11,7 +11,7 @@
 // Trimmed for the model: releases on sale first, then newest; per release its finishes and only the pins
 // asked for (`pin` filter) or its five most valuable. No FMV confidence (internal only).
 
-import { capsuleDatePT, capsuleSaleState, fetchPinnacleCapsuleEv, oneIn, type PinnacleCapsuleRelease } from "@/lib/pinnacle/capsule-ev"
+import { capsuleDatePT, capsuleSaleState, capsulesPerDay, fetchPinnacleCapsuleEv, oneIn, type PinnacleCapsuleRelease } from "@/lib/pinnacle/capsule-ev"
 import { slugifyName } from "@/lib/entity-labels"
 import { textIncludes } from "@/lib/filter-match"
 
@@ -36,6 +36,8 @@ function shapeRelease(r: PinnacleCapsuleRelease, base: string, now: number, pinQ
     sale_opens: r.purchase_start ? capsuleDatePT(r.purchase_start) : null,
     sale_closes: r.purchase_end ? capsuleDatePT(r.purchase_end) : null,
     capsules_sold_per_issuer: r.total_purchase_count,
+    // Sold ÷ days open, to the issuer's last count; null before 12 h of sale or after the close. An average so far, not a forecast.
+    capsules_sold_per_day_since_open: capsulesPerDay(r, now),
     pins_in_capsule: r.n_pins,
     average_capsule_usd: r.ev_usd,
     pct_capsules_worth_price: r.pct_worth_price,

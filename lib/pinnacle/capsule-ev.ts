@@ -177,3 +177,20 @@ export function capsuleDatePT(iso: string): string {
   const mins = p.minute === "00" ? "" : `:${p.minute}`
   return `${p.weekday}, ${p.month} ${p.day}, ${p.year}, ${p.hour}${mins} ${p.dayPeriod} PT`
 }
+
+/**
+ * Capsules sold per day since the sale opened, to the last read of Disney Pinnacle's count: a plain
+ * average over the sale so far, not a forecast. Null before the sale has run 12 hours (an opening rush
+ * is not a daily rate), without a count or a read time, or once the sale has closed (the figure would
+ * then divide by time in which nothing could sell).
+ */
+export function capsulesPerDay(r: PinnacleCapsuleRelease, now: number): number | null {
+  if (capsuleSaleState(r, now) !== "on_sale") return null
+  const sold = r.total_purchase_count
+  const start = r.purchase_start ? Date.parse(r.purchase_start) : NaN
+  const read = r.odds_seen_at ? Date.parse(r.odds_seen_at) : NaN
+  if (sold == null || !(sold > 0) || !Number.isFinite(start) || !Number.isFinite(read)) return null
+  const days = (read - start) / 86_400_000
+  if (!(days >= 0.5)) return null
+  return Math.round(sold / days)
+}

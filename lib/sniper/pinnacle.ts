@@ -14,6 +14,7 @@ import { isSerialisedEditionType } from "@/lib/pinnacle/serialisation"
 import { applyFmvStalenessPenalty, fmvCannotAnchorDiscount } from "@/lib/sniper/fmv-staleness"
 import { textIncludes } from "@/lib/filter-match"
 import { momentSubjectName } from "@/lib/entity-href"
+import { PINNACLE_MIN_PRICE_DISCOUNT_PCT, PINNACLE_MIN_PRICE_DROP_PCT } from "@/lib/pinnacle/price-drop"
 
 /** Pinnacle LOW = at most one sale in 30 days: too thin to anchor a discount. */
 export function pinnacleLowIsThin(confidence: string | null | undefined): boolean {
@@ -52,9 +53,9 @@ interface LiveListingRow {
   recent_sales_median_usd?: number | string | null
 }
 
-/** A deal against the published price needs 5%; a price drop against recent sales needs 10%. */
-export const PINNACLE_MIN_PRICE_DISCOUNT_PCT = 5
-export const PINNACLE_MIN_PRICE_DROP_PCT = 10
+// The two thresholds live with the one-pin rule (lib/pinnacle/price-drop.ts) so the Sniper and the pin
+// page cannot disagree about what a price drop is.
+export { PINNACLE_MIN_PRICE_DISCOUNT_PCT, PINNACLE_MIN_PRICE_DROP_PCT }
 
 /**
  * The live Pinnacle listings, as deals.

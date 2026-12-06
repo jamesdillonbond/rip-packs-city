@@ -33,11 +33,12 @@ import { CollectionTicker, CollectionBanner } from "@/components/collection-chro
 import { getCollection, marketplaceMomentUrl } from "@/lib/collections"
 import TrackedOutboundLink from "@/components/TrackedOutboundLink"
 import WatchEditionButton from "@/components/alerts/WatchEditionButton"
+import { pinPriceDrop } from "@/lib/pinnacle/price-drop"
 import SupportChatConnected from "@/components/SupportChatConnected"
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"
 
-import { load, decodeId, PINNACLE_COLLECTION_ID, topOwnersState, topOwnersThinNote, type LegacyData, type TopOwnersData } from "@/lib/pinnacle/moment-detail"
+import { load, decodeId, PIN_PAGE_SALES_LIMIT, PINNACLE_COLLECTION_ID, topOwnersState, topOwnersThinNote, type LegacyData, type TopOwnersData } from "@/lib/pinnacle/moment-detail"
 import { OG_INHERITED, TWITTER_INHERITED, breadcrumbJsonLd } from "@/lib/seo"
 import { productOrCreativeWork } from "@/lib/jsonld-product"
 import { usdSignFirst } from "@/lib/usd-format"
@@ -225,6 +226,8 @@ export default async function PinnacleMomentPage({
   // thin pin, the floor is often the better "what it's worth right now" number.
   const fmv = ed.fmv_usd != null ? Number(ed.fmv_usd) : null
   const floor = ed.floor_ask != null ? Number(ed.floor_ask) : null
+  // 2026-12-06: the Sniper's price-drop rule for this one pin (lib/pinnacle/price-drop.ts). Null = no claim.
+  const priceDrop = pinPriceDrop({ sales, salesLimit: PIN_PAGE_SALES_LIMIT, floorAskUsd: floor, confidence: ed.fmv_confidence, nowMs: new Date().getTime() })
   const fmvOverFloor = fmv != null && floor != null && floor > 0 && fmv > 1.3 * floor
 
   // 2026-10-14 (live SEO audit): the only entity page with no BreadcrumbList and
@@ -400,6 +403,11 @@ export default async function PinnacleMomentPage({
           <div className="rpc-pm-card-label">Floor ask</div>
           <div className="rpc-pm-card-val">{fmtUsd(floor)}</div>
           <div className="rpc-pm-card-sub">live lowest listing</div>
+          {priceDrop ? (
+            <div className="rpc-pm-card-sub" data-testid="pin-price-drop" style={{ color: "var(--rpc-success-text)" }}>
+              {priceDrop.drop_pct.toFixed(0)}% below its recent sales (median {fmtUsd(priceDrop.median_usd)} over {priceDrop.sales_30d} sales in 30 days)
+            </div>
+          ) : null}
         </div>
         <div className="rpc-pm-card">
           <div className="rpc-pm-card-label">Tracked holders</div>

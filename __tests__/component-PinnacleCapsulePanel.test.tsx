@@ -8,7 +8,7 @@ vi.mock("@/components/TrackedOutboundLink", () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href} data-out="1">{children}</a>,
 }))
 
-import PinnacleCapsulePanel, { capsuleSaleLine, finishCostBasis } from "@/components/pinnacle/PinnacleCapsulePanel"
+import PinnacleCapsulePanel, { capsuleSaleLine, capsulesPerDay, finishCostBasis } from "@/components/pinnacle/PinnacleCapsulePanel"
 import {
   capsuleDatePT,
   capsuleSaleState,
@@ -157,5 +157,23 @@ describe("capsule-ev helpers", () => {
     expect(await fetchPinnacleCapsuleEv("S", { rpc: async () => ({ data: null, error: { message: "timeout" } }) })).toEqual({ ok: false, releases: [] })
     expect(await fetchPinnacleCapsuleEv("S", { rpc: async () => { throw new Error("boom") } })).toEqual({ ok: false, releases: [] })
     spy.mockRestore()
+  })
+})
+
+// 2026-12-06: an average over the sale so far (sold ÷ days open), read to Disney Pinnacle's last count.
+describe("capsulesPerDay", () => {
+  const open = { purchase_start: "2026-12-01T17:00:00Z", purchase_end: "2027-01-05T17:00:00Z", total_purchase_count: 19640, odds_seen_at: "2026-12-06T21:50:00Z" }
+  const NOW = Date.parse("2026-12-06T22:00:00Z")
+  it("sold ÷ days from the open to the last read of the count", () => {
+    // 5 days 4 h 50 min = 5.2014 days → 3,776 a day.
+    expect(capsulesPerDay(release(open), NOW)).toBe(3776)
+    expect(text(html(release(open), NOW))).toContain("about 3,776 a day since it opened")
+  })
+  it("no rate in the first 12 hours, once the sale has closed, or without a count or a read time", () => {
+    expect(capsulesPerDay(release({ ...open, odds_seen_at: "2026-12-02T01:00:00Z" }), Date.parse("2026-12-02T02:00:00Z"))).toBeNull()
+    expect(capsulesPerDay(release(open), Date.parse("2027-01-06T00:00:00Z"))).toBeNull()
+    expect(capsulesPerDay(release({ ...open, total_purchase_count: null }), NOW)).toBeNull()
+    expect(capsulesPerDay(release({ ...open, odds_seen_at: null }), NOW)).toBeNull()
+    expect(text(html(release(open), Date.parse("2027-01-06T00:00:00Z")))).not.toContain("a day since it opened")
   })
 })

@@ -19,6 +19,7 @@ import { fmtUsdWhole1000 } from "@/lib/usd-format"
 import {
   capsuleDatePT,
   capsuleSaleState,
+  capsulesPerDay,
   oneIn,
   type PinnacleCapsuleFinish,
   type PinnacleCapsuleRelease,
@@ -31,6 +32,8 @@ const td: CSSProperties = { ...mono, fontSize: 12, color: "var(--rpc-text-primar
 const sub: CSSProperties = { color: "var(--rpc-text-muted)", display: "inline-block" }
 
 const pct = (v: number): string => (v > 0 && v < 0.1 ? "<0.1%" : `${v.toFixed(v < 10 ? 1 : 0)}%`)
+
+export { capsulesPerDay }
 
 export function capsuleSaleLine(r: PinnacleCapsuleRelease, now: number): string {
   const state = capsuleSaleState(r, now)
@@ -58,6 +61,7 @@ export default function PinnacleCapsulePanel({ release, now }: { release: Pinnac
     ? "limited pins from a separate pool are not in these odds"
     : `only ${pct(release.priced_chance_pct)} of the odds are priced yet`
   const ratio = valued && release.price_usd > 0 ? (release.ev_usd as number) / release.price_usd : null
+  const perDay = capsulesPerDay(release, now)
   return (
     <div data-testid="pinnacle-capsule-panel" data-release={release.release_id}>
       <div style={{ ...mono, marginBottom: 12 }}>
@@ -89,7 +93,13 @@ export default function PinnacleCapsulePanel({ release, now }: { release: Pinnac
           <StatCell
             label="Capsules sold"
             value={release.total_purchase_count.toLocaleString("en-US")}
-            sub={state === "on_sale" ? "so far, per Disney Pinnacle" : "per Disney Pinnacle"}
+            sub={
+              state === "on_sale"
+                ? perDay != null
+                  ? `so far, per Disney Pinnacle · about ${perDay.toLocaleString("en-US")} a day since it opened`
+                  : "so far, per Disney Pinnacle"
+                : "per Disney Pinnacle"
+            }
           />
         ) : null}
       </div>
