@@ -686,10 +686,6 @@ function mdPT(d) {
   return new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "numeric", day: "numeric" }).format(d)
 }
 
-// Packs named for one player: Top Shot This, Tip-Off, auction and reward packs.
-function isPlayerPack(x) {
-  return x.collection === "nba_top_shot" && /tip-off|top shot this|auction|reward/i.test(x.title)
-}
 
 // WAS IT ACTUALLY POSTED? (12-06). "Opened 36 h+ ago" was the whole test for "on an earlier report",
 // and Dapper opens a big drop's PRIORITY-ACCESS pre-orders days before the public ones: the 12-06
@@ -788,7 +784,8 @@ async function drops() {
       ...(calendarMeta?.needs_hand_entry ?? []).map((x) => `"${x.title}" (Top Shot dist ${x.dist_id}, from ${whenPT(x.start_time)}) is a Top Shot This trade-in pack with no hand entry — read https://nbatopshot.com/?packDetail=${x.dist_id} and add it to MANUAL_DROPS (lib/insights/manual-drops.ts), or add it to the post by hand`),
       ...(calendarMeta?.unread?.length ? [`pack book unread for ${calendarMeta.unread.join(", ")} — their drops are missing from this list`] : []),
       ...(await officialSourcesNotOnCalendar(all, now)),
-      ...byPrice.filter(isPlayerPack).map((x) => `"${x.title}" is a player pack — end its line with the team's hashtag (docs/social/x-calendar.md)`),
+      // No team hashtags on the drops report (Trevor, 12-06: "I don't think we need the team hashtag
+      // today" → "Yes" to leaving them off every drops report). Big-sale and rookie posts keep theirs.
     ],
   }
 }
