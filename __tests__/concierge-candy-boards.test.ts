@@ -87,6 +87,27 @@ describe("readCandyPackMarketForConcierge", () => {
   it("a failed read is an error, never 'no packs'", async () => {
     expect(JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch({}, 500).f)).status).toBe("error")
   })
+
+  // 2026-12-06, live probe: "have any other sealed Candy packs sold this week?" → "Candy has one pack
+  // product … I can't find any", while 8 other-product pack sales were recorded that week.
+  describe("other sealed packs", () => {
+    const prod = { name: "Batman (1940-2011) #181", brandSlug: "dc", salesAll: 12, sales30d: 3, median30dUsd: 19.54, lastSaleAt: "2026-12-05T02:25:37Z", lastSaleUsd: 19.54 }
+    it("carries each other product's recorded sales", async () => {
+      const r = JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch({ ...body(5, 15), other_products: [prod], other_products_error: false, other_products_pending: 0 }).f))
+      expect(r.other_sealed_packs.products).toEqual([{ pack: "Batman (1940-2011) #181", brand: "dc", last_sale_usd: 19.54, last_sale_at: "2026-12-05T02:25:37Z", sales_30d: 3, median_30d_usd: 19.54, sales_recorded: 12 }])
+      expect(r.other_sealed_packs.sales_not_yet_matched_to_a_product).toBe(0)
+      expect(r.other_sealed_packs.note).toMatch(/never say Candy has only one pack product/)
+    })
+    it("an empty list with unmatched sales reports the count — not an absence", async () => {
+      const r = JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch({ ...body(5, 15), other_products: [], other_products_error: false, other_products_pending: 488 }).f))
+      expect(r.other_sealed_packs.products).toEqual([])
+      expect(r.other_sealed_packs.sales_not_yet_matched_to_a_product).toBe(488)
+    })
+    it("a failed or missing read is read_failed, never an empty list", async () => {
+      expect(JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch({ ...body(5, 15), other_products: null, other_products_error: true }).f)).other_sealed_packs).toEqual({ read_failed: true })
+      expect(JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch(body(5, 15)).f)).other_sealed_packs).toEqual({ read_failed: true })
+    })
+  })
 })
 
 describe("readCandySpecialSerialsForConcierge", () => {

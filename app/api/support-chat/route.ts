@@ -2729,7 +2729,8 @@ async function executeToolInner(
     if (effectiveCollectionId === "panini-blockchain") {
       return readPaniniPackMarketForConcierge(base, Math.min(Math.max(1, Math.trunc(Number(toolInput.limit)) || 5), 15));
     }
-    // 2026-10-26: Candy's one pack product lives on its own plane (candy_pack_market), not in
+    // 2026-10-26: Candy's modelled pack (the 2026 Base Series) lives on its own plane (candy_pack_market;
+    // since 2026-12-06 the answer also lists recorded sales of Candy's other sealed packs), not in
     // pack_table_rows — the Flow read answered "no buyable packs" for it.
     if (effectiveCollectionId === "candy-mlb") {
       return readCandyPackMarketForConcierge(base);
