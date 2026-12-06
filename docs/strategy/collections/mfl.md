@@ -141,11 +141,13 @@ Listing sales against the transfer-free ranges: middle half caught 56.9 %, p10�
 
 ## Player catalog and holders, read from the contract (2026-12-06)
 
-- **Every Player's traits need no holder.** `MFLPlayer.getPlayerData(id)` + `MFLPlayer.resolveViewFromData(Type<MetadataViews.Traits>(), playerData:)` are public. `lib/flow-items/mfl-catalog.ts` walks the id space (1..430,000 and 700,001..720,000; 500 ids a script) and writes `flow_items` through `mfl_player_catalog_apply`. Daily, one seventh of the ids by UTC day (pipeline `mfl-player-catalog`); backfill with the "Flow items backfill" workflow, `task=mfl-catalog`.
-- **Read `supply_minus_known` in the run's `extra`.** It is the chain's `totalSupply` minus the Players in `flow_items`. After a full walk it should be near zero; if it grows, new ids were minted outside `MFL_PLAYER_ID_RANGES` — widen the ranges.
+- **Every Player's traits need no holder.** `MFLPlayer.getPlayerData(id)` + `MFLPlayer.resolveViewFromData(Type<MetadataViews.Traits>(), playerData:)` are public. `lib/flow-items/mfl-catalog.ts` reads 500 ids a script and writes `flow_items` through `mfl_player_catalog_apply` (pipeline `mfl-player-catalog`).
+- **The daily walk owns no id range.** It REFRESHES the ids RPC knows, a seventh a day (`get_mfl_catalog_slice`), and DISCOVERS ids the squad census found in a wallet that `flow_items` lacks (`get_mfl_uncataloged_held_ids`). The first full walk (12-06) used two static ranges and missed 4,880 Players minted outside them. A backfill (`task=mfl-catalog`, from/to) walks every id in its range.
+- **Read `supply_minus_known` in the run's `extra`:** the chain's `totalSupply` minus the Players in `flow_items`. What remains after discovery is Players in wallets RPC has never seen.
 - **Rating changes** land in `mfl_player_rating_changes` (old, new, when the old value was read, when the change was seen). The first full walk compares against reads that can be months old, so only rows whose `old_read_at` is within ~8 days of `seen_at` say "changed this week". Not surfaced yet.
 - **Which Players a wallet holds:** `mfl_wallet_holdings.player_ids`, from the daily squad census. `get_mfl_player_holder(id)` answers a Player page; `get_mfl_rating_rarity(overall)` gives the scarcity line.
-- **Now possible, not built:** a full catalog browser with rating / position / age-at-mint filters (BALLERZ has one); risers and fallers by rating; a board by squad value; what is still unpulled in MFL's distribution account by rating.
+- **Squad strength + the unpulled pool (12-06):** `mfl_refresh_squad_stats()` runs at the end of the squad census: best Player, best-11 average and 85+ count per squad; `mfl_unpulled_pool` holds what MFL's distribution account still has by rating band ("Waiting to be pulled" on the overview). RPC does not know which Pack type draws which Player, so no surface states odds.
+- **Now possible, not built:** a full catalog browser with rating / position / age-at-mint filters (BALLERZ has one); risers and fallers by rating (needs a second weekly walk); a board by squad value in dollars.
 
 ## MFL's own API, read in Chrome — listings + current age (2026-12-06)
 
