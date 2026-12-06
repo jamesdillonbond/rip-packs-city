@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 3:49 PM PT — 🛠️ shipped (code) — BALLERZ: OpenSea asking prices from OpenSea's API, with its free-tier key (Cowork cloud, attended; Trevor: "Don't stop until you've completed everything unresolved")
+
+- **What:** `runBallerzOpenSeaAsks` now reads OpenSea's API instead of its pages: a free-tier key from `POST /api/v2/auth/keys` each run (OpenSea's documented no-signup key; held in memory only, never logged or stored; `OPENSEA_API_KEY` wins when set), the contract's collection slug, then the whole live book. Back in `?mode=evm` as pipeline `ballerz-opensea-asks`. The page parser from 2:23 PM PT is removed. `flow_item_asks`, `readBallerAsks` and the page wording are unchanged.
+- **Measured from the cloud session before shipping:** key issued (201), contract → `ballerz-3`, 4 live listings, one of them a Baller on EVM (token 2557 = Baller #1749, 50,000 FLOW).
+- **Revert:** revert the code commit "BALLERZ: OpenSea asks from the OpenSea API" (find it by message); asks stop refreshing and age out of readers after 50 h.
+
 ### 2026-12-06 · 3:50 PM PT — 🛠️ shipped (DB + code) — MFL: payments out of Player prices (attended follow-up to the 2:55 PM PT one-week read; Trevor: "Keep going")
 - 24 secondary Player sales in 60 days were priced at ≥ 50× their rating + position median and ≥ $50 (e.g. a 43-rated 37-year-old MID $800, a 43-rated DEF $2,000), 18 accepted offers among a few recurring wallets: payments, not prices (7.1 % of Player USD). They inflated comparable means (44 MID $43.10 vs median $0.28), which sum squad estimates and value pack openings.
 - `get_mfl_comp_ladder` + `get_mfl_comp_ladder_fresh` leave them out (migration `20261206233321_audit_20261206_mfl_payments_out_of_prices`, file pushed in this commit, applied right after; base md5 verified live at 3:48 PM PT). Mirror: `PAYMENT_MIN_USD` / `PAYMENT_MEDIAN_MULTIPLE` / `isPaymentSale` in lib/flow-items/registry.ts; pin `__tests__/mfl-payments-out-of-prices.test.ts` (planted 40× → red). Preflight green.
