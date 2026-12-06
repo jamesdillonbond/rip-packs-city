@@ -3348,7 +3348,7 @@ function ModalShell({ onClose, title, children }: { onClose: () => void; title: 
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
           <div style={{ fontFamily: condensedFont, fontWeight: 800, fontSize: 16, letterSpacing: "0.06em", textTransform: "uppercase" }}>{title}</div>
-          <button onClick={onClose} aria-label="Close" style={{ background: "transparent", border: "none", color: "var(--rpc-text-primary)", fontSize: 18, cursor: "pointer" }}>✕</button>
+          <button onClick={onClose} aria-label="Close" className="rpc-tap44" style={{ background: "transparent", border: "none", color: "var(--rpc-text-primary)", fontSize: 18, cursor: "pointer" }}>✕</button>
         </div>
         {children}
       </div>

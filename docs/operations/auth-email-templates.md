@@ -50,7 +50,7 @@ Only Outlook reads `mso-padding-alt`, so it gets a full-size, square-cornered bu
 
    (`type=signup` in *Confirm signup*.) The route reads it with `safeRedirectFromCallback()` in `lib/auth/safe-redirect.ts`: a path, or a URL on our own origin only; anything else falls back to the one-hour `rpc_post_auth` cookie set when the link was requested, then to `/`. So a template that is reset loses nothing on the same device and browser, and loses the return path only when the email is opened somewhere else.
 
-2. *The email shows a 6-digit code.* A link opened in a mail app's own browser signs that browser in, not the one the person was using. The sentence under the heading now reads "Tap the button below to sign in, or type the code under it on the sign-in page you have open. Both expire in 1 hour and work once.", and a row sits between the button and the "If the button doesn't work" row:
+2. *The email shows an 8-digit code* (Supabase's OTP length on this project; the first build of this note said 6). A link opened in a mail app's own browser signs that browser in, not the one the person was using. The sentence under the heading now reads "Tap the button below to sign in, or type the code under it on the sign-in page you have open. Both expire in 1 hour and work once.", and a row sits between the button and the "If the button doesn't work" row:
 
    ```html
    <tr>

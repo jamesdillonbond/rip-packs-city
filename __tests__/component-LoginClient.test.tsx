@@ -448,7 +448,7 @@ describe("LoginClient — ?intent=signup heads the page as account creation", ()
 // 2026-12-06 — THE CODE. The emailed link opens wherever the mail app opens
 // links: 10 of 26 new members since 11-06 were first seen signed in on a browser
 // that was not the one they asked from, leaving the page and wallet they had
-// been looking at behind. The same email now carries a 6-digit code; typing it
+// been looking at behind. The same email now carries a code (8 digits on this project); typing it
 // here signs in THIS tab and goes on to where the person was headed.
 describe("LoginClient — the code from the email", () => {
   async function reachSent(query = "next=/share/0xabc") {

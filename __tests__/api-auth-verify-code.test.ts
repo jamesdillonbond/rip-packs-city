@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest"
 import { NextRequest } from "next/server"
 
-// POST /api/auth/verify-code — sign in with the 6-digit code from the sign-in
+// POST /api/auth/verify-code — sign in with the code from the sign-in
 // email (2026-12-06). The emailed link opens wherever the mail app opens links;
 // 10 of 26 new members since 11-06 were first seen signed in on a browser that
 // was not the one they asked from. The code signs in the tab that asked.

@@ -213,6 +213,7 @@ export default function PaniniUsernamesPanel({
               </div>
               <button
                 onClick={() => void unlink(i.username)}
+                className="rpc-tap44"
                 style={{
                   background: "transparent",
                   border: "none",

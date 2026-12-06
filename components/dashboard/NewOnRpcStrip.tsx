@@ -61,6 +61,7 @@ export default function NewOnRpcStrip() {
           type="button"
           onClick={dismiss}
           aria-label="Hide what's new"
+          className="rpc-tap44"
           style={{ background: "none", border: "none", color: "var(--rpc-text-muted)", cursor: "pointer", fontSize: 12 }}
         >
           Hide

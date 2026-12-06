@@ -67,7 +67,7 @@ export default function LoginClient() {
   const [email, setEmail] = useState("")
   const [status, setStatus] = useState<Status>("idle")
   const [error, setError] = useState(urlError ?? "")
-  // 2026-12-06: the 6-digit code from the same email, typed HERE. Signs in the
+  // 2026-12-06: the code from the same email (8 digits on this project; read 2026-12-06 from a real sign-in email), typed HERE. Signs in the
   // tab that asked, wherever the mail app would have opened the link.
   const [code, setCode] = useState("")
   const [codeStatus, setCodeStatus] = useState<"idle" | "checking" | "error">("idle")
@@ -299,7 +299,7 @@ export default function LoginClient() {
                   maxLength={12}
                   value={code}
                   onChange={(e) => { setCode(e.target.value); if (codeStatus === "error") { setCodeStatus("idle"); setCodeError("") } }}
-                  placeholder="123456"
+                  placeholder="12345678"
                   disabled={codeStatus === "checking"}
                   aria-describedby={codeError ? "rpc-login-code-error" : undefined}
                   aria-invalid={codeStatus === "error" ? true : undefined}

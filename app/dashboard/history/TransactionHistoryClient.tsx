@@ -26,6 +26,7 @@ import {
   type VerifiedWallet as SavedWallet,
 } from "@/lib/wallet/verified-wallets"
 import { ownLookup } from "@/lib/safe-lookup"
+import { accentText } from "@/lib/accent-text"
 
 const condensedFont = "var(--font-display)"
 const monoFont = "var(--font-mono)"
@@ -203,10 +204,10 @@ export default function TransactionHistoryClient() {
   }, [history])
 
   return (
-    <div style={{ minHeight: "100vh", background: "#080808", color: "#fff", paddingBottom: 80 }}>
+    <div style={{ minHeight: "100vh", background: "var(--rpc-bg)", color: "var(--rpc-text-primary)", paddingBottom: 80 }}>
       <style>{`
         .rpc-tx-row { transition: background 120ms ease; }
-        .rpc-tx-row:hover { background: #16161a; }
+        .rpc-tx-row:hover { background: var(--rpc-surface-hover); }
         .rpc-tx-chip { display: inline-flex; padding: 2px 8px; font-family: ${monoFont}; font-size: 10px; letter-spacing: 0.06em; border-radius: 3px; text-transform: uppercase; }
       `}</style>
 
@@ -217,7 +218,7 @@ export default function TransactionHistoryClient() {
             <h1 style={{ fontFamily: condensedFont, fontWeight: 900, fontSize: 28, letterSpacing: "0.04em", textTransform: "uppercase", margin: 0 }}>
               Transaction History
             </h1>
-            <div style={{ fontFamily: monoFont, fontSize: 11, color: "rgba(255,255,255,0.5)", marginTop: 2 }}>
+            <div style={{ fontFamily: monoFont, fontSize: 11, color: "var(--rpc-text-muted)", marginTop: 2 }}>
               Every pack and moment that moved through your saved wallets.
             </div>
           </div>
@@ -229,7 +230,7 @@ export default function TransactionHistoryClient() {
 
         {/* Wallet selector */}
         {walletsLoading ? (
-          <div style={{ fontFamily: monoFont, fontSize: 12, color: "rgba(255,255,255,0.5)" }}>Loading wallets…</div>
+          <div style={{ fontFamily: monoFont, fontSize: 12, color: "var(--rpc-text-muted)" }}>Loading wallets…</div>
         ) : walletsFailed ? (
           /* ⚠ MUST precede the empty branch. Below it, a failed read tells a
              collector who HAS saved a wallet that they have none, and points
@@ -238,16 +239,16 @@ export default function TransactionHistoryClient() {
             role="status"
             style={{ padding: 18, border: "1px dashed #444", borderRadius: 8, textAlign: "center" }}
           >
-            <div style={{ fontFamily: monoFont, fontSize: 12, color: "rgba(255,255,255,0.6)" }}>
+            <div style={{ fontFamily: monoFont, fontSize: 12, color: "var(--rpc-text-secondary)" }}>
               {VERIFIED_WALLETS_UNAVAILABLE}
             </div>
           </div>
         ) : wallets.length === 0 ? (
           <div style={{ padding: 18, border: "1px dashed #444", borderRadius: 8, textAlign: "center" }}>
-            <div style={{ fontFamily: condensedFont, fontSize: 18, fontWeight: 700, color: "#fff", marginBottom: 6 }}>
+            <div style={{ fontFamily: condensedFont, fontSize: 18, fontWeight: 700, color: "var(--rpc-text-primary)", marginBottom: 6 }}>
               No saved wallets yet
             </div>
-            <div style={{ fontFamily: monoFont, fontSize: 11, color: "rgba(255,255,255,0.55)", marginBottom: 12 }}>
+            <div style={{ fontFamily: monoFont, fontSize: 11, color: "var(--rpc-text-muted)", marginBottom: 12 }}>
               Transaction history reads from your saved wallets. Save a wallet from your dashboard, then come back here.
             </div>
             <Link href="/dashboard" style={{ display: "inline-block", padding: "8px 16px", background: RED_FILL, color: "#fff", borderRadius: 6, fontFamily: condensedFont, fontWeight: 700, fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase", textDecoration: "none" }}>
@@ -262,9 +263,9 @@ export default function TransactionHistoryClient() {
                 onClick={() => setActiveWallet(w.wallet_addr)}
                 style={{
                   padding: "8px 12px",
-                  background: w.wallet_addr === activeWallet ? ACCENT_RED : "#0d0d0d",
-                  border: `1px solid ${w.wallet_addr === activeWallet ? ACCENT_RED : "#27272a"}`,
-                  color: w.wallet_addr === activeWallet ? "#fff" : "rgba(255,255,255,0.75)",
+                  background: w.wallet_addr === activeWallet ? ACCENT_RED : "var(--rpc-surface)",
+                  border: `1px solid ${w.wallet_addr === activeWallet ? ACCENT_RED : "var(--rpc-border)"}`,
+                  color: w.wallet_addr === activeWallet ? "#fff" : "var(--rpc-text-secondary)",
                   borderRadius: 6,
                   cursor: "pointer",
                   fontFamily: monoFont,
@@ -287,9 +288,9 @@ export default function TransactionHistoryClient() {
                 onClick={() => setFilter(o.key)}
                 style={{
                   padding: "6px 14px",
-                  background: o.key === filter ? ACCENT_RED : "#0d0d0d",
-                  color: o.key === filter ? "#fff" : "rgba(255,255,255,0.7)",
-                  border: `1px solid ${o.key === filter ? ACCENT_RED : "#27272a"}`,
+                  background: o.key === filter ? ACCENT_RED : "var(--rpc-surface)",
+                  color: o.key === filter ? "#fff" : "var(--rpc-text-secondary)",
+                  border: `1px solid ${o.key === filter ? ACCENT_RED : "var(--rpc-border)"}`,
                   borderRadius: 5,
                   cursor: "pointer",
                   fontFamily: condensedFont,
@@ -307,13 +308,13 @@ export default function TransactionHistoryClient() {
 
         {/* Timeline */}
         {activeWallet && (
-          <section style={{ background: "#0d0d0d", border: "1px solid #27272a", borderRadius: 8, overflow: "hidden" }}>
+          <section style={{ background: "var(--rpc-surface)", border: "1px solid var(--rpc-border)", borderRadius: 8, overflow: "hidden" }}>
             {historyLoading ? (
-              <div style={{ padding: 18, fontFamily: monoFont, fontSize: 12, color: "rgba(255,255,255,0.5)", textAlign: "center" }}>Loading history…</div>
+              <div style={{ padding: 18, fontFamily: monoFont, fontSize: 12, color: "var(--rpc-text-muted)", textAlign: "center" }}>Loading history…</div>
             ) : historyError ? (
               <div style={{ padding: 14, fontFamily: monoFont, fontSize: 12, color: "var(--rpc-danger-text)" }}>{historyError}</div>
             ) : !history || history.events.length === 0 ? (
-              <div style={{ padding: 28, textAlign: "center", color: "rgba(255,255,255,0.55)", fontFamily: monoFont, fontSize: 12 }}>
+              <div style={{ padding: 28, textAlign: "center", color: "var(--rpc-text-muted)", fontFamily: monoFont, fontSize: 12 }}>
                 No activity for this filter.
               </div>
             ) : (
@@ -326,7 +327,7 @@ export default function TransactionHistoryClient() {
 
             {/* Pagination */}
             {history && history.total_count > PAGE_SIZE && (
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", borderTop: "1px solid #27272a", fontFamily: monoFont, fontSize: 11, color: "rgba(255,255,255,0.6)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", borderTop: "1px solid var(--rpc-border)", fontFamily: monoFont, fontSize: 11, color: "var(--rpc-text-secondary)" }}>
                 <div>
                   Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, history.total_count)} of {history.total_count}
                 </div>
@@ -366,7 +367,7 @@ function TimelineRow({ e }: { e: TxEvent }) {
         : meta.verb
 
   // Amount tint: sells are proceeds (green); everything else neutral.
-  const amountTint = e.kind === "moment_sell" || e.kind === "pack_sell" ? "#34D399" : "rgba(255,255,255,0.9)"
+  const amountTint = e.kind === "moment_sell" || e.kind === "pack_sell" ? accentText("#34D399") : "var(--rpc-text-primary)"
   // 2026-09-25: a dollar-pegged unit (USD, Dapper's DUC) shows no ticker — "$35.00", never "$35.00 DUC".
   const amountText = e.amount_usd != null ? fmtUsd(e.amount_usd) + currencySuffix(e.currency) : "—"
 
@@ -391,16 +392,16 @@ function TimelineRow({ e }: { e: TxEvent }) {
     // pack title ran under the amount column on a phone instead of truncating.
     <span
       title={unidentifiedPack ? "Dapper has not indexed this pack's distribution yet; the name fills in once it does." : undefined}
-      style={{ display: "block", minWidth: 0, fontFamily: condensedFont, fontWeight: 700, fontSize: 14, letterSpacing: "0.01em", color: href ? "#fff" : "rgba(255,255,255,0.85)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontStyle: unidentifiedPack ? "italic" : undefined }}
+      style={{ display: "block", minWidth: 0, fontFamily: condensedFont, fontWeight: 700, fontSize: 14, letterSpacing: "0.01em", color: href ? "var(--rpc-text-primary)" : "var(--rpc-text-secondary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontStyle: unidentifiedPack ? "italic" : undefined }}
     >
       {titleText}
     </span>
   )
 
   return (
-    <div className="rpc-tx-row" style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 14px", borderBottom: "1px solid #1a1a1d" }}>
+    <div className="rpc-tx-row" style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 14px", borderBottom: "1px solid var(--rpc-border-subtle)" }}>
       {/* Thumbnail */}
-      <div style={{ width: 44, height: 44, borderRadius: 5, background: "#1a1a1d", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,0.5)", fontFamily: monoFont, fontSize: 16 }}>
+      <div style={{ width: 44, height: 44, borderRadius: 5, background: "var(--rpc-surface-raised)", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--rpc-text-muted)", fontFamily: monoFont, fontSize: 16 }}>
         {e.thumbnail_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={proxyIpfsImageUrl(e.thumbnail_url, 320) ?? undefined} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
@@ -410,14 +411,14 @@ function TimelineRow({ e }: { e: TxEvent }) {
       {/* Title + meta */}
       <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1, gap: 3 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-          <span className="rpc-tx-chip" style={{ background: meta.tint + "22", color: meta.tint, border: `1px solid ${meta.tint}66`, flexShrink: 0 }}>{verb}</span>
+          <span className="rpc-tx-chip" style={{ background: meta.tint + "22", color: accentText(meta.tint), border: `1px solid ${meta.tint}66`, flexShrink: 0 }}>{verb}</span>
           {href ? (
             <Link href={href} style={{ textDecoration: "none", minWidth: 0, overflow: "hidden" }}>{titleNode}</Link>
           ) : (
             titleNode
           )}
         </div>
-        <div style={{ fontFamily: monoFont, fontSize: 10, color: "rgba(255,255,255,0.5)", display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ fontFamily: monoFont, fontSize: 10, color: "var(--rpc-text-muted)", display: "flex", gap: 8, flexWrap: "wrap" }}>
           {e.subtitle && <span>{e.subtitle}</span>}
           <span>{e.collection_name}</span>
           {e.kind === "pack_open" && e.moments_pulled != null && <span>· {e.moments_pulled} pulled</span>}
@@ -428,7 +429,7 @@ function TimelineRow({ e }: { e: TxEvent }) {
       {/* Amount + time */}
       <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", flexShrink: 0, gap: 3 }}>
         <span style={{ fontFamily: condensedFont, fontWeight: 700, fontSize: 14, color: amountTint }}>{amountText}</span>
-        <span style={{ fontFamily: monoFont, fontSize: 10, color: "rgba(255,255,255,0.5)" }}>{relativeTime(e.occurred_at)}</span>
+        <span style={{ fontFamily: monoFont, fontSize: 10, color: "var(--rpc-text-muted)" }}>{relativeTime(e.occurred_at)}</span>
       </div>
     </div>
   )
@@ -437,9 +438,9 @@ function TimelineRow({ e }: { e: TxEvent }) {
 function pagerBtn(disabled: boolean): React.CSSProperties {
   return {
     padding: "6px 12px",
-    background: disabled ? "#0d0d0d" : "#16161a",
-    color: disabled ? "rgba(255,255,255,0.3)" : "#fff",
-    border: "1px solid #27272a",
+    background: disabled ? "var(--rpc-surface)" : "var(--rpc-surface-hover)",
+    color: disabled ? "var(--rpc-text-muted)" : "var(--rpc-text-primary)",
+    border: "1px solid var(--rpc-border)",
     borderRadius: 4,
     cursor: disabled ? "not-allowed" : "pointer",
     fontFamily: monoFont,

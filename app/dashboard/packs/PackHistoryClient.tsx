@@ -870,11 +870,11 @@ function ExpandableRow({ row, isOpen, lifecycle, onClick }: { row: HistoryRow; i
           if (e.target !== e.currentTarget) return
           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick() }
         }}
-        style={{ borderBottom: "1px solid #1a1a1d" }}
+        style={{ borderBottom: "1px solid var(--rpc-border-subtle)" }}
       >
         <td style={{ padding: "10px 12px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div style={{ width: 40, height: 40, borderRadius: 4, background: "#1a1a1d", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--rpc-text-muted)", fontFamily: monoFont, fontSize: 18 }}>
+            <div style={{ width: 40, height: 40, borderRadius: 4, background: "var(--rpc-surface-raised)", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--rpc-text-muted)", fontFamily: monoFont, fontSize: 18 }}>
               {row.pack_image ? <img src={row.pack_image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : "?"}
             </div>
             <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
@@ -922,7 +922,7 @@ function ExpandableRow({ row, isOpen, lifecycle, onClick }: { row: HistoryRow; i
       </tr>
       {isOpen && (
         <tr style={{ background: "var(--rpc-black)" }}>
-          <td colSpan={8} style={{ padding: 14, borderBottom: "1px solid #1a1a1d" }}>
+          <td colSpan={8} style={{ padding: 14, borderBottom: "1px solid var(--rpc-border-subtle)" }}>
             <LifecycleDetail lifecycle={lifecycle} row={row} />
           </td>
         </tr>
@@ -1005,7 +1005,7 @@ function LifecycleDetail({ lifecycle, row }: { lifecycle: any; row: HistoryRow }
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(90px, 1fr))", gap: 6 }}>
             {pulls.map((p: any, i: number) => (
               <div key={i} data-still-held={p.still_held === true ? "yes" : p.still_held === false ? "no" : undefined} style={{ background: "var(--rpc-surface)", border: `1px solid ${p.still_held === true ? "var(--rpc-success-text)" : "var(--rpc-border)"}`, borderRadius: 4, padding: 4, opacity: p.still_held === false ? 0.55 : 1 }}>
-                {p.thumbnail_url ? <img src={proxyIpfsImageUrl(p.thumbnail_url, 320) ?? undefined} alt="" style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover", borderRadius: 2 }} /> : <div style={{ width: "100%", aspectRatio: "1 / 1", background: "#1a1a1d", borderRadius: 2 }} />}
+                {p.thumbnail_url ? <img src={proxyIpfsImageUrl(p.thumbnail_url, 320) ?? undefined} alt="" style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover", borderRadius: 2 }} /> : <div style={{ width: "100%", aspectRatio: "1 / 1", background: "var(--rpc-surface-raised)", borderRadius: 2 }} />}
                 <div style={{ fontFamily: condensedFont, fontWeight: 700, fontSize: 11, color: "var(--rpc-text-primary)", marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.player_name ?? p.character_name ?? "—"}</div>
                 {p.named_by === "id_neighbours" && (
                   <div title="No record names this moment; its edition is inferred from the moments minted beside it" style={{ fontFamily: monoFont, fontSize: 9, color: "var(--rpc-text-muted)" }}>est. name</div>
@@ -1044,7 +1044,7 @@ function pagerBtn(disabled: boolean): React.CSSProperties {
   return {
     padding: "6px 12px",
     background: disabled ? "var(--rpc-surface)" : "var(--rpc-surface-hover)",
-    color: disabled ? "rgba(255,255,255,0.3)" : "var(--rpc-text-primary)",
+    color: disabled ? "var(--rpc-text-muted)" : "var(--rpc-text-primary)",
     border: "1px solid var(--rpc-border)",
     borderRadius: 4,
     cursor: disabled ? "not-allowed" : "pointer",

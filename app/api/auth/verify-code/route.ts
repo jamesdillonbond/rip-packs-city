@@ -1,6 +1,6 @@
 // app/api/auth/verify-code/route.ts
 //
-// Sign in with the 6-digit code from the sign-in email (2026-12-06).
+// Sign in with the code from the sign-in email (2026-12-06).
 //
 // WHY. The emailed link is the only other way in, and it opens wherever the
 // mail app opens links. Measured 11-06 → 12-05: 10 of 26 new members first
@@ -14,7 +14,7 @@
 // templates): the same secret the link's token_hash is derived from, so using
 // either one spends both. Nothing is stored here.
 //
-// ⛔ CAPPED AND FAIL-CLOSED. A 6-digit code is guessable in principle; an
+// ⛔ CAPPED AND FAIL-CLOSED. An 8-digit code is guessable in principle; an
 // address gets 6 tries per 15 minutes and an IP 20 per hour (durable,
 // cross-instance), and a counter that cannot be read refuses.
 
@@ -29,7 +29,7 @@ export const dynamic = "force-dynamic"
 const UNAVAILABLE = "Sign-in service is temporarily unavailable. Please try again in a moment."
 const WRONG_CODE = "That code didn't work. Check the newest email from us and try again, or tap the link in it."
 
-/** Digits only: people paste "123 456" and "123-456". Supabase's code is 6 digits by default (6–10 configurable). */
+/** Digits only: people paste "123 456" and "123-456". Supabase's code length is configurable (6–10); this project sends 8 (read from a real sign-in email 2026-12-06). */
 export function normalizeSignInCode(raw: unknown): string | null {
   if (typeof raw !== "string") return null
   const digits = raw.replace(/[\s-]/g, "")
