@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-05 · 6:25 PM PT — Fast Break: tonight's two "Ron Holland II" cards resolved from the new alias (Claude Code, autonomous)
+
+- **Shipped (prod data, 2 rows):** `fast_break_topshot_cards` rows with `player_name = 'Ron Holland II'`, `game_date = 2026-12-05`, `nba_player_id` NULL → `7be70fb2-41ce-48d3-befd-724a05ea2a0e` via `nba_player_aliases` (applied at 6:00 PM PT). They were the only unresolved cards in the table; without this they would wait for the next sync.
+- **Revert:** `update fast_break_topshot_cards set nba_player_id = null where player_name = 'Ron Holland II' and game_date = '2026-12-05';`
+- **Also read, no change:** Panini sales analytics passed at 5:32 PM (27 s) and 6:02 PM (36 s), and the Pinnacle drift slot ran in 4 s at 5:55 PM. The 5:05 PM monitor's slow-read cluster was a single spike.
+
 ### 2026-12-05 · 6:10 PM PT — Dependabot: dev-only `cross-spawn` 7.1.0 → 7.1.2 (HIGH, #38) and `minimatch` 11.0.9 → 11.0.10 under typescript-estree (LOW, #39) (Claude Code, autonomous)
 
 - **Shipped:** `package.json` override `@typescript-eslint/typescript-estree > minimatch` 11.0.9 → 11.0.10; `package-lock.json` edits ONLY those two entries (a plain `npm install` also stripped six `libc` fields — npm-version noise, not kept). Both packages are eslint/tsc tooling; nothing in the runtime bundle.
