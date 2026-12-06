@@ -1,6 +1,7 @@
 "use client"
 
 import { labelOn, accentFill } from "@/lib/accent-text"
+import { useNarrowViewport } from "@/lib/hooks/use-narrow-viewport"
 import { useMemo, useState, useReducer, useEffect, useCallback, useRef, Suspense } from "react"
 import { seriesPageLabel } from "@/lib/series-label"
 import { packNftTypeName } from "@/lib/packs/live-pack-listings"
@@ -207,6 +208,16 @@ function WalletMomentsBody() {
       : (ownerKey
           ? "Enter a wallet address (or press Enter to load your wallet)"
           : "Enter a wallet address")
+  // 2026-12-06 (phone sweep at 390 + 320): every long form above clipped mid-word
+  // on a phone — the shortest, All Day's, needed 380 px against 308 at 390. A
+  // phone gets the compact form; the label above the box already names the chain.
+  const narrowViewport = useNarrowViewport()
+  const compactSearchPlaceholder = supportsUsernameSearch || isUfcAptosBinder(collectionSlug)
+    ? "Username or wallet"
+    : collectionObj?.dbChain === "solana"
+      ? "Wallet or SNS name"
+      : "Wallet address"
+  const shownSearchPlaceholder = narrowViewport ? compactSearchPlaceholder : searchPlaceholder
   const [packsByTitle, setPacksByTitle] = useState<Record<string, number>>({})
   // ⚠ THE THIRD STATE FOR THE PACKS COLUMN (2026-08-29). `packsByTitle = {}` is
   // produced by BOTH "this wallet holds no sealed packs" and "the sealed-pack
@@ -1719,7 +1730,7 @@ function WalletMomentsBody() {
             value={input}
             onChange={function(e) { setInput(e.target.value) }}
             onKeyDown={function(e) { if (e.key === "Enter" && !loading && input.trim()) handleSearch() }}
-            placeholder={searchPlaceholder}
+            placeholder={shownSearchPlaceholder}
             className="w-full sm:max-w-lg"
             style={{
               background: "var(--rpc-surface-raised)",

@@ -168,3 +168,39 @@ describe("every other field ends a too-long placeholder in an ellipsis", () => {
     expect((before.match(/\{/g) ?? []).length).toBe((before.match(/\}/g) ?? []).length)
   })
 })
+
+// 2026-12-06 (later): a 320 + 390 re-measure found two fields the first sweep
+// never opened — every collection's binder search ("Enter NBA Top Shot username
+// or wallet address", 389 px of text in 308 at 390) and the value page's "Try
+// another…" box (347 in 233). Both now pick a compact line on a phone.
+describe("the binder search and the value page's retry box have a phone line", () => {
+  const read = (rel: string) => stripComments(readFileSync(join(__dirname, "..", rel), "utf8"))
+  it("the binder search swaps to compactSearchPlaceholder on a narrow viewport, each 18 characters or fewer", () => {
+    const src = read("app/(collections)/[collection]/collection/CollectionTabClient.tsx")
+    expect(src).toMatch(/placeholder=\{shownSearchPlaceholder\}/)
+    expect(src).toMatch(/shownSearchPlaceholder\s*=\s*narrowViewport\s*\?\s*compactSearchPlaceholder\s*:\s*searchPlaceholder/)
+    const block = src.slice(src.indexOf("compactSearchPlaceholder ="), src.indexOf("shownSearchPlaceholder ="))
+    const lines = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]).filter((s) => s !== "solana")
+    expect(lines.length).toBe(3)
+    expect(lines.filter((s) => s.length > 18)).toEqual([])
+  })
+  it("the value page's retry box has a short phone line", () => {
+    const src = read("app/share/[wallet]/ShareEmptyState.tsx")
+    const m = src.match(/placeholder=\{narrowViewport \? "([^"]+)" : "([^"]+)"\}/)
+    expect(m).not.toBeNull()
+    expect(m![1].length).toBeLessThanOrEqual(18)
+  })
+  it("at 360px and below the ANALYZE button gives the input back 20px (home hero at 320)", () => {
+    const src = readFileSync(join(__dirname, "..", "components/WalletSearch.tsx"), "utf8")
+    expect(src).toMatch(/@media \(max-width:360px\)\{\.rpc-wallet-search \.rpc-wallet-search-go\{padding-left:12px !important;padding-right:12px !important;\}\}/)
+  })
+})
+
+describe("the squeeze board's player field has a phone line", () => {
+  it("narrow: a line of 13 characters or fewer (128 px of room at 390)", () => {
+    const src = stripComments(readFileSync(join(__dirname, "..", "app/insights/squeeze/SqueezeBoardClient.tsx"), "utf8"))
+    const m = src.match(/placeholder=\{narrowViewport \? "([^"]+)" :/)
+    expect(m).not.toBeNull()
+    expect(m![1].length).toBeLessThanOrEqual(13)
+  })
+})

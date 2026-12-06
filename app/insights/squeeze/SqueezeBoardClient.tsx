@@ -30,6 +30,7 @@ import type { DegradedSummary } from "@/lib/insights/board-status"
 import { sectionUnavailableCopy } from "@/lib/entity/section-empty-copy"
 import { usdSignFirst } from "@/lib/usd-format"
 import { accentText } from "@/lib/accent-text"
+import { useNarrowViewport } from "@/lib/hooks/use-narrow-viewport"
 import PlayerResolvedNote from "@/components/filters/PlayerResolvedNote"
 import { SQUEEZE_COLLECTIONS, SQUEEZE_LABEL, SQUEEZE_LEAGUES, SQUEEZE_TIERS, isSqueezeCollection, squeezeBoardPath, type SqueezeCollection } from "@/lib/insights/squeeze-collections"
 import { onTablistKeyDown } from "@/lib/a11y/tablist-keys"
@@ -170,6 +171,8 @@ export default function SqueezeBoardClient({
 }: Props) {
   const seedCollection: SqueezeCollection = initialCollection ?? "nba-top-shot"
   const [rows, setRows] = useState<Row[]>(initialRows)
+  // 2026-12-06: "e.g. Ausar Thompson" needed 183 px in a 128 px field at 390.
+  const narrowViewport = useNarrowViewport()
   // Which collection `rows` were read for (the server seed's).
   const [rowsCollection, setRowsCollection] = useState<SqueezeCollection>(seedCollection)
   const [collection, setCollection] = useState<SqueezeCollection>(seedCollection)
@@ -712,7 +715,7 @@ export default function SqueezeBoardClient({
           <input
             className="rpc-sq-team-input"
             type="search"
-            placeholder={isTopShot ? "e.g. Ausar Thompson" : "e.g. Mahomes"}
+            placeholder={narrowViewport ? "Player name" : isTopShot ? "e.g. Ausar Thompson" : "e.g. Mahomes"}
             aria-label="Player name"
             value={playerInput}
             onChange={(e) => setPlayerInput(e.target.value)}

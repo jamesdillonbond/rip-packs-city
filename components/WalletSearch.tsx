@@ -110,6 +110,7 @@ const SCOPED_CSS = `
 .rpc-wallet-search input::placeholder{color:var(--rpc-text-muted);}
 .rpc-wallet-search-go{transition:background 120ms ease;}
 .rpc-wallet-search-go:hover:not(:disabled){background:var(--rpc-red-fill-hover);}
+@media (max-width:360px){.rpc-wallet-search .rpc-wallet-search-go{padding-left:12px !important;padding-right:12px !important;}}
 `
 
 // The box's own words when a caller supplies none. COMPACT is what a phone gets:
@@ -118,6 +119,9 @@ const SCOPED_CSS = `
 // chain on purpose: the box takes a Dapper username, a Flow address and a Solana
 // one, and the line above it on every placement already says which.
 export const DEFAULT_WALLET_PLACEHOLDER = "Top Shot username, 0x wallet, or moment ID"
+// ⓘ 320 px (2026-12-06): on the home hero the compact placeholder needed 156 px
+// against 144. The ≤360px rule above trims the ANALYZE button's padding 22 → 12
+// px a side, which hands the input those 20 px without a third placeholder.
 export const COMPACT_WALLET_PLACEHOLDER = "Username or wallet"
 
 export default function WalletSearch({

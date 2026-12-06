@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { accentText } from "@/lib/accent-text";
 import { isSolanaAddress } from "@/lib/address";
+import { useNarrowViewport } from "@/lib/hooks/use-narrow-viewport";
 
 // Friendly state for /share/<wallet> when the snapshot is empty (wallet not
 // indexed yet / holds nothing / bad input).
@@ -57,6 +58,7 @@ export default function ShareEmptyState({ wallet }: { wallet: string }) {
 
   const [mode, setMode] = useState<Mode>(isAddress ? "analyzing" : "retry");
   const [value, setValue] = useState("");
+  const narrowViewport = useNarrowViewport();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const startedRef = useRef(false);
@@ -310,7 +312,8 @@ export default function ShareEmptyState({ wallet }: { wallet: string }) {
             enterKeyHint="search"
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            placeholder="Try another username or wallet (0x…)"
+            // 2026-12-06: 347 px of text in 233 px at 390 — a phone gets the short form.
+            placeholder={narrowViewport ? "Username or wallet" : "Try another username or wallet (0x…)"}
             style={{
               flex: 1,
               minWidth: 0,
