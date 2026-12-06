@@ -11,6 +11,7 @@ import type { Collection } from "@/lib/collections"
 import {
   collectionIdForSlug,
   readBallerz,
+  readBallerAsks,
   readBallerzFacets,
   readBallerzHolderBoard,
   readBallerzSummary,
@@ -366,9 +367,9 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
     isMfl ? readMflSquadBoard(25) : Promise.resolve(null),
   ])
   const transfers = overview.ok ? kinds0(isMfl).reduce((a, k) => a + (overview.value.byKind[k]?.transfers ?? 0), 0) : 0
-  const [ballerFacets, ballerSummary, ballerBoard] = isMfl
-    ? [null, null, null]
-    : await Promise.all([readBallerzFacets(), readBallerzSummary(), readBallerzHolderBoard(25)])
+  const [ballerFacets, ballerSummary, ballerBoard, ballerAsks] = isMfl
+    ? [null, null, null, null]
+    : await Promise.all([readBallerzFacets(), readBallerzSummary(), readBallerzHolderBoard(25), readBallerAsks()])
   const kinds = kinds0(isMfl)
 
   return (
@@ -462,7 +463,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
         </section>
       ) : null}
 
-      {!isMfl && ballerSummary && ballerBoard ? <BallerzOverviewPanels facets={ballerFacets} summary={ballerSummary} board={ballerBoard} /> : null}
+      {!isMfl && ballerSummary && ballerBoard ? <BallerzOverviewPanels facets={ballerFacets} summary={ballerSummary} board={ballerBoard} asks={ballerAsks ?? undefined} /> : null}
 
       <section className="rpc-card" style={card} aria-label="Recent sales">
         <h2 style={h2}>Recent sales</h2>

@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { ReactElement } from "react"
 
-const reads = { profile: vi.fn(), tplForNft: vi.fn(), ballerz: vi.fn(), sales: vi.fn() }
+const reads = { profile: vi.fn(), tplForNft: vi.fn(), ballerz: vi.fn(), sales: vi.fn(), asks: vi.fn() }
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
   return {
@@ -18,6 +18,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readBallerTemplateForNft: (...a: unknown[]) => reads.tplForNft(...a),
     readBallerz: (...a: unknown[]) => reads.ballerz(...a),
     readSales: (...a: unknown[]) => reads.sales(...a),
+    readBallerAsks: (...a: unknown[]) => reads.asks(...a),
   }
 })
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
@@ -45,6 +46,7 @@ beforeEach(() => {
     ? { ok: true, value: { rows: [baller], total: 1 } }
     : { ok: true, value: { rows: [baller, { ...baller, template_id: 2000, baller_number: 2028 }], total: 242 } })
   reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
+  reads.asks.mockResolvedValue({ ok: true, value: [] })
 })
 
 describe("BallerDetail", () => {
@@ -86,6 +88,39 @@ describe("BallerDetail", () => {
     const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
     expect(out).toContain('data-state="moved"')
     expect(out).not.toContain("Held by")
+  })
+
+  // 2026-12-06: OpenSea's own item page states the ask; RPC reads it once a day.
+  const askRow = { nft_id: 8599, template_id: 1741, name: "Baller #1769", price_usd: 568.93, price_native: 50000, currency: "FLOW", seller_name: "KCTFL", venue_url: "https://opensea.io/item/flow/0x798b0effe43a1144acf1be107f2e04bc5688fab6/8599", last_seen_at: new Date().toISOString() }
+  const onEvm = { ...profile, nft: { nft_id: 8599, holder_address: "0x000000000000000000000002acd88081197a0529", holder_checked_at: null, username: null, label: null } }
+
+  it("a Baller listed on OpenSea shows the ask as an asking price, in FLOW and dollars, with the OpenSea link", async () => {
+    reads.profile.mockResolvedValue({ ok: true, value: onEvm })
+    reads.asks.mockResolvedValue({ ok: true, value: [askRow] })
+    const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(out).toContain('data-state="opensea-ask"')
+    expect(out).toContain("Listed on OpenSea for 50,000 FLOW (about $568.93)")
+    expect(out).toContain("asking price, not what a Baller sells for")
+    expect(out).toContain('href="https://opensea.io/item/flow/0x798b0effe43a1144acf1be107f2e04bc5688fab6/8599"')
+    expect(reads.asks).toHaveBeenCalledWith(8599)
+    expect(out).toContain("Ballerz are not priced")
+  })
+
+  it("no ask row, or a failed ask read, makes no claim either way: the OpenSea link only", async () => {
+    reads.profile.mockResolvedValue({ ok: true, value: onEvm })
+    for (const r of [{ ok: true, value: [] }, { ok: false, error: "timeout" }]) {
+      reads.asks.mockResolvedValue(r)
+      const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+      expect(out).not.toContain("opensea-ask")
+      expect(out).not.toMatch(/[Nn]ot listed/)
+      expect(out).toContain("See it on OpenSea")
+    }
+  })
+
+  it("a Baller in a Flow wallet never reads OpenSea asks", async () => {
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 5402, holder_address: "0xab08c6d1bd71756a", holder_checked_at: null, username: null, label: null } } })
+    await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(reads.asks).not.toHaveBeenCalled()
   })
 
   it("a Baller whose NFT is known but was never found in a wallet does not say it 'left' one", async () => {
@@ -188,6 +223,17 @@ describe("BallerzOverviewPanels", () => {
     expect(await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} />)).not.toContain("more are bridged to Flow EVM")
     const withEvm = { ok: true as const, value: { ...board.value, evm_held: 17, evm_wallets: 6 } }
     expect(await html(<BallerzOverviewPanels facets={facets} summary={summary} board={withEvm} />)).toContain("17 more are bridged to Flow EVM, in 6 wallets there, where OpenSea lists them.")
+  })
+
+  it("OpenSea asks are listed as asking prices; none, or a failed read, shows no list", async () => {
+    const ask = { nft_id: 2557, template_id: 2577, name: "Baller #1749", price_usd: 568.93, price_native: 50000, currency: "FLOW", seller_name: null, venue_url: "u", last_seen_at: new Date().toISOString() }
+    const out = await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} asks={{ ok: true, value: [ask] }} />)
+    expect(out).toContain('data-state="opensea-asks"')
+    expect(out).toContain('href="/ballerz/item/baller/t2577"')
+    expect(out).toContain("for 50,000 FLOW (about $568.93)")
+    expect(out).toContain("Asking prices, not what Ballerz sell for.")
+    expect(await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} asks={{ ok: true, value: [] }} />)).not.toContain("opensea-asks")
+    expect(await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} asks={{ ok: false, error: "x" }} />)).not.toContain("opensea-asks")
   })
 
   it("recorded sales are history with their dates, and no figure is called a price or value", async () => {

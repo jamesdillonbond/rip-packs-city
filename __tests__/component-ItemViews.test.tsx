@@ -57,6 +57,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readBallerzTeam: (...a: unknown[]) => reads.team(...a),
     readHeldBallerTemplates: (...a: unknown[]) => reads.held(...a),
     readBallerzHolderBoard: (...a: unknown[]) => reads.board(...a),
+    readBallerAsks: async () => ({ ok: true, value: [] }),
     readClubLadder: (...a: unknown[]) => reads.clubs(...a),
     readPackOpening: (...a: unknown[]) => reads.opening(...a),
     readPackReturns: (...a: unknown[]) => reads.packReturns(...a),

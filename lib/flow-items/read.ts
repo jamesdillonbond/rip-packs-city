@@ -702,6 +702,54 @@ export interface HolderBoard {
   top: Array<{ holder_address: string; username: string | null; ballerz: number; best_overall: number | null; teams: number }>
 }
 
+/** An ask a venue's own page showed for a Baller (2026-12-06: OpenSea, for Ballerz bridged to Flow EVM). */
+export interface BallerAsk {
+  nft_id: number
+  template_id: number | null
+  name: string | null
+  price_usd: number | null
+  price_native: number | null
+  currency: string | null
+  seller_name: string | null
+  venue_url: string
+  last_seen_at: string
+}
+
+/** An ask older than this was not re-confirmed by two daily reads: it is not shown as live. */
+export const ASK_MAX_AGE_HOURS = 50
+
+/**
+ * Asks RPC saw on OpenSea within ASK_MAX_AGE_HOURS, cheapest first — for one Baller NFT, or all.
+ * `{ ok: true, value: [] }` = read, none; a failed read is ok:false, never "not listed".
+ */
+export async function readBallerAsks(nftId?: number, nowMs: number = Date.now()): Promise<Read<BallerAsk[]>> {
+  try {
+    const since = new Date(nowMs - ASK_MAX_AGE_HOURS * 3_600_000).toISOString()
+    let q = db.from("flow_item_asks").select("nft_id,price_usd,price_native,currency,seller_name,venue_url,last_seen_at")
+      .eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller").eq("venue", "opensea_flow_evm").gte("last_seen_at", since)
+    if (nftId != null) q = q.eq("nft_id", nftId)
+    const { data, error } = await boundedRead(q.order("price_usd", { ascending: true, nullsFirst: false }).order("nft_id", { ascending: true }).limit(50), "flow-items/baller-asks")
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    const rows = data as Array<Record<string, unknown>>
+    const names = new Map<number, { name: string | null; template_id: number | null }>()
+    if (rows.length > 0 && nftId == null) {
+      const { data: items, error: ie } = await boundedRead(db.from("flow_items").select("nft_id,name,template_id").eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller").in("nft_id", rows.map((r) => Number(r.nft_id))), "flow-items/baller-ask-names")
+      if (ie || !Array.isArray(items)) return { ok: false, error: String(ie?.message ?? "no data") }
+      for (const i of items as Array<Record<string, unknown>>) names.set(Number(i.nft_id), { name: (i.name as string | null) ?? null, template_id: i.template_id == null ? null : Number(i.template_id) })
+    }
+    return {
+      ok: true,
+      value: rows.map((r) => ({
+        nft_id: Number(r.nft_id), template_id: names.get(Number(r.nft_id))?.template_id ?? null, name: names.get(Number(r.nft_id))?.name ?? null,
+        price_usd: num(r.price_usd), price_native: num(r.price_native), currency: (r.currency as string | null) ?? null,
+        seller_name: (r.seller_name as string | null) ?? null, venue_url: String(r.venue_url), last_seen_at: String(r.last_seen_at),
+      })),
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
 export async function readBallerzHolderBoard(limit = 25): Promise<Read<HolderBoard>> {
   try {
     const { data, error } = await boundedRead(db.rpc("get_ballerz_holder_board", { p_limit: limit }), "flow-items/ballerz-holders")

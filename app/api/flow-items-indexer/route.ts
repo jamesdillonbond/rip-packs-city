@@ -9,7 +9,7 @@ import { readBallerzTemplates, readPackTemplates } from "@/lib/flow-items/catalo
 import { fetchEventRange, readFromHolders, runScript } from "@/lib/flow-items/chain"
 import { applyGaiaDeposits, runBallerzCensus, scanGaiaDeposits } from "@/lib/flow-items/census"
 import { runMflSquadCensus } from "@/lib/flow-items/mfl-census"
-import { runBallerzEvmRead } from "@/lib/flow-items/evm"
+import { OPENSEA_ASKS_PIPELINE, runBallerzEvmRead, runBallerzOpenSeaAsks } from "@/lib/flow-items/evm"
 
 // ── Item-grain Flow sales indexer: MFL (players, clubs, packs) + BALLERZ ──────────
 //
@@ -48,6 +48,13 @@ async function fetchJsonBounded(url: string): Promise<unknown> {
   const res = await fetch(url, { headers: { accept: "application/json", "user-agent": "rippackscity.com flow-items-indexer" }, signal: AbortSignal.timeout(20_000), cache: "no-store" })
   if (!res.ok) throw new Error(`HTTP ${res.status} ${new URL(url).host}`)
   return res.json()
+}
+
+/** A bounded page GET for OpenSea's item pages (robots.txt allows /item/): throws on a non-200 or a timeout. */
+async function fetchTextBounded(url: string): Promise<string> {
+  const res = await fetch(url, { headers: { accept: "text/html", "user-agent": "Mozilla/5.0 (compatible; RipPacksCity/1.0; +https://www.rippackscity.com)" }, signal: AbortSignal.timeout(20_000), cache: "no-store" })
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${new URL(url).host}`)
+  return res.text()
 }
 const CURSOR_ID = "flow-items-indexer"
 const MAX_RANGE = 60_000
@@ -323,7 +330,21 @@ export async function POST(req: NextRequest) {
       error: r.error,
       extra,
     }, "ballerz")
-    return NextResponse.json({ ok: r.ok, error: r.error, ...extra }, { status: r.ok ? 200 : 500 })
+    // OpenSea asks for the Ballerz now stored as on EVM: its own pipeline row, so a blocked
+    // OpenSea page cannot paint the holders-and-sales read red, or hide behind its green.
+    const asksStart = Date.now()
+    const asksStartedAt = new Date().toISOString()
+    const a = await runBallerzOpenSeaAsks(db, fetchTextBounded, asksStartedAt)
+    await logRun(OPENSEA_ASKS_PIPELINE, asksStartedAt, {
+      found: Number(a.counts.asks_found ?? 0),
+      written: Number(a.counts.asks_written ?? 0),
+      skipped: Number(a.counts.pages_unread ?? 0),
+      ok: a.ok,
+      error: a.error,
+      extra: { ...a.counts, elapsed_ms: Date.now() - asksStart },
+    }, "ballerz")
+    const ok = r.ok && a.ok
+    return NextResponse.json({ ok, error: r.error ?? a.error, ...extra, asks: { ok: a.ok, error: a.error, ...a.counts } }, { status: ok ? 200 : 500 })
   }
 
   if (mode === "mfl-census") {

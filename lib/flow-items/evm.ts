@@ -370,3 +370,113 @@ export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: st
     return { ok: false, error: e instanceof Error ? e.message : String(e), counts }
   }
 }
+
+// ───────────────────────── OpenSea asks (2026-12-06) ─────────────────────────
+//
+// A Seaport listing is a signed order held by OpenSea, not a chain event, and OpenSea's API needs
+// a key RPC does not have. But OpenSea's own item page states the ask in schema.org data
+// (JSON-LD `Product.offers`), on a path its robots.txt allows. Read 12-06 over all 17 Ballerz on
+// EVM: one listed (Baller #1749, 50,000 FLOW), sixteen not.
+//
+// ⚠ An UNLISTED item's page ALSO carries `offers.price` — the collection's floor (16 of 16).
+// Only `availability: InStock` marks a live ask; every "Buy Now" page had it and no other did.
+//
+// Honesty: an ask is written from a page read THIS run; it is deleted only when a page read this
+// run shows none, or when the Baller is no longer on EVM (the ask cannot be filled). A page that
+// could not be read changes nothing and fails the run.
+
+export const OPENSEA_ASKS_PIPELINE = "ballerz-opensea-asks"
+
+/** OpenSea's item page for a Gaia NFT on Flow EVM (shape confirmed 12-06: 200 with the Baller's name; an unknown id redirects to the collection). */
+export function openSeaFlowItemUrl(nftId: number | string): string {
+  return `https://opensea.io/item/flow/${GAIA_EVM_CONTRACT}/${nftId}`
+}
+
+export type OpenSeaItem =
+  | { listed: true; usd: number; native: number | null; currency: string | null; seller: string | null; expiresAt: string | null }
+  | { listed: false }
+
+/** Pure: what OpenSea's item page says about an ask, or null when the page is not this item's page. */
+export function parseOpenSeaItem(html: string, nftId: number): OpenSeaItem | null {
+  let product: Record<string, unknown> | null = null
+  for (const m of html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)) {
+    try {
+      const d = rec(JSON.parse(m[1]))
+      if (d["@type"] === "Product") product = d
+    } catch { /* not JSON: not the block we want */ }
+  }
+  if (!product || String(product.sku) !== String(nftId)) return null
+  const offer = rec(product.offers)
+  if (offer.availability !== "https://schema.org/InStock") return { listed: false }
+  const usd = Number(offer.price)
+  if (!Number.isFinite(usd) || usd <= 0 || offer.priceCurrency !== "USD") return null
+  // The ask in its own token, from the page's embedded data: the entry whose dollar figure is the offer's.
+  let native: number | null = null
+  let currency: string | null = null
+  for (const m of html.matchAll(/usd\\?"?:\s*([0-9.]+),\s*(?:\\?"__typename\\?":\s*\\?"Price\\?",\s*)?\\?"?token\\?"?:\s*(?:\$R\[\d+\]=)?\{(?:\\?"?__typename\\?"?:\s*\\?"TokenPrice\\?",\s*)?\\?"?unit\\?"?:\s*([0-9.]+),\s*\\?"?symbol\\?"?:\s*\\?"(\w+)\\?"/g)) {
+    if (Number(m[1]) === usd && Number(m[2]) > 0) { native = Number(m[2]); currency = m[3]; break }
+  }
+  const until = typeof offer.priceValidUntil === "string" && Number.isFinite(Date.parse(offer.priceValidUntil)) ? new Date(offer.priceValidUntil).toISOString() : null
+  const seller = rec(offer.seller).name
+  return { listed: true, usd: Math.round(usd * 100) / 100, native, currency, seller: typeof seller === "string" ? seller : null, expiresAt: until }
+}
+
+export type FetchText = (url: string) => Promise<string>
+
+/** One pass over the Ballerz RPC holds as on EVM. Never throws; `ok` is derived from pages read and writes landed. */
+export async function runBallerzOpenSeaAsks(db: Db, fetchText: FetchText, nowIso: string): Promise<EvmReport> {
+  const counts: Record<string, number | string | null> = {}
+  try {
+    const { data: held, error } = await db.from("flow_items").select("nft_id").eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller").like("holder_address", EVM_HOLDER_LIKE)
+    if (error) throw new Error(`flow_items evm holders read: ${error.message}`)
+    const ids = ((held ?? []) as Array<Record<string, unknown>>).map((r) => Number(r.nft_id)).filter((n) => Number.isSafeInteger(n))
+    counts.ballerz_on_evm = ids.length
+
+    const listed: Array<Record<string, unknown>> = []
+    const unlisted: number[] = []
+    let unread = 0
+    for (const id of ids) {
+      let item: OpenSeaItem | null = null
+      try { item = parseOpenSeaItem(await fetchText(openSeaFlowItemUrl(id)), id) } catch { item = null }
+      if (item === null) { unread++; continue }
+      if (!item.listed) { unlisted.push(id); continue }
+      listed.push({
+        collection_id: BALLERZ_COLLECTION_ID, kind: "baller", nft_id: id, venue: OPENSEA_VENUE,
+        price_usd: item.usd, price_native: item.native, currency: item.currency, seller_name: item.seller,
+        expires_at: item.expiresAt, venue_url: openSeaFlowItemUrl(id), last_seen_at: nowIso,
+      })
+    }
+    counts.pages_unread = unread
+    counts.asks_found = listed.length
+    counts.not_listed = unlisted.length
+
+    let written = 0
+    if (listed.length > 0) {
+      const { data, error: e } = await db.from("flow_item_asks").upsert(listed, { onConflict: "collection_id,kind,nft_id,venue" }).select("nft_id")
+      if (e) throw new Error(`flow_item_asks write: ${e.message}`)
+      written = Array.isArray(data) ? data.length : 0
+    }
+    counts.asks_written = written
+
+    // Retire: a page read this run that shows no ask, and any ask on a Baller no longer on EVM.
+    const { data: stored, error: se } = await db.from("flow_item_asks").select("nft_id").eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller").eq("venue", OPENSEA_VENUE)
+    if (se) throw new Error(`flow_item_asks read: ${se.message}`)
+    const onEvm = new Set(ids)
+    const notListed = new Set(unlisted)
+    const gone = ((stored ?? []) as Array<Record<string, unknown>>).map((r) => Number(r.nft_id)).filter((id) => notListed.has(id) || !onEvm.has(id))
+    let retired = 0
+    if (gone.length > 0) {
+      const { data, error: de } = await db.from("flow_item_asks").delete().eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller").eq("venue", OPENSEA_VENUE).in("nft_id", gone).select("nft_id")
+      if (de) throw new Error(`flow_item_asks retire: ${de.message}`)
+      retired = Array.isArray(data) ? data.length : 0
+    }
+    counts.asks_retired = retired
+
+    const problems: string[] = []
+    if (unread > 0) problems.push(`${unread} of ${ids.length} OpenSea page(s) unread`)
+    if (written !== listed.length) problems.push(`asks: ${written} of ${listed.length} written`)
+    return { ok: problems.length === 0, error: problems.length > 0 ? problems.join("; ") : null, counts }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e), counts }
+  }
+}

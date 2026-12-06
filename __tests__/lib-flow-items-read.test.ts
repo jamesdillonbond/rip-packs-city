@@ -36,6 +36,7 @@ import {
   compValueFor,
   positionGroup,
   readBallerProfile,
+  readBallerAsks,
   readBallerTemplateForNft,
   readBallerz,
   readBallerzFacets,
@@ -575,5 +576,27 @@ describe("2026-12-06 — listings census reads", () => {
     expect(await readPlayerAge(5)).toEqual({ ok: true, value: null })
     state.queue.push({ data: null, error: { message: "down" } })
     expect(await readPlayerAge(5)).toEqual({ ok: false, error: "down" })
+  })
+})
+
+// 2026-12-06: asks RPC read from OpenSea's item pages for Ballerz on Flow EVM.
+describe("readBallerAsks", () => {
+  const now = Date.parse("2026-12-06T22:30:00Z")
+  it("returns recent asks with the Baller's name and template; gates on last_seen_at", async () => {
+    state.queue.push({ data: [{ nft_id: "2557", price_usd: "568.93", price_native: "50000", currency: "FLOW", seller_name: "KCTFL", venue_url: "u", last_seen_at: "2026-12-06T22:17:00Z" }], error: null })
+    state.queue.push({ data: [{ nft_id: 2557, name: "Baller #1749", template_id: "2577" }], error: null })
+    expect(await readBallerAsks(undefined, now)).toEqual({ ok: true, value: [{ nft_id: 2557, template_id: 2577, name: "Baller #1749", price_usd: 568.93, price_native: 50000, currency: "FLOW", seller_name: "KCTFL", venue_url: "u", last_seen_at: "2026-12-06T22:17:00Z" }] })
+    // 50 hours back from `now`: an ask two daily reads did not re-confirm is not served as live.
+    expect(called("gte")[0]).toEqual(["last_seen_at", "2026-12-04T20:30:00.000Z"])
+  })
+
+  it("three states: none is an empty list; a failed asks read or a failed names read is ok:false", async () => {
+    state.queue.push({ data: [], error: null })
+    expect(await readBallerAsks(829, now)).toEqual({ ok: true, value: [] })
+    state.queue.push({ data: null, error: { message: "down" } })
+    expect(await readBallerAsks(829, now)).toEqual({ ok: false, error: "down" })
+    state.queue.push({ data: [{ nft_id: 1, venue_url: "u", last_seen_at: "t" }], error: null })
+    state.queue.push({ data: null, error: { message: "names down" } })
+    expect(await readBallerAsks(undefined, now)).toEqual({ ok: false, error: "names down" })
   })
 })

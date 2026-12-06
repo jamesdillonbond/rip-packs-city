@@ -12,10 +12,12 @@ import Link from "next/link"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
 import { formatCount, formatCurrency } from "@/lib/format"
 import {
+  readBallerAsks,
   readBallerProfile,
   readBallerTemplateForNft,
   readBallerz,
   readSales,
+  type BallerAsk,
   type BallerRow,
   type BallerzFacets,
   type BallerzSummary,
@@ -24,6 +26,7 @@ import {
   type Read,
 } from "@/lib/flow-items/read"
 import { BALLERZ_COLLECTION_ID } from "@/lib/flow-items/registry"
+import { openSeaFlowItemUrl } from "@/lib/flow-items/evm"
 import { ballerHref, gaiaEvmTokenHref, isEvmAddress, shortAddress, shortDatePt, timeAgo, topPercent } from "@/lib/flow-items/format"
 import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
 
@@ -103,6 +106,9 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
     // a few numbers repeat inside the main set). A failed read shows no list, never "no other".
     b.baller_number != null ? readBallerz({ number: b.baller_number, limit: 12 }) : Promise.resolve(null),
   ])
+  // An ask exists only for a Baller on Flow EVM (OpenSea). A failed read shows no ask, never "not listed".
+  const askRead = p.nft && isEvmAddress(p.nft.holder_address) ? await readBallerAsks(p.nft.nft_id) : null
+  const ask = askRead?.ok ? askRead.value[0] ?? null : null
   const twins = sameNumber?.ok ? sameNumber.value.rows.filter((m) => m.template_id !== b.template_id) : []
   const share = (n: number) => `${formatCount(n)} · ${((n / p.total) * 100).toFixed(n / p.total < 0.01 ? 2 : 1)}%`
   const traitRows: Array<{ label: string; value: string | null; n: number; href?: string }> = [
@@ -201,6 +207,10 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
             {"Bridged to Flow EVM, where it can be listed on OpenSea. It is in wallet "}
             <a href={gaiaEvmTokenHref(p.nft.nft_id)} target="_blank" rel="noopener noreferrer">{shortAddress(p.nft.holder_address)}</a>
             {` as token #${p.nft.nft_id}${p.nft.holder_checked_at ? `, checked ${timeAgo(p.nft.holder_checked_at)}` : ""}. RPC's binder opens Flow wallets only, so this one has no binder page.`}
+            {ask ? <span data-state="opensea-ask">{` ${askSentence(ask)}`}</span> : null}
+            {" "}
+            <a href={openSeaFlowItemUrl(p.nft.nft_id)} target="_blank" rel="noopener noreferrer">See it on OpenSea</a>
+            {"."}
           </p>
         ) : p.nft.label ? (
           <p style={muted} data-state="system-wallet">
@@ -245,6 +255,14 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
   )
 }
 
+/** "Listed on OpenSea for 50,000 FLOW (about $568.93), seen 2 h ago." — an ask, worded as one. */
+function askSentence(a: BallerAsk): string {
+  const native = a.price_native !== null && a.currency ? `${formatCount(a.price_native)} ${a.currency}` : null
+  const usd = a.price_usd !== null ? formatCurrency(a.price_usd) : null
+  const price = native && usd ? `${native} (about ${usd})` : native ?? usd
+  return `Listed on OpenSea${price ? ` for ${price}` : ""}, seen ${timeAgo(a.last_seen_at)}. That is the seller's asking price, not what a Baller sells for.`
+}
+
 /** A team's header above its catalog page: size, ratings, and who holds the most of it among located Ballerz. */
 export function BallerzTeamHeader({ team }: { team: Read<BallerzTeam | null> }) {
   if (!team.ok) return <p style={{ ...muted, marginBottom: 12 }} data-state="read-failed">{"Couldn't load this team's summary right now; its Ballerz are listed below."}</p>
@@ -278,7 +296,7 @@ export function BallerzTeamHeader({ team }: { team: Read<BallerzTeam | null> }) 
 }
 
 /** Overview panels below the 30-day tiles: top-rated, holders, recorded sales, teams. Sync: ItemOverview reads the data. */
-export function BallerzOverviewPanels({ facets, summary, board }: { facets: Read<BallerzFacets> | null; summary: Read<BallerzSummary>; board: Read<HolderBoard> }) {
+export function BallerzOverviewPanels({ facets, summary, board, asks }: { facets: Read<BallerzFacets> | null; summary: Read<BallerzSummary>; board: Read<HolderBoard>; asks?: Read<BallerAsk[]> }) {
   return (
     <>
       <section className="rpc-card" style={card} aria-label="Top-rated Ballerz">
@@ -301,6 +319,20 @@ export function BallerzOverviewPanels({ facets, summary, board }: { facets: Read
               {`RPC has found ${formatCount(board.value.located)} of ${formatCount(board.value.total)} Ballerz in ${formatCount(board.value.holders)} wallets. It checks every Flow wallet it has seen once a day; Ballerz in wallets it has never seen are not counted, so this is not every holder.${board.value.system_held > 0 ? ` ${formatCount(board.value.system_held)} more ${board.value.system_held === 1 ? "is" : "are"} in the BALLERZ project's own wallet and ${board.value.system_held === 1 ? "is" : "are"} left off this table.` : ""}${board.value.evm_held > 0 ? ` ${formatCount(board.value.evm_held)} more ${board.value.evm_held === 1 ? "is" : "are"} bridged to Flow EVM, in ${formatCount(board.value.evm_wallets)} ${board.value.evm_wallets === 1 ? "wallet" : "wallets"} there, where OpenSea lists them.` : ""}`}
               {board.value.oldest_check ? ` Oldest check: ${timeAgo(board.value.oldest_check)}.` : ""}
             </p>
+            {asks?.ok && asks.value.length > 0 ? (
+              <p style={{ ...muted, marginBottom: 12 }} data-state="opensea-asks">
+                {`Listed on OpenSea when RPC last looked (${timeAgo(asks.value[0].last_seen_at)}): `}
+                {asks.value.map((a, i) => (
+                  <span key={a.nft_id}>
+                    {i > 0 ? ", " : ""}
+                    {a.template_id !== null ? <Link href={ballerHref(a.template_id)} prefetch={false}>{a.name ?? `Gaia NFT #${a.nft_id}`}</Link> : (a.name ?? `Gaia NFT #${a.nft_id}`)}
+                    {a.price_native !== null && a.currency ? ` for ${formatCount(a.price_native)} ${a.currency}` : ""}
+                    {a.price_usd !== null ? ` (about ${formatCurrency(a.price_usd)})` : ""}
+                  </span>
+                ))}
+                {". Asking prices, not what Ballerz sell for."}
+              </p>
+            ) : null}
             <div className="rpc-table-wrapper">
               <table className="rpc-table">
                 <thead>

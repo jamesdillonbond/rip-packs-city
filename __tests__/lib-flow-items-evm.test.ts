@@ -4,6 +4,7 @@ vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
 
 import {
   BRIDGE_EVM_ACCOUNT, GAIA_EVM_CONTRACT, OPENSEA_VENUE, flowUsdAt, ipfsTail, isBallerToken, matchTemplate,
+  openSeaFlowItemUrl, parseOpenSeaItem, runBallerzOpenSeaAsks,
   parseEvmToken, parseEvmTransfer, readAllPages, runBallerzEvmRead, seaportSale, wflowPaid, WFLOW_CONTRACT,
 } from "@/lib/flow-items/evm"
 import { flowscanTxHref, isEvmAddress } from "@/lib/flow-items/format"
@@ -120,7 +121,7 @@ function fakeDb(answers: Record<string, { data: unknown; error: unknown }>) {
           return (res: (v: unknown) => void) => res(a)
         }
         return (...args: unknown[]) => {
-          if (prop === "upsert" || prop === "update") { op = prop; writes.push({ table, op: prop, payload: args[0] }) }
+          if (prop === "upsert" || prop === "update" || prop === "delete") { op = prop; writes.push({ table, op: prop, payload: args[0] }) }
           return chain
         }
       },
@@ -234,5 +235,91 @@ describe("runBallerzEvmRead", () => {
     const { db } = fakeDb({ "ballerz_templates:select": templates, "flow_items:upsert": { data: null, error: { message: "boom" } } })
     const r = await runBallerzEvmRead(db, explorer(), "2026-12-06T21:30:00.000Z")
     expect(r).toMatchObject({ ok: false, error: "flow_items write: boom" })
+  })
+})
+
+// ── OpenSea asks ── page shapes copied from the two live pages read 2026-12-06 (token 2557 listed, 829 not).
+const ld = (o: Record<string, unknown>) => `<html><head><script type="application/ld+json">${JSON.stringify({ "@type": "BreadcrumbList" })}</script><script type="application/ld+json">${JSON.stringify(o)}</script></head><body>`
+const listedPage = (id: number, usd = 568.9255, unit = 50000) => ld({ "@context": "https://schema.org", "@type": "Product", name: "Baller #1749", sku: String(id), offers: { "@type": "Offer", priceCurrency: "USD", price: usd, availability: "https://schema.org/InStock", priceValidUntil: "2027-01-08T08:25:13.000Z", seller: { "@type": "Person", name: "KCTFL" } } })
+  + `<script>x=pricePerItem:$R[70]={__typename:"Price",usd:${usd},token:$R[71]={__typename:"TokenPrice",unit:${unit},symbol:"FLOW",address:"0x0"}}</script></body></html>`
+// An unlisted item's page still carries offers.price: the COLLECTION FLOOR, with no availability.
+const unlistedPage = (id: number) => ld({ "@context": "https://schema.org", "@type": "Product", name: "Baller #736", sku: String(id), offers: { "@type": "Offer", priceCurrency: "USD", price: 11.37851 } }) + `<script>pricePerItem:$R[9]={__typename:"Price",usd:11.37851,token:$R[10]={__typename:"TokenPrice",unit:1000,symbol:"FLOW"}}</script></body></html>`
+
+describe("parseOpenSeaItem", () => {
+  it("a listed item: dollars, the ask in FLOW, seller and expiry", () => {
+    expect(parseOpenSeaItem(listedPage(2557), 2557)).toEqual({ listed: true, usd: 568.93, native: 50000, currency: "FLOW", seller: "KCTFL", expiresAt: "2027-01-08T08:25:13.000Z" })
+  })
+
+  it("the collection floor on an unlisted item's page is NOT an ask", () => {
+    expect(parseOpenSeaItem(unlistedPage(829), 829)).toEqual({ listed: false })
+  })
+
+  it("a page that is not this item's page is unread (null), never 'not listed'", () => {
+    expect(parseOpenSeaItem(unlistedPage(829), 830)).toBeNull()
+    expect(parseOpenSeaItem("<html><title>Ballerz - Collection | OpenSea</title></html>", 829)).toBeNull()
+    expect(parseOpenSeaItem("", 829)).toBeNull()
+  })
+
+  it("the FLOW figure is taken only from the entry whose dollars are the offer's; otherwise it stays null", () => {
+    const page = listedPage(2557).replace("usd:568.9255,token", "usd:11.38,token")
+    expect(parseOpenSeaItem(page, 2557)).toMatchObject({ listed: true, usd: 568.93, native: null, currency: null })
+  })
+
+  it("the item URL shape", () => {
+    expect(openSeaFlowItemUrl(829)).toBe("https://opensea.io/item/flow/0x798b0effe43a1144acf1be107f2e04bc5688fab6/829")
+  })
+})
+
+describe("runBallerzOpenSeaAsks", () => {
+  const held = { data: [{ nft_id: 2557 }, { nft_id: 829 }], error: null }
+  const pages = (over: Record<number, string | Error> = {}) => async (url: string) => {
+    const id = Number(url.split("/").pop())
+    const p = id in over ? over[id] : id === 2557 ? listedPage(2557) : unlistedPage(id)
+    if (p instanceof Error) throw p
+    return p
+  }
+
+  it("stores the ask a page shows, and deletes a stored ask whose page now shows none", async () => {
+    const { db, writes } = fakeDb({
+      "flow_items:select": held,
+      "flow_item_asks:upsert": { data: [{ nft_id: 2557 }], error: null },
+      "flow_item_asks:select": { data: [{ nft_id: 2557 }, { nft_id: 829 }], error: null },
+      "flow_item_asks:delete": { data: [{ nft_id: 829 }], error: null },
+    })
+    const r = await runBallerzOpenSeaAsks(db, pages(), "2026-12-06T22:30:00.000Z")
+    expect(r).toMatchObject({ ok: true, error: null })
+    expect(r.counts).toMatchObject({ ballerz_on_evm: 2, pages_unread: 0, asks_found: 1, not_listed: 1, asks_written: 1, asks_retired: 1 })
+    expect(writes.find((w) => w.op === "upsert")!.payload).toEqual([expect.objectContaining({ nft_id: 2557, venue: "opensea_flow_evm", price_usd: 568.93, price_native: 50000, currency: "FLOW", last_seen_at: "2026-12-06T22:30:00.000Z", venue_url: openSeaFlowItemUrl(2557) })])
+    expect(writes.filter((w) => w.op === "delete")).toHaveLength(1)
+  })
+
+  it("a page that could not be read retires nothing for that Baller and fails the run", async () => {
+    const { db, writes } = fakeDb({
+      "flow_items:select": held,
+      "flow_item_asks:upsert": { data: [{ nft_id: 2557 }], error: null },
+      "flow_item_asks:select": { data: [{ nft_id: 2557 }, { nft_id: 829 }], error: null },
+    })
+    const r = await runBallerzOpenSeaAsks(db, pages({ 829: new Error("HTTP 403 opensea.io") }), "2026-12-06T22:30:00.000Z")
+    expect(r.ok).toBe(false)
+    expect(r.error).toBe("1 of 2 OpenSea page(s) unread")
+    expect(r.counts).toMatchObject({ pages_unread: 1, asks_retired: 0 })
+    expect(writes.some((w) => w.op === "delete")).toBe(false)
+  })
+
+  it("an ask on a Baller that is no longer on EVM is retired (it cannot be filled)", async () => {
+    const { db, writes } = fakeDb({
+      "flow_items:select": { data: [{ nft_id: 829 }], error: null },
+      "flow_item_asks:select": { data: [{ nft_id: 2557 }], error: null },
+      "flow_item_asks:delete": { data: [{ nft_id: 2557 }], error: null },
+    })
+    const r = await runBallerzOpenSeaAsks(db, pages(), "2026-12-06T22:30:00.000Z")
+    expect(r.ok).toBe(true)
+    expect(r.counts).toMatchObject({ asks_found: 0, asks_retired: 1 })
+    expect(writes.some((w) => w.op === "upsert")).toBe(false)
+  })
+
+  it("a failed ask write fails the run", async () => {
+    const { db } = fakeDb({ "flow_items:select": held, "flow_item_asks:upsert": { data: null, error: { message: "boom" } } })
+    expect(await runBallerzOpenSeaAsks(db, pages(), "2026-12-06T22:30:00.000Z")).toMatchObject({ ok: false, error: "flow_item_asks write: boom" })
   })
 })
