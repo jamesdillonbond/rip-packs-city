@@ -83,6 +83,10 @@ import { useModalA11y } from "@/lib/hooks/useModalA11y"
 import SniperAlertNudge from "@/components/sniper/SniperAlertNudge"
 import { loadSniperFilters, saveSniperFilters, urlHasSniperFilters, sniperAlertHref } from "@/lib/sniper/saved-filters"
 
+// The Golazos tier-median fallback asks for one page. A full page means more qualify,
+// so the stats bar reads "N+" (2026-12-05: "50 tier-median deals" was shown over 200+).
+const RELATIVE_DEALS_LIMIT = 50;
+
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 /**
@@ -720,7 +724,7 @@ function SniperMomentsBody() {
     (async () => {
       try {
         const [rel, bench] = await Promise.all([
-          fetch(`/api/relative-deals?collection=${encodeURIComponent(collectionSlug)}&minDiscount=10&limit=50`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+          fetch(`/api/relative-deals?collection=${encodeURIComponent(collectionSlug)}&minDiscount=10&limit=${RELATIVE_DEALS_LIMIT}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
           fetch(`/api/tier-pricing-benchmarks?collection=${encodeURIComponent(collectionSlug)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
         ]);
         if (cancelled) return;
@@ -1269,7 +1273,7 @@ function SniperMomentsBody() {
         lastRefreshed={data?.lastRefreshed}
         feedState={data ? (feedDegraded ? "partial" : "ok") : error ? "failed" : "loading"}
         relative={isGolazos && relativeDeals !== null
-          ? { state: relativeLoading ? "loading" : relativeFailed ? "failed" : "ok", count: relativeDeals.length }
+          ? { state: relativeLoading ? "loading" : relativeFailed ? "failed" : "ok", count: relativeDeals.length, capped: relativeDeals.length >= RELATIVE_DEALS_LIMIT }
           : null}
       />
 

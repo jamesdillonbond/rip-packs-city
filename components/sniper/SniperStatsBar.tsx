@@ -29,7 +29,11 @@ export default function SniperStatsBar(props: {
    * When set (and the FMV feed is empty) the bar counts those rows and drops the hot /
    * avg-off claims, which are FMV measures. `null`/absent = no fallback on this page.
    */
-  relative?: { state: "loading" | "failed" | "ok"; count: number } | null;
+  /**
+   * `capped`: the count is a FULL page at the fetch limit, so more qualify than it shows.
+   * The bar then reads "N+", never N (2026-12-05: "50 tier-median deals" over 200+).
+   */
+  relative?: { state: "loading" | "failed" | "ok"; count: number; capped?: boolean } | null;
 }) {
   const { stats, isPinnacle, isAllDay, ownedCount, lastRefreshed, feedState = "ok", relative = null } = props;
   if (feedState === "loading" || feedState === "failed") {
@@ -54,7 +58,7 @@ export default function SniperStatsBar(props: {
       <div className="rpc-mono flex items-center gap-6 flex-wrap" style={{ maxWidth: "var(--max-width)", margin: "0 auto", color: "var(--rpc-text-muted)" }}>
         {relativeBoard ? (
           relative.state === "ok" ? (
-            <span><span style={{ color: "var(--rpc-text-primary)", fontWeight: 600 }}>{relative.count}</span> tier-median deals</span>
+            <span><span style={{ color: "var(--rpc-text-primary)", fontWeight: 600 }}>{relative.count}{relative.capped ? "+" : ""}</span> tier-median deals</span>
           ) : (
             <span role="status">{relative.state === "loading" ? "Loading tier-median deals…" : "Tier-median deals unavailable"}</span>
           )

@@ -136,9 +136,21 @@ describe("SniperStatsBar", () => {
     )
     const txt = container.textContent!
     expect(txt).toMatch(/50\s*tier-median deals/)
+    expect(txt).not.toMatch(/50\+/)
     expect(txt).not.toMatch(/\b0\s*deals/)
     expect(txt).not.toContain("hot (40%+)")
     expect(txt).not.toContain("% off")
+  })
+
+  // 2026-12-05 (later): the fallback fetches ONE page (limit 50). Live, 200+ qualified and the
+  // bar read "50 tier-median deals". A full page is a lower bound, so it reads "50+".
+  it("a FULL page of tier-median deals is a lower bound: it reads N+, never N", () => {
+    const { container } = render(
+      <SniperStatsBar stats={stats({ total: 0, hot: 0, badge: 0, special: 0, avgDiscount: 0 })} isPinnacle={false} isAllDay={false} ownedCount={0} lastRefreshed={null} feedState="ok" relative={{ state: "ok", count: 50, capped: true }} />
+    )
+    const txt = container.textContent!
+    expect(txt).toMatch(/50\+\s*tier-median deals/)
+    expect(txt).not.toMatch(/50\s+tier-median deals/)
   })
 
   it("while the tier-median read is loading or failed, states no count", () => {
