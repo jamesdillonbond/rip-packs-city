@@ -76,7 +76,7 @@ beforeEach(() => {
     ],
     error: null,
   }
-  state.candy_pack_sales = { data: [{ serial_number: 606, price_usd: 51.78, sold_at: "2026-09-14T19:52:44Z" }], error: null }
+  state.candy_base_pack_sales = { data: [{ serial_number: 606, price_usd: 51.78, sold_at: "2026-09-14T19:52:44Z" }], error: null }
   state.candy_packs = { data: [{ image_url: "https://arweave.net/x" }], error: null }
   state.candy_treasury_wallet = { data: [{ wallet_address: TREASURY }], error: null }
 })
@@ -166,7 +166,7 @@ describe("GET /api/candy-pack-market", () => {
   })
 
   it("a failed sales read is flagged, never an empty list", async () => {
-    state.candy_pack_sales = { data: null, error: { message: "boom" } }
+    state.candy_base_pack_sales = { data: null, error: { message: "boom" } }
     const { json } = await body()
     expect(json.sales).toBeNull()
     expect(json.sales_error).toBe(true)

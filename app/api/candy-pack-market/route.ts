@@ -6,7 +6,7 @@
 // the shared Flow pack board (/api/packs → pack_table_rows) has nothing to read;
 // this route reads Candy's native pack plane instead: `candy_pack_market` (supply
 // + market + EV rollup), `candy_pack_ev_model`, `candy_pack_listings`,
-// `candy_pack_sales`, `candy_packs`.
+// `candy_base_pack_sales` (candy_pack_sales ∩ candy_packs), `candy_packs`.
 //
 // ── HONESTY ────────────────────────────────────────────────────────────────
 //   · The market rollup is the page's primary read: if it fails the route answers
@@ -155,7 +155,9 @@ export async function GET(req: NextRequest) {
       ),
       boundedRead(
         (supabaseAdmin as any)
-          .from("candy_pack_sales")
+          // candy_base_pack_sales, not candy_pack_sales (2026-12-06): the table holds pack sales of EVERY
+          // Candy product, and this page is the 2026 Base Series pack — its "last sale" was a DC comic pack.
+          .from("candy_base_pack_sales")
           .select("serial_number, price_usd, price_sol, marketplace, sold_at")
           .order("sold_at", { ascending: false })
           .order("transaction_hash", { ascending: true })

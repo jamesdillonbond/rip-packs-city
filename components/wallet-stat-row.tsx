@@ -6,6 +6,7 @@ import FmvDisclaimer from "@/components/legal/FmvDisclaimer"
 import { closedMarket, formatClosedOn } from "@/lib/market-closed"
 import { collectionHasLocking } from "@/lib/collections"
 import { isUfcAptosBinder, type UfcAptosState } from "@/lib/ufc-aptos"
+import { getEntityLabels } from "@/lib/entity-labels"
 
 // The binder's value header (2026-11-24: one big number + plain stats, was four tiles), used by every collection's
 // /[collection]/collection page (and the standalone Pinnacle page until
@@ -92,8 +93,10 @@ export function formatUsdWhole(value: number | null | undefined): string {
   return (r < 0 ? "-" : "") + "$" + Math.abs(r).toLocaleString("en-US")
 }
 
+// The collection's own unit word, lower-cased: pins (Pinnacle), cards (Panini, Candy), moments.
+// 2026-12-06: this was a Pinnacle-or-"moments" switch, so a Candy binder read "MOMENTS 1,000".
 function unitNoun(slug: string): string {
-  return slug === "disney-pinnacle" ? "pins" : "moments"
+  return getEntityLabels(slug).units.toLowerCase()
 }
 
 export default function WalletStatRow(props: WalletStatRowProps) {
@@ -194,7 +197,7 @@ export default function WalletStatRow(props: WalletStatRowProps) {
 
   type Stat = { key: string; label: string; value: string; tone?: "up" | "down"; title?: string }
   const stats: Stat[] = [
-    { key: "count", label: noun === "pins" ? "Pins" : "Moments", value: formatCount(momentCount) },
+    { key: "count", label: getEntityLabels(collectionSlug).units, value: formatCount(momentCount) },
   ]
   // ⛔ Moments whose lock state was never checked are NOT in Unlocked (register #112) — that figure
   // is what the collector is told they could sell. Named on hover rather than as a caption line.

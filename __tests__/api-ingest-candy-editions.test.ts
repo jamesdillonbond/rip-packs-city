@@ -106,6 +106,8 @@ vi.mock("@/lib/supabase/lock-retry", async (importOriginal) => {
   }
 })
 vi.mock("@/lib/chains/solana/das", () => ({
+  dasSourceStats: () => ({}),
+  dasSourceStatsSince: () => ({}),
   paginateGroup: async (addr: string, cb: (items: any[]) => Promise<void>) => {
     st.walkedAddrs.push(addr)
     if (st.paginateThrows) throw new Error("DAS down")

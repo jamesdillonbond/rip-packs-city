@@ -181,6 +181,28 @@ describe("lowSerialThreshold", () => {
   })
 })
 
+// Candy (2026-12-06): the band is serials 1..15 alone; the bottom 10 % of a large run is typical there.
+describe("lowSerialThreshold / isPremiumSerial with the absolute band", () => {
+  it("does not scale with the print run", () => {
+    expect(lowSerialThreshold(11000)).toBe(1100)
+    expect(lowSerialThreshold(11000, true)).toBe(15)
+    expect(lowSerialThreshold(200, true)).toBe(15)
+  })
+  it("keeps the 25% cap on small runs, so a run of 150 or fewer is unchanged", () => {
+    for (const c of [1, 15, 40, 100, 150]) expect(lowSerialThreshold(c, true)).toBe(lowSerialThreshold(c))
+    expect(lowSerialThreshold(null, true)).toBe(LOW_SERIAL_FLOOR_ABS)
+  })
+  it("a serial inside the 10% band but above 15 is typical; #1, the last serial, the jersey and 2..15 stay premium", () => {
+    expect(isPremiumSerial(589, 11000, null)).toBe(true)
+    expect(isPremiumSerial(589, 11000, null, true)).toBe(false)
+    expect(isPremiumSerial(16, 11000, null, true)).toBe(false)
+    expect(isPremiumSerial(15, 11000, null, true)).toBe(true)
+    expect(isPremiumSerial(1, 11000, null, true)).toBe(true)
+    expect(isPremiumSerial(11000, 11000, null, true)).toBe(true)
+    expect(isPremiumSerial(44, 11000, 44, true)).toBe(true)
+  })
+})
+
 describe("isPremiumSerial", () => {
   it("treats a null serial as typical (not premium)", () => {
     expect(isPremiumSerial(null, 100, 23)).toBe(false)

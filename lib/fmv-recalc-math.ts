@@ -135,21 +135,33 @@ export function medianOf(prices: number[]): number {
 
 // Circulation-scaled low-serial cutoff. For unknown/zero circulation only the
 // absolute floor applies (no print run to take a percentage of).
-export function lowSerialThreshold(circ: number | null): number {
+//
+// `absoluteBand` (Candy, 2026-12-06): the band is serials 1..15 alone — no bottom-10 %-of-the-run band.
+// On Candy that band carries no premium and excluding it starves thin editions of their only recent
+// sales: over 46–100 days back, 177 sales of serials INSIDE the 10 % band (serial > 25) closed at 0.947 ×
+// the typical-serial median built without them. With the band on, "Batman: The Legacy Cowl #1" (run
+// ~11,000, band = serials ≤ ~1,100) published $6.18 for five days from September sales while #589 and
+// #506 sold at $15.02 and $9.12. Simulated on Candy sales (each predicted from the edition's prior
+// sales, serial > 25), abs-15 vs the 10 % band: last 45 d, in-band sales n 44 — MdAPE 57.4 % → 40.6 %,
+// within ±25 % 11.4 % → 40.9 %; typical sales n 688 — 47.3 % → 46.3 %, 29.7 % → 30.5 %; 46–100 d back,
+// typical n 5,646 — 45.0 % → 44.9 %; in-band n 177 — 47.5 % → 45.5 %. No cell got worse. The 25 % cap for
+// small runs still applies, so a run of ≤ 150 is unchanged. No algo_version bump (one collection's
+// parameter, like the 11-27 haircut exemption).
+export function lowSerialThreshold(circ: number | null, absoluteBand = false): number {
   if (!circ || circ <= 0) return LOW_SERIAL_FLOOR_ABS
-  const band = Math.max(LOW_SERIAL_FLOOR_ABS, Math.ceil(circ * LOW_SERIAL_PCT))
+  const band = absoluteBand ? LOW_SERIAL_FLOOR_ABS : Math.max(LOW_SERIAL_FLOOR_ABS, Math.ceil(circ * LOW_SERIAL_PCT))
   const cap = Math.max(1, Math.floor(circ * LOW_SERIAL_CAP_PCT))
   return Math.min(band, cap)
 }
 
 // True when a sale's serial carries an outsized collector premium and must not
 // set the typical-serial base. Null serials are treated as typical (kept).
-export function isPremiumSerial(serial: number | null, circ: number | null, jersey: number | null): boolean {
+export function isPremiumSerial(serial: number | null, circ: number | null, jersey: number | null, absoluteBand = false): boolean {
   if (serial == null) return false
   if (serial === 1) return true
   if (circ != null && circ > 0 && serial === circ) return true
   if (jersey != null && jersey > 0 && serial === jersey) return true
-  return serial <= lowSerialThreshold(circ)
+  return serial <= lowSerialThreshold(circ, absoluteBand)
 }
 
 // Thin-window grail guard (audit 2026-06-09 — the "$9,000 S1 Jokić" class).

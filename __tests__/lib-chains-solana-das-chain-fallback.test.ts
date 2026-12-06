@@ -97,7 +97,7 @@ describe("DAS → chain fallback", () => {
     await das.getAssetsByGroupCursor("coll", null, 1000)
     const before = das.dasSourceStats()
     await das.getAssetsByOwner("owner", 1, 1000)
-    expect(das.dasSourceStatsSince(before)).toEqual({ das_calls: 0, das_refusals: 0, chain_reads: 1, chain_pages: 1, chain_bytes: 1234, chain_assets: 2500, chain_metadata_fetches: 0, chain_metadata_failed: 0 })
+    expect(das.dasSourceStatsSince(before)).toEqual({ das_calls: 0, das_refusals: 0, chain_reads: 1, chain_pages: 1, chain_bytes: 1234, chain_assets: 2500, chain_metadata_fetches: 0, chain_metadata_failed: 0, page_walk_restarts: 0 })
   })
 
   it("a full last page hands back a cursor and the page after it is empty", async () => {
@@ -160,6 +160,84 @@ describe("DAS → chain fallback", () => {
     expect(total).toBe(2500)
     expect(n).toBe(2500)
     expect(hyd.calls).toBe(1)
+  })
+
+  // 2026-12-06 11:57 AM PT: provider answered page 1 of a 1,761-asset wallet, refused page 2, the chain's
+  // page 2 (a different order) mostly repeated page 1, and 736 held cards were retired by a "complete" walk.
+  describe("a page-numbered walk never joins provider pages to chain pages", () => {
+    const dasPage = (n: number) => JSON.stringify({ result: { total: n, limit: 1000, page: 1, items: Array.from({ length: n }, (_, i) => ({ id: `das-${i}` })) } })
+
+    it("owner walk: provider page 1 then a refusal at page 2 FAILS the walk instead of serving a chain page", async () => {
+      provider.status = 200
+      provider.body = dasPage(1000)
+      const p1 = await das.getAssetsByOwner("owner", 1, 1000)
+      expect(p1.items[0].id).toBe("das-0")
+      provider.status = 429
+      provider.body = "max usage reached"
+      await expect(das.getAssetsByOwner("owner", 2, 1000)).rejects.toThrow(/HTTP 429.*mid-walk at page 2/)
+      expect(chain.lists).toBe(0)
+      // paginateOwner surfaces it too: the caller's walk is incomplete, so nothing is retired
+      provider.status = 200
+      provider.body = dasPage(1000)
+      das.resetDasFallbackState()
+      let calls = 0
+      vi.stubGlobal("fetch", async (_u: string, init: { body: string }) => {
+        provider.calls.push(JSON.parse(String(init.body)))
+        const refuse = ++calls > 1
+        return { ok: !refuse, status: refuse ? 429 : 200, text: async () => (refuse ? "max usage reached" : dasPage(1000)), json: async () => JSON.parse(dasPage(1000)) }
+      })
+      // paginateOwner restarts ONCE; the hold then serves every page from the chain
+      const seen: string[] = []
+      let restarts = 0
+      const n = await das.paginateOwner("owner", (items) => { for (const a of items) seen.push(a.id) }, () => { restarts++; seen.length = 0 })
+      expect(restarts).toBe(1)
+      expect(n).toBe(2500)
+      expect(new Set(seen).size).toBe(2500)
+      expect(seen.some((id) => id.startsWith("das-"))).toBe(false)
+      expect(das.dasSourceStats().page_walk_restarts).toBe(1)
+    })
+
+    it("the restart is served from the chain from page 1, every page", async () => {
+      provider.status = 200
+      provider.body = dasPage(1000)
+      await das.getAssetsByOwner("owner", 1, 1000)
+      provider.status = 429
+      provider.body = "max usage reached"
+      await expect(das.getAssetsByOwner("owner", 2, 1000)).rejects.toThrow(/mid-walk/)
+      const seen: string[] = []
+      const n = await das.paginateOwner("owner", (items) => { for (const a of items) seen.push(a.id) })
+      expect(n).toBe(2500)
+      expect(new Set(seen).size).toBe(2500)
+      expect(seen.some((id) => id.startsWith("das-"))).toBe(false)
+    })
+
+    it("a chain-sourced walk stays on the chain even if the provider would answer again", async () => {
+      const p1 = await das.getAssetsByGroup("coll", 1, 1000) // refused -> chain
+      const callsAfterP1 = provider.calls.length
+      provider.status = 200
+      provider.body = dasPage(1000)
+      vi.spyOn(Date, "now").mockReturnValue(Date.now() + 11 * 60_000) // past the refusal hold
+      const p2 = await das.getAssetsByGroup("coll", 2, 1000)
+      vi.restoreAllMocks()
+      expect(provider.calls.length).toBe(callsAfterP1)
+      expect(p2.items[0].id).toBe(idFor(1000, base58Encode))
+      expect(new Set([...p1.items, ...p2.items].map((a) => a.id)).size).toBe(2000)
+    })
+
+    it("group walk: provider page 1 then a refusal at page 2 fails the same way", async () => {
+      provider.status = 200
+      provider.body = dasPage(1000)
+      await das.getAssetsByGroup("coll", 1, 1000)
+      provider.status = 429
+      provider.body = "max usage reached"
+      await expect(das.getAssetsByGroup("coll", 2, 1000)).rejects.toThrow(/mid-walk at page 2/)
+      expect(hyd.calls).toBe(0)
+    })
+
+    it("page 2 with no page 1 seen by this process is provider-only", async () => {
+      await expect(das.getAssetsByOwner("owner", 2, 1000)).rejects.toThrow(/HTTP 429/)
+      expect(chain.lists).toBe(0)
+    })
   })
 
   it("serves owner reads and single assets the same way", async () => {

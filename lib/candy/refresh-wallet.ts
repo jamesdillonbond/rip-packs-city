@@ -29,10 +29,10 @@
 //      retires NOTHING: it fails open (CLAUDE.md, "an ADD-ONLY refresh never
 //      retires what its source stopped returning … fail OPEN with no clean walk").
 
-import { getAssetsByOwner, getAsset, getAssetBatch, type DasAsset } from "@/lib/chains/solana/das"
+import { getAssetsByOwner, getAsset, getAssetBatch, isMidWalkRefusal, type DasAsset } from "@/lib/chains/solana/das"
 import { MAGIC_EDEN_SOLANA_ESCROW, listedMintsInEscrowForSeller } from "@/lib/chains/solana/escrow"
 import { isBurnt, isPack, normalizeSerial, normalizeEdition, CANDY_MLB_UUID } from "@/lib/chains/solana/normalize"
-import { isUnhydrated } from "@/lib/chains/solana/hydrate"
+import { hydrateFromJsonUri, isUnhydrated } from "@/lib/chains/solana/hydrate"
 import { isCandySetAsset, CANDY_COLLECTION_AUTHORITIES } from "@/lib/chains/solana/candy-sets"
 import { loadCandyCollections } from "@/lib/candy/collections"
 import { purgeCandyGhostsFor } from "@/lib/candy/ghost-purge"
@@ -81,6 +81,16 @@ export interface CandyWalletRefreshResult {
    * touched — keeping it out of retirement under the key it already has — and the census fills it later.
    */
   unhydrated_kept: number
+  /**
+   * 2026-12-06: unhydrated cards this wallet holds that had NO row under it (bought, pulled or received
+   * since the last census — every card, when the provider refuses and the walk reads the chain). Their
+   * metadata is fetched from the card's own off-chain JSON and they are written like any other card.
+   * `unhydrated_unwritten` = the fetch failed: the card is held but not shown until the census names it.
+   */
+  unhydrated_fetched: number
+  unhydrated_unwritten: number
+  /** 1 when the provider refused after page 1 and the walk restarted on the chain (see the owner walk). */
+  walk_restarts: number
   /** Rows retired / ghost rows purged; null when retirement did not run. */
   retired: number | null
   ghosts_purged: number | null
@@ -119,6 +129,9 @@ export async function refreshCandyWallet(
     other_candy: null,
     other_candy_error: null,
     unhydrated_kept: 0,
+    unhydrated_fetched: 0,
+    unhydrated_unwritten: 0,
+    walk_restarts: 0,
     retired: null,
     ghosts_purged: null,
     retire_error: null,
@@ -149,36 +162,74 @@ export async function refreshCandyWallet(
   }
   // An owned card DAS returned without metadata: touch its EXISTING row (any key) so retirement keeps it;
   // never write it under a name-only key. A failed touch is a write error → the walk is incomplete → no retire.
-  const keepUnhydrated = async (ids: string[], now: string): Promise<void> => {
-    if (!ids.length) return
+  // Returns the ids that had NO row under this wallet (nothing to touch). A chunk whose touch FAILED
+  // contributes none: its cards are unknown, not absent.
+  const keepUnhydrated = async (ids: string[], now: string): Promise<Set<string>> => {
+    const rowless = new Set<string>()
+    if (!ids.length) return rowless
     for (const id of ids) seen.add(id)
     r.unhydrated_kept += ids.length
     for (let i = 0; i < ids.length; i += UPSERT_CHUNK) {
-      const { error } = await db
+      const chunk = ids.slice(i, i + UPSERT_CHUNK)
+      const { data, error } = await db
         .from("wallet_moments_cache")
         .update({ last_seen_at: now })
         .eq("collection_id", CANDY_MLB_UUID)
         .eq("wallet_address", wallet)
-        .in("moment_id", ids.slice(i, i + UPSERT_CHUNK))
-      if (error) r.write_errors.push(`wallet_moments_cache (keep unhydrated): ${error.message}`)
+        .in("moment_id", chunk)
+        .select("moment_id")
+      if (error) { r.write_errors.push(`wallet_moments_cache (keep unhydrated): ${error.message}`); continue }
+      const touched = new Set(((data ?? []) as Array<{ moment_id: string }>).map((x) => String(x.moment_id)))
+      for (const id of chunk) if (!touched.has(id)) rowless.add(id)
+    }
+    return rowless
+  }
+  // Unhydrated cards with no row under this wallet: complete them from their own off-chain JSON so a card
+  // bought, pulled or received since the census shows today (and every card of a wallet the census has
+  // not reached, when the walk reads the chain). A failed fetch is counted and the card left unwritten.
+  const fetchRowless = async (assets: DasAsset[], rowless: Set<string>): Promise<DasAsset[]> => {
+    const need = assets.filter((a) => rowless.has(a.id))
+    if (!need.length) return []
+    try {
+      const h = await hydrateFromJsonUri(need)
+      r.unhydrated_fetched += h.hydrated.length
+      r.unhydrated_unwritten += h.failed.length
+      return h.hydrated
+    } catch {
+      r.unhydrated_unwritten += need.length
+      return []
     }
   }
 
   // 1. Owner walk.
   try {
     let page = 1
+    let walkRestarted = false
     for (; page <= MAX_PAGES; page++) {
       if (Date.now() > deadlineAt) throw new Error("time budget reached before the last page")
-      const res = await getAssetsByOwner(wallet, page, PAGE_LIMIT)
+      let res
+      try {
+        res = await getAssetsByOwner(wallet, page, PAGE_LIMIT)
+      } catch (e) {
+        // The provider answered page 1 and refused a later one. Its pages cannot be joined to the chain's
+        // (different order — 736 held cards were retired that way on 2026-12-06), so the walk starts over
+        // ONCE; the refusal hold serves it from the chain, page 1 on. What the provider's pages already
+        // wrote stays: those cards are held.
+        if (walkRestarted || !isMidWalkRefusal(e)) throw e
+        walkRestarted = true
+        r.walk_restarts++
+        page = 0
+        continue
+      }
       const items = (res?.items ?? []) as DasAsset[]
       r.pages = page
       const now = new Date().toISOString()
       const candyLive = items
         .filter(isCandySetAsset)
         .filter((a) => !isBurnt(a))
-      await keepUnhydrated(candyLive.filter((a) => isUnhydrated(a) && a.id).map((a) => a.id), now)
-      const cards = candyLive
-        .filter((a) => !isUnhydrated(a))
+      const bare = candyLive.filter((a) => isUnhydrated(a) && a.id)
+      const rowless = await keepUnhydrated(bare.map((a) => a.id), now)
+      const cards = [...candyLive.filter((a) => !isUnhydrated(a)), ...(await fetchRowless(bare, rowless))]
         .filter((a) => !isPack(a))
       for (const a of items) {
         if (isCandySetAsset(a) || isBurnt(a)) continue
@@ -238,7 +289,11 @@ export async function refreshCandyWallet(
         }
         if (a?.ownership?.owner !== MAGIC_EDEN_SOLANA_ESCROW) { r.escrow_listed_stale++; continue }
         if (!isCandySetAsset(a) || isBurnt(a)) continue
-        if (isUnhydrated(a)) { await keepUnhydrated([mint], now); continue }
+        if (isUnhydrated(a)) {
+          const got = await fetchRowless([a], await keepUnhydrated([mint], now))
+          if (!got.length) continue
+          a = got[0]
+        }
         if (isPack(a)) continue
         const s = normalizeSerial(a)
         if (!s.moment_id) continue

@@ -64,6 +64,7 @@ vi.mock("@/lib/chains/solana/das", () => ({
     return { items: state.pages[page - 1] ?? [], total: 0, limit: 1000, page }
   },
   getAssetBatch: async () => [],
+  isMidWalkRefusal: (e: unknown) => /refused mid-walk at page/.test(e instanceof Error ? e.message : String(e)),
   getAsset: async (id: string) => {
     if (state.throttleOnce.has(id)) { state.throttleOnce.delete(id); throw new Error("DAS getAsset HTTP 429: Too Many Requests") }
     if (!(id in state.assets)) throw new Error("no asset " + id)
@@ -82,7 +83,7 @@ vi.mock("@/lib/chains/solana/normalize", () => ({
 }))
 // 2026-11-12: refreshCandyWallet keeps (never writes) a card DAS returned without metadata. These fixtures
 // carry no attributes/image, so the real isUnhydrated would read them all as bare; only `bare: true` is.
-vi.mock("@/lib/chains/solana/hydrate", () => ({ isUnhydrated: (a: any) => a.bare === true }))
+vi.mock("@/lib/chains/solana/hydrate", () => ({ isUnhydrated: (a: any) => a.bare === true, hydrateFromJsonUri: async (assets: any[]) => ({ hydrated: [], failed: assets.map((x) => ({ id: x.id, reason: "test" })) }) }))
 vi.mock("@/lib/candy/collections", () => ({ loadCandyCollections: async () => ({ sets: [], error: null }) }))
 
 import { POST } from "@/app/api/wallet-backfill-candy/route"

@@ -21,8 +21,15 @@ const state: {
 vi.mock("@/lib/chains/solana/das", () => ({
   getAssetsByOwner: async (_w: string, page: number) => {
     if (state.ownerThrows) throw new Error("DAS getAssetsByOwner HTTP 502")
+    const mw = (state as any).midWalk as { left: number; after: any[][] } | null
+    if (mw && page === 2 && mw.left > 0) {
+      mw.left--
+      if (mw.left === 0 || mw.after.length) state.pages = mw.after.length ? mw.after : state.pages
+      throw new Error("DAS getAssetsByOwner HTTP 429: max usage reached — refused mid-walk at page 2; provider pages and chain pages cannot be joined, restart from page 1")
+    }
     return { items: state.pages[page - 1] ?? [], total: 0, limit: 1000, page }
   },
+  isMidWalkRefusal: (e: unknown) => /refused mid-walk at page/.test(e instanceof Error ? e.message : String(e)),
   getAssetBatch: async (ids: string[]) => ids.map((id) => state.collections[id] ?? null),
   getAsset: async (id: string) => {
     if (!(id in state.assets)) throw new Error("no asset " + id)
@@ -38,7 +45,18 @@ vi.mock("@/lib/chains/solana/normalize", () => ({
   normalizeSerial: (a: any) => ({ moment_id: a.id, wallet_address: "DAS-OWNER", collection_id: "c1", edition_key: "k", serial_number: 1, image_url: null }),
 }))
 
-vi.mock("@/lib/chains/solana/hydrate", () => ({ isUnhydrated: (a: any) => a.bare === true }))
+vi.mock("@/lib/chains/solana/hydrate", () => ({
+  isUnhydrated: (a: any) => a.bare === true,
+  hydrateFromJsonUri: async (assets: any[]) => {
+    ;(state as any).hydrateCalls.push(assets.map((a) => a.id))
+    if ((state as any).hydrateThrows) throw new Error("gateway down")
+    const bad: string[] = (state as any).hydrateFails
+    return {
+      hydrated: assets.filter((a) => !bad.includes(a.id)).map((a) => ({ ...a, bare: false, kind: a.realKind })),
+      failed: assets.filter((a) => bad.includes(a.id)).map((a) => ({ id: a.id, reason: "HTTP 429" })),
+    }
+  },
+}))
 vi.mock("@/lib/candy/collections", () => ({ loadCandyCollections: async () => ({ sets: [{ key: "c:x" }], error: null }) }))
 
 import { refreshCandyWallet } from "@/lib/candy/refresh-wallet"
@@ -77,7 +95,15 @@ function db() {
           const f: any[] = []
           const u: any = {
             eq: (c: string, v: any) => { f.push([c, v]); return u },
-            in: async (_c: string, ids: string[]) => { (state as any).touched.push({ patch, filters: f, ids }); return { error: (state as any).touchError ?? null } },
+            in: (_c: string, ids: string[]) => ({
+              select: async () => {
+                ;(state as any).touched.push({ patch, filters: f, ids })
+                if ((state as any).touchError) return { data: null, error: (state as any).touchError }
+                // rows this wallet already has; by default every id (the pre-12-06 cases)
+                const has: string[] | null = (state as any).rowsUnderWallet
+                return { data: ids.filter((id) => !has || has.includes(id)).map((id) => ({ moment_id: id })), error: null }
+              },
+            }),
           }
           return u
         },
@@ -95,6 +121,11 @@ beforeEach(() => {
   ;(state as any).stampError = null
   ;(state as any).touched = []
   ;(state as any).touchError = null
+  ;(state as any).rowsUnderWallet = null
+  ;(state as any).hydrateCalls = []
+  ;(state as any).hydrateFails = []
+  ;(state as any).hydrateThrows = false
+  ;(state as any).midWalk = null
   state.pages = []
   state.ownerThrows = false
   state.listings = { data: [], error: null }
@@ -257,6 +288,8 @@ describe("refreshCandyWallet", () => {
     expect(Object.keys(t[0].patch)).toEqual(["last_seen_at"])
     expect(t[0].filters).toContainEqual(["wallet_address", W])
     expect(r.unhydrated_kept).toBe(1)
+    // the card HAS a row under this wallet, so nothing is fetched for it
+    expect((state as any).hydrateCalls).toEqual([])
     expect(r.complete).toBe(true)
     expect(state.rpcs.map((x) => x.name)).toContain("candy_retire_wallet_unseen")
   })
@@ -267,5 +300,81 @@ describe("refreshCandyWallet", () => {
     const r = await refreshCandyWallet(db(), W, { retire: true })
     expect(r.complete).toBe(false)
     expect(state.rpcs.map((x) => x.name)).not.toContain("candy_retire_wallet_unseen")
+  })
+
+  // 2026-12-06: when the provider refuses, the walk reads the chain and EVERY card arrives without
+  // metadata. A card with no row under this wallet (bought, pulled or received since the census) used to be
+  // touched-into-nothing: held, complete walk, never shown. It is completed from its own JSON and written.
+  describe("unhydrated cards with no row under the wallet", () => {
+    it("fetches ONLY the row-less ones and writes them under the wallet", async () => {
+      state.pages = [[{ id: "old", candy: true, bare: true }, { id: "new", candy: true, bare: true, ed: "c:x:new" }]]
+      ;(state as any).rowsUnderWallet = ["old"]
+      const r = await refreshCandyWallet(db(), W, { retire: true })
+      expect((state as any).hydrateCalls).toEqual([["new"]])
+      expect(state.upserted.flat().map((x) => [x.moment_id, x.wallet_address])).toEqual([["new", W]])
+      expect(r).toMatchObject({ unhydrated_kept: 2, unhydrated_fetched: 1, unhydrated_unwritten: 0, found: 1, complete: true })
+      expect(state.editionInserts.flat().map((e: any) => e.external_id)).toContain("c:x:new")
+    })
+
+    it("a row-less asset that turns out to be a PACK is not written", async () => {
+      state.pages = [[{ id: "p", candy: true, bare: true, realKind: "pack" }]]
+      ;(state as any).rowsUnderWallet = []
+      const r = await refreshCandyWallet(db(), W, { retire: true })
+      expect(state.upserted.flat()).toEqual([])
+      expect(r.found).toBe(0)
+    })
+
+    it("a failed fetch writes nothing for that card and says so; the rest still land", async () => {
+      state.pages = [[{ id: "n1", candy: true, bare: true }, { id: "n2", candy: true, bare: true }]]
+      ;(state as any).rowsUnderWallet = []
+      ;(state as any).hydrateFails = ["n2"]
+      const r = await refreshCandyWallet(db(), W, { retire: true })
+      expect(state.upserted.flat().map((x) => x.moment_id)).toEqual(["n1"])
+      expect(r).toMatchObject({ unhydrated_fetched: 1, unhydrated_unwritten: 1 })
+    })
+
+    it("a fetch that throws leaves every row-less card unwritten and counted, never a crash", async () => {
+      state.pages = [[{ id: "n1", candy: true, bare: true }]]
+      ;(state as any).rowsUnderWallet = []
+      ;(state as any).hydrateThrows = true
+      const r = await refreshCandyWallet(db(), W, { retire: true })
+      expect(state.upserted.flat()).toEqual([])
+      expect(r.unhydrated_unwritten).toBe(1)
+    })
+
+    it("a FAILED touch fetches nothing: those cards are unknown, not row-less", async () => {
+      state.pages = [[{ id: "n1", candy: true, bare: true }]]
+      ;(state as any).touchError = { message: "lock timeout" }
+      await refreshCandyWallet(db(), W, { retire: true })
+      expect((state as any).hydrateCalls).toEqual([])
+    })
+  })
+
+  // 2026-12-06 11:57 AM PT: the provider answered page 1 of a 1,761-asset wallet and refused page 2; the
+  // chain's page 2 (another order) repeated page 1, the walk read "complete", and 736 held cards were retired.
+  describe("the provider refuses after page 1", () => {
+    const full = (prefix: string) => Array.from({ length: 1000 }, (_, i) => ({ id: `${prefix}${i}`, candy: true }))
+
+    it("restarts once from page 1 and retires only behind the restarted, complete walk", async () => {
+      const chainP1 = full("x"), chainP2 = [{ id: "tail", candy: true }]
+      state.pages = [full("x")]
+      ;(state as any).midWalk = { left: 1, after: [chainP1, chainP2] }
+      const r = await refreshCandyWallet(db(), W, { retire: true })
+      expect(r.walk_restarts).toBe(1)
+      expect(r.walk_error).toBeNull()
+      expect(r.complete).toBe(true)
+      expect(state.upserted.flat().map((x) => x.moment_id)).toContain("tail")
+      expect(state.rpcs.map((x) => x.name)).toContain("candy_retire_wallet_unseen")
+    })
+
+    it("a second mid-walk refusal leaves the walk INCOMPLETE: nothing is retired", async () => {
+      state.pages = [full("x")]
+      ;(state as any).midWalk = { left: 2, after: [] }
+      const r = await refreshCandyWallet(db(), W, { retire: true })
+      expect(r.walk_restarts).toBe(1)
+      expect(r.walk_error).toMatch(/mid-walk/)
+      expect(r.complete).toBe(false)
+      expect(state.rpcs.map((x) => x.name)).not.toContain("candy_retire_wallet_unseen")
+    })
   })
 })

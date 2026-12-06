@@ -60,6 +60,13 @@ describe("WalletStatRow", () => {
     expect(container.textContent).not.toMatch(/locked/i)
   })
 
+  // 2026-12-06: Candy and Panini assets are Cards (Trevor, 11-25); a Candy binder read "MOMENTS 1,000".
+  it("uses 'Cards' as the count label for Candy, and never says Moments there", () => {
+    const { container, getByTestId } = render(<WalletStatRow {...props({ collectionSlug: "candy-mlb" })} />)
+    expect(getByTestId("binder-stat-count").textContent).toBe("Cards12")
+    expect(container.textContent).not.toMatch(/moments/i)
+  })
+
   it("renders Profit / Loss only when given the wallet's P&L, signed and coloured", () => {
     const none = render(<WalletStatRow {...props()} />)
     expect(none.container.textContent).not.toContain("Profit / Loss")

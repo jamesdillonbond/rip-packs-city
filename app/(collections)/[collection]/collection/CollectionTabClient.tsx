@@ -103,6 +103,10 @@ function WalletMomentsBody() {
   const routeParams = useParams()
   const collectionSlug = (routeParams?.collection as string) ?? "nba-top-shot"
   const collectionObj = getCollection(collectionSlug)
+  // A row's league comes from the collection's one sport — except where a collection spans leagues and
+  // brands (Candy, Panini: propertyPages). There the registry word is not any card's league, so the row
+  // carries none (a held Batman card read "League: MLB" until 2026-12-06).
+  const rowLeague = collectionObj?.propertyPages ? null : collectionObj?.sport
   const accent = collectionObj?.accent ?? "var(--rpc-red)"
   // Collection UUID for collection-aware badge art — NFL All Day badges resolve
   // their own SVGs instead of inheriting the Top Shot title-collision. (2026-06-29)
@@ -791,7 +795,7 @@ function WalletMomentsBody() {
           return res.json()
         }, 30_000)
     const moments: ServerMoment[] = json.moments ?? []
-    const momentRows = moments.map((m) => serverMomentToRow(m, collectionObj?.sport))
+    const momentRows = moments.map((m) => serverMomentToRow(m, rowLeague))
 
     // Sync the owner key to the resolved address so the sniper page can find
     // this wallet's owned IDs automatically (especially for username searches),
@@ -1116,7 +1120,9 @@ function WalletMomentsBody() {
       // Skipped for UFC: wallet-search is driven by Top Shot GQL and has no UFC path.
       // Skipped for Disney Pinnacle: the route refuses it (4xx, "use
       // /api/pinnacle-wallet"), so the call could only ever fail.
-      if (trimmed && collectionSlug !== "ufc" && collectionSlug !== "disney-pinnacle") {
+      // Skipped for a Solana collection (Candy, 2026-12-06): the route answers a base58 address 400, so
+      // every Candy binder load made one failing request. Its totals come from /api/wallet-summary.
+      if (trimmed && collectionSlug !== "ufc" && collectionSlug !== "disney-pinnacle" && collectionObj?.dbChain !== "solana") {
         const walletSearchBody: Record<string, unknown> = { input: trimmed, offset: 0, limit: 50, collection: collectionSlug }
         if (collectionSlug === "nba-top-shot" && view.leagueFilter !== "all") walletSearchBody.league = view.leagueFilter
         fetch("/api/wallet-search", {
@@ -1369,7 +1375,7 @@ function WalletMomentsBody() {
           const json = await res.json()
           const moments: ServerMoment[] = json.moments ?? []
           if (moments.length === 0) break
-          const momentRows = moments.map((m) => serverMomentToRow(m, collectionObj?.sport))
+          const momentRows = moments.map((m) => serverMomentToRow(m, rowLeague))
           const withBadges = await enrichWithBadges(momentRows)
           const withFmv = await enrichFmv(withBadges)
           if (cancelled) break

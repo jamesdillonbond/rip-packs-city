@@ -71,7 +71,7 @@ const DAS_FETCH_TIMEOUT_MS = 25_000
 const REFUSAL_HOLD_MS = 10 * 60_000
 const CHAIN_MEMO_TTL_MS = 15 * 60_000
 let dasRefusedUntil = 0
-const sourceStats = { das_calls: 0, das_refusals: 0, chain_reads: 0, chain_pages: 0, chain_bytes: 0, chain_assets: 0, chain_metadata_fetches: 0, chain_metadata_failed: 0 }
+const sourceStats = { das_calls: 0, das_refusals: 0, chain_reads: 0, chain_pages: 0, chain_bytes: 0, chain_assets: 0, chain_metadata_fetches: 0, chain_metadata_failed: 0, page_walk_restarts: 0 }
 
 /** What the DAS client did in this process: provider calls, refusals, and reads served from the chain. */
 export function dasSourceStats(): typeof sourceStats {
@@ -95,6 +95,7 @@ export function resetDasFallbackState(): void {
   dasRefusedUntil = 0
   chainMemo = null
   chainHydratedMemo = null
+  pageWalkSource.clear()
   for (const k of Object.keys(sourceStats) as Array<keyof typeof sourceStats>) sourceStats[k] = 0
 }
 
@@ -154,6 +155,45 @@ async function withChainFallback<T>(provider: () => Promise<T>, chain: () => Pro
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     throw new Error(`${refusal ?? "DAS refused earlier in this run (HTTP 429)"}; chain fallback failed: ${msg}`.slice(0, 400))
+  }
+}
+
+// PAGE-numbered walks (getAssetsByOwner / getAssetsByGroup page mode) must take EVERY page from ONE
+// source. The provider's page order is not the chain's byte order, so page 1 from the provider joined to
+// page 2 from the chain repeats some assets and never returns others — and a walk that looks complete
+// then retires what it "did not see". 2026-12-06 11:57 AM PT: the provider answered page 1 of a
+// 1,761-asset wallet and refused page 2; the chain's page 2 mostly repeated page 1, the walk reported
+// complete, and 736 held cards were retired. (The CURSOR walk is exempt: its order IS the byte order,
+// verified 3 of 3 against the provider's own stored cursor.)
+//   page 1   — provider, or the chain on a refusal; the source is remembered for this walk key.
+//   page N>1 — the SAME source as page 1. Provider-sourced and now refused → the walk fails (the caller
+//              restarts from page 1, which the hold then serves from the chain). Page 1 never seen by
+//              this process → provider only.
+const PAGE_WALK_TTL_MS = 30 * 60_000
+const pageWalkSource = new Map<string, { source: "das" | "chain"; at: number }>()
+
+async function pagedWithFallback<T>(walkKey: string, page: number, provider: () => Promise<T>, chain: () => Promise<T>): Promise<T> {
+  if (page <= 1) {
+    if (pageWalkSource.size > 500) pageWalkSource.clear()
+    let source: "das" | "chain" = "chain"
+    const out = await withChainFallback(async () => { const r = await provider(); source = "das"; return r }, chain)
+    pageWalkSource.set(walkKey, { source, at: Date.now() })
+    return out
+  }
+  const w = pageWalkSource.get(walkKey)
+  if (w && w.source === "chain" && Date.now() - w.at < PAGE_WALK_TTL_MS) {
+    const out = await chain()
+    sourceStats.chain_pages++
+    return out
+  }
+  try {
+    return await provider()
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (!isProviderRefusalMessage(msg)) throw e
+    sourceStats.das_refusals++
+    dasRefusedUntil = Date.now() + REFUSAL_HOLD_MS
+    throw new Error(`${msg} — refused mid-walk at page ${page}; provider pages and chain pages cannot be joined, restart from page 1`)
   }
 }
 
@@ -225,7 +265,9 @@ export function getAssetsByGroup(
   // (A first note here said a chain page would cost "one metadata fetch per asset (~57,000 a run)". That was
   // wrong: it read the name of the first asset in the list — a PACK, "2026 MLB Base Series ICONs 2356" — as
   // every card's name. Cards are named "Player (n/size)".)
-  return withChainFallback(
+  return pagedWithFallback(
+    `g:${collection}`,
+    page,
     () => dasCall<DasPage>("getAssetsByGroup", {
       groupKey: "collection",
       groupValue: collection,
@@ -283,7 +325,9 @@ export function getAssetsByOwner(
   page = 1,
   limit = 1000
 ): Promise<DasPage> {
-  return withChainFallback(
+  return pagedWithFallback(
+    `o:${owner}`,
+    page,
     () => dasCall<DasPage>("getAssetsByOwner", { ownerAddress: owner, page, limit }),
     async () => {
       const all = await chainList({ owner })
@@ -313,36 +357,55 @@ export function getAssetBatch(ids: string[]): Promise<Array<DasAsset | null>> {
 const MAX_PAGES = 200
 const PAGE_LIMIT = 1000
 
-export async function paginateGroup(
-  collection: string,
-  onPage: (items: DasAsset[], page: number) => Promise<void> | void
-): Promise<number> {
-  let seen = 0
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const res = await getAssetsByGroup(collection, page, PAGE_LIMIT)
-    const items = res.items ?? []
-    if (items.length === 0) break
-    await onPage(items, page)
-    seen += items.length
-    if (items.length < PAGE_LIMIT) break
-  }
-  return seen
+/** True for the error a page-numbered walk throws when the provider refuses AFTER serving page 1. */
+export function isMidWalkRefusal(e: unknown): boolean {
+  return /refused mid-walk at page/.test(e instanceof Error ? e.message : String(e))
 }
 
-export async function paginateOwner(
-  owner: string,
-  onPage: (items: DasAsset[], page: number) => Promise<void> | void
+// A provider that answers page 1 and refuses page 2 fails the walk (pagedWithFallback). The walk is
+// restarted ONCE from page 1, which the refusal hold now serves from the chain — every page, one source.
+// `onRestart` lets the caller drop what the abandoned pages accumulated; onPage runs again for page 1.
+async function paginatePaged(
+  getPage: (page: number) => Promise<DasPage>,
+  onPage: (items: DasAsset[], page: number) => Promise<void> | void,
+  onRestart?: () => void,
 ): Promise<number> {
-  let seen = 0
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const res = await getAssetsByOwner(owner, page, PAGE_LIMIT)
-    const items = res.items ?? []
-    if (items.length === 0) break
-    await onPage(items, page)
-    seen += items.length
-    if (items.length < PAGE_LIMIT) break
+  let restarted = false
+  for (;;) {
+    let seen = 0
+    try {
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const res = await getPage(page)
+        const items = res.items ?? []
+        if (items.length === 0) break
+        await onPage(items, page)
+        seen += items.length
+        if (items.length < PAGE_LIMIT) break
+      }
+      return seen
+    } catch (e) {
+      if (restarted || !isMidWalkRefusal(e)) throw e
+      restarted = true
+      sourceStats.page_walk_restarts++
+      onRestart?.()
+    }
   }
-  return seen
+}
+
+export function paginateGroup(
+  collection: string,
+  onPage: (items: DasAsset[], page: number) => Promise<void> | void,
+  onRestart?: () => void,
+): Promise<number> {
+  return paginatePaged((page) => getAssetsByGroup(collection, page, PAGE_LIMIT), onPage, onRestart)
+}
+
+export function paginateOwner(
+  owner: string,
+  onPage: (items: DasAsset[], page: number) => Promise<void> | void,
+  onRestart?: () => void,
+): Promise<number> {
+  return paginatePaged((page) => getAssetsByOwner(owner, page, PAGE_LIMIT), onPage, onRestart)
 }
 
 // ── SOL → USD spot, cached per UTC day ─────────────────────────────────────

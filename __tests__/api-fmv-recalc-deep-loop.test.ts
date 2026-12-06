@@ -402,6 +402,38 @@ describe("fmv-recalc deferred sweep — happy path", () => {
   })
 })
 
+// 2026-12-06: on Candy the premium-low band is serials 1..15 only. On a run of 11,000 the 10 % band put
+// serials up to 1,100 out of the base, so three recent sales at $15 (#506–#700) were ignored and the price
+// stayed on older $5 sales of high serials ("Batman: The Legacy Cowl #1" read $6.18 over $15 sales).
+describe("fmv-recalc — Candy's low-serial band is absolute (2026-12-06)", () => {
+  const CANDY = "209ade70-32c5-4470-bc7c-4793d660f713"
+  const sales = [sale(15, 589, 1), sale(15, 506, 3), sale(15, 700, 5), sale(5, 7252, 10), sale(5, 9898, 15), sale(5, 10860, 20)]
+  async function priceWith(collectionId: string) {
+    const { inserted } = instrument({
+      pipeline_runs: { data: null, error: null },
+      "rpc:fmv_recalc_edition_page": { data: [{ edition_id: "ed-1" }], error: null },
+      sales_market: { data: sales, error: null },
+      editions: { data: [{ id: "ed-1", tier: "COMMON", circulation_count: 11000, external_id: "c:x:y", jersey_number: null, collection_id: collectionId }], error: null },
+      edition_offers: { data: [], error: null },
+      fmv_snapshots: { data: [], error: null },
+      candy_listing_floor: { data: [], error: null },
+      ...QUIET_TAIL,
+    })
+    echoSnapshotInsertIds()
+    await POST(req())
+    await runDeferred()
+    const snaps = inserted.fmv_snapshots ?? []
+    expect(snaps).toHaveLength(1)
+    return Number(snaps[0].fmv_usd)
+  }
+  it("a Candy edition prices from serials inside the 10% band too", async () => {
+    expect(await priceWith(CANDY)).toBe(10) // median of all six
+  })
+  it("control: the same sales on a Top Shot edition still leave the 10% band out", async () => {
+    expect(await priceWith(TOPSHOT)).toBe(5) // median of the three high serials
+  })
+})
+
 describe("fmv-recalc Step 4 — a failed snapshot insert holds the cursor (2026-10-09)", () => {
   // Step 3 has already purged today's rows for the page, so a failed insert used
   // to leave those editions on yesterday's snapshot while the run logged ok:true

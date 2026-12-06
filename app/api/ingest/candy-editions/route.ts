@@ -13,7 +13,7 @@
 import { NextRequest, NextResponse, after } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
-import { paginateGroup, type DasAsset } from "@/lib/chains/solana/das"
+import { dasSourceStats, dasSourceStatsSince, paginateGroup, type DasAsset } from "@/lib/chains/solana/das"
 import { hydrateFromJsonUri, isUnhydrated } from "@/lib/chains/solana/hydrate"
 import { attributeEscrowHeldToSellers } from "@/lib/chains/solana/escrow"
 import { CANDY_SETS } from "@/lib/chains/solana/candy-sets"
@@ -108,6 +108,7 @@ async function handleIngest(req: NextRequest) {
 
   const startedAtIso = new Date().toISOString()
   const startedMs = Date.now()
+  const das0 = dasSourceStats()
 
   // Invocation heartbeat. The real work runs inside `after()` and logs ONLY on
   // completion, so a killed invocation writes nothing at all and a HARD FAILURE
@@ -380,6 +381,11 @@ async function handleIngest(req: NextRequest) {
 
         // (The metadata denorm post-pass that sat here now runs ONCE after the
         // walk — see "Metadata denorm, once per run" below.)
+      }, () => {
+        // The provider refused after page 1 and the walk restarts on the chain: this set's tallies start over.
+        setEditionKeys.clear()
+        setMints.clear()
+        setPacks = 0
       })
       assetsSeen += setAssets
       perSet[candySet.key] = { assets: setAssets, editions: setEditionKeys.size, serials: setMints.size, packs_skipped: setPacks }
@@ -446,6 +452,7 @@ async function handleIngest(req: NextRequest) {
         writeErrors.length === 0,
         writeErrors.length ? `${writeErrors.length} rejected write(s): ${writeErrors.slice(0, 3).join(" | ")}`.slice(0, 500) : null,
         {
+        das_source: dasSourceStatsSince(das0),
         write_errors: writeErrors.length,
         assets_seen: assetsSeen,
         edition_rows_touched: editionsWritten,
@@ -479,6 +486,7 @@ async function handleIngest(req: NextRequest) {
         false,
         e instanceof Error ? e.message : String(e),
         {
+          das_source: dasSourceStatsSince(das0),
           assets_seen: assetsSeen,
           edition_rows_touched: editionsWritten,
           serial_rows_touched: serialsWritten,

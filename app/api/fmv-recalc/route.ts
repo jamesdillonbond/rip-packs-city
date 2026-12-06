@@ -797,7 +797,8 @@ export async function POST(req: NextRequest) {
     // common editions while preserving legitimate Legendary/Ultimate FMVs.
     // Chunked .in() to stay under PostgREST URL limits — at limit=2500 a single
     // .in() of UUIDs blows the request size and supabase-js returns an error.
-    const editionMetaById = new Map<string, { tier: string | null; circulationCount: number | null; externalId: string | null; jersey: number | null }>()
+    // absLowBand (2026-12-06): Candy's premium-low band is serials 1..15 only (lib/fmv-recalc-math.ts lowSerialThreshold).
+    const editionMetaById = new Map<string, { tier: string | null; circulationCount: number | null; externalId: string | null; jersey: number | null; absLowBand: boolean }>()
     // ⛔ FAIL CLOSED (2026-11-07 review). A failed chunk used to `continue`, so its
     // editions were priced with NO tier and NO circulation — and every guard that
     // reads them fails OPEN on a missing value: ULTIMATE editions were not skipped
@@ -816,7 +817,7 @@ export async function POST(req: NextRequest) {
         const slice = editionIds.slice(i, i + META_CHUNK)
         const { data: edMetaRows, error: edMetaErr } = await supabaseAdmin
           .from("editions")
-          .select("id, tier, circulation_count, external_id, jersey_number")
+          .select("id, tier, circulation_count, external_id, jersey_number, collection_id")
           .in("id", slice)
         if (edMetaErr) {
           console.warn(
@@ -833,6 +834,7 @@ export async function POST(req: NextRequest) {
             circulationCount: (row as any).circulation_count ?? null,
             externalId: (row as any).external_id ?? null,
             jersey: (row as any).jersey_number == null ? null : Number((row as any).jersey_number),
+            absLowBand: String((row as any).collection_id ?? "") === COLLECTION_UUID_BY_SLUG["candy-mlb"],
           })
         }
       }
@@ -1233,7 +1235,7 @@ export async function POST(req: NextRequest) {
           const meta = editionMetaById.get(id)
           let typN = 0
           for (const s of d.sales) {
-            if (!isPremiumSerial(s.serial, meta?.circulationCount ?? null, meta?.jersey ?? null)) typN++
+            if (!isPremiumSerial(s.serial, meta?.circulationCount ?? null, meta?.jersey ?? null, meta?.absLowBand ?? false)) typN++
           }
           return typN < TYPICAL_SERIAL_MIN
         })
@@ -1395,7 +1397,7 @@ export async function POST(req: NextRequest) {
       const circForSerial = edMeta?.circulationCount ?? null
       const jerseyForSerial = edMeta?.jersey ?? null
       const typicalSales = sales.filter(
-        s => !isPremiumSerial(s.serial, circForSerial, jerseyForSerial),
+        s => !isPremiumSerial(s.serial, circForSerial, jerseyForSerial, edMeta?.absLowBand ?? false),
       )
       const valueSales = typicalSales.length >= TYPICAL_SERIAL_MIN ? typicalSales : sales
       const valuePrices = valueSales.map(s => s.price)

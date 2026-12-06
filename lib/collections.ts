@@ -396,7 +396,10 @@ export const COLLECTIONS: Collection[] = [
     id: "candy-mlb",
     label: "Candy",
     shortLabel: "Candy",
-    sport: "MLB",
+    // 2026-12-06 — "MLB" → "Sports & Entertainment": Candy's 401 collections span nine brands (MLB, DC,
+    // NASCAR, WWE, Netflix, Getty …), and this word prints on the header chip, the home card, the OG card
+    // and in the concierge's context on every Candy page — a Batman page read "Candy Digital · MLB".
+    sport: "Sports & Entertainment",
     chain: "candy",
     // 2026-11-26 — a page per league / brand Candy covers (MLB, DC, NASCAR, WWE, Netflix …), from the brand
     // code in each collection's official metadata (migration 20261126201654).
