@@ -27,7 +27,8 @@ Owner sources (the copy under each table says which):
 | collection | source | note |
 |---|---|---|
 | Top Shot | `wallet_moments_cache` ∪ `topshot_ownership` (`walk_missed_at IS NULL`), one row per Moment id, newer observation wins | partial: wallets RPC walked + the index's sets |
-| All Day, Golazos, UFC | `wallet_moments_cache` | wallets RPC has looked up only |
+| All Day, Golazos | `wallet_moments_cache` | wallets RPC has looked up only |
+| UFC Strike | `ufc_aptos_census` (source `aptos_census`, **full census**, 2026-12-06) when `ufc_aptos_census_is_complete()`; else `wallet_moments_cache` (never complete, never ranked) | every Moment on Aptos by holder; listed Moments count for the seller; UFC Strike's store + issuer wallets excluded; Flow Moments not counted; owners are Aptos addresses with no username |
 | Candy | `wallet_moments_cache` (daily full census); treasury + ME escrow excluded | ⛔ never lower() a Solana key |
 | Panini | `panini_card_serials` by owner username; blank owner and BURNT excluded | special = `is_special` |
 | Pinnacle | `mv_pinnacle_render_owners`, `NOT is_system` | no serials → special NULL |
