@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 2:23 PM PT — 🛠️ shipped (DB + code) — BALLERZ: OpenSea asking prices for Ballerz on Flow EVM, read from OpenSea's item pages (Cowork cloud, attended; Trevor: "Keep going")
+
+- **Correction to my 2:05 PM note to Trevor:** there is no OpenSea API key (Candy went key-free on 11-23); the API answers 401 without one. The ask is read from OpenSea's own item page instead (schema.org JSON-LD; `/item/` is allowed by its robots.txt), with RPC's own user agent.
+- **What:** `parseOpenSeaItem` + `runBallerzOpenSeaAsks` in `lib/flow-items/evm.ts`, run inside `?mode=evm` and logged as its own pipeline `ballerz-opensea-asks`; table `flow_item_asks` (migration `20261206221436_audit_20261206_flow_item_asks_opensea`, service-role only, RLS on, anon/authenticated SELECT false read after); `readBallerAsks` (50 h age gate); the Baller page and the overview show the ask as an asking price with the OpenSea link.
+- **Trap pinned by a test:** an unlisted item's page carries `offers.price` = the collection floor. Only `availability: InStock` is an ask (17 of 17 pages agreed with "Buy Now").
+- **Revert:** revert the code commit "BALLERZ: OpenSea asks from item pages" (find it by message); `drop table public.flow_item_asks;`.
+
 ### 2026-12-06 · 2:14 PM PT — 🛠️ shipped (code) — UFC Strike: the traits lane fills the editions readers are waiting on first; the market cap tile says "fighters" (Cowork cloud)
 - **Found on the first live run of `ufc-aptos-traits` (1:33 PM PT):** 70 editions written in 421 s, in collection-id order, so only 7 of the 63 editions ESPN cannot place got traits (56 still blank) and a full fill would have taken about four days of scheduled runs. Cause: one gateway at a time (the first throttles a GitHub runner, the next is slow).
 - **Fix** `scripts/ufc-aptos-traits.mjs`: the gateways are raced, first real JSON wins; and editions with no ESPN fight (`get_ufc_moment_fight` → null, asked for the missing editions only, bounded to 60 s) go first. Sandbox dry run: 8 of 8 hard editions in 41 s. Re-dispatched after the push.
