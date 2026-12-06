@@ -15,6 +15,20 @@
 
 - **Second batch (12-06 ~11:20 AM → noon PT, Trevor: "Keep going"):** the overview's third KPI for UFC is **Moments on Aptos** (it was "24h Sales Volume — None indexed") with one sentence under the row: the migrated share, the number listed on Rarible, and UFC Strike's own stock once every edition's holder read exists (`lib/ufc-aptos-supply.ts`, riding `/api/collection-stats`); "Cheapest Aptos Asks" shows one row per edition; the Analytics tab window above.
 
+### Aptos lanes and tables as of 12-06 (one workflow: `.github/workflows/ufc-aptos-sales-ingest.yml`, scheduled 4×/day, delivered about 2×)
+
+| step | script | writes | pipeline row |
+|---|---|---|---|
+| sales | `scripts/ufc-aptos-sales-ingest.mjs` | `sales` (APT), `apt_usd_daily` | `ufc-aptos-sales-ingest` |
+| wallet links | `ufc-aptos-wallet-link.mjs`, `ufc-aptos-identity-link.mjs` | `ufc_aptos_wallet_links` (internal) | `ufc-aptos-wallet-link` |
+| linked holdings | `ufc-aptos-holdings.mjs` | `ufc_aptos_holdings` | `ufc-aptos-holdings` |
+| listings | `ufc-aptos-listings.mjs` | `ufc_aptos_listings` → `v_ufc_aptos_edition_floor` | `ufc-aptos-listings` |
+| fight traits | `ufc-aptos-traits.mjs` (missing editions only, ESPN-unplaced first, 5 at a time) | `ufc_aptos_edition_traits` → `get_ufc_moment_fight_context` | `ufc-aptos-traits` |
+| supply | `ufc-aptos-supply.mjs --budget-sec 0` (supply re-read + new-edition alert; holder reads moved to the census) | `ufc_aptos_collections.current_supply` | `ufc-aptos-supply` (red = an unmapped new edition) |
+| holder census | `ufc-aptos-census.mjs` (~12 min unchanged, 23 min first fill) | `ufc_aptos_census`, per-edition `holders` / `issuer_held` / `census_read_at` | `ufc-aptos-census` |
+
+Readers of the census: `refresh_entity_top_fans` (pg_cron 957, 2:56 AM PT, source `aptos_census`), `market_cap_edition_rows` (source `aptos_census`), `/api/ufc/aptos-holdings?aptos=` for accounts above 2,500 Moments, the overview supply lists. All four fall back or go "unknown" when `ufc_aptos_census_is_complete()` is false (no full pass in 4 days). In-database: `rpc-ufc-fmv-aptos-recap` (pg_cron 978, 4×/day).
+
 ### Roadmap from this pass (ranked; none started unless marked)
 
 1. ✅ **Aptos holder census → Top Collector Leaderboard — shipped 12-06 (1:08 PM PT).** `ufc_aptos_census` (526,719 Moments, 591 / 591 editions), lane `scripts/ufc-aptos-census.mjs`, leaderboard source `aptos_census` (3,008 collectors). **Market cap shipped the same day (1:27 PM PT), decided under the standing delegation:** collector-held = Moments on Aptos minus UFC Strike's own wallets and listings; Flow Moments are counted nowhere. $1,107,652 at apply. Trevor can overturn it (revert in the 1:52 PM ledger entry).
@@ -132,8 +146,11 @@ No numbered register item is open for UFC. Recorded but not changed:
 - **No sniper tab** while the market is closed (Trevor, 09-06). Restoring it is a one-word `pages` change if the market reopens.
 - **Retire UFC search pipelines once history is ingested** (Trevor, 08-27, #44). Retire by per-pipeline yield, never by collection name.
 - **HIGH/MED 0.0% stays.** No model manufactures a price for a dead market. Treat UFC volume and FMV as a floor, not a census.
-- **No Offers in JSON-LD** for UFC (deliberate honesty, roadmap 08-03 §83). No lock UI (no on-chain locking). There is no on-chain burn counter either, so market cap stays "Unknown" (ledger 10-03).
-- **Aptos is watch-only** ([roadmap-2026-07-10](../roadmap-2026-07-10.md)).
+- **No Offers in JSON-LD** for UFC (deliberate honesty, roadmap 08-03 §83). No lock UI (no on-chain locking). ~~There is no on-chain burn counter either, so market cap stays "Unknown"~~ **superseded 12-06: market cap = FMV × Moments on Aptos in collectors' wallets (see the two 12-06 decisions below)** (ledger 10-03).
+- **Aptos is watch-only** ([roadmap-2026-07-10](../roadmap-2026-07-10.md)). *(Superseded 11-15 / 11-26: UFC is built on Aptos.)*
+- **Market cap counts Aptos only (12-06, decided under Trevor's standing delegation; his to overturn).** Collector-held = Moments on Aptos minus UFC Strike's own wallets and its own live listings. A Moment that never left Flow is counted nowhere: it cannot be bought or sold. Burned stays unknown. Revert: ledger 12-06 1:52 PM PT.
+- **Top Collector Leaderboard owners are shortened Aptos addresses, no usernames (12-06, same delegation).** RPC holds Flow→Aptos wallet links internally; printing a username beside an Aptos wallet would publish that link. Change only on Trevor's word.
+- **No Aptos offers lane (12-06, measured).** Rarible's `offers::Activity` counter: 36 made, 25 cancelled, 6 accepted, all Aptos collections, all time. Re-read the counter before reopening.
 - **Never read UFC holdings from `searchUFCNft`** (#186; [packs.md](../../reference/packs.md)).
 
 ## Needs Trevor
