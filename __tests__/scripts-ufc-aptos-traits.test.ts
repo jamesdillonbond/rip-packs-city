@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { traitsRow, ipfsCid } from "../scripts/ufc-aptos-traits.mjs"
+import { traitsRow, ipfsCid, prioritize } from "../scripts/ufc-aptos-traits.mjs"
 
 const meta = (attrs: Record<string, unknown>) => ({ name: "x", attributes: Object.entries(attrs).map(([trait_type, value]) => ({ trait_type, value })) })
 const SAKURABA = meta({ Tier: "Fandom", "Athlete Name": "Kazushi Sakuraba", "Opponent Name": "Renzo Gracie", "Win Method": "Submission", "Weight Class": "Openweight", Event: "PRIDE FC 2000" })
@@ -44,6 +44,14 @@ describe("ipfsCid", () => {
     expect(ipfsCid("https://evil.example/x.json")).toBeNull()
     expect(ipfsCid("ipfs://../../etc")).toBeNull()
     expect(ipfsCid(null)).toBeNull()
+  })
+})
+
+describe("prioritize", () => {
+  it("editions with no ESPN fight go first; order inside each group is kept", () => {
+    const todo = ["a", "b", "c", "d"].map((edition_id) => ({ edition_id }))
+    expect(prioritize(todo, new Set(["c", "b"])).map((c) => c.edition_id)).toEqual(["b", "c", "a", "d"])
+    expect(prioritize(todo, new Set()).map((c) => c.edition_id)).toEqual(["a", "b", "c", "d"])
   })
 })
 

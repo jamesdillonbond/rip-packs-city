@@ -43,8 +43,11 @@ const PINNACLE_GRAIN_NOUN: Partial<Record<MarketCapEntityGroup, string>> = {
   player: "characters",
   team: "franchises",
 }
+// UFC Strike's "player" grain is a FIGHTER (2026-12-06: the rank read "of 369 players in UFC Strike").
+const UFC_GRAIN_NOUN: Partial<Record<MarketCapEntityGroup, string>> = { player: "fighters" }
 function grainNoun(group: MarketCapEntityGroup, collectionDbSlug: string): string {
-  return (collectionDbSlug === "disney_pinnacle" ? PINNACLE_GRAIN_NOUN[group] : undefined) ?? GRAIN_NOUN[group]
+  const own = collectionDbSlug === "disney_pinnacle" ? PINNACLE_GRAIN_NOUN[group] : collectionDbSlug === "ufc_strike" ? UFC_GRAIN_NOUN[group] : undefined
+  return own ?? GRAIN_NOUN[group]
 }
 
 function fmtPct(x: number | null, signed = false): string {

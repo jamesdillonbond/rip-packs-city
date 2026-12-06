@@ -80,14 +80,23 @@ async function tokenUri(collectionId) {
   return null
 }
 
+// All gateways at once, first real JSON wins. One at a time took ~6 s per edition from a GitHub runner
+// (first live run 12-06: 70 editions in 421 s), because the first gateway throttles and the next is slow.
 async function fetchMeta(cid) {
-  for (const g of GATEWAYS) {
-    const r = await fetch(g + cid, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15_000) }).catch(() => null)
-    if (!r?.ok) continue
-    const text = await r.text().catch(() => "")
-    try { const j = JSON.parse(text); if (j && typeof j === "object") return j } catch { /* an HTML notice is not metadata: next gateway */ }
+  const one = async (g) => {
+    const r = await fetch(g + cid, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15_000) })
+    if (!r.ok) throw new Error(String(r.status))
+    const j = JSON.parse(await r.text()) // an HTML notice is not metadata: throws, another gateway may answer
+    if (!j || typeof j !== "object") throw new Error("not an object")
+    return j
   }
-  return null
+  return Promise.any(GATEWAYS.map(one)).catch(() => null)
+}
+
+// Pure: editions the slab cannot show a fight for today go first, so a budget-limited run spends itself where
+// the traits are actually read. `needed` = Set of edition ids ESPN cannot place. Order within each group kept.
+export function prioritize(todo, needed) {
+  return [...todo.filter((c) => needed.has(c.edition_id)), ...todo.filter((c) => !needed.has(c.edition_id))]
 }
 
 async function main() {
@@ -114,7 +123,20 @@ async function main() {
       if (error) throw error
       for (const e of data) names.set(e.id, e.player_name)
     }
-    todo = missing.map((c) => ({ ...c, player_name: names.get(c.edition_id) ?? null }))
+    // Which of them ESPN cannot place (get_ufc_moment_fight → null): those are the ones a reader is waiting on.
+    // Best-effort and bounded: a failed call just leaves that edition in the ordinary queue.
+    const needed = new Set()
+    let cursor = 0
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      for (;;) {
+        const c = missing[cursor++]
+        if (!c || Date.now() - t0 > 60_000) return
+        const r = await db.rpc("get_ufc_moment_fight", { p_edition_id: c.edition_id })
+        if (!r.error && r.data == null) needed.add(c.edition_id)
+      }
+    }))
+    todo = prioritize(missing.map((c) => ({ ...c, player_name: names.get(c.edition_id) ?? null })), needed)
+    console.log(`${needed.size} of ${missing.length} have no ESPN fight and go first`)
   }
   console.log(`mode ${APPLY ? "APPLY" : "dry-run"} · ${todo.length} editions without traits`)
 

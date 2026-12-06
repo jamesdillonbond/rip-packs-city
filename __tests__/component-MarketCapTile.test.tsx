@@ -107,6 +107,9 @@ describe("MarketCapTile", () => {
     const { container } = await renderTile({ group: "player", collectionDbSlug: "ufc_strike", match: "conor-mcgregor" })
     const t = container.textContent ?? ""
     expect(t).toContain("collector-held on Aptos × FMV")
+    // a UFC "player" is a fighter
+    expect(t).toContain("fighters in UFC Strike with a known cap")
+    expect(t).not.toContain("players in UFC Strike")
     expect(t).toContain("never migrated from Flow are left out")
     expect(t).not.toContain("burned Moments")
   })
