@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 11:19 AM PT — 🛠️ shipped (DB + code) — MFL Players and Clubs in site search; MFL item pages in the sitemap (segment 10) (Cowork cloud, attended; Trevor: "Keep working through all you can")
+- Search: `/api/search` appends up to 5 MFL Players / Clubs matched by name (`lib/search/item-hits.ts`, query ≥ 3 characters, unscoped or `?collection=mfl`) AFTER the catalog's rows, never hub-merged (MFL names are generated, a real athlete's page leads). `?collection=mfl` was a 400 and is now a search; a failed MFL read there is a 503, on an unscoped search it adds nothing and `meta.searches` omits MFL. An MFL match suppresses the "closest matches" fallback.
+- Sitemap: view `mfl_sitemap_items` (migration `20261206191744_audit_20261206_mfl_sitemap_items`, security_invoker, service_role only) = Players with a secondary sale of $10+ and Clubs with one of $1+ in 90 days (5,469 + 964 on 12-06), listed as segment 10 with the latest such sale as lastModified. Not all ~150k Players: most are penny Players with thin pages.
+- Verified: search route tests 30, sitemap tests 90 (segment list re-pinned to 0–10, out-of-range fixture moved to 11); tsc clean.
+- Revert: revert the code commit by message ("MFL in site search and the sitemap"); DB: `drop view public.mfl_sitemap_items;`
+
 ### 2026-12-06 · 11:15 AM PT — 📝 docs — BALLERZ: sitemap segment 9 and team views read back live; the 12-16 Dune task prompt was NOT changed (Cowork cloud, attended)
 - Live after ee28840 (READY ~11:14 AM PT): `/sitemap/9.xml` lists 9,902 Baller URLs and the index names it; 6 sampled URLs answer 200 signed out; `/ballerz/market?team=Portland+Bats` shows 160 of 222 found and its top holders; a 118-Baller binder shows "Closest to a full team … Teams held: 41 of 55"; the overview reads 7,591 of 9,902 in 2,165 wallets.
 - Not done: narrowing scheduled task `trig_01Gm5GcD6GC8Gf2VAuSXoVFU` (step 1 still asks Dune for NFT ids of ~9,850 Ballerz) — the prompt update was refused by the session's permission check. The proposed text is in Project doc `claude/handoff-2026-12-06-ballerz-audit.md`. `ballerz.md` Next 1 says so.
