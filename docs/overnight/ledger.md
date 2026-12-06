@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 12:14 PM PT — 📝 docs only — BALLERZ: both follow-up scheduled tasks are in place (Cowork cloud, attended; Trevor: "I've flipped to manual approval")
+
+- **What:** no code or DB change. The 12-16 Dune task (`trig_01Gm5GcD6GC8Gf2VAuSXoVFU`) step 1 now targets only the Ballerz the census has not located: wallet addresses from Gaia deposits into `flow_wallet_candidates`, then `task=census`. New one-off `trig_01JeQgvDXXn47L6QhY4YpHZA` (Sun 12-20 1:20 PM PT, bound to Trevor's computer) reads Search Console for `/sitemap/9.xml` and the Baller pages. `ballerz.md` Next 1 and 3 and the session log say so; the earlier "refused / left for Trevor" lines are gone.
+- **Revert:** revert this docs commit (find it by message); delete the 12-20 task or restore the 12-16 prompt from the 11-29 wording in the task's history.
+
 ### 2026-12-06 · 12:16 PM PT — 🛠️ shipped (code) — Fast Break reader: each card's verdict named from its own card, never a neighbour's (scheduled Fast Break sync, then Trevor: "Keep going")
 - **Found by the 11:50 AM PT sync's check:** Pro "71 ready to field" vs 65 stored ELIGIBLE. Live DOM: 66 ELIGIBLE cards + 5 lineup starters = 71. The lost card was Fred VanVleet: no season line ("—" PTS, no "GP"), so the reader's name lookup climbed out of his card into the grid and took its first name (Anthony Edwards, OUT); the duplicate was dropped.
 - **Worse shape, same climb:** a rule-failing card carries no "plays left" title and is never read itself, so a no-season-line ELIGIBLE card behind one files THAT player as ELIGIBLE (a fieldable claim Top Shot refuses). Tonight's stored rows checked: no such row.

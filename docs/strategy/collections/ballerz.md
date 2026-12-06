@@ -50,9 +50,9 @@ The 11-28 plan waited on Dune for a Gaia Deposit history to learn (a) who holds 
 
 ## Next
 
-1. ~~Holder census.~~ Done 12-06 without Dune. 2,261 Ballerz are still unlocated (2,159 main set, all 100 of Gaia set 1, 2 of set 3); a Dune Gaia Deposit history (credits renew 12-14) is the remaining route. The 12-16 scheduled task still carries its 11-29 wording (step 1 asks for NFT ids for ~9,850 Ballerz); narrowing its prompt was refused from the 12-06 session and waits on Trevor.
+1. ~~Holder census.~~ Done 12-06 without Dune. 2,261 Ballerz are still unlocated (2,159 main set, all 100 of Gaia set 1, 2 of set 3); a Dune Gaia Deposit history (credits renew 12-14) is the remaining route. The 12-16 scheduled task (`trig_01Gm5GcD6GC8Gf2VAuSXoVFU`, 11:41 AM PT) was narrowed 12-06 ~12:11 PM PT: its step 1 now asks Dune only for wallet addresses that received Gaia NFTs, adds the new ones to `flow_wallet_candidates`, dispatches `task=census` and reports located before/after plus Gaia set 1.
 2. ~~A Baller page keyed by (set, template).~~ Done 12-06.
-3. ~~Baller pages in the sitemap.~~ Done 12-06 (segment 9). Read Search Console for them around 12-20 (a scheduled follow-up could not be created from the 12-06 session; its prompt is in the Project handoff doc).
+3. ~~Baller pages in the sitemap.~~ Done 12-06 (segment 9). The Search Console read is scheduled: `trig_01JeQgvDXXn47L6QhY4YpHZA`, Sun 12-20 1:20 PM PT, needs Trevor's computer (Chrome); it writes a dated "Search Console read" block here.
 4. ~~Team header and "closest to a full team".~~ Done 12-06 (catalog `?team=`, binder). A team page opened from a binder (`?team=…&wallet=0x…`) outlines the Ballerz that wallet holds.
 5. ~~Concierge: Baller by number, holders.~~ Done 12-06; tried in the live chat signed in, correct.
 6. If sales resume: price by trait comparables (team rarity, ratings) the way MFL Players are priced by rating. Watch non-Dapper venues first — a Gaia Withdraw count settles "dead market vs blind venue" (see the 11-28 scan).
