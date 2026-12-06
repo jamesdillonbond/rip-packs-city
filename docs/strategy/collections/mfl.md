@@ -139,6 +139,14 @@ Listing sales against the transfer-free ranges: middle half caught 56.9 %, p10�
 4. **Rating at sale for old rows.** 42,417 of 112,985 Player sales carry no `overall_at_sale` (the backfill read traits only where the buyer still held the Player). The live lane is at 100 %, so 30-day prices are unaffected; the Market tab's rating filter misses those rows.
 5. **Current age** (the remaining price lever) still waits on Trevor's choice of MFL API route (below).
 
+## Player catalog and holders, read from the contract (2026-12-06)
+
+- **Every Player's traits need no holder.** `MFLPlayer.getPlayerData(id)` + `MFLPlayer.resolveViewFromData(Type<MetadataViews.Traits>(), playerData:)` are public. `lib/flow-items/mfl-catalog.ts` walks the id space (1..430,000 and 700,001..720,000; 500 ids a script) and writes `flow_items` through `mfl_player_catalog_apply`. Daily, one seventh of the ids by UTC day (pipeline `mfl-player-catalog`); backfill with the "Flow items backfill" workflow, `task=mfl-catalog`.
+- **Read `supply_minus_known` in the run's `extra`.** It is the chain's `totalSupply` minus the Players in `flow_items`. After a full walk it should be near zero; if it grows, new ids were minted outside `MFL_PLAYER_ID_RANGES` — widen the ranges.
+- **Rating changes** land in `mfl_player_rating_changes` (old, new, when the old value was read, when the change was seen). The first full walk compares against reads that can be months old, so only rows whose `old_read_at` is within ~8 days of `seen_at` say "changed this week". Not surfaced yet.
+- **Which Players a wallet holds:** `mfl_wallet_holdings.player_ids`, from the daily squad census. `get_mfl_player_holder(id)` answers a Player page; `get_mfl_rating_rarity(overall)` gives the scarcity line.
+- **Now possible, not built:** a full catalog browser with rating / position / age-at-mint filters (BALLERZ has one); risers and fallers by rating; a board by squad value; what is still unpulled in MFL's distribution account by rating.
+
 ## MFL's own API, read in Chrome — listings + current age (2026-12-06)
 
 Trevor, 12-06 10:30 AM PT: "Scheduled read in chrome will suffice if there's no other open path." There is none: the API answers only the MFL app's origin in a real browser (sandbox and pg_net get Cloudflare 403; a rippackscity.com page is CORS-refused).
