@@ -20,3 +20,11 @@ House rules still apply to every idea: no collector named or tagged without cons
 - **Data:** `get_topshot_player_rank_thresholds(player_name)` for each `topshot_2026_rookie_players` row; the same numbers are in the "Year-end cut lines today" strip on each rookie's player page.
 - **Caveat to carry:** Top Shot ranks by locked Top Shot Score; these count every Moment held at RPC value, so they are a guide.
 - **First draft:** `docs/social/posts/2026-11-27/cut-lines-draft.md` (not posted). Re-run the query on the day; the numbers move daily.
+
+### Disney Pinnacle capsule odds (added 12-06)
+
+- **What:** "What's in a mystery capsule?" for the capsule sale that is open: the chance of each finish per capsule, what the average capsule is worth at today's prices against its price, and what one of every design costs per finish. Gingerbread Vol.1 on 12-06: $4.99 a capsule; Standard 58.5 %, Silver Sparkle 23.6 %, Golden 14.6 %, Digital Display 3.3 %; average capsule $3.65; one of every design $28 / $53 / $81 / $916.
+- **Why now:** Winnie the Pooh Gingerbread Vol.1 is on sale until Tue 1/5/2027 9 AM PT and rewards locking all 15 designs in one finish. It can run once per capsule sale; the release book shows the next one the day it opens.
+- **Data:** `get_pinnacle_capsule_ev('<set name>')` (odds are Disney Pinnacle's own, from its release page; values are RPC's). The page is `/disney-pinnacle/set/<slug>`, sections "Mystery Capsule" and "Set Checklist". No share card exists yet: the image would be the big-sale or top-sales house template fed the four finish rows.
+- **Caveats to carry:** the odds are the issuer's, the values are today's and move; a capsule reveals one pin, not the average; no buy advice. Tag only the official @DisneyPinnacle account. Re-read every number on the day.
+- **Second idea, same data:** "Price drops" — Pinnacle pins listed 10 %+ under what they recently sold for (`/disney-pinnacle/sniper`). Name pins and prices, never the sellers.

@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 1:09 PM PT — 🛠️ shipped (code) — Disney Pinnacle: an alert that could never fire is no longer offered; Sniper page title says price drops (Cowork cloud, attended; Trevor: "Keep going")
+- **Alert.** "Ask is this % below FMV" (`discount_above`) cannot become true on Pinnacle since the 12-02 ask cap (the price follows the lowest live ask). The watch button on pin pages no longer lists it, `POST /api/alerts` refuses it for the Pinnacle collection with the alternative ("lowest ask drops to / below"), and the concierge is told not to create it. 0 such alerts existed (`fmv_alerts`, Pinnacle collection, read 1:05 PM PT), so nobody is waiting on one. Every other collection keeps all four types (control tests).
+- **Copy.** `/disney-pinnacle/sniper` title "Sniper — Disney Pinnacle Price Drops" and a description that says "listed below what they have recently sold for" (was "Pins Below FMV").
+- **Read, no change:** Vercel runtime errors for the two hours after the 12:25 to 12:45 PM PT deploys: none on a Pinnacle route or on the new readers. The 12-06 capsule-odds post idea is in `docs/social/post-ideas.md` (not scheduled).
+- **Revert:** `git revert` the commit "pinnacle: no percent-below-FMV alert where it cannot fire; Sniper title says price drops".
+
 ### 2026-12-06 · 12:50 PM PT — 🛠️ shipped (code) — Concierge knows Candy is every Candy Digital brand, not only MLB (Cowork cloud, attended; Trevor: "Keep going")
 - **What:** `app/api/support-chat/route.ts` — the one sentence that introduces Candy said "Candy MLB (Solana) is a published collection". It now says Candy is all of Candy Digital's collections (MLB, DC comics, NASCAR, WWE, Netflix, Getty Images and smaller brands), names the brand pages (`/candy-mlb/property/<brand>`) and `/candy-mlb/sets`, and that its assets are Cards. Nothing else in the instructions changed.
 - **Why:** a collector asking whether RPC tracks Batman or NASCAR cards had no sentence in the instructions that says so; 401 collections across nine brands sit behind a name that says MLB.
