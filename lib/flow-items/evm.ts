@@ -381,6 +381,13 @@ export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: st
 // ⚠ An UNLISTED item's page ALSO carries `offers.price` — the collection's floor (16 of 16).
 // Only `availability: InStock` marks a live ask; every "Buy Now" page had it and no other did.
 //
+// ⛔ NOT SCHEDULED (12-06 2:26 PM PT). The read works from a session like the one that measured
+// it, but OpenSea answers `HTTP 403` to every item page requested from Vercel (17 of 17, two
+// runs). That is OpenSea refusing automated reads from RPC's servers; RPC does not route around
+// it through another network. The supported source is OpenSea's API with a key (Trevor's call).
+// Until one exists nothing writes flow_item_asks, readers find no row, and the pages make no
+// claim about a listing: they link to OpenSea's item page instead.
+//
 // Honesty: an ask is written from a page read THIS run; it is deleted only when a page read this
 // run shows none, or when the Baller is no longer on EVM (the ask cannot be filled). A page that
 // could not be read changes nothing and fails the run.
