@@ -72,9 +72,20 @@ describe("the concierge prompt does not call a published collection board-only",
     expect(ROUTE).toContain("${CANDY_TAB_PATHS}")
     expect(ROUTE).toContain("${candyTabs}")
     // Comments stripped: a comment naming the old dead link is not a claim to a user.
+    // 2026-12-06: the prompt also names Candy's brand pages (/candy-mlb/property/<brand>), which are real
+    // routes but not tabs. A segment passes when it is a registry tab OR a route directory that exists under
+    // the shared [collection] segment AND Candy's registry turns that surface on — never a hand-kept list.
+    const { existsSync } = await import("node:fs")
+    const { join } = await import("node:path")
+    const candy = getCollection("candy-mlb")
+    const routeExists = (seg: string) => existsSync(join(process.cwd(), "app", "(collections)", "[collection]", seg))
     for (const m of stripComments(ROUTE).matchAll(/\/candy-mlb\/([a-z-]+)/g)) {
-      expect(pages as readonly string[], `/candy-mlb/${m[1]} is not a Candy tab`).toContain(m[1])
+      const seg = m[1]
+      const ok = (pages as readonly string[]).includes(seg) || (seg === "property" && candy?.propertyPages === "candy" && routeExists(seg))
+      expect(ok, `/candy-mlb/${seg} is neither a Candy tab nor a live Candy route`).toBe(true)
     }
+    // the dead link this guard was written for still fails it
+    expect((pages as readonly string[]).includes("sniper")).toBe(false)
   })
 
   // Re-pinned 2026-10-10 (premise changed, not inverted): Candy trades on
