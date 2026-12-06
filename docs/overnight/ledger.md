@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 2:10 PM PT — 📄 migration FILE only, NOT APPLIED — Panini pack-EV: tier model published per approved pack, "remaining" view retired, pull-counted backtest (Claude Code cloud, attended; Trevor: "Do it all")
+- File: `supabase/migrations/20261206223000_audit_20261206_panini_pack_ev_tier_model_published_for_backtested_packs.sql`. **Production is unchanged**: the `apply_migration` approval prompt timed out with no answer (checked after: no `panini_pack_ev_tier_publish`, function md5 `29ebbee6…`, board view md5 `55494373…`, both the pre-change values).
+- When applied it: adds `panini_pack_ev_tier_publish` (seeded with WC Stickers 1058) and a tier branch on `panini_pack_ev_board`; drops `panini_pack_ev_tier_shadow.ev_remaining_usd`, adds `typical_usd`; adds read-only `panini_pack_ev_pull_backtest()`.
+- Apply as guarded splices (function body must land at md5 `bb2bbe9c6d17076ef2a55632a13d5805`, the file's body), then run the shadow refresh once and compare every non-1058 board row with the 2:03 PM PT snapshot (390 rows, hash `528e6c86…`).
+- Not done yet: the pack-card line for "includes cards nobody has listed yet", the strategy-doc update, the WNBA re-run after 12-13.
+- Revert: `git revert` this commit (found by message "tier model published for backtested packs"); nothing to revert in the database.
+
 ### 2026-12-06 · 2:05 PM PT — 🛠️ shipped (code) — Concierge answers about Candy's other sealed packs; signed-in walk and live concierge probes done (Cowork cloud, attended; Trevor: "Do it all")
 - **Found by a live probe (Trevor's Chrome, signed in, ~1:59 PM PT):** asked "have any other sealed Candy packs sold this week?", the concierge answered "Candy has one pack product … I can't find any". Eight other-product pack sales were recorded that week; its pack tool only ever returned the Base pack.
 - **What:** `lib/concierge/candy-boards.ts` `readCandyPackMarketForConcierge` returns `other_sealed_packs` (each product's last sale, 30-day median and count, the number of sales not yet matched to a product, `read_failed` when the list could not be read) with the rule never to say Candy has one pack product or that no other pack sold.
