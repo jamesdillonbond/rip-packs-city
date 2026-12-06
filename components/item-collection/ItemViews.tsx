@@ -257,7 +257,7 @@ function SquadBoardPanel({ board }: { board: SquadBoard }) {
         </table>
       </div>
       <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
-        {`Counted ${timeAgo(board.newestCheck)} across the Flow wallets RPC knows: ${formatCount(board.players)} Players, ${formatCount(board.clubs)} Clubs and ${formatCount(board.packs)} Packs in ${formatCount(board.holders)} wallets. A wallet RPC has never seen is not counted, so this is not every holder.${board.systemPlayers > 0 ? ` MFL's own accounts hold ${formatCount(board.systemPlayers)} more Players waiting to be pulled; they are left off.` : ""}`}
+        {`Counted ${timeAgo(board.newestCheck)} across the Flow wallets RPC knows: ${formatCount(board.players)} Players, ${formatCount(board.clubs)} Clubs and ${formatCount(board.packs)} Packs in ${formatCount(board.holders)} wallets. A wallet RPC has never seen is not counted, so this is not every holder.${board.systemPlayers > 0 ? ` MFL's own accounts hold ${formatCount(board.systemPlayers)} more Players waiting to be pulled; they are left off.` : ""}${board.unrankedPlayers > 0 ? ` ${formatCount(board.unrankedPlayers)} more sit in ${board.unrankedAccounts === 1 ? "an account" : `${board.unrankedAccounts} accounts`} that ${board.unrankedAccounts === 1 ? "has" : "have"} never bought or sold on the market and ${board.unrankedAccounts === 1 ? "is" : "are"} set up like a service account; RPC cannot tell whether a collector is behind ${board.unrankedAccounts === 1 ? "it" : "them"}, so ${board.unrankedAccounts === 1 ? "it is" : "they are"} not ranked.` : ""}`}
       </p>
     </>
   )

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { MFL_HOLDINGS_SCRIPT, holdingRows, parseCounts, runMflSquadCensus, scanMflHoldings, type MflScan } from "@/lib/flow-items/mfl-census"
+import { MFL_HOLDINGS_SCRIPT, MFL_SYSTEM_ADDRESSES, holdingRows, parseCounts, runMflSquadCensus, scanMflHoldings, type MflScan } from "@/lib/flow-items/mfl-census"
 
 // 2026-12-06: the MFL squad census. Pinned: a wallet is written only when ITS batch was read; a
 // wallet that left is zeroed only then; a failed batch changes nothing and fails the run; ok is
@@ -75,8 +75,18 @@ describe("runMflSquadCensus", () => {
     const db = fakeDb({ candidates: [A, B, D], known: [{ address: B, players: 3, clubs: 0, packs: 0 }, { address: C, players: 0, clubs: 0, packs: 0 }] })
     const r = await runMflSquadCensus(db, chain, NOW)
     expect(r).toMatchObject({ ok: true, error: null })
-    expect(r.counts).toMatchObject({ candidates: 3, wallets_scanned: 3, holders: 2, players: 588, clubs: 17, packs: 31, rows_offered: 3, rows_written: 3, wallets_emptied: 1, known_holders_before: 1 })
+    expect(r.counts).toMatchObject({ candidates: 3, wallets_scanned: 5, holders: 2, players: 588, clubs: 17, packs: 31, rows_offered: 3, rows_written: 3, wallets_emptied: 1, known_holders_before: 1 })
     expect(db.writes[0]).toContainEqual({ address: B, players: 0, clubs: 0, packs: 0, checked_at: NOW })
+  })
+
+  it("MFL's own accounts are scanned even when the wallet list does not know them", async () => {
+    const asked: string[] = []
+    const db = fakeDb({ candidates: [A], known: [] })
+    const r = await runMflSquadCensus(db, { runScript: async (_code: string, args: unknown) => { asked.push(JSON.stringify(args)); return { [MFL_SYSTEM_ADDRESSES[0]]: ["91669", "0", "0"] } } }, NOW)
+    expect(asked.join(" ")).toContain(MFL_SYSTEM_ADDRESSES[0])
+    expect(asked.join(" ")).toContain(MFL_SYSTEM_ADDRESSES[1])
+    expect(r.ok).toBe(true)
+    expect(db.writes[0]).toContainEqual({ address: MFL_SYSTEM_ADDRESSES[0], players: 91669, clubs: 0, packs: 0, checked_at: NOW })
   })
 
   it("a failed scan batch fails the run and zeroes nobody", async () => {

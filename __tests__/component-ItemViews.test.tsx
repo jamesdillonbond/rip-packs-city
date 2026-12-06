@@ -100,7 +100,7 @@ beforeEach(() => {
   reads.listBoard.mockResolvedValue({ ok: true, value: { rows: [], matched: 0 } })
   reads.age.mockResolvedValue({ ok: true, value: null })
   reads.squads.mockReset()
-  reads.squads.mockResolvedValue({ ok: true, value: { holders: 0, playerHolders: 0, players: 0, clubs: 0, packs: 0, systemPlayers: 0, oldestCheck: null, newestCheck: null, top: [] } })
+  reads.squads.mockResolvedValue({ ok: true, value: { holders: 0, playerHolders: 0, players: 0, clubs: 0, packs: 0, systemPlayers: 0, unrankedPlayers: 0, unrankedAccounts: 0, oldestCheck: null, newestCheck: null, top: [] } })
   reads.search.mockReset()
   reads.search.mockResolvedValue({ ok: true, value: [] })
   reads.facets.mockResolvedValue({ ok: true, value: { teams: [{ team: "Anaheim Yachts", n: 230 }], total: 10024, bodies: [{ v: "Human III", n: 1793 }], roles: [{ v: "Captain", n: 371 }] } })
@@ -560,7 +560,7 @@ describe("2026-12-06 — MFL listings board and current age (read in a browser f
 })
 
 describe("2026-12-06 — biggest MFL squads RPC found", () => {
-  const board = { holders: 5120, playerHolders: 4800, players: 301234, clubs: 9100, packs: 21000, systemPlayers: 91669, oldestCheck: new Date().toISOString(), newestCheck: new Date().toISOString(), top: [
+  const board = { holders: 5120, playerHolders: 4800, players: 301234, clubs: 9100, packs: 21000, systemPlayers: 91669, unrankedPlayers: 14163, unrankedAccounts: 1, oldestCheck: new Date().toISOString(), newestCheck: new Date().toISOString(), top: [
     { address: "0xa03b3b2459971e5b", username: "TheVein", players: 588, clubs: 17, packs: 27 },
     { address: "0x134afb685dcb97f8", username: null, players: 476, clubs: 16, packs: 6 },
   ] }
@@ -581,6 +581,8 @@ describe("2026-12-06 — biggest MFL squads RPC found", () => {
     expect(out).toContain("301,234 Players, 9,100 Clubs and 21,000 Packs in 5,120 wallets")
     expect(out).toContain("this is not every holder")
     expect(out).toContain("hold 91,669 more Players")
+    expect(out).toContain("14,163 more sit in an account that has never bought or sold")
+    expect(out).toContain("RPC cannot tell whether a collector is behind it")
     expect(out).not.toMatch(/all holders|every MFL holder/i)
   })
 

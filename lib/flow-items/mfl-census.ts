@@ -103,6 +103,9 @@ export function holdingRows(scan: MflScan, knownHolders: string[], nowIso: strin
   return rows
 }
 
+/** MFL's pack distributor and publisher (get_mfl_squad_board reports them as system-held). */
+export const MFL_SYSTEM_ADDRESSES = ["0xff8d2bbed8164db0", "0x15e71a9f7fe7d53d"] as const
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
 
@@ -131,7 +134,10 @@ export async function runMflSquadCensus(db: Db, chain: Pick<CensusChain, "runScr
     const known = await readKnownHolders(db)
     counts.known_holders_before = known.length
 
-    const scan = await scanMflHoldings(candidates.map((c) => c.address.toLowerCase()), chain)
+    // MFL's own accounts are scanned whether or not the wallet list knows them: the pack
+    // distributor never trades, so no RPC table had it and its ~91k Players went uncounted (first run).
+    const addresses = [...new Set([...candidates.map((c) => c.address.toLowerCase()), ...MFL_SYSTEM_ADDRESSES])]
+    const scan = await scanMflHoldings(addresses, chain)
     counts.wallets_scanned = scan.scanned.size
     counts.scan_batches_failed = scan.failedBatches
     counts.holders = scan.holdings.size

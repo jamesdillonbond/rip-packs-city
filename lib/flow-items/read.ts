@@ -1133,6 +1133,9 @@ export interface SquadBoard {
   packs: number
   /** Players sitting in MFL's own accounts (pack distribution), not in `players`. */
   systemPlayers: number
+  /** Players in accounts RPC cannot tell from a service account (left off the ranking, not in `players`). 0 on the first function. */
+  unrankedPlayers: number
+  unrankedAccounts: number
   oldestCheck: string | null
   newestCheck: string | null
   top: Array<{ address: string; username: string | null; players: number; clubs: number; packs: number }>
@@ -1153,6 +1156,8 @@ export async function readMflSquadBoard(limit = 25): Promise<Read<SquadBoard>> {
         holders, players, clubs, packs,
         playerHolders: n(d.player_holders) ?? 0,
         systemPlayers: n(d.system_players) ?? 0,
+        unrankedPlayers: n(d.unranked_players) ?? 0,
+        unrankedAccounts: n(d.unranked_accounts) ?? 0,
         oldestCheck: (d.oldest_check as string | null) ?? null,
         newestCheck: (d.newest_check as string | null) ?? null,
         top: (d.top as Array<Record<string, unknown>>).map((t) => ({
