@@ -33,12 +33,17 @@ export interface PaniniChecklistCard {
   cost_usd: number | null
   cost_source: PaniniCostSource
   owned_count: number | null
+  /** Product checklist only: how many cards of this player the product holds. */
+  player_cards?: number | null
 }
 
 export interface PaniniChecklistData {
   /** The player's name (player checklist); absent on a franchise checklist, which carries franchise_key. */
   player?: string
   franchise_key?: string
+  /** Product checklist (2026-12-06): the product's name and slug; each row in `cards` is then ONE PLAYER. */
+  product?: string
+  product_slug?: string
   username: string | null
   /** "profile" = the public profile a collector walk read; "seen" = serials read under the name. */
   source: "profile" | "seen" | null
@@ -63,13 +68,15 @@ export type PaniniChecklistLoad = { kind: "error" } | { kind: "none" } | { kind:
 export type PaniniChecklistSubject =
   | { kind: "player"; slug: string }
   | { kind: "franchise"; league: string; team: string }
+  | { kind: "product"; slug: string }
 
 /** The route a subject reads. */
 export function paniniChecklistUrl(subject: PaniniChecklistSubject, username: string | null): string {
-  const qs = subject.kind === "player"
-    ? new URLSearchParams({ slug: subject.slug })
-    : new URLSearchParams({ league: subject.league, team: subject.team })
+  const qs = subject.kind === "franchise"
+    ? new URLSearchParams({ league: subject.league, team: subject.team })
+    : new URLSearchParams({ slug: subject.slug })
   if (username) qs.set("username", username)
+  if (subject.kind === "product") return `/api/entity/panini-product-checklist?${qs}`
   return subject.kind === "player"
     ? `/api/entity/panini-player-checklist?${qs}`
     : `/api/entity/panini-franchise-checklist?${qs}`
@@ -104,7 +111,9 @@ export function paniniCardPriceLabel(c: Pick<PaniniChecklistCard, "cost_usd" | "
 
 /** The cost-to-complete sentence. `null` headline when nothing priced is left to buy. */
 export function paniniCostSummary(d: Pick<PaniniChecklistData,
-  "cost_at_ask_usd" | "priced_at_ask" | "cost_at_fmv_usd" | "priced_at_fmv" | "cost_ask_no_fmv_usd" | "priced_ask_no_fmv" | "unpriced">): {
+  "cost_at_ask_usd" | "priced_at_ask" | "cost_at_fmv_usd" | "priced_at_fmv" | "cost_ask_no_fmv_usd" | "priced_ask_no_fmv" | "unpriced">,
+  /** What one row is: a card (player / franchise checklist) or a player's cheapest card (product checklist). */
+  unit: { one: string; many: string } = { one: "card", many: "cards" }): {
   headline: number | null
   parts: string[]
 } {
@@ -114,7 +123,7 @@ export function paniniCostSummary(d: Pick<PaniniChecklistData,
   if (d.priced_at_ask > 0) parts.push(`${fmtCount(d.priced_at_ask)} at live asks`)
   if (d.priced_at_fmv > 0) parts.push(`${fmtCount(d.priced_at_fmv)} at FMV (no listing near FMV)`)
   if (d.priced_ask_no_fmv > 0) {
-    parts.push(`+ ${fmtCount(d.priced_ask_no_fmv)} ${d.priced_ask_no_fmv === 1 ? "card" : "cards"} RPC hasn't priced, listed at ${fmtUsd(d.cost_ask_no_fmv_usd)}, not included`)
+    parts.push(`+ ${fmtCount(d.priced_ask_no_fmv)} ${d.priced_ask_no_fmv === 1 ? unit.one : unit.many} RPC hasn't priced, listed at ${fmtUsd(d.cost_ask_no_fmv_usd)}, not included`)
   }
   if (d.unpriced > 0) parts.push(`${fmtCount(d.unpriced)} unpriced, not included`)
   return { headline, parts }

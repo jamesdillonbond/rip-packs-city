@@ -77,14 +77,32 @@ function ptDateTime(iso: string | null): string {
  * /teams/<league>/<slug> hub, 2026-11-23 pass 2); `player` is then the franchise's display name and each tile names
  * its player.
  */
-export default function PaniniPlayerChecklist({ slug, player, franchise }: { slug?: string; player: string; franchise?: { league: string; team: string } }) {
+export default function PaniniPlayerChecklist({ slug, player, franchise, product, heading }: {
+  slug?: string
+  player: string
+  franchise?: { league: string; team: string }
+  /**
+   * Product checklist (2026-12-06): "a card of every player in the product". `player` is then the product's name,
+   * each tile is ONE PLAYER (the card the username holds, else the cheapest way in), and `subjects` is the plural
+   * the product page uses for who its cards show ("Players", "Fighters", …).
+   */
+  product?: { slug: string; subjects?: string | null }
+  /**
+   * When set, the panel draws its own titled card (the entity pages' Section look) — so a subject with no
+   * checklist (404) leaves NO empty titled section behind. Without it the caller supplies the section.
+   */
+  heading?: string
+}) {
   const fLeague = franchise?.league ?? null
   const fTeam = franchise?.team ?? null
+  const pSlug = product?.slug ?? null
   const subject = useMemo<PaniniChecklistSubject>(
-    () => (fLeague && fTeam ? { kind: "franchise", league: fLeague, team: fTeam } : { kind: "player", slug: slug ?? "" }),
-    [fLeague, fTeam, slug],
+    () => (pSlug ? { kind: "product", slug: pSlug }
+      : fLeague && fTeam ? { kind: "franchise", league: fLeague, team: fTeam } : { kind: "player", slug: slug ?? "" }),
+    [pSlug, fLeague, fTeam, slug],
   )
-  const subjectKey = fLeague && fTeam ? `f:${fLeague}:${fTeam}` : `p:${slug ?? ""}`
+  const subjectKey = pSlug ? `r:${pSlug}` : fLeague && fTeam ? `f:${fLeague}:${fTeam}` : `p:${slug ?? ""}`
+  const unitMany = pSlug ? (product?.subjects?.trim() || "Players").toLowerCase() : "cards"
   const username = useSyncExternalStore(subscribeUsername, readSavedUsername, () => null)
   const [draft, setDraft] = useState("")
   const [inputError, setInputError] = useState<string | null>(null)
@@ -128,7 +146,7 @@ export default function PaniniPlayerChecklist({ slug, player, franchise }: { slu
 
   const muted = { color: "var(--rpc-text-muted)", fontFamily: "var(--font-mono)", fontSize: 12 } as const
 
-  return (
+  const body = (
     <div data-testid="panini-player-checklist">
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 10 }}>
         {username ? (
@@ -173,7 +191,7 @@ export default function PaniniPlayerChecklist({ slug, player, franchise }: { slu
         </div>
       ) : null}
 
-      {data ? <ChecklistHeader data={data} subjectName={player} /> : null}
+      {data ? <ChecklistHeader data={data} subjectName={player} productUnit={pSlug ? unitMany : null} /> : null}
 
       {data ? (
         <div style={{ display: "grid", gap: 8, marginTop: 10, gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))" }}>
@@ -195,10 +213,13 @@ export default function PaniniPlayerChecklist({ slug, player, franchise }: { slu
                 <div style={{ aspectRatio: "1 / 1", borderRadius: 6, overflow: "hidden", background: "var(--rpc-surface)" }}>
                   {c.thumbnail_url ? <MomentMedia thumbnailUrl={c.thumbnail_url} alt={`${c.player_name ?? player} — ${c.set_name ?? ""}`} size={140} rounded={6} /> : null}
                 </div>
-                {franchise && c.player_name ? <div style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.25 }}>{c.player_name}</div> : null}
-                <div style={{ fontSize: 12, fontWeight: franchise ? 400 : 600, lineHeight: 1.25 }}>{c.set_name ?? c.parallel ?? EM_DASH}</div>
+                {(franchise || pSlug) && c.player_name ? <div style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.25 }}>{c.player_name}</div> : null}
+                <div style={{ fontSize: 12, fontWeight: franchise || pSlug ? 400 : 600, lineHeight: 1.25 }}>{c.set_name ?? c.parallel ?? EM_DASH}</div>
                 <div style={{ ...muted, fontSize: 10, lineHeight: 1.3 }}>
-                  {[c.product_name, c.mint_cap != null ? `/${fmtCount(c.mint_cap)}` : null].filter(Boolean).join(" · ") || EM_DASH}
+                  {[
+                    pSlug ? (c.player_cards != null ? `${fmtCount(c.player_cards)} ${c.player_cards === 1 ? "card" : "cards"} here` : null) : c.product_name,
+                    c.mint_cap != null ? `/${fmtCount(c.mint_cap)}` : null,
+                  ].filter(Boolean).join(" · ") || EM_DASH}
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 4, marginTop: "auto", fontFamily: "var(--font-mono)", fontSize: 11 }}>
                   <span>{paniniCardPriceLabel(c)}</span>
@@ -215,23 +236,32 @@ export default function PaniniPlayerChecklist({ slug, player, franchise }: { slu
       ) : null}
       {data && !showAll && cards.length > PANINI_CHECKLIST_PAGE ? (
         <button type="button" className="rpc-btn-ghost" onClick={() => setShowAll(true)} style={{ marginTop: 10, fontSize: 12 }}>
-          Show all {fmtCount(cards.length)} cards
+          Show all {fmtCount(cards.length)} {unitMany}
         </button>
       ) : null}
       {data ? <div style={{ ...muted, fontSize: 11, marginTop: 10, lineHeight: 1.5 }}>{PANINI_FMV_SOURCE_NOTE}</div> : null}
     </div>
   )
+  if (!heading) return body
+  return (
+    <section data-jump-section={heading} className="rpc-card" style={{ padding: 18, marginTop: 14 }}>
+      <h2 style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16, letterSpacing: "0.10em", textTransform: "uppercase", color: "var(--rpc-text-primary)", margin: "0 0 12px" }}>{heading}</h2>
+      {body}
+    </section>
+  )
 }
 
-function ChecklistHeader({ data, subjectName }: { data: PaniniChecklistData; subjectName: string }) {
+/** `productUnit` (lower-case plural, e.g. "players") = a product checklist, where each row is one player. */
+function ChecklistHeader({ data, subjectName, productUnit = null }: { data: PaniniChecklistData; subjectName: string; productUnit?: string | null }) {
   const muted = { color: "var(--rpc-text-muted)", fontFamily: "var(--font-mono)", fontSize: 12 } as const
+  const unit = productUnit ?? "cards"
   const { headline, parts } = paniniCostSummary(data)
   const tracking = !!(data.username && data.username_seen)
 
   if (data.username && data.username_seen === false) {
     return (
       <div style={muted}>
-        {fmtCount(data.total)} cards. RPC hasn&apos;t seen a Panini card under <b>{data.username}</b> yet — check the spelling, or{" "}
+        {fmtCount(data.total)} {unit}. RPC hasn&apos;t seen a Panini card under <b>{data.username}</b> yet — check the spelling, or{" "}
         <Link href={`/panini-blockchain/collection?username=${encodeURIComponent(data.username)}`} rel="nofollow">open it in the Collection tab</Link>.
       </div>
     )
@@ -244,14 +274,20 @@ function ChecklistHeader({ data, subjectName }: { data: PaniniChecklistData; sub
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       <div style={{ fontFamily: "var(--font-display)", fontSize: 18, letterSpacing: 0.5 }}>
         {tracking
-          ? <>{fmtCount(data.owned)} of {fmtCount(data.total)} cards owned{pct != null ? ` · ${pct}%` : ""}</>
-          : <>{fmtCount(data.total)} cards</>}
+          ? <>{fmtCount(data.owned)} of {fmtCount(data.total)} {unit} owned{pct != null ? ` · ${pct}%` : ""}</>
+          : <>{fmtCount(data.total)} {unit}</>}
       </div>
       {complete ? (
-        <div style={muted}>Complete — {data.username} holds every {subjectName} card RPC knows of.</div>
+        <div style={muted}>
+          {productUnit
+            ? <>Complete — {data.username} holds a card of every one of the {unit} RPC knows of in {subjectName}.</>
+            : <>Complete — {data.username} holds every {subjectName} card RPC knows of.</>}
+        </div>
       ) : (
         <div style={muted}>
-          {tracking ? "Cost to complete" : "Cost of every card"}:{" "}
+          {productUnit
+            ? (tracking ? "Cheapest card of each one missing" : "Cheapest card of each")
+            : (tracking ? "Cost to complete" : "Cost of every card")}:{" "}
           <strong style={{ color: "var(--rpc-text-primary)" }}>{headline != null ? `≈ ${fmtUsd(headline)}` : EM_DASH}</strong>
           {parts.length ? <> ({parts.join("; ")})</> : null}
         </div>

@@ -21,6 +21,13 @@ import { fmtUsdCompact } from "@/lib/insights/market-cap-format"
 import { slugifyPlayerName } from "@/lib/entity-labels"
 import type { PaniniProductPack } from "@/lib/panini/edition-extras"
 import { paniniSportLabel } from "@/lib/panini/sport-label"
+import PaniniPlayerChecklist from "@/components/panini/PaniniPlayerChecklist"
+
+/** "Players" -> "player"; anything not a plain -s plural reads "player". */
+function singular(plural: string | null | undefined): string {
+  const s = (plural ?? "").trim().toLowerCase()
+  return /^[a-z]+s$/.test(s) && !s.endsWith("ss") ? s.slice(0, -1) : "player"
+}
 
 const cell: CSSProperties = { padding: "6px 8px", fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-secondary)", borderBottom: "1px solid var(--rpc-border-subtle, var(--rpc-border))" }
 const head: CSSProperties = { ...cell, fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--rpc-text-muted)" }
@@ -206,6 +213,15 @@ export default function PaniniProductBody({
           )}
         </Section>
       )}
+
+      {/* Product checklist (2026-12-06, Panini audit pass): "a card of every player in the product" by Panini
+          username — the Top Shot series checklist's job. Client-read; a product whose cards name no single player
+          answers 404 and the panel hides itself, a failed read says so. The panel draws its own card and shows 24 rows before "Show all". */}
+      <PaniniPlayerChecklist
+        player={p.name ?? "this product"}
+        product={{ slug: p.slug, subjects: property?.subjects ?? null }}
+        heading={`A Card of Every ${singular(property?.subjects)}`}
+      />
 
       <Section title="Top Sales · 90 Days">
         <div className="rpc-mono" style={sub}>The biggest sales on record in the last 90 days.</div>

@@ -137,6 +137,41 @@ describe("franchise checklist (hub Panini panel, pass 2)", () => {
   })
 })
 
+describe("product checklist (a card of every player, 2026-12-06)", () => {
+  it("reads the product route", () => {
+    expect(paniniChecklistUrl({ kind: "product", slug: "2026-prizm-wc" }, "ywrr")).toBe("/api/entity/panini-product-checklist?slug=2026-prizm-wc&username=ywrr")
+  })
+  it("counts PLAYERS, not cards, and prices the cheapest card of each one missing", async () => {
+    window.localStorage.setItem(PANINI_USERNAME_STORAGE_KEY, "ywrr")
+    const owned = { ...base.cards[0], external_id: "packcard-a", player_name: "Aaron Hickey", owned_count: 2, player_cards: 7 }
+    const missing = { ...base.cards[0], external_id: "packcard-b", player_name: "Abde Ezzalzouli", owned_count: 0, player_cards: 1, cost_usd: 4, cost_source: "ask" as const }
+    const f = stubFetch(200, { ...base, player: undefined, product: "2026 Prizm World Cup", product_slug: "2026-prizm-wc", username: "ywrr", source: "profile", username_seen: true, profile_read_at: "2026-12-05T13:31:11Z", total: 2, owned: 1, missing: 1, cost_at_ask_usd: 4, priced_at_ask: 1, cost_at_fmv_usd: 0, priced_at_fmv: 0, cost_ask_no_fmv_usd: 0, priced_ask_no_fmv: 0, unpriced: 0, cards: [owned, missing] })
+    const { container } = render(<PaniniPlayerChecklist player="2026 Prizm World Cup" product={{ slug: "2026-prizm-wc", subjects: "Players" }} heading="A Card of Every player" />)
+    await waitFor(() => expect(container.textContent).toContain("1 of 2 players owned"))
+    expect(String((f.mock.calls.at(-1) as unknown[] | undefined)?.[0])).toContain("/api/entity/panini-product-checklist?slug=2026-prizm-wc")
+    const text = container.textContent ?? ""
+    expect(text).toContain("Cheapest card of each one missing")
+    expect(text).toContain("≈ $4.00")
+    expect(text).not.toContain("cards owned")
+    expect(text).not.toContain("Cost to complete")
+    expect(text).toContain("7 cards here")
+    expect(text).toContain("1 card here")
+    expect(container.querySelector("h2")?.textContent).toBe("A Card of Every player")
+  })
+  it("a product with no checklist (404) leaves no titled section behind", async () => {
+    stubFetch(404, { error: "unknown Panini product" })
+    const { container } = render(<PaniniPlayerChecklist player="X" product={{ slug: "x" }} heading="A Card of Every player" />)
+    await waitFor(() => expect(container.querySelector("h2")).toBeNull())
+    expect(container.textContent).toBe("")
+  })
+  it("a failed read keeps the heading and says it could not load — never a count", async () => {
+    stubFetch(500, { error: "boom" })
+    const { container } = render(<PaniniPlayerChecklist player="X" product={{ slug: "x" }} heading="A Card of Every player" />)
+    await waitFor(() => expect(container.textContent).toContain("couldn't load"))
+    expect(container.textContent).not.toMatch(/\d+ players/)
+  })
+})
+
 describe("wiring", () => {
   it("the franchise hub's Panini panel renders the franchise checklist", () => {
     const page = readFileSync(join(process.cwd(), "app/teams/[league]/[slug]/page.tsx"), "utf8")
@@ -144,6 +179,11 @@ describe("wiring", () => {
     const route = readFileSync(join(process.cwd(), "app/api/entity/panini-franchise-checklist/route.ts"), "utf8")
     expect(route).toContain('"get_panini_franchise_checklist"')
     expect(route).toContain("normalizePaniniUsername")
+    const body = readFileSync(join(process.cwd(), "components/entity/PaniniProductBody.tsx"), "utf8")
+    expect(body).toMatch(/<PaniniPlayerChecklist\s+player=\{p\.name \?\? "this product"\}\s+product=\{\{ slug: p\.slug, subjects: property\?\.subjects \?\? null \}\}/)
+    const psql = readFileSync(join(process.cwd(), "supabase/migrations/20261206210124_audit_20261206_panini_product_player_checklist.sql"), "utf8")
+    expect(psql).toMatch(/REVOKE ALL ON FUNCTION public\.get_panini_product_player_checklist\(text, text\) FROM PUBLIC, anon, authenticated/)
+    expect(psql).toContain("NOT LIKE '%|%'")
     const sql = readFileSync(join(process.cwd(), "supabase/migrations/20261124025412_audit_20261123_panini_franchise_checklist.sql"), "utf8")
     expect(sql).toMatch(/REVOKE ALL ON FUNCTION public\.get_panini_franchise_checklist\(text, text, text\) FROM PUBLIC, anon, authenticated/)
   })
