@@ -276,6 +276,14 @@ export async function POST(req: NextRequest) {
     }
     collId = collection_id.toLowerCase();
   }
+  // Disney Pinnacle (2026-12-06): a Pinnacle price is held to the pin's lowest live ask, so an ask can
+  // never sit N% below it and this alert would be saved and never fire. Refused with the alternative.
+  if (collId === PINNACLE_COLLECTION && alert_type === "discount_above") {
+    return NextResponse.json(
+      { error: "A Disney Pinnacle price follows the lowest live ask, so a percent-below-FMV alert can never fire. Set a \"lowest ask drops to / below\" alert at the price you want instead." },
+      { status: 400 },
+    );
+  }
 
   // Email channel needs a delivery target: an explicit address, else the
   // session email. The dispatcher also accepts a linked verified email channel.

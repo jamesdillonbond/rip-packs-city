@@ -330,6 +330,26 @@ describe("POST /api/alerts — channel / collection / email / error branches", (
     })
   }
 
+  // 2026-12-06: a Pinnacle price is held to the pin's lowest live ask, so "ask N% below FMV" can never
+  // become true there; the alert used to be saved and would never fire.
+  it("refuses a percent-below-FMV alert on Disney Pinnacle, says what to set instead, and writes nothing", async () => {
+    state.user = { id: "u1", email: "me@x.com" }
+    install({ fmv_alerts: { data: { id: "alx" }, error: null } })
+    const PINNACLE = "7dd9dd11-e8b6-45c4-ac99-71331f959714"
+    const res = await POST(bodyReq({ edition_key: "OEV1-WPGB-PIGL-S5", alert_type: "discount_above", threshold: 15, collection_id: PINNACLE }))
+    expect(res.status).toBe(400)
+    expect((await res.json()).error).toMatch(/lowest ask drops to/)
+    expect(state.writes["fmv_alerts"]?.length ?? 0).toBe(0)
+  })
+  it("NO-CHANGE CONTROL: a price alert on a pin, and a percent alert on Top Shot, are still saved", async () => {
+    state.user = { id: "u1", email: "me@x.com" }
+    install({ fmv_alerts: { data: { id: "alx" }, error: null } })
+    const a = await POST(bodyReq({ edition_key: "OEV1-WPGB-PIGL-S5", alert_type: "price_below", threshold: 150, collection_id: "7dd9dd11-e8b6-45c4-ac99-71331f959714" }))
+    expect(a.status).toBeLessThan(300)
+    const b = await POST(bodyReq({ edition_key: "9:9", alert_type: "discount_above", threshold: 15 }))
+    expect(b.status).toBeLessThan(300)
+  })
+
   it("uses an explicit valid notification_email over the session email", async () => {
     state.user = { id: "u1", email: "me@x.com" }
     install({ fmv_alerts: { data: { id: "al3" }, error: null } })

@@ -416,9 +416,11 @@ const PAGE_META_OVERRIDES: Record<string, PageMeta> = {
       'Value any Flow wallet\'s Disney Pinnacle pins: FMV per pin, #1 and perfect serial premiums, variant and franchise breakdown, and live marketplace asks.',
   },
   [`sniper:${PINNACLE_ID}`]: {
-    title: 'Sniper — {label} Pins Below FMV',
+    // 2026-12-06: was "Pins Below FMV". A Pinnacle price is held to the lowest live ask, so the board
+    // lists price drops: asks under the median of the pin's own recent sales (lib/sniper/pinnacle.ts).
+    title: 'Sniper — {label} Price Drops',
     description:
-      'Disney Pinnacle pins listed below FMV, from every live listing on the Disney Pinnacle marketplace: filter by character, franchise, studio, variant and chasers.',
+      'Disney Pinnacle pins listed below what they have recently sold for, from every live listing on the Disney Pinnacle marketplace: filter by character, franchise, studio, variant and chasers.',
   },
   [`packs:${PINNACLE_ID}`]: {
     title: 'Pack Analysis — {label} Pack EV',

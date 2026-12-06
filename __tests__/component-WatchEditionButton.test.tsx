@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { render, cleanup, fireEvent, waitFor } from "@testing-library/react"
-import WatchEditionButton from "@/components/alerts/WatchEditionButton"
+import WatchEditionButton, { alertTypeOptions } from "@/components/alerts/WatchEditionButton"
 
 let fetchMock: ReturnType<typeof vi.fn>
 
@@ -127,5 +127,23 @@ describe("WatchEditionButton", () => {
     open(container)
     fireEvent.click(getByText("telegram"))
     expect(container.textContent).toContain("Link Telegram")
+  })
+})
+
+// 2026-12-06: a Pinnacle price is held to the pin's lowest live ask, so "ask is N% below FMV" can never
+// become true there. An alert that cannot fire is not offered.
+describe("WatchEditionButton — Disney Pinnacle is not offered the percent-below-FMV alert", () => {
+  const PINNACLE = "7dd9dd11-e8b6-45c4-ac99-71331f959714"
+  it("the option is absent on a pin, and the other three remain", () => {
+    const { container } = render(<WatchEditionButton {...props} collectionId={PINNACLE} label="Watch this pin" />)
+    open(container)
+    const values = [...container.querySelectorAll("select[aria-label='Alert type'] option")].map((o) => (o as HTMLOptionElement).value)
+    expect(values).toEqual(["price_below", "fmv_below", "fmv_above"])
+  })
+  it("NO-CHANGE CONTROL: every other collection keeps all four", () => {
+    const { container } = render(<WatchEditionButton {...props} />)
+    open(container)
+    expect(container.querySelectorAll("select[aria-label='Alert type'] option").length).toBe(4)
+    expect(alertTypeOptions("95f28a17-224a-4025-96ad-adf8a4c63bfd").map((t) => t.value)).toContain("discount_above")
   })
 })

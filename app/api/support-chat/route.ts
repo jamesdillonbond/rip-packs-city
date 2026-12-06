@@ -593,7 +593,7 @@ const TOOLS: Anthropic.Tool[] = [
         alert_type: {
           type: "string",
           enum: ["price_below", "discount_above", "fmv_below", "fmv_above"],
-          description: "price_below = ask at or under threshold USD; discount_above = ask at least threshold % under FMV; fmv_below / fmv_above = FMV crosses threshold USD.",
+          description: "price_below = ask at or under threshold USD; discount_above = ask at least threshold % under FMV; fmv_below / fmv_above = FMV crosses threshold USD. On Disney Pinnacle never create discount_above: a Pinnacle price is held to the lowest live ask, so that alert cannot fire; offer price_below at the price the collector wants instead.",
         },
         threshold: { type: "number" },
         channel: { type: "string", enum: ["email", "telegram", "both"] },

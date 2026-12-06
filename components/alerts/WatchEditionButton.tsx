@@ -24,6 +24,17 @@ const TYPE_OPTIONS: { value: AlertType; label: string; unit: "$" | "%" }[] = [
   { value: "discount_above", label: "Ask is this % below FMV", unit: "%" },
 ];
 
+// Disney Pinnacle (2026-12-06): a Pinnacle price is held to the pin's lowest live ask (the 12-02 ask
+// cap), so "ask is N% below FMV" can never become true there. An alert that cannot fire is not offered;
+// "lowest ask drops to / below $X" is the one that does the same job.
+const PINNACLE_COLLECTION_UUID = "7dd9dd11-e8b6-45c4-ac99-71331f959714";
+export function alertTypeOptions(collectionId: string) {
+  const id = collectionId.toLowerCase();
+  return id === PINNACLE_COLLECTION_UUID || id === "disney-pinnacle" || id === "disney_pinnacle"
+    ? TYPE_OPTIONS.filter((t) => t.value !== "discount_above")
+    : TYPE_OPTIONS;
+}
+
 const RED = "var(--rpc-red)";
 // TEXT painted red uses the text-safe red (#FF4D40 dark / #B52A21 light); RED stays the fill.
 const RED_TEXT = "var(--rpc-red-text)";
@@ -155,7 +166,7 @@ export default function WatchEditionButton({
         className="rpc-mono"
         style={selectStyle}
       >
-        {TYPE_OPTIONS.map((t) => (
+        {alertTypeOptions(collectionId).map((t) => (
           <option key={t.value} value={t.value}>{t.label}</option>
         ))}
       </select>
