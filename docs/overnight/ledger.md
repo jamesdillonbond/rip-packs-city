@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 2:08 PM PT — 🛠️ shipped (code) — Panini profile walk records where its time goes (Cowork cloud, attended; Trevor: "Keep going")
+- **Why:** a capped collection took ~20 s on 10-03 and 36–46 s by 12-06; the walker's own log (in the laptop's home folder) is not readable from a cloud session, and no run record said whether the time is the page load or the wait for Panini's answer.
+- **What:** `scripts/panini-collector-walk.mjs` posts `extra.timing` on each walk's `pipeline_runs` row: `list_ms`, and for the first 12 collections `ms`, `goto_ms`, `first_answer_ms`, `loads`, `pages`, `read`, `count`. The receiver already passes `extra` through (pinned). No behaviour change.
+- **Also checked:** the 1:20 PM PT linked batch still ran the old walker; the laptop is at `be5d0ec` (~noon) and no launcher changed since, so the 2 PM runner's self-update should take this and the 1:29 PM change. Watch the 3:20 PM linked batch for "cap 4 -> N" walks and complete reads.
+- Revert: `git revert` this commit (message "records where its time goes").
+- Read: `select extra->'timing' from pipeline_runs where pipeline='panini-collector-walk' and extra ? 'timing' order by started_at desc limit 20`.
+
 ### 2026-12-06 · 2:05 PM PT — 🛠️ shipped (code) — BALLERZ EVM: an OpenSea offer accepted in wrapped FLOW is priced; MFL on EVM measured (Cowork cloud, attended; Trevor: "Keep going")
 
 - **What:** `wflowPaid` in `lib/flow-items/evm.ts`. A Seaport transaction with no FLOW sent is an accepted offer; its price is the wrapped FLOW that left one wallet, with exactly one NFT in the transaction. Anything else stays counted as `sale_no_flow_sent`. No Ballerz sale has this shape yet; the shape and the WFLOW contract were read from three real MFL Pack offers.
