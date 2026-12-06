@@ -38,7 +38,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Same probes, correct answers (no change needed):** Batman / NASCAR → both brand pages and two set pages, all four links 200; last Base pack sale → $31.62 on Oct 9; Batman: The Legacy Cowl #1 → FMV $14.44, cheapest ask $18.55 on OpenSea with the item link.
 - **Signed-in walk:** the Candy binder for a searched wallet reads "CARDS 707", header "Candy Digital · Sports & Entertainment", "This is my collection" and "+ Follow" present. Trevor's account has no saved Solana wallet, so the saved-wallet path was not exercised; nothing was saved or followed.
 - **Not built, scoped:** asks for the other pack products need a pack registry per collection (the census skips packs) and an owner check per ask; a pull value needs each product's contents, which RPC does not hold.
-- **Revert:** `git revert` the commit with subject "concierge: Candy's other sealed packs".
+- **Revert:** `git revert` the commit with subject "concierge: Candy other sealed packs".
 
 ### 2026-12-06 · 2:10 PM PT — 🗄️ DB + data + code — Panini product checklist counts players only; Rolling Stones pages say Subjects
 
@@ -138,7 +138,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Code:** both pack-sale writers (`candy-sales-indexer`, `candy-opensea-sales-indexer`) send `pack_collection` from the asset they already hold. `lib/candy/pack-sale-products.ts` attributes old rows: `candy-sales-indexer` asks the chain for up to 100 unattributed tokens a run in one `getMultipleAccounts` call (`fetchCoreAssetsById`), reported in `extra.pack_products`; a failed read stamps nothing. `/api/candy-pack-market` returns `other_products` (every product but the Base pack, newest sale first), `other_products_error` and `other_products_pending`; `/candy-mlb/packs` gains an "Other sealed Candy packs" table (pack, brand link, last sale, 30-day median, sales recorded) and no longer says the Base pack is the only sealed Candy pack RPC tracks.
 - **Why:** 488 recorded pack sales belong to other products (DC comic packs, 2026 All-Star Game packs, older MLB sets; 8 in the week to 12-06 while the Base pack had none since 10-09) and nothing published them.
 - **State at ship (read back):** 469 attributed, 488 pending; the table fills as the indexer runs (about five runs). Until then the section says how many sales are still being matched.
-- **Verify:** `candy-sales-indexer` rows with `extra.pack_products.attributed > 0`; pending count falling to 0; the table on `/candy-mlb/packs`.
+- **Verify:** `candy-sales-indexer` rows with `extra.pack_products.attributed > 0`; pending count falling to 0; the table on `/candy-mlb/packs`. ↳ **Read back 2:26 PM PT:** the 2:20 PM run asked 100 tokens, attributed 100, 0 unknown, 101 rows updated; pending 488 → 387; 0 attributed rows without a `candy_collections` name. The live route lists the products (2026 MLB All-Star Game ICONs: 25 sales, 3 in 30 days, median $32.17).
 - **Revert:** code — `git revert` the commit with subject "candy: pack sales carry their product; other sealed packs on the pack page". DB (after the code) — `DROP VIEW public.candy_pack_sales_by_product; ALTER TABLE public.candy_pack_sales DROP COLUMN pack_collection;`.
 
 ### 2026-12-06 · 1:17 PM PT — 🛠️ shipped (DB + code) — MFL: a wallet's squad rank on its binder; the concierge answers "who has the biggest MFL squad" (Cowork cloud, attended; Trevor: "Keep going")
