@@ -69,11 +69,15 @@ const TICKER_ITEMS: Record<string, string[]> = {
     // 2026-11-09: "every edition priced" and "FMV on every card" went false on 11-08, when every
     // legacy Candy collection was catalogued: 190 of ~22.8k Candy editions carry a price (a Candy
     // edition is priced once it has a sale). The lines now say what a price is built from.
-    "⚾ CANDY MLB ON SOLANA — prices come from each edition's own secondary sales or a confirmed ask",
+    // 2026-12-06: the section has been "Candy" since 11-26 (nine brands), but this ticker still said
+    // "CANDY MLB" and offered a "100-player checklist" on every DC, NASCAR and Getty page. The MLB-only
+    // tools now say which set they cover; the cheapest-ask line is new that day (OpenSea asks got a link).
+    "⚾ CANDY ON SOLANA — MLB, DC, NASCAR and six more brands; prices come from each edition's own secondary sales or a confirmed ask",
     "⚾ COLLECTION ANALYZER — paste a Solana wallet to see every card, with FMV where one exists",
-    "⚾ SET TRACKER — 100-player checklist + cost to finish from live asks",
-    "⚾ PACK MARKET — confirmed floor, recent pack sales and pull value",
-    "⚾ LIVE BOARD — floors, asks and 24h sales on the Candy MLB insights board",
+    "⚾ CHEAPEST ASK — edition pages link the lowest confirmed listing on Magic Eden or OpenSea",
+    "⚾ SET TRACKER — 2026 MLB Base Series: 100-player checklist + cost to finish from live asks",
+    "⚾ PACK MARKET — 2026 MLB Base Series packs: confirmed floor, recent pack sales and pull value",
+    "⚾ LIVE BOARD — floors, asks and 24h sales on the 2026 MLB Base Series insights board",
   ],
   // 2026-09-25 — rewritten at publish. The old four described the OpenSea
   // Ethereum bridge plane RPC holds zero rows from (a live "MARKET SNIPER —

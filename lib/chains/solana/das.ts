@@ -16,6 +16,7 @@
 // DAS path + HELIUS_PROXY_SECRET verified live end-to-end FROM VERCEL 2026-07-17
 // (getAsset/getAssetsByGroup returned 200 via helius-proxy after reconciling the
 // shared secret between Vercel + the worker; the 2026-07-16 check was worker-direct only).
+import { hydrateFromJsonUri } from "@/lib/chains/solana/hydrate"
 import { coreAssetToDas, fetchCoreAsset, fetchCoreAssets, indexAfterCursor, type CoreChainAsset, type CoreChainFilter } from "@/lib/chains/solana/core-chain"
 
 const HELIUS_PROXY_URL = process.env.HELIUS_PROXY_URL || ""
@@ -58,8 +59,8 @@ const DAS_FETCH_TIMEOUT_MS = 25_000
 // From 2026-12-04 11:57 AM PT the provider answered `HTTP 429: max usage reached` to every
 // call and three Candy lanes went dark for two days. A Metaplex Core asset is one account on
 // chain, readable with no key (lib/chains/solana/core-chain.ts), so when the provider REFUSES
-// (HTTP 429) three of the reads below answer from the chain instead:
-//   getAssetsByGroupCursor · getAssetsByOwner · getAsset   (page-mode getAssetsByGroup: see there)
+// (HTTP 429) the four card reads below answer from the chain instead:
+//   getAssetsByGroupCursor · getAssetsByGroup · getAssetsByOwner · getAsset
 // Same page boundaries and the same cursor as the provider (byte order of the asset id —
 // measured on three collections), so a walk may change source between pages. A chain asset
 // has no traits and no image (it is "unhydrated"); every caller already handles that.
@@ -70,7 +71,7 @@ const DAS_FETCH_TIMEOUT_MS = 25_000
 const REFUSAL_HOLD_MS = 10 * 60_000
 const CHAIN_MEMO_TTL_MS = 15 * 60_000
 let dasRefusedUntil = 0
-const sourceStats = { das_calls: 0, das_refusals: 0, chain_reads: 0, chain_pages: 0, chain_bytes: 0, chain_assets: 0 }
+const sourceStats = { das_calls: 0, das_refusals: 0, chain_reads: 0, chain_pages: 0, chain_bytes: 0, chain_assets: 0, chain_metadata_fetches: 0, chain_metadata_failed: 0 }
 
 /** What the DAS client did in this process: provider calls, refusals, and reads served from the chain. */
 export function dasSourceStats(): typeof sourceStats {
@@ -93,6 +94,7 @@ export function dasSourceStatsSince(before: ReturnType<typeof dasSourceStats>): 
 export function resetDasFallbackState(): void {
   dasRefusedUntil = 0
   chainMemo = null
+  chainHydratedMemo = null
   for (const k of Object.keys(sourceStats) as Array<keyof typeof sourceStats>) sourceStats[k] = 0
 }
 
@@ -111,6 +113,24 @@ async function chainList(filter: CoreChainFilter): Promise<CoreChainAsset[]> {
   sourceStats.chain_assets += read.assets.length
   chainMemo = { key, at: Date.now(), assets: read.assets }
   return read.assets
+}
+
+// A whole collection from the chain, each asset completed from its edition group's off-chain JSON (see
+// getAssetsByGroup). Kept apart from chainMemo: the cursor walk wants the bare list, this wants metadata.
+let chainHydratedMemo: { key: string; at: number; items: DasAsset[] } | null = null
+
+async function chainListHydrated(collection: string): Promise<DasAsset[]> {
+  if (chainHydratedMemo && chainHydratedMemo.key === collection && Date.now() - chainHydratedMemo.at < CHAIN_MEMO_TTL_MS) return chainHydratedMemo.items
+  chainHydratedMemo = null
+  const bare = (await chainList({ collection })).map(coreAssetToDas)
+  const h = await hydrateFromJsonUri(bare)
+  sourceStats.chain_metadata_fetches += h.fetches
+  sourceStats.chain_metadata_failed += h.failed.length
+  const byId = new Map(h.hydrated.map((a) => [a.id, a]))
+  // Order is the chain list's (byte order); a card whose JSON failed keeps its bare, unhydrated form.
+  const items = bare.map((a) => byId.get(a.id) ?? a)
+  chainHydratedMemo = { key: collection, at: Date.now(), items }
+  return items
 }
 
 /** Run a provider read; on a REFUSAL (or inside the hold after one) run the chain read instead. */
@@ -194,16 +214,30 @@ export function getAssetsByGroup(
   page = 1,
   limit = 1000
 ): Promise<DasPage> {
-  // NO chain fallback here, on purpose (2026-12-06). The one caller is candy-editions-ingest, which
-  // fetches the off-chain JSON of every unhydrated asset it is handed. The registry sets' on-chain
-  // names ("2026 MLB Base Series ICONs 2356") do not name the card, so a chain page would mean one
-  // metadata fetch per asset (~57,000 a run). That lane keeps failing honestly on a refusal.
-  return dasCall<DasPage>("getAssetsByGroup", {
-    groupKey: "collection",
-    groupValue: collection,
-    page,
-    limit,
-  })
+  // Chain fallback, PAGE mode (2026-12-06, second pass). The one caller is candy-editions-ingest (the five
+  // registry sets), which needs each asset WITH its traits. So here the whole collection is read from the
+  // chain once and completed from its off-chain JSON once — one fetch per edition GROUP, not per page — and
+  // the pages are cut from that. Measured from mainnet + the Arweave gateways that day: 2026 Base 27,876
+  // assets / 131 fetches / 6.5 s; All-Star Game 27,093 / 232 / 9.1 s; Gold 1,572 / 129 / 5.1 s; 0 failed;
+  // 42 of 42 sampled cards carried the edition key and serial production already stores, and every edition
+  // in these sets has ONE image (52,569 cards, 508 images). An asset whose JSON could not be fetched stays
+  // unhydrated in the page, and the caller's own handling applies to it.
+  // (A first note here said a chain page would cost "one metadata fetch per asset (~57,000 a run)". That was
+  // wrong: it read the name of the first asset in the list — a PACK, "2026 MLB Base Series ICONs 2356" — as
+  // every card's name. Cards are named "Player (n/size)".)
+  return withChainFallback(
+    () => dasCall<DasPage>("getAssetsByGroup", {
+      groupKey: "collection",
+      groupValue: collection,
+      page,
+      limit,
+    }),
+    async () => {
+      const all = await chainListHydrated(collection)
+      const items = all.slice((page - 1) * limit, page * limit)
+      return { total: items.length, limit, page, items }
+    },
+  )
 }
 
 /**

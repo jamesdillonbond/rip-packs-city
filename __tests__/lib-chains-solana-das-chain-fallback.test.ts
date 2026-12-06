@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import type { CoreChainAsset } from "@/lib/chains/solana/core-chain"
 
-// lib/chains/solana/das.ts — when the DAS provider REFUSES (HTTP 429) three card reads answer from
+// lib/chains/solana/das.ts — when the DAS provider REFUSES (HTTP 429) the four card reads answer from
 // the chain (2026-12-06). Three Candy lanes were dark for two days on `429: max usage reached`.
 
 const chain = { lists: 0, singles: 0, fail: null as string | null, assets: [] as CoreChainAsset[] }
@@ -22,6 +22,20 @@ vi.mock("@/lib/chains/solana/core-chain", async (orig) => {
     },
   }
 })
+
+const hyd = { calls: 0, sizes: [] as number[], failIds: new Set<string>() }
+vi.mock("@/lib/chains/solana/hydrate", () => ({
+  hydrateFromJsonUri: async (assets: Array<{ id: string; content?: { metadata?: Record<string, unknown> } }>) => {
+    hyd.calls++
+    hyd.sizes.push(assets.length)
+    const ok = assets.filter((a) => !hyd.failIds.has(a.id))
+    return {
+      hydrated: ok.map((a) => ({ ...a, content: { ...a.content, metadata: { ...a.content?.metadata, attributes: [{ trait_type: "Rarity", value: "Core" }] } } })),
+      failed: assets.filter((a) => hyd.failIds.has(a.id)).map((a) => ({ id: a.id, reason: "HTTP 429" })),
+      fetches: 7, groups: 7, unverified_groups: 0, rate_limit_retries: 0, min_concurrency: 48, max_gap_ms: 0,
+    }
+  },
+}))
 
 type Das = typeof import("@/lib/chains/solana/das")
 let das: Das
@@ -45,6 +59,9 @@ beforeEach(async () => {
   chain.lists = 0
   chain.singles = 0
   chain.fail = null
+  hyd.calls = 0
+  hyd.sizes = []
+  hyd.failIds = new Set()
   // 2,500 assets handed over UNSORTED, so a page boundary proves the byte sort.
   chain.assets = Array.from({ length: 2500 }, (_, i) => ({ id: idFor((i * 7919) % 2500, base58Encode), owner: "owner", collection: "coll", name: `card ${i}`, uri: "https://arweave.net/x" }))
 })
@@ -80,7 +97,7 @@ describe("DAS → chain fallback", () => {
     await das.getAssetsByGroupCursor("coll", null, 1000)
     const before = das.dasSourceStats()
     await das.getAssetsByOwner("owner", 1, 1000)
-    expect(das.dasSourceStatsSince(before)).toEqual({ das_calls: 0, das_refusals: 0, chain_reads: 1, chain_pages: 1, chain_bytes: 1234, chain_assets: 2500 })
+    expect(das.dasSourceStatsSince(before)).toEqual({ das_calls: 0, das_refusals: 0, chain_reads: 1, chain_pages: 1, chain_bytes: 1234, chain_assets: 2500, chain_metadata_fetches: 0, chain_metadata_failed: 0 })
   })
 
   it("a full last page hands back a cursor and the page after it is empty", async () => {
@@ -113,9 +130,36 @@ describe("DAS → chain fallback", () => {
     await expect(das.getAssetsByGroupCursor("coll", null, 1000)).rejects.toThrow(/HTTP 429.*chain fallback failed.*503/)
   })
 
-  it("page-mode group reads have NO fallback (one metadata fetch per registry-set asset otherwise)", async () => {
-    await expect(das.getAssetsByGroup("coll", 1, 1000)).rejects.toThrow(/HTTP 429/)
-    expect(chain.lists).toBe(0)
+  // Page mode feeds candy-editions-ingest (the five registry sets), which needs traits: the collection is
+  // read once and completed from its off-chain JSON once, and the pages are cut from that.
+  it("serves page-mode group reads from the chain, completed from metadata ONCE for the whole collection", async () => {
+    const p1 = await das.getAssetsByGroup("coll", 1, 1000)
+    const p3 = await das.getAssetsByGroup("coll", 3, 1000)
+    expect(p1.items.length).toBe(1000)
+    expect(p1.items[0].id).toBe(idFor(0, base58Encode))
+    expect(p3.items.length).toBe(500)
+    expect(p1.items.every((a) => (a.content?.metadata?.attributes ?? []).length > 0)).toBe(true)
+    expect(hyd.calls).toBe(1)
+    expect(hyd.sizes).toEqual([2500])
+    expect(chain.lists).toBe(1)
+    expect(das.dasSourceStats()).toMatchObject({ chain_metadata_fetches: 7, chain_metadata_failed: 0 })
+  })
+
+  it("a card whose metadata could not be fetched stays in its page, unhydrated — never dropped", async () => {
+    hyd.failIds = new Set([idFor(1, base58Encode)])
+    const p1 = await das.getAssetsByGroup("coll", 1, 1000)
+    expect(p1.items.length).toBe(1000)
+    expect(p1.items[1].id).toBe(idFor(1, base58Encode))
+    expect(p1.items[1].content?.metadata?.attributes).toBeUndefined()
+    expect(das.dasSourceStats().chain_metadata_failed).toBe(1)
+  })
+
+  it("paginateGroup walks every chain page of a collection", async () => {
+    let n = 0
+    const total = await das.paginateGroup("coll", (items) => { n += items.length })
+    expect(total).toBe(2500)
+    expect(n).toBe(2500)
+    expect(hyd.calls).toBe(1)
   })
 
   it("serves owner reads and single assets the same way", async () => {
