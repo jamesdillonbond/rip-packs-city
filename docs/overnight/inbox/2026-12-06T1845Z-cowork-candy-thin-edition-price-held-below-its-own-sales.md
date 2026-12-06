@@ -41,3 +41,11 @@ FROM j GROUP BY 1;
 
 - `get_candy_edition_top_owners` timed out once in 24 h (12-05 11:02 AM PT). Cold on an 11,544-card edition it reads 3,811 buffers in 1.05 s; the 8 s bound was an IO spell, not the function.
 - Candy market, 7 days to 10:40 AM PT: 457 sales / $4,765 (OpenSea 240, Magic Eden 217; MLB 345 / $3,362, DC 112 / $1,403); 0 unresolved sales parked; `mv_candy_floor_movers` 1,213 rows.
+
+## ↳ 12-06 ~12:05 PM PT — mechanism found, one rule changed (same session; Trevor: "do all you can, don't leave anything unresolved")
+
+- **Mechanism (not the "geometric mean" lead above — that was coincidence):** two rules in `lib/fmv-recalc-math.ts`. (1) The premium-low band is the bottom 10 % of the print run, so on Batman: The Legacy Cowl #1 (run 11,544) every sale of a serial ≤ 1,155 was left out of the base — including #589 at $15.02 and #506 at $9.12. (2) With one typical sale left in 30 days, `FMV_RECENT_MIN_N = 3` reaches back for two more, here September's $3.56 and $6.18; median $6.18.
+- **Shipped: Candy's band is serials 1..15 only** (`lowSerialThreshold(circ, absoluteBand)`; the 25 % cap for small runs still applies, so a run of ≤ 150 is unchanged). Simulated on Candy sales, each predicted from the edition's prior sales (serial > 25), 10 % band → abs-15: last 45 d, sales inside the band n 44 — MdAPE 57.4 % → 40.6 %, within ±25 % 11.4 % → 40.9 %; typical sales n 688 — 47.3 % → 46.3 %, 29.7 % → 30.5 %. 46–100 d back: typical n 5,646 — 45.0 % → 44.9 %; in-band n 177 — 47.5 % → 45.5 %. No cell worse. In-band sales 46–100 d back closed at 0.947 × the typical median: the band carries no premium on Candy.
+- **Measured, NOT shipped — a lower minimum (rule 2).** Min 1 when the newest sale is under 30 days old: typical sales last 45 d 29.7 % → 31.7 % within ±25 %, MdAPE 47.3 % → 46.4 %; 46–100 d back no change (45.0 % / 31.8 % both). A two-point gain on 688 sales does not pay for letting one print set a price.
+- **What no rule here fixes:** 484 of 732 scored sales had no sale in the prior 31 days; every variant scores them at ~57 % MdAPE / 25 % within ±25 %. That is the market, not a rule.
+- **Falsifier for the shipped change:** `fmv_sales_backtest('candy_mlb', 14)` on or after 12-13 should not read worse than 44.4 % MdAPE / 35.0 % within ±25 %.
