@@ -3,7 +3,7 @@
 // Presentational stats bar for the collection sniper page. Behavior-preserving
 // verbatim extraction — renders the deal/hot/badge/special/avg-discount summary
 // row. Pure display; all values are computed in the page and passed in.
-import { fmt } from "@/lib/sniper/helpers";
+import { fmt, timeAgo } from "@/lib/sniper/helpers";
 import { accentText } from "@/lib/accent-text";
 
 export default function SniperStatsBar(props: {
@@ -90,9 +90,17 @@ export default function SniperStatsBar(props: {
                 useWarmCache `data?.lastRefreshed`, null at SSR, and the span is
                 gated on it — nothing server-renders. Deliberately unpinned:
                 a refresh clock belongs in the VIEWER's timezone. */}
-            updated {new Date(lastRefreshed).toLocaleTimeString([], {
-              hour: "2-digit", minute: "2-digit", second: "2-digit",
-            })}
+            {/* An asks board (UFC Strike, 2026-12-06): its stamp is when the listings lane last RE-CHECKED the
+                book (about twice a day), not when this page loaded. A bare clock time ("updated 01:33:22 AM")
+                read as a moment ago at 10 AM; say how long ago instead. */}
+            {asksBoard ? (
+              <span>asks checked {timeAgo(lastRefreshed)}</span>
+            ) : (
+              // hydration-safe: same gate; a refresh clock belongs in the VIEWER's timezone.
+              <>updated {new Date(lastRefreshed).toLocaleTimeString([], {
+                hour: "2-digit", minute: "2-digit", second: "2-digit",
+              })}</>
+            )}
           </span>
         )}
       </div>

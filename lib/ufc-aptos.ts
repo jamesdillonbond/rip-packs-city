@@ -114,6 +114,8 @@ export interface UfcAptosHolding {
   circulation_count: number | null
   thumbnail_url: string | null
   fmv_usd: number | null
+  series?: number | null
+  low_ask_usd?: number | null
 }
 
 /**
@@ -143,6 +145,9 @@ export function aptosHoldingToRow(m: UfcAptosHolding): MomentRow {
     editionKey: m.edition_key ?? null,
     thumbnailUrl: m.thumbnail_url,
     fmv: m.fmv_usd,
+    // Same shape the Flow rows carry (lib/collection/server-moment.ts): the series number as a string.
+    series: m.series != null ? String(m.series) : undefined,
+    lowAsk: typeof m.low_ask_usd === "number" && m.low_ask_usd > 0 ? m.low_ask_usd : null,
     valuationScope: "Edition",
     raribleUrl: raribleAptosCollectionUrl(m.aptos_collection_id ?? null),
   }

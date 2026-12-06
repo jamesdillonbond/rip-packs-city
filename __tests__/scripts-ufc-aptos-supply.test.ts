@@ -1,0 +1,56 @@
+// __tests__/scripts-ufc-aptos-supply.test.ts
+//
+// scripts/ufc-aptos-supply.mjs (2026-12-06) — how much of each UFC Strike edition exists on Aptos and who holds
+// it. The lane writes numbers a public page renders ("On Aptos 190 · 87 holders"), so the row builder must turn an
+// untrustworthy indexer answer into NO row (the stored value and its age survive), never into a zero.
+
+import { describe, expect, it } from "vitest"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { holderRow, holderQuery } from "../scripts/ufc-aptos-supply.mjs"
+
+const read = (held: unknown, owners: unknown, issuer: unknown) => ({ h: { aggregate: { count: held, owners } }, s: { aggregate: { count: issuer } } })
+
+describe("holderRow", () => {
+  it("a consistent read → holders and issuer-held stock", () => {
+    expect(holderRow(read(3873, 1137, 417), 3873)).toEqual({ holders: 1137, issuer_held: 417 })
+  })
+  it("a failed request (null) or a missing aggregate is no row", () => {
+    expect(holderRow(null, 100)).toBeNull()
+    expect(holderRow({ h: { aggregate: { count: 10 } }, s: { aggregate: { count: 1 } } }, 10)).toBeNull()
+    expect(holderRow(read(10, 4, undefined), 10)).toBeNull()
+  })
+  it("'nobody holds any' for a collection with supply is not a reading — never written as 0 holders", () => {
+    expect(holderRow(read(0, 0, 0), 250)).toBeNull()
+  })
+  it("impossible shapes are refused: more owners than tokens, issuer stock above the held count", () => {
+    expect(holderRow(read(5, 6, 0), 5)).toBeNull()
+    expect(holderRow(read(5, 2, 9), 5)).toBeNull()
+  })
+  it("zero issuer stock is a real answer and is kept", () => {
+    expect(holderRow(read(40, 12, 0), 40)).toEqual({ holders: 12, issuer_held: 0 })
+  })
+})
+
+describe("the lane's contract, read from its source", () => {
+  const src = readFileSync(join(process.cwd(), "scripts/ufc-aptos-supply.mjs"), "utf8")
+  it("counts DISTINCT owners and only tokens actually held (amount > 0)", () => {
+    const q = holderQuery()
+    expect(q).toMatch(/count\(columns: owner_address, distinct: true\)/)
+    expect(q.match(/amount:\{_gt:"0"\}/g)?.length).toBe(2)
+  })
+  it("a collection the indexer did not return keeps its stored supply (counted, never zeroed)", () => {
+    expect(src).toMatch(/if \(!r\) \{ stats\.supply_missing\+\+; continue \}/)
+  })
+  it("a collection outside the crosswalk is reported, never written", () => {
+    expect(src).toMatch(/else stats\.unmapped_collections\.push/)
+    expect(src).not.toMatch(/\.insert\(|\.upsert\(/)
+  })
+  it("ok is derived from the supply listing reaching its end, not hardcoded", () => {
+    expect(src).toMatch(/p_ok: supplyComplete && stats\.supply_read > 0/)
+  })
+  it("runs as the last step of the UFC Aptos workflow", () => {
+    const wf = readFileSync(join(process.cwd(), ".github/workflows/ufc-aptos-sales-ingest.yml"), "utf8")
+    expect(wf.trimEnd().endsWith("node scripts/ufc-aptos-supply.mjs $flag --budget-sec 300")).toBe(true)
+  })
+})

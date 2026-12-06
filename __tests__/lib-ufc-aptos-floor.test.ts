@@ -11,7 +11,7 @@ import { join } from "node:path"
 
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
 
-import { fetchUfcAptosEditionFloor, raribleAptosCollectionUrl } from "@/lib/ufc-aptos-floor"
+import { fetchUfcAptosEditionFloor, raribleAptosCollectionUrl, ufcAptosPctListed } from "@/lib/ufc-aptos-floor"
 
 type Res = { data: unknown; error: unknown }
 function fakeDb(byTable: Record<string, Res>) {
@@ -38,23 +38,24 @@ describe("fetchUfcAptosEditionFloor — three states", () => {
     })
     expect(await fetchUfcAptosEditionFloor("ed-1", db)).toEqual({
       floor: { floorUsd: 4.57, floorApt: 9.98, singleListings: 3, checkedAt: "2026-11-25T20:00:00Z", raribleUrl: `https://rarible.com/collection/aptos/${COLL}/items` },
+      supply: null, // the collection row carried no supply: nothing is claimed about it
       ok: true,
     })
   })
 
   it("no listing row → ok with no floor (renders nothing, never 'none listed')", async () => {
     const db = fakeDb({ v_ufc_aptos_edition_floor: { data: [], error: null } })
-    expect(await fetchUfcAptosEditionFloor("ed-1", db)).toEqual({ floor: null, ok: true })
+    expect(await fetchUfcAptosEditionFloor("ed-1", db)).toEqual({ floor: null, supply: null, ok: true })
   })
 
   it("only bundled listings (floor_usd NULL) → no floor, never a $0 ask", async () => {
     const db = fakeDb({ v_ufc_aptos_edition_floor: { data: [{ floor_usd: null, floor_apt: null, single_listings: 0, checked_at: "2026-11-25T20:00:00Z" }], error: null } })
-    expect(await fetchUfcAptosEditionFloor("ed-1", db)).toEqual({ floor: null, ok: true })
+    expect(await fetchUfcAptosEditionFloor("ed-1", db)).toEqual({ floor: null, supply: null, ok: true })
   })
 
   it("a failed floor read is ok:false — never 'no ask'", async () => {
     const db = fakeDb({ v_ufc_aptos_edition_floor: { data: null, error: { message: "timeout" } } })
-    expect(await fetchUfcAptosEditionFloor("ed-1", db)).toEqual({ floor: null, ok: false })
+    expect(await fetchUfcAptosEditionFloor("ed-1", db)).toEqual({ floor: null, supply: null, ok: false })
   })
 
   it("a failed collection read drops only the link, not the ask", async () => {
@@ -66,6 +67,51 @@ describe("fetchUfcAptosEditionFloor — three states", () => {
     expect(r.ok).toBe(true)
     expect(r.floor?.floorUsd).toBe(3)
     expect(r.floor?.raribleUrl).toBeNull()
+  })
+})
+
+describe("Aptos supply (2026-12-06) — the tradable float, not the mint", () => {
+  const collRow = { aptos_collection_id: COLL, current_supply: 190, max_supply: 1309, holders: 87, issuer_held: 12, supply_read_at: "2026-12-06T19:00:00Z" }
+
+  it("supply + listings → float, holders, issuer stock and a listed count that includes bundled Moments", async () => {
+    const db = fakeDb({
+      v_ufc_aptos_edition_floor: { data: [{ floor_usd: 8.12, floor_apt: 25, single_listings: 6, bundled_tokens: 2, checked_at: null }], error: null },
+      ufc_aptos_collections: { data: [collRow], error: null },
+    })
+    const r = await fetchUfcAptosEditionFloor("ed-1", db)
+    expect(r.supply).toEqual({ onAptos: 190, minted: 1309, holders: 87, issuerHeld: 12, listed: 8, readAt: "2026-12-06T19:00:00Z" })
+    expect(ufcAptosPctListed(r.supply)).toBeCloseTo((8 / 190) * 100, 6)
+  })
+
+  it("no listing row → supply still shown, listed UNKNOWN (never 0), so no % Listed", async () => {
+    const db = fakeDb({ v_ufc_aptos_edition_floor: { data: [], error: null }, ufc_aptos_collections: { data: [collRow], error: null } })
+    const r = await fetchUfcAptosEditionFloor("ed-1", db)
+    expect(r.ok).toBe(true)
+    expect(r.supply?.onAptos).toBe(190)
+    expect(r.supply?.listed).toBeNull()
+    expect(ufcAptosPctListed(r.supply)).toBeNull()
+  })
+
+  it("a failed listings read keeps the supply and still reports ok:false", async () => {
+    const db = fakeDb({ v_ufc_aptos_edition_floor: { data: null, error: { message: "timeout" } }, ufc_aptos_collections: { data: [collRow], error: null } })
+    const r = await fetchUfcAptosEditionFloor("ed-1", db)
+    expect(r.ok).toBe(false)
+    expect(r.floor).toBeNull()
+    expect(r.supply?.listed).toBeNull()
+  })
+
+  it("holders not read yet are null, not 0; a zero or missing supply is no supply at all", async () => {
+    const unread = fakeDb({ v_ufc_aptos_edition_floor: { data: [], error: null }, ufc_aptos_collections: { data: [{ ...collRow, holders: null, issuer_held: null }], error: null } })
+    const r = await fetchUfcAptosEditionFloor("ed-1", unread)
+    expect(r.supply?.holders).toBeNull()
+    expect(r.supply?.issuerHeld).toBeNull()
+    const zero = fakeDb({ v_ufc_aptos_edition_floor: { data: [], error: null }, ufc_aptos_collections: { data: [{ ...collRow, current_supply: 0 }], error: null } })
+    expect((await fetchUfcAptosEditionFloor("ed-1", zero)).supply).toBeNull()
+  })
+
+  it("a listed count above the supply is two reads out of step — no percentage", () => {
+    expect(ufcAptosPctListed({ onAptos: 5, minted: 10, holders: null, issuerHeld: null, listed: 6, readAt: null })).toBeNull()
+    expect(ufcAptosPctListed(null)).toBeNull()
   })
 })
 
@@ -87,6 +133,10 @@ describe("edition page wiring", () => {
     expect(page).toMatch(/\{!isUfc && <StatCell\s+label=\{askLabel\}/)
   })
   it("defaults to a FAILED read on UFC, so a fan-out throw never reads as no ask", () => {
-    expect(page).toMatch(/let ufcFloorRes: \{ floor: UfcAptosFloor \| null; ok: boolean \} = \{ floor: null, ok: !isUfc \}/)
+    expect(page).toMatch(/let ufcFloorRes: \{ floor: UfcAptosFloor \| null; supply: UfcAptosSupply \| null; ok: boolean \} = \{ floor: null, supply: null, ok: !isUfc \}/)
+  })
+  it("UFC % Listed reads the Aptos book over the Aptos supply, and the On Aptos tile needs a supply", () => {
+    expect(page).toMatch(/const pctListed = isUfc\s+\? ufcAptosPctListed\(ufcSupply\)/)
+    expect(page).toMatch(/isUfc && ufcSupply && \(\s+<StatCell\s+label="On Aptos"/)
   })
 })

@@ -174,4 +174,15 @@ describe("SniperStatsBar", () => {
     expect(txt).toMatch(/10\s*deals/)
     expect(txt).not.toContain("tier-median")
   })
+
+  // 2026-12-06: an asks board's stamp is the listings lane's last re-check (about twice a day). As a bare
+  // clock time it read as "a moment ago"; it now states its age.
+  it("an asks board states how long ago its book was checked, not a bare clock time", () => {
+    const nineHoursAgo = new Date(Date.now() - 9 * 3600_000).toISOString()
+    const { container } = render(
+      <SniperStatsBar stats={{ total: 463, hot: 0, badge: 0, special: 0, avgDiscount: 0, asks: 463 }} isPinnacle={false} isAllDay={false} ownedCount={0} lastRefreshed={nineHoursAgo} feedState="ok" />
+    )
+    expect(container.textContent).toContain("asks checked 9h ago")
+    expect(container.textContent).not.toContain("updated")
+  })
 })

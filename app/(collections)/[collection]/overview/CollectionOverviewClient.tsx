@@ -184,7 +184,7 @@ const COLLECTION_ABOUT: Record<string, AboutBlock[]> = {
     },
     {
       title: "The Strike Ecosystem",
-      body: "UFC Strike's edition structure revolves around fighter- and fight-based scarcity, with Challenger and Contender tiers defining the hierarchy. RPC tracks every edition across every fighter so you can measure scarcity and price at the moment level, not just the fighter level.",
+      body: "UFC Strike's edition structure revolves around fighter- and fight-based scarcity, with seven on-chain tiers from Common and Fandom up through Rare, Epic, Champion and Ultimate. Only about a quarter of the supply has been migrated to Aptos, so RPC shows how many Moments of each edition exist there, the float that can actually trade, beside the original mint.",
     },
     {
       // 2026-11-26: was "A Closed Market, Kept on Record" (Flow closed 13 May 2026).

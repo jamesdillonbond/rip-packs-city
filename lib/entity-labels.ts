@@ -78,6 +78,11 @@ const PANINI_ENTERTAINMENT: EntityLabels = {
   units: "Cards",
 }
 
+// ── UFC Strike (2026-12-06) ──────────────────────────────────────────────────
+// A UFC Strike Moment shows a fighter, and UFC has no teams: "Player" on Conor McGregor's page (and "(Player)" in
+// its meta description) was the sports default leaking through. URLs keep /player/<slug>; only the words change.
+const UFC: EntityLabels = { ...SPORTS, player: "Fighter", players: "Fighters" }
+
 const PANINI_MUSIC: EntityLabels = {
   player: "Artist",
   players: "Artists",
@@ -104,6 +109,7 @@ export function getEntityLabels(collectionUrlSlug: string, labelSet?: PaniniLabe
   }
   // Candy MLB sells cards too (Trevor, 2026-11-25: "use "cards" for panini and candy").
   if (collectionUrlSlug === "candy-mlb") return PANINI_SPORTS
+  if (collectionUrlSlug === "ufc" || collectionUrlSlug === "ufc-strike") return UFC
   return SPORTS
 }
 

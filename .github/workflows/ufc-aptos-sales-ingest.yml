@@ -155,3 +155,18 @@ jobs:
           flag=""
           if [ "$APPLY" = "true" ]; then flag="--apply"; fi
           node scripts/ufc-aptos-listings.mjs $flag --budget-sec 300
+      # 2026-12-06: how much of each edition exists on Aptos (current_supply had been read once, on 11-15) plus
+      # holder counts, stalest first. Feeds the edition page's "On Aptos" tile and "% Listed". Last, so a slow
+      # indexer never delays the sales / listings lanes above.
+      - name: Aptos supply and holder counts per edition
+        if: ${{ !cancelled() }}
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          APTOS_API_KEY: ${{ secrets.APTOS_API_KEY }}
+          APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
+        run: |
+          set -euo pipefail
+          flag=""
+          if [ "$APPLY" = "true" ]; then flag="--apply"; fi
+          node scripts/ufc-aptos-supply.mjs $flag --budget-sec 300

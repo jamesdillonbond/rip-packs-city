@@ -47,6 +47,11 @@ export interface UfcAptosMoment {
   circulation_count: number | null
   thumbnail_url: string | null
   fmv_usd: number | null
+  // 2026-12-06: Aptos rows rendered "—" under SERIES and LOW ASK beside Flow rows that had both.
+  series: number | null
+  // Cheapest live single Rarible ask for the EDITION (v_ufc_aptos_edition_floor), null when none is listed or the
+  // floor read failed — an absent ask is never a $0 ask.
+  low_ask_usd: number | null
 }
 
 // ── Aptos account mode (2026-11-26, Trevor: "aggregate across the multiple chains/wallets") ──────────
@@ -145,16 +150,17 @@ export async function GET(req: NextRequest) {
 
     // 2. Edition facts + current FMV for the editions held.
     const editionIds = [...new Set(holdings.map((h) => h.edition_id).filter((x): x is string => !!x))]
-    const editions = new Map<string, { external_id: string | null; name: string | null; player_name: string | null; set_name: string | null; tier: string | null; circulation_count: number | null; thumbnail_url: string | null }>()
+    const editions = new Map<string, { external_id: string | null; name: string | null; player_name: string | null; set_name: string | null; tier: string | null; series: number | null; circulation_count: number | null; thumbnail_url: string | null }>()
     const fmv = new Map<string, number | null>()
     const aptosColl = new Map<string, string>()
+    const lowAsk = new Map<string, number>()
     for (let i = 0; i < editionIds.length; i += 200) {
       const slice = editionIds.slice(i, i + 200)
-      const [ed, fv, ac] = await Promise.all([
+      const [ed, fv, ac, fl] = await Promise.all([
         boundedRead(
           supabaseAdmin
             .from("editions")
-            .select("id, external_id, name, player_name, set_name, tier, circulation_count, thumbnail_url")
+            .select("id, external_id, name, player_name, set_name, tier, series, circulation_count, thumbnail_url")
             .in("id", slice),
           "api/ufc/aptos-holdings/editions",
         ),
@@ -171,7 +177,18 @@ export async function GET(req: NextRequest) {
             .order("aptos_collection_id", { ascending: true }),
           "api/ufc/aptos-holdings/ufc_aptos_collections",
         ),
+        boundedRead(
+          supabaseAdmin.from("v_ufc_aptos_edition_floor").select("edition_id, floor_usd").in("edition_id", slice).order("edition_id", { ascending: true }),
+          "api/ufc/aptos-holdings/v_ufc_aptos_edition_floor",
+        ),
       ])
+      // Best-effort, like the Rarible link: a failed floor read leaves LOW ASK blank on these rows, never $0.
+      if (!fl.error) {
+        for (const f of (fl.data ?? []) as Array<{ edition_id: string; floor_usd: number | string | null }>) {
+          const v = f.floor_usd == null ? null : Number(f.floor_usd)
+          if (v != null && Number.isFinite(v) && v > 0) lowAsk.set(f.edition_id, v)
+        }
+      }
       if (!ac.error) {
         for (const c of (ac.data ?? []) as Array<{ edition_id: string; aptos_collection_id: string | null }>) {
           if (c.aptos_collection_id && !aptosColl.has(c.edition_id)) aptosColl.set(c.edition_id, c.aptos_collection_id)
@@ -186,6 +203,7 @@ export async function GET(req: NextRequest) {
           player_name: (e.player_name as string) ?? null,
           set_name: (e.set_name as string) ?? null,
           tier: (e.tier as string) ?? null,
+          series: e.series == null || !Number.isFinite(Number(e.series)) ? null : Number(e.series),
           circulation_count: e.circulation_count == null ? null : Number(e.circulation_count),
           thumbnail_url: (e.thumbnail_url as string) ?? null,
         })
@@ -211,6 +229,8 @@ export async function GET(req: NextRequest) {
         circulation_count: e?.circulation_count ?? null,
         thumbnail_url: e?.thumbnail_url ?? null,
         fmv_usd: h.edition_id ? fmv.get(h.edition_id) ?? null : null,
+        series: e?.series ?? null,
+        low_ask_usd: h.edition_id ? lowAsk.get(h.edition_id) ?? null : null,
       }
     })
     moments.sort((a, b) => (b.fmv_usd ?? -1) - (a.fmv_usd ?? -1))

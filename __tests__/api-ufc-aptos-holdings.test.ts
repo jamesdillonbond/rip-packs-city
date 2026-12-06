@@ -16,6 +16,8 @@ const db = {
   fmvError: null as unknown,
   colls: [] as Array<{ edition_id: string; aptos_collection_id: string | null }>,
   collsError: null as unknown,
+  floors: [] as Array<{ edition_id: string; floor_usd: number | string | null }>,
+  floorError: null as unknown,
   rpcCalls: [] as Array<{ name: string; args: unknown; range?: [number, number] }>,
 }
 
@@ -48,6 +50,9 @@ vi.mock("@/lib/supabase", () => ({
       if (table === "ufc_aptos_collections") {
         return thenable(() => (db.collsError ? { data: null, error: db.collsError } : { data: db.colls, error: null }))
       }
+      if (table === "v_ufc_aptos_edition_floor") {
+        return thenable(() => (db.floorError ? { data: null, error: db.floorError } : { data: db.floors, error: null }))
+      }
       if (table !== "editions") throw new Error("unexpected table " + table)
       return thenable(() => ({ data: db.editions, error: null }))
     },
@@ -66,6 +71,8 @@ beforeEach(() => {
   db.fmvError = null
   db.colls = []
   db.collsError = null
+  db.floors = []
+  db.floorError = null
   db.rpcCalls = []
 })
 
@@ -203,5 +210,36 @@ describe("GET /api/ufc/aptos-holdings", () => {
     expect(body.count).toBe(1500)
     const pages = db.rpcCalls.filter((c) => c.name === "get_ufc_aptos_holdings_for_flow").map((c) => c.range)
     expect(pages).toEqual([[0, 999], [1000, 1999]])
+  })
+
+  describe("series + low ask on Aptos rows (2026-12-06)", () => {
+    const ED = "11111111-1111-4111-8111-111111111111"
+    const seed = () => {
+      db.holdings = [{ token_data_id: "0xaaa", edition_id: ED, serial_number: 7 }]
+      db.editions = [{ id: ED, external_id: "X-1", name: "n", player_name: "Fighter", set_name: "UFC 300", tier: "RARE", series: 2, circulation_count: 100, thumbnail_url: null }]
+      db.fmv = [{ edition_id: ED, fmv_usd: 3 }]
+    }
+    it("carries the edition's series and its cheapest live Aptos ask", async () => {
+      seed()
+      db.floors = [{ edition_id: ED, floor_usd: "1.30" }]
+      const body = await (await GET(req(`https://t/api/ufc/aptos-holdings?wallet=${WALLET}`))).json()
+      expect(body.moments[0].series).toBe(2)
+      expect(body.moments[0].low_ask_usd).toBe(1.3)
+    })
+    it("a failed floor read blanks the ask (null, never 0) and does not fail the holdings", async () => {
+      seed()
+      db.floorError = { message: "timeout" }
+      const res = await GET(req(`https://t/api/ufc/aptos-holdings?wallet=${WALLET}`))
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body.count).toBe(1)
+      expect(body.moments[0].low_ask_usd).toBeNull()
+    })
+    it("no listing for the edition, or a bundle-only row with a NULL floor, is no ask", async () => {
+      seed()
+      db.floors = [{ edition_id: ED, floor_usd: null }]
+      const body = await (await GET(req(`https://t/api/ufc/aptos-holdings?wallet=${WALLET}`))).json()
+      expect(body.moments[0].low_ask_usd).toBeNull()
+    })
   })
 })

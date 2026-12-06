@@ -508,6 +508,24 @@ const PAGE_META_OVERRIDES: Record<string, PageMeta> = {
     description:
       'Pin-level market intelligence for Disney Pinnacle: FMV, floor asks, 30-day sales, and liquidity and discount leaderboards.',
   },
+  // UFC Strike (2026-12-06): since the 11-26 reopen it spans Flow AND Aptos, but three tabs still fell through to
+  // the Flow templates ("Analyze any Flow blockchain wallet…", "Live deals below FMV across Top Shot, All Day…").
+  // Stated from what each UFC arm reads: the Aptos (Rarible) book, both chains' holdings, and FMV capped at the ask.
+  [`sniper:ufc`]: {
+    title: 'Sniper — Every {label} Ask on Aptos vs FMV',
+    description:
+      'Every UFC Strike Moment listed on Rarible (Aptos) beside RPC FMV: serial, tier, how long it has been listed and how the ask compares. Asks, not deals — this market clears about one sale a month.',
+  },
+  [`collection:ufc`]: {
+    title: 'Wallet Lookup — Value a {label} Collection on Flow + Aptos',
+    description:
+      'Look up a Flow or Aptos wallet holding UFC Strike: Moments on both chains in one table, each tagged Flow or Aptos, valued at FMV that never sits above the live Aptos ask.',
+  },
+  [`sets:ufc`]: {
+    title: 'Set Completion — Track Your {label} Sets on Flow + Aptos',
+    description:
+      'UFC Strike set completion counting Moments on both Flow and Aptos: which editions you hold, which you are missing, and the sets you have finished.',
+  },
 }
 
 // ── Closed-market tab copy ──────────────────────────────────────────────────
@@ -1246,7 +1264,9 @@ export function playerPageMetadata(
   const team = s(payload, "team")
   // A TEAM Moment row ("Detroit Lions" as the player) is a team: never "(Player)", and no "Team: <itself>." (2026-11-04).
   const teamSubject = isTeamSubject(collectionUrlSlug, { name, team, team_slug: s(payload, "team_slug"), player_slug: playerSlug })
-  const noun = isCharacter ? "Character" : teamSubject ? "Team" : "Player"
+  // UFC Strike Moments show fighters (2026-12-06; same nouns as lib/entity-labels.ts).
+  const isUfcFighterPage = collectionUrlSlug === "ufc" || collectionUrlSlug === "ufc-strike"
+  const noun = isCharacter ? "Character" : teamSubject ? "Team" : isUfcFighterPage ? "Fighter" : "Player"
   const editionCount = n(payload, "edition_count")
   const fmvTotal = n(payload, "fmv_total_usd")
   const headshot = s(payload, "headshot_url")

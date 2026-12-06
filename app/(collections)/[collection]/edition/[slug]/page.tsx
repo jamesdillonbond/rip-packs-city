@@ -85,7 +85,7 @@ import ParallelTierSwitcher from "@/components/entity/ParallelTierSwitcher"
 import { MarketplaceStatusBanner } from "@/components/marketplace-status"
 import { isMarketClosed } from "@/lib/market-closed"
 import { isUfcAptosBinder } from "@/lib/ufc-aptos"
-import { fetchUfcAptosEditionFloor, type UfcAptosFloor } from "@/lib/ufc-aptos-floor"
+import { fetchUfcAptosEditionFloor, ufcAptosPctListed, type UfcAptosFloor, type UfcAptosSupply } from "@/lib/ufc-aptos-floor"
 import { fmvBasis, isAskDerivedFmv } from "@/lib/fmv-basis"
 import { readCappedByExternalId } from "@/lib/fmv-capped"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
@@ -644,7 +644,7 @@ export default async function EditionPage(
   // UFC Strike (2026-11-25): the cheapest live Rarible ask on Aptos, UFC's only venue since the Flow
   // marketplace closed. Defaults to a FAILED read on UFC, so a throw below can never read as "no ask".
   const isUfc = isUfcAptosBinder(collection)
-  let ufcFloorRes: { floor: UfcAptosFloor | null; ok: boolean } = { floor: null, ok: !isUfc }
+  let ufcFloorRes: { floor: UfcAptosFloor | null; supply: UfcAptosSupply | null; ok: boolean } = { floor: null, supply: null, ok: !isUfc }
   // The slab's back (2026-11-26, the slab on every collection): the player's line from this
   // edition's game and that season, where a feed exists (lib/moment-detail/slab-stats-fetch gates
   // the collections). Defaults to a FAILED read, so a throw renders a back with no stats, never "0".
@@ -690,7 +690,7 @@ export default async function EditionPage(
       : Promise.resolve({ estimate: null, ok: true }),
     isUfc
       ? fetchUfcAptosEditionFloor(detail.id)
-      : Promise.resolve({ floor: null, ok: true }),
+      : Promise.resolve({ floor: null, supply: null, ok: true }),
     fetchSlabStats({ id: detail.id, collection_slug: coll.dbSlug, game_date: null, date_from_db: true }),
     fetchCardSlabStats({ id: detail.id, collection_slug: coll.dbSlug, set_name: detail.set_name, external_id: detail.external_id, player_names: [detail.player_page_name, detail.player_name] }),
     ])
@@ -763,8 +763,12 @@ export default async function EditionPage(
   // Panini: serials listed AND re-read in the last 7 days — a LOWER bound on what
   // is listed (a listing the walk has not re-read this week is not counted).
   const activeListings = isPanini ? (paniniAsk?.listedCount ?? null) : bundle.active_listings
-  const pctListed =
-    activeListings != null && listedSupply != null && listedSupply > 0
+  // UFC Strike (2026-12-06): the Flow book is closed, so the bundle's count is null and this tile read a
+  // permanent em-dash. UFC's book is Rarible on Aptos and its supply is what has MIGRATED there, not the mint.
+  const ufcSupply = isUfc ? ufcFloorRes.supply : null
+  const pctListed = isUfc
+    ? ufcAptosPctListed(ufcSupply)
+    : activeListings != null && listedSupply != null && listedSupply > 0
       ? (activeListings / listedSupply) * 100
       : null
 
@@ -1281,6 +1285,23 @@ export default async function EditionPage(
             }
           />
         )}
+        {/* UFC Strike (2026-12-06): how much of this edition exists on Aptos. Migration is opt-in, and most of the
+            mint never moved, so the tradable float is far below "Mint N". Rendered only once the supply is read. */}
+        {isUfc && ufcSupply && (
+          <StatCell
+            label="On Aptos"
+            value={fmtCount(ufcSupply.onAptos)}
+            sub={
+              <span title="Moments of this edition that have been migrated to Aptos, where UFC Strike trades. The rest are still on Flow, which has had no marketplace since May 2026.">
+                {ufcSupply.minted != null && ufcSupply.minted >= ufcSupply.onAptos
+                  ? <>of {fmtCount(ufcSupply.minted)} minted ({((ufcSupply.onAptos / ufcSupply.minted) * 100).toFixed(0)}%)</>
+                  : <>migrated from Flow</>}
+                {ufcSupply.holders != null ? <> · {fmtCount(ufcSupply.holders)} {ufcSupply.holders === 1 ? "holder" : "holders"}</> : null}
+                {ufcSupply.issuerHeld != null && ufcSupply.issuerHeld > 0 ? <> · {fmtCount(ufcSupply.issuerHeld)} held by UFC Strike</> : null}
+              </span>
+            }
+          />
+        )}
         <StatCell
           label="% Listed"
           // em-dash (not "0%") when the collection has no fresh listing source, or (Top Shot)
@@ -1290,6 +1311,8 @@ export default async function EditionPage(
           sub={
             pctListed == null
               ? undefined
+              : isUfc && ufcSupply
+                ? `${fmtCount(ufcSupply.listed)} of ${fmtCount(ufcSupply.onAptos)} on Aptos listed`
               : isPanini
                 ? `at least ${fmtCount(activeListings)} of ${fmtCount(listedSupply)} listed (seen in ${PANINI_ASK_CONFIRMED_DAYS} d)`
                 : `${fmtCount(bundle.active_listings)} of ${fmtCount(listedSupply)} listed`
