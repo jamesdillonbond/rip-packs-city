@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { apiErrorResponse } from "@/lib/api-error"
 import { normalizeFlowAddress } from "@/lib/address"
 import { readHoldings } from "@/lib/flow-items/holdings"
-import { clubValueFor, compValueForPlayer, positionGroup, readClubLadder, readFreshPlayers, readPlayerComps, type ClubValue, type CompValue } from "@/lib/flow-items/read"
+import { clubValueFor, compValueForPlayer, positionGroup, readBallerzFacets, readClubLadder, readFreshPlayers, readPlayerComps, type ClubValue, type CompValue } from "@/lib/flow-items/read"
 
 // GET /api/flow-items/holdings?collection=mfl|ballerz&wallet=0x…
 //
@@ -85,8 +85,16 @@ export async function GET(req: NextRequest) {
     )
   }
 
+  // BALLERZ (2026-12-06): how many Ballerz each team has, so the binder can show how close the wallet
+  // is to a full team. null = the read failed (the binder then shows no team progress, not "0 of 0").
+  let teamSizes: Record<string, number> | null = null
+  if (collection === "ballerz") {
+    const f = await readBallerzFacets()
+    if (f.ok) teamSizes = Object.fromEntries(f.value.teams.map((t) => [t.team, t.n]))
+  }
+
   return NextResponse.json(
-    { ...holdings, priced, ladder_error: ladderError, values, club_values: clubValues, club_ladder_error: clubLadderError },
+    { ...holdings, priced, ladder_error: ladderError, values, club_values: clubValues, club_ladder_error: clubLadderError, ...(collection === "ballerz" ? { team_sizes: teamSizes } : {}) },
     { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },
   )
 }

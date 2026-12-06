@@ -22,7 +22,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
 })
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
 
-import { BallerDetail, BallerzOverviewPanels } from "@/components/item-collection/BallerViews"
+import { BallerDetail, BallerzOverviewPanels, BallerzTeamHeader } from "@/components/item-collection/BallerViews"
 
 const baller = { template_id: 1741, set_id: 2, baller_number: 1769, title: "BALLER #1769", team: "Seattle Scream", role: "Player", body: "Human IV", hair: "Cheetah", jersey: "Home", accessories: "None", jersey_number: "26", shooting: 84, playmaking: 85, defense: 82, dunks: 88, overall: 84.8, image_url: "https://ipfs.filebase.io/ipfs/QmaUhmEgy5Znagz2ayY2uyn5Xdbsvzm8PkBM1GghtsXihv/1591.png" }
 const profile = {
@@ -140,5 +140,27 @@ describe("BallerzOverviewPanels", () => {
     const none = await html(<BallerzOverviewPanels facets={null} summary={{ ok: false, error: "x" }} board={{ ok: true, value: { ...board.value, located: 0, holders: 0, top: [] } }} />)
     expect(none).toContain("has not located any Ballerz")
     expect(none.match(/data-state="read-failed"/g)?.length).toBe(2)
+  })
+})
+
+describe("BallerzTeamHeader (2026-12-06)", () => {
+  const team = { team: "Portland Bats", ballerz: 222, avg_overall: 80.1, best_overall: 96.3, located: 140, holders: 88, top: [{ holder_address: "0xab08c6d1bd71756a", username: "windmill_jam19", ballerz: 6 }, { holder_address: "0xf9a553d3cf85a4f4", username: null, ballerz: 4 }] }
+
+  it("shows the team's size and ratings, found-of-total, and top holders by username", async () => {
+    const out = await html(<BallerzTeamHeader team={{ ok: true, value: team }} />)
+    expect(out).toContain("Portland Bats")
+    expect(out).toContain("140 of 222")
+    expect(out).toContain("among wallets RPC knows")
+    expect(out).toContain("@windmill_jam19")
+    expect(out).toContain("(6)")
+    expect(out).toContain("0xf9a5…a4f4")
+  })
+
+  it("three states: none located says so, a failed read says so, an unknown team renders nothing", async () => {
+    const none = await html(<BallerzTeamHeader team={{ ok: true, value: { ...team, located: 0, holders: 0, top: [] } }} />)
+    expect(none).toContain('data-state="none-located"')
+    expect(none).toContain("0 of 222")
+    expect(await html(<BallerzTeamHeader team={{ ok: false, error: "x" }} />)).toContain('data-state="read-failed"')
+    expect(await html(<BallerzTeamHeader team={{ ok: true, value: null }} />)).toBe("")
   })
 })

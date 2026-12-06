@@ -52,6 +52,22 @@ interface Answer {
   values: Record<string, CompValue | null>
   club_values?: Record<string, ClubValue | null>
   club_ladder_error?: string | null
+  /** BALLERZ: Ballerz per team; null when that read failed. */
+  team_sizes?: Record<string, number> | null
+}
+
+/**
+ * How close a wallet is to holding every Baller of a team: the teams it holds, most complete
+ * first (then most held). A team whose size is unknown is left out rather than shown "n of ?".
+ */
+export function teamProgress(teams: Array<string | null>, sizes: Record<string, number> | null | undefined): Array<{ team: string; held: number; size: number }> {
+  if (!sizes) return []
+  const held = new Map<string, number>()
+  for (const t of teams) if (t) held.set(t, (held.get(t) ?? 0) + 1)
+  return [...held.entries()]
+    .filter(([t]) => Number.isFinite(sizes[t]) && sizes[t] > 0)
+    .map(([team, n]) => ({ team, held: Math.min(n, sizes[team]), size: sizes[team] }))
+    .sort((a, b) => b.held / b.size - a.held / a.size || b.held - a.held || a.team.localeCompare(b.team))
 }
 
 /** A Club's value line: a failed ladder read is "unavailable", never "no comparable sales". */
@@ -145,6 +161,7 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
   const ballerz = collection === "ballerz" ? d.items.filter((i) => i.kind === "baller" && i.read).map((i) => ballerLine(i.traits)) : []
   const rated = ballerz.filter((x) => x.overall !== null) as Array<{ team: string | null; overall: number; ratings: string | null }>
   const ballerTeams = new Set(ballerz.map((x) => x.team).filter(Boolean)).size
+  const progress = collection === "ballerz" ? teamProgress(ballerz.map((x) => x.team), d.team_sizes) : []
   const kinds = (Object.keys(d.counts) as FlowItemKind[]).filter((k) => (d.counts[k] ?? 0) > 0)
   if (kinds.length === 0) {
     return (
@@ -183,6 +200,22 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
           {"Ballerz are not priced: there are too few recent sales to price one fairly."}
         </p>
       )}
+      {progress.length > 0 ? (
+        <details style={{ margin: "8px 0" }} data-ballerz-team-progress>
+          <summary style={{ ...muted, cursor: "pointer" }}>
+            {`Closest to a full team: ${progress[0].team}, ${formatCount(progress[0].held)} of ${formatCount(progress[0].size)}. Teams held: ${formatCount(progress.length)} of ${formatCount(Object.keys(d.team_sizes ?? {}).length)}.`}
+          </summary>
+          <ul style={{ ...muted, margin: "8px 0 0", paddingLeft: 18 }}>
+            {progress.slice(0, 12).map((t) => (
+              <li key={t.team}>
+                <Link href={`/ballerz/market?${new URLSearchParams({ team: t.team, sort: "overall" }).toString()}`} prefetch={false}>{t.team}</Link>
+                {` — ${formatCount(t.held)} of ${formatCount(t.size)}`}
+              </li>
+            ))}
+          </ul>
+          {d.unread > 0 || d.capped ? <p style={{ ...muted, fontSize: 12 }}>Counts cover only the Ballerz read this time.</p> : null}
+        </details>
+      ) : null}
       {d.capped ? <p style={muted}>{`Showing the newest ${formatCount(d.items.length)}; this wallet holds more.`}</p> : null}
       {d.unread > 0 ? <p style={muted}>{`${formatCount(d.unread)} items could not be read this time and show without details.`}</p> : null}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 12, marginTop: 12 }}>

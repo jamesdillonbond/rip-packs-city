@@ -91,6 +91,8 @@ beforeEach(() => {
     profile_bio: ok([{ username: "trevor", updated_at: null }]),
     pack_distributions: ok([{ id: "p1", collection_id: TS, updated_at: null, distribution_id: "d1" }]),
     pinnacle_catalog: ok([{ edition_key: "k1", collection_id: PIN, updated_at: null }]),
+    // 2026-12-06: segment 9, a Baller page by Gaia template (the URL form proxy.ts gated for 13 minutes that day).
+    ballerz_templates: ok([{ template_id: 1741 }]),
   }
 })
 

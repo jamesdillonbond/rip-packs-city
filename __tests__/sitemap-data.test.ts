@@ -107,8 +107,35 @@ beforeEach(() => {
 })
 
 describe("SITEMAP_SEGMENT_IDS", () => {
-  it("declares the 5 original children plus the four Panini edition shards (2026-10-14)", () => {
-    expect(SITEMAP_SEGMENT_IDS).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8])
+  it("declares the 5 original children, the four Panini edition shards (2026-10-14) and the BALLERZ segment (2026-12-06)", () => {
+    expect(SITEMAP_SEGMENT_IDS).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+  })
+})
+
+describe("BALLERZ Baller pages (segment 9) — one URL per minted template, 2026-12-06", () => {
+  it("lists every minted template by its template URL, paged past the 1,000-row clamp", async () => {
+    h.t.ballerz_templates = ok(Array.from({ length: 2500 }, (_, i) => ({ template_id: String(i + 1) })))
+    const s = await buildSitemapSegment(9)
+    expect(s).toHaveLength(2500)
+    expect(s[0].url).toBe(`${BASE}/ballerz/item/baller/t1`)
+    expect(s[2499].url).toBe(`${BASE}/ballerz/item/baller/t2500`)
+    // Only minted templates: the read asks for minted >= 1.
+    expect(h.filters).toContainEqual({ table: "ballerz_templates", op: "gte", col: "minted", val: 1 })
+    // A Baller never changes, so no lastModified is claimed.
+    expect(s.every((e) => e.lastModified === undefined)).toBe(true)
+  })
+
+  it("a failed read throws — never an empty or partial Baller list", async () => {
+    h.t.ballerz_templates = err("boom")
+    await expect(buildSitemapSegment(9)).rejects.toThrow(/ballerz_templates page 0 failed/)
+  })
+
+  it("no other segment lists a Baller page", async () => {
+    h.t.ballerz_templates = ok([{ template_id: 7 }])
+    for (const id of SITEMAP_SEGMENT_IDS.filter((x) => x !== 9)) {
+      const s = await buildSitemapSegment(id)
+      expect(s.some((e) => e.url.includes("/ballerz/item/"))).toBe(false)
+    }
   })
 })
 

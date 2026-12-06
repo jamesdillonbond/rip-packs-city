@@ -19,6 +19,7 @@ import {
   type BallerRow,
   type BallerzFacets,
   type BallerzSummary,
+  type BallerzTeam,
   type HolderBoard,
   type Read,
 } from "@/lib/flow-items/read"
@@ -210,6 +211,38 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
           )}
         </section>
       ) : null}
+    </div>
+  )
+}
+
+/** A team's header above its catalog page: size, ratings, and who holds the most of it among located Ballerz. */
+export function BallerzTeamHeader({ team }: { team: Read<BallerzTeam | null> }) {
+  if (!team.ok) return <p style={{ ...muted, marginBottom: 12 }} data-state="read-failed">{"Couldn't load this team's summary right now; its Ballerz are listed below."}</p>
+  if (team.value === null) return null
+  const t = team.value
+  return (
+    <div style={{ marginBottom: 16 }} data-ballerz-team={t.team}>
+      <h3 style={{ ...h2, fontSize: 16, margin: "0 0 8px" }}>{t.team}</h3>
+      <div style={grid(150)}>
+        <Stat label="Ballerz" value={formatCount(t.ballerz)} />
+        <Stat label="Average overall" value={fmtOverall(t.avg_overall)} caption={`Best ${fmtOverall(t.best_overall)}`} />
+        <Stat label="Found in wallets" value={`${formatCount(t.located)} of ${formatCount(t.ballerz)}`} caption={`${formatCount(t.holders)} ${t.holders === 1 ? "wallet" : "wallets"} RPC knows`} />
+      </div>
+      {t.top.length > 0 ? (
+        <p style={{ ...muted, marginTop: 8 }}>
+          {"Holding the most, among wallets RPC knows: "}
+          {t.top.map((h, i) => (
+            <span key={h.holder_address}>
+              {i > 0 ? ", " : ""}
+              <Link href={binderHref(h.holder_address)} prefetch={false}>{h.username ? `@${h.username}` : shortAddress(h.holder_address)}</Link>
+              {` (${formatCount(h.ballerz)})`}
+            </span>
+          ))}
+          {"."}
+        </p>
+      ) : (
+        <p style={{ ...muted, marginTop: 8 }} data-state="none-located">RPC has not found any of this team&apos;s Ballerz in a wallet it knows.</p>
+      )}
     </div>
   )
 }

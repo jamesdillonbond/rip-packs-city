@@ -722,6 +722,40 @@ export async function readBallerzHolderBoard(limit = 25): Promise<Read<HolderBoa
   }
 }
 
+export interface BallerzTeam {
+  team: string
+  ballerz: number
+  avg_overall: number | null
+  best_overall: number | null
+  /** Of this team's Ballerz, how many the holder census has found in a wallet RPC knows. */
+  located: number
+  holders: number
+  top: Array<{ holder_address: string; username: string | null; ballerz: number }>
+}
+
+/** One team's header, or { ok: true, value: null } when no minted Baller is on a team of that name. */
+export async function readBallerzTeam(team: string): Promise<Read<BallerzTeam | null>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_ballerz_team_summary", { p_team: team }), "flow-items/ballerz-team")
+    if (error) return { ok: false, error: String(error.message ?? error) }
+    if (data === null || data === undefined) return { ok: true, value: null }
+    const d = data as Record<string, unknown>
+    const n = num(d.ballerz)
+    const located = num(d.located)
+    const holders = num(d.holders)
+    if (n === null || located === null || holders === null || !Array.isArray(d.top)) return { ok: false, error: "team summary: unexpected shape" }
+    return {
+      ok: true,
+      value: {
+        team: String(d.team), ballerz: n, avg_overall: num(d.avg_overall), best_overall: num(d.best_overall), located, holders,
+        top: (d.top as Array<Record<string, unknown>>).map((t) => ({ holder_address: String(t.holder_address), username: (t.username as string | null) ?? null, ballerz: Number(t.ballerz) })),
+      },
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
 export interface BallerzSummary {
   /** Recorded sales, one-cent wallet-to-wallet transfers left out (counted in `transfers`). */
   sales: { n: number; transfers: number; first_at: string | null; last_at: string | null; median_usd: number | null; max_usd: number | null; volume_usd: number | null }

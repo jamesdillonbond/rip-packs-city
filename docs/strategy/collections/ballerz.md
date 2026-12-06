@@ -34,6 +34,8 @@ The 11-28 plan waited on Dune for a Gaia Deposit history to learn (a) who holds 
 - Writes `flow_items` (kind `baller`: NFT id, template, traits, holder). A holder is retired (`holder_address` NULL) only when THIS run read that wallet and it no longer lists the Baller; a batch that failed to scan retires nothing and fails the run.
 - ⚠ **It is a census of the wallets RPC knows, not of the chain.** A Baller in a wallet RPC has never seen stays unlocated. Every reader says "found", never "all holders". Coverage = `get_ballerz_holder_board()` → `located` of `total`.
 - **First run, 12-06 10:51 AM PT (workflow `task=census`, 88 s, ok):** 73,959 wallets scanned, 0 batches failed; 2,019 hold Gaia NFTs (19,866 NFTs, 14,018 of them other Gaia sets); **5,848 of 9,902 Ballerz located (59 %) in 1,434 wallets**, 5,848 written, 0 unread. Read back: 5,848 distinct templates, every one a minted template of the matching set, no row without a holder, all 49 sale NFTs present. The largest holder found is `0x85ba66d7c1735c27` (281 Ballerz, 818 Gaia NFTs, no RPC username) — not confirmed as a person or a custody account; add it to `flowty_excluded_addresses` if it turns out to be one.
+- **Wider list, 12-06 11:01 AM PT:** the wallet list grew to 296,591 (pack openers, Atlas market parties, recovered sale counterparties, Pinnacle and MFL wallets, Flowty loan parties; `source = 'widen_20261206'`). Second run: ok, 160 s, **7,591 of 9,902 located (77 %) in 2,165 wallets**. By set: main set 7,591 of 9,777; Gaia sets 1 and 3: 0 of 125 — none of those is in any wallet RPC knows. ⚠ 160 s of the route's 300 s budget: near ~500k wallets, raise `maxDuration` or the scan concurrency.
+- `0x85ba66d7c1735c27` read on chain 12-06: no contracts, 31 public collections (Doodles, Flunks, Top Shot, All Day…) — a collector, kept on the board.
 - Probe before the lane existed: 2,000 known wallets → 56 holding 494 Gaia NFTs; the 10 wallets from recorded sales hold 2,123.
 - System accounts are kept off the holder board through `flowty_excluded_addresses`.
 
@@ -43,9 +45,10 @@ The 11-28 plan waited on Dune for a Gaia Deposit history to learn (a) who holds 
 
 ## Next
 
-1. ~~Holder census from a Gaia Deposit history once Dune is back.~~ Done 12-06 without Dune (above). Read coverage after the first few daily runs; if a large share stays unlocated, widen the wallet list (Flowty-era storefront wallets in `docs/research/flowty-storefront-purchased-listings-2023-snapshots.csv`; a Dune Deposit history for the rest, credits renew 12-14).
+1. ~~Holder census.~~ Done 12-06 without Dune. 2,311 Ballerz are still unlocated (incl. all 125 of sets 1 and 3); a Dune Gaia Deposit history (credits renew 12-14) is the remaining route — the 12-16 scheduled task was narrowed to them.
 2. ~~A Baller page keyed by (set, template).~~ Done 12-06.
-3. Baller pages in the sitemap (9,902 URLs; they are linked from the catalog today, not listed). Needs its own segment and the sitemap guards.
-4. Team pages with a roster and the collectors who hold the most of a team; "complete a team" checklist in the binder (Top Shot-style series checklists).
-5. Concierge: answer "tell me about Baller #N" and "who holds the most Ballerz" from the same readers.
+3. ~~Baller pages in the sitemap.~~ Done 12-06 (segment 9). Read Search Console for them in ~2 weeks.
+4. ~~Team header and "closest to a full team".~~ Done 12-06 (catalog `?team=`, binder). Still open: marking which of a team's Ballerz a wallet holds on the team's catalog page.
+5. ~~Concierge: Baller by number, holders.~~ Done 12-06; not yet tried in the live chat.
 6. If sales resume: price by trait comparables (team rarity, ratings) the way MFL Players are priced by rating. Watch non-Dapper venues first — a Gaia Withdraw count settles "dead market vs blind venue" (see the 11-28 scan).
+7. Holder moves between daily runs are invisible; if activity returns, read Gaia Deposit events in the 10-minute lane.

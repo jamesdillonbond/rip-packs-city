@@ -14,6 +14,7 @@ import {
   readBallerzFacets,
   readBallerzHolderBoard,
   readBallerzSummary,
+  readBallerzTeam,
   readCompLadder,
   readClubLadder,
   clubValueFor,
@@ -55,7 +56,7 @@ import {
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
 import { itemHref, itemSubtitle, shortDatePt, timeAgo } from "@/lib/flow-items/format"
 import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
-import { BallerCard, BallerzOverviewPanels } from "@/components/item-collection/BallerViews"
+import { BallerCard, BallerzOverviewPanels, BallerzTeamHeader } from "@/components/item-collection/BallerViews"
 
 /** Median sale by rating × position group — the comparable-sales ladder Players are priced from. */
 function CompLadder({ rows }: { rows: CompRow[] }) {
@@ -453,9 +454,10 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
     const sortRaw = one(searchParams.sort)
     const sort = BALLERZ_SORTS.find((s) => s === sortRaw) ?? "number"
     const per = 48
-    const [list, facets] = await Promise.all([
+    const [list, facets, teamHead] = await Promise.all([
       readBallerz({ team, body, role, number, sort, limit: per, offset: (page - 1) * per }),
       readBallerzFacets(),
+      team ? readBallerzTeam(team) : Promise.resolve(null),
     ])
     const q = (p: Record<string, string | number | null>) => {
       const u = new URLSearchParams()
@@ -509,6 +511,7 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
           {filtered ? <Link href="/ballerz/market" style={muted}>Clear</Link> : null}
         </form>
         {!facets.ok ? <p style={{ ...muted, marginBottom: 8 }} data-state="read-failed">{"Team, body and role filters couldn't load right now; the catalog below is complete."}</p> : null}
+        {teamHead ? <BallerzTeamHeader team={teamHead} /> : null}
         {!list.ok ? <Unavailable what="the catalog" /> : list.value.rows.length === 0 ? (
           <p style={muted} data-state="empty">{number !== null && !team && !body && !role ? `No minted Baller has the number ${number}.` : "No Ballerz match these filters."}</p>
         ) : (

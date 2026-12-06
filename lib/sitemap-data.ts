@@ -58,7 +58,8 @@
 // working. Segments: 0 static+insights+overviews+series+profiles,
 // 1 Top Shot editions, 2 AllDay/Golazos/UFC/Candy editions,
 // 3 set/player/team entities + top moments, 4 packs + Pinnacle pins,
-// 5-8 Panini editions in four id-range shards (2026-10-14, see PANINI_SHARDS).
+// 5-8 Panini editions in four id-range shards (2026-10-14, see PANINI_SHARDS),
+// 9 BALLERZ Baller pages, one per minted Gaia template (2026-12-06).
 // Google rejects a WHOLE child over 50,000 URLs or 50MB, so
 // buildSitemapSegment refuses to emit one (MAX_URLS_PER_SITEMAP).
 // Served by app/sitemap/[id]/route.ts (children) + app/sitemap.xml/route.ts
@@ -1075,7 +1076,47 @@ export const INSIGHT_ROUTES: readonly string[] = [
   ...(PANINI_PUBLIC ? ['panini-squeeze', 'panini-premiums'] : []),
 ]
 
-export const SITEMAP_SEGMENT_IDS = [0, 1, 2, 3, 4, ...PANINI_SHARDS.map((s) => s.segment)]
+/** Segment 9: every minted Baller's page (/ballerz/item/baller/t<template>), ~9,902 URLs (2026-12-06). */
+export const BALLERZ_SEGMENT = 9
+
+export const SITEMAP_SEGMENT_IDS = [0, 1, 2, 3, 4, ...PANINI_SHARDS.map((s) => s.segment), BALLERZ_SEGMENT]
+
+/**
+ * Minted BALLERZ templates. A Baller's page is keyed by its Gaia template, and a template that was
+ * never minted (122 of set 2) has no page — it renders noindex — so only `minted >= 1` is listed.
+ * Paged past the 1,000-row clamp on the unique key; a failed page throws (R47: never a partial set).
+ */
+async function getBallerTemplateIds(): Promise<number[]> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) throw new SitemapReadIncomplete('ballerz templates: supabase env missing, so nothing could be read')
+  try {
+    const sb = createClient(url, key)
+    const PAGE = 1000
+    const out: number[] = []
+    for (let from = 0; from < 50000; from += PAGE) {
+      const { data, error } = await sb
+        .from('ballerz_templates')
+        .select('template_id')
+        .gte('minted', 1)
+        .order('template_id', { ascending: true })
+        .range(from, from + PAGE - 1)
+      if (error) {
+        throw new SitemapReadIncomplete('ballerz_templates page ' + from + ' failed, so the set is partial: ' + error.message)
+      }
+      const rows = (data ?? []) as Array<{ template_id: number | string }>
+      for (const r of rows) {
+        const n = Number(r.template_id)
+        if (Number.isInteger(n) && n > 0) out.push(n)
+      }
+      if (rows.length < PAGE) return out
+    }
+    throw new SitemapReadIncomplete('ballerz_templates filled every page up to 50000, so there are probably more')
+  } catch (err) {
+    if (err instanceof SitemapReadIncomplete) throw err
+    throw new SitemapReadIncomplete('ballerz_templates query threw: ' + (err instanceof Error ? err.message : String(err)))
+  }
+}
 
 export async function buildSitemapSegment(id: number): Promise<MetadataRoute.Sitemap> {
   const entries = await buildSitemapSegmentUncapped(id)
@@ -1100,6 +1141,15 @@ async function buildSitemapSegmentUncapped(id: number): Promise<MetadataRoute.Si
   if (id === 2) {
     const rows = await getEditionRows(EDITION_COLLECTION_IDS.filter((c) => c !== TS_ID && c !== PANINI_ID))
     return buildEditionPages(rows)
+  }
+
+  // ── Segment 9: BALLERZ Baller pages ───────────────────────────────────────
+  // No lastModified: a Baller's ratings and traits never change, and the catalog's read_at is
+  // when RPC read it, not when the page changed. Listed only while BALLERZ is a listed collection.
+  if (id === BALLERZ_SEGMENT) {
+    if (!listedCollections().some((c) => c.id === 'ballerz')) return []
+    const ids = await getBallerTemplateIds()
+    return ids.map((t) => ({ url: `${BASE_URL}/ballerz/item/baller/t${t}`, changeFrequency: 'monthly' as const, priority: 0.4 }))
   }
 
   // ── Segments 5-8: Panini edition pages, one uuid-range quarter each ───────

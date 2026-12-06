@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({
   useParams: () => ({}),
 }))
 
-import ItemBinder from "@/components/item-collection/ItemBinder"
+import ItemBinder, { teamProgress } from "@/components/item-collection/ItemBinder"
 
 const W = "0x016d63f926372090"
 const answer = (over: Record<string, unknown> = {}) => ({
@@ -165,5 +165,34 @@ describe("ItemBinder", () => {
     // The unread one keeps its NFT-id link (its template is not known) and says so.
     expect(hrefs).toContain("/ballerz/item/baller/5403")
     expect(screen.getByText("Details not read")).toBeTruthy()
+  })
+
+  // 2026-12-06: "complete a team" — how close the wallet is to every Baller of a team.
+  it("BALLERZ: shows the closest team, and no team progress at all when team sizes could not be read", async () => {
+    SEARCH = new URLSearchParams({ wallet: "0xf9a553d3cf85a4f4" })
+    const b = (id: string, team: string) => ({ kind: "baller", nft_id: id, read: true, name: `Baller #${id}`, image_url: null, overall: null, positions: null, division: null, template_id: Number(id), traits: { team, shooting: "90", playmaking: "80", defense: "70", dunks: "60" } })
+    const holdings = { counts: { baller: 3 }, capped: false, unread: 0, priced: null, ladder_error: null, values: {}, items: [b("1", "Oregon Wagons"), b("2", "Oregon Wagons"), b("3", "Portland Bats")] }
+    routed({ me: { user: null }, holdings: { ...holdings, team_sizes: { "Oregon Wagons": 9, "Portland Bats": 222, "Seattle Scream": 242 } } })
+    render(<ItemBinder collection="ballerz" label="Ballerz" />)
+    await waitFor(() => expect(screen.getByText(/Closest to a full team: Oregon Wagons, 2 of 9\. Teams held: 2 of 3\./)).toBeTruthy())
+    cleanup()
+    routed({ me: { user: null }, holdings: { ...holdings, team_sizes: null } })
+    render(<ItemBinder collection="ballerz" label="Ballerz" />)
+    await waitFor(() => expect(screen.getAllByText("Oregon Wagons").length).toBeGreaterThan(0))
+    expect(screen.queryByText(/Closest to a full team/)).toBeNull()
+    expect(document.querySelector("[data-ballerz-team-progress]")).toBeNull()
+  })
+})
+
+describe("teamProgress", () => {
+  it("orders by share held, then count; skips a team of unknown size; never exceeds the team size", () => {
+    expect(teamProgress(["A", "A", "B", "B", "B", "C", null, "Z"], { A: 4, B: 100, C: 1 })).toEqual([
+      { team: "C", held: 1, size: 1 },
+      { team: "A", held: 2, size: 4 },
+      { team: "B", held: 3, size: 100 },
+    ])
+    expect(teamProgress(["A", "A", "A"], { A: 2 })).toEqual([{ team: "A", held: 2, size: 2 }])
+    expect(teamProgress(["A"], null)).toEqual([])
+    expect(teamProgress(["A"], undefined)).toEqual([])
   })
 })

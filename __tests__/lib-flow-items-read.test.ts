@@ -41,6 +41,7 @@ import {
   readBallerzFacets,
   readBallerzHolderBoard,
   readBallerzSummary,
+  readBallerzTeam,
   readCompLadder,
   readItem,
   readItemOverview,
@@ -268,6 +269,20 @@ describe("BALLERZ holder board and summary (2026-12-06)", () => {
     expect(r.ok && r.value.top_rated[0].overall).toBe(99)
     state.queue.push({ data: { top_rated: [] }, error: null })
     expect((await readBallerzSummary()).ok).toBe(false)
+  })
+})
+
+describe("readBallerzTeam (2026-12-06)", () => {
+  it("maps a team; an unknown team is ok:null; a failed or misshapen read is ok:false", async () => {
+    state.queue.push({ data: { team: "Portland Bats", ballerz: 222, avg_overall: "80.1", best_overall: "96.3", located: 140, holders: 88, top: [{ holder_address: "0xab", username: "a", ballerz: "6" }] }, error: null })
+    expect(await readBallerzTeam("Portland Bats")).toEqual({ ok: true, value: { team: "Portland Bats", ballerz: 222, avg_overall: 80.1, best_overall: 96.3, located: 140, holders: 88, top: [{ holder_address: "0xab", username: "a", ballerz: 6 }] } })
+    expect(called("rpc")[0]).toEqual(["get_ballerz_team_summary", { p_team: "Portland Bats" }])
+    state.queue.push({ data: null, error: null })
+    expect(await readBallerzTeam("Nope")).toEqual({ ok: true, value: null })
+    state.queue.push({ data: null, error: { message: "down" } })
+    expect(await readBallerzTeam("x")).toEqual({ ok: false, error: "down" })
+    state.queue.push({ data: { team: "x", ballerz: 1 }, error: null })
+    expect((await readBallerzTeam("x")).ok).toBe(false)
   })
 })
 
