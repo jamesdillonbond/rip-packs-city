@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 2:29 PM PT — 🗄️ DB — three Panini refresh jobs run as cron_heavy; two were being killed at 120 s
+
+- **Read (14 days of `cron.job_run_details`):** `rpc-panini-sale-feed-status-refresh` 5 of 208 runs killed at 120 s (latest today 10:53 AM PT), 22 over 90 s. `rpc-panini-sales-analytics-refresh` 3 of 672 killed (latest 12-05 5:02 PM PT). `panini-offer-spread` 0 of 336 killed, 12 over 90 s, longest 117 s.
+- **What:** migration `20261206222912` re-schedules each under the same name, schedule and one-statement command, owned by `cron_heavy` (600 s). New job ids: sale-feed-status **983**, sales-analytics **984**, offer-spread **985**. All three functions are SECURITY DEFINER; EXECUTE granted to `cron_heavy`; anon and authenticated stay false (asserted).
+- **For the sale-feed job this is the third remedy** (slot move 11-16, every 3 hours 11-28). Those lowered the kill count; the per-run cost is a full aggregate that grows with `panini_card_serials`. database.md's 11-29 note names this move.
+- **Verified since the 12:26 PM entry:** the set-sales cache job (981) ran as `cron_heavy` at 1:15 PM PT, succeeded in 37 s. (That entry said the next tick was 3:15 PM; the schedule is in UTC and it was 1:15 PM.)
+- **Not yet verified:** first runs of 984 (2:32 PM PT), 985 (2:38 PM), 982 product rollup (3:06 PM), 983 (3:53 PM).
+- **Seen, not changed:** `rpc-panini-holder-concentration` (775, daily 4:29 AM PT) is `SET statement_timeout…; select …` with a median run of 110 s, the shape that can freeze the scheduler for the length of the run. It and `panini-rookie-board` (921) and `rpc-refresh-panini-squeeze` (353) call SECURITY INVOKER functions, so they cannot simply move to `cron_heavy`.
+- Revert, per job: `SET LOCAL ROLE cron_heavy; SELECT cron.unschedule('<name>'); RESET ROLE;` then `SELECT cron.schedule('<name>', '<schedule>', '<command>');` as postgres (values in the migration header).
+
 ### 2026-12-06 · 2:27 PM PT — 🔁 pulled back (code) — BALLERZ OpenSea asks: the daily read is off; OpenSea refuses Vercel (Cowork cloud, attended)
 
 - **What happened:** the asks step shipped at 2:23 PM PT read 17 of 17 pages from the cloud session but 0 of 17 from production: `HTTP 403 opensea.io` on every page, three runs between 2:23 and 2:31 PM PT (the third hit the old build while this pull-back was being pushed). Nothing was written; both runs failed loudly (`ballerz-opensea-asks` ok=false, and the `task=evm` job red).
