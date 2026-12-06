@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 1:51 PM PT — 🛠️ shipped (DB data) — BALLERZ: watch on the Flow EVM lane (Cowork cloud, attended)
+
+- **What:** `ballerz-evm-read` on `pipeline_cadence_watchlist`, armed (27 h silent / 51 h without a success), after two ok runs (1:45 and 1:48 PM PT; the second added 4 rows for bridged-back Ballerz, incl. the three sold on OpenSea). Migration `20261206214915_audit_20261206_ballerz_evm_read_watch`. `detect_stalled_pipelines()` read after: no Ballerz row.
+- **Revert:** `DELETE FROM public.pipeline_cadence_watchlist WHERE pipeline = 'ballerz-evm-read';` and remove the migration file.
+
 ### 2026-12-06 · 1:47 PM PT — 🛠️ shipped (code) — BALLERZ EVM follow-up: a sold Baller that was bridged back is named, and its page shows the sale (Cowork cloud, attended)
 
 - **First real run 1:45 PM PT** (`task=evm`, 14.9 s, ok): 225 of 225 tokens read, 17 Ballerz on EVM stored in 6 wallets, 3 OpenSea sales stored ($75.34, $75.34, $50.23 on 2026-07-25 PT), 33 other transfers counted as not Seaport.
