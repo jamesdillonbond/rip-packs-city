@@ -79,6 +79,12 @@ Trevor asked (11-29, with screenshots of the 11-28 finals) for RPC to score the 
 
 ## Which cards can be fielded (11-29)
 
+> **For the scheduled Fast Break sync (12-06) — read before step 2 and step 3:**
+> 1. **Keep the reader's tab in front.** A hidden tab's timers slow ~5×, then to ~1/minute after ~5 min hidden — that is the Pro "freeze". Work in ONE tab, open nothing else while a reader runs, check progress with `tabs_context_mcp` (does not switch tabs). If another tab is selected, run any quick `javascript_tool` call on the reader's tab to bring it forward and wait ~90 s more before calling it frozen.
+> 2. **Pro "N ready to field" check:** saved-lineup STARTERS leave the card list (the bench player stays), so expect fresh `ELIGIBLE` + tonight's saved starters = N (12-06: 66 + 5 = 71). A gap of exactly the starters is not a defect.
+> 3. **Known eligibility values:** `ELIGIBLE`, `GAME_STARTED`, `PLAYER_OUT`, `NOT_OWNED`, `FATIGUED` (no plays left; excluded by `/tonight`). `REQUIREMENT_NOT_MET` cards carry no "plays left" title and are normally never sent. A stored `player_name` with no lower-case letter (e.g. "DAY TO DAY") means the reader read an injury badge — report it.
+> 4. Top Shot's page blocks `eval`: paste the reader itself as code.
+
 Top Shot puts its own verdict on every player card as `data-eligibility`. Values seen live on Pro 11-29 at 5:58 PM PT (rule "Only Moments with the Top Shot Debut badge can be fielded."): `ELIGIBLE` 20 (matches the panel's "20 ready to field"), `GAME_STARTED` 271, `PLAYER_OUT` 7, `NOT_OWNED` 2. Before this, RPC treated all 215 Pro cards as fieldable and could pick a lineup Top Shot would refuse.
 
 - The reader sends each card as `[name, left, total, eligibility]` (a 3-tuple still parses; no value is `null`).
