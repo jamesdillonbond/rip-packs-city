@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 3:52 PM PT — 🛠️ shipped (DB + code) — MFL fresh comp ladder: position group computed once (cost follow-up to the 3:50 PM PT payments fix)
+- The 3:50 PM body called `mfl_position_group()` per row inside the payment join: 7,897 buffers vs ~2,960 before. Computed once in the first CTE: 2,977 (inline EXPLAIN, same 394 rows). Migration `20261206234601_audit_20261206_mfl_fresh_ladder_group_once` (file pushed in this commit, applied right after; base md5 `9ff3350d…` verified). Pin added to `__tests__/mfl-payments-out-of-prices.test.ts`. Preflight green.
+- Revert: re-apply the `get_mfl_comp_ladder_fresh` body from `20261206233321`; revert this commit by message ("MFL fresh comp ladder: group computed once").
+
 ### 2026-12-06 · 3:49 PM PT — 🛠️ shipped (code) — BALLERZ: OpenSea asking prices from OpenSea's API, with its free-tier key (Cowork cloud, attended; Trevor: "Don't stop until you've completed everything unresolved")
 
 - **What:** `runBallerzOpenSeaAsks` now reads OpenSea's API instead of its pages: a free-tier key from `POST /api/v2/auth/keys` each run (OpenSea's documented no-signup key; held in memory only, never logged or stored; `OPENSEA_API_KEY` wins when set), the contract's collection slug, then the whole live book. Back in `?mode=evm` as pipeline `ballerz-opensea-asks`. The page parser from 2:23 PM PT is removed. `flow_item_asks`, `readBallerAsks` and the page wording are unchanged.
