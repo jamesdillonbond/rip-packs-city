@@ -3,6 +3,7 @@
 import { apiErrorMessage } from "@/lib/api-error-message"
 import { getFunnelContext } from "@/lib/track-funnel"
 import { track } from "@/lib/telemetry/track";
+import WhatDoYouCollect from "@/components/dashboard/WhatDoYouCollect";
 import { reconcileDeviceKeysForUser } from "@/lib/auth/device-keys";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useModalA11y } from "@/lib/hooks/useModalA11y";
@@ -1814,8 +1815,13 @@ function SignInBanner({
         friend&apos;s wallet, look it up and press Follow.
       </div>
 
+      {/* 2026-12-06 (onboarding audit, finding 5): one tap says which identifier this
+          person needs and where it goes. It points and explains; it changes no save path. */}
+      <WhatDoYouCollect walletInputId="rpc-first-wallet-input" />
+
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 10 }}>
         <input
+          id="rpc-first-wallet-input"
           value={usernameInput}
           onChange={(e) => setUsernameInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") onUsernameSubmit(); }}
@@ -1829,7 +1835,8 @@ function SignInBanner({
           aria-label="Wallet address or username"
           style={{
             flex: 1,
-            minWidth: 260,
+            // min(): 260px does not fit inside this card on a 320px phone.
+            minWidth: "min(260px, 100%)",
             padding: "12px 16px",
             background: "var(--rpc-surface)",
             border: `1.5px solid ${ACCENT_RED}88`,

@@ -320,7 +320,9 @@ export default function WalletSearch({
             color: "var(--rpc-text-primary)",
             fontFamily: "var(--font-mono)",
             fontSize: v.fontSize,
-            letterSpacing: v.inputLetterSpacing,
+            // The hero tracks its text out 0.02em; at 360px that is the 5px the
+            // compact placeholder is short by.
+            letterSpacing: narrow ? "normal" : v.inputLetterSpacing,
           }}
         />
         <button

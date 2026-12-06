@@ -106,7 +106,7 @@ export default function DealWatchCapture({ wallet, surface = "share" }: { wallet
           <div className="rpc-dw-done-title">Check your inbox ✉️</div>
           <div className="rpc-dw-done-sub">
             We sent a confirmation link to <strong>{email.trim().toLowerCase()}</strong>. Click it
-            and we&apos;ll email you when deal alerts launch — plus the weekly digest every Monday.
+            and the weekly digest starts Monday. We&apos;ll also let you know when email deal alerts launch.
           </div>
         </div>
       ) : (
@@ -119,12 +119,16 @@ export default function DealWatchCapture({ wallet, surface = "share" }: { wallet
                 sender ships — the copy says what happens, and no more. 2026-11-02 (Stage B): the
                 submit sets digestWeekly, and the digest is now LIVE, so the copy says these
                 signups get it — never mail someone a product the box did not name. */}
-            <div className="rpc-dw-eyebrow">Deal alerts · coming soon</div>
-            <div className="rpc-dw-title">Get deal alerts when they launch</div>
+            {/* 2026-12-06 (onboarding audit, finding 4): the same facts, live one first. The
+                card led with "Deal alerts · coming soon" — the thing that does NOT exist — and
+                mentioned the digest, which does, in a subordinate clause: 126 shows since
+                10-25, one tap into the field. The #214 contract is unchanged: no claim that
+                anything is watched or pinged today. */}
+            <div className="rpc-dw-eyebrow">Weekly digest · free, no account</div>
+            <div className="rpc-dw-title">The best listings below fair value, every Monday</div>
             <div className="rpc-dw-lede">
-              Email alerts for underpriced listings aren&apos;t live yet. Leave your email and
-              we&apos;ll let you know when they are — meanwhile you&apos;ll get the weekly digest
-              every Monday: the best listings below fair value. Free, no account needed.
+              Leave your email and the weekly digest starts Monday. Email alerts for single
+              underpriced listings aren&apos;t live yet; we&apos;ll let you know when they are.
               Unsubscribe any time.
             </div>
           </div>
@@ -143,7 +147,7 @@ export default function DealWatchCapture({ wallet, surface = "share" }: { wallet
               aria-label="Email address"
             />
             <button type="submit" disabled={status === "sending"} className="rpc-dw-btn">
-              {status === "sending" ? "Sending…" : "Notify me →"}
+              {status === "sending" ? "Sending…" : "Send me the digest →"}
             </button>
             {status === "error" && error ? <div className="rpc-dw-err">{error}</div> : null}
           </form>

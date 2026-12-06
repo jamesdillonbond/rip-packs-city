@@ -423,6 +423,17 @@ describe("LoginClient — ?intent=signup heads the page as account creation", ()
     await waitFor(() => expect(sendMagicLink).toHaveBeenCalledWith("new@b.com", "/nba-top-shot/collection"))
   })
 
+  // 2026-12-06 phone sweep: both switches were 15px tall. On a touch screen each grows to
+  // 44px by min-height (real line height, so it cannot cover the link beside it).
+  it("both switches carry the touch-target class, and the page defines it for coarse pointers", () => {
+    const { container } = renderAt("")
+    expect(screen.getByRole("button", { name: /create a free account/i }).className).toContain("rpc-login-switch")
+    fireEvent.click(screen.getByRole("button", { name: /create a free account/i }))
+    expect(screen.getByRole("button", { name: /sign in instead/i }).className).toContain("rpc-login-switch")
+    const css = [...container.ownerDocument.querySelectorAll("style")].map((s) => s.textContent ?? "").join("\n")
+    expect(css).toMatch(/@media \(pointer: coarse\)\{\.rpc-login-switch\{[^}]*min-height:44px/)
+  })
+
   it("default (sign in) still offers a one-tap switch to account creation, and back", () => {
     renderAt("")
     expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Sign in/i)

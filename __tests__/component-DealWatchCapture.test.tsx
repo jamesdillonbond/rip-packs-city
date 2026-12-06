@@ -56,6 +56,16 @@ describe("DealWatchCapture — seen → engaged instrumentation", () => {
     expect(text).toMatch(/let you know when they are/i)
   })
 
+  // 2026-12-06: same facts, live one first. The card led with the thing that does not exist.
+  it("leads with the weekly digest, which is live, and names it on the button", () => {
+    const { container } = render(<DealWatchCapture wallet="0xW" />)
+    const text = container.textContent ?? ""
+    expect(text.indexOf("Weekly digest")).toBeGreaterThan(-1)
+    expect(text.indexOf("Weekly digest")).toBeLessThan(text.search(/aren.t live yet/i))
+    expect(text).not.toMatch(/coming soon/i)
+    expect(container.querySelector("button[type=submit]")?.textContent).toBe("Send me the digest →")
+  })
+
   it("logs deal-watch-shown only once it is actually in view, and only once", () => {
     render(<DealWatchCapture wallet="0xW" />)
     expect(trackMock).not.toHaveBeenCalled() // rendered below the fold is not "shown"

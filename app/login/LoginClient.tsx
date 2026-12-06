@@ -193,6 +193,9 @@ export default function LoginClient() {
            in @layer base; this keeps the declaration where it was, in the layer it must be in. */
         @layer base{*{box-sizing:border-box;margin:0;padding:0;}}
         input::placeholder{color:var(--rpc-text-muted);}
+        /* 2026-12-06: the sign-in / create-account switch was 15px tall on a phone. Grown, not
+           overlaid: min-height adds real line height, so it cannot cover the link beside it. */
+        @media (pointer: coarse){.rpc-login-switch{display:inline-flex;align-items:center;min-height:44px;}}
       `}</style>
 
       <div className="rpc-live-pill" style={{ marginBottom: 24 }}>{signup ? "RIP PACKS CITY · CREATE ACCOUNT" : "RIP PACKS CITY · SIGN IN"}</div>
@@ -521,14 +524,14 @@ export default function LoginClient() {
               {signup ? (
                 <>
                   Already have an account?{" "}
-                  <button type="button" onClick={() => setSignup(false)} style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "var(--rpc-red-text)", textDecoration: "underline", cursor: "pointer", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                  <button type="button" onClick={() => setSignup(false)} className="rpc-login-switch" style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "var(--rpc-red-text)", textDecoration: "underline", cursor: "pointer", textTransform: "uppercase", letterSpacing: "0.08em" }}>
                     Sign in instead →
                   </button>
                 </>
               ) : (
                 <>
                   New here?{" "}
-                  <button type="button" onClick={() => setSignup(true)} style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "var(--rpc-red-text)", textDecoration: "underline", cursor: "pointer", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                  <button type="button" onClick={() => setSignup(true)} className="rpc-login-switch" style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "var(--rpc-red-text)", textDecoration: "underline", cursor: "pointer", textTransform: "uppercase", letterSpacing: "0.08em" }}>
                     Create a free account →
                   </button>{" "}
                   Instant, no invite needed.
