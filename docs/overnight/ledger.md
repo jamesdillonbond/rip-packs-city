@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 2:14 PM PT — 🛠️ shipped (code) — UFC Strike: the traits lane fills the editions readers are waiting on first; the market cap tile says "fighters" (Cowork cloud)
+- **Found on the first live run of `ufc-aptos-traits` (1:33 PM PT):** 70 editions written in 421 s, in collection-id order, so only 7 of the 63 editions ESPN cannot place got traits (56 still blank) and a full fill would have taken about four days of scheduled runs. Cause: one gateway at a time (the first throttles a GitHub runner, the next is slow).
+- **Fix** `scripts/ufc-aptos-traits.mjs`: the gateways are raced, first real JSON wins; and editions with no ESPN fight (`get_ufc_moment_fight` → null, asked for the missing editions only, bounded to 60 s) go first. Sandbox dry run: 8 of 8 hard editions in 41 s. Re-dispatched after the push.
+- **Live read of the 1:27 PM market cap** (rendered DOM): `/ufc/player/conor-mcgregor` "MARKET CAP $60.2K · collector-held on Aptos × FMV · #1"; `/insights/market-cap` "UFC Strike $1.11M … 521,740 … 590 / 625". The rank line read "of 369 **players** in UFC Strike"; it now says fighters (`components/entity/MarketCapTile.tsx`).
+- Revert: revert the commit by message ("traits lane fills").
+
 ### 2026-12-06 · 2:10 PM PT — 📄 migration FILE only, NOT APPLIED — Panini pack-EV: tier model published per approved pack, "remaining" view retired, pull-counted backtest (Claude Code cloud, attended; Trevor: "Do it all")
 - File: `supabase/migrations/20261206223000_audit_20261206_panini_pack_ev_tier_model_published_for_backtested_packs.sql`. **Production is unchanged**: the `apply_migration` approval prompt timed out with no answer (checked after: no `panini_pack_ev_tier_publish`, function md5 `29ebbee6…`, board view md5 `55494373…`, both the pre-change values).
 - When applied it: adds `panini_pack_ev_tier_publish` (seeded with WC Stickers 1058) and a tier branch on `panini_pack_ev_board`; drops `panini_pack_ev_tier_shadow.ev_remaining_usd`, adds `typical_usd`; adds read-only `panini_pack_ev_pull_backtest()`.
