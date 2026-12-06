@@ -127,7 +127,7 @@ So valuing an opening at rating + position comparables understates it 2–4×, a
 
 ## Next (in order) — updated 2026-11-29 evening
 
-Done since this list was first written: Dashboard tiles (11-28; checked signed in on Trevor's account 11-29 10:30 PM PT — Players, Squad est. and Clubs match the binder), signed-in binder opens the saved Dapper wallet + Player art CSP (11-29), concierge `get_item_collection` (11-28), Club prices by division (11-28), pack value as measured openings (11-29, "What MFL Packs returned"), traits coverage (100 % on the live lane), fresh-pull Player pricing (11-29).
+Done since this list was first written: Dashboard tiles (11-28; checked signed in on Trevor's account 11-29 10:30 PM PT — Players, Squad est. and Clubs match the binder), signed-in binder opens the saved Dapper wallet + Player art CSP (11-29), concierge `get_item_collection` (11-28) and the every-tool sweep (12-05: the other 39 concierge tools, each called with `collectionId: "mfl"` through the real route, answer `item_grain_collection` and make no read; `get_item_collection` scopes every read to MFL's UUID), Club prices by division (11-28), pack value as measured openings (11-29, "What MFL Packs returned"), traits coverage (100 % on the live lane), fresh-pull Player pricing (11-29).
 
 **Club Packs — decided 2026-11-29, no attribution needed.** Every Club Pack template that is actually opened holds exactly ONE Division 10 Club (slot odds 100 %; templates 68, 87 — 581 openings ever, 10 in the last 30 days). So a Club Pack's contents are priced by the "Club prices by division" table, and the pack-returns section says so instead of listing it (10 openings would not clear the 50 minimum anyway).
 
