@@ -14,10 +14,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 ### 2026-12-06 · 2:27 PM PT — 🔁 pulled back (code) — BALLERZ OpenSea asks: the daily read is off; OpenSea refuses Vercel (Cowork cloud, attended)
 
-- **What happened:** the asks step shipped at 2:23 PM PT read 17 of 17 pages from the cloud session but 0 of 17 from production: `HTTP 403 opensea.io` on every page, two runs between 2:23 and 2:27 PM PT. Nothing was written; both runs failed loudly (`ballerz-opensea-asks` ok=false, and the `task=evm` job red).
+- **What happened:** the asks step shipped at 2:23 PM PT read 17 of 17 pages from the cloud session but 0 of 17 from production: `HTTP 403 opensea.io` on every page, three runs between 2:23 and 2:31 PM PT (the third hit the old build while this pull-back was being pushed). Nothing was written; both runs failed loudly (`ballerz-opensea-asks` ok=false, and the `task=evm` job red).
 - **Decision:** not routed through another network. A 403 to RPC's servers is OpenSea declining automated reads from them. The step is out of `?mode=evm` (holders + sales read is unchanged and green again); parser, table, reader and page wording stay, unscheduled, behind a header that says why. With no row, pages make no listing claim and link to OpenSea's item page.
 - **For Trevor:** asks need an OpenSea API key. Not requested; his call.
-- **Residue:** two failed `ballerz-opensea-asks` rows in `pipeline_runs` until retention (~73 h); no watch reads that name.
+- **Residue:** three failed `ballerz-opensea-asks` rows in `pipeline_runs` until retention (~73 h); no watch reads that name.
 - **Revert:** revert the commit "BALLERZ OpenSea asks: unschedule" (find it by message) to run the step again.
 
 ### 2026-12-06 · 2:27 PM PT — 🗄️ DB — Panini product rollup job runs as cron_heavy (600 s), was postgres (about 120 s)
