@@ -192,6 +192,8 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
         <h2 style={h2}>Holder</h2>
         {p.nft === null ? (
           <p style={muted} data-state="not-located">{"RPC has not found this Baller in a wallet it knows. It checks every Flow wallet it has seen once a day; a wallet it has never seen isn't checked."}</p>
+        ) : p.nft.holder_address === null && p.nft.holder_checked_at === null ? (
+          <p style={muted} data-state="nft-known-not-located">{`RPC knows this Baller is Gaia NFT #${p.nft.nft_id} because it was once bridged to Flow EVM and brought back. It has not found the Flow wallet holding it.`}</p>
         ) : p.nft.holder_address === null ? (
           <p style={muted} data-state="moved">{`This Baller (Gaia NFT #${p.nft.nft_id}) left the wallet RPC last found it in${p.nft.holder_checked_at ? `, checked ${timeAgo(p.nft.holder_checked_at)}` : ""}, and RPC has not found it since.`}</p>
         ) : isEvmAddress(p.nft.holder_address) ? (
@@ -220,7 +222,7 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
         {p.nft === null ? (
           <p style={muted} data-state="not-located">{"Sales are recorded by NFT, and RPC doesn't know this Baller's NFT yet, so it can't list its sales."}</p>
         ) : !sales || !sales.ok ? <Unavailable what="sales history" /> : sales.value.rows.length === 0 ? (
-          <p style={muted} data-state="empty">No sale of this Baller on Dapper&apos;s marketplace since December 29, 2025.</p>
+          <p style={muted} data-state="empty">No sale of this Baller on Dapper&apos;s marketplace since December 29, 2025, or on OpenSea.</p>
         ) : (
           <SalesTable rows={sales.value.rows} urlSlug="ballerz" showItem={false} />
         )}
@@ -336,7 +338,7 @@ export function BallerzOverviewPanels({ facets, summary, board }: { facets: Read
               {summary.value.sales.median_usd !== null ? <Stat label="Middle sale" value={formatCurrency(summary.value.sales.median_usd)} caption="Half sold for less, half for more" /> : null}
               {summary.value.sales.max_usd !== null ? <Stat label="Highest sale" value={formatCurrency(summary.value.sales.max_usd)} /> : null}
             </div>
-            <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`Sales on Dapper's marketplace since December 29, 2025, the earliest block RPC reads. The last one was ${timeAgo(summary.value.sales.last_at)}; these are history, not a price for a Baller today.${summary.value.sales.transfers > 0 ? ` ${formatCount(summary.value.sales.transfers)} more changed wallets for a cent or two (a collector moving a Baller between wallets) and ${summary.value.sales.transfers === 1 ? "is" : "are"} left out.` : ""}`}</p>
+            <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`Sales on Dapper's marketplace since December 29, 2025, the earliest block RPC reads, and on OpenSea for Ballerz bridged to Flow EVM. The last one was ${timeAgo(summary.value.sales.last_at)}; these are history, not a price for a Baller today.${summary.value.sales.transfers > 0 ? ` ${formatCount(summary.value.sales.transfers)} more changed wallets for a cent or two (a collector moving a Baller between wallets) and ${summary.value.sales.transfers === 1 ? "is" : "are"} left out.` : ""}`}</p>
           </>
         )}
       </section>

@@ -378,7 +378,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
         <p style={muted}>
           {isMfl
             ? "Every MFL Player, Club and Pack is one of a kind, so there is no edition price. RPC tracks every sale on Dapper's marketplace, prices a Player by recent sales of Players with the same rating and position, and a Club by recent sales of Clubs in its division."
-            : "Every Baller is one of a kind: a basketball avatar with its own team, look and four ratings. RPC carries every minted Baller, finds the wallets that hold them, and records every sale on Dapper's marketplace since December 29, 2025. Ballerz are not priced: there are too few recent sales to price one fairly."}
+            : "Every Baller is one of a kind: a basketball avatar with its own team, look and four ratings. RPC carries every minted Baller, finds the wallets that hold them, and records every sale on Dapper's marketplace since December 29, 2025, and on OpenSea for Ballerz bridged to Flow EVM. Ballerz are not priced: there are too few recent sales to price one fairly."}
         </p>
       </section>
 

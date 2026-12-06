@@ -344,6 +344,8 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
               ballerz_sharing_each_trait: v.counts,
               holder: v.nft === null
                 ? { status: "not_located", message: "RPC has not found this Baller in a wallet it knows. Say so; do not guess a holder." }
+                : v.nft.holder_address === null && v.nft.holder_checked_at === null
+                  ? { status: "not_located", message: "RPC knows its NFT id (it was once bridged to Flow EVM and brought back) but has not found the Flow wallet holding it. Do not guess a holder." }
                 : v.nft.holder_address === null
                   ? { status: "moved", message: "It left the wallet RPC last found it in and has not been found since." }
                   : /^0x[0-9a-f]{40}$/i.test(v.nft.holder_address)

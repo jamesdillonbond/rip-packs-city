@@ -82,9 +82,17 @@ describe("BallerDetail", () => {
   it("a holder without a username shows a short address, and a Baller that left its wallet says it was not found since", async () => {
     reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 5402, holder_address: "0xab08c6d1bd71756a", holder_checked_at: null, username: null, label: null } } })
     expect(await html(BallerDetail({ templateId: 1741, nftId: null }))).toContain("0xab08…756a")
-    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 5402, holder_address: null, holder_checked_at: null, username: null } } })
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 5402, holder_address: null, holder_checked_at: "2026-12-06T19:52:55Z", username: null } } })
     const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
     expect(out).toContain('data-state="moved"')
+    expect(out).not.toContain("Held by")
+  })
+
+  it("a Baller whose NFT is known but was never found in a wallet does not say it 'left' one", async () => {
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 443, holder_address: null, holder_checked_at: null, username: null, label: null } } })
+    const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(out).toContain('data-state="nft-known-not-located"')
+    expect(out).not.toContain("left the wallet")
     expect(out).not.toContain("Held by")
   })
 
@@ -177,7 +185,7 @@ describe("BallerzOverviewPanels", () => {
   })
 
   it("Ballerz bridged to Flow EVM are counted apart, and not mentioned when there are none", async () => {
-    expect(await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} />)).not.toContain("Flow EVM")
+    expect(await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} />)).not.toContain("more are bridged to Flow EVM")
     const withEvm = { ok: true as const, value: { ...board.value, evm_held: 17, evm_wallets: 6 } }
     expect(await html(<BallerzOverviewPanels facets={facets} summary={summary} board={withEvm} />)).toContain("17 more are bridged to Flow EVM, in 6 wallets there, where OpenSea lists them.")
   })

@@ -234,6 +234,27 @@ export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: st
     counts.holders_written = written
     if (written !== rows.length) problems.push(`holders: ${written} of ${rows.length} written`)
 
+    // A Baller that was bridged and is back on Cadence: RPC now knows which NFT it is (so a sale
+    // of it is named and shown on its page) but not the Flow wallet holding it. Insert-only: a
+    // row the census already wrote, with its holder, is never touched.
+    const back: Array<Record<string, unknown>> = []
+    for (const t of ballerz) {
+      if (t.owner !== BRIDGE_EVM_ACCOUNT) continue
+      const tpl = matchTemplate(t, templates)
+      if (tpl === null) continue
+      back.push({
+        collection_id: BALLERZ_COLLECTION_ID, kind: "baller", nft_id: t.nft_id,
+        name: `Baller #${t.baller_number}`, image_url: byTemplate.get(tpl)?.image_url ?? null, traits: t.traits,
+        template_id: tpl, traits_read_at: nowIso, updated_at: nowIso,
+      })
+    }
+    counts.returned_rows_added = 0
+    if (back.length > 0) {
+      const { data, error } = await db.from("flow_items").upsert(back, { onConflict: "collection_id,kind,nft_id", ignoreDuplicates: true }).select("nft_id")
+      if (error) throw new Error(`flow_items returned-Ballerz write: ${error.message}`)
+      counts.returned_rows_added = Array.isArray(data) ? data.length : 0
+    }
+
     // Retire an EVM holder only on a COMPLETE list that no longer shows the token on EVM.
     counts.evm_holders_retired = null
     if (complete) {

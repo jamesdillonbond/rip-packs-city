@@ -150,6 +150,11 @@ describe("runBallerzEvmRead", () => {
     expect(holder[0]).toMatchObject({ nft_id: 8599, template_id: 5400, holder_address: HOLDER, name: "Baller #5344", kind: "baller" })
     const sale = writes.find((w) => w.table === "flow_item_sales")!.payload as Array<Record<string, unknown>>
     expect(sale).toEqual([expect.objectContaining({ nft_id: 443, price_usd: 50, currency: "FLOW", venue: OPENSEA_VENUE, seller_address: SELLER, buyer_address: HOLDER, transaction_hash: TX, block_height: 61000000 })])
+    // The sold Baller is back on Cadence: its row is added insert-only, with no holder claimed.
+    const back = writes.filter((w) => w.table === "flow_items" && w.op === "upsert")[1].payload as Array<Record<string, unknown>>
+    expect(back).toEqual([expect.objectContaining({ nft_id: 443, template_id: 446, name: "Baller #346" })])
+    expect(back[0]).not.toHaveProperty("holder_address")
+    expect(back[0]).not.toHaveProperty("holder_checked_at")
     // The bridge-in mint of 8599 is not a sale candidate, so its transaction was never read.
     expect(r.counts.ballerz_transfer_txs).toBe(1)
   })
