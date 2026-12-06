@@ -2336,6 +2336,10 @@ Same day, applying "grep for the SHAPE, not the file", the neighbour `wallet_mom
 
 ---
 
+### The mirror face: an AGE-BASED delete reads a dark refresher as "everything was sold" (2026-12-06)
+
+The add-only refresh keeps claims it stopped seeing; its partner, an age-based prune, deletes claims nobody re-stamped. Both trust the refresher's silence. `prune_stale_wmc` deleted any `wallet_moments_cache` row 14 days after its `last_seen_at`; Candy rows are re-stamped only by the collections census, and from 12-04 Helius refused every census read (`429 max usage reached`, #267). Nothing failed and nothing alerted about the prune: every one of ~1.37M Candy rows was simply ageing toward the Sun 12-20 run, which would have deleted them as if sold. **Rule: a staleness delete needs evidence that the refresher LOOKED and did not see the row — not just that the row is old.** The fix (`20261206170423`) keys the Candy delete on the census's own persisted record of a CLEAN completed walk (`candy_collections.last_census_clean_walk_started_at`, minus the touch's 3-day re-stamp interval), never on `pipeline_runs` (73 h retention), and fails open when that record is NULL. Tell: a prune whose only input is a timestamp written by a DIFFERENT lane. Grep the timestamp's writers before trusting the delete.
+
 ## ⛔ A ROUTING TABLE IS A CLAIM ABOUT THE TABLES IT ROUTES TO — the twelfth shape, and it answered `0` for 159 days (2026-09-20)
 
 `/api/sets-db` is the generic Set Tracker backend: it maps a collection slug to a

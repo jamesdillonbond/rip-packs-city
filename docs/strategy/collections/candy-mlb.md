@@ -164,6 +164,8 @@ Read from the registry (`lib/collections.ts`), the shared `[collection]` routes 
 - **The share stays high only while pre-freeze sales are in the 30-day window.** If the freeze continues, the volume floor starts failing editions around **11-10 PT** and the share should fall. That fall would be honest, not a defect.
 - ✅ **DECIDED 2026-11-23 ~11:34 AM PT (Claude Code cloud; Trevor: "Figure these out yourself") — keep `last_seen_at`; not a defect.** The 7-day bound (`MAX_ASK_AGE_HOURS_CORROBORATION`, `lib/fmv-confidence.ts`) is DEFINED as time since the ask was last CONFIRMED, not listing age ("a 30-hour-old ask that agrees with the recent sales median is still corroboration"). Top Shot reads `edition_offers.low_ask_confirmed_at` the same way, and a re-seen Candy ask is a real buy-it-now price. The risk it was filed for (an old unsold ask lifting confidence) is already gated by corroboration's own sales leg: ≥ 3 sales whose median sits within ±25 % of the ask. Measured: of 35 Candy MEDIUM editions, only **2** have ≥ 3 sales in 30 d, so the path is nearly idle while the market is frozen. The real Candy confidence exposure is the 10-11 relabel, which is Now item 2 (score it when sales resume). Was: **The ask counts as fresh because it is re-seen.** The 7-day ask-age bound checks `last_seen_at`, which a static book keeps renewing.
 - **#66 (estate-wide):** external links stay held by the accuracy gate.
+- **#267 (2026-12-06): Helius DAS has refused every holdings read since 12-04 (`429 max usage reached`).** Census, editions-ingest and wallet-refresh fail; listings, offers and sales do not depend on it. Holdings age while it lasts; since 12-06 the weekly prune deletes a Candy row only on proof from a clean census walk (`20261206170423`), so they are not wiped. Owner: Trevor (Helius dashboard).
+- **Edition floor speed (2026-12-06):** the troll ceiling's per-tier median is now a 5-row table (`candy_tier_median_fmv`, pg_cron `rpc-candy-tier-median-fmv` at :01/:31, watchlisted) read by both `candy_edition_confirmed_floor` and `candy_listing_floor`. Change the ceiling rule in both (pin `supabase/tests/candy_edition_confirmed_floor.sql`).
 
 ## Next — prioritized
 
@@ -199,6 +201,7 @@ Read from the registry (`lib/collections.ts`), the shared `[collection]` routes 
 
 ## Needs Trevor
 
+- **#267 Helius allowance (2026-12-06):** read the Helius dashboard (allowance, usage, reset day), then wait for the reset or change the plan. Until then Candy holdings do not refresh.
 - **#58: three steps.** (1) Create a permanent OpenSea API key at opensea.io/settings/developer (not the instant key). (2) Set `OPENSEA_API_KEY` in Vercel for all environments and redeploy. (3) Restore the three cron lines and delete the parked guard (way back is in #58).
 - ✅ **The tagline change (#63): DONE 10-17 under delegation.** The root title is chain-neutral ([chain-strategy.md](../../reference/chain-strategy.md)).
 - **#58 revisit trigger:** if Candy still has 0 indexed sales on 11-10, the OpenSea key becomes the cheapest way to tell a freeze from a venue move.
