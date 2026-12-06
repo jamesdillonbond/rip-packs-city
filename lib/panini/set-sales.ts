@@ -77,7 +77,10 @@ export async function fetchPaniniSetSales(
   if (names.length === 0) return null
   try {
     const { data, error } = await withQueryDeadline<unknown>(
-      db.rpc("panini_set_sales", { p_set_names: names, p_limit: LIST }),
+      // 2026-12-06: the cached front. A set NAME shared by thousands of editions ("Base": 3,275 editions,
+      // 18.7 s cold) never fit the read budget; panini_set_sales_cached answers those from an hourly row and
+      // calls panini_set_sales itself for every other name or when the row is missing or over 3 hours old.
+      db.rpc("panini_set_sales_cached", { p_set_names: names, p_limit: LIST }),
       "set/panini-sales",
       apiReadTimeoutMs(),
     )

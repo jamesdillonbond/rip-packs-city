@@ -67,7 +67,7 @@ describe("fetchPaniniSetSales", () => {
   it("asks for the set's names and parses the answer", async () => {
     const db = rpcDb({ data: LIVE, error: null })
     const out = await fetchPaniniSetSales(["Base Prizms Silver"], db)
-    expect(db.calls[0]).toEqual({ fn: "panini_set_sales", args: { p_set_names: ["Base Prizms Silver"], p_limit: 10 } })
+    expect(db.calls[0]).toEqual({ fn: "panini_set_sales_cached", args: { p_set_names: ["Base Prizms Silver"], p_limit: 10 } })
     expect(out?.editions).toBe(612)
   })
 
