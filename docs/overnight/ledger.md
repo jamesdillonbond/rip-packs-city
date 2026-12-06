@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 2:10 PM PT — 🗄️ DB + data + code — Panini product checklist counts players only; Rolling Stones pages say Subjects
+
+- **What was wrong:** the 1:20 PM checklist said "619 players" on 2026 Prizm World Cup. 66 of those rows were nations and posters (Team Badges, World Cup Posters). Seven soccer products carried 2 to 66 such rows.
+- **Fix:** migration `20261206220725` leaves those two sets out of `get_panini_product_player_checklist` (the bridge's rule, `lib/panini/subjects.ts`). World Cup now reads **553 players**; scottyj111 holds 179 and is missing 374, about $2,217 for the cheapest card of each. The 619 / 180 / 439 / $2,714 figures in the 1:20 PM entry are superseded.
+- **Data:** `publisher_properties.subject_word` for Panini's Rolling Stones brand `artist` → `subject` (one row). 173 of its 177 card names are songs, albums, tours and shows, so its product and brand pages said "177 artists" and "Top Artists". `lib/property-words.ts` maps `subject` to "Subjects". Candy's three `artist` brands are unchanged.
+- **Also seen:** the second walker started. A `panini-ingest-enum` row at 2:00 PM PT reads `hot: recently sold, stalest first (1200 served)`, so the laptop pulled the runner change.
+- Revert: re-apply the body from `20261206213322`; `update publisher_properties set subject_word = 'artist' where publisher = 'panini' and slug = 'rolling-stones';` revert the code commit by message ("counts players only").
+
 ### 2026-12-06 · 2:08 PM PT — 🛠️ shipped (code) — Panini profile walk records where its time goes (Cowork cloud, attended; Trevor: "Keep going")
 - **Why:** a capped collection took ~20 s on 10-03 and 36–46 s by 12-06; the walker's own log (in the laptop's home folder) is not readable from a cloud session, and no run record said whether the time is the page load or the wait for Panini's answer.
 - **What:** `scripts/panini-collector-walk.mjs` posts `extra.timing` on each walk's `pipeline_runs` row: `list_ms`, and for the first 12 collections `ms`, `goto_ms`, `first_answer_ms`, `loads`, `pages`, `read`, `count`. The receiver already passes `extra` through (pinned). No behaviour change.
