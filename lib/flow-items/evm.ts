@@ -437,8 +437,9 @@ export async function runBallerzOpenSeaAsks(db: Db, fetchText: FetchText, nowIso
     let unread = 0
     for (const id of ids) {
       let item: OpenSeaItem | null = null
-      try { item = parseOpenSeaItem(await fetchText(openSeaFlowItemUrl(id)), id) } catch { item = null }
-      if (item === null) { unread++; continue }
+      let why = "page is not this item's page"
+      try { item = parseOpenSeaItem(await fetchText(openSeaFlowItemUrl(id)), id) } catch (e) { item = null; why = e instanceof Error ? e.message : String(e) }
+      if (item === null) { unread++; if (counts.first_unread_reason === undefined) counts.first_unread_reason = why.slice(0, 200); continue }
       if (!item.listed) { unlisted.push(id); continue }
       listed.push({
         collection_id: BALLERZ_COLLECTION_ID, kind: "baller", nft_id: id, venue: OPENSEA_VENUE,

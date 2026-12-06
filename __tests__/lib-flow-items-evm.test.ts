@@ -302,7 +302,7 @@ describe("runBallerzOpenSeaAsks", () => {
     const r = await runBallerzOpenSeaAsks(db, pages({ 829: new Error("HTTP 403 opensea.io") }), "2026-12-06T22:30:00.000Z")
     expect(r.ok).toBe(false)
     expect(r.error).toBe("1 of 2 OpenSea page(s) unread")
-    expect(r.counts).toMatchObject({ pages_unread: 1, asks_retired: 0 })
+    expect(r.counts).toMatchObject({ pages_unread: 1, asks_retired: 0, first_unread_reason: "HTTP 403 opensea.io" })
     expect(writes.some((w) => w.op === "delete")).toBe(false)
   })
 
