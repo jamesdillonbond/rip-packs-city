@@ -46,7 +46,7 @@ concurrency:
 jobs:
   ingest:
     runs-on: ubuntu-latest
-    # Worst case: ingest 15 + wallet-link mint listing 12 + matching 9 + holdings 5 + listings 5 + traits 7 + supply 5 + census 27 min, plus setup.
+    # Worst case: ingest 15 + wallet-link mint listing 12 + matching 9 + holdings 5 + listings 5 + traits 7 + supply 1 + census 27 min, plus setup.
     timeout-minutes: 90
     steps:
       # ⭐ REPO-WIDE SCHEDULER HEARTBEAT (2026-12-02). One `gha-schedule-heartbeat`
@@ -183,7 +183,9 @@ jobs:
           set -euo pipefail
           flag=""
           if [ "$APPLY" = "true" ]; then flag="--apply"; fi
-          node scripts/ufc-aptos-supply.mjs $flag --budget-sec 300
+          # --budget-sec 0 (2026-12-06): the supply re-read always runs; the per-edition holder reads that spent
+          # this budget are now written for every edition by the census step below, from the same pass.
+          node scripts/ufc-aptos-supply.mjs $flag --budget-sec 0
       # 2026-12-06: the full holder census (one row per Moment on Aptos -> ufc_aptos_census). Feeds UFC's Top
       # Collector Leaderboard (refresh_entity_top_fans, source 'aptos_census') and every edition's holder count.
       # After the supply step, whose current_supply each pass is checked against. A full pass is ~22 min; a run

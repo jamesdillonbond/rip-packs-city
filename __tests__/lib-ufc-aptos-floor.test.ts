@@ -140,3 +140,18 @@ describe("edition page wiring", () => {
     expect(page).toMatch(/isUfc && ufcSupply && \(\s+<StatCell\s+label="On Aptos"/)
   })
 })
+
+describe("the UFC answer sentence names the Aptos ask, not an old sale low (2026-12-06)", () => {
+  it("the sentence reads the Aptos floor before falling back to the recent low, and askValue is left alone", async () => {
+    const { readFileSync } = await import("node:fs")
+    const { join } = await import("node:path")
+    const src = readFileSync(join(process.cwd(), "app/(collections)/[collection]/edition/[slug]/page.tsx"), "utf8")
+    expect(src).toMatch(/const ufcSentenceAsk = isUfc && ufcFloorRes\.floor && ufcFloorRes\.floor\.floorUsd > 0 \? ufcFloorRes\.floor\.floorUsd : null/)
+    const ask = src.indexOf("with the lowest ask at {fmtUsd(ufcSentenceAsk)} on Aptos")
+    const low = src.indexOf("sentenceRecentLow != null ?", ask)
+    expect(ask).toBeGreaterThan(0)
+    expect(low).toBeGreaterThan(ask)
+    // the Flow-side ask that feeds the JSON-LD provenance check is not widened to the Aptos floor
+    expect(src).not.toMatch(/const askValue = [^\n]*ufcFloorRes/)
+  })
+})

@@ -910,6 +910,8 @@ export default async function EditionPage(
   // Panini tracks no 30-day count at all, so a null there must never read as "no recent sale".
   // The FMV sentence's "recent-sale low" is the tiles' Recent Low (#211, 2026-10-25): a floor above 3x FMV is an
   // old ask carried forward, not a low the market clears at, so it is dropped here too (Pinnacle exempt, as on the tiles).
+  // UFC Strike: the cheapest live single ask on Aptos, for the answer sentence only (null when none is listed or the read failed).
+  const ufcSentenceAsk = isUfc && ufcFloorRes.floor && ufcFloorRes.floor.floorUsd > 0 ? ufcFloorRes.floor.floorUsd : null
   const sentenceRecentLow = collection === "disney-pinnacle" ? (fmv?.floor_price_usd ?? null) : recentLowUsd(fmv?.floor_price_usd, fmv?.fmv_usd)
   // 2026-10-28: an ask-derived FMV's floor is the ask it came from — the FMV sentence names it an ask, not a sale.
   const floorIsTheAsk = isAskDerivedFmv(fmv?.confidence)
@@ -1158,7 +1160,10 @@ export default async function EditionPage(
           {/* 2026-10-28: an ask-derived FMV's floor_price_usd IS the ask it came from (the engine writes the ask there), so it
               is named an ask, never a sale: Toni Kukoc's Illustrated /4 read "a recent-sale low of $750" with no sale ever.
               Otherwise the floor means "lowest recent sale or ask" (#143) — "low", as the tiles label it, not "sale low". */}
-          {askValue ? <>, with the lowest ask at {fmtUsd(askValue)}</> : sentenceRecentLow != null ? (floorIsTheAsk ? <>, from an ask of {fmtUsd(sentenceRecentLow)}</> : <>, with a {showLastSaleAge ? "" : "recent "}low of {fmtUsd(sentenceRecentLow)}</>) : null}
+          {/* 2026-12-06: UFC's live ask is the Aptos (Rarible) floor, read apart from `askValue` (which stays a Flow
+              listing read and feeds the JSON-LD provenance check). The sentence fell through to the recent low and
+              read "worth ~$3.24 … with a low of $5.99" beside a "Lowest ask · Aptos $3.24" tile. */}
+          {askValue ? <>, with the lowest ask at {fmtUsd(askValue)}</> : ufcSentenceAsk != null ? <>, with the lowest ask at {fmtUsd(ufcSentenceAsk)} on Aptos</> : sentenceRecentLow != null ? (floorIsTheAsk ? <>, from an ask of {fmtUsd(sentenceRecentLow)}</> : <>, with a {showLastSaleAge ? "" : "recent "}low of {fmtUsd(sentenceRecentLow)}</>) : null}
           {fmv?.sales_count_30d ? <> and {fmtCount(fmv?.sales_count_30d ?? null)} {fmv?.sales_count_30d === 1 ? "sale" : "sales"} in the last 30 days</> : null}
           {showLastSaleAge ? <>; its last sale was {daysSinceLastSale} {daysSinceLastSale === 1 ? "day" : "days"} ago</> : null}
           .{" "}

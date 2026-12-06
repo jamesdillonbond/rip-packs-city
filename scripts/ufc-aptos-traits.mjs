@@ -28,6 +28,7 @@ const argS = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] 
 const BUDGET_MS = Number(argS("--budget-sec", 240)) * 1000
 const OUT = argS("--out", null)
 const COLLECTIONS_FILE = argS("--collections-file", null)
+const CONCURRENCY = Math.min(8, Math.max(1, Number(argS("--concurrency", 5))))
 const t0 = Date.now()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const headers = { "content-type": "application/json", ...(process.env.APTOS_API_KEY ? { authorization: `Bearer ${process.env.APTOS_API_KEY}` } : {}) }
@@ -142,8 +143,14 @@ async function main() {
 
   const stats = { todo: todo.length, written: 0, no_uri: 0, fetch_failed: 0, not_this_fighter: 0 }
   const out = []
-  for (const c of todo) {
-    if (Date.now() - t0 > BUDGET_MS) break
+  // Five editions side by side (2026-12-06). One at a time took ~6 s each on a GitHub runner whichever
+  // gateway answered (69 per 7-minute run, three runs measured), so the 590-edition first fill needed nine runs.
+  // The queue is already ordered (ESPN-unplaced first); workers take from its head.
+  let nextIdx = 0
+  const worker = async () => { for (;;) {
+    if (Date.now() - t0 > BUDGET_MS) return
+    const c = todo[nextIdx++]
+    if (!c) return
     const uri = await tokenUri(c.aptos_collection_id)
     const cid = ipfsCid(uri)
     if (!cid) { stats.no_uri++; continue }
@@ -159,7 +166,8 @@ async function main() {
     }
     stats.written++
     await sleep(150)
-  }
+  } }
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker))
   const summary = { ...stats, seconds: Math.round((Date.now() - t0) / 1000) }
   console.log(JSON.stringify(summary))
   if (OUT) writeFileSync(OUT, JSON.stringify(out))

@@ -51,7 +51,8 @@ describe("the lane's contract, read from its source", () => {
   })
   it("runs after the sales and listings lanes, and before the census that is checked against its supply", () => {
     const wf = readFileSync(join(process.cwd(), ".github/workflows/ufc-aptos-sales-ingest.yml"), "utf8")
-    const at = wf.indexOf("node scripts/ufc-aptos-supply.mjs $flag --budget-sec 300")
+    // budget 0: the holder reads moved to the census step (one pass writes every edition's count)
+    const at = wf.indexOf("node scripts/ufc-aptos-supply.mjs $flag --budget-sec 0")
     expect(at).toBeGreaterThan(wf.indexOf("ufc-aptos-listings.mjs"))
     expect(wf.indexOf("ufc-aptos-census.mjs")).toBeGreaterThan(at)
   })

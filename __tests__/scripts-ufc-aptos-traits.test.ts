@@ -63,6 +63,14 @@ describe("wiring", () => {
     expect(q).toMatch(/limit:1/)
     expect(q).not.toMatch(/order_by/)
   })
+  it("a failed read never writes: every refusal sits before the upsert", () => {
+    const src = readFileSync(join(root, "scripts/ufc-aptos-traits.mjs"), "utf8")
+    const up = src.indexOf('.from("ufc_aptos_edition_traits").upsert')
+    for (const k of ["stats.no_uri++", "stats.fetch_failed++", "stats.not_this_fighter++"]) {
+      expect(src.indexOf(k)).toBeGreaterThan(0)
+      expect(src.indexOf(k)).toBeLessThan(up)
+    }
+  })
   it("runs in the UFC Aptos workflow", () => {
     expect(readFileSync(join(root, ".github/workflows/ufc-aptos-sales-ingest.yml"), "utf8")).toMatch(/node scripts\/ufc-aptos-traits\.mjs \$flag/)
   })
