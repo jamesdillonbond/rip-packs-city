@@ -1536,6 +1536,16 @@ const PINS = [
     migration: "supabase/migrations/20260517220000_flowty_extractor_marketplace_offers_and_rpcs.sql",
   },
   {
+    fn: "ingest_pinnacle_releases",
+    test: "supabase/tests/pinnacle_capsule_ev.sql",
+    migration: "supabase/migrations/20261206182532_audit_20261206_pinnacle_release_book_and_capsule_odds.sql",
+  },
+  {
+    fn: "get_pinnacle_capsule_ev",
+    test: "supabase/tests/pinnacle_capsule_ev.sql",
+    migration: "supabase/migrations/20261206183051_audit_20261206_pinnacle_capsule_ev_no_value_with_a_packed_pool.sql",
+  },
+  {
     fn: "get_pinnacle_wallet_best_offer_total",
     test: "supabase/tests/get_pinnacle_wallet_best_offer_total.sql",
     migration: "supabase/migrations/20260724234035_audit_20260724_pinnacle_wallet_best_offer_total.sql",
