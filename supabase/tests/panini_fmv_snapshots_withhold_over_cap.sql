@@ -9,7 +9,9 @@
 --   R3. an UPDATE that raises fmv_usd above the cap follows the same rule; the other columns are untouched;
 --   R4. above $10,000 with >= 3 recorded sales -> kept, at no more than the median of the LAST 3 sales
 --       (a price under that median passes as written; an older, larger sale does not lift the ceiling;
---       a zero-amount row is not a sale).
+--       a zero-amount row is not a sale);
+--   R5. a sale with a reciprocal-flagged big_spender_wallets account as buyer or seller is not counted
+--       (Panini's six-figure prints are largely a few accounts trading with each other).
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
 -- (supabase/migrations/20261206175927_audit_20261206_panini_over_cap_price_published_when_sales_backed.sql); __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts.
@@ -20,9 +22,10 @@ BEGIN;
 
 CREATE TABLE panini_fmv_snapshots (id bigint, edition_id text, fmv_usd numeric, confidence text, algo_version text);
 CREATE TABLE panini_editions (id text PRIMARY KEY, external_id text);
-CREATE TABLE panini_sales (edition_external_id text, sold_at timestamptz, amount_usd numeric);
+CREATE TABLE panini_sales (edition_external_id text, sold_at timestamptz, amount_usd numeric, buyer text, seller text);
+CREATE TABLE big_spender_wallets (wallet_key text PRIMARY KEY, reciprocal_flag boolean NOT NULL DEFAULT false);
 
--- The helper the guard calls (same migration; not the pinned function).
+-- The helper the guard calls (not the pinned function; body from 20261206192754, which stopped counting circular trades).
 CREATE OR REPLACE FUNCTION public.panini_sales_backed_price(p_external_id text)
  RETURNS numeric
  LANGUAGE sql
@@ -37,6 +40,9 @@ AS $function$
             FROM panini_sales s
            WHERE s.edition_external_id = p_external_id
              AND s.amount_usd > 0
+             AND NOT EXISTS (SELECT 1 FROM big_spender_wallets b
+                              WHERE b.reciprocal_flag
+                                AND lower(b.wallet_key) IN (lower(s.buyer), lower(s.seller)))
            ORDER BY s.sold_at DESC
            LIMIT 3) q
 $function$;
@@ -106,6 +112,21 @@ SELECT _assert_eq((SELECT fmv_usd::text FROM panini_fmv_snapshots WHERE id = 6),
 SELECT _assert((SELECT fmv_usd IS NULL FROM panini_fmv_snapshots WHERE id = 7), 'R4: two sales and a zero-amount row are not three sales');
 SELECT _assert_eq((SELECT fmv_usd::text FROM panini_fmv_snapshots WHERE id = 8), '11500', 'R4: a price under the last-3 median passes as written');
 SELECT _assert((SELECT fmv_usd IS NULL FROM panini_fmv_snapshots WHERE id = 9), 'R1: an edition the catalogue does not know is withheld');
+
+-- R5 (2026-12-06): a sale with a reciprocal-flagged account on either side backs nothing.
+-- x10: three $150k sales, each with flagged "ringA" on one side (case differs), and nothing else -> withheld.
+-- x11: the three newest sales are ring trades at $200k; three older clean sales (median 20,000) are what count.
+INSERT INTO big_spender_wallets VALUES ('ringa', true), ('RingB', true), ('honest', false);
+INSERT INTO panini_editions VALUES ('e10','x10'),('e11','x11');
+INSERT INTO panini_sales VALUES
+  ('x10', now() - interval '3 days', 150000, 'RingA', 'collector1'), ('x10', now() - interval '2 days', 150000, 'collector2', 'RINGA'), ('x10', now() - interval '1 days', 150000, 'ringb', 'ringa'),
+  ('x11', now() - interval '3 days', 200000, 'ringa', 'ringb'), ('x11', now() - interval '2 days', 200000, 'ringb', 'ringa'), ('x11', now() - interval '1 days', 200000, 'RingA', 'honest'),
+  ('x11', now() - interval '90 days', 18000, 'honest', 'c3'), ('x11', now() - interval '80 days', 20000, 'c4', 'honest'), ('x11', now() - interval '70 days', 26000, 'c5', NULL);
+INSERT INTO panini_fmv_snapshots VALUES
+  (10, 'e10', 150000, 'MEDIUM', 'panini-1.4.2'),
+  (11, 'e11', 200000, 'MEDIUM', 'panini-1.4.2');
+SELECT _assert((SELECT fmv_usd IS NULL FROM panini_fmv_snapshots WHERE id = 10), 'R5: three sales that all involve a reciprocal-flagged account back no price');
+SELECT _assert_eq((SELECT fmv_usd::text FROM panini_fmv_snapshots WHERE id = 11), '20000', 'R5: the price is held to the last 3 sales between unflagged accounts, not the newer ring trades');
 
 UPDATE panini_fmv_snapshots SET fmv_usd = 99000 WHERE id = 8;
 SELECT _assert_eq((SELECT fmv_usd::text FROM panini_fmv_snapshots WHERE id = 8), '12000', 'R3/R4: an update above the cap is held to the last-3 median');

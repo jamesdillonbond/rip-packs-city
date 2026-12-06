@@ -13,7 +13,8 @@ BEGIN;
 
 -- Minimal stand-ins for the three tables the guard touches.
 CREATE TABLE editions (id uuid PRIMARY KEY, collection_id uuid, external_id text);
-CREATE TABLE panini_sales (edition_external_id text, sold_at timestamptz, amount_usd numeric);
+CREATE TABLE panini_sales (edition_external_id text, sold_at timestamptz, amount_usd numeric, buyer text, seller text);
+CREATE TABLE big_spender_wallets (wallet_key text PRIMARY KEY, reciprocal_flag boolean NOT NULL DEFAULT false);
 CREATE TABLE fmv_phantom_attempts (
   id bigserial PRIMARY KEY, edition_id uuid, collection_id uuid,
   attempted_fmv numeric, attempted_wap numeric, attempted_floor numeric,
@@ -22,7 +23,7 @@ CREATE TABLE fmv_snapshots (
   edition_id uuid, fmv_usd numeric, asp_usd numeric, floor_price_usd numeric,
   confidence text, sales_count_30d int);
 
--- The helper the Panini arm calls (same migration; not the pinned function).
+-- The helper the Panini arm calls (not the pinned function; body from 20261206192754, which stopped counting circular trades).
 CREATE OR REPLACE FUNCTION public.panini_sales_backed_price(p_external_id text)
  RETURNS numeric
  LANGUAGE sql
@@ -37,6 +38,9 @@ AS $function$
             FROM panini_sales s
            WHERE s.edition_external_id = p_external_id
              AND s.amount_usd > 0
+             AND NOT EXISTS (SELECT 1 FROM big_spender_wallets b
+                              WHERE b.reciprocal_flag
+                                AND lower(b.wallet_key) IN (lower(s.buyer), lower(s.seller)))
            ORDER BY s.sold_at DESC
            LIMIT 3) q
 $function$;
