@@ -691,6 +691,34 @@ function isPlayerPack(x) {
   return x.collection === "nba_top_shot" && /tip-off|top shot this|auction|reward/i.test(x.title)
 }
 
+// WAS IT ACTUALLY POSTED? (12-06). "Opened 36 h+ ago" was the whole test for "on an earlier report",
+// and Dapper opens a big drop's PRIORITY-ACCESS pre-orders days before the public ones: the 12-06
+// draft left out the Origins Case, Box and Collector Pack (priority pre-orders from Thu 12-03, public
+// Tue 12-08) as "carried over" though no post had named them. A drop is now carried over only when an
+// archived post (docs/social/posts/<date>/, last 14 days) names it; one that opened earlier but is in
+// no archive stays NEW, with a warning. If the archive cannot be read, the 36 h rule stands, with a warning.
+const POSTS_RAW = "https://raw.githubusercontent.com/jamesdillonbond/rip-packs-city/main/docs/social/posts"
+const normTitle = (t) => String(t ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+async function postedArchive(now) {
+  // Raw URLs only: the GitHub contents API answers 403 from the scheduled task's sandbox (12-06), so
+  // each of the last 14 PT dates is probed directly; a 404 is a day with no archived post.
+  try {
+    const dates = Array.from({ length: 15 }, (_, i) => new Date(now.getTime() - i * 86400000).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))
+    const got = await Promise.all(dates.map(async (d) => {
+      const x = await fetch(`${POSTS_RAW}/${d}/README.md`, { headers: { "user-agent": "rpc-x-calendar/1.0" }, signal: AbortSignal.timeout(15000) })
+      if (x.status === 404) return null
+      if (!x.ok) throw new Error(`${d}: HTTP ${x.status}`)
+      return { d, text: normTitle(await x.text()) }
+    }))
+    const found = got.filter(Boolean)
+    if (!found.length) throw new Error("no archived post in the last 14 days")
+    const all = ` ${found.map((f) => f.text).join(" ")} `
+    return { dirs: found.map((f) => f.d), has: (title) => all.includes(` ${normTitle(title)} `), error: null }
+  } catch (e) {
+    return { dirs: [], has: null, error: e.message }
+  }
+}
+
 async function drops() {
   const all = await calendar()
   const ahead = all.filter((x) => x.status !== "ended")
@@ -703,8 +731,17 @@ async function drops() {
   // started when this report runs was on an earlier report (or its follow-up), so it moves under
   // "Still on sale" — still named in full (never "+N more"), just not leading the post.
   const now = new Date()
-  const isNew = (x) => x.status === "upcoming" || Date.parse(x.start_time) > now.getTime() - 36 * 3600000
+  const posted = await postedArchive(now)
+  const openedEarlier = (x) => x.status !== "upcoming" && Date.parse(x.start_time) <= now.getTime() - 36 * 3600000
+  // Opened before last Sunday's report ran (7 days+) → that report's window held it: carried over,
+  // archived or not (the 11-08 and 11-22 reports have no archive). Opened since → carried over only
+  // when an archived post names it.
+  const beforeLastReport = (x) => Date.parse(x.start_time) <= now.getTime() - 7 * 86400000
+  const isNew = (x) => !openedEarlier(x) || (posted.has != null && !beforeLastReport(x) && !posted.has(x.title))
   const fresh = byPrice.filter(isNew)
+  const archiveWarnings = posted.has == null
+    ? [`could not read the posted-report archive (${posted.error}) — drops open 36 h+ are treated as already posted; check docs/social/posts/ by hand`]
+    : byPrice.filter((x) => openedEarlier(x) && isNew(x)).map((x) => `"${x.title}" opened ${whenPT(x.start_time)} since last Sunday's report but no archived post (${posted.dirs.join(", ")}) names it — kept in as NEW; leave it out only if it was posted`)
   const carried = byPrice.filter((x) => !isNew(x))
   if (!fresh.length && !calendarAnnouncements.length) return { skip_reason: `no NEW drop this week (still on sale from earlier reports: ${carried.map((x) => x.title).join(", ") || "none"})`, link: `${SITE}/insights/drops` }
   const lines = fresh.map(reportLine)
@@ -740,6 +777,7 @@ async function drops() {
     // A pack named for one player ends with that player's team hashtag (docs/social/x-calendar.md).
     // The calendar does not carry the team, so the drafter flags the lines to finish by hand.
     warnings_extra: [
+      ...archiveWarnings,
       // Top Shot This trade-in packs are REWARD dists in the book, so never listed: each needs a hand entry (11-16 Curry went out on no report).
       ...(calendarMeta?.needs_hand_entry ?? []).map((x) => `"${x.title}" (Top Shot dist ${x.dist_id}, from ${whenPT(x.start_time)}) is a Top Shot This trade-in pack with no hand entry — read https://nbatopshot.com/?packDetail=${x.dist_id} and add it to MANUAL_DROPS (lib/insights/manual-drops.ts), or add it to the post by hand`),
       ...(calendarMeta?.unread?.length ? [`pack book unread for ${calendarMeta.unread.join(", ")} — their drops are missing from this list`] : []),

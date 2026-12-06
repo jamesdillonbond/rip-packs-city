@@ -111,14 +111,49 @@ function paniniSerialArt(r) {
   return url.replace(/_(\d+)_(\d+)\.png$/, `_${serial}_${m[2]}.png`)
 }
 
+// WAS IT ACTUALLY POSTED? (12-06). "Opened 36 h+ ago" was the whole test for "on an earlier report",
+// and Dapper opens a big drop's PRIORITY-ACCESS pre-orders days before the public ones: the 12-06
+// draft left out the Origins Case, Box and Collector Pack (priority pre-orders from Thu 12-03, public
+// Tue 12-08) as "carried over" though no post had named them. A drop is now carried over only when an
+// archived post (docs/social/posts/<date>/, last 14 days) names it; one that opened earlier but is in
+// no archive stays NEW, with a warning. If the archive cannot be read, the 36 h rule stands, with a warning.
+const POSTS_RAW = "https://raw.githubusercontent.com/jamesdillonbond/rip-packs-city/main/docs/social/posts"
+const normTitle = (t) => String(t ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+async function postedArchive(now) {
+  // Raw URLs only: the GitHub contents API answers 403 from the scheduled task's sandbox (12-06), so
+  // each of the last 14 PT dates is probed directly; a 404 is a day with no archived post.
+  try {
+    const dates = Array.from({ length: 15 }, (_, i) => new Date(now.getTime() - i * 86400000).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))
+    const got = await Promise.all(dates.map(async (d) => {
+      const x = await fetch(`${POSTS_RAW}/${d}/README.md`, { headers: { "user-agent": "rpc-x-calendar/1.0" }, signal: AbortSignal.timeout(15000) })
+      if (x.status === 404) return null
+      if (!x.ok) throw new Error(`${d}: HTTP ${x.status}`)
+      return { d, text: normTitle(await x.text()) }
+    }))
+    const found = got.filter(Boolean)
+    if (!found.length) throw new Error("no archived post in the last 14 days")
+    const all = ` ${found.map((f) => f.text).join(" ")} `
+    return { dirs: found.map((f) => f.d), has: (title) => all.includes(` ${normTitle(title)} `), error: null }
+  } catch (e) {
+    return { dirs: [], has: null, error: e.message }
+  }
+}
+
 async function dropsItems() {
   const r = await fetch(`${API}/pack-calendar`, { headers: { "user-agent": "rpc-x-calendar/1.0" } })
   if (!r.ok) throw new Error(`pack-calendar: HTTP ${r.status}`)
   const d = await r.json()
   const unread = Object.entries(d.meta?.complete_at ?? {}).filter(([, at]) => !at).map(([k]) => k)
   const excluded = new Set((arg("exclude") ?? "").split(",").map((s) => s.trim()).filter(Boolean))
-  // New drops only, as in x-draft.mjs (Trevor, 11-15): one already on sale for 36 h+ was on an earlier report.
-  const isNew = (x) => x.status === "upcoming" || Date.parse(x.start_time) > Date.now() - 36 * 3600000
+  // New drops only, as in x-draft.mjs (Trevor, 11-15): a drop open 36 h+ is left out only when an
+  // archived post named it (12-06: postedArchive above). Unreadable archive → the 36 h rule alone.
+  const posted = await postedArchive(new Date())
+  const openedEarlier = (x) => x.status !== "upcoming" && Date.parse(x.start_time) <= Date.now() - 36 * 3600000
+  // Opened before last Sunday's report ran (7 days+) → that report's window held it: carried over,
+  // archived or not (the 11-08 and 11-22 reports have no archive). Opened since → carried over only
+  // when an archived post names it.
+  const beforeLastReport = (x) => Date.parse(x.start_time) <= Date.now() - 7 * 86400000
+  const isNew = (x) => !openedEarlier(x) || (posted.has != null && !beforeLastReport(x) && !posted.has(x.title))
   const ahead = (d.drops ?? []).filter((x) => x.status !== "ended" && isNew(x) && !excluded.has(x.dist_id))
   // Same order as the thread: priciest first.
   ahead.sort((a, b) => (b.retail_usd ?? 0) - (a.retail_usd ?? 0) || a.start_time.localeCompare(b.start_time))
