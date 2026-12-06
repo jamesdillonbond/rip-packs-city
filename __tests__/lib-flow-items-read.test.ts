@@ -259,7 +259,7 @@ describe("a Baller's page is keyed by template (2026-12-06)", () => {
 describe("BALLERZ holder board and summary (2026-12-06)", () => {
   it("the board maps rows; a failed or misshapen read is ok:false, never 'no holders'", async () => {
     state.queue.push({ data: { total: 9902, located: 49, holders: 10, oldest_check: "a", newest_check: "b", top: [{ holder_address: "0xab", username: null, ballerz: "11", best_overall: "91.5", teams: 9 }] }, error: null })
-    expect(await readBallerzHolderBoard(25)).toEqual({ ok: true, value: { total: 9902, located: 49, holders: 10, system_held: 0, oldest_check: "a", newest_check: "b", top: [{ holder_address: "0xab", username: null, ballerz: 11, best_overall: 91.5, teams: 9 }] } })
+    expect(await readBallerzHolderBoard(25)).toEqual({ ok: true, value: { total: 9902, located: 49, holders: 10, system_held: 0, evm_held: 0, evm_wallets: 0, oldest_check: "a", newest_check: "b", top: [{ holder_address: "0xab", username: null, ballerz: 11, best_overall: 91.5, teams: 9 }] } })
     expect(called("rpc")[0]).toEqual(["get_ballerz_holder_board", { p_limit: 25 }])
     state.queue.push({ data: null, error: { message: "down" } })
     expect(await readBallerzHolderBoard()).toEqual({ ok: false, error: "down" })

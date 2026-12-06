@@ -29,6 +29,8 @@ export const VENUE_LABEL: Record<string, string> = {
   dapper_storefront_v2: "Listing",
   dapper_offers_v2: "Offer",
   flowty_storefront_v2: "Flowty",
+  // 2026-12-06: a Baller bridged to Flow EVM and bought on OpenSea, paid in FLOW.
+  opensea_flow_evm: "OpenSea",
 }
 
 /** A one-line description of what was sold: rating + positions for a Player, division for a Club. */
@@ -46,8 +48,19 @@ export function itemHref(collectionUrlSlug: string, kind: FlowItemKind, nftId: n
   return `/${collectionUrlSlug}/item/${kind}/${nftId}`
 }
 
+/** A Cadence transaction, or (0x + 64 hex) a Flow EVM one on the EVM explorer. */
 export function flowscanTxHref(tx: string): string {
-  return `https://www.flowscan.io/tx/${tx}`
+  return /^0x[0-9a-f]{64}$/i.test(tx) ? `https://evm.flowscan.io/tx/${tx}` : `https://www.flowscan.io/tx/${tx}`
+}
+
+/** A Gaia NFT bridged to Flow EVM, on the EVM explorer (token id = Gaia NFT id). */
+export function gaiaEvmTokenHref(nftId: number | string): string {
+  return `https://evm.flowscan.io/token/0x798b0effe43a1144acf1be107f2e04bc5688fab6/instance/${nftId}`
+}
+
+/** A Flow EVM address (0x + 40 hex). Cadence addresses are 0x + 16 hex. */
+export function isEvmAddress(a: string | null | undefined): a is string {
+  return typeof a === "string" && /^0x[0-9a-f]{40}$/i.test(a)
 }
 
 /**

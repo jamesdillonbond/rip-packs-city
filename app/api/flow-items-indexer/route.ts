@@ -9,6 +9,7 @@ import { readBallerzTemplates, readPackTemplates } from "@/lib/flow-items/catalo
 import { fetchEventRange, readFromHolders, runScript } from "@/lib/flow-items/chain"
 import { applyGaiaDeposits, runBallerzCensus, scanGaiaDeposits } from "@/lib/flow-items/census"
 import { runMflSquadCensus } from "@/lib/flow-items/mfl-census"
+import { runBallerzEvmRead } from "@/lib/flow-items/evm"
 
 // ── Item-grain Flow sales indexer: MFL (players, clubs, packs) + BALLERZ ──────────
 //
@@ -38,6 +39,16 @@ const CENSUS_PIPELINE = "ballerz-holder-census"
 // 2026-12-06: ?mode=mfl-census — how many MFL Players / Clubs / Packs each known wallet holds
 // (lib/flow-items/mfl-census.ts). Daily from vercel.json, 50 minutes after the BALLERZ census.
 const MFL_CENSUS_PIPELINE = "mfl-squad-census"
+// 2026-12-06: ?mode=evm — BALLERZ bridged to Flow EVM: their holders and OpenSea (Seaport) sales,
+// read from the EVM explorer (lib/flow-items/evm.ts). Daily from vercel.json, after the census.
+const EVM_PIPELINE = "ballerz-evm-read"
+
+/** A bounded JSON GET for the EVM explorer and the FLOW price read: throws on a non-200 or a timeout. */
+async function fetchJsonBounded(url: string): Promise<unknown> {
+  const res = await fetch(url, { headers: { accept: "application/json", "user-agent": "rippackscity.com flow-items-indexer" }, signal: AbortSignal.timeout(20_000), cache: "no-store" })
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${new URL(url).host}`)
+  return res.json()
+}
 const CURSOR_ID = "flow-items-indexer"
 const MAX_RANGE = 60_000
 
@@ -293,6 +304,21 @@ export async function POST(req: NextRequest) {
       found: Number(r.counts.ballerz_read ?? 0),
       written: Number(r.counts.ballerz_written ?? 0),
       skipped: Number(r.counts.nfts_unread ?? 0),
+      ok: r.ok,
+      error: r.error,
+      extra,
+    }, "ballerz")
+    return NextResponse.json({ ok: r.ok, error: r.error, ...extra }, { status: r.ok ? 200 : 500 })
+  }
+
+  if (mode === "evm") {
+    await writeInvocationHeartbeat({ pipeline: EVM_PIPELINE, startedAtMs: start })
+    const r = await runBallerzEvmRead(db, fetchJsonBounded, new Date().toISOString())
+    const extra = { ...r.counts, elapsed_ms: Date.now() - start }
+    await logRun(EVM_PIPELINE, startedAt, {
+      found: Number(r.counts.ballerz_on_evm ?? 0) + Number(r.counts.sales_found ?? 0),
+      written: Number(r.counts.holders_written ?? 0) + Number(r.counts.sales_written ?? 0),
+      skipped: Number(r.counts.ballerz_unmatched ?? 0),
       ok: r.ok,
       error: r.error,
       extra,

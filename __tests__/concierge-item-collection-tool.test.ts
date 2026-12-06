@@ -207,7 +207,7 @@ describe("2026-12-06 — transfers and the claim threshold", () => {
 describe("get_item_collection — BALLERZ lookups", () => {
   const baller = { template_id: 1741, set_id: 2, baller_number: 1769, title: "BALLER #1769", team: "Seattle Scream", role: "Player", body: "Human IV", hair: "Cheetah", jersey: "Home", accessories: "None", jersey_number: "26", shooting: 84, playmaking: 85, defense: 82, dunks: 88, overall: 84.8, image_url: null }
   const profile = { baller, total: 9902, ranks: { overall: 1047, shooting: 2806, playmaking: 2398, defense: 3704, dunks: 1432 }, counts: { team: 242, role: 9509, body: 1746, hair: 266, jersey: 4833, accessories: 3372 }, team_rank: 34, nft: null, sales: { n: 0, last_price_usd: null, last_sold_at: null } }
-  const board = { total: 9902, located: 6100, holders: 640, system_held: 23, oldest_check: null, newest_check: null, top: [{ holder_address: "0xab08c6d1bd71756a", username: "windmill_jam19", ballerz: 137, best_overall: 95.5, teams: 40 }, { holder_address: "0xf9a553d3cf85a4f4", username: null, ballerz: 66, best_overall: 91.5, teams: 30 }] }
+  const board = { total: 9902, located: 6100, holders: 640, system_held: 23, evm_held: 0, evm_wallets: 0, oldest_check: null, newest_check: null, top: [{ holder_address: "0xab08c6d1bd71756a", username: "windmill_jam19", ballerz: 137, best_overall: 95.5, teams: 40 }, { holder_address: "0xf9a553d3cf85a4f4", username: null, ballerz: 66, best_overall: 91.5, teams: 30 }] }
   const bdeps = (over: Partial<ItemCollectionToolDeps> = {}) => deps({
     readBallerz: async () => ({ ok: true, value: { rows: [baller], total: 1 } }),
     readBallerProfile: async () => ({ ok: true, value: profile }),
@@ -237,6 +237,14 @@ describe("get_item_collection — BALLERZ lookups", () => {
     const out = await runItemCollectionTool({ ballerNumber: 1769 }, "ballerz", bdeps({ readBallerProfile: async () => ({ ok: true, value: { ...profile, nft: { nft_id: 30937, holder_address: "0x9eef2e4511390ce4", holder_checked_at: null, username: null, label: "BALLERZ project wallet" } } }) }))
     const b = (out.baller as { ballerz: Array<Record<string, unknown>> }).ballerz[0]
     expect(b.holder).toMatchObject({ status: "system_wallet", wallet_is: "BALLERZ project wallet" })
+  })
+
+  it("a Baller bridged to Flow EVM is reported as on EVM, with no binder offered", async () => {
+    const evm = "0x000000000000000000000002acd88081197a0529"
+    const out = await runItemCollectionTool({ ballerNumber: 1769 }, "ballerz", bdeps({ readBallerProfile: async () => ({ ok: true, value: { ...profile, nft: { nft_id: 8599, holder_address: evm, holder_checked_at: null, username: null, label: null } } }) }))
+    const b = (out.baller as { ballerz: Array<Record<string, unknown>> }).ballerz[0]
+    expect(b.holder).toMatchObject({ status: "on_flow_evm", evm_wallet: evm })
+    expect(JSON.stringify(b.holder)).not.toContain("binder\":")
   })
 
   it("three states for the lookup: no such number, a failed catalog read, a failed profile read", async () => {

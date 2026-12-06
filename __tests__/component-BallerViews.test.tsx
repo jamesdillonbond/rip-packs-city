@@ -88,6 +88,18 @@ describe("BallerDetail", () => {
     expect(out).not.toContain("Held by")
   })
 
+  // 2026-12-06: a Baller bridged to Flow EVM is held by a 0x + 40-hex wallet no binder can open.
+  it("a Baller on Flow EVM says so, links the EVM explorer and never a binder", async () => {
+    const evm = "0x000000000000000000000002acd88081197a0529"
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 8599, holder_address: evm, holder_checked_at: null, username: null, label: null } } })
+    const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(out).toContain('data-state="on-evm"')
+    expect(out).toContain("Bridged to Flow EVM, where it can be listed on OpenSea")
+    expect(out).toContain('href="https://evm.flowscan.io/token/0x798b0effe43a1144acf1be107f2e04bc5688fab6/instance/8599"')
+    expect(out).not.toContain(`/ballerz/collection?wallet=${evm}`)
+    expect(out).not.toContain("Held by")
+  })
+
   // 2026-12-06: 23 Gaia set 3 Ballerz sit in the project's own wallet (a Gaia set creator).
   it("a Baller in a system wallet names whose wallet it is and never says 'Held by'", async () => {
     reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 30937, holder_address: "0x9eef2e4511390ce4", holder_checked_at: null, username: null, label: "BALLERZ project wallet" } } })
@@ -152,7 +164,7 @@ describe("BallerDetail", () => {
 describe("BallerzOverviewPanels", () => {
   const facets = { ok: true as const, value: { total: 9902, teams: [{ team: "Oregon Wagons", n: 9 }], bodies: [], roles: [] } }
   const summary = { ok: true as const, value: { sales: { n: 48, transfers: 1, first_at: "2026-01-24T23:19:05Z", last_at: "2026-04-22T21:02:08Z", median_usd: 41, max_usd: 1000, volume_usd: 5851.71 }, top_rated: [baller] } }
-  const board = { ok: true as const, value: { total: 9902, located: 6100, holders: 640, system_held: 23, oldest_check: null, newest_check: null, top: [{ holder_address: "0xab08c6d1bd71756a", username: "windmill_jam19", ballerz: 137, best_overall: 95.5, teams: 40 }, { holder_address: "0xf9a553d3cf85a4f4", username: null, ballerz: 66, best_overall: 91.5, teams: 30 }] } }
+  const board = { ok: true as const, value: { total: 9902, located: 6100, holders: 640, system_held: 23, evm_held: 0, evm_wallets: 0, oldest_check: null, newest_check: null, top: [{ holder_address: "0xab08c6d1bd71756a", username: "windmill_jam19", ballerz: 137, best_overall: 95.5, teams: 40 }, { holder_address: "0xf9a553d3cf85a4f4", username: null, ballerz: 66, best_overall: 91.5, teams: 30 }] } }
 
   it("the holder board is worded as what RPC found, by username where known", async () => {
     const out = await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} />)
@@ -162,6 +174,12 @@ describe("BallerzOverviewPanels", () => {
     expect(out).toContain("@windmill_jam19")
     expect(out).toContain("0xf9a5…a4f4")
     expect(out).toContain("Oregon Wagons · 9")
+  })
+
+  it("Ballerz bridged to Flow EVM are counted apart, and not mentioned when there are none", async () => {
+    expect(await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} />)).not.toContain("Flow EVM")
+    const withEvm = { ok: true as const, value: { ...board.value, evm_held: 17, evm_wallets: 6 } }
+    expect(await html(<BallerzOverviewPanels facets={facets} summary={summary} board={withEvm} />)).toContain("17 more are bridged to Flow EVM, in 6 wallets there, where OpenSea lists them.")
   })
 
   it("recorded sales are history with their dates, and no figure is called a price or value", async () => {

@@ -346,6 +346,8 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
                 ? { status: "not_located", message: "RPC has not found this Baller in a wallet it knows. Say so; do not guess a holder." }
                 : v.nft.holder_address === null
                   ? { status: "moved", message: "It left the wallet RPC last found it in and has not been found since." }
+                  : /^0x[0-9a-f]{40}$/i.test(v.nft.holder_address)
+                    ? { status: "on_flow_evm", evm_wallet: v.nft.holder_address, checked_at: v.nft.holder_checked_at, message: "Bridged to Flow EVM, where it can be listed on OpenSea. RPC has no binder page for an EVM wallet; do not offer one." }
                   : v.nft.label
                     ? { status: "system_wallet", wallet_is: v.nft.label, wallet: v.nft.holder_address, checked_at: v.nft.holder_checked_at, message: "Not a collector's wallet — say whose it is; do not call it the holder or a collector." }
                   : { status: "located", username: v.nft.username, wallet: v.nft.holder_address, checked_at: v.nft.holder_checked_at, binder: `${pages.binder}?wallet=${v.nft.holder_address}` },
@@ -368,6 +370,7 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
             ballerz_located: hb.value.located,
             wallets_holding: hb.value.holders,
             ...(hb.value.system_held > 0 ? { held_by_the_project_wallet: hb.value.system_held } : {}),
+            ...(hb.value.evm_held > 0 ? { bridged_to_flow_evm: { ballerz: hb.value.evm_held, evm_wallets: hb.value.evm_wallets, note: "Not in located or the holder ranking. OpenSea lists these." } } : {}),
             top_holders: hb.value.top.map((t) => ({ collector: t.username ? `@${t.username}` : t.holder_address, ballerz: t.ballerz, teams: t.teams, best_overall: t.best_overall, binder: `${pages.binder}?wallet=${t.holder_address}` })),
             rule: "RPC checks every Flow wallet it has seen once a day. Ballerz in wallets it has never seen are NOT counted, so say 'RPC has found N of M' and 'among wallets RPC knows' — never 'the top holder' or 'all holders' without that qualifier.",
           }

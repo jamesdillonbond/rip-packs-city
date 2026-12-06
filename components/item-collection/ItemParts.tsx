@@ -64,7 +64,7 @@ export function SalesTable({ rows, urlSlug, showItem = true }: { rows: SaleView[
               <td className="rpc-table-cell--muted">{r.kind === "baller" && r.team ? r.team : itemSubtitle(r.kind, r.overall_at_sale, r.positions_at_sale, r.division_at_sale)}</td>
               <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCurrency(r.price_usd)}</td>
               <td className="rpc-table-cell--muted">
-                {r.transfer ? <span title="Sold for a cent or two: a collector moving it between wallets. Left out of every price on RPC.">Transfer</span> : r.is_primary ? "Primary" : (VENUE_LABEL[r.venue] ?? r.venue)}
+                {r.transfer ? <span title="Sold for a cent or two: a collector moving it between wallets. Left out of every price on RPC.">Transfer</span> : r.is_primary ? "Primary" : r.venue === "opensea_flow_evm" ? <span title="Bought on OpenSea on Flow EVM and paid in FLOW. The dollar price is that FLOW at the FLOW price of the minute it sold.">OpenSea</span> : (VENUE_LABEL[r.venue] ?? r.venue)}
               </td>
               <td className="rpc-table-cell--muted">
                 <a href={flowscanTxHref(r.transaction_hash)} target="_blank" rel="noopener noreferrer" title={shortDatePt(r.sold_at)}>

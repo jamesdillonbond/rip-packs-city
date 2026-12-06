@@ -24,7 +24,7 @@ import {
   type Read,
 } from "@/lib/flow-items/read"
 import { BALLERZ_COLLECTION_ID } from "@/lib/flow-items/registry"
-import { ballerHref, shortAddress, shortDatePt, timeAgo, topPercent } from "@/lib/flow-items/format"
+import { ballerHref, gaiaEvmTokenHref, isEvmAddress, shortAddress, shortDatePt, timeAgo, topPercent } from "@/lib/flow-items/format"
 import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
 
 /** Ballerz art is 24×24-style pixel art: scale it with hard edges, never smoothed. */
@@ -194,6 +194,12 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
           <p style={muted} data-state="not-located">{"RPC has not found this Baller in a wallet it knows. It checks every Flow wallet it has seen once a day; a wallet it has never seen isn't checked."}</p>
         ) : p.nft.holder_address === null ? (
           <p style={muted} data-state="moved">{`This Baller (Gaia NFT #${p.nft.nft_id}) left the wallet RPC last found it in${p.nft.holder_checked_at ? `, checked ${timeAgo(p.nft.holder_checked_at)}` : ""}, and RPC has not found it since.`}</p>
+        ) : isEvmAddress(p.nft.holder_address) ? (
+          <p style={muted} data-state="on-evm">
+            {"Bridged to Flow EVM, where it can be listed on OpenSea. It is in wallet "}
+            <a href={gaiaEvmTokenHref(p.nft.nft_id)} target="_blank" rel="noopener noreferrer">{shortAddress(p.nft.holder_address)}</a>
+            {` as token #${p.nft.nft_id}${p.nft.holder_checked_at ? `, checked ${timeAgo(p.nft.holder_checked_at)}` : ""}. RPC's binder opens Flow wallets only, so this one has no binder page.`}
+          </p>
         ) : p.nft.label ? (
           <p style={muted} data-state="system-wallet">
             {`In the ${p.nft.label} (`}
@@ -290,7 +296,7 @@ export function BallerzOverviewPanels({ facets, summary, board }: { facets: Read
         ) : (
           <>
             <p style={{ ...muted, marginBottom: 12 }}>
-              {`RPC has found ${formatCount(board.value.located)} of ${formatCount(board.value.total)} Ballerz in ${formatCount(board.value.holders)} wallets. It checks every Flow wallet it has seen once a day; Ballerz in wallets it has never seen are not counted, so this is not every holder.${board.value.system_held > 0 ? ` ${formatCount(board.value.system_held)} more ${board.value.system_held === 1 ? "is" : "are"} in the BALLERZ project's own wallet and ${board.value.system_held === 1 ? "is" : "are"} left off this table.` : ""}`}
+              {`RPC has found ${formatCount(board.value.located)} of ${formatCount(board.value.total)} Ballerz in ${formatCount(board.value.holders)} wallets. It checks every Flow wallet it has seen once a day; Ballerz in wallets it has never seen are not counted, so this is not every holder.${board.value.system_held > 0 ? ` ${formatCount(board.value.system_held)} more ${board.value.system_held === 1 ? "is" : "are"} in the BALLERZ project's own wallet and ${board.value.system_held === 1 ? "is" : "are"} left off this table.` : ""}${board.value.evm_held > 0 ? ` ${formatCount(board.value.evm_held)} more ${board.value.evm_held === 1 ? "is" : "are"} bridged to Flow EVM, in ${formatCount(board.value.evm_wallets)} ${board.value.evm_wallets === 1 ? "wallet" : "wallets"} there, where OpenSea lists them.` : ""}`}
               {board.value.oldest_check ? ` Oldest check: ${timeAgo(board.value.oldest_check)}.` : ""}
             </p>
             <div className="rpc-table-wrapper">

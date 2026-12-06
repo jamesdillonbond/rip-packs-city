@@ -694,6 +694,9 @@ export interface HolderBoard {
   holders: number
   /** Ballerz found in a system account (the BALLERZ project's own wallet): not in `located` or `holders`. 0 on a pre-12-06 function. */
   system_held: number
+  /** Ballerz bridged to Flow EVM (a 0x + 40-hex holder), and the EVM wallets holding them: not in `located` or `holders`. 0 on a pre-EVM function. */
+  evm_held: number
+  evm_wallets: number
   oldest_check: string | null
   newest_check: string | null
   top: Array<{ holder_address: string; username: string | null; ballerz: number; best_overall: number | null; teams: number }>
@@ -713,6 +716,8 @@ export async function readBallerzHolderBoard(limit = 25): Promise<Read<HolderBoa
       value: {
         total, located, holders,
         system_held: num(d.system_held) ?? 0,
+        evm_held: num(d.evm_held) ?? 0,
+        evm_wallets: num(d.evm_wallets) ?? 0,
         oldest_check: (d.oldest_check as string | null) ?? null,
         newest_check: (d.newest_check as string | null) ?? null,
         top: (d.top as Array<Record<string, unknown>>).map((t) => ({

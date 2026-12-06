@@ -86,7 +86,7 @@ beforeEach(() => {
   reads.summary.mockResolvedValue({ ok: true, value: { sales: { n: 0, transfers: 0, first_at: null, last_at: null, median_usd: null, max_usd: null, volume_usd: null }, top_rated: [] } })
   reads.team.mockReset().mockResolvedValue({ ok: true, value: null })
   reads.held.mockReset().mockResolvedValue({ ok: true, value: new Set<number>() })
-  reads.board.mockResolvedValue({ ok: true, value: { total: 9902, located: 0, holders: 0, system_held: 0, oldest_check: null, newest_check: null, top: [] } })
+  reads.board.mockResolvedValue({ ok: true, value: { total: 9902, located: 0, holders: 0, system_held: 0, evm_held: 0, evm_wallets: 0, oldest_check: null, newest_check: null, top: [] } })
   reads.clubs.mockResolvedValue({ ok: true, value: [] })
   reads.opening.mockResolvedValue({ ok: true, value: null })
   reads.packReturns.mockResolvedValue({ ok: true, value: [] })
