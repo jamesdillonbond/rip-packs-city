@@ -61,8 +61,8 @@ export default function UfcAptosSupplyBoards({ boards, failed, accent }: { board
       <List
         testId="ufc-supply-scarcest"
         label="Fewest on Aptos"
-        note="Editions with the fewest Moments in collectors' wallets on Aptos. More can arrive: any Moment still on Flow can be migrated."
-        empty="No edition has a Moment in a collector's wallet on Aptos yet."
+        note="Editions with the fewest Moments in collectors' wallets on Aptos while more of the mint is still on Flow. More can arrive: any of those can be migrated."
+        empty="Every edition with Moments on Aptos has its whole mint there."
         rows={boards.scarcest}
         lead={(r) => `${n(r.float)} on Aptos`}
         sub={(r) => `of ${n(r.minted)} minted · ${n(r.holders)} ${r.holders === 1 ? "holder" : "holders"}`}

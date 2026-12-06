@@ -16,9 +16,11 @@ const c = (id: string, cur: number | null, max: number | null, holders: number |
 })
 
 describe("pickUfcAptosSupplyBoards", () => {
-  it("scarcest = smallest collector float (on Aptos minus UFC Strike's stock), at least 1; smaller mint breaks a tie", () => {
-    const { scarcest } = pickUfcAptosSupplyBoards([c("a", 10, 3000, 4, 8), c("b", 2, 1000, 2, 0), c("c", 2, 500, 1, 0), c("d", 5, 100, 1, 5), c("e", 900, 3000, 300, 10)])
-    expect(scarcest.map((r) => `${r.editionId}:${r.float}`)).toEqual(["c:2", "b:2", "a:2", "e:890"])
+  it("scarcest = smallest collector float (on Aptos minus UFC Strike's stock), at least 1; the larger mint breaks a tie", () => {
+    const { scarcest } = pickUfcAptosSupplyBoards([c("a", 10, 3000, 4, 8), c("b", 2, 1000, 2, 0), c("c", 2, 500, 1, 0), c("d", 5, 100, 1, 5), c("e", 900, 3000, 300, 10), c("f", 1, 1, 1, 0)])
+    expect(scarcest.map((r) => `${r.editionId}:${r.float}`)).toEqual(["a:2", "b:2", "c:2", "e:890"])
+    // a 1-of-1 whose one Moment is on Aptos is scarce by its mint, not by migration: not in this list
+    expect(scarcest.find((r) => r.editionId === "f")).toBeUndefined()
     expect(scarcest.find((r) => r.editionId === "d")).toBeUndefined() // all of it is UFC Strike's own: no collector float
   })
   it("store stock = most held by UFC Strike, at least 1", () => {

@@ -7,7 +7,10 @@
 --   · an edition with no split — or a split older than 3 days, or one whose parts
 --     exceed its whole — is collector_held NULL: it adds nothing to mcap_usd but still
 --     counts in `editions` / mcap_minted_usd, so a partial sum reads as partial;
---   · a collection with no source (UFC) reports mcap_usd NULL, never $0;
+--   · a collection with no source (UFC without a fresh Aptos census) reports mcap_usd NULL, never $0;
+--   · UFC Strike (2026-12-06): with a census read within 4 days, collector-held = Moments on Aptos minus UFC
+--     Strike's own wallets and its own live listings; Moments still on Flow are not counted; burned stays
+--     unknown; a census older than 4 days is no source at all;
 --   · unknown collection → zero rows; unknown grain → 22023; p_limit clamps 1..500;
 --   · team highlights are not players; known caps rank ahead of unknown ones;
 --   · refresh_market_cap_current: entity rows match each page's own slug rule
@@ -20,8 +23,9 @@
 --     the baseline day is added to the 7-day baseline, so a re-price is not a market move; one dated on
 --     or before the baseline day is not.
 --
--- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261003213500_audit_20261003_market_cap_current_daily_history_and_four_more_supply_sources.sql);
+-- The function DDL below is a VERBATIM copy of the committed migrations (market_cap_edition_rows:
+-- supabase/migrations/20261206212733_audit_20261206_ufc_market_cap_from_aptos_census.sql; the others as registered in the drift guard,
+-- originally supabase/migrations/20261003213500_audit_20261003_market_cap_current_daily_history_and_four_more_supply_sources.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if a copy drifts from it.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -64,6 +68,8 @@ CREATE TABLE public.atlas_edition_supply (
   listed bigint, hidden bigint, max_mint bigint, fetched_at timestamptz
 );
 CREATE TABLE public.edition_fmv_current (edition_id uuid, fmv_usd numeric, confidence text);
+CREATE TABLE public.ufc_aptos_collections (aptos_collection_id text, edition_id uuid, current_supply integer, issuer_held integer, census_read_at timestamptz);
+CREATE TABLE public.ufc_aptos_listings (token_data_id text, edition_id uuid, seller text, last_checked_at timestamptz);
 CREATE TABLE public.pinnacle_catalog (
   render_id text, edition_id text, set_name text, edition_type text, series_name text,
   total_minted integer, fmv_usd numeric, fmv_confidence text, characters text[], franchises text[]
@@ -225,6 +231,19 @@ AS $function$
      AND c.slug = 'panini_blockchain'
     LEFT JOIN mv_candy_scarcity_board cs
       ON c.slug = 'candy_mlb' AND cs.external_id = e.external_id
+    -- UFC Strike (2026-12-06): the Aptos holder census. Fresh = read to its end within 4 days.
+    LEFT JOIN ufc_aptos_collections ua
+      ON c.slug = 'ufc_strike' AND ua.edition_id = e.id
+     AND ua.census_read_at > now() - interval '4 days'
+    -- UFC Strike's own live listings sit in listing objects, not in its wallets: still issuer stock.
+    LEFT JOIN (
+      SELECT l.edition_id, count(*) AS n
+        FROM ufc_aptos_listings l
+       WHERE l.seller IN ('0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f',
+                          '0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb')
+         AND l.last_checked_at > now() - interval '3 days'
+       GROUP BY l.edition_id
+    ) uo ON c.slug = 'ufc_strike' AND uo.edition_id = e.id
     LEFT JOIN edition_fmv_current f ON f.edition_id = e.id
     CROSS JOIN LATERAL (
       SELECT CASE
@@ -234,6 +253,8 @@ AS $function$
         WHEN p.mint_cap IS NOT NULL THEN 'panini'
         WHEN cs.circulation_count > 0 AND cs.sealed IS NOT NULL AND cs.circulating IS NOT NULL
              AND cs.circulation_count - cs.sealed - cs.circulating >= 0 THEN 'candy'
+        WHEN ua.current_supply IS NOT NULL AND ua.issuer_held IS NOT NULL
+             AND ua.current_supply - ua.issuer_held - coalesce(uo.n, 0) >= 0 THEN 'aptos_census'
       END AS src
     ) k
     CROSS JOIN LATERAL (
@@ -250,11 +271,15 @@ AS $function$
         CASE k.src WHEN 'atlas_badge'  THEN b.hidden_in_packs
                    WHEN 'atlas_supply' THEN g.hidden
                    WHEN 'panini'       THEN p.still_in_packs
-                   WHEN 'candy'        THEN cs.sealed END::bigint AS issuer_held,
+                   WHEN 'candy'        THEN cs.sealed
+                   WHEN 'aptos_census' THEN ua.issuer_held + coalesce(uo.n, 0) END::bigint AS issuer_held,
         CASE k.src WHEN 'atlas_badge'  THEN b.circulation_count - b.burned - b.hidden_in_packs
                    WHEN 'atlas_supply' THEN g.minted - g.burned - g.hidden
                    WHEN 'panini'       THEN p.pulled_count
-                   WHEN 'candy'        THEN cs.circulating END::bigint AS collector_held
+                   WHEN 'candy'        THEN cs.circulating
+                   -- Moments on Aptos in collectors' wallets. A Moment that never left Flow is neither
+                   -- burned nor issuer-held nor counted here: it cannot be bought or sold anywhere.
+                   WHEN 'aptos_census' THEN ua.current_supply - ua.issuer_held - coalesce(uo.n, 0) END::bigint AS collector_held
     ) s
     WHERE p_collection IS NULL OR c.slug = p_collection
 
@@ -697,6 +722,28 @@ SELECT _assert_eq((SELECT string_agg(collection_slug, ',') FROM get_market_cap_b
   'every known cap ranks ahead of every unknown one');
 SELECT _assert((SELECT bool_and(mcap_usd_7d_ago IS NULL) FROM get_market_cap_board('collection')),
   'no daily history yet → the 7-day figure is NULL, never 0');
+
+-- UFC Strike on the Aptos census (2026-12-06). Edition u1: minted 1000, FMV 3. On Aptos 300, of which UFC
+-- Strike's wallets hold 20 and its own live listings 5 (a collector's listing and a stale own listing do
+-- not count as issuer stock): collector-held 275, cap 825. Burned stays unknown.
+INSERT INTO public.ufc_aptos_collections VALUES ('0xc1', '00000000-0000-0000-0000-000000000e09', 300, 20, now() - interval '1 day');
+INSERT INTO public.ufc_aptos_listings
+SELECT 't' || g, '00000000-0000-0000-0000-000000000e09', '0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f', now() - interval '1 hour' FROM generate_series(1, 5) g;
+INSERT INTO public.ufc_aptos_listings VALUES
+  ('tc', '00000000-0000-0000-0000-000000000e09', '0xcollector', now() - interval '1 hour'),
+  ('ts', '00000000-0000-0000-0000-000000000e09', '0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f', now() - interval '9 days');
+SELECT _assert_eq((SELECT mcap_usd || '/' || collector_held || '/' || issuer_held || '/' || minted || '/' || coalesce(burned::text, 'null') || '/' || mcap_minted_usd
+                   FROM get_market_cap_board('collection', 'ufc_strike')),
+  '825.00/275/25/1000/null/3000.00', 'UFC cap = FMV x Moments on Aptos in collectors'' wallets; own wallets and own live listings are issuer stock; Flow Moments are not counted');
+SELECT _assert_eq((SELECT supply_source FROM market_cap_edition_rows('ufc_strike', false)), 'aptos_census', 'UFC supply source is the Aptos census');
+-- A census older than 4 days is no source: unknown again, never the stale figure.
+UPDATE public.ufc_aptos_collections SET census_read_at = now() - interval '5 days';
+SELECT _assert((SELECT mcap_usd IS NULL AND collector_held IS NULL AND mcap_minted_usd = 3000 FROM get_market_cap_board('collection', 'ufc_strike')),
+  'a stale Aptos census reports an UNKNOWN UFC cap, not the old one');
+-- Parts above the whole (own stock exceeds what is on Aptos) is not a reading either.
+UPDATE public.ufc_aptos_collections SET census_read_at = now(), current_supply = 10;
+SELECT _assert((SELECT mcap_usd IS NULL FROM get_market_cap_board('collection', 'ufc_strike')), 'UFC own stock above the Aptos supply is unknown, not negative');
+DELETE FROM public.ufc_aptos_listings; DELETE FROM public.ufc_aptos_collections;
 
 -- ── Refusals ───────────────────────────────────────────────────────────────
 SELECT _assert_eq((SELECT count(*)::text FROM get_market_cap_board('collection', 'candy_mlbx')), '0',

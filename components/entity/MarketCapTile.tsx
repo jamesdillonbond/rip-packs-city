@@ -115,7 +115,8 @@ export function MarketCapTileBody({
               // internal, 10-18), and false as worded: it read "0% priced from
               // sales" on editions priced from their own recent sales (a LOW
               // sales-priced edition counts 0). The sub now says what the cap is.
-              ? `collector-held × FMV${closing}`
+              // 2026-12-06: UFC Strike's cap counts Moments on Aptos only (the Aptos holder census); say so.
+              ? `${row.collection_slug === "ufc_strike" ? "collector-held on Aptos" : "collector-held"} × FMV${closing}`
               : row.mcap_minted_usd != null
                 ? `≤ ${fmtUsdCompact(row.mcap_minted_usd)} on minted supply${closing}`
                 : unknownCapReason(row, group === "edition")
@@ -173,7 +174,11 @@ export function MarketCapTileBody({
         </div>
       )}
       <div className="rpc-mono" style={{ marginTop: 10, fontSize: 10, lineHeight: 1.6, color: "var(--rpc-text-muted)" }}>
-        FMV × collector-held supply — burned {units} and the issuer&apos;s sealed / unreleased stock taken out.
+        {row.collection_slug === "ufc_strike" && known
+          // 2026-12-06: UFC Strike's supply is the Aptos holder census. No burn count is read, and a Moment
+          // that never left Flow has no market, so neither is claimed.
+          ? <>FMV × the {units} on Aptos in collectors&apos; wallets — UFC Strike&apos;s own stock and {units} never migrated from Flow are left out.</>
+          : <>FMV × collector-held supply — burned {units} and the issuer&apos;s sealed / unreleased stock taken out.</>}
         {partial && group !== "edition" && (
           // 2026-12-04: ended "; the rest have no published burn count". The count is editions
           // with a known collector-held figure — Candy MLB read "125 of 21,550" (no holder census

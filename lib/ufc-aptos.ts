@@ -269,7 +269,9 @@ export interface UfcAptosSupplyCountRow {
 
 /**
  * Pure. Only editions whose supply, holder count and issuer stock were all read count (a missing read is not 0).
- * Scarcest = smallest collector float of at least 1, ties broken by the smaller mint (rarer overall), then id.
+ * Scarcest = smallest collector float of at least 1 among editions that are NOT fully on Aptos (a 1-of-1 with
+ * its one Moment on Aptos is scarce by its mint, which the page already says; this list is about a small
+ * tradable float against a larger mint). Ties: the larger mint first (the wider gap), then id.
  * Store stock = most held by UFC Strike, at least 1.
  */
 export function pickUfcAptosSupplyBoards(rows: readonly UfcAptosSupplyCountRow[], limit = 5): { scarcest: Omit<UfcAptosSupplyBoardRow, "editionKey" | "fighter" | "setName">[]; storeStock: Omit<UfcAptosSupplyBoardRow, "editionKey" | "fighter" | "setName">[] } {
@@ -281,7 +283,7 @@ export function pickUfcAptosSupplyBoards(rows: readonly UfcAptosSupplyCountRow[]
     ok.push({ editionId: id, float: cur - iss, onAptos: cur, minted: max, holders, issuerHeld: iss })
   }
   const byId = (a: { editionId: string }, b: { editionId: string }) => (a.editionId < b.editionId ? -1 : a.editionId > b.editionId ? 1 : 0)
-  const scarcest = ok.filter((r) => r.float >= 1).sort((a, b) => a.float - b.float || a.minted - b.minted || byId(a, b)).slice(0, limit)
+  const scarcest = ok.filter((r) => r.float >= 1 && r.onAptos < r.minted).sort((a, b) => a.float - b.float || b.minted - a.minted || byId(a, b)).slice(0, limit)
   const storeStock = ok.filter((r) => r.issuerHeld >= 1).sort((a, b) => b.issuerHeld - a.issuerHeld || byId(a, b)).slice(0, limit)
   return { scarcest, storeStock }
 }

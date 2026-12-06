@@ -97,7 +97,7 @@ export interface MarketCapBoard {
 }
 
 export const METHOD_NOTE =
-  "Market cap = each edition's fair market value x its collector-held supply: minted, minus burned, minus Moments the issuer still holds (sealed and unsold packs, and reserve never packed). Top Shot, All Day, LaLiga Golazos and Disney Pinnacle supply comes from the marketplace's own per-edition counts, Panini from its card supply, Candy MLB from the treasury's on-chain holdings. UFC Strike publishes no burn count we can read, so its market cap is shown as unknown, with the minted-supply figure as an upper bound. Serial premiums (#1s, jersey matches) are not included — every copy is valued at the edition's FMV."
+  "Market cap = each edition's fair market value x its collector-held supply: minted, minus burned, minus Moments the issuer still holds (sealed and unsold packs, and reserve never packed). Top Shot, All Day, LaLiga Golazos and Disney Pinnacle supply comes from the marketplace's own per-edition counts, Panini from its card supply, Candy MLB from the treasury's on-chain holdings. UFC Strike moved to Aptos, so its market cap counts the Moments on Aptos in collectors' wallets (a daily on-chain count of every holder); Moments that were never migrated from Flow cannot be bought or sold and are left out, as is UFC Strike's own unsold stock. Serial premiums (#1s, jersey matches) are not included — every copy is valued at the edition's FMV."
 
 export function isMarketCapGroup(v: string | null | undefined): v is MarketCapGroup {
   return v != null && (MARKET_CAP_GROUPS as readonly string[]).includes(v)

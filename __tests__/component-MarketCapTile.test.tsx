@@ -101,6 +101,16 @@ describe("MarketCapTile", () => {
     expect(t).toContain("Covers 134 of 138 editions")
   })
 
+  it("UFC Strike's cap says it counts Moments on Aptos, and never claims a burn count or the Flow remainder", async () => {
+    // 2026-12-06: UFC's supply source is the Aptos holder census (market_cap_edition_rows 'aptos_census').
+    state.data = [{ ...ROW, collection_slug: "ufc_strike" }]
+    const { container } = await renderTile({ group: "player", collectionDbSlug: "ufc_strike", match: "conor-mcgregor" })
+    const t = container.textContent ?? ""
+    expect(t).toContain("collector-held on Aptos × FMV")
+    expect(t).toContain("never migrated from Flow are left out")
+    expect(t).not.toContain("burned Moments")
+  })
+
   it("a FAILED read says so and shows no number", async () => {
     state.error = { message: "canceling statement due to statement timeout" }
     const { container } = await renderTile({ group: "team", collectionDbSlug: "nba_top_shot", match: "los-angeles-lakers" })

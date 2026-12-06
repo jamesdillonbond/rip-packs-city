@@ -411,7 +411,8 @@ const PINS = [
     // entity tile and the daily snapshot all read.
     fn: "market_cap_edition_rows",
     test: "supabase/tests/get_market_cap_board.sql",
-    migration: "supabase/migrations/20261003213500_audit_20261003_market_cap_current_daily_history_and_four_more_supply_sources.sql",
+    // Re-pointed 2026-12-06: UFC Strike's supply comes from the Aptos holder census (source 'aptos_census').
+    migration: "supabase/migrations/20261206212733_audit_20261206_ufc_market_cap_from_aptos_census.sql",
   },
   {
     // Added 2026-10-03. One entity's cap + rank for the edition/player/team/set
