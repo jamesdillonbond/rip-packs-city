@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 2:05 PM PT — 🛠️ shipped (code) — Concierge answers about Candy's other sealed packs; signed-in walk and live concierge probes done (Cowork cloud, attended; Trevor: "Do it all")
+- **Found by a live probe (Trevor's Chrome, signed in, ~1:59 PM PT):** asked "have any other sealed Candy packs sold this week?", the concierge answered "Candy has one pack product … I can't find any". Eight other-product pack sales were recorded that week; its pack tool only ever returned the Base pack.
+- **What:** `lib/concierge/candy-boards.ts` `readCandyPackMarketForConcierge` returns `other_sealed_packs` (each product's last sale, 30-day median and count, the number of sales not yet matched to a product, `read_failed` when the list could not be read) with the rule never to say Candy has one pack product or that no other pack sold.
+- **Same probes, correct answers (no change needed):** Batman / NASCAR → both brand pages and two set pages, all four links 200; last Base pack sale → $31.62 on Oct 9; Batman: The Legacy Cowl #1 → FMV $14.44, cheapest ask $18.55 on OpenSea with the item link.
+- **Signed-in walk:** the Candy binder for a searched wallet reads "CARDS 707", header "Candy Digital · Sports & Entertainment", "This is my collection" and "+ Follow" present. Trevor's account has no saved Solana wallet, so the saved-wallet path was not exercised; nothing was saved or followed.
+- **Not built, scoped:** asks for the other pack products need a pack registry per collection (the census skips packs) and an owner check per ask; a pull value needs each product's contents, which RPC does not hold.
+- **Revert:** `git revert` the commit with subject "concierge: Candy's other sealed packs".
+
 ### 2026-12-06 · 2:10 PM PT — 🗄️ DB + data + code — Panini product checklist counts players only; Rolling Stones pages say Subjects
 
 - **What was wrong:** the 1:20 PM checklist said "619 players" on 2026 Prizm World Cup. 66 of those rows were nations and posters (Team Badges, World Cup Posters). Seven soccer products carried 2 to 66 such rows.
