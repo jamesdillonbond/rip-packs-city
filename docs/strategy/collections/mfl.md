@@ -139,6 +139,19 @@ Listing sales against the transfer-free ranges: middle half caught 56.9 %, p10�
 4. **Rating at sale for old rows.** 42,417 of 112,985 Player sales carry no `overall_at_sale` (the backfill read traits only where the buyer still held the Player). The live lane is at 100 %, so 30-day prices are unaffected; the Market tab's rating filter misses those rows.
 5. **Current age** (the remaining price lever) still waits on Trevor's choice of MFL API route (below).
 
+## MFL's own API, read in Chrome — listings + current age (2026-12-06)
+
+Trevor, 12-06 10:30 AM PT: "Scheduled read in chrome will suffice if there's no other open path." There is none: the API answers only the MFL app's origin in a real browser (sandbox and pg_net get Cloudflare 403; a rippackscity.com page is CORS-refused).
+
+- **Reader:** `MFL_API_READER_SOURCE` (`lib/flow-items/mfl-api-reader.ts`), run on `app.playmfl.com` by a scheduled task in Trevor's Chrome. It asks RPC which Players to read, walks every page of `/listings?type=PLAYER` (50 a page, `beforeListingId` cursor), reads `/players/{id}` for the asked Players, and POSTs to `/api/public/mfl/api-sync`.
+- **Auth:** a single-run token from `mfl_api_sync_begin()` (service role; 30 minutes; only its sha256 is stored). The route is under `/api/public` because the POST is cross-origin; it writes nothing without a token the database accepts, and answers CORS for `https://app.playmfl.com` only.
+- **Limits (measured 12-06 10:35 AM PT):** `/players?limit` ≤ 100, `/listings?limit` ≤ 50. ⚠ 60 listing requests in 46 s got `/listings` refused for 8–17 minutes (still refused at 10:43 AM, answering at 10:52 AM) while `/players/{id}` kept answering. The refusal carries no CORS header, so the page sees "Failed to fetch", not a 429. The reader therefore spaces listing pages 3.5 s, waits 90 s once, then STOPS and reports the walk incomplete. Never retry a refused walk in the same run.
+- **Census, not a feed** (`mfl_listings.complete_run_id`): a listing is "open" only if the latest COMPLETE walk saw it, the walk finished under 30 hours ago, and the Player has not sold since (`get_mfl_open_listings`). An incomplete walk publishes nothing and displaces nothing.
+- **Board** (`/mfl/market#listings`, `get_mfl_listing_board`): open listings priced under the 25th percentile of what Players with the same rating + position group sold for (30 days, transfers out; fresh pulls against fresh-pull sales; ≥ 10 sales — the Player page's rating-only fallback is not used here). Default age ≤ 28, with "Show every age": age is not in the comparison yet and Players 29+ sold for ~0.6× younger ones at the same rating.
+- **Current age** lands in `mfl_player_api` (from listings, and from `/players/{id}` for recently sold Players, `mfl_api_sync_targets`, 500 a run). Player pages show it.
+- **Watch:** `pipeline_runs` `mfl-api-sync`, one row per run; `ok` = the listings walk completed.
+- **Next:** once a few thousand sold Players have ages, re-fit comparables by rating × position × age band and backtest walk-forward against today's fresh-aware model before switching (the fresh flag may then be redundant). Put age into the board's comparison at the same time.
+
 ## UI flow
 
 - **Discovery:** the collection switcher, top-nav Collections menu, footer and sitemap list MFL with a BETA badge (`listedCollections()`). Home, About, Help, the login tagline and the root description do NOT name MFL: their copy promises live FMV and pack EV, which MFL does not have (`publishedCollections()` = edition grain only; pinned).
