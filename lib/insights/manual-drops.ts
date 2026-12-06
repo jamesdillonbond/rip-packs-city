@@ -172,6 +172,21 @@ export const DROP_CORRECTIONS: DropCorrection[] = [
     verified_at: "2026-11-25",
   },
   {
+    // Winnie the Pooh Gingerbread Vol.1 is in no pack feed either (the "OEV1-WPGB" Open Edition minting row): the
+    // calendar read "Minting now" with no price or close, and started at the custody pre-mint (11-30 8:20 PM PT).
+    // Official page, read 2026-12-06: $4.99 mystery capsule, 1 pin, 15 designs in 4 finishes (60 pins),
+    // 12/1 9 AM PT → 1/5/2027 9 AM PT; locking all 15 designs in one finish by the close earns a pinbook background.
+    dist_id: "OEV1-WPGB",
+    title: "Winnie the Pooh Gingerbread Vol.1",
+    kind: "capsule",
+    detail: "$4.99 mystery capsule · 1 of 60 pins (15 gingerbread designs in Standard, Silver Sparkle, Golden and Digital Display)",
+    start_time: "2026-12-01T17:00:00Z",
+    end_time: "2027-01-05T17:00:00Z",
+    retail_usd: 4.99,
+    source: "disneypinnacle.com/releases/80c62891-b1a1-4ecc-8877-18303649fe60",
+    verified_at: "2026-12-06",
+  },
+  {
     dist_id: "8923",
     title: "Disney Mickey & Friends: Friends-Giving Vol.2",
     // Timed draw: requests Thu 11/12 9 AM PT → Fri 11/13 9 AM PT. The draw did NOT sell out (112 of

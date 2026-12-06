@@ -64,11 +64,14 @@ describe("collection-overview-format — freshnessFromAge", () => {
     expect(freshnessFromAge(120, false).label).toBe("OUTDATED")
   })
 
-  it("⛔ a TWICE-DAILY lane (Pinnacle) is on schedule within 14 h — never OUTDATED between runs", () => {
-    expect(freshnessFromAge(444.5, false, false, "twice-daily").label).toBe("12-HOURLY")
-    expect(freshnessFromAge(13 * 60, false, false, "twice-daily").label).toBe("12-HOURLY")
-    // One missed run (past 12 h + margin) is red — the old 26 h window hid it for a day.
-    expect(freshnessFromAge(15 * 60, false, false, "twice-daily").label).toBe("OUTDATED")
-    expect(freshnessFromAge(null, false, false, "twice-daily").label).toBe("UNKNOWN")
+  it("⛔ a THREE-HOURLY lane (Pinnacle) is on schedule within 4 h — never OUTDATED between runs", () => {
+    expect(freshnessFromAge(10, false, false, "three-hourly").label).toBe("3-HOURLY")
+    expect(freshnessFromAge(179, false, false, "three-hourly").label).toBe("3-HOURLY")
+    expect(freshnessFromAge(3.9 * 60, false, false, "three-hourly").label).toBe("3-HOURLY")
+    // One missed run (past 3 h + margin) is red — the old 12-hourly reading allowed 14 h, which hid
+    // four missed runs in a row.
+    expect(freshnessFromAge(4.1 * 60, false, false, "three-hourly").label).toBe("OUTDATED")
+    expect(freshnessFromAge(13 * 60, false, false, "three-hourly").label).toBe("OUTDATED")
+    expect(freshnessFromAge(null, false, false, "three-hourly").label).toBe("UNKNOWN")
   })
 })

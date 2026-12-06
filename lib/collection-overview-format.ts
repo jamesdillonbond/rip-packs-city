@@ -56,7 +56,7 @@ export function freshnessFromAge(
   minutes: number | null,
   loading: boolean,
   frozenMarket = false,
-  cadence: "continuous" | "sale-driven" | "twice-daily" = "continuous",
+  cadence: "continuous" | "sale-driven" | "three-hourly" = "continuous",
 ): Freshness {
   if (loading) return { color: "var(--rpc-text-muted)", label: "Loading…", loading: true }
   // Sale-driven FMV (Candy MLB, 2026-09-06): snapshots are written when a sale
@@ -71,14 +71,15 @@ export function freshnessFromAge(
     // The label names the cadence — recomputed per sale — and asserts no activity.
     return { color: "var(--rpc-text-muted)", label: "PER SALE" }
   }
-  // Twice-daily FMV (Disney Pinnacle): the render recalc runs at 3:07 AM and
-  // 3:37 PM PT (pipeline_runs 'pinnacle-fmv-recalc', measured 09-29 — the 09-28
-  // "daily" reading counted only the 3:37 PM backstop), so the 30/60-min
-  // buckets read OUTDATED most of every day on a healthy lane. Within 12 h plus
-  // a 2 h margin it is on schedule; past that a run was MISSED, and that is red.
-  if (cadence === "twice-daily" && !frozenMarket) {
+  // Three-hourly FMV (Disney Pinnacle): the render recalc has run every 3 hours since 2026-10-09
+  // (pg_cron `37 1-22/3 * * *`; pipeline_runs 'pinnacle-fmv-recalc' read 12-06: 27 runs in 72 h,
+  // longest gap 180 min). The box used to say "12-HOURLY" from the 09-29 twice-a-day schedule and
+  // allowed 14 h, so four missed runs in a row still read as on schedule. Within 3 h plus a 1 h
+  // margin it is on schedule; past that a run was MISSED, and that is red. The 30/60-min buckets
+  // would read OUTDATED most of every day on a healthy lane.
+  if (cadence === "three-hourly" && !frozenMarket) {
     if (minutes == null) return { color: "var(--rpc-text-muted)", label: "UNKNOWN" }
-    if (minutes < 14 * 60) return { color: "var(--rpc-text-muted)", label: "12-HOURLY" }
+    if (minutes < 4 * 60) return { color: "var(--rpc-text-muted)", label: "3-HOURLY" }
     return { color: "var(--rpc-red-text)", label: "OUTDATED" }
   }
   // Frozen-by-design markets (UFC Strike migrated to Aptos; the Flow market has

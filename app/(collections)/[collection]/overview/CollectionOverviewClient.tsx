@@ -122,7 +122,7 @@ const COLLECTION_ABOUT: Record<string, AboutBlock[]> = {
   "disney-pinnacle": [
     {
       title: "Built for Pin Collectors",
-      body: "Disney Pinnacle brings Disney, Pixar, and Marvel digital collectibles on-chain. Character-driven scarcity drives value here — a Mickey pin carries different weight than a lesser-known supporting character, and RPC surfaces those premiums through real market data.",
+      body: "Disney Pinnacle brings Disney, Pixar, Star Wars and 20th Century Studios digital pins on-chain. Character-driven scarcity drives value here — a Mickey pin carries different weight than a lesser-known supporting character, and RPC surfaces those premiums through real market data.",
     },
     {
       title: "The Pinnacle Ecosystem",
@@ -130,7 +130,7 @@ const COLLECTION_ABOUT: Record<string, AboutBlock[]> = {
     },
     {
       title: "FMV for Entertainment Collectibles",
-      body: "Pinnacle FMV is priced pin by pin from recent sales; a pin with too few sales is priced from its lowest live ask and marked as such. Deal-finding spans character lines, franchise affiliations, and variant rarity — the sniper flags pins listed below their FMV, across Mickey, Marvel heroes, or Pixar favourites in one view.",
+      body: "Pinnacle FMV is priced pin by pin from recent sales; a pin with too few sales is priced from its lowest live ask and marked as such. Deal-finding spans character lines, franchise affiliations, and variant rarity — the sniper flags pins listed below their FMV, across Mickey, Star Wars, or Pixar favourites in one view.",
     },
   ],
   "laliga-golazos": [
@@ -335,9 +335,9 @@ export default function CollectionOverviewClient({
   // "not yet matched to a moment" read on Candy (2026-12-04 sweep) — Cards / Pins off the sports lines.
   const unitSingular = getEntityLabels(collection).unit.toLowerCase()
   const salesUntracked = stats?.sales_tracked === false
-  // Disney Pinnacle's FMV recomputes twice a day — a 12-hourly cadence, not a fault.
-  const twiceDailyFmv = collection === "disney-pinnacle"
-  const freshness = freshnessFromAge(fmvAge, showLoading, frozenMarket, saleDrivenFmv ? "sale-driven" : twiceDailyFmv ? "twice-daily" : "continuous")
+  // Disney Pinnacle's FMV recomputes every 3 hours (since 2026-10-09) — a cadence, not a fault.
+  const threeHourlyFmv = collection === "disney-pinnacle"
+  const freshness = freshnessFromAge(fmvAge, showLoading, frozenMarket, saleDrivenFmv ? "sale-driven" : threeHourlyFmv ? "three-hourly" : "continuous")
   // 2026-10-29 sweep: /ufc-strike/overview read "FMV Data Age: just now" beside "ARCHIVED".
   // The writers still re-stamp UFC snapshots (166 rows in 3 days), so the newest write is
   // minutes old while every price is a closing value from 13 May 2026. On a closed market

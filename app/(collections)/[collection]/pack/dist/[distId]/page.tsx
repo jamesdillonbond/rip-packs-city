@@ -2585,7 +2585,7 @@ async function PackStreamedTop({
                     : lcSince
               }
             />
-            <KpiCell label="Moments pulled" value={fmtCount(lcMoments)} sub="from opened packs" />
+            <KpiCell label={`${getEntityLabels(collection).units} pulled`} value={fmtCount(lcMoments)} sub="from opened packs" />
             {/* Both are NULL (-> em dash) when no attributed rip carries a priced
                 pull. They used to be COALESCE'd to 0 in the DB, so 534 of the
                 1,612 Top Shot dists with observed opens printed a FABRICATED

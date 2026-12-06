@@ -47,17 +47,26 @@ export function allSignedMediaFromEditionPage(
   const out: Partial<Record<PinnacleImageVariant, EditionPageMedia>> = {}
   if (!html || !RENDER_ID_RE.test(renderId)) return out
   // renderId passed the allowlist above, so it holds only [A-Za-z0-9-] — no regex metacharacters.
+  // A re-rendered pin's files carry a revision suffix (2026-12-06: LEV1-SWVD-PRIN-S6 is served as
+  // front_2.png / main_2.png / front_cropped_2.png and nothing else, so the un-suffixed pattern found
+  // no asset and the pin 404ed on every request). The suffix is optional; the file is keyed by its
+  // base name and the highest revision on the page wins.
   const re = new RegExp(
-    `https://assets\\.disneypinnacle\\.com/render/${renderId}/([a-z_]+\\.png)\\?exp=([0-9]{9,11})(?:\\\\u0026|&amp;|&)sig=([0-9a-f]{16,128})`,
+    `https://assets\\.disneypinnacle\\.com/render/${renderId}/([a-z]+(?:_[a-z]+)*)(?:_([0-9]{1,3}))?\\.png\\?exp=([0-9]{9,11})(?:\\\\u0026|&amp;|&)sig=([0-9a-f]{16,128})`,
     "g",
   )
-  const found = new Map<string, EditionPageMedia>()
+  const found = new Map<string, EditionPageMedia & { rev: number }>()
   for (const m of html.matchAll(re)) {
-    const [, file, exp, sig] = m
-    if (!found.has(file)) {
-      found.set(file, {
+    const [, base, revRaw, exp, sig] = m
+    const rev = revRaw ? Number(revRaw) : 0
+    const key = `${base}.png`
+    const prev = found.get(key)
+    if (!prev || rev > prev.rev) {
+      const file = revRaw ? `${base}_${revRaw}.png` : key
+      found.set(key, {
         url: `https://assets.disneypinnacle.com/render/${renderId}/${file}?exp=${exp}&sig=${sig}`,
         exp: Number(exp),
+        rev,
       })
     }
   }
@@ -65,7 +74,7 @@ export function allSignedMediaFromEditionPage(
     for (const file of FILE_ORDER[variant]) {
       const hit = found.get(file)
       if (hit) {
-        out[variant] = hit
+        out[variant] = { url: hit.url, exp: hit.exp }
         break
       }
     }

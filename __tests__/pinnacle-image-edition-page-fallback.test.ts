@@ -52,6 +52,24 @@ const asset = (rid: string, file: string, exp = FUTURE, sig = "ab".repeat(32)) =
   `"file":"https://assets.disneypinnacle.com/render/${rid}/${file}?exp=${exp}\\u0026sig=${sig}"`
 
 describe("signedMediaFromEditionPage", () => {
+  // 2026-12-06: Princess Leia (LEV1-SWVD-PRIN-S6) is served only as front_2.png / main_2.png /
+  // front_cropped_2.png. The un-suffixed pattern matched nothing, so the pin had no art on any page.
+  it("reads a re-rendered pin whose files carry a revision suffix", () => {
+    const html = asset(OTHER, "front_cropped.png") + asset(RID, "main_2.png") + asset(RID, "front_2.png") + asset(RID, "front_cropped_2.png")
+    expect(signedMediaFromEditionPage(html, RID, "front")?.url).toBe(
+      `https://assets.disneypinnacle.com/render/${RID}/front_2.png?exp=${FUTURE}&sig=${"ab".repeat(32)}`,
+    )
+    expect(signedMediaFromEditionPage(html, RID, "thumb")?.url).toContain(`/render/${RID}/front_cropped_2.png?`)
+    expect(signedMediaFromEditionPage(html, RID, "quarter")?.url).toContain(`/render/${RID}/main_2.png?`)
+  })
+  it("prefers the highest revision when a page carries both", () => {
+    const html = asset(RID, "front.png") + asset(RID, "front_3.png") + asset(RID, "front_2.png")
+    expect(signedMediaFromEditionPage(html, RID, "front")?.url).toContain(`/render/${RID}/front_3.png?`)
+  })
+  it("a revision suffix never widens the match to another render's file", () => {
+    const html = asset(OTHER, "front_2.png")
+    expect(signedMediaFromEditionPage(html, RID, "front")).toBeNull()
+  })
   it("returns this render's front.png for the default variant, with & decoded", () => {
     const html = asset(OTHER, "front.png") + asset(RID, "main.png") + asset(RID, "front.png")
     const m = signedMediaFromEditionPage(html, RID, "front")
