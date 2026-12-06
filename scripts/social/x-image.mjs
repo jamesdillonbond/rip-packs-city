@@ -128,12 +128,18 @@ async function postedArchive(now) {
       const x = await fetch(`${POSTS_RAW}/${d}/README.md`, { headers: { "user-agent": "rpc-x-calendar/1.0" }, signal: AbortSignal.timeout(15000) })
       if (x.status === 404) return null
       if (!x.ok) throw new Error(`${d}: HTTP ${x.status}`)
-      return { d, text: normTitle(await x.text()) }
+      // Only the posted text counts — the fenced blocks. The notes under them also name drops that
+      // were LEFT OUT (12-06: "2026 WNBA Vault Pack … not on Top Shot's site"), which is not a post.
+      const posts = [...(await x.text()).matchAll(/```[^\n]*\n([\s\S]*?)```/g)].map((m) => m[1]).join("\n")
+      return { d, text: normTitle(posts) }
     }))
     const found = got.filter(Boolean)
     if (!found.length) throw new Error("no archived post in the last 14 days")
     const all = ` ${found.map((f) => f.text).join(" ")} `
-    return { dirs: found.map((f) => f.d), has: (title) => all.includes(` ${normTitle(title)} `), error: null }
+    // A feed title may carry a parenthetical the post dropped ("… Vol.1 (Open Edition)"), so the
+    // bare title counts too.
+    const has = (title) => [title, String(title ?? "").replace(/\s*\([^)]*\)\s*$/, "")].some((t) => normTitle(t) && all.includes(` ${normTitle(t)} `))
+    return { dirs: found.map((f) => f.d), has, error: null }
   } catch (e) {
     return { dirs: [], has: null, error: e.message }
   }
