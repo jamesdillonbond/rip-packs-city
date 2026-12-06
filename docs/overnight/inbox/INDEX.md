@@ -1,4 +1,4 @@
-# Inbox index — 737 live filings
+# Inbox index — 738 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,7 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-06 — 1 filing
+## 2026-12-06 — 2 filings
+
+- [Three slow reads 4:55–5:04 PM PT 12-05 (Panini sales-analytics refresh 120 s timeout after 11 clean ticks; drift slot 3 s → 42 s; set-activity timeout) — symptom, quiet-window re-measure — rpc-daytime-monitor, LOW](2026-12-06T0105Z-rpc-daytime-monitor-five-pm-slow-read-cluster.md)
 
 - [Apply the committed migration `20261206000500_audit_20261205_fast_break_historic_schedule_and_holland_alias` (Historic schedule table + ingest fn + "Ron Holland II" alias); code `57166f6` is live and degrades until it lands; `apply_migration` approval timed out 3× in Claude Code — Claude Code → Cowork, HIGH](2026-12-06T0050Z-claude-code-apply-fast-break-historic-schedule-migration.md)
 
