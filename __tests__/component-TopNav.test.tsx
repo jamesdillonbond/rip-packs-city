@@ -105,6 +105,18 @@ describe("TopNav — groups, by audience", () => {
     expect(container.querySelector('[data-tour-anchor="collection-switcher"]')!.textContent).toContain("All Day")
   })
 
+  it("a Disney Pinnacle pin page (/pinnacle/moment/<id>) scopes the chip and the menus to Pinnacle", async () => {
+    // 2026-12-06 live sweep: the pin page sits outside the [collection] group, so its first segment is no
+    // registry id and the chip read "Top Shot" on a Pinnacle pin. MobileNav has resolved it since 09-27.
+    pathname = "/pinnacle/moment/OEV1-WPGB-PIGL-S5"
+    const { container } = render(<TopNav />)
+    await waitFor(() => {})
+    const chip = container.querySelector('[data-tour-anchor="collection-switcher"]')!
+    expect(chip.textContent).toContain("Pinnacle")
+    expect(chip.getAttribute("href")).toBe("/disney-pinnacle/overview")
+    expect(container.querySelector('a[data-ia-group="packs"]')!.getAttribute("href")).toBe("/disney-pinnacle/packs")
+  })
+
   it("a collection without the page falls back to the default, never to a soft-404 (UFC has no packs)", async () => {
     pathname = "/ufc/sniper"
     const { container } = render(<TopNav />)

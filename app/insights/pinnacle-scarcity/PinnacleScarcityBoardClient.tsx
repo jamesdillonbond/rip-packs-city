@@ -264,18 +264,17 @@ export default function PinnacleScarcityBoardClient({
           <p>
             <strong>Scarcity vs variant</strong> = how much rarer this edition
             is than the average edition in its variant family. Positive % =
-            rarer. A Lumière Standard at 333 mint sits 70% below the Standard
-            variant&apos;s 1,133 average. A Digital Display at the same mint
-            sits closer to its average because Digital Display itself is rare.
+            rarer: a Standard pin minted to a third of the average Standard
+            pin&apos;s count sits about 67% below it. A Digital Display at the
+            same mint sits closer to its average because Digital Display itself
+            is rare.
           </p>
           <p>
-            <strong>Chaser</strong> = a Pinnacle-designated rare variant
-            (8 across the platform). <strong>FMV</strong> = the latest{" "}
-            <em>per-pin</em> sales-weighted value (<code>pinnacle-2.0.0-render</code>),
-            now ranked per render rather than blended across a set.{" "}
-            <strong>Ask</strong> = the live lowest listing (floor). Editions with{" "}
-            <code>set_name = &lsquo;Unknown&rsquo;</code> (stub rows from
-            wallet scans) are excluded.
+            <strong>Chaser</strong> = a pin Disney Pinnacle itself designates
+            as a chase variant. <strong>FMV</strong> = RPC&apos;s per-pin value
+            from that pin&apos;s own recent sales, or from its lowest live
+            listing where it has not sold recently.{" "}
+            <strong>Ask</strong> = the lowest live listing (floor).
           </p>
         </div>
         <div className="rpc-ps-share">

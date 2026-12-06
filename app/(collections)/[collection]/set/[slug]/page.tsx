@@ -15,6 +15,8 @@ import { fetchFullTierMix, buildTierMixRows } from "@/lib/set-detail/tier-mix"
 import { fetchEntityDetailRaw } from "@/lib/entity-detail-gate"
 import { sectionRows, sectionRowsResult, structuralSection } from "@/lib/entity-section-rpc"
 import { setPageMetadata, collectionEntityJsonLd, collectionDisplayName, entityUrl, NOT_FOUND_METADATA } from "@/lib/seo"
+import PinnacleCapsulePanel from "@/components/pinnacle/PinnacleCapsulePanel"
+import { fetchPinnacleCapsuleEv, type PinnacleCapsuleRelease } from "@/lib/pinnacle/capsule-ev"
 import { Section, SectionUnavailable, StatCell, RECENT_LOW_TOTAL_LABEL, fmvTotalSub, recentLowTotalSub, fmtCount, fmtUsd, relTime } from "@/components/entity/_shared"
 import EditionsGridPaginated, { type EditionTile } from "@/components/entity/EditionsGridPaginated"
 import TeamActivity, { type ActivityRow } from "@/components/entity/TeamActivity"
@@ -385,6 +387,15 @@ export default async function SetPage(props: { params: Promise<{ collection: str
         </Suspense>
       )}
 
+      {/* ── Disney Pinnacle mystery capsule (2026-12-06): the issuer's odds beside RPC's prices. Streamed;
+          renders nothing for a set no capsule release sells, and nothing when the read fails (it cannot
+          then tell a capsule set from any other, so it claims neither). */}
+      {isPinnacleUrlSlug(collection) && detail.set_name && (
+        <Suspense fallback={null}>
+          <PinnacleCapsuleSection setName={detail.set_name} />
+        </Suspense>
+      )}
+
       {/* ── Tier mix bar ─────────────────────────────────────────────────── */}
       {tierMixRows.length > 0 && (
         <Section title={`${getEntityLabels(collection).tier} Mix`}>
@@ -444,6 +455,22 @@ export default async function SetPage(props: { params: Promise<{ collection: str
         )}
       </Section>
     </div>
+  )
+}
+
+async function PinnacleCapsuleSection({ setName }: { setName: string }) {
+  // Never throws by contract; the catch keeps that true if the contract is ever broken.
+  const res = await fetchPinnacleCapsuleEv(setName).catch(() => ({ ok: false, releases: [] as PinnacleCapsuleRelease[] }))
+  if (!res.ok || res.releases.length === 0) return null
+  const now = new Date().getTime()
+  return (
+    <Section title={res.releases.length === 1 ? "Mystery Capsule" : "Mystery Capsules"} collapse={false}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+        {res.releases.map((r) => (
+          <PinnacleCapsulePanel key={r.release_id} release={r} now={now} />
+        ))}
+      </div>
+    </Section>
   )
 }
 

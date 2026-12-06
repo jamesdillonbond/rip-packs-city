@@ -49,6 +49,9 @@ import InteractiveSlab from "@/components/InteractiveSlab"
 import { tierColorVar } from "@/lib/moment-detail-format"
 import PinnacleBadges from "@/components/pinnacle/PinnacleBadges"
 import { readPinChipFacts } from "@/lib/pinnacle/pin-insight-reads"
+import { fetchPinnacleCapsuleEv, oneIn, type PinnacleCapsuleRelease } from "@/lib/pinnacle/capsule-ev"
+import { capsuleSaleLine } from "@/components/pinnacle/PinnacleCapsulePanel"
+import { fmtUsdWhole1000 } from "@/lib/usd-format"
 
 export async function generateMetadata({
   params,
@@ -687,6 +690,14 @@ export default async function PinnacleMomentPage({
         </section>
       ) : null}
 
+      {/* Mystery-capsule odds (2026-12-06): Disney Pinnacle's own chance of this pin per capsule, for a pin a
+          capsule release sells. Streamed; nothing for any other pin, and nothing on a failed read. */}
+      {ed.set_name ? (
+        <Suspense fallback={null}>
+          <PinCapsuleOdds setName={ed.set_name} renderId={ed.render_id} />
+        </Suspense>
+      ) : null}
+
       <section className="rpc-pm-detail">
         <h2 className="rpc-pm-h2">Edition details</h2>
         <div className="rpc-pm-pairs">
@@ -982,6 +993,45 @@ function PinUnavailableCard({ id }: { id: string }) {
         {id}
       </p>
     </main>
+  )
+}
+
+/**
+ * Mystery-capsule odds for this pin (2026-12-06). The chance is the issuer's own figure from its release page
+ * (pinnacle_release_capsule_odds); nothing here is RPC's estimate except the prices on the set page it links to.
+ */
+async function PinCapsuleOdds({ setName, renderId }: { setName: string; renderId: string }) {
+  // Never throws by contract; the catch keeps that true if the contract is ever broken.
+  const res = await fetchPinnacleCapsuleEv(setName).catch(() => ({ ok: false, releases: [] as PinnacleCapsuleRelease[] }))
+  if (!res.ok) return null
+  const hits = res.releases.flatMap((r) => {
+    const pin = r.pins.find((p) => p.render_id === renderId)
+    return pin && pin.chance_pct > 0 ? [{ r, pin }] : []
+  })
+  if (hits.length === 0) return null
+  const now = new Date().getTime()
+  const setHref = setEntityHref("disney-pinnacle", setName)
+  return (
+    <section className="rpc-pm-detail" data-testid="pin-capsule-odds">
+      <h2 className="rpc-pm-h2">Mystery capsule odds</h2>
+      {hits.map(({ r, pin }) => {
+        const finish = r.finishes.find((f) => f.variant === pin.variant)
+        return (
+          <div key={r.release_id} className="rpc-pm-ladder-note">
+            <strong>{r.title}</strong> · {fmtUsdWhole1000(r.price_usd)} a capsule · {capsuleSaleLine(r, now)}.{" "}
+            This pin comes out of {pin.chance_pct < 0.1 ? "<0.1" : pin.chance_pct.toFixed(pin.chance_pct < 1 ? 2 : 1)}% of capsules
+            {oneIn(pin.chance_pct) ? ` (${oneIn(pin.chance_pct)})` : ""}
+            {finish ? `; any ${finish.variant} pin, ${finish.chance_pct.toFixed(finish.chance_pct < 10 ? 1 : 0)}%` : ""}. Odds are Disney
+            Pinnacle&apos;s own.{" "}
+            {setHref ? (
+              <Link href={setHref} prefetch={false} className="rpc-pm-meta-link">
+                Every finish and the average capsule →
+              </Link>
+            ) : null}
+          </div>
+        )
+      })}
+    </section>
   )
 }
 

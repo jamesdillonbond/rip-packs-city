@@ -40,7 +40,12 @@ export default function TopNav() {
   const pathname = usePathname() ?? "/"
   const [signedIn, setSignedIn] = useState(false)
   // The collection in the URL wins; otherwise the remembered one; otherwise Top Shot.
-  const urlCollection = getCollection(pathname.split("/").filter(Boolean)[0] ?? "")?.id ?? null
+  // 2026-12-06: a Disney Pinnacle pin page lives at /pinnacle/moment/<id>, outside the [collection] group, so its
+  // first segment is no registry id — the chip read "Top Shot" (or whatever was last visited) on a Pinnacle pin,
+  // and Market / Packs resolved to that collection. Its path names its collection as surely as /disney-pinnacle/….
+  // MobileNav has resolved it this way since 2026-09-27; the header chip did not.
+  const [firstSegment = "", secondSegment = ""] = pathname.split("/").filter(Boolean)
+  const urlCollection = getCollection(firstSegment === "pinnacle" && secondSegment === "moment" ? "disney-pinnacle" : firstSegment)?.id ?? null
   const recorded = useSyncExternalStore(subscribeLastCollection, readRecordedLastCollection, noRecord)
   const remembered = recorded && getCollection(recorded) ? recorded : null
   const collectionId = urlCollection ?? remembered ?? DEFAULT_COLLECTION
