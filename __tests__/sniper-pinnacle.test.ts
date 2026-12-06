@@ -75,6 +75,7 @@ function row(o: Partial<Record<string, any>> = {}) {
     fmv_confidence: o.fmv_confidence ?? "HIGH",
     fmv_days_since_sale: o.fmv_days_since_sale ?? 2,
     fmv_sales_count_30d: o.fmv_sales_count_30d ?? 5,
+    recent_sales_median_usd: o.recent_sales_median_usd ?? null,
   }
 }
 
@@ -160,6 +161,40 @@ describe("computePinnacleSniperFeed — each listing priced and linked as its ow
     const res = await computePinnacleSniperFeed()
     expect(res.deals.map((d) => d.momentId)).toEqual(["deal"])
     expect(res.deals[0]).toMatchObject({ discount: 37.5, askPrice: 50, adjustedFmv: 80 })
+  })
+
+  // ── 2026-12-06: price drops. Since the 12-02 ask cap a Pinnacle price is held to the pin's lowest
+  // live ask, so the row below (ask = price) is the normal case and the board read 0 deals.
+  it("a listing 10%+ under the median of the pin's recent sales is a PRICE DROP, labelled as one", async () => {
+    state.rows = [row({ nft_id: "drop", price_usd: 26, fmv_usd: 26, recent_sales_median_usd: 34 })]
+    const r = await computePinnacleSniperFeed()
+    expect(r.deals).toHaveLength(1)
+    const d = r.deals[0] as any
+    expect(d.priceAnchor).toBe("recent_sales")
+    // The comparison shown is the median, and the discount is measured against it — not the price.
+    expect(d.adjustedFmv).toBe(34)
+    expect(d.baseFmv).toBe(26)
+    expect(d.discount).toBeCloseTo(23.5, 1)
+    expect(d.lowConfidenceFmv).toBe(false)
+  })
+
+  it("⛔ under 10% below recent sales is not a deal, and a pin with no median is never a price drop", async () => {
+    state.rows = [
+      row({ nft_id: "near", price_usd: 32, fmv_usd: 32, recent_sales_median_usd: 34 }), // 5.9% under
+      row({ nft_id: "nomedian", price_usd: 10, fmv_usd: 10, recent_sales_median_usd: null }),
+      row({ nft_id: "above", price_usd: 40, fmv_usd: 40, recent_sales_median_usd: 34 }),
+    ]
+    const r = await computePinnacleSniperFeed()
+    expect(r.deals).toHaveLength(0)
+  })
+
+  it("NO-CHANGE CONTROL: a listing under the PRICE stays a price deal, with no recent-sales label", async () => {
+    state.rows = [row({ nft_id: "price", price_usd: 50, fmv_usd: 80, recent_sales_median_usd: 90 })]
+    const r = await computePinnacleSniperFeed()
+    const d = r.deals[0] as any
+    expect(d.priceAnchor).toBeUndefined()
+    expect(d.adjustedFmv).toBe(80)
+    expect(d.discount).toBeCloseTo(37.5, 1)
   })
 
   it("carries the render: its page key, its art, the pin name", async () => {

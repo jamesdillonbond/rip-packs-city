@@ -18,6 +18,9 @@ import BadgeIcon from "@/components/BadgeIcon";
 import { AUTOGRAPH_BADGE_SLUG, AUTOGRAPH_BADGE_TITLE } from "@/lib/autographs";
 import SerialFmvBadge from "@/components/SerialFmvBadge";
 import NetOfFeesNote from "@/components/sniper/NetOfFeesNote";
+
+/** The fee note's resale wording on a Disney Pinnacle price drop (deal.priceAnchor). */
+const RECENT_SALES_RESALE = "the median of its recent sales";
 import { type LeagueValue } from "@/components/filters/LeagueFilter";
 import { track } from "@/lib/telemetry/track";
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media";
@@ -1486,7 +1489,7 @@ function SniperMomentsBody() {
                 ? SNIPER_DEGRADED_EMPTY_HEADING
                 : hiddenByVerifiedGate > 0 ? "NO SALE-PRICED DEALS RIGHT NOW"
                 : hiddenByFeeGate > 0 ? "NOTHING BEATS THE FEE RIGHT NOW"
-                : pinnacleNoneBelowPrice ? "NO PIN LISTED BELOW ITS PRICE" : "THE FLOOR IS QUIET"}
+                : pinnacleNoneBelowPrice ? "NO PRICE DROPS RIGHT NOW" : "THE FLOOR IS QUIET"}
             </p>
             {feedDegraded && hiddenByVerifiedGate > 0 && (
               <p className="rpc-mono" style={{ color: "var(--rpc-text-muted)", maxWidth: 460, lineHeight: 1.5 }}>
@@ -1509,9 +1512,9 @@ function SniperMomentsBody() {
               </p>
             ) : pinnacleNoneBelowPrice ? (
               <p className="rpc-mono" data-testid="sniper-pinnacle-none-below-price" style={{ color: "var(--rpc-text-muted)", maxWidth: 460, lineHeight: 1.5 }}>
-                No pin is listed 5% or more below its price with these filters. A Disney Pinnacle price is held
-                to the pin&apos;s lowest live ask, so a pin rarely lists below it. A #1 or perfect serial priced
-                under its premium still shows here.
+                No pin is listed 10% or more below the median of its recent sales with these filters. This board
+                compares each ask with what the pin has sold for in the last 30 days, for pins with at least 3
+                sales. A #1 or perfect serial priced under its premium also shows here.
               </p>
             ) : (
               <p className="rpc-mono" style={{ color: "var(--rpc-text-muted)", maxWidth: 460, lineHeight: 1.5 }}>
@@ -1645,8 +1648,8 @@ function SniperMomentsBody() {
                   {/* Row 4: Adj. FMV + Listed + Own/Lock + Action */}
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="flex items-center gap-2 flex-wrap">
-                      <span style={{ fontSize: "var(--text-xs)", fontFamily: "var(--font-mono)", color: "var(--rpc-text-muted)" }}>Adj. FMV {fmvDisplay(deal.adjustedFmv)}</span>
-                      <NetOfFeesNote net={deal.netOfFees} />
+                      <span style={{ fontSize: "var(--text-xs)", fontFamily: "var(--font-mono)", color: "var(--rpc-text-muted)" }}>{deal.priceAnchor === "recent_sales" ? "Recent sales" : "Adj. FMV"} {fmvDisplay(deal.adjustedFmv)}</span>
+                      <NetOfFeesNote net={deal.netOfFees} resaleAt={deal.priceAnchor === "recent_sales" ? RECENT_SALES_RESALE : undefined} />
                       {deal.serialFmvEstimate ? <SerialFmvBadge data={deal.serialFmvEstimate} /> : null}
                     </span>
                     <span style={{ fontSize: "var(--text-xs)", fontFamily: "var(--font-mono)", color: "var(--rpc-text-muted)" }}>{isPinnacle ? "Seen" : "Listed"} {timeAgo(deal.updatedAt)}</span>
@@ -1759,7 +1762,7 @@ function SniperMomentsBody() {
                   <th scope="col" className="rpc-label" style={{ textAlign: "right", padding: "10px 12px" }} title={isPinnacle ? "When our listing sweep last saw this listing live on Disney Pinnacle" : undefined}>{isPinnacle ? "Seen" : "Listed"}</th>
                   <th scope="col" className="rpc-label" style={{ textAlign: "right", padding: "10px 12px" }}>{collectionHasLocking(collectionSlug) ? "Own / Lock" : "Own"}</th>
                   <th scope="col" className="rpc-label" style={{ textAlign: "right", padding: "10px 12px" }}>Ask</th>
-                  <th scope="col" className="rpc-label" style={{ textAlign: "right", padding: "10px 12px" }}>Adj. FMV</th>
+                  <th scope="col" className="rpc-label" style={{ textAlign: "right", padding: "10px 12px" }} title={isPinnacle ? "The pin's price, or for a price drop the median of its sales in the last 30 days" : undefined}>{isPinnacle ? "Compared with" : "Adj. FMV"}</th>
                   <th scope="col" className="rpc-label" style={{ textAlign: "right", padding: "10px 12px" }}>Discount</th>
                   <th scope="col" className="rpc-label" style={{ textAlign: "right", padding: "10px 12px" }}>Action</th>
                 </tr>
@@ -2068,6 +2071,11 @@ function SniperMomentsBody() {
                             : <span style={{ fontSize: "var(--text-xs)", color: "var(--rpc-danger-text)" }} title={`Avg sales price $${fmt(deal.aspUsd)} — trending down`}>↓</span>;
                         })()}
                       </div>
+                      {deal.priceAnchor === "recent_sales" && (
+                        <div data-testid="sniper-recent-sales-anchor" style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)" }} title="The median of this pin's sales in the last 30 days">
+                          recent sales median
+                        </div>
+                      )}
                       {deal.serialMult > 1 && (
                         <div style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)" }}>
                           base {fmvDisplay(deal.baseFmv)} × {deal.serialMult.toFixed(2)}
@@ -2087,7 +2095,7 @@ function SniperMomentsBody() {
                       </span>
                       {deal.netOfFees ? (
                         <div style={{ marginTop: 2 }}>
-                          <NetOfFeesNote net={deal.netOfFees} />
+                          <NetOfFeesNote net={deal.netOfFees} resaleAt={deal.priceAnchor === "recent_sales" ? RECENT_SALES_RESALE : undefined} />
                         </div>
                       ) : null}
                     </td>

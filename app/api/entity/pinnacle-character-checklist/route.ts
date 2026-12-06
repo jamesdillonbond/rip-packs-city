@@ -6,6 +6,8 @@
 //
 //   GET /api/entity/pinnacle-character-checklist?character=<name>&wallet=<0x… optional>
 //   …&kind=franchise → the same checklist for a FRANCHISE (franchises trait, ™ stripped; 20261123214500).
+//   …&kind=set → every pin of one SET, by its full name "<Studio> • <Set>" (20261206195957): the set
+//   page's checklist and its per-finish "one of every design" tracker.
 //   An unknown kind is a 400, never the character checklist under another subject.
 //
 // Why not /api/entity/team-checklist?entity=player: get_player_checklist reads the shared `editions`
@@ -30,10 +32,10 @@ export async function GET(req: Request) {
   const character = (url.searchParams.get("character") ?? "").trim()
   const kindParam = url.searchParams.get("kind")
   const kind = kindParam == null || kindParam === "" ? "character" : kindParam
-  if (kind !== "character" && kind !== "franchise") {
+  if (kind !== "character" && kind !== "franchise" && kind !== "set") {
     return NextResponse.json({ error: "unknown kind" }, { status: 400 })
   }
-  if (!character || character.length > 120) {
+  if (!character || character.length > 160) {
     return NextResponse.json({ error: "missing or invalid character" }, { status: 400 })
   }
   // Disney Pinnacle is a Flow collection: a 0x Dapper address, lowercased (lib/entity/checklist-wallet.ts).

@@ -318,6 +318,10 @@ export default function CollectionOverviewClient({
   // pipeline; it is not. Each panel below asks for what it needs.
   const saleDrivenFmv = collection === "candy-mlb" || collection === "ufc"
   const isUfc = collection === "ufc"
+  // 2026-12-06: Disney Pinnacle's deals are PRICE DROPS — asks 15%+ under the median of the pin's
+  // sales in the last 30 days (get_collection_stats), because a Pinnacle price is held to the lowest
+  // live ask and nothing lists below it. The panel says so instead of "Sniper Deals" / "off".
+  const isPinnacleDrops = collection === "disney-pinnacle"
   const hasSniperTab = enabledPages.has("sniper" as never)
   // ⚠ Explicit "flow", not `?? "flow"`: Panini's dbChain is null (no chain
   // identity established), and the old default ran Flow detectors for it.
@@ -560,7 +564,7 @@ export default function CollectionOverviewClient({
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
             <div style={{ width: 6, height: 6, borderRadius: "50%", background: accent }} />
             <span className="rpc-label">
-              {isUfc ? "Cheapest Aptos Asks" : "Top Sniper Deals"}
+              {isUfc ? "Cheapest Aptos Asks" : isPinnacleDrops ? "Top Price Drops" : "Top Sniper Deals"}
             </span>
             <Link href={basePath + "/sniper"} className="rpc-mono rpc-tap44" style={{ marginLeft: "auto", fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)", textDecoration: "none" }}>
               View all {"\u2192"}
@@ -583,7 +587,9 @@ export default function CollectionOverviewClient({
                   own gate ("NO SALE-PRICED DEALS RIGHT NOW"); no confidence tier is named. */}
               {isUfc
                 ? "No live Aptos asks right now"
-                : <>No sale-priced deals {"\u2265"}15% off right now</>}
+                : isPinnacleDrops
+                  ? <>No pin listed 15% or more below its recent sales right now</>
+                  : <>No sale-priced deals {"\u2265"}15% off right now</>}
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -606,7 +612,7 @@ export default function CollectionOverviewClient({
                     </div>
                     <div className="rpc-mono" style={{ color: "var(--rpc-text-secondary)" }}>{askIsSubDollar ? "<$1" : fmtPrice(deal.ask_price)}</div>
                     {hasDiscount && (
-                      <div className="rpc-mono" style={{ color: "var(--rpc-red-text)", fontWeight: 700 }}>-{Math.round(deal.discount as number)}%</div>
+                      <div className="rpc-mono" style={{ color: "var(--rpc-red-text)", fontWeight: 700 }} title={isPinnacleDrops ? "Below the median of this pin's sales in the last 30 days" : undefined}>-{Math.round(deal.discount as number)}%</div>
                     )}
                   </>
                 )

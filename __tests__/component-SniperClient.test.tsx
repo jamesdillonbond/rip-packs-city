@@ -237,7 +237,7 @@ describe("SniperClient — a failed feed must not read as a quiet market", () =>
     expect(screen.queryByText(/No deals match your filters/i)).toBeNull()
   })
 
-  it("Disney Pinnacle with zero deals says WHY — its prices are held to the lowest ask — not 'try widening your search'", async () => {
+  it("Disney Pinnacle with zero deals says what the board compares — asks against recent sales — not 'try widening your search'", async () => {
     // 2026-12-04. Since the 12-02 ask cap no Pinnacle listing can sit below its pin's price (0 of
     // 8,053 live listings did), so the feed answers `deals: []` on a healthy read and the page said
     // THE FLOOR IS QUIET / "Try widening your search" — advice no filter change can satisfy.
@@ -246,8 +246,11 @@ describe("SniperClient — a failed feed must not read as a quiet market", () =>
     render(<SniperClient />)
 
     const note = await screen.findByTestId("sniper-pinnacle-none-below-price")
-    expect(note.textContent).toMatch(/held\s+to the pin.s lowest live ask/)
-    expect(screen.getByText(/NO PIN LISTED BELOW ITS PRICE/i)).toBeTruthy()
+    // 2026-12-06: the board lists price drops (asks under the median of the pin's recent sales), so the
+    // empty state names that comparison and makes no "below its price" claim.
+    expect(note.textContent).toMatch(/10% or more below the median of its recent sales/)
+    expect(note.textContent).not.toMatch(/FMV/)
+    expect(screen.getByText(/NO PRICE DROPS RIGHT NOW/i)).toBeTruthy()
     expect(screen.queryByText(/THE FLOOR IS QUIET/i)).toBeNull()
     expect(screen.queryByText(/Try widening your search/i)).toBeNull()
   })
@@ -259,7 +262,7 @@ describe("SniperClient — a failed feed must not read as a quiet market", () =>
 
     expect(await screen.findByText(/COULDN.T LOAD THE FLOOR/i)).toBeTruthy()
     expect(screen.queryByTestId("sniper-pinnacle-none-below-price")).toBeNull()
-    expect(screen.queryByText(/NO PIN LISTED BELOW ITS PRICE/i)).toBeNull()
+    expect(screen.queryByText(/NO PRICE DROPS RIGHT NOW/i)).toBeNull()
   })
 
   it("another collection with zero deals keeps the quiet-floor line (the note is Pinnacle's alone)", async () => {

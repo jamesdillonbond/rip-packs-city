@@ -21,7 +21,12 @@ import { netMarginSign } from "@/lib/marketplace-fees"
 //    the one this component exists for: a healthy-looking gross discount that
 //    does NOT survive the fee.
 
-export default function NetOfFeesNote({ net }: { net: SniperDeal["netOfFees"] }) {
+export default function NetOfFeesNote({ net, resaleAt = "FMV" }: {
+  net: SniperDeal["netOfFees"]
+  /** What the resale is priced at. "FMV" everywhere except a Disney Pinnacle price drop, whose
+   *  comparison is the median of the pin's recent sales (deal.priceAnchor). */
+  resaleAt?: string
+}) {
   if (!net) return null
 
   const pct = `${(net.feePct * 100).toFixed(net.feePct * 100 % 1 === 0 ? 0 : 1)}%`
@@ -53,8 +58,8 @@ export default function NetOfFeesNote({ net }: { net: SniperDeal["netOfFees"] })
       <span
         title={
           net.flipsNegative
-            ? `After the ${pct} seller fee you'd keep ${money(net.netIfResold)} reselling at FMV — less than the ask. The discount does not survive the fee.`
-            : `After the ${pct} seller fee you'd keep ${money(net.netIfResold)} reselling at FMV — less than the ${money(net.netMarginUsd + net.netIfResold)} ask. There is no discount here to survive the fee.`
+            ? `After the ${pct} seller fee you'd keep ${money(net.netIfResold)} reselling at ${resaleAt} — less than the ask. The discount does not survive the fee.`
+            : `After the ${pct} seller fee you'd keep ${money(net.netIfResold)} reselling at ${resaleAt} — less than the ${money(net.netMarginUsd + net.netIfResold)} ask. There is no discount here to survive the fee.`
         }
         style={{
           fontSize: "var(--text-xs)",
@@ -71,7 +76,7 @@ export default function NetOfFeesNote({ net }: { net: SniperDeal["netOfFees"] })
 
   return (
     <span
-      title={`After the ${pct} seller fee you'd keep ${money(net.netIfResold)} reselling at FMV, against the ask — a ${net.netMarginPct.toFixed(0)}% return on what you put in.`}
+      title={`After the ${pct} seller fee you'd keep ${money(net.netIfResold)} reselling at ${resaleAt}, against the ask — a ${net.netMarginPct.toFixed(0)}% return on what you put in.`}
       style={{
         fontSize: "var(--text-xs)",
         fontFamily: "var(--font-mono)",

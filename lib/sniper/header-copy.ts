@@ -28,7 +28,10 @@ import { closedMarket, formatClosedOn } from "@/lib/market-closed"
 export const SNIPER_SUBTITLE_DEFAULT =
   "LIVE DEALS BELOW ADJUSTED FMV — BADGE-AWARE, SERIAL-ADJUSTED"
 
-export const SNIPER_SUBTITLE_PINNACLE = "LIVE PINNACLE DEALS BELOW FMV — VARIANT-AWARE"
+// 2026-12-06: was "LIVE PINNACLE DEALS BELOW FMV — VARIANT-AWARE". Since the 12-02 ask cap a Pinnacle
+// price is held to the lowest live ask, so nothing lists below it; the board now lists price drops
+// (asks under the median of the pin's recent sales) beside the rare under-price serial.
+export const SNIPER_SUBTITLE_PINNACLE = "PRICE DROPS — PINS LISTED BELOW THEIR RECENT SALES"
 
 /** UFC Strike (2026-11-26): every live Aptos ask, not "deals below FMV" — UFC FMV is capped at the live ask. */
 export const SNIPER_SUBTITLE_UFC_APTOS = "EVERY APTOS ASK ON RARIBLE — AGAINST RPC FMV"

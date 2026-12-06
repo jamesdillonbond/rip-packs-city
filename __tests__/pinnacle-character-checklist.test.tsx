@@ -12,7 +12,7 @@ vi.mock("@/lib/hooks/useSessionOwner", () => ({
   useSessionOwner: () => ({ userId: null, walletAddr: null, username: null, email: null, displayName: null, loading: false, degraded: false }),
 }))
 
-import PinnacleCharacterChecklist, { costSummary, pinPriceLabel, type PinnacleChecklistData } from "@/components/pinnacle/PinnacleCharacterChecklist"
+import PinnacleCharacterChecklist, { costSummary, finishProgress, pinPriceLabel, type PinnacleChecklistData, type PinnacleChecklistPin } from "@/components/pinnacle/PinnacleCharacterChecklist"
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 beforeEach(() => { try { window.localStorage.clear() } catch { /* ignore */ } })
@@ -172,8 +172,55 @@ describe("franchise kind (pass 2)", () => {
     expect(page.match(/<TeamChecklist\b[^>]*\/>/g) ?? []).toHaveLength(1)
     expect(page).toMatch(/<TeamChecklist collectionUrlSlug=\{collection\} teamSlug=\{slug\}[^>]*\/>/)
     const route = readFileSync(join(process.cwd(), "app/api/entity/pinnacle-character-checklist/route.ts"), "utf8")
-    expect(route).toMatch(/kind !== "character" && kind !== "franchise"[\s\S]*status: 400/)
+    // RE-PINNED 2026-12-06: a third kind, "set"; the property is unchanged — an unknown kind is a 400.
+    expect(route).toMatch(/kind !== "character" && kind !== "franchise" && kind !== "set"[\s\S]*status: 400/)
     expect(route).toContain('"get_pinnacle_checklist"')
+  })
+})
+
+describe("set kind — designs per finish (2026-12-06)", () => {
+  const pin = (o: Partial<PinnacleChecklistPin>): PinnacleChecklistPin => ({ ...base.pins[0], ...o })
+  const setPins: PinnacleChecklistPin[] = [
+    pin({ render_id: "S1", name: "Pooh", variant: "Standard", cost_usd: 2, cost_source: "ask", owned_count: 1 }),
+    pin({ render_id: "S2", name: "Piglet", variant: "Standard", cost_usd: 3, cost_source: "fmv", owned_count: 0 }),
+    pin({ render_id: "G1", name: "Pooh", variant: "Golden", cost_usd: 5, cost_source: "ask", owned_count: 0 }),
+    pin({ render_id: "G2", name: "Piglet", variant: "Golden", cost_usd: 900, cost_source: "ask_no_fmv", owned_count: 0 }),
+  ]
+  it("with a wallet: designs held per finish, and the cost of only the MISSING ones", () => {
+    const rows = finishProgress(setPins, true)
+    expect(rows.find((r) => r.variant === "Standard")).toEqual({ variant: "Standard", designs: 2, owned: 1, needed: 1, cost_usd: 3, not_included: 0 })
+    // A never-sold pin's ask is not a cost: it is counted as not priced, never summed.
+    expect(rows.find((r) => r.variant === "Golden")).toEqual({ variant: "Golden", designs: 2, owned: 0, needed: 2, cost_usd: 5, not_included: 1 })
+  })
+  it("without a wallet: every design is needed and nothing is claimed as held", () => {
+    const rows = finishProgress(setPins, false)
+    expect(rows.find((r) => r.variant === "Standard")).toMatchObject({ owned: null, needed: 2, cost_usd: 5 })
+  })
+  it("the cheapest finish to complete leads; a finish with no priced pin is last and has no cost", () => {
+    const rows = finishProgress([...setPins, pin({ render_id: "D1", variant: "Digital Display", cost_usd: null, cost_source: null, owned_count: 0 })], true)
+    expect(rows.map((r) => r.variant)).toEqual(["Standard", "Golden", "Digital Display"])
+    expect(rows[2]).toMatchObject({ cost_usd: null, not_included: 1 })
+  })
+  it("asks the route for kind=set, shows the finish table, and keeps the pin tiles for a tracked wallet", async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ ...base, character: "Studio • Set", total: 4, pins: setPins }), { status: 200 }))
+    vi.stubGlobal("fetch", f)
+    const { container } = render(<PinnacleCharacterChecklist character="Studio • Set" kind="set" />)
+    await waitFor(() => expect(container.querySelector("[data-testid='pinnacle-finish-progress']")).toBeTruthy())
+    expect(String((f.mock.calls[0] as unknown[])[0])).toContain("kind=set")
+    expect(container.querySelectorAll("[data-testid='pinnacle-finish-row']").length).toBe(2)
+    expect(container.textContent).toContain("One of every design")
+    // No wallet: the set page already lists the pins, so no second grid of tiles.
+    expect(container.querySelectorAll("a[href^='/pinnacle/moment/']").length).toBe(0)
+  })
+  it("NO-CHANGE CONTROL: a character checklist has no finish table and keeps its tiles", async () => {
+    stubFetch(200, base)
+    const { container } = render(<PinnacleCharacterChecklist character="Mickey Mouse" />)
+    await waitFor(() => expect(container.querySelectorAll("a[href^='/pinnacle/moment/']").length).toBeGreaterThan(0))
+    expect(container.querySelector("[data-testid='pinnacle-finish-progress']")).toBeNull()
+  })
+  it("the set page mounts it for Disney Pinnacle sets only", () => {
+    const src = readFileSync(join(process.cwd(), "app/(collections)/[collection]/set/[slug]/page.tsx"), "utf8")
+    expect(src).toMatch(/isPinnacleUrlSlug\(collection\) && detail\.set_name && \(\s*<Section title="Set Checklist"[^>]*>\s*<PinnacleCharacterChecklist character=\{detail\.set_name\} kind="set" \/>/)
   })
 })
 

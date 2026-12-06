@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { applyDropCorrections, buildManualDrops, DROP_CORRECTIONS, MANUAL_DROPS, type ManualDrop } from "@/lib/insights/manual-drops"
+import { applyDropCorrections, buildManualDrops, DROP_CORRECTIONS, MANUAL_DROPS, releaseBookCorrections, type ManualDrop, type ReleaseBookRow } from "@/lib/insights/manual-drops"
 import { dropStatusLine } from "@/lib/insights/drops-board"
 
 // Hand-entered drops (Top Shot This trade-ins) — no feed carries them, so the calendar reads
@@ -108,4 +108,49 @@ describe("whenPT names a far date, not just a weekday", () => {
   it("this week: weekday and time", () => expect(whenPT("2026-11-18T20:00:00Z", now)).toBe("Wed 12 PM PT"))
   it("next week: weekday, date and time", () => expect(whenPT("2026-11-23T17:00:00Z", now)).toBe("Mon 11/23 9 AM PT"))
   it("weeks out: the date only", () => expect(whenPT("2027-01-01T04:59:00Z", now)).toBe("Thu 12/31"))
+})
+
+// 2026-12-06: the same correction a person typed from disneypinnacle.com/releases, built from the
+// release book the pinnacle-releases lane writes (get_pinnacle_release_book).
+describe("releaseBookCorrections — a capsule sale is priced and dated from the release book", () => {
+  const row = (o: Partial<ReleaseBookRow> = {}): ReleaseBookRow => ({
+    release_id: "80c62891-b1a1-4ecc-8877-18303649fe60", title: "Winnie the Pooh Gingerbread Vol.1", set_key: "OEV1-WPGB",
+    price_usd: "4.99", purchase_start: "2026-12-01T17:00:00+00:00", purchase_end: "2027-01-05T17:00:00+00:00",
+    dist_ids: [], last_seen_at: "2026-12-06T18:50:00+00:00", capsule_pins: 60, ...o,
+  })
+  it("a capsule release with no pack pool corrects the Open Edition row, keyed by the set", () => {
+    expect(releaseBookCorrections([row()])).toEqual([{
+      dist_id: "OEV1-WPGB", title: "Winnie the Pooh Gingerbread Vol.1", kind: "capsule",
+      detail: "$4.99 mystery capsule · 1 of 60 pins",
+      start_time: "2026-12-01T17:00:00.000Z", end_time: "2027-01-05T17:00:00.000Z", retail_usd: 4.99,
+      source: "disneypinnacle.com/releases/80c62891-b1a1-4ecc-8877-18303649fe60", verified_at: "2026-12-06",
+    }])
+  })
+  it("a capsule release that also sells a pack pool corrects the POOL's row only — one calendar row per release", () => {
+    const c = releaseBookCorrections([row({ set_key: "OEV1-WDMG", dist_ids: ["8922"] })])
+    expect(c.map((x) => x.dist_id)).toEqual(["8922"])
+  })
+  it("⛔ a release with no odds table (a timed draw) is left to the feed: the book's window is the waiting room's", () => {
+    expect(releaseBookCorrections([row({ capsule_pins: 0, dist_ids: ["8948"] })])).toEqual([])
+    expect(releaseBookCorrections([row({ capsule_pins: null })])).toEqual([])
+  })
+  it("a window or price the book does not state is never guessed", () => {
+    expect(releaseBookCorrections([row({ purchase_end: null })])).toEqual([])
+    expect(releaseBookCorrections([row({ purchase_start: "2027-02-01T00:00:00Z" })])).toEqual([])
+    expect(releaseBookCorrections([row({ price_usd: null })])).toEqual([])
+    expect(releaseBookCorrections([row({ title: " " })])).toEqual([])
+  })
+  it("applied to the feed row it reads as the hand entry did; a hand entry listed first still wins", () => {
+    const feed = () => [{
+      collection: "disney_pinnacle" as const, dist_id: "OEV1-WPGB", title: "Winnie the Pooh Gingerbread Vol.1 (Open Edition)", tier: null, pack_type: null,
+      kind: "open_edition" as const, slots: null, retail_usd: null, start_time: "2026-12-01T04:20:00Z", end_time: null, status: "open" as const, detail_href: "/disney-pinnacle/sets",
+    }]
+    const a = feed()
+    applyDropCorrections(a as never, new Date("2026-12-06T20:00:00Z"), releaseBookCorrections([row()]))
+    expect(a[0]).toMatchObject({ title: "Winnie the Pooh Gingerbread Vol.1", kind: "capsule", retail_usd: 4.99, start_time: "2026-12-01T17:00:00.000Z", end_time: "2027-01-05T17:00:00.000Z", status: "open" })
+    const b = feed()
+    const hand = { dist_id: "OEV1-WPGB", title: "Typed by hand", source: "t", verified_at: "2026-12-06" }
+    applyDropCorrections(b as never, new Date("2026-12-06T20:00:00Z"), [hand, ...releaseBookCorrections([row()])])
+    expect(b[0].title).toBe("Typed by hand")
+  })
 })

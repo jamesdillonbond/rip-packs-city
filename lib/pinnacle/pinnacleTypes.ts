@@ -103,6 +103,9 @@ export interface PinnacleSniperDeal {
   offerFmvPct: number | null
   /** The shared "discount is uncertain" caveat (fmvCannotAnchorDiscount). */
   lowConfidenceFmv?: boolean
+  /** Set when the deal is a PRICE DROP: the ask is compared with the median of the pin's sales in the
+   *  last 30 days (adjustedFmv then holds that median), not with the published price. */
+  priceAnchor?: "recent_sales"
   daysSinceSale?: number | null
   salesCount30d?: number | null
   /** #1 / perfect serial estimate in the shared SerialFmvData shape (null = no premium). */

@@ -94,7 +94,51 @@ function writeSavedWallet(v: string | null): void {
   window.dispatchEvent(new Event(WALLET_EVENT))
 }
 
-export type ChecklistKind = "character" | "franchise"
+export type ChecklistKind = "character" | "franchise" | "set"
+
+/** One finish of a set: how many designs it has, how many the wallet holds, what the rest cost. */
+export interface FinishProgress {
+  variant: string
+  designs: number
+  /** null when no wallet is tracked. */
+  owned: number | null
+  /** Pins still to buy: the missing ones with a wallet, every one without. */
+  needed: number
+  /** Sum of `cost_usd` over the needed pins priced at a live ask or at FMV; null when none is priced. */
+  cost_usd: number | null
+  /** Needed pins with no price, or only an ask on a never-sold pin — not in `cost_usd`. */
+  not_included: number
+}
+
+/**
+ * A set's pins grouped by finish (2026-12-06). Disney Pinnacle rewards holding every design of a set
+ * in ONE finish (Gingerbread Vol.1: lock all 15 designs in a finish by 1/5/2027), so the useful
+ * question is per finish: how many designs do I hold, and what do the rest cost. Ordered by the
+ * finish's own design count then cost, cheapest first, so the easiest finish to complete leads.
+ */
+export function finishProgress(pins: PinnacleChecklistPin[], tracking: boolean): FinishProgress[] {
+  const by = new Map<string, PinnacleChecklistPin[]>()
+  for (const p of pins) {
+    const k = (p.variant ?? "").trim() || "Standard"
+    const list = by.get(k)
+    if (list) list.push(p)
+    else by.set(k, [p])
+  }
+  const out: FinishProgress[] = []
+  for (const [variant, list] of by) {
+    const need = tracking ? list.filter((p) => (p.owned_count ?? 0) === 0) : list
+    const priced = need.filter((p) => p.cost_usd != null && (p.cost_source === "ask" || p.cost_source === "fmv"))
+    out.push({
+      variant,
+      designs: list.length,
+      owned: tracking ? list.length - need.length : null,
+      needed: need.length,
+      cost_usd: priced.length > 0 ? Math.round(priced.reduce((s, p) => s + Number(p.cost_usd), 0) * 100) / 100 : null,
+      not_included: need.length - priced.length,
+    })
+  }
+  return out.sort((a, b) => (a.cost_usd ?? Infinity) - (b.cost_usd ?? Infinity) || a.variant.localeCompare(b.variant))
+}
 /** Tiles rendered before "Show all" — Star Wars has ~740 pins (11-23). */
 export const CHECKLIST_PAGE = 120
 
@@ -237,7 +281,7 @@ export default function PinnacleCharacterChecklist({ character, kind = "characte
       </div>
       {inputError ? <div role="alert" style={{ ...muted, color: "var(--rpc-red-text)", marginBottom: 8 }}>{inputError}</div> : null}
 
-      {state.kind === "loading" ? <div style={muted}>Loading {character}&apos;s pins…</div> : null}
+      {state.kind === "loading" ? <div style={muted}>{kind === "set" ? "Loading this set's pins…" : <>Loading {character}&apos;s pins…</>}</div> : null}
       {state.kind === "error" ? (
         <div style={muted}>
           The checklist couldn&apos;t load right now.{" "}
@@ -246,8 +290,11 @@ export default function PinnacleCharacterChecklist({ character, kind = "characte
       ) : null}
 
       {data ? <ChecklistHeader data={data} /> : null}
+      {data && kind === "set" ? <FinishProgressTable rows={finishProgress(data.pins, tracking)} tracking={tracking} /> : null}
 
-      {data ? (
+      {/* A set page already lists the set's pins below; here the tiles are the owned-vs-missing view,
+          so they appear once a wallet is tracked. */}
+      {data && (kind !== "set" || tracking) ? (
         <div
           style={{
             display: "grid", gap: 8, marginTop: 10,
@@ -294,11 +341,45 @@ export default function PinnacleCharacterChecklist({ character, kind = "characte
           })}
         </div>
       ) : null}
-      {data && !showAll && pins.length > CHECKLIST_PAGE ? (
+      {data && (kind !== "set" || tracking) && !showAll && pins.length > CHECKLIST_PAGE ? (
         <button type="button" className="rpc-btn-ghost" onClick={() => setShowAll(true)} style={{ marginTop: 10, fontSize: 12 }}>
           Show all {fmtCount(pins.length)} pins
         </button>
       ) : null}
+    </div>
+  )
+}
+
+function FinishProgressTable({ rows, tracking }: { rows: FinishProgress[]; tracking: boolean }) {
+  if (rows.length < 2) return null
+  const cell = { fontFamily: "var(--font-mono)", fontSize: 12, padding: "6px 10px 6px 0", borderTop: "1px solid var(--rpc-border)", verticalAlign: "top" } as const
+  const head = { ...cell, borderTop: "none", fontSize: 10, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--rpc-text-muted)", textAlign: "left", fontWeight: 400 } as const
+  return (
+    <div data-testid="pinnacle-finish-progress" style={{ marginTop: 10, overflowX: "auto" }}>
+      <table style={{ borderCollapse: "collapse", width: "100%" }}>
+        <thead>
+          <tr>
+            <th scope="col" style={head}>Finish</th>
+            <th scope="col" style={head}>{tracking ? "Designs held" : "Designs"}</th>
+            <th scope="col" style={head}>{tracking ? "Cost to finish" : "One of every design"}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.variant} data-testid="pinnacle-finish-row">
+              <td style={cell}>{r.variant}</td>
+              <td style={cell}>{tracking ? `${fmtCount(r.owned)} of ${fmtCount(r.designs)}` : fmtCount(r.designs)}</td>
+              <td style={cell}>
+                {tracking && r.needed === 0
+                  ? "Complete"
+                  : r.cost_usd != null ? `≈ ${fmtUsd(r.cost_usd)}` : EM_DASH}
+                {r.needed > 0 && tracking ? <span style={{ color: "var(--rpc-text-muted)" }}> · {fmtCount(r.needed)} to buy</span> : null}
+                {r.not_included > 0 ? <span style={{ color: "var(--rpc-text-muted)" }}> · {fmtCount(r.not_included)} not priced</span> : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }

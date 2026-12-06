@@ -47,7 +47,14 @@ interface LiveListingRow {
   fmv_confidence: string | null
   fmv_days_since_sale?: number | null
   fmv_sales_count_30d?: number | null
+  /** Median of the pin's sales in the last 30 days; set only for a HIGH / MEDIUM pin with 3+ sales in
+   *  30 days and one in the last 14 (get_pinnacle_recent_sales_medians). */
+  recent_sales_median_usd?: number | string | null
 }
+
+/** A deal against the published price needs 5%; a price drop against recent sales needs 10%. */
+export const PINNACLE_MIN_PRICE_DISCOUNT_PCT = 5
+export const PINNACLE_MIN_PRICE_DROP_PCT = 10
 
 /**
  * The live Pinnacle listings, as deals.
@@ -108,9 +115,20 @@ async function loadLiveDeals(nowMs: number): Promise<{ deals: PinnacleSniperDeal
     const adjustedFmv = applyFmvStalenessPenalty(
       premium ? premium.estimate : baseFmv, askPrice, r.fmv_confidence ?? "LOW", daysSinceSale, salesCount30d,
     )
-    const discount = Math.round(((adjustedFmv - askPrice) / adjustedFmv) * 1000) / 10
-    // Same floor the Flowty mapper applied: only a meaningful discount is a deal.
-    if (discount < 5) continue
+    const priceDiscount = Math.round(((adjustedFmv - askPrice) / adjustedFmv) * 1000) / 10
+    // ⭐ 2026-12-06 — PRICE DROPS. Since the 12-02 ask cap a Pinnacle price is held to the pin's lowest
+    // live ask, so "ask under the price" is reachable only through a #1 / perfect serial premium and
+    // the board read 0 deals over 8,078 listings. A listing 10%+ under the MEDIAN of the pin's own
+    // recent sales is a deal a collector can act on, and it is stated as exactly that: `priceAnchor`
+    // tells every renderer to label the comparison "recent sales", never FMV. The median, not the
+    // engine's average: one $40 sale among five $1 sales made a $1 ask read "76% under".
+    const median = r.recent_sales_median_usd != null ? Number(r.recent_sales_median_usd) : NaN
+    const dropPct = median > 0 ? Math.round(((median - askPrice) / median) * 1000) / 10 : NaN
+    const isPriceDeal = priceDiscount >= PINNACLE_MIN_PRICE_DISCOUNT_PCT
+    const isPriceDrop = !isPriceDeal && dropPct >= PINNACLE_MIN_PRICE_DROP_PCT
+    if (!isPriceDeal && !isPriceDrop) continue
+    const discount = isPriceDrop ? dropPct : priceDiscount
+    const comparedTo = isPriceDrop ? median : adjustedFmv
     const isSpecial = premium != null
     const signal = premium ? (premium.band === "first" ? "#1 Serial" : "Perfect Serial") : null
     const serialFmvEstimate = pinnacleSerialFmvData(premium)
@@ -136,10 +154,11 @@ async function loadLiveDeals(nowMs: number): Promise<{ deals: PinnacleSniperDeal
       mintCount,
       askPrice,
       baseFmv,
-      adjustedFmv,
+      adjustedFmv: comparedTo,
       discount,
+      ...(isPriceDrop ? { priceAnchor: "recent_sales" as const } : {}),
       confidence: r.fmv_confidence ?? "LOW",
-      serialMult,
+      serialMult: isPriceDrop ? 1 : serialMult,
       isSpecialSerial: isSpecial,
       serialSignal: signal,
       thumbnailUrl: pinnacleRenderImageUrl(r.render_id, { thumb: true }),
@@ -164,7 +183,8 @@ async function loadLiveDeals(nowMs: number): Promise<{ deals: PinnacleSniperDeal
       // most ONE sale in 30 days (all 648 LOW pins, measured), so one print
       // sets the "FMV". A $55 one-off made $12 asks read "-78%" on a pin that
       // trades at $12–$22. Scoped to Pinnacle: other engines' LOW differs.
-      lowConfidenceFmv: fmvCannotAnchorDiscount(r.fmv_confidence) || pinnacleLowIsThin(r.fmv_confidence),
+      // A price drop exists only for a HIGH / MEDIUM pin with 3+ recent sales, so it is never thin.
+      lowConfidenceFmv: !isPriceDrop && (fmvCannotAnchorDiscount(r.fmv_confidence) || pinnacleLowIsThin(r.fmv_confidence)),
       daysSinceSale,
       salesCount30d,
     })
@@ -316,6 +336,7 @@ export async function computePinnacleSniperFeed(opts: PinnacleSniperOpts = {}): 
     serialSignal: d.serialSignal,
     serialFmvEstimate: d.serialFmvEstimate ?? undefined,
     lowConfidenceFmv: d.lowConfidenceFmv === true,
+    ...(d.priceAnchor ? { priceAnchor: d.priceAnchor } : {}),
     thumbnailUrl: d.thumbnailUrl,
     isLocked: d.isLocked,
     updatedAt: d.updatedAt,

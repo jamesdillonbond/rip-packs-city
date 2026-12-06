@@ -41,7 +41,7 @@
 // UFC STRIKE: market closed; not read. Say so; never imply it had no drops.
 
 import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections"
-import { applyDropCorrections, buildManualDrops, DROP_CORRECTIONS, MANUAL_DROPS, type DropCorrection, type ManualDrop } from "@/lib/insights/manual-drops"
+import { applyDropCorrections, buildManualDrops, DROP_CORRECTIONS, MANUAL_DROPS, releaseBookCorrections, type DropCorrection, type ManualDrop, type ReleaseBookRow } from "@/lib/insights/manual-drops"
 
 export type PackCalendarProduct = "nba" | "nfl" | "laliga" | "disney"
 
@@ -600,6 +600,27 @@ async function markDeliveredDraws(sb: any, drops: PackCalendarDrop[]): Promise<v
   }
 }
 
+/**
+ * Capsule-sale corrections from Disney Pinnacle's release book (lib/insights/manual-drops.ts,
+ * releaseBookCorrections). A failed read returns NONE and is logged: the calendar then shows what it
+ * showed before the book existed (an Open Edition "Minting now" row with no price), which is thinner
+ * but not false, so it does not fail the week's drops for every collection.
+ */
+export async function readReleaseBookCorrections(
+  sb: any, // eslint-disable-line @typescript-eslint/no-explicit-any
+  now: Date,
+): Promise<DropCorrection[]> {
+  try {
+    const since = new Date(now.getTime() - 60 * DAY_MS).toISOString()
+    const { data, error } = await sb.rpc("get_pinnacle_release_book", { p_since: since })
+    if (error) throw new Error(error.message)
+    return releaseBookCorrections(((data ?? []) as ReleaseBookRow[]))
+  } catch (e) {
+    console.warn(`[pack-calendar] release book unread, no capsule corrections from it: ${e instanceof Error ? e.message : String(e)}`)
+    return []
+  }
+}
+
 // Top Shot and All Day are always expected; a missing state row for them is an unread book.
 const REQUIRED: PackCalendarProduct[] = ["nba", "nfl"]
 
@@ -683,8 +704,10 @@ export async function fetchPackCalendar(
   complete_at.candy = candy.ok ? now.toISOString() : null
   if (!candy.ok) complete = false
 
-  // Official-page corrections first, so a capsule sale is never "delivered" as a draw.
-  applyDropCorrections(drops, now, corrections)
+  // Official-page corrections first, so a capsule sale is never "delivered" as a draw. Hand entries
+  // win (first match); the release book fills in every capsule sale nobody has typed up yet.
+  const book = await readReleaseBookCorrections(sb, now)
+  applyDropCorrections(drops, now, [...corrections, ...book])
   dropOpenEditionsSoldAsCapsules(drops)
   await markDeliveredDraws(sb, drops)
   await attachPinnacleMinted(sb, drops)

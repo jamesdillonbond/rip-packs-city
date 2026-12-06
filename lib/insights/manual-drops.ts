@@ -202,6 +202,64 @@ export const DROP_CORRECTIONS: DropCorrection[] = [
   },
 ]
 
+// ── Corrections read from Disney Pinnacle's own release book (2026-12-06) ───────────────────────────
+// `pinnacle_releases` holds what disneypinnacle.com/releases publishes for every release (the
+// `pinnacle-releases` lane, every 3 h): title, price, purchase window, the PackNFT pools it sells and,
+// for a mystery capsule, its odds table. A capsule sale used to reach the calendar as a bare "Minting
+// now" Open Edition row (or as a draw, where it also sells a packed pool) until someone read the page
+// and typed an entry above. This builds the same correction from the book, so the next capsule sale is
+// priced and dated the first time the lane reads it.
+// Capsule releases ONLY (a release with an odds table). A timed draw is left to the feed and to the
+// hand entries above: the book's window for a draw is the waiting room's, not the draw's (11-08).
+export interface ReleaseBookRow {
+  release_id: string
+  title: string | null
+  set_key: string | null
+  price_usd: number | string | null
+  purchase_start: string | null
+  purchase_end: string | null
+  dist_ids: string[] | null
+  last_seen_at: string | null
+  /** Pins in the capsule's odds table; 0 / null for a release that is not a capsule sale. */
+  capsule_pins: number | null
+}
+
+export function releaseBookCorrections(rows: ReleaseBookRow[]): DropCorrection[] {
+  const out: DropCorrection[] = []
+  for (const r of rows) {
+    const pins = Number(r.capsule_pins ?? 0)
+    const price = r.price_usd != null ? Number(r.price_usd) : NaN
+    const title = (r.title ?? "").trim()
+    if (!(pins > 0) || !title || !(price > 0)) continue
+    const start = r.purchase_start ? Date.parse(r.purchase_start) : NaN
+    const end = r.purchase_end ? Date.parse(r.purchase_end) : NaN
+    // A window the book does not state is not guessed: the feed's own times stay.
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue
+    const seen = r.last_seen_at && Number.isFinite(Date.parse(r.last_seen_at)) ? new Date(r.last_seen_at).toISOString().slice(0, 10) : null
+    if (!seen) continue
+    // ONE calendar row per release. A capsule release that also sells a PackNFT pool is in the pack
+    // book under that pool's id (Walt Disney Mugs Vol.1 = 8922): correct that row, and the Open Edition
+    // row of the same title is then folded into it (dropOpenEditionsSoldAsCapsules). With no pool, the
+    // release's only row is the Open Edition one, keyed by the set ("OEV1-WPGB").
+    const pools = (r.dist_ids ?? []).filter((k) => typeof k === "string" && k.trim().length > 0)
+    const keys = pools.length > 0 ? pools : [r.set_key].filter((k): k is string => typeof k === "string" && k.trim().length > 0)
+    for (const dist_id of new Set(keys)) {
+      out.push({
+        dist_id,
+        title,
+        kind: "capsule",
+        detail: `$${price.toFixed(2)} mystery capsule · 1 of ${pins} pins`,
+        start_time: new Date(start).toISOString(),
+        end_time: new Date(end).toISOString(),
+        retail_usd: price,
+        source: `disneypinnacle.com/releases/${r.release_id}`,
+        verified_at: seen,
+      })
+    }
+  }
+  return out
+}
+
 /** Applies DROP_CORRECTIONS in place (matched by dist_id within the collection's feed). */
 export function applyDropCorrections(drops: PackCalendarDrop[], now: Date, corrections: DropCorrection[] = DROP_CORRECTIONS): void {
   const t = now.getTime()

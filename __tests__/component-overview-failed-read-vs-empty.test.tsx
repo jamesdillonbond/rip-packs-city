@@ -100,16 +100,17 @@ describe("overview panels: a failed read must not render as a market fact", () =
     expect(screen.queryByText(/Couldn.t load this right now/i)).toBeNull()
   })
 
-  it("Disney Pinnacle with no deals says 'No deals', never 'No active listings' (it had 8,053 live listings)", async () => {
-    // 2026-12-04. The Pinnacle arm of get_collection_stats returns pins listed 15%+ under a
-    // HIGH / MEDIUM price, but the panel was still titled "Cheapest Available Asks" and its empty
-    // line read "No active listings right now". The 12-02 ask cap emptied the arm for good, so
-    // that line sat on the overview beside `listing_count: 2739`.
+  it("Disney Pinnacle with no price drops says so against RECENT SALES, never 'No active listings' or 'Sniper Deals'", async () => {
+    // 2026-12-04: the panel's empty line read "No active listings right now" beside `listing_count: 2739`.
+    // 2026-12-06: the Pinnacle arm of get_collection_stats lists PRICE DROPS — asks 15%+ under the median
+    // of the pin's sales in the last 30 days — because a Pinnacle price is held to the lowest live ask and
+    // nothing lists below it. The panel names that comparison; "deals ... off" would claim a price gap.
     mockFetch(() => jsonResponse({ ...EMPTY_BUT_SUCCESSFUL, listing_count: 2739 }, 200))
     render(<OverviewPage collection="disney-pinnacle" />)
 
-    await waitFor(() => expect(screen.getByText(/No (sale-priced )?deals/i)).toBeTruthy())
-    expect(screen.getByText(/Top Sniper Deals/i)).toBeTruthy()
+    await waitFor(() => expect(screen.getByText(/No pin listed 15% or more below its recent sales/i)).toBeTruthy())
+    expect(screen.getByText(/Top Price Drops/i)).toBeTruthy()
+    expect(screen.queryByText(/Top Sniper Deals/i)).toBeNull()
     expect(screen.queryByText(/No active listings/i)).toBeNull()
     expect(screen.queryByText(/Cheapest Available Asks/i)).toBeNull()
   })

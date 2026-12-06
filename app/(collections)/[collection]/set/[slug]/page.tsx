@@ -16,6 +16,7 @@ import { fetchEntityDetailRaw } from "@/lib/entity-detail-gate"
 import { sectionRows, sectionRowsResult, structuralSection } from "@/lib/entity-section-rpc"
 import { setPageMetadata, collectionEntityJsonLd, collectionDisplayName, entityUrl, NOT_FOUND_METADATA } from "@/lib/seo"
 import PinnacleCapsulePanel from "@/components/pinnacle/PinnacleCapsulePanel"
+import PinnacleCharacterChecklist from "@/components/pinnacle/PinnacleCharacterChecklist"
 import { fetchPinnacleCapsuleEv, type PinnacleCapsuleRelease } from "@/lib/pinnacle/capsule-ev"
 import { Section, SectionUnavailable, StatCell, RECENT_LOW_TOTAL_LABEL, fmvTotalSub, recentLowTotalSub, fmtCount, fmtUsd, relTime } from "@/components/entity/_shared"
 import EditionsGridPaginated, { type EditionTile } from "@/components/entity/EditionsGridPaginated"
@@ -394,6 +395,17 @@ export default async function SetPage(props: { params: Promise<{ collection: str
         <Suspense fallback={null}>
           <PinnacleCapsuleSection setName={detail.set_name} />
         </Suspense>
+      )}
+
+      {/* ── Set checklist, by finish (Disney Pinnacle, 2026-12-06) ──────────
+          Disney Pinnacle rewards holding every design of a set in ONE finish (Gingerbread Vol.1: all 15
+          designs locked in a finish by 1/5/2027). With a wallet: designs held per finish, what the rest
+          cost, and the pins themselves owned vs missing. Without one: what one of every design costs per
+          finish. The read is the character checklist's (kind=set); a failed read says so in the panel. */}
+      {isPinnacleUrlSlug(collection) && detail.set_name && (
+        <Section title="Set Checklist" collapse={false}>
+          <PinnacleCharacterChecklist character={detail.set_name} kind="set" />
+        </Section>
       )}
 
       {/* ── Tier mix bar ─────────────────────────────────────────────────── */}

@@ -131,6 +131,47 @@ interface CatalogDealRow {
   fmv_confidence: string | null
 }
 
+/**
+ * Price drops for the same filters (2026-12-06): live listings 10%+ under the MEDIAN of the pin's own
+ * sales in the last 30 days, for pins with 3+ sales — the Sniper page's board (lib/sniper/pinnacle.ts).
+ * A Pinnacle price is held to the lowest live ask, so `discount_pct` on the listing rows is ~0 by
+ * construction; this is the comparison a collector can act on. A failed read is reported as
+ * `price_drops_error`, never as an empty list.
+ */
+async function readPinnaclePriceDrops(
+  input: { player?: string; tier?: string; maxPrice?: number },
+): Promise<Record<string, unknown>> {
+  try {
+    const { computePinnacleSniperFeed } = await import("@/lib/sniper/pinnacle")
+    const feed = await computePinnacleSniperFeed({
+      playerFilter: input.player ?? "",
+      maxPrice: input.maxPrice ?? 0,
+      sortBy: "discount",
+    })
+    const tier = (input.tier ?? "").trim()
+    const rows = feed.deals
+      .filter((d) => d.priceAnchor === "recent_sales")
+      .filter((d) => !tier || textIncludes(String(d.tier ?? ""), tier))
+      .slice(0, 5)
+      .map((d) => ({
+        pin: d.playerName,
+        set: d.setName,
+        finish: d.tier,
+        ask: d.askPrice,
+        recent_sales_median: d.adjustedFmv,
+        below_recent_sales_pct: d.discount,
+        pin_url: d.renderId ? `/pinnacle/moment/${encodeURIComponent(String(d.renderId))}` : null,
+      }))
+    return {
+      price_drops: rows,
+      price_drops_note:
+        "Listings 10%+ below the median of the pin's own sales in the last 30 days (pins with 3+ sales). Say 'below its recent sales', never 'below FMV'. Not a buy call; the seller fee on Disney Pinnacle is 7.5% with a $0.50 minimum.",
+    }
+  } catch (err) {
+    return { price_drops: null, price_drops_error: err instanceof Error ? err.message : "price drops read failed" }
+  }
+}
+
 export async function searchPinnacleDeals(
   supabase: Supabase,
   input: { player?: string; tier?: string; maxPrice?: number; minDiscount?: number; limit?: number },
@@ -186,12 +227,14 @@ export async function searchPinnacleDeals(
     if (results.length === 0) {
       return JSON.stringify({ status: "no_results", message: "No Pinnacle listings matched the discount threshold." })
     }
+    const drops = await readPinnaclePriceDrops(input)
     return JSON.stringify({
       status: "ok",
       results: results.slice(0, input.limit ?? 8),
       total: results.length,
       collectionId: PINNACLE_COLLECTION_ID,
       source: opts.source === "live" ? "pinnacle_native" : "pinnacle_catalog",
+      ...drops,
     })
   } catch (err) {
     return JSON.stringify({

@@ -69,6 +69,9 @@ export interface SniperDeal {
   // P1a: FMV is thin/uncertain or was clamped to the 90d max sale — show a
   // caveat instead of headlining the discount (Top Shot only).
   lowConfidenceFmv?: boolean;
+  /** Disney Pinnacle price drop (2026-12-06): `adjustedFmv` is the MEDIAN of the pin's sales in the last
+   *  30 days and `discount` is measured against it, not against the published price. Absent otherwise. */
+  priceAnchor?: "recent_sales";
   // Fee-net math (lib/marketplace-fees.ts). Every other price on a deal is
   // GROSS; the marketplace takes its cut out of the SELLER's proceeds, so the
   // headline discount overstates what a flip is worth. netMarginPct is measured
