@@ -63,6 +63,7 @@ import WalletSearch from "@/components/WalletSearch"
 import { getSupabaseBrowser } from "@/lib/auth/supabase-client"
 import { getCollection } from "@/lib/collections"
 import { trackFunnelEvent } from "@/lib/track-funnel"
+import InsightsEmailCapture, { DIGEST_BAND_PATHS } from "@/components/insights/InsightsEmailCapture"
 
 // Kill switch. Absent/anything-but-"off" = on, so no env var is required to
 // ship; setting NEXT_PUBLIC_WALLET_BAND=off in Vercel disables both placements
@@ -259,6 +260,13 @@ export default function WalletSearchBand({
   // offered "Top Shot username or 0x wallet…" (the Flow Top Collector Report) on a
   // Panini (Ethereum, username-owned) board. A Panini board gets the Panini band;
   // the Candy MLB (Solana) board gets none — the report reads Flow wallets only.
+  // 2026-12-06 (Trevor's choice): the rookie board's top slot is the weekly digest, not a
+  // wallet box most of its Google visitors cannot use. Holders still have the board's own
+  // "Hold any of these?" link to the binder.
+  if (scope === "insights" && pathname && DIGEST_BAND_PATHS.has(pathname)) {
+    return <InsightsEmailCapture variant="band" surface="rookie_board" />
+  }
+
   if (scope === "insights" && pathname) {
     if (pathname.startsWith("/insights/panini-")) return <PaniniUsernameBand collectionId="panini-blockchain" />
     if (pathname.startsWith("/insights/candy-mlb")) return null

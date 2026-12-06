@@ -128,21 +128,31 @@ export interface FeedbackShippedDigestOpts {
   note?: string | null
 }
 
+// 2026-12-06: a one-item digest read "1 things you asked us for have shipped" — the
+// backlog route sends a digest of ONE for any reader owed a single notice.
+function digestCount(n: number): { lead: string; headline: string; these: string } {
+  return n === 1
+    ? { lead: "Something you asked us for has shipped:", headline: "Something you asked for shipped", these: "this" }
+    : { lead: `${n} things you asked us for have shipped:`, headline: `${n} things you asked for just shipped`, these: "these" }
+}
+
 export function buildFeedbackShippedDigestSubject(opts: FeedbackShippedDigestOpts): string {
   const n = opts.items.length
   return n === 1 ? buildFeedbackShippedSubject({ feedbackType: opts.items[0].feedbackType, summary: opts.items[0].summary }) : `${n} things you asked for just shipped`
 }
 
 export function buildFeedbackShippedDigestText(opts: FeedbackShippedDigestOpts): string {
-  const lines = [`${opts.items.length} things you asked us for have shipped:`, ``]
+  const c = digestCount(opts.items.length)
+  const lines = [c.lead, ``]
   for (const it of opts.items) lines.push(`- [${feedbackTypeLabel(it.feedbackType)}] ${it.summary.trim()}`)
   if (opts.note?.trim()) lines.push(``, `From the team: ${opts.note.trim()}`)
-  lines.push(``, `You're getting this once because you asked for these. Reply to this email if anything isn't right.`, ``, SITE_URL)
+  lines.push(``, `You're getting this once because you asked for ${c.these}. Reply to this email if anything isn't right.`, ``, SITE_URL)
   return lines.join("\n")
 }
 
 export function buildFeedbackShippedDigestHtml(opts: FeedbackShippedDigestOpts): string {
   const note = opts.note?.trim()
+  const c = digestCount(opts.items.length)
   const rows = opts.items
     .map(
       (it) => `<tr><td style="padding:8px 0;border-top:1px solid ${PANEL_BORDER};">
@@ -160,7 +170,7 @@ export function buildFeedbackShippedDigestHtml(opts: FeedbackShippedDigestOpts):
           <tr><td style="padding:0 0 16px;">
             ${emailBrandHeader()}
             <div style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:${ACCENT};font-weight:700;">Shipped</div>
-            <div style="font-size:22px;font-weight:700;line-height:1.25;margin-top:6px;">${opts.items.length} things you asked for just shipped</div>
+            <div style="font-size:22px;font-weight:700;line-height:1.25;margin-top:6px;">${c.headline}</div>
             <div style="font-size:14px;line-height:1.5;color:${TEXT_MUTED};margin-top:8px;">Thank you for telling us &mdash; this is what the beta is for.</div>
           </td></tr>
           <tr><td style="background:${PANEL};border:1px solid ${PANEL_BORDER};border-radius:12px;padding:10px 20px 14px;">
@@ -168,7 +178,7 @@ export function buildFeedbackShippedDigestHtml(opts: FeedbackShippedDigestOpts):
             ${note ? `<div style="font-size:14px;line-height:1.5;margin-top:14px;color:${TEXT_MUTED};"><span style="color:${TEXT};font-weight:600;">From the team:</span> ${esc(note)}</div>` : ""}
           </td></tr>
           <tr><td style="padding:18px 4px 0;font-size:12px;line-height:1.5;color:${TEXT_SUBTLE};">
-            You&rsquo;re getting this once because you asked for these. Reply to this email if anything isn&rsquo;t right.
+            You&rsquo;re getting this once because you asked for ${c.these}. Reply to this email if anything isn&rsquo;t right.
             <br/><a href="${SITE_URL}" style="color:${TEXT_MUTED};">rippackscity.com</a>
           </td></tr>
         </table>

@@ -11,7 +11,9 @@ import { emailLink } from "./email-link"
 const NEW_ITEM_DAYS = 28;
 export type NewItem = { shipped: string; title: string; line: string; path: string; campaign: string };
 export const NEW_ITEMS: NewItem[] = [
-  { shipped: "2026-11-14", title: "Serial search", line: "Find every listed copy of a serial number across all editions.", path: "/nba-top-shot/sniper", campaign: "new_serial_search" },
+  { shipped: "2026-11-14", title: "Serial search", line: "Find every listed copy of a serial number across all editions.", path: "/nba-top-shot/sniper?serialNo=1", campaign: "new_serial_search" },
+  // ↑ 2026-12-06 (onboarding audit, finding 6): the bare /sniper link opened the ordinary deals
+  //   board, not the serial search the line promised; ?serialNo=1 opens every listed #1.
   { shipped: "2026-11-14", title: "Your open offers", line: "See every offer you have out and which ones have been outbid.", path: "/nba-top-shot/analytics", campaign: "new_open_offers" },
   { shipped: "2026-11-16", title: "Compare collections", line: "Put two collections side by side before you trade.", path: "/trades/compare", campaign: "new_compare" },
   // 2026-11-30 (activity review): every page-view of these in their first days was internal.

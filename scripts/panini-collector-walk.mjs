@@ -44,6 +44,12 @@
 //   PANINI_COLLECTOR_WALK_MAX_MIN  per-username cap: past it the walk stops reading, posts what it
 //                                  read as INCOMPLETE (adds, retires nothing) and the run moves on;
 //                                  unset = no cap
+//   PANINI_COLLECTOR_FIT_MAX_MIN   linked batch only (cap <= 5 min): a walk whose profile is small
+//                                  enough to FINISH inside the batch's remaining budget gets the
+//                                  time to finish, up to this many minutes; default 20 there, 0 elsewhere
+//   PANINI_COLLECTOR_SECS_PER_COLLECTION  the estimate that decision uses, default 45
+//   PANINI_COLLECTOR_ORDER_SLOT_MIN / PANINI_COLLECTOR_ORDER_STRIDE  how the start collection
+//                                  rotates (see walkOrder); linked batch 120 / 3, else 1440 / 7919
 //   PANINI_COLLECTOR_MAX_PAGES     per collection, default 200 (30 cards a page)
 //   PANINI_COLLECTOR_HARD_MIN      watchdog: exit 3 after this many minutes, default 30
 //   DRY_RUN=1                      walk and report, write nothing
@@ -343,13 +349,59 @@ async function postAborted(reason) {
  * makes successive capped walks cover different collections; a profile that finishes reads them
  * all either way, and partial reads only ever add holdings.
  */
-export function walkOrder(collections, dayIndex) {
+export function walkOrder(collections, dayIndex, stride = 7919) {
   const n = collections.length
   if (n === 0) return []
   const d = Number.isFinite(dayIndex) ? Math.trunc(dayIndex) : 0
+  const k = Number.isFinite(stride) && stride > 0 ? Math.trunc(stride) : 7919
   // 7919 is prime, so consecutive days land far apart in any list shorter than it.
-  const start = (((d * 7919) % n) + n) % n
+  const start = (((d * k) % n) + n) % n
   return [...collections.slice(start), ...collections.slice(0, start)]
+}
+
+/**
+ * Which index walkOrder rotates by, and how far (2026-12-06). The linked batch runs every 2 h
+ * with a 4-min cap and reads ~4-8 collections a walk (36-46 s each); keyed by DAY, its twelve
+ * batches all started at the same collection and re-read the same few, so any profile over
+ * ~6 collections never had its other collections refreshed (32 of 331 walks complete in 72 h;
+ * inbox 2026-12-06T2019Z). Keyed by a 2-hour SLOT with a stride of 3 — no more than the fewest
+ * collections a capped walk reads — successive batches cover a profile of up to ~36 collections
+ * in a day. The daily walk (10-min cap) keeps its day / 7919 rotation.
+ */
+export function orderSlot(nowMs, capMin, env = {}) {
+  const linked = Number(capMin) > 0 && Number(capMin) <= 5
+  const slotMin = Number(env.PANINI_COLLECTOR_ORDER_SLOT_MIN) > 0 ? Number(env.PANINI_COLLECTOR_ORDER_SLOT_MIN) : linked ? 120 : 1440
+  const stride = Number(env.PANINI_COLLECTOR_ORDER_STRIDE) > 0 ? Number(env.PANINI_COLLECTOR_ORDER_STRIDE) : linked ? 3 : 7919
+  return { index: Math.floor(nowMs / (slotMin * 60_000)), stride }
+}
+
+/**
+ * How long THIS walk may run, decided once its collection list is known (2026-12-06). A 4-min
+ * cap finishes nothing above ~6 collections, so the "complete" stamp members see had not moved
+ * since 11-25 on any profile of 13+. In the linked batch a profile whose estimated length
+ * (collections x secsPer) fits in what is left of the batch budget — and under fitMaxMin — gets
+ * that time and finishes; anything bigger keeps the short cap and reads a slice. Invariant: a
+ * walk's start + cap never passes the budget, so the deadline (cap + 2.5) stays under the HARD
+ * watchdog the batch already sized for "last start at budget + cap".
+ * Returns the cap in minutes to use (the short cap when nothing fits or the feature is off).
+ */
+export function fitCapMin({ capMin, fitMaxMin, budgetMin, elapsedMin, collections, secsPerCollection = 45 }) {
+  const short = Number(capMin)
+  const fitMax = Number(fitMaxMin)
+  const budget = Number(budgetMin)
+  if (!(short > 0) || !(fitMax > short) || !(budget > 0) || !(collections > 0)) return short > 0 ? short : null
+  const room = Math.min(fitMax, budget - Number(elapsedMin))
+  const need = (collections * Number(secsPerCollection)) / 60 + 0.5
+  return need > short && need <= room ? Math.ceil(need) : short
+}
+
+/** The longest cap fitCapMin could hand this walk — what its hang deadline must allow for. */
+export function maxPossibleCapMin({ capMin, fitMaxMin, budgetMin, elapsedMin }) {
+  const short = Number(capMin)
+  const fitMax = Number(fitMaxMin)
+  const budget = Number(budgetMin)
+  if (!(short > 0) || !(fitMax > short) || !(budget > 0)) return short > 0 ? short : null
+  return Math.max(short, Math.min(fitMax, budget - Number(elapsedMin)))
 }
 
 /** The GraphQL operation a /onepanini request carries, or null. */
@@ -505,7 +557,7 @@ export function ingestPayloads(base, holdings, max = INGEST_MAX_HOLDINGS) {
   return out
 }
 
-async function walkProfile(ctx, nickname, { maxPages, log, capMin = null }) {
+async function walkProfile(ctx, nickname, { maxPages, log, capMin = null, fitCap = null, order = null }) {
   const walkStartedMs = Date.now()
   const capped = () => pastWalkCap(walkStartedMs, Date.now(), capMin)
   let capHit = null
@@ -669,9 +721,18 @@ async function walkProfile(ctx, nickname, { maxPages, log, capMin = null }) {
       const reported = reportedCardTotal(collections, collectionTotal)
       log(`  ${nickname}: ${collections.length}/${collectionTotal ?? "?"} collections, ${reported ?? "?"} cards reported`)
       if (reported == null) error = `read ${collections.length} of ${collectionTotal ?? "?"} collections`
+      if (fitCap) {
+        const nonEmpty = collections.filter((c) => c.count !== 0).length
+        const next = fitCap(nonEmpty)
+        if (next != null && Number(next) !== Number(capMin)) {
+          log(`  ${nickname}: ${nonEmpty} collections fit in the batch — cap ${capMin} -> ${next} min so this walk can finish`)
+          capMin = next
+        }
+      }
 
       // 2. Each collection's own card pages.
-      for (const [ci, c] of walkOrder(collections, Math.floor(Date.now() / 86_400_000)).entries()) {
+      const ord = order ?? { index: Math.floor(Date.now() / 86_400_000), stride: 7919 }
+      for (const [ci, c] of walkOrder(collections, ord.index, ord.stride).entries()) {
         if (c.count === 0) continue
         if (capped()) {
           capHit = `per-walk cap of ${capMin} min reached after ${ci} of ${collections.length} collections`
@@ -826,11 +887,17 @@ async function main() {
       }
       log(`walking ${nickname}`)
       const capMin = process.env.PANINI_COLLECTOR_WALK_MAX_MIN
-      const deadlineMs = walkDeadlineMs(capMin)
+      const linkedBatch = Number(capMin) > 0 && Number(capMin) <= 5
+      const fitMaxMin = process.env.PANINI_COLLECTOR_FIT_MAX_MIN ?? (linkedBatch ? "20" : "0")
+      const secsPer = Number(process.env.PANINI_COLLECTOR_SECS_PER_COLLECTION) > 0 ? Number(process.env.PANINI_COLLECTOR_SECS_PER_COLLECTION) : 45
+      const elapsedMin = (Date.now() - runStartedMs) / 60_000
+      const deadlineMs = walkDeadlineMs(maxPossibleCapMin({ capMin, fitMaxMin, budgetMin, elapsedMin }) ?? capMin)
+      const fitCap = (collections) => fitCapMin({ capMin, fitMaxMin, budgetMin, elapsedMin, collections, secsPerCollection: secsPer })
+      const order = orderSlot(Date.now(), capMin, process.env)
       if (!dry) inFlight = { url, token, nickname, walkStartedAt }
       let walked
       try {
-        walked = await withDeadline(walkProfile(ctx, nickname, { maxPages, log, capMin }), deadlineMs)
+        walked = await withDeadline(walkProfile(ctx, nickname, { maxPages, log, capMin, fitCap, order }), deadlineMs)
       } catch (e) {
         log(`  ${nickname}: walk threw — ${e instanceof Error ? e.stack : e} — recording it and moving on`)
         walked = thrownWalkResult(e)

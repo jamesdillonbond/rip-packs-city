@@ -10,7 +10,7 @@
 //   - the band is in the FIRST render pass (so it ships in the SSR HTML) and
 //     suppresses itself on the routes that already are the wallet tool
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest"
-import { render, cleanup, act, fireEvent, waitFor } from "@testing-library/react"
+import { render, cleanup, act, fireEvent, waitFor, screen } from "@testing-library/react"
 
 const pushMock = vi.fn()
 let mockPath = "/nba-top-shot/edition/223:7506::19"
@@ -78,6 +78,32 @@ beforeEach(() => {
   auth.onChange = null
 })
 afterEach(cleanup)
+
+describe("WalletSearchBand — the rookie board's top slot is the weekly digest (2026-12-06)", () => {
+  it("renders the digest signup, not a wallet box, and counts a signup as rookie_board", async () => {
+    mockPath = "/insights/rookie-board"
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ success: true }), { status: 200 }))
+    vi.stubGlobal("fetch", fetchMock)
+    render(<WalletSearchBand scope="insights" />)
+    expect(screen.getByRole("complementary", { name: /weekly digest signup/i })).toBeTruthy()
+    expect(screen.queryByPlaceholderText(/wallet/i)).toBeNull()
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "a@b.co" } })
+    fireEvent.click(screen.getByRole("button", { name: /Subscribe/i }))
+    await waitFor(() => expect(trackMock).toHaveBeenCalledWith({ eventType: "email_capture_submitted", surface: "rookie_board" }))
+    vi.unstubAllGlobals()
+  })
+
+  it("the footer copy does not repeat on that board, and still renders everywhere else", async () => {
+    const { default: InsightsEmailCapture } = await import("@/components/insights/InsightsEmailCapture")
+    mockPath = "/insights/rookie-board"
+    const { container, unmount } = render(<InsightsEmailCapture />)
+    expect(container.innerHTML).toBe("")
+    unmount()
+    mockPath = "/insights/first-mint"
+    render(<InsightsEmailCapture />)
+    expect(screen.getByRole("complementary", { name: /weekly digest signup/i })).toBeTruthy()
+  })
+})
 
 describe("WalletSearchBand", () => {
   it("renders the lookup input on a collection tab that is not /overview", () => {

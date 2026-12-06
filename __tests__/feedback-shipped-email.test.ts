@@ -73,6 +73,12 @@ describe("digest builders (one email per reader for the pre-existing shipped bac
     expect(html).toContain("fixed")
     expect(html).toContain("Thanks &lt;b&gt;")
     expect(m.buildFeedbackShippedDigestText({ items })).toContain("- [bug report] Unexplained")
+    // 2026-12-06: a digest of ONE read "1 things you asked us for have shipped".
+    const one = { items: [items[0]] }
+    expect(m.buildFeedbackShippedDigestText(one)).toMatch(/^Something you asked us for has shipped:/)
+    expect(m.buildFeedbackShippedDigestText(one)).toContain("because you asked for this.")
+    expect(m.buildFeedbackShippedDigestHtml(one)).toContain("Something you asked for shipped")
+    for (const out of [m.buildFeedbackShippedDigestText(one), m.buildFeedbackShippedDigestHtml(one)]) expect(out).not.toMatch(/\b1 things\b/)
   })
 })
 

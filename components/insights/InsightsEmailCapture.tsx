@@ -8,10 +8,30 @@
 "use client"
 
 import { useState } from "react"
+import { usePathname } from "next/navigation"
+import { trackFunnelEvent } from "@/lib/track-funnel"
+
+/**
+ * Boards that carry this signup at the TOP (as the band WalletSearchBand renders in
+ * place of the wallet box), so the footer copy is not repeated at the bottom.
+ * 2026-12-06 (onboarding audit, finding 7; Trevor chose the weekly digest): the
+ * rookie board is Google's biggest way in, and its "check your own wallet" band is
+ * useless to a searcher who doesn't hold Top Shot.
+ */
+export const DIGEST_BAND_PATHS = new Set(["/insights/rookie-board"])
 
 type Status = "idle" | "sending" | "sent" | "error"
 
-export default function InsightsEmailCapture() {
+export default function InsightsEmailCapture({
+  variant = "footer",
+  surface,
+}: {
+  /** "footer": the full-width band at the foot of every /insights page. "band": the compact card in the top slot. */
+  variant?: "footer" | "band"
+  /** funnel_events.surface for a confirmed signup. */
+  surface?: string
+} = {}) {
+  const pathname = usePathname()
   const [email, setEmail] = useState("")
   const [status, setStatus] = useState<Status>("idle")
   const [error, setError] = useState("")
@@ -34,6 +54,8 @@ export default function InsightsEmailCapture() {
       })
       const data = await res.json().catch(() => ({}))
       if (res.ok && data?.success !== false) {
+        // 2026-12-06: this form counted nothing, so no one could tell which placement worked.
+        trackFunnelEvent({ eventType: "email_capture_submitted", surface: surface ?? (variant === "band" ? "insights_band" : "insights_footer") })
         setStatus("sent")
         return
       }
@@ -45,8 +67,10 @@ export default function InsightsEmailCapture() {
     }
   }
 
+  if (variant === "footer" && pathname && DIGEST_BAND_PATHS.has(pathname)) return null
+
   return (
-    <aside className="rpc-ins-capture" aria-label="Weekly digest signup">
+    <aside className={variant === "band" ? "rpc-ins-capture rpc-ins-capture--band" : "rpc-ins-capture"} aria-label="Weekly digest signup">
       <style>{CSS}</style>
       <div className="rpc-ins-capture-inner">
         {status === "sent" ? (
@@ -203,7 +227,19 @@ const CSS = `
   line-height: 1.6;
   color: var(--rpc-text-secondary);
 }
+.rpc-ins-capture--band {
+  border: 1px solid var(--rpc-border);
+  border-radius: var(--radius-md, 10px);
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+.rpc-ins-capture--band .rpc-ins-capture-title { font-size: clamp(20px, 3vw, 26px); }
+.rpc-ins-capture--band .rpc-ins-capture-inner { gap: 16px; }
 @media (max-width: 760px) {
   .rpc-ins-capture-form { width: 100%; }
+}
+@media (max-width: 480px) {
+  .rpc-ins-capture-form { min-width: 0; }
+  .rpc-ins-capture-input { min-width: 0; flex-basis: 100%; }
 }
 `

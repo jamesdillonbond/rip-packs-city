@@ -32,6 +32,9 @@ import {
   isDeadBrowserError,
   abortedWalkBody,
   walkOrder,
+  orderSlot,
+  fitCapMin,
+  maxPossibleCapMin,
   mergeTargets,
   operationOf,
   parseTargets,
@@ -176,6 +179,65 @@ describe("walkOrder", () => {
   })
   it("an empty list stays empty", () => {
     expect(walkOrder([], 5)).toEqual([])
+  })
+})
+
+// 2026-12-06 (inbox 2026-12-06T2019Z): 32 of 331 linked walks completed in 72 h. A 4-min cap
+// reads ~4-8 collections at 36-46 s each, and twelve batches a day all started at the same one.
+describe("linked batch: rotate by slot, and let a profile that fits finish", () => {
+  const HOUR = 3_600_000
+  it("the linked batch (cap <= 5) rotates every 2 h by 3; the daily walk keeps day / 7919", () => {
+    expect(orderSlot(0, "4", {})).toEqual({ index: 0, stride: 3 })
+    expect(orderSlot(2 * HOUR, "4", {})).toEqual({ index: 1, stride: 3 })
+    expect(orderSlot(2 * HOUR, "10", {})).toEqual({ index: 0, stride: 7919 })
+    expect(orderSlot(24 * HOUR, "10", {})).toEqual({ index: 1, stride: 7919 })
+    expect(orderSlot(HOUR, "4", { PANINI_COLLECTOR_ORDER_SLOT_MIN: "60", PANINI_COLLECTOR_ORDER_STRIDE: "2" })).toEqual({ index: 1, stride: 2 })
+  })
+  it("one day of linked batches, each reading only its first 4, covers a 25-collection profile", () => {
+    const list = Array.from({ length: 25 }, (_, i) => i)
+    const seen = new Set<number>()
+    for (let b = 0; b < 12; b++) {
+      const { index, stride } = orderSlot(b * 2 * HOUR, "4", {})
+      for (const c of walkOrder(list, index, stride).slice(0, 4)) seen.add(c)
+    }
+    expect(seen.size).toBe(25)
+    // …and the old day key re-read the same 4 all day.
+    const old = new Set<number>()
+    for (let b = 0; b < 12; b++) for (const c of walkOrder(list, Math.floor((b * 2 * HOUR) / 86_400_000)).slice(0, 4)) old.add(c)
+    expect(old.size).toBe(4)
+  })
+  it("walkOrder keeps every collection once at any stride", () => {
+    const list = Array.from({ length: 22 }, (_, i) => i)
+    for (const k of [1, 3, 7919, 0, Number.NaN]) expect([...walkOrder(list, 5, k)].sort((a, b) => a - b)).toEqual(list)
+  })
+  it("a profile that fits the batch's remaining budget gets the time to finish", () => {
+    // 15 collections x 45 s = 11.25 min + 0.5 -> 12
+    expect(fitCapMin({ capMin: "4", fitMaxMin: "20", budgetMin: "36", elapsedMin: 0, collections: 15 })).toBe(12)
+  })
+  it("never past the budget: the same profile late in the batch keeps the short cap", () => {
+    expect(fitCapMin({ capMin: "4", fitMaxMin: "20", budgetMin: "36", elapsedMin: 30, collections: 15 })).toBe(4)
+  })
+  it("a profile too big for fitMax keeps the short cap (59, 69, 130 collections)", () => {
+    for (const n of [59, 69, 130]) expect(fitCapMin({ capMin: "4", fitMaxMin: "20", budgetMin: "36", elapsedMin: 0, collections: n })).toBe(4)
+  })
+  it("a profile the short cap already covers is not extended", () => {
+    expect(fitCapMin({ capMin: "4", fitMaxMin: "20", budgetMin: "36", elapsedMin: 0, collections: 3 })).toBe(4)
+  })
+  it("off unless configured: no fitMax, no budget, or the daily walk's 0", () => {
+    expect(fitCapMin({ capMin: "10", fitMaxMin: "0", budgetMin: "40", elapsedMin: 0, collections: 15 })).toBe(10)
+    expect(fitCapMin({ capMin: "4", fitMaxMin: "20", budgetMin: undefined, elapsedMin: 0, collections: 15 })).toBe(4)
+    expect(fitCapMin({ capMin: undefined, fitMaxMin: "20", budgetMin: "36", elapsedMin: 0, collections: 15 })).toBeNull()
+  })
+  it("the hang deadline allows for the longest cap the walk could get, and start + cap stays inside the budget", () => {
+    expect(maxPossibleCapMin({ capMin: "4", fitMaxMin: "20", budgetMin: "36", elapsedMin: 0 })).toBe(20)
+    expect(maxPossibleCapMin({ capMin: "4", fitMaxMin: "20", budgetMin: "36", elapsedMin: 30 })).toBe(6)
+    expect(maxPossibleCapMin({ capMin: "4", fitMaxMin: "20", budgetMin: "36", elapsedMin: 35 })).toBe(4)
+    for (let e = 0; e <= 36; e += 0.5) {
+      const c = maxPossibleCapMin({ capMin: "4", fitMaxMin: "20", budgetMin: "36", elapsedMin: e }) as number
+      // the linked .bat's HARD watchdog is 42: deadline = cap + 2.5, from a start at e
+      if (e + 4 <= 36) expect(e + c).toBeLessThanOrEqual(36)
+      expect(e + c + 2.5).toBeLessThanOrEqual(42.5)
+    }
   })
 })
 
