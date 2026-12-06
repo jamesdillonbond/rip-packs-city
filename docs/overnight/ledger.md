@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 2:55 PM PT — 📖 read (docs only) — MFL one-week check of the 11-29 work (scheduled task)
+- Pack-returns refresh healthy: 76 of 76 hourly `extra.pack_returns` carry rows, 0 errors (readable window 12-03 10:43 AM PT →); table 35 min old; no separate `mfl-pack-returns-refresh` pipeline exists. Live page renders 14 rows with the resale column and Club Pack note.
+- Fresh-pull pricing out of sample (11-30 → 12-05): Σ sold ÷ Σ mean fresh 1.164, other 1.252 (outside 0.85–1.20, driven by three accepted offers of $535–$1,175 on Players with $1–$13 comparables; top 1 % left out: 0.95 / 1.01). Minimum-openings split-half: worst Kickoff Pack 54.8 %, Limited Pack 86.8 % — a shift between halves, not sample size; recommend keeping 50. Detail: docs/strategy/collections/mfl.md "12-06 read".
+- Revert: delete the "12-06 read" block in mfl.md. No code or DB change.
+
 ### 2026-12-06 · 2:30 PM PT — 🛠️ shipped (code) — Light theme on /dashboard/history + /dashboard/packs; 44px hit areas on small dashboard buttons; sign-in copy says the code is 8 digits (Claude Code cloud, attended; Trevor: "You do it")
 
 - **Real sign-in walked twice** (value page in Chrome; /dashboard in the built-in browser): the email link returns to the page you started on. The email's code is **8 digits**, not 6 — the login placeholder, the concierge's sign-in answer and the docs said 6. Now they say "the code" / show 8.
