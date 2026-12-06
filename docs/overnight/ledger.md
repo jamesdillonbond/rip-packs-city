@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 4:48 AM PT — 📏 read-only — Candy census-touch falsifier PASS (prune took ≈0 Candy rows; resync null_filled 1; job 851 0 deleted) · ⚠ census dark on Helius 429 puts 1.37M Candy rows in the 12-20 prune
+- Scheduled task `trig_01S9pPwsYb9SMjoibwe3uHSL`. `weekly-wmc-prune` 2:20 AM PT ok, 217,364 rows / 147 wallets; Candy wmc 1,373,862 with 0 rows older than the 14-day cutoff and 1 census insert since → Candy unharmed. 4:18 AM `candy-wmc-fmv-resync` null_filled 1. Job 851 active since 12-01, 0 deleted at 2:22/3:22/4:22 AM. Census touch 578k (12-03) → 186k → 157 → 17 with 0 touch errors: every census run since 12-05 fails on Helius DAS `429 max usage reached`. Every Candy row's `last_seen_at` predates the **Sun 12-20** prune cutoff — restore Helius or pause 199/851 before 12-20 2:20 AM PT. Detail: focus.md 'Sun 12-06' bullet.
+- Docs only (focus.md, ledger). **No production change — no revert path.**
+
 ### 2026-12-06 · 1:15 AM PT — 🩺 overnight pass GREEN, 0 shipped; Candy floor tier-median branch measured and queued (cloud, scheduled)
 
 - **Health:** security `[]` ×4, R118 0, stalled `[]`, beacon 0/24 h, kills 11 PM–1:20 AM 0; trust 1 known breach (container recipes). Candy Helius 429s unchanged (Trevor, 2 nights).
