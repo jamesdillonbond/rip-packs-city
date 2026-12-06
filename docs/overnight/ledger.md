@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 12:21 PM PT — 🛠️ shipped (DB + code) — MFL squad census: "Biggest squads RPC found" (Cowork cloud, attended; Trevor: "Keep going")
+- **Why:** `flow_items.holder_address` is stamped only when RPC reads an item, so it could not say how big anyone's squad is (mfl.md open item 3). MFL's collections expose `getLength()`; one script answers for 1,000 addresses in ~0.4 s.
+- **What:** `lib/flow-items/mfl-census.ts` asks every wallet in `flow_wallet_candidates` how many MFL Players, Clubs and Packs it holds and writes `mfl_wallet_holdings` (counts per wallet, not a row per NFT). A wallet that no longer holds anything is zeroed only when its batch was read; `ok` is derived from rows landed. Route `/api/flow-items-indexer?mode=mfl-census` (pipeline `mfl-squad-census`), daily cron 4:07 AM PST in vercel.json, `task=mfl-census` in the Flow items backfill workflow. `get_mfl_squad_board(n)` (service_role only) feeds a new overview section, "Biggest squads RPC found" — MFL's own two accounts and `flowty_excluded_addresses` are reported as system-held, never ranked. Copy says "found", never "all": this is a census of wallets RPC knows.
+- Migration `20261206200139_audit_20261206_mfl_squad_census` (applied before this push).
+- Revert: revert this commit by message ("MFL squad census"); DB — `drop function public.get_mfl_squad_board(integer); drop table public.mfl_wallet_holdings;`.
+
 ### 2026-12-06 · 12:17 PM PT — 🛠️ shipped (DB) — Panini set-sales cache: every 3 hours with a 300 s budget, not hourly (Cowork cloud; follow-up to my 11:02 AM PT entry)
 - The 12:15 PM PT rebuild took 82.1 s (14.8 s at 11:15) against pg_cron's 120 s default; one slow hour from a kill. `20261206201643`: job 979 now `15 */3 * * *` with `SET statement_timeout = '300s'`, and `panini_set_sales_cached` serves a row up to 7 hours old (was 3) before falling back to the live read.
 - Also corrected in the 12:09 PM PT entry: the hot walker's tell is `extra #>> '{enum,order_mode}'` (the enum record is nested), not `extra->>'order_mode'`.
