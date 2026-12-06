@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 let result: { data: any; error: any } = { data: [], error: null }
 let hist: { data: any; error: any } = { data: [], error: null }
 let results: { data: any; error: any } = { data: [], error: null }
+let sched: { data: any; error: any } = { data: [], error: null }
 const filters: Array<[string, any]> = []
 vi.mock("@/lib/supabase", () => {
   const q: any = {
@@ -13,11 +14,13 @@ vi.mock("@/lib/supabase", () => {
     eq: (c: string, v: any) => { filters.push([c, v]); return q },
     in: () => { q._hist = true; return q },
     not: () => q,
+    gte: () => q,
+    lte: () => q,
     order: () => q,
     limit: () => q,
     abortSignal: () => q,
     then: (res: any, rej: any) => {
-      const r = q._table === "fast_break_historic_results" ? results : q._hist ? hist : result
+      const r = q._table === "fast_break_historic_results" ? results : q._table === "fast_break_historic_schedule" ? sched : q._hist ? hist : result
       q._hist = false
       return Promise.resolve(r).then(res, rej)
     },
@@ -41,7 +44,7 @@ const row = (name: string, rp: number, pts: number, inLineup = false, extra: Rec
   contest_id: "run-fb-historic-x", captured_at: "2026-11-28T20:00:00Z", ...extra,
 })
 
-beforeEach(() => { signedIn = true; filters.length = 0; result = { data: [], error: null }; hist = { data: [], error: null }; results = { data: [], error: null } })
+beforeEach(() => { signedIn = true; filters.length = 0; result = { data: [], error: null }; hist = { data: [], error: null }; results = { data: [], error: null }; sched = { data: [], error: null }; vi.useRealTimers() })
 
 describe("GET /api/fast-break/historic", () => {
   it("401s signed out", async () => {
@@ -124,5 +127,37 @@ describe("GET /api/fast-break/historic", () => {
     expect(body.dataStatus).toBe("ok")
     expect(body.trackRecordFailed).toBe(true)
     expect(body.trackRecord).toEqual([])
+  })
+
+  describe("no Historic slate tonight (2026-12-05: the strip jumped Thu Dec 3 → Sun Dec 6)", () => {
+    const at = (iso: string) => vi.useFakeTimers({ now: new Date(iso), toFake: ["Date"] })
+
+    it("says there is no slate tonight, and names the next one, when the strip skips tonight", async () => {
+      at("2026-12-05T23:55:00Z")
+      sched = { data: [{ game_date: "2026-12-03" }, { game_date: "2026-12-06" }, { game_date: "2026-12-07" }], error: null }
+      const body = await (await GET()).json()
+      expect(body.dataStatus).toBe("not_synced")
+      expect(body.slateTonight).toBe(false)
+      expect(body.nextSlate).toBe("2026-12-06")
+    })
+
+    it("says a slate exists when the strip lists tonight", async () => {
+      at("2026-12-06T23:55:00Z")
+      sched = { data: [{ game_date: "2026-12-03" }, { game_date: "2026-12-06" }], error: null }
+      expect((await (await GET()).json()).slateTonight).toBe(true)
+    })
+
+    it("never claims 'no slate' on a failed schedule read, or with no strip on both sides of tonight", async () => {
+      at("2026-12-05T23:55:00Z")
+      sched = { data: null, error: { message: "timeout" } }
+      let body = await (await GET()).json()
+      expect(body.dataStatus).toBe("not_synced")
+      expect(body.slateTonight).toBeNull()
+      sched = { data: [{ game_date: "2026-12-06" }], error: null }
+      body = await (await GET()).json()
+      expect(body.slateTonight).toBeNull()
+      sched = { data: [], error: null }
+      expect((await (await GET()).json()).slateTonight).toBeNull()
+    })
   })
 })

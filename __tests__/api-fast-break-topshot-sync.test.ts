@@ -218,6 +218,29 @@ describe("POST /api/fast-break/topshot-sync", () => {
     expect(calls.rpc).toEqual([])
   })
 
+  it("Historic: stores Top Shot's date strip as its own write, and reports its failure without failing the sync", async () => {
+    // 2026-12-05: "FINAL Thu, Dec 3" then "OPEN Sun, Dec 6" — no slate tonight; the strip says so.
+    const res0 = { contest_id: "run-fb-historic-2026-11-30-v2-d4", date: "2026-12-03", rank: 141, points: 223, winner_points: 267, best_possible: 276.5, legends: [{ name: "Artis Gilmore", points: 69 }], top_performers: [] }
+    const schedule = [["2026-12-03", "FINAL"], ["2026-12-06", "OPEN"]]
+    calls.rpc = []
+    rpcResult = { data: { nights: 1, written: 2 }, error: null }
+    let res = await POST(req({ kind: "historic", contest_id: "run-fb-historic-2026-11-30-v2-d4", today: "2026-12-05", pool: [], results: [res0], schedule }))
+    let body = await res.json()
+    expect(res.status).toBe(200)
+    expect(calls.rpc.map(c => c.name)).toEqual(["fast_break_ingest_historic_results", "fast_break_ingest_historic_schedule"])
+    expect(calls.rpc[1].args.p.schedule).toEqual(schedule)
+    expect(body).toMatchObject({ ok: true, scheduleWritten: 2, scheduleFailed: false })
+    calls.rpc = []
+    rpcResultFn = () => (calls.rpc.length === 1 ? { data: { nights: 1 }, error: null } : { data: null, error: { message: "boom" } })
+    res = await POST(req({ kind: "historic", contest_id: "run-fb-historic-2026-11-30-v2-d4", today: "2026-12-05", pool: [], results: [res0], schedule }))
+    body = await res.json()
+    expect(res.status).toBe(200)
+    expect(body).toMatchObject({ ok: true, resultsWritten: 1, scheduleWritten: null, scheduleFailed: true })
+    rpcResultFn = null
+    // A status Top Shot does not print is refused.
+    expect((await POST(req({ kind: "historic", contest_id: "run-fb-historic-2026-11-30-v2-d4", today: "2026-12-05", pool: [], results: [res0], schedule: [["2026-12-06", "open; drop"]] }))).status).toBe(400)
+  })
+
   it("writes finished nights' results as their own call and reports a failure without failing the sync", async () => {
     const results = [{ date: "2026-11-28", status: "lost", rank: 580, points: 31, totals: { Assists: 31 },
       players: [{ name: "Shai Gilgeous-Alexander", bench: false, stats: { value: 8 }, sub_for: "Josh Giddey", not_needed: false },

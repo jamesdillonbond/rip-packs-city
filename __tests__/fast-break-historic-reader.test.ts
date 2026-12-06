@@ -157,4 +157,34 @@ Olajuwon
       ["run-fb-historic-2026-11-30-v2-d1", "2026-11-30", 235],
     ])
   })
+
+  it("sends Top Shot's date strip, so RPC can tell a night with no Historic slate from an unsynced one", async () => {
+    // 2026-12-05 3:55 PM PT live: "FINAL Thu, Dec 3" then "OPEN Sun, Dec 6" — no chip for tonight.
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent ?? "" },
+    })
+    const result = `
+Score the most Fast Break Points
+You finished 141st
+Fast Break Points
+223
+Artis
+Gilmore
+69
+`
+    document.body.innerHTML = `<main><button id="chip">FINAL Thu, Dec 3</button><button>OPEN Sun, Dec 6</button><button>OPEN Mon, Dec 7</button><div id="view"></div></main>`
+    document.getElementById("chip")!.addEventListener("click", () => {
+      history.replaceState(null, "", "?league=simulation&contest=run-fb-historic-2026-11-30-v2-d4")
+      document.getElementById("view")!.textContent = result
+    })
+    history.replaceState(null, "", "?league=simulation")
+    vi.useFakeTimers({ now: new Date("2026-12-05T23:55:00Z") })
+    const run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+    await vi.runAllTimersAsync()
+    const out = JSON.parse(await run)
+    expect(out.today).toBe("2026-12-05")
+    expect(out.schedule).toEqual([["2026-12-03", "FINAL"], ["2026-12-06", "OPEN"], ["2026-12-07", "OPEN"]])
+    expect(out.results.map((r: { date: string }) => r.date)).toEqual(["2026-12-03"])
+  })
 })

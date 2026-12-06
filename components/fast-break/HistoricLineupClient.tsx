@@ -36,6 +36,9 @@ type Resp = {
   saved?: { players: Array<{ name: string; rp: number; projected: number; started: boolean }>; rpUsed: number; projected: number; isLowerBound: boolean } | null
   trackRecord?: Night[]
   trackRecordFailed?: boolean
+  /** not_synced only: false = Top Shot's strip shows no Historic slate tonight; null = unknown. */
+  slateTonight?: boolean | null
+  nextSlate?: string | null
 }
 type Night = {
   date: string; rank: number | null; points: number | null; winnerPoints: number | null; bestPossible: number | null
@@ -51,6 +54,12 @@ function syncedAt(iso?: string): string {
   if (!iso) return ""
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" }) + " PT"
+}
+
+/** "2026-12-06" → "Sun, Dec 6" (a calendar date; no zone shift). */
+function slateDay(d: string): string {
+  const t = new Date(`${d}T12:00:00Z`)
+  return Number.isNaN(t.getTime()) ? d : t.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })
 }
 
 function ordinal(n: number): string {
@@ -126,7 +135,9 @@ export default function HistoricLineupClient() {
       <div style={CARD}>
         <div style={LABEL}>Historic · Tonight · {data.date}</div>
         <div style={{ ...MONO, marginTop: 8 }}>
-          RPC hasn&apos;t read tonight&apos;s Historic pool yet. Your Roster Points depend on the Moments you own, so it comes from your own Top Shot page: open Historic there and use Sync from Top Shot below.
+          {data.slateTonight === false
+            ? `Top Shot has no Historic slate tonight${data.nextSlate ? ` — the next one is ${slateDay(data.nextSlate)}` : ""}. There's nothing to sync until then.`
+            : "RPC hasn't read tonight's Historic pool yet. Your Roster Points depend on the Moments you own, so it comes from your own Top Shot page: open Historic there and use Sync from Top Shot below."}
         </div>
       </div>
       {track}

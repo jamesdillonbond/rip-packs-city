@@ -89,4 +89,18 @@ describe("HistoricLineupClient", () => {
     render(<HistoricLineupClient />)
     await waitFor(() => expect(document.body.textContent).toContain("finished Historic nights couldn't be loaded"))
   })
+
+  it("says there is no Historic slate tonight instead of asking for a sync that has nothing to read", async () => {
+    respond({ dataStatus: "not_synced", date: "2026-12-05", slateTonight: false, nextSlate: "2026-12-06", trackRecord: [], trackRecordFailed: false })
+    render(<HistoricLineupClient />)
+    await waitFor(() => expect(document.body.textContent).toContain("Top Shot has no Historic slate tonight — the next one is Sun, Dec 6"))
+    expect(document.body.textContent).not.toContain("hasn't read tonight's Historic pool")
+  })
+
+  it("still asks for a sync when the slate is unknown", async () => {
+    respond({ dataStatus: "not_synced", date: "2026-12-05", slateTonight: null, nextSlate: null })
+    render(<HistoricLineupClient />)
+    await waitFor(() => expect(document.body.textContent).toContain("hasn't read tonight's Historic pool"))
+    expect(document.body.textContent).not.toContain("no Historic slate")
+  })
 })

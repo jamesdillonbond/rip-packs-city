@@ -128,6 +128,32 @@ async function loadTrackRecord(userId: string): Promise<{ nights: ScoredHistoric
   return { nights: scoreHistoricNights(results, poolByDate), failed: false }
 }
 
+/**
+ * Does Top Shot run a Historic slate tonight? (2026-12-05) From the date strip the sync reader
+ * stores (fast_break_historic_schedule). `true` = the strip lists tonight; `false` = the strip
+ * lists nights on BOTH sides of tonight but not tonight; `null` = unknown (no strip around tonight,
+ * or the read failed) — never "no slate" on a failed read.
+ */
+async function slateTonight(date: string): Promise<{ slate: boolean | null; next: string | null }> {
+  const day = (d: string, n: number) => new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)) + n)).toISOString().slice(0, 10)
+  const { data, error } = await supabase
+    .from("fast_break_historic_schedule")
+    .select("game_date")
+    .gte("game_date", day(date, -14))
+    .lte("game_date", day(date, 14))
+    .order("game_date", { ascending: true })
+    .abortSignal(AbortSignal.timeout(5000))
+  if (error) {
+    console.error("[fast-break-historic] schedule:", error.message)
+    return { slate: null, next: null }
+  }
+  const dates = ((data ?? []) as Array<{ game_date: string }>).map(r => r.game_date)
+  const next = dates.find(d => d > date) ?? null
+  if (dates.includes(date)) return { slate: true, next }
+  if (next && dates.some(d => d < date)) return { slate: false, next }
+  return { slate: null, next: null }
+}
+
 export async function GET() {
   let user
   try {
@@ -146,8 +172,9 @@ export async function GET() {
   const rows = (data ?? []) as unknown as PoolRow[]
   const track = await loadTrackRecord(user.id)
   if (rows.length === 0) {
+    const sched = await slateTonight(date)
     return NextResponse.json(
-      { dataStatus: "not_synced", date, trackRecord: track.nights, trackRecordFailed: track.failed },
+      { dataStatus: "not_synced", date, slateTonight: sched.slate, nextSlate: sched.next, trackRecord: track.nights, trackRecordFailed: track.failed },
       { headers: ROUTE_HEADERS },
     )
   }

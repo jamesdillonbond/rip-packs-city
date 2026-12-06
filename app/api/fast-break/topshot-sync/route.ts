@@ -66,8 +66,20 @@ export async function POST(req: NextRequest) {
         resultsFailed = true
       } else resultsWritten = Number((rd as { nights?: number } | null)?.nights ?? 0)
     }
+    // Top Shot's Historic date strip (2026-12-05), its own write: which nights have a slate at all.
+    // A failure is reported; it never sinks the pool or the results.
+    let scheduleFailed = false
+    let scheduleWritten: number | null = null
+    if (h.data.schedule?.length) {
+      const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args: unknown) => Promise<{ data: unknown; error: { message: string } | null }>
+      const { data: sd, error: sErr } = await rpc("fast_break_ingest_historic_schedule", { p: { schedule: h.data.schedule } })
+      if (sErr) {
+        console.error("[fast-break-topshot-sync] historic schedule:", sErr.message)
+        scheduleFailed = true
+      } else scheduleWritten = Number((sd as { written?: number } | null)?.written ?? 0)
+    }
     if (data == null && resultsFailed) return fail("ingest_failed", 500)
-    return NextResponse.json({ ok: true, kind: "historic", result: data, poolWritten: data != null, resultsWritten, resultsFailed }, { headers: ROUTE_HEADERS })
+    return NextResponse.json({ ok: true, kind: "historic", result: data, poolWritten: data != null, resultsWritten, resultsFailed, scheduleWritten, scheduleFailed }, { headers: ROUTE_HEADERS })
   }
 
   const parsed = topShotSyncSchema.safeParse(raw)

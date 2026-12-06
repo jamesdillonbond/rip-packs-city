@@ -120,6 +120,12 @@ export const historicSyncSchema = z.object({
     }))
     .max(10)
     .optional(),
+  // Top Shot's Historic date strip (2026-12-05): [date, chip status] for every night it lists. A
+  // date inside the strip's range that it does not list is a night with no Historic slate.
+  schedule: z
+    .array(z.tuple([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.string().regex(/^[A-Z ]{2,12}$/).nullable()]))
+    .max(60)
+    .optional(),
 }).refine((h) => h.pool.length >= 5 || (h.results?.length ?? 0) > 0, { message: "pool_too_small", path: ["pool"] })
 
 export type HistoricSyncPayload = z.infer<typeof historicSyncSchema>
@@ -187,6 +193,15 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
     const dated0 = strip0.filter((g) => !g[5] && MON1[g[3]]).map((g) => { const mo = MON1[g[3]]; let y = Number(et0.year); if (mo - Number(et0.month) > 6) y -= 1; else if (Number(et0.month) - mo > 6) y += 1; return y + "-" + String(mo).padStart(2, "0") + "-" + String(Number(g[4])).padStart(2, "0"); });
     const todayG0 = strip0.find((g) => g[5]);
     const today0 = resolveToday(clock0, Number(et0.hour), todayG0 ? todayG0[1] || null : null, dated0);
+    // The strip itself (2026-12-05): which nights Top Shot runs a Historic slate at all. On 12-05 it
+    // jumped "FINAL Thu, Dec 3" -> "OPEN Sun, Dec 6" (no slate that night) and RPC, with no schedule,
+    // asked for a sync that had nothing to read. Sent as [date, status] pairs.
+    const schedule0 = strip0.map((g) => {
+      if (g[5]) return [today0, g[1] || null];
+      const mo = MON1[g[3]]; if (!mo) return null;
+      let y = Number(et0.year); if (mo - Number(et0.month) > 6) y -= 1; else if (Number(et0.month) - mo > 6) y += 1;
+      return [y + "-" + String(mo).padStart(2, "0") + "-" + String(Number(g[4])).padStart(2, "0"), g[1] || null];
+    }).filter(Boolean);
     // FINISHED nights first (2026-11-28): each FINAL chip opens that night's result — "You finished
     // 310th", "Fast Break Points 197.5", then the five legends as first / last / points lines; the
     // Stats tab adds the winning lineup's and the best possible lineup's totals and the top five
@@ -281,7 +296,7 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
     }
     // After a night goes FINAL its cards are gone; results alone are still worth sending.
     if (pool.length < 5 && !results.length) return JSON.stringify({ error: "pool_not_loaded" });
-    const payload = JSON.stringify({ kind: "historic", contest_id: contest, today: today0, pool, results: results.length ? results : undefined });
+    const payload = JSON.stringify({ kind: "historic", contest_id: contest, today: today0, pool, results: results.length ? results : undefined, schedule: schedule0.length ? schedule0 : undefined });
     location.href = RPC + "?mode=historic#topshot-sync=" + encodeURIComponent(payload);
     return payload;
   }
