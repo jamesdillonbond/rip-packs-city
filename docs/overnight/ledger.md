@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 1:15 AM PT — 🩺 overnight pass GREEN, 0 shipped; Candy floor tier-median branch measured and queued (cloud, scheduled)
+
+- **Health:** security `[]` ×4, R118 0, stalled `[]`, beacon 0/24 h, kills 11 PM–1:20 AM 0; trust 1 known breach (container recipes). Candy Helius 429s unchanged (Trevor, 2 nights).
+- **Post-ship watch:** drift slot job 976 10/10 ok since 3 PM PT (PASS); Candy floor `20261205171902` PARTIAL — 1,294 editions take the tier-median branch (30,971 buffers measured for Max Fried 2025 ASI Core), one `market_bundle` timeout 1:42 PM PT 12-05.
+- **Queued:** handoff item 8 (precompute the Candy tier median for both the function and the view). Watches: `get_set_activity` 12/day (#266), unsold-tier-comps 5:41 PM tick.
+- **No prod change. Revert:** n/a (docs only: handoff, metrics, session entry, this line).
+
 ### 2026-12-05 · 6:25 PM PT — Fast Break: tonight's two "Ron Holland II" cards resolved from the new alias (Claude Code, autonomous)
 
 - **Shipped (prod data, 2 rows):** `fast_break_topshot_cards` rows with `player_name = 'Ron Holland II'`, `game_date = 2026-12-05`, `nba_player_id` NULL → `7be70fb2-41ce-48d3-befd-724a05ea2a0e` via `nba_player_aliases` (applied at 6:00 PM PT). They were the only unresolved cards in the table; without this they would wait for the next sync.
