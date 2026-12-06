@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 1:17 PM PT — 🛠️ shipped (DB + code) — MFL: a wallet's squad rank on its binder; the concierge answers "who has the biggest MFL squad" (Cowork cloud, attended; Trevor: "Keep going")
+- `get_mfl_squad_rank(address, players)` (service_role only; migration `20261206205548_audit_20261206_mfl_squad_rank`, applied before this push): rank by Players held among the squads the daily census found, computed on the Player count the caller just read LIVE from Flow, so a wallet the census never saw still gets an answer and the wallet's own census row is left out. NULL rank for MFL's own accounts, the unidentified 22-key account, an empty squad, or before a census.
+- `/api/flow-items/holdings` returns `squad_rank` for MFL (not on `summary=1`); the binder shows "By Players held, this is squad #N of the M RPC has found" with a link to the board, and nothing when no rank is stated (failed read ≠ #1).
+- Concierge `get_item_collection`: an MFL call returns `squads` (top 10, counts, MFL-held and unidentified counts, the "RPC has found" rule); a wallet read returns `squad_rank`. Three states each.
+- Read back on prod: biggest squad → #1 of 4,342; a 10-Player wallet RPC has never seen → #2,848 of 4,343.
+- Revert: revert this commit by message ("MFL squad rank"); DB — `drop function public.get_mfl_squad_rank(text, integer);`.
+
 ### 2026-12-06 · 1:09 PM PT — 🛠️ shipped (code) — Disney Pinnacle: an alert that could never fire is no longer offered; Sniper page title says price drops (Cowork cloud, attended; Trevor: "Keep going")
 - **Alert.** "Ask is this % below FMV" (`discount_above`) cannot become true on Pinnacle since the 12-02 ask cap (the price follows the lowest live ask). The watch button on pin pages no longer lists it, `POST /api/alerts` refuses it for the Pinnacle collection with the alternative ("lowest ask drops to / below"), and the concierge is told not to create it. 0 such alerts existed (`fmv_alerts`, Pinnacle collection, read 1:05 PM PT), so nobody is waiting on one. Every other collection keeps all four types (control tests).
 - **Copy.** `/disney-pinnacle/sniper` title "Sniper — Disney Pinnacle Price Drops" and a description that says "listed below what they have recently sold for" (was "Pins Below FMV").
