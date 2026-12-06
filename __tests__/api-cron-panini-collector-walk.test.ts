@@ -181,6 +181,13 @@ describe("ingest", () => {
     expect(calls[1].args).toMatchObject({ p_ok: true, p_error: null })
     expect(calls[1].args.p_extra).toMatchObject({ complete: false, partial: true, partial_reason: CAP })
   })
+  // 2026-12-06: the walker posts where its time went; the run row must keep it.
+  it("the walker's extra.timing reaches the run row unchanged", async () => {
+    results.panini_collector_walk_ingest = { data: { written: 1, retired: 0, collected: 1, complete: false }, error: null }
+    const timing = { list_ms: 3100, collections: [{ ms: 41000, goto_ms: 29000, first_answer_ms: 33000, loads: 1, pages: 1, read: 4, count: 4 }] }
+    await POST(req(ingest({ complete: false, error: CAP, extra: { answers: 2, timing } })))
+    expect(calls[1].args.p_extra).toMatchObject({ timing })
+  })
   it("cap + over-limit chunking is still a designed partial", async () => {
     results.panini_collector_walk_ingest = { data: { written: 5000, retired: 0, collected: 5867, complete: false }, error: null }
     await POST(req(ingest({ complete: false, error: CHUNKED })))

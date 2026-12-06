@@ -580,6 +580,10 @@ async function walkProfile(ctx, nickname, { maxPages, log, capMin = null, fitCap
   let source = null
   const shortfalls = []
   let error = null
+  // 2026-12-06: where a walk's time goes. A capped collection took ~20 s on 10-03 and 36-46 s by
+  // 12-06; nothing recorded whether that was the page load or the wait for Panini's answer.
+  // Posted in the run row's extra.timing (first 12 collections), so the next read can say.
+  const timing = { list_ms: null, collections: [] }
 
   // Answers that name no user, held until the signed-in viewer is known (namesNoUser).
   const unnamed = []
@@ -701,6 +705,7 @@ async function walkProfile(ctx, nickname, { maxPages, log, capMin = null, fitCap
       })
       got = await first
       if (got !== undefined && got !== null) {
+        timing.list_ms = Date.now() - walkStartedMs
         listUrl = page.url()
         source = candidate
         log(`  ${nickname}: collection list answered on ${candidate}`)
@@ -740,6 +745,10 @@ async function walkProfile(ctx, nickname, { maxPages, log, capMin = null, fitCap
           break
         }
         const before = holdings.size
+        const cStarted = Date.now()
+        let gotoMs = null
+        let firstAnswerMs = null
+        let loads = 0
         let pages = 0
         // A collection that comes up short is loaded once more (a slow first answer missed the
         // 45 s wait on 2026-09-27 and answered on the next load).
@@ -747,11 +756,15 @@ async function walkProfile(ctx, nickname, { maxPages, log, capMin = null, fitCap
         // waited up to 45 s more on a walk that was already over its budget.
         for (let load = 1; load <= 2 && holdings.size - before < c.count && (load === 1 || !capped()); load++) {
           lastLen = null
+          loads += 1
           const first = nextAnswer("cards", 45_000)
+          const gStart = Date.now()
           await page.goto(collectionDetailsUrl(nickname, c), { waitUntil: "domcontentloaded", timeout: 60_000 }).catch((e) => {
             log(`  ${nickname}: ${c.cname}: goto failed (${e.message.split("\n")[0]})`)
           })
+          if (gotoMs == null) gotoMs = Date.now() - gStart
           let n = await first
+          if (firstAnswerMs == null && n !== undefined && n !== null) firstAnswerMs = Date.now() - gStart
           pages = n === undefined || n === null ? 0 : 1
           while (n !== undefined && n !== null && lastLen >= PAGE_SIZE && holdings.size - before < c.count) {
             if (pages >= maxPages || capped()) break
@@ -761,6 +774,9 @@ async function walkProfile(ctx, nickname, { maxPages, log, capMin = null, fitCap
           }
         }
         const read = holdings.size - before
+        if (timing.collections.length < 12) {
+          timing.collections.push({ ms: Date.now() - cStarted, goto_ms: gotoMs, first_answer_ms: firstAnswerMs, loads, pages, read, count: c.count })
+        }
         tallyCollectionNames(names, [...holdings.values()].slice(before), c.cname)
         log(`  ${nickname}: ${c.cname} (${c.year} ${c.sport}): ${read}/${c.count} cards, ${pages} page(s)`)
         // 2026-10-15 (R131): a collection the CAP cut short is the cap's partial read, not a
@@ -798,7 +814,7 @@ async function walkProfile(ctx, nickname, { maxPages, log, capMin = null, fitCap
   const total = reportedCardTotal(collections, collectionTotal)
   const profileState = profileStateOf({ url: profileStateUrl({ listUrl, finalUrl }), profileInfo, collectedSeen: collectedSeen || (collections != null && collections.length === 0 && collectionTotal === 0) })
   if (!error && total != null && holdings.size < total) error = `collected ${holdings.size} of ${total} cards`
-  return { holdings: [...holdings.values()], total, unopenedPacks, profileState, answers, error, sampleKeys, source, foreign, names }
+  return { holdings: [...holdings.values()], total, unopenedPacks, profileState, answers, error, sampleKeys, source, foreign, names, timing }
 }
 
 /** POST one op to the receiver. Resolves { ok, status, data } — never throws. */
@@ -945,7 +961,7 @@ async function main() {
           reported_total: res.total,
           unopened_packs: res.unopenedPacks,
           error: res.error,
-          extra: { answers: res.answers, source: res.source, ignored_foreign_answers: res.foreign },
+          extra: { answers: res.answers, source: res.source, ignored_foreign_answers: res.foreign, ...(res.timing ? { timing: res.timing } : {}) },
         }, res.holdings)
         let written = 0
         for (const [bi, body] of bodies.entries()) {
