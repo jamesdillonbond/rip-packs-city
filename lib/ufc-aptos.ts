@@ -210,3 +210,27 @@ export function mergeUfcAptosAnswers(
     moments,
   }
 }
+
+// ── Collection-wide Aptos supply (2026-12-06; read server-side by lib/ufc-aptos-supply.ts) ──
+export interface UfcAptosSupplyTotals {
+  onAptos: number
+  minted: number
+  editions: number
+  listed: number | null
+  issuerHeld: number | null
+  /** Oldest supply read among the rows: the totals are at least this fresh. */
+  readAt: string | null
+}
+
+
+/** The overview's sentence under the KPI row. Pure, so the copy is testable. */
+export function ufcAptosSupplySentence(t: UfcAptosSupplyTotals): string {
+  const n = (v: number) => v.toLocaleString("en-US")
+  const pct = Math.round((t.onAptos / t.minted) * 100)
+  const parts = [
+    `${n(t.onAptos)} of ${n(t.minted)} minted Moments (${pct}%) have been migrated to Aptos, where UFC Strike trades; the rest are still on Flow, which has had no marketplace since May 2026.`,
+  ]
+  if (t.listed != null) parts.push(`${n(t.listed)} are listed on Rarible.`)
+  if (t.issuerHeld != null && t.issuerHeld > 0) parts.push(`UFC Strike's own wallets hold ${n(t.issuerHeld)}.`)
+  return parts.join(" ")
+}

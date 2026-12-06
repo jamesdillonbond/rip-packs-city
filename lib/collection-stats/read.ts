@@ -16,6 +16,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { supabaseAdmin } from "@/lib/supabase"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { readPaniniCoverage } from "@/lib/panini/coverage"
+import { readUfcAptosSupplyTotals } from "@/lib/ufc-aptos-supply"
 import { readPaniniOverviewDeals, readPaniniTopSales, PANINI_TOP_SALES_DAYS, PANINI_TOP_SALES_MIN_USD } from "@/lib/panini/overview-feeds"
 import { computeUfcAptosSniperFeed } from "@/lib/sniper/ufc-aptos"
 import { fromDbSlug, getCollection } from "@/lib/collections"
@@ -139,7 +140,13 @@ export async function readCollectionStats(
     // /ufc/sniper. A failed read nulls the list and flags it ("couldn't load"), never
     // an empty board.
     if (isUfcSlug(normalizedSlug, (enriched as any).slug)) {
-      Object.assign(enriched, await readUfcAptosOverviewAsks())
+      // 2026-12-06: plus how much of the mint exists on Aptos (lib/ufc-aptos-supply.ts). A failed read nulls
+      // the block and flags it; the overview then says it couldn't load, never a zero.
+      const [asks, supply] = await Promise.all([readUfcAptosOverviewAsks(), readUfcAptosSupplyTotals(client)])
+      Object.assign(enriched, asks, {
+        aptos_supply: supply.ok ? supply.totals : null,
+        aptos_supply_failed: !supply.ok,
+      })
     }
 
     return { ok: true, stats: enriched }
@@ -218,6 +225,21 @@ export function isUfcSlug(normalizedSlug: string, rpcSlug: unknown): boolean {
   return normalizedSlug === "ufc" || normalizedSlug === "ufc_strike" || rpcSlug === "ufc_strike"
 }
 
+/** First (cheapest, in a price-ascending feed) listing per edition; order preserved. */
+export function cheapestPerEdition<T extends { editionKey?: string | null }>(deals: readonly T[]): T[] {
+  const seen = new Set<string>()
+  const out: T[] = []
+  for (const d of deals) {
+    const k = d.editionKey || null
+    if (k) {
+      if (seen.has(k)) continue
+      seen.add(k)
+    }
+    out.push(d)
+  }
+  return out
+}
+
 /** Five cheapest live Aptos asks, in the overview's SniperDeal shape. */
 export async function readUfcAptosOverviewAsks(
   feed: typeof computeUfcAptosSniperFeed = computeUfcAptosSniperFeed,
@@ -225,7 +247,10 @@ export async function readUfcAptosOverviewAsks(
   try {
     const res = await feed({ sortBy: "price_asc" })
     return {
-      sniper_deals: res.deals.slice(0, 5).map((d) => ({
+      // One row per EDITION (2026-12-06): the cheapest five LISTINGS were often two or three of one edition
+      // ("Jesus Aguilar · UFC 290" twice), which read as a duplicated row. The feed is price-ascending, so the
+      // first listing kept for an edition is its cheapest. A listing with no edition key is kept as itself.
+      sniper_deals: cheapestPerEdition(res.deals).slice(0, 5).map((d) => ({
         player_name: d.playerName,
         set_name: d.setName || null,
         tier: d.tier || null,

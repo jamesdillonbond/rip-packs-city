@@ -31,6 +31,7 @@ import CostBasisCard from "@/components/analytics/CostBasisCard"
 import SalesHistoryCard from "@/components/analytics/SalesHistoryCard"
 import OffersHistoryCard from "@/components/analytics/OffersHistoryCard"
 import { getEntityLabels } from "@/lib/entity-labels"
+import { MARKET_PERIODS, THIN_30D_SALES, effectiveMarketPeriod, isThinThirtyDayAnswer, marketPeriodPhrases, type MarketPeriod } from "@/lib/analytics/market-period"
 import CrossCollectionHoldingsCard from "@/components/analytics/CrossCollectionHoldingsCard"
 import { useOwnFlowWallet } from "@/lib/hooks/useOwnFlowWallet"
 import { fmt, fmtUsd, shortAddr, relativeDate, shortSlug } from "@/lib/analytics/format"
@@ -331,7 +332,7 @@ function KpiCard(props: { label: string; value: string; pct?: number | null; per
       <div className="mt-1 text-2xl font-black text-[color:var(--rpc-text-primary)]" style={{ fontFamily: "var(--font-mono)" }}>{props.value}</div>
       <div className="mt-1 flex items-center gap-2">
         <ChangeBadge pct={props.pct} />
-        <span className="text-[9px] uppercase tracking-widest text-[color:var(--rpc-text-muted)]">vs prev {props.period}</span>
+        <span className="text-[9px] uppercase tracking-widest text-[color:var(--rpc-text-muted)]">vs {marketPeriodPhrases(props.period).versus}</span>
       </div>
     </div>
   )
@@ -409,14 +410,14 @@ function MarketplaceBreakdownCard({
   return (
     <section className="rounded-xl border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-4">
       <h2 className="mb-3 text-lg uppercase tracking-widest text-[color:var(--rpc-text-primary)]" style={{ fontFamily: "var(--font-display)" }}>
-        Marketplace Breakdown <span className="ml-1 text-[10px] tracking-widest text-[color:var(--rpc-text-muted)]">/ last {period}</span>
+        Marketplace Breakdown <span className="ml-1 text-[10px] tracking-widest text-[color:var(--rpc-text-muted)]">/ {marketPeriodPhrases(period).heading}</span>
       </h2>
       {loading ? (
         <div className="h-48 animate-pulse rounded bg-[var(--rpc-surface)]" />
       ) : failed ? (
         <div className="py-8 text-center text-sm text-[color:var(--rpc-text-muted)]">Couldn&rsquo;t load the marketplace breakdown.</div>
       ) : enriched.length === 0 ? (
-        <div className="py-8 text-center text-sm text-[color:var(--rpc-text-muted)]">No marketplace activity in the last {period}.</div>
+        <div className="py-8 text-center text-sm text-[color:var(--rpc-text-muted)]">No marketplace activity {marketPeriodPhrases(period).emptyTail}.</div>
       ) : enriched.length === 1 ? (
         <div
           // flex-wrap (2026-10-26): label + "Volume · sales · 100%" did not wrap, and at 320px a
@@ -999,6 +1000,16 @@ function AnalyticsInner() {
   // #207: the route searched the resolver's spelling ("luka doncic" → "Luka Dončić").
   const [playerResolved, setPlayerResolved] = useState<{ from: string; to: string } | null>(null)
 
+  // Time window of the market tab (lib/analytics/market-period.ts): the collector's pick, else 30 days, widened to
+  // the year to date once THIS collection's 30-day answer came back thin. Both pieces of state carry the collection
+  // they belong to, so a collection switch needs no reset and can never inherit the previous collection's window.
+  const [pickedPeriod, setPickedPeriod] = useState<{ collection: string; period: MarketPeriod } | null>(null)
+  const [thin30For, setThin30For] = useState<string | null>(null)
+  const marketPeriod = effectiveMarketPeriod(
+    pickedPeriod?.collection === collection ? pickedPeriod.period : null,
+    thin30For === collection,
+  )
+
   const collectionMeta = useMemo(() => getCollection(collection), [collection])
   const accent = collectionMeta?.accent ?? "#EF4444"
   const isPinnacle = collection === "disney-pinnacle"
@@ -1053,18 +1064,23 @@ function AnalyticsInner() {
     // numbers under the new name while the new read is in flight.
     setMarketData(null)
     setMarketFailed(false)
-    fetch(`/api/market-analytics?collection=${encodeURIComponent(collection)}&period=30d&detail=full&comparison=true`)
+    fetch(`/api/market-analytics?collection=${encodeURIComponent(collection)}&period=${marketPeriod}&detail=full&comparison=true`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         if (cancelled) return
-        if (j && !j.error) setMarketData(j as MarketAnalyticsResponse)
+        if (j && !j.error) {
+          // A SUCCESSFUL 30-day answer under the thin threshold widens the default window for this collection
+          // (the effect re-runs at "ytd"). A failed read never lands here, so an outage cannot widen anything.
+          if (isThinThirtyDayAnswer(j.period, j.totals?.totalSales)) setThin30For(collection)
+          setMarketData(j as MarketAnalyticsResponse)
+        }
         // A non-2xx (503 statement timeout under saturation) or an { error }
         // body both land here with no data — that is a failure, not a zero.
         else setMarketFailed(true)
       })
       .catch(() => { if (!cancelled) setMarketFailed(true) })
     return () => { cancelled = true }
-  }, [collection])
+  }, [collection, marketPeriod])
 
   const volumeByTier = useMemo(() => buildVolumeByTier(marketData?.tierAnalytics), [marketData?.tierAnalytics])
 
@@ -1125,7 +1141,7 @@ function AnalyticsInner() {
       setPlayerResolved(null)
       try {
         const res = await fetch(
-          `/api/market-analytics?collection=${encodeURIComponent(collection)}&period=30d&detail=full&player=${encodeURIComponent(q)}`
+          `/api/market-analytics?collection=${encodeURIComponent(collection)}&period=${marketPeriod}&detail=full&player=${encodeURIComponent(q)}`
         )
         if (res.ok) {
           const j = await res.json()
@@ -1138,7 +1154,7 @@ function AnalyticsInner() {
       finally { setPlayerLoading(false) }
     }, 500)
     return () => clearTimeout(timer)
-  }, [playerQuery, collection])
+  }, [playerQuery, collection, marketPeriod])
 
   const exportCsv = useCallback(() => {
     if (!marketData?.daily || marketData.daily.length === 0) return
@@ -1245,7 +1261,9 @@ function AnalyticsInner() {
   // gated on it: a page is not made honest by fixing the component that failed.
   const totalSales = marketData?.totals?.totalSales ?? 0
   const period = marketData?.period ?? "30d"
-  const thinVolumeEcosystem = !marketFailed && marketData != null && period === "30d" && totalSales < 50
+  const thinVolumeEcosystem = !marketFailed && marketData != null && period === "30d" && totalSales < THIN_30D_SALES
+  // The window was widened for this collection because its own 30-day answer was thin (not because anyone chose).
+  const widenedForThinVolume = thin30For === collection && pickedPeriod?.collection !== collection
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
@@ -1281,6 +1299,32 @@ function AnalyticsInner() {
 
       {tab === "market" ? (
         <>
+          {/* Time window (2026-12-06). Always offered; the default widens itself on a thin market. */}
+          <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Time window">
+            {MARKET_PERIODS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                aria-pressed={marketPeriod === p}
+                onClick={() => setPickedPeriod({ collection, period: p })}
+                className="rpc-tap44 rounded border px-3 py-1 text-[11px] uppercase tracking-widest"
+                style={{
+                  fontFamily: "var(--font-mono)",
+                  borderColor: marketPeriod === p ? "var(--rpc-red-text)" : "var(--rpc-border)",
+                  color: marketPeriod === p ? "var(--rpc-text-primary)" : "var(--rpc-text-muted)",
+                  background: marketPeriod === p ? "var(--rpc-surface-raised)" : "transparent",
+                }}
+              >
+                {marketPeriodPhrases(p).chip}
+              </button>
+            ))}
+            {widenedForThinVolume && (
+              <span className="text-[11px] text-[color:var(--rpc-text-secondary)]" style={{ fontFamily: "var(--font-mono)" }}>
+                Fewer than {THIN_30D_SALES} sales in the last 30 days, so sales panels show the year to date.
+              </span>
+            )}
+          </div>
+
           {thinVolumeEcosystem && (
             <div
               className="mb-4 rounded-lg border px-4 py-3 text-[12px]"

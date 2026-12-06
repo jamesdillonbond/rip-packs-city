@@ -14,6 +14,7 @@ import { trackOutboundClick } from "@/lib/track-click"
 import type { PaniniCoverage } from "@/lib/panini/coverage"
 import { accentText } from "@/lib/accent-text"
 import { getEntityLabels } from "@/lib/entity-labels"
+import { ufcAptosSupplySentence, type UfcAptosSupplyTotals } from "@/lib/ufc-aptos"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -77,6 +78,9 @@ interface CollectionStats {
   top_sales_scope?: { days: number; min_usd: number } | null
   coverage?: PaniniCoverage | null
   coverage_failed?: boolean
+  // UFC Strike only (lib/ufc-aptos-supply.ts): how much of the mint exists on Aptos. null + failed = couldn't load.
+  aptos_supply?: UfcAptosSupplyTotals | null
+  aptos_supply_failed?: boolean
   error?: string
 }
 
@@ -489,6 +493,16 @@ export default function CollectionOverviewClient({
                   : null
             }
           />
+        ) : isUfc && stats?.aptos_supply ? (
+          // UFC Strike (2026-12-06): "24h Sales Volume — None indexed" is this market's permanent state (about
+          // one sale a month). The figure a UFC collector lacks is how much of the mint can trade at all.
+          <KpiCard
+            label="Moments on Aptos"
+            accent={accent}
+            loading={loading}
+            valueColor="var(--rpc-success-text)"
+            value={stats.aptos_supply.onAptos.toLocaleString("en-US")}
+          />
         ) : (
           <KpiCard
             label="24h Sales Volume"
@@ -515,6 +529,16 @@ export default function CollectionOverviewClient({
       </div>
 
       {isPanini && <PaniniCoverageNote coverage={stats?.coverage} failed={stats?.coverage_failed === true || statsUnavailable} />}
+
+      {/* UFC Strike: the supply fact behind the "Moments on Aptos" cell. A failed read says so; it never
+          prints a count. Nothing renders while the stats themselves are loading or unavailable. */}
+      {isUfc && stats && !statsUnavailable && (stats.aptos_supply || stats.aptos_supply_failed) && (
+        <p className="rpc-mono" style={{ margin: "0 0 12px", fontSize: "var(--text-xs)", color: "var(--rpc-text-secondary)", lineHeight: 1.5 }}>
+          {stats.aptos_supply
+            ? ufcAptosSupplySentence(stats.aptos_supply)
+            : "Couldn't load how much of UFC Strike's supply is on Aptos right now."}
+        </p>
+      )}
 
       {error && (
         <section className="rpc-card" style={{ padding: "12px 16px", borderLeft: "3px solid #F59E0B" }}>
