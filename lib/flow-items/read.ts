@@ -324,6 +324,8 @@ export interface SaleView {
   image_url: string | null
   /** A wallet-to-wallet move recorded as a sale (≤ TRANSFER_MAX_USD, not sold by the publisher). */
   transfer: boolean
+  /** A Baller's team, when RPC has read the item (null for every other kind). */
+  team: string | null
 }
 
 export interface SalesQuery {
@@ -355,14 +357,14 @@ export async function readSales(collectionId: string, q: SalesQuery = {}): Promi
     const offset = Math.max(q.offset ?? 0, 0)
     const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/sales")
     if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
-    const rows = data as Array<Omit<SaleView, "name" | "image_url" | "transfer">>
+    const rows = data as Array<Omit<SaleView, "name" | "image_url" | "transfer" | "team">>
     const names = await readItemNames(collectionId, rows.map((r) => ({ kind: r.kind, nft_id: Number(r.nft_id) })))
     // A Pack RPC never read sealed (opened or re-sold before the lane saw its holder) has no
     // flow_items row, so its sale rendered as "Pack #249432". Its type is on its mint record.
     if (collectionId === MFL_COLLECTION_ID) {
       const unnamed = rows.filter((r) => r.kind === "pack" && !names.get(`pack:${Number(r.nft_id)}`)?.name).map((r) => Number(r.nft_id))
       const typed = await readPackTypeNames(unnamed)
-      for (const [id, name] of typed) names.set(`pack:${id}`, { name, image_url: names.get(`pack:${id}`)?.image_url ?? null })
+      for (const [id, name] of typed) names.set(`pack:${id}`, { name, image_url: names.get(`pack:${id}`)?.image_url ?? null, team: null })
     }
     return {
       ok: true,
@@ -370,7 +372,7 @@ export async function readSales(collectionId: string, q: SalesQuery = {}): Promi
         rows: rows.map((r) => {
           const n = names.get(`${r.kind}:${r.nft_id}`)
           const price = Number(r.price_usd)
-          return { ...r, nft_id: Number(r.nft_id), price_usd: price, name: n?.name ?? null, image_url: n?.image_url ?? null, transfer: isTransferSale(price, r.is_primary === true) }
+          return { ...r, nft_id: Number(r.nft_id), price_usd: price, name: n?.name ?? null, image_url: n?.image_url ?? null, transfer: isTransferSale(price, r.is_primary === true), team: n?.team ?? null }
         }),
         total: typeof count === "number" ? count : null,
       },
@@ -382,16 +384,16 @@ export async function readSales(collectionId: string, q: SalesQuery = {}): Promi
 
 /** Names/images for a set of items. A failed lookup yields an empty map (rows still render, unnamed). */
 async function readItemNames(collectionId: string, keys: Array<{ kind: string; nft_id: number }>) {
-  const out = new Map<string, { name: string | null; image_url: string | null }>()
+  const out = new Map<string, { name: string | null; image_url: string | null; team: string | null }>()
   if (keys.length === 0) return out
   try {
     const ids = [...new Set(keys.map((k) => k.nft_id))]
     const { data } = await boundedRead(
-      db.from("flow_items").select("kind,nft_id,name,image_url").eq("collection_id", collectionId).in("nft_id", ids),
+      db.from("flow_items").select("kind,nft_id,name,image_url,team:traits->>team").eq("collection_id", collectionId).in("nft_id", ids),
       "flow-items/names",
     )
-    for (const r of (data ?? []) as Array<{ kind: string; nft_id: number; name: string | null; image_url: string | null }>) {
-      out.set(`${r.kind}:${Number(r.nft_id)}`, { name: r.name, image_url: r.image_url })
+    for (const r of (data ?? []) as Array<{ kind: string; nft_id: number; name: string | null; image_url: string | null; team: string | null }>) {
+      out.set(`${r.kind}:${Number(r.nft_id)}`, { name: r.name, image_url: r.image_url, team: r.kind === "baller" ? (r.team ?? null) : null })
     }
   } catch {
     /* unnamed rows are still honest rows */
@@ -538,6 +540,7 @@ export interface BallerRow {
   baller_number: number | null
   title: string | null
   team: string | null
+  role: string | null
   body: string | null
   hair: string | null
   jersey: string | null
@@ -547,28 +550,43 @@ export interface BallerRow {
   playmaking: number | null
   defense: number | null
   dunks: number | null
+  /** Mean of the four ratings, one decimal (a stored generated column). */
+  overall: number | null
   image_url: string | null
-  /** The NFT id of this Baller when RPC has recorded it (from a sale); null = not known yet, so the catalog card is not a link. */
-  nft_id?: number | null
 }
+
+export const BALLERZ_SORTS = ["number", "overall", "shooting", "playmaking", "defense", "dunks"] as const
+export type BallerzSort = (typeof BALLERZ_SORTS)[number]
 
 export interface BallerzQuery {
   team?: string | null
   body?: string | null
+  role?: string | null
   number?: number | null
-  sort?: "number" | "shooting" | "playmaking" | "defense" | "dunks"
+  sort?: BallerzSort
   limit?: number
   offset?: number
 }
 
-const BALLER_COLS = "template_id,set_id,baller_number,title,team,body,hair,jersey,accessories,jersey_number,shooting,playmaking,defense,dunks,image_url"
+const BALLER_COLS = "template_id,set_id,baller_number,title,team,role,body,hair,jersey,accessories,jersey_number,shooting,playmaking,defense,dunks,overall,image_url"
 
+const num = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v))
+
+function ballerRow(r: Record<string, unknown>): BallerRow {
+  return { ...(r as unknown as BallerRow), template_id: Number(r.template_id), set_id: Number(r.set_id), overall: num(r.overall) }
+}
+
+/**
+ * The catalog: every MINTED template (2026-11-28: 122 set-2 templates were never minted). Each
+ * template was minted exactly once, so a template IS a Baller and every card links to its page by
+ * template id (2026-12-06) — the NFT id is not derivable from it and is not needed for the link.
+ */
 export async function readBallerz(q: BallerzQuery = {}): Promise<Read<{ rows: BallerRow[]; total: number | null }>> {
   try {
-    // A Baller is a MINTED template (2026-11-28: 122 set-2 templates were never minted).
     let query = db.from("ballerz_templates").select(BALLER_COLS, { count: "exact" }).gt("minted", 0)
     if (q.team) query = query.eq("team", q.team)
     if (q.body) query = query.eq("body", q.body)
+    if (q.role) query = query.eq("role", q.role)
     if (q.number != null) query = query.eq("baller_number", q.number)
     const sort = q.sort ?? "number"
     query = sort === "number"
@@ -578,49 +596,153 @@ export async function readBallerz(q: BallerzQuery = {}): Promise<Read<{ rows: Ba
     const offset = Math.max(q.offset ?? 0, 0)
     const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/ballerz")
     if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
-    const rows = (data as BallerRow[]).map((r) => ({ ...r, nft_id: null as number | null }))
-    // NFT ids are not derivable from (set, template) (2026-11-28: 6 of 43 known ids equal the
-    // template). Link the ones RPC has seen; a failed lookup only drops links, never the catalog.
-    if (rows.length) {
-      const ids = await boundedRead(
-        db.from("flow_items").select("nft_id,template_id,traits")
-          .eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller")
-          .in("template_id", [...new Set(rows.map((r) => r.template_id))]),
-        "flow-items/ballerz-ids",
-      )
-      if (!ids.error && Array.isArray(ids.data)) {
-        const bySetTpl = new Map<string, number>()
-        for (const it of ids.data as Array<{ nft_id: number | string; template_id: number | null; traits: Record<string, unknown> | null }>) {
-          const set = Number(it.traits?.setID)
-          if (it.template_id != null && Number.isFinite(set)) bySetTpl.set(`${set}:${it.template_id}`, Number(it.nft_id))
-        }
-        for (const r of rows) r.nft_id = bySetTpl.get(`${r.set_id}:${r.template_id}`) ?? null
-      }
-    }
-    return { ok: true, value: { rows, total: typeof count === "number" ? count : null } }
+    return { ok: true, value: { rows: (data as Array<Record<string, unknown>>).map(ballerRow), total: typeof count === "number" ? count : null } }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
 }
 
-/** Distinct Ballerz teams with counts (44 fictional teams; small, read whole). */
-export async function readBallerzFacets(): Promise<Read<{ teams: Array<{ team: string; n: number }>; total: number }>> {
+export interface Facet { v: string; n: number }
+export interface BallerzFacets {
+  teams: Array<{ team: string; n: number }>
+  bodies: Facet[]
+  roles: Facet[]
+  total: number
+}
+
+/** Catalog filters with counts, in one call (get_ballerz_facets; was 10 paged reads per render until 2026-12-06). */
+export async function readBallerzFacets(): Promise<Read<BallerzFacets>> {
   try {
-    const teams = new Map<string, number>()
-    let total = 0
-    for (let from = 0; from < 12_000; from += 1000) {
-      const { data, error } = await boundedRead(
-        db.from("ballerz_templates").select("template_id,team").gt("minted", 0).order("template_id", { ascending: true }).range(from, from + 999),
-        "flow-items/ballerz-facets",
-      )
-      if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
-      for (const r of data as Array<{ team: string | null }>) {
-        total++
-        if (r.team) teams.set(r.team, (teams.get(r.team) ?? 0) + 1)
-      }
-      if (data.length < 1000) break
+    const { data, error } = await boundedRead(db.rpc("get_ballerz_facets"), "flow-items/ballerz-facets")
+    if (error || !data || typeof data !== "object") return { ok: false, error: String(error?.message ?? "no data") }
+    const d = data as { total?: unknown; teams?: Facet[]; bodies?: Facet[]; roles?: Facet[] }
+    const total = num(d.total)
+    if (total === null || !Array.isArray(d.teams)) return { ok: false, error: "facets: unexpected shape" }
+    const clean = (a: Facet[] | undefined) => (Array.isArray(a) ? a.map((x) => ({ v: String(x.v), n: Number(x.n) })) : [])
+    return { ok: true, value: { total, teams: clean(d.teams).map((t) => ({ team: t.v, n: t.n })), bodies: clean(d.bodies), roles: clean(d.roles) } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+export interface BallerProfile {
+  baller: BallerRow
+  /** Minted Ballerz (the denominator of every rank and share). */
+  total: number
+  ranks: { overall: number; shooting: number; playmaking: number; defense: number; dunks: number }
+  /** How many Ballerz share each trait value (this Baller included). */
+  counts: { team: number; role: number; body: number; hair: number; jersey: number; accessories: number }
+  team_rank: number
+  /** The NFT and its holder, when the holder census or a sale has located it; null = not located. */
+  nft: { nft_id: number; holder_address: string | null; holder_checked_at: string | null; username: string | null } | null
+  sales: { n: number; last_price_usd: number | null; last_sold_at: string | null }
+}
+
+/** One Baller by template id, or { ok: true, value: null } when no minted Baller has that template. */
+export async function readBallerProfile(templateId: number): Promise<Read<BallerProfile | null>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_baller_profile", { p_template_id: templateId }), "flow-items/baller-profile")
+    if (error) return { ok: false, error: String(error.message ?? error) }
+    if (data === null || data === undefined) return { ok: true, value: null }
+    const d = data as Record<string, unknown>
+    const b = d.baller as Record<string, unknown> | undefined
+    const total = num(d.total)
+    if (!b || total === null || !d.ranks || !d.counts) return { ok: false, error: "baller profile: unexpected shape" }
+    const nft = d.nft as Record<string, unknown> | null
+    const sales = (d.sales ?? {}) as Record<string, unknown>
+    return {
+      ok: true,
+      value: {
+        baller: ballerRow(b),
+        total,
+        ranks: d.ranks as BallerProfile["ranks"],
+        counts: d.counts as BallerProfile["counts"],
+        team_rank: Number(d.team_rank),
+        nft: nft && nft.nft_id != null
+          ? { nft_id: Number(nft.nft_id), holder_address: (nft.holder_address as string | null) ?? null, holder_checked_at: (nft.holder_checked_at as string | null) ?? null, username: (nft.username as string | null) ?? null }
+          : null,
+        sales: { n: Number(sales.n ?? 0), last_price_usd: num(sales.last_price_usd), last_sold_at: (sales.last_sold_at as string | null) ?? null },
+      },
     }
-    return { ok: true, value: { teams: [...teams.entries()].map(([team, n]) => ({ team, n })).sort((a, b) => a.team.localeCompare(b.team)), total } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** The template of a Baller NFT RPC has read, or { ok: true, value: null } when it has not. */
+export async function readBallerTemplateForNft(nftId: number): Promise<Read<number | null>> {
+  const item = await readItem(BALLERZ_COLLECTION_ID, "baller", nftId)
+  if (!item.ok) return item
+  try {
+    if (!item.value) return { ok: true, value: null }
+    const { data, error } = await boundedRead(
+      db.from("flow_items").select("template_id").eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller").eq("nft_id", nftId).maybeSingle(),
+      "flow-items/baller-template",
+    )
+    if (error) return { ok: false, error: String(error.message ?? error) }
+    return { ok: true, value: data?.template_id != null ? Number(data.template_id) : null }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+export interface HolderBoard {
+  total: number
+  /** Ballerz RPC has found in a wallet it knows. Not every Baller: wallets RPC has never seen are not scanned. */
+  located: number
+  holders: number
+  oldest_check: string | null
+  newest_check: string | null
+  top: Array<{ holder_address: string; username: string | null; ballerz: number; best_overall: number | null; teams: number }>
+}
+
+export async function readBallerzHolderBoard(limit = 25): Promise<Read<HolderBoard>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_ballerz_holder_board", { p_limit: limit }), "flow-items/ballerz-holders")
+    if (error || !data || typeof data !== "object") return { ok: false, error: String(error?.message ?? "no data") }
+    const d = data as Record<string, unknown>
+    const total = num(d.total)
+    const located = num(d.located)
+    const holders = num(d.holders)
+    if (total === null || located === null || holders === null || !Array.isArray(d.top)) return { ok: false, error: "holder board: unexpected shape" }
+    return {
+      ok: true,
+      value: {
+        total, located, holders,
+        oldest_check: (d.oldest_check as string | null) ?? null,
+        newest_check: (d.newest_check as string | null) ?? null,
+        top: (d.top as Array<Record<string, unknown>>).map((t) => ({
+          holder_address: String(t.holder_address), username: (t.username as string | null) ?? null,
+          ballerz: Number(t.ballerz), best_overall: num(t.best_overall), teams: Number(t.teams),
+        })),
+      },
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+export interface BallerzSummary {
+  /** Recorded sales, one-cent wallet-to-wallet transfers left out (counted in `transfers`). */
+  sales: { n: number; transfers: number; first_at: string | null; last_at: string | null; median_usd: number | null; max_usd: number | null; volume_usd: number | null }
+  top_rated: BallerRow[]
+}
+
+export async function readBallerzSummary(): Promise<Read<BallerzSummary>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_ballerz_summary"), "flow-items/ballerz-summary")
+    if (error || !data || typeof data !== "object") return { ok: false, error: String(error?.message ?? "no data") }
+    const d = data as { sales?: Record<string, unknown>; top_rated?: Array<Record<string, unknown>> }
+    if (!d.sales || !Array.isArray(d.top_rated)) return { ok: false, error: "summary: unexpected shape" }
+    const n = num(d.sales.n)
+    if (n === null) return { ok: false, error: "summary: unexpected shape" }
+    return {
+      ok: true,
+      value: {
+        sales: { n, transfers: num(d.sales.transfers) ?? 0, first_at: (d.sales.first_at as string | null) ?? null, last_at: (d.sales.last_at as string | null) ?? null, median_usd: num(d.sales.median_usd), max_usd: num(d.sales.max_usd), volume_usd: num(d.sales.volume_usd) },
+        top_rated: d.top_rated.map(ballerRow),
+      },
+    }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }

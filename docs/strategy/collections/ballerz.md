@@ -15,12 +15,36 @@ It costs nothing extra (same lane, same pages, same tables as MFL), it is a bask
 
 ## UI flow
 
-Overview (catalog size, teams, recent sales — the full backfill found 43 Offers sales, 2026-03-18 → 04-22, and none since) → Market = the catalog (team filter; sort by shooting, playmaking, defense, dunks) → Binder (own wallet box; a wallet's Ballerz read live from Gaia, non-Ballerz Gaia sets filtered out). Listed in navigation with a BETA badge; never named under FMV / pack-EV copy.
+Overview → Catalog (Market tab) → a Baller's page → Binder. Listed in navigation with a BETA badge; never named under FMV / pack-EV copy.
+
+- **Overview:** 30-day tiles, top-rated Ballerz, "Who holds Ballerz", recorded sales as dated history, all 55 teams, recent sales.
+- **Catalog:** search by Baller #; filter by team, body, role; sort by number, overall or any of the four ratings. Every card links to its Baller.
+- **A Baller's page** (`/ballerz/item/baller/t<template>`, 12-06): overall and its rank among all 9,902, the four ratings with ranks, how many Ballerz share each trait, rank on its team, holder, sales, top teammates. Keyed by Gaia **template**, because every minted Baller has one and RPC knows the NFT id only for Ballerz it has located. `/ballerz/item/baller/<nft id>` resolves to the same page (canonical = the template URL).
+- **Binder:** a wallet's Ballerz read live from Gaia (non-Ballerz Gaia sets filtered out), each with team, overall and ratings.
 
 **2026-11-29:** signed in, the BALLERZ binder opens the collector's saved Dapper wallet with no address box (shared `ItemBinder` fix, 9ed0426; verified 9 Ballerz on Trevor's account). Baller art: Gaia's Display thumbnail is `ipfs://<folder-cid>/<n>.png`. Stored (`flow_items`, `ballerz_templates`) as `https://ipfs.filebase.io/ipfs/…` and rendered through the same-origin proxy `/api/public/ipfs-media/<cid>?f=<n>.png`, which races four gateways (ledger 11-29 8:45, 9:20 and 10:55 PM PT; `lib/flow-items/media.ts`, `lib/ipfs-media.ts` `IPFS_DIR_FILE_RE`). ⛔ Never hotlink `ipfs.io`: it answers a browser with a Cloudflare bot check, so every image blanks (`DeadImageGuard`). Verified in Chrome: 9/9 binder cards, 15/15 overview images.
 
+## Holder census (2026-12-06)
+
+The 11-28 plan waited on Dune for a Gaia Deposit history to learn (a) who holds Ballerz and (b) which NFT id is which Baller. Neither needs it.
+
+- `Gaia.Collection.getIDs()` is public, and one script answers for **1,000 addresses in ~0.4 s** (measured 12-06 from the cloud sandbox). So the lane asks **every Flow wallet RPC knows** for its Gaia NFTs, then reads each NFT from its holder (the same holder read the sale ingest uses) for set, template and traits.
+- Wallet list: `public.flow_wallet_candidates` — add-only, seeded 12-06 with 73,941 addresses (sales buyers and sellers, Pinnacle sales, MFL/BALLERZ sale parties, cached wallets, Top Shot ownership, usernames, saved wallets), topped up on each run from the last 3 days (`refresh_flow_wallet_candidates`).
+- Lane: `GET/POST /api/flow-items-indexer?mode=census` (`lib/flow-items/census.ts`), pipeline `ballerz-holder-census`, daily at 3:17 AM PST from `vercel.json`; by hand: the "Flow items backfill" workflow with `task=census`.
+- Writes `flow_items` (kind `baller`: NFT id, template, traits, holder). A holder is retired (`holder_address` NULL) only when THIS run read that wallet and it no longer lists the Baller; a batch that failed to scan retires nothing and fails the run.
+- ⚠ **It is a census of the wallets RPC knows, not of the chain.** A Baller in a wallet RPC has never seen stays unlocated. Every reader says "found", never "all holders". Coverage = `get_ballerz_holder_board()` → `located` of `total`.
+- Probe before the lane existed: 2,000 known wallets → 56 holding 494 Gaia NFTs; the 10 wallets from recorded sales hold 2,123.
+- System accounts are kept off the holder board through `flowty_excluded_addresses`.
+
+## Recorded sales
+
+49 rows from the full backfill (2025-12-29 on), all Dapper OffersV2: **47 sales** (2026-02-07 → 04-22, middle sale $50, highest $1,000) and **2 one-cent transfers** left out by the 12-06 transfer rule (`TRANSFER_MAX_USD`). None since 04-22. Shown as dated history; ⛔ never as a price.
+
 ## Next
 
-1. Holder census (who holds Ballerz) from a Gaia Deposit history once Dune is back — the binder works per wallet today.
-2. A Baller page keyed by (set, template) — sales are keyed by Gaia NFT id, so it needs the NFT id ↔ template map from that history.
-3. If sales resume: price by trait comparables (team rarity, ratings) the way MFL Players are priced by rating.
+1. ~~Holder census from a Gaia Deposit history once Dune is back.~~ Done 12-06 without Dune (above). Read coverage after the first few daily runs; if a large share stays unlocated, widen the wallet list (Flowty-era storefront wallets in `docs/research/flowty-storefront-purchased-listings-2023-snapshots.csv`; a Dune Deposit history for the rest, credits renew 12-14).
+2. ~~A Baller page keyed by (set, template).~~ Done 12-06.
+3. Baller pages in the sitemap (9,902 URLs; they are linked from the catalog today, not listed). Needs its own segment and the sitemap guards.
+4. Team pages with a roster and the collectors who hold the most of a team; "complete a team" checklist in the binder (Top Shot-style series checklists).
+5. Concierge: answer "tell me about Baller #N" and "who holds the most Ballerz" from the same readers.
+6. If sales resume: price by trait comparables (team rarity, ratings) the way MFL Players are priced by rating. Watch non-Dapper venues first — a Gaia Withdraw count settles "dead market vs blind venue" (see the 11-28 scan).

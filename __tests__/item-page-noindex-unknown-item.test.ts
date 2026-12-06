@@ -4,14 +4,23 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
 const readItem = vi.fn()
-vi.mock("@/lib/flow-items/read", () => ({ readItem: (...a: unknown[]) => readItem(...a) }))
+const readBallerTemplateForNft = vi.fn()
+const readBallerProfile = vi.fn()
+vi.mock("@/lib/flow-items/read", () => ({
+  readItem: (...a: unknown[]) => readItem(...a),
+  readBallerTemplateForNft: (...a: unknown[]) => readBallerTemplateForNft(...a),
+  readBallerProfile: (...a: unknown[]) => readBallerProfile(...a),
+}))
 vi.mock("@/components/item-collection/ItemViews", () => ({ ItemDetail: () => null }))
+vi.mock("@/components/item-collection/BallerViews", () => ({ BallerDetail: () => null, ballerTitle: (b: { baller_number: number }) => `Baller #${b.baller_number}` }))
 
 const params = (collection: string, kind: string, id: string) => ({ params: Promise.resolve({ collection, kind, id }) })
 
 describe("item page metadata", () => {
   beforeEach(() => {
     readItem.mockReset()
+    readBallerTemplateForNft.mockReset()
+    readBallerProfile.mockReset()
   })
 
   it("noindexes an id with no record, keeping links followable", async () => {
@@ -41,8 +50,43 @@ describe("item page metadata", () => {
   it("does NOT noindex when the read failed", async () => {
     readItem.mockResolvedValue({ ok: false, error: "timeout" })
     const { generateMetadata } = await import("@/app/(collections)/[collection]/item/[kind]/[id]/page")
-    const m = await generateMetadata(params("ballerz", "baller", "5402"))
+    const m = await generateMetadata(params("mfl", "player", "5402"))
     expect(m.robots).toBeUndefined()
+    readBallerTemplateForNft.mockResolvedValue({ ok: false, error: "timeout" })
+    const b = await generateMetadata(params("ballerz", "baller", "5402"))
+    expect(b.robots).toBeUndefined()
+    readBallerProfile.mockResolvedValue({ ok: false, error: "timeout" })
+    const t = await generateMetadata(params("ballerz", "baller", "t1741"))
+    expect(t.robots).toBeUndefined()
+  })
+
+  // 2026-12-06: a Baller's page is keyed by Gaia template ("t<id>"); the NFT-id URL resolves to it.
+  const profile = { baller: { template_id: 1741, baller_number: 1769, team: "Seattle Scream", overall: 84.8, shooting: 84, playmaking: 85, defense: 82, dunks: 88 }, total: 9902, ranks: { overall: 1047 } }
+
+  it("a Baller page is canonical on its template URL, from either URL form", async () => {
+    readBallerProfile.mockResolvedValue({ ok: true, value: profile })
+    const { generateMetadata } = await import("@/app/(collections)/[collection]/item/[kind]/[id]/page")
+    const t = await generateMetadata(params("ballerz", "baller", "t1741"))
+    expect(t.alternates?.canonical).toBe("/ballerz/item/baller/t1741")
+    expect(t.title).toBe("Baller #1769 · Seattle Scream — BALLERZ")
+    expect(t.robots).toBeUndefined()
+    expect(t.openGraph).toMatchObject({ url: "/ballerz/item/baller/t1741", images: ["/api/og/collection?id=ballerz"] })
+    readBallerTemplateForNft.mockResolvedValue({ ok: true, value: 1741 })
+    const n = await generateMetadata(params("ballerz", "baller", "5402"))
+    expect(n.alternates?.canonical).toBe("/ballerz/item/baller/t1741")
+  })
+
+  it("noindexes a template no Baller was minted from, and an NFT id RPC has never read", async () => {
+    readBallerProfile.mockResolvedValue({ ok: true, value: null })
+    const { generateMetadata } = await import("@/app/(collections)/[collection]/item/[kind]/[id]/page")
+    expect((await generateMetadata(params("ballerz", "baller", "t999999"))).robots).toEqual({ index: false, follow: true })
+    readBallerTemplateForNft.mockResolvedValue({ ok: true, value: null })
+    expect((await generateMetadata(params("ballerz", "baller", "999999"))).robots).toEqual({ index: false, follow: true })
+  })
+
+  it("the template form exists only for Ballerz", async () => {
+    const { generateMetadata } = await import("@/app/(collections)/[collection]/item/[kind]/[id]/page")
+    expect((await generateMetadata(params("mfl", "player", "t5"))).robots).toEqual({ index: false, follow: false })
   })
 
   it("noindexes a malformed route without reading", async () => {

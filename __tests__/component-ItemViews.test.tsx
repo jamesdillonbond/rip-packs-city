@@ -13,6 +13,8 @@ const reads = {
   item: vi.fn(),
   ballerz: vi.fn(),
   facets: vi.fn(),
+  summary: vi.fn(),
+  board: vi.fn(),
   clubs: vi.fn(),
   opening: vi.fn(),
   packReturns: vi.fn(),
@@ -41,6 +43,8 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readItem: (...a: unknown[]) => reads.item(...a),
     readBallerz: (...a: unknown[]) => reads.ballerz(...a),
     readBallerzFacets: (...a: unknown[]) => reads.facets(...a),
+    readBallerzSummary: (...a: unknown[]) => reads.summary(...a),
+    readBallerzHolderBoard: (...a: unknown[]) => reads.board(...a),
     readClubLadder: (...a: unknown[]) => reads.clubs(...a),
     readPackOpening: (...a: unknown[]) => reads.opening(...a),
     readPackReturns: (...a: unknown[]) => reads.packReturns(...a),
@@ -67,6 +71,8 @@ beforeEach(() => {
   reads.ladder.mockResolvedValue({ ok: true, value: [ladderRow] })
   reads.item.mockResolvedValue({ ok: true, value: { kind: "player", nft_id: 93952, name: "Satoshi Miyoshi", image_url: null, traits: { overall: "81", positions: "CB, LB" }, overall: 81, positions: ["CB", "LB"], division: null, holder_address: "0x1", holder_checked_at: null, traits_read_at: null } })
   reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
+  reads.summary.mockResolvedValue({ ok: true, value: { sales: { n: 0, transfers: 0, first_at: null, last_at: null, median_usd: null, max_usd: null, volume_usd: null }, top_rated: [] } })
+  reads.board.mockResolvedValue({ ok: true, value: { total: 9902, located: 0, holders: 0, oldest_check: null, newest_check: null, top: [] } })
   reads.clubs.mockResolvedValue({ ok: true, value: [] })
   reads.opening.mockResolvedValue({ ok: true, value: null })
   reads.packReturns.mockResolvedValue({ ok: true, value: [] })
@@ -77,7 +83,7 @@ beforeEach(() => {
   reads.pulls.mockResolvedValue({ ok: true, value: { pulls: [], openings: 0 } })
   reads.search.mockReset()
   reads.search.mockResolvedValue({ ok: true, value: [] })
-  reads.facets.mockResolvedValue({ ok: true, value: { teams: [{ team: "Anaheim Yachts", n: 230 }], total: 10024 } })
+  reads.facets.mockResolvedValue({ ok: true, value: { teams: [{ team: "Anaheim Yachts", n: 230 }], total: 10024, bodies: [{ v: "Human III", n: 1793 }], roles: [{ v: "Captain", n: 371 }] } })
 })
 
 describe("ItemOverview", () => {
@@ -180,7 +186,7 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
   it("BALLERZ catalog: renders Ballerz with their ratings and the team filter", async () => {
     reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [{ template_id: 1, set_id: 1, baller_number: 1, title: "BALLER #1", team: "Anaheim Yachts", body: "Human III", hair: null, jersey: null, accessories: null, jersey_number: "57", shooting: 91, playmaking: 73, defense: 76, dunks: 73, image_url: "https://ipfs.io/ipfs/x/1.png" }], total: 1 } })
     const out = await html(ItemMarket({ collection: ballerz, searchParams: { sort: "shooting" } }))
-    expect(out).toContain("BALLER #1")
+    expect(out).toContain("Baller #1")
     expect(out).toContain("SHT 91")
     expect(out).toContain("Anaheim Yachts (230)")
     expect(out).toContain("Page 1 · 1 total")
@@ -188,14 +194,31 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
     expect(out).toContain("Gaia set 1")
   })
 
-  it("BALLERZ catalog: a card links to its Baller page only when RPC knows the NFT id", async () => {
-    const row = { set_id: 2, baller_number: 1, title: null, team: "T", body: null, hair: null, jersey: null, accessories: null, jersey_number: null, shooting: 1, playmaking: 1, defense: 1, dunks: 1, image_url: null }
-    reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [{ ...row, template_id: 3383, nft_id: 5402 }, { ...row, template_id: 3384, nft_id: null }], total: 2 } })
+  // 2026-12-06 (re-pin): every minted Baller has a page keyed by its Gaia TEMPLATE ("t<id>"), so
+  // every card links. The property that survives: a card never links to the NFT-id URL using a
+  // template number (a template number is not an NFT id).
+  it("BALLERZ catalog: every card links to its Baller page by template, never as an NFT id", async () => {
+    const row = { set_id: 2, baller_number: 1, title: null, team: "T", role: "Player", body: null, hair: null, jersey: null, accessories: null, jersey_number: null, shooting: 1, playmaking: 1, defense: 1, dunks: 1, overall: 1, image_url: null }
+    reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [{ ...row, template_id: 3383 }, { ...row, template_id: 3384 }], total: 2 } })
     const out = await html(ItemMarket({ collection: ballerz, searchParams: {} }))
-    expect(out).toContain('href="/ballerz/item/baller/5402"')
-    // The unknown one must not invent a link (its template number is not its NFT id).
-    expect(out).not.toContain('href="/ballerz/item/baller/3384"')
-    expect(out.match(/href="\/ballerz\/item\/baller\//g)?.length).toBe(1)
+    expect(out).toContain('href="/ballerz/item/baller/t3383"')
+    expect(out).toContain('href="/ballerz/item/baller/t3384"')
+    expect(out).not.toMatch(/href="\/ballerz\/item\/baller\/\d/)
+  })
+
+  it("BALLERZ catalog: filters by number, body and role, and a failed filter read says so while the catalog still renders", async () => {
+    reads.facets.mockResolvedValue({ ok: false, error: "down" })
+    reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [{ template_id: 1741, set_id: 2, baller_number: 1769, title: "BALLER #1769", team: "Seattle Scream", role: "Player", body: "Human IV", hair: null, jersey: null, accessories: null, jersey_number: "26", shooting: 84, playmaking: 85, defense: 82, dunks: 88, overall: 84.8, image_url: null }], total: 1 } })
+    const out = await html(ItemMarket({ collection: ballerz, searchParams: { number: "1769", body: "Human IV", role: "Player", sort: "overall" } }))
+    expect(reads.ballerz).toHaveBeenLastCalledWith(expect.objectContaining({ number: 1769, body: "Human IV", role: "Player", sort: "overall" }))
+    expect(out).toContain("84.8 OVR")
+    expect(out).toContain('data-state="read-failed"')
+    expect(out).toContain("Baller #1769")
+  })
+
+  it("BALLERZ catalog: a number no Baller has says so", async () => {
+    const out = await html(ItemMarket({ collection: ballerz, searchParams: { number: "99999" } }))
+    expect(out).toContain("No minted Baller has the number 99999.")
   })
 
   it("an item RPC has never seen says so instead of inventing details", async () => {

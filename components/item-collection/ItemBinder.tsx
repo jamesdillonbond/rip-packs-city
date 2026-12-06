@@ -11,7 +11,7 @@ import { useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { formatCount, formatCurrency } from "@/lib/format"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
-import { itemHref, itemSubtitle } from "@/lib/flow-items/format"
+import { ballerHref, itemHref, itemSubtitle } from "@/lib/flow-items/format"
 import { fetchSavedFlowWalletForItems } from "@/lib/profile/saved-wallet-for-collection"
 
 interface Held {
@@ -23,6 +23,22 @@ interface Held {
   overall: number | null
   positions: string[] | null
   division: number | null
+  /** Ballerz only: the Gaia template (the Baller's page key) and the traits read from the wallet. */
+  template_id?: number | null
+  traits?: Record<string, unknown> | null
+}
+
+/** A held Baller's team and ratings, from the traits its wallet returned. Null fields were not read. */
+export function ballerLine(traits: Record<string, unknown> | null | undefined): { team: string | null; overall: number | null; ratings: string | null } {
+  const t = traits ?? {}
+  const n = (k: string) => (t[k] === null || t[k] === undefined || t[k] === "" || !Number.isFinite(Number(t[k])) ? null : Number(t[k]))
+  const r = [n("shooting"), n("playmaking"), n("defense"), n("dunks")]
+  const all = r.every((x) => x !== null)
+  return {
+    team: typeof t.team === "string" && t.team !== "" ? t.team : null,
+    overall: all ? Math.round(((r[0]! + r[1]! + r[2]! + r[3]!) / 4) * 10) / 10 : null,
+    ratings: all ? `SHT ${r[0]} · PLY ${r[1]} · DEF ${r[2]} · DNK ${r[3]}` : null,
+  }
 }
 interface CompValue { p25_usd: number; p75_usd: number; sales: number }
 type ClubValue = { kind: "typical"; median_usd: number; sales: number } | { kind: "range"; p25_usd: number; p75_usd: number; sales: number }
@@ -126,6 +142,9 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
   // "Your MFL" only on your own binder; a looked-up wallet is somebody's, not necessarily yours.
   const heading = own || !urlWallet ? `Your ${label}` : `${label} in this wallet`
   const d = state.data
+  const ballerz = collection === "ballerz" ? d.items.filter((i) => i.kind === "baller" && i.read).map((i) => ballerLine(i.traits)) : []
+  const rated = ballerz.filter((x) => x.overall !== null) as Array<{ team: string | null; overall: number; ratings: string | null }>
+  const ballerTeams = new Set(ballerz.map((x) => x.team).filter(Boolean)).size
   const kinds = (Object.keys(d.counts) as FlowItemKind[]).filter((k) => (d.counts[k] ?? 0) > 0)
   if (kinds.length === 0) {
     return (
@@ -157,7 +176,12 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
             : "Comparable-sales values are unavailable right now; the holdings below are complete."}
         </p>
       ) : (
-        <p style={muted}>Ballerz are not priced: there are too few recent sales to price one fairly.</p>
+        <p style={muted}>
+          {rated.length > 0
+            ? `${formatCount(ballerz.length)} Ballerz across ${formatCount(ballerTeams)} ${ballerTeams === 1 ? "team" : "teams"}; best overall ${Math.max(...rated.map((x) => x.overall)).toFixed(1)}, average ${(rated.reduce((a, x) => a + x.overall, 0) / rated.length).toFixed(1)}. `
+            : ""}
+          {"Ballerz are not priced: there are too few recent sales to price one fairly."}
+        </p>
       )}
       {d.capped ? <p style={muted}>{`Showing the newest ${formatCount(d.items.length)}; this wallet holds more.`}</p> : null}
       {d.unread > 0 ? <p style={muted}>{`${formatCount(d.unread)} items could not be read this time and show without details.`}</p> : null}
@@ -165,13 +189,23 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
         {shown.map((i) => {
           const v = d.values[i.nft_id]
           return (
-            <Link key={`${i.kind}:${i.nft_id}`} href={itemHref(collection, i.kind, i.nft_id)} className="rpc-card" style={{ padding: 8, color: "inherit" }}>
+            <Link key={`${i.kind}:${i.nft_id}`} href={i.kind === "baller" && i.template_id != null ? ballerHref(i.template_id) : itemHref(collection, i.kind, i.nft_id)} prefetch={false} className="rpc-card" style={{ padding: 8, color: "inherit" }}>
               {i.image_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={proxyIpfsImageUrl(i.image_url, 320) ?? undefined} alt="" width={140} height={140} style={{ width: "100%", height: "auto", borderRadius: 6 }} loading="lazy" />
+                <img src={proxyIpfsImageUrl(i.image_url, 320) ?? undefined} alt="" width={140} height={140} style={{ width: "100%", height: "auto", borderRadius: 6, ...(i.kind === "baller" ? { imageRendering: "pixelated" as const } : {}) }} loading="lazy" />
               ) : null}
               <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, marginTop: 6 }}>{i.name ?? `${FLOW_ITEM_UNITS[i.kind].one} #${i.nft_id}`}</div>
-              <div style={{ ...muted, fontSize: 12 }}>{i.read ? itemSubtitle(i.kind, i.overall, i.positions, i.division) : "Details not read"}</div>
+              {i.kind === "baller" && i.read ? (() => {
+                const bl = ballerLine(i.traits)
+                return (
+                  <>
+                    <div style={{ ...muted, fontSize: 12 }}>{bl.team ?? "Team not read"}</div>
+                    <div style={{ ...muted, fontSize: 12 }}>{bl.overall !== null ? `${bl.overall.toFixed(1)} OVR · ${bl.ratings}` : "Ratings not read"}</div>
+                  </>
+                )
+              })() : (
+                <div style={{ ...muted, fontSize: 12 }}>{i.read ? itemSubtitle(i.kind, i.overall, i.positions, i.division) : "Details not read"}</div>
+              )}
               {i.kind === "player" && collection === "mfl" ? (
                 <div style={{ ...muted, fontSize: 12 }}>{v ? `Similar: ${formatCurrency(v.p25_usd)}–${formatCurrency(v.p75_usd)}` : "No comparable sales"}</div>
               ) : null}

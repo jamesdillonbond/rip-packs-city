@@ -14,8 +14,10 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { getCollection } from "@/lib/collections"
 import { ItemDetail } from "@/components/item-collection/ItemViews"
+import { BallerDetail, ballerTitle } from "@/components/item-collection/BallerViews"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
-import { readItem } from "@/lib/flow-items/read"
+import { readBallerProfile, readBallerTemplateForNft, readItem } from "@/lib/flow-items/read"
+import { ballerHref, topPercent } from "@/lib/flow-items/format"
 import { OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo"
 
 const KINDS: Record<string, FlowItemKind[]> = { mfl: ["player", "club", "pack"], ballerz: ["baller"] }
@@ -24,14 +26,49 @@ function parse(collection: string, kind: string, id: string) {
   const registry = getCollection(collection)
   if (!registry || registry.grain !== "item") return null
   if (!(KINDS[registry.id] ?? []).includes(kind as FlowItemKind)) return null
+  // 2026-12-06: a Baller's own page is keyed by Gaia TEMPLATE id, written "t<id>" — every minted
+  // Baller has one, while RPC knows the NFT id only for Ballerz it has located. The bare-number
+  // form stays the NFT id (older links, sale rows) and resolves to the same page.
+  if (kind === "baller" && /^t\d{1,9}$/.test(id)) return { registry, kind: "baller" as FlowItemKind, nftId: null, templateId: Number(id.slice(1)) }
   if (!/^\d{1,15}$/.test(id)) return null
-  return { registry, kind: kind as FlowItemKind, nftId: Number(id) }
+  return { registry, kind: kind as FlowItemKind, nftId: Number(id) as number | null, templateId: null as number | null }
+}
+
+/** A Baller page's metadata. A template with no minted Baller, or an NFT RPC has never read, is noindex. */
+async function ballerMetadata(p: { nftId: number | null; templateId: number | null }): Promise<Metadata> {
+  const image = "/api/og/collection?id=ballerz"
+  let tpl = p.templateId
+  if (tpl === null && p.nftId !== null) {
+    const r = await readBallerTemplateForNft(p.nftId)
+    // A FAILED read keeps the default (indexable) — a database blip must not de-index a real Baller.
+    if (!r.ok) return { title: `BALLERZ Baller #${p.nftId}` }
+    tpl = r.value
+  }
+  if (tpl === null) return { title: `BALLERZ NFT #${p.nftId}`, robots: { index: false, follow: true } }
+  const url = ballerHref(tpl)
+  const prof = await readBallerProfile(tpl)
+  if (!prof.ok) return { title: "BALLERZ Baller", alternates: { canonical: url } }
+  if (prof.value === null) return { title: "No such Baller", robots: { index: false, follow: true } }
+  const b = prof.value.baller
+  const name = ballerTitle(b)
+  const title = `${name}${b.team ? ` · ${b.team}` : ""} — BALLERZ`
+  const pct = topPercent(prof.value.ranks.overall, prof.value.total)
+  const description = `${name}${b.team ? ` of the ${b.team}` : ""}: ${b.overall !== null ? `${b.overall.toFixed(1)} overall${pct !== null ? ` (top ${pct}% of ${prof.value.total.toLocaleString("en-US")} Ballerz)` : ""}, ` : ""}shooting ${b.shooting}, playmaking ${b.playmaking}, defense ${b.defense}, dunks ${b.dunks}. Traits, how many Ballerz share them, holder and sales on Flow.`
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { ...OG_INHERITED, title, description, url, images: [image] },
+    twitter: { ...TWITTER_INHERITED, title, description, images: [image] },
+  }
 }
 
 export async function generateMetadata(props: { params: Promise<{ collection: string; kind: string; id: string }> }): Promise<Metadata> {
   const { collection, kind, id } = await props.params
   const p = parse(collection, kind, id)
   if (!p) return { robots: { index: false, follow: false } }
+  if (p.kind === "baller") return ballerMetadata(p)
+  if (p.nftId === null) return { robots: { index: false, follow: false } }
   const unit = FLOW_ITEM_UNITS[p.kind].one
   const cid = p.registry.supabaseCollectionId
   const item = cid ? await readItem(cid, p.kind, p.nftId) : null
@@ -58,5 +95,7 @@ export default async function ItemPage(props: { params: Promise<{ collection: st
   const { collection, kind, id } = await props.params
   const p = parse(collection, kind, id)
   if (!p) notFound()
+  if (p.kind === "baller") return <BallerDetail templateId={p.templateId} nftId={p.nftId} />
+  if (p.nftId === null) notFound()
   return <ItemDetail collection={p.registry} kind={p.kind} nftId={p.nftId} />
 }

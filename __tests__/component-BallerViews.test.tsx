@@ -1,0 +1,144 @@
+// @vitest-environment jsdom
+//
+// BALLERZ views (2026-12-06, components/item-collection/BallerViews.tsx). Pinned:
+//   * every minted Baller has a page from its template alone — no NFT id needed;
+//   * a Baller RPC has not located says so for holder and sales, and names no wallet;
+//   * the holder board says "found … of …" and "not every holder" — a census of known wallets;
+//   * nothing on these views is a price: a last sale is stated as a past sale.
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { renderToStaticMarkup } from "react-dom/server"
+import type { ReactElement } from "react"
+
+const reads = { profile: vi.fn(), tplForNft: vi.fn(), ballerz: vi.fn(), sales: vi.fn() }
+vi.mock("@/lib/flow-items/read", async (orig) => {
+  const actual = await orig<typeof import("@/lib/flow-items/read")>()
+  return {
+    ...actual,
+    readBallerProfile: (...a: unknown[]) => reads.profile(...a),
+    readBallerTemplateForNft: (...a: unknown[]) => reads.tplForNft(...a),
+    readBallerz: (...a: unknown[]) => reads.ballerz(...a),
+    readSales: (...a: unknown[]) => reads.sales(...a),
+  }
+})
+vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
+
+import { BallerDetail, BallerzOverviewPanels } from "@/components/item-collection/BallerViews"
+
+const baller = { template_id: 1741, set_id: 2, baller_number: 1769, title: "BALLER #1769", team: "Seattle Scream", role: "Player", body: "Human IV", hair: "Cheetah", jersey: "Home", accessories: "None", jersey_number: "26", shooting: 84, playmaking: 85, defense: 82, dunks: 88, overall: 84.8, image_url: "https://ipfs.filebase.io/ipfs/QmaUhmEgy5Znagz2ayY2uyn5Xdbsvzm8PkBM1GghtsXihv/1591.png" }
+const profile = {
+  baller, total: 9902,
+  ranks: { overall: 1047, shooting: 2806, playmaking: 2398, defense: 3704, dunks: 1432 },
+  counts: { team: 242, role: 9509, body: 1746, hair: 266, jersey: 4833, accessories: 3372 },
+  team_rank: 34, nft: null as null | Record<string, unknown>, sales: { n: 0, last_price_usd: null as number | null, last_sold_at: null as string | null },
+}
+
+async function html(el: Promise<ReactElement | null> | ReactElement) {
+  const e = await el
+  return e ? renderToStaticMarkup(e) : ""
+}
+
+beforeEach(() => {
+  for (const f of Object.values(reads)) f.mockReset()
+  reads.profile.mockResolvedValue({ ok: true, value: profile })
+  reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [baller, { ...baller, template_id: 2000, baller_number: 2028 }], total: 242 } })
+  reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
+})
+
+describe("BallerDetail", () => {
+  it("renders a Baller from its template alone: ratings with ranks, trait counts, team links", async () => {
+    const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(reads.profile).toHaveBeenCalledWith(1741)
+    expect(out).toContain("Baller #1769")
+    expect(out).toContain("84.8")
+    expect(out).toContain("Rank 1,047 of 9,902 · top 11%")
+    expect(out).toContain("No. 34")
+    expect(out).toContain("242 · 2.4%")
+    expect(out).toContain('href="/ballerz/market?team=Seattle+Scream&amp;sort=overall"')
+    // A teammate card, linked by template; the Baller itself is not listed as its own teammate.
+    expect(out).toContain('href="/ballerz/item/baller/t2000"')
+    expect(out).not.toContain('href="/ballerz/item/baller/t1741"')
+  })
+
+  it("a Baller RPC has not located says so for holder and sales — no wallet, no sales read", async () => {
+    const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(out.match(/data-state="not-located"/g)?.length).toBe(2)
+    expect(out).not.toContain("Held by")
+    expect(reads.sales).not.toHaveBeenCalled()
+  })
+
+  it("a located Baller names its holder by username and links their binder; the last sale is stated as past", async () => {
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 5402, holder_address: "0xab08c6d1bd71756a", holder_checked_at: new Date().toISOString(), username: "windmill_jam19" }, sales: { n: 1, last_price_usd: 150, last_sold_at: "2026-04-22T21:02:08Z" } } })
+    const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(out).toContain("@windmill_jam19")
+    expect(out).toContain('href="/ballerz/collection?wallet=0xab08c6d1bd71756a"')
+    expect(out).toContain("It last sold for $150.00 on Apr 22, 2026.")
+    expect(out).toContain("Ballerz are not priced")
+    expect(reads.sales).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ kind: "baller", nftId: 5402 }))
+  })
+
+  it("a holder without a username shows a short address, and a Baller that left its wallet says it was not found since", async () => {
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 5402, holder_address: "0xab08c6d1bd71756a", holder_checked_at: null, username: null } } })
+    expect(await html(BallerDetail({ templateId: 1741, nftId: null }))).toContain("0xab08…756a")
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 5402, holder_address: null, holder_checked_at: null, username: null } } })
+    const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(out).toContain('data-state="moved"')
+    expect(out).not.toContain("Held by")
+  })
+
+  it("the NFT-id URL resolves to the same page; an NFT RPC never read says it can't tell which Baller it is", async () => {
+    reads.tplForNft.mockResolvedValue({ ok: true, value: 1741 })
+    expect(await html(BallerDetail({ templateId: null, nftId: 5402 }))).toContain("Baller #1769")
+    reads.tplForNft.mockResolvedValue({ ok: true, value: null })
+    const out = await html(BallerDetail({ templateId: null, nftId: 999 }))
+    expect(out).toContain('data-state="unknown-nft"')
+    expect(out).not.toContain("Baller #1769")
+  })
+
+  it("a failed read says it failed; a template no Baller was minted from says so", async () => {
+    reads.profile.mockResolvedValue({ ok: false, error: "timeout" })
+    expect(await html(BallerDetail({ templateId: 1741, nftId: null }))).toContain('data-state="read-failed"')
+    reads.tplForNft.mockResolvedValue({ ok: false, error: "timeout" })
+    expect(await html(BallerDetail({ templateId: null, nftId: 5402 }))).toContain('data-state="read-failed"')
+    reads.profile.mockResolvedValue({ ok: true, value: null })
+    expect(await html(BallerDetail({ templateId: 5, nftId: null }))).toContain('data-state="no-such-baller"')
+  })
+
+  it("a Baller outside the main set says its number is shared", async () => {
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, baller: { ...baller, set_id: 1 } } })
+    expect(await html(BallerDetail({ templateId: 1, nftId: null }))).toContain("Gaia set 1")
+  })
+})
+
+describe("BallerzOverviewPanels", () => {
+  const facets = { ok: true as const, value: { total: 9902, teams: [{ team: "Oregon Wagons", n: 9 }], bodies: [], roles: [] } }
+  const summary = { ok: true as const, value: { sales: { n: 48, transfers: 1, first_at: "2026-01-24T23:19:05Z", last_at: "2026-04-22T21:02:08Z", median_usd: 41, max_usd: 1000, volume_usd: 5851.71 }, top_rated: [baller] } }
+  const board = { ok: true as const, value: { total: 9902, located: 6100, holders: 640, oldest_check: null, newest_check: null, top: [{ holder_address: "0xab08c6d1bd71756a", username: "windmill_jam19", ballerz: 137, best_overall: 95.5, teams: 40 }, { holder_address: "0xf9a553d3cf85a4f4", username: null, ballerz: 66, best_overall: 91.5, teams: 30 }] } }
+
+  it("the holder board is worded as what RPC found, by username where known", async () => {
+    const out = await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} />)
+    expect(out).toContain("RPC has found 6,100 of 9,902 Ballerz in 640 wallets")
+    expect(out).toContain("this is not every holder")
+    expect(out).toContain("@windmill_jam19")
+    expect(out).toContain("0xf9a5…a4f4")
+    expect(out).toContain("Oregon Wagons · 9")
+  })
+
+  it("recorded sales are history with their dates, and no figure is called a price or value", async () => {
+    const out = await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} />)
+    expect(out).toContain("Jan 24, 2026 – Apr 22, 2026")
+    expect(out).toContain("$41.00")
+    expect(out).toContain("not a price for a Baller today")
+    expect(out).toContain("1 more changed wallets for a cent or two")
+    expect(out).not.toMatch(/FMV|worth|valued at/i)
+  })
+
+  it("each panel fails on its own: a failed board does not hide the top-rated Ballerz, and never reads as 'no holders'", async () => {
+    const out = await html(<BallerzOverviewPanels facets={null} summary={summary} board={{ ok: false, error: "down" }} />)
+    expect(out).toContain("Baller #1769")
+    expect(out).toContain('data-state="read-failed"')
+    expect(out).not.toContain("has not located any")
+    const none = await html(<BallerzOverviewPanels facets={null} summary={{ ok: false, error: "x" }} board={{ ok: true, value: { ...board.value, located: 0, holders: 0, top: [] } }} />)
+    expect(none).toContain("has not located any Ballerz")
+    expect(none.match(/data-state="read-failed"/g)?.length).toBe(2)
+  })
+})

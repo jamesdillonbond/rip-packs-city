@@ -12,6 +12,8 @@ import {
   collectionIdForSlug,
   readBallerz,
   readBallerzFacets,
+  readBallerzHolderBoard,
+  readBallerzSummary,
   readCompLadder,
   readClubLadder,
   clubValueFor,
@@ -41,78 +43,12 @@ import {
   type CompRow,
   type ClubRow,
   type PackReturnRow,
-  type SaleView,
+  BALLERZ_SORTS,
 } from "@/lib/flow-items/read"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
-import { VENUE_LABEL, flowscanTxHref, itemHref, itemSubtitle, shortDatePt, timeAgo } from "@/lib/flow-items/format"
-
-const card: React.CSSProperties = { padding: 16, marginBottom: 16 }
-const h2: React.CSSProperties = { fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--rpc-text-primary)", margin: "0 0 12px" }
-const muted: React.CSSProperties = { fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--rpc-text-secondary)", lineHeight: 1.6 }
-const grid = (min: number): React.CSSProperties => ({ display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${min}px, 1fr))`, gap: 12 })
-
-function Unavailable({ what }: { what: string }) {
-  return (
-    <p style={muted} role="status" data-state="read-failed">
-      {`Couldn't load ${what} right now. Try again in a minute.`}
-    </p>
-  )
-}
-
-function Stat({ label, value, caption }: { label: string; value: string; caption?: string }) {
-  return (
-    <div className="rpc-stat-tile" style={{ padding: 12 }}>
-      <div className="rpc-stat-eyebrow">{label}</div>
-      <div className="rpc-stat-value">{value}</div>
-      {caption ? <div className="rpc-stat-caption">{caption}</div> : null}
-    </div>
-  )
-}
-
-function SalesTable({ rows, urlSlug, showItem = true }: { rows: SaleView[]; urlSlug: string; showItem?: boolean }) {
-  return (
-    <div className="rpc-table-wrapper">
-      <table className="rpc-table">
-        <thead>
-          <tr>
-            {showItem ? <th scope="col">Item</th> : null}
-            <th scope="col">Details at sale</th>
-            <th scope="col" style={{ textAlign: "right" }}>Price</th>
-            <th scope="col">Type</th>
-            <th scope="col">When</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={`${r.transaction_hash}:${r.kind}:${r.nft_id}`}>
-              {showItem ? (
-                <td className="rpc-table-cell--player">
-                  <Link href={itemHref(urlSlug, r.kind, r.nft_id)} style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "inherit" }}>
-                    {r.image_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={proxyIpfsImageUrl(r.image_url, 160) ?? undefined} alt="" width={32} height={32} style={{ borderRadius: 4, objectFit: "cover" }} loading="lazy" />
-                    ) : null}
-                    <span>{r.name ?? `${FLOW_ITEM_UNITS[r.kind].one} #${r.nft_id}`}</span>
-                  </Link>
-                </td>
-              ) : null}
-              <td className="rpc-table-cell--muted">{itemSubtitle(r.kind, r.overall_at_sale, r.positions_at_sale, r.division_at_sale)}</td>
-              <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCurrency(r.price_usd)}</td>
-              <td className="rpc-table-cell--muted">
-                {r.transfer ? <span title="Sold for a cent or two: a collector moving it between wallets. Left out of every price on RPC.">Transfer</span> : r.is_primary ? "Primary" : (VENUE_LABEL[r.venue] ?? r.venue)}
-              </td>
-              <td className="rpc-table-cell--muted">
-                <a href={flowscanTxHref(r.transaction_hash)} target="_blank" rel="noopener noreferrer" title={shortDatePt(r.sold_at)}>
-                  {timeAgo(r.sold_at)}
-                </a>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
+import { itemHref, itemSubtitle, shortDatePt, timeAgo } from "@/lib/flow-items/format"
+import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
+import { BallerCard, BallerzOverviewPanels } from "@/components/item-collection/BallerViews"
 
 /** Median sale by rating × position group — the comparable-sales ladder Players are priced from. */
 function CompLadder({ rows }: { rows: CompRow[] }) {
@@ -291,7 +227,9 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
     isMfl ? readRecentPulls(PULLS_DAYS, 12) : Promise.resolve(null),
   ])
   const transfers = overview.ok ? kinds0(isMfl).reduce((a, k) => a + (overview.value.byKind[k]?.transfers ?? 0), 0) : 0
-  const ballerFacets = isMfl ? null : await readBallerzFacets()
+  const [ballerFacets, ballerSummary, ballerBoard] = isMfl
+    ? [null, null, null]
+    : await Promise.all([readBallerzFacets(), readBallerzSummary(), readBallerzHolderBoard(25)])
   const kinds = kinds0(isMfl)
 
   return (
@@ -301,7 +239,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
         <p style={muted}>
           {isMfl
             ? "Every MFL Player, Club and Pack is one of a kind, so there is no edition price. RPC tracks every sale on Dapper's marketplace, prices a Player by recent sales of Players with the same rating and position, and a Club by recent sales of Clubs in its division."
-            : "Every Baller is one of a kind: a basketball avatar with its own team, look and ratings. RPC carries every Baller ever minted and every on-chain sale."}
+            : "Every Baller is one of a kind: a basketball avatar with its own team, look and four ratings. RPC carries every minted Baller, finds the wallets that hold them, and records every sale on Dapper's marketplace since December 29, 2025. Ballerz are not priced: there are too few recent sales to price one fairly."}
         </p>
       </section>
 
@@ -378,6 +316,8 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
         </section>
       ) : null}
 
+      {!isMfl && ballerSummary && ballerBoard ? <BallerzOverviewPanels facets={ballerFacets} summary={ballerSummary} board={ballerBoard} /> : null}
+
       <section className="rpc-card" style={card} aria-label="Recent sales">
         <h2 style={h2}>Recent sales</h2>
         {!recent.ok ? <Unavailable what="recent sales" /> : recent.value.rows.length === 0 ? (
@@ -413,35 +353,58 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
 
   if (collection.id === "ballerz") {
     const team = one(searchParams.team)
+    const body = one(searchParams.body)
+    const role = one(searchParams.role)
+    const number = intOrNull(one(searchParams.number))
     const sortRaw = one(searchParams.sort)
-    const sort = (["shooting", "playmaking", "defense", "dunks"] as const).find((s) => s === sortRaw) ?? "number"
+    const sort = BALLERZ_SORTS.find((s) => s === sortRaw) ?? "number"
     const per = 48
     const [list, facets] = await Promise.all([
-      readBallerz({ team, sort, limit: per, offset: (page - 1) * per }),
+      readBallerz({ team, body, role, number, sort, limit: per, offset: (page - 1) * per }),
       readBallerzFacets(),
     ])
     const q = (p: Record<string, string | number | null>) => {
       const u = new URLSearchParams()
-      const merged = { team, sort: sort === "number" ? null : sort, page: null, ...p }
+      const merged = { number, team, body, role, sort: sort === "number" ? null : sort, page: null, ...p }
       for (const [k, v] of Object.entries(merged)) if (v !== null && v !== undefined && v !== "") u.set(k, String(v))
       const s = u.toString()
       return `/ballerz/market${s ? `?${s}` : ""}`
     }
+    const filtered = !!(team || body || role || number !== null)
     return (
       <section className="rpc-card" style={card} aria-label="BALLERZ catalog">
         <h2 style={h2}>BALLERZ catalog</h2>
-        <form method="get" action="/ballerz/market" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+        <form method="get" action="/ballerz/market" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12, alignItems: "center" }}>
+          <label style={muted}>
+            {"Baller # "}
+            <input name="number" inputMode="numeric" pattern="[0-9]*" defaultValue={number ?? ""} placeholder="e.g. 1769" size={7} aria-label="Baller number" />
+          </label>
           <label style={muted}>
             {"Team "}
-            <select name="team" defaultValue={team ?? ""} aria-label="Team">
+            <select name="team" defaultValue={team ?? ""} aria-label="Team" style={{ maxWidth: 220 }}>
               <option value="">All teams</option>
               {facets.ok ? facets.value.teams.map((t) => <option key={t.team} value={t.team}>{`${t.team} (${t.n})`}</option>) : null}
+            </select>
+          </label>
+          <label style={muted}>
+            {"Body "}
+            <select name="body" defaultValue={body ?? ""} aria-label="Body">
+              <option value="">Any</option>
+              {facets.ok ? facets.value.bodies.map((t) => <option key={t.v} value={t.v}>{`${t.v} (${formatCount(t.n)})`}</option>) : null}
+            </select>
+          </label>
+          <label style={muted}>
+            {"Role "}
+            <select name="role" defaultValue={role ?? ""} aria-label="Role">
+              <option value="">Any</option>
+              {facets.ok ? facets.value.roles.map((t) => <option key={t.v} value={t.v}>{`${t.v} (${formatCount(t.n)})`}</option>) : null}
             </select>
           </label>
           <label style={muted}>
             {"Sort "}
             <select name="sort" defaultValue={sort} aria-label="Sort">
               <option value="number">Baller #</option>
+              <option value="overall">Overall</option>
               <option value="shooting">Shooting</option>
               <option value="playmaking">Playmaking</option>
               <option value="defense">Defense</option>
@@ -449,37 +412,17 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
             </select>
           </label>
           <button type="submit" className="rpc-chip">Apply</button>
+          {filtered ? <Link href="/ballerz/market" style={muted}>Clear</Link> : null}
         </form>
+        {!facets.ok ? <p style={{ ...muted, marginBottom: 8 }} data-state="read-failed">{"Team, body and role filters couldn't load right now; the catalog below is complete."}</p> : null}
         {!list.ok ? <Unavailable what="the catalog" /> : list.value.rows.length === 0 ? (
-          <p style={muted} data-state="empty">No Ballerz match these filters.</p>
+          <p style={muted} data-state="empty">{number !== null && !team && !body && !role ? `No minted Baller has the number ${number}.` : "No Ballerz match these filters."}</p>
         ) : (
           <>
             <div style={grid(150)}>
-              {list.value.rows.map((b) => {
-                const inner = (
-                <>
-                  {b.image_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={proxyIpfsImageUrl(b.image_url, 320) ?? undefined} alt={b.title ?? `Baller #${b.baller_number}`} width={140} height={140} style={{ width: "100%", height: "auto", borderRadius: 6 }} loading="lazy" />
-                  ) : null}
-                  <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, marginTop: 6 }}>{b.title ?? `Baller #${b.baller_number ?? "?"}`}</div>
-                  {b.set_id !== 2 ? <div className="rpc-label">{`Gaia set ${b.set_id}`}</div> : null}
-                  <div style={{ ...muted, fontSize: 12 }}>{b.team ?? "—"}</div>
-                  <div style={{ ...muted, fontSize: 12 }}>{`SHT ${b.shooting ?? "—"} · PLY ${b.playmaking ?? "—"} · DEF ${b.defense ?? "—"} · DNK ${b.dunks ?? "—"}`}</div>
-                </>
-                )
-                return b.nft_id != null ? (
-                  <Link key={`${b.set_id}:${b.template_id}`} href={itemHref("ballerz", "baller", b.nft_id)} prefetch={false} className="rpc-card" style={{ padding: 8, display: "block", color: "inherit", textDecoration: "none" }}>
-                    {inner}
-                  </Link>
-                ) : (
-                  <div key={`${b.set_id}:${b.template_id}`} className="rpc-card" style={{ padding: 8 }}>
-                    {inner}
-                  </div>
-                )
-              })}
+              {list.value.rows.map((b) => <BallerCard key={b.template_id} b={b} />)}
             </div>
-            <Pager page={page} hasMore={list.value.total !== null ? page * per < list.value.total : list.value.rows.length === per} total={list.value.total} hrefFor={(p) => q({ page: p })} />
+            <Pager page={page} hasMore={list.value.total !== null ? page * per < list.value.total : list.value.rows.length === per} total={list.value.total} hrefFor={(p) => q({ page: p })} prev="← Previous" next="Next →" />
           </>
         )}
       </section>
@@ -557,12 +500,12 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
   )
 }
 
-function Pager({ page, hasMore, total, hrefFor }: { page: number; hasMore: boolean; total: number | null; hrefFor: (p: number) => string }) {
+function Pager({ page, hasMore, total, hrefFor, prev = "← Newer", next = "Older →" }: { page: number; hasMore: boolean; total: number | null; hrefFor: (p: number) => string; prev?: string; next?: string }) {
   return (
     <nav aria-label="Pages" style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 12, ...muted }}>
-      {page > 1 ? <Link href={hrefFor(page - 1)}>← Newer</Link> : null}
+      {page > 1 ? <Link href={hrefFor(page - 1)}>{prev}</Link> : null}
       <span>{`Page ${page}${total !== null ? ` · ${formatCount(total)} total` : ""}`}</span>
-      {hasMore ? <Link href={hrefFor(page + 1)}>Older →</Link> : null}
+      {hasMore ? <Link href={hrefFor(page + 1)}>{next}</Link> : null}
     </nav>
   )
 }

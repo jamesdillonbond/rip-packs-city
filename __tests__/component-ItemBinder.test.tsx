@@ -143,4 +143,27 @@ describe("ItemBinder", () => {
     expect((await screen.findAllByText("Club prices unavailable")).length).toBe(2)
     expect(screen.queryByText("No comparable sales")).toBeNull()
   })
+
+  // 2026-12-06: a held Baller showed only "Baller #6336 / Baller".
+  it("BALLERZ: cards show team and ratings and link to the Baller page by template; a looked-up wallet is not 'Your'", async () => {
+    SEARCH = new URLSearchParams({ wallet: "0xf9a553d3cf85a4f4" })
+    routed({ me: { user: null }, holdings: {
+      counts: { baller: 2 }, capped: false, unread: 0, priced: null, ladder_error: null, values: {},
+      items: [
+        { kind: "baller", nft_id: "5402", read: true, name: "Baller #3383", image_url: null, overall: null, positions: null, division: null, template_id: 3411, traits: { team: "Portland Bats", shooting: "90", playmaking: "80", defense: "70", dunks: "60" } },
+        { kind: "baller", nft_id: "5403", read: false, name: null, image_url: null, overall: null, positions: null, division: null, template_id: null, traits: null },
+      ],
+    } })
+    render(<ItemBinder collection="ballerz" label="Ballerz" />)
+    await waitFor(() => expect(screen.getByText("Portland Bats")).toBeTruthy())
+    expect(screen.getByText("75.0 OVR · SHT 90 · PLY 80 · DEF 70 · DNK 60")).toBeTruthy()
+    expect(screen.getByText("Ballerz in this wallet")).toBeTruthy()
+    expect(screen.queryByText(/Your Ballerz/i)).toBeNull()
+    expect(screen.getByText(/1 Ballerz across 1 team; best overall 75.0, average 75.0/)).toBeTruthy()
+    const hrefs = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"))
+    expect(hrefs).toContain("/ballerz/item/baller/t3411")
+    // The unread one keeps its NFT-id link (its template is not known) and says so.
+    expect(hrefs).toContain("/ballerz/item/baller/5403")
+    expect(screen.getByText("Details not read")).toBeTruthy()
+  })
 })

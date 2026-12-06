@@ -6,6 +6,8 @@ import { getSealedHeight } from "@/lib/flow-items/chain"
 import { resolveSales, scanSales, writeIngest } from "@/lib/flow-items/ingest"
 import { scanOpenings, writeOpenings } from "@/lib/flow-items/openings"
 import { readBallerzTemplates, readPackTemplates } from "@/lib/flow-items/catalog"
+import { readFromHolders, runScript } from "@/lib/flow-items/chain"
+import { runBallerzCensus } from "@/lib/flow-items/census"
 
 // ── Item-grain Flow sales indexer: MFL (players, clubs, packs) + BALLERZ ──────────
 //
@@ -17,6 +19,9 @@ import { readBallerzTemplates, readPackTemplates } from "@/lib/flow-items/catalo
 //   POST ?mode=backfill&from&to  one explicit range (≤ 60k blocks), synchronous: the
 //                                caller (the backfill workflow) reads the counts.
 //   POST ?mode=catalog           MFL pack templates + all BALLERZ templates, synchronous.
+//   GET/POST ?mode=census        BALLERZ holder census (2026-12-06): every Flow wallet RPC knows is
+//                                asked for its Gaia NFTs, each found Baller is read and stored with
+//                                its holder. Synchronous; scheduled daily from vercel.json.
 // Every run logs one pipeline_runs row; ok is derived from what LANDED (cursor and rows),
 // and every dropped candidate is counted by reason in extra.
 
@@ -26,6 +31,7 @@ const PIPELINE = "flow-items-indexer"
 const BACKFILL_PIPELINE = "flow-items-backfill"
 const OPENINGS_PIPELINE = "flow-items-openings-backfill"
 const CATALOG_PIPELINE = "flow-items-catalog"
+const CENSUS_PIPELINE = "ballerz-holder-census"
 const CURSOR_ID = "flow-items-indexer"
 const MAX_RANGE = 60_000
 
@@ -35,7 +41,7 @@ const db = supabaseAdmin as any
 async function logRun(pipeline: string, startedAt: string, r: {
   found: number; written: number; skipped: number; ok: boolean; error: string | null
   cursorBefore?: string | null; cursorAfter?: string | null; extra: Record<string, unknown>
-}) {
+}, collectionSlug: "mfl" | "ballerz" = "mfl") {
   try {
     await db.rpc("log_pipeline_run", {
       p_pipeline: pipeline,
@@ -45,7 +51,7 @@ async function logRun(pipeline: string, startedAt: string, r: {
       p_rows_skipped: r.skipped,
       p_ok: r.ok,
       p_error: r.error,
-      p_collection_slug: "mfl",
+      p_collection_slug: collectionSlug,
       p_cursor_before: r.cursorBefore ?? null,
       p_cursor_after: r.cursorAfter ?? null,
       p_extra: r.extra,
@@ -250,6 +256,21 @@ export async function POST(req: NextRequest) {
     extra.elapsed_ms = Date.now() - start
     await logRun(CATALOG_PIPELINE, startedAt, { found: Number(extra.pack_templates_read ?? 0) + Number(extra.ballerz_templates_read ?? 0), written, skipped: 0, ok, error, extra })
     return NextResponse.json({ ok, error, ...extra }, { status: ok ? 200 : 500 })
+  }
+
+  if (mode === "census") {
+    await writeInvocationHeartbeat({ pipeline: CENSUS_PIPELINE, startedAtMs: start })
+    const r = await runBallerzCensus(db, { runScript, readFromHolders }, new Date().toISOString())
+    const extra = { ...r.counts, elapsed_ms: Date.now() - start }
+    await logRun(CENSUS_PIPELINE, startedAt, {
+      found: Number(r.counts.ballerz_read ?? 0),
+      written: Number(r.counts.ballerz_written ?? 0),
+      skipped: Number(r.counts.nfts_unread ?? 0),
+      ok: r.ok,
+      error: r.error,
+      extra,
+    }, "ballerz")
+    return NextResponse.json({ ok: r.ok, error: r.error, ...extra }, { status: r.ok ? 200 : 500 })
   }
 
   after(() => runLive(start, startedAt))

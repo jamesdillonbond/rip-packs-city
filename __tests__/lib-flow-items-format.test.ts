@@ -57,3 +57,22 @@ describe("links and labels", () => {
     for (const v of ["dapper_storefront_v1", "dapper_storefront_v2", "dapper_offers_v2"]) expect(VENUE_LABEL[v]).toBeTruthy()
   })
 })
+
+// 2026-12-06: a Baller's page key is its Gaia template, written "t<id>".
+import { ballerHref, shortAddress, topPercent } from "@/lib/flow-items/format"
+
+describe("Baller page helpers", () => {
+  it("ballerHref marks a template id so it can never be read as an NFT id", () => {
+    expect(ballerHref(1741)).toBe("/ballerz/item/baller/t1741")
+  })
+  it("topPercent rounds up, floors at 1, and is null for an unreadable rank", () => {
+    expect(topPercent(1, 9902)).toBe(1)
+    expect(topPercent(1047, 9902)).toBe(11)
+    expect(topPercent(9902, 9902)).toBe(100)
+    expect(topPercent(0, 9902)).toBeNull()
+    expect(topPercent(5, 0)).toBeNull()
+  })
+  it("shortAddress keeps both ends", () => {
+    expect(shortAddress("0xab08c6d1bd71756a")).toBe("0xab08…756a")
+  })
+})

@@ -35,8 +35,12 @@ import {
   collectionIdForSlug,
   compValueFor,
   positionGroup,
+  readBallerProfile,
+  readBallerTemplateForNft,
   readBallerz,
   readBallerzFacets,
+  readBallerzHolderBoard,
+  readBallerzSummary,
   readCompLadder,
   readItem,
   readItemOverview,
@@ -162,12 +166,12 @@ describe("readItem — never seen is ok:true null, a failure is ok:false", () =>
 
 describe("readBallerz / readBallerzFacets", () => {
   it("filters and sorts by a rating with nulls last", async () => {
-    state.queue.push({ data: [{ template_id: 1 }], error: null, count: 1 })
-    const r = await readBallerz({ team: "Hawks", body: "Robot", number: 5, sort: "dunks", limit: 0 })
-    // The id lookup that follows answers nothing here (empty queue), so no link: nft_id null.
-    expect(r).toEqual({ ok: true, value: { rows: [{ template_id: 1, nft_id: null }], total: 1 } })
+    state.queue.push({ data: [{ template_id: "1", set_id: "2", overall: "84.8" }], error: null, count: 1 })
+    const r = await readBallerz({ team: "Hawks", body: "Robot", role: "Captain", number: 5, sort: "dunks", limit: 0 })
+    expect(r).toEqual({ ok: true, value: { rows: [{ template_id: 1, set_id: 2, overall: 84.8 }], total: 1 } })
     expect(called("order")[0]).toEqual(["dunks", { ascending: false, nullsFirst: false }])
     expect(called("range")[0]).toEqual([0, 0])
+    expect(called("eq")).toEqual([["team", "Hawks"], ["body", "Robot"], ["role", "Captain"], ["baller_number", 5]])
     // 2026-11-28: a Baller is a MINTED template (122 set-2 templates were never minted).
     expect(called("gt")[0]).toEqual(["minted", 0])
   })
@@ -178,42 +182,111 @@ describe("readBallerz / readBallerzFacets", () => {
     expect(called("order")[0]).toEqual(["baller_number", { ascending: true }])
   })
 
-  it("facets page until a short page, counting teams; a failed page is ok:false, not a partial count", async () => {
-    state.queue.push({ data: Array.from({ length: 1000 }, (_, i) => ({ team: i % 2 ? "B" : "A" })), error: null })
-    state.queue.push({ data: [{ team: "A" }, { team: null }], error: null })
-    expect(await readBallerzFacets()).toEqual({ ok: true, value: { teams: [{ team: "A", n: 501 }, { team: "B", n: 500 }], total: 1002 } })
-    expect(called("gt").every((a) => a[0] === "minted" && a[1] === 0)).toBe(true)
-    state.queue.push({ data: Array.from({ length: 1000 }, () => ({ team: "A" })), error: null })
-    state.queue.push({ data: null, error: { message: "page 2 failed" } })
-    expect(await readBallerzFacets()).toEqual({ ok: false, error: "page 2 failed" })
+  it("an unread overall stays null, never 0", async () => {
+    state.queue.push({ data: [{ template_id: 1, set_id: 2, overall: null }], error: null, count: 1 })
+    const r = await readBallerz({})
+    expect(r.ok && r.value.rows[0].overall).toBeNull()
+  })
+
+  // 2026-12-06: one RPC (get_ballerz_facets) replaced ten paged reads per catalog render.
+  it("facets come from one RPC; a failed or misshapen answer is ok:false, never an empty filter list", async () => {
+    state.queue.push({ data: { total: 3, teams: [{ v: "A", n: 2 }, { v: "B", n: 1 }], bodies: [{ v: "Human I", n: 3 }], roles: [{ v: "Player", n: 3 }] }, error: null })
+    expect(await readBallerzFacets()).toEqual({ ok: true, value: { total: 3, teams: [{ team: "A", n: 2 }, { team: "B", n: 1 }], bodies: [{ v: "Human I", n: 3 }], roles: [{ v: "Player", n: 3 }] } })
+    expect(called("rpc")).toEqual([["get_ballerz_facets"]])
+    state.queue.push({ data: null, error: { message: "down" } })
+    expect(await readBallerzFacets()).toEqual({ ok: false, error: "down" })
+    state.queue.push({ data: { teams: [] }, error: null })
+    expect((await readBallerzFacets()).ok).toBe(false)
   })
 })
 
-describe("readBallerz links a catalog card only to an NFT id RPC has recorded (2026-11-28)", () => {
-  it("matches on (set, template) — the same template number in another set is NOT this Baller", async () => {
-    state.queue.push({ data: [{ template_id: 7, set_id: 2 }, { template_id: 8, set_id: 2 }], error: null, count: 2 })
-    state.queue.push({ data: [{ nft_id: "5402", template_id: 7, traits: { setID: 2 } }, { nft_id: 99, template_id: 8, traits: { setID: 1 } }], error: null })
-    const r = await readBallerz({})
-    expect(r.ok && r.value.rows.map((x) => x.nft_id)).toEqual([5402, null])
-    expect(called("in").at(-1)).toEqual(["template_id", [7, 8]])
+describe("a Baller's page is keyed by template (2026-12-06)", () => {
+  const profile = {
+    baller: { template_id: "1741", set_id: "2", baller_number: 1769, team: "Seattle Scream", overall: "84.8", shooting: 84, playmaking: 85, defense: 82, dunks: 88 },
+    total: 9902,
+    ranks: { overall: 1047, shooting: 2806, playmaking: 2398, defense: 3704, dunks: 1432 },
+    counts: { team: 242, role: 9509, body: 1746, hair: 266, jersey: 4833, accessories: 3372 },
+    team_rank: 34,
+    nft: null,
+    sales: { n: 0, last_price_usd: null, last_sold_at: null },
+  }
+
+  it("readBallerProfile maps the profile; a Baller RPC has not located has nft null, not a made-up id", async () => {
+    state.queue.push({ data: profile, error: null })
+    const r = await readBallerProfile(1741)
+    expect(called("rpc")[0]).toEqual(["get_baller_profile", { p_template_id: 1741 }])
+    expect(r.ok && r.value).toMatchObject({ total: 9902, team_rank: 34, nft: null, sales: { n: 0, last_price_usd: null } })
+    expect(r.ok && r.value?.baller).toMatchObject({ template_id: 1741, set_id: 2, overall: 84.8 })
   })
 
-  it("a FAILED id lookup drops the links, never the catalog", async () => {
-    state.queue.push({ data: [{ template_id: 7, set_id: 2 }], error: null, count: 1 })
-    state.queue.push({ data: null, error: { message: "ids down" } })
-    expect(await readBallerz({})).toEqual({ ok: true, value: { rows: [{ template_id: 7, set_id: 2, nft_id: null }], total: 1 } })
+  it("carries the located NFT, its holder and the last sale", async () => {
+    state.queue.push({ data: { ...profile, nft: { nft_id: "5402", holder_address: "0xab", holder_checked_at: "2026-12-06T00:00:00Z", username: "windmill_jam19" }, sales: { n: 2, last_price_usd: "150.00", last_sold_at: "2026-04-22T21:02:08Z" } }, error: null })
+    const r = await readBallerProfile(1741)
+    expect(r.ok && r.value?.nft).toEqual({ nft_id: 5402, holder_address: "0xab", holder_checked_at: "2026-12-06T00:00:00Z", username: "windmill_jam19" })
+    expect(r.ok && r.value?.sales).toEqual({ n: 2, last_price_usd: 150, last_sold_at: "2026-04-22T21:02:08Z" })
+  })
+
+  it("no such template is ok:null; a failed read is ok:false; a misshapen answer is ok:false", async () => {
+    state.queue.push({ data: null, error: null })
+    expect(await readBallerProfile(1)).toEqual({ ok: true, value: null })
+    state.queue.push({ data: null, error: { message: "down" } })
+    expect(await readBallerProfile(1)).toEqual({ ok: false, error: "down" })
+    state.queue.push({ data: { baller: profile.baller }, error: null })
+    expect((await readBallerProfile(1)).ok).toBe(false)
+  })
+
+  it("readBallerTemplateForNft: an NFT RPC never read is ok:null, a failed read is ok:false", async () => {
+    state.queue.push({ data: null, error: null })
+    expect(await readBallerTemplateForNft(9)).toEqual({ ok: true, value: null })
+    state.queue.push({ data: null, error: { message: "down" } })
+    expect(await readBallerTemplateForNft(9)).toEqual({ ok: false, error: "down" })
+    state.queue.push({ data: { kind: "baller", nft_id: 5402 }, error: null })
+    state.queue.push({ data: { template_id: "3383" }, error: null })
+    expect(await readBallerTemplateForNft(5402)).toEqual({ ok: true, value: 3383 })
+  })
+})
+
+describe("BALLERZ holder board and summary (2026-12-06)", () => {
+  it("the board maps rows; a failed or misshapen read is ok:false, never 'no holders'", async () => {
+    state.queue.push({ data: { total: 9902, located: 49, holders: 10, oldest_check: "a", newest_check: "b", top: [{ holder_address: "0xab", username: null, ballerz: "11", best_overall: "91.5", teams: 9 }] }, error: null })
+    expect(await readBallerzHolderBoard(25)).toEqual({ ok: true, value: { total: 9902, located: 49, holders: 10, oldest_check: "a", newest_check: "b", top: [{ holder_address: "0xab", username: null, ballerz: 11, best_overall: 91.5, teams: 9 }] } })
+    expect(called("rpc")[0]).toEqual(["get_ballerz_holder_board", { p_limit: 25 }])
+    state.queue.push({ data: null, error: { message: "down" } })
+    expect(await readBallerzHolderBoard()).toEqual({ ok: false, error: "down" })
+    state.queue.push({ data: { total: 9902, holders: 1, top: [] }, error: null })
+    expect((await readBallerzHolderBoard()).ok).toBe(false)
+  })
+
+  it("the summary keeps an absent median null (no sales is not $0)", async () => {
+    state.queue.push({ data: { sales: { n: 0, transfers: 0, first_at: null, last_at: null, median_usd: null, max_usd: null, volume_usd: null }, top_rated: [{ template_id: 1, set_id: 2, overall: "99.0" }] }, error: null })
+    const r = await readBallerzSummary()
+    expect(r.ok && r.value.sales).toEqual({ n: 0, transfers: 0, first_at: null, last_at: null, median_usd: null, max_usd: null, volume_usd: null })
+    expect(r.ok && r.value.top_rated[0].overall).toBe(99)
+    state.queue.push({ data: { top_rated: [] }, error: null })
+    expect((await readBallerzSummary()).ok).toBe(false)
   })
 })
 
 describe("BALLERZ reads list MINTED templates only (2026-11-28: 122 set-2 templates were never minted)", () => {
-  it("readBallerz and readBallerzFacets both filter minted > 0", async () => {
+  it("readBallerz filters minted > 0 (the facet, profile, board and summary functions do it in SQL)", async () => {
     state.queue.push({ data: [], error: null, count: 0 })
     await readBallerz({})
-    state.queue.push({ data: [], error: null })
-    await readBallerzFacets()
     const gts = called("gt")
-    expect(gts.length).toBe(2)
-    for (const a of gts) expect(a).toEqual(["minted", 0])
+    expect(gts.length).toBe(1)
+    expect(gts[0]).toEqual(["minted", 0])
+  })
+})
+
+describe("a Baller sale row carries its team (2026-12-06: the sales table said only \"Baller\")", () => {
+  it("reads the team from the item's traits for a Baller and leaves it null for other kinds", async () => {
+    state.queue.push({ data: [{ kind: "baller", nft_id: "5402", price_usd: "150", venue: "dapper_offers_v2", is_primary: false, sold_at: "x", overall_at_sale: null, positions_at_sale: null, division_at_sale: null, buyer_address: null, seller_address: null, transaction_hash: "t" }], error: null, count: 1 })
+    state.queue.push({ data: [{ kind: "baller", nft_id: 5402, name: "Baller #3383", image_url: null, team: "Portland Bats" }], error: null })
+    const r = await readSales(BALLERZ_COLLECTION_ID, {})
+    expect(r.ok && r.value.rows[0]).toMatchObject({ name: "Baller #3383", team: "Portland Bats" })
+    state.queue.push({ data: [{ kind: "player", nft_id: 7, price_usd: 1, venue: "v", is_primary: false, sold_at: "x", transaction_hash: "t" }], error: null, count: 1 })
+    state.queue.push({ data: [{ kind: "player", nft_id: 7, name: "P", image_url: null, team: "should not leak" }], error: null })
+    const m = await readSales(MFL_COLLECTION_ID, {})
+    expect(m.ok && m.value.rows[0].team).toBeNull()
   })
 })
 

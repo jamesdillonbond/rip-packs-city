@@ -49,3 +49,23 @@ export function itemHref(collectionUrlSlug: string, kind: FlowItemKind, nftId: n
 export function flowscanTxHref(tx: string): string {
   return `https://www.flowscan.io/tx/${tx}`
 }
+
+/**
+ * A Baller's page. Keyed by Gaia TEMPLATE id ("t1741"), not NFT id: every minted Baller has a
+ * template (each was minted once) while RPC knows the NFT id only for Ballerz it has located
+ * (2026-12-06). The NFT-id URL (/ballerz/item/baller/<nft>) still resolves to the same page.
+ */
+export function ballerHref(templateId: number | string): string {
+  return `/ballerz/item/baller/t${templateId}`
+}
+
+/** "1,047 of 9,902" → the share a rank sits in, for copy like "top 11%". Null when unreadable. */
+export function topPercent(rank: number, total: number): number | null {
+  if (!Number.isFinite(rank) || !Number.isFinite(total) || total <= 0 || rank < 1) return null
+  return Math.max(1, Math.ceil((rank / total) * 100))
+}
+
+/** "0xab08…756a" for a wallet with no username. */
+export function shortAddress(a: string): string {
+  return a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a
+}
