@@ -50,6 +50,6 @@ The 11-28 plan waited on Dune for a Gaia Deposit history to learn (a) who holds 
 2. ~~A Baller page keyed by (set, template).~~ Done 12-06.
 3. ~~Baller pages in the sitemap.~~ Done 12-06 (segment 9). Read Search Console for them in ~2 weeks.
 4. ~~Team header and "closest to a full team".~~ Done 12-06 (catalog `?team=`, binder). A team page opened from a binder (`?team=…&wallet=0x…`) outlines the Ballerz that wallet holds.
-5. ~~Concierge: Baller by number, holders.~~ Done 12-06; not yet tried in the live chat.
+5. ~~Concierge: Baller by number, holders.~~ Done 12-06; tried in the live chat signed in, correct.
 6. If sales resume: price by trait comparables (team rarity, ratings) the way MFL Players are priced by rating. Watch non-Dapper venues first — a Gaia Withdraw count settles "dead market vs blind venue" (see the 11-28 scan).
 7. ~~Holder moves between daily runs.~~ Done 12-06 (Gaia.Deposit on the 10-minute lane).

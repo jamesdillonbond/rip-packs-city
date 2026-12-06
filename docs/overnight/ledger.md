@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 11:34 AM PT — 📝 docs — BALLERZ: 3803e4f read back live (deposit watch on a scheduled tick, held Ballerz marked, concierge Baller lookup in the live chat) (Cowork cloud, attended)
+- Scheduled tick 11:33 AM PT (the first after the deploy): `flow-items-indexer` ok, 751 blocks, 2.0 s, `extra.gaia_deposits` present with 0 deposits. ⚠ No Gaia deposit has occurred since the watch shipped (none in the 30 days to 11-28 either), so the path that stores a moved Baller is covered by unit tests only; the first real deposit is its first live proof.
+- `/ballerz/market?team=Portland+Bats&wallet=…` (signed out): 1 of 48 shown outlined for @ptbers' wallet.
+- Concierge, signed in as jamesdillonbond in Chrome: "Tell me about Baller #1769, and who holds the most Ballerz?" answered with team, ratings, ranks (1,047th of 9,902; 34th of 242 on its team), its holder wallet and binder link, "no sales recorded… aren't priced", and the holder table headed "among wallets RPC knows" with 7,591 of 9,902 located.
+- Still not done: scheduled task `trig_01Gm5GcD6GC8Gf2VAuSXoVFU` prompt (refused a second time by the permission check).
+- Revert: docs only.
+
 ### 2026-12-06 · 11:34 AM PT — 🛠️ shipped (DB + code) — Hardcourt picker reads RPC's player aliases; Alexandre Sarr and Carlton Carrington added (Trevor: "Do it")
 - DB: `nba_player_aliases` rows 'alexandresarr' → Alex Sarr and 'carltoncarrington' → Bub Carrington (migration 20261206193347; checked live, no collisions). Hardcourt listed both by full given name and the 12-06 lineup run could not score them.
 - Code: `lib/hardcourt/lineup-picker.ts` accepts `Name|alias|…` in `window.__rpcProj` and matches a Hardcourt name the picker cannot find directly against those aliases (same normalisation as `normalize_player_name`); test added and planted-defect checked. The daily lineup task's projection SQL now appends each player's aliases.
