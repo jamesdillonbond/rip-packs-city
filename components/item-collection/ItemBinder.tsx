@@ -123,12 +123,14 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
     return <p style={muted} role="status" data-state="read-failed">{"Couldn't read this wallet from Flow right now. Try again in a minute."}</p>
   }
 
+  // "Your MFL" only on your own binder; a looked-up wallet is somebody's, not necessarily yours.
+  const heading = own || !urlWallet ? `Your ${label}` : `${label} in this wallet`
   const d = state.data
   const kinds = (Object.keys(d.counts) as FlowItemKind[]).filter((k) => (d.counts[k] ?? 0) > 0)
   if (kinds.length === 0) {
     return (
       <section className="rpc-card" style={{ padding: 16 }} data-state="empty">
-        <h2 style={h2}>{`Your ${label}`}</h2>
+        <h2 style={h2}>{heading}</h2>
         <p style={muted}>{`This wallet holds no ${collection === "mfl" ? "MFL Players, Clubs or Packs" : "Ballerz"}.`}</p>
         {own ? null : <WalletForm collection={collection} initial={wallet} />}
       </section>
@@ -138,7 +140,7 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
 
   return (
     <section className="rpc-card" style={{ padding: 16 }} data-state="holdings">
-      <h2 style={h2}>{`Your ${label}`}</h2>
+      <h2 style={h2}>{heading}</h2>
       {own ? null : <WalletForm collection={collection} initial={wallet} />}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "12px 0" }}>
         <button type="button" className="rpc-chip" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All</button>

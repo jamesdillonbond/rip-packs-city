@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
-import { runItemCollectionTool, itemGrainRefusal, itemCollectionSlug, ITEM_GRAIN_SAFE_TOOLS, type ItemCollectionToolDeps } from "@/lib/concierge/item-collection-tool"
-import { clubValueFor, compValueFor, compValueForPlayer, positionGroup, type CompRow } from "@/lib/flow-items/read"
+import { runItemCollectionTool, itemGrainRefusal, itemCollectionSlug, ITEM_GRAIN_SAFE_TOOLS, CLAIM_MIN_SALES, type ItemCollectionToolDeps } from "@/lib/concierge/item-collection-tool"
+import { clubValueFor, compValueFor, compValueForPlayer, positionGroup, COMP_CLAIM_MIN_SALES, type CompRow } from "@/lib/flow-items/read"
 import { normalizeFlowAddress } from "@/lib/address"
 
 // The concierge's MFL / BALLERZ tool (2026-11-28). Pins: an MFL Player is valued only as a
@@ -42,7 +42,13 @@ describe("get_item_collection", () => {
     const c = out.comparables as Record<string, unknown>
     expect(c.status).toBe("ok")
     expect(c.middle_half_usd).toEqual([20, 45])
-    expect(c.eight_in_ten_usd).toEqual([12, 80])
+    // 2026-12-06: 12 comparables is under CLAIM_MIN_SALES — the 8-in-10 range caught ~71 % there, so it is withheld.
+    expect(c.eight_in_ten_usd).toBeUndefined()
+    expect(String(c.range_note)).toContain("not a forecast")
+    const many = await runItemCollectionTool({ collectionId: "mfl", overall: 78, position: "CB" }, null, deps({ readPlayerComps: async () => ({ ok: true, value: { all: [row({ sales: 20 })], fresh: [row({ sales: 25, p10_usd: 40, p90_usd: 140 })], nonFresh: [row({})] } }) }))
+    expect((many.comparables as any).eight_in_ten_usd).toEqual([12, 80])
+    expect((many.comparables as any).range_note).toBeUndefined()
+    expect((many.comparables as any).recently_pulled.eight_in_ten_usd).toEqual([40, 140])
     expect(c.basis).toBe("same rating and position group")
     // The promise in the title: no point value leaks out under any name.
     expect(JSON.stringify(c)).not.toMatch(/median|mean|fmv|"value_usd"|"price_usd"/i)
@@ -91,7 +97,8 @@ describe("get_item_collection", () => {
 
   it("fresh pulls (2026-11-29): a rating answer carries the recently-pulled range; a fresh Player in a squad is summed at the fresh average; a failed freshness read gives counts and no value", async () => {
     const r = await runItemCollectionTool({ overall: 78, position: "CB" }, "mfl", deps())
-    expect((r.comparables as any).recently_pulled).toMatchObject({ middle_half_usd: [60, 90], eight_in_ten_usd: [40, 140] })
+    expect((r.comparables as any).recently_pulled).toMatchObject({ middle_half_usd: [60, 90] })
+    expect((r.comparables as any).recently_pulled.eight_in_ten_usd).toBeUndefined() // 4 fresh comparables
     expect(JSON.stringify(r.comparables)).not.toMatch(/median|mean|fmv|"value_usd"|"price_usd"/i)
     const fresh = await runItemCollectionTool({ wallet: W }, "mfl", deps({ readFreshPlayers: async () => ({ ok: true, value: new Set([1]) }) }))
     expect((fresh.wallet as any).squad_estimate).toMatchObject({ status: "ok", value_usd: 80, players_priced: 1 })
@@ -177,5 +184,21 @@ describe("the route wires it", () => {
     expect(src).toMatch(/toolName === "get_item_collection"/)
     // The prompt names the item-grain collections from the registry, not by hand.
     expect(src).toMatch(/listedCollections\(\)\.filter\(\(c\) => c\.grain === "item"\)/)
+  })
+})
+
+describe("2026-12-06 — transfers and the claim threshold", () => {
+  it("the concierge's 8-in-10 threshold is the pages' threshold", () => {
+    expect(CLAIM_MIN_SALES).toBe(COMP_CLAIM_MIN_SALES)
+  })
+
+  it("transfers are reported as left out, never inside sales", async () => {
+    const out = await runItemCollectionTool({ collectionId: "mfl" }, null, deps({
+      readItemOverview: async () => ({ ok: true, value: { days: 30, byKind: { player: { sales: 10, volume_usd: 100, buyers: 4, primary_sales: 0, primary_volume_usd: 0, transfers: 552, last_sale_at: null } }, buyers: 4, lastSaleAt: null, firstSaleAt: null } }),
+    }))
+    const p = (out.market_30d as any).by_type.player
+    expect(p.sales).toBe(10)
+    expect(p.transfers_left_out.count).toBe(552)
+    expect(String(out.pricing_rule)).toContain("transfers")
   })
 })

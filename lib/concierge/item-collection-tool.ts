@@ -61,6 +61,9 @@ function groupFrom(raw: unknown, positionGroup: ItemCollectionToolDeps["position
   return positionGroup([s])
 }
 
+/** Mirror of COMP_CLAIM_MIN_SALES (lib/flow-items/read.ts; pinned equal by the tool's test): the 8-in-10 range is stated only with this many comparables. */
+export const CLAIM_MIN_SALES = 20
+
 export async function runItemCollectionTool(input: Record<string, unknown>, activeCollectionId: string | null | undefined, deps: ItemCollectionToolDeps): Promise<Record<string, unknown>> {
   const slug = itemCollectionSlug(input.collectionId) ?? itemCollectionSlug(activeCollectionId)
   if (!slug) {
@@ -78,7 +81,7 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
     grain: "item — every NFT is one of a kind; there is no edition, serial, floor or FMV",
     pages,
     pricing_rule: slug === "mfl"
-      ? "MFL Players are valued only as a RANGE of what comparable Players (same rating and position group, last 30 days, at least 3 sales) sold for. Quote the range and its basis; NEVER state a single price or call it FMV. A Club is priced by its division: a TYPICAL price only when club_prices says kind 'typical', otherwise only its range. Packs are not priced."
+      ? "MFL Players are valued only as a RANGE of what comparable Players (same rating and position group, last 30 days, at least 3 sales) sold for. Quote the range and its basis; NEVER state a single price or call it FMV. Sales of a cent or two are transfers between a collector's own wallets and are left out of every price and total. A Club is priced by its division: a TYPICAL price only when club_prices says kind 'typical', otherwise only its range. Packs are not priced."
       : "Ballerz are NOT priced: too few recent sales to price one fairly. Quote recorded sales as sales, never as a value.",
   }
 
@@ -94,6 +97,7 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
         volume_usd: round2(v.volume_usd),
         buyers: v.buyers,
         ...(v.primary_sales ? { of_which_sold_by_the_publisher: { sales: v.primary_sales, volume_usd: round2(v.primary_volume_usd) } } : {}),
+        ...(v.transfers ? { transfers_left_out: { count: v.transfers, note: "Sold for a cent or two: collectors moving items between their own wallets. NOT in sales, volume or any price." } } : {}),
         last_sale_at: v.last_sale_at,
       }
     }
@@ -128,13 +132,13 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
               basis: v.basis === "rating_and_position" ? "same rating and position group" : "same rating, all positions (too few sales in the position group)",
               sales_last_30d: v.sales,
               middle_half_usd: [round2(v.p25_usd), round2(v.p75_usd)],
-              eight_in_ten_usd: [round2(v.p10_usd), round2(v.p90_usd)],
+              ...(v.sales >= CLAIM_MIN_SALES ? { eight_in_ten_usd: [round2(v.p10_usd), round2(v.p90_usd)] } : { range_note: `Fewer than ${CLAIM_MIN_SALES} comparable sales: quote only the middle half, as what those sold for — not a forecast.` }),
               recently_pulled: fresh
                 ? {
                     note: "Players that came out of a Pack in the last 90 days sell for more than older Players at the same rating — quote this range for a fresh pull.",
                     sales_last_30d: fresh.sales,
                     middle_half_usd: [round2(fresh.p25_usd), round2(fresh.p75_usd)],
-                    eight_in_ten_usd: [round2(fresh.p10_usd), round2(fresh.p90_usd)],
+                    ...(fresh.sales >= CLAIM_MIN_SALES ? { eight_in_ten_usd: [round2(fresh.p10_usd), round2(fresh.p90_usd)] } : {}),
                   }
                 : { note: "Fewer than 3 sales of recently pulled Players at this rating — RPC has no separate price for a fresh pull." },
             }

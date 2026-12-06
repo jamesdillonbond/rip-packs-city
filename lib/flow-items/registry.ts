@@ -80,6 +80,19 @@ export const FLOW_ITEM_UNITS: Record<FlowItemKind, { one: string; many: string }
   baller: { one: "Baller", many: "Ballerz" },
 }
 
+/**
+ * A secondary sale at or under this price is a TRANSFER, not a price (2026-12-06): MFL collectors
+ * move Players between their own wallets by accepting a $0.01 offer — 489 of 4,168 secondary
+ * Player sales in 30 days, all accepted offers, in 89 seller→buyer pairs. Mirrors the `<= 0.02`
+ * in get_mfl_comp_ladder / get_mfl_comp_ladder_fresh / get_flow_item_overview (20261206175713).
+ */
+export const TRANSFER_MAX_USD = 0.02
+
+/** Pure: a recorded sale that is really a wallet-to-wallet move. A publisher (primary) sale never is. */
+export function isTransferSale(priceUsd: number, isPrimary: boolean): boolean {
+  return !isPrimary && Number.isFinite(priceUsd) && priceUsd <= TRANSFER_MAX_USD
+}
+
 /** Payment vaults priced at $1 (Dapper Utility Coin). Anything else is not priced yet. */
 export const USD_PEGGED_VAULTS: ReadonlySet<string> = new Set([
   "A.ead892083b3e2c6c.DapperUtilityCoin.Vault",

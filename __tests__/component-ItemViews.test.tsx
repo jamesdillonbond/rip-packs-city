@@ -20,6 +20,8 @@ const reads = {
   resale: vi.fn(),
   published: true,
   freshRows: [] as unknown[],
+  pulls: vi.fn(),
+  search: vi.fn(),
 }
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
@@ -34,6 +36,8 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     },
     readFreshPlayers: (...a: unknown[]) => reads.fresh(...a),
     readPackResale: (...a: unknown[]) => reads.resale(...a),
+    readRecentPulls: (...a: unknown[]) => reads.pulls(...a),
+    searchItems: (...a: unknown[]) => reads.search(...a),
     readItem: (...a: unknown[]) => reads.item(...a),
     readBallerz: (...a: unknown[]) => reads.ballerz(...a),
     readBallerzFacets: (...a: unknown[]) => reads.facets(...a),
@@ -70,6 +74,9 @@ beforeEach(() => {
   reads.freshRows = []
   reads.fresh.mockResolvedValue({ ok: true, value: new Set<number>() })
   reads.resale.mockResolvedValue({ ok: true, value: [] })
+  reads.pulls.mockResolvedValue({ ok: true, value: { pulls: [], openings: 0 } })
+  reads.search.mockReset()
+  reads.search.mockResolvedValue({ ok: true, value: [] })
   reads.facets.mockResolvedValue({ ok: true, value: { teams: [{ team: "Anaheim Yachts", n: 230 }], total: 10024 } })
 })
 
@@ -104,7 +111,13 @@ describe("ItemDetail", () => {
     expect(out).toContain("Similar Players sold for")
     expect(out).toContain("$25.00–$35.00")
     expect(out).toContain("Middle half of 4 sales of DEF Players rated 81")
-    expect(out).toContain("8 in 10 sold between $20.00 and $40.00")
+    // 2026-12-06: with 3–5 comparables p10–p90 caught ~45 % of later sales, not 80 % — no 8-in-10 claim under 20.
+    expect(out).not.toContain("8 in 10")
+    expect(out).toContain("not a forecast")
+    reads.ladder.mockResolvedValue({ ok: true, value: [{ ...ladderRow, sales: 20 }] })
+    const many = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
+    expect(many).toContain("8 in 10 sold between $20.00 and $40.00")
+    expect(many).not.toContain("not a forecast")
     // The stat is the range; the $29.00 sale appears only in the sales-history table.
     expect(out).not.toContain('rpc-stat-value">$29.00')
   })
@@ -346,5 +359,61 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
     expect(out).toContain("8 of the Pack sales ($160.00) were sold by MFL itself.")
     expect(out).toContain("Top sales · 30 days")
     expect(out).toContain("Not enough Player sales")
+  })
+})
+
+describe("2026-12-06 — transfers, best pulls, name search, pack type names", () => {
+  it("a one-cent sale is labelled Transfer, and the overview says how many were left out of the totals", async () => {
+    reads.overview.mockResolvedValue({ ok: true, value: { days: 30, byKind: { player: { sales: 10, volume_usd: 200, buyers: 7, primary_sales: 0, primary_volume_usd: 0, transfers: 552, last_sale_at: "2026-12-06" }, club: { sales: 2, volume_usd: 70, buyers: 2, primary_sales: 0, primary_volume_usd: 0, transfers: 49, last_sale_at: "2026-12-06" } }, buyers: 9, lastSaleAt: "2026-12-06", firstSaleAt: "2025-12-29" } })
+    reads.sales.mockResolvedValue({ ok: true, value: { rows: [{ ...sale, price_usd: 0.01, venue: "dapper_offers_v2", transfer: true }, { ...sale, transaction_hash: "def", transfer: false }], total: 2 } })
+    const out = await html(ItemOverview({ collection: mfl }))
+    expect(out).toContain("601 more changed wallets for a cent or two")
+    expect(out).toMatch(/>Transfer<\/span>/)
+    // The real sale keeps its venue label; only the transfer row is relabelled.
+    expect(out.match(/>Transfer</g)?.length).toBe(2) // recent + top tables each render the mocked rows
+    expect(out).toContain(">Listing<")
+  })
+
+  it("no transfers → no transfers note (and a pre-12-06 overview without the field renders the same)", async () => {
+    const out = await html(ItemOverview({ collection: mfl }))
+    expect(out).not.toContain("changed wallets")
+  })
+
+  it("Best pulls lists the Players with rating and a link; empty and failed reads say which", async () => {
+    reads.pulls.mockResolvedValue({ ok: true, value: { pulls: [{ player_id: 5, name: "Domingos Barros", overall: 93, positions: ["CM", "CDM"], image_url: null, delivered_at: new Date().toISOString(), to_address: "0x1" }], openings: 7578 } })
+    const out = await html(ItemOverview({ collection: mfl }))
+    expect(out).toContain("Best pulls")
+    expect(out).toContain('href="/mfl/item/player/5"')
+    expect(out).toContain("93 OVR · CM/CDM")
+    expect(out).toContain("7,578 Packs opened in the last 7 days")
+    reads.pulls.mockResolvedValue({ ok: true, value: { pulls: [], openings: null } })
+    expect(await html(ItemOverview({ collection: mfl }))).toContain("RPC recorded no Player coming out of a Pack in the last 7 days")
+    reads.pulls.mockResolvedValue({ ok: false, error: "timeout" })
+    const failed = await html(ItemOverview({ collection: mfl }))
+    expect(failed).toContain("Couldn&#x27;t load recent pulls")
+    expect(failed).not.toContain("recorded no Player")
+    // BALLERZ has no packs: the section is absent and never read.
+    reads.pulls.mockClear()
+    expect(await html(ItemOverview({ collection: ballerz }))).not.toContain("Best pulls")
+    expect(reads.pulls).not.toHaveBeenCalled()
+  })
+
+  it("name search: results link to the item; no match and a failed search are different answers; no q runs no search", async () => {
+    await html(ItemMarket({ collection: mfl, searchParams: {} }))
+    expect(reads.search).not.toHaveBeenCalled()
+    reads.search.mockResolvedValue({ ok: true, value: [{ kind: "player", nft_id: 257943, name: "Philipp Hoffmann", image_url: null, overall: 83, positions: ["ST"], division: null }] })
+    const out = await html(ItemMarket({ collection: mfl, searchParams: { q: " Hoffmann% " } }))
+    expect(reads.search.mock.calls[0][1]).toBe("Hoffmann")
+    expect(out).toContain('href="/mfl/item/player/257943"')
+    expect(out).toContain("83 OVR · ST")
+    reads.search.mockResolvedValue({ ok: true, value: [] })
+    expect(await html(ItemMarket({ collection: mfl, searchParams: { q: "zzzz" } }))).toContain("is named like")
+    reads.search.mockResolvedValue({ ok: false, error: "timeout" })
+    const failed = await html(ItemMarket({ collection: mfl, searchParams: { q: "zzzz" } }))
+    expect(failed).toContain("Couldn&#x27;t load the search")
+    expect(failed).not.toContain("is named like")
+    reads.search.mockClear()
+    expect(await html(ItemMarket({ collection: mfl, searchParams: { q: "a" } }))).toContain("at least 2 letters")
+    expect(reads.search).not.toHaveBeenCalled()
   })
 })

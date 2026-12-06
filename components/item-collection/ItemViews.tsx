@@ -30,6 +30,12 @@ import {
   FRESH_DAYS,
   PACK_RETURNS_PUBLISHED,
   PACK_RETURNS_MIN_VALUED,
+  COMP_CLAIM_MIN_SALES,
+  readRecentPulls,
+  searchItems,
+  cleanItemSearch,
+  type RecentPull,
+  type ItemSearchRow,
   readSales,
   positionGroup,
   type CompRow,
@@ -92,7 +98,9 @@ function SalesTable({ rows, urlSlug, showItem = true }: { rows: SaleView[]; urlS
               ) : null}
               <td className="rpc-table-cell--muted">{itemSubtitle(r.kind, r.overall_at_sale, r.positions_at_sale, r.division_at_sale)}</td>
               <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCurrency(r.price_usd)}</td>
-              <td className="rpc-table-cell--muted">{r.is_primary ? "Primary" : (VENUE_LABEL[r.venue] ?? r.venue)}</td>
+              <td className="rpc-table-cell--muted">
+                {r.transfer ? <span title="Sold for a cent or two: a collector moving it between wallets. Left out of every price on RPC.">Transfer</span> : r.is_primary ? "Primary" : (VENUE_LABEL[r.venue] ?? r.venue)}
+              </td>
               <td className="rpc-table-cell--muted">
                 <a href={flowscanTxHref(r.transaction_hash)} target="_blank" rel="noopener noreferrer" title={shortDatePt(r.sold_at)}>
                   {timeAgo(r.sold_at)}
@@ -225,11 +233,54 @@ function PackReturns({ rows, resale }: { rows: PackReturnRow[]; resale: Read<Pac
   )
 }
 
+/** The highest-rated Players MFL delivered from Packs lately. */
+function RecentPulls({ pulls, openings, days }: { pulls: RecentPull[]; openings: number | null; days: number }) {
+  if (pulls.length === 0) return <p style={muted} data-state="empty">{`RPC recorded no Player coming out of a Pack in the last ${days} days.`}</p>
+  return (
+    <>
+      <div style={grid(150)}>
+        {pulls.map((p) => (
+          <Link key={p.player_id} href={itemHref("mfl", "player", p.player_id)} prefetch={false} className="rpc-card" style={{ padding: 8, display: "block", color: "inherit", textDecoration: "none" }}>
+            {p.image_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={proxyIpfsImageUrl(p.image_url, 320) ?? undefined} alt="" width={140} height={140} style={{ width: "100%", height: "auto", borderRadius: 6 }} loading="lazy" />
+            ) : null}
+            <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, marginTop: 6 }}>{p.name ?? `Player #${p.player_id}`}</div>
+            <div style={{ ...muted, fontSize: 12 }}>{itemSubtitle("player", p.overall, p.positions, null)}</div>
+            <div style={{ ...muted, fontSize: 12 }}>{`Pulled ${timeAgo(p.delivered_at)}`}</div>
+          </Link>
+        ))}
+      </div>
+      {openings !== null ? <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`${formatCount(openings)} Packs opened in the last ${days} days.`}</p> : null}
+    </>
+  )
+}
+
+function SearchResults({ rows, q }: { rows: ItemSearchRow[]; q: string }) {
+  if (rows.length === 0) return <p style={muted} data-state="empty">{`No MFL Player or Club RPC has seen is named like "${q}". RPC knows a Player once it has traded or come out of a Pack since December 29, 2025.`}</p>
+  return (
+    <div style={grid(150)}>
+      {rows.map((r) => (
+        <Link key={`${r.kind}:${r.nft_id}`} href={itemHref("mfl", r.kind, r.nft_id)} prefetch={false} className="rpc-card" style={{ padding: 8, display: "block", color: "inherit", textDecoration: "none" }}>
+          {r.image_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={proxyIpfsImageUrl(r.image_url, 320) ?? undefined} alt="" width={140} height={140} style={{ width: "100%", height: "auto", borderRadius: 6 }} loading="lazy" />
+          ) : null}
+          <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, marginTop: 6 }}>{r.name ?? `${FLOW_ITEM_UNITS[r.kind].one} #${r.nft_id}`}</div>
+          <div style={{ ...muted, fontSize: 12 }}>{itemSubtitle(r.kind, r.overall, r.positions, r.division)}</div>
+        </Link>
+      ))}
+    </div>
+  )
+}
+
+const PULLS_DAYS = 7
+
 export async function ItemOverview({ collection }: { collection: Collection }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
   const isMfl = collection.id === "mfl"
-  const [overview, recent, top, ladder, clubs, packReturns, packResale] = await Promise.all([
+  const [overview, recent, top, ladder, clubs, packReturns, packResale, pulls] = await Promise.all([
     readItemOverview(cid, 30),
     readSales(cid, { limit: 15 }),
     readSales(cid, { sort: "price", days: 30, limit: 10 }),
@@ -237,9 +288,11 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
     isMfl ? readClubLadder(30) : Promise.resolve(null),
     isMfl && PACK_RETURNS_PUBLISHED ? readPackReturns() : Promise.resolve(null),
     isMfl && PACK_RETURNS_PUBLISHED ? readPackResale(30) : Promise.resolve(null),
+    isMfl ? readRecentPulls(PULLS_DAYS, 12) : Promise.resolve(null),
   ])
+  const transfers = overview.ok ? kinds0(isMfl).reduce((a, k) => a + (overview.value.byKind[k]?.transfers ?? 0), 0) : 0
   const ballerFacets = isMfl ? null : await readBallerzFacets()
-  const kinds: FlowItemKind[] = isMfl ? ["player", "club", "pack"] : ["baller"]
+  const kinds = kinds0(isMfl)
 
   return (
     <div data-item-grain={collection.id}>
@@ -277,6 +330,11 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
                 {`${formatCount(overview.value.byKind.pack.primary_sales)} of the Pack sales (${formatCurrency(overview.value.byKind.pack.primary_volume_usd)}) were sold by MFL itself.`}
               </p>
             ) : null}
+            {transfers > 0 ? (
+              <p style={{ ...muted, marginTop: 12 }} data-note="transfers">
+                {`${formatCount(transfers)} more changed wallets for a cent or two. Those are collectors moving items between their own wallets, so they are left out of the totals and of every price here.`}
+              </p>
+            ) : null}
             {overview.value.lastSaleAt === null ? (
               <p style={{ ...muted, marginTop: 12 }} data-state="no-sales">
                 {`No ${collection.label} sale on chain since December 29, 2025, the earliest block RPC reads. Older history is being added.`}
@@ -289,7 +347,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
       {isMfl && ladder ? (
         <section className="rpc-card" style={card} aria-label="Player prices by rating">
           <h2 style={h2}>Player prices by rating</h2>
-          <p style={{ ...muted, marginBottom: 12 }}>Median sale over the last 30 days, by rating at the time of sale and position group. Sales count in brackets; cells with fewer than 3 sales are left blank.</p>
+          <p style={{ ...muted, marginBottom: 12 }}>Median sale over the last 30 days, by rating at the time of sale and position group. Sales count in brackets; cells with fewer than 3 sales are left blank. One-cent transfers between wallets are not counted.</p>
           {ladder.ok ? <CompLadder rows={ladder.value} /> : <Unavailable what="Player prices" />}
         </section>
       ) : null}
@@ -301,6 +359,14 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
             {"Openings in the last 30 days, each valued at what recently pulled Players with the same rating and position sold for — the Players MFL delivered for that opening. Openings RPC couldn't match to their Players are left out. A Club Pack always holds one Division 10 Club — see Club prices by division below. Past openings, not odds."}
           </p>
           {packReturns.ok ? <PackReturns rows={packReturns.value} resale={packResale} /> : <Unavailable what="Pack returns" />}
+        </section>
+      ) : null}
+
+      {isMfl && pulls ? (
+        <section className="rpc-card" style={card} aria-label="Best pulls">
+          <h2 style={h2}>{`Best pulls · ${PULLS_DAYS} days`}</h2>
+          <p style={{ ...muted, marginBottom: 12 }}>The highest-rated Players collectors pulled from MFL Packs this week.</p>
+          {pulls.ok ? <RecentPulls pulls={pulls.value.pulls} openings={pulls.value.openings} days={PULLS_DAYS} /> : <Unavailable what="recent pulls" />}
         </section>
       ) : null}
 
@@ -330,6 +396,10 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
       ) : null}
     </div>
   )
+}
+
+function kinds0(isMfl: boolean): FlowItemKind[] {
+  return isMfl ? ["player", "club", "pack"] : ["baller"]
 }
 
 type SP = Record<string, string | string[] | undefined>
@@ -422,8 +492,13 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
   const max = intOrNull(one(searchParams.max))
   const sort = one(searchParams.sort) === "price" ? "price" : "recent"
   const per = 50
-  const res = await readSales(cid, { kind, minOverall: min, maxOverall: max, sort, limit: per, offset: (page - 1) * per, days: sort === "price" ? 30 : undefined })
-  const q = (p: Record<string, string | number | null>) => {
+  const qRaw = one(searchParams.q)
+  const q = cleanItemSearch(qRaw)
+  const [res, found] = await Promise.all([
+    readSales(cid, { kind, minOverall: min, maxOverall: max, sort, limit: per, offset: (page - 1) * per, days: sort === "price" ? 30 : undefined }),
+    q ? searchItems(cid, q, 30) : Promise.resolve(null),
+  ])
+  const href = (p: Record<string, string | number | null>) => {
     const u = new URLSearchParams()
     const merged = { kind, min, max, sort: sort === "recent" ? null : sort, page: null, ...p }
     for (const [k, v] of Object.entries(merged)) if (v !== null && v !== undefined && v !== "") u.set(k, String(v))
@@ -431,6 +506,21 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
     return `/mfl/market${s ? `?${s}` : ""}`
   }
   return (
+    <>
+    <section className="rpc-card" style={card} aria-label="Find a Player or Club">
+      <h2 style={h2}>Find a Player or Club</h2>
+      <form method="get" action="/mfl/market" role="search" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+        <input name="q" defaultValue={qRaw ?? ""} placeholder="Name, e.g. Hoffmann" aria-label="Player or Club name" minLength={2} maxLength={40} required style={{ flex: "1 1 220px", maxWidth: 360, padding: "8px 10px" }} />
+        <button type="submit" className="rpc-chip">Search</button>
+      </form>
+      {qRaw !== null && !q ? <p style={{ ...muted, marginTop: 12 }}>Type at least 2 letters of a name.</p> : null}
+      {found ? (
+        <div style={{ marginTop: 12 }}>
+          {found.ok ? <SearchResults rows={found.value} q={q ?? ""} /> : <Unavailable what="the search" />}
+          {found.ok && found.value.length === 30 ? <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>Showing the 30 highest-rated matches. Add more of the name to narrow it.</p> : null}
+        </div>
+      ) : null}
+    </section>
     <section className="rpc-card" style={card} aria-label="MFL sales">
       <h2 style={h2}>MFL sales</h2>
       <form method="get" action="/mfl/market" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12, alignItems: "center" }}>
@@ -459,10 +549,11 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
       ) : (
         <>
           <SalesTable rows={res.value.rows} urlSlug="mfl" />
-          <Pager page={page} hasMore={res.value.total !== null ? page * per < res.value.total : res.value.rows.length === per} total={res.value.total} hrefFor={(p) => q({ page: p })} />
+          <Pager page={page} hasMore={res.value.total !== null ? page * per < res.value.total : res.value.rows.length === per} total={res.value.total} hrefFor={(p) => href({ page: p })} />
         </>
       )}
     </section>
+    </>
   )
 }
 
@@ -520,7 +611,7 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
                 <Stat
                   label={comp.fresh ? "Recently pulled Players like this sold for" : "Similar Players sold for"}
                   value={`${formatCurrency(comp.p25_usd)}–${formatCurrency(comp.p75_usd)}`}
-                  caption={`Middle half of ${comp.sales} sales of ${comp.fresh ? "recently pulled " : ""}${comp.basis === "rating_and_position" ? `${positionGroup(it?.positions)} Players` : "Players"} rated ${it?.overall}, last 30 days. 8 in 10 sold between ${formatCurrency(comp.p10_usd)} and ${formatCurrency(comp.p90_usd)}.${comp.fresh ? ` This Player came out of a Pack in the last ${FRESH_DAYS} days; recently pulled Players sell for more than older ones at the same rating.` : ""}`}
+                  caption={`Middle half of ${comp.sales} sales of ${comp.fresh ? "recently pulled " : ""}${comp.basis === "rating_and_position" ? `${positionGroup(it?.positions)} Players` : "Players"} rated ${it?.overall}, last 30 days. ${comp.sales >= COMP_CLAIM_MIN_SALES ? `8 in 10 sold between ${formatCurrency(comp.p10_usd)} and ${formatCurrency(comp.p90_usd)}.` : `With fewer than ${COMP_CLAIM_MIN_SALES} sales this is what those sold for, not a forecast.`}${comp.fresh ? ` This Player came out of a Pack in the last ${FRESH_DAYS} days; recently pulled Players sell for more than older ones at the same rating.` : ""}`}
                 />
               ) : (
                 <p style={muted}>{it?.overall != null ? `Fewer than 3 sales of ${isFresh ? "recently pulled " : ""}Players rated ${it.overall} in the last 30 days, so no comparable price.` : "No rating read yet, so no comparable price."}</p>

@@ -65,6 +65,7 @@ describe("ItemBinder", () => {
     await waitFor(() => expect(screen.getByText("Satoshi Miyoshi")).toBeTruthy())
     expect(String(holdingsCalls(f)[0][0])).toContain(`wallet=${W}`)
     expect(screen.queryByText(/Enter a Flow wallet/)).toBeNull()
+    expect(screen.getByText("Your MFL")).toBeTruthy()
     expect(screen.queryByPlaceholderText(/Flow wallet address/)).toBeNull()
   })
 
@@ -86,6 +87,9 @@ describe("ItemBinder", () => {
     render(<ItemBinder collection="mfl" label="MFL" />)
     await waitFor(() => expect(screen.getByText("Satoshi Miyoshi")).toBeTruthy())
     expect(screen.getByPlaceholderText(/Flow wallet address/)).toBeTruthy()
+    // 2026-12-06: a looked-up wallet is not "Your MFL".
+    expect(screen.getByText("MFL in this wallet")).toBeTruthy()
+    expect(screen.queryByText("Your MFL")).toBeNull()
   })
 
   it("a failed read says it couldn't read — never that the wallet holds nothing", async () => {

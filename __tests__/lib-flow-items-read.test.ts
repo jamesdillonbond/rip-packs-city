@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({ queue: [] as Array<Result | Error>, calls: [] 
 
 function builder() {
   const b: Record<string, unknown> = {}
-  for (const m of ["from", "select", "eq", "gt", "gte", "lte", "in", "order", "range", "limit", "maybeSingle"]) {
+  for (const m of ["from", "select", "eq", "gt", "gte", "lte", "in", "ilike", "order", "range", "limit", "maybeSingle"]) {
     b[m] = (...args: unknown[]) => {
       state.calls.push([m, args])
       return b
@@ -41,9 +41,13 @@ import {
   readItem,
   readItemOverview,
   readSales,
+  cleanItemSearch,
+  searchItems,
+  readRecentPulls,
+  COMP_CLAIM_MIN_SALES,
   type CompRow,
 } from "@/lib/flow-items/read"
-import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID } from "@/lib/flow-items/registry"
+import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID, TRANSFER_MAX_USD, isTransferSale } from "@/lib/flow-items/registry"
 
 beforeEach(() => {
   state.queue = []
@@ -344,5 +348,81 @@ describe("readPackResale (2026-11-29)", () => {
     expect(await readPackResale()).toEqual({ ok: true, value: [{ template_id: 32, resales: 47, median_usd: 109, last_sale_at: "t" }] })
     state.queue.push({ data: null, error: { message: "down" } })
     expect(await readPackResale()).toEqual({ ok: false, error: "down" })
+  })
+})
+
+describe("2026-12-06 — transfers, pack type names, search, recent pulls", () => {
+  it("isTransferSale: a cent or two on the secondary market is a transfer; the publisher's own sale and a real price are not", () => {
+    expect(TRANSFER_MAX_USD).toBe(0.02)
+    expect(isTransferSale(0.01, false)).toBe(true)
+    expect(isTransferSale(0.02, false)).toBe(true)
+    expect(isTransferSale(0.03, false)).toBe(false)
+    expect(isTransferSale(0.01, true)).toBe(false)
+    expect(isTransferSale(Number.NaN, false)).toBe(false)
+    expect(COMP_CLAIM_MIN_SALES).toBeGreaterThan(COMP_MIN_SALES)
+  })
+
+  it("readSales flags a transfer row and names an unread Pack by its mint's pack type", async () => {
+    state.queue.push({ data: [
+      { kind: "player", nft_id: "7", price_usd: "0.01", venue: "dapper_offers_v2", is_primary: false, sold_at: "t", transaction_hash: "h" },
+      { kind: "pack", nft_id: "249432", price_usd: "5", venue: "dapper_storefront_v2", is_primary: false, sold_at: "t", transaction_hash: "i" },
+    ], error: null, count: 2 })
+    state.queue.push({ data: [{ kind: "player", nft_id: 7, name: "A", image_url: null }], error: null }) // names: the Pack has no row
+    state.queue.push({ data: [{ pack_id: "249432", template_id: "52" }], error: null }) // mints
+    state.queue.push({ data: [{ id: 52, name: "Limited Pack" }], error: null }) // templates
+    const r = await readSales(MFL_COLLECTION_ID)
+    expect(r.ok && r.value.rows).toMatchObject([{ nft_id: 7, transfer: true }, { nft_id: 249432, name: "Limited Pack", transfer: false }])
+  })
+
+  it("a failed mint lookup leaves the Pack unnamed — still a row, not a failure; BALLERZ never asks for mints", async () => {
+    state.queue.push({ data: [{ kind: "pack", nft_id: 1, price_usd: 5, is_primary: true, sold_at: "t", transaction_hash: "i" }], error: null, count: 1 })
+    state.queue.push({ data: [], error: null })
+    state.queue.push(new Error("mints timeout"))
+    const r = await readSales(MFL_COLLECTION_ID)
+    expect(r.ok && r.value.rows).toMatchObject([{ nft_id: 1, name: null, transfer: false }])
+    state.calls = []
+    state.queue.push({ data: [{ kind: "baller", nft_id: 2, price_usd: 5, is_primary: false, sold_at: "t", transaction_hash: "j" }], error: null, count: 1 })
+    state.queue.push({ data: [], error: null })
+    await readSales(BALLERZ_COLLECTION_ID)
+    expect(called("from").map((a) => a[0])).not.toContain("mfl_pack_mints")
+  })
+
+  it("cleanItemSearch strips wildcard characters and refuses under 2 characters", () => {
+    expect(cleanItemSearch("  Hoffmann%  ")).toBe("Hoffmann")
+    expect(cleanItemSearch("a_b")).toBe("a b")
+    expect(cleanItemSearch("%")).toBeNull()
+    expect(cleanItemSearch("a")).toBeNull()
+    expect(cleanItemSearch(null)).toBeNull()
+    expect(cleanItemSearch("x".repeat(80))?.length).toBe(40)
+  })
+
+  it("searchItems: Players and Clubs by name, best rating first; too-short runs no query; a failed read is ok:false", async () => {
+    expect(await searchItems(MFL_COLLECTION_ID, "a")).toEqual({ ok: true, value: [] })
+    expect(called("from")).toHaveLength(0)
+    state.queue.push({ data: [{ kind: "player", nft_id: "9", name: "Philipp Hoffmann", image_url: null, overall: 83, positions: ["ST"], division: null }], error: null })
+    const r = await searchItems(MFL_COLLECTION_ID, "hoff", 500)
+    expect(r).toEqual({ ok: true, value: [{ kind: "player", nft_id: 9, name: "Philipp Hoffmann", image_url: null, overall: 83, positions: ["ST"], division: null }] })
+    expect(called("ilike")[0]).toEqual(["name", "%hoff%"])
+    expect(called("in")[0]).toEqual(["kind", ["player", "club"]])
+    expect(called("limit")[0]).toEqual([60])
+    state.queue.push({ data: null, error: { message: "boom" } })
+    expect(await searchItems(MFL_COLLECTION_ID, "hoff")).toEqual({ ok: false, error: "boom" })
+  })
+
+  it("readRecentPulls: rows + the openings count; a failed count keeps the pulls with openings null; a failed pulls read is ok:false", async () => {
+    const pull = { player_id: "5", name: "Domingos Barros", overall: "93", positions: ["CM"], image_url: null, delivered_at: "t", to_address: "0x1" }
+    state.queue.push({ data: [pull], error: null })
+    state.queue.push({ data: null, error: null, count: 7578 })
+    const r = await readRecentPulls(7, 12)
+    expect(r).toEqual({ ok: true, value: { pulls: [{ player_id: 5, name: "Domingos Barros", overall: 93, positions: ["CM"], image_url: null, delivered_at: "t", to_address: "0x1" }], openings: 7578 } })
+    expect(called("rpc")[0]).toEqual(["get_mfl_recent_pulls", { p_days: 7, p_limit: 12 }])
+    state.queue.push({ data: [pull], error: null })
+    state.queue.push({ data: null, error: { message: "count down" } })
+    const noCount = await readRecentPulls()
+    expect(noCount.ok && noCount.value.openings).toBeNull()
+    expect(noCount.ok && noCount.value.pulls).toHaveLength(1)
+    state.queue.push({ data: null, error: { message: "down" } })
+    state.queue.push({ data: null, error: null, count: 3 })
+    expect(await readRecentPulls()).toEqual({ ok: false, error: "down" })
   })
 })

@@ -6,7 +6,7 @@
 
 import { supabaseAdmin } from "@/lib/supabase"
 import { boundedRead } from "@/lib/api/bounded-read"
-import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID, type FlowItemKind } from "@/lib/flow-items/registry"
+import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID, isTransferSale, type FlowItemKind } from "@/lib/flow-items/registry"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabaseAdmin as any
@@ -26,6 +26,8 @@ export interface KindStats {
   primary_sales: number
   primary_volume_usd: number
   last_sale_at: string | null
+  /** Secondary sales priced ≤ TRANSFER_MAX_USD (wallet-to-wallet moves): NOT in sales / volume_usd / buyers. Absent on a pre-12-06 function. */
+  transfers?: number
 }
 
 export interface ItemOverview {
@@ -150,6 +152,15 @@ export function clubValueFor(ladder: ClubRow[], division: number | null): ClubVa
 
 /** Comparable sales are a value only with this many sales in the bucket. */
 export const COMP_MIN_SALES = 3
+
+/**
+ * The "8 in 10 sold between p10 and p90" sentence is stated only with this many comparable sales.
+ * Walk-forward 2026-12-06 (sales of the last 14 days, each priced from the 30 days before it,
+ * transfers left out): p10–p90 caught 40–47 % of sales with 3–5 comparables, 58–62 % with 6–9,
+ * 70–73 % with 10–19 and 77–81 % with 20+. Below this the page shows the middle half only — a
+ * description of the sales, not a claim about the next one.
+ */
+export const COMP_CLAIM_MIN_SALES = 20
 
 export interface CompValue {
   median_usd: number
@@ -311,6 +322,8 @@ export interface SaleView {
   transaction_hash: string
   name: string | null
   image_url: string | null
+  /** A wallet-to-wallet move recorded as a sale (≤ TRANSFER_MAX_USD, not sold by the publisher). */
+  transfer: boolean
 }
 
 export interface SalesQuery {
@@ -342,14 +355,22 @@ export async function readSales(collectionId: string, q: SalesQuery = {}): Promi
     const offset = Math.max(q.offset ?? 0, 0)
     const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/sales")
     if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
-    const rows = data as Array<Omit<SaleView, "name" | "image_url">>
+    const rows = data as Array<Omit<SaleView, "name" | "image_url" | "transfer">>
     const names = await readItemNames(collectionId, rows.map((r) => ({ kind: r.kind, nft_id: Number(r.nft_id) })))
+    // A Pack RPC never read sealed (opened or re-sold before the lane saw its holder) has no
+    // flow_items row, so its sale rendered as "Pack #249432". Its type is on its mint record.
+    if (collectionId === MFL_COLLECTION_ID) {
+      const unnamed = rows.filter((r) => r.kind === "pack" && !names.get(`pack:${Number(r.nft_id)}`)?.name).map((r) => Number(r.nft_id))
+      const typed = await readPackTypeNames(unnamed)
+      for (const [id, name] of typed) names.set(`pack:${id}`, { name, image_url: names.get(`pack:${id}`)?.image_url ?? null })
+    }
     return {
       ok: true,
       value: {
         rows: rows.map((r) => {
           const n = names.get(`${r.kind}:${r.nft_id}`)
-          return { ...r, nft_id: Number(r.nft_id), price_usd: Number(r.price_usd), name: n?.name ?? null, image_url: n?.image_url ?? null }
+          const price = Number(r.price_usd)
+          return { ...r, nft_id: Number(r.nft_id), price_usd: price, name: n?.name ?? null, image_url: n?.image_url ?? null, transfer: isTransferSale(price, r.is_primary === true) }
         }),
         total: typeof count === "number" ? count : null,
       },
@@ -376,6 +397,109 @@ async function readItemNames(collectionId: string, keys: Array<{ kind: string; n
     /* unnamed rows are still honest rows */
   }
   return out
+}
+
+/** Pack id → its pack type's name, from the mint record. A failed lookup yields an empty map (the row stays "Pack #id"). */
+async function readPackTypeNames(packIds: number[]): Promise<Map<number, string>> {
+  const out = new Map<number, string>()
+  const ids = [...new Set(packIds)]
+  if (ids.length === 0) return out
+  try {
+    const { data: mints, error } = await boundedRead(db.from("mfl_pack_mints").select("pack_id,template_id").in("pack_id", ids), "flow-items/pack-mints")
+    if (error || !Array.isArray(mints) || mints.length === 0) return out
+    const tplIds = [...new Set((mints as Array<{ template_id: number | string }>).map((m) => Number(m.template_id)))]
+    const { data: tpls, error: tErr } = await boundedRead(db.from("mfl_pack_templates").select("id,name").in("id", tplIds), "flow-items/pack-template-names")
+    if (tErr || !Array.isArray(tpls)) return out
+    const nameBy = new Map((tpls as Array<{ id: number | string; name: string | null }>).map((t) => [Number(t.id), t.name]))
+    for (const m of mints as Array<{ pack_id: number | string; template_id: number | string }>) {
+      const name = nameBy.get(Number(m.template_id))
+      if (name) out.set(Number(m.pack_id), name)
+    }
+  } catch {
+    /* an untyped Pack row is still an honest row */
+  }
+  return out
+}
+
+// ── Find a Player or Club by name (2026-12-06, flow_items_name_trgm) ─────────────────────────
+export interface ItemSearchRow {
+  kind: FlowItemKind
+  nft_id: number
+  name: string | null
+  image_url: string | null
+  overall: number | null
+  positions: string[] | null
+  division: number | null
+}
+
+/** Pure: the search text RPC will run, or null when it is too short to search (under 2 characters). */
+export function cleanItemSearch(raw: string | null | undefined): string | null {
+  const q = (raw ?? "").replace(/[%_\\,()*]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40)
+  return q.length >= 2 ? q : null
+}
+
+/** MFL Players and Clubs whose name contains `q`, highest rating first. ok + [] = nothing matches. */
+export async function searchItems(collectionId: string, q: string, limit = 30): Promise<Read<ItemSearchRow[]>> {
+  const clean = cleanItemSearch(q)
+  if (!clean) return { ok: true, value: [] }
+  try {
+    const { data, error } = await boundedRead(
+      db.from("flow_items")
+        .select("kind,nft_id,name,image_url,overall,positions,division")
+        .eq("collection_id", collectionId)
+        .in("kind", ["player", "club"])
+        .ilike("name", `%${clean}%`)
+        .order("overall", { ascending: false, nullsFirst: false })
+        .order("nft_id", { ascending: true })
+        .limit(Math.min(Math.max(limit, 1), 60)),
+      "flow-items/search",
+    )
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    return { ok: true, value: (data as ItemSearchRow[]).map((r) => ({ ...r, nft_id: Number(r.nft_id) })) }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+// ── Best recent pulls (2026-12-06, get_mfl_recent_pulls) ─────────────────────────────────────
+export interface RecentPull {
+  player_id: number
+  name: string | null
+  overall: number
+  positions: string[] | null
+  image_url: string | null
+  delivered_at: string
+  to_address: string
+}
+
+/** The highest-rated Players MFL delivered from Packs in the last `days`, plus how many Packs were opened. */
+export async function readRecentPulls(days = 7, limit = 12): Promise<Read<{ pulls: RecentPull[]; openings: number | null }>> {
+  try {
+    const since = new Date(Date.now() - days * 86_400_000).toISOString()
+    const [{ data, error }, opens] = await Promise.all([
+      boundedRead(db.rpc("get_mfl_recent_pulls", { p_days: days, p_limit: limit }), "flow-items/recent-pulls"),
+      boundedRead(db.from("mfl_pack_opens").select("open_tx", { count: "exact", head: true }).gte("opened_at", since), "flow-items/recent-openings"),
+    ])
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    return {
+      ok: true,
+      value: {
+        pulls: (data as Array<Record<string, unknown>>).map((r) => ({
+          player_id: Number(r.player_id),
+          name: (r.name as string | null) ?? null,
+          overall: Number(r.overall),
+          positions: (r.positions as string[] | null) ?? null,
+          image_url: (r.image_url as string | null) ?? null,
+          delivered_at: String(r.delivered_at),
+          to_address: String(r.to_address),
+        })),
+        // The count is a second read: when it fails the section still lists the pulls, without a count.
+        openings: !opens.error && typeof opens.count === "number" ? opens.count : null,
+      },
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
 }
 
 export interface ItemRecord {
