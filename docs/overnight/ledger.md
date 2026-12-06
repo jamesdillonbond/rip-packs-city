@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 12:47 PM PT — 🛠️ shipped (DB + code) + ↳ first-run findings — MFL squad census: MFL's distributor is now scanned; one unidentified account is reported, not ranked (Cowork cloud, attended; Trevor: "Keep going")
+- **First census, 12:24 PM PT** (workflow run 47697391860, pipeline `mfl-squad-census`): ok, 169 s, 300,172 wallets asked, 0 failed batches, 4,443 holders written — 307,575 Players, 8,271 Clubs, 32,525 Packs.
+- **Found 1 — the pack distributor was not asked.** `0xff8d2bbed8164db0` never trades, so no RPC table had it and `flow_wallet_candidates` did not either: the board said MFL's own accounts hold 2 Players (it is ~91k). `runMflSquadCensus` now always scans `MFL_SYSTEM_ADDRESSES` (test pins it). The number corrects on the next run.
+- **Found 2 — the top row was not a squad RPC can vouch for.** `0x6fec8986261ecf49`: 14,163 Players, 0 Clubs, 0 Packs, no MFL purchase or sale in RPC's history, 22 signing keys. Evidence of a service-style account, not identity. `get_mfl_squad_board` reports it as `unranked_players` / `unranked_accounts` and the page says RPC cannot tell whether a collector is behind it; it is not ranked and not counted as MFL's. Migration `20261206202909_audit_20261206_mfl_squad_board_unranked` (applied before this push).
+- Revert: revert this commit by message ("MFL squads: scan MFL's own accounts"); DB — re-apply `get_mfl_squad_board` from `20261206200139`.
+
 ### 2026-12-06 · 12:46 PM PT — 🛠️ shipped (code) — BALLERZ: the ten twice-minted Baller pages no longer share a title (Cowork cloud, attended; Trevor: "Keep going")
 
 - **What:** main-set #1001–1005 were each minted twice with the same team and art (templates 1101–1105 / 1151–1155), so both pages of a pair had one `<title>`. `ballerMetadata` reads the Ballerz with the same number and, when one shares set and team, ends the title "(Gaia template N)". A failed read adds nothing. Test in `item-page-noindex-unknown-item`.
