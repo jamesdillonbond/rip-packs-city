@@ -207,11 +207,11 @@ const CSS = `
   color: var(--rpc-text-primary);
   font-family: var(--font-mono);
   font-size: 13px;
-  padding: 11px 13px;
+  padding: 11px 11px;
   border-radius: var(--radius-sm);
   outline: none;
 }
-.rpc-dw-input::placeholder { color: rgba(255,255,255,0.5); }
+.rpc-dw-input::placeholder { color: var(--rpc-text-muted); }
 .rpc-dw-btn {
   background: var(--rpc-red-fill);
   border: none;

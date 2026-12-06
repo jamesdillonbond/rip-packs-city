@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from "vitest"
-import { readFileSync } from "node:fs"
+import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { render, cleanup, screen } from "@testing-library/react"
 import { stripComments } from "../scripts/lib/strip-comments.mjs"
@@ -46,8 +46,9 @@ describe("WalletSearch placeholder fits the width it is shown at", () => {
     viewport(true)
     render(<WalletSearch surface="t" />)
     expect(shown()).toBe(COMPACT_WALLET_PLACEHOLDER)
-    // ~207px of text room at 390px and ~9px a character: 22 is the ceiling.
-    expect(COMPACT_WALLET_PLACEHOLDER.length).toBeLessThanOrEqual(22)
+    // Measured on production at 390px: the narrowest placement (account-value)
+    // has 160px of text room at 16px mono, 8.62px a character. 18 is the ceiling.
+    expect(COMPACT_WALLET_PLACEHOLDER.length).toBeLessThanOrEqual(18)
     expect(COMPACT_WALLET_PLACEHOLDER.length).toBeLessThan(DEFAULT_WALLET_PLACEHOLDER.length)
   })
 
@@ -59,11 +60,11 @@ describe("WalletSearch placeholder fits the width it is shown at", () => {
 
   it("a caller's own compact line is used on a phone and ignored on desktop", () => {
     viewport(true)
-    render(<WalletSearch surface="t" placeholder="Top Shot username or 0x wallet…" compactPlaceholder="Username or 0x wallet" />)
-    expect(shown()).toBe("Username or 0x wallet")
+    render(<WalletSearch surface="t" placeholder="Top Shot username or 0x wallet…" compactPlaceholder="Flow wallet (0x…)" />)
+    expect(shown()).toBe("Flow wallet (0x…)")
     cleanup()
     viewport(false)
-    render(<WalletSearch surface="t" placeholder="Top Shot username or 0x wallet…" compactPlaceholder="Username or 0x wallet" />)
+    render(<WalletSearch surface="t" placeholder="Top Shot username or 0x wallet…" compactPlaceholder="Flow wallet (0x…)" />)
     expect(shown()).toBe("Top Shot username or 0x wallet…")
   })
 
@@ -77,6 +78,83 @@ describe("WalletSearch placeholder fits the width it is shown at", () => {
     vi.stubGlobal("matchMedia", undefined)
     render(<WalletSearch surface="t" />)
     expect(shown()).toBe(DEFAULT_WALLET_PLACEHOLDER)
+  })
+})
+
+describe("the header search offers a one-word placeholder on a phone", () => {
+  it("narrow: Search; wide: the full line; the accessible name is the same", async () => {
+    const { default: GlobalSearch } = await import("@/components/search/GlobalSearch")
+    viewport(true)
+    render(<GlobalSearch />)
+    const narrowBox = screen.getByRole("combobox")
+    expect(narrowBox.getAttribute("placeholder")).toBe("Search")
+    expect(narrowBox.getAttribute("aria-label")).toBe("Search the catalog")
+    cleanup()
+    viewport(false)
+    render(<GlobalSearch />)
+    expect(screen.getByRole("combobox").getAttribute("placeholder")).toBe("Search players, sets, teams…")
+  })
+})
+
+// Every compact line a caller passes, read from the source: a compact
+// placeholder that is itself too long for a phone is the defect it exists to
+// fix (the first pass shipped "Username or 0x wallet", 21 characters, which was
+// cut off on three of five placements at 390px).
+describe("a compact placeholder is short enough to be one", () => {
+  const FILES = [
+    "components/WalletSearchBand.tsx",
+    "components/insights/AccountValueSearch.tsx",
+    "components/insights/InsightsWalletSearch.tsx",
+    "app/share/[wallet]/page.tsx",
+  ]
+  it("each is 18 characters or fewer", () => {
+    const found: string[] = []
+    for (const rel of FILES) {
+      const src = readFileSync(join(__dirname, "..", rel), "utf8")
+      for (const m of src.matchAll(/\b(?:compactPlaceholder=|compact:\s*)"([^"]+)"/g)) found.push(m[1])
+    }
+    // The walk must be seeing them: 8 on 2026-12-06.
+    expect(found.length).toBeGreaterThanOrEqual(6)
+    expect(found.filter((s) => s.length > 18)).toEqual([])
+  })
+})
+
+// 2026-12-06: the "Deal alerts" email field's placeholder was a fixed
+// rgba(255,255,255,0.5) — 1.04:1 on the light canvas, i.e. invisible. axe does
+// not test placeholder text, so nothing saw it. A ::placeholder colour is a
+// theme token, never a literal.
+describe("placeholder colours are theme tokens", () => {
+  function walk(dir: string, out: string[] = []): string[] {
+    for (const entry of readdirSync(dir)) {
+      const p = join(dir, entry)
+      if (statSync(p).isDirectory()) walk(p, out)
+      else if (/\.(tsx|css)$/.test(entry)) out.push(p)
+    }
+    return out
+  }
+  const literalPlaceholderColours = (src: string): string[] =>
+    [...src.matchAll(/::placeholder\s*\{([^}]*)\}/g)]
+      .map((m) => m[1])
+      .filter((body) => /(?:^|[;\s])color\s*:\s*(?![\s]|var\()/.test(body))
+
+  it("no ::placeholder rule in app/ or components/ sets a literal colour", () => {
+    const root = join(__dirname, "..")
+    const files = [...walk(join(root, "app")), ...walk(join(root, "components"))]
+    let rules = 0
+    const bad: string[] = []
+    for (const abs of files) {
+      const src = stripComments(readFileSync(abs, "utf8"))
+      rules += [...src.matchAll(/::placeholder\s*\{/g)].length
+      if (literalPlaceholderColours(src).length) bad.push(abs.slice(root.length + 1))
+    }
+    expect(rules, "::placeholder rules inspected").toBeGreaterThanOrEqual(3)
+    expect(bad).toEqual([])
+  })
+  it("the matcher catches a planted literal and passes a token", () => {
+    expect(literalPlaceholderColours(".a::placeholder { color: rgba(255,255,255,0.5); }").length).toBe(1)
+    expect(literalPlaceholderColours(".a::placeholder{color:#fff}").length).toBe(1)
+    expect(literalPlaceholderColours(".a::placeholder { color: var(--rpc-text-muted); }").length).toBe(0)
+    expect(literalPlaceholderColours(".a::placeholder { opacity: 1; background-color: red; }").length).toBe(0)
   })
 })
 

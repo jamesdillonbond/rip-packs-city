@@ -31,6 +31,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useNarrowViewport } from "@/lib/hooks/use-narrow-viewport";
 import { searchKindLabel } from "@/lib/search/href";
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media";
 
@@ -59,6 +60,7 @@ const DEBOUNCE_MS = 180;
 
 export default function GlobalSearch() {
   const router = useRouter();
+  const narrow = useNarrowViewport();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [hits, setHits] = useState<Hit[]>([]);
@@ -216,7 +218,9 @@ export default function GlobalSearch() {
       <input
         type="search"
         value={q}
-        placeholder="Search players, sets, teams…"
+        // At phone width the field has 68–147px of text room; the long line read
+        // "Search players, se". The accessible name below does not change.
+        placeholder={narrow ? "Search" : "Search players, sets, teams…"}
         aria-label="Search the catalog"
         // Combobox wiring (2026-11-07): the listbox and arrow keys existed, but
         // the input never said so — a screen reader heard a plain search box

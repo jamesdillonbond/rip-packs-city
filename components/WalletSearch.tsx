@@ -311,7 +311,9 @@ export default function WalletSearch({
           style={{
             flex: 1,
             minWidth: 0,
-            padding: "0 16px",
+            // 12px at phone width buys the compact placeholder the 8px it needs
+            // to fit the narrowest placement at 390 (account-value: 152px of room).
+            padding: narrow ? "0 12px" : "0 16px",
             background: "transparent",
             border: "none",
             outline: "none",

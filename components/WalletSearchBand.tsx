@@ -78,13 +78,14 @@ const SUPPRESSED = new Set([
   "/insights/squeeze-check", // wallet-scoped tool with its own input
 ])
 
-// `compact` is the phone-width placeholder (2026-12-06): only the entries whose
-// full line is cut off at 390 px carry one.
+// `compact` is the phone-width placeholder (2026-12-06). Measured at 390 px the
+// band's field has ~190 px of text room at 16px mono (8.6 px a character), so a
+// compact line stays at 18 characters or fewer.
 const COPY: Record<string, { title: string; placeholder: string; compact?: string; hint: ReactNode }> = {
   "nba-top-shot": {
     title: "What's your collection worth?",
     placeholder: "Top Shot username or 0x wallet…",
-    compact: "Username or 0x wallet",
+    compact: "Username or wallet",
     hint: "Free, no signup. Total FMV + your top moments.",
   },
   // Candy MLB is on Solana, so the __default copy ("Flow wallet address (0x…)")
@@ -93,6 +94,7 @@ const COPY: Record<string, { title: string; placeholder: string; compact?: strin
   "candy-mlb": {
     title: "What's your collection worth?",
     placeholder: "Solana wallet address…",
+    compact: "Solana wallet",
     hint: "Free, no signup. Total FMV + your top moments.",
   },
   // Disney Pinnacle collects PINS; the default "top moments" was the only
@@ -100,17 +102,19 @@ const COPY: Record<string, { title: string; placeholder: string; compact?: strin
   "disney-pinnacle": {
     title: "What's your collection worth?",
     placeholder: "Flow wallet address (0x…)",
+    compact: "Flow wallet (0x…)",
     hint: "Free, no signup. Total FMV + your top pins.",
   },
   __default: {
     title: "What's your collection worth?",
     placeholder: "Flow wallet address (0x…)",
+    compact: "Flow wallet (0x…)",
     hint: "Free, no signup. Total FMV + your top moments.",
   },
   __insights: {
     title: "Check your own wallet",
     placeholder: "Top Shot username or 0x wallet…",
-    compact: "Username or 0x wallet",
+    compact: "Username or wallet",
     hint: "Free, no signup. Runs the full Top Collector Report.",
   },
 }

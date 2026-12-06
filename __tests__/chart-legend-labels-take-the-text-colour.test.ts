@@ -86,6 +86,15 @@ describe("chart legends: the label takes the text colour, the swatch keeps the h
     expect(planted.bare).toEqual(["bare.tsx", "arrow-then-nothing.tsx"])
   })
 
+  // Same sweep, same chart: the sets legend read "panini_blockchain" — the raw DB
+  // slug — because the dashboard's five-entry label map fell back to the key.
+  it("the sets chart never falls back to a raw collection key", () => {
+    const src = stripComments(sources.find((s) => s.rel === "components/analytics/SetsDashboard.tsx")?.src ?? "")
+    const lookups = [...src.matchAll(/COLLECTION_LABEL\[[^\]]+\]\s*\?\?\s*(\w+)/g)].map((m) => m[1])
+    expect(lookups.length).toBeGreaterThanOrEqual(3)
+    expect(lookups.filter((fallback) => fallback !== "collectionLabel")).toEqual([])
+  })
+
   it("the three charts fixed 2026-12-06 colour the label with the theme text token", () => {
     for (const rel of ["components/dashboard/ValueHistoryCard.tsx", "components/analytics/PulseDashboard.tsx", "components/analytics/SetsDashboard.tsx"]) {
       const src = sources.find((s) => s.rel === rel)?.src ?? ""

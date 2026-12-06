@@ -29,6 +29,9 @@ import type {
   SetsSummaryResponse,
 } from "@/lib/analytics-types"
 import { isUnmappedSeriesLabel, seriesLabel } from "@/lib/analytics/series-labels"
+// A key the dashboard's own map lacks resolves through the registry instead of
+// printing the raw DB slug (2026-12-06: the chart legend read "panini_blockchain").
+import { collectionLabel } from "@/lib/analytics/format"
 import {
   SET_COLLECTIONS,
   COLLECTION_LABEL,
@@ -122,7 +125,7 @@ function CollectionSummaryCard({
         <div>
           <h3 className="text-base font-semibold text-[color:var(--rpc-text-primary)]">{label}</h3>
           <p className="text-[10px] uppercase tracking-widest text-[color:var(--rpc-text-muted)] font-semibold mt-0.5">
-            {COLLECTION_LABEL[collectionKey] ?? collectionKey}
+            {COLLECTION_LABEL[collectionKey] ?? collectionLabel(collectionKey)}
           </p>
         </div>
         <Layers
@@ -251,12 +254,12 @@ function SeriesOverview({ rows }: { rows: SetsSeriesOverviewRow[] }) {
                 }}
                 formatter={(value, name) => [
                   formatUsd(typeof value === "number" ? value : Number(value)),
-                  COLLECTION_LABEL[String(name)] ?? String(name),
+                  COLLECTION_LABEL[String(name)] ?? collectionLabel(String(name)),
                 ]}
               />
               <Legend
                 // The label takes the theme text colour, not the bar's hue (2026-12-06).
-                formatter={(v) => <span style={{ color: "var(--rpc-text-secondary)" }}>{COLLECTION_LABEL[v] ?? v}</span>}
+                formatter={(v) => <span style={{ color: "var(--rpc-text-secondary)" }}>{COLLECTION_LABEL[v] ?? collectionLabel(String(v))}</span>}
                 wrapperStyle={{ fontSize: "11px" }}
               />
               {collectionsPresent.map((c) => (
