@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 12:22 PM PT — 🛠️ shipped (DB data) — BALLERZ: the daily holder census now has a watch (Cowork cloud, attended; Trevor: "Keep going")
+
+- **What:** `ballerz-holder-census` added to `pipeline_cadence_watchlist`, armed (27 h silent / 51 h without a success, medium). The lane shipped this morning with no watch. Migration `20261206202118_audit_20261206_ballerz_holder_census_watch`; `detect_stalled_pipelines()` read after: no Ballerz row.
+- **Measured, not built:** a `Gaia.Deposit` history walk for the 2,261 unlocated Ballerz. 480 random 250-block windows over the served year (120,000 blocks) held 0 deposits; the control window with the known 04-22 deposit returned it. Not worth ~141,000 access-node requests; recorded in `ballerz.md`.
+- **Health read 12:20 PM PT:** census 3 of 3 ok, live lane 36 of 36 ok in 6 h, no Ballerz route in Vercel's 3 h error groups beyond the known ipfs-media race (4).
+- **Revert:** `DELETE FROM public.pipeline_cadence_watchlist WHERE pipeline = 'ballerz-holder-census';` and remove the migration file.
+
 ### 2026-12-06 · 12:21 PM PT — 🛠️ shipped (DB + code) — MFL squad census: "Biggest squads RPC found" (Cowork cloud, attended; Trevor: "Keep going")
 - **Why:** `flow_items.holder_address` is stamped only when RPC reads an item, so it could not say how big anyone's squad is (mfl.md open item 3). MFL's collections expose `getLength()`; one script answers for 1,000 addresses in ~0.4 s.
 - **What:** `lib/flow-items/mfl-census.ts` asks every wallet in `flow_wallet_candidates` how many MFL Players, Clubs and Packs it holds and writes `mfl_wallet_holdings` (counts per wallet, not a row per NFT). A wallet that no longer holds anything is zeroed only when its batch was read; `ok` is derived from rows landed. Route `/api/flow-items-indexer?mode=mfl-census` (pipeline `mfl-squad-census`), daily cron 4:07 AM PST in vercel.json, `task=mfl-census` in the Flow items backfill workflow. `get_mfl_squad_board(n)` (service_role only) feeds a new overview section, "Biggest squads RPC found" — MFL's own two accounts and `flowty_excluded_addresses` are reported as system-held, never ranked. Copy says "found", never "all": this is a census of wallets RPC knows.
