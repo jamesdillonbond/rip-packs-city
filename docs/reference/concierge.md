@@ -272,3 +272,11 @@ Trevor 11-10 1:43 PM PT: *"Ensure we are logging and responding to all user feed
 - Test: `__tests__/relayed-feedback.test.ts`, `__tests__/concierge-identity-new-members.test.ts`.
 
 - ⛔ **A COLUMN A TOOL DOES NOT RETURN READS TO THE MODEL AS A VALUE THAT IS NOT SET** (2026-11-13, support_conversations 12524). `manage_deal_subscriptions` `list` selected no serial columns, so the concierge told a collector their "serial 111" alerts had "no serial limit saved" — the range WAS saved (min = max = 111). A list tool selects EVERY column the system acts on, never a curated subset; pinned by derivation in `__tests__/concierge-deal-subscription-list-shows-every-filter.test.ts` (every `v_sub.*` the newest `dispatch_due_deal_alerts` reads must be in the select).
+
+### Disney Pinnacle additions, 2026-12-06
+
+- `get_insight_board` board **`pinnacle_capsules`** (`lib/concierge/pinnacle-capsules.ts`): a mystery capsule's odds per finish and per pin (Disney Pinnacle's own, from its release book), the average capsule at today's FMV, the share of capsules worth the price, capsules sold and `capsules_sold_per_day_since_open`. Params `pin`, `set`. It never makes a buy call.
+- `search_deals` on Pinnacle carries **`price_drops`**: listings 10 %+ under the median of the pin's own sales in 30 days. The model is told to say "below its recent sales", never "below FMV"; `price_drops: null` + `price_drops_error` is a failed read.
+- `get_team_checklist` kind **`set`** on Pinnacle (`readPinnacleChecklistForConcierge`): resolves a short set name against the catalog (several matches come back as `ambiguous`), returns `by_finish` (designs held, designs to buy, cost per finish) from `lib/pinnacle/finish-progress.ts`, the same function the set page uses.
+- Alerts: the concierge is told not to create `discount_above` on Pinnacle; `POST /api/alerts` refuses it (a Pinnacle price follows the lowest ask, so it could never fire).
+

@@ -2974,3 +2974,13 @@ UFC Strike's FMV is capped at the cheapest live Aptos ask (`fmv_snapshots_cap_uf
 - **The rule.** When a stored value is derived from a second, faster-moving input (a rate, a floor, a supply), its refresh cadence is the FASTER input's, not the writer's. Either re-derive on the fast cadence (here: `recap_ufc_fmv_to_live_aptos_ask()`, 4×/day, insert-only, the existing trigger does the cap) or apply the bound at read time.
 - **The tell.** A discount column where most rows show nearly the SAME percentage (median 1.156×, max 1.19×) is a rate move, not a market.
 - **The check that finds it:** compare the stored value against the bound as computed NOW, never against the bound as stored beside it.
+
+### A cap changes what every comparison against the capped value can say — and a mean over a handful of sales is not a price (2026-12-06, Disney Pinnacle)
+
+The 12-02 ask cap holds a Pinnacle price to the pin's lowest live ask. It was shipped and backtested as a pricing change. Four days later the audit found everything that compared an ASK with that price was dead or false by construction, with nothing failing: the Sniper read 0 deals over 8,078 listings, the Overview's deals panel was empty, the "ask is this % below FMV" alert could be saved and could never fire, and four pieces of copy still promised "below FMV".
+
+- **The rule.** When a value becomes bounded by another (price ≤ ask, FMV ≤ last sale, count ≤ cap), list every place that COMPARES the two and decide each one the same day: a board, a panel, an alert type, a concierge tool, page titles and tool cards. Grep the comparison, not the value: `discount`, `below FMV`, `< fmv`, `discount_above`.
+- **The tell.** A board that is empty on every read, an alert type with zero rows, a discount column that reads 0 % on every row. Each is honest and each is a feature that stopped existing.
+- **The replacement must not be a mean.** The first substitute compared the ask with `pinnacle_catalog.fmv_wap_usd`, the engine's weighted average. Its top row on production was a $1 ask "76 % under" a $4.20 average built from five $1 sales and one $40 sale; two of the five rows it published were outlier artefacts. The median of the same sales is what the pin sells for (`get_pinnacle_recent_sales_medians`, `lib/pinnacle/price-drop.ts`). ⛔ **Before a new comparison ships, read the first five rows it publishes against their own raw sales.** It took two minutes and it was done AFTER the apply; do it before.
+- **Say what is compared.** The rows are labelled "recent sales" everywhere and never "FMV"; the fee note says "reselling at the median of its recent sales". A discount measured against one thing and labelled as another is a fabricated claim even when both numbers are right.
+
