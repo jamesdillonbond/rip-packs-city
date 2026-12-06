@@ -20,14 +20,24 @@
 // tonight's players). Never touches paid contests: the saved lineup enters the Daily Free by itself.
 //
 // window.__rpcProj format: "Name~INJURY~pts~reb~ast~stl~blk~tov~fg3m;…" (the task's SQL builds it).
+// The name may be followed by RPC's normalized aliases from nba_player_aliases: "Name|alias1|alias2".
 
 export const HC_SCORE_JS = String.raw`function hcScore(moms, projRaw) {
   const key = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
     .replace(/\b(jr|sr|ii|iii|iv)\b\.?/g, "").replace(/[^a-z ]/g, "").replace(/\bronald\b/, "ron").trim().replace(/\s+/g, " ");
+  // The name field may carry RPC's aliases after the name: "Alex Sarr|alexandresarr". Each alias is
+  // public.normalize_player_name() of another spelling (unaccent, lowercase, letters only), and
+  // flat() below is that same function, so Hardcourt's "Alexandre Sarr" finds Alex Sarr (12-06).
+  const flat = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+  const aliasOf = new Map();
   const proj = new Map(projRaw.split(";").filter(Boolean).map((r) => {
-    const [n, inj, pts, reb, ast, stl, blk, tov, fg3m] = r.split("~");
+    const [nf, inj, pts, reb, ast, stl, blk, tov, fg3m] = r.split("~");
+    const [n, ...aliases] = nf.split("|");
+    for (const a of aliases) if (a) aliasOf.set(a, key(n));
     return [key(n), { inj, pts: +pts, reb: +reb, ast: +ast, stl: +stl, blk: +blk, tov: +tov, fg3m: +fg3m }];
   }));
+  // A player's own name is always tried first, so an alias never takes another player's Moments.
+  const lookup = (name) => proj.get(key(name)) || proj.get(aliasOf.get(flat(name)));
   const DISP = { pts: 3.02, reb: 1.39, ast: 1.22, stl: 1.09, blk: 1.08, fg3m: 1.15 };
   const INFL = 1.3;
   const RATE = { pts: 0.75, reb: 1.5, ast: 2, fg3m: 2, stl: 4.5, blk: 4.5 };
@@ -47,7 +57,7 @@ export const HC_SCORE_JS = String.raw`function hcScore(moms, projRaw) {
   for (const m of moms) count[key(m.name) + "|" + m.tier] = (count[key(m.name) + "|" + m.tier] || 0) + 1;
   const best = {}; const missing = [];
   for (const m of moms) {
-    const p = proj.get(key(m.name));
+    const p = lookup(m.name);
     if (!p) { if (!missing.includes(m.name)) missing.push(m.name); continue; }
     const stat = STAT[m.playType] || "pts";
     const base = p.pts + 1.2 * p.reb + 1.5 * p.ast + 3 * p.stl + 3 * p.blk - p.tov;

@@ -89,6 +89,15 @@ describe("Hardcourt browser picker — same scoring as lib/hardcourt/scoring.ts"
     expect(keys.filter(k => k === "Star Scorer")).toHaveLength(1)
     expect(p.bench?.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "")).not.toBe("Star Scorer")
   })
+  it("finds a player Hardcourt spells differently through RPC's aliases (12-06: Alexandre Sarr = Alex Sarr)", () => {
+    const sarr = { ...m("Big Man", "Legendary", "Block", 1), name: "Alexandre Sarr", aria: "Add Alexandre Sarr, Legendary Block, serial 1" }
+    const withAlias = projRaw.replace("Big Man~", "Big Man|alexandresarr~")
+    const noBigMan = MOMS.filter(x => x.name !== "Big Man")
+    expect(hcScore([...noBigMan, sarr], projRaw).missing).toContain("Alexandre Sarr")
+    const p = hcScore([...noBigMan, sarr], withAlias)
+    expect(p.missing).not.toContain("Alexandre Sarr")
+    expect(p.starters.find(s => s.name === "Alexandre Sarr")?.ev).toBeCloseTo(pick.starters.find(s => s.name === "Big Man")!.ev, 6)
+  })
   it("the page driver embeds this exact scoring", () => {
     expect(HARDCOURT_PICKER_SOURCE).toContain(HC_SCORE_JS)
     expect(HARDCOURT_PICKER_SOURCE).not.toContain("HC_SCORE_PLACEHOLDER")
