@@ -33,7 +33,7 @@ const PINS = [
     // per-tier median only when a listing is above 10 x the edition's own FMV); equal to candy_listing_floor.
     fn: "candy_edition_confirmed_floor",
     test: "supabase/tests/candy_edition_confirmed_floor.sql",
-    migration: "supabase/migrations/20261205171902_audit_20261205_candy_edition_confirmed_floor_per_edition.sql",
+    migration: "supabase/migrations/20261206164058_audit_20261206_candy_tier_median_fmv_precomputed.sql",
   },
   {
     // Added 2026-12-05 (new). The daily wallet-cache label heal: read the fillable ids once, write 100-row

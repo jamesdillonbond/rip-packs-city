@@ -14,8 +14,11 @@
 --     made in both.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261205171902_audit_20261205_candy_edition_confirmed_floor_per_edition.sql).
+-- (supabase/migrations/20261206164058_audit_20261206_candy_tier_median_fmv_precomputed.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
+-- 2026-12-06 (20261206164058): the tier median is read from candy_tier_median_fmv, refreshed by
+-- refresh_candy_tier_median_fmv(); the fixture builds it through that refresher, and pins its write-first
+-- delete and its refusal to empty the table.
 -- Runs inside a rolled-back transaction so it leaves no residue.
 
 BEGIN;
@@ -26,6 +29,61 @@ CREATE TABLE public.candy_fmv_current (edition_id uuid, fmv_usd numeric);
 CREATE TABLE public.candy_listings (
   edition_id uuid, token_mint text, is_active boolean, price_usd numeric, price_sol numeric,
   seller text, last_seen_at timestamptz);
+
+CREATE TABLE public.pipeline_runs (
+  pipeline text, started_at timestamptz, finished_at timestamptz, ok boolean, rows_written integer, extra jsonb);
+-- The median table and its refresher, copied from 20261206164058 (the refresher is exercised below).
+create table if not exists public.candy_tier_median_fmv (
+  tier            public.tier_type primary key,
+  tier_median_fmv numeric     not null,
+  n_editions      integer     not null,
+  refreshed_at    timestamptz not null default now()
+);
+create or replace function public.refresh_candy_tier_median_fmv()
+returns jsonb
+language plpgsql
+set search_path = public
+as $fn$
+declare
+  v_t0      timestamptz := clock_timestamp();
+  v_tiers   public.tier_type[];
+  v_written int;
+  v_dropped int;
+begin
+  -- The median expression is the view's, verbatim: Candy editions with FMV > 0, per tier.
+  with up as (
+  insert into public.candy_tier_median_fmv as t (tier, tier_median_fmv, n_editions, refreshed_at)
+  select e.tier,
+         percentile_cont(0.5::double precision) within group (order by fc.fmv_usd::double precision)::numeric,
+         count(*)::int,
+         now()
+    from public.editions e
+    join public.candy_fmv_current fc on fc.edition_id = e.id
+   where e.collection_id = '209ade70-32c5-4470-bc7c-4793d660f713'::uuid
+     and fc.fmv_usd is not null and fc.fmv_usd > 0::numeric
+     and e.tier is not null
+   group by e.tier
+  on conflict (tier) do update
+    set tier_median_fmv = excluded.tier_median_fmv,
+        n_editions      = excluded.n_editions,
+        refreshed_at    = excluded.refreshed_at
+  returning t.tier
+  )
+  select array_agg(up.tier) into v_tiers from up;
+  v_written := coalesce(array_length(v_tiers, 1), 0);
+  if v_written = 0 then
+    raise exception 'refresh_candy_tier_median_fmv: no tier median computed; keeping the previous medians';
+  end if;
+  -- Write first, then delete only the tiers this run did not write. By the SET of tiers written, not by
+  -- refreshed_at = now(): now() is fixed for a transaction, so two refreshes in one would keep a stale row.
+  delete from public.candy_tier_median_fmv t where t.tier <> all (v_tiers);
+  get diagnostics v_dropped = row_count;
+  insert into public.pipeline_runs (pipeline, started_at, finished_at, ok, rows_written, extra)
+  values ('candy-tier-median-fmv', v_t0, clock_timestamp(), true, v_written,
+          jsonb_build_object('tiers_written', v_written, 'tiers_dropped', v_dropped));
+  return jsonb_build_object('tiers_written', v_written, 'tiers_dropped', v_dropped);
+end
+$fn$;
 
 -- >>> BEGIN verbatim candy_edition_confirmed_floor (keep byte-identical to the migration) >>>
 CREATE OR REPLACE FUNCTION public.candy_edition_confirmed_floor(p_edition_id uuid)
@@ -41,22 +99,18 @@ DECLARE
   v_med      numeric;
   v_ceiling  numeric;
 BEGIN
-  -- 2026-12-05: computed for THIS edition instead of read from the candy_listing_floor view. The view's first
-  --   step is a percentile median of every Candy edition's FMV per tier, built on every call: 30,049 buffers
-  --   (56 ms) even for an edition with no listing — 18,917 of 21,552 Candy editions — and it is on every Candy
-  --   edition page (get_edition_market_bundle -> get_edition_high_offer). A crawler burst of four such pages
-  --   at 3:06 AM PT 12-05 hit the bundle's 8 s timeout. The RULE is the view's, unchanged:
+  -- 2026-12-05: computed for THIS edition instead of read from the candy_listing_floor view. The RULE is the
+  --   view's, unchanged:
   --     * listings: active, priced > 0, on this edition;
   --     * troll ceiling = NULLIF(10 x GREATEST(edition FMV, tier median FMV), 0), the tier median over Candy
   --       editions with FMV > 0 of the same tier (a NULL tier has no median, as the view's tier = tier join);
   --     * floor = the lowest listing at or under the ceiling seen in the last 12 h; NULL -> no row;
   --     * stamp = the newest last_seen_at over ALL the edition's priced active listings (the view's max).
-  --   The median can only RAISE the ceiling, so it is computed only when some listing is above 10 x the
-  --   edition's own FMV; otherwise it could not change the answer. Proved equal to the view on all 2,139
-  --   Candy editions with a confirmed floor (0 differences in floor or stamp, 12-05 ~10 AM PT); 30,049 ->
-  --   1,123 buffers for an edition with no listing. ⚠ The view is still what fmv-recalc reads
-  --   (lib/fmv-candy-ceiling.ts): change the rule in BOTH, and the pin
-  --   supabase/tests/candy_edition_confirmed_floor.sql compares this function with a copy of the view.
+  -- 2026-12-06: the tier median is READ from candy_tier_median_fmv (refreshed every 30 min by pg_cron) instead
+  --   of built per call: 25,596 -> a primary-key probe for an edition that takes the median branch. The view
+  --   reads the same table. ⚠ The view is still what fmv-recalc reads (lib/fmv-candy-ceiling.ts): change the
+  --   rule in BOTH, and the pin supabase/tests/candy_edition_confirmed_floor.sql compares this function with
+  --   a copy of the view.
   SELECT e.tier INTO v_tier FROM editions e
    WHERE e.id = p_edition_id AND e.collection_id = '209ade70-32c5-4470-bc7c-4793d660f713'::uuid;
   IF NOT FOUND THEN
@@ -68,16 +122,8 @@ BEGIN
     RETURN;  -- no active priced listing
   END IF;
   SELECT fc.fmv_usd INTO v_fmv FROM candy_fmv_current fc WHERE fc.edition_id = p_edition_id;
-  IF v_tier IS NOT NULL AND EXISTS (
-       SELECT 1 FROM candy_listings l
-        WHERE l.edition_id = p_edition_id AND l.is_active AND l.price_usd > 0
-          AND l.price_usd > 10.0 * COALESCE(v_fmv, 0)) THEN
-    SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY fc.fmv_usd::double precision)::numeric INTO v_med
-      FROM editions e
-      JOIN candy_fmv_current fc ON fc.edition_id = e.id
-     WHERE e.collection_id = '209ade70-32c5-4470-bc7c-4793d660f713'::uuid
-       AND fc.fmv_usd IS NOT NULL AND fc.fmv_usd > 0
-       AND e.tier = v_tier;
+  IF v_tier IS NOT NULL THEN
+    SELECT tm.tier_median_fmv INTO v_med FROM candy_tier_median_fmv tm WHERE tm.tier = v_tier;
   END IF;
   v_ceiling := NULLIF(10.0 * GREATEST(COALESCE(v_fmv, 0), COALESCE(v_med, 0)), 0);
   RETURN QUERY
@@ -94,15 +140,12 @@ END
 $fn$;
 -- <<< END verbatim candy_edition_confirmed_floor <<<
 
--- The production view, verbatim from pg_get_viewdef('candy_listing_floor') on 2026-12-05.
+-- The production view as of 20261206164058 (the tier median read from candy_tier_median_fmv).
 CREATE VIEW public.candy_listing_floor AS
  WITH tier_median AS (
-         SELECT e.tier,
-            percentile_cont(0.5::double precision) WITHIN GROUP (ORDER BY (fc.fmv_usd::double precision))::numeric AS tier_median_fmv
-           FROM editions e
-             JOIN candy_fmv_current fc ON fc.edition_id = e.id
-          WHERE e.collection_id = '209ade70-32c5-4470-bc7c-4793d660f713'::uuid AND fc.fmv_usd IS NOT NULL AND fc.fmv_usd > 0::numeric
-          GROUP BY e.tier
+         SELECT tm.tier,
+            tm.tier_median_fmv
+           FROM candy_tier_median_fmv tm
         ), scored AS (
          SELECT l.edition_id,
             l.price_sol,
@@ -166,6 +209,17 @@ INSERT INTO public.candy_listings VALUES
   ('00000000-0000-0000-0000-000000000010', 'g1', false, 9,    0.05, 's1', now() - interval '1 hour'),
   ('00000000-0000-0000-0000-000000000011', 't1', true,  9,    0.05, 's1', now() - interval '1 hour');
 
+-- 2026-12-06: the tier medians come from the refresher, not from the read.
+SELECT public.refresh_candy_tier_median_fmv();
+SELECT _assert_eq((SELECT tier_median_fmv::text FROM public.candy_tier_median_fmv WHERE tier = 'COMMON'), '4',
+  'COMMON median of 2, 4, 100 (the same percentile the view computed per call)');
+SELECT _assert_eq((SELECT tier_median_fmv::text FROM public.candy_tier_median_fmv WHERE tier = 'RARE'), '10',
+  'RARE median: C has no FMV, so only M3 (10) counts');
+SELECT _assert_eq((SELECT count(*)::text FROM public.candy_tier_median_fmv), '3',
+  'one row per tier with an FMV (COMMON, UNCOMMON, RARE); no NULL-tier row');
+SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs WHERE pipeline = 'candy-tier-median-fmv' AND ok AND rows_written = 3), '1',
+  'the refresh logs one ok run with the tiers it wrote');
+
 SELECT _assert_eq((SELECT floor_ask::text FROM public.candy_edition_confirmed_floor('00000000-0000-0000-0000-00000000000a')), '5',
   'the lowest listing seen in 12 h under the own-FMV ceiling (the stale 3 and the troll 50 do not count)');
 SELECT _assert((SELECT floor_ask_verified_at > now() - interval '31 minutes' FROM public.candy_edition_confirmed_floor('00000000-0000-0000-0000-00000000000a')),
@@ -190,6 +244,25 @@ SELECT _assert_eq((
   WHERE f.floor_ask IS DISTINCT FROM v.confirmed_floor_usd
      OR f.floor_ask_verified_at IS DISTINCT FROM v.last_seen_at), '0',
   'the function and the candy_listing_floor view agree on every edition');
+
+-- A tier that lost every FMV is dropped AFTER the others are rewritten (write first, delete what was not written).
+DELETE FROM public.candy_fmv_current WHERE edition_id = '00000000-0000-0000-0000-000000000023';
+SELECT public.refresh_candy_tier_median_fmv();
+SELECT _assert_eq((SELECT string_agg(tier::text, ',' ORDER BY tier) FROM public.candy_tier_median_fmv), 'COMMON,UNCOMMON',
+  'RARE lost its only FMV: its row goes, the others stay');
+
+-- A refresh that computes NO median raises and keeps the previous medians: an empty table would drop every
+-- no-FMV edition's ceiling to NULL and admit trolls as floors.
+DELETE FROM public.candy_fmv_current;
+DO $do$
+BEGIN
+  PERFORM public.refresh_candy_tier_median_fmv();
+  RAISE EXCEPTION 'expected the empty refresh to raise';
+EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM NOT LIKE 'refresh_candy_tier_median_fmv: no tier median computed%' THEN RAISE; END IF;
+END $do$;
+SELECT _assert_eq((SELECT count(*)::text FROM public.candy_tier_median_fmv), '2',
+  'an empty refresh leaves the previous medians in place');
 
 SELECT '✓ candy_edition_confirmed_floor: all assertions passed' AS result;
 
