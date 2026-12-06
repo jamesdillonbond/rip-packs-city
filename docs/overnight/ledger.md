@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 11:34 AM PT — 🛠️ shipped (DB + code) — Hardcourt picker reads RPC's player aliases; Alexandre Sarr and Carlton Carrington added (Trevor: "Do it")
+- DB: `nba_player_aliases` rows 'alexandresarr' → Alex Sarr and 'carltoncarrington' → Bub Carrington (migration 20261206193347; checked live, no collisions). Hardcourt listed both by full given name and the 12-06 lineup run could not score them.
+- Code: `lib/hardcourt/lineup-picker.ts` accepts `Name|alias|…` in `window.__rpcProj` and matches a Hardcourt name the picker cannot find directly against those aliases (same normalisation as `normalize_player_name`); test added and planted-defect checked. The daily lineup task's projection SQL now appends each player's aliases.
+- Revert: `delete from public.nba_player_aliases where alias_normalized in ('alexandresarr','carltoncarrington') and source = 'manual';` and revert the code commit by message "hardcourt picker: match Hardcourt names through RPC's aliases".
+
 ### 2026-12-06 · 11:28 AM PT — 🛠️ shipped (DB) — ⚠ correction to my own 10:34 AM PT entry: a Panini price above $10,000 is backed only by sales between accounts not flagged for circular trading (Cowork cloud; Trevor: "Keep going")
 - **What was wrong:** `20261206175927` counted every recorded sale as backing. `docs/operations/big-spender-watch.md` already says Panini's six-figure prints are largely a few accounts trading the same cards with each other, and `big_spender_wallets.reciprocal_flag` marks them. I did not read it before shipping. Of the 31 editions the morning rule would publish, 28 had a flagged account on one of their last 3 sales and 10 on all three.
 - **Caught before any price published:** 0 Panini rows over $10,000 were written between the two applies (the walk had not reached any of the cards).
