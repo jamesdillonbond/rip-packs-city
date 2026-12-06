@@ -93,6 +93,23 @@ export function isTransferSale(priceUsd: number, isPrimary: boolean): boolean {
   return !isPrimary && Number.isFinite(priceUsd) && priceUsd <= TRANSFER_MAX_USD
 }
 
+/**
+ * The mirror of a transfer (2026-12-06): a few MFL wallets pay each other by selling a near-worthless
+ * Player for hundreds of dollars (a 43-rated, 37-year-old MID for $800; a 43-rated DEF for $2,000).
+ * A secondary sale is a PAYMENT, not a price, when it is at least PAYMENT_MIN_USD AND at least
+ * PAYMENT_MEDIAN_MULTIPLE × the median of its rating + position group. 24 sales in 60 days, 7.1 % of
+ * Player USD; only 1 sale sat between 30× and 50×. Mirrors get_mfl_comp_ladder /
+ * get_mfl_comp_ladder_fresh (20261206233321), which leave them out of comparables.
+ */
+export const PAYMENT_MIN_USD = 50
+export const PAYMENT_MEDIAN_MULTIPLE = 50
+
+/** Pure: a recorded sale priced so far above its group that it is a payment, not a price. */
+export function isPaymentSale(priceUsd: number, groupMedianUsd: number | null): boolean {
+  if (!Number.isFinite(priceUsd) || groupMedianUsd === null || !Number.isFinite(groupMedianUsd)) return false
+  return priceUsd >= PAYMENT_MIN_USD && priceUsd >= PAYMENT_MEDIAN_MULTIPLE * groupMedianUsd
+}
+
 /** Payment vaults priced at $1 (Dapper Utility Coin). Anything else is not priced yet. */
 export const USD_PEGGED_VAULTS: ReadonlySet<string> = new Set([
   "A.ead892083b3e2c6c.DapperUtilityCoin.Vault",
