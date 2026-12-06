@@ -10,12 +10,16 @@ import { MFL_BACKFILL_MAX_IDS, MFL_CATALOG_SLICES, MFL_PLAYER_BATCH, MFL_PLAYER_
 const NOW = "2026-12-06T22:00:00Z"
 const traits = (o: Record<string, unknown> = {}) => ({ name: "Thor Damm", overall: "52", positions: "CAM, LW", ageAtMint: "20", ...o })
 
-function fakeDb(opts: { failWrite?: boolean; shortWrite?: boolean; count?: number | null; slice?: number[] | null; held?: number[] | null } = {}) {
+function fakeDb(opts: { failWrite?: boolean; shortWrite?: boolean; count?: number | null; slice?: number[] | null; held?: number[] | null; histogram?: "fail" | "empty" } = {}) {
   const calls: Array<{ rows: Array<{ nft_id: number }>; now: string }> = []
   return {
     calls,
     lists: [] as Array<[string, unknown]>,
     rpc(fn: string, a: { p_rows: Array<{ nft_id: number }>; p_now: string }) {
+      if (fn === "mfl_refresh_rating_counts") {
+        this.lists.push([fn, a])
+        return Promise.resolve(opts.histogram === "fail" ? { data: null, error: { message: "statement timeout" } } : { data: { ratings: 68, players: opts.histogram === "empty" ? 0 : 421_335 }, error: null })
+      }
       if (fn === "get_mfl_catalog_slice" || fn === "get_mfl_uncataloged_held_ids") {
         this.lists.push([fn, a])
         const v = fn === "get_mfl_catalog_slice" ? opts.slice : opts.held
@@ -119,6 +123,21 @@ describe("walkMflPlayers / runMflCatalogWalk", () => {
     const empty = await runMflCatalogWalk(fakeDb({ slice: [], held: [] }), chain, {}, NOW)
     expect(empty.ok).toBe(false)
     expect(empty.error).toContain("no known Player ids to refresh")
+  })
+
+  it("the daily walk rebuilds the rating histogram; a failed or empty rebuild fails the run with its own field; a backfill range never rebuilds it", async () => {
+    const chain = { runScript: async (code: string) => (code.includes("totalSupply") ? "421335" : {}) }
+    const good = await runMflCatalogWalk(fakeDb({ slice: [1] }), chain, {}, NOW)
+    expect(good.ok).toBe(true)
+    expect(good.counts.histogram_players).toBe(421_335)
+    const failed = await runMflCatalogWalk(fakeDb({ slice: [1], histogram: "fail" }), chain, {}, NOW)
+    expect(failed.ok).toBe(false)
+    expect(failed.counts.histogram_error).toBe("statement timeout")
+    expect(failed.counts.histogram_players).toBeUndefined()
+    expect((await runMflCatalogWalk(fakeDb({ slice: [1], histogram: "empty" }), chain, {}, NOW)).error).toContain("counted no Players")
+    const db = fakeDb()
+    await runMflCatalogWalk(db, chain, { from: 1, to: 10 }, NOW)
+    expect(db.lists.map((l) => l[0])).not.toContain("mfl_refresh_rating_counts")
   })
 
   it("a range walks EVERY id in it (no id is assumed empty); a bad or oversized range is refused", async () => {

@@ -202,6 +202,22 @@ export async function runMflCatalogWalk(db: Db, chain: Pick<CensusChain, "runScr
     if (w.failedBatches > 0) problems.push(`${w.failedBatches} batch(es) failed (${w.firstError})`)
     if (w.written !== w.offered) problems.push(`wrote ${w.written} of ${w.offered}`)
 
+    // The rating histogram behind every Player page's scarcity line (mfl_rating_counts) is rebuilt
+    // after the daily walk — not after each backfill call. Its own failure flag, and it fails the run:
+    // a walk whose derived counts did not refresh is not a clean walk.
+    if (!ranged) {
+      try {
+        const { data, error } = await db.rpc("mfl_refresh_rating_counts")
+        if (error) throw new Error(error.message)
+        const d = (data ?? {}) as Record<string, unknown>
+        if (!Number.isInteger(Number(d.players)) || Number(d.players) <= 0) throw new Error("the histogram counted no Players")
+        counts.histogram_players = Number(d.players)
+      } catch (e) {
+        counts.histogram_error = e instanceof Error ? e.message : String(e)
+        problems.push(`rating histogram refresh failed (${counts.histogram_error})`)
+      }
+    }
+
     // Coverage check, its own failure flag: never a fabricated 0.
     try {
       const supply = Number(await chain.runScript(MFL_PLAYER_SUPPLY_SCRIPT, [], 20_000))
