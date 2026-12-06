@@ -45,7 +45,7 @@ The 11-28 plan waited on Dune for a Gaia Deposit history to learn (a) who holds 
 
 ## Next
 
-1. ~~Holder census.~~ Done 12-06 without Dune. 2,311 Ballerz are still unlocated (incl. all 125 of sets 1 and 3); a Dune Gaia Deposit history (credits renew 12-14) is the remaining route — the 12-16 scheduled task was narrowed to them.
+1. ~~Holder census.~~ Done 12-06 without Dune. 2,311 Ballerz are still unlocated (incl. all 125 of sets 1 and 3); a Dune Gaia Deposit history (credits renew 12-14) is the remaining route. The 12-16 scheduled task still carries its 11-29 wording (step 1 asks for NFT ids for ~9,850 Ballerz); narrowing its prompt was refused from the 12-06 session and waits on Trevor.
 2. ~~A Baller page keyed by (set, template).~~ Done 12-06.
 3. ~~Baller pages in the sitemap.~~ Done 12-06 (segment 9). Read Search Console for them in ~2 weeks.
 4. ~~Team header and "closest to a full team".~~ Done 12-06 (catalog `?team=`, binder). Still open: marking which of a team's Ballerz a wallet holds on the team's catalog page.
