@@ -58,6 +58,11 @@ export function gaiaEvmTokenHref(nftId: number | string): string {
   return `https://evm.flowscan.io/token/0x798b0effe43a1144acf1be107f2e04bc5688fab6/instance/${nftId}`
 }
 
+/** OpenSea's item page for a Gaia NFT on Flow EVM (shape confirmed 12-06: 200 with the Baller's name; an unknown id redirects to the collection). */
+export function openSeaFlowItemUrl(nftId: number | string): string {
+  return `https://opensea.io/item/flow/0x798b0effe43a1144acf1be107f2e04bc5688fab6/${nftId}`
+}
+
 /** A Flow EVM address (0x + 40 hex). Cadence addresses are 0x + 16 hex. */
 export function isEvmAddress(a: string | null | undefined): a is string {
   return typeof a === "string" && /^0x[0-9a-f]{40}$/i.test(a)

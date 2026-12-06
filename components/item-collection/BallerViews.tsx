@@ -26,8 +26,7 @@ import {
   type Read,
 } from "@/lib/flow-items/read"
 import { BALLERZ_COLLECTION_ID } from "@/lib/flow-items/registry"
-import { openSeaFlowItemUrl } from "@/lib/flow-items/evm"
-import { ballerHref, gaiaEvmTokenHref, isEvmAddress, shortAddress, shortDatePt, timeAgo, topPercent } from "@/lib/flow-items/format"
+import { ballerHref, gaiaEvmTokenHref, isEvmAddress, openSeaFlowItemUrl, shortAddress, shortDatePt, timeAgo, topPercent } from "@/lib/flow-items/format"
 import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
 
 /** Ballerz art is 24×24-style pixel art: scale it with hard edges, never smoothed. */

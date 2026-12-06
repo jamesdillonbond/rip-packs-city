@@ -26,6 +26,7 @@
 //   * a Baller the token metadata cannot tie to exactly one catalog template is counted, not stored.
 
 import { BALLERZ_COLLECTION_ID, BALLERZ_SET_IDS } from "@/lib/flow-items/registry"
+import { openSeaFlowItemUrl } from "@/lib/flow-items/format"
 
 export const GAIA_EVM_CONTRACT = "0x798b0effe43a1144acf1be107f2e04bc5688fab6"
 /** The VM bridge's own EVM account: a token it owns has been bridged back to Cadence. */
@@ -394,10 +395,8 @@ export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: st
 
 export const OPENSEA_ASKS_PIPELINE = "ballerz-opensea-asks"
 
-/** OpenSea's item page for a Gaia NFT on Flow EVM (shape confirmed 12-06: 200 with the Baller's name; an unknown id redirects to the collection). */
-export function openSeaFlowItemUrl(nftId: number | string): string {
-  return `https://opensea.io/item/flow/${GAIA_EVM_CONTRACT}/${nftId}`
-}
+// The item URL lives in format.ts: a page must not import this module (it holds lane reads).
+export { openSeaFlowItemUrl }
 
 export type OpenSeaItem =
   | { listed: true; usd: number; native: number | null; currency: string | null; seller: string | null; expiresAt: string | null }
