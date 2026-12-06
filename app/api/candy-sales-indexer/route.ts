@@ -41,6 +41,7 @@ import {
 } from "@/lib/chains/solana/normalize"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { loadCandyCollections } from "@/lib/candy/collections"
+import { backfillPackSaleProducts, packCollectionOf, type PackSaleProductBackfill } from "@/lib/candy/pack-sale-products"
 import { hydrateFromJsonUri, isUnhydrated } from "@/lib/chains/solana/hydrate"
 import { CANDY_BASE_SET_ID, CANDY_SETS, candySaleSerialOptional } from "@/lib/chains/solana/candy-sets"
 
@@ -457,6 +458,8 @@ async function handleIndex(req: NextRequest) {
                 transaction_hash: signature,
                 token_mint: tokenMint,
                 collection_id: CANDY_MLB_UUID,
+                // Which Candy product this pack is (its own Core collection) — lib/candy/pack-sale-products.ts.
+                pack_collection: packCollectionOf(asset),
                 serial_number: normalizeSerial(asset).serial_number,
                 price_sol: price,
                 price_usd: priceUsd,
@@ -882,6 +885,11 @@ async function handleIndex(req: NextRequest) {
       // local failure rendering as someone else's fault. The two states get
       // different messages, and `budget_exhausted` in `extra` carries the
       // distinction for anything querying it.
+      // Old pack-sale rows with no product yet: up to 100 tokens a run, one chain call. Never fails the run;
+      // skipped when the sweep already ran out of time.
+      let packProducts: PackSaleProductBackfill | null = null
+      if (!budgetExhausted) packProducts = await backfillPackSaleProducts(supabaseAdmin)
+
       const feedErr = budgetExhausted
         ? "sweep budget exhausted before the activities walk completed — no upstream claim implied"
         : activitiesSeen === 0
@@ -893,6 +901,7 @@ async function handleIndex(req: NextRequest) {
               : null
 
       await logRun(startedAtIso, found, written, skipped, feedErr === null, feedErr, cursorBefore, cursorAfter, {
+        pack_products: packProducts,
         sales_found: found,
         sales_written: written,
         skipped,

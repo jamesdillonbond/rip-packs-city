@@ -54,6 +54,7 @@ import {
 } from "@/lib/chains/solana/normalize"
 import { OS_PAGE_LIMIT, discoverCandyOpenSeaSlug, openSeaApiKey, osGet } from "@/lib/chains/solana/opensea"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
+import { packCollectionOf } from "@/lib/candy/pack-sale-products"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 300
@@ -403,6 +404,7 @@ async function handleIndex(req: NextRequest) {
                     transaction_hash: c.sig,
                     token_mint: c.mint,
                     collection_id: CANDY_MLB_UUID,
+                    pack_collection: packCollectionOf(asset),
                     serial_number: normalizeSerial(asset).serial_number,
                     price_sol: price.currency === "SOL" ? price.native : null,
                     price_usd: price.usd,

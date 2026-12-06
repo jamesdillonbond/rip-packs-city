@@ -366,3 +366,46 @@ export async function fetchCoreAsset(
 export function resetCoreChainPacing(): void {
   nextCallAt = 0
 }
+
+/**
+ * Several assets by id in ONE call (getMultipleAccounts, at most 100 ids). The map holds every id asked:
+ * the decoded asset, or null when the id has no account (burned) or is not a decodable Core asset. A call
+ * that fails throws — an id is never reported null because the read failed.
+ */
+export async function fetchCoreAssetsById(
+  ids: string[],
+  opts: { fetchImpl?: FetchFn; urls?: string[] } = {},
+): Promise<Map<string, CoreChainAsset | null>> {
+  const out = new Map<string, CoreChainAsset | null>()
+  if (ids.length === 0) return out
+  if (ids.length > 100) throw new Error(`chain read: getMultipleAccounts takes at most 100 ids, got ${ids.length}`)
+  for (const id of ids) if (!pubkeyBytes(id)) throw new Error(`chain read: "${id}" is not a Solana address`)
+  const doFetch: FetchFn = opts.fetchImpl ?? ((u, i) => fetch(u, i))
+  let last = "no rpc configured"
+  for (const url of opts.urls ?? CORE_CHAIN_RPC_URLS) {
+    try {
+      const resp = await doFetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getMultipleAccounts", params: [ids, { encoding: "base64" }] }),
+        signal: AbortSignal.timeout(20_000),
+      })
+      if (!resp.ok) throw new Error(`chain getMultipleAccounts HTTP ${resp.status}`)
+      const json = (await resp.json()) as { result?: { value?: Array<{ owner?: string; data?: string[] } | null> }; error?: { message?: string } }
+      if (json.error) throw new Error(`chain getMultipleAccounts error: ${json.error.message ?? "unknown"}`)
+      const values = json.result?.value
+      if (!Array.isArray(values) || values.length !== ids.length) throw new Error(`chain getMultipleAccounts answered ${Array.isArray(values) ? values.length : "no"} accounts for ${ids.length} ids`)
+      ids.forEach((id, i) => {
+        const v = values[i]
+        if (!v || v.owner !== CORE_PROGRAM_ID || typeof v.data?.[0] !== "string") { out.set(id, null); return }
+        const a = decodeCoreAsset(id, b64ToBytes(v.data[0]))
+        out.set(id, typeof a === "string" ? null : a)
+      })
+      return out
+    } catch (e) {
+      out.clear()
+      last = e instanceof Error ? e.message : String(e)
+    }
+  }
+  throw new Error(last)
+}

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest"
 import {
-  base58Decode, base58Encode, coreAssetToDas, decodeCoreAsset, fetchCoreAsset, fetchCoreAssets, indexAfterCursor,
+  base58Decode, base58Encode, coreAssetToDas, decodeCoreAsset, fetchCoreAsset, fetchCoreAssets, fetchCoreAssetsById, indexAfterCursor,
   parseProgramAccountsStream, resetCoreChainPacing, sortByIdBytes, CORE_PROGRAM_ID, type CoreChainAsset,
 } from "@/lib/chains/solana/core-chain"
 import { isUnhydrated } from "@/lib/chains/solana/hydrate"
@@ -194,5 +194,37 @@ describe("fetchCoreAsset", () => {
   })
   it("refuses an account another program owns", async () => {
     await expect(fetchCoreAsset(addr(1), { fetchImpl: async () => info({ owner: addr(55), data: ["AA==", "base64"] }), urls: ["https://rpc.test"] })).rejects.toThrow(/not a Core asset/)
+  })
+})
+
+describe("fetchCoreAssetsById", () => {
+  const multi = (value: unknown) => ({ ok: true, status: 200, json: async () => ({ jsonrpc: "2.0", id: 1, result: { value } }) }) as unknown as Response
+  const acct = () => ({ owner: CORE_PROGRAM_ID, data: [Buffer.from(assetBytes({})).toString("base64"), "base64"] })
+  const urls = ["https://rpc.test"]
+
+  it("answers every id asked: the asset, or null for a burned / foreign account", async () => {
+    const ids = [addr(1), addr(2), addr(3)]
+    const m = await fetchCoreAssetsById(ids, { urls, fetchImpl: async () => multi([acct(), null, { owner: addr(55), data: ["AA==", "base64"] }]) })
+    expect([...m.keys()]).toEqual(ids)
+    expect(m.get(addr(1))?.collection).toBe(COLLECTION)
+    expect(m.get(addr(2))).toBeNull()
+    expect(m.get(addr(3))).toBeNull()
+  })
+
+  it("a failed call THROWS — an id is never reported gone because the read failed", async () => {
+    await expect(fetchCoreAssetsById([addr(1)], { urls, fetchImpl: async () => ({ ok: false, status: 429, json: async () => ({}) }) as unknown as Response })).rejects.toThrow(/HTTP 429/)
+  })
+
+  it("refuses an answer with the wrong number of accounts", async () => {
+    await expect(fetchCoreAssetsById([addr(1), addr(2)], { urls, fetchImpl: async () => multi([acct()]) })).rejects.toThrow(/1 accounts for 2 ids/)
+  })
+
+  it("asks nothing for an empty list and refuses more than 100 ids or a non-address", async () => {
+    let calls = 0
+    const f = async () => { calls++; return multi([]) }
+    expect((await fetchCoreAssetsById([], { urls, fetchImpl: f })).size).toBe(0)
+    expect(calls).toBe(0)
+    await expect(fetchCoreAssetsById(Array.from({ length: 101 }, (_, i) => addr(i % 250)), { urls, fetchImpl: f })).rejects.toThrow(/at most 100/)
+    await expect(fetchCoreAssetsById(["0xnope"], { urls, fetchImpl: f })).rejects.toThrow(/not a Solana address/)
   })
 })

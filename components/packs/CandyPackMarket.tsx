@@ -58,6 +58,10 @@ interface PackMarketResponse {
   asks: { priceUsd: number | null; priceSol: number | null; lastSeenAt: string | null; confirmed: boolean; url?: string | null }[] | null
   asks_error: boolean
   sales: { serial: number | null; priceUsd: number | null; priceSol: number | null; marketplace: string | null; soldAt: string | null }[] | null
+  /** Sealed packs of Candy's other products with recorded sales (2026-12-06). null = the read failed. */
+  other_products?: { name: string; brandSlug: string | null; salesAll: number | null; sales30d: number | null; median30dUsd: number | null; lastSaleAt: string | null; lastSaleUsd: number | null }[] | null
+  /** Recorded pack sales not matched to a product yet; null = that count could not be read. */
+  other_products_pending?: number | null
   sales_error: boolean
   owned: { wallet: string; count: number; listed?: number; serials: number[] } | null
   owned_error: string | null
@@ -77,6 +81,11 @@ function count(n: number | null | undefined): string {
 }
 
 /** Absolute PT date — the reader's clock never enters render. */
+// "dc" → "DC", "mlb" → "MLB", "getty-images" → "Getty Images".
+function brandLabel(slug: string): string {
+  return slug.length <= 3 ? slug.toUpperCase() : slug.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
+}
+
 function ptDate(iso: string | null): string {
   if (!iso) return "—"
   const t = Date.parse(iso)
@@ -200,7 +209,7 @@ export default function CandyPackMarket() {
               NASCAR collector does not read a missing filter as missing data. */}
           <div data-testid="candy-pack-brand">
             <Note>
-              League: <Link prefetch={false} href="/candy-mlb/property/mlb" style={{ color: "var(--rpc-text-primary)" }}>MLB</Link>. This is the only sealed Candy pack RPC tracks, so there is nothing to filter by league or brand here.
+              League: <Link prefetch={false} href="/candy-mlb/property/mlb" style={{ color: "var(--rpc-text-primary)" }}>MLB</Link>. This page models the 2026 Base Series pack: its pull value, supply and asks. Recorded sales of Candy&apos;s other sealed packs are listed under &ldquo;Other sealed Candy packs&rdquo; below.
             </Note>
           </div>
         </div>
@@ -350,6 +359,61 @@ export default function CandyPackMarket() {
               </tbody>
             </table>
           </div>
+        )}
+      </Section>
+
+      {/* 2026-12-06: Candy sells sealed packs for many products (DC comics, All-Star Game, older MLB sets).
+          RPC records their sales but models only the Base pack above, so this is a sales list — no EV, no asks. */}
+      <Section title="Other sealed Candy packs">
+        {data.other_products === undefined ? null : data.other_products === null ? (
+          <Note>Sales of other Candy packs couldn&apos;t load right now.</Note>
+        ) : data.other_products.length === 0 ? (
+          <Note>
+            {data.other_products_pending
+              ? `${count(data.other_products_pending)} recorded pack sales are still being matched to their product.`
+              : data.other_products_pending === null
+                ? "No other pack product is matched to a sale yet, and the count of unmatched sales couldn't load."
+                : "No sales of other sealed Candy packs are recorded."}
+          </Note>
+        ) : (
+          <>
+            <div style={{ overflowX: "auto" }} data-testid="candy-other-packs">
+              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 480 }}>
+                <thead>
+                  <tr>
+                    <th scope="col" style={th}>Pack</th>
+                    <th scope="col" style={th}>Brand</th>
+                    <th scope="col" style={th}>Last sale</th>
+                    <th scope="col" style={th}>Median, 30 days</th>
+                    <th scope="col" style={th}>Sales recorded</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.other_products.map((p, i) => (
+                    <tr key={i}>
+                      <td style={{ ...td, color: "var(--rpc-text-primary)" }}>{p.name}</td>
+                      <td style={td}>
+                        {p.brandSlug ? (
+                          <Link prefetch={false} href={`/candy-mlb/property/${p.brandSlug}`} style={{ color: "var(--rpc-text-secondary)" }}>
+                            {brandLabel(p.brandSlug)}
+                          </Link>
+                        ) : "—"}
+                      </td>
+                      <td style={td}>{usd(p.lastSaleUsd)} · {ptDate(p.lastSaleAt)}</td>
+                      <td style={td}>{p.sales30d ? `${usd(p.median30dUsd)} · ${count(p.sales30d)} sale${p.sales30d === 1 ? "" : "s"}` : "no sale in 30 days"}</td>
+                      <td style={td}>{count(p.salesAll)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div style={{ marginTop: 8 }}>
+              <Note>
+                Sales RPC has recorded on Magic Eden and OpenSea, newest first. RPC does not model these packs&apos; contents, so there is no pull value for them.
+                {data.other_products_pending ? ` ${count(data.other_products_pending)} more recorded pack sales are still being matched to their product.` : ""}
+              </Note>
+            </div>
+          </>
         )}
       </Section>
 

@@ -83,4 +83,43 @@ describe("CandyPackMarket", () => {
     expect(text).toContain("Couldn't load packs")
     expect(text).not.toContain("$0.00")
   })
+
+  // 2026-12-06: recorded sales of Candy's other sealed packs, by product.
+  describe("other sealed Candy packs", () => {
+    const prod = { name: "Batman (1940-2011) #181", brandSlug: "dc", salesAll: 12, sales30d: 3, median30dUsd: 19.54, lastSaleAt: "2026-12-05T02:25:37Z", lastSaleUsd: 19.54 }
+
+    it("lists each product with its brand link, last sale and 30-day median; says there is no pull value for them", async () => {
+      mockFetch(200, payload({ other_products: [prod, { ...prod, name: "Old Pack", brandSlug: "getty-images", sales30d: 0, median30dUsd: null }], other_products_pending: 7 }))
+      const c = await mount()
+      const table = c.querySelector('[data-testid="candy-other-packs"]')!
+      expect(table.textContent).toContain("Batman (1940-2011) #181")
+      expect(table.textContent).toContain("$19.54 · 3 sales")
+      expect(table.textContent).toContain("no sale in 30 days")
+      expect([...table.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["DC", "/candy-mlb/property/dc"], ["Getty Images", "/candy-mlb/property/getty-images"]])
+      expect(c.textContent).toContain("no pull value for them")
+      expect(c.textContent).toContain("7 more recorded pack sales are still being matched")
+    })
+
+    it("a failed read says so — never 'no sales recorded'", async () => {
+      mockFetch(200, payload({ other_products: null, other_products_pending: null }))
+      const c = await mount()
+      expect(c.textContent).toContain("Sales of other Candy packs couldn't load")
+      expect(c.textContent).not.toContain("No sales of other sealed Candy packs are recorded")
+    })
+
+    it("an empty list with sales still unmatched says they are being matched, not that there are none", async () => {
+      mockFetch(200, payload({ other_products: [], other_products_pending: 488 }))
+      const c = await mount()
+      expect(c.textContent).toContain("488 recorded pack sales are still being matched")
+      expect(c.textContent).not.toContain("No sales of other sealed Candy packs are recorded")
+    })
+
+    it("an empty list with nothing pending says none are recorded; an older payload without the field renders no section body", async () => {
+      mockFetch(200, payload({ other_products: [], other_products_pending: 0 }))
+      expect((await mount()).textContent).toContain("No sales of other sealed Candy packs are recorded")
+      cleanup()
+      mockFetch(200, payload())
+      expect((await mount()).querySelector('[data-testid="candy-other-packs"]')).toBeNull()
+    })
+  })
 })

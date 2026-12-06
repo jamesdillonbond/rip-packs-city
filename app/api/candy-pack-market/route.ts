@@ -59,6 +59,7 @@ export const CANDY_PACK_ASK_CONFIRMED_HOURS = 12
 
 const MAX_ASKS = 50
 const MAX_SALES = 20
+const MAX_OTHER_PRODUCTS = 60
 const MAX_OWNED_SERIALS = 100
 
 interface AskRow {
@@ -132,7 +133,7 @@ export async function GET(req: NextRequest) {
   const rawWallet = req.nextUrl.searchParams.get("wallet")?.trim() ?? ""
 
   try {
-    const [marketRes, evRes, asksRes, salesRes, imageRes] = await Promise.all([
+    const [marketRes, evRes, asksRes, salesRes, imageRes, productsRes, pendingRes] = await Promise.all([
       boundedRead((supabaseAdmin as any).from("candy_pack_market").select("*").limit(1), "candy-pack-market/market"),
       boundedRead(
         (supabaseAdmin as any)
@@ -167,6 +168,22 @@ export async function GET(req: NextRequest) {
       boundedRead(
         (supabaseAdmin as any).from("candy_packs").select("name, image_url").not("image_url", "is", null).limit(1),
         "candy-pack-market/image",
+      ),
+      // Sealed packs of Candy's OTHER products (2026-12-06): every pack sale carries its product since
+      // migration 20261206210000. The Base pack is this page's subject and is left out of the list.
+      boundedRead(
+        (supabaseAdmin as any)
+          .from("candy_pack_sales_by_product")
+          .select("pack_collection, product_name, property_slug, registry_key, sales_all, sales_30d, median_30d_usd, last_sale_at, last_sale_usd")
+          .order("last_sale_at", { ascending: false })
+          .order("pack_collection", { ascending: true })
+          .limit(MAX_OTHER_PRODUCTS + 1),
+        "candy-pack-market/other-products",
+      ),
+      // Sales not attributed to a product yet (the backfill reads 100 tokens a run from the chain).
+      boundedRead(
+        (supabaseAdmin as any).from("candy_pack_sales").select("token_mint", { count: "exact", head: true }).is("pack_collection", null),
+        "candy-pack-market/other-products-pending",
       ),
     ])
 
@@ -256,6 +273,26 @@ export async function GET(req: NextRequest) {
         }))
     if (salesRes.error) console.error("[candy-pack-market] sales read failed:", salesRes.error)
 
+    // Three states: null = the read failed; [] = read ok, no other product has a recorded sale; rows.
+    const otherProductsFailed = !!productsRes.error
+    if (productsRes.error) console.error("[candy-pack-market] other-products read failed:", productsRes.error)
+    const otherProducts = otherProductsFailed
+      ? null
+      : ((productsRes.data ?? []) as Record<string, unknown>[])
+          .filter((r) => r.registry_key !== "base26" && typeof r.product_name === "string" && r.product_name)
+          .slice(0, MAX_OTHER_PRODUCTS)
+          .map((r) => ({
+            name: String(r.product_name),
+            brandSlug: typeof r.property_slug === "string" && r.property_slug ? r.property_slug : null,
+            salesAll: num(r.sales_all),
+            sales30d: num(r.sales_30d),
+            median30dUsd: num(r.median_30d_usd),
+            lastSaleAt: typeof r.last_sale_at === "string" ? r.last_sale_at : null,
+            lastSaleUsd: num(r.last_sale_usd),
+          }))
+    // null when the count itself could not be read — never a 0 that says "all attributed".
+    const otherProductsPending = pendingRes.error || typeof pendingRes.count !== "number" ? null : pendingRes.count
+
     const image = imageRes.error ? null : ((imageRes.data ?? [])[0] as { image_url?: string } | undefined)?.image_url ?? null
 
     // ── The wallet's sealed packs ───────────────────────────────────────────
@@ -343,6 +380,9 @@ export async function GET(req: NextRequest) {
         asks_error: asksFailed,
         sales,
         sales_error: salesRes.error ? true : false,
+        other_products: otherProducts,
+        other_products_error: otherProductsFailed,
+        other_products_pending: otherProductsPending,
         owned,
         owned_error: ownedError,
         generatedAt: new Date(now).toISOString(),

@@ -29,6 +29,7 @@ vi.mock("@/lib/supabase", () => {
         return b
       },
       in: () => ((usedIn = true), b),
+      is: () => b,
       not: () => b,
       order: () => b,
       limit: () => b,
@@ -244,5 +245,36 @@ describe("GET /api/candy-pack-market — Magic Eden links", () => {
   it("a mint that is not a Solana address gets no link", async () => {
     const { json } = await body()
     for (const a of json.asks) expect(a.url).toBeNull()
+  })
+
+  // 2026-12-06: candy_pack_sales holds pack sales of every Candy product; the others are listed by product.
+  describe("other sealed Candy packs", () => {
+    const row = (over: Record<string, unknown>) => ({ pack_collection: "c1", product_name: "Batman (1940-2011) #181", property_slug: "dc", registry_key: null, sales_all: 12, sales_30d: 3, median_30d_usd: "19.54", last_sale_at: "2026-12-05T02:25:37Z", last_sale_usd: "19.54", ...over })
+
+    it("lists other products and leaves the Base pack (this page's subject) and unnamed products out", async () => {
+      state.candy_pack_sales_by_product = { data: [row({}), row({ pack_collection: "base", product_name: "2026 MLB Base Series ICONs", registry_key: "base26", property_slug: "mlb" }), row({ pack_collection: "c3", product_name: null })], error: null }
+      state.candy_pack_sales = { data: null, error: null, count: 40 }
+      const { json } = await body()
+      expect(json.other_products).toEqual([{ name: "Batman (1940-2011) #181", brandSlug: "dc", salesAll: 12, sales30d: 3, median30dUsd: 19.54, lastSaleAt: "2026-12-05T02:25:37Z", lastSaleUsd: 19.54 }])
+      expect(json.other_products_error).toBe(false)
+      expect(json.other_products_pending).toBe(40)
+    })
+
+    it("a failed read is null + the error flag, never an empty list; the Base pack's own figures still answer", async () => {
+      state.candy_pack_sales_by_product = { data: null, error: { message: "boom" } }
+      const { status, json } = await body()
+      expect(status).toBe(200)
+      expect(json.other_products).toBeNull()
+      expect(json.other_products_error).toBe(true)
+      expect(json.market.salesAll).toBe(465)
+    })
+
+    it("an unreadable pending count is null, never 0 (0 would say every sale is matched)", async () => {
+      state.candy_pack_sales_by_product = { data: [], error: null }
+      state.candy_pack_sales = { data: null, error: { message: "boom" } }
+      expect((await body()).json.other_products_pending).toBeNull()
+      state.candy_pack_sales = { data: null, error: null, count: 0 }
+      expect((await body()).json.other_products_pending).toBe(0)
+    })
   })
 })
