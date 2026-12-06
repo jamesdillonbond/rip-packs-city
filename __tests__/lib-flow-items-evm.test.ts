@@ -4,7 +4,7 @@ vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
 
 import {
   BRIDGE_EVM_ACCOUNT, GAIA_EVM_CONTRACT, OPENSEA_VENUE, flowUsdAt, ipfsTail, isBallerToken, matchTemplate,
-  parseEvmToken, parseEvmTransfer, readAllPages, runBallerzEvmRead, seaportSale,
+  parseEvmToken, parseEvmTransfer, readAllPages, runBallerzEvmRead, seaportSale, wflowPaid, WFLOW_CONTRACT,
 } from "@/lib/flow-items/evm"
 import { flowscanTxHref, isEvmAddress } from "@/lib/flow-items/format"
 
@@ -54,6 +54,25 @@ describe("pure parsers", () => {
     expect(seaportSale(seaportTx("0"))).toEqual({ sale: false, reason: "no_flow_sent" })
     expect(seaportSale(seaportTx("1", { status: "error" }))).toEqual({ sale: false, reason: "failed_tx" })
     expect(seaportSale({ to: { name: null }, status: "ok", value: "5" })).toEqual({ sale: false, reason: "not_seaport" })
+  })
+
+  // Shape read 12-06 from three MFL Pack offers accepted on OpenSea (matchAdvancedOrders).
+  const wf = (value: string, from: string, to: string) => ({ token: { address_hash: "0xd3bF53DAC106A0290B0483EcBC89d40FcC961f3e", type: "ERC-20" }, total: { value }, from: { hash: from }, to: { hash: to } })
+  const nftMove = { token: { address_hash: GAIA_EVM_CONTRACT, type: "ERC-721" }, total: { token_id: "443" }, from: { hash: SELLER }, to: { hash: HOLDER } }
+
+  it("wflowPaid: an accepted offer's price is the wrapped FLOW that left the buyer (seller's share + fee)", () => {
+    expect(WFLOW_CONTRACT).toBe("0xd3bf53dac106a0290b0483ecbc89d40fcc961f3e")
+    expect(wflowPaid({ items: [nftMove, wf("50000000000000000", HOLDER, "0xfee"), wf("4950000000000000000", HOLDER, SELLER)], next_page_params: null })).toEqual({ flow: 5, buyer: HOLDER })
+  })
+
+  it("wflowPaid is null, never a guess: two NFTs, another token, two payers, an unread page, nothing paid", () => {
+    const pay = wf("1000000000000000000", HOLDER, SELLER)
+    expect(wflowPaid({ items: [nftMove, nftMove, pay], next_page_params: null })).toBeNull()
+    expect(wflowPaid({ items: [nftMove, { ...pay, token: { address_hash: "0xusdc", type: "ERC-20" } }], next_page_params: null })).toBeNull()
+    expect(wflowPaid({ items: [nftMove, pay, wf("1", SELLER, HOLDER)], next_page_params: null })).toBeNull()
+    expect(wflowPaid({ items: [nftMove, pay], next_page_params: { index: 50 } })).toBeNull()
+    expect(wflowPaid({ items: [nftMove], next_page_params: null })).toBeNull()
+    expect(wflowPaid({})).toBeNull()
   })
 
   it("parseEvmTransfer keeps the token, transaction, parties, time and block", () => {
@@ -187,6 +206,20 @@ describe("runBallerzEvmRead", () => {
     expect(r.ok).toBe(false)
     expect(r.counts).toMatchObject({ sales_found: 0, sale_price_unread: 1, sales_written: 0 })
     expect(writes.some((w) => w.table === "flow_item_sales")).toBe(false)
+  })
+
+  it("an offer accepted in wrapped FLOW is priced from what the buyer paid; an unreadable payment is counted, not stored", async () => {
+    const answers = { "ballerz_templates:select": templates, "flow_items:upsert": { data: [{ nft_id: 8599 }], error: null }, "flow_items:select": { data: [], error: null }, "flow_item_sales:upsert": { data: [{ id: 1 }], error: null } }
+    const moved = { items: [{ token: { address_hash: GAIA_EVM_CONTRACT, type: "ERC-721" }, total: { token_id: "443" }, from: { hash: SELLER }, to: { hash: HOLDER } }, { token: { address_hash: WFLOW_CONTRACT, type: "ERC-20" }, total: { value: "4000000000000000000000" }, from: { hash: HOLDER }, to: { hash: SELLER } }], next_page_params: null }
+    const a = fakeDb(answers)
+    const r = await runBallerzEvmRead(a.db, explorer({ [`/transactions/${TX}`]: seaportTx("0"), [`/transactions/${TX}/token-transfers`]: moved }), "2026-12-06T21:30:00.000Z")
+    expect(r.ok).toBe(true)
+    expect(r.counts).toMatchObject({ sales_found: 1, sales_from_accepted_offers: 1, sale_no_flow_sent: 0 })
+    expect(a.writes.find((w) => w.table === "flow_item_sales")!.payload).toEqual([expect.objectContaining({ nft_id: 443, price_usd: 100, currency: "FLOW" })])
+    const b = fakeDb(answers)
+    const r2 = await runBallerzEvmRead(b.db, explorer({ [`/transactions/${TX}`]: seaportTx("0"), [`/transactions/${TX}/token-transfers`]: { items: [moved.items[0]], next_page_params: null } }), "2026-12-06T21:30:00.000Z")
+    expect(r2.counts).toMatchObject({ sales_found: 0, sale_no_flow_sent: 1 })
+    expect(b.writes.some((w) => w.table === "flow_item_sales")).toBe(false)
   })
 
   it("a transfer that is not an OpenSea purchase is counted, never stored as a sale", async () => {

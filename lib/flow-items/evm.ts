@@ -20,8 +20,9 @@
 // Honesty rules:
 //   * the token list is a CENSUS only when it is complete (rows == the contract's total supply).
 //     An incomplete list still stores what it read, retires nobody, and fails the run.
-//   * a sale is stored only when its price is certain: one NFT in the transaction, FLOW sent with
-//     it, and a FLOW/USD price read for that time. Anything else is counted, never guessed.
+//   * a sale is stored only when its price is certain: one NFT in the transaction, paid in FLOW
+//     sent with the call or (an accepted offer) in wrapped FLOW from one wallet, and a FLOW/USD
+//     price read for that time. Anything else is counted, never guessed.
 //   * a Baller the token metadata cannot tie to exactly one catalog template is counted, not stored.
 
 import { BALLERZ_COLLECTION_ID, BALLERZ_SET_IDS } from "@/lib/flow-items/registry"
@@ -149,8 +150,8 @@ export type SaleVerdict =
 
 /**
  * Pure: is this transaction an OpenSea purchase paid in FLOW? It must have succeeded, been sent
- * to the contract the explorer names Seaport, and carried FLOW (a bid accepted in wrapped FLOW
- * carries none — counted as `no_flow_sent`, not priced from a guess).
+ * to the contract the explorer names Seaport, and carried FLOW. An accepted offer carries none
+ * (`no_flow_sent`): its price is read from the wrapped FLOW that moved, by wflowPaid.
  */
 export function seaportSale(txRaw: unknown): SaleVerdict {
   const tx = rec(txRaw)
@@ -160,6 +161,34 @@ export function seaportSale(txRaw: unknown): SaleVerdict {
   try { wei = BigInt(String(tx.value ?? "0")) } catch { wei = BigInt(0) }
   if (wei <= BigInt(0)) return { sale: false, reason: "no_flow_sent" }
   return { sale: true, flow: Number(wei / BigInt(1e12)) / 1e6, buyer: hashOf(tx.from) }
+}
+
+/** Wrapped FLOW on Flow EVM: what an accepted OpenSea offer is paid in. */
+export const WFLOW_CONTRACT = "0xd3bf53dac106a0290b0483ecbc89d40fcc961f3e"
+
+/**
+ * Pure: the FLOW an accepted offer paid, from the transaction's token transfers — or null when
+ * the price is not certain. Certain = exactly one NFT moved, every other transfer is wrapped
+ * FLOW, and all of it left ONE wallet (the buyer: seller's share + OpenSea's fee).
+ */
+export function wflowPaid(transfersRaw: unknown): { flow: number; buyer: string } | null {
+  const body = rec(transfersRaw)
+  if (!Array.isArray(body.items) || (body.next_page_params !== null && body.next_page_params !== undefined)) return null
+  let nfts = 0
+  let wei = BigInt(0)
+  const payers = new Set<string>()
+  for (const raw of body.items) {
+    const x = rec(raw)
+    const token = rec(x.token)
+    if (token.type === "ERC-721") { nfts++; continue }
+    const addr = typeof token.address_hash === "string" ? token.address_hash.toLowerCase() : null
+    const from = hashOf(x.from)
+    if (token.type !== "ERC-20" || addr !== WFLOW_CONTRACT || !from) return null
+    try { wei += BigInt(String(rec(x.total).value ?? "")) } catch { return null }
+    payers.add(from)
+  }
+  if (nfts !== 1 || payers.size !== 1 || wei <= BigInt(0)) return null
+  return { flow: Number(wei / BigInt(1e12)) / 1e6, buyer: [...payers][0] }
 }
 
 /** FLOW/USD at a moment (DefiLlama's historical price), or null when it could not be read. */
@@ -289,14 +318,25 @@ export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: st
     counts.sales_known_before = known.size
 
     const sales: Array<Record<string, unknown>> = []
-    let txUnread = 0, notSeaport = 0, multiItem = 0, noFlow = 0, priceUnread = 0, failedTx = 0
+    let txUnread = 0, notSeaport = 0, multiItem = 0, noFlow = 0, priceUnread = 0, failedTx = 0, offers = 0
     for (const [tx, ts] of candidates) {
       if (known.has(tx)) continue
       let raw: unknown
       try { raw = await fetchJson(`${EXPLORER}/transactions/${tx}`) } catch { txUnread++; continue }
-      const v = seaportSale(raw)
-      if (!v.sale) { if (v.reason === "not_seaport") notSeaport++; else if (v.reason === "failed_tx") failedTx++; else noFlow++; continue }
+      const direct = seaportSale(raw)
+      if (!direct.sale && direct.reason !== "no_flow_sent") { if (direct.reason === "not_seaport") notSeaport++; else failedTx++; continue }
       if (ts.length !== 1) { multiItem++; continue }
+      // No FLOW sent with the call: an accepted offer, paid in wrapped FLOW inside the transaction.
+      let v: { flow: number; buyer: string | null }
+      if (direct.sale) v = direct
+      else {
+        let moved: unknown
+        try { moved = await fetchJson(`${EXPLORER}/transactions/${tx}/token-transfers`) } catch { txUnread++; continue }
+        const paid = wflowPaid(moved)
+        if (paid === null) { noFlow++; continue }
+        v = paid
+        offers++
+      }
       const t = ts[0]
       if (!t.at || t.block === null) { txUnread++; continue }
       const usd = await flowUsdAt(t.at, fetchJson)
@@ -312,6 +352,7 @@ export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: st
     counts.not_seaport = notSeaport
     counts.sale_multi_item = multiItem
     counts.sale_no_flow_sent = noFlow
+    counts.sales_from_accepted_offers = offers
     counts.sale_failed_tx = failedTx
     counts.sale_price_unread = priceUnread
     let salesWritten = 0
