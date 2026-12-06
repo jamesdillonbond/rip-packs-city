@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 3:55 PM PT — 🔁 pulled back (code) — BALLERZ OpenSea asks wait for `OPENSEA_API_KEY`; the free-tier key cannot be issued from Vercel (Cowork cloud, attended)
+
+- **What happened:** the 3:49 PM PT build asked OpenSea for its no-signup free-tier key on each run. From the cloud session that call answered 201; from Vercel it answered `HTTP 429` on 3 of 3 runs. Nothing was written; each run failed loudly (three `ballerz-opensea-asks` rows, ok=false).
+- **Now:** the route runs the asks step only when `OPENSEA_API_KEY` is set; without it the step is not attempted (no row, `asks.attempted=false` in the JSON) and pages keep the "See it on OpenSea" link with no listing claim. The reader of the API book, its tests, `flow_item_asks` and the page wording stay.
+- **For Trevor:** create a key at opensea.io → Settings → Developer, set it as `OPENSEA_API_KEY` in Vercel, redeploy. Steps in `ballerz.md`. I do not enter API keys into Vercel.
+- **Residue:** six failed `ballerz-opensea-asks` rows today (three from the page read, three from the key call) until retention (~73 h); no watch reads that name.
+- **Revert:** not applicable (a gate on an env var).
+
 ### 2026-12-06 · 3:35 PM PT — 🛠️ shipped (code + docs + one scheduled task) — Disney Pinnacle thread closed: concierge set checklist, the 12-08 read as a standalone task, every open item built or decided (Cowork cloud, attended; Trevor: "Don't stop until you've completed everything unresolved from this thread … Move all scheduled tasks to outside of this thread. Then update any relevant documentation before I archive this thread")
 - **Concierge.** `get_team_checklist` kind `set` on Pinnacle: a short set name is resolved against the catalog (several matches are offered back, never guessed), and the answer carries `by_finish` (designs held, designs to buy, cost per finish). The per-finish calculation moved to `lib/pinnacle/finish-progress.ts` so the set page and the concierge share it.
 - **Scheduled task, outside this thread:** `RPC: Pinnacle wallet backlog cleared? (12-08)` (`trig_01LPRT6sZDx5UQYymcCeNvdD`), one run Tue 12-08 1:07 PM PT, read-only on the database, writes its line to the strategy doc and the ledger. The ask-cap falsifier already had its own (`RPC: Pinnacle askcap + wallet-backfill deadline falsifiers (12-09)`). This thread holds no reminder or task of its own.
