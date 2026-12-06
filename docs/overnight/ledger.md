@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 2:26 PM PT — 🗄️ DB — Panini product pages count players, not names
+
+- **What was wrong:** `panini_product_rollup.players` was `count(DISTINCT player_name)` over every card. A dual card, a nation or poster (Team Badges / World Cup Posters) and a second spelling each counted as a player. The product page prints it as "N players": 2026 Prizm World Cup reads 658 against 553.
+- **Fix:** migration `20261206222617` changes that one expression in `refresh_panini_product_rollup` to the rule the product checklist uses (`20261206220725`, `lib/panini/subjects.ts`). The apply rebuilt the body from the live one and refused unless the base and the result matched the committed file by md5 (base `eb16503c…` = `20261027173341`; result `4afc4008…`).
+- **Not yet verified:** the table refills on the job's next hourly run (job 789, minute 6; 3:06 PM PT). Until then the page still reads 658. Check: `select players from panini_product_rollup where slug = '2026-panini-nft-prizm-world-cup-soccer';` should read 553.
+- **Seen, not changed:** job 789 took 53 to 82 s on its last three runs against pg_cron's 120 s default. `panini_set_progress*` still count names per set (a Team Badges set reads its nations as players).
+- Revert: re-apply the body from `20261027173341`.
+
 ### 2026-12-06 · 2:23 PM PT — 🛠️ shipped (DB + code) — BALLERZ: OpenSea asking prices for Ballerz on Flow EVM, read from OpenSea's item pages (Cowork cloud, attended; Trevor: "Keep going")
 
 - **Correction to my 2:05 PM note to Trevor:** there is no OpenSea API key (Candy went key-free on 11-23); the API answers 401 without one. The ask is read from OpenSea's own item page instead (schema.org JSON-LD; `/item/` is allowed by its robots.txt), with RPC's own user agent.
