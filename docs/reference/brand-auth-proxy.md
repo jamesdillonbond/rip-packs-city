@@ -21,6 +21,12 @@ Same rules apply: every number here is a dated sample - re-measure before quotin
 
 Supabase IMPLICIT flow — magic links return tokens in URL hash fragment (not query). `/auth/confirm` client page parses `window.location.hash` → `setSession`.
 
+⚠ **CORRECTED 2026-12-06: the line above describes `/auth/confirm`, which the emailed link has not reached since the templates moved to the token-hash form (2026-09-02).** The two Supabase sign-in templates link `{{ .SiteURL }}/api/auth/callback?token_hash=…&type=…`; `app/api/auth/callback/route.ts` verifies it server-side and sets the cookies. `/auth/confirm` is only what `emailRedirectTo` names.
+
+**The return path (2026-12-06).** `request-magic-link` builds `emailRedirectTo = <origin>/auth/confirm?redirect=<path>`. The EMAIL is written by the template, so that value reaches the callback only if the template carries it (`&redirect={{ .RedirectTo }}`). For three months it did not, and every sign-in that began off the dashboard landed on it (12 of 12 since 11-07) while the route's own tests passed: they exercise `?redirect=/x`, a link no email ever contained. The callback now takes, in order: `?redirect=` as a path or as our own absolute `/auth/confirm?redirect=` (`safeRedirectFromCallback`, own origin only), then the `rpc_post_auth` cookie set in the asking browser, then `/`. ⛔ **Verify a sign-in change from behaviour, not from the route test:** `usage_events` `magic-link-requested.metadata.next` against the first signed-in `page-view` path for the same `vid`.
+
+**The code (2026-12-06).** The same email carries Supabase's 6-digit OTP (`{{ .Token }}`). `POST /api/auth/verify-code` verifies it (`type: "email"`, capped per address and per IP, fail closed) and signs in the tab that asked. A mail app opens the link in its own browser: 10 of 26 new members since 11-06 were first seen signed in on a browser that was not the one they asked from. Template state: `docs/operations/auth-email-templates.md`.
+
 Resend SMTP via apex `rippackscity.com` (DKIM/SPF/MX at `send.rippackscity.com`, `From=noreply@rippackscity.com`). Gate at `/api/auth/request-magic-link` calls `check_email_allowed` RPC server-side.
 
 Domain: `www.rippackscity.com` canonical (migrated May 3, commit `d26ceac`); old `rip-packs-city.vercel.app` 308-redirects via 3 Vercel domains.

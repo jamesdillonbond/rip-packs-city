@@ -283,6 +283,24 @@ Done 10-15 → 10-17 (Claude Code cloud, session_014vWuubmVKLyyyMQAwWzT2W; Trevo
 - **Status 11-21 ~5:30 PM PT:** CI green on `e0848a0` and `205d36a`. The 11-21 9:17 AM PT Day-1 run was ok with 0 candidates (no signups 11-18..11-21), so the alert line has not been sent yet; its first use is the Mon 11-23 weekly run. Live check: the signed-out email link reaches `/login?next=/alerts?from=email&…` with the query intact.
 - **Next read on/after Tue 11-24** (a scheduled check is set for 9:12 AM PT): the 11-23 weekly email's `sent` vs ~50–53 eligible and `alert_player` in its payloads; visits with `utm_source=email`; `alert_subscriptions` created after 11-23; whether massdog23 / cmnkb8 return.
 
+## ⭐ NEW 2026-12-06 — ONBOARDING, CONCIERGE AND ACTIVITY AUDIT, 11-22 → 12-05 PT (two PT weeks by `scripts/demand-read.sql`; Cowork cloud; full report: Project doc `claude/onboarding-concierge-activity-audit-2026-12-06.md`)
+
+Dated samples, read 12-06 ~9:10-9:30 AM PT.
+
+| PT week | 11-22 → 11-28 | 11-29 → 12-05 |
+|---|---:|---:|
+| Engaged browsers (script) | 45 | 156 (78 minus Meta's agent on 12-04 evening) |
+| External signed-in members | 11 | 12 |
+| Signups (minus internal) | 2 | 3 |
+| Visits: direct / Google / ChatGPT / X / email | 264 / 18 / 20 / 2 / 4 | 591 / 26 / 17 / 7 / 4 |
+| Concierge human messages (sessions) | 0 (0) | 4 (3) |
+
+- Two-week funnel (non-bot `funnel_events`): 52 home views → 36 wallet look-ups → 9 sign-in clicks → 5 accounts → 3 saved a wallet → 2 active on a second day.
+- 16 of the 26 accounts created since 11-08 came in the three Dame Time days; the 26 days since produced 10.
+- Shipped the same morning (ledger 12-06 10:24 AM PT): the sign-in return path, the sign-in code, concierge and value-page fixes, crawler tagging, new onboarding events.
+- **Next read owes:** `sign-in-code` outcomes; `first-run-tour-ended` `at` distribution; `dashboard-wallet-save` outcomes against accounts with no wallet; whether sign-ins that start off the dashboard now land where they started; `new-on-rpc-click` after the restyle. Compare engaged browsers against the 78, not the 156.
+- **Not built, Trevor's call:** a "follow this rookie class" email on the rookie board (Google's largest landing, 19 in 14 days, 0 taps on its current next step).
+
 ## ⭐ NEW 2026-11-17 — ACTIVITY REVIEW, 11-10 8:30 PM → 11-17 8:30 PM PT (rolling 7 days by `scripts/demand-read.sql`, crawler rule fixed the same night; Claude Code cloud; full report: Project doc `claude/activity-review-2026-11-17-week.md`)
 
 - **Engaged browsers 134 → 82** (−39 %), engaged visits 406 → 188. **X visits 85 → 8** after Dame Time ended; **Google 17 → 23**, now the top outside source (17 of 23 one-page). Signed-in external users 29; daily 22 (11-10) → 2 (11-15) → 9 / 7 (11-16/17, after the claim and weekly emails).
