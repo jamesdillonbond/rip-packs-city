@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 12:17 PM PT — 🛠️ shipped (DB) — Panini set-sales cache: every 3 hours with a 300 s budget, not hourly (Cowork cloud; follow-up to my 11:02 AM PT entry)
+- The 12:15 PM PT rebuild took 82.1 s (14.8 s at 11:15) against pg_cron's 120 s default; one slow hour from a kill. `20261206201643`: job 979 now `15 */3 * * *` with `SET statement_timeout = '300s'`, and `panini_set_sales_cached` serves a row up to 7 hours old (was 3) before falling back to the live read.
+- Also corrected in the 12:09 PM PT entry: the hot walker's tell is `extra #>> '{enum,order_mode}'` (the enum record is nested), not `extra->>'order_mode'`.
+- Revert: re-apply the function body and `cron.schedule` call from `20261206185917`.
+
 ### 2026-12-06 · 12:14 PM PT — 📝 docs only — BALLERZ: both follow-up scheduled tasks are in place (Cowork cloud, attended; Trevor: "I've flipped to manual approval")
 
 - **What:** no code or DB change. The 12-16 Dune task (`trig_01Gm5GcD6GC8Gf2VAuSXoVFU`) step 1 now targets only the Ballerz the census has not located: wallet addresses from Gaia deposits into `flow_wallet_candidates`, then `task=census`. New one-off `trig_01JeQgvDXXn47L6QhY4YpHZA` (Sun 12-20 1:20 PM PT, bound to Trevor's computer) reads Search Console for `/sitemap/9.xml` and the Baller pages. `ballerz.md` Next 1 and 3 and the session log say so; the earlier "refused / left for Trevor" lines are gone.
@@ -28,7 +33,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **DB `20261206194811`** (`audit_20261206_panini_recently_sold_pskus`, applied): `panini_recently_sold_pskus(days)` returns the editions with a sale in the window as one jsonb array (anon EXECUTE revoked).
 - **Route** `app/api/cron/panini-ingest` GET + `lib/chains/panini/hot-walk.ts`: every answer carries `hot_available` (sold in 30 days, last seen 36-120 h ago, admitted product; 5,359 at apply, capped at 1,200 a run) and `hot_error`; `?focus=1&hot=1` answers `hot: true` with those cards as `priority_pskus` and no known list, grid or pack page. Over 120 h is left out on purpose: those are the scheduled walk's next targets and both processes read their lists at run start.
 - **Runner** `scripts/ingest-panini-runner.mjs` + `scripts/panini-focus-child.mjs`: with no product to focus on and `hot_available` > 0, the scheduled run starts its child in hot mode (`PANINI_HOT=1`); the child walks only the served list and exits if the answer is not a hot one (an older deploy, a product focus that appeared, an empty list). A product focus always wins.
-- **Not verified from here:** the runner half. It reaches the box on its next pull; the tell is a `panini-run.log` line "focus child: starting - hot: N recently sold cards waiting" and `panini-ingest-enum` rows whose `extra->>'order_mode'` starts with "hot:". A scheduled task reads both (12-07 and 12-13).
+- **Not verified from here:** the runner half. It reaches the box on its next pull; the tell is a `panini-run.log` line "focus child: starting - hot: N recently sold cards waiting" and `panini-ingest-enum` rows whose `extra #>> '{enum,order_mode}'` starts with "hot:". A scheduled task reads both (12-07 and 12-13).
 - **Off switches:** Vercel env `PANINI_HOT_WALK=0` + redeploy (the route serves no hot list); on the box `PANINI_HOT_SPAWN=0` (hot mode only) or `PANINI_FOCUS_SPAWN=0` (no child at all).
 - Revert: revert this commit by message ("recently sold second walker"); `DROP FUNCTION public.panini_recently_sold_pskus(integer)`.
 
