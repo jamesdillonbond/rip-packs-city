@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 12:16 PM PT — 🛠️ shipped (code) — Fast Break reader: each card's verdict named from its own card, never a neighbour's (scheduled Fast Break sync, then Trevor: "Keep going")
+- **Found by the 11:50 AM PT sync's check:** Pro "71 ready to field" vs 65 stored ELIGIBLE. Live DOM: 66 ELIGIBLE cards + 5 lineup starters = 71. The lost card was Fred VanVleet: no season line ("—" PTS, no "GP"), so the reader's name lookup climbed out of his card into the grid and took its first name (Anthony Edwards, OUT); the duplicate was dropped.
+- **Worse shape, same climb:** a rule-failing card carries no "plays left" title and is never read itself, so a no-season-line ELIGIBLE card behind one files THAT player as ELIGIBLE (a fieldable claim Top Shot refuses). Tonight's stored rows checked: no such row.
+- **Fix** `lib/fast-break/topshot-sync.ts`: name from `closest("[data-eligibility]")`, the old climb only when there is none. Test in `__tests__/fast-break-classic-lineup-reader.test.ts` (red on the old reader: it returned Kevin Porter Jr. ELIGIBLE). Also documented a fifth live value, `FATIGUED` ("No plays left"; `/tonight` already excludes it): docs/features/fast-break.md.
+- Revert: revert the commit by message ("reader names each card from its own card").
+
 ### 2026-12-06 · 12:09 PM PT — 🛠️ shipped (DB + code; runner half lands on the box's next pull) — Panini: a second walker for recently sold cards, beside the scheduled walk (Cowork cloud; Trevor: "Connect to the repo and do all you can. Don't leave anything unresolved")
 - **Why:** the scheduled walk prices 8.4-10.2k editions a day against 62,099, a ~6.5-day pass, so a sale reached RPC a median 80-145 hours after it happened. 11,031 editions had a sale in the last 30 days. The morning's handoff called this a laptop job; it is not — the runner already starts a child process on the route's say-so (the 11-22 NWSL focus scan).
 - **DB `20261206194811`** (`audit_20261206_panini_recently_sold_pskus`, applied): `panini_recently_sold_pskus(days)` returns the editions with a sale in the window as one jsonb array (anon EXECUTE revoked).
