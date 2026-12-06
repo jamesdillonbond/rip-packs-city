@@ -289,6 +289,17 @@ A one-off Playwright loop (session scratch, not committed) over 15 onboarding su
 - **The signed-in branch of a PUBLIC page renders with the identity mocks above at any width and theme.** Session-gated routes then answer 401 and a made-up username 404s in `/api/wallet-search`: harness artefacts, not findings. The dashboard itself is behind the proxy, so it still needs `qa-session.mjs` or Trevor's browser.
 - **Trevor's Chrome, minimised:** `innerWidth` reads 0 or a remembered size, `resize_window` is refused ("bounds must be at least 50% within visible screen space"), every screenshot times out, and recharts draws nothing at zero width. The site refuses framing and the browser blocks a scripted popup, so there is no phone-width view of a signed-in page from there. Computed-style reads still work while the tab answers; say which widths were measured.
 
+## Placeholders that fit — `placeholder-fit.mjs` (2026-12-06)
+
+`node scripts/qa/placeholder-fit.mjs --width 320 /path …` (and again at 390) measures
+every visible placeholder against its field's content box and exits 1 if any is
+cut. Neither axe nor `mobile-sweep.mjs` sees this. ⚠ **Run it over the whole path
+list:** the first four-way sweep of 12-06 opened 15 onboarding paths, called the
+phone clean, and never opened `/<collection>/collection`, where every binder search
+was cut at 390 (and the squeeze board's player field). `RPC_QA_INJECT_CSS` lets you
+try a CSS fix against production before shipping it.
+In the cloud sandbox pass `RPC_QA_CHROME=$(ls -d /opt/pw-browsers/chromium-*/chrome-linux*/chrome | head -1)`, as for the sweep.
+
 ## API answers across collections — `api-collection-probe.mjs` (2026-12-04)
 
 `mobile-sweep.mjs` reads pages. This reads the API under them, and asks one question no single-route

@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 3:58 PM PT — 🛠️ shipped (code) — Placeholders that fit on a phone: every collection's binder search, the value page's retry box, the squeeze board, the home hero at 320 px; new `scripts/qa/placeholder-fit.mjs` (Claude Code cloud, attended; Trevor: "Don't stop until … nothing left")
+
+- Re-measured at 320 and 390 px on production over a wider path list than the 12-06 sweep (which opened 15 onboarding paths): every `/<collection>/collection` binder search was cut at 390 (All Day 380 px of text in 308; UFC and Candy 484), the value page's "Try another…" box (347 in 233), the squeeze board's player field (183 in 128), and at 320 the home hero (156 in 144).
+- Fix: binder search and value page pick a compact line on a phone (`useNarrowViewport`); squeeze shows "Player name"; at ≤360 px the ANALYZE button's padding goes 22 → 12 px a side (measured with the rule injected on prod: home fits at 320). Guards added to `component-WalletSearch-compact-placeholder.test.tsx`; planted a 30-character line → red.
+- New instrument `scripts/qa/placeholder-fit.mjs` (README section): neither axe nor `mobile-sweep.mjs` measures text inside a field.
+- Scheduled follow-ups moved out of the onboarding thread: the in-thread 3:55 PM Panini batch check is deleted; standalone task "RPC: linked Panini profile walks, day-one read after the fit-to-finish fix (12-07)" runs 12-07 2:13 PM PT (read-only; writes "Read 12-07" into the inbox filing and the Project audit doc). First evidence already in: the 3:20 PM batch walked knotbean for 8.2 min and completed (was capped at 4).
+- Revert: revert this commit (find by message). No DB change.
+
 ### 2026-12-06 · 3:55 PM PT — 🔁 pulled back (code) — BALLERZ OpenSea asks wait for `OPENSEA_API_KEY`; the free-tier key cannot be issued from Vercel (Cowork cloud, attended)
 
 - **What happened:** the 3:49 PM PT build asked OpenSea for its no-signup free-tier key on each run. From the cloud session that call answered 201; from Vercel it answered `HTTP 429` on 3 of 3 runs. Nothing was written; each run failed loudly (three `ballerz-opensea-asks` rows, ok=false).

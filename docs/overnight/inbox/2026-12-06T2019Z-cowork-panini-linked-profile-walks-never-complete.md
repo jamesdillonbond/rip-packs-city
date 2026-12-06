@@ -18,3 +18,9 @@ Read-only finding. Nothing in the Panini walker, its receiver or its schedule wa
 - **Not a lever:** raising the cap alone. At 40 s a collection, a 10-minute cap completes 15 collections and the 2-hourly batch then reaches three or four profiles instead of nine.
 - **Falsifier for any fix:** `count(*) filter (where (extra->>'complete')::boolean)` over a day of `panini-collector-walk` rows must rise well above today's ~10 %, and `panini_collector_walks.last_complete_at` must move for `jamesdillonbond`, `sealsjr`, `wizwit`, `blazers`, `knotbean`, `joesplosion`, `sdb`.
 - **Related, already known:** six usernames have answered `usernotfound` since 09-29/30 and are still walked (noted in the 12-06 Panini audit as left alone).
+
+## Status 2026-12-06 3:58 PM PT
+
+- Options 1 and a variant of 3 shipped (ledger 1:29 PM and 2:08 PM PT): the start collection rotates every 2-hour slot, and a profile that fits the batch's remaining time runs past 4 minutes (up to 20) and finishes. Per-collection timing posts as `extra.timing` from the laptop's 4 PM self-update.
+- First evidence: in the 3:20 PM PT batch `knotbean` ran 8.2 min and completed.
+- **Read owed:** a standalone scheduled task "RPC: linked Panini profile walks, day-one read after the fit-to-finish fix (12-07)" runs 12-07 2:13 PM PT (read-only). It checks the falsifier above, the seven long profiles, and which part of a collection's ~40 s dominates, and appends "Read 12-07" here. Option 2 (per-collection completeness at the receiver) is still open and wants its own pass.
