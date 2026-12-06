@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-05 · 6:10 PM PT — Dependabot: dev-only `cross-spawn` 7.1.0 → 7.1.2 (HIGH, #38) and `minimatch` 11.0.9 → 11.0.10 under typescript-estree (LOW, #39) (Claude Code, autonomous)
+
+- **Shipped:** `package.json` override `@typescript-eslint/typescript-estree > minimatch` 11.0.9 → 11.0.10; `package-lock.json` edits ONLY those two entries (a plain `npm install` also stripped six `libc` fields — npm-version noise, not kept). Both packages are eslint/tsc tooling; nothing in the runtime bundle.
+- **Verified:** `npm ci` clean; `npm ls` shows cross-spawn 7.1.2, minimatch 11.0.10; `npm run preflight` 5/5 (tsc, ci:guards, lint:ratchet, 261 test files / 3,132 tests).
+- **Revert:** revert the commit "deps: cross-spawn 7.1.2 and minimatch 11.0.10 (Dependabot #38, #39)".
+
 ### 2026-12-05 · 6:00 PM PT — APPLIED the Fast Break Historic schedule migration (Claude Code, autonomous; Trevor: "Keep going and work through all you can")
 
 - **Shipped (prod DB only):** `apply_migration` of the committed `20261206000500_audit_20261205_fast_break_historic_schedule_and_holland_alias.sql`, byte-for-byte (stamped `20261206015635`, same name; parity matches by name). Closes the 4:50 PM hand-off to Cowork (filing `2026-12-06T0050Z`; Cowork had not applied it).
