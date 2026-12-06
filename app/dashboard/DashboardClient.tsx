@@ -834,6 +834,11 @@ function ProfilePageInner() {
     }
     const chain = detectAddressChain(raw);
     const candy = getPublishedCollection("candy-mlb");
+    // 2026-12-06: this save had no event, so "signed up, never saved a wallet"
+    // (5 of 26 accounts since 11-08) could not be split into never tried and
+    // tried and failed. One beacon per attempt: the kind of identifier and how
+    // it ended. Never the identifier itself.
+    const saveKind = isAptosAccountAddress(raw) ? "aptos" : chain === "solana" ? "solana" : chain === "cadence" ? "flow_address" : "username";
 
     setUsernameSaving(true);
     setUsernameError(null);
@@ -854,6 +859,7 @@ function ProfilePageInner() {
         });
         const saveData = await saveRes.json().catch(() => ({}));
         if (!saveRes.ok) throw new Error(saveData.error === "address_chain_mismatch" ? saveData.message : (saveData.message || saveData.error || `HTTP ${saveRes.status}`));
+        track("dashboard-wallet-save", { kind: saveKind, outcome: "ok" });
         pushToast(`Loaded UFC Strike Aptos wallet ${truncateAddress(address)}`, "success");
         setUsernameInput("");
         setShowAddWallet(false);
@@ -875,6 +881,7 @@ function ProfilePageInner() {
         });
         const saveData = await saveRes.json().catch(() => ({}));
         if (!saveRes.ok) throw new Error(saveData.error || `HTTP ${saveRes.status}`);
+        track("dashboard-wallet-save", { kind: saveKind, outcome: "ok" });
         pushToast(`Loaded Candy wallet ${truncateAddress(address)}`, "success");
         pushToast("Indexing your Candy collection — this usually takes 30-60 seconds", "info");
         setUsernameInput("");
@@ -897,6 +904,7 @@ function ProfilePageInner() {
       }
       const addr = data.walletAddress as string;
       const count = Array.isArray(data.associatedCollections) ? data.associatedCollections.length : 0;
+      track("dashboard-wallet-save", { kind: saveKind, outcome: "ok", collections: count });
       pushToast(`Loaded wallet ${truncateAddress(addr)} across ${count} collections`, "success");
       pushToast(
         `Indexing your moments across ${count} collections — this usually takes 30-60 seconds`,
@@ -925,6 +933,7 @@ function ProfilePageInner() {
       await refresh();
       startIndexingPoll();
     } catch (err: any) {
+      track("dashboard-wallet-save", { kind: saveKind, outcome: "error" });
       setUsernameError(err.message || "Failed to resolve");
     } finally {
       setUsernameSaving(false);
@@ -1141,8 +1150,6 @@ function ProfilePageInner() {
           <>
             <ChallengeProgressNudge />
             <FirstAlertPrompt />
-            {/* 2026-11-30: what shipped lately (expires per item) — see NewOnRpcStrip.tsx. */}
-            <NewOnRpcStrip />
           </>
         )}
         {/* ── Hero: onboarding CTA / HeroMoment / Trophy Case ── */}
@@ -1315,6 +1322,12 @@ function ProfilePageInner() {
           ) : null
         })()}
         </div>
+
+        {/* 2026-11-30: what shipped lately (expires per item) — see NewOnRpcStrip.tsx.
+            2026-12-06: moved here from above the totals. Up there it took the top
+            221 px of the dashboard, ahead of the member's own numbers, and in two
+            weeks was shown 15 times and clicked 0. */}
+        {!heroFormShown && <NewOnRpcStrip />}
 
         {/* ── Saved Wallets ── */}
         <section className="rpc-section" data-tour-anchor="saved-wallets-card">
@@ -1861,6 +1874,20 @@ function SignInBanner({
         one that isn&apos;t yours. To mark a wallet as <em>yours</em>, use the
         verify step once it&apos;s loaded.
       </div>
+
+      {/* 2026-12-06: a Panini collector had no way forward from this form either. The
+          field above cannot take a Panini username (it would go to the Top Shot
+          resolver), and the Panini panel sits a screen further down with nothing here
+          pointing at it. 3 of the 5 accounts since 11-08 that never saved a wallet came
+          from Google, whose landings are the rookie board and Panini pages. */}
+      {getPublishedCollection("panini-blockchain") ? (
+        <div style={{ fontFamily: monoFont, fontSize: 11, color: "var(--rpc-text-muted)", lineHeight: 1.5, maxWidth: 620, marginTop: 8 }}>
+          Collect Panini cards? Those are linked by Panini username, not a wallet.{" "}
+          <a href="#panini-username" style={{ color: "var(--rpc-red-text)", textDecoration: "underline" }}>
+            Link your Panini username below →
+          </a>
+        </div>
+      ) : null}
 
       {/* 2026-11-27: a visitor with no collection yet (or no idea which wallet holds it) had no
           way forward from this form. */}

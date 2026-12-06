@@ -265,6 +265,14 @@ describe("POST /api/telemetry", () => {
       expect(state.insert.metadata).toEqual({ path: "/insights", automated: true, automated_by: "lightpanda" })
     })
 
+    // 2026-12-06: Meta's agent runs our JS under a desktop-Chrome UA with one token
+    // appended. Untagged, its 78 binder loads on 12-04 read as people.
+    it("tags Meta's external agent (12-04's 78 'engaged browsers') and keeps the row", async () => {
+      const ua = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 (compatible; meta-externalagent/1.1)"
+      await post(req({ feature: "search-executed", metadata: { collection: "candy-mlb" } }, false, ua))
+      expect(state.insert.metadata).toEqual({ collection: "candy-mlb", automated: true, automated_by: "meta-externalagent" })
+    })
+
     // `view`, not `page-view`: our own sweeps' PAGE VIEWS (headless Chrome, Playwright)
     // are counted instead of stored since 2026-11-09 (pinned below). The tag itself
     // still applies to every other beacon from these agents.

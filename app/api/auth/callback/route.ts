@@ -5,12 +5,11 @@
 // exchange/verify into a session (cookies set on the response) and redirect to
 // the ?redirect= target if it's a same-site path, else "/".
 
-import { NextRequest, NextResponse, after } from "next/server"
+import { NextRequest, NextResponse } from "next/server"
 import { createServerClient } from "@supabase/ssr"
 import type { EmailOtpType } from "@supabase/supabase-js"
-import { supabaseAdmin } from "@/lib/supabase"
-import { safeRedirectPath } from "@/lib/auth/safe-redirect"
-import { sendAccountWelcomeOnce } from "@/lib/welcome/send-account-welcome"
+import { POST_AUTH_COOKIE, safeRedirectFromCallback, safeRedirectPath } from "@/lib/auth/safe-redirect"
+import { recordLandedSession } from "@/lib/auth/landed-session"
 
 const VALID_OTP_TYPES: ReadonlySet<EmailOtpType> = new Set([
   "signup",
@@ -20,37 +19,6 @@ const VALID_OTP_TYPES: ReadonlySet<EmailOtpType> = new Set([
   "email_change",
   "email",
 ])
-
-async function touchUserProfile(userId: string) {
-  // Mirrors /api/profile/touch — kept in-process here so the redirect response
-  // can issue without a second round-trip. ON CONFLICT (id) preserves
-  // user-set fields like display_name, username, wallet_address.
-  const now = new Date().toISOString()
-  const { error } = await (supabaseAdmin as any)
-    .from("user_profiles")
-    .upsert(
-      { id: userId, last_active_at: now, updated_at: now },
-      { onConflict: "id", ignoreDuplicates: false }
-    )
-  if (error) {
-    console.log("[auth/callback] user_profiles upsert failed:", error.message)
-  }
-}
-
-// 2026-10-11 (platform review M2) — the one-time welcome email. The DB claim
-// (claim_welcome_email) decides idempotently whether anything is sent, so this
-// may run on every sign-in from every creation path and no account is welcomed
-// twice; accounts that predate the feature are 'pre_existing' and never claim.
-// Scheduled AFTER the response so a slow Resend call never delays the redirect,
-// and wrapped so a scheduling failure never fails a sign-in.
-function scheduleWelcome(user: { id: string; email?: string | null }) {
-  const run = () => sendAccountWelcomeOnce({ userId: user.id, email: user.email })
-  try {
-    after(run)
-  } catch {
-    void run()
-  }
-}
 
 export async function GET(req: NextRequest) {
   const url = new URL(req.url)
@@ -69,7 +37,19 @@ export async function GET(req: NextRequest) {
   // second producer (a dashboard email template, a future OAuth provider)
   // would have re-opened it. The fallback stays "/" (this route's historical
   // default), not DEFAULT_POST_AUTH_PATH, so nothing but the rejection changes.
-  const safeRedirect = safeRedirectPath(redirectParam) ?? "/"
+  //
+  // 2026-12-06 — WHERE THE RETURN PATH COMES FROM. The emailed link is built by
+  // the Supabase template, which until today carried no `redirect` at all, so
+  // this line always took the "/" fallback and every sign-in landed on the
+  // dashboard (12 of 12 that started elsewhere since 11-07). Two sources now,
+  // both sanitised to a same-origin PATH:
+  //   1. `?redirect=` — a plain path, or the template's `{{ .RedirectTo }}`
+  //      (our own absolute /auth/confirm?redirect=<path>), unwrapped.
+  //   2. the `rpc_post_auth` cookie request-magic-link set in THIS browser —
+  //      what still works if a template is ever reset in the dashboard.
+  const cookieNext = safeRedirectPath(req.cookies.get(POST_AUTH_COOKIE)?.value)
+  const safeRedirect =
+    safeRedirectFromCallback(redirectParam, [url.origin, process.env.NEXT_PUBLIC_SITE_URL]) ?? cookieNext ?? "/"
 
   // Supabase-side failure surfaced in the redirect URL (expired link, denied, etc).
   if (!code && !tokenHash && errorDescription) {
@@ -92,6 +72,10 @@ export async function GET(req: NextRequest) {
   }
 
   const response = NextResponse.redirect(new URL(safeRedirect, req.url))
+  // Spent either way: a later sign-in must not inherit this one's destination.
+  if (req.cookies.get(POST_AUTH_COOKIE)) {
+    response.cookies.set({ name: POST_AUTH_COOKIE, value: "", path: "/", maxAge: 0 })
+  }
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -119,8 +103,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.redirect(target)
     }
     if (data?.user?.id) {
-      await touchUserProfile(data.user.id)
-      scheduleWelcome(data.user)
+      await recordLandedSession(data.user, "auth/callback")
     }
     return response
   }
@@ -146,8 +129,7 @@ export async function GET(req: NextRequest) {
   }
 
   if (data?.user?.id) {
-    await touchUserProfile(data.user.id)
-    scheduleWelcome(data.user)
+    await recordLandedSession(data.user, "auth/callback")
   }
 
   return response

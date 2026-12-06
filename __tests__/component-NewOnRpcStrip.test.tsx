@@ -5,8 +5,8 @@ import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/re
 // 2026-11-30 activity review: new pages had zero external views; the weekly email brought ~4
 // clicks a week. The dashboard strip shows the same expiring list (weekly-digest-news.ts).
 vi.mock("next/link", () => ({
-  default: ({ children, href, onClick }: { children?: React.ReactNode; href?: string; onClick?: () => void }) => (
-    <a href={href} onClick={(e) => { e.preventDefault(); onClick?.() }}>{children}</a>
+  default: ({ children, href, onClick, style }: { children?: React.ReactNode; href?: string; onClick?: () => void; style?: React.CSSProperties }) => (
+    <a href={href} style={style} onClick={(e) => { e.preventDefault(); onClick?.() }}>{children}</a>
   ),
 }))
 const track = vi.fn()
@@ -32,7 +32,15 @@ describe("NewOnRpcStrip", () => {
   it("lists every current item, linking to it", async () => {
     render(<NewOnRpcStrip />)
     await screen.findByTestId("new-on-rpc")
-    for (const i of currentNewItems(new Date())) expect(screen.getByText(i.title).getAttribute("href")).toBe(i.path)
+    for (const i of currentNewItems(new Date())) {
+      const link = screen.getByText(i.title)
+      expect(link.getAttribute("href")).toBe(i.path)
+      // 2026-12-06: shown 15 times and clicked 0 while these read as bold body
+      // text. A link has to LOOK like one: underlined, in the link colour.
+      const style = link.getAttribute("style") ?? ""
+      expect(style).toMatch(/text-decoration:\s*underline/)
+      expect(style).toContain("var(--rpc-red-text)")
+    }
     expect(track).toHaveBeenCalledWith("new-on-rpc-shown", expect.anything())
   })
 

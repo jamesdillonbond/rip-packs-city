@@ -155,8 +155,15 @@ describe("the welcome copy obeys the founder's rules", () => {
   it("names the address, links sign-in, the dashboard and the manage page, and names the other emails truthfully", () => {
     expect(html).toContain(EMAIL)
     expect(text).toContain(EMAIL)
-    expect(html).toContain("https://www.rippackscity.com/login")
-    expect(text).toContain("https://www.rippackscity.com/login")
+    // 2026-12-06 RE-PIN: the button was "Sign in" → /login, in a mail that goes out
+    // seconds after the person signed in. It opens the dashboard now (signed out,
+    // the dashboard itself asks for the sign-in and comes back), so /login is no
+    // longer linked, and the button must not say "Sign in".
+    expect(html).toContain("https://www.rippackscity.com/dashboard")
+    expect(html).toContain("Open your dashboard")
+    expect(text).toContain("Open your dashboard: https://www.rippackscity.com/dashboard")
+    expect(html).not.toContain("https://www.rippackscity.com/login")
+    expect(html).not.toMatch(/>\s*Sign in\s*</)
     expect(html).toContain(ACCOUNT_WELCOME_MANAGE_URL)
     expect(text).toContain(ACCOUNT_WELCOME_MANAGE_URL)
     // 2026-11-16 RE-PIN: "We do not send marketing email" stopped being true when the

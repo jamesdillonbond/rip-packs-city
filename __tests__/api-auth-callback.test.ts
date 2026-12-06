@@ -151,3 +151,52 @@ describe("GET /api/auth/callback — the one-time welcome (review M2)", () => {
     expect(welcome.calls.length).toBe(1)
   })
 })
+
+// 2026-12-06 — the return path. The emailed link never carried one, so every
+// sign-in landed on "/" (→ /dashboard). Two sources now: the template's
+// {{ .RedirectTo }} (our own absolute /auth/confirm?redirect=<path>) and the
+// cookie request-magic-link set in the same browser.
+describe("GET /api/auth/callback — where a sign-in lands (2026-12-06)", () => {
+  const wrapped = (path: string) => encodeURIComponent(`https://t/auth/confirm?redirect=${encodeURIComponent(path)}`)
+  const withCookie = (qs: string, cookie: string) =>
+    new NextRequest("https://t/api/auth/callback" + qs, { headers: { cookie } })
+
+  it("unwraps the template's absolute RedirectTo to the page the person asked from", async () => {
+    const res = await GET(req(`?token_hash=h&type=magiclink&redirect=${wrapped("/share/0xabc")}`))
+    expect(res.headers.get("location")).toBe("https://t/share/0xabc")
+  })
+
+  it("an absolute RedirectTo on ANOTHER origin still lands on / — never off-site", async () => {
+    const evil = encodeURIComponent("https://evil.example/auth/confirm?redirect=%2Fshare%2F0xabc")
+    const res = await GET(req(`?token_hash=h&type=magiclink&redirect=${evil}`))
+    expect(res.headers.get("location")).toBe("https://t/")
+  })
+
+  it("falls back to the same-browser cookie when the link carries no return path", async () => {
+    const res = await GET(withCookie("?token_hash=h&type=signup", "rpc_post_auth=%2Fgiveaways%2Fdame-time-challenge-reward-pack"))
+    expect(res.headers.get("location")).toBe("https://t/giveaways/dame-time-challenge-reward-pack")
+  })
+
+  it("the link's own return path beats the cookie", async () => {
+    const res = await GET(withCookie(`?token_hash=h&type=magiclink&redirect=${wrapped("/share/0xabc")}`, "rpc_post_auth=%2Fdashboard"))
+    expect(res.headers.get("location")).toBe("https://t/share/0xabc")
+  })
+
+  it("a cookie naming another site is ignored", async () => {
+    const res = await GET(withCookie("?token_hash=h&type=magiclink", "rpc_post_auth=%2F%2Fevil.example"))
+    expect(res.headers.get("location")).toBe("https://t/")
+  })
+
+  it("spends the cookie on a landed sign-in, so the next one does not inherit it", async () => {
+    const res = await GET(withCookie("?token_hash=h&type=magiclink", "rpc_post_auth=%2Fshare%2F0xabc"))
+    const set = res.headers.get("set-cookie") ?? ""
+    expect(set).toMatch(/rpc_post_auth=;/)
+    expect(set).toMatch(/Max-Age=0/i)
+  })
+
+  it("no return path anywhere still lands on / (no-change control)", async () => {
+    const res = await GET(req("?token_hash=h&type=magiclink"))
+    expect(res.headers.get("location")).toBe("https://t/")
+    expect(res.headers.get("set-cookie")).toBeNull()
+  })
+})

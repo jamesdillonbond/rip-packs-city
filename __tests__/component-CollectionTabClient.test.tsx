@@ -558,7 +558,11 @@ describe("CollectionTabClient — search entry", () => {
     fireEvent.change(box, { target: { value: "0xmine" } })
     fireEvent.keyDown(box, { key: "Enter" })
     await waitFor(() => expect(track).toHaveBeenCalled())
-    expect(track.mock.calls[0][1]).toMatchObject({ input_kind: "address" })
+    // 2026-12-06: and it says a PERSON started it. A search that fires on page
+    // load (a wallet in the address, the saved wallet, this device's last one)
+    // carries another trigger, and the demand read counts only "typed" as an
+    // action — Meta's agent opening 78 binder links read as 78 wallet pastes.
+    expect(track.mock.calls[0][1]).toMatchObject({ input_kind: "address", trigger: "typed" })
   })
 
   it("classifies a non-0x query as a username", async () => {

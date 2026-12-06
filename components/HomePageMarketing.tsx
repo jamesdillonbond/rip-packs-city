@@ -347,7 +347,7 @@ export default function HomePageMarketing() {
             Create free account →
           </Link>
           <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-muted)", letterSpacing: "0.04em", lineHeight: 1.6, maxWidth: 520 }}>
-            Email in, link back — no password, no invite. Then add your Dapper username and your binder, trophy case and FMV alerts are yours.
+            Email in, link back — no password, no invite. Then add what you collect (a Dapper username, a Panini username or a Solana wallet) and your binder, trophy case and FMV alerts are yours.
           </div>
           {/* 2026-11-27: the beginner's guide, for a visitor who doesn't collect yet. */}
           <Link

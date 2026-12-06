@@ -86,3 +86,33 @@ describe("POST /api/auth/request-magic-link", () => {
     expect(rate.sends).toBe(0)
   })
 })
+
+// 2026-12-06 — the return path is remembered in the browser that asked, so the
+// emailed link can bring the person back to the page they were on even if the
+// mail template is ever reset to one that drops it.
+describe("POST /api/auth/request-magic-link — the return-path cookie (2026-12-06)", () => {
+  it("sets an httpOnly, one-hour cookie holding the same-origin path", async () => {
+    const res = await POST(req(JSON.stringify({ email: "user@example.com", redirect: "/share/0xabc" })))
+    const set = res.headers.get("set-cookie") ?? ""
+    expect(set).toMatch(/rpc_post_auth=%2Fshare%2F0xabc/)
+    expect(set).toMatch(/HttpOnly/i)
+    expect(set).toMatch(/SameSite=lax/i)
+    expect(set).toMatch(/Max-Age=3600/i)
+  })
+
+  it("never stores an off-site value — and clears an older one instead", async () => {
+    for (const bad of ["//evil.example/x", "https://evil.example", undefined]) {
+      const res = await POST(req(JSON.stringify({ email: "user@example.com", redirect: bad })))
+      const set = res.headers.get("set-cookie") ?? ""
+      expect(set, String(bad)).not.toMatch(/evil/)
+      expect(set, String(bad)).toMatch(/rpc_post_auth=;/)
+      expect(set, String(bad)).toMatch(/Max-Age=0/i)
+    }
+  })
+
+  it("a refused request sets nothing", async () => {
+    gate.data = false
+    const res = await POST(req(JSON.stringify({ email: "user@example.com", redirect: "/share/0xabc" })))
+    expect(res.headers.get("set-cookie")).toBeNull()
+  })
+})

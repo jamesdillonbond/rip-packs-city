@@ -65,6 +65,15 @@
 --   dead alerts  = (2026-11-30) active alert_subscriptions none of whose channels has a VERIFIED
 --                  notification_channels row — dispatch_due_deal_alerts() skips those silently. Current
 --                  state, not windowed. /api/alerts/subscriptions refuses new ones from 11-30.
+--   page-load events = (2026-12-06) a binder URL that carries a wallet runs the search as the page loads,
+--                  so `search-executed` / `search-result` / `anon-save-cta-shown` / `binder-first-read-*`
+--                  fire with nobody at the keyboard. On 12-04 7:51-8:18 PM PT Meta's JS-running agent
+--                  (`meta-externalagent`, tagged automated at the source from 12-06) opened 78 binder links,
+--                  a fresh vid each: 156 "engaged browsers" and 112 "wallet pastes" for 11-29..12-05 against
+--                  78 and 34 real. `search-executed` carries `trigger` from 12-06 (typed | url | saved |
+--                  device); a search counts as an ACTION only when typed (or untagged, i.e. before 12-06),
+--                  and the other three events above never do. "wallet pastes" keeps its old rule for rows
+--                  with no trigger and counts typed + url after it, since a pasted link is still a look-up.
 WITH params AS (
   SELECT timestamptz '2026-11-03 08:00+00' AS s, timestamptz '2026-11-10 08:00+00' AS e
 ), ev AS (
@@ -73,7 +82,9 @@ WITH params AS (
     AND coalesce(u.metadata->>'automated', 'false') <> 'true'
 ), visits_all AS (
   SELECT metadata->>'sid' AS sid, min(metadata->>'vid') AS vid, min(occurred_at) AS t0,
-         count(*) FILTER (WHERE feature_name NOT IN ('page-view', 'anon-value-cta-shown')) AS other_ev,
+         count(*) FILTER (WHERE feature_name NOT IN ('page-view', 'anon-value-cta-shown', 'anon-save-cta-shown', 'search-result',
+                                                     'binder-first-read-pending', 'binder-first-read-filled')
+                            AND NOT (feature_name = 'search-executed' AND coalesce(metadata->>'trigger', 'typed') <> 'typed')) AS other_ev,
          bool_or(user_id IS NOT NULL) AS signed,
          count(*) FILTER (WHERE feature_name = 'page-view') AS pv,
          (array_agg(metadata->>'ref' ORDER BY occurred_at) FILTER (WHERE feature_name = 'page-view'))[1] AS ref,
@@ -117,6 +128,7 @@ UNION ALL SELECT 'excluded: crawler-burst visits', count(*)::text FROM crawler
 UNION ALL SELECT 'external signed-in users', count(*)::text FROM signed
 UNION ALL SELECT 'source: ' || source, count(*)::text || ' visits (' || count(*) FILTER (WHERE pv = 1) || ' one-page)' FROM src GROUP BY source
 UNION ALL SELECT 'funnel: wallet pastes', count(*)::text || ' (' || count(DISTINCT metadata->>'vid') || ' browsers)' FROM ev WHERE feature_name = 'search-executed' AND metadata->>'input_kind' IN ('address', 'username')
+    AND coalesce(metadata->>'trigger', 'typed') IN ('typed', 'url')
 UNION ALL SELECT 'funnel: share views (browser × page)', count(DISTINCT (metadata->>'vid') || '|' || (metadata->>'path'))::text || ' (' || count(*) || ' raw page-view events)' FROM ev WHERE feature_name = 'page-view' AND metadata->>'path' LIKE '/share/%'
 UNION ALL SELECT 'funnel: sign-in clicks · ' || coalesce(f.surface, '?'), count(*)::text
   FROM funnel_events f, params p

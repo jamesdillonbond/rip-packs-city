@@ -84,6 +84,11 @@ describe("R23 — bot_ua classification", () => {
       // 2026-12-02: our own sweeps — 69 one-event "human" sessions in 30 days.
       "rpc-qa-sweep/1 (claude-code)",
       "rpc-built-render-smoke",
+      // 2026-12-06: Meta's JS-running agent. A plain desktop-Chrome UA with only
+      // this token appended; on 12-04 evening its 81 collection views and 16
+      // insights views were stored as human (78 "engaged browsers" that week).
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 (compatible; meta-externalagent/1.1)",
+      "meta-externalfetcher/1.1",
     ]) {
       expect(isBotUserAgent(ua), ua).toBe(true)
     }

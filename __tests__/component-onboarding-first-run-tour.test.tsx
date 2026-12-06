@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { render, cleanup, fireEvent, waitFor } from "@testing-library/react"
+const track = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/telemetry/track", () => ({ track }))
 import FirstRunTour from "@/components/onboarding/FirstRunTour"
 import FirstRunTourMount from "@/components/onboarding/FirstRunTourMount"
 
@@ -14,6 +16,7 @@ const okJson = (b: unknown) =>
   Promise.resolve({ ok: true, json: () => Promise.resolve(b) } as Response)
 
 beforeEach(() => {
+  track.mockReset()
   fetchMock = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({}) } as Response)
   vi.stubGlobal("fetch", fetchMock)
   try { localStorage.clear() } catch { /* ignore */ }
@@ -170,5 +173,42 @@ describe("FirstRunTour — spotlight", () => {
     } finally {
       anchor.remove()
     }
+  })
+})
+
+// 2026-12-06: the tour had no events. profile_bio.first_run_completed_at is
+// stamped by ANY dismissal, so every member read as "completed" and nothing
+// could tell six steps read from Skip on the first.
+describe("FirstRunTour — says how far the member got", () => {
+  it("fires `shown` once when it opens, and nothing when disabled", () => {
+    render(<FirstRunTour enabled={false} onDismiss={() => {}} />)
+    expect(track).not.toHaveBeenCalled()
+    cleanup()
+    render(<FirstRunTour enabled onDismiss={() => {}} />)
+    expect(track.mock.calls.filter((c) => c[0] === "first-run-tour-shown")).toEqual([["first-run-tour-shown", { steps: 6 }]])
+  })
+
+  it("Skip on the first step ends at 1 of 6, NOT finished", () => {
+    const { getByText } = render(<FirstRunTour enabled onDismiss={() => {}} />)
+    fireEvent.click(getByText("Skip"))
+    expect(track).toHaveBeenCalledWith("first-run-tour-ended", { at: 1, of: 6, finished: false })
+  })
+
+  it("leaving part-way records the step it closed on", async () => {
+    const { getByText } = render(<FirstRunTour enabled onDismiss={() => {}} />)
+    fireEvent.click(getByText("Show me around")) // 1->2
+    fireEvent.click(getByText("Got it")) // 2->3
+    await waitFor(() => expect(getByText(/Step 3 of 6/i)).toBeTruthy())
+    fireEvent.keyDown(document, { key: "Escape" })
+    await waitFor(() => expect(track).toHaveBeenCalledWith("first-run-tour-ended", { at: 3, of: 6, finished: false }))
+  })
+
+  it("the last step's button ends at 6 of 6, finished", async () => {
+    const { getByText } = render(<FirstRunTour enabled onDismiss={() => {}} />)
+    fireEvent.click(getByText("Show me around"))
+    for (let i = 0; i < 4; i++) fireEvent.click(getByText("Got it"))
+    await waitFor(() => expect(getByText(/Step 6 of 6/i)).toBeTruthy())
+    fireEvent.click(getByText("Got it, let me explore"))
+    expect(track).toHaveBeenCalledWith("first-run-tour-ended", { at: 6, of: 6, finished: true })
   })
 })

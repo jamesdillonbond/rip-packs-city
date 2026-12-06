@@ -873,7 +873,13 @@ function WalletMomentsBody() {
     return { momentRows: withFmv, totalCount: json.total_count ?? 0 }
   }
 
-  const runSearch = useCallback(async function(query: string) {
+  // `trigger` says what started the search (2026-12-06): "typed" is a person
+  // pressing Search; "url" a wallet carried in the address; "saved" the
+  // signed-in reader's own wallet; "device" this browser's last search. All but
+  // "typed" fire on page load, so a crawler opening a binder link logged a
+  // "wallet paste" (78 of them on 12-04, Meta's agent) — scripts/demand-read.sql
+  // counts only typed searches as an action.
+  const runSearch = useCallback(async function(query: string, trigger: "typed" | "url" | "saved" | "device" = "typed") {
     if (!query.trim()) return
     let trimmed = query.trim()
     // ── Solana: an SNS name (alice.sns / alice.sol) resolves to its wallet ──
@@ -915,6 +921,7 @@ function WalletMomentsBody() {
       // says whether Candy search is used at all, and it was lying about 100% of
       // Candy searches. (Trevor's canon: distrust the instrument first.)
       input_kind: looksLikeAddress(trimmed) ? "address" : "username",
+      trigger,
     })
     setInput(trimmed)
     setActiveWallet(trimmed)
@@ -1295,7 +1302,7 @@ function WalletMomentsBody() {
       const seed = seedUsableHere ? candidate : ""
       if (seed) {
         setInput(seed)
-        runSearch(seed)
+        runSearch(seed, "device")
         // Check if this query matches a seeded (pre-cached) wallet.
         // ⚠ `/api/seeded-wallets` takes a USERNAME. Gating on `!startsWith("0x")`
         // sent every Candy base58 ADDRESS down the username path — a wasted
@@ -1616,7 +1623,7 @@ function WalletMomentsBody() {
         <AutoSearchReader
           onSearch={function(q: string, source: AutoSearchSource) {
             setSavedWalletLoaded(source === "saved" ? q : null)
-            runSearch(q)
+            runSearch(q, source)
           }}
           onOwnWallet={function(q: string) { setSavedWalletLoaded(q) }}
           onNoSavedWallet={function() { setNoSavedWallet(true) }}

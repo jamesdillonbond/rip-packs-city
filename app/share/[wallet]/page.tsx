@@ -363,10 +363,6 @@ export default async function SharePage(props: { params: Promise<{ wallet: strin
             it in the 30 days to 11-16. Same destination, measured separately. */}
         <ShareHeroSignUp wallet={wallet} />
 
-        {/* Value-moment email capture — convert the anon searcher into a lead
-            without an account. Fires email_capture_submitted. */}
-        <DealWatchCapture wallet={wallet} />
-
         {/* Own-collection lookup (2026-10-14). Shared cards drew 16 anonymous
             views across 8 collectors' links in 10-08..10-14 and none of those
             visitors went on to look up their own — this card had no input. Same
@@ -504,9 +500,12 @@ export default async function SharePage(props: { params: Promise<{ wallet: strin
               </div>
             ) : null}
 
-            {/* Conversion hook tied to the intel surface */}
+            {/* Conversion hook tied to the intel surface. 2026-12-06: was a bare
+                /login — sign-in wording for a visitor with no account, and no way
+                back to this wallet afterwards. Same destination as the two
+                sign-up buttons on this page. */}
             <Link
-              href="/login"
+              href={`/login?intent=signup&next=${encodeURIComponent(`/share/${wallet}`)}`}
               style={{
                 display: "inline-block",
                 marginTop: 16,
@@ -678,6 +677,13 @@ export default async function SharePage(props: { params: Promise<{ wallet: strin
             View Full Collection
           </a>
         </div>
+
+        {/* Email capture, no account needed. 2026-12-06: moved here from the slot
+            directly under the Total FMV. Up there it read "Deal alerts · coming
+            soon" above this wallet's own numbers and above three offers of a free
+            account that already sends alerts: 126 shows since 10-25, one tap into
+            the field. Fires email_capture_submitted. */}
+        <DealWatchCapture wallet={wallet} />
 
         {/* Footer */}
         <div style={{ textAlign: "center", borderTop: "1px solid var(--rpc-border)", paddingTop: 24 }}>

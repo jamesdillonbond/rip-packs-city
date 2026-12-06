@@ -82,7 +82,7 @@ export function buildAccountWelcomeHtml(opts: AccountWelcomeOpts): string {
             <tr>
               <td style="padding:16px 28px 0 28px;font-size:15px;line-height:1.7;color:${TEXT_MUTED};">
                 An account was just created at Rip Packs City with <strong style="color:${TEXT};">${email}</strong>.
-                Sign in any time with a magic link to that address — there is no password to keep.
+                Sign in any time with the link or code we email to that address — there is no password to keep.
               </td>
             </tr>
             <tr>
@@ -112,7 +112,7 @@ export function buildAccountWelcomeHtml(opts: AccountWelcomeOpts): string {
             </tr>
             <tr>
               <td align="center" style="padding:24px 28px 8px 28px;">
-                ${emailButton({ href: emailLink(`${SITE}/login`, "account_welcome", "sign_in"), labelHtml: "Sign in", bg: ACCENT, extraStyle: "letter-spacing:0.04em", center: true })}
+                ${emailButton({ href: emailLink(`${SITE}/dashboard`, "account_welcome", "open_dashboard"), labelHtml: "Open your dashboard", bg: ACCENT, extraStyle: "letter-spacing:0.04em", center: true })}
               </td>
             </tr>
             <tr>
@@ -147,7 +147,7 @@ export function buildAccountWelcomeText(opts: AccountWelcomeOpts): string {
     "Your Rip Packs City account is ready",
     "",
     `An account was just created at Rip Packs City with ${opts.email}.`,
-    "Sign in any time with a magic link to that address — there is no password to keep.",
+    "Sign in any time with the link or code we email to that address — there is no password to keep.",
     "",
     `First step: add your Dapper or Top Shot username on your dashboard (${SITE}/dashboard) — plus a Solana address for Candy or your Panini username, if you collect those — and it fills in with everything you hold (Moments, Pins and Cards), each with an estimated value.`,
     "",
@@ -158,7 +158,7 @@ export function buildAccountWelcomeText(opts: AccountWelcomeOpts): string {
     "- Pack EV: what a pack's typical pull has been worth against its price.",
     "- How we price: every estimate links to the method behind it.",
     "",
-    `Sign in: ${SITE}/login`,
+    `Open your dashboard: ${SITE}/dashboard`,
     "",
     "Prices on Rip Packs City are estimates built from public marketplace sales. They are not appraisals or advice.",
     "",

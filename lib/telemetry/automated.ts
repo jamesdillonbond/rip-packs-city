@@ -13,8 +13,12 @@
 // navigator.webdriver — is WRITTEN with `automated: true`, not dropped: the rows
 // stay countable, and a human count filters on the tag. The client's own
 // `automated` key is always overwritten, so a page cannot claim to be human.
+// 2026-12-06: `meta-externalagent` / `meta-externalfetcher` / `facebookexternalhit`
+// added. Meta's agent runs our JS under a plain desktop-Chrome UA plus
+// `(compatible; meta-externalagent/1.1)`; on 12-04 evening its 78 binder loads
+// were written untagged and counted as people (lib/bot-ua.ts has the numbers).
 const AUTOMATED_UA =
-  /lightpanda|headlesschrome|phantomjs|playwright|puppeteer|selenium|webdriver|lighthouse|pagespeed|chrome-lighthouse|(?<!cu)bot\b|bot\/|crawler|spider|slurp|curl\/|wget\/|python-requests|python-urllib|axios\/|node-fetch|undici|go-http-client|okhttp|java\//i
+  /lightpanda|headlesschrome|phantomjs|playwright|puppeteer|selenium|webdriver|lighthouse|pagespeed|chrome-lighthouse|(?<!cu)bot\b|bot\/|crawler|spider|slurp|curl\/|wget\/|python-requests|python-urllib|axios\/|node-fetch|undici|go-http-client|okhttp|java\/|meta-external(?:agent|fetcher)|facebookexternalhit/i
 
 export function isAutomatedUserAgent(ua: string | null | undefined): boolean {
   return automatedReason(ua) !== null

@@ -23,11 +23,12 @@
 // backdrop-blur-md pattern used by PaywallModal so the layered modal
 // state reads consistently across surfaces.
 
-import { useCallback, useEffect, useLayoutEffect, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { CSSProperties } from "react"
 import { useModalA11y } from "@/lib/hooks/useModalA11y"
 import { publishedCollections } from "@/lib/collections"
 import { RPC_TOUR_STEP_EVENT } from "@/lib/dashboard-tabs"
+import { track } from "@/lib/telemetry/track"
 
 interface TourStep {
   id: string
@@ -273,7 +274,21 @@ export default function FirstRunTour({ enabled, onDismiss }: FirstRunTourProps) 
   const isLast = stepIndex === STEPS.length - 1
   const isFirst = stepIndex === 0
 
+  // 2026-12-06: the tour had no events at all. Every member's profile carries
+  // first_run_completed_at, which is stamped by ANY dismissal, so "completed"
+  // could not tell a member who read six steps from one who pressed Skip on the
+  // first. `shown` once per mount; `ended` says which step it closed on.
+  const stepRef = useRef(0)
+  useEffect(() => {
+    stepRef.current = stepIndex
+  }, [stepIndex])
+  useEffect(() => {
+    if (enabled) track("first-run-tour-shown", { steps: STEPS.length })
+  }, [enabled])
+
   const dismiss = useCallback(async () => {
+    const at = stepRef.current
+    track("first-run-tour-ended", { at: at + 1, of: STEPS.length, finished: at === STEPS.length - 1 })
     onDismiss()
     try {
       await fetch("/api/profile/first-run-tour", {

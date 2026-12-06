@@ -175,7 +175,10 @@ export default function PrivacyPage() {
             We use a Supabase auth cookie to keep you signed in, and a short-lived
             (60-second) cookie that caches the result of your sign-in check so we
             don&apos;t re-run it on every request; it holds your email address and
-            an expiry and nothing else. We use
+            an expiry and nothing else. When you ask for a sign-in email we
+            also set a cookie, for up to one hour, that holds only the address
+            of the page you were on, so signing in can bring you back to it; it
+            is removed when you sign in. We use
             localStorage on your device to remember UI preferences (like
             dismissing the welcome modal) &mdash; those never leave your browser.
             To understand how the site is used, we also keep two random,
@@ -219,7 +222,7 @@ export default function PrivacyPage() {
             limited liability company.
           </Section>
 
-          <LastUpdated text="Last updated: November 20, 2026. Changed: emails now carry an open-tracking image (see Where it's stored and Your choices)." />
+          <LastUpdated text="Last updated: December 6, 2026. Changed: a one-hour cookie remembers the page you asked to sign in from (see Cookies and storage)." />
         </div>
       </main>
 

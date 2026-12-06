@@ -163,7 +163,14 @@ const UNBOUNDED = POPULATION.filter((r) => !r.bounded)
 // RPC's overrun maps to the same retryable 503 `stats_timeout` as its 57014 —
 // no zero, no `stats` key — and a failed cache/owners/stamp read degrades to the
 // next source, never to an answer (pinned in api-profile-collection-stats.test.ts).
-const BUDGET = 17
+// 17 → 16 on 2026-12-06: /api/auth/callback leaves the count, and NOT because a
+// read was bounded. Its only Supabase call was the `user_profiles` activity
+// UPSERT — a write in a GET route, which this file's regex cannot tell from a
+// read. That upsert moved to lib/auth/landed-session.ts so the emailed link and
+// the typed sign-in code (/api/auth/verify-code) share one copy; a write must
+// not be raced by a timer (see WRITE_OR_JOB above), so it is unbounded there on
+// purpose. Nothing about any READ changed.
+const BUDGET = 16
 
 describe("read-only API routes outside the honest-error population are counted", () => {
   it("is not vacuous — the walk found a real tree and a real complement", () => {

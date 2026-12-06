@@ -28,7 +28,16 @@
 // `claude-code`). 30 days to 12-02: 69 one-event sessions with UA
 // `rpc-qa-sweep/1 (claude-code)` were counted as human visitors. A probe we
 // wrote is the one automated visitor we can name with certainty.
-export const BOT_UA = /bot|crawl|spider|slurp|bingpreview|headless|phantomjs|puppeteer|playwright|curl|wget|python-requests|httpx|axios|go-http-client|java\/|scrapy|facebookexternalhit|embedly|whatsapp|telegrambot|discordbot|semrush|ahrefs|mj12|dotbot|petalbot|bytespider|gptbot|claudebot|ccbot|perplexity|amazonbot|applebot|yandex|baiduspider|duckduckbot|lightpanda|rpc-qa|rpc-built-render|claude-code/i
+//
+// 2026-12-06: `meta-external` (Meta's `meta-externalagent/1.1` and
+// `meta-externalfetcher`). It runs our JavaScript under a desktop-Chrome UA with
+// only `(compatible; meta-externalagent/1.1)` appended, and nothing above
+// matched it: on 12-04 7:51-8:18 PM PT it opened 81 collection pages and 16
+// insights boards, a fresh visitor id each, and read as 78 "engaged browsers"
+// and 78 wallet look-ups in that week's demand read (binder URLs carrying a
+// wallet search on load). `meta-webindexer` was already caught by "crawl" in
+// its help URL.
+export const BOT_UA = /bot|crawl|spider|slurp|bingpreview|headless|phantomjs|puppeteer|playwright|curl|wget|python-requests|httpx|axios|go-http-client|java\/|scrapy|facebookexternalhit|embedly|whatsapp|telegrambot|discordbot|semrush|ahrefs|mj12|dotbot|petalbot|bytespider|gptbot|claudebot|ccbot|perplexity|amazonbot|applebot|yandex|baiduspider|duckduckbot|lightpanda|rpc-qa|rpc-built-render|claude-code|meta-external/i
 
 // ── Impossible iOS/Safari pairing (2026-09-30) ──────────────────────────────
 // MEASURED 14 days to 2026-09-30: 940 events / 930 sessions (1.01 per session,

@@ -21,7 +21,7 @@
 // from client code.
 
 import { NextRequest, NextResponse } from "next/server"
-import { safeRedirectPath } from "@/lib/auth/safe-redirect"
+import { POST_AUTH_COOKIE, POST_AUTH_COOKIE_MAX_AGE_S, safeRedirectPath } from "@/lib/auth/safe-redirect"
 import { createClient } from "@supabase/supabase-js"
 import { supabaseAdmin } from "@/lib/supabase"
 import { anonIpKey, bumpAnonRates } from "@/lib/abuse/anon-rate"
@@ -145,5 +145,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: msg }, { status })
   }
 
-  return NextResponse.json({ ok: true })
+  // 2026-12-06: remember the return path in THIS browser for the link's lifetime.
+  // The emailed link reaches /api/auth/callback, which reads `?redirect=` first
+  // and this cookie second (httpOnly; SameSite=Lax is sent on the top-level GET
+  // an email link makes). A request with no return path clears an older one.
+  const res = NextResponse.json({ ok: true })
+  const next = safeRedirectPath(redirect)
+  res.cookies.set({
+    name: POST_AUTH_COOKIE,
+    value: next ?? "",
+    path: "/",
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: next ? POST_AUTH_COOKIE_MAX_AGE_S : 0,
+  })
+  return res
 }

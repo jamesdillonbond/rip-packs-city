@@ -73,9 +73,11 @@ export default function NewOnRpcStrip() {
               href={i.path}
               prefetch={false}
               onClick={() => track("new-on-rpc-click", { campaign: i.campaign })}
-              style={{ color: "var(--rpc-text-primary)", fontWeight: 700 }}
+              // 2026-12-06: these read as bold body text (white, no underline) and
+              // drew 0 clicks in 15 shows. A link has to look like one.
+              style={{ color: "var(--rpc-red-text)", fontWeight: 700, textDecoration: "underline", textUnderlineOffset: 3 }}
             >
-              {i.title}
+              {i.title}<span aria-hidden="true"> →</span>
             </Link>{" "}
             <span style={{ color: "var(--rpc-text-secondary)" }}>· {i.line}</span>
           </li>

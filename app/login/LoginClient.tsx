@@ -15,11 +15,13 @@
 
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { loginErrorCopy } from "@/lib/auth/login-error-copy"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { sendMagicLink } from "@/lib/auth/supabase-client"
+import { navigateAfterSignIn } from "@/lib/auth/navigate-after-sign-in"
+import { fetchJson } from "@/lib/analytics/fetch-json"
 import { publishedCollections } from "@/lib/collections"
 import { track } from "@/lib/telemetry/track"
 
@@ -32,6 +34,12 @@ export function challengeFromNext(next: string): string | null {
 }
 
 type Status = "idle" | "sending" | "sent" | "error" | "waitlist"
+
+// How often the "Check your email" screen asks whether this browser is signed in
+// yet, and for how long. The link may be opened in another tab of this browser;
+// without this the tab that asked sat on "Check your email" for good.
+const SIGNED_IN_POLL_MS = 4000
+const SIGNED_IN_POLL_MAX_MS = 15 * 60 * 1000
 
 export default function LoginClient() {
   const params = useSearchParams()
@@ -59,6 +67,80 @@ export default function LoginClient() {
   const [email, setEmail] = useState("")
   const [status, setStatus] = useState<Status>("idle")
   const [error, setError] = useState(urlError ?? "")
+  // 2026-12-06: the 6-digit code from the same email, typed HERE. Signs in the
+  // tab that asked, wherever the mail app would have opened the link.
+  const [code, setCode] = useState("")
+  const [codeStatus, setCodeStatus] = useState<"idle" | "checking" | "error">("idle")
+  const [codeError, setCodeError] = useState("")
+
+  // While "Check your email" is showing, notice a sign-in that completed in
+  // another tab of this browser and carry on to where the person was headed.
+  // /api/profile/me answers { user: null } signed out and never 401s.
+  useEffect(() => {
+    if (status !== "sent") return
+    let stopped = false
+    const started = Date.now()
+    const check = () => {
+      if (stopped) return
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return
+      if (Date.now() - started > SIGNED_IN_POLL_MAX_MS) return
+      // fetchJson: a failed read is `ok: false`, never "signed out" and never
+      // "signed in" — the screen just keeps waiting.
+      void fetchJson<{ user?: { id?: string } | null }>("/api/profile/me", { cache: "no-store", credentials: "include" }).then((r) => {
+        if (stopped || !r.ok || !r.json?.user?.id) return
+        stopped = true
+        track("sign-in-completed-elsewhere", { next: redirect.split("?")[0] })
+        navigateAfterSignIn(redirect)
+      })
+    }
+    const timer = setInterval(check, SIGNED_IN_POLL_MS)
+    const onVisible = () => check()
+    document.addEventListener("visibilitychange", onVisible)
+    return () => {
+      stopped = true
+      clearInterval(timer)
+      document.removeEventListener("visibilitychange", onVisible)
+    }
+  }, [status, redirect])
+
+  async function handleCodeSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    const digits = code.replace(/[\s-]/g, "")
+    if (!/^\d{6,10}$/.test(digits)) {
+      setCodeError("Enter the code from the email: digits only.")
+      setCodeStatus("error")
+      return
+    }
+    setCodeStatus("checking")
+    setCodeError("")
+    let outcome = "error"
+    try {
+      const res = await fetch("/api/auth/verify-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email: email.trim().toLowerCase(), code: digits, redirect }),
+      })
+      let payload: { ok?: boolean; error?: string; redirect?: string } = {}
+      try {
+        payload = await res.json()
+      } catch {
+        // Non-JSON body (a CDN error page): falls through to the generic message.
+      }
+      if (res.ok && payload.ok) {
+        // Never the email or the code; the return path without its query.
+        track("sign-in-code", { outcome: "ok", next: redirect.split("?")[0] })
+        navigateAfterSignIn(typeof payload.redirect === "string" ? payload.redirect : redirect)
+        return
+      }
+      outcome = res.status === 429 ? "limited" : res.status === 400 ? "wrong" : "error"
+      setCodeError(payload.error || "We couldn't check that code just now. Please try again, or use the link in the email.")
+    } catch {
+      setCodeError("We couldn't check that code just now. Please try again, or use the link in the email.")
+    }
+    track("sign-in-code", { outcome, next: redirect.split("?")[0] })
+    setCodeStatus("error")
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -154,8 +236,8 @@ export default function LoginClient() {
             }}>
               {[
                 "Enter your email — no password, no invite.",
-                signup ? "Click the link we send. That first click creates your account." : "Click the link we send and you're in.",
-                "Add your Dapper username: your binder, trophy case and FMV alerts load from it.",
+                signup ? "Click the link we send, or type the code from that email. Either one creates your account." : "Click the link we send, or type the code from that email, and you're in.",
+                "Add what you collect: a Dapper username, a Panini username or a Solana wallet. Your binder, trophy case and FMV alerts load from it.",
               ].map((line, i) => (
                 <li key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
                   <span aria-hidden style={{
@@ -186,7 +268,7 @@ export default function LoginClient() {
             }}>
               We sent a magic link to <span style={{ color: "var(--rpc-text-primary)" }}>{email}</span>.
               <br />
-              {signup ? "Click it and your account is ready — you'll land on your dashboard to add your Dapper username." : "Click it to sign in."}
+              {signup ? "Click it and your account is ready, or type the code from that email below." : "Click it to sign in, or type the code from that email below."}
               <br />
               {/* 2026-10-24: the commonest dead end after "check your email" is a
                   link sitting in spam / promotions. (The old "expires in 1 hour"
@@ -194,8 +276,76 @@ export default function LoginClient() {
               Not there after a minute? Check spam and promotions, or{" "}
               <Link href="/help" style={{ color: "var(--rpc-red-text)", textDecoration: "underline" }}>get help</Link>.
             </div>
+            <form onSubmit={handleCodeSubmit} style={{ marginTop: 20, textAlign: "left" }}>
+              <label htmlFor="rpc-login-code" style={{
+                display: "block",
+                fontFamily: "var(--font-mono)", fontSize: 10,
+                color: "var(--rpc-text-muted)",
+                letterSpacing: "0.15em", textTransform: "uppercase",
+                marginBottom: 8,
+              }}>
+                Code from the email
+              </label>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  id="rpc-login-code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9 \-]*"
+                  maxLength={12}
+                  value={code}
+                  onChange={(e) => { setCode(e.target.value); if (codeStatus === "error") { setCodeStatus("idle"); setCodeError("") } }}
+                  placeholder="123456"
+                  disabled={codeStatus === "checking"}
+                  aria-describedby={codeError ? "rpc-login-code-error" : undefined}
+                  aria-invalid={codeStatus === "error" ? true : undefined}
+                  style={{
+                    flex: 1, minWidth: 0,
+                    background: "var(--rpc-surface-raised)",
+                    border: "1px solid var(--rpc-red-border)",
+                    color: "var(--rpc-text-primary)",
+                    fontFamily: "var(--font-mono)",
+                    // 16px: iOS zooms the page on focus below that.
+                    fontSize: 16, letterSpacing: "0.3em", padding: "12px 14px",
+                    borderRadius: "var(--radius-sm)",
+                    outline: "none",
+                  }}
+                />
+                <button
+                  type="submit"
+                  disabled={codeStatus === "checking" || !code.trim()}
+                  style={{
+                    background: "var(--por-red)",
+                    border: "none", color: "var(--por-white)",
+                    fontFamily: "var(--font-display)", fontWeight: 900,
+                    fontSize: 13, letterSpacing: "0.12em", textTransform: "uppercase",
+                    padding: "12px 16px",
+                    borderRadius: "var(--radius-sm)",
+                    cursor: codeStatus === "checking" ? "wait" : "pointer",
+                    opacity: !code.trim() ? 0.5 : 1,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {codeStatus === "checking" ? "Checking…" : "Sign in"}
+                </button>
+              </div>
+              {codeError && (
+                <div id="rpc-login-code-error" role="alert" style={{
+                  marginTop: 10,
+                  padding: "10px 12px",
+                  background: "rgba(248,113,113,0.08)",
+                  border: "1px solid rgba(248,113,113,0.3)",
+                  borderRadius: "var(--radius-sm)",
+                  fontFamily: "var(--font-mono)",
+                  fontSize: 11, color: "var(--rpc-danger-text)",
+                }}>
+                  {codeError}
+                </div>
+              )}
+            </form>
             <button
-              onClick={() => { setStatus("idle"); setEmail("") }}
+              onClick={() => { setStatus("idle"); setEmail(""); setCode(""); setCodeStatus("idle"); setCodeError("") }}
               style={{
                 marginTop: 22, background: "transparent",
                 border: "1px solid var(--rpc-border)",

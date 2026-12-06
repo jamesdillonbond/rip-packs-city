@@ -41,6 +41,13 @@ vi.mock("next/link", () => ({
 const trackMock = vi.fn()
 vi.mock("@/lib/telemetry/track", () => ({ track: (...a: unknown[]) => trackMock(...a) }))
 
+// 2026-12-06: a completed sign-in leaves by a full navigation, which jsdom does
+// not implement. The module is the seam; what it is CALLED with is the contract.
+const navigateAfterSignIn = vi.fn()
+vi.mock("@/lib/auth/navigate-after-sign-in", () => ({
+  navigateAfterSignIn: (...a: unknown[]) => navigateAfterSignIn(...a),
+}))
+
 import LoginClient from "@/app/login/LoginClient"
 
 /** Mount with a given query string, the only input this component takes. */
@@ -52,13 +59,24 @@ function renderAt(query = "") {
 const emailBox = () => screen.getByPlaceholderText("you@example.com") as HTMLInputElement
 const submit = () => screen.getByRole("button", { name: /send magic link/i })
 
+const fetchMock = vi.fn()
+
 beforeEach(() => {
   sendMagicLink.mockReset()
   trackMock.mockReset()
+  navigateAfterSignIn.mockReset()
+  fetchMock.mockReset()
+  // Signed out unless a test says otherwise: /api/profile/me answers { user: null }.
+  fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ user: null }) })
+  vi.stubGlobal("fetch", fetchMock)
   sendMagicLink.mockResolvedValue({ ok: true, error: null })
 })
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe("LoginClient — the redirect target", () => {
   it("prefers `next` (what proxy.ts emits) over the legacy `redirect`", async () => {
@@ -413,5 +431,147 @@ describe("LoginClient — ?intent=signup heads the page as account creation", ()
     fireEvent.click(screen.getByRole("button", { name: /sign in instead/i }))
     expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Sign in/i)
     expect(submit()).toBeTruthy()
+  })
+})
+
+// 2026-12-06 — THE CODE. The emailed link opens wherever the mail app opens
+// links: 10 of 26 new members since 11-06 were first seen signed in on a browser
+// that was not the one they asked from, leaving the page and wallet they had
+// been looking at behind. The same email now carries a 6-digit code; typing it
+// here signs in THIS tab and goes on to where the person was headed.
+describe("LoginClient — the code from the email", () => {
+  async function reachSent(query = "next=/share/0xabc") {
+    renderAt(query)
+    fireEvent.change(emailBox(), { target: { value: " Me@Example.com " } })
+    fireEvent.click(submit())
+    await waitFor(() => expect(screen.getByText(/check your email/i)).toBeTruthy())
+  }
+  const codeBox = () => screen.getByLabelText(/code from the email/i) as HTMLInputElement
+  const codeBtn = () => screen.getByRole("button", { name: /^sign in$/i }) as HTMLButtonElement
+  const verifyCalls = () => fetchMock.mock.calls.filter((c) => c[0] === "/api/auth/verify-code")
+
+  it("the code box exists only once an email has been sent", async () => {
+    renderAt("")
+    expect(screen.queryByLabelText(/code from the email/i)).toBeNull()
+    cleanup()
+    await reachSent()
+    expect(codeBox().getAttribute("autocomplete")).toBe("one-time-code")
+    expect(codeBox().getAttribute("inputmode")).toBe("numeric")
+    expect(codeBtn().disabled).toBe(true)
+  })
+
+  it("a right code posts the normalised email, the digits and the return path, then goes there", async () => {
+    await reachSent()
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true, redirect: "/share/0xabc" }) })
+    fireEvent.change(codeBox(), { target: { value: "123 456" } })
+    fireEvent.click(codeBtn())
+    await waitFor(() => expect(navigateAfterSignIn).toHaveBeenCalledWith("/share/0xabc"))
+    expect(verifyCalls()).toHaveLength(1)
+    expect(JSON.parse(verifyCalls()[0][1].body)).toEqual({ email: "me@example.com", code: "123456", redirect: "/share/0xabc" })
+    expect(trackMock).toHaveBeenCalledWith("sign-in-code", { outcome: "ok", next: "/share/0xabc" })
+  })
+
+  it("a code that is too short is caught on the page and is never sent", async () => {
+    await reachSent()
+    // Too short. (Letters never get this far: the field's own pattern stops the submit.)
+    fireEvent.change(codeBox(), { target: { value: "1234" } })
+    fireEvent.click(codeBtn())
+    expect(await screen.findByRole("alert")).toBeTruthy()
+    expect(screen.getByRole("alert").textContent).toMatch(/digits only/i)
+    expect(verifyCalls()).toHaveLength(0)
+    expect(navigateAfterSignIn).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [400, "That code didn't work.", "wrong"],
+    [429, "Too many tries.", "limited"],
+    [503, "Sign-in service is temporarily unavailable.", "error"],
+  ])("a refused code (%i) shows the server's sentence, stays on the page and can be retried", async (status, message, outcome) => {
+    await reachSent()
+    fetchMock.mockResolvedValue({ ok: false, status, json: async () => ({ ok: false, error: message }) })
+    fireEvent.change(codeBox(), { target: { value: "000000" } })
+    fireEvent.click(codeBtn())
+    expect((await screen.findByRole("alert")).textContent).toContain(message)
+    expect(navigateAfterSignIn).not.toHaveBeenCalled()
+    expect(trackMock).toHaveBeenCalledWith("sign-in-code", { outcome, next: "/share/0xabc" })
+    // typing again clears the error and re-arms the button
+    fireEvent.change(codeBox(), { target: { value: "111111" } })
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(codeBtn().disabled).toBe(false)
+  })
+
+  it("a network failure says so and does not navigate", async () => {
+    await reachSent()
+    fetchMock.mockRejectedValue(new Error("offline"))
+    fireEvent.change(codeBox(), { target: { value: "123456" } })
+    fireEvent.click(codeBtn())
+    expect((await screen.findByRole("alert")).textContent).toMatch(/couldn.t check that code/i)
+    expect(navigateAfterSignIn).not.toHaveBeenCalled()
+  })
+
+  it("neither the email nor the code is ever put in a beacon", async () => {
+    await reachSent()
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true, redirect: "/share/0xabc" }) })
+    fireEvent.change(codeBox(), { target: { value: "987654" } })
+    fireEvent.click(codeBtn())
+    await waitFor(() => expect(navigateAfterSignIn).toHaveBeenCalled())
+    const beacons = JSON.stringify(trackMock.mock.calls)
+    expect(beacons).not.toContain("me@example.com")
+    expect(beacons).not.toContain("987654")
+  })
+
+  it("'use a different email' also clears a typed code", async () => {
+    await reachSent()
+    fireEvent.change(codeBox(), { target: { value: "123456" } })
+    fireEvent.click(screen.getByRole("button", { name: /use a different email/i }))
+    fireEvent.change(emailBox(), { target: { value: "other@b.com" } })
+    fireEvent.click(submit())
+    await waitFor(() => expect(screen.getByText(/check your email/i)).toBeTruthy())
+    expect(codeBox().value).toBe("")
+  })
+})
+
+// The link may be opened in another tab of the same browser. The tab that asked
+// used to sit on "Check your email" for good (amaro_abano, 12-04, went back to it
+// twice after signing in). It now notices the session and carries on.
+describe("LoginClient — a sign-in completed in another tab", () => {
+  it("polls only while 'Check your email' is showing, and goes on once signed in", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    renderAt("next=/share/0xabc")
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(fetchMock).not.toHaveBeenCalled() // nothing sent yet: nothing to wait for
+
+    fireEvent.change(emailBox(), { target: { value: "a@b.com" } })
+    fireEvent.click(submit())
+    await waitFor(() => expect(screen.getByText(/check your email/i)).toBeTruthy())
+    await vi.advanceTimersByTimeAsync(4100)
+    expect(fetchMock).toHaveBeenCalledWith("/api/profile/me", expect.anything())
+    expect(navigateAfterSignIn).not.toHaveBeenCalled() // still signed out
+
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ user: { id: "u1" } }) })
+    await vi.advanceTimersByTimeAsync(4100)
+    expect(navigateAfterSignIn).toHaveBeenCalledTimes(1)
+    expect(navigateAfterSignIn).toHaveBeenCalledWith("/share/0xabc")
+    expect(trackMock).toHaveBeenCalledWith("sign-in-completed-elsewhere", { next: "/share/0xabc" })
+
+    // once it has left, it stops asking
+    const calls = fetchMock.mock.calls.length
+    await vi.advanceTimersByTimeAsync(12000)
+    expect(fetchMock.mock.calls.length).toBe(calls)
+    expect(navigateAfterSignIn).toHaveBeenCalledTimes(1)
+  })
+
+  it("a failed identity read is not 'signed in' — it keeps waiting, quietly", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    renderAt("")
+    fireEvent.change(emailBox(), { target: { value: "a@b.com" } })
+    fireEvent.click(submit())
+    await waitFor(() => expect(screen.getByText(/check your email/i)).toBeTruthy())
+    fetchMock.mockRejectedValue(new Error("offline"))
+    await vi.advanceTimersByTimeAsync(4100)
+    fetchMock.mockResolvedValue({ ok: false, status: 503, json: async () => ({}) })
+    await vi.advanceTimersByTimeAsync(4100)
+    expect(navigateAfterSignIn).not.toHaveBeenCalled()
+    expect(screen.getByText(/check your email/i)).toBeTruthy()
   })
 })

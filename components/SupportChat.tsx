@@ -925,7 +925,9 @@ export default function SupportChat({ pageContext, pageEntity, collectionId, use
                 onChange={(e) => { setInput(e.target.value); const el = e.currentTarget; el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 120)}px`; }}
                 onKeyDown={handleKeyDown}
                 aria-label="Message the RPC concierge"
-                placeholder={ownerKey ? "Report a bug, ask a question, or look up a moment…" : "Ask a question, report a bug, or hunt deals…"}
+                // 2026-12-06: one short line. The two longer ones wrapped in a
+                // one-row box at phone width and the second line was cut off.
+                placeholder="Ask a question or report a bug…"
                 maxLength={2000} readOnly={isLoading} aria-busy={isLoading}
                 style={{ flex: 1, padding: "10px 14px", background: "var(--rpc-surface-raised)", border: "1px solid var(--rpc-border)", borderRadius: 10, color: "var(--rpc-text-primary)", fontSize: 13.5, transition: "box-shadow 0.15s" }} />
               {isLoading ? (
