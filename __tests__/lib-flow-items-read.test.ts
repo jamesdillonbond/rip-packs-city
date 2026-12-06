@@ -42,6 +42,7 @@ import {
   readBallerzHolderBoard,
   readBallerzSummary,
   readBallerzTeam,
+  readHeldBallerTemplates,
   readCompLadder,
   readItem,
   readItemOverview,
@@ -283,6 +284,21 @@ describe("readBallerzTeam (2026-12-06)", () => {
     expect(await readBallerzTeam("x")).toEqual({ ok: false, error: "down" })
     state.queue.push({ data: { team: "x", ballerz: 1 }, error: null })
     expect((await readBallerzTeam("x")).ok).toBe(false)
+  })
+})
+
+describe("readHeldBallerTemplates (2026-12-06)", () => {
+  it("returns the templates the wallet holds; no ids asks nothing; a failed read is ok:false, never 'holds none'", async () => {
+    state.queue.push({ data: [{ template_id: "11" }], error: null })
+    const r = await readHeldBallerTemplates("0xab", [10, 11])
+    expect(r.ok && [...r.value]).toEqual([11])
+    expect(called("eq")).toContainEqual(["holder_address", "0xab"])
+    expect(called("in").at(-1)).toEqual(["template_id", [10, 11]])
+    state.calls = []
+    expect(await readHeldBallerTemplates("0xab", [])).toEqual({ ok: true, value: new Set() })
+    expect(state.calls).toEqual([])
+    state.queue.push({ data: null, error: { message: "down" } })
+    expect(await readHeldBallerTemplates("0xab", [1])).toEqual({ ok: false, error: "down" })
   })
 })
 

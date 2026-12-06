@@ -15,6 +15,8 @@ const reads = {
   facets: vi.fn(),
   summary: vi.fn(),
   board: vi.fn(),
+  team: vi.fn(),
+  held: vi.fn(),
   clubs: vi.fn(),
   opening: vi.fn(),
   packReturns: vi.fn(),
@@ -50,6 +52,8 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readBallerz: (...a: unknown[]) => reads.ballerz(...a),
     readBallerzFacets: (...a: unknown[]) => reads.facets(...a),
     readBallerzSummary: (...a: unknown[]) => reads.summary(...a),
+    readBallerzTeam: (...a: unknown[]) => reads.team(...a),
+    readHeldBallerTemplates: (...a: unknown[]) => reads.held(...a),
     readBallerzHolderBoard: (...a: unknown[]) => reads.board(...a),
     readClubLadder: (...a: unknown[]) => reads.clubs(...a),
     readPackOpening: (...a: unknown[]) => reads.opening(...a),
@@ -78,6 +82,8 @@ beforeEach(() => {
   reads.item.mockResolvedValue({ ok: true, value: { kind: "player", nft_id: 93952, name: "Satoshi Miyoshi", image_url: null, traits: { overall: "81", positions: "CB, LB" }, overall: 81, positions: ["CB", "LB"], division: null, holder_address: "0x1", holder_checked_at: null, traits_read_at: null } })
   reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
   reads.summary.mockResolvedValue({ ok: true, value: { sales: { n: 0, transfers: 0, first_at: null, last_at: null, median_usd: null, max_usd: null, volume_usd: null }, top_rated: [] } })
+  reads.team.mockReset().mockResolvedValue({ ok: true, value: null })
+  reads.held.mockReset().mockResolvedValue({ ok: true, value: new Set<number>() })
   reads.board.mockResolvedValue({ ok: true, value: { total: 9902, located: 0, holders: 0, oldest_check: null, newest_check: null, top: [] } })
   reads.clubs.mockResolvedValue({ ok: true, value: [] })
   reads.opening.mockResolvedValue({ ok: true, value: null })
@@ -224,6 +230,35 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
     expect(out).toContain("84.8 OVR")
     expect(out).toContain('data-state="read-failed"')
     expect(out).toContain("Baller #1769")
+  })
+
+  // 2026-12-06: a team's catalog page marks the Ballerz a wallet holds (binder → team links carry ?wallet=).
+  it("BALLERZ catalog: ?wallet= marks the Ballerz that wallet holds and keeps the wallet in paging and filters", async () => {
+    const row = { set_id: 2, baller_number: 1, title: null, team: "Portland Bats", role: "Player", body: null, hair: null, jersey: null, accessories: null, jersey_number: null, shooting: 1, playmaking: 1, defense: 1, dunks: 1, overall: 1, image_url: null }
+    reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [{ ...row, template_id: 10 }, { ...row, template_id: 11 }], total: 200 } })
+    reads.held.mockResolvedValue({ ok: true, value: new Set([11]) })
+    const W = "0xfe32d8f1fa34367c"
+    const out = await html(ItemMarket({ collection: ballerz, searchParams: { team: "Portland Bats", wallet: W.toUpperCase().replace("0X", "0x") } }))
+    expect(reads.held).toHaveBeenCalledWith(W, [10, 11])
+    expect(out.match(/data-held="true"/g)?.length).toBe(1)
+    expect(out).toContain("In this wallet")
+    expect(out).toContain("1 of 2 shown")
+    expect(out).toContain(`wallet=${W}&amp;page=2`)
+    expect(out).toContain(`name="wallet" value="${W}"`)
+    expect(reads.team).toHaveBeenCalledWith("Portland Bats")
+  })
+
+  it("BALLERZ catalog: a failed held read marks nothing and says so; a malformed wallet is ignored", async () => {
+    const row = { set_id: 2, baller_number: 1, title: null, team: "T", role: "Player", body: null, hair: null, jersey: null, accessories: null, jersey_number: null, shooting: 1, playmaking: 1, defense: 1, dunks: 1, overall: 1, image_url: null, template_id: 10 }
+    reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [row], total: 1 } })
+    reads.held.mockResolvedValue({ ok: false, error: "down" })
+    const out = await html(ItemMarket({ collection: ballerz, searchParams: { wallet: "0xfe32d8f1fa34367c" } }))
+    expect(out).not.toContain('data-held="true"')
+    expect(out).toContain("none are marked")
+    reads.held.mockClear()
+    const bad = await html(ItemMarket({ collection: ballerz, searchParams: { wallet: "tdillonbond" } }))
+    expect(reads.held).not.toHaveBeenCalled()
+    expect(bad).not.toContain("wallet=")
   })
 
   it("BALLERZ catalog: a number no Baller has says so", async () => {

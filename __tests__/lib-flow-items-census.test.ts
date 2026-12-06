@@ -4,7 +4,7 @@
 //   * Gaia NFTs of other sets are never stored as Ballerz;
 //   * `ok` is derived from what was written, and a failed write is never a logged success.
 import { describe, expect, it, vi } from "vitest"
-import { departedBallerz, readCandidates, readGaiaNfts, runBallerzCensus, scanGaiaHolders, SCAN_BATCH, type CensusChain } from "@/lib/flow-items/census"
+import { applyGaiaDeposits, departedBallerz, GAIA_DEPOSIT_EVENT, latestDeposits, readCandidates, readGaiaNfts, runBallerzCensus, scanGaiaDeposits, scanGaiaHolders, SCAN_BATCH, type CensusChain } from "@/lib/flow-items/census"
 import { BALLERZ_COLLECTION_ID } from "@/lib/flow-items/registry"
 
 const addr = (i: number) => `0x${i.toString(16).padStart(16, "0")}`
@@ -180,5 +180,53 @@ describe("runBallerzCensus", () => {
     const r = await runBallerzCensus(db, chainWith({}), NOW)
     expect(r).toMatchObject({ ok: false, error: "candidates read: candidates down" })
     await expect(readCandidates(db)).rejects.toThrow("candidates down")
+  })
+})
+
+// 2026-12-06: Gaia deposits on the 10-minute lane — a Baller's move between daily censuses, and wallets RPC had not seen.
+describe("Gaia deposits", () => {
+  const ev = (id: string, to: string | null) => ({
+    type: GAIA_DEPOSIT_EVENT, transaction_id: "t", event_index: 0,
+    payload: Buffer.from(JSON.stringify({ type: "Event", value: { id: GAIA_DEPOSIT_EVENT, fields: [
+      { name: "id", value: { type: "UInt64", value: id } },
+      { name: "to", value: { type: "Optional", value: to === null ? null : { type: "Address", value: to } } },
+    ] } })).toString("base64"),
+  })
+  const block = (h: number, events: unknown[]) => ({ block_id: "b", block_height: String(h), block_timestamp: "2026-12-06T19:00:00Z", events })
+
+  it("reads the Gaia Deposit event in 250-block windows; a deposit with no wallet is skipped", async () => {
+    const fetchRange = vi.fn(async (_t: string, start: number, _end: number) => (start === 1001 ? [block(1100, [ev("5402", addr(1).toUpperCase().replace("0X", "0x")), ev("9", null)])] : []))
+    const r = await scanGaiaDeposits(1001, 1500, fetchRange as never, 2)
+    expect(GAIA_DEPOSIT_EVENT).toBe("A.8b148183c28ff88f.Gaia.Deposit")
+    expect(fetchRange.mock.calls.map((c) => [c[0], c[1], c[2]])).toEqual([[GAIA_DEPOSIT_EVENT, 1001, 1250], [GAIA_DEPOSIT_EVENT, 1251, 1500]])
+    expect(r).toMatchObject({ deposits: [{ id: "5402", to: addr(1), height: 1100 }], windows: 2, firstFailed: null })
+  })
+
+  it("a window that keeps failing is reported by its start, never read as 'no deposits'", async () => {
+    const fetchRange = vi.fn(async (_t: string, start: number) => { if (start === 1251) throw new Error("HTTP 429"); return [] })
+    const r = await scanGaiaDeposits(1001, 1500, fetchRange as never, 1)
+    expect(r.firstFailed).toBe(1251)
+    expect(r.firstError).toContain("429")
+  }, 15_000)
+
+  it("latestDeposits keeps the LAST wallet of an NFT that moved twice", () => {
+    const m = latestDeposits([{ id: "1", to: addr(1), height: 10 }, { id: "1", to: addr(2), height: 12 }, { id: "2", to: addr(1), height: 11 }])
+    expect([...m.entries()].sort()).toEqual([[addr(1), ["2"]], [addr(2), ["1"]]])
+  })
+
+  it("adds unseen wallets to the list and stores each deposited Baller under its new wallet; other Gaia sets are not stored", async () => {
+    const db = fakeDb({ candidates: [], known: [] })
+    const counts = await applyGaiaDeposits(db, chainWith({}, { nfts: { "5402": { set: 2, tpl: 3383 }, "77": { set: 6, tpl: 50000 } } }), [{ id: "5402", to: addr(1), height: 10 }, { id: "77", to: addr(1), height: 10 }], NOW)
+    expect(counts).toMatchObject({ deposits: 2, wallets: 1, wallets_added: 1, ballerz_read: 1, ballerz_written: 1, other_gaia_sets: 1 })
+    expect(db.writes.find((w) => w.table === "flow_wallet_candidates")!.rows).toEqual([{ address: addr(1), source: "gaia_deposit" }])
+    expect((db.writes.find((w) => w.table === "flow_items")!.rows as Array<{ nft_id: number; holder_address: string; template_id: number }>)[0]).toMatchObject({ nft_id: 5402, holder_address: addr(1), template_id: 3383 })
+  })
+
+  it("no deposits writes nothing; a failed or short write throws so the lane holds its cursor", async () => {
+    const quiet = fakeDb({ candidates: [], known: [] })
+    expect(await applyGaiaDeposits(quiet, chainWith({}), [], NOW)).toMatchObject({ deposits: 0 })
+    expect(quiet.writes).toEqual([])
+    await expect(applyGaiaDeposits(fakeDb({ candidates: [], known: [], failWrite: "flow_items:upsert" }), chainWith({}), [{ id: "1", to: addr(1), height: 1 }], NOW)).rejects.toThrow("flow_items write")
+    await expect(applyGaiaDeposits(fakeDb({ candidates: [], known: [], failWrite: "flow_wallet_candidates:upsert" }), chainWith({}), [{ id: "1", to: addr(1), height: 1 }], NOW)).rejects.toThrow("candidates add")
   })
 })

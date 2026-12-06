@@ -208,7 +208,7 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
           <ul style={{ ...muted, margin: "8px 0 0", paddingLeft: 18 }}>
             {progress.slice(0, 12).map((t) => (
               <li key={t.team}>
-                <Link href={`/ballerz/market?${new URLSearchParams({ team: t.team, sort: "overall" }).toString()}`} prefetch={false}>{t.team}</Link>
+                <Link href={`/ballerz/market?${new URLSearchParams({ team: t.team, sort: "overall", ...(wallet && /^0x[0-9a-f]{16}$/.test(wallet.trim().toLowerCase()) ? { wallet: wallet.trim().toLowerCase() } : {}) }).toString()}`} prefetch={false}>{t.team}</Link>
                 {` — ${formatCount(t.held)} of ${formatCount(t.size)}`}
               </li>
             ))}

@@ -40,15 +40,16 @@ const marketHref = (p: Record<string, string>) => `/ballerz/market?${new URLSear
 const binderHref = (wallet: string) => `/ballerz/collection?wallet=${encodeURIComponent(wallet)}`
 const fmtOverall = (n: number | null | undefined) => (n === null || n === undefined ? "—" : n.toFixed(1))
 
-export function BallerCard({ b }: { b: BallerRow }) {
+export function BallerCard({ b, held = false }: { b: BallerRow; held?: boolean }) {
   const title = ballerTitle(b)
   return (
-    <Link href={ballerHref(b.template_id)} prefetch={false} className="rpc-card" style={{ padding: 8, display: "block", color: "inherit", textDecoration: "none" }}>
+    <Link href={ballerHref(b.template_id)} prefetch={false} className="rpc-card" data-held={held ? "true" : undefined} style={{ padding: 8, display: "block", color: "inherit", textDecoration: "none", ...(held ? { outline: "2px solid var(--rpc-accent, currentColor)", outlineOffset: -2 } : {}) }}>
       {b.image_url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={proxyIpfsImageUrl(b.image_url, 320) ?? undefined} alt={title} width={140} height={140} style={{ width: "100%", height: "auto", borderRadius: 6, ...pixel }} loading="lazy" />
       ) : null}
       <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, marginTop: 6, textTransform: "uppercase" }}>{title}</div>
+      {held ? <div className="rpc-label">In this wallet</div> : null}
       {b.set_id !== 2 ? <div className="rpc-label">{`Gaia set ${b.set_id}`}</div> : null}
       <div style={{ ...muted, fontSize: 12 }}>{b.team ?? "—"}</div>
       <div style={{ ...muted, fontSize: 12 }}>{`${fmtOverall(b.overall)} OVR · SHT ${b.shooting ?? "—"} · PLY ${b.playmaking ?? "—"} · DEF ${b.defense ?? "—"} · DNK ${b.dunks ?? "—"}`}</div>

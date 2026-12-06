@@ -722,6 +722,26 @@ export async function readBallerzHolderBoard(limit = 25): Promise<Read<HolderBoa
   }
 }
 
+/**
+ * Which of these templates a wallet held at the holder census's last check (up to a day old).
+ * A failed read is ok:false — the caller marks nothing rather than marking "none held".
+ */
+export async function readHeldBallerTemplates(wallet: string, templateIds: number[]): Promise<Read<Set<number>>> {
+  if (templateIds.length === 0) return { ok: true, value: new Set() }
+  try {
+    const { data, error } = await boundedRead(
+      db.from("flow_items").select("template_id")
+        .eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller").eq("holder_address", wallet)
+        .in("template_id", templateIds),
+      "flow-items/ballerz-held",
+    )
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    return { ok: true, value: new Set((data as Array<{ template_id: number | string }>).map((r) => Number(r.template_id))) }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
 export interface BallerzTeam {
   team: string
   ballerz: number

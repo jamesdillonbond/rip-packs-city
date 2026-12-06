@@ -18,7 +18,7 @@
 // nothing and fails the run; an unread NFT keeps whatever RPC knew before.
 
 import { BALLERZ_COLLECTION_ID, BALLERZ_SET_IDS, GAIA_ADDRESS, intTrait } from "@/lib/flow-items/registry"
-import type { HolderRead } from "@/lib/flow-items/chain"
+import { CHUNK_SIZE, decodePayload, type FlowEventBlock, type HolderRead } from "@/lib/flow-items/chain"
 import { flowItemImageUrl } from "@/lib/flow-items/media"
 import type { FlowItemKind } from "@/lib/flow-items/registry"
 
@@ -296,4 +296,101 @@ export async function runBallerzCensus(db: Db, chain: CensusChain, nowIso: strin
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e), counts }
   }
+}
+
+// ── Gaia deposits between census runs (2026-12-06) ────────────────────────────────────────────
+//
+// The census runs once a day and knows only the wallets on RPC's list. Gaia.Deposit names the
+// wallet a Gaia NFT just arrived in, so the 10-minute lane reads that event too: the Baller's
+// holder is corrected within minutes, and a wallet RPC had never seen joins the list (the next
+// census then reads everything else it holds). A window that fails to read is reported with its
+// start, like the sale scan, so the caller holds its cursor below it.
+
+export const GAIA_DEPOSIT_EVENT = `A.${GAIA_ADDRESS.replace(/^0x/, "")}.Gaia.Deposit`
+
+export interface GaiaDeposit { id: string; to: string; height: number }
+
+export async function scanGaiaDeposits(
+  from: number,
+  to: number,
+  fetchRange: (type: string, start: number, end: number) => Promise<FlowEventBlock[]>,
+  concurrency = 6,
+): Promise<{ deposits: GaiaDeposit[]; windows: number; firstFailed: number | null; firstError: string | null }> {
+  const jobs: Array<{ start: number; end: number }> = []
+  for (let s = from; s <= to; s += CHUNK_SIZE) jobs.push({ start: s, end: Math.min(s + CHUNK_SIZE - 1, to) })
+  const deposits: GaiaDeposit[] = []
+  let firstFailed: number | null = null
+  let firstError: string | null = null
+  await pool(jobs, concurrency, async (j) => {
+    let blocks: FlowEventBlock[] | undefined
+    let lastErr: unknown = null
+    for (let attempt = 0; attempt < 3 && blocks === undefined; attempt++) {
+      try {
+        blocks = await fetchRange(GAIA_DEPOSIT_EVENT, j.start, j.end)
+      } catch (err) {
+        lastErr = err
+        await new Promise((r) => setTimeout(r, 300 * 2 ** attempt))
+      }
+    }
+    if (blocks === undefined) {
+      if (firstFailed === null || j.start < firstFailed) {
+        firstFailed = j.start
+        firstError = lastErr instanceof Error ? lastErr.message : String(lastErr)
+      }
+      return
+    }
+    for (const b of blocks) {
+      for (const ev of b.events ?? []) {
+        const p = decodePayload(ev.payload)
+        const id = String(p?.id ?? "")
+        const dest = typeof p?.to === "string" ? p.to.toLowerCase() : null
+        // `to` is optional on chain (a deposit into a collection not in account storage): no wallet to record.
+        if (!/^\d+$/.test(id) || !dest || !/^0x[0-9a-f]{16}$/.test(dest)) continue
+        deposits.push({ id, to: dest, height: Number(b.block_height) })
+      }
+    }
+  })
+  return { deposits, windows: jobs.length, firstFailed: firstFailed as number | null, firstError: firstError as string | null }
+}
+
+/** The LAST wallet each NFT was deposited to in the range (an NFT can move twice in ten minutes). */
+export function latestDeposits(deposits: GaiaDeposit[]): Map<string, string[]> {
+  const last = new Map<string, GaiaDeposit>()
+  for (const d of deposits) {
+    const prev = last.get(d.id)
+    if (!prev || d.height >= prev.height) last.set(d.id, d)
+  }
+  const byWallet = new Map<string, string[]>()
+  for (const d of last.values()) byWallet.set(d.to, [...(byWallet.get(d.to) ?? []), d.id])
+  return byWallet
+}
+
+/**
+ * Stores what the deposits show: new wallets on the candidate list, and each deposited Baller
+ * with the wallet it is in now. THROWS on a write error (the caller records it). An NFT the
+ * wallet no longer holds by read time is left for the next deposit or the daily census.
+ */
+export async function applyGaiaDeposits(db: Db, chain: CensusChain, deposits: GaiaDeposit[], nowIso: string): Promise<Record<string, number>> {
+  const counts: Record<string, number> = { deposits: deposits.length, wallets: 0, wallets_added: 0, ballerz_read: 0, ballerz_written: 0, other_gaia_sets: 0, nfts_unread: 0, read_batches_failed: 0 }
+  if (deposits.length === 0) return counts
+  const byWallet = latestDeposits(deposits)
+  counts.wallets = byWallet.size
+  const wallets = [...byWallet.keys()].map((address) => ({ address, source: "gaia_deposit" }))
+  for (let i = 0; i < wallets.length; i += 500) {
+    const { data, error } = await db.from("flow_wallet_candidates").upsert(wallets.slice(i, i + 500), { onConflict: "address", ignoreDuplicates: true }).select("address")
+    if (error) throw new Error(`candidates add: ${error.message}`)
+    counts.wallets_added += Array.isArray(data) ? data.length : 0
+  }
+  const read = await readGaiaNfts(byWallet, chain, nowIso)
+  counts.ballerz_read = read.ballerz.length
+  counts.other_gaia_sets = read.otherSets
+  counts.nfts_unread = read.unread
+  counts.read_batches_failed = read.failedBatches
+  for (let i = 0; i < read.ballerz.length; i += 500) {
+    const { data, error } = await db.from("flow_items").upsert(read.ballerz.slice(i, i + 500), { onConflict: "collection_id,kind,nft_id" }).select("nft_id")
+    if (error) throw new Error(`flow_items write: ${error.message}`)
+    counts.ballerz_written += Array.isArray(data) ? data.length : 0
+  }
+  if (counts.ballerz_written !== read.ballerz.length) throw new Error(`flow_items wrote ${counts.ballerz_written} of ${read.ballerz.length}`)
+  return counts
 }

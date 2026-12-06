@@ -72,7 +72,16 @@ vi.mock("@/lib/flow-items/openings", () => ({
   scanOpenings: (...a: unknown[]) => openScan(...a),
   writeOpenings: (...a: unknown[]) => openWrite(...a),
 }))
-vi.mock("@/lib/flow-items/chain", () => ({ getSealedHeight: async () => head }))
+vi.mock("@/lib/flow-items/chain", () => ({ getSealedHeight: async () => head, fetchEventRange: async () => [], readFromHolders: async () => [], runScript: async () => ({}) }))
+// 2026-12-06: the live tick also reads Gaia deposits (where a Baller went between daily censuses).
+const gaiaScan = vi.fn()
+const gaiaApply = vi.fn()
+const census = vi.fn()
+vi.mock("@/lib/flow-items/census", () => ({
+  scanGaiaDeposits: (...a: unknown[]) => gaiaScan(...a),
+  applyGaiaDeposits: (...a: unknown[]) => gaiaApply(...a),
+  runBallerzCensus: (...a: unknown[]) => census(...a),
+}))
 vi.mock("@/lib/flow-items/catalog", () => ({
   readPackTemplates: async () => [{ id: 1 }, { id: 2 }],
   readBallerzTemplates: async () => [{ template_id: 1, minted: 1 }, { template_id: 2, minted: null }],
@@ -110,6 +119,9 @@ beforeEach(() => {
   write.mockReset().mockResolvedValue({ written: 1, itemsWritten: 0 })
   openScan.mockReset().mockResolvedValue(okOpenings)
   openWrite.mockReset().mockResolvedValue({ opens: 0, deliveries: 0, items: 0 })
+  gaiaScan.mockReset().mockResolvedValue({ deposits: [], windows: 2, firstFailed: null, firstError: null })
+  gaiaApply.mockReset().mockResolvedValue({ deposits: 0 })
+  census.mockReset()
 })
 
 describe("live tick", () => {
@@ -223,6 +235,62 @@ describe("live tick", () => {
     head = 1_000_000
     await tick()
     expect(scan.mock.calls[0].slice(0, 2)).toEqual([1001, 61000])
+  })
+})
+
+describe("Gaia deposits on the live tick (2026-12-06)", () => {
+  it("reads the SAME range and records what it stored", async () => {
+    gaiaScan.mockResolvedValue({ deposits: [{ id: "5402", to: "0xab08c6d1bd71756a", height: 1200 }], windows: 2, firstFailed: null, firstError: null })
+    gaiaApply.mockResolvedValue({ deposits: 1, wallets: 1, wallets_added: 1, ballerz_read: 1, ballerz_written: 1 })
+    const run = await tick()
+    expect(gaiaScan.mock.calls[0].slice(0, 2)).toEqual([1001, 1500])
+    expect(run).toMatchObject({ p_ok: true, p_cursor_after: "1500" })
+    expect((run.p_extra as { gaia_deposits: unknown }).gaia_deposits).toMatchObject({ ballerz_written: 1, wallets_added: 1 })
+  })
+
+  it("a Gaia window that failed holds the cursor below it and the run is ok:false", async () => {
+    gaiaScan.mockResolvedValue({ deposits: [], windows: 2, firstFailed: 1251, firstError: "HTTP 429" })
+    const run = await tick()
+    expect(db.cursor).toBe(1250)
+    expect(run).toMatchObject({ p_ok: false, p_cursor_after: "1250" })
+    expect(String(run.p_error)).toContain("Gaia deposit window 1251")
+  })
+
+  it("a failed Gaia write holds the whole range — the deposits are re-read, never a logged success", async () => {
+    gaiaScan.mockResolvedValue({ deposits: [{ id: "1", to: "0xab08c6d1bd71756a", height: 1200 }], windows: 2, firstFailed: null, firstError: null })
+    gaiaApply.mockRejectedValue(new Error("flow_items write: refused"))
+    const run = await tick()
+    expect(db.cursor).toBe(1000)
+    expect(run).toMatchObject({ p_ok: false, p_cursor_after: "1000" })
+    expect(String(run.p_error)).toContain("Gaia deposits not stored")
+    expect((run.p_extra as { gaia_deposits: { error: string } }).gaia_deposits.error).toContain("refused")
+  })
+
+  it("an earlier failure keeps its own error text; the Gaia hold still applies", async () => {
+    scan.mockResolvedValue({ ...okScan, firstFailed: 1401, firstError: "boom" })
+    gaiaScan.mockResolvedValue({ deposits: [], windows: 2, firstFailed: 1251, firstError: "HTTP 429" })
+    const run = await tick()
+    expect(db.cursor).toBe(1250)
+    expect(String(run.p_error)).toContain("window 1401")
+  })
+})
+
+describe("census mode (2026-12-06)", () => {
+  it("runs synchronously, logs ballerz-holder-census with its counts, and answers 200 only when ok", async () => {
+    census.mockResolvedValue({ ok: true, error: null, counts: { ballerz_read: 7591, ballerz_written: 7591, nfts_unread: 0 } })
+    const res = await POST(makeReq({ url: url + "?mode=census", auth: `Bearer ${TOKEN}` }))
+    expect(res.status).toBe(200)
+    expect(logged.at(-1)).toMatchObject({ p_pipeline: "ballerz-holder-census", p_ok: true, p_rows_found: 7591, p_rows_written: 7591, p_collection_slug: "ballerz" })
+    census.mockResolvedValue({ ok: false, error: "2 wallet batch(es) failed to scan", counts: {} })
+    const bad = await POST(makeReq({ url: url + "?mode=census", auth: `Bearer ${TOKEN}` }))
+    expect(bad.status).toBe(500)
+    expect(logged.at(-1)).toMatchObject({ p_pipeline: "ballerz-holder-census", p_ok: false, p_error: "2 wallet batch(es) failed to scan" })
+  })
+
+  it("is gated like every other mode", async () => {
+    const res = await POST(makeReq({ url: url + "?mode=census" }))
+    expect(res.status).toBe(401)
+    expect(census).not.toHaveBeenCalled()
   })
 })
 

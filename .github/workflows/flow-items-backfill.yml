@@ -51,13 +51,13 @@ jobs:
   census:
     if: ${{ inputs.task == 'census' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - name: Run the BALLERZ holder census
         env:
           TOKEN: ${{ secrets.INGEST_SECRET_TOKEN }}
         run: |
-          code=$(curl -sS -o out.json -w '%{http_code}' --max-time 290 -X POST \
+          code=$(curl -sS -o out.json -w '%{http_code}' --max-time 590 -X POST \
             -H "Authorization: Bearer $TOKEN" \
             "https://www.rippackscity.com/api/flow-items-indexer?mode=census") || code=000
           cat out.json; echo

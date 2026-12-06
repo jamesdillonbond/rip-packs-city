@@ -15,6 +15,7 @@ import {
   readBallerzHolderBoard,
   readBallerzSummary,
   readBallerzTeam,
+  readHeldBallerTemplates,
   readCompLadder,
   readClubLadder,
   clubValueFor,
@@ -54,7 +55,7 @@ import {
   BALLERZ_SORTS,
 } from "@/lib/flow-items/read"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
-import { itemHref, itemSubtitle, shortDatePt, timeAgo } from "@/lib/flow-items/format"
+import { itemHref, itemSubtitle, shortAddress, shortDatePt, timeAgo } from "@/lib/flow-items/format"
 import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
 import { BallerCard, BallerzOverviewPanels, BallerzTeamHeader } from "@/components/item-collection/BallerViews"
 
@@ -454,6 +455,9 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
     const sortRaw = one(searchParams.sort)
     const sort = BALLERZ_SORTS.find((s) => s === sortRaw) ?? "number"
     const per = 48
+    // ?wallet=0x… marks the Ballerz that wallet held at the census's last check (binder → team links carry it).
+    const walletRaw = (one(searchParams.wallet) ?? "").trim().toLowerCase()
+    const wallet = /^0x[0-9a-f]{16}$/.test(walletRaw) ? walletRaw : null
     const [list, facets, teamHead] = await Promise.all([
       readBallerz({ team, body, role, number, sort, limit: per, offset: (page - 1) * per }),
       readBallerzFacets(),
@@ -461,12 +465,13 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
     ])
     const q = (p: Record<string, string | number | null>) => {
       const u = new URLSearchParams()
-      const merged = { number, team, body, role, sort: sort === "number" ? null : sort, page: null, ...p }
+      const merged = { number, team, body, role, sort: sort === "number" ? null : sort, wallet, page: null, ...p }
       for (const [k, v] of Object.entries(merged)) if (v !== null && v !== undefined && v !== "") u.set(k, String(v))
       const s = u.toString()
       return `/ballerz/market${s ? `?${s}` : ""}`
     }
     const filtered = !!(team || body || role || number !== null)
+    const held = wallet && list.ok ? await readHeldBallerTemplates(wallet, list.value.rows.map((b) => b.template_id)) : null
     return (
       <section className="rpc-card" style={card} aria-label="BALLERZ catalog">
         <h2 style={h2}>BALLERZ catalog</h2>
@@ -507,17 +512,30 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
               <option value="dunks">Dunks</option>
             </select>
           </label>
+          {wallet ? <input type="hidden" name="wallet" value={wallet} /> : null}
           <button type="submit" className="rpc-chip">Apply</button>
-          {filtered ? <Link href="/ballerz/market" style={muted}>Clear</Link> : null}
+          {filtered ? <Link href={wallet ? `/ballerz/market?wallet=${wallet}` : "/ballerz/market"} style={muted}>Clear</Link> : null}
         </form>
         {!facets.ok ? <p style={{ ...muted, marginBottom: 8 }} data-state="read-failed">{"Team, body and role filters couldn't load right now; the catalog below is complete."}</p> : null}
         {teamHead ? <BallerzTeamHeader team={teamHead} /> : null}
+        {wallet && held ? (
+          held.ok ? (
+            <p style={{ ...muted, marginBottom: 12 }} data-ballerz-held-for={wallet}>
+              {`Outlined: the Ballerz on this page that `}
+              <Link href={`/ballerz/collection?wallet=${wallet}`} prefetch={false}>{shortAddress(wallet)}</Link>
+              {` held at RPC's last daily check (${formatCount(held.value.size)} of ${formatCount(list.ok ? list.value.rows.length : 0)} shown). `}
+              <Link href={q({ wallet: null })}>Stop marking</Link>
+            </p>
+          ) : (
+            <p style={{ ...muted, marginBottom: 12 }} data-state="read-failed">{"Couldn't read which of these Ballerz that wallet holds right now, so none are marked."}</p>
+          )
+        ) : null}
         {!list.ok ? <Unavailable what="the catalog" /> : list.value.rows.length === 0 ? (
           <p style={muted} data-state="empty">{number !== null && !team && !body && !role ? `No minted Baller has the number ${number}.` : "No Ballerz match these filters."}</p>
         ) : (
           <>
             <div style={grid(150)}>
-              {list.value.rows.map((b) => <BallerCard key={b.template_id} b={b} />)}
+              {list.value.rows.map((b) => <BallerCard key={b.template_id} b={b} held={held?.ok === true && held.value.has(b.template_id)} />)}
             </div>
             <Pager page={page} hasMore={list.value.total !== null ? page * per < list.value.total : list.value.rows.length === per} total={list.value.total} hrefFor={(p) => q({ page: p })} prev="← Previous" next="Next →" />
           </>

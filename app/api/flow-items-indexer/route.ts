@@ -6,8 +6,8 @@ import { getSealedHeight } from "@/lib/flow-items/chain"
 import { resolveSales, scanSales, writeIngest } from "@/lib/flow-items/ingest"
 import { scanOpenings, writeOpenings } from "@/lib/flow-items/openings"
 import { readBallerzTemplates, readPackTemplates } from "@/lib/flow-items/catalog"
-import { readFromHolders, runScript } from "@/lib/flow-items/chain"
-import { runBallerzCensus } from "@/lib/flow-items/census"
+import { fetchEventRange, readFromHolders, runScript } from "@/lib/flow-items/chain"
+import { applyGaiaDeposits, runBallerzCensus, scanGaiaDeposits } from "@/lib/flow-items/census"
 
 // ── Item-grain Flow sales indexer: MFL (players, clubs, packs) + BALLERZ ──────────
 //
@@ -25,7 +25,9 @@ import { runBallerzCensus } from "@/lib/flow-items/census"
 // Every run logs one pipeline_runs row; ok is derived from what LANDED (cursor and rows),
 // and every dropped candidate is counted by reason in extra.
 
-export const maxDuration = 300
+// 600 since 2026-12-06: the BALLERZ census took 160 s over 296,591 wallets and grows with the wallet
+// list; the other modes are bounded well below it (the live tick runs in after()).
+export const maxDuration = 600
 
 const PIPELINE = "flow-items-indexer"
 const BACKFILL_PIPELINE = "flow-items-backfill"
@@ -114,6 +116,18 @@ async function runLive(start: number, startedAt: string) {
     // MFL Pack openings + the Players MFL delivered for them (2026-11-28), same range, same rules.
     const op = await scanOpenings(last + 1, target)
     const ow = await writeOpenings(db, op)
+    // Gaia deposits (2026-12-06): where a Baller went between the daily censuses, and wallets RPC
+    // had not seen. A failed window holds the cursor like any other; a failed write is recorded
+    // and fails the run, and the next tick re-reads the same range (writes are idempotent).
+    const gd = await scanGaiaDeposits(last + 1, target, fetchEventRange)
+    let gaiaDeposits: Record<string, unknown>
+    let gaiaError: string | null = null
+    try {
+      gaiaDeposits = await applyGaiaDeposits(db, { runScript, readFromHolders }, gd.deposits, new Date().toISOString())
+    } catch (e) {
+      gaiaError = e instanceof Error ? e.message : String(e)
+      gaiaDeposits = { deposits: gd.deposits.length, error: gaiaError }
+    }
     found = r.scan.candidates.length
     written = r.written
     skipped = r.resolved.priced - r.resolved.sales.length + (r.scan.candidates.length - r.resolved.priced)
@@ -121,7 +135,8 @@ async function runLive(start: number, startedAt: string) {
     // Hold the cursor just below the first window that failed to read, AND below the first sale
     // whose transaction could not be read (that sale was dropped; the next run re-reads it —
     // writes ignore duplicates).
-    const holds = [r.scan.firstFailed, r.resolved.firstTxFailedHeight, op.firstFailed, op.firstTxFailedHeight].filter((h): h is number => typeof h === "number")
+    // A failed Gaia write holds the whole range (cursor stays at `last`), so its deposits are re-read.
+    const holds = [r.scan.firstFailed, r.resolved.firstTxFailedHeight, op.firstFailed, op.firstTxFailedHeight, gd.firstFailed, gaiaError !== null ? last + 1 : null].filter((h): h is number => typeof h === "number")
     const cursorTarget = holds.length ? Math.min(...holds) - 1 : target
     if (cursorTarget > last) {
       const { error: wErr } = await db.from("event_cursor").update({ last_processed_block: cursorTarget, updated_at: new Date().toISOString() }).eq("id", CURSOR_ID)
@@ -140,6 +155,13 @@ async function runLive(start: number, startedAt: string) {
         ? `openings window ${op.firstFailed} failed to read (${op.firstError}); cursor held below it`
         : `${op.counts.tx_read_failed} opening/delivery tx(s) unread from block ${op.firstTxFailedHeight}; cursor held below it`
     }
+    if (ok && gd.firstFailed !== null) {
+      ok = false
+      error = `Gaia deposit window ${gd.firstFailed} failed to read (${gd.firstError}); cursor held below it`
+    } else if (ok && gaiaError !== null) {
+      ok = false
+      error = `Gaia deposits not stored (${gaiaError}); cursor held`
+    }
     // "What MFL Packs returned" (mfl_pack_returns) — refreshed on the first tick of each hour. A failed
     // refresh is recorded here and leaves the previous rows (the table carries computed_at); it does
     // not fail the run, because the sales and openings this run ingested did land.
@@ -147,6 +169,7 @@ async function runLive(start: number, startedAt: string) {
       const { data: n, error: rErr } = await db.rpc("refresh_mfl_pack_returns")
       extra.pack_returns = rErr ? { error: rErr.message } : { rows: n }
     }
+    extra.gaia_deposits = gaiaDeposits
     extra.openings = { ...op.counts, mints_written: ow.mints, opens_found: op.opens.length, deliveries_found: op.deliveries.length, opens_written: ow.opens, deliveries_written: ow.deliveries, players_read: ow.items }
     extra.blocks_scanned = Number(cursorAfter) - last
     extra.elapsed_ms = Date.now() - start
