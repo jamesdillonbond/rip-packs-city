@@ -1079,7 +1079,50 @@ export const INSIGHT_ROUTES: readonly string[] = [
 /** Segment 9: every minted Baller's page (/ballerz/item/baller/t<template>), ~9,902 URLs (2026-12-06). */
 export const BALLERZ_SEGMENT = 9
 
-export const SITEMAP_SEGMENT_IDS = [0, 1, 2, 3, 4, ...PANINI_SHARDS.map((s) => s.segment), BALLERZ_SEGMENT]
+/** MFL item pages (2026-12-06): the bounded set in the mfl_sitemap_items view. */
+export const MFL_SEGMENT = 10
+
+export const SITEMAP_SEGMENT_IDS = [0, 1, 2, 3, 4, ...PANINI_SHARDS.map((s) => s.segment), BALLERZ_SEGMENT, MFL_SEGMENT]
+
+/**
+ * MFL Players and Clubs worth a URL (view mfl_sitemap_items, 20261206191744): Players with a
+ * secondary sale of $10+ and Clubs with one of $1+ in the last 90 days — NOT all ~150k Players RPC
+ * knows, most of them penny Players with thin pages. Paged past the 1,000-row clamp on the unique
+ * (kind, nft_id); a failed page throws (R47: never a partial set).
+ */
+async function getMflSitemapItems(): Promise<Array<{ kind: 'player' | 'club'; id: number; ts: Date | null }>> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) throw new SitemapReadIncomplete('mfl items: supabase env missing, so nothing could be read')
+  try {
+    const sb = createClient(url, key)
+    const PAGE = 1000
+    const out: Array<{ kind: 'player' | 'club'; id: number; ts: Date | null }> = []
+    for (let from = 0; from < 40000; from += PAGE) {
+      const { data, error } = await sb
+        .from('mfl_sitemap_items')
+        .select('kind,nft_id,last_sale_at')
+        .order('kind', { ascending: true })
+        .order('nft_id', { ascending: true })
+        .range(from, from + PAGE - 1)
+      if (error) {
+        throw new SitemapReadIncomplete('mfl_sitemap_items page ' + from + ' failed, so the set is partial: ' + error.message)
+      }
+      const rows = (data ?? []) as Array<{ kind: string; nft_id: number | string; last_sale_at: string | null }>
+      for (const r of rows) {
+        const n = Number(r.nft_id)
+        if ((r.kind !== 'player' && r.kind !== 'club') || !Number.isInteger(n) || n <= 0) continue
+        const t = r.last_sale_at ? new Date(r.last_sale_at) : null
+        out.push({ kind: r.kind, id: n, ts: t && Number.isFinite(t.getTime()) ? t : null })
+      }
+      if (rows.length < PAGE) return out
+    }
+    throw new SitemapReadIncomplete('mfl_sitemap_items filled every page up to 40000, so there are probably more')
+  } catch (err) {
+    if (err instanceof SitemapReadIncomplete) throw err
+    throw new SitemapReadIncomplete('mfl_sitemap_items query threw: ' + (err instanceof Error ? err.message : String(err)))
+  }
+}
 
 /**
  * Minted BALLERZ templates. A Baller's page is keyed by its Gaia template, and a template that was
@@ -1150,6 +1193,19 @@ async function buildSitemapSegmentUncapped(id: number): Promise<MetadataRoute.Si
     if (!listedCollections().some((c) => c.id === 'ballerz')) return []
     const ids = await getBallerTemplateIds()
     return ids.map((t) => ({ url: `${BASE_URL}/ballerz/item/baller/t${t}`, changeFrequency: 'monthly' as const, priority: 0.4 }))
+  }
+
+  // ── Segment 10: MFL Players and Clubs with a recent sale worth a page ──────
+  // lastModified = the item's latest qualifying sale: its sales history is what changed.
+  if (id === MFL_SEGMENT) {
+    if (!listedCollections().some((c) => c.id === 'mfl')) return []
+    const items = await getMflSitemapItems()
+    return items.map((it) => ({
+      url: `${BASE_URL}/mfl/item/${it.kind}/${it.id}`,
+      ...(it.ts ? { lastModified: it.ts } : {}),
+      changeFrequency: 'weekly' as const,
+      priority: it.kind === 'club' ? 0.4 : 0.5,
+    }))
   }
 
   // ── Segments 5-8: Panini edition pages, one uuid-range quarter each ───────

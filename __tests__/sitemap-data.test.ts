@@ -108,7 +108,39 @@ beforeEach(() => {
 
 describe("SITEMAP_SEGMENT_IDS", () => {
   it("declares the 5 original children, the four Panini edition shards (2026-10-14) and the BALLERZ segment (2026-12-06)", () => {
-    expect(SITEMAP_SEGMENT_IDS).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+    // 2026-12-06 (later the same day): + the MFL item segment.
+    expect(SITEMAP_SEGMENT_IDS).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  })
+})
+
+describe("MFL item pages (segment 10) — the bounded mfl_sitemap_items set, 2026-12-06", () => {
+  it("lists Players and Clubs by their item URL with the latest sale as lastModified, paged past the clamp", async () => {
+    h.t.mfl_sitemap_items = ok([
+      ...Array.from({ length: 1500 }, (_, i) => ({ kind: "player", nft_id: String(1000 + i), last_sale_at: "2026-12-05T10:00:00Z" })),
+      { kind: "club", nft_id: 460, last_sale_at: null },
+      { kind: "pack", nft_id: 5, last_sale_at: null },
+      { kind: "player", nft_id: "abc", last_sale_at: null },
+    ])
+    const s = await buildSitemapSegment(10)
+    expect(s).toHaveLength(1501)
+    expect(s[0]).toMatchObject({ url: `${BASE}/mfl/item/player/1000`, lastModified: new Date("2026-12-05T10:00:00Z") })
+    const club = s.find((e) => e.url === `${BASE}/mfl/item/club/460`)!
+    expect(club.lastModified).toBeUndefined()
+    // A Pack or a malformed id is never a URL.
+    expect(s.some((e) => e.url.includes("/item/pack/") || e.url.includes("abc"))).toBe(false)
+  })
+
+  it("a failed read throws — never an empty or partial MFL list", async () => {
+    h.t.mfl_sitemap_items = err("boom")
+    await expect(buildSitemapSegment(10)).rejects.toThrow(/mfl_sitemap_items page 0 failed/)
+  })
+
+  it("no other segment lists an MFL item page", async () => {
+    h.t.mfl_sitemap_items = ok([{ kind: "player", nft_id: 7, last_sale_at: null }])
+    for (const id of SITEMAP_SEGMENT_IDS.filter((x) => x !== 10)) {
+      const s = await buildSitemapSegment(id)
+      expect(s.some((e) => e.url.includes("/mfl/item/"))).toBe(false)
+    }
   })
 })
 

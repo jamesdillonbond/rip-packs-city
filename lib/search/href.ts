@@ -70,5 +70,8 @@ export function searchKindLabel(kind: string, isPinnacle: boolean, isPanini = fa
   if (kind === "team") return isPinnacle ? "FRANCHISE" : "TEAM"
   if (kind === "set") return "SET"
   if (kind === "edition") return isPanini ? "CARD" : "MOMENT"
+  // MFL (2026-12-06): one-of-a-kind Players and Clubs, appended by lib/search/item-hits.ts.
+  if (kind === "mfl_player") return "PLAYER"
+  if (kind === "mfl_club") return "CLUB"
   return kind.toUpperCase()
 }

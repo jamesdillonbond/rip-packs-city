@@ -93,6 +93,8 @@ beforeEach(() => {
     pinnacle_catalog: ok([{ edition_key: "k1", collection_id: PIN, updated_at: null }]),
     // 2026-12-06: segment 9, a Baller page by Gaia template (the URL form proxy.ts gated for 13 minutes that day).
     ballerz_templates: ok([{ template_id: 1741 }]),
+    // 2026-12-06: segment 10, MFL Player and Club item pages.
+    mfl_sitemap_items: ok([{ kind: "player", nft_id: 257943, last_sale_at: null }, { kind: "club", nft_id: 460, last_sale_at: null }]),
   }
 })
 

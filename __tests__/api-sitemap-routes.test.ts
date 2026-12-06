@@ -18,7 +18,7 @@ import { describe, it, expect, vi, afterEach } from "vitest"
 // apostrophes).
 
 // 0-4 plus the four Panini edition shards (5-8), added 2026-10-14.
-const REAL_SEGMENT_IDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+const REAL_SEGMENT_IDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] // 10 = MFL item pages (2026-12-06)
 
 // The real class, so `instanceof` in the handler behaves as it does in prod. A
 // hand-rolled stand-in would let the handler take its "unexpected" branch while
@@ -246,7 +246,7 @@ describe("/sitemap/<id>.xml — the segment children", () => {
 
   describe("id validation — a bad id must 404, never render a wrong segment", () => {
     const BAD = [
-      ["out of range", "10.xml"],
+      ["out of range", "11.xml"],
       ["negative", "-1.xml"],
       ["non-numeric", "abc.xml"],
       ["missing the .xml suffix", "0"],
