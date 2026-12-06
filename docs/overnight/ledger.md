@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 2:05 PM PT — 🛠️ shipped (code) — BALLERZ EVM: an OpenSea offer accepted in wrapped FLOW is priced; MFL on EVM measured (Cowork cloud, attended; Trevor: "Keep going")
+
+- **What:** `wflowPaid` in `lib/flow-items/evm.ts`. A Seaport transaction with no FLOW sent is an accepted offer; its price is the wrapped FLOW that left one wallet, with exactly one NFT in the transaction. Anything else stays counted as `sale_no_flow_sent`. No Ballerz sale has this shape yet; the shape and the WFLOW contract were read from three real MFL Pack offers.
+- **MFL on Flow EVM, measured, no lane built:** 46 Players, 1 Club and 4 Packs ever bridged; 3 OpenSea sales, all Packs, for 1, 1 and 5 wrapped FLOW. Recorded in `mfl.md`.
+- **CI:** green on the three EVM commits (`a190149`, `0c7df31`, `3ad674d`).
+- **Revert:** revert the code commit "BALLERZ EVM: price offers accepted in wrapped FLOW" (find it by message).
+
 ### 2026-12-06 · 1:52 PM PT — 🛠️ shipped (DB + code) — UFC Strike has a market cap: FMV × Moments on Aptos in collectors' wallets (Cowork cloud; decided under Trevor's standing delegation, his to overturn)
 - **Before:** UFC was the one collection with no supply source: every UFC page read "Market Cap: Unknown, ≤ $2.45M on minted supply". That bound prices 1,990,001 Moments, 1.46M of which never left Flow (no market since 2026-05-13), at an FMV that is itself capped to live Aptos asks.
 - **Decision (supersedes the "left for Trevor" line in the 1:25 PM entry):** collector-held for UFC = Moments on Aptos − UFC Strike's own wallets − its own live listings. A Moment still on Flow is counted nowhere (not burned, not issuer stock, not collector-held): it cannot be bought or sold. Burned stays unknown. To overturn: the revert below restores "Unknown".
