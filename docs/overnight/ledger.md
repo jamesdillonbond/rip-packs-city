@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 2:37 PM PT — 🩹 fix (code) — CI red on `main` from my OpenSea-asks commits, fixed (Cowork cloud, attended)
+
+- **What broke:** `ce3145d` (2:23 PM PT) made `BallerViews.tsx` import `openSeaFlowItemUrl` from `lib/flow-items/evm.ts`, a lane module with unbudgeted Supabase reads, so `check-unbounded-server-reads` counted three pages as able to reach one (3 > 0). CI's TypeScript job was red on `ce3145d` and `c7106f8` and every commit after until this one. I had run tsc, the tests and the lint gate locally, not the job's other script checks.
+- **Fix:** the URL builder moved to `lib/flow-items/format.ts`; no page or component imports `evm.ts`. All six script checks of that job run locally: clean.
+- **Revert:** not applicable (restores the guard's zero).
+
 ### 2026-12-06 · 2:30 PM PT — 🛠️ shipped (DB + code) — MFL: every Player read from the contract with no holder (catalog), which Players each wallet holds, holder + rating scarcity on Player pages (Cowork cloud, attended; Trevor: "Keep going")
 - **Found in the deployed contract (0x8ebcbfd516b1da27 MFLPlayer, read 12-06):** `getPlayerData(id)` and `resolveViewFromData(view, playerData:)` are public, so a Player's traits need no holder. RPC knew 149,836 of 421,335 Players (only those it saw sold or pulled). Measured from the sandbox: 500 ids a script ≈ 4 s (2,000 fails on computation); ids are dense 1..~412k plus a block from 700,001.
 - **Catalog lane:** `lib/flow-items/mfl-catalog.ts`, `/api/flow-items-indexer?mode=mfl-catalog` (pipeline `mfl-player-catalog`). Stateless: the daily cron (5:23 AM PST) reads one seventh of the id space chosen by the UTC day, so the catalog is re-read weekly with no cursor; `from`/`to` backfills (workflow `task=mfl-catalog`). `mfl_player_catalog_apply` writes the rows and logs a changed rating in `mfl_player_rating_changes` with when the old value was read. The run reports `chain_supply` beside `players_known` (its own error field when unreadable) — the check that the id ranges still cover the chain.
