@@ -10,7 +10,7 @@ import { fetchEventRange, readFromHolders, runScript } from "@/lib/flow-items/ch
 import { applyGaiaDeposits, runBallerzCensus, scanGaiaDeposits } from "@/lib/flow-items/census"
 import { runMflSquadCensus } from "@/lib/flow-items/mfl-census"
 import { runMflCatalogWalk } from "@/lib/flow-items/mfl-catalog"
-import { runBallerzEvmRead } from "@/lib/flow-items/evm"
+import { OPENSEA_ASKS_PIPELINE, runBallerzEvmRead, runBallerzOpenSeaAsks, type OpenSeaApi } from "@/lib/flow-items/evm"
 
 // ── Item-grain Flow sales indexer: MFL (players, clubs, packs) + BALLERZ ──────────
 //
@@ -50,6 +50,28 @@ async function fetchJsonBounded(url: string): Promise<unknown> {
   const res = await fetch(url, { headers: { accept: "application/json", "user-agent": "rippackscity.com flow-items-indexer" }, signal: AbortSignal.timeout(20_000), cache: "no-store" })
   if (!res.ok) throw new Error(`HTTP ${res.status} ${new URL(url).host}`)
   return res.json()
+}
+
+/**
+ * OpenSea's API. A full key in OPENSEA_API_KEY is used when set; otherwise OpenSea's free-tier
+ * key, which it issues from one unauthenticated call (7-day expiry). The key is held in memory
+ * for the run only: never logged, never stored, never put in an error message.
+ */
+const openSeaApi: OpenSeaApi = {
+  async key() {
+    const configured = (process.env.OPENSEA_API_KEY ?? "").trim()
+    if (configured) return configured
+    const res = await fetch("https://api.opensea.io/api/v2/auth/keys", { method: "POST", headers: { accept: "application/json" }, signal: AbortSignal.timeout(20_000), cache: "no-store" })
+    if (!res.ok) throw new Error(`HTTP ${res.status} api.opensea.io/auth/keys`)
+    const k = ((await res.json()) as { api_key?: unknown }).api_key
+    if (typeof k !== "string" || k === "") throw new Error("no api_key in the answer")
+    return k
+  },
+  async get(url, key) {
+    const res = await fetch(url, { headers: { accept: "application/json", "x-api-key": key }, signal: AbortSignal.timeout(20_000), cache: "no-store" })
+    if (!res.ok) throw new Error(`HTTP ${res.status} ${new URL(url).pathname}`)
+    return res.json()
+  },
 }
 const CURSOR_ID = "flow-items-indexer"
 const MAX_RANGE = 60_000
@@ -325,9 +347,21 @@ export async function POST(req: NextRequest) {
       error: r.error,
       extra,
     }, "ballerz")
-    // OpenSea asks (runBallerzOpenSeaAsks) are NOT run here: OpenSea answered 403 to all 17 item
-    // pages from Vercel on 12-06, and RPC does not route around a site's refusal. See evm.ts.
-    return NextResponse.json({ ok: r.ok, error: r.error, ...extra }, { status: r.ok ? 200 : 500 })
+    // OpenSea asks, from OpenSea's API: its own pipeline row, so an OpenSea failure cannot paint
+    // the holders-and-sales read red, or hide behind its green.
+    const asksStart = Date.now()
+    const asksStartedAt = new Date().toISOString()
+    const a = await runBallerzOpenSeaAsks(db, openSeaApi, fetchJsonBounded, asksStartedAt)
+    await logRun(OPENSEA_ASKS_PIPELINE, asksStartedAt, {
+      found: Number(a.counts.asks_found ?? 0),
+      written: Number(a.counts.asks_written ?? 0),
+      skipped: Number(a.counts.other_listings ?? 0),
+      ok: a.ok,
+      error: a.error,
+      extra: { ...a.counts, elapsed_ms: Date.now() - asksStart },
+    }, "ballerz")
+    const ok = r.ok && a.ok
+    return NextResponse.json({ ok, error: r.error ?? a.error, ...extra, asks: { ok: a.ok, error: a.error, ...a.counts } }, { status: ok ? 200 : 500 })
   }
 
   if (mode === "mfl-census") {

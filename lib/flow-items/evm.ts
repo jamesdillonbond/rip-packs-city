@@ -374,114 +374,152 @@ export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: st
 
 // ───────────────────────── OpenSea asks (2026-12-06) ─────────────────────────
 //
-// A Seaport listing is a signed order held by OpenSea, not a chain event, and OpenSea's API needs
-// a key RPC does not have. But OpenSea's own item page states the ask in schema.org data
-// (JSON-LD `Product.offers`), on a path its robots.txt allows. Read 12-06 over all 17 Ballerz on
-// EVM: one listed (Baller #1749, 50,000 FLOW), sixteen not.
+// A Seaport listing is a signed order OpenSea holds, not a chain event, so asks come from
+// OpenSea's API. The API needs a key; OpenSea issues a free-tier one from a single unauthenticated
+// call (`POST /api/v2/auth/keys` — its docs: "No signup, no wallet, no human needed"; 600 reads an
+// hour, expires after 7 days). This lane asks for a fresh key on each daily run and never stores
+// or logs it; a full key in OPENSEA_API_KEY is used instead when one is set.
 //
-// ⚠ An UNLISTED item's page ALSO carries `offers.price` — the collection's floor (16 of 16).
-// Only `availability: InStock` marks a live ask; every "Buy Now" page had it and no other did.
+// History, same day: the first build read OpenSea's item PAGES (schema.org data). It worked from
+// the measuring session and drew `HTTP 403` on 17 of 17 pages from Vercel, three runs. RPC did
+// not route around that; the page reader was removed in favour of the API. ⚠ Kept from it: an
+// unlisted item's page carries `offers.price` = the collection floor — a page price is not an ask.
 //
-// ⛔ NOT SCHEDULED (12-06 2:26 PM PT). The read works from a session like the one that measured
-// it, but OpenSea answers `HTTP 403` to every item page requested from Vercel (17 of 17, two
-// runs). That is OpenSea refusing automated reads from RPC's servers; RPC does not route around
-// it through another network. The supported source is OpenSea's API with a key (Trevor's call).
-// Until one exists nothing writes flow_item_asks, readers find no row, and the pages make no
-// claim about a listing: they link to OpenSea's item page instead.
-//
-// Honesty: an ask is written from a page read THIS run; it is deleted only when a page read this
-// run shows none, or when the Baller is no longer on EVM (the ask cannot be filled). A page that
-// could not be read changes nothing and fails the run.
+// One read = the collection's whole live book (4 listings on 12-06: 3 Sneakerz, 1 Baller), so it
+// is a census: an ask is stored when the book shows it for a Baller RPC holds as on EVM, and a
+// stored ask is deleted when a COMPLETE book no longer shows it. An incomplete book stores what
+// it read, deletes nothing and fails the run.
 
 export const OPENSEA_ASKS_PIPELINE = "ballerz-opensea-asks"
+const OPENSEA_API = "https://api.opensea.io/api/v2"
 
-// The item URL lives in format.ts: a page must not import this module (it holds lane reads).
 export { openSeaFlowItemUrl }
 
-export type OpenSeaItem =
-  | { listed: true; usd: number; native: number | null; currency: string | null; seller: string | null; expiresAt: string | null }
-  | { listed: false }
-
-/** Pure: what OpenSea's item page says about an ask, or null when the page is not this item's page. */
-export function parseOpenSeaItem(html: string, nftId: number): OpenSeaItem | null {
-  let product: Record<string, unknown> | null = null
-  for (const m of html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)) {
-    try {
-      const d = rec(JSON.parse(m[1]))
-      if (d["@type"] === "Product") product = d
-    } catch { /* not JSON: not the block we want */ }
-  }
-  if (!product || String(product.sku) !== String(nftId)) return null
-  const offer = rec(product.offers)
-  if (offer.availability !== "https://schema.org/InStock") return { listed: false }
-  const usd = Number(offer.price)
-  if (!Number.isFinite(usd) || usd <= 0 || offer.priceCurrency !== "USD") return null
-  // The ask in its own token, from the page's embedded data: the entry whose dollar figure is the offer's.
-  let native: number | null = null
-  let currency: string | null = null
-  for (const m of html.matchAll(/usd\\?"?:\s*([0-9.]+),\s*(?:\\?"__typename\\?":\s*\\?"Price\\?",\s*)?\\?"?token\\?"?:\s*(?:\$R\[\d+\]=)?\{(?:\\?"?__typename\\?"?:\s*\\?"TokenPrice\\?",\s*)?\\?"?unit\\?"?:\s*([0-9.]+),\s*\\?"?symbol\\?"?:\s*\\?"(\w+)\\?"/g)) {
-    if (Number(m[1]) === usd && Number(m[2]) > 0) { native = Number(m[2]); currency = m[3]; break }
-  }
-  const until = typeof offer.priceValidUntil === "string" && Number.isFinite(Date.parse(offer.priceValidUntil)) ? new Date(offer.priceValidUntil).toISOString() : null
-  const seller = rec(offer.seller).name
-  return { listed: true, usd: Math.round(usd * 100) / 100, native, currency, seller: typeof seller === "string" ? seller : null, expiresAt: until }
+export interface OpenSeaApi {
+  /** A key for this run. Never logged, never stored. */
+  key(): Promise<string>
+  get(url: string, key: string): Promise<unknown>
 }
 
-export type FetchText = (url: string) => Promise<string>
+export interface OpenSeaAsk { nft_id: number; native: number; currency: string; seller: string | null; expiresAt: string | null }
 
-/** One pass over the Ballerz RPC holds as on EVM. Never throws; `ok` is derived from pages read and writes landed. */
-export async function runBallerzOpenSeaAsks(db: Db, fetchText: FetchText, nowIso: string): Promise<EvmReport> {
+/**
+ * Pure: one API listing → an ask on a Gaia NFT, or null when it is not a plain live listing of
+ * one token of this contract at a fixed price (a bundle, a criteria order, another contract, a
+ * filled or cancelled order).
+ */
+export function parseOpenSeaListing(raw: unknown): OpenSeaAsk | null {
+  const l = rec(raw)
+  if (l.status !== undefined && l.status !== "ACTIVE") return null
+  if (l.remaining_quantity !== undefined && Number(l.remaining_quantity) < 1) return null
+  const params = rec(rec(l.protocol_data).parameters)
+  const offer = Array.isArray(params.offer) ? params.offer : []
+  if (offer.length !== 1) return null
+  const item = rec(offer[0])
+  if (Number(item.itemType) !== 2 || String(item.token ?? "").toLowerCase() !== GAIA_EVM_CONTRACT) return null
+  const id = Number(item.identifierOrCriteria)
+  if (!Number.isSafeInteger(id) || id < 0) return null
+  const price = rec(rec(l.price).current)
+  const decimals = Number(price.decimals)
+  let units: bigint
+  try { units = BigInt(String(price.value ?? "")) } catch { return null }
+  if (typeof price.currency !== "string" || !Number.isInteger(decimals) || decimals < 6 || decimals > 36 || units <= BigInt(0)) return null
+  const native = Number(units / BigInt(10) ** BigInt(decimals - 6)) / 1e6
+  if (!(native > 0)) return null
+  const end = Number(params.endTime)
+  return {
+    nft_id: id, native, currency: price.currency,
+    seller: typeof params.offerer === "string" ? params.offerer.toLowerCase() : null,
+    expiresAt: Number.isFinite(end) && end > 0 ? new Date(end * 1000).toISOString() : null,
+  }
+}
+
+/** The collection's whole live book. `complete` is false when a page failed or the page cap was hit. */
+export async function readOpenSeaBook(api: OpenSeaApi, key: string, slug: string): Promise<{ asks: OpenSeaAsk[]; listings: number; complete: boolean; error: string | null }> {
+  const asks: OpenSeaAsk[] = []
+  let listings = 0
+  let next: string | null = null
+  for (let page = 0; page < 40; page++) {
+    let body: Record<string, unknown>
+    try {
+      body = rec(await api.get(`${OPENSEA_API}/listings/collection/${encodeURIComponent(slug)}/all?limit=100${next ? `&next=${encodeURIComponent(next)}` : ""}`, key))
+    } catch (e) {
+      return { asks, listings, complete: false, error: e instanceof Error ? e.message : String(e) }
+    }
+    if (!Array.isArray(body.listings)) return { asks, listings, complete: false, error: "opensea: no listings array" }
+    listings += body.listings.length
+    for (const l of body.listings) { const a = parseOpenSeaListing(l); if (a) asks.push(a) }
+    if (typeof body.next !== "string" || body.next === "") return { asks, listings, complete: true, error: null }
+    next = body.next
+  }
+  return { asks, listings, complete: false, error: "opensea: more than 40 pages" }
+}
+
+/** One pass: OpenSea's live book for the Gaia contract → asks on the Ballerz RPC holds as on EVM. Never throws. */
+export async function runBallerzOpenSeaAsks(db: Db, api: OpenSeaApi, fetchJson: FetchJson, nowIso: string): Promise<EvmReport> {
   const counts: Record<string, number | string | null> = {}
   try {
     const { data: held, error } = await db.from("flow_items").select("nft_id").eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller").like("holder_address", EVM_HOLDER_LIKE)
     if (error) throw new Error(`flow_items evm holders read: ${error.message}`)
-    const ids = ((held ?? []) as Array<Record<string, unknown>>).map((r) => Number(r.nft_id)).filter((n) => Number.isSafeInteger(n))
-    counts.ballerz_on_evm = ids.length
+    const onEvm = new Set(((held ?? []) as Array<Record<string, unknown>>).map((r) => Number(r.nft_id)).filter((n) => Number.isSafeInteger(n)))
+    counts.ballerz_on_evm = onEvm.size
 
-    const listed: Array<Record<string, unknown>> = []
-    const unlisted: number[] = []
-    let unread = 0
-    for (const id of ids) {
-      let item: OpenSeaItem | null = null
-      let why = "page is not this item's page"
-      try { item = parseOpenSeaItem(await fetchText(openSeaFlowItemUrl(id)), id) } catch (e) { item = null; why = e instanceof Error ? e.message : String(e) }
-      if (item === null) { unread++; if (counts.first_unread_reason === undefined) counts.first_unread_reason = why.slice(0, 200); continue }
-      if (!item.listed) { unlisted.push(id); continue }
-      listed.push({
-        collection_id: BALLERZ_COLLECTION_ID, kind: "baller", nft_id: id, venue: OPENSEA_VENUE,
-        price_usd: item.usd, price_native: item.native, currency: item.currency, seller_name: item.seller,
-        expires_at: item.expiresAt, venue_url: openSeaFlowItemUrl(id), last_seen_at: nowIso,
-      })
+    let key: string
+    try { key = await api.key() } catch (e) { throw new Error(`opensea key: ${e instanceof Error ? e.message : String(e)}`) }
+    let slug: string | null = null
+    try {
+      const c = rec(await api.get(`${OPENSEA_API}/chain/flow/contract/${GAIA_EVM_CONTRACT}`, key)).collection
+      slug = typeof c === "string" && c !== "" ? c : null
+    } catch (e) { throw new Error(`opensea contract: ${e instanceof Error ? e.message : String(e)}`) }
+    if (slug === null) throw new Error("opensea contract: no collection slug")
+
+    const book = await readOpenSeaBook(api, key, slug)
+    counts.listings_read = book.listings
+    counts.book_complete = book.complete ? 1 : 0
+    // Cheapest live ask per Baller on EVM; listings of other Gaia sets (Sneakerz) are not Ballerz.
+    const best = new Map<number, OpenSeaAsk>()
+    for (const a of book.asks) {
+      if (!onEvm.has(a.nft_id)) continue
+      const cur = best.get(a.nft_id)
+      if (!cur || (a.currency === cur.currency && a.native < cur.native)) best.set(a.nft_id, a)
     }
-    counts.pages_unread = unread
-    counts.asks_found = listed.length
-    counts.not_listed = unlisted.length
+    counts.other_listings = book.asks.length - [...book.asks].filter((a) => onEvm.has(a.nft_id)).length
+    counts.asks_found = best.size
 
+    const usd = best.size > 0 && [...best.values()].some((a) => a.currency === "FLOW" || a.currency === "WFLOW") ? await flowUsdAt(nowIso, fetchJson) : null
+    counts.flow_usd = usd
+    const rows = [...best.values()].map((a) => ({
+      collection_id: BALLERZ_COLLECTION_ID, kind: "baller", nft_id: a.nft_id, venue: OPENSEA_VENUE,
+      price_usd: usd !== null && (a.currency === "FLOW" || a.currency === "WFLOW") ? Math.round(a.native * usd * 100) / 100 : null,
+      price_native: a.native, currency: a.currency, seller_name: a.seller, expires_at: a.expiresAt,
+      venue_url: openSeaFlowItemUrl(a.nft_id), last_seen_at: nowIso,
+    }))
+    counts.asks_without_usd = rows.filter((r) => r.price_usd === null).length
     let written = 0
-    if (listed.length > 0) {
-      const { data, error: e } = await db.from("flow_item_asks").upsert(listed, { onConflict: "collection_id,kind,nft_id,venue" }).select("nft_id")
+    if (rows.length > 0) {
+      const { data, error: e } = await db.from("flow_item_asks").upsert(rows, { onConflict: "collection_id,kind,nft_id,venue" }).select("nft_id")
       if (e) throw new Error(`flow_item_asks write: ${e.message}`)
       written = Array.isArray(data) ? data.length : 0
     }
     counts.asks_written = written
 
-    // Retire: a page read this run that shows no ask, and any ask on a Baller no longer on EVM.
-    const { data: stored, error: se } = await db.from("flow_item_asks").select("nft_id").eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller").eq("venue", OPENSEA_VENUE)
-    if (se) throw new Error(`flow_item_asks read: ${se.message}`)
-    const onEvm = new Set(ids)
-    const notListed = new Set(unlisted)
-    const gone = ((stored ?? []) as Array<Record<string, unknown>>).map((r) => Number(r.nft_id)).filter((id) => notListed.has(id) || !onEvm.has(id))
-    let retired = 0
-    if (gone.length > 0) {
-      const { data, error: de } = await db.from("flow_item_asks").delete().eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller").eq("venue", OPENSEA_VENUE).in("nft_id", gone).select("nft_id")
-      if (de) throw new Error(`flow_item_asks retire: ${de.message}`)
-      retired = Array.isArray(data) ? data.length : 0
+    counts.asks_retired = null
+    if (book.complete) {
+      const { data: stored, error: se } = await db.from("flow_item_asks").select("nft_id").eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller").eq("venue", OPENSEA_VENUE)
+      if (se) throw new Error(`flow_item_asks read: ${se.message}`)
+      const gone = ((stored ?? []) as Array<Record<string, unknown>>).map((r) => Number(r.nft_id)).filter((id) => !best.has(id))
+      let retired = 0
+      if (gone.length > 0) {
+        const { data, error: de } = await db.from("flow_item_asks").delete().eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller").eq("venue", OPENSEA_VENUE).in("nft_id", gone).select("nft_id")
+        if (de) throw new Error(`flow_item_asks retire: ${de.message}`)
+        retired = Array.isArray(data) ? data.length : 0
+      }
+      counts.asks_retired = retired
     }
-    counts.asks_retired = retired
 
     const problems: string[] = []
-    if (unread > 0) problems.push(`${unread} of ${ids.length} OpenSea page(s) unread`)
-    if (written !== listed.length) problems.push(`asks: ${written} of ${listed.length} written`)
+    if (!book.complete) problems.push(`OpenSea book incomplete${book.error ? `: ${book.error}` : ""}`)
+    if (written !== rows.length) problems.push(`asks: ${written} of ${rows.length} written`)
     return { ok: problems.length === 0, error: problems.length > 0 ? problems.join("; ") : null, counts }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e), counts }
