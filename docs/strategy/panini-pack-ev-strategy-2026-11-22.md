@@ -8,6 +8,61 @@ Companion: [panini-fmv-packev-methodology.md](panini-fmv-packev-methodology.md) 
 
 ## 0. Progress (dated — newest first)
 
+**2026-12-06 ~1:50 PM PT — first pull-ledger backtest (read-only; no EV published or changed)** (scheduled task set 11-22). Window: each card's first and last ledger reading, 11-14 → 12-06, median 15.1 days. Queries: read-only SELECTs, recorded in `claude/panini-pack-ev-backtest-2026-12-06.sql` in the project.
+
+*Step 1 — enough readings?* Yes. Cards with ≥ 2 readings: WC Stickers 3,341 / 3,681 (91 %) · Moonbirds 108 / 108 · WC Prizm 5,391 / 5,400 · WNBA 2,058 / 2,069. No card's `still_in_packs` ever rose between readings. The cards without 2 readings are mostly 1/1s, which are pulled before they are ever catalogued.
+
+**Three findings change the method before any number is used:**
+1. **A drop in `packs_remaining` counts packs SOLD, not packs OPENED.** In the same windows, the catalogued pulls came to:
+   - WNBA Hobby + FOTL: **1.58×** the cards sold (holders are opening a backlog).
+   - WNBA White Sparkle 1062: **0.40×** — 626 packs sold, only ~145 opened.
+   - WC Stickers: 0.95×. Only its fully catalogued tiers (Common 0.976, Uncommon 0.983 of Panini's share) let us calibrate opens against sales.
+   
+   So "≥ 500 opened packs" is counted here from **pulls ÷ cards per pack**, not from the sales counter.
+2. **Packs are uniform random draws — every rarity tier empties at the same rate.** `still_in_packs ÷ minted` per tier, catalogued cards (12-06):
+   - Stickers: Common 26.7 % · Uncommon 26.6 % · Ultra Rare 26.4 % · Epic 24.5 % — against 25.8 % of packs unsold.
+   - WNBA: 28–30 % in every tier.
+   - WC Prizm: 9.6–10.3 % in every tier.
+   
+   **The remaining pool's tier mix therefore equals Panini's `rarity_distribution` (the "design" mix).** The shadow's "remaining" view comes out lower only because it reads uncatalogued sealed cards as ~0 (the Stickers pool's cover ratio is 1.006, but the catalogued `still_in_packs` figures are a day or two stale).
+3. **Pulls of uncatalogued cards are invisible, and they are the rare ones.** Stickers pulls per opened card, catalogued only, against design:
+   - Common 0.585 vs 0.600 and Uncommon 0.317 vs 0.322 — short by the same ~2 % sales-vs-opens gap.
+   - Ultra Rare 0.042 vs 0.059 and Epic 0.006 vs 0.018 — short by 28 % and 66 %, exactly the tiers that are 84 % and 43 % catalogued.
+   - Legendary 0 vs 0.0012 — a 1/1 shows up only after it has been pulled. 91 new Legendary editions were catalogued during the window, against ~25 expected pulls.
+   
+   The missing ~2.7 % of pulls is what uniform depletion predicts for the uncatalogued sealed cards (~2,050 Epic + ~1,680 Ultra Rare + ~250 Legendary).
+
+**Step 3a — which mix is right:** the **design** mix. The catalogued-only "remaining" mix (Stickers 61.8 / 33.4 / 4.2 / 0.6 / 0 %) matches the catalogued pulls (62.1 / 33.6 / 3.8 / 0.5 / 0 %) only because both leave out the same uncatalogued cards. The depletion rates show that the full remaining pool has the design shares. WNBA Hobby + FOTL catalogued pulls were Uncommon 45.1 / Rare 29.6 / Ultra Rare 12.4 / Epic 12.9 %. That sits between the Hobby design (50 / 28.6 / 12.5 / 8.7) and the FOTL design (47.7 / 27.3 / 11.9 / 12.8), consistent with the mix of packs being opened.
+
+**Step 3b — realized value per opened pack** (each card at its latest FMV, capped at its lowest live ask, as the models price):
+
+| Pack | Opened (pulls ÷ cards) | Realized, catalogued pulls | + invisible pulls | Realized estimate | Published | Shadow design | Shadow remaining |
+|---|---|---|---|---|---|---|---|
+| **WC Stickers 1058** | **~4,100** | $7.66 (5 × $1.533 per opened card) | +$1.3 to +$2.4 | **≈ $9.0–10.0** | withheld¹ | **$9.41** | $7.29 |
+| WNBA Hobby + FOTL 1056/1055 | ~470 (2,117 pulls) | $5.83 per catalogued pull | Legendary 0.25 % × ~$536 | n/a² | Hobby $18 (sales model) | Hobby $26.03 · FOTL $48.22 | n/a |
+| WNBA White Sparkle 1062 | ~145 | $53.80–60.67 per pack | — | n/a | withheld | $85.50 (over-match flagged) | n/a |
+| WC Prizm Hobby + FOTL 1038/1039 | ~80 (360 pulls) | $17.35 per pull | — | n/a | Hobby $61 | Hobby $64.45 | n/a |
+| WC Animal Print 1051 | ~25 | ~$392–400 per pack | — | n/a | withheld | $455.55 (over-match) | n/a |
+| Moonbirds 1049 | ~7 | $9.30 per pull | — | n/a | withheld | $95.97 | $51.27 |
+
+¹ **Stickers has no published EV today.** `panini_pack_ev_pool` (12-06 12:53 PM PT): "too little of the remaining pool value is priced with confidence or backed by recorded sales". The board shows "not modeled · mixed pool". The 11-22 "at least $6.75" floor is no longer live.
+² Too few opens to test. Directional only.
+
+How the invisible-pull adjustment was priced: the share uniform depletion implies per tier (Ultra Rare 0.0156, Epic 0.0119, Legendary 0.0012 of opened cards), valued at the shadow's own `missing_e_usd` (Ultra Rare $3.82, Epic $23.03, Legendary $116.60) → +$2.37 per pack. With Epics at their catalogued median ($5.50) instead → +$1.32. **The verdict does not depend on these prices.** Design passes unless the invisible cards average under ~$3.80. Remaining fails even if every invisible Epic is worth $0: the Legendaries and Ultra Rares alone add ~$1.0, which puts realized above $8.58.
+
+Tier sanity (Stickers, realized value per catalogued pull vs the shadow's catalogued tier mean): Common $1.066 vs $1.07 · Uncommon $1.054 vs $1.04 · Ultra Rare $3.58 vs $3.98 · Epic $67.4 vs $35.2. Epic rests on n = 96 heavy-tailed pulls: ±~$16 on its mean, about ±$0.5 per pack.
+
+**Step 4 — the gate (|EV − realized| ≤ 15 % over ≥ 500 opened packs):**
+- **WC Stickers 1058 — the design view PASSES:** $9.41 vs realized ≈ $9.0–10.0, between −6 % and +5 %, over ~4,100 opened packs. The remaining view **fails** ($7.29 is 19–27 % low). The other publication conditions hold too: `gate_ok = true` (no over-match, every tier priced, holdout within bounds), and its cards live in its linked set 850180.
+- **WNBA Hobby/FOTL — not yet testable** (~470 opened). The pull rate is ~140 a day, so it crosses 500 within days and can be re-run then. Directional: realized catalogued value per card is $5.8 against a design blend of ~$7.6. The un-catalogued Legendary slot (0.25 % × ~$536 ≈ $5.4 per 4-card pack) is most of that gap, so the backtest cannot settle WNBA without a way to price the invisible 1/1s.
+- **WNBA White Sparkle, WC Prizm, Animal Print, Moonbirds — untestable** (7–145 opened). At their current rates, Moonbirds and Animal Print sell out before they reach 500. **The 500-pack rule cannot validate slow products.** The only test left for them is per-tier: realized value per pulled card vs the model's tier mean, pooled across products.
+- Everything stays as it is until Trevor decides (below). Nothing was published.
+
+**Decisions for Trevor (from this backtest):**
+1. **Publish WC Stickers 1058 from the tier model's design view ($9.41, typical pull leading)?** It is the only product that passed, and it has had no EV on the board since the pool model's confidence gate withheld it. Recommendation: yes, with "typical pull" leading and the EV labelled as including cards nobody has listed yet.
+2. **Retire the "remaining" view** (`ev_remaining_usd`). Uniform depletion shows it is biased low wherever the catalogue is incomplete, so it should not stand in for remaining-pool EV. Recommendation: yes.
+3. **Re-count the 500-pack gate from pulls, not `packs_remaining`, and add a per-tier pooled test for slow products.** Otherwise Moonbirds, the special packs and the older products can never qualify. Recommendation: yes. Re-run the WNBA Hobby test after 12-13.
+
 **2026-11-22 ~1:15 PM PT — follow-ups after close-out** (Trevor: "Keep going").
 - The 12:49 PM shadow run covered every newly linked product (68 products, 368 packs, 66 s of its 80 s budget; stalest-first rotation absorbs any overflow).
 - **A Panini product's cards can span several card-set ids.** The art paths prove it:

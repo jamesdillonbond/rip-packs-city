@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 1:55 PM PT — 📝 docs only — Panini pack-EV: first pull-ledger backtest (read-only; no EV changed) (Claude Code cloud, scheduled task set 11-22)
+- Findings in `docs/strategy/panini-pack-ev-strategy-2026-11-22.md` §0 (12-06 entry); queries in the project at `claude/panini-pack-ev-backtest-2026-12-06.sql`.
+- **WC Stickers 1058 passes the gate on the tier model's DESIGN view:** $9.41 vs realized ≈ $9.0–10.0 over ~4,100 opened packs. The REMAINING view ($7.29) fails, 19–27 % low. Stickers has no published EV today (the pool model's confidence gate withholds it).
+- Packs are uniform random draws: every tier empties at the same rate (Stickers 24.5–26.7 % left vs 25.8 % of packs). So the remaining mix = Panini's `rarity_distribution`, and `ev_remaining_usd` is biased low wherever the catalogue is incomplete.
+- `packs_remaining` counts SALES, not opens: WNBA opens ran 1.58× sales, White Sparkle 0.40×. The 500-pack gate is counted from pulls.
+- WNBA Hobby/FOTL (~470 opened), White Sparkle, WC Prizm, Animal Print and Moonbirds: too few opens to test.
+- Decisions for Trevor in the doc: publish Stickers from the design view · retire the remaining view · count the gate from pulls and add a pooled per-tier test for slow products.
+- Revert: `git revert` this docs commit, found by message ("pull-ledger backtest").
+
 ### 2026-12-06 · 1:42 PM PT — 🛠️ shipped (DB + code) — BALLERZ on Flow EVM: bridged holders and OpenSea sales read daily (Cowork cloud, attended; Trevor: "Are you picking up on ballerz sales on opensea?")
 
 - **Answer was no.** RPC read only Cadence marketplaces. Gaia is onboarded to Flow's VM bridge (ERC-721 `0x798b0effe43a1144acf1be107f2e04bc5688fab6`): 225 Gaia NFTs ever bridged, 33 of them Ballerz, 17 on EVM now in 6 wallets; 3 OpenSea (Seaport) sales of Ballerz, all 2026-07-25 PT.
