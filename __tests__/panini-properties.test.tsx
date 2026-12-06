@@ -148,6 +148,7 @@ describe("the page per league / brand", () => {
   it("subject words", () => {
     expect(subjectPlural("character")).toBe("Characters")
     expect(subjectPlural("artist")).toBe("Artists")
+    expect(subjectPlural("subject")).toBe("Subjects")
     expect(subjectPlural(null)).toBe("Players")
   })
   it("renders the brand's own words, links products and single subjects, and makes no false sales claim", () => {

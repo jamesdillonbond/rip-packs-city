@@ -9,6 +9,9 @@ const SUBJECT_PLURALS: Record<string, string> = {
   character: "Characters",
   artist: "Artists",
   superstar: "Superstars",
+  // 2026-12-06: The Rolling Stones' cards are named for songs, albums, tours and shows (173 of 177 names; four are
+  // band members), so "Artists" was false on its product and brand pages ("177 artists", "Top Artists").
+  subject: "Subjects",
 }
 
 /** "Players" / "Characters" / "Artists" … — the word a league or brand uses for who is on its cards. */
