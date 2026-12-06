@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 11:12 AM PT — 🛠️ shipped (code) — Panini set page: a set name repeated by its variants list is sent once, so the hourly sales cache answers it (Cowork cloud; follow-up to the 11:02 AM PT entry)
+- `lib/panini/set-sales.ts`: names de-duplicated before `panini_set_sales_cached`. Caught on the live check: `/panini-blockchain/set/base` still read "Couldn't load this set's sales" after the cache shipped, because the page passes `[set_name, ...set_name_variants]` and the variants repeat the name — two names, so the single-name cache was skipped and the 18.7 s live read ran. Test added.
+- Revert: revert this commit by message ("set name sent once").
+
 ### 2026-12-06 · 11:10 AM PT — ✅ verified in production + 🛠️ small follow-up (code) — Candy chain fallback: first census run ok, wallet search A/B, OpenSea links live; run rows report per-run source counts (Cowork cloud, attended)
 - **Census, 10:57 → 11:07 AM PT, first run on `1e13877`:** `ok=true` (first since 12-04 10:07 AM PT). 49 collections touched, 48 completed (42 clean walks), 110 pages / 80,788 cards; `extra.das_source`: 2 provider calls, 1 refusal, 109 pages from the chain over 49 reads (48.7 MB, 85,852 assets). 78,873 reused, 5,637 completed from metadata (2,785 fetches), 79 skipped (78 gateway `HTTP 429`, 1 `404`), 58 new-owner rows and 58 ghosts purged, 2,326 rows touched, 0 retired. One page inside the run came from the provider between chain pages, on the same cursor.
 - **Wallet search, 10:36 AM PT, one wallet twice:** provider answered (570 + 137 kept = 707) then refused 18 s later (707 from the chain, `complete`, 0 retired).
