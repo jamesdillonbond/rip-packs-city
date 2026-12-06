@@ -297,26 +297,36 @@ ${card("Jakob Poeltl", "ELIGIBLE", "1 of 1 play left")}
       get() { return (this as HTMLElement).textContent ?? "" },
     })
     history.replaceState(null, "", "?mode=pro&contest=contest-run-nba-pro-2026-11-30-2026-12-06")
+    // The live card's shape (12-06): a header (images, an injury badge whose CSS upper-cases
+    // "Day To Day") and a body (name, the "plays left" title, the season line, the footer).
+    const card = (elig: string, num: string, name: string, opts: { badge?: string; title?: string; season?: boolean }) =>
+      `<div data-eligibility="${elig}">
+<div><div>img</div>${opts.badge ? `<span title="injury note">\n<span>${opts.badge}</span>\n</span>` : ""}<div><span>${num}</span></div></div>
+<div><div><p>${name}</p></div>
+${opts.title ? `<span title="${opts.title}">p</span>` : ""}
+<div><div><span>${opts.season ? "16.7" : "—"}</span><span>PTS</span></div>${opts.season ? "<div><span>58</span>\n<span>GP</span></div>" : ""}</div>
+<div><button>Upgrade</button>\n<span>Lineup full</span></div></div>
+</div>`
     document.body.innerHTML = `<main><button>Today</button><div>Combine for 80 Points</div>
 <div class="grid">
-<div data-eligibility="REQUIREMENT_NOT_MET">
-<div>#1651</div>
-<div>Kevin Porter Jr.</div>
-<div>17.4</div><div>PTS</div><div>58</div><div>GP</div>
-</div>
-<div data-eligibility="ELIGIBLE">
-<div>#168</div>
-<div>Fred VanVleet</div>
-<div>—</div><div>PTS</div><div>Upgrade</div><div>Lineup full</div>
-<span title="2 of 2 plays left">p</span>
-</div>
+${card("REQUIREMENT_NOT_MET", "#1651", "Kevin Porter Jr.", { season: true })}
+${card("ELIGIBLE", "#168", "Fred VanVleet", { title: "2 of 2 plays left" })}
+${card("ELIGIBLE", "#104", "OG Anunoby", { badge: "DAY TO DAY", title: "2 of 2 plays left", season: true })}
+${card("ELIGIBLE", "#69", "Jarrett Allen", { badge: "DAY TO DAY", title: "1 of 2 plays left", season: true })}
+${card("ELIGIBLE", "#7", "Kris Dunn", { badge: "DAY TO DAY", title: "3 of 3 plays left" })}
 </div></main>`
     vi.useFakeTimers({ now: new Date("2026-12-06T19:30:00Z") })
     const run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
     await vi.runAllTimersAsync()
     const out = JSON.parse(await run)
-    expect(out.players).toEqual([["Fred VanVleet", 2, 2, "ELIGIBLE"]])
-    expect(out.players.some((p: unknown[]) => p[0] === "Kevin Porter Jr.")).toBe(false)
+    expect(out.players).toEqual([
+      ["Fred VanVleet", 2, 2, "ELIGIBLE"],
+      ["OG Anunoby", 2, 2, "ELIGIBLE"],
+      ["Jarrett Allen", 1, 2, "ELIGIBLE"],
+      // No season line AND a badge: the climb reaches the card's top, the badge is still refused.
+      ["Kris Dunn", 3, 3, "ELIGIBLE"],
+    ])
+    expect(out.players.some((p: unknown[]) => p[0] === "Kevin Porter Jr." || p[0] === "DAY TO DAY")).toBe(false)
   })
 
   // 11-30 11:25 AM PT live (Run 4): ?contest= became an opaque "contest-<uuid>" named on each chip's

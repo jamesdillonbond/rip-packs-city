@@ -422,11 +422,15 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
       // FIRST name in it: live Pro 12-06 his ELIGIBLE card read as "Anthony Edwards" (OUT) and was
       // dropped as a duplicate (65 ELIGIBLE vs Top Shot's 66). Behind a rule-failing card (no
       // "plays left" title, so never read itself) it would have filed that player as ELIGIBLE.
-      let c = t.closest("[data-eligibility]");
-      if (!c) { c = t; for (let k = 0; k < 8 && c && !/next game estimate|GP/.test(c.innerText || ""); k++) c = c.parentElement; }
+      // So the climb STOPS AT THE CARD — but still starts from the title: the card's header holds
+      // an injury badge ("Day To Day", upper-cased by CSS so innerText reads "DAY TO DAY", which
+      // NAME_RE accepts), and a lookup from the whole card named OG Anunoby and Jarrett Allen
+      // "DAY TO DAY" (12-06 recheck). A player's name always has a lower-case letter; a badge never.
+      const card = t.closest("[data-eligibility]");
+      let c = t; for (let k = 0; k < 8 && c && c !== card && !/next game estimate|GP/.test(c.innerText || ""); k++) c = c.parentElement;
       if (!c) continue;
       const lines = (c.innerText || "").split("\n").map((s) => s.trim()).filter(Boolean);
-      const name = lines.find((l) => NAME_RE.test(l) && !/next game|Season avg|Lineup|Upgrade|Game started/.test(l));
+      const name = lines.find((l) => NAME_RE.test(l) && /\p{Ll}/u.test(l) && !/next game|Season avg|Lineup|Upgrade|Game started/.test(l));
       if (!name || seen.has(name)) continue; seen.add(name);
       // Top Shot's own verdict on the card (2026-11-29): ELIGIBLE, GAME_STARTED, PLAYER_OUT,
       // NOT_OWNED, or the night's rule failing — only it separates a Pro night's fieldable Moments.
