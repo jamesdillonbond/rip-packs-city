@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 11:28 AM PT — 🛠️ shipped (DB) — ⚠ correction to my own 10:34 AM PT entry: a Panini price above $10,000 is backed only by sales between accounts not flagged for circular trading (Cowork cloud; Trevor: "Keep going")
+- **What was wrong:** `20261206175927` counted every recorded sale as backing. `docs/operations/big-spender-watch.md` already says Panini's six-figure prints are largely a few accounts trading the same cards with each other, and `big_spender_wallets.reciprocal_flag` marks them. I did not read it before shipping. Of the 31 editions the morning rule would publish, 28 had a flagged account on one of their last 3 sales and 10 on all three.
+- **Caught before any price published:** 0 Panini rows over $10,000 were written between the two applies (the walk had not reached any of the cards).
+- **DB `20261206192754`** (`audit_20261206_panini_sales_backed_price_ignores_circular_trades`): `panini_sales_backed_price` skips a sale whose buyer or seller is a reciprocal-flagged wallet. Now 26 editions qualify (15 above $10,000), $360k in total and $50,000 at most, against 31 / $1.08M / $160,000 this morning. Wembanyama Base Prizms Gold /10 reads $20,000, not $115,000; Messi Kaboom /49 is unchanged at $14,000. Both pins carry a ring-trade case and pass.
+- **Not caught by the flag:** a ring of three or more accounts with no two-way pair (the flag is pairwise).
+- Revert: re-apply the helper body from `20261206175927` (not recommended), or the full revert in the 10:34 AM PT entry.
+
 ### 2026-12-06 · 11:28 AM PT — 🛠️ shipped (code) — Hardcourt lineup picker counts a player listed under two spellings once (daily lineup task, scheduled)
 - Tonight Hardcourt listed "Luka Dončić" + "Luka Doncic" and "Alperen Sengun" + "Alperen Şengün" as separate names; the picker keyed its best-Moment map by raw name, ranked Luka twice, the second click found no button, and the lineup stopped at 4/5 unsaved. Finished by hand with the same scoring (SGA 5th, Towns bench) and verified saved + Daily Free ENTERED.
 - Fix: `lib/hardcourt/lineup-picker.ts` groups by the normalised `key()` (best Moment and depth count); new test in `__tests__/hardcourt-lineup-picker.test.ts` (fails on the old code — planted-defect checked).
