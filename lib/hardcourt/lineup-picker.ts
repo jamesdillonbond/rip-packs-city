@@ -41,7 +41,10 @@ export const HC_SCORE_JS = String.raw`function hcScore(moms, projRaw) {
   const depthBonus = (tier, n) => tier === "Common" ? (n >= 100 ? 1 : 0) : tier === "Rare" ? (n >= 20 ? 2 : 0)
     : tier === "Legendary" ? (n >= 5 ? 3 : 0) : tier === "Ultimate" ? (n >= 2 ? 4 : 0) : 0;
   const count = {};
-  for (const m of moms) count[m.name + "|" + m.tier] = (count[m.name + "|" + m.tier] || 0) + 1;
+  // Hardcourt can list ONE player under two spellings (12-06: "Luka Dončić" and "Luka Doncic",
+  // "Alperen Sengun" and "Alperen Şengün"), so group by the normalised key, never the raw name —
+  // keyed by raw name he took two starter slots and the second click found no button.
+  for (const m of moms) count[key(m.name) + "|" + m.tier] = (count[key(m.name) + "|" + m.tier] || 0) + 1;
   const best = {}; const missing = [];
   for (const m of moms) {
     const p = proj.get(key(m.name));
@@ -53,11 +56,12 @@ export const HC_SCORE_JS = String.raw`function hcScore(moms, projRaw) {
     const line = m.beat != null && Number.isFinite(m.beat) ? m.beat : mu;
     const boost = RATE[stat] * excess(mu, sg, line) * (TIER[m.tier] || 1);
     const serial = m.serial === 1 ? 5 : m.jersey ? 3 : 0;
-    const depth = depthBonus(m.tier, count[m.name + "|" + m.tier]);
+    const depth = depthBonus(m.tier, count[key(m.name) + "|" + m.tier]);
     const ev = base + boost + serial + depth;
     const ruledOut = m.out || /^(OUT|DOUBTFUL|SUSPENSION|INJURY_RESERVE)$/i.test(p.inj || "");
     const dtd = /^DAY_TO_DAY$/i.test(p.inj || "");
-    if (!best[m.name] || ev > best[m.name].ev) best[m.name] = { ...m, ev, ruledOut, dtd };
+    const k = key(m.name);
+    if (!best[k] || ev > best[k].ev) best[k] = { ...m, ev, ruledOut, dtd };
   }
   const ranked = Object.values(best).filter((b) => !b.ruledOut).sort((a, b) => b.ev - a.ev || a.name.localeCompare(b.name));
   const starters = ranked.slice(0, 5);

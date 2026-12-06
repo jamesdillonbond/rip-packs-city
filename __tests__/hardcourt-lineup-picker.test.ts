@@ -80,6 +80,15 @@ describe("Hardcourt browser picker — same scoring as lib/hardcourt/scoring.ts"
   it("names players it has no projection for instead of scoring them zero", () => {
     expect(hcScore([...MOMS, m("Star Scorer", "Common", "Points", 1, { name: "Nobody Known", aria: "Add Nobody Known, Common Points, serial 1" })], projRaw).missing).toEqual(["Nobody Known"])
   })
+  it("counts one player listed under two spellings once (12-06: Luka Dončić / Luka Doncic)", () => {
+    const accented = MOMS.map(x => x.name === "Star Scorer" && x.playType === "Assist"
+      ? { ...x, name: "Stár Scorer", aria: "Add Stár Scorer, Common Assist, serial 900" } : x)
+    const p = hcScore(accented, projRaw)
+    const keys = p.starters.map(s => s.name.normalize("NFD").replace(/[\u0300-\u036f]/g, ""))
+    expect(new Set(keys).size).toBe(5)
+    expect(keys.filter(k => k === "Star Scorer")).toHaveLength(1)
+    expect(p.bench?.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "")).not.toBe("Star Scorer")
+  })
   it("the page driver embeds this exact scoring", () => {
     expect(HARDCOURT_PICKER_SOURCE).toContain(HC_SCORE_JS)
     expect(HARDCOURT_PICKER_SOURCE).not.toContain("HC_SCORE_PLACEHOLDER")
