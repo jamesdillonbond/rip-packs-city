@@ -1,9 +1,11 @@
 -- audit_20261206_mfl_fresh_ladder_group_once
 --
--- Follow-up to 20261206233321 (payments out of prices). Its get_mfl_comp_ladder_fresh called
--- mfl_position_group() inside the payment join for every row: EXPLAIN (ANALYZE, BUFFERS) read
--- 7,897 buffers against ~2,960 for the body before it. Computing the group ONCE in the first CTE
--- reads 2,977 (measured inline 2026-12-06 3:47 PM PT). Same rows, same rule, same output columns.
+-- Follow-up to 20261206233321 (payments out of prices): computes mfl_position_group() once in the
+-- first CTE instead of per row inside the payment join. Same rows, same rule, same output columns.
+-- ⚠ CORRECTED 2026-12-06 ~4:00 PM PT: this was shipped on a FALSE premise — "7,897 buffers vs ~2,960"
+-- compared the function called through a wrapper (EXPLAIN of select * from fn()) with the old body run
+-- INLINE. Through the same wrapper: old body (20261206175713) 6,599 buffers / 127 ms, 20261206233321
+-- 7,897, this one 7,783 / 146 ms. The payment rule costs ~18 %, not 2.7x; this rewrite is a tidy-up.
 --
 -- Base verified 2026-12-06: live prosrc md5 9ff3350d… = the body in 20261206233321.
 --
