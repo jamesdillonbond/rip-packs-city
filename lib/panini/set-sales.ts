@@ -73,7 +73,9 @@ export async function fetchPaniniSetSales(
   setNames: string[],
   db: any = supabaseAdmin, // eslint-disable-line @typescript-eslint/no-explicit-any
 ): Promise<PaniniSetSales | null> {
-  const names = setNames.filter((n) => typeof n === "string" && n.trim())
+  // De-duplicated: the set page passes [set_name, ...set_name_variants], and the variants list repeats the
+  // name itself. Two copies of one name are not two names, and only a single-name call is served from the cache.
+  const names = [...new Set(setNames.filter((n) => typeof n === "string" && n.trim()))]
   if (names.length === 0) return null
   try {
     const { data, error } = await withQueryDeadline<unknown>(

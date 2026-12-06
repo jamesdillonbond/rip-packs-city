@@ -71,6 +71,15 @@ describe("fetchPaniniSetSales", () => {
     expect(out?.editions).toBe(612)
   })
 
+  it("a name repeated by the page's variants list is sent once, so the single-name cache can answer it", async () => {
+    const db = rpcDb({ data: LIVE, error: null })
+    await fetchPaniniSetSales(["Base", "Base"], db)
+    expect(db.calls[0].args).toEqual({ p_set_names: ["Base"], p_limit: 10 })
+    const two = rpcDb({ data: LIVE, error: null })
+    await fetchPaniniSetSales(["Dolos", "Dólos"], two)
+    expect(two.calls[0].args).toEqual({ p_set_names: ["Dolos", "Dólos"], p_limit: 10 })
+  })
+
   it("an RPC error or a thrown read is null — never 'no sales'", async () => {
     expect(await fetchPaniniSetSales(["Base"], rpcDb({ data: null, error: { message: "57014" } }))).toBeNull()
     expect(await fetchPaniniSetSales(["Base"], rpcDb(new Error("fetch failed")))).toBeNull()
