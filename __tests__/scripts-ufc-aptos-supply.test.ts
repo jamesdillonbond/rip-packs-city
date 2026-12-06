@@ -49,8 +49,10 @@ describe("the lane's contract, read from its source", () => {
   it("ok is derived from the supply listing reaching its end, not hardcoded", () => {
     expect(src).toMatch(/p_ok: supplyComplete && stats\.supply_read > 0/)
   })
-  it("runs as the last step of the UFC Aptos workflow", () => {
+  it("runs after the sales and listings lanes, and before the census that is checked against its supply", () => {
     const wf = readFileSync(join(process.cwd(), ".github/workflows/ufc-aptos-sales-ingest.yml"), "utf8")
-    expect(wf.trimEnd().endsWith("node scripts/ufc-aptos-supply.mjs $flag --budget-sec 300")).toBe(true)
+    const at = wf.indexOf("node scripts/ufc-aptos-supply.mjs $flag --budget-sec 300")
+    expect(at).toBeGreaterThan(wf.indexOf("ufc-aptos-listings.mjs"))
+    expect(wf.indexOf("ufc-aptos-census.mjs")).toBeGreaterThan(at)
   })
 })

@@ -128,7 +128,7 @@ export default function TopFansTable({ panels, subject, title = "Top Collector L
       {data && (
         <div className="rpc-mono" style={{ padding: "10px 4px 0", fontSize: 10, lineHeight: 1.6, color: "var(--rpc-text-muted)" }}>
           {data.holders != null && data.holders > 0 ? <>{fmtCount(data.holders)} collectors seen holding {fmtCount(data.items)} {panel.units.toLowerCase()} · </> : null}
-          {topFansSourceNote(panel.urlSlug)}
+          {topFansSourceNote(panel.urlSlug, panel.data?.source)}
           {specialTracked ? <> Special serials are #1, perfect (#N/N) and jersey-match serials; a {panel.units.toLowerCase().replace(/s$/, "")} that is more than one counts once.</> : null}
           {" "}FMV is each edition&apos;s current FMV; * = not every item has one.
           {updated ? <> Updated {updated}.</> : null}

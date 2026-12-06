@@ -142,12 +142,17 @@ export function topFanHref(urlSlug: string, owner: string): string {
 }
 
 /** What the table is counted from, said plainly — never implied complete when it is not. */
-export function topFansSourceNote(urlSlug: string): string {
+export function topFansSourceNote(urlSlug: string, source?: string | null): string {
+  // UFC Strike moved to Aptos; once the Aptos holder census owns the ranking, say what it counts.
+  if (source === "aptos_census") {
+    return "From every UFC Strike Moment on Aptos, by the wallet that holds it. A listed Moment counts for its seller. UFC Strike's own unsold stock and Moments still on Flow are left out."
+  }
   switch (urlSlug) {
     case "nba-top-shot":
       return "From wallets RPC has looked up plus RPC's on-chain Top Shot ownership index. A collector neither has seen won't appear."
     case "nfl-all-day":
     case "laliga-golazos":
+    case "ufc":
     case "ufc-strike":
       return "From wallets RPC has looked up. A collector nobody has looked up on RPC won't appear."
     case "candy-mlb":

@@ -46,8 +46,8 @@ concurrency:
 jobs:
   ingest:
     runs-on: ubuntu-latest
-    # Worst case: ingest 15 + wallet-link mint listing 12 + matching 9 + holdings 5 min, plus setup.
-    timeout-minutes: 50
+    # Worst case: ingest 15 + wallet-link mint listing 12 + matching 9 + holdings 5 + listings 5 + supply 5 + census 27 min, plus setup.
+    timeout-minutes: 85
     steps:
       # ⭐ REPO-WIDE SCHEDULER HEARTBEAT (2026-12-02). One `gha-schedule-heartbeat`
       # row per run, tagged with the trigger, read by the pg_cron watchdog
@@ -170,3 +170,19 @@ jobs:
           flag=""
           if [ "$APPLY" = "true" ]; then flag="--apply"; fi
           node scripts/ufc-aptos-supply.mjs $flag --budget-sec 300
+      # 2026-12-06: the full holder census (one row per Moment on Aptos -> ufc_aptos_census). Feeds UFC's Top
+      # Collector Leaderboard (refresh_entity_top_fans, source 'aptos_census') and every edition's holder count.
+      # After the supply step, whose current_supply each pass is checked against. A full pass is ~22 min; a run
+      # that runs out of budget resumes stalest-first next time.
+      - name: Aptos holder census (every Moment and its owner)
+        if: ${{ !cancelled() }}
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          APTOS_API_KEY: ${{ secrets.APTOS_API_KEY }}
+          APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
+        run: |
+          set -euo pipefail
+          flag=""
+          if [ "$APPLY" = "true" ]; then flag="--apply"; fi
+          node scripts/ufc-aptos-census.mjs $flag --budget-sec 1500

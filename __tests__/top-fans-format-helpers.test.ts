@@ -47,6 +47,12 @@ describe("topFansSourceNote", () => {
       expect(fmt.topFansSourceNote(slug).length).toBeGreaterThan(10)
     },
   )
+  it("UFC on the Aptos census says what it counts and what it leaves out", () => {
+    const note = fmt.topFansSourceNote("ufc", "aptos_census")
+    expect(note).toMatch(/on Aptos/)
+    expect(note).toMatch(/still on Flow are left out/)
+    expect(fmt.topFansSourceNote("ufc", "wallet_moments_cache")).toMatch(/won't appear/)
+  })
   it("the walked-wallet collections never claim completeness", () => {
     for (const s of ["nba-top-shot", "nfl-all-day", "laliga-golazos", "ufc-strike"]) {
       expect(fmt.topFansSourceNote(s)).toMatch(/won't appear/)
