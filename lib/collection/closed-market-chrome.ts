@@ -96,6 +96,12 @@ const NO_BADGE_TOOL_CARD_DESC: Record<string, string> = {
   collection: "FMV · listing prices · sales history",
 }
 
+// Disney Pinnacle (2026-12-06): a Pinnacle price is held to the pin's lowest live ask, so nothing lists
+// "below FMV"; its Sniper lists price drops against the median of the pin's recent sales.
+const PINNACLE_TOOL_CARD_DESC: Record<string, string> = {
+  sniper: "Pins listed below their recent sales",
+}
+
 const CLOSED_TOOL_CARD_DESC: Record<string, string> = {
   collection: "Your moments at their closing values",
   packs: "Expected value against final prices",
@@ -117,6 +123,8 @@ export function toolCardDesc(page: string, collectionUrlSlug: string): string {
   if (closedMarket(collectionUrlSlug)) {
     const closed = own(CLOSED_TOOL_CARD_DESC, page)
     if (closed) return closed
+  } else if (collectionUrlSlug === "disney-pinnacle" && own(PINNACLE_TOOL_CARD_DESC, page)) {
+    return own(PINNACLE_TOOL_CARD_DESC, page) as string
   } else if (!BADGE_COLLECTION_URL_SLUGS.has(collectionUrlSlug)) {
     const noBadge = own(NO_BADGE_TOOL_CARD_DESC, page)
     if (noBadge) return noBadge

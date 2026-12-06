@@ -125,6 +125,18 @@ describe("closed-market collection chrome", () => {
     }
   })
 
+  it("Disney Pinnacle's Sniper card says what the board lists — price drops against recent sales, not deals below FMV (2026-12-06)", () => {
+    // A Pinnacle price is held to the pin's lowest live ask, so "deals below FMV" described an empty board.
+    expect(toolCardDesc("sniper", "disney-pinnacle")).toBe("Pins listed below their recent sales")
+    expect(toolCardDesc("sniper", "disney-pinnacle")).not.toMatch(/FMV/)
+    // Only that card: every other Pinnacle card keeps the shared copy (the no-badge Binder card aside).
+    for (const page of toolPages) {
+      if (page === "sniper" || page === "collection") continue
+      expect(toolCardDesc(page, "disney-pinnacle"), page).toBe(TOOL_CARD_DESC[page])
+    }
+    expect(toolCardDesc("sniper", "nba-top-shot")).toBe(TOOL_CARD_DESC.sniper)
+  })
+
   it("only the collections that have badges are promised badge intel (2026-10-20 live sweep)", () => {
     // Candy MLB (Solana) and Panini read "FMV · Flowty asks · badge intel": a Flow
     // marketplace and a badge system neither has.

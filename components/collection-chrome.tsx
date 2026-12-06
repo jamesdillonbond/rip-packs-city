@@ -34,13 +34,13 @@ const TICKER_ITEMS: Record<string, string[]> = {
   ],
   "disney-pinnacle": [
     "✨ COLLECTION ANALYZER — FMV + active listing prices",
-    "✨ SNIPER — pins priced below market",
+    "✨ SNIPER — pins listed below their recent sales",
     "✨ MARKET — sortable feed of every listing, filter by variant",
     "✨ ANALYTICS — tier + franchise volume trends",
     // 2026-10-22: was "THIN-VOLUME MODEL — relative deal scoring", which is the GOLAZOS sniper's
     // mechanism; Pinnacle's discounts against FMV and refuses a one-sale price as an anchor
     // (lib/sniper/pinnacle.ts).
-    "✨ THIN-SALE GUARD — a pin priced from one sale never anchors a deal",
+    "✨ THIN-SALE GUARD — a price drop needs 3 recent sales behind it",
   ],
   "laliga-golazos": [
     "⚽ COLLECTION ANALYZER — relative deal scoring + FMV",

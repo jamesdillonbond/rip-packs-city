@@ -2261,7 +2261,7 @@ function SniperMomentsBody() {
           <span>Avg sales price trending up &nbsp;</span>
           <span style={{ color: "var(--rpc-danger-text)" }}>↓</span>
           <span>Avg sales price trending down</span>
-          <span className="ml-auto">Adj. FMV = base FMV × serial multiplier</span>
+          <span className="ml-auto">{isPinnacle ? "Recent sales median = the middle price of the pin's sales in the last 30 days (3 or more)" : "Adj. FMV = base FMV × serial multiplier"}</span>
         </div>
       </div>
       </>)}
