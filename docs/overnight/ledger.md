@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 2:27 PM PT — 🗄️ DB — Panini product rollup job runs as cron_heavy (600 s), was postgres (about 120 s)
+
+- **Why:** the hourly `panini-product-rollup` job had 738 recorded runs since 11-05 with 0 failed, but 8 took over 90 s and the longest 122 s; today's last three took 82, 53 and 79 s. One run past the limit leaves every Panini product page on a stale rollup.
+- **What:** migration `20261206222737` re-schedules it under the same name, minute and one-statement command, owned by `cron_heavy`. Job id 789 → **982**. EXECUTE granted to `cron_heavy`; anon and authenticated stay false (asserted in the migration).
+- **Not yet verified:** its first run as `cron_heavy` (3:06 PM PT). A permission failure would read `failed` in `cron.job_run_details` for job 982. That run also carries the player count from `20261206222617`.
+- Revert: `SET LOCAL ROLE cron_heavy; SELECT cron.unschedule('panini-product-rollup'); RESET ROLE;` then `SELECT cron.schedule('panini-product-rollup', '6 * * * *', 'SELECT public.refresh_panini_product_rollup()');` as postgres.
+
 ### 2026-12-06 · 2:26 PM PT — 🗄️ DB — Panini product pages count players, not names
 
 - **What was wrong:** `panini_product_rollup.players` was `count(DISTINCT player_name)` over every card. A dual card, a nation or poster (Team Badges / World Cup Posters) and a second spelling each counted as a player. The product page prints it as "N players": 2026 Prizm World Cup reads 658 against 553.
