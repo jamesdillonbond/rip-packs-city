@@ -77,6 +77,18 @@ export function dasSourceStats(): typeof sourceStats {
   return { ...sourceStats }
 }
 
+/**
+ * The same counters for ONE run: pass the snapshot taken when the run began. The counters are per
+ * process, and a warm lambda serves many runs — the first production rows (12-06 10:36 AM PT) showed a
+ * wallet with no cards "reading 707 chain assets" that an earlier run in the same lambda had read.
+ */
+export function dasSourceStatsSince(before: ReturnType<typeof dasSourceStats>): typeof sourceStats {
+  const now = dasSourceStats()
+  const out = { ...now }
+  for (const k of Object.keys(now) as Array<keyof typeof sourceStats>) out[k] = now[k] - (before[k] ?? 0)
+  return out
+}
+
 /** Test seam. */
 export function resetDasFallbackState(): void {
   dasRefusedUntil = 0

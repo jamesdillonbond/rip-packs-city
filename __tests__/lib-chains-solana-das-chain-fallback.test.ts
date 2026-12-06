@@ -76,6 +76,13 @@ describe("DAS → chain fallback", () => {
     expect(das.dasSourceStats()).toMatchObject({ das_calls: 1, das_refusals: 1, chain_reads: 1, chain_pages: 3, chain_assets: 2500 })
   })
 
+  it("reports one run's counts, not the warm process's running total", async () => {
+    await das.getAssetsByGroupCursor("coll", null, 1000)
+    const before = das.dasSourceStats()
+    await das.getAssetsByOwner("owner", 1, 1000)
+    expect(das.dasSourceStatsSince(before)).toEqual({ das_calls: 0, das_refusals: 0, chain_reads: 1, chain_pages: 1, chain_bytes: 1234, chain_assets: 2500 })
+  })
+
   it("a full last page hands back a cursor and the page after it is empty", async () => {
     chain.assets = chain.assets.slice(0, 1000)
     const p1 = await das.getAssetsByGroupCursor("coll", null, 1000)

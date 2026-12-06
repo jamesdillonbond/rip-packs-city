@@ -28,7 +28,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { refreshCandyWallet } from "@/lib/candy/refresh-wallet"
-import { dasSourceStats } from "@/lib/chains/solana/das"
+import { dasSourceStats, dasSourceStatsSince } from "@/lib/chains/solana/das"
 import { candyDiscoveryReady, CANDY_MLB_SLUG } from "@/lib/chains/solana/normalize"
 import { isValidAddressForChain } from "@/lib/address"
 import { makeInstanceRateLimiter, clientKeyFrom } from "@/lib/http/instance-rate-limit"
@@ -93,6 +93,7 @@ export async function POST(req: NextRequest) {
   noteWalk(wallet, now)
   const startedAtIso = new Date(now).toISOString()
   let result
+  const das0 = dasSourceStats()
   try {
     result = await refreshCandyWallet(supabaseAdmin, wallet, { retire: true, deadlineAt: now + WALK_BUDGET_MS })
   } catch (e) {
@@ -119,7 +120,7 @@ export async function POST(req: NextRequest) {
       p_collection_slug: CANDY_MLB_SLUG,
       p_cursor_before: null,
       p_cursor_after: null,
-      p_extra: { wallet, ...result, duration_ms: Date.now() - now, das_source: dasSourceStats() },
+      p_extra: { wallet, ...result, duration_ms: Date.now() - now, das_source: dasSourceStatsSince(das0) },
     })
   } catch {
     // Logging is best-effort; the reader's answer does not depend on it.

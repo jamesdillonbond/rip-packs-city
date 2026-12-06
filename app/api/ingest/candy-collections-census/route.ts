@@ -13,7 +13,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { runCollectionsCensus } from "@/lib/candy/collections-census"
-import { dasSourceStats } from "@/lib/chains/solana/das"
+import { dasSourceStats, dasSourceStatsSince } from "@/lib/chains/solana/das"
 import { candyDiscoveryReady, CANDY_MLB_SLUG } from "@/lib/chains/solana/normalize"
 
 export const dynamic = "force-dynamic"
@@ -42,6 +42,7 @@ async function handle(req: NextRequest) {
 
   const startedAt = new Date().toISOString()
   const t0 = Date.now()
+  const das0 = dasSourceStats()
   await writeInvocationHeartbeat({ pipeline: PIPELINE_NAME, startedAtMs: t0, collectionSlug: CANDY_MLB_SLUG })
 
   let result
@@ -96,7 +97,7 @@ async function handle(req: NextRequest) {
     ghosts_purged: result.ghosts_purged,
     collections: result.collections.slice(0, 40),
     // 2026-12-06: provider calls / refusals, and pages served from the chain instead (lib/chains/solana/das.ts)
-    das_source: dasSourceStats(),
+    das_source: dasSourceStatsSince(das0),
   }
   await log(startedAt, result.cards, result.wmc_inserted, result.ok, result.error, extra)
   return NextResponse.json({ ok: result.ok, ...extra, error: result.error }, { status: result.ok ? 200 : 207 })
