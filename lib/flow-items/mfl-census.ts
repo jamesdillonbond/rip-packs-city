@@ -206,7 +206,24 @@ export async function runMflSquadCensus(db: Db, chain: Pick<CensusChain, "runScr
     }
     counts.rows_written = written
 
+    // Squad strength (best Player, best-11 average) and the unpulled pool are derived from the
+    // ids just written. Its own failure flag: the holdings above landed either way, but a run
+    // whose derived numbers did not refresh is not a clean run.
+    let statsError: string | null = null
+    try {
+      const { data, error } = await db.rpc("mfl_refresh_squad_stats")
+      if (error) throw new Error(error.message)
+      const d = (data ?? {}) as Record<string, unknown>
+      counts.squads_rated = Number.isInteger(Number(d.squads_rated)) ? Number(d.squads_rated) : null
+      counts.pool_players = Number.isInteger(Number(d.pool_players)) ? Number(d.pool_players) : null
+      counts.pool_unread = Number.isInteger(Number(d.pool_unread)) ? Number(d.pool_unread) : null
+    } catch (e) {
+      statsError = e instanceof Error ? e.message : String(e)
+      counts.stats_error = statsError
+    }
+
     const problems: string[] = []
+    if (statsError) problems.push(`squad stats refresh failed (${statsError})`)
     if (candidates.length === 0) problems.push("no candidate wallets to scan")
     if (scan.failedBatches > 0) problems.push(`${scan.failedBatches} wallet batch(es) failed to scan (${scan.firstError})`)
     if (written !== rows.length) problems.push(`mfl_wallet_holdings wrote ${written} of ${rows.length}`)

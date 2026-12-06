@@ -1191,7 +1191,10 @@ export interface SquadBoard {
   unrankedAccounts: number
   oldestCheck: string | null
   newestCheck: string | null
-  top: Array<{ address: string; username: string | null; players: number; clubs: number; packs: number }>
+  /** Strength is null until the squad stats have been computed for the wallet (or it holds no rated Player). */
+  top: Array<{ address: string; username: string | null; players: number; clubs: number; packs: number; bestOverall: number | null; top11Avg: number | null; rated85Plus: number | null }>
+  /** By the average rating of a squad's best 11 Players (squads with 11+ rated Players). Empty on a pre-strength function. */
+  strongest: Array<{ address: string; username: string | null; players: number; bestOverall: number | null; top11Avg: number; rated85Plus: number | null }>
 }
 
 /** ok + newestCheck null = the census has not run yet (not "nobody holds MFL"). */
@@ -1216,7 +1219,14 @@ export async function readMflSquadBoard(limit = 25): Promise<Read<SquadBoard>> {
         top: (d.top as Array<Record<string, unknown>>).map((t) => ({
           address: String(t.address), username: (t.username as string | null) ?? null,
           players: Number(t.players), clubs: Number(t.clubs), packs: Number(t.packs),
+          bestOverall: n(t.best_overall), top11Avg: n(t.top11_avg), rated85Plus: n(t.rated_85_plus),
         })),
+        strongest: (Array.isArray(d.strongest) ? (d.strongest as Array<Record<string, unknown>>) : [])
+          .filter((t) => n(t.top11_avg) !== null)
+          .map((t) => ({
+            address: String(t.address), username: (t.username as string | null) ?? null, players: Number(t.players),
+            bestOverall: n(t.best_overall), top11Avg: n(t.top11_avg) as number, rated85Plus: n(t.rated_85_plus),
+          })),
       },
     }
   } catch (e) {
@@ -1285,6 +1295,44 @@ export async function readMflRatingRarity(overall: number): Promise<Read<RatingR
     const playersRead = n(d.players_read), atOrAbove = n(d.at_or_above), same = n(d.same)
     if (playersRead === null || atOrAbove === null || same === null) return { ok: false, error: "rating rarity: unexpected shape" }
     return { ok: true, value: { overall, playersRead, atOrAbove, same } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** Players still in MFL's distribution account (not pulled yet), by rating band, as of the last squad census. */
+export interface UnpulledPool {
+  players: number
+  /** Players in the account whose rating RPC has not read: in no band. */
+  unread: number
+  checkedAt: string
+  bands: Array<{ label: string; players: number }>
+  best: Array<{ nft_id: number; name: string | null; overall: number; positions: string[] | null }>
+}
+
+const POOL_BANDS: Array<[string, string]> = [["90_plus", "90+"], ["85_89", "85–89"], ["80_84", "80–84"], ["75_79", "75–79"], ["70_74", "70–74"], ["65_69", "65–69"], ["under_65", "Under 65"]]
+
+/** ok + null = not computed yet (NOT "nothing left to pull"). */
+export async function readMflUnpulledPool(): Promise<Read<UnpulledPool | null>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_unpulled_pool"), "flow-items/mfl-unpulled-pool")
+    if (error) return { ok: false, error: String(error.message ?? "read failed") }
+    if (data === null || data === undefined) return { ok: true, value: null }
+    const d = data as Record<string, unknown>
+    const n = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v))
+    const players = n(d.players), unread = n(d.unread)
+    const bandsRaw = d.bands as Record<string, unknown> | null
+    if (players === null || unread === null || typeof d.checked_at !== "string" || !bandsRaw || typeof bandsRaw !== "object") return { ok: false, error: "unpulled pool: unexpected shape" }
+    const bands: UnpulledPool["bands"] = []
+    for (const [key, label] of POOL_BANDS) {
+      const v = n(bandsRaw[key])
+      if (v === null) return { ok: false, error: "unpulled pool: a band is missing" }
+      bands.push({ label, players: v })
+    }
+    const best = (Array.isArray(d.best) ? (d.best as Array<Record<string, unknown>>) : [])
+      .filter((b) => n(b.nft_id) !== null && n(b.overall) !== null)
+      .map((b) => ({ nft_id: Number(b.nft_id), name: (b.name as string | null) ?? null, overall: Number(b.overall), positions: Array.isArray(b.positions) ? (b.positions as string[]) : null }))
+    return { ok: true, value: { players, unread, checkedAt: d.checked_at, bands, best } }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }

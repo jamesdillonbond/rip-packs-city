@@ -14,9 +14,15 @@
 // the cost is the lookup in MFL's player dictionary, not the answer's size). The id space is
 // dense 1..~412k plus a block from 700,001 (max seen 709,581); absent ids are not errors.
 //
-// The walk is STATELESS: the daily call covers one seventh of the id space, chosen by the UTC
-// day, so the whole catalog is re-read weekly with no cursor to corrupt. A backfill passes
-// from/to. A rating that differs from the stored one is logged by mfl_player_catalog_apply.
+// The daily walk is STATELESS and owns no id range (the first full walk, 12-06, missed 4,880
+// Players minted outside the two ranges it had been given):
+//   REFRESH   the ids RPC already knows, one seventh a day by the UTC day (get_mfl_catalog_slice),
+//             so the catalog is re-read weekly with no cursor to corrupt;
+//   DISCOVER  ids the squad census found in a wallet that flow_items lacks
+//             (get_mfl_uncataloged_held_ids) — a newly minted Player sits in MFL's distribution
+//             account first, so it is found the day after it is minted, wherever its id is.
+// A backfill passes from/to and walks every id in that range. A rating that differs from the
+// stored one is logged by mfl_player_catalog_apply.
 //
 // Honesty rules:
 //   * a batch whose script or write failed changes nothing and fails the run, by count;
@@ -26,8 +32,10 @@
 import { MFL_ADDRESS, MFL_COLLECTION_ID, intTrait, parsePositions } from "@/lib/flow-items/registry"
 import type { CensusChain, CensusReport } from "@/lib/flow-items/census"
 
-/** Where Player ids live (measured 12-06). `supply_minus_known` in the run report is the check that these still cover the chain. */
-export const MFL_PLAYER_ID_RANGES: ReadonlyArray<readonly [number, number]> = [[1, 430_000], [700_001, 720_000]]
+/** A backfill never asks for more ids than this in one call (40 scripts). */
+export const MFL_BACKFILL_MAX_IDS = 20_000
+/** Held-but-uncataloged ids one daily run will read. */
+export const MFL_DISCOVER_MAX_IDS = 20_000
 export const MFL_PLAYER_BATCH = 500
 export const MFL_CATALOG_SLICES = 7
 /** MFLAdmin.imageHostUrl() on 12-06; the card URL is the contract's own Display thumbnail. */
@@ -79,30 +87,6 @@ export function catalogRow(id: number, traits: unknown): CatalogRow | null {
     overall,
     positions: parsePositions(t.positions),
   }
-}
-
-/** Pure: every id in [from, to] that lies inside a known id range. */
-export function idsBetween(from: number, to: number): number[] {
-  const out: number[] = []
-  for (const [lo, hi] of MFL_PLAYER_ID_RANGES) {
-    for (let i = Math.max(lo, from); i <= Math.min(hi, to); i++) out.push(i)
-  }
-  return out
-}
-
-/**
- * Pure: the ids of one daily slice. The id space is cut into BATCH-sized blocks and block b belongs
- * to slice b % slices, so each slice is spread over the whole space and the seven slices cover it
- * exactly once.
- */
-export function sliceIds(slice: number, slices = MFL_CATALOG_SLICES): number[] {
-  const all = idsBetween(1, Number.MAX_SAFE_INTEGER)
-  const out: number[] = []
-  for (let b = 0; b * MFL_PLAYER_BATCH < all.length; b++) {
-    if (b % slices !== ((slice % slices) + slices) % slices) continue
-    for (let i = b * MFL_PLAYER_BATCH; i < Math.min(all.length, (b + 1) * MFL_PLAYER_BATCH); i++) out.push(all[i])
-  }
-  return out
 }
 
 /** The slice a UTC day reads. */
@@ -166,10 +150,19 @@ export async function walkMflPlayers(db: Db, chain: Pick<CensusChain, "runScript
   return w
 }
 
+async function idList(db: Db, fn: string, args: Record<string, unknown>): Promise<number[]> {
+  const { data, error } = await db.rpc(fn, args)
+  if (error) throw new Error(`${fn}: ${error.message}`)
+  if (!Array.isArray(data)) throw new Error(`${fn}: not a list`)
+  const ids = data.map((x) => Number(x))
+  if (ids.some((x) => !Number.isSafeInteger(x) || x < 1)) throw new Error(`${fn}: an id is not a whole number`)
+  return ids
+}
+
 /**
  * One catalog walk: `from`/`to` for a backfill range, otherwise today's slice. Never throws.
- * Also reports the chain's totalSupply beside the Players RPC now knows — the check that
- * MFL_PLAYER_ID_RANGES still covers the chain (a read failure there is reported, not zeroed).
+ * Also reports the chain's totalSupply beside the Players RPC now knows (a read failure there is
+ * reported, not zeroed): the gap is Players in wallets RPC has never seen.
  */
 export async function runMflCatalogWalk(db: Db, chain: Pick<CensusChain, "runScript">, opts: { from?: number | null; to?: number | null }, nowIso: string): Promise<CensusReport> {
   const counts: Record<string, number | string | null> = {}
@@ -178,8 +171,21 @@ export async function runMflCatalogWalk(db: Db, chain: Pick<CensusChain, "runScr
     if (ranged && (!Number.isSafeInteger(opts.from) || !Number.isSafeInteger(opts.to) || (opts.from as number) < 1 || (opts.to as number) < (opts.from as number))) {
       return { ok: false, error: "from/to must be whole numbers with 1 <= from <= to", counts }
     }
+    if (ranged && (opts.to as number) - (opts.from as number) + 1 > MFL_BACKFILL_MAX_IDS) {
+      return { ok: false, error: `a range may hold at most ${MFL_BACKFILL_MAX_IDS} ids`, counts }
+    }
     const slice = ranged ? null : sliceForDay(nowIso)
-    const ids = ranged ? idsBetween(opts.from as number, opts.to as number) : sliceIds(slice as number)
+    let ids: number[]
+    if (ranged) {
+      ids = Array.from({ length: (opts.to as number) - (opts.from as number) + 1 }, (_, i) => (opts.from as number) + i)
+    } else {
+      // Both lists must be READ: a failed read is a failed run, never an empty walk reported as ok.
+      const known = await idList(db, "get_mfl_catalog_slice", { p_slice: slice, p_slices: MFL_CATALOG_SLICES })
+      const fresh = await idList(db, "get_mfl_uncataloged_held_ids", { p_limit: MFL_DISCOVER_MAX_IDS })
+      counts.refresh_ids = known.length
+      counts.discovered_ids = fresh.length
+      ids = [...new Set([...known, ...fresh])]
+    }
     counts.mode = ranged ? `range ${opts.from}-${opts.to}` : `slice ${slice} of ${MFL_CATALOG_SLICES}`
     const w = await walkMflPlayers(db, chain, ids, nowIso)
     counts.ids_asked = w.idsAsked
@@ -191,7 +197,8 @@ export async function runMflCatalogWalk(db: Db, chain: Pick<CensusChain, "runScr
     counts.batches_failed = w.failedBatches
 
     const problems: string[] = []
-    if (ids.length === 0) problems.push("no ids in range")
+    // An empty daily list means the catalog itself read as empty: that is a failure, not a quiet day.
+    if (!ranged && ids.length === 0) problems.push("no known Player ids to refresh")
     if (w.failedBatches > 0) problems.push(`${w.failedBatches} batch(es) failed (${w.firstError})`)
     if (w.written !== w.offered) problems.push(`wrote ${w.written} of ${w.offered}`)
 

@@ -330,9 +330,26 @@ describe("2026-12-06 — what is listed now (MFL)", () => {
 
 describe("2026-12-06 — MFL squads: the biggest squads RPC found, and a wallet's rank", () => {
   const board = { holders: 4440, playerHolders: 4342, players: 293430, clubs: 8271, packs: 12874, systemPlayers: 91639, unrankedPlayers: 14163, unrankedAccounts: 1, oldestCheck: "2026-12-06T20:49:10Z", newestCheck: "2026-12-06T20:49:10Z", top: [
-    { address: "0xc02fb68a02649614", username: null, players: 4637, clubs: 200, packs: 148 },
-    { address: "0xded029856b747978", username: "bigwilbert", players: 2335, clubs: 35, packs: 89 },
-  ] }
+    { address: "0xc02fb68a02649614", username: null, players: 4637, clubs: 200, packs: 148, bestOverall: 90, top11Avg: 87.1, rated85Plus: 40 },
+    { address: "0xded029856b747978", username: "bigwilbert", players: 2335, clubs: 35, packs: 89, bestOverall: null, top11Avg: null, rated85Plus: null },
+  ], strongest: [{ address: "0x7777777777777777", username: "ElevenStars", players: 31, bestOverall: 93, top11Avg: 88.2, rated85Plus: 14 }] }
+
+  it("strength and the unpulled pool: best-11 averages where computed; the pool by rating with the no-odds rule; three states", async () => {
+    const pool = { players: 91568, unread: 0, checkedAt: "t", bands: [{ label: "90+", players: 3 }, { label: "85–89", players: 212 }], best: [{ nft_id: 700123, name: "Kofi Mensah", overall: 92, positions: ["ST"] }] }
+    const out = (await runItemCollectionTool({ collectionId: "mfl" }, null, deps({ readMflSquadBoard: async () => ({ ok: true, value: board }), readMflUnpulledPool: async () => ({ ok: true, value: pool }) }))) as any
+    expect(out.squads.biggest_squads[0]).toMatchObject({ best_11_average_rating: 87.1, best_player_rating: 90 })
+    expect(out.squads.biggest_squads[1].best_11_average_rating).toBeUndefined()
+    expect(out.squads.strongest_squads_by_best_11_average_rating[0]).toMatchObject({ collector: "@ElevenStars", best_11_average_rating: 88.2 })
+    expect(out.waiting_to_be_pulled).toMatchObject({ status: "ok", players_in_mfls_distribution_account: 91568, by_rating: { "90+": 3, "85–89": 212 } })
+    expect(out.waiting_to_be_pulled.rule).toContain("never state a Pack's odds")
+    expect(out.waiting_to_be_pulled.highest_rated_waiting[0].page).toBe("https://rpc.test/mfl/item/player/700123")
+    const none = (await runItemCollectionTool({ collectionId: "mfl" }, null, deps({ readMflUnpulledPool: async () => ({ ok: true, value: null }) }))) as any
+    expect(none.waiting_to_be_pulled.status).toBe("not_counted_yet")
+    const bad = (await runItemCollectionTool({ collectionId: "mfl" }, null, deps({ readMflUnpulledPool: async () => ({ ok: false, error: "x" }) }))) as any
+    expect(bad.waiting_to_be_pulled.status).toBe("unavailable")
+    const b = (await runItemCollectionTool({ collectionId: "ballerz" }, null, deps({ readMflUnpulledPool: async () => ({ ok: true, value: pool }) }))) as any
+    expect(b.waiting_to_be_pulled).toBeUndefined()
+  })
 
   it("squads: counts, the top rows with binder links, and the 'RPC has found' rule; never for BALLERZ", async () => {
     const out = (await runItemCollectionTool({ collectionId: "mfl" }, null, deps({ readMflSquadBoard: async () => ({ ok: true, value: board }) }))) as any

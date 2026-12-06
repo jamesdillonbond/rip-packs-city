@@ -8,7 +8,7 @@ import { MFL_HOLDINGS_SCRIPT, MFL_SYSTEM_ADDRESSES, MFL_SCAN_SPLIT_BUDGET, holdi
 const A = "0xa03b3b2459971e5b", B = "0x134afb685dcb97f8", C = "0x1111111111111111", D = "0x2222222222222222"
 const NOW = "2026-12-06T20:00:00Z"
 
-function fakeDb(opts: { candidates: string[]; known: Array<{ address: string; players: number; clubs: number; packs: number }>; failWrite?: boolean; shortWrite?: boolean }) {
+function fakeDb(opts: { candidates: string[]; known: Array<{ address: string; players: number; clubs: number; packs: number }>; failWrite?: boolean; shortWrite?: boolean; failStats?: boolean }) {
   const writes: unknown[][] = []
   const db = {
     writes,
@@ -20,7 +20,8 @@ function fakeDb(opts: { candidates: string[]; known: Array<{ address: string; pl
         : { data: opts.known, error: null })
       return b
     },
-    rpc(_fn: string, args: { p_rows: Array<Record<string, unknown>>; p_checked_at: string }) {
+    rpc(fn: string, args: { p_rows: Array<Record<string, unknown>>; p_checked_at: string }) {
+      if (fn === "mfl_refresh_squad_stats") return Promise.resolve(opts.failStats ? { data: null, error: { message: "statement timeout" } } : { data: { squads_rated: 2, pool_players: 5, pool_unread: 1 }, error: null })
       const rows = args.p_rows.map((r) => ({ ...r, checked_at: args.p_checked_at }))
       writes.push(rows)
       return Promise.resolve(opts.failWrite ? { data: null, error: { message: "Service temporarily unavailable." } } : { data: opts.shortWrite ? rows.length - 1 : rows.length, error: null })
@@ -130,6 +131,18 @@ describe("runMflSquadCensus", () => {
     expect(asked.join(" ")).toContain(MFL_SYSTEM_ADDRESSES[1])
     expect(r.ok).toBe(true)
     expect(db.writes[0]).toContainEqual({ address: MFL_SYSTEM_ADDRESSES[0], players: 2, clubs: 0, packs: 0, player_ids: [5, 6], checked_at: NOW })
+  })
+
+  it("squad strength is refreshed after the writes; its failure fails the run with its own error field, and the holdings still landed", async () => {
+    const good = await runMflSquadCensus(fakeDb({ candidates: [A, D], known: [] }), chain, NOW)
+    expect(good.counts).toMatchObject({ squads_rated: 2, pool_players: 5, pool_unread: 1 })
+    const db = fakeDb({ candidates: [A, D], known: [], failStats: true })
+    const r = await runMflSquadCensus(db, chain, NOW)
+    expect(r.ok).toBe(false)
+    expect(r.error).toContain("squad stats refresh failed (statement timeout)")
+    expect(r.counts.stats_error).toBe("statement timeout")
+    expect(r.counts.squads_rated).toBeUndefined()
+    expect(r.counts.rows_written).toBe(2)
   })
 
   it("a failed scan batch fails the run and zeroes nobody", async () => {

@@ -31,6 +31,7 @@ const reads = {
   listBoard: vi.fn(),
   age: vi.fn(),
   holder: vi.fn(),
+  pool: vi.fn(),
   rarity: vi.fn(),
 }
 vi.mock("@/lib/flow-items/read", async (orig) => {
@@ -53,6 +54,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readListingBoard: (...a: unknown[]) => reads.listBoard(...a),
     readPlayerAge: (...a: unknown[]) => reads.age(...a),
     readMflPlayerHolder: (...a: unknown[]) => reads.holder(...a),
+    readMflUnpulledPool: (...a: unknown[]) => reads.pool(...a),
     readMflRatingRarity: (...a: unknown[]) => reads.rarity(...a),
     readItem: (...a: unknown[]) => reads.item(...a),
     readBallerz: (...a: unknown[]) => reads.ballerz(...a),
@@ -105,9 +107,10 @@ beforeEach(() => {
   reads.listBoard.mockResolvedValue({ ok: true, value: { rows: [], matched: 0 } })
   reads.age.mockResolvedValue({ ok: true, value: null })
   reads.holder.mockResolvedValue({ ok: false, error: "not mocked" })
+  reads.pool.mockResolvedValue({ ok: true, value: null })
   reads.rarity.mockResolvedValue({ ok: false, error: "not mocked" })
   reads.squads.mockReset()
-  reads.squads.mockResolvedValue({ ok: true, value: { holders: 0, playerHolders: 0, players: 0, clubs: 0, packs: 0, systemPlayers: 0, unrankedPlayers: 0, unrankedAccounts: 0, oldestCheck: null, newestCheck: null, top: [] } })
+  reads.squads.mockResolvedValue({ ok: true, value: { holders: 0, playerHolders: 0, players: 0, clubs: 0, packs: 0, systemPlayers: 0, unrankedPlayers: 0, unrankedAccounts: 0, oldestCheck: null, newestCheck: null, top: [], strongest: [] } })
   reads.search.mockReset()
   reads.search.mockResolvedValue({ ok: true, value: [] })
   reads.facets.mockResolvedValue({ ok: true, value: { teams: [{ team: "Anaheim Yachts", n: 230 }], total: 10024, bodies: [{ v: "Human III", n: 1793 }], roles: [{ v: "Captain", n: 371 }] } })
@@ -572,8 +575,10 @@ describe("2026-12-06 — MFL listings board and current age (read in a browser f
 
 describe("2026-12-06 — biggest MFL squads RPC found", () => {
   const board = { holders: 5120, playerHolders: 4800, players: 301234, clubs: 9100, packs: 21000, systemPlayers: 91669, unrankedPlayers: 14163, unrankedAccounts: 1, oldestCheck: new Date().toISOString(), newestCheck: new Date().toISOString(), top: [
-    { address: "0xa03b3b2459971e5b", username: "TheVein", players: 588, clubs: 17, packs: 27 },
-    { address: "0x134afb685dcb97f8", username: null, players: 476, clubs: 16, packs: 6 },
+    { address: "0xa03b3b2459971e5b", username: "TheVein", players: 588, clubs: 17, packs: 27, bestOverall: 91, top11Avg: 86.45, rated85Plus: 9 },
+    { address: "0x134afb685dcb97f8", username: null, players: 476, clubs: 16, packs: 6, bestOverall: null, top11Avg: null, rated85Plus: null },
+  ], strongest: [
+    { address: "0x7777777777777777", username: "ElevenStars", players: 31, bestOverall: 93, top11Avg: 88.2, rated85Plus: 14 },
   ] }
 
   it("before the first census: 'not counted yet' — never an empty board or 'nobody holds MFL'", async () => {
@@ -595,6 +600,18 @@ describe("2026-12-06 — biggest MFL squads RPC found", () => {
     expect(out).toContain("14,163 more sit in an account that has never bought or sold")
     expect(out).toContain("RPC cannot tell whether a collector is behind it")
     expect(out).not.toMatch(/all holders|every MFL holder/i)
+    // strength: best Player and best-11 average where computed, a dash where not — never a 0
+    expect(out).toContain(">86.5<")
+    expect(out).toContain(">91<")
+    expect(out).toContain("Strongest squads RPC found")
+    expect(out).toContain("@ElevenStars")
+    expect(out).toContain(">88.2<")
+    expect(out).not.toMatch(/>0\.0</)
+  })
+
+  it("no strongest table until squad strength has been computed", async () => {
+    reads.squads.mockResolvedValue({ ok: true, value: { ...board, strongest: [] } })
+    expect(await html(ItemOverview({ collection: mfl }))).not.toContain("Strongest squads")
   })
 
   it("a failed read says unavailable; BALLERZ never reads it", async () => {
@@ -658,5 +675,40 @@ describe("2026-12-06 — an MFL Player's holder and rating scarcity", () => {
     reads.item.mockResolvedValue({ ok: true, value: null })
     expect(await page()).not.toContain('data-fact="rating-rarity"')
     expect(reads.rarity).not.toHaveBeenCalled()
+  })
+})
+
+describe("2026-12-06 — MFL: waiting to be pulled", () => {
+  const pool = { players: 91568, unread: 68, checkedAt: new Date().toISOString(), bands: [
+    { label: "90+", players: 3 }, { label: "85–89", players: 212 }, { label: "80–84", players: 1500 }, { label: "75–79", players: 6000 },
+    { label: "70–74", players: 14000 }, { label: "65–69", players: 25785 }, { label: "Under 65", players: 44000 },
+  ], best: [{ nft_id: 700123, name: "Kofi Mensah", overall: 92, positions: ["ST"] }, { nft_id: 700124, name: null, overall: 91, positions: null }] }
+
+  it("counts by rating with shares of the Players whose rating was read, the best waiting, and the 'not a Pack's contents' caveat", async () => {
+    reads.pool.mockResolvedValue({ ok: true, value: pool })
+    const out = await html(ItemOverview({ collection: mfl }))
+    expect(out).toContain("Waiting to be pulled")
+    expect(out).toContain("91,568 Players sit in MFL&#x27;s own distribution account")
+    expect(out).toContain(">212<")
+    expect(out).toContain(">0.23%<") // 212 of 91,500 read
+    expect(out).toContain("Kofi Mensah")
+    expect(out).toContain("(92 ST)")
+    expect(out).toContain("Player #700124")
+    expect(out).toContain("not what any one Pack contains")
+    expect(out).toContain("68 Players there have a rating RPC has not read")
+    const section = out.slice(out.indexOf('id="unpulled"'), out.indexOf("</section>", out.indexOf('id="unpulled"')))
+    expect(section.length).toBeGreaterThan(200)
+    expect(section).not.toMatch(/odds|chance of pulling|you can pull|will contain/i)
+  })
+
+  it("three states: not counted yet is not 'nothing left'; a failed read says unavailable; BALLERZ never reads it", async () => {
+    const none = await html(ItemOverview({ collection: mfl }))
+    expect(none).toContain('data-state="no-pool"')
+    expect(none).not.toMatch(/nothing (is )?left|0 Players sit/i)
+    reads.pool.mockResolvedValue({ ok: false, error: "timeout" })
+    expect(await html(ItemOverview({ collection: mfl }))).toContain("Couldn&#x27;t load what is waiting to be pulled")
+    reads.pool.mockClear()
+    await html(ItemOverview({ collection: ballerz }))
+    expect(reads.pool).not.toHaveBeenCalled()
   })
 })

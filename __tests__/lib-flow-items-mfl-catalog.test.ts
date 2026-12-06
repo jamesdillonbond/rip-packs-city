@@ -1,19 +1,26 @@
 import { describe, it, expect } from "vitest"
-import { MFL_CATALOG_SLICES, MFL_PLAYER_BATCH, MFL_PLAYER_DATA_SCRIPT, MFL_PLAYER_ID_RANGES, catalogRow, idsBetween, runMflCatalogWalk, sliceForDay, sliceIds, walkMflPlayers } from "@/lib/flow-items/mfl-catalog"
+import { MFL_BACKFILL_MAX_IDS, MFL_CATALOG_SLICES, MFL_PLAYER_BATCH, MFL_PLAYER_DATA_SCRIPT, catalogRow, runMflCatalogWalk, sliceForDay, walkMflPlayers } from "@/lib/flow-items/mfl-catalog"
 
 // 2026-12-06: the MFL Player catalog — every Player's traits read from the contract with no holder.
-// Pinned: the seven daily slices cover the id space exactly once; a failed script or write batch
+// Pinned: the daily walk refreshes the ids RPC KNOWS and discovers held ids it lacks — it owns no
+// id range (the first full walk missed 4,880 Players outside its ranges); a failed script or write batch
 // changes nothing it did not land and fails the run; ok is derived from rows written; the coverage
 // check never fabricates a 0; the script reads through the two public, holder-free functions.
 
 const NOW = "2026-12-06T22:00:00Z"
 const traits = (o: Record<string, unknown> = {}) => ({ name: "Thor Damm", overall: "52", positions: "CAM, LW", ageAtMint: "20", ...o })
 
-function fakeDb(opts: { failWrite?: boolean; shortWrite?: boolean; count?: number | null } = {}) {
+function fakeDb(opts: { failWrite?: boolean; shortWrite?: boolean; count?: number | null; slice?: number[] | null; held?: number[] | null } = {}) {
   const calls: Array<{ rows: Array<{ nft_id: number }>; now: string }> = []
   return {
     calls,
-    rpc(_fn: string, a: { p_rows: Array<{ nft_id: number }>; p_now: string }) {
+    lists: [] as Array<[string, unknown]>,
+    rpc(fn: string, a: { p_rows: Array<{ nft_id: number }>; p_now: string }) {
+      if (fn === "get_mfl_catalog_slice" || fn === "get_mfl_uncataloged_held_ids") {
+        this.lists.push([fn, a])
+        const v = fn === "get_mfl_catalog_slice" ? opts.slice : opts.held
+        return Promise.resolve(v === null ? { data: null, error: { message: "statement timeout" } } : { data: v ?? [], error: null })
+      }
       calls.push({ rows: a.p_rows, now: a.p_now })
       if (opts.failWrite) return Promise.resolve({ data: null, error: { message: "Service temporarily unavailable." } })
       return Promise.resolve({ data: { offered: a.p_rows.length, written: opts.shortWrite ? a.p_rows.length - 1 : a.p_rows.length, inserted: 1, rating_changes: 2 }, error: null })
@@ -44,24 +51,6 @@ describe("the script and the row", () => {
     expect(catalogRow(7, traits({ overall: null, name: "" }))).toMatchObject({ overall: null, image_url: null, name: null })
     for (const bad of [null, [], "x", {}]) expect(catalogRow(7, bad)).toBeNull()
     expect(catalogRow(0, traits())).toBeNull()
-  })
-})
-
-describe("the id space", () => {
-  it("idsBetween keeps only ids inside a known range", () => {
-    expect(idsBetween(429_999, 700_002)).toEqual([429_999, 430_000, 700_001, 700_002])
-    expect(idsBetween(500_000, 600_000)).toEqual([])
-  })
-
-  it("the seven slices cover every id exactly once", () => {
-    const total = MFL_PLAYER_ID_RANGES.reduce((a, [lo, hi]) => a + (hi - lo + 1), 0)
-    const seen = new Set<number>()
-    let n = 0
-    for (let s = 0; s < MFL_CATALOG_SLICES; s++) for (const id of sliceIds(s)) { seen.add(id); n++ }
-    expect(n).toBe(total)
-    expect(seen.size).toBe(total)
-    expect(sliceIds(7)).toEqual(sliceIds(0))
-    expect(sliceForDay("2026-12-07T05:00:00Z")).toBe((sliceForDay("2026-12-06T05:00:00Z") + 1) % MFL_CATALOG_SLICES)
   })
 })
 
@@ -108,12 +97,37 @@ describe("walkMflPlayers / runMflCatalogWalk", () => {
     expect(blind.counts.supply_minus_known).toBeUndefined()
   })
 
-  it("no from/to = today's slice; a bad or empty range is not ok", async () => {
+  it("no from/to = REFRESH today's slice of the ids RPC knows + DISCOVER held ids it lacks (asked once each, de-duplicated)", async () => {
     const asked: number[] = []
-    const r = await runMflCatalogWalk(fakeDb(), { runScript: async (code, args) => { if (code.includes("totalSupply")) return "1"; asked.push((args as Array<{ value: unknown[] }>)[0].value.length); return {} } }, {}, NOW)
-    expect(String(r.counts.mode)).toMatch(/^slice \d of 7$/)
-    expect(asked.reduce((a, b) => a + b, 0)).toBe(sliceIds(sliceForDay(NOW)).length)
+    const db = fakeDb({ slice: [1, 2, 3, 700_001], held: [3, 465_665, 690_000] })
+    const r = await runMflCatalogWalk(db, { runScript: async (code, args) => { if (code.includes("totalSupply")) return "1"; asked.push(...(args as Array<{ value: Array<{ value: string }> }>)[0].value.map((v) => Number(v.value))); return {} } }, {}, NOW)
+    expect(String(r.counts.mode)).toBe(`slice ${sliceForDay(NOW)} of 7`)
+    expect(db.lists[0]).toEqual(["get_mfl_catalog_slice", { p_slice: sliceForDay(NOW), p_slices: MFL_CATALOG_SLICES }])
+    expect(asked.sort((a, b) => a - b)).toEqual([1, 2, 3, 465_665, 690_000, 700_001])
+    expect(r.counts).toMatchObject({ refresh_ids: 4, discovered_ids: 3, ids_asked: 6 })
+    expect(r.ok).toBe(true)
+    expect(sliceForDay("2026-12-07T05:00:00Z")).toBe((sliceForDay("2026-12-06T05:00:00Z") + 1) % MFL_CATALOG_SLICES)
+  })
+
+  it("a failed list read fails the run, and an empty catalog is a failure — never a quiet 'nothing to do'", async () => {
+    const chain = { runScript: async () => "1" }
+    const noSlice = await runMflCatalogWalk(fakeDb({ slice: null }), chain, {}, NOW)
+    expect(noSlice).toMatchObject({ ok: false })
+    expect(noSlice.error).toContain("get_mfl_catalog_slice: statement timeout")
+    const noHeld = await runMflCatalogWalk(fakeDb({ slice: [1], held: null }), chain, {}, NOW)
+    expect(noHeld.error).toContain("get_mfl_uncataloged_held_ids: statement timeout")
+    const empty = await runMflCatalogWalk(fakeDb({ slice: [], held: [] }), chain, {}, NOW)
+    expect(empty.ok).toBe(false)
+    expect(empty.error).toContain("no known Player ids to refresh")
+  })
+
+  it("a range walks EVERY id in it (no id is assumed empty); a bad or oversized range is refused", async () => {
+    const asked: number[] = []
+    const r = await runMflCatalogWalk(fakeDb(), { runScript: async (code, args) => { if (code.includes("totalSupply")) return "1"; asked.push(...(args as Array<{ value: Array<{ value: string }> }>)[0].value.map((v) => Number(v.value))); return {} } }, { from: 465_001, to: 466_000 }, NOW)
+    expect(asked).toHaveLength(1000)
+    expect(Math.min(...asked)).toBe(465_001)
+    expect(r.ok).toBe(true) // an empty range is a clean answer in a backfill
     expect((await runMflCatalogWalk(fakeDb(), { runScript: async () => ({}) }, { from: 5, to: 1 }, NOW)).ok).toBe(false)
-    expect((await runMflCatalogWalk(fakeDb(), { runScript: async () => "1" }, { from: 500_000, to: 600_000 }, NOW)).error).toContain("no ids in range")
+    expect((await runMflCatalogWalk(fakeDb(), { runScript: async () => ({}) }, { from: 1, to: MFL_BACKFILL_MAX_IDS + 1 }, NOW)).error).toContain("at most")
   })
 })

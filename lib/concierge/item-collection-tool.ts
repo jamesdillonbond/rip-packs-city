@@ -20,7 +20,7 @@
 // Three states per part: a failed read is `status: "unavailable"`, never a zero; an empty
 // read is an answer; rows otherwise.
 
-import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRow, CompValue, HolderBoard, ItemOverview, ListingBoardQuery, ListingBoardRow, ListingsStatus, PlayerComps, Read, SquadBoard, SquadRank } from "@/lib/flow-items/read"
+import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRow, CompValue, HolderBoard, ItemOverview, ListingBoardQuery, ListingBoardRow, ListingsStatus, PlayerComps, Read, SquadBoard, SquadRank, UnpulledPool } from "@/lib/flow-items/read"
 import type { Holdings } from "@/lib/flow-items/holdings"
 import type { FlowItemKind } from "@/lib/flow-items/registry"
 
@@ -48,6 +48,8 @@ export interface ItemCollectionToolDeps {
   /** MFL squads (2026-12-06): the daily count of Players / Clubs / Packs in every wallet RPC knows. Optional like the above. */
   readMflSquadBoard?: (limit?: number) => Promise<Read<SquadBoard>>
   readMflSquadRank?: (address: string, players: number) => Promise<Read<SquadRank>>
+  /** MFL (2026-12-06): Players still in MFL's distribution account, by rating band. */
+  readMflUnpulledPool?: () => Promise<Read<UnpulledPool | null>>
 }
 
 /** The board's own age ceiling (lib/flow-items/read.ts LISTING_BOARD_DEFAULT_MAX_AGE; pinned equal by the tool's test). */
@@ -304,9 +306,29 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
             packs_found: sb.value.packs,
             ...(sb.value.systemPlayers > 0 ? { players_in_mfls_own_accounts: sb.value.systemPlayers } : {}),
             ...(sb.value.unrankedPlayers > 0 ? { players_in_accounts_rpc_cannot_identify: sb.value.unrankedPlayers } : {}),
-            biggest_squads: sb.value.top.map((t) => ({ collector: t.username ? `@${t.username}` : t.address, players: t.players, clubs: t.clubs, packs: t.packs, binder: `${pages.binder}?wallet=${t.address}` })),
+            biggest_squads: sb.value.top.map((t) => ({ collector: t.username ? `@${t.username}` : t.address, players: t.players, clubs: t.clubs, packs: t.packs, ...(t.top11Avg !== null ? { best_11_average_rating: t.top11Avg } : {}), ...(t.bestOverall !== null ? { best_player_rating: t.bestOverall } : {}), binder: `${pages.binder}?wallet=${t.address}` })),
+            ...(sb.value.strongest.length > 0 ? { strongest_squads_by_best_11_average_rating: sb.value.strongest.slice(0, 10).map((t) => ({ collector: t.username ? `@${t.username}` : t.address, best_11_average_rating: t.top11Avg, best_player_rating: t.bestOverall, players_rated_85_plus: t.rated85Plus, players: t.players, binder: `${pages.binder}?wallet=${t.address}` })) } : {}),
             page: `${deps.siteBase}/mfl/overview#squads`,
             rule: "RPC counts every Flow wallet it has seen once a day. Wallets it has never seen are NOT counted, so say 'the biggest squad RPC has found' and 'among wallets RPC knows' — never 'the biggest squad' or 'all holders' without that qualifier. Counts are how many items a wallet holds, not their value.",
+          }
+  }
+
+  // 3c · MFL: what is still waiting to be pulled (2026-12-06).
+  if (slug === "mfl" && deps.readMflUnpulledPool) {
+    const up = await deps.readMflUnpulledPool()
+    out.waiting_to_be_pulled = !up.ok
+      ? { status: "unavailable", message: "The read failed — say so; never say nothing is left to pull." }
+      : !up.value
+        ? { status: "not_counted_yet", message: "RPC has not counted MFL's distribution account yet — say so; give no number." }
+        : {
+            status: "ok",
+            checked_at: up.value.checkedAt,
+            players_in_mfls_distribution_account: up.value.players,
+            by_rating: Object.fromEntries(up.value.bands.map((b) => [b.label, b.players])),
+            ...(up.value.unread > 0 ? { players_whose_rating_rpc_has_not_read: up.value.unread } : {}),
+            highest_rated_waiting: up.value.best.slice(0, 5).map((b) => ({ name: b.name ?? `Player #${b.nft_id}`, rating: b.overall, positions: b.positions, page: `${deps.siteBase}/mfl/item/player/${b.nft_id}` })),
+            page: `${deps.siteBase}/mfl/overview#unpulled`,
+            rule: "This is what MFL's distribution account holds — the account every Pack's Players come from. RPC does NOT know which Pack type draws which Player, so never state a Pack's odds or say a Pack 'can' or 'will' contain a Player; give the counts and say that.",
           }
   }
 

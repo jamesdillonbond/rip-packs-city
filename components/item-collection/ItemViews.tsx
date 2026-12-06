@@ -43,10 +43,12 @@ import {
   type ItemSearchRow,
   readMflSquadBoard,
   type SquadBoard,
+  type UnpulledPool,
   readListingsStatus,
   readListingBoard,
   readPlayerAge,
   readMflPlayerHolder,
+  readMflUnpulledPool,
   readMflRatingRarity,
   LISTING_BOARD_MIN_COMPS,
   LISTING_BOARD_DEFAULT_MAX_AGE,
@@ -232,6 +234,59 @@ const PULLS_DAYS = 7
  * never seen is not scanned. Before the first census there is no check time — that is "not
  * counted yet", not "nobody holds MFL".
  */
+/**
+ * Players still in MFL's distribution account, by rating. Three states: not computed yet · the
+ * account read as empty is never shown as "nothing left" (the reader returns null for it) · rows.
+ * ⚠ What the account holds — RPC does not know which Pack type draws which Player.
+ */
+function UnpulledPoolPanel({ pool }: { pool: UnpulledPool | null }) {
+  if (!pool) return <p style={muted} data-state="no-pool">{"RPC has not counted what is waiting to be pulled yet. It counts once a day."}</p>
+  const read = pool.players - pool.unread
+  return (
+    <>
+      <p style={{ ...muted, marginBottom: 12 }}>
+        {`${formatCount(pool.players)} Players sit in MFL's own distribution account, the account every Pack's Players come from (checked ${timeAgo(pool.checkedAt)}). By rating:`}
+      </p>
+      <div className="rpc-table-wrapper">
+        <table className="rpc-table">
+          <thead>
+            <tr>
+              <th scope="col">Rating</th>
+              <th scope="col" style={{ textAlign: "right" }}>Players waiting</th>
+              <th scope="col" style={{ textAlign: "right" }}>Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pool.bands.map((b) => (
+              <tr key={b.label}>
+                <td>{b.label}</td>
+                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCount(b.players)}</td>
+                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{read > 0 ? `${((b.players / read) * 100).toFixed(b.players / read < 0.01 ? 2 : 1)}%` : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {pool.best.length > 0 ? (
+        <p style={{ ...muted, marginTop: 8 }}>
+          {"Highest rated still waiting: "}
+          {pool.best.slice(0, 5).map((b, i) => (
+            <span key={b.nft_id}>
+              {i > 0 ? ", " : ""}
+              <Link href={itemHref("mfl", "player", b.nft_id)} prefetch={false}>{b.name ?? `Player #${b.nft_id}`}</Link>
+              {` (${b.overall}${b.positions?.length ? ` ${b.positions[0]}` : ""})`}
+            </span>
+          ))}
+          {"."}
+        </p>
+      ) : null}
+      <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
+        {`This is what the account holds, not what any one Pack contains: RPC does not know which Pack type draws which Player.${pool.unread > 0 ? ` ${formatCount(pool.unread)} Players there have a rating RPC has not read; they are in no row and the shares leave them out.` : ""}`}
+      </p>
+    </>
+  )
+}
+
 function SquadBoardPanel({ board }: { board: SquadBoard }) {
   if (!board.newestCheck) return <p style={muted} data-state="no-census">{"RPC has not counted MFL squads yet. It counts them once a day."}</p>
   if (board.top.length === 0) return <p style={muted} data-state="empty">{"RPC found no MFL Players in the wallets it knows."}</p>
@@ -245,6 +300,8 @@ function SquadBoardPanel({ board }: { board: SquadBoard }) {
               <th scope="col" style={{ textAlign: "right" }}>Players</th>
               <th scope="col" style={{ textAlign: "right" }}>Clubs</th>
               <th scope="col" style={{ textAlign: "right" }}>Packs</th>
+              <th scope="col" style={{ textAlign: "right" }}>Best</th>
+              <th scope="col" style={{ textAlign: "right" }}>Best 11</th>
             </tr>
           </thead>
           <tbody>
@@ -254,11 +311,43 @@ function SquadBoardPanel({ board }: { board: SquadBoard }) {
                 <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCount(h.players)}</td>
                 <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCount(h.clubs)}</td>
                 <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCount(h.packs)}</td>
+                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{h.bestOverall ?? "—"}</td>
+                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{h.top11Avg !== null ? h.top11Avg.toFixed(1) : "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {board.strongest.length > 0 ? (
+        <div data-squads="strongest" style={{ marginTop: 16 }}>
+          <h3 style={{ ...h2, fontSize: 16, margin: "0 0 4px" }}>Strongest squads RPC found</h3>
+          <p style={{ ...muted, fontSize: 12, marginBottom: 8 }}>{"Ranked by the average rating of a squad's best eleven. Ratings are MFL's, read from the chain."}</p>
+          <div className="rpc-table-wrapper">
+            <table className="rpc-table">
+              <thead>
+                <tr>
+                  <th scope="col">Collector</th>
+                  <th scope="col" style={{ textAlign: "right" }}>Best 11</th>
+                  <th scope="col" style={{ textAlign: "right" }}>Best</th>
+                  <th scope="col" style={{ textAlign: "right" }}>Rated 85+</th>
+                  <th scope="col" style={{ textAlign: "right" }}>Players</th>
+                </tr>
+              </thead>
+              <tbody>
+                {board.strongest.slice(0, 10).map((h) => (
+                  <tr key={h.address}>
+                    <td><Link href={`/mfl/collection?wallet=${encodeURIComponent(h.address)}`} prefetch={false}>{h.username ? `@${h.username}` : shortAddress(h.address)}</Link></td>
+                    <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{h.top11Avg.toFixed(1)}</td>
+                    <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{h.bestOverall ?? "—"}</td>
+                    <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{h.rated85Plus !== null ? formatCount(h.rated85Plus) : "—"}</td>
+                    <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCount(h.players)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
       <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
         {`Counted ${timeAgo(board.newestCheck)} across the Flow wallets RPC knows: ${formatCount(board.players)} Players, ${formatCount(board.clubs)} Clubs and ${formatCount(board.packs)} Packs in ${formatCount(board.holders)} wallets. A wallet RPC has never seen is not counted, so this is not every holder.${board.systemPlayers > 0 ? ` MFL's own accounts hold ${formatCount(board.systemPlayers)} more Players waiting to be pulled; they are left off.` : ""}${board.unrankedPlayers > 0 ? ` ${formatCount(board.unrankedPlayers)} more sit in ${board.unrankedAccounts === 1 ? "an account" : `${board.unrankedAccounts} accounts`} that ${board.unrankedAccounts === 1 ? "has" : "have"} never bought or sold on the market and ${board.unrankedAccounts === 1 ? "is" : "are"} set up like a service account; RPC cannot tell whether a collector is behind ${board.unrankedAccounts === 1 ? "it" : "them"}, so ${board.unrankedAccounts === 1 ? "it is" : "they are"} not ranked.` : ""}`}
       </p>
@@ -357,7 +446,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
   const isMfl = collection.id === "mfl"
-  const [overview, recent, top, ladder, clubs, packReturns, packResale, pulls, squads] = await Promise.all([
+  const [overview, recent, top, ladder, clubs, packReturns, packResale, pulls, squads, pool] = await Promise.all([
     readItemOverview(cid, 30),
     readSales(cid, { limit: 15 }),
     readSales(cid, { sort: "price", days: 30, limit: 10 }),
@@ -367,6 +456,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
     isMfl && PACK_RETURNS_PUBLISHED ? readPackResale(30) : Promise.resolve(null),
     isMfl ? readRecentPulls(PULLS_DAYS, 12) : Promise.resolve(null),
     isMfl ? readMflSquadBoard(25) : Promise.resolve(null),
+    isMfl ? readMflUnpulledPool() : Promise.resolve(null),
   ])
   const transfers = overview.ok ? kinds0(isMfl).reduce((a, k) => a + (overview.value.byKind[k]?.transfers ?? 0), 0) : 0
   const [ballerFacets, ballerSummary, ballerBoard, ballerAsks] = isMfl
@@ -447,6 +537,13 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
           <h2 style={h2}>{`Best pulls · ${PULLS_DAYS} days`}</h2>
           <p style={{ ...muted, marginBottom: 12 }}>The highest-rated Players collectors pulled from MFL Packs this week.</p>
           {pulls.ok ? <RecentPulls pulls={pulls.value.pulls} openings={pulls.value.openings} days={PULLS_DAYS} /> : <Unavailable what="recent pulls" />}
+        </section>
+      ) : null}
+
+      {isMfl && pool ? (
+        <section className="rpc-card" style={card} aria-label="Waiting to be pulled" id="unpulled">
+          <h2 style={h2}>Waiting to be pulled</h2>
+          {pool.ok ? <UnpulledPoolPanel pool={pool.value} /> : <Unavailable what="what is waiting to be pulled" />}
         </section>
       ) : null}
 

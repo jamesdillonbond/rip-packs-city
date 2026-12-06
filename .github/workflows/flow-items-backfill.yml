@@ -7,7 +7,8 @@ name: Flow items backfill (MFL + BALLERZ, dispatch-only)
 #   task=evm       BALLERZ on Flow EVM: bridged holders + OpenSea sales, one call (2026-12-06); daily from vercel.json.
 #   task=mfl-census  MFL squad census (Players / Clubs / Packs per known wallet), one call (2026-12-06); daily too.
 #   task=mfl-catalog MFL Player catalog: every Player's traits read from the contract, ids [from, to] in
-#                    20,000-id calls (2026-12-06; defaults walk the whole id space). Daily, a seventh a day.
+#                    20,000-id calls (2026-12-06; defaults walk ids 1-720,000, every id, no range assumed empty —
+#                    the first walk skipped two ranges and missed 4,880 Players). Daily: a seventh of the known ids + new held ids.
 # The access node serves blocks from height 137,390,342 (2025-12-29); older history waits
 # for Dune (credits renew 2026-12-14). The live lane (vercel.json) starts at 172,646,057.
 # A call answering 207 had a window it could not read: it is re-run up to 3 times, and a
@@ -120,8 +121,6 @@ jobs:
           cur=$FROM
           while [ "$cur" -le "$TO" ]; do
             to=$(( cur + SPAN - 1 )); [ "$to" -gt "$TO" ] && to=$TO
-            # Ids 430,001-700,000 are empty (measured 2026-12-06); the route answers "no ids in range".
-            if [ "$cur" -gt 430000 ] && [ "$to" -le 700000 ]; then cur=$(( to + 1 )); continue; fi
             ok=no
             for attempt in 1 2 3; do
               code=$(curl -sS -o out.json -w '%{http_code}' --max-time 590 -X POST \
