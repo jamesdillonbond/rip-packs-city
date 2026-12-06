@@ -279,6 +279,16 @@ Three things the 11-16 save-confirm fix taught about layout fixes:
 
 The mobile sweep measures layout; nothing measured what the LIGHT theme paints. `light-contrast-sweep.mjs` sets `rpc_theme=light` before boot, then flags visible text below 1.6:1 against its first opaque background, plus near-black panels covering ≥ 15 % of the viewport. Run `MSYS_NO_PATHCONV=1 node scripts/qa/light-contrast-sweep.mjs /insights /nba-top-shot/analytics …` (Git Bash rewrites a leading `/` without the prefix). It exits 1 when anything is flagged. First run (11-17, 177 pages) found two labels: the squeeze board's pale-amber "ask ≫ FMV" flag and recharts legend text in the tier gold. ⚠ recharts colours a bare `<Legend />`'s label with the series hue, so pass `formatter` with a theme-aware text colour. Re-run the positive control in the script header after changing the measurement.
 
+## Phone + desktop × dark + light on one path (2026-12-06)
+
+A one-off Playwright loop (session scratch, not committed) over 15 onboarding surfaces at 390 and 1280 px with `rpc_theme` set before boot in each theme: status, console, failed requests, sideways scroll, text wider than its box, broken images, stuck loaders, axe serious/critical. 80 page states found no axe violation and no overflow, and three defects axe cannot see. What is worth keeping from it:
+
+- **axe does not test placeholder text.** `getComputedStyle(el, "::placeholder").color` against the field's background found one at 1.04:1 in light theme (a fixed `rgba(255,255,255,0.5)`), over 50 fields and 16 pages. `__tests__/component-WalletSearch-compact-placeholder.test.tsx` now bans a literal colour in any `::placeholder` rule.
+- **A placeholder is measured, not eyeballed.** At 16px `Share Tech Mono` a character is 8.62 px; text room is `clientWidth` minus the two paddings. At 390 px the header search has 103–147 px, the wallet boxes 152–200 px. The first compact placeholder shipped at 21 characters and was cut off on three of five placements; 18 is the ceiling, and the same test reads every compact line from the source.
+- **Set the theme before boot, never by toggling `data-theme` on a rendered page.** Toggled, the nav read 1.0:1 (components that pick colours in JS keep the dark ones): a false positive. Reloaded with `localStorage.rpc_theme = "light"`, the same page had one real defect.
+- **The signed-in branch of a PUBLIC page renders with the identity mocks above at any width and theme.** Session-gated routes then answer 401 and a made-up username 404s in `/api/wallet-search`: harness artefacts, not findings. The dashboard itself is behind the proxy, so it still needs `qa-session.mjs` or Trevor's browser.
+- **Trevor's Chrome, minimised:** `innerWidth` reads 0 or a remembered size, `resize_window` is refused ("bounds must be at least 50% within visible screen space"), every screenshot times out, and recharts draws nothing at zero width. The site refuses framing and the browser blocks a scripted popup, so there is no phone-width view of a signed-in page from there. Computed-style reads still work while the tab answers; say which widths were measured.
+
 ## API answers across collections — `api-collection-probe.mjs` (2026-12-04)
 
 `mobile-sweep.mjs` reads pages. This reads the API under them, and asks one question no single-route

@@ -12,6 +12,18 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 11:44 AM PT — 🛠️ shipped (code) — phone placeholders, second pass after re-measuring the 11:08 AM build; an invisible light-theme placeholder; a raw collection key in a chart legend (Cowork cloud, attended; same request: "fully functional on both mobile and pc, along with light and dark mode")
+- Why a second pass: the re-run sweep on the 11:08 AM build showed the 401 gone and the home hero fitting, but the compact line I had given four other boxes ("Username or 0x wallet", 21 characters) was itself cut off on three of five placements at 390 px. Measured this time: 8.62 px a character at 16px mono; 152–200 px of text room.
+- **Wallet boxes:** every compact placeholder is now ≤ 18 characters ("Username or wallet"; Candy "Solana wallet"; Pinnacle and the default band "Flow wallet (0x…)"), and the field's side padding is 12 px at phone width. A test reads every compact line from the source and fails one over 18.
+- **Header search:** "Search" at phone width (103–147 px of room); the accessible name is unchanged.
+- **Invisible placeholder (light theme):** the "Deal alerts" email field on `/share/<wallet>` painted its placeholder `rgba(255,255,255,0.5)`, 1.04:1 on the light canvas. Now `--rpc-text-muted`. axe does not test placeholder text, so nothing had seen it; a 50-field, 16-page measurement of `::placeholder` contrast in both themes found this one and no other. New tree-walking guard: no `::placeholder` rule sets a literal colour.
+- **Chart legend:** `/analytics/sets` printed `panini_blockchain` in its legend, tooltip and card: the dashboard's own label map fell back to the raw key. It now falls back to `collectionLabel()` (the registry). Pinned.
+- Also measured, nothing to fix: the signed-in branch of the binder, value page, insights hub and overview at 390 and 1280 px in both themes (identity reads answered in the browser): no sideways scroll, no serious or critical axe finding.
+- CI for the two earlier commits of this work (`f8e731b`, `cbff910`) is green; Vercel runtime errors over the last 2 h show nothing on the sign-in routes.
+- Lessons: `scripts/qa/README.md` § "Phone + desktop × dark + light on one path".
+- Revert: `git revert` the code commit, found by message ("compact placeholders measured").
+- Watch: sweep re-run on this build. Exit: no placeholder wider than its box at 390 px on the swept surfaces. Falsifier: one still is.
+
 ### 2026-12-06 · 11:34 AM PT — 📝 docs — BALLERZ: 3803e4f read back live (deposit watch on a scheduled tick, held Ballerz marked, concierge Baller lookup in the live chat) (Cowork cloud, attended)
 - Scheduled tick 11:33 AM PT (the first after the deploy): `flow-items-indexer` ok, 751 blocks, 2.0 s, `extra.gaia_deposits` present with 0 deposits. ⚠ No Gaia deposit has occurred since the watch shipped (none in the 30 days to 11-28 either), so the path that stores a moved Baller is covered by unit tests only; the first real deposit is its first live proof.
 - `/ballerz/market?team=Portland+Bats&wallet=…` (signed out): 1 of 48 shown outlined for @ptbers' wallet.
