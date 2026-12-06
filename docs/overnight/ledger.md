@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 2:30 PM PT — 🛠️ shipped (code) — Light theme on /dashboard/history + /dashboard/packs; 44px hit areas on small dashboard buttons; sign-in copy says the code is 8 digits (Claude Code cloud, attended; Trevor: "You do it")
+
+- **Real sign-in walked twice** (value page in Chrome; /dashboard in the built-in browser): the email link returns to the page you started on. The email's code is **8 digits**, not 6 — the login placeholder, the concierge's sign-in answer and the docs said 6. Now they say "the code" / show 8.
+- **Phone width (375 px), both themes:** /dashboard/history was painted with fixed dark colours, so in light theme its tabs and rows were white on near-white. Every surface, border and text colour now comes from the theme tokens; kind chips and the sale amount go through `accentText()`. /dashboard/packs: the disabled pager text was `rgba(255,255,255,0.3)` (invisible in light) and three `#1a1a1d` fills; now tokens.
+- `.rpc-tap44` on the New on RPC "Hide", the Panini "Unlink" and the dashboard modal ✕ (was 25×18 / 36×17 / 11×20).
+- Guard: `__tests__/dashboard-history-and-packs-follow-the-theme.test.ts` (dark-only literals banned; `#fff` only on a red fill; chips through `accentText`). Planted `color: meta.tint` → red.
+- Revert: revert this commit (find by message). No DB change.
+
 ### 2026-12-06 · 2:20 PM PT — 🛠️ shipped (code) — Disney Pinnacle: pin pages say when the ask is under recent sales; capsule panel and concierge give capsules sold per day (Cowork cloud, attended; Trevor: "Keep going")
 - **Pin page.** Under "Floor ask": "N% below its recent sales (median $X over K sales in 30 days)" when the Sniper's price-drop rule holds for that pin. One rule, two readers: `lib/pinnacle/price-drop.ts` is the one-pin twin of `get_pinnacle_recent_sales_medians` (HIGH / MEDIUM, 3+ sales in 30 days, newest within 14, median, 10 %+), computed from the 25 sales the page already reads; it makes no claim when that list may be cut inside the window. The Sniper's two thresholds now live in that file.
 - **Capsules per day.** Capsule panel sub-line and concierge field `capsules_sold_per_day_since_open`: sold ÷ days open, to Disney Pinnacle's last count; nothing in the first 12 hours of a sale or after its close. Gingerbread Vol.1 at the 1:50 PM PT read: 19,640 sold, about 3,780 a day. An average of the sale so far, not a forecast.
