@@ -1171,3 +1171,23 @@ export async function readMflSquadBoard(limit = 25): Promise<Read<SquadBoard>> {
   }
 }
 
+
+/** A wallet's place among the squads RPC found (get_mfl_squad_rank). `rank` null = not ranked: an empty squad, one of MFL's own / unidentified accounts, or no census yet (`countedAt` null). */
+export interface SquadRank {
+  rank: number | null
+  of: number | null
+  countedAt: string | null
+}
+
+/** `players` is the count just read live from Flow, so an unseen wallet still gets an answer. */
+export async function readMflSquadRank(address: string, players: number): Promise<Read<SquadRank>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_squad_rank", { p_address: address, p_players: players }), "flow-items/mfl-squad-rank")
+    if (error || !data || typeof data !== "object") return { ok: false, error: String(error?.message ?? "no data") }
+    const d = data as Record<string, unknown>
+    const n = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v))
+    return { ok: true, value: { rank: n(d.rank), of: n(d.of), countedAt: (d.counted_at as string | null) ?? null } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}

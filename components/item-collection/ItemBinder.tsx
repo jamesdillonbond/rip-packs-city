@@ -54,6 +54,8 @@ interface Answer {
   club_ladder_error?: string | null
   /** BALLERZ: Ballerz per team; null when that read failed. */
   team_sizes?: Record<string, number> | null
+  /** MFL: place by Players held among the squads RPC found; null/absent = not stated. */
+  squad_rank?: { rank: number; of: number; counted_at: string } | null
 }
 
 /**
@@ -186,6 +188,12 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
           </button>
         ))}
       </div>
+      {collection === "mfl" && d.squad_rank ? (
+        <p style={muted} data-squad-rank>
+          {`By Players held, this is squad #${formatCount(d.squad_rank.rank)} of the ${formatCount(d.squad_rank.of)} RPC has found. `}
+          <Link href="/mfl/overview#squads" prefetch={false}>Biggest squads</Link>
+        </p>
+      ) : null}
       {collection === "mfl" ? (
         <p style={muted}>
           {d.priced

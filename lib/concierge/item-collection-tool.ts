@@ -20,7 +20,7 @@
 // Three states per part: a failed read is `status: "unavailable"`, never a zero; an empty
 // read is an answer; rows otherwise.
 
-import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRow, CompValue, HolderBoard, ItemOverview, ListingBoardQuery, ListingBoardRow, ListingsStatus, PlayerComps, Read } from "@/lib/flow-items/read"
+import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRow, CompValue, HolderBoard, ItemOverview, ListingBoardQuery, ListingBoardRow, ListingsStatus, PlayerComps, Read, SquadBoard, SquadRank } from "@/lib/flow-items/read"
 import type { Holdings } from "@/lib/flow-items/holdings"
 import type { FlowItemKind } from "@/lib/flow-items/registry"
 
@@ -45,6 +45,9 @@ export interface ItemCollectionToolDeps {
   /** MFL listings (2026-12-06): the census of the last 3 days of listings, read in a browser from MFL's API. Optional like the above. */
   readListingsStatus?: () => Promise<Read<ListingsStatus>>
   readListingBoard?: (q: ListingBoardQuery) => Promise<Read<{ rows: ListingBoardRow[]; matched: number }>>
+  /** MFL squads (2026-12-06): the daily count of Players / Clubs / Packs in every wallet RPC knows. Optional like the above. */
+  readMflSquadBoard?: (limit?: number) => Promise<Read<SquadBoard>>
+  readMflSquadRank?: (address: string, players: number) => Promise<Read<SquadRank>>
 }
 
 /** The board's own age ceiling (lib/flow-items/read.ts LISTING_BOARD_DEFAULT_MAX_AGE; pinned equal by the tool's test). */
@@ -245,6 +248,14 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
           ...(h.unread ? { items_whose_traits_could_not_be_read: h.unread } : {}),
           binder: `${pages.binder}?wallet=${wallet}`,
         }
+        if (slug === "mfl" && deps.readMflSquadRank && (h.counts.player ?? 0) > 0) {
+          const sr = await deps.readMflSquadRank(wallet, h.counts.player ?? 0)
+          w.squad_rank = !sr.ok
+            ? { status: "unavailable", message: "The rank read failed — give the counts; state no rank." }
+            : sr.value.rank === null || sr.value.of === null
+              ? { status: "not_ranked", message: "RPC does not rank this wallet (it is not a collector's account RPC can vouch for, or squads have not been counted yet). State no rank." }
+              : { status: "ok", rank_by_players_held: sr.value.rank, of_squads_rpc_found: sr.value.of, counted_at: sr.value.countedAt, rule: "Say 'of the squads RPC has found' — RPC counts only wallets it knows, not every MFL holder." }
+        }
         if (slug === "mfl") {
           if (!ladder) ladder = await deps.readPlayerComps(30)
           const freshIds = await deps.readFreshPlayers(h.items.filter((it) => it.kind === "player").map((it) => Number(it.nft_id)))
@@ -275,6 +286,28 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
         out.wallet = w
       }
     }
+  }
+
+  // 3b · MFL: the biggest squads RPC found (2026-12-06).
+  if (slug === "mfl" && deps.readMflSquadBoard) {
+    const sb = await deps.readMflSquadBoard(10)
+    out.squads = !sb.ok
+      ? { status: "unavailable", message: "The squad read failed — say so; never say nobody holds MFL." }
+      : !sb.value.newestCheck
+        ? { status: "not_counted_yet", message: "RPC has not counted MFL squads yet — say so; name no squad." }
+        : {
+            status: "ok",
+            counted_at: sb.value.newestCheck,
+            wallets_holding: sb.value.holders,
+            players_found: sb.value.players,
+            clubs_found: sb.value.clubs,
+            packs_found: sb.value.packs,
+            ...(sb.value.systemPlayers > 0 ? { players_in_mfls_own_accounts: sb.value.systemPlayers } : {}),
+            ...(sb.value.unrankedPlayers > 0 ? { players_in_accounts_rpc_cannot_identify: sb.value.unrankedPlayers } : {}),
+            biggest_squads: sb.value.top.map((t) => ({ collector: t.username ? `@${t.username}` : t.address, players: t.players, clubs: t.clubs, packs: t.packs, binder: `${pages.binder}?wallet=${t.address}` })),
+            page: `${deps.siteBase}/mfl/overview#squads`,
+            rule: "RPC counts every Flow wallet it has seen once a day. Wallets it has never seen are NOT counted, so say 'the biggest squad RPC has found' and 'among wallets RPC knows' — never 'the biggest squad' or 'all holders' without that qualifier. Counts are how many items a wallet holds, not their value.",
+          }
   }
 
   // 4 · BALLERZ: one Baller by its number, and who holds Ballerz (2026-12-06).

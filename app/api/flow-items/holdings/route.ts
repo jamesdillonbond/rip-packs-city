@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { apiErrorResponse } from "@/lib/api-error"
 import { normalizeFlowAddress } from "@/lib/address"
 import { readHoldings } from "@/lib/flow-items/holdings"
-import { clubValueFor, compValueForPlayer, positionGroup, readBallerzFacets, readClubLadder, readFreshPlayers, readPlayerComps, type ClubValue, type CompValue } from "@/lib/flow-items/read"
+import { clubValueFor, compValueForPlayer, positionGroup, readBallerzFacets, readClubLadder, readFreshPlayers, readMflSquadRank, readPlayerComps, type ClubValue, type CompValue } from "@/lib/flow-items/read"
 
 // GET /api/flow-items/holdings?collection=mfl|ballerz&wallet=0x…
 //
@@ -78,6 +78,15 @@ export async function GET(req: NextRequest) {
     else clubLadderError = "club prices unavailable"
   }
 
+  // Where this squad stands among the squads RPC found (2026-12-06), on the Player count just read.
+  // null = not stated: the read failed, the wallet is not ranked, or no census has run. Never "#1".
+  let squadRank: { rank: number; of: number; counted_at: string } | null = null
+  const playersHeld = holdings.counts.player ?? 0
+  if (collection === "mfl" && playersHeld > 0 && req.nextUrl.searchParams.get("summary") !== "1") {
+    const sr = await readMflSquadRank(wallet, playersHeld)
+    if (sr.ok && sr.value.rank !== null && sr.value.of !== null && sr.value.countedAt) squadRank = { rank: sr.value.rank, of: sr.value.of, counted_at: sr.value.countedAt }
+  }
+
   if (req.nextUrl.searchParams.get("summary") === "1") {
     return NextResponse.json(
       { wallet: holdings.wallet, counts: holdings.counts, capped: holdings.capped, unread: holdings.unread, priced, ladder_error: ladderError },
@@ -94,7 +103,7 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json(
-    { ...holdings, priced, ladder_error: ladderError, values, club_values: clubValues, club_ladder_error: clubLadderError, ...(collection === "ballerz" ? { team_sizes: teamSizes } : {}) },
+    { ...holdings, priced, ladder_error: ladderError, values, club_values: clubValues, club_ladder_error: clubLadderError, ...(collection === "ballerz" ? { team_sizes: teamSizes } : { squad_rank: squadRank }) },
     { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },
   )
 }

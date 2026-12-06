@@ -118,6 +118,20 @@ describe("ItemBinder", () => {
     expect(document.body.textContent).not.toMatch(/moment/i)
   })
 
+  it("squad rank (12-06): shown as 'of the N RPC has found' when the route states one; absent otherwise — never a made-up rank", async () => {
+    SEARCH = new URLSearchParams({ wallet: W })
+    mockFetch(200, answer({ squad_rank: { rank: 2848, of: 4343, counted_at: "2026-12-06T20:49:10Z" } }))
+    const first = render(<ItemBinder collection="mfl" label="MFL" />)
+    await waitFor(() => expect(screen.getByText(/this is squad #2,848 of the 4,343 RPC has found/)).toBeTruthy())
+    expect(document.querySelector('a[href="/mfl/overview#squads"]')).toBeTruthy()
+    first.unmount()
+    mockFetch(200, answer({ squad_rank: null }))
+    render(<ItemBinder collection="mfl" label="MFL" />)
+    await waitFor(() => expect(screen.getByText("Satoshi Miyoshi")).toBeTruthy())
+    expect(document.querySelector("[data-squad-rank]")).toBeNull()
+    expect(document.body.textContent).not.toMatch(/squad #/)
+  })
+
   it("an unavailable comps read is not a $0 total", async () => {
     SEARCH = new URLSearchParams({ wallet: W })
     mockFetch(200, answer({ priced: null, ladder_error: "comparable sales unavailable", values: {} }))

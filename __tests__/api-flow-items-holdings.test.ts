@@ -10,6 +10,7 @@ const readHoldings = vi.fn()
 const readCompLadder = vi.fn()
 const readClubLadder = vi.fn()
 const readFreshPlayers = vi.fn()
+const readMflSquadRank = vi.fn()
 let freshRows: unknown[] = []
 
 vi.mock("@/lib/flow-items/holdings", () => ({ readHoldings: (...a: unknown[]) => readHoldings(...a) }))
@@ -25,6 +26,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     },
     readFreshPlayers: (...a: unknown[]) => readFreshPlayers(...a),
     readClubLadder: (...a: unknown[]) => readClubLadder(...a),
+    readMflSquadRank: (...a: unknown[]) => readMflSquadRank(...a),
   }
 })
 
@@ -47,6 +49,28 @@ describe("GET /api/flow-items/holdings", () => {
     readFreshPlayers.mockReset()
     readFreshPlayers.mockResolvedValue({ ok: true, value: new Set<number>() })
     freshRows = []
+    readMflSquadRank.mockReset()
+    readMflSquadRank.mockResolvedValue({ ok: true, value: { rank: null, of: null, countedAt: null } })
+  })
+
+  it("squad rank (12-06): asked with the Player count just read; a failed read, an unranked wallet or no census states NO rank — never #1", async () => {
+    const h = { wallet: W, counts: { player: 2 }, capped: false, unread: 0, items: [player("1", 81, ["CB"]), player("2", 81, ["CB"])] }
+    readCompLadder.mockResolvedValue({ ok: true, value: [] })
+    const get = async (q = "") => (await GET(makeReq({ url: `${url}?collection=mfl&wallet=${W}${q}`, method: "GET" }))).json()
+    readHoldings.mockResolvedValue(h)
+    readMflSquadRank.mockResolvedValue({ ok: true, value: { rank: 2848, of: 4343, countedAt: "2026-12-06T20:49:10Z" } })
+    expect((await get()).squad_rank).toEqual({ rank: 2848, of: 4343, counted_at: "2026-12-06T20:49:10Z" })
+    expect(readMflSquadRank).toHaveBeenCalledWith(W, 2)
+    readMflSquadRank.mockResolvedValue({ ok: false, error: "timeout" })
+    expect((await get()).squad_rank).toBeNull()
+    readMflSquadRank.mockResolvedValue({ ok: true, value: { rank: null, of: 4342, countedAt: "2026-12-06T20:49:10Z" } })
+    expect((await get()).squad_rank).toBeNull()
+    // no Players, or the dashboard summary: not asked at all
+    readMflSquadRank.mockClear()
+    await get("&summary=1")
+    readHoldings.mockResolvedValue({ ...h, counts: { club: 1 }, items: [] })
+    expect((await get()).squad_rank).toBeNull()
+    expect(readMflSquadRank).not.toHaveBeenCalled()
   })
 
   it("a FRESH pull is priced from fresh-pull comparables (they sell 2–4× other Players, 11-29); a failed freshness read prices nothing, never as an old Player", async () => {

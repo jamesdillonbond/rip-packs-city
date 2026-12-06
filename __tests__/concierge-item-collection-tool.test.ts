@@ -319,3 +319,42 @@ describe("2026-12-06 — what is listed now (MFL)", () => {
     expect((await runItemCollectionTool({ collectionId: "mfl" }, null, deps())).listed_now).toBeUndefined()
   })
 })
+
+describe("2026-12-06 — MFL squads: the biggest squads RPC found, and a wallet's rank", () => {
+  const board = { holders: 4440, playerHolders: 4342, players: 293430, clubs: 8271, packs: 12874, systemPlayers: 91639, unrankedPlayers: 14163, unrankedAccounts: 1, oldestCheck: "2026-12-06T20:49:10Z", newestCheck: "2026-12-06T20:49:10Z", top: [
+    { address: "0xc02fb68a02649614", username: null, players: 4637, clubs: 200, packs: 148 },
+    { address: "0xded029856b747978", username: "bigwilbert", players: 2335, clubs: 35, packs: 89 },
+  ] }
+
+  it("squads: counts, the top rows with binder links, and the 'RPC has found' rule; never for BALLERZ", async () => {
+    const out = (await runItemCollectionTool({ collectionId: "mfl" }, null, deps({ readMflSquadBoard: async () => ({ ok: true, value: board }) }))) as any
+    expect(out.squads).toMatchObject({ status: "ok", wallets_holding: 4440, players_found: 293430, players_in_mfls_own_accounts: 91639, players_in_accounts_rpc_cannot_identify: 14163 })
+    expect(out.squads.biggest_squads[1]).toMatchObject({ collector: "@bigwilbert", players: 2335 })
+    expect(out.squads.biggest_squads[0].binder).toContain("wallet=0xc02fb68a02649614")
+    expect(out.squads.rule).toContain("RPC has found")
+    let asked = 0
+    const b = (await runItemCollectionTool({ collectionId: "ballerz" }, null, deps({ readMflSquadBoard: async () => { asked++; return { ok: true, value: board } } }))) as any
+    expect(b.squads).toBeUndefined()
+    expect(asked).toBe(0)
+  })
+
+  it("a failed read is 'unavailable' and an uncounted census is 'not_counted_yet' — neither names a squad", async () => {
+    const failed = (await runItemCollectionTool({ collectionId: "mfl" }, null, deps({ readMflSquadBoard: async () => ({ ok: false, error: "x" }) }))) as any
+    expect(failed.squads.status).toBe("unavailable")
+    expect(failed.squads.biggest_squads).toBeUndefined()
+    const none = (await runItemCollectionTool({ collectionId: "mfl" }, null, deps({ readMflSquadBoard: async () => ({ ok: true, value: { ...board, newestCheck: null, top: [] } }) }))) as any
+    expect(none.squads.status).toBe("not_counted_yet")
+  })
+
+  it("wallet rank: asked with the live Player count; unranked and failed reads state no rank", async () => {
+    const calls: unknown[] = []
+    const ok = (await runItemCollectionTool({ collectionId: "mfl", wallet: W }, null, deps({ readMflSquadRank: async (a, n) => { calls.push([a, n]); return { ok: true, value: { rank: 2848, of: 4343, countedAt: "t" } } } }))) as any
+    expect(calls).toEqual([[W, 3]])
+    expect(ok.wallet.squad_rank).toMatchObject({ status: "ok", rank_by_players_held: 2848, of_squads_rpc_found: 4343 })
+    const un = (await runItemCollectionTool({ collectionId: "mfl", wallet: W }, null, deps({ readMflSquadRank: async () => ({ ok: true, value: { rank: null, of: 4342, countedAt: "t" } }) }))) as any
+    expect(un.wallet.squad_rank.status).toBe("not_ranked")
+    expect(un.wallet.squad_rank.rank_by_players_held).toBeUndefined()
+    const bad = (await runItemCollectionTool({ collectionId: "mfl", wallet: W }, null, deps({ readMflSquadRank: async () => ({ ok: false, error: "x" }) }))) as any
+    expect(bad.wallet.squad_rank.status).toBe("unavailable")
+  })
+})
