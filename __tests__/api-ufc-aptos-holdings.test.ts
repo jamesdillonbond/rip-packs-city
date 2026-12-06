@@ -19,6 +19,9 @@ const db = {
   floors: [] as Array<{ edition_id: string; floor_usd: number | string | null }>,
   floorError: null as unknown,
   rpcCalls: [] as Array<{ name: string; args: unknown; range?: [number, number] }>,
+  census: [] as Array<{ token_data_id: string; edition_id: string | null; serial_number: number | null }>,
+  censusComplete: true as boolean,
+  censusError: null as unknown,
 }
 
 function thenable<T>(resolveWith: () => T, extra: Record<string, unknown> = {}) {
@@ -41,6 +44,9 @@ vi.mock("@/lib/supabase", () => ({
         b.range = (a: number, z: number) => { lo = a; hi = z; call.range = [a, z]; return b }
         return b
       }
+      if (name === "ufc_aptos_census_is_complete") {
+        return thenable(() => ({ data: db.censusComplete, error: null }))
+      }
       if (name === "get_editions_latest_fmv_wide") {
         return thenable(() => (db.fmvError ? { data: null, error: db.fmvError } : { data: db.fmv, error: null }))
       }
@@ -49,6 +55,12 @@ vi.mock("@/lib/supabase", () => ({
     from: (table: string) => {
       if (table === "ufc_aptos_collections") {
         return thenable(() => (db.collsError ? { data: null, error: db.collsError } : { data: db.colls, error: null }))
+      }
+      if (table === "ufc_aptos_census") {
+        let lo = 0, hi = 999
+        const b = thenable(() => (db.censusError ? { data: null, error: db.censusError, count: null } : { data: db.census.slice(lo, hi + 1), error: null, count: db.census.length }))
+        b.range = (a: number, z: number) => { lo = a; hi = z; return b }
+        return b
       }
       if (table === "v_ufc_aptos_edition_floor") {
         return thenable(() => (db.floorError ? { data: null, error: db.floorError } : { data: db.floors, error: null }))
@@ -74,6 +86,9 @@ beforeEach(() => {
   db.floors = []
   db.floorError = null
   db.rpcCalls = []
+  db.census = []
+  db.censusComplete = true
+  db.censusError = null
 })
 
 describe("GET /api/ufc/aptos-holdings", () => {
@@ -194,6 +209,33 @@ describe("GET /api/ufc/aptos-holdings", () => {
       expect(body.total_fmv).toBe(2)
       expect(db.rpcCalls.some((c) => c.name === "get_ufc_aptos_holdings_for_flow")).toBe(false)
       expect(JSON.parse(fetchMock.mock.calls[0][1].body).variables.o).toBe(APT)
+    })
+
+    // 2026-12-06: the leaderboard links to the largest holders; the live read stops at 3,000 tokens.
+    it("an account the census shows above the live read's reach is served whole from the census, not capped", async () => {
+      db.census = Array.from({ length: 4200 }, (_, i) => ({ token_data_id: "0x" + String(i).padStart(5, "0"), edition_id: null, serial_number: i + 1 }))
+      const body = await (await GET(req(`https://t/api/ufc/aptos-holdings?aptos=${APT}`))).json()
+      expect(body.count).toBe(4200)
+      expect(body.capped).toBe(false)
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+    it("a large account falls back to the live read when the census is not complete or its read fails", async () => {
+      db.census = Array.from({ length: 4200 }, (_, i) => ({ token_data_id: "0x" + i, edition_id: null, serial_number: i }))
+      db.censusComplete = false
+      db.colls = [{ edition_id: "e1", aptos_collection_id: "0xufc" }]
+      fetchMock.mockResolvedValue(page([{ token_data_id: "0xt1", current_token_data: { collection_id: "0xufc", token_properties: { "Serial Number": "1" } } }]))
+      expect((await (await GET(req(`https://t/api/ufc/aptos-holdings?aptos=${APT}`))).json()).count).toBe(1)
+      db.censusComplete = true
+      db.censusError = { message: "timeout" }
+      expect((await (await GET(req(`https://t/api/ufc/aptos-holdings?aptos=${APT}`))).json()).count).toBe(1)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+    it("an ordinary account stays on the live read even when the census knows it", async () => {
+      db.census = [{ token_data_id: "0xold", edition_id: null, serial_number: 9 }]
+      db.colls = [{ edition_id: "e1", aptos_collection_id: "0xufc" }]
+      fetchMock.mockResolvedValueOnce(page([{ token_data_id: "0xt1", current_token_data: { collection_id: "0xufc", token_properties: { "Serial Number": "12" } } }]))
+      const body = await (await GET(req(`https://t/api/ufc/aptos-holdings?aptos=${APT}`))).json()
+      expect(body.moments[0].token_data_id).toBe("0xt1")
     })
 
     it("a failed indexer read is an error, never an empty account", async () => {

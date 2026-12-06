@@ -200,6 +200,13 @@ describe("UFC fight backs", () => {
     expect(b?.chips).toEqual([])
     expect(fightBlock({ source: "ufc_strike", opponent_name: null, win_method: "KO/TKO" })).toBe(null)
   })
+  it("a decision win in a set that names no method takes UFC Strike's Win Method; a loss never does; the set name wins when it has one", () => {
+    const dec = { ...FIGHT, source: "espn", set_name: "UFC 307 GRAPPLING", end_period: 3, end_clock: "5:00", win_method: "Decision" }
+    expect(fightBlock(dec)?.chips.map((c) => `${c.label} ${c.value}`)).toEqual(["Result W", "Method DEC", "Round R3", "Time 5:00"])
+    expect(fightBlock({ ...dec, winner: false })?.chips.map((c) => c.label)).toEqual(["Result", "Round", "Time"])
+    expect(fightBlock({ ...FIGHT, source: "espn", win_method: "Decision" })?.chips[1]).toEqual({ label: "Method", value: "KO/TKO" })
+    expect(fightBlock({ ...dec, win_method: null })?.chips.map((c) => c.label)).toEqual(["Result", "Round", "Time"])
+  })
   it("ESPN's answer tagged source 'espn' renders exactly as before", () => {
     expect(fightBlock({ ...FIGHT, source: "espn" })).toEqual(fightBlock(FIGHT))
   })

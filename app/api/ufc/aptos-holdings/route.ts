@@ -107,6 +107,41 @@ async function liveAptosHoldings(owner: string): Promise<{ holdings: Holding[]; 
   }
 }
 
+// ── Large Aptos accounts read from the holder census (2026-12-06) ────────────────────────────────────
+// The live read stops at MAX_APTOS_PAGES (3,000 tokens) and reports `capped`. The Top Collector Leaderboard now
+// links straight to the largest UFC holders (the biggest holds 8,956 Moments), so its own #1 link opened a
+// binder missing two thirds of the wallet. public.ufc_aptos_census holds every UFC Moment on Aptos by owner
+// (scripts/ufc-aptos-census.mjs, about twice a day). An account the census shows above the live read's reach
+// is served from the census, when the census is complete; every other account stays on the live read, which
+// is current to the block. Any failure here returns null and the live read answers as before.
+const CENSUS_OVER = (MAX_APTOS_PAGES - 5) * 100
+
+async function censusHoldingsIfLarge(owner: string): Promise<{ holdings: Holding[]; capped: boolean } | null> {
+  try {
+    const head = (await boundedRead(
+      supabaseAdmin.from("ufc_aptos_census").select("token_data_id", { count: "exact", head: true }).eq("owner_address", owner),
+      "api/ufc/aptos-holdings/census-count",
+    )) as { error: unknown; count?: number | null }
+    if (head.error || typeof head.count !== "number" || head.count <= CENSUS_OVER) return null
+    const fresh = await boundedRead(supabaseAdmin.rpc("ufc_aptos_census_is_complete"), "api/ufc/aptos-holdings/census-complete")
+    if (fresh.error || fresh.data !== true) return null
+    const holdings: Holding[] = []
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await boundedRead(
+        supabaseAdmin.from("ufc_aptos_census").select("token_data_id, edition_id, serial_number").eq("owner_address", owner).order("token_data_id", { ascending: true }).range(from, from + PAGE - 1),
+        "api/ufc/aptos-holdings/census-rows",
+      )
+      if (error) return null
+      const rows = (data ?? []) as Holding[]
+      holdings.push(...rows)
+      if (rows.length < PAGE) return { holdings, capped: false }
+      if (holdings.length >= MAX_ROWS) return { holdings, capped: true }
+    }
+  } catch {
+    return null
+  }
+}
+
 export async function GET(req: NextRequest) {
   const aptosParam = req.nextUrl.searchParams.get("aptos")
   const aptosOwner = aptosParam != null ? normalizeAptosAccount(aptosParam) : null
@@ -124,7 +159,7 @@ export async function GET(req: NextRequest) {
     const holdings: Holding[] = []
     let capped = false
     if (aptosOwner) {
-      const live = await liveAptosHoldings(aptosOwner)
+      const live = (await censusHoldingsIfLarge(aptosOwner)) ?? (await liveAptosHoldings(aptosOwner))
       holdings.push(...live.holdings)
       capped = live.capped
     }

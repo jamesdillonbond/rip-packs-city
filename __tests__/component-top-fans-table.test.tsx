@@ -71,6 +71,15 @@ describe("TopFansTable", () => {
     expect(container.textContent).toContain("42 collectors seen holding 900 moments")
   })
 
+  it("UFC on the Aptos census states the count as a fact and says what it counts", () => {
+    // 2026-12-06: a full census "holds"; "seen holding" is for sources that are what RPC has been shown.
+    const ufc = { ...TS, urlSlug: "ufc", label: "UFC Strike", data: { ...TS.data!, source: "aptos_census" } }
+    const { container } = render(<TopFansTable panels={[ufc]} subject="Conor McGregor" />)
+    expect(container.textContent).toContain("42 collectors hold 900 moments")
+    expect(container.textContent).not.toContain("seen holding")
+    expect(container.textContent).toContain("Moments still on Flow are left out")
+  })
+
   it("a FAILED panel says it couldn't load and shows no table", () => {
     const { container } = render(<TopFansTable panels={[{ ...TS, ok: false, data: null }]} subject="Cooper Flagg" />)
     expect(container.textContent).toMatch(/Couldn.t load the NBA Top Shot leaderboard/)

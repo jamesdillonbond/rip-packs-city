@@ -559,6 +559,13 @@ export interface UfcFight {
   win_method?: string | null
 }
 
+/** UFC Strike's "Win Method" trait in the slab's short form, or null. */
+function strikeMethod(v: string | null | undefined): string | null {
+  const m = (v ?? "").trim()
+  if (!m) return null
+  return /^submission$/i.test(m) ? "SUB" : /^decision$/i.test(m) ? "DEC" : m.length <= 12 ? m : null
+}
+
 // UFC Strike's own traits, for an edition ESPN cannot place. The metadata names the opponent, the weight class,
 // the event and how the Moment's fighter won. It carries no round, clock or date, so none is shown, and no ESPN
 // link (there is no ESPN card to open).
@@ -566,8 +573,8 @@ function strikeTraitsBlock(f: UfcFight): SlabStatBlock | null {
   const opponent = (f.opponent_name ?? "").trim()
   if (!opponent) return null
   const chips: StatChip[] = []
-  const m = (f.win_method ?? "").trim()
-  if (m) chips.push({ label: "Method", value: /^submission$/i.test(m) ? "SUB" : /^decision$/i.test(m) ? "DEC" : m })
+  const m = strikeMethod(f.win_method)
+  if (m) chips.push({ label: "Method", value: m })
   const detail = [`vs ${opponent}`, (f.weight_class ?? "").trim() || null, (f.event_name ?? "").trim() || null].filter(Boolean).join(" · ")
   return { title: "This fight", detail, chips, link: null, linkLabel: null }
 }
@@ -583,7 +590,9 @@ export function fightBlock(f: UfcFight | null | undefined): SlabStatBlock | null
   if (f && f.source === "ufc_strike") return strikeTraitsBlock(f)
   if (!f || f.completed !== true || typeof f.winner !== "boolean" || !f.opponent_name) return null
   const chips: StatChip[] = [{ label: "Result", value: f.winner ? "W" : "L" }]
-  const method = f.winner ? methodFromSet(f.set_name) : null
+  // The set name first (it describes this Moment); else UFC Strike's own Win Method trait (2026-12-06:
+  // STRIKING / GRAPPLING sets name none, so a decision win had no method). Only on a win, as before.
+  const method = f.winner ? methodFromSet(f.set_name) ?? strikeMethod(f.win_method) : null
   if (method) chips.push({ label: "Method", value: method })
   if (Number.isInteger(f.end_period) && (f.end_period as number) > 0) chips.push({ label: "Round", value: `R${f.end_period}` })
   if (f.end_clock && /^\d{1,2}:\d{2}$/.test(f.end_clock)) chips.push({ label: "Time", value: f.end_clock })
