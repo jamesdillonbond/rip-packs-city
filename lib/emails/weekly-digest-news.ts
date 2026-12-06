@@ -18,6 +18,7 @@ export const NEW_ITEMS: NewItem[] = [
   { shipped: "2026-11-26", title: "Interactive slab", line: "Open any Moment, Pin or Card to tilt and flip it — that season's stats are on the back.", path: "/nba-top-shot/collection", campaign: "new_slab" },
   { shipped: "2026-11-27", title: "Top Collector Leaderboard", line: "See who holds the most of every team and player, on each team hub.", path: "/teams", campaign: "new_top_collectors" },
   { shipped: "2026-11-28", title: "MFL and Ballerz", line: "Two more Flow collections: binders, markets and values for MFL and Ballerz.", path: "/mfl/overview", campaign: "new_mfl_ballerz" },
+  { shipped: "2026-12-06", title: "MFL listings", line: "Newly listed MFL Players priced under what similar ones sold for, and any MFL Player by name.", path: "/mfl/market", campaign: "new_mfl_listings" },
 ];
 export function currentNewItems(now: Date): NewItem[] {
   return NEW_ITEMS.filter((i) => {

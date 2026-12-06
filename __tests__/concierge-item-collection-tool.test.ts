@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
-import { runItemCollectionTool, itemGrainRefusal, itemCollectionSlug, ITEM_GRAIN_SAFE_TOOLS, CLAIM_MIN_SALES, type ItemCollectionToolDeps } from "@/lib/concierge/item-collection-tool"
-import { clubValueFor, compValueFor, compValueForPlayer, positionGroup, COMP_CLAIM_MIN_SALES, type CompRow } from "@/lib/flow-items/read"
+import { runItemCollectionTool, itemGrainRefusal, itemCollectionSlug, ITEM_GRAIN_SAFE_TOOLS, CLAIM_MIN_SALES, LISTED_MAX_AGE, type ItemCollectionToolDeps } from "@/lib/concierge/item-collection-tool"
+import { clubValueFor, compValueFor, compValueForPlayer, positionGroup, COMP_CLAIM_MIN_SALES, LISTING_BOARD_DEFAULT_MAX_AGE, type CompRow } from "@/lib/flow-items/read"
 import { normalizeFlowAddress } from "@/lib/address"
 
 // The concierge's MFL / BALLERZ tool (2026-11-28). Pins: an MFL Player is valued only as a
@@ -260,5 +260,56 @@ describe("get_item_collection — BALLERZ lookups", () => {
     const bare = await runItemCollectionTool({ collectionId: "ballerz", ballerNumber: 5 }, null, deps())
     expect(bare.status).toBe("ok")
     expect(bare.baller).toBeUndefined()
+  })
+})
+
+describe("2026-12-06 — what is listed now (MFL)", () => {
+  const recent = { ok: true as const, value: { walkFinishedAt: "2026-12-06T19:28:00Z", walkIsRecent: true, open: 4030, openWithAge: 4030 } }
+  const boardRow = { listing_id: 9, player_id: 5, name: "Davide Ferrero", image_url: null, overall: 70, positions: ["CDM", "CM"], position_group: "MID", age: 26, fresh: true, price_usd: 12, listed_at: null, comp_sales: 11, comp_p25_usd: 17.07, comp_p75_usd: 25.5 }
+  const calls: unknown[] = []
+  const withListings = (status: unknown, board: unknown = { ok: true, value: { rows: [boardRow], matched: 27 } }) =>
+    deps({ readListingsStatus: async () => status as never, readListingBoard: async (q) => { calls.push(q); return board as never } })
+
+  it("the concierge's age ceiling is the board's", () => {
+    expect(LISTED_MAX_AGE).toBe(LISTING_BOARD_DEFAULT_MAX_AGE)
+  })
+
+  it("a current read: the open count, what the read covers, and listings under comparables WITH age — no verdict words, both pages linked", async () => {
+    calls.length = 0
+    const out = await runItemCollectionTool({ collectionId: "mfl" }, null, withListings(recent))
+    const l = out.listed_now as any
+    expect(l).toMatchObject({ status: "ok", open_listings: 4030, page: "https://rpc.test/mfl/market#listings" })
+    expect(l.covers).toContain("last 3 days")
+    expect(l.under_comparables).toMatchObject({ status: "ok", count: 27 })
+    expect(l.under_comparables.examples[0]).toMatchObject({ player: "Davide Ferrero", age: 26, listed_usd: 12, similar_sold_middle_half_usd: [17.07, 25.5], comparable_sales: 11, mfl_page: "https://app.playmfl.com/players/5", rpc_page: "https://rpc.test/mfl/item/player/5" })
+    expect(calls[0]).toMatchObject({ minOverall: null, maxOverall: null, maxAge: 28, limit: 5 })
+    expect(JSON.stringify(l.under_comparables.examples)).not.toMatch(/bargain|undervalued|steal|fmv/i)
+  })
+
+  it("a rating in the question narrows the listings to that rating", async () => {
+    calls.length = 0
+    const out = await runItemCollectionTool({ collectionId: "mfl", overall: 70 }, null, withListings(recent))
+    expect(calls[0]).toMatchObject({ minOverall: 70, maxOverall: 70 })
+    expect((out.listed_now as any).under_comparables.scope).toContain("Players rated 70")
+  })
+
+  it("not read yet, read too old, and a failed read are three different answers — none of them 'nothing listed', and none reads the board", async () => {
+    calls.length = 0
+    const none = await runItemCollectionTool({ collectionId: "mfl" }, null, withListings({ ok: true, value: { walkFinishedAt: null, walkIsRecent: false, open: null, openWithAge: null } }))
+    expect((none.listed_now as any).status).toBe("not_read_yet")
+    const old = await runItemCollectionTool({ collectionId: "mfl" }, null, withListings({ ok: true, value: { walkFinishedAt: "2026-12-01T00:00:00Z", walkIsRecent: false, open: null, openWithAge: null } }))
+    expect(old.listed_now).toMatchObject({ status: "read_too_old", last_read_at: "2026-12-01T00:00:00Z" })
+    const bad = await runItemCollectionTool({ collectionId: "mfl" }, null, withListings({ ok: false, error: "x" }))
+    expect((bad.listed_now as any).status).toBe("unavailable")
+    expect(calls).toHaveLength(0)
+    for (const o of [none, old, bad]) expect((o.listed_now as any).open_listings).toBeUndefined()
+  })
+
+  it("a failed board read under a current census says so and keeps the count; BALLERZ and a caller without the readers get no listings block", async () => {
+    const out = await runItemCollectionTool({ collectionId: "mfl" }, null, withListings(recent, { ok: false, error: "timeout" }))
+    expect(out.listed_now).toMatchObject({ status: "ok", open_listings: 4030 })
+    expect((out.listed_now as any).under_comparables.status).toBe("unavailable")
+    expect((await runItemCollectionTool({ collectionId: "ballerz" }, null, withListings(recent))).listed_now).toBeUndefined()
+    expect((await runItemCollectionTool({ collectionId: "mfl" }, null, deps())).listed_now).toBeUndefined()
   })
 })

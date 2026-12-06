@@ -20,7 +20,7 @@
 // Three states per part: a failed read is `status: "unavailable"`, never a zero; an empty
 // read is an answer; rows otherwise.
 
-import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRow, CompValue, HolderBoard, ItemOverview, PlayerComps, Read } from "@/lib/flow-items/read"
+import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRow, CompValue, HolderBoard, ItemOverview, ListingBoardQuery, ListingBoardRow, ListingsStatus, PlayerComps, Read } from "@/lib/flow-items/read"
 import type { Holdings } from "@/lib/flow-items/holdings"
 import type { FlowItemKind } from "@/lib/flow-items/registry"
 
@@ -42,7 +42,13 @@ export interface ItemCollectionToolDeps {
   readBallerz?: (q: BallerzQuery) => Promise<Read<{ rows: BallerRow[]; total: number | null }>>
   readBallerProfile?: (templateId: number) => Promise<Read<BallerProfile | null>>
   readBallerzHolderBoard?: (limit?: number) => Promise<Read<HolderBoard>>
+  /** MFL listings (2026-12-06): the census of the last 3 days of listings, read in a browser from MFL's API. Optional like the above. */
+  readListingsStatus?: () => Promise<Read<ListingsStatus>>
+  readListingBoard?: (q: ListingBoardQuery) => Promise<Read<{ rows: ListingBoardRow[]; matched: number }>>
 }
+
+/** The board's own age ceiling (lib/flow-items/read.ts LISTING_BOARD_DEFAULT_MAX_AGE; pinned equal by the tool's test). */
+export const LISTED_MAX_AGE = 28
 
 const GROUPS = new Set(["GK", "DEF", "MID", "FWD"])
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -151,6 +157,50 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
     }
   } else if (slug === "ballerz" && overall !== null) {
     out.comparables = { status: "not_priced", message: "Ballerz are not priced." }
+  }
+
+  // 2a · what is listed now (MFL only). Four answers, never conflated: not read yet · read too
+  // old · read failed · the census with what sits under comparables.
+  if (slug === "mfl" && deps.readListingsStatus && deps.readListingBoard) {
+    const page = `${pages.market}#listings`
+    const st = await deps.readListingsStatus()
+    if (!st.ok) {
+      out.listed_now = { status: "unavailable", message: "The listings read failed — say you could not read it right now; never say nothing is listed." }
+    } else if (!st.value.walkFinishedAt) {
+      out.listed_now = { status: "not_read_yet", message: "RPC has not finished a read of MFL's listings — say RPC cannot tell what is listed; never say nothing is listed." }
+    } else if (!st.value.walkIsRecent) {
+      out.listed_now = { status: "read_too_old", last_read_at: st.value.walkFinishedAt, message: "RPC's last read of MFL's listings is too old to quote as current — say so; quote no listing." }
+    } else {
+      const wantRating = overall !== null && Number.isInteger(overall) && overall >= 1 && overall <= 99
+      const b = await deps.readListingBoard({ minOverall: wantRating ? overall : null, maxOverall: wantRating ? overall : null, maxAge: LISTED_MAX_AGE, limit: 5 })
+      out.listed_now = {
+        status: "ok",
+        read_at: st.value.walkFinishedAt,
+        covers: "MFL Player listings made in the last 3 days (older listings are not read); a listing can sell or be taken down before RPC's next read",
+        open_listings: st.value.open,
+        page,
+        under_comparables: !b.ok
+          ? { status: "unavailable", message: "Could not read which listings sit under comparables — say so." }
+          : {
+              status: "ok",
+              scope: `${wantRating ? `Players rated ${overall}` : "all ratings"}, age ${LISTED_MAX_AGE} and under`,
+              count: b.value.matched,
+              how: "Listed for less than the middle half of what Players with the same rating and position sold for in 30 days (at least 10 sales). Age is NOT in the comparison yet and older Players sell for less at the same rating — always give the age. Never call a listing a bargain, a steal or undervalued; RPC cannot buy it — link MFL's page.",
+              examples: b.value.rows.map((r) => ({
+                player: r.name ?? `Player #${r.player_id}`,
+                rating: r.overall,
+                positions: r.positions,
+                age: r.age,
+                recently_pulled: r.fresh,
+                listed_usd: round2(r.price_usd),
+                similar_sold_middle_half_usd: [round2(r.comp_p25_usd), round2(r.comp_p75_usd)],
+                comparable_sales: r.comp_sales,
+                rpc_page: `${deps.siteBase}/mfl/item/player/${r.player_id}`,
+                mfl_page: `https://app.playmfl.com/players/${r.player_id}`,
+              })),
+            },
+      }
+    }
   }
 
   // 2b · Clubs by division (MFL only).

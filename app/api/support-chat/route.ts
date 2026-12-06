@@ -81,7 +81,7 @@ import { readsCatalogDealsFromIndex, fetchIndexCatalogDeals } from "@/lib/concie
 import { safeApiError } from "@/lib/api-error";
 import { runMarketCapTool } from "@/lib/concierge/market-cap-tool";
 import { runItemCollectionTool, itemGrainRefusal } from "@/lib/concierge/item-collection-tool";
-import { readItemOverview as readFlowItemOverview, readPlayerComps as readMflPlayerComps, readFreshPlayers as readMflFreshPlayers, compValueForPlayer as mflCompValueForPlayer, compValueFor as mflCompValueFor, positionGroup as mflPositionGroup, readClubLadder as readMflClubLadder, clubValueFor as mflClubValueFor, readBallerz as readBallerzCatalog, readBallerProfile, readBallerzHolderBoard } from "@/lib/flow-items/read";
+import { readItemOverview as readFlowItemOverview, readListingsStatus as readMflListingsStatus, readListingBoard as readMflListingBoard, readPlayerComps as readMflPlayerComps, readFreshPlayers as readMflFreshPlayers, compValueForPlayer as mflCompValueForPlayer, compValueFor as mflCompValueFor, positionGroup as mflPositionGroup, readClubLadder as readMflClubLadder, clubValueFor as mflClubValueFor, readBallerz as readBallerzCatalog, readBallerProfile, readBallerzHolderBoard } from "@/lib/flow-items/read";
 import { readHoldings as readFlowItemHoldings } from "@/lib/flow-items/holdings";
 import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID } from "@/lib/flow-items/registry";
 import { runPlayerGamesTool } from "@/lib/concierge/player-games-tool";
@@ -1034,7 +1034,7 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "get_item_collection",
-    description: "MFL (Metaverse Football League) and BALLERZ — RPC's two ONE-OF-A-KIND Flow collections (no editions, serials, floors or FMV), and the ONLY tool that answers for them; every other data tool refuses an MFL / BALLERZ subject. Returns: the last 30 days of sales by type (MFL Players / Clubs / Packs with MFL's own primary Pack sales split out; Ballerz); for an MFL Player rating (and position), what COMPARABLE Players sold for as a RANGE (middle half + 8-in-10) with its sale count; for an MFL Club division, a TYPICAL price where the division has enough sales, else its range; and for a Flow wallet, its holdings read live from chain plus (MFL) a squad estimate summing comparable averages. Use for 'what does a 78 CB sell for', 'how is the MFL market', 'what is my MFL squad worth', 'how many Ballerz does 0x… hold', 'do Ballerz still sell'. RULES: quote an MFL Player value ONLY as the range, never one price, never 'FMV'; a Club gets a typical price ONLY when club_prices.kind is 'typical'; Ballerz and Packs are not priced; a failed read is 'couldn't read', never 'nothing sold' / 'holds nothing'; link the pages it returns. Read-only.",
+    description: "MFL (Metaverse Football League) and BALLERZ — RPC's two ONE-OF-A-KIND Flow collections (no editions, serials, floors or FMV), and the ONLY tool that answers for them; every other data tool refuses an MFL / BALLERZ subject. Returns: the last 30 days of sales by type (MFL Players / Clubs / Packs with MFL's own primary Pack sales split out; Ballerz); for an MFL Player rating (and position), what COMPARABLE Players sold for as a RANGE (middle half + 8-in-10) with its sale count; for an MFL Club division, a TYPICAL price where the division has enough sales, else its range; and for a Flow wallet, its holdings read live from chain plus (MFL) a squad estimate summing comparable averages. For MFL it also returns listed_now: how many MFL Players were listed in the last 3 days (read from MFL's marketplace a few times a day) and which of them (age 28 and under; narrowed to the asked rating) are listed for less than similar Players sold for — always give the age and the comparable range, link both pages, never call one a bargain or undervalued, and say when the read is not current. Use for 'what does a 78 CB sell for', 'how is the MFL market', 'what is my MFL squad worth', 'how many Ballerz does 0x… hold', 'do Ballerz still sell', 'any cheap 80-rated MFL Players listed'. RULES: quote an MFL Player value ONLY as the range, never one price, never 'FMV'; a Club gets a typical price ONLY when club_prices.kind is 'typical'; Ballerz and Packs are not priced; a failed read is 'couldn't read', never 'nothing sold' / 'holds nothing'; link the pages it returns. Read-only.",
     input_schema: {
       type: "object" as const,
       properties: {
@@ -6798,6 +6798,8 @@ async function executeToolInner(
         readBallerz: readBallerzCatalog,
         readBallerProfile,
         readBallerzHolderBoard,
+        readListingsStatus: readMflListingsStatus,
+        readListingBoard: readMflListingBoard,
       });
       return JSON.stringify(out);
     } catch (err) {
