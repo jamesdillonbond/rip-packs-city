@@ -202,3 +202,63 @@ describe("2026-12-06 — transfers and the claim threshold", () => {
     expect(String(out.pricing_rule)).toContain("transfers")
   })
 })
+
+// 2026-12-06: one Baller by number, and who holds Ballerz — from the same readers as the pages.
+describe("get_item_collection — BALLERZ lookups", () => {
+  const baller = { template_id: 1741, set_id: 2, baller_number: 1769, title: "BALLER #1769", team: "Seattle Scream", role: "Player", body: "Human IV", hair: "Cheetah", jersey: "Home", accessories: "None", jersey_number: "26", shooting: 84, playmaking: 85, defense: 82, dunks: 88, overall: 84.8, image_url: null }
+  const profile = { baller, total: 9902, ranks: { overall: 1047, shooting: 2806, playmaking: 2398, defense: 3704, dunks: 1432 }, counts: { team: 242, role: 9509, body: 1746, hair: 266, jersey: 4833, accessories: 3372 }, team_rank: 34, nft: null, sales: { n: 0, last_price_usd: null, last_sold_at: null } }
+  const board = { total: 9902, located: 6100, holders: 640, oldest_check: null, newest_check: null, top: [{ holder_address: "0xab08c6d1bd71756a", username: "windmill_jam19", ballerz: 137, best_overall: 95.5, teams: 40 }, { holder_address: "0xf9a553d3cf85a4f4", username: null, ballerz: 66, best_overall: 91.5, teams: 30 }] }
+  const bdeps = (over: Partial<ItemCollectionToolDeps> = {}) => deps({
+    readBallerz: async () => ({ ok: true, value: { rows: [baller], total: 1 } }),
+    readBallerProfile: async () => ({ ok: true, value: profile }),
+    readBallerzHolderBoard: async () => ({ ok: true, value: board }),
+    ...over,
+  })
+
+  it("a Baller RPC has not located: traits, ranks and page — and an explicit 'not located', never a guessed holder or sale", async () => {
+    const out = await runItemCollectionTool({ collectionId: "ballerz", ballerNumber: 1769 }, null, bdeps())
+    const b = (out.baller as { ballerz: Array<Record<string, unknown>> }).ballerz[0]
+    expect(b).toMatchObject({ name: "Baller #1769", team: "Seattle Scream", page: "https://rpc.test/ballerz/item/baller/t1741", rank_on_team: { rank: 34, of: 242 } })
+    expect(b.ranks_among_all_ballerz).toMatchObject({ of: 9902, overall: 1047 })
+    expect(b.holder).toMatchObject({ status: "not_located" })
+    expect(b.recorded_sales).toMatchObject({ status: "unknown" })
+    expect(JSON.stringify(b)).not.toMatch(/"wallet"|last_sale_usd/)
+  })
+
+  it("a located Baller names its holder by username and states the last sale as a past sale", async () => {
+    const out = await runItemCollectionTool({ ballerNumber: "#1769" }, "ballerz", bdeps({ readBallerProfile: async () => ({ ok: true, value: { ...profile, nft: { nft_id: 5402, holder_address: "0xab08c6d1bd71756a", holder_checked_at: "2026-12-06T12:00:00Z", username: "windmill_jam19" }, sales: { n: 1, last_price_usd: 150, last_sold_at: "2026-04-22T21:02:08Z" } } }) }))
+    const b = (out.baller as { ballerz: Array<Record<string, unknown>> }).ballerz[0]
+    expect(b.holder).toMatchObject({ status: "located", username: "windmill_jam19" })
+    expect(b.recorded_sales).toMatchObject({ status: "ok", last_sale_usd: 150 })
+    expect(String((b.recorded_sales as { note: string }).note)).toMatch(/not a value/)
+  })
+
+  it("three states for the lookup: no such number, a failed catalog read, a failed profile read", async () => {
+    const none = await runItemCollectionTool({ ballerNumber: 99999 }, "ballerz", bdeps({ readBallerz: async () => ({ ok: true, value: { rows: [], total: 0 } }) }))
+    expect(none.baller).toMatchObject({ status: "no_such_baller" })
+    const failed = await runItemCollectionTool({ ballerNumber: 5 }, "ballerz", bdeps({ readBallerz: async () => ({ ok: false, error: "x" }) }))
+    expect(failed.baller).toMatchObject({ status: "unavailable" })
+    const half = await runItemCollectionTool({ ballerNumber: 1769 }, "ballerz", bdeps({ readBallerProfile: async () => ({ ok: false, error: "x" }) }))
+    expect((half.baller as { ballerz: Array<{ details: unknown; team: string }> }).ballerz[0]).toMatchObject({ team: "Seattle Scream", details: { status: "unavailable" } })
+    expect((await runItemCollectionTool({ ballerNumber: "abc" }, "ballerz", bdeps())).baller).toMatchObject({ status: "error" })
+  })
+
+  it("holders: found-of-total with the 'wallets RPC knows' rule, usernames first; a failed read is unavailable, never 'nobody'", async () => {
+    const out = await runItemCollectionTool({ collectionId: "ballerz" }, null, bdeps())
+    expect(out.holders).toMatchObject({ status: "ok", ballerz_minted: 9902, ballerz_located: 6100, wallets_holding: 640 })
+    const h = out.holders as { top_holders: Array<{ collector: string }>; rule: string }
+    expect(h.top_holders.map((t) => t.collector)).toEqual(["@windmill_jam19", "0xf9a553d3cf85a4f4"])
+    expect(h.rule).toMatch(/never seen are NOT counted/)
+    const failed = await runItemCollectionTool({ collectionId: "ballerz" }, null, bdeps({ readBallerzHolderBoard: async () => ({ ok: false, error: "x" }) }))
+    expect(failed.holders).toMatchObject({ status: "unavailable" })
+  })
+
+  it("MFL never gets the BALLERZ parts, and a caller without the readers still answers the rest", async () => {
+    const mfl = await runItemCollectionTool({ collectionId: "mfl", ballerNumber: 5 }, null, bdeps())
+    expect(mfl.baller).toBeUndefined()
+    expect(mfl.holders).toBeUndefined()
+    const bare = await runItemCollectionTool({ collectionId: "ballerz", ballerNumber: 5 }, null, deps())
+    expect(bare.status).toBe("ok")
+    expect(bare.baller).toBeUndefined()
+  })
+})

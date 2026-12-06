@@ -1130,7 +1130,9 @@ export function isPublicPath(pathname: string, method: string): boolean {
     (method === "GET" || method === "HEAD") &&
     (/^\/(?:mfl|ballerz)\/(?:collection|market)$/.test(pathname) ||
       /^\/mfl\/item\/(?:player|club|pack)\/\d{1,15}$/.test(pathname) ||
-      /^\/ballerz\/item\/baller\/\d{1,15}$/.test(pathname) ||
+      // 2026-12-06: a Baller's own page is keyed by Gaia template, written "t<id>" (the bare number
+      // is the NFT id). Shipped without this, every catalog card sent a signed-out visitor to /login.
+      /^\/ballerz\/item\/baller\/(?:\d{1,15}|t\d{1,9})$/.test(pathname) ||
       pathname === "/api/flow-items/holdings")
   ) {
     return true

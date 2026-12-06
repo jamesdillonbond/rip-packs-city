@@ -80,7 +80,7 @@ import { readsCatalogDealsFromIndex, fetchIndexCatalogDeals } from "@/lib/concie
 import { safeApiError } from "@/lib/api-error";
 import { runMarketCapTool } from "@/lib/concierge/market-cap-tool";
 import { runItemCollectionTool, itemGrainRefusal } from "@/lib/concierge/item-collection-tool";
-import { readItemOverview as readFlowItemOverview, readPlayerComps as readMflPlayerComps, readFreshPlayers as readMflFreshPlayers, compValueForPlayer as mflCompValueForPlayer, compValueFor as mflCompValueFor, positionGroup as mflPositionGroup, readClubLadder as readMflClubLadder, clubValueFor as mflClubValueFor } from "@/lib/flow-items/read";
+import { readItemOverview as readFlowItemOverview, readPlayerComps as readMflPlayerComps, readFreshPlayers as readMflFreshPlayers, compValueForPlayer as mflCompValueForPlayer, compValueFor as mflCompValueFor, positionGroup as mflPositionGroup, readClubLadder as readMflClubLadder, clubValueFor as mflClubValueFor, readBallerz as readBallerzCatalog, readBallerProfile, readBallerzHolderBoard } from "@/lib/flow-items/read";
 import { readHoldings as readFlowItemHoldings } from "@/lib/flow-items/holdings";
 import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID } from "@/lib/flow-items/registry";
 import { runPlayerGamesTool } from "@/lib/concierge/player-games-tool";
@@ -1040,6 +1040,7 @@ const TOOLS: Anthropic.Tool[] = [
         position: { type: "string", description: "MFL only, optional: a position (ST, CB, GK, CAM…) or group (GK, DEF, MID, FWD)." },
         division: { type: "number", description: "MFL only, optional: a Club division (1–10) to price Clubs for." },
         wallet: { type: "string", description: "Optional: a Flow wallet address (0x + 16 hex) to read holdings for. Usernames are not resolved here." },
+        ballerNumber: { type: "number", description: "BALLERZ only, optional: a Baller's number (e.g. 1769) — returns its team, ratings with ranks among all Ballerz, how many share each trait, its holder when RPC has located it, its last recorded sale and its page. A BALLERZ call also returns who holds the most Ballerz among wallets RPC knows." },
       },
     },
   },
@@ -6783,6 +6784,9 @@ async function executeToolInner(
         normalizeFlowAddress: normalizeFlowAddressForItems,
         collectionIdFor: (slug) => (slug === "mfl" ? MFL_COLLECTION_ID : BALLERZ_COLLECTION_ID),
         siteBase: base,
+        readBallerz: readBallerzCatalog,
+        readBallerProfile,
+        readBallerzHolderBoard,
       });
       return JSON.stringify(out);
     } catch (err) {

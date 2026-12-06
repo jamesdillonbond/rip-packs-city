@@ -20,7 +20,7 @@
 // Three states per part: a failed read is `status: "unavailable"`, never a zero; an empty
 // read is an answer; rows otherwise.
 
-import type { ClubRow, ClubValue, CompRow, CompValue, ItemOverview, PlayerComps, Read } from "@/lib/flow-items/read"
+import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRow, CompValue, HolderBoard, ItemOverview, PlayerComps, Read } from "@/lib/flow-items/read"
 import type { Holdings } from "@/lib/flow-items/holdings"
 import type { FlowItemKind } from "@/lib/flow-items/registry"
 
@@ -38,6 +38,10 @@ export interface ItemCollectionToolDeps {
   normalizeFlowAddress: (input: unknown) => string | null
   collectionIdFor: (slug: "mfl" | "ballerz") => string
   siteBase: string
+  /** BALLERZ (2026-12-06): one Baller by number, and who holds Ballerz. Optional so a caller without them still answers the rest. */
+  readBallerz?: (q: BallerzQuery) => Promise<Read<{ rows: BallerRow[]; total: number | null }>>
+  readBallerProfile?: (templateId: number) => Promise<Read<BallerProfile | null>>
+  readBallerzHolderBoard?: (limit?: number) => Promise<Read<HolderBoard>>
 }
 
 const GROUPS = new Set(["GK", "DEF", "MID", "FWD"])
@@ -220,6 +224,67 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
         }
         out.wallet = w
       }
+    }
+  }
+
+  // 4 · BALLERZ: one Baller by its number, and who holds Ballerz (2026-12-06).
+  if (slug === "ballerz") {
+    const numRaw = input.ballerNumber ?? input.baller_number
+    if (numRaw != null && String(numRaw).trim() !== "" && deps.readBallerz && deps.readBallerProfile) {
+      const n = Number(String(numRaw).replace(/^#/, ""))
+      if (!Number.isInteger(n) || n < 1) {
+        out.baller = { status: "error", message: "ballerNumber must be a whole Baller number, like 1769." }
+      } else {
+        const list = await deps.readBallerz({ number: n, limit: 5 })
+        if (!list.ok) out.baller = { status: "unavailable", message: "The catalog read failed — say you could not read it right now; never say the Baller does not exist." }
+        else if (list.value.rows.length === 0) out.baller = { status: "no_such_baller", message: `No minted Baller has the number ${n}.` }
+        else {
+          const found: Array<Record<string, unknown>> = []
+          for (const b of list.value.rows) {
+            const p = await deps.readBallerProfile(b.template_id)
+            const base = {
+              name: `Baller #${b.baller_number}`,
+              ...(b.set_id !== 2 ? { note: `Minted in Gaia set ${b.set_id}, which re-uses numbers from the main set.` } : {}),
+              team: b.team, role: b.role, body: b.body, hair: b.hair, accessories: b.accessories,
+              ratings: { overall: b.overall, shooting: b.shooting, playmaking: b.playmaking, defense: b.defense, dunks: b.dunks },
+              page: `${deps.siteBase}/ballerz/item/baller/t${b.template_id}`,
+            }
+            if (!p.ok || !p.value) {
+              found.push({ ...base, details: { status: "unavailable", message: "Ranks, holder and sales could not be read — give the traits above, nothing else." } })
+              continue
+            }
+            const v = p.value
+            found.push({
+              ...base,
+              ranks_among_all_ballerz: { of: v.total, ...v.ranks },
+              rank_on_team: { rank: v.team_rank, of: v.counts.team },
+              ballerz_sharing_each_trait: v.counts,
+              holder: v.nft === null
+                ? { status: "not_located", message: "RPC has not found this Baller in a wallet it knows. Say so; do not guess a holder." }
+                : v.nft.holder_address === null
+                  ? { status: "moved", message: "It left the wallet RPC last found it in and has not been found since." }
+                  : { status: "located", username: v.nft.username, wallet: v.nft.holder_address, checked_at: v.nft.holder_checked_at, binder: `${pages.binder}?wallet=${v.nft.holder_address}` },
+              recorded_sales: v.nft === null
+                ? { status: "unknown", message: "Sales are recorded by NFT and RPC does not know this Baller's NFT yet." }
+                : { status: "ok", sales_since_2025_12_29: v.sales.n, last_sale_usd: v.sales.last_price_usd, last_sale_at: v.sales.last_sold_at, note: "A past sale, not a value. Ballerz are not priced." },
+            })
+          }
+          out.baller = { status: "ok", ballerz: found }
+        }
+      }
+    }
+    if (deps.readBallerzHolderBoard) {
+      const hb = await deps.readBallerzHolderBoard(10)
+      out.holders = !hb.ok
+        ? { status: "unavailable", message: "The holder read failed — say so; never say nobody holds Ballerz." }
+        : {
+            status: "ok",
+            ballerz_minted: hb.value.total,
+            ballerz_located: hb.value.located,
+            wallets_holding: hb.value.holders,
+            top_holders: hb.value.top.map((t) => ({ collector: t.username ? `@${t.username}` : t.holder_address, ballerz: t.ballerz, teams: t.teams, best_overall: t.best_overall, binder: `${pages.binder}?wallet=${t.holder_address}` })),
+            rule: "RPC checks every Flow wallet it has seen once a day. Ballerz in wallets it has never seen are NOT counted, so say 'RPC has found N of M' and 'among wallets RPC knows' — never 'the top holder' or 'all holders' without that qualifier.",
+          }
     }
   }
   return out
