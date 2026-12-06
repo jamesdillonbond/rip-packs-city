@@ -107,6 +107,38 @@ So valuing an opening at rating + position comparables understates it 2–4×, a
 
 **Re-enabled 2026-11-29 evening, minimum raised to 50.** Refresh values pulls at fresh comparables (20261129211500, applied ~5:55 PM PT). The same migration fixed the hourly refresh: through PostgREST the DB's safe-update guard rejected the bare `DELETE`, so all 8 indexer refreshes (10:03 AM → 5:03 PM PT) failed, recorded only in `extra.pack_returns.error`; first good run 6:03 PM PT (21 rows). The page now also refuses a table older than 3 h (`PACK_RETURNS_MAX_AGE_HOURS`) and says it is out of date. Minimum-openings backtest re-run on fresh values (1,000 samples per size): at **50** every testable type ≥ 94.7 % within ±25 %; at 40 Limited Player 89.6 %; at 30 86.9 % (two 300-sample runs had disagreed by ~10 points — too few samples). 10 pack types clear 50.
 
+## Audit 2026-12-06 — transfers out of prices, the 8-in-10 claim gated, three additions
+
+Full audit and QA (Cowork cloud, Trevor: "Do a full audit and QA on everything related to MFL … Fix anything you encounter"). Lane: 462 of 463 runs ok in 7 days (one transient write refusal 12-04 2:33 AM PT, cursor held, no gap), 72 of 72 hourly pack-returns refreshes ok, 0 duplicate sales, 0 runtime errors on any MFL route in 7 days, every rendered page clean at 1280 and 390 px (0 overflow, 0 broken images, 0 console errors).
+
+**What is going on in MFL:** 4,950 Packs were opened by 491 collectors on Thu 12-03 (7,578 in the four days 12-03 → 12-06, against 15–150 on a normal day), nearly all single-Player reward packs (Common Player 4,947 in 30 days). Player sales ran 3–4× normal on 12-03/04 (476 and 415 against ~120). The lane kept up (p95 run 10.9 s).
+
+**Defect — one-cent transfers were counted as prices.** MFL collectors move Players between their own wallets by accepting a $0.01 offer: 489 of 4,168 secondary Player sales in 30 days were ≤ $0.02, every one an accepted offer, in 89 seller→buyer pairs (top pairs 37–42 Players each), 108 of them on Players rated 75+. The ladders counted them, so the overview showed "87 MID $0.01 (5)" and "84 GK $0.01 (5)", ranges opened at $0.01 and squad averages were pulled down. Fixed in `20261206175713` (`TRANSFER_MAX_USD = 0.02`, `isTransferSale`): both comp ladders leave them out; the overview totals leave them out and say how many; sale rows are labelled "Transfer". Clubs were already protected by their $1 floor.
+
+Walk-forward, sales of the last 14 days priced from the 30 days before each (fresh-aware, tested on sales > $0.02):
+
+| | Σ sold ÷ Σ comparable mean |
+|---|---|
+| other Players, transfers in → out | 1.228 → 1.123 |
+| fresh pulls, transfers in → out | 1.189 → 1.127 |
+
+Listing sales against the transfer-free ranges: middle half caught 56.9 %, p10–p90 80.8 %, Σ 0.975. Accepted offers sit lower (p10–p90 64.8 %, 27.8 % below): they are liquidations. Pricing listings and offers from their own venue's comparables was tested and was NOT better (listing p10–p90 77.7 %, offers 69.6 %), so comparables stay pooled.
+
+⚠ The transfers had been padding the bottom of every range, which is why the old "8 in 10" claim read as calibrated. Without them p10–p90 over ALL real sales reads 73.3 % (other) / 65.5 % (fresh).
+
+**Defect — "8 in 10 sold between" was stated from as few as 3 sales.** Share of later sales inside p10–p90, by the number of comparables behind the range (transfers out): 3–5 → 40–47 %; 6–9 → 58–62 %; 10–19 → 70–73 %; 20+ → 77–81 %. The sentence is now stated only at ≥ 20 comparables (`COMP_CLAIM_MIN_SALES`; the concierge's `CLAIM_MIN_SALES` is pinned equal). Below that the page shows the middle half and says it is what those sold for, not a forecast. The middle half itself is thin under 6 comparables (23–33 % caught, against 50 %); the minimum of 3 was kept because the page states the count.
+
+**Fixed in passing:** a Pack RPC never read sealed rendered as "Pack #249432" in sale tables — it is now named by its mint record's pack type (1,396 of 1,742 pack sales in 30 days carry no `pack_template_id` on the sale row; `mfl_pack_mints` is the authority, as it already is for resale and returns). A looked-up wallet's binder said "Your MFL"; it now says "MFL in this wallet" unless it is the signed-in collector's own.
+
+**Added:** "Best pulls · 7 days" on the overview (`get_mfl_recent_pulls`: highest-rated Players delivered from Packs, with the week's opening count); "Find a Player or Club" by name on the Market tab (`searchItems`, `flow_items_name_trgm`; RPC knows 149,677 Players, 3,414 Clubs).
+
+**Still open after this audit (not started):**
+1. **Listings — the deal finder MFL lacks.** RPC records sales only. Dapper's storefront emits `ListingAvailable` with a price for v1 and v2, so open Player listings can be indexed by the existing lane and compared with the comparable range ("listed under what similar Players sold for"). Needs a verification step before any listing is shown as open (the Atlas lesson: a change feed is not a census). The largest single addition; it is the Sniper's equivalent.
+2. **Site search and the sitemap do not know MFL.** `/api/search` reads no item-grain table; item pages are indexable but not in the sitemap. A bounded set (Players with a recent sale ≥ $10, all Clubs with a sale) is the safe sitemap start — not all 150k.
+3. **Holders.** `flow_items.holder_address` is stamped only when RPC reads the item (a sale or a pull), so it cannot back a "top squads" board. A holder census (MFLPlayer Deposit events, or the collection-ids script per known wallet) is the precondition for Top Fans on MFL.
+4. **Rating at sale for old rows.** 42,417 of 112,985 Player sales carry no `overall_at_sale` (the backfill read traits only where the buyer still held the Player). The live lane is at 100 %, so 30-day prices are unaffected; the Market tab's rating filter misses those rows.
+5. **Current age** (the remaining price lever) still waits on Trevor's choice of MFL API route (below).
+
 ## UI flow
 
 - **Discovery:** the collection switcher, top-nav Collections menu, footer and sitemap list MFL with a BETA badge (`listedCollections()`). Home, About, Help, the login tagline and the root description do NOT name MFL: their copy promises live FMV and pack EV, which MFL does not have (`publishedCollections()` = edition grain only; pinned).
