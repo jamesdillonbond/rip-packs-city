@@ -165,7 +165,8 @@ describe("runOpenSeaChainListings", () => {
     expect(rep.candy_matched).toBe(6)
     expect(upserts.map((r) => r.pda_address)).toEqual([b58(51)])
     expect(upserts[0]).toMatchObject({ token_mint: b58(11), edition_id: "ed-1", venue: "opensea", price_sol: 2, price_usd: 400, seller: b58(1), is_active: true })
-    expect(upserts[0].venue_url).toBeUndefined()
+    // 2026-12-06: the ask carries OpenSea's item page for the escrow-confirmed card (was no link at all).
+    expect(upserts[0].venue_url).toBe(`https://opensea.io/item/solana/${b58(11)}`)
     expect(rep).toMatchObject({ skipped_not_escrowed: 1, skipped_asset_unreadable: 1, skipped_not_sol: 1, skipped_private: 1, skipped_expired: 1, written: 1 })
     // ⚠ the orphan's existing row (52) and a vanished account are retired; the confirmed ask survives.
     expect(rep.retired).toBe(2)

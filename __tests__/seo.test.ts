@@ -436,6 +436,12 @@ describe("teamPageMetadata", () => {
     expect(`${titleText(m.title)} ${m.description}`).not.toMatch(/Moments|editions?\b/)
     const ts = teamPageMetadata({ team_name: "Lakers", edition_count: 10 }, "nba-top-shot", "lakers")
     expect(titleText(ts.title)).toBe("Lakers — Moments & Market Value | NBA Top Shot | Rip Packs City")
+    // Panini and Candy sell cards (Trevor, 2026-11-25) — never "Moments" in their titles.
+    for (const slug of ["candy-mlb", "panini-blockchain"]) {
+      expect(titleText(teamPageMetadata({ team_name: "Los Angeles Dodgers" }, slug, "los-angeles-dodgers").title)).toMatch(/^Los Angeles Dodgers — Cards & Market Value \| /)
+      expect(titleText(playerPageMetadata({ name: "Shohei Ohtani" }, slug, "shohei-ohtani").title)).toMatch(/^Shohei Ohtani — Cards & Market Value \| /)
+      expect(titleText(playerPageMetadata({ name: "Shohei Ohtani" }, slug, "shohei-ohtani").title)).not.toMatch(/Moments/)
+    }
   })
 })
 

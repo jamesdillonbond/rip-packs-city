@@ -42,10 +42,19 @@
 //    ~1 Candy fill a week. Recorded as a gap, not hidden.
 //  - The key-based route app/api/candy-opensea-listings-indexer (OpenSea API, 10-10) writes the same venue and is NOT
 //    scheduled (no OPENSEA_API_KEY). This lane retires every OpenSea row it did not confirm, so never schedule both.
-//  - No OpenSea item URL is built (venue_url stays NULL — the estate's rule: RPC never builds a Solana OpenSea URL), so
-//    readers show the ask with no buy link; the edition CTA deep-links Magic Eden asks only.
+//  - venue_url = OpenSea's item page for the card, https://opensea.io/item/solana/<asset id> (2026-12-06). Until then no
+//    URL was stored ("RPC never builds a Solana OpenSea URL") because no URL shape had been confirmed, so 3,157 live
+//    asks — 63 % of the Candy book, the cheapest ask on 1,324 editions — showed with no buy link. Measured 12-06: that
+//    path answered 200 with the card's own name, "Buy Now" and our listed price for 3 of 3 listed cards (Bo Bichette
+//    69/150, Steven Kwan 1/25, Alex Bregman 143/250), and 404 for 2 of 2 addresses that are not cards. The id is the
+//    escrow-confirmed asset, so the link names the card whose ask this row is.
 
 import type { FetchFn } from "@/lib/candy/sale-buyer-paid"
+
+/** OpenSea's item page for one Solana asset (shape measured 2026-12-06 — see the header). */
+export function openSeaSolanaItemUrl(assetId: string): string {
+  return `https://opensea.io/item/solana/${assetId}`
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
@@ -362,6 +371,7 @@ export async function runOpenSeaChainListings(
       last_seen_at: new Date(now()).toISOString(),
       is_active: true,
       venue: "opensea",
+      venue_url: openSeaSolanaItemUrl(d.asset),
     })
   }
   for (const batch of chunk(rows, 100)) {

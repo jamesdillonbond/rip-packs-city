@@ -1253,14 +1253,16 @@ export function playerPageMetadata(
   const teamLabel = isCharacter ? "Franchise" : "Team"
   // Panini (2026-09-27) sells CARDS, and records no sales feed to take a top sale from.
   const isPanini = collectionUrlSlug === "panini-blockchain"
-  const title = `${name} — ${isCharacter ? "Pins" : isPanini ? "Cards" : "Moments"} & Market Value | ${collectionLabel} | Rip Packs City`
+  // Candy sells cards too (Trevor, 2026-11-25); its title said "Moments" until 2026-12-06.
+  const sellsCards = isPanini || collectionUrlSlug === "candy-mlb"
+  const title = `${name} — ${isCharacter ? "Pins" : sellsCards ? "Cards" : "Moments"} & Market Value | ${collectionLabel} | Rip Packs City`
   const descParts = [
     `${name} (${noun}) on ${collectionLabel}.`,
     team && !teamSubject ? `${teamLabel}: ${team}.` : null,
     // A Pinnacle character page counts PINS (the render catalog, 2026-09-26).
     editionCount ? `${isCharacter ? countNoun(editionCount, "pin", "pins") : countNoun(editionCount, "edition", "editions")}.` : null,
     fmvTotal ? `Portfolio FMV ${fmtUsd(fmvTotal)}${fmvClosedQualifier(collectionUrlSlug)}.` : null,
-    isCharacter ? "Pin grid, top sale, and set breakdown." : isPanini ? "Card grid, live asks, and set breakdown." : "Edition grid, top sale, and set breakdown.",
+    isCharacter ? "Pin grid, top sale, and set breakdown." : isPanini ? "Card grid, live asks, and set breakdown." : sellsCards ? "Card grid, top sale, and set breakdown." : "Edition grid, top sale, and set breakdown.",
   ].filter(Boolean) as string[]
   const description = descParts.join(" ")
   const canonical = `${BASE_URL}${playerPagePath(collectionUrlSlug, playerSlug)}`
@@ -1293,7 +1295,9 @@ export function teamPageMetadata(
   const playerCount = n(payload, "player_count")
   const editionCount = n(payload, "edition_count")
   const fmvTotal = n(payload, "fmv_total_usd")
-  const title = `${teamName} — ${isFranchise ? "Pins" : "Moments"} & Market Value | ${collectionLabel} | Rip Packs City`
+  // Panini and Candy sell cards (Trevor, 2026-11-25); both team titles said "Moments" until 2026-12-06.
+  const teamSellsCards = collectionUrlSlug === "panini-blockchain" || collectionUrlSlug === "candy-mlb"
+  const title = `${teamName} — ${isFranchise ? "Pins" : teamSellsCards ? "Cards" : "Moments"} & Market Value | ${collectionLabel} | Rip Packs City`
   const descParts = [
     `${teamName} ${noun.toLowerCase()} on ${collectionLabel}.`,
     playerCount ? `${isFranchise ? countNoun(playerCount, "character", "characters") : countNoun(playerCount, "player", "players")}.` : null,

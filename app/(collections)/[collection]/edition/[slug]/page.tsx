@@ -2219,7 +2219,8 @@ async function CandyPrintingsSection({ editionId, collection }: { editionId: str
 
 // Candy MLB (Top Shot parity, 2026-10-26): Magic Eden has no per-EDITION page, only
 // a per-mint item page, so the edition-grain link is the cheapest listing the sweep
-// re-saw in the last 12 h — the copy a buyer would click through to. A failed read,
+// re-saw in the last 12 h — the copy a buyer would click through to. Since
+// 2026-12-06 that is the cheapest across Magic Eden and OpenSea, and the button names the venue. A failed read,
 // or no live listing, renders nothing: the CTA never links an unconfirmed listing.
 async function CandyFloorListingCta({ editionId, dbSlug, detail, fmvUsd }: { editionId: string; dbSlug: string; detail: EditionDetail; fmvUsd: number | null }) {
   const { listing } = await fetchCandyFloorListing(editionId).catch(() => ({ listing: null, ok: false }))
@@ -2232,7 +2233,7 @@ async function CandyFloorListingCta({ editionId, dbSlug, detail, fmvUsd }: { edi
           surface: "edition",
           collection: dbSlug,
           linkKind: "edition",
-          destination: "magic_eden_floor_listing",
+          destination: listing.venue === "opensea" ? "opensea_floor_listing" : "magic_eden_floor_listing",
           editionKey: detail.external_id,
           playerName: detail.player_name,
           setName: detail.set_name,
@@ -2257,7 +2258,7 @@ async function CandyFloorListingCta({ editionId, dbSlug, detail, fmvUsd }: { edi
           textTransform: "uppercase",
         }}
       >
-        Cheapest listing on Magic Eden · {fmtUsd(listing.priceUsd)} ↗
+        Cheapest listing on {listing.venue === "opensea" ? "OpenSea" : "Magic Eden"} · {fmtUsd(listing.priceUsd)} ↗
       </TrackedOutboundLink>
     </div>
   )

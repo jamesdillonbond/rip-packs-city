@@ -6,7 +6,8 @@
 // per-EDITION page for a Candy card — it is deep-linkable per MINT only
 // (MARKETPLACE_MOMENT_URL_TEMPLATES["candy-mlb"]) — so the honest edition-grain
 // link is the CHEAPEST LIVE LISTING of this edition: the copy a buyer would
-// actually click through to.
+// actually click through to. Since 2026-12-06 that is the cheapest across Magic
+// Eden AND OpenSea (an OpenSea ask links its stored item page).
 //
 // "Live" = the listings sweep re-saw it in the last CANDY_LISTING_CONFIRMED_HOURS
 // (the same 12 h window candy_listing_floor.confirmed_* and the market bundle's
@@ -26,11 +27,15 @@ export interface CandyFloorListing {
   mint: string
   priceUsd: number
   url: string
+  venue: "magic_eden" | "opensea"
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
-type FloorRows = Array<{ token_mint: string | null; price_usd: unknown }>
+type FloorRows = Array<{ token_mint: string | null; price_usd: unknown; venue?: string | null; venue_url?: string | null }>
+
+/** How many of the cheapest asks are read, so one without a usable link does not hide the next. */
+const CANDIDATES = 5
 
 export async function fetchCandyFloorListing(
   editionId: string,
@@ -41,29 +46,37 @@ export async function fetchCandyFloorListing(
   try {
     const { data, error } = await withQueryDeadline<FloorRows>(
       db.from("candy_listings")
-        .select("token_mint,price_usd")
+        .select("token_mint,price_usd,venue,venue_url")
         .eq("edition_id", editionId)
-        // Magic Eden only (2026-11-23): the CTA deep-links Magic Eden's item page by mint, and OpenSea asks
-        // (venue 'opensea', from the chain) have no item URL RPC can confirm — they count toward the floor and the
-        // ask cap, but the button never sends a buyer to a page that may not show the ask.
-        .eq("venue", "magic_eden")
+        // Both venues since 2026-12-06. From 11-23 the button linked Magic Eden only, because an OpenSea ask
+        // carried no item URL; the chain lane now stores one (lib/candy/opensea-chain-listings.ts), and on
+        // 1,324 editions the cheapest confirmed ask was OpenSea's while the button sent the buyer to a dearer
+        // Magic Eden copy. An OpenSea row WITHOUT a stored URL is still never linked.
+        .in("venue", ["magic_eden", "opensea"])
         .eq("is_active", true)
         .gt("price_usd", 0)
         .gte("last_seen_at", since)
         .or(`expiry.is.null,expiry.gt.${new Date().toISOString()}`)
         .order("price_usd", { ascending: true })
         .order("token_mint", { ascending: true })
-        .limit(1),
+        .limit(CANDIDATES),
       "edition/candy-floor-listing",
       apiReadTimeoutMs(),
     )
     if (error) return { listing: null, ok: false }
-    const row = (data ?? [])[0]
-    const price = row ? Number(row.price_usd) : NaN
-    if (!row || !row.token_mint || !Number.isFinite(price) || price <= 0) return { listing: null, ok: true }
-    const url = marketplaceMomentUrl("candy-mlb", row.token_mint)
-    if (!url) return { listing: null, ok: true }
-    return { listing: { mint: row.token_mint, priceUsd: price, url }, ok: true }
+    // The cheapest row that can actually be linked (rows arrive cheapest first).
+    for (const row of data ?? []) {
+      const price = Number(row.price_usd)
+      if (!row.token_mint || !Number.isFinite(price) || price <= 0) continue
+      if (row.venue === "opensea") {
+        const u = typeof row.venue_url === "string" && row.venue_url.startsWith("https://opensea.io/") ? row.venue_url : null
+        if (u) return { listing: { mint: row.token_mint, priceUsd: price, url: u, venue: "opensea" }, ok: true }
+        continue
+      }
+      const url = marketplaceMomentUrl("candy-mlb", row.token_mint)
+      if (url) return { listing: { mint: row.token_mint, priceUsd: price, url, venue: "magic_eden" }, ok: true }
+    }
+    return { listing: null, ok: true }
   } catch {
     return { listing: null, ok: false }
   }

@@ -781,6 +781,8 @@ async function fetchCandyMarketListings(
     // (`venue_url`, stored by the OpenSea indexer). With none stored the CTA is
     // omitted — never a Magic Eden link it is not listed at, never a built
     // OpenSea URL (RPC could not verify the Solana item-page format).
+    // 2026-12-06: the chain lane now stores opensea.io/item/solana/<asset id> (format measured that day:
+    // lib/candy/opensea-chain-listings.ts), so these rows carry a buy link from its next run.
     source: r.venue === "opensea" ? "opensea" : "magic_eden",
     buy_url:
       r.venue === "opensea"

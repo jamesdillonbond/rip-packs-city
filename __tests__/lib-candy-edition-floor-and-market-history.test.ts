@@ -17,7 +17,7 @@ type Result = { data: unknown; error: unknown }
 function builder(result: Result | (() => never)) {
   const calls: Array<[string, unknown[]]> = []
   const b: Record<string, unknown> = {}
-  for (const m of ["select", "eq", "gt", "gte", "or", "order", "limit"]) {
+  for (const m of ["select", "eq", "in", "gt", "gte", "or", "order", "limit"]) {
     b[m] = (...args: unknown[]) => {
       calls.push([m, args])
       return b
@@ -62,11 +62,11 @@ describe("fetchCandyFloorListing", () => {
     const { db, calls, tables } = dbFrom({ data: [{ token_mint: "MintAbc123", price_usd: "4.5" }], error: null })
     const r = await fetchCandyFloorListing("ed-1", db)
     expect(r.ok).toBe(true)
-    expect(r.listing).toEqual({ mint: "MintAbc123", priceUsd: 4.5, url: "https://magiceden.io/item-details/MintAbc123" })
+    expect(r.listing).toEqual({ mint: "MintAbc123", priceUsd: 4.5, url: "https://magiceden.io/item-details/MintAbc123", venue: "magic_eden" })
     expect(tables).toEqual(["candy_listings"])
-    // Scoped to this edition, Magic Eden only, live rows only, cheapest first.
+    // Scoped to this edition, both venues (2026-12-06), live rows only, cheapest first.
     expect(calls).toContainEqual(["eq", ["edition_id", "ed-1"]])
-    expect(calls).toContainEqual(["eq", ["venue", "magic_eden"]])
+    expect(calls).toContainEqual(["in", ["venue", ["magic_eden", "opensea"]]])
     expect(calls).toContainEqual(["eq", ["is_active", true]])
     expect(calls).toContainEqual(["order", ["price_usd", { ascending: true }]])
     const gte = calls.find(([m]) => m === "gte")
@@ -74,6 +74,29 @@ describe("fetchCandyFloorListing", () => {
     const ageH = (Date.now() - Date.parse(String(gte?.[1][1]))) / 3600_000
     expect(ageH).toBeGreaterThan(CANDY_LISTING_CONFIRMED_HOURS - 0.1)
     expect(ageH).toBeLessThan(CANDY_LISTING_CONFIRMED_HOURS + 0.1)
+  })
+
+  it("links the cheapest ask when it is OpenSea's, by its stored item page", async () => {
+    const rows = [
+      { token_mint: "OsMint", price_usd: 5.43, venue: "opensea", venue_url: "https://opensea.io/item/solana/OsMint" },
+      { token_mint: "MeMint", price_usd: 6.19, venue: "magic_eden", venue_url: null },
+    ]
+    const r = await fetchCandyFloorListing("ed-1", dbFrom({ data: rows, error: null }).db)
+    expect(r.listing).toEqual({ mint: "OsMint", priceUsd: 5.43, url: "https://opensea.io/item/solana/OsMint", venue: "opensea" })
+  })
+
+  it("never links an OpenSea ask that has no stored OpenSea URL — the next linkable ask is used", async () => {
+    for (const bad of [null, "", "https://evil.example/item/solana/OsMint", "http://opensea.io/item/solana/OsMint"]) {
+      const rows = [
+        { token_mint: "OsMint", price_usd: 5.43, venue: "opensea", venue_url: bad },
+        { token_mint: "MeMint", price_usd: 6.19, venue: "magic_eden", venue_url: null },
+      ]
+      const r = await fetchCandyFloorListing("ed-1", dbFrom({ data: rows, error: null }).db)
+      expect(r.listing?.venue).toBe("magic_eden")
+      expect(r.listing?.url).toBe("https://magiceden.io/item-details/MeMint")
+    }
+    const only = await fetchCandyFloorListing("ed-1", dbFrom({ data: [{ token_mint: "OsMint", price_usd: 5.43, venue: "opensea", venue_url: null }], error: null }).db)
+    expect(only).toEqual({ listing: null, ok: true })
   })
 
   it("an empty read is ok:true with no listing (the CTA hides, honestly)", async () => {
