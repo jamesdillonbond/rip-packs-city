@@ -274,6 +274,9 @@ function ProductCard({ p, staleAfterHours }: { p: PaniniPackProduct; staleAfterH
 
       <div style={{ marginTop: 10 }}>
         <Note>Updated {ptStamp(p.updatedAt)}{modeled && p.modelNote ? ` · model ${p.modelNote.split(" · ")[0]}` : ""}</Note>
+        {modeled && includesUnlistedEstimate(p.modelNote) ? (
+          <Note>This EV includes an estimate for rarer cards nobody has listed yet. Each is priced from the same player&apos;s other cards and from listed cards of the same parallel.</Note>
+        ) : null}
         {modeled && p.evFloor ? (
           <Note>EV is a floor: some of this pack&apos;s rarer cards aren&apos;t in our catalogue yet (Panini lists a card only once it&apos;s been for sale), so their value is missing from the average.</Note>
         ) : null}
@@ -287,6 +290,14 @@ function ProductCard({ p, staleAfterHours }: { p: PaniniPackProduct; staleAfterH
  * Since 2026-10-10 most Panini products ARE priced, so "RPC doesn't price this product's cards" is
  * false for a pack whose guaranteed contents are a choice/range, or whose slots lack sales.
  */
+/**
+ * 2026-12-06: the tier-composition model (panini_pack_ev_board's tier branch) prices cards that are not in the
+ * catalogue yet, and its model note says so. The card must say it too: the EV is partly an estimate.
+ */
+export function includesUnlistedEstimate(note: string | null | undefined): boolean {
+  return (note ?? "").toLowerCase().includes("cards nobody has listed yet")
+}
+
 export function notModeledReason(note: string | null | undefined): string {
   const n = (note ?? "").toLowerCase()
   if (n.includes("choice, a range or a mixed pool")) return "its contents aren't fixed slots"

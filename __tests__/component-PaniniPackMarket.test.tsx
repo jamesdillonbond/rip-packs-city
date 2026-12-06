@@ -108,6 +108,22 @@ describe("PaniniPackMarket", () => {
     expect(text).not.toContain("+$3.00 vs cost")
   })
 
+  // 2026-12-06: a tier-model EV prices cards nobody has listed yet, and the card says so. Only then.
+  it("a tier-model EV says it includes an estimate for unlisted cards, and no other model's EV does", async () => {
+    mockFetch(200, payload({ products: [product({ modelNote: "panini-pack-ev-tier-1.0 · Panini's published rarity mix · includes an estimate for cards nobody has listed yet (priced from …) · backtested 2026-12-06" })] }))
+    let c = await mount()
+    expect(c.textContent ?? "").toContain("includes an estimate for rarer cards nobody has listed yet")
+    cleanup()
+    mockFetch(200, payload())
+    c = await mount()
+    expect(c.textContent ?? "").not.toContain("nobody has listed yet")
+    cleanup()
+    // Not modeled: the note is never shown, whatever the model note says.
+    mockFetch(200, payload({ products: [product({ evModeled: false, modelNote: "includes an estimate for cards nobody has listed yet" })] }))
+    c = await mount()
+    expect(c.textContent ?? "").not.toContain("nobody has listed yet")
+  })
+
   // 2026-11-22 (P0.2): a floor EV reads "at least", and a negative edge on it is never printed as the pack's edge.
   it("a floor EV renders 'at least $X', says why, and never prints a negative edge as the pack's edge", async () => {
     mockFetch(200, payload({ products: [product({ evFloor: true, actualEvUsd: 6.75, netRipEdgeUsd: -2, typicalEvUsd: 5, costUsd: 9 })] }))
