@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 4:20 PM PT — 🛠️ shipped (data + scripts) — BALLERZ: 9,793 of 9,902 located, from Flow's state checkpoint instead of Dune (Cowork cloud, attended; Trevor: "Don't stop until you've completed everything unresolved")
+
+- **What:** `scripts/flow-checkpoint/ckpt_gaia_owners.py` read the mainnet-28 root checkpoint (338 GB, ~25 min) for every account whose storage names the Gaia contract: 38,947 (`docs/research/gaia-storage-owners-mainnet28-root-2025-12-29.txt`, commit `87e5b1e`). 28,925 new addresses inserted into `flow_wallet_candidates` (source `ckpt_mainnet28_gaia_20261206`) by having the DB fetch the committed file. Census by hand at 4:01 PM PT: ok, 329,111 wallets, 242 s, 9,776 Ballerz read, 0 failures. Board after: 9,753 in 3,277 wallets (was 7,618 in 2,178), 23 project, 17 Flow EVM.
+- **Control:** 2,178 of 2,179 previously known holder wallets were in the checkpoint list.
+- **Left:** 109 not found (all 100 of Gaia set 1 + nine duplicate-number templates); `ballerz.md` "The 109 not found".
+- **Scheduled tasks:** `trig_01Gm5GcD6GC8Gf2VAuSXoVFU` (12-16) no longer spends Dune on Ballerz; new `trig_01XEsRen5h4KgrLPqnsk7vfj` (12-07 10:13 AM PT) reads the first scheduled runs of both daily lanes. Neither is bound to the 12-06 thread.
+- **Revert:** `delete from flow_wallet_candidates where source = 'ckpt_mainnet28_gaia_20261206';` (the next census then stops re-reading those wallets; Ballerz already located keep their rows until a census that reads their wallet says otherwise, so also `update flow_items set holder_address = null …` only if the located rows themselves must go).
+
 ### 2026-12-06 · 4:18 PM PT — 🛠️ shipped (code) — Value page's "Try another…" box fits at 320 px; its GO button sits on the fill red (Claude Code cloud, attended)
 
 - After the 3:58 PM deploy, `scripts/qa/placeholder-fit.mjs` over 17 paths: nothing cut at 390; at 320 one field left, the value page's retry box ("Username or wallet", 173 px of text in 163 — it uses a wider fallback monospace). On a phone its input padding goes 16 → 12 px and GO's 20 → 14 px a side (183 px of room). GO's background moves from the brand red (white label 4.36:1) to `--rpc-red-fill`. Pinned in `component-WalletSearch-compact-placeholder.test.tsx`.
