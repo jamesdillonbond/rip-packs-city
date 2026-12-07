@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 5:14 PM PT — 🚀 APPLIED (DB) — Candy set pages' Recent Sales: big sets read their own sales directly instead of probing every edition (Claude Code cloud, attended; Trevor: "work autonomously … fix any issues you encounter")
+- `get_set_activity` timed out on Candy sets with thousands of editions (Vercel `[entity-section] set activity … statement timeout`; `/candy-mlb/set/the-bat-cowl-collection` 4× in 24 h, also 2022-all-star-tricons, palm-garden-inklings, 2021-all-star-icons). The sparse path probed all 4,977 editions over three year partitions: 51,206 buffers warm, **25.1 s cold** vs the 8 s timeout, for 89 sales.
+- Migration `20261207010905` (applied; live prosrc md5 = file body `658d1046…`): when a set has > 1,000 editions AND its collection has < 50,000 sales in the year (today only Candy: 19,714), the set's newest W year-sales are read directly via `EXECUTE` with the collection as a literal, so Candy's partial index applies (1,083 buffers for that read). Same answer as the head pass by definition. ⛔ The volume gate is load-bearing: the same read planned for Top Shot took 14 s. Every other path unchanged.
+- Proved: pg_temp copy vs live, all 4 Candy slugs > 1,000 editions × (30,0),(10,15) = 8/8 byte-identical. After apply: bat-cowl 51,206 → 18,448 buffers, 322 → 143 ms warm.
+- Pin: `__tests__/set-page-recent-sales-is-three-state.test.ts` +1 (literal `%L` + volume gate; both planted defects fail it).
+- Verify: no `get_set_activity … statement timeout` on `/candy-mlb/set/*` in Vercel errors over 7 days (Top Shot/All Day ones are load spikes, #266, unchanged).
+- Revert: re-apply the function block of `20261115040451_audit_20261114_get_set_activity_sparse_wide_top_w_editions.sql` (body md5 `f4ee0177…`).
+
 ### 2026-12-06 · 5:02 PM PT — 🛠️ shipped (code) — Chase-left board reads pack data only for the packs it ranks (Claude Code cloud, attended; Trevor: "work autonomously … fix any issues you encounter")
 - `/api/packs/chase` paged EVERY Top Shot row of the `pack_table_rows` view (~3.2k rows, 4 OFFSET pages, ~10k buffers a page and rising with the offset) to join metadata onto the Atlas dists it ranks. It hit its 8 s bound 4 times on 12-05/12-06 (Vercel `[api/packs/chase] … pack_table_rows read exceeded 8000ms`).
 - Now: `.in("dist_id", …)` in chunks of 200, four at a time. Measured 12-06: one 200-id chunk = ~1.4k buffers / 12 ms (legendary = 594 ids → 3 chunks). Same rows: the view's own filters still decide which dists have metadata. A failed chunk fails the response (pinned), as a failed page did.
