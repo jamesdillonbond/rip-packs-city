@@ -10,7 +10,7 @@ import { MFL_BACKFILL_MAX_IDS, MFL_CATALOG_SLICES, MFL_PLAYER_BATCH, MFL_PLAYER_
 const NOW = "2026-12-06T22:00:00Z"
 const traits = (o: Record<string, unknown> = {}) => ({ name: "Thor Damm", overall: "52", positions: "CAM, LW", ageAtMint: "20", ...o })
 
-function fakeDb(opts: { failWrite?: boolean; shortWrite?: boolean; count?: number | null; slice?: number[] | null; held?: number[] | null; histogram?: "fail" | "empty" } = {}) {
+function fakeDb(opts: { failWrite?: boolean; shortWrite?: boolean; count?: number | null; slice?: number[] | null; held?: number[] | null; histogram?: "fail" | "empty"; multipliers?: "fail" | "empty"; facets?: "fail" | "short" } = {}) {
   const calls: Array<{ rows: Array<{ nft_id: number }>; now: string }> = []
   return {
     calls,
@@ -19,6 +19,14 @@ function fakeDb(opts: { failWrite?: boolean; shortWrite?: boolean; count?: numbe
       if (fn === "mfl_refresh_rating_counts") {
         this.lists.push([fn, a])
         return Promise.resolve(opts.histogram === "fail" ? { data: null, error: { message: "statement timeout" } } : { data: { ratings: 68, players: opts.histogram === "empty" ? 0 : 421_335 }, error: null })
+      }
+      if (fn === "mfl_refresh_player_facets") {
+        this.lists.push([fn, a])
+        return Promise.resolve(opts.facets === "fail" ? { data: null, error: { message: "statement timeout" } } : { data: { players: 421_335, written: 12, facets: opts.facets === "short" ? 421_000 : 421_335 }, error: null })
+      }
+      if (fn === "mfl_refresh_age_multipliers") {
+        this.lists.push([fn, a])
+        return Promise.resolve(opts.multipliers === "fail" ? { data: null, error: { message: "statement timeout" } } : { data: { bands: 5, sales: opts.multipliers === "empty" ? 0 : 687 }, error: null })
       }
       if (fn === "get_mfl_catalog_slice" || fn === "get_mfl_uncataloged_held_ids") {
         this.lists.push([fn, a])
@@ -135,9 +143,24 @@ describe("walkMflPlayers / runMflCatalogWalk", () => {
     expect(failed.counts.histogram_error).toBe("statement timeout")
     expect(failed.counts.histogram_players).toBeUndefined()
     expect((await runMflCatalogWalk(fakeDb({ slice: [1], histogram: "empty" }), chain, {}, NOW)).error).toContain("counted no Players")
+    // age multipliers: same rule — refreshed daily, its own error field, zero sales to learn from is a failure
+    expect(good.counts.age_multiplier_sales).toBe(687)
+    const noMult = await runMflCatalogWalk(fakeDb({ slice: [1], multipliers: "fail" }), chain, {}, NOW)
+    expect(noMult.ok).toBe(false)
+    expect(noMult.counts.age_multiplier_error).toBe("statement timeout")
+    expect(noMult.counts.histogram_players).toBe(421_335) // one refresh failing does not blank the other's count
+    expect((await runMflCatalogWalk(fakeDb({ slice: [1], multipliers: "empty" }), chain, {}, NOW)).error).toContain("no sale with a known age")
+    // the browser's narrow table: refreshed daily; a failure, or fewer facets than Players, fails the run
+    expect(good.counts.facets).toBe(421_335)
+    expect((await runMflCatalogWalk(fakeDb({ slice: [1], facets: "fail" }), chain, {}, NOW)).counts.facets_error).toBe("statement timeout")
+    const shortFacets = await runMflCatalogWalk(fakeDb({ slice: [1], facets: "short" }), chain, {}, NOW)
+    expect(shortFacets.ok).toBe(false)
+    expect(shortFacets.error).toContain("facets 421000 of 421335 Players")
     const db = fakeDb()
     await runMflCatalogWalk(db, chain, { from: 1, to: 10 }, NOW)
+    expect(db.lists.map((l) => l[0])).not.toContain("mfl_refresh_player_facets")
     expect(db.lists.map((l) => l[0])).not.toContain("mfl_refresh_rating_counts")
+    expect(db.lists.map((l) => l[0])).not.toContain("mfl_refresh_age_multipliers")
   })
 
   it("a range walks EVERY id in it (no id is assumed empty); a bad or oversized range is refused", async () => {

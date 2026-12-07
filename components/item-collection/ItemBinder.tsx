@@ -197,7 +197,7 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
       {collection === "mfl" ? (
         <p style={muted}>
           {d.priced
-            ? `Squad estimate from comparable sales: ${formatCurrency(d.priced.value_usd)} across ${formatCount(d.priced.priced)} of ${formatCount(d.priced.players)} Players (the average recent sale of Players with the same rating and position). One Player can sell well above or below it; Players without 3 comparable sales, Clubs and Packs are not counted.`
+            ? `Squad estimate from comparable sales: ${formatCurrency(d.priced.value_usd)} across ${formatCount(d.priced.priced)} of ${formatCount(d.priced.players)} Players (the average recent sale of comparable Players: the same rating and position, or for a recent pull the same rating and age when minted). One Player can sell well above or below it; Players without 3 comparable sales, Clubs and Packs are not counted.`
             : "Comparable-sales values are unavailable right now; the holdings below are complete."}
         </p>
       ) : (

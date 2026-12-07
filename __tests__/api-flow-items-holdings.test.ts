@@ -12,6 +12,7 @@ const readClubLadder = vi.fn()
 const readFreshPlayers = vi.fn()
 const readMflSquadRank = vi.fn()
 let freshRows: unknown[] = []
+let freshByAge: unknown[] = []
 
 vi.mock("@/lib/flow-items/holdings", () => ({ readHoldings: (...a: unknown[]) => readHoldings(...a) }))
 vi.mock("@/lib/flow-items/read", async (orig) => {
@@ -22,7 +23,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     // non-fresh rows unless a test sets freshRows.
     readPlayerComps: async (...a: unknown[]) => {
       const r = await readCompLadder(...a)
-      return r?.ok ? { ok: true, value: { all: r.value, fresh: freshRows, nonFresh: r.value } } : r
+      return r?.ok ? { ok: true, value: { all: r.value, fresh: freshRows, nonFresh: r.value, freshByAge } } : r
     },
     readFreshPlayers: (...a: unknown[]) => readFreshPlayers(...a),
     readClubLadder: (...a: unknown[]) => readClubLadder(...a),
@@ -49,8 +50,22 @@ describe("GET /api/flow-items/holdings", () => {
     readFreshPlayers.mockReset()
     readFreshPlayers.mockResolvedValue({ ok: true, value: new Set<number>() })
     freshRows = []
+    freshByAge = []
     readMflSquadRank.mockReset()
     readMflSquadRank.mockResolvedValue({ ok: true, value: { rank: null, of: null, countedAt: null } })
+  })
+
+  it("age at mint (12-06): a fresh pull with the trait is priced from its rating × age bucket, and the squad total sums THAT mean; without the trait, rating × position", async () => {
+    const young = { ...player("1", 81, ["CB"]), traits: { ageAtMint: "19" } }
+    readHoldings.mockResolvedValue({ wallet: W, counts: { player: 2 }, capped: false, unread: 0, items: [young, player("2", 81, ["CB"])] })
+    readCompLadder.mockResolvedValue({ ok: true, value: [] })
+    freshRows = [{ overall: 81, position_group: "DEF", sales: 5, median_usd: 90, p25_usd: 80, p75_usd: 110, last_sale_at: "x", mean_usd: 95, p10_usd: 60, p90_usd: 150 }]
+    freshByAge = [{ overall: 81, age_band: 2, sales: 9, median_usd: 200, p25_usd: 180, p75_usd: 240, last_sale_at: "x", mean_usd: 210, p10_usd: 150, p90_usd: 300 }]
+    readFreshPlayers.mockResolvedValue({ ok: true, value: new Set([1, 2]) })
+    const body = await (await GET(makeReq({ url: `${url}?collection=mfl&wallet=${W}`, method: "GET" }))).json()
+    expect(body.values["1"]).toMatchObject({ basis: "rating_and_age", p25_usd: 180, mean_usd: 210 })
+    expect(body.values["2"]).toMatchObject({ basis: "rating_and_position", p25_usd: 80, mean_usd: 95 })
+    expect(body.priced).toEqual({ value_usd: 305, priced: 2, players: 2 })
   })
 
   it("squad rank (12-06): asked with the Player count just read; a failed read, an unranked wallet or no census states NO rank — never #1", async () => {

@@ -48,6 +48,15 @@ import {
   readListingBoard,
   readPlayerAge,
   readMflPlayerHolder,
+  readMflPlayerCatalog,
+  readMflPlayerRatingChange,
+  readMflRatingRisers,
+  readMflAgeMultipliers,
+  ageAdjusted,
+  CATALOG_PAGE_SIZE,
+  type CatalogPlayer,
+  type PlayerComps,
+  type RatingRisers,
   readMflUnpulledPool,
   readMflRatingRarity,
   LISTING_BOARD_MIN_COMPS,
@@ -287,6 +296,91 @@ function UnpulledPoolPanel({ pool }: { pool: UnpulledPool | null }) {
   )
 }
 
+/**
+ * Ratings that rose, from the catalog walk. Every row's old value was read within 10 days of the
+ * change, so the dates bound it. Three states: nothing recorded in the window · unavailable · rows.
+ */
+function RatingRisersPanel({ risers }: { risers: RatingRisers }) {
+  if (!risers.windowFrom || !risers.windowTo || risers.rows.length === 0) {
+    return <p style={muted} data-state="no-risers">{"RPC has not recorded a rating change in the last week. It re-reads every Player's rating over seven days."}</p>
+  }
+  return (
+    <>
+      <p style={{ ...muted, marginBottom: 12 }}>
+        {`${formatCount(risers.playersRisen)} Players' ratings rose between ${shortDatePt(risers.windowFrom)} and ${shortDatePt(risers.windowTo)}${risers.playersFallen > 0 ? `; ${formatCount(risers.playersFallen)} fell` : ""}. The biggest rises:`}
+      </p>
+      <div className="rpc-table-wrapper">
+        <table className="rpc-table">
+          <thead>
+            <tr>
+              <th scope="col">Player</th>
+              <th scope="col">Position</th>
+              <th scope="col" style={{ textAlign: "right" }}>Was</th>
+              <th scope="col" style={{ textAlign: "right" }}>Now</th>
+            </tr>
+          </thead>
+          <tbody>
+            {risers.rows.map((r) => (
+              <tr key={r.player_id}>
+                <td><Link href={itemHref("mfl", "player", r.player_id)} prefetch={false}>{r.name ?? `Player #${r.player_id}`}</Link></td>
+                <td className="rpc-table-cell--muted">{r.positions?.join(", ") ?? "—"}</td>
+                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{r.oldOverall}</td>
+                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{r.newOverall}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{"Ratings are MFL's, read from the chain. RPC re-reads every Player over seven days, so a rise shows here within a week of happening."}</p>
+    </>
+  )
+}
+
+/** "Held by" cell for a catalog row. */
+function catalogHolder(h: CatalogPlayer["holder"]) {
+  if (!h) return "—"
+  if (h.kind === "mfl") return "Not pulled yet"
+  if (h.kind !== "collector") return shortAddress(h.address)
+  return <Link href={`/mfl/collection?wallet=${encodeURIComponent(h.address)}`} prefetch={false}>{h.username ? `@${h.username}` : shortAddress(h.address)}</Link>
+}
+
+const MFL_POSITIONS = ["GK", "CB", "LB", "RB", "LWB", "RWB", "CDM", "CM", "CAM", "LM", "RM", "LW", "RW", "CF", "ST"] as const
+
+/** Every Player, highest rated first. `comps` null = comparable sales unavailable: the column says so, never "$0". */
+function PlayerCatalog({ rows, comps, fresh }: { rows: CatalogPlayer[]; comps: PlayerComps | null; fresh: Set<number> | null }) {
+  return (
+    <div className="rpc-table-wrapper">
+      <table className="rpc-table">
+        <thead>
+          <tr>
+            <th scope="col">Player</th>
+            <th scope="col" style={{ textAlign: "right" }}>Rating</th>
+            <th scope="col">Position</th>
+            <th scope="col" style={{ textAlign: "right" }}>Age at mint</th>
+            <th scope="col" style={{ textAlign: "right" }}>Similar sold for</th>
+            <th scope="col">Held by</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const v = comps && fresh ? compValueForPlayer(comps, r.overall, positionGroup(r.positions), fresh.has(r.nft_id), r.age_at_mint) : null
+            return (
+              <tr key={r.nft_id}>
+                <td><Link href={itemHref("mfl", "player", r.nft_id)} prefetch={false}>{r.name ?? `Player #${r.nft_id}`}</Link></td>
+                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{r.overall}</td>
+                <td className="rpc-table-cell--muted">{r.positions?.join(", ") ?? "—"}</td>
+                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{r.age_at_mint ?? "—"}</td>
+                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{!comps || !fresh ? "Unavailable" : v ? `${formatCurrency(v.p25_usd)}–${formatCurrency(v.p75_usd)}` : "No comparable sales"}</td>
+                <td className="rpc-table-cell--muted">{catalogHolder(r.holder)}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function SquadBoardPanel({ board }: { board: SquadBoard }) {
   if (!board.newestCheck) return <p style={muted} data-state="no-census">{"RPC has not counted MFL squads yet. It counts them once a day."}</p>
   if (board.top.length === 0) return <p style={muted} data-state="empty">{"RPC found no MFL Players in the wallets it knows."}</p>
@@ -386,7 +480,7 @@ function ListingBoard({ status, board, maxAge, hrefFor }: {
     : <Link href={hrefFor({ lage: "all" })}>Show every age</Link>
   const foot = (
     <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
-      {`Read from MFL's marketplace ${timeAgo(st.walkFinishedAt)}${st.open !== null ? `: ${formatCount(st.open)} Players listed in the last ${LISTINGS_HORIZON_DAYS} days` : ""}. Older listings are not read. A listing can sell or be taken down before RPC's next read. Each is compared with the middle half of what Players with the same rating and position sold for in the last 30 days (recently pulled Players with other recent pulls), with at least ${LISTING_BOARD_MIN_COMPS} sales. Age is not in the comparison yet, and older Players sell for less at the same rating; showing ${ageNote}. `}
+      {`Read from MFL's marketplace ${timeAgo(st.walkFinishedAt)}${st.open !== null ? `: ${formatCount(st.open)} Players listed in the last ${LISTINGS_HORIZON_DAYS} days` : ""}. Older listings are not read. A listing can sell or be taken down before RPC's next read. Each is compared with the middle half of what Players with the same rating and position sold for in the last 30 days (recently pulled Players with other recent pulls), with at least ${LISTING_BOARD_MIN_COMPS} sales. Where there are enough sales, a recently pulled Player is compared with recent pulls of the same rating and age at mint instead. Older Players sell for less at the same rating, so a range marked "for age" has been lowered by what Players of that age sold for; no range is raised for a young Player; showing ${ageNote}. `}
       {ageToggle}
     </p>
   )
@@ -428,7 +522,7 @@ function ListingBoard({ status, board, maxAge, hrefFor }: {
                 <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{r.age ?? "—"}</td>
                 <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCurrency(r.price_usd)}</td>
                 <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>
-                  <span title={`Middle half of ${r.comp_sales} sales of ${r.fresh ? "recently pulled " : ""}${r.position_group ?? ""} Players rated ${r.overall}, last 30 days`}>{`${formatCurrency(r.comp_p25_usd)}–${formatCurrency(r.comp_p75_usd)}`} <span style={{ opacity: 0.6 }}>({r.comp_sales})</span></span>
+                  <span title={r.comp_basis === "fresh_rating_and_age" ? `Middle half of ${r.comp_sales} sales of recently pulled Players rated ${r.overall} of about the same age when minted, last 30 days` : `Middle half of ${r.comp_sales} sales of ${r.fresh ? "recently pulled " : ""}${r.position_group ?? ""} Players rated ${r.overall}, last 30 days${r.age_multiplier ? `, multiplied by ${r.age_multiplier.toFixed(2)} for age ${r.age}` : ""}`}>{`${formatCurrency(r.comp_p25_usd)}–${formatCurrency(r.comp_p75_usd)}`}{r.comp_basis === "rating_and_position_age_adjusted" ? " for age" : ""} <span style={{ opacity: 0.6 }}>({r.comp_sales})</span></span>
                 </td>
                 <td className="rpc-table-cell--muted"><a href={mflPlayerHref(r.player_id)} target="_blank" rel="noopener noreferrer">On MFL</a></td>
               </tr>
@@ -446,7 +540,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
   const isMfl = collection.id === "mfl"
-  const [overview, recent, top, ladder, clubs, packReturns, packResale, pulls, squads, pool] = await Promise.all([
+  const [overview, recent, top, ladder, clubs, packReturns, packResale, pulls, squads, pool, risers] = await Promise.all([
     readItemOverview(cid, 30),
     readSales(cid, { limit: 15 }),
     readSales(cid, { sort: "price", days: 30, limit: 10 }),
@@ -457,6 +551,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
     isMfl ? readRecentPulls(PULLS_DAYS, 12) : Promise.resolve(null),
     isMfl ? readMflSquadBoard(25) : Promise.resolve(null),
     isMfl ? readMflUnpulledPool() : Promise.resolve(null),
+    isMfl ? readMflRatingRisers(8, 12) : Promise.resolve(null),
   ])
   const transfers = overview.ok ? kinds0(isMfl).reduce((a, k) => a + (overview.value.byKind[k]?.transfers ?? 0), 0) : 0
   const [ballerFacets, ballerSummary, ballerBoard, ballerAsks] = isMfl
@@ -537,6 +632,13 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
           <h2 style={h2}>{`Best pulls · ${PULLS_DAYS} days`}</h2>
           <p style={{ ...muted, marginBottom: 12 }}>The highest-rated Players collectors pulled from MFL Packs this week.</p>
           {pulls.ok ? <RecentPulls pulls={pulls.value.pulls} openings={pulls.value.openings} days={PULLS_DAYS} /> : <Unavailable what="recent pulls" />}
+        </section>
+      ) : null}
+
+      {isMfl && risers ? (
+        <section className="rpc-card" style={card} aria-label="Ratings on the rise" id="risers">
+          <h2 style={h2}>Ratings on the rise</h2>
+          {risers.ok ? <RatingRisersPanel risers={risers.value} /> : <Unavailable what="rating changes" />}
         </section>
       ) : null}
 
@@ -706,16 +808,27 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
   const lmax = intOrNull(one(searchParams.lmax))
   const lageRaw = one(searchParams.lage)
   const lage = lageRaw === "all" ? null : (intOrNull(lageRaw) ?? LISTING_BOARD_DEFAULT_MAX_AGE)
-  const [res, found, listStatus] = await Promise.all([
+  // Every Player (2026-12-06): c* params so the three forms on this page do not clear each other.
+  const cmin = intOrNull(one(searchParams.cmin))
+  const cmax = intOrNull(one(searchParams.cmax))
+  const cposRaw = (one(searchParams.cpos) ?? "").toUpperCase()
+  const cpos = MFL_POSITIONS.find((x) => x === cposRaw) ?? null
+  const cage = intOrNull(one(searchParams.cage))
+  const cpage = Math.max(1, intOrNull(one(searchParams.cpage)) ?? 1)
+  const [res, found, listStatus, catalog, catComps] = await Promise.all([
     readSales(cid, { kind, minOverall: min, maxOverall: max, sort, limit: per, offset: (page - 1) * per, days: sort === "price" ? 30 : undefined }),
     q ? searchItems(cid, q, 30) : Promise.resolve(null),
     readListingsStatus(),
+    readMflPlayerCatalog({ minOverall: cmin, maxOverall: cmax, position: cpos, maxAgeAtMint: cage, page: cpage }),
+    readPlayerComps(30),
   ])
+  // Both must be read to price a row: a failed freshness read would price a fresh pull as an old Player.
+  const catFresh = catalog.ok && catComps.ok ? await readFreshPlayers(catalog.value.rows.map((r) => r.nft_id)) : null
   // The board is read only when there is a current census to read it from.
   const board = listStatus.ok && listStatus.value.walkIsRecent ? await readListingBoard({ minOverall: lmin, maxOverall: lmax, maxAge: lage, limit: 50 }) : null
   const href = (p: Record<string, string | number | null>) => {
     const u = new URLSearchParams()
-    const merged = { kind, min, max, sort: sort === "recent" ? null : sort, lmin, lmax, lage: lageRaw === "all" ? "all" : (intOrNull(lageRaw) ?? null), page: null, ...p }
+    const merged = { kind, min, max, sort: sort === "recent" ? null : sort, lmin, lmax, lage: lageRaw === "all" ? "all" : (intOrNull(lageRaw) ?? null), cmin, cmax, cpos, cage, cpage: null, page: null, ...p }
     for (const [k, v] of Object.entries(merged)) if (v !== null && v !== undefined && v !== "") u.set(k, String(v))
     const s = u.toString()
     return `/mfl/market${s ? `?${s}` : ""}`
@@ -745,6 +858,33 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
         <button type="submit" className="rpc-chip">Apply</button>
       </form>
       <ListingBoard status={listStatus} board={board} maxAge={lage} hrefFor={(p) => `${href(p)}#listings`} />
+    </section>
+    <section className="rpc-card" style={card} aria-label="Every MFL Player" id="catalog">
+      <h2 style={h2}>Every Player</h2>
+      <form method="get" action="/mfl/market#catalog" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12, alignItems: "center" }}>
+        <label style={muted}>{"Rating "}<input name="cmin" inputMode="numeric" defaultValue={cmin ?? ""} placeholder="min" size={4} aria-label="Minimum rating" /></label>
+        <label style={muted}><input name="cmax" inputMode="numeric" defaultValue={cmax ?? ""} placeholder="max" size={4} aria-label="Maximum rating" /></label>
+        <label style={muted}>
+          {"Position "}
+          <select name="cpos" defaultValue={cpos ?? ""} aria-label="Position">
+            <option value="">Any</option>
+            {MFL_POSITIONS.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </label>
+        <label style={muted}>{"Age at mint up to "}<input name="cage" inputMode="numeric" defaultValue={cage ?? ""} placeholder="any" size={4} aria-label="Maximum age when minted" /></label>
+        <button type="submit" className="rpc-chip">Apply</button>
+      </form>
+      {!catalog.ok ? <Unavailable what="the Player catalog" /> : catalog.value.rows.length === 0 ? (
+        <p style={muted} data-state="empty">No Player matches these filters.</p>
+      ) : (
+        <>
+          <PlayerCatalog rows={catalog.value.rows} comps={catComps.ok ? catComps.value : null} fresh={catFresh?.ok ? catFresh.value : null} />
+          <Pager page={catalog.value.page} hasMore={catalog.value.hasMore} total={null} hrefFor={(p) => `${href({ cpage: p })}#catalog`} prev="← Higher rated" next="Lower rated →" />
+          <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
+            {`Every Player RPC has read from MFL's contract, highest rated first, ${CATALOG_PAGE_SIZE} a page. "Age at mint" is the age the Player was minted with; a Player ages once it is in the game, so its age today can be higher. "Held by" is the wallet RPC last found it in, among the wallets it knows.`}
+          </p>
+        </>
+      )}
     </section>
     <section className="rpc-card" style={card} aria-label="MFL sales">
       <h2 style={h2}>MFL sales</h2>
@@ -795,7 +935,7 @@ function Pager({ page, hasMore, total, hrefFor, prev = "← Newer", next = "Olde
 export async function ItemDetail({ collection, kind, nftId }: { collection: Collection; kind: FlowItemKind; nftId: number }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
-  const [item, sales, ladder, clubLadder, opening, freshRead, ageRead, holderRead] = await Promise.all([
+  const [item, sales, ladder, clubLadder, opening, freshRead, ageRead, holderRead, changeRead] = await Promise.all([
     readItem(cid, kind, nftId),
     readSales(cid, { kind, nftId, limit: 50 }),
     kind === "player" ? readPlayerComps(30) : Promise.resolve(null),
@@ -804,7 +944,10 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
     kind === "player" ? readFreshPlayers([nftId]) : Promise.resolve(null),
     kind === "player" && collection.id === "mfl" ? readPlayerAge(nftId) : Promise.resolve(null),
     kind === "player" && collection.id === "mfl" ? readMflPlayerHolder(nftId) : Promise.resolve(null),
+    kind === "player" && collection.id === "mfl" ? readMflPlayerRatingChange(nftId) : Promise.resolve(null),
   ])
+  // A bounded rating change only (old value read within 10 days of the change). Failed or none: no line.
+  const change = changeRead?.ok ? changeRead.value : null
   // Current age comes from MFL's own API (not on chain). Unread or failed: the line is simply absent.
   const age = ageRead?.ok ? ageRead.value : null
   // Fresh pulls have their own comparables (2026-11-29). A failed freshness read leaves the
@@ -816,7 +959,14 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
   const it = item.ok ? item.value : null
   const lastSale = sales.ok ? sales.value.rows[0] : undefined
   const title = it?.name ?? lastSale?.name ?? `${unit} #${nftId}`
-  const comp = kind === "player" && !compsFailed && ladder?.ok && it ? compValueForPlayer(ladder.value, it.overall, positionGroup(it.positions), isFresh) : null
+  // Age (2026-12-06): a fresh pull is compared by rating + age at mint; another Player whose current
+  // age RPC has read has its range LOWERED for that age when a stored multiplier below 1 applies.
+  // A failed multiplier read leaves the range as it was — the unadjusted range is what the page said before.
+  const ageAtMintRaw = it?.traits ? Number((it.traits as Record<string, unknown>).ageAtMint) : NaN
+  const ageAtMint = Number.isInteger(ageAtMintRaw) ? ageAtMintRaw : null
+  const comp0 = kind === "player" && !compsFailed && ladder?.ok && it ? compValueForPlayer(ladder.value, it.overall, positionGroup(it.positions), isFresh, ageAtMint) : null
+  const multRead = comp0 && !comp0.fresh && age ? await readMflAgeMultipliers() : null
+  const comp = multRead?.ok && age ? ageAdjusted(comp0, age.age, multRead.value) : comp0
   const club = kind === "club" && clubLadder?.ok && it ? clubValueFor(clubLadder.value, it.division) : null
   const traits = it?.traits ? Object.entries(it.traits).filter(([k]) => k !== "name") : []
   // Scarcity by rating (2026-12-06): asked only once the Player's own rating is known. A failed
@@ -839,6 +989,9 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
           {rarity && it?.overall != null ? (
             <p style={muted} data-fact="rating-rarity">{`${formatCount(rarity.atOrAbove)} of the ${formatCount(rarity.playersRead)} Players RPC has read on chain are rated ${it.overall} or higher; ${formatCount(rarity.same)} are rated exactly ${it.overall}.`}</p>
           ) : null}
+          {change && change.newOverall !== change.oldOverall ? (
+            <p style={muted} data-fact="rating-change">{`Rating ${change.newOverall > change.oldOverall ? "rose" : "fell"} from ${change.oldOverall} to ${change.newOverall} between ${shortDatePt(change.oldReadAt)} and ${shortDatePt(change.seenAt)}.`}</p>
+          ) : null}
           {holder ? (
             <p style={muted} data-fact="holder" data-holder-kind={holder.kind}>
               {holder.kind === "mfl"
@@ -857,9 +1010,9 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
             <div style={{ marginTop: 12 }}>
               {compsFailed ? <Unavailable what="comparable sales" /> : comp ? (
                 <Stat
-                  label={comp.fresh ? "Recently pulled Players like this sold for" : "Similar Players sold for"}
+                  label={comp.basis === "rating_and_age" ? "Recently pulled Players of this rating and age sold for" : comp.fresh ? "Recently pulled Players like this sold for" : comp.ageMultiplier && age ? `Similar Players, lowered for age ${age.age}, sold for` : "Similar Players sold for"}
                   value={`${formatCurrency(comp.p25_usd)}–${formatCurrency(comp.p75_usd)}`}
-                  caption={`Middle half of ${comp.sales} sales of ${comp.fresh ? "recently pulled " : ""}${comp.basis === "rating_and_position" ? `${positionGroup(it?.positions)} Players` : "Players"} rated ${it?.overall}, last 30 days. ${comp.sales >= COMP_CLAIM_MIN_SALES ? `8 in 10 sold between ${formatCurrency(comp.p10_usd)} and ${formatCurrency(comp.p90_usd)}.` : `With fewer than ${COMP_CLAIM_MIN_SALES} sales this is what those sold for, not a forecast.`}${comp.fresh ? ` This Player came out of a Pack in the last ${FRESH_DAYS} days; recently pulled Players sell for more than older ones at the same rating.` : ""}`}
+                  caption={`Middle half of ${comp.sales} sales of ${comp.fresh ? "recently pulled " : ""}${comp.basis === "rating_and_position" ? `${positionGroup(it?.positions)} Players` : "Players"} rated ${it?.overall}${comp.basis === "rating_and_age" && ageAtMint !== null ? ` and about the same age when minted (${ageAtMint})` : ""}, last 30 days${comp.ageMultiplier ? `, then multiplied by ${comp.ageMultiplier.toFixed(2)}: what Players of this age sold for against others at their rating` : ""}. ${comp.sales >= COMP_CLAIM_MIN_SALES ? `8 in 10 sold between ${formatCurrency(comp.p10_usd)} and ${formatCurrency(comp.p90_usd)}.` : `With fewer than ${COMP_CLAIM_MIN_SALES} sales this is what those sold for, not a forecast.`}${comp.fresh ? ` This Player came out of a Pack in the last ${FRESH_DAYS} days; recently pulled Players sell for more than older ones at the same rating.` : ""}`}
                 />
               ) : (
                 <p style={muted}>{it?.overall != null ? `Fewer than 3 sales of ${isFresh ? "recently pulled " : ""}Players rated ${it.overall} in the last 30 days, so no comparable price.` : "No rating read yet, so no comparable price."}</p>

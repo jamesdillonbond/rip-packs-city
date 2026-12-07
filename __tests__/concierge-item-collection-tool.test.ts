@@ -383,3 +383,29 @@ describe("2026-12-06 — MFL squads: the biggest squads RPC found, and a wallet'
     expect(bad.wallet.squad_rank.status).toBe("unavailable")
   })
 })
+
+describe("2026-12-06 — MFL rating risers and age at mint in the squad estimate", () => {
+  it("rating_risers: dates, counts and the biggest rises; three states; never for BALLERZ", async () => {
+    const risers = { playersRisen: 7267, playersFallen: 0, windowFrom: "2026-11-29T00:00:00Z", windowTo: "2026-12-06T00:00:00Z", rows: [{ player_id: 400764, name: "Laurens Zwaan", positions: ["CB"], oldOverall: 59, newOverall: 63, oldReadAt: "a", seenAt: "b" }] }
+    const out = (await runItemCollectionTool({ collectionId: "mfl" }, null, deps({ readMflRatingRisers: async () => ({ ok: true, value: risers }) }))) as any
+    expect(out.rating_risers).toMatchObject({ status: "ok", players_whose_rating_rose: 7267, between: ["2026-11-29T00:00:00Z", "2026-12-06T00:00:00Z"] })
+    expect(out.rating_risers.biggest_rises[0]).toMatchObject({ name: "Laurens Zwaan", was: 59, now: 63, page: "https://rpc.test/mfl/item/player/400764" })
+    const none = (await runItemCollectionTool({ collectionId: "mfl" }, null, deps({ readMflRatingRisers: async () => ({ ok: true, value: { ...risers, windowFrom: null, rows: [] } }) }))) as any
+    expect(none.rating_risers.status).toBe("none_recorded")
+    const bad = (await runItemCollectionTool({ collectionId: "mfl" }, null, deps({ readMflRatingRisers: async () => ({ ok: false, error: "x" }) }))) as any
+    expect(bad.rating_risers.status).toBe("unavailable")
+    const b = (await runItemCollectionTool({ collectionId: "ballerz" }, null, deps({ readMflRatingRisers: async () => ({ ok: true, value: risers }) }))) as any
+    expect(b.rating_risers).toBeUndefined()
+  })
+
+  it("the squad estimate hands each Player's age at mint to the comparables (null when the trait is absent)", async () => {
+    const seen: Array<number | null | undefined> = []
+    const held = await deps().readHoldings(W, "mfl")
+    held.items[0] = { ...held.items[0], traits: { ageAtMint: "19" } }
+    await runItemCollectionTool({ collectionId: "mfl", wallet: W }, null, deps({
+      readHoldings: async () => held,
+      compValueForPlayer: (c, o, g, f, age) => { seen.push(age); return compValueForPlayer(c, o, g, f, age) },
+    }))
+    expect(seen).toEqual([19, null])
+  })
+})

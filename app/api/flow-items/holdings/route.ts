@@ -17,6 +17,12 @@ import { clubValueFor, compValueForPlayer, positionGroup, readBallerzFacets, rea
 // that succeeded with no collection is `counts: {}`; a priced total sums only priced items
 // and states how many were priced.
 
+/** A held Player's age at mint (chain trait), or null — a fresh pull is then priced by rating + position. */
+function ageAtMintOf(traits: unknown): number | null {
+  const n = traits && typeof traits === "object" ? Number((traits as Record<string, unknown>).ageAtMint) : NaN
+  return Number.isInteger(n) ? n : null
+}
+
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
 
@@ -51,7 +57,7 @@ export async function GET(req: NextRequest) {
       for (const it of holdings.items) {
         if (it.kind !== "player") continue
         players++
-        const v = it.read ? compValueForPlayer(ladder.value, it.overall, positionGroup(it.positions), freshIds.value.has(Number(it.nft_id))) : null
+        const v = it.read ? compValueForPlayer(ladder.value, it.overall, positionGroup(it.positions), freshIds.value.has(Number(it.nft_id)), ageAtMintOf(it.traits)) : null
         values[it.nft_id] = v
         if (v) {
           value += v.mean_usd

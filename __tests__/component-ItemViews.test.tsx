@@ -32,6 +32,11 @@ const reads = {
   age: vi.fn(),
   holder: vi.fn(),
   pool: vi.fn(),
+  catalog: vi.fn(),
+  risers: vi.fn(),
+  change: vi.fn(),
+  mult: vi.fn(),
+  freshByAge: [] as unknown[],
   rarity: vi.fn(),
 }
 vi.mock("@/lib/flow-items/read", async (orig) => {
@@ -43,7 +48,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readCompLadder: (...a: unknown[]) => reads.ladder(...a),
     readPlayerComps: async (...a: unknown[]) => {
       const r = await reads.ladder(...a)
-      return r?.ok ? { ok: true, value: { all: r.value, fresh: reads.freshRows, nonFresh: r.value } } : r
+      return r?.ok ? { ok: true, value: { all: r.value, fresh: reads.freshRows, nonFresh: r.value, freshByAge: reads.freshByAge } } : r
     },
     readFreshPlayers: (...a: unknown[]) => reads.fresh(...a),
     readPackResale: (...a: unknown[]) => reads.resale(...a),
@@ -55,6 +60,10 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readPlayerAge: (...a: unknown[]) => reads.age(...a),
     readMflPlayerHolder: (...a: unknown[]) => reads.holder(...a),
     readMflUnpulledPool: (...a: unknown[]) => reads.pool(...a),
+    readMflPlayerCatalog: (...a: unknown[]) => reads.catalog(...a),
+    readMflRatingRisers: (...a: unknown[]) => reads.risers(...a),
+    readMflPlayerRatingChange: (...a: unknown[]) => reads.change(...a),
+    readMflAgeMultipliers: (...a: unknown[]) => reads.mult(...a),
     readMflRatingRarity: (...a: unknown[]) => reads.rarity(...a),
     readItem: (...a: unknown[]) => reads.item(...a),
     readBallerz: (...a: unknown[]) => reads.ballerz(...a),
@@ -108,6 +117,11 @@ beforeEach(() => {
   reads.age.mockResolvedValue({ ok: true, value: null })
   reads.holder.mockResolvedValue({ ok: false, error: "not mocked" })
   reads.pool.mockResolvedValue({ ok: true, value: null })
+  reads.catalog.mockResolvedValue({ ok: true, value: { rows: [], hasMore: false, page: 1 } })
+  reads.risers.mockResolvedValue({ ok: true, value: { playersRisen: 0, playersFallen: 0, windowFrom: null, windowTo: null, rows: [] } })
+  reads.change.mockResolvedValue({ ok: true, value: null })
+  reads.mult.mockResolvedValue({ ok: true, value: [] })
+  reads.freshByAge = []
   reads.rarity.mockResolvedValue({ ok: false, error: "not mocked" })
   reads.squads.mockReset()
   reads.squads.mockResolvedValue({ ok: true, value: { holders: 0, playerHolders: 0, players: 0, clubs: 0, packs: 0, systemPlayers: 0, unrankedPlayers: 0, unrankedAccounts: 0, oldestCheck: null, newestCheck: null, top: [], strongest: [] } })
@@ -710,5 +724,116 @@ describe("2026-12-06 — MFL: not pulled yet (MFL's distribution account)", () =
     reads.pool.mockClear()
     await html(ItemOverview({ collection: ballerz }))
     expect(reads.pool).not.toHaveBeenCalled()
+  })
+})
+
+describe("2026-12-06 — MFL: risers, the Player catalog, age-aware comparables", () => {
+  const now = new Date().toISOString()
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString()
+
+  it("risers: the count with both dates, biggest rises linked; nothing recorded is not 'no rating changed'; a failed read says unavailable", async () => {
+    reads.risers.mockResolvedValue({ ok: true, value: { playersRisen: 7267, playersFallen: 0, windowFrom: weekAgo, windowTo: now, rows: [{ player_id: 400764, name: "Laurens Zwaan", positions: ["CB"], oldOverall: 59, newOverall: 63, oldReadAt: weekAgo, seenAt: now }] } })
+    const out = await html(ItemOverview({ collection: mfl }))
+    expect(out).toContain("Ratings on the rise")
+    expect(out).toMatch(/7,267 Players&#x27; ratings rose between \w+ \d+(, \d+)? and \w+ \d+/)
+    expect(out).toContain('href="/mfl/item/player/400764"')
+    expect(out).toContain(">59<")
+    expect(out).toContain(">63<")
+    expect(out).not.toContain(" fell")
+    reads.risers.mockResolvedValue({ ok: true, value: { playersRisen: 0, playersFallen: 0, windowFrom: null, windowTo: null, rows: [] } })
+    const none = await html(ItemOverview({ collection: mfl }))
+    expect(none).toContain('data-state="no-risers"')
+    expect(none).not.toMatch(/no rating (has )?changed|0 Players&#x27; ratings/i)
+    reads.risers.mockResolvedValue({ ok: false, error: "x" })
+    expect(await html(ItemOverview({ collection: mfl }))).toContain("Couldn&#x27;t load rating changes")
+  })
+
+  it("a Player's rating change shows with its two dates; none or a failed read shows no line", async () => {
+    reads.change.mockResolvedValue({ ok: true, value: { oldOverall: 59, newOverall: 63, oldReadAt: weekAgo, seenAt: now } })
+    expect(await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))).toMatch(/Rating rose from 59 to 63 between \w+ \d+/)
+    reads.change.mockResolvedValue({ ok: false, error: "x" })
+    expect(await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))).not.toContain('data-fact="rating-change"')
+  })
+
+  const cat = (over: Record<string, unknown> = {}) => ({ nft_id: 6307, name: "Viggo Hansson", overall: 81, positions: ["CB"], age_at_mint: 19, holder: null, ...over })
+
+  it("catalog: filters reach the reader, rows show rating, position, age at mint, comparable range and holder; pager carries the filters", async () => {
+    reads.catalog.mockResolvedValue({ ok: true, value: { page: 2, hasMore: true, rows: [
+      cat({ holder: { address: "0xded029856b747978", username: "bigwilbert", kind: "collector" } }),
+      cat({ nft_id: 7, name: null, overall: 40, holder: { address: "0xff8d2bbed8164db0", username: null, kind: "mfl" } }),
+    ] } })
+    reads.catalog.mockClear()
+    const out = await html(ItemMarket({ collection: mfl, searchParams: { cmin: "80", cpos: "cb", cage: "21", cpage: "2" } }))
+    expect(reads.catalog.mock.calls[0][0]).toEqual({ minOverall: 80, maxOverall: null, position: "CB", maxAgeAtMint: 21, page: 2 })
+    expect(out).toContain("Every Player")
+    expect(out).toContain('href="/mfl/item/player/6307"')
+    expect(out).toContain("@bigwilbert")
+    expect(out).toContain("Not pulled yet")
+    expect(out).toContain("Player #7")
+    expect(out).toContain("$25.00–$35.00") // the 81 CB comparable range
+    expect(out).toContain("No comparable sales") // the 40-rated row
+    expect(out).toContain("cmin=80")
+    expect(out).toContain("cpage=3#catalog")
+    expect(out).toContain("cpage=1#catalog")
+  })
+
+  it("catalog: an unknown position is dropped, an empty page says no match, a failed read says unavailable, failed comps say Unavailable — never $0", async () => {
+    reads.catalog.mockClear()
+    await html(ItemMarket({ collection: mfl, searchParams: { cpos: "QB" } }))
+    expect(reads.catalog.mock.calls[0][0]).toMatchObject({ position: null })
+    expect(await html(ItemMarket({ collection: mfl, searchParams: {} }))).toContain("No Player matches these filters")
+    reads.catalog.mockResolvedValue({ ok: false, error: "x" })
+    expect(await html(ItemMarket({ collection: mfl, searchParams: {} }))).toContain("Couldn&#x27;t load the Player catalog")
+    reads.catalog.mockResolvedValue({ ok: true, value: { page: 1, hasMore: false, rows: [cat()] } })
+    reads.fresh.mockResolvedValue({ ok: false, error: "down" })
+    const out = await html(ItemMarket({ collection: mfl, searchParams: {} }))
+    expect(out).toContain(">Unavailable<")
+    expect(out).not.toContain("$0.00")
+  })
+
+  it("a fresh pull is priced by rating + age at mint when that bucket is deep enough, and says so", async () => {
+    reads.item.mockResolvedValue({ ok: true, value: { kind: "player", nft_id: 93952, name: "Satoshi Miyoshi", image_url: null, traits: { overall: "81", positions: "CB, LB", ageAtMint: "19" }, overall: 81, positions: ["CB", "LB"], division: null, holder_address: null, holder_checked_at: null, traits_read_at: null } })
+    reads.fresh.mockResolvedValue({ ok: true, value: new Set([93952]) })
+    reads.freshRows = [{ overall: 81, position_group: "DEF", sales: 6, median_usd: 80, p25_usd: 70, p75_usd: 95, p10_usd: 55, p90_usd: 130, mean_usd: 88, last_sale_at: now }]
+    reads.freshByAge = [{ overall: 81, age_band: 2, sales: 9, median_usd: 200, p25_usd: 180, p75_usd: 240, p10_usd: 150, p90_usd: 300, mean_usd: 210, last_sale_at: now }]
+    const out = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
+    expect(out).toContain("Recently pulled Players of this rating and age sold for")
+    expect(out).toContain("$180.00–$240.00")
+    expect(out).toContain("about the same age when minted (19)")
+    // too thin a bucket → rating + position, the old sentence
+    reads.freshByAge = [{ overall: 81, age_band: 2, sales: 2, median_usd: 200, p25_usd: 180, p75_usd: 240, p10_usd: 150, p90_usd: 300, mean_usd: 210, last_sale_at: now }]
+    const thin = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
+    expect(thin).toContain("Recently pulled Players like this sold for")
+    expect(thin).toContain("$70.00–$95.00")
+  })
+
+  it("another Player's range is LOWERED for a known age when a multiplier below 1 rests on 20+ sales — never raised, never on a failed read", async () => {
+    reads.age.mockResolvedValue({ ok: true, value: { age: 34, read_at: now } })
+    reads.mult.mockResolvedValue({ ok: true, value: [{ age_band: 5, sales: 263, multiplier: 0.4 }, { age_band: 1, sales: 22, multiplier: 2.9 }] })
+    const old = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
+    expect(old).toContain("Similar Players, lowered for age 34, sold for")
+    expect(old).toContain("$10.00–$14.00") // 25–35 × 0.4
+    expect(old).toContain("multiplied by 0.40")
+    reads.age.mockResolvedValue({ ok: true, value: { age: 20, read_at: now } })
+    const young = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
+    expect(young).toContain("Similar Players sold for")
+    expect(young).toContain("$25.00–$35.00")
+    reads.age.mockResolvedValue({ ok: true, value: { age: 34, read_at: now } })
+    reads.mult.mockResolvedValue({ ok: true, value: [{ age_band: 5, sales: 12, multiplier: 0.4 }] })
+    expect(await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))).toContain("$25.00–$35.00") // too few sales behind it
+    reads.mult.mockResolvedValue({ ok: false, error: "x" })
+    expect(await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))).toContain("$25.00–$35.00")
+  })
+
+  it("the listings board marks a range lowered for age and names the basis in its title", async () => {
+    reads.listStatus.mockResolvedValue({ ok: true, value: { walkFinishedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(), walkIsRecent: true, open: 4120 } })
+    const r = { listing_id: 1, player_id: 5, name: "Old Hand", image_url: null, overall: 77, positions: ["CB"], position_group: "DEF", age: 34, fresh: false, price_usd: 1, listed_at: now, comp_sales: 18, comp_p25_usd: 4.08, comp_p75_usd: 7.62, comp_basis: "rating_and_position_age_adjusted", age_multiplier: 0.333 }
+    reads.listBoard.mockResolvedValue({ ok: true, value: { rows: [r, { ...r, listing_id: 2, player_id: 6, fresh: true, age: 19, comp_basis: "fresh_rating_and_age", age_multiplier: null }], matched: 2 } })
+    const out = await html(ItemMarket({ collection: mfl, searchParams: { lage: "all" } }))
+    expect(out).toContain("$4.08–$7.62 for age")
+    expect(out).toContain("multiplied by 0.33 for age 34")
+    expect(out).toContain("of about the same age when minted")
+    expect(out).toContain("no range is raised for a young Player")
+    expect(out).not.toContain("Age is not in the comparison yet")
   })
 })

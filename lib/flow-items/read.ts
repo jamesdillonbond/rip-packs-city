@@ -171,9 +171,12 @@ export interface CompValue {
   /** Average of the comparable sales — used ONLY to sum a squad (see below), never shown per Player. */
   mean_usd: number
   sales: number
-  basis: "rating_and_position" | "rating"
+  /** "rating_and_age" (2026-12-06) = recently pulled Players of the same rating and age-at-mint band (get_mfl_fresh_age_ladder). */
+  basis: "rating_and_position" | "rating" | "rating_and_age"
   /** Set by compValueForPlayer: true = priced from recently PULLED Players only (see FRESH_DAYS). */
   fresh?: boolean
+  /** Set by ageAdjusted: the multiplier (< 1) applied to the range for the Player's current age. */
+  ageMultiplier?: number
 }
 
 /**
@@ -213,24 +216,62 @@ export function compValueFor(ladder: CompRow[], overall: number | null, group: s
  */
 export const FRESH_DAYS = 90
 
+export interface AgeCompRow extends Omit<CompRow, "position_group"> { age_band: number }
+
 export interface PlayerComps {
   all: CompRow[]
   fresh: CompRow[]
   nonFresh: CompRow[]
+  /**
+   * Fresh pulls by rating × age-at-mint band (2026-12-06). Absent or empty = that ladder was not
+   * read; fresh pulls then fall back to rating × position, which is what the page said before.
+   */
+  freshByAge?: AgeCompRow[]
+}
+
+/** Pure mirror of public.mfl_age_at_mint_band. */
+export function ageAtMintBand(age: number | null | undefined): number | null {
+  if (age === null || age === undefined || !Number.isInteger(age)) return null
+  return age <= 18 ? 1 : age <= 21 ? 2 : age <= 24 ? 3 : age <= 27 ? 4 : 5
+}
+
+/** Pure mirror of public.mfl_current_age_band. */
+export function currentAgeBand(age: number | null | undefined): number | null {
+  if (age === null || age === undefined || !Number.isInteger(age)) return null
+  return age <= 22 ? 1 : age <= 25 ? 2 : age <= 28 ? 3 : age <= 31 ? 4 : 5
 }
 
 /** Both ladders, or ok:false if EITHER failed — a half-read would price fresh pulls as old ones. */
 export async function readPlayerComps(days = 30): Promise<Read<PlayerComps>> {
-  const [all, split] = await Promise.all([readCompLadder(days), readSplitCompLadder(days)])
+  const [all, split, byAge] = await Promise.all([readCompLadder(days), readSplitCompLadder(days), readFreshAgeLadder(days)])
   if (!all.ok) return all
   if (!split.ok) return split
   return {
     ok: true,
     value: {
+      // The age ladder only SHARPENS a fresh pull's range; without it the rating × position rows still price it.
+      freshByAge: byAge.ok ? byAge.value : [],
       all: all.value,
       fresh: split.value.filter((r) => r.fresh).map(({ fresh: _f, ...r }) => r),
       nonFresh: split.value.filter((r) => !r.fresh).map(({ fresh: _f, ...r }) => r),
     },
+  }
+}
+
+async function readFreshAgeLadder(days: number): Promise<Read<AgeCompRow[]>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_fresh_age_ladder", { p_days: days, p_fresh_days: FRESH_DAYS }), "flow-items/fresh-age-ladder")
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    return {
+      ok: true,
+      value: (data as Array<Record<string, unknown>>).map((r) => ({
+        overall: Number(r.overall), age_band: Number(r.age_band), sales: Number(r.sales),
+        median_usd: Number(r.median_usd), p25_usd: Number(r.p25_usd), p75_usd: Number(r.p75_usd),
+        last_sale_at: String(r.last_sale_at), mean_usd: Number(r.mean_usd), p10_usd: Number(r.p10_usd), p90_usd: Number(r.p90_usd),
+      })),
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
 }
 
@@ -285,8 +326,20 @@ export async function readFreshPlayers(ids: number[]): Promise<Read<Set<number>>
 }
 
 /** Pure: the comparable value for one Player, fresh-aware (see FRESH_DAYS for the backtest). */
-export function compValueForPlayer(comps: PlayerComps, overall: number | null, group: string | null, fresh: boolean): CompValue | null {
+/**
+ * `ageAtMint` (2026-12-06): a FRESH pull is priced from recent pulls of the same rating and
+ * age-at-mint band when that bucket has COMP_MIN_SALES sales. Walk-forward, fresh sales
+ * 10-15 → 12-06 (2,504 priced both ways): the same p10–p90 hit rate (72.6 % vs 72.2 %) from a
+ * range 42 % narrower, Σ sold ÷ Σ mean 0.98 vs 0.89, median error 33 % vs 50 %. Position is not
+ * in that bucket; without an age or a deep enough bucket the rating × position rows price it.
+ */
+export function compValueForPlayer(comps: PlayerComps, overall: number | null, group: string | null, fresh: boolean, ageAtMint: number | null = null): CompValue | null {
   if (fresh) {
+    const band = ageAtMintBand(ageAtMint)
+    const byAge = band === null || overall === null ? undefined : comps.freshByAge?.find((r) => r.overall === overall && r.age_band === band)
+    if (byAge && byAge.sales >= COMP_MIN_SALES) {
+      return { median_usd: byAge.median_usd, p25_usd: byAge.p25_usd, p75_usd: byAge.p75_usd, p10_usd: byAge.p10_usd, p90_usd: byAge.p90_usd, mean_usd: byAge.mean_usd, sales: byAge.sales, basis: "rating_and_age", fresh: true }
+    }
     const v = compValueFor(comps.fresh, overall, group)
     return v ? { ...v, fresh: true } : null
   }
@@ -294,6 +347,28 @@ export function compValueForPlayer(comps: PlayerComps, overall: number | null, g
   if (!range) return null
   const mean = compValueFor(comps.nonFresh, overall, group)
   return { ...range, mean_usd: mean ? mean.mean_usd : range.mean_usd, fresh: false }
+}
+
+export interface AgeMultiplier { age_band: number; sales: number; multiplier: number | null }
+
+/** A multiplier is applied only when it rests on this many sales … */
+export const AGE_MULTIPLIER_MIN_SALES = 20
+
+/**
+ * Pure: a NOT-fresh Player's range lowered for its current age — DOWNWARD ONLY.
+ * Walk-forward 11-08 → 12-06 (348 non-fresh sales of Players whose age RPC had read; multipliers
+ * fit on 10-01 → 11-07; a selected sample): aged 32+ sold under the unadjusted p25 71 % of the
+ * time, 15 % after ×0.31; but ×2.5 for ages 23–25 put 51 % of sales under the "adjusted" p25.
+ * A multiplier below 1 removes false bargains, one above 1 invents them — so only < 1 is applied.
+ * `mean_usd` (the squad sum) is NOT adjusted: the mean multipliers were unstable (0.33–2.36 by band).
+ */
+export function ageAdjusted(v: CompValue | null, age: number | null | undefined, multipliers: AgeMultiplier[] | null | undefined): CompValue | null {
+  if (!v || v.fresh) return v
+  const band = currentAgeBand(age)
+  const m = band === null ? undefined : multipliers?.find((x) => x.age_band === band)
+  if (!m || m.multiplier === null || !(m.multiplier > 0) || m.multiplier >= 1 || m.sales < AGE_MULTIPLIER_MIN_SALES) return v
+  const r = (n: number) => Math.round(n * m.multiplier! * 100) / 100
+  return { ...v, median_usd: r(v.median_usd), p25_usd: r(v.p25_usd), p75_usd: r(v.p75_usd), p10_usd: r(v.p10_usd), p90_usd: r(v.p90_usd), ageMultiplier: m.multiplier }
 }
 
 /** Pure mirror of public.mfl_position_group. */
@@ -1111,6 +1186,9 @@ export interface ListingBoardRow {
   comp_sales: number
   comp_p25_usd: number
   comp_p75_usd: number
+  /** What priced the row (get_mfl_listing_board_v2): fresh pulls by rating + age, or rating + position; others by rating + position, lowered for age when a multiplier < 1 applies. */
+  comp_basis: "fresh_rating_and_age" | "fresh_rating_and_position" | "rating_and_position_age_adjusted" | "rating_and_position"
+  age_multiplier: number | null
 }
 
 export interface ListingBoardQuery {
@@ -1125,7 +1203,7 @@ export interface ListingBoardQuery {
 export async function readListingBoard(q: ListingBoardQuery = {}): Promise<Read<{ rows: ListingBoardRow[]; matched: number }>> {
   try {
     const { data, error } = await boundedRead(
-      db.rpc("get_mfl_listing_board", {
+      db.rpc("get_mfl_listing_board_v2", {
         p_min_overall: q.minOverall ?? null,
         p_max_overall: q.maxOverall ?? null,
         p_max_age: q.maxAge ?? null,
@@ -1156,6 +1234,8 @@ export async function readListingBoard(q: ListingBoardQuery = {}): Promise<Read<
           comp_sales: Number(r.comp_sales),
           comp_p25_usd: Number(r.comp_p25_usd),
           comp_p75_usd: Number(r.comp_p75_usd),
+          comp_basis: (["fresh_rating_and_age", "fresh_rating_and_position", "rating_and_position_age_adjusted"] as const).find((b) => b === r.comp_basis) ?? "rating_and_position",
+          age_multiplier: r.age_multiplier == null ? null : Number(r.age_multiplier),
         })),
       },
     }
@@ -1333,6 +1413,129 @@ export async function readMflUnpulledPool(): Promise<Read<UnpulledPool | null>> 
       .filter((b) => n(b.nft_id) !== null && n(b.overall) !== null)
       .map((b) => ({ nft_id: Number(b.nft_id), name: (b.name as string | null) ?? null, overall: Number(b.overall), positions: Array.isArray(b.positions) ? (b.positions as string[]) : null }))
     return { ok: true, value: { players, unread, checkedAt: d.checked_at, bands, best } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** Stored age multipliers (mfl_age_multipliers). An empty list = not computed yet; ageAdjusted then changes nothing. */
+export async function readMflAgeMultipliers(): Promise<Read<AgeMultiplier[]>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_age_multipliers"), "flow-items/mfl-age-multipliers")
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    return {
+      ok: true,
+      value: (data as Array<Record<string, unknown>>).map((r) => ({
+        age_band: Number(r.age_band), sales: Number(r.sales),
+        multiplier: r.multiplier === null || r.multiplier === undefined || !Number.isFinite(Number(r.multiplier)) ? null : Number(r.multiplier),
+      })),
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** One Player's rating change, bounded: the old value was read within 10 days of the change being seen. */
+export interface RatingChange { oldOverall: number; newOverall: number; oldReadAt: string; seenAt: string }
+
+/** Ratings that rose in the window (catalog walk, mfl_player_rating_changes). `windowFrom` null = nothing recorded in the window yet. */
+export interface RatingRisers {
+  playersRisen: number
+  playersFallen: number
+  windowFrom: string | null
+  windowTo: string | null
+  rows: Array<RatingChange & { player_id: number; name: string | null; positions: string[] | null }>
+}
+
+function ratingChange(d: Record<string, unknown>): RatingChange | null {
+  const o = Number(d.old_overall), n = Number(d.new_overall)
+  if (!Number.isInteger(o) || !Number.isInteger(n) || typeof d.old_read_at !== "string" || typeof d.seen_at !== "string") return null
+  return { oldOverall: o, newOverall: n, oldReadAt: d.old_read_at, seenAt: d.seen_at }
+}
+
+export async function readMflRatingRisers(days = 8, limit = 12): Promise<Read<RatingRisers>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_rating_risers", { p_days: days, p_limit: limit }), "flow-items/mfl-rating-risers")
+    if (error || !data || typeof data !== "object") return { ok: false, error: String(error?.message ?? "no data") }
+    const d = data as Record<string, unknown>
+    const risen = Number(d.players_risen), fallen = Number(d.players_fallen)
+    if (!Number.isInteger(risen) || !Number.isInteger(fallen) || !Array.isArray(d.rows)) return { ok: false, error: "rating risers: unexpected shape" }
+    const rows: RatingRisers["rows"] = []
+    for (const r of d.rows as Array<Record<string, unknown>>) {
+      const c = ratingChange(r)
+      if (!c || !Number.isSafeInteger(Number(r.player_id))) return { ok: false, error: "rating risers: unreadable row" }
+      rows.push({ ...c, player_id: Number(r.player_id), name: (r.name as string | null) ?? null, positions: Array.isArray(r.positions) ? (r.positions as string[]) : null })
+    }
+    return { ok: true, value: { playersRisen: risen, playersFallen: fallen, windowFrom: (d.window_from as string | null) ?? null, windowTo: (d.window_to as string | null) ?? null, rows } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** ok + null = no bounded change recorded for this Player (NOT "its rating never changed"). */
+export async function readMflPlayerRatingChange(playerId: number): Promise<Read<RatingChange | null>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_player_rating_change", { p_player_id: playerId }), "flow-items/mfl-player-rating-change")
+    if (error) return { ok: false, error: String(error.message ?? "read failed") }
+    if (data === null || data === undefined) return { ok: true, value: null }
+    const c = ratingChange(data as Record<string, unknown>)
+    return c ? { ok: true, value: c } : { ok: false, error: "rating change: unexpected shape" }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+export interface CatalogQuery {
+  minOverall?: number | null
+  maxOverall?: number | null
+  position?: string | null
+  maxAgeAtMint?: number | null
+  page?: number
+}
+
+export const CATALOG_PAGE_SIZE = 50
+/** get_mfl_player_catalog refuses an offset past 5,000: the last page the browser offers. */
+export const CATALOG_MAX_PAGE = 100
+
+export interface CatalogPlayer {
+  nft_id: number
+  name: string | null
+  overall: number
+  positions: string[] | null
+  age_at_mint: number | null
+  holder: { address: string; username: string | null; kind: PlayerHolder["kind"] } | null
+}
+
+/** Every MFL Player RPC has read from the chain, highest rated first. `holder` null = not found in a wallet RPC knows. */
+export async function readMflPlayerCatalog(q: CatalogQuery = {}): Promise<Read<{ rows: CatalogPlayer[]; hasMore: boolean; page: number }>> {
+  const page = Math.min(Math.max(Math.trunc(q.page ?? 1) || 1, 1), CATALOG_MAX_PAGE)
+  try {
+    const { data, error } = await boundedRead(
+      db.rpc("get_mfl_player_catalog", {
+        p_min_overall: q.minOverall ?? null, p_max_overall: q.maxOverall ?? null, p_position: q.position ?? null,
+        p_max_age_at_mint: q.maxAgeAtMint ?? null, p_limit: CATALOG_PAGE_SIZE, p_offset: (page - 1) * CATALOG_PAGE_SIZE,
+      }),
+      "flow-items/mfl-player-catalog",
+    )
+    if (error || !data || typeof data !== "object" || !Array.isArray((data as Record<string, unknown>).rows)) return { ok: false, error: String(error?.message ?? "no data") }
+    const d = data as { rows: Array<Record<string, unknown>>; has_more?: unknown }
+    return {
+      ok: true,
+      value: {
+        page,
+        hasMore: d.has_more === true && page < CATALOG_MAX_PAGE,
+        rows: d.rows.map((r) => {
+          const h = r.holder as Record<string, unknown> | null
+          const kind = h && (h.kind === "mfl" || h.kind === "unidentified" || h.kind === "system") ? h.kind : "collector"
+          return {
+            nft_id: Number(r.nft_id), name: (r.name as string | null) ?? null, overall: Number(r.overall),
+            positions: Array.isArray(r.positions) ? (r.positions as string[]) : null,
+            age_at_mint: r.age_at_mint === null || r.age_at_mint === undefined ? null : Number(r.age_at_mint),
+            holder: h && typeof h.address === "string" ? { address: h.address, username: (h.username as string | null) ?? null, kind } : null,
+          }
+        }),
+      },
+    }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }

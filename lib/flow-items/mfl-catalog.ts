@@ -216,6 +216,29 @@ export async function runMflCatalogWalk(db: Db, chain: Pick<CensusChain, "runScr
         counts.histogram_error = e instanceof Error ? e.message : String(e)
         problems.push(`rating histogram refresh failed (${counts.histogram_error})`)
       }
+      // The narrow table the catalog browser filters (mfl_player_facets) follows flow_items once a day.
+      try {
+        const { data, error } = await db.rpc("mfl_refresh_player_facets")
+        if (error) throw new Error(error.message)
+        const d = (data ?? {}) as Record<string, unknown>
+        if (!Number.isInteger(Number(d.facets)) || Number(d.facets) <= 0 || Number(d.facets) !== Number(d.players)) throw new Error(`facets ${String(d.facets)} of ${String(d.players)} Players`)
+        counts.facets = Number(d.facets)
+      } catch (e) {
+        counts.facets_error = e instanceof Error ? e.message : String(e)
+        problems.push(`catalog browser refresh failed (${counts.facets_error})`)
+      }
+      // Age multipliers (mfl_age_multipliers) are re-fit from the last 75 days of sales each day.
+      // Zero sales to learn from is a failure to report, not a table to leave silently stale.
+      try {
+        const { data, error } = await db.rpc("mfl_refresh_age_multipliers")
+        if (error) throw new Error(error.message)
+        const d = (data ?? {}) as Record<string, unknown>
+        if (!Number.isInteger(Number(d.sales)) || Number(d.sales) <= 0) throw new Error("no sale with a known age to learn from")
+        counts.age_multiplier_sales = Number(d.sales)
+      } catch (e) {
+        counts.age_multiplier_error = e instanceof Error ? e.message : String(e)
+        problems.push(`age multiplier refresh failed (${counts.age_multiplier_error})`)
+      }
     }
 
     // Coverage check, its own failure flag: never a fabricated 0.

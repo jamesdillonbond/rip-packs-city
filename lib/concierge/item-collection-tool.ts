@@ -20,7 +20,7 @@
 // Three states per part: a failed read is `status: "unavailable"`, never a zero; an empty
 // read is an answer; rows otherwise.
 
-import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRow, CompValue, HolderBoard, ItemOverview, ListingBoardQuery, ListingBoardRow, ListingsStatus, PlayerComps, Read, SquadBoard, SquadRank, UnpulledPool } from "@/lib/flow-items/read"
+import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRow, CompValue, HolderBoard, ItemOverview, ListingBoardQuery, ListingBoardRow, ListingsStatus, PlayerComps, RatingRisers, Read, SquadBoard, SquadRank, UnpulledPool } from "@/lib/flow-items/read"
 import type { Holdings } from "@/lib/flow-items/holdings"
 import type { FlowItemKind } from "@/lib/flow-items/registry"
 
@@ -29,7 +29,7 @@ export interface ItemCollectionToolDeps {
   /** Fresh-aware comparables (2026-11-29): fresh pulls sell 2–4× other Players at the same rating. */
   readPlayerComps: (days?: number) => Promise<Read<PlayerComps>>
   readFreshPlayers: (ids: number[]) => Promise<Read<Set<number>>>
-  compValueForPlayer: (comps: PlayerComps, overall: number | null, group: string | null, fresh: boolean) => CompValue | null
+  compValueForPlayer: (comps: PlayerComps, overall: number | null, group: string | null, fresh: boolean, ageAtMint?: number | null) => CompValue | null
   readClubLadder: (days?: number) => Promise<Read<ClubRow[]>>
   clubValueFor: (ladder: ClubRow[], division: number | null) => ClubValue | null
   readHoldings: (wallet: string, collection: "mfl" | "ballerz") => Promise<Holdings>
@@ -50,6 +50,8 @@ export interface ItemCollectionToolDeps {
   readMflSquadRank?: (address: string, players: number) => Promise<Read<SquadRank>>
   /** MFL (2026-12-06): Players still in MFL's distribution account, by rating band. */
   readMflUnpulledPool?: () => Promise<Read<UnpulledPool | null>>
+  /** MFL (2026-12-06): ratings that rose in the last week, from the catalog walk. */
+  readMflRatingRisers?: (days?: number, limit?: number) => Promise<Read<RatingRisers>>
 }
 
 /** The board's own age ceiling (lib/flow-items/read.ts LISTING_BOARD_DEFAULT_MAX_AGE; pinned equal by the tool's test). */
@@ -270,7 +272,7 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
             for (const it of h.items) {
               if (it.kind !== "player") continue
               players++
-              const v = it.read ? deps.compValueForPlayer(ladder.value, it.overall, deps.positionGroup(it.positions), freshIds.value.has(Number(it.nft_id))) : null
+              const v = it.read ? deps.compValueForPlayer(ladder.value, it.overall, deps.positionGroup(it.positions), freshIds.value.has(Number(it.nft_id)), Number.isInteger(Number((it.traits as Record<string, unknown> | null)?.ageAtMint)) ? Number((it.traits as Record<string, unknown>).ageAtMint) : null) : null
               if (v) {
                 sum += v.mean_usd
                 priced++
@@ -329,6 +331,24 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
             highest_rated_waiting: up.value.best.slice(0, 5).map((b) => ({ name: b.name ?? `Player #${b.nft_id}`, rating: b.overall, positions: b.positions, page: `${deps.siteBase}/mfl/item/player/${b.nft_id}` })),
             page: `${deps.siteBase}/mfl/overview#unpulled`,
             rule: "This is what MFL's distribution account holds — the account every Pack's Players come from. RPC does NOT know which Pack type draws which Player, or whether every Player there will ever be put in a Pack, so never state a Pack's odds or say a Pack 'can' or 'will' contain a Player; give the counts and say that.",
+          }
+  }
+
+  // 3d · MFL: ratings that rose (2026-12-06).
+  if (slug === "mfl" && deps.readMflRatingRisers) {
+    const rr = await deps.readMflRatingRisers(8, 10)
+    out.rating_risers = !rr.ok
+      ? { status: "unavailable", message: "The read failed — say so; never say no rating changed." }
+      : !rr.value.windowFrom || rr.value.rows.length === 0
+        ? { status: "none_recorded", message: "RPC has recorded no rating change in the last week — say that; it is not a claim that none happened." }
+        : {
+            status: "ok",
+            between: [rr.value.windowFrom, rr.value.windowTo],
+            players_whose_rating_rose: rr.value.playersRisen,
+            players_whose_rating_fell: rr.value.playersFallen,
+            biggest_rises: rr.value.rows.map((r) => ({ name: r.name ?? `Player #${r.player_id}`, positions: r.positions, was: r.oldOverall, now: r.newOverall, page: `${deps.siteBase}/mfl/item/player/${r.player_id}` })),
+            page: `${deps.siteBase}/mfl/overview#risers`,
+            rule: "Ratings are MFL's own, read from the chain; RPC re-reads every Player over seven days. Give the dates. Do not predict a rating or a price from a rise.",
           }
   }
 
