@@ -36,7 +36,7 @@ failure it documents.
 
 ## 2026-12-07 — 4 filings
 
-- [Second statement-timeout window ~3:26 → 5:23 AM PT 12-07 (after the 1:01 AM spell); `public_board_slow_count`=2 is from the 3:28 AM sweep; three daily pg_cron jobs 1/7 failed. Symptom; re-measure in a quiet window. rpc-daytime-monitor, LOW](2026-12-07T1606Z-rpc-daytime-monitor-second-night-timeout-window-3-to-5am.md)
+- [STEP 1 ANSWERED 12-07 9:31 AM PT (both boards far under budget alone; sweep is 12:28 PM PT, not 9:28) — Second statement-timeout window ~3:26 → 5:23 AM PT 12-07 (after the 1:01 AM spell); `public_board_slow_count`=2 is from the 3:28 AM sweep; three daily pg_cron jobs 1/7 failed. Symptom; re-measure in a quiet window. rpc-daytime-monitor, LOW](2026-12-07T1606Z-rpc-daytime-monitor-second-night-timeout-window-3-to-5am.md)
 
 - [`wallet_moments_cache` lock timeouts at 7:36 PM PT (`/api/cache-refresh` is_locked backfill) and 9:19 PM PT (`candy-wallet-refresh`, first failure after 6/6 ok since the fallback), both during an IO spell with autovacuum on wmc. Symptom; re-measure in a quiet window. rpc-daytime-monitor, LOW](2026-12-07T0706Z-rpc-daytime-monitor-wmc-lock-timeouts-under-spell.md)
 

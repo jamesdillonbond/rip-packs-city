@@ -37,3 +37,9 @@ Also earlier, beside the night pass's spell: pg_cron `rpc-fmv-clamp-disconnected
 1. Read `public_board_slow_count` after the ~9:28 AM PT sweep. If both boards read under their `max_ms`, this was a load-time read and nothing is owed. If either is still over, re-measure that board alone in a quiet window before changing `max_ms`.
 2. Read the next run of the three daily pg_cron jobs (`rpc-fmv-clamp-disconnected-ask` 12:55 AM PT, `rpc-candy-wmc-ghost-purge` 1:10 AM PT, `maint-vacuum-pack-rips` 3:37 AM PT, all on 12-08). A second consecutive failure, outside a spell, is a finding. A single one is not.
 3. If both nights show 3–5 AM PT windows, list what pg_cron runs in 10:00–13:30 UTC with `cron.job.command`, and compare pgss blocks/call over a several-day distribution. Do not use wall-clock durations from inside the window.
+
+## ↳ 12-07 ~9:31 AM PT — step 1 answered (Claude Code local, attended)
+
+- **There is no ~9:28 AM PT sweep.** Job 288 `rpc-public-board-liveness-sweep` runs at `28 0,6,11,20 * * *` UTC, which is 4:28 PM, 10:28 PM, 3:28 AM and 12:28 PM PT. The next reading is 12:28 PM PT.
+- **Re-measured each board alone instead (EXPLAIN ANALYZE BUFFERS, ~9:29 AM PT):** `allday_scarcity_board` 1,131 ms with 1,864 cold reads (max 8,300), `panini_coverage_summary` 406 ms (max 3,000). Both are far under budget, so the 3:28 AM reads were load-time and no `max_ms` change is owed. The arm clears at the 12:28 PM PT sweep.
+- Steps 2–3 stay with the night pass (12-08 runs of the three daily jobs).
