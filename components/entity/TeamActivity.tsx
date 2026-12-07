@@ -15,6 +15,9 @@ export interface ActivityRow {
   /** Pinnacle only: the pin's own name — the row title (tileSubject). */
   pin_name?: string | null
   set_name: string | null
+  /** The edition's own name (get_set_activity, 2026-12-06). Titles a row with no player,
+   *  team or pin — 11,866 Candy editions — instead of the set name every row shares. */
+  edition_name?: string | null
   // Team-moment display: team moments (player_name null) read "{team} {play}".
   team_name?: string | null
   play_type?: string | null
@@ -32,7 +35,7 @@ function MomentLink({ collectionUrlSlug, row }: { collectionUrlSlug: string; row
       href={editionRouteHref(collectionUrlSlug, row.route_slug)}
       style={{ color: "var(--rpc-text-primary)", textDecoration: "none", fontFamily: "var(--font-display)", fontWeight: 700, letterSpacing: "0.02em" }}
     >
-      {tileSubject({ pin_name: row.pin_name, player_name: row.player_name, team_name: row.team_name, play_type: row.play_type, name: row.set_name })}
+      {tileSubject({ pin_name: row.pin_name, player_name: row.player_name, team_name: row.team_name, play_type: row.play_type, name: row.edition_name ?? row.set_name })}
     </Link>
   )
 }
