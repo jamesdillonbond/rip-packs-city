@@ -376,7 +376,8 @@ export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: st
 //
 // A Seaport listing is a signed order OpenSea holds, not a chain event, so asks come from
 // OpenSea's API, which needs a key: OPENSEA_API_KEY (opensea.io → Settings → Developer).
-// ⛔ NOT RUNNING until that env var exists (12-06): the route skips this step without one.
+// RUNNING since 2026-12-06 8:12 PM PT (Trevor set the key in Vercel); watched as
+// `ballerz-opensea-asks`. Without the env var the route skips this step and claims nothing.
 // OpenSea also issues a no-signup free-tier key from one call (`POST /api/v2/auth/keys`, 600
 // reads an hour, expires after 7 days). The whole read below was proven with one from a cloud
 // session (key 201 → contract → 4 listings), but that call answered `HTTP 429` to Vercel on 3 of
