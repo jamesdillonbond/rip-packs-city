@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 10:26 PM PT — MFL comparable-sales ladders are read once per 10 minutes per instance, not on every render (Claude Code cloud)
+
+- **What:** `lib/flow-items/read.ts` `readPlayerComps` keeps a COMPLETE read of its three ladders (`get_mfl_comp_ladder`, `get_mfl_comp_ladder_fresh`, `get_mfl_fresh_age_ladder`) for `PLAYER_COMPS_TTL_MS` (10 min) and shares one in-flight read between concurrent callers. A failed read, or one whose age ladder failed, is never kept. 4 new tests in `__tests__/lib-flow-items-read.test.ts`; planted "cache an incomplete read" and "ignore the TTL" each turned one red.
+- **Why:** the ladders take no Player argument, yet every MFL page render, holdings read and concierge answer rebuilt them. pg_stat_statements over 9 min at ~10:10 PM PT: 353–378 calls of each (~38/min), ~180 s of database time and ~7.4M buffers, the largest consumer in the window. `usage_events` held 22 page views in 30 min, so the renders are crawlers. Ranges come from 30 days of sales; 10 minutes of age moves none.
+- **Watch:** the three ladders' call rate in pg_stat_statements should fall well below ~38/min once the deploy is live.
+- **Revert:** `git revert` the commit "mfl: cache the comparable-sales ladders" (code only).
+
 ### 2026-12-06 8:48 PM PT — Sentinel Panini arm: serial-paging leg samples 5,000 captures, not 20,000 (Claude Code cloud)
 
 - **What:** migration `20261207044347` `audit_20261206_sentinel_panini_health_5k_capture_sample`. `sentinel_panini_health()`'s serial-paging leg reads the newest 5,000 `panini_card_serials` captures instead of 20,000, and the function returns `newest_captures_sample: 5000`. `app/api/sentinel/route.ts` builds the leg's label from that number, falling back to "20k" when it is absent. There is one new test in `__tests__/api-sentinel-deep.test.ts`, proven red on a hardcoded label.
