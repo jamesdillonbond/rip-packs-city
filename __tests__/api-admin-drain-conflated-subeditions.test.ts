@@ -93,6 +93,27 @@ describe("/api/admin/drain-conflated-subeditions", () => {
   // than pinning an exact number, so retuning is free but a silent revert to a
   // starving value reds CI. If arrival ever exceeds this, raise the limit — do not
   // relax the assertion.
+  // 2026-12-07: the edge fn's DEFAULT_BATCH_SIZE is the one daily drain size. A hardcoded
+  // `batch_size: 20000` here kept the 12-06 raise to 40,000 from applying (12:36 PM PT run: 20,000).
+  it("triggers the on-chain resolver WITHOUT a batch_size, so the edge fn's default governs", async () => {
+    process.env.RPC_ADMIN_TOKEN = "secret"
+    process.env.INGEST_SECRET_TOKEN = "ingest"
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://sb.example"
+    const bodies: unknown[] = []
+    vi.stubGlobal("fetch", async (url: string, init?: { body?: string }) => {
+      if (String(url).includes("/functions/v1/backfill-topshot-subeditions")) bodies.push(JSON.parse(init?.body ?? "null"))
+      return { ok: true, status: 202, json: async () => ({}), text: async () => "" }
+    })
+    try {
+      const res = await POST(adminReq("https://t/api/admin/drain-conflated-subeditions", { authorization: "Bearer secret" }))
+      expect(res.status).toBe(200)
+      expect(bodies).toHaveLength(1)
+      expect(bodies[0]).not.toHaveProperty("batch_size")
+    } finally {
+      delete process.env.NEXT_PUBLIC_SUPABASE_URL
+    }
+  })
+
   it("drains collision knots faster than they arrive (p_limit must beat ~8.3/night)", async () => {
     process.env.RPC_ADMIN_TOKEN = "secret"
     await POST(adminReq("https://t/api/admin/drain-conflated-subeditions", { authorization: "Bearer secret" }))

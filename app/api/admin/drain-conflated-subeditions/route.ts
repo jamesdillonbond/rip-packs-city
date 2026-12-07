@@ -80,7 +80,11 @@ async function triggerSubeditionBackfill(): Promise<string> {
     const res = await fetch(`${base}/functions/v1/backfill-topshot-subeditions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ batch_size: 20000 }),
+      // 2026-12-07: no batch_size — the edge fn's DEFAULT_BATCH_SIZE is the one daily drain
+      // size. A hardcoded 20000 here kept the 12-06 raise to 40,000 from ever applying (the
+      // 12-07 12:36 PM PT run requested 20,000). The fn answers "accepted" at once and drains
+      // under EdgeRuntime.waitUntil, so the size does not touch this fetch's 20 s timeout.
+      body: JSON.stringify({}),
       signal: AbortSignal.timeout(20000),
     });
     return `${res.status}`;
