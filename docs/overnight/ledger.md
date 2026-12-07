@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 8:10 PM PT — 🚀 deploy (code comment) — a real production build so `OPENSEA_API_KEY` is picked up (Cowork cloud, attended; Trevor: "I've redeployed")
+
+- **Why:** Trevor created the OpenSea key and set it in Vercel, then redeployed; `task=evm` at 8:10 PM PT still answered `asks.attempted=false`. The last four production deployments are all CANCELED: each was a docs-only tip, so `ignoreCommand` skipped the build and no deployment carries the new variable.
+- **What:** a one-line comment in `app/api/flow-items-indexer/route.ts` (non-docs file) to force a build. No behaviour change.
+- **Revert:** not needed.
+
 ### 2026-12-06 8:01 PM PT — Pipeline alerts triaged; lapsed `allday-drop-windows` cadence exemption retired (Claude Code cloud; Trevor: "Work on these")
 
 - **Shipped (DB):** migration `20261207040031_audit_20261206_retire_lapsed_allday_drop_windows_cadence_exemption`. It archives the row to `flowty_archive.audit_20261206_cadence_exempt_allday_drop_windows` (1 row), then deletes it.
