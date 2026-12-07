@@ -204,3 +204,12 @@ describe("the squeeze board's player field has a phone line", () => {
     expect(m![1].length).toBeLessThanOrEqual(13)
   })
 })
+
+describe("the value page's retry box fits at 320", () => {
+  it("on a phone the input and GO button give up side padding, and GO sits on the fill red", () => {
+    const src = stripComments(readFileSync(join(__dirname, "..", "app/share/[wallet]/ShareEmptyState.tsx"), "utf8"))
+    expect(src).toMatch(/padding: narrowViewport \? "0 12px" : "0 16px"/)
+    expect(src).toMatch(/padding: narrowViewport \? "0 14px" : "0 20px"/)
+    expect(src).toMatch(/background: "var\(--rpc-red-fill, #D93529\)"/)
+  })
+})

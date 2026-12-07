@@ -317,7 +317,8 @@ export default function ShareEmptyState({ wallet }: { wallet: string }) {
             style={{
               flex: 1,
               minWidth: 0,
-              padding: "0 16px",
+              // 12px a side on a phone: at 320 the short line needed 173 px against 163.
+              padding: narrowViewport ? "0 12px" : "0 16px",
               background: "transparent",
               border: "none",
               outline: "none",
@@ -330,11 +331,12 @@ export default function ShareEmptyState({ wallet }: { wallet: string }) {
             type="submit"
             disabled={pending}
             style={{
-              background: "var(--rpc-red, #E03A2F)",
+              // The fill red, made for a white label (the brand red reads 4.36:1).
+              background: "var(--rpc-red-fill, #D93529)",
               border: "none",
               // brand-exception: white label on the red button — theme-independent
               color: "#fff",
-              padding: "0 20px",
+              padding: narrowViewport ? "0 14px" : "0 20px",
               fontFamily: "monospace",
               fontWeight: 700,
               fontSize: 12,
