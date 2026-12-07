@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 8:48 PM PT — Sentinel Panini arm: serial-paging leg samples 5,000 captures, not 20,000 (Claude Code cloud)
+
+- **What:** migration `20261207044347` `audit_20261206_sentinel_panini_health_5k_capture_sample`. `sentinel_panini_health()`'s serial-paging leg reads the newest 5,000 `panini_card_serials` captures instead of 20,000, and the function returns `newest_captures_sample: 5000`. `app/api/sentinel/route.ts` builds the leg's label from that number, falling back to "20k" when it is absent. There is one new test in `__tests__/api-sentinel-deep.test.ts`, proven red on a hardcoded label.
+- **Why:** the Sentinel's Panini Ingest arm read "INCONCLUSIVE (db saturated) — statement timeout" on 3 of the 4 runs logged 12-06. The function averaged 7.4 s (max 29.9 s, at the 30 s cap) and 61.9k buffers a call. The serials leg was 13.7 s of that, 14k cold reads: every sampled row is a heap fetch. At 5,000 rows it costs 4.65k buffers, down from 17.6k. Across the 26 h window, 192 consecutive 5,000-row slices all read a max of 139 or more against the ≤ 30 regression bar, so the leg still sees the property.
+- **Read back:** applied version 20261207044347; live `prosrc` md5 equals the file body (9761db52…); anon has no execute grant; live result reads 390 at the 5k sample.
+- **Watch:** the Sentinel's Panini Ingest check should stop reading INCONCLUSIVE.
+- **Revert:** re-apply the body from `20261201022909_audit_20261130_sentinel_panini_health_one_pass_over_runs.sql`, and `git revert` the commit "sentinel: Panini arm samples 5k captures".
+
 ### 2026-12-06 · 8:35 PM PT — 🗄 alert hygiene — `ballerz-opensea-asks` failure-rate alert (build-day runs) suppressed until it clears itself (Cowork cloud, attended; Trevor: "Keep going")
 
 - **What:** the alert board showed `ballerz-opensea-asks` HIGH, "6/6 runs failed": six runs by hand from 2:24 to 3:53 PM PT, before the lane had a key (3 × HTTP 403 page read, 3 × HTTP 429 free-key call; both approaches removed). The run with Trevor's key at 8:12 PM PT was ok. Migration `20261207043450_audit_20261206_ballerz_opensea_asks_failure_rate_bounded_suppression` (premise-checked) adds a `pipeline_alert_suppression` row that expires 4 PM PT 12-08, when those rows leave the window. The cadence watch still pages; both suppression drift checks read empty.
