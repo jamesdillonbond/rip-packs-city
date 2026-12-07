@@ -50,7 +50,7 @@ failure it documents.
 
 - [Candy: on 75 of 227 scored sales the published price sat > 10 % below a plain median of the edition's own recent sales (26.7 % within ±25 % vs 50.7 %); backtest 44.4 % / 35.0 %; worked example and paired query — Cowork Candy audit, MEDIUM](2026-12-06T1845Z-cowork-candy-thin-edition-price-held-below-its-own-sales.md)
 
-- [`rpc-topshot-unsold-tier-comps` 5:41 PM PT tick timed out at 120 s on 12-03 and 12-05 (2/12; other ticks 24–45 s) — symptom, quiet-window re-measure — rpc-daytime-monitor, LOW](2026-12-06T0410Z-rpc-daytime-monitor-unsold-tier-comps-541pm-tick-timeouts.md)
+- [✅ FIXED 12-07 9:37 AM PT (read scanned all 530k Top Shot sales; scoped to L/U editions, 17.6 s → 1.0 s, `20261207173657`) — `rpc-topshot-unsold-tier-comps` 5:41 PM PT tick timed out at 120 s on 12-03 and 12-05 (2/12; other ticks 24–45 s) — symptom, quiet-window re-measure — rpc-daytime-monitor, LOW](2026-12-06T0410Z-rpc-daytime-monitor-unsold-tier-comps-541pm-tick-timeouts.md)
 
 - [✅ CLOSED 12-06 5:46 PM PT (single spike: 1 analytics timeout in 60 ticks, drift slot max 19 s over 24 h) — Three slow reads 4:55–5:04 PM PT 12-05 (Panini sales-analytics refresh 120 s timeout after 11 clean ticks; drift slot 3 s → 42 s; set-activity timeout) — symptom, quiet-window re-measure — rpc-daytime-monitor, LOW](2026-12-06T0105Z-rpc-daytime-monitor-five-pm-slow-read-cluster.md)
 

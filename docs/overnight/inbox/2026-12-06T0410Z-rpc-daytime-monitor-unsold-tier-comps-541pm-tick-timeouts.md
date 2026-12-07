@@ -19,3 +19,10 @@ Positive control at 8:04 PM PT: 0 active sessions, 0 in IO wait. Not in a spell 
 - Vercel: production `b33b818` READY. The later commits are docs-only CANCELED (expected). The 3 h runtime errors are 3 long-standing groups (trophy-challenges probe, set activity, ipfs-media).
 - CI guards on `d477acb` (cloud clone): 6/6 pass.
 - Dashboards: 16 source files = the 13 live plus 3 retired. All 71 objects the 13 live sources read exist.
+
+## ↳ 12-07 ~9:37 AM PT — FIXED: the cost was the read, not the 5:41 PM slot (Claude Code local, attended)
+
+- **Overlap read (8 days of `cron.job_run_details`):** no heavy pg_cron job shares the 01:41Z slot. Every job overlapping it averages ≤ 38 s. So the slot was only where an expensive read crossed 120 s in a busy minute.
+- **The read (EXPLAIN ANALYZE BUFFERS, quiet window ~9:33 AM PT):** the `s` CTE scanned all 529,552 Top Shot sales in 180 days (383,291 buffers, 46,064 from disk, 17.6 s) before joining the 2,106 LEGENDARY/ULTIMATE editions, to keep 5,280 sales.
+- **Shipped** `20261207173657_audit_20261207_topshot_unsold_tier_comps_reads_only_lu_sales`: the same body plus `m.edition_id = ANY (ARRAY(<L/U ids>))`. The read is now 44,459 buffers in 1.0 s. Output equivalent: 63 = 63 rows, EXCEPT ALL 0 / 0. A real run at 9:37 AM PT: ok, 63 written, **1.8 s** (calm ticks were 21–43 s before).
+- **Falsifier:** the 5:41 PM PT tick tonight and on the next evenings reads a few seconds. A timeout there now would mean contention, not this read.
