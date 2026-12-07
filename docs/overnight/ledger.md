@@ -12,6 +12,22 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 7:50 PM PT — `/insights/drops` on the snapshot ladder (Claude Code cloud)
+
+- **Shipped:**
+  - New board key `drops`, warmed every 15 minutes by `refresh-insights-cache` (13 boards).
+  - New builder `lib/insights/drops-default.ts`.
+  - The page now serves, in order: a fresh snapshot, then a live read, then the last snapshot under its own age, then the degraded notice.
+  - The "Updated" line is a `<FreshnessStamp>`, as every ladder board renders one.
+  - New test `__tests__/insights-drops-on-the-snapshot-ladder.test.tsx`. Two planted defects each turned it red: a board rendered on a failed read, and a render-clock stamp.
+- **Why:** standing rule (ready queue item 3). `board-census` named `/insights/drops` on two consecutive production builds, 5:04 and 5:16 PM PT, each baking the "could not be loaded" notice into the served page.
+  - It is the only board named twice in the 100 Smoke runs read (all of 12-06).
+  - Named once each: `allday-set-squeeze`, `market-cap`, `rookie-board`. Not moved; the rule waits for a repeat.
+- **Caching rule:**
+  - A read that returned is cached even with a source unread. Its `complete_at` travels with it, so the page still names the unread source.
+  - A thrown read is never cached.
+- **Revert:** revert the commit with the message "insights: drops board on the snapshot ladder". A leftover `public_board_snapshots` row with key `drops` is harmless; delete it if wanted.
+
 ### 2026-12-06 7:27 PM PT — Mobile sweep sees a control clipped by an `overflow:hidden` parent (Claude Code cloud)
 
 - **Shipped:** `scripts/qa/mobile-sweep.mjs` records `clippedCtl` per page and tallies `withClippedControls`. It counts controls that straddle the right edge of the viewport inside an `overflow:hidden`/`clip` ancestor, with no scroll container between them. The `scripts/qa/README.md` reading rule is added.
