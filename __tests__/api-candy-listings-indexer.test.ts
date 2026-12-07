@@ -28,6 +28,8 @@ const state = vi.hoisted(() => ({
   ready: true,
   rate: 150 as number | null,
   sets: [{ key: "base26", meSymbol: "candy-mlb-icons", editionKeyPrefix: null }] as any[],
+  packSyncCalls: [] as any[],
+  packSync: (async () => ({ seen: 0, live: 0 })) as (opts: any) => Promise<{ seen: number; live: number }>,
 }))
 
 vi.mock("next/server", async (importOriginal) => {
@@ -41,6 +43,11 @@ vi.mock("@/lib/supabase", () => ({
     {},
     { get: (_t, prop) => (state.sb as Record<PropertyKey, unknown>)[prop] },
   ),
+}))
+// The escrow rule itself is tested in lib-candy-product-pack-asks; here only WHEN the indexer judges a set.
+vi.mock("@/lib/candy/product-pack-asks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/candy/product-pack-asks")>()),
+  syncProductPackAsks: async (_db: unknown, opts: any) => { state.packSyncCalls.push(opts); return state.packSync(opts) },
 }))
 vi.mock("@/lib/chains/solana/das", () => ({
   solUsd: async () => state.rate,
@@ -108,6 +115,8 @@ afterEach(() => {
 })
 beforeEach(() => {
   state.sets = [{ key: "base26", meSymbol: "candy-mlb-icons", editionKeyPrefix: null }]
+  state.packSyncCalls = []
+  state.packSync = async () => ({ seen: 0, live: 0 })
   process.env.INGEST_SECRET_TOKEN = "candy-token"
   state.afterCbs.length = 0
   state.ready = true
@@ -930,5 +939,61 @@ describe("candy-listings-indexer — every Candy set (2026-11-08)", () => {
     expect(urls.some((u) => u.includes("/collections/gold-symbol/activities"))).toBe(true)
     expect(urls.some((u) => u.includes("/collections/candy-mlb-icons/listings"))).toBe(true)
     expect((logRun(spy.rpcCalls)?.p_extra as Record<string, unknown>).sweep_complete).toBe(true)
+  })
+})
+
+// 2026-12-06 — sealed packs of the registry sets that have no pack registry (All-Star Game, Gold, …)
+// were dropped as "not a Candy asset". Their asks are judged per set against the chain
+// (lib/candy/product-pack-asks.ts), only behind a book read to its end that returned something.
+describe("candy-listings-indexer — sealed-pack asks of the non-Base registry sets (2026-12-06)", () => {
+  const BASE = { key: "base26", meSymbol: "candy-mlb-icons", editionKeyPrefix: null, writesPacks: true, collectionAddress: "BASECOL" }
+  const GOLD = { key: "gold26", meSymbol: "gold-symbol", editionKeyPrefix: "gold26", writesPacks: false, collectionAddress: "GOLDCOL" }
+  const packAsk = (pda: string, mint: string) => ({ pdaAddress: pda, tokenMint: mint, seller: "S", price: 0.5, tokenSize: 1, token: { attributes: [{ trait_type: "Item Type", value: "Pack" }] } })
+  const stranger = (pda: string, mint: string) => ({ pdaAddress: pda, tokenMint: mint, seller: "S", price: 0.5, tokenSize: 1, token: { attributes: [{ trait_type: "Item Type", value: "Collectible" }] } })
+
+  it("hands a set's pack-typed asks to the escrow check under that set's collection, and reports what was confirmed", async () => {
+    state.sets = [BASE, GOLD]
+    state.packSync = async () => ({ seen: 2, live: 1 })
+    fetchMock = installFetchMock([
+      jsonRoute("/collections/gold-symbol/listings", [packAsk("K1", "PK1"), packAsk("K2", "PK2"), stranger("X1", "NOT_CANDY")]),
+      jsonRoute("/collections/candy-mlb-icons/listings", [packAsk("B1", "BASE_UNKNOWN")]),
+      jsonRoute("/activities", []),
+    ])
+    const spy = install({ candy_listings: { data: [] }, candy_pack_listings: { data: [] } })
+    await POST(req())
+    await runDeferred()
+    // The Base Series has its own pack registry: it is never judged here, whatever its book holds.
+    expect(state.packSyncCalls).toHaveLength(1)
+    expect(state.packSyncCalls[0].address).toBe("GOLDCOL")
+    expect(state.packSyncCalls[0].asks.map((l: MeListing) => l.pdaAddress)).toEqual(["K1", "K2"])
+    const log = logRun(spy.rpcCalls)
+    expect(log?.p_ok).toBe(true)
+    expect(log?.p_extra).toMatchObject({ product_pack_asks_seen: 2, product_pack_asks_live: 1, product_pack_sets_judged: 1 })
+  })
+
+  it("a set with listings but no pack ask is still judged (so a sold ask is retired); an EMPTY book judges nothing", async () => {
+    state.sets = [GOLD, { ...GOLD, key: "quest26", meSymbol: "quest-symbol", collectionAddress: "QUESTCOL" }]
+    fetchMock = installFetchMock([
+      jsonRoute("/collections/gold-symbol/listings", [stranger("X1", "NOT_CANDY")]),
+      jsonRoute("/collections/quest-symbol/listings", []),
+      jsonRoute("/activities", []),
+    ])
+    install({ candy_listings: { data: [] }, candy_pack_listings: { data: [] } })
+    await POST(req())
+    await runDeferred()
+    expect(state.packSyncCalls.map((c) => [c.address, c.asks.length])).toEqual([["GOLDCOL", 0]])
+  })
+
+  it("a failed escrow check fails the run and names the set — it never reads as 'no asks'", async () => {
+    state.sets = [GOLD]
+    state.packSync = async () => { throw new Error("pack asks chain read: chain getMultipleAccounts HTTP 429") }
+    fetchMock = installFetchMock([jsonRoute("/collections/gold-symbol/listings", [packAsk("K1", "PK1")]), jsonRoute("/activities", [])])
+    const spy = install({ candy_listings: { data: [] }, candy_pack_listings: { data: [] } })
+    await POST(req())
+    await runDeferred()
+    const log = logRun(spy.rpcCalls)
+    expect(log?.p_ok).toBe(false)
+    expect(String(log?.p_error)).toContain("product pack asks gold26: pack asks chain read: chain getMultipleAccounts HTTP 429")
+    expect(log?.p_extra).toMatchObject({ product_pack_sets_judged: 0, product_pack_asks_live: 0 })
   })
 })

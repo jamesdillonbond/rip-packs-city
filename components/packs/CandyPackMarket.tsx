@@ -59,7 +59,8 @@ interface PackMarketResponse {
   asks_error: boolean
   sales: { serial: number | null; priceUsd: number | null; priceSol: number | null; marketplace: string | null; soldAt: string | null }[] | null
   /** Sealed packs of Candy's other products with recorded sales (2026-12-06). null = the read failed. */
-  other_products?: { name: string; brandSlug: string | null; salesAll: number | null; sales30d: number | null; median30dUsd: number | null; lastSaleAt: string | null; lastSaleUsd: number | null }[] | null
+  other_products?: { name: string; brandSlug: string | null; salesAll: number | null; sales30d: number | null; median30dUsd: number | null; lastSaleAt: string | null; lastSaleUsd: number | null; asks?: number | null; lowestAskUsd?: number | null; asksCheckedAt?: string | null }[] | null
+  other_products_asks_error?: boolean
   /** Recorded pack sales not matched to a product yet; null = that count could not be read. */
   other_products_pending?: number | null
   sales_error: boolean
@@ -363,7 +364,7 @@ export default function CandyPackMarket() {
       </Section>
 
       {/* 2026-12-06: Candy sells sealed packs for many products (DC comics, All-Star Game, older MLB sets).
-          RPC records their sales but models only the Base pack above, so this is a sales list — no EV, no asks. */}
+          RPC records their sales and their confirmed Magic Eden asks but models only the Base pack above — no EV. */}
       <Section title="Other sealed Candy packs">
         {data.other_products === undefined ? null : data.other_products === null ? (
           <Note>Sales of other Candy packs couldn&apos;t load right now.</Note>
@@ -378,11 +379,12 @@ export default function CandyPackMarket() {
         ) : (
           <>
             <div style={{ overflowX: "auto" }} data-testid="candy-other-packs">
-              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 480 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 560 }}>
                 <thead>
                   <tr>
                     <th scope="col" style={th}>Pack</th>
                     <th scope="col" style={th}>Brand</th>
+                    <th scope="col" style={th}>Lowest ask</th>
                     <th scope="col" style={th}>Last sale</th>
                     <th scope="col" style={th}>Median, 30 days</th>
                     <th scope="col" style={th}>Sales recorded</th>
@@ -399,6 +401,16 @@ export default function CandyPackMarket() {
                           </Link>
                         ) : "—"}
                       </td>
+                      <td style={td} data-testid="candy-other-pack-ask">
+                        {/* Three states: not judged / judged with none standing / a confirmed ask. */}
+                        {p.asks == null
+                          ? "—"
+                          : p.asks === 0
+                            ? "none confirmed"
+                            : p.lowestAskUsd == null
+                              ? `${count(p.asks)} listed`
+                              : `${usd(p.lowestAskUsd)} · ${count(p.asks)} listed`}
+                      </td>
                       <td style={td}>{usd(p.lastSaleUsd)} · {ptDate(p.lastSaleAt)}</td>
                       <td style={td}>{p.sales30d ? `${usd(p.median30dUsd)} · ${count(p.sales30d)} sale${p.sales30d === 1 ? "" : "s"}` : "no sale in 30 days"}</td>
                       <td style={td}>{count(p.salesAll)}</td>
@@ -410,6 +422,9 @@ export default function CandyPackMarket() {
             <div style={{ marginTop: 8 }}>
               <Note>
                 Sales RPC has recorded on Magic Eden and OpenSea, newest first. RPC does not model these packs&apos; contents, so there is no pull value for them.
+                {data.other_products_asks_error
+                  ? " Asks couldn't load right now."
+                  : " An ask counts only while Magic Eden holds the pack for sale, checked a few times a day; a dash means that pack hasn't been checked yet."}
                 {data.other_products_pending ? ` ${count(data.other_products_pending)} more recorded pack sales are still being matched to their product.` : ""}
               </Note>
             </div>

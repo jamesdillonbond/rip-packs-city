@@ -100,6 +100,25 @@ describe("CandyPackMarket", () => {
       expect(c.textContent).toContain("7 more recorded pack sales are still being matched")
     })
 
+    it("the Lowest ask cell has three states: a confirmed ask, checked with none, and not checked — never a 0 for the last", async () => {
+      mockFetch(200, payload({ other_products: [
+        { ...prod, asks: 2, lowestAskUsd: 58.1, asksCheckedAt: "2026-12-07T01:00:00Z" },
+        { ...prod, name: "Zero", asks: 0, lowestAskUsd: null, asksCheckedAt: "2026-12-07T01:00:00Z" },
+        { ...prod, name: "Unchecked", asks: null, lowestAskUsd: null, asksCheckedAt: null },
+      ], other_products_pending: 0, other_products_asks_error: false }))
+      const c = await mount()
+      const cells = [...c.querySelectorAll('[data-testid="candy-other-pack-ask"]')].map((n) => n.textContent)
+      expect(cells).toEqual(["$58.10 · 2 listed", "none confirmed", "—"])
+      expect(c.textContent).toContain("An ask counts only while Magic Eden holds the pack for sale")
+    })
+
+    it("a failed asks read says asks couldn't load and shows no 'none confirmed'", async () => {
+      mockFetch(200, payload({ other_products: [{ ...prod, asks: null, lowestAskUsd: null, asksCheckedAt: null }], other_products_pending: 0, other_products_asks_error: true }))
+      const c = await mount()
+      expect(c.textContent).toContain("Asks couldn't load right now")
+      expect(c.textContent).not.toContain("none confirmed")
+    })
+
     it("a failed read says so — never 'no sales recorded'", async () => {
       mockFetch(200, payload({ other_products: null, other_products_pending: null }))
       const c = await mount()

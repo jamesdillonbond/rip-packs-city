@@ -194,12 +194,17 @@ export async function readCandyPackMarketForConcierge(base: string, fetchImpl: t
               sales_30d: num(p.sales30d),
               median_30d_usd: num(p.median30dUsd),
               sales_recorded: num(p.salesAll),
+              // null = this pack's asks have not been checked; 0 = checked, none confirmed.
+              confirmed_asks: num(p.asks),
+              lowest_confirmed_ask_usd: num(p.lowestAskUsd),
+              asks_checked_at: p.asksCheckedAt ?? null,
             })),
+            asks_read_failed: b.other_products_asks_error === true,
             sales_not_yet_matched_to_a_product: num(b.other_products_pending),
-            note: "Sales only — RPC has no pull value, supply or asks for these packs. If products is empty while sales_not_yet_matched_to_a_product is above 0, say other Candy pack sales are recorded but not yet matched to their product; never say Candy has only one pack product, and never say no other pack has sold.",
+            note: "RPC has sales and confirmed Magic Eden asks for these packs — no pull value and no supply. confirmed_asks null means that pack's asks have not been checked (say so; never say it has no asks); 0 means checked with none confirmed. If products is empty while sales_not_yet_matched_to_a_product is above 0, say other Candy pack sales are recorded but not yet matched to their product; never say Candy has only one pack product, and never say no other pack has sold.",
           },
       how_to_read:
-        "rip_verdict compares the pack's value to the cheapest confirmed ask (retail when nothing is listed). Only typical_pack_beats_cost may be described as a pack that usually pays; positive_on_mean_only means the average is carried by rare Rainbow pulls and a typical pack is worth less than it costs. Candy sells ONE pack product; it is NOT in the Flow pack tables.",
+        "rip_verdict compares the pack's value to the cheapest confirmed ask (retail when nothing is listed). Only typical_pack_beats_cost may be described as a pack that usually pays; positive_on_mean_only means the average is carried by rare Rainbow pulls and a typical pack is worth less than it costs. These figures and rip_verdict are the 2026 Base Series pack ONLY — the one pack RPC models; Candy's other sealed packs are in other_sealed_packs (sales and confirmed asks, no verdict). None of them is in the Flow pack tables.",
       packs_tab_url: `${base}/${CANDY_URL_SLUG}/packs`,
       note: "RPC is read-only — link the Packs tab; never offer to buy.",
     })

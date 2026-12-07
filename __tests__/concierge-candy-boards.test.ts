@@ -94,9 +94,18 @@ describe("readCandyPackMarketForConcierge", () => {
     const prod = { name: "Batman (1940-2011) #181", brandSlug: "dc", salesAll: 12, sales30d: 3, median30dUsd: 19.54, lastSaleAt: "2026-12-05T02:25:37Z", lastSaleUsd: 19.54 }
     it("carries each other product's recorded sales", async () => {
       const r = JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch({ ...body(5, 15), other_products: [prod], other_products_error: false, other_products_pending: 0 }).f))
-      expect(r.other_sealed_packs.products).toEqual([{ pack: "Batman (1940-2011) #181", brand: "dc", last_sale_usd: 19.54, last_sale_at: "2026-12-05T02:25:37Z", sales_30d: 3, median_30d_usd: 19.54, sales_recorded: 12 }])
+      expect(r.other_sealed_packs.products).toEqual([{ pack: "Batman (1940-2011) #181", brand: "dc", last_sale_usd: 19.54, last_sale_at: "2026-12-05T02:25:37Z", sales_30d: 3, median_30d_usd: 19.54, sales_recorded: 12, confirmed_asks: null, lowest_confirmed_ask_usd: null, asks_checked_at: null }])
+      expect(r.other_sealed_packs.asks_read_failed).toBe(false)
       expect(r.other_sealed_packs.sales_not_yet_matched_to_a_product).toBe(0)
       expect(r.other_sealed_packs.note).toMatch(/never say Candy has only one pack product/)
+    })
+    it("carries a product's confirmed asks; unchecked stays null and the note forbids reading it as none", async () => {
+      const r = JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch({ ...body(5, 15), other_products: [{ ...prod, asks: 2, lowestAskUsd: 58.1, asksCheckedAt: "2026-12-07T01:00:00Z" }, { ...prod, name: "Zero", asks: 0, lowestAskUsd: null, asksCheckedAt: "2026-12-07T01:00:00Z" }], other_products_error: false, other_products_asks_error: false, other_products_pending: 0 }).f))
+      expect(r.other_sealed_packs.products[0]).toMatchObject({ confirmed_asks: 2, lowest_confirmed_ask_usd: 58.1, asks_checked_at: "2026-12-07T01:00:00Z" })
+      expect(r.other_sealed_packs.products[1]).toMatchObject({ confirmed_asks: 0, lowest_confirmed_ask_usd: null })
+      expect(r.other_sealed_packs.note).toMatch(/never say it has no asks/)
+      const failed = JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch({ ...body(5, 15), other_products: [prod], other_products_error: false, other_products_asks_error: true, other_products_pending: 0 }).f))
+      expect(failed.other_sealed_packs.asks_read_failed).toBe(true)
     })
     it("an empty list with unmatched sales reports the count — not an absence", async () => {
       const r = JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch({ ...body(5, 15), other_products: [], other_products_error: false, other_products_pending: 488 }).f))
@@ -162,5 +171,14 @@ describe("readCandyDealsForConcierge", () => {
   })
   it("a failed read is an error, never 'no deals'", async () => {
     expect(JSON.parse(await readCandyDealsForConcierge(db(null, { message: "x" }), BASE, {})).status).toBe("error")
+  })
+})
+
+// 2026-12-06: how_to_read said "Candy sells ONE pack product" beside a list of 60+ other products.
+describe("readCandyPackMarketForConcierge — how_to_read does not contradict other_sealed_packs", () => {
+  it("never tells the model Candy sells one pack product", async () => {
+    const src = (await import("node:fs")).readFileSync("lib/concierge/candy-boards.ts", "utf8")
+    expect(src).not.toMatch(/sells ONE pack product/i)
+    expect(src).toMatch(/2026 Base Series pack ONLY/)
   })
 })

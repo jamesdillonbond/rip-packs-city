@@ -62,7 +62,7 @@ export default function AccountCta(props: {
         // `signin_click` is the DB-checked event type (funnel_events CHECK); the
         // surface suffix tells the two pills apart without a new type.
         onClick={() => trackFunnelEvent({ eventType: "signin_click", surface: `${props.surface}_signup` })}
-        className="rpc-tap44"
+        className="rpc-tap44 rpc-account-cta-signup"
         style={{
           background: "var(--rpc-red-fill)",
           border: "1px solid var(--rpc-red-border)",
@@ -84,7 +84,9 @@ export default function AccountCta(props: {
       </Link>
       {/* The "Sign in" text yields first on a narrow phone header; the pill lands on
           the same form, which signs a returning user in too. */}
-      <style>{`@media (max-width: 400px){ .rpc-account-cta-signin{ display:none; } }`}</style>
+      {/* 2026-12-06: at 320 px the one-line pill ran 23 px past the viewport and read "CREATE FREE ACCOU" (the
+          header clips, so no page-width check saw it). Under 360 px the label wraps to two lines instead. */}
+      <style>{`@media (max-width: 400px){ .rpc-account-cta-signin{ display:none; } } @media (max-width: 359px){ .rpc-account-cta-signup{ white-space:normal !important; max-width:84px; line-height:1.15; text-align:center; } }`}</style>
     </span>
   )
 }

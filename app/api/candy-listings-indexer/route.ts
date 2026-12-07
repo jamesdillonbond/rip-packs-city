@@ -35,6 +35,7 @@ import {
 } from "@/lib/chains/solana/normalize"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { CANDY_SETS } from "@/lib/chains/solana/candy-sets"
+import { isPackListing, syncProductPackAsks } from "@/lib/candy/product-pack-asks"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 300
@@ -67,6 +68,7 @@ interface MeListing {
   price?: number // SOL
   tokenSize?: number
   expiry?: number
+  token?: { attributes?: Array<{ trait_type?: string; value?: unknown }> }
 }
 
 function meHeaders(): Record<string, string> {
@@ -340,6 +342,11 @@ async function handleSweep(req: NextRequest) {
     // Listings ME returned this sweep that are already retired for a moved owner —
     // skipped, so the upsert does not re-activate them.
     let ownerMovedSkipped = 0
+    // Sealed-pack asks of the non-Base registry sets (2026-12-06): seen on ME / confirmed in escrow /
+    // sets judged this run.
+    let productPackSeen = 0
+    let productPackLive = 0
+    let productPackSetsJudged = 0
     // Every PDA skipped above, across all pages — the ONLY asks whose owner-moved mark has a reader this run,
     // so the retirer judges lifting the mark for these alone (audit_20261125: the ever-marked set, 11.7k and
     // growing, timed the unbounded clear out).
@@ -374,6 +381,10 @@ async function handleSweep(req: NextRequest) {
       for (const candySet of CANDY_SETS) {
       let page = 0
       sweepComplete = false
+      // Sealed-pack asks of a set that has no pack registry (every set but the Base Series) and how
+      // many raw listings its book returned — judged after the set's book is read to its end.
+      const productPackAsks: MeListing[] = []
+      let setRawSeen = 0
       for (; page < MAX_PAGES; page++) {
         // Stop before the lambda is killed, so logRun below always runs.
         if (Date.now() - startedMs > SWEEP_BUDGET_MS) {
@@ -383,6 +394,7 @@ async function handleSweep(req: NextRequest) {
         }
         const listings = await fetchListings(page * ME_LIMIT, candySet.meSymbol)
         rawSeen += listings.length
+        setRawSeen += listings.length
         if (listings.length === 0) {
           sweepComplete = true
           break
@@ -546,7 +558,12 @@ async function handleSweep(req: NextRequest) {
               isPackMint = Boolean(packRow?.[0]?.token_mint)
               packMintCache.set(l.tokenMint, isPackMint)
             }
-            if (!isPackMint) continue // genuinely not a Candy asset
+            if (!isPackMint) {
+              // 2026-12-06: not in the Base pack registry — a sealed pack of another set (All-Star
+              // Game, Gold …) is kept for the escrow check below; anything else is not a Candy asset.
+              if (candySet.writesPacks === false && isPackListing(l)) productPackAsks.push(l)
+              continue
+            }
             if (seenPackPdas.has(l.pdaAddress)) continue
             seenPackPdas.add(l.pdaAddress)
             packRows.push({
@@ -600,6 +617,24 @@ async function handleSweep(req: NextRequest) {
       // partial view of the book).
       if (page >= MAX_PAGES) sweepComplete = false
       pagesWalked += page
+      // Sealed-pack asks of this set (lib/candy/product-pack-asks.ts): only behind a book read to
+      // its end that returned at least one listing — ME answers [] for a book it cannot serve, and
+      // that must not retire standing asks. A failure fails the run; the card asks are unaffected.
+      if (candySet.writesPacks === false && sweepComplete && setRawSeen > 0) {
+        try {
+          const r = await syncProductPackAsks(supabaseAdmin, {
+            address: candySet.collectionAddress,
+            asks: productPackAsks,
+            solRate: rate,
+            seenAt: new Date().toISOString(),
+          })
+          productPackSeen += r.seen
+          productPackLive += r.live
+          productPackSetsJudged++
+        } catch (e) {
+          writeErrors.push(`product pack asks ${candySet.key}: ${(e instanceof Error ? e.message : String(e)).slice(0, 160)}`)
+        }
+      }
       if (!sweepComplete) allSetsComplete = false
       if (budgetExhausted) break
       }
@@ -847,6 +882,9 @@ async function handleSweep(req: NextRequest) {
         listing_ending_mints: endedMints.size,
         pack_asks_upserted: packWritten,
         pack_asks_deactivated: packDeactivated,
+        product_pack_asks_seen: productPackSeen,
+        product_pack_asks_live: productPackLive,
+        product_pack_sets_judged: productPackSetsJudged,
         skipped,
         deactivated,
         // Subset of `deactivated`: rows retired because this sweep saw a newer

@@ -255,7 +255,7 @@ describe("GET /api/candy-pack-market — Magic Eden links", () => {
       state.candy_pack_sales_by_product = { data: [row({}), row({ pack_collection: "base", product_name: "2026 MLB Base Series ICONs", registry_key: "base26", property_slug: "mlb" }), row({ pack_collection: "c3", product_name: null })], error: null }
       state.candy_pack_sales = { data: null, error: null, count: 40 }
       const { json } = await body()
-      expect(json.other_products).toEqual([{ name: "Batman (1940-2011) #181", brandSlug: "dc", salesAll: 12, sales30d: 3, median30dUsd: 19.54, lastSaleAt: "2026-12-05T02:25:37Z", lastSaleUsd: 19.54 }])
+      expect(json.other_products).toEqual([{ name: "Batman (1940-2011) #181", brandSlug: "dc", salesAll: 12, sales30d: 3, median30dUsd: 19.54, lastSaleAt: "2026-12-05T02:25:37Z", lastSaleUsd: 19.54, asks: null, lowestAskUsd: null, asksCheckedAt: null }])
       expect(json.other_products_error).toBe(false)
       expect(json.other_products_pending).toBe(40)
     })
@@ -267,6 +267,30 @@ describe("GET /api/candy-pack-market — Magic Eden links", () => {
       expect(json.other_products).toBeNull()
       expect(json.other_products_error).toBe(true)
       expect(json.market.salesAll).toBe(465)
+    })
+
+    // Confirmed asks per product. THREE states: not judged (null) / judged, none standing (0) / asks.
+    it("a judged product carries its confirmed asks; one no sweep has judged stays null — never 0", async () => {
+      state.candy_pack_sales_by_product = { data: [row({}), row({ pack_collection: "c2", product_name: "Action Comics #23" }), row({ pack_collection: "c4", product_name: "Old Pack" })], error: null }
+      state.candy_product_pack_asks = { data: [
+        { pack_collection: "c1", checked_at: "2026-12-07T01:00:00Z", asks: 2, lowest_ask_usd: "58.10" },
+        { pack_collection: "c2", checked_at: "2026-12-07T01:05:00Z", asks: 0, lowest_ask_usd: null },
+      ], error: null }
+      const { json } = await body()
+      expect(json.other_products.map((p: any) => [p.name, p.asks, p.lowestAskUsd, p.asksCheckedAt])).toEqual([
+        ["Batman (1940-2011) #181", 2, 58.1, "2026-12-07T01:00:00Z"],
+        ["Action Comics #23", 0, null, "2026-12-07T01:05:00Z"],
+        ["Old Pack", null, null, null],
+      ])
+      expect(json.other_products_asks_error).toBe(false)
+    })
+
+    it("a failed asks read leaves every product's asks null and says so — the sales still answer", async () => {
+      state.candy_pack_sales_by_product = { data: [row({})], error: null }
+      state.candy_product_pack_asks = { data: null, error: { message: "boom" } }
+      const { json } = await body()
+      expect(json.other_products_asks_error).toBe(true)
+      expect(json.other_products[0]).toMatchObject({ salesAll: 12, asks: null, lowestAskUsd: null })
     })
 
     it("an unreadable pending count is null, never 0 (0 would say every sale is matched)", async () => {

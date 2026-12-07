@@ -30,7 +30,12 @@ const state: {
   listings: any[]
   listingError: any
   retires: any[]
-} = { queue: [], updates: [], daily: [], parks: [], parkError: null, queued: [], sold: [], me: {}, meCalls: [], wmc: {}, editionIds: {}, ownerMoved: [], listings: [], listingError: null, retires: [] }
+  packSyncs: any[]
+  packSyncError: any
+  chain: Record<string, any>
+  chainError: any
+  chainCalls: string[][]
+} = { packSyncs: [], packSyncError: null, chain: {}, chainError: null, chainCalls: [], ...{ queue: [], updates: [], daily: [], parks: [], parkError: null, queued: [], sold: [], me: {}, meCalls: [], wmc: {}, editionIds: {}, ownerMoved: [], listings: [], listingError: null, retires: [] } }
 
 function db() {
   return {
@@ -41,6 +46,11 @@ function db() {
       }
       if (name === "candy_listing_owner_moved_pdas") return { data: state.ownerMoved.filter((r) => args.p_pdas.includes(r.pda_address)), error: null }
       if (name === "candy_retire_unseen_set_listings") { state.retires.push(args); return { data: 3, error: null } }
+      if (name === "candy_sync_product_pack_asks") {
+        if (state.packSyncError) return { data: null, error: state.packSyncError }
+        state.packSyncs.push(args)
+        return { data: { written: args.p_rows.length, retired: 0 }, error: null }
+      }
       return { data: null, error: null }
     },
     from: (table: string) => {
@@ -93,12 +103,18 @@ const fetchImpl = async (url: string) => {
 }
 
 const col = (over: any = {}) => ({ address: "A", name: "2022 Leadoff ICONs", set_id: "s1", me_symbol: "2022_leadoff_icons", me_symbol_checked_at: null, sales_high_water_at: "2026-11-08T00:00:00Z", ...over })
-const run = (budgetMs = 60_000, now = () => NOW) => runCollectionsMarket(db(), { budgetMs, now, fetchImpl: fetchImpl as any, pauseMs: 0 })
+const fetchAssetsById = async (ids: string[]) => {
+  state.chainCalls.push(ids)
+  if (state.chainError) throw state.chainError
+  return new Map(ids.map((id) => [id, state.chain[id] ?? null]))
+}
+const run = (budgetMs = 60_000, now = () => NOW) => runCollectionsMarket(db(), { budgetMs, now, fetchImpl: fetchImpl as any, pauseMs: 0, fetchAssetsById: fetchAssetsById as any })
 
 beforeEach(() => {
   state.queue = []; state.updates = []; state.daily = []; state.parks = []; state.parkError = null
   state.queued = []; state.sold = []; state.me = {}; state.meCalls = []
   state.wmc = {}; state.editionIds = {}; state.ownerMoved = []; state.listings = []; state.listingError = null; state.retires = []
+  state.packSyncs = []; state.packSyncError = null; state.chain = {}; state.chainError = null; state.chainCalls = []
 })
 
 describe("runCollectionsMarket", () => {
@@ -298,5 +314,90 @@ describe("runCollectionsMarket — legacy listings (2026-11-14)", () => {
     expect(patch.sales_high_water_at).toBe("2026-11-08T20:00:00.000Z")
     expect(patch.market_error).toMatch(/deadlock/)
     expect(state.retires).toEqual([])
+  })
+})
+
+// 2026-12-06: the same Magic Eden book carries the product's sealed PACKS. ME keeps serving asks whose
+// pack left the seller long ago (14 of 16 on one product, 19 of 19 on the Base pack), so an ask is written
+// only while the CHAIN shows the pack in Magic Eden's escrow.
+describe("runCollectionsMarket — sealed-pack asks of a product (2026-12-06)", () => {
+  const ESCROW = "1BWutmTvYPwDtmw9abTkS4Ssr8no61spGAvW1X6NDix"
+  const sym = "/collections/action_comics_23"
+  const pack = (pda: string, mint: string, price = 0.4, seller = "S") => ({ pdaAddress: pda, tokenMint: mint, price, seller, tokenSize: 1, expiry: 0, token: { attributes: [{ trait_type: "Item Type", value: "Pack" }] } })
+  const card = (pda: string, mint: string) => ({ pdaAddress: pda, tokenMint: mint, price: 1, seller: "S", tokenSize: 1, expiry: 0, token: { attributes: [{ trait_type: "Item Type", value: "Collectible" }] } })
+  const asset = (id: string, owner: string, collection = "COL") => ({ id, owner, collection, name: "p", uri: "" })
+  const setup = (listings: any, listedCount = listings.length) => {
+    state.queue = [col({ address: "COL", name: "Action Comics #23", set_id: "set-ac", me_symbol: "action_comics_23" })]
+    state.me[`${sym}/stats`] = { floorPrice: 1, listedCount }
+    state.me[`${sym}/activities`] = []
+    state.me[`${sym}/listings`] = listings
+    state.wmc = { M1: "k1" }
+    state.editionIds = { k1: "ed-1" }
+  }
+
+  it("writes ONLY the pack asks whose pack sits in Magic Eden's escrow — an ask left on a pack that moved is not an ask", async () => {
+    setup([card("P1", "M1"), pack("K1", "PK1", 0.4, "SELLER"), pack("K2", "PK2", 4), pack("K3", "PK3", 0.6), pack("K4", "PK4")])
+    state.chain = { PK1: asset("PK1", ESCROW), PK2: asset("PK2", "SOME_OTHER_WALLET"), PK3: asset("PK3", "S") /* PK4: burned */ }
+    const r = await run()
+    expect(r.ok).toBe(true)
+    expect(state.packSyncs).toHaveLength(1)
+    expect(state.packSyncs[0].p_pack_collection).toBe("COL")
+    expect(state.packSyncs[0].p_rows).toEqual([{ pda_address: "K1", token_mint: "PK1", seller: "SELLER", price_sol: 0.4, price_usd: 60 }])
+    expect(r.collections[0]).toMatchObject({ pack_asks_seen: 4, pack_asks_live: 1 })
+    expect(r.pack_asks_live).toBe(1)
+    // The card ask is untouched by any of this, and a pack never lands in the card book.
+    expect(state.listings.map((l) => l.pda_address)).toEqual(["P1"])
+  })
+
+  it("an escrow-held pack of ANOTHER collection is not this product's ask", async () => {
+    setup([pack("K1", "PK1")])
+    state.chain = { PK1: asset("PK1", ESCROW, "OTHER_COLLECTION") }
+    await run()
+    expect(state.packSyncs[0].p_rows).toEqual([])
+  })
+
+  it("a product with no pack ask is still JUDGED (an empty sync retires what stood and stamps it) with no chain call", async () => {
+    setup([card("P1", "M1")])
+    const r = await run()
+    expect(state.chainCalls).toEqual([])
+    expect(state.packSyncs).toEqual([{ p_pack_collection: "COL", p_rows: [], p_seen_at: new Date(NOW).toISOString() }])
+    expect(r.collections[0].pack_asks_live).toBe(0)
+  })
+
+  it("a failed chain read writes and retires NOTHING and fails the run — the card asks already written stay counted", async () => {
+    setup([card("P1", "M1"), pack("K1", "PK1")])
+    state.chainError = new Error("chain getMultipleAccounts HTTP 429")
+    const r = await run()
+    expect(state.packSyncs).toEqual([])
+    expect(r.ok).toBe(false)
+    expect(r.error).toMatch(/pack asks chain read: chain getMultipleAccounts HTTP 429/)
+    expect(r.collections[0].pack_asks_live).toBeNull()
+    expect(r.listings_written).toBe(1)
+  })
+
+  it("a failed write fails the run and reports no live count", async () => {
+    setup([pack("K1", "PK1")])
+    state.chain = { PK1: asset("PK1", ESCROW) }
+    state.packSyncError = { message: "boom" }
+    const r = await run()
+    expect(r.ok).toBe(false)
+    expect(r.error).toMatch(/pack asks write: boom/)
+    expect(r.collections[0].pack_asks_live).toBeNull()
+  })
+
+  it("an implausible sweep (under half the asks /stats reports) judges nothing", async () => {
+    setup([pack("K1", "PK1")], 10)
+    state.chain = { PK1: asset("PK1", ESCROW) }
+    const r = await run()
+    expect(state.packSyncs).toEqual([])
+    expect(state.chainCalls).toEqual([])
+    expect(r.collections[0]).toMatchObject({ pack_asks_seen: 1, pack_asks_live: null })
+  })
+
+  it("a duplicated pda is offered once (the sync's upsert cannot take the same key twice)", async () => {
+    setup([pack("K1", "PK1"), pack("K1", "PK1")])
+    state.chain = { PK1: asset("PK1", ESCROW) }
+    await run()
+    expect(state.packSyncs[0].p_rows).toHaveLength(1)
   })
 })

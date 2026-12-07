@@ -32,6 +32,7 @@
 import { CANDY_MLB_UUID } from "@/lib/chains/solana/normalize"
 import { solUsd } from "@/lib/chains/solana/das"
 import { candyAskBuyerCostUsd } from "@/lib/candy/sale-buyer-paid"
+import { isPackListing, syncProductPackAsks, type FetchAssetsById } from "@/lib/candy/product-pack-asks"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
@@ -80,6 +81,10 @@ export interface CollectionMarketReport {
   listings_unresolved: number
   listings_complete: boolean
   listings_retired: number | null
+  /** Sealed-pack asks ME served for this product (2026-12-06). */
+  pack_asks_seen: number
+  /** Of those, the ones whose pack the chain shows in Magic Eden's escrow now — the live asks. Null = not judged this run. */
+  pack_asks_live: number | null
   error: string | null
 }
 
@@ -93,20 +98,22 @@ export interface CollectionsMarketResult {
   sales_offered: number
   listings_written: number
   listings_retired: number
+  pack_asks_live: number
   error: string | null
 }
 
 export async function runCollectionsMarket(
   db: Db,
-  opts: { budgetMs: number; now?: () => number; fetchImpl?: FetchFn; pauseMs?: number },
+  opts: { budgetMs: number; now?: () => number; fetchImpl?: FetchFn; pauseMs?: number; fetchAssetsById?: FetchAssetsById },
 ): Promise<CollectionsMarketResult> {
   const now = opts.now ?? Date.now
   const doFetch: FetchFn = opts.fetchImpl ?? ((u, i) => fetch(u, i))
   const pauseMs = opts.pauseMs ?? 250
+  const fetchAssetsById = opts.fetchAssetsById
   const deadline = now() + opts.budgetMs
   const out: CollectionsMarketResult = {
     ok: false, collections: [], checked: 0, symbols_found: 0, without_symbol: 0,
-    stats_written: 0, sales_offered: 0, listings_written: 0, listings_retired: 0, error: null,
+    stats_written: 0, sales_offered: 0, listings_written: 0, listings_retired: 0, pack_asks_live: 0, error: null,
   }
 
   const me = meClient(doFetch, pauseMs)
@@ -136,6 +143,7 @@ export async function runCollectionsMarket(
       address: c.address, name: c.name, symbol: c.me_symbol, symbol_found_now: false, stats_written: false,
       pages: 0, sales_seen: 0, sales_offered: 0, truncated: false, high_water_advanced: false,
       listings_seen: 0, listings_written: 0, listings_unresolved: 0, listings_complete: false, listings_retired: null,
+      pack_asks_seen: 0, pack_asks_live: null,
       error: null,
     }
     out.collections.push(rep)
@@ -221,9 +229,14 @@ export async function runCollectionsMarket(
       // 4. Listings. Its own try: a failed listings sweep fails the RUN (it is recorded) but must
       // not throw away a sales walk that completed above.
       try {
-        await sweepListings(db, me, c.set_id, symbol, listedCount, solRate, now, deadline, rep)
-        out.listings_written += rep.listings_written
-        out.listings_retired += rep.listings_retired ?? 0
+        try {
+          await sweepListings(db, me, c.address, c.set_id, symbol, listedCount, solRate, now, deadline, rep, fetchAssetsById)
+        } finally {
+          // Counted even when a later step of the sweep threw: these rows are already written.
+          out.listings_written += rep.listings_written
+          out.listings_retired += rep.listings_retired ?? 0
+          out.pack_asks_live += rep.pack_asks_live ?? 0
+        }
       } catch (e) {
         const msg = `listings: ${(e instanceof Error ? e.message : String(e)).slice(0, 180)}`
         rep.error = msg
@@ -264,6 +277,7 @@ export async function runCollectionsMarket(
 async function sweepListings(
   db: Db,
   me: (path: string) => Promise<unknown>,
+  address: string,
   setId: string,
   symbol: string,
   listedCount: number | null,
@@ -271,6 +285,7 @@ async function sweepListings(
   now: () => number,
   deadline: number,
   rep: CollectionMarketReport,
+  fetchAssetsById: FetchAssetsById | undefined,
 ): Promise<void> {
   const sweepStartIso = new Date(now()).toISOString()
   const listings: MeListing[] = []
@@ -373,6 +388,17 @@ async function sweepListings(
     if (error) throw new Error(`retire: ${error.message}`)
     rep.listings_retired = typeof data === "number" ? data : Number(data ?? 0)
   }
+
+  // 5. Sealed-pack asks (2026-12-06). The same book carries the product's sealed PACKS; the census
+  // knows cards only, so until now every pack ask was counted "unresolved" and dropped. Rule and
+  // evidence: lib/candy/product-pack-asks.ts. Judged only behind the same complete + plausible sweep
+  // that may retire cards.
+  const packAsks = valid.filter((l) => !keyByMint.has(l.tokenMint as string) && isPackListing(l))
+  rep.pack_asks_seen = new Set(packAsks.map((l) => l.pdaAddress)).size
+  if (rep.listings_complete && plausible) {
+    const r = await syncProductPackAsks(db, { address, asks: packAsks, solRate, seenAt, fetchAssetsById })
+    rep.pack_asks_live = r.live
+  }
 }
 
 interface MeListing {
@@ -383,6 +409,7 @@ interface MeListing {
   price?: number
   tokenSize?: number
   expiry?: number
+  token?: { attributes?: Array<{ trait_type?: string; value?: unknown }> }
 }
 
 // Offer each sale to the drain queue (candy_sales_unresolved, reason QUEUE_REASON) unless its

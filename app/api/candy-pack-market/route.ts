@@ -133,7 +133,7 @@ export async function GET(req: NextRequest) {
   const rawWallet = req.nextUrl.searchParams.get("wallet")?.trim() ?? ""
 
   try {
-    const [marketRes, evRes, asksRes, salesRes, imageRes, productsRes, pendingRes] = await Promise.all([
+    const [marketRes, evRes, asksRes, salesRes, imageRes, productsRes, pendingRes, productAsksRes] = await Promise.all([
       boundedRead((supabaseAdmin as any).from("candy_pack_market").select("*").limit(1), "candy-pack-market/market"),
       boundedRead(
         (supabaseAdmin as any)
@@ -184,6 +184,16 @@ export async function GET(req: NextRequest) {
       boundedRead(
         (supabaseAdmin as any).from("candy_pack_sales").select("token_mint", { count: "exact", head: true }).is("pack_collection", null),
         "candy-pack-market/other-products-pending",
+      ),
+      // Confirmed asks on those products (2026-12-06): one row per product a complete Magic Eden sweep has
+      // judged — a pack counts only while the chain shows it in Magic Eden's escrow. No row = not judged yet.
+      boundedRead(
+        (supabaseAdmin as any)
+          .from("candy_product_pack_asks")
+          .select("pack_collection, checked_at, asks, lowest_ask_usd")
+          .order("pack_collection", { ascending: true })
+          .limit(1000),
+        "candy-pack-market/other-product-asks",
       ),
     ])
 
@@ -275,13 +285,24 @@ export async function GET(req: NextRequest) {
 
     // Three states: null = the read failed; [] = read ok, no other product has a recorded sale; rows.
     const otherProductsFailed = !!productsRes.error
+    // A failed asks read leaves every product's ask fields null (unknown) — never "no asks".
+    const otherAsksFailed = !!productAsksRes.error
+    if (productAsksRes.error) console.error("[candy-pack-market] other-product asks read failed:", productAsksRes.error)
+    const asksByProduct = new Map<string, Record<string, unknown>>()
+    if (!otherAsksFailed) {
+      for (const r of (productAsksRes.data ?? []) as Record<string, unknown>[]) {
+        if (typeof r.pack_collection === "string") asksByProduct.set(r.pack_collection, r)
+      }
+    }
     if (productsRes.error) console.error("[candy-pack-market] other-products read failed:", productsRes.error)
     const otherProducts = otherProductsFailed
       ? null
       : ((productsRes.data ?? []) as Record<string, unknown>[])
           .filter((r) => r.registry_key !== "base26" && typeof r.product_name === "string" && r.product_name)
           .slice(0, MAX_OTHER_PRODUCTS)
-          .map((r) => ({
+          .map((r) => {
+            const judged = typeof r.pack_collection === "string" ? asksByProduct.get(r.pack_collection) : undefined
+            return {
             name: String(r.product_name),
             brandSlug: typeof r.property_slug === "string" && r.property_slug ? r.property_slug : null,
             salesAll: num(r.sales_all),
@@ -289,7 +310,12 @@ export async function GET(req: NextRequest) {
             median30dUsd: num(r.median_30d_usd),
             lastSaleAt: typeof r.last_sale_at === "string" ? r.last_sale_at : null,
             lastSaleUsd: num(r.last_sale_usd),
-          }))
+            // asks: null = this product's asks have not been judged (or the read failed); 0 = judged, none stand.
+            asks: judged ? num(judged.asks) : null,
+            lowestAskUsd: judged ? num(judged.lowest_ask_usd) : null,
+            asksCheckedAt: judged && typeof judged.checked_at === "string" ? judged.checked_at : null,
+            }
+          })
     // null when the count itself could not be read — never a 0 that says "all attributed".
     const otherProductsPending = pendingRes.error || typeof pendingRes.count !== "number" ? null : pendingRes.count
 
@@ -383,13 +409,14 @@ export async function GET(req: NextRequest) {
         other_products: otherProducts,
         other_products_error: otherProductsFailed,
         other_products_pending: otherProductsPending,
+        other_products_asks_error: otherAsksFailed,
         owned,
         owned_error: ownedError,
         generatedAt: new Date(now).toISOString(),
       },
       // 2026-11-14 (packs review): a PARTIAL failure (asks / sales / EV) is not shared at the CDN —
       // the page says "couldn't load" honestly, but served to everyone for minutes after recovery.
-      { headers: { "Cache-Control": rawWallet || asksFailed || !!salesRes.error || !!evRes.error ? "private, no-store" : "public, s-maxage=120, stale-while-revalidate=300" } },
+      { headers: { "Cache-Control": rawWallet || asksFailed || !!salesRes.error || !!evRes.error || otherAsksFailed ? "private, no-store" : "public, s-maxage=120, stale-while-revalidate=300" } },
     )
   } catch (err) {
     return apiErrorResponse(err, "api/candy-pack-market", "Pack market is unavailable right now.")
