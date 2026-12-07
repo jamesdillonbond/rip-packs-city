@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 1:25 AM PT — nightly pass: GREEN, 0 shipped; deep IO spell 1:01–1:09+ AM PT tripped pacing rule 5 (Claude Code cloud, scheduled)
+- **Read only, nothing shipped, no revert path.** Security `[]` ×4, RLS-off 0, stalled `[]`, trust 1 known breach (`topshot_container_missing_recipe_count` 2), `offer_edition_gap_max_usd` back to 0, beacon 0/24h, prod `cfc0f52` READY.
+- **Spell:** 34/34 active sessions in IO wait at 1:06 AM PT — wmc autovacuum (hourly by design), job 984 `refresh_panini_sales_analytics` 411 s (27–84 s before; `cron_heavy` 600 s since `20261206222912`), job 73 pack-EV refresh 380 s+. Kills 11 PM → 1:15 AM PT: **6** (5 in the spell) vs 0/0/0 → no code push or page sweep for an hour (this pass had none; the docs push does not build). `rpc_ops_snapshot()` timed out twice, ok on the third call. Symptom only — measure blocks/call in a quiet window (handoff item 10).
+- **Answered tonight:** parallel-on-base 11:27 PM PT run ok 27.8 s (filing `2026-12-07T0408Z` step 1); wmc-metadata-selfheal 2:31 AM PT 12-06 PASS; job 977 8/8 ok.
+- **New watches:** Top Shot HIGH+MED 7,235 → 7,019, All Day 1,744 → 1,653 in one day (Top Shot backtest unmoved, 67.2 % within ±25 %); `apply-fmv-haircut` 2:35 PM PT 12-07 after the 12-06 4/9-leg failure.
+- **Queue:** 12 items (Helius read P2 Trevor, 3 nights; `pack-index-mints` re-check due today). Handoff: `docs/handoff-2026-12-07-overnight-pass.md`.
+
 ### 2026-12-06 10:26 PM PT — MFL comparable-sales ladders are read once per 10 minutes per instance, not on every render (Claude Code cloud)
 
 - **What:** `lib/flow-items/read.ts` `readPlayerComps` keeps a COMPLETE read of its three ladders (`get_mfl_comp_ladder`, `get_mfl_comp_ladder_fresh`, `get_mfl_fresh_age_ladder`) for `PLAYER_COMPS_TTL_MS` (10 min) and shares one in-flight read between concurrent callers. A failed read, or one whose age ladder failed, is never kept. 4 new tests in `__tests__/lib-flow-items-read.test.ts`; planted "cache an incomplete read" and "ignore the TTL" each turned one red.
