@@ -241,19 +241,56 @@ export function currentAgeBand(age: number | null | undefined): number | null {
   return age <= 22 ? 1 : age <= 25 ? 2 : age <= 28 ? 3 : age <= 31 ? 4 : 5
 }
 
+// ── Ladder cache (2026-12-06) ──────────────────────────────────────────────────────────────
+// The three ladders take no Player argument: every MFL page render, holdings read and concierge
+// answer rebuilt the SAME collection-wide result. Measured 12-06 ~10:10 PM PT: ~38 calls/min of
+// each ladder (pg_stat_statements delta, ~180 s of database time and ~7.4M buffers per 9 min) while
+// usage_events saw 22 page views in 30 min, i.e. crawler renders. A ladder is 30 days of sales; a
+// few minutes of age changes no range. So one instance keeps a COMPLETE read for PLAYER_COMPS_TTL_MS
+// and shares one in-flight read between concurrent callers.
+// ⚠ Only a complete read is kept: any failed ladder (including the age ladder, which readPlayerComps
+// tolerates as []) is never cached — the next caller reads again, so a failure is never served twice.
+export const PLAYER_COMPS_TTL_MS = 10 * 60_000
+const playerCompsCache = new Map<number, { at: number; value: PlayerComps }>()
+const playerCompsInflight = new Map<number, Promise<Read<PlayerComps>>>()
+
+/** Tests only: forget cached ladders. */
+export function __resetPlayerCompsCache(): void {
+  playerCompsCache.clear()
+  playerCompsInflight.clear()
+}
+
 /** Both ladders, or ok:false if EITHER failed — a half-read would price fresh pulls as old ones. */
-export async function readPlayerComps(days = 30): Promise<Read<PlayerComps>> {
+export async function readPlayerComps(days = 30, now: () => number = Date.now): Promise<Read<PlayerComps>> {
+  const hit = playerCompsCache.get(days)
+  if (hit && now() - hit.at < PLAYER_COMPS_TTL_MS) return { ok: true, value: hit.value }
+  const pending = playerCompsInflight.get(days)
+  if (pending) return pending
+  const p = readPlayerCompsUncached(days)
+    .then(({ read, complete }) => {
+      if (read.ok && complete) playerCompsCache.set(days, { at: now(), value: read.value })
+      return read
+    })
+    .finally(() => playerCompsInflight.delete(days))
+  playerCompsInflight.set(days, p)
+  return p
+}
+
+async function readPlayerCompsUncached(days: number): Promise<{ read: Read<PlayerComps>; complete: boolean }> {
   const [all, split, byAge] = await Promise.all([readCompLadder(days), readSplitCompLadder(days), readFreshAgeLadder(days)])
-  if (!all.ok) return all
-  if (!split.ok) return split
+  if (!all.ok) return { read: all, complete: false }
+  if (!split.ok) return { read: split, complete: false }
   return {
-    ok: true,
-    value: {
-      // The age ladder only SHARPENS a fresh pull's range; without it the rating × position rows still price it.
-      freshByAge: byAge.ok ? byAge.value : [],
-      all: all.value,
-      fresh: split.value.filter((r) => r.fresh).map(({ fresh: _f, ...r }) => r),
-      nonFresh: split.value.filter((r) => !r.fresh).map(({ fresh: _f, ...r }) => r),
+    complete: byAge.ok,
+    read: {
+      ok: true,
+      value: {
+        // The age ladder only SHARPENS a fresh pull's range; without it the rating × position rows still price it.
+        freshByAge: byAge.ok ? byAge.value : [],
+        all: all.value,
+        fresh: split.value.filter((r) => r.fresh).map(({ fresh: _f, ...r }) => r),
+        nonFresh: split.value.filter((r) => !r.fresh).map(({ fresh: _f, ...r }) => r),
+      },
     },
   }
 }

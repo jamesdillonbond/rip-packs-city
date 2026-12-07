@@ -600,3 +600,62 @@ describe("readBallerAsks", () => {
     expect(await readBallerAsks(undefined, now)).toEqual({ ok: false, error: "names down" })
   })
 })
+
+// 2026-12-06: the three MFL ladders take no Player argument, so one instance keeps a COMPLETE read
+// for PLAYER_COMPS_TTL_MS (crawler renders were rebuilding them ~38×/min). A failure — including the
+// tolerated age-ladder failure — must never be kept, or it would be served again.
+describe("readPlayerComps cache (2026-12-06)", () => {
+  const rpcCalls = () => state.calls.filter(([m]) => m === "rpc").length
+  const ok = () => state.queue.push({ data: [], error: null }, { data: [], error: null }, { data: [], error: null })
+  beforeEach(async () => {
+    state.queue.length = 0
+    state.calls.length = 0
+    const { __resetPlayerCompsCache } = await import("@/lib/flow-items/read")
+    __resetPlayerCompsCache()
+  })
+
+  it("serves a complete read from the cache inside the TTL and reads again after it", async () => {
+    const { readPlayerComps, PLAYER_COMPS_TTL_MS } = await import("@/lib/flow-items/read")
+    let t = 1_000_000
+    const now = () => t
+    ok()
+    expect(await readPlayerComps(30, now)).toMatchObject({ ok: true })
+    expect(rpcCalls()).toBe(3)
+    t += PLAYER_COMPS_TTL_MS - 1
+    expect(await readPlayerComps(30, now)).toMatchObject({ ok: true })
+    expect(rpcCalls()).toBe(3)
+    t += 2
+    ok()
+    expect(await readPlayerComps(30, now)).toMatchObject({ ok: true })
+    expect(rpcCalls()).toBe(6)
+  })
+
+  it("never keeps a failed read: the next caller reads again and can succeed", async () => {
+    const { readPlayerComps } = await import("@/lib/flow-items/read")
+    state.queue.push({ data: [], error: null }, { data: null, error: { message: "down" } }, { data: [], error: null })
+    expect(await readPlayerComps()).toMatchObject({ ok: false })
+    ok()
+    expect(await readPlayerComps()).toMatchObject({ ok: true })
+    expect(rpcCalls()).toBe(6)
+  })
+
+  it("never keeps a read whose age ladder failed (served degraded once, then re-read)", async () => {
+    const { readPlayerComps } = await import("@/lib/flow-items/read")
+    state.queue.push({ data: [], error: null }, { data: [], error: null }, { data: null, error: { message: "age down" } })
+    const r = await readPlayerComps()
+    expect(r).toMatchObject({ ok: true })
+    if (r.ok) expect(r.value.freshByAge).toEqual([])
+    ok()
+    await readPlayerComps()
+    expect(rpcCalls()).toBe(6)
+  })
+
+  it("concurrent callers share one in-flight read", async () => {
+    const { readPlayerComps } = await import("@/lib/flow-items/read")
+    ok()
+    const [a, b] = await Promise.all([readPlayerComps(), readPlayerComps()])
+    expect(a).toMatchObject({ ok: true })
+    expect(b).toBe(a)
+    expect(rpcCalls()).toBe(3)
+  })
+})
