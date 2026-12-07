@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 7:17 PM PT — Candy set pages: Recent Sales rows titled by the card, not the set (Claude Code cloud)
+
+- **Shipped:** migration `20261207030826_audit_20261206_set_activity_rows_carry_the_edition_name` (applied 7:08 PM PT; md5-guarded base `658d1046…`, post `5b5fe35d…`, still service_role-only). `get_set_activity` now returns `edition_name` (`editions.name`) in both output branches. `components/entity/TeamActivity.tsx` titles a row with `edition_name ?? set_name`. New test `__tests__/set-activity-row-title-is-the-edition-not-the-set.test.ts`; it fails against a planted revert.
+- **Why:** on a Candy set page, every row read "2022 All-Star Tricons". 11,866 Candy editions have no player, team or pin, so the set name was the only label left. No other collection has such an edition, so no other surface's titles change.
+- **Revert:**
+  - DB: re-apply the `get_set_activity` block of `20261207010905`.
+  - Code: revert the commit with the message "set activity rows: title by edition name".
+
 ### 2026-12-06 · 6:33 PM PT — 🛠️ shipped (code + DB) — Candy: confirmed asks for the other sealed packs; the concierge is told its pack tool covers them; header pill fits 320 px (Cowork cloud, attended; Trevor: "Don't stop until you've completed everything unresolved from this thread")
 
 - **Finding first, because it corrects a scare, not a claim.** Checking whether asks for the other pack products could be built, every Magic Eden-listed asset sampled had an on-chain owner ≠ its seller (0 of 139 cards, 0 of 23 packs). That is not "the owner-moved rule retires live asks": a LIVE Magic Eden ask holds its asset in Magic Eden's escrow `1BWut…` (identified 09-25, `lib/chains/solana/escrow.ts`; the census re-attributes escrow-held cards to the seller), and everything else ME still serves is left over from Candy's October wallet migration. Measured ~5:40 PM PT: Base 2026 book — 42 of 1,480 card asks and **0 of 19 pack asks** in escrow; Action Comics #23 — 2 of 82 card asks and **2 of 16 pack asks**. So the Base pack's "no confirmed ask" (12:10 PM entry) stands, and of 40 Magic Eden card asks RPC shows as active (random sample, 6:14 PM PT) 37 sit in the escrow now; the 3 others wait for the census-based retire (the same ~5 % the table shows: 90 of 1,905 active asks held by a wallet other than the seller). Filed as a next item: the card lanes could ask the chain the same way and retire those at once. `candy_retire_listings_owner_moved` was read and left alone.
