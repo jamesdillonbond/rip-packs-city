@@ -1626,7 +1626,9 @@ const PINS = [
     //             then the same test on a STORED floor the 24 h window no longer re-observes (20260926192947).
     // 2026-09-30: stamps low_ask_confirmed_at with the floor listing's last OBSERVATION and re-confirms an
     //             unchanged floor Atlas re-observed (step a1) — the 1 h Top Shot alert window reads it.
-    migration: "supabase/migrations/20261001030000_audit_20260930_topshot_alert_asks_are_rechecked_before_they_are_sent.sql",
+    // 2026-12-06: on an INCOMPLETE walk step (b) takes Atlas's edition-level highestOfferCents as the floor of
+    //             its page max (a $6 page max had replaced a live $80 top offer on 53:2453).
+    migration: "supabase/migrations/20261207013329_audit_20261206_edition_top_offer_on_an_incomplete_atlas_walk_is_atlas_highest_offer.sql",
   },
   {
     // The trigger that keeps every OTHER edition_offers writer honest about low_ask_confirmed_at

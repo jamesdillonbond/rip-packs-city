@@ -16,13 +16,16 @@
 --   * a stale ask is NULLed ONLY for an edition verified COMPLETE within 24 h with no open listing;
 --   * highest_offer = MAX open EDITION/PARALLEL offer for editions verified within 24 h (SERIAL and
 --     completed offers never count), NULLed when verified complete with none open;
+--   * ...and on an INCOMPLETE walk (> 200 events) Atlas's edition-level highest_offer_cents is the floor
+--     of that max: the page holds only the newest 200, so an older top offer is not on it (2026-12-06);
+--     a COMPLETE walk ignores it;
 --   * a re-run over unchanged data writes 0 rows (WHERE guards);
 --   * low_ask_confirmed_at is the floor listing's last OBSERVATION: a changed floor takes its listing's
 --     last_seen_at, an unchanged floor re-observed is moved forward to it, a NULL ask has none, and an
 --     offer-only write never touches it (audit_20260930).
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261001030000_audit_20260930_topshot_alert_asks_are_rechecked_before_they_are_sent.sql);
+-- (supabase/migrations/20261207013329_audit_20261206_edition_top_offer_on_an_incomplete_atlas_walk_is_atlas_highest_offer.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -32,7 +35,7 @@ BEGIN;
 CREATE TABLE public.topshot_atlas_market_events (
   uuid text PRIMARY KEY, product text, kind text, offer_type text, completed boolean, nft_id text, atlas_edition_id text,
   serial_number integer, price_cents bigint, last_seen_at timestamptz);
-CREATE TABLE public.topshot_atlas_edition_verified (atlas_edition_id text PRIMARY KEY, verified_at timestamptz, complete boolean);
+CREATE TABLE public.topshot_atlas_edition_verified (atlas_edition_id text PRIMARY KEY, verified_at timestamptz, complete boolean, highest_offer_cents bigint);
 CREATE TABLE public.topshot_atlas_edition_map (atlas_edition_id text PRIMARY KEY, external_id text);
 CREATE TABLE public.edition_offers (
   collection_id uuid, external_id text, highest_offer numeric, low_ask numeric, updated_at timestamptz,
@@ -271,12 +274,20 @@ BEGIN
 
   -- (b) highest_offer for editions verified within 24 h: MAX open EDITION/PARALLEL offer, else NULL
   --     when the verification was complete. Serial offers are not an edition's offer.
+  --     ⛔ AN INCOMPLETE WALK'S PAGE MAX IS A LOWER BOUND, NOT THE MAX (2026-12-06). The probe reads
+  --     the NEWEST 200 events; an edition with more (10,235 of 15,179 verified) never returns its
+  --     older offers, so the page max published a $6 bid over a live $80 one on 53:2453 (Atlas's own
+  --     edition object said highestOfferCents 8000; the June offer was row 201). The hourly chain
+  --     raise put $80 back and this step took it down again. On an incomplete walk the settle's
+  --     highest_offer_cents (Atlas's edition-level top offer) is the floor of the answer; GREATEST
+  --     keeps a newer offer seen since the walk. A complete walk is a census and is unchanged.
   WITH ver AS (
     SELECT m.external_id, v.complete,
+           GREATEST(CASE WHEN v.complete IS NOT TRUE AND v.highest_offer_cents > 0 THEN v.highest_offer_cents END,
            (SELECT max(ev.price_cents) FROM public.topshot_atlas_market_events ev
              WHERE ev.product = 'nba' AND ev.atlas_edition_id = v.atlas_edition_id AND ev.kind = 'offer'
                AND NOT ev.completed AND ev.offer_type IN ('EDITION', 'PARALLEL') AND ev.price_cents > 0
-               AND ev.last_seen_at > now() - interval '24 hours') AS best_cents
+               AND ev.last_seen_at > now() - interval '24 hours')) AS best_cents
       FROM public.topshot_atlas_edition_verified v
       JOIN public.topshot_atlas_edition_map m ON m.atlas_edition_id = v.atlas_edition_id
      WHERE v.verified_at > now() - interval '24 hours'
@@ -392,5 +403,26 @@ SELECT _assert((SELECT low_ask_confirmed_at > now() - interval '1 minute' FROM p
   'while an ASK change by a writer naming no observation time is confirmed now');
 UPDATE public.edition_offers SET low_ask = 3.00, low_ask_confirmed_at = now() - interval '5 minutes' WHERE external_id = '10:10';
 SELECT _assert_eq((SELECT j->>'rows' || '/' || (j->>'undercut_nulled') || '/' || (j->>'stale_undercut_nulled') || '/' || (j->>'nulled') || '/' || (j->>'offers') || '/' || (j->>'reconfirmed') FROM (SELECT public.sync_edition_offers_from_atlas() j) s), '0/0/0/0/0/0', 'a second run over unchanged data writes nothing (an undercut NULL is stable; a confirmation never moves backwards or re-writes itself)');
+
+-- ── audit_20261206: an INCOMPLETE walk's page max is a lower bound ─────────────────────────────
+-- E11 '11:11': walked INCOMPLETE 1 h ago, page holds a $6 EDITION offer, Atlas's edition object says
+-- highestOfferCents 8000 (the 53:2453 case) -> $80, not $6. E12 '12:12': incomplete, Atlas says 500 but a
+-- newer $9 offer was seen since -> $9 (GREATEST). E1 is COMPLETE: a stray highest_offer_cents is ignored.
+INSERT INTO public.topshot_atlas_edition_map VALUES ('E11', '11:11'), ('E12', '12:12');
+INSERT INTO public.topshot_atlas_market_events (uuid, product, kind, offer_type, completed, nft_id, atlas_edition_id, serial_number, price_cents, last_seen_at) VALUES
+  ('o11', 'nba', 'offer', 'EDITION', false, NULL, 'E11', NULL, 600, now() - interval '1 hour'),
+  ('o12', 'nba', 'offer', 'EDITION', false, NULL, 'E12', NULL, 900, now() - interval '10 minutes');
+INSERT INTO public.topshot_atlas_edition_verified VALUES ('E11', now() - interval '1 hour', false, 8000), ('E12', now() - interval '1 hour', false, 500);
+UPDATE public.topshot_atlas_edition_verified SET highest_offer_cents = 99999 WHERE atlas_edition_id = 'E1';
+INSERT INTO public.edition_offers (collection_id, external_id, highest_offer, updated_at) VALUES
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '11:11', 80.00, '2026-08-28');
+SELECT _assert_eq((SELECT j->>'offers' FROM (SELECT public.sync_edition_offers_from_atlas() j) s), '1',
+  'one offer write: 12:12 is new; 11:11 already holds $80 and is NOT taken down to the page''s $6; 99:3372 unmoved');
+SELECT _assert_eq((SELECT round(highest_offer, 2)::text FROM public.edition_offers WHERE external_id = '11:11'), '80.00',
+  'an INCOMPLETE walk does not publish its page max ($6) over Atlas''s own edition top offer ($80)');
+SELECT _assert_eq((SELECT round(highest_offer, 2)::text FROM public.edition_offers WHERE external_id = '12:12'), '9.00',
+  'an offer seen since the walk still beats an older highest_offer_cents');
+SELECT _assert_eq((SELECT round(highest_offer, 2)::text FROM public.edition_offers WHERE external_id = '99:3372'), '7.00',
+  'a COMPLETE walk is a census: highest_offer_cents is not read');
 
 ROLLBACK;
