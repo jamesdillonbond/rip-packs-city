@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 9:05 AM PT — 🗄 MIGRATION `mv_candy_scarcity_board` reads only its own set's wmc rows (Claude Code local, attended; Trevor: "work through any recent handoffs")
+- **Shipped:** `20261207170321_audit_20261207_candy_scarcity_board_scopes_wmc_to_the_set.sql`, applied as `20261207170321` (file md5 = recorded statements md5 `7393fea5…`). This is the 7:31 AM PT session's draft, never applied there. Re-derived and re-proved here: the `wmc` CTE is scoped to the Base Series edition keys (`= ANY (ARRAY(SELECT …))`, via `idx_wmc_candy_ek_wallet`) instead of all 1.37M Candy wmc rows. Measured by that session: 889,541 → 4,327 buffers, no disk spill.
+- **Equivalence (9:02 AM PT):** the new body vs the live MV gave 125 = 125 rows, EXCEPT ALL 0 / 0 both ways; holders 14,875, sealed 1,625, circulating 24,080. After the apply: 125 rows, holders 14,875. ACL identical (service_role ALL, anon/auth MAINTAIN). The wrapper `candy_scarcity_board` is `security_invoker=on`, service_role only.
+- **Watch:** job 436 (`:26` hourly). Before: 44.7–300 s, 3 timeouts at 300 s in 14 h. Expect seconds.
+- **Revert:** re-apply the MV + wrapper block of `20261108200226` (DROP … CASCADE, then recreate). Derived data only.
+- Also docs: `roadmap-status.md` PRICE ACCURACY. The week-4 Top Shot MEDIUM miss (63.1) is the market. A paired naive last-5 median fell in step (70.1 → 61.0 vs published 73.5 → 63.2), and every price band fell. The handoff's "lever is MEDIUM's price" is not supported. Re-read wk 12-07 on 12-14.
+
 ### 2026-12-07 · 8:25 AM PT — 🛠 social: Top Shot art keyed off black on the Monday/big-sale images + a black-backdrop check every run (scheduled X draft task → attended; Trevor: "make sure the top shot moments don't have the black background behind them. This needs to be checked every time")
 - `scripts/social/x-image.mjs`: `cleanArt` keys Top Shot like All Day (pre-2021 Moments have no transparent render → JPEG on black; 6 of today's 10 cards), then warns `BLACK BACKDROP still on #N` when an image's edge is mostly black (own `checkBlack` flag, Top Shot/All Day only; planted defect with keying off → 6/6 warned, fixed render → 0). Big sale keys a Top Shot thumbnail with no hero. Rule added to `docs/social/x-calendar.md` (Images).
 - Revert: `git revert` this commit (find by message "social: key Top Shot art off black").
