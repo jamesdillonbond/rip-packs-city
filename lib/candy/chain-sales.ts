@@ -183,6 +183,9 @@ function decodeTakeBid(signature: string, tx: ParsedTx, inner: ParsedIx[], marke
   return { signature, asset, collection, blockTime: tx.blockTime ?? 0, priceSol: lamports / 1e9, buyer: bidder, seller, marketplace }
 }
 
+// A JSON-RPC error the node itself marks as retryable ("… please try again").
+export const TRANSIENT_RPC_ERROR = /please try again/i
+
 // 429 backoff base (ms). Set per run from opts.retryBackoffMs (tests pass 0); production keeps 1000.
 let backoffBaseMs = 1000
 
@@ -200,7 +203,15 @@ async function rpc<T>(doFetch: FetchFn, method: string, params: unknown[], urls:
         if (r.status === 429) { last = `${method} 429`; await new Promise((s) => setTimeout(s, backoffBaseMs * (1 + 1.5 * attempt))); continue }
         if (!r.ok) { last = `${method} HTTP ${r.status}`; break }
         const j = (await r.json()) as { result?: T; error?: { message?: string } }
-        if (j.error) { last = `${method}: ${j.error.message ?? "error"}`; break }
+        if (j.error) {
+          last = `${method}: ${j.error.message ?? "error"}`
+          // 2026-12-06: the archive node answers "Failed to query long-term storage; please try again"
+          // (7 runs failed on it in 14 days, a different collection each time; 12-06 7:11 and 8:11 PM PT
+          // back to back). It is the only node holding full history, so moving on cannot help: the node
+          // asks for a retry, so retry it here with the 429 backoff. Any other RPC error still moves on.
+          if (TRANSIENT_RPC_ERROR.test(j.error.message ?? "")) { await new Promise((s) => setTimeout(s, backoffBaseMs * (1 + 1.5 * attempt))); continue }
+          break
+        }
         // A transaction the first RPC no longer (or not yet) holds: ask the next one.
         if (j.result == null && method === "getTransaction") { last = `${method}: not found`; break }
         return j.result as T

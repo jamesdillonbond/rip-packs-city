@@ -46,6 +46,32 @@ describe("newSignatures — RPC failure paths", () => {
       expect(calls[calls.length - 1]).toBe("u2")
     }
   })
+  it("2026-12-06: an RPC error the node marks retryable ('please try again') is retried on the SAME node, then reads", async () => {
+    vi.useFakeTimers()
+    const ARCHIVE = [...ARCHIVE_RPC_URLS][0]
+    const { f, calls } = fetchSeq([
+      { body: { error: { message: "Failed to query long-term storage; please try again" } } },
+      { body: { result: [sig("a"), sig("b")] } },
+    ])
+    const p = newSignatures(f as any, "ADDR", null, 0, [ARCHIVE])
+    await vi.advanceTimersByTimeAsync(1100)
+    const r = await p
+    vi.useRealTimers()
+    expect(calls).toEqual([ARCHIVE, ARCHIVE])
+    expect(r).toEqual({ sigs: [sig("a"), sig("b")], newest: "a" })
+  })
+  it("a retryable RPC error that persists through every attempt still THROWS — never a partial list", async () => {
+    vi.useFakeTimers()
+    const ARCHIVE = [...ARCHIVE_RPC_URLS][0]
+    const again = { body: { error: { message: "Failed to query long-term storage; please try again" } } }
+    const { f, calls } = fetchSeq([again, again, again])
+    const p = newSignatures(f as any, "ADDR", null, 0, [ARCHIVE])
+    const settled = expect(p).rejects.toThrow("getSignaturesForAddress: Failed to query long-term storage")
+    await vi.advanceTimersByTimeAsync(10_000)
+    await settled
+    vi.useRealTimers()
+    expect(calls).toEqual([ARCHIVE, ARCHIVE, ARCHIVE])
+  })
   it("a read that fails on every node throws with the last cause", async () => {
     const { f } = fetchSeq([{ status: 500 }, { body: { error: {} } }])
     await expect(newSignatures(f as any, "ADDR", null, 0, ["u1", "u2"])).rejects.toThrow("getSignaturesForAddress: error")
