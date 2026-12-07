@@ -1,13 +1,19 @@
-// app/insights/drops/page.tsx — "Pack drops this week". SERVER component: one bounded read of the
-// pack calendar (lib/insights/drops-board.ts), rendered without client JS. Metadata in layout.tsx.
+// app/insights/drops/page.tsx — "Pack drops this week". SERVER component: the pack calendar
+// (lib/insights/drops-board.ts) read through the board-cache ladder (board `drops`, warmed every
+// 15 min by /api/cron/refresh-insights-cache): fresh snapshot → live read → last snapshot under its
+// own age → only then the degraded notice. Before 2026-12-06 the page read live on every render,
+// and a deploy build whose read failed baked the notice in (lib/insights/drops-default.ts).
+// Metadata in layout.tsx.
 //
 // Honesty: a failed read shows the degraded notice and NO list (never "no drops"); a source we
 // could not read is named; a drop with no price says nothing about price.
 import Link from "next/link"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
-import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
-import { fetchBoardForPage } from "@/lib/insights/board-page-fetch"
-import { fetchDropsBoard, orderDrops, dropStatusLine, type DropsBoard, type DropsBoardItem } from "@/lib/insights/drops-board"
+import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
+import { readBoardOrLive } from "@/lib/insights/board-cache"
+import { degradedFromSource } from "@/lib/insights/board-status"
+import { fetchDropsDefault } from "@/lib/insights/drops-default"
+import { orderDrops, dropStatusLine, type DropsBoard, type DropsBoardItem } from "@/lib/insights/drops-board"
 import { getCollection } from "@/lib/collections"
 
 export const revalidate = 900
@@ -57,12 +63,18 @@ function DropCard({ d }: { d: DropsBoardItem }) {
 }
 
 export default async function DropsPage() {
-  const { data, fetchedAt, ok } = await fetchBoardForPage<DropsBoard | null>("Pack drops", null, (db) => fetchDropsBoard(db))
+  const { payload, source } = await readBoardOrLive("drops", () => fetchDropsDefault())
+  // "live-degraded" = no live read AND no snapshot: the board failed. Whatever came back with it is
+  // dropped, so a missing list can only mean a failed read and an empty one a successful read.
+  const failed = source === "live-degraded"
+  const data = failed ? null : ((payload.board as DropsBoard | null | undefined) ?? null)
+  // When the ROWS were read (a snapshot keeps its own); null on a failed read, never the render clock.
+  const fetchedAt = failed ? null : ((payload.fetchedAt as string | null | undefined) ?? null)
   const unread = data ? Object.entries(data.complete_at).filter(([, at]) => !at).map(([k]) => SOURCE_NAMES[k] ?? k) : []
   const { live, ended } = data ? orderDrops(data.drops) : { live: [], ended: [] }
   return (
     <main className="dr-wrap">
-      <DegradedDataNotice summary={summarizeDegraded([boardStatus("Pack drops", ok)])} />
+      <DegradedDataNotice summary={degradedFromSource(source, "Pack drops")} />
       <header className="dr-head">
         <div className="dr-eyebrow">Rip Packs City · Insights</div>
         <h1>
@@ -70,7 +82,11 @@ export default async function DropsPage() {
         </h1>
         <p className="dr-sub">
           Every drop open now or starting in the next 7 days, priciest first. Times are Pacific; prices are retail.
-          {fetchedAt ? ` Updated ${new Date(fetchedAt).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} PT.` : ""}
+          {fetchedAt ? (
+            <>
+              {" "}Updated <FreshnessStamp iso={fetchedAt} />.
+            </>
+          ) : null}
         </p>
         {unread.length ? <p className="dr-unread">Not read this time (their drops may be missing): {unread.join(", ")}.</p> : null}
       </header>

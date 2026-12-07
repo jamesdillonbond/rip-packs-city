@@ -87,6 +87,7 @@ export type BoardCacheKey =
   | "autographs"
   | "parallel-premiums"
   | "allday-squeeze"
+  | "drops"
 
 /** The hot boards the cron proactively warms. `label` feeds the cron's per-board
  *  telemetry; `key` is the snapshot row + the value each page passes to the cache. */
@@ -126,6 +127,11 @@ export const WARM_BOARDS: { key: BoardCacheKey; label: string; warmEveryMs?: num
   // served as "couldn't load" for the window. Every tick, like Top Shot's `squeeze` above and for the same
   // reason: lock counts move hourly and asks continuously. See fetchAllDaySqueezeDefault.
   { key: "allday-squeeze", label: "All Day squeeze board" },
+  // 2026-12-06: /insights/drops ("Pack drops this week"). Its page read the pack calendar live,
+  // and two consecutive production builds baked its "could not be loaded" notice (board-census,
+  // 5:04 and 5:16 PM PT). Every tick: drop status moves during a live drop, and the page's own
+  // revalidate is 15 min. See lib/insights/drops-default.ts.
+  { key: "drops", label: "Pack drops this week" },
 ]
 
 /**
