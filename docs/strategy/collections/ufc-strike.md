@@ -23,7 +23,7 @@
 | wallet links | `ufc-aptos-wallet-link.mjs`, `ufc-aptos-identity-link.mjs` | `ufc_aptos_wallet_links` (internal) | `ufc-aptos-wallet-link` |
 | linked holdings | `ufc-aptos-holdings.mjs` | `ufc_aptos_holdings` | `ufc-aptos-holdings` |
 | listings | `ufc-aptos-listings.mjs` | `ufc_aptos_listings` → `v_ufc_aptos_edition_floor` | `ufc-aptos-listings` |
-| fight traits | `ufc-aptos-traits.mjs` (missing editions only, ESPN-unplaced first, 5 at a time) | `ufc_aptos_edition_traits` → `get_ufc_moment_fight_context` | `ufc-aptos-traits` |
+| fight traits | `ufc-aptos-traits.mjs` (missing editions only, ESPN-unplaced first, one at a time: the IPFS gateways throttle the runner; ~105 per run) | `ufc_aptos_edition_traits` → `get_ufc_moment_fight_context` | `ufc-aptos-traits` |
 | supply | `ufc-aptos-supply.mjs --budget-sec 0` (supply re-read + new-edition alert; holder reads moved to the census) | `ufc_aptos_collections.current_supply` | `ufc-aptos-supply` (red = an unmapped new edition) |
 | holder census | `ufc-aptos-census.mjs` (~12 min unchanged, 23 min first fill) | `ufc_aptos_census`, per-edition `holders` / `issuer_held` / `census_read_at` | `ufc-aptos-census` |
 
