@@ -103,6 +103,14 @@ describe("Hardcourt browser picker — same scoring as lib/hardcourt/scoring.ts"
     expect(HARDCOURT_PICKER_SOURCE).not.toContain("HC_SCORE_PLACEHOLDER")
     expect(() => new Function(`return ${HARDCOURT_PICKER_SOURCE.replace(/\)\(\)\s*$/, ")")}`)).not.toThrow()
   })
+  it("scores Moments scrolled OUT of the virtualised list, not just the ~40 in the DOM (12-07: A–B names only)", () => {
+    // The list renders ~40 of 298 buttons at a time; reading addBtns() once scored only the A–B batch.
+    expect(HARDCOURT_PICKER_SOURCE).not.toMatch(/const moms = addBtns\(\)/)
+    expect(HARDCOURT_PICKER_SOURCE).toMatch(/pool\.set\(/)
+    expect(HARDCOURT_PICKER_SOURCE).toMatch(/const moms = \[\.\.\.pool\.entries\(\)\]/)
+    // and a picked button is found by scrolling to it, not by one page-wide query
+    expect(HARDCOURT_PICKER_SOURCE).toMatch(/await findBtn\(s\.aria\)/)
+  })
   it("only saves the lineup — never enters a paid contest", () => {
     expect(HARDCOURT_PICKER_SOURCE).toMatch(/SAVE LINEUP/)
     expect(HARDCOURT_PICKER_SOURCE).not.toMatch(/ENTER|BC\b/)

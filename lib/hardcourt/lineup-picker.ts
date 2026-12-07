@@ -93,24 +93,32 @@ export const HARDCOURT_PICKER_SOURCE = String.raw`(async () => {
   const T0 = main().innerText;
   if (/sign in|log in/i.test(T0.slice(0, 600)) && !/YOUR LINEUP/.test(T0)) return JSON.stringify({ error: "signed_out" });
   const addBtns = () => [...main().querySelectorAll('button[aria-label^="Add "]')];
-  // Load every Moment playing tonight (the list loads in pages).
-  let last = -1;
-  for (let i = 0; i < 40 && addBtns().length !== last; i++) {
-    last = addBtns().length;
-    main().querySelectorAll("*").forEach((el) => { if (el.scrollHeight > el.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop = el.scrollHeight; });
-    window.scrollTo(0, document.body.scrollHeight);
+  // Load every Moment playing tonight. The list is VIRTUALISED (12-07: "298 moments · sorted by
+  // name a–z", ~40 buttons in the DOM at any time, "Loading more moments…" at the bottom): the old
+  // loop counted the buttons IN THE DOM, saw ~40 twice, stopped, and scored only the A–B names
+  // (Adebayo/Nembhard/Nesmith/Wiggins/Horford instead of Giannis/Barnes/Haliburton/Siakam/Giddey).
+  // So COLLECT each button's label + text into a map while scrolling in steps, until it stops growing.
+  const pool = new Map();
+  const grab = () => { for (const b of addBtns()) { const al = b.getAttribute("aria-label") || ""; if (!pool.has(al)) pool.set(al, b.innerText || ""); } };
+  window.scrollTo(0, 0); await sleep(600);
+  let last = -1; let stable = 0;
+  for (let i = 0; i < 200 && stable < 8; i++) {
+    grab();
+    main().querySelectorAll("*").forEach((el) => { if (el.scrollHeight > el.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop += 600; });
+    window.scrollBy(0, 600);
     const more = [...main().querySelectorAll("button")].find((b) => /^(SHOW MORE|LOAD MORE)$/i.test((b.innerText || "").trim()));
     if (more) more.click();
-    await sleep(900);
+    await sleep(500); grab();
+    if (pool.size === last) stable++; else stable = 0;
+    last = pool.size;
   }
-  const moms = addBtns().map((b) => {
-    const m = (b.getAttribute("aria-label") || "").match(/^Add (.+), (Common|Fandom|Rare|Legendary|Ultimate) (.+), serial (\d+)$/);
+  const moms = [...pool.entries()].map(([aria, t]) => {
+    const m = aria.match(/^Add (.+), (Common|Fandom|Rare|Legendary|Ultimate) (.+), serial (\d+)$/);
     if (!m) return null;
-    const t = b.innerText || "";
     const beat = t.match(/Beat ([\d.]+) /);
     const tip = (t.match(/ · (\d{1,2}:\d{2} [AP]M)/) || [])[1] || null;
     const tip24 = tip ? (() => { const [hm, ap] = tip.split(" "); let [h, mi] = hm.split(":").map(Number); if (ap === "PM" && h !== 12) h += 12; if (ap === "AM" && h === 12) h = 0; return String(h).padStart(2, "0") + ":" + String(mi).padStart(2, "0"); })() : null;
-    return { aria: b.getAttribute("aria-label"), name: m[1], tier: m[2], playType: m[3], serial: Number(m[4]),
+    return { aria, name: m[1], tier: m[2], playType: m[3], serial: Number(m[4]),
       beat: beat ? Number(beat[1]) : null, out: /\bOUT\b/.test(t), jersey: /JERSEY/.test(t), tip: tip24 };
   }).filter(Boolean);
   if (moms.length < 5) return JSON.stringify({ error: "pool_not_loaded", moments: moms.length });
@@ -123,15 +131,23 @@ export const HARDCOURT_PICKER_SOURCE = String.raw`(async () => {
   const filled = (slotsText().match(/(\d) \/ 5 starters/) || [])[1];
   if (filled && filled !== "0") return JSON.stringify({ skipped: "lineup_already_set", lineup: slotsText().replace(/\n+/g, " | ").slice(0, 700) });
   const clicked = [];
+  // A picked Moment's button exists only while its row is rendered: scroll from the top until it is.
+  const findBtn = async (aria) => {
+    const sel = 'button[aria-label="' + aria.replace(/"/g, '\\"') + '"]';
+    window.scrollTo(0, 0); await sleep(600);
+    for (let i = 0; i < 120; i++) { const b = main().querySelector(sel); if (b) return b; window.scrollBy(0, 600); await sleep(400); }
+    return null;
+  };
   for (const s of [...pick.starters, ...(pick.bench ? [pick.bench] : [])]) {
-    const b = main().querySelector('button[aria-label="' + s.aria.replace(/"/g, '\\"') + '"]');
+    const b = await findBtn(s.aria);
     if (!b) { clicked.push("missing:" + s.name); continue; }
     b.click(); await sleep(1300); clicked.push(s.name);
   }
+  window.scrollTo(0, 0); await sleep(800);
   const save = [...main().querySelectorAll("button")].find((b) => /^SAVE LINEUP$/i.test((b.innerText || "").trim()));
   if (save) { save.click(); await sleep(3000); }
   return JSON.stringify({
-    saved: !!save, clicked, missing: pick.missing,
+    saved: !!save, pool: moms.length, clicked, missing: pick.missing,
     starters: pick.starters.map((s) => s.name + " (" + s.tier + " " + s.playType + " #" + s.serial + ", " + s.ev.toFixed(1) + ")"),
     bench: pick.bench ? pick.bench.name : null,
     lineup: slotsText().replace(/\n+/g, " | ").slice(0, 700),
