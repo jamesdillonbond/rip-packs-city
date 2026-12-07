@@ -1,4 +1,4 @@
-# Inbox index — 743 live filings
+# Inbox index — 744 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,7 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-07 — 2 filings
+## 2026-12-07 — 3 filings
+
+- [`wallet_moments_cache` lock timeouts at 7:36 PM PT (`/api/cache-refresh` is_locked backfill) and 9:19 PM PT (`candy-wallet-refresh`, first failure after 6/6 ok since the fallback), both during an IO spell with autovacuum on wmc. Symptom; re-measure in a quiet window. rpc-daytime-monitor, LOW](2026-12-07T0706Z-rpc-daytime-monitor-wmc-lock-timeouts-under-spell.md)
 
 - [`topshot-parallel-on-base-watch` hit its 120 s statement timeout at 5:27 PM PT (24–48 s before); `running_but_not_succeeding` HIGH on the alert board fires on one run of a 6-hourly lane; pending ~42k and rising — SYMPTOM, re-measure — rpc-daytime-monitor, MEDIUM](2026-12-07T0408Z-rpc-daytime-monitor-parallel-on-base-watch-first-timeout.md)
 
