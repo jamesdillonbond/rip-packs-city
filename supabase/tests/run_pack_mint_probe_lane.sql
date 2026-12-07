@@ -18,7 +18,7 @@
 --
 -- The function DDL below is VERBATIM from the committed migration
 -- (supabase/migrations/20260926200000_audit_20260926_pack_nft_mints_name_packs_dapper_minted_straight_into_a_wallet.sql;
--- run_pack_mint_probe_lane from 20261108164041_audit_20261108_pack_mint_probe_lane_floor_at_mainnet27.sql).
+-- run_pack_mint_probe_lane from 20261207150500_audit_20261207_allday_pack_mints_from_the_flow_chain.sql).
 --
 -- 2026-09-29 additions: the floor is mainnet24's root (2023-11-08 / 65,264,619);
 --   6. each window goes to the node serving its spork and never crosses that
@@ -30,6 +30,11 @@
 -- 2026-11-07: 10. flow_height_estimate reads pack_purchases (chain-indexed, always current)
 --   beside Studio's frozen index; the nearest anchor on each side wins (an 8 h aim miss
 --   on every probe after the 10-29 freeze).
+-- 2026-12-07: 12. All Day windows ask for PackNFT.Mint -- All Day's contract never emits
+--   Minted (Top Shot's name; the earlier claim pinned that defect and is INVERTED below) --
+--   and an All Day mint read from the chain dates the pack in pack_index_mints (source
+--   'flow_chain'), never over a row Studio's index already dated; a Top Shot mint never
+--   reaches pack_index_mints.
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -73,6 +78,12 @@ CREATE TABLE public.pack_mint_probes (
   start_height bigint, request_id bigint, attempts int NOT NULL DEFAULT 0, dispatched_at timestamptz,
   finished_at timestamptz, n_minted int, n_at_instant int, last_error text, created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (collection_id, probe_at));
+-- read-write since 2026-12-07 (All Day mints from the chain)
+CREATE TABLE public.pack_index_mints (
+  collection_id uuid NOT NULL, pack_nft_id text NOT NULL, in_index boolean NOT NULL, minted_at timestamptz,
+  mint_tx text, fetched_at timestamptz NOT NULL DEFAULT now(), source text,
+  PRIMARY KEY (collection_id, pack_nft_id),
+  CHECK (in_index OR (minted_at IS NULL AND mint_tx IS NULL)));
 
 -- >>> BEGIN verbatim flow_height_estimate (body byte-identical to the migration) >>>
 CREATE OR REPLACE FUNCTION public.flow_height_estimate(p_at timestamptz)
@@ -154,7 +165,7 @@ DECLARE
   v_n int; v_at int; v_inst int;
   v_start bigint; v_req bigint;
   v_collected int := 0; v_done int := 0; v_reaimed int := 0; v_failed int := 0; v_expired int := 0;
-  v_mints_new int := 0; v_enqueued int := 0; v_dispatched int := 0; v_below_floor int := 0;
+  v_mints_new int := 0; v_idx_new int := 0; v_idx int := 0; v_enqueued int := 0; v_dispatched int := 0; v_below_floor int := 0;
   v_last_error text := NULL;
 BEGIN
   IF NOT pg_try_advisory_xact_lock(hashtext('run_pack_mint_probe_lane')) THEN
@@ -243,12 +254,30 @@ BEGIN
       SELECT r.collection_id, pack_id, dist_id, bt, bh, tx FROM f WHERE pack_id IS NOT NULL
       ON CONFLICT (collection_id, pack_nft_id) DO NOTHING
       RETURNING 1
+    ), idx AS (
+      -- 2026-12-07: an All Day mint read from the chain also dates the pack in
+      -- pack_index_mints (allday_pack_primary_minted_at's source), which Dapper's
+      -- Studio index filled until it died on 2026-11-17 (#218). Read from f, not
+      -- ins, so a mint already in pack_nft_mints still reaches the index. A row
+      -- the index already dated (in_index, minted_at set) is never overwritten.
+      INSERT INTO public.pack_index_mints (collection_id, pack_nft_id, in_index, minted_at, mint_tx, fetched_at, source)
+      SELECT DISTINCT ON (pack_id) r.collection_id, pack_id, true, bt, tx, now(), 'flow_chain'
+      FROM f
+      WHERE pack_id IS NOT NULL AND r.collection_id = v_ad
+      ORDER BY pack_id, bt
+      ON CONFLICT (collection_id, pack_nft_id) DO UPDATE
+        SET in_index = true, minted_at = EXCLUDED.minted_at, mint_tx = EXCLUDED.mint_tx,
+            fetched_at = EXCLUDED.fetched_at, source = EXCLUDED.source
+        WHERE NOT public.pack_index_mints.in_index OR public.pack_index_mints.minted_at IS NULL
+      RETURNING 1
     )
     SELECT (SELECT count(*) FROM ins),
+           (SELECT count(*) FROM idx),
            (SELECT count(*) FROM f WHERE pack_id IS NOT NULL),
            (SELECT count(*) FROM f WHERE pack_id IS NOT NULL AND abs(extract(epoch FROM bt - r.probe_at)) <= 2)
-      INTO v_n, v_at, v_inst;
+      INTO v_n, v_idx, v_at, v_inst;
     v_mints_new := v_mints_new + v_n;
+    v_idx_new := v_idx_new + v_idx;
 
     UPDATE public.pack_mint_probes
        SET status = 'done', finished_at = now(), n_minted = v_at, n_at_instant = v_inst, last_error = NULL
@@ -310,8 +339,12 @@ BEGIN
                   ELSE v_start + 249 END;
     SELECT net.http_get(
       url := v_node || '/v1/events?type='
-        || CASE r.collection_id WHEN v_ts THEN 'A.0b2a3299cc857e29' ELSE 'A.e4cf4bdc1751c65d' END
-        || '.PackNFT.Minted&start_height=' || v_start || '&end_height=' || v_end,
+        -- 2026-12-07: the two PackNFT contracts name their mint event differently:
+        -- Top Shot emits Minted, All Day emits Mint(id, commitHash, distId). Asking
+        -- All Day for Minted read 4,840 windows and found 0 mints.
+        || CASE r.collection_id WHEN v_ts THEN 'A.0b2a3299cc857e29.PackNFT.Minted'
+                                ELSE 'A.e4cf4bdc1751c65d.PackNFT.Mint' END
+        || '&start_height=' || v_start || '&end_height=' || v_end,
       timeout_milliseconds := 20000
     ) INTO v_req;
     UPDATE public.pack_mint_probes
@@ -326,13 +359,14 @@ BEGIN
     (v_failed = 0), v_last_error,
     NULL, NULL, NULL,
     jsonb_build_object('probes_done', v_done, 'probes_reaimed', v_reaimed, 'probes_failed', v_failed,
-                       'probes_expired', v_expired, 'mints_new', v_mints_new, 'enqueued', v_enqueued,
+                       'probes_expired', v_expired, 'mints_new', v_mints_new, 'index_mints_written', v_idx_new,
+                       'enqueued', v_enqueued,
                        'dispatched', v_dispatched, 'below_floor', v_below_floor, 'throttled', v_throttled)
   );
 
   RETURN jsonb_build_object('ok', v_failed = 0, 'collected', v_collected, 'done', v_done,
                             'reaimed', v_reaimed, 'failed', v_failed, 'expired', v_expired,
-                            'mints_new', v_mints_new, 'enqueued', v_enqueued,
+                            'mints_new', v_mints_new, 'index_mints_written', v_idx_new, 'enqueued', v_enqueued,
                             'dispatched', v_dispatched, 'below_floor', v_below_floor, 'throttled', v_throttled,
                             'last_error', v_last_error);
 END;
@@ -386,8 +420,11 @@ BEGIN
                    = 'https://rest-mainnet.onflow.org/v1/events?type=A.0b2a3299cc857e29.PackNFT.Minted&start_height=140000470&end_height=140000719',
                   'first dispatch: the saved wallet''s Top Shot instant, 250 blocks around the interpolated height');
   PERFORM _assert((SELECT bool_and(timeout_ms = 20000) FROM net.calls), 'every probe waits 20 s (a 5 s default died on DNS in production)');
-  PERFORM _assert((SELECT count(*) = 1 FROM net.calls WHERE url LIKE '%A.e4cf4bdc1751c65d.PackNFT.Minted%'),
-                  'the All Day instant reads All Day''s PackNFT contract');
+  -- INVERTED 2026-12-07: this claim pinned the defect (All Day asked for Top Shot's event name).
+  PERFORM _assert((SELECT count(*) = 1 FROM net.calls WHERE url LIKE '%type=A.e4cf4bdc1751c65d.PackNFT.Mint&%'),
+                  'the All Day instant reads All Day''s PackNFT contract for its Mint event');
+  PERFORM _assert((SELECT count(*) = 0 FROM net.calls WHERE url LIKE '%A.e4cf4bdc1751c65d.PackNFT.Minted%'),
+                  'All Day is never asked for Minted, an event its contract does not emit (4,840 empty windows)');
 END $$;
 
 -- Responses. TS T+500: a window T+400..T+600 with P1 minted AT the instant and
@@ -539,6 +576,47 @@ BEGIN
                      'claim 10: interpolates between the two chain anchors (Studio last row is months older)');
   PERFORM _assert_eq(public.flow_height_estimate('2026-11-05 21:00:00+00')::text, (150009000 + 3600 * 1.19)::bigint::text,
                      'claim 10: extrapolates from the NEAREST anchor, the chain row, past the last one');
+END $$;
+
+-- claim 12 (2026-12-07): an All Day window's mints date the packs in pack_index_mints.
+-- A9 is new; A10 is a Studio-dated row (kept); A11 is a Studio not-found row (filled).
+CREATE FUNCTION pg_temp.ev_ad(p_id text, p_dist text) RETURNS jsonb LANGUAGE sql AS $f$
+  SELECT jsonb_build_object('type', 'A.e4cf4bdc1751c65d.PackNFT.Mint', 'transaction_id', 'tx-' || p_id,
+    'payload', replace(encode(convert_to(jsonb_build_object('type', 'Event', 'value', jsonb_build_object(
+      'id', 'A.e4cf4bdc1751c65d.PackNFT.Mint', 'fields', jsonb_build_array(
+        jsonb_build_object('name', 'id', 'value', jsonb_build_object('type', 'UInt64', 'value', p_id)),
+        jsonb_build_object('name', 'commitHash', 'value', jsonb_build_object('type', 'String', 'value', 'h-' || p_id)),
+        jsonb_build_object('name', 'distId', 'value', jsonb_build_object('type', 'UInt64', 'value', p_dist)))))::text, 'UTF8'), 'base64'), E'\n', ''))
+$f$;
+INSERT INTO public.pack_index_mints (collection_id, pack_nft_id, in_index, minted_at, mint_tx) VALUES
+  ('dee28451-5d62-409e-a1ad-a83f763ac070', 'A10', true, '2025-10-31 00:00:00+00', 'studio-tx'),
+  ('dee28451-5d62-409e-a1ad-a83f763ac070', 'A11', false, NULL, NULL);
+INSERT INTO public.pack_mint_probes (collection_id, probe_at, status, start_height, request_id, attempts, dispatched_at) VALUES
+  ('dee28451-5d62-409e-a1ad-a83f763ac070', '2025-11-01 00:20:00+00', 'in_flight', 131001300, 990100, 0, now());
+INSERT INTO net._http_response VALUES (990100, 200, jsonb_build_array(
+  jsonb_build_object('block_height', '131001300', 'block_timestamp', '2025-11-01T00:19:00.000Z', 'events', jsonb_build_array(pg_temp.ev_ad('A9', '180'))),
+  jsonb_build_object('block_height', '131001375', 'block_timestamp', '2025-11-01T00:20:00.000Z', 'events', jsonb_build_array(pg_temp.ev_ad('A10', '180'), pg_temp.ev_ad('A11', '181'))),
+  jsonb_build_object('block_height', '131001450', 'block_timestamp', '2025-11-01T00:21:00.000Z', 'events', '[]'::jsonb)
+)::text, NULL);
+DO $$
+DECLARE v jsonb;
+BEGIN
+  v := public.run_pack_mint_probe_lane();
+  PERFORM _assert((SELECT count(*) = 3 FROM public.pack_nft_mints
+                    WHERE collection_id = 'dee28451-5d62-409e-a1ad-a83f763ac070' AND pack_nft_id IN ('A9', 'A10', 'A11')),
+                  'claim 12: an All Day Mint window records its mints in pack_nft_mints');
+  PERFORM _assert((SELECT in_index AND minted_at = '2025-11-01 00:19:00+00' AND mint_tx = 'tx-A9' AND source = 'flow_chain'
+                     FROM public.pack_index_mints WHERE collection_id = 'dee28451-5d62-409e-a1ad-a83f763ac070' AND pack_nft_id = 'A9'),
+                  'claim 12: a new All Day mint dates the pack in pack_index_mints, marked flow_chain');
+  PERFORM _assert((SELECT in_index AND minted_at = '2025-10-31 00:00:00+00' AND mint_tx = 'studio-tx' AND source IS NULL
+                     FROM public.pack_index_mints WHERE pack_nft_id = 'A10'),
+                  'claim 12: a row Studio''s index already dated is never overwritten');
+  PERFORM _assert((SELECT in_index AND minted_at = '2025-11-01 00:20:00+00' AND mint_tx = 'tx-A11' AND source = 'flow_chain'
+                     FROM public.pack_index_mints WHERE pack_nft_id = 'A11'),
+                  'claim 12: a Studio not-found row is filled from the chain');
+  PERFORM _assert_eq(v->>'index_mints_written', '2', 'claim 12: index_mints_written counts rows written (A9, A11), not rows read');
+  PERFORM _assert((SELECT count(*) = 0 FROM public.pack_index_mints WHERE collection_id <> 'dee28451-5d62-409e-a1ad-a83f763ac070'),
+                  'claim 12: a Top Shot mint never reaches pack_index_mints');
 END $$;
 
 ROLLBACK;

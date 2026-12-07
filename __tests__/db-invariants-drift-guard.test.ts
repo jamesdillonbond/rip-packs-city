@@ -1063,7 +1063,8 @@ const PINS = [
     // 2026-10-02: 90 s on historical nodes (20261003023303) 503ed whole batches; reverted.
     // 2026-10-02 (#166): node faults (timeout, 5xx, no response) retry 12 times, others 4.
     // 2026-11-08: floor raised to the mainnet27 root; Flow retired the mainnet24-26 nodes (DNS gone).
-    migration: "supabase/migrations/20261108164041_audit_20261108_pack_mint_probe_lane_floor_at_mainnet27.sql",
+    // 2026-12-07: All Day asks for PackNFT.Mint (it never emits Minted); its mints also date packs in pack_index_mints.
+    migration: "supabase/migrations/20261207150500_audit_20261207_allday_pack_mints_from_the_flow_chain.sql",
   },
   {
     // Added 2026-11-07. The forward TAIL that keeps pack_nft_mints current from the chain: one
