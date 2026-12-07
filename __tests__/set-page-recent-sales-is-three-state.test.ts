@@ -49,4 +49,19 @@ describe("set page — Recent Sales is three-state", () => {
     expect(mig).toMatch(/REVOKE ALL ON FUNCTION public\.get_set_activity\(uuid, text, integer, integer\) FROM PUBLIC, anon, authenticated;/)
     expect(mig).toMatch(/GRANT EXECUTE ON FUNCTION public\.get_set_activity\(uuid, text, integer, integer\) TO service_role;/)
   })
+
+  // 2026-12-06 — Candy's ~5,000-edition sets timed out on the sparse path's
+  // per-edition probe (51k buffers, 25 s cold). The direct read that replaces it
+  // there is cheap ONLY with the collection as a planning-time literal and ONLY in
+  // a small-volume collection: planned for Top Shot it took 14 s. Pin both gates.
+  it("the direct big-set read is planned with the collection literal and gated on year volume", () => {
+    const mig = readFileSync(join(process.cwd(), "supabase", "migrations", "20261207010905_audit_20261206_get_set_activity_big_set_small_collection_direct.sql"), "utf8")
+    const body = mig.slice(mig.indexOf("CREATE OR REPLACE FUNCTION public.get_set_activity"))
+    expect(body).toMatch(/IF v_n_eds > 1000 AND \(\s+SELECT count\(\*\) FROM \(\s+SELECT 1 FROM sales s\s+WHERE s\.collection_id = p_collection_id\s+AND s\.sold_at >= now\(\) - interval '365 days'\s+LIMIT 50000\s+\) z\s+\) < 50000 THEN/)
+    expect(body).toMatch(/EXECUTE format\(\$q\$[\s\S]*WHERE s\.collection_id = %L::uuid\s+AND s\.edition_id = ANY\(\$1\)\s+AND s\.sold_at >= now\(\) - interval '365 days'\s+ORDER BY s\.sold_at DESC\s+LIMIT \$2[\s\S]*\$q\$, p_collection_id\)\s+INTO v_head\s+USING v_edition_ids, v_window;/)
+    // the direct read appears once, inside EXECUTE — never as static SQL a generic plan could serve
+    expect(body.match(/s\.edition_id = ANY\(/g) ?? []).toHaveLength(1)
+    expect(mig).toMatch(/REVOKE ALL ON FUNCTION public\.get_set_activity\(uuid, text, integer, integer\) FROM PUBLIC, anon, authenticated;/)
+    expect(mig).toMatch(/GRANT EXECUTE ON FUNCTION public\.get_set_activity\(uuid, text, integer, integer\) TO service_role;/)
+  })
 })
