@@ -1118,10 +1118,19 @@ async function monMain(out, outDir) {
     const html = salesPage({ items, fonts, logo, now: new Date() })
     await pg.setContent(html, { waitUntil: "load" })
     await pg.evaluate(() => document.fonts.ready)
+    // THE BUYER'S FULL NAME, never an ellipsis (Trevor, 12-07: "double check the users that don't seem
+    // full" — "flamboyant_mangosteens7204" read "flamboyant_mangosteen…"). A long username steps its type
+    // down until it fits the card (floor 8px); one that still does not fit is a warning below.
+    await pg.evaluate(() => {
+      for (const b of document.querySelectorAll(".buyer")) {
+        let px = parseFloat(getComputedStyle(b).fontSize)
+        while (b.scrollWidth > b.clientWidth + 1 && px > 8) { px -= 0.5; b.style.fontSize = px + "px" }
+      }
+    })
     const bad = await pg.evaluate((h) => {
       const foot = document.querySelector("footer")?.getBoundingClientRect().top ?? h
       const off = [...document.querySelectorAll(".card")].filter((c) => c.getBoundingClientRect().bottom > Math.min(foot, h) + 1)
-      const cut = [...document.querySelectorAll(".name")].filter((n) => n.scrollWidth > n.clientWidth + 1)
+      const cut = [...document.querySelectorAll(".name, .buyer")].filter((n) => n.scrollWidth > n.clientWidth + 1)
       const tiny = [...document.querySelectorAll(".art")].filter((a) => a.getBoundingClientRect().height < 60)
       return { off: off.map((c) => c.querySelector(".name")?.textContent), cut: cut.map((n) => n.textContent), tiny: tiny.length }
     }, H)

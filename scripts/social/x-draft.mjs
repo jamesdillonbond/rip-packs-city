@@ -278,6 +278,14 @@ async function mon() {
   const head = `This past week's top ${top.length} sales, ${mdPT(new Date(now.getTime() - 7 * 86400000))}-${mdPT(now)} 📈`
   const tail = over > top.length ? [``, `💰${over} sales cleared ${usd(BIG_SALE_USD)} in the last 7 days.`] : []
   const unnamed = top.map((r, i) => (buyerOf(r) ? null : i + 1)).filter(Boolean)
+  // EVERY LINE GETS ITS TEAM'S HASHTAG (Trevor, 12-07: "make sure we have team hashtags"). A line with
+  // none is a warning the task must resolve: Panini and Candy cards carry no team in RPC's data
+  // (12-07: two Wembanyama Panini cards went out without #PorVida), and a team Trevor has not confirmed
+  // a hashtag for (12-07: Minnesota Lynx) gets none until he does. The hashtag is for the team on the
+  // card itself (Trevor, 11-27), from TEAM_HASHTAG only — never a guessed one.
+  const untagged = top
+    .map((r, i) => (r.team_name && TEAM_HASHTAG[r.team_name] ? null : `#${i + 1} ${r.player_name ?? "?"} (${r.team_name ?? `no team in RPC data — ${coll(r.collection)} card; read the team off the card`})`))
+    .filter(Boolean)
   return {
     title: "The week's top sales",
     link,
@@ -289,6 +297,9 @@ async function mon() {
     buyers_untagged: [...new Set(top.map(buyerOf).filter((b) => b && !X_HANDLES[b.toLowerCase()]))],
     warnings_extra: [
       ...uncatWarnings,
+      ...(untagged.length
+        ? [`no team hashtag on ${untagged.join("; ")} — add the confirmed one from TEAM_HASHTAG for the team on the card, or tell Trevor the team has none confirmed`]
+        : []),
       ...(unnamed.length
         ? [`no username for the buyer of #${unnamed.join(", #")} (wallet only) — the line names no buyer; never post the address`]
         : []),
