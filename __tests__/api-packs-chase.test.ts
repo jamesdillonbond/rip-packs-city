@@ -9,8 +9,9 @@ const state: {
   atlasPages: any[][]
   atlasErrAt: number | null
   meta: any[]
+  metaErr: boolean
   calls: Array<[string, string, ...any[]]>
-} = { atlasPages: [[]], atlasErrAt: null, meta: [], calls: [] }
+} = { atlasPages: [[]], atlasErrAt: null, meta: [], metaErr: false, calls: [] }
 
 vi.mock("@/lib/collections", () => ({
   COLLECTION_UUID_BY_SLUG: { "nba-top-shot": "uuid-ts", "nfl-all-day": "uuid-ad" },
@@ -19,12 +20,14 @@ vi.mock("@/lib/collections", () => ({
 vi.mock("@/lib/supabase", () => {
   const make = (table: string) => {
     let from = 0
+    let inIds: any[] | null = null
     const b: any = {
       select: () => b,
       eq: (...a: any[]) => { state.calls.push([table, "eq", ...a]); return b },
       gt: (...a: any[]) => { state.calls.push([table, "gt", ...a]); return b },
       gte: (...a: any[]) => { state.calls.push([table, "gte", ...a]); return b },
       or: (...a: any[]) => { state.calls.push([table, "or", ...a]); return b },
+      in: (...a: any[]) => { state.calls.push([table, "in", ...a]); inIds = a[1]; return b },
       order: () => b,
       range: (f: number) => { from = f; return b },
       then: (resolve: any) => {
@@ -32,6 +35,10 @@ vi.mock("@/lib/supabase", () => {
           const page = from / 1000
           if (state.atlasErrAt === page) return resolve({ data: null, error: { message: "boom" } })
           return resolve({ data: state.atlasPages[page] ?? [], error: null })
+        }
+        if (table === "pack_table_rows" && state.metaErr) return resolve({ data: null, error: { message: "meta boom" } })
+        if (table === "pack_table_rows" && inIds) {
+          return resolve({ data: state.meta.filter((m) => inIds!.includes(m.dist_id)), error: null })
         }
         return resolve({ data: from === 0 ? state.meta : [], error: null })
       },
@@ -66,6 +73,7 @@ beforeEach(() => {
   state.atlasPages = [[]]
   state.atlasErrAt = null
   state.meta = []
+  state.metaErr = false
   state.calls = []
 })
 
@@ -115,5 +123,26 @@ describe("GET /api/packs/chase", () => {
     await GET(req("https://t/api/packs/chase?collection=nba-top-shot&buyableOnly=true"))
     expect(state.calls).toContainEqual(["pack_table_rows", "or", "primary_available.eq.true,secondary_available.eq.true"])
     expect(state.calls.some((c) => c[0] === "pack_table_rows" && c[1] === "gte" && c[2] === "ev_snapshotted_at")).toBe(true)
+  })
+
+  it("reads pack metadata only for the Atlas dists, by id, in chunks of at most 200", async () => {
+    const page0 = Array.from({ length: 1000 }, (_, i) => atlasRow(String(i)))
+    state.atlasPages = [page0, [atlasRow("5000")]]
+    state.meta = [{ dist_id: "5000", title: "Meta 5000", image_url: null, primary_available: true, secondary_available: false, ev_snapshotted_at: fresh(), observed_packs_opened: 0 }]
+    await GET(req("https://t/api/packs/chase?collection=nba-top-shot"))
+    const inCalls = state.calls.filter((c) => c[0] === "pack_table_rows" && c[1] === "in")
+    expect(inCalls.length).toBe(6)
+    const asked = inCalls.flatMap((c) => c[3] as string[])
+    expect(inCalls.every((c) => (c[3] as string[]).length <= 200)).toBe(true)
+    expect(new Set(asked).size).toBe(1001)
+    expect(asked).toContain("5000")
+  })
+
+  it("a failed metadata chunk fails the response — never rows missing their pack data", async () => {
+    state.atlasPages = [[atlasRow("1")]]
+    state.metaErr = true
+    const res = await GET(req("https://t/api/packs/chase?collection=nba-top-shot"))
+    expect(res.status).toBeGreaterThanOrEqual(500)
+    expect((await res.json()).rows).toBeUndefined()
   })
 })

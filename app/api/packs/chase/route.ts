@@ -42,6 +42,11 @@ const PAGE = 1000
 // that reaches this has stopped making progress; refuse rather than spin.
 const MAX_PAGES = 12
 
+// META_ID_CHUNK ids per pack_table_rows read: under PostgREST's 1000-row cap by
+// construction (one row per dist id) and a short URL.
+const META_ID_CHUNK = 200
+const META_CONCURRENCY = 4
+
 const TOP_SHOT_SLUGS = new Set(["nba-top-shot", "nba_top_shot"])
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -101,22 +106,32 @@ export async function GET(req: NextRequest) {
       "api/packs/chase/topshot_atlas_dists",
     )
 
-    let meta: PackMetaInput[] = []
-    if (atlas.length > 0) {
-      meta = await readAllPages<PackMetaInput>(
-        (from, to) => {
+    // Read pack metadata ONLY for the dists Atlas returned, by id. The old read paged
+    // every Top Shot row of the pack_table_rows VIEW (~3.2k, 4 OFFSET pages, ~100k
+    // buffers) and hit the 8 s bound twice on 12-05/12-06; a 200-id chunk measured
+    // ~1.4k buffers / 12 ms (12-06). Rows the view omits are omitted either way.
+    const meta: PackMetaInput[] = []
+    const ids = Array.from(new Set(atlas.map((a) => a.dist_id)))
+    const chunks: string[][] = []
+    for (let i = 0; i < ids.length; i += META_ID_CHUNK) chunks.push(ids.slice(i, i + META_ID_CHUNK))
+    for (let i = 0; i < chunks.length; i += META_CONCURRENCY) {
+      const results = await Promise.all(
+        chunks.slice(i, i + META_CONCURRENCY).map(async (chunk) => {
           let q = sb
             .from("pack_table_rows")
             .select("dist_id, title, image_url, primary_available, secondary_available, ev_snapshotted_at, observed_packs_opened")
             .eq("collection_id", collectionUuid)
+            .in("dist_id", chunk)
           if (buyableOnly) {
             const availCutoff = new Date(nowMs - EV_SNAPSHOT_MAX_AGE_HOURS * 3600 * 1000).toISOString()
             q = q.or("primary_available.eq.true,secondary_available.eq.true").gte("ev_snapshotted_at", availCutoff)
           }
-          return q.order("dist_id", { ascending: true }).range(from, to)
-        },
-        "api/packs/chase/pack_table_rows",
+          const { data, error } = await boundedRead(q, "api/packs/chase/pack_table_rows")
+          if (error) throw error
+          return (data ?? []) as PackMetaInput[]
+        }),
       )
+      for (const rows of results) meta.push(...rows)
     }
 
     // Floor = opens observed up to each payload's own stamp, re-read only where
