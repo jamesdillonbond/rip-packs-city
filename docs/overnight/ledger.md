@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 4:18 PM PT — 🛠️ shipped (code) — Value page's "Try another…" box fits at 320 px; its GO button sits on the fill red (Claude Code cloud, attended)
+
+- After the 3:58 PM deploy, `scripts/qa/placeholder-fit.mjs` over 17 paths: nothing cut at 390; at 320 one field left, the value page's retry box ("Username or wallet", 173 px of text in 163 — it uses a wider fallback monospace). On a phone its input padding goes 16 → 12 px and GO's 20 → 14 px a side (183 px of room). GO's background moves from the brand red (white label 4.36:1) to `--rpc-red-fill`. Pinned in `component-WalletSearch-compact-placeholder.test.tsx`.
+- Revert: revert this commit (find by message). No DB change.
+
 ### 2026-12-06 · 4:12 PM PT — 🩹 correction (code) — UFC traits lane back to one edition at a time: five at once was refused by the IPFS gateways from the runner (Cowork cloud)
 - **The 3:55 PM entry's "five editions side by side" failed its first production run** (4:01 PM PT, run 47719006660): 29 written, **354 `fetch_failed` in 59 s**, `ufc-aptos-traits` ok=false, step red. The sandbox proof (30 in 36 s) was taken from an address the public gateways do not throttle; the runner's is throttled, so the earlier ~6 s per edition was the gateways' pace. Nothing wrong was written (a failed read writes nothing); 236 of 590 editions have traits.
 - **Fix** `scripts/ufc-aptos-traits.mjs`: one at a time by default (`--concurrency` kept for an unthrottled network), and a run stops after 12 refused reads in a row instead of failing its whole queue (`extra.stopped_on_refusals`). Workflow budget 420 → 660 s, about 105 editions a run, so the remaining 354 (all ESPN-placed; the trait only adds a decision method) fill over roughly four runs. The 12-07 scheduled read reports the count.
