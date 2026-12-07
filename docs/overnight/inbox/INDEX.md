@@ -1,4 +1,4 @@
-# Inbox index — 744 live filings
+# Inbox index — 745 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,7 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-07 — 3 filings
+## 2026-12-07 — 4 filings
+
+- [Second statement-timeout window ~3:26 → 5:23 AM PT 12-07 (after the 1:01 AM spell); `public_board_slow_count`=2 is from the 3:28 AM sweep; three daily pg_cron jobs 1/7 failed. Symptom; re-measure in a quiet window. rpc-daytime-monitor, LOW](2026-12-07T1606Z-rpc-daytime-monitor-second-night-timeout-window-3-to-5am.md)
 
 - [`wallet_moments_cache` lock timeouts at 7:36 PM PT (`/api/cache-refresh` is_locked backfill) and 9:19 PM PT (`candy-wallet-refresh`, first failure after 6/6 ok since the fallback), both during an IO spell with autovacuum on wmc. Symptom; re-measure in a quiet window. rpc-daytime-monitor, LOW](2026-12-07T0706Z-rpc-daytime-monitor-wmc-lock-timeouts-under-spell.md)
 
