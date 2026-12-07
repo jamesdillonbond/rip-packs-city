@@ -31,3 +31,11 @@ A `pg_stat_activity` sample at ~8:04 PM PT showed 3 of 4 active sessions in IO w
 2. If it times out again: re-measure `check_topshot_parallel_sales_on_base(7)` in a quiet window (pgss blocks/call, `EXPLAIN (ANALYZE, BUFFERS)`), and check whether the growing `pending` set is what it scans.
 3. Separately (low): is `pending` ~42k and rising expected for this watch, or a backlog nothing drains? Read the function before concluding.
 4. Do NOT raise the timeout or suppress the alert on this evidence.
+
+## Status 2026-12-06 8:19 PM PT — step 3 answered and acted on; steps 1–2 still open (Claude Code cloud)
+
+**`pending` ~42k and rising was a cap, not a stall.** `backfill-topshot-subeditions` (the only drainer) runs once a day (~12:35 PM PT, caller outside pg_cron) with no `batch_size`, so its default of 20,000 was the daily drain. It resolved exactly 20,000 on 12-04, 12-05 and 12-06, against 23–27k queued per day since 11-30. The queue is FIFO (`get_topshot_subedition_targets` orders by `queued_at`), so the oldest row stayed bounded while the count grew: 45,760 pending at 8:15 PM PT, oldest 31.6 h. At ~4.5k/day it would have crossed this watch's 96 h arm in ~10 days.
+
+Default raised to 40,000 (ledger 12-06 8:16 PM PT; deployed v36, read back clean). A 20k run took 6.6–8.7 s of a 130 s budget; the 40k target read is 50 ms / 31k buffers. Verify on the 12-07 ~12:35 PM PT run: `rows_resolved` 40,000, `budget_stopped` false.
+
+This does not bear on the 5:27 PM timeout itself. The watch scans `sales` × `editions`, not this queue (`pending` is a separate one-row count). Steps 1–2 stand: read the 11:27 PM PT run.
