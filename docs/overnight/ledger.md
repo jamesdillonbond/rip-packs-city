@@ -12,6 +12,19 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 8:16 PM PT — Top Shot subedition resolver drains 40,000 a day, not 20,000 (Claude Code cloud)
+
+- **Shipped:**
+  - `supabase/functions/backfill-topshot-subeditions`: `DEFAULT_BATCH_SIZE` 20,000 → 40,000.
+  - Deployed through `edge-fn-deploy.yml`, which re-reads the deployed body afterwards. The pre-deploy drift census (12-06 7:55 AM PT) showed 61 of 61 functions matching.
+- **Why:** answers step 3 of inbox `2026-12-07T0408Z` (parallel-on-base watch). Its "pending ~42k and rising" is a cap.
+  - The function's caller runs once a day (~12:35 PM PT) without a `batch_size`, so the default is the daily drain.
+  - It resolved exactly 20,000 on each of 12-04, 12-05 and 12-06, while 23–27k a day has been queued since 11-30.
+  - The FIFO queue grew ~4.5k a day: 45,760 pending at 8:15 PM PT, oldest 31.6 h. It was on course to cross the watch's 96 h alarm in ~10 days, and the parallel sales in it sit on the base edition until resolved.
+  - A 20k run took 6.6–8.7 s of the 130 s budget with 0 chunk errors. The 40k target read measured 50 ms / 31k buffers.
+- **Watch:** the 12-07 ~12:35 PM PT run should read `rows_resolved` 40,000 with `budget_stopped` false, and pending should fall by ~15k a day.
+- **Revert:** revert the commit with the message "subedition resolver: daily default 40k", then dispatch `edge-fn-deploy.yml` with `function=backfill-topshot-subeditions`.
+
 ### 2026-12-06 · 8:15 PM PT — 🗄 watch + docs — BALLERZ OpenSea asking prices are running; `ballerz-opensea-asks` watched (Cowork cloud, attended)
 
 - **What:** with `OPENSEA_API_KEY` live in production (build `4656ed5`), `task=evm` at 8:12 PM PT ran the asks step ok: 4 listings read, complete book, 1 Baller ask written (#1749, 50,000 FLOW, about $580). Rendered DOM checked: `/ballerz/item/baller/t2577` (`data-state="opensea-ask"`) and `/ballerz/overview` (`opensea-asks`). Migration `20261207041254_audit_20261206_ballerz_opensea_asks_watch` adds the cadence watch (1,620 / 3,060 min, medium, armed). `ballerz.md`, the `evm.ts` header comment and the session log now say running.
