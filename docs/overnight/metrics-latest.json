@@ -1,19 +1,19 @@
 {
-  "generated_at_pt": "2026-12-06 ~1:15 AM PT (genuine overnight pass, cloud clone with repo attached; no laptop folders connected)",
-  "generated_at_utc": "2026-12-06T09:15Z",
-  "pass": "OVERNIGHT, GREEN, 0 shipped. Clock no-skew: DB now() 09:02Z = 1:02 AM PT; newest sale ingest 09:00Z. Push GREEN from cloud clone. Lock/mount FREEZE/stranded sweep skipped (connectedFolders empty). Handoff: docs/handoff-2026-12-06-overnight-pass.md",
+  "generated_at_pt": "2026-12-07 ~1:25 AM PT (genuine overnight pass, cloud clone with repo attached; no laptop folders connected)",
+  "generated_at_utc": "2026-12-07T09:25Z",
+  "pass": "OVERNIGHT, GREEN with a deep IO spell 1:01-1:09+ AM PT, 0 shipped. Clock no-skew: DB now() 09:04Z = 1:04 AM PT. Push GREEN from cloud clone. Lock/mount FREEZE/stranded sweep skipped (no connected folders). Handoff: docs/handoff-2026-12-07-overnight-pass.md",
   "shipped": 0,
   "reverted": 0,
-  "idle": "routed-to-claude-code: Candy confirmed-floor tier-median path (1,294 editions, ~31k buffers per page view) needs a full-body replace + pin + view change -> attended session (handoff item 8). Oldest routed: Helius dashboard read (Trevor, P2) 2 nights.",
-  "watches": "(1) wmc-metadata-selfheal 2:31 AM PT 12-06 first chunked real-caller run. (2) get_set_activity Vercel timeouts 12/24h vs ~5.4/day prior (#266). (3) unsold-tier-comps 5:41 PM PT tick: act on 3+/7 evenings. (4) DB size -2,450 MB unexplained.",
-  "verdict": "GREEN. Security [] x4. R118 0. zero-yield 0/481. stalled []. Trust 1 breach (topshot_container_missing_recipe_count 2, known). Beacon 0/24h. Vercel 7 chronic degrade groups/12h. Prod b33b818 READY. Kills 11PM-1:20AM: 0.",
-  "fmv_accuracy_r125": "Top Shot 7d published ALL median_ratio 1.000, abs err 13.3%, within_25 68.6% (naive last3 66.6%); HIGH within_25 78.1%. All Day published ALL ratio 1.311, abs err $0.05 (standing sub-$1).",
+  "idle": "no-work: new filings already closed/answered by their next run; Candy pricing finding is fmv-recalc route logic (off-limits). Oldest routed: Helius dashboard read (Trevor, P2) 3 nights.",
+  "watches": "(1) apply-fmv-haircut 2:35 PM PT 12-07 after 4/9-leg failure 12-06. (2) TS HIGH+MED 7235->7019, All Day 1744->1653 in one day. (3) night IO spells with long cron_heavy refreshes (984 ran 411 s). (4) get_set_activity 6/12h. (5) unsold-tier-comps evening 1/7 ok 114 s.",
+  "verdict": "GREEN. Security [] x4, RLS-off 0. stalled []. Trust 1 breach (topshot_container_missing_recipe_count 2, known); offer_edition_gap 0. Beacon 0/24h. Vercel 28 degrade/transient groups/12h, newest in the spell. Prod cfc0f52 READY. Kills 11PM-1:15AM: 6 (5 in the spell) vs 0/0/0 -> pacing rule 5 tripped, no code push.",
+  "fmv_accuracy_r125": "Top Shot 7d published ALL median_ratio 1.000, abs err 13.6%, within_25 67.2% (naive last3 15.0%/65.3%); HIGH within_25 76.6%. All Day not re-run (spell).",
   "fmv_high_med": {
-    "nba_top_shot": { "HIGH": 1996, "MEDIUM": 5239, "sum": 7235 },
-    "panini_blockchain": { "HIGH": 2053, "MEDIUM": 23836, "sum": 25889 },
-    "nfl_all_day": { "HIGH": 115, "MEDIUM": 1629, "sum": 1744 },
-    "disney_pinnacle": { "HIGH": 182, "MEDIUM": 541, "sum": 723 },
-    "candy_mlb": { "HIGH": 0, "MEDIUM": 147, "sum": 147 },
+    "nba_top_shot": { "HIGH": 1952, "MEDIUM": 5067, "sum": 7019 },
+    "panini_blockchain": { "HIGH": 2066, "MEDIUM": 23866, "sum": 25932 },
+    "nfl_all_day": { "HIGH": 116, "MEDIUM": 1537, "sum": 1653 },
+    "disney_pinnacle": { "HIGH": 173, "MEDIUM": 534, "sum": 707 },
+    "candy_mlb": { "HIGH": 0, "MEDIUM": 133, "sum": 133 },
     "laliga_golazos": { "HIGH": 0, "MEDIUM": 1, "sum": 1 },
     "ufc_strike": { "HIGH": 0, "MEDIUM": 0, "sum": 0 }
   },
@@ -23,11 +23,11 @@
     "nfl_all_day": 6190,
     "nba_top_shot": 15648,
     "laliga_golazos": 575,
-    "panini_blockchain": 62036
+    "panini_blockchain": 62275
   },
-  "db_size_mb": 62774,
-  "unmapped_sales_open": 1067,
+  "db_size_mb": 65056,
+  "unmapped_sales_open": 1059,
   "sentinel_ts_uuid_editions_48h": 0,
   "client_errors_24h": 0,
-  "deltas_vs_prev": "FMV HIGH+MED: nba 7255->7235, panini 25795->25889, nfl 1793->1744, pinnacle 739->723, candy 137->147. Editions panini +310. db 65224->62774 MB (-3.8%)."
+  "deltas_vs_prev": "FMV HIGH+MED: nba 7235->7019 (-216), panini 25889->25932, nfl 1744->1653 (-91), pinnacle 723->707, candy 147->133. Editions panini +239. db 62774->65056 MB (+2,282, sawtooth back near 12-05 level)."
 }
