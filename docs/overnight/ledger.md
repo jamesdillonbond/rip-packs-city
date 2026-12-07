@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 10:14 AM PT — BALLERZ: first scheduled runs of the census, EVM read and OpenSea asks read back, all three ok (Claude Code cloud, scheduled, unattended)
+- **Docs only, nothing in the DB or the schedules touched.** One line added to the "Watch (12-06)" bullet in `docs/strategy/collections/ballerz.md`. Revert: `git revert` this commit by message.
+- Census 3:17 AM PT, 224 s of 600 s, 9,776 Ballerz; EVM read 3:37 AM PT, 33 s, 17 on Flow EVM; asks 3:38 AM PT, 4 listings, complete book, 1 ask stored. Board equals the 12-06 baseline (9,753 located / 3,277 wallets / 9,902 total).
+- ⚠ One sub-step failed inside the ok census: `refresh_flow_wallet_candidates(3)` hit "canceling statement due to statement timeout" (`candidates_added` null), so no new wallets joined the list last night. Not fixed here (read-only task). Second night in a row = file it.
+
 ### 2026-12-07 · 9:54 AM PT — 🛠 social: Monday post — every line gets its team hashtag (warning when missing) and buyer names show in full on the image (Trevor: "double check the users that don't seem full. Also, make sure we have team hashtags")
 - `scripts/social/x-draft.mjs`: Monday warns on every top-10 line with no hashtag (Panini/Candy carry no team; unconfirmed teams). `scripts/social/x-image.mjs`: a long buyer name steps its font down to fit instead of "…", and a still-cut name is a warning. Rules in `docs/social/x-calendar.md`. All five Top Shot buyers re-read live from Atlas and mapped back to their wallets.
 - Revert: `git revert` the commit "social: team-hashtag warning and full buyer names on the Monday post".
