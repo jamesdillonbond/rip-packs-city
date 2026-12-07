@@ -42,7 +42,12 @@ const supabase = createClient(
 
 const FLOW_REST = Deno.env.get("FLOW_REST_URL") ?? "https://rest-mainnet.onflow.org";
 
-const DEFAULT_BATCH_SIZE = 20_000;
+// 2026-12-06: 20,000 → 40,000. The caller runs once a day (~12:35 PM PT) without a batch_size, so this
+// default IS the daily drain. Inflow has been 23–27k/day since 11-30 against 20,000 out (exactly the cap
+// on 12-04, 12-05, 12-06), so the FIFO queue grew ~4.5k/day (45,760 pending at 8:15 PM PT) and its oldest
+// row was on course to cross the parallel-on-base watch's 96 h alarm in ~10 days. A 20k run took 6.6–8.7 s
+// of the 130 s budget with 0 chunk errors; the 40k target read is 50 ms / 31k buffers.
+const DEFAULT_BATCH_SIZE = 40_000;
 const MAX_BATCH_SIZE = 50_000;
 const CHUNK = 400;               // nft_ids per on-chain script call (pure map reads, cheap)
 const CONCURRENCY = 8;
