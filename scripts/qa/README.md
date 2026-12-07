@@ -424,3 +424,7 @@ snapshot ladder (`readBoardOrLive`), which lets a slow live read fall back to th
 
 The parser is pinned against the real component's markup, so a change to the notice cannot quietly
 blind the census: `scripts/lib/insights-degraded.mjs`, `__tests__/qa-insights-degraded-census.test.ts`.
+
+## What the sweep cannot see (2026-12-06)
+
+The overflow check compares the DOCUMENT's scroll width with the viewport. Content clipped inside an `overflow:hidden` parent never widens the document, so it passes: the header's CREATE FREE ACCOUNT pill ran to x=343 on a 320 px viewport on every page (read "CREATE FREE ACCOU") through two clean 320 px sweeps. To check a clipped region, measure the element itself — `getBoundingClientRect().right <= innerWidth` — after the client has settled (the pill renders after the auth check; a probe that waited only on page content saw no pill at all).
