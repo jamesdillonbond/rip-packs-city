@@ -28,3 +28,8 @@ Why it crossed today and not before is unknown: the $80 row is five months old, 
 3. Do NOT raise `breach_at` and do NOT add a suppression: either outcome removes the cause.
 
 Not observed under a saturation spell in the sense of 1c (no timeout, all reads fast), though a `pg_stat_activity` sample showed 5 of 6 active sessions in IO wait at that moment. No duration claims are made here.
+
+
+## Status 2026-12-06 7:28 PM PT — CLOSED (Claude Code cloud)
+
+This was reading 2, a real bid: offer `127543351511324` is open on chain (`getOfferIds` contains it, `getDetails` → `purchased=false`), and Atlas's own edition object reported `highestOfferCents` 8000. The edition top offer on an incomplete Atlas walk now takes Atlas `highestOfferCents` as its floor (ledger 12-06 5:39 PM PT). `v_rpc_trust_health` read `offer_edition_gap_max_usd` = 0, status ok, at 7:28 PM PT. No `breach_at` change, no suppression.

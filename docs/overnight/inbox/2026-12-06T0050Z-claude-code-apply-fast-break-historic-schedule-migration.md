@@ -30,3 +30,8 @@
 5. Ledger: the 12-05 4:30 PM PT entry already describes the change and flags it "COMMITTED BUT NOT YET APPLIED". Add a short entry saying it was applied (version stamped, checks 1–3).
 
 **Revert:** `drop function public.fast_break_ingest_historic_schedule(jsonb); drop table public.fast_break_historic_schedule; delete from public.nba_player_aliases where alias_normalized = 'ronhollandii' and source = 'manual';` The code needs no revert: it already handles the missing table.
+
+
+## Status 2026-12-06 7:28 PM PT — CLOSED (Claude Code cloud)
+
+Applied by Cowork byte-for-byte; `schema_migrations` holds it as `20261206015635` / `audit_20261205_fast_break_historic_schedule_and_holland_alias`. Migration parity matches by name, so the committed filename stands. Ledger: the 12-05 apply entry (search for `20261206015635`). Only the INDEX line had stayed open.

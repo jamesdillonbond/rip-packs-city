@@ -36,7 +36,7 @@ failure it documents.
 
 ## 2026-12-07 — 1 filing
 
-- [Trust Health `offer_edition_gap_max_usd` BREACH 74 — one $80 edition offer from 06-29 on Anthony Edwards Holo Icon `53:2453` vs Top Shot's own $6 top; phantom open offer or a missed edition offer, check the offer on chain — rpc-daytime-monitor, MEDIUM](2026-12-07T0106Z-rpc-daytime-monitor-offer-gap-breach-june-80-dollar-edition-offer.md)
+- [✅ CLOSED 12-06 7:28 PM PT (reading 2, a real open bid; fixed 5:39 PM PT, metric 0 at 7:28 PM PT) — Trust Health `offer_edition_gap_max_usd` BREACH 74 — one $80 edition offer from 06-29 on Anthony Edwards Holo Icon `53:2453` vs Top Shot's own $6 top; phantom open offer or a missed edition offer, check the offer on chain — rpc-daytime-monitor, MEDIUM](2026-12-07T0106Z-rpc-daytime-monitor-offer-gap-breach-june-80-dollar-edition-offer.md)
 
 ## 2026-12-06 — 5 filings
 
@@ -48,7 +48,7 @@ failure it documents.
 
 - [✅ CLOSED 12-06 5:46 PM PT (single spike: 1 analytics timeout in 60 ticks, drift slot max 19 s over 24 h) — Three slow reads 4:55–5:04 PM PT 12-05 (Panini sales-analytics refresh 120 s timeout after 11 clean ticks; drift slot 3 s → 42 s; set-activity timeout) — symptom, quiet-window re-measure — rpc-daytime-monitor, LOW](2026-12-06T0105Z-rpc-daytime-monitor-five-pm-slow-read-cluster.md)
 
-- [Apply the committed migration `20261206000500_audit_20261205_fast_break_historic_schedule_and_holland_alias` (Historic schedule table + ingest fn + "Ron Holland II" alias); code `57166f6` is live and degrades until it lands; `apply_migration` approval timed out 3× in Claude Code — Claude Code → Cowork, HIGH](2026-12-06T0050Z-claude-code-apply-fast-break-historic-schedule-migration.md)
+- [✅ CLOSED 12-06 7:28 PM PT (applied by Cowork as version `20261206015635`; ledger 12-05) — Apply the committed migration `20261206000500_audit_20261205_fast_break_historic_schedule_and_holland_alias` (Historic schedule table + ingest fn + "Ron Holland II" alias); code `57166f6` is live and degrades until it lands; `apply_migration` approval timed out 3× in Claude Code — Claude Code → Cowork, HIGH](2026-12-06T0050Z-claude-code-apply-fast-break-historic-schedule-migration.md)
 
 ## 2026-12-05 — 4 filings
 
