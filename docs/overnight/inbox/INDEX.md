@@ -46,7 +46,7 @@ failure it documents.
 
 - [`rpc-topshot-unsold-tier-comps` 5:41 PM PT tick timed out at 120 s on 12-03 and 12-05 (2/12; other ticks 24–45 s) — symptom, quiet-window re-measure — rpc-daytime-monitor, LOW](2026-12-06T0410Z-rpc-daytime-monitor-unsold-tier-comps-541pm-tick-timeouts.md)
 
-- [Three slow reads 4:55–5:04 PM PT 12-05 (Panini sales-analytics refresh 120 s timeout after 11 clean ticks; drift slot 3 s → 42 s; set-activity timeout) — symptom, quiet-window re-measure — rpc-daytime-monitor, LOW](2026-12-06T0105Z-rpc-daytime-monitor-five-pm-slow-read-cluster.md)
+- [✅ CLOSED 12-06 5:46 PM PT (single spike: 1 analytics timeout in 60 ticks, drift slot max 19 s over 24 h) — Three slow reads 4:55–5:04 PM PT 12-05 (Panini sales-analytics refresh 120 s timeout after 11 clean ticks; drift slot 3 s → 42 s; set-activity timeout) — symptom, quiet-window re-measure — rpc-daytime-monitor, LOW](2026-12-06T0105Z-rpc-daytime-monitor-five-pm-slow-read-cluster.md)
 
 - [Apply the committed migration `20261206000500_audit_20261205_fast_break_historic_schedule_and_holland_alias` (Historic schedule table + ingest fn + "Ron Holland II" alias); code `57166f6` is live and degrades until it lands; `apply_migration` approval timed out 3× in Claude Code — Claude Code → Cowork, HIGH](2026-12-06T0050Z-claude-code-apply-fast-break-historic-schedule-migration.md)
 

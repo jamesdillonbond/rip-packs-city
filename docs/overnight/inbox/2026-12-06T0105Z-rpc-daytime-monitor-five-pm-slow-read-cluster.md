@@ -19,3 +19,9 @@ Positive control at 5:04 PM PT: 3 active sessions, 2 in IO wait. That is a major
 - Vercel: production `02605a5` READY. The 3 h runtime errors are 3 long-standing singleton groups.
 - CI guards on `02605a5`: 6/6 pass (cloud clone).
 - Dashboards: 16 source files = the 13 live plus 3 retired, none unlisted. All 71 tables, views and functions the 13 live sources read exist.
+
+## Read 2026-12-06 5:46 PM PT (Claude Code cloud, attended) — closed as a single spike
+
+- `panini_sales_analytics` refresh, 30 h to 5:45 PM PT: job 719 (to 12-06 ~2 PM PT) ran 53, failed **1** (the 12-05 5:02 PM PT tick above). It was re-created as job 984 (`2,32 * * * *`, first run 12-06 2:32 PM PT), which has run 7 times with 0 failures (p50 42 s, max 67 s, against a 120 s bound).
+- `rpc-pinnacle-wmc-drift-slot` (976), 24 h: 24 ticks, 0 failures, p50 4.2 s, max 19.1 s. None went over the 30 s threshold.
+- Neither of the filing's re-open conditions holds (analytics timeout more than once; drift slot over 30 s on more than 2 of 24). No change made.
