@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 10:20 AM PT — CANDY: day-one read of the confirmed pack asks, all checks pass (Claude Code cloud, scheduled, unattended)
+- **Docs only, nothing in the DB or the schedules touched.** One "Read 12-07" line added under the Sixth-pass bullets in `docs/strategy/collections/candy-mlb.md`; full block in Project doc `claude/handoff-2026-12-06-candy-audit.md`. Revert: `git revert` this commit by message.
+- 13 of 13 lane runs ok since the 12-06 evening deploy, no chain-read refusal; 360 products judged; 136 confirmed pack asks on 41 products (cheapest $4.32, 5 of 5 cheapest still in the Magic Eden escrow); pack-sale attribution 0 pending; page shows 16 priced / 44 "none confirmed" / 0 dashes; 320 px header pill ends at 308 px.
+- Nothing needs Trevor. Small notes: 1 product with a Magic Eden symbol not judged yet, and 0 asks retired in the first 14 hours (no retirement has been exercised in production yet).
+
 ### 2026-12-07 · 10:14 AM PT — BALLERZ: first scheduled runs of the census, EVM read and OpenSea asks read back, all three ok (Claude Code cloud, scheduled, unattended)
 - **Docs only, nothing in the DB or the schedules touched.** One line added to the "Watch (12-06)" bullet in `docs/strategy/collections/ballerz.md`. Revert: `git revert` this commit by message.
 - Census 3:17 AM PT, 224 s of 600 s, 9,776 Ballerz; EVM read 3:37 AM PT, 33 s, 17 on Flow EVM; asks 3:38 AM PT, 4 listings, complete book, 1 ask stored. Board equals the 12-06 baseline (9,753 located / 3,277 wallets / 9,902 total).
