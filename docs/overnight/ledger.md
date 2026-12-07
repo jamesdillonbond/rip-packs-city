@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 8:15 PM PT — 🗄 watch + docs — BALLERZ OpenSea asking prices are running; `ballerz-opensea-asks` watched (Cowork cloud, attended)
+
+- **What:** with `OPENSEA_API_KEY` live in production (build `4656ed5`), `task=evm` at 8:12 PM PT ran the asks step ok: 4 listings read, complete book, 1 Baller ask written (#1749, 50,000 FLOW, about $580). Rendered DOM checked: `/ballerz/item/baller/t2577` (`data-state="opensea-ask"`) and `/ballerz/overview` (`opensea-asks`). Migration `20261207041254_audit_20261206_ballerz_opensea_asks_watch` adds the cadence watch (1,620 / 3,060 min, medium, armed). `ballerz.md`, the `evm.ts` header comment and the session log now say running.
+- **Revert:** `DELETE FROM public.pipeline_cadence_watchlist WHERE pipeline = 'ballerz-opensea-asks';` · to stop the step, remove `OPENSEA_API_KEY` in Vercel and redeploy (the route then skips it; stored asks age out of readers after 50 h).
+
 ### 2026-12-06 · 8:10 PM PT — 🚀 deploy (code comment) — a real production build so `OPENSEA_API_KEY` is picked up (Cowork cloud, attended; Trevor: "I've redeployed")
 
 - **Why:** Trevor created the OpenSea key and set it in Vercel, then redeployed; `task=evm` at 8:10 PM PT still answered `asks.attempted=false`. The last four production deployments are all CANCELED: each was a docs-only tip, so `ignoreCommand` skipped the build and no deployment carries the new variable.
