@@ -584,6 +584,17 @@ describe("POST /api/sentinel — full battery", () => {
       expect(r.detail).toMatch(/serial paging regressed/)
     })
 
+    // 2026-12-06 (20261207044347): the sample shrank to 5,000 captures and the function reports its size.
+    // The label must follow the body, never a constant left behind in the route.
+    it("labels the serial leg with the sample size the function reports", async () => {
+      install(panini({ max_serials_per_edition_26h: undefined, max_serials_per_edition_newest_captures: 299, newest_captures_sample: 5000 }))
+      stubFetch([sniperOk, telegramOk, resendOk])
+      const c = check(await (await POST(post())).json(), "Panini Ingest")
+      expect(c.status).toBe("ok")
+      expect(c.detail).toContain("max serials/edition in the newest 5k captures 299")
+      expect(c.detail).not.toContain("20k")
+    })
+
     // 2026-11-22: a sale record whose key matches no ingest shape is DROPPED by panini_sales_ingest
     // (Moonbirds `packcard-…` went unrecorded for weeks). The function sums the route's per-run count.
     it("warns on an unrecognised sale-key shape, quotes the sample, and is silent when unreported", async () => {

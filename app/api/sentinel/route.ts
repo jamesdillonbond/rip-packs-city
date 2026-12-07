@@ -1108,7 +1108,8 @@ async function runSentinelWithin(clock: WallBudgetClock) {
   // Panini Ingest (2026-09-24) — the ONLY Panini arm. The residential runner (Task Scheduler
   // on Trevor's laptop, 4-hourly) had one alarm, the desktop `panini-freshness-check`, and it
   // never wrote a single pipeline_runs row — i.e. nothing server-side was watching. This reads
-  // OUTCOMES via sentinel_panini_health() (one jsonb, ~70 ms), worst-of five legs:
+  // OUTCOMES via sentinel_panini_health() (one jsonb; ~40k buffers, 12-06 — it measured 7.4 s mean / 30 s max at
+  // the 20k serial sample, see 20261207044347), worst-of five legs:
   //   walk age       newest panini_editions.last_seen_at — thr("Panini Ingest") 14 h / 26 h.
   //                  Overnight sleep routinely skips the 10 PM/2 AM/6 AM ticks (a 14.4 h gap on
   //                  09-23), so 14 h is "a full night plus a tick"; 26 h is a lost day.
@@ -1149,7 +1150,11 @@ async function runSentinelWithin(clock: WallBudgetClock) {
       // Falls back to the old key while an older function body is live.
       const recentSerials = data.max_serials_per_edition_newest_captures;
       const maxSerials = Number(recentSerials ?? data.max_serials_per_edition_26h);
-      const serialScope = recentSerials != null ? "the newest 20k captures" : "26h";
+      // 2026-12-06: the sample is 5,000 captures (20261207044347); the function returns its own size so the
+      // label cannot outlive a body change. Absent (the pre-12-06 body) = the 20k body that shipped without it.
+      const sampleN = Number(data.newest_captures_sample)
+      const sampleLabel = Number.isFinite(sampleN) && sampleN > 0 ? `${sampleN >= 1000 && sampleN % 1000 === 0 ? `${sampleN / 1000}k` : sampleN}` : "20k"
+      const serialScope = recentSerials != null ? `the newest ${sampleLabel} captures` : "26h";
       const walkWarn = thr("Panini Ingest", "warn_at", 14);
       const walkCrit = thr("Panini Ingest", "crit_at", 26);
       const legs: Array<{ s: "ok" | "warn" | "critical"; why: string }> = [];
