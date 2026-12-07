@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 5:02 PM PT — 🛠️ shipped (code) — Chase-left board reads pack data only for the packs it ranks (Claude Code cloud, attended; Trevor: "work autonomously … fix any issues you encounter")
+- `/api/packs/chase` paged EVERY Top Shot row of the `pack_table_rows` view (~3.2k rows, 4 OFFSET pages, ~10k buffers a page and rising with the offset) to join metadata onto the Atlas dists it ranks. It hit its 8 s bound 4 times on 12-05/12-06 (Vercel `[api/packs/chase] … pack_table_rows read exceeded 8000ms`).
+- Now: `.in("dist_id", …)` in chunks of 200, four at a time. Measured 12-06: one 200-id chunk = ~1.4k buffers / 12 ms (legendary = 594 ids → 3 chunks). Same rows: the view's own filters still decide which dists have metadata. A failed chunk fails the response (pinned), as a failed page did.
+- Tests: `__tests__/api-packs-chase.test.ts` +2 (ids asked = the Atlas set, chunks ≤ 200; a failed chunk → 5xx with no rows); the first fails on the old route (planted check).
+- Verify: no `[api/packs/chase] … pack_table_rows read exceeded` in Vercel errors over 7 days.
+- Revert: `git revert` the commit "packs/chase: read pack_table_rows by Atlas dist id".
+
 ### 2026-12-06 · 4:39 PM PT — 🛠️ shipped (DB) — MFL API reader: first unattended scheduled run completed; cadence watch armed (Cowork cloud, scheduled follow-up of the attended session)
 - **What the rows show:** the 3:47 PM PT scheduled task started a run at 3:48 PM that wrote 3,633 listings and ~300 Player reads and never finished (no `finished_at`, no `pipeline_runs` row). The same task started a second run at 4:12 PM PT that finished at 4:34 PM PT: complete, 3,654 listings, 437 Player reads, `pipeline_runs` `mfl-api-sync` ok. /mfl/market now stands on the 4:34 PM read (3,635 open in the 3-day census). Ages known: 5,620 Players, 882 of them read directly.
 - Why the first attempt stopped is not known from the rows; nothing was restarted by this session.
