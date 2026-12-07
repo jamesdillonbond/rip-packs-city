@@ -238,10 +238,20 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
       // index from the contest id: Run 3 counted from 0 (d12 of 11-16 = 11-28) but Run 4 counts
       // from 1 (d1 of 11-30 = 11-30), so that arithmetic filed Run 4's first result as Dec 1.
       const night = date;
-      const T = main().innerText;
-      const rk = T.match(/You finished (\d+)(?:st|nd|rd|th)/); const fp = T.match(/Fast Break Points\s*\n\s*(\d+(?:\.\d+)?)\s*\n/);
-      const after = fp ? T.slice(T.indexOf(fp[0]) + fp[0].length).split("\n").map((x) => x.trim()).filter(Boolean) : [];
-      const r = { contest_id: c, date: night, rank: rk ? Number(rk[1]) : null, points: fp ? Number(fp[1]) : null, winner_points: null, best_possible: null, legends: pairs(after).slice(0, 5), top_performers: [] };
+      // The rank and total can render BEFORE the five legend lines (2026-12-07: Dec 6 filed
+      // "200 pts, 396th" with legends [] on one pass and all five on the next, so RPC could not
+      // project it). Re-read for up to ~4 s more until five legends parse; a night that genuinely
+      // shows fewer still sends what it has.
+      const readFinal = () => {
+        const T = main().innerText;
+        const rk = T.match(/You finished (\d+)(?:st|nd|rd|th)/); const fp = T.match(/Fast Break Points\s*\n\s*(\d+(?:\.\d+)?)\s*\n/);
+        const after = fp ? T.slice(T.indexOf(fp[0]) + fp[0].length).split("\n").map((x) => x.trim()).filter(Boolean) : [];
+        return { rk, fp, legends: pairs(after).slice(0, 5) };
+      };
+      let fr = readFinal();
+      for (let w = 0; w < 20 && fr.legends.length < 5; w++) { await sleep(200); fr = readFinal(); }
+      const { rk, fp } = fr;
+      const r = { contest_id: c, date: night, rank: rk ? Number(rk[1]) : null, points: fp ? Number(fp[1]) : null, winner_points: null, best_possible: null, legends: fr.legends, top_performers: [] };
       const stats = chipEls0().find((e) => norm(e) === "Stats");
       if (stats) {
         stats.click(); await sleep(2200);

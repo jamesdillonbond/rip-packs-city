@@ -57,7 +57,7 @@ interface TonightResponse {
   /** Tonight chosen for the WHOLE run (2026-11-30): every remaining night's planned five. */
   runPlan?: RunPlan | null
   runPlanFailed?: boolean
-  runRecord?: { won: number; lost: number; missed: number; toPlay: number } | null
+  runRecord?: { won: number; lost: number; missed: number; toPlay: number; awaitingScore?: number } | null
   runRecordFailed?: boolean
   runRecordPartial?: boolean
   trackRecord?: { scored: number; cleared: number; avgPredicted: number | null; pending: number } | null
@@ -412,6 +412,7 @@ export default function ThresholdLineupClient({ walletAddr, runId, gameDate, mod
           <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-secondary)", marginBottom: 12 }}>
             Your run on Top Shot: won {data.runRecord.won} of {data.runRecord.won + data.runRecord.lost + data.runRecord.missed} night
             {data.runRecord.won + data.runRecord.lost + data.runRecord.missed === 1 ? "" : "s"}
+            {(data.runRecord.awaitingScore ?? 0) > 0 ? ` · ${data.runRecord.awaitingScore} awaiting Top Shot's score` : ""}
             {data.runRecord.toPlay > 0 ? ` · ${data.runRecord.toPlay} to play` : ""}
           </div>
         ) : null}

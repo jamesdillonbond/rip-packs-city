@@ -61,11 +61,18 @@ describe("summarizeTrackRecord", () => {
 describe("summarizeRunRecord", () => {
   it("counts nights won, lost, missed and still to play from the synced Top Shot chips", () => {
     const rows = ["won", "won", "lost", "won", "missed", "open", "upcoming"].map(status => ({ status }))
-    expect(summarizeRunRecord(rows)).toEqual({ won: 3, lost: 1, missed: 1, toPlay: 2 })
+    expect(summarizeRunRecord(rows)).toEqual({ won: 3, lost: 1, missed: 1, toPlay: 2, awaitingScore: 0 })
+  })
+  it("does not count a LIVE night — played, not yet scored by Top Shot — as still to play", () => {
+    // 12-07: Dec 4-6 sat at LIVE three days on; "9 to play" counted three nights already locked.
+    const rows = ["lost", "won", "live", "live", "live", "open", "upcoming"].map(status => ({ status }))
+    const r = summarizeRunRecord(rows)
+    expect(r?.toPlay).toBe(2)
+    expect(r?.awaitingScore).toBe(3)
   })
   it("is null when fewer nights are synced than the run has — a short record is not the record", () => {
     expect(summarizeRunRecord([{ status: "won" }, { status: "lost" }], 13)).toBeNull()
-    expect(summarizeRunRecord([{ status: "won" }, { status: "lost" }], 2)).toEqual({ won: 1, lost: 1, missed: 0, toPlay: 0 })
+    expect(summarizeRunRecord([{ status: "won" }, { status: "lost" }], 2)).toEqual({ won: 1, lost: 1, missed: 0, toPlay: 0, awaitingScore: 0 })
   })
   it("is null — not a 0-win record — when nothing has been synced", () => {
     expect(summarizeRunRecord([])).toBeNull()

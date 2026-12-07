@@ -126,6 +126,35 @@ PTS
     }])
   })
 
+  it("waits for the five legends when the rank and total render first (Dec 6, 2026-12-07 live)", async () => {
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent ?? "" },
+    })
+    // As Top Shot showed it: a "Fast Break Points" tab label above the result, the score first,
+    // the legend lines ~3.5 s after the click. The old fixed 1.8 s read filed legends: [].
+    const head = `\nFast Break Points\nYour Lineup\nStandings\nPrizes\nStats\nYour Rank: 396th\n200pts\nFINAL\nYou finished 396th\nFast Break Points\n200\n`
+    const legends = `Walt\nFrazier\n35\nConnie\nHawkins\n39\nStephon\nMarbury\n24\nBrad\nDaugherty\n53\nJohn\nWall\n49\n`
+    document.body.innerHTML = `<main><button id="chip">FINAL Sun, Dec 6</button><button id="today">OPEN Today</button><div id="view"></div></main>`
+    const view = document.getElementById("view")!
+    document.getElementById("chip")!.addEventListener("click", () => {
+      history.replaceState(null, "", "?league=simulation&contest=run-fb-historic-2026-11-30-v2-d5")
+      view.textContent = head
+      setTimeout(() => { view.textContent = head + legends }, 3500)
+    })
+    history.replaceState(null, "", "?league=simulation")
+    vi.useFakeTimers({ now: new Date("2026-12-07T19:50:00Z") })
+    const run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+    await vi.runAllTimersAsync()
+    const out = JSON.parse(await run)
+    expect(out.results).toHaveLength(1)
+    expect(out.results[0]).toMatchObject({ contest_id: "run-fb-historic-2026-11-30-v2-d5", date: "2026-12-06", rank: 396, points: 200 })
+    expect(out.results[0].legends).toEqual([
+      { name: "Walt Frazier", points: 35 }, { name: "Connie Hawkins", points: 39 }, { name: "Stephon Marbury", points: 24 },
+      { name: "Brad Daugherty", points: 53 }, { name: "John Wall", points: 49 },
+    ])
+  })
+
   it("dates Run 4's first result by its chip, not start + day index (d1 of 11-30 IS 11-30)", async () => {
     // 2026-11-30 9:44 PM PT live: "FINAL Today" (run-fb-historic-2026-11-30-v2-d1) beside
     // "OPEN Tue, Dec 1". Run 3 counted days from 0 and Run 4 from 1, so start + d filed this as Dec 1.

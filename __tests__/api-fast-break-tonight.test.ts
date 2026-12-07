@@ -416,7 +416,7 @@ describe("POST /api/fast-break/tonight", () => {
     state.tables.fast_break_nights.list = { data: null, count: 4, error: null }
     state.tables.fast_break_user_nights = { list: { data: [{ status: "won" }, { status: "won" }, { status: "lost" }, { status: "open" }], error: null } }
     let body = await (await POST(req({ walletAddr: WALLET, runId: RUN_ID, gameDate: DATE }))).json()
-    expect(body.runRecord).toEqual({ won: 2, lost: 1, missed: 0, toPlay: 1 })
+    expect(body.runRecord).toEqual({ won: 2, lost: 1, missed: 0, toPlay: 1, awaitingScore: 0 })
     expect(body.runRecordFailed).toBe(false)
 
     // Fewer synced results than the run has nights: partial, never a short record.

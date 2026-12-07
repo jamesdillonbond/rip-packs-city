@@ -231,6 +231,12 @@ describe("ThresholdLineupClient", () => {
     const { container, unmount } = render(<ThresholdLineupClient {...props} />)
     expect(container.textContent).toContain("Your run on Top Shot: won 9 of 11 nights · 2 to play")
     unmount()
+    // Played-but-unscored nights are named as such, never folded into "to play" (12-07).
+    warm = { data: { ...okData, runRecord: { won: 1, lost: 3, missed: 0, toPlay: 6, awaitingScore: 3 } }, loading: false, error: null }
+    const r1 = render(<ThresholdLineupClient {...props} />)
+    expect(r1.container.textContent).toContain("won 1 of 4 nights · 3 awaiting Top Shot's score · 6 to play")
+    expect(r1.container.textContent).not.toContain("9 to play")
+    r1.unmount()
     warm = { data: { ...okData, runRecord: null, runRecordFailed: true }, loading: false, error: null }
     const r2 = render(<ThresholdLineupClient {...props} />)
     expect(r2.container.textContent).toContain("run record couldn't be loaded")

@@ -86,7 +86,10 @@ export function scorePrediction(
   return { state: "scored", cleared, totals, used: lineup.map(l => l.pick.id), benchUsed }
 }
 
-export type RunRecord = { won: number; lost: number; missed: number; toPlay: number }
+// A LIVE chip is a night already PLAYED that Top Shot has not scored yet — 12-07 Classic and Pro
+// showed Dec 4, 5 and 6 as "LIVE" with every Standings score "—" three days on. Counting it as
+// "to play" told the collector he still had nights to field that were already locked.
+export type RunRecord = { won: number; lost: number; missed: number; toPlay: number; awaitingScore: number }
 
 /**
  * The collector's own run so far, from the Top Shot date chips synced into fast_break_user_nights.
@@ -98,7 +101,7 @@ export function summarizeRunRecord(rows: Array<{ status: string }>, runNights?: 
   // "won 5 of 6" for a collector who had won 9 of 11.
   if (runNights != null && rows.length < runNights) return null
   const n = (s: string[]) => rows.filter(r => s.includes(r.status)).length
-  return { won: n(["won"]), lost: n(["lost"]), missed: n(["missed", "no_entry"]), toPlay: n(["open", "upcoming", "live"]) }
+  return { won: n(["won"]), lost: n(["lost"]), missed: n(["missed", "no_entry"]), toPlay: n(["open", "upcoming"]), awaitingScore: n(["live"]) }
 }
 
 export type TrackRecord = { scored: number; cleared: number; avgPredicted: number | null; pending: number }
