@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 8:35 PM PT — 🗄 alert hygiene — `ballerz-opensea-asks` failure-rate alert (build-day runs) suppressed until it clears itself (Cowork cloud, attended; Trevor: "Keep going")
+
+- **What:** the alert board showed `ballerz-opensea-asks` HIGH, "6/6 runs failed": six runs by hand from 2:24 to 3:53 PM PT, before the lane had a key (3 × HTTP 403 page read, 3 × HTTP 429 free-key call; both approaches removed). The run with Trevor's key at 8:12 PM PT was ok. Migration `20261207043450_audit_20261206_ballerz_opensea_asks_failure_rate_bounded_suppression` (premise-checked) adds a `pipeline_alert_suppression` row that expires 4 PM PT 12-08, when those rows leave the window. The cadence watch still pages; both suppression drift checks read empty.
+- **Revert:** `DELETE FROM public.pipeline_alert_suppression WHERE pipeline = 'ballerz-opensea-asks';`
+
 ### 2026-12-06 8:26 PM PT — Candy chain-sales retries the archive node's "please try again" on the same node (Claude Code cloud)
 
 - **What:** `lib/candy/chain-sales.ts` `rpc()` — a JSON-RPC error whose message says "please try again" is retried on the same node with the 429 backoff (3 attempts), instead of moving to the next node. Only `api.mainnet-beta.solana.com` holds full history, so moving on could not help. Any other RPC error still moves on, and an error that persists through every attempt still throws, so no partial list advances a cursor. 2 new tests in `__tests__/lib-candy-chain-sales-rpc-retries.test.ts`, both proven red on a planted revert.
