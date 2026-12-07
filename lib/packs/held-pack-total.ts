@@ -31,7 +31,22 @@ export function packWalletAddresses(raw: Array<string | null | undefined>): stri
 export const CACHE_FRESH_MS = 30 * 60 * 1000
 export const CACHE_STALE_OK_MS = 24 * 60 * 60 * 1000
 
+// 2026-12-07: a HEAVY wallet's live read cannot finish. The 2,000-pack wallets cost ~19 s and
+// 1.5 M buffers against the function's 20 s ceiling, and that read timed out 44 times in the 24 h
+// to 11 AM PT 12-07, around the clock: every view in the back half of each hour (cache row
+// > 30 min) re-ran it, it died at 20 s, and the stale fallback below served the cached row
+// anyway — the same number, 20 s late. The hourly refresh (job 913, :16) runs these wallets
+// FIRST since 12-07, so their row is <= ~60 min old; serve it for up to 90 min without a live read.
+export const HEAVY_WALLET_PACKS = 1000
+export const CACHE_HEAVY_FRESH_MS = 90 * 60 * 1000
+
 type CacheRow = { wallet_addr: string; value: HeldPackValueRow; computed_at: string }
+
+/** Pure: the cached row's own pack count says its live read cannot finish under the ceiling. */
+export function isHeavyWallet(cached: CacheRow | undefined): boolean {
+  const n = Number((cached?.value as { count?: unknown } | undefined)?.count)
+  return Number.isFinite(n) && n >= HEAVY_WALLET_PACKS
+}
 
 /** Pure: which cached value (if any) to serve, given the live answer and the clock. */
 export function pickHeldValue(
@@ -40,7 +55,10 @@ export function pickHeldValue(
   now: number,
 ): HeldPackValueRow | null {
   const age = cached ? now - Date.parse(cached.computed_at) : Infinity
-  if (live === "skipped") return cached && age < CACHE_FRESH_MS ? cached.value : null
+  if (live === "skipped") {
+    const freshFor = isHeavyWallet(cached) ? CACHE_HEAVY_FRESH_MS : CACHE_FRESH_MS
+    return cached && age < freshFor ? cached.value : null
+  }
   if (live) return live
   return cached && age < CACHE_STALE_OK_MS ? cached.value : null
 }

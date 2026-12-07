@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { CACHE_FRESH_MS, CACHE_STALE_OK_MS, pickHeldValue, readHeldPackTotal } from "@/lib/packs/held-pack-total"
+import { CACHE_FRESH_MS, CACHE_HEAVY_FRESH_MS, CACHE_STALE_OK_MS, HEAVY_WALLET_PACKS, isHeavyWallet, pickHeldValue, readHeldPackTotal } from "@/lib/packs/held-pack-total"
 
 // wallet_pack_value_cache (2026-11-22, inbox 2026-11-22T0440Z): the biggest pack wallets take ~19 s
 // and hit the function's 20 s ceiling. Pins: a fresh cache row is served without a live read; a
@@ -60,6 +60,37 @@ describe("readHeldPackTotal with the cache", () => {
       rpc: () => Promise.resolve({ data: V(5), error: null }),
     }
     expect(await readHeldPackTotal(sb, ["0xa"], "test", NOW)).toEqual({ held: 2, listed: 2, lowAskUsd: 5, unpriced: 0, walletsFailed: 0, byWallet: {} })
+  })
+})
+
+// 2026-12-07: a heavy wallet's live read cannot finish under the 20 s ceiling (44 timeouts in 24 h,
+// each followed by the stale fallback anyway). Its row is fresh for 90 min; a light wallet keeps 30.
+describe("heavy wallets (2026-12-07)", () => {
+  const H = (usd: number) => ({ ...V(usd), count: HEAVY_WALLET_PACKS })
+  const row = (v: ReturnType<typeof V>, age: number) => ({ wallet_addr: "w", value: v, computed_at: ago(age) })
+  it("isHeavyWallet reads the cached row's own pack count", () => {
+    expect(isHeavyWallet(row(H(1), 0))).toBe(true)
+    expect(isHeavyWallet(row({ ...V(1), count: HEAVY_WALLET_PACKS - 1 }, 0))).toBe(false)
+    expect(isHeavyWallet(undefined)).toBe(false)
+    expect(isHeavyWallet({ wallet_addr: "w", value: { count: "lots" } as never, computed_at: ago(0) })).toBe(false)
+  })
+  it("a heavy row is fresh up to 90 min; a light row of the same age is not", () => {
+    expect(CACHE_HEAVY_FRESH_MS).toBeGreaterThan(CACHE_FRESH_MS)
+    expect(pickHeldValue(row(H(10), 60 * 60 * 1000), "skipped", NOW)).toEqual(H(10))
+    expect(pickHeldValue(row(H(10), CACHE_HEAVY_FRESH_MS + 1000), "skipped", NOW)).toBeNull()
+    expect(pickHeldValue(row(V(10), 60 * 60 * 1000), "skipped", NOW)).toBeNull()
+  })
+  it("readHeldPackTotal: no live read for a heavy wallet within 90 min; a live read past it and for a light one", async () => {
+    const { sb, rpcs } = fakeSb([
+      { wallet_addr: "0xwhale", value: H(500), computed_at: ago(60 * 60 * 1000) },
+      { wallet_addr: "0xoldwhale", value: H(400), computed_at: ago(CACHE_HEAVY_FRESH_MS + 60 * 1000) },
+      { wallet_addr: "0xlight", value: V(5), computed_at: ago(60 * 60 * 1000) },
+    ], {})
+    const t = await readHeldPackTotal(sb, ["0xwhale", "0xoldwhale", "0xlight"], "test", NOW)
+    expect(rpcs.sort()).toEqual(["0xlight", "0xoldwhale"])
+    // the failed live reads still fall back to their rows (< 24 h): nothing is $0, nothing failed
+    expect(t.walletsFailed).toBe(0)
+    expect(t.lowAskUsd).toBe(905)
   })
 })
 
