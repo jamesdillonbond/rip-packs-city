@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 · 4:39 PM PT — 🛠️ shipped (DB) — MFL API reader: first unattended scheduled run completed; cadence watch armed (Cowork cloud, scheduled follow-up of the attended session)
+- **What the rows show:** the 3:47 PM PT scheduled task started a run at 3:48 PM that wrote 3,633 listings and ~300 Player reads and never finished (no `finished_at`, no `pipeline_runs` row). The same task started a second run at 4:12 PM PT that finished at 4:34 PM PT: complete, 3,654 listings, 437 Player reads, `pipeline_runs` `mfl-api-sync` ok. /mfl/market now stands on the 4:34 PM read (3,635 open in the 3-day census). Ages known: 5,620 Players, 882 of them read directly.
+- Why the first attempt stopped is not known from the rows; nothing was restarted by this session.
+- `pipeline_cadence_watchlist` `mfl-api-sync` set active (1,200 min silent / 1,800 min without success). Migration `20261207003939_audit_20261206_mfl_api_sync_watch_armed` (applied before this push).
+- Revert: `update public.pipeline_cadence_watchlist set is_active = false where pipeline = 'mfl-api-sync';`
+
 ### 2026-12-06 · 4:20 PM PT — 🛠️ shipped (data + scripts) — BALLERZ: 9,793 of 9,902 located, from Flow's state checkpoint instead of Dune (Cowork cloud, attended; Trevor: "Don't stop until you've completed everything unresolved")
 
 - **What:** `scripts/flow-checkpoint/ckpt_gaia_owners.py` read the mainnet-28 root checkpoint (338 GB, ~25 min) for every account whose storage names the Gaia contract: 38,947 (`docs/research/gaia-storage-owners-mainnet28-root-2025-12-29.txt`, commit `87e5b1e`). 28,925 new addresses inserted into `flow_wallet_candidates` (source `ckpt_mainnet28_gaia_20261206`) by having the DB fetch the committed file. Census by hand at 4:01 PM PT: ok, 329,111 wallets, 242 s, 9,776 Ballerz read, 0 failures. Board after: 9,753 in 3,277 wallets (was 7,618 in 2,178), 23 project, 17 Flow EVM.
