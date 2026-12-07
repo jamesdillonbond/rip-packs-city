@@ -43,6 +43,8 @@
 // WHAT A RECORD CARRIES (all measured in the page, none inferred from HTTP):
 //   status · ms · iw/sw (sw > iw is a horizontal-overflow defect) · widest
 //   (the first element poking past the viewport that no ancestor clips) ·
+//   clippedCtl (controls cut off at the right edge by an overflow:hidden/clip
+//   ancestor — invisible to sw/iw and to widest; added 2026-12-06) ·
 //   textLen · imgs · broken (complete && naturalWidth === 0, i.e. the browser
 //   TRIED and failed — a lazy image that never loaded is NOT counted) · dead
 //   ([data-rpc-dead-art] count from DeadImageGuard) · unknown/undef/dollarZero
@@ -232,6 +234,33 @@ async function one(sitePath) {
             }
             return { n: n, sample: sample };
           })(),
+          // ── added 2026-12-06: a control CUT OFF by a clipping ancestor ──
+          // `widest` skips any element an overflow:hidden/clip ancestor contains, and
+          // a clipped element does not widen the page, so sw/iw stay equal. On 12-06 the
+          // header's CREATE FREE ACCOUNT pill ran 23 px past a 320 px viewport (right
+          // edge 343) on every page and this sweep reported 0 overflow. Counts controls
+          // that STRADDLE the right edge (left inside, right outside) under a hidden/clip
+          // ancestor with no scroll container between them. A scroller (auto/scroll) is a
+          // legitimate way to hold wide content; an off-canvas drawer sits wholly past
+          // the edge. A census, not an assertion: a carousel can read here legitimately.
+          clippedCtl: (() => {
+            const out = [];
+            for (const el of document.querySelectorAll("a,button,input,select,[role=button],[role=tab],[role=link]")) {
+              const b = el.getBoundingClientRect();
+              if (b.width === 0 || b.height === 0) continue;
+              if (!(b.left < innerWidth - 2 && b.right > innerWidth + 2)) continue;
+              let clip = false;
+              for (let q = el.parentElement; q; q = q.parentElement) {
+                const ox = getComputedStyle(q).overflowX;
+                if (ox === "auto" || ox === "scroll") break;
+                if (ox === "hidden" || ox === "clip") { clip = true; break; }
+              }
+              if (!clip) continue;
+              const label = (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 24) || el.getAttribute("aria-label") || el.tagName;
+              out.push(label + " right " + Math.round(b.right) + "/" + innerWidth);
+            }
+            return { n: out.length, sample: out.slice(0, 6) };
+          })(),
           snippet: t.replace(/\s+/g, " ").slice(0, 500),
         };
       }),
@@ -266,5 +295,6 @@ const tally = {
   tapTargetsUnder44: mine.reduce((a, r) => a + ((r.tapSmall && r.tapSmall.n) || 0), 0),
   withZoomInputs: mine.filter((r) => r.zoomInputs && r.zoomInputs.n).length,
   withVh100: mine.filter((r) => r.vh100 && r.vh100.n).length,
+  withClippedControls: mine.filter((r) => r.clippedCtl && r.clippedCtl.n).length,
 };
 console.log(JSON.stringify(tally));

@@ -52,6 +52,12 @@ file (and any test account you created) when the pass closes.
 Every counter in a record is a hypothesis; the screenshot is the evidence.
 
 - `sw > iw` — horizontal overflow; `widest` names the first unclipped offender.
+- `clippedCtl` (2026-12-06) — controls cut off at the right edge by an `overflow:hidden`/`clip`
+  ancestor. Neither `sw > iw` nor `widest` can see them: a clipped element does not widen the
+  page, and `widest` skips anything a clipping ancestor contains. The 12-06 header pill ran
+  23 px past a 320 px viewport on every page while the sweep read 0 overflow. Proven on a
+  planted fixture (pill caught at right 340/320; a scroller and an off-canvas drawer read 0).
+  A census, not an assertion — a carousel can read here legitimately; confirm on the PNG.
 - `broken` counts images the browser TRIED and failed (`complete && naturalWidth === 0`).
   A lazy image that never loaded is not counted — do not read a zero as "all art fine".
 - `dollarZero` / `unknown` / `undef` — grep hits. "$0" is legitimate on a market-closed
