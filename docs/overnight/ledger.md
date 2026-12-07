@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 3:47 PM PT — UFC STRIKE on Aptos, day-one read of the 12-06 census / leaderboard / market cap / fight traits: all pass, traits 343 of 590 still filling (scheduled read-only task, docs only)
+- **Read:** census complete, 526,733 rows = supply, last pass 2:48 AM PT; leaderboard rebuilt 2:56 AM PT from `aptos_census` (3,010 collectors, 521,754 Moments); market cap $1,107,666, 590 editions supply-known; traits 343 / 590 (last run +107, 0 refusals); 5 editions without fight context, as designed; lanes 0 failed since 4:01 PM PT 12-06; fighter page renders leaderboard and market cap signed out.
+- **Shipped:** one "Read 12-07" line in `docs/strategy/collections/ufc-strike.md` and a "Read 12-07" block in the Project handoff doc. No DB, schedule or code change.
+- **Revert:** remove that line and this entry (find the commit by message "UFC Aptos census: Read 12-07").
+
 ### 2026-12-07 · 2:16 PM PT — PANINI linked walks, day-one read after the fit-to-finish fix: complete 11 % → 60 %, all seven long profiles completed, a wasted 45 s second load is 76 % of walk time (scheduled read-only task, docs only)
 - **Read:** completion before vs after 2:15 PM PT 12-06: 24/213 (11 %) → 59/99 (60 %). `blazers`, `jamesdillonbond`, `joesplosion`, `knotbean`, `sdb`, `sealsjr`, `wizwit` all have `last_complete_at` on 12-07. Per-collection timing (846 collections): one load median 4.9 s; two loads median 47.5 s, of which 44.7 s is the load-2 `nextAnswer` 45 s timeout; 311 of 315 two-load collections ended `read == count`, costing 15,356 of 20,261 s. Cause of the "short" first load not established; fix is a separate attended change.
 - **Shipped:** "Read 12-07" block appended to inbox `2026-12-06T2019Z` (status left PARTIALLY RESOLVED). No DB, schedule or code change.
