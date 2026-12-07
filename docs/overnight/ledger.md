@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 8:25 AM PT — 🛠 social: Top Shot art keyed off black on the Monday/big-sale images + a black-backdrop check every run (scheduled X draft task → attended; Trevor: "make sure the top shot moments don't have the black background behind them. This needs to be checked every time")
+- `scripts/social/x-image.mjs`: `cleanArt` keys Top Shot like All Day (pre-2021 Moments have no transparent render → JPEG on black; 6 of today's 10 cards), then warns `BLACK BACKDROP still on #N` when an image's edge is mostly black (own `checkBlack` flag, Top Shot/All Day only; planted defect with keying off → 6/6 warned, fixed render → 0). Big sale keys a Top Shot thumbnail with no hero. Rule added to `docs/social/x-calendar.md` (Images).
+- Revert: `git revert` this commit (find by message "social: key Top Shot art off black").
+
 ### 2026-12-07 · 8:11 AM PT — 🗄 MIGRATION All Day pack mints now come from the Flow chain; the dead Studio `pack-index-mints` lane is retired (Claude Code cloud, attended, Trevor: "Do it all" / "Apply it")
 - **Shipped:** `20261207150500_audit_20261207_allday_pack_mints_from_the_flow_chain.sql` (code `0c5bcb1`), applied as `20261207161111`. Live `run_pack_mint_probe_lane` md5 is `9d4f3b8c2475aa84de9dc917d005f02c`, equal to the file's body.
   1. The probe lane asks All Day for `PackNFT.Mint`. Before this it asked for `Minted`, Top Shot's name (4,840 empty windows).
