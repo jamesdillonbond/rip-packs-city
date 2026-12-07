@@ -89,5 +89,15 @@ New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $log = Join-Path $logDir "ingest.log"
 "=== $stamp floor=$Floor dryRun=$($DryRun.IsPresent) ===" | Out-File -FilePath $log -Append -Encoding utf8
 
-node scripts/ingest-topshot-active-listings.mjs *>&1 | Tee-Object -FilePath $log -Append
-exit $LASTEXITCODE
+# 2026-12-06: NOT `*>&1` under $ErrorActionPreference = "Stop". In Windows
+# PowerShell 5.1 the first line node writes to STDERR (a FATAL, a warn, a Node
+# deprecation warning) becomes an ErrorRecord, and under "Stop" that terminates
+# THIS script: node is killed mid-run, the line never reaches the log, and the
+# task reports 1. Two runs died that way (12-05 5:13 PM, 12-06 2:13 PM PT) with
+# the log ending at "start". Reproduced with a planted console.error: old form
+# logged only "start" and exited 1; this form logs every line and returns node's
+# own exit code. "$_" turns each stderr ErrorRecord back into its text.
+$ErrorActionPreference = "Continue"
+node scripts/ingest-topshot-active-listings.mjs 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log -Append
+$nodeExit = $LASTEXITCODE
+exit $nodeExit

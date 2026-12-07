@@ -50,5 +50,11 @@ New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $log = Join-Path $logDir "ingest.log"
 "=== $stamp dryRun=$($DryRun.IsPresent) maxPages=$MaxPages ===" | Out-File -FilePath $log -Append -Encoding utf8
 
-node scripts/ingest-allday-badges.mjs *>&1 | Tee-Object -FilePath $log -Append
-exit $LASTEXITCODE
+# 2026-12-06: not `*>&1` under $ErrorActionPreference = "Stop" -- in Windows
+# PowerShell 5.1 node's first STDERR line terminates this script, kills node and
+# never reaches the log (same defect as run-active-listings-ingest.ps1, which
+# lost two runs to it). "$_" turns each stderr ErrorRecord back into text.
+$ErrorActionPreference = "Continue"
+node scripts/ingest-allday-badges.mjs 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log -Append
+$nodeExit = $LASTEXITCODE
+exit $nodeExit
