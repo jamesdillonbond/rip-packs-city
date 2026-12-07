@@ -517,7 +517,7 @@ async function cleanArt(browser, list, warnings) {
   const ctx = await browser.newContext()
   const pg = await ctx.newPage()
   const out = []
-  for (const { uri, keyBlack, label } of list) {
+  for (const { uri, keyBlack, checkBlack, label } of list) {
     if (!uri) { out.push(uri); continue }
     try {
       const res = await pg.evaluate(async ({ uri, keyBlack }) => {
@@ -558,10 +558,28 @@ async function cleanArt(browser, list, warnings) {
         const t = document.createElement("canvas")
         t.width = x1 - x0 + 1; t.height = y1 - y0 + 1
         t.getContext("2d").drawImage(c, x0, y0, t.width, t.height, 0, 0, t.width, t.height)
-        return t.toDataURL("image/png")
+        // BLACK-BACKDROP CHECK (Trevor, 12-07: "make sure the top shot moments don't have the black
+        // background behind them. This needs to be checked every time"). After keying and trimming, the
+        // image's outer 3px ring is artwork edge. If most of that ring is still opaque near-black, a black
+        // square survived (a JPEG fallback that was never keyed) — reported, never silently shipped.
+        const tp = t.getContext("2d").getImageData(0, 0, t.width, t.height).data
+        let ring = 0, black = 0
+        for (let y = 0; y < t.height; y++) for (let x = 0; x < t.width; x++) {
+          if (x > 2 && y > 2 && x < t.width - 3 && y < t.height - 3) continue
+          const i = (y * t.width + x) * 4
+          ring++
+          if (tp[i + 3] > 100 && Math.max(tp[i], tp[i + 1], tp[i + 2]) < 28) black++
+        }
+        return { uri: t.toDataURL("image/png"), darkEdge: ring ? black / ring : 0 }
       }, { uri: String(uri), keyBlack: !!keyBlack })
       if (!res) { warnings.push(`art for ${label} is fully transparent after clean-up — left as it was`); out.push(uri) }
-      else out.push(res)
+      else {
+        // Checked only on art that comes on a black square (Top Shot / All Day): a Panini or Candy card's
+        // own dark border is artwork, not a backdrop (12-07: a Messi Prizms card read 38%). Gated on its OWN
+        // flag, not on keyBlack, so dropping the keying cannot also silence the check.
+        if ((checkBlack ?? keyBlack) && res.darkEdge > 0.25) warnings.push(`BLACK BACKDROP still on ${label} (${Math.round(res.darkEdge * 100)}% of its edge is black) — fix before sending`)
+        out.push(res.uri)
+      }
     } catch (e) {
       warnings.push(`art clean-up failed for ${label} (${String(e.message).split("\n")[0]}) — left as it was`)
       out.push(uri)
@@ -1011,9 +1029,10 @@ async function bigMain(out, outDir) {
   const wantVideo = process.argv.includes("--video")
   const browser = await launchChromium()
   try {
-    // All Day: the slab off its black square (cleanArt). A Top Shot hero keeps its screen blend.
-    if (it.collection === "nfl_all_day" && it.img) {
-      it.img = (await cleanArt(browser, [{ uri: it.img, keyBlack: true, label: it.title }], out.warnings))[0]
+    // All Day: the slab off its black square (cleanArt). A Top Shot hero keeps its screen blend; a Top
+    // Shot moment with NO hero (fell back to its JPEG thumbnail on black) is keyed like All Day (12-07).
+    if ((it.collection === "nfl_all_day" || (it.collection === "nba_top_shot" && !it.onBlack)) && it.img) {
+      it.img = (await cleanArt(browser, [{ uri: it.img, keyBlack: true, checkBlack: true, label: it.title }], out.warnings))[0]
       it.onBlack = false
     }
     const shoot = async (scale, art, file) => {
@@ -1089,7 +1108,10 @@ async function monMain(out, outDir) {
   const logo = (await asset("public/rip-packs-city-logo-320.png")).toString("base64")
   const browser = await launchChromium()
   try {
-    const cleaned = await cleanArt(browser, items.map((it) => ({ uri: it.img, keyBlack: it.collection === "nfl_all_day", label: `#${it.rank} ${it.title}` })), out.warnings)
+    // Top Shot is keyed too (12-07): pre-2021 Moments have NO transparent render (404), so their art
+    // falls back to the CDN JPEG on a black square. Keying a transparent render is a no-op (its edge
+    // pixels are alpha 0, so the flood never starts).
+    const cleaned = await cleanArt(browser, items.map((it) => ({ uri: it.img, keyBlack: it.collection === "nfl_all_day" || it.collection === "nba_top_shot", checkBlack: it.collection === "nfl_all_day" || it.collection === "nba_top_shot", label: `#${it.rank} ${it.title}` })), out.warnings)
     items.forEach((it, i) => { it.img = cleaned[i]; it.padded = false })
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2 })
     const pg = await ctx.newPage()
