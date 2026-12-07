@@ -12,6 +12,19 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 8:01 PM PT — Pipeline alerts triaged; lapsed `allday-drop-windows` cadence exemption retired (Claude Code cloud; Trevor: "Work on these")
+
+- **Shipped (DB):** migration `20261207040031_audit_20261206_retire_lapsed_allday_drop_windows_cadence_exemption`. It archives the row to `flowty_archive.audit_20261206_cadence_exempt_allday_drop_windows` (1 row), then deletes it.
+  - Why: the bridge's own exit date arrived. With the row lapsed, `check_pipeline_cadence_collapse()` read `degraded: []`. The lane ran 48 of 48 ok on 12-04 and 12-05, and 40 of 40 on 12-06.
+  - After: `expired_exemptions` reads `[]`.
+  - Precedent: `20261129041511`.
+- **Measured, no change:**
+  - `candy-wallet-refresh`, `candy-collections-census`, `candy-editions-ingest`: each failure_rate alert pools 3 days across the 12-06 chain fallback. Since the fallback: wallet refresh 6 of 6 ok, census 9 of 9 ok (10:57 AM → 6:57 PM PT), editions-ingest 1 of 1 ok. The alerts age out by 12-09. Not suppressed.
+  - `ballerz-opensea-asks`: all 6 failures (2:24 → 3:53 PM PT) predate `81a045a018` (3:55 PM PT), which stops the lane calling OpenSea's free-tier key endpoint when `OPENSEA_API_KEY` is unset. No run since; the alert ages out by 12-09. Still Trevor's: an OpenSea key.
+  - `pgcron-startup-timeout`: one minute (7:07 PM PT, 5 jobs), none since. Four such minutes in 7 days (11-30, 12-04, 12-06 ×2). One of the four sits a minute before this session's 7:08 PM PT `apply_migration`; the other three are near no migration. Not attributed.
+- **Revert:**
+  - `INSERT INTO public.cadence_exempt_lanes SELECT * FROM flowty_archive.audit_20261206_cadence_exempt_allday_drop_windows;`
+
 ### 2026-12-06 7:50 PM PT — `/insights/drops` on the snapshot ladder (Claude Code cloud)
 
 - **Shipped:**
