@@ -57,7 +57,7 @@ async function fetchJsonBounded(url: string): Promise<unknown> {
  * one the asks step is NOT ATTEMPTED: OpenSea's no-signup free-tier key (`POST /auth/keys`)
  * answered `HTTP 429` to Vercel on 3 of 3 tries on 12-06 (it issues fine elsewhere), and a key
  * that expires every 7 days is not something a daily lane should depend on. The key is never
- * logged and never put in an error message.
+ * logged and never put in an error message. Trevor set the key in Vercel on 2026-12-06 ~8:08 PM PT.
  */
 const openSeaKeyConfigured = () => (process.env.OPENSEA_API_KEY ?? "").trim() !== ""
 const openSeaApi: OpenSeaApi = {
