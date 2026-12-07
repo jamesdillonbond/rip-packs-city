@@ -1,4 +1,4 @@
-# Inbox index — 741 live filings
+# Inbox index — 742 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -33,6 +33,10 @@ still open should have a register row, and if it does not, that gap is the findi
 failure it documents.
 
 ---
+
+## 2026-12-07 — 1 filing
+
+- [Trust Health `offer_edition_gap_max_usd` BREACH 74 — one $80 edition offer from 06-29 on Anthony Edwards Holo Icon `53:2453` vs Top Shot's own $6 top; phantom open offer or a missed edition offer, check the offer on chain — rpc-daytime-monitor, MEDIUM](2026-12-07T0106Z-rpc-daytime-monitor-offer-gap-breach-june-80-dollar-edition-offer.md)
 
 ## 2026-12-06 — 5 filings
 
