@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 7:11 AM PT — 🗄 DB job 828 `rpc-fmv-accuracy-weekly` now runs as `cron_heavy` (600 s budget); scratch tables dropped (Claude Code cloud, attended; Trevor: "Do it all and keep going")
+- **Shipped (migration `20261207151100`):** the Monday FMV-accuracy job is re-scheduled under `cron_heavy` with the same name, schedule (`37 11 * * 1`) and command. It is now **jobid 986**; 828 is gone. Before, it ran as postgres, which cuts pg_cron statements at about 120 s. Its runs: 52 / 67 / 66 / 57 s, then 12-07 failed at 122.6 s, so gate week 4 was blank until the ~6:45 AM PT backfill. This closes that entry's hand-off. The function is SECURITY DEFINER and was not replaced; cron_heavy got EXECUTE, and anon/authenticated stay without it (asserted). First run under the new owner: Mon 12-14 3:37 AM PT.
+- **Dropped** `flowty_archive.scratch_pgss_snap_20261206` and `…_20261206b`, last night's pgss scratch snapshots (no dependents, grants already revoked).
+- **Revert:** the migration header (unschedule as cron_heavy, re-schedule as postgres, revoke EXECUTE). The scratch tables are not needed.
+
 ### 2026-12-07 · 6:59 AM PT — go-live §6 item 5: week 4 written in, 76.4 / 63.1 ✗, streak reset (Claude Code cloud, scheduled → attended)
 - **Docs only.** Two web-editor commits to `docs/strategy/go-live-2026-09.md`: `docs: FMV gate week 4 …` (5:26 AM PT read, "no row" after job 828 timed out) then `docs: go-live §6.5 — FMV gate week 4 is 76.4 / 63.1 …`, which replaces it with the 6:48 AM PT backfilled row (see the ~6:45 AM PT entry below). Revert: `git revert` the second (and the first) by message. Pushed via the GitHub web UI because this cloud run's git proxy has no credential for the repo.
 - Gate items #234 / #66 / R73 stay gated (gate not passed). This entry replaces the never-landed "no row" draft in the Project at `claude/patches/2026-12-07-fmv-gate-week4-no-row/`.
