@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 10:19 AM PT — FMV: serial-cal-1.0 falsifier read — too few sales for a verdict, direction holds (Claude Code cloud, scheduled, unattended)
+- **Docs only; read-only on the DB, no factor changed.** Project docs `claude/serial-cal-falsifier-read-1-2026-12-07.md` (new) and `claude/fmv-engine-open-items-2026-11-12.md` (12-07 update + Dated reads row). Revert: restore the previous Project doc version; `git revert` this commit by message.
+- Special-serial sales since 11-26 00:00 PT with a HIGH/MEDIUM FMV ≥ 1 d before: Top Shot n 42 / 42 / 44 (#1 / jersey / perfect), All Day 8 / 6 / 3 — **every bucket under n 50, so not read 1 of 2; no strike.** Top Shot within ±25 % calibrated vs uncalibrated 45.2 vs 14.3, 21.4 vs 7.1, 36.4 vs 36.4; the 11-25 factors (out-of-sample) 42.9 / 21.4 / 34.1. Jersey still 1.44× the sale calibrated.
+- pg_cron 928 ok 11-29 (47 s) and 12-06 (28 s); Top Shot factors rose to 1.386 / 1.813 / 1.503. Re-read suggested Mon 12-14 (~65 a bucket); not scheduled.
+
 ### 2026-12-07 · 10:20 AM PT — CANDY: day-one read of the confirmed pack asks, all checks pass (Claude Code cloud, scheduled, unattended)
 - **Docs only, nothing in the DB or the schedules touched.** One "Read 12-07" line added under the Sixth-pass bullets in `docs/strategy/collections/candy-mlb.md`; full block in Project doc `claude/handoff-2026-12-06-candy-audit.md`. Revert: `git revert` this commit by message.
 - 13 of 13 lane runs ok since the 12-06 evening deploy, no chain-read refusal; 360 products judged; 136 confirmed pack asks on 41 products (cheapest $4.32, 5 of 5 cheapest still in the Magic Eden escrow); pack-sale attribution 0 pending; page shows 16 priced / 44 "none confirmed" / 0 dashes; 320 px header pill ends at 308 px.
