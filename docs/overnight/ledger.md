@@ -12,6 +12,17 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-06 7:27 PM PT — Mobile sweep sees a control clipped by an `overflow:hidden` parent (Claude Code cloud)
+
+- **Shipped:** `scripts/qa/mobile-sweep.mjs` records `clippedCtl` per page and tallies `withClippedControls`. It counts controls that straddle the right edge of the viewport inside an `overflow:hidden`/`clip` ancestor, with no scroll container between them. The `scripts/qa/README.md` reading rule is added.
+- **Why:** the 12-06 Candy roadmap recorded the blind spot. The header pill ran 23 px past 320 px on every page while the sweep read 0 overflow, because a clipped element never widens the page and `widest` skips anything a clipping ancestor contains.
+- **Proof on a local fixture:**
+  - The old fields still read 0 overflow and `widest` null.
+  - `clippedCtl` caught the pill at right 340/320.
+  - A scroller and an off-canvas drawer both read 0.
+- **Live, 7:24 PM PT, 320 px:** 8 pages (home, Candy, Candy packs, a Candy set, Top Shot, Top Shot market, All Day, Pinnacle). 0 clipped controls, 0 overflow; the pill fix holds.
+- **Revert:** revert the commit with the message "qa: mobile sweep counts controls clipped by an overflow:hidden parent". QA script only; nothing deploys or runs on a schedule.
+
 ### 2026-12-06 7:17 PM PT — Candy set pages: Recent Sales rows titled by the card, not the set (Claude Code cloud)
 
 - **Shipped:** migration `20261207030826_audit_20261206_set_activity_rows_carry_the_edition_name` (applied 7:08 PM PT; md5-guarded base `658d1046…`, post `5b5fe35d…`, still service_role-only). `get_set_activity` now returns `edition_name` (`editions.name`) in both output branches. `components/entity/TeamActivity.tsx` titles a row with `edition_name ?? set_name`. New test `__tests__/set-activity-row-title-is-the-edition-not-the-set.test.ts`; it fails against a planted revert.
