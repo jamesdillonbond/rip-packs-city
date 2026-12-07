@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 3:55 PM PT — PANINI second walker + job budgets, day-one read: walker on every run since 8 PM PT 12-06, five cron_heavy jobs 0 failed, but cards with no recent sale are walked at about half the old rate and 2,971 are past 7 days (scheduled read-only task, docs only)
+- **Read:** hot runs on 10 of 10 scheduled runs since 12-06 8:00 PM PT (none on the 4:00 and 6:43 PM runs); editions priced 10,077 on 12-06 and on pace today, yet the no-recent-sale share fell from about 2,000 per 6 h to about 1,000; freshness 62,452 editions, 2,971 older than 7 days (0 on 12-06), stalest 178 h; recently sold seen within 48 h 73.9 % (baseline); jobs 981-985 all `cron_heavy`, 0 failed, longest 411 s (984, 1:02 AM PT); `panini-rookie-board` timed out once at 4:21 AM PT.
+- **Shipped:** one "Read 12-07" line in `docs/strategy/collections/panini.md` and a "Read 12-07" block in the Project handoff doc. No DB, schedule or code change. The keep-or-switch-off call (`PANINI_HOT_WALK=0`) is Trevor's.
+- **Revert:** remove that line and this entry (find the commit by message "Panini second walker: Read 12-07").
+
 ### 2026-12-07 · 3:47 PM PT — UFC STRIKE on Aptos, day-one read of the 12-06 census / leaderboard / market cap / fight traits: all pass, traits 343 of 590 still filling (scheduled read-only task, docs only)
 - **Read:** census complete, 526,733 rows = supply, last pass 2:48 AM PT; leaderboard rebuilt 2:56 AM PT from `aptos_census` (3,010 collectors, 521,754 Moments); market cap $1,107,666, 590 editions supply-known; traits 343 / 590 (last run +107, 0 refusals); 5 editions without fight context, as designed; lanes 0 failed since 4:01 PM PT 12-06; fighter page renders leaderboard and market cap signed out.
 - **Shipped:** one "Read 12-07" line in `docs/strategy/collections/ufc-strike.md` and a "Read 12-07" block in the Project handoff doc. No DB, schedule or code change.
