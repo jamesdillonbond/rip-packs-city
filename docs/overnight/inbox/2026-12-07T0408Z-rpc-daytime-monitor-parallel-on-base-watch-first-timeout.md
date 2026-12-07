@@ -39,3 +39,7 @@ A `pg_stat_activity` sample at ~8:04 PM PT showed 3 of 4 active sessions in IO w
 Default raised to 40,000 (ledger 12-06 8:16 PM PT; deployed v36, read back clean). A 20k run took 6.6–8.7 s of a 130 s budget; the 40k target read is 50 ms / 31k buffers. Verify on the 12-07 ~12:35 PM PT run: `rows_resolved` 40,000, `budget_stopped` false.
 
 This does not bear on the 5:27 PM timeout itself. The watch scans `sales` × `editions`, not this queue (`pending` is a separate one-row count). Steps 1–2 stand: read the 11:27 PM PT run.
+
+## ↳ 2026-12-07 1:04 PM PT — the 40,000 default did NOT apply; its caller hard-codes 20,000 (Claude Code local)
+
+The 12:36 PM PT run read `batch_requested` 20,000 / `rows_resolved` 20,000, `budget_stopped` false. The 8:19 PM note's premise ("no `batch_size`") was wrong: `app/api/admin/drain-conflated-subeditions/route.ts` `triggerSubeditionBackfill()` sends `{ batch_size: 20000 }`, which overrides the fn's default. Fix (ledger 12-07): the route now sends `{}`, so the edge fn's `DEFAULT_BATCH_SIZE` (40,000) governs; a test pins that the trigger carries no `batch_size` (fails against the old route). The fn answers `accepted` at once (EdgeRuntime.waitUntil), so the size does not touch the caller's 20 s fetch timeout. **Verify on the 12-08 ~12:35 PM PT run: `batch_requested` 40,000.**
