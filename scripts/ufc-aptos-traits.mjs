@@ -28,7 +28,11 @@ const argS = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] 
 const BUDGET_MS = Number(argS("--budget-sec", 240)) * 1000
 const OUT = argS("--out", null)
 const COLLECTIONS_FILE = argS("--collections-file", null)
-const CONCURRENCY = Math.min(8, Math.max(1, Number(argS("--concurrency", 5))))
+// ONE at a time by default. Five side by side from a GitHub runner got 29 written and 354 "fetch_failed" in 59 s
+// (2026-12-06 4:01 PM PT): the public IPFS gateways throttle that address, so the earlier ~6 s per edition WAS the
+// gateways' pace, not this script's. Nothing wrong was written (a failed read writes nothing), but the run burned
+// its whole queue. --concurrency stays for a network that is not throttled (30 editions in 36 s from a sandbox).
+const CONCURRENCY = Math.min(8, Math.max(1, Number(argS("--concurrency", 1))))
 const t0 = Date.now()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const headers = { "content-type": "application/json", ...(process.env.APTOS_API_KEY ? { authorization: `Bearer ${process.env.APTOS_API_KEY}` } : {}) }
@@ -143,19 +147,23 @@ async function main() {
 
   const stats = { todo: todo.length, written: 0, no_uri: 0, fetch_failed: 0, not_this_fighter: 0 }
   const out = []
-  // Five editions side by side (2026-12-06). One at a time took ~6 s each on a GitHub runner whichever
-  // gateway answered (69 per 7-minute run, three runs measured), so the 590-edition first fill needed nine runs.
-  // The queue is already ordered (ESPN-unplaced first); workers take from its head.
+  // Workers take from the head of the queue, which is already ordered (ESPN-unplaced first). One worker unless
+  // --concurrency says otherwise (see CONCURRENCY above for why).
+  // A run of gateway refusals stops the run instead of marking the whole queue failed: after 12 failed reads in
+  // a row nothing more is tried, and the editions stay in the queue for the next run.
   let nextIdx = 0
+  let failStreak = 0
+  let stopped = false
   const worker = async () => { for (;;) {
-    if (Date.now() - t0 > BUDGET_MS) return
+    if (stopped || Date.now() - t0 > BUDGET_MS) return
     const c = todo[nextIdx++]
     if (!c) return
     const uri = await tokenUri(c.aptos_collection_id)
     const cid = ipfsCid(uri)
     if (!cid) { stats.no_uri++; continue }
     const meta = await fetchMeta(cid)
-    if (!meta) { stats.fetch_failed++; continue }
+    if (!meta) { stats.fetch_failed++; failStreak++; if (failStreak >= 12) { stopped = true; return } continue }
+    failStreak = 0
     const row = traitsRow(meta, c.player_name)
     if (!row) { stats.not_this_fighter++; continue }
     const full = { edition_id: c.edition_id, aptos_collection_id: c.aptos_collection_id, token_uri: uri, ...row, fetched_at: new Date().toISOString() }
@@ -168,7 +176,7 @@ async function main() {
     await sleep(150)
   } }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker))
-  const summary = { ...stats, seconds: Math.round((Date.now() - t0) / 1000) }
+  const summary = { ...stats, stopped_on_refusals: stopped, seconds: Math.round((Date.now() - t0) / 1000) }
   console.log(JSON.stringify(summary))
   if (OUT) writeFileSync(OUT, JSON.stringify(out))
   if (APPLY) {

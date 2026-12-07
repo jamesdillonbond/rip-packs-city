@@ -71,6 +71,14 @@ describe("wiring", () => {
       expect(src.indexOf(k)).toBeLessThan(up)
     }
   })
+  it("reads one edition at a time by default and stops on a run of gateway refusals (five at once: 354 refusals in a minute)", () => {
+    const src = readFileSync(join(root, "scripts/ufc-aptos-traits.mjs"), "utf8")
+    expect(src).toMatch(/argS\("--concurrency", 1\)/)
+    expect(src).toMatch(/failStreak >= 12\) \{ stopped = true; return \}/)
+    expect(src).toMatch(/failStreak = 0/)
+    const wf = readFileSync(join(root, ".github/workflows/ufc-aptos-sales-ingest.yml"), "utf8")
+    expect(wf).not.toMatch(/ufc-aptos-traits\.mjs[^\n]*--concurrency/)
+  })
   it("runs in the UFC Aptos workflow", () => {
     expect(readFileSync(join(root, ".github/workflows/ufc-aptos-sales-ingest.yml"), "utf8")).toMatch(/node scripts\/ufc-aptos-traits\.mjs \$flag/)
   })

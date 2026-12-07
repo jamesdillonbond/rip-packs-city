@@ -46,7 +46,7 @@ concurrency:
 jobs:
   ingest:
     runs-on: ubuntu-latest
-    # Worst case: ingest 15 + wallet-link mint listing 12 + matching 9 + holdings 5 + listings 5 + traits 7 + supply 1 + census 27 min, plus setup.
+    # Worst case: ingest 15 + wallet-link mint listing 12 + matching 9 + holdings 5 + listings 5 + traits 11 + supply 1 + census 27 min, plus setup.
     timeout-minutes: 90
     steps:
       # ⭐ REPO-WIDE SCHEDULER HEARTBEAT (2026-12-02). One `gha-schedule-heartbeat`
@@ -168,7 +168,9 @@ jobs:
           set -euo pipefail
           flag=""
           if [ "$APPLY" = "true" ]; then flag="--apply"; fi
-          node scripts/ufc-aptos-traits.mjs $flag --budget-sec 420
+          # One edition at a time: the public IPFS gateways throttle GitHub runners (~6 s per edition; five at
+          # once got 354 refusals in a minute, 2026-12-06). 660 s is about 105 editions a run.
+          node scripts/ufc-aptos-traits.mjs $flag --budget-sec 660
       # 2026-12-06: how much of each edition exists on Aptos (current_supply had been read once, on 11-15) plus
       # holder counts, stalest first. Feeds the edition page's "On Aptos" tile and "% Listed". Last, so a slow
       # indexer never delays the sales / listings lanes above.
