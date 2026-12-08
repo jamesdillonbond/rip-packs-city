@@ -2,6 +2,17 @@
 
 Written 2026-11-12 (Cowork cloud) after the Rookie Debut 2026-27 Box (8917) and Case (8916) sat a day with no EV.
 
+## ⭐ Automated since 2026-12-07 — run this by hand only for a SKIP
+
+`/api/cron/topshot-container-recipe-seed` (Vercel cron, `:20` hourly, so `:28` prices the seed the same hour) does steps 1–3 itself (`lib/packs/container-recipe-seed.ts`). It seeds a `description` recipe only when every named pack resolves to exactly one pack of the SAME drop (title starts with the container's drop name) and Σ count = the stated packs = `number_of_pack_slots` and Σ count × inner slots = the stated Moments. Otherwise it writes nothing and records why.
+
+**What tells you it skipped:** the trust arm below still breaches, and the run's reason is in
+```sql
+SELECT started_at, ok, rows_written, extra->'skipped' AS skipped, extra->'seeded' AS seeded, error
+FROM pipeline_runs WHERE pipeline = 'topshot-container-recipe-seed' ORDER BY started_at DESC LIMIT 5;
+```
+Typical reasons: `unresolved: "Box Topper"` (the drop's topper is not listed yet — it usually lands hours later and the next run seeds), a description in free prose (WNBA Rookie Revelation style — seed by hand below), or a count that does not reconcile (read the description; do not force it). Silence of the job itself is watched (`pipeline_cadence_watchlist`, 150 / 300 min).
+
 ## Why this is needed
 
 A box or case is a PackNFT that yields PackNFTs, so it has no Moment pool. `refresh_container_pack_ev()` (pg_cron `:28` hourly) prices it as Σ count × inner-pack EV, but **only from a `pack_container_recipes` row**, and recipes are `observed` from opened containers. A new drop has no opened container, so it has no recipe and no EV until someone opens one. Background: `docs/reference/packs.md`, "Top Shot boxes and cases — the product model".

@@ -119,6 +119,10 @@
       "schedule": "25 */3 * * *"
     },
     {
+      "path": "/api/cron/topshot-container-recipe-seed",
+      "schedule": "20 * * * *"
+    },
+    {
       "path": "/api/cron/pinnacle-pack-dist-names-onchain",
       "schedule": "40 */3 * * *"
     },
