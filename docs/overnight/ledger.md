@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 5:55 PM PT — 🗄 MIGRATION job 834 (`heal_wmc_player_names_from_catalog`): key selection counts only up to the row budget (Claude Code local, attended)
+- **Found** (inbox `2026-12-08T0106Z`, step 2): every failure of job 834 (3 on 12-06, 6 on 12-07) was a timeout in the key-selection statement. It counted wmc rows for all 500 candidate keys (137k buffers, 90 s cold at `124:4742::1`) and then kept about 41 of them under the 20,000-row budget.
+- **Shipped:** migration `20261208012657_…_heal_counts_only_to_the_budget`, applied 5:26:57 PM PT. Recorded md5 = file md5 `246b6938…`; live `prosrc` md5 `c90763b9…`; ACL unchanged. Keys are now walked one at a time and counting stops at the budget, with the same keys, cursor and `rows_read`. Selection takes 6.9 s at the live cursor; the remaining cost is the candidate join, 24 s warm. The invariant test's verbatim copy and drift-guard path were re-pinned.
+- **First runs after it:** 84 / 74 / 44 s, all ok, in the evening IO band. The 20k budget is unchanged (a pass already takes more than 2.5 days). Close condition: 0 failures from 6 PM 12-07 to 6 PM 12-08 (written into the inbox filing).
+- **Revert:** re-apply the function body from `20261110000023_audit_20261109_wmc_player_names_heal_walks_a_bounded_slice.sql` (its DO-assert accepts md5 `c90763b9…`; drop that assert block first).
+
 ### 2026-12-07 · 5:40 PM PT — /insights/drops share card: Pinnacle pin in the optimizer-friendly form (Claude cloud session, attended)
 - **Found (live PNG, 5:32 PM PT):** pack art drew on 12 of 13 cards; the Pinnacle card had none. `/_next/image` 400s a local url carrying `?v=thumb` (`INVALID_IMAGE_OPTIMIZE_REQUEST`); the bare `/api/public/pinnacle-image/<render_id>` comes back 31 KB in 1.2 s. **Shipped:** the share card asks for the bare form; test re-pinned.
 - **Revert:** `git revert` the commit "og/drops: Pinnacle pin without ?v=thumb".
