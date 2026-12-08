@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 10:11 PM PT — entity pages: decorative + structural sections read through a last-good data cache (#266 option c; Trevor: "Do what you think is best … long term solution") (Claude Code local, attended)
+
+`lib/entity-section-rpc.ts`: every `sectionRows*`/`sectionRow*` read goes through `unstable_cache` (function + args). A copy ≤ 10 min old is served with no DB call. Older → live read. Live fails → last good copy ≤ 2 h (`stale`, `asOf`). Else the honest `ok:false`. Failures are never cached. Baseline: 7-day `[entity-section] … failed after retries` ≈ 12/day; these functions average 170–310 ms and max at exactly their 8 s timeout (spell tail), with 268k / 95k / 87k / 68k PostgREST calls on the top four. Tests `entity-section-last-good.test.ts` (8, two planted defects caught); preflight 6/6. #266 → FIXED, verifying. **Revert:** `git revert` the code commit (helper body back to a direct `rpcWithRetry`; callers unchanged).
+
 ### 2026-12-07 · 9:45 PM PT — watch readings: ready-queue items 9 + 12 cleared; Panini linked-walk fix measured (Claude Code local, attended; docs only)
 
 `apply-fmv-haircut` 2:35 PM PT: ok, **9/9 legs** (12-06's 4/9 was one-off). HIGH+MED (`fmv_confidence_precompute`, 9:35 PM PT): Top Shot **7,228** (back from 7,019), All Day **1,711** (from 1,653): the one-day drop reversed, so no split needed. Panini linked walks: complete 10 % → 33 % → 56 % (12-05..12-07); 14 of 15 profiles walked in 24 h have completed since the fix. One 69-collection profile cannot finish inside 4 min (↳ on inbox `2026-12-06T2019Z`). **Revert:** n/a (docs).
