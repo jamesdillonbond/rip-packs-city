@@ -37,6 +37,7 @@ import { fetchAllDaySqueezeDefault, fetchSqueezeDefault } from "@/lib/insights/s
 import { fetchPackSniperDefault } from "@/lib/insights/pack-sniper-default"
 import { fetchAutographsDefault } from "@/lib/insights/autographs-default"
 import { fetchDropsDefault } from "@/lib/insights/drops-default"
+import { fetchMarketCapDefault } from "@/lib/insights/market-cap-default"
 import { fetchParallelPremiumsDefault } from "@/lib/insights/parallel-premiums-default"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 
@@ -60,6 +61,7 @@ const BUILDERS: Record<BoardCacheKey, () => Promise<any>> = {
   "parallel-premiums": () => fetchParallelPremiumsDefault(),
   "allday-squeeze": () => fetchAllDaySqueezeDefault(),
   drops: () => fetchDropsDefault(),
+  "market-cap": () => fetchMarketCapDefault(),
 }
 
 async function run(request: NextRequest) {

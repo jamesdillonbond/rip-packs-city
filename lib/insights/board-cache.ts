@@ -88,6 +88,7 @@ export type BoardCacheKey =
   | "parallel-premiums"
   | "allday-squeeze"
   | "drops"
+  | "market-cap"
 
 /** The hot boards the cron proactively warms. `label` feeds the cron's per-board
  *  telemetry; `key` is the snapshot row + the value each page passes to the cache. */
@@ -132,6 +133,11 @@ export const WARM_BOARDS: { key: BoardCacheKey; label: string; warmEveryMs?: num
   // 5:04 and 5:16 PM PT). Every tick: drop status moves during a live drop, and the page's own
   // revalidate is 15 min. See lib/insights/drops-default.ts.
   { key: "drops", label: "Pack drops this week" },
+  // 2026-12-07: /insights/market-cap (three reads: collection totals, Top Shot players, issuer split).
+  // The 5:23 PM PT build baked "Collection market caps could not be loaded" (board-census);
+  // get_market_cap_board('collection') is 5.0 s warm and 29.8 s on a busy disk against the 8 s live
+  // budget. Every tick: the page revalidates every 15 min. See lib/insights/market-cap-default.ts.
+  { key: "market-cap", label: "Market cap" },
 ]
 
 /**
