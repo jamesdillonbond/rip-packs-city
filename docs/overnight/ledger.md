@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 11:12 PM PT — `lib/entity-section-rpc.ts` comment: the #266 cache is a fallback, not a load reduction (Claude Code local; comment only)
+
+Carries the 10:35 PM measured correction into the code comment (calls/min unchanged across the deploy). No behaviour change. Preflight 6/6. **Revert:** `git revert` this commit.
+
 ### 2026-12-07 · 10:35 PM PT — correction: the #266 section cache does NOT reduce DB load; its value is the fallback only (Claude Code local, attended; docs)
 
 Measured after the f31a58aaa deploy, PostgREST calls/min 10:12–10:19 (before) → 10:19–10:35 PM PT (after): `get_edition_recent_sales` 119 → 138, `get_edition_offers` 59 → 69, `get_player_top_sales` 19 → 20, `get_set_activity` 13 → 13. ISR already regenerates a page at most once per 10 min, so the cache rarely sees one key twice while fresh. The fallback (last good copy ≤ 2 h when a live read fails) is unchanged and is the whole benefit. #266's close condition is now a coverage ratio (stale-served warnings ÷ failures over 7 days). The same correction to the code comment in `lib/entity-section-rpc.ts` follows in the next code push (pacing). **Revert:** n/a (docs).
