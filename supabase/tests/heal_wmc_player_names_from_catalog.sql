@@ -11,7 +11,7 @@
 -- whole-table candidate scan timed out after the Candy census grew the table to 3.6M rows).
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261110000023_audit_20261109_wmc_player_names_heal_walks_a_bounded_slice.sql);
+-- (supabase/migrations/20261208012657_audit_20261207_wmc_player_names_heal_counts_only_to_the_budget.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -66,6 +66,8 @@ DECLARE
   v_colls      uuid[];
   v_rows_seen  bigint;
   v_n          int := 0;
+  v_cnt        bigint;
+  r            record;
 BEGIN
   SELECT last_key, last_coll INTO v_from_key, v_from_coll
     FROM public.wmc_player_name_heal_cursor WHERE id = 1 FOR UPDATE;
@@ -76,25 +78,36 @@ BEGIN
 
   -- The next keys in (external_id, collection_id) order, taken while the running wmc row count
   -- stays under the budget. The first key is always taken, however many rows it holds.
-  SELECT array_agg(k ORDER BY k, c), array_agg(c ORDER BY k, c), max(cum)
-    INTO v_keys, v_colls, v_rows_seen
-    FROM (
-      SELECT k, c, n, sum(n) OVER (ORDER BY k, c) AS cum
-        FROM (
-          SELECT e.external_id::text AS k, e.collection_id AS c,
-                 (SELECT count(*) FROM public.wallet_moments_cache w
-                   WHERE w.collection_id = e.collection_id AND w.edition_key = e.external_id) AS n
-            FROM public.editions e
-            JOIN public.players p ON p.id = e.player_id AND p.collection_id = e.collection_id
-           WHERE e.collection_id <> v_pin
-             AND p.name IS NOT NULL AND btrim(p.name) <> ''
-             AND (v_from_coll IS NULL AND e.external_id::text > v_from_key
-                  OR (e.external_id::text, e.collection_id) > (v_from_key, v_from_coll))
-           ORDER BY e.external_id, e.collection_id
-           LIMIT 500
-        ) a
-    ) q
-   WHERE q.cum - q.n < v_row_budget;
+  -- 2026-12-07: counted one key at a time and STOPPED at the budget. The single statement this
+  -- replaces counted wmc rows for all 500 candidate keys and then kept the prefix under the
+  -- budget: at cursor 124:4742::1 it counted 197k rows (52,798 heap fetches) to keep 41 keys, and
+  -- that count is what hit the 120 s cap (6 failures 12-07). Same keys, same order, same cursor.
+  v_keys := ARRAY[]::text[];
+  v_colls := ARRAY[]::uuid[];
+  v_rows_seen := 0;
+  FOR r IN
+    SELECT e.external_id::text AS k, e.collection_id AS c
+      FROM public.editions e
+      JOIN public.players p ON p.id = e.player_id AND p.collection_id = e.collection_id
+     WHERE e.collection_id <> v_pin
+       AND p.name IS NOT NULL AND btrim(p.name) <> ''
+       AND (v_from_coll IS NULL AND e.external_id::text > v_from_key
+            OR (e.external_id::text, e.collection_id) > (v_from_key, v_from_coll))
+     ORDER BY e.external_id, e.collection_id
+     LIMIT 500
+  LOOP
+    EXIT WHEN v_rows_seen >= v_row_budget;
+    SELECT count(*) INTO v_cnt FROM public.wallet_moments_cache w
+     WHERE w.collection_id = r.c AND w.edition_key = r.k;
+    v_keys := v_keys || r.k;
+    v_colls := v_colls || r.c;
+    v_rows_seen := v_rows_seen + v_cnt;
+  END LOOP;
+  IF array_length(v_keys, 1) IS NULL THEN
+    v_keys := NULL;
+    v_colls := NULL;
+    v_rows_seen := NULL;
+  END IF;
 
   IF v_keys IS NULL THEN
     -- End of a pass: start again from the top on the next call.

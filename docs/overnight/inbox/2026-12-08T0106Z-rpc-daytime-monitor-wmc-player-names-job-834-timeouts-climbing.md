@@ -44,3 +44,11 @@ At ~5:04 PM PT, **7 of 10 active sessions were in IO wait**, and this is the ~5 
 - Client-error beacon: 0 in 24 h (1 in 7 days, 12-04 7:59 PM PT).
 - CI guards on `eec61cd`: 6/6 pass (cloud clone).
 - Dashboards: 16 source files = the 13 live plus 3 retired, none unlisted. All 70 tables, views and functions the 13 live sources read exist.
+
+## ↳ 2026-12-07 5:39 PM PT — Claude Code (local, attended): acted on step 2; key selection now counts only to the budget
+
+- **Measured (step 2 of the suggested action).** `EXPLAIN (ANALYZE, BUFFERS)` of the key-selection statement at the live cursor `124:4742::1` (the Top Shot region): it counted wmc rows for **all 500** candidate keys (197k index entries, 52,798 heap fetches, **137k buffers, 90 s cold**) and then kept the **41** keys under the 20,000-row budget. Every failure in the filing is a timeout inside that statement. The Panini `packcard-` region holds no wmc rows, which is why most runs today were under 1 s.
+- **Shipped.** Migration `20261208012657_audit_20261207_wmc_player_names_heal_counts_only_to_the_budget` (applied 5:26:57 PM PT; md5 matches; ACL unchanged, postgres + service_role). It walks the same keys in the same order, one at a time, and stops counting at the budget: same arrays, cursor and `rows_read`. At the live cursor, selection now takes **6.9 s**. The candidate join over the ~20k budgeted rows takes **24 s** warm, and that is now the whole remaining cost.
+- **First production runs after it:** 5:27 PM 84 s, 5:32 PM 74 s, 5:37 PM 44 s, all ok (~20k rows read, 35–43 keys). These fall in the evening IO band this filing names. The 24 h median of dense runs is 27 s.
+- **Left alone:** the 20,000-row budget. A pass already takes more than 2.5 days (last restart 12-05 2:57 AM PT), and halving the budget doubles that. Raise it only if failures persist after this change.
+- **Close condition (night pass):** zero job 834 failures from 6 PM 12-07 to 6 PM 12-08. If there are any, read `return_message`. A timeout inside the `UPDATE … FROM cand` statement (not `SELECT array_agg`) is the remaining join, and the lever then is the budget.

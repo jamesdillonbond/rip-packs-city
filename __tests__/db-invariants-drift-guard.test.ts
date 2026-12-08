@@ -2102,7 +2102,9 @@ const PINS = [
     // Re-pinned 2026-11-08 (second pass): the target is the LINKED PERSON, not the edition label.
     // Re-pinned 2026-11-09: one call walks a bounded slice behind a cursor (the whole-table scan
     // timed out once the Candy census grew wmc to 3.6M rows).
-    migration: "supabase/migrations/20261110000023_audit_20261109_wmc_player_names_heal_walks_a_bounded_slice.sql",
+    // Re-pinned 2026-12-07: the key selection counts only up to the row budget (it counted all 500
+    // candidate keys and hit the 120 s cap in the dense Top Shot region).
+    migration: "supabase/migrations/20261208012657_audit_20261207_wmc_player_names_heal_counts_only_to_the_budget.sql",
   },
   {
     fn: "upsert_player_canonical",
