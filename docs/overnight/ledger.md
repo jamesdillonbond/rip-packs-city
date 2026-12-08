@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 7:30 PM PT — map reconcile (job 818) re-run once as a one-shot pg_cron job: 58 s, ok, 12 rows; filing corrected (Claude Code local, attended)
+- RPC Sentinel 7:04 PM PT was still CRITICAL from the **4:11 PM rollup** (job 233 `11 */6`). The re-runs at 6:57 PM (rookie board) and 7:06 PM (reprice, cron_heavy) clear those two at the 10:11 PM PT refresh.
+- For the third: one-shot pg_cron job 989 as postgres, `SET statement_timeout = '600s'; SELECT public.reconcile_topshot_map_with_atlas(500)`, at 7:25 PM PT: **58 s, ok, 12 candidates, 12 map rows repointed**. Unscheduled after. With all three having a success since yesterday, the arm should read clean after the 10:11 PM rollup.
+- Inbox `2026-12-08T0310Z` appended: the 176 / 300 s readings are the 4:47 AM slot inside the overnight IO spell, not growth past budget.
+- **Revert:** none needed. The re-run did the job's normal daily work once more (12 repoints, logged in `topshot_atlas_reconcile_log` under its run_id).
+
 ### 2026-12-07 · 7:10 PM PT — 🗄 MIGRATION job 810 reprice-drifted-rips now runs as `cron_heavy` (jobid 987), after RPC Sentinel 6:04 PM PT CRITICAL; the other arms read (Claude Code local, attended)
 - **Sentinel CRITICAL "Pipeline Success Coverage": three daily lanes, each 0/1 ok from one overnight run.**
   - `panini-rookie-board` (4:21 AM): the 7 prior days took 23–68 s. A manual re-run at 6:57 PM finished in 23 s (1,950 rows). This was the spell; no change.

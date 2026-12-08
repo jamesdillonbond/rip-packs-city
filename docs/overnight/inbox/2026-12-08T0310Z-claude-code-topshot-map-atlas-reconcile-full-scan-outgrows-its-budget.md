@@ -20,3 +20,9 @@
 1. Make the candidate set incremental. Re-check only nft_ids whose Atlas events arrived since the last clean run (`last_seen_at`/`first_seen_at`, with a stored cursor), plus nft_ids whose `topshot_moment_subeditions` row changed since then. Run a full sweep weekly, not daily.
 2. If (1) waits, move job 818 to `cron_heavy` (600 s), as was done for jobs 828→986 and 810→987 today. Both need only EXECUTE if the function is SECURITY DEFINER; check `prosecdef` first. 810 was not, and 20261208030324 shows the ALTER.
 3. The next run is 12-08 4:47 AM PT. A second timeout makes this a standing CRITICAL on the sentinel until fixed.
+
+## ↳ 2026-12-07 7:31 PM PT — Claude Code: correction, it fits outside the overnight spell
+
+- A one-shot pg_cron job as postgres (the production caller, `SET statement_timeout = '600s'`, same call) ran at **7:25 PM PT: 58 s, ok, 12 candidates, 12 map rows repointed.** That probe (job 989) has been unscheduled.
+- So "outgrows its budget" above is **too strong**. The 176 s (12-06) and 300 s (12-07) readings come from the **4:47 AM slot, which sits in the overnight IO spell**; the same scan takes 58 s on a quiet evening. The full-scan design point still stands: it reads all events every day, and its yield was 12 rows tonight and 0–2 on recent days.
+- **Revised suggestion:** move the slot out of the spell, or give it `cron_heavy`, before redesigning anything. If 12-08 4:47 AM succeeds, close this. If it times out again, the slot is the cause and the fix is a schedule change (read `cron.job_run_details` for the spell's edges first).
