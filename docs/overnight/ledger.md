@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 4:35 PM PT — /insights/drops cards show pack art and pack facts (Claude cloud session, attended)
+- **Asked:** Trevor — "We need the pack images and any other data points we know of" on /insights/drops.
+- **Found:** the board payload already carried `image_url` (Top Shot book art, Panini store art), `slots`, `tier`, `pack_type`, `sport` and the publisher's `description`; the page rendered only title, price, minted and status.
+- **Shipped:** each card now shows the pack art (no stand-in when absent — Pinnacle capsules/Open Editions and Golazos carry none), the size in the collection's unit (Moments / Cards / Pins; boxes and cases in packs), Box/Case, the Dapper tier, Panini's sport, and the contents line clamped to 4 lines. Helpers `dropSizeLabel` / `dropTags` in `lib/insights/drops-board.ts`, pinned in `__tests__/insights-drops-on-the-snapshot-ladder.test.tsx`. No new reads, no DB change.
+- **Revert:** `git revert` the commit "insights/drops: pack art + pack facts on every card".
+
 ### 2026-12-07 · 4:12 PM PT — 🗄 MIGRATION Pack history: one index cuts the heaviest wallet's held-pack value from 1.50 M to 268 k buffers (19.0 s → 3.9 s warm) (Claude Code local, attended)
 - **Found:** this morning's two pack-value fixes left `get_wallet_pack_history` itself at ~1.5 M buffers for a 2,000-pack wallet. With the function's main statement run under EXPLAIN (ANALYZE, BUFFERS) (status `held`, the 2,164-pack wallet, which touched 13,757 packs), the `bxp` LATERAL ("which box did this pack come out of") was **865 k of 927 k buffers**. The only index it could use, `idx_pack_box_contents_opener`, has `opener_address` alone, so each of 13,757 probes re-read the wallet's 3,816 box rows.
 - **Shipped:** `idx_pack_box_contents_opener_pack` on `pack_box_contents (opener_address, collection_id, pack_nft_id) INCLUDE (box_pack_nft_id)`, migration `20261208000741` (file md5 = recorded statement). The table is 8,934 rows / 2 MB. No function change. Same wallet, warm: `wallet_held_pack_value` 19.0 s / 1.50 M → **3.9 s / 268 k**.
