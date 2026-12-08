@@ -30,3 +30,11 @@ Cost of the time-scoped floor: one `count(*)` per dist on `pack_rips` with `seal
 - **Chase alerts** — `lib/packs/chase-alerts.ts`, `app/api/alerts/pack-chase/route.ts`, `app/api/packs/chase/route.ts`. ⚠ Fixing the floor here makes MORE packs eligible, so alerts that were silently suppressed could start firing — check alert volume before/after.
 
 Suggested: one helper returning opens-seen-by-a-timestamp per dist (`pack_rips`, as above), used by all four; or carry `summary_fetched_at` into `pack_table_rows` and compute the scoped count there. Keep the WHOLE-payload drop for a genuine refutation (more opens seen before the summary than it admits).
+
+## ✅ CORRECTED 2026-12-08 ~10:15 AM PT (same author) — the "other readers" section above is WRONG; nothing is open
+
+The pack page, the Pack Sniper (`/api/packs/chase`) and both chase-alert paths (`lib/packs/chase-alerts.ts`, `/api/alerts/pack-chase`) **already** use the time-scoped floor: `asOfObservedFloors` / `observedOpensAsOf` in `lib/pack-dist/observed-as-of.ts` (2026-11-02), which re-reads `topshot_confirmed_opens_as_of(dist, summary_fetched_at)` wherever the all-time count would refute a payload. I read the `atlasTierCounts(…, observed_packs_opened)` call sites without reading what their callers pass in. Only the drops page (added today) skipped the helper.
+
+Also corrected: the drops fix above counted ALL `pack_rips` by `dist_id`, including opens whose drop was only INFERRED — the 11-02 note shows 595 such rips once "refuted" correct Dapper counts on 8 drops. The drops page now uses the same `asOfObservedFloors` (confirmed opens only). Live check 10:10 AM PT: all six packs in the table above are admitted under the shared rule.
+
+No action for any owner.

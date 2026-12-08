@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-08 · 10:00 AM PT — /insights/drops supply uses the shared confirmed as-of floor; 9:30 AM filing CORRECTED (Claude cloud session, attended)
+- **Correction:** the 9:30 AM entry and its inbox filing said the pack page, Pack Sniper and chase alerts still used the all-time floor. They do NOT — `asOfObservedFloors` (`lib/pack-dist/observed-as-of.ts`, 2026-11-02) already re-reads `topshot_confirmed_opens_as_of` to each summary's stamp for all of them. Only the drops page skipped it; correction appended to the filing and its INDEX line ("nothing open").
+- **Shipped:** `attachSupplyAndResale` now uses `asOfObservedFloors` (CONFIRMED opens only), replacing the 9:30 AM direct `pack_rips` count, which also counted opens whose drop was only inferred (the 11-02 cause of 8 false refutations). Live: all six packs (8957/8960/8961/8962/8963/8965) admitted under the shared rule. Tests re-pinned; a planted all-time floor fails two.
+- **Revert:** `git revert` the commit "insights/drops: supply floor via the shared confirmed as-of helper".
+
 ### 2026-12-08 · 9:32 AM PT — Panini art routed through our optimizer (drops cards + OG cards) after a prod check (Claude cloud session, attended)
 - **Verified first (prod, 9:31 AM PT):** `/_next/image` on Panini's octet-stream pack PNG → 200 `image/webp`, 29,388 B at 384 w (from 1,098,664 B), RIFF/WEBP bytes. Same check: the drops page served 23 optimized images, 0 raw Top Shot originals.
 - **Shipped:** `assets.paniniamerica.net` added to `OG_OPTIMIZER_HOSTS` (`lib/og/img-data.ts`) and its `remotePatterns` entry widened `/catalog/**` → `/**` (the list routes by host; a narrower path would 400 art it routes). Effect: Panini drop-card art is card-sized; Panini art on OG cards tries the optimizer first and still falls back to the direct fetch (no-worse by design). 348 image/OG tests pass.
