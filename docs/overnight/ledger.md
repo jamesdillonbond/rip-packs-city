@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-08 · 10:36 AM PT — CI: the "server never reads a client value" tree-walk guard no longer times out (Claude cloud session, attended; test-only)
+- **Found:** CI run 48113004312 (commit `933cd63`) went red on ONE test — `server-never-reads-a-value-from-a-client-module` "no server module in the tree does it" **timed out at 30,589 ms** (vitest's 30 s per-test cap); the same test took 13.7–20.8 s on the six runs around it. Not my code and not an assertion: a check that did not run. Cause: `stripComments` ran up to four times per file over ~4,900 files (incl. a 500 KB route).
+- **Shipped:** strip once per source (`strippedCache`); what the guard checks is unchanged. Local: the tree test 4,788 → **71 ms**, file 7.8 s → 1.5 s. Its two planted-defect cases pass, and a real plant (a server lib importing a value from a temp "use client" file) was caught by name, then removed.
+- **Measured, not changed:** `lib-candy-chain-sales` has two tests that sleep real retry delays (15.0 s each, deterministic — slow, not flaky).
+- **Revert:** `git revert` the commit "test: strip comments once per file in the client-value guard".
+
 ### 2026-12-08 · 10:31 AM PT — 📏 #267 Helius dashboard READ (the P2 Trevor item, 4 nights): Free plan 1M/1M halted, resets Dec 9; census + editions were 95.9 %; no upgrade needed on the re-done sum (Claude cloud session, attended; docs only)
 - **Read (Trevor's Chrome, signed in now; read-only — no plan, key or setting touched):** workspace "Rip Packs City" / project "Monkeyfield", Free, **1,000,000 / 1,000,000** credits, "Service halted", cycle **Nov 9 → Dec 9 2026**. By method: `getAssetsByGroup` 959K (95.9 %), `getAsset` 40K, `getAssetsByOwner` 1,290, `getAssetBatch` 10 → 10 credits a page. Daily ~35–55K to Dec 4 vs a ~33K/day budget; ~0 since.
 - **Re-done sum (12-04 steer item 5):** census since the 24 h floor ~1,500 pages/day (1,548 in 24 h, 23/24 ok — chain fallback since 12-06) → ~16–21K credits/day with editions ≈ 500–650K a cycle, inside 1M. **Verdict: wait for the reset; no plan change.** Exit check after Dec 9: census pages ≤ ~2,000/day and dashboard daily credits ≤ ~25K.
