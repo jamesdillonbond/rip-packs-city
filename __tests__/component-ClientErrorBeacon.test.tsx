@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { render, cleanup } from "@testing-library/react"
 import { renderToString } from "react-dom/server"
-import ClientErrorBeacon, { clientErrorPayload, dedupeKey, isNoiseError, pageSessionId } from "@/components/telemetry/ClientErrorBeacon"
+import ClientErrorBeacon, { clientErrorPayload, dedupeKey, isNoiseError, pageSessionId, rejectionMessage } from "@/components/telemetry/ClientErrorBeacon"
 
 // The client-error beacon (known-issues #34, go-live bar M7). The property under
 // test is not "it renders" — it renders nothing — but that a thrown error in the
@@ -65,6 +65,30 @@ describe("ClientErrorBeacon", () => {
     const body = JSON.parse(posts[0].body)
     expect(body.metadata.kind).toBe("unhandledrejection")
     expect(body.metadata.message).toBe("rejected!")
+  })
+
+  it("a rejection whose reason is a plain object never records the literal [object Object]", () => {
+    render(<ClientErrorBeacon />)
+    const ev = new Event("unhandledrejection") as PromiseRejectionEvent
+    Object.defineProperty(ev, "reason", { value: { code: "57014", details: null } })
+    window.dispatchEvent(ev)
+    expect(posts).toHaveLength(1)
+    const msg = JSON.parse(posts[0].body).metadata.message as string
+    expect(msg).not.toContain("[object Object]")
+    expect(msg).toContain("57014")
+  })
+
+  it("rejectionMessage: names a non-plain object, survives a cycle, keeps Error messages and primitives", () => {
+    expect(rejectionMessage(new Error("boom"))).toBe("boom")
+    expect(rejectionMessage("plain")).toBe("plain")
+    expect(rejectionMessage(undefined)).toBe(undefined)
+    const cyc: Record<string, unknown> = { a: 1 }
+    cyc.self = cyc
+    const c = rejectionMessage(cyc) as string
+    expect(c).not.toContain("[object Object]")
+    expect(c.length).toBeGreaterThan(0)
+    expect(rejectionMessage(new Event("error"))).toMatch(/^Event/)
+    expect(rejectionMessage({})).not.toContain("[object Object]")
   })
 
   it("skips the noise classes and bounds every field", () => {

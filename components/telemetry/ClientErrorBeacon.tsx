@@ -96,6 +96,29 @@ export function pageSessionId(): string {
   }
 }
 
+// A rejection's REASON need not be an Error. A plain object with no `message`
+// (a PostgREST-shaped `{ code, details }`, a `{ status }`, a DOM `Event`) used to
+// reach `String(v)` and land as the literal "[object Object]" — 5 of the 6 beacon
+// rows on 2026-12-07 read exactly that, so the only client-side instrument named
+// the path and nothing else. Describe the object instead: its constructor name
+// when it is not a bare Object, then a bounded JSON of its own fields.
+export function rejectionMessage(reason: unknown): unknown {
+  if (!reason || typeof reason !== "object") return reason
+  const m = (reason as { message?: unknown }).message
+  if (typeof m === "string" && m.length > 0) return m
+  const ctor = (reason as { constructor?: { name?: unknown } }).constructor?.name
+  const label = typeof ctor === "string" && ctor !== "Object" ? ctor : ""
+  let json = ""
+  try {
+    json = JSON.stringify(reason) ?? ""
+  } catch {
+    json = ""
+  }
+  if (json === "{}") json = ""
+  const out = [label, json].filter(Boolean).join(" ")
+  return out.length > 0 ? out.slice(0, MAX_FIELD) : "non-Error rejection with no readable fields"
+}
+
 export function clientErrorPayload(input: {
   kind: "error" | "unhandledrejection"
   message: unknown
@@ -220,9 +243,8 @@ export default function ClientErrorBeacon() {
     }
     const onRejection = (e: PromiseRejectionEvent) => {
       const r = e.reason as { message?: unknown; stack?: unknown } | undefined
-      const message = r && typeof r === "object" && "message" in r ? r.message : r
       const stack = r && typeof r === "object" && "stack" in r ? r.stack : undefined
-      report("unhandledrejection", message, undefined, undefined, undefined, stack)
+      report("unhandledrejection", rejectionMessage(e.reason), undefined, undefined, undefined, stack)
     }
 
     window.addEventListener("error", onError)
