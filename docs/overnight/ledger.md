@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 9:05 PM PT — pg_cron: `topshot-parallel-on-base-watch` moved off the 01 UTC hour (`27 1,7,13,19` → `27 2,8,14,20`, jobid 885 → 990) (Claude Code local, attended)
+
+Inbox `2026-12-08T0410Z` steps 1–3. Quiet cost is 10.3 s (rolled back), against a 120 s cap. The 5:27 PM PT tick has been the slowest on most days since 11-26, and 01 UTC is the busiest-failing hour (73 failures in 7 d). `20261208050341` (md5 fd245a06…, file = recorded statements). Also adds a cron-schedule.md row. Exit: 6:27 PM PT ticks 12-08..12-10 ok. **Revert:** `SELECT cron.unschedule('rpc-topshot-parallel-on-base-watch'); SELECT cron.schedule('rpc-topshot-parallel-on-base-watch', '27 1,7,13,19 * * *', 'SELECT public.check_topshot_parallel_sales_on_base(7);');`
+
 ### 2026-12-07 · 9:06 PM PT — /insights/drops: Panini drop cards link Panini's own pack page (Claude cloud session, attended)
 - **Found (Chrome, Panini's site):** the store's pack page is `https://nft.paniniamerica.net/<url_key>` — the form Panini's home page links — with NO `.html` (the 5 PM guess). Verified: Rolling Stones (on sale, "11,537 packs left", matching our read), White Sparkles, Track Kings (sold out) and Mangaverse (coming soon, countdown) each render their own pack page; a made-up key lands on Panini's 404. All 345 `panini_pack_drops.url_key` values have the `pack-…` shape.
 - **Shipped:** `paniniStoreUrl()` + `store_url` on Panini calendar drops (`url_key` now read); a Panini drop card with no RPC page links it in a new tab ("View on Panini →", `rel="noopener noreferrer"`); a malformed key gets no link. Tests added. Also one-line exemption on the pre-existing `any` in `attachDapperDescriptions`.
