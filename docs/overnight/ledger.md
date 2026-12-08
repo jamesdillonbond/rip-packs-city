@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 7:31 PM PT — ran the 6-hourly `rollup_pipeline_runs(4)` early so the sentinel sees tonight's three re-runs (Claude Code local, attended)
+- Same call as job 233 (`11 */6`), run once at about 7:31 PM PT: 1,444 rows upserted. `pipeline_runs_daily` now shows a success on 12-08 (UTC) for `panini-rookie-board`, `reprice-drifted-rips` and `topshot-map-atlas-reconcile`. The Success Coverage arm sums per pipeline across `day >= yesterday`, so all three leave it at the next sentinel tick instead of at 10:11 PM.
+- **Revert:** none; the job re-derives the same rows at 10:11 PM PT.
+
 ### 2026-12-07 · 7:30 PM PT — map reconcile (job 818) re-run once as a one-shot pg_cron job: 58 s, ok, 12 rows; filing corrected (Claude Code local, attended)
 - RPC Sentinel 7:04 PM PT was still CRITICAL from the **4:11 PM rollup** (job 233 `11 */6`). The re-runs at 6:57 PM (rookie board) and 7:06 PM (reprice, cron_heavy) clear those two at the 10:11 PM PT refresh.
 - For the third: one-shot pg_cron job 989 as postgres, `SET statement_timeout = '600s'; SELECT public.reconcile_topshot_map_with_atlas(500)`, at 7:25 PM PT: **58 s, ok, 12 candidates, 12 map rows repointed**. Unscheduled after. With all three having a success since yesterday, the arm should read clean after the 10:11 PM rollup.
