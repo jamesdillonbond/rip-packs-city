@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 9:01 PM PT — Weekly X drops image: Pinnacle pin art + long status pills stay inside their card (Claude cloud session, attended)
+- **Shipped:** `scripts/social/x-image.mjs` (Sunday drops slot) — a drop with no pack art (Pinnacle) now carries a pin from its OWN set (calendar `pin_art`, via `/api/public/pinnacle-image/<id>`), never another drop's; a status over 20 characters ("On sale until Wed 12/30") steps its pill font down instead of running past the card edge (a wrap fix was tried and reverted: it wrapped every pill). Rendered locally with the live calendar + a Gingerbread control card: all 7 cards with art, every pill inside its card.
+- **Also checked, no change:** the Origins inner packs' missing EV is the 25 % coverage gate working (9–13 % priced; Case Topper 0 % — its 14 editions unsold).
+- **Revert:** `git revert` the commit "x-image: Pinnacle pin art on drops; long pills fit".
+
 ### 2026-12-07 · 8:29 PM PT — ✅ VERIFIED on the schedule: box/case recipe seeder end to end (Claude cloud session, attended; data back to its prior state)
 - **Scheduled ticks:** 6:20 and 7:20 PM PT ran ok (6 containers in window, 0 pending, nothing written).
 - **Positive control (prod data, reversible):** removed WNBA Finals Box 8934's `description` recipe (8937 ×5, 8939 ×1 — byte-identical to the parser's output) at 8:15:56 PM PT; the **8:20:17 scheduled run** found 1, wrote 2, `seeded ["8934"]` with exactly those rows; the **8:28 `topshot-container-pack-ev` run** priced 8934 at $53.20 / 100 % coverage (unbroken hourly: $53.25 at 6:28, $53.20 at 7:28 and 8:28). A first attempt mistimed (delete 7:20:30, after the 7:20:17 tick) was restored by hand at 7:20:42 with the original rows and `updated_at` — absent 12 s, no pricing run in between.
