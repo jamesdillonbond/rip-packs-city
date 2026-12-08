@@ -1,4 +1,4 @@
-# Inbox index — 745 live filings
+# Inbox index — 746 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -33,6 +33,10 @@ still open should have a register row, and if it does not, that gap is the findi
 failure it documents.
 
 ---
+
+## 2026-12-08 — 1 filing
+
+- [pg_cron `rpc-wmc-player-names-follow-catalog-daily` (jobid 834, every 5 min) timeouts climbing: 0 fails 12-01→12-05, 3 on 12-06, 6 on 12-07; daily max 56→123 s vs 120 s cap; p50 0 s today (unexplained) — SYMPTOM under the ~5 PM spell, re-measure in a quiet window — rpc-daytime-monitor 12-07 5:06 PM PT](2026-12-08T0106Z-rpc-daytime-monitor-wmc-player-names-job-834-timeouts-climbing.md)
 
 ## 2026-12-07 — 4 filings
 
