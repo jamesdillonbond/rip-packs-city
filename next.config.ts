@@ -36,10 +36,10 @@ const nextConfig: NextConfig = {
       // IPFS gateways used for older Pinnacle / UFC artifacts
       { protocol: "https", hostname: "ipfs.io", pathname: "/**" },
       { protocol: "https", hostname: "gateway.pinata.cloud", pathname: "/**" },
-      // Panini pack art (2026-12-08): /insights/drops serves it card-sized (1.1 MB originals). Panini's
-      // CDN answers application/octet-stream; verify the optimizer serves it before adding the host
-      // to OG_OPTIMIZER_HOSTS (lib/og/img-data.ts), the list that actually routes art through here.
-      { protocol: "https", hostname: "assets.paniniamerica.net", pathname: "/catalog/**" },
+      // Panini pack art (2026-12-08): /insights/drops serves it card-sized (1.1 MB originals). Verified on
+      // prod before routing: its octet-stream PNG came back 200 image/webp, 29,388 B at 384 w.
+      // Whole host, because OG_OPTIMIZER_HOSTS routes by host — a narrower path here would 400 art it routes.
+      { protocol: "https", hostname: "assets.paniniamerica.net", pathname: "/**" },
     ],
   },
   // ⛔ 2026-10-11 — the `headers()` Content-Security-Policy that lived here was

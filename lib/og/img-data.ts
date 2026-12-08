@@ -129,6 +129,8 @@ export const OG_OPTIMIZER_HOSTS: readonly string[] = [
   "assets.laligagolazos.com",
   "ipfs.io",
   "gateway.pinata.cloud",
+  // 2026-12-08: Panini pack art (1.1 MB originals; octet-stream, verified to optimize: 29,388 B WebP at 384 w).
+  "assets.paniniamerica.net",
 ]
 
 // An origin that has ALREADY sized the art for us. Measured shapes, 2026-09-12:

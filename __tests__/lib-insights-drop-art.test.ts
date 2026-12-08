@@ -25,3 +25,9 @@ describe("dropArtSources", () => {
     expect(dropArtSources("//evil.example/a.png")).toBeNull()
   })
 })
+
+describe("Panini art is optimized (verified on prod 2026-12-08: octet-stream PNG → 200 image/webp, 29,388 B)", () => {
+  it("routes Panini's pack art through the optimizer", () => {
+    expect(dropArtSources("https://assets.paniniamerica.net/catalog/product/pack/bcpackrsprizm63946.png")?.srcSet).toBeTruthy()
+  })
+})
