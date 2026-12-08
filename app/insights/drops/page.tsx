@@ -130,6 +130,15 @@ function DropCard({ d }: { d: DropsBoardItem }) {
     </>
   )
   const style = { borderTopColor: c?.accent ?? "var(--rpc-red)" }
+  if (!d.page_live && d.store_url) {
+    // Panini drops have no RPC pack page: link Panini's own store page for the pack (store_url).
+    return (
+      <a href={d.store_url} target="_blank" rel="noopener noreferrer" className="dr-card is-link" style={style}>
+        {body}
+        <span className="dr-cta">View on Panini →</span>
+      </a>
+    )
+  }
   return d.page_live ? (
     <Link href={d.detail_href} className="dr-card is-link" style={style}>
       {body}

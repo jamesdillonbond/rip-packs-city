@@ -121,6 +121,13 @@ export interface PackCalendarDrop {
   supply_left?: number
   supply_total?: number
   /**
+   * Panini only (2026-12-07): the pack's page on Panini's own store, https://nft.paniniamerica.net/<url_key>
+   * — the form Panini's home page links (verified in Chrome: the Rolling Stones page renders the pack,
+   * a made-up key lands on Panini's 404; the earlier "<url_key>.html" guess rendered only a generic
+   * landing). Absent unless url_key is the store's own "pack-…" key.
+   */
+  store_url?: string
+  /**
    * Pinnacle only (2026-12-07, Trevor: "We need the pack images"): Pinnacle's pack book carries no
    * pack art, so a drop shows up to three real pins from ITS OWN set (pinnacle_catalog rows whose
    * set_name ends "• <title>"), served by our pin-image route. Chasers first. Absent when the set is
@@ -279,6 +286,7 @@ export interface PaniniDropSourceRow {
   is_available: boolean | null
   remaining_qty?: number | string | null
   total_qty?: number | string | null
+  url_key?: string | null
   image_url?: string | null
   description?: string | null
   last_seen_at: string
@@ -288,6 +296,12 @@ export interface PaniniDropSourceRow {
 export const STILL_ON_SALE_DAYS = 60
 /** Under this share of supply left reads "almost sold out". */
 export const LOW_STOCK_SHARE = 0.05
+
+/** Panini's own store page for a pack, from its url_key ("pack-2026_Panini_NFT_…"); null for anything else. */
+export function paniniStoreUrl(urlKey: string | null | undefined): string | null {
+  const k = (urlKey ?? "").trim()
+  return /^pack-[A-Za-z0-9_-]{3,200}$/.test(k) ? `https://nft.paniniamerica.net/${k}` : null
+}
 
 /** Same window rule as buildPackCalendar; a pack Panini no longer has in stock has ENDED (sold out). */
 export function buildPaniniDrops(rows: PaniniDropSourceRow[], now: Date, opts: { daysBack?: number; daysAhead?: number } = {}): PackCalendarDrop[] {
@@ -326,6 +340,7 @@ export function buildPaniniDrops(rows: PaniniDropSourceRow[], now: Date, opts: {
       sport: r.sport ?? null,
       image_url: r.image_url && /^https:\/\//.test(r.image_url) ? r.image_url : null,
       description: r.description ?? null,
+      ...(paniniStoreUrl(r.url_key) ? { store_url: paniniStoreUrl(r.url_key)! } : {}),
       low_stock: status === "open" && Number.isFinite(remaining) && Number.isFinite(total) && total > 0 && remaining / total < LOW_STOCK_SHARE,
       ...(status === "open" && Number.isInteger(remaining) && Number.isInteger(total) && total > 0 && remaining > 0 && remaining <= total
         ? { supply_left: remaining, supply_total: total }
@@ -572,6 +587,7 @@ const DAPPER_UUID: Partial<Record<PackCalendarDrop["collection"], string>> = {
   laliga_golazos: COLLECTION_UUID_BY_SLUG["laliga-golazos"],
   disney_pinnacle: COLLECTION_UUID_BY_SLUG["disney-pinnacle"],
 }
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the supabase client, as every reader in this file
 export async function attachDapperDescriptions(sb: any, drops: PackCalendarDrop[]): Promise<void> {
   for (const [collection, uuid] of Object.entries(DAPPER_UUID)) {
     const ids = drops.filter((d) => d.collection === collection && d.description == null).map((d) => d.dist_id)
@@ -778,7 +794,7 @@ export async function fetchPackCalendar(
   const since = new Date(now.getTime() - 60 * DAY_MS).toISOString()
   const { data: pRows, error: pErr } = await sb
     .from("panini_pack_drops")
-    .select("pack_id, name, sport, price_usd, cards_per_pack, start_at, end_at, in_stock, is_available, remaining_qty, total_qty, image_url, description, last_seen_at")
+    .select("pack_id, name, sport, price_usd, cards_per_pack, start_at, end_at, in_stock, is_available, remaining_qty, total_qty, url_key, image_url, description, last_seen_at")
     .gte("start_at", since)
     .order("start_at", { ascending: true })
     .limit(1000)

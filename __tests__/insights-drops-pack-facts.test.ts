@@ -5,7 +5,7 @@
 //     holding/sentinel rows), and no verdict against retail is produced;
 //   - a failed value read is reported (ev_read_ok false), never as "no value".
 import { describe, it, expect } from "vitest"
-import { pinArtForTitle, buildPaniniDrops, type PinArtRow, type PaniniDropSourceRow } from "@/lib/insights/pack-calendar"
+import { pinArtForTitle, buildPaniniDrops, paniniStoreUrl, type PinArtRow, type PaniniDropSourceRow } from "@/lib/insights/pack-calendar"
 import { dropEvFromRow, attachTopShotEv, attachContainerValues, type PackEvRow, type DropsBoardItem } from "@/lib/insights/drops-board"
 
 const pin = (render_id: string, set_name: string, over: Partial<PinArtRow> = {}): PinArtRow => ({
@@ -219,5 +219,20 @@ describe("attachContainerValues — the pack page's box/case totals", () => {
     expect(await attachContainerValues({}, drops, async () => ({ ok: false, data: null }))).toBe(false)
     expect(await attachContainerValues({}, drops, async () => { throw new Error("timeout") })).toBe(false)
     expect(drops[0].container).toBeUndefined()
+  })
+})
+
+describe("Panini store link (verified in Chrome 12-07: /<url_key> renders the pack, a made-up key 404s)", () => {
+  it("is Panini's own pack page for a store url_key, and nothing for anything else", () => {
+    expect(paniniStoreUrl("pack-2026_Panini_NFT_Prizm_The_Rolling_Stones_Packs")).toBe("https://nft.paniniamerica.net/pack-2026_Panini_NFT_Prizm_The_Rolling_Stones_Packs")
+    expect(paniniStoreUrl("pack-2026_Panini_NFT_Prizm_The_Rolling_Stones_Packs.html")).toBeNull()
+    expect(paniniStoreUrl("https://evil.example/pack-x")).toBeNull()
+    expect(paniniStoreUrl("pack-../../x")).toBeNull()
+    expect(paniniStoreUrl(null)).toBeNull()
+  })
+  it("rides on a Panini drop built from the store row", () => {
+    const now = new Date("2026-12-07T20:00:00Z")
+    const [d] = buildPaniniDrops([{ pack_id: "1060", name: "2026 Panini NFT Prizm The Rolling Stones Packs", sport: "ENTERTAINMENT", price_usd: 15, cards_per_pack: 5, start_at: "2026-12-01T16:00:00Z", end_at: null, in_stock: true, is_available: true, remaining_qty: 1, total_qty: 2, url_key: "pack-2026_Panini_NFT_Prizm_The_Rolling_Stones_Packs", image_url: null, description: null, last_seen_at: "2026-12-07T19:50:00Z" }], now)
+    expect(d.store_url).toBe("https://nft.paniniamerica.net/pack-2026_Panini_NFT_Prizm_The_Rolling_Stones_Packs")
   })
 })

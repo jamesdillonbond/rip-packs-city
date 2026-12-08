@@ -229,3 +229,19 @@ describe("/insights/drops box/case totals", () => {
     expect(html).not.toContain("Packs inside sell for")
   })
 })
+
+describe("/insights/drops Panini store link", () => {
+  it("a Panini drop with no RPC page links Panini's own store page in a new tab", async () => {
+    ladder.result = { payload: { board: board({ drops: [{ ...drop, collection: "panini_blockchain", page_live: false, store_url: "https://nft.paniniamerica.net/pack-2026_Panini_NFT_Prizm_The_Rolling_Stones_Packs" }] }), fetchedAt: "2026-12-06T23:00:00Z" }, source: "live" }
+    const html = await page()
+    expect(html).toContain('href="https://nft.paniniamerica.net/pack-2026_Panini_NFT_Prizm_The_Rolling_Stones_Packs"')
+    expect(html).toContain('rel="noopener noreferrer"')
+    expect(html).toContain("View on Panini")
+  })
+  it("a drop with neither a page nor a store link is not a link", async () => {
+    ladder.result = { payload: { board: board({ drops: [{ ...drop, collection: "panini_blockchain", page_live: false }] }), fetchedAt: "2026-12-06T23:00:00Z" }, source: "live" }
+    const html = await page()
+    expect(html).not.toContain("View on Panini")
+    expect(html).not.toMatch(/<a[^>]*class="dr-card/)
+  })
+})
