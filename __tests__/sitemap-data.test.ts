@@ -31,13 +31,22 @@ vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
     from: (table: string) => {
       const b: any = { _t: table }
-      for (const m of ["select", "eq", "limit", "is", "not", "ilike"]) {
+      for (const m of ["select", "eq", "is", "not", "ilike"]) {
         b[m] = () => b
       }
       for (const m of ["in", "gte", "lt"]) {
-        b[m] = (col: string, val: any) => { h.filters.push({ table, op: m, col, val }); return b }
+        b[m] = (col: string, val: any) => {
+          h.filters.push({ table, op: m, col, val })
+          if (m === "in" && col === "collection_id") b._in = val
+          return b
+        }
       }
-      b.order = (col: string) => { h.orderSpy?.(col, table); return b }
+      // 2026-12-07: the editions walk is KEYSET (`id > last`, `.limit(1000)`), so the mock applies
+      // what that walk depends on, for editions only: its collection filter, the `id >` cursor, an
+      // id order and the page size. Without them every page would return the same rows forever.
+      b.gt = (col: string, val: any) => { h.filters.push({ table, op: "gt", col, val }); if (col === "id") b._gt = val; return b }
+      b.limit = (n: number) => { b._limit = n; return b }
+      b.order = (col: string) => { h.orderSpy?.(col, table); if (col === "id") b._byId = true; return b }
       // .range(from,to) records the window so the thenable can slice a paged read,
       // matching real PostgREST behavior (a caller that pages 1,000-row windows
       // must see a short final page to stop). Backward-compatible: when data is a
@@ -52,9 +61,15 @@ vi.mock("@supabase/supabase-js", () => ({
       b.then = (resolve: any) => {
         const res = h.t[b._t] ?? { data: [], error: null }
         if (res.error || !Array.isArray(res.data)) return resolve(res)
+        let rows = res.data
+        if (b._t === "editions" && b._byId) {
+          if (b._in) rows = rows.filter((r: any) => b._in.includes(r?.collection_id))
+          rows = [...rows].sort((x: any, y: any) => (String(x?.id) < String(y?.id) ? -1 : String(x?.id) > String(y?.id) ? 1 : 0))
+          if (b._gt !== undefined) rows = rows.filter((r: any) => String(r?.id) > String(b._gt))
+        }
         const data = b._range
-          ? res.data.slice(b._range[0], b._range[1] + 1)
-          : res.data.slice(0, 1000)
+          ? rows.slice(b._range[0], b._range[1] + 1)
+          : rows.slice(0, b._t === "editions" && b._byId ? Math.min(b._limit ?? 1000, 1000) : 1000)
         return resolve({ data, error: null })
       }
       return b
@@ -176,11 +191,14 @@ const PANINI_ID = "d1a0a7f5-609a-49f4-a1a7-4eaac55b020b"
 describe("Panini edition shards (segments 5-8) — the 50,000-URL cap, 2026-10-14", () => {
   it("segment 2 no longer reads Panini (it took segment 2 to 37,659 URLs and climbing)", async () => {
     await buildSitemapSegment(2)
+    // Re-pinned 2026-12-07: the keyset walk reads one collection at a time, so there is one `in`
+    // per collection. The property is the UNION of collections segment 2 asked for.
     const ins = h.filters.filter((f) => f.table === "editions" && f.op === "in")
-    expect(ins).toHaveLength(1)
-    expect(ins[0].val).not.toContain(PANINI_ID)
-    expect(ins[0].val).not.toContain(TS_ID)
-    expect(ins[0].val).toContain(ALLDAY_ID)
+    expect(ins.length).toBeGreaterThan(0)
+    const asked = new Set(ins.flatMap((f) => f.val as string[]))
+    expect(asked.has(PANINI_ID)).toBe(false)
+    expect(asked.has(TS_ID)).toBe(false)
+    expect(asked.has(ALLDAY_ID)).toBe(true)
   })
 
   it("each shard reads ONLY Panini, over its own id range", async () => {
@@ -224,6 +242,25 @@ describe("Panini edition shards (segments 5-8) — the 50,000-URL cap, 2026-10-1
     }))
     h.t.editions = ok(rows)
     await expect(buildSitemapSegment(2)).resolves.toHaveLength(MAX_URLS_PER_SITEMAP)
+  })
+
+  it("KEYSET (2026-12-07): every edition exactly once across collections and pages, read by `id >` cursor", async () => {
+    const GZ_ID = "06248cc4-b85f-47cd-af67-1855d14acd75"
+    const mk = (cid: string, n: number, tag: string) => Array.from({ length: n }, (_, i) => ({
+      id: `${tag}-${String(i).padStart(5, "0")}`, external_id: `${tag}-slug-${i}`, collection_id: cid,
+      updated_at: null, player_name: null, set_name: null, team_name: null,
+    }))
+    // Shuffled together, so neither collection nor id order can carry the result.
+    const rows = [...mk(ALLDAY_ID, 2500, "a"), ...mk(GZ_ID, 1200, "g")].reverse()
+    h.t.editions = ok(rows)
+    const s = await buildSitemapSegment(2)
+    const urls = s.map((e) => e.url)
+    expect(urls).toHaveLength(3700)
+    expect(new Set(urls).size).toBe(3700)
+    // Pages after the first continue from a cursor, not an offset.
+    const gts = h.filters.filter((f) => f.table === "editions" && f.op === "gt")
+    expect(gts.length).toBeGreaterThanOrEqual(3)
+    expect(gts.every((f) => f.col === "id")).toBe(true)
   })
 
   it("segment 3 reads past 60,000 editions (the old maxRows that would have 503'd it ~10-20)", async () => {

@@ -385,6 +385,60 @@ async function fetchAllByCollection(
   )
 }
 
+// ── KEYSET, NOT OFFSET (2026-12-07). The editions walk used `.range()` (LIMIT/OFFSET) over
+//    ORDER BY collection_id, id with no index on that pair, so EVERY page re-read and re-sorted
+//    the whole filtered set: ~34k buffers a page, 1,669 pages = 66.9 M buffers in 6.5 h
+//    (pg_stat_statements diff, 9:38 AM → ~4:20 PM PT), the costliest statement on the estate. It now
+//    walks one collection at a time on `id > <last id read>`, which the (collection_id, id) index
+//    answers with ~1,000 rows a page. Same set, same guarantees: both order keys are immutable
+//    (the 11-14 rule above), `id` is unique within the read, a failed page throws, and a set
+//    larger than maxRows throws. The order of URLs in a sitemap carries no meaning.
+async function fetchAllEditionsKeyset(
+  sb: any,
+  select: string,
+  collectionIds: string[],
+  idRange?: IdRange,
+  maxRows = 250000,
+): Promise<any[]> {
+  assertUsableTiebreak('editions', 'collection_id', 'id')
+  const PAGE = 1000
+  const out: any[] = []
+  for (const cid of [...collectionIds].sort()) {
+    let last: string | null = null
+    for (;;) {
+      let q = sb.from('editions').select(select).in('collection_id', [cid])
+      if (idRange?.gte) q = q.gte('id', idRange.gte)
+      if (idRange?.lt) q = q.lt('id', idRange.lt)
+      if (last !== null) q = q.gt('id', last)
+      const { data, error } = await q
+        .order('collection_id', { ascending: true })
+        .order('id', { ascending: true })
+        .limit(PAGE)
+      if (error) {
+        throw new SitemapReadIncomplete(
+          `editions page after ${last ?? 'start'} (collection ${cid}) failed, so the set is partial: ${error.message}`,
+        )
+      }
+      const rows = data ?? []
+      out.push(...rows)
+      if (out.length > maxRows) {
+        throw new SitemapReadIncomplete(
+          `editions passed maxRows=${maxRows}, so there are probably more rows we never read`,
+        )
+      }
+      if (rows.length < PAGE) break
+      const next = rows[rows.length - 1]?.id
+      // A full page whose last row has no id cannot be continued from; stopping here would
+      // publish a partial list as complete.
+      if (typeof next !== 'string' || next === last) {
+        throw new SitemapReadIncomplete(`editions page after ${last ?? 'start'} ended without a usable id`)
+      }
+      last = next
+    }
+  }
+  return out
+}
+
 interface EditionRow {
   id: string
   external_id: string | null
@@ -417,22 +471,16 @@ async function getEditionRows(
     // ~99.4% of edition URLs fall back to `now()` — a useless (always-fresh)
     // lastModified signal. Ordering by `updated_at` (non-null) also makes the
     // paginated fetch stable (null ordering is not).
-    const data = await fetchAllByCollection(
+    // ⛔ 2026-11-14: NOT ordered by `updated_at`. Writers bump it WHILE the walk runs (allday-pack-ev,
+    // allday-resolve-unmapped, the Panini ingest), so a row not yet read jumped to the
+    // already-read head and was silently skipped, and a head insert duplicated a row at each
+    // later page boundary — a 200 sitemap missing edition URLs, cached 6 h (the partial-list
+    // class, with no error raised). Page on columns no writer changes (collection_id, then the
+    // uuid PK); lastModified still comes from `updated_at`. 2026-12-07: keyset, not OFFSET (above).
+    const data = await fetchAllEditionsKeyset(
       sb,
-      'editions',
       'id, external_id, updated_at, player_name, set_name, team_name, collection_id',
       collectionIds,
-      // ⛔ 2026-11-14: NOT `updated_at`. Writers bump it WHILE the walk runs (allday-pack-ev,
-      // allday-resolve-unmapped, the Panini ingest), so a row not yet read jumped to the
-      // already-read head and was silently skipped, and a head insert duplicated a row at each
-      // later page boundary — a 200 sitemap missing edition URLs, cached 6 h (the partial-list
-      // class, with no error raised). Page on columns no writer changes; the order of URLs in a
-      // sitemap carries no meaning (lastModified still comes from `updated_at`).
-      'collection_id',
-      true,
-      // The uuid PK keeps the paging deterministic within a collection.
-      'id',
-      undefined,
       idRange,
     )
     return ((data ?? []) as Array<{
