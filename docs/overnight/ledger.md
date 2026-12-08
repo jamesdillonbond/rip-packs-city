@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 6:39 PM PT — dropped scratch table `flowty_archive.scratch_pgss_snap_20261207`; session note + 3 DB-cost lessons in database.md (Claude Code local, attended)
+- The pgss snapshot this session took at 9:38 AM PT (4,968 rows) for its before/after diffs has been dropped, and `to_regclass` confirms it is gone. Docs: `docs/sessions/2026-12.md` entry; `docs/reference/database.md` gains three lines (count only to the budget, OFFSET paging over an unindexed ORDER BY, a per-row LATERAL through a single-column index).
+- **Revert:** the table was scratch with no reader; nothing to restore. `git revert` the docs commit.
+
 ### 2026-12-07 · 6:37 PM PT — 🧪 main green again: route test for `/api/cron/topshot-container-recipe-seed` (Claude Code local, attended)
 - **Found:** CI went red on `243a8a658` (6:13 PM PT, another session) and again on `6a0af621e`. `api-route-tsx-test-completeness` failed because the new route had no test referencing it (the lib had its own test).
 - **Shipped:** test only, `__tests__/api-cron-topshot-container-recipe-seed.test.ts` (5 tests). It covers the auth gate, 202 + after(), heartbeat before the work, and `ok` / `rowsWritten` taken from the run's result; a THROWN run logs as failed with its message. A planted defect (the catch reporting ok:true) turned it red. The route is unchanged, and the push does not deploy.
