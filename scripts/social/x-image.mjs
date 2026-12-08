@@ -20,7 +20,8 @@
 //   ... --sale <sale_id> --headline "line one|line two"   (see § big below)
 //
 // House rules (same as the text): dollars only, never "DUC"; no FMV confidence; Pinnacle assets
-// are characters; no UFC. Drops (sun): brand art only — no pack art or partner artwork.
+// are characters; no UFC. Drops (sun): each drop's OWN pack art (Trevor, 11-29), or for Pinnacle — whose
+// pack book carries no art — a pin from the drop's own set (pin_art, 2026-12-07); never another drop's.
 // Top sales (mon): each sale shows its asset's own image, price and buyer username (Trevor, 11-09);
 // a buyer known only by wallet address is left blank, never printed as the address.
 
@@ -170,7 +171,10 @@ async function dropsItems() {
     status: statusLine(x),
     upcoming: x.status === "upcoming",
     detail: x.detail ?? (Number.isFinite(x.minted) && x.minted > 0 ? `${x.minted.toLocaleString("en-US")} minted` : null),
-    image_url: x.image_url ?? null,
+    // Pinnacle has no pack art; the calendar's pin_art is a pin from the drop's OWN set. Passed as the
+    // bare resolver path — imageData() adds the site and ?v=thumb for pinnacle-image urls.
+    image_url: x.image_url ?? (x.pin_art?.[0]?.render_id ? `/api/public/pinnacle-image/${x.pin_art[0].render_id}` : null),
+    art_kind: x.image_url ? "pack" : x.pin_art?.[0]?.render_id ? "pin" : null,
   }))
   for (const a of d.announcements ?? []) items.push({ collection: "candy_mlb", title: a.title, price: null, status: "Announced", upcoming: false })
   // Verified extras go in at the position the post lists them (after the named title, else last).
@@ -212,7 +216,7 @@ function card(it, big, side) {
     <div class="chip"><span class="dot"></span>${esc(c.label)}</div>
     <div class="title">${esc(it.title)}</div>
     ${big && it.detail ? `<div class="detail">${esc(it.detail).replace(/-/g, "\u2011")}</div>` : ""}
-    <div class="row">${it.price ? `<span class="price">${esc(it.price)}</span>` : ""}<span class="when${it.upcoming ? " soon" : ""}">${esc(it.status)}</span></div>
+    <div class="row">${it.price ? `<span class="price">${esc(it.price)}</span>` : ""}<span class="when${it.upcoming ? " soon" : ""}${String(it.status ?? "").length > 20 ? " long" : ""}">${esc(it.status)}</span></div>
     </div>
   </div>`
 }
@@ -283,6 +287,7 @@ h1 em{font-style:normal;color:#E03A2F}
 .row{display:flex;flex-direction:column;align-items:flex-start;gap:${dense ? 6 : 9}px;margin-top:auto;padding-top:${dense ? 8 : 12}px}
 .price{font-family:Mono,monospace;font-size:${sz.price}px;line-height:1;color:#fff}
 .when{font-family:Mono,monospace;font-size:${sz.pill}px;padding:${dense ? "4px 9px" : "6px 11px"};border-radius:999px;color:#FF4D40;background:rgba(255,77,64,.12);border:1px solid rgba(255,77,64,.35);white-space:nowrap}
+.when.long{font-size:${Math.round(sz.pill * 0.82)}px;letter-spacing:-0.2px;padding:${dense ? "4px 7px" : "6px 9px"}}
 .when.soon{color:#FBBF24;background:rgba(251,191,36,.10);border-color:rgba(251,191,36,.35)}
 footer{display:flex;justify-content:space-between;font-family:Mono,monospace;font-size:17px;color:#BFC0BF}
 footer b{color:#fff;font-weight:400}
