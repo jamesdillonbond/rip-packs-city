@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 5:28 PM PT — 🗄 MIGRATION Origins Box/Case recipes seeded; /insights/drops Box/Case totals + share-card pack art (Claude cloud session, attended)
+- **Asked:** Trevor — "Keep going" (drops page).
+- **Found:** the Origins Box 8967 / Case 8968 had no `pack_container_recipes` row, so `refresh_container_pack_ev` could never price them (drop-day runbook step not run; their inner packs 8980/8981/8982 first appeared 2:47–4:25 PM PT today).
+- **Shipped (DB):** migration `20261208012155` seeds both recipes from Dapper's descriptions (Box = Box Topper 8981 ×1 + Collector 8966 ×5 = 6 packs / 26 Moments; Case = Case Topper 8982 ×1 + Premium 8980 ×8 + Collector 8966 ×10 = 19 / 59), checked in-migration against `number_of_pack_slots` and the stated Moment totals; recorded statement md5 = file md5. Trust arm `topshot_container_missing_recipe_count` now 0 (ok). The inner packs have no EV yet (pre-orders open), so the containers price on their own once every inner pack does.
+- **Shipped (code):** drop cards for Top Shot boxes/cases show the pack page's own "What's inside" totals via `fetchContainerContents` ("Rip EV · open all", "Packs inside sell for") — each withheld unless every inner pack answers; a failed read joins `ev_read_ok:false`. `/api/og/insights/drops` now draws each drop's OWN art (pack art, or a pin from its own Pinnacle set) via `ogImageDataUriSlots` — position-kept, so a failed fetch leaves that card bare (test proven with a planted compacting defect).
+- **Revert:** DB — `DELETE FROM public.pack_container_recipes WHERE collection_id = '95f28a17-224a-4025-96ad-adf8a4c63bfd' AND container_dist_id IN ('8967','8968') AND source = 'description';` · code — `git revert` the commit "insights/drops: Box/Case totals + pack art on the share card".
+
 ### 2026-12-07 · 4:35 PM PT — 🛠️ shipped (DB + code) — SITEMAP: the editions walk pages by keyset, not OFFSET; a page is 1,009 buffers instead of ~34k (Claude Code local, attended)
 - **Found:** a pg_stat_statements diff (9:38 AM → ~4:20 PM PT) ranked the sitemap editions read first on the estate: 1,669 calls at ~40k buffers = **66.9 M buffers**. `lib/sitemap-data.ts` paged `ORDER BY collection_id, id` with `.range()` (LIMIT/OFFSET), and no index covered that pair, so every page re-read and re-sorted its whole collection.
 - **Shipped:**
