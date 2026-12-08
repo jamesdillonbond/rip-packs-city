@@ -184,3 +184,38 @@ describe("dropSizeLabel / dropTags", () => {
     expect(dropTags({ ...base, collection: "disney_pinnacle", tier: "open_edition" })).toEqual([])
   })
 })
+
+// 2026-12-07 second pass — pin art (captioned as pins, not pack art), Panini supply, Top Shot values,
+// and a failed value read said out loud.
+describe("/insights/drops second-pass card facts", () => {
+  const live = (drops: unknown[], over: Record<string, unknown> = {}) => {
+    ladder.result = { payload: { board: board({ drops, ...over }), fetchedAt: "2026-12-06T23:00:00Z" }, source: "live" }
+  }
+  it("a Pinnacle drop with no pack art shows its own set's pins, captioned, and the set size", async () => {
+    live([{ ...drop, collection: "disney_pinnacle", title: "Gingerbread Vol.1", image_url: null, set_pins: 60, pin_art: [{ render_id: "OEV1-WPGB-BALL-S2", src: "/api/public/pinnacle-image/OEV1-WPGB-BALL-S2?v=thumb", chaser: true }] }])
+    const html = await page()
+    expect(html).toContain('src="/api/public/pinnacle-image/OEV1-WPGB-BALL-S2?v=thumb"')
+    expect(html).toContain("Pins from this set")
+    expect(html).toContain("60 Pins in set")
+    expect(html).not.toContain("pack art")
+  })
+  it("Panini supply reads as packs left of the total", async () => {
+    live([{ ...drop, collection: "panini_blockchain", supply_left: 11550, supply_total: 21826 }])
+    expect(await page()).toContain("11,550 of 21,826 left")
+  })
+  it("Top Shot values render as stated, with no verdict against retail", async () => {
+    live([{ ...drop, ev: { sealed_value: 2.28, typical_pull: 0.51, as_of: "2026-12-06T22:00:00Z" } }])
+    const html = await page()
+    expect(html).toContain("Value still sealed")
+    expect(html).toContain("≈ $2.28")
+    expect(html).toContain("Typical pull")
+    expect(html).toContain("≈ $0.51")
+    expect(html).not.toMatch(/[+−]EV\b|\bpositive EV|\bworth buying|\bvs retail/i)
+  })
+  it("a failed value read is said; a successful one says nothing", async () => {
+    live([drop], { ev_read_ok: false })
+    expect(await page()).toContain("Pack values were not loaded this time")
+    live([drop], { ev_read_ok: true })
+    expect(await page()).not.toContain("Pack values were not loaded")
+  })
+})

@@ -1,0 +1,172 @@
+// 2026-12-07 — /insights/drops second pass ("Keep going and improving this"). Pinned:
+//   - Pinnacle pin art comes only from the drop's OWN set, chasers first, never another set's pins;
+//   - Panini supply is stated only when both store counts are real and some are left;
+//   - Top Shot values pass the pack page's own gates (fresh snapshot, coverage, survivor bias,
+//     holding/sentinel rows), and no verdict against retail is produced;
+//   - a failed value read is reported (ev_read_ok false), never as "no value".
+import { describe, it, expect } from "vitest"
+import { pinArtForTitle, buildPaniniDrops, type PinArtRow, type PaniniDropSourceRow } from "@/lib/insights/pack-calendar"
+import { dropEvFromRow, attachTopShotEv, type PackEvRow, type DropsBoardItem } from "@/lib/insights/drops-board"
+
+const pin = (render_id: string, set_name: string, over: Partial<PinArtRow> = {}): PinArtRow => ({
+  render_id,
+  set_name,
+  edition_type: "Open Edition",
+  thumbnail_url: `/api/public/pinnacle-image/${render_id}`,
+  is_chaser: false,
+  ...over,
+})
+
+describe("pinArtForTitle", () => {
+  const gb = "Walt Disney Animation Studios • Winnie the Pooh Gingerbread Vol.1"
+  it("takes pins from the drop's own set, chaser first, at most three, via our image route", () => {
+    const rows = [pin("OEV1-WPGB-AAAA-S2", gb), pin("OEV1-WPGB-BBBB-S2", gb), pin("OEV1-WPGB-CCCC-S2", gb, { is_chaser: true }), pin("OEV1-WPGB-DDDD-S2", gb)]
+    const { art, setPins } = pinArtForTitle("Winnie the Pooh Gingerbread Vol.1", rows)
+    expect(art.map((a) => a.render_id)).toEqual(["OEV1-WPGB-CCCC-S2", "OEV1-WPGB-AAAA-S2", "OEV1-WPGB-BBBB-S2"])
+    expect(art[0]).toEqual({ render_id: "OEV1-WPGB-CCCC-S2", src: "/api/public/pinnacle-image/OEV1-WPGB-CCCC-S2?v=thumb", chaser: true })
+    expect(setPins).toBe(4)
+  })
+
+  it("never borrows a pin from another set that merely shares words (Vol.1 vs Vol.11, a prefix set)", () => {
+    const rows = [pin("OEV1-X-1", "Disney • Gingerbread Vol.11"), pin("OEV1-X-2", "Disney • Winnie the Pooh Gingerbread Vol.1 Extra")]
+    expect(pinArtForTitle("Gingerbread Vol.1", rows)).toEqual({ art: [], setPins: null })
+  })
+
+  it("an Open Edition title keeps to its bracketed edition type", () => {
+    const rows = [
+      pin("OEEV1-D231-ELSA-E2", "Disney • D23 2026 Vol.1", { edition_type: "Open Event Edition" }),
+      pin("LEEV1-D231-ELSA-E6", "Disney • D23 2026 Vol.1", { edition_type: "Limited Event Edition" }),
+    ]
+    const { art, setPins } = pinArtForTitle("D23 2026 Vol.1 (Open Event Edition)", rows)
+    expect(art.map((a) => a.render_id)).toEqual(["OEEV1-D231-ELSA-E2"])
+    expect(setPins).toBe(1)
+  })
+
+  it("a pin with no thumbnail or an unsafe id is counted but never drawn", () => {
+    const set = "Disney • Odd Vol.1"
+    const { art, setPins } = pinArtForTitle("Odd Vol.1", [pin("OK-1", set, { thumbnail_url: null }), pin("../x", set)])
+    expect(art).toEqual([])
+    expect(setPins).toBe(2)
+  })
+})
+
+describe("buildPaniniDrops supply", () => {
+  const now = new Date("2026-12-07T20:00:00Z")
+  const row = (over: Partial<PaniniDropSourceRow>): PaniniDropSourceRow => ({
+    pack_id: "1060",
+    name: "2026 Panini NFT Prizm The Rolling Stones Packs",
+    sport: "ENTERTAINMENT",
+    price_usd: 15,
+    cards_per_pack: 5,
+    start_at: "2026-12-01T16:00:00Z",
+    end_at: null,
+    in_stock: true,
+    is_available: true,
+    remaining_qty: 11550,
+    total_qty: 21826,
+    image_url: null,
+    description: null,
+    last_seen_at: "2026-12-07T19:50:00Z",
+    ...over,
+  })
+  it("states packs left of the total on an open drop", () => {
+    const [d] = buildPaniniDrops([row({})], now)
+    expect(d.status).toBe("open")
+    expect(d.supply_left).toBe(11550)
+    expect(d.supply_total).toBe(21826)
+  })
+  it("states nothing when a count is missing, zero left, or the drop is not open", () => {
+    expect(buildPaniniDrops([row({ total_qty: null })], now)[0].supply_left).toBeUndefined()
+    expect(buildPaniniDrops([row({ remaining_qty: 0, total_qty: 800 })], now)[0].supply_left).toBeUndefined()
+    expect(buildPaniniDrops([row({ start_at: "2026-12-11T16:00:00Z" })], now)[0].supply_left).toBeUndefined()
+  })
+})
+
+describe("dropEvFromRow — the pack page's gates", () => {
+  const now = new Date("2026-12-07T20:00:00Z")
+  const base: PackEvRow = {
+    dist_id: "8957",
+    title: "Origins Jukebox Pack",
+    gross_ev: "2.28",
+    typical_ev: "0.51",
+    pack_ev: null,
+    edition_count: 174,
+    fmv_coverage_pct: 100,
+    ev_depletion_pct: null,
+    secondary_available: false,
+    secondary_ask: null,
+    retail_price_usd: null,
+    ev_snapshotted_at: "2026-12-07T18:00:00Z",
+  }
+  it("a fresh, covered row states both values", () => {
+    expect(dropEvFromRow(base, base.title!, now)).toEqual({ sealed_value: 2.28, typical_pull: 0.51, as_of: "2026-12-07T18:00:00Z" })
+  })
+  it("withholds the sealed value under 80% FMV coverage but keeps the typical pull", () => {
+    expect(dropEvFromRow({ ...base, fmv_coverage_pct: 49 }, base.title!, now)).toEqual({ sealed_value: null, typical_pull: 0.51, as_of: base.ev_snapshotted_at })
+  })
+  it("withholds the sealed value when survivor-biased (pool ≥90% drawn, or > 3× a live ask)", () => {
+    expect(dropEvFromRow({ ...base, ev_depletion_pct: 95 }, base.title!, now)?.sealed_value).toBeNull()
+    expect(dropEvFromRow({ ...base, secondary_available: true, secondary_ask: "0.50" }, base.title!, now)?.sealed_value).toBeNull()
+  })
+  it("states nothing on a stale snapshot, a no-pool sentinel, or a holding pack", () => {
+    expect(dropEvFromRow({ ...base, ev_snapshotted_at: "2026-12-03T00:00:00Z" }, base.title!, now)).toBeNull()
+    expect(dropEvFromRow({ ...base, ev_snapshotted_at: null }, base.title!, now)).toBeNull()
+    expect(dropEvFromRow({ ...base, edition_count: 0 }, base.title!, now)).toBeNull()
+    expect(dropEvFromRow({ ...base, fmv_coverage_pct: null }, base.title!, now)).toBeNull()
+    expect(dropEvFromRow({ ...base, retail_price_usd: 99999 }, base.title!, now)).toBeNull()
+  })
+})
+
+describe("attachTopShotEv", () => {
+  const now = new Date("2026-12-07T20:00:00Z")
+  const drop = (over: Partial<DropsBoardItem>): DropsBoardItem =>
+    ({
+      collection: "nba_top_shot",
+      dist_id: "8957",
+      title: "Origins Jukebox Pack",
+      tier: "common",
+      pack_type: "pack",
+      kind: "sale",
+      slots: 3,
+      retail_usd: 10,
+      start_time: "2026-12-05T20:00:00Z",
+      end_time: null,
+      status: "open",
+      detail_href: "/nba-top-shot/pack/dist/8957",
+      page_live: true,
+      ...over,
+    }) as DropsBoardItem
+  const sbWith = (result: { data: unknown; error: unknown }, seen: { ids?: string[] } = {}) => ({
+    from: () => {
+      const q = {
+        select: () => q,
+        eq: () => q,
+        in: (_c: string, ids: string[]) => {
+          seen.ids = ids
+          return q
+        },
+        limit: async () => result,
+      }
+      return q
+    },
+  })
+  it("reads only page-live Top Shot packs (no box/case, no trade-in, no other collection)", async () => {
+    const seen: { ids?: string[] } = {}
+    const drops = [
+      drop({}),
+      drop({ dist_id: "8967", pack_type: "box" }),
+      drop({ dist_id: "8999", page_live: false }),
+      drop({ dist_id: "1", collection: "panini_blockchain" }),
+    ]
+    const ok = await attachTopShotEv(sbWith({ data: [], error: null }, seen), drops, now)
+    expect(ok).toBe(true)
+    expect(seen.ids).toEqual(["8957"])
+    expect(drops.every((d) => d.ev === undefined)).toBe(true)
+  })
+  it("a failed read returns false and attaches nothing", async () => {
+    const drops = [drop({})]
+    const ok = await attachTopShotEv(sbWith({ data: null, error: { message: "timeout" } }), drops, now)
+    expect(ok).toBe(false)
+    expect(drops[0].ev).toBeUndefined()
+  })
+})

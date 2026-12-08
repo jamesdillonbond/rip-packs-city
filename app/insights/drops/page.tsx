@@ -14,6 +14,12 @@
 // box/case, Panini's sport, and the publisher's own contents line (description). A field the source
 // does not carry is left off the card: no stand-in art, no guessed size (Pinnacle capsules and
 // Open Editions carry neither art nor a slot count today).
+//
+// Second pass (2026-12-07, "Keep going and improving this"): Pinnacle drops show up to three real
+// pins from their OWN set (captioned as pins, not pack art) and the set's pin count; Panini open drops
+// show the store's own supply left; Top Shot packs with a page show the two values that page states
+// (value still sealed, typical pull) under its gates — no verdict against retail. A failed value
+// read is said, never shown as no value.
 import Link from "next/link"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
@@ -43,6 +49,11 @@ function DropCard({ d }: { d: DropsBoardItem }) {
   const c = getCollection(d.collection.replace(/_/g, "-"))
   const size = dropSizeLabel(d)
   const tags = dropTags(d)
+  const supply =
+    typeof d.supply_left === "number" && typeof d.supply_total === "number"
+      ? `${d.supply_left.toLocaleString("en-US")} of ${d.supply_total.toLocaleString("en-US")} left`
+      : null
+  const setPins = typeof d.set_pins === "number" && d.set_pins > 0 ? `${d.set_pins.toLocaleString("en-US")} ${d.set_pins === 1 ? "Pin" : "Pins"} in set` : null
   const desc = typeof d.description === "string" ? d.description.trim() : ""
   const body = (
     <>
@@ -51,21 +62,49 @@ function DropCard({ d }: { d: DropsBoardItem }) {
           {/* eslint-disable-next-line @next/next/no-img-element -- remote pack art, CSP-allowed hosts */}
           <img src={d.image_url} alt={`${d.title} pack art`} loading="lazy" decoding="async" />
         </div>
+      ) : d.pin_art?.length ? (
+        <figure className="dr-art is-pins">
+          <div className="dr-pins">
+            {d.pin_art.map((p) => (
+              // eslint-disable-next-line @next/next/no-img-element -- our own pin-image route (302 to a signed asset)
+              <img key={p.render_id} src={p.src} alt={`A pin from ${d.title}${p.chaser ? " (chaser)" : ""}`} loading="lazy" decoding="async" />
+            ))}
+          </div>
+          <figcaption>Pins from this set</figcaption>
+        </figure>
       ) : null}
       <div className="dr-chip">
         <span className="dr-dot" style={{ background: c?.accent ?? "var(--rpc-red)" }} />
         {c?.label ?? d.collection}
       </div>
       <div className="dr-title">{d.title}</div>
-      {size || tags.length ? (
+      {size || tags.length || supply || setPins ? (
         <div className="dr-facts">
           {size ? <span className="dr-fact is-size">{size}</span> : null}
+          {setPins ? <span className="dr-fact is-size">{setPins}</span> : null}
+          {supply ? <span className="dr-fact is-supply">{supply}</span> : null}
           {tags.map((t) => (
             <span key={t} className="dr-fact">{t}</span>
           ))}
         </div>
       ) : null}
       {desc ? <p className="dr-desc">{desc}</p> : null}
+      {d.ev && (d.ev.sealed_value != null || d.ev.typical_pull != null) ? (
+        <dl className="dr-ev">
+          {d.ev.sealed_value != null ? (
+            <div>
+              <dt>Value still sealed</dt>
+              <dd>≈ {usd(d.ev.sealed_value)}</dd>
+            </div>
+          ) : null}
+          {d.ev.typical_pull != null ? (
+            <div>
+              <dt>Typical pull</dt>
+              <dd>≈ {usd(d.ev.typical_pull)}</dd>
+            </div>
+          ) : null}
+        </dl>
+      ) : null}
       <div className="dr-foot">
         {/* Pinnacle: pins minted for the set (pack-calendar `minted`) — minted, not capsules on offer. */}
         {typeof d.minted === "number" && d.minted > 0 ? <span className="dr-minted">{d.minted.toLocaleString("en-US")} minted</span> : null}
@@ -113,6 +152,7 @@ export default async function DropsPage() {
             </>
           ) : null}
         </p>
+        {data && data.ev_read_ok === false ? <p className="dr-unread">Pack values were not loaded this time; the drops are complete.</p> : null}
         {unread.length ? <p className="dr-unread">Not read this time (their drops may be missing): {unread.join(", ")}.</p> : null}
       </header>
 
@@ -169,6 +209,16 @@ export default async function DropsPage() {
         .dr-fact { font-family: var(--font-mono); font-size: 12px; letter-spacing: .5px; padding: 2px 8px; border: 1px solid var(--rpc-border); border-radius: 999px; color: var(--rpc-text-secondary); }
         .dr-fact.is-size { color: var(--rpc-text-primary); }
         .dr-desc { font-family: var(--font-mono); font-size: 13px; line-height: 1.45; color: var(--rpc-text-secondary); margin: 10px 0 0; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+        .dr-art.is-pins { flex-direction: column; gap: 6px; padding: 10px 8px 6px; }
+        .dr-pins { display: flex; justify-content: center; gap: 6px; height: 160px; width: 100%; }
+        .dr-pins img { flex: 1 1 0; min-width: 0; height: 100%; object-fit: contain; }
+        .dr-grid.is-ended .dr-pins { height: 104px; }
+        .dr-art figcaption { font-family: var(--font-mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--rpc-text-secondary); }
+        .dr-fact.is-supply { color: var(--rpc-warning-text); border-color: var(--rpc-warning-text); }
+        .dr-ev { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; font-family: var(--font-mono); }
+        .dr-ev div { display: flex; flex-direction: column; }
+        .dr-ev dt { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--rpc-text-secondary); }
+        .dr-ev dd { margin: 0; font-size: 18px; }
         .dr-foot { display: flex; flex-direction: column; gap: 4px; margin-top: auto; padding-top: 14px; }
         .dr-price { font-family: var(--font-mono); font-size: 28px; }
         .dr-minted { font-family: var(--font-mono); font-size: 13px; color: var(--rpc-text-secondary); }

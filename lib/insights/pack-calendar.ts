@@ -112,6 +112,29 @@ export interface PackCalendarDrop {
    * labelled Rare Air "Kon Knueppel" from the official page's day label; it is a multi-player pack).
    */
   description?: string | null
+  /**
+   * Panini only, an OPEN drop whose store counts are both known (2026-12-07): packs left and the
+   * pack's total supply, from panini_pack_drops.remaining_qty / total_qty. Absent when either count
+   * is missing, the total is 0, or none are left (the store's "in stock" with 0 left is not a count to
+   * publish) — never a guessed number.
+   */
+  supply_left?: number
+  supply_total?: number
+  /**
+   * Pinnacle only (2026-12-07, Trevor: "We need the pack images"): Pinnacle's pack book carries no
+   * pack art, so a drop shows up to three real pins from ITS OWN set (pinnacle_catalog rows whose
+   * set_name ends "• <title>"), served by our pin-image route. Chasers first. Absent when the set is
+   * not in the catalog — never a pin from another set.
+   */
+  pin_art?: PinArt[]
+  /** Pinnacle only: how many pins (catalog rows) the release's set holds. Absent when unknown. */
+  set_pins?: number
+}
+
+export interface PinArt {
+  render_id: string
+  src: string
+  chaser: boolean
 }
 
 const COLLECTION: Record<PackCalendarProduct, PackCalendarDrop["collection"]> = {
@@ -304,6 +327,9 @@ export function buildPaniniDrops(rows: PaniniDropSourceRow[], now: Date, opts: {
       image_url: r.image_url && /^https:\/\//.test(r.image_url) ? r.image_url : null,
       description: r.description ?? null,
       low_stock: status === "open" && Number.isFinite(remaining) && Number.isFinite(total) && total > 0 && remaining / total < LOW_STOCK_SHARE,
+      ...(status === "open" && Number.isInteger(remaining) && Number.isInteger(total) && total > 0 && remaining > 0 && remaining <= total
+        ? { supply_left: remaining, supply_total: total }
+        : {}),
     })
   }
   return out
@@ -588,6 +614,76 @@ async function attachPinnacleMinted(sb: any, drops: PackCalendarDrop[]): Promise
   }
 }
 
+export interface PinArtRow {
+  render_id: string | null
+  set_name: string | null
+  edition_type: string | null
+  thumbnail_url: string | null
+  is_chaser: boolean | null
+}
+
+/**
+ * The pins of the set a Pinnacle drop sells: rows whose set_name ends "• <title>" (the same match as
+ * mintedForTitle). An Open Edition title carries its edition type in brackets ("D23 2026 Vol.1
+ * (Open Event Edition)"); then only that edition type's rows count. Art is our own pin-image route
+ * keyed by render_id (Dapper's CDN serves only signed URLs), chasers first, then by render_id.
+ */
+export function pinArtForTitle(title: string, rows: PinArtRow[], max = 3): { art: PinArt[]; setPins: number | null } {
+  const m = title.trim().match(/^(.*?)\s*\(([^)]*)\)\s*$/)
+  const base = (m ? m[1] : title).trim().toLowerCase()
+  const edition = m ? m[2].trim().toLowerCase() : null
+  if (!base) return { art: [], setPins: null }
+  const want = `• ${base}`
+  const mine = rows.filter(
+    (r) =>
+      (r.set_name ?? "").trim().toLowerCase().endsWith(want) &&
+      (edition == null || (r.edition_type ?? "").trim().toLowerCase() === edition),
+  )
+  if (!mine.length) return { art: [], setPins: null }
+  const ids = new Set<string>()
+  for (const r of mine) if (r.render_id) ids.add(r.render_id)
+  const withArt = mine
+    .filter((r) => r.render_id && r.thumbnail_url && /^[A-Za-z0-9-]+$/.test(r.render_id))
+    .sort((a, b) => Number(!!b.is_chaser) - Number(!!a.is_chaser) || String(a.render_id).localeCompare(String(b.render_id)))
+  const art: PinArt[] = []
+  for (const r of withArt) {
+    if (art.length >= max) break
+    if (art.some((x) => x.render_id === r.render_id)) continue
+    art.push({ render_id: r.render_id!, src: `/api/public/pinnacle-image/${r.render_id}?v=thumb`, chaser: !!r.is_chaser })
+  }
+  return { art, setPins: ids.size || null }
+}
+
+// Pinnacle drops with no pack art: attach pins from the release's own set (see PackCalendarDrop.pin_art).
+// Decoration only — a failed read leaves the drop without art, never fails the calendar.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function attachPinnacleArt(sb: any, drops: PackCalendarDrop[]): Promise<void> {
+  for (const d of drops) {
+    if (d.collection !== "disney_pinnacle" || d.image_url) continue
+    const base = d.title.trim().replace(/\s*\([^)]*\)\s*$/, "").trim()
+    if (!base) continue
+    const pattern = `%• ${base.replace(/[\\%_]/g, (c) => `\\${c}`)}`
+    try {
+      const { data, error } = await sb
+        .from("pinnacle_catalog")
+        .select("render_id, set_name, edition_type, thumbnail_url, is_chaser")
+        .like("set_name", pattern)
+        .limit(500)
+      if (error) {
+        console.warn(`[pack-calendar] pinnacle_catalog art(${d.dist_id}): ${error.message}`)
+        continue
+      }
+      const rows = (data ?? []) as PinArtRow[]
+      // A full page would undercount the set; show art but state no size.
+      const { art, setPins } = pinArtForTitle(d.title, rows)
+      if (art.length) d.pin_art = art
+      if (setPins != null && rows.length < 500) d.set_pins = setPins
+    } catch (e) {
+      console.warn(`[pack-calendar] pinnacle_catalog art(${d.dist_id}): ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function markDeliveredDraws(sb: any, drops: PackCalendarDrop[]): Promise<void> {
   for (const d of drops) {
@@ -712,6 +808,7 @@ export async function fetchPackCalendar(
   await markDeliveredDraws(sb, drops)
   await attachPinnacleMinted(sb, drops)
   await attachDapperDescriptions(sb, drops)
+  await attachPinnacleArt(sb, drops)
   // Drops no feed carries (Top Shot This trade-ins), hand-entered from the official page.
   drops.push(...buildManualDrops(now, manual, drops))
 

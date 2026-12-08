@@ -7,11 +7,27 @@
 // drops"; a delivered pre-order / draw is ended; no price or time is invented.
 
 import { fetchPackCalendar, type PackCalendarDrop, type PackCalendarResult } from "@/lib/insights/pack-calendar"
+import { detectHoldingPack, isEvSnapshotStale, isSurvivorBiased } from "@/lib/pack-dist-verdict"
 import { DROP_CORRECTIONS, MANUAL_DROPS, type DropCorrection, type ManualDrop } from "@/lib/insights/manual-drops"
 
 export interface DropsBoardItem extends PackCalendarDrop {
   /** RPC's pack page for this drop exists (pack_distributions row). Atlas drops only. */
   page_live: boolean
+  /**
+   * Top Shot packs with a live RPC pack page (2026-12-07): the two values that page states,
+   * under the same gates its unfurl uses. sealed_value = value of the Moments still sealed per pack
+   * (pack_table_rows.gross_ev; withheld below 80 % FMV coverage, when survivor-biased, or a holding
+   * pack); typical_pull = the weighted-median pull (typical_ev). No verdict against retail: the pack
+   * page judges EV only against a live resale ask. Absent with no fresh (≤72 h) snapshot.
+   */
+  ev?: DropEv
+}
+
+export interface DropEv {
+  sealed_value: number | null
+  typical_pull: number | null
+  /** pack_table_rows.ev_snapshotted_at — the values are as of this, not the render clock. */
+  as_of: string
 }
 
 export interface DropsBoard {
@@ -19,6 +35,8 @@ export interface DropsBoard {
   complete_at: PackCalendarResult["complete_at"]
   drops: DropsBoardItem[]
   announcements: PackCalendarResult["announcements"]
+  /** false when the pack-value read failed: the page says values were not loaded, never "no value". */
+  ev_read_ok?: boolean
 }
 
 const ATLAS_COLLECTIONS = new Set<PackCalendarDrop["collection"]>(["nba_top_shot", "nfl_all_day", "laliga_golazos", "disney_pinnacle"])
@@ -34,11 +52,95 @@ export async function fetchDropsBoard(sb: any, now = new Date(), fetchImpl: type
     if (error) throw new Error(`pack_distributions: ${error.message}`)
     for (const r of (data ?? []) as { dist_id: string }[]) live.add(String(r.dist_id))
   }
+  const drops: DropsBoardItem[] = cal.drops.map((d) => ({ ...d, page_live: d.kind === "trade_in" ? true : onPackBook(d) && live.has(d.dist_id) }))
+  const evReadOk = await attachTopShotEv(sb, drops, now)
   return {
     complete: cal.complete,
     complete_at: cal.complete_at,
     announcements: cal.announcements,
-    drops: cal.drops.map((d) => ({ ...d, page_live: d.kind === "trade_in" ? true : onPackBook(d) && live.has(d.dist_id) })),
+    drops,
+    ev_read_ok: evReadOk,
+  }
+}
+
+const COVERAGE_FLOOR = 80 // the pack page's coverageOk floor (app/(collections)/[collection]/pack/dist/[distId]/page.tsx)
+
+export interface PackEvRow {
+  dist_id: string
+  title: string | null
+  gross_ev: number | string | null
+  typical_ev: number | string | null
+  pack_ev: number | string | null
+  edition_count: number | null
+  fmv_coverage_pct: number | string | null
+  ev_depletion_pct: number | string | null
+  secondary_available: boolean | null
+  secondary_ask: number | string | null
+  retail_price_usd: number | string | null
+  ev_snapshotted_at: string | null
+}
+
+const n = (v: unknown): number | null => {
+  if (v == null || v === "") return null
+  const x = Number(v)
+  return Number.isFinite(x) ? x : null
+}
+
+/** The publishable values for one pack row, or null when nothing passes the gates. */
+export function dropEvFromRow(r: PackEvRow, title: string, now: Date): DropEv | null {
+  if (!r.ev_snapshotted_at || isEvSnapshotStale({ snapshottedAt: r.ev_snapshotted_at, now: now.getTime() })) return null
+  const editions = n(r.edition_count)
+  const coverage = n(r.fmv_coverage_pct)
+  // A no-pool row is a sentinel (edition_count 0 / no coverage) — not a measured $0.
+  if (!editions || editions <= 0 || !coverage || coverage <= 0) return null
+  if (detectHoldingPack({ title, packEvNet: n(r.pack_ev), prices: [n(r.retail_price_usd)] })) return null
+  const gross = n(r.gross_ev)
+  const typical = n(r.typical_ev)
+  const biased = isSurvivorBiased({
+    useCorrectedEv: false,
+    depletionPct: n(r.ev_depletion_pct),
+    secondaryAvailable: r.secondary_available,
+    secondaryAsk: n(r.secondary_ask),
+    grossEv: gross,
+    editionCount: editions,
+  })
+  const sealed = gross != null && gross >= 0 && coverage >= COVERAGE_FLOOR && !biased ? gross : null
+  const pull = typical != null && typical >= 0 ? typical : null
+  if (sealed == null && pull == null) return null
+  return { sealed_value: sealed, typical_pull: pull, as_of: r.ev_snapshotted_at }
+}
+
+// Top Shot drops with a pack page: attach the values that page states. Returns false when the read
+// failed (the drops still list; the page says values were not loaded). Box / case EV lives in the
+// container lane, not this row, so they get none here.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function attachTopShotEv(sb: any, drops: DropsBoardItem[], now: Date): Promise<boolean> {
+  const want = drops.filter(
+    (d) => d.collection === "nba_top_shot" && d.page_live && d.kind !== "trade_in" && !/^(box|case)$/i.test(d.pack_type ?? ""),
+  )
+  if (!want.length) return true
+  try {
+    const { data, error } = await sb
+      .from("pack_table_rows")
+      .select("dist_id, title, gross_ev, typical_ev, pack_ev, edition_count, fmv_coverage_pct, ev_depletion_pct, secondary_available, secondary_ask, retail_price_usd, ev_snapshotted_at")
+      .eq("collection_slug", "nba-top-shot")
+      .in("dist_id", want.map((d) => d.dist_id))
+      .limit(1000)
+    if (error) {
+      console.warn(`[drops-board] pack_table_rows: ${error.message}`)
+      return false
+    }
+    const byId = new Map<string, PackEvRow>()
+    for (const r of (data ?? []) as PackEvRow[]) byId.set(String(r.dist_id), r)
+    for (const d of want) {
+      const r = byId.get(d.dist_id)
+      const ev = r ? dropEvFromRow(r, d.title, now) : null
+      if (ev) d.ev = ev
+    }
+    return true
+  } catch (e) {
+    console.warn(`[drops-board] pack_table_rows: ${e instanceof Error ? e.message : String(e)}`)
+    return false
   }
 }
 
