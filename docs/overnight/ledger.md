@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 5:40 PM PT — /insights/drops share card: Pinnacle pin in the optimizer-friendly form (Claude cloud session, attended)
+- **Found (live PNG, 5:32 PM PT):** pack art drew on 12 of 13 cards; the Pinnacle card had none. `/_next/image` 400s a local url carrying `?v=thumb` (`INVALID_IMAGE_OPTIMIZE_REQUEST`); the bare `/api/public/pinnacle-image/<render_id>` comes back 31 KB in 1.2 s. **Shipped:** the share card asks for the bare form; test re-pinned.
+- **Revert:** `git revert` the commit "og/drops: Pinnacle pin without ?v=thumb".
+
 ### 2026-12-07 · 5:28 PM PT — 🗄 MIGRATION Origins Box/Case recipes seeded; /insights/drops Box/Case totals + share-card pack art (Claude cloud session, attended)
 - **Asked:** Trevor — "Keep going" (drops page).
 - **Found:** the Origins Box 8967 / Case 8968 had no `pack_container_recipes` row, so `refresh_container_pack_ev` could never price them (drop-day runbook step not run; their inner packs 8980/8981/8982 first appeared 2:47–4:25 PM PT today).
