@@ -12,6 +12,18 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 7:10 PM PT — 🗄 MIGRATION job 810 reprice-drifted-rips now runs as `cron_heavy` (jobid 987), after RPC Sentinel 6:04 PM PT CRITICAL; the other arms read (Claude Code local, attended)
+- **Sentinel CRITICAL "Pipeline Success Coverage": three daily lanes, each 0/1 ok from one overnight run.**
+  - `panini-rookie-board` (4:21 AM): the 7 prior days took 23–68 s. A manual re-run at 6:57 PM finished in 23 s (1,950 rows). This was the spell; no change.
+  - `reprice-drifted-rips` (job 810, 3:26 AM): the 7 prior days took 59–110 s. A manual re-run at 6:58 PM, outside any spell, ALSO hit 120 s, so the job has outgrown the postgres pg_cron cap. Its Top Shot statement: 37.5 s and 456k buffers, mostly cold random reads of moment_acquisitions and moments over every rip of $50 or more (10,122 rips, 33,439 moments). **Shipped `20261208030324`:** the function becomes SECURITY DEFINER with search_path pinned to public, pg_temp (ALTER only; body md5 `79809e4b…` asserted unchanged; anon/authenticated EXECUTE false). Job re-scheduled under `cron_heavy` (600 s) with the same name, schedule and command, **now jobid 987**. Recorded md5 = file md5 `76c57933…`. **Production-caller control:** a one-shot `cron_heavy` job (988) with the same command ran at 7:06 PM: 89 s, ok, 10,893 candidates, 248 repriced. Job 988 then unscheduled.
+  - `topshot-map-atlas-reconcile` (job 818, 4:47 AM): 86 → 176 → 300 s timeout. It is a daily full scan of about 2.45M Atlas events to find 0–2 rows. **Filed, not patched:** inbox `2026-12-08T0310Z` (make the candidate set incremental, or move it to cron_heavy).
+- **Warn arms:**
+  - pg_cron failures: job 834 accounts for 4, all before its 5:27 PM fix (0 of 18 since); the rest are spell startup timeouts.
+  - Cadence Collapse on `pack-index-mints`: the lane was retired at 8:11 AM and its watchlist row is already inactive. Its last run was at 6:28 AM and leaves the 12 h window by itself.
+  - fmv-recalc wall kills: 1:08 AM, 4:48 AM, 5:08 PM and 5:28 PM, all inside spells, with clean runs since.
+  - Correlated tick loss: the 5 PM hour spell.
+- **Revert:** the header of `20261208030324` (unschedule 987 as cron_heavy, re-schedule as postgres, ALTER back to SECURITY INVOKER with search_path public, REVOKE from cron_heavy).
+
 ### 2026-12-07 · 6:39 PM PT — dropped scratch table `flowty_archive.scratch_pgss_snap_20261207`; session note + 3 DB-cost lessons in database.md (Claude Code local, attended)
 - The pgss snapshot this session took at 9:38 AM PT (4,968 rows) for its before/after diffs has been dropped, and `to_regclass` confirms it is gone. Docs: `docs/sessions/2026-12.md` entry; `docs/reference/database.md` gains three lines (count only to the budget, OFFSET paging over an unindexed ORDER BY, a per-row LATERAL through a single-column index).
 - **Revert:** the table was scratch with no reader; nothing to restore. `git revert` the docs commit.
