@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-08 · 9:32 AM PT — Panini art routed through our optimizer (drops cards + OG cards) after a prod check (Claude cloud session, attended)
+- **Verified first (prod, 9:31 AM PT):** `/_next/image` on Panini's octet-stream pack PNG → 200 `image/webp`, 29,388 B at 384 w (from 1,098,664 B), RIFF/WEBP bytes. Same check: the drops page served 23 optimized images, 0 raw Top Shot originals.
+- **Shipped:** `assets.paniniamerica.net` added to `OG_OPTIMIZER_HOSTS` (`lib/og/img-data.ts`) and its `remotePatterns` entry widened `/catalog/**` → `/**` (the list routes by host; a narrower path would 400 art it routes). Effect: Panini drop-card art is card-sized; Panini art on OG cards tries the optimizer first and still falls back to the direct fetch (no-worse by design). 348 image/OG tests pass.
+- **Revert:** `git revert` the commit "og+drops: route Panini art through our optimizer".
+
 ### 2026-12-08 · 9:30 AM PT — /insights/drops: card art served card-sized through our optimizer (~100 MB → ~1 MB a full scroll) (Claude cloud session, attended)
 - **Found (live, Playwright + curl):** the cards drew Dapper's/Panini's ORIGINAL PNGs in a 200 px box — 3.6–3.8 MB each for Top Shot (WNBA Vault 3,827,192 B), 1.1 MB Panini — ~100 MB to scroll the page on a phone. Our optimizer serves the same art as WebP: WNBA Vault 384 w = 36,478 B (≈100×); a Pinnacle pin 344 KB → 10,250 B.
 - **Shipped:** `lib/insights/drop-art.ts` (`dropArtSources`: srcset 384/640/750 via `/_next/image`, ONLY for hosts in `OG_OPTIMIZER_HOSTS` — the list a test pins to `remotePatterns`; any other host keeps its original url, so no card can break). Pins go in the bare resolver form (a local url with a query 400s). `next.config.ts` `remotePatterns` gains `assets.paniniamerica.net/catalog/**`, but Panini is NOT yet in `OG_OPTIMIZER_HOSTS`: its CDN answers `application/octet-stream`, so the optimizer is verified on prod first (step 2).
