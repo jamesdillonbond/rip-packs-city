@@ -284,68 +284,66 @@ describe("supplyLabel", () => {
 describe("attachSupplyAndResale", () => {
   const now = new Date("2026-12-08T17:00:00Z")
   const tables: Record<string, { data: unknown[] | null; error: { message: string } | null }> = {}
-  // pack_rips: opens per dist, each with its sealed_at; counted up to the lte() bound.
-  let rips: Array<{ dist_id: string; sealed_at: string }> = []
-  let ripsError: { message: string } | null = null
+  // topshot_confirmed_opens_as_of(dist, at): CONFIRMED opens up to the summary's stamp (the pack page's floor).
+  let confirmedAsOf: number | null = null
+  const rpcCalls: Array<{ p_dist_id: string; p_at: string }> = []
   const sb = {
     from: (t: string) => {
-      const f: Record<string, string> = {}
-      let lte = ""
-      const b = {
-        select: () => b,
-        eq: (k: string, v: string) => ((f[k] = v), b),
-        in: () => b,
-        lte: (_k: string, v: string) => ((lte = v), b),
-        limit: async () => tables[t],
-        then: (res: (v: unknown) => unknown) =>
-          Promise.resolve(
-            ripsError
-              ? { count: null, error: ripsError }
-              : { count: rips.filter((r) => r.dist_id === f.dist_id && Date.parse(r.sealed_at) <= Date.parse(lte)).length, error: null },
-          ).then(res),
-      }
+      const b = { select: () => b, eq: () => b, in: () => b, limit: async () => tables[t] }
       return b
+    },
+    rpc: async (_fn: string, args: { p_dist_id: string; p_at: string }) => {
+      rpcCalls.push(args)
+      return confirmedAsOf == null ? { data: null, error: { message: "timeout" } } : { data: confirmedAsOf, error: null }
     },
   }
   const drop = { collection: "nba_top_shot", dist_id: "8962", title: "AJ Dybantsa Origins Tip-Off Pack", pack_type: "pack", kind: "sale", page_live: true } as unknown as DropsBoardItem
   const ATLAS = { dist_id: "8962", summary_fetched_at: "2026-12-08T13:36:00Z", unopened_count: 488, total_pack_count: 2000, remaining_by_tier: { c: 1464 }, original_by_tier: { c: 6000 } }
-  const opensBefore = (n: number) => Array.from({ length: n }, () => ({ dist_id: "8962", sealed_at: "2026-12-08T10:00:00Z" }))
   beforeEach(() => {
     tables.topshot_atlas_dists = { data: [ATLAS], error: null }
     tables.pack_ask_state = { data: [{ dist_id: "8962", lowest_ask: 13.25, is_listed: true, last_checked_at: "2026-12-08T16:33:00Z" }], error: null }
-    rips = []
-    ripsError = null
+    tables.pack_table_rows = { data: [{ dist_id: "8962", observed_packs_opened: 1513 }], error: null }
+    confirmedAsOf = 1512
+    rpcCalls.length = 0
   })
 
-  it("an open AFTER the summary does not refute it (live case 8962: Dapper 1,512 at 5:36 AM, 1,513 seen by 9 AM)", async () => {
-    rips = [...opensBefore(1512), { dist_id: "8962", sealed_at: "2026-12-08T15:00:00Z" }]
+  it("opens after the summary do not refute it: the floor is re-read to the summary's own stamp (live case 8962)", async () => {
     const a = { ...drop }
     expect(await attachSupplyAndResale(sb, [a], now, async () => false)).toBe(true)
+    expect(rpcCalls).toEqual([{ p_dist_id: "8962", p_at: "2026-12-08T13:36:00Z" }])
     expect(a.supply).toEqual({ minted: 2000, sealed: 488, as_of: "2026-12-08T13:36:00Z" })
     expect(a.resale?.ask).toBe(13.25)
   })
-  it("more opens seen BEFORE the summary than it admits does refute it — no supply stated", async () => {
-    rips = opensBefore(1513)
+  it("more CONFIRMED opens by the summary's stamp than it admits does refute it — no supply stated", async () => {
+    confirmedAsOf = 1513
     const a = { ...drop }
     expect(await attachSupplyAndResale(sb, [a], now, async () => false)).toBe(true)
     expect(a.supply).toBeUndefined()
   })
+  it("a failed as-of re-read keeps the all-time floor (unknown never admits)", async () => {
+    confirmedAsOf = null
+    const a = { ...drop }
+    expect(await attachSupplyAndResale(sb, [a], now, async () => false)).toBe(true)
+    expect(a.supply).toBeUndefined()
+  })
+  it("a summary the all-time count already admits is not re-read", async () => {
+    tables.pack_table_rows = { data: [{ dist_id: "8962", observed_packs_opened: 1500 }], error: null }
+    const a = { ...drop }
+    expect(await attachSupplyAndResale(sb, [a], now, async () => false)).toBe(true)
+    expect(rpcCalls).toEqual([])
+    expect(a.supply?.sealed).toBe(488)
+  })
   it("a frozen book keeps supply and drops resale", async () => {
-    rips = opensBefore(1512)
     const b = { ...drop }
     expect(await attachSupplyAndResale(sb, [b], now, async () => true)).toBe(true)
     expect(b.supply?.minted).toBe(2000)
     expect(b.resale).toBeUndefined()
   })
-  it("a failed read returns false; a failed open count states no supply", async () => {
+  it("a failed read returns false and attaches nothing", async () => {
     tables.pack_ask_state = { data: null, error: { message: "timeout" } }
     const c = { ...drop }
     expect(await attachSupplyAndResale(sb, [c], now, async () => false)).toBe(false)
     expect(c.supply).toBeUndefined()
-    tables.pack_ask_state = { data: [], error: null }
-    ripsError = { message: "timeout" }
-    const e = { ...drop }
-    expect(await attachSupplyAndResale(sb, [e], now, async () => false)).toBe(false)
-    expect(e.supply).toBeUndefined()
+    expect(c.resale).toBeUndefined()
   })
 })
