@@ -78,7 +78,11 @@ export async function GET(req: NextRequest) {
   const showArt = grid && live.length > 0 && artH >= 48
   const art: Array<string | null> = showArt
     ? await ogImageDataUriSlots(
-        live.map((d) => d.image_url ?? d.pin_art?.[0]?.src ?? null),
+        // A Pinnacle pin goes in the catalog's own form, /api/public/pinnacle-image/<render_id> with NO
+        // query: the image optimizer 400s a local url carrying ?v=thumb (INVALID_IMAGE_OPTIMIZE_REQUEST,
+        // measured 2026-12-07) and the bare form comes back card-sized (31 KB in 1.2 s), so the first
+        // live card drew no pin.
+        live.map((d) => d.image_url ?? (d.pin_art?.[0] ? `/api/public/pinnacle-image/${d.pin_art[0].render_id}` : null)),
         { timeoutMs: 4500 },
       ).catch(() => live.map(() => null))
     : live.map(() => null)

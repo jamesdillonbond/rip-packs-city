@@ -61,7 +61,8 @@ describe("drops share card art", () => {
       D("Gingerbread", 4.99, { collection: "disney_pinnacle", image_url: null, pin_art: [{ render_id: "OEV1-WPGB-BALL-S5", src: "/api/public/pinnacle-image/OEV1-WPGB-BALL-S5?v=thumb", chaser: true }] }),
       D("Golazos", 1, { collection: "laliga_golazos", image_url: null }),
     ])
-    expect(slots.asked).toEqual(["https://assets.nbatopshot.com/case.png", "/api/public/pinnacle-image/OEV1-WPGB-BALL-S5?v=thumb", null])
+    // The pin in the catalog's own form — no ?v=thumb, which the image optimizer rejects.
+    expect(slots.asked).toEqual(["https://assets.nbatopshot.com/case.png", "/api/public/pinnacle-image/OEV1-WPGB-BALL-S5", null])
   })
 
   it("a failed fetch leaves THAT card bare — the next drop's art never shifts onto it", async () => {
