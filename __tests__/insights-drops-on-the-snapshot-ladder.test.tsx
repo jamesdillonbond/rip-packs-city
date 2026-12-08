@@ -153,7 +153,9 @@ describe("/insights/drops cards carry the pack's art and facts", () => {
     const d = { ...drop, image_url: art, description: "6 packs and 26 Moments: a Box Topper", pack_type: "box", tier: "legendary", slots: 6 }
     ladder.result = { payload: { board: board({ drops: [d] }), fetchedAt: "2026-12-06T23:00:00Z" }, source: "live" }
     const html = await page()
-    expect(html).toContain(`src="${art}"`)
+    // Card-sized through our optimizer, never the 3–4 MB original.
+    expect(html).toContain(`src="/_next/image?url=${encodeURIComponent(art)}&amp;w=640&amp;q=75"`)
+    expect(html).not.toContain(`src="${art}"`)
     expect(html).toContain('alt="Rookie Revelation pack art"')
     expect(html).toContain(">6 packs<")
     expect(html).toContain(">Box<")
@@ -194,7 +196,8 @@ describe("/insights/drops second-pass card facts", () => {
   it("a Pinnacle drop with no pack art shows its own set's pins, captioned, and the set size", async () => {
     live([{ ...drop, collection: "disney_pinnacle", title: "Gingerbread Vol.1", image_url: null, set_pins: 60, pin_art: [{ render_id: "OEV1-WPGB-BALL-S2", src: "/api/public/pinnacle-image/OEV1-WPGB-BALL-S2?v=thumb", chaser: true }] }])
     const html = await page()
-    expect(html).toContain('src="/api/public/pinnacle-image/OEV1-WPGB-BALL-S2?v=thumb"')
+    // The pin in the optimizer-friendly bare form, card-sized.
+    expect(html).toContain(`src="/_next/image?url=${encodeURIComponent("/api/public/pinnacle-image/OEV1-WPGB-BALL-S2")}&amp;w=640&amp;q=75"`)
     expect(html).toContain("Pins from this set")
     expect(html).toContain("60 Pins in set")
     expect(html).not.toContain("pack art")

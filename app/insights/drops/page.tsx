@@ -28,6 +28,7 @@ import { degradedFromSource } from "@/lib/insights/board-status"
 import { fetchDropsDefault } from "@/lib/insights/drops-default"
 import { orderDrops, dropStatusLine, dropSizeLabel, dropTags, supplyLabel, type DropsBoard, type DropsBoardItem } from "@/lib/insights/drops-board"
 import { getCollection } from "@/lib/collections"
+import { dropArtSources, pinArtPath } from "@/lib/insights/drop-art"
 
 export const revalidate = 900
 
@@ -56,20 +57,25 @@ function DropCard({ d }: { d: DropsBoardItem }) {
   const supplyLine = supplyLabel(d)
   const setPins = typeof d.set_pins === "number" && d.set_pins > 0 ? `${d.set_pins.toLocaleString("en-US")} ${d.set_pins === 1 ? "Pin" : "Pins"} in set` : null
   const desc = typeof d.description === "string" ? d.description.trim() : ""
+  // Card-sized art through our optimizer (lib/insights/drop-art.ts): the originals are 1–4 MB each.
+  const packArt = dropArtSources(d.image_url)
   const body = (
     <>
-      {d.image_url ? (
+      {packArt ? (
         <div className="dr-art">
           {/* eslint-disable-next-line @next/next/no-img-element -- remote pack art, CSP-allowed hosts */}
-          <img src={d.image_url} alt={`${d.title} pack art`} loading="lazy" decoding="async" />
+          <img src={packArt.src} srcSet={packArt.srcSet} sizes={packArt.srcSet ? "(max-width: 640px) calc(100vw - 32px), 300px" : undefined} alt={`${d.title} pack art`} loading="lazy" decoding="async" />
         </div>
       ) : d.pin_art?.length ? (
         <figure className="dr-art is-pins">
           <div className="dr-pins">
-            {d.pin_art.map((p) => (
+            {d.pin_art.map((p) => {
+              const pa = dropArtSources(pinArtPath(p.render_id))!
+              return (
               // eslint-disable-next-line @next/next/no-img-element -- our own pin-image route (302 to a signed asset)
-              <img key={p.render_id} src={p.src} alt={`A pin from ${d.title}${p.chaser ? " (chaser)" : ""}`} loading="lazy" decoding="async" />
-            ))}
+              <img key={p.render_id} src={pa.src} srcSet={pa.srcSet} sizes="(max-width: 640px) 30vw, 110px" alt={`A pin from ${d.title}${p.chaser ? " (chaser)" : ""}`} loading="lazy" decoding="async" />
+              )
+            })}
           </div>
           <figcaption>Pins from this set</figcaption>
         </figure>
