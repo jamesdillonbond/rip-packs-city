@@ -26,6 +26,7 @@ vi.mock("@/lib/insights/board-cache", async (orig) => ({
 import { fetchDropsDefault } from "@/lib/insights/drops-default"
 import { WARM_BOARDS } from "@/lib/insights/board-cache"
 import DropsPage from "@/app/insights/drops/page"
+import { dropSizeLabel, dropTags, type DropsBoardItem } from "@/lib/insights/drops-board"
 
 const drop = {
   collection: "nba_top_shot",
@@ -141,5 +142,45 @@ describe("/insights/drops renders each ladder source honestly", () => {
     const html = await page()
     expect(html).toContain("No drop is open or scheduled")
     expect(html).not.toContain("rpc-ins-degraded")
+  })
+})
+
+// 2026-12-07 — Trevor: "We need the pack images and any other data points we know of". The card
+// shows the calendar's own pack facts; a field the source lacks is left off (no stand-in art).
+describe("/insights/drops cards carry the pack's art and facts", () => {
+  const art = "https://assets.nbatopshot.com/misc/NBATS_2627_Origins_Box_front.png"
+  it("renders the pack art, its size, tier and the publisher's contents line", async () => {
+    const d = { ...drop, image_url: art, description: "6 packs and 26 Moments: a Box Topper", pack_type: "box", tier: "legendary", slots: 6 }
+    ladder.result = { payload: { board: board({ drops: [d] }), fetchedAt: "2026-12-06T23:00:00Z" }, source: "live" }
+    const html = await page()
+    expect(html).toContain(`src="${art}"`)
+    expect(html).toContain('alt="Rookie Revelation pack art"')
+    expect(html).toContain(">6 packs<")
+    expect(html).toContain(">Box<")
+    expect(html).toContain(">Legendary<")
+    expect(html).toContain("a Box Topper")
+  })
+
+  it("a drop with no art renders no image and no stand-in", async () => {
+    ladder.result = { payload: { board: board({ drops: [{ ...drop, image_url: null }] }), fetchedAt: "2026-12-06T23:00:00Z" }, source: "live" }
+    const html = await page()
+    expect(html).not.toContain("<img")
+    expect(html).not.toContain(`class="dr-art"`)
+  })
+})
+
+describe("dropSizeLabel / dropTags", () => {
+  const base = drop as unknown as DropsBoardItem
+  it("names each collection's own unit and never invents a count", () => {
+    expect(dropSizeLabel({ ...base, slots: 3 })).toBe("3 Moments")
+    expect(dropSizeLabel({ ...base, slots: 19, pack_type: "case" })).toBe("19 packs")
+    expect(dropSizeLabel({ ...base, collection: "panini_blockchain", slots: 1 })).toBe("1 Card")
+    expect(dropSizeLabel({ ...base, slots: null })).toBeNull()
+    expect(dropSizeLabel({ ...base, slots: 0 })).toBeNull()
+  })
+  it("tags Box/Case, the Dapper tier and Panini's sport; skips Pinnacle's edition-kind tier", () => {
+    expect(dropTags({ ...base, pack_type: "case", tier: "ultimate" })).toEqual(["Case", "Ultimate"])
+    expect(dropTags({ ...base, collection: "panini_blockchain", tier: null, sport: "ENTERTAINMENT" })).toEqual(["Entertainment"])
+    expect(dropTags({ ...base, collection: "disney_pinnacle", tier: "open_edition" })).toEqual([])
   })
 })

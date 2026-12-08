@@ -7,13 +7,20 @@
 //
 // Honesty: a failed read shows the degraded notice and NO list (never "no drops"); a source we
 // could not read is named; a drop with no price says nothing about price.
+//
+// Pack facts (2026-12-07, Trevor: "We need the pack images and any other data points we know of"):
+// every card shows what the calendar already carries for the drop — the pack's own art
+// (image_url: Dapper's book / Panini's store), its size in the collection's own unit, tier or
+// box/case, Panini's sport, and the publisher's own contents line (description). A field the source
+// does not carry is left off the card: no stand-in art, no guessed size (Pinnacle capsules and
+// Open Editions carry neither art nor a slot count today).
 import Link from "next/link"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
 import { readBoardOrLive } from "@/lib/insights/board-cache"
 import { degradedFromSource } from "@/lib/insights/board-status"
 import { fetchDropsDefault } from "@/lib/insights/drops-default"
-import { orderDrops, dropStatusLine, type DropsBoard, type DropsBoardItem } from "@/lib/insights/drops-board"
+import { orderDrops, dropStatusLine, dropSizeLabel, dropTags, type DropsBoard, type DropsBoardItem } from "@/lib/insights/drops-board"
 import { getCollection } from "@/lib/collections"
 
 export const revalidate = 900
@@ -34,13 +41,31 @@ function usd(n: number): string {
 
 function DropCard({ d }: { d: DropsBoardItem }) {
   const c = getCollection(d.collection.replace(/_/g, "-"))
+  const size = dropSizeLabel(d)
+  const tags = dropTags(d)
+  const desc = typeof d.description === "string" ? d.description.trim() : ""
   const body = (
     <>
+      {d.image_url ? (
+        <div className="dr-art">
+          {/* eslint-disable-next-line @next/next/no-img-element -- remote pack art, CSP-allowed hosts */}
+          <img src={d.image_url} alt={`${d.title} pack art`} loading="lazy" decoding="async" />
+        </div>
+      ) : null}
       <div className="dr-chip">
         <span className="dr-dot" style={{ background: c?.accent ?? "var(--rpc-red)" }} />
         {c?.label ?? d.collection}
       </div>
       <div className="dr-title">{d.title}</div>
+      {size || tags.length ? (
+        <div className="dr-facts">
+          {size ? <span className="dr-fact is-size">{size}</span> : null}
+          {tags.map((t) => (
+            <span key={t} className="dr-fact">{t}</span>
+          ))}
+        </div>
+      ) : null}
+      {desc ? <p className="dr-desc">{desc}</p> : null}
       <div className="dr-foot">
         {/* Pinnacle: pins minted for the set (pack-calendar `minted`) — minted, not capsules on offer. */}
         {typeof d.minted === "number" && d.minted > 0 ? <span className="dr-minted">{d.minted.toLocaleString("en-US")} minted</span> : null}
@@ -136,8 +161,15 @@ export default async function DropsPage() {
         .dr-card.is-link:hover { background: var(--rpc-surface-hover); border-color: var(--rpc-border-hover); }
         .dr-chip { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--rpc-text-secondary); }
         .dr-dot { width: 9px; height: 9px; border-radius: 50%; }
-        .dr-title { font-family: var(--font-display); font-size: 28px; line-height: 1.02; text-transform: uppercase; margin: 10px 0 auto; overflow-wrap: anywhere; }
-        .dr-foot { display: flex; flex-direction: column; gap: 4px; margin-top: 14px; }
+        .dr-title { font-family: var(--font-display); font-size: 28px; line-height: 1.02; text-transform: uppercase; margin: 10px 0 0; overflow-wrap: anywhere; }
+        .dr-art { display: flex; align-items: center; justify-content: center; height: 200px; margin: -4px -6px 12px; border-radius: 8px; background: var(--rpc-surface); overflow: hidden; }
+        .dr-art img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+        .dr-grid.is-ended .dr-art { height: 140px; }
+        .dr-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+        .dr-fact { font-family: var(--font-mono); font-size: 12px; letter-spacing: .5px; padding: 2px 8px; border: 1px solid var(--rpc-border); border-radius: 999px; color: var(--rpc-text-secondary); }
+        .dr-fact.is-size { color: var(--rpc-text-primary); }
+        .dr-desc { font-family: var(--font-mono); font-size: 13px; line-height: 1.45; color: var(--rpc-text-secondary); margin: 10px 0 0; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+        .dr-foot { display: flex; flex-direction: column; gap: 4px; margin-top: auto; padding-top: 14px; }
         .dr-price { font-family: var(--font-mono); font-size: 28px; }
         .dr-minted { font-family: var(--font-mono); font-size: 13px; color: var(--rpc-text-secondary); }
         .dr-when { font-family: var(--font-mono); font-size: 14px; color: var(--rpc-red-text); }

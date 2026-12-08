@@ -94,3 +94,32 @@ export function dropStatusLine(d: PackCalendarDrop): string {
   const base = d.end_time ? `On sale until ${whenPT(d.end_time)}` : "On sale now"
   return d.low_stock ? `${base} · almost sold out` : base
 }
+
+// Pack facts for the /insights/drops cards (2026-12-07). From the calendar's own fields only.
+const titleCase = (w: string) => w.toLowerCase().replace(/\b[a-z]/g, (m) => m.toUpperCase())
+
+/**
+ * "3 Moments", "6 packs", "5 Cards" — the pack's size in the collection's own unit (Panini sells
+ * Cards; a Dapper box or case counts PACKS in `slots`, its Moments are in the description).
+ * Null when the source gives no count.
+ */
+export function dropSizeLabel(d: DropsBoardItem): string | null {
+  if (typeof d.slots !== "number" || !(d.slots > 0)) return null
+  const n = d.slots
+  const type = (d.pack_type ?? "").toLowerCase()
+  if (type === "box" || type === "case") return `${n} ${n === 1 ? "pack" : "packs"}`
+  if (d.collection === "panini_blockchain") return `${n} ${n === 1 ? "Card" : "Cards"}`
+  if (d.collection === "disney_pinnacle") return `${n} ${n === 1 ? "Pin" : "Pins"}`
+  return `${n} ${n === 1 ? "Moment" : "Moments"}`
+}
+
+/** Small facts beside the size: Box/Case, the Dapper tier, Panini's sport. Pinnacle's tier field
+ *  holds the edition kind ("open_edition"), which the status line already says, so it is skipped. */
+export function dropTags(d: DropsBoardItem): string[] {
+  const out: string[] = []
+  const type = (d.pack_type ?? "").toLowerCase()
+  if (type === "box" || type === "case") out.push(titleCase(type))
+  if (d.tier && d.collection !== "disney_pinnacle") out.push(titleCase(d.tier.replace(/_/g, " ")))
+  if (d.sport) out.push(titleCase(d.sport))
+  return out
+}
