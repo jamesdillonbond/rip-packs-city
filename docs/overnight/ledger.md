@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 4:35 PM PT — 🛠️ shipped (DB + code) — SITEMAP: the editions walk pages by keyset, not OFFSET; a page is 1,009 buffers instead of ~34k (Claude Code local, attended)
+- **Found:** a pg_stat_statements diff (9:38 AM → ~4:20 PM PT) ranked the sitemap editions read first on the estate: 1,669 calls at ~40k buffers = **66.9 M buffers**. `lib/sitemap-data.ts` paged `ORDER BY collection_id, id` with `.range()` (LIMIT/OFFSET), and no index covered that pair, so every page re-read and re-sorted its whole collection.
+- **Shipped:**
+  - **DB:** `idx_editions_collection_id_id` on `editions (collection_id, id)`, built CONCURRENTLY (valid, 5.2 MB), recorded as migration `20261208003242` (file md5 = recorded statement). Its header says "~5:10 PM"; the build was ~4:30 PM PT.
+  - **Code:** `fetchAllEditionsKeyset` walks one collection at a time on `id > last`. The order keys are the same immutable `collection_id`, `id`. A failed page, a full page with no usable last id, and passing maxRows all throw `SitemapReadIncomplete`.
+  - **Measured:** a 1,000-row Panini keyset page is 1,009 buffers / 6 ms, against ~34k / 117 ms per offset page.
+- **Tests:** a new keyset test covers 3,700 rows across 2 collections, each read exactly once and continued by an `id >` cursor. A planted defect (cursor removed) fails it. The segment-2 `in` test is re-pinned to the union of collections asked for (one `in` per collection now). 136 pass across the 8 sitemap/ratchet files.
+- **Verify:** after deploy, the sitemap children answer 200 with the same URL counts, and the editions statement leaves the top of a pg_stat_statements diff.
+- **Revert:** revert the code commit "sitemap: editions walk by keyset" by message; DB: `DROP INDEX CONCURRENTLY IF EXISTS public.idx_editions_collection_id_id;` (harmless to keep).
+
 ### 2026-12-07 · 5:06 PM PT — /insights/drops Pinnacle pin art: one pin per design first (Claude cloud session, attended)
 - **Found (live calendar read):** D23 2026 Vol.1 showed three variants of one Elsa pin. **Shipped:** `pinArtForTitle` takes one pin per design (render_id minus its variant segment) before repeating a design; test added. Pin images verified live (`/api/public/pinnacle-image/<id>?v=thumb` → 200 image/png, PNG bytes, 3/3).
 - **Revert:** `git revert` the commit "insights/drops: one Pinnacle pin per design first".
