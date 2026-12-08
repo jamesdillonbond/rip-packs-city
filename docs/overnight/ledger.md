@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 9:06 PM PT — /insights/drops: Panini drop cards link Panini's own pack page (Claude cloud session, attended)
+- **Found (Chrome, Panini's site):** the store's pack page is `https://nft.paniniamerica.net/<url_key>` — the form Panini's home page links — with NO `.html` (the 5 PM guess). Verified: Rolling Stones (on sale, "11,537 packs left", matching our read), White Sparkles, Track Kings (sold out) and Mangaverse (coming soon, countdown) each render their own pack page; a made-up key lands on Panini's 404. All 345 `panini_pack_drops.url_key` values have the `pack-…` shape.
+- **Shipped:** `paniniStoreUrl()` + `store_url` on Panini calendar drops (`url_key` now read); a Panini drop card with no RPC page links it in a new tab ("View on Panini →", `rel="noopener noreferrer"`); a malformed key gets no link. Tests added. Also one-line exemption on the pre-existing `any` in `attachDapperDescriptions`.
+- **Revert:** `git revert` the commit "insights/drops: Panini cards link Panini's own pack page".
+
 ### 2026-12-07 · 9:01 PM PT — Weekly X drops image: Pinnacle pin art + long status pills stay inside their card (Claude cloud session, attended)
 - **Shipped:** `scripts/social/x-image.mjs` (Sunday drops slot) — a drop with no pack art (Pinnacle) now carries a pin from its OWN set (calendar `pin_art`, via `/api/public/pinnacle-image/<id>`), never another drop's; a status over 20 characters ("On sale until Wed 12/30") steps its pill font down instead of running past the card edge (a wrap fix was tried and reverted: it wrapped every pill). Rendered locally with the live calendar + a Gingerbread control card: all 7 cards with art, every pill inside its card.
 - **Also checked, no change:** the Origins inner packs' missing EV is the 25 % coverage gate working (9–13 % priced; Case Topper 0 % — its 14 editions unsold).
