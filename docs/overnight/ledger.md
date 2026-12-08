@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 8:29 PM PT — ✅ VERIFIED on the schedule: box/case recipe seeder end to end (Claude cloud session, attended; data back to its prior state)
+- **Scheduled ticks:** 6:20 and 7:20 PM PT ran ok (6 containers in window, 0 pending, nothing written).
+- **Positive control (prod data, reversible):** removed WNBA Finals Box 8934's `description` recipe (8937 ×5, 8939 ×1 — byte-identical to the parser's output) at 8:15:56 PM PT; the **8:20:17 scheduled run** found 1, wrote 2, `seeded ["8934"]` with exactly those rows; the **8:28 `topshot-container-pack-ev` run** priced 8934 at $53.20 / 100 % coverage (unbroken hourly: $53.25 at 6:28, $53.20 at 7:28 and 8:28). A first attempt mistimed (delete 7:20:30, after the 7:20:17 tick) was restored by hand at 7:20:42 with the original rows and `updated_at` — absent 12 s, no pricing run in between.
+- **Net state:** 8934's recipe = the original two rows (only `updated_at` is now 2026-12-07 8:20 PM PT). **Revert:** none needed.
+
 ### 2026-12-07 · 7:31 PM PT — ran the 6-hourly `rollup_pipeline_runs(4)` early so the sentinel sees tonight's three re-runs (Claude Code local, attended)
 - Same call as job 233 (`11 */6`), run once at about 7:31 PM PT: 1,444 rows upserted. `pipeline_runs_daily` now shows a success on 12-08 (UTC) for `panini-rookie-board`, `reprice-drifted-rips` and `topshot-map-atlas-reconcile`. The Success Coverage arm sums per pipeline across `day >= yesterday`, so all three leave it at the next sentinel tick instead of at 10:11 PM.
 - **Revert:** none; the job re-derives the same rows at 10:11 PM PT.
