@@ -1,4 +1,4 @@
-# Inbox index — 747 live filings
+# Inbox index — 748 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,8 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-08 — 2 filings
+## 2026-12-08 — 3 filings
 
+- [`topshot-parallel-on-base-watch` timed out on its 5:27 PM PT tick a second day running (2 of last 6 runs, both that tick); the 12-07 5 PM spell lost 57 pg_cron starts (two waves, 5:14 + 5:29 PM), which `check_pgcron_recent_failures()` does not list — SYMPTOM, re-measure in a quiet window — rpc-daytime-monitor 12-07 8:10 PM PT](2026-12-08T0410Z-rpc-daytime-monitor-parallel-on-base-watch-second-5pm-timeout-and-5pm-spell-depth.md)
 - [pg_cron `rpc-topshot-map-atlas-reconcile` (jobid 818, daily 4:47 AM PT): full scan of ~2.45M Atlas events to find 0–2 rows; 86 s → 176 s → 300 s timeout 12-07 — make the candidate set incremental, or move to cron_heavy — Claude Code 12-07 7:10 PM PT](2026-12-08T0310Z-claude-code-topshot-map-atlas-reconcile-full-scan-outgrows-its-budget.md)
 - [pg_cron `rpc-wmc-player-names-follow-catalog-daily` (jobid 834, every 5 min) timeouts climbing: 0 fails 12-01→12-05, 3 on 12-06, 6 on 12-07; daily max 56→123 s vs 120 s cap; p50 0 s today (unexplained) — SYMPTOM under the ~5 PM spell, re-measure in a quiet window — rpc-daytime-monitor 12-07 5:06 PM PT](2026-12-08T0106Z-rpc-daytime-monitor-wmc-player-names-job-834-timeouts-climbing.md)
 
