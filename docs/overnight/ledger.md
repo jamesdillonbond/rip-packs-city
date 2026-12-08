@@ -12,6 +12,17 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-08 · 7:15 AM PT — PACK EV: `refresh_mv_pack_ev_latest` (job 73) reads the history heap once instead of walking it by index: 631k → 40k buffers per tick (Claude Code local, attended)
+- **Found** (handoff item 10, the night-time `cron_heavy` refreshes): the job averaged **631k buffers / 26k disk reads per call** (5,542 calls, mean 28 s, max 597 s) to build a 2,696-row view. The view's `DISTINCT ON … ORDER BY pack_listing_id, snapshotted_at DESC` was planned as an index walk fetching ~971k heap tuples one by one. EXPLAIN (ANALYZE, BUFFERS), same minute: index walk **1,148k buffers / 16.1k read / 7.2 s**, versus seq scan + in-memory sort **36.5k / 12.7k read / 9.8 s**. Also, the 08-30 watermark gate skips almost never (4,646 refreshed, 92 skipped): All Day and Golazos snapshot every 30 min, so every tick sees a new max.
+- **Not shipped:** a per-key skip-scan + LATERAL rewrite. It touched 210k buffers but read **more** from disk (30k), and it would force a drop and recreate of the 18 views that depend on the MV.
+- **Shipped:** migration `20261208150229` (md5 ce232ed4…, equal to the recorded statements).
+  - Index and bitmap scans are off, and `work_mem` is 384MB, for the `REFRESH` statement only, via `set_config(…, true)`. All three are restored right after it. A function-level `SET` would also have turned the gate's `max()` into a 36k-buffer seq scan (measured).
+  - Grants unchanged (anon false, cron_heavy true).
+  - Test copy updated, plus an assertion that the settings are restored. Pin re-pointed. Planted defect: one changed byte in the copy reds the drift guard.
+- **Verified on production:** the 7:03 AM PT tick (the first under the new body) touched **40,489 buffers**, against the 631k average. It took 9.2 s (the prior three took 21–40 s) and booked a real refresh (4,647).
+- **Watch:** blocks/call over the next day should stay near 40k. The history table grows about 330k rows a week, so the sort will spill to temp in a few weeks; that is still a sequential read.
+- **Revert:** re-apply the function body from `20260830222057_audit_20260830_mv_pack_ev_latest_refresh_watermark_gate.sql`.
+
 ### 2026-12-08 · 1:45 AM PT — overnight pass: GREEN; client-error beacon describes non-Error rejection reasons instead of `[object Object]` (Cowork cloud, unattended)
 - **Found:** 5 of the 6 `client_error` rows in 24 h were `unhandledrejection` on `/nba-top-shot/collection` (one tab, 5:28–9:33 PM PT 12-07) with message `[object Object]` and no stack: `onRejection` passed a plain-object reason to `String()`.
 - **Shipped:** `components/telemetry/ClientErrorBeacon.tsx` `rejectionMessage()` (an object's `message`, else constructor name + bounded JSON; cycle / `{}` → a fixed sentence). Two tests; planted defect (old body) fails one. Preflight 6/6.
