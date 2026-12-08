@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 5:20 PM PT — /insights/drops second pass: Pinnacle pin art, Panini supply left, Top Shot pack values (Claude cloud session, attended)
+- **Asked:** Trevor — "Keep going and improving this" (the drops page).
+- **Shipped:** (1) Pinnacle drops (no pack art in Dapper's book) show up to 3 real pins from their OWN set via `/api/public/pinnacle-image/<render_id>?v=thumb`, captioned "Pins from this set", plus the set's pin count — `pinArtForTitle` / `attachPinnacleArt` in `lib/insights/pack-calendar.ts`, one `pinnacle_catalog` read per Pinnacle drop, decoration only. (2) Panini open drops show the store's supply ("11,550 of 21,826 left") when both counts are real and some are left. (3) Top Shot packs with a page show "Value still sealed" (`gross_ev`) and "Typical pull" (`typical_ev`) from `pack_table_rows`, under the pack page's own gates (≤72 h snapshot, ≥80 % FMV coverage, survivor bias, holding/sentinel rows) and no verdict vs retail — `dropEvFromRow` / `attachTopShotEv` in `lib/insights/drops-board.ts`; a failed read sets `ev_read_ok:false` and the page says values were not loaded. Boxes/cases get no value line (their EV is the container lane).
+- **Not shipped:** a Panini store link — `nft.paniniamerica.net/<url_key>.html` rendered only the generic landing text in Chrome, so no guessed link.
+- **Tests:** `__tests__/insights-drops-pack-facts.test.ts` (12; two planted defects caught) + 4 render cases in `insights-drops-on-the-snapshot-ladder.test.tsx`.
+- **Revert:** `git revert` the commit "insights/drops: Pinnacle pin art, Panini supply, Top Shot pack values".
+
 ### 2026-12-07 · 4:35 PM PT — /insights/drops cards show pack art and pack facts (Claude cloud session, attended)
 - **Asked:** Trevor — "We need the pack images and any other data points we know of" on /insights/drops.
 - **Found:** the board payload already carried `image_url` (Top Shot book art, Panini store art), `slots`, `tier`, `pack_type`, `sport` and the publisher's `description`; the page rendered only title, price, minted and status.
