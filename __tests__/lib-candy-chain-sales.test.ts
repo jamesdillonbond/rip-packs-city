@@ -245,7 +245,7 @@ describe("runCandyChainSales", () => {
     state.collections = [{ address: COLL, name: "ICONs", chain_sig_cursor: "OLD" }, { address: OTHER, name: "Idle", chain_sig_cursor: "X0" }]
     state.hist[OTHER] = [{ signature: "X0", blockTime: 1 }]
     state.refuse = OTHER
-    const r = await runCandyChainSales(db(), { budgetMs: 60_000, now: () => NOW, fetchImpl: refusing as any, urls: [PUB, ARCH], concurrency: 2 })
+    const r = await runCandyChainSales(db(), { budgetMs: 60_000, now: () => NOW, fetchImpl: refusing as any, urls: [PUB, ARCH], concurrency: 2, retryBackoffMs: 0 })
     expect(r.ok).toBe(true)
     expect(r.rate_limited).toBe(1)
     expect(r.failed).toBe(0)
@@ -253,11 +253,11 @@ describe("runCandyChainSales", () => {
   })
   it("a run in which every collection was refused is NOT ok", async () => {
     state.refuse = COLL
-    const r = await runCandyChainSales(db(), { budgetMs: 60_000, now: () => NOW, fetchImpl: refusing as any, urls: [PUB, ARCH], concurrency: 2 })
+    const r = await runCandyChainSales(db(), { budgetMs: 60_000, now: () => NOW, fetchImpl: refusing as any, urls: [PUB, ARCH], concurrency: 2, retryBackoffMs: 0 })
     expect(r.ok).toBe(false)
     expect(r.error).toMatch(/rate_limited/)
     expect(state.updates).toEqual([])
-  }, 20_000)
+  })
   // 2026-11-22 (review of 58fbec845): a sweep can fill two Candy collections in ONE transaction. The walk skips a
   // signature already queued, so the fill for the collection NOT being walked must be parked now or never.
   it("parks a fill for another Candy collection found in the transaction being walked", async () => {
