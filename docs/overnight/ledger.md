@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-08 · 9:30 AM PT — /insights/drops: card art served card-sized through our optimizer (~100 MB → ~1 MB a full scroll) (Claude cloud session, attended)
+- **Found (live, Playwright + curl):** the cards drew Dapper's/Panini's ORIGINAL PNGs in a 200 px box — 3.6–3.8 MB each for Top Shot (WNBA Vault 3,827,192 B), 1.1 MB Panini — ~100 MB to scroll the page on a phone. Our optimizer serves the same art as WebP: WNBA Vault 384 w = 36,478 B (≈100×); a Pinnacle pin 344 KB → 10,250 B.
+- **Shipped:** `lib/insights/drop-art.ts` (`dropArtSources`: srcset 384/640/750 via `/_next/image`, ONLY for hosts in `OG_OPTIMIZER_HOSTS` — the list a test pins to `remotePatterns`; any other host keeps its original url, so no card can break). Pins go in the bare resolver form (a local url with a query 400s). `next.config.ts` `remotePatterns` gains `assets.paniniamerica.net/catalog/**`, but Panini is NOT yet in `OG_OPTIMIZER_HOSTS`: its CDN answers `application/octet-stream`, so the optimizer is verified on prod first (step 2).
+- **Revert:** `git revert` the commit "insights/drops: card-sized art through our optimizer".
+
 ### 2026-12-08 · 9:13 AM PT — /insights/drops supply: refutation floor counts opens seen BY Dapper's summary time (Claude cloud session, attended)
 - **Found:** the first supply ship showed supply on only 5 Top Shot drops: `atlasTierCounts` rejected 5 of the 6 packs still being opened as "refuted", because the floor (`observed_packs_opened`) counts opens made AFTER Dapper's summary. Counted up to `summary_fetched_at` (`pack_rips.sealed_at`), Dapper and our chain record agree exactly on 5 of 6 and within one open on the sixth (8962: 1,512 = 1,512).
 - **Shipped:** `attachSupplyAndResale` passes the time-scoped count (one index-only `count(*)` per dist, 2.9 ms / 360 buffers at the largest) into the unchanged gate; a failed count states no supply. Test pinned on the 8962 case (planted all-opens floor fails it).
