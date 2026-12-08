@@ -6,7 +6,6 @@
 
 ## STEER — added 2026-12-06 ~12:10 PM PT (Cowork cloud, Pinnacle audit second pass; Trevor: "Don't leave anything unresolved") — two Pinnacle reads owed, and what not to re-file
 
-1. **The Tue 12-08 Pinnacle wallet-backlog read is a standalone scheduled task** (`RPC: Pinnacle wallet backlog cleared? (12-08)`, 1:07 PM PT, `trig_01LPRT6sZDx5UQYymcCeNvdD`); it writes its own line and deletes this item. The night pass files only a STUCK lane before then (`pinnacle-wmc-render-id` finding far more than it writes). Do NOT bulk-fill `render_id` from `pinnacle_mint_events`: the cost is the write and the derive step is time-bounded (numbers in `docs/strategy/collections/disney-pinnacle.md`, "Wallet-cache backlog").
 2. **Do not re-file "the Pinnacle Sniper is empty".** Since 12-06 it lists price drops: listings 10 %+ under the MEDIAN of the pin's own sales in the last 30 days (`get_pinnacle_recent_sales_medians`, HIGH / MEDIUM pins with 3+ sales). A dozen rows is a normal board; zero on a quiet day is a real answer and the empty state says what is compared. ⛔ Never swap the median for `fmv_wap_usd` (an average one outlier sale moves; it published a $1 ask as "76 % under").
 3. The `_askcap` falsifier read is already scheduled (`RPC: Pinnacle askcap + wallet-backfill deadline falsifiers (12-09)`); nothing to do before it.
 

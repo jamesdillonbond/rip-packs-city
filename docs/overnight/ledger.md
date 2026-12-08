@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-08 · 1:09 PM PT — 📖 Pinnacle wallet-cache backlog read: DRAINING, 13,405 left (scheduled one-time task, cloud; docs only, DB read-only)
+- **Read:** 13,405 Disney Pinnacle `wallet_moments_cache` rows without a `render_id` at 1:08 PM PT (48,015 at 11:50 AM PT 12-06; 46,005 at 2:15 PM PT 12-06); 0 named-but-underived. `pinnacle-wmc-render-id` wrote 1,000 on each of its last 48 runs, 0 unresolvable, 1 `ok=false` (2:37 PM PT 12-06, derive lock timeout, self-healed next run). About 14,400 new unnamed rows arrived in the two days, so the net fall is ~695 an hour, not 1,000: clears between ~2:40 AM and ~8:30 AM PT Wed 12-09. Not stuck; nothing changed.
+- **Docs:** `↳ Read 12-08` line on the "Wallet-cache backlog" bullet in `docs/strategy/collections/disney-pinnacle.md`; item 1 of the 12-06 ~12:10 PM PT steer deleted from `focus.md` (it was this check).
+- **Revert:** `git revert` this commit (docs only).
+
 ### 2026-12-08 · 10:42 AM PT — 🧹 biweekly context hygiene: ledger/focus rolled, 14 handoffs archived (rpc-context-hygiene, scheduled; docs only)
 - **Ledger:** entries 2026-11-23 → 2026-11-10 (732 entries, 3,559 lines) appended verbatim to [ledger-archive-2026-H2.md](ledger-archive-2026-H2.md); ledger.md 11,146 → ~7,590 lines. Header pointer now "older than 2026-11-24". Declined / Shipped / Queued legacy headers kept.
 - **Focus:** dated STEER blocks 2026-11-29 → 2026-11-17 (262 lines) rolled to [focus-archive-2026-H2.md](focus-archive-2026-H2.md); focus.md 115 KB → 35 KB. Both 11-30 steers KEPT on purpose (the thp-leg-panini phase-2 "do not disable triggers" rule is due ~12-08). The 11-29 job-851 steer rolled: 851 resumed 12-01, falsifier passed 12-06.
