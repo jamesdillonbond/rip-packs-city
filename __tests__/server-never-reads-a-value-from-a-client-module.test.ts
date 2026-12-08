@@ -45,8 +45,22 @@ function walk(dir: string, out: string[] = []): string[] {
   return out
 }
 
+// ⏱ 2026-12-08: comment-stripping ran up to FOUR times per file (isClient in each of the three passes +
+// the import scan) over ~4,900 files incl. a 500 KB route, and this guard timed out at vitest's 30 s on a
+// slow CI runner (run 48113004312, 30,589 ms; 13.7–20.8 s on the six runs around it) — a check that did
+// not run reads the same as one that failed. Strip once per source; what is checked is unchanged.
+const strippedCache = new Map<string, string>()
+function stripped(src: string): string {
+  let s = strippedCache.get(src)
+  if (s === undefined) {
+    s = stripComments(src) as string
+    strippedCache.set(src, s)
+  }
+  return s
+}
+
 function isClient(src: string): boolean {
-  return /^\s*["']use client["']/.test(stripComments(src))
+  return /^\s*["']use client["']/.test(stripped(src))
 }
 
 /** client file -> its exported non-function consts. */
@@ -54,7 +68,7 @@ export function clientValueExports(files: Record<string, string>): Record<string
   const out: Record<string, string[]> = {}
   for (const [f, src] of Object.entries(files)) {
     if (!isClient(src)) continue
-    for (const m of stripComments(src).matchAll(/^export const ([A-Za-z_$][\w$]*)\s*(?::[^=\n]+)?=\s*([^\n]{0,40})/gm)) {
+    for (const m of stripped(src).matchAll(/^export const ([A-Za-z_$][\w$]*)\s*(?::[^=\n]+)?=\s*([^\n]{0,40})/gm)) {
       if (FUNCTION_INIT.test(m[2].trim())) continue
       ;(out[f] ??= []).push(m[1])
     }
@@ -67,7 +81,7 @@ export function clientFunctionExports(files: Record<string, string>): Record<str
   const out: Record<string, string[]> = {}
   for (const [f, src] of Object.entries(files)) {
     if (!isClient(src)) continue
-    const s = stripComments(src)
+    const s = stripped(src)
     for (const m of s.matchAll(/^export (?:async )?function ([a-z][\w$]*)/gm)) (out[f] ??= []).push(m[1])
     for (const m of s.matchAll(/^export const ([a-z][\w$]*)\s*(?::[^=\n]+)?=\s*(?:async\s*)?(?:\(|function\b)/gm)) (out[f] ??= []).push(m[1])
   }
@@ -82,7 +96,7 @@ export function violations(files: Record<string, string>): string[] {
   const hits: string[] = []
   for (const [f, src] of Object.entries(files)) {
     if (isClient(src)) continue
-    for (const m of stripComments(src).matchAll(/import\s+(?!type\b)([^;]*?)\s+from\s+["']([^"']+)["']/g)) {
+    for (const m of stripped(src).matchAll(/import\s+(?!type\b)([^;]*?)\s+from\s+["']([^"']+)["']/g)) {
       const spec = m[2]
       const base = spec.startsWith("@/") ? spec.slice(2) : spec.startsWith(".") ? join(dirname(f), spec) : null
       if (!base) continue
