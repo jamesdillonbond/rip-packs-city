@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-08 · 1:45 AM PT — overnight pass: GREEN; client-error beacon describes non-Error rejection reasons instead of `[object Object]` (Cowork cloud, unattended)
+- **Found:** 5 of the 6 `client_error` rows in 24 h were `unhandledrejection` on `/nba-top-shot/collection` (one tab, 5:28–9:33 PM PT 12-07) with message `[object Object]` and no stack: `onRejection` passed a plain-object reason to `String()`.
+- **Shipped:** `components/telemetry/ClientErrorBeacon.tsx` `rejectionMessage()` (an object's `message`, else constructor name + bounded JSON; cycle / `{}` → a fixed sentence). Two tests; planted defect (old body) fails one. Preflight 6/6.
+- **Health:** security `[]` ×4, stalled `[]`, trust breaches 0, Top Shot 7 d published within ±25 % 65.5 % (ratio 1.000), HIGH+MED Top Shot 7,228 / All Day 1,711. Job 834 since its 5:27 PM fix: 85/85 ok to 1:05 AM PT, max 68.5 s (close condition runs to 6 PM 12-08). Handoff `docs/handoff-2026-12-08-overnight-pass.md`.
+- **Revert:** `git revert` the commit "telemetry: client-error beacon describes non-Error rejection reasons". **Metric:** `client_error` rows with message `[object Object]` written after the deploy = 0.
+
 ### 2026-12-07 · 11:12 PM PT — `lib/entity-section-rpc.ts` comment: the #266 cache is a fallback, not a load reduction (Claude Code local; comment only)
 
 Carries the 10:35 PM measured correction into the code comment (calls/min unchanged across the deploy). No behaviour change. Preflight 6/6. **Revert:** `git revert` this commit.
