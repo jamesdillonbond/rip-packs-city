@@ -3586,8 +3586,10 @@ const PINS = [
     // advanced. Only the live check (`npm run db:pins:check`) saw the drift —
     // the SQL test re-creates the function from its own embedded copy, so it
     // stayed green against text that no longer ran anywhere.
+    // Re-pointed 2026-12-08: 20261208150229 runs the REFRESH with index/bitmap scans off (a seq scan +
+    // sort reads the history heap once: 36.5k buffers vs 1.15M) and restores the settings after it.
     migration:
-      "supabase/migrations/20260830222057_audit_20260830_mv_pack_ev_latest_refresh_watermark_gate.sql",
+      "supabase/migrations/20261208150229_audit_20261208_pack_ev_latest_refresh_reads_the_heap_once.sql",
   },
   {
     fn: "refresh_allday_pack_realized",

@@ -45,7 +45,7 @@
 -- (supabase/migrations/20260816080000_audit_20260816_snapshot_remaining_scheduled_mv_and_rollup_writers.sql),
 -- pulled from live prod via pg_get_functiondef on 2026-08-16 — EXCEPT
 -- refresh_mv_pack_ev_latest, which 20260830222057 replaced with a watermark
--- gate and which is pinned to THAT migration instead (see §1c).
+-- gate and which is pinned to its own migrations instead (20260830222057, then 20261208150229; see §1c).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -140,17 +140,32 @@ AS $function$
 DECLARE
   v_hist_max timestamptz;
   v_seen timestamptz;
+  v_idx text;
+  v_bmp text;
+  v_mem text;
 BEGIN
   -- ~1 ms via idx_pack_ev_history_snapshotted_at_desc
   SELECT max(snapshotted_at) INTO v_hist_max FROM public.pack_ev_history;
   SELECT last_seen_snapshot INTO v_seen FROM public.mv_pack_ev_latest_refresh_state WHERE id;
   IF v_hist_max IS NOT NULL AND v_seen IS NOT NULL AND v_hist_max <= v_seen THEN
-    -- Nothing new since the last refresh: snapshots land hourly, this job runs
-    -- every 30 minutes, so ~half of all ticks take this branch.
+    -- Nothing new since the last refresh. Rare since All Day / Golazos snapshot every 30 min (2026-12-08:
+    -- 4,646 refreshed vs 92 skipped), but correct and ~1 ms.
     UPDATE public.mv_pack_ev_latest_refresh_state SET skipped_count = skipped_count + 1 WHERE id;
     RETURN;
   END IF;
+  -- 2026-12-08: read the history heap ONCE (seq scan + sort, 36.5k buffers) instead of walking
+  -- idx_pack_ev_history_listing_time tuple by tuple (1.15M buffers). For this statement only; restored below
+  -- so the gate above keeps its index probe on the next call in the same session.
+  v_idx := current_setting('enable_indexscan');
+  v_bmp := current_setting('enable_bitmapscan');
+  v_mem := current_setting('work_mem');
+  PERFORM set_config('enable_indexscan', 'off', true);
+  PERFORM set_config('enable_bitmapscan', 'off', true);
+  PERFORM set_config('work_mem', '384MB', true);
   REFRESH MATERIALIZED VIEW CONCURRENTLY public.mv_pack_ev_latest;
+  PERFORM set_config('enable_indexscan', v_idx, true);
+  PERFORM set_config('enable_bitmapscan', v_bmp, true);
+  PERFORM set_config('work_mem', v_mem, true);
   UPDATE public.mv_pack_ev_latest_refresh_state
      SET last_seen_snapshot = v_hist_max, refreshed_at = now(), refreshed_count = refreshed_count + 1
    WHERE id;
@@ -382,7 +397,7 @@ SELECT _assert_eq(
   '...and it is mv_topshot_misattrib_candidates that moved'
 );
 
--- ── 1c. The watermark GATE's own contract (migration 20260830222057) ───────
+-- ── 1c. The watermark GATE's own contract (migrations 20260830222057, 20261208150229) ─
 -- ⚠ WHY THIS EXISTS. §1 above only proves the wrapper still refreshes when the
 -- gate is open, and it is seeded open on purpose — so on its own it would pass
 -- just as happily against the pre-gate one-liner. Nothing would then pin the
@@ -412,6 +427,28 @@ SELECT _assert_eq(
      FROM public.mv_pack_ev_latest_refresh_state), 'true',
   '...and it adopts the history watermark it just refreshed through'
 );
+
+-- 2026-12-08: the REFRESH runs with index/bitmap scans off and work_mem raised (a seq scan + sort reads the
+-- history heap once instead of walking it by index). Those are set_config(..., true) — transaction-local — so
+-- the function must RESTORE them, or the rest of the caller's transaction (here: this whole test) plans
+-- without indexes. Seeded to known values first so the assertion cannot pass by coincidence.
+SELECT set_config('enable_indexscan', 'on', true), set_config('enable_bitmapscan', 'on', true), set_config('work_mem', '4MB', true);
+UPDATE public.__mv_src SET n = 30 WHERE n <> -1;
+UPDATE public.mv_pack_ev_latest_refresh_state SET last_seen_snapshot = NULL;
+SELECT public.refresh_mv_pack_ev_latest();
+SELECT _assert_eq(
+  current_setting('enable_indexscan') || '/' || current_setting('enable_bitmapscan') || '/' || current_setting('work_mem'),
+  'on/on/4MB',
+  'the planner settings the REFRESH runs under are restored after it — the caller keeps its indexes'
+);
+SELECT _assert_eq(
+  (SELECT n::text FROM public.mv_pack_ev_latest), '30',
+  '...and the refresh under those settings still moved the view'
+);
+UPDATE public.__mv_src SET n = 31 WHERE n <> -1;
+UPDATE public.mv_pack_ev_latest_refresh_state
+   SET last_seen_snapshot = NULL, refreshed_count = 0, skipped_count = 0;
+SELECT public.refresh_mv_pack_ev_latest();
 
 -- The gate is now CLOSED: same watermark, so the next call must skip even though
 -- the source moved. If the gate were reverted the view would follow to 32 here.
