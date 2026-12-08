@@ -102,8 +102,11 @@
 // activity" as current. ⚠ Outside a Next request (vitest, scripts) the data cache does
 // not exist and unstable_cache throws an invariant error; that is NOT a read failure, so
 // it falls through to the plain live read. The cache can cost a section nothing.
-// Side effect, intended: crawler traffic on entity pages stops reaching Postgres more
-// than once per section per 10 min, which removes load from the IO spells themselves.
+// ⚠ It does NOT reduce database load (measured 2026-12-07 10:12–10:35 PM PT, PostgREST calls/min
+// before → after the deploy: get_edition_recent_sales 119 → 138, get_player_top_sales 19 → 20,
+// get_set_activity 13 → 13). ISR already regenerates each page at most once per 10 min, so the
+// same key is rarely asked twice inside the fresh window. What it buys is the FALLBACK, and only
+// for an entity whose previous good read is ≤ LAST_GOOD_MAX_AGE_MS old.
 import { unstable_cache } from "next/cache"
 import { supabaseAdmin } from "@/lib/supabase"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
