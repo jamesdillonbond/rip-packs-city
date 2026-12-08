@@ -32,6 +32,14 @@ describe("pinArtForTitle", () => {
     expect(pinArtForTitle("Gingerbread Vol.1", rows)).toEqual({ art: [], setPins: null })
   })
 
+  it("shows one pin per design before repeating a design's variants", () => {
+    const set = "Disney • D23 2026 Vol.1"
+    const rows = ["ELSA-E2", "ELSA-E3", "ELSA-E4", "MICK-E2", "STCH-E2"].map((x) => pin(`OEEV1-D231-${x}`, set))
+    expect(pinArtForTitle("D23 2026 Vol.1", rows).art.map((a) => a.render_id)).toEqual(["OEEV1-D231-ELSA-E2", "OEEV1-D231-MICK-E2", "OEEV1-D231-STCH-E2"])
+    const one = ["FRIE-E2", "FRIE-E3", "FRIE-E4"].map((x) => pin(`OEEV3-TRAD-${x}`, "Disney • Trading Event Vol.3"))
+    expect(pinArtForTitle("Trading Event Vol.3", one).art).toHaveLength(3)
+  })
+
   it("an Open Edition title keeps to its bracketed edition type", () => {
     const rows = [
       pin("OEEV1-D231-ELSA-E2", "Disney • D23 2026 Vol.1", { edition_type: "Open Event Edition" }),

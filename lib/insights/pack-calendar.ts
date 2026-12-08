@@ -645,11 +645,22 @@ export function pinArtForTitle(title: string, rows: PinArtRow[], max = 3): { art
   const withArt = mine
     .filter((r) => r.render_id && r.thumbnail_url && /^[A-Za-z0-9-]+$/.test(r.render_id))
     .sort((a, b) => Number(!!b.is_chaser) - Number(!!a.is_chaser) || String(a.render_id).localeCompare(String(b.render_id)))
+  // One pin per DESIGN first (render_id minus its last segment, the variant): D23 2026 Vol.1 showed
+  // three Elsa variants side by side (2026-12-07). Repeats fill in only when the set has fewer designs.
+  const design = (id: string) => id.replace(/-[^-]+$/, "")
   const art: PinArt[] = []
+  const push = (r: PinArtRow) => art.push({ render_id: r.render_id!, src: `/api/public/pinnacle-image/${r.render_id}?v=thumb`, chaser: !!r.is_chaser })
+  const seenDesigns = new Set<string>()
+  for (const r of withArt) {
+    if (art.length >= max) break
+    if (seenDesigns.has(design(r.render_id!))) continue
+    seenDesigns.add(design(r.render_id!))
+    push(r)
+  }
   for (const r of withArt) {
     if (art.length >= max) break
     if (art.some((x) => x.render_id === r.render_id)) continue
-    art.push({ render_id: r.render_id!, src: `/api/public/pinnacle-image/${r.render_id}?v=thumb`, chaser: !!r.is_chaser })
+    push(r)
   }
   return { art, setPins: ids.size || null }
 }
