@@ -7,6 +7,8 @@
 // drops"; a delivered pre-order / draw is ended; no price or time is invented.
 
 import { fetchPackCalendar, type PackCalendarDrop, type PackCalendarResult } from "@/lib/insights/pack-calendar"
+import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections"
+import { fetchContainerContents } from "@/lib/pack-dist/fetchers"
 import { detectHoldingPack, isEvSnapshotStale, isSurvivorBiased } from "@/lib/pack-dist-verdict"
 import { DROP_CORRECTIONS, MANUAL_DROPS, type DropCorrection, type ManualDrop } from "@/lib/insights/manual-drops"
 
@@ -21,6 +23,19 @@ export interface DropsBoardItem extends PackCalendarDrop {
    * page judges EV only against a live resale ask. Absent with no fresh (≤72 h) snapshot.
    */
   ev?: DropEv
+  /**
+   * Top Shot boxes and cases with a page (2026-12-07): the two totals that page's "What's inside"
+   * panel states, from the same reader (fetchContainerContents): rip_ev = Σ count × inner pack EV,
+   * withheld unless EVERY inner pack is priced; sealed_value = Σ count × inner pack lowest ask,
+   * withheld unless every inner pack is listed. Absent when both are withheld or there is no recipe.
+   */
+  container?: ContainerValue
+}
+
+export interface ContainerValue {
+  rip_ev: number | null
+  sealed_value: number | null
+  packs: number
 }
 
 export interface DropEv {
@@ -53,7 +68,8 @@ export async function fetchDropsBoard(sb: any, now = new Date(), fetchImpl: type
     for (const r of (data ?? []) as { dist_id: string }[]) live.add(String(r.dist_id))
   }
   const drops: DropsBoardItem[] = cal.drops.map((d) => ({ ...d, page_live: d.kind === "trade_in" ? true : onPackBook(d) && live.has(d.dist_id) }))
-  const evReadOk = await attachTopShotEv(sb, drops, now)
+  const [packEvOk, containerOk] = await Promise.all([attachTopShotEv(sb, drops, now), attachContainerValues(sb, drops)])
+  const evReadOk = packEvOk && containerOk
   return {
     complete: cal.complete,
     complete_at: cal.complete_at,
@@ -224,4 +240,30 @@ export function dropTags(d: DropsBoardItem): string[] {
   if (d.tier && d.collection !== "disney_pinnacle") out.push(titleCase(d.tier.replace(/_/g, " ")))
   if (d.sport) out.push(titleCase(d.sport))
   return out
+}
+
+const isContainer = (d: DropsBoardItem) => /^(box|case)$/i.test(d.pack_type ?? "")
+
+// Top Shot boxes and cases with a page: the pack page's own container totals. Returns false when a
+// read failed (the page says values were not loaded); a container with no recipe or no priced
+// total gets nothing, which is not a failure.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function attachContainerValues(sb: any, drops: DropsBoardItem[], fetchImpl = fetchContainerContents): Promise<boolean> {
+  const want = drops.filter((d) => d.collection === "nba_top_shot" && d.page_live && isContainer(d))
+  let ok = true
+  for (const d of want) {
+    try {
+      const r = await fetchImpl(COLLECTION_UUID_BY_SLUG["nba-top-shot"], "nba-top-shot", d.dist_id, sb)
+      if (!r.ok) {
+        ok = false
+        continue
+      }
+      const c = r.data
+      if (c && (c.ripEv != null || c.sealedValue != null)) d.container = { rip_ev: c.ripEv, sealed_value: c.sealedValue, packs: c.packCount }
+    } catch (e) {
+      console.warn(`[drops-board] container(${d.dist_id}): ${e instanceof Error ? e.message : String(e)}`)
+      ok = false
+    }
+  }
+  return ok
 }

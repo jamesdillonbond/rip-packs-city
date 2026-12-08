@@ -89,6 +89,22 @@ function DropCard({ d }: { d: DropsBoardItem }) {
         </div>
       ) : null}
       {desc ? <p className="dr-desc">{desc}</p> : null}
+      {d.container && (d.container.rip_ev != null || d.container.sealed_value != null) ? (
+        <dl className="dr-ev">
+          {d.container.rip_ev != null ? (
+            <div>
+              <dt>Rip EV · open all</dt>
+              <dd>≈ {usd(d.container.rip_ev)}</dd>
+            </div>
+          ) : null}
+          {d.container.sealed_value != null ? (
+            <div>
+              <dt>Packs inside sell for</dt>
+              <dd>≈ {usd(d.container.sealed_value)}</dd>
+            </div>
+          ) : null}
+        </dl>
+      ) : null}
       {d.ev && (d.ev.sealed_value != null || d.ev.typical_pull != null) ? (
         <dl className="dr-ev">
           {d.ev.sealed_value != null ? (

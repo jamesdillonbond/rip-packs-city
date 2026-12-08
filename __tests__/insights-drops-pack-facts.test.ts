@@ -6,7 +6,7 @@
 //   - a failed value read is reported (ev_read_ok false), never as "no value".
 import { describe, it, expect } from "vitest"
 import { pinArtForTitle, buildPaniniDrops, type PinArtRow, type PaniniDropSourceRow } from "@/lib/insights/pack-calendar"
-import { dropEvFromRow, attachTopShotEv, type PackEvRow, type DropsBoardItem } from "@/lib/insights/drops-board"
+import { dropEvFromRow, attachTopShotEv, attachContainerValues, type PackEvRow, type DropsBoardItem } from "@/lib/insights/drops-board"
 
 const pin = (render_id: string, set_name: string, over: Partial<PinArtRow> = {}): PinArtRow => ({
   render_id,
@@ -176,5 +176,48 @@ describe("attachTopShotEv", () => {
     const ok = await attachTopShotEv(sbWith({ data: null, error: { message: "timeout" } }), drops, now)
     expect(ok).toBe(false)
     expect(drops[0].ev).toBeUndefined()
+  })
+})
+
+describe("attachContainerValues — the pack page's box/case totals", () => {
+  const box = (over: Partial<DropsBoardItem> = {}): DropsBoardItem =>
+    ({
+      collection: "nba_top_shot",
+      dist_id: "8967",
+      title: "Origins Box",
+      tier: "legendary",
+      pack_type: "box",
+      kind: "rsvp",
+      slots: 6,
+      retail_usd: 250,
+      start_time: "2026-12-05T20:00:00Z",
+      end_time: null,
+      status: "open",
+      detail_href: "/nba-top-shot/pack/dist/8967",
+      page_live: true,
+      ...over,
+    }) as DropsBoardItem
+  const contents = (ripEv: number | null, sealedValue: number | null) => ({
+    ok: true,
+    data: { source: "description" as const, lines: [], packCount: 6, ripEv, sealedValue, unpricedLines: 0, unlistedLines: 0 },
+  })
+  it("reads only page-live Top Shot boxes and cases, and attaches the stated totals", async () => {
+    const seen: string[] = []
+    const drops = [box(), box({ dist_id: "8968", pack_type: "case" }), box({ dist_id: "8966", pack_type: "pack" }), box({ dist_id: "9", page_live: false })]
+    const ok = await attachContainerValues({}, drops, async (_c, _s, id) => {
+      seen.push(id)
+      return id === "8967" ? contents(312.4, 287) : contents(null, null)
+    })
+    expect(ok).toBe(true)
+    expect(seen).toEqual(["8967", "8968"])
+    expect(drops[0].container).toEqual({ rip_ev: 312.4, sealed_value: 287, packs: 6 })
+    // both totals withheld (an unpriced inner pack) → nothing on the card, not "$0"
+    expect(drops[1].container).toBeUndefined()
+  })
+  it("a failed read is reported and attaches nothing", async () => {
+    const drops = [box()]
+    expect(await attachContainerValues({}, drops, async () => ({ ok: false, data: null }))).toBe(false)
+    expect(await attachContainerValues({}, drops, async () => { throw new Error("timeout") })).toBe(false)
+    expect(drops[0].container).toBeUndefined()
   })
 })

@@ -1,11 +1,19 @@
 // app/api/og/insights/drops/route.tsx — OG card for /insights/drops ("Pack drops this week").
 // 1200x630 PNG via next/og from the live pack calendar, so a shared link previews the actual
 // week's drops. Hardcoded hex colours are the documented Satori CSS-var exception every insights
-// OG route shares (Satori cannot resolve CSS vars). Brand art only — no pack art or player photos.
+// OG route shares (Satori cannot resolve CSS vars).
+//
+// PACK ART (2026-12-07; Trevor 11-29: "can we include pack art on these graphics?" — the weekly X image
+// got it then, this card did not): each grid card shows its OWN drop's art — Dapper's / Panini's pack
+// image, or for Pinnacle (no pack art in Dapper's book) a pin from the drop's own set (pin_art[0]).
+// Fetched through lib/og/img-data.ts (bounded, byte-capped, optimizer-sized) and kept BY POSITION
+// (ogImageDataUriSlots), so a failed fetch leaves that card without art — never another drop's art.
+// No player photos.
 import { ImageResponse } from "next/og"
 import { NextRequest } from "next/server"
 import { brandFonts, brandFamilies, ogCacheHeaders } from "@/lib/og/brand-fonts"
 import { ogFetch } from "@/lib/og/og-fetch"
+import { ogImageDataUriSlots } from "@/lib/og/img-data"
 import { dropStatusLine } from "@/lib/insights/drops-board"
 import type { PackCalendarDrop } from "@/lib/insights/pack-calendar"
 import { getCollection } from "@/lib/collections"
@@ -65,6 +73,16 @@ export async function GET(req: NextRequest) {
   }
   const grid = live.length <= GRID_MAX
   const L = layout(live.length)
+  // Art only where the grid card can hold it beside the title (the list fallback has no room).
+  const artH = Math.max(0, L.h - 22)
+  const showArt = grid && live.length > 0 && artH >= 48
+  const art: Array<string | null> = showArt
+    ? await ogImageDataUriSlots(
+        live.map((d) => d.image_url ?? d.pin_art?.[0]?.src ?? null),
+        { timeoutMs: 4500 },
+      ).catch(() => live.map(() => null))
+    : live.map(() => null)
+  const artW = Math.round(artH * 0.72)
   // List fallback (more than GRID_MAX drops): two columns of one line each, sized to fit.
   const perCol = Math.ceil(live.length / 2)
   // perCol is 0 only with no drops, where the list is not rendered: no divisor to guard.
@@ -82,13 +100,19 @@ export async function GET(req: NextRequest) {
             {live.map((d, i) => {
               const c = getCollection(d.collection.replace(/_/g, "-"))
               return (
-                <div key={i} style={{ display: "flex", flexDirection: "column", width: L.w, height: L.h, padding: L.pad, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.12)", borderTop: `4px solid ${c?.accent ?? "#E03A2F"}`, borderRadius: 10, overflow: "hidden" }}>
+                <div key={i} style={{ display: "flex", flexDirection: "row", alignItems: "stretch", width: L.w, height: L.h, padding: L.pad, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.12)", borderTop: `4px solid ${c?.accent ?? "#E03A2F"}`, borderRadius: 10, overflow: "hidden" }}>
+                  {art[i] ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- satori renders <img>; a prefetched data URI
+                    <img src={art[i]!} alt={`${d.title} art`} width={artW} height={artH} style={{ width: artW, height: artH, objectFit: "contain", marginRight: 12, flexShrink: 0 }} />
+                  ) : null}
+                  <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", fontSize: L.label, letterSpacing: 1.5, color: "rgba(255,255,255,0.6)" }}>{(c?.label ?? d.collection).toUpperCase()}</div>
                   <div style={{ display: "flex", fontSize: L.title, fontWeight: 900, lineHeight: 1.02, marginTop: 4 }}>{d.title.toUpperCase()}</div>
                   <div style={{ display: "flex", flex: 1 }} />
                   <div style={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", columnGap: 10 }}>
                     {d.retail_usd != null ? <div style={{ display: "flex", fontSize: L.price }}>{usd(d.retail_usd)}</div> : null}
                     <div style={{ display: "flex", fontSize: L.status, color: d.status === "upcoming" ? "#FBBF24" : "#FF4D40" }}>{dropStatusLine(d)}</div>
+                  </div>
                   </div>
                 </div>
               )

@@ -219,3 +219,13 @@ describe("/insights/drops second-pass card facts", () => {
     expect(await page()).not.toContain("Pack values were not loaded")
   })
 })
+
+describe("/insights/drops box/case totals", () => {
+  it("renders the pack page's two totals, and only the ones present", async () => {
+    ladder.result = { payload: { board: board({ drops: [{ ...drop, pack_type: "box", container: { rip_ev: 312.4, sealed_value: null, packs: 6 } }] }), fetchedAt: "2026-12-06T23:00:00Z" }, source: "live" }
+    const html = await page()
+    expect(html).toContain("Rip EV · open all")
+    expect(html).toContain("≈ $312")
+    expect(html).not.toContain("Packs inside sell for")
+  })
+})
