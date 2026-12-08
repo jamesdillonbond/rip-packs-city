@@ -1,0 +1,22 @@
+# `rpc-topshot-map-atlas-reconcile` (job 818): a daily full scan of 2.45M Atlas events that finds 0–2 rows, now at its 300 s wall
+
+**Filed:** 2026-12-07 7:10 PM PT, Claude Code (local, attended). Source: RPC Sentinel 6:04 PM PT CRITICAL "Pipeline Success Coverage" (`topshot-map-atlas-reconcile` 0/1 ok, statement timeout).
+
+## Measured
+
+- Job 818 runs `SET statement_timeout = '300s'; SELECT public.reconcile_topshot_map_with_atlas(500)` daily at 4:47 AM PT, as postgres.
+- Durations 11-29 → 12-07: 86, 82, 93, 102, 114, 112, 96, **176**, **300 (timeout)**. The trend rose before 12-07's overnight IO spell, so this is not only the spell.
+- The candidate step aggregates **every** Top Shot row of `topshot_atlas_market_events` (`GROUP BY nft_id … HAVING count(DISTINCT (set_id_onchain, play_id_onchain)) = 1`) and then joins `topshot_moment_subeditions`. The table holds ~2.45M rows and 1.6 GB, and grows every day.
+- Yield: 12-05 found 2 and repointed 2; 12-06 found 0; 12-07 timed out. The pass is a whole-table scan to find almost nothing.
+- Failure is harmless as written. The candidate insert and apply run inside one `BEGIN … EXCEPTION` block, so a timeout writes nothing and logs `ok=false`. There is no cursor to strand.
+
+## Not done tonight (and why)
+
+- **No `cron_heavy` move.** That would buy time but keep a full daily scan that grows without bound, the class CLAUDE.md calls "size the MARGINAL set".
+- **No body change.** The candidate rule depends on an nft's whole event history (exactly one distinct set/play) and on `topshot_moment_subeditions`, which changes independently. Making it incremental needs a decision about which side triggers a re-check.
+
+## Suggested (night pass or an attended session)
+
+1. Make the candidate set incremental. Re-check only nft_ids whose Atlas events arrived since the last clean run (`last_seen_at`/`first_seen_at`, with a stored cursor), plus nft_ids whose `topshot_moment_subeditions` row changed since then. Run a full sweep weekly, not daily.
+2. If (1) waits, move job 818 to `cron_heavy` (600 s), as was done for jobs 828→986 and 810→987 today. Both need only EXECUTE if the function is SECURITY DEFINER; check `prosecdef` first. 810 was not, and 20261208030324 shows the ALTER.
+3. The next run is 12-08 4:47 AM PT. A second timeout makes this a standing CRITICAL on the sentinel until fixed.
