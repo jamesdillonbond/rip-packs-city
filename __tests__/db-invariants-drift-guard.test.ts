@@ -1949,8 +1949,8 @@ const PINS = [
   {
     fn: "get_moment_detail",
     test: "supabase/tests/get_moment_detail.sql",
-    // Re-pointed 2026-10-27: the price band reads sales_market (buybacks never enter it).
-    migration: "supabase/migrations/20261027173341_audit_20261027_review_1025_product_packs_all_set_ids_and_moment_band_market_sales.sql",
+    // Re-pointed 2026-12-08: last_sale probes nft_id and edition+serial by index (was 2026-10-27, band reads sales_market).
+    migration: "supabase/migrations/20261208180443_audit_20261208_moment_detail_last_sale_probes_by_index.sql",
   },
   // ── 2026-07-29 batch 2: more high-traffic read RPCs ─────────────────────────
   {

@@ -14,7 +14,9 @@
 --     count<5) both yield NULL — no fabricated price range;
 --   * serial_specific resolves from the moments row, with owner_address falling
 --     back to wallet_moments_cache and last_sale falling back to an edition+serial
---     match when there's no direct moment_id sale;
+--     match when there's no direct moment_id sale; on the wallet_moments_cache path the
+--     newer of the nft_id match and the edition+serial match wins, and a $0 serial-only
+--     match is not a last sale (2026-12-08);
 --   * recent_sales labels a bare int:int Top Shot edition as the 'Standard' parallel;
 --   * price_band_30d counts market sales only — a buyback purchase never enters it (2026-10-27);
 --   * recent_sales.buyback is true exactly when the buyer is a buyback wallet OF THIS
@@ -22,8 +24,8 @@
 --   * similar_editions surfaces same-player editions.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261027173341_audit_20261027_review_1025_product_packs_all_set_ids_and_moment_band_market_sales.sql;
--- repointed 2026-10-27: the price band reads sales_market; 2026-10-25 for the buyback flag; 2026-10-19 from 20260726016000 when the legacy-key ask moved to the render floor);
+-- (supabase/migrations/20261208180443_audit_20261208_moment_detail_last_sale_probes_by_index.sql;
+-- repointed 2026-12-08: last_sale probes nft_id and edition+serial by index; 2026-10-27: the price band reads sales_market; 2026-10-25 for the buyback flag; 2026-10-19 from 20260726016000 when the legacy-key ask moved to the render floor);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -268,13 +270,25 @@ BEGIN
                                     'marketplace', s.marketplace)
           FROM sales s WHERE s.moment_id = m.id ORDER BY s.sold_at DESC LIMIT 1
         ), (
-          SELECT jsonb_build_object('price_usd', s.price_usd, 'sold_at', s.sold_at,
-                                    'buyer_address', s.buyer_address, 'seller_address', s.seller_address,
-                                    'marketplace', s.marketplace)
-          FROM sales s
-          WHERE s.edition_id = v_resolved.edition_id
-            AND (s.nft_id = m.nft_id OR (m.serial_number IS NOT NULL AND s.serial_number = m.serial_number))
-          ORDER BY s.sold_at DESC LIMIT 1
+          -- 2026-12-08: two index probes, newest wins. One OR over the edition's sales read every
+          -- sale it has (8,948 buffers on a 17k-sale UFC edition; /moment/<id> blew its 4 s budget).
+          -- The serial leg reads price_usd > 0 sales only (idx_sales_*_edition_serial_sold is partial).
+          SELECT jsonb_build_object('price_usd', x.price_usd, 'sold_at', x.sold_at,
+                                    'buyer_address', x.buyer_address, 'seller_address', x.seller_address,
+                                    'marketplace', x.marketplace)
+          FROM (
+            (SELECT s.price_usd, s.sold_at, s.buyer_address, s.seller_address, s.marketplace
+             FROM sales s
+             WHERE s.edition_id = v_resolved.edition_id AND s.nft_id = m.nft_id
+             ORDER BY s.sold_at DESC LIMIT 1)
+            UNION ALL
+            (SELECT s.price_usd, s.sold_at, s.buyer_address, s.seller_address, s.marketplace
+             FROM sales s
+             WHERE s.edition_id = v_resolved.edition_id AND m.serial_number IS NOT NULL
+               AND s.serial_number = m.serial_number AND s.price_usd > 0
+             ORDER BY s.sold_at DESC LIMIT 1)
+          ) x
+          ORDER BY x.sold_at DESC LIMIT 1
         ))
       ) INTO v_serial FROM moments m WHERE m.id = v_resolved.moment_id;
     ELSE
@@ -283,13 +297,25 @@ BEGIN
         'owner_address', w.wallet_address,
         'is_listed', NULL, 'list_price', NULL, 'listed_at', NULL,
         'last_sale', (
-          SELECT jsonb_build_object('price_usd', s.price_usd, 'sold_at', s.sold_at,
-                                    'buyer_address', s.buyer_address, 'seller_address', s.seller_address,
-                                    'marketplace', s.marketplace)
-          FROM sales s
-          WHERE s.edition_id = v_resolved.edition_id
-            AND (s.nft_id = w.moment_id OR (w.serial_number IS NOT NULL AND s.serial_number = w.serial_number))
-          ORDER BY s.sold_at DESC LIMIT 1
+          -- 2026-12-08: two index probes, newest wins. One OR over the edition's sales read every
+          -- sale it has (8,948 buffers on a 17k-sale UFC edition; /moment/<id> blew its 4 s budget).
+          -- The serial leg reads price_usd > 0 sales only (idx_sales_*_edition_serial_sold is partial).
+          SELECT jsonb_build_object('price_usd', x.price_usd, 'sold_at', x.sold_at,
+                                    'buyer_address', x.buyer_address, 'seller_address', x.seller_address,
+                                    'marketplace', x.marketplace)
+          FROM (
+            (SELECT s.price_usd, s.sold_at, s.buyer_address, s.seller_address, s.marketplace
+             FROM sales s
+             WHERE s.edition_id = v_resolved.edition_id AND s.nft_id = w.moment_id
+             ORDER BY s.sold_at DESC LIMIT 1)
+            UNION ALL
+            (SELECT s.price_usd, s.sold_at, s.buyer_address, s.seller_address, s.marketplace
+             FROM sales s
+             WHERE s.edition_id = v_resolved.edition_id AND w.serial_number IS NOT NULL
+               AND s.serial_number = w.serial_number AND s.price_usd > 0
+             ORDER BY s.sold_at DESC LIMIT 1)
+          ) x
+          ORDER BY x.sold_at DESC LIMIT 1
         )
       ) INTO v_serial
       FROM wallet_moments_cache w
@@ -466,6 +492,26 @@ SELECT _assert_eq((public.get_moment_detail('MID3') ->> 'price_band_30d'), NULL,
 SELECT _assert_eq((public.get_moment_detail('MID') -> 'serial_specific' ->> 'serial_number'), '5', 'serial number');
 SELECT _assert_eq((public.get_moment_detail('MID') -> 'serial_specific' ->> 'owner_address'), 'OWNER', 'owner_address falls back to wmc when moments.owner_address is NULL');
 SELECT _assert_eq((public.get_moment_detail('MID') -> 'serial_specific' -> 'last_sale' ->> 'price_usd'), '10000', 'last_sale falls back to edition+serial match');
+
+-- ── 4b. last_sale = newest of two index probes (2026-12-08) ─────────────────
+-- E7 has no snapshot and is reached only by W7/W8 (wallet_moments_cache path, moment_id NULL).
+-- W7: an nft_id match (77, 1 day ago) is newer than the serial-7 match (62, 5 days ago) -> 77.
+-- W8: a $0 serial-8 sale (newest) is not a last sale; the priced serial-8 sale (64) is.
+INSERT INTO public.editions (id, external_id, name, tier, series, player_name, team_name, set_name, circulation_count, thumbnail_url, video_url, collection_id, jersey_number, first_minted_at) VALUES
+  ('e7777777-7777-7777-7777-777777777777'::uuid, '15:25', 'Probe Moment', 'RARE', 4, 'Pee', 'Pelicans', 'Probe', 100, NULL, 'v7', :TS::uuid, 1, now()-interval '50 days');
+INSERT INTO public.sales (edition_id, moment_id, nft_id, serial_number, price_usd, sold_at, marketplace, buyer_address, seller_address) VALUES
+  ('e7777777-7777-7777-7777-777777777777'::uuid, NULL, 'nftJ7', 7,   62, now()-interval '5 days', 'topshot', 'p1', 'q1'),
+  ('e7777777-7777-7777-7777-777777777777'::uuid, NULL, 'W7',    999, 77, now()-interval '1 day',  'topshot', 'p2', 'q2'),
+  ('e7777777-7777-7777-7777-777777777777'::uuid, NULL, 'nftJ8', 8,   64, now()-interval '5 days', 'topshot', 'p3', 'q3'),
+  ('e7777777-7777-7777-7777-777777777777'::uuid, NULL, 'nftJ9', 8,    0, now()-interval '1 day',  'topshot', 'p4', 'q4');
+INSERT INTO public.wallet_moments_cache (collection_id, moment_id, wallet_address, serial_number, last_seen_at) VALUES
+  (:TS::uuid, 'W7', 'OWN7', 7, now()), (:TS::uuid, 'W8', 'OWN8', 8, now());
+INSERT INTO public._resolve (p, kind, edition_id, collection_slug, collection_id, moment_id, pinnacle_edition_id) VALUES
+  ('W7', 'moment', 'e7777777-7777-7777-7777-777777777777'::uuid, 'nba_top_shot', :TS::uuid, NULL, NULL),
+  ('W8', 'moment', 'e7777777-7777-7777-7777-777777777777'::uuid, 'nba_top_shot', :TS::uuid, NULL, NULL);
+SELECT _assert_eq((public.get_moment_detail('W7') -> 'serial_specific' ->> 'owner_address'), 'OWN7', 'wmc path resolves the serial');
+SELECT _assert_eq((public.get_moment_detail('W7') -> 'serial_specific' -> 'last_sale' ->> 'price_usd'), '77', 'last_sale: the newer nft_id match beats an older serial match');
+SELECT _assert_eq((public.get_moment_detail('W8') -> 'serial_specific' -> 'last_sale' ->> 'price_usd'), '64', 'last_sale: a $0 serial-only match is not a last sale');
 
 -- ── 5. recent_sales parallel label = Standard for int:int external_id ────────
 SELECT _assert_eq((public.get_moment_detail('MID') -> 'recent_sales' -> 0 ->> 'parallel'), 'Standard', 'bare int:int TS edition labelled Standard parallel');
