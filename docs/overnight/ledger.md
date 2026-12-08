@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-08 · 9:13 AM PT — /insights/drops supply: refutation floor counts opens seen BY Dapper's summary time (Claude cloud session, attended)
+- **Found:** the first supply ship showed supply on only 5 Top Shot drops: `atlasTierCounts` rejected 5 of the 6 packs still being opened as "refuted", because the floor (`observed_packs_opened`) counts opens made AFTER Dapper's summary. Counted up to `summary_fetched_at` (`pack_rips.sealed_at`), Dapper and our chain record agree exactly on 5 of 6 and within one open on the sixth (8962: 1,512 = 1,512).
+- **Shipped:** `attachSupplyAndResale` passes the time-scoped count (one index-only `count(*)` per dist, 2.9 ms / 360 buffers at the largest) into the unchanged gate; a failed count states no supply. Test pinned on the 8962 case (planted all-opens floor fails it).
+- **Filed, not changed:** the same floor on the pack page, Pack Sniper and chase alerts — `docs/overnight/inbox/2026-12-08T1730Z-claude-cloud-atlas-supply-refutation-floor-compares-against-opens-after-the-summary.md` (fixing it there changes alert volume: owner decision).
+- **Revert:** `git revert` the commit "insights/drops: supply floor counts opens seen by the summary's time".
+
 ### 2026-12-08 · 9:00 AM PT — /insights/drops: Top Shot cards show supply (minted / still sealed) and the lowest resale ask (Claude cloud session, attended)
 - **Asked:** Trevor — "Keep going" (drops page).
 - **Morning check:** the drops page is healthy after the overnight pack-EV refresh change (7 value blocks, 8 Panini links, pins on every Pinnacle card, no failed-read notes); the box/case recipe seeder ran 14/14 ok overnight.
