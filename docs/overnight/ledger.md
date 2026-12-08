@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-07 · 5:40 PM PT — /insights/drops Pinnacle pin art: one pin per design first (Claude cloud session, attended)
+- **Found (live calendar read):** D23 2026 Vol.1 showed three variants of one Elsa pin. **Shipped:** `pinArtForTitle` takes one pin per design (render_id minus its variant segment) before repeating a design; test added. Pin images verified live (`/api/public/pinnacle-image/<id>?v=thumb` → 200 image/png, PNG bytes, 3/3).
+- **Revert:** `git revert` the commit "insights/drops: one Pinnacle pin per design first".
+
 ### 2026-12-07 · 5:20 PM PT — /insights/drops second pass: Pinnacle pin art, Panini supply left, Top Shot pack values (Claude cloud session, attended)
 - **Asked:** Trevor — "Keep going and improving this" (the drops page).
 - **Shipped:** (1) Pinnacle drops (no pack art in Dapper's book) show up to 3 real pins from their OWN set via `/api/public/pinnacle-image/<render_id>?v=thumb`, captioned "Pins from this set", plus the set's pin count — `pinArtForTitle` / `attachPinnacleArt` in `lib/insights/pack-calendar.ts`, one `pinnacle_catalog` read per Pinnacle drop, decoration only. (2) Panini open drops show the store's supply ("11,550 of 21,826 left") when both counts are real and some are left. (3) Top Shot packs with a page show "Value still sealed" (`gross_ev`) and "Typical pull" (`typical_ev`) from `pack_table_rows`, under the pack page's own gates (≤72 h snapshot, ≥80 % FMV coverage, survivor bias, holding/sentinel rows) and no verdict vs retail — `dropEvFromRow` / `attachTopShotEv` in `lib/insights/drops-board.ts`; a failed read sets `ev_read_ok:false` and the page says values were not loaded. Boxes/cases get no value line (their EV is the container lane).
