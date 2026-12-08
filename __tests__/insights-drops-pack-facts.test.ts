@@ -4,7 +4,7 @@
 //   - Top Shot values pass the pack page's own gates (fresh snapshot, coverage, survivor bias,
 //     holding/sentinel rows), and no verdict against retail is produced;
 //   - a failed value read is reported (ev_read_ok false), never as "no value".
-import { describe, it, expect } from "vitest"
+import { describe, it, expect, beforeEach } from "vitest"
 import { pinArtForTitle, buildPaniniDrops, paniniStoreUrl, type PinArtRow, type PaniniDropSourceRow } from "@/lib/insights/pack-calendar"
 import { dropEvFromRow, attachTopShotEv, attachContainerValues, type PackEvRow, type DropsBoardItem } from "@/lib/insights/drops-board"
 
@@ -284,31 +284,68 @@ describe("supplyLabel", () => {
 describe("attachSupplyAndResale", () => {
   const now = new Date("2026-12-08T17:00:00Z")
   const tables: Record<string, { data: unknown[] | null; error: { message: string } | null }> = {}
+  // pack_rips: opens per dist, each with its sealed_at; counted up to the lte() bound.
+  let rips: Array<{ dist_id: string; sealed_at: string }> = []
+  let ripsError: { message: string } | null = null
   const sb = {
     from: (t: string) => {
-      const b = { select: () => b, eq: () => b, in: () => b, limit: async () => tables[t] }
+      const f: Record<string, string> = {}
+      let lte = ""
+      const b = {
+        select: () => b,
+        eq: (k: string, v: string) => ((f[k] = v), b),
+        in: () => b,
+        lte: (_k: string, v: string) => ((lte = v), b),
+        limit: async () => tables[t],
+        then: (res: (v: unknown) => unknown) =>
+          Promise.resolve(
+            ripsError
+              ? { count: null, error: ripsError }
+              : { count: rips.filter((r) => r.dist_id === f.dist_id && Date.parse(r.sealed_at) <= Date.parse(lte)).length, error: null },
+          ).then(res),
+      }
       return b
     },
   }
-  const drop = { collection: "nba_top_shot", dist_id: "8963", title: "Cameron Boozer Origins Tip-Off Pack", pack_type: "pack", kind: "sale", page_live: true } as unknown as DropsBoardItem
-  it("attaches both from one read each; a frozen book keeps supply and drops resale", async () => {
-    tables.topshot_atlas_dists = { data: [{ dist_id: "8963", summary_fetched_at: "2026-12-08T02:45:00Z", unopened_count: 1875, total_pack_count: 2000, remaining_by_tier: { c: 5625 }, original_by_tier: { c: 6000 } }], error: null }
-    tables.pack_table_rows = { data: [{ dist_id: "8963", observed_packs_opened: 3 }], error: null }
-    tables.pack_ask_state = { data: [{ dist_id: "8963", lowest_ask: 88.88, is_listed: true, last_checked_at: "2026-12-08T14:08:00Z" }], error: null }
+  const drop = { collection: "nba_top_shot", dist_id: "8962", title: "AJ Dybantsa Origins Tip-Off Pack", pack_type: "pack", kind: "sale", page_live: true } as unknown as DropsBoardItem
+  const ATLAS = { dist_id: "8962", summary_fetched_at: "2026-12-08T13:36:00Z", unopened_count: 488, total_pack_count: 2000, remaining_by_tier: { c: 1464 }, original_by_tier: { c: 6000 } }
+  const opensBefore = (n: number) => Array.from({ length: n }, () => ({ dist_id: "8962", sealed_at: "2026-12-08T10:00:00Z" }))
+  beforeEach(() => {
+    tables.topshot_atlas_dists = { data: [ATLAS], error: null }
+    tables.pack_ask_state = { data: [{ dist_id: "8962", lowest_ask: 13.25, is_listed: true, last_checked_at: "2026-12-08T16:33:00Z" }], error: null }
+    rips = []
+    ripsError = null
+  })
+
+  it("an open AFTER the summary does not refute it (live case 8962: Dapper 1,512 at 5:36 AM, 1,513 seen by 9 AM)", async () => {
+    rips = [...opensBefore(1512), { dist_id: "8962", sealed_at: "2026-12-08T15:00:00Z" }]
     const a = { ...drop }
     expect(await attachSupplyAndResale(sb, [a], now, async () => false)).toBe(true)
-    expect(a.supply?.sealed).toBe(1875)
-    expect(a.resale?.ask).toBe(88.88)
+    expect(a.supply).toEqual({ minted: 2000, sealed: 488, as_of: "2026-12-08T13:36:00Z" })
+    expect(a.resale?.ask).toBe(13.25)
+  })
+  it("more opens seen BEFORE the summary than it admits does refute it — no supply stated", async () => {
+    rips = opensBefore(1513)
+    const a = { ...drop }
+    expect(await attachSupplyAndResale(sb, [a], now, async () => false)).toBe(true)
+    expect(a.supply).toBeUndefined()
+  })
+  it("a frozen book keeps supply and drops resale", async () => {
+    rips = opensBefore(1512)
     const b = { ...drop }
     expect(await attachSupplyAndResale(sb, [b], now, async () => true)).toBe(true)
     expect(b.supply?.minted).toBe(2000)
     expect(b.resale).toBeUndefined()
   })
-  it("a failed read returns false and attaches nothing", async () => {
+  it("a failed read returns false; a failed open count states no supply", async () => {
     tables.pack_ask_state = { data: null, error: { message: "timeout" } }
     const c = { ...drop }
     expect(await attachSupplyAndResale(sb, [c], now, async () => false)).toBe(false)
     expect(c.supply).toBeUndefined()
-    expect(c.resale).toBeUndefined()
+    tables.pack_ask_state = { data: [], error: null }
+    ripsError = { message: "timeout" }
+    const e = { ...drop }
+    expect(await attachSupplyAndResale(sb, [e], now, async () => false)).toBe(false)
+    expect(e.supply).toBeUndefined()
   })
 })

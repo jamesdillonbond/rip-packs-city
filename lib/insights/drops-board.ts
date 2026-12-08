@@ -348,27 +348,46 @@ export async function attachSupplyAndResale(sb: any, drops: DropsBoardItem[], no
   if (!want.length) return true
   const ids = want.map((d) => d.dist_id)
   try {
-    const [atlas, meta, asks, frozen] = await Promise.all([
+    const [atlas, asks, frozen] = await Promise.all([
       sb.from("topshot_atlas_dists").select("dist_id, summary_fetched_at, unopened_count, total_pack_count, remaining_by_tier, original_by_tier").in("dist_id", ids).limit(1000),
-      sb.from("pack_table_rows").select("dist_id, observed_packs_opened").eq("collection_slug", "nba-top-shot").in("dist_id", ids).limit(1000),
       sb.from("pack_ask_state").select("dist_id, lowest_ask, is_listed, last_checked_at").eq("collection_slug", "nba-top-shot").in("dist_id", ids).limit(1000),
       bookFrozen(),
     ])
-    const err = atlas.error ?? meta.error ?? asks.error
+    const err = atlas.error ?? asks.error
     if (err) {
       console.warn(`[drops-board] supply/resale: ${err.message}`)
       return false
     }
     const atlasBy = new Map(((atlas.data ?? []) as AtlasSupplyRow[]).map((r) => [String(r.dist_id), r]))
-    const metaBy = new Map(((meta.data ?? []) as { dist_id: string; observed_packs_opened: number | string | null }[]).map((r) => [String(r.dist_id), r.observed_packs_opened]))
     const askBy = new Map(((asks.data ?? []) as AskRow[]).map((r) => [String(r.dist_id), r]))
+    // ⛔ The refutation floor is the opens we had seen BY THE SUMMARY'S OWN TIME, not all opens to date
+    // (2026-12-08). Packs keep opening after Dapper's summary is read, so a running total always runs
+    // ahead of it: compared against today's count, 5 of the 6 Top Shot packs still being opened read
+    // "refuted" (8962: Dapper 1,512 opened at 5:36 AM, 1,513 seen by 9 AM). Counted to the summary time,
+    // Dapper and our chain record agreed exactly on 5 of the 6 and within one open on the sixth.
+    const fresh = [...atlasBy.values()].filter((a) => a.summary_fetched_at && now.getTime() - Date.parse(a.summary_fetched_at) <= SUPPLY_MAX_AGE_HOURS * 3_600_000)
+    const seen = new Map<string, number>()
+    let countFailed = false
+    await Promise.all(
+      fresh.map(async (a) => {
+        const { count, error } = await sb
+          .from("pack_rips")
+          .select("id", { count: "exact", head: true })
+          .eq("collection_id", COLLECTION_UUID_BY_SLUG["nba-top-shot"])
+          .eq("dist_id", a.dist_id)
+          .lte("sealed_at", a.summary_fetched_at)
+        if (error || typeof count !== "number") countFailed = true
+        else seen.set(String(a.dist_id), count)
+      }),
+    )
     for (const d of want) {
-      const sup = dropSupplyFrom(atlasBy.get(d.dist_id), metaBy.get(d.dist_id), now)
+      // No floor read for this pack → no supply stated (never an unchecked summary).
+      const sup = seen.has(d.dist_id) ? dropSupplyFrom(atlasBy.get(d.dist_id), seen.get(d.dist_id), now) : null
       if (sup) d.supply = sup
       const rs = dropResaleFrom(askBy.get(d.dist_id), now, frozen)
       if (rs) d.resale = rs
     }
-    return true
+    return !countFailed
   } catch (e) {
     console.warn(`[drops-board] supply/resale: ${e instanceof Error ? e.message : String(e)}`)
     return false
