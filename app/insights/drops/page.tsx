@@ -26,7 +26,7 @@ import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
 import { readBoardOrLive } from "@/lib/insights/board-cache"
 import { degradedFromSource } from "@/lib/insights/board-status"
 import { fetchDropsDefault } from "@/lib/insights/drops-default"
-import { orderDrops, dropStatusLine, dropSizeLabel, dropTags, type DropsBoard, type DropsBoardItem } from "@/lib/insights/drops-board"
+import { orderDrops, dropStatusLine, dropSizeLabel, dropTags, supplyLabel, type DropsBoard, type DropsBoardItem } from "@/lib/insights/drops-board"
 import { getCollection } from "@/lib/collections"
 
 export const revalidate = 900
@@ -53,6 +53,7 @@ function DropCard({ d }: { d: DropsBoardItem }) {
     typeof d.supply_left === "number" && typeof d.supply_total === "number"
       ? `${d.supply_left.toLocaleString("en-US")} of ${d.supply_total.toLocaleString("en-US")} left`
       : null
+  const supplyLine = supplyLabel(d)
   const setPins = typeof d.set_pins === "number" && d.set_pins > 0 ? `${d.set_pins.toLocaleString("en-US")} ${d.set_pins === 1 ? "Pin" : "Pins"} in set` : null
   const desc = typeof d.description === "string" ? d.description.trim() : ""
   const body = (
@@ -78,11 +79,12 @@ function DropCard({ d }: { d: DropsBoardItem }) {
         {c?.label ?? d.collection}
       </div>
       <div className="dr-title">{d.title}</div>
-      {size || tags.length || supply || setPins ? (
+      {size || tags.length || supply || setPins || supplyLine ? (
         <div className="dr-facts">
           {size ? <span className="dr-fact is-size">{size}</span> : null}
           {setPins ? <span className="dr-fact is-size">{setPins}</span> : null}
           {supply ? <span className="dr-fact is-supply">{supply}</span> : null}
+          {supplyLine ? <span className="dr-fact">{supplyLine}</span> : null}
           {tags.map((t) => (
             <span key={t} className="dr-fact">{t}</span>
           ))}
@@ -103,6 +105,14 @@ function DropCard({ d }: { d: DropsBoardItem }) {
               <dd>≈ {usd(d.container.sealed_value)}</dd>
             </div>
           ) : null}
+        </dl>
+      ) : null}
+      {d.resale ? (
+        <dl className="dr-ev">
+          <div>
+            <dt>Resale from</dt>
+            <dd>{usd(d.resale.ask)}</dd>
+          </div>
         </dl>
       ) : null}
       {d.ev && (d.ev.sealed_value != null || d.ev.typical_pull != null) ? (
@@ -177,7 +187,7 @@ export default async function DropsPage() {
             </>
           ) : null}
         </p>
-        {data && data.ev_read_ok === false ? <p className="dr-unread">Pack values were not loaded this time; the drops are complete.</p> : null}
+        {data && data.ev_read_ok === false ? <p className="dr-unread">Some pack figures (values, supply or resale) were not loaded this time; the drops are complete.</p> : null}
         {unread.length ? <p className="dr-unread">Not read this time (their drops may be missing): {unread.join(", ")}.</p> : null}
       </header>
 

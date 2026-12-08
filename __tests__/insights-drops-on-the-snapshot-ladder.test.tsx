@@ -214,9 +214,9 @@ describe("/insights/drops second-pass card facts", () => {
   })
   it("a failed value read is said; a successful one says nothing", async () => {
     live([drop], { ev_read_ok: false })
-    expect(await page()).toContain("Pack values were not loaded this time")
+    expect(await page()).toContain("Some pack figures (values, supply or resale) were not loaded this time")
     live([drop], { ev_read_ok: true })
-    expect(await page()).not.toContain("Pack values were not loaded")
+    expect(await page()).not.toContain("were not loaded this time")
   })
 })
 

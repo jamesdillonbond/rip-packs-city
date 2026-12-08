@@ -9,6 +9,8 @@
 import { fetchPackCalendar, type PackCalendarDrop, type PackCalendarResult } from "@/lib/insights/pack-calendar"
 import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections"
 import { fetchContainerContents } from "@/lib/pack-dist/fetchers"
+import { atlasTierCounts } from "@/lib/pack-dist/tier-counts"
+import { getPackBookFreshness } from "@/lib/packs/pack-deals"
 import { detectHoldingPack, isEvSnapshotStale, isSurvivorBiased } from "@/lib/pack-dist-verdict"
 import { DROP_CORRECTIONS, MANUAL_DROPS, type DropCorrection, type ManualDrop } from "@/lib/insights/manual-drops"
 
@@ -30,6 +32,30 @@ export interface DropsBoardItem extends PackCalendarDrop {
    * withheld unless every inner pack is listed. Absent when both are withheld or there is no recipe.
    */
   container?: ContainerValue
+  /**
+   * Top Shot drops with a page (2026-12-08): how many were minted and how many are still sealed, from
+   * Dapper's own supply summary (topshot_atlas_dists) through atlasTierCounts — the pack page's gate,
+   * which drops the payload WHOLE when the opens we watched on chain refute it or it disagrees with
+   * itself (the Origins box family). Absent unless that summary is ≤ SUPPLY_MAX_AGE_HOURS old.
+   */
+  supply?: DropSupply
+  /**
+   * Top Shot drops with a page: the lowest live resale ask for a sealed pack (pack_ask_state), only when
+   * listed, checked ≤ RESALE_MAX_AGE_HOURS ago, and the pack book is not frozen (#218: Dapper's index
+   * stopped changing while sales went on, so the ask may be gone). A price, never a verdict.
+   */
+  resale?: DropResale
+}
+
+export interface DropSupply {
+  minted: number
+  sealed: number
+  as_of: string
+}
+
+export interface DropResale {
+  ask: number
+  checked_at: string
 }
 
 export interface ContainerValue {
@@ -68,8 +94,12 @@ export async function fetchDropsBoard(sb: any, now = new Date(), fetchImpl: type
     for (const r of (data ?? []) as { dist_id: string }[]) live.add(String(r.dist_id))
   }
   const drops: DropsBoardItem[] = cal.drops.map((d) => ({ ...d, page_live: d.kind === "trade_in" ? true : onPackBook(d) && live.has(d.dist_id) }))
-  const [packEvOk, containerOk] = await Promise.all([attachTopShotEv(sb, drops, now), attachContainerValues(sb, drops)])
-  const evReadOk = packEvOk && containerOk
+  const [packEvOk, containerOk, factsOk] = await Promise.all([
+    attachTopShotEv(sb, drops, now),
+    attachContainerValues(sb, drops),
+    attachSupplyAndResale(sb, drops, now),
+  ])
+  const evReadOk = packEvOk && containerOk && factsOk
   return {
     complete: cal.complete,
     complete_at: cal.complete_at,
@@ -266,4 +296,91 @@ export async function attachContainerValues(sb: any, drops: DropsBoardItem[], fe
     }
   }
   return ok
+}
+
+// ── Supply and resale (2026-12-08) ───────────────────────────────────────────────────────────────
+export const SUPPLY_MAX_AGE_HOURS = 24
+export const RESALE_MAX_AGE_HOURS = 6
+
+export interface AtlasSupplyRow {
+  dist_id: string
+  summary_fetched_at: string | null
+  unopened_count: number | string | null
+  total_pack_count: number | string | null
+  remaining_by_tier: unknown
+  original_by_tier: unknown
+}
+
+/** Minted + still sealed, through the pack page's own gate; null when refuted, incomplete or stale. */
+export function dropSupplyFrom(a: AtlasSupplyRow | undefined, observedOpened: number | string | null | undefined, now: Date): DropSupply | null {
+  const c = atlasTierCounts(a ?? null, observedOpened)
+  if (!c || !c.updatedAt) return null
+  const minted = typeof c.totalPackCount === "number" ? c.totalPackCount : NaN
+  const sealed = typeof c.totalUnopened === "number" ? c.totalUnopened : NaN
+  if (!Number.isInteger(minted) || !Number.isInteger(sealed)) return null
+  const at = Date.parse(c.updatedAt)
+  if (!Number.isFinite(at) || now.getTime() - at > SUPPLY_MAX_AGE_HOURS * 3_600_000) return null
+  if (!(minted > 0) || sealed < 0 || sealed > minted) return null
+  return { minted, sealed, as_of: c.updatedAt }
+}
+
+export interface AskRow {
+  dist_id: string
+  lowest_ask: number | string | null
+  is_listed: boolean | null
+  last_checked_at: string | null
+}
+
+export function dropResaleFrom(r: AskRow | undefined, now: Date, bookFrozen: boolean): DropResale | null {
+  if (!r || r.is_listed !== true || bookFrozen) return null
+  const ask = n(r.lowest_ask)
+  if (ask == null || !(ask > 0)) return null
+  const at = r.last_checked_at ? Date.parse(r.last_checked_at) : NaN
+  if (!Number.isFinite(at) || now.getTime() - at > RESALE_MAX_AGE_HOURS * 3_600_000) return null
+  return { ask, checked_at: r.last_checked_at! }
+}
+
+// Top Shot drops with a page (packs, boxes, cases): attach supply and resale. Returns false when a read
+// failed — the drops still list and the page says some figures were not loaded; nothing is guessed.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function attachSupplyAndResale(sb: any, drops: DropsBoardItem[], now: Date, bookFrozen: () => Promise<boolean> = async () => (await getPackBookFreshness("nba-top-shot")).frozen): Promise<boolean> {
+  const want = drops.filter((d) => d.collection === "nba_top_shot" && d.page_live && d.kind !== "trade_in")
+  if (!want.length) return true
+  const ids = want.map((d) => d.dist_id)
+  try {
+    const [atlas, meta, asks, frozen] = await Promise.all([
+      sb.from("topshot_atlas_dists").select("dist_id, summary_fetched_at, unopened_count, total_pack_count, remaining_by_tier, original_by_tier").in("dist_id", ids).limit(1000),
+      sb.from("pack_table_rows").select("dist_id, observed_packs_opened").eq("collection_slug", "nba-top-shot").in("dist_id", ids).limit(1000),
+      sb.from("pack_ask_state").select("dist_id, lowest_ask, is_listed, last_checked_at").eq("collection_slug", "nba-top-shot").in("dist_id", ids).limit(1000),
+      bookFrozen(),
+    ])
+    const err = atlas.error ?? meta.error ?? asks.error
+    if (err) {
+      console.warn(`[drops-board] supply/resale: ${err.message}`)
+      return false
+    }
+    const atlasBy = new Map(((atlas.data ?? []) as AtlasSupplyRow[]).map((r) => [String(r.dist_id), r]))
+    const metaBy = new Map(((meta.data ?? []) as { dist_id: string; observed_packs_opened: number | string | null }[]).map((r) => [String(r.dist_id), r.observed_packs_opened]))
+    const askBy = new Map(((asks.data ?? []) as AskRow[]).map((r) => [String(r.dist_id), r]))
+    for (const d of want) {
+      const sup = dropSupplyFrom(atlasBy.get(d.dist_id), metaBy.get(d.dist_id), now)
+      if (sup) d.supply = sup
+      const rs = dropResaleFrom(askBy.get(d.dist_id), now, frozen)
+      if (rs) d.resale = rs
+    }
+    return true
+  } catch (e) {
+    console.warn(`[drops-board] supply/resale: ${e instanceof Error ? e.message : String(e)}`)
+    return false
+  }
+}
+
+/** "1,875 of 2,000 sealed" once some are opened; "60 cases minted" while all are sealed. */
+export function supplyLabel(d: DropsBoardItem): string | null {
+  if (!d.supply) return null
+  const { minted, sealed } = d.supply
+  const t = (d.pack_type ?? "").toLowerCase()
+  const unit = t === "box" ? (minted === 1 ? "box" : "boxes") : t === "case" ? (minted === 1 ? "case" : "cases") : minted === 1 ? "pack" : "packs"
+  const f = (x: number) => x.toLocaleString("en-US")
+  return sealed < minted ? `${f(sealed)} of ${f(minted)} sealed` : `${f(minted)} ${unit} minted`
 }

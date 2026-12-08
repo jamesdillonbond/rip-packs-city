@@ -236,3 +236,79 @@ describe("Panini store link (verified in Chrome 12-07: /<url_key> renders the pa
     expect(d.store_url).toBe("https://nft.paniniamerica.net/pack-2026_Panini_NFT_Prizm_The_Rolling_Stones_Packs")
   })
 })
+
+// ── Supply and resale (2026-12-08) ─────────────────────────────────────────────────────────────
+import { dropSupplyFrom, dropResaleFrom, supplyLabel, attachSupplyAndResale } from "@/lib/insights/drops-board"
+
+describe("dropSupplyFrom — the pack page's supply gate", () => {
+  const now = new Date("2026-12-08T17:00:00Z")
+  const tiers = { remaining_by_tier: { common: 5625 }, original_by_tier: { common: 6000 } }
+  const atlas = { dist_id: "8963", summary_fetched_at: "2026-12-08T02:45:00Z", unopened_count: 1875, total_pack_count: 2000, ...tiers }
+  it("minted and still sealed from a fresh, consistent summary", () => {
+    expect(dropSupplyFrom(atlas, 100, now)).toEqual({ minted: 2000, sealed: 1875, as_of: "2026-12-08T02:45:00Z" })
+  })
+  it("drops the summary WHOLE when opens we watched on chain refute it", () => {
+    expect(dropSupplyFrom(atlas, 200, now)).toBeNull() // 125 opened per Dapper < 200 seen opening
+  })
+  it("states nothing from a summary older than 24 h, or with no packs minted", () => {
+    expect(dropSupplyFrom({ ...atlas, summary_fetched_at: "2026-12-06T20:47:00Z" }, 0, now)).toBeNull()
+    expect(dropSupplyFrom({ ...atlas, total_pack_count: 0, unopened_count: 0 }, 0, now)).toBeNull()
+    expect(dropSupplyFrom(undefined, 0, now)).toBeNull()
+  })
+})
+
+describe("dropResaleFrom", () => {
+  const now = new Date("2026-12-08T17:00:00Z")
+  const row = { dist_id: "8963", lowest_ask: "88.88", is_listed: true, last_checked_at: "2026-12-08T14:08:00Z" }
+  it("the lowest live ask, recently checked", () => {
+    expect(dropResaleFrom(row, now, false)).toEqual({ ask: 88.88, checked_at: "2026-12-08T14:08:00Z" })
+  })
+  it("nothing when unlisted, stale (> 6 h), unpriced, or the pack book is frozen", () => {
+    expect(dropResaleFrom({ ...row, is_listed: false }, now, false)).toBeNull()
+    expect(dropResaleFrom({ ...row, last_checked_at: "2026-12-08T09:00:00Z" }, now, false)).toBeNull()
+    expect(dropResaleFrom({ ...row, lowest_ask: null }, now, false)).toBeNull()
+    expect(dropResaleFrom(row, now, true)).toBeNull()
+  })
+})
+
+describe("supplyLabel", () => {
+  const d = (over: Record<string, unknown>) => ({ collection: "nba_top_shot", pack_type: "pack", ...over }) as unknown as DropsBoardItem
+  it("names how many are still sealed once any are opened, otherwise how many were minted, in the right unit", () => {
+    expect(supplyLabel(d({ supply: { minted: 2000, sealed: 1875, as_of: "x" } }))).toBe("1,875 of 2,000 sealed")
+    expect(supplyLabel(d({ pack_type: "case", supply: { minted: 60, sealed: 60, as_of: "x" } }))).toBe("60 cases minted")
+    expect(supplyLabel(d({ pack_type: "box", supply: { minted: 1750, sealed: 1750, as_of: "x" } }))).toBe("1,750 boxes minted")
+    expect(supplyLabel(d({}))).toBeNull()
+  })
+})
+
+describe("attachSupplyAndResale", () => {
+  const now = new Date("2026-12-08T17:00:00Z")
+  const tables: Record<string, { data: unknown[] | null; error: { message: string } | null }> = {}
+  const sb = {
+    from: (t: string) => {
+      const b = { select: () => b, eq: () => b, in: () => b, limit: async () => tables[t] }
+      return b
+    },
+  }
+  const drop = { collection: "nba_top_shot", dist_id: "8963", title: "Cameron Boozer Origins Tip-Off Pack", pack_type: "pack", kind: "sale", page_live: true } as unknown as DropsBoardItem
+  it("attaches both from one read each; a frozen book keeps supply and drops resale", async () => {
+    tables.topshot_atlas_dists = { data: [{ dist_id: "8963", summary_fetched_at: "2026-12-08T02:45:00Z", unopened_count: 1875, total_pack_count: 2000, remaining_by_tier: { c: 5625 }, original_by_tier: { c: 6000 } }], error: null }
+    tables.pack_table_rows = { data: [{ dist_id: "8963", observed_packs_opened: 3 }], error: null }
+    tables.pack_ask_state = { data: [{ dist_id: "8963", lowest_ask: 88.88, is_listed: true, last_checked_at: "2026-12-08T14:08:00Z" }], error: null }
+    const a = { ...drop }
+    expect(await attachSupplyAndResale(sb, [a], now, async () => false)).toBe(true)
+    expect(a.supply?.sealed).toBe(1875)
+    expect(a.resale?.ask).toBe(88.88)
+    const b = { ...drop }
+    expect(await attachSupplyAndResale(sb, [b], now, async () => true)).toBe(true)
+    expect(b.supply?.minted).toBe(2000)
+    expect(b.resale).toBeUndefined()
+  })
+  it("a failed read returns false and attaches nothing", async () => {
+    tables.pack_ask_state = { data: null, error: { message: "timeout" } }
+    const c = { ...drop }
+    expect(await attachSupplyAndResale(sb, [c], now, async () => false)).toBe(false)
+    expect(c.supply).toBeUndefined()
+    expect(c.resale).toBeUndefined()
+  })
+})
