@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-08 · 7:29 PM PT — pg_cron 886 `rpc-saved-wallet-acquisition-fill`: every 2 h / 90 s budget → hourly at :41 / 45 s budget (Claude chat session, attended; acts on inbox `2026-12-08T1910Z`)
+- Why: the budget is checked only between (wallet, collection) pairs, so a run ends at budget + one pair; the heaviest pair took 44.2 s (8 of 220 over 25 s), so a 90 s budget could cross the 120 s pg_cron cap — killed 12-07 and 12-08 10:41 AM PT, each kill rolling back the whole run. Same daily work and same ~18 h lap; worst pair now ends by ~89 s. No cap raised, function unchanged. Close condition on the filing (72 clean runs to 8:41 PM PT 12-11).
+- Migration `20261209032344_audit_20261208_saved_wallet_acquisition_fill_hourly_45s_budget` (file version matches `schema_migrations`). Verified live: jobid 886, schedule `41 * * * *`, command carries `(45)`.
+- Revert: `SELECT cron.schedule('rpc-saved-wallet-acquisition-fill', '41 */2 * * *', <same command with (90)>)` — the 20261115034000 schedule.
+
 ### 2026-12-08 · 7:12 PM PT — READ, no change shipped: the Helius dashboard (#267, routed to Trevor 4 nights) read in Trevor's Chrome (Claude chat session, attended; Trevor "Keep going")
 - **Plan:** Free, 1M credits a cycle, no autoscaling. **The cycle reset Dec 9 00:00 UTC = 4:00 PM PT 12-08**; next reset Jan 9 4:00 PM PT. So the `429: max usage reached` that ran from ~12-04 to today is over — nothing to buy, nothing to raise.
 - **Last cycle (Nov 9 → Dec 9):** 1M, all DAS — `getAssetsByGroup` 959K (95.9 %), `getAsset` 40K, `getAssetsByOwner` 1.3K. Daily bars ran ~35–56K until ~Dec 4, then ~0 (refused). The census was the spender; the 24 h re-walk floor (12-04 5:10 PM PT entry) is what halves it.

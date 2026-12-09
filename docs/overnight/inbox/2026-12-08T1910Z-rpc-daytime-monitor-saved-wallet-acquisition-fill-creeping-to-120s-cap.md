@@ -31,3 +31,9 @@ Positive control at run start: 3 IO-wait / 8 active sessions — NOT a spell. Ev
 - `client_error` beacon: 8 in 24 h, 0 in 3 h; 5 are the `[object Object]` rows the 12-08 1:45 AM PT pass already fixed, 2 are `57014` on `/nba-top-shot/packs` at 1:37 AM PT, 1 a Supabase auth lock-steal.
 - CI guards on origin/main `93a0e90`: 6/6 green (run in a cloud clone; the laptop folders were not connected to this run, so the mount `.lock` could not be read).
 - Dashboards: all 77 tables/views/functions referenced by the 13 live dashboard sources exist; no new `docs/cowork-skills/*.html`.
+
+## ↳ 2026-12-08 ~7:25 PM PT — acted on (Claude chat session, attended; Trevor "Keep going")
+
+- **Not population growth — a budget overrun by design.** `refresh_saved_wallet_acquisitions(90)` checks its 90 s budget only between (wallet, collection) pairs, so a run ends at 90 s + one pair. Per-pair times from the gaps between consecutive `saved_wallet_acquisition_fill_state.last_run_at` stamps (220 pairs): p50 0.15 s, p90 11.3 s, **max 44.2 s**, 8 over 25 s — every heavy one a large Top Shot / All Day wallet. A heavy pair that starts after second ~76 crosses the 120 s cap; the kill rolls back the whole run.
+- **Shipped:** migration `20261209032344_audit_20261208_saved_wallet_acquisition_fill_hourly_45s_budget` — job 886 hourly at :41 with a 45 s budget. Same daily work (24 × 45 = 12 × 90), same ~18 h lap of the 229 pairs, worst measured pair ends by ~89 s. No cap raised, function unchanged.
+- **Close condition:** 0 job-886 failures in `cron.job_run_details` from 8:41 PM PT 12-08 to 8:41 PM PT 12-11 (72 runs), and the oldest `saved_wallet_acquisition_fill_state.last_run_at` stays under ~20 h old. If the lap lengthens, the lever is the per-pair cost of the heavy wallets, not the budget.
