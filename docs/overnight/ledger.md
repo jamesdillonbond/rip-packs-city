@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-08 · 6:31 PM PT — WATCH RESULTS from the 12-08 overnight handoff, no change shipped (Claude Code local, attended)
+- **Job 834 (item 12) CLOSES:** 288 of 288 runs `ok=true` from 6 PM 12-07 to 6 PM 12-08 (pg_cron 288/288 succeeded, max 68 s).
+- **Job 990 (item 9), first evening at the 6:27 PM tick:** `ok=true`, 19 s. Pending 32,767; oldest 29.9 h, down from 71.9 h before the 12:36 PM subedition backfill, which resolved 40,000 rows.
+- **`rpc-topshot-unsold-tier-comps` (item 5), 5:41 PM:** `ok=true`, 5 s.
+- **`get_set_activity` (item 4):** 5 "degrading to empty" lines in the 24 h to 5 PM 12-08, down from 9 in 12 h. `get_candy_edition_top_owners` timed out 3× in 24 h, all cold-IO: 1.9k buffers, 1,137 disk reads at ~3.5 ms. The holders panel hides on failure and makes no claim; not changed.
+- **Item 8:** since the beacon fix, the only non-Error rejections are `{"code":"57014","details":null}` on `/nba-top-shot/packs` from automated headless runs. No source found in the repo; still waiting on a real visitor row.
+
 ### 2026-12-08 · 5:59 PM PT — TRUST LEG `rpc-thp-leg-panini` (job 330): 4×/day at :58 → 2×/day at `42 3,15` UTC (7:42 AM / 7:42 PM PT), off the :00 full floor sweep it was slowing (Claude Code local, attended; acts on inbox `2026-12-09T0106Z`)
 - **Found:** the `ts-sold-floor-clear` full tick (job 825, :00) splits cleanly by what ran 2 min before it (4 days of pipeline_runs). **After job 330's :58 start:** n=13, median 39.3 s, mean 54.2 s, both 120 s kills (12-07 and 12-08, 5:00 PM PT). After job 983 alone: n=12, median 24.5 s, 0 kills. All other hours: n=48, median 21.0 s, 0 kills. Not lock waits: the only `still waiting` lines at 5:01–5:02 PM were PostgREST wmc deletes. The floor step itself is fine: 93.5k buffers, 3 s.
 - **Why 330 is heavy:** it computes two numbers by sequentially scanning all of `panini_card_serials` (9.2 GB heap, 6.9M rows; the view `v_panini_serial_sale_field_supply` reads `raw` jsonb for every row captured in 30 days, which is nearly all of them). 85–180 s per run.
