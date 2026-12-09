@@ -362,6 +362,12 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
     // A placeholder is an UNKNOWN value: skip it, keep reading names.
     const isDash = (x) => x != null && /^[—–-]$/.test(x);
     const totals = {}; const players = []; let i = 0; let bench = false;
+    // A PRIZE night (2026-12-08 sync of Classic Dec 6, Trevor 1st) puts "Your prize" / "$100 Top Shot
+    // Credit" between the tagline and the totals, so the totals loop never started and both prize
+    // lines plus "Rebounds" were filed as PLAYERS (RPC showed "Rebounds ? / 45"). Start at the first
+    // totals line within the first few lines; with none there, keep the old start.
+    const TOTAL_RE = /^(Points|Rebounds|Assists|Steals|Blocks|Turnovers|3-Pointers|Field Goals|Free Throws)/;
+    const firstTotal = L.findIndex((x, j) => j < 6 && TOTAL_RE.test(x) && isNum(L[j + 1])); if (firstTotal > 0) i = firstTotal;
     while (i < L.length && /^(Points|Rebounds|Assists|Steals|Blocks|Turnovers|3-Pointers|Field Goals|Free Throws)/.test(L[i]) && isNum(L[i + 1])) { totals[L[i]] = Number(L[i + 1]); i += 2; }
     while (i < L.length && players.length < 8) {
       if (L[i] === "BENCH") { bench = true; i++; continue; }

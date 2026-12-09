@@ -216,6 +216,36 @@ Empty`
     }
   })
 
+  // 12-08 sync: Classic Dec 6 (Trevor 1st, $100 Top Shot Credit) filed "Your prize $100 Top Shot
+  // Credit" and "Rebounds" as players with totals {} — the prize lines sit before the totals.
+  // Exact live line order not captured; reconstructed from the misparsed row.
+  it("reads a PRIZE night's totals and lineup, never the prize lines as players (Classic 12-06)", async () => {
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent ?? "" },
+    })
+    const text = "Classic\nPro\nNBA\nWON\nSun, Dec 6\nCombine for 45 Rebounds\nYour Lineup\nStandings\nPrizes\nStats\n\nYour Rank: 1st\n\n68pts\n\nWON\nYour lineup came through\nYour prize\n$100 Top Shot Credit\nRebounds\n68\n\nDomantas\n\nSabonis\n\n13\n\nAnthony\n\nDavis\n\n16\n\nBENCH\n\nWalker\n\nKessler\n\nNot needed"
+    history.replaceState(null, "", `?mode=classic&contest=contest-run-nba-classic-2026-11-30-2026-12-07`)
+    document.body.innerHTML = `<main><button id="c6">WON Sun, Dec 6</button><div id="v"></div></main>`
+    document.getElementById("c6")!.addEventListener("click", () => {
+      history.replaceState(null, "", `?mode=classic&contest=contest-run-nba-classic-2026-11-30-2026-12-06`)
+      document.getElementById("v")!.textContent = text
+    })
+    vi.useFakeTimers({ now: new Date("2026-12-07T16:45:00Z") })
+    const go: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+    await vi.runAllTimersAsync()
+    const out = JSON.parse(await go)
+    expect(out.results).toEqual([{
+      date: "2026-12-06", status: "won", rank: 1, points: 68, totals: { Rebounds: 68 },
+      players: [
+        { name: "Domantas Sabonis", bench: false, stats: { value: 13 }, sub_for: null, not_needed: false },
+        { name: "Anthony Davis", bench: false, stats: { value: 16 }, sub_for: null, not_needed: false },
+        { name: "Walker Kessler", bench: true, stats: {}, sub_for: null, not_needed: true },
+      ],
+    }])
+    expect(JSON.stringify(out.results)).not.toMatch(/prize/i)
+  })
+
   // 11-29 11:24 AM PT live: a two-stat night first renders every stat as "—" (~1 s, measured in
   // Trevor's Chrome) and the reader read it at 0.7 s — 4 of 6 finished nights landed with ONE
   // player and no stats. The reader must wait for the box scores, and a placeholder it still sees
