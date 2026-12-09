@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-08 · 6:45 PM PT — CONCIERGE `explain_fmv` names the sale a last-sale cap held the price to (Claude chat session, attended; Trevor "Do both")
+- Why: on 12-08 the concierge told blaise_27 that LeBron James "The Anthology" (100:3345, Legendary /99) is $1,204 "held to what this edition has actually sold for" and quoted a $2,880 sale average. The cap had held the ask to ONE sale — the last ordinary sale, $1,380 on Sep 17 (#35) — then `_bidpull` moved it lower. The average was never the basis.
+- Shipped: `lib/concierge/cap-sale.ts` (the cap trigger's ordinary-sale filter, mirrored; picks the newest qualifying sale at or before the snapshot, 180 d for `_salescap`, any age for `_histcap`/`_stalecap`); `explain_fmv` returns `held_to_sale` and leads its explanation with that sale; prompt rule: never present `wap_usd` as the basis. A failed sales read leaves `held_to_sale` null and the old text. Query: 17 ms, 67 buffers on the LeBron edition. Test `__tests__/lib-concierge-cap-sale.test.ts` (9).
+- NOT shipped (measured, rejected): replacing the Top Shot Legendary/Ultimate last-sale cap with a last-3 median, or with the median only when the last sale is under k× the two before it (k 0.4–0.8). Walk-forward over 8,091 ordinary sales in 365 d, each against the next sale: last sale within ±25 % 72.5 % vs median 70.9 %; the outlier rule lost at every k (k 0.6: 52 closer, 135 further). Same verdict as #209 (10-23). The LeBron case is real but rare; the last sale is the better predictor overall.
+- Revert: `git revert` this commit (code only; no DB change).
+
 ### 2026-12-08 · 6:31 PM PT — WATCH RESULTS from the 12-08 overnight handoff, no change shipped (Claude Code local, attended)
 - **Job 834 (item 12) CLOSES:** 288 of 288 runs `ok=true` from 6 PM 12-07 to 6 PM 12-08 (pg_cron 288/288 succeeded, max 68 s).
 - **Job 990 (item 9), first evening at the 6:27 PM tick:** `ok=true`, 19 s. Pending 32,767; oldest 29.9 h, down from 71.9 h before the 12:36 PM subedition backfill, which resolved 40,000 rows.
