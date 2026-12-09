@@ -18,6 +18,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Not done:** the two full-table counts in the payload (`sales_held`, `sales_from_full_records`, 53k cached blocks each) could share one scan. It is cache hits only, and it needs an 8.8k-char body rewrite; left.
 - **Watch:** pgss `SELECT public.refresh_panini_sales_analytics()` temp_blks_written per call over the next production ticks, ~17–25k → ~0. Unchanged means revert.
 - **Revert:** re-apply the body from `20261010171045_audit_20261010_panini_sales_analytics_reads_a_precomputed_payload.sql` (md5 of its body = the live body before this change, 7fae0d55…).
+- **Verified 5:02 PM PT (first production tick, pgss delta for cron_heavy):** temp_blks_written **0** (was ~17–25k/call), shared 270k (unchanged as predicted), payload 21,617 bytes (unchanged). Duration 68 s on that tick, with 101k disk reads vs a ~45k/call average. That is the 5 PM IO spell, not this change; read steady-state duration off later ticks.
 
 ### 2026-12-08 · 4:04 PM PT — 🏀 Fast Break reader: a PRIZE night no longer files its prize lines as players (scheduled Fast Break sync, Claude cloud; reader + test)
 - **Found by tonight's sync:** Classic Dec 6 (Trevor **1st**, $100 Top Shot Credit) was stored with players "Your prize $100 Top Shot Credit" and "Rebounds" and totals {}; RPC's Classic page showed "Rebounds ? / 45" and "No pre-tip projection saved for Your prize…". The prize lines sit between the tagline and the totals, so the totals loop never started.
