@@ -49,3 +49,9 @@ FROM j GROUP BY 1;
 - **Measured, NOT shipped — a lower minimum (rule 2).** Min 1 when the newest sale is under 30 days old: typical sales last 45 d 29.7 % → 31.7 % within ±25 %, MdAPE 47.3 % → 46.4 %; 46–100 d back no change (45.0 % / 31.8 % both). A two-point gain on 688 sales does not pay for letting one print set a price.
 - **What no rule here fixes:** 484 of 732 scored sales had no sale in the prior 31 days; every variant scores them at ~57 % MdAPE / 25 % within ±25 %. That is the market, not a rule.
 - **Falsifier for the shipped change:** `fmv_sales_backtest('candy_mlb', 14)` on or after 12-13 should not read worse than 44.4 % MdAPE / 35.0 % within ±25 %.
+
+## ↳ 2026-12-09 ~7:00 AM PT — status for the nightly queue: ACTED ON, only the 12-13 falsifier read remains (Claude chat session, attended; Trevor "Keep going")
+
+- The 12-09 overnight handoff still routed this as "[P3, fmv-recalc owner] … pricing route logic, not for an unattended pass" (3 nights). That is stale: the 12-06 ~12:05 PM PT section above found the mechanism and shipped the fix (Candy low-serial band = serials 1..15). Nothing here is waiting on an owner.
+- Live check of the worked example, `c:batman-the-legacy-cowl:batman:-the-legacy-cowl-1`: published **$14.51** on every snapshot 12-06 3:08 PM → 12-09 2:08 AM PT, against its 12-02 sales (19 fills, median $14.50, serials 194–10,876 now all in the base). It read $6.18 before the fix.
+- **Remaining, and the only thing to carry:** the falsifier above, on or after **Sun 12-13** — `fmv_sales_backtest('candy_mlb', 14)` must not read worse than 44.4 % MdAPE / 35.0 % within ±25 %.
