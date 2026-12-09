@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-08 · 7:40 PM PT — READ, no change shipped: the Helius dashboard (#267, routed to Trevor 4 nights) read in Trevor's Chrome (Claude chat session, attended; Trevor "Keep going")
+- **Plan:** Free, 1M credits a cycle, no autoscaling. **The cycle reset Dec 9 00:00 UTC = 4:00 PM PT 12-08**; next reset Jan 9 4:00 PM PT. So the `429: max usage reached` that ran from ~12-04 to today is over — nothing to buy, nothing to raise.
+- **Last cycle (Nov 9 → Dec 9):** 1M, all DAS — `getAssetsByGroup` 959K (95.9 %), `getAsset` 40K, `getAssetsByOwner` 1.3K. Daily bars ran ~35–56K until ~Dec 4, then ~0 (refused). The census was the spender; the 24 h re-walk floor (12-04 5:10 PM PT entry) is what halves it.
+- **New cycle, first ~3 h:** 4,410 credits = exactly the 441 DAS calls `pipeline_runs` logged since 4 PM PT (census 381 + editions ingest 60) × 10 credits/call. The instrument reconciles to the bill.
+- **Exit check from the 12-05 entry (census ≤ ~2,000 pages/day, ≤ ~25K credits/day) — not yet decidable on 3 h.** Census queue sizes to ~1,626 pages for one full daily walk (MLB 971, other 652, test 3) + editions ~120 calls/day ≈ 17.5K credits/day ≈ 540K a cycle. Re-read the dashboard (or sum `extra->'das_source'->>'das_calls'` × 10) after 4 PM PT 12-09; a full day over ~32K credits means the cycle runs out before Jan 9.
+- Item #267 is no longer Trevor's: close it unless that re-read fails.
+
 ### 2026-12-08 · 6:55 PM PT — CONCIERGE `explain_fmv`: with `held_to_sale`, the sale average is returned as `older_sales_average_usd_not_the_basis` (Claude chat session, attended)
 - Why: the live check of a67123f at ~6:42 PM PT (QA row 13954, flagged smoke) named the $1,380 Sep 17 sale correctly but read the bare `wap_usd` ($2,880) as "the price started from current asking prices". Renamed only when a cap sale is named; every other answer still gets `wap_usd`.
 - Revert: `git revert` this commit (code only).
