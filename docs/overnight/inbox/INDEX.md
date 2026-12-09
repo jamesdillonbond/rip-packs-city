@@ -1,4 +1,4 @@
-# Inbox index — 752 live filings
+# Inbox index — 753 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,8 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-09 — 2 filings
+## 2026-12-09 — 3 filings
 
+- [Feedback thread close-out (12-08/09): what shipped, the standalone Helius check at 4:20 PM PT 12-09, and five open items for Cowork — X mentions (needs Trevor login), job 886 close, 12:14 AM entity-section burst vs job 850, Candy falsifier 12-13, cap-sale mirror](2026-12-09T1756Z-claude-chat-feedback-thread-closeout-handoff-to-cowork.md)
 - [Nightly pass: read board-census from the Smoke Tests logs; "none named" on 12-09 missed a red census (acted on: allday-serial-premiums on the ladder)](2026-12-09T1815Z-claude-cloud-board-census-reads-from-smoke-logs-not-the-inbox.md)
 - [`ts-sold-floor-clear` hourly FULL tick killed at its 120 s statement timeout (2 of ~42 full ticks, 12-07 + 12-08 5 PM PT); full avg 15→50→28 s; SYMPTOM, re-measure in a quiet window](2026-12-09T0106Z-rpc-daytime-monitor-ts-sold-floor-clear-full-tick-killed-at-120s.md)
 
