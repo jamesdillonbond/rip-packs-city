@@ -3881,7 +3881,11 @@ async function executeToolInner(
         // 2026-12-08: the sale a last-sale cap held this price to. When present, name it (price, date) as what
         // the price was held to; wap_usd is an older average and must not be presented as the price's basis.
         held_to_sale: heldToSale,
-        wap_usd: snapshot.wap_usd,
+        // With a held_to_sale the average is named for what it is: the 12-08 live check read a bare wap_usd
+        // ($2,880) as "the price started from current asking prices" — it is an older sale average.
+        ...(heldToSale
+          ? { older_sales_average_usd_not_the_basis: snapshot.wap_usd }
+          : { wap_usd: snapshot.wap_usd }),
         // Named by what it IS (see floorSentence): never hand the model a bare "floor_price_usd" that
         // it will repeat as the live floor.
         ...(floorIsAsk
