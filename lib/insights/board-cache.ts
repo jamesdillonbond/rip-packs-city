@@ -89,6 +89,7 @@ export type BoardCacheKey =
   | "allday-squeeze"
   | "drops"
   | "market-cap"
+  | "allday-serial-premiums"
 
 /** The hot boards the cron proactively warms. `label` feeds the cron's per-board
  *  telemetry; `key` is the snapshot row + the value each page passes to the cache. */
@@ -138,6 +139,10 @@ export const WARM_BOARDS: { key: BoardCacheKey; label: string; warmEveryMs?: num
   // get_market_cap_board('collection') is 5.0 s warm and 29.8 s on a busy disk against the 8 s live
   // budget. Every tick: the page revalidates every 15 min. See lib/insights/market-cap-default.ts.
   { key: "market-cap", label: "Market cap" },
+  // 2026-12-09: /insights/allday-serial-premiums (#1-mint premiums, 90 days). Its page read the view live, and
+  // board-census named it on the 4:05 PM PT 12-08 deploy (one failed regeneration; the next census was clean).
+  // Cheap (1,464 buffers, 0.42 s cold), so every tick. See lib/insights/allday-serial-premiums-default.ts.
+  { key: "allday-serial-premiums", label: "All Day serial premiums" },
 ]
 
 /**

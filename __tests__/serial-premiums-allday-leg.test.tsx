@@ -41,16 +41,15 @@ vi.mock("@/lib/og/board-count", () => ({
 }))
 vi.mock("@/lib/og/brand-fonts", () => ({ brandFonts: async () => null, brandFamilies: () => ({ display: "x", mono: "y" }), ogCacheHeaders: () => ({}) }))
 vi.mock("next/og", () => ({ ImageResponse: class { constructor(el: unknown) { og.el = el } } }))
-vi.mock("@/lib/insights/board-page-fetch", async (importOriginal) => {
+// 2026-12-09: the page reads through the board-cache ladder. Here: no snapshot, so the live read decides
+// (the ladder sources themselves are pinned in insights-allday-serial-premiums-on-the-snapshot-ladder.test.tsx).
+vi.mock("@/lib/insights/board-cache", async (importOriginal) => {
   const actual = await importOriginal<any>()
   return {
     ...actual,
-    fetchBoardForPage: async (_label: string, fallback: unknown, fn: (db: unknown) => Promise<unknown>) => {
-      try {
-        return { data: await fn({}), fetchedAt: "2026-10-28T20:00:00Z", ok: true }
-      } catch {
-        return { data: fallback, fetchedAt: null, ok: false }
-      }
+    readBoardOrLive: async (_key: string, live: () => Promise<{ payload: unknown; ok: boolean }>) => {
+      const r = await live()
+      return { payload: r.payload, source: r.ok ? "live" : "live-degraded" }
     },
   }
 })
