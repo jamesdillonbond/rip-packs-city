@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-08 · 6:55 PM PT — CONCIERGE `explain_fmv`: with `held_to_sale`, the sale average is returned as `older_sales_average_usd_not_the_basis` (Claude chat session, attended)
+- Why: the live check of a67123f at ~6:42 PM PT (QA row 13954, flagged smoke) named the $1,380 Sep 17 sale correctly but read the bare `wap_usd` ($2,880) as "the price started from current asking prices". Renamed only when a cap sale is named; every other answer still gets `wap_usd`.
+- Revert: `git revert` this commit (code only).
+
 ### 2026-12-08 · 6:45 PM PT — CONCIERGE `explain_fmv` names the sale a last-sale cap held the price to (Claude chat session, attended; Trevor "Do both")
 - Why: on 12-08 the concierge told blaise_27 that LeBron James "The Anthology" (100:3345, Legendary /99) is $1,204 "held to what this edition has actually sold for" and quoted a $2,880 sale average. The cap had held the ask to ONE sale — the last ordinary sale, $1,380 on Sep 17 (#35) — then `_bidpull` moved it lower. The average was never the basis.
 - Shipped: `lib/concierge/cap-sale.ts` (the cap trigger's ordinary-sale filter, mirrored; picks the newest qualifying sale at or before the snapshot, 180 d for `_salescap`, any age for `_histcap`/`_stalecap`); `explain_fmv` returns `held_to_sale` and leads its explanation with that sale; prompt rule: never present `wap_usd` as the basis. A failed sales read leaves `held_to_sale` null and the old text. Query: 17 ms, 67 buffers on the LeBron edition. Test `__tests__/lib-concierge-cap-sale.test.ts` (9).
