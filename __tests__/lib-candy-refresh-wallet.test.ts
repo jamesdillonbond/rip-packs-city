@@ -64,6 +64,15 @@ import { refreshCandyWallet } from "@/lib/candy/refresh-wallet"
 const ESCROW = "1BWutmTvYPwDtmw9abTkS4Ssr8no61spGAvW1X6NDix"
 const W = "99UgF7Tt4HPDpJ7mK63kvucts21mhymgWkzu1EjsLjAy"
 
+// 2026-12-09: PostgREST carries .in() in the URL. Measured against production that day with Candy-shaped ids
+// (~55 chars): 200 ids (14.2 KB) answered, 250-300 died in Node's fetch ("fetch failed"), 400 answered 400
+// "Bad Request" (the editions_error 7 of 11 large-wallet refreshes logged 12-08/09) and 500 answered 431.
+// The fake refuses a list over 15 KB the same way, so a chunk sized for short numeric ids fails here as it did there.
+const IN_URL_LIMIT = 15_000
+function inUrlTooLong(values: string[]): boolean {
+  return encodeURIComponent(values.map((v) => (/[,():]/.test(v) ? `"${v}"` : v)).join(",")).length > IN_URL_LIMIT
+}
+
 function db() {
   return {
     rpc: async (name: string, args: any) => {
@@ -74,7 +83,10 @@ function db() {
       if (table === "editions") {
         const b: any = {
           select: () => b, eq: () => b,
-          in: async (_c: string, keys: string[]) => ({ data: keys.filter((k) => state.knownEditions.includes(k)).map((k) => ({ external_id: k })), error: null }),
+          in: async (_c: string, keys: string[]) =>
+            inUrlTooLong(keys)
+              ? { data: null, error: { message: "Bad Request" } }
+              : { data: keys.filter((k) => state.knownEditions.includes(k)).map((k) => ({ external_id: k })), error: null },
           upsert: (rows: any[], opts: any) => {
             state.editionInserts.push(rows.map((r) => ({ ...r, _ignoreDuplicates: opts?.ignoreDuplicates })))
             return { select: async () => ({ data: rows.map((r) => ({ external_id: r.external_id })), error: null }) }
@@ -97,6 +109,7 @@ function db() {
             eq: (c: string, v: any) => { f.push([c, v]); return u },
             in: (_c: string, ids: string[]) => ({
               select: async () => {
+                if (inUrlTooLong(ids)) return { data: null, error: { message: "Bad Request" } }
                 ;(state as any).touched.push({ patch, filters: f, ids })
                 if ((state as any).touchError) return { data: null, error: (state as any).touchError }
                 // rows this wallet already has; by default every id (the pre-12-06 cases)
@@ -247,6 +260,29 @@ describe("refreshCandyWallet", () => {
     const ins = state.editionInserts.flat()
     expect(ins.map((x) => x.external_id)).toEqual(["asg26:shohei-ohtani-core"])
     expect(ins[0]._ignoreDuplicates).toBe(true)
+  })
+
+  // 2026-12-09: the known-editions read chunked Candy ids 500 at a time (~35 KB of URL) and PostgREST refused it
+  // ("Bad Request") on every wallet with more than ~200 distinct editions, so none of their new editions was named.
+  it("a wallet holding 400 distinct editions reads them in URL-safe slices and inserts every new one", async () => {
+    const ed = (i: number) => `c:2022-all-star-tricons:2022-tricon-machado-acua-jr-${String(i).padStart(6, "0")}`
+    state.pages = [Array.from({ length: 400 }, (_, i) => ({ id: `m${i}`, candy: true, ed: ed(i) }))]
+    state.knownEditions = [ed(0), ed(399)]
+    const r = await refreshCandyWallet(db(), W, { retire: true })
+    expect(r.editions_error).toBeNull()
+    expect(r.editions_inserted).toBe(398)
+    expect(state.editionInserts.flat().map((x) => x.external_id)).not.toContain(ed(0))
+    expect(r.complete).toBe(true)
+  })
+
+  it("a page with 600 metadata-less cards touches them all in URL-safe slices (walk stays complete)", async () => {
+    const mint = (i: number) => `${String(i).padStart(4, "0")}UgF7Tt4HPDpJ7mK63kvucts21mhymgWkzu1EjsLj`
+    state.pages = [Array.from({ length: 600 }, (_, i) => ({ id: mint(i), candy: true, bare: true }))]
+    const r = await refreshCandyWallet(db(), W, { retire: true })
+    expect(r.write_errors).toEqual([])
+    expect(r.unhydrated_kept).toBe(600)
+    expect((state as any).touched.flatMap((t: { ids: string[] }) => t.ids)).toHaveLength(600)
+    expect(r.complete).toBe(true)
   })
 
   it("counts the wallet's OTHER Candy collectibles (collection authority = Candy) and ignores everything else it holds", async () => {

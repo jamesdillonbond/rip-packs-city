@@ -38,6 +38,12 @@ import { loadCandyCollections } from "@/lib/candy/collections"
 import { purgeCandyGhostsFor } from "@/lib/candy/ghost-purge"
 
 const UPSERT_CHUNK = 500
+// ⚠ A WRITE body has no length cap; a FILTER does: PostgREST carries .in() in the URL. 500 Candy edition ids
+// (~57 chars each, URL-encoded) is a ~35 KB URL: measured against production 2026-12-09, 200 ids answered,
+// 250-300 died in Node's fetch ("fetch failed"), 400 answered "Bad Request" and 500 answered 431. The
+// known-editions read below used UPSERT_CHUNK and logged editions_error "Bad Request" on 7 of 11 large-wallet
+// refreshes 12-08/09, so those wallets' new editions were never named. 150 matches the census (READ_CHUNK).
+const IN_URL_CHUNK = 150
 const PAGE_LIMIT = 1000
 // A wallet holding more than 20,000 assets of ANY collection is not a collector
 // we can read in one request; the walk stops and reports itself incomplete.
@@ -169,8 +175,8 @@ export async function refreshCandyWallet(
     if (!ids.length) return rowless
     for (const id of ids) seen.add(id)
     r.unhydrated_kept += ids.length
-    for (let i = 0; i < ids.length; i += UPSERT_CHUNK) {
-      const chunk = ids.slice(i, i + UPSERT_CHUNK)
+    for (let i = 0; i < ids.length; i += IN_URL_CHUNK) {
+      const chunk = ids.slice(i, i + IN_URL_CHUNK)
       const { data, error } = await db
         .from("wallet_moments_cache")
         .update({ last_seen_at: now })
@@ -317,12 +323,12 @@ export async function refreshCandyWallet(
     try {
       const keys = [...editionsByKey.keys()]
       const known = new Set<string>()
-      for (let i = 0; i < keys.length; i += UPSERT_CHUNK) {
+      for (let i = 0; i < keys.length; i += IN_URL_CHUNK) {
         const { data, error } = await db
           .from("editions")
           .select("external_id")
           .eq("collection_id", CANDY_MLB_UUID)
-          .in("external_id", keys.slice(i, i + UPSERT_CHUNK))
+          .in("external_id", keys.slice(i, i + IN_URL_CHUNK))
         if (error) throw new Error(error.message)
         for (const row of (data ?? []) as Array<{ external_id: string }>) known.add(row.external_id)
       }
