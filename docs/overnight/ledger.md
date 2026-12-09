@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-09 · 11:05 AM PT — 📝 docs — Wednesday rookie top-10 post archived (scheduled X draft thread; Trevor shared the post link)
+- `docs/social/posts/2026-12-09/` README + image for https://x.com/rippackscity/status/2130716348947066930. Revert: git rm the folder.
+
 ### 2026-12-09 · 9:57 AM PT — DOCS + scheduled task — feedback thread close-out (Claude chat session, attended; Trevor: "leave nothing unresolved … hand off to cowork … scheduled tasks outside this thread")
 - Docs: `docs/reference/concierge.md` § 2026-12-08 (`held_to_sale`, and its mirror of the cap trigger); `docs/strategy/collections/nba-top-shot.md` (median cap measured, rejected); `docs/reference/known-issues.md` #267 (owner no longer Trevor; exit read scheduled; index regenerated, no other row changed); `docs/reference/cron-and-schedulers.md` (the "self-budgeted functions are not near-cap risks" line corrected in place); `docs/sessions/2026-12.md`.
 - Handoff: inbox `2026-12-09T1756Z` — five open items for Cowork (X mentions need Trevor's X login; job 886 close 12-11; 12:14 AM PT entity-section burst vs job 850; Candy falsifier 12-13; cap-sale mirror). INDEX count 751 → 752.
