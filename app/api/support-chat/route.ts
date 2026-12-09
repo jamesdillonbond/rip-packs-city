@@ -17,6 +17,7 @@ import { brandedOpsHtml } from "@/lib/ops-alert";
 import { closestSeries, parseTeamSeriesChecklists } from "@/lib/entity/team-series-checklists";
 import { fetchChallengeFeed } from "@/lib/challenges/hub-fetchers";
 import { priceRuleNotes } from "@/lib/fmv-basis";
+import { capKind, capSaleSentence, pickCapSale, type CapSale } from "@/lib/concierge/cap-sale";
 import { isSolanaAddress, normalizeFlowAddress as normalizeFlowAddressForItems } from "@/lib/address";
 import { NextRequest, NextResponse, after } from "next/server";
 import { headers } from "next/headers";
@@ -1068,7 +1069,7 @@ const FMV_METHODOLOGY_BLOCK = `## FMV Methodology — stated from the pricing co
   - **MEDIUM** = at least one sale in the last 30 days, AND: at least ${MIN_SALES_30D_MEDIUM} sales in 30 days but not HIGH; or ${MIN_SALES_30D_HIGH}+ sales whose spread lands between ${HIGH_MAX_DISPERSION} and ${MEDIUM_MAX_DISPERSION}; or a LOW edition rescued by a live ask less than a week old that sits within ±${Math.round(ASK_CORROBORATION_BAND * 100)}% of its sales median (needs at least ${MIN_SALES_ASK_CORROBORATION} sales). An ask only ever RAISES confidence; it never lowers a sales-based price.
   - **LOW** = fewer sales than that, plenty of sales that disagree too much to trust (spread over ${MEDIUM_MAX_DISPERSION}), or no sale at all in the last 30 days. Directional only — say so in facts (few or disagreeing sales, no recent sale), never as a tier.
   - Rows can also carry **ASK_ONLY** (a live-ask proxy with no sales behind it — a floor, not a value), **SALES_ONLY**, **STALE** (the last recompute is old) or **NO_DATA** (nothing to price from). Never present any of those as a market value.
-  - **Rules applied after the model** (explain_fmv returns them as \`price_adjustments\`, in order): a thin price can be held to the edition's own sales, held to an estimate from similar editions, lifted to the best open offer, or — on NBA Top Shot, when an open offer sits below the price — moved between the lowest ask and that offer, weighted toward the offer. When \`price_adjustments\` is not empty, the row's \`pricing_basis\` already says where the price started and what was done to it — explain the price with that, name the offer or ask it sits against, and never fall back to "estimated from asking prices".
+  - **Rules applied after the model** (explain_fmv returns them as \`price_adjustments\`, in order): a thin price can be held to the edition's own sales, held to an estimate from similar editions, lifted to the best open offer, or — on NBA Top Shot, when an open offer sits below the price — moved between the lowest ask and that offer, weighted toward the offer. When \`price_adjustments\` is not empty, the row's \`pricing_basis\` already says where the price started and what was done to it — explain the price with that, name the offer or ask it sits against, and never fall back to "estimated from asking prices". When explain_fmv returns \`held_to_sale\`, say the price was held to that sale with its price and date; never present \`wap_usd\` (an older average) as what the price rests on.
   - **What tool results carry instead**: tool rows never contain a tier. Each priced row carries \`pricing_basis\` / \`fmv_pricing_basis\` — a plain-language statement of what the price rests on ("priced from very few sales — treat as rough", "estimated from current asking prices, not sales"). That sentence (or the sales count behind it) is what you may tell the user. Never add a "Confidence" column or label to a table or list.
 - **Serials**: a specific serial's FMV = the edition FMV × a serial premium (#1, jersey match, perfect mint, low serial). Quirky serials (palindromes, 420s) carry NO premium.
 - **Guard**: an FMV over $10,000 that is not HIGH with 3+ recent sales is withheld — a null there is deliberate, not a data gap.
@@ -3756,7 +3757,7 @@ async function executeToolInner(
       // active collection, and keep failed / ambiguous / absent apart.
       let editionQuery = supabase
         .from("editions")
-        .select("id, player_name, set_name, tier, collection_id")
+        .select("id, player_name, set_name, tier, collection_id, circulation_count, jersey_number")
         .eq("external_id", editionKey);
       if (effectiveCollectionUuid) editionQuery = editionQuery.eq("collection_id", effectiveCollectionUuid);
       const { data: editionRows, error: editionErr } = await editionQuery.limit(2);
@@ -3822,7 +3823,32 @@ async function executeToolInner(
         : salesCountUnknown
           ? " This snapshot carries no floor — get_edition_listings reads the current Panini ask."
           : " This snapshot carries no floor price.";
-      const explanation = `FMV is $${Number(snapshot.fmv_usd).toFixed(2)} ${basis}.${floorSentence} Last computed ${computedAgo}.${snapshot.ask_proxy_fmv ? ` Ask proxy FMV: $${Number(snapshot.ask_proxy_fmv).toFixed(2)}.` : ""}`;
+      // 2026-12-08: a last-sale cap names the sale it held the price to (lib/concierge/cap-sale.ts). Without it
+      // the answer quoted a sale AVERAGE beside a price capped at one lower sale (LeBron Anthology 100:3345).
+      // A failed read leaves held_to_sale null and the explanation unchanged — never a guessed sale.
+      const cap = capKind(snapshot.algo_version);
+      let heldToSale: CapSale | null = null;
+      if (cap && !salesCountUnknown) {
+        const { data: capRows, error: capErr } = await supabase
+          .from("sales_market")
+          .select("price_usd, sold_at, serial_number")
+          .eq("edition_id", edition.id)
+          .lte("sold_at", snapshot.computed_at)
+          .order("sold_at", { ascending: false })
+          .limit(25);
+        if (!capErr && capRows) {
+          heldToSale = pickCapSale(capRows as any[], {
+            kind: cap,
+            computedAt: snapshot.computed_at,
+            circulation: (edition as any).circulation_count ?? null,
+            jersey: (edition as any).jersey_number ?? null,
+          });
+        }
+      }
+      const lead = heldToSale && cap
+        ? `FMV is $${Number(snapshot.fmv_usd).toFixed(2)}. ${capSaleSentence(heldToSale, cap)}${wap > 0 ? ` Older sales averaged $${wap.toFixed(2)}, but the price uses the most recent one.` : ""}`
+        : `FMV is $${Number(snapshot.fmv_usd).toFixed(2)} ${basis}.`;
+      const explanation = `${lead}${floorSentence} Last computed ${computedAgo}.${snapshot.ask_proxy_fmv ? ` Ask proxy FMV: $${Number(snapshot.ask_proxy_fmv).toFixed(2)}.` : ""}`;
 
       // Badges + supply belong in an FMV EXPLANATION: "why is this priced where
       // it is" is answered partly by what the moment is (a rookie, a debut) and
@@ -3852,6 +3878,9 @@ async function executeToolInner(
         // comparables caps, offer floor), in plain words and in the order applied. Say these instead of
         // "estimated from asking prices" when the list is not empty; never quote algo_version itself.
         price_adjustments: priceRuleNotes(snapshot.algo_version),
+        // 2026-12-08: the sale a last-sale cap held this price to. When present, name it (price, date) as what
+        // the price was held to; wap_usd is an older average and must not be presented as the price's basis.
+        held_to_sale: heldToSale,
         wap_usd: snapshot.wap_usd,
         // Named by what it IS (see floorSentence): never hand the model a bare "floor_price_usd" that
         // it will repeat as the live floor.
