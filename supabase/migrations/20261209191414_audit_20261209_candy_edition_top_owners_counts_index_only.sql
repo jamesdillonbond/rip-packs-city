@@ -2,7 +2,7 @@
 -- anon-exec: get_candy_edition_top_owners — pre-existing hardened ACL (postgres, service_role; anon/authenticated revoked in 20261026233730); CREATE OR REPLACE preserves it, this migration changes only the function body.
 SET LOCAL lock_timeout = '5s';
 --
--- WHY (measured 2026-12-09 ~11:15 AM–12:00 PM PT, Claude Code cloud): get_candy_edition_top_owners was the most
+-- WHY (measured 2026-12-09 ~11:06–11:14 AM PT, Claude Code cloud): get_candy_edition_top_owners was the most
 -- frequent visitor-facing "[entity-section] … degrading to empty" in Vercel (3 in 24 h, latest 10:54 AM PT 12-09;
 -- the Candy edition page hides the Top Owners section when the read fails). pg_stat_statements: 251,958 calls,
 -- mean 54 ms, max 7,910 ms (the 8 s statement_timeout) — the failures are the cold tail on big editions.
