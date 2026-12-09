@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-09 · 11:15 AM PT — ⚡ `get_candy_edition_top_owners` counts per wallet index-only; serials read only for wallets that can make the cut (Claude Code cloud, autonomous pass; Trevor: "work autonomously … fix any issues you encounter")
+- Migration `20261209191414` (`audit_20261209_candy_edition_top_owners_counts_index_only`), body only; ACL unchanged (postgres, service_role). Why: the most frequent visitor-facing `[entity-section] … degrading to empty` in Vercel (3 in 24 h, latest 10:54 AM PT; the Candy edition page hides Top Owners on a failed read). The old body heap-fetched `wallet_address` for every card of the edition, excluded treasury cards included.
+- EXPLAIN (ANALYZE, BUFFERS): sealed item (60,622 cards, all excluded) 35.0k → 13.1k buffers; Diana core (1,415 cards) 3,519 → 271. EXCEPT ALL vs the live function on 2 big editions, usual path and forced fallback: 0 differing rows. More than 200 wallets tied at the cut falls back to the old single pass (one-time filter, otherwise "never executed").
+- Verify: pg_stat_statements blocks/call for the PostgREST call (~116 before); Vercel error group stops recurring. Revert: re-apply the body from `20261026233730_audit_20261026_candy_edition_offers_and_top_owners.sql`.
+
 ### 2026-12-09 · 11:05 AM PT — 📝 docs — Wednesday rookie top-10 post archived (scheduled X draft thread; Trevor shared the post link)
 - `docs/social/posts/2026-12-09/` README + image for https://x.com/rippackscity/status/2130716348947066930. Revert: git rm the folder.
 
