@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-09 · 9:56 AM PT — 📝 docs: drops-thread close-out (Claude cloud session, attended; Trevor: "update any relevant documentation before I archive this thread"; docs-only)
+- `docs/reference/database.md`: new section "PostgREST carries `.in()` in the URL" with the 12-09 measured ceiling (200 ids ok, 400 = Bad Request, 500 = 431; ~15 KB) and the Candy wallet-refresh case. Known-issues #267: the 12-09 read (reset 4 PM PT 12-08; ~20K credits/day pace; the 4:20 PM PT scheduled task closes it). `docs/sessions/2026-12.md`: this thread's entry. Inbox `2026-12-09T1815Z` (+ INDEX, counts 751 → 752): the nightly pass should read board-census from the Smoke Tests logs (its 12-09 "none named" missed a red census).
+- Verified before writing: Candy wallet refresh since the 8:20 AM fix — 4 runs (3 large, up to 6,242 cards), 0 `editions_error`, 0 failed. No scheduled task is bound to this thread; every remaining watch has an owner (Project doc `claude/handoff-2026-12-09-drops-thread-close.md`).
+- **Revert:** revert this commit (find by message); docs only.
+
 ### 2026-12-09 · 9:30 AM PT — ♻️ Daily drain stops running the scan-bound Top Shot realign; the weekly quiet-hour job owns it (Claude cloud session, scheduled follow-up; Trevor 12-02: "Do what makes sense")
 - **Read first:** pg_cron `rpc-weekly-topshot-realign` 12-09 4:51 AM PT **succeeded**, 111.7 s; `pipeline_runs 'weekly-topshot-realign'` ok, rows_written 0 (moments/sales/wmc realigned 0, collisions_skipped 16). 0 `job startup timeout` rows 4:50–5:10 AM PT. The daily drain's realign step had moved 0 rows on every recent tick too (step_ms 98,870 / 109,932 / 110,110 ms for 12-06..12-08; 12-08 truncated).
 - **Split follow-up (no change):** `rpc-topshot-split-followup` succeeded every day 12-03..12-08 (23–44 s); last 3 days wrote 869 / 386 / 1,175 rows. Held Top Shot parallels resolved in the last 24 h still on the Standard key: **0** of 1,214 held (all-time: 0).

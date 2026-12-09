@@ -3159,6 +3159,12 @@ written as `q.ilike("player_name", label)` on the builder that already carries
 takes a `run(…)` that builds the query afresh — the pattern in `lib/search/player-search-retry.ts`
 and `lib/search/accent-regex.ts`. The same holds for `.or()`, `.in()`, `.order()` and `.limit()`.
 
+### ⚠ PostgREST carries `.in()` in the URL — size a READ chunk by the id LENGTH, not by a write chunk (measured 2026-12-09)
+
+A write's rows travel in the request BODY (no practical cap); a filter's values travel in the URL, and a GET has a ceiling. Measured against production through supabase-js with ~55-character Candy edition ids (`c:<set-slug>:<card-slug>`, quoted because they hold `:`): **200 ids (14.2 KB URL) answered; 250–300 died inside Node's own fetch (`fetch failed`, the same Node the functions run on); 400 answered `400 Bad Request`; 500 answered `431`.** So the ceiling is ~15 KB of encoded values, and the safe count is ~15,000 ÷ (encoded id length + 3). For numeric or uuid ids 500 is fine; for slugs it is not.
+
+The failure that taught it: `lib/candy/refresh-wallet.ts` reused its `UPSERT_CHUNK = 500` for the known-editions READ, so every wallet holding more than ~200 distinct Candy editions logged `editions_error: "Bad Request"` (7 of 11 large-wallet refreshes 12-08/09) and none of its new editions was named until the evening census. The bare `Bad Request` names no cause — **a 400 with no PostgREST error code on an `.in()` read is the URL, until shown otherwise.** Fixed with `IN_URL_CHUNK = 150` (the census's `READ_CHUNK` had already been 150 for this reason). The test fake in `__tests__/lib-candy-refresh-wallet.test.ts` now refuses an `.in()` URL over 15 KB the same way, so a write-sized chunk on a read fails in a test. `lib/supabase/chunked-in.ts`'s default of 500 is for short ids — pass a smaller `chunk` for slugs.
+
 ### ⚠ "Non-ASCII" is not an accent test (2026-10-23)
 
 `~ '[^\x01-\x7e]'` also matches separators: Panini's set names carry " · ", so a
