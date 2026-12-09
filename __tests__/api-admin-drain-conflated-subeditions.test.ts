@@ -76,8 +76,26 @@ describe("/api/admin/drain-conflated-subeditions", () => {
     // route runs near its 300s maxDuration, and a bare duration_ms cannot say WHICH
     // of the nine steps consumed it.
     expect(Object.keys(body.step_ms ?? {})).toEqual(
-      expect.arrayContaining(["split", "realign", "knots", "conflation_guard"])
+      expect.arrayContaining(["split", "knots", "conflation_guard"])
     )
+  })
+
+  // INVERTED 2026-12-09 (was: realign must appear in step_ms and run between split and
+  // knots). remap_topshot_realign_miskeyed_subeditions is scan-bound (~80–110 s at any
+  // p_limit) and moved to the weekly quiet-hour pg_cron job `rpc-weekly-topshot-realign`
+  // (first real run 12-09 4:51 AM PT: ok, 111.7 s). The daily drain must NOT spend its
+  // 110 s per-step ceiling on it again.
+  it("does NOT call the realign — the weekly pg_cron job owns it", async () => {
+    process.env.RPC_ADMIN_TOKEN = "secret"
+    const body = await (await POST(adminReq("https://t/api/admin/drain-conflated-subeditions", { authorization: "Bearer secret" }))).json()
+    expect(body.ok).toBe(true)
+    // Control: the RPC mock IS recording calls, so an absence below is a real absence.
+    expect(h.rpcCalls.map((c) => c.fn)).toContain("remap_topshot_split_resolved_subeditions")
+    expect(h.rpcCalls.map((c) => c.fn)).not.toContain("remap_topshot_realign_miskeyed_subeditions")
+    expect(Object.keys(body.step_ms ?? {})).not.toContain("realign")
+    expect(body).not.toHaveProperty("realign")
+    expect(body).not.toHaveProperty("realign_error")
+    expect(body).not.toHaveProperty("realign_truncated")
   })
 
   // The knot resolver's p_limit is a DRAIN RATE competing with an arrival rate, not
@@ -122,12 +140,11 @@ describe("/api/admin/drain-conflated-subeditions", () => {
     expect(knot, "step 6 must still run — it is the only drain for transposed pairs").toBeTruthy()
     expect(knot!.args.p_limit).toBeGreaterThanOrEqual(50)
 
-    // Route ordering is load-bearing: step 6 permutes pairs that 4/4b skipped, so it
-    // must run after both, and after the on-chain resolve that gives it resolved nfts.
+    // Route ordering is load-bearing: step 6 permutes pairs that the split skipped, so it
+    // must run after it. (4b realign left this route 2026-12-09 for the weekly pg_cron job.)
     const order = h.rpcCalls.map((c) => c.fn)
+    expect(order.indexOf("remap_topshot_split_resolved_subeditions")).toBeGreaterThanOrEqual(0)
     expect(order.indexOf("resolve_topshot_subedition_collision_knots"))
-      .toBeGreaterThan(order.indexOf("remap_topshot_realign_miskeyed_subeditions"))
-    expect(order.indexOf("remap_topshot_realign_miskeyed_subeditions"))
       .toBeGreaterThan(order.indexOf("remap_topshot_split_resolved_subeditions"))
   })
 
@@ -167,17 +184,19 @@ describe("/api/admin/drain-conflated-subeditions", () => {
     it("a statement-timeout cutoff still reports ok, and names the step instead of erroring", async () => {
       process.env.RPC_ADMIN_TOKEN = "secret"
       h.rpcErrors["seed_topshot_recent_base_subedition_targets"] = STATEMENT_TIMEOUT
-      h.rpcErrors["remap_topshot_realign_miskeyed_subeditions"] = STATEMENT_TIMEOUT
+      // 2026-12-09: was realign (retired from this route); split is the drain-side example now.
+      h.rpcErrors["remap_topshot_split_resolved_subeditions"] = STATEMENT_TIMEOUT
 
       const body = await (await POST(adminReq("https://t/api/admin/drain-conflated-subeditions", { authorization: "Bearer secret" }))).json()
 
       expect(body.ok, "a rolled-back, retried-next-tick cutoff must not red the run").toBe(true)
       // Visible, never silent — the same contract skipped_steps carries.
-      expect(body.truncated_steps).toEqual(expect.arrayContaining(["seed_recent", "realign"]))
+      expect(body.truncated_steps).toEqual(expect.arrayContaining(["seed_recent", "split"]))
       expect(body.seed_recent_truncated).toMatch(/statement timeout/i)
+      expect(body.split_truncated).toMatch(/statement timeout/i)
       // And it must NOT occupy the slot the ok conjunction reads.
       expect(body.seed_recent_error).toBeUndefined()
-      expect(body.realign_error).toBeUndefined()
+      expect(body.split_error).toBeUndefined()
     })
 
     it("a genuine seed failure still reds the run (mirror — the reclassification must not fail open)", async () => {
@@ -192,6 +211,18 @@ describe("/api/admin/drain-conflated-subeditions", () => {
       expect(body.ok).toBe(false)
       expect(body.seed_recent_error).toMatch(/duplicate key/i)
       expect(body.truncated_steps).toEqual([])
+    })
+
+    // 2026-12-09: seed_held_error was written via stepFailed() but never read by `ok`,
+    // so a genuine 1e failure reported success. Pin the mirror for 1e too.
+    it("a genuine seed_held failure reds the run (it was missing from the ok conjunction)", async () => {
+      process.env.RPC_ADMIN_TOKEN = "secret"
+      h.rpcErrors["seed_topshot_held_base_subedition_targets"] = { code: "42P01", message: "relation does not exist" }
+
+      const body = await (await POST(adminReq("https://t/api/admin/drain-conflated-subeditions", { authorization: "Bearer secret" }))).json()
+
+      expect(body.ok).toBe(false)
+      expect(body.seed_held_error).toMatch(/does not exist/)
     })
 
     it("a GATEWAY timeout is not reclassified — same ~2min, different meaning", async () => {

@@ -24,8 +24,10 @@
 //   2.  trigger the backfill-topshot-subeditions edge fn — resolve subedition on-chain
 //   3.  catalog_topshot_subedition_editions_from_resolved — create base::subID editions
 //   4.  remap_topshot_split_resolved_subeditions        — split sales/wmc/moments off base
-//   4b. remap_topshot_realign_miskeyed_subeditions      — re-key ::N mis-keys back onto the
-//       on-chain-correct edition (collision-safe); the inverse the split can't do
+//   4b. (RETIRED from this route 2026-12-09) remap_topshot_realign_miskeyed_subeditions —
+//       now runs WEEKLY in a quiet hour via pg_cron `rpc-weekly-topshot-realign`
+//       (public.run_weekly_topshot_realign(), cron_heavy, Wed 4:51 AM PT; pipeline_runs
+//       'weekly-topshot-realign'). See the note where the step used to sit.
 //   5.  refresh_topshot_conflated_editions_detector_only — re-measure the guard
 //   6.  resolve_topshot_subedition_collision_knots       — resolve the collision knots the
 //       realign/split SKIP: two moments transposed onto each other's (edition,serial) slot,
@@ -237,7 +239,7 @@ async function handle(req: NextRequest): Promise<NextResponse> {
   // AND over EVERY step's error slot and several of these steps are EXPECTED to
   // be cut off at their own 120s `statement_timeout` ceiling — most reliably
   // `seed_recent`, plus `realign`, which is scan-bound and times out at any
-  // p_limit. So an error slot was populated on essentially every tick and `ok`
+  // p_limit (realign left this route 2026-12-09 for a weekly pg_cron job). So an error slot was populated on essentially every tick and `ok`
   // was pinned FALSE forever. A pipeline that cannot report success is
   // indistinguishable from a broken one — here that hid a successful repair, and
   // it is what trains an operator to skim.
@@ -320,43 +322,24 @@ async function handle(req: NextRequest): Promise<NextResponse> {
       if (sErr) stepFailed("split", "split_error", sErr); else out.split = split;
     });
 
-    // 4b. Inverse/cross realign — the direction the split can't do: re-key
-    // moments/sales/wmc that are mis-keyed ONTO a ::N (on-chain says Standard or a
-    // DIFFERENT parallel) back onto the correct edition. Collision-safe: a target
-    // serial already held by another nft is a conflation knot, left for step 6.
-    // Fixes the wrong-circulation moment-page display.
+    // 4b. RETIRED FROM THIS ROUTE 2026-12-09 — the inverse/cross realign
+    // (remap_topshot_realign_miskeyed_subeditions) now runs WEEKLY in a quiet
+    // hour: pg_cron `rpc-weekly-topshot-realign` -> public.run_weekly_topshot_realign()
+    // (cron_heavy, 600 s role budget, Wednesdays 4:51 AM PT), which records
+    // pipeline_runs 'weekly-topshot-realign'. Read THAT row for realign results;
+    // this route's extra no longer carries `realign` / `realign_truncated`.
     //
-    // ⚠ p_limit STAYS 8000 HERE, AND LOWERING IT WOULD BE THE WRONG DIRECTION.
-    // The filed remedy was "drop split and realign 8000 -> ~1000". That is right
-    // for split (measured above) and a no-op for this one — measured 2026-08-15:
-    // this function TIMES OUT AT p_limit=100, never even building its candidate
-    // set. The cancel names the statement, and the shape explains it: the
-    // `LIMIT greatest(1, p_limit)` sits AFTER a `SELECT DISTINCT` over a
-    // three-way UNION of full TopShot scans (moments ~292k + sales + wmc), so
-    // the limit cannot bound the scan — it only trims an already-materialized
-    // result. This step is SCAN-dominated, not row-dominated.
-    //
-    // Which means a smaller p_limit buys the identical cost and LESS work done.
-    // Same tell was already visible in the 08-15 payload and was read past:
-    // `seed_knot_occupants` hit the same ceiling at a p_limit of 200.
-    //
-    // ⚠ So do not read a future "realign missing from step_ms" as this fix
-    // having failed — split and realign fail for different reasons and only
-    // split's is a tuning problem. The real repair is to bound the DRIVING side
-    // (drive from topshot_moment_subeditions with the LIMIT applied before the
-    // union/joins) — a migration on TopShot keying, which every edition-keyed
-    // FMV derives from, so it is deliberately NOT taken here. Filed:
-    // docs/overnight/inbox/2026-08-15T2350Z-realign-is-scan-bound-not-row-bound.md
-    //
-    // It is left in place rather than skipped because it is not permanently
-    // broken — it completed on 2026-07-31 with all four keys present, so it
-    // succeeds in a quiet window and skipping it would delete a real correction
-    // path to save time it only sometimes spends.
-    await step("realign", STEP_WORST_MS, async () => {
-      const { data: realign, error: rErr } = await sb.rpc(
-        "remap_topshot_realign_miskeyed_subeditions", { p_limit: 8000 });
-      if (rErr) stepFailed("realign", "realign_error", rErr); else out.realign = realign;
-    });
+    // Why: the function is SCAN-bound, not row-bound (inbox
+    // 2026-08-15T2350Z-realign-is-scan-bound-not-row-bound.md) — its LIMIT sits
+    // after a DISTINCT over a three-way UNION of full TopShot scans, so every call
+    // costs ~80–110 s whatever p_limit is, at this route's 110 s per-step ceiling.
+    // Measured before retiring: daily step_ms.realign 98,870 / 109,932 / 110,110 ms
+    // (12-06..12-08; 12-08 truncated) for 0 rows moved each day (16 collisions
+    // skipped — knots, step 6's job). The first real weekly run (12-09 4:51 AM PT)
+    // succeeded in 111.7 s with the same 0 moved / 16 skipped. Split now keeps
+    // newly resolved parallels correct the same day (this route + pg_cron
+    // `rpc-topshot-split-followup`), so the weekly pass is the backstop for the
+    // rarer ::N mis-keys. Do not re-add it here without bounding its driving side.
 
     // 6. Resolve collision knots the realign/split can't (two moments transposed
     // onto each other's slot). Only acts on knots where BOTH nfts are
@@ -490,7 +473,10 @@ async function handle(req: NextRequest): Promise<NextResponse> {
   // it), but never silent — a truncation that vanished would read as "we did all
   // the work", and the count is the signal that says which ceiling to bound next.
   out.truncated_steps = truncatedSteps;
-  const ok = !out.fatal && !out.seed_error && !out.seed_miskeyed_error && !out.seed_recent_error && !out.seed_knot_error && !out.catalog_error && !out.split_error && !out.realign_error && !out.guard_error && !out.knot_resolve_error;
+  // 2026-12-09: realign_error left with the realign step (now the weekly pg_cron job);
+  // seed_held_error joins — step 1e wrote it through stepFailed() since 11-30 but it was
+  // never read here, so a genuine seed_held failure reported ok=true.
+  const ok = !out.fatal && !out.seed_error && !out.seed_miskeyed_error && !out.seed_recent_error && !out.seed_knot_error && !out.seed_held_error && !out.catalog_error && !out.split_error && !out.guard_error && !out.knot_resolve_error;
   out.duration_ms = Date.now() - startedAt;
 
   const finishedRow = {
@@ -502,7 +488,7 @@ async function handle(req: NextRequest): Promise<NextResponse> {
       rows_written: Number((out.split as any)?.sales_split ?? 0) + Number((out.split as any)?.wmc_split ?? 0),
       rows_skipped: 0,
       ok,
-      error: (out.fatal ?? out.seed_error ?? out.seed_miskeyed_error ?? out.seed_recent_error ?? out.seed_knot_error ?? out.catalog_error ?? out.split_error ?? out.realign_error ?? out.guard_error ?? out.knot_resolve_error ?? null) as string | null,
+      error: (out.fatal ?? out.seed_error ?? out.seed_miskeyed_error ?? out.seed_recent_error ?? out.seed_knot_error ?? out.seed_held_error ?? out.catalog_error ?? out.split_error ?? out.guard_error ?? out.knot_resolve_error ?? null) as string | null,
       extra: out,
   };
   try {
