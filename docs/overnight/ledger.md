@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-09 · 11:33 AM PT — 📝 docs — generic-plan census lesson (database.md end) + session entry (Claude Code cloud, autonomous pass)
+- database.md: when a non-inlined SQL function keyed on a wallet needs `EXECUTE … USING`, how to find candidates in pg_stat_statements, and the two controls where it does not pay. docs/sessions/2026-12.md: this pass's entry. Revert: remove both additions.
+
 ### 2026-12-09 · 11:30 AM PT — ⚡ Collection tab wallet summary plans per wallet: 209k → 86k buffers on a 16k-moment wallet (Claude Code cloud, autonomous pass)
 - Migration `20261209192831` (`…_wallet_summary_plans_per_wallet`): `get_wallet_summary(text,uuid)` LANGUAGE sql → plpgsql `EXECUTE … USING`, query byte-identical to the live body (base md5 cc08e0e8…, the 11-17 splice). Why: 68,264 blocks/call mean over 5,292 calls, 9 `/api/wallet-summary` 20 s timeouts (latest 4:05 AM PT today); the non-inlined sql function planned `p_wallet` generically. ACL unchanged (anon/authenticated read it).
 - Measured: 0xbd94… Top Shot 209,142 → 86,459 buffers (7.3 s → ~0.3 s warm); 452-moment wallet 8,406 → 5,865. Output md5 IDENTICAL on all 7 sampled wallet/collection pairs (TS, All Day, Pinnacle, empty wallet).
