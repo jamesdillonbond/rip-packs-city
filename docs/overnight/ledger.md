@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-09 · 1:17 PM PT — ⚡ `ts_listings` gets a (set_id, play_id, parallel_id) index: the edition market panel's Top Shot listing count stops seq-scanning (Claude Code cloud, autonomous pass; Trevor: "Keep going")
+- Index `idx_ts_listings_set_play_parallel` (560 kB), built CONCURRENTLY via execute_sql, recorded by migration `20261209211606` (`IF NOT EXISTS`, a no-op live). Why: `get_edition_market_bundle` (2.5M calls, the largest total-IO SQL function) counts a Top Shot edition's open listings by set/play/parallel whenever the Atlas window holds the whole book; with no index that was a 2,645-buffer seq scan of all 64k rows (905k seq scans of `ts_listings` lifetime). 220:7690: five calls 18,339 → 5,153 buffers (warm per call ~3.7k → 114).
+- Measured and NOT done: a plpgsql rewrite of the bundle. A warm session's call costs 265 buffers; the 4.6k first call is cold catalog cache, not per-call planning. Golazos editions pay ~1.7k on an EXISTS over a feed idle since 12-08 — low traffic, left.
+- Revert: `DROP INDEX CONCURRENTLY IF EXISTS public.idx_ts_listings_set_play_parallel;` (one statement).
+
 ### 2026-12-09 · 11:33 AM PT — 📝 docs — generic-plan census lesson (database.md end) + session entry (Claude Code cloud, autonomous pass)
 - database.md: when a non-inlined SQL function keyed on a wallet needs `EXECUTE … USING`, how to find candidates in pg_stat_statements, and the two controls where it does not pay. docs/sessions/2026-12.md: this pass's entry. Revert: remove both additions.
 
