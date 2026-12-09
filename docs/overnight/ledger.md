@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-09 · 1:05 AM PT — overnight pass: GREEN, 0 shipped (idle: no-work); every 12-08 change read healthy (Cowork cloud, unattended)
+- Health: security [] ×4, stalled [], trust breaches 0, WHEN-OTHERS blind 0, zero-yield 0/501, beacon 0 visitor rows in 24 h (0 `[object Object]` since `1f9f8b2`), kills 11 PM–1:10 AM 0. Prod `6ce6299` READY.
+- Post-ship watch: job 330 7:42 PM tick 87.5 s (was 178.7 s); job 825 full ticks after the move 25.8 / 37.8 / 20.7 / 15.5 s, 0 kills; jobs 984 / 73 / 886 / 990 / 977 all succeeded on their last 3 ticks. No auto-revert.
+- Helius after the reset (#267 follow-up, any session): 1,054 DAS calls ≈ 10.5K credits from 4 PM PT 12-08 to 1 AM PT 12-09 (census 919, editions 120, wallet 15). Re-sum the full day after 4 PM PT 12-09 against the ~32K/day line.
+- Accuracy (R125, 7 d): Top Shot published ratio 1.000, within ±25 % 65.8 %; All Day ratio 1.250 at $0.06 abs err (the documented sub-dollar flipper bias).
+- Nothing to revert. Handoff `docs/handoff-2026-12-09-overnight-pass.md`.
+
 ### 2026-12-08 · 7:29 PM PT — pg_cron 886 `rpc-saved-wallet-acquisition-fill`: every 2 h / 90 s budget → hourly at :41 / 45 s budget (Claude chat session, attended; acts on inbox `2026-12-08T1910Z`)
 - Why: the budget is checked only between (wallet, collection) pairs, so a run ends at budget + one pair; the heaviest pair took 44.2 s (8 of 220 over 25 s), so a 90 s budget could cross the 120 s pg_cron cap — killed 12-07 and 12-08 10:41 AM PT, each kill rolling back the whole run. Same daily work and same ~18 h lap; worst pair now ends by ~89 s. No cap raised, function unchanged. Close condition on the filing (72 clean runs to 8:41 PM PT 12-11).
 - Migration `20261209032344_audit_20261208_saved_wallet_acquisition_fill_hourly_45s_budget` (file version matches `schema_migrations`). Verified live: jobid 886, schedule `41 * * * *`, command carries `(45)`.
