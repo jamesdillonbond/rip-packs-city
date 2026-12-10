@@ -121,6 +121,8 @@ type Fixtures = Parameters<typeof makeInstrumentedSupabaseFixture>[0]
 function install(fixtures: Fixtures) {
   const spy = makeInstrumentedSupabaseFixture({
     "rpc:upsert_wmc_batch": { data: { written: 0 }, error: null },
+    // A SEEDED wallet, never stats-refreshed: the stats gate (lib/wallet/seeded-stats-gate.ts) refreshes.
+    seeded_wallets: { data: [{ last_refreshed_at: null }], error: null },
     ...fixtures,
   })
   state.sb = spy.fixture
@@ -423,6 +425,19 @@ describe("wallet-backfill — walk + upsert contract", () => {
     expect(String(row?.p_error)).toContain("HTTP 508")
     expect(String(row?.p_error)).toContain("resume queue write failed: queue down")
     expect(row?.p_extra).toMatchObject({ deferred_to: null, queue_error: "queue down" })
+  })
+
+  it("a wallet with no seeded_wallets row never pays for refresh_seeded_wallet_stats", async () => {
+    // The RPC's only write is an UPDATE of that row (2026-12-10: 30 s thrown away per pass on an
+    // 18,785-Moment unseeded wallet). The walk itself still logs.
+    state.ownedIds = []
+    const spy = install({ seeded_wallets: { data: [], error: null } })
+
+    await POST(post({ wallet: WALLET, skip_cached: false }))
+    await runDeferred()
+
+    expect(spy.rpcCalls.some((c) => c.name === "refresh_seeded_wallet_stats")).toBe(false)
+    expect(walkLog(spy.rpcCalls)).toMatchObject({ p_ok: true })
   })
 
   it("an empty wallet short-circuits: no upsert, stats still stamped, scan records 0", async () => {

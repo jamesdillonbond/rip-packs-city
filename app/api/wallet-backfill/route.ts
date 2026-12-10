@@ -3,6 +3,7 @@ import fcl from "@/lib/chains/flow/flow"
 import * as t from "@onflow/types"
 import { supabaseAdmin } from "@/lib/supabase"
 import { refreshSavedCardsForWallet } from "@/lib/wallet/saved-card-refresh"
+import { shouldRefreshSeededStats } from "@/lib/wallet/seeded-stats-gate"
 import {
   isWalletAddress,
   resolveTopShotUsernameCacheAware,
@@ -231,29 +232,9 @@ async function stampLastRefreshed(wallet: string, changedRows?: number) {
   // A collector's saved cards follow the walk that changed their cache (2026-11-07:
   // a signup's NBA card sat at the 50-row first-paint count for ~6 h). No-op on 0.
   await refreshSavedCardsForWallet(wallet, changedRows)
-  let refreshStats = true
-  if (changedRows === 0) {
-    try {
-      // ⓘ `error` is DELIBERATELY not checked here, and this is the one read in
-      // this sweep that should fail open. A missing/unreadable `last_refreshed_at`
-      // makes `lastMs` NaN, which sends the wallet down the FULL-walk path — more
-      // work, never less, and never a wrong answer. Contrast every other lookup in
-      // these routes, where an unread table becomes "not found" and lands on a
-      // retirement, a dropped row or a NULL foreign key. The discriminator is not
-      // the expression; it is where `not found` LANDS.
-      const { data } = await (supabaseAdmin as any)
-        .from("seeded_wallets")
-        .select("last_refreshed_at")
-        .eq("wallet_address", wallet)
-        .limit(1)
-      const raw = Array.isArray(data) ? data[0]?.last_refreshed_at : null
-      const lastMs = raw ? Date.parse(String(raw)) : NaN
-      // Fail-open: an unparseable/absent timestamp means "never refreshed".
-      refreshStats = !Number.isFinite(lastMs) || Date.now() - lastMs > STATS_MAX_AGE_MS
-    } catch {
-      refreshStats = true
-    }
-  }
+  // No seeded_wallets row = nothing for the RPC to write; unchanged walk = age-gated; a failed
+  // read refreshes (lib/wallet/seeded-stats-gate.ts).
+  const refreshStats = await shouldRefreshSeededStats(supabaseAdmin, wallet, changedRows, STATS_MAX_AGE_MS)
   if (refreshStats) {
     try {
       await (supabaseAdmin as any).rpc("refresh_seeded_wallet_stats", { p_wallet_address: wallet })

@@ -22,9 +22,10 @@ const H = vi.hoisted(() => {
     upsertResult: { data: { written: 0 }, error: null } as any,
     backfillResult: { data: 0, error: null } as any,
     // seeded_wallets SELECT result — drives the stats-refresh freshness gate in
-    // stampLastRefreshed. Default [] = "never refreshed" => always refresh,
-    // which is the pre-2026-07-26 behaviour every other test assumes.
-    seededWalletRows: [] as Array<{ last_refreshed_at: string | null }>,
+    // stampLastRefreshed. Default = a SEEDED wallet that was never stats-refreshed
+    // => always refresh, the behaviour every other test assumes. [] now means the
+    // wallet has NO seeded_wallets row, which skips the refresh (2026-12-10).
+    seededWalletRows: [{ last_refreshed_at: null }] as Array<{ last_refreshed_at: string | null }>,
     // lock + fcl + username-resolve
     lockClaim: true as boolean | "db_saturated",
     fclQuery: (async () => []) as (arg?: any) => Promise<any>,
@@ -247,7 +248,7 @@ beforeEach(() => {
   H.state.cachedError = null
   H.state.upsertResult = { data: { written: 0 }, error: null }
   H.state.backfillResult = { data: 0, error: null }
-  H.state.seededWalletRows = []
+  H.state.seededWalletRows = [{ last_refreshed_at: null }]
   H.state.lockClaim = true
   H.state.fclQuery = async () => []
   H.state.atlas = null
@@ -634,6 +635,17 @@ describe("stampLastRefreshed — cross-collection stats refresh gate", () => {
     ;(fetch as any).mockResolvedValue(flowIdsResponse([]))
     await runIdOnlyBackfill(baseArgs())
     expect(statsCalls()).toBe(1)
+  })
+
+  it("does NOT call the stats refresh for a wallet with no seeded_wallets row, even when the run wrote rows", async () => {
+    // The RPC's only write is an UPDATE of that row: with no row it computed
+    // holdings_summary() and wrote nothing (30 s on an 18,785-Moment wallet, 2026-12-10).
+    H.state.seededWalletRows = []
+    H.state.upsertResult = { data: { written: 3 }, error: null }
+    ;(fetch as any).mockResolvedValue(flowIdsResponse([10, 11, 12]))
+    await runIdOnlyBackfill(baseArgs({ skipCached: false }))
+    expect(statsCalls()).toBe(0)
+    expect(lastLog().p_extra.terminated_reason).toBe("no_more_moments")
   })
 
   it("still stamps the per-collection freshness marker even when the stats refresh is skipped", async () => {

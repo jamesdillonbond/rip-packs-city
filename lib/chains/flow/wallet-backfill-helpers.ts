@@ -19,6 +19,7 @@ import fcl from "@/lib/chains/flow/flow"
 import * as t from "@onflow/types"
 import { supabaseAdmin } from "@/lib/supabase"
 import { refreshSavedCardsForWallet } from "@/lib/wallet/saved-card-refresh"
+import { shouldRefreshSeededStats } from "@/lib/wallet/seeded-stats-gate"
 import {
   isWalletAddress,
   resolveTopShotUsernameCacheAware,
@@ -569,23 +570,9 @@ async function stampLastRefreshed(wallet: string, slug: string, changedRows?: nu
   // A collector's saved cards follow the walk that changed their cache (2026-11-07:
   // a signup's NBA card sat at the 50-row first-paint count for ~6 h). No-op on 0.
   await refreshSavedCardsForWallet(wallet, changedRows)
-  let refreshStats = true
-  if (changedRows === 0) {
-    try {
-      // deno-lint-ignore no-explicit-any
-      const { data } = await (supabaseAdmin as any)
-        .from("seeded_wallets")
-        .select("last_refreshed_at")
-        .eq("wallet_address", wallet)
-        .limit(1)
-      const raw = Array.isArray(data) ? data[0]?.last_refreshed_at : null
-      const lastMs = raw ? Date.parse(String(raw)) : NaN
-      // Fail-open: an unparseable/absent timestamp means "never refreshed".
-      refreshStats = !Number.isFinite(lastMs) || Date.now() - lastMs > STATS_MAX_AGE_MS
-    } catch {
-      refreshStats = true
-    }
-  }
+  // No seeded_wallets row = nothing for the RPC to write; unchanged walk = age-gated; a failed
+  // read refreshes (lib/wallet/seeded-stats-gate.ts).
+  const refreshStats = await shouldRefreshSeededStats(supabaseAdmin, wallet, changedRows, STATS_MAX_AGE_MS)
   if (refreshStats) {
     try {
       // deno-lint-ignore no-explicit-any
