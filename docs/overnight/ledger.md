@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-10 · 9:23 AM PT — 📊 artifact + docs (weekly surface QA): Candy onboarding dashboard stops saying the registry `published` flag and `collections.is_active` "stay false"; rpc-live-health repo source synced to the live page (Cowork cloud, scheduled task)
+- **Candy Chain Two Onboarding** (claude.ai/artifact/NJ5Eqjx69hSHB9qtrTsKSJ, now v3): the launch card claimed both flags "Still OFF by design". Measured today: `collections.is_active` = true for `candy_mlb`, and the `candy-mlb` entry in `lib/collections.ts` has `published: true`. Bullet rewritten to the current state; the rollback bullet now says it covers the board only. Published bytes compared equal to `docs/cowork-skills/candy-chain-two-onboarding-v2.html`.
+- **rpc-live-health**: the live page (republished 11-22) carries the corrected Pinnacle footer; the repo source still had the superseded "earlier days are intentionally empty" line. Source synced to the published bytes (one line, no republish needed), same class as the 12-03 sync.
+- Rest of the pass clean: 13 dashboards read, every referenced object exists, failure audit 0 blind, artifact guard tests 30/30.
+- Revert: `git revert` this commit; to restore the old Candy page, republish the reverted file to its URL.
+
 ### 2026-12-10 · 1:06 AM PT — 📝 docs — overnight pass: GREEN, 0 shipped (blocked: pacing rule 5, 7 statement-timeout kills 10:05 PM → 1:05 AM PT vs 0/1/2 prior nights); collector-walk fix verified live (reloads 44.8 % → 3.9 %); wallet-backfill `phase_ms` first rows walk-bound; inbox `2026-12-10T0108Z` re-measured and resolved into #266 (Cowork cloud, scheduled overnight pass)
 - Breach `public_board_slow_count` = 3 (10:28 PM PT sweep; `v_topshot_parallel_premiums` 12.6 s) — snapshot-backed, no user effect; queued as a watch (handoff item 13).
 - Files: `docs/handoff-2026-12-10-overnight-pass.md`, `docs/overnight/metrics-latest.json`, `docs/sessions/2026-12.md`.
