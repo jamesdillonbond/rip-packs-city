@@ -115,7 +115,7 @@ Read from the registry (`lib/collections.ts` `pages` / switches), the shared `[c
 ## Open issues
 
 - **#64 (fully closed 10-19):** all five rollups armed (readiness, market summary, analytics smoke, wallet stats by slug exclusion, search), the 7 flip blockers fixed, then `is_active = true` (Next 5).
-- **#58 (shelved):** there is no `OPENSEA_API_KEY`, so the OpenSea bridge is monitor-only. The WC Prizm plane is the collection (decided 09-06).
+- **#58 (closed 10-25):** ~~there is no `OPENSEA_API_KEY`~~ — the key exists in Vercel since 12-06 (set for Ballerz). The Panini OpenSea routes (`/api/panini/listings`, `/api/panini/market-stats`) are login-gated with no in-app caller, so nothing user-facing changes; the bridge stays monitor-only. The WC Prizm plane is the collection (decided 09-06). (12-09 ~4:25 PM PT correction.)
 - **#66 (partial):** the SEO Search Console re-read is due **10-28**. Panini edition pages are the main organic landing.
 - **Sale-ingest latency** is the real accuracy lever (10-14 review). It is bound to the laptop runner's walk age, so it is not an estimator problem.
 - **ASK_ONLY** (760 + 864 editions) is the least accurate class: 30 % within ±25 %, median ratio 1.5. The cap was measured and refuted (10-10). An outlier cap was waiting on ≥ 50 big-ask sales. ✅ **Gate met and measured 10-19 ~1:15 PM PT:** 72 sales followed a $1,000+ ask (32 in the last 45 days), median sale 0.41× the published price, p25–p75 0.10–0.43× of the ask. No lower multiplier beats today's 0.5 within ±25 % (0.5: 23.6 %; 0.35 / 0.25 / 0.2 / 0.1: 18.1 / 22.2 / 18.1 / 16.7 %). 0.25–0.35 land more sales within 2× (56–58 % vs 43 %), but that is not the gate metric. **No change.** Re-open only with a per-edition signal for big asks (the spread is too wide for any multiplier).
@@ -181,7 +181,7 @@ Read from the registry (`lib/collections.ts` `pages` / switches), the shared `[c
 
 ## Needs Trevor
 
-- **`OPENSEA_API_KEY` (#58):** only Trevor can create the account and secret.
+- ~~**`OPENSEA_API_KEY` (#58):** only Trevor can create the account and secret.~~ ✅ Done 12-06 (Trevor, for Ballerz); nothing here waits on it.
 - **The runner box:** Panini ingest runs from his logged-in residential PC. Box pulls, wake/schedule health and any latency change all go through him.
 - **Any ingest-latency spend** (a hosted browser or residential proxy) is a pre-revenue spend decision.
 - ~~**The 30-day FMV input (Next 7):**~~ decided 10-19 (Next 7). — switch `panini_recent_sales_fmv` from serials to `panini_sales`? Measured narrowly better (MdAPE 11.8 vs 13.4 %, n 27,746) and it re-prices most of the catalogue. A yes ships as `panini-1.4.0` behind a kill switch.

@@ -255,9 +255,9 @@ Read from the registry (`lib/collections.ts`), the shared `[collection]` routes 
 ## Needs Trevor
 
 - **#267 Helius allowance (2026-12-06):** read the Helius dashboard (allowance, usage, reset day), then wait for the reset or change the plan. No Candy lane waits on it since 12-06: the 393 census collections and wallet searches read the chain from ~10:35 AM PT, the five registry sets from ~11:30 AM PT.
-- **#58: three steps.** (1) Create a permanent OpenSea API key at opensea.io/settings/developer (not the instant key). (2) Set `OPENSEA_API_KEY` in Vercel for all environments and redeploy. (3) Restore the three cron lines and delete the parked guard (way back is in #58).
+- ~~**#58: three steps.**~~ ✅ **Not needed — #58 closed 10-25 (resolved by measurement; [known-issues-archive.md](../../reference/known-issues-archive.md) #58).** Candy's OpenSea asks and bids come from the key-free chain lanes (`/api/ingest/candy-opensea-chain-listings`, `-chain-bids`); the key-based indexers stay parked and must not run beside them. (`OPENSEA_API_KEY` does exist in Vercel since 12-06, set for Ballerz; that is not a reason to restore them.) ⓘ Original line: (1) create a permanent OpenSea key, (2) set `OPENSEA_API_KEY` in Vercel, (3) restore the three cron lines and delete the parked guard. — stale-line correction 12-09 ~4:25 PM PT, Claude Code cloud.
 - ✅ **The tagline change (#63): DONE 10-17 under delegation.** The root title is chain-neutral ([chain-strategy.md](../../reference/chain-strategy.md)).
-- **#58 revisit trigger:** if Candy still has 0 indexed sales on 11-10, the OpenSea key becomes the cheapest way to tell a freeze from a venue move.
+- ~~**#58 revisit trigger:**~~ ✅ moot: the cause was found 11-08 (Candy locked and migrated every NFT 10-12 → 10-24; secondary resumed 11-06), #58 closed.
 
 ## Where the detail lives
 
