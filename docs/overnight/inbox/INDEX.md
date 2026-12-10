@@ -1,4 +1,4 @@
-# Inbox index — 755 live filings
+# Inbox index — 756 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,8 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-10 — 2 filings
+## 2026-12-10 — 3 filings
 
+- [Daytime monitor 11:07 AM PT 12-10: golazos-match-results trips the 14-day silence watch on designed silence (cron jobs green, newest match 2023-06-04); add a heartbeat rather than raise the bar](2026-12-10T1907Z-rpc-daytime-monitor-golazos-match-results-watchlist-trips-on-a-lane-with-nothing-to-drain.md)
 - [✅ ANSWERED 12-09 ~11:40 PM PT (same invocation, row truthful, chain completed 10:36 PM PT; tail = big wallets + the post-deadline tail; `extra.phase_ms` shipped to name the phase) — Daytime monitor 11:15 PM PT 12-09: wallet-backfill tail past 230 s grew (17 on 12-09 vs 4–7) and a 309 s ok=true row beside a Vercel 300 s kill on /api/wallet-backfill — SYMPTOMS, re-measure](2026-12-10T0715Z-rpc-daytime-monitor-wallet-backfill-tail-past-the-deadline-and-a-309s-ok-row-beside-a-300s-kill.md)
 - [Daytime monitor 5:05 PM PT 12-09: IO spell at sweep time — candy-wallet-refresh first post-fix (57dd251) multi-page run still missed budget (2,440 cards, 59 s) + 5:02 PM PT entity-section timeouts; SYMPTOMS, re-measure in a quiet window](2026-12-10T0108Z-rpc-daytime-monitor-io-spell-entity-timeouts-and-candy-refresh-post-fix-budget-miss.md)
 
