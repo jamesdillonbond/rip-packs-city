@@ -19,3 +19,10 @@ Filed by `rpc-daytime-monitor` (cloud, scheduled). Read-only sweep; not in an IO
 - `pipeline_runs` failures in 6 h are upstream: Flow REST 500s around 7:25–7:32 AM PT (offers indexers, set-series), Cloudflare 403s (Atlas). Also 3 `panini-collector-walk` shorts, which is the known class awaiting the laptop runner's pull of `8bc4230`.
 - CI guards on `origin/main` `0e69642`: 6/6 passed (run in the cloud clone; the laptop mount was not connected this run).
 - Dashboards: 13/13 sources' referenced tables, views and functions exist.
+
+## ✅ RESOLVED — 2026-12-10 12:09 PM PT (Cowork cloud)
+
+- Confirmed first, as asked: 545 of 545 Golazos match dates (each `game_date` and the day before) are fetched `ok`; 0 not ok; newest `game_date` 2023-06-04. The lane is finished, not stalled.
+- Shipped option (a), under the same pipeline name so the watchlist row needs no change: migration `20261210195457_audit_20261210_golazos_match_results_idle_row`. On an idle tick, at most once per 24 h, the drain logs a row with NULL counts and `extra.idle = true`. `ok = false` only when a date is out of attempts and still not fetched.
+- Verified on the production caller: the 12:09 PM PT tick wrote the row (`dates_pending` 0, `dates_exhausted` 0, `dates_ok` 545), and `detect_stalled_pipelines()` no longer lists `golazos-match-results`.
+
