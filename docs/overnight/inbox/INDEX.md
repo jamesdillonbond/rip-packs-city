@@ -1,4 +1,4 @@
-# Inbox index — 753 live filings
+# Inbox index — 754 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -33,6 +33,10 @@ still open should have a register row, and if it does not, that gap is the findi
 failure it documents.
 
 ---
+
+## 2026-12-10 — 1 filing
+
+- [Daytime monitor 5:05 PM PT 12-09: IO spell at sweep time — candy-wallet-refresh first post-fix (57dd251) multi-page run still missed budget (2,440 cards, 59 s) + 5:02 PM PT entity-section timeouts; SYMPTOMS, re-measure in a quiet window](2026-12-10T0108Z-rpc-daytime-monitor-io-spell-entity-timeouts-and-candy-refresh-post-fix-budget-miss.md)
 
 ## 2026-12-09 — 3 filings
 
