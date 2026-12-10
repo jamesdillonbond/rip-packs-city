@@ -92,6 +92,10 @@ export const HARDCOURT_PICKER_SOURCE = String.raw`(async () => {
   const main = () => document.querySelector("main");
   const T0 = main().innerText;
   if (/sign in|log in/i.test(T0.slice(0, 600)) && !/YOUR LINEUP/.test(T0)) return JSON.stringify({ error: "signed_out" });
+  // A lineup already set tonight is left alone — check BEFORE the long load below (12-10: the load
+  // takes minutes on a 1,000+ Moment night; no reason to spend it on a lineup we will not touch).
+  const filled0 = (T0.match(/(\d) \/ 5 starters/) || [])[1];
+  if (filled0 && filled0 !== "0") return JSON.stringify({ skipped: "lineup_already_set" });
   const addBtns = () => [...main().querySelectorAll('button[aria-label^="Add "]')];
   // Load every Moment playing tonight. The list is VIRTUALISED (12-07: "298 moments · sorted by
   // name a–z", ~40 buttons in the DOM at any time, "Loading more moments…" at the bottom): the old
@@ -100,16 +104,29 @@ export const HARDCOURT_PICKER_SOURCE = String.raw`(async () => {
   // So COLLECT each button's label + text into a map while scrolling in steps, until it stops growing.
   const pool = new Map();
   const grab = () => { for (const b of addBtns()) { const al = b.getAttribute("aria-label") || ""; if (!pool.has(al)) pool.set(al, b.innerText || ""); } };
+  // 12-10: the list was NOT virtualised that night — it APPENDS a batch only once the page reaches
+  // its bottom ("Loading more moments…", ~1–2 s a batch; 1,065 Moments ≈ 150,000 px). Stepping 600 px
+  // and stopping after 8 steps with no NEW buttons quit ~40 steps above the bottom: it scored 175 of
+  // 1,065 (A–C names) and picked Anthony Davis over Jokić / Giannis / Barnes / Avdija / SGA. "No
+  // growth" only means DONE at the true bottom, so the stop rule now counts stalls AT THE BOTTOM
+  // only, or ends on the page's own count ("1065 moments · sorted by …"). Steps cover either list
+  // shape (a virtualised list still renders the rows it passes). window.__hcProgress shows how far
+  // it got, for a caller that polls.
+  const target = Number(((T0.match(/(\d[\d,]*) moments · sorted/) || [])[1] || "0").replace(/,/g, ""));
+  const atBottom = () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 80;
   window.scrollTo(0, 0); await sleep(600);
-  let last = -1; let stable = 0;
-  for (let i = 0; i < 200 && stable < 8; i++) {
+  let last = -1; let stalls = 0; const t0 = Date.now();
+  for (let i = 0; i < 2000 && Date.now() - t0 < 300000; i++) {
     grab();
-    main().querySelectorAll("*").forEach((el) => { if (el.scrollHeight > el.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop += 600; });
-    window.scrollBy(0, 600);
+    main().querySelectorAll("*").forEach((el) => { if (el.scrollHeight > el.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop += 1200; });
+    window.scrollBy(0, 1200);
     const more = [...main().querySelectorAll("button")].find((b) => /^(SHOW MORE|LOAD MORE)$/i.test((b.innerText || "").trim()));
     if (more) more.click();
-    await sleep(500); grab();
-    if (pool.size === last) stable++; else stable = 0;
+    const bottom = atBottom();
+    await sleep(bottom ? 1500 : 300); grab();
+    window.__hcProgress = pool.size + (target ? " / " + target : "");
+    if (target && pool.size >= target) break;
+    if (bottom && atBottom()) { if (pool.size === last) stalls++; else stalls = 0; if (stalls >= 6) break; } else stalls = 0;
     last = pool.size;
   }
   const moms = [...pool.entries()].map(([aria, t]) => {
