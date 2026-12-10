@@ -25,7 +25,7 @@
 | change | what to read | expect |
 |---|---|---|
 | collector walk `8bc4230` | `panini-collector-walk` `extra.timing.collections[].loads` after the laptop pulls main | share of `loads: 2` falls from ~43 % toward ~2 %; "short in N collection(s)" failures fall |
-| Candy card asks on chain | first `candy-collections-market` (11:47 PM PT) and `candy-listings-indexer` (1:35 AM PT) rows after the deploy | `card_asks_chain_retired` ≈ 69 across the two, then ~0; `card_asks_chain_errors` 0; run ok |
+| Candy card asks on chain | first `candy-collections-market` (11:47 PM PT) and `candy-listings-indexer` (1:35 AM PT) rows after the deploy | ✅ **Read 11:47 PM PT run:** ok, 240 s, chain errors 0, retired **0**. The 69 had already been retired and marked owner-moved at 10:36 PM PT, before the deploy. 1,122 asks across 40 collections were judged dead. Every one is an ask already inactive and marked owner-moved (12,134 such rows; 0 active rows carry a mark), which the old code also skipped, so the chain agrees with the census on all of them. Rows written 224, vs 212 on the run before. 1 ask was restored (2024 MLB All-Star ICONs: chain shows it back in escrow). Still to read: the indexer at 1:35 AM PT (expect retired ~0, errors 0). |
 | stats-sync retry | next `player-stats-sync` rows | no `chunk: fetch failed` with `chunks_ok < chunks` |
 | wallet-backfill `phase_ms` | next `wallet-backfill` row over 290 s | `extra.phase_ms` present; the largest phase names the fix (queue item 12) |
 
