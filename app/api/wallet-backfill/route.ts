@@ -335,8 +335,25 @@ async function runBackfill(
     return { rowsFound: 0, scanned: false }
   }
 
+  // 2026-12-09: per-phase wall time, so a run that ends past the soft deadline
+  // says WHERE the time went. A 309 s run on a 33,379-Moment wallet (10:23 PM PT
+  // 12-09, beside a Vercel 300 s timeout) could not be split between the id
+  // listing, the metadata walk, the final flush, the post-pass UPDATE and the
+  // unseen delete, because only `elapsed_ms` was recorded. Each value is ms since
+  // the previous mark (the first since this function was entered), rounded.
+  // ⚠ `performance.now()`, not `Date.now()`: the deadline and the clock-driven
+  // tests read `Date.now()`, and an instrument must not move the clock it watches.
+  const phaseMs: Record<string, number> = {}
+  let phaseMark = performance.now()
+  const markPhase = (name: string) => {
+    const t = performance.now()
+    phaseMs[name] = Math.round(t - phaseMark)
+    phaseMark = t
+  }
+
   try {
     const onChainIds = await getOwnedMomentIds(wallet)
+    markPhase("list")
     if (onChainIds.length === 0) {
       // An empty list is NOT proof the wallet emptied (a nil capability reads the
       // same). Ask the chain separately; only "collection present, 0 ids" retires
@@ -405,6 +422,7 @@ async function runBackfill(
     // with check_wmc_ownership_freshness() — set-returning, 0 rows = clean.
     const cached = skipCached ? await loadCachedMomentIds(wallet) : { all: new Set<string>(), enriched: new Set<string>() }
     const cachedIds = cached.all
+    markPhase("cache")
     // Skip only rows that already HAVE an edition_key; a key-less row is walked
     // again until its metadata lands (see loadCachedMomentIds).
     const idsToWalk = skipCached
@@ -493,6 +511,8 @@ async function runBackfill(
       }
     }
 
+    markPhase("walk")
+
     // Flush whatever's still buffered. Same change-detecting RPC as above.
     if (allRows.length > 0) {
       totalRowsAttempted += allRows.length
@@ -503,6 +523,8 @@ async function runBackfill(
         "final"
       )
     }
+
+    markPhase("flush")
 
     // Post-pass JOIN UPDATE: upsert_wmc_batch is authoritative only for
     // edition_key / serial_number / last_seen_at, so tier / player_name /
@@ -524,6 +546,8 @@ async function runBackfill(
         `[wallet-backfill] post-pass update threw: ${err instanceof Error ? err.message : String(err)}`
       )
     }
+
+    markPhase("post_pass")
 
     // Delete-not-seen. onChainIds is the wallet's COMPLETE on-chain id set (see
     // the cache-skip comment above), so any cached id absent from it has left the
@@ -550,7 +574,9 @@ async function runBackfill(
     // Refresh the seeded_wallets stats so cached_moment_count reflects the
     // new cache total + stamp last_refreshed_per_collection so the
     // multi-collection cron can find stale wallets per collection.
+    markPhase("unseen")
     await stampLastRefreshed(wallet, totalUpserted + postPassUpdated + unseen.deleted)
+    markPhase("stamp")
 
     await logRun({
       startedAt: startedAtIso,
@@ -573,6 +599,7 @@ async function runBackfill(
         terminated_reason: terminatedReason,
         skip_cached: skipCached,
         elapsed_ms: Date.now() - startedMs,
+        phase_ms: phaseMs,
       },
     })
     // A scan is a FINISHED walk: not cut at the soft deadline or the safety ceiling, every metadata read landed

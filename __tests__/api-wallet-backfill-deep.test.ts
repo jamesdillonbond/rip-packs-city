@@ -273,6 +273,14 @@ describe("wallet-backfill — walk + upsert contract", () => {
       terminated_reason: "no_more_moments",
       skip_cached: false,
     })
+    // 2026-12-09: a run past the soft deadline must say WHERE its time went —
+    // every phase of a completed walk is recorded, as a non-negative number.
+    const phases = (log?.p_extra as Record<string, unknown>).phase_ms as Record<string, unknown>
+    expect(Object.keys(phases)).toEqual(["list", "cache", "walk", "flush", "post_pass", "unseen", "stamp"])
+    for (const v of Object.values(phases)) {
+      expect(typeof v).toBe("number")
+      expect(v as number).toBeGreaterThanOrEqual(0)
+    }
 
     expect(state.lockClaims).toEqual([`nba_top_shot:${WALLET}`])
     expect(state.lockReleases).toEqual([`nba_top_shot:${WALLET}`])
