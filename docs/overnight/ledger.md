@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-09 · 4:25 PM PT — 📝 docs — #267 closed: Helius day-1 after the reset used ~16.2K credits (inside ~25K); job 330 AM tick ok, job 825 no kills, job 886 21/21 clean (Claude Code cloud, scheduled task)
+- Read-only on DB. 4 PM PT 12-08 → 4 PM PT 12-09: 1,622 DAS calls ≈ 16.2K credits (census 14.0K / 24 runs, editions 1.2K, wallet refresh 1.0K) ≈ 490K a cycle vs 1M. known-issues #267 marked RESOLVED + index regenerated. Side note (not quota): `candy-wallet-refresh` 5/31 failed on time budget for 3–7K-card wallets. Job 330 7:42 AM PT 12-09 succeeded (PM tick not yet due at check time); job 825 99/99 succeeded today (to 4:20 PM PT), no statement-timeout kill; job 886 21 runs, 0 failures since 7:41 PM PT 12-08 (close condition runs to 8:41 PM PT 12-11).
+- Revert: `git revert` this commit (docs only).
+
 ### 2026-12-09 · 2:16 PM PT — 📝 docs — 12-02 falsifiers read: Pinnacle `_askcap` trips the rule but the drop is outside the cap's reach (not reverted, Trevor's call); wallet-backfill 220 s deadline holds (Claude Code cloud, scheduled task)
 - Read-only on DB. Pinnacle sales since 12-02 5:35 PM PT: HIGH 69.8 % within ±25 % (n 242), MEDIUM 66.7 % (n 282) vs baselines 80.6 / 81.7; WAPE better in every tier; the fall is in pins whose FMV ≠ their ask (HIGH 83.2 → 73.7, MEDIUM 82.4 → 68.0) as sale prices doubled. Wallet-backfill: 1 orphan heartbeat in ~3 days (was ~2/day); deadline-cut runs 223–258 s except one 315 s. Lines under items 3 and 10 of `docs/handoff-2026-12-02-cowork-evening-pass.md`. Revert: `git revert` this commit (docs only).
 
