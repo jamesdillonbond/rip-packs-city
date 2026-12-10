@@ -2,7 +2,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 
 // POST /api/candy/wallet-refresh — the anon live read behind a pasted Candy Wallet address.
 
-const state = { result: null as any, throws: false, calls: 0, ready: true, logged: [] as any[] }
+const state = { result: null as any, throws: false, calls: 0, ready: true, logged: [] as any[], warmed: [] as any[], warmOk: true }
+
+vi.mock("@/lib/profile/warm-wallet", () => ({
+  warmWalletDeep: async (base: string, token: string, wallet: string, context: string) => {
+    state.warmed.push({ base, token, wallet, context })
+    return state.warmOk ? { dispatched: true, path: "/api/wallet-backfill-candy" } : { dispatched: false, reason: "http_error" }
+  },
+}))
 
 vi.mock("@/lib/supabase", () => ({
   supabaseAdmin: { rpc: async (_n: string, args: any) => { state.logged.push(args); return { data: null, error: null } } },
@@ -36,6 +43,9 @@ beforeEach(() => {
   state.calls = 0
   state.ready = true
   state.logged = []
+  state.warmed = []
+  state.warmOk = true
+  process.env.INGEST_SECRET_TOKEN = "tok"
 })
 
 describe("POST /api/candy/wallet-refresh", () => {
@@ -92,5 +102,64 @@ describe("POST /api/candy/wallet-refresh", () => {
     state.throws = true
     const res = await POST(req({ wallet: wallet(4) }))
     expect(res.status).toBe(503)
+  })
+
+  // 2026-12-09: a wallet too big for one request was re-walked from page 1 on every retry and never completed.
+  describe("a walk stopped by the time budget continues in the background", () => {
+    const budget = { ...okResult, complete: false, retired: null, walk_error: "time budget reached before the last page" }
+
+    it("hands the wallet (verbatim) to the gated long walk and says so", async () => {
+      state.result = budget
+      const w = wallet(40)
+      const j = await (await POST(req({ wallet: w }))).json()
+      expect(j).toMatchObject({ ok: true, complete: false, continuing: true })
+      expect(state.warmed).toEqual([expect.objectContaining({ wallet: w, token: "tok" })])
+    })
+
+    it("a search while the background walk runs does not walk again", async () => {
+      state.result = budget
+      const w = wallet(41)
+      await POST(req({ wallet: w }))
+      const j = await (await POST(req({ wallet: w }))).json()
+      expect(j).toMatchObject({ ok: true, complete: false, continuing: true })
+      expect(state.calls).toBe(1)
+    })
+
+    it("a dispatch that fails does not claim continuing, and the next search walks again", async () => {
+      state.result = budget
+      state.warmOk = false
+      const w = wallet(42)
+      const j = await (await POST(req({ wallet: w }))).json()
+      expect(j.continuing).toBeUndefined()
+      await POST(req({ wallet: w }))
+      expect(state.calls).toBe(2)
+    })
+
+    it("an escrow read stopped by the budget continues too", async () => {
+      state.result = { ...okResult, complete: false, retired: null, escrow_listed_error: "incomplete: time budget reached" }
+      const j = await (await POST(req({ wallet: wallet(43) }))).json()
+      expect(j.continuing).toBe(true)
+    })
+
+    it("a DAS failure is NOT continued — a second walk would fail the same way", async () => {
+      state.result = { ...okResult, complete: false, retired: null, walk_error: "DAS HTTP 502" }
+      const j = await (await POST(req({ wallet: wallet(44) }))).json()
+      expect(j.continuing).toBeUndefined()
+      expect(state.warmed.length).toBe(0)
+    })
+
+    it("a complete walk is never continued", async () => {
+      const j = await (await POST(req({ wallet: wallet(45) }))).json()
+      expect(j.continuing).toBeUndefined()
+      expect(state.warmed.length).toBe(0)
+    })
+
+    it("without the ingest token nothing is dispatched and the answer does not claim it", async () => {
+      delete process.env.INGEST_SECRET_TOKEN
+      state.result = budget
+      const j = await (await POST(req({ wallet: wallet(46) }))).json()
+      expect(j.continuing).toBeUndefined()
+      expect(state.warmed.length).toBe(0)
+    })
   })
 })

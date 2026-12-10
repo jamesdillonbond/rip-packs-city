@@ -20,6 +20,8 @@
 // budget inside the walk.
 //
 //   200 { ok: true, complete, found, retired }      — walked (complete or not)
+//   200 { ok: true, complete: false, continuing: true } — too big for one request: the rest of the
+//                                                         walk runs in the background (see below)
 //   200 { ok: true, skipped: "fresh" }               — refreshed in the last few minutes
 //   400 { error: "not_a_solana_address" }
 //   429 { error: "rate_limited" }
@@ -32,6 +34,7 @@ import { dasSourceStats, dasSourceStatsSince } from "@/lib/chains/solana/das"
 import { candyDiscoveryReady, CANDY_MLB_SLUG } from "@/lib/chains/solana/normalize"
 import { isValidAddressForChain } from "@/lib/address"
 import { makeInstanceRateLimiter, clientKeyFrom } from "@/lib/http/instance-rate-limit"
+import { warmWalletDeep } from "@/lib/profile/warm-wallet"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
@@ -43,7 +46,26 @@ const limiter = makeInstanceRateLimiter({ limit: REFRESHES_PER_CLIENT_PER_MINUTE
 // One wallet is re-walked at most once per this window per instance.
 const WALLET_COOLDOWN_MS = 3 * 60_000
 const recentWalks = new Map<string, number>()
-const WALK_BUDGET_MS = 40_000
+// 2026-12-09: 40 s → 30 s. The Collection tab aborts this request at 45 s (CollectionTabClient), and the
+// steps after the walk (escrow, editions, metadata denorm) took up to ~19 s under IO load — a 40 s walk
+// answered at 59.8 s, after the reader had already given up.
+const WALK_BUDGET_MS = 30_000
+// 2026-12-09: a wallet of more than ~4,000 cards cannot be walked inside one request (5 of 31 refreshes in
+// 24 h stopped on the budget, and a retry starts again from page 1, so those wallets never completed and
+// never retired a sold card). A walk stopped by the BUDGET is handed to the bearer-gated
+// /api/wallet-backfill-candy (240 s budget, its own after()), which runs the same walk — retire rules
+// unchanged — and logs its own pipeline row. Not for a DAS failure: a second walk would fail the same way.
+const CONTINUE_HOLD_MS = 5 * 60_000
+const continuing = new Map<string, number>()
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"
+// The gated route answers 202 at once and walks in its own after(); awaited here (not in an after() of
+// ours, which would need its own heartbeat), bounded so a slow dispatch cannot push the answer past the
+// tab's 45 s abort. A dispatch that does not answer in time is reported as not continuing.
+const DISPATCH_TIMEOUT_MS = 5_000
+
+function stoppedOnBudget(r: { walk_error: string | null; escrow_listed_error: string | null }): boolean {
+  return /time budget reached/.test(r.walk_error ?? "") || /time budget reached/.test(r.escrow_listed_error ?? "")
+}
 
 function noteWalk(wallet: string, at: number) {
   recentWalks.set(wallet, at)
@@ -86,6 +108,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, skipped: "fresh" })
   }
 
+  // A background walk for this wallet is already running: answer "not finished" without a second walk.
+  const cont = continuing.get(wallet)
+  if (cont !== undefined && now - cont < CONTINUE_HOLD_MS) {
+    return NextResponse.json({ ok: true, complete: false, continuing: true })
+  }
+
   if (!candyDiscoveryReady()) {
     return NextResponse.json({ error: "refresh_unavailable", reason: "discovery_pending" }, { status: 503 })
   }
@@ -126,9 +154,29 @@ export async function POST(req: NextRequest) {
     // Logging is best-effort; the reader's answer does not depend on it.
   }
 
+  let continuingInBackground = false
+  if (!result.complete && stoppedOnBudget(result)) {
+    const token = process.env.INGEST_SECRET_TOKEN ?? ""
+    if (token) {
+      const dispatched = await Promise.race([
+        warmWalletDeep(SITE_URL, token, wallet, PIPELINE_NAME + " continue").then((w) => w.dispatched),
+        new Promise<boolean>((res) => setTimeout(() => res(false), DISPATCH_TIMEOUT_MS)),
+      ])
+      if (dispatched) {
+        continuingInBackground = true
+        continuing.set(wallet, Date.now())
+        if (continuing.size > 5000) {
+          const oldest = continuing.keys().next().value
+          if (oldest !== undefined) continuing.delete(oldest)
+        }
+      }
+    }
+  }
+
   return NextResponse.json({
     ok: true,
     complete: result.complete,
+    ...(continuingInBackground ? { continuing: true } : {}),
     found: result.found,
     retired: result.retired,
     // Older Candy collectibles RPC does not catalogue, so "0 moments" is never read as

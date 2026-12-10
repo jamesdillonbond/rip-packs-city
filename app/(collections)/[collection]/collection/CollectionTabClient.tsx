@@ -1022,7 +1022,7 @@ function WalletMomentsBody() {
       chainPollRef.current = []
       if (collectionSlug === "candy-mlb" && isValidAddressForChain(trimmed, "solana")) {
         setError("Reading this wallet on Solana…")
-        let live: { ok?: boolean; complete?: boolean; skipped?: string; other_candy?: { items?: number; collections?: Array<{ name?: string | null }> } | null } | null = null
+        let live: { ok?: boolean; complete?: boolean; skipped?: string; continuing?: boolean; other_candy?: { items?: number; collections?: Array<{ name?: string | null }> } | null } | null = null
         try {
           const ctl = new AbortController()
           const timer = setTimeout(function() { ctl.abort() }, 45000)
@@ -1049,7 +1049,10 @@ function WalletMomentsBody() {
         }
         // 2026-12-04: the note named a clock time ("our last daily read (5:10 PM PT)"). That read goes through the
         // same provider as this one, so on a day the provider refuses both, the time named a read that did not happen.
-        if (!live || (live.skipped !== "fresh" && live.complete !== true)) {
+        // 2026-12-09: a wallet too big for one request keeps being read in the background (continuing).
+        if (live?.continuing === true && live.complete !== true) {
+          setCandyLiveNote("This wallet is large, so we're finishing the live Solana read in the background — showing its holdings from our last completed read for now. Search again in a few minutes for the full read.")
+        } else if (!live || (live.skipped !== "fresh" && live.complete !== true)) {
           setCandyLiveNote("Couldn't finish reading this wallet live from Solana — showing its holdings from our last completed read. Search again in a minute to retry.")
         }
       }
