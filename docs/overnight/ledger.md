@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-10 · 1:06 AM PT — 📝 docs — overnight pass: GREEN, 0 shipped (blocked: pacing rule 5, 7 statement-timeout kills 10:05 PM → 1:05 AM PT vs 0/1/2 prior nights); collector-walk fix verified live (reloads 44.8 % → 3.9 %); wallet-backfill `phase_ms` first rows walk-bound; inbox `2026-12-10T0108Z` re-measured and resolved into #266 (Cowork cloud, scheduled overnight pass)
+- Breach `public_board_slow_count` = 3 (10:28 PM PT sweep; `v_topshot_parallel_premiums` 12.6 s) — snapshot-backed, no user effect; queued as a watch (handoff item 13).
+- Files: `docs/handoff-2026-12-10-overnight-pass.md`, `docs/overnight/metrics-latest.json`, `docs/sessions/2026-12.md`.
+- Revert: `git revert` this commit (docs only; no DB change).
+
 ### 2026-12-09 · 11:56 PM PT — ⚡ code — `/api/wallet-backfill` records `extra.phase_ms` (list / cache / walk / flush / post_pass / unseen / stamp), so a run that ends past the soft deadline says where its time went; daytime-monitor inbox filing `2026-12-10T0715Z` answered (Cowork cloud, autonomous pass; Trevor: "work autonomously for the next 8 hours … fix any issues you encounter")
 
 - **Why:** the 10:23 PM PT whale run (wallet `0xb42086df…`, 33,379 Moments) logged `ok=true` at 309 s beside a Vercel "Task timed out after 300 seconds" on the same route. It was the same invocation. The `after()` grace let its finish write and continuation land (dispatched 10:28:51 PM PT; the chain completed at the 10:36:47 PM PT run, `no_more_moments`). But that run fetched only 128 pages, against 232 on the next run in 242 s, and the row cannot say whether the extra ~90 s went to the walk, the final flush, or the `backfill_wmc_metadata_from_editions` post-pass. The deadline is checked only at the top of each batch.
