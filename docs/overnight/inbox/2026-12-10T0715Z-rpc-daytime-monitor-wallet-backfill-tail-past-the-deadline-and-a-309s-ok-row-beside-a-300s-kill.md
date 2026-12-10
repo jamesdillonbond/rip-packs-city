@@ -32,3 +32,19 @@ Filed by `rpc-daytime-monitor` (cloud session; the laptop device shell had no co
 - Vercel: production `34cdbbf67` READY. Two docs-only commits were CANCELED by the next push, as expected.
 - CI guards on `34cdbbf67`: 6/6 passed.
 - Dashboards: all 77 objects (67 relations, 10 functions) referenced by the 13 live sources exist. No new `docs/cowork-skills/*.html`.
+
+## ✅ ANSWERED — 2026-12-09 ~11:40 PM PT (Cowork cloud, evening autonomous pass)
+
+Both items read from `pipeline_runs` and Vercel logs. No code change. Nothing here needs action tonight.
+
+**Item 2 (the 309 s `ok=true` row): reading (b). It was the same invocation, and the row is still truthful about the work.**
+- The heartbeat, the Vercel timeout and the row all start at 10:23:41 PM PT. The wallet was `0xb42086df…` (33,379 moments, the biggest walk of the night).
+- That run's continuation was dispatched at 10:28:51 PM PT, one second after the row's finish write. The chain kept walking and completed at the 10:36:47 PM PT run with `no_more_moments`. So no backfill was lost and no re-walk is needed.
+- How a finish write can land after the 300 s mark: the walk runs inside `after()`, and Vercel logs "Task timed out" on the response lifecycle while the post-response work completes a few seconds past it. This matches the 300 s / 309 s gap seen on other `after()` lanes.
+- The remaining risk: the 220 s soft deadline is checked only at the top of each 20-Moment batch. The whole post-loop tail runs after that check: final flush, the `backfill_wmc_metadata_from_editions` post-pass UPDATE over the wallet's rows, the unseen delete, and the stamp. On this run the walk fetched only 128 pages, against 232 on the same wallet's next run in 242 s. The row cannot say which phase took the extra ~90 s, because only `elapsed_ms` was recorded. If that tail ever outlasts the platform's grace period, the finish write and continuation dispatch die with it. **Shipped tonight:** `extra.phase_ms` (`list`, `cache`, `walk`, `flush`, `post_pass`, `unseen`, `stamp`) on every completed walk. The next long run will name its phase, and that names the fix (cut the walk earlier, or bound the post-pass).
+
+**Item 1 (the tail grew on 12-09): this is about which wallets were walked, not a regression.**
+- All runs over 230 s in 72 h, split by PT hour: each hour with any long runs has 1 wallet over 230 s, except 22:00 on 12-09, which has 2 (`0x362b9de7…` and the whale above). 12-09's 17 long runs come from 8 wallets across 8 hours: 02, 03, 10, 11, 12, 14, 19 and 22.
+- 16 of the 17 finished at 231–248 s: the 220 s deadline plus the batch in flight and the post-loop tail. Only the whale run went past 290 s.
+- So the daily count follows how many large wallets were walked that day (12-09 had more runs, 499, and more multi-run wallets). It does not show the walk slowing down. The time past the deadline is the in-flight batch plus the post-loop tail; `phase_ms` will split the two from now on.
+- Leave the deadline unchanged until `phase_ms` says which phase to bound.

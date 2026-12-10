@@ -36,7 +36,7 @@ failure it documents.
 
 ## 2026-12-10 — 2 filings
 
-- [Daytime monitor 11:15 PM PT 12-09: wallet-backfill tail past 230 s grew (17 on 12-09 vs 4–7) and a 309 s ok=true row beside a Vercel 300 s kill on /api/wallet-backfill — SYMPTOMS, re-measure](2026-12-10T0715Z-rpc-daytime-monitor-wallet-backfill-tail-past-the-deadline-and-a-309s-ok-row-beside-a-300s-kill.md)
+- [✅ ANSWERED 12-09 ~11:40 PM PT (same invocation, row truthful, chain completed 10:36 PM PT; tail = big wallets + the post-deadline tail; `extra.phase_ms` shipped to name the phase) — Daytime monitor 11:15 PM PT 12-09: wallet-backfill tail past 230 s grew (17 on 12-09 vs 4–7) and a 309 s ok=true row beside a Vercel 300 s kill on /api/wallet-backfill — SYMPTOMS, re-measure](2026-12-10T0715Z-rpc-daytime-monitor-wallet-backfill-tail-past-the-deadline-and-a-309s-ok-row-beside-a-300s-kill.md)
 - [Daytime monitor 5:05 PM PT 12-09: IO spell at sweep time — candy-wallet-refresh first post-fix (57dd251) multi-page run still missed budget (2,440 cards, 59 s) + 5:02 PM PT entity-section timeouts; SYMPTOMS, re-measure in a quiet window](2026-12-10T0108Z-rpc-daytime-monitor-io-spell-entity-timeouts-and-candy-refresh-post-fix-budget-miss.md)
 
 ## 2026-12-09 — 3 filings
