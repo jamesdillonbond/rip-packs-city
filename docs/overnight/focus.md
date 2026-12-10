@@ -4,6 +4,13 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-09 ~11:10 PM PT (Cowork cloud, autonomous pass; Trevor: "work autonomously for the next 8 hours … fix any issues you encounter") — three ships to read, and what not to re-file
+
+1. **Candy card asks judged on the chain (`34cdbbf`, deployed 10:55 PM PT 12-09).** Read the first `candy-collections-market` (from 11:47 PM PT) and `candy-listings-indexer` (from 1:35 AM PT) rows: `extra.card_asks_chain_retired` should total about **69** across the two lanes on the first runs, then sit near 0; `card_asks_chain_errors` 0. A run with `card_asks_chain_errors` > 0 wrote its asks exactly as before (fail-open by design) — file it only if it repeats. ⛔ Do NOT re-file "69 active Magic Eden card asks held outside the escrow" — that is what this ship retires.
+2. **Panini collector walk (`8bc4230`)** only changes once the laptop runner's checkout pulls main. Then `panini-collector-walk` `extra.timing.collections[].loads = 2` should fall from ~43 % to the first-collection rate (~2 %). If it does not fall after a pull, read the runner log for `collected_data` before changing any wait.
+3. **`player-stats-sync`** retries an idempotent stat chunk on a network error only; `chunk: fetch failed` with `chunks_ok < chunks` should stop.
+- **Do not re-file:** job 452 `rpc-topshot-parallel-seed` returning `queue_full` every tick since 11-30 (the 11-30 held-parallels seed keeps the queue above its cap by design; Top Shot roadmap, 12-09 ~11:05 PM PT read). The Candy Market cold first read (`[/api/market] candy fetch err: … read exceeded 8000ms`) — 3 in 24 h, all probes; a lever is recorded in `docs/handoff-2026-12-09-cowork-evening-autonomous-pass.md`, act only on a visitor's.
+
 ## STEER — added 2026-12-06 ~12:10 PM PT (Cowork cloud, Pinnacle audit second pass; Trevor: "Don't leave anything unresolved") — two Pinnacle reads owed, and what not to re-file
 
 2. **Do not re-file "the Pinnacle Sniper is empty".** Since 12-06 it lists price drops: listings 10 %+ under the MEDIAN of the pin's own sales in the last 30 days (`get_pinnacle_recent_sales_medians`, HIGH / MEDIUM pins with 3+ sales). A dozen rows is a normal board; zero on a quiet day is a real answer and the empty state says what is compared. ⛔ Never swap the median for `fmv_wap_usd` (an average one outlier sale moves; it published a $1 ask as "76 % under").
