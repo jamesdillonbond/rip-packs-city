@@ -103,6 +103,33 @@ export function collectionDetailsUrl(nickname, c) {
 }
 
 /**
+ * ⚠ WHY THE WALK CLEARS ONE sessionStorage KEY BEFORE EACH COLLECTION (2026-12-09).
+ * The collection-details page stores the cards it loaded in sessionStorage under
+ * `collected_data`, and while that key is present a later collection-details page in the same
+ * tab does NOT send userCollectedNftsV2 at all (measured from the cloud, 2026-12-09: 1 of 4
+ * collections asked without the clear, 4 of 4 with it; a fresh tab also asks 4 of 4, and
+ * `about:blank` between pages does not help — sessionStorage is per tab). On the runner the
+ * first load of 43 % of collections went silent and only the reload answered: 1,123 of 2,636
+ * recorded collection reads 12-03 → 12-09, 56,443 s of 69,709 s walk time, nearly all of it
+ * the 45 s wait. Only this key is removed: nothing else in session or local storage (sign-in
+ * included) is touched, and clearing localStorage did not help.
+ */
+export const PANINI_COLLECTED_CACHE_KEY = "collected_data"
+
+export async function forgetCollectedCache(page) {
+  const removeKey = (key) => {
+    try {
+      window.sessionStorage.removeItem(key)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const r = await withDeadline(page.evaluate(removeKey, PANINI_COLLECTED_CACHE_KEY).catch(() => false), 5_000)
+  return r === true
+}
+
+/**
  * Read a collectionList answer: { collections, total } where total is the NUMBER OF COLLECTIONS
  * the profile reported (not cards) and each collection carries its own collected card count.
  * A row without a name, year, sport or a readable count makes the whole answer unreadable (null):
@@ -757,6 +784,8 @@ async function walkProfile(ctx, nickname, { maxPages, log, capMin = null, fitCap
         for (let load = 1; load <= 2 && holdings.size - before < c.count && (load === 1 || !capped()); load++) {
           lastLen = null
           loads += 1
+          // Before the waiter, so a cleared-cache answer can never be missed (see forgetCollectedCache).
+          await forgetCollectedCache(page)
           const first = nextAnswer("cards", 45_000)
           const gStart = Date.now()
           await page.goto(collectionDetailsUrl(nickname, c), { waitUntil: "domcontentloaded", timeout: 60_000 }).catch((e) => {
