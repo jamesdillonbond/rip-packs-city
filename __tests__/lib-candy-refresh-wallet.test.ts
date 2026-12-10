@@ -413,4 +413,80 @@ describe("refreshCandyWallet", () => {
       expect(state.rpcs.map((x) => x.name)).not.toContain("candy_retire_wallet_unseen")
     })
   })
+
+  // 2026-12-09: 5 of 31 refreshes in 24 h ran out of the 40 s budget on 3-7K-card wallets — the walk was read-IO
+  // bound and serial. Chunks are now written a few at a time and the next page is fetched during the writes.
+  describe("overlapped writes and page prefetch", () => {
+    const full = (prefix: string, n = 1000) => Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i}`, candy: true }))
+
+    it("writes every card of a multi-page wallet exactly once, in bounded chunks, and completes", async () => {
+      state.pages = [full("a"), full("b"), full("c", 7)]
+      const r = await refreshCandyWallet(db(), W, { retire: true })
+      const ids = state.upserted.flat().map((x) => x.moment_id)
+      expect(ids.length).toBe(2007)
+      expect(new Set(ids).size).toBe(2007)
+      expect(Math.max(...state.upserted.map((c) => c.length))).toBeLessThanOrEqual(250)
+      expect(r.pages).toBe(3)
+      expect(r.complete).toBe(true)
+      expect(state.rpcs.map((x) => x.name)).toContain("candy_retire_wallet_unseen")
+    })
+
+    it("never asks for a page before the page before it answered, and never past a short page", async () => {
+      const asked: number[] = []
+      const answered: number[] = []
+      state.pages = [full("a"), full("b"), full("c", 3)]
+      const das = await import("@/lib/chains/solana/das")
+      const orig = das.getAssetsByOwner
+      const spy = vi.spyOn(das, "getAssetsByOwner").mockImplementation(async (w: string, page?: number, limit?: number) => {
+        // page N may be requested only once page N-1 has answered
+        if ((page ?? 1) > 1) expect(answered).toContain((page ?? 1) - 1)
+        asked.push(page ?? 1)
+        const out = await orig(w, page, limit)
+        answered.push(page ?? 1)
+        return out
+      })
+      try {
+        await refreshCandyWallet(db(), W, { retire: true })
+      } finally {
+        spy.mockRestore()
+      }
+      expect(asked).toEqual([1, 2, 3])
+    })
+
+    it("a prefetched page that FAILS leaves the walk incomplete: nothing is retired", async () => {
+      state.pages = [full("a")]
+      const das = await import("@/lib/chains/solana/das")
+      const orig = das.getAssetsByOwner
+      const spy = vi.spyOn(das, "getAssetsByOwner").mockImplementation(async (w: string, page?: number, limit?: number) => {
+        if (page === 2) throw new Error("DAS getAssetsByOwner HTTP 502")
+        return orig(w, page, limit)
+      })
+      try {
+        const r = await refreshCandyWallet(db(), W, { retire: true })
+        expect(r.walk_error).toMatch(/502/)
+        expect(r.complete).toBe(false)
+        expect(state.rpcs.map((x) => x.name)).not.toContain("candy_retire_wallet_unseen")
+      } finally {
+        spy.mockRestore()
+      }
+    })
+
+    it("one rejected chunk among concurrent ones still makes the walk incomplete", async () => {
+      state.pages = [full("a", 900)]
+      let n = 0
+      const base = db()
+      const wrapped: any = {
+        ...base,
+        from: (t: string) => {
+          const b: any = base.from(t)
+          if (t !== "wallet_moments_cache") return b
+          return { ...b, upsert: (rows: any[]) => ({ select: async () => (++n === 2 ? { data: null, error: { message: "boom" } } : { data: rows.map((x) => ({ moment_id: x.moment_id })), error: null }) }) }
+        },
+      }
+      const r = await refreshCandyWallet(wrapped, W, { retire: true })
+      expect(r.write_errors.join()).toMatch(/boom/)
+      expect(r.complete).toBe(false)
+      expect(state.rpcs.map((x) => x.name)).not.toContain("candy_retire_wallet_unseen")
+    })
+  })
 })

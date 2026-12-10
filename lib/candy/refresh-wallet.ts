@@ -37,7 +37,14 @@ import { isCandySetAsset, CANDY_COLLECTION_AUTHORITIES } from "@/lib/chains/sola
 import { loadCandyCollections } from "@/lib/candy/collections"
 import { purgeCandyGhostsFor } from "@/lib/candy/ghost-purge"
 
-const UPSERT_CHUNK = 500
+// 2026-12-09: a 500-row upsert of held cards measured 2.3 s warm and 11.2 s cold (EXPLAIN ANALYZE, rolled
+// back): ~2,000-2,800 random index-page READS per chunk — 22 indexes, 3.5 % HOT updates — so the walk is
+// read-IO bound and serial: ~4.6 s a 1,000-asset page, and 5 of 31 refreshes in 24 h (wallets of 3-7K
+// cards) ran out of the 40 s budget before the last page, retiring nothing and never completing on retry.
+// Smaller chunks written WRITE_CONCURRENCY at a time overlap that IO, and the next DAS page is fetched while
+// the current one is written. Same rows, same total work; only the wall time changes.
+const UPSERT_CHUNK = 250
+const WRITE_CONCURRENCY = 3
 // ⚠ A WRITE body has no length cap; a FILTER does: PostgREST carries .in() in the URL. 500 Candy edition ids
 // (~57 chars each, URL-encoded) is a ~35 KB URL: measured against production 2026-12-09, 200 ids answered,
 // 250-300 died in Node's fetch ("fetch failed"), 400 answered "Bad Request" and 500 answered 431. The
@@ -154,16 +161,23 @@ export async function refreshCandyWallet(
   const otherCollections = new Map<string, number>()
 
   const write = async (rows: Array<Record<string, unknown>>, label: string): Promise<number> => {
+    const chunks: Array<Array<Record<string, unknown>>> = []
+    for (let i = 0; i < rows.length; i += UPSERT_CHUNK) chunks.push(rows.slice(i, i + UPSERT_CHUNK))
     let n = 0
-    for (let i = 0; i < rows.length; i += UPSERT_CHUNK) {
-      const chunk = rows.slice(i, i + UPSERT_CHUNK)
-      const { data, error } = await db
-        .from("wallet_moments_cache")
-        .upsert(chunk, { onConflict: "wallet_address,collection_id,moment_id" })
-        .select("moment_id")
-      if (error) r.write_errors.push(`${label}: ${error.message}`)
-      else n += data?.length ?? chunk.length
+    let next = 0
+    // Disjoint rows (one wallet, distinct moment ids), so concurrent chunks cannot deadlock each other.
+    const worker = async () => {
+      while (next < chunks.length) {
+        const chunk = chunks[next++]
+        const { data, error } = await db
+          .from("wallet_moments_cache")
+          .upsert(chunk, { onConflict: "wallet_address,collection_id,moment_id" })
+          .select("moment_id")
+        if (error) r.write_errors.push(`${label}: ${error.message}`)
+        else n += data?.length ?? chunk.length
+      }
     }
+    await Promise.all(Array.from({ length: Math.min(WRITE_CONCURRENCY, chunks.length) }, worker))
     return n
   }
   // An owned card DAS returned without metadata: touch its EXISTING row (any key) so retirement keeps it;
@@ -175,19 +189,25 @@ export async function refreshCandyWallet(
     if (!ids.length) return rowless
     for (const id of ids) seen.add(id)
     r.unhydrated_kept += ids.length
-    for (let i = 0; i < ids.length; i += IN_URL_CHUNK) {
-      const chunk = ids.slice(i, i + IN_URL_CHUNK)
-      const { data, error } = await db
-        .from("wallet_moments_cache")
-        .update({ last_seen_at: now })
-        .eq("collection_id", CANDY_MLB_UUID)
-        .eq("wallet_address", wallet)
-        .in("moment_id", chunk)
-        .select("moment_id")
-      if (error) { r.write_errors.push(`wallet_moments_cache (keep unhydrated): ${error.message}`); continue }
-      const touched = new Set(((data ?? []) as Array<{ moment_id: string }>).map((x) => String(x.moment_id)))
-      for (const id of chunk) if (!touched.has(id)) rowless.add(id)
+    const chunks: string[][] = []
+    for (let i = 0; i < ids.length; i += IN_URL_CHUNK) chunks.push(ids.slice(i, i + IN_URL_CHUNK))
+    let next = 0
+    const worker = async () => {
+      while (next < chunks.length) {
+        const chunk = chunks[next++]
+        const { data, error } = await db
+          .from("wallet_moments_cache")
+          .update({ last_seen_at: now })
+          .eq("collection_id", CANDY_MLB_UUID)
+          .eq("wallet_address", wallet)
+          .in("moment_id", chunk)
+          .select("moment_id")
+        if (error) { r.write_errors.push(`wallet_moments_cache (keep unhydrated): ${error.message}`); continue }
+        const touched = new Set(((data ?? []) as Array<{ moment_id: string }>).map((x) => String(x.moment_id)))
+        for (const id of chunk) if (!touched.has(id)) rowless.add(id)
+      }
     }
+    await Promise.all(Array.from({ length: Math.min(WRITE_CONCURRENCY, chunks.length) }, worker))
     return rowless
   }
   // Unhydrated cards with no row under this wallet: complete them from their own off-chain JSON so a card
@@ -207,7 +227,10 @@ export async function refreshCandyWallet(
     }
   }
 
-  // 1. Owner walk.
+  // 1. Owner walk. The next page is requested while this one is written (prefetch); it is only ever
+  // requested AFTER the page before it answered, so the one-source-per-walk rule in das.ts still holds.
+  type OwnerPage = Awaited<ReturnType<typeof getAssetsByOwner>>
+  let prefetch: { page: number; p: Promise<OwnerPage> } | null = null
   try {
     let page = 1
     let walkRestarted = false
@@ -215,7 +238,9 @@ export async function refreshCandyWallet(
       if (Date.now() > deadlineAt) throw new Error("time budget reached before the last page")
       let res
       try {
-        res = await getAssetsByOwner(wallet, page, PAGE_LIMIT)
+        const pending: { page: number; p: Promise<OwnerPage> } | null = prefetch
+        prefetch = null
+        res = pending && pending.page === page ? await pending.p : await getAssetsByOwner(wallet, page, PAGE_LIMIT)
       } catch (e) {
         // The provider answered page 1 and refused a later one. Its pages cannot be joined to the chain's
         // (different order — 736 held cards were retired that way on 2026-12-06), so the walk starts over
@@ -229,6 +254,11 @@ export async function refreshCandyWallet(
       }
       const items = (res?.items ?? []) as DasAsset[]
       r.pages = page
+      if (items.length >= PAGE_LIMIT && page < MAX_PAGES) {
+        const p = getAssetsByOwner(wallet, page + 1, PAGE_LIMIT)
+        p.catch(() => {}) // awaited (and its error handled) at the top of the next iteration
+        prefetch = { page: page + 1, p }
+      }
       const now = new Date().toISOString()
       const candyLive = items
         .filter(isCandySetAsset)
