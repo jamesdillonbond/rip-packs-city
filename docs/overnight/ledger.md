@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-10 · 11:55 AM PT — 🗄 migration — `espn_soccer_scoreboard_drain()` logs one idle row a day, so the finished Golazos match-results lane stops reading as stalled (Cowork cloud; Trevor: "Keep going and work through all you can")
+- Inbox `2026-12-10T1907Z`: `golazos-match-results` crossed its 14-day silence line. Measured ~11:50 AM PT: cron jobs 934 and 935 active and succeeding, 545 of 545 Golazos match dates fetched `ok`, newest Golazos `game_date` 2023-06-04. The lane has nothing left to fetch, and it logged only when it drained a date.
+- Migration `20261210195457_audit_20261210_golazos_match_results_idle_row`: on an idle tick, at most once per 24 h, the drain logs a row under the same pipeline name with NULL counts and `extra.idle = true` (`dates_pending`, `dates_exhausted`). `ok = false` only when a date is out of attempts and still not fetched. No watchlist change.
+- Read back: `md5(prosrc)` `e00e3c0c2687539207e940bc10f5deb4` equals the file's body; anon and authenticated EXECUTE both false, unchanged. First idle row is due at the 12:09 PM PT tick.
+- Revert: re-apply the `espn_soccer_scoreboard_drain()` block from `20261126165600` (md5 `914878225a479877a6fd078dc1e149b9`).
+
 ### 2026-12-10 · 11:57 AM PT — ⚡ code — Hardcourt lineup picker loads the WHOLE Moment list before scoring (it stopped at 175 of 1,065 tonight and started Anthony Davis over Jokić / Giannis / Barnes / Avdija / SGA); "already set" check moved ahead of the load (Claude Code cloud, after the 12-10 daily-lineup run; Trevor: "Keep going")
 - Live tonight `hardcourt.io/lineup` listed 1,065 Moments and appended each batch only once the page hit bottom. The loop stepped 600 px and quit after 8 steps with no new buttons, about 40 steps above the bottom. The run fixed tonight's lineup by hand (pool 1,045, picker's own scoring), Daily Free ENTERED.
 - `lib/hardcourt/lineup-picker.ts`: 1,200 px steps; a stall only counts AT the true bottom (6 × 1.5 s), or the loop ends on the page's own "N moments · sorted" count; 5-min cap; `window.__hcProgress` for a polling caller. A lineup already set returns before any scrolling.
