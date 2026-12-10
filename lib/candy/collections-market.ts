@@ -33,6 +33,7 @@ import { CANDY_MLB_UUID } from "@/lib/chains/solana/normalize"
 import { solUsd } from "@/lib/chains/solana/das"
 import { candyAskBuyerCostUsd } from "@/lib/candy/sale-buyer-paid"
 import { isPackListing, syncProductPackAsks, type FetchAssetsById } from "@/lib/candy/product-pack-asks"
+import { judgeMagicEdenCardAsksOnChain } from "@/lib/candy/magic-eden-card-ask-chain"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
@@ -85,6 +86,14 @@ export interface CollectionMarketReport {
   pack_asks_seen: number
   /** Of those, the ones whose pack the chain shows in Magic Eden's escrow now — the live asks. Null = not judged this run. */
   pack_asks_live: number | null
+  /** Card asks the chain showed outside Magic Eden's escrow this run (not written). Null = not judged. */
+  card_asks_chain_dead: number | null
+  /** Of those, the rows that were still active and were retired + marked owner-moved now. */
+  card_asks_chain_retired: number
+  /** Owner-moved card asks the chain showed back in the escrow this run (written live again). */
+  card_asks_chain_restored: number
+  /** The card-ask chain read failed: asks were then written exactly as before the rule. */
+  card_asks_chain_error: string | null
   error: string | null
 }
 
@@ -99,6 +108,10 @@ export interface CollectionsMarketResult {
   listings_written: number
   listings_retired: number
   pack_asks_live: number
+  /** Dead card asks retired this run (chain: card outside Magic Eden's escrow). */
+  card_asks_chain_retired: number
+  /** Collections whose card-ask chain read failed (their asks were written as before the rule). */
+  card_asks_chain_errors: number
   error: string | null
 }
 
@@ -113,7 +126,7 @@ export async function runCollectionsMarket(
   const deadline = now() + opts.budgetMs
   const out: CollectionsMarketResult = {
     ok: false, collections: [], checked: 0, symbols_found: 0, without_symbol: 0,
-    stats_written: 0, sales_offered: 0, listings_written: 0, listings_retired: 0, pack_asks_live: 0, error: null,
+    stats_written: 0, sales_offered: 0, listings_written: 0, listings_retired: 0, pack_asks_live: 0, card_asks_chain_retired: 0, card_asks_chain_errors: 0, error: null,
   }
 
   const me = meClient(doFetch, pauseMs)
@@ -144,6 +157,7 @@ export async function runCollectionsMarket(
       pages: 0, sales_seen: 0, sales_offered: 0, truncated: false, high_water_advanced: false,
       listings_seen: 0, listings_written: 0, listings_unresolved: 0, listings_complete: false, listings_retired: null,
       pack_asks_seen: 0, pack_asks_live: null,
+      card_asks_chain_dead: null, card_asks_chain_retired: 0, card_asks_chain_restored: 0, card_asks_chain_error: null,
       error: null,
     }
     out.collections.push(rep)
@@ -236,6 +250,8 @@ export async function runCollectionsMarket(
           out.listings_written += rep.listings_written
           out.listings_retired += rep.listings_retired ?? 0
           out.pack_asks_live += rep.pack_asks_live ?? 0
+          out.card_asks_chain_retired += rep.card_asks_chain_retired
+          if (rep.card_asks_chain_error) out.card_asks_chain_errors++
         }
       } catch (e) {
         const msg = `listings: ${(e instanceof Error ? e.message : String(e)).slice(0, 180)}`
@@ -342,11 +358,27 @@ async function sweepListings(
     }
   }
 
+  // Card asks judged on the chain in this sweep (lib/candy/magic-eden-card-ask-chain.ts): a card in
+  // Magic Eden's escrow is a live ask (and lifts a stale owner-moved mark); a card any other wallet
+  // holds is a dead ask, not written and marked below; an unknown or a failed read changes nothing.
+  const cardMints = [...new Set(valid.filter((l) => keyByMint.has(l.tokenMint as string)).map((l) => l.tokenMint as string))]
+  const chain = await judgeMagicEdenCardAsksOnChain(cardMints, fetchAssetsById)
+  rep.card_asks_chain_error = chain.error
+  const chainDeadPdas = new Set<string>()
+
   const seenAt = new Date(now()).toISOString()
   const rows: Record<string, unknown>[] = []
   const seenPdas = new Set<string>()
   for (const l of valid) {
     const pda = l.pdaAddress as string
+    if (chain.dead.has(l.tokenMint as string)) {
+      chainDeadPdas.add(pda)
+      continue
+    }
+    if (ownerMoved.has(pda) && chain.live.has(l.tokenMint as string)) {
+      ownerMoved.delete(pda)
+      rep.card_asks_chain_restored++
+    }
     if (seenPdas.has(pda) || ownerMoved.has(pda)) continue
     const key = keyByMint.get(l.tokenMint as string)
     const editionId = key ? idByKey.get(key) ?? null : null
@@ -365,6 +397,8 @@ async function sweepListings(
       expiry: l.expiry && l.expiry > 0 ? new Date(l.expiry * 1000).toISOString() : null,
       last_seen_at: seenAt,
       is_active: true,
+      // A written ask is live: a stale owner-moved mark is lifted with it (the chain or a new seller says so).
+      owner_moved_at: null,
       venue: "magic_eden",
     })
   }
@@ -373,6 +407,22 @@ async function sweepListings(
     const { error } = await db.from("candy_listings").upsert(batch, { onConflict: "pda_address" })
     if (error) throw new Error(`candy_listings upsert: ${error.message}`)
     rep.listings_written += batch.length
+  }
+
+  rep.card_asks_chain_dead = chain.error ? null : chainDeadPdas.size
+  // Dead asks (chain: the card is outside the escrow) leave the book now and carry the owner-moved
+  // mark, so the next sweep skips them like any other owner-moved ask until the chain says otherwise.
+  const deadList = [...chainDeadPdas]
+  for (let i = 0; i < deadList.length; i += 100) {
+    const { data, error } = await db
+      .from("candy_listings")
+      .update({ is_active: false, owner_moved_at: seenAt })
+      .in("pda_address", deadList.slice(i, i + 100))
+      .eq("venue", "magic_eden")
+      .eq("is_active", true)
+      .select("pda_address")
+    if (error) throw new Error(`chain-moved retire: ${error.message}`)
+    rep.card_asks_chain_retired += Array.isArray(data) ? data.length : 0
   }
 
   // A pda ME still serves keeps its row even when it was not written this sweep (owner-moved

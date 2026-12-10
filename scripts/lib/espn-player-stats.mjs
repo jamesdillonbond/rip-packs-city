@@ -247,3 +247,31 @@ export function chunk(arr, size) {
   for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size))
   return out
 }
+
+/**
+ * Retry a call ONLY when it failed before any HTTP answer (a network error such as undici's
+ * "fetch failed"), never on an HTTP status or a deadline. 2026-12-09: both the NFL and NBA legs
+ * of the 7:21 PM PT run lost 2 of 8 stat chunks to "chunk: fetch failed" in the same minute —
+ * a blip on the way to our own route, one attempt each. The chunk write is an upsert
+ * (`upsert_player_season_stats`), so sending it again after a lost answer cannot double a row.
+ * ⛔ Do not wrap a non-idempotent POST (the run's final row) in this.
+ */
+export function isNetworkError(err) {
+  if (!(err instanceof Error)) return false
+  if (err.name === "TimeoutError" || err.name === "AbortError") return false
+  return err.name === "TypeError" && /fetch failed|network|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket/i.test(`${err.message} ${err.cause?.code ?? ""} ${err.cause?.message ?? ""}`)
+}
+
+export async function retryOnNetworkError(call, { attempts = 3, delayMs = 2_000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  let lastErr
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      return await call(i)
+    } catch (err) {
+      lastErr = err
+      if (i === attempts || !isNetworkError(err)) throw err
+      await sleep(delayMs * i)
+    }
+  }
+  throw lastErr
+}

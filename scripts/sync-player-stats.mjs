@@ -25,7 +25,7 @@
  *   slow ESPN ends in a logged, partial run instead of a SIGKILL with no row)
  */
 
-import { ESPN_LEAGUES, athleteCheck, chunk, espnAthleteUrl, espnSearchUrl, espnStatsUrl, matchEspnSearch, parseEspnStats, pickProbedCandidate, slugToQuery } from "./lib/espn-player-stats.mjs"
+import { ESPN_LEAGUES, athleteCheck, chunk, retryOnNetworkError, espnAthleteUrl, espnSearchUrl, espnStatsUrl, matchEspnSearch, parseEspnStats, pickProbedCandidate, slugToQuery } from "./lib/espn-player-stats.mjs"
 
 const BASE_URL = (process.env.BASE_URL || "https://www.rippackscity.com").replace(/\/$/, "")
 const TOKEN = process.env.INGEST_SECRET_TOKEN
@@ -225,7 +225,8 @@ async function syncStats(league, stats) {
       continue
     }
     try {
-      const r = await routePost({ league, rows, touched })
+      // Idempotent upsert: a network blip before any answer is retried (2026-12-09, lib header).
+      const r = await retryOnNetworkError(() => routePost({ league, rows, touched }))
       stats.chunks_ok++
       stats.rows_upserted += typeof r.upserted === "number" ? r.upserted : 0
     } catch (err) {

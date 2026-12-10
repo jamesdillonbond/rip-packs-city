@@ -30,6 +30,10 @@ const state = vi.hoisted(() => ({
   sets: [{ key: "base26", meSymbol: "candy-mlb-icons", editionKeyPrefix: null }] as any[],
   packSyncCalls: [] as any[],
   packSync: (async () => ({ seen: 0, live: 0 })) as (opts: any) => Promise<{ seen: number; live: number }>,
+  // Card-ask chain verdict (lib/candy/magic-eden-card-ask-chain.ts, 2026-12-09). Default: the chain
+  // judged nothing (every mint unknown) — the pre-rule behaviour every older test here pins.
+  chainCalls: [] as string[][],
+  chain: ((mints: string[]) => ({ live: new Set<string>(), dead: new Set<string>(), unknown: mints.length, calls: mints.length ? 1 : 0, error: null as string | null })) as (mints: string[]) => any,
 }))
 
 vi.mock("next/server", async (importOriginal) => {
@@ -48,6 +52,9 @@ vi.mock("@/lib/supabase", () => ({
 vi.mock("@/lib/candy/product-pack-asks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/candy/product-pack-asks")>()),
   syncProductPackAsks: async (_db: unknown, opts: any) => { state.packSyncCalls.push(opts); return state.packSync(opts) },
+}))
+vi.mock("@/lib/candy/magic-eden-card-ask-chain", () => ({
+  judgeMagicEdenCardAsksOnChain: async (mints: string[]) => { state.chainCalls.push([...mints]); return state.chain([...mints]) },
 }))
 vi.mock("@/lib/chains/solana/das", () => ({
   solUsd: async () => state.rate,
@@ -117,6 +124,8 @@ beforeEach(() => {
   state.sets = [{ key: "base26", meSymbol: "candy-mlb-icons", editionKeyPrefix: null }]
   state.packSyncCalls = []
   state.packSync = async () => ({ seen: 0, live: 0 })
+  state.chainCalls = []
+  state.chain = (mints: string[]) => ({ live: new Set<string>(), dead: new Set<string>(), unknown: mints.length, calls: mints.length ? 1 : 0, error: null })
   process.env.INGEST_SECRET_TOKEN = "candy-token"
   state.afterCbs.length = 0
   state.ready = true
@@ -874,6 +883,47 @@ describe("candy-listings-indexer — owner-moved asks (audit_20261108)", () => {
     const rows = (spy.writes.candy_listings ?? []).filter((w) => w.method === "upsert").flatMap((u) => u.rows)
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ pda_address: "pdaX", seller: "NewOwner222", is_active: true })
+  })
+
+  // 2026-12-09 — the chain judges each resolvable card ask in the same sweep.
+  it("CHAIN: a card held outside Magic Eden's escrow is not written, its row is retired + marked, and the run says so", async () => {
+    fetchMock = installFetchMock([jsonRoute("/listings", [ask]), jsonRoute("/activities", [])])
+    state.chain = () => ({ live: new Set(), dead: new Set(["mintX"]), unknown: 0, calls: 1, error: null })
+    const spy = install({ ...resolve, "candy_listings:update": { data: [{ pda_address: "pdaX" }], error: null } })
+    await POST(req())
+    await runDeferred()
+    expect(state.chainCalls).toEqual([["mintX"]])
+    const w = spy.writes.candy_listings ?? []
+    expect(w.filter((x) => x.method === "upsert").flatMap((u) => u.rows)).toHaveLength(0)
+    // The chain-moved retire is the update that carries owner_moved_at (the expiry pass updates too).
+    const upd = w.filter((x) => x.method === "update" && "owner_moved_at" in (x.rows[0] ?? {}))
+    expect(upd.map((u) => u.rows[0])).toEqual([{ is_active: false, owner_moved_at: expect.any(String) }])
+    const args = logRun(spy.rpcCalls)
+    expect(args?.p_ok).toBe(true)
+    expect(args?.p_extra).toMatchObject({ card_asks_chain_dead: 1, card_asks_chain_retired: 1, card_asks_chain_errors: 0, listings_found: 0 })
+  })
+
+  it("CHAIN: an owner-moved mark the chain contradicts (card back in escrow) is lifted and the ask written live", async () => {
+    fetchMock = installFetchMock([jsonRoute("/listings", [ask]), jsonRoute("/activities", [])])
+    state.chain = () => ({ live: new Set(["mintX"]), dead: new Set(), unknown: 0, calls: 1, error: null })
+    const spy = install({ ...resolve, [MOVED_PDAS_RPC]: { data: [{ pda_address: "pdaX", seller: "OldOwner111" }], error: null } })
+    await POST(req())
+    await runDeferred()
+    const rows = (spy.writes.candy_listings ?? []).filter((w) => w.method === "upsert").flatMap((u) => u.rows)
+    expect(rows).toEqual([expect.objectContaining({ pda_address: "pdaX", is_active: true, owner_moved_at: null })])
+    expect((logRun(spy.rpcCalls)?.p_extra as Record<string, unknown>).card_asks_chain_restored).toBe(1)
+  })
+
+  it("CHAIN: a FAILED chain read judges nothing — the ask is written as before and the error is reported", async () => {
+    fetchMock = installFetchMock([jsonRoute("/listings", [ask]), jsonRoute("/activities", [])])
+    state.chain = (m) => ({ live: new Set(), dead: new Set(), unknown: m.length, calls: 1, error: "card asks chain read: HTTP 429" })
+    const spy = install(resolve)
+    await POST(req())
+    await runDeferred()
+    const w = spy.writes.candy_listings ?? []
+    expect(w.filter((x) => x.method === "upsert").flatMap((u) => u.rows)).toEqual([expect.objectContaining({ pda_address: "pdaX", is_active: true })])
+    expect(w.filter((x) => x.method === "update" && "owner_moved_at" in (x.rows[0] ?? {}))).toEqual([])
+    expect(logRun(spy.rpcCalls)?.p_extra).toMatchObject({ card_asks_chain_errors: 1, card_asks_chain_error: "card asks chain read: HTTP 429", card_asks_chain_dead: 0 })
   })
 
   it("a FAILED owner-moved lookup fails the sweep — it never guesses the ask is live", async () => {

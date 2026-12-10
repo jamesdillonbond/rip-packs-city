@@ -61,7 +61,11 @@ async function handle(req: NextRequest) {
     listings_written: result.listings_written,
     listings_retired: result.listings_retired,
     pack_asks_live: result.pack_asks_live,
-    collections: result.collections.filter((c) => c.sales_seen > 0 || c.error || c.symbol_found_now || c.listings_unresolved > 0).slice(0, 40),
+    // Dead Magic Eden card asks retired on a chain read (lib/candy/magic-eden-card-ask-chain.ts), and how
+    // many collections' chain read failed (their asks were then written as before the rule).
+    card_asks_chain_retired: result.card_asks_chain_retired,
+    card_asks_chain_errors: result.card_asks_chain_errors,
+    collections: result.collections.filter((c) => c.sales_seen > 0 || c.error || c.symbol_found_now || c.listings_unresolved > 0 || c.card_asks_chain_error || (c.card_asks_chain_dead ?? 0) > 0).slice(0, 40),
   }
   await log(startedAt, result.checked, result.stats_written + result.sales_offered + result.listings_written, result.ok, result.error, extra)
   return NextResponse.json({ ok: result.ok, ...extra, error: result.error }, { status: result.ok ? 200 : 207 })

@@ -35,7 +35,9 @@ const state: {
   chain: Record<string, any>
   chainError: any
   chainCalls: string[][]
-} = { packSyncs: [], packSyncError: null, chain: {}, chainError: null, chainCalls: [], ...{ queue: [], updates: [], daily: [], parks: [], parkError: null, queued: [], sold: [], me: {}, meCalls: [], wmc: {}, editionIds: {}, ownerMoved: [], listings: [], listingError: null, retires: [] } }
+  listingUpdates: Array<{ patch: any; pdas: string[]; filters: Record<string, any> }>
+  activePdas: string[]
+} = { packSyncs: [], packSyncError: null, chain: {}, chainError: null, chainCalls: [], listingUpdates: [], activePdas: [], ...{ queue: [], updates: [], daily: [], parks: [], parkError: null, queued: [], sold: [], me: {}, meCalls: [], wmc: {}, editionIds: {}, ownerMoved: [], listings: [], listingError: null, retires: [] } }
 
 function db() {
   return {
@@ -56,8 +58,9 @@ function db() {
     from: (table: string) => {
       const b: any = {
         _patch: null,
-        select: () => b, neq: () => b, not: () => b, order: () => b,
+        neq: () => b, not: () => b, order: () => b,
         eq: (_c: string, v: any) => {
+          if (b._patch && table === "candy_listings") { b._lu.filters[_c] = v; return b }
           if (b._patch) { state.updates.push({ address: v, patch: b._patch }); return Promise.resolve({ error: null }) }
           return b
         },
@@ -68,6 +71,7 @@ function db() {
           return { data: [], error: null }
         },
         in: (_c: string, vals: string[]) => {
+          if (b._patch && table === "candy_listings") { b._lu = { patch: b._patch, pdas: vals, filters: {} }; return b }
           if (table === "candy_sales_unresolved") return Promise.resolve({ data: vals.filter((v) => state.queued.includes(v)).map((signature) => ({ signature })), error: null })
           if (table === "sales") return Promise.resolve({ data: vals.filter((v) => state.sold.includes(v)).map((transaction_hash) => ({ transaction_hash })), error: null })
           // sampleMint chains .in(...).limit(1); the listings sweep awaits .in(...) directly.
@@ -77,6 +81,15 @@ function db() {
           return b
         },
         update: (patch: any) => { b._patch = patch; return b },
+        // candy_listings chain-moved retire: update(...).in(pda).eq(venue).eq(is_active).select(...)
+        select: (..._a: any[]) => {
+          if (b._lu) {
+            state.listingUpdates.push(b._lu)
+            const hit = b._lu.pdas.filter((p: string) => state.activePdas.includes(p))
+            return Promise.resolve({ data: hit.map((pda_address: string) => ({ pda_address })), error: null })
+          }
+          return b
+        },
         upsert: async (row: any) => {
           if (table === "candy_listings") {
             if (state.listingError) return { error: state.listingError }
@@ -115,6 +128,7 @@ beforeEach(() => {
   state.queued = []; state.sold = []; state.me = {}; state.meCalls = []
   state.wmc = {}; state.editionIds = {}; state.ownerMoved = []; state.listings = []; state.listingError = null; state.retires = []
   state.packSyncs = []; state.packSyncError = null; state.chain = {}; state.chainError = null; state.chainCalls = []
+  state.listingUpdates = []; state.activePdas = []
 })
 
 describe("runCollectionsMarket", () => {
@@ -283,6 +297,61 @@ describe("runCollectionsMarket — legacy listings (2026-11-14)", () => {
     expect(r.listings_retired).toBe(3)
   })
 
+  // 2026-12-09 — card asks are judged on the chain in the same sweep (lib/candy/magic-eden-card-ask-chain.ts).
+  const ME_ESCROW = "1BWutmTvYPwDtmw9abTkS4Ssr8no61spGAvW1X6NDix"
+  const core = (id: string, owner: string) => ({ id, owner, collection: "COL", name: "c", uri: "" })
+
+  it("an ask whose card the chain shows in another wallet is NOT written, and its row is retired + marked owner-moved", async () => {
+    setup([L("P1", "M1", 0.5, "SELLER"), L("P2", "M2")])
+    state.chain = { M1: core("M1", "NEW_WALLET_AFTER_MIGRATION"), M2: core("M2", ME_ESCROW) }
+    state.activePdas = ["P1"]
+    const r = await run()
+    expect(r.ok).toBe(true)
+    expect(state.listings.map((l) => l.pda_address)).toEqual(["P2"])
+    expect(state.listingUpdates).toHaveLength(1)
+    expect(state.listingUpdates[0]).toMatchObject({ pdas: ["P1"], filters: { venue: "magic_eden", is_active: true } })
+    expect(state.listingUpdates[0].patch).toEqual({ is_active: false, owner_moved_at: new Date(NOW).toISOString() })
+    expect(r.collections[0]).toMatchObject({ card_asks_chain_dead: 1, card_asks_chain_retired: 1, card_asks_chain_error: null })
+    expect(r.card_asks_chain_retired).toBe(1)
+  })
+
+  it("a card the chain shows in the escrow lifts a stale owner-moved mark and is written live again", async () => {
+    setup([L("P1", "M1", 0.5, "SELLER")])
+    state.ownerMoved = [{ pda_address: "P1", seller: "SELLER" }]
+    state.chain = { M1: core("M1", ME_ESCROW) }
+    const r = await run()
+    expect(state.listings).toEqual([expect.objectContaining({ pda_address: "P1", is_active: true, owner_moved_at: null })])
+    expect(r.collections[0].card_asks_chain_restored).toBe(1)
+    expect(state.listingUpdates).toEqual([])
+  })
+
+  it("an UNKNOWN chain answer (no Core asset) changes nothing: the ask is written as before, a marked one stays skipped", async () => {
+    setup([L("P1", "M1"), L("P2", "M2", 0.5, "SELLER")])
+    state.ownerMoved = [{ pda_address: "P2", seller: "SELLER" }]
+    state.chain = {} // every id answers null
+    const r = await run()
+    expect(state.listings.map((l) => l.pda_address)).toEqual(["P1"])
+    expect(state.listingUpdates).toEqual([])
+    expect(r.collections[0]).toMatchObject({ card_asks_chain_dead: 0, card_asks_chain_restored: 0 })
+  })
+
+  it("a FAILED chain read judges nothing: asks are written exactly as before, the error is reported, nothing retired", async () => {
+    setup([L("P1", "M1"), L("P2", "M2")])
+    state.chainError = new Error("chain getMultipleAccounts HTTP 429")
+    const r = await run()
+    expect(state.listings.map((l) => l.pda_address).sort()).toEqual(["P1", "P2"])
+    expect(state.listingUpdates).toEqual([])
+    expect(r.collections[0].card_asks_chain_dead).toBeNull()
+    expect(r.collections[0].card_asks_chain_error).toMatch(/card asks chain read: chain getMultipleAccounts HTTP 429/)
+    expect(r.card_asks_chain_errors).toBe(1)
+  })
+
+  it("asks a mint the census has not reached never go to the chain (only resolvable card asks are judged)", async () => {
+    setup([L("P1", "M1"), L("P9", "UNKNOWN_MINT")])
+    await run()
+    expect(state.chainCalls.flat()).toEqual(["M1"])
+  })
+
   it("a sweep that saw under half the asks /stats reports retires NOTHING (ME's listings endpoint is flaky)", async () => {
     setup([L("P1", "M1")], 40)
     await run()
@@ -359,7 +428,9 @@ describe("runCollectionsMarket — sealed-pack asks of a product (2026-12-06)", 
   it("a product with no pack ask is still JUDGED (an empty sync retires what stood and stamps it) with no chain call", async () => {
     setup([card("P1", "M1")])
     const r = await run()
-    expect(state.chainCalls).toEqual([])
+    // Re-pinned 2026-12-09: card asks are now judged on the chain too (M1 is a card), so the property
+    // held here is that NO PACK id is read when the product has no pack ask.
+    expect(state.chainCalls.flat().filter((id) => id.startsWith("PK"))).toEqual([])
     expect(state.packSyncs).toEqual([{ p_pack_collection: "COL", p_rows: [], p_seen_at: new Date(NOW).toISOString() }])
     expect(r.collections[0].pack_asks_live).toBe(0)
   })

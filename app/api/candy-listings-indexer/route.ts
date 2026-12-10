@@ -36,6 +36,7 @@ import {
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { CANDY_SETS } from "@/lib/chains/solana/candy-sets"
 import { isPackListing, syncProductPackAsks } from "@/lib/candy/product-pack-asks"
+import { judgeMagicEdenCardAsksOnChain } from "@/lib/candy/magic-eden-card-ask-chain"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 300
@@ -351,6 +352,15 @@ async function handleSweep(req: NextRequest) {
     // so the retirer judges lifting the mark for these alone (audit_20261125: the ever-marked set, 11.7k and
     // growing, timed the unbounded clear out).
     const ownerMovedReturnedPdas = new Set<string>()
+    // Card asks judged on the chain (lib/candy/magic-eden-card-ask-chain.ts, 2026-12-09): dead = the card
+    // sits outside Magic Eden's escrow (not written; retired + marked after the upserts), restored = an
+    // owner-moved mark the chain contradicts (written live again). A failed page read judges nothing.
+    const chainDeadPdas = new Set<string>()
+    let cardChainRestored = 0
+    let cardChainRetired = 0
+    let cardChainUnknown = 0
+    let cardChainCalls = 0
+    const cardChainErrors: string[] = []
     let sweepComplete = false
     try {
       const rate = await solUsd()
@@ -513,8 +523,32 @@ async function handleSweep(req: NextRequest) {
           }
         }
 
+        // Card asks on this page, judged on the chain (see chainDeadPdas above). Only mints the census
+        // resolved to an edition are cards; packs and unknown mints are not asked.
+        const pageCardMints = [
+          ...new Set(
+            listings
+              .filter((l) => l.pdaAddress && l.tokenMint && l.price != null && l.price > 0 && typeof editionByMint.get(l.tokenMint) === "string")
+              .map((l) => l.tokenMint as string),
+          ),
+        ]
+        const chain = await judgeMagicEdenCardAsksOnChain(pageCardMints)
+        cardChainCalls += chain.calls
+        cardChainUnknown += chain.unknown
+        if (chain.error) cardChainErrors.push(chain.error)
+        for (const l of listings) {
+          if (l.pdaAddress && l.tokenMint && ownerMovedPdas.has(l.pdaAddress) && chain.live.has(l.tokenMint)) {
+            ownerMovedPdas.delete(l.pdaAddress)
+            cardChainRestored++
+          }
+        }
+
         for (const l of listings) {
           if (!l.pdaAddress || !l.tokenMint || l.price == null || l.price <= 0) continue
+          if (chain.dead.has(l.tokenMint)) {
+            chainDeadPdas.add(l.pdaAddress)
+            continue
+          }
           if (ownerMovedPdas.has(l.pdaAddress)) {
             ownerMovedSkipped++
             ownerMovedReturnedPdas.add(l.pdaAddress)
@@ -601,6 +635,8 @@ async function handleSweep(req: NextRequest) {
             expiry: l.expiry && l.expiry > 0 ? new Date(l.expiry * 1000).toISOString() : null,
             last_seen_at: new Date().toISOString(),
             is_active: true,
+            // A written ask is live: a stale owner-moved mark is lifted with it (2026-12-09).
+            owner_moved_at: null,
             // Pinned, not defaulted: the OpenSea listings feed writes this table
             // too, and an upsert that omits the column keeps the row's old venue.
             venue: "magic_eden",
@@ -671,6 +707,24 @@ async function handleSweep(req: NextRequest) {
           for (const r of batch) {
             if (typeof r.token_mint === "string" && r.token_size === 1) liveMints.add(r.token_mint)
           }
+        }
+      }
+
+      // Dead card asks (the chain shows the card outside Magic Eden's escrow): positive evidence, so
+      // they leave the book now and carry the owner-moved mark the next sweep skips on.
+      {
+        const dead = [...chainDeadPdas]
+        const markedAt = new Date().toISOString()
+        for (let i = 0; i < dead.length; i += 100) {
+          const { data, error } = await (supabaseAdmin as any)
+            .from("candy_listings")
+            .update({ is_active: false, owner_moved_at: markedAt })
+            .in("pda_address", dead.slice(i, i + 100))
+            .eq("venue", "magic_eden")
+            .eq("is_active", true)
+            .select("pda_address")
+          if (error) writeErrors.push(`chain-moved retire: ${error.message}`)
+          else cardChainRetired += Array.isArray(data) ? data.length : 0
         }
       }
 
@@ -896,6 +950,13 @@ async function handleSweep(req: NextRequest) {
         owner_moved_packs: ownerMoved?.packs_retired ?? null,
         owner_moved_cleared: ownerMoved ? ownerMoved.cards_cleared + ownerMoved.packs_cleared : null,
         owner_moved_skipped: ownerMovedSkipped,
+        card_asks_chain_dead: chainDeadPdas.size,
+        card_asks_chain_retired: cardChainRetired,
+        card_asks_chain_restored: cardChainRestored,
+        card_asks_chain_unknown: cardChainUnknown,
+        card_asks_chain_calls: cardChainCalls,
+        card_asks_chain_errors: cardChainErrors.length,
+        card_asks_chain_error: cardChainErrors[0] ?? null,
         sweep_complete: sweepComplete,
         // Distinguishes "the book ended" from "we ran out of time". Without it a
         // budget-truncated sweep and a genuinely short book both read as
