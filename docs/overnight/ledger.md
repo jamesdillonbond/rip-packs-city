@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-10 · 4:25 PM PT — 🗄 migration — retired the lapsed `panini-sale-feed-status-refresh` cadence exemption (Cowork cloud; Trevor: "check sentinel status")
+- The sentinel's Cadence Collapse arm was at WARN only because this exemption passed its `review_by` (12-10). It was a bridge for the 11-28 cut from hourly to every 3 h, written to lapse once the 14-day baseline was clean.
+- Review: lapsed and no longer suppressing, and the same 4:04 PM PT sentinel run reports no lane below its own cadence (208 inspected). The lane runs 8 a day, all ok. Migration `20261211002549_audit_20261210_retire_lapsed_sale_feed_cadence_bridge` deletes the one row; 1 exemption remains (`moment-game-lines`, review by 12-14).
+- Revert: the INSERT in the migration header restores the row as it stood.
+
 ### 2026-12-10 · 4:25 PM PT — ⚡ code — `candy-editions-ingest` gives a failed metadata fetch one more attempt and records why the rest failed (Cowork cloud; Trevor: "Do what you think is best and push it all forward")
 - The same 266 metadata-less 2024 Team Ball cards failed their fetch 0, 19, 47 and 79 times on four consecutive runs, so the failures are transient; above 10 % the run is marked failed (2 of 5 runs in 3 days). The run row carried no reason.
 - `app/api/ingest/candy-editions/route.ts`: cards that fail are fetched once more (only those cards) before being skipped. New `extra.hydrate_retried`, `hydrate_recovered` and `hydrate_fail_reasons` (a histogram by `failureClass`). The skip rule and the 10 % failure rule are unchanged.
