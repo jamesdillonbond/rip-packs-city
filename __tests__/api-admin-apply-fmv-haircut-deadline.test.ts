@@ -30,6 +30,11 @@ const state = vi.hoisted(() => ({
   legMs: {} as Record<string, number>, // how long each collection's RPC "takes"
   collections: [] as Array<{ id: string; slug: string }>,
   nowMs: 1_000_000,
+  // edition_fmv_current precheck, per collection id: a number is a successful
+  // count; "error" is a failed read; absent is a failed read too (so every test
+  // written before the precheck runs every leg, as it always did).
+  thinCounts: {} as Record<string, number | "error">,
+  prechecks: [] as string[],
 }))
 
 vi.mock("next/server", async (importOriginal) => {
@@ -57,6 +62,20 @@ vi.mock("@/lib/supabase", () => ({
     from: (table: string) => ({
       select: () => ({
         order: async () => ({ data: state.collections, error: null }),
+        eq: (_col: string, id: string) => {
+          const v = state.thinCounts[id]
+          const failed = { count: null, error: { message: "read failed" } }
+          return {
+            // The coverage count: the table holds rows for any collection a test seeded a number for.
+            then: (resolve: (r: unknown) => unknown) => resolve(typeof v === "number" ? { count: 1_000, error: null } : failed),
+            in: () => ({
+              not: async () => {
+                if (table === "edition_fmv_current") state.prechecks.push(id)
+                return typeof v === "number" ? { count: v, error: null } : failed
+              },
+            }),
+          }
+        },
       }),
       insert: async (row: any) => {
         if (table === "pipeline_runs") { state.calls.push("hb"); state.heartbeats.push(row) }
@@ -80,7 +99,7 @@ const AD = "dee28451-5d62-409e-a1ad-a83f763ac070"
 const CANDY = "209ade70-32c5-4470-bc7c-4793d660f713"
 
 async function live() {
-  state.afterFns = []; state.calls = []; state.runs = []; state.heartbeats = []
+  state.afterFns = []; state.calls = []; state.runs = []; state.heartbeats = []; state.prechecks = []
   const res = await POST(adminReq(`https://t/api/admin/apply-fmv-haircut?mode=live`, { authorization: "Bearer x" }))
   for (const fn of state.afterFns) await fn()
   return res
@@ -209,6 +228,61 @@ describe("apply-fmv-haircut — a kill at the wall is logged, not silent", () =>
     expect(run.p_extra.legs_skipped).toBe(1)
     expect(run.p_error).toContain("panini_blockchain")
     expect(run.p_error).not.toContain("nba_top_shot")
+  })
+
+  // 2026-12-11: Panini records no floor price on any thin row, so the RPC can
+  // examine nothing there and still streamed its whole snapshot history to say
+  // so. A SUCCESSFUL count of zero skips the RPC; nothing else does.
+  describe("a collection the haircut cannot touch", () => {
+    const PANINI = "11111111-2222-4333-8444-555555555555"
+    const seed = () => {
+      state.collections = [
+        { id: CANDY, slug: "candy_mlb" },
+        { id: TS, slug: "nba_top_shot" },
+        { id: PANINI, slug: "panini_blockchain" },
+      ]
+      state.legMs = {}
+    }
+
+    it("is not sent to the RPC when a successful read counts zero thin rows with a floor, and its leg says why", async () => {
+      seed()
+      state.thinCounts = { [CANDY]: 348, [TS]: 205, [PANINI]: 0 }
+      await live()
+      expect(state.prechecks.sort()).toEqual([CANDY, PANINI, TS].sort())
+      expect(state.calls.filter((c) => c.startsWith("rpc:"))).toEqual([`rpc:${CANDY}`, `rpc:${TS}`])
+      const run = state.runs[0]
+      const legs = run.p_extra.legs as Array<{ slug: string; ok: boolean; rows_examined: number; not_applicable?: string; skipped?: boolean }>
+      const panini = legs.find((l) => l.slug === "panini_blockchain")!
+      expect(panini.ok).toBe(true)
+      expect(panini.not_applicable).toMatch(/no thin row with a floor price/)
+      // Not the deadline's "skipped": that one is a failure, this one is not.
+      expect(panini.skipped).toBeUndefined()
+      expect(panini.rows_examined).toBe(0)
+      expect(run.p_ok).toBe(true)
+      expect(run.p_extra.legs_skipped).toBe(0)
+      // The legs that ran are not relabelled.
+      expect(legs.find((l) => l.slug === "nba_top_shot")?.not_applicable).toBeUndefined()
+      state.thinCounts = {}
+    })
+
+    it("IS sent to the RPC when the precheck read fails: a failed read is not 'nothing to do'", async () => {
+      seed()
+      state.thinCounts = { [CANDY]: 348, [TS]: 205, [PANINI]: "error" }
+      await live()
+      expect(state.calls.filter((c) => c.startsWith("rpc:"))).toEqual([`rpc:${CANDY}`, `rpc:${TS}`, `rpc:${PANINI}`])
+      const legs = state.runs[0].p_extra.legs as Array<{ slug: string; not_applicable?: string }>
+      expect(legs.find((l) => l.slug === "panini_blockchain")?.not_applicable).toBeUndefined()
+      state.thinCounts = {}
+    })
+
+    it("a skipped-as-inapplicable leg spends none of the deadline", async () => {
+      seed()
+      state.thinCounts = { [CANDY]: 0, [PANINI]: 0, [TS]: 205 }
+      await live()
+      expect(state.calls.filter((c) => c.startsWith("rpc:"))).toEqual([`rpc:${TS}`])
+      expect(state.runs[0].p_ok).toBe(true)
+      state.thinCounts = {}
+    })
   })
 
   it("is the wall, not the leg count, that trips it — a single slow leg followed by cheap ones still terminates", async () => {

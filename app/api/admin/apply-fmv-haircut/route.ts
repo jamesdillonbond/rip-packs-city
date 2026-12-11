@@ -49,6 +49,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { verifyAdminRequest, adminUnauthorizedResponse } from "@/lib/admin-auth";
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat";
+import { hasFloorPricedThinRows } from "@/lib/fmv/haircut-precheck";
 import { ownLookup } from "@/lib/safe-lookup";
 
 export const maxDuration = 300;
@@ -295,6 +296,8 @@ export async function POST(req: NextRequest) {
       error: string | null
       duration_ms: number | null
       skipped?: true
+      /** The RPC was NOT called: a successful read found nothing it could examine. */
+      not_applicable?: string
     }> = []
 
     for (const leg of legs) {
@@ -321,9 +324,30 @@ export async function POST(req: NextRequest) {
       // cron-job.org acked green. Capture the thrown case alongside the
       // existing returned-error path. Per-leg now, so one bad leg cannot
       // discard the legs that already succeeded.
+      const legStartedAt = Date.now()
+      // 2026-12-11: ask the one-row-per-edition table first whether this
+      // collection has ANY thin row with a floor price. Without one the RPC can
+      // examine nothing, and it streams the collection's whole snapshot history
+      // to find that out (Panini: 37 to 125 s a day for 0 rows). Only a read
+      // that SUCCEEDED and counted zero skips the RPC; a failed or unreadable
+      // count runs it, as before. See lib/fmv/haircut-precheck.ts.
+      // A null id is the single all-collections leg (the registry read failed):
+      // there is no one collection to ask about, so it always runs.
+      if (leg.id !== null && (await hasFloorPricedThinRows(supabaseAdmin, leg.id)) === false) {
+        legResults.push({
+          slug: leg.slug,
+          ok: true,
+          rows_examined: 0,
+          rows_haircut: 0,
+          dollars_removed: 0,
+          error: null,
+          duration_ms: Date.now() - legStartedAt,
+          not_applicable: "no thin row with a floor price",
+        })
+        continue
+      }
       let legData: any = null
       let legError: { message: string } | null = null
-      const legStartedAt = Date.now()
       try {
         const res = await supabaseAdmin.rpc("fmv_apply_thin_sale_haircut", {
           p_collection_id: leg.id,
