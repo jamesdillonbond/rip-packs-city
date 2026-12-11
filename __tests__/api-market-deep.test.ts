@@ -473,6 +473,38 @@ describe("GET /api/market — Candy MLB (Solana) arm", () => {
     expect(raw).not.toContain('"flow_id":"mintA"')
   })
 
+  // 2026-12-11 — the board is read from its stored copy (mv_candy_market_board)
+  // while the refresh stamp is fresh, and from the live view otherwise. The two
+  // fixtures hold DIFFERENT rows, so which one answered is read off the payload.
+  const storedRows = () => ({
+    mv_candy_market_board: {
+      data: [{ ...(candyRows().candy_market_board.data[0] as Record<string, unknown>), token_mint: "mintStored" }],
+      error: null,
+    },
+  })
+  it("a fresh refresh stamp: the stored copy answers, the live view is not read", async () => {
+    install({ ...candyRows(), ...storedRows(), mv_candy_market_board_stamp: { data: [{ refreshed_at: new Date().toISOString() }], error: null } })
+    const sb = state.sb as { from: (t: string) => unknown }
+    const read: string[] = []
+    const from = sb.from.bind(sb)
+    sb.from = (t: string) => { read.push(t); return from(t) }
+    const raw = JSON.stringify(await (await GET(req(`https://t/api/market?collectionId=${CANDY}`))).json())
+    expect(raw).toContain("mintStored")
+    expect(raw).not.toContain("mintA")
+    expect(read).toContain("mv_candy_market_board")
+    expect(read).not.toContain("candy_market_board")
+  })
+  it.each([
+    ["a stamp two hours old", { data: [{ refreshed_at: new Date(Date.now() - 2 * 3600_000).toISOString() }], error: null }],
+    ["no stamp", { data: [], error: null }],
+    ["an unreadable stamp", { data: null, error: { message: "timeout" } }],
+  ])("%s: the live view answers, the stored copy is not served", async (_name, stamp) => {
+    install({ ...candyRows(), ...storedRows(), mv_candy_market_board_stamp: stamp })
+    const raw = JSON.stringify(await (await GET(req(`https://t/api/market?collectionId=${CANDY}`))).json())
+    expect(raw).toContain("mintA")
+    expect(raw).not.toContain("mintStored")
+  })
+
   // 2026-10-10 — an ask reported by the OpenSea feed links ONLY to the URL
   // OpenSea itself returned (venue_url). Without one there is no link at all:
   // never the Magic Eden page (the ask is not listed there) and never a built

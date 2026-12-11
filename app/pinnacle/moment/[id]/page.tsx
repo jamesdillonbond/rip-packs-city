@@ -39,7 +39,7 @@ import SupportChatConnected from "@/components/SupportChatConnected"
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"
 
 import { load, decodeId, PIN_PAGE_SALES_LIMIT, PINNACLE_COLLECTION_ID, topOwnersState, topOwnersThinNote, type LegacyData, type TopOwnersData } from "@/lib/pinnacle/moment-detail"
-import { OG_INHERITED, TWITTER_INHERITED, breadcrumbJsonLd } from "@/lib/seo"
+import { OG_INHERITED, TWITTER_INHERITED, breadcrumbJsonLd, pinCardImage } from "@/lib/seo"
 import { productOrCreativeWork } from "@/lib/jsonld-product"
 import { usdSignFirst } from "@/lib/usd-format"
 import { setEntityHref, pinnacleCharacterHref, pinnacleFranchiseHref, pinnacleSeriesHref } from "@/lib/entity-href"
@@ -82,7 +82,10 @@ export async function generateMetadata({
   }
 
   const { ed } = data
-  const ogImage = `${SITE_URL}/api/public/pinnacle-image/${encodeURIComponent(ed.render_id)}`
+  // 2026-12-11: the drawn 1200×630 card, not the raw 2880×2880 art (which wide
+  // cards crop top and bottom) — see pinCardImage in lib/seo.ts. The JSON-LD
+  // `image` below keeps the raw art: that field describes the pin, not a card.
+  const ogImage = pinCardImage(ed.render_id)
   // Read every catalog field through metaField (2026-07-25): pinnacle_catalog
   // carries stray trailing whitespace (`set_name` = "Walt Disney Animation
   // Studios • Disney Genesis "), which used to render as "…Disney Genesis ,
@@ -124,7 +127,7 @@ export async function generateMetadata({
       url: canonical,
       siteName: "Rip Packs City",
       type: "website",
-      images: [{ url: ogImage, width: 512, height: 512, alt: charName ?? "Pinnacle pin" }],
+      images: [{ url: ogImage, width: 1200, height: 630, alt: charName ?? "Pinnacle pin" }],
     },
     twitter: {
     ...TWITTER_INHERITED, card: "summary_large_image", title, description, images: [ogImage] },

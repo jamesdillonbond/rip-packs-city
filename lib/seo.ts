@@ -1877,6 +1877,20 @@ export function paniniProductOgUrl(slug: string): string {
   return `${BASE_URL}/api/og/product?slug=${encodeURIComponent(slug)}`
 }
 
+/**
+ * The 1200×630 card for one Disney Pinnacle pin, keyed by its render id.
+ *
+ * 2026-12-11: `/pinnacle/moment/<render_id>` named the pin's RAW art as its card
+ * — a 2880×2880 PNG of about 1.9 MB, declared in the tags as 512×512. Every
+ * platform that draws a wide card (X, Facebook, LinkedIn, Slack, Discord)
+ * center-crops a square to roughly 1.91:1, so the top and bottom of the pin
+ * were cut off. The edition card route already resolves a render id as its
+ * `slug` and draws the pin whole beside its name, variant, set and FMV.
+ */
+export function pinCardImage(renderId: string): string {
+  return `${BASE_URL}/api/og/edition?collection=disney-pinnacle&slug=${encodeURIComponent(renderId)}`
+}
+
 /** The collection's own OG card — for collection-level index pages that have no entity card. */
 export function collectionOgUrl(collectionId: string): string {
   return `${BASE_URL}/api/og/collection?id=${encodeURIComponent(collectionId)}`

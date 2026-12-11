@@ -15,16 +15,13 @@ vi.mock("@/lib/analytics/fetch-json", () => ({
 
 import FirstAlertPrompt, {
   firstAlertState,
-  firstAlertTooSoon,
   resetFirstAlertPageLoad,
-  FIRST_ALERT_DELAY_MS,
   FIRST_ALERT_MAX_SHOWS,
 } from "@/components/alerts/FirstAlertPrompt"
 import { track } from "@/lib/telemetry/track"
 
-// Every test but the first-visit one is a RETURNING browser (seen 2 days ago).
+// Every test starts as a browser that has never seen the dashboard: empty storage.
 beforeEach(() => {
-  localStorage.setItem("rpc_first_alert_first_seen", String(Date.now() - 2 * 24 * 3600 * 1000))
   resetFirstAlertPageLoad()
   vi.mocked(track).mockClear()
 })
@@ -100,17 +97,27 @@ describe("FirstAlertPrompt", () => {
     expect(container.querySelector("[data-rpc-first-alert]")).toBeNull()
   })
 
-  // 2026-11-10: new members saw this beside the challenge invite on their very
-  // first dashboard and acted on the challenge, not this (84 shows, 2 clicks).
-  it("waits on a browser's first dashboard visit", async () => {
-    localStorage.removeItem("rpc_first_alert_first_seen")
+  // 2026-12-11: the 11-10 rule made the card wait 12 hours after a browser's
+  // first dashboard view, and it was then shown once in a week of 6 signups.
+  // A browser with NO history of the dashboard gets the card on its first load.
+  it("shows on a browser's first dashboard load, and counts that load", async () => {
+    expect(localStorage.length).toBe(0)
     responses["/api/alerts"] = ok([])
     responses["/api/alerts/subscriptions"] = ok({ subscriptions: [] })
     const { container } = render(<FirstAlertPrompt />)
-    await new Promise((r) => setTimeout(r, 20))
-    expect(container.querySelector("[data-rpc-first-alert]")).toBeNull()
-    expect(localStorage.getItem("rpc_first_alert_first_seen")).not.toBeNull()
-    expect(localStorage.getItem("rpc_first_alert_shows")).toBeNull()
+    await waitFor(() => expect(container.querySelector("[data-rpc-first-alert]")).toBeTruthy())
+    expect(localStorage.getItem("rpc_first_alert_shows")).toBe("1")
+    expect(vi.mocked(track).mock.calls.filter((c) => c[0] === "first-alert-prompt-shown")).toHaveLength(1)
+  })
+
+  // A browser that was mid-wait under the old rule (stamped minutes ago) is
+  // not held back by the leftover stamp.
+  it("ignores a leftover first-seen stamp from the 12-hour rule", async () => {
+    localStorage.setItem("rpc_first_alert_first_seen", String(Date.now() - 60_000))
+    responses["/api/alerts"] = ok([])
+    responses["/api/alerts/subscriptions"] = ok({ subscriptions: [] })
+    const { container } = render(<FirstAlertPrompt />)
+    await waitFor(() => expect(container.querySelector("[data-rpc-first-alert]")).toBeTruthy())
   })
 
   // 2026-11-10: the dashboard mounted the card twice per load — two "shown"
@@ -125,14 +132,5 @@ describe("FirstAlertPrompt", () => {
     await waitFor(() => expect(b.container.querySelector("[data-rpc-first-alert]")).toBeTruthy())
     expect(localStorage.getItem("rpc_first_alert_shows")).toBe("1")
     expect(vi.mocked(track).mock.calls.filter((c) => c[0] === "first-alert-prompt-shown")).toHaveLength(1)
-  })
-})
-
-describe("firstAlertTooSoon", () => {
-  it("waits with no first-seen stamp and inside the delay; not after it", () => {
-    const now = 1_000_000_000_000
-    expect(firstAlertTooSoon(null, now)).toBe(true)
-    expect(firstAlertTooSoon(now - FIRST_ALERT_DELAY_MS + 1000, now)).toBe(true)
-    expect(firstAlertTooSoon(now - FIRST_ALERT_DELAY_MS, now)).toBe(false)
   })
 })

@@ -44,6 +44,7 @@ import { apiErrorResponse, errorLogDetail } from "@/lib/api-error"
 import { readPaniniCoverage } from "@/lib/panini/coverage"
 import { PANINI_BOARD_LIVE, PANINI_BOARD_STORED, PANINI_MARKET_CACHE_CONTROL, paniniStoredBoardIsFresh } from "@/lib/panini/market-board"
 import { boundedRead } from "@/lib/api/bounded-read"
+import { candyMarketBoardSource } from "@/lib/candy/stored-market-board"
 import { readCappedByEditionId, readCappedByExternalId } from "@/lib/fmv-capped"
 import { readCanonicalBadgeTitles, filterRowsByBadges } from "@/lib/market/canonical-badges"
 import { getCollectionUuid } from "@/lib/collections"
@@ -673,9 +674,13 @@ async function fetchCandyMarketListings(
   // Scoped: candy_market_board_for_property(slug) returns the view's own rows for that brand (migration
   // 20261126211340), so every filter, sort and limit below applies unchanged.
   const candyDb = supabaseAdmin as any
+  // 2026-12-11: the stored copy of the board while its refresh stamp is fresh, the
+  // live view otherwise — see lib/candy/stored-market-board.ts (same rows; the view
+  // costs ~63k buffers per request and its first cold read failed at the 8 s bound).
+  const board = await candyMarketBoardSource(candyDb)
   let q = (filters.candyProperty
-    ? candyDb.rpc("candy_market_board_for_property", { p_slug: filters.candyProperty })
-    : candyDb.from("candy_market_board"))
+    ? candyDb.rpc(board.propertyRpc, { p_slug: filters.candyProperty })
+    : candyDb.from(board.table))
     .select(
       "token_mint, edition_id, external_id, player_name, edition_name, set_name, team_name, tier, circulation_count, thumbnail_url, serial_number, ask_usd, fmv_usd, confidence, discount_pct, seller, first_seen_at, last_seen_at, venue, venue_url"
     )
@@ -697,7 +702,7 @@ async function fetchCandyMarketListings(
   else if (filters.sortBy === "recent" || filters.sortBy === "listed_desc") q = q.order("first_seen_at", { ascending: false, nullsFirst: false })
   else q = q.order("ask_usd", { ascending: true })
 
-  const { data, error } = await boundedRead(q.limit(Math.max(filters.limit, 500)), "api/market/candy_market_board")
+  const { data, error } = await boundedRead(q.limit(Math.max(filters.limit, 500)), `api/market/${board.table}`)
   if (error) {
     console.log("[/api/market] candy fetch err:", error.message)
     // ⚠ null, NOT []. An empty array reads as "the Candy market is empty" and

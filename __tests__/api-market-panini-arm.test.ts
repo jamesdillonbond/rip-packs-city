@@ -290,6 +290,20 @@ describe("GET /api/market — Candy league / brand scope", () => {
     expect(body.listings.map((l: { editionKey: string }) => l.editionKey)).toEqual(["batman-1"])
     expect(calls).toContainEqual(["candy_market_board_for_property", { p_slug: "dc" }])
   })
+  // 2026-12-11: with a fresh refresh stamp the brand's rows come from the stored copy's own function.
+  it("a fresh stored board: the brand scope is read through the stored reader", async () => {
+    install({ ...base(), mv_candy_market_board_stamp: { data: [{ refreshed_at: now }], error: null }, publisher_properties: { data: [{ slug: "dc" }], error: null }, candy_scoped: { data: [row("Batman (1940-2011) #1", "batman-1")], error: null } })
+    const sb = state.sb as { from: (t: string) => unknown; rpc: (n: string, a?: Record<string, unknown>) => unknown }
+    const calls: Array<[string, unknown]> = []
+    const rpc = sb.rpc.bind(sb)
+    sb.rpc = (n, a) => { calls.push([n, a]); return n === "candy_market_board_stored_for_property" ? sb.from("candy_scoped") : rpc(n, a) }
+    const res = await GET(req(`https://t/api/market?collectionId=${CANDY}&property=dc`))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.listings.map((l: { editionKey: string }) => l.editionKey)).toEqual(["batman-1"])
+    expect(calls).toContainEqual(["candy_market_board_stored_for_property", { p_slug: "dc" }])
+    expect(calls.map((c) => c[0])).not.toContain("candy_market_board_for_property")
+  })
   it("without the parameter it is the whole board", async () => {
     install(base())
     const body = await (await GET(req(`https://t/api/market?collectionId=${CANDY}`))).json()

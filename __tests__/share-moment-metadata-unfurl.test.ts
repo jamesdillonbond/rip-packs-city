@@ -83,6 +83,37 @@ describe("/share/[wallet] unfurl", () => {
       snapshot(new Error("network"))
       expect((await meta()).robots).toBeUndefined()
     })
+
+    // 2026-12-11: a large wallet's snapshot took up to ~20 s cold and the whole
+    // head waited for it, so a link-preview fetcher left with no tags at all.
+    // The head now answers after a bounded wait, WITH its title and card, and a
+    // snapshot that has not answered is not read as an empty wallet (no noindex).
+    it("a snapshot that never answers does not hold the head: title and card after the bound, still indexable", async () => {
+      vi.useFakeTimers()
+      try {
+        globalThis.fetch = vi.fn((url: string | URL | Request) =>
+          String(url).includes("/api/collection-snapshot")
+            ? new Promise<Response>(() => {})
+            : Promise.resolve(new Response("[]", { status: 200, headers: { "content-type": "application/json" } })),
+        ) as unknown as typeof globalThis.fetch
+        let settled: any = null
+        void meta().then((m) => { settled = m })
+        await vi.advanceTimersByTimeAsync(2_400)
+        expect(settled, "the head must still be waiting inside the bound").toBeNull()
+        await vi.advanceTimersByTimeAsync(200)
+        // Asserted, never awaited: with the bound removed this promise never
+        // settles, and an awaited one would hang the run instead of failing it.
+        expect(settled, "the head must answer once the bound has passed").not.toBeNull()
+        expect(settled.robots).toBeUndefined()
+        expect(String(settled.title)).toContain("Collection Card")
+        expect(settled.openGraph.images[0].url).toContain("/api/og/share?wallet=0x1234567812345678")
+      } finally {
+        vi.useRealTimers()
+        // The tests after this block make their own calls: a fetch that never
+        // answers must not outlive the one test that needs it.
+        globalThis.fetch = realFetch
+      }
+    })
   })
 
   it("gives the X card a line of copy under the picture", async () => {

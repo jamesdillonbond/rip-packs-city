@@ -16,6 +16,7 @@ import { fmvBasis } from "@/lib/fmv-basis"
 import { buildSeriesBarsFrom, compactSeriesLabel, shareHeadline, fullCollectionHref, shareCollectionFmvLabel, shareMomentFmvLabel } from "@/lib/share-card-view"
 import { OG_INHERITED } from "@/lib/seo"
 import { normalizeAddress, truncateAddressForDisplay } from "@/lib/address"
+import { snapshotWithin } from "@/lib/share/snapshot-within"
 import { momentSubjectName } from "@/lib/entity-href"
 import { accentText } from "@/lib/accent-text"
 import { resolveUsernames, nameKey } from "@/lib/flowty-username"
@@ -213,7 +214,10 @@ export async function generateMetadata(
   // 2026-10-25: name the collector, not the wallet, wherever a handle is known
   // (standing rule: usernames, never wallets, in user-facing text). Bounded and
   // never throws — no handle falls back to the address, as before.
-  const [who, snapshot] = await Promise.all([shareOwnerLabel(params.wallet), fetchSnapshot(params.wallet)])
+  // 2026-12-11: the head waits a bounded time for the snapshot (it decides only
+  // the noindex below). A snapshot that has not answered is "the read did not
+  // answer", which stays indexable — see lib/share/snapshot-within.ts.
+  const [who, snapshot] = await Promise.all([shareOwnerLabel(params.wallet), snapshotWithin(fetchSnapshot(params.wallet))])
   // 2026-11-07: an address we have NOT indexed (or that holds nothing) renders
   // "Analyzing your wallet…" — a page about nothing on an UNBOUNDED URL space
   // (any 16-hex string is a Flow address), and it was `index, follow`. Only a
