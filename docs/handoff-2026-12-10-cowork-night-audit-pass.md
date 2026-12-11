@@ -1,0 +1,82 @@
+# Cowork night audit pass — Thu 2026-12-10, 8:22 PM PT → written 11:15 PM PT, with overnight reads appended at the foot
+
+**GREEN (1 trust breach, a known watch) · 5 shipped (3 migrations, 2 code deploys) · no reverts · scope: Trevor's 8:22 PM ask ("health check, full audit, and full QA… cybersecurity and SEO… good link previews… Fix any issues you encounter") plus his 9:35 PM additions (concierge feedback, user flows and sources, onboarding funnel).**
+
+Cloud session with the repo attached; pushes went straight to `main`. Chrome was reachable and used signed in as Trevor. No laptop folder work was needed. The 1:11 AM nightly pass ran separately; this pass did not touch its watches.
+
+## What shipped
+
+| When (PT) | What | Why |
+|---|---|---|
+| 8:30 PM | Migration `20261211042953`: pg_cron jobs 982, 960, 235 moved off minute :06/:07 | Eight jobs failed with `job startup timeout` at 8:07 PM (seven such episodes in 14 days, all at :07). The Vercel insights-cache cron lands 13+ board reads in the same seconds. |
+| 9:16 PM | Migration `20261211051627`: job 633 from :29 to :04 | It shared 4:29 AM with the daily Panini holder job and was killed twice in six mornings. |
+| 9:20 PM | Code `a8d32fa`: robots.txt group for link-preview fetchers; folded tabs, Trade Block and trade invites show their own card; My Teams keeps the half of a card that answered | X, Facebook and LinkedIn could not fetch `/share/<wallet>`, its image, the challenge link or a trade invite. Shared tab links opened the Overview. |
+| 9:26 PM | Migration `20261211052601`: `atlas_await_owner_page` | The All Day wallet walk pulled 490 kB a page through Postgres to read three fields: 1.3 GB in the 5 PM hour. |
+| 11:00 PM | Code `7e05c8b`: cards for player and team hubs; static pages, the blog and the methodology page share as themselves; links to signed-in tools name the tool; the All Day walk uses the slim await; Sign Out is the quiet control and is counted; the FMV haircut runs Top Shot before Panini; the demand-read script stops counting a crawler's link loads | See the ledger entry for each. |
+
+Ledger entries carry the revert for every row. Docs: `cron-and-schedulers.md` (startup timeouts, pg_net body sizes), `insights-and-seo.md` (link previews: what shipped, the rule, what is left), inbox `2026-12-11T0600Z` (the Atlas finding, for the 5:01 PM read).
+
+## Health
+
+- `rpc_ops_snapshot()` 8:23 PM: security invariants, anon write holes, RLS-off and secdef-anon all `[]`; WHEN-OTHERS blind 0; search_path drift `[]`. Trust breach: `public_board_slow_count` 1 (the known watch).
+- Stalled: `topshot-active-listings-ingest`, last ok 5:13 AM PT (laptop lane; 911 min at 8:23 PM against a 900 min line). Not acted on: it is the residential runner.
+- Statement-timeout kills since 8:23 PM: 5 by 11:07 PM (prior three nights, same window: 4 / 0 / 0 to 10:45 PM). The one before 9 PM was `analytics-smoke` at 8:43 PM, while my 258-page preview sweep was running. Three came between 10:22 and 10:28 PM (the insights-cache Panini leg, `pinnacle-metadata-backfill` discovery, `refresh_wmc_fmv_changed`), with a pg_cron statement timeout on `rpc-topshot-lock-events` at 10:19 PM. They are the same lanes the 12-10 morning handoff listed for the night before (its insights-cache kill was also at 10:22 PM). My five-fetcher sweep ran 10:18 to 10:21 PM, so it cannot be ruled out as a contributor.
+- pg_cron: 0 failed runs from 8:30 PM to 11:07 PM, apart from one: `rpc-topshot-lock-events` hit its 120 s statement timeout at 10:19 PM. No `job startup timeout` at the :07 ticks read (9:07, 10:07 and 11:07 PM); at 10:07 PM the slowest start in the minute was 0.4 s.
+- Vercel runtime errors, 24 h at 8:25 PM: 46 groups, none above 8. Nothing new in kind. After the two deploys: two groups, one occurrence each (the Blazers hub panel's 10 s bound on my own cold verification fetch at 11:02 PM; a `wallet-summary` 20 s timeout at 11:04 PM), both known kinds.
+- CI: `7e05c8b` green at 11:07 PM (CI, E2E DOM Smoke, Smoke Tests, Cadence type-check). `a8d32fa` green earlier. One CI failure in the last 200 runs before tonight (12-09).
+- Supabase security advisor: no ERROR. `npm audit --omit=dev` 0. Dependabot 0 open. No key-shaped string in tracked files. Headers: HSTS preload, CSP, frame deny, nosniff present; apex and http redirect to www.
+- 28 admin and cron endpoints probed without credentials (GET and POST): 41 answered 401, 11 405, 2 404. Two answered 200 to GET: `/api/admin/backfill-topshot-offers` and `/api/cron/offers-sweep`. Both are read-only status handlers (a block cursor; a count). They change nothing. See item 9.
+
+## QA
+
+- **Link previews, Twitterbot, 258 pages** (8:43 PM): 257 answered 200; all 138 card images are PNGs, 136 at 1200×630. Defects found are in "What shipped".
+- **Five more fetchers, 37 pages each** (10:20 PM; Facebook, Slack, Discord, WhatsApp, LinkedIn): 37 of 37 pages 200 with title and image for every one; 26 of 26 images 200; no bot challenge.
+- **Real phone-width browser, 206 pages** (9:52–10:11 PM, two at a time): every page 200; no sideways scroll, no broken image, no stuck loader. One console error: `/api/market` for Candy answered 503 once (cold, 8.5 s), then 200 (item 8). `/mfl` showed "Couldn't load… Try again" once and loaded clean on a second run; not filed. The two "clipped control" flags are pack names cut with an ellipsis by design.
+- **Structured data, 16 page types:** JSON-LD parses on all; one `<h1>`, a title and a description on each.
+- **Signed in, in Chrome:** dashboard, binder, alerts, trades and the trophy tab rendered with no console error and no overflow at 767 px. My Teams showed "Checklist count unavailable" on a cold load; fixed in `a8d32fa`.
+- **Sitemap:** index and 11 children 200, 150,915 URLs.
+
+## Concierge feedback, user flows, new-member ramp
+
+Full read: Project doc `claude/activity-onboarding-concierge-review-2026-12-10.md`. In short:
+- Feedback queue 0 open; no thumbs-down or escalation since 12-01. Five of six outside conversations were the same in-page question about the Wallet FMV tile.
+- Google visits doubled week on week (26 → 53) and 50 of the 53 left after one page; edition pages are the door. ChatGPT → `/insights/account-value` is the door that produced accounts.
+- Six signups in five days, five saved a wallet, one came back. Of 32 accounts since 11-08, one has an alert.
+- One new member was signed out 17 seconds after signing in, from the account panel whose only red button was Sign Out. Fixed and now counted.
+
+## Post-ship watch
+
+| Change | Read | Verdict |
+|---|---|---|
+| Jobs off :07 | 9:07, 10:07 and 11:07 PM ticks: 0 startup timeouts; slowest start in the minute 0.4 s (6 to 10 s at 8:07 PM). Job 982 ran in 33 s at :28 (78 s at :06), 960 in 24 s at :44 (38 s), 235 in 31 s at :34 (95 s) | working; falsifier runs to 12-24 |
+| Job 633 at :04 | 10:04 PM run 46 s (usual 27 to 42 s; my 206-page sweep was running). The 4:04 AM run is the test | not yet exercised at the hour that mattered |
+| Preview robots group, share tags | live robots.txt and tags re-read after each deploy; five-fetcher sweep | working |
+| `atlas_await_owner_page` | function verified on 160 stored pages before any caller; code live 11:02 PM; no `wallet-backfill-allday` run between then and 11:07 PM | not yet exercised by a real run |
+| Haircut leg order | first run 2:35 PM PT 12-11 | not yet exercised |
+| Sign Out event | `sign-out-click` rows | not yet exercised |
+
+## Queued for Trevor / Claude Code
+
+1. **[Trevor, 1 min] Delete the scheduled task "RPC: Candy prune-proof + tier-median week read (12-13)"** (`trig_01KbkWBB5UeNjagmgQEsukCB`). It was saved with no connectors and would stop at "no Supabase tools". Its replacement, "…, with database access" (`trig_01AkvYP3sP2iwq4ypqZTFLMi`, Sun 12-13 10:43 AM PT), is in place. I did not delete the original.
+2. **[Trevor's call] The first-alert card never reaches new members.** It waits 12 hours after a first dashboard view (an 11-10 rule from the Dame Time week); five of six new members this week never had a second day, and it was shown once. Showing it in session one, after the wallet save, is a one-constant change. Numbers in the review doc, proposal R1.
+3. **[Trevor, 5 min] Search Console queries for `/panini-blockchain/edition/*` and `/nba-top-shot/edition/*`.** 45 of 47 Google landings on those pages since 11-17 left after one page. The queries say whether that is a satisfied look-up or a missing next step.
+4. **[Trevor's call] The Wallet FMV explainer.** The same concierge question five times from one link; a two-line explainer under the tile would answer it. Proposal C1.
+5. **[P3, Claude Code] Cold `/share/<wallet>` for large wallets** takes as long as its snapshot read (2.4 to 20.5 s across five seeded wallets tonight); a preview fetcher gives up first. Lever: bound the metadata read and let the card image carry the numbers.
+6. **[P3, Claude Code] Card polish:** Candy entity cards render in 4.5 to 5.5 s cold; Pinnacle pin pages use the raw 2880×2880 art (about 1.9 MB) as the card; `/teams`, `/leagues` and `/analytics/*` use the default card; 77 `og:title`s run past 70 characters.
+7. **[P3, Claude Code] Why the Panini haircut leg takes 37 to 125 s to examine 0 rows.** Tonight's change only stops it starving Top Shot.
+8. **[P3, any session] Candy Market cold read** (the morning handoff's item 9): measured tonight. Warm, the board read is 146 ms and 56k buffer hits (20.6k of them the per-row holder look-up, 15.5k the price history merge). Cold it took 8.5 s and the route answered 503, then 6.5 s. That was my sweep, not a visitor; the rule to act (a visitor's `candy fetch err`) has not fired.
+9. **[P3, Claude Code] Two unauthenticated status GETs** on admin and cron routes (above), plus `backfill-offer-fill-sales`, `backfill-topshot-missing-fill-offers` and `price-snapshots`, which have the same shape. They disclose a block cursor, a row count and the name of an environment variable. Putting them behind the bearer check is a few lines each.
+10. **[watch] `net._http_response` holds 4.8 GB** for six hours of pg_net responses. Lowering `pg_net.ttl` is a config change for an attended session. `SearchMarketplaceTransactions` stores 1.6 GB of bodies per six hours.
+11. **[watch] `rpc-wmc-metadata-reconcile`: 4 deadlocks in 72 h** (read 8:40 PM PT). Not investigated.
+12. **[not done] The concierge panel was not exercised in a live browser tonight** (Chrome was in use by the MFL task when I got to it). Its answers were read from stored conversations.
+13. **[not done] The older recurring scheduled tasks were not re-read.** I read the 12 newest tasks and the two recurring ones at the top of the list (MFL read, daily lineups; both ran today). The listing returns each task's whole prompt, and paging all of it was not worth what it would have displaced.
+14. **[not done] Fast Break's canonical and card.** `/nba-top-shot/fast-break` is not launched; revisit when it is. spitehouse found it and opened it five times.
+
+## Failed / blocked / reverted
+
+Nothing reverted. One pre-push run failed and was fixed before anything was pushed: seven static pages carried the brand in a `title:` literal, which the double-suffix guard bans; the brand is now appended inside the helper.
+
+## Overnight reads
+
+Appended by the same session as they are taken.
+
