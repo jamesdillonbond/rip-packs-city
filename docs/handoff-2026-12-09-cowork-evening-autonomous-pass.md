@@ -145,7 +145,13 @@ Still to read: the next seeded-wallet walk (expect `stamp` unchanged, the no-cha
 
 **Shipped in this last stretch:**
 
-14. **The home page's live price card samples Top Shot, the collection whose key format it documents — see the ledger entry of 12-10 ~8:35 PM PT for the commit.** After item 13 filtered out the no-price rows, the card showed Panini `packcard-…` keys under a response that says keys are `setUUID:playUUID — from Top Shot's edition system`. The read is now scoped to Top Shot (147 buffers). 1 new test; removing the scope turns it red.
+14. **The home page's live price card samples Top Shot, the collection whose key format it documents — `6962c90` (8:14 PM PT).** Verified live 8:15 PM PT: five samples, all Top Shot keys (`128:5075` $3.69 … `274:9075::17` $100); CI and Smoke Tests green. After item 13 filtered out the no-price rows, the card showed Panini `packcard-…` keys under a response that says keys are `setUUID:playUUID — from Top Shot's edition system`. The read is now scoped to Top Shot (147 buffers). 1 new test; removing the scope turns it red.
+
+**Read at close (8:20 PM PT):**
+
+- `candy-editions-ingest` 8:10 PM PT run: ok, 16 metadata fetches retried, 16 recovered, none left, 418 s. With the 5:10 PM run (35 retried, 24 recovered, 11 refused with HTTP 429, 652 s) that is two of two runs ok since the retry shipped; the 8:10 PM run the night before failed on 47 unfetched cards.
+- Eight pg_cron jobs failed with `job startup timeout` in the single minute 8:07 PM PT (and three at 3:07 PM PT; none otherwise in 48 h). Each ran normally on its next tick. Not a statement timeout and not the seeded-wallet pass. Two instances at the same minute past the hour is a pattern worth one look if a third appears: read which jobs start at :07 and how many background workers are free.
+- Database at 8:12 PM PT: 1 session waiting on disk, no statement timeouts in the last 30 minutes.
 
 **Handed off (not doable here, or deliberately left):**
 
