@@ -1,34 +1,35 @@
 {
-  "generated_at_pt": "2026-12-10 ~1:05 AM PT (genuine overnight pass, cloud clone with push; no laptop folders connected to this session)",
-  "generated_at_utc": "2026-12-10T09:05Z",
-  "pass": "OVERNIGHT, GREEN (1 explained breach), 0 shipped (idle: blocked by pacing rule 5). Clock no-skew: DB now() 09:02Z = 1:02 AM PT. Push GREEN from cloud clone. Lock/mount FREEZE/stranded sweep skipped (no connected folders). Handoff: docs/handoff-2026-12-10-overnight-pass.md",
+  "generated_at_pt": "2026-12-11 ~1:05 AM PT (genuine overnight pass, cloud clone with push; no laptop folders connected to this session)",
+  "generated_at_utc": "2026-12-11T09:05Z",
+  "pass": "OVERNIGHT, GREEN (1 known breach), 0 shipped (idle: blocked — concurrent autonomous Cowork night audit session live, last push 12:21 AM PT). Clock no-skew: DB now() 09:02Z = 1:02 AM PT. Push GREEN from cloud clone. Lock/mount FREEZE/stranded sweep skipped (no connected folders). Handoff: docs/handoff-2026-12-11-overnight-pass.md",
   "shipped": 0,
   "reverted": 0,
-  "idle": "blocked: 7 statement-timeout kills 10:05 PM-1:05 AM PT vs 0/1/2 prior nights. Oldest routed: board-census snapshot-ladder standing rule (Claude Code, P3) 7 nights. Nothing routed to Trevor alone.",
-  "watches": "(1) public_board_slow_count next sweep + refresh-insights-cache parallel-premiums leg. (2) wallet-backfill >290 s phase_ms (first two rows walk-bound). (3) collector walk loads=2 share 3.9% since 11 PM PT (was 44.8%) - close after a full day. (4) candy-listings-indexer 1:35 AM PT first post-deploy row. (5) player-stats-sync first post-fix row.",
-  "verdict": "GREEN. Security [] x4. stalled []. Trust breaches 1 (public_board_slow_count=3, 10:28 PM PT sweep; snapshot-backed, no user effect). WHEN-OTHERS blind 0. Beacon 0 rows/24h. Vercel 17 groups/12h, all count <=6. Prod 485b9aa READY.",
-  "fmv_accuracy_r125": "Top Shot 7d published ALL n 22862, median_ratio 1.000, abs err 15.3%, within_25 65.0% (naive last3 16.3%/64.1%); HIGH within_25 76.7%. All Day not re-read (evening pass 9 PM PT: ratio 1.125).",
+  "idle": "blocked: concurrent autonomous session holds tonight's shipping. Oldest routed: board-census snapshot-ladder standing rule (Claude Code, P3) 8 nights. New for Trevor: TS active-listings Task Scheduler feeder silent since 5:13 AM PT 12-10.",
+  "watches": "(1) DB +1766 MB/24h; net._http_response 5445 MB. (2) Candy editions -18, All Day HIGH+MED -120 — re-read 12-12. (3) kills 10:05 PM-1:05 AM PT: 8 tonight, 7 last night. (4) night audit ships: job 633 4:04 AM, haircut 2:35 PM, 5:01 PM falsifier read.",
+  "verdict": "GREEN. Security [] x4. stalled: espn-athlete-bio (info), topshot-active-listings-ingest 1189 min (residential feeder). Trust breaches 1 (public_board_slow_count=1). Beacon 0 rows/24h. Vercel 40 groups/12h, all count <=6. Prod 7e05c8b READY.",
+  "fmv_accuracy_r125": "Top Shot 7d published ALL n 23791, median_ratio 1.000, abs err 15.8%, within_25 64.8% (naive last3 16.7%/64.4%); HIGH within_25 78.1%.",
   "fmv_high_med": {
-    "nba_top_shot": { "HIGH": 2012, "MEDIUM": 5415, "sum": 7427 },
-    "panini_blockchain": { "HIGH": 1962, "MEDIUM": 24173, "sum": 26135 },
-    "nfl_all_day": { "HIGH": 110, "MEDIUM": 1593, "sum": 1703 },
-    "disney_pinnacle": { "HIGH": 191, "MEDIUM": 494, "sum": 685 },
-    "candy_mlb": { "HIGH": 0, "MEDIUM": 150, "sum": 150 },
+    "nba_top_shot": { "HIGH": 2084, "MEDIUM": 5276, "sum": 7360 },
+    "panini_blockchain": { "HIGH": 1888, "MEDIUM": 24362, "sum": 26250 },
+    "nfl_all_day": { "HIGH": 106, "MEDIUM": 1477, "sum": 1583 },
+    "disney_pinnacle": { "HIGH": 189, "MEDIUM": 492, "sum": 681 },
+    "candy_mlb": { "HIGH": 0, "MEDIUM": 167, "sum": 167 },
     "laliga_golazos": { "HIGH": 0, "MEDIUM": 4, "sum": 4 },
     "ufc_strike": { "HIGH": 0, "MEDIUM": 0, "sum": 0 }
   },
   "editions_by_collection": {
-    "candy_mlb": 21606,
+    "candy_mlb": 21588,
     "ufc_strike": 625,
     "nfl_all_day": 6190,
     "nba_top_shot": 15659,
     "laliga_golazos": 575,
-    "panini_blockchain": 63005
+    "panini_blockchain": 63363
   },
-  "db_size_mb": 67313,
-  "unmapped_sales_open": 1063,
+  "db_size_mb": 69079,
+  "net_http_response_mb": 5445,
+  "unmapped_sales_open": 1062,
   "sentinel_ts_uuid_editions_48h": 0,
   "client_errors_24h": 0,
-  "statement_timeout_kills_2205_0105": { "tonight": 7, "prior_nights": [0, 1, 2] },
-  "deltas_vs_prev": "FMV HIGH+MED: nba 7327->7427 (+100), panini 26026->26135 (+109), nfl 1696->1703, pinnacle 688->685, candy 148->150, golazos 5->4. Editions panini +218, candy +12. db 67004->67313 MB (+309). Trust breaches 0->1 (board slow)."
+  "statement_timeout_kills_2205_0105": { "tonight": 8, "prior_nights": [7, 0, 0] },
+  "deltas_vs_prev": "FMV HIGH+MED: nba 7427->7360 (-67), panini 26135->26250 (+115), nfl 1703->1583 (-120), pinnacle 685->681, candy 150->167, golazos 4->4. Editions panini +358, candy -18. db 67313->69079 MB (+1766). Trust breaches 1->1 (board slow 3->1)."
 }
