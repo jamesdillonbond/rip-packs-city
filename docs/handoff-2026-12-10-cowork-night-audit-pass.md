@@ -57,7 +57,7 @@ Full read: Project doc `claude/activity-onboarding-concierge-review-2026-12-10.m
 
 ## Queued for Trevor / Claude Code
 
-**As of 12-11 8 AM PT, still open from this list: item 4 (the Wallet FMV explainer, Trevor's wording call), item 10 and 11 (watches), item 14 (Fast Break, when it launches).** Everything else below is marked with what happened to it.
+**As of 12-11 9 AM PT, still open from this list: item 14 only (Fast Break's card, when the page launches).** Items 4, 10 and 11 were worked in round three (bottom of this doc). Everything else below is marked with what happened to it.
 
 1. **✅ Done 12-11 (round two below).** ~~[Trevor, 1 min]~~ **Delete the scheduled task "RPC: Candy prune-proof + tier-median week read (12-13)"** (`trig_01KbkWBB5UeNjagmgQEsukCB`). It was saved with no connectors and would stop at "no Supabase tools". Its replacement, "…, with database access" (`trig_01AkvYP3sP2iwq4ypqZTFLMi`, Sun 12-13 10:43 AM PT), is in place. I did not delete the original.
 2. **✅ Shipped 12-11 (round two below).** ~~[Trevor's call]~~ **The first-alert card never reaches new members.** It waits 12 hours after a first dashboard view (an 11-10 rule from the Dame Time week); five of six new members this week never had a second day, and it was shown once. Showing it in session one, after the wallet save, is a one-constant change. Numbers in the review doc, proposal R1.
@@ -133,4 +133,14 @@ Trevor's reply covered the two decisions put to him and the open items. Ledger e
 - **Share page:** a large seeded wallet's page as a preview fetcher: first byte at 2.8 s with the title, canonical and `og:image` inside `<head>`; the body finished at 16.9 s. Before, nothing arrived until the body did.
 - **First-alert card:** not exercised on production (it needs a brand-new account with a saved wallet and no alerts); covered by its tests, and by the 12-18 read.
 - **Scheduled tasks:** four recurring ones re-read this morning (MFL API read, daily lineups, daytime monitor, monthly deep audit): all have their connectors, the three that have run succeeded on their last run, and nothing in their prompts is out of date. The rest are read by a one-time task today at 10:17 AM PT ("RPC: read every recurring scheduled task (one-time audit)"), which files what it finds to the inbox and changes nothing.
+
+## 12-11 morning, round three, after Trevor's "Work through anything still open" (8:09 AM PT)
+
+- **Item 4, the Wallet FMV question: shipped, without a caption.** The 11-24 rule for that tile is one number and no subtext, so the two-line explainer I proposed would have broken it. Instead the "?" beside Collection value now opens the answer in place ("adds up the current FMV of every Moment here, priced by its edition. A low or special serial adds no premium to this total."), with "Ask about this wallet" leading on to the concierge. Hidden until asked. Both claims were checked against `get_wallet_summary` on 12-10.
+- **Item 11, the reconcile deadlocks: diagnosed and fixed.** The other side, from the Postgres log, is the per-wallet metadata fill the wallet backfill calls. Both update many `wallet_moments_cache` rows in one statement in different orders. The reconcile now locks its rows first with SKIP LOCKED and updates only those. First run on the new body by pg_cron: 8:15 AM PT, 45.6 s, 2,090 rows, the same range as the four runs before.
+- **Item 10, `pg_net.ttl`: decided, left at 6 hours.** About 60 functions read `net._http_response`, several on a later tick than the one that sent the request. A shorter ttl silently drops responses for any lane that collects later than it. The table returns its space every night, so the only gain is a lower evening peak.
+- **The Candy market's remaining slow read: fixed.** The "# Listed" count now comes from a stored copy refreshed with the board (`mv_candy_listing_floor`); the view cost 31,660 buffers a request.
+- **New this morning, from the 8:05 AM daytime monitor filing:** `espn-athlete-bio` read as stalled while its job succeeded every 10 minutes. Its idle ticks wrote no row; they now write one a day. The filing's second item (the daily wallet-price resync was killed at 600 s for the first time since 12-04) is a three-morning watch by the monitor's own read and was left as one.
+- **Proposal F2 from the review (a "What is a collection worth?" link on edition pages): not shipped, and I no longer propose it.** Search Console showed the one-page Google visits to edition pages are mostly satisfied price look-ups, so there is no leak there for a link to fix.
+- **Not done:** Fast Break's card (the page is not launched). The older recurring scheduled tasks are read by the one-time task at 10:17 AM PT.
 

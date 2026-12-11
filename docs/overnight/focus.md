@@ -4,14 +4,18 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
-## STEER — added 2026-12-11 ~8:10 AM PT (Cowork cloud, night audit continued; Trevor: "Keep going and do it all") — four things shipped at 7:58 AM PT; what to read, and what not to re-file
+## STEER — added 2026-12-11 ~8:10 AM PT, extended ~8:30 AM PT (Cowork cloud, night audit continued; Trevor: "Keep going and do it all", then "Work through anything still open") — what shipped this morning; what to read, and what not to re-file
 
 1. **Candy market reads a stored board** (`mv_candy_market_board`, job 994 hourly at :31; route falls back to the view when `mv_candy_market_board_stamp` is over 90 minutes old). Read once a day: `cron.job_run_details` for jobid 994 (0 failures, runs under ~30 s). If it fails, do NOT patch the route: it has already fallen back. **Do not re-file "Candy market 503 on first read"** unless a visitor's request (not a sweep) logs `candy fetch err` after 12-11 8 AM PT.
-2. **Known remainder, measured, not a new finding:** the same route's `candy_listing_floor` read costs 31,660 buffers per request (3 to 4 s on a cold request shape). Lever: store that view beside the board in `refresh_candy_market_board_stored()`. Attended or a quiet-hour pass; it needs a migration and a route change.
+2. **The "# Listed" count has a stored copy too** (`mv_candy_listing_floor`, migration `20261211161348`, same refresh, same stamp). Only the market route reads it; the edition page's floor still reads the view on purpose (an hour-old floor on an edition page is a different decision).
 3. **First-alert card shows in session one** (Trevor's decision; reverses 11-10). The 12-18 read is its own scheduled task. **Do not restore the wait** on a quiet week; the read decides.
 4. **`/share/<wallet>` has a loading boundary.** Never add `redirect()` or `notFound()` to that segment's page (they would answer 200). Its head waits 2.5 s for the snapshot, then answers without it.
 5. **Pinnacle pin pages name `/api/og/edition?collection=disney-pinnacle&slug=<render_id>`.** If a pin card renders without art, the cause is the render cache (`pinnacle_render_cache`), not the tag.
-6. **Recurring scheduled tasks:** a one-time task reads them today at 10:17 AM PT and files to the inbox. Its filing is a list for Trevor, not work for the night pass.
+6. **`reconcile_wmc_metadata_from_editions` locks with SKIP LOCKED** (`20261211161348`). It deadlocked with the per-wallet `backfill_wmc_metadata_from_editions` 4 times in 72 h. Falsifier: any `deadlock detected` on job 456 after 12-11 8:15 AM PT (query in the ledger entry). If the PER-WALLET fill starts failing with deadlocks instead, the other party is a third writer: read the Postgres log for the pair before touching either function.
+7. **`espn-athlete-bio` writes one idle row a day** (`20261211161617`). `extra.idle = true` with NULL counts is healthy; `ok = false` on that row means a lookup is unanswered and no longer requested.
+8. **The "?" beside the binder's Collection value answers in place** (code, 12-11). Do not add a caption under that number: Trevor's 11-24 rule is one number, no subtext; the answer is hidden until asked.
+9. **Left alone on purpose:** `pg_net.ttl` stays at 6 hours. About 60 functions read `net._http_response`, several on a later tick than the one that dispatched; a shorter ttl would drop responses for any lane whose collect runs later than the new ttl, and that failure is silent. The table gives its space back every night (5.4 GB at 1 AM, 1.9 GB by 6:41 AM).
+10. **Recurring scheduled tasks:** a one-time task reads them today at 10:17 AM PT and files to the inbox. Its filing is a list for Trevor, not work for the night pass.
 
 ## STEER — added 2026-12-10 ~11:00 PM PT (Cowork cloud, night audit pass; Trevor: "work autonomously for the next 10ish hours… Fix any issues you encounter") — five ships to read, and what not to re-file
 
