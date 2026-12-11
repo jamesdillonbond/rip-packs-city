@@ -30,3 +30,10 @@ On 12-11, compare the 4:45–5:30 PM PT window with 12-09 and 12-10 on the count
 
 - `SearchMarketplaceTransactions` stores 1.6 GB of bodies per 6 hours. Those are parsed inside the database, not sent to Vercel, so the same fix does not apply. Whether the parser reads the body once or several times per response is worth one `EXPLAIN (ANALYZE, BUFFERS)` in a quiet window.
 - The 4.7 GB of toast on `net._http_response`. It is steady-state churn from the 6-hour retention; a `VACUUM FULL` would take an exclusive lock on the table every pg_net caller writes to. Lowering `pg_net.ttl` would shrink the steady state and is a config change for an attended session.
+
+## Read 12-11 5:40 AM PT (same session) — a correction to the hypothesis above
+
+- **The database does the same work per page with or without the cut.** Timed on 40 owner pages stored this morning: `atlas_await_owner_page` 496 ms (including 1,205 cold page reads), `atlas_await_response` 531 ms warm. About 12 ms a page either way; parsing the 490 kB body dominates and both functions do it.
+- So the line above calling this "a CPU and memory cost on the database" is **wrong**. What the change removes is the transfer to the Vercel function and the JSON parse there. **Do not expect the 4:45–5:30 PM spell to change because of it**, and do not read an unchanged spell as evidence about anything else.
+- First large pass on it (4:45–5:30 AM PT 12-11): 83 runs, 83 ok, `studio_ok` 97.6 %; runs with 1,000+ Moments took 429 ms per 100 Moments against 349 / 310 / 307 on the three mornings before. Not faster. Eleven runs on one morning, so not shown slower either.
+- Still worth the 5:01 PM read's time: the pg_net WRITES for this lane (1,352 MB in the 5 PM hour on 12-10, 352 MB in this morning's window) are untouched and are the larger database-side cost of the walk.
