@@ -197,37 +197,40 @@ export async function fetchTeamCard(
   // No enabled collection for this league: nothing to read. An omission, the
   // same safe direction as a failed read below.
   if (!team.collection_id) return { detail: null, progress: null }
-  let detailRes: { data: unknown }
-  let progressRes: { data: unknown }
-  try {
-    ;[detailRes, progressRes] = await withBoardBudget(
-      Promise.all([
-        db.rpc("get_team_detail", {
-          p_collection_id: team.collection_id,
-          p_team_slug: team.route_slug,
-        }),
-        db.rpc("get_team_checklist_progress", {
-          p_collection_id: team.collection_id,
-          p_team_slug: team.route_slug,
-          p_scope: "all_time",
-          p_wallet: wallet,
-        }),
-      ]),
-      `team-card:${team.route_slug}`,
-      TEAM_CARD_TIMEOUT_MS,
-      "my-teams/",
-    )
-  } catch (e) {
-    // ⚠ Falls into the SAME shape the doc comment above describes for a failed
-    // read: both halves null, both render as an OMISSION. That is why this
-    // function still needs no `ok` flag — the bound did not add a state, it made
-    // an existing one reachable from a hang.
-    console.log(
-      `[my-teams] team card bound team=${team.route_slug}:`,
-      e instanceof Error ? e.message : e,
-    )
-    return { detail: null, progress: null }
+  // ⚠ ONE BUDGET PER HALF (2026-12-10). The two reads used to share one 5 s
+  // budget, so a slow checklist read blanked the whole card. Measured on the
+  // operator's own page that evening: `get_team_checklist_progress` for a
+  // 20k-Moment wallet took 4.7 s cache-cold (2,079 disk reads) while
+  // `get_team_detail` for the same team answered in 66 ms — and the card showed
+  // "Checklist count unavailable right now" with dashes for 30-day sales and
+  // volume, figures that had been read. Each half now degrades on its own; a
+  // half that fails is still an OMISSION, as documented above. Both still run in
+  // parallel, so the card's ceiling is unchanged (max, not sum).
+  // `read` is a thunk so a client that throws synchronously lands in the same catch.
+  const bounded = async (name: string, read: () => PromiseLike<{ data: unknown }>): Promise<{ data: unknown }> => {
+    try {
+      return await withBoardBudget(Promise.resolve().then(read), `team-card:${name}:${team.route_slug}`, TEAM_CARD_TIMEOUT_MS, "my-teams/")
+    } catch (e) {
+      console.log(`[my-teams] team card ${name} bound team=${team.route_slug}:`, e instanceof Error ? e.message : e)
+      return { data: null }
+    }
   }
+  const [detailRes, progressRes] = await Promise.all([
+    bounded("detail", () =>
+      db.rpc("get_team_detail", {
+        p_collection_id: team.collection_id,
+        p_team_slug: team.route_slug,
+      }),
+    ),
+    bounded("progress", () =>
+      db.rpc("get_team_checklist_progress", {
+        p_collection_id: team.collection_id,
+        p_team_slug: team.route_slug,
+        p_scope: "all_time",
+        p_wallet: wallet,
+      }),
+    ),
+  ])
   const detail =
     detailRes.data && typeof detailRes.data === "object"
       ? Array.isArray(detailRes.data)

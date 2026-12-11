@@ -15,6 +15,128 @@ import type { MetadataRoute } from 'next'
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.rippackscity.com'
 
+// What every crawler may fetch inside the otherwise-refused /api/ and /_next/.
+const CRAWL_ALLOW: string[] = [
+  '/',
+  '/_next/static/',
+  '/_next/image',
+  '/api/og/',
+  '/api/public/ipfs-media/',
+  '/api/public/ipfs-thumb/',
+  '/api/public/arweave-thumb/',
+  '/api/public/pinnacle-image/',
+  '/api/public/team-logo',
+  '/api/public/avatar-media',
+]
+
+// The wildcard group's Disallow list. The comments on each entry are the
+// record of why it is there; read them before removing one.
+const WILDCARD_DISALLOW: string[] = [
+  '/api/',
+  '/_next/',
+  '/admin/',
+  '/login',
+  '/dashboard',       // authed dashboard — private surface
+  // NOTE: no bare '/profile' here — robots Disallow is a prefix match,
+  // so '/profile' would block '/profile/<username>' (the public
+  // profile pages) too. Only the authed editor sub-routes are blocked.
+  // The legacy '/profile' editor path 308s to /dashboard (already
+  // disallowed), so it needs no separate rule.
+  '/profile/edit',
+  '/profile/settings',
+  '/auth/',
+  '/share/',          // share pages are user-scoped one-off renders
+  // 2026-10-25: /analytics/** became anon-public. Its per-wallet loan
+  // profiles are user-scoped like /share/ and read all zeros for any
+  // wallet with no Flowty loans, so they stay out of the crawl. The
+  // hub, its boards and /analytics/sets/* stay crawlable.
+  '/analytics/wallets/',
+  // user-scoped query-param permutations
+  '/*?wallet=',
+  '/*?owner=',
+  '/*?owner_key=',
+  '/*?address=',
+  // 2026-10-21 (Search Console → Settings → Crawl stats, 90 d): of 128K
+  // Googlebot requests only 32% were HTML. 45% (57.9K) were Next.js
+  // RSC flight payloads — `<page>?_rsc=<hash>`, the client-navigation /
+  // prefetch format, not a document — and 14% (18K) were the Vercel
+  // Web Analytics beacon (`/15dcfe7049762b91/view`). Neither is
+  // indexable, and every fetch spends crawl budget the ~13.8K
+  // "Crawled/Discovered – not indexed" pages need.
+  // ⭐ SAFE BECAUSE a page needs neither to RENDER — measured, not
+  // assumed: 9 page types rendered under a Googlebot UA with every
+  // `_rsc` and analytics request aborted are byte-identical in visible
+  // text, links and URL to the open render, and that render made ZERO
+  // `_rsc` requests (Next serves bots blocking HTML and does not
+  // prefetch for them). Positive control: hovering/clicking the same
+  // page in a normal browser produced 59. So these block only
+  // Googlebot's STANDALONE re-crawls of those URLs. Users unaffected.
+  // `_rsc` is appended with `?` or `&` depending on existing params,
+  // hence both. The two hashed prefixes are this Vercel project's
+  // Analytics (`15dcfe…`) and Speed Insights (`7485f3…`) script/beacon
+  // paths, read from the served page; if Vercel rotates them the rule
+  // goes inert, which is harmless.
+  // Pinned: __tests__/robots-blocks-rsc-flight-and-analytics.test.ts.
+  '/*?_rsc=',
+  '/*&_rsc=',
+  '/15dcfe7049762b91/',
+  '/7485f3c010ece1f3/',
+  // 2026-10-03 (Search Console): `Disallow: /panini-blockchain/` REMOVED.
+  // It was added 2026-04-26 as "unpublished collection" and never
+  // revisited when Panini was PUBLISHED on 2026-09-25 (ledger, #64) and
+  // its ~16.7K edition/player/set URLs entered the sitemap on 09-27.
+  // GSC read 10-03: 1,472 URLs "Blocked by robots.txt" and climbing —
+  // every one a sitemap-submitted, `index, follow`, self-canonical 200.
+  // A published collection's pages are never listed here; the guard is
+  // `__tests__/robots-never-blocks-a-published-collection.test.ts`,
+  // which bans ANY published registry slug at zero (so the next
+  // collection to flip `published` cannot repeat this).
+]
+
+// The entries of WILDCARD_DISALLOW that link-preview fetchers are let through
+// (see the second rule group in robots()). Two kinds:
+//   - user-scoped URLs, refused above only to keep per-user permutations out of
+//     a search index;
+//   - `/login` and `/dashboard`, which are where a shared link to a signed-in
+//     page ends up. proxy.ts answers a signed-out request for a trade room
+//     (`/trades/<code>`, the "Copy invite link" target) with a redirect to
+//     `/login?next=...`, and sends a preview fetcher asking for
+//     `/dashboard?...&challenge=<slug>` to the public challenge board
+//     (lib/routing/link-preview-bot.ts, 11-07). A fetcher that obeys robots.txt
+//     never got as far as either redirect.
+// robots.txt is not access control: a fetcher let through here receives exactly
+// what any signed-out visitor receives.
+// Every entry must also be in WILDCARD_DISALLOW; the test pins that, so a typo
+// here cannot silently change nothing.
+export const PREVIEW_FETCHERS_MAY_READ: string[] = [
+  '/share/',
+  '/analytics/wallets/',
+  '/*?wallet=',
+  '/*?owner=',
+  '/*?owner_key=',
+  '/*?address=',
+  '/login',
+  '/dashboard',
+]
+
+// The fetchers that build the card shown when a link is pasted. Names are the
+// product tokens each platform documents for its robots.txt group.
+export const LINK_PREVIEW_AGENTS: string[] = [
+  'Twitterbot',
+  'facebookexternalhit',
+  'Facebot',
+  'LinkedInBot',
+  'Slackbot',
+  'Slackbot-LinkExpanding',
+  'Discordbot',
+  'TelegramBot',
+  'WhatsApp',
+  'redditbot',
+  'Pinterestbot',
+  'Iframely',
+  'Embedly',
+]
+
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
@@ -53,79 +175,37 @@ export default function robots(): MetadataRoute.Robots {
         // s-maxage), so crawl load is a cache hit; the rest of /api/ stays
         // blocked. Pinned by `__tests__/seo-search-console-2026-09-06-pins.test.ts`
         // (og) and `robots-never-blocks-a-published-collection.test.ts` (media).
-        allow: [
-          '/',
-          '/_next/static/',
-          '/_next/image',
-          '/api/og/',
-          '/api/public/ipfs-media/',
-          '/api/public/ipfs-thumb/',
-          '/api/public/arweave-thumb/',
-          '/api/public/pinnacle-image/',
-          '/api/public/team-logo',
-          '/api/public/avatar-media',
-        ],
-        disallow: [
-          '/api/',
-          '/_next/',
-          '/admin/',
-          '/login',
-          '/dashboard',       // authed dashboard — private surface
-          // NOTE: no bare '/profile' here — robots Disallow is a prefix match,
-          // so '/profile' would block '/profile/<username>' (the public
-          // profile pages) too. Only the authed editor sub-routes are blocked.
-          // The legacy '/profile' editor path 308s to /dashboard (already
-          // disallowed), so it needs no separate rule.
-          '/profile/edit',
-          '/profile/settings',
-          '/auth/',
-          '/share/',          // share pages are user-scoped one-off renders
-          // 2026-10-25: /analytics/** became anon-public. Its per-wallet loan
-          // profiles are user-scoped like /share/ and read all zeros for any
-          // wallet with no Flowty loans, so they stay out of the crawl. The
-          // hub, its boards and /analytics/sets/* stay crawlable.
-          '/analytics/wallets/',
-          // user-scoped query-param permutations
-          '/*?wallet=',
-          '/*?owner=',
-          '/*?owner_key=',
-          '/*?address=',
-          // 2026-10-21 (Search Console → Settings → Crawl stats, 90 d): of 128K
-          // Googlebot requests only 32% were HTML. 45% (57.9K) were Next.js
-          // RSC flight payloads — `<page>?_rsc=<hash>`, the client-navigation /
-          // prefetch format, not a document — and 14% (18K) were the Vercel
-          // Web Analytics beacon (`/15dcfe7049762b91/view`). Neither is
-          // indexable, and every fetch spends crawl budget the ~13.8K
-          // "Crawled/Discovered – not indexed" pages need.
-          // ⭐ SAFE BECAUSE a page needs neither to RENDER — measured, not
-          // assumed: 9 page types rendered under a Googlebot UA with every
-          // `_rsc` and analytics request aborted are byte-identical in visible
-          // text, links and URL to the open render, and that render made ZERO
-          // `_rsc` requests (Next serves bots blocking HTML and does not
-          // prefetch for them). Positive control: hovering/clicking the same
-          // page in a normal browser produced 59. So these block only
-          // Googlebot's STANDALONE re-crawls of those URLs. Users unaffected.
-          // `_rsc` is appended with `?` or `&` depending on existing params,
-          // hence both. The two hashed prefixes are this Vercel project's
-          // Analytics (`15dcfe…`) and Speed Insights (`7485f3…`) script/beacon
-          // paths, read from the served page; if Vercel rotates them the rule
-          // goes inert, which is harmless.
-          // Pinned: __tests__/robots-blocks-rsc-flight-and-analytics.test.ts.
-          '/*?_rsc=',
-          '/*&_rsc=',
-          '/15dcfe7049762b91/',
-          '/7485f3c010ece1f3/',
-          // 2026-10-03 (Search Console): `Disallow: /panini-blockchain/` REMOVED.
-          // It was added 2026-04-26 as "unpublished collection" and never
-          // revisited when Panini was PUBLISHED on 2026-09-25 (ledger, #64) and
-          // its ~16.7K edition/player/set URLs entered the sitemap on 09-27.
-          // GSC read 10-03: 1,472 URLs "Blocked by robots.txt" and climbing —
-          // every one a sitemap-submitted, `index, follow`, self-canonical 200.
-          // A published collection's pages are never listed here; the guard is
-          // `__tests__/robots-never-blocks-a-published-collection.test.ts`,
-          // which bans ANY published registry slug at zero (so the next
-          // collection to flip `published` cannot repeat this).
-        ],
+        allow: CRAWL_ALLOW,
+        disallow: WILDCARD_DISALLOW,
+      },
+      // 2026-12-10: LINK-PREVIEW FETCHERS get their own group. Under the wildcard
+      // group above, the links people are given to share could not unfurl on the
+      // platforms whose fetcher obeys robots.txt (X, Facebook, LinkedIn):
+      //   - `/share/<wallet>` is the collection card. It has its own card image
+      //     and two Share buttons hand out its URL; `Disallow: /share/` refused
+      //     the page itself.
+      //   - its card image is `/api/og/share?wallet=...`. `Allow: /api/og/` is 8
+      //     characters and `Disallow: /*?wallet=` is 10, so under
+      //     longest-match-wins the image was refused too.
+      //   - `/insights/tc-report?wallet=...` and `/analytics/wallets/<address>`
+      //     are linked to from the app and were refused the same way.
+      //   - the challenge deep link `/dashboard?...&challenge=<slug>` and a trade
+      //     room invite `/trades/<code>` (which redirects to `/login?next=...`)
+      //     were refused at `/dashboard` and `/login`.
+      // Same lesson as the 09-12 `/api/og/` carve-out, one layer out: a rule
+      // written for a search index also decides what a pasted link looks like.
+      //
+      // A crawler follows ONLY the most specific group that names it, so this
+      // group restates everything it still needs: the same Allow list, and the
+      // wildcard Disallow list minus PREVIEW_FETCHERS_MAY_READ. These agents
+      // fetch one URL because a person pasted it, and index nothing. Googlebot,
+      // Bingbot and the answer engines are not named here, so nothing changes
+      // for them. /api/, /admin/, /auth/ and /_next/ stay refused for everyone.
+      // Pinned: __tests__/robots-lets-link-preview-fetchers-read-shared-pages.test.ts.
+      {
+        userAgent: LINK_PREVIEW_AGENTS,
+        allow: CRAWL_ALLOW,
+        disallow: WILDCARD_DISALLOW.filter((d) => !PREVIEW_FETCHERS_MAY_READ.includes(d)),
       },
       // AI-crawler blocks REMOVED 2026-08-01 (Trevor). GPTBot / ClaudeBot /
       // CCBot / anthropic-ai / Google-Extended each carried a bare

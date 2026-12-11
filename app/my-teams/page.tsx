@@ -337,7 +337,14 @@ function TeamCard({
           </>
         ) : (
           <div className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-muted)" }}>
-            {total != null ? `${fmtCount(total)} editions in the all-time checklist` : "Checklist count unavailable right now"}
+            {/* 2026-12-10: "right now" is only true of a read that failed. A league with no
+                tracked collection (NWSL today) never had a checklist to read, and said
+                "unavailable right now" on every visit. */}
+            {total != null
+              ? `${fmtCount(total)} editions in the all-time checklist`
+              : team.collection_id
+                ? "Checklist count unavailable right now"
+                : "No checklist for this league yet"}
           </div>
         )}
 

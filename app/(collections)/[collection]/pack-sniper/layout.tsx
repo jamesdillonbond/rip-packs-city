@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import type { ReactNode } from "react"
 import { getCollection } from "@/lib/collections"
-import { foldedTabCanonical, gatedTabRobots, unknownCollectionMetadata } from "@/lib/seo"
+import { foldedTabCanonical, foldedTabShareMetadata, gatedTabRobots, unknownCollectionMetadata } from "@/lib/seo"
 import FeatureTabGate from "@/components/collection/FeatureTabGate"
 
 // Folded tab (2026-07-18 IA reorg) — deliberately has NO `PAGE_META` entry, so
@@ -12,11 +12,13 @@ import FeatureTabGate from "@/components/collection/FeatureTabGate"
 // the collection root, which is AUTH-GATED (verified live: `GET /nba-top-shot`
 // -> `x-matched-path: /login`). See `FOLDED_TAB_PARENT` in lib/seo.ts.
 //
-// ⚠ Only `alternates` is returned. Every other key (title, description,
-// openGraph, twitter) is intentionally left to the parent
+// ⚠ `title` and `description` are intentionally left to the parent
 // `[collection]/layout.tsx` — Next merges page metadata at the TOP-LEVEL key
-// only, so returning a partial object here replaces `alternates` alone and
-// leaves the rest inherited, which is exactly the intent for a folded surface.
+// only, so the keys returned here replace those keys alone and leave the rest
+// inherited, which is the intent for a folded surface. Since 2026-12-10 the
+// share tags (`openGraph`, `twitter`) are this tab's own: the inherited ones
+// pointed `og:url` at the gated collection root (lib/seo.ts
+// foldedTabShareMetadata).
 export async function generateMetadata(
   props: { params: Promise<{ collection: string }> }
 ): Promise<Metadata> {
@@ -28,6 +30,9 @@ export async function generateMetadata(
     // noindex when this collection does not ship the tab — the gate below then
     // renders a soft-404 shell at 200 (lib/seo.ts gatedTabRobots).
     ...gatedTabRobots("pack-sniper", collection.id),
+    // 2026-12-10: the pasted-link card names this tab and points at this URL.
+    // Search tags (canonical above, the inherited <title>) are unchanged.
+    ...foldedTabShareMetadata("pack-sniper", collection.id),
   }
 }
 

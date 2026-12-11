@@ -14,13 +14,22 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
 import LoginClient from "./LoginClient"
+import { loginMetadata } from "@/lib/login-metadata"
 
 // The tab read as the generic site title ("Rip Packs City — The Intelligence
 // Layer…") until 2026-09-04; the root template appends " | Rip Packs City".
 // A sign-in form is not a page to index.
-export const metadata: Metadata = {
-  title: "Sign in",
-  robots: { index: false, follow: true },
+//
+// 2026-12-10: the metadata now depends on `?next=`, because this page is what a
+// shared link to a signed-in page turns into for anyone signed out. A trade room
+// invite says it is a trade invite; everything else is still "Sign in"
+// (lib/login-metadata.ts).
+export async function generateMetadata(props: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}): Promise<Metadata> {
+  const sp = await props.searchParams
+  const raw = sp.next ?? sp.redirect
+  return loginMetadata(Array.isArray(raw) ? raw[0] : raw)
 }
 
 export default function LoginPage() {

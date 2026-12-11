@@ -5,7 +5,7 @@ import type { Metadata } from 'next'
 import { proxyIpfsUrlAbsolute } from './ipfs-media'
 import { metaField } from './format'
 import { isMarketClosed, closedMarket, formatClosedOn } from "@/lib/market-closed"
-import { COLLECTIONS, collectionHasPage, getCollection, type CollectionPage } from "@/lib/collections"
+import { COLLECTIONS, PAGE_LABELS, PAGE_PITCHES, collectionHasPage, getCollection, type CollectionPage } from "@/lib/collections"
 import { ASK_STALE_HOURS } from "@/lib/market/ask-freshness"
 import { MAX_ASK_AGE_HOURS_CORROBORATION } from "@/lib/fmv-confidence"
 import { editionTitleContext, subjectWithContext } from "@/lib/edition-title-context"
@@ -756,6 +756,88 @@ export function foldedTabCanonical(page: string, collectionId: string): string {
   const parent = ownMeta(FOLDED_TAB_PARENT, page)
   const target = parent && collectionHasPage(collectionId, parent as CollectionPage) ? parent : 'overview'
   return `${BASE_URL}/${collectionId}/${target}`
+}
+
+// ── Folded-tab SHARE tags (2026-12-10) ─────────────────────────────────────
+//
+// The three folded tabs keep their search consolidation: `canonical` still names
+// the parent tab and `<title>` is still inherited (the 08-21 decision above is
+// about query competition, and neither changes here).
+//
+// What changes is what a PASTED link shows. Inheriting the layout's `openGraph`
+// gave /nba-top-shot/pack-sniper the card "NBA Top Shot Analytics — Rip Packs
+// City" with `og:url` = /nba-top-shot. That URL is the auth-gated collection
+// root (it redirects), and Facebook and LinkedIn treat `og:url` as the address
+// of the thing being shared: they fetch it and show ITS card, so a shared Pack
+// Sniper link read and landed as the Overview. Same defect as the 08-21
+// canonical, on the tag the share platforms read. Measured live 12-10 on seven
+// URLs across four collections.
+//
+// So a folded tab a collection ships names itself in `og:*` / `twitter:*` and
+// points `og:url` at its own URL. Share tags are not a ranking input; the
+// canonical is untouched.
+//
+// Returns {} (inherit the layout's tags, as before) when:
+//   - the collection does not ship the tab: the URL renders the gate's pointer
+//     shell under noindex, and must not be dressed as the feature;
+//   - the market is closed: the pitches below describe live activity.
+export function foldedTabShareMetadata(page: string, collectionId: string): Pick<Metadata, 'openGraph' | 'twitter'> {
+  if (!ownMeta(FOLDED_TAB_PARENT, page)) return {}
+  if (!collectionHasPage(collectionId, page as CollectionPage)) return {}
+  if (closedMarket(collectionId)) return {}
+  const label = ownMeta(COLLECTION_LABELS, collectionId)
+  const pageLabel = ownMeta(PAGE_LABELS, page)
+  const pitch = ownMeta(PAGE_PITCHES, page)
+  if (!label || !pageLabel || !pitch) return {}
+  const title = `${pageLabel} — ${label} | Rip Packs City`
+  const description = `${pitch}. ${label} on Rip Packs City.`
+  const url = `${BASE_URL}/${collectionId}/${page}`
+  // The collection card, as on every sibling tab (pageMetadata).
+  const ogImage = `${BASE_URL}/api/og/collection?id=${encodeURIComponent(collectionId)}`
+  return {
+    openGraph: {
+      ...OG_INHERITED,
+      title,
+      description,
+      url,
+      images: [{ url: ogImage, width: 1200, height: 630, alt: label }],
+    },
+    twitter: {
+      ...TWITTER_INHERITED,
+      title,
+      description,
+      images: [ogImage],
+    },
+  }
+}
+
+// ── Share tags for a page that only sets title/description (2026-12-10) ─────
+//
+// Next merges metadata at the top-level key, so a page that sets `title` and
+// `description` but no `openGraph` inherits the ROOT's whole block: its pasted
+// link shows the homepage's title and description under the page's own URL, with
+// no `og:url`. Found live 12-10 on the public Trade Block (browse, a listing,
+// Compare). This restates the page's own title, description and URL with the
+// site card. `path` is site-relative ("/trades/block"); `title` is the bare page
+// title, without the brand.
+export function pageShareMetadata(opts: { title: string; description: string; path: string }): Pick<Metadata, 'openGraph' | 'twitter'> {
+  const title = `${opts.title} | Rip Packs City`
+  const images = ROOT_OG_CONTENT.images
+  return {
+    openGraph: {
+      ...OG_INHERITED,
+      title,
+      description: opts.description,
+      url: `${BASE_URL}${opts.path}`,
+      images,
+    },
+    twitter: {
+      ...TWITTER_INHERITED,
+      title,
+      description: opts.description,
+      images: images.map((i) => ({ url: i.url, alt: i.alt })),
+    },
+  }
 }
 
 // ── Gated feature-tab shells are noindex (2026-10-11, review §3 E7) ─────────

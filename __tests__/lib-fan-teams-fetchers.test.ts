@@ -235,6 +235,42 @@ describe("bounds — a hung read is a failed read, not an empty account", () => 
     expect(res).toEqual({ detail: null, progress: null })
   }, 20_000)
 
+  it("a slow checklist read does not blank the half of the card that answered (2026-12-10)", async () => {
+    // Measured on a live page: progress 4.7 s cache-cold, detail 66 ms, and the
+    // card dropped the 30-day sales and volume it had read. Each half has its own
+    // budget now. Progress stays null (an omission), detail is kept.
+    const detail = { sales_30d: 2408, volume_30d_usd: 6923 }
+    const db = {
+      rpc: (fn: string) =>
+        fn === "get_team_detail"
+          ? Promise.resolve({ data: detail, error: null })
+          : new Promise<never>(() => {}),
+    }
+    const res = await fetchTeamCard(TEAM, "0xabc", db)
+
+    expect(res.detail).toEqual(detail)
+    expect(res.progress).toBeNull()
+  }, 20_000)
+
+  it("and the mirror: a slow detail read keeps the checklist that answered", async () => {
+    const progress = { owned: 3, total: 10 }
+    const db = {
+      rpc: (fn: string) =>
+        fn === "get_team_checklist_progress"
+          ? Promise.resolve({ data: progress, error: null })
+          : new Promise<never>(() => {}),
+    }
+    const res = await fetchTeamCard(TEAM, "0xabc", db)
+
+    expect(res.progress).toEqual(progress)
+    expect(res.detail).toBeNull()
+  }, 20_000)
+
+  it("a client that throws synchronously is an omission too, not a crashed page", async () => {
+    const db = { rpc: () => { throw new Error("client not ready") } }
+    expect(await fetchTeamCard(TEAM, "0xabc", db as never)).toEqual({ detail: null, progress: null })
+  })
+
   it("CONTROL — a read inside the budget still resolves normally", async () => {
     // Without this, a stub that always failed would satisfy all three above and
     // this block would report coverage for functions that had stopped working.

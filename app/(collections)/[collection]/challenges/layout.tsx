@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import type { ReactNode } from "react"
 import { getCollection } from "@/lib/collections"
-import { foldedTabCanonical, gatedTabRobots, unknownCollectionMetadata } from "@/lib/seo"
+import { foldedTabCanonical, foldedTabShareMetadata, gatedTabRobots, unknownCollectionMetadata } from "@/lib/seo"
 import FeatureTabGate from "@/components/collection/FeatureTabGate"
 
 // Folded tab (2026-07-18 IA reorg) — deliberately has NO `PAGE_META` entry, so
@@ -28,6 +28,9 @@ export async function generateMetadata(
     // noindex when this collection does not ship the tab — the gate below then
     // renders a soft-404 shell at 200 (lib/seo.ts gatedTabRobots).
     ...gatedTabRobots("challenges", collection.id),
+    // 2026-12-10: the pasted-link card names this tab and points at this URL.
+    // Search tags (canonical above, the inherited <title>) are unchanged.
+    ...foldedTabShareMetadata("challenges", collection.id),
   }
 }
 
