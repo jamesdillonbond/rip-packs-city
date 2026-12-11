@@ -144,3 +144,11 @@ Trevor's reply covered the two decisions put to him and the open items. Ledger e
 - **Proposal F2 from the review (a "What is a collection worth?" link on edition pages): not shipped, and I no longer propose it.** Search Console showed the one-page Google visits to edition pages are mostly satisfied price look-ups, so there is no leak there for a link to fix.
 - **Not done:** Fast Break's card (the page is not launched). The older recurring scheduled tasks are read by the one-time task at 10:17 AM PT.
 
+**After the 8:58 AM PT deploy (`79a5430`), read on production:**
+
+- **CI:** green on `79a5430` (CI, E2E DOM Smoke, Smoke Tests, Cadence type-check).
+- **Candy market, an hour after its last visit (8:59 AM PT):** first request 200 in 4.0 s (it was 503 at 8.2 s at 7:24 AM; this one also carried a new deployment's cold start); two more uncached shapes 0.87 and 0.74 s (3.6 and 4.6 s at 8:00 AM, before the listed count had its stored copy). All 60 rows carried a listed count. The three stored relations' scan counts rose with the three requests, so the route is reading them. The hourly refresh ran at 8:31 AM: 15.6 s for all three.
+- **Collection value "?", in a real browser at 390 and 320 px** (a seeded wallet's binder, $122,696): no answer shown before the click; the click opens the two sentences and "Ask about this wallet"; no sideways scroll at either width; a second click closes it; no console error.
+- **Reconcile on its new body:** 8:15 AM (45.6 s, 2,090 rows) and 8:45 AM (46.2 s, 976 rows), both succeeded; 0 pg_cron failures of any job since 7:20 AM.
+- **`espn-athlete-bio`:** the 8:22 AM tick wrote its idle row (`ok`, 7,911 answered, 0 stuck) and the lane left the stalled list.
+
