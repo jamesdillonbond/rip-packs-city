@@ -365,3 +365,12 @@ The no-clobber detector exempts a re-DATE: a heading that vanished is not report
 
 `sed -i "${L}i …"` with `L` empty is `sed -i "i …"`: the entry lands before all ~45,000 lines (`d84cc45`, reverted by `6082c92` a minute later). `L` came out empty because the `&&` chain that computed it stopped at a failed `git stash pop` (a conflict), while the `;`-separated sed still ran — and the commit swept in the conflict markers too. **Abort when `L` is empty** (`[ -n "$L" ] || exit 1`), never put the splice after a `;` that follows a fallible step, and check `grep -c '^### '` rose by exactly 1 BEFORE `git add` (the count printed 1511 → 10553 and the commit still ran because nothing gated on it). Also: never `git stash pop` into files you are about to commit without checking it exited 0.
 - ⚠ **Stamp a ledger heading from `TZ=America/Los_Angeles date`, read in the same command that writes it — never from a sense of how long the work took (2026-12-06 PT).** In one long attended session my estimates ran 4 to 14 minutes AHEAD of the clock five times (`find-future-dated-ledger-headings.mjs` tolerates a few minutes, so it passed each time and the wrong time would have stood). A build-and-wait loop feels longer than it is.
+
+## A heading corrected in a LATER commit reads as a deleted entry (2026-12-11)
+
+The CI `Ledger no-clobber guard` compares the `^### ` headings of `HEAD~1` and `HEAD`. A heading that existed and is gone fails the run, and a heading whose TEXT changed is, to it, gone.
+
+- **What happened:** an entry was spliced and committed with a `__PUSH_TIME__` placeholder still in its heading (the command that filled it in sat behind a `&&` that a failed `git stash pop` had cut). The next commit corrected the heading. CI went red on that commit (`745ed4b`) with "Ledger entries DISAPPEARED". Nothing had been deleted. The commit after it was green.
+- **Rule:** a ledger heading is final at its first commit. Before `git add`, `grep -c '__[A-Z_]*__' docs/overnight/ledger.md` must print 0. If a committed heading is wrong, correct the BODY and leave the heading, or accept one red guard run and say so in the handoff.
+- **And the command shape that caused it:** a here-document ends the `&&` chain it sits in. Commands on the lines after its closing `EOF` run whether or not the chain before it succeeded. Put the splice in the same chain as the edit that prepares it, or check the placeholder count first.
+
