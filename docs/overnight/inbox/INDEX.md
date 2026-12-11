@@ -1,4 +1,4 @@
-# Inbox index — 756 live filings
+# Inbox index — 757 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -33,6 +33,10 @@ still open should have a register row, and if it does not, that gap is the findi
 failure it documents.
 
 ---
+
+## 2026-12-11 — 1 filing
+
+- [Daytime monitor 5:05 PM PT 12-10: evening IO spell recurs at the same hour as 12-09 (statement-timeout cluster 4:05–5:03 PM PT, pipelines + entity panels) + public_board_slow_count breach (v_topshot_parallel_premiums 18 s) + espn-search-crosswalk past its silence line while pg_cron 839 is green; SYMPTOMS, re-measure in a quiet window](2026-12-11T0106Z-rpc-daytime-monitor-evening-io-spell-recurs-at-the-same-hour-and-espn-search-crosswalk-idle-silence.md)
 
 ## 2026-12-10 — 3 filings
 
