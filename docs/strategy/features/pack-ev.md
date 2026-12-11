@@ -4,8 +4,8 @@
 ## ⭐ 2026-12-11 — Pack History says when a wallet's pack read is still running
 
 - **The gap:** `/api/wallet/pack-history` answers with what RPC holds at that moment and asks Dapper's pack index for the wallet in the background (`request_wallet_pack_sync`). That read took 11 to 71 minutes on five new members' wallets (162 to 2,589 packs). The page ignored `identity_sync` in the response, so a first visit a minute after saving a wallet read "No pack activity for this filter." or showed a short list as the whole answer.
-- **Now:** `lib/packs/pack-sync-state.ts` names three states (in flight · never read · settled). While a read is in flight or has never run, a status line sits above the table with a Refresh chip, and the empty table says "No packs to show yet." No claim for a non-Flow wallet, an older payload, or a request over two hours old.
-- **Measured:** usage event `pack-sync-notice-shown` {state, packs_so_far}. Read it in the weekly activity review.
+- **Now:** `lib/packs/pack-sync-state.ts` names four states (first read in flight · re-check of a wallet already read · never read · settled). A first read in flight or a never-read wallet gets a status line above the table with a Refresh chip, and the empty table says "No packs to show yet." A re-check gets a quieter line ("Checking this wallet for new packs… The list below is from the last full check, N hours ago.") and keeps the last check's answer, empty or not. No claim for a non-Flow wallet, an older payload, or a request over two hours old.
+- **Measured:** usage event `pack-sync-notice-shown` {state, packs_so_far}, counted for first reads and never-read wallets only. Read it in the weekly activity review.
 - **Rule:** the response is what we hold NOW. Any surface built on a background read says so while the read runs. Do not add polling to this page; the history read is heavy.
 
 ## What it is today

@@ -212,7 +212,7 @@ All ten findings of the recurring-task audit were carried out on the scheduled-t
 
 **Worked in this last round**
 
-- **Pack History, the "second page" of three of six new members** (the review's "I did not check what that page showed"): checked, and it was a gap. The page answered with what RPC held while the wallet's first pack read was still running (11 to 71 minutes on five new wallets) and did not say so. It now does (ledger 12-11, code). mike2121 opened it three times in ninety seconds on 12-10.
+- **Pack History, the "second page" of three of six new members** (the review's "I did not check what that page showed"): checked, and it was a gap. The page answered with what RPC held while the wallet's first pack read was still running (11 to 71 minutes on five new wallets) and did not say so. It now does (ledger 12-11, two code entries). mike2121 opened it three times in ninety seconds on 12-10. Read on production in Trevor's Chrome after each deploy: the first wording told an established wallet its full list was "what has arrived", so a re-check of a wallet already read now has its own line ("Checking this wallet for new packs… The list below is from the last full check, N hours ago.").
 - **Tomorrow's 4:33 AM wallet-price resync timing** had no reader between the night pass (1 AM) and the monitor: it is now item 4 of the 12-12 10:07 AM check.
 - **The 11:04 PM 12-10 monitor filing, item 2** (the Top Shot listings feeder): the answer from 6:40 AM is now appended to the filing and the index.
 - **The five prompts edited in place** have their before and after text saved in the Project (`claude/patches/2026-12-11-scheduled-task-prompt-rewrites/before-after.md`), since the scratch copies die with this thread.

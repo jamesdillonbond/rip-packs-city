@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 1:54 PM PT — ⚡ code — Pack History: a re-check of a wallet already read is worded as a re-check (Cowork cloud; follow-up to the 1:26 PM entry, found reading it on production)
+
+- **Found in Trevor's Chrome four minutes after the first deploy:** the new line told an established wallet "Still reading this wallet's packs… what is below is what has arrived". For a wallet that has completed a clean read before, the list below is the last check's whole answer, not a partial one.
+- **Now:** a fourth state, `refreshing` (in flight with `last_clean_sync_at` set; all 67 synced wallets have one): "Checking this wallet for new packs (started N minutes ago). The list below is from the last full check, M hours ago." The empty table keeps "No pack activity for this filter." in that state, and `pack-sync-notice-shown` is not counted for it (it would fire on most visits). First reads and never-read wallets are unchanged.
+- **Tests:** three more cases (`pack-sync-state.test.ts`, the component test).
+- **Revert:** `git revert` of the commit titled "pack history: word a re-check as a re-check"; reverting only this one restores the first wording. No database half.
+
 ### 2026-12-11 · 1:26 PM PT — ⚡ code — Pack History says when a wallet's pack read is still running (Cowork cloud; Trevor: "work through anything else still unresolved")
 
 - **What a new member saw:** `/api/wallet/pack-history` answers with what is held now and asks Dapper's pack index for the wallet in the background. That read took 11 to 71 minutes on the five newest members' wallets (162 to 2,589 packs). The page ignored the `identity_sync` field the response has carried since 09-18, so an empty or partial list read as the whole answer ("No pack activity for this filter."). Three of six new members that week opened this page second; mike2121 opened it three times in ninety seconds (3 s, 7 s, 53 s on it). What each of them was shown is inferred from the mechanism, not recorded.
