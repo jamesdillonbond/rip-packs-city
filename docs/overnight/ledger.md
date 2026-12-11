@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-10 · 4:25 PM PT — ⚡ code — `candy-editions-ingest` gives a failed metadata fetch one more attempt and records why the rest failed (Cowork cloud; Trevor: "Do what you think is best and push it all forward")
+- The same 266 metadata-less 2024 Team Ball cards failed their fetch 0, 19, 47 and 79 times on four consecutive runs, so the failures are transient; above 10 % the run is marked failed (2 of 5 runs in 3 days). The run row carried no reason.
+- `app/api/ingest/candy-editions/route.ts`: cards that fail are fetched once more (only those cards) before being skipped. New `extra.hydrate_retried`, `hydrate_recovered` and `hydrate_fail_reasons` (a histogram by `failureClass`). The skip rule and the 10 % failure rule are unchanged.
+- This is the small lever, chosen over porting the census REUSE path (queue item 8), which stays queued.
+- Same push: the code half of the UFC "Hype" entry below (`analyticsSeriesRowLabel`).
+- Tests: 2 cases in `__tests__/api-ingest-candy-editions.test.ts` (a recovery is written and does not fail the run; a second failure is counted with its reason). `npm run preflight` 7/7.
+- Revert: `git revert` the code commit (message "UFC analytics: a Hype series bar; candy-editions-ingest retries …").
+
 ### 2026-12-10 · 3:43 PM PT — 🗄 migration + ⚡ code — UFC analytics shows a "Hype" series bar where it drew "Unknown" (Cowork cloud; Trevor on the open question: "Do what you think is best")
 - UFC Strike's "Hype" catchphrase line is 14 editions whose Aptos trait Series is a word, not a number. 7 had NULL `editions.series` (the "Unknown" bar) and 7 Flow-era ones had 1 (counted in Series 1).
 - Decision: one "Hype" bar for all 14, read from the trait at query time. No edition row is rewritten and no invented series number enters the integer column.
