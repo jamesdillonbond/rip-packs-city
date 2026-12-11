@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { apiErrorResponse } from "@/lib/api-error";
 import { boundedRead } from "@/lib/api/bounded-read";
+import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections";
 
 // ⚠ This route used to carry its OWN COPY of the serial multiplier, and the copy
 // had DRIFTED from the real one — its ordinary-serial tail was
@@ -40,10 +41,18 @@ export async function GET() {
   // cached for an hour. The sample is meant to show what a price looks like, so it reads only
   // snapshots that carry one, backed by sales. The loop below refuses a non-positive base as well,
   // so no later change to this query can put a zero back.
+  //
+  // 2026-12-10 (same day, second half): the sample is Top Shot's, by name. This response states
+  // `editionKeyFormat: "setUUID:playUUID — from Top Shot's edition system"` and the usage line
+  // `?edition={setID:playID}`, and the home page card prints the sample's key. "The newest priced
+  // snapshot of ANY collection" answered with Panini `packcard-…` keys under that statement the
+  // moment the UFC no-price rows were filtered out. The key-format claim and the sample now come
+  // from one collection (147 buffers, index-ordered; measured 12-10).
   const fmvT0 = Date.now();
   const { data: fmvRows, error: fmvErr } = await boundedRead(supabase
     .from("fmv_snapshots")
     .select("edition_id, fmv_usd, confidence, computed_at")
+    .eq("collection_id", COLLECTION_UUID_BY_SLUG["nba-top-shot"])
     .gt("fmv_usd", 0)
     .in("confidence", ["HIGH", "MEDIUM"])
     .order("computed_at", { ascending: false })

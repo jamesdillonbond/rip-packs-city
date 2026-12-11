@@ -15,6 +15,7 @@ vi.mock("@supabase/supabase-js", () => {
       order: () => b,
       // Filters are RECORDED (the mock returns whatever the test seeded): the priced-only test
       // below asserts the route asks for priced, sales-backed snapshots.
+      eq: (col: string, v: unknown) => { filters.push(`${table}.eq:${col}:${String(v)}`); return b },
       gt: (col: string, v: unknown) => { filters.push(`${table}.gt:${col}:${String(v)}`); return b },
       in: (col: string, v: unknown[]) => { filters.push(`${table}.in:${col}:${v.join(",")}`); return b },
       limit: () => b,
@@ -46,6 +47,17 @@ describe("GET /api/fmv/demo", () => {
     await GET()
     expect(filters).toContain("fmv_snapshots.gt:fmv_usd:0")
     expect(filters).toContain("fmv_snapshots.in:confidence:HIGH,MEDIUM")
+  })
+
+  // 2026-12-10: the response says its keys are Top Shot's (`editionKeyFormat`), so the sample
+  // must be Top Shot's. Unscoped, it answered with Panini `packcard-…` keys under that statement.
+  it("samples the collection whose key format the response documents (Top Shot)", async () => {
+    tables.fmv_snapshots = { data: [{ edition_id: "u1", fmv_usd: 100, confidence: "HIGH", computed_at: "2026-12-10T00:00:00Z" }] }
+    tables.editions = { data: [{ id: "u1", external_id: "73:2785" }] }
+    const res = await GET()
+    const body = await res.json()
+    expect(body.editionKeyFormat).toMatch(/Top Shot/)
+    expect(filters).toContain("fmv_snapshots.eq:collection_id:95f28a17-224a-4025-96ad-adf8a4c63bfd")
   })
 
   it("never publishes a snapshot with no price as a price of zero, whatever the read returned", async () => {
