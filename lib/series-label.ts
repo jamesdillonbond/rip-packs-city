@@ -87,6 +87,22 @@ export function analyticsSeriesLabel(n: number | null | undefined, collectionSlu
 }
 
 /**
+ * Label for one analytics series ROW. A row may carry `series_name`: the source's own
+ * name for a line that has no series number (UFC Strike's "Hype" catchphrase line on
+ * Aptos — get_series_analytics / get_daily_series_volume read it from the token traits,
+ * 2026-12-10). When present it wins; otherwise the number is labelled as before
+ * (omitted slug = the Top Shot map, the pre-existing behaviour of both callers).
+ */
+export function analyticsSeriesRowLabel(
+  row: { series: number | null | undefined; series_name?: string | null },
+  collectionSlug?: string | null,
+): string {
+  const named = typeof row.series_name === "string" ? row.series_name.trim() : ""
+  if (named) return named
+  return collectionSlug === undefined ? seriesLabel(row.series) : analyticsSeriesLabel(row.series, collectionSlug)
+}
+
+/**
  * Moment-page series display. Top Shot decodes via SERIES_DISPLAY and All Day via
  * ALLDAY_SERIES_DISPLAY (unmapped n → "Series N"); every other collection's series
  * encoding is unverified, so it falls back to the raw "Series N".

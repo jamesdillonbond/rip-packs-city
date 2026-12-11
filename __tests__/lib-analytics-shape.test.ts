@@ -71,6 +71,19 @@ describe("aggregateMarketplaceDaily", () => {
 })
 
 describe("buildSeriesVolumeBars", () => {
+  it("a row's own series_name wins over the number, and a named line is never 'Unknown' (UFC Hype, 2026-12-10)", () => {
+    const out = buildSeriesVolumeBars(
+      [
+        { series: null, series_name: "Hype", volume: 2084.62, avg_price: 19.48, sale_count: 107 },
+        { series: 2, series_name: null, volume: 11138.56, avg_price: 5.63, sale_count: 1977 },
+        { series: 1, volume: 8762.77, avg_price: 5.72, sale_count: 1531 },
+        { series: 3, series_name: "  ", volume: 10, avg_price: 1, sale_count: 10 },
+      ],
+      "ufc_strike",
+    )
+    expect(out.map((r) => r.name)).toEqual(["Series 2", "Series 1", "Hype", "Series 3"])
+    expect(out.some((r) => r.name === "Unknown")).toBe(false)
+  })
   it("returns [] for null/undefined", () => {
     expect(buildSeriesVolumeBars(null)).toEqual([])
     expect(buildSeriesVolumeBars(undefined)).toEqual([])

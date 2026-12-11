@@ -36,6 +36,7 @@ const st = vi.hoisted(() => ({
   walkedAddrs: [] as string[],
   // hydrate: ids that fail to hydrate; hydrated assets take a.realEd as their edition key
   hydrateFail: [] as string[],
+  hydrateFailOnce: [] as string[],
   hydrateCalls: 0,
 }))
 
@@ -118,11 +119,14 @@ vi.mock("@/lib/chains/solana/das", () => ({
 }))
 vi.mock("@/lib/chains/solana/hydrate", () => ({
   isUnhydrated: (a: any) => a.bare === true,
+  failureClass: (reason: string) => `class:${reason}`,
   hydrateFromJsonUri: async (assets: any[]) => {
     st.hydrateCalls++
+    // hydrateFailOnce: fails on the first attempt only (a transient gateway error).
+    const fails = (a: any) => st.hydrateFail.includes(a.id) || (st.hydrateCalls === 1 && st.hydrateFailOnce.includes(a.id))
     return {
-      hydrated: assets.filter((a) => !st.hydrateFail.includes(a.id)).map((a) => ({ ...a, bare: false, ed: a.realEd ?? a.ed })),
-      failed: assets.filter((a) => st.hydrateFail.includes(a.id)).map((a) => ({ id: a.id, reason: "404" })),
+      hydrated: assets.filter((a) => !fails(a)).map((a) => ({ ...a, bare: false, ed: a.realEd ?? a.ed })),
+      failed: assets.filter(fails).map((a) => ({ id: a.id, reason: "404" })),
     }
   },
 }))
@@ -151,6 +155,7 @@ const heartbeat = () => st.hbRows.find((r) => r.pipeline === "candy-editions-ing
 
 beforeEach(() => {
   st.hydrateFail = []
+  st.hydrateFailOnce = []
   st.hydrateCalls = 0
   st.linkCalls = 0
   st.linkResult = { data: { players_created: 0, editions_linked: 0 }, error: null }
@@ -599,5 +604,26 @@ describe("candy-editions — unhydrated assets", () => {
     expect(run.p_extra.unhydrated_skipped).toBe(1)
     expect(run.p_ok).toBe(false)
     expect(String(run.p_error)).toMatch(/metadata fetch failed for 1 of 1/)
+    // 2026-12-10: the card got a second attempt before it was skipped, and the row says why it failed.
+    expect(st.hydrateCalls).toBe(2)
+    expect(run.p_extra.hydrate_retried).toBe(1)
+    expect(run.p_extra.hydrate_recovered).toBe(0)
+    expect(run.p_extra.hydrate_fail_reasons).toEqual({ "class:404": 1 })
+  })
+  it("a card whose first metadata fetch fails is fetched once more, and a recovery is written and does not fail the run", async () => {
+    st.pages = [[{ id: "a4", kind: "icon", bare: true, ed: "ball24:2024-reds-baseball", realEd: "ball24:2024-reds-baseball-core", w: "W", m: "a4" }, { id: "a5", kind: "icon", bare: true, ed: "ball24:y", realEd: "ball24:y-core", w: "W", m: "a5" }]]
+    st.hydrateFailOnce = ["a4"]
+    await accept()
+    await st.captured!()
+    // Only the failed card is asked again, not the whole page.
+    expect(st.hydrateCalls).toBe(2)
+    expect(st.wmcRows.find((r: any) => r.moment_id === "a4")?.edition_key).toBe("ball24:2024-reds-baseball-core")
+    const run = terminal()
+    expect(run.p_ok).toBe(true)
+    expect(run.p_extra.hydrated_fetched).toBe(2)
+    expect(run.p_extra.unhydrated_skipped).toBe(0)
+    expect(run.p_extra.hydrate_retried).toBe(1)
+    expect(run.p_extra.hydrate_recovered).toBe(1)
+    expect(run.p_extra.hydrate_fail_reasons).toEqual({})
   })
 })

@@ -10,7 +10,7 @@
 // missing guard silently renders NaN% where a real share belongs).
 
 import { marketplaceLabel, marketplaceColor } from "@/lib/analytics/format"
-import { seriesLabel, analyticsSeriesLabel } from "@/lib/series-label"
+import { analyticsSeriesRowLabel } from "@/lib/series-label"
 import { ownLookup } from "@/lib/safe-lookup"
 
 // ── Acquisition-method → display bucket ─────────────────────────────────────
@@ -136,7 +136,7 @@ export function aggregateMarketplaceDaily(
 // zero-volume series, sort by volume desc.
 export function buildSeriesVolumeBars(
   rows:
-    | Array<{ series: number | null; volume: number; avg_price: number; sale_count: number }>
+    | Array<{ series: number | null; series_name?: string | null; volume: number; avg_price: number; sale_count: number }>
     | null
     | undefined,
   // 2026-09-25: the collection the rows belong to. Omitted = the Top Shot map
@@ -146,7 +146,7 @@ export function buildSeriesVolumeBars(
   if (!rows) return []
   return rows
     .map((s) => ({
-      name: collectionSlug === undefined ? seriesLabel(s.series) : analyticsSeriesLabel(s.series, collectionSlug),
+      name: analyticsSeriesRowLabel(s, collectionSlug),
       volume: Math.round(Number(s.volume) * 100) / 100,
       avg_price: Number(s.avg_price) || 0,
       sale_count: Number(s.sale_count) || 0,

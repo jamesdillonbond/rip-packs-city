@@ -5,7 +5,7 @@
 // chart). Extracted so the bucketing/zero-fill/sort is unit-tested. Parametrized
 // over minimal row shapes so the page's own row types stay assignable.
 
-import { seriesLabel, analyticsSeriesLabel } from "@/lib/series-label"
+import { analyticsSeriesRowLabel } from "@/lib/series-label"
 
 export interface PivotTierRow {
   date: string
@@ -47,6 +47,8 @@ export function pivotDailyTier<T extends "sale_count" | "volume" | "avg_price">(
 export interface PivotSeriesRow {
   date: string
   series: number | null
+  /** The source's own name for a line with no series number (UFC "Hype"). */
+  series_name?: string | null
   volume: number
 }
 
@@ -64,7 +66,7 @@ export function pivotDailySeries(
   if (!rows || rows.length === 0) return []
   const byDate = new Map<string, Record<string, string | number>>()
   for (const r of rows) {
-    const key = collectionSlug === undefined ? seriesLabel(r.series) : analyticsSeriesLabel(r.series, collectionSlug)
+    const key = analyticsSeriesRowLabel(r, collectionSlug)
     if (!topSeriesKeys.includes(key)) continue
     const bucket = byDate.get(r.date) ?? { date: r.date }
     bucket[key] = Number(bucket[key] ?? 0) + Number(r.volume ?? 0)

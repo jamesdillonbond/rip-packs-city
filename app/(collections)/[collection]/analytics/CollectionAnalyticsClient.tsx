@@ -137,6 +137,7 @@ type BadgePremiumRow = {
 
 type SeriesAnalyticsRow = {
   series: number | null
+  series_name?: string | null
   sale_count: number
   volume: number
   avg_price: number
@@ -146,6 +147,7 @@ type SeriesAnalyticsRow = {
 type DailySeriesRow = {
   date: string
   series: number | null
+  series_name?: string | null
   sale_count: number
   volume: number
 }

@@ -14,7 +14,7 @@ import { NextRequest, NextResponse, after } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { dasSourceStats, dasSourceStatsSince, paginateGroup, type DasAsset } from "@/lib/chains/solana/das"
-import { hydrateFromJsonUri, isUnhydrated } from "@/lib/chains/solana/hydrate"
+import { failureClass, hydrateFromJsonUri, isUnhydrated } from "@/lib/chains/solana/hydrate"
 import { attributeEscrowHeldToSellers } from "@/lib/chains/solana/escrow"
 import { CANDY_SETS } from "@/lib/chains/solana/candy-sets"
 import {
@@ -204,6 +204,9 @@ async function handleIngest(req: NextRequest) {
     // json_uri, and a card that cannot be hydrated is SKIPPED — never written under a name-only key.
     let hydratedFetched = 0
     let unhydratedSkipped = 0
+    let hydrateRetried = 0
+    let hydrateRecovered = 0
+    const hydrateFailReasons: Record<string, number> = {}
     let packRowsWritten = 0
     // Listed cards sit in Magic Eden's escrow; they are attributed to their
     // listing's seller before the wmc write (lib/chains/solana/escrow.ts).
@@ -259,9 +262,28 @@ async function handleIngest(req: NextRequest) {
         let pageAssets = raw
         if (needs.length) {
           const h = await hydrateFromJsonUri(needs)
-          hydratedFetched += h.hydrated.length
-          unhydratedSkipped += h.failed.length
-          const byId = new Map(h.hydrated.map((a) => [a.id, a]))
+          let hydrated = h.hydrated
+          let failed = h.failed
+          // 2026-12-10: the failures are transient — the SAME 266 Team Ball cards failed 0, 19, 47
+          // and 79 on four consecutive runs, and above 10 % the run is marked failed. One more
+          // attempt for just the cards that failed, before they are skipped until the next run.
+          if (failed.length) {
+            const failedIds = new Set(failed.map((f) => f.id))
+            const again = needs.filter((a) => failedIds.has(a.id))
+            hydrateRetried += again.length
+            const second = await hydrateFromJsonUri(again)
+            hydrateRecovered += second.hydrated.length
+            hydrated = [...hydrated, ...second.hydrated]
+            failed = second.failed
+          }
+          hydratedFetched += hydrated.length
+          unhydratedSkipped += failed.length
+          // WHY the remaining cards failed, so the run row can say (it could not before).
+          for (const f of failed) {
+            const k = failureClass(f.reason)
+            hydrateFailReasons[k] = (hydrateFailReasons[k] ?? 0) + 1
+          }
+          const byId = new Map(hydrated.map((a) => [a.id, a]))
           pageAssets = raw.flatMap((a) => (isUnhydrated(a) ? (byId.has(a.id) ? [byId.get(a.id)!] : []) : [a]))
         }
         const packAssets: DasAsset[] = []
@@ -462,6 +484,9 @@ async function handleIngest(req: NextRequest) {
         burnt_skipped: burntSkipped,
         hydrated_fetched: hydratedFetched,
         unhydrated_skipped: unhydratedSkipped,
+        hydrate_retried: hydrateRetried,
+        hydrate_recovered: hydrateRecovered,
+        hydrate_fail_reasons: hydrateFailReasons,
         packs_skipped: packsSkipped,
         pack_rows_touched: packRowsWritten,
         packs_distinct: distinctPackMints.size,

@@ -32,6 +32,17 @@ describe("pivotDailyTier", () => {
 })
 
 describe("pivotDailySeries", () => {
+  it("buckets a named line under its own name, so it matches the bar chart's key (UFC Hype, 2026-12-10)", () => {
+    const named = [
+      { date: "2026-12-01", series: -1, series_name: "Hype", volume: 40 },
+      { date: "2026-12-01", series: 1, series_name: null, volume: 5 },
+      { date: "2026-12-02", series: -1, series_name: "Hype", volume: 2 },
+    ]
+    expect(pivotDailySeries(named, ["Hype", "Series 1"], "ufc_strike")).toEqual([
+      { date: "2026-12-01", Hype: 40, "Series 1": 5 },
+      { date: "2026-12-02", Hype: 2, "Series 1": 0 },
+    ])
+  })
   const rows = [
     { date: "2026-07-01", series: 0, volume: 100 }, // seriesLabel(0) = "Series 1"
     { date: "2026-07-01", series: 0, volume: 50 }, // summed
