@@ -100,3 +100,24 @@ Appended by the same session as they are taken.
 - **Item 12, done.** The concierge panel opened signed in on production at 6:45 AM PT and answered the "Top sales today" preset in under 20 seconds, saying plainly that nothing had sold at the top end today and that the table was the 7-day board.
 - **Item 5, sharpened, not fixed.** The share page's body awaits the snapshot at the top level and its metadata awaits the same read, so bounding the metadata alone would not get the `<head>` to a fetcher sooner. It needs the snapshot-dependent body under Suspense, or a stored snapshot.
 - **One red CI run, mine, nothing lost.** `745ed4b` failed the `Ledger no-clobber guard`: I had committed the 6:54 AM entry with a placeholder in its heading and corrected the heading in the next commit, which the guard reads as a deleted entry. The code commit `65acebc` and the tip `cfddc05` are green, and `65acebc` is the production deployment (READY). Rule recorded in `docs/reference/ledger-discipline.md`.
+
+## 12-11 morning, round two, after Trevor's "Keep going and do it all" (7:15 AM PT)
+
+Trevor's reply covered the two decisions put to him and the open items. Ledger entries for 12-11 carry the detail and each revert.
+
+- **Scheduled task deleted** (decision 1): "RPC: Candy prune-proof + tier-median week read (12-13)", the copy with no connectors. Its replacement with database access runs Sun 12-13 at 10:43 AM PT.
+- **First-alert card shows in a new member's first session** (decision 2; reverses the 11-10 rule). The 12-hour wait is gone. It still needs a saved wallet, still stops after 3 dashboard loads per browser, still has "Not now". Read on 12-18: shows against clicks and new alerts among accounts created after 12-11.
+- **Item 6 (card polish), the part worth doing:** `/pinnacle/moment/<render_id>` (2,812 sitemap pages) named the pin's raw 2880×2880 art as its card, declared as 512×512; wide previews cut the top and bottom off the pin. It now names the drawn 1200×630 edition card. `/teams` and `/leagues` keep the default card (index pages, no single subject). `/analytics/*` is behind sign-in, so its card is never read: closed.
+- **Item 5 (share page), fixed.** The head waits at most 2.5 s for the snapshot and a loading boundary lets it go out before the card body. A snapshot that has not answered is treated as a read that did not answer (still indexable), never as an empty wallet.
+- **Candy market's first read, fixed at the source.** The view builds ~4,100 listings before the route keeps 500 (62,991 buffers). The first cold request answered 503 at the 8 s bound on 12-10 and again at 7:24 AM on 12-11. The route now reads a stored copy (`mv_candy_market_board`, same rows) while a one-row refresh stamp is under 90 minutes old, and the live view otherwise. Refreshed hourly at :31 (first scheduled every 15 minutes; re-timed 11 minutes later once a refresh measured 2.8 to 13.5 s and ~81k buffers).
+- **Older recurring scheduled tasks:** see the final report for which were re-read. The listing returns each task's whole prompt, about two tasks a page.
+
+**Watch, added:**
+
+| what | read | holds if | otherwise |
+|---|---|---|---|
+| job 994 `rpc-candy-market-board-stored` | `cron.job_run_details` for jobid 994, a day of runs | 0 failures, runs under ~30 s | re-time or drop it; the route falls back to the view by itself |
+| Candy market first read | `curl` `/api/market?collectionId=candy-mlb` after an hour with no visit | 200 in under ~2 s | check the stamp's age: `select now() - refreshed_at from mv_candy_market_board_stamp` |
+| first-alert card | `usage_events` `first-alert-prompt-shown` / `-click` / `-dismissed`, accounts created after 12-11, on 12-18 | shows on first-day dashboards and at least one click or alert | the card's offer, not its timing, is the problem (11-10: 84 shows, 2 clicks) |
+| `/share/<wallet>` head | fetch a large seeded wallet's share page cold as a preview fetcher | first byte within ~3 s, `og:title` and `og:image` present | the bound is `SHARE_METADATA_SNAPSHOT_BOUND_MS` |
+

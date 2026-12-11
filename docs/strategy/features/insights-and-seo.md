@@ -14,10 +14,10 @@ Measured by fetching 258 pages as a link-preview fetcher (two per page type in t
 **The rule this produced:** Next merges metadata at the top-level key. A page that sets `title` and `description` but no `openGraph` inherits the root's whole block, and one that sets `openGraph` but no `twitter` shows the root's title on X. Spread one of the helpers; do not write the block inline.
 
 **Left, with the numbers**
-- A cold `/share/<wallet>` takes as long as its snapshot read: 2.4 to 20.5 s across five seeded wallets, longer than a fetcher waits for the largest. The second request is fast. Lever: bound the metadata read and let the card image carry the numbers.
+- ~~A cold `/share/<wallet>` takes as long as its snapshot read: 2.4 to 20.5 s across five seeded wallets.~~ **Shipped 12-11:** the head waits at most 2.5 s for the snapshot (`lib/share/snapshot-within.ts`; a snapshot that has not answered is "did not answer" and stays indexable) and `app/share/[wallet]/loading.tsx` is the boundary that lets the head go out before the card body. ⚠ That segment's page must never gain a `redirect()` or `notFound()`: after a boundary they answer 200.
 - Cold entity cards render in 1.2 s at the median and 3.1 s at the 90th percentile; Candy cards 4.5 to 5.5 s.
-- Pinnacle pin pages use the raw 2880×2880 pin art (about 1.9 MB) as `og:image`.
-- `/teams`, `/leagues` and `/analytics/*` use the default card. 77 `og:title`s run past 70 characters.
+- ~~Pinnacle pin pages use the raw 2880×2880 pin art (about 1.9 MB) as `og:image`.~~ **Shipped 12-11:** `/pinnacle/moment/<render_id>` (2,812 sitemap pages) names the drawn 1200×630 edition card (`pinCardImage` in `lib/seo.ts`; the edition card route resolves a render id as its `slug`). The raw art was square, so every wide preview cut the top and bottom off the pin, and the tags declared it 512×512.
+- `/teams` and `/leagues` use the default card: left as is, they are index pages with no single subject. `/analytics/*` is behind sign-in, so a fetcher never reads its tags (closed, nothing to do). 77 `og:title`s run past 70 characters.
 - Fast Break's canonical and card, when it launches.
 
 ## ⭐ 2026-11-09 night — audit-pass changes

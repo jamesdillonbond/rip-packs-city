@@ -25,6 +25,18 @@ Same rules apply: every number here is a dated sample - re-measure before quotin
   "RETIRING a `cron_heavy` job" below has the role path). Assert the jobid afterwards.
 - Falsifier on record: two or more startup-timeout episodes at :07 by 12-24 means the stack was not the cause.
 
+## ⚠ A NEW REFRESH JOB'S CADENCE IS A GUESS UNTIL ITS FIRST SCHEDULED RUN IS READ — a hand-timed read of the view under-states the refresh (2026-12-11)
+
+`mv_candy_market_board` (job 994) was scheduled every 15 minutes on the strength of one number: the view's read took about 1 s by hand, warm. Its first scheduled refresh took **13.5 s**, and a refresh by hand five minutes later took 2.8 s with **80,980 buffers, 5,683 of them read from disk**. Three things the hand-timed read hid:
+
+- **A refresh is not the read.** `REFRESH … CONCURRENTLY` plans the view's query serially into a temp table and then diffs it against the stored rows; the same view cost 62,991 buffers as a read and ~81k as a refresh.
+- **"Warm" lasts minutes.** Five minutes after a full pass, 5,683 of those pages (about 45 MB) had already left the cache. A cadence sized on a warm number is paying the cold price on most runs.
+- **The first tick shares its minute.** 13.5 s was at :31 with four other jobs.
+
+It was re-timed to hourly eleven minutes after it was created (migration `20261211153708`), and the reader's staleness limit moved with it (45 → 90 minutes). The source underneath is swept 3-hourly, so the 15-minute copy had also been fresher than its own source.
+
+**Rule:** schedule the job, read its first scheduled `cron.job_run_details` row and one `EXPLAIN (ANALYZE, BUFFERS) SELECT <refresh fn>()`, then set the cadence from `buffers × runs per day` against how often the SOURCE changes. And when a stored copy has a reader-side staleness limit, the limit and the cadence are one decision: change them together, with a test that the limit sits between one and two refresh intervals.
+
 ## ⭐ GITHUB SHEDS EVERY HIGH-FREQUENCY SCHEDULE TO ~6/DAY — MOVE THE MONITORS THAT MATTER TO cron-job.org, MEASURE THE REST BEFORE MOVING THEM (2026-09-19, #124 closed)
 
 Seven workflows asked for 24–96 runs/day and received ~6 (`e2e-smoke`, asking 4, received 4 — the no-change control that makes it a cap on high frequency, not a slowdown). The cost of leaving that alone was measured the same day: `data-integrity`, the route that runs `check_public_security_invariants()`, was running ~6×/day, and an anon-readable materialized view sat open for 16 minutes and was caught by a *deploy* smoke instead. Decisions, per workflow, in `docs/operations/cron-schedule.md` and known-issues #124: **`ops-monitor` → two cron-job.org entries** (`RPC Data Integrity` 13,28,43,58 · `RPC Stale FMV Monitor` 19,49 with `?ack=1`); the sentinel already had one; the two backstops back lanes whose primaries are already cron-job.org entries; `site-availability-alarm` cannot move (it must run on the plane that survives a Vercel pause); and **none of `rpc-pipeline`'s four caller-less steps is backlog-bound** (`already_complete` every run · candidate set 0 · 0 missing buckets and its own pg_cron driver · a fixed residue of unresolvable nulls), so moving them would add 12× load to the FMV family for nothing. ⭐ **"It runs 6×/day instead of 72" is only a problem if the lane is backlog-bound — measure `rows_written × 6` against the backlog before touching the schedule.**
