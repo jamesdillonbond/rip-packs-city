@@ -4,6 +4,19 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-10 ~11:00 PM PT (Cowork cloud, night audit pass; Trevor: "work autonomously for the next 10ish hours… Fix any issues you encounter") — five ships to read, and what not to re-file
+
+Handoff: `docs/handoff-2026-12-10-cowork-night-audit-pass.md`. Each ship has a ledger entry with its revert.
+
+1. **pg_cron jobs 982 / 960 / 235 are off minute :07** (`20261211042953`). No `job startup timeout` at any :07 tick read that night. Falsifier, to 12-24: two or more startup-timeout episodes at :07 means the pile-up was not the cause; revert with the three commands in the 8:30 PM PT ledger entry.
+2. **Job 633 runs at :04** (`20261211051627`). The 4:04 AM PT run should take 27 to 42 s. 90 s or more on 3 of the next 7 mornings: revert (`SELECT cron.alter_job(633, schedule := '29 */3 * * *');`).
+3. **The All Day wallet walk awaits through `atlas_await_owner_page`** (`20261211052601` + the code commit). Before: `studio_ok` on 88.7 to 98.9 % of `wallet-backfill-allday` runs by day (12-07 → 12-10); runs with 1,000+ custody Moments averaged 16.6 to 27.8 s. A full day under 85 % `studio_ok`: revert the code commit. The Fri 12-11 5:01 PM PT read (steer below, item 4) should compare the spell with 12-09 and 12-10; inbox `2026-12-11T0600Z` has the before figures and says what is and is not claimed.
+4. **`apply-fmv-haircut` runs Top Shot before Panini** from the same commit. This is the cause behind item 3 of the steer below: on 12-10 Panini's leg (0 rows examined) timed out ahead of Top Shot and the deadline skipped it. On 12-11 at 2:35 PM PT `nba_top_shot` should show a duration and rows examined. ⚠ A run with `ok=false` whose only failed leg is a skipped `panini_blockchain` is the designed outcome on a slow day, not a regression.
+5. **`sign-out-click` is a new usage event** (the account panel's Sign Out, now the quiet button). Count it in the next activity review; one member was signed out 17 seconds into a first sign-in on 12-07.
+- **`scripts/demand-read.sql` changed 12-10:** a link-opened wallet look-up counts only if the browser did anything else (a crawler was 33 of 70). Compare script against script; the 12-06 doc's "34 (12)" for 11-29..12-05 was hand-corrected and is comparable.
+- **Do not re-file:** `/mfl` showing "Couldn't load… Try again" once in a 206-page sweep (clean on the second run); "clipped control" flags on pack names in the phone sweep (an ellipsis, by design); "Unknown" market cap on Candy entity pages (the honest state); the Candy Market 503 on a cold sweep read (handoff item 8; act on a visitor's error only); the read-only status GETs on five admin / cron routes (handoff item 9).
+- **Decided 12-10 night, Trevor's to re-open:** the first-alert card's 12-hour wait, the Wallet FMV explainer, and a link to `/insights/account-value` from edition pages are proposals in the Project doc `claude/activity-onboarding-concierge-review-2026-12-10.md`. None was shipped.
+
 ## STEER — added 2026-12-10 ~8:15 PM PT (Cowork cloud, 12-09 evening → 12-10 thread, archived after this; Trevor: "Ensure any scheduled tasks live outside this thread") — five reads owed on Fri 12-11, and what not to re-file
 
 Standalone task **`trig_016YJ8pFzfrdR8ELL9SM863v`** (Fri 12-11 5:01 PM PT, fresh session, Supabase attached) carries all five. If the ledger or `docs/handoff-2026-12-09-cowork-evening-autonomous-pass.md` shows no "12-11 read" by the first pass after 7 PM PT on 12-11, do them from here. Table with expected values and reverts: that handoff, section "Before archive".

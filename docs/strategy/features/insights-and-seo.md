@@ -1,6 +1,25 @@
 # Insights & SEO — feature roadmap (refreshed 2026-10-17, PT)
 > Dated snapshot; re-derive any number before quoting. Canonical plan: [roadmap-2026-10-17.md](../roadmap-2026-10-17.md). Per-collection detail: [collections/](../collections/). Defects: [known-issues.md](../../reference/known-issues.md).
 
+## ⭐ 2026-12-10 night — link previews (Trevor: "good link previews… across all platforms, for all our major features and pages")
+
+Measured by fetching 258 pages as a link-preview fetcher (two per page type in the sitemap, every collection tab, insights board and public tool) and then every card image they name. All 138 images answered as PNGs, 136 of them 1200×630. The defects were in which pages a fetcher could read and what the tags said.
+
+**Shipped**
+- **robots.txt has a second group for preview fetchers** (Twitterbot, facebookexternalhit, LinkedInBot, Slackbot, Discordbot, TelegramBot, WhatsApp and others; `app/robots.ts` `LINK_PREVIEW_AGENTS`). X, Facebook and LinkedIn obey robots.txt when building a card, and the wildcard group refused them `/share/<wallet>`, its card image, the challenge deep link and the trade invite. Search engines and answer engines are unchanged.
+- **Each shared page names itself.** Folded tabs (Pack Sniper, Hot Floors, Challenges), the Trade Block pages, a trade room invite, the static pages (About, Help, Market, Sniper, Privacy, Terms, the beginner's guide), the blog index and the FMV methodology page now carry their own `og:title`, `og:url` and `twitter:*`. Before, most showed the homepage's title on X. Helpers: `pageShareMetadata`, `foldedTabShareMetadata` (lib/seo.ts), `loginMetadata` (lib/login-metadata.ts).
+- **Player and team hubs have a card** (`/players/<slug>`, `/teams/<league>/<slug>`): they borrow the entity card of the first collection they route to, relabelled as a hub.
+- **Links to signed-in tools** (`/alerts`, `/my-teams`, `/trades`, `/dashboard`) unfurl with the tool's name; the tab still says "Sign in".
+
+**The rule this produced:** Next merges metadata at the top-level key. A page that sets `title` and `description` but no `openGraph` inherits the root's whole block, and one that sets `openGraph` but no `twitter` shows the root's title on X. Spread one of the helpers; do not write the block inline.
+
+**Left, with the numbers**
+- A cold `/share/<wallet>` takes as long as its snapshot read: 2.4 to 20.5 s across five seeded wallets, longer than a fetcher waits for the largest. The second request is fast. Lever: bound the metadata read and let the card image carry the numbers.
+- Cold entity cards render in 1.2 s at the median and 3.1 s at the 90th percentile; Candy cards 4.5 to 5.5 s.
+- Pinnacle pin pages use the raw 2880×2880 pin art (about 1.9 MB) as `og:image`.
+- `/teams`, `/leagues` and `/analytics/*` use the default card. 77 `og:title`s run past 70 characters.
+- Fast Break's canonical and card, when it launches.
+
 ## ⭐ 2026-11-09 night — audit-pass changes
 
 - **Market Pulse reads a cache.** `/insights/market-pulse` was the largest runtime-error group (27 budget misses in 24 h, one or more per deployment and region). `get_market_pulse_windows()` now returns a row refreshed by pg_cron every 10 minutes (`rpc-market-pulse-cache`, `20261110075950`): 2.6 ms against a 2.5 s mean, with a live fallback past 25 minutes. Judge by the Vercel `[insights/Market pulse]` group from 11-10. `/insights/pack-sniper` (5 misses) has the same shape and is the next candidate.

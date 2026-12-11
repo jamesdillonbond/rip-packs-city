@@ -2,6 +2,29 @@
 char limit. Content is VERBATIM; CLAUDE.md carries a one-line pointer to this file.
 Same rules apply: every number here is a dated sample - re-measure before quoting. -->
 
+## ⛔ `job startup timeout` IS A CONNECTION PILE-UP, AND THE PILE INCLUDES VERCEL CRONS — look at the minute, not the job (2026-12-10)
+
+`cron.job_run_details` rows with `status = failed`, `return_message = 'job startup timeout'` and a null
+`start_time` never ran: pg_cron opened the connection and the statement did not begin within its fixed
+10 seconds. The job named in the row is the victim, not the cause.
+
+- **Measured 12-10, 8:06:40–8:07:30 PM PT** (Postgres logs): pg_cron opened 30 connections in 5.8 s; statements
+  were taking 6 to 10 s to start; the last eight jobs in the queue timed out. Seven such episodes in 14 days,
+  every one at minute :07.
+- **Why :07:** three pg_cron jobs sat on `6 * * * *` / `7 */2 * * *`, and the VERCEL cron
+  `/api/cron/refresh-insights-cache` (`7,22,37,52 * * * *`) lands 13 or more concurrent board reads in the same
+  seconds. `cron.job` alone will never show that: the second half of the pile is in `vercel.json`.
+- **Fix:** `20261211042953` moved jobs 982, 960 and 235 to :28, :44 and :34. Read back: no startup timeout at the
+  9:07 PM PT tick (later ticks are in that night's handoff); job 982 ran in 33 s at :28 against 78 s at :06.
+- **When picking a minute for a pg_cron job, check both schedulers:** `select schedule, count(*) from cron.job
+  where active group by 1` for the minute, and `grep -n '"schedule"' vercel.json` for the Vercel crons that
+  read the database in it. The insights-cache ticks (:07, :22, :37, :52) are the ones to stay off.
+- **Re-timing a `cron_heavy` job:** `cron.alter_job` fails twice (as `postgres`: "does not exist or you don't own
+  it"; as `cron_heavy`: no EXECUTE on `alter_job`). `SET LOCAL ROLE cron_heavy; SELECT cron.schedule('<same
+  name>', '<new cron>', $$<same command>$$); RESET ROLE;` updates the row in place and keeps the jobid (section
+  "RETIRING a `cron_heavy` job" below has the role path). Assert the jobid afterwards.
+- Falsifier on record: two or more startup-timeout episodes at :07 by 12-24 means the stack was not the cause.
+
 ## ⭐ GITHUB SHEDS EVERY HIGH-FREQUENCY SCHEDULE TO ~6/DAY — MOVE THE MONITORS THAT MATTER TO cron-job.org, MEASURE THE REST BEFORE MOVING THEM (2026-09-19, #124 closed)
 
 Seven workflows asked for 24–96 runs/day and received ~6 (`e2e-smoke`, asking 4, received 4 — the no-change control that makes it a cap on high frequency, not a slowdown). The cost of leaving that alone was measured the same day: `data-integrity`, the route that runs `check_public_security_invariants()`, was running ~6×/day, and an anon-readable materialized view sat open for 16 minutes and was caught by a *deploy* smoke instead. Decisions, per workflow, in `docs/operations/cron-schedule.md` and known-issues #124: **`ops-monitor` → two cron-job.org entries** (`RPC Data Integrity` 13,28,43,58 · `RPC Stale FMV Monitor` 19,49 with `?ack=1`); the sentinel already had one; the two backstops back lanes whose primaries are already cron-job.org entries; `site-availability-alarm` cannot move (it must run on the plane that survives a Vercel pause); and **none of `rpc-pipeline`'s four caller-less steps is backlog-bound** (`already_complete` every run · candidate set 0 · 0 missing buckets and its own pg_cron driver · a fixed residue of unresolvable nulls), so moving them would add 12× load to the FMV family for nothing. ⭐ **"It runs 6×/day instead of 72" is only a problem if the lane is backlog-bound — measure `rows_written × 6` against the backlog before touching the schedule.**
@@ -1158,6 +1181,23 @@ ambiguous three ways; this table splits them:
 
 ⚠ **`cron.job_run_details.status = 'succeeded'` means the `net.http_get` was QUEUED, nothing more.** It is
 a dispatch record, not an outcome, and `return_message` is `"1 row"` on every success.
+
+### ⚠ pg_net stores the WHOLE body, and an await that returns it sends the whole body to Vercel (2026-12-10)
+
+`net._http_response` was 4.8 GB on disk for six hours of responses (about 20,000 live rows; the rest is
+toast churn). Two Atlas lanes were 3.5 GB of the 4.2 GB of stored bodies: `SearchNftsByOwner` (465 kB a page)
+and `SearchMarketplaceTransactions`. Before sizing a pg_net lane by its request count, size it by bytes:
+
+```sql
+select l.host, l.path, count(*) n, pg_size_pretty(sum(octet_length(r.content))::bigint) body
+from net._http_response r join pg_net_request_log l on l.request_id = r.id
+group by 1, 2 order by sum(octet_length(r.content)) desc;   -- pg_net_request_log: request_id, method, host, path, dispatched_at
+```
+
+A reader on Vercel that needs a few fields should await through a function that cuts the body down in the
+database (`atlas_await_owner_page`, `20261211052601`: 490 kB a page to 6 kB, verified identical on 160 stored
+pages), not through the shared `atlas_await_response`, which returns everything. pg_net still writes the full
+response either way; lowering that is `pg_net.ttl`, a config change for an attended session.
 
 ### ⚠ Two attribution traps, both measured 2026-08-21
 
