@@ -307,6 +307,47 @@ describe("PackHistoryClient", () => {
     await waitFor(() => expect(document.body.textContent).toMatch(/No pack activity for this filter/))
   })
 
+  // 2026-12-11: the response is what we hold NOW. While the wallet's pack read is still
+  // running, an empty list is not "no pack activity" and a short list is not the whole list.
+  const FLOW_WALLETS = { wallets: [{ wallet_addr: "0x1234567890abcdef", verified_at: new Date().toISOString() }] }
+
+  it("does not say there is no pack activity while the wallet's pack read is still running", async () => {
+    mount({
+      wallets: () => json(200, FLOW_WALLETS),
+      history: () => json(200, { packs: [], total_count: 0, computed_at: new Date().toISOString(), identity_sync: { requested_at: new Date(Date.now() - 4 * 60000).toISOString(), completed_at: null, packs: 0 } }),
+    })
+    await waitFor(() => expect(document.querySelector('[data-testid="pack-sync-notice"]')).not.toBeNull())
+    expect(document.body.textContent).toMatch(/Still reading this wallet's packs/)
+    expect(document.body.textContent).not.toMatch(/No pack activity for this filter/)
+  })
+
+  it("says more packs are still arriving above a partial list", async () => {
+    mount({
+      wallets: () => json(200, FLOW_WALLETS),
+      history: () => json(200, { packs: [ROW()], total_count: 1, computed_at: new Date().toISOString(), identity_sync: { requested_at: new Date(Date.now() - 9 * 60000).toISOString(), completed_at: null, packs: 180 } }),
+    })
+    await waitFor(() => expect(document.body.textContent).toMatch(/180 found so far/))
+    expect(document.body.textContent).toMatch(/Series 5 Base/)
+  })
+
+  it("says a wallet whose packs were never read has not been read", async () => {
+    mount({
+      wallets: () => json(200, FLOW_WALLETS),
+      history: () => json(200, { packs: [], total_count: 0, identity_sync: null }),
+    })
+    await waitFor(() => expect(document.body.textContent).toMatch(/have not been read yet/))
+    expect(document.body.textContent).not.toMatch(/No pack activity for this filter/)
+  })
+
+  it("shows no notice once the pack read has completed", async () => {
+    mount({
+      wallets: () => json(200, FLOW_WALLETS),
+      history: () => json(200, { packs: [], total_count: 0, computed_at: new Date().toISOString(), identity_sync: { requested_at: new Date(Date.now() - 30 * 60000).toISOString(), completed_at: new Date(Date.now() - 60000).toISOString(), packs: 0 } }),
+    })
+    await waitFor(() => expect(document.body.textContent).toMatch(/No pack activity for this filter/))
+    expect(document.querySelector('[data-testid="pack-sync-notice"]')).toBeNull()
+  })
+
   it("renders the hero stats from the summary", async () => {
     mount()
     await waitFor(() => expect(document.body.textContent).toMatch(/Packs purchased/))

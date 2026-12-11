@@ -28,6 +28,8 @@ import {
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
 import { ownLookup } from "@/lib/safe-lookup"
 import { accentText, labelOn, accentFill } from "@/lib/accent-text"
+import { packEmptyCopy, packSyncNotice, packSyncState, type PackIdentitySync } from "@/lib/packs/pack-sync-state"
+import { track } from "@/lib/telemetry/track"
 
 const condensedFont = "var(--font-display)"
 const monoFont = "var(--font-mono)"
@@ -178,6 +180,9 @@ interface History {
   computed_at?: string
   /** v38: the filter's metrics; tab_packs = before the search / tier / outcome filters, tiers for the chips. */
   tab_totals?: PackTabTotals | null
+  /** When this wallet's holdings were last read from Dapper's pack index. An explicit null
+   *  means never; an absent key is an older payload. See lib/packs/pack-sync-state.ts. */
+  identity_sync?: PackIdentitySync | null
 }
 
 /** The RPC buckets buys/sells by sale_currency and labels a NULL currency
@@ -439,6 +444,26 @@ export default function PackHistoryClient() {
     }
   }, [activeWallet, expanded, lifecycleCache])
 
+  // The payload's own stamp (the database's clock, the same one that wrote requested_at) is
+  // the "now" the sync notice measures against. No stamp: no in-flight claim.
+  const historyAsOf = useMemo(() => (history?.computed_at ? Date.parse(history.computed_at) : NaN), [history])
+  const syncNotice = useMemo(
+    () => (history ? packSyncNotice(history.identity_sync, activeWallet, historyAsOf) : null),
+    [history, activeWallet, historyAsOf],
+  )
+
+  // Counted once per wallet and state, so the next activity review can say how many first
+  // visits met a read still under way (12-11: three of six new members opened this page second).
+  const syncState = history ? packSyncState(history.identity_sync, activeWallet, historyAsOf) : "settled"
+  const syncNoticeCounted = useRef<string | null>(null)
+  useEffect(() => {
+    if (!activeWallet || syncState === "settled") return
+    const key = activeWallet + ":" + syncState
+    if (syncNoticeCounted.current === key) return
+    syncNoticeCounted.current = key
+    track("pack-sync-notice-shown", { state: syncState, packs_so_far: history?.identity_sync?.packs ?? null })
+  }, [activeWallet, syncState, history])
+
   const totalPages = useMemo(() => {
     if (!history) return 1
     return Math.max(1, Math.ceil(history.total_count / PAGE_SIZE))
@@ -681,6 +706,20 @@ export default function PackHistoryClient() {
           />
         )}
 
+        {/* 2026-12-11: a pack read still under way is said so, above the table. The response
+            is what we hold NOW; without this line a new member's first visit read as "no
+            packs" (or a short list) while the first read was still running. */}
+        {activeWallet && history && !historyLoading && !historyError && syncNotice && (
+          <div
+            role="status"
+            data-testid="pack-sync-notice"
+            style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, padding: "10px 12px", border: "1px dashed var(--rpc-border)", borderRadius: 8, fontFamily: monoFont, fontSize: 11, color: "var(--rpc-text-secondary)" }}
+          >
+            <span style={{ flex: "1 1 240px", minWidth: 0 }}>{syncNotice}</span>
+            <button type="button" className="rpc-chip" onClick={() => loadHistory()}>Refresh</button>
+          </div>
+        )}
+
         {/* History table */}
         {activeWallet && (
           <section style={{ background: "var(--rpc-surface)", border: "1px solid var(--rpc-border)", borderRadius: 8, overflow: "hidden" }}>
@@ -694,7 +733,7 @@ export default function PackHistoryClient() {
                 <button type="button" className="rpc-chip" onClick={clearFilters}>Clear filters</button>
               </div>
             ) : !history || history.packs.length === 0 ? (
-              <div style={{ padding: 28, textAlign: "center", color: "var(--rpc-text-secondary)", fontFamily: monoFont, fontSize: 12 }}>No pack activity for this filter.</div>
+              <div style={{ padding: 28, textAlign: "center", color: "var(--rpc-text-secondary)", fontFamily: monoFont, fontSize: 12 }}>{packEmptyCopy(syncState)}</div>
             ) : (
               <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
               <table style={{ width: "100%", minWidth: 820, borderCollapse: "collapse", fontFamily: monoFont, fontSize: 11 }}>
