@@ -63,6 +63,8 @@ describe("candyMarketBoardSource", () => {
     expect(src).toEqual(CANDY_STORED_SOURCE)
     expect(src.table).toBe("mv_candy_market_board")
     expect(src.propertyRpc).toBe("candy_market_board_stored_for_property")
+    // the "# Listed" count comes from the copy refreshed in the same transaction
+    expect(src.listedCountTable).toBe("mv_candy_listing_floor")
     expect(seen).toEqual([CANDY_STORED_BOARD_STAMP])
   })
   it.each([
@@ -77,6 +79,7 @@ describe("candyMarketBoardSource", () => {
     expect(src).toEqual(CANDY_LIVE_SOURCE)
     expect(src.table).toBe("candy_market_board")
     expect(src.propertyRpc).toBe("candy_market_board_for_property")
+    expect(src.listedCountTable).toBe("candy_listing_floor")
   })
   it("a stamp read that throws answers the live view", async () => {
     const db = { from() { throw new Error("boom") } }

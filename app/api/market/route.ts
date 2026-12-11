@@ -747,7 +747,7 @@ async function fetchCandyMarketListings(
   const listedByEdition = new Map<string, number>()
   if (editionIds.length > 0) {
     const { data: fl, error: flErr } = await boundedRead(
-      (supabaseAdmin as any).from("candy_listing_floor").select("edition_id, confirmed_listing_count").in("edition_id", editionIds),
+      (supabaseAdmin as any).from(board.listedCountTable).select("edition_id, confirmed_listing_count").in("edition_id", editionIds),
       "api/market/candy_listed_counts",
     )
     if (flErr) console.log("[/api/market] candy listed-count read err:", flErr.message)

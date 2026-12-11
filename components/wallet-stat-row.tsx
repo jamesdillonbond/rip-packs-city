@@ -1,6 +1,8 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
+import ExplainButton from "@/components/ExplainButton"
+import { track } from "@/lib/telemetry/track"
 import { formatCurrency, formatCount } from "@/lib/format"
 import FmvDisclaimer from "@/components/legal/FmvDisclaimer"
 import { closedMarket, formatClosedOn } from "@/lib/market-closed"
@@ -62,6 +64,14 @@ export type WalletStatRowProps = {
   loading?: boolean
   loadProgress?: { loaded: number; total: number; pct: number } | null
   walletFmvAccessory?: ReactNode
+  /**
+   * 2026-12-11: the "?" beside Collection value answers in place. Five of six outside concierge
+   * conversations in the week of 12-06 were this one question ("How is my total portfolio FMV
+   * calculated?"), each costing a 1,500-character concierge answer. Given this, the "?" opens two
+   * sentences under the number, with a link on to the concierge for "why is mine X". Nothing is
+   * shown until it is asked for (the 11-24 rule: one number, no subtext). Main tile only.
+   */
+  valueExplainer?: { question: string; context: string }
   /** The WHOLE wallet's profit/loss on moments with a known cost; null/absent hides the stat. */
   pnl?: { amount: number; pct: number } | null
   /** Where the moments came from — drawn as one bar under the stats. */
@@ -112,11 +122,13 @@ export default function WalletStatRow(props: WalletStatRowProps) {
     loading,
     loadProgress,
     walletFmvAccessory,
+    valueExplainer,
     pnl,
     ufcAptos,
     acquisition,
   } = props
 
+  const [explainOpen, setExplainOpen] = useState(false)
   const showProgress = loadProgress && loadProgress.loaded < loadProgress.total
   // Disney Pinnacle pins cannot be locked, so the Unlocked / Locked split is not
   // a thing to show — not even as an em-dash (lib/collections.ts).
@@ -248,9 +260,36 @@ export default function WalletStatRow(props: WalletStatRowProps) {
         <div className="rpc-binder-hero-label">
           <span>Collection value</span>
           {loading && <PulseDot />}
-          {walletFmvAccessory}
+          {valueExplainer ? (
+            <ExplainButton
+              context={valueExplainer.context}
+              question={valueExplainer.question}
+              expanded={explainOpen}
+              onAsk={function() {
+                if (!explainOpen) track("value-explainer-open", { collection: collectionSlug })
+                setExplainOpen(!explainOpen)
+              }}
+            />
+          ) : walletFmvAccessory}
         </div>
         <div className="rpc-binder-hero-value" data-testid="binder-hero-value">{formatUsdWhole(headline)}</div>
+        {valueExplainer && explainOpen ? (
+          <div className="rpc-stat-caption" role="note" data-testid="binder-value-explainer" style={{ marginTop: 8, lineHeight: 1.6, maxWidth: 520, textTransform: "none", letterSpacing: "0.02em" }}>
+            {/* Both claims are read off get_wallet_summary: the total sums each holding's EDITION FMV, and a serial adds nothing. */}
+            Collection value adds up the current FMV of every {getEntityLabels(collectionSlug).unit} here, priced by its edition. A low or special serial adds no premium to this total.{" "}
+            <button
+              type="button"
+              data-testid="binder-value-explainer-ask"
+              onClick={function() {
+                track("value-explainer-ask", { collection: collectionSlug })
+                window.dispatchEvent(new CustomEvent("rpc-concierge-ask", { detail: { text: valueExplainer.question + "\n\nContext: " + valueExplainer.context } }))
+              }}
+              style={{ background: "none", border: 0, padding: "6px 0", font: "inherit", color: "var(--rpc-text-secondary)", textDecoration: "underline", cursor: "pointer" }}
+            >
+              Ask about this wallet
+            </button>
+          </div>
+        ) : null}
         {showProgress ? (
           <div style={{ marginTop: 10, maxWidth: 320 }} className="rpc-stat-caption">
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>

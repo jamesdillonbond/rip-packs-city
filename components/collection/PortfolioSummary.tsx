@@ -202,6 +202,10 @@ export default function PortfolioSummary(props: PortfolioSummaryProps) {
                   question="How is my total portfolio FMV calculated?"
                 />
               }
+              valueExplainer={{
+                context: `Wallet ${connectedWallet || ownerKey || input.trim()} on ${collectionSlug}`,
+                question: "How is my total portfolio FMV calculated?",
+              }}
             />
 
             {/* 2026-11-14 (Trevor): the loan-default callout is gone. It counted only the LOADED rows

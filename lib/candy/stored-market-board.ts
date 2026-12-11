@@ -50,17 +50,26 @@ export interface CandyBoardSource {
   table: typeof CANDY_LIVE_BOARD | typeof CANDY_STORED_BOARD
   /** Function to call for one brand's rows (`{ p_slug }`). */
   propertyRpc: "candy_market_board_for_property" | "candy_market_board_stored_for_property"
+  /**
+   * Relation the "# Listed" count per edition is read from. The view rebuilds the
+   * newest snapshot of every Candy edition however few are asked for: 31,660
+   * buffers per request, 3 to 4 s cold (measured 12-11 8 AM PT). Its stored copy
+   * is refreshed in the same transaction as the board, so it shares the stamp.
+   */
+  listedCountTable: "candy_listing_floor" | "mv_candy_listing_floor"
   stored: boolean
 }
 
 export const CANDY_LIVE_SOURCE: CandyBoardSource = {
   table: CANDY_LIVE_BOARD,
   propertyRpc: "candy_market_board_for_property",
+  listedCountTable: "candy_listing_floor",
   stored: false,
 }
 export const CANDY_STORED_SOURCE: CandyBoardSource = {
   table: CANDY_STORED_BOARD,
   propertyRpc: "candy_market_board_stored_for_property",
+  listedCountTable: "mv_candy_listing_floor",
   stored: true,
 }
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from "vitest"
-import { render, cleanup } from "@testing-library/react"
+import { render, cleanup, fireEvent } from "@testing-library/react"
 
 // next/link is not needed for logic here — stub it to a plain anchor so the
 // component (via FmvDisclaimer) renders in jsdom without the Next runtime.
@@ -21,6 +21,7 @@ vi.mock("@/lib/market-closed", async (importOriginal) => {
   }
 })
 
+vi.mock("@/lib/telemetry/track", () => ({ track: vi.fn() }))
 import WalletStatRow, { WalletStatRowProps } from "@/components/wallet-stat-row"
 
 afterEach(cleanup)
@@ -277,3 +278,57 @@ describe("WalletStatRow source bar covers the whole count", () => {
     r.unmount()
   })
 })
+
+// 2026-12-11: the "?" beside Collection value answers in place. Five of six outside concierge
+// conversations in the week of 12-06 were this question. The 11-24 rule still holds: nothing is
+// shown under the number until the collector asks.
+describe("WalletStatRow — the value explainer", () => {
+  const explainer = { question: "How is my total portfolio FMV calculated?", context: "Wallet 0xabc on nba-top-shot" }
+
+  it("shows no explainer text until it is asked for", () => {
+    const { container, queryByTestId } = render(<WalletStatRow {...props({ valueExplainer: explainer })} />)
+    expect(queryByTestId("binder-value-explainer")).toBeNull()
+    expect(container.textContent).not.toContain("adds up")
+  })
+
+  it("the ? opens two sentences under the number, and closes them again", () => {
+    const { getByLabelText, queryByTestId } = render(<WalletStatRow {...props({ valueExplainer: explainer })} />)
+    const q = getByLabelText("Explain: " + explainer.question)
+    expect(q.getAttribute("aria-expanded")).toBe("false")
+    fireEvent.click(q)
+    const text = queryByTestId("binder-value-explainer")!.textContent!
+    expect(text).toContain("adds up the current FMV of every Moment here, priced by its edition")
+    expect(text).toContain("serial adds no premium")
+    expect(q.getAttribute("aria-expanded")).toBe("true")
+    fireEvent.click(q)
+    expect(queryByTestId("binder-value-explainer")).toBeNull()
+  })
+
+  it("opening the answer does NOT open the concierge; its own link does, with the wallet's context", () => {
+    const asked: string[] = []
+    const onAsk = (e: Event) => asked.push((e as CustomEvent).detail.text)
+    window.addEventListener("rpc-concierge-ask", onAsk)
+    try {
+      const { getByLabelText, getByTestId } = render(<WalletStatRow {...props({ valueExplainer: explainer })} />)
+      fireEvent.click(getByLabelText("Explain: " + explainer.question))
+      expect(asked).toEqual([])
+      fireEvent.click(getByTestId("binder-value-explainer-ask"))
+      expect(asked).toEqual([explainer.question + "\n\nContext: " + explainer.context])
+    } finally {
+      window.removeEventListener("rpc-concierge-ask", onAsk)
+    }
+  })
+
+  it("names the collection's own unit (a Pin, a Card)", () => {
+    const pins = render(<WalletStatRow {...props({ valueExplainer: explainer, collectionSlug: "disney-pinnacle" })} />)
+    fireEvent.click(pins.getByLabelText("Explain: " + explainer.question))
+    expect(pins.getByTestId("binder-value-explainer").textContent).toContain("every Pin here")
+  })
+
+  it("without the prop the accessory is rendered as before", () => {
+    const { getByTestId, queryByTestId } = render(<WalletStatRow {...props({ walletFmvAccessory: <i data-testid="acc" /> })} />)
+    expect(getByTestId("acc")).toBeTruthy()
+    expect(queryByTestId("binder-value-explainer")).toBeNull()
+  })
+})
+

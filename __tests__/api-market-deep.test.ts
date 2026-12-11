@@ -494,6 +494,35 @@ describe("GET /api/market — Candy MLB (Solana) arm", () => {
     expect(read).toContain("mv_candy_market_board")
     expect(read).not.toContain("candy_market_board")
   })
+  // 2026-12-11: the "# Listed" count follows the board. With a fresh stamp it is
+  // read from mv_candy_listing_floor (the view costs 31,660 buffers a request);
+  // the two fixtures hold different counts, so the payload says which answered.
+  it("a fresh refresh stamp: '# Listed' comes from the stored copy, never the view", async () => {
+    install({
+      ...candyRows(), ...storedRows(),
+      mv_candy_market_board_stamp: { data: [{ refreshed_at: new Date().toISOString() }], error: null },
+      mv_candy_listing_floor: { data: [{ edition_id: "e1", confirmed_listing_count: 7 }], error: null },
+      candy_listing_floor: { data: [{ edition_id: "e1", confirmed_listing_count: 99 }], error: null },
+    })
+    const sb = state.sb as { from: (t: string) => unknown }
+    const read: string[] = []
+    const from = sb.from.bind(sb)
+    sb.from = (t: string) => { read.push(t); return from(t) }
+    const body = await (await GET(req(`https://t/api/market?collectionId=${CANDY}`))).json()
+    expect(read).toContain("mv_candy_listing_floor")
+    expect(read).not.toContain("candy_listing_floor")
+    expect(body.listings.find((r: any) => r.momentId === "mintStored").listedCount).toBe(7)
+  })
+  it("no stamp: '# Listed' comes from the view, as before", async () => {
+    install({
+      ...candyRows(),
+      mv_candy_listing_floor: { data: [{ edition_id: "e1", confirmed_listing_count: 7 }], error: null },
+      candy_listing_floor: { data: [{ edition_id: "e1", confirmed_listing_count: 99 }], error: null },
+    })
+    const body = await (await GET(req(`https://t/api/market?collectionId=${CANDY}`))).json()
+    expect(body.listings.find((r: any) => r.momentId === "mintA").listedCount).toBe(99)
+  })
+
   it.each([
     ["a stamp two hours old", { data: [{ refreshed_at: new Date(Date.now() - 2 * 3600_000).toISOString() }], error: null }],
     ["no stamp", { data: [], error: null }],
