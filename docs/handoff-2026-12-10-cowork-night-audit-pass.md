@@ -152,3 +152,13 @@ Trevor's reply covered the two decisions put to him and the open items. Ledger e
 - **Reconcile on its new body:** 8:15 AM (45.6 s, 2,090 rows) and 8:45 AM (46.2 s, 976 rows), both succeeded; 0 pg_cron failures of any job since 7:20 AM.
 - **`espn-athlete-bio`:** the 8:22 AM tick wrote its idle row (`ok`, 7,911 answered, 0 stuck) and the lane left the stalled list.
 
+## 12-11 morning, round four, after Trevor's "Keep going" (9:44 AM PT)
+
+Worked the 12-11 overnight handoff's queue (`docs/handoff-2026-12-11-overnight-pass.md`) and what it led to.
+
+- **Its item 13, "two counts that went down": both explained, neither a fault.** All Day lost 116 MEDIUM editions because the sales of its three busiest days (11-10 to 11-12) are leaving the 30-day window this week; it will fall again on 12-11 and 12-12 and then stop. Candy lost 18 editions to the daily alias dedupe. The steer now says not to file a second day of decline.
+- **Found on the way and fixed (ledger 9:51 AM PT):** the Candy alias-edition retire job had reported about 34 rows deleted on every 15-minute run for at least 60 hours while deleting none (it counted before a rollback), and two alias editions could never be retired because of a duplicate price bucket it did not clear. First run after the fix: both deleted, 0 left, counts real.
+- **Its "DB +1.77 GB" item:** per-table sizes are recorded in the steer so tomorrow's pass can diff. The database is 66.2 GB at 9:45 AM against 68.7 GB at 11 PM last night; the evening swell is the pg_net response table.
+- **Its items 9 and 12** (Candy market cold read; the Top Shot listings feeder) were closed earlier this morning.
+- **Health at 9:45 AM PT, after both deploys:** 0 pg_cron failures since 7:20 AM; nothing in the stalled list; the reconcile has run three times on its new body (45 to 46 s each, no deadlock); the hourly stored-board refresh 13.5 / 15.6 / 17.4 s; 1 of 2 active sessions in IO wait.
+

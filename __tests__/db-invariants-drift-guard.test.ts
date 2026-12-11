@@ -172,9 +172,11 @@ const PINS = [
   },
   {
     // Added 2026-11-13. #247: deletes an alias edition nothing references; a NO ACTION reference is counted, never forced.
+    // Re-pinned 2026-12-11: its *_deleted counts are rows that are gone (they were counted before a rollback), and a
+    // price bucket the canonical also carries goes with the alias (two editions sat behind one, retried every 15 min).
     fn: "candy_delete_emptied_alias_editions",
     test: "supabase/tests/candy_alias_editions_retired.sql",
-    migration: "supabase/migrations/20261114013700_audit_20261113_candy_alias_editions_retired.sql",
+    migration: "supabase/migrations/20261211175119_audit_20261211_candy_alias_retire_counts_what_it_deleted.sql",
   },
   {
     // Added 2026-11-13. #247 alias refresh: same art + tier + circulation = one card; stable canonical; no chains.
