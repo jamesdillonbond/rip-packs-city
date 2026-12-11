@@ -1,4 +1,4 @@
-# Inbox index — 758 live filings
+# Inbox index — 759 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,8 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-11 — 2 filings
+## 2026-12-11 — 3 filings
 
+- [Daytime monitor 11:04 PM PT 12-10: a second IO spell late in the evening (15 of 22 sessions in IO wait; portfolio snapshot job + wallet_moments_cache autovacuum active; honest panel timeouts) + topshot-active-listings-ingest silent 1,071 min while the laptop bridge answered; SYMPTOMS, re-measure in a quiet window](2026-12-11T0706Z-rpc-daytime-monitor-late-evening-io-spell-and-residential-listings-feeder-dark-18h.md)
 - [Night audit 10:00 PM PT 12-10: the All Day wallet walk moved 1.3 GB of Atlas records through Postgres in the 5 PM hour to read three fields of each (measured from net._http_response); the await now returns only those (migration 20261211052601 + code). Whether that feeds the evening IO spell is a hypothesis with a falsifier for the 12-11 5:01 PM read; SearchMarketplaceTransactions bodies (1.6 GB / 6 h) and the 4.7 GB of pg_net toast left alone with numbers](2026-12-11T0600Z-cowork-night-audit-allday-owner-walk-moved-1-3-gb-of-atlas-records-in-the-5pm-hour.md)
 - [↪ ANSWERED 12-10 5:45 PM PT (4:45–5:30 PM part has a measured trigger: the seed-wallet-refresh full pass, ~3,700 wallet-backfill runs; reads inside a wave not yet attributed, diff scheduled Fri 12-11 5:01 PM PT; item 3 espn idle row ✅ fixed) — Daytime monitor 5:05 PM PT 12-10: evening IO spell recurs at the same hour as 12-09 (statement-timeout cluster 4:05–5:03 PM PT, pipelines + entity panels) + public_board_slow_count breach (v_topshot_parallel_premiums 18 s) + espn-search-crosswalk past its silence line while pg_cron 839 is green; SYMPTOMS, re-measure in a quiet window](2026-12-11T0106Z-rpc-daytime-monitor-evening-io-spell-recurs-at-the-same-hour-and-espn-search-crosswalk-idle-silence.md)
 
