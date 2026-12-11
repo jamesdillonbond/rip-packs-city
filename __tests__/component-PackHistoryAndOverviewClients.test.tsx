@@ -339,6 +339,16 @@ describe("PackHistoryClient", () => {
     expect(document.body.textContent).not.toMatch(/No pack activity for this filter/)
   })
 
+  it("tells an established wallet a re-check is running and keeps the last check's answer", async () => {
+    mount({
+      wallets: () => json(200, FLOW_WALLETS),
+      history: () => json(200, { packs: [], total_count: 0, computed_at: new Date().toISOString(), identity_sync: { requested_at: new Date(Date.now() - 2 * 60000).toISOString(), completed_at: null, packs: 0, last_clean_sync_at: new Date(Date.now() - 5 * 3600000).toISOString() } }),
+    })
+    await waitFor(() => expect(document.body.textContent).toMatch(/Checking this wallet for new packs/))
+    expect(document.body.textContent).toMatch(/No pack activity for this filter/)
+    expect(document.body.textContent).not.toMatch(/what has arrived/)
+  })
+
   it("shows no notice once the pack read has completed", async () => {
     mount({
       wallets: () => json(200, FLOW_WALLETS),

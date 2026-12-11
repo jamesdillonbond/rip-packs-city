@@ -457,7 +457,8 @@ export default function PackHistoryClient() {
   const syncState = history ? packSyncState(history.identity_sync, activeWallet, historyAsOf) : "settled"
   const syncNoticeCounted = useRef<string | null>(null)
   useEffect(() => {
-    if (!activeWallet || syncState === "settled") return
+    // A re-check of a wallet already read is not counted: it would fire on most visits.
+    if (!activeWallet || syncState === "settled" || syncState === "refreshing") return
     const key = activeWallet + ":" + syncState
     if (syncNoticeCounted.current === key) return
     syncNoticeCounted.current = key

@@ -11,6 +11,10 @@ describe("packSyncState", () => {
     expect(packSyncState({ requested_at: ago(3), completed_at: null, packs: 40 }, FLOW, NOW)).toBe("in_flight")
   })
 
+  it("says refreshing, not in_flight, when the wallet has completed a clean read before", () => {
+    expect(packSyncState({ requested_at: ago(3), completed_at: null, packs: 12, last_clean_sync_at: ago(200) }, FLOW, NOW)).toBe("refreshing")
+  })
+
   it("says never only for an explicit null on a Flow address", () => {
     expect(packSyncState(null, FLOW, NOW)).toBe("never")
   })
@@ -59,6 +63,14 @@ describe("packSyncNotice", () => {
     expect(s).toMatch(/started 12 minutes ago/)
   })
 
+  it("tells an established wallet the list is the last full check, not a partial one", () => {
+    const s = packSyncNotice({ requested_at: ago(2), completed_at: null, packs: 3, last_clean_sync_at: ago(185) }, FLOW, NOW)
+    expect(s).toMatch(/Checking this wallet for new packs \(started 2 minutes ago\)/)
+    expect(s).toMatch(/from the last full check, 3 hours ago/)
+    expect(s).not.toMatch(/what has arrived/)
+    expect(s).not.toMatch(/found so far/)
+  })
+
   it("does not print a count of zero as a finding", () => {
     const s = packSyncNotice({ requested_at: ago(0), completed_at: null, packs: 0 }, FLOW, NOW)
     expect(s).not.toMatch(/found so far/)
@@ -75,6 +87,7 @@ describe("packSyncNotice", () => {
 describe("packEmptyCopy", () => {
   it("draws the no-activity conclusion only when the read is settled", () => {
     expect(packEmptyCopy("settled")).toBe("No pack activity for this filter.")
+    expect(packEmptyCopy("refreshing")).toBe("No pack activity for this filter.")
     expect(packEmptyCopy("in_flight")).not.toMatch(/No pack activity/)
     expect(packEmptyCopy("never")).not.toMatch(/No pack activity/)
   })
