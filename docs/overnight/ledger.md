@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-10 · 6:56 PM PT — ⚡ code — a snapshot with no price is no longer published as a price of $0.00 (home page card and `/api/fmv`) (Cowork cloud; Trevor: "Keep going")
+- Found by a 26-page rendered check: the home page's live card read "EDITION MATT-HUGHES-UFC-52-SUBMISSION-99 · $0.00", with $0.00 for #1 and #23. A snapshot can record that an edition has no price (`fmv_usd` NULL, `NO_DATA`; the UFC price-withdrawal rule writes a batch, `1.8.3_silent`). `/api/fmv/demo` read the 20 newest snapshots of any kind and `r2(null)` is 0.
+- `/api/fmv` had the same cause: for that edition it answered `fmv: 0, adjustedFmv: 0` with no `error` (confirmed live). 1,588 editions in five collections have a latest snapshot with no price (All Day 596, Top Shot 493, Panini 350, Golazos 76, UFC 73).
+- `app/api/fmv/demo/route.ts`: reads only priced HIGH/MEDIUM snapshots (9 buffers), refuses a non-positive base in the loop, and answers the honest empty shape when nothing is priced.
+- `app/api/fmv/route.ts`: a latest snapshot without a positive price returns the uncovered shape with `error: "No current price"` (GET and POST; counted as an error in POST). Price-history days with no price are `null`.
+- Tests: 3 in `__tests__/api-fmv-demo.test.ts` (removing both demo guards turns all 3 red), 4 in `__tests__/api-fmv.test.ts`. `npm run preflight` 6/6.
+- Revert: `git revert` the code commit (message "a snapshot with no price is not a price of zero …").
+
 ### 2026-12-10 · 6:05 PM PT — 🗄 migration — job 818 `rpc-topshot-map-atlas-reconcile` moved from 4:47 AM PT to 6:48 AM PT, out of the morning seed-wallet-refresh pass (Cowork cloud; Trevor: "Keep going")
 - Inbox `2026-12-08T0310Z` asked for the slot to move once the slow stretch's edges were read. They are: the morning pass dispatches cohorts at 4:45, 4:59, 5:13 and 5:27 AM PT, and this job started at 4:47. It ran 95 to 104 s there this week (176 s and a 300 s timeout on 12-06 and 12-07) against 58 s on a quiet evening.
 - Migration `20261211020530_audit_20261210_topshot_map_atlas_reconcile_out_of_the_seed_wave`: `cron.alter_job(818, schedule := '48 14 * * *')`, guarded on the exact job it expects, plus the watchlist note. Same job id, command and role.
