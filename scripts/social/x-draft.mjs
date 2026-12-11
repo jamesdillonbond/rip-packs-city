@@ -364,6 +364,8 @@ const TEAM_HASHTAG = {
   // Trevor, 11-27 (grail post): #PorVida shows the logo. These did NOT and are not used: #LetsGoBucs,
   // #DallasWings, #FeverRising, #NYGiants, #RiseUpDC, #RepBX.
   "San Antonio Spurs": "#PorVida",
+  // Trevor, 12-11 (posted on the Double Brady Kaboom big sale): #NEPats shows the logo.
+  "New England Patriots": "#NEPats",
 }
 // Dates a slot is skipped on purpose, with why. The task reports skip_reason and offers --slot sat.
 const SKIP_DATES = {
