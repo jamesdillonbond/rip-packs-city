@@ -508,3 +508,10 @@ editions ≥ 6 d lead `priority_pskus` ahead of held cards (`aged_critical`). Ne
 2. **Run overlap:** the 4 PM PT run's last card batch landed 6:00:04 PM and the 6 PM run's marker came at 6:59 PM (late, not skipped). If a slot ever posts no marker at all, suspect Task Scheduler IgnoreNew + the 110-min budget; a shorter served budget would need a runner change and a box pull.
 3. **Unnamed products:** 52 (434 editions); the collector walk names held ones automatically — no action.
 4. **Decided, don't re-open without new data:** no Panini row on Market Pulse (sale lag); no "Either A or B" pack parser arm; no LOW→MEDIUM promotion for 31–90-day sales (backtest in `panini-fmv-packev-methodology.md`).
+
+## 2026-12-11 — admission is automatic for new products (`20261211203347`)
+
+- **Why:** admission had always been a hand `UPDATE`. Nobody ran it after 11-22, so Track Kings Racing (set 2462, drop 12-04) and Mangaverse Football (set 2465, drop 12-11) sat at 0 cards; both admitted by hand 12-11 12:21 PM PT.
+- **Rule now (trigger `panini_products_auto_admit_trg`):** a product discovery records with **50+ grid listings within 14 days of its first sighting** is admitted on that write (`walk_cards`, `walk_cards_since`, a note containing `auto-admitted`). The existing bootstrap then walks it first.
+- **`admission_hold`:** true = never auto-admit. Set it by hand to block a product; flipping `walk_cards` true → false sets it automatically, so a hand un-admission sticks. Held today: 987654321 (event tickets), 987789987 (NFT Car).
+- **Not automatic:** older unadmitted products (WWE 1875 / 2065 / 2105, Collegiate 1643 / 1771 at 12-11). Admitting a backlog is a capacity decision — measure `> 7 d` stale first (9,650 on 12-11, stalest 211 h).
