@@ -171,7 +171,7 @@ Worked the 12-11 overnight handoff's queue (`docs/handoff-2026-12-11-overnight-p
 
 - **`candy-editions-ingest` seen-unchanged change is live** (ledger 10:43 AM PT): CI, E2E DOM Smoke, Smoke Tests and Cadence type-check green on the code commit; Vercel build succeeded. Not yet exercised by its real caller: the first runs are 5:10 PM and 8:10 PM PT today, read by the standalone 8:47 PM task (steer item 18 carries the falsifier and the baseline: fetched 219 to 266 per run, 305 to 652 s).
 - **Health at 10:55 AM PT:** 0 pg_cron failures and 0 Vercel runtime errors in the last hour; nothing in IO wait; the stored Candy board refreshed at 10:31 AM in 11.1 s. `refresh_wmc_fmv_changed` had 7 statement-timeout kills in 14 hours out of about 168 runs (the same rate the overnight handoff recorded; every kill is followed by a clean run five minutes later). Left as is.
-- **The one-time recurring-task audit ran** and filed `docs/overnight/inbox/2026-12-11T1822Z-scheduled-task-audit.md`: 19 recurring tasks read (14 enabled, 5 disabled), 10 findings, none failing. Nothing on the account was changed. **Every item below waits on Trevor**, because each is a delete or a prompt rewrite of a task he owns:
+- **The one-time recurring-task audit ran** and filed `docs/overnight/inbox/2026-12-11T1822Z-scheduled-task-audit.md`: 19 recurring tasks read (14 enabled, 5 disabled), 10 findings, none failing. Nothing on the account was changed at that point. Every item below waited on Trevor, because each is a delete or a prompt rewrite of a task he owns. **⏱ 12:25 PM PT: he said "Do all 10" at 10:56 AM and all ten are done; see round six below.**
   1. The nightly pass, context hygiene and the daytime monitor run in the cloud and cannot see the laptop folders, so the mount lock, the FREEZE check and the stranded-output sweep have been skipped for eight nights. Fix: make the prompts cloud-first (the repo push route they already use), and check `docs/FREEZE.md` on `main`.
   2. `Rpc flow ecosystem watch` has not put its log on `main` by itself since 11-25 (its prompt says not to commit).
   3. Five disabled duplicate tasks are still on the account and can be deleted (ids in the filing).
@@ -182,3 +182,23 @@ Worked the 12-11 overnight handoff's queue (`docs/handoff-2026-12-11-overnight-p
   8. Eight recurring tasks are still pinned to `claude-opus-4-8`; changing that means recreating them from a chat with the repo attached.
   9. `Rpc daytime monitor`: two job times in its prompt are stale, and its 5:00 PM and 11:00 PM ticks start inside the two busiest database windows. Suggested: move it to :30 past.
   10. `Panini freshness check`: two phrases still say six walks a day; the gates themselves are right.
+
+
+## 12-11 midday, round six (10:56 AM "Do all 10"), close-out at 12:30 PM PT
+
+All ten findings of the recurring-task audit were carried out on the scheduled-task account. No code, migration or data changed, so there is no ledger entry. Full record with every task id: `docs/reference/autonomous-tasks.md` → "Push route for scheduled tasks", 12-11 note.
+
+- **1. Nightly pass, daytime monitor, context hygiene:** the push block at the top of each prompt is now cloud-only. FREEZE is read from `docs/FREEZE.md` in the clone; the mount lock and the nightly's stranded-output sweep are retired. Prompts updated in place; each came back re-signed by the laptop.
+- **2. Flow ecosystem watch** now commits and pushes its own log (three stale lines in its prompt fixed).
+- **3. Five disabled duplicate tasks deleted.** The tool's note: the chats made from their runs may be deleted too, and that cannot be undone.
+- **4. Dependency advisory digest is report-only.** It drops nothing and lists the safe candidates with both statements.
+- **5. MFL read moved** to 4:17 PM and 10:17 PM PT.
+- **6. Weekly health check:** baseline ~64.8 GB, flag line ~75 GB (a pick, about three weeks of growth; Trevor may change it); pack-EV read covers every collection.
+- **7. Data quality sweep:** check 4 joins `collections` on `unmapped_sales.collection_id`; check 9(b) reads `docs/reference/schema-truth.md`.
+- **8. The eight `claude-opus-4-8` tasks** were recreated as cloud tasks on the current model with the same names and schedules (items 2, 4, 6 and 7 are folded into them, plus the weekly health report, pending signups watch, monthly strategy review and monthly memory consolidation). The eight old copies are disabled, not deleted.
+- **9. Daytime monitor** runs at :30 past (8:30 AM to 11:30 PM PT); its two cross-collection job times are corrected (2:02 AM and 2:35 AM PT).
+- **10. Panini freshness check:** two phrases now say a healthy day is 3–4 walks.
+
+**Verified:** every stored prompt equals its scripted build byte for byte (eight new, four updated in place). **Not verified:** none of them has run yet. First runs: monitor 2:30 PM PT today; nightly 1:01 AM 12-12; signups watch 8:45 AM 12-12; health check and health report Mon 12-14; data quality Tue 12-15; flow watch and dependency digest Wed 12-16; hygiene 12-24; strategy review and memory consolidation Jan 1. On each, read whether it found the repo attached with push.
+
+**Left as is:** the monthly deep audit prompt still has the 10-24 laptop-first push block (it was not one of the ten; its cloud fallback works).
