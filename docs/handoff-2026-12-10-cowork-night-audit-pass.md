@@ -166,3 +166,19 @@ Worked the 12-11 overnight handoff's queue (`docs/handoff-2026-12-11-overnight-p
 - **Its item 8 (stop `candy-editions-ingest` re-fetching the same ~266 Team Ball cards): shipped in a narrower shape than queued** (after Trevor's 10:13 AM "Keep going"). Not the census's whole reuse path, only its no-change case: a card that arrives without metadata, whose stored row already names its current owner and a complete edition, is marked seen and not fetched. It writes no edition key, label, serial or owner, so there is nothing for the three census guards to protect except eligibility, and each of them (split key, alias key, name-keyed 1-of-1) simply sends the card to the fetch as before. All 946 stored Team Ball holdings have a complete edition, none an alias or a 1-of-1. First real runs are 5:10 and 8:10 PM PT tonight; a one-time task reads them at 8:47 PM PT.
 - **Its items 7 and 11:** nothing to act on (the client-error beacon has had 0 rows for that page in 24 h; the UFC "Hype" series question is Trevor's call).
 
+
+## 12-11 late morning, round five (10:13 AM "Keep going"), close-out at 10:55 AM PT
+
+- **`candy-editions-ingest` seen-unchanged change is live** (ledger 10:43 AM PT): CI, E2E DOM Smoke, Smoke Tests and Cadence type-check green on the code commit; Vercel build succeeded. Not yet exercised by its real caller: the first runs are 5:10 PM and 8:10 PM PT today, read by the standalone 8:47 PM task (steer item 18 carries the falsifier and the baseline: fetched 219 to 266 per run, 305 to 652 s).
+- **Health at 10:55 AM PT:** 0 pg_cron failures and 0 Vercel runtime errors in the last hour; nothing in IO wait; the stored Candy board refreshed at 10:31 AM in 11.1 s. `refresh_wmc_fmv_changed` had 7 statement-timeout kills in 14 hours out of about 168 runs (the same rate the overnight handoff recorded; every kill is followed by a clean run five minutes later). Left as is.
+- **The one-time recurring-task audit ran** and filed `docs/overnight/inbox/2026-12-11T1822Z-scheduled-task-audit.md`: 19 recurring tasks read (14 enabled, 5 disabled), 10 findings, none failing. Nothing on the account was changed. **Every item below waits on Trevor**, because each is a delete or a prompt rewrite of a task he owns:
+  1. The nightly pass, context hygiene and the daytime monitor run in the cloud and cannot see the laptop folders, so the mount lock, the FREEZE check and the stranded-output sweep have been skipped for eight nights. Fix: make the prompts cloud-first (the repo push route they already use), and check `docs/FREEZE.md` on `main`.
+  2. `Rpc flow ecosystem watch` has not put its log on `main` by itself since 11-25 (its prompt says not to commit).
+  3. Five disabled duplicate tasks are still on the account and can be deleted (ids in the filing).
+  4. `Rpc dependency advisory digest` is the only unattended task allowed to `DROP INDEX`, and it has no push route for the migration file. Suggested: report-only.
+  5. The Fast Break sync, the MFL read and the lineups task drive the one Chrome within minutes of each other. Suggested: move the MFL read to 4:17 PM and 10:17 PM PT.
+  6. `Rpc weekly health check` flags against a database ceiling of about 64 GB that was passed this week (66.2 GB at 9:45 AM). Re-base it.
+  7. `Rpc data quality sweep`: two instructions name a column and a CLAUDE.md schema block that no longer exist.
+  8. Eight recurring tasks are still pinned to `claude-opus-4-8`; changing that means recreating them from a chat with the repo attached.
+  9. `Rpc daytime monitor`: two job times in its prompt are stale, and its 5:00 PM and 11:00 PM ticks start inside the two busiest database windows. Suggested: move it to :30 past.
+  10. `Panini freshness check`: two phrases still say six walks a day; the gates themselves are right.
