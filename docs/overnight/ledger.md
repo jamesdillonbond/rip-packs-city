@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 12:50 PM PT — 🗄 migration `20261211204048` + data — Track Kings Racing's three insert lines admitted; its base product named; Track Kings and Mangaverse packs linked to their cards (Cowork cloud; Trevor: "Keep going")
+
+- **Verified in Trevor's Chrome:** marketplace card page titles read "2026 Panini NFT Track Kings Racing …" for 2462 (base), 2411 (Ka-Vroom!), 2408 (Black Color Blast) and 2336 (Slingshot). One drop, four set ids (as NWSL #1065 was).
+- **Data:** `walk_cards=true` + note on 2411 (39 listings), 2408 (25), 2336 (9) — admitted as part of drop #1067 despite < 50 listings. Revert: `UPDATE public.panini_products SET walk_cards = false WHERE set_id IN (2411, 2408, 2336);`
+- **Migration:** 2462 named "2026 Panini NFT Track Kings Racing"; `panini_pack_state` 1067 → 2462 and 1069 (Mangaverse) → 2465. Both board rows now carry their product; EV stays "not modeled" (a new product's pack EV publishes only after a model passes the pull backtest — `panini_pack_ev_tier_publish`). Revert: header of the migration file.
+
 ### 2026-12-11 · 12:40 PM PT — 🗂 data — WWE and Collegiate Panini products admitted to the card walk (Cowork cloud; Trevor: "We want all of it")
 
 - `walk_cards=true` + a note on WWE 1875 (898 grid listings), 2065 (402), 2105 (259) and Collegiate 1643 (907), 1771 (518). First seen 11-22 when those grids joined discovery; never admitted. The site already carries `wwe` / `collegiate` properties.
