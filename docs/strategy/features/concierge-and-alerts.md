@@ -1,6 +1,15 @@
 # Concierge & alerts — feature roadmap (refreshed 2026-10-17, PT)
 > Dated snapshot; re-derive any number before quoting. Canonical plan: [roadmap-2026-10-17.md](../roadmap-2026-10-17.md). Per-collection detail: [collections/](../collections/). Defects: [known-issues.md](../../reference/known-issues.md).
 
+## ⭐ 2026-12-10 night — what the five-day read says about alerts and the concierge
+
+Full read: Project doc `claude/activity-onboarding-concierge-review-2026-12-10.md` (12-06 → 12-10, same script as the 12-06 audit).
+
+- **Alerts are the return path and new members do not reach them.** Of 32 accounts created since 11-08, 26 saved a wallet and **1 set an alert**; none has a watchlist or wishlist entry. Alerts were 9 of the week's 54 outbound clicks. Five of the six members who joined 12-06 → 12-10 never had a second day.
+- **The first-alert card was shown once all week.** It waits 12 hours after a first dashboard view (`FIRST_ALERT_DELAY_MS`, the 11-10 rule from the Dame Time week). Showing it in the first session, after the wallet save, is a one-constant change. **Not shipped: it reverses a decision, so it is Trevor's call.**
+- **Concierge:** feedback queue 0 open; no thumbs-down or escalation since 12-01; nothing rated since October. Five of six outside conversations were the binder's "How is my total portfolio FMV calculated?" link, each answered correctly in 1,500 to 1,700 characters, none followed up. A two-line explainer under the tile would answer it on the page. **Not shipped (the 11-30 call was to leave reply length alone).**
+- **Shipped that night:** the account panel's Sign Out is the quiet control and sends `sign-out-click`; a link to `/alerts` pasted in a chat now unfurls as "Deal alerts on Rip Packs City".
+
 ## ⭐ 2026-11-09 night — audit-pass changes
 
 - **Both weekly emails are live** (they were "flag-off" in the 10-17 text below): 11-09 runs sent 8 weekly portfolio emails and 1 subscriber digest. The Email settings page said the digest "isn't sending yet"; it now says Monday morning, only in a week the value moved 5 % or more.
