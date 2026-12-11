@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-10 · 5:55 PM PT — ⚡ code — `seed-wallet-refresh` spreads each cohort's dispatch over 6 to 9 minutes: `MAX_PAUSE_MS` 20 s → 120 s (Cowork cloud; Trevor, asked whether to spend the function time: "Do what you think is best and figure it out")
+- Why now: the full pass (4:45 to 5:27 PM PT) was measured to be the daily ~5 PM PT slow stretch (the entry and inbox answer of 5:45 PM PT). Each cohort of about 60 wallets was dispatched within about 3 minutes, and each wallet fans out to every collection.
+- The route's comment held this constant as a Vercel-spend decision for Trevor. The cost has fallen since it was written: a 12-hour gate lets 8 invocations a day dispatch, not 28. The change adds about 44 minutes a day of mostly-sleeping function time (about 60 wallets: 3 → 9 min; about 20: 1 → 6 min).
+- It spreads the same work; it does not shrink it. Cohorts are 14 minutes apart, so they still do not overlap, and `MAX_RUN_MS` (720 s) still fires the tail unpaced.
+- Tests: `__tests__/seed-wallet-refresh-dispatch-spread.test.ts` bounds flipped from the broken spread to the repaired one (still a spread, never the constant); reverting the constant turns 2 of them red. `npm run preflight` 6/6.
+- Read on Fri 12-11: failed pg_cron runs in the 5 PM PT hour (68 in 4 days before), sessions in IO wait at 5:01 to 5:20 PM PT (12 to 31 before), and the scheduled statement-level diff.
+- Revert: set `MAX_PAUSE_MS` back to `20_000` and `git revert` the test change (commit message "seed-wallet-refresh: spread each cohort's dispatch …").
+
 ### 2026-12-10 · 5:41 PM PT — 🗄 migration — `espn_search_tick()` logs one idle row a day, so the finished ESPN search lane stops reading as stalled (Cowork cloud; Trevor: "anything that's come up from handoffs or recent monitors")
 - Inbox `2026-12-11T0106Z` item 3: `espn-search-crosswalk` passed its 2,133-minute silence line while job 839 succeeds every 10 min. Confirmed in the body: an idle tick returned without a `pipeline_runs` row. The queue is finished (5,960 names done, 1 in error on its first try, 0 in flight).
 - Migration `20261211014148_audit_20261210_espn_search_crosswalk_idle_row`: the Golazos pattern (`20261210195457`). At most once per 24 h an idle tick logs a row with NULL counts and `extra.idle = true` (`names_done`, `names_in_flight`, `names_retrying`, `names_exhausted`); `ok = false` only when a name is out of tries and still in error. No watchlist change.
