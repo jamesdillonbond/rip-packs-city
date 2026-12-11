@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-10 · 5:41 PM PT — 🗄 migration — `espn_search_tick()` logs one idle row a day, so the finished ESPN search lane stops reading as stalled (Cowork cloud; Trevor: "anything that's come up from handoffs or recent monitors")
+- Inbox `2026-12-11T0106Z` item 3: `espn-search-crosswalk` passed its 2,133-minute silence line while job 839 succeeds every 10 min. Confirmed in the body: an idle tick returned without a `pipeline_runs` row. The queue is finished (5,960 names done, 1 in error on its first try, 0 in flight).
+- Migration `20261211014148_audit_20261210_espn_search_crosswalk_idle_row`: the Golazos pattern (`20261210195457`). At most once per 24 h an idle tick logs a row with NULL counts and `extra.idle = true` (`names_done`, `names_in_flight`, `names_retrying`, `names_exhausted`); `ok = false` only when a name is out of tries and still in error. No watchlist change.
+- Read back: `md5(prosrc)` `9a29cd4484f5a2fa6cd4f1cee937b12f` equals the file's body; anon and authenticated EXECUTE false, unchanged.
+- Revert: re-apply the `espn_search_tick()` block from `20261108231056` (md5 `c7a80f1c989aeb18dfe9632d6ffa562b`).
+
 ### 2026-12-10 · 4:25 PM PT — 🗄 migration — retired the lapsed `panini-sale-feed-status-refresh` cadence exemption (Cowork cloud; Trevor: "check sentinel status")
 - The sentinel's Cadence Collapse arm was at WARN only because this exemption passed its `review_by` (12-10). It was a bridge for the 11-28 cut from hourly to every 3 h, written to lapse once the 14-day baseline was clean.
 - Review: lapsed and no longer suppressing, and the same 4:04 PM PT sentinel run reports no lane below its own cadence (208 inspected). The lane runs 8 a day, all ok. Migration `20261211002549_audit_20261210_retire_lapsed_sale_feed_cadence_bridge` deletes the one row; 1 exemption remains (`moment-game-lines`, review by 12-14).

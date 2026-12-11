@@ -36,7 +36,7 @@ failure it documents.
 
 ## 2026-12-11 — 1 filing
 
-- [Daytime monitor 5:05 PM PT 12-10: evening IO spell recurs at the same hour as 12-09 (statement-timeout cluster 4:05–5:03 PM PT, pipelines + entity panels) + public_board_slow_count breach (v_topshot_parallel_premiums 18 s) + espn-search-crosswalk past its silence line while pg_cron 839 is green; SYMPTOMS, re-measure in a quiet window](2026-12-11T0106Z-rpc-daytime-monitor-evening-io-spell-recurs-at-the-same-hour-and-espn-search-crosswalk-idle-silence.md)
+- [↪ ANSWERED 12-10 5:45 PM PT (4:45–5:30 PM part has a measured trigger: the seed-wallet-refresh full pass, ~3,700 wallet-backfill runs; reads inside a wave not yet attributed, diff scheduled Fri 12-11 5:01 PM PT; item 3 espn idle row ✅ fixed) — Daytime monitor 5:05 PM PT 12-10: evening IO spell recurs at the same hour as 12-09 (statement-timeout cluster 4:05–5:03 PM PT, pipelines + entity panels) + public_board_slow_count breach (v_topshot_parallel_premiums 18 s) + espn-search-crosswalk past its silence line while pg_cron 839 is green; SYMPTOMS, re-measure in a quiet window](2026-12-11T0106Z-rpc-daytime-monitor-evening-io-spell-recurs-at-the-same-hour-and-espn-search-crosswalk-idle-silence.md)
 
 ## 2026-12-10 — 3 filings
 

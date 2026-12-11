@@ -1,6 +1,6 @@
 # Cowork autonomous pass — Wed 2026-12-09 9:08 PM PT → Thu 12-10 (Trevor: "work autonomously for the next 8 hours … fix any issues you encounter")
 
-**GREEN · 8 shipped (Panini collector walk, Candy card asks on chain, stats-sync chunk retry, wallet-backfill phase timings; 12-10: Golazos idle row, seeded-stats gate, UFC Hype bar, Candy ingest metadata retry) · oldest routed: Move a direct-read board to the snapshot ladder when board-census names it (Claude Code, standing rule) 6 nights.**
+**GREEN · 10 shipped (Panini collector walk, Candy card asks on chain, stats-sync chunk retry, wallet-backfill phase timings; 12-10: Golazos idle row, seeded-stats gate, UFC Hype bar, Candy ingest metadata retry, lapsed cadence exemption retired, ESPN search idle row) · oldest routed: Move a direct-read board to the snapshot ladder when board-census names it (Claude Code, standing rule) 6 nights.**
 
 > ⚠ Environment note, scoped to **this cloud session**: push worked from the cloud clone after `add_repo` (dry-run exit 0); no laptop folders were connected, so the mount lock / FREEZE file / stranded-output sweep were skipped (`docs/FREEZE.md` absent on origin). The Supabase MCP returned `Bad Gateway` for ~10 minutes around 10:05 PM PT while the site and the REST API answered normally from outside; it recovered on its own. Trevor's machine and Claude Code push normally. Nothing here is a fact about the repo.
 
@@ -79,6 +79,30 @@ Confirmed:
 Not fixed:
 
 - **`apply-fmv-haircut` 2:35 PM PT ran 6 of 9 legs.** In a slow database stretch All Day took 79 s and Panini hit the gateway timeout at 125 s, so the leg-start deadline skipped UFC and Top Shot. A dry run at 3:38 PM PT shows 2 Top Shot editions waiting for a cut ($235.50 in total), 0 UFC. My live re-run of the Top Shot leg through the MCP was killed by the statement timeout and wrote nothing. Those two stay high until the 2:35 PM PT run on 12-11. The route's own note already names the lasting fix: a second daily attempt with a ran-today gate. That needs the cron-job.org console.
+
+## Continued Thu 12-10 4:25 PM PT (Trevor: "Look for any other unfinished work … check sentinel status")
+
+Shipped:
+
+9. **Retired the lapsed `panini-sale-feed-status-refresh` cadence exemption — migration `20261211002549` (4:25 PM PT).** It was the only reason the sentinel's Cadence Collapse arm read WARN. The row was a bridge for the 11-28 schedule cut, had lapsed as designed, and the same sentinel run reported no lane below its cadence.
+10. **`espn_search_tick()` logs one idle row a day — migration `20261211014148` (5:41 PM PT).** The daytime monitor's 5:05 PM PT filing guessed the lane is finished and silent by design; the body and the queue confirm it (5,960 names done). Same pattern as the Golazos lane.
+
+Verified:
+
+- **UFC "Hype" on the rendered page (4:35 PM PT):** `/ufc-strike/analytics?range=ytd` shows "Hype" and no "Unknown".
+- **Candy ingest retry, first production run (5:10 PM PT):** 35 cards failed their first fetch (13 %, which would have failed the run), 24 recovered on the second attempt, 11 skipped (4 %), all `HTTP 429`. Run ok. It took 652 s inside the evening spell, against 363 to 436 s before; the limit is 800 s.
+
+## The ~5 PM spell: trigger measured, reads not yet attributed
+
+Most open daytime-monitor filings are jobs timing out around 5 PM PT, each marked "symptom, re-measure in a quiet window". I sampled the database live through today's window (full numbers in inbox `2026-12-11T0106Z`, answer section).
+
+- The 5 PM PT hour had 68 failed pg_cron runs in 4 days; almost every other hour had 0 to 5.
+- In the spell the database reads 2,000 to 3,000 blocks a second at 4 to 8 ms a block with 12 to 31 sessions waiting on disk. Out of it (5:40 PM PT): 7,281 a second at 0.59 ms, 3 waiting.
+- `wallet_moments_cache` takes about 60 % of the blocks read.
+- **Trigger:** `seed-wallet-refresh`. Two passes a day dispatch; the 4:45 to 5:27 PM PT one is the full pass (about 60 wallets in each of four cohorts at :45, :59, :13, :27, each wallet fanned out to every collection). That is about 3,700 `wallet-backfill*` runs in those two hours over 48 h, against 15 to 101 in an ordinary hour. The 4:45 AM PT pass dispatches about a third as many.
+- **Not explained:** the 4:05 to 4:22 PM PT cluster on 12-10, which precedes the first cohort.
+- **Not attributed:** which statement does the reads. The three wallet RPCs I snapshotted own about 10 % of the wave's reads. A full `pg_stat_statements` diff is scheduled inside tomorrow's wave: **Fri 12-11 5:01 PM PT, in this session** (a one-off check-in; if this thread is archived first, it does not run, and the query is in the inbox answer).
+- **Levers, none applied.** (a) Spread each cohort's dispatch over about 9 minutes (`MAX_PAUSE_MS` in `app/api/seed-wallet-refresh/route.ts`, 20 s → 120 s). The route's comment reserves this for Trevor because it adds Vercel function time: about 1.1 function-hours a day now that only 8 invocations a day dispatch. (b) A zero-spend cut of whatever the wave reads most, once attributed.
 
 Still to read: the next seeded-wallet walk (expect `stamp` unchanged, the no-change control) and the next large unseeded walk (expect `stamp` well under 1 s).
 

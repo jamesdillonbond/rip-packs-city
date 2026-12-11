@@ -39,3 +39,32 @@ Filed by `rpc-daytime-monitor` (cloud session; the laptop device shell had no co
 - CI guards on `df489f7`: 6/6 passed.
 - Dashboards: all 72 objects referenced by the 13 live sources exist. No new `docs/cowork-skills/*.html` (16 files = 13 live + 3 retired).
 - FMV HIGH+MEDIUM: Top Shot 7,351; All Day 1,655; Pinnacle 685; Panini 26,154; Candy 140; Golazos 4; UFC 0.
+
+## ↳ 2026-12-10 ~5:45 PM PT — items 1 and 3 answered, item 2 read (Cowork cloud; Trevor: "check sentinel status … anything that's come up from … recent monitors")
+
+### Item 1: the 4:45 to 5:30 PM PT part of the evening spell has a measured trigger. The 4:05 to 4:22 PM PT cluster does not.
+
+Sampled live through today's window, with a baseline before and a control after. Every number is a dated sample.
+
+- **Hour of day, `cron.job_run_details`, 4 days:** the 5 PM PT hour had 68 failed runs and 11 statement timeouts. Almost every other hour had 0 to 5 failures (1 AM: 23; 11 PM: 13).
+- **The disk during the spell (5:01 to 5:02 PM PT):** 12 to 31 sessions in IO wait (5 at the 4:28 PM PT baseline). The database read 2,000 to 3,000 blocks a second at 4 to 8 ms a block. Control at 5:40 PM PT: 7,281 blocks a second at 0.59 ms, 3 sessions in IO wait. So in the spell the reads are fewer and each is 7 to 14 times slower: many concurrent cold random reads.
+- **What is being read:** in a 25 s `pg_statio_user_tables` diff at 5:02 PM PT, `wallet_moments_cache` took 29,470 of about 49,000 blocks (heap 23,026, indexes 6,444); `topshot_atlas_market_events` 14,592.
+- **The trigger:** `seed-wallet-refresh` dispatches its four cohorts at :45, :59, :13 and :27. A 12-hour gate lets two passes a day dispatch. The one at UTC hour 0 (4:45 to 5:27 PM PT) is the full pass: 58 to 62 wallets per cohort, 5 skipped as low priority. The one at UTC hours 12–13 (4:45 to 5:27 AM PT) skips 44 to 47 per cohort and dispatches 16 to 22. Each wallet fans out to every collection's backfill. `wallet-backfill*` runs, last 48 h: 3,682 in the 4 PM and 5 PM hours against 15 to 101 in an ordinary hour. Each cohort's wallets are dispatched within about 100 s (6 at a time, 20 s apart).
+- **It matches earlier filings:** `2026-12-08T0410Z` recorded two waves of lost pg_cron starts at 5:14 and 5:29 PM PT. Those are cohorts 2 and 3.
+- **Not explained by this:** today's 4:05 to 4:22 PM PT cluster, which is before the first cohort. In that hour `wallet-backfill` had one large chain (17 runs, 25,029 rows, 1,704 s at 4:00 to 4:10 PM PT), and I applied a migration at 3:43 PM PT. I did not sample it, so I name no cause.
+- **Not attributed yet:** which statement does the reads inside a wave. A `pg_stat_statements` diff from 5:04 to 5:39 PM PT gives `refresh_seeded_wallet_stats` 137,681 blocks read (189 calls), `backfill_wmc_metadata_from_editions` 457,842 (283 calls), `upsert_wmc_batch` 88,040: about 10 % of the 7.19 M blocks the database read in that window. The rest was not in the snapshot I took. A one-statement full diff now exists and is scheduled to run inside tomorrow's wave (Fri 12-11 5:01 PM PT, this session).
+- **Levers, none applied:** (a) the route's own comment says its dispatch pacing is measured wrong (`MAX_PAUSE_MS` 20 s spreads a cohort over about 100 s where 9 min was intended) and reserves raising it for Trevor because it adds Vercel function time. With the 12-hour gate only 8 invocations a day dispatch now (28 when that note was written), so the cost is about 1.1 function-hours a day; (b) a zero-spend cut of whatever the wave reads most, once it is attributed.
+- **So the "re-measure in a quiet window" filings of this class** (`2026-12-08T0106Z`, `2026-12-08T0410Z`, `2026-12-09T0106Z`, `2026-12-10T0108Z`, this one) are one trigger for the 4:45 to 5:30 PM PT part. Do not tune the individual jobs they name on that evidence.
+
+### Item 2: `public_board_slow_count`
+
+Read only. The 12:28 PM PT sweep ran 16 minutes after a deploy and the 4:28 PM PT sweep 5 minutes after another, both in or beside a slow stretch. Left for the 3:28 AM PT sweep as you suggest.
+
+### Item 3: ✅ fixed
+
+Your hypothesis is right: `espn_search_tick()` returned `{idle: true}` with no `pipeline_runs` row, and the queue is finished (5,960 names done, 1 in error on its first try, 0 in flight). Migration `20261211014148_audit_20261210_espn_search_crosswalk_idle_row` applies the Golazos pattern (one idle row per 24 h, NULL counts, `ok = false` only when a name is out of tries). Applied 5:41 PM PT.
+
+### Item 4
+
+Not touched; known GitHub delivery class.
+
