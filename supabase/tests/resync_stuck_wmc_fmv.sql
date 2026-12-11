@@ -47,6 +47,9 @@ DECLARE
   v_err     text := NULL;
   v_failed_in   text := NULL;
   v_not_reached jsonb := '[]'::jsonb;
+  -- 2026-12-11: wall time per collection, the failed one included, so a kill names the leg that spent the budget.
+  v_t0      timestamptz;
+  v_ms      jsonb := '{}'::jsonb;
   -- Whole days since a fixed date: the visiting order starts one collection later each day.
   v_off     integer := (current_date - DATE '2026-01-01');
 BEGIN
@@ -71,6 +74,7 @@ BEGIN
   END;
   FOR v_i IN 1 .. coalesce(array_length(v_colls, 1), 0) LOOP
     v_coll := v_colls[v_i];
+    v_t0 := clock_timestamp();
     -- 2026-12-04: ONE BLOCK PER COLLECTION. Before, one block wrapped the whole loop, so a statement_timeout
     -- kill in the fourth collection rolled back the three already done (12-04 4:33 AM PT: 3,564 rows fixed in
     -- two collections, then killed at 600 s, nothing kept). Now a kill rolls back only the collection in flight.
@@ -107,6 +111,7 @@ BEGIN
       SELECT count(*)::int INTO v_n FROM upd;
       v_total := v_total + v_n;
       IF v_n > 0 THEN v_detail := v_detail || jsonb_build_object(v_coll::text, v_n); END IF;
+      v_ms := v_ms || jsonb_build_object(v_coll::text, (extract(epoch from clock_timestamp() - v_t0) * 1000)::int);
     EXCEPTION WHEN query_canceled OR OTHERS THEN
       -- Only THIS collection's update is rolled back; the collections before it stay written and stay counted.
       -- EXIT, never continue: the statement timer is not re-armed after a catch, so anything run after this
@@ -114,6 +119,7 @@ BEGIN
       v_ok := false;
       v_err := SQLSTATE || ': ' || SQLERRM;
       v_failed_in := v_coll::text;
+      v_ms := v_ms || jsonb_build_object(v_coll::text, (extract(epoch from clock_timestamp() - v_t0) * 1000)::int);
       v_not_reached := to_jsonb(v_colls[v_i + 1 :]);
       EXIT;
     END;
@@ -124,10 +130,11 @@ BEGIN
                                   jsonb_build_object('duration_ms', (extract(epoch from clock_timestamp() - v_started) * 1000)::int,
                                                      'via', CASE WHEN session_user = 'cron_heavy' THEN 'pg_cron' ELSE 'manual:' || session_user END, 'min_age', p_min_age::text,
                                                      'fixed_by_collection', v_detail,
+                                                     'ms_by_collection', v_ms,
                                                      'order', to_jsonb(coalesce(v_colls, '{}'::uuid[])),
                                                      'failed_in', v_failed_in,
                                                      'not_reached', v_not_reached));
-  RETURN jsonb_build_object('fixed', v_total, 'ok', v_ok, 'error', v_err, 'by_collection', v_detail,
+  RETURN jsonb_build_object('fixed', v_total, 'ok', v_ok, 'error', v_err, 'by_collection', v_detail, 'ms_by_collection', v_ms,
                             'failed_in', v_failed_in, 'not_reached', v_not_reached);
 END
 $function$;
@@ -190,6 +197,12 @@ SELECT _assert_eq((SELECT count(*)::text FROM pipeline_runs WHERE pipeline = 'wm
   '1', 'clean run: logged ok with rows_written = 6');
 SELECT _assert_eq((SELECT extra->>'failed_in' FROM pipeline_runs ORDER BY id DESC LIMIT 1), NULL, 'clean run: no failed_in');
 SELECT _assert_eq((SELECT extra->>'not_reached' FROM pipeline_runs ORDER BY id DESC LIMIT 1), '[]', 'clean run: nothing left unreached');
+-- 2026-12-11 (migration 20261211180007): every collection visited is timed, including one that fixed nothing, so a slow leg is
+-- named by the run that paid for it.
+SELECT _assert_eq((SELECT (SELECT count(*) FROM jsonb_object_keys(extra->'ms_by_collection'))::text FROM pipeline_runs ORDER BY id DESC LIMIT 1), '3',
+  'clean run: ms_by_collection has one entry per collection visited');
+SELECT _assert((SELECT bool_and((v.value)::text ~ '^[0-9]+$') FROM pipeline_runs pr, jsonb_each(pr.extra->'ms_by_collection') v WHERE pr.id = (SELECT max(id) FROM pipeline_runs)),
+  'clean run: each ms_by_collection value is a whole number of milliseconds');
 
 -- ── 2. The visiting order: only collections with wallet rows, rotated by day ─────────────────────
 SELECT _assert_eq((SELECT jsonb_array_length(extra->'order')::text FROM pipeline_runs ORDER BY id DESC LIMIT 1), '3',
@@ -226,6 +239,9 @@ SET LOCAL statement_timeout = 0;
 SELECT _assert_eq((SELECT r->>'ok' FROM _r WHERE label = 'killed'), 'false', '57014: the run reports ok=false');
 SELECT _assert((SELECT r->>'error' LIKE '57014:%statement timeout%' FROM _r WHERE label = 'killed'), '57014: the cancel text is recorded');
 SELECT _assert_eq((SELECT r->>'failed_in' FROM _r WHERE label = 'killed'), (SELECT second::text FROM _ord), '57014: failed_in names the collection in flight');
+SELECT _assert((SELECT (r->'ms_by_collection') ? (SELECT second::text FROM _ord) AND (r->'ms_by_collection') ? (SELECT first::text FROM _ord)
+                       AND NOT ((r->'ms_by_collection') ? (SELECT third::text FROM _ord)) FROM _r WHERE label = 'killed'),
+  '57014: the killed collection is timed too (that is the leg that spent the budget); the one not reached is not');
 SELECT _assert_eq((SELECT r->>'not_reached' FROM _r WHERE label = 'killed'), (SELECT jsonb_build_array(third)::text FROM _ord),
   '57014: the collection after it is named as not reached');
 -- The first collection's rows stayed written …
