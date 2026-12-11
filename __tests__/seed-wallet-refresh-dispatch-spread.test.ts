@@ -21,13 +21,12 @@
 // WAS the load-shed — without touching one line of pacing code. A test pinning the
 // constants would have stayed green straight through that regression.
 //
-// 🚨 READ THIS BEFORE "FIXING" A FAILURE HERE. These bounds encode the BROKEN
-// spread ON PURPOSE. The repair is known and verified (MAX_PAUSE_MS → 120_000,
-// which yields 6–9 min across the observed range) but is BLOCKED ON VERCEL SPEND:
-// it raises this route's wall time ~1.7 min → ~9 min at 28 invocations/day
-// ≈ 3.4 extra lambda-hours/day, and a Vercel spend-cap pause took the site down
-// for ~10h on 2026-09-10 with the cap raised only slightly after. That is Trevor's
-// call. If you are making it, flip MAX_PAUSE_MS and the two bounds marked BLOCKED.
+// ✅ REPAIRED 2026-12-10 (Trevor: "Do what you think is best and figure it out"): MAX_PAUSE_MS
+// 20 s → 120 s. Until then these bounds pinned the BROKEN spread on purpose, because the repair
+// was held as a Vercel-spend decision. Two measurements changed it: a 12-hour gate cut the
+// dispatching invocations from 28 a day to 8 (about 44 extra function-minutes a day, not 3.4
+// hours), and the full pass was measured to BE the daily ~5 PM PT slow stretch
+// (docs/reference/cron-and-schedulers.md, last section).
 import { describe, it, expect } from "vitest"
 import { dispatchPlan } from "@/app/api/seed-wallet-refresh/route"
 
@@ -35,33 +34,40 @@ import { dispatchPlan } from "@/app/api/seed-wallet-refresh/route"
 const OBSERVED_COHORT_SIZES = [23, 28, 29, 31]
 
 describe("wallet-backfill dispatch spread", () => {
-  it("BLOCKED: records the spread the code actually produces, not the 9 min promised", () => {
-    // 2026-09-13 production: 31 dispatches over ~1.7 min. 5 gaps x 20s = 100_000ms.
-    // This EXACT number was reproduced by the plan arithmetic before it was pinned,
-    // which is what confirmed the mechanism rather than a correlation.
-    expect(dispatchPlan(31).spreadMs).toBe(100_000)
-    expect(dispatchPlan(23).spreadMs).toBe(60_000)
-  })
-
-  it("BLOCKED: every observed cohort falls far short of TARGET_SPREAD_MS", () => {
-    // The gap between promise and behaviour, stated as an assertion so it cannot
-    // quietly stop being true in either direction.
-    for (const n of OBSERVED_COHORT_SIZES) {
+  it("spreads a full-pass cohort (~60 wallets) over the 9 minutes the header promises", () => {
+    // 2026-12-10 production: the UTC-hour-0 pass dispatches 58-62 wallets a cohort.
+    // 10-11 batches, 9-10 gaps: the computed pause (54-60 s) is under the clamp, so the
+    // TARGET binds and the spread is the target.
+    for (const n of [58, 60, 62]) {
       const plan = dispatchPlan(n)
-      expect(plan.spreadMs, `cohort ${n}`).toBeLessThan(9 * 60 * 1000)
-      expect(plan.pauseMs, `cohort ${n} is clamped, not computed`).toBe(20_000)
+      expect(plan.spreadMs, `cohort ${n}`).toBeGreaterThanOrEqual(8 * 60 * 1000)
+      expect(plan.spreadMs, `cohort ${n}`).toBeLessThanOrEqual(9 * 60 * 1000)
+      expect(plan.pauseMs, `cohort ${n} is computed, not clamped`).toBeLessThan(120_000)
     }
   })
 
-  it("the clamp — not the target — is what binds at real cohort sizes", () => {
-    // Reaching a 9-min spread at a 20s clamp needs >= 27 gaps, i.e. >= 163 tasks in
-    // ONE invocation. Cohorts run 23-31, so the target is unreachable by arithmetic
-    // and not by accident. THIS is the property that must survive any repair.
+  it("spreads every cohort size seen in production over at least 4 minutes (it was 1 to 3)", () => {
+    // 16-31: the UTC-hours-12-13 pass and the 2026-09-13 sizes. Before the repair these
+    // spread 60-100 s (dispatchPlan(31) was 100_000 ms, the ~1.7 min measured in production).
+    for (const n of [16, 20, 22, ...OBSERVED_COHORT_SIZES]) {
+      const plan = dispatchPlan(n)
+      expect(plan.spreadMs, `cohort ${n}`).toBeGreaterThanOrEqual(4 * 60 * 1000)
+      expect(plan.spreadMs, `cohort ${n}`).toBeLessThanOrEqual(9 * 60 * 1000)
+    }
+    // The old broken value, stated so a revert to the 20 s clamp cannot pass quietly.
+    expect(dispatchPlan(31).spreadMs).not.toBe(100_000)
+  })
+
+  it("a cohort never overlaps the next one (cohorts fire 14 minutes apart)", () => {
+    for (const n of [1, 6, 7, 16, 20, ...OBSERVED_COHORT_SIZES, 60, 62, 163, 400, 2000]) {
+      expect(dispatchPlan(n).spreadMs, `cohort ${n}`).toBeLessThan(14 * 60 * 1000)
+    }
+  })
+
+  it("the target — not the clamp — binds once a cohort is large enough to reach it", () => {
+    // 163 tasks = 28 batches = 27 gaps: 540 s / 27 = 20 s, far under the clamp.
     expect(dispatchPlan(163).pauseMs).toBe(20_000)
     expect(dispatchPlan(163).spreadMs).toBe(540_000)
-    for (const n of OBSERVED_COHORT_SIZES) {
-      expect(dispatchPlan(n).batches - 1, `cohort ${n} gap count`).toBeLessThan(27)
-    }
   })
 
   it("never lets the spread outrun the lambda budget, at any cohort size", () => {

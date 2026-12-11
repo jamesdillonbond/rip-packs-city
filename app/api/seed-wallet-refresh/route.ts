@@ -35,33 +35,33 @@ export const maxDuration = 800
 const DISPATCH_BATCH_SIZE = 6
 const TARGET_SPREAD_MS = 9 * 60 * 1000 // spread dispatch starts over ~9 min
 const MAX_RUN_MS = 720_000 // stop pausing past this; fire the remainder fast
-// 🚨 THIS VALUE IS MEASURED-WRONG AND DELIBERATELY NOT FIXED — IT IS BLOCKED ON
-// VERCEL SPEND, NOT ON ANALYSIS. Measured 2026-09-13 (PT): at 20_000 the 9-minute
-// TARGET_SPREAD_MS above is UNREACHABLE at any real cohort size. Reaching it with
-// 20s pauses needs gaps >= 540/20 = 27, i.e. >= 163 tasks in ONE invocation; the
-// cohort split (`of: 4`) puts 23-31 there, so 5 gaps x 20s = 100s. Four waves that
-// day spread 28/23/29/31 dispatches over 1.4/1.0/1.4/1.7 min, not ~9.
+// ── MAX_PAUSE_MS: 20 s → 120 s on 2026-12-10 (Trevor: "Do what you think is best and figure it out") ──
+// History, kept because the mechanism is easy to break again: measured 2026-09-13 (PT), at 20_000
+// the 9-minute TARGET_SPREAD_MS above was UNREACHABLE at any real cohort size. Reaching it with
+// 20 s pauses needs >= 27 gaps, i.e. >= 163 tasks in ONE invocation; the cohort split (`of: 4`)
+// puts 20-62 there. So the cohort split — which REDUCED per-run load — destroyed the pacing that
+// WAS the load-shed, without touching one line of pacing code. The repair (this constant) was
+// known and held as a Vercel-spend decision for Trevor: at 28 dispatching invocations a day it
+// meant ~3.4 extra lambda-hours a day, and a spend-cap pause had taken the site down on 09-10.
 //
-// ⭐ So the cohort split — which REDUCED per-run load — destroyed the pacing that
-// WAS the load-shed, without touching one line of pacing code.
+// What changed the answer (measured 2026-12-10):
+//   1. The cost fell. A 12-hour gate now lets only TWO passes a day dispatch, 8 invocations:
+//      four of ~60 wallets (UTC hour 0, 4:45-5:27 PM PT; 10 batches, 9 gaps: 3 min -> 9 min)
+//      and four of ~20 (UTC hours 12-13; 4 batches, 3 gaps: 1 min -> 6 min). That is about
+//      44 extra minutes of mostly-sleeping function time a day, not 3.4 hours.
+//   2. The harm was measured. The full pass IS the daily ~5 PM PT slow stretch: ~3,700
+//      wallet-backfill runs in two hours, 12-31 sessions waiting on disk, 68 failed pg_cron runs
+//      in that hour over 4 days against 0-5 in almost any other, and user-facing panels timing
+//      out at the US evening peak (docs/reference/cron-and-schedulers.md, last section).
+// At 120_000 a ~60-wallet cohort spreads over 9 min (pause 60 s) and a ~20-wallet one over 6 min
+// (pause 120 s). Cohorts are 14 min apart, so they still do not overlap. MAX_RUN_MS still fires
+// the tail unpaced past 720 s. This spreads the SAME work; it does not shrink it — the reads
+// inside a wave are still to be attributed and cut.
 //
-// ⛔ WHY IT STAYS 20_000 FOR NOW: the fix is a one-constant change to 120_000
-// (verified green, spread then 6-9 min across the observed range), but it raises
-// this route's wall time from ~1.7 min to ~9 min per invocation at 28 invocations/
-// day = ~3.4 EXTRA LAMBDA-HOURS/DAY, on the largest maxDuration on the platform.
-// On 2026-09-10 a Vercel SPEND-CAP pause took the site and ~20 HTTP lanes down for
-// ~10 h, and the cap was raised only slightly afterwards (docs/reference/
-// autonomous-tasks.md, #76). That is a Trevor decision, not an autonomous one.
-//
-// ⚠ The mitigation already in place is the cohort split itself: 28 orchestrators
-// over 100s is ~0.28/s against the 2026-06-10 incident's 8.4/s, so the practical
-// exposure is ~30x better than the incident even while this constant is wrong.
-// Raising it buys a further ~5.4x, which is real but not urgent.
-//
-// 👉 TO UNBLOCK: set this to 120_000 and flip the two bounds in
-// __tests__/seed-wallet-refresh-dispatch-spread.test.ts (they pin TODAY'S broken
-// spread on purpose, so this stays measured rather than forgotten).
-const MAX_PAUSE_MS = 20_000 // cap any single inter-batch pause
+// ⚠ If this route ever dispatches on more invocations a day again, re-do the cost arithmetic
+// before keeping this value. Pinned in __tests__/seed-wallet-refresh-dispatch-spread.test.ts
+// (a SPREAD, never a constant).
+const MAX_PAUSE_MS = 120_000 // cap any single inter-batch pause
 
 async function sleepMs(ms: number): Promise<void> {
   if (ms <= 0) return
