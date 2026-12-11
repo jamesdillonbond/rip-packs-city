@@ -12,7 +12,7 @@ import GlobalSiteHeader from "@/components/GlobalSiteHeader"
 import { PageContentAnchor } from "@/components/SkipToContent"
 import SiteFooter from "@/components/SiteFooter"
 import SupportChatConnected from "@/components/SupportChatConnected"
-import { OG_INHERITED } from "@/lib/seo"
+import { pageShareMetadata } from "@/lib/seo"
 import { publishedCollections } from "@/lib/collections"
 import { IA_GROUPS, resolveHref, visibleItems, DEFAULT_COLLECTION } from "@/lib/ia"
 
@@ -24,12 +24,15 @@ export function generateMetadata(): Metadata {
     alternates: { canonical: "https://www.rippackscity.com/help" },
     description:
       "Answers to common questions about Rip Packs City — adding your collection, how FMV works, alerts, your account — and how to reach the team.",
-    openGraph: {
-      ...OG_INHERITED,
-      title: "Help & Contact — Rip Packs City",
-      description: "How Rip Packs City works, and how to reach the team.",
-      images: [{ url: "https://www.rippackscity.com/api/og/default", width: 1200, height: 630, alt: "Rip Packs City" }],
-    },
+    // 2026-12-10: the page's own og:url, the current card (?v=2) and a twitter block.
+    // Before, twitter:title was the root's, so the link showed the homepage's title on X.
+    ...pageShareMetadata({
+      title: "Help & Contact",
+      brandJoin: "dash",
+      description:
+        "How Rip Packs City works, and how to reach the team.",
+      path: "/help",
+    }),
   }
 }
 

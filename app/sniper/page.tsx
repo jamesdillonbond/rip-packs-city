@@ -29,7 +29,7 @@ import LastCollectionShortcut from "@/components/hub/LastCollectionShortcut"
 import { publishedCollections } from "@/lib/collections"
 import { readBoardOrLive } from "@/lib/insights/board-cache"
 import { fetchDealsDefault } from "@/lib/insights/boards"
-import { OG_INHERITED } from "@/lib/seo"
+import { pageShareMetadata } from "@/lib/seo"
 import { formatAsOfPt, pickHubDeals, type SniperDealRow } from "@/lib/sniper/hub"
 import { fmtUsdWhole1000 as usd } from "@/lib/usd-format"
 
@@ -42,14 +42,15 @@ export function generateMetadata(): Metadata {
     alternates: { canonical: "https://www.rippackscity.com/sniper" },
     description:
       "The biggest discounts below fair market value right now across Flow collectibles, and a sniper for each collection — NBA Top Shot, NFL All Day, Disney Pinnacle and more.",
-    openGraph: {
-      ...OG_INHERITED,
-      title: "Sniper — Rip Packs City",
-      description: "Live deals below FMV across every collection RPC prices.",
-      // og:image — an openGraph object replaces the root's, images included (same
-      // gap /about and /help closed 2026-10-14; found again on these four 2026-11-06).
-      images: [{ url: "https://www.rippackscity.com/api/og/default", width: 1200, height: 630, alt: "Rip Packs City" }],
-    },
+    // 2026-12-10: the page's own og:url, the current card (?v=2) and a twitter block.
+    // Before, twitter:title was the root's, so the link showed the homepage's title on X.
+    ...pageShareMetadata({
+      title: "Sniper",
+      brandJoin: "dash",
+      description:
+        "Live deals below FMV across every collection RPC prices.",
+      path: "/sniper",
+    }),
   }
 }
 

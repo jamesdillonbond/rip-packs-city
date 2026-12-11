@@ -56,10 +56,23 @@
 // hasMore} for a BARE-hex owner, with `limit` clamped to 100 (measured 11-18;
 // 0xbd94cade097e50ac totalCount 3807, 0xdcd41c74d2dd0a66 its 3 locked moments).
 // Vercel's egress is firewalled by Atlas, so a page is one pg_net round trip:
-// atlas_allday_nfts_by_owner_begin + the shared atlas_await_response. Everything
+// atlas_allday_nfts_by_owner_begin + atlas_await_owner_page. Everything
 // said above about STALENESS still holds: augment the chain, never replace it,
 // never delete from it. The export names keep "Studio" so the caller's telemetry
 // (studio_ok, studio_count, …) stays comparable across the switch.
+
+// ── 2026-12-10: THE AWAIT RETURNS THREE FIELDS, NOT THE WHOLE RECORD ───────
+// Atlas answers each NFT with its full record (assets, badges, the whole
+// edition): a 100-NFT page is ~490 kB and this walk reads id, editionId and
+// serialNumber from it. Through the shared atlas_await_response every byte was
+// serialized by Postgres and sent to this function: 1,891 MB over the 6 hours
+// pg_net keeps, 1,352 MB of it in the 5 PM PT seed-wallet hour (measured 12-10).
+// atlas_await_owner_page is the same wait and the same envelope with the body
+// cut down in the database to {nfts:[{id,editionId,serialNumber,isLocked}],
+// pagination} — ~6 kB a page. Verified on 160 stored pages (15,529 NFTs): the
+// triples, their order and the pagination block are identical. A 200 body with
+// no nfts array comes back as nfts: null, which parseAtlasOwnerPage throws on.
+// Do NOT point this back at atlas_await_response to "share one function".
 
 // Atlas clamps limit to 100. 200 pages = 20,000 moments; the elapsed budget is
 // the real limiter. Pages go out in waves of PAGE_CONCURRENCY after page 0 has
@@ -135,7 +148,7 @@ export const atlasOwnerPageViaPgNet: AtlasOwnerPageFetcher = async (owner, offse
     const id = Number(begin.data)
     if (!Number.isFinite(id) || id <= 0) throw new Error("atlas begin returned no request id")
     const col = await boundedRead(
-      db.rpc("atlas_await_response", { p_request_id: id, p_max_ms: 10_000 }),
+      db.rpc("atlas_await_owner_page", { p_request_id: id, p_max_ms: 10_000 }),
       "allday-holdings/atlas-await",
       14_000,
     )

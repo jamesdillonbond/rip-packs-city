@@ -13,6 +13,8 @@ import { render, cleanup, waitFor, fireEvent } from "@testing-library/react"
 
 const signOutMock = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/auth/supabase-client", () => ({ signOut: signOutMock }))
+const trackMock = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/telemetry/track", () => ({ track: trackMock }))
 
 import SignOutButton from "@/components/auth/SignOutButton"
 
@@ -28,6 +30,7 @@ beforeEach(() => {
   fetchMock = vi.fn()
   vi.stubGlobal("fetch", fetchMock)
   signOutMock.mockReset()
+  trackMock.mockReset()
 })
 afterEach(() => {
   cleanup()
@@ -104,6 +107,37 @@ describe("SignOutButton", () => {
     fireEvent.click(getByRole("button"))
     fireEvent.click(getByText("Sign Out"))
     expect(signOutMock).toHaveBeenCalledTimes(1)
+  })
+
+  // 2026-12-10: a member was signed out from this panel 17 seconds after a first
+  // sign-in and did not get back in. Sign-outs had no event, so that could only be
+  // read from a missing auth session. The click is recorded before signOut(),
+  // which navigates away.
+  it("records the click before it signs out", async () => {
+    fetchMock.mockReturnValue(meResp("owner@example.com"))
+    const order: string[] = []
+    trackMock.mockImplementation(() => { order.push("track") })
+    signOutMock.mockImplementation(() => { order.push("signOut") })
+    const { container, getByRole, getByText } = render(<SignOutButton />)
+    await waitFor(() => expect(container.textContent).toContain("Me"))
+    fireEvent.click(getByRole("button"))
+    fireEvent.click(getByText("Sign Out"))
+    expect(order).toEqual(["track", "signOut"])
+    expect(trackMock).toHaveBeenCalledWith("sign-out-click", expect.objectContaining({ path: expect.any(String) }))
+    // Never the email.
+    expect(JSON.stringify(trackMock.mock.calls)).not.toContain("owner@example.com")
+  })
+
+  // Red fill is the site's "do this" colour. The control that ends the session
+  // must not be the only thing in the panel wearing it.
+  it("does not dress Sign Out as the primary action", async () => {
+    fetchMock.mockReturnValue(meResp("owner@example.com"))
+    const { container, getByRole, getByText } = render(<SignOutButton />)
+    await waitFor(() => expect(container.textContent).toContain("Me"))
+    fireEvent.click(getByRole("button"))
+    const btn = getByText("Sign Out") as HTMLButtonElement
+    expect(btn.style.background).not.toContain("rpc-red-fill")
+    expect(btn.style.background).toBe("transparent")
   })
 
   it("closes the dropdown on a click outside the widget", async () => {

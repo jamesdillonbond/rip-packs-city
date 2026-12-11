@@ -27,6 +27,11 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams
   const collection = sp.get("collection") || ""
   const slug = sp.get("slug") || ""
+  // `hub=1` (2026-12-10): the same montage dressed for the cross-collection
+  // franchise hub (/teams/<league>/<slug>) — lib/seo.ts hubCardImage. The eyebrow
+  // says HUB, and the edition count and aggregate FMV are left off: they are this
+  // one collection's figures, and the hub's title spans every collection.
+  const forHub = sp.get("hub") === "1"
   const coll = getCollectionByUrlSlug(collection)
   const accent = getCollection(collection)?.accent ?? null
   const label = coll?.displayName ?? "Rip Packs City"
@@ -54,13 +59,13 @@ export async function GET(req: NextRequest) {
   const edCount = detail.edition_count != null ? Number(detail.edition_count) : null
   const fmvTotal = detail.fmv_total_usd != null ? Number(detail.fmv_total_usd) : null
   return renderEntityOg({
-    eyebrow: `${label.toUpperCase()} · ${isFranchise ? "FRANCHISE" : "TEAM"}`,
+    eyebrow: forHub ? "TEAM HUB" : `${label.toUpperCase()} · ${isFranchise ? "FRANCHISE" : "TEAM"}`,
     title: detail.team_name ?? "Team",
     // A Pinnacle franchise counts PINS (the render catalog, 2026-09-26).
-    subtitle: edCount ? `${edCount.toLocaleString("en-US")} ${isFranchise ? (edCount === 1 ? "pin" : "pins") : (edCount === 1 ? "edition" : "editions")}` : null,
+    subtitle: forHub ? null : edCount ? `${edCount.toLocaleString("en-US")} ${isFranchise ? (edCount === 1 ? "pin" : "pins") : (edCount === 1 ? "edition" : "editions")}` : null,
     accent,
     images,
-    statLabel: fmvTotal && fmvTotal > 0 ? "Aggregate FMV" : null,
-    statValue: fmvTotal && fmvTotal > 0 ? fmtUsd(fmvTotal) : null,
+    statLabel: !forHub && fmvTotal && fmvTotal > 0 ? "Aggregate FMV" : null,
+    statValue: !forHub && fmvTotal && fmvTotal > 0 ? fmtUsd(fmvTotal) : null,
   })
 }

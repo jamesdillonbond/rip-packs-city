@@ -26,7 +26,7 @@ import { fetchTopSales, type TopSaleRow } from "@/lib/insights/top-sales"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { formatAsOfPt } from "@/lib/sniper/hub"
 import { fmtUsdWhole1000 as usd } from "@/lib/usd-format"
-import { OG_INHERITED } from "@/lib/seo"
+import { pageShareMetadata } from "@/lib/seo"
 
 // Five minutes, like /sniper. The pulse RPC is ~0.6 s; this keeps it off the
 // per-request path.
@@ -40,14 +40,15 @@ export function generateMetadata(): Metadata {
     alternates: { canonical: "https://www.rippackscity.com/market" },
     description:
       "24-hour sales and volume for every collection RPC tracks — NBA Top Shot, NFL All Day, Disney Pinnacle, Panini, Candy MLB and more — plus the week's biggest sales.",
-    openGraph: {
-      ...OG_INHERITED,
-      title: "Market — Rip Packs City",
-      description: "Sales and volume by collection, and the week's biggest sales.",
-      // og:image — an openGraph object replaces the root's, images included (same
-      // gap /about and /help closed 2026-10-14; found again on these four 2026-11-06).
-      images: [{ url: "https://www.rippackscity.com/api/og/default", width: 1200, height: 630, alt: "Rip Packs City" }],
-    },
+    // 2026-12-10: the page's own og:url, the current card (?v=2) and a twitter block.
+    // Before, twitter:title was the root's, so the link showed the homepage's title on X.
+    ...pageShareMetadata({
+      title: "Market",
+      brandJoin: "dash",
+      description:
+        "Sales and volume by collection, and the week's biggest sales.",
+      path: "/market",
+    }),
   }
 }
 

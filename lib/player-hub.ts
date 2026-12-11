@@ -152,6 +152,27 @@ export function routableEntries(hub: Pick<PlayerHub, "collections">): Array<{ en
 }
 
 /**
+ * Which collection's player card the hub borrows for its link preview, or null
+ * for the site's default card (2026-12-10; lib/seo.ts hubCardImage).
+ *
+ * The first routable entry: the RPC orders collections by editions, so that is
+ * the collection with the most of this player.
+ *
+ * ⛔ null when the name spans more than one sport. The page says those are
+ * different people and shows no portrait for the same reason (11-14): a card
+ * with one athlete's face under a name two athletes share would say they are one
+ * person. A NAME is not a PERSON.
+ */
+export function playerHubCardSource(hub: Pick<PlayerHub, "collections">): { collectionUrlSlug: string; playerSlug: string } | null {
+  const routable = routableEntries(hub)
+  if (routable.length === 0) return null
+  if (groupBySport(routable.map((r) => r.entry)).length > 1) return null
+  const first = routable[0]
+  if (!first.entry.player_slug) return null
+  return { collectionUrlSlug: first.collection.urlSlug, playerSlug: first.entry.player_slug }
+}
+
+/**
  * Group the hub's collections by sport — one group per (probable) PERSON.
  * A collection spanning two sports (4 Panini rows today) appears in both.
  * Groups order by total editions, entries keep the RPC's order (editions desc).

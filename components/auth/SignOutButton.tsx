@@ -15,6 +15,7 @@ import Link from "next/link"
 import AccountCta from "@/components/auth/AccountCta"
 import { signOut } from "@/lib/auth/supabase-client"
 import { fetchProfileMe } from "@/lib/auth/profile-me-client"
+import { track } from "@/lib/telemetry/track"
 
 function initialsFromEmail(email: string): string {
   const local = email.split("@")[0] ?? email
@@ -181,19 +182,31 @@ export default function SignOutButton() {
           >
             Profile
           </Link>
+          {/* 2026-12-10: Sign Out is the quiet control here, not the red one. Red fill
+              is this site's "do this" colour, and this panel's only other item is a
+              link to the page a new member is usually already on, so the one button
+              that looked like the next step was the one that ends the session. On
+              12-07 a member 17 seconds into a first sign-in (first visit, from
+              Google) was signed out from here, then failed two code entries and has
+              not been back: the only account of 49 signed in over 35 days with no
+              session left. One case, so the event below is what says whether it
+              recurs. It is sent before signOut() because that call navigates away. */}
           <button
-            onClick={() => { signOut() }}
+            onClick={() => {
+              track("sign-out-click", { path: typeof window !== "undefined" ? window.location.pathname : "" })
+              signOut()
+            }}
             style={{
               display: "block",
               width: "100%",
               fontFamily: "var(--font-display)",
-              fontWeight: 800,
+              fontWeight: 700,
               fontSize: 12,
               letterSpacing: "0.1em",
               textTransform: "uppercase",
-              color: "#fff",
-              background: "var(--rpc-red-fill)",
-              border: "none",
+              color: "rgba(255,255,255,0.72)",
+              background: "transparent",
+              border: "1px solid rgba(255,255,255,0.16)",
               padding: "8px 10px",
               borderRadius: 4,
               cursor: "pointer",

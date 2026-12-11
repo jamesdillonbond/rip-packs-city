@@ -40,6 +40,11 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams
   const collection = sp.get("collection") || ""
   const slug = sp.get("slug") || ""
+  // `hub=1` (2026-12-10): the same card dressed for the cross-collection player
+  // hub (/players/<slug>), which borrows it — lib/seo.ts hubCardImage. The art and
+  // name are this collection's; the eyebrow says HUB and the edition count is
+  // left off, because it is one collection's count under a page that spans several.
+  const forHub = sp.get("hub") === "1"
   const coll = getCollectionByUrlSlug(collection)
   const accent = getCollection(collection)?.accent ?? null
   const label = coll?.displayName ?? "Rip Packs City"
@@ -74,7 +79,9 @@ export async function GET(req: NextRequest) {
   const portrait = await ogImageDataUriFirst(candidates)
   const editions = detail.edition_count != null ? Number(detail.edition_count) : null
   return renderEntityOg({
-    eyebrow: `${label.toUpperCase()} · ${isCharacter ? "CHARACTER" : teamSubject ? "TEAM" : "PLAYER"}`,
+    eyebrow: forHub
+      ? `${isCharacter ? "CHARACTER" : teamSubject ? "TEAM" : "PLAYER"} HUB`
+      : `${label.toUpperCase()} · ${isCharacter ? "CHARACTER" : teamSubject ? "TEAM" : "PLAYER"}`,
     title: detail.name ?? "Player",
     subtitle: teamSubject ? null : (detail.team ?? null),
     accent,
@@ -86,7 +93,7 @@ export async function GET(req: NextRequest) {
     // outage from being cached as a blank card for a day.
     artFailed: candidates.length > 0 && !portrait,
     // A Pinnacle character counts PINS (the render catalog, 2026-09-26).
-    statLabel: editions ? (isCharacter ? "Pins" : "Editions") : null,
-    statValue: editions ? editions.toLocaleString("en-US") : null,
+    statLabel: editions && !forHub ? (isCharacter ? "Pins" : "Editions") : null,
+    statValue: editions && !forHub ? editions.toLocaleString("en-US") : null,
   })
 }

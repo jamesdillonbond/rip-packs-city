@@ -178,6 +178,39 @@ describe("apply-fmv-haircut — a kill at the wall is logged, not silent", () =>
     expect(ts.duration_ms).toBe(LEG_START_DEADLINE_MS + 1)
   })
 
+  // 2026-12-10 14:35 PT: Panini's leg (37 to 125 s, 0 rows examined on every day on
+  // record) ran ahead of Top Shot by slug order, timed out at 125 s, and the
+  // deadline skipped ufc_strike and nba_top_shot: the day's Top Shot haircuts did
+  // not run. Top Shot now runs before Panini, so the deadline can only cost the
+  // leg that had nothing to do.
+  it("runs Top Shot BEFORE the slow Panini leg, and a skipped Panini leg is still logged as a failure (12-10 14:35 PT)", async () => {
+    const PANINI = "11111111-2222-4333-8444-555555555555"
+    const UFC = "9b4824a8-736d-4a96-b450-8dcc0c46b023"
+    state.collections = [
+      { id: CANDY, slug: "candy_mlb" },
+      { id: TS, slug: "nba_top_shot" },
+      { id: AD, slug: "nfl_all_day" },
+      { id: PANINI, slug: "panini_blockchain" },
+      { id: UFC, slug: "ufc_strike" },
+    ]
+    // The 12-10 shape: All Day slow, Top Shot slow enough to pass the deadline.
+    state.legMs = { [AD]: 78_000, [TS]: LEG_START_DEADLINE_MS }
+    await live()
+    // Cheap legs in slug order, then Top Shot. Panini never starts.
+    expect(state.calls.filter((c) => c.startsWith("rpc:"))).toEqual([
+      `rpc:${CANDY}`, `rpc:${AD}`, `rpc:${UFC}`, `rpc:${TS}`,
+    ])
+    const run = state.runs[0]
+    const legs = run.p_extra.legs as Array<{ slug: string; ok: boolean; skipped?: boolean }>
+    expect(legs.find((l) => l.slug === "nba_top_shot")?.ok).toBe(true)
+    expect(legs.find((l) => l.slug === "ufc_strike")?.ok).toBe(true)
+    // Honest about the cost: the run is not ok, and it names the leg it skipped.
+    expect(run.p_ok).toBe(false)
+    expect(run.p_extra.legs_skipped).toBe(1)
+    expect(run.p_error).toContain("panini_blockchain")
+    expect(run.p_error).not.toContain("nba_top_shot")
+  })
+
   it("is the wall, not the leg count, that trips it — a single slow leg followed by cheap ones still terminates", async () => {
     state.legMs = { [CANDY]: LEG_START_DEADLINE_MS + 1 }
     await live()

@@ -24,7 +24,7 @@ import { Suspense, cache, type ReactNode } from "react"
 import Link from "next/link"
 import { notFound, permanentRedirect } from "next/navigation"
 import { isExhibitionTeamSlug } from "@/lib/team-denylist"
-import { NOT_FOUND_METADATA, franchiseHubMetadata, franchiseHubJsonLd } from "@/lib/seo"
+import { NOT_FOUND_METADATA, franchiseHubMetadata, franchiseHubJsonLd, hubCardImage } from "@/lib/seo"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 import { LEAGUES, type League } from "@/lib/teams"
 import {
@@ -34,6 +34,7 @@ import {
   fetchHubPanels,
   fetchPaniniHubPanel,
   franchiseHubPath,
+  franchiseHubCardSource,
   hubIsIndexable,
   paniniCoverage,
   parseHubParams,
@@ -94,6 +95,8 @@ export async function generateMetadata(props: { params: Promise<{ league: string
   }
   if (!hub) return NOT_FOUND_METADATA
   const canonical = `${SITE}${franchiseHubPath(hub.league, hub.team_slug)}`
+  // 2026-12-10: the hub's link preview borrows one collection's team card.
+  const card = franchiseHubCardSource(hub)
   return {
     // openGraph/twitter via the shared builder: a route that sets neither falls
     // through to the ROOT metadata and unfurls as the homepage.
@@ -101,6 +104,7 @@ export async function generateMetadata(props: { params: Promise<{ league: string
       name: `${hub.team_name} Collectibles Hub | ${leagueLabel(hub.league)}`,
       description: `Every ${hub.team_name} digital collectible Rip Packs City tracks, gathered in one place — editions, fair market value and 30-day market activity per collection.`,
       canonical,
+      image: card ? hubCardImage("team", card.collectionUrlSlug, card.teamSlug) : null,
     }),
     robots: hubIsIndexable(hub, await fetchPaniniHubPanelOnce(key.league, key.slug)) ? { index: true, follow: true } : { index: false, follow: true },
   }

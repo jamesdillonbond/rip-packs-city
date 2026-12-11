@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import RpcLogo from "@/components/RpcLogo";
 import SiteFooter from "@/components/SiteFooter";
-import { OG_INHERITED } from "@/lib/seo"
+import { pageShareMetadata } from "@/lib/seo"
 
 export function generateMetadata(): Metadata {
   return {
@@ -10,15 +10,15 @@ export function generateMetadata(): Metadata {
     alternates: { canonical: "https://www.rippackscity.com/privacy" },
     description:
       "How Rip Packs City collects, stores, and uses data — in plain English. Vendors, choices, cookies, and contact for deletion requests.",
-    openGraph: {
-      ...OG_INHERITED,
-      title: "Privacy Policy — Rip Packs City",
+    // 2026-12-10: the page's own og:url, the current card (?v=2) and a twitter block.
+    // Before, twitter:title was the root's, so the link showed the homepage's title on X.
+    ...pageShareMetadata({
+      title: "Privacy Policy",
+      brandJoin: "dash",
       description:
         "Plain-English privacy policy for Rip Packs City: what we collect, what we don't, where it's stored, and your choices.",
-      // og:image — an openGraph object replaces the root's, images included (same
-      // gap /about and /help closed 2026-10-14; found again on these four 2026-11-06).
-      images: [{ url: "https://www.rippackscity.com/api/og/default", width: 1200, height: 630, alt: "Rip Packs City" }],
-    },
+      path: "/privacy",
+    }),
   };
 }
 

@@ -120,7 +120,7 @@ const H = vi.hoisted(() => {
         if (name === "upsert_wmc_batch") return state.upsertResult
         // pg_net request id = offset + 1, so the await knows which page it is.
         if (name === "atlas_allday_nfts_by_owner_begin") return { data: params.p_offset + 1, error: null }
-        if (name === "atlas_await_response") {
+        if (name === "atlas_await_owner_page") {
           const a = state.atlas
           if (!a) return { data: { ok: false, status: null, error: "no response" }, error: null }
           if ("status" in a) return { data: { ok: false, status: a.status, error: `HTTP ${a.status}` }, error: null }

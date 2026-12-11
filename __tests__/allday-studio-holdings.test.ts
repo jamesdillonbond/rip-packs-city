@@ -255,3 +255,72 @@ describe("unionHoldingTriples", () => {
     expect(merged).toHaveLength(2)
   })
 })
+
+// 2026-12-10: the production fetcher awaits through atlas_await_owner_page, which
+// cuts the page down in the database. Atlas answers ~490 kB a page and this walk
+// reads three fields of it; through the shared atlas_await_response the whole body
+// crossed to the function (1.9 GB in six hours, measured). These pin the call and
+// the two things the slim body must keep meaning.
+describe("atlasOwnerPageViaPgNet (the production fetcher)", () => {
+  type Rpc = (name: string, params: Record<string, unknown>) => Promise<{ data: unknown; error: { message?: string } | null }>
+  async function withDb(rpc: Rpc) {
+    vi.resetModules()
+    const calls: Array<{ name: string; params: Record<string, unknown> }> = []
+    vi.doMock("@/lib/supabase", () => ({
+      supabaseAdmin: {
+        rpc: (name: string, params: Record<string, unknown>) => {
+          calls.push({ name, params })
+          return rpc(name, params)
+        },
+      },
+    }))
+    const mod = await import("@/lib/chains/flow/allday-studio-holdings")
+    return { fetchPage: mod.atlasOwnerPageViaPgNet, calls }
+  }
+
+  it("awaits through atlas_await_owner_page with the id begin returned, never the whole-body await", async () => {
+    const { fetchPage, calls } = await withDb(async (name) => {
+      if (name === "atlas_allday_nfts_by_owner_begin") return { data: 4242, error: null }
+      if (name === "atlas_await_owner_page") {
+        return {
+          data: {
+            ok: true,
+            body: {
+              nfts: [{ id: "6605288", editionId: "2783", serialNumber: "59", isLocked: true }],
+              pagination: { limit: "100", offset: "0", hasMore: false, totalCount: "1" },
+            },
+          },
+          error: null,
+        }
+      }
+      return { data: null, error: { message: `unexpected rpc ${name}` } }
+    })
+    const page = await fetchPage("dcd41c74d2dd0a66", 0)
+    expect(calls.map((c) => c.name)).toEqual(["atlas_allday_nfts_by_owner_begin", "atlas_await_owner_page"])
+    expect(calls[0].params).toEqual({ p_wallet: "0xdcd41c74d2dd0a66", p_offset: 0 })
+    expect(calls[1].params).toEqual({ p_request_id: 4242, p_max_ms: 10_000 })
+    expect(page.totalCount).toBe(1)
+    expect(page.hasMore).toBe(false)
+    expect(page.nfts).toEqual([{ id: "6605288", editionId: "2783", serialNumber: "59", isLocked: true }])
+  })
+
+  // The database answers nfts: null when Atlas's 200 body carried no array. That is
+  // a failed page. Read as an empty one, the caller would delete the wallet's rows.
+  it("throws on the slim body's nfts: null rather than reading it as holding nothing", async () => {
+    const { fetchPage } = await withDb(async (name) => {
+      if (name === "atlas_allday_nfts_by_owner_begin") return { data: 7, error: null }
+      return { data: { ok: true, body: { nfts: null, pagination: null } }, error: null }
+    })
+    await expect(fetchPage("dcd41c74d2dd0a66", 0)).rejects.toThrow(/no nfts array/)
+  })
+
+  it("asks once more after a 403, and reports the status when the second answer is also refused", async () => {
+    const { fetchPage, calls } = await withDb(async (name) => {
+      if (name === "atlas_allday_nfts_by_owner_begin") return { data: 9, error: null }
+      return { data: { ok: false, status: 403, error: "blocked" }, error: null }
+    })
+    await expect(fetchPage("dcd41c74d2dd0a66", 100)).rejects.toThrow(/atlas http_403/)
+    expect(calls.filter((c) => c.name === "atlas_await_owner_page")).toHaveLength(2)
+    expect(calls.some((c) => c.name === "atlas_await_response")).toBe(false)
+  })
+})

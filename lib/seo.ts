@@ -820,8 +820,19 @@ export function foldedTabShareMetadata(page: string, collectionId: string): Pick
 // Compare). This restates the page's own title, description and URL with the
 // site card. `path` is site-relative ("/trades/block"); `title` is the bare page
 // title, without the brand.
-export function pageShareMetadata(opts: { title: string; description: string; path: string }): Pick<Metadata, 'openGraph' | 'twitter'> {
-  const title = `${opts.title} | Rip Packs City`
+export function pageShareMetadata(opts: {
+  title: string
+  description: string
+  path: string
+  /**
+   * How the brand is joined on. "dash" keeps the "About — Rip Packs City" form the
+   * static pages have always shared with. The brand is appended HERE and never
+   * written at the call site: a `title:` literal carrying it is what the
+   * double-suffix guard bans.
+   */
+  brandJoin?: 'pipe' | 'dash'
+}): Pick<Metadata, 'openGraph' | 'twitter'> {
+  const title = `${opts.title} ${opts.brandJoin === 'dash' ? '—' : '|'} Rip Packs City`
   const images = ROOT_OG_CONTENT.images
   return {
     openGraph: {
@@ -1152,25 +1163,45 @@ function buildMeta(opts: {
 }
 
 /**
- * Franchise hub (`/teams/<league>/<slug>`). A hub spans every collection carrying
- * the team, so there is no per-collection OG card to point at; the default card is
- * used, but the share block carries the HUB's own title, description and URL.
- * Without this the page set only title/description/alternates, so `openGraph` and
- * `twitter` fell through to the ROOT metadata and a shared hub link unfurled as
- * the homepage (no og:url, homepage copy).
+ * The card image for a cross-collection hub (2026-12-10).
+ *
+ * A hub has no collection of its own, so until now it used the site's default
+ * card: 2,406 player hubs and 107 franchise hubs in the sitemap unfurled with a
+ * picture that named nobody. The per-collection entity cards already draw the
+ * right picture (the player's portrait or art, the team's top editions), so a hub
+ * borrows the card of ONE collection that carries it and asks for the hub
+ * dressing with `hub=1`: the eyebrow reads "PLAYER HUB" / "TEAM HUB", and the
+ * collection-scoped figures (edition count, aggregate FMV) are left off, because
+ * on a hub they would be one collection's number under a title that spans several.
+ *
+ * `slug` is that collection's own key for the subject (a player's `player_slug`,
+ * a franchise's `route_slug`), not the hub's.
  */
-export function franchiseHubMetadata(opts: { name: string; description: string; canonical: string }): Metadata {
+export function hubCardImage(kind: 'player' | 'team', collectionUrlSlug: string, slug: string): string {
+  return `${BASE_URL}/api/og/${kind}?collection=${encodeURIComponent(collectionUrlSlug)}&slug=${encodeURIComponent(slug)}&hub=1`
+}
+
+/**
+ * Franchise hub (`/teams/<league>/<slug>`). A hub spans every collection carrying
+ * the team, so there is no per-collection OG card to point at; the share block
+ * carries the HUB's own title, description and URL. Without this the page set only
+ * title/description/alternates, so `openGraph` and `twitter` fell through to the
+ * ROOT metadata and a shared hub link unfurled as the homepage (no og:url,
+ * homepage copy). `image` (2026-12-10) is a `hubCardImage()` URL when the hub has
+ * a collection to borrow a card from; without one the default card is used.
+ */
+export function franchiseHubMetadata(opts: { name: string; description: string; canonical: string; image?: string | null }): Metadata {
   // The brand is appended HERE, as an absolute title, never passed in from the
   // page: a page-level `title` literal carrying the brand is what the
   // double-suffix guard bans.
   const title = `${opts.name} | Rip Packs City`
-  return buildMeta({ title, description: opts.description, canonical: opts.canonical, image: null })
+  return buildMeta({ title, description: opts.description, canonical: opts.canonical, image: opts.image ?? null })
 }
 
 /** Player hub (/players/<slug>, 2026-10-22) — same contract as franchiseHubMetadata. */
-export function playerHubMetadata(opts: { name: string; description: string; canonical: string }): Metadata {
+export function playerHubMetadata(opts: { name: string; description: string; canonical: string; image?: string | null }): Metadata {
   const title = `${opts.name} | Rip Packs City`
-  return buildMeta({ title, description: opts.description, canonical: opts.canonical, image: null })
+  return buildMeta({ title, description: opts.description, canonical: opts.canonical, image: opts.image ?? null })
 }
 
 // Top Shot on-chain series number (UInt32) -> display name, per the series map

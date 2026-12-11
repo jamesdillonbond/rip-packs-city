@@ -3,7 +3,7 @@ import SupportChatConnected from "@/components/SupportChatConnected";
 import type { Metadata } from "next";
 import RpcLogo from "@/components/RpcLogo";
 import SiteFooter from "@/components/SiteFooter";
-import { OG_INHERITED, organizationEntityJsonLd } from "@/lib/seo"
+import { pageShareMetadata, organizationEntityJsonLd } from "@/lib/seo"
 import { publishedCollections } from "@/lib/collections"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 
@@ -18,16 +18,16 @@ export function generateMetadata(): Metadata {
     title: "About",
     alternates: { canonical: "https://www.rippackscity.com/about" },
     description:
-      "Rip Packs City is independent collector intelligence for the Flow blockchain — built in Portland, Oregon by an active community member.",
-    openGraph: {
-      ...OG_INHERITED,
-      title: "About — Rip Packs City",
+      "Rip Packs City is independent collector intelligence for digital collectibles — built in Portland, Oregon by an active community member.",
+    // 2026-12-10: the page's own og:url, the current card (?v=2) and a twitter block.
+    // Before, twitter:title was the root's, so the link showed the homepage's title on X.
+    ...pageShareMetadata({
+      title: "About",
+      brandJoin: "dash",
       description:
         `Born in Rip City. Built for every collector community we track — ${TRACKED}.`,
-      // 2026-10-14 (live audit): /about had twitter:image (inherited) but NO
-      // og:image — this openGraph object replaces the root's, images included.
-      images: [{ url: "https://www.rippackscity.com/api/og/default", width: 1200, height: 630, alt: "Rip Packs City" }],
-    },
+      path: "/about",
+    }),
   };
 }
 

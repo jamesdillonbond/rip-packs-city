@@ -14,6 +14,7 @@
 import Link from "next/link"
 import { FMV_RECENT_SALES_N, FMV_RECENT_SPAN_DAYS, FMV_RECENT_MIN_N } from "@/lib/fmv-recalc-math"
 import { fetchFmvAccuracyGate } from "@/lib/fmv-accuracy/fetchers"
+import { pageShareMetadata } from "@/lib/seo"
 import FmvAccuracyTable from "@/components/legal/FmvAccuracyTable"
 
 export const dynamic = "force-static"
@@ -23,11 +24,15 @@ export const dynamic = "force-static"
 // over a 10 s blip. One hour bounds that; the prose is unaffected.
 export const revalidate = 3600
 
+const METHODOLOGY_DESCRIPTION =
+  "How Rip Packs City calculates Fair Market Value: signals, when we show a price, and the explicit limits of what FMV does and doesn't account for."
+
 export const metadata = {
   title: "FMV Methodology",
   alternates: { canonical: "https://www.rippackscity.com/legal/fmv-methodology" },
-  description:
-    "How Rip Packs City calculates Fair Market Value: signals, when we show a price, and the explicit limits of what FMV does and doesn't account for.",
+  description: METHODOLOGY_DESCRIPTION,
+  // 2026-12-10: every FMV surface links here, and a pasted link showed the homepage's title.
+  ...pageShareMetadata({ title: "FMV Methodology", description: METHODOLOGY_DESCRIPTION, path: "/legal/fmv-methodology" }),
 }
 
 const PAGE_STYLE: React.CSSProperties = {

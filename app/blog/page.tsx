@@ -7,9 +7,16 @@
 import Link from "next/link"
 import SupportChatConnected from "@/components/SupportChatConnected"
 import { BLOG_POSTS, formatPostDate } from "@/lib/blog/posts"
+import { pageShareMetadata, publishedCollectionsPhrase } from "@/lib/seo"
 
 export const dynamic = "force-static"
 export const revalidate = 86400
+
+// 2026-12-10: the description named five Flow collections; the site prices more
+// than that and not only on Flow, so it reads the registry (the fix /about got on
+// 10-15). And the page set no share block, so a pasted /blog link showed the
+// homepage's title: pageShareMetadata restates this page's own.
+const BLOG_DESCRIPTION = `Data-driven analysis of digital collectibles: ${publishedCollectionsPhrase()}.`
 
 export const metadata = {
   title: "Blog",
@@ -18,8 +25,8 @@ export const metadata = {
     // RSS autodiscovery (<link rel="alternate" type="application/rss+xml">), 2026-10-11.
     types: { "application/rss+xml": "https://www.rippackscity.com/feed.xml" },
   },
-  description:
-    "Data-driven analysis of Flow blockchain collectibles: NBA Top Shot, NFL All Day, LaLiga Golazos, Disney Pinnacle, UFC Strike.",
+  description: BLOG_DESCRIPTION,
+  ...pageShareMetadata({ title: "Blog", description: BLOG_DESCRIPTION, path: "/blog" }),
 }
 
 // POSTS lives in lib/blog/posts.ts since 2026-10-11 — shared with each post's

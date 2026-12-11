@@ -74,6 +74,15 @@
 --                  device); a search counts as an ACTION only when typed (or untagged, i.e. before 12-06),
 --                  and the other three events above never do. "wallet pastes" keeps its old rule for rows
 --                  with no trigger and counts typed + url after it, since a pasted link is still a look-up.
+--   link-opened look-ups = (2026-12-10) a JS-running crawler opens binder links that carry a wallet
+--                  (`/<collection>/collection?wallet=…`), one page and a fresh vid each, under desktop-Chrome
+--                  user agents several versions old (Chrome/149–154 while 158 was current): 33 of the 70
+--                  "wallet pastes" for 12-06..12-10 (46 "browsers" against 13 real). It passes the client
+--                  `automated` check, so the tag from 12-06 does not catch it. A `trigger = url` look-up now
+--                  counts only when its visit is not `lone` (one page, no action, no ref, signed out, a vid
+--                  seen in no other visit); a typed look-up always counts. The excluded ones are their own
+--                  row. A person who opens a shared binder link and does nothing else is excluded with them:
+--                  that is a view of someone's binder, counted under page-views, not a look-up.
 WITH params AS (
   SELECT timestamptz '2026-11-03 08:00+00' AS s, timestamptz '2026-11-10 08:00+00' AS e
 ), ev AS (
@@ -129,6 +138,9 @@ UNION ALL SELECT 'external signed-in users', count(*)::text FROM signed
 UNION ALL SELECT 'source: ' || source, count(*)::text || ' visits (' || count(*) FILTER (WHERE pv = 1) || ' one-page)' FROM src GROUP BY source
 UNION ALL SELECT 'funnel: wallet pastes', count(*)::text || ' (' || count(DISTINCT metadata->>'vid') || ' browsers)' FROM ev WHERE feature_name = 'search-executed' AND metadata->>'input_kind' IN ('address', 'username')
     AND coalesce(metadata->>'trigger', 'typed') IN ('typed', 'url')
+    AND NOT (metadata->>'trigger' = 'url' AND metadata->>'sid' IN (SELECT sid FROM lone))
+UNION ALL SELECT 'excluded: link-opened look-ups by a browser that did nothing else', count(*)::text || ' (' || count(DISTINCT metadata->>'vid') || ' browsers)' FROM ev WHERE feature_name = 'search-executed' AND metadata->>'input_kind' IN ('address', 'username')
+    AND metadata->>'trigger' = 'url' AND metadata->>'sid' IN (SELECT sid FROM lone)
 UNION ALL SELECT 'funnel: share views (browser × page)', count(DISTINCT (metadata->>'vid') || '|' || (metadata->>'path'))::text || ' (' || count(*) || ' raw page-view events)' FROM ev WHERE feature_name = 'page-view' AND metadata->>'path' LIKE '/share/%'
 UNION ALL SELECT 'funnel: sign-in clicks · ' || coalesce(f.surface, '?'), count(*)::text
   FROM funnel_events f, params p

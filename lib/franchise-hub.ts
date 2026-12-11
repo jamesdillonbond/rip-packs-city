@@ -359,3 +359,21 @@ export function paniniSportNoun(sport: string): string {
   if (sport === "Womens Soccer") return "NWSL"
   return sport.toLowerCase()
 }
+
+/**
+ * Which collection's team card the hub borrows for its link preview, or null for
+ * the site's default card (2026-12-10; lib/seo.ts hubCardImage).
+ *
+ * The first mapped collection the app can route to, in the RPC's own order
+ * (`league_collections.display_order`), keyed by `route_slug` — the same key the
+ * hub's panels read that collection's team page with. A hub with no routable
+ * collection (a Panini-only league) has no card to borrow.
+ */
+export function franchiseHubCardSource(hub: Pick<FranchiseHub, "collections" | "route_slug">): { collectionUrlSlug: string; teamSlug: string } | null {
+  if (!hub.route_slug) return null
+  for (const c of hub.collections) {
+    const info = getCollectionByUuid(c.collection_id)
+    if (info) return { collectionUrlSlug: info.urlSlug, teamSlug: hub.route_slug }
+  }
+  return null
+}

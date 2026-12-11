@@ -49,6 +49,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { verifyAdminRequest, adminUnauthorizedResponse } from "@/lib/admin-auth";
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat";
+import { ownLookup } from "@/lib/safe-lookup";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -79,9 +80,18 @@ const TERMINAL_WRITE_RESERVE_MS = 30_000;
 const LEG_START_DEADLINE_MS = WALL_MS - GATEWAY_LEG_MAX_MS - TERMINAL_WRITE_RESERVE_MS;
 
 // Legs measured as the expensive ones; they run after every other leg (see
-// HEAVY LEG RUNS LAST in the live branch). `duration_ms` per leg in
+// HEAVY LEG RUNS LAST in the live branch), lowest rank first. `duration_ms` per leg in
 // pipeline_runs.extra.legs is the instrument to revisit this list with.
-const HEAVY_LAST_SLUGS = new Set<string>(["nba_top_shot"]);
+//
+// 2026-12-10: a rank, not a set, because there are now two. Panini's leg takes
+// 37 to 125 s and examined 0 rows on each of the three days pipeline_runs keeps;
+// on 12-10 it ran ahead of Top Shot by slug order, timed out at the gateway at
+// 125 s, and the deadline then skipped ufc_strike and nba_top_shot. Top Shot is
+// the leg that changes prices (4 to 6 a day). So Panini runs after it: when the
+// deadline costs a leg, it costs the one that had nothing to do. The run still
+// logs ok=false with the skipped leg named.
+const HEAVY_LAST_RANK: Readonly<Record<string, number>> = { nba_top_shot: 1, panini_blockchain: 2 };
+const heavyRank = (slug: string): number => ownLookup(HEAVY_LAST_RANK, slug) ?? 0;
 
 // CLAUDE.md infra block — long-form vocabulary keyed by the short-form
 // query-param tokens callers will pass.
@@ -274,9 +284,7 @@ export async function POST(req: NextRequest) {
     // cheap legs starved by one expensive one. Running the expensive leg LAST
     // means it is the only leg the deadline can ever cost; the cheap legs
     // always finish first. A stable sort, so the rest keep slug order.
-    legs = [...legs].sort(
-      (a, b) => Number(HEAVY_LAST_SLUGS.has(a.slug)) - Number(HEAVY_LAST_SLUGS.has(b.slug))
-    )
+    legs = [...legs].sort((a, b) => heavyRank(a.slug) - heavyRank(b.slug))
 
     const legResults: Array<{
       slug: string

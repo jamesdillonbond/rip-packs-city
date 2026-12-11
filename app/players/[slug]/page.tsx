@@ -22,7 +22,7 @@ import type { Metadata } from "next"
 import { Suspense, cache, type ReactNode } from "react"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
-import { NOT_FOUND_METADATA, playerHubMetadata, playerHubJsonLd } from "@/lib/seo"
+import { NOT_FOUND_METADATA, hubCardImage, playerHubMetadata, playerHubJsonLd } from "@/lib/seo"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 import {
   PLAYER_HUB_TOP_EDITIONS,
@@ -31,6 +31,7 @@ import {
   fetchPlayerHubPanels,
   groupBySport,
   parsePlayerHubSlug,
+  playerHubCardSource,
   playerHubIsIndexable,
   playerHubPath,
   routableEntries,
@@ -90,11 +91,15 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
   const description = sports.length > 1
     ? `Digital collectibles of every athlete named ${hub.name} that Rip Packs City tracks, grouped by sport (${sports.map((g) => g.label).join(", ")}) — ${collectionsPhrase(names)}: editions and fair market value per collection.`
     : `Every ${hub.name} digital collectible Rip Packs City tracks, gathered in one place — ${collectionsPhrase(names)}: editions and fair market value per collection.`
+  // 2026-12-10: the hub's link preview borrows one collection's player card
+  // (null, so the default card, when the name spans more than one athlete).
+  const card = playerHubCardSource(hub)
   return {
     ...playerHubMetadata({
       name: `${hub.name} Digital Collectibles`,
       description,
       canonical: `${SITE}${playerHubPath(hub.canonical_slug)}`,
+      image: card ? hubCardImage("player", card.collectionUrlSlug, card.playerSlug) : null,
     }),
     robots: playerHubIsIndexable(hub) ? { index: true, follow: true } : { index: false, follow: true },
   }

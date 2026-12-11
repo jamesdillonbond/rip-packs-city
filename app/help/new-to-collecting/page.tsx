@@ -27,7 +27,7 @@ import { PageContentAnchor } from "@/components/SkipToContent"
 import SiteFooter from "@/components/SiteFooter"
 import SectionJumpNav from "@/components/ui/SectionJumpNav"
 import SupportChatConnected from "@/components/SupportChatConnected"
-import { OG_INHERITED } from "@/lib/seo"
+import { pageShareMetadata } from "@/lib/seo"
 
 export function generateMetadata(): Metadata {
   return {
@@ -35,12 +35,15 @@ export function generateMetadata(): Metadata {
     alternates: { canonical: "https://www.rippackscity.com/help/new-to-collecting" },
     description:
       "A plain-English guide to digital collectibles, blockchains and wallets — which wallet each collection uses, how to add funds, and how Rip Packs City works across all of them.",
-    openGraph: {
-      ...OG_INHERITED,
-      title: "New to Digital Collectibles? Start Here — Rip Packs City",
-      description: "Digital collectibles, blockchains, wallets and funding, explained in plain English.",
-      images: [{ url: "https://www.rippackscity.com/api/og/default", width: 1200, height: 630, alt: "Rip Packs City" }],
-    },
+    // 2026-12-10: the page's own og:url, the current card (?v=2) and a twitter block.
+    // Before, twitter:title was the root's, so the link showed the homepage's title on X.
+    ...pageShareMetadata({
+      title: "New to Digital Collectibles? Start Here",
+      brandJoin: "dash",
+      description:
+        "Digital collectibles, blockchains, wallets and funding, explained in plain English.",
+      path: "/help/new-to-collecting",
+    }),
   }
 }
 
