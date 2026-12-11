@@ -201,4 +201,8 @@ All ten findings of the recurring-task audit were carried out on the scheduled-t
 
 **Verified:** every stored prompt equals its scripted build byte for byte (eight new, four updated in place). **Not verified:** none of them has run yet. First runs: monitor 2:30 PM PT today; nightly 1:01 AM 12-12; signups watch 8:45 AM 12-12; health check and health report Mon 12-14; data quality Tue 12-15; flow watch and dependency digest Wed 12-16; hygiene 12-24; strategy review and memory consolidation Jan 1. On each, read whether it found the repo attached with push.
 
-**Left as is:** the monthly deep audit prompt still has the 10-24 laptop-first push block (it was not one of the ten; its cloud fallback works).
+**After Trevor's 12:29 PM "Do what you think is best" (close-out 12:36 PM PT):**
+
+- **The monthly deep audit prompt is cloud-only too** (it runs next at 1:00 AM PT Tue 12-15 and would have tried the laptop first). Same check: stored copy identical to the scripted build, re-signed by the laptop.
+- **Database flag line:** stays at about 75 GB.
+- **Old disabled copies:** each is deleted once its replacement's first run is verified clean, and kept otherwise. Three one-time cloud tasks do that reading and write a line into `docs/reference/autonomous-tasks.md`: Sat 12-12 10:07 AM PT (nightly, monitor, signups watch; changes nothing), Wed 12-16 1:37 PM PT (six replacements and the deep audit; deletes the verified old copies), Sat Jan 2 10:17 AM PT (strategy review, memory consolidation, context hygiene; deletes the last two). A replacement that did not run cleanly keeps its old copy and gets an inbox filing.
