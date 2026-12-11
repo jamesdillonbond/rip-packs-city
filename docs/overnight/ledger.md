@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 12:40 PM PT — 🗂 data — WWE and Collegiate Panini products admitted to the card walk (Cowork cloud; Trevor: "We want all of it")
+
+- `walk_cards=true` + a note on WWE 1875 (898 grid listings), 2065 (402), 2105 (259) and Collegiate 1643 (907), 1771 (518). First seen 11-22 when those grids joined discovery; never admitted. The site already carries `wwe` / `collegiate` properties.
+- Capacity read before: 9,650 admitted editions > 7 d stale, stalest 211 h. The focus walker covers products admitted < 7 days with < 90 % catalogued, so these do not queue behind that backlog. Watch the > 7 d count over the next few days.
+- **Revert:** `UPDATE public.panini_products SET walk_cards = false WHERE set_id IN (1643, 1875, 1771, 2065, 2105);` (sets `admission_hold`, so discovery will not re-admit them).
+
 ### 2026-12-11 · 12:36 PM PT — 🗄 migration `20261211203347` + data — Panini products auto-admit to the card walk at 50+ listings within 14 days of first sighting; two unwalked drops admitted (Cowork cloud; Trevor: "Are we prepared for the panini drop that happened today?" → "Yes")
 
 - **Found:** Mangaverse Football (drop #1069, today 8 AM PT, 13,136 packs, sold out; set 2465, 649 grid listings) and Track Kings Racing (#1067, 12-04; set 2462, 794 listings) had `walk_cards=false`, so 0 cards / sales / prices on RPC. Admission had been by hand only; none since 11-22.
