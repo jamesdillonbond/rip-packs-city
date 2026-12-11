@@ -38,6 +38,20 @@ const st = vi.hoisted(() => ({
   hydrateFail: [] as string[],
   hydrateFailOnce: [] as string[],
   hydrateCalls: 0,
+  // seen-unchanged (2026-12-11): what the lookup answers, and what the route then marked seen
+  seenUnchanged: [] as { id: string; wallet: string; edition_key: string }[],
+  seenUnchangedError: null as string | null,
+  seenTouched: [] as { id: string; wallet: string; edition_key: string }[],
+  normalizedIds: [] as string[],
+}))
+
+// The lookup itself is pinned in __tests__/lib-candy-seen-unchanged.test.ts; here it answers what the test says.
+vi.mock("@/lib/candy/seen-unchanged", () => ({
+  findSeenUnchanged: async () => ({ seen: st.seenUnchangedError ? [] : st.seenUnchanged, error: st.seenUnchangedError }),
+  touchSeenUnchanged: async (_db: unknown, seen: { id: string; wallet: string; edition_key: string }[]) => {
+    st.seenTouched.push(...seen)
+    return { touched: seen.length, errors: 0 }
+  },
 }))
 
 // The census walks every Candy set (lib/chains/solana/candy-sets.ts, 2026-11-08).
@@ -138,7 +152,7 @@ vi.mock("@/lib/chains/solana/normalize", () => ({
   // burnt filter (a burnt pack is an OPENED pack and must still be recorded).
   isBurnt: (a: any) => a.kind === "burnt" || a.kind === "burntpack",
   isPack: (a: any) => a.kind === "pack" || a.kind === "burntpack",
-  normalizeEdition: (a: any) => ({ external_id: a.ed ?? null, collection_id: "c1", jersey_number: a.jersey ?? null }),
+  normalizeEdition: (a: any) => { if (a.id) st.normalizedIds.push(a.id); return { external_id: a.ed ?? null, collection_id: "c1", jersey_number: a.jersey ?? null } },
   normalizeSerial: (a: any) => ({ wallet_address: a.w ?? null, moment_id: a.m ?? null, tier: "COMMON", ...(a.bare === false ? { edition_key: a.ed } : {}) }),
   normalizePack: (a: any) => ({ token_mint: a.m ?? "p1", collection_id: "c1", is_burnt: a.kind === "burntpack" }),
 }))
@@ -157,6 +171,10 @@ beforeEach(() => {
   st.hydrateFail = []
   st.hydrateFailOnce = []
   st.hydrateCalls = 0
+  st.seenUnchanged = []
+  st.seenUnchangedError = null
+  st.seenTouched = []
+  st.normalizedIds = []
   st.linkCalls = 0
   st.linkResult = { data: { players_created: 0, editions_linked: 0 }, error: null }
   st.sets = [{ key: "base26", collectionAddress: "col-addr", writesPacks: true, editionKeyPrefix: null }]
@@ -627,3 +645,73 @@ describe("candy-editions — unhydrated assets", () => {
     expect(run.p_extra.hydrate_fail_reasons).toEqual({})
   })
 })
+
+// 2026-12-11 — the same ~266 Team Ball cards arrived without metadata on every run, were fetched from public
+// gateways each time, and failed the run 2 times in 5. A card whose stored row already names its current owner and
+// a complete edition is marked SEEN and nothing else: no fetch, no edition row, no holdings row.
+describe("candy-editions — an unhydrated card that is already stored, unchanged", () => {
+  async function walk() {
+    vi.stubEnv("INGEST_SECRET_TOKEN", "secret")
+    await POST(makeReq({ url: "https://t/api/ingest/candy-editions", auth: "Bearer secret" }))
+    await st.captured!()
+    return terminal()
+  }
+  const bare = (id: string) => ({ id, kind: "icon", bare: true, ed: "ball24:2024-reds-baseball", realEd: "ball24:2024-reds-baseball-core", w: "W", m: id })
+
+  it("is not fetched, is marked seen, and is counted in the set", async () => {
+    st.pages = [[bare("b1")]]
+    st.seenUnchanged = [{ id: "b1", wallet: "W", edition_key: "ball24:2024-reds-baseball-core" }]
+    const run = await walk()
+    expect(st.hydrateCalls).toBe(0)
+    expect(st.seenTouched.map((x) => x.id)).toEqual(["b1"])
+    expect(run.p_ok).toBe(true)
+    expect(run.p_extra.hydrated_reused).toBe(1)
+    expect(run.p_extra.hydrated_fetched).toBe(0)
+    expect(run.p_extra.wmc_touched).toBe(1)
+    expect(run.p_extra.serials_distinct).toBe(1)
+    expect(run.p_extra.editions_distinct).toBe(1)
+  })
+
+  // ⛔ The card is still UNHYDRATED. If it reached normalizeEdition it would be written under the name-only key
+  // ("ball24:2024-reds-baseball"), the 11-09 fabrication. Asserted on what was normalized AND on what was written.
+  it("never reaches normalizeEdition and writes no edition or holdings row", async () => {
+    st.pages = [[bare("b1"), { id: "h1", kind: "icon", ed: "ball24:x-core", w: "W", m: "h1" }]]
+    st.seenUnchanged = [{ id: "b1", wallet: "W", edition_key: "ball24:2024-reds-baseball-core" }]
+    await walk()
+    expect(st.normalizedIds).toEqual(["h1"])
+    expect(st.wmcRows.map((r: any) => r.moment_id)).toEqual(["h1"])
+    expect(JSON.stringify(st.wmcRows)).not.toContain("ball24:2024-reds-baseball")
+  })
+
+  it("a card the lookup does not name is fetched exactly as before, beside one that is", async () => {
+    st.pages = [[bare("b1"), bare("b2")]]
+    st.seenUnchanged = [{ id: "b1", wallet: "W", edition_key: "ball24:2024-reds-baseball-core" }]
+    const run = await walk()
+    expect(st.hydrateCalls).toBe(1)
+    expect(st.wmcRows.map((r: any) => r.moment_id)).toEqual(["b2"])
+    expect(run.p_extra.hydrated_reused).toBe(1)
+    expect(run.p_extra.hydrated_fetched).toBe(1)
+  })
+
+  it("a failed lookup reuses nothing: every card is fetched, and the run says the lookup failed", async () => {
+    st.pages = [[bare("b1")]]
+    st.seenUnchanged = [{ id: "b1", wallet: "W", edition_key: "ball24:2024-reds-baseball-core" }]
+    st.seenUnchangedError = "holdings read: timeout"
+    const run = await walk()
+    expect(st.hydrateCalls).toBe(1)
+    expect(st.seenTouched).toEqual([])
+    expect(st.wmcRows.map((r: any) => r.moment_id)).toEqual(["b1"])
+    expect(run.p_extra.hydrated_reused).toBe(0)
+    expect(run.p_extra.seen_unchanged_read_errors).toBe(1)
+  })
+
+  it("the >10% rule is over the cards that were FETCHED: one failed fetch still fails the run", async () => {
+    st.pages = [[bare("b1"), bare("b2")]]
+    st.seenUnchanged = [{ id: "b1", wallet: "W", edition_key: "ball24:2024-reds-baseball-core" }]
+    st.hydrateFail = ["b2"]
+    const run = await walk()
+    expect(run.p_ok).toBe(false)
+    expect(String(run.p_error)).toMatch(/metadata fetch failed for 1 of 1/)
+  })
+})
+

@@ -17,6 +17,7 @@ import { dasSourceStats, dasSourceStatsSince, paginateGroup, type DasAsset } fro
 import { failureClass, hydrateFromJsonUri, isUnhydrated } from "@/lib/chains/solana/hydrate"
 import { attributeEscrowHeldToSellers } from "@/lib/chains/solana/escrow"
 import { CANDY_SETS } from "@/lib/chains/solana/candy-sets"
+import { findSeenUnchanged, touchSeenUnchanged } from "@/lib/candy/seen-unchanged"
 import {
   CANDY_MLB_SLUG,
   candyDiscoveryReady,
@@ -205,6 +206,10 @@ async function handleIngest(req: NextRequest) {
     let hydratedFetched = 0
     let unhydratedSkipped = 0
     let hydrateRetried = 0
+    let hydratedReused = 0
+    let seenUnchangedReadErrors = 0
+    let wmcTouched = 0
+    let wmcTouchErrors = 0
     let hydrateRecovered = 0
     const hydrateFailReasons: Record<string, number> = {}
     let packRowsWritten = 0
@@ -258,8 +263,33 @@ async function handleIngest(req: NextRequest) {
         // sealed-vs-opened split. Cards keep the old behaviour — a burnt card
         // never creates or refreshes an editions/wmc row.
         const raw = items as DasAsset[]
-        const needs = raw.filter((a) => isUnhydrated(a))
-        let pageAssets = raw
+        // 2026-12-11 SEEN, UNCHANGED (lib/candy/seen-unchanged.ts): an unhydrated card whose stored row
+        // already names its current owner and a complete edition needs no metadata fetch and no write
+        // beyond "seen". The same ~266 Team Ball cards were fetched from public gateways on every run
+        // and failed the run 2 times in 5. A read error here reuses nothing: every card is fetched.
+        const unchanged = await findSeenUnchanged(supabaseAdmin as any, raw)
+        if (unchanged.error) {
+          seenUnchangedReadErrors++
+          console.log(`[${PIPELINE_NAME}] seen-unchanged read err: ${unchanged.error}`)
+        }
+        const unchangedIds = new Set(unchanged.seen.map((u) => u.id))
+        if (unchanged.seen.length > 0) {
+          hydratedReused += unchanged.seen.length
+          for (const u of unchanged.seen) {
+            distinctMints.add(u.id)
+            setMints.add(u.id)
+            distinctEditionKeys.add(u.edition_key)
+            setEditionKeys.add(u.edition_key)
+          }
+          const t = await touchSeenUnchanged(supabaseAdmin as any, unchanged.seen)
+          wmcTouched += t.touched
+          wmcTouchErrors += t.errors
+        }
+        const needs = raw.filter((a) => isUnhydrated(a) && !unchangedIds.has(a.id))
+        // ⛔ A card marked seen-unchanged is still UNHYDRATED: it must never reach normalizeEdition
+        // below, or it is written under a name-only key (the 11-09 fabrication). Dropped here, before
+        // anything reads the page.
+        let pageAssets = unchangedIds.size > 0 ? raw.filter((a) => !unchangedIds.has(a.id)) : raw
         if (needs.length) {
           const h = await hydrateFromJsonUri(needs)
           let hydrated = h.hydrated
@@ -284,7 +314,7 @@ async function handleIngest(req: NextRequest) {
             hydrateFailReasons[k] = (hydrateFailReasons[k] ?? 0) + 1
           }
           const byId = new Map(hydrated.map((a) => [a.id, a]))
-          pageAssets = raw.flatMap((a) => (isUnhydrated(a) ? (byId.has(a.id) ? [byId.get(a.id)!] : []) : [a]))
+          pageAssets = pageAssets.flatMap((a) => (isUnhydrated(a) ? (byId.has(a.id) ? [byId.get(a.id)!] : []) : [a]))
         }
         const packAssets: DasAsset[] = []
         const live = pageAssets.filter((a) => {
@@ -484,6 +514,10 @@ async function handleIngest(req: NextRequest) {
         burnt_skipped: burntSkipped,
         hydrated_fetched: hydratedFetched,
         unhydrated_skipped: unhydratedSkipped,
+        hydrated_reused: hydratedReused,
+        seen_unchanged_read_errors: seenUnchangedReadErrors,
+        wmc_touched: wmcTouched,
+        wmc_touch_errors: wmcTouchErrors,
         hydrate_retried: hydrateRetried,
         hydrate_recovered: hydrateRecovered,
         hydrate_fail_reasons: hydrateFailReasons,
