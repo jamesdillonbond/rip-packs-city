@@ -106,6 +106,20 @@ Most open daytime-monitor filings are jobs timing out around 5 PM PT, each marke
 - **Lever (b), still open:** a zero-spend cut of whatever the wave reads most, once attributed.
 - **Read on Fri 12-11, 5:00 to 5:30 PM PT:** failed pg_cron runs in the 5 PM hour (68 in 4 days before), sessions in IO wait (12 to 31 before), `seed-wallet-refresh` rows about 9 minutes from `started` to `complete`, and the statement-level diff.
 
+## Continued Thu 12-10 6:00 PM PT (Trevor: "Keep going")
+
+Measured and left (with the reason):
+
+- **Top Movers on a large collection takes 17 s in a quiet window and times out at 25 s when busy** (`/api/profile/top-movers`, 2 timeouts at 3:44 PM PT for one signed-in collector with 20,384 Moments / 10,778 editions). The cost is one cold `fmv_snapshots` probe per owned edition for the price 7 days ago: 109.8k buffers, 13.9 s of IO for 9,945 probes. I tested the cheap reorder (keep only editions that traded in the window before probing): 6,481 of 10,778 traded, 97.8k buffers, an 11 % saving, so not shipped. The lever that would work is a small always-hot table of each edition's price 1, 7 and 30 days ago, refreshed hourly. That is a new table, a cron and a change of price basis (up to an hour old), so it is queued, not improvised.
+- **All Day lock re-verification writes** (`lib/allday-lock.ts` stamps `lock_checked_at` on every unchanged row once a day): 236,207 rows stamped in 24 h, each a non-HOT update across the cache's indexes (the table's HOT share is 3.5 %). Already tuned on 10-04 from 2.6 M a day. Re-verifying every 3 days would cut it threefold but makes a lock change up to 3 days late in the trade-room picker, so it stays unless tomorrow's wave attribution points at it.
+- **`refresh_wallet_pack_value_cache(90)` (job 913) and the 120 s cap:** it runs to its 90 s budget by design (p50 92 s every day for 8 days), so a slow stretch pushes it over (3 kills in 4 days). Not creeping. Left.
+- **`backfill-offer-fill-sales` silence:** GitHub delivered a run at 5:58 PM PT; about 1.5 runs a day lately against the 7 to 8 R61 expects. Known delivery class, not re-filed.
+- **Vercel errors, last 3 h (24 groups):** every one is a read timing out between 3:39 and 5:15 PM PT. None comes from today's ships.
+
+New queue item:
+
+13. **[P3, Claude Code, new] Top Movers price-as-of table** (above). Gate: the gainers and losers for five sampled wallets match the live function's at the refresh instant, and the 20,384-Moment wallet reads under 3 s cold.
+
 Still to read: the next seeded-wallet walk (expect `stamp` unchanged, the no-change control) and the next large unseeded walk (expect `stamp` well under 1 s).
 
 ## Closed since the 12-09 overnight handoff
