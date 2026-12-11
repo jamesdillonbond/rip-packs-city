@@ -69,6 +69,14 @@
 -- depended on the budget, so none was re-pinned; one was ADDED at the end (budget headroom),
 -- proven red against the 11-14 body.
 
+-- ⚠ RE-PINNED 2026-12-11 onto supabase/migrations/20261211222320_audit_20261211_rwfc_steps_by_holder_rows.sql.
+-- One change: a loop step stops at 500 wmc holder rows as well as at 5 editions (its first
+-- edition always goes), and a step the slowest rate seen so far projects past
+-- statement_timeout - 5 s is not started. No assertion above depended on the step size;
+-- five were ADDED at the end (a heavy edition and the light ones behind it all land; the step
+-- is cut at 500 holder rows and pops what it sized; the projected-overrun exit), red against the
+-- 11-25 body and against planted defects (no cap; no first-edition rule) on 12-11.
+
 BEGIN;
 
 CREATE TYPE public.fmv_confidence AS ENUM ('HIGH', 'MEDIUM', 'LOW', 'ASK_ONLY', 'SALES_ONLY', 'STALE', 'NO_DATA');
@@ -124,7 +132,22 @@ DECLARE
   v_budget     interval;
   v_deadline   timestamptz;
   -- Sized to fit the SMALLEST caller budget (service_role 30s), never scaled up.
+  -- 2026-12-11: now a CEILING on editions per step, not the step size. See v_step_rows_cap.
   v_chunk      constant integer := 5;
+  -- 2026-12-11: a step also stops at this many wmc holder rows (its first edition is always
+  -- taken, however large). Five editions used to be one step whatever they held: p90 837 and
+  -- max 2,896 holder rows per edition (editions this lane applied in the hour to 2:30 PM PT
+  -- 12-11) at ~5 ms per row is a 13-20 s step under the route's 10 s budget, which is how
+  -- route ticks reached 23 s and 22 of them (12-10 to 2 PM PT 12-11) hit the 30 s kill (whole tick rolled back).
+  v_step_rows_cap constant integer := 500;
+  -- Holder counts stop here, so a count costs at most this many index entries per edition.
+  v_count_cap  constant integer := 5000;
+  v_hard       timestamptz;           -- statement_timeout minus 5 s; NULL when unset
+  v_ids        uuid[];
+  v_step_rows  integer;
+  v_step_start timestamptz;
+  v_ms_per_row double precision := 0; -- slowest rate seen this run, per counted holder row
+  v_steps      integer := 0;
   -- 2026-11-14 (#248): how far behind its run start the cursor stops. fmv-recalc stamps
   -- snapshots with its transaction start and commits ~50 s later; a tick inside that
   -- window must not advance past a batch it could not yet see.
@@ -158,6 +181,11 @@ BEGIN
                          interval '5 seconds');
   END IF;
   v_deadline := clock_timestamp() + v_budget;
+  -- 2026-12-11: the deadline is checked only after a step, so also refuse to START a step
+  -- the slowest rate seen so far says would end past the kill.
+  IF v_timeout_ms IS NOT NULL AND v_timeout_ms > 0 THEN
+    v_hard := v_run_start + make_interval(secs => (v_timeout_ms / 1000.0) - 5);
+  END IF;
 
   SELECT last_cutoff INTO v_cutoff FROM public.rwfc_state WHERE id = 1;
   IF v_cutoff IS NULL THEN
@@ -212,11 +240,43 @@ BEGIN
    );
 
   LOOP
+    -- 2026-12-11: this step = the oldest editions in queue order, up to v_chunk of them,
+    -- while their holder rows stay within v_step_rows_cap (the first one always goes).
+    -- edition_id breaks computed_at ties so the step and the cursor agree on the order.
+    WITH nxt AS (
+      SELECT r.edition_id, r.computed_at,
+             (SELECT count(*)::int FROM (
+                SELECT 1
+                  FROM public.editions e
+                  JOIN public.wallet_moments_cache w
+                    ON w.collection_id = e.collection_id
+                   AND w.edition_key   = e.external_id
+                 WHERE e.id = r.edition_id
+                 LIMIT v_count_cap) h) AS holders
+        FROM _rwfc_recent r
+       ORDER BY r.computed_at, r.edition_id
+       LIMIT v_chunk
+    ),
+    run AS (
+      SELECT edition_id, holders,
+             row_number() OVER (ORDER BY computed_at, edition_id) AS rn,
+             sum(holders) OVER (ORDER BY computed_at, edition_id) AS cum
+        FROM nxt
+    )
+    SELECT array_agg(edition_id ORDER BY rn), COALESCE(sum(holders), 0)::int
+      INTO v_ids, v_step_rows
+      FROM run
+     WHERE rn = 1 OR cum <= v_step_rows_cap;
+
+    EXIT WHEN v_steps > 0
+          AND v_hard IS NOT NULL
+          AND clock_timestamp() + make_interval(secs => v_step_rows * v_ms_per_row / 1000.0) > v_hard;
+
+    v_step_start := clock_timestamp();
+
     WITH popped AS (
       DELETE FROM _rwfc_recent
-       WHERE edition_id IN (
-         SELECT edition_id FROM _rwfc_recent ORDER BY computed_at LIMIT v_chunk
-       )
+       WHERE edition_id = ANY (v_ids)
       RETURNING edition_id
     ),
     latest_fmv AS MATERIALIZED (
@@ -259,6 +319,9 @@ BEGIN
     SELECT COUNT(*)::int INTO v_batch FROM updated;
 
     v_total := v_total + COALESCE(v_batch, 0);
+    v_steps := v_steps + 1;
+    v_ms_per_row := GREATEST(v_ms_per_row,
+      extract(epoch FROM clock_timestamp() - v_step_start) * 1000.0 / GREATEST(v_step_rows, 1));
 
     EXIT WHEN NOT EXISTS (SELECT 1 FROM _rwfc_recent);
     EXIT WHEN clock_timestamp() > v_deadline;
@@ -472,5 +535,43 @@ SELECT _assert_eq(
   extract(epoch FROM GREATEST(LEAST(make_interval(secs => 600 * 0.6), make_interval(secs => 600 - 20)),
                               interval '5 seconds'))::int::text, '360',
   'cron_heavy 600 s -> 360 s budget, unchanged');
+
+-- ── 2026-12-11: a step is bounded by HOLDER ROWS, not only by editions ─────
+-- Five editions were one step whatever they held; a step of five heavy editions ran 13-20 s
+-- under the route's 10 s budget and into its 30 s kill. Edition 4 holds 600 rows (over the
+-- 500-row cap) and is queued first, so it must be a step of its own, and the four light
+-- editions after it still all land within the same run.
+INSERT INTO public.editions (id, collection_id, external_id)
+SELECT ('44444444-4444-4444-4444-44444444444' || g)::uuid, '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'heavy:' || g
+  FROM generate_series(0, 4) g;
+INSERT INTO public.wallet_moments_cache (wallet_address, collection_id, edition_key, fmv_usd, fmv_confidence)
+SELECT '0xH' || i, '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'heavy:0', 1.00, 'LOW'
+  FROM generate_series(1, 600) i;
+INSERT INTO public.wallet_moments_cache (wallet_address, collection_id, edition_key, fmv_usd, fmv_confidence)
+SELECT '0xL' || g, '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'heavy:' || g, 1.00, 'LOW'
+  FROM generate_series(1, 4) g;
+INSERT INTO public.fmv_snapshots (edition_id, fmv_usd, confidence, computed_at)
+SELECT ('44444444-4444-4444-4444-44444444444' || g)::uuid, 7.00, 'LOW', clock_timestamp() - make_interval(secs => 60 - g)
+  FROM generate_series(0, 4) g;
+UPDATE public.rwfc_state SET last_cutoff = clock_timestamp() - interval '2 minutes';
+SELECT _assert_eq(public.refresh_wmc_fmv_changed()::text, '604',
+  'a heavy edition and the light ones queued behind it are all applied in one run');
+SELECT _assert_eq(
+  (SELECT count(*)::text FROM public.wallet_moments_cache WHERE edition_key LIKE 'heavy:%' AND fmv_usd = 7.00), '604',
+  'every holder row takes the new price');
+SELECT _assert_eq(
+  (regexp_count((SELECT prosrc FROM pg_proc WHERE oid = 'public.refresh_wmc_fmv_changed(integer,integer)'::regprocedure),
+                'cum <= v_step_rows_cap'))::text, '1',
+  'the step is cut at the holder-row cap');
+SELECT _assert_eq(
+  (position('LIMIT v_chunk' IN regexp_replace((SELECT prosrc FROM pg_proc
+     WHERE oid = 'public.refresh_wmc_fmv_changed(integer,integer)'::regprocedure), '--[^\n]*', '', 'g')) > 0
+   AND position('edition_id = ANY (v_ids)' IN (SELECT prosrc FROM pg_proc
+     WHERE oid = 'public.refresh_wmc_fmv_changed(integer,integer)'::regprocedure)) > 0)::text, 'true',
+  'and the step pops exactly the editions it sized, not a fresh LIMIT v_chunk');
+SELECT _assert(
+  position('clock_timestamp() + make_interval(secs => v_step_rows * v_ms_per_row / 1000.0) > v_hard' IN
+    (SELECT prosrc FROM pg_proc WHERE oid = 'public.refresh_wmc_fmv_changed(integer,integer)'::regprocedure)) > 0,
+  'a step projected past statement_timeout - 5 s is not started');
 
 ROLLBACK;

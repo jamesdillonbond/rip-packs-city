@@ -3096,8 +3096,10 @@ const PINS = [
     // confidence travels with the price; the cursor stops 5 min behind its run start.
     // ⚠ RE-POINTED 2026-11-25: the loop deadline keeps a fixed 20 s of headroom below
     // statement_timeout (route 30 s -> 10 s budget; jobid 303 600 s -> 360 s unchanged).
+    // ⚠ RE-POINTED 2026-12-11: a loop step stops at 500 wmc holder rows as well as 5
+    // editions, and a step projected past statement_timeout - 5 s is not started.
     migration:
-      "supabase/migrations/20261126033441_audit_20261125_rwfc_route_budget_keeps_fixed_headroom.sql",
+      "supabase/migrations/20261211222320_audit_20261211_rwfc_steps_by_holder_rows.sql",
   },
   {
     // pg_cron `28 */6 * * *`. An INSTRUMENT — it feeds the
