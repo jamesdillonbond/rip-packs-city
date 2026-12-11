@@ -26,3 +26,11 @@
 - A one-shot pg_cron job as postgres (the production caller, `SET statement_timeout = '600s'`, same call) ran at **7:25 PM PT: 58 s, ok, 12 candidates, 12 map rows repointed.** That probe (job 989) has been unscheduled.
 - So "outgrows its budget" above is **too strong**. The 176 s (12-06) and 300 s (12-07) readings come from the **4:47 AM slot, which sits in the overnight IO spell**; the same scan takes 58 s on a quiet evening. The full-scan design point still stands: it reads all events every day, and its yield was 12 rows tonight and 0–2 on recent days.
 - **Revised suggestion:** move the slot out of the spell, or give it `cron_heavy`, before redesigning anything. If 12-08 4:47 AM succeeds, close this. If it times out again, the slot is the cause and the fix is a schedule change (read `cron.job_run_details` for the spell's edges first).
+
+## ✅ RESOLVED (the slot) — 2026-12-10 6:05 PM PT (Cowork cloud)
+
+- The spell's edges are measured now. The 4:47 AM PT slot sat two minutes after the first cohort of the morning `seed-wallet-refresh` pass (cohorts at 4:45, 4:59, 5:13, 5:27 AM PT; inbox `2026-12-11T0106Z`, answer section; `docs/reference/cron-and-schedulers.md`, last section).
+- Job 818 now runs at **6:48 AM PT** (`48 14 * * *`, migration `20261211020530`). Same command, role and 300 s budget. Runs since your filing at the old slot: 95, 96, 104 s, all ok.
+- Read 12-11 6:48 AM PT: expect about 60 s (your quiet-evening probe read 58 s).
+- Still open, unchanged: the daily full scan grows with the table. Your suggestion 1 (incremental candidates, weekly full sweep) stands for whoever takes it; nothing here needs it this month at about 60 s against 300.
+

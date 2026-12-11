@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-10 · 6:05 PM PT — 🗄 migration — job 818 `rpc-topshot-map-atlas-reconcile` moved from 4:47 AM PT to 6:48 AM PT, out of the morning seed-wallet-refresh pass (Cowork cloud; Trevor: "Keep going")
+- Inbox `2026-12-08T0310Z` asked for the slot to move once the slow stretch's edges were read. They are: the morning pass dispatches cohorts at 4:45, 4:59, 5:13 and 5:27 AM PT, and this job started at 4:47. It ran 95 to 104 s there this week (176 s and a 300 s timeout on 12-06 and 12-07) against 58 s on a quiet evening.
+- Migration `20261211020530_audit_20261210_topshot_map_atlas_reconcile_out_of_the_seed_wave`: `cron.alter_job(818, schedule := '48 14 * * *')`, guarded on the exact job it expects, plus the watchlist note. Same job id, command and role.
+- Read back: schedule `48 14 * * *`, active. First run at the new time is 6:48 AM PT 12-11; expect about 60 s.
+- Revert: `SELECT cron.alter_job(818, schedule := '47 12 * * *');` and the note UPDATE in the migration header.
+
 ### 2026-12-10 · 5:55 PM PT — ⚡ code — `seed-wallet-refresh` spreads each cohort's dispatch over 6 to 9 minutes: `MAX_PAUSE_MS` 20 s → 120 s (Cowork cloud; Trevor, asked whether to spend the function time: "Do what you think is best and figure it out")
 - Why now: the full pass (4:45 to 5:27 PM PT) was measured to be the daily ~5 PM PT slow stretch (the entry and inbox answer of 5:45 PM PT). Each cohort of about 60 wallets was dispatched within about 3 minutes, and each wallet fans out to every collection.
 - The route's comment held this constant as a Vercel-spend decision for Trevor. The cost has fallen since it was written: a 12-hour gate lets 8 invocations a day dispatch, not 28. The change adds about 44 minutes a day of mostly-sleeping function time (about 60 wallets: 3 → 9 min; about 20: 1 → 6 min).
