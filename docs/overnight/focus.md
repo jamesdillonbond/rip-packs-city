@@ -4,6 +4,18 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-10 ~8:15 PM PT (Cowork cloud, 12-09 evening → 12-10 thread, archived after this; Trevor: "Ensure any scheduled tasks live outside this thread") — five reads owed on Fri 12-11, and what not to re-file
+
+Standalone task **`trig_016YJ8pFzfrdR8ELL9SM863v`** (Fri 12-11 5:01 PM PT, fresh session, Supabase attached) carries all five. If the ledger or `docs/handoff-2026-12-09-cowork-evening-autonomous-pass.md` shows no "12-11 read" by the first pass after 7 PM PT on 12-11, do them from here. Table with expected values and reverts: that handoff, section "Before archive".
+
+1. **4:45–5:27 AM PT, `seed-wallet-refresh` with the wider dispatch spread (`64b03f8`, `MAX_PAUSE_MS` 120 s).** Cohorts of 16–22 wallets should take 4+ min from `started_at` to completion; the 4:45–5:27 PM PT cohorts (~60 wallets) 8–9 min. ⛔ A heartbeat row with no completion is a `maxDuration` (800 s) kill — revert the constant to `20_000` and say so.
+2. **6:48 AM PT, pg_cron job 818** at its new slot: succeeded in about 60 s.
+3. **2:35 PM PT, `apply-fmv-haircut`:** did the Top Shot and UFC legs run? (12-10: 6 of 9 legs; 2 Top Shot editions / $235.50 were waiting.)
+4. **5:01–5:35 PM PT, the read diff inside the full pass** (query in `docs/reference/cron-and-schedulers.md`, last section). 12-10: 2,000–3,000 blocks/s at 4–8 ms, 12–31 IO waiters; controls 7,281 blocks/s at 0.59 ms (5:40 PM) and 2,795 at 1.11 ms (8:00 PM).
+5. **`candy-editions-ingest` 5:10 PM and 8:10 PM PT:** `extra.hydrate_retried` / `hydrate_recovered` / `hydrate_fail_reasons`, and `extra.duration_ms` staying under ~700,000 (652,000 on the first run with the retry; the limit is 800 s).
+- **Do not re-file:** any pg_cron job timing out between 4:45 and 5:35 PM PT (or 4:45–5:30 AM PT) — one cause, the seeded-wallet pass, inbox `2026-12-11T0106Z`. `golazos-match-results` and `espn-search-crosswalk` logging one row a day with `extra.idle = true` (finished lanes; that row IS the heartbeat). `/api/fmv` answering `error: "No current price"` for about 1,600 editions (their latest snapshot records no price; that is the fix, not a fault). The home page price card showing only Top Shot editions (scoped on purpose, 12-10).
+- **Decided 12-10, do not re-open without new data:** `v_topshot_parallel_premiums` rewrite (−3 % buffers, not shipped); Top Movers traded-first reorder (−11 %, not shipped; the lever is a price-as-of table, handoff item 17); All Day `lock_checked_at` daily stamps stay daily unless the 12-11 attribution names them; job 913 runs to its 90 s budget by design.
+
 ## STEER — added 2026-12-09 ~11:10 PM PT (Cowork cloud, autonomous pass; Trevor: "work autonomously for the next 8 hours … fix any issues you encounter") — three ships to read, and what not to re-file
 
 1. **Candy card asks judged on the chain (`34cdbbf`, deployed 10:55 PM PT 12-09).** Read the first `candy-collections-market` (from 11:47 PM PT) and `candy-listings-indexer` (from 1:35 AM PT) rows: `extra.card_asks_chain_retired` should total about **69** across the two lanes on the first runs, then sit near 0; `card_asks_chain_errors` 0. A run with `card_asks_chain_errors` > 0 wrote its asks exactly as before (fail-open by design) — file it only if it repeats. ⛔ Do NOT re-file "69 active Magic Eden card asks held outside the escrow" — that is what this ship retires.

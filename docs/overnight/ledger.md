@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-10 · 8:14 PM PT — ⚡ code — the home page price card (`/api/fmv/demo`) samples Top Shot, the collection whose key format it documents; thread close-out (Cowork cloud; Trevor: "Keep going … Ensure any scheduled tasks live outside this thread")
+
+- **What:** `app/api/fmv/demo/route.ts` reads priced HIGH/MEDIUM snapshots for Top Shot only (`COLLECTION_UUID_BY_SLUG["nba-top-shot"]`). Since the 6:56 PM PT fix removed no-price rows, the newest priced snapshots were Panini's, so the card showed `packcard-…` keys under a response that states `editionKeyFormat: "setUUID:playUUID — from Top Shot's edition system"`. Read cost 147 buffers. 1 new test in `__tests__/api-fmv-demo.test.ts`; removing the scope turns it red. Preflight green.
+- **Also (no prod state):** thread-bound scheduled task `trig_01QpVtvKVyHoqwinWoFPVMvT` deleted; standalone `trig_016YJ8pFzfrdR8ELL9SM863v` (Fri 12-11 5:01 PM PT) carries the five reads owed on 12-11. Handoff "Before archive" section, focus steer, session log, cron reference updated.
+- **Revert:** `git revert` the commit whose message starts "home price card samples Top Shot" (code only; no DB half).
+
 ### 2026-12-10 · 6:56 PM PT — ⚡ code — a snapshot with no price is no longer published as a price of $0.00 (home page card and `/api/fmv`) (Cowork cloud; Trevor: "Keep going")
 - Found by a 26-page rendered check: the home page's live card read "EDITION MATT-HUGHES-UFC-52-SUBMISSION-99 · $0.00", with $0.00 for #1 and #23. A snapshot can record that an edition has no price (`fmv_usd` NULL, `NO_DATA`; the UFC price-withdrawal rule writes a batch, `1.8.3_silent`). `/api/fmv/demo` read the 20 newest snapshots of any kind and `r2(null)` is 0.
 - `/api/fmv` had the same cause: for that edition it answered `fmv: 0, adjustedFmv: 0` with no `error` (confirmed live). 1,588 editions in five collections have a latest snapshot with no price (All Day 596, Top Shot 493, Panini 350, Golazos 76, UFC 73).

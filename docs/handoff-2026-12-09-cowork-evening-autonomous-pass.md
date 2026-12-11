@@ -1,6 +1,6 @@
 # Cowork autonomous pass — Wed 2026-12-09 9:08 PM PT → Thu 12-10 (Trevor: "work autonomously for the next 8 hours … fix any issues you encounter")
 
-**GREEN · 13 shipped (Panini collector walk, Candy card asks on chain, stats-sync chunk retry, wallet-backfill phase timings; 12-10: Golazos idle row, seeded-stats gate, UFC Hype bar, Candy ingest metadata retry, lapsed cadence exemption retired, ESPN search idle row, seed-wallet-refresh dispatch spread, job 818 slot, no-price snapshots not $0) · oldest routed: Move a direct-read board to the snapshot ladder when board-census names it (Claude Code, standing rule) 6 nights.**
+**GREEN · 14 shipped (Panini collector walk, Candy card asks on chain, stats-sync chunk retry, wallet-backfill phase timings; 12-10: Golazos idle row, seeded-stats gate, UFC Hype bar, Candy ingest metadata retry, lapsed cadence exemption retired, ESPN search idle row, seed-wallet-refresh dispatch spread, job 818 slot, no-price snapshots not $0, home price card samples Top Shot) · oldest routed: Move a direct-read board to the snapshot ladder when board-census names it (Claude Code, standing rule) 6 nights.**
 
 > ⚠ Environment note, scoped to **this cloud session**: push worked from the cloud clone after `add_repo` (dry-run exit 0); no laptop folders were connected, so the mount lock / FREEZE file / stranded-output sweep were skipped (`docs/FREEZE.md` absent on origin). The Supabase MCP returned `Bad Gateway` for ~10 minutes around 10:05 PM PT while the site and the REST API answered normally from outside; it recovered on its own. Trevor's machine and Claude Code push normally. Nothing here is a fact about the repo.
 
@@ -101,7 +101,7 @@ Most open daytime-monitor filings are jobs timing out around 5 PM PT, each marke
 - `wallet_moments_cache` takes about 60 % of the blocks read.
 - **Trigger:** `seed-wallet-refresh`. Two passes a day dispatch; the 4:45 to 5:27 PM PT one is the full pass (about 60 wallets in each of four cohorts at :45, :59, :13, :27, each wallet fanned out to every collection). That is about 3,700 `wallet-backfill*` runs in those two hours over 48 h, against 15 to 101 in an ordinary hour. The 4:45 AM PT pass dispatches about a third as many.
 - **Not explained:** the 4:05 to 4:22 PM PT cluster on 12-10, which precedes the first cohort.
-- **Not attributed:** which statement does the reads. The three wallet RPCs I snapshotted own about 10 % of the wave's reads. A full `pg_stat_statements` diff is scheduled inside tomorrow's wave: **Fri 12-11 5:01 PM PT, in this session** (a one-off check-in; if this thread is archived first, it does not run, and the query is in the inbox answer).
+- **Not attributed:** which statement does the reads. The three wallet RPCs I snapshotted own about 10 % of the wave's reads. A full `pg_stat_statements` diff runs inside tomorrow's wave from a **standalone scheduled task: `trig_016YJ8pFzfrdR8ELL9SM863v`, Fri 12-11 5:01 PM PT, fresh session, Supabase attached** ("RPC: 5 PM spell — attribute the seeded-wallet pass's reads, judge the dispatch spread, and the other 12-11 reads"). It replaced the thread-bound check-in `trig_01QpVtvKVyHoqwinWoFPVMvT`, deleted 8:05 PM PT 12-10 so this thread can be archived. It also carries every other read owed on 12-11 (see "Before archive" below).
 - **Lever (a) shipped — `64b03f8`, 5:55 PM PT (item 11).** I asked Trevor whether to spend the function time; he said "Do what you think is best and figure it out". `MAX_PAUSE_MS` 20 s → 120 s in `app/api/seed-wallet-refresh/route.ts`: a cohort of about 60 wallets now spreads over 9 minutes (was 3), one of about 20 over 6 minutes (was 1). Cost: about 44 minutes a day of mostly-sleeping function time across the 8 invocations that dispatch (my first estimate of 1.1 hours was high). It spreads the same work; it does not shrink it. ESPN idle row (item 10) verified at the 5:46 PM PT tick.
 - **Lever (b), still open:** a zero-spend cut of whatever the wave reads most, once attributed.
 - **Read on Fri 12-11, 5:00 to 5:30 PM PT:** failed pg_cron runs in the 5 PM hour (68 in 4 days before), sessions in IO wait (12 to 31 before), `seed-wallet-refresh` rows about 9 minutes from `started` to `complete`, and the statement-level diff.
@@ -128,6 +128,32 @@ New queue item:
 14. **[P3, Claude Code, new] Top Movers price-as-of table** (above). Gate: the gainers and losers for five sampled wallets match the live function's at the refresh instant, and the 20,384-Moment wallet reads under 3 s cold.
 
 Still to read: the next seeded-wallet walk (expect `stamp` unchanged, the no-change control) and the next large unseeded walk (expect `stamp` well under 1 s).
+
+## Before archive — Thu 12-10 8:00 PM PT (Trevor: "Keep going … Ensure any scheduled tasks live outside this thread. Update any relevant documentation before I archive this thread")
+
+**Scheduled tasks.** This thread had one task bound to it, the Fri 12-11 5:01 PM PT check-in (`trig_01QpVtvKVyHoqwinWoFPVMvT`). It is deleted. Its replacement is standalone: **`trig_016YJ8pFzfrdR8ELL9SM863v`, "RPC: 5 PM spell — attribute the seeded-wallet pass's reads, judge the dispatch spread, and the other 12-11 reads"**, one run on Fri 12-11 at 5:01 PM PT in a fresh session, Supabase and Vercel attached, automatic approval. Its old prompt told the reader not to raise `MAX_PAUSE_MS` without Trevor; that was out of date (the spread shipped at 5:55 PM PT), so the new prompt treats the 12-11 pass as the spread's first test. No other scheduled task is bound to this thread (listed 8:05 PM PT, newest first, back to 11-27). `trig_01UFxTwhxqGPTtCjPmJsSfrU` ("Dune backfill: pre-floor All Day pack mints", 12-14) is bound to a different thread (12-07) and was not touched; if that thread is archived, it needs the same move.
+
+**Every read still owed, and who carries it.** All are in the standalone task's prompt and in the 12-10 steer in `docs/overnight/focus.md`, so either a monitor pass or the task can do them:
+
+| When (PT, Fri 12-11) | What | Expected | If not |
+|---|---|---|---|
+| 4:45–5:27 AM | First `seed-wallet-refresh` pass with the wider spread (`64b03f8`) | 16–22-wallet cohorts take 4+ min started→complete; no heartbeat row without a completion | A heartbeat with no completion is a `maxDuration` kill: revert `MAX_PAUSE_MS` to `20_000` |
+| 6:48 AM | Job 818 at its new slot (`20261211020530`) | succeeded, about 60 s | Revert `SELECT cron.alter_job(818, schedule := '47 12 * * *');` only if it is slower here than it was at 4:47 AM |
+| 2:35 PM | `apply-fmv-haircut` | Top Shot leg runs and cuts the 2 editions ($235.50) found by the 12-10 dry run | Skipped again → a daily backstop slot on cron-job.org (console work; not doable from a cloud session) |
+| 5:01–5:35 PM | Statement-level read diff inside the full pass | The reads get an owner; failed pg_cron runs in the hour well under 17; IO waiters under 12 | Spread did nothing → the lever is cutting the wave's own reads (queue item 15) |
+| 5:10 PM, 8:10 PM | `candy-editions-ingest` | ok; `hydrate_recovered` > 0 when `hydrate_retried` > 0; duration under ~700 s | Nearing 800 s → cap the retry count |
+
+**Shipped in this last stretch:**
+
+14. **The home page's live price card samples Top Shot, the collection whose key format it documents — see the ledger entry of 12-10 ~8:35 PM PT for the commit.** After item 13 filtered out the no-price rows, the card showed Panini `packcard-…` keys under a response that says keys are `setUUID:playUUID — from Top Shot's edition system`. The read is now scoped to Top Shot (147 buffers). 1 new test; removing the scope turns it red.
+
+**Handed off (not doable here, or deliberately left):**
+
+15. **[P2, Claude Code, new] Cut the full seeded-wallet pass's own reads** once the 12-11 task attributes them. The spread only moves the same work. Gate: blocks read in 4:45–5:35 PM PT fall by half, with the same wallets refreshed.
+16. **[P3, attended session with the cron-job.org console, new] A second daily slot for `apply-fmv-haircut`** (or reorder its legs so Top Shot and UFC run first). On 12-10 it ran 6 of 9 legs; Top Shot and UFC were skipped by the leg-start deadline.
+17. **[P3, Claude Code] Top Movers price-as-of table** (item 14 of the queue above).
+18. **[watch] The 4:05–4:22 PM PT cluster on 12-10** has no explanation; the task reads the same window on 12-11.
+19. **[watch] `player-stats-sync` chunk retry and the `candy-wallet-refresh` continuation** are both still unexercised in production; nothing to do until a network error or a budget stop occurs.
 
 ## Closed since the 12-09 overnight handoff
 
