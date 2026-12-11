@@ -68,6 +68,7 @@ Coordinating your own work: skim `ledger.md` before a session so you don't dupli
 > - **Deleted:** the five disabled duplicates (`trig_01DB3MXrE3YZMtN4YpxpoKxN`, `trig_01Y5BeP9NXCwDhoUezH6MdX3`, `trig_01H9peMNj7LWJndZRrrbuAFA`, `trig_01EJxZDcuDpWcerHpKrYKgt8`, `trig_01ANm9nPL2WqknwMaJedfaAA`). **Panini freshness check** `trig_01K68ddYeWqUumNN2RavC4ht`: two phrases now say a healthy day is 3–4 walks.
 > - **Monthly deep audit `trig_01JdFdNqbEYrdaF8KR7TthZy`** (added 12:31 PM PT on Trevor's "Do what you think is best"; next run 1:00 AM PT 12-15): its 10-24 laptop-first block is replaced by the same cloud-only block, and its two `C:\Users\TDill\…` read paths now name the clone. Updated in place, re-signed by the laptop, stored copy identical to the build. Surface QA was already cloud-first, so every recurring RPC task that pushes now does so from the cloud clone.
 > - **Decided on the same answer:** the ~75 GB flag line stands; each old disabled copy is deleted once its replacement's first run is verified clean, and kept otherwise. Three one-time cloud checks do the reading and add a "First-run read" line below: `trig_0196yuG6VnGaqmqS8oFm8Z76` (Sat 12-12 10:07 AM PT: nightly, monitor, signups watch; changes no task), `trig_019hVUYSLZWMWT1cr4Jrp8Ww` (Wed 12-16 1:37 PM PT: six replacements and the deep audit; deletes the verified old copies), `trig_016UkLfX6pnQ2QnJpyEC6owo` (Sat Jan 2 10:17 AM PT: strategy review, memory consolidation, context hygiene; deletes the last two).
+> - **Before and after text of the five prompts edited in place** (the revert material): Project doc `claude/patches/2026-12-11-scheduled-task-prompt-rewrites/before-after.md`. The 12-12 check also reads the 4:33 AM `wmc-fmv-stuck-resync` leg timing (focus steer item 17). Current inventory: the table under "Scheduled-task inventory" below.
 > - **Tool facts learned:** `create_trigger` / `update_trigger` refuse a `sha256:<hash>:<path>` file reference for `prompt` (type it in full, then diff the stored copy); make the calls one at a time (a second call in the same block does not run); a prompt update to a laptop-bound task from a cloud session DID apply and came back re-signed by the laptop, while its model cannot be changed from here; `create_trigger` without `requires_local_device` makes a cloud task that carries the creating session's connectors and repo.
 > - **Not yet proven by a real run** at the time of writing: none of the eight new tasks or four rewritten prompts had fired. First runs: monitor 2:30 PM PT 12-11; nightly 1:01 AM 12-12; signups watch 8:45 AM 12-12; health check 12:30 AM and health report 3:05 AM Mon 12-14; data quality 9:15 AM Tue 12-15; flow watch and dependency digest Wed 12-16; hygiene 12-24; strategy review and memory consolidation Jan 1. The thing to read on each: did it find the repo attached with push, and (memory consolidation) were the memory tools present.
 
@@ -222,6 +223,31 @@ Decided 12-04 ~11:00 AM PT on Trevor's instruction ("make decisions on these you
 - **`rpc-nightly-autonomous-pass`** — 1am local. Drains the inbox, ships ≤4 low-risk changes to `main` (collision- and CI-gated, each verified by a fresh subagent), writes a handoff + digest. Off-limits (hot wallet, secrets, auth, destructive SQL, **metered SPEND**): this file.
 
 ## Scheduled-task inventory and where the nightly pass actually runs (re-derived 2026-09-24)
+
+> ⏱ **Inventory as of 2026-12-11 ~1:26 PM PT (read with `list_triggers`; a dated sample, re-read before relying on it). Everything below this block in the section is HISTORY.** 18 recurring tasks enabled; all times PT. "Laptop-bound" tasks keep the laptop as their device (their prompts can only be re-signed there), but the four that push now work in the cloud clone; the three Chrome tasks do need the laptop awake.
+>
+> | task | id | schedule | where it works |
+> |---|---|---|---|
+> | Rpc nightly autonomous pass | `trig_01LVyAsFmq1rfhx7JGBhCM39` | daily 1:00 AM | laptop-bound; cloud clone only (12-11) |
+> | Rpc daytime monitor | `trig_01RjpeNFezFVewjJMDcUdEEZ` | :30 past 8 and 11 AM, 2, 5, 8 and 11 PM | laptop-bound; cloud clone only (12-11) |
+> | Rpc context hygiene | `trig_01HXVaCGfA69W5MpfotmBbaB` | 8th and 24th, 10:40 AM | laptop-bound; cloud clone only (12-11) |
+> | Rpc monthly deep audit | `trig_01JdFdNqbEYrdaF8KR7TthZy` | 15th, 1:00 AM | laptop-bound; cloud clone only (12-11) |
+> | Rpc surface qa | `trig_017kM9bfFu6zGuBZV72xb5Ny` | Thu 9:15 AM | laptop-bound; cloud first |
+> | Panini freshness check | `trig_01K68ddYeWqUumNN2RavC4ht` | daily 11:00 AM | laptop-bound; reads the database only |
+> | RPC: Fast Break sync from Top Shot | `trig_01A6juegNRweNtk1dXNeUjYM` | 11:43 AM, 3:43 PM, 9:43 PM | laptop, Trevor's Chrome |
+> | RPC: MFL API read in Chrome | `trig_01HDbrz55x1i2pVfoi7Nzven` | 4:17 PM, 10:17 PM (moved 12-11) | laptop, Trevor's Chrome |
+> | Set Fast Break, Today's Picks, Hardcourt and Cage lineups | `trig_01NaZkhubF7HSP4i8DRSx2tE` | daily 11:13 AM | laptop, Trevor's Chrome |
+> | RPC daily X draft | `trig_012tXFtahULo63HnGEEiyYpy` | daily 8:12 AM | cloud |
+> | Rpc pending signups watch | `trig_01XEzb9s3c8YmhnNYmXwG8pu` | daily 8:45 AM | cloud (new 12-11) |
+> | Rpc weekly health check | `trig_017Uu8haPBJ3ptkMRPKUZxXF` | Mon 12:30 AM | cloud (new 12-11) |
+> | Rpc weekly health report | `trig_01GwDYrcpg5EPPFpo5bajtFF` | Mon 3:00 AM | cloud (new 12-11); pushes its report |
+> | Rpc data quality sweep | `trig_01A2LsetuxxwxZw3yYLNpWUy` | Tue 9:15 AM | cloud (new 12-11); may push a ledger entry and one note |
+> | Rpc flow ecosystem watch | `trig_01JRveTfHNzVAVA9dvk8ojji` | Wed 9:00 AM | cloud (new 12-11); pushes its log |
+> | Rpc dependency advisory digest | `trig_01L6XM4HKHCKay362Ap1UBJU` | 2nd and 16th, 10:00 AM | cloud (new 12-11); report-only |
+> | Rpc monthly strategy review | `trig_01BKHByHJn3kmFu31RP5RENi` | 1st, 11:00 AM | cloud (new 12-11) |
+> | Rpc monthly memory consolidation | `trig_01DiwWyxZEo2t1iEoj8zsEwT` | 1st, 9:00 AM | cloud (new 12-11) |
+>
+> Disabled and kept until their replacement has run cleanly: the eight old copies listed in the 12-11 note under "Push route for scheduled tasks". One-time tasks pending on 12-11, all standalone (none delivers into a chat thread) except the last: 5:01 PM 12-11 evening-spell read `trig_016YJ8pFzfrdR8ELL9SM863v`; 8:47 PM 12-11 `candy-editions-ingest` read `trig_01NW5SgoN7XKXrZJyJzuFqcd`; 10:07 AM 12-12 first-run read `trig_0196yuG6VnGaqmqS8oFm8Z76`; 12-13 Candy prune and tier-median read `trig_01AkvYP3sP2iwq4ypqZTFLMi`; 12-13 Panini, UFC and Candy-backtest week reads (created 12-06); 1:37 PM 12-16 first-run read `trig_019hVUYSLZWMWT1cr4Jrp8Ww`; 12-18 first-alert read `trig_01BNQJY4pzJtTQzebNHfzALU`; 10:17 AM Jan 2 first-run read `trig_016UkLfX6pnQ2QnJpyEC6owo`. ⚠ "Dune backfill: pre-floor All Day pack mints" `trig_01UFxTwhxqGPTtCjPmJsSfrU` (Mon 12-14 10:00 AM) is a reminder that delivers into the 12-07 chat that created it, not a standalone task.
 
 > ⏱ **2026-10-20 ~3:30 PM PT (Cowork cloud, laptop linked): three task prompts rewritten for the new dashboard estate (#114).** `Rpc daytime monitor` §1b now validates the 11 claude.ai dashboards from their repo sources (`docs/cowork-skills/<name>.html`, object-existence check in one statement) instead of `list_artifacts`; `Rpc nightly autonomous pass` repairs one by editing the source, republishing with the Artifact tool and committing the same bytes; `Rpc surface qa` Part 1 lists the 11 and drops the long-deferred items fixed that day. Each update came back "prompt re-signed by Claude Desktop (Windows)", so all three still require that computer. `Rpc weekly health check` step 10 still carries the 06-12 estate note; it is informational only and was left as is.
 

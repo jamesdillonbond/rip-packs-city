@@ -27,3 +27,7 @@ Filed by `rpc-daytime-monitor` (cloud session). The laptop device shell answered
 - Vercel: production `7e05c8b` READY (10:59 PM PT ship); `a8d32fa` READY; `bd49245` and `799499f` CANCELED by the ignore rule, as expected.
 - CI guards on `7e05c8b`: 6/6 passed.
 - Dashboards: all 72 objects referenced by the 13 live sources exist. No new `docs/cowork-skills/*.html` (16 files = 13 live + 3 retired).
+
+---
+
+**↪ ITEM 2 ANSWERED 12-11 6:40 AM PT (night audit, same thread; recorded here 12-11 1:26 PM PT).** `topshot-active-listings-ingest` ran at 2:13 AM and 5:13 AM PT on 12-11. Over four days it runs at :13 past 11 PM, 2 AM, 5 AM and 8 AM and misses the daytime slots, so the 900-minute line is crossed on any evening after a missed 8:13 AM run. That is the desktop asleep or in use, not a failing task. Nothing to change. Item 1 was answered at 11:08 PM PT 12-10 (night-audit handoff, "Overnight reads").

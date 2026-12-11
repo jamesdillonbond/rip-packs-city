@@ -206,3 +206,32 @@ All ten findings of the recurring-task audit were carried out on the scheduled-t
 - **The monthly deep audit prompt is cloud-only too** (it runs next at 1:00 AM PT Tue 12-15 and would have tried the laptop first). Same check: stored copy identical to the scripted build, re-signed by the laptop.
 - **Database flag line:** stays at about 75 GB.
 - **Old disabled copies:** each is deleted once its replacement's first run is verified clean, and kept otherwise. Three one-time cloud tasks do that reading and write a line into `docs/reference/autonomous-tasks.md`: Sat 12-12 10:07 AM PT (nightly, monitor, signups watch; changes nothing), Wed 12-16 1:37 PM PT (six replacements and the deep audit; deletes the verified old copies), Sat Jan 2 10:17 AM PT (strategy review, memory consolidation, context hygiene; deletes the last two). A replacement that did not run cleanly keeps its old copy and gets an inbox filing.
+
+
+## Thread close-out, 12-11 ~1:26 PM PT (Trevor, 12:37 PM: "work through anything else still unresolved… scheduled tasks live outside this thread… update any relevant documentation before I archive")
+
+**Worked in this last round**
+
+- **Pack History, the "second page" of three of six new members** (the review's "I did not check what that page showed"): checked, and it was a gap. The page answered with what RPC held while the wallet's first pack read was still running (11 to 71 minutes on five new wallets) and did not say so. It now does (ledger 12-11, code). mike2121 opened it three times in ninety seconds on 12-10.
+- **Tomorrow's 4:33 AM wallet-price resync timing** had no reader between the night pass (1 AM) and the monitor: it is now item 4 of the 12-12 10:07 AM check.
+- **The 11:04 PM 12-10 monitor filing, item 2** (the Top Shot listings feeder): the answer from 6:40 AM is now appended to the filing and the index.
+- **The five prompts edited in place** have their before and after text saved in the Project (`claude/patches/2026-12-11-scheduled-task-prompt-rewrites/before-after.md`), since the scratch copies die with this thread.
+- **Inventory of every recurring task** as of today: `docs/reference/autonomous-tasks.md`, "Scheduled-task inventory".
+
+**Scheduled tasks: all standalone.** Every task this thread created starts its own session (checked in the task list: none is tied to this chat). The dated reads and who makes them are in the 12-11 ~1:26 PM steer at the top of `docs/overnight/focus.md`.
+
+**Open when the thread closed, none of it waiting on the thread**
+
+| what | where it is carried |
+|---|---|
+| First runs of the 12 rewritten or recreated scheduled tasks | three one-time tasks (12-12, 12-16, Jan 2) → "First-run read" lines in `autonomous-tasks.md` |
+| The evening spell with the wider dispatch spread; the haircut leg order | one-time task, 5:01 PM PT 12-11 |
+| `candy-editions-ingest` without the re-fetch | one-time task, 8:47 PM PT 12-11 |
+| Which leg of the wallet-price resync spends the time | 12-12 10:07 AM check → steer item 17 |
+| First-alert card in session one | one-time task, 12-18 |
+| Job 633 at :04 (revert rule to 12-18); startup timeouts at :07 (to 12-24); job 994 daily | night pass, from the steer |
+| `pack-sync-notice-shown`, `sign-out-click`, `value-explainer-open` counts | next weekly activity review |
+| Fast Break's canonical and link-preview card | `docs/strategy/features/insights-and-seo.md`, when the page launches |
+| First-run tour and empty dashboard as a brand-new member | not done; needs a new account |
+| One reminder from a 12-07 chat ("Dune backfill: pre-floor All Day pack mints", Mon 12-14 10:00 AM PT) still delivers into that chat | Trevor: if that chat is archived, it may not run |
+

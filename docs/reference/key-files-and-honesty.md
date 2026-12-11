@@ -2998,3 +2998,11 @@ The 12-02 ask cap holds a Pinnacle price to the pin's lowest live ask. It was sh
 - **"The N newest rows" is not "N prices"**: a sample read must filter for the property it means to show.
 - **When you find another:** grep for the rounding helper next to `fmv_usd` (`r2(`, `toFixed(`, `Number(`), not for the file. Found by a rendered check (`scripts/qa/mobile-sweep.mjs`, its `dollarZero` count), not by any test.
 
+## A read still IN FLIGHT is not an answer: the fourth state (2026-12-11, Pack History)
+
+The three states in CLAUDE.md (read failed · read ok and empty · read ok and unrenderable) assume the read FINISHED. A route that answers with "what we hold now" and starts the real read in the background has a fourth: **the read is under way**. Pack History rendered that as "No pack activity for this filter." for the 11 to 71 minutes a new wallet's first pack read takes, with every honesty helper satisfied, because nothing had failed.
+
+- **The tell:** an `after(...)` (or any dispatch) beside a read in the same route, and a freshness field in the payload that no client reads. Here `identity_sync` had been in the response since 09-18.
+- **The fix shape:** name the states from the payload (`lib/packs/pack-sync-state.ts`: in flight · never · settled), show a status line while not settled, and keep the conclusion ("no activity") for the settled state only. Claim nothing the payload cannot support: an absent key is "unknown", an explicit null is "never", and a request older than the dispatcher's own in-flight rule is "lost", not "running".
+- **When you find another:** grep for `after(` in `app/api/**` next to a read, then check whether the page that calls it reads the freshness field.
+

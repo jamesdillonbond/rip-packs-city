@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 1:26 PM PT — ⚡ code — Pack History says when a wallet's pack read is still running (Cowork cloud; Trevor: "work through anything else still unresolved")
+
+- **What a new member saw:** `/api/wallet/pack-history` answers with what is held now and asks Dapper's pack index for the wallet in the background. That read took 11 to 71 minutes on the five newest members' wallets (162 to 2,589 packs). The page ignored the `identity_sync` field the response has carried since 09-18, so an empty or partial list read as the whole answer ("No pack activity for this filter."). Three of six new members that week opened this page second; mike2121 opened it three times in ninety seconds (3 s, 7 s, 53 s on it). What each of them was shown is inferred from the mechanism, not recorded.
+- **Now:** a status line above the table while a read is under way ("Still reading this wallet's packs (N found so far, started M minutes ago)…") or has never run ("…have not been read yet…"), with a Refresh chip; the empty table says "No packs to show yet." until the read settles. No claim for a non-Flow wallet, an older payload without the field, or a request over two hours old (`lib/packs/pack-sync-state.ts`). New usage event `pack-sync-notice-shown` {state, packs_so_far}. No polling was added: the history read is heavy.
+- **Tests:** `__tests__/pack-sync-state.test.ts` (new) and four cases in `component-PackHistoryAndOverviewClients.test.tsx`; a planted defect (the empty copy always "No pack activity") reds three of them.
+- **Revert:** `git revert` of the commit titled "pack history: say when a wallet's pack read is still running". No database half.
+
 ### 2026-12-11 · 12:50 PM PT — 🗄 migration `20261211204048` + data — Track Kings Racing's three insert lines admitted; its base product named; Track Kings and Mangaverse packs linked to their cards (Cowork cloud; Trevor: "Keep going")
 
 - **Verified in Trevor's Chrome:** marketplace card page titles read "2026 Panini NFT Track Kings Racing …" for 2462 (base), 2411 (Ka-Vroom!), 2408 (Black Color Blast) and 2336 (Slingshot). One drop, four set ids (as NWSL #1065 was).

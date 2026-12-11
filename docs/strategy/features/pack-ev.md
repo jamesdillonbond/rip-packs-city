@@ -1,6 +1,13 @@
 # Pack EV — feature roadmap (refreshed 2026-10-17, PT)
 > Dated snapshot; re-derive any number before quoting. Canonical plan: [roadmap-2026-10-17.md](../roadmap-2026-10-17.md). Per-collection detail: [collections/](../collections/). Defects: [known-issues.md](../../reference/known-issues.md).
 
+## ⭐ 2026-12-11 — Pack History says when a wallet's pack read is still running
+
+- **The gap:** `/api/wallet/pack-history` answers with what RPC holds at that moment and asks Dapper's pack index for the wallet in the background (`request_wallet_pack_sync`). That read took 11 to 71 minutes on five new members' wallets (162 to 2,589 packs). The page ignored `identity_sync` in the response, so a first visit a minute after saving a wallet read "No pack activity for this filter." or showed a short list as the whole answer.
+- **Now:** `lib/packs/pack-sync-state.ts` names three states (in flight · never read · settled). While a read is in flight or has never run, a status line sits above the table with a Refresh chip, and the empty table says "No packs to show yet." No claim for a non-Flow wallet, an older payload, or a request over two hours old.
+- **Measured:** usage event `pack-sync-notice-shown` {state, packs_so_far}. Read it in the weekly activity review.
+- **Rule:** the response is what we hold NOW. Any surface built on a background read says so while the read runs. Do not add polling to this page; the history read is heavy.
+
 ## What it is today
 
 Pack intelligence answers one question for each collection: what is left in a drop, and what is it worth? It has four parts:
