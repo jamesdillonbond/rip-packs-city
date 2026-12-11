@@ -1,6 +1,6 @@
 # Cowork autonomous pass — Wed 2026-12-09 9:08 PM PT → Thu 12-10 (Trevor: "work autonomously for the next 8 hours … fix any issues you encounter")
 
-**GREEN · 11 shipped (Panini collector walk, Candy card asks on chain, stats-sync chunk retry, wallet-backfill phase timings; 12-10: Golazos idle row, seeded-stats gate, UFC Hype bar, Candy ingest metadata retry, lapsed cadence exemption retired, ESPN search idle row, seed-wallet-refresh dispatch spread) · oldest routed: Move a direct-read board to the snapshot ladder when board-census names it (Claude Code, standing rule) 6 nights.**
+**GREEN · 13 shipped (Panini collector walk, Candy card asks on chain, stats-sync chunk retry, wallet-backfill phase timings; 12-10: Golazos idle row, seeded-stats gate, UFC Hype bar, Candy ingest metadata retry, lapsed cadence exemption retired, ESPN search idle row, seed-wallet-refresh dispatch spread, job 818 slot, no-price snapshots not $0) · oldest routed: Move a direct-read board to the snapshot ladder when board-census names it (Claude Code, standing rule) 6 nights.**
 
 > ⚠ Environment note, scoped to **this cloud session**: push worked from the cloud clone after `add_repo` (dry-run exit 0); no laptop folders were connected, so the mount lock / FREEZE file / stranded-output sweep were skipped (`docs/FREEZE.md` absent on origin). The Supabase MCP returned `Bad Gateway` for ~10 minutes around 10:05 PM PT while the site and the REST API answered normally from outside; it recovered on its own. Trevor's machine and Claude Code push normally. Nothing here is a fact about the repo.
 
@@ -108,6 +108,13 @@ Most open daytime-monitor filings are jobs timing out around 5 PM PT, each marke
 
 ## Continued Thu 12-10 6:00 PM PT (Trevor: "Keep going")
 
+Shipped:
+
+12. **Job 818 `rpc-topshot-map-atlas-reconcile` moved from 4:47 AM PT to 6:48 AM PT — migration `20261211020530` (6:05 PM PT).** It started two minutes after the first cohort of the morning seed-wallet-refresh pass (95 to 300 s there, 58 s on a quiet evening). Inbox `2026-12-08T0310Z` resolved. Read the 6:48 AM PT run on 12-11; expect about 60 s.
+13. **A snapshot with no price is no longer published as $0.00 — `1882598` (6:56 PM PT).** A 26-page rendered check found the home page's live card reading "EDITION MATT-HUGHES-UFC-52-SUBMISSION-99 · $0.00" with $0.00 for #1 and #23. A snapshot can record that an edition has no price (`fmv_usd` NULL, `NO_DATA`; the UFC price-withdrawal rule writes these), and both `/api/fmv/demo` and `/api/fmv` rounded NULL to 0. `/api/fmv` answered `fmv: 0` with no error for any of the 1,588 editions whose latest snapshot has no price. The demo now reads only priced HIGH/MEDIUM snapshots; `/api/fmv` answers `error: "No current price"`. 7 new tests; preflight 6/6.
+
+The 26-page check (6:35 PM PT, phone viewport, 2 in flight): 25 rendered with no error copy, overflow or broken images. `/challenges` is a 404 because I guessed the path. `/nfl-all-day/set/genesis` logged two 404s from All Day's own media host; the fallback renders.
+
 Measured and left (with the reason):
 
 - **Top Movers on a large collection takes 17 s in a quiet window and times out at 25 s when busy** (`/api/profile/top-movers`, 2 timeouts at 3:44 PM PT for one signed-in collector with 20,384 Moments / 10,778 editions). The cost is one cold `fmv_snapshots` probe per owned edition for the price 7 days ago: 109.8k buffers, 13.9 s of IO for 9,945 probes. I tested the cheap reorder (keep only editions that traded in the window before probing): 6,481 of 10,778 traded, 97.8k buffers, an 11 % saving, so not shipped. The lever that would work is a small always-hot table of each edition's price 1, 7 and 30 days ago, refreshed hourly. That is a new table, a cron and a change of price basis (up to an hour old), so it is queued, not improvised.
@@ -118,7 +125,7 @@ Measured and left (with the reason):
 
 New queue item:
 
-13. **[P3, Claude Code, new] Top Movers price-as-of table** (above). Gate: the gainers and losers for five sampled wallets match the live function's at the refresh instant, and the 20,384-Moment wallet reads under 3 s cold.
+14. **[P3, Claude Code, new] Top Movers price-as-of table** (above). Gate: the gainers and losers for five sampled wallets match the live function's at the refresh instant, and the 20,384-Moment wallet reads under 3 s cold.
 
 Still to read: the next seeded-wallet walk (expect `stamp` unchanged, the no-change control) and the next large unseeded walk (expect `stamp` well under 1 s).
 
