@@ -80,3 +80,4 @@ Nothing reverted. One pre-push run failed and was fixed before anything was push
 
 Appended by the same session as they are taken.
 
+- **11:08 PM PT, answering the daytime monitor's 11:04 PM filing (`2026-12-11T0706Z`, item 1).** `run_portfolio_snapshot_job` is pg_cron job 546, `rpc-portfolio-snapshot-primary`, daily at 11:01 PM PT. Its last six runs took 7, 27, 247, 8, 48 and 300 s (12-05 → 12-10). So it is there every night at that minute and is long on some nights (12-07 as well as tonight). Tonight my code deploy went live at 11:02 PM PT, one minute into it, and a new deployment starts with cold caches; my verification fetches followed. That overlap is a fact; which of the three made tonight's run 300 s is not established. At 11:08 PM: 4 active sessions, 4 in IO wait. **No further code push or page sweep from this session tonight.** For the next unattended pass: keep code pushes out of 10:55–11:10 PM PT as well as the seed-wallet hours.
