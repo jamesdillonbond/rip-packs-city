@@ -45,6 +45,16 @@ async function fetchSerialMultipliers(
 
 function r2(n: number) { return Math.round(n * 100) / 100; }
 
+// ⛔ 2026-12-10: a snapshot can record that an edition has NO price (fmv_usd NULL, NO_DATA —
+// the UFC price-withdrawal rule writes these). `r2(null)` is 0, so this documented product API
+// answered `fmv: 0, adjustedFmv: 0` with no `error` for such an edition: a withdrawn price
+// published as a price of zero. A latest snapshot without a positive price is answered in the
+// same shape as an uncovered edition, with its own error string, so the three states stay
+// distinct: not found · no data yet · no current price.
+function hasPrice(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v) && v > 0;
+}
+
 type FmvSnapshotRow = {
   edition_id: string;
   fmv_usd: number;
@@ -157,6 +167,9 @@ async function lookupEditions(supabase: any, editionKeys: string[], serial?: num
     if (!fmv) {
       return { edition: externalId, fmv: 0, serialMult: null, adjustedFmv: 0, confidence: "unknown", updatedAt: null, fallbackTier: "none", liquidityRating: null, aspUsd: null, aspClean: null, salesCount30d: null, daysSinceSale: null, error: "No FMV data yet" };
     }
+    if (!hasPrice(fmv.fmv_usd)) {
+      return { edition: externalId, fmv: 0, serialMult: null, adjustedFmv: 0, confidence: "unknown", updatedAt: null, fallbackTier: "none", liquidityRating: null, aspUsd: null, aspClean: null, salesCount30d: null, daysSinceSale: null, error: "No current price" };
+    }
 
     const baseFmv = fmv.fmv_usd;
     const sm = serial != null ? serialMults.get(`${internalId}:${serial}`) : undefined;
@@ -242,7 +255,8 @@ export async function GET(req: Request) {
         if (!historyErr && historyRows && historyRows.length > 0) {
           const priceHistory = historyRows.reverse().map((row: any) => ({
             date: typeof row.computed_at === "string" ? row.computed_at.slice(0, 10) : null,
-            fmv: r2(row.fmv_usd),
+            // A day with no price is null, never 0 (see hasPrice above).
+            fmv: hasPrice(row.fmv_usd) ? r2(row.fmv_usd) : null,
             samples: row.sales_count_30d ?? null,
           }));
           if (results.length > 0) {
@@ -362,6 +376,10 @@ export async function POST(req: Request) {
       if (!fmv) {
         errorCount++;
         return { edition: externalId, fmv: 0, serialMult: null, adjustedFmv: 0, confidence: "unknown", updatedAt: null, fallbackTier: "none", liquidityRating: null, aspUsd: null, aspClean: null, salesCount30d: null, daysSinceSale: null, error: "No FMV data yet" };
+      }
+      if (!hasPrice(fmv.fmv_usd)) {
+        errorCount++;
+        return { edition: externalId, fmv: 0, serialMult: null, adjustedFmv: 0, confidence: "unknown", updatedAt: null, fallbackTier: "none", liquidityRating: null, aspUsd: null, aspClean: null, salesCount30d: null, daysSinceSale: null, error: "No current price" };
       }
 
       const baseFmv = fmv.fmv_usd;

@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 // .limit() on fmv_snapshots then .from().select().in() on editions.
 
 const tables: Record<string, { data: any; error?: any }> = {}
+const filters: string[] = []
 
 vi.mock("@supabase/supabase-js", () => {
   const builder = (table: string) => {
@@ -12,7 +13,10 @@ vi.mock("@supabase/supabase-js", () => {
     const b: any = {
       select: () => b,
       order: () => b,
-      in: () => b,
+      // Filters are RECORDED (the mock returns whatever the test seeded): the priced-only test
+      // below asserts the route asks for priced, sales-backed snapshots.
+      gt: (col: string, v: unknown) => { filters.push(`${table}.gt:${col}:${String(v)}`); return b },
+      in: (col: string, v: unknown[]) => { filters.push(`${table}.in:${col}:${v.join(",")}`); return b },
       limit: () => b,
       then: (resolve: any) => resolve(payload()),
     }
@@ -29,9 +33,46 @@ import { GET } from "@/app/api/fmv/demo/route"
 
 beforeEach(() => {
   for (const k of Object.keys(tables)) delete tables[k]
+  filters.length = 0
 })
 
 describe("GET /api/fmv/demo", () => {
+
+  // 2026-12-10: the newest snapshots were a batch of UFC "no price" rows (fmv_usd NULL, NO_DATA)
+  // and the home page's live card read "$0.00" for the edition, its #1 and its #23.
+  it("asks only for priced, sales-backed snapshots", async () => {
+    tables.fmv_snapshots = { data: [{ edition_id: "u1", fmv_usd: 100, confidence: "HIGH", computed_at: "2026-12-10T00:00:00Z" }] }
+    tables.editions = { data: [{ id: "u1", external_id: "73:2785" }] }
+    await GET()
+    expect(filters).toContain("fmv_snapshots.gt:fmv_usd:0")
+    expect(filters).toContain("fmv_snapshots.in:confidence:HIGH,MEDIUM")
+  })
+
+  it("never publishes a snapshot with no price as a price of zero, whatever the read returned", async () => {
+    tables.fmv_snapshots = { data: [
+      { edition_id: "n1", fmv_usd: null, confidence: "NO_DATA", computed_at: "2026-12-11T02:28:49Z" },
+      { edition_id: "z1", fmv_usd: 0, confidence: "NO_DATA", computed_at: "2026-12-11T02:28:49Z" },
+      { edition_id: "u1", fmv_usd: 12.5, confidence: "MEDIUM", computed_at: "2026-12-11T02:00:00Z" },
+    ] }
+    tables.editions = { data: [
+      { id: "n1", external_id: "MATT-HUGHES-UFC-52-SUBMISSION-99" },
+      { id: "z1", external_id: "ZERO-ED" },
+      { id: "u1", external_id: "73:2785" },
+    ] }
+    const body = await (await GET()).json()
+    expect(body.samples.map((x: any) => x.edition)).toEqual(["73:2785"])
+    expect(body.samples.every((x: any) => x.fmv > 0)).toBe(true)
+  })
+
+  it("answers the honest empty shape when no returned snapshot carries a price", async () => {
+    tables.fmv_snapshots = { data: [{ edition_id: "n1", fmv_usd: null, confidence: "NO_DATA", computed_at: "2026-12-11T02:28:49Z" }] }
+    tables.editions = { data: [{ id: "n1", external_id: "MATT-HUGHES-UFC-52-SUBMISSION-99" }] }
+    const body = await (await GET()).json()
+    expect(body.sampleCount).toBe(0)
+    expect(body.samples).toEqual([])
+    expect(body.note).toContain("No FMV data available")
+    expect(JSON.stringify(body)).not.toContain("Real FMV data")
+  })
   it("returns the empty-state payload when there are no snapshots", async () => {
     tables.fmv_snapshots = { data: [] }
     const body = await (await GET()).json()

@@ -169,3 +169,47 @@ describe("POST /api/fmv — batch validation", () => {
     expect((await res.json()).error).toContain("Maximum 100 editions")
   })
 })
+
+// 2026-12-10: a snapshot can say an edition has NO price (fmv_usd NULL, NO_DATA — the UFC
+// price-withdrawal rule). r2(null) is 0, so the API answered `fmv: 0, adjustedFmv: 0` with no
+// error: a withdrawn price published as a price of zero.
+describe("/api/fmv — a snapshot with no price is not a price of zero", () => {
+  const UFC = { id: "uuid-ufc", external_id: "MATT-HUGHES-UFC-52-SUBMISSION-99" }
+  const noPrice = snapshot({ edition_id: "uuid-ufc", fmv_usd: null, confidence: "NO_DATA", sales_count_30d: 0 })
+
+  it("GET says 'No current price' and never presents the zero as a priced answer", async () => {
+    setMock({ editions: { data: [UFC] }, "rpc:get_editions_latest_fmv_wide": { data: [noPrice] } })
+    const res = await GET(new Request(`http://t/api/fmv?edition=${UFC.external_id}&serial=1`))
+    const body = await res.json()
+    expect(body.error).toBe("No current price")
+    expect(body.fallbackTier).toBe("none")
+    expect(body.confidence).toBe("unknown")
+    expect(body.serialMult).toBeNull()
+  })
+
+  it("stays distinct from an uncovered edition and from a priced one", async () => {
+    setMock({ editions: { data: [EDITION] }, "rpc:get_editions_latest_fmv_wide": { data: [] } })
+    const uncovered = await (await GET(new Request("http://t/api/fmv?edition=73:2785"))).json()
+    expect(uncovered.error).toBe("No FMV data yet")
+
+    setMock({ editions: { data: [EDITION] }, "rpc:get_editions_latest_fmv_wide": { data: [snapshot()] } })
+    const priced = await (await GET(new Request("http://t/api/fmv?edition=73:2785"))).json()
+    expect(priced.fmv).toBe(100)
+    expect(priced.error).toBeUndefined()
+  })
+
+  it("a zero price is treated the same way (never a positive claim)", async () => {
+    setMock({ editions: { data: [UFC] }, "rpc:get_editions_latest_fmv_wide": { data: [{ ...noPrice, fmv_usd: 0 }] } })
+    const body = await (await GET(new Request(`http://t/api/fmv?edition=${UFC.external_id}`))).json()
+    expect(body.error).toBe("No current price")
+  })
+
+  it("POST counts it as an error result, not a success", async () => {
+    setMock({ editions: { data: [UFC] }, "rpc:get_editions_latest_fmv_wide": { data: [noPrice] } })
+    const res = await POST(new Request("http://t/api/fmv", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ editions: [UFC.external_id] }) }))
+    const body = await res.json()
+    const row = (body.results ?? body.editions ?? [])[0]
+    expect(row.error).toBe("No current price")
+    expect(JSON.stringify(body)).not.toContain('"fallbackTier":"rpc_fmv"')
+  })
+})

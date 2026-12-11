@@ -30,11 +30,22 @@ export async function GET() {
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   );
 
-  // Fetch recent FMV snapshots (confirmed columns: edition_id, fmv_usd, confidence, computed_at)
+  // Fetch recent PRICED FMV snapshots (confirmed columns: edition_id, fmv_usd, confidence, computed_at).
+  //
+  // ⛔ 2026-12-10: "the 20 newest snapshots" is not "20 prices". A snapshot can record that an
+  // edition has NO price (fmv_usd NULL, NO_DATA — the UFC price-withdrawal rule writes a batch of
+  // them, `1.8.3_silent`), and when that batch was the newest thing in the table the home page's
+  // live card read "EDITION MATT-HUGHES-UFC-52-SUBMISSION-99 · $0.00 · #1 $0.00 · #23 $0.00":
+  // `r2(null)` is 0, so a withdrawn price was published as a price of zero on the landing page,
+  // cached for an hour. The sample is meant to show what a price looks like, so it reads only
+  // snapshots that carry one, backed by sales. The loop below refuses a non-positive base as well,
+  // so no later change to this query can put a zero back.
   const fmvT0 = Date.now();
   const { data: fmvRows, error: fmvErr } = await boundedRead(supabase
     .from("fmv_snapshots")
     .select("edition_id, fmv_usd, confidence, computed_at")
+    .gt("fmv_usd", 0)
+    .in("confidence", ["HIGH", "MEDIUM"])
     .order("computed_at", { ascending: false })
     .limit(20), "api/fmv/demo/fmv_snapshots");
   console.log(`[fmv/demo] fmv_snapshots query elapsedMs=${Date.now() - fmvT0} rows=${fmvRows?.length ?? 0}`);
@@ -79,10 +90,20 @@ export async function GET() {
   for (const row of fmvRows) {
     const externalId = idToExt.get(row.edition_id as string);
     if (!externalId || seen.has(externalId)) continue;
+    // No price is not a price of zero (see the read above).
+    const base = row.fmv_usd == null ? NaN : Number(row.fmv_usd);
+    if (!Number.isFinite(base) || base <= 0) continue;
     seen.add(externalId);
-    picked.push({ id: row.edition_id as string, externalId, base: row.fmv_usd as number,
+    picked.push({ id: row.edition_id as string, externalId, base,
                   confidence: (row.confidence as string) ?? "LOW", computedAt: row.computed_at });
     if (picked.length >= 5) break;
+  }
+
+  // Rows came back but none carries a usable price: the same honest empty answer as no rows at
+  // all, never "Real FMV data" over an empty or zero-priced list.
+  if (picked.length === 0) {
+    console.log(`[fmv/demo] no priced sample elapsedMs=${Date.now() - startedAt}`);
+    return NextResponse.json({ description: "RIP PACKS CITY — FMV API with liquidity rating, outlier-filtered average sales price, and daily price history. All values USD.", note: "No FMV data available yet — ingest cron is still populating the database.", sampleCount: 0, samples: [] });
   }
 
   // The example serial premiums come from the SAME call /api/fmv makes (the fitted model).
