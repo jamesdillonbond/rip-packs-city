@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:17 PM PT — 🗄 migration `20261212031252` + ⚡ code — BALLERZ: expected Streetball Shootout rack per Baller, and what a Sneaker adds to it (Cowork cloud; Trevor: "Do it all")
+
+- **What:** from the deployed StreetballShootout contract (read 12-11): ten shots, chance = dunks−15 / shooting−30 / shooting−42 / playmaking−50 %, skills capped at 99 → expected points of one rack (max 14.87). `ballerz_templates.shootout_xp` stored generated column + index (`20261212031252`; all 9,902 filled, 5.58–14.87); `shootoutExpected`/`withBoost` in `streetball-gear.ts` (pinned). Baller page "Shootout" stat; "Sneakerz to lace up" adds the expected rack with each Sneaker (+delta); catalog sort "Shootout (expected rack)"; concierge `streetball_shootout`.
+- **Revert:** `git revert <this commit>`; DB: `alter table public.ballerz_templates drop column shootout_xp;`.
+
 ### 2026-12-11 · 7:08 PM PT — 🗄 migration `20261212030415` + ⚡ code — BALLERZ Sneakerz trait rarity; the catalog step re-ranks both sets (Cowork cloud; Trevor: "Do it all")
 
 - **What:** `sneakerz_templates.rarity_score / rarity_rank` from new `refresh_sneakerz_rarity()` (postgres/service_role only; anon EXECUTE false, verified): N ÷ Sneakerz sharing each of rarity, design, colorway, enhancement, accessory, background, drip factor (jump excluded; `style` is "<team> <code>", near-unique, so the colorway — team, else style — is scored instead; a dry run scoring style made ranks 1–11 one-off styles). All 20,735 ranked; Iconic 1–747. `get_sneaker_profile` carries the two columns. Sneaker page "Trait rarity #N" stat + method, card line, catalog sort "Trait rarity" (the tier sort is now labelled "Rarity tier"), concierge `trait_rarity`. The catalog step (`?mode=catalog`) now calls `refresh_ballerz_rarity()` after writing Ballerz and `refresh_sneakerz_rarity()` after new Sneakerz (counts `*_rarity_rows_changed`; a failed refresh fails the run).
