@@ -111,6 +111,14 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     publicApi: true,
   },
   {
+    slug: "big-nights",
+    kind: "dataset",
+    name: "Big Nights on Top Shot",
+    description:
+      "Every NBA player's box-score line from a game night beside his NBA Top Shot market: how many Moments he has, his cheapest live listing, and his Moment sales in the 7 days before tip-off and the 24 hours after.",
+    publicApi: true,
+  },
+  {
     slug: "autographs",
     kind: "dataset",
     name: "Autographed Moments",

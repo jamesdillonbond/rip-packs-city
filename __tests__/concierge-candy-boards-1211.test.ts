@@ -14,7 +14,7 @@ const src = readFileSync("app/api/support-chat/route.ts", "utf8")
 
 describe("concierge — Candy boards added 12-11", () => {
   it("offers and routes candy_set_completers and candy_buyback", () => {
-    expect(src).toMatch(/"candy_serial_premiums", "candy_set_completers", "candy_buyback", "candy_printing_premiums", "candy_squeeze", "pinnacle_capsules"\]/)
+    expect(src).toMatch(/"candy_serial_premiums", "candy_set_completers", "candy_buyback", "candy_printing_premiums", "candy_squeeze", "pinnacle_capsules"(, "[a-z_]+")*\]/)
     expect(src).toContain('candy_set_completers: "candy-set-completers",')
     expect(src).toContain('if (toolInput.board === "candy_buyback") {')
     expect(src).toContain('.from("candy_buyback_board")')

@@ -398,7 +398,8 @@ describe("segment 0 — static + insights + overviews + series + profiles", () =
     // 120 → 121 2026-12-11 evening: /insights/panini-new-collectors (Panini New Collectors).
     // 121 → 122 2026-12-11 evening: /insights/candy-set-completers (Candy Set Completers).
     // 122 → 123 2026-12-11 evening: /insights/allday-version-premiums (All Day Version Premiums).
-    expect(s).toHaveLength(123)
+    // 123 → 124 2026-12-12: /insights/big-nights (Top Shot Big Nights).
+    expect(s).toHaveLength(124)
     expect(s.find((x) => x.url === `${BASE}/insights/allday-version-premiums`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/candy-set-completers`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/panini-new-collectors`)).toBeTruthy()

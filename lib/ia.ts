@@ -61,6 +61,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       { label: "Underpriced serials", href: "/insights/underpriced-serials" },
       { label: "Serial premiums", href: "/insights/serial-premiums" },
       { label: "Top sales", href: "/insights/top-sales" },
+      { label: "Big nights", href: "/insights/big-nights", hint: "Last night's best lines and their Moments" },
       { label: "Market pulse", href: "/insights/market-pulse" },
       { label: "Market cap", href: "/insights/market-cap" },
     ],

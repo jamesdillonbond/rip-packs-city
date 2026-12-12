@@ -416,6 +416,15 @@ const CARDS: Card[] = [
     available: true,
   },
   {
+    slug: "/insights/big-nights",
+    eyebrow: "Live",
+    title: "Big Nights",
+    blurb:
+      "Who went off last night in the NBA, what their Top Shot Moments cost now, and whether collectors noticed — every player's box-score line beside his cheapest Moment and his Moment sales before and after tip-off.",
+    cta: "Open big nights",
+    available: true,
+  },
+  {
     slug: "/insights/autographs",
     eyebrow: "Live",
     title: "Autographed Moments",

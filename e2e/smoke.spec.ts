@@ -105,6 +105,7 @@ const PAGES: PageCheck[] = [
   { path: "/insights/autographs", name: "insights · autographs" },
   { path: "/insights/trade-in", name: "insights · trade-in" },
   { path: "/insights/trade-in-auctions", name: "insights · trade-in auctions" },
+  { path: "/insights/big-nights", name: "insights · big nights" },
   // 2026-11-16: public at the proxy (exact path); the form renders without a read, so a broken
   // client bundle or layout shows here before any compare is run.
   { path: "/trades/compare", name: "trades · compare collections", expectText: /Compare collections/i },

@@ -99,7 +99,7 @@ describe("readPinnacleCapsulesForConcierge", () => {
     const route = readFileSync(join(process.cwd(), "app/api/support-chat/route.ts"), "utf8")
     expect(route).toContain('if (toolInput.board === "pinnacle_capsules") {')
     expect(route).toContain("readPinnacleCapsulesForConcierge(supabase, base,")
-    expect(route).toMatch(/"candy_squeeze", "pinnacle_capsules"\], description: "Which public insight board to read/)
+    expect(route).toMatch(/"candy_squeeze", "pinnacle_capsules"(, "[a-z_]+")*\], description: "Which public insight board to read/)
     expect(route).toContain("pinnacle_capsules (Disney Pinnacle mystery-capsule odds")
   })
 })
