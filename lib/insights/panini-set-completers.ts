@@ -101,10 +101,19 @@ export function toPaniniSetCompleterRow(raw: unknown): PaniniSetCompleterRow | n
 }
 
 /** The board: sets ranked by completers, then collectors one card away, then holders. Throws on a failed read. */
-export async function fetchPaniniSetCompleters(db: Db, limit = PANINI_SET_COMPLETERS_LIMIT): Promise<PaniniSetCompletersPayload> {
-  const { data, error, count } = await db
-    .from("panini_set_completers")
-    .select(SELECT, { count: "exact" })
+export async function fetchPaniniSetCompleters(
+  db: Db,
+  limit = PANINI_SET_COMPLETERS_LIMIT,
+  filters: { set?: string | null; sport?: string | null } = {},
+): Promise<PaniniSetCompletersPayload> {
+  let q = db.from("panini_set_completers").select(SELECT, { count: "exact" })
+  // 2026-12-11 evening: optional filters (concierge + JSON twin). A set filter matches the set name OR the product name,
+  // partial and case-insensitive; characters that are wildcards or `or()` syntax are dropped from the input.
+  const set = (filters.set ?? "").replace(/[%_,()"\\*]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80)
+  if (set) q = q.or(`set_name.ilike.%${set}%,product_name.ilike.%${set}%`)
+  const sport = filters.sport?.trim().slice(0, 40)
+  if (sport) q = q.eq("sport", sport)
+  const { data, error, count } = await q
     .order("completers", { ascending: false })
     .order("one_away", { ascending: false })
     .order("holders", { ascending: false })

@@ -839,7 +839,7 @@ const TOOLS: Anthropic.Tool[] = [
       properties: {
         board: { type: "string", enum: ["squeeze", "set_squeeze", "set_completers", "trophies", "pinnacle_scarcity", "allday_scarcity", "allday_supply", "allday_version_premiums", "topshot_pack_market", "allday_pack_market", "pack_reality", "allday_pack_reality", "market", "rookie_board", "panini_squeeze", "panini_set_completers", "panini_new_collectors", "panini_newest_products", "panini_pack_market", "panini_premiums", "panini_rookies", "panini_autographs", "panini_scarcer_for_less", "candy_mlb", "pack_drops", "pinnacle_pack_reality", "pinnacle_serial_premiums", "pinnacle_squeeze", "candy_serial_premiums", "candy_set_completers", "candy_buyback", "candy_squeeze", "pinnacle_capsules"], description: "Which public insight board to read. Required." },
         pin: { type: "string", description: "pinnacle_capsules only: a pin name (optionally with its finish, e.g. 'Piglet Digital Display') — returns only the capsule releases holding a matching pin, with that pin's odds." },
-        set: { type: "string", description: "pinnacle_capsules only: a release / set name (e.g. 'Gingerbread Vol.1') — returns only that capsule release." },
+        set: { type: "string", description: "pinnacle_capsules: a release / set name (e.g. 'Gingerbread Vol.1') — returns only that capsule release. panini_set_completers: a set or product name, partial (e.g. 'Base Prizms Gold', 'Rolling Stones') — returns only matching sets." },
         limit: { type: "number", description: "Max rows, 1..50, default 20." },
         collectionId: { type: "string", description: "squeeze / set_squeeze only: 'nfl-all-day' for an NFL All Day question, 'nba-top-shot' (or omit) for Top Shot. Pass it whenever the question names All Day — the page alone often carries no collection. Any other collection has no squeeze board." },
         player: { type: "string", description: "squeeze only: one player's editions (the board's own typed player filter). ALWAYS pass it when the question names a player — without it the board returns the ecosystem's top rows and a player's editions are usually absent." },
@@ -848,7 +848,7 @@ const TOOLS: Anthropic.Tool[] = [
         maxCirculation: { type: "number", description: "squeeze only: keep editions whose circulation is at most this (the board's 'Trophy-Circ' cap)." },
         minSqueeze: { type: "number", description: "squeeze only: minimum squeeze % (default 50). Pass 0 for a player's full list." },
         league: { type: "string", description: "squeeze only, Top Shot: 'NBA' or 'WNBA'." },
-        sport: { type: "string", description: "panini_rookies / panini_autographs / panini_scarcer_for_less only: one Panini sport — Basketball, Football, Soccer, Baseball, Womens Basketball." },
+        sport: { type: "string", description: "panini_rookies / panini_autographs / panini_scarcer_for_less / panini_set_completers only: one Panini sport — Basketball, Football, Soccer, Baseball, Womens Basketball." },
         sort: { type: "string", enum: ["squeeze", "circulation", "fmv", "buyable", "concentration"], description: "squeeze only: row order; 'concentration' = top-5 holder share (Top-5 hold %), descending." },
       },
       required: ["board"],
@@ -5959,6 +5959,11 @@ async function executeToolInner(
         ["min_squeeze", num(toolInput.minSqueeze)]] as const) {
         if (v != null) qs.set(k, v);
       }
+    }
+    // 2026-12-11 evening: "who's closest to completing <set>?" — the Panini Set Completers board's set / sport filters.
+    if (path === "panini-set-completers") {
+      if (typeof toolInput.set === "string" && toolInput.set.trim()) qs.set("set", toolInput.set.trim().slice(0, 80));
+      if (typeof toolInput.sport === "string" && toolInput.sport.trim()) qs.set("sport", toolInput.sport.trim().slice(0, 40));
     }
     const q = qs.toString();
     return fetchPublicInsight(base, `/api/public/insights/${path}${q ? `?${q}` : ""}`, limit);

@@ -5,7 +5,7 @@
 // lives in lib/insights/panini-set-completers.ts. A failed read is boardUnavailable, never an empty board.
 // Counts are FLOORS (owners read from Panini's serial pages; a serial not yet read cannot add to a holder).
 //
-// Query params: limit=<1..1000> (default 300). A malformed value is a 400.
+// Query params: limit=<1..1000> (default 300; a malformed value is a 400); set=<set or product name, partial>; sport=<exact>.
 // CACHE: 1-hour s-maxage (the table is rebuilt once a day, 3:11 AM PT).
 
 import { NextRequest, NextResponse } from "next/server"
@@ -28,9 +28,13 @@ export async function GET(req: NextRequest) {
     }
     limit = Number(raw)
   }
+  // 2026-12-11 evening: optional filters — set (set or product name, partial) and sport (exact, e.g. Soccer).
+  const params = new URL(req.url).searchParams
+  const set = (params.get("set") ?? "").trim().slice(0, 80) || null
+  const sport = (params.get("sport") ?? "").trim().slice(0, 40) || null
   let payload
   try {
-    payload = await withBoardBudget(fetchPaniniSetCompleters(supabase, limit), "panini-set-completers")
+    payload = await withBoardBudget(fetchPaniniSetCompleters(supabase, limit, { set, sport }), "panini-set-completers")
   } catch (e) {
     return boardUnavailable(e, "insights/panini-set-completers")
   }
@@ -43,7 +47,7 @@ export async function GET(req: NextRequest) {
       sets_total: payload.setsTotal,
       counts_are_floors: true,
       method: PANINI_SET_COMPLETERS_METHOD,
-      filters: { limit },
+      filters: { limit, set, sport },
     },
     rows: payload.rows,
   })

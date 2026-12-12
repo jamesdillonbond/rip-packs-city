@@ -44,6 +44,7 @@ function fakeDb(result: { data?: unknown; error?: { message: string } | null; co
     limit: (...a: unknown[]) => (calls.push(["limit", a]), q),
     in: (...a: unknown[]) => (calls.push(["in", a]), q),
     eq: (...a: unknown[]) => (calls.push(["eq", a]), q),
+    or: (...a: unknown[]) => (calls.push(["or", a]), q),
     then: (res: (v: unknown) => unknown) => res({ data: result.data ?? null, error: result.error ?? null, count: result.count ?? null }),
   }
   return { db: { from: (t: string) => (calls.push(["from", [t]]), q) }, calls }
@@ -74,6 +75,17 @@ describe("panini set completers — board read", () => {
     expect(out.rows).toHaveLength(1)
     expect(out.computedAt).toBe(ROW.computed_at)
     expect(out.setsTotal).toBe(1234)
+  })
+  it("filters by set or product name (wildcards and or() syntax dropped) and by sport (2026-12-11 evening)", async () => {
+    const { db, calls } = fakeDb({ data: [ROW], count: 1 })
+    await fetchPaniniSetCompleters(db, 20, { set: "Base (Prizms), 100%_Gold", sport: "Soccer" })
+    expect(calls.find((c) => c[0] === "or")![1]).toEqual(["set_name.ilike.%Base Prizms 100 Gold%,product_name.ilike.%Base Prizms 100 Gold%"])
+    expect(calls.find((c) => c[0] === "eq")![1]).toEqual(["sport", "Soccer"])
+  })
+  it("no filters, no or()/eq()", async () => {
+    const { db, calls } = fakeDb({ data: [ROW], count: 1 })
+    await fetchPaniniSetCompleters(db)
+    expect(calls.some((c) => c[0] === "or" || c[0] === "eq")).toBe(false)
   })
 })
 
