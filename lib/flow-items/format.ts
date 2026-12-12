@@ -108,3 +108,13 @@ export function mflOgArt(url: string | null | undefined): string | null {
 export function ballerzOfficialUrl(ballerNumber: number | null | undefined): string | null {
   return ballerNumber != null && Number.isSafeInteger(ballerNumber) && ballerNumber > 0 ? `https://ballerz.com/ballerz/${ballerNumber}` : null
 }
+
+/** Pack types with the same name (MFL re-releases a template under a new id) counted together, biggest first. */
+export function mergePulledPackTypes(byPack: Array<{ templateId: number | null; name: string | null; opened: number }>): Array<{ name: string; opened: number }> {
+  const m = new Map<string, number>()
+  for (const p of byPack) {
+    const name = p.name ?? (p.templateId !== null ? `Pack type ${p.templateId}` : "Type not read")
+    m.set(name, (m.get(name) ?? 0) + p.opened)
+  }
+  return [...m.entries()].map(([name, opened]) => ({ name, opened })).sort((a, b) => b.opened - a.opened || a.name.localeCompare(b.name))
+}

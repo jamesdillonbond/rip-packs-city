@@ -11,8 +11,9 @@ import { useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { formatCount, formatCurrency } from "@/lib/format"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
-import { ballerHref, itemHref, itemSubtitle } from "@/lib/flow-items/format"
+import { ballerHref, itemHref, itemSubtitle, mergePulledPackTypes } from "@/lib/flow-items/format"
 import { fetchSavedFlowWalletForItems } from "@/lib/profile/saved-wallet-for-collection"
+import type { MflWalletPulls } from "@/lib/flow-items/read"
 
 interface Held {
   kind: FlowItemKind
@@ -79,6 +80,8 @@ interface Answer {
   } | null
   /** MFL: place by Players held among the squads RPC found; null/absent = not stated. */
   squad_rank?: { rank: number; of: number; counted_at: string } | null
+  /** MFL (2026-12-11): Packs this wallet opened and Players MFL delivered to it; null = the read failed. */
+  pulls?: MflWalletPulls | null
 }
 
 /**
@@ -116,6 +119,38 @@ function WalletForm({ collection, initial }: { collection: "mfl" | "ballerz"; in
       <input name="wallet" defaultValue={initial ?? ""} placeholder="Flow wallet address (0x…)" aria-label="Flow wallet address" spellCheck={false} autoCapitalize="none" autoCorrect="off" pattern="^(0x)?[0-9a-fA-F]{16}$" required style={{ flex: "1 1 260px", maxWidth: 420, padding: "8px 10px" }} />
       <button type="submit" className="rpc-chip">{"Look up"}</button>
     </form>
+  )
+}
+
+/** MFL binder (2026-12-11): the Packs this wallet opened and the best Players MFL delivered to it. */
+function PullsSection({ pulls }: { pulls: MflWalletPulls | null }) {
+  if (pulls === null) return <p style={muted} data-pulls="unavailable">{"Couldn't read this wallet's Pack openings right now."}</p>
+  if (pulls.opened === 0 && pulls.playersDelivered === 0) {
+    return <p style={muted} data-pulls="none">{`No MFL Pack opened by this wallet in the last ${pulls.days} days.`}</p>
+  }
+  const types = mergePulledPackTypes(pulls.byPack)
+  return (
+    <details style={{ margin: "8px 0" }} data-pulls="ok">
+      <summary style={{ ...muted, cursor: "pointer" }}>
+        {`Packs opened · ${pulls.days} days: ${formatCount(pulls.opened)}${pulls.best[0] ? `. Best Player MFL delivered: ${pulls.best[0].name ?? `#${pulls.best[0].nft_id}`}, ${pulls.best[0].overall} OVR` : ""}.`}
+      </summary>
+      {types.length > 0 ? (
+        <p style={{ ...muted, marginTop: 8 }}>{types.slice(0, 8).map((t) => `${t.name} ${formatCount(t.opened)}`).join(" · ")}</p>
+      ) : null}
+      {pulls.best.length > 0 ? (
+        <ol style={{ ...muted, margin: "8px 0 0", paddingLeft: 18 }}>
+          {pulls.best.map((b) => (
+            <li key={b.nft_id}>
+              <Link href={itemHref("mfl", "player", b.nft_id)} prefetch={false}>{b.name ?? `Player #${b.nft_id}`}</Link>
+              {` · ${itemSubtitle("player", b.overall, b.positions, null)}`}
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      <p style={{ ...muted, marginTop: 8 }}>
+        {`${formatCount(pulls.playersDelivered)} Players were delivered by MFL in that time (Pack openings, and anything else MFL sent from its distribution account); RPC has read the rating of ${formatCount(pulls.rated)}. Some may since have been sold or moved.`}
+      </p>
+    </details>
   )
 }
 
@@ -219,6 +254,7 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
           <Link href="/mfl/overview#squads" prefetch={false}>Biggest squads</Link>
         </p>
       ) : null}
+      {collection === "mfl" && d.pulls !== undefined ? <PullsSection pulls={d.pulls} /> : null}
       {collection === "mfl" ? (
         <p style={muted}>
           {d.priced

@@ -1715,3 +1715,44 @@ export async function readMflPackDrops(days = 30): Promise<Read<MflPackDropRow[]
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
 }
+
+export interface MflWalletPulls {
+  days: number
+  opened: number
+  byPack: Array<{ templateId: number | null; name: string | null; opened: number }>
+  playersDelivered: number
+  rated: number
+  best: Array<{ nft_id: number; name: string | null; overall: number; positions: string[] | null }>
+}
+
+/**
+ * One wallet's MFL Pack openings and the Players MFL delivered to it (get_mfl_wallet_pulls,
+ * 2026-12-11) — the binder's "Packs opened" section. A failed read is ok:false, never zeros.
+ */
+export async function readMflWalletPulls(address: string, days = 90): Promise<Read<MflWalletPulls>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_wallet_pulls", { p_address: address, p_days: days }), "flow-items/mfl-wallet-pulls")
+    if (error || !data || typeof data !== "object") return { ok: false, error: String(error?.message ?? "no data") }
+    const d = data as Record<string, unknown>
+    const num = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v))
+    const days_ = num(d.days), opened = num(d.opened), delivered = num(d.players_delivered), rated = num(d.rated)
+    if (days_ === null || opened === null || delivered === null || rated === null || !Array.isArray(d.by_pack) || !Array.isArray(d.best)) {
+      return { ok: false, error: "wallet pulls: unexpected shape" }
+    }
+    return {
+      ok: true,
+      value: {
+        days: days_,
+        opened,
+        playersDelivered: delivered,
+        rated,
+        byPack: (d.by_pack as Array<Record<string, unknown>>).map((p) => ({ templateId: num(p.template_id), name: (p.name as string | null) ?? null, opened: num(p.opened) ?? 0 })),
+        best: (d.best as Array<Record<string, unknown>>)
+          .filter((b) => num(b.nft_id) !== null && num(b.overall) !== null)
+          .map((b) => ({ nft_id: Number(b.nft_id), name: (b.name as string | null) ?? null, overall: Number(b.overall), positions: Array.isArray(b.positions) ? (b.positions as string[]) : null })),
+      },
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}

@@ -11,6 +11,7 @@ const readCompLadder = vi.fn()
 const readClubLadder = vi.fn()
 const readFreshPlayers = vi.fn()
 const readMflSquadRank = vi.fn()
+const readMflWalletPulls = vi.fn()
 const readBallerzFacets = vi.fn()
 const readBallerRarity = vi.fn()
 const readStreetballRecord = vi.fn()
@@ -31,6 +32,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readFreshPlayers: (...a: unknown[]) => readFreshPlayers(...a),
     readClubLadder: (...a: unknown[]) => readClubLadder(...a),
     readMflSquadRank: (...a: unknown[]) => readMflSquadRank(...a),
+    readMflWalletPulls: (...a: unknown[]) => readMflWalletPulls(...a),
     readBallerzFacets: (...a: unknown[]) => readBallerzFacets(...a),
     readBallerRarity: (...a: unknown[]) => readBallerRarity(...a),
   }
@@ -62,6 +64,8 @@ describe("GET /api/flow-items/holdings", () => {
     freshByAge = []
     readMflSquadRank.mockReset()
     readMflSquadRank.mockResolvedValue({ ok: true, value: { rank: null, of: null, countedAt: null } })
+    readMflWalletPulls.mockReset()
+    readMflWalletPulls.mockResolvedValue({ ok: false, error: "not stubbed" })
   })
 
   it("age at mint (12-06): a fresh pull with the trait is priced from its rating × age bucket, and the squad total sums THAT mean; without the trait, rating × position", async () => {
@@ -75,6 +79,22 @@ describe("GET /api/flow-items/holdings", () => {
     expect(body.values["1"]).toMatchObject({ basis: "rating_and_age", p25_usd: 180, mean_usd: 210 })
     expect(body.values["2"]).toMatchObject({ basis: "rating_and_position", p25_usd: 80, mean_usd: 95 })
     expect(body.priced).toEqual({ value_usd: 305, priced: 2, players: 2 })
+  })
+
+  it("pulls (12-11): the wallet's Pack openings over 90 days; a failed read is null (never 'opened 0'); not read for the summary or BALLERZ", async () => {
+    const h = { wallet: W, counts: { player: 1 }, capped: false, unread: 0, items: [player("1", 81, ["CB"])] }
+    readCompLadder.mockResolvedValue({ ok: true, value: [] })
+    readHoldings.mockResolvedValue(h)
+    const get = async (q = "") => (await GET(makeReq({ url: `${url}?collection=mfl&wallet=${W}${q}`, method: "GET" }))).json()
+    const value = { days: 90, opened: 3, byPack: [], playersDelivered: 3, rated: 3, best: [] }
+    readMflWalletPulls.mockResolvedValue({ ok: true, value })
+    expect((await get()).pulls).toEqual(value)
+    expect(readMflWalletPulls).toHaveBeenCalledWith(W, 90)
+    readMflWalletPulls.mockResolvedValue({ ok: false, error: "timeout" })
+    expect((await get()).pulls).toBeNull()
+    readMflWalletPulls.mockClear()
+    expect((await get("&summary=1")).pulls).toBeUndefined()
+    expect(readMflWalletPulls).not.toHaveBeenCalled()
   })
 
   it("squad rank (12-06): asked with the Player count just read; a failed read, an unranked wallet or no census states NO rank — never #1", async () => {

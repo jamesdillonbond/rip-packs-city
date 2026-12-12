@@ -3,7 +3,7 @@ import { apiErrorResponse } from "@/lib/api-error"
 import { normalizeFlowAddress } from "@/lib/address"
 import { readHoldings } from "@/lib/flow-items/holdings"
 import { combineLines, hasPlayed, readStreetballRecord, type StreetballLine } from "@/lib/flow-items/streetball"
-import { clubValueFor, compValueForPlayer, positionGroup, readBallerRarity, readBallerzFacets, readClubLadder, readFreshPlayers, readMflSquadRank, readPlayerComps, type ClubValue, type CompValue } from "@/lib/flow-items/read"
+import { clubValueFor, compValueForPlayer, positionGroup, readBallerRarity, readBallerzFacets, readClubLadder, readFreshPlayers, readMflSquadRank, readMflWalletPulls, readPlayerComps, type ClubValue, type MflWalletPulls, type CompValue } from "@/lib/flow-items/read"
 
 // GET /api/flow-items/holdings?collection=mfl|ballerz&wallet=0x…
 //
@@ -94,6 +94,13 @@ export async function GET(req: NextRequest) {
     if (sr.ok && sr.value.rank !== null && sr.value.of !== null && sr.value.countedAt) squadRank = { rank: sr.value.rank, of: sr.value.of, counted_at: sr.value.countedAt }
   }
 
+  // Packs this wallet opened (2026-12-11): null = the read failed (the binder says so, never "opened 0").
+  let pulls: MflWalletPulls | null = null
+  if (collection === "mfl" && req.nextUrl.searchParams.get("summary") !== "1") {
+    const wp = await readMflWalletPulls(wallet, 90)
+    if (wp.ok) pulls = wp.value
+  }
+
   if (req.nextUrl.searchParams.get("summary") === "1") {
     return NextResponse.json(
       { wallet: holdings.wallet, counts: holdings.counts, capped: holdings.capped, unread: holdings.unread, priced, ladder_error: ladderError },
@@ -126,7 +133,7 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json(
-    { ...holdings, priced, ladder_error: ladderError, values, club_values: clubValues, club_ladder_error: clubLadderError, ...(collection === "ballerz" ? { team_sizes: teamSizes, rarity, streetball } : { squad_rank: squadRank }) },
+    { ...holdings, priced, ladder_error: ladderError, values, club_values: clubValues, club_ladder_error: clubLadderError, ...(collection === "ballerz" ? { team_sizes: teamSizes, rarity, streetball } : { squad_rank: squadRank, pulls }) },
     { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },
   )
 }

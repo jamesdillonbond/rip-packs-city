@@ -76,3 +76,28 @@ describe("readMflPackDrops", () => {
     expect((await readMflPackDrops()).ok).toBe(false)
   })
 })
+
+import { readMflWalletPulls } from "@/lib/flow-items/read"
+import { mergePulledPackTypes } from "@/lib/flow-items/format"
+
+describe("readMflWalletPulls / mergePulledPackTypes", () => {
+  const payload = { days: 90, opened: 5, players_delivered: 6, rated: 5, by_pack: [{ template_id: 98, name: "Limited Pack", opened: 3 }, { template_id: 52, name: "Limited Pack", opened: 1 }, { template_id: null, name: null, opened: 1 }], best: [{ nft_id: 360191, name: "Vincent de Winter", overall: 73, positions: ["LB"] }] }
+
+  it("parses the wallet's openings and best pulls; a failed or malformed read is ok:false", async () => {
+    state.queue.push({ data: payload, error: null })
+    const r = await readMflWalletPulls("0xecc6cc6ecf4782da", 90)
+    expect(state.calls.at(-1)).toEqual(["get_mfl_wallet_pulls", { p_address: "0xecc6cc6ecf4782da", p_days: 90 }])
+    expect(r.ok && r.value).toMatchObject({ opened: 5, playersDelivered: 6, best: [{ nft_id: 360191, overall: 73 }] })
+    state.queue.push({ data: null, error: { message: "x" } })
+    expect((await readMflWalletPulls("0x1", 90)).ok).toBe(false)
+    state.queue.push({ data: { ...payload, opened: null }, error: null })
+    expect((await readMflWalletPulls("0x1", 90)).ok).toBe(false)
+  })
+
+  it("counts re-released Pack types with the same name together", () => {
+    expect(mergePulledPackTypes(payload.by_pack.map((p) => ({ templateId: p.template_id, name: p.name, opened: p.opened })))).toEqual([
+      { name: "Limited Pack", opened: 4 },
+      { name: "Type not read", opened: 1 },
+    ])
+  })
+})
