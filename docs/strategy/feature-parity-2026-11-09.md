@@ -6,6 +6,8 @@
 
 **Legend.** ✓ live · ◐ partial (see note) · ✗ gap we could close · — not applicable (the collection has no such thing upstream, or Trevor decided against it; the note says which).
 
+> **2026-12-11:** Panini gained Set Completers (`/insights/panini-set-completers` + a "Closest to Completing" section on set pages), the twin of Top Shot's board — counts are floors read from Panini's serial pages.
+
 ## 1. Tabs (from `lib/collections.ts` `pages`, read by script tonight)
 
 | Tab | Top Shot | All Day | Pinnacle | Golazos | UFC | Panini | Candy |
