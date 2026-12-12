@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 8:09 PM PT — ⚡ code — concierge reads Candy Printing Premiums (`get_insight_board` board `candy_printing_premiums`) (Cowork cloud; Trevor: "Do it all")
+- Same reader as the set-page section (`fetchCandyPrintingPremiums`), `set` = exact Candy set name (default 2026 MLB All-Star Game ICONs). A failed read is an error ("never say a printing has no premium"); no rows says too few sales, never "no premium"; never an FMV. Test: `concierge-candy-boards-1211` (+1); 91 concierge test files green; tsc clean.
+- **Revert:** revert the commit by message ("concierge: candy_printing_premiums").
+
 ### 2026-12-11 · 8:07 PM PT — ⚡ code + 📝 docs — Candy Printing Premiums: intro sentence fixed; Candy roadmap + session log for the "Do it all" pass (Cowork cloud)
 - **Verified live** (`dbd80e7`, 390 and 320 px, no overflow): `/candy-mlb/set/2026-mlb-all-star-game-icons` shows /125 1.98×, /50 9.38×, YELLOW/GREEN/BLUE/ORANGE/PINK /15 36–55×, Home Run Derby /15 72×, /10 63× — the SQL measurement to the cent; the Base Series page shows no section (too few printing sales). The intro read "the same player's that player's most common printing" when the set has no single base size; fixed and pinned (`candy-printing-premiums`, 17).
 - Docs: Candy roadmap items 2d–2g (2g = two database changes waiting on Trevor's confirmation; patch + SQL in the Project under `claude/patches/2026-12-11-candy-set-ranks/`), item 4 closed; session log.
