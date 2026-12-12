@@ -72,3 +72,28 @@ describe("CandySetCompletionSection", () => {
     expect(href).toBe("/candy-mlb/collection?wallet=14tn1KgHGem42BDyPPrXSYr8udedrTZdxbqUNPuVrMnV")
   })
 })
+
+import { candySetSlug, fetchCandySetCompleters } from "@/lib/candy/set-completers"
+import CandySetCompletersClient from "@/app/insights/candy-set-completers/CandySetCompletersClient"
+
+describe("candy set completers — board", () => {
+  it("slugs a set name the way get_candy_property_board does", () => {
+    expect(candySetSlug("2026 MLB Base Series ICONs")).toBe("2026-mlb-base-series-icons")
+    expect(candySetSlug("2025 MLB Gems | June")).toBe("2025-mlb-gems-june")
+  })
+  it("a failed board read throws (the page turns it into 'couldn't load')", async () => {
+    const db = { from: () => ({ select: () => ({ order: function () { return this }, limit: () => Promise.resolve({ data: null, error: { message: "x" } }) }) }) }
+    await expect(fetchCandySetCompleters(db)).rejects.toThrow(/candy_set_completers/)
+  })
+  it("the client never says 'no completers' for a failed read", () => {
+    render(<CandySetCompletersClient data={{ rows: [], computedAt: null }} failed={true} />)
+    expect(document.body.textContent).toContain("Couldn’t load the board")
+    expect(document.body.textContent).not.toContain("No Candy set has a ranked holder yet")
+  })
+  it("links each set to its Candy set page and the leader to its exact wallet", () => {
+    render(<CandySetCompletersClient data={{ rows: [toCandySetCompleterRow(ROW)!], computedAt: ROW.computed_at }} failed={false} />)
+    const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"))
+    expect(hrefs).toContain("/candy-mlb/set/2026-mlb-base-series-icons")
+    expect(hrefs).toContain("/candy-mlb/collection?wallet=14tn1KgHGem42BDyPPrXSYr8udedrTZdxbqUNPuVrMnV")
+  })
+})

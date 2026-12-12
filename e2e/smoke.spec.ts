@@ -114,6 +114,7 @@ const PAGES: PageCheck[] = [
   { path: "/insights/pinnacle-squeeze", name: "insights · pinnacle squeeze" },
   { path: "/insights/candy-serial-premiums", name: "insights · candy serial premiums" },
   { path: "/insights/candy-squeeze", name: "insights · candy squeeze" },
+  { path: "/insights/candy-set-completers", name: "insights · candy set completers" },
   { path: "/insights/rookie-board", name: "insights · rookie board" },
   { path: "/insights/rookies", name: "insights · rookies" },
   { path: "/insights/serial-premiums", name: "insights · serial premiums" },

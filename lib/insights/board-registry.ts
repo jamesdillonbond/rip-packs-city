@@ -135,6 +135,14 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     publicApi: true,
   },
   {
+    slug: "candy-set-completers",
+    kind: "dataset",
+    name: "Candy Set Completers",
+    description:
+      "Every Candy MLB ICON set ranked by how many collectors hold a card of every player in it, how many are one player away, and who leads — counted from Candy's on-chain census of every wallet.",
+    publicApi: true,
+  },
+  {
     slug: "candy-squeeze",
     kind: "dataset",
     name: "Candy Squeeze Board",

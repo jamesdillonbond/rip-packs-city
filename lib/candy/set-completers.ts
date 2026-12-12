@@ -110,3 +110,38 @@ export async function fetchCandySetCompletionForSet(db: Db, setNames: string[]):
     return null
   }
 }
+
+// ── The board (/insights/candy-set-completers, 2026-12-11) ───────────────────────────────────────────────────
+
+export const CANDY_SET_COMPLETERS_METHOD =
+  "A set is one Candy set and a slot is one player in it: any printing of that player (Standard, Rainbow, Gold) fills it. A collector completes the set by holding a card of every player. Holders come from Candy's on-chain census of every wallet, minus Candy's own wallets (unsold stock, sealed packs, cards bought back) and Magic Eden's listing escrow (a listed card counts for its seller), so counts are exact as of the census, not estimates. Sets with fewer than 5 players, or whose cards mostly name no player, are left out. Rebuilt daily."
+
+export interface CandySetCompletersPayload {
+  rows: CandySetCompleterRow[]
+  computedAt: string | null
+}
+
+export const EMPTY_CANDY_SET_COMPLETERS: CandySetCompletersPayload = { rows: [], computedAt: null }
+
+/**
+ * The Candy set page's slug for a set name — the same rule get_candy_property_board uses in SQL:
+ * regexp_replace(lower(name), '[^a-z0-9]+', '-', 'g').
+ */
+export function candySetSlug(setName: string): string {
+  return setName.toLowerCase().replace(/[^a-z0-9]+/g, "-")
+}
+
+/** Every ranked Candy set (a few dozen), most completers first. Throws on a failed read. */
+export async function fetchCandySetCompleters(db: Db): Promise<CandySetCompletersPayload> {
+  const { data, error } = await db
+    .from("candy_set_completers")
+    .select(SELECT)
+    .order("completers", { ascending: false })
+    .order("one_away", { ascending: false })
+    .order("holders", { ascending: false })
+    .order("set_id", { ascending: true })
+    .limit(500)
+  if (error) throw new Error(`candy_set_completers: ${error.message}`)
+  const rows = ((data ?? []) as unknown[]).map(toCandySetCompleterRow).filter((r): r is CandySetCompleterRow => r !== null)
+  return { rows, computedAt: rows[0]?.computed_at ?? null }
+}

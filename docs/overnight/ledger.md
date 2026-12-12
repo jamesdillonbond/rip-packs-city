@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:42 PM PT — ⚡ code — /insights/candy-set-completers: every Candy MLB set ranked by collectors who hold every player (Cowork cloud; Trevor: "Keep going")
+
+- **What:** a public board over `candy_set_completers` (6:08 PM PT entry): page + layout + client (`app/insights/candy-set-completers/`), JSON `/api/public/insights/candy-set-completers` (boardUnavailable on a failed read, `counts_are_floors: false` — the census is a full walk), registered in `board-registry`, the /insights hub (Candy group), `INSIGHT_ROUTES` (sitemap), `e2e/smoke.spec.ts` and `public/llms.txt`; the set-page section links to it. Sets link to `/candy-mlb/set/<slug>` by the SQL rule `get_candy_property_board` uses; leaders to `/candy-mlb/collection?wallet=<exact base58>`. Gated by `CANDY_MLB_PUBLIC` like every `/insights/candy*` route (proxy).
+- **Proof:** new `api-public-insights-candy-set-completers.test.ts` + 4 more in `candy-set-completers.test.tsx` (failed read never "no completers", slug rule, exact-wallet href); sitemap count re-pinned 121 → 122 on top of upstream's panini-new-collectors (re-spliced, not hand-merged). `tsc` clean; lint ratchet 150 = baseline; TypeScript-job node checks clean; 352 related test files green. ⚠ `api-route-tsx-test-completeness` is red on main for `panini-new-collectors/route.ts` (another session, landed minutes earlier) — not this change.
+- **Revert:** `git revert` "candy: Candy Set Completers board".
+
 ### 2026-12-11 · 6:34 PM PT — 🗄 migrations `20261212022007` + `20261212022046` + ⚡ code — Panini New Collectors (Cowork cloud; Trevor: "Keep going")
 
 - **DB:** table `panini_new_collectors_board` (one jsonb row; RLS on, anon/authenticated revoked) + `refresh_panini_new_collectors()` (SECURITY DEFINER, anon EXECUTE revoked; ~18 s over `panini_sales`), first fill done (10,539 buyers on record). pg_cron `rpc-panini-new-collectors` daily `37 14 * * *` (6:37 AM PST) as `cron_heavy`.

@@ -491,6 +491,15 @@ const CARDS: Card[] = [
           available: true,
         },
         {
+          slug: "/insights/candy-set-completers",
+          eyebrow: "Chain Two · Live",
+          title: "Candy Set Completers",
+          blurb:
+            "Who has finished each Candy MLB set — a card of every player in it — and who is one player away, counted from Candy's on-chain census of every wallet.",
+          cta: "Open Candy set completers",
+          available: true,
+        },
+        {
           slug: "/insights/candy-squeeze",
           eyebrow: "Chain Two · Live",
           title: "Candy Squeeze Board",

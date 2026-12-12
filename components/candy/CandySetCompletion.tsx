@@ -61,7 +61,8 @@ export default function CandySetCompletionSection({ res, urlSlug }: { res: Candy
       ))}
       <div style={{ ...muted, padding: 0 }}>
         A slot is one player: any printing of that player fills it. Counted from Candy&rsquo;s on-chain census of every
-        wallet; Candy&rsquo;s own wallets are left out and a listed card counts for its seller. Rebuilt daily.
+        wallet; Candy&rsquo;s own wallets are left out and a listed card counts for its seller. Rebuilt daily.{" "}
+        <Link href="/insights/candy-set-completers" style={{ color: "var(--rpc-red-text)" }}>Every Candy set →</Link>
       </div>
     </div>
   )
