@@ -32,6 +32,17 @@ export async function fetchCandyPrintingPremiums(db: Db, setNames: string[], now
     const setIds = (setsRes.data as { id: string }[]).map((r) => r.id).filter(Boolean)
     if (setIds.length === 0) return { ok: true, premiums: { rows: [], baseCirculation: null } }
 
+    // 2026-12-12: count first. A set over MAX_EDITIONS is skipped by design, but reading it to find that out
+    // made the capped read below log "hit maxPages=1; result is partial" as an ERROR on every such set page
+    // (20 lines from 12 users in ~10 h, the top Vercel error group). A failed count is a failure, never 0.
+    const countRes = await db
+      .from("editions")
+      .select("id", { count: "exact", head: true })
+      .eq("collection_id", CANDY_COLLECTION_ID)
+      .in("set_id", setIds)
+    if (countRes.error || typeof countRes.count !== "number") return { ok: false }
+    if (countRes.count > MAX_EDITIONS) return { ok: true, premiums: { rows: [], baseCirculation: null } }
+
     const eds = await fetchAllPaged<Ed>(
       (from, to) =>
         db

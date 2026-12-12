@@ -87,7 +87,8 @@ describe("computeCandyPrintingPremiums", () => {
 })
 
 // A tiny PostgREST stand-in: every builder method returns itself; awaiting resolves per table.
-function db(tables: Record<string, { data: unknown; error: unknown } | ((args: any) => { data: unknown; error: unknown })>) {
+type Res = { data: unknown; error: unknown; count?: number | null }
+function db(tables: Record<string, Res | ((args: any) => Res)>) {
   return {
     from(t: string) {
       const args: Record<string, unknown> = {}
@@ -95,8 +96,16 @@ function db(tables: Record<string, { data: unknown; error: unknown } | ((args: a
       for (const m of ["select", "eq", "in", "gt", "order", "limit"]) b[m] = (...a: unknown[]) => { args[m] = a; return b }
       b.range = (from: number, to: number) => { args.range = [from, to]; return b }
       b.then = (res: any) => {
+        const head = (args.select as any)?.[1]?.head === true
+        if (head && `${t}:count` in tables) {
+          const c = tables[`${t}:count`]
+          return res(typeof c === "function" ? c(args) : c)
+        }
         const v = tables[t]
-        return res(typeof v === "function" ? v(args) : v ?? { data: [], error: null })
+        const out = typeof v === "function" ? v(args) : v ?? { data: [], error: null }
+        // A head count of a table given only rows counts those rows (null when the read failed).
+        if (head) return res({ data: null, error: out.error, count: Array.isArray(out.data) ? out.data.length : null })
+        return res(out)
       }
       return b
     },
@@ -143,6 +152,30 @@ describe("fetchCandyPrintingPremiums", () => {
     }), ["S"])
     expect(r).toEqual({ ok: true, premiums: { rows: [], baseCirculation: null } })
     expect(salesRead).toBe(false)
+  })
+  it("a set over MAX_EDITIONS is skipped on its COUNT — the capped editions read (which logs a partial-read error) never runs", async () => {
+    let edsRead = false
+    let salesRead = false
+    const r = await fetchCandyPrintingPremiums(db({
+      sets: { data: [{ id: "s1" }], error: null },
+      "editions:count": { data: null, error: null, count: 4996 },
+      editions: () => { edsRead = true; return { data: eds, error: null } },
+      sales_market: () => { salesRead = true; return { data: [], error: null } },
+    }), ["2022 Leadoff ICONs"])
+    expect(r).toEqual({ ok: true, premiums: { rows: [], baseCirculation: null } })
+    expect(edsRead).toBe(false)
+    expect(salesRead).toBe(false)
+  })
+  it("a failed or missing editions COUNT is a failure, never read as 0", async () => {
+    for (const c of [{ data: null, error: { message: "x" }, count: null }, { data: null, error: null, count: null }]) {
+      const r = await fetchCandyPrintingPremiums(db({
+        sets: { data: [{ id: "s1" }], error: null },
+        "editions:count": c,
+        editions: { data: eds, error: null },
+        sales_market: { data: sales.map((s, i) => ({ ...s, id: `x${i}` })), error: null },
+      }), ["S"])
+      expect(r.ok).toBe(false)
+    }
   })
   it("no set names → ok and empty, no reads", async () => {
     expect(await fetchCandyPrintingPremiums(db({}), [])).toEqual({ ok: true, premiums: { rows: [], baseCirculation: null } })
