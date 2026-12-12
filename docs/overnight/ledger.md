@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:22 PM PT — ⚡ code — BALLERZ: Rumble power on Baller pages (Cowork cloud; Trevor: "Do it all")
+
+- **What:** StreetballRumble (read 12-11) scores a Baller by its four skills added up (each capped at 99; 240–396) plus a random roll. `rumblePower` in `streetball-gear.ts` (pinned); Baller page "Rumble power" stat; the lace-up list adds the power with each Sneaker (+gain).
+- **Revert:** `git revert <this commit>` (code only).
+
 ### 2026-12-11 · 7:20 PM PT — 🧪 tests — the four server-only readers added today get a test, for the unit-coverage ratchet (Cowork cloud; "Unit tests — merge + coverage ratchet" red on `da15403`: functions 93.5 vs 93.6, statements 91.7 vs 91.8)
 
 - **What:** `__tests__/set-completion-and-bid-server-readers.test.ts` covers `readCandySetCompletion`, `readPaniniSetCompletion`, `readTopShotSetCompletion` and `readEditionTradeInBid` (all 0 % covered): a good read passes through; a budget timeout is null / `failed`, never an empty answer.
