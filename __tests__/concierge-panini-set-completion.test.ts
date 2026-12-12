@@ -43,6 +43,23 @@ describe("readPaniniSetCompletionForConcierge", () => {
     expect(String(r.rank_note)).toMatch(/do not state a rank/)
   })
 
+  it("adds sets completed / one player away with the missing player (2026-12-11 evening); a failed read states no count", async () => {
+    const make = (oa: { data: unknown; error: unknown }) => {
+      const base = db({ data: [ROW], error: null })
+      const rpc = base.rpc
+      return { ...base, rpc: (name: string, args: unknown) => (name === "get_panini_one_away_sets" ? { then: (res: (v: unknown) => unknown) => res(oa) } : rpc(name, args)) }
+    }
+    const OA = { completed: 17, one_away: 10, sets_held: 462, computed_at: null, sets: [
+      { product_set_id: 1733, set_name: "Base Prizms Blue", set_slug: "p1733-base-prizms-blue", product_name: "2022 WC", cards: 9, holders: 175, completers: 27, player_name: "Lionel Messi", edition_external_id: "packcard-1733_1_2_7" },
+    ] }
+    let r = JSON.parse(await readPaniniSetCompletionForConcierge(make({ data: OA, error: null }), "https://x", { username: "Spinotron" }))
+    expect(r.completion_summary).toMatchObject({ sets_completed: 17, sets_one_player_away: 10 })
+    expect(r.completion_summary.one_player_away[0]).toEqual({ set: "Base Prizms Blue", product: "2022 WC", players_in_set: 9, missing_player: "Lionel Messi", set_url: "https://x/panini-blockchain/set/p1733-base-prizms-blue" })
+    r = JSON.parse(await readPaniniSetCompletionForConcierge(make({ data: null, error: { message: "timeout" } }), "https://x", { username: "Spinotron" }))
+    expect(r.completion_summary.status).toBe("unavailable")
+    expect(r.completion_summary.sets_completed).toBeUndefined()
+  })
+
   it("filters to sets in progress and orders server-side: fully priced first, then cheapest", async () => {
     const d = db({ data: [ROW], error: null })
     const r = JSON.parse(await readPaniniSetCompletionForConcierge(d, "https://x", { username: "Spinotron", limit: 3 }))

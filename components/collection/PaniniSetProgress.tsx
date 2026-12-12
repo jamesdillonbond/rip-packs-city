@@ -23,7 +23,8 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import PaniniCoverageNote from "@/components/collection/PaniniCoverageNote"
 import type { PaniniCoverage } from "@/lib/panini/coverage"
-import { paniniProductLabel, type PaniniProductRow, type PaniniSetRank, type PaniniSetRow } from "@/lib/panini/set-progress"
+import { paniniProductLabel, type PaniniOneAwaySummary, type PaniniProductRow, type PaniniSetRank, type PaniniSetRow } from "@/lib/panini/set-progress"
+import PaniniOneAwayCard from "@/components/collection/PaniniOneAwayCard"
 import { paniniProductSetSlug } from "@/lib/panini/set-page-slug"
 import SearchableSelect, { SEARCHABLE_SELECT_MIN } from "@/components/filters/SearchableSelect"
 
@@ -39,6 +40,9 @@ export interface PaniniSetProgressResponse {
   /** 2026-12-11: the username's place in each set of 5+ players; null when not asked for or the read failed. */
   ranks?: PaniniSetRank[] | null
   ranks_error?: boolean
+  /** 2026-12-11 evening: sets completed / one player away across every product; null when not asked or failed. */
+  one_away?: PaniniOneAwaySummary | null
+  one_away_error?: boolean
   coverage: PaniniCoverage | null
   coverage_error: boolean
 }
@@ -346,6 +350,10 @@ function SetsBody({ data, onPickProduct }: { data: PaniniSetProgressResponse; on
             </Note>
           )}
         </div>
+      ) : null}
+
+      {tracking && data.userSeen && data.username && (data.one_away !== undefined || data.one_away_error) ? (
+        <PaniniOneAwayCard username={data.username} summary={data.one_away ?? null} failed={data.one_away_error === true} />
       ) : null}
 
       {showRanks && data.ranks_error ? (

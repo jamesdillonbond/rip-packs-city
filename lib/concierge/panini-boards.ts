@@ -29,6 +29,7 @@ import { fetchPaniniPremiums } from "@/lib/insights/panini-premiums"
 import { readBoardSnapshot } from "@/lib/insights/board-cache"
 import { editionKeyOfSku } from "@/lib/panini/overview-feeds"
 import { readPaniniNewestProducts } from "@/lib/panini/product"
+import { parsePaniniOneAway } from "@/lib/panini/set-progress"
 import { paniniEditionUrl } from "@/lib/panini/edition-url"
 import { textIncludes } from "@/lib/filter-match"
 import { slugifyPlayerName } from "@/lib/entity-labels"
@@ -880,11 +881,35 @@ export async function readPaniniSetCompletionForConcierge(
         ranks.set(rankKey(pid, x.set_name), { players, owned_players: owned, rank, holders })
       }
     }
+    // 2026-12-11 evening: sets completed / one player away across every product, naming the missing player
+    // (get_panini_one_away_sets). Best effort: a failed read is said, never "0 completed".
+    let completion: Record<string, unknown>
+    try {
+      const oa = await db.rpc("get_panini_one_away_sets", { p_username: username.toLowerCase(), p_limit: 10 })
+      const parsed = oa.error ? null : parsePaniniOneAway(oa.data)
+      completion = parsed
+        ? {
+            sets_completed: parsed.completed,
+            sets_one_player_away: parsed.oneAway,
+            one_player_away: parsed.sets.map((x) => ({
+              set: x.setName,
+              product: x.productName,
+              players_in_set: x.players,
+              missing_player: x.missingPlayer,
+              set_url: x.setSlug ? `${base}/panini-blockchain/set/${encodeURIComponent(x.setSlug)}` : null,
+            })),
+            note: "Across every Panini product, sets of 5+ players, counted once a day from Panini's serial pages — floors that can trail a recent buy or sale.",
+          }
+        : { status: "unavailable", note: "The completed / one-away read failed — do not state how many sets this collector has completed." }
+    } catch {
+      completion = { status: "unavailable", note: "The completed / one-away read failed — do not state how many sets this collector has completed." }
+    }
     return JSON.stringify({
       status: "ok",
       username: username.toLowerCase(),
       collection: "panini-blockchain",
       set_query: setName || null,
+      completion_summary: completion,
       ordering: "fully priced sets first (no missing edition without an ask), then by cost to finish, cheapest first",
       sets: rows.map((r) => {
         const rk = ranks.get(rankKey(r.product_set_id, r.set_name))

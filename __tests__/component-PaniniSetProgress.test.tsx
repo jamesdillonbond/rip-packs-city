@@ -77,6 +77,36 @@ describe("PaniniSetProgress", () => {
     expect(text).not.toMatch(/#\d+ of \d+/)
   })
 
+  it("shows sets completed / one player away with the missing player (2026-12-11 evening)", async () => {
+    const sets = Array.from({ length: 7 }, (_, i) => ({
+      productSetId: 1733, setName: `Set ${i}`, setSlug: `p1733-set-${i}`, productName: "2022 WC", players: 9, holders: 100 - i, completers: 3,
+      missingPlayer: `Player ${i}`, missingEditionId: `packcard-1733_1_2_${i}`,
+    }))
+    mockFetch(200, payload({
+      username: "adlcards", userSeen: true, sets: [row({ owned: 5, missing: 307 })], ranks: [], ranks_error: false,
+      one_away: { completed: 17, oneAway: 10, setsHeld: 462, computedAt: null, sets }, one_away_error: false,
+    }))
+    const c = await mount()
+    const card = c.querySelector('[data-testid="panini-one-away"]') as HTMLElement
+    expect(card.textContent).toContain("17 sets completed")
+    expect(card.textContent).toContain("10 one player away")
+    expect(card.textContent).toContain("needs Player 0")
+    // Long list collapses: 5 shown, then "Show all 7".
+    expect(card.textContent).not.toContain("needs Player 6")
+    fireEvent.click(within(card).getByText("Show all 7"))
+    expect(card.textContent).toContain("needs Player 6")
+    expect(card.querySelector('a[href="/panini-blockchain/set/p1733-set-0"]')).not.toBeNull()
+    expect(card.querySelector('a[href^="https://nft.paniniamerica.net/marketplace-details/"]')).not.toBeNull()
+  })
+
+  it("a failed one-away read says so and never prints '0 sets completed'", async () => {
+    mockFetch(200, payload({ username: "adlcards", userSeen: true, sets: [row({ owned: 5, missing: 307 })], one_away: null, one_away_error: true }))
+    const c = await mount()
+    const card = c.querySelector('[data-testid="panini-one-away"]') as HTMLElement
+    expect(card.textContent).toContain("Couldn’t load")
+    expect(card.textContent).not.toContain("0 sets completed")
+  })
+
   it("no username, no rank column", async () => {
     mockFetch(200, payload())
     const c = await mount()

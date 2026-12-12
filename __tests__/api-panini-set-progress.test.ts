@@ -9,8 +9,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
  */
 
 type Res = { data: unknown; error: unknown }
-const state: { rpc: Res; products: Res; coverage: Res; ranks: Res } = {
+const state: { rpc: Res; products: Res; coverage: Res; ranks: Res; oneAway: Res } = {
   ranks: { data: [], error: null },
+  oneAway: { data: { completed: 0, one_away: 0, sets_held: 0, computed_at: null, sets: [] }, error: null },
   rpc: { data: [], error: null },
   products: { data: [], error: null },
   coverage: { data: [], error: null },
@@ -22,6 +23,7 @@ const rpcArgs: unknown[] = []
 const rpcFns: string[] = []
 const productArgs: unknown[] = []
 const rankArgs: unknown[] = []
+const oneAwayArgs: unknown[] = []
 const eqs: [string, unknown][] = []
 
 vi.mock("@/lib/supabase", () => {
@@ -37,6 +39,10 @@ vi.mock("@/lib/supabase", () => {
         if (fn === "panini_set_progress_products") {
           productArgs.push(args)
           return { then: (resolve: any) => resolve(state.products) }
+        }
+        if (fn === "get_panini_one_away_sets") {
+          oneAwayArgs.push(args)
+          return { then: (resolve: any) => resolve(state.oneAway) }
         }
         if (fn === "get_panini_set_ranks") {
           rankArgs.push(args)
@@ -76,6 +82,8 @@ beforeEach(() => {
   rpcFns.length = 0
   productArgs.length = 0
   rankArgs.length = 0
+  oneAwayArgs.length = 0
+  state.oneAway = { data: { completed: 0, one_away: 0, sets_held: 0, computed_at: null, sets: [] }, error: null }
   eqs.length = 0
   state.ranks = { data: [], error: null }
   state.rpc = { data: [ROW], error: null }
@@ -137,9 +145,40 @@ describe("GET /api/panini-set-progress", () => {
     expect(json.ranks_error).toBe(true)
   })
 
+  it("adds sets completed / one away across every product (2026-12-11 evening), with the missing player", async () => {
+    state.rpc = { data: [{ ...ROW, owned: 5, missing: 307 }], error: null }
+    state.products = { data: [WC, { ...NFL, owned: 5 }], error: null }
+    state.oneAway = {
+      data: { completed: 17, one_away: 10, sets_held: 462, computed_at: "2026-12-12T03:36:32Z", sets: [
+        { product_set_id: 1733, set_name: "Base Prizms Blue", set_slug: "p1733-base-prizms-blue", product_name: "2022 WC", cards: 9, holders: 175, completers: 27, player_name: "Lionel Messi", edition_external_id: "packcard-1733_1_2_7" },
+      ] },
+      error: null,
+    }
+    const { json } = await body("?username=AdlCards")
+    expect(oneAwayArgs[0]).toEqual({ p_username: "adlcards", p_limit: 50 })
+    expect(json.one_away).toMatchObject({ completed: 17, oneAway: 10, setsHeld: 462 })
+    expect(json.one_away.sets[0]).toMatchObject({ setName: "Base Prizms Blue", missingPlayer: "Lionel Messi", players: 9 })
+    expect(json.one_away_error).toBe(false)
+  })
+
+  it("a failed or malformed one-away read withholds only that card — never '0 completed'", async () => {
+    state.rpc = { data: [{ ...ROW, owned: 5, missing: 307 }], error: null }
+    state.products = { data: [WC, { ...NFL, owned: 5 }], error: null }
+    state.oneAway = { data: null, error: { message: "timeout" } }
+    let { status, json } = await body("?username=AdlCards")
+    expect(status).toBe(200)
+    expect(json.one_away).toBeNull()
+    expect(json.one_away_error).toBe(true)
+    state.oneAway = { data: { completed: null, one_away: 1, sets_held: 1, sets: [] }, error: null }
+    ;({ json } = await body("?username=AdlCards"))
+    expect(json.one_away).toBeNull()
+    expect(json.one_away_error).toBe(true)
+  })
+
   it("no username, no rank read", async () => {
     await body("")
     expect(rankArgs).toHaveLength(0)
+    expect(oneAwayArgs).toHaveLength(0)
   })
 
   it("a username RPC has never seen is userSeen:false — not 'owns nothing'", async () => {

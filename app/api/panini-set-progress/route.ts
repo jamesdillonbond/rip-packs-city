@@ -38,7 +38,7 @@ import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { readPaniniCoverage } from "@/lib/panini/coverage"
 import { normalizePaniniUsername } from "@/lib/profile/collector-identities"
-import { parsePaniniSetRow, parsePaniniProductRow, parsePaniniSetRank, PANINI_WC_SET_ID, type PaniniSetRank } from "@/lib/panini/set-progress"
+import { parsePaniniSetRow, parsePaniniProductRow, parsePaniniSetRank, parsePaniniOneAway, PANINI_WC_SET_ID, type PaniniSetRank, type PaniniOneAwaySummary } from "@/lib/panini/set-progress"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
@@ -138,6 +138,18 @@ export async function GET(req: NextRequest) {
         else ranks = parsed
       }
     }
+    // 2026-12-11 evening: across every product, sets completed and sets one player away (with the missing player).
+    // A side read like the ranks: its failure withholds only this card (one_away: null + one_away_error).
+    let oneAway: PaniniOneAwaySummary | null = null
+    let oneAwayError = false
+    if (username && ownedTotal > 0) {
+      const oa = await boundedRead(db.rpc("get_panini_one_away_sets", { p_username: username, p_limit: 50 }), "panini-one-away")
+      oneAway = oa.error ? null : parsePaniniOneAway(oa.data)
+      if (!oneAway) {
+        oneAwayError = true
+        console.error("[api/panini-set-progress] one-away", oa.error?.message ?? "malformed")
+      }
+    }
     const lastSeen = products.reduce<string | null>((m, p) => (p.ownerLastSeenAt && (!m || p.ownerLastSeenAt > m) ? p.ownerLastSeenAt : m), null)
     return NextResponse.json(
       {
@@ -150,6 +162,8 @@ export async function GET(req: NextRequest) {
         sets,
         ranks,
         ranks_error: ranksError,
+        one_away: oneAway,
+        one_away_error: oneAwayError,
         coverage: coverage.ok ? coverage.coverage : null,
         coverage_error: !coverage.ok,
         generatedAt: new Date().toISOString(),

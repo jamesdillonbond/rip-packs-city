@@ -118,6 +118,60 @@ export function parsePaniniSetRank(row: unknown): PaniniSetRank | null {
   return { setName, players, ownedPlayers, rank, holders }
 }
 
+/** One set a username is one player away from (2026-12-11 evening, get_panini_one_away_sets). */
+export interface PaniniOneAwaySet {
+  productSetId: number
+  setName: string
+  setSlug: string | null
+  productName: string | null
+  players: number
+  holders: number
+  completers: number
+  missingPlayer: string
+  /** An edition of the missing player in this set (its page lists the copies for sale). */
+  missingEditionId: string | null
+}
+
+/** The username's completion summary across every product. Counts are floors, as of the last daily rebuild. */
+export interface PaniniOneAwaySummary {
+  completed: number
+  oneAway: number
+  setsHeld: number
+  computedAt: string | null
+  sets: PaniniOneAwaySet[]
+}
+
+/** null = malformed (the caller treats it as a failed read, never "0 completed"). */
+export function parsePaniniOneAway(raw: unknown): PaniniOneAwaySummary | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
+  const r = raw as Record<string, unknown>
+  const completed = num(r.completed)
+  const oneAway = num(r.one_away)
+  const setsHeld = num(r.sets_held)
+  if (completed === null || oneAway === null || setsHeld === null || !Array.isArray(r.sets)) return null
+  const sets: PaniniOneAwaySet[] = []
+  for (const x of r.sets as Record<string, unknown>[]) {
+    const productSetId = num(x?.product_set_id)
+    const players = num(x?.cards)
+    const holders = num(x?.holders)
+    const completers = num(x?.completers)
+    if (productSetId === null || players === null || holders === null || completers === null) return null
+    if (typeof x.set_name !== "string" || !x.set_name || typeof x.player_name !== "string" || !x.player_name) return null
+    sets.push({
+      productSetId,
+      setName: x.set_name,
+      setSlug: typeof x.set_slug === "string" && x.set_slug ? x.set_slug : null,
+      productName: typeof x.product_name === "string" && x.product_name ? x.product_name : null,
+      players,
+      holders,
+      completers,
+      missingPlayer: x.player_name,
+      missingEditionId: typeof x.edition_external_id === "string" && x.edition_external_id ? x.edition_external_id : null,
+    })
+  }
+  return { completed, oneAway, setsHeld, computedAt: typeof r.computed_at === "string" ? r.computed_at : null, sets }
+}
+
 export function paniniProductLabel(p: { setId: number; name: string | null }): string {
   return p.name ?? `Panini product ${p.setId} (name not yet known)`
 }
