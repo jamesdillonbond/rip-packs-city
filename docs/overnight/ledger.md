@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:57 PM PT — 🗄 migration `20261212034722` + ⚡ code — UFC Fights link each fight to the fighter's UFC Strike Moment from it (Cowork cloud; Trevor: "Do it all")
+
+- **DB:** `get_ufc_fighter_fights` v2 — the fighter's Moment fights (`get_ufc_moment_fight` per edition) are read once; each recent fight carries `moment_edition_key` / `moment_set_name`, plus `fights_with_moments` and `moment_fights` (every UFC bout with a Moment, newest first, ≤ 20). Live prosrc re-read before the replace (`98332f2f…` = 20261212024424); new md5 `30e8bcc1…` = file body; anon EXECUTE false. Read back: Oliveira 4 fights with a Moment (newest UFC 289 vs Dariush), Jon Jones 4, Shogun Rua 2, Bruno Silva 1; max across all 371 fighters is 4.
+- **Page:** fighter "UFC Fights" adds "Fights with a UFC Strike Moment · N of M" (each links to its edition) and "UFC Strike Moment from this fight →" under a recent fight that has one. A v1 payload parses with none; a malformed Moment fight is a failed read.
+- **Concierge:** `get_player_games` (UFC) returns `fights_with_a_ufc_strike_moment` and a per-fight `ufc_strike_moment` link.
+- **Tests:** ufc-fighter-fights 18, concierge 22; tsc, ci:guards green. lint:ratchet reads `no-unused-vars` 5 → 7 from another session's `__tests__/trade-in-bid-board-fetch.test.ts` (lines 12/14), not this change.
+- **Revert:** `git revert <code commit>`; re-apply `get_ufc_fighter_fights` from `20261212024424`.
+
 ### 2026-12-11 · 7:55 PM PT — 🗄 migrations `20261212035120` + `20261212035139` + ⚡ code — Panini "one card away": sets completed / one player away per username, naming the missing player (Cowork cloud; Trevor: "Do it all")
 
 - **DB:** `get_panini_one_away_sets(p_username, p_limit)` (SQL, SECURITY DEFINER, service_role only; ~1.8 s cold on an 11k-serial collector): sets completed, sets one player away (daily counts) and, for sets the user's LIVE serials still leave exactly one player short, that player + an edition of it.
