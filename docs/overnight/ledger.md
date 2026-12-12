@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:00 PM PT — 🗄 migration `20261212025728` — seven UFC fighters get their ESPN name as an alias (Cowork cloud; follow-up to "UFC Fights")
+
+- **What:** `player_name_aliases` (note `audit_20261211 ufc espn name`): Cheyanne Buys ← cheyanne-vlismas, Mairon Santos Alves ← mairon-santos, Michelle Waterson ← michelle-waterson-gomez, Waldo Cortes ← waldo-cortes-acosta, Minotauro Nogueira ← antonio-rodrigo-nogueira, Mayra Bueno ← mayra-bueno-silva, Mirko Cro Cop ← mirko-filipovic. Same people (married / full / ring names); no slug clash; each one ESPN athlete. No rename.
+- **Read back:** all seven now `ok` in `get_ufc_fighter_fights` (e.g. Waldo Cortes 10–5 as "Waldo Cortes Acosta"). Still unmatched (not in ESPN's lane under any name found): Ming Shi, Mingyang Zhang, Maria Godinez Gonzalez.
+- **Revert:** `delete from public.player_name_aliases where note = 'audit_20261211 ufc espn name';`
+
 ### 2026-12-11 · 6:57 PM PT — 📝 docs only — Candy "New Collectors" board investigated and NOT built (Cowork cloud; Trevor: "Keep going" on the Candy roadmap)
 - Finding recorded in `docs/strategy/collections/candy-mlb.md` item 2c: Candy sales coverage starts 2026-07-20 (left-censored) and the 10-22 wallet migration makes returning collectors read as new; no honest board possible today. Also measured: no Candy sales 10-12 → 11-07 PT.
 - No DB or code change. Revert: `git revert` this commit.
