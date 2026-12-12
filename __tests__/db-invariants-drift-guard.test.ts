@@ -3100,7 +3100,7 @@ const PINS = [
     // ⚠ RE-POINTED 2026-12-11: a loop step stops at 500 wmc holder rows as well as 5
     // editions, and a step projected past statement_timeout - 5 s is not started.
     migration:
-      "supabase/migrations/20261211222320_audit_20261211_rwfc_steps_by_holder_rows.sql",
+      "supabase/migrations/20261212061946_audit_20261211_rwfc_cap_route_only_count_once.sql",
   },
   {
     // pg_cron `28 */6 * * *`. An INSTRUMENT — it feeds the

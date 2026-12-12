@@ -77,6 +77,13 @@
 -- is cut at 500 holder rows and pops what it sized; the projected-overrun exit), red against the
 -- 11-25 body and against planted defects (no cap; no first-edition rule) on 12-11.
 
+-- ⚠ RE-PINNED 2026-12-11 (evening) onto supabase/migrations/20261212061946_audit_20261211_rwfc_cap_route_only_count_once.sql.
+-- The 500-row cap now applies only under a statement_timeout of 60 s or less (the route);
+-- under jobid 303's 600 s a step is 5 editions again with no holder count (the cap had made
+-- that job ~4x the steps). Where it applies, each edition is counted once (_rwfc_recent.holders).
+-- No assertion above changed; the 12-11 cap case now runs under SET LOCAL statement_timeout
+-- = '30s', and the route-vs-cron split and count-once rule were ADDED at the end.
+
 BEGIN;
 
 CREATE TYPE public.fmv_confidence AS ENUM ('HIGH', 'MEDIUM', 'LOW', 'ASK_ONLY', 'SALES_ONLY', 'STALE', 'NO_DATA');
@@ -139,7 +146,10 @@ DECLARE
   -- max 2,896 holder rows per edition (editions this lane applied in the hour to 2:30 PM PT
   -- 12-11) at ~5 ms per row is a 13-20 s step under the route's 10 s budget, which is how
   -- route ticks reached 23 s and 22 of them (12-10 to 2 PM PT 12-11) hit the 30 s kill (whole tick rolled back).
-  v_step_rows_cap constant integer := 500;
+  -- 2026-12-11 (evening): applies ONLY under a statement_timeout of 60 s or less (the route).
+  -- Under jobid 303's 600 s it made 4x the steps and ~4 holder-row reads per row written
+  -- (job 303 avg 69-157 s -> 206-316 s, 4-8 PM PT); NULL there, and the step is 5 editions.
+  v_step_rows_cap integer;
   -- Holder counts stop here, so a count costs at most this many index entries per edition.
   v_count_cap  constant integer := 5000;
   v_hard       timestamptz;           -- statement_timeout minus 5 s; NULL when unset
@@ -186,6 +196,9 @@ BEGIN
   IF v_timeout_ms IS NOT NULL AND v_timeout_ms > 0 THEN
     v_hard := v_run_start + make_interval(secs => (v_timeout_ms / 1000.0) - 5);
   END IF;
+  IF v_timeout_ms > 0 AND v_timeout_ms <= 60000 THEN
+    v_step_rows_cap := 500;
+  END IF;
 
   SELECT last_cutoff INTO v_cutoff FROM public.rwfc_state WHERE id = 1;
   IF v_cutoff IS NULL THEN
@@ -209,7 +222,7 @@ BEGIN
     WHERE fs.computed_at > v_cutoff
       AND fs.fmv_usd IS NOT NULL
   )
-  SELECT DISTINCT ON (r.edition_id) r.edition_id, r.computed_at
+  SELECT DISTINCT ON (r.edition_id) r.edition_id, r.computed_at, NULL::integer AS holders
   FROM recent r
   ORDER BY r.edition_id, r.computed_at DESC;
   CREATE INDEX ON _rwfc_recent (computed_at);
@@ -243,16 +256,25 @@ BEGIN
     -- 2026-12-11: this step = the oldest editions in queue order, up to v_chunk of them,
     -- while their holder rows stay within v_step_rows_cap (the first one always goes).
     -- edition_id breaks computed_at ties so the step and the cursor agree on the order.
+    -- 2026-12-11 (evening): holders are counted only when the cap applies, and once per
+    -- edition (kept on _rwfc_recent) -- a deferred edition is not re-counted next step.
+    IF v_step_rows_cap IS NOT NULL THEN
+      UPDATE _rwfc_recent u
+         SET holders = (SELECT count(*)::int FROM (
+                          SELECT 1
+                            FROM public.editions e
+                            JOIN public.wallet_moments_cache w
+                              ON w.collection_id = e.collection_id
+                             AND w.edition_key   = e.external_id
+                           WHERE e.id = u.edition_id
+                           LIMIT v_count_cap) h)
+       WHERE u.edition_id IN (SELECT r.edition_id FROM _rwfc_recent r
+                               ORDER BY r.computed_at, r.edition_id LIMIT v_chunk)
+         AND u.holders IS NULL;
+    END IF;
+
     WITH nxt AS (
-      SELECT r.edition_id, r.computed_at,
-             (SELECT count(*)::int FROM (
-                SELECT 1
-                  FROM public.editions e
-                  JOIN public.wallet_moments_cache w
-                    ON w.collection_id = e.collection_id
-                   AND w.edition_key   = e.external_id
-                 WHERE e.id = r.edition_id
-                 LIMIT v_count_cap) h) AS holders
+      SELECT r.edition_id, r.computed_at, COALESCE(r.holders, 0) AS holders
         FROM _rwfc_recent r
        ORDER BY r.computed_at, r.edition_id
        LIMIT v_chunk
@@ -266,9 +288,10 @@ BEGIN
     SELECT array_agg(edition_id ORDER BY rn), COALESCE(sum(holders), 0)::int
       INTO v_ids, v_step_rows
       FROM run
-     WHERE rn = 1 OR cum <= v_step_rows_cap;
+     WHERE v_step_rows_cap IS NULL OR rn = 1 OR cum <= v_step_rows_cap;
 
     EXIT WHEN v_steps > 0
+          AND v_step_rows_cap IS NOT NULL
           AND v_hard IS NOT NULL
           AND clock_timestamp() + make_interval(secs => v_step_rows * v_ms_per_row / 1000.0) > v_hard;
 
@@ -554,6 +577,7 @@ INSERT INTO public.fmv_snapshots (edition_id, fmv_usd, confidence, computed_at)
 SELECT ('44444444-4444-4444-4444-44444444444' || g)::uuid, 7.00, 'LOW', clock_timestamp() - make_interval(secs => 60 - g)
   FROM generate_series(0, 4) g;
 UPDATE public.rwfc_state SET last_cutoff = clock_timestamp() - interval '2 minutes';
+SET LOCAL statement_timeout = '30s';   -- the route's PostgREST cap: the step cap applies
 SELECT _assert_eq(public.refresh_wmc_fmv_changed()::text, '604',
   'a heavy edition and the light ones queued behind it are all applied in one run');
 SELECT _assert_eq(
@@ -573,5 +597,34 @@ SELECT _assert(
   position('clock_timestamp() + make_interval(secs => v_step_rows * v_ms_per_row / 1000.0) > v_hard' IN
     (SELECT prosrc FROM pg_proc WHERE oid = 'public.refresh_wmc_fmv_changed(integer,integer)'::regprocedure)) > 0,
   'a step projected past statement_timeout - 5 s is not started');
+
+-- ── 2026-12-11 (evening): the cap is the ROUTE's, not jobid 303's ──────────
+-- Under 600 s (cron_heavy) the cap made 4x the steps and ~4 holder-row reads per row
+-- written. p_limit 1 stops the run after its first step, so the first step's size is the
+-- return value, and _rwfc_recent (ON COMMIT DROP; this test never commits) still holds
+-- what the run left.
+INSERT INTO public.fmv_snapshots (edition_id, fmv_usd, confidence, computed_at)
+SELECT ('44444444-4444-4444-4444-44444444444' || g)::uuid, 8.00, 'LOW', clock_timestamp() - make_interval(secs => 30 - g)
+  FROM generate_series(0, 4) g;
+UPDATE public.rwfc_state SET last_cutoff = clock_timestamp() - interval '1 minute';
+SET LOCAL statement_timeout = '30s';
+SELECT _assert_eq(public.refresh_wmc_fmv_changed(30, 1)::text, '600',
+  'under the route''s 30 s the heavy edition is a step of its own');
+SELECT _assert_eq(
+  (SELECT count(*)::text || ' ' || COALESCE(sum(holders), 0)::text FROM _rwfc_recent WHERE holders IS NOT NULL), '4 4',
+  'and the light editions it looked at keep the holder count it took (counted once)');
+INSERT INTO public.fmv_snapshots (edition_id, fmv_usd, confidence, computed_at)
+SELECT ('44444444-4444-4444-4444-44444444444' || g)::uuid, 9.00, 'LOW', clock_timestamp() - make_interval(secs => 20 - g)
+  FROM generate_series(0, 4) g;
+UPDATE public.rwfc_state SET last_cutoff = clock_timestamp() - interval '1 minute';
+SET LOCAL statement_timeout = '600s';
+SELECT _assert_eq(public.refresh_wmc_fmv_changed(30, 1)::text, '604',
+  'under jobid 303''s 600 s a step is five editions, not cut at 500 holder rows');
+SELECT _assert_eq((SELECT count(*)::text FROM _rwfc_recent), '0', 'the queue drained in that one step');
+SET LOCAL statement_timeout = 0;
+SELECT _assert_eq(
+  (regexp_count((SELECT prosrc FROM pg_proc WHERE oid = 'public.refresh_wmc_fmv_changed(integer,integer)'::regprocedure),
+                'AND u.holders IS NULL'))::text, '1',
+  'a holder count is taken only for an edition not yet counted');
 
 ROLLBACK;
