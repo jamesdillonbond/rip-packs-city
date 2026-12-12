@@ -39,6 +39,12 @@ const reads = {
   freshByAge: [] as unknown[],
   rarity: vi.fn(),
 }
+// Streetball reads the chain (lib/flow-items/streetball.ts); no network in a unit test.
+const streetball = vi.hoisted(() => ({ summary: vi.fn() }))
+vi.mock("@/lib/flow-items/streetball", async (orig) => {
+  const actual = await orig<typeof import("@/lib/flow-items/streetball")>()
+  return { ...actual, readStreetballSummary: (...a: unknown[]) => streetball.summary(...a) }
+})
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
   return {
@@ -94,6 +100,8 @@ async function html(el: Promise<ReactElement | null>) {
 }
 
 beforeEach(() => {
+  streetball.summary.mockReset()
+  streetball.summary.mockResolvedValue({ ok: false, error: "no chain in tests" })
   reads.overview.mockResolvedValue({ ok: true, value: { days: 30, byKind: { player: { sales: 10, volume_usd: 200, buyers: 7, primary_sales: 0, primary_volume_usd: 0, last_sale_at: "2026-11-28", mean_usd: 31, p10_usd: 20, p90_usd: 40 } }, buyers: 7, lastSaleAt: "2026-11-28", firstSaleAt: "2025-12-29" } })
   reads.sales.mockResolvedValue({ ok: true, value: { rows: [sale], total: 1 } })
   reads.ladder.mockResolvedValue({ ok: true, value: [ladderRow] })

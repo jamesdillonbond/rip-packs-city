@@ -398,7 +398,10 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
               ...(b.set_id !== 2 ? { note: `Minted in Gaia set ${b.set_id}, which re-uses numbers from the main set.` } : {}),
               team: b.team, role: b.role, body: b.body, hair: b.hair, accessories: b.accessories,
               ratings: { overall: b.overall, shooting: b.shooting, playmaking: b.playmaking, defense: b.defense, dunks: b.dunks },
+              // 2026-12-11: trait rarity (rank 1 = rarest of all minted Ballerz; ratings are not part of it).
+              ...(b.rarity_rank != null ? { rarity: { rank: b.rarity_rank, of_minted: "all minted Ballerz", method: "how few Ballerz share each trait and each accessory, added up; ratings excluded" } } : {}),
               page: `${deps.siteBase}/ballerz/item/baller/t${b.template_id}`,
+              official_page: b.baller_number != null ? `https://ballerz.com/ballerz/${b.baller_number}` : null,
             }
             if (!p.ok || !p.value) {
               found.push({ ...base, details: { status: "unavailable", message: "Ranks, holder and sales could not be read — give the traits above, nothing else." } })

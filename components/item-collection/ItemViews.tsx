@@ -76,7 +76,7 @@ import {
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
 import { itemHref, itemSubtitle, shortAddress, shortDatePt, timeAgo } from "@/lib/flow-items/format"
 import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
-import { BallerCard, BallerzOverviewPanels, BallerzTeamHeader } from "@/components/item-collection/BallerViews"
+import { BallerCard, BallerzOverviewPanels, BallerzTeamHeader, readBallerzOverviewExtras } from "@/components/item-collection/BallerViews"
 
 /** Median sale by rating × position group — the comparable-sales ladder Players are priced from. */
 function CompLadder({ rows }: { rows: CompRow[] }) {
@@ -558,9 +558,9 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
   ])
   const daily = dailyP ? await dailyP : null
   const transfers = overview.ok ? kinds0(isMfl).reduce((a, k) => a + (overview.value.byKind[k]?.transfers ?? 0), 0) : 0
-  const [ballerFacets, ballerSummary, ballerBoard, ballerAsks] = isMfl
-    ? [null, null, null, null]
-    : await Promise.all([readBallerzFacets(), readBallerzSummary(), readBallerzHolderBoard(25), readBallerAsks()])
+  const [ballerFacets, ballerSummary, ballerBoard, ballerAsks, ballerExtras] = isMfl
+    ? [null, null, null, null, null]
+    : await Promise.all([readBallerzFacets(), readBallerzSummary(), readBallerzHolderBoard(25), readBallerAsks(), readBallerzOverviewExtras()])
   const kinds = kinds0(isMfl)
 
   return (
@@ -675,7 +675,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
         </section>
       ) : null}
 
-      {!isMfl && ballerSummary && ballerBoard ? <BallerzOverviewPanels facets={ballerFacets} summary={ballerSummary} board={ballerBoard} asks={ballerAsks ?? undefined} /> : null}
+      {!isMfl && ballerSummary && ballerBoard ? <BallerzOverviewPanels facets={ballerFacets} summary={ballerSummary} board={ballerBoard} asks={ballerAsks ?? undefined} rarest={ballerExtras?.rarest} streetball={ballerExtras?.streetball} /> : null}
 
       <section className="rpc-card" style={card} aria-label="Recent sales">
         <h2 style={h2}>Recent sales</h2>
@@ -853,6 +853,7 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
             <select name="sort" defaultValue={sort} aria-label="Sort">
               <option value="number">Baller #</option>
               <option value="overall">Overall</option>
+              <option value="rarity">Rarity</option>
               <option value="shooting">Shooting</option>
               <option value="playmaking">Playmaking</option>
               <option value="defense">Defense</option>

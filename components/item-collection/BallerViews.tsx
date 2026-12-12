@@ -15,6 +15,7 @@ import {
   readBallerAsks,
   readBallerProfile,
   readBallerTemplateForNft,
+  readBallerTemplatesForNfts,
   readBallerz,
   readSales,
   type BallerAsk,
@@ -26,8 +27,11 @@ import {
   type Read,
 } from "@/lib/flow-items/read"
 import { BALLERZ_COLLECTION_ID } from "@/lib/flow-items/registry"
-import { ballerHref, gaiaEvmTokenHref, isEvmAddress, openSeaFlowItemUrl, shortAddress, shortDatePt, timeAgo, topPercent } from "@/lib/flow-items/format"
+import { ballerHref, ballerzOfficialUrl, gaiaEvmTokenHref, isEvmAddress, openSeaFlowItemUrl, shortAddress, shortDatePt, timeAgo, topPercent } from "@/lib/flow-items/format"
 import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
+import { racksForBaller, readStreetballSummary, streetballDayLabel, topRacks, type StreetballRead } from "@/lib/flow-items/streetball"
+import InteractiveSlab from "@/components/InteractiveSlab"
+import { finishFromBadges } from "@/lib/slab-3d"
 
 /** Ballerz art is 24×24-style pixel art: scale it with hard edges, never smoothed. */
 const pixel: React.CSSProperties = { imageRendering: "pixelated" }
@@ -55,6 +59,7 @@ export function BallerCard({ b, held = false }: { b: BallerRow; held?: boolean }
       {b.set_id !== 2 ? <div className="rpc-label">{`Gaia set ${b.set_id}`}</div> : null}
       <div style={{ ...muted, fontSize: 12 }}>{b.team ?? "—"}</div>
       <div style={{ ...muted, fontSize: 12 }}>{`${fmtOverall(b.overall)} OVR · SHT ${b.shooting ?? "—"} · PLY ${b.playmaking ?? "—"} · DEF ${b.defense ?? "—"} · DNK ${b.dunks ?? "—"}`}</div>
+      {b.rarity_rank != null ? <div style={{ ...muted, fontSize: 12 }} data-rarity-rank={b.rarity_rank}>{`Rarity #${formatCount(b.rarity_rank)}`}</div> : null}
     </Link>
   )
 }
@@ -98,13 +103,18 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
   const p = profile.value
   const b = p.baller
   const title = ballerTitle(b)
-  const [sales, mates, sameNumber] = await Promise.all([
+  const [sales, mates, sameNumber, streetball] = await Promise.all([
     p.nft ? readSales(BALLERZ_COLLECTION_ID, { kind: "baller", nftId: p.nft.nft_id, limit: 50 }) : Promise.resolve(null),
     b.team ? readBallerz({ team: b.team, sort: "overall", limit: 7 }) : Promise.resolve(null),
     // Gaia gave some numbers to more than one Baller (sets 1 and 3 re-use main-set numbers, and
     // a few numbers repeat inside the main set). A failed read shows no list, never "no other".
     b.baller_number != null ? readBallerz({ number: b.baller_number, limit: 12 }) : Promise.resolve(null),
+    // Streetball names a Baller by NFT id, so only a located Baller can be matched (cached 30 min).
+    p.nft ? readStreetballSummary() : Promise.resolve(null),
   ])
+  // A failed Streetball read shows no section (never "never played"); an empty match shows none either.
+  const racks = streetball?.ok && p.nft ? racksForBaller(streetball.value, p.nft.nft_id) : []
+  const official = ballerzOfficialUrl(b.baller_number)
   // An ask exists only for a Baller on Flow EVM (OpenSea). A failed read shows no ask, never "not listed".
   const askRead = p.nft && isEvmAddress(p.nft.holder_address) ? await readBallerAsks(p.nft.nft_id) : null
   const ask = askRead?.ok ? askRead.value[0] ?? null : null
@@ -124,8 +134,41 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
     <div data-item-grain="ballerz" data-item-kind="baller" data-baller-template={b.template_id}>
       <section className="rpc-card" style={{ ...card, display: "flex", gap: 16, flexWrap: "wrap" }}>
         {b.image_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={proxyIpfsImageUrl(b.image_url, 640) ?? undefined} alt={title} width={240} height={240} style={{ borderRadius: 8, objectFit: "contain", maxWidth: "100%", height: "auto", ...pixel }} />
+          // 2026-12-11: the interactive slab every other collection's hero has (drag to spin, flip
+          // for the back, ?slab=0 opts out, NEXT_PUBLIC_MOMENT_SLAB_3D=0 is the kill switch). The
+          // back carries what the Baller IS — its ratings and ranks — never a price (Ballerz are not priced).
+          <div style={{ width: 240, maxWidth: "100%" }}>
+            <InteractiveSlab
+              frameColor="var(--rpc-border)"
+              title={title}
+              eyebrow="BALLERZ"
+              subtitle={[b.team, b.role].filter((x): x is string => !!x).join(" · ") || null}
+              serialLine={b.set_id !== 2 ? `Gaia set ${b.set_id}` : null}
+              finish={finishFromBadges([])}
+              stats={{
+                game: {
+                  title: "Ratings",
+                  detail: `${fmtOverall(b.overall)} overall · rank ${formatCount(p.ranks.overall)} of ${formatCount(p.total)}`,
+                  chips: [
+                    { label: "SHT", value: String(b.shooting ?? "—") },
+                    { label: "PLY", value: String(b.playmaking ?? "—") },
+                    { label: "DEF", value: String(b.defense ?? "—") },
+                    { label: "DNK", value: String(b.dunks ?? "—") },
+                  ],
+                },
+                season: null,
+              }}
+              rows={[
+                b.rarity_rank != null ? { label: "Rarity", value: `#${formatCount(b.rarity_rank)} of ${formatCount(p.total)}` } : null,
+                b.team ? { label: "On the team", value: `No. ${formatCount(p.team_rank)} of ${formatCount(p.counts.team)}` } : null,
+                b.body ? { label: "Body", value: b.body } : null,
+                b.jersey_number ? { label: "Jersey", value: `#${b.jersey_number}` } : null,
+              ].filter((x): x is { label: string; value: string } => x !== null)}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={proxyIpfsImageUrl(b.image_url, 640) ?? undefined} alt={title} width={240} height={240} style={{ display: "block", width: "100%", height: "auto", borderRadius: 8, objectFit: "contain", ...pixel }} />
+            </InteractiveSlab>
+          </div>
         ) : null}
         <div style={{ flex: "1 1 260px" }}>
           <div className="rpc-label">{`BALLERZ${b.team ? ` · ${b.team}` : ""}`}</div>
@@ -150,11 +193,18 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
           <div style={{ ...grid(150), marginTop: 12 }}>
             <Stat label="Overall" value={fmtOverall(b.overall)} caption={rankCaption(p.ranks.overall, p.total)} />
             {b.team ? <Stat label="On the team" value={`No. ${formatCount(p.team_rank)}`} caption={`of ${formatCount(p.counts.team)} ${b.team} Ballerz, by overall`} /> : null}
+            {b.rarity_rank != null ? <Stat label="Rarity" value={`#${formatCount(b.rarity_rank)}`} caption={`${rankCaption(b.rarity_rank, p.total)} · by its traits`} /> : null}
           </div>
           <p style={{ ...muted, marginTop: 12 }} data-state="not-priced">
             {NOT_PRICED}
             {p.sales.n > 0 && p.sales.last_price_usd !== null && p.sales.last_sold_at ? ` It last sold for ${formatCurrency(p.sales.last_price_usd)} on ${shortDatePt(p.sales.last_sold_at)}.` : ""}
           </p>
+          {official ? (
+            <p style={{ ...muted, marginTop: 8 }} data-official-link>
+              <a href={official} target="_blank" rel="noopener noreferrer">{`#${b.baller_number} on ballerz.com`}</a>
+              {` — the BALLERZ community's own site, where the Baller's NFT links: game ratings, highlights and its history back to the 2021 drop.${twins.length > 0 || b.set_id !== 2 ? ` It shows one Baller per number.` : ""}`}
+            </p>
+          ) : null}
         </div>
       </section>
 
@@ -171,6 +221,12 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
 
       <section className="rpc-card" style={card} aria-label="Traits">
         <h2 style={h2}>Traits</h2>
+        {b.rarity_rank != null && b.rarity_score != null ? (
+          <p style={{ ...muted, marginBottom: 8 }} data-rarity-score={b.rarity_score}>
+            {`Rarity #${formatCount(b.rarity_rank)} of ${formatCount(p.total)} (score ${b.rarity_score.toFixed(1)}). Each trait scores ${formatCount(p.total)} ÷ the Ballerz that share it, and each accessory counts on its own; the scores add up. Ratings are not part of it. `}
+            <Link href={marketHref({ sort: "rarity" })}>Rarest Ballerz →</Link>
+          </p>
+        ) : null}
         <div className="rpc-table-wrapper">
           <table className="rpc-table">
             <thead>
@@ -225,6 +281,17 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
           </p>
         )}
       </section>
+
+      {racks.length > 0 ? (
+        <section className="rpc-card" style={card} aria-label="Streetball" data-streetball-racks={racks.length}>
+          <h2 style={h2}>Streetball</h2>
+          <p style={muted}>
+            {`On the daily Shootout board ${formatCount(racks.length)} ${racks.length === 1 ? "time" : "times"}; best rack ${racks[0].points} points (${streetballDayLabel(racks[0].day)}). `}
+            {"Shootout is one of the on-chain Streetball games the BALLERZ community runs on Flow; each day's board keeps that day's ten best racks, so this is the Baller's best days, not every rack. "}
+            <a href="https://ballerz.com/streetball" target="_blank" rel="noopener noreferrer">Play on ballerz.com</a>
+          </p>
+        </section>
+      ) : null}
 
       <section className="rpc-card" style={card} aria-label="Sales history">
         <h2 style={h2}>Sales history</h2>
@@ -295,7 +362,19 @@ export function BallerzTeamHeader({ team }: { team: Read<BallerzTeam | null> }) 
 }
 
 /** Overview panels below the 30-day tiles: top-rated, holders, recorded sales, teams. Sync: ItemOverview reads the data. */
-export function BallerzOverviewPanels({ facets, summary, board, asks }: { facets: Read<BallerzFacets> | null; summary: Read<BallerzSummary>; board: Read<HolderBoard>; asks?: Read<BallerAsk[]> }) {
+/** What the Streetball panel needs: the chain summary, and NFT id → template for its Baller links. */
+export interface StreetballPanelData { read: StreetballRead; templates: Read<Map<number, number>> | null }
+
+/** The Rarest-Ballerz and Streetball reads for the overview (2026-12-11), done by the page so the panels stay synchronous. */
+export async function readBallerzOverviewExtras(): Promise<{ rarest: Read<{ rows: BallerRow[]; total: number | null }>; streetball: StreetballPanelData }> {
+  const [rarest, read] = await Promise.all([readBallerz({ sort: "rarity", limit: 6 }), readStreetballSummary()])
+  const templates = read.ok
+    ? await readBallerTemplatesForNfts([...topRacks(read.value, 10).map((r) => r.ballerId), ...read.value.champs.slice(0, 10).map((c) => c.ballerId)])
+    : null
+  return { rarest, streetball: { read, templates } }
+}
+
+export function BallerzOverviewPanels({ facets, summary, board, asks, rarest, streetball }: { facets: Read<BallerzFacets> | null; summary: Read<BallerzSummary>; board: Read<HolderBoard>; asks?: Read<BallerAsk[]>; rarest?: Read<{ rows: BallerRow[]; total: number | null }>; streetball?: StreetballPanelData }) {
   return (
     <>
       <section className="rpc-card" style={card} aria-label="Top-rated Ballerz">
@@ -307,6 +386,8 @@ export function BallerzOverviewPanels({ facets, summary, board, asks }: { facets
           </>
         )}
       </section>
+
+      {rarest ? <BallerzRarestPanel rarest={rarest} /> : null}
 
       <section className="rpc-card" style={card} aria-label="Who holds Ballerz">
         <h2 style={h2}>Who holds Ballerz</h2>
@@ -374,6 +455,8 @@ export function BallerzOverviewPanels({ facets, summary, board, asks }: { facets
         )}
       </section>
 
+      {streetball ? <BallerzStreetballPanel data={streetball} /> : null}
+
       {facets?.ok ? (
         <section className="rpc-card" style={card} aria-label="Teams">
           <details>
@@ -387,5 +470,106 @@ export function BallerzOverviewPanels({ facets, summary, board, asks }: { facets
         </section>
       ) : null}
     </>
+  )
+}
+
+/** The rarest Ballerz by trait rarity (2026-12-11). A failed read says so; it never shows an empty grid. */
+function BallerzRarestPanel({ rarest }: { rarest: Read<{ rows: BallerRow[]; total: number | null }> }) {
+  return (
+    <section className="rpc-card" style={card} aria-label="Rarest Ballerz">
+      <h2 style={h2}>Rarest Ballerz</h2>
+      {!rarest.ok ? <Unavailable what="the rarest Ballerz" /> : rarest.value.rows.length === 0 ? (
+        <p style={muted} data-state="empty">Rarity has not been worked out yet.</p>
+      ) : (
+        <>
+          <div style={grid(150)}>{rarest.value.rows.map((b) => <BallerCard key={b.template_id} b={b} />)}</div>
+          <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
+            {"By how few Ballerz share each of its traits — team, role, body, hair, jersey and each accessory — added up. Ratings are not part of it. "}
+            <Link href="/ballerz/market?sort=rarity">All Ballerz by rarity →</Link>
+          </p>
+        </>
+      )}
+    </section>
+  )
+}
+
+/**
+ * Streetball (2026-12-11): the on-chain games the BALLERZ community runs on Flow, read live from the
+ * contracts (cached 30 min). Best Shootout racks on the daily boards and the weekly Rumble champions.
+ */
+function BallerzStreetballPanel({ data }: { data: StreetballPanelData }) {
+  const sb = data.read
+  if (!sb.ok) {
+    return (
+      <section className="rpc-card" style={card} aria-label="Streetball">
+        <h2 style={h2}>Streetball</h2>
+        <Unavailable what="Streetball from Flow" />
+      </section>
+    )
+  }
+  const v = sb.value
+  const best = topRacks(v, 10)
+  const champs = v.champs.slice(0, 10)
+  const tpl = data.templates
+  const ballerLink = (nftId: number, number: number | null) => {
+    const label = number !== null ? `Baller #${number}` : `Gaia NFT #${nftId}`
+    const t = tpl?.ok ? tpl.value.get(nftId) : undefined
+    return t !== undefined ? <Link href={ballerHref(t)} prefetch={false}>{label}</Link> : label
+  }
+  const lastDay = v.racks.length > 0 ? v.racks[0].day : null
+  return (
+    <section className="rpc-card" style={card} aria-label="Streetball" data-streetball-racks={v.shootoutRacks}>
+      <h2 style={h2}>Streetball</h2>
+      <p style={{ ...muted, marginBottom: 12 }}>
+        {"Since October 5, 2026 the BALLERZ community runs games on Flow that Ballerz play from their holders' wallets: 3-on-3 Pickup, H-O-R-S-E, a daily Shootout and a weekly Rumble. Every result comes from the chain's own randomness, and RPC reads them straight from the contracts. "}
+        <a href="https://ballerz.com/streetball" target="_blank" rel="noopener noreferrer">Play on ballerz.com</a>
+      </p>
+      <div style={grid(150)}>
+        <Stat label="Shootout racks" value={formatCount(v.shootoutRacks)} caption={lastDay !== null ? `last on a board ${streetballDayLabel(lastDay)}` : undefined} />
+        <Stat label="Pickup games" value={formatCount(v.pickupGames)} caption="3-on-3, called on chain" />
+        <Stat label="H-O-R-S-E" value={formatCount(v.horseChallenges)} caption="challenges issued" />
+        <Stat label="Rumble champions" value={formatCount(v.champs.length)} caption="weekly draws decided" />
+      </div>
+      {best.length > 0 ? (
+        <div className="rpc-table-wrapper" style={{ marginTop: 12 }}>
+          <table className="rpc-table">
+            <caption style={{ ...muted, textAlign: "left", paddingBottom: 6 }}>Best Shootout racks on the daily boards</caption>
+            <thead>
+              <tr>
+                <th scope="col">Baller</th>
+                <th scope="col" style={{ textAlign: "right" }}>Points</th>
+                <th scope="col">Day</th>
+                <th scope="col">Player</th>
+              </tr>
+            </thead>
+            <tbody>
+              {best.map((r) => (
+                <tr key={`${r.day}:${r.ballerId}:${r.points}:${r.player}`}>
+                  <td>{ballerLink(r.ballerId, r.ballerNumber)}</td>
+                  <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{r.points}</td>
+                  <td className="rpc-table-cell--muted">{streetballDayLabel(r.day)}</td>
+                  <td className="rpc-table-cell--mono">{shortAddress(r.player)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {champs.length > 0 ? (
+        <p style={{ ...muted, marginTop: 12 }} data-streetball-champs={champs.length}>
+          {"Rumble champions, newest first: "}
+          {champs.map((c, i) => (
+            <span key={c.week}>
+              {i > 0 ? "; " : ""}
+              {`week ${c.week + 1}, `}
+              {ballerLink(c.ballerId, c.ballerNumber)}
+              {`${c.team ? ` (${c.team})` : ""} of ${formatCount(c.entrants)}`}
+            </span>
+          ))}
+          {"."}
+        </p>
+      ) : null}
+      <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`Each day's Shootout board keeps that day's ten best racks, so the table is the best of those, not every rack. Players are the accounts that played; a Dapper wallet plays through the Flow wallet it is linked to. Read from Flow ${timeAgo(v.readAt)}.`}</p>
+    </section>
   )
 }

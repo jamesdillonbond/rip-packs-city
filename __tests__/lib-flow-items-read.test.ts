@@ -176,12 +176,21 @@ describe("readBallerz / readBallerzFacets", () => {
   it("filters and sorts by a rating with nulls last", async () => {
     state.queue.push({ data: [{ template_id: "1", set_id: "2", overall: "84.8" }], error: null, count: 1 })
     const r = await readBallerz({ team: "Hawks", body: "Robot", role: "Captain", number: 5, sort: "dunks", limit: 0 })
-    expect(r).toEqual({ ok: true, value: { rows: [{ template_id: 1, set_id: 2, overall: 84.8 }], total: 1 } })
+    // A row with no rarity read keeps null, never 0 (2026-12-11).
+    expect(r).toEqual({ ok: true, value: { rows: [{ template_id: 1, set_id: 2, overall: 84.8, rarity_score: null, rarity_rank: null }], total: 1 } })
     expect(called("order")[0]).toEqual(["dunks", { ascending: false, nullsFirst: false }])
     expect(called("range")[0]).toEqual([0, 0])
     expect(called("eq")).toEqual([["team", "Hawks"], ["body", "Robot"], ["role", "Captain"], ["baller_number", 5]])
     // 2026-11-28: a Baller is a MINTED template (122 set-2 templates were never minted).
     expect(called("gt")[0]).toEqual(["minted", 0])
+  })
+
+  // 2026-12-11: rarity rank 1 = rarest, so the rarity sort is ASCENDING (a ratings sort is descending).
+  it("sorts by rarity rank ascending and reads rarity as numbers", async () => {
+    state.queue.push({ data: [{ template_id: "9", set_id: "2", overall: "80.0", rarity_score: "2432.36", rarity_rank: 1 }], error: null, count: 1 })
+    const r = await readBallerz({ sort: "rarity", limit: 6 })
+    expect(called("order")[0]).toEqual(["rarity_rank", { ascending: true, nullsFirst: false }])
+    expect(r.ok && r.value.rows[0]).toMatchObject({ template_id: 9, rarity_score: 2432.36, rarity_rank: 1 })
   })
 
   it("default sort is by number; a failed read is ok:false", async () => {

@@ -10,6 +10,12 @@ import { renderToStaticMarkup } from "react-dom/server"
 import type { ReactElement } from "react"
 
 const reads = { profile: vi.fn(), tplForNft: vi.fn(), ballerz: vi.fn(), sales: vi.fn(), asks: vi.fn() }
+// Streetball reads the chain (lib/flow-items/streetball.ts); no network in a unit test.
+const streetball = vi.hoisted(() => ({ summary: vi.fn() }))
+vi.mock("@/lib/flow-items/streetball", async (orig) => {
+  const actual = await orig<typeof import("@/lib/flow-items/streetball")>()
+  return { ...actual, readStreetballSummary: (...a: unknown[]) => streetball.summary(...a) }
+})
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
   return {
@@ -25,7 +31,7 @@ vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
 
 import { BallerDetail, BallerzOverviewPanels, BallerzTeamHeader } from "@/components/item-collection/BallerViews"
 
-const baller = { template_id: 1741, set_id: 2, baller_number: 1769, title: "BALLER #1769", team: "Seattle Scream", role: "Player", body: "Human IV", hair: "Cheetah", jersey: "Home", accessories: "None", jersey_number: "26", shooting: 84, playmaking: 85, defense: 82, dunks: 88, overall: 84.8, image_url: "https://ipfs.filebase.io/ipfs/QmaUhmEgy5Znagz2ayY2uyn5Xdbsvzm8PkBM1GghtsXihv/1591.png" }
+const baller = { template_id: 1741, set_id: 2, baller_number: 1769, title: "BALLER #1769", team: "Seattle Scream", role: "Player", body: "Human IV", hair: "Cheetah", jersey: "Home", accessories: "None", jersey_number: "26", shooting: 84, playmaking: 85, defense: 82, dunks: 88, overall: 84.8, rarity_score: 412.5, rarity_rank: 812, image_url: "https://ipfs.filebase.io/ipfs/QmaUhmEgy5Znagz2ayY2uyn5Xdbsvzm8PkBM1GghtsXihv/1591.png" }
 const profile = {
   baller, total: 9902,
   ranks: { overall: 1047, shooting: 2806, playmaking: 2398, defense: 3704, dunks: 1432 },
@@ -39,6 +45,8 @@ async function html(el: Promise<ReactElement | null> | ReactElement) {
 }
 
 beforeEach(() => {
+  streetball.summary.mockReset()
+  streetball.summary.mockResolvedValue({ ok: false, error: "no chain in tests" })
   for (const f of Object.values(reads)) f.mockReset()
   reads.profile.mockResolvedValue({ ok: true, value: profile })
   // The same-number read (q.number) finds only the Baller itself unless a test says otherwise.
@@ -275,5 +283,97 @@ describe("BallerzTeamHeader (2026-12-06)", () => {
     expect(none).toContain("0 of 222")
     expect(await html(<BallerzTeamHeader team={{ ok: false, error: "x" }} />)).toContain('data-state="read-failed"')
     expect(await html(<BallerzTeamHeader team={{ ok: true, value: null }} />)).toBe("")
+  })
+})
+
+// 2026-12-11: rarity, the official ballerz.com link, the slab, and Streetball.
+describe("BallerDetail — rarity, official page, slab, Streetball (2026-12-11)", () => {
+  const racks = (nft: number) => ({
+    readAt: new Date().toISOString(), today: 20799, pickupGames: 26, horseChallenges: 15, shootoutRacks: 300,
+    racks: [
+      { day: 20744, player: "0x2d03fb6a06690a82", ballerId: nft, ballerNumber: 1769, points: 18 },
+      { day: 20750, player: "0x2d03fb6a06690a82", ballerId: nft, ballerNumber: 1769, points: 21 },
+      { day: 20750, player: "0x371b35bf4d4c9001", ballerId: 99, ballerNumber: 1, points: 22 },
+    ],
+    champs: [],
+  })
+
+  it("states the rarity rank with its method, and links the Baller's page on ballerz.com by number", async () => {
+    const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(out).toContain("#812")
+    expect(out).toContain("Rarity #812 of 9,902 (score 412.5)")
+    expect(out).toContain("Ratings are not part of it")
+    expect(out).toContain('href="https://ballerz.com/ballerz/1769"')
+    expect(out).not.toContain("It shows one Baller per number")
+  })
+
+  it("the hero is the interactive slab; its back carries ratings and rarity, never a price", async () => {
+    const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(out).toContain("SHT")
+    expect(out).toContain("#812 of 9,902")
+    expect(out).not.toMatch(/FMV|\$\d/)
+  })
+
+  it("an unlocated Baller never reads Streetball; a located one lists its racks on the daily boards, best first", async () => {
+    await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(streetball.summary).not.toHaveBeenCalled()
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 5402, holder_address: "0xab08c6d1bd71756a", holder_checked_at: null, username: null, label: null } } })
+    streetball.summary.mockResolvedValue({ ok: true, value: racks(5402) })
+    const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(out).toContain('data-streetball-racks="2"')
+    expect(out).toContain("On the daily Shootout board 2 times; best rack 21 points (Oct 24, 2026).")
+    expect(out).toContain("not every rack")
+  })
+
+  it("no rack, or a failed Streetball read, shows no Streetball section — never 'never played'", async () => {
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 5402, holder_address: "0xab08c6d1bd71756a", holder_checked_at: null, username: null, label: null } } })
+    for (const r of [{ ok: true, value: racks(1) }, { ok: false, error: "flow down" }]) {
+      streetball.summary.mockResolvedValue(r)
+      const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+      expect(out).not.toContain("data-streetball-racks")
+      expect(out).not.toMatch(/never played|no games/i)
+    }
+  })
+
+  it("a Baller of Gaia set 1 says ballerz.com shows one Baller per number", async () => {
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, baller: { ...baller, set_id: 1, baller_number: 7 } } })
+    reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
+    const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(out).toContain('href="https://ballerz.com/ballerz/7"')
+    expect(out).toContain("It shows one Baller per number.")
+  })
+})
+
+describe("BallerzOverviewPanels — rarest and Streetball (2026-12-11)", () => {
+  const facets = { ok: true as const, value: { total: 9902, teams: [], bodies: [], roles: [] } }
+  const summary = { ok: true as const, value: { sales: { n: 0, transfers: 0, first_at: null, last_at: null, median_usd: null, max_usd: null, volume_usd: 0 }, top_rated: [] } }
+  const board = { ok: true as const, value: { total: 9902, located: 0, holders: 0, system_held: 0, evm_held: 0, evm_wallets: 0, oldest_check: null, newest_check: null, top: [] } }
+  const sb = {
+    readAt: new Date().toISOString(), today: 20799, pickupGames: 26, horseChallenges: 15, shootoutRacks: 300,
+    racks: [{ day: 20766, player: "0x2d03fb6a06690a82", ballerId: 9483, ballerNumber: 2623, points: 24 }],
+    champs: [{ week: 2, player: "0x371b35bf4d4c9001", ballerId: 1283, ballerNumber: 1100, team: "Phoenix Skulls", entrants: 5 }],
+  }
+
+  it("lists the rarest Ballerz, and says so when that read failed", async () => {
+    const out = await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} rarest={{ ok: true, value: { rows: [baller], total: 9902 } }} />)
+    expect(out).toContain("Rarest Ballerz")
+    expect(out).toContain("Rarity #812")
+    expect(out).toContain('href="/ballerz/market?sort=rarity"')
+    const bad = await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} rarest={{ ok: false, error: "x" }} />)
+    expect(bad).toContain("Rarest Ballerz")
+    expect(bad).toContain('data-state="read-failed"')
+  })
+
+  it("Streetball: counts, best racks with Baller links by template, Rumble champions; a failed read says so", async () => {
+    const out = await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} streetball={{ read: { ok: true, value: sb }, templates: { ok: true, value: new Map([[9483, 2643]]) } }} />)
+    expect(out).toContain('data-streetball-racks="300"')
+    expect(out).toContain('href="/ballerz/item/baller/t2643"')
+    expect(out).toContain("Baller #1100")
+    expect(out).toContain("week 3")
+    expect(out).toContain("Phoenix Skulls")
+    expect(out).toContain("not every rack")
+    const bad = await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} streetball={{ read: { ok: false, error: "flow down" }, templates: null }} />)
+    expect(bad).toContain('data-state="read-failed"')
+    expect(bad).not.toMatch(/0 Shootout|no games/i)
   })
 })

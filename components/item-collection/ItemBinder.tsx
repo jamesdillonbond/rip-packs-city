@@ -40,6 +40,16 @@ export function ballerLine(traits: Record<string, unknown> | null | undefined): 
     ratings: all ? `SHT ${r[0]} · PLY ${r[1]} · DEF ${r[2]} · DNK ${r[3]}` : null,
   }
 }
+/** The rarest Baller among a wallet's read items (lowest rarity rank), or null when none has a rank. */
+export function rarestOf(items: Held[], rarity: Record<string, { rank: number; score: number }>): { template_id: number; rank: number; name: string } | null {
+  let best: { template_id: number; rank: number; name: string } | null = null
+  for (const it of items) {
+    if (it.kind !== "baller" || it.template_id == null) continue
+    const r = rarity[String(it.template_id)]
+    if (r && (best === null || r.rank < best.rank)) best = { template_id: it.template_id, rank: r.rank, name: it.name ?? `Baller (template ${it.template_id})` }
+  }
+  return best
+}
 interface CompValue { p25_usd: number; p75_usd: number; sales: number }
 type ClubValue = { kind: "typical"; median_usd: number; sales: number } | { kind: "range"; p25_usd: number; p75_usd: number; sales: number }
 interface Answer {
@@ -54,6 +64,19 @@ interface Answer {
   club_ladder_error?: string | null
   /** BALLERZ: Ballerz per team; null when that read failed. */
   team_sizes?: Record<string, number> | null
+  /** BALLERZ: trait-rarity rank by template id; null when that read failed (no rarity shown). */
+  rarity?: Record<string, { rank: number; score: number }> | null
+  /** BALLERZ: the wallet's Streetball record (on-chain games); null when the chain read failed. */
+  streetball?: {
+    played: boolean
+    record: {
+      pickup: { wins: number; losses: number } | null
+      horse: { wins: number; losses: number } | null
+      shootout: { racks: number; points: number; best: number } | null
+      rumbleTitles: number
+    } | null
+    players: string[]
+  } | null
   /** MFL: place by Players held among the squads RPC found; null/absent = not stated. */
   squad_rank?: { rank: number; of: number; counted_at: string } | null
 }
@@ -164,6 +187,8 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
   const rated = ballerz.filter((x) => x.overall !== null) as Array<{ team: string | null; overall: number; ratings: string | null }>
   const ballerTeams = new Set(ballerz.map((x) => x.team).filter(Boolean)).size
   const progress = collection === "ballerz" ? teamProgress(ballerz.map((x) => x.team), d.team_sizes) : []
+  const rarestHeld = collection === "ballerz" && d.rarity ? rarestOf(d.items, d.rarity) : null
+  const sb = collection === "ballerz" && d.streetball?.played && d.streetball.record ? d.streetball.record : null
   const kinds = (Object.keys(d.counts) as FlowItemKind[]).filter((k) => (d.counts[k] ?? 0) > 0)
   if (kinds.length === 0) {
     return (
@@ -205,9 +230,28 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
           {rated.length > 0
             ? `${formatCount(ballerz.length)} Ballerz across ${formatCount(ballerTeams)} ${ballerTeams === 1 ? "team" : "teams"}; best overall ${Math.max(...rated.map((x) => x.overall)).toFixed(1)}, average ${(rated.reduce((a, x) => a + x.overall, 0) / rated.length).toFixed(1)}. `
             : ""}
+          {rarestHeld ? (
+            <>
+              {"Rarest held: "}
+              <Link href={ballerHref(rarestHeld.template_id)} prefetch={false}>{rarestHeld.name}</Link>
+              {`, rarity #${formatCount(rarestHeld.rank)}. `}
+            </>
+          ) : null}
           {"Ballerz are not priced: there are too few recent sales to price one fairly."}
         </p>
       )}
+      {sb ? (
+        <p style={muted} data-streetball-record>
+          {`Streetball record: ${[
+            sb.pickup ? `Pickup ${sb.pickup.wins}-${sb.pickup.losses}` : null,
+            sb.horse ? `H-O-R-S-E ${sb.horse.wins}-${sb.horse.losses}` : null,
+            sb.shootout && sb.shootout.racks > 0 ? `${formatCount(sb.shootout.racks)} Shootout racks, best ${sb.shootout.best}` : null,
+            sb.rumbleTitles > 0 ? `${sb.rumbleTitles} Rumble ${sb.rumbleTitles === 1 ? "title" : "titles"}` : null,
+          ].filter(Boolean).join(" · ")}. `}
+          {"Read from the games' contracts on Flow, counting this wallet and the Flow wallet it is linked to. "}
+          <a href="https://ballerz.com/streetball" target="_blank" rel="noopener noreferrer">Streetball on ballerz.com</a>
+        </p>
+      ) : null}
       {progress.length > 0 ? (
         <details style={{ margin: "8px 0" }} data-ballerz-team-progress>
           <summary style={{ ...muted, cursor: "pointer" }}>
@@ -242,6 +286,7 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
                   <>
                     <div style={{ ...muted, fontSize: 12 }}>{bl.team ?? "Team not read"}</div>
                     <div style={{ ...muted, fontSize: 12 }}>{bl.overall !== null ? `${bl.overall.toFixed(1)} OVR · ${bl.ratings}` : "Ratings not read"}</div>
+                    {i.template_id != null && d.rarity?.[String(i.template_id)] ? <div style={{ ...muted, fontSize: 12 }}>{`Rarity #${formatCount(d.rarity[String(i.template_id)].rank)}`}</div> : null}
                   </>
                 )
               })() : (

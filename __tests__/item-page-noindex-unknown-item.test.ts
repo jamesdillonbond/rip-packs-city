@@ -74,7 +74,8 @@ describe("item page metadata", () => {
     expect(t.alternates?.canonical).toBe("/ballerz/item/baller/t1741")
     expect(t.title).toBe("Baller #1769 · Seattle Scream — BALLERZ")
     expect(t.robots).toBeUndefined()
-    expect(t.openGraph).toMatchObject({ url: "/ballerz/item/baller/t1741", images: ["/api/og/collection?id=ballerz"] })
+    // 2026-12-11: a known Baller shares its own card (art, team, overall), not the generic collection card.
+    expect(t.openGraph).toMatchObject({ url: "/ballerz/item/baller/t1741", images: ["/api/og/baller?t=1741"] })
     // Gaia sets 1 and 3 re-use main-set numbers: their titles name the set, so no two pages share one.
     readBallerProfile.mockResolvedValue({ ok: true, value: { ...profile, baller: { ...profile.baller, template_id: 1, set_id: 1 } } })
     expect((await generateMetadata(params("ballerz", "baller", "t1"))).title).toBe("Baller #1769 · Seattle Scream (Gaia set 1) — BALLERZ")

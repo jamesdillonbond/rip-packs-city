@@ -11,6 +11,9 @@ const readCompLadder = vi.fn()
 const readClubLadder = vi.fn()
 const readFreshPlayers = vi.fn()
 const readMflSquadRank = vi.fn()
+const readBallerzFacets = vi.fn()
+const readBallerRarity = vi.fn()
+const readStreetballRecord = vi.fn()
 let freshRows: unknown[] = []
 let freshByAge: unknown[] = []
 
@@ -28,7 +31,13 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readFreshPlayers: (...a: unknown[]) => readFreshPlayers(...a),
     readClubLadder: (...a: unknown[]) => readClubLadder(...a),
     readMflSquadRank: (...a: unknown[]) => readMflSquadRank(...a),
+    readBallerzFacets: (...a: unknown[]) => readBallerzFacets(...a),
+    readBallerRarity: (...a: unknown[]) => readBallerRarity(...a),
   }
+})
+vi.mock("@/lib/flow-items/streetball", async (orig) => {
+  const actual = await orig<typeof import("@/lib/flow-items/streetball")>()
+  return { ...actual, readStreetballRecord: (...a: unknown[]) => readStreetballRecord(...a) }
 })
 
 const url = "https://t/api/flow-items/holdings"
@@ -170,5 +179,51 @@ describe("GET /api/flow-items/holdings", () => {
     readHoldings.mockResolvedValue({ wallet: W, counts: { player: 1 }, capped: false, unread: 0, items: [player("1", 81, ["CB"])] })
     await GET(makeReq({ url: `${url}?collection=mfl&wallet=${W}`, method: "GET" }))
     expect(readClubLadder).not.toHaveBeenCalled()
+  })
+})
+
+// 2026-12-11: a BALLERZ binder answer carries rarity by template and the wallet's Streetball record.
+describe("GET /api/flow-items/holdings — BALLERZ rarity and Streetball", () => {
+  let GET: (req: any) => Promise<Response>
+  const baller = (id: string, tpl: number) => ({ kind: "baller", nft_id: id, read: true, name: `Baller ${id}`, image_url: null, overall: null, positions: null, division: null, pack_template_id: null, template_id: tpl, set_id: 2, traits: {} })
+  beforeAll(async () => {
+    GET = (await import("@/app/api/flow-items/holdings/route")).GET as any
+  })
+  beforeEach(() => {
+    readHoldings.mockReset().mockResolvedValue({ wallet: W, counts: { baller: 2 }, capped: false, unread: 0, items: [baller("384", 1741), baller("385", 1742)] })
+    readBallerzFacets.mockReset().mockResolvedValue({ ok: true, value: { total: 9902, teams: [{ team: "Seattle Scream", n: 242 }], bodies: [], roles: [] } })
+    readBallerRarity.mockReset().mockResolvedValue({ ok: true, value: new Map([[1741, { rank: 812, score: 412.5 }]]) })
+    readStreetballRecord.mockReset()
+  })
+
+  it("rarity is keyed by template id; a played record is summed across the wallet and its linked wallet", async () => {
+    readStreetballRecord.mockResolvedValue([
+      { player: W, pickup: null, horse: null, shootout: null, rumbleTitles: 0 },
+      { player: "0x2d03fb6a06690a82", pickup: { wins: 10, losses: 6, pointsFor: 158, pointsAgainst: 141, streak: -1 }, horse: { wins: 5, losses: 2 }, shootout: { racks: 45, points: 628, best: 21 }, rumbleTitles: 1 },
+    ])
+    const body = await (await GET(makeReq({ url: `${url}?collection=ballerz&wallet=${W}`, method: "GET" }))).json()
+    expect(readBallerRarity).toHaveBeenCalledWith([1741, 1742])
+    expect(body.rarity).toEqual({ "1741": { rank: 812, score: 412.5 } })
+    expect(body.streetball).toMatchObject({ played: true, players: ["0x2d03fb6a06690a82"], record: { pickup: { wins: 10, losses: 6 }, rumbleTitles: 1 } })
+  })
+
+  it("a failed chain read or a failed rarity read is null, never a 0-0 record or an empty rarity map", async () => {
+    readStreetballRecord.mockRejectedValue(new Error("flow down"))
+    readBallerRarity.mockResolvedValue({ ok: false, error: "timeout" })
+    const body = await (await GET(makeReq({ url: `${url}?collection=ballerz&wallet=${W}`, method: "GET" }))).json()
+    expect(body.streetball).toBeNull()
+    expect(body.rarity).toBeNull()
+    expect(body.items).toHaveLength(2)
+  })
+
+  it("a wallet that never played reads as played:false with no record", async () => {
+    readStreetballRecord.mockResolvedValue([{ player: W, pickup: null, horse: null, shootout: null, rumbleTitles: 0 }])
+    const body = await (await GET(makeReq({ url: `${url}?collection=ballerz&wallet=${W}`, method: "GET" }))).json()
+    expect(body.streetball).toEqual({ played: false, record: null, players: [] })
+  })
+
+  it("the summary read (dashboard tiles) asks the chain for no Streetball record", async () => {
+    await GET(makeReq({ url: `${url}?collection=ballerz&wallet=${W}&summary=1`, method: "GET" }))
+    expect(readStreetballRecord).not.toHaveBeenCalled()
   })
 })

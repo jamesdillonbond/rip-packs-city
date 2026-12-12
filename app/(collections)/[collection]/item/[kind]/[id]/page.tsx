@@ -36,7 +36,8 @@ function parse(collection: string, kind: string, id: string) {
 
 /** A Baller page's metadata. A template with no minted Baller, or an NFT RPC has never read, is noindex. */
 async function ballerMetadata(p: { nftId: number | null; templateId: number | null }): Promise<Metadata> {
-  const image = "/api/og/collection?id=ballerz"
+  // The generic collection card until the Baller is known; its own card (/api/og/baller) after.
+  let image = "/api/og/collection?id=ballerz"
   let tpl = p.templateId
   if (tpl === null && p.nftId !== null) {
     const r = await readBallerTemplateForNft(p.nftId)
@@ -46,6 +47,7 @@ async function ballerMetadata(p: { nftId: number | null; templateId: number | nu
   }
   if (tpl === null) return { title: `BALLERZ NFT #${p.nftId}`, robots: { index: false, follow: true } }
   const url = ballerHref(tpl)
+  image = `/api/og/baller?t=${tpl}`
   const prof = await readBallerProfile(tpl)
   if (!prof.ok) return { title: "BALLERZ Baller", alternates: { canonical: url } }
   if (prof.value === null) return { title: "No such Baller", robots: { index: false, follow: true } }

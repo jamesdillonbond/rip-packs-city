@@ -665,9 +665,16 @@ export interface BallerRow {
   /** Mean of the four ratings, one decimal (a stored generated column). */
   overall: number | null
   image_url: string | null
+  /**
+   * Trait rarity (2026-12-11, refresh_ballerz_rarity): N / Ballerz sharing each trait value, summed
+   * over team, role, body, hair, jersey, each accessory and the number of accessories. Rank 1 =
+   * rarest of all minted Ballerz; equal scores share a rank. Null only if the refresh never ran.
+   */
+  rarity_score: number | null
+  rarity_rank: number | null
 }
 
-export const BALLERZ_SORTS = ["number", "overall", "shooting", "playmaking", "defense", "dunks"] as const
+export const BALLERZ_SORTS = ["number", "overall", "rarity", "shooting", "playmaking", "defense", "dunks"] as const
 export type BallerzSort = (typeof BALLERZ_SORTS)[number]
 
 export interface BallerzQuery {
@@ -680,12 +687,19 @@ export interface BallerzQuery {
   offset?: number
 }
 
-const BALLER_COLS = "template_id,set_id,baller_number,title,team,role,body,hair,jersey,accessories,jersey_number,shooting,playmaking,defense,dunks,overall,image_url"
+const BALLER_COLS = "template_id,set_id,baller_number,title,team,role,body,hair,jersey,accessories,jersey_number,shooting,playmaking,defense,dunks,overall,image_url,rarity_score,rarity_rank"
 
 const num = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v))
 
 function ballerRow(r: Record<string, unknown>): BallerRow {
-  return { ...(r as unknown as BallerRow), template_id: Number(r.template_id), set_id: Number(r.set_id), overall: num(r.overall) }
+  return {
+    ...(r as unknown as BallerRow),
+    template_id: Number(r.template_id),
+    set_id: Number(r.set_id),
+    overall: num(r.overall),
+    rarity_score: num(r.rarity_score),
+    rarity_rank: num(r.rarity_rank),
+  }
 }
 
 /**
@@ -701,9 +715,12 @@ export async function readBallerz(q: BallerzQuery = {}): Promise<Read<{ rows: Ba
     if (q.role) query = query.eq("role", q.role)
     if (q.number != null) query = query.eq("baller_number", q.number)
     const sort = q.sort ?? "number"
+    // Rarity: rank 1 = rarest, so ascending (2026-12-11). Ratings: highest first.
     query = sort === "number"
       ? query.order("baller_number", { ascending: true }).order("template_id", { ascending: true })
-      : query.order(sort, { ascending: false, nullsFirst: false }).order("template_id", { ascending: true })
+      : sort === "rarity"
+        ? query.order("rarity_rank", { ascending: true, nullsFirst: false }).order("template_id", { ascending: true })
+        : query.order(sort, { ascending: false, nullsFirst: false }).order("template_id", { ascending: true })
     const limit = Math.min(Math.max(q.limit ?? 48, 1), 96)
     const offset = Math.max(q.offset ?? 0, 0)
     const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/ballerz")
@@ -906,6 +923,54 @@ export async function readHeldBallerTemplates(wallet: string, templateIds: numbe
     )
     if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
     return { ok: true, value: new Set((data as Array<{ template_id: number | string }>).map((r) => Number(r.template_id))) }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/**
+ * Gaia NFT id → Baller template, for NFT ids RPC has read (2026-12-11: Streetball names a Baller by
+ * NFT id). An id RPC has not read is simply absent; a failed read is ok:false (callers link nothing).
+ */
+export async function readBallerTemplatesForNfts(nftIds: number[]): Promise<Read<Map<number, number>>> {
+  const ids = [...new Set(nftIds.filter((x) => Number.isSafeInteger(x) && x >= 0))].slice(0, 500)
+  if (ids.length === 0) return { ok: true, value: new Map() }
+  try {
+    const { data, error } = await boundedRead(
+      db.from("flow_items").select("nft_id,template_id")
+        .eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller").in("nft_id", ids),
+      "flow-items/ballerz-nft-templates",
+    )
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    const out = new Map<number, number>()
+    for (const r of data as Array<{ nft_id: number | string; template_id: number | string | null }>) {
+      if (r.template_id !== null && r.template_id !== undefined) out.set(Number(r.nft_id), Number(r.template_id))
+    }
+    return { ok: true, value: out }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** Rarity rank and score by template id (2026-12-11, for the binder). A failed read is ok:false — the binder then shows no rarity. */
+export async function readBallerRarity(templateIds: number[]): Promise<Read<Map<number, { rank: number; score: number }>>> {
+  const ids = [...new Set(templateIds.filter((x) => Number.isSafeInteger(x) && x >= 0))]
+  if (ids.length === 0) return { ok: true, value: new Map() }
+  try {
+    const out = new Map<number, { rank: number; score: number }>()
+    // ≤ 1,000 ids per read (PostgREST's row cap); a binder holds up to MAX_ITEMS (3,000).
+    for (let i = 0; i < ids.length; i += 1000) {
+      const { data, error } = await boundedRead(
+        db.from("ballerz_templates").select("template_id,rarity_rank,rarity_score").in("template_id", ids.slice(i, i + 1000)),
+        "flow-items/ballerz-rarity",
+      )
+      if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+      for (const r of data as Array<{ template_id: number | string; rarity_rank: number | null; rarity_score: number | string | null }>) {
+        const score = num(r.rarity_score)
+        if (r.rarity_rank !== null && r.rarity_rank !== undefined && score !== null) out.set(Number(r.template_id), { rank: Number(r.rarity_rank), score })
+      }
+    }
+    return { ok: true, value: out }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }

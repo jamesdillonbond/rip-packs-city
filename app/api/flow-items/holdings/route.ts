@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { apiErrorResponse } from "@/lib/api-error"
 import { normalizeFlowAddress } from "@/lib/address"
 import { readHoldings } from "@/lib/flow-items/holdings"
-import { clubValueFor, compValueForPlayer, positionGroup, readBallerzFacets, readClubLadder, readFreshPlayers, readMflSquadRank, readPlayerComps, type ClubValue, type CompValue } from "@/lib/flow-items/read"
+import { combineLines, hasPlayed, readStreetballRecord, type StreetballLine } from "@/lib/flow-items/streetball"
+import { clubValueFor, compValueForPlayer, positionGroup, readBallerRarity, readBallerzFacets, readClubLadder, readFreshPlayers, readMflSquadRank, readPlayerComps, type ClubValue, type CompValue } from "@/lib/flow-items/read"
 
 // GET /api/flow-items/holdings?collection=mfl|ballerz&wallet=0x…
 //
@@ -103,13 +104,29 @@ export async function GET(req: NextRequest) {
   // BALLERZ (2026-12-06): how many Ballerz each team has, so the binder can show how close the wallet
   // is to a full team. null = the read failed (the binder then shows no team progress, not "0 of 0").
   let teamSizes: Record<string, number> | null = null
+  // Rarity by template (2026-12-11): null = the read failed, and the binder then shows no rarity.
+  let rarity: Record<string, { rank: number; score: number }> | null = null
+  // Streetball (2026-12-11): the wallet's on-chain game record, and its linked Flow wallet's (a Dapper
+  // wallet plays through it). null = the chain read failed (shown as nothing, never "0-0");
+  // { played: false } = read fine, no game.
+  let streetball: { played: boolean; record: Omit<StreetballLine, "player"> | null; players: string[] } | null = null
   if (collection === "ballerz") {
-    const f = await readBallerzFacets()
+    const templateIds = holdings.items.map((it) => it.template_id).filter((x): x is number => x !== null)
+    const [f, r, sb] = await Promise.all([
+      readBallerzFacets(),
+      readBallerRarity(templateIds),
+      readStreetballRecord(wallet).then((lines) => ({ ok: true as const, lines }), () => ({ ok: false as const })),
+    ])
     if (f.ok) teamSizes = Object.fromEntries(f.value.teams.map((t) => [t.team, t.n]))
+    if (r.ok) rarity = Object.fromEntries([...r.value].map(([k, v]) => [String(k), v]))
+    if (sb.ok) {
+      const played = hasPlayed(sb.lines)
+      streetball = { played, record: played ? combineLines(sb.lines) : null, players: sb.lines.filter((l) => hasPlayed([l])).map((l) => l.player) }
+    }
   }
 
   return NextResponse.json(
-    { ...holdings, priced, ladder_error: ladderError, values, club_values: clubValues, club_ladder_error: clubLadderError, ...(collection === "ballerz" ? { team_sizes: teamSizes } : { squad_rank: squadRank }) },
+    { ...holdings, priced, ladder_error: ladderError, values, club_values: clubValues, club_ladder_error: clubLadderError, ...(collection === "ballerz" ? { team_sizes: teamSizes, rarity, streetball } : { squad_rank: squadRank }) },
     { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },
   )
 }

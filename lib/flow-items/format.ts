@@ -98,3 +98,13 @@ export function mflOgArt(url: string | null | undefined): string | null {
   return url.replace(/\.webp(?=$|\?)/i, ".png")
 }
 
+/**
+ * The Baller's page on ballerz.com, the community's official site (2026-12-11). This is the URL the
+ * Gaia contract itself returns as the NFT's ExternalURL since its 2026-10-04 update
+ * (github.com/Ballerz-NFT/Ballerz PR #8): `https://ballerz.com/ballerz/` + the template metadata's
+ * "id", which equals the Baller number on all 9,902 minted Ballerz (read 2026-12-11). A number Gaia
+ * gave to more than one Baller (sets 1 and 3) therefore opens the same page for each of them.
+ */
+export function ballerzOfficialUrl(ballerNumber: number | null | undefined): string | null {
+  return ballerNumber != null && Number.isSafeInteger(ballerNumber) && ballerNumber > 0 ? `https://ballerz.com/ballerz/${ballerNumber}` : null
+}
