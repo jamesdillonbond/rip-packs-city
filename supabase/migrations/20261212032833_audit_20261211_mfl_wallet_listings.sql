@@ -19,6 +19,7 @@ returns jsonb
 language sql
 stable
 set search_path = public
+-- solana-lower: flow-only (MFL wallets are Flow hex addresses; the listings census stores them lowercased)
 as $$
   with w as (
     select max(c.walk_finished_at) as walk from mfl_open_listings_cache c
