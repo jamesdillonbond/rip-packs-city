@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:58 PM PT — ⚡ code — Panini Set Completers board: set / product search box; screen-reader labels fixed (Cowork cloud; Trevor: "Do it all")
+
+- `/insights/panini-set-completers` gains a search over the loaded rows (set or product name); no match says how many rows were searched. The two Panini boards' screen-reader-only labels used a class that does not exist (`rpc-sr-only`) — now Tailwind's `sr-only`. Test extended.
+- **Revert:** revert the commit.
+
 ### 2026-12-11 · 7:57 PM PT — ⚡ code — Panini Set Completers: set / sport filters (JSON twin + concierge) (Cowork cloud; Trevor: "Do it all")
 
 - `/api/public/insights/panini-set-completers?set=<set or product name, partial>&sport=<exact>`; `get_insight_board` board `panini_set_completers` passes `set` / `sport`, so "who's closest to completing Base Prizms Gold?" answers that set instead of the top of the board. Wildcards and `or()` syntax are dropped from the input. Tests extended.
