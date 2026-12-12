@@ -193,6 +193,13 @@ describe("readBallerz / readBallerzFacets", () => {
     expect(r.ok && r.value.rows[0]).toMatchObject({ template_id: 9, rarity_score: 2432.36, rarity_rank: 1 })
   })
 
+  // 2026-12-11: the Shootout sort reads the generated shootout_xp column, highest first.
+  it("sorts by expected Shootout rack, highest first", async () => {
+    state.queue.push({ data: [], error: null, count: 0 })
+    await readBallerz({ sort: "shootout" })
+    expect(called("order")[0]).toEqual(["shootout_xp", { ascending: false, nullsFirst: false }])
+  })
+
   it("default sort is by number; a failed read is ok:false", async () => {
     state.queue.push({ data: null, error: { message: "x" } })
     expect((await readBallerz()).ok).toBe(false)

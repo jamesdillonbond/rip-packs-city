@@ -1030,6 +1030,7 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
               <option value="number">Baller #</option>
               <option value="overall">Overall</option>
               <option value="rarity">Rarity</option>
+              <option value="shootout">Shootout (expected rack)</option>
               <option value="shooting">Shooting</option>
               <option value="playmaking">Playmaking</option>
               <option value="defense">Defense</option>

@@ -24,7 +24,7 @@ import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRo
 import type { Holdings } from "@/lib/flow-items/holdings"
 import type { FlowItemKind } from "@/lib/flow-items/registry"
 import type { SneakerProfile, SneakerRow, SneakerzQuery, SneakerzSummary } from "@/lib/flow-items/sneakerz-read"
-import { boostLine, gearBoost } from "@/lib/flow-items/streetball-gear"
+import { boostLine, gearBoost, shootoutExpected } from "@/lib/flow-items/streetball-gear"
 
 export interface ItemCollectionToolDeps {
   readItemOverview: (collectionId: string, days?: number) => Promise<Read<ItemOverview>>
@@ -424,6 +424,8 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
               ratings: { overall: b.overall, shooting: b.shooting, playmaking: b.playmaking, defense: b.defense, dunks: b.dunks },
               // 2026-12-11: trait rarity (rank 1 = rarest of all minted Ballerz; ratings are not part of it).
               ...(b.rarity_rank != null ? { rarity: { rank: b.rarity_rank, of_minted: "all minted Ballerz", method: "how few Ballerz share each trait and each accessory, added up; ratings excluded" } } : {}),
+              // 2026-12-11: the daily Streetball Shootout's expected rack, barefoot (the contract's shot chances).
+              ...(shootoutExpected(b) !== null ? { streetball_shootout: { expected_points_per_rack: shootoutExpected(b), game_max: 14.87, note: "Expected value of one rack without a Sneaker, from the game's shot chances; a Sneaker can add to it." } } : {}),
               page: `${deps.siteBase}/ballerz/item/baller/t${b.template_id}`,
               official_page: b.baller_number != null ? `https://ballerz.com/ballerz/${b.baller_number}` : null,
             }

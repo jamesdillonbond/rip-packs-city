@@ -223,6 +223,7 @@ describe("get_item_collection — BALLERZ lookups", () => {
     expect(b.holder).toMatchObject({ status: "not_located" })
     expect(b.recorded_sales).toMatchObject({ status: "unknown" })
     expect(JSON.stringify(b)).not.toMatch(/"wallet"|last_sale_usd/)
+    expect(b.streetball_shootout).toMatchObject({ expected_points_per_rack: 11.28, game_max: 14.87 })
   })
 
   it("a located Baller names its holder by username and states the last sale as a past sale", async () => {

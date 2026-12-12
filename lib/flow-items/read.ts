@@ -674,7 +674,7 @@ export interface BallerRow {
   rarity_rank: number | null
 }
 
-export const BALLERZ_SORTS = ["number", "overall", "rarity", "shooting", "playmaking", "defense", "dunks"] as const
+export const BALLERZ_SORTS = ["number", "overall", "rarity", "shootout", "shooting", "playmaking", "defense", "dunks"] as const
 export type BallerzSort = (typeof BALLERZ_SORTS)[number]
 
 export interface BallerzQuery {
@@ -720,7 +720,8 @@ export async function readBallerz(q: BallerzQuery = {}): Promise<Read<{ rows: Ba
       ? query.order("baller_number", { ascending: true }).order("template_id", { ascending: true })
       : sort === "rarity"
         ? query.order("rarity_rank", { ascending: true, nullsFirst: false }).order("template_id", { ascending: true })
-        : query.order(sort, { ascending: false, nullsFirst: false }).order("template_id", { ascending: true })
+        // Shootout (2026-12-11): expected points of one barefoot rack (generated column shootout_xp).
+        : query.order(sort === "shootout" ? "shootout_xp" : sort, { ascending: false, nullsFirst: false }).order("template_id", { ascending: true })
     const limit = Math.min(Math.max(q.limit ?? 48, 1), 96)
     const offset = Math.max(q.offset ?? 0, 0)
     const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/ballerz")

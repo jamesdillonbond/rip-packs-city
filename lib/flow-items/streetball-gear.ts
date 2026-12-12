@@ -72,3 +72,28 @@ export function boostLine(b: GearBoost): string {
   const parts: Array<[string, number]> = [["Dunks", b.dunks], ["Shooting", b.shooting], ["Playmaking", b.playmaking], ["Defense", b.defense]]
   return parts.filter(([, v]) => v !== 0).map(([k, v]) => `${k} ${v > 0 ? "+" : "−"}${Math.abs(v)}`).join(" · ")
 }
+
+// ── The daily Shootout (StreetballShootout.rack, read 2026-12-11) ──
+// Ten shots: 2 dunks (1 point, chance dunks − 15 %), 3 midrange (2 points, shooting − 30 %),
+// 3 threes (3 points, shooting − 42 %), 2 trick shots (4 points, playmaking − 50 %). A chance never
+// goes below 0; each skill is capped at 99 (parseSkill, clampSkill). Defense plays no part here.
+// Same formula as ballerz_templates.shootout_xp (migration 20261212031252).
+
+export interface Skills { dunks: number | null; shooting: number | null; playmaking: number | null; defense?: number | null }
+
+const cap = (v: number): number => Math.max(0, Math.min(99, v))
+
+/** Expected points of one Shootout rack (max 14.87), or null when a needed rating is unknown. */
+export function shootoutExpected(sk: Skills): number | null {
+  if (sk.dunks == null || sk.shooting == null || sk.playmaking == null) return null
+  const d = cap(sk.dunks), sh = cap(sk.shooting), p = cap(sk.playmaking)
+  const pts = 2 * Math.max(d - 15, 0) + 6 * Math.max(sh - 30, 0) + 9 * Math.max(sh - 42, 0) + 8 * Math.max(p - 50, 0)
+  return Math.round(pts) / 100
+}
+
+/** A Baller's skills with a Sneaker's boost added, each clamped to 0–99 as the game does. */
+export function withBoost(sk: Skills, b: GearBoost): Skills {
+  const add = (v: number | null | undefined, x: number) => (v == null ? null : cap(v + x))
+  return { dunks: add(sk.dunks, b.dunks), shooting: add(sk.shooting, b.shooting), playmaking: add(sk.playmaking, b.playmaking), defense: add(sk.defense, b.defense) }
+}
+

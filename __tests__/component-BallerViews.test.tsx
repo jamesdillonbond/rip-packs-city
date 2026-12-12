@@ -413,6 +413,9 @@ describe("BallerDetail — Sneakerz to lace up (2026-12-11)", () => {
     expect(out.indexOf("Sneaker #2")).toBeLessThan(out.indexOf("Sneaker #3"))
     expect(out).toContain("Dunks +3 · Defense +3")
     expect(out).toContain("Playmaking +2 · Defense +2 (team match)")
+    // Barefoot Shootout 11.28 (dunks 88, shooting 84, playmaking 85); Iconic jump 99 adds Dunks +3.
+    expect(out).toContain("11.28 pts")
+    expect(out).toContain("Shootout rack 11.34 expected (+0.06)")
     expect(out).toContain('href="/ballerz/item/sneaker/t30002"')
     expect(out).not.toMatch(/\$\d/)
   })

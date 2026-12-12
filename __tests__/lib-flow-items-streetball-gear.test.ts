@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { boostLine, boostOn, gearBoost, sneakerTeamFor, teamMatch } from "@/lib/flow-items/streetball-gear"
+import { boostLine, boostOn, gearBoost, shootoutExpected, sneakerTeamFor, teamMatch, withBoost } from "@/lib/flow-items/streetball-gear"
 
 // Pins the transcription of the deployed Streetball contract's gearBoost / teamMatch (read 2026-12-11).
 describe("gearBoost (Streetball contract)", () => {
@@ -42,3 +42,19 @@ describe("teamMatch", () => {
     expect(boostLine({ dunks: 0, shooting: 0, playmaking: 0, defense: 0 })).toBe("")
   })
 })
+
+describe("shootoutExpected (StreetballShootout.rack)", () => {
+  it("matches the contract's shot chances: max 14.87 at 99s, chances never negative, 99 cap", () => {
+    expect(shootoutExpected({ dunks: 99, shooting: 99, playmaking: 99 })).toBe(14.87)
+    expect(shootoutExpected({ dunks: 120, shooting: 120, playmaking: 120 })).toBe(14.87)
+    // dunks 88 → 2×73; shooting 84 → 6×54 + 9×42; playmaking 85 → 8×35: (146 + 324 + 378 + 280) / 100.
+    expect(shootoutExpected({ dunks: 88, shooting: 84, playmaking: 85 })).toBe(11.28)
+    expect(shootoutExpected({ dunks: 10, shooting: 30, playmaking: 40 })).toBe(0)
+    expect(shootoutExpected({ dunks: null, shooting: 80, playmaking: 80 })).toBeNull()
+  })
+
+  it("withBoost adds and clamps to 0–99", () => {
+    expect(withBoost({ dunks: 98, shooting: 50, playmaking: 0, defense: 99 }, { dunks: 3, shooting: 1, playmaking: -1, defense: 2 })).toEqual({ dunks: 99, shooting: 51, playmaking: 0, defense: 99 })
+  })
+})
+
