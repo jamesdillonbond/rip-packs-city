@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:41 PM PT — 🗄 migration `20261212034025` — MFL biggest buyers: a Pack's biggest buy is named by its type (Cowork cloud; Trevor: "Do it all")
+
+- `get_mfl_top_buyers` (CREATE OR REPLACE, ACL unchanged, anon=false): flow_items has no Pack names, so a Pack biggest-buy fell back to "#253424"; it now reads the type from the Pack's mint ("Legendary Player", "Rare Player"). Read-back: 10 of 10 rows named.
+- ⚠ Note for the record: my 7:33 PM concierge commit put a test-file type error on `main`; Vercel builds of `cec3c0ff` (Ballerz session) and anything before `f6ab6f20` failed type check. Fixed in `f6ab6f20` (READY 7:39 PM). Lesson: re-run `tsc` after writing the TEST, not only after the code.
+- Revert: re-apply `20261212033404_audit_20261211_mfl_top_buyers.sql`.
+
 ### 2026-12-11 · 7:39 PM PT — 🗄 migration `20261212033730` + ⚡ code — Panini "Newest products" + overview news (Cowork cloud; Trevor: "Do it all")
 
 - **DB:** table `panini_product_first_sales` (earliest `panini_sales` row on record per product; RLS on, anon/authenticated revoked) + `refresh_panini_product_first_sales()` (SECURITY DEFINER, anon EXECUTE revoked; ~3 s, write-then-delete), first fill 77 products. pg_cron `rpc-panini-product-first-sales` daily `41 14 * * *` as `cron_heavy`.
