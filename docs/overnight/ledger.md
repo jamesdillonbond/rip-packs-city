@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:31 PM PT — ⚡ test config — `components/candy/**` joins the component coverage gate (Cowork cloud; follow-up to the 6:08 PM PT entry)
+
+- **Found:** unit shard 2 red on `b941f96` — `component-gate-include-completeness` saw the new `components/candy/` subtree in neither `vitest.components.config.ts`'s include nor `KNOWN_UNMEASURED`. Mine (the 6:08 PM entry created the subtree).
+- **What:** `"components/candy/**/*.tsx"` added to the include, beside `components/panini`; its first component ships with `__tests__/candy-set-completers.test.tsx`.
+- **Proof:** the guard and `collection-registry-consistency` 28/28 locally on the rebased tip.
+- **Revert:** remove the line (the guard will then red again until `components/candy` is allowlisted).
+
 ### 2026-12-11 · 6:28 PM PT — 🗄 migration `20261212022143` + ⚡ code — BALLERZ Sneakerz on Flow EVM / OpenSea (Cowork cloud; Trevor: "Keep going")
 
 - **What:** the daily EVM lane (`lib/flow-items/evm.ts`, `task=evm`) now reads Sneakerz (Gaia set 7, "Sneakerz #n") as well as Ballerz: a Sneaker on EVM is stored as kind `sneaker` under its EVM holder (template by number, art settling a shared number), one back on Cadence is added insert-only (no holder claimed), a stored EVM holder is retired only on a complete token list, and an OpenSea sale of a Sneaker is written as a Sneaker sale. `get_sneakerz_summary` adds `evm_held` / `evm_wallets` (located, holders and top already left EVM out). The Sneaker page says "Bridged to Flow EVM" with OpenSea + token links and no binder link; the overview and the concierge census give the EVM count apart.
