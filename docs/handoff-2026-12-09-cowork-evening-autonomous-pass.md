@@ -170,3 +170,62 @@ Still to read: the next seeded-wallet walk (expect `stamp` unchanged, the no-cha
 ## Failed / blocked / reverted
 
 None.
+
+## 12-11 read: first full pass under the wider spread (scheduled task `trig_016YJ8pFzfrdR8ELL9SM863v`, Fri 12-11 5:01–5:50 PM PT, read-only)
+
+Nothing was changed: no migration, no write, no schedule or code edit. All times PT.
+
+**Verdict.** The wider spread helped a little and did not fix the spell. Latency per block read roughly halved; the number of sessions waiting on disk did not move; the hour is still 4 to 6 times slower per block than a quiet control. Keep `MAX_PAUSE_MS` at 120 s. The next lever is the wave's own cached-id read (below), for an attended session.
+
+**The pass itself.** No `maxDuration` kill. Evening cohorts: 58 / 64 / 62 / 60 wallets dispatched, 0 errors, 546 / 550 / 546 / 546 s from start to completion row (12-10, before the change: 183–203 s). Morning cohorts (4:45–5:27 AM): 21 / 21 / 23 / 17 wallets in 362 / 363 / 362 / 243 s (12-10: 41–62 s). 546 s leaves 254 s under the route's 800 s limit.
+
+**Disk, in-cohort against 12-10 and a control.** `at` is the window start.
+
+| window start | length | blocks read/s | ms per block | IO waiters | note |
+|---|---|---|---|---|---|
+| 5:02:52 PM | 30 s | 10,207 | 2.01 | 10 | three long statements completed in the window (see caveat 1) |
+| 5:04:49 PM | 30 s | 4,416 | 2.73 | 14 | top reader was another session's `validate constraint` on `flow_items` |
+| 5:05:54 PM | 30 s | 10,765 | 0.94 | 10 | `refresh_panini_sales_analytics` (232 s run) completed: 214,220 of 322,950 blocks |
+| 5:07:09 PM | 30 s | 3,020 | 4.04 | 30 | end of cohort 1 |
+| 5:11:53 PM | 30 s | 1,201 | 1.85 | 8 | between cohorts |
+| 5:12:52 PM | 90 s | 4,534 | 1.85 | 12 | cohort 2 starts 5:13:11 |
+| 5:14:42 PM | 90 s | 3,921 | 2.01 | 15 | |
+| 5:16:26 PM | 90 s | 3,051 | 2.63 | 14 | |
+| 5:18:25 PM | 90 s | 2,884 | 3.47 | 13 | |
+| 5:20:36 PM | 90 s | 3,274 | 2.04 | 12 | |
+| 5:27:55 PM | 90 s | 3,739 | 3.04 | 29 | cohort 3 starts 5:27:10 |
+| 5:29:37 PM | 90 s | 4,350 | 2.89 | 20 | |
+| 5:45:46 PM | 30 s | 6,154 | 0.44 | 2 | control |
+| 5:46:27 PM | 90 s | 6,126 | 0.73 | 4 | control |
+
+12-10 in the spell: 2,000–3,000 blocks/s at 4–8 ms with 12–31 waiters; controls 7,281/s at 0.59 ms with 3 and 2,795/s at 1.11 ms with 1. So 12-11 in-cohort is 2,900–4,500 blocks/s at 1.9–3.5 ms with 12–30 waiters: better per block, the same queue of waiters.
+
+**Attribution (job 1).** Over the five 90 s in-cohort windows from 5:16:26 to 5:31:07 PM (1,556,769 blocks read by completed statements):
+
+| share | blocks | reader |
+|---|---|---|
+| 14.9 % | 231,929 | PostgREST `select moment_id, edition_key from wallet_moments_cache where wallet_address = … and collection_id = … [and moment_id > …] order by moment_id limit 1000`: the cached-id page read in `loadCachedMomentIds` (`app/api/wallet-backfill/route.ts`) and `loadCachedMomentIdsAndKeys` (`lib/chains/flow/wallet-backfill-helpers.ts`). 76–160 calls per 90 s, 300–400 blocks from disk per call, 1.2–2 s per call |
+| 7.3 % | 113,440 | `backfill_wmc_metadata_from_editions` |
+| 6.4 % | 100,240 | `refresh_seeded_wallet_stats` |
+| 2.5 % or more | 39,686 | PostgREST upsert into `wallet_moments_cache` (only in the top-18 list in two windows) |
+| about 35 % | 546,636 | pg_cron (`postgres` + `cron_heavy` roles). Largest single runs seen across all samples: `refresh_panini_sales_analytics` 214,220 blocks; `refresh_wmc_fmv_changed` 76,150 and 116,128 in two 6-minute runs; `topshot_index_unmapped_dispatch` about 85,400 a run, twice (5:02 and 5:30 PM); `refresh_panini_squeeze` 40,940; `refresh_wallet_pack_value_cache` 36,947 |
+| about 33 % | — | every other `service_role` read (site and API reads, other routes) |
+
+So the wave's own statements are about 31 % of the blocks read while a cohort is dispatching, not the bulk. The 12-10 "about 10 %" missed the cached-id read, which is a PostgREST table read and has no function name. `service_role` read 152k–247k blocks per 90 s in-cohort and 85k in the control, which agrees with a wave share of about a third.
+
+**The lever (not applied).** The cached-id read. `EXPLAIN (ANALYZE, BUFFERS)` at 5:39 PM on one Top Shot wallet of 2,610 cached rows, first page: **1,272 buffers (746 from disk), 2.0 s**; plan is an index-only scan of `idx_wmc_lock_wallet_coll_cover` over the wallet's WHOLE range, then a top-N sort, with **889 heap fetches**. The un-paged form on a 2,480-row wallet: 910 buffers, 788 heap fetches. Two costs are visible: (a) heap fetches, about 70 % of the buffers, because the wallet's heap pages are not all-visible (table-wide `relallvisible` 234,514 of 284,478 pages; the wave rewrites these rows every pass); (b) each 1000-row page re-reads the wallet's whole index range and sorts it, so a wallet of N rows costs about N/1000 full passes. Candidates to measure, in order: an index on `(wallet_address, collection_id, moment_id) INCLUDE (edition_key)` so a page is one ordered range (the existing unique index on those three columns is 722 MB and lacks `edition_key`); or one RPC returning the whole id set in a single ordered scan; and separately, whether the per-row `last_seen_at` rewrite can become a per-wallet stamp so the pages stay all-visible. 280 seeded wallets hold 2.09 M cached rows (median 3,035). Gate from item 15 stands: blocks read 4:45–5:35 PM fall by half with the same wallets refreshed. Prove equivalence of the id set before shipping.
+
+**Caveats on the measurement.**
+1. `pg_stat_statements` books a statement's reads when it completes. A 30 s window that catches the end of a 4-minute job shows that job's whole read (the 10k/s rows above). The 90 s windows suffer less; treat blocks/s as rough and ms per block and waiters as the signal.
+2. The estate was not quiet: another attended session ran migrations and manual MCP calls during the wave (`alter table … validate constraint` on `flow_items` and `flow_item_sales`; `topshot_moment_hydrate_tick`, `heal_wmc_player_names_from_catalog`, `reconcile_wmc_metadata_from_editions` and `sync_topshot_pools_from_atlas` via `POST /mcp`; an analytics dashboard load). 12-10 had its own load. One day against one day is weak evidence for a halving.
+3. At 5:03:23 PM, 25 PostgREST sessions sat in `COMMIT` on `LWLock: WALWrite` for 5–10 s, and two pg_cron jobs logged `job startup timeout` in that minute. A write stall, not a read one; seen once.
+
+**Failed pg_cron runs (job 2.2).** The baseline needs correcting: the "68 in 4 days" in the 5 PM hour was **65 on 12-07 alone, 57 of them `job startup timeout`** in one burst. It was never about 17 a day. Failed runs started 4:45–5:35 PM, statement timeouts / startup timeouts: 12-06 3 / 0; 12-07 8 / 57; 12-08 0 / 0; 12-09 1 / 0; 12-10 2 / 0; **12-11 4 / 2**. 12-11 by job: `rpc-allday-ev-corrected-refresh` (65, 600 s), `rpc-panini-sale-feed-status-refresh` (983, 601 s), job 1002 `rpc-panini-set-completers-first` (a ONE-OFF another session scheduled for 4:52 PM, inside the wave; 601 s), `rpc-atlas-market-drain` (463, 120 s at 5:31 PM), plus the two startup timeouts at 5:03 PM (463, 946). None of 12-10's two (463, 913) or 12-07's eight repeat except 463. With counts this small and a different job set each day, failed runs cannot show the spread's effect either way. Whole day 12-11 outside this window: 1 statement timeout (817 at 7 AM), 1 other failure (303 at noon), and 4 timeouts at 4:33–4:37 PM (920, 998, 996).
+
+**Other reads owed.**
+- **Job 818** (`rpc-topshot-map-atlas-reconcile`), first run at 6:48 AM: succeeded in 55 s (96 s and 104 s at its old 4:47 AM slot).
+- **`apply-fmv-haircut` 2:35 PM:** ok, 148 s, **all 9 legs ran**. Top Shot examined 121, cut 5 editions, $287.75. All Day cut 3 ($3,677.45). UFC and Panini ran with nothing to cut. The backstop slot is not needed on this evidence; one day.
+- **🚨 `candy-editions-ingest` 5:10:49 PM 12-11: heartbeat row, NO completion row** (checked 5:48 PM, 24 minutes past the 800 s limit). Vercel runtime log for the request: `wmc upsert err: canceling statement due to lock timeout` at 5:21:30 and 5:23:04 PM. That is a `maxDuration` kill. 12-10: 5:10 PM ok in 652 s (35 retried, 24 recovered, 11 left on HTTP 429); 8:10 PM ok in 418 s (16 retried, 16 recovered). The 8:10 PM 12-11 run is not read here. If it also dies, the retry needs an elapsed-time budget, or the 5:10 PM slot needs to leave the wave.
+- **4:05–4:22 PM cluster:** 0 failed pg_cron runs on 12-11 (3 on 12-10: 850, 619, 463). Not recurring on this evidence.
+
+**Recommendations, none applied.** (1) Keep `MAX_PAUSE_MS` at 120 s; reverting buys nothing and there is 254 s of headroom. (2) Attended session: the cached-id read, with the buffer numbers above. (3) Do not schedule one-off heavy jobs between 4:45 and 5:40 PM (job 1002 died there). (4) Read the 8:10 PM candy run.

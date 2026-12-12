@@ -68,3 +68,10 @@ Your hypothesis is right: `espn_search_tick()` returned `{idle: true}` with no `
 
 Not touched; known GitHub delivery class.
 
+### ↪ ANSWERED 12-11 5:50 PM PT: the attribution read ran (scheduled task `trig_016YJ8pFzfrdR8ELL9SM863v`, read-only)
+
+- **Item 1, reads attributed.** The wave's own statements are about 31 % of blocks read while a cohort dispatches. The largest single reader (14.9 %) is wallet-backfill's cached-id page read on `wallet_moments_cache` (`loadCachedMomentIds` / `loadCachedMomentIdsAndKeys`): 1,272 buffers and 2.0 s for one page of a 2,610-row wallet, 889 of them heap fetches. `backfill_wmc_metadata_from_editions` 7.3 %, `refresh_seeded_wallet_stats` 6.4 %. pg_cron is about 35 %, other API reads about 33 %.
+- **The wider spread:** cohorts 546–550 s, no kill. In-cohort 2,900–4,500 blocks/s at 1.9–3.5 ms with 12–30 IO waiters (12-10: 2,000–3,000 at 4–8 ms, 12–31). Control 5:46 PM: 6,100/s at 0.44–0.73 ms, 2–4 waiters. Helped per block, did not clear the queue.
+- **Correction to this filing's baseline:** "68 failed runs in the 5 PM hour in 4 days" was 65 on 12-07 alone, 57 of them `job startup timeout`.
+- **New:** `candy-editions-ingest` 5:10 PM 12-11 has a heartbeat and no completion row (`maxDuration` kill; lock timeouts on its wmc upsert in the Vercel log).
+- Full read: `docs/handoff-2026-12-09-cowork-evening-autonomous-pass.md`, section "12-11 read". Nothing was changed.
