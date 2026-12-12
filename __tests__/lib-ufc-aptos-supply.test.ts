@@ -110,3 +110,33 @@ describe("overview wiring", () => {
     expect(src).toMatch(/isUfc && stats\?\.aptos_supply \? \(/)
   })
 })
+
+// 2026-12-11: "N migrated since <day>" from ufc_aptos_supply_daily — the migration woke up 12-08 (+2,325 in four
+// days after +232 in three weeks) and nothing on the page said so.
+describe("migrated since (ufc_aptos_supply_daily)", () => {
+  const now = new Date("2026-12-12T02:00:00Z")
+  it("anchors on the newest snapshot a week old, else the oldest at least 3 days old, else none", async () => {
+    const { pickRecentAnchor } = await import("@/lib/ufc-aptos-supply")
+    const rows = [
+      { day: "2026-12-12", aptos_supply: 529058 },
+      { day: "2026-12-07", aptos_supply: 526733 },
+      { day: "2026-12-06", aptos_supply: 526719 },
+    ]
+    expect(pickRecentAnchor(rows, now)).toEqual({ day: "2026-12-06", supply: 526719 })
+    expect(pickRecentAnchor([...rows, { day: "2026-12-04", aptos_supply: 526700 }, { day: "2026-12-01", aptos_supply: 526650 }], now)).toEqual({ day: "2026-12-04", supply: 526700 })
+    expect(pickRecentAnchor([{ day: "2026-12-11", aptos_supply: 1 }, { day: "2026-12-12", aptos_supply: 2 }], now)).toBeNull()
+    expect(pickRecentAnchor([{ day: "2026-12-01", aptos_supply: null }, { day: "garbage", aptos_supply: 5 }], now)).toBeNull()
+  })
+  it("the sentence says how many migrated since the anchor; a failed daily read drops only that clause", async () => {
+    const base = { ufc_aptos_collections: { data: [row(1, { current_supply: 529058, max_supply: 1990001 })], error: null }, ufc_aptos_listings: { data: null, error: null, count: 555 } }
+    const good = await readUfcAptosSupplyTotals(fakeDb({ ...base, ufc_aptos_supply_daily: { data: [{ day: "2026-12-07", aptos_supply: 526733 }], error: null } }), now)
+    if (!good.ok) throw new Error("read failed")
+    expect(good.totals.recent).toEqual({ sinceDay: "2026-12-07", added: 2325 })
+    expect(ufcAptosSupplySentence(good.totals)).toContain("2,325 migrated since Dec 7.")
+    const bad = await readUfcAptosSupplyTotals(fakeDb({ ...base, ufc_aptos_supply_daily: { data: null, error: { message: "boom" } } }), now)
+    if (!bad.ok) throw new Error("the supply total must survive a failed daily read")
+    expect(bad.totals.recent).toBeUndefined()
+    expect(ufcAptosSupplySentence(bad.totals)).not.toContain("migrated since")
+    expect(ufcAptosSupplySentence({ ...good.totals, recent: { sinceDay: "2026-12-07", added: 0 } })).toContain("None migrated since Dec 7.")
+  })
+})

@@ -26,6 +26,27 @@ export type { UfcAptosSupplyTotals }
 type Raw = { data: unknown; error: unknown; count?: number | null }
 const LIVE_LISTING_DAYS = 3
 const READ_CAP = 1000
+/** "Migrated since": compare against the newest snapshot at least this old … */
+export const RECENT_ANCHOR_DAYS = 7
+/** … or, while the record is younger than that, the oldest one at least this old (a 1-day delta is noise). */
+export const RECENT_MIN_DAYS = 3
+
+/**
+ * The snapshot to compare today's total against (ufc_aptos_supply_daily rows, any order): the newest at least
+ * RECENT_ANCHOR_DAYS old, else the oldest at least RECENT_MIN_DAYS old, else none. Pure, for the test.
+ */
+export function pickRecentAnchor(rows: Array<{ day: unknown; aptos_supply: unknown }>, now: Date): { day: string; supply: number } | null {
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  const dayMs = 86_400_000
+  const ok = rows
+    .map((r) => ({ day: typeof r.day === "string" ? r.day.slice(0, 10) : "", supply: int(r.aptos_supply) }))
+    .filter((r): r is { day: string; supply: number } => /^\d{4}-\d{2}-\d{2}$/.test(r.day) && r.supply != null && r.supply > 0)
+    .map((r) => ({ ...r, age: Math.round((today - Date.parse(r.day + "T00:00:00Z")) / dayMs) }))
+  const week = ok.filter((r) => r.age >= RECENT_ANCHOR_DAYS).sort((a, b) => a.age - b.age)[0]
+  if (week) return { day: week.day, supply: week.supply }
+  const young = ok.filter((r) => r.age >= RECENT_MIN_DAYS).sort((a, b) => b.age - a.age)[0]
+  return young ? { day: young.day, supply: young.supply } : null
+}
 
 function int(v: unknown): number | null {
   const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN
@@ -38,7 +59,7 @@ export async function readUfcAptosSupplyTotals(
 ): Promise<{ ok: true; totals: UfcAptosSupplyTotals } | { ok: false }> {
   try {
     const since = new Date(now.getTime() - LIVE_LISTING_DAYS * 86_400_000).toISOString()
-    const [collRes, listRes] = await Promise.all([
+    const [collRes, listRes, dailyRes] = await Promise.all([
       withQueryDeadline<Raw>(
         db.from("ufc_aptos_collections")
           .select("aptos_collection_id,edition_id,current_supply,max_supply,issuer_held,supply_read_at")
@@ -50,6 +71,11 @@ export async function readUfcAptosSupplyTotals(
       withQueryDeadline<Raw>(
         db.from("ufc_aptos_listings").select("token_data_id", { count: "exact", head: true }).gt("last_checked_at", since),
         "ufc-aptos-supply/listed",
+        apiReadTimeoutMs(),
+      ),
+      withQueryDeadline<Raw>(
+        db.from("ufc_aptos_supply_daily").select("day,aptos_supply").order("day", { ascending: false }).limit(60),
+        "ufc-aptos-supply/daily",
         apiReadTimeoutMs(),
       ),
     ])
@@ -76,7 +102,13 @@ export async function readUfcAptosSupplyTotals(
     if (!(minted > 0) || onAptos > minted) return { ok: false }
     const lr = listRes as unknown as Raw
     const listed = lr.error || typeof lr.count !== "number" ? null : lr.count
-    return { ok: true, totals: { onAptos, minted, editions: rows.length, listed, issuerHeld, readAt } }
+    // "Migrated since": its own read; a failure there drops only this figure (CLAUDE.md: a failure flag for ONE
+    // source must not gate a field fed by ANOTHER).
+    const dr = dailyRes as unknown as Raw
+    const anchor = dr.error ? null : pickRecentAnchor(((dr.data ?? []) as Array<{ day: unknown; aptos_supply: unknown }>), now)
+    const totals: UfcAptosSupplyTotals = { onAptos, minted, editions: rows.length, listed, issuerHeld, readAt }
+    if (anchor && onAptos >= anchor.supply) totals.recent = { sinceDay: anchor.day, added: onAptos - anchor.supply }
+    return { ok: true, totals }
   } catch {
     return { ok: false }
   }

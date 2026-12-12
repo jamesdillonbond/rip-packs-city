@@ -220,6 +220,11 @@ export interface UfcAptosSupplyTotals {
   issuerHeld: number | null
   /** Oldest supply read among the rows: the totals are at least this fresh. */
   readAt: string | null
+  /**
+   * Moments migrated since a dated snapshot (2026-12-11, ufc_aptos_supply_daily): `onAptos` minus that day's total.
+   * Absent when the daily read failed or holds no snapshot old enough to compare against.
+   */
+  recent?: { sinceDay: string; added: number }
 }
 
 
@@ -230,6 +235,11 @@ export function ufcAptosSupplySentence(t: UfcAptosSupplyTotals): string {
   const parts = [
     `${n(t.onAptos)} of ${n(t.minted)} minted Moments (${pct}%) have been migrated to Aptos, where UFC Strike trades; the rest are still on Flow, which has had no marketplace since May 2026.`,
   ]
+  if (t.recent && t.recent.added >= 0) {
+    const d = new Date(t.recent.sinceDay + "T12:00:00Z")
+    const since = Number.isFinite(d.getTime()) ? d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : t.recent.sinceDay
+    parts.push(t.recent.added > 0 ? `${n(t.recent.added)} migrated since ${since}.` : `None migrated since ${since}.`)
+  }
   if (t.listed != null) parts.push(`${n(t.listed)} are listed on Rarible.`)
   if (t.issuerHeld != null && t.issuerHeld > 0) parts.push(`UFC Strike's own wallets hold ${n(t.issuerHeld)}.`)
   return parts.join(" ")
