@@ -200,6 +200,8 @@ describe("get_player_games — UFC fighters (2026-12-11)", () => {
     expect(out.ufc_record).toBe("25–11–1")
     expect((out.next_fight as any).opponent).toBe("Diego Lopes")
     expect((out.fights as any[])[0]).toMatchObject({ result: "W", ended: "R5 5:00" })
+    expect((out.fights as any[])[0].ufc_strike_moment).toBeNull()
+    expect(out.fights_with_a_ufc_strike_moment).toEqual([])
   })
   it("a failed or malformed read is an error, never 'no fights'", async () => {
     rpcError = { message: "boom" }

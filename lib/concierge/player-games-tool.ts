@@ -173,6 +173,15 @@ async function runUfcFights(
       result: f.result,
       weight_class: f.weightClass,
       ended: ufcFinishLine(f),
+      ufc_strike_moment: f.momentEditionKey ? `/ufc/edition/${encodeURIComponent(f.momentEditionKey)}` : null,
+    })),
+    fights_with_a_ufc_strike_moment: d.momentFights.map((f) => ({
+      date: f.eventDate,
+      event: f.eventName,
+      opponent: f.opponentName,
+      result: f.result,
+      moment: `/ufc/edition/${encodeURIComponent(f.momentEditionKey)}`,
+      set: f.momentSetName,
     })),
     method: UFC_FIGHTS_METHOD,
   }

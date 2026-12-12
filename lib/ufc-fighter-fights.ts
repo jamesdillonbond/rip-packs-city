@@ -22,6 +22,20 @@ export type UfcFighterFight = {
   result: UfcFightResult
   endPeriod: number | null
   endClock: string | null
+  /** The fighter's UFC Strike Moment from this fight, when one exists (v2, 20261212034722). */
+  momentEditionKey: string | null
+  momentSetName: string | null
+}
+
+/** A UFC bout of this fighter that has a UFC Strike Moment (v2). */
+export type UfcMomentFight = {
+  eventName: string
+  eventDate: string
+  opponentName: string | null
+  result: UfcFightResult
+  momentEditionKey: string
+  momentSetName: string | null
+  moments: number
 }
 
 export type UfcFighterNext = {
@@ -39,6 +53,8 @@ export type UfcFighterFights = {
   losses: number
   next: UfcFighterNext | null
   recent: UfcFighterFight[]
+  /** Every UFC bout with a Moment, newest first (≤ 20). [] when the payload predates v2. */
+  momentFights: UfcMomentFight[]
 }
 
 export type UfcFighterFightsParse =
@@ -68,7 +84,20 @@ function parseFight(raw: unknown): UfcFighterFight | null {
     result,
     endPeriod: num(r.end_period),
     endClock: str(r.end_clock),
+    momentEditionKey: str(r.moment_edition_key),
+    momentSetName: str(r.moment_set_name),
   }
+}
+
+function parseMomentFight(raw: unknown): UfcMomentFight | null {
+  if (!raw || typeof raw !== "object") return null
+  const r = raw as Record<string, unknown>
+  const eventName = str(r.event_name)
+  const eventDate = str(r.event_date)
+  const key = str(r.moment_edition_key)
+  const result = r.result
+  if (!eventName || !eventDate || !key || (result !== "W" && result !== "L" && result !== "D/NC")) return null
+  return { eventName, eventDate, opponentName: str(r.opponent_name), result, momentEditionKey: key, momentSetName: str(r.moment_set_name), moments: num(r.moments) ?? 1 }
 }
 
 /** The RPC's jsonb → typed. `null` (no such UFC fighter) → status `none`. Anything malformed → `{ ok: false }`. */
@@ -89,6 +118,15 @@ export function parseUfcFighterFights(raw: unknown): UfcFighterFightsParse {
     if (!p) return { ok: false }
     recent.push(p)
   }
+  const momentFights: UfcMomentFight[] = []
+  if (r.moment_fights != null) {
+    if (!Array.isArray(r.moment_fights)) return { ok: false }
+    for (const f of r.moment_fights) {
+      const p = parseMomentFight(f)
+      if (!p) return { ok: false }
+      momentFights.push(p)
+    }
+  }
   let next: UfcFighterNext | null = null
   if (r.next != null) {
     const n = r.next as Record<string, unknown>
@@ -97,7 +135,7 @@ export function parseUfcFighterFights(raw: unknown): UfcFighterFightsParse {
     if (!eventName || !eventAt) return { ok: false }
     next = { eventName, eventAt, opponentName: str(n.opponent_name), weightClass: str(n.weight_class), rounds: num(n.rounds) }
   }
-  return { ok: true, status: "ok", data: { athleteName: str(r.athlete_name), fights, wins, losses, next, recent } }
+  return { ok: true, status: "ok", data: { athleteName: str(r.athlete_name), fights, wins, losses, next, recent, momentFights } }
 }
 
 /** "25–11" or "25–11–1" (the third number counts draws and no contests together, as ESPN does not split them here). */

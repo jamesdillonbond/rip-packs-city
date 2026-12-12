@@ -16,6 +16,8 @@ import {
   type UfcFightResult,
 } from "@/lib/ufc-fighter-fights"
 import { ufcNameKey } from "@/lib/ufc-fight-card"
+import Link from "next/link"
+import { editionHref } from "@/lib/entity-href"
 
 const RESULT_STYLE: Record<UfcFightResult, { color: string; border: string; label: string }> = {
   W: { color: "var(--rpc-success)", border: "var(--rpc-success)", label: "Won" },
@@ -95,11 +97,54 @@ export default function UfcFighterFights({ parsed, fighterName }: { parsed: UfcF
                   <div className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-muted)", overflowWrap: "anywhere" }}>
                     {[ufcFightDate(f.eventDate), f.eventName, f.weightClass, finish].filter(Boolean).join(" · ")}
                   </div>
+                  {f.momentEditionKey && (
+                    <Link
+                      href={editionHref("ufc", f.momentEditionKey, f.momentEditionKey)}
+                      prefetch={false}
+                      className="rpc-mono"
+                      data-testid="ufc-fights-moment-link"
+                      style={{ fontSize: 11, color: "var(--rpc-red-text)", textDecoration: "none" }}
+                    >
+                      UFC Strike Moment from this fight →
+                    </Link>
+                  )}
                 </div>
               </li>
             )
           })}
         </ol>
+      )}
+
+      {d.momentFights.length > 0 && (
+        <div data-testid="ufc-fights-moment-fights" style={{ marginTop: 16 }}>
+          <div className="rpc-mono" style={{ fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--rpc-text-muted)", marginBottom: 8 }}>
+            Fights with a UFC Strike Moment · {d.momentFights.length}
+            {d.fights > 0 ? ` of ${d.fights.toLocaleString("en-US")}` : ""}
+          </div>
+          <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 6 }}>
+            {d.momentFights.map((f) => {
+              const s = RESULT_STYLE[f.result]
+              return (
+                <li key={`${f.eventDate}-${f.momentEditionKey}`} style={{ display: "flex", gap: 10, alignItems: "baseline", minWidth: 0 }}>
+                  <span className="rpc-mono" aria-label={s.label} title={s.label} style={{ flex: "0 0 auto", minWidth: 34, textAlign: "center", fontSize: 11, fontWeight: 700, color: s.color }}>
+                    {f.result}
+                  </span>
+                  <Link
+                    href={editionHref("ufc", f.momentEditionKey, f.momentEditionKey)}
+                    prefetch={false}
+                    style={{ fontSize: 13, color: "var(--rpc-text-primary)", textDecoration: "none", overflowWrap: "anywhere", minWidth: 0 }}
+                  >
+                    {f.opponentName ? `vs ${f.opponentName}` : f.eventName}
+                    <span className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-muted)" }}>
+                      {" "}· {ufcFightDate(f.eventDate)} · {f.momentSetName ?? f.eventName}
+                      {f.moments > 1 ? ` · ${f.moments} Moments` : ""}
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
       )}
     </Section>
   )

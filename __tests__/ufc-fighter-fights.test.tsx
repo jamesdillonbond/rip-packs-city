@@ -113,3 +113,37 @@ describe("fighter page wiring", () => {
     expect(src).toMatch(/ok \? parseUfcFighterFights\(row\) : \(\{ ok: false \} as const\)/)
   })
 })
+
+describe("v2: Moments from his fights (20261212034722)", () => {
+  const mf = (o: Record<string, unknown> = {}) => ({
+    event_name: "UFC 289: Nunes vs. Aldana", event_date: "2023-06-10", opponent_name: "Beneil Dariush", result: "W",
+    moment_edition_key: "CHARLES-OLIVEIRA-UFC-289-KO-TKO-338", moment_set_name: "UFC 289 KO TKO", moments: 1, ...o,
+  })
+  it("a v1 payload (no moment_fights) parses with none", () => {
+    const p = parseUfcFighterFights(raw())
+    expect(p.ok && p.status === "ok" && p.data.momentFights).toEqual([])
+  })
+  it("a malformed moment fight is a failed read", () => {
+    expect(parseUfcFighterFights(raw({ moment_fights: [mf({ moment_edition_key: null })] })).ok).toBe(false)
+    expect(parseUfcFighterFights(raw({ moment_fights: "x" })).ok).toBe(false)
+  })
+  it("lists fights with a Moment, linked to the edition, and links a recent fight to its Moment", () => {
+    const p = parseUfcFighterFights(raw({
+      moment_fights: [mf(), mf({ event_date: "2021-12-11", opponent_name: "Dustin Poirier", moment_edition_key: "K2", moments: 2 })],
+      recent: [fight({ moment_edition_key: "CHARLES-OLIVEIRA-UFC-326-X", moment_set_name: "UFC 326" }), fight({ opponent_name: "Ilia Topuria", result: "L" })],
+    }))
+    const { getByTestId, getAllByTestId } = render(<UfcFighterFights parsed={p} fighterName="Charles Oliveira" />)
+    const box = getByTestId("ufc-fights-moment-fights")
+    expect(box.textContent).toContain("Fights with a UFC Strike Moment · 2 of 37")
+    expect(box.textContent).toContain("2 Moments")
+    expect(box.querySelector("a")?.getAttribute("href")).toBe("/ufc/edition/CHARLES-OLIVEIRA-UFC-289-KO-TKO-338")
+    const links = getAllByTestId("ufc-fights-moment-link")
+    expect(links).toHaveLength(1) // only the recent fight that has a Moment
+    expect(links[0].getAttribute("href")).toBe("/ufc/edition/CHARLES-OLIVEIRA-UFC-326-X")
+  })
+  it("no Moment fights → no Moment block", () => {
+    const { container } = render(<UfcFighterFights parsed={parseUfcFighterFights(raw())} fighterName="Charles Oliveira" />)
+    expect(container.querySelector("[data-testid=ufc-fights-moment-fights]")).toBeNull()
+  })
+})
+
