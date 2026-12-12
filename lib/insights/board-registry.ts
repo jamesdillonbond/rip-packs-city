@@ -208,6 +208,14 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     publicApi: false,
   },
   {
+    slug: "allday-version-premiums",
+    kind: "dataset",
+    name: "NFL All Day Version Premiums",
+    description:
+      "What the scarcer versions of an NFL All Day play sell for against the widest one — a /25 parallel against its /299, a Legendary /30 against its Rare /300 — the median of real sales over 180 days on each side.",
+    publicApi: true,
+  },
+  {
     slug: "market-cap",
     kind: "dataset",
     name: "Market Cap — Flow digital collectibles",

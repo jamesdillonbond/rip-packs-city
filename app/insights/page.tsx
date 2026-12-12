@@ -317,6 +317,15 @@ const CARDS: Card[] = [
     available: true,
   },
   {
+    slug: "/insights/allday-version-premiums",
+    eyebrow: "Live",
+    title: "NFL All Day Version Premiums",
+    blurb:
+      "A /25 parallel against its /299, a Legendary /30 against its Rare /300: what the scarcer version of an All Day play actually sells for, from real sales on both sides.",
+    cta: "Open version premiums",
+    available: true,
+  },
+  {
     slug: "/insights/market",
     eyebrow: "Live",
     title: "The RPC Index",
