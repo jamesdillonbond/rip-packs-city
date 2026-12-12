@@ -89,6 +89,7 @@ vi.mock("next/og", () => ({
 import AllDaySqueezePage from "@/app/insights/allday-squeeze/page"
 import SqueezeBoardClient from "@/app/insights/squeeze/SqueezeBoardClient"
 import { GET as ogGET } from "@/app/api/og/insights/squeeze/route"
+import { WARM_BOARDS } from "@/lib/insights/board-cache"
 import AllDaySetSqueezePage from "@/app/insights/allday-set-squeeze/page"
 import SetSqueezeBoardClient from "@/app/insights/set-squeeze/SetSqueezeBoardClient"
 import { GET as ogSetGET } from "@/app/api/og/insights/set-squeeze/route"
@@ -250,6 +251,33 @@ describe("/insights/allday-set-squeeze", () => {
     expect(el.props.initialRows).toEqual(adSets)
     setBoard.result = { data: null, error: { message: "57014" } }
     el = (await AllDaySetSqueezePage()) as ReactElement<any>
+    expect(el.props.initialFetchedAt).toBeNull()
+    expect(el.props.initialDegraded).not.toBeNull()
+  })
+
+  // 2026-12-12: on the board-cache ladder under its OWN key (it overran the 8 s budget twice in a week).
+  it("reads through its own ladder key, warmed by the cron, and stamps the time the rows were READ", async () => {
+    setBoard.result = { data: adSets, error: null }
+    const el = (await AllDaySetSqueezePage()) as ReactElement<any>
+    expect(ladder.keys).toEqual(["allday-set-squeeze"])
+    expect(WARM_BOARDS.map((w) => w.key)).toContain("allday-set-squeeze")
+    expect(typeof el.props.initialFetchedAt).toBe("string")
+    expect(el.props.initialDegraded).toBeNull()
+  })
+
+  it("a failed read WITH a last-good snapshot serves that board under ITS read time, not the failure", async () => {
+    setBoard.result = { data: null, error: { message: "57014" } }
+    ladder.snapshot = { rows: adSets, fetchedAt: "2026-12-12T12:45:00.000Z" } as any
+    const el = (await AllDaySetSqueezePage()) as ReactElement<any>
+    expect(el.props.initialRows).toEqual(adSets)
+    expect(el.props.initialFetchedAt).toBe("2026-12-12T12:45:00.000Z")
+    expect(el.props.initialDegraded).toBeNull()
+  })
+
+  it("a failed read with no snapshot is unknown even when the payload carries rows — never a partial board", async () => {
+    setBoard.result = { data: null, error: { message: "57014" } }
+    const el = (await AllDaySetSqueezePage()) as ReactElement<any>
+    expect(el.props.initialRows).toEqual([])
     expect(el.props.initialFetchedAt).toBeNull()
     expect(el.props.initialDegraded).not.toBeNull()
   })

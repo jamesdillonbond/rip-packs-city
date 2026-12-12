@@ -40,6 +40,8 @@ import { fetchDropsDefault } from "@/lib/insights/drops-default"
 import { fetchMarketCapDefault } from "@/lib/insights/market-cap-default"
 import { fetchParallelPremiumsDefault } from "@/lib/insights/parallel-premiums-default"
 import { fetchAllDaySerialPremiumsDefault } from "@/lib/insights/allday-serial-premiums-default"
+import { fetchAllDayVersionPremiumsDefault } from "@/lib/insights/allday-version-premiums-default"
+import { fetchAllDaySetSqueezeDefault } from "@/lib/insights/allday-set-squeeze-default"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 
 export const dynamic = "force-dynamic"
@@ -64,6 +66,8 @@ const BUILDERS: Record<BoardCacheKey, () => Promise<any>> = {
   drops: () => fetchDropsDefault(),
   "market-cap": () => fetchMarketCapDefault(),
   "allday-serial-premiums": () => fetchAllDaySerialPremiumsDefault(),
+  "allday-version-premiums": () => fetchAllDayVersionPremiumsDefault(),
+  "allday-set-squeeze": () => fetchAllDaySetSqueezeDefault(),
 }
 
 async function run(request: NextRequest) {

@@ -80,6 +80,16 @@ vi.mock("@/lib/insights/allday-serial-premiums-default", () => ({
   fetchAllDaySerialPremiumsDefault: vi.fn(async () => ({ payload: { rows: [], fetchedAt: "2026-12-09T00:00:00Z" }, ok: true, rowCount: 0 })),
 }))
 
+// 2026-12-12: the sixteenth board, allday-version-premiums (its hourly regeneration overran the 8 s budget 12-12).
+vi.mock("@/lib/insights/allday-version-premiums-default", () => ({
+  fetchAllDayVersionPremiumsDefault: vi.fn(async () => ({ payload: { rows: [], summary: [], fetchedAt: "2026-12-12T00:00:00Z" }, ok: true, rowCount: 0 })),
+}))
+
+// 2026-12-12: the seventeenth board, allday-set-squeeze (overran the 8 s budget twice in a week).
+vi.mock("@/lib/insights/allday-set-squeeze-default", () => ({
+  fetchAllDaySetSqueezeDefault: vi.fn(async () => ({ payload: { rows: [], fetchedAt: "2026-12-12T00:00:00Z" }, ok: true, rowCount: 0 })),
+}))
+
 vi.mock("@/lib/insights/parallel-premiums-default", () => ({
   fetchParallelPremiumsDefault: vi.fn(async () => ({ payload: { rows: [{ edition_id: "p1" }], fetchedAt: "2026-12-04T00:00:00Z" }, ok: true, rowCount: 1 })),
 }))
@@ -122,14 +132,16 @@ describe("POST /api/cron/refresh-insights-cache", () => {
     const res = await POST(req("Bearer test-token"))
     const body = await res.json()
     // deals + rookies + candy-mlb + panini-squeeze + panini-boards + pack-drops + squeeze + pack-sniper + autographs + parallel-premiums + allday-squeeze + drops + market-cap are ok (written); first-mint ok:false.
-    expect(body.warmed).toBe(14)
-    expect(body.total).toBe(15)
+    expect(body.warmed).toBe(16)
+    expect(body.total).toBe(17)
     // A partial warm is still ok=true (>=1 board warmed) so a single saturated
     // board doesn't read as a red pipeline; the failure is recorded in p_error/extra.
     expect(body.ok).toBe(true)
     expect(rec.upserts.map((u) => u.board_key).sort()).toEqual([
       "allday-serial-premiums",
+      "allday-set-squeeze",
       "allday-squeeze",
+      "allday-version-premiums",
       "autographs",
       "candy-mlb",
       "deals",
@@ -146,10 +158,10 @@ describe("POST /api/cron/refresh-insights-cache", () => {
     expect(rec.rpcCalls).toHaveLength(1)
     expect(rec.rpcCalls[0].name).toBe("log_pipeline_run")
     expect(rec.rpcCalls[0].args.p_pipeline).toBe("refresh-insights-cache")
-    expect(rec.rpcCalls[0].args.p_rows_written).toBe(14)
+    expect(rec.rpcCalls[0].args.p_rows_written).toBe(16)
     expect(rec.rpcCalls[0].args.p_ok).toBe(true)
     expect(rec.rpcCalls[0].args.p_error).toContain("first-mint")
-    expect(rec.rpcCalls[0].args.p_extra.warmed).toBe(14)
+    expect(rec.rpcCalls[0].args.p_extra.warmed).toBe(16)
   })
 
   it("GET works the same as POST (both auth-gated)", async () => {

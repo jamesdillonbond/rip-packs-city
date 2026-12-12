@@ -6,43 +6,34 @@
 // ranked table and its All Day set links are in the raw HTML. The client starts
 // on All Day (`initialCollection`), so its seed and its toggle agree from the
 // first paint.
+//
+// 2026-12-12: read through the board-cache ladder (board `allday-set-squeeze`, warmed every 15 min by
+// /api/cron/refresh-insights-cache): fresh snapshot → live read → last good snapshot under its own age → only
+// then the degraded notice. Before, the page read live under the 8 s budget and overran twice in a week
+// (lib/insights/allday-set-squeeze-default.ts).
 
-import { fetchSetSqueezeBoard } from "@/lib/insights/set-squeeze-board"
+import { readBoardOrLive } from "@/lib/insights/board-cache"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
-import { withBoardBudget } from "@/lib/insights/board-page-fetch"
+import { fetchAllDaySetSqueezeDefault } from "@/lib/insights/allday-set-squeeze-default"
 import SetSqueezeBoardClient, { type Row } from "../set-squeeze/SetSqueezeBoardClient"
 
-// Match the API route's 5-minute edge cache; badge data refreshes hourly.
+// Match the API route's 5-minute edge cache; badge data refreshes hourly. A fresh snapshot read is one PK row.
 export const revalidate = 300
 
-// `ok:false` on a failed or over-budget read, so the page says so instead of
-// rendering an empty leaderboard that reads as "no set qualifies".
-async function fetchInitialRows(): Promise<{ rows: Row[]; ok: boolean }> {
-  try {
-    const { data, error } = await withBoardBudget(
-      fetchSetSqueezeBoard({ collection: "nfl-all-day", limit: 100 }),
-      "allday-set-squeeze",
-    )
-    if (error) {
-      console.error("[insights/allday-set-squeeze] initial fetch", error.message)
-      return { rows: [], ok: false }
-    }
-    return { rows: (data ?? []) as Row[], ok: true }
-  } catch (e) {
-    console.error("[insights/allday-set-squeeze] initial fetch", e instanceof Error ? e.message : e)
-    return { rows: [], ok: false }
-  }
-}
-
 export default async function AllDaySetSqueezePage() {
-  const { rows, ok } = await fetchInitialRows()
-  // A failed read stamps NULL ("—"), never the render clock (see /insights/set-squeeze).
+  const { payload } = await readBoardOrLive("allday-set-squeeze", () => fetchAllDaySetSqueezeDefault())
+  // Served only if it was READ: null (or missing, on a timed-out live read with no snapshot) is a failed read,
+  // rendered as unknown — never an empty leaderboard that reads as "no set qualifies".
+  const rows = Array.isArray(payload.rows) ? (payload.rows as Row[]) : null
+  const ok = rows !== null
+  // When the ROWS were read (a snapshot keeps its own), never the render clock; NULL ("—") on a failed read.
+  const fetchedAt = ok ? ((payload.fetchedAt as string | null | undefined) ?? null) : null
   return (
     <SetSqueezeBoardClient
-      initialRows={rows}
+      initialRows={rows ?? []}
       initialCollection="nfl-all-day"
       initialDegraded={summarizeDegraded([boardStatus("Set squeeze leaderboard", ok)])}
-      initialFetchedAt={ok ? new Date().toISOString() : null}
+      initialFetchedAt={fetchedAt}
     />
   )
 }

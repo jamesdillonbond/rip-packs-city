@@ -90,6 +90,8 @@ export type BoardCacheKey =
   | "drops"
   | "market-cap"
   | "allday-serial-premiums"
+  | "allday-version-premiums"
+  | "allday-set-squeeze"
 
 /** The hot boards the cron proactively warms. `label` feeds the cron's per-board
  *  telemetry; `key` is the snapshot row + the value each page passes to the cache. */
@@ -143,6 +145,14 @@ export const WARM_BOARDS: { key: BoardCacheKey; label: string; warmEveryMs?: num
   // board-census named it on the 4:05 PM PT 12-08 deploy (one failed regeneration; the next census was clean).
   // Cheap (1,464 buffers, 0.42 s cold), so every tick. See lib/insights/allday-serial-premiums-default.ts.
   { key: "allday-serial-premiums", label: "All Day serial premiums" },
+  // 2026-12-12: /insights/allday-version-premiums (versions of a play, 180 days of sales). Its page read
+  // get_allday_version_premiums live (3.5 s mean, 15.9 s worst, ~9.5k buffers) and the 11:28 AM PT 12-12
+  // regeneration overran the 8 s budget. Every tick keeps its pages hot. See lib/insights/allday-version-premiums-default.ts.
+  { key: "allday-version-premiums", label: "All Day version premiums" },
+  // 2026-12-12: /insights/allday-set-squeeze (set-level lock-rate squeeze, 100 sets). Its page read the view live
+  // under the 8 s budget and overran twice in a week (12-07, 12-10); ~46k buffers, 0.55 s mean, 15 s worst. Every
+  // tick, like `allday-squeeze`. See lib/insights/allday-set-squeeze-default.ts.
+  { key: "allday-set-squeeze", label: "All Day set squeeze" },
 ]
 
 /**
