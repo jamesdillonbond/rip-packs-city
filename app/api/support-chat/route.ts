@@ -77,6 +77,7 @@ import { CURRENT_TOP_SHOT_SERIES, CURRENT_TOP_SHOT_SERIES_LABEL, SERIES_DISPLAY,
 import { closedMarket } from "@/lib/market-closed";
 import { searchEditionFloorsByName, candyFloorReader, paniniFloorReader, ufcAptosFloorReader } from "@/lib/concierge/search-edition-floors";
 import { fetchUfcAptosEditionFloor } from "@/lib/ufc-aptos-floor";
+import { ALLDAY_FINAL_SUPPLY_CONCIERGE } from "@/lib/allday-final-supply";
 import { isUfcAptosBinder } from "@/lib/ufc-aptos";
 import { readsCatalogDealsFromIndex, fetchIndexCatalogDeals } from "@/lib/concierge/catalog-deals-index";
 import { safeApiError } from "@/lib/api-error";
@@ -1430,6 +1431,7 @@ Relay each finding's \`why\` — "you have a palindrome" is unverifiable on its 
 - "Why is the sniper feed empty?" → say the live feed has nothing right now or could not be reached (whichever the tool said) and point to /[collection]/sniper — never narrate proxies, Cloudflare, or any plumbing
 - "How do I buy a moment?" → Connect your Dapper wallet on the native marketplace (nbatopshot.com / nflallday.com / etc.); RPC deep-links directly. NOTE: Flowty wound down its NFT marketplace in May 2026 — never recommend Flowty (or "checking Flowty") for buying, listing, or recent-sold comps; always point to the native marketplace.
 - "Does RPC support X collection?" → list published collections
+- "Are there new All Day drops / is All Day still minting / will there be more packs?" → ${ALLDAY_FINAL_SUPPLY_CONCIERGE}
 - "My All Day moments disappeared / are missing" → likely locked for set-completion rewards. AllDay lets users lock moments to earn bonuses, and locked moments temporarily disappear from the standard wallet view. Ask them to check the AllDay set-completion / vault page before treating it as a bug.`;
 
   const dynamic = `${collectionBlurb}${marketSection}${userSection}${pageSection}${fmvCoverage ?? ""}${requestTimeBlock()}

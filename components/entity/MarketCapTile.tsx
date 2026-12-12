@@ -26,6 +26,7 @@ import { Section, SectionUnavailable, StatCell } from "@/components/entity/_shar
 import { closedMarket } from "@/lib/market-closed"
 import { fromDbSlug } from "@/lib/collections"
 import { getEntityLabels } from "@/lib/entity-labels"
+import { ALLDAY_FINAL_SUPPLY_NOTE, isAllDaySlug } from "@/lib/allday-final-supply"
 
 const GRAIN_NOUN: Record<MarketCapEntityGroup, string> = {
   collection: "collections",
@@ -157,7 +158,13 @@ export function MarketCapTileBody({
                 : `of ${fmtCount(row.minted)} minted`
           }
         />
-        <StatCell label="Burned" value={fmtCount(row.burned)} sub={row.issuer_held != null ? `${fmtCount(row.issuer_held)} still with the issuer` : undefined} />
+        <StatCell
+          label="Burned"
+          value={fmtCount(row.burned)}
+          // 2026-12-11: on All Day the issuer-held figure IS badge_editions.hidden_in_packs (market_cap_edition_rows,
+          // atlas_badge branch) — Moments already minted and still sealed in packs, not unreleased stock.
+          sub={row.issuer_held != null ? (isAllDaySlug(row.collection_slug) ? `${fmtCount(row.issuer_held)} still sealed in packs` : `${fmtCount(row.issuer_held)} still with the issuer`) : undefined}
+        />
         <StatCell
           label="7-Day Change"
           value={change != null ? fmtPct(change, true) : "—"}
@@ -188,6 +195,7 @@ export function MarketCapTileBody({
           // for the rest) and UFC Strike "0 of 625" (no supply source), neither a burn-count gap.
           <> Covers {fmtCount(row.editions_supply_known)} of {fmtCount(row.editions)} editions; the holder split of the rest is not known yet.</>
         )}{" "}
+        {isAllDaySlug(row.collection_slug) && <> {ALLDAY_FINAL_SUPPLY_NOTE}</>}{" "}
         <Link href="/insights/market-cap" style={{ color: "var(--rpc-text-secondary)", textDecoration: "underline", textUnderlineOffset: 3 }}>All market caps →</Link>
       </div>
     </>
