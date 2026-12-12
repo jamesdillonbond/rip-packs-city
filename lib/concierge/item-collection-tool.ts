@@ -20,7 +20,7 @@
 // Three states per part: a failed read is `status: "unavailable"`, never a zero; an empty
 // read is an answer; rows otherwise.
 
-import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRow, CompValue, HolderBoard, ItemOverview, ListingBoardQuery, ListingBoardRow, ListingsStatus, MflDailyRow, MflPackDropRow, PlayerComps, RatingRisers, Read, SquadBoard, SquadRank, UnpulledPool } from "@/lib/flow-items/read"
+import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRow, CompValue, HolderBoard, ItemOverview, ListingBoardQuery, ListingBoardRow, ListingsStatus, MflClubOwner, MflDailyRow, MflPackDropRow, MflSimilarListings, PlayerComps, RatingRisers, Read, SquadBoard, SquadRank, UnpulledPool } from "@/lib/flow-items/read"
 import type { Holdings } from "@/lib/flow-items/holdings"
 import type { FlowItemKind } from "@/lib/flow-items/registry"
 import type { SneakerProfile, SneakerRow, SneakerzQuery, SneakerzSummary } from "@/lib/flow-items/sneakerz-read"
@@ -58,6 +58,10 @@ export interface ItemCollectionToolDeps {
   readMflDailyActivity?: (days?: number) => Promise<Read<MflDailyRow[]>>
   /** MFL's own Pack sales by type, 30 days (2026-12-11). Optional so older callers keep compiling. */
   readMflPackDrops?: (days?: number) => Promise<Read<MflPackDropRow[]>>
+  /** One MFL Player by id: listings of the same rating + group from the census (2026-12-11). */
+  readMflSimilarListings?: (playerId: number, limit?: number) => Promise<Read<MflSimilarListings | null>>
+  /** One MFL Club by id: who holds it and what that wallet holds (2026-12-11). */
+  readMflClubOwner?: (clubId: number) => Promise<Read<MflClubOwner | null>>
   /** BALLERZ Sneakerz (Gaia set 7, 2026-12-11): one Sneaker by number, and the census. Optional like the above. */
   readSneakerz?: (q: SneakerzQuery) => Promise<Read<{ rows: SneakerRow[]; total: number | null }>>
   readSneakerProfile?: (templateId: number) => Promise<Read<SneakerProfile | null>>
@@ -398,6 +402,62 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
         types: pd.value.map((r) => ({ name: r.name ?? (r.templateId !== null ? `Pack type ${r.templateId}` : "Pack type not read"), sold: r.sold, sold_usd: r.usd, middle_price_usd: r.medianUsd, buyers: r.buyers, already_opened: r.opened, first_sold_at: r.firstSoldAt, last_sold_at: r.lastSoldAt })),
         page: `${deps.siteBase}/mfl/overview#pack-drops`,
         rule: "These are MFL's own primary sales (the price MFL charged), not resales and not a Pack's value. middle_price_usd is the median price paid. Say whether a type is still selling only from last_sold_at; never state odds, what a Pack will pull, or whether it is worth buying.",
+      }
+    }
+  }
+
+  // 3g · MFL: one Player by id — is it listed, and what else of its rating + group is (2026-12-11).
+  const playerIdRaw = input.playerId ?? input.player_id
+  if (slug === "mfl" && playerIdRaw != null && String(playerIdRaw).trim() !== "" && deps.readMflSimilarListings) {
+    const pid = Number(String(playerIdRaw).replace(/^#/, ""))
+    if (!Number.isInteger(pid) || pid < 1) {
+      out.player_listings = { status: "error", message: "playerId must be a whole MFL Player id (the number in the Player's RPC or MFL page address)." }
+    } else {
+      const sl = await deps.readMflSimilarListings(pid, 8)
+      if (!sl.ok) out.player_listings = { status: "unavailable", message: "The listings read failed — say so; never say the Player or anything like it is not listed." }
+      else if (sl.value === null) out.player_listings = { status: "read_too_old", message: "RPC has not read MFL's listings in the last 30 hours — say RPC cannot tell what is listed; quote no listing." }
+      else {
+        const self = sl.value.rows.find((r) => r.isThisPlayer)
+        out.player_listings = {
+          status: "ok",
+          read_at: sl.value.walkFinishedAt,
+          covers: "Listings created in the 3 days before RPC's last read of MFL's market; Players sold since are left out. Older listings are not in it, so 'not listed' means not among those.",
+          this_player_listed_usd: self ? round2(self.priceUsd) : null,
+          others_in_group: Math.max(0, sl.value.openInGroup - (self ? 1 : 0)),
+          cheapest_others: sl.value.rows.filter((r) => !r.isThisPlayer).map((r) => ({ player: r.name ?? `Player #${r.playerId}`, rating: r.overall, positions: r.positions, age: r.age, listed_usd: round2(r.priceUsd), rpc_page: `${deps.siteBase}/mfl/item/player/${r.playerId}` })),
+          page: `${deps.siteBase}/mfl/item/player/${pid}`,
+          rule: "Same rating and position group only. Always give each Player's age (age moves price a lot). Never call a listing a bargain; RPC cannot buy it.",
+        }
+      }
+    }
+  }
+
+  // 3h · MFL: one Club by id — who holds it (2026-12-11).
+  const clubIdRaw = input.clubId ?? input.club_id
+  if (slug === "mfl" && clubIdRaw != null && String(clubIdRaw).trim() !== "" && deps.readMflClubOwner) {
+    const cidNum = Number(String(clubIdRaw).replace(/^#/, ""))
+    if (!Number.isInteger(cidNum) || cidNum < 1) {
+      out.club_owner = { status: "error", message: "clubId must be a whole MFL Club id." }
+    } else {
+      const co = await deps.readMflClubOwner(cidNum)
+      if (!co.ok) out.club_owner = { status: "unavailable", message: "The owner read failed — say so; never say nobody owns the Club." }
+      else if (co.value === null) out.club_owner = { status: "not_found", message: "RPC has not found this Club in a wallet it knows — say exactly that, not that nobody owns it." }
+      else {
+        const o = co.value
+        out.club_owner = {
+          status: "ok",
+          holder: o.kind === "collector" ? (o.username ? `@${o.username}` : o.address) : o.kind === "mfl" ? "MFL's own account" : `an account RPC cannot identify as a collector's (${o.address})`,
+          as_of: o.checkedAt,
+          as_of_source: o.source === "sale" ? "the sale that moved it after RPC's last check" : "RPC's last check of the wallet",
+          wallet_counted: o.counted,
+          wallet_players: o.players,
+          wallet_clubs: o.clubs,
+          wallet_best_11_average: o.best.length >= 11 ? o.top11Avg : null,
+          wallet_rated_85_plus: o.rated85Plus,
+          wallet_best_players: o.best.slice(0, 5).map((b) => ({ player: b.name ?? `Player #${b.nft_id}`, rating: b.overall, positions: b.positions })),
+          page: `${deps.siteBase}/mfl/item/club/${cidNum}`,
+          rule: "These are the OWNER WALLET's Players — MFL puts Players in Clubs inside the game, so never call them the Club's squad or lineup. Refer to the owner by username when there is one.",
+        }
       }
     }
   }

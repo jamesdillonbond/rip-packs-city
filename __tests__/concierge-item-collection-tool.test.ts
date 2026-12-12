@@ -493,3 +493,35 @@ describe("get_item_collection — Sneakerz", () => {
     expect(bad.sneakerz.status).toBe("unavailable")
   })
 })
+
+describe("2026-12-11 — one MFL Player's listings and one Club's owner", () => {
+  const walk = "2026-12-12T00:40:38Z"
+  const row = (over: Record<string, unknown>) => ({ listingId: 1, playerId: 5, name: "Other", overall: 75, positions: ["CB"], age: 28, priceUsd: 6, listedAt: null, isThisPlayer: false, ...over })
+
+  it("playerId: own price, the others, three states; bad id is an error; never for BALLERZ", async () => {
+    let asked: unknown[] = []
+    const ok = (await runItemCollectionTool({ collectionId: "mfl", playerId: 287148 }, null, deps({ readMflSimilarListings: async (...a: unknown[]) => { asked = a; return { ok: true, value: { walkFinishedAt: walk, openInGroup: 25, rows: [row({ playerId: 287148, isThisPlayer: true, priceUsd: 500 }), row({})] } } } }))) as any
+    expect(asked).toEqual([287148, 8])
+    expect(ok.player_listings).toMatchObject({ status: "ok", this_player_listed_usd: 500, others_in_group: 24 })
+    expect(ok.player_listings.cheapest_others[0]).toMatchObject({ age: 28, listed_usd: 6 })
+    const stale = (await runItemCollectionTool({ collectionId: "mfl", playerId: 1 }, null, deps({ readMflSimilarListings: async () => ({ ok: true, value: null }) }))) as any
+    expect(stale.player_listings.status).toBe("read_too_old")
+    const bad = (await runItemCollectionTool({ collectionId: "mfl", playerId: 1 }, null, deps({ readMflSimilarListings: async () => ({ ok: false, error: "x" }) }))) as any
+    expect(bad.player_listings.status).toBe("unavailable")
+    const err = (await runItemCollectionTool({ collectionId: "mfl", playerId: "abc" }, null, deps({ readMflSimilarListings: async () => ({ ok: false, error: "x" }) }))) as any
+    expect(err.player_listings.status).toBe("error")
+    const b = (await runItemCollectionTool({ collectionId: "ballerz", playerId: 1 }, null, deps({ readMflSimilarListings: async () => ({ ok: false, error: "x" }) }))) as any
+    expect(b.player_listings).toBeUndefined()
+  })
+
+  it("clubId: holder by username, the wallet's numbers, never 'squad'; not found and failed are distinct", async () => {
+    const owner = { address: "0xabc", checkedAt: walk, source: "wallet_check", username: "fcfan", kind: "collector", counted: true, clubs: 2, players: 40, bestOverall: 90, top11Avg: 85, rated85Plus: 3, statsAt: walk, best: [] }
+    const ok = (await runItemCollectionTool({ collectionId: "mfl", clubId: 84 }, null, deps({ readMflClubOwner: async () => ({ ok: true, value: owner }) }))) as any
+    expect(ok.club_owner).toMatchObject({ status: "ok", holder: "@fcfan", wallet_players: 40, wallet_best_11_average: null })
+    expect(ok.club_owner.rule).toContain("never call them the Club's squad")
+    const nf = (await runItemCollectionTool({ collectionId: "mfl", clubId: 84 }, null, deps({ readMflClubOwner: async () => ({ ok: true, value: null }) }))) as any
+    expect(nf.club_owner.status).toBe("not_found")
+    const bad = (await runItemCollectionTool({ collectionId: "mfl", clubId: 84 }, null, deps({ readMflClubOwner: async () => ({ ok: false, error: "x" }) }))) as any
+    expect(bad.club_owner.status).toBe("unavailable")
+  })
+})
