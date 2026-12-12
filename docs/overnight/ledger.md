@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 4:50 PM PT — 🧪 scratch DB object — `public.audit_20261211_pgss_snap_a` (pg_stat_statements snapshot, 4,851 rows; RLS on, anon/authenticated revoked, verified) for a late-window IO diff (Claude Code cloud; Trevor: "Okay proceed")
+- **Why:** queue item 14, 7–8 statement-timeout kills a night in 10 PM–1 AM PT. Every cron job ran 1.5–2× longer on those nights while WAL stayed flat (2.5–6 GB/h per checkpoint logs), so durations measure the estate. Snapshots `_b` (9:15 PM PT check-in) and `_c` (1:05 AM PT check-in) give a per-statement blocks diff.
+- **Revert / cleanup:** `DROP TABLE IF EXISTS public.audit_20261211_pgss_snap_a, public.audit_20261211_pgss_snap_b, public.audit_20261211_pgss_snap_c;` (the 1:05 AM PT check-in drops them).
+
 ### 2026-12-11 · 4:27 PM PT — 🗄 migrations `20261212002425` / `…002501` / `…002530` + ⚡ code — NFL All Day: the site says supply is final; a daily supply ledger starts (Cowork cloud; Trevor: "continue to further our progress on our NFL All Day roadmap … Keep going")
 
 - **Why:** Dapper ended All Day issuance 2026-05-13 (0 RPC editions created since; 6,190 total) and nothing on the site said so. `badge_editions` overwrites its supply counts daily, so burns and sealed-pack drawdown since the halt could not be measured.
