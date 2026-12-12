@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 7:42 AM PT — 🗄 migration `20261212153814` + ⚡ code — Panini: licensed-era line removed (Trevor: "I don't think we need to differentiate what's licensed or not")
+
+- **Code:** product pages no longer say a product was issued under the NBA / NFL licence — `lib/panini/league-licence.ts` + its test and `readPaniniProductFirstSale` removed; the "Licensed-era products" news item dropped. `component-PaniniProductBody` test now pins that no product page makes a licence claim.
+- **DB:** `get_panini_product_first_sale(integer[])` dropped (no caller left; no cron or function reference).
+- **Docs:** Panini roadmap records the decision; the Mangaverse/NFL-page question is closed (stays under NFL).
+- **Revert:** revert the code commit; re-apply `20261212015636_audit_20261211_get_panini_product_first_sale.sql`.
+
 ### 2026-12-12 · 1:20 AM PT — 📝 docs — overnight pass: GREEN (0 trust breaches), 0 shipped (idle: no-work); rwfc route-only fix reads healthy on its first night (jobid 303 avg 29 s vs 206–316 s); `allday-version-premiums` self-cleared (board-census green on `7457ebf`); kills 10:05 PM → 1:05 AM PT 0 (vs 6/7); NEW queued: Candy Printing Premiums logs its designed large-set skip as an error (top Vercel group, 20 lines) (Cowork cloud, scheduled overnight pass)
 
 - Handoff: `docs/handoff-2026-12-12-overnight-pass.md`; metrics: `docs/overnight/metrics-latest.json`. No DB or code change. Revert: none needed (docs only).
