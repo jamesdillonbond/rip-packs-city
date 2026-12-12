@@ -350,11 +350,14 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
   // or "3PM" / "1" / "3PA" / "7" pairs; "Came in for Josh Giddey" under a sub; "BENCH" before the
   // bench player, whose line can read "Not needed".
   // The date chips above it ALSO read "WON" / "LOST", so read only from "Your Rank" on.
+  // 2026-12-12 (live, Classic Dec 11): Top Shot now labels it "Your place: 273rd". Keyed on
+  // "Your Rank:" alone, every finished night read as null and NO result landed after 12-11 3:51 PM
+  // PT in either mode, with nothing reporting it. Accept both labels.
   const finishedResult = (T0) => {
-    const at = T0.search(/Your Rank:/); if (at < 0) return null;
+    const at = T0.search(/Your (?:Rank|place):/i); if (at < 0) return null;
     const T = T0.slice(at);
     const st = T.match(/\n(WON|LOST)\n/); if (!st) return null;
-    const rk = T.match(/Your Rank: (\d+)(?:st|nd|rd|th)/); const pt = T.match(/\n(\d+(?:\.\d+)?)\s*pts\n/);
+    const rk = T.match(/Your (?:Rank|place): (\d+)(?:st|nd|rd|th)/i); const pt = T.match(/\n(\d+(?:\.\d+)?)\s*pts\n/);
     const L = T.slice(T.indexOf(st[0]) + st[0].length).split("\n").map((x) => x.trim()).filter(Boolean).slice(1);
     const isNum = (x) => x != null && /^\d+(\.\d+)?$/.test(x); const isCode = (x) => x != null && /^[0-9]?[A-Z]{2,4}$/.test(x);
     // Until a night's box scores load, every stat reads "—" (2026-11-29: "FGM" / "—" for ~1 s).
@@ -417,7 +420,7 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
       if (night.objective) Object.assign(night, await requirement());
       if (night.status === "won" || night.status === "lost") {
         // Wait (up to ~6 s) for the box scores to replace the "—" placeholders before reading.
-        const pending = () => { const T = main().innerText; const at = T.search(/Your Rank:/); return at < 0 || /\n\s*[—–]\s*\n/.test(T.slice(at)); };
+        const pending = () => { const T = main().innerText; const at = T.search(/Your (?:Rank|place):/i); return at < 0 || /\n\s*[—–]\s*\n/.test(T.slice(at)); };
         for (let w = 0; w < 20 && pending(); w++) await sleep(300);
         const r = finishedResult(main().innerText); if (r && r.players.length) results.push({ date, ...r });
       }

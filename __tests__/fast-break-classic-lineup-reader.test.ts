@@ -216,6 +216,40 @@ Empty`
     }
   })
 
+  // 12-12 live (Classic Dec 11, Trevor's account): Top Shot relabelled "Your Rank: 273rd" as
+  // "Your place: 273rd". A reader keyed on "Your Rank:" returned NO result for every finished night,
+  // in both modes, from 12-11 evening on — and the sync still landed, so nothing reported it.
+  it("reads a finished night labelled 'Your place:' (Top Shot's 12-12 wording), not only 'Your Rank:'", async () => {
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent ?? "" },
+    })
+    // Verbatim main.innerText from the result panel, 12-12 12:15 PM PT.
+    const text = "Yesterday's Games\nFinal\nSAS\n84\nBOS\n94\nCombine for 30 Rebounds\nYour Lineup\nStandings\nPrizes\nStats\n\nYour place: 273rd\n\n48pts\n\nWON\nYour lineup came through\nRebounds\n48\n\nVictor\n\nWembanyama\n\n14\n\nJayson\n\nTatum\n\n18\n\nNeemias\n\nQueta\n\n5\n\nMitchell\n\nRobinson\n\n6\n\nStephon\n\nCastle\n\n5\n\nBENCH\n\nDylan\n\nHarper\n\nNot needed"
+    history.replaceState(null, "", `?mode=classic&contest=contest-run-nba-classic-2026-11-30-2026-12-12`)
+    document.body.innerHTML = `<main><button id="c11">WON Fri, Dec 11</button><div id="v"></div></main>`
+    document.getElementById("c11")!.addEventListener("click", () => {
+      history.replaceState(null, "", `?mode=classic&contest=contest-run-nba-classic-2026-11-30-2026-12-11`)
+      document.getElementById("v")!.textContent = text
+    })
+    vi.useFakeTimers({ now: new Date("2026-12-12T20:15:00Z") })
+    const go: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+    await vi.runAllTimersAsync()
+    const out = JSON.parse(await go)
+    expect(out.results).toEqual([{
+      date: "2026-12-11", status: "won", rank: 273, points: 48, totals: { Rebounds: 48 },
+      players: [
+        { name: "Victor Wembanyama", bench: false, stats: { value: 14 }, sub_for: null, not_needed: false },
+        { name: "Jayson Tatum", bench: false, stats: { value: 18 }, sub_for: null, not_needed: false },
+        { name: "Neemias Queta", bench: false, stats: { value: 5 }, sub_for: null, not_needed: false },
+        { name: "Mitchell Robinson", bench: false, stats: { value: 6 }, sub_for: null, not_needed: false },
+        { name: "Stephon Castle", bench: false, stats: { value: 5 }, sub_for: null, not_needed: false },
+        { name: "Dylan Harper", bench: true, stats: {}, sub_for: null, not_needed: true },
+      ],
+    }])
+    vi.useRealTimers()
+  })
+
   // 12-08 sync: Classic Dec 6 (Trevor 1st, $100 Top Shot Credit) filed "Your prize $100 Top Shot
   // Credit" and "Rebounds" as players with totals {} — the prize lines sit before the totals.
   // Exact live line order not captured; reconstructed from the misparsed row.
