@@ -165,5 +165,12 @@ export async function POST(req: NextRequest) {
       resultsFailed = true
     } else resultsWritten = Number((rd as { nights?: number } | null)?.nights ?? 0)
   }
-  return NextResponse.json({ ok: true, result: data, walletPinned: !!wallet, lineup, lineupFailed, requirementsFailed, resultsWritten, resultsFailed, resultsIncomplete, eligibilityFailed }, { headers: ROUTE_HEADERS })
+  // Finished nights the page SHOWED but whose result the reader could not read (2026-12-12: Top
+  // Shot relabelled "Your Rank:" as "Your place:", the reader read every finished night as null, and
+  // for a day every sync reported success while no result landed). The reader sends its newest three
+  // reads, so up to three are owed; fewer sent than that is reported, never silent.
+  const finishedShown = parsed.data.nights.filter(n => n.status === "won" || n.status === "lost").length
+  const resultsUnread = Math.max(0, Math.min(3, finishedShown) - (parsed.data.results?.length ?? 0))
+  if (resultsUnread > 0) console.warn(`[fast-break-topshot-sync] ${resultsUnread} finished night(s) shown on Top Shot but not read by the reader`)
+  return NextResponse.json({ ok: true, result: data, walletPinned: !!wallet, lineup, lineupFailed, requirementsFailed, resultsWritten, resultsFailed, resultsIncomplete, resultsUnread, eligibilityFailed }, { headers: ROUTE_HEADERS })
 }

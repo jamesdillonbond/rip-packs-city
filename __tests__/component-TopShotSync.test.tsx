@@ -65,6 +65,26 @@ describe("TopShotSyncReceiver", () => {
     await waitFor(() => expect(screen.getByRole("status").textContent).toContain("40 for the next night"))
   })
 
+  it("never reads a run sync as complete when finished nights' results did not land", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ok: true, walletPinned: true, resultsWritten: null, resultsUnread: 3, result: { run: "Classic Run", nights_upserted: 13, cards: 229 } }) })))
+    setHash(SYNC_HASH_PREFIX + encodeURIComponent(JSON.stringify(payload)))
+    render(<TopShotSyncReceiver />)
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Synced Classic Run"))
+    expect(screen.getByRole("status").textContent).toContain("3 finished nights whose result RPC couldn't read")
+    cleanup()
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ok: true, walletPinned: true, resultsFailed: true, resultsIncomplete: 1, resultsUnread: 0, result: { run: "Pro Run", nights_upserted: 13, cards: 42 } }) })))
+    setHash(SYNC_HASH_PREFIX + encodeURIComponent(JSON.stringify(payload)))
+    render(<TopShotSyncReceiver />)
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("results couldn't be saved"))
+    expect(screen.getByRole("status").textContent).toContain("1 finished night read only part of the lineup and wasn't saved")
+    expect(screen.getByRole("status").textContent).not.toMatch(/couldn't read/)
+    cleanup()
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ok: true, walletPinned: true, resultsWritten: 3, resultsUnread: 0, result: { run: "Pro Run", nights_upserted: 13, cards: 42 } }) })))
+    setHash(SYNC_HASH_PREFIX + encodeURIComponent(JSON.stringify(payload)))
+    render(<TopShotSyncReceiver />)
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Saved 3 finished nights' results."))
+  })
+
   it("reports a failed post as a failure and does not claim a sync", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 500, json: async () => ({ error: "ingest_failed" }) })))
     setHash(SYNC_HASH_PREFIX + encodeURIComponent(JSON.stringify(payload)))

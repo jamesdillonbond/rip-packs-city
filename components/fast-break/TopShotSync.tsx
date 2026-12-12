@@ -66,7 +66,14 @@ export function TopShotSyncReceiver() {
                 json?.poolWritten === false ? "Tonight's Historic legends weren't on the page (the night may be final)." : `Synced tonight's Historic pool: ${r.legends ?? 0} legends with your Roster Points.`,
                 json?.resultsFailed ? "Your finished nights' results couldn't be saved." : json?.resultsWritten ? `Saved ${json.resultsWritten} finished night${json.resultsWritten === 1 ? "" : "s"}' results.` : "",
               ].filter(Boolean).join(" ")
-            : `Synced ${r.run ?? "the run"}: ${r.nights_upserted ?? 0} nights, ${r.cards ?? 0} players with their plays left${r.next_night_cards ? `, ${r.next_night_cards} for the next night` : ""}${json?.walletPinned ? "" : " (pin your Top Shot wallet to track uses)"}.`,
+            : [
+                `Synced ${r.run ?? "the run"}: ${r.nights_upserted ?? 0} nights, ${r.cards ?? 0} players with their plays left${r.next_night_cards ? `, ${r.next_night_cards} for the next night` : ""}${json?.walletPinned ? "" : " (pin your Top Shot wallet to track uses)"}.`,
+                // Each finished-night outcome on its own line, so a sync that landed while its results
+                // did not never reads as complete (2026-12-12: a day of "Synced" with no result saved).
+                json?.resultsFailed ? "Your finished nights' results couldn't be saved." : json?.resultsWritten ? `Saved ${json.resultsWritten} finished night${json.resultsWritten === 1 ? "" : "s"}' results.` : "",
+                json?.resultsIncomplete > 0 ? `${json.resultsIncomplete} finished night${json.resultsIncomplete === 1 ? "" : "s"} read only part of the lineup and ${json.resultsIncomplete === 1 ? "wasn't" : "weren't"} saved.` : "",
+                json?.resultsUnread > 0 ? `Top Shot showed ${json.resultsUnread} finished night${json.resultsUnread === 1 ? "" : "s"} whose result RPC couldn't read, so "Your finished nights" may be out of date.` : "",
+              ].filter(Boolean).join(" "),
         })
         // router.refresh() re-applies the router's own URL, which still carries the fragment from
         // the first load — so update the router's URL too, or a reload re-posts the sync (seen live

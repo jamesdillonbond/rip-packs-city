@@ -262,6 +262,24 @@ describe("POST /api/fast-break/topshot-sync", () => {
     rpcResultFn = null
   })
 
+  // 12-12: Top Shot relabelled a finished night's rank line and the reader read every result as null;
+  // for a day each sync answered ok with resultsWritten null — indistinguishable from "nothing to save".
+  it("reports finished nights Top Shot showed but the reader did not send, and only those", async () => {
+    const five = ["A A", "B B", "C C", "D D", "E E"].map(name => ({ name, bench: false, stats: { value: 5 }, sub_for: null, not_needed: false }))
+    const nights = ["2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27"].map((date, i) => ({ date, objective: "Combine for 35 Rebounds", status: i % 2 ? "won" : "lost" }))
+      .concat([{ date: "2026-11-28", objective: "Combine for 35 Rebounds", status: "open" }])
+    // Four finished nights, no results: the reader owes its newest three, so three are unread.
+    let body = await (await POST(req({ ...PAYLOAD, nights }))).json()
+    expect(body.ok).toBe(true)
+    expect(body.resultsUnread).toBe(3)
+    // One of three read: two unread.
+    body = await (await POST(req({ ...PAYLOAD, nights, results: [{ date: "2026-11-27", status: "won", rank: 1, points: 40, totals: {}, players: five }] }))).json()
+    expect(body.resultsUnread).toBe(2)
+    // No finished night on the page: nothing is owed (a population of zero passes).
+    body = await (await POST(req({ ...PAYLOAD, nights: [nights[4]] }))).json()
+    expect(body.resultsUnread).toBe(0)
+  })
+
   it("does not store a finished night whose counted lineup read short — it would overwrite a complete row", async () => {
     const five = ["A A", "B B", "C C", "D D", "E E"].map(name => ({ name, bench: false, stats: { value: 5 }, sub_for: null, not_needed: false }))
     const full = { date: "2026-11-27", status: "lost", rank: 664, points: 50, totals: { Assists: 25 }, players: five }
