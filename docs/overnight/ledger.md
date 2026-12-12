@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:20 PM PT — 🧪 tests — the four server-only readers added today get a test, for the unit-coverage ratchet (Cowork cloud; "Unit tests — merge + coverage ratchet" red on `da15403`: functions 93.5 vs 93.6, statements 91.7 vs 91.8)
+
+- **What:** `__tests__/set-completion-and-bid-server-readers.test.ts` covers `readCandySetCompletion`, `readPaniniSetCompletion`, `readTopShotSetCompletion` and `readEditionTradeInBid` (all 0 % covered): a good read passes through; a budget timeout is null / `failed`, never an empty answer.
+- **Revert:** revert the commit (test only).
+
 ### 2026-12-11 · 7:17 PM PT — 🗄 migration `20261212031252` + ⚡ code — BALLERZ: expected Streetball Shootout rack per Baller, and what a Sneaker adds to it (Cowork cloud; Trevor: "Do it all")
 
 - **What:** from the deployed StreetballShootout contract (read 12-11): ten shots, chance = dunks−15 / shooting−30 / shooting−42 / playmaking−50 %, skills capped at 99 → expected points of one rack (max 14.87). `ballerz_templates.shootout_xp` stored generated column + index (`20261212031252`; all 9,902 filled, 5.58–14.87); `shootoutExpected`/`withBoost` in `streetball-gear.ts` (pinned). Baller page "Shootout" stat; "Sneakerz to lace up" adds the expected rack with each Sneaker (+delta); catalog sort "Shootout (expected rack)"; concierge `streetball_shootout`.
