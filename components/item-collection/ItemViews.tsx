@@ -774,7 +774,7 @@ function DailyActivityPanel({ rows, accent }: { rows: MflDailyRow[]; accent: str
         <div style={{ overflowX: "auto" }}>
           <table style={{ ...muted, width: "100%", borderCollapse: "collapse", marginTop: 8 }}>
             <thead>
-              <tr>{["Day", "Players", "Clubs", "Packs resold", "Packs from MFL", "Sales", "Buyers", "Packs opened"].map((h) => <th key={h} style={{ textAlign: h === "Day" ? "left" : "right", padding: "4px 6px", fontWeight: 600 }}>{h}</th>)}</tr>
+              <tr>{["Day", "Players", "Clubs", "Packs resold", "Packs from MFL", "Sales", "Buyers", "Packs opened"].map((h) => <th key={h} scope="col" style={{ textAlign: h === "Day" ? "left" : "right", padding: "4px 6px", fontWeight: 600 }}>{h}</th>)}</tr>
             </thead>
             <tbody>
               {[...rows].reverse().map((r) => (
@@ -809,12 +809,12 @@ function PackDropsPanel({ rows }: { rows: MflPackDropRow[] }) {
         <table style={{ ...muted, width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
-              <th style={{ ...cell, textAlign: "left" }}>Pack</th>
-              <th style={cell}>Price</th>
-              <th style={cell}>Sold</th>
-              <th style={cell}>Buyers</th>
-              <th style={cell}>Opened</th>
-              <th style={cell}>Last sold</th>
+              <th scope="col" style={{ ...cell, textAlign: "left" }}>Pack</th>
+              <th scope="col" style={cell}>Price</th>
+              <th scope="col" style={cell}>Sold</th>
+              <th scope="col" style={cell}>Buyers</th>
+              <th scope="col" style={cell}>Opened</th>
+              <th scope="col" style={cell}>Last sold</th>
             </tr>
           </thead>
           <tbody>
