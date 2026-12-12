@@ -2,6 +2,7 @@
 import { describe, it, expect, afterEach } from "vitest"
 import { render, screen, cleanup } from "@testing-library/react"
 import React from "react"
+import { readFileSync } from "node:fs"
 import AllDayVersionPremiumsClient from "@/app/insights/allday-version-premiums/AllDayVersionPremiumsClient"
 import {
   comparisonLabel,
@@ -85,5 +86,17 @@ describe("AllDayVersionPremiumsClient", () => {
   it("an empty successful read says so", () => {
     render(<AllDayVersionPremiumsClient data={{ rows: [], summary: [], fetchedAt: "2026-12-12T03:40:00Z" }} failed={false} />)
     expect(document.body.textContent).toMatch(/No All Day version has 3 sales/)
+  })
+})
+
+describe("concierge + edition page reach the board", () => {
+  it("get_insight_board offers and routes allday_version_premiums", () => {
+    const src = readFileSync("app/api/support-chat/route.ts", "utf8")
+    expect(src).toContain('if (toolInput.board === "allday_version_premiums") {')
+    expect(src).toMatch(/"allday_supply", "allday_version_premiums", /)
+  })
+  it("the edition page's All Day versions section links the board", () => {
+    const src = readFileSync("app/(collections)/[collection]/edition/[slug]/page.tsx", "utf8")
+    expect(src).toContain('href="/insights/allday-version-premiums"')
   })
 })

@@ -2275,7 +2275,8 @@ async function AllDayVersionsSection({ editionId, collection }: { editionId: str
   return (
     <Section title="Other Versions of This Play">
       <div className="rpc-mono" style={{ marginTop: -6, marginBottom: 10, fontSize: 11, color: "var(--rpc-text-muted)", lineHeight: 1.6 }}>
-        Same play, different versions — each is its own edition with its own mint, serials and market.
+        Same play, different versions — each is its own edition with its own mint, serials and market.{" "}
+        <Link href="/insights/allday-version-premiums" style={{ color: "var(--rpc-red-text)", textDecoration: "none" }}>What scarcer versions sell for →</Link>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 10 }}>
         {versions.map((s) => (

@@ -57,7 +57,7 @@ describe("All Day final-supply framing", () => {
     expect(src).toContain("${ALLDAY_FINAL_SUPPLY_CONCIERGE}")
     // 2026-12-11 "Keep going": the allday_supply board is offered and routed.
     expect(src).toContain('if (toolInput.board === "allday_supply") {')
-    expect(src).toMatch(/"allday_scarcity", "allday_supply", "topshot_pack_market"/)
+    expect(src).toMatch(/"allday_scarcity", "allday_supply", /)
     expect(src).toMatch(/import \{ ALLDAY_FINAL_SUPPLY_CONCIERGE[^}]*\} from "@\/lib\/allday-final-supply"/)
   })
 })
