@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 2:12 PM PT — ⚡ code — two All Day boards move onto the board-cache ladder: version premiums and set squeeze (Claude Code cloud; Trevor: "you should not be stopping")
+- **Why:** `/insights/allday-version-premiums` read `get_allday_version_premiums` live under the 8 s budget. Its header said ~150 ms; pg_stat_statements says mean 3.5 s, worst 15.9 s, ~9.5k buffers. The 11:28 AM PT 12-12 regeneration overran and served "couldn't load" for the hour. `/insights/allday-set-squeeze` overran the same budget twice in 7 days (12-07 4:51 AM, 12-10 8:19 PM PT; ~46k buffers, worst 15 s). This closes the oldest queued standing rule (move an overrunning direct-read board to the ladder).
+- **What:** new builders `lib/insights/allday-version-premiums-default.ts` and `lib/insights/allday-set-squeeze-default.ts` (a failed read is `rows: null`, never an empty board). Both pages now read `readBoardOrLive` under their own keys, and both keys are in `WARM_BOARDS` and warmed every 15 min by `/api/cron/refresh-insights-cache` (now 17 boards). The version-premiums page revalidate went from 3600 to 900. Tests: one new ladder test file plus a builder test; the cron tests were re-pinned (15 → 17); 4 planted defects caught; preflight 7/7.
+- **Watch:** the `refresh-insights-cache` row after the deploy shows `warmed` 17 of 17 (or names a failure), and `public_board_snapshots` has both keys.
+- **Revert:** revert the code commit. The two snapshot rows are inert without a reader.
+
 ### 2026-12-12 · 2:10 PM PT — 🗄 DB — a Top Shot offer posted between reprices now lifts the published FMV (and the wallet price) within 15 min (Cowork cloud; Trevor: "Yes" to fixing it)
 
 - **Why:** Trevor caught Run It Back Mo Williams (`25:369`) at FMV $15.48 under a $16 open edition offer. The offer floor (`fmv_snapshots_floor_topshot_at_best_offer`) runs only on INSERT; the edition's last sale (11-06) aged out of `fmv-recalc`'s 30-day page on 12-06, and `drain_fmv_cold_tail` reprices a sale-less edition only at 7 days, so the $16 offer (12-07 10:11 PM PT) sat above the price for 5 days. 67 editions in the same state, $373.
