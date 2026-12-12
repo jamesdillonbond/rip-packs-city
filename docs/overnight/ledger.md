@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:56 PM PT — 🗄 migration `20261212024424` + ⚡ code — UFC fighter pages get "UFC Fights": record, next bout, last 5 fights (Cowork cloud; Trevor: "Keep going" on the UFC Strike roadmap)
+
+- **Why:** Recent Games is on Top Shot / All Day / Candy / Golazos / Panini player pages; UFC fighter pages had nothing about the fighter's fights. ESPN's UFC scoreboard lane (`espn_mma_fight_sides`) already holds every UFC event since 1993.
+- **DB:** `get_ufc_fighter_fights(player_id, limit)` (service role only; anon EXECUTE false; prosrc md5 `98332f2f…` = file body). The ESPN athlete is anchored on the fighter's own editions (each edition's fight names event + opponent), else one unique name key; two candidates → `ambiguous`, no section. Add-only lane: only the event's latest pass counts (the replaced Adesanya vs Magomedov bout is dropped); Contender Series excluded. Measured over 371 fighters with editions: 347 by edition, 14 by name, 10 unmatched, 0 ambiguous; both Bruno Silvas resolve; "Shogun Rua" → ESPN "Mauricio Rua". Jon Jones 22–1–1 (matches his UFC record). ~220 ms.
+- **Code:** `lib/ufc-fighter-fights.ts`, `components/ufc/UfcFighterFights.tsx`, section under Recent Games on `/ufc/player/<slug>` (ufc_strike only). Failed/malformed read → "couldn't load"; unmatched / nothing to show → no section (never "0–0"). Tests 14 (`__tests__/ufc-fighter-fights.test.tsx`); planted defects fail 2. Preflight: tsc, ci:guards, lint:ratchet, vitest related green; the tree-walking guards' 2 reds are another session's `panini-new-collectors` files, not this change.
+- **Revert:** `git revert <code commit>`; `drop function public.get_ufc_fighter_fights(uuid, int);`
+
 ### 2026-12-11 · 6:46 PM PT — 🗄 migrations `20261212024248` + `20261212024405` + ⚡ code — Top Shot set pages get "Closest to Completing" (Cowork cloud; Trevor: "Keep going"; parity with the Panini and Candy set pages shipped today)
 
 - **Why:** Panini and Candy set pages got "Closest to Completing" on 12-11; Top Shot, where set completion started, had only `/insights/set-completers` (ten hardcoded 2025 rookie sets) and nothing on its set pages.
