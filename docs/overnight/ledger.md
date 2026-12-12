@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:59 PM PT — ⚡ code — concierge `get_ufc_fight_card` tool (Cowork cloud; Trevor: "Do it all")
+
+- **What:** "who's fighting this weekend / who on the card has Moments / who won tonight" — the same `get_ufc_fight_card()` read as the overview panel: bouts, each fighter's UFC record coming in, UFC Strike editions, cheapest Aptos ask with edition link, fighter page, winner + finish once decided. `lib/concierge/ufc-fight-card-tool.ts`; registered in `app/api/support-chat/route.ts` (definition, handler, 8 s timeout, on-request list). Three states: `error` (failed/malformed — never "no fights"), `no_card`, `ok`.
+- **Checks:** 5 new tests; all 91 concierge/support-chat test files (1,202 tests) green; tsc, ci:guards green.
+- **Revert:** `git revert <code commit>`.
+
 ### 2026-12-11 · 7:58 PM PT — ⚡ code — Panini Set Completers board: set / product search box; screen-reader labels fixed (Cowork cloud; Trevor: "Do it all")
 
 - `/insights/panini-set-completers` gains a search over the loaded rows (set or product name); no match says how many rows were searched. The two Panini boards' screen-reader-only labels used a class that does not exist (`rpc-sr-only`) — now Tailwind's `sr-only`. Test extended.
