@@ -23,6 +23,7 @@
 import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRow, CompValue, HolderBoard, ItemOverview, ListingBoardQuery, ListingBoardRow, ListingsStatus, MflDailyRow, MflPackDropRow, PlayerComps, RatingRisers, Read, SquadBoard, SquadRank, UnpulledPool } from "@/lib/flow-items/read"
 import type { Holdings } from "@/lib/flow-items/holdings"
 import type { FlowItemKind } from "@/lib/flow-items/registry"
+import type { SneakerProfile, SneakerRow, SneakerzQuery, SneakerzSummary } from "@/lib/flow-items/sneakerz-read"
 
 export interface ItemCollectionToolDeps {
   readItemOverview: (collectionId: string, days?: number) => Promise<Read<ItemOverview>>
@@ -56,6 +57,10 @@ export interface ItemCollectionToolDeps {
   readMflDailyActivity?: (days?: number) => Promise<Read<MflDailyRow[]>>
   /** MFL's own Pack sales by type, 30 days (2026-12-11). Optional so older callers keep compiling. */
   readMflPackDrops?: (days?: number) => Promise<Read<MflPackDropRow[]>>
+  /** BALLERZ Sneakerz (Gaia set 7, 2026-12-11): one Sneaker by number, and the census. Optional like the above. */
+  readSneakerz?: (q: SneakerzQuery) => Promise<Read<{ rows: SneakerRow[]; total: number | null }>>
+  readSneakerProfile?: (templateId: number) => Promise<Read<SneakerProfile | null>>
+  readSneakerzSummary?: (limit?: number) => Promise<Read<SneakerzSummary>>
 }
 
 /** The board's own age ceiling (lib/flow-items/read.ts LISTING_BOARD_DEFAULT_MAX_AGE; pinned equal by the tool's test). */
@@ -450,6 +455,69 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
           out.baller = { status: "ok", ballerz: found }
         }
       }
+    }
+    // 5 · Sneakerz (2026-12-11): the BALLERZ Sneakerz series, Gaia set 7. Asked for by number, or
+    // with sneakerz: true for the census. Not priced, like Ballerz.
+    const snRaw = input.sneakerNumber ?? input.sneaker_number
+    const wantSneakerz = (snRaw != null && String(snRaw).trim() !== "") || input.sneakerz === true || input.sneakerz === "true"
+    if (wantSneakerz && snRaw != null && String(snRaw).trim() !== "" && deps.readSneakerz && deps.readSneakerProfile) {
+      const n = Number(snRaw)
+      if (!Number.isInteger(n) || n < 1) {
+        out.sneaker = { status: "error", message: "sneakerNumber must be a whole Sneaker number, like 20678." }
+      } else {
+        const list = await deps.readSneakerz({ number: n, limit: 5 })
+        if (!list.ok) out.sneaker = { status: "unavailable", message: "The Sneakerz catalog read failed — say you could not read it right now; never say the Sneaker does not exist." }
+        else if (list.value.rows.length === 0) out.sneaker = { status: "no_such_sneaker", message: `No Sneaker has the number ${n}.` }
+        else {
+          const found: Array<Record<string, unknown>> = []
+          for (const sn of list.value.rows) {
+            const base: Record<string, unknown> = {
+              name: `Sneaker #${sn.sneaker_number ?? n}`,
+              rarity: sn.rarity, design: sn.design, style: sn.style, enhancement: sn.enhancement, accessory: sn.accessory, background: sn.background,
+              team_colorway: sn.team, jump: sn.jump, drip_factor: sn.dripfactor,
+              page: `${deps.siteBase}/ballerz/item/sneaker/t${sn.template_id}`,
+              official_page: sn.sneaker_number != null ? `https://ballerz.com/sneakerz/${sn.sneaker_number}` : null,
+            }
+            const p = await deps.readSneakerProfile(sn.template_id)
+            if (!p.ok || !p.value) {
+              found.push({ ...base, details: { status: "unavailable", message: "Ranks and holder could not be read — give the traits above, nothing else." } })
+              continue
+            }
+            const v = p.value
+            found.push({
+              ...base,
+              jump_rank: { rank: v.jump_rank, of: v.total, note: "1 = the highest jump of all Sneakerz" },
+              sneakerz_sharing_each_trait: v.counts,
+              holder: v.nft === null
+                ? { status: "not_located", message: "RPC has not found this Sneaker in a wallet it knows. Say so; do not guess a holder." }
+                : v.nft.holder_address === null
+                  ? { status: "not_located", message: "RPC has not found the Flow wallet holding it now. Do not guess a holder." }
+                  : /^0x[0-9a-f]{40}$/i.test(v.nft.holder_address)
+                    ? { status: "on_flow_evm", evm_wallet: v.nft.holder_address, checked_at: v.nft.holder_checked_at, message: "Bridged to Flow EVM. RPC has no binder page for an EVM wallet; do not offer one." }
+                  : v.nft.label
+                    ? { status: "system_wallet", wallet_is: v.nft.label, wallet: v.nft.holder_address, checked_at: v.nft.holder_checked_at, message: "Not a collector's wallet — say whose it is." }
+                  : { status: "located", username: v.nft.username, wallet: v.nft.holder_address, checked_at: v.nft.holder_checked_at, binder: `${pages.binder}?wallet=${v.nft.holder_address}` },
+            })
+          }
+          out.sneaker = { status: "ok", sneakerz: found, rule: "Sneakerz are not priced. Never state a value." }
+        }
+      }
+    }
+    if (wantSneakerz && deps.readSneakerzSummary) {
+      const ss = await deps.readSneakerzSummary(10)
+      out.sneakerz = !ss.ok
+        ? { status: "unavailable", message: "The Sneakerz holder read failed — say so; never say nobody holds Sneakerz." }
+        : {
+            status: "ok",
+            sneakerz_minted: ss.value.total,
+            sneakerz_located: ss.value.located,
+            wallets_holding: ss.value.holders,
+            ...(ss.value.system_held > 0 ? { held_by_the_project_wallet: ss.value.system_held } : {}),
+            by_rarity: ss.value.by_rarity,
+            top_holders: ss.value.top.map((t) => ({ collector: t.username ? `@${t.username}` : t.holder_address, sneakerz: t.sneakerz, iconic: t.iconic, legendary: t.legendary, team_colorways: t.team_colorways, binder: `${pages.binder}?wallet=${t.holder_address}` })),
+            catalog: `${pages.market}?kind=sneaker`,
+            rule: "RPC checks every Flow wallet it has seen once a day. Say 'RPC has found N of M' and 'among wallets RPC knows' — never 'all holders' without that qualifier. Sneakerz are not priced.",
+          }
     }
     if (deps.readBallerzHolderBoard) {
       const hb = await deps.readBallerzHolderBoard(10)

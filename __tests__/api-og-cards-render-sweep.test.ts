@@ -62,6 +62,7 @@ const CARDS: Array<{ path: string; query?: string; params?: Record<string, strin
   { path: "app/api/og/player/route", query: "?collection=nba-top-shot&slug=lebron-james" },
   { path: "app/api/og/item/route", query: "?collection=mfl&kind=player&id=400764" },
   { path: "app/api/og/baller/route", query: "?t=384" },
+  { path: "app/api/og/sneaker/route", query: "?t=30709" },
   { path: "app/api/og/series/route", query: "?collection=nba-top-shot&slug=series-1" },
   { path: "app/api/og/set/route", query: "?collection=nba-top-shot&slug=base-set" },
   { path: "app/api/og/team/route", query: "?collection=nba-top-shot&slug=portland-trail-blazers" },

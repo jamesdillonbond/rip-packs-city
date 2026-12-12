@@ -74,7 +74,6 @@ async function ballerMetadata(p: { nftId: number | null; templateId: number | nu
 
 /** A Sneaker page's metadata (2026-12-11). A template with no minted Sneaker, or an NFT RPC has never read, is noindex. */
 async function sneakerMetadata(p: { nftId: number | null; templateId: number | null }): Promise<Metadata> {
-  const image = "/api/og/collection?id=ballerz"
   let tpl = p.templateId
   if (tpl === null && p.nftId !== null) {
     const r = await readSneakerTemplateForNft(p.nftId)
@@ -83,6 +82,8 @@ async function sneakerMetadata(p: { nftId: number | null; templateId: number | n
   }
   if (tpl === null) return { title: `Sneakerz NFT #${p.nftId}`, robots: { index: false, follow: true } }
   const url = sneakerHref(tpl)
+  // 2026-12-11: the Sneaker's own card (art, rarity, design, jump), like the Baller card.
+  const image = `/api/og/sneaker?t=${tpl}`
   const prof = await readSneakerProfile(tpl)
   if (!prof.ok) return { title: "BALLERZ Sneaker", alternates: { canonical: url } }
   if (prof.value === null) return { title: "No such Sneaker", robots: { index: false, follow: true } }

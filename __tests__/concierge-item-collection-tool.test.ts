@@ -446,3 +446,44 @@ describe("2026-12-11 — Packs MFL sold", () => {
     expect(b.packs_sold_by_mfl).toBeUndefined()
   })
 })
+
+// 2026-12-11: Sneakerz (Gaia set 7) by number, and the Sneakerz census — never priced, never a guessed holder.
+describe("get_item_collection — Sneakerz", () => {
+  const sneaker = { template_id: 30709, sneaker_number: 20678, title: "Sneakerz #20678", rarity: "Custom", design: "Lowtop", style: "NYC", enhancement: "None", accessory: "Pigeon", background: "NYC", team: null, dripfactor: 4, jump: 73, image_url: null }
+  const profile = { sneaker, total: 20735, jump_rank: 15831, counts: { rarity: 732, design: 5676, enhancement: 14493, accessory: 38, background: 500, dripfactor: 2223, team: 0 }, nft: null as null | Record<string, unknown> }
+  const summary = { total: 20735, located: 20595, holders: 3743, system_held: 12, oldest_check: null, by_rarity: [{ rarity: "Iconic", n: 501, located: 500 }], top: [{ holder_address: "0xf5dac02e7209e709", username: "will_da_sneak", sneakerz: 900, iconic: 20, legendary: 40, team_colorways: 300 }] }
+  const sdeps = (over: Partial<ItemCollectionToolDeps> = {}) => deps({
+    readSneakerz: async () => ({ ok: true, value: { rows: [sneaker], total: 1 } }),
+    readSneakerProfile: async () => ({ ok: true, value: profile as any }),
+    readSneakerzSummary: async () => ({ ok: true, value: summary }),
+    ...over,
+  })
+
+  it("a Sneaker by number: traits, jump rank, page, official page — not located says so, and no price", async () => {
+    const out = (await runItemCollectionTool({ collectionId: "ballerz", sneakerNumber: 20678 }, null, sdeps())) as any
+    const s = out.sneaker.sneakerz[0]
+    expect(s).toMatchObject({ name: "Sneaker #20678", rarity: "Custom", jump: 73, page: "https://rpc.test/ballerz/item/sneaker/t30709", official_page: "https://ballerz.com/sneakerz/20678" })
+    expect(s.jump_rank).toMatchObject({ rank: 15831, of: 20735 })
+    expect(s.holder.status).toBe("not_located")
+    expect(JSON.stringify(out.sneaker)).not.toMatch(/usd|\$/i)
+    expect(out.sneakerz.sneakerz_located).toBe(20595)
+  })
+
+  it("a located holder carries username and binder; a failed catalog read is unavailable, never 'no such Sneaker'", async () => {
+    const located = (await runItemCollectionTool({ sneakerNumber: 20678 }, "ballerz", sdeps({ readSneakerProfile: async () => ({ ok: true, value: { ...profile, nft: { nft_id: 37627, holder_address: "0xf5dac02e7209e709", holder_checked_at: "2026-12-12T01:40:46Z", username: "will_da_sneak", label: null } } as any }) }))) as any
+    expect(located.sneaker.sneakerz[0].holder).toMatchObject({ status: "located", username: "will_da_sneak" })
+    const failed = (await runItemCollectionTool({ sneakerNumber: 5 }, "ballerz", sdeps({ readSneakerz: async () => ({ ok: false, error: "x" }) }))) as any
+    expect(failed.sneaker.status).toBe("unavailable")
+    const none = (await runItemCollectionTool({ sneakerNumber: 99999 }, "ballerz", sdeps({ readSneakerz: async () => ({ ok: true, value: { rows: [], total: 0 } }) }))) as any
+    expect(none.sneaker.status).toBe("no_such_sneaker")
+  })
+
+  it("the census only when asked; a failed census read is unavailable, never zero", async () => {
+    const plain = (await runItemCollectionTool({ collectionId: "ballerz" }, null, sdeps())) as any
+    expect(plain.sneakerz).toBeUndefined()
+    const asked = (await runItemCollectionTool({ collectionId: "ballerz", sneakerz: true }, null, sdeps())) as any
+    expect(asked.sneakerz.top_holders[0]).toMatchObject({ collector: "@will_da_sneak", sneakerz: 900 })
+    const bad = (await runItemCollectionTool({ collectionId: "ballerz", sneakerz: true }, null, sdeps({ readSneakerzSummary: async () => ({ ok: false, error: "x" }) }))) as any
+    expect(bad.sneakerz.status).toBe("unavailable")
+  })
+})

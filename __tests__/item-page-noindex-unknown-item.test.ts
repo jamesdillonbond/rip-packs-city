@@ -13,6 +13,12 @@ vi.mock("@/lib/flow-items/read", () => ({
   readBallerProfile: (...a: unknown[]) => readBallerProfile(...a),
   readBallerz: (...a: unknown[]) => readBallerz(...a),
 }))
+const readSneakerProfile = vi.fn()
+vi.mock("@/lib/flow-items/sneakerz-read", async (orig) => {
+  const actual = await orig<typeof import("@/lib/flow-items/sneakerz-read")>()
+  return { ...actual, readSneakerProfile: (...a: unknown[]) => readSneakerProfile(...a), readSneakerTemplateForNft: vi.fn() }
+})
+vi.mock("@/components/item-collection/SneakerViews", () => ({ SneakerDetail: () => null }))
 vi.mock("@/components/item-collection/ItemViews", () => ({ ItemDetail: () => null }))
 vi.mock("@/components/item-collection/BallerViews", () => ({ BallerDetail: () => null, ballerTitle: (b: { baller_number: number }) => `Baller #${b.baller_number}` }))
 
@@ -108,5 +114,14 @@ describe("item page metadata", () => {
     const m = await generateMetadata(params("mfl", "baller", "1"))
     expect(m.robots).toEqual({ index: false, follow: false })
     expect(readItem).not.toHaveBeenCalled()
+  })
+
+  // 2026-12-11: a Sneaker shares its own card (art, rarity, design, jump), not the generic collection card.
+  it("a Sneaker page carries the per-Sneaker card", async () => {
+    readSneakerProfile.mockResolvedValue({ ok: true, value: { sneaker: { template_id: 30709, sneaker_number: 20678, title: "Sneakerz #20678", rarity: "Custom", design: "Lowtop", team: null, jump: 73, dripfactor: 4, enhancement: "None" }, total: 20735, jump_rank: 15831, counts: {}, nft: null } })
+    const { generateMetadata } = await import("@/app/(collections)/[collection]/item/[kind]/[id]/page")
+    const m = await generateMetadata(params("ballerz", "sneaker", "t30709"))
+    expect(m.openGraph).toMatchObject({ url: "/ballerz/item/sneaker/t30709", images: ["/api/og/sneaker?t=30709"] })
+    expect(m.twitter).toMatchObject({ images: ["/api/og/sneaker?t=30709"] })
   })
 })
