@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:35 PM PT — 🗄 migration `20261212032739` + ⚡ code — NFL All Day Version Premiums board (Cowork cloud; Trevor: "Keep going")
+
+- **What:** `/insights/allday-version-premiums` + `/api/public/insights/allday-version-premiums` — Top Shot's Parallel Premiums brought to All Day from REAL SALES: each scarcer version of a play (a /25 parallel, a Legendary /30) priced by its median sale over 180 days against the widest version's median, both sides ≥ 3 sales. `get_allday_version_premiums(p_days, p_min_sales)` (service role, SECDEF, anon revoked; 55 rows on 12-11, median 2.5×, ~143 ms). Summary cards per comparison (median of ≥ 3 plays). Registry, sitemap (122 → 123), hub card, llms.txt, smoke list; default OG card from the registry. Tests: `allday-version-premiums.test.tsx`, `api-public-insights-allday-version-premiums.test.ts`.
+- **Revert:** revert the commit "All Day: Version Premiums board" (find by message), then `DROP FUNCTION public.get_allday_version_premiums(integer, integer);`.
+
 ### 2026-12-11 · 7:35 PM PT — 🧪 tests — trade-in auction board fetchers covered (Cowork cloud; unit-coverage ratchet still 0.01 short on `53b73d3`: statements 91.79 vs 91.80)
 
 - **What:** `__tests__/trade-in-bid-board-fetch.test.ts` (5): each sort orders on its own column with the `edition_id` tiebreak; ratio / edge sorts drop rows without an ask; min bid filters; the player filter is cleaned; a failed board read is `data: null`; a wallet rpc error or wrong shape is a failed read, never an empty wallet. These fetchers were mocked in the route test, so untested.
