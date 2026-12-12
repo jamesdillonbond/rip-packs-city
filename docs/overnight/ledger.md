@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:27 PM PT — 🧪 tests — two guards red on `main` after the 12-11 Candy / Panini set-page commits, re-pinned (Cowork cloud; unit shard 2/4 red on `d8d0020`)
+
+- **`component-gate-include-completeness`:** `components/candy/` (first component `CandySetCompletion`, from `b941f96`) was in neither the coverage include nor the allowlist. Added to `vitest.components.config.ts`; `__tests__/candy-set-completers.test.tsx` already renders it.
+- **`collection-registry-consistency` (Panini Sets arm):** `PaniniSetProgress.tsx` gained a second, static link to `/insights/panini-set-completers`. The test now expects exactly that board link plus the one checked set-page href; no edition/player/team links (unchanged).
+- **Revert:** revert the commit.
+
 ### 2026-12-11 · 6:25 PM PT — ⚡ code — All Day "Other Versions": match on the on-chain set, so tier ladders show (Cowork cloud; follow-up to 6:20 PM)
 
 - **What:** the 6:20 PM ladder filtered siblings by `set_id`, but RPC's `sets` rows split one on-chain set by tier, so every Rare /300 + Legendary /30 ladder (180 plays) stayed hidden — found live on edition 1506. Now filters on `set_id_onchain`; the /299 · /50 · /25 parallels were already showing (4426 verified live). Test pins `set_id_onchain` and the absence of a `set_id` filter.
