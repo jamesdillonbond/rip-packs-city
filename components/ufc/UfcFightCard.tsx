@@ -56,7 +56,7 @@ function Fighter({ f, isWinner, decided, align }: { f: UfcFightCardFighter; isWi
         {isWinner && align === "left" && <WinBadge />}
       </div>
       {fighterRecordLine(f) && (
-        <div className="rpc-mono" data-testid="ufc-fight-card-record" style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-secondary)", lineHeight: 1.4 }}>
+        <div className="rpc-mono" data-testid="ufc-fight-card-record" title="UFC record coming into this card (ESPN)" style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-secondary)", lineHeight: 1.4 }}>
           {fighterRecordLine(f)}
         </div>
       )}
