@@ -1,6 +1,31 @@
-# NFL All Day — collection roadmap (refreshed 2026-10-17, PT; parity matrix 2026-10-26)
+# NFL All Day — collection roadmap (refreshed 2026-10-17, PT; parity matrix 2026-10-26; closed-catalogue pass 2026-12-11)
 
 > Dated snapshot; every number is a dated sample — re-derive before quoting. Canonical plan: [roadmap-2026-10-17.md](../roadmap-2026-10-17.md). Defects: [known-issues.md](../../reference/known-issues.md) (item text wins over this file).
+
+## ⭐ 2026-12-11 evening — the closed catalogue, and what to build for it (read first)
+
+Trevor, 12-11 ~4:16 PM PT: "continue to further our progress on our NFL All Day roadmap … features specific to this collection, and those from other collections we have yet to bring over … Do research on recent updates and news." Cowork cloud pass. Dated samples, 12-11 PT.
+
+**News (re-read 12-11).** Dapper ended NFL All Day primary issuance on **2026-05-13** ([blog.nflallday.com/posts/nfl-all-day-changes](https://blog.nflallday.com/posts/nfl-all-day-changes)); the marketplace stays open. The **2026-09-11** update ([nfl-all-day-new-app-update](https://blog.nflallday.com/posts/nfl-all-day-new-app-update)) rebuilt the app and site (collection page, marketplace filters, **direct Moment gifting**, **bulk buying**), confirmed the permanent **Founding Collector** badge (anyone holding a Moment on 05-13) and paid the 5 % rebate on 05-13 → 09-09 purchases. On the next NFL product it says nothing is confirmed. No new contract on the AllDay account (flow-ecosystem-watch). The blog has no newer post.
+
+**What RPC's data says (12-11).**
+- 0 All Day editions created after 05-13; the catalogue is **6,190 editions** and the series list ends at 10. The 07-11 audit asked for this to be said on the site "honestly, like the UFC treatment but with a live market"; until today nothing on the site said it.
+- Supply (badge read 4:37 AM PT, 5,599 editions): minted **9,397,518** · burned **1,516,146** (16.1 %) · **sealed in packs 2,115,638** (22.5 %; Commons 1.92 M of it) · locked 518,547.
+- The market is alive: **16,839 sales / $28,988 in 30 days**; 96,525 / $138,180 since the halt. Pack opens since the halt run ~500 a month (Oct 527 · Nov 503), from 2,781 in May.
+
+**Shipped this pass**
+- **Supply is final, on the site.** `lib/allday-final-supply.ts` holds the date and wording once. The Market Cap tile — the All Day overview and every edition / player / team / set / series page — now states it, and its Burned cell names All Day's issuer-held figure for what it is, "N still sealed in packs" (it IS `badge_editions.hidden_in_packs` in `market_cap_edition_rows`; Top Shot keeps "still with the issuer"). The concierge has the same line in Common Questions: no upcoming All Day drops, sealed packs can still be bought and opened, the next NFL product is unannounced. News item on the overview. Test `allday-final-supply.test.tsx` (planted defect: reverting the Burned wording reds it).
+- **A supply ledger, starting today** (`20261212002425` + `…002501` + `…002530`). `badge_editions` is overwritten every morning, so RPC could not say how many All Day Moments were burned or unsealed last week. `allday_supply_daily` (per PT day × tier, `ALL` = collection) and `allday_supply_edition_changes` (one row per edition only when its counts changed; 12-11 = the 5,599-row baseline), written by `record_allday_supply_daily()` — pg_cron **999** `rpc-allday-supply-ledger` at 14:13 UTC (6:13 AM PST), after the badge read. It writes **nothing** and logs `ok=false` when fewer than 95 % of rows are from the last 30 h (a stale day is not a day with no burns). Pipeline `allday-supply-ledger`, cadence-watched (info). The first scheduled run read a `duration_ms` write the positive control caught (generated column) — fixed before any scheduled tick.
+- **Weekly paired read (lapsed since 12-02), `scripts/fmv-paired-read.sql`:** ≥ $1 band ALL published **67.3 vs naive 58.2** within ±25 % (wk 0, n 306) and 64.4 vs 61.8 (wk 1); WAPE 39.9 vs 48.3 · 44.6 vs 56.2 — published wins both weeks. ≥ $1 MEDIUM wk 0 −2.8 (inside the 3-pt rule; wk 1 +4.9). < $1 band ALL −1.4 / −4.0 with median ratio **1.71** (wk 0, n 2,684, $327 of sales) — the penny market is still stepping down and the < $1 band is judged on WAPE (86.1 vs 102.0, published better). **R125 does not reopen.** Next read ~12-18.
+
+**Next — prioritized for a closed catalogue**
+1. **Supply since the halt / since the ledger began** (reader on the ledger, from ~12-25 when 14 days exist): burns and sealed-pack drawdown per tier, per set and per edition; the edition page's Market Cap tile gains "−N burned in 30 days". Burns before 12-11 can only come from chain events (`AllDay.MomentNFTBurned`) — a Dune read; see item 3 for the credit question.
+2. **Top Owners / Top Collector Leaderboard for All Day** — the census pipeline is built and its All Day query (Dune **9205183**) is queued behind the 12-15 first-run check (docs/features/top-fans.md). A closed catalogue is the cheapest possible census: supply does not grow, so one run stays mostly true. After it lands, the parity rows "Edition: Top Owners" and "Player: Top Collectors" flip.
+3. **Founding Collector on RPC profiles** — Dapper's badge is "held a Moment on 2026-05-13". RPC can compute it from the same census (the latest Deposit per NFT as of the halt block) rather than guess from `sales`; do it inside the census run, not a separate spend. Show it only where computed, never inferred.
+4. ~~Gifting as a $0 purchase~~ — **measured 12-11, not a defect.** The 09-11 app added direct gifting. `moment_acquisitions` for All Day since 09-11: marketplace 26,480 · offer_accepted 88 · pack_pull 8 ($0 by rule) — **no transfer or gift row and no $0 purchase**, so a gifted Moment reaches the binder with no acquisition (cost unknown), not as a free buy. Re-open only if a transfer classifier is added.
+5. Standing: weekly paired read; the M2 instrument (accuracy gate) unchanged.
+
+**Parity changes recorded today:** Market Cap issuer-held split — ✗ → ✓ for All Day (the split is "sealed in packs"; All Day has no reserve concept, `numHiddenInPacks` from Atlas). The 10-26 note "no All Day issuer / pack-inventory source" was wrong: `allday-badge-ingest` has written `hidden_in_packs` daily since June.
 
 ## Where it stands
 
@@ -136,7 +161,7 @@ Read from a code sweep of every Top Shot-only branch (≈58 rows) and a DB check
 | Edition: Top Owners | ✓ (Dune index) | ✗ | wmc covers ~315 All Day wallets — a thin lower bound; needs an ownership walk before it can be shown honestly. A Dune walk for All Day would share the free plan's datapoint cap, which Top Shot's walk already fills to ~88 % — not possible without spend (no spend pre-revenue) |
 | Edition: insight chips | ✓ | ✓ (new, pass 2) | "N% scarcer than its set + tier" (`allday_scarcity_board`, family ≥ 3) and "Top bid N% of floor" (the page's own bid + floor) — each only when true for that edition |
 | Edition: parallel ladder · thin-parallel estimate | ✓ | ✗ | All Day editions are numeric ids with no `::sub` grouping |
-| Market Cap: issuer-held split | ✓ | ✗ | no All Day issuer / pack-inventory source |
+| Market Cap: issuer-held split | ✓ | ✓ (12-11) | All Day's issuer-held = Atlas `numHiddenInPacks` (`badge_editions.hidden_in_packs`), shown as "N still sealed in packs"; All Day has no reserve concept. The 10-26 "no source" was wrong — the daily badge read has carried it since June |
 | Player: season stats | ✓ | ✓ | ESPN NFL |
 | Player: Top Collectors | ✓ (rookie index) | ✗ | same wmc coverage limit as Top Owners |
 | Team: Squeeze & Scarcity | ✓ | ✓ (new, pass 3) | `get_team_squeeze` All Day arm over `badge_editions` locked / burned (same Atlas ingest); an edition with an unread count is left out, never shown as 0 %; ask = the verified floor. 12 rows on the Chiefs (10-26) |
