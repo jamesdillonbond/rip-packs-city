@@ -1,6 +1,31 @@
 # Candy MLB — collection roadmap (refreshed 2026-10-17, PT)
 > Dated snapshot; every number is a dated sample — re-derive before quoting. Canonical plan: [roadmap-2026-10-17.md](../roadmap-2026-10-17.md). Defects: [known-issues.md](../../reference/known-issues.md) (item text wins over this file).
 
+## ⭐ 2026-12-11 — the December ICON buyback, Candy's news, and what to build next (read first)
+
+Trevor, 12-11 4:17 PM PT: keep pushing the Candy roadmap — features specific to Candy and ones other collections have — and research the collection's recent news. Cowork cloud. Every number is a dated sample.
+
+**What changed at Candy since the 12-06 pass (sources at the end of the ledger entry)**
+- **The October 10 hack** took down Candy's old stack ("down to the studs"); the company rebuilt it in weeks with a two-person tech team (CEO Tad Smith, Real Vision at Breakpoint, published 12-05/12-06). A new candy.io went live 11-18 (new login, new MoonPay-backed Candy Wallet) and a redesigned site was due the week of 12-08. ~6 M collectibles for >1 M customers are on Solana (Metaplex Core, Arweave media).
+- **Licences:** exclusive MLB, non-exclusive MLBPA, Baseball Hall of Fame. **The DC Comics licence has ended** — the minted comics stay and keep trading; expect no new DC products.
+- **Announced for the relaunched site:** drops, standard auctions (live since 09-10), **reverse auctions**, search and purchase of Candy cards listed on outside marketplaces, and a **trading room for bartering**.
+- **ICON buyback, 11-29 → 12-11** ("Sell It Back"): 50¢ a 2026 ICON, 25¢ an older one, in Candy Credits, capped at $50K; the cards become Candy's.
+- **Tad's Gold Series pack auctions:** five sealed 2026 Gold Series packs (/36), one per theme, standard auctions on candy.io from $50, open 12-11 2 PM PT, closing daily 12-14 → 12-18 at 2 PM PT.
+
+**Shipped tonight**
+- 🚨 **The December buyback wallet ranked as Candy's #1 collector — fixed (`20261212002631`).** `8nD7st…7v7f` received the sold-back ICONs: 4,860 transactions 11-24 → 12-11 (1,375 on the last day), each a Core transfer signed by the card's owner and Candy, fee paid by Candy (8HRkR2… / 2K9BZn…), 20 different senders in 25 sampled; 8 of 8 sampled cards owned by it on chain; 12,216 cards, 0 trades. It was #1 on the holder board (6,141 serials), top owner of 449 editions and a Top Fan on 615 player pages (#1 on 80) and 31 team pages. Now `candy_buyback` in `candy_holder_board_exclusions` — the same evidence shape as October's `Bh43uN…`. Read back: holder board #1 is a real collector, 0 Top Fan rows (forced refresh), 2026 Base Series Candy-held 1,614 → 3,743.
+- **New: "ICONs sold back to Candy" on `/insights/candy-mlb` → Scarcity** (`mv_candy_buyback_board` + `candy_buyback_board`, `20261212003146` + `20261212003244`, pg_cron `rpc-refresh-candy-buyback-board` :19 hourly, watchlisted 6 h). One row per ICON set, a column per buyback window, Candy-holds total. At 4:35 PM PT: Nov–Dec **12,214** ICONs across 25 sets (2026 All-Star Game 4,010 · 2022 Leadoff 2,636 · 2026 Base 2,129 …), Oct **199**. ⚠ The October wallet now holds 2,739 NON-ICON assets (DC comics etc.) and only 1 of the 1,067 Base ICONs it held on 11-08 — it is a general Candy wallet now, so the board counts ICON sets only and says "still holds", never "ever sold back".
+
+**Found, not fixed**
+- **The next buyback window will use another new wallet, and nothing detects that.** Both windows' receivers were found by hand after they topped the boards. `check_candy_treasury_divergence` exists but has **no caller** (0 functions, 0 cron jobs, 0 code references). Wanted: a trust arm for "a non-excluded Candy wallet with ≥ 1,000 census cards, 0 market activity and ≥ 500 new rows in 7 days" (census-only, no chain read). Not built tonight: it is a full-body replace of the trust view.
+
+**Next — in order**
+1. **Buyback-wallet detector** (above). Falsifier: run it over 11-25 → 12-11 history and it must have flagged `8nD7st…` by 11-26.
+2. **Gold Series auction results** (close 12-14 → 12-18): when each closes, record the hammer price beside the Gold pack's market on `/candy-mlb/packs` — five first-party sealed-pack prices for a product with almost no secondary trades. candy.io answers the sandbox with `429`, so read it through Trevor's Chrome or the blog's results post.
+3. **Watch the relaunch for a bartering room / reverse auctions / Candy-side listings.** If candy.io exposes its own listings, they are a third venue for the floor (today: Magic Eden + OpenSea; Tensor 0 sales in 7 days).
+4. **DC is now a closed catalogue.** Candidate: a "licence ended" note on the DC brand pages (no new drops), once Trevor agrees.
+5. Carried from 12-06: thin-edition price rule; DC unit word; January RPC Index leg and Hot Floors re-read.
+
 ## ⭐ 2026-12-06 — Candy audit: holdings read from the chain, OpenSea buy links, and what is next (read first)
 
 Trevor, 12-06 ~9:46 AM PT: a full audit and QA of everything Candy, the roadmap, features to bring over, new ideas, pipeline improvements, and fix what turns up. Cowork cloud. Ledger: the two 12-06 ~10:10 AM PT entries. Every number is a dated sample.
