@@ -212,7 +212,8 @@ const PINS = [
     // 2026-11-26 (afternoon): the same rule, and every step it takes is written to fmv_offer_pull_log.
     // 2026-11-26 (2:10 PM): the Legendary / Ultimate skip also covers ASK_ONLY while a sale is inside 365 days;
     // 3:11 PM: narrowed to 180 days.
-    migration: "supabase/migrations/20261126231111_audit_20261126_topshot_offer_pull_legendary_ask_only_skip_180d.sql",
+    // 2026-12-12: 5+ sales with the newest inside 90 days -> never pulled below the lowest of the last 10 sales.
+    migration: "supabase/migrations/20261212232011_audit_20261212_topshot_offer_pull_recent_sale_floor.sql",
   },
   {
     // Added 2026-11-27. All Day offer pull: the Top Shot rule (gates, half floor, Legendary skip, log) on allday_open_offers.
@@ -2514,13 +2515,15 @@ const PINS = [
     // 2026-11-22: All Day reads the bid its trigger holds a cut at, so a held row is not re-cut (20261122214417).
     fn: "fmv_apply_thin_sale_haircut",
     test: "supabase/tests/fmv_apply_thin_sale_haircut.sql",
-    migration: "supabase/migrations/20261128045155_audit_20261127_candy_fmv_haircut_exempt.sql",
+    // 2026-12-12: an offer-pulled (_bidpull) price is never cut.
+    migration: "supabase/migrations/20261212234232_audit_20261212_fmv_haircut_skips_offer_pulled_prices.sql",
   },
   {
     // 2026-11-04 evening: the inline twin fmv-recalc step 8 calls — pinned for the first time with the bid stop.
     fn: "fmv_apply_thin_sale_haircut_for_editions",
     test: "supabase/tests/fmv_apply_thin_sale_haircut.sql",
-    migration: "supabase/migrations/20261128045155_audit_20261127_candy_fmv_haircut_exempt.sql",
+    // 2026-12-12: an offer-pulled (_bidpull) price is never cut.
+    migration: "supabase/migrations/20261212234232_audit_20261212_fmv_haircut_skips_offer_pulled_prices.sql",
   },
   {
     fn: "check_triggered_fmv_alerts",

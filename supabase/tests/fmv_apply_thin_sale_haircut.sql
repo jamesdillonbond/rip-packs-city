@@ -12,7 +12,9 @@
 -- the same counts but writes NOTHING — the operator preview).
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261128045155_audit_20261127_candy_fmv_haircut_exempt.sql — Candy MLB is never cut (its sales clear at or
+-- (supabase/migrations/20261212234232_audit_20261212_fmv_haircut_skips_offer_pulled_prices.sql — an offer-pulled (_bidpull)
+-- price is never cut (the 12-12 recent-sale floor sets it AT the lowest recent sale, which the haircut gate read as
+-- "an ask masquerading as a sale"); before that 20261128045155_audit_20261127_candy_fmv_haircut_exempt.sql — Candy MLB is never cut (its sales clear at or
 -- above the ask); before that 20261122214417_audit_20261122_allday_haircut_stops_recutting_rows_its_bid_floor_holds.sql — All Day reads the bid its trigger holds a cut at, so a held row is not
 -- re-cut; before that 20261105050000_audit_20261104_allday_low_haircut_075.sql — All Day LOW unknown depth 0.75 too; before that
 -- 20261105044500_audit_20261104_fmv_haircut_stops_at_the_live_bid.sql — both writers, the Top
@@ -101,6 +103,9 @@ BEGIN
       AND l.floor_price_usd IS NOT NULL
       AND COALESCE(l.sales_count_30d, 0) <= 2
       AND ABS(l.fmv_usd - l.floor_price_usd) < 0.01
+      -- 2026-12-12: an offer-pulled price (_bidpull) is never cut: it was already moved by the offer step, and since
+      -- 12-12 that step can floor it AT the lowest recent sale, which equals floor_price_usd by construction.
+      AND COALESCE(l.algo_version, '') !~ '_bidpull'
       AND l.confidence IN ('LOW','ASK_ONLY')
   ),
   cut AS (
@@ -166,6 +171,9 @@ BEGIN
       AND l.floor_price_usd IS NOT NULL
       AND COALESCE(l.sales_count_30d, 0) <= 2
       AND ABS(l.fmv_usd - l.floor_price_usd) < 0.01
+      -- 2026-12-12: an offer-pulled price (_bidpull) is never cut: it was already moved by the offer step, and since
+      -- 12-12 that step can floor it AT the lowest recent sale, which equals floor_price_usd by construction.
+      AND COALESCE(l.algo_version, '') !~ '_bidpull'
       AND l.confidence IN ('LOW','ASK_ONLY')
   ),
   cut AS (
@@ -257,6 +265,9 @@ BEGIN
       AND l.floor_price_usd IS NOT NULL
       AND COALESCE(l.sales_count_30d, 0) <= 2
       AND ABS(l.fmv_usd - l.floor_price_usd) < 0.01
+      -- 2026-12-12: an offer-pulled price (_bidpull) is never cut: it was already moved by the offer step, and since
+      -- 12-12 that step can floor it AT the lowest recent sale, which equals floor_price_usd by construction.
+      AND COALESCE(l.algo_version, '') !~ '_bidpull'
       AND l.confidence IN ('LOW','ASK_ONLY')
   ),
   cut AS (
@@ -327,6 +338,9 @@ BEGIN
       AND l.floor_price_usd IS NOT NULL
       AND COALESCE(l.sales_count_30d, 0) <= 2
       AND ABS(l.fmv_usd - l.floor_price_usd) < 0.01
+      -- 2026-12-12: an offer-pulled price (_bidpull) is never cut: it was already moved by the offer step, and since
+      -- 12-12 that step can floor it AT the lowest recent sale, which equals floor_price_usd by construction.
+      AND COALESCE(l.algo_version, '') !~ '_bidpull'
       AND l.confidence IN ('LOW','ASK_ONLY')
   ),
   cut AS (
@@ -542,6 +556,22 @@ SELECT _assert_eq((SELECT rows_examined::text||'|'||rows_haircut FROM fmv_apply_
   '4|1', 'twin: the three Candy rows are examined and not cut; the other collection is');
 SELECT _assert_eq((SELECT string_agg(right(edition_id::text,2)||'='||fmv_usd||'|'||algo_version, ' ' ORDER BY edition_id) FROM fmv_snapshots),
   'a1=100|cy a2=100|cy a3=100|cy a4=55.00|cy_haircut', 'Candy prices and algo_version untouched by both writers; other collection still cut 0.55');
+
+-- 2026-12-12: an offer-pulled price (_bidpull) is not a candidate in either writer — the recent-sale floor puts it AT the
+-- lowest recent sale, so fmv = floor no longer means "an ask masquerading as a sale". b1 pulled -> untouched; b2 the
+-- same row without the suffix -> still cut (Top Shot LOW, depth NULL -> 0.75).
+DELETE FROM fmv_snapshots; DELETE FROM offers;
+INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, floor_price_usd, sales_count_30d, listing_count, confidence, computed_at, algo_version) VALUES
+  ('00000000-0000-0000-0000-0000000000b1','95f28a17-224a-4025-96ad-adf8a4c63bfd', 7,7, 0,NULL,'LOW', now(), '1.8.3_bidpull'),
+  ('00000000-0000-0000-0000-0000000000b2','95f28a17-224a-4025-96ad-adf8a4c63bfd', 7,7, 0,NULL,'LOW', now(), '1.8.3');
+SELECT _assert_eq((SELECT rows_examined::text||'|'||rows_haircut FROM fmv_apply_thin_sale_haircut('95f28a17-224a-4025-96ad-adf8a4c63bfd'::uuid, false)),
+  '1|1', 'only the unpulled row is a candidate, and it is cut');
+UPDATE fmv_snapshots SET fmv_usd = 7, algo_version = '1.8.3' WHERE edition_id = '00000000-0000-0000-0000-0000000000b2';
+SELECT _assert_eq((SELECT rows_examined::text||'|'||rows_haircut FROM fmv_apply_thin_sale_haircut_for_editions(
+    ARRAY['00000000-0000-0000-0000-0000000000b1','00000000-0000-0000-0000-0000000000b2']::uuid[], false)),
+  '1|1', 'twin: the same');
+SELECT _assert_eq((SELECT string_agg(right(edition_id::text,2)||'='||fmv_usd||'|'||algo_version, ' ' ORDER BY edition_id) FROM fmv_snapshots),
+  'b1=7|1.8.3_bidpull b2=5.25|1.8.3_haircut', 'the pulled price and its algo_version are untouched');
 
 SELECT '✓ fmv_apply_thin_sale_haircut invariants pass' AS result;
 ROLLBACK;

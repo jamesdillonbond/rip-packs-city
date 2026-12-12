@@ -22,8 +22,12 @@
 --   8. (2026-11-26) every price the pull step acted on or skipped leaves one public.fmv_offer_pull_log row with
 --      the PRE-pull price, the offer and the outcome ('pulled' | 'floored' | 'skipped'); a price the step never
 --      considered leaves none; and a log write that fails does not fail the price.
+--  10. (2026-12-12) an edition with 5+ market sales, the newest within 90 days, is never pulled below the lowest of
+--      its last 10 sales, capped at the pre-pull price (the Terry Porter The Tour case: ASK_ONLY $10 with a $2 offer
+--      was $2.99, sales $7-$15 -> $7.00, logged 'floored'); newest sale 120 days old, or only 4 sales: still $2.99;
+--      a recent low above the pre-pull price never raises it ($10 stays $10, untagged, no log row).
 -- The function DDL is VERBATIM from
--- supabase/migrations/20261126231111_audit_20261126_topshot_offer_pull_legendary_ask_only_skip_180d.sql;
+-- supabase/migrations/20261212232011_audit_20261212_topshot_offer_pull_recent_sale_floor.sql;
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift. Runs in a rolled-back transaction.
 
 BEGIN;
@@ -31,7 +35,7 @@ BEGIN;
 CREATE TABLE public.offers (
   collection_id uuid, edition_id uuid, offer_amount_usd numeric, status text, offer_type text, expires_at timestamptz
 );
-CREATE TABLE public.sales_market (edition_id uuid, sold_at timestamptz DEFAULT now());
+CREATE TABLE public.sales_market (edition_id uuid, sold_at timestamptz DEFAULT now(), price_usd numeric);
 CREATE TABLE public.editions (id uuid, tier text);
 CREATE TABLE public.fmv_comparable_estimates (
   edition_id uuid, baseline_kind text, n_set integer, est_usd numeric, computed_at timestamptz
@@ -57,6 +61,9 @@ declare
   v_tier text;
   v_pre numeric;
   v_outcome text;
+  v_n int;
+  v_low numeric;
+  v_last timestamptz;
 begin
   if new.collection_id = c_topshot
      and new.confidence in ('ASK_ONLY', 'LOW')
@@ -100,6 +107,25 @@ begin
         v_outcome := 'pulled';
         if new.confidence = 'LOW' and v_new < round(0.5 * new.fmv_usd, 2) then
           v_new := round(0.5 * new.fmv_usd, 2);
+          v_outcome := 'floored';
+        end if;
+        -- 2026-12-12 (Trevor: Terry Porter The Tour, 140 sales never under $7, published $2.99 off a $2 offer):
+        -- an edition with 5+ market sales, the newest within 90 days, is never pulled below the LOWEST of its
+        -- last 10 sales (capped at the pre-pull price). Study: every 2026 Top Shot edition offer under half the
+        -- recent median (06-04 -> 11-11, one case per edition per month, n 7,051): next sale within +/-25 %
+        -- 26.6 -> 58.3 %, WAPE 0.481 -> 0.325, sale > 2x the price 32.3 -> 6.3 %, price > 2x the sale 0.3 -> 2.0 %;
+        -- held in every month and tier, active and cold. Holdout 11-12 -> 11-25 (n 1,040): 26.8 -> 55.6 %, WAPE
+        -- 0.531 -> 0.357. The edge fades with the age of the last sale (0-30 d 62 vs 25 %, 31-90 d 52 vs 34 %,
+        -- 91-180 d a wash, 181+ d worse), hence 90 days. Research table audit_20261212_lowball_offer_study.
+        select count(*), min(z.p), max(z.t) into v_n, v_low, v_last
+          from (select s.price_usd as p, s.sold_at as t
+                  from public.sales_market s
+                 where s.edition_id = new.edition_id and s.price_usd > 0
+                 order by s.sold_at desc
+                 limit 10) z;
+        if v_n >= 5 and v_last > now() - interval '90 days'
+           and v_new < least(round(v_low, 2), v_pre) then
+          v_new := least(round(v_low, 2), v_pre);
           v_outcome := 'floored';
         end if;
         if v_new < new.fmv_usd then
@@ -203,6 +229,22 @@ INSERT INTO public.offers VALUES
   ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'b0000000-0000-0000-0000-0000000000c1', 40.00, 'open', 'edition', NULL),
   ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'b0000000-0000-0000-0000-0000000000c2', 40.00, 'open', 'edition', NULL);
 
+-- 2026-12-12 (case 10): p1 Porter-like (10 sales $7-$15, newest 74 d); p2 newest sale 120 d; p3 only 4 sales;
+-- p4 recent low $12 above the $10 pre-pull price. Every one ASK_ONLY $10 with a $2 offer (pull alone -> $2.99).
+INSERT INTO public.sales_market (edition_id, sold_at, price_usd)
+SELECT 'b0000000-0000-0000-0000-0000000000d1'::uuid, now() - (74 + g * 20) * interval '1 day', 7 + g * 0.8 FROM generate_series(0, 9) g
+UNION ALL
+SELECT 'b0000000-0000-0000-0000-0000000000d2'::uuid, now() - (120 + g * 20) * interval '1 day', 7 + g * 0.8 FROM generate_series(0, 9) g
+UNION ALL
+SELECT 'b0000000-0000-0000-0000-0000000000d3'::uuid, now() - (10 + g * 5) * interval '1 day', 7 + g FROM generate_series(0, 3) g
+UNION ALL
+SELECT 'b0000000-0000-0000-0000-0000000000d4'::uuid, now() - (10 + g * 5) * interval '1 day', 12 + g FROM generate_series(0, 9) g;
+INSERT INTO public.offers VALUES
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'b0000000-0000-0000-0000-0000000000d1', 2.00, 'open', 'edition', NULL),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'b0000000-0000-0000-0000-0000000000d2', 2.00, 'open', 'edition', NULL),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'b0000000-0000-0000-0000-0000000000d3', 2.00, 'open', 'edition', NULL),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'b0000000-0000-0000-0000-0000000000d4', 2.00, 'open', 'edition', NULL);
+
 INSERT INTO public.fmv_snapshots (edition_id, collection_id, confidence, fmv_usd, algo_version) VALUES
   ('b0000000-0000-0000-0000-00000000000b', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'LOW', 125, 'x'),
   ('b0000000-0000-0000-0000-00000000000c', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'LOW', 60, 'x'),
@@ -220,7 +262,11 @@ INSERT INTO public.fmv_snapshots (edition_id, collection_id, confidence, fmv_usd
   ('b0000000-0000-0000-0000-000000000009', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'LOW', 125, 'x'),
   ('b0000000-0000-0000-0000-00000000000a', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'ASK_ONLY', 125, 'x'),
   ('b0000000-0000-0000-0000-0000000000c1', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'ASK_ONLY', 125, 'x'),
-  ('b0000000-0000-0000-0000-0000000000c2', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'ASK_ONLY', 125, 'x');
+  ('b0000000-0000-0000-0000-0000000000c2', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'ASK_ONLY', 125, 'x'),
+  ('b0000000-0000-0000-0000-0000000000d1', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'ASK_ONLY', 10, 'x'),
+  ('b0000000-0000-0000-0000-0000000000d2', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'ASK_ONLY', 10, 'x'),
+  ('b0000000-0000-0000-0000-0000000000d3', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'ASK_ONLY', 10, 'x'),
+  ('b0000000-0000-0000-0000-0000000000d4', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'ASK_ONLY', 10, 'x');
 
 DO $$
 DECLARE r record;
@@ -284,10 +330,27 @@ BEGIN
   PERFORM _assert_eq(r.fmv_usd::text, '53.18', 'a Legendary ASK-ONLY price that has never sold is still pulled');
   PERFORM _assert_eq(r.algo_version, 'x_bidpull', 'tagged _bidpull');
 
-  -- case 8: the log. b2 b5 ba bc be c1 c2 pulled, b9 floored, bb bd bf skipped; b1 (offer under the gate) and b8 leave none.
-  PERFORM _assert_eq((SELECT count(*)::text FROM public.fmv_offer_pull_log), '11', 'one log row per price the step acted on or skipped');
+  -- case 10: the recent-sale floor.
+  SELECT * INTO r FROM public.fmv_snapshots WHERE edition_id = 'b0000000-0000-0000-0000-0000000000d1';
+  PERFORM _assert_eq(r.fmv_usd::text, '7.00', 'a long-traded edition is not pulled below its lowest recent sale (the Porter The Tour case; pull alone 2.99)');
+  PERFORM _assert_eq(r.algo_version, 'x_bidpull', 'tagged _bidpull');
+  SELECT * INTO r FROM public.fmv_snapshots WHERE edition_id = 'b0000000-0000-0000-0000-0000000000d2';
+  PERFORM _assert_eq(r.fmv_usd::text, '2.99', 'newest sale 120 days old: no floor, the pull stands');
+  SELECT * INTO r FROM public.fmv_snapshots WHERE edition_id = 'b0000000-0000-0000-0000-0000000000d3';
+  PERFORM _assert_eq(r.fmv_usd::text, '2.99', 'only 4 sales: no floor');
+  SELECT * INTO r FROM public.fmv_snapshots WHERE edition_id = 'b0000000-0000-0000-0000-0000000000d4';
+  PERFORM _assert_eq(r.fmv_usd::text, '10', 'a recent low above the pre-pull price never raises it');
+  PERFORM _assert_eq(r.algo_version, 'x', 'and leaves it untagged');
+  PERFORM _assert_eq((SELECT outcome || '|' || pre_fmv_usd || '|' || bid_usd || '|' || fmv_usd FROM public.fmv_offer_pull_log WHERE edition_id = 'b0000000-0000-0000-0000-0000000000d1'),
+    'floored|10|2.00|7.00', 'the floored row keeps the pre-pull price and the offer');
+  PERFORM _assert_eq((SELECT count(*)::text FROM public.fmv_offer_pull_log WHERE edition_id = 'b0000000-0000-0000-0000-0000000000d4'),
+    '0', 'an unchanged price leaves no log row');
+
+  -- case 8: the log. b2 b5 ba bc be c1 c2 d2 d3 pulled, b9 d1 floored, bb bd bf skipped; b1 (offer under the gate), b8
+  -- and d4 (unchanged) leave none.
+  PERFORM _assert_eq((SELECT count(*)::text FROM public.fmv_offer_pull_log), '14', 'one log row per price the step acted on or skipped');
   PERFORM _assert_eq((SELECT string_agg(outcome || ':' || n, ' ' ORDER BY outcome) FROM (SELECT outcome, count(*) n FROM public.fmv_offer_pull_log GROUP BY 1) z),
-    'floored:1 pulled:7 skipped:3', 'outcomes');
+    'floored:2 pulled:9 skipped:3', 'outcomes');
   PERFORM _assert_eq((SELECT pre_fmv_usd || '|' || bid_usd || '|' || fmv_usd || '|' || tier FROM public.fmv_offer_pull_log WHERE edition_id = 'b0000000-0000-0000-0000-000000000009'),
     '125|40.00|62.50|RARE', 'a floored row keeps the PRE-pull price (it cannot be rebuilt from the published one)');
   PERFORM _assert_eq((SELECT outcome || '|' || pre_fmv_usd || '|' || fmv_usd FROM public.fmv_offer_pull_log WHERE edition_id = 'b0000000-0000-0000-0000-00000000000b'),
