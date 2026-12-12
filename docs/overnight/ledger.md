@@ -25,7 +25,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - Tests: `allday-final-supply.test.tsx` pins the board in the enum and the route; the 54 concierge test files pass.
 - **Revert:** revert this commit (by message).
 
-### 2026-12-11 · 6:20 PM PT — ⚡ code — CI repair: the binder imports `sneakerHref` from pure `lib/flow-items/format.ts`, not from the server reader (Cowork cloud)
+### 2026-12-11 · 5:50 PM PT — ⚡ code — CI repair: the binder imports `sneakerHref` from pure `lib/flow-items/format.ts`, not from the server reader (Cowork cloud)
 
 - **Why:** CI on `7391e33` red on `client-modules-never-reach-lib-supabase` — the "use client" binder reached `lib/supabase` through `sneakerz-read.ts`. Census by hand 5:40 PM PT ok: 20,595 Sneakerz located in 3,743 wallets, Ballerz unchanged (9,776 read).
 - **Revert:** `git revert` the commit titled "ballerz: binder takes sneakerHref from the pure format module".
@@ -35,7 +35,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Sniper filter:** `components/ufc/UfcCardFilterChip.tsx` (`useUfcCardFilter`) on `/ufc/sniper` — "On the UFC 335 card · N fighters" toggles `filterSniperDeals`' `fighterKeys`; `?card=1` deep-links it. Complete, not a sample (the UFC sniper reads the whole Aptos book). Three states: loading waits; a failed card read with `?card=1` says "every ask is shown"; no card → no chip. The overview Fight Card links "Every Aptos ask for this card →" to it before the fight (not after). Tests +4 (21 in `__tests__/ufc-fight-card.test.tsx`).
 - **Revert:** code — `git revert` the commit "UFC Strike: sniper 'On the card' filter …". Merge — re-insert the three players rows (external_ids `ufc_strike-bobby-green`, `ufc_strike-daniel-hooker`, `ufc_strike-jailton-malhadinho`), repoint the four editions (`BOBBY-GREEN-UFC-271-STRIKING-1500`, `BOBBY-GREEN-UFC-FIGHT-NIGHT-AUG-1-2020-STRIKING-597`, `DANIEL-HOOKER-UFC-290-STRIKING-750`, `JAILTON-MALHADINHO-UFC-FIGHT-NIGHT-FEB-5-2022-KO-TKO-474`) and their labels, `DELETE FROM player_name_aliases WHERE note = 'audit_20261211 ufc twin merge'`.
 
-### 2026-12-11 · 5:55 PM PT — 🗄 migrations `20261212010444` / `…010451` / `…010458` / `…010856` + 🗂 data + ⚡ code — BALLERZ Sneakerz: catalog, census, sales, pages, binder team matches, sitemap (Cowork cloud; Trevor: "Keep going" on the BALLERZ roadmap)
+### 2026-12-11 · 5:35 PM PT — 🗄 migrations `20261212010444` / `…010451` / `…010458` / `…010856` + 🗂 data + ⚡ code — BALLERZ Sneakerz: catalog, census, sales, pages, binder team matches, sitemap (Cowork cloud; Trevor: "Keep going" on the BALLERZ roadmap)
 
 - **DB:** `sneakerz_templates` (anon SELECT) + `get_sneakerz_facets()`, `get_sneaker_profile(bigint)`, `get_sneakerz_summary(int)` (service_role only; anon EXECUTE false); `flow_items` / `flow_item_sales` kind CHECK + `'sneaker'` (NOT VALID, then VALIDATE); `rarity_tier` generated sort column.
 - **Data:** 20,735 set-7 templates read from Gaia in the cloud session, committed as `docs/research/sneakerz-templates-gaia-set7-2026-12-11.json` (`e54a200`, md5 `ff60bc04…`), fetched by the DB with `net.http_get` and inserted (20,735 rows, md5 matched).
