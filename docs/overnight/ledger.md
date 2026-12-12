@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:05 PM PT — 🗄 migration `20261212020341` + ⚡ code — MFL Club pages: "Owner" (Cowork cloud; Trevor: "Keep going" on the MFL roadmap)
+
+- New `get_mfl_club_owner(club_id)` (service_role only): the Club's holder (or the buyer of a sale after RPC's last holder check), username, kind, and what that wallet holds from `mfl_wallet_holdings` (Players, Clubs, best-11 average, 85+ count, the 11 best Players). Worst case ~24k buffers / 83 ms (a 4,800-Player wallet).
+- Club page section "Owner": holder linked to the binder, the wallet's count + best 11, worded as the wallet's Players, never the Club's lineup (MFL assigns Players to Clubs in the game). Three states: failed read · no holder recorded · wallet not counted yet.
+- Revert: `drop function public.get_mfl_club_owner(bigint);` + revert the code commit (find by message "MFL Club pages: Owner").
+
 ### 2026-12-11 · 6:00 PM PT — 🗄 migration `20261212015218` + ⏱ pg_cron + ⚡ code — MFL Player pages: "Listed now" (Cowork cloud; Trevor: "Keep going" on the MFL roadmap)
 
 - New table `mfl_open_listings_cache` (latest complete listings walk, 4,150 rows at first fill), `mfl_refresh_open_listings_cache()` (rebuilds only when a newer complete walk exists; writes first, then retires older-walk rows), pg_cron `mfl-open-listings-cache` at :07/:27/:47, and `get_mfl_similar_listings(player_id, limit)` (same rating + position group, this Player first, sold-since dropped, nothing when the walk is >30 h old) — 1,188 buffers / 19 ms vs 43,556 / 15.9 s for the uncached read.
