@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 5:55 PM PT — ⚡ code — concierge: Panini set progress answers carry players held and rank among holders (Cowork cloud; Trevor: "Keep going")
+
+- **What:** `readPaniniSetCompletionForConcierge` reads `get_panini_set_ranks` once per product shown and adds `players_in_set`, `players_held`, `rank_among_holders`, `holders` to each set; a failed rank read leaves them off and its `rank_note` forbids stating a rank. Test: `concierge-panini-set-completion`.
+- **Revert:** revert the commit by message ("concierge: panini set rank").
+
 ### 2026-12-11 · 5:50 PM PT — 🗄 migrations `20261212014837` · `20261212014852` · `20261212014955` + ⚡ code — Panini Set Completers refresh applied (owner slices); Sets tab shows players held and rank (Cowork cloud; Trevor: "Keep going")
 
 - **Applied (Trevor present to confirm):** `20261212014837` — `refresh_panini_set_completers_step(90)` + `rebuild_panini_set_completers()` (SECURITY DEFINER, anon/authenticated EXECUTE false, verified), job 1003 `rpc-panini-set-completers` as `cron_heavy` at :06/:16/…/:56; a finished cycle rests 20 h. `20261212014852` drops the unscheduled one-pass `refresh_panini_set_completers()`. The 5:10 PM entry's "not applied" line is superseded.
