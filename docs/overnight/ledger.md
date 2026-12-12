@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:44 PM PT — ⚡ code — Candy: DC licence-ended note on the DC brand page + concierge; concierge reads Candy Set Completers and the ICON buyback board (Cowork cloud; Trevor: "Do it all")
+- **DC:** `/candy-mlb/property/dc` shows "Candy's DC Comics licence has ended, so no new DC releases are coming. The comics already minted stay on the chain and keep trading." with its source (Candy CEO Tad Smith, TokenPost, December 2026 — https://www.tokenpost.com/news/business/69443). One module, `lib/candy/licence-notes.ts`; the concierge's Candy line carries the same text and is told never to promise new DC drops. Other brands: no note.
+- **Concierge `get_insight_board`:** new boards `candy_set_completers` (the public route) and `candy_buyback` (`candy_buyback_board`, service role; answers say the cards are what Candy STILL holds, never the total ever sold back; a failed read is an error). The Top-Shot-only `set_completers` refused on a Candy question now names `candy_set_completers`.
+- **Held, not applied:** `get_candy_set_ranks` + `candy_set_owner_counts` (players held and rank on the Sets tab / concierge, Panini parity) — the migration's confirmation prompt timed out with Trevor away; nothing applied, file not committed.
+- Tests: `concierge-candy-boards-1211` (new), `candy-properties` (+1). tsc clean, lint ratchet 150 = baseline, flex/unbounded-reads/egress checks clean, 166 concierge/candy test files green before the rebase.
+- **Revert:** revert the commit by message ("candy: DC licence note").
+
 ### 2026-12-11 · 7:42 PM PT — ⚡ code — BALLERZ: a past Rumble week nobody resolved says so (was "so far") (Cowork cloud; Trevor: "Keep going")
 
 - **What:** live check 7:45 PM PT showed Baller #8567's week 4 as "entered, 2 in the field so far" while the Rumble is in week 10 — that week was never resolved on chain. The summary now carries `rumbleWeek`; a past unresolved week reads "entered with N in the field; that week was never decided on chain". (The Rumble lists also went live with `f6ab6f2`; `cec3c0f`'s own build failed on another session's test types, fixed by `f6ab6f2`.)

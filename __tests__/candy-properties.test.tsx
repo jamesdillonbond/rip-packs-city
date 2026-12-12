@@ -22,6 +22,7 @@ import { EMPTY_CANDY_SQUEEZE } from "@/lib/insights/candy-parity-boards"
 import { CandyPropertyGridView } from "@/components/collection/CandyPropertyGrid"
 import CandyPropertyBody from "@/components/entity/CandyPropertyBody"
 import { getCollection } from "@/lib/collections"
+import { candyLicenceNote } from "@/lib/candy/licence-notes"
 
 afterEach(cleanup)
 
@@ -120,6 +121,21 @@ describe("Candy property page", () => {
     expect(container.querySelector('[data-testid="candy-property-subjects"]')).toBeNull()
     expect(container.textContent?.toLowerCase()).not.toContain("property")
     expect(container.textContent).not.toContain("$0")
+  })
+  it("says Candy's DC licence has ended, with its source, on DC only (12-11)", () => {
+    const p = toCandyPropertyPage(page)!
+    expect(p.slug).toBe("dc")
+    const { getByTestId, unmount } = render(<CandyPropertyBody collection="candy-mlb" collectionLabel="Candy" page={p} />)
+    const note = getByTestId("candy-property-licence-note")
+    expect(note.textContent).toContain("licence has ended")
+    expect(note.textContent).toContain("no new DC releases")
+    expect(note.querySelector("a")?.getAttribute("href")).toBe("https://www.tokenpost.com/news/business/69443")
+    unmount()
+    const { container } = render(<CandyPropertyBody collection="candy-mlb" collectionLabel="Candy" page={{ ...p, slug: "mlb", name: "MLB" }} />)
+    expect(container.querySelector('[data-testid="candy-property-licence-note"]')).toBeNull()
+    expect(candyLicenceNote("mlb")).toBeNull()
+    expect(candyLicenceNote("constructor")).toBeNull()
+    expect(candyLicenceNote(null)).toBeNull()
   })
 })
 

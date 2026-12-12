@@ -13,6 +13,7 @@ import Breadcrumbs from "@/components/entity/Breadcrumbs"
 import { scrollRegion } from "@/lib/a11y/scroll-region"
 import { slugifyPlayerName } from "@/lib/entity-labels"
 import { subjectPlural } from "@/lib/property-words"
+import { candyLicenceNote } from "@/lib/candy/licence-notes"
 import { candySeasonSpan, groupCandyCollections, type CandyPropertyCollection, type CandyPropertyPage } from "@/lib/candy/properties"
 
 const cell: CSSProperties = { padding: "6px 8px", fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-secondary)", borderBottom: "1px solid var(--rpc-border-subtle, var(--rpc-border))" }
@@ -71,6 +72,7 @@ export default function CandyPropertyBody({
   const subjects = subjectPlural(p.subject_word)
   const groups = groupCandyCollections(p.collections)
   const grouped = groups.length > 1
+  const licence = candyLicenceNote(p.slug)
   return (
     <div data-testid="candy-property">
       <Breadcrumbs items={[{ name: collectionLabel, href: `/${collection}/overview` }, { name: p.name }]} />
@@ -89,6 +91,18 @@ export default function CandyPropertyBody({
           {p.computed_at ? ` · updated ${relTime(p.computed_at)}` : ""}
         </div>
       </header>
+
+      {licence ? (
+        <p
+          data-testid="candy-property-licence-note"
+          style={{ margin: "12px 0 0", padding: "10px 12px", border: "1px solid var(--rpc-border)", borderRadius: 6, fontSize: 13, lineHeight: 1.5, color: "var(--rpc-text-secondary)" }}
+        >
+          {licence.text}{" "}
+          <a href={licence.sourceUrl} target="_blank" rel="noopener noreferrer" className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-muted)" }}>
+            Source: {licence.source}
+          </a>
+        </p>
+      ) : null}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginTop: 14 }}>
         <StatCell label="Cards" value={fmtCount(p.cards)} sub="in circulation, per the chain" />
