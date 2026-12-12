@@ -55,6 +55,9 @@ describe("All Day final-supply framing", () => {
   it("the concierge prompt carries the closed-catalogue line", () => {
     const src = readFileSync("app/api/support-chat/route.ts", "utf8")
     expect(src).toContain("${ALLDAY_FINAL_SUPPLY_CONCIERGE}")
-    expect(src).toMatch(/import \{ ALLDAY_FINAL_SUPPLY_CONCIERGE \} from "@\/lib\/allday-final-supply"/)
+    // 2026-12-11 "Keep going": the allday_supply board is offered and routed.
+    expect(src).toContain('if (toolInput.board === "allday_supply") {')
+    expect(src).toMatch(/"allday_scarcity", "allday_supply", "topshot_pack_market"/)
+    expect(src).toMatch(/import \{ ALLDAY_FINAL_SUPPLY_CONCIERGE[^}]*\} from "@\/lib\/allday-final-supply"/)
   })
 })
