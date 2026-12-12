@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 7:45 AM PT — 🗄 migration `20261212154247` — Panini packs link to the largest same-name product, and a later run cannot swap a same-name link (Cowork cloud; Trevor: "Keep working through anything still unresolved from this thread")
+
+- **Found:** pack 1067 (Track Kings) had moved from 2462 (530 cards) to its insert line 2336 (9) overnight. The collector walk had named all four Track Kings set ids after one collection, and the ingest route links packs by name, last row wins. Estate-wide: 21 shared names, 56 packs on a smaller product, often one with 0 cards — NWSL 1065 → 2469 (undoing the 11-22 hand link to 2478), 2023 Prizm Football → 2007 (7 cards; base 1940 has 1,453).
+- **Shipped:** the 56 relinked to the same-name product with the most catalogued cards; trigger `panini_pack_state_resolve_product_trg` keeps an existing same-name link on every later write, else picks the largest. Controls (rolled back): route-style overwrite 1067 → 2336 held at 2462; unique-name Mangaverse 1069 → 2465 untouched; NULL 1065 re-offered 2469 resolved to 2478. 0 shared-name packs left off the largest. anon EXECUTE false.
+- **Impact:** no published Rip EV changed (0 of the 56 modeled; previewed in a rolled-back block first). The pack EV models pool cards by the one linked set id, so this keeps a future model off an insert line's cards. Open: pool the whole same-name group.
+- **Revert:** `DROP TRIGGER IF EXISTS panini_pack_state_resolve_product_trg ON public.panini_pack_state; DROP FUNCTION IF EXISTS public.panini_pack_state_resolve_product();` (the route's next pack write re-links by name); `git revert` the commit titled "panini: packs link to the largest same-name product".
+
 ### 2026-12-12 · 7:42 AM PT — 🗄 migration `20261212153814` + ⚡ code — Panini: licensed-era line removed (Trevor: "I don't think we need to differentiate what's licensed or not")
 
 - **Code:** product pages no longer say a product was issued under the NBA / NFL licence — `lib/panini/league-licence.ts` + its test and `readPaniniProductFirstSale` removed; the "Licensed-era products" news item dropped. `component-PaniniProductBody` test now pins that no product page makes a licence claim.
