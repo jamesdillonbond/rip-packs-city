@@ -530,6 +530,15 @@ const CARDS: Card[] = [
           cta: "Open Panini set completers",
           available: true,
         },
+        {
+          slug: "/insights/panini-new-collectors",
+          eyebrow: "Panini · Live",
+          title: "Panini New Collectors",
+          blurb:
+            "Who is entering Panini Blockchain each month — first marketplace purchases, what new collectors spend, the products and players that bring them in, and how many come back.",
+          cta: "Open Panini new collectors",
+          available: true,
+        },
       ]
     : []),
 ]

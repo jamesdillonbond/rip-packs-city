@@ -273,6 +273,14 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     publicApi: true,
   },
   {
+    slug: "panini-new-collectors",
+    kind: "dataset",
+    name: "Panini New Collectors",
+    description:
+      "Collectors making their first Panini Blockchain marketplace purchase each month, what they spend, the products and players that bring them in, and how many come back — from every Panini sale RPC has on record since 2021.",
+    publicApi: true,
+  },
+  {
     slug: "panini-premiums",
     kind: "dataset",
     name: "Panini Premiums",

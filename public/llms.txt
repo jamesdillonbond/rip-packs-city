@@ -58,6 +58,7 @@ Each board is a schema.org Dataset (or WebApplication for the wallet tools); mos
 - /insights/candy-mlb — Candy MLB ICONs. 2026 MLB Base Series ICONs (Candy Digital / Solana): secondary FMV, best offers, bid-ask spread, pack EV, holder concentration.
 - /insights/panini-squeeze — Panini WC Prizm Squeeze. Which 2026 Panini Prizm World Cup cards are still sealed — remaining supply, rip %, FMV and sealed-dollar exposure.
 - /insights/panini-set-completers — Panini Set Completers. Every Panini set ranked by collectors holding a card of every player in it, one card away, and the leading username (counts are floors). JSON: /api/public/insights/panini-set-completers.
+- /insights/panini-new-collectors — Panini New Collectors. Collectors making their first Panini marketplace purchase each month, what they spend, gateway products and players, and how many come back (newest months still arriving). JSON: /api/public/insights/panini-new-collectors.
 - /insights/panini-premiums — Panini Premiums. What numbered Panini parallels command over the common base, and what #1 / perfect-mint serials sold for.
 
 ## Cross-collection hubs

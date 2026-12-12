@@ -126,7 +126,8 @@ describe("rollback direction — flipping the flag off re-gates the launch", () 
     const added = [...offUrls].filter((u) => !onUrls.has(u))
     // + panini-premiums (2026-10-10): the second PANINI_PUBLIC-gated board.
     // + panini-set-completers (2026-12-11): the third PANINI_PUBLIC-gated board.
-    expect(removed).toEqual([`${BASE}/insights/candy-mlb`, `${BASE}/insights/panini-squeeze`, `${BASE}/insights/panini-premiums`, `${BASE}/insights/panini-set-completers`].sort())
+    // + panini-new-collectors (2026-12-11 evening): the fourth.
+    expect(removed).toEqual([`${BASE}/insights/candy-mlb`, `${BASE}/insights/panini-squeeze`, `${BASE}/insights/panini-premiums`, `${BASE}/insights/panini-set-completers`, `${BASE}/insights/panini-new-collectors`].sort())
     expect(added, "turning a launch flag OFF must never ADD a url").toEqual([])
     expect(offUrls.has(`${BASE}/candy-mlb/overview`), "registry-published, not flag-controlled").toBe(true)
     expect(offUrls.has(`${BASE}/candy-mlb/market`), "registry-published, not flag-controlled").toBe(true)
