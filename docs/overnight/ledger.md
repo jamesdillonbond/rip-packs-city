@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 4:59 PM PT — 🗄 migrations `20261212005313` / `20261212005413` + ⚡ code — NFL All Day "Supply today" panel on the scarcity board; supply ledger gated on the supply read itself (Cowork cloud; Trevor: "Keep going")
+
+- **Panel:** `/insights/allday-scarcity` gains a server-rendered per-tier supply table (editions, minted, burned %, sealed in packs %, collector-held, of which locked) from `get_allday_supply_summary(p_days)` (SECDEF, service role only). One-day ledger → "daily supply record starts Dec 11, 2026", never "0 burned since"; from a second day, "Since <day>: N burned, M unsealed". Fails alone. Files: `lib/insights/allday-supply.ts`, `components/insights/AllDaySupplyPanel.tsx`, the board client's `supplySlot`; test `__tests__/allday-supply-panel.test.tsx`.
+- **Gate fix:** `record_allday_supply_daily()` now requires an ok `allday-badge-ingest` run in the last 30 h covering ≥ 95 % of editions (was: badge `updated_at` within 30 h, which the low-ask writers also bump). `read_at` = that run's start; 12-11's rows re-stamped to 4:37 AM PT.
+- **Revert:** `DROP FUNCTION public.get_allday_supply_summary(integer);` + re-apply the function from `20261212002501`; revert the code commit (by message).
+
 ### 2026-12-11 · 4:40 PM PT — 🗄 migrations `20261212002631` + `20261212003146` + `20261212003244` + ⚡ code — Candy's December ICON-buyback wallet stops ranking as the #1 collector; new "ICONs sold back to Candy" table on the Candy board (Cowork cloud; Trevor: "continue … our Candy roadmap … Do research on recent updates and news from the collection")
 
 - **Found:** Candy's "Sell It Back" buyback (blog 11-29, window to 12-11) sent the sold-back ICONs to a new wallet, `8nD7st…7v7f`. Chain: 4,860 transactions 11-24 → 12-11, each a Core transfer signed by the card's owner and Candy, fee paid by Candy; 20 senders in 25 sampled; 8 of 8 sampled cards owned by it. Census: 12,216 cards, 0 trades. It was **#1 on the Candy holder board** (6,141 serials), top owner of **449** editions, and a Top Fan on **615** player pages (#1 on 80) + 31 team pages.
