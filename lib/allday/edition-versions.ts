@@ -39,7 +39,7 @@ export interface AllDayVersion {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
-type SelfRows = Array<{ play_id_onchain: number | null; set_id: string | null }>
+type SelfRows = Array<{ play_id_onchain: number | null; set_id_onchain: number | null }>
 type SibRows = Array<Record<string, unknown>>
 type FmvRows = Array<{ edition_id: string; fmv_usd: unknown }>
 
@@ -64,7 +64,7 @@ export async function fetchAllDayVersions(
   const db: Db = injected ?? supabaseAdmin
   try {
     const self = await withQueryDeadline<SelfRows>(
-      db.from("editions").select("play_id_onchain,set_id").eq("id", editionId).eq("collection_id", ALLDAY_COLLECTION_ID).limit(1),
+      db.from("editions").select("play_id_onchain,set_id_onchain").eq("id", editionId).eq("collection_id", ALLDAY_COLLECTION_ID).limit(1),
       "edition/allday-versions-self",
       apiReadTimeoutMs(),
     )
@@ -76,9 +76,12 @@ export async function fetchAllDayVersions(
       .select("id,external_id,tier,circulation_count,thumbnail_url")
       .eq("collection_id", ALLDAY_COLLECTION_ID)
       .eq("play_id_onchain", playId)
-    // Versions are siblings INSIDE one set (true of every multi-edition play on 12-11);
-    // the filter keeps a future cross-set reuse of a play id from reading as a parallel.
-    if (row?.set_id) sibQuery = sibQuery.eq("set_id", row.set_id)
+    // Versions are siblings INSIDE one ON-CHAIN set (true of every multi-edition play on
+    // 12-11); the filter keeps a future cross-set reuse of a play id from reading as a
+    // parallel. ⛔ Not `set_id`: RPC's `sets` rows split one on-chain set by tier, so the
+    // Rare /300 and Legendary /30 of a "Dynamic" play carry DIFFERENT set_id uuids — a
+    // set_id filter hid all 180 tier ladders (caught live on edition 1506, 12-11).
+    if (row?.set_id_onchain != null) sibQuery = sibQuery.eq("set_id_onchain", row.set_id_onchain)
     const sibs = await withQueryDeadline<SibRows>(
       sibQuery
         .order("circulation_count", { ascending: false })

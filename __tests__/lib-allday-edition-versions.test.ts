@@ -43,19 +43,20 @@ const LADDER: Rows = [
 
 describe("fetchAllDayVersions", () => {
   it("reads the play's versions inside the edition's own set and All Day only", async () => {
-    const { db, eqCalls } = fakeDb([{ play_id_onchain: 4245, set_id: "s1" }], LADDER, { fmv: [{ edition_id: "b", fmv_usd: "12.5" }] })
+    const { db, eqCalls } = fakeDb([{ play_id_onchain: 4245, set_id_onchain: 116 }], LADDER, { fmv: [{ edition_id: "b", fmv_usd: "12.5" }] })
     const r = await fetchAllDayVersions("b", db)
     expect(r.ok).toBe(true)
     expect(r.versions.map((v) => v.externalId)).toEqual(["4425", "4426", "4427"])
     expect(r.versions.find((v) => v.isSelf)?.externalId).toBe("4426")
     expect(r.versions.find((v) => v.id === "b")?.fmvUsd).toBe(12.5)
     expect(eqCalls).toContainEqual(["play_id_onchain", 4245])
-    expect(eqCalls).toContainEqual(["set_id", "s1"])
+    expect(eqCalls).toContainEqual(["set_id_onchain", 116])
+    expect(eqCalls.some(([c]) => c === "set_id")).toBe(false)
     expect(eqCalls.filter(([c, v]) => c === "collection_id" && v === ALLDAY_COLLECTION_ID)).toHaveLength(2)
   })
 
   it("labels a tier ladder by tier, never 'Standard' or 'Base'", async () => {
-    const { db } = fakeDb([{ play_id_onchain: 1506, set_id: "dyn" }], [
+    const { db } = fakeDb([{ play_id_onchain: 1506, set_id_onchain: 37 }], [
       { id: "r", external_id: "1546", tier: "RARE", circulation_count: 300 },
       { id: "l", external_id: "1506", tier: "LEGENDARY", circulation_count: 30 },
     ])
@@ -65,7 +66,7 @@ describe("fetchAllDayVersions", () => {
   })
 
   it("⛔ a failed FMV read keeps the ladder with unknown prices — never $0", async () => {
-    const { db } = fakeDb([{ play_id_onchain: 4245, set_id: "s1" }], LADDER, { fmvError: true })
+    const { db } = fakeDb([{ play_id_onchain: 4245, set_id_onchain: 116 }], LADDER, { fmvError: true })
     const r = await fetchAllDayVersions("a", db)
     expect(r.ok).toBe(true)
     expect(r.versions).toHaveLength(3)
@@ -74,10 +75,10 @@ describe("fetchAllDayVersions", () => {
 
   it("three states: failed read → ok:false; one version → ok:true and empty", async () => {
     expect((await fetchAllDayVersions("a", fakeDb([], [], { selfError: true }).db)).ok).toBe(false)
-    expect((await fetchAllDayVersions("a", fakeDb([{ play_id_onchain: 1, set_id: "s" }], [], { sibError: true }).db)).ok).toBe(false)
-    const one = await fetchAllDayVersions("a", fakeDb([{ play_id_onchain: 1, set_id: "s" }], [LADDER[0]]).db)
+    expect((await fetchAllDayVersions("a", fakeDb([{ play_id_onchain: 1, set_id_onchain: 9 }], [], { sibError: true }).db)).ok).toBe(false)
+    const one = await fetchAllDayVersions("a", fakeDb([{ play_id_onchain: 1, set_id_onchain: 9 }], [LADDER[0]]).db)
     expect(one).toEqual({ ok: true, versions: [] })
-    const noPlay = await fetchAllDayVersions("a", fakeDb([{ play_id_onchain: null, set_id: "s" }], LADDER).db)
+    const noPlay = await fetchAllDayVersions("a", fakeDb([{ play_id_onchain: null, set_id_onchain: 9 }], LADDER).db)
     expect(noPlay).toEqual({ ok: true, versions: [] })
   })
 
