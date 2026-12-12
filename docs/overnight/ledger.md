@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 1:23 PM PT — 📝 docs — 7-day verdict on the 12-05 DB fixes + 72 h read of the 12-09 fixes (scheduled task, read-only)
+
+- 12-05: drift slot, `wmc-metadata-selfheal`, Candy market_bundle, :37 render-id lane all HOLD (job 976 0/166 failed; selfheal 7/7 ok; 0 Candy market_bundle timeouts, 3,767 buffers). Line "↳ Verdict 12-12" in docs/handoff-2026-12-04-cowork-evening-audit.md.
+- 12-09: Candy top owners 161 blocks/call HOLDS; squeeze 0 timeouts (n=1, cost unmeasured); wallet summary 18.4K blocks/call but 7 timeouts since (6 in the ~3:30–7 PM PT spell) — Trevor's call; `ts_listings.seq_scan` +4,869 (not flat). Block "Read 12-12" in docs/sessions/2026-12.md.
+- Revert: `git revert` the commit titled "docs: 12-12 verdict on the 12-05 and 12-09 DB fixes". No DB or schedule change.
+
 ### 2026-12-12 · 1:15 PM PT — ⚡ code — Top Shot sync reports finished nights it could not read (`resultsUnread`), and the Classic/Pro sync message now shows saved / failed / partial / unread results (Claude Code cloud; Trevor: "Keep going")
 
 - `app/api/fast-break/topshot-sync/route.ts`: `resultsUnread` = min(3, won/lost nights on the page) − results sent, plus a `console.warn`; `components/fast-break/TopShotSync.tsx` names it, `resultsFailed` and `resultsIncomplete` (all three were invisible on a run sync). Closes the silent shape behind today's "Your place:" miss. Tests: route + component, each red without the fix.
