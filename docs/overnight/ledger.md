@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 8:37 PM PT — 🧪 fix — Panini product "Set Completion" table is keyboard-reachable (CI red: `scroll-regions-are-keyboard-reachable`) (Cowork cloud)
+
+- `components/panini/PaniniProductSetCompletion.tsx`'s `.rpc-scroll-x` now spreads `scrollRegion(<label>)` like every other horizontal scroller (unit shard 1/4 red since `0fc3b83`).
+- **Revert:** revert the commit.
+
 ### 2026-12-11 · 8:17 PM PT — ⚡ code — ESLint ratchet back to baseline (150): react-hooks/purity in the MFL overview + prefer-const in a Panini test (Cowork cloud; Trevor: "Do it all")
 
 - `components/item-collection/ItemViews.tsx`: the season-turn notice's `Date.now()` moved into a module helper (`recentSeasonTurn`) — it had grown react-hooks/purity 6 → 7 (mine, 8:02 PM).
