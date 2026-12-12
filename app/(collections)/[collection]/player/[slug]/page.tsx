@@ -47,6 +47,8 @@ import { fetchPlayerHub, playerHubPath, routableEntries, groupBySport } from "@/
 import { fetchRookieCutLines, type RookieCutLines } from "@/lib/topshot/rookie-cut-lines"
 import { scrollRegion } from "@/lib/a11y/scroll-region"
 import TopFansSection from "@/components/entity/TopFansSection"
+import UfcFighterFights from "@/components/ufc/UfcFighterFights"
+import { parseUfcFighterFights } from "@/lib/ufc-fighter-fights"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 
 export const revalidate = 600
@@ -357,6 +359,16 @@ async function RecentGamesSection({ playerId, playerName, slug, collectionSlug }
     p_limit: 5,
   })
   return <PlayerRecentGames result={row} ok={ok} playerName={playerName} />
+}
+
+// 2026-12-11: UFC's counterpart of Recent Games — the fighter's UFC record, next bout and last fights from
+// ESPN's UFC scoreboard lane (get_ufc_fighter_fights, anchored on this fighter's own editions). A failed read
+// renders SectionUnavailable; a malformed payload is a failed read; no single ESPN athlete renders nothing.
+async function UfcFightsSection({ playerId, playerName, collectionSlug }: { playerId: string; playerName: string; collectionSlug: string }) {
+  if (collectionSlug !== "ufc_strike") return null
+  const { row, ok } = await sectionRowResult<unknown>("ufc fighter fights", "get_ufc_fighter_fights", { p_player_id: playerId, p_limit: 5 })
+  const parsed = ok ? parseUfcFighterFights(row) : ({ ok: false } as const)
+  return <UfcFighterFights parsed={parsed} fighterName={playerName} />
 }
 
 // Link to the player hub when 2+ collections carry the name. Reads the same
@@ -707,6 +719,11 @@ export default async function PlayerPage(props: { params: Promise<{ collection: 
       {/* ── Recent games (ESPN box scores beside the market-cap move) ────── */}
       <Suspense fallback={null}>
         <RecentGamesSection playerId={detail.id} playerName={detail.name} slug={slug} collectionSlug={coll.dbSlug} />
+      </Suspense>
+
+      {/* ── UFC fights (ESPN UFC scoreboard: record, next bout, last fights) ─ */}
+      <Suspense fallback={null}>
+        <UfcFightsSection playerId={detail.id} playerName={detail.name} collectionSlug={coll.dbSlug} />
       </Suspense>
 
       {/* ── Sets ─────────────────────────────────────────────────────────── */}
