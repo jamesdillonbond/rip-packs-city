@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 1:40 PM PT — ⚡ code — /api/wallet-summary edge-caches a successful summary (5 min fresh, 6 h stale), as /api/collection-snapshot does (Claude Code cloud; Trevor: "Do what you think is best")
+
+- **Why:** all 7 `[api/wallet-summary] code=timeout` since the 12-09 per-wallet-plan fix were ONE wallet, `0xbd94cade097e50ac` (85k buffers / 5.8 s cold on a quiet minute), 6 inside the ~3:30–7 PM PT IO spell, 4 on one evening 22 min – 1 h 12 min apart. Not our E2E (it fires at :51). Kept the 12-09 DB fix (18.4K blocks/call vs ~68K lifetime).
+- **What:** success → `public, s-maxage=300, stale-while-revalidate=21600` + `generated_at`; an empty summary (total_moments 0/absent) and every error stay `no-store`. Tests: success cached, empty never (planted always-public defect fails it), error never.
+- **Watch:** the wallet-summary timeout group over the next week's 4–7 PM PT windows (expect ≤ 1 per evening, from a first cold view only).
+- **Left alone:** `ts_listings.seq_scan` +68/h — the scanners are the no-WHERE `ingested_at DESC` PostgREST feeds on a 21 MB table; not worth an index on a cost read.
+- **Revert:** `git revert` the commit titled "wallet-summary: edge-cache a successful summary with a long stale window".
+
 ### 2026-12-12 · 1:23 PM PT — 📝 docs — 7-day verdict on the 12-05 DB fixes + 72 h read of the 12-09 fixes (scheduled task, read-only)
 
 - 12-05: drift slot, `wmc-metadata-selfheal`, Candy market_bundle, :37 render-id lane all HOLD (job 976 0/166 failed; selfheal 7/7 ok; 0 Candy market_bundle timeouts, 3,767 buffers). Line "↳ Verdict 12-12" in docs/handoff-2026-12-04-cowork-evening-audit.md.
