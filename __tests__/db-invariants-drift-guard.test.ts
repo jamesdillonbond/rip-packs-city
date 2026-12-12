@@ -49,10 +49,11 @@ const PINS = [
     migration: "supabase/migrations/20261126191332_audit_20261126_ufc_fight_results_lane.sql",
   },
   {
-    // Added 2026-11-26 (the slab's back on UFC Strike). Every year 1993..now once, the current year again after a day.
+    // Added 2026-11-26 (the slab's back on UFC Strike). Every year 1993..now once, the current year again after a day;
+    // 2026-12-11: after 3 hours on a fight day, so the UFC Strike fight card shows results the same night.
     fn: "espn_mma_scoreboard_dispatch",
     test: "supabase/tests/espn_mma_scoreboard_drain.sql",
-    migration: "supabase/migrations/20261126191332_audit_20261126_ufc_fight_results_lane.sql",
+    migration: "supabase/migrations/20261212003100_audit_20261211_espn_mma_fight_day_refresh.sql",
   },
   {
     // Added 2026-11-26 (the slab's back on UFC Strike). One row per fighter per bout from ESPN's yearly UFC scoreboard, each with its opponent.

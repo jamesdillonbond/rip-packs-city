@@ -3,7 +3,8 @@
 -- Rules pinned here:
 --   (a) the drain stores one row per fighter per bout, each with its opponent, from ESPN's yearly
 --       UFC scoreboard; a failed year is 'error', never a partial write;
---   (b) the dispatch asks every year 1993..now once, and the CURRENT year again after a day;
+--   (b) the dispatch asks every year 1993..now once, and the CURRENT year again after a day — after 3 hours on a
+--       fight day (a card within 6 h ahead / 30 h behind; 20261212003100);
 --   (c) the reader finds the edition's event — "UFC <n>" by number (UFC 30 is not UFC 300), "UFC FIGHT
 --       NIGHT MON D YYYY" by date (that UTC date or the next, never a Contender Series card) — exactly
 --       one event, then exactly one bout of the Moment's fighter in it (accents and punctuation folded);
@@ -13,7 +14,8 @@
 --       surname); a Fight Night named by its main event finds that event (20261126191951).
 --
 -- The function DDL below is VERBATIM from
--- supabase/migrations/20261126191332_audit_20261126_ufc_fight_results_lane.sql (lane, ufc_name_key) and
+-- supabase/migrations/20261126191332_audit_20261126_ufc_fight_results_lane.sql (lane, ufc_name_key),
+-- supabase/migrations/20261212003100_audit_20261211_espn_mma_fight_day_refresh.sql (dispatch) and
 -- supabase/migrations/20261126191951_audit_20261126_ufc_moment_fight_names_and_months.sql (get_ufc_moment_fight);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
@@ -67,10 +69,16 @@ declare
   r     record;
   v_req bigint;
   v_n   int := 0;
+  v_fight_day boolean;
 begin
   if not pg_try_advisory_xact_lock(hashtext('espn_mma_scoreboard_dispatch')::bigint) then
     return 0;
   end if;
+  -- a card starts within 6 h or started within 30 h: results and late changes arrive tonight
+  select exists (
+    select 1 from public.espn_mma_fight_sides s
+     where s.event_at between now() - interval '30 hours' and now() + interval '6 hours'
+  ) into v_fight_day;
   for r in
     select y.year
       from generate_series(1993, extract(year from now())::int) y(year)
@@ -80,6 +88,8 @@ begin
         or (f.status = 'requested' and f.requested_at < now() - interval '1 hour')
         -- the current year keeps adding events: once a day
         or (y.year = extract(year from now())::int and f.status = 'ok' and f.fetched_at < now() - interval '1 day')
+        -- and every 3 hours on a fight day
+        or (y.year = extract(year from now())::int and f.status = 'ok' and v_fight_day and f.fetched_at < now() - interval '3 hours')
      order by y.year desc
      limit 12
   loop
@@ -324,6 +334,20 @@ UPDATE espn_mma_year_fetches SET status = 'ok', fetched_at = now();
 SELECT _assert(espn_mma_scoreboard_dispatch() = 0, 'b: nothing left once every year is ok');
 UPDATE espn_mma_year_fetches SET fetched_at = now() - interval '2 days' WHERE year = extract(year from now())::int;
 SELECT _assert(espn_mma_scoreboard_dispatch() = 1, 'b: the current year again after a day');
+-- (b2) fight day (20261212003100): the current year again after 3 hours while a card starts within 6 h or started within 30 h
+UPDATE espn_mma_year_fetches SET status = 'ok', fetched_at = now() - interval '4 hours' WHERE year = extract(year from now())::int;
+SELECT _assert(espn_mma_scoreboard_dispatch() = 0, 'b2: no card near: once a day still');
+INSERT INTO espn_mma_fight_sides (competition_id, athlete_id, event_id, event_name, event_at, athlete_name)
+VALUES ('b2c', 'b2a', 'b2e', 'UFC 999', now() + interval '2 hours', 'Fighter B2');
+SELECT _assert(espn_mma_scoreboard_dispatch() = 1, 'b2: a card in 2 hours: again after 3 hours');
+UPDATE espn_mma_year_fetches SET status = 'ok', fetched_at = now() - interval '2 hours' WHERE year = extract(year from now())::int;
+SELECT _assert(espn_mma_scoreboard_dispatch() = 0, 'b2: not inside 3 hours');
+UPDATE espn_mma_fight_sides SET event_at = now() - interval '40 hours' WHERE competition_id = 'b2c';
+UPDATE espn_mma_year_fetches SET status = 'ok', fetched_at = now() - interval '4 hours' WHERE year = extract(year from now())::int;
+SELECT _assert(espn_mma_scoreboard_dispatch() = 0, 'b2: a card 40 hours ago is not a fight day');
+DELETE FROM espn_mma_fight_sides WHERE competition_id = 'b2c';
+UPDATE espn_mma_year_fetches SET status = 'ok', fetched_at = now() - interval '2 days' WHERE year = extract(year from now())::int;
+SELECT espn_mma_scoreboard_dispatch();
 
 -- (a) drain: a year's events → one row per fighter per bout, each with its opponent
 UPDATE espn_mma_year_fetches SET status = 'requested', request_id = 7001 WHERE year = 2024;

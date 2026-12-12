@@ -1,0 +1,133 @@
+// lib/ufc-fight-card.ts
+//
+// UFC Strike "Fight Card" (2026-12-11): the next UFC card (or the one that started in the last 30 hours) with,
+// for every fighter on it, how many UFC Strike editions RPC holds of them and the cheapest live Aptos ask.
+// Source: public.get_ufc_fight_card() (migration 20261212003000) over ESPN's scoreboard lane, read by
+// /api/ufc/fight-card with the service role.
+//
+// WHY: UFC Strike now runs on the UFC calendar (a free pick'em every event), so in fight week a collector's
+// question is "who on this card do I own, and what does one of them cost?" — answered from data RPC already
+// keeps, in one panel on /ufc/overview.
+//
+// THREE STATES (CLAUDE.md "Honesty"): a failed read is the route's 5xx and the panel says it couldn't load;
+// `card: null` from a successful read means ESPN lists no card in the window (the panel renders nothing, a
+// quiet week is not an error); a card with bouts renders them. A malformed payload is treated as a failed read,
+// never as an empty card.
+
+export type UfcFightCardFighter = {
+  name: string
+  winner: boolean | null
+  rpcName: string | null
+  editions: number
+  editionsListed: number
+  minAskUsd: number | null
+  cheapestEditionKey: string | null
+  cheapestSetName: string | null
+  topFmvUsd: number | null
+  topFmvEditionKey: string | null
+  topFmvSetName: string | null
+}
+
+export type UfcFightCardBout = {
+  competitionId: string
+  rounds: number | null
+  weightClass: string | null
+  completed: boolean
+  endPeriod: number | null
+  endClock: string | null
+  fighters: [UfcFightCardFighter, UfcFightCardFighter]
+}
+
+export type UfcFightCard = {
+  eventId: string
+  eventName: string
+  eventAt: string | null
+  cardReadAt: string | null
+  bouts: UfcFightCardBout[]
+}
+
+const num = (v: unknown): number | null => {
+  if (v == null || v === "") return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+const str = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : null)
+
+function parseFighter(raw: unknown): UfcFightCardFighter | null {
+  if (!raw || typeof raw !== "object") return null
+  const r = raw as Record<string, unknown>
+  const name = str(r.name)
+  if (!name) return null
+  const editions = num(r.editions)
+  if (editions == null || editions < 0) return null
+  return {
+    name,
+    winner: typeof r.winner === "boolean" ? r.winner : null,
+    rpcName: str(r.rpc_name),
+    editions,
+    editionsListed: num(r.editions_listed) ?? 0,
+    minAskUsd: num(r.min_ask_usd),
+    cheapestEditionKey: str(r.cheapest_edition_key),
+    cheapestSetName: str(r.cheapest_set_name),
+    topFmvUsd: num(r.top_fmv_usd),
+    topFmvEditionKey: str(r.top_fmv_edition_key),
+    topFmvSetName: str(r.top_fmv_set_name),
+  }
+}
+
+/**
+ * The RPC's jsonb → a typed card. `null` in → `{ ok: true, card: null }` (no card in the window).
+ * Anything malformed → `{ ok: false }`: a shape we cannot read is a failed read, never "no fights".
+ */
+export function parseUfcFightCard(raw: unknown): { ok: true; card: UfcFightCard | null } | { ok: false } {
+  if (raw == null) return { ok: true, card: null }
+  if (typeof raw !== "object" || Array.isArray(raw)) return { ok: false }
+  const r = raw as Record<string, unknown>
+  const eventId = str(r.event_id)
+  const eventName = str(r.event_name)
+  if (!eventId || !eventName || !Array.isArray(r.bouts)) return { ok: false }
+  const bouts: UfcFightCardBout[] = []
+  for (const b of r.bouts) {
+    if (!b || typeof b !== "object") return { ok: false }
+    const br = b as Record<string, unknown>
+    const fighters = Array.isArray(br.fighters) ? br.fighters.map(parseFighter) : []
+    if (fighters.length !== 2 || fighters.some((f) => f == null)) return { ok: false }
+    const competitionId = str(br.competition_id)
+    if (!competitionId) return { ok: false }
+    bouts.push({
+      competitionId,
+      rounds: num(br.rounds),
+      weightClass: str(br.weight_class),
+      completed: br.completed === true,
+      endPeriod: num(br.end_period),
+      endClock: str(br.end_clock),
+      fighters: fighters as [UfcFightCardFighter, UfcFightCardFighter],
+    })
+  }
+  return { ok: true, card: { eventId, eventName, eventAt: str(r.event_at), cardReadAt: str(r.card_read_at), bouts } }
+}
+
+/** A finished bout's winner, or null (not finished, a draw / no contest, or ESPN names none). */
+export function boutWinner(b: UfcFightCardBout): UfcFightCardFighter | null {
+  if (!b.completed) return null
+  const w = b.fighters.filter((f) => f.winner === true)
+  return w.length === 1 ? w[0] : null
+}
+
+/** Fighters on the card with at least one UFC Strike edition. */
+export function fightersWithMoments(card: UfcFightCard): number {
+  return card.bouts.reduce((n, b) => n + b.fighters.filter((f) => f.editions > 0).length, 0)
+}
+
+/**
+ * "Sat, Dec 12 · 2:00 PM PST" in the viewer's own zone (the panel renders only after a client fetch, so there is
+ * no server/client mismatch to avoid — the Fast Break slate's reason for ET does not apply). `timeZone` is for tests.
+ */
+export function fightCardWhen(iso: string | null, timeZone?: string): string | null {
+  if (!iso) return null
+  const d = new Date(iso)
+  if (!Number.isFinite(d.getTime())) return null
+  const day = d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone })
+  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone })
+  return `${day} · ${time}`
+}

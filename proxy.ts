@@ -1382,6 +1382,9 @@ export function isPublicPath(pathname: string, method: string): boolean {
     // 2026-11-26: the UFC Moment page's Flow / Aptos tag (components/entity/UfcMomentChain.tsx).
     // Moment pages are anon-public. GET-only, no session; public chain data, no owner address.
     "/api/ufc/moment-chain",
+    // 2026-12-11: the UFC overview's Fight Card (components/ufc/UfcFightCard.tsx). /ufc/overview is anon-public.
+    // GET-only, no session; public fight data, catalogue counts and public listing prices, no wallet or owner.
+    "/api/ufc/fight-card",
   ])
   if ((method === "GET" || method === "HEAD") && PUBLIC_READ_APIS.has(pathname)) {
     return true
