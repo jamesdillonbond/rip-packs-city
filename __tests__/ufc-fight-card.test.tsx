@@ -120,7 +120,7 @@ describe("UfcFightCardPanel", () => {
     expect(el.textContent).toContain("No UFC Strike Moments")
     expect(el.textContent).toContain("Card and results from ESPN, read 6h ago")
     const hrefs = Array.from(container.querySelectorAll("a")).map((a) => a.getAttribute("href"))
-    expect(hrefs).toEqual(["/ufc/player/charles-oliveira", "/ufc/edition/CHARLES-OLIVEIRA-X"])
+    expect(hrefs).toEqual(["/ufc/player/charles-oliveira", "/ufc/edition/CHARLES-OLIVEIRA-X", "/ufc/sniper?card=1"])
   })
 
   it("a quiet week (card: null) renders nothing at all", async () => {
@@ -182,5 +182,57 @@ describe("ufcNameKey / cardFighterKeys (sniper 'on this card' filter, 2026-12-11
     const rows = [row("Charles Oliveira"), row("Conor McGregor")]
     expect(filterSniperDeals(rows, { fighterKeys: new Set(["charles oliveira"]) }).length).toBe(1)
     expect(filterSniperDeals(rows, {}).length).toBe(2)
+  })
+})
+
+describe("UFC sniper 'on this card' chip (2026-12-11)", () => {
+  const stub = (res: { ok: boolean; status?: number; body?: unknown }) =>
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: res.ok, status: res.status ?? 200, json: async () => res.body }))
+  const Harness = ({ enabled = true, initialOn = false }: { enabled?: boolean; initialOn?: boolean }) => {
+    const f = useUfcCardFilter(enabled, initialOn)
+    return (<div><UfcCardFilterChip f={f} accent="#f00" /><span data-testid="keys">{f.fighterKeys ? [...f.fighterKeys].join(",") : "none"}</span></div>)
+  }
+  let useUfcCardFilter: typeof import("@/components/ufc/UfcCardFilterChip").useUfcCardFilter
+  let UfcCardFilterChip: typeof import("@/components/ufc/UfcCardFilterChip").default
+  beforeEach(async () => { ({ useUfcCardFilter, default: UfcCardFilterChip } = await import("@/components/ufc/UfcCardFilterChip")) })
+
+  it("offers the card and filters to its fighters only when switched on", async () => {
+    stub({ ok: true, body: { card: rawCard() } })
+    const { findByTestId, getByTestId } = render(<Harness />)
+    const chip = await findByTestId("ufc-card-chip")
+    expect(chip.textContent).toBe("On the UFC 335 card · 1 fighter")
+    expect(getByTestId("keys").textContent).toBe("none")
+    fireEvent.click(chip)
+    expect(getByTestId("keys").textContent).toBe("charles oliveira")
+    expect(chip.getAttribute("aria-pressed")).toBe("true")
+  })
+  it("a ?card=1 link whose card read fails says every ask is shown — never a silently unfiltered 'filtered' board", async () => {
+    stub({ ok: false, status: 503, body: {} })
+    const { findByTestId, getByTestId, queryByTestId } = render(<Harness initialOn />)
+    expect((await findByTestId("ufc-card-chip-failed")).textContent).toContain("every ask is shown")
+    expect(queryByTestId("ufc-card-chip")).toBeNull()
+    expect(getByTestId("keys").textContent).toBe("none")
+  })
+  it("no card this week, or another collection: no chip, no filter, no fetch", async () => {
+    stub({ ok: true, body: { card: null } })
+    const a = render(<Harness initialOn />)
+    await waitFor(() => expect(a.queryByTestId("ufc-card-chip-loading")).toBeNull())
+    expect(a.queryByTestId("ufc-card-chip")).toBeNull()
+    expect(a.getByTestId("keys").textContent).toBe("none")
+    a.unmount()
+    const f = vi.fn(); vi.stubGlobal("fetch", f)
+    const b = render(<Harness enabled={false} initialOn />)
+    expect(b.getByTestId("keys").textContent).toBe("none")
+    expect(f).not.toHaveBeenCalled()
+  })
+  it("the overview card links to the filtered sniper before the fight, not after", async () => {
+    stub({ ok: true, body: { card: rawCard(), served_at: "2026-12-11T15:16:00+00:00" } })
+    const before = render(<UfcFightCardPanel accent="#f00" />)
+    expect((await before.findByTestId("ufc-fight-card-sniper-link")).getAttribute("href")).toBe("/ufc/sniper?card=1")
+    before.unmount()
+    stub({ ok: true, body: { card: rawCard([bout("1", side({ winner: true }), none("Diego Lopes"), { completed: true })]), served_at: "2026-12-13T15:16:00+00:00" } })
+    const after = render(<UfcFightCardPanel accent="#f00" />)
+    await after.findByTestId("ufc-fight-card")
+    expect(after.queryByTestId("ufc-fight-card-sniper-link")).toBeNull()
   })
 })

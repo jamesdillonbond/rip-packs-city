@@ -35,6 +35,7 @@ import PlayerResolvedNote from "@/components/filters/PlayerResolvedNote";
 import SniperStatsBar from "@/components/sniper/SniperStatsBar";
 import { MarketplaceStatusBanner } from "@/components/marketplace-status";
 import ChainTag from "@/components/collection/ChainTag";
+import UfcCardFilterChip, { useUfcCardFilter } from "@/components/ufc/UfcCardFilterChip";
 import { sniperSubtitle } from "@/lib/sniper/header-copy";
 import { trackOutboundClick } from "@/lib/track-click";
 import type { SniperDeal, FeedResult, SortOption } from "@/lib/sniper/types";
@@ -149,6 +150,8 @@ function SniperMomentsBody() {
   const isPinnacle = collectionSlug === "pinnacle" || collectionSlug === "disney-pinnacle";
   const isGolazos = collectionSlug === "laliga-golazos";
   const isUfc = collectionSlug === "ufc";
+  // UFC Strike (2026-12-11): "On the <event> card" — only this week's card's fighters (components/ufc/UfcCardFilterChip).
+  const ufcCard = useUfcCardFilter(isUfc, useSearchParams()?.get("card") === "1");
   // ⛔ On a closed market this must not say "LIVE DEALS". Derived in
   // lib/sniper/header-copy.ts (which carries the case history) so the property
   // is unit-testable without mounting this component.
@@ -953,7 +956,7 @@ function SniperMomentsBody() {
   const teamOptions = sniperTeamOptions(data?.deals ?? [], teamFilter, data?.teamOptions);
   const studioOptions = sniperStudioOptions(data?.deals ?? [], studioFilter);
   const hasChasers = sniperHasChasers(data?.deals ?? []) || chaserOnly;
-  const boardFilterOpts = { team: sniperClientTeamFilter(teamFilter, data?.teamApplied), studio: studioFilter, chaserOnly };
+  const boardFilterOpts = { team: sniperClientTeamFilter(teamFilter, data?.teamApplied), studio: studioFilter, chaserOnly, fighterKeys: ufcCard.fighterKeys };
   const visibleDeals = sortByVerifiedFirst(
     filterSniperDeals(data?.deals ?? [], { search, showVerifiedOnly, afterFeesOnly, ownedFilter, ownedIds: ownedForBoard, ...boardFilterOpts }),
   );
@@ -963,7 +966,7 @@ function SniperMomentsBody() {
   // of the team (up to ~470), and every row was rendered at once. The page count
   // resets whenever the board or a filter changes (keyed, not reset in an
   // effect), and always reaches a deep-linked (highlighted) deal.
-  const pageKey = `${feedKey}|${search}|${showVerifiedOnly}|${afterFeesOnly}|${ownedFilter}|${boardFilterOpts.team}|${studioFilter}|${chaserOnly}`;
+  const pageKey = `${feedKey}|${search}|${showVerifiedOnly}|${afterFeesOnly}|${ownedFilter}|${boardFilterOpts.team}|${studioFilter}|${chaserOnly}|${ufcCard.active}`;
   const [pageSel, setPageSel] = useState<{ key: string; n: number }>({ key: pageKey, n: SNIPER_PAGE });
   const highlightedIndex = highlightedId ? visibleDeals.findIndex((d) => d.flowId === highlightedId) : -1;
   const shownCount = Math.max(pageSel.key === pageKey ? pageSel.n : SNIPER_PAGE, highlightedIndex + 1);
@@ -1174,6 +1177,8 @@ function SniperMomentsBody() {
           <div style={{ marginBottom: 12 }}>
             <MarketplaceStatusBanner collectionSlug={collectionSlug} />
           </div>
+
+          {isUfc && <UfcCardFilterChip f={ufcCard} accent={accent} />}
 
           <SniperAlertNudge alertHref={sniperAlert} changes={filterChanges} />
 

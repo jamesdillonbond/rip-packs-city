@@ -149,6 +149,17 @@ export default function UfcFightCardPanel({ accent }: { accent: string }) {
           {showAll ? "Show fewer bouts" : `Show all ${card.bouts.length} bouts`}
         </button>
       )}
+      {owned > 0 && !finished && (
+        <Link
+          href="/ufc/sniper?card=1"
+          prefetch={false}
+          data-testid="ufc-fight-card-sniper-link"
+          className="rpc-mono"
+          style={{ display: "inline-block", marginTop: 8, marginLeft: card.bouts.length > FIRST_BOUTS ? 8 : 0, fontSize: "var(--text-xs)", color: "var(--rpc-text-secondary)", minHeight: 32, lineHeight: "32px" }}
+        >
+          Every Aptos ask for this card →
+        </Link>
+      )}
       <p className="rpc-mono" style={{ margin: "8px 0 0", fontSize: 10, color: "var(--rpc-text-muted)", lineHeight: 1.5 }}>
         Card and results from ESPN{read ? `, read ${read}` : ""}. Asks are live single listings on Aptos marketplaces; tap one to open that edition.
       </p>
