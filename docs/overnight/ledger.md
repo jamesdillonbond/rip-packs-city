@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 5:15 PM PT — ⚡ code — Panini set pages: the "Closest to Completing" link helper moves to a pure module, so `main`'s TypeScript job is green again (Cowork cloud; found on CI for the trade-in auction push)
+
+- **Found:** CI `TypeScript` red on `491ab7a` (and on the Panini set-completers commit `4780a66` before it): `check-unbounded-server-reads` reached a bare read on `/[collection]/set/[slug]` through `components/panini/PaniniSetCompletion.tsx`, which value-imported `paniniCollectorHref` from `lib/insights/panini-set-completers.ts` (a module with `.from(` reads). The page's own read was already bounded (`readPaniniSetCompletion` → `withBoardBudget`); the checker follows value imports.
+- **What:** `paniniCollectorHref` lives in `lib/insights/panini-collector-href.ts`; `panini-set-completers.ts` re-exports it; the component imports the pure module. No behaviour change. Checker 1 → 0 unbounded; `tsc` clean; panini-set-completers tests 25/25.
+- **Not touched (other sessions' work, red on `main` at 5:10 PM PT):** `table-headers-carry-scope` (`components/item-collection/ItemViews.tsx`, `<th>` without `scope`) and `api-route-tsx-test-completeness` (`app/api/og/baller/route.tsx`, `app/api/public/insights/panini-set-completers/route.ts` referenced by no test).
+- **Revert:** revert the commit.
+
 ### 2026-12-11 · 4:59 PM PT — 🗄 migrations `20261212005313` / `20261212005413` + ⚡ code — NFL All Day "Supply today" panel on the scarcity board; supply ledger gated on the supply read itself (Cowork cloud; Trevor: "Keep going")
 
 - **Panel:** `/insights/allday-scarcity` gains a server-rendered per-tier supply table (editions, minted, burned %, sealed in packs %, collector-held, of which locked) from `get_allday_supply_summary(p_days)` (SECDEF, service role only). One-day ledger → "daily supply record starts Dec 11, 2026", never "0 burned since"; from a second day, "Since <day>: N burned, M unsealed". Fails alone. Files: `lib/insights/allday-supply.ts`, `components/insights/AllDaySupplyPanel.tsx`, the board client's `supplySlot`; test `__tests__/allday-supply-panel.test.tsx`.
