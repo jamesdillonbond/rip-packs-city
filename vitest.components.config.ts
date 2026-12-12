@@ -76,6 +76,9 @@ export default defineConfig({
         // Added 2026-11-23 with its first component: `components/panini/PaniniPlayerChecklist`
         // (__tests__/panini-player-checklist.test.tsx).
         "components/panini/**/*.tsx",
+        // Added 2026-12-11 with its first component: `components/candy/CandySetCompletion`
+        // (__tests__/candy-set-completers.test.tsx).
+        "components/candy/**/*.tsx",
         // Added 2026-12-11 with its first component (CandySetCompletion, Candy set pages), which ships with
         // __tests__/candy-set-completers.test.tsx.
         "components/candy/**/*.tsx",
