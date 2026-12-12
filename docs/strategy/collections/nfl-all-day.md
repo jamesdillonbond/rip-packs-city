@@ -36,6 +36,13 @@ Trevor, 12-11 ~4:16 PM PT: "continue to further our progress on our NFL All Day 
 4. ~~Gifting as a $0 purchase~~ — **measured 12-11, not a defect.** The 09-11 app added direct gifting. `moment_acquisitions` for All Day since 09-11: marketplace 26,480 · offer_accepted 88 · pack_pull 8 ($0 by rule) — **no transfer or gift row and no $0 purchase**, so a gifted Moment reaches the binder with no acquisition (cost unknown), not as a free buy. Re-open only if a transfer classifier is added.
 5. Standing: weekly paired read; the M2 instrument (accuracy gate) unchanged.
 
+**Close-out 12-12 (~7:45 AM PT) — scheduled follow-through lives outside the thread:**
+- First scheduled runs verified: jobid **1006** 12-11 8:23 PM PT (4,703 editions); jobid **999** 12-12 6:13 AM PT (day 2 written: **0 burned, 6 unsealed from packs**, 101 edition rows changed — mostly lock moves). `/insights/allday-scarcity` now reads "Since Dec 11, 2026: 0 burned, 6 unsealed from packs. Read Dec 12, 4:37 AM PT."
+- Concierge `allday_version_premiums` verified live 12-11 ~7:58 PM PT ("/25 sells for about 3× the /299 … 39 comparisons").
+- Scheduled task **`trig_017y6TrjvsBs2cCeUo9im1Gq`** — Sat **12-26 10:23 AM PT**: lane health for 999/1006, then builds item 1's per-edition "since the ledger began" line if ≥ 14 ledger days exist, and appends a ↳ line here.
+- Scheduled task **`trig_01UAjHUUvarAfQTkyXcDTVNN`** — Thu **2027-01-14 10:41 AM PT**: builds the lowest-ask line on All Day edition charts from `allday_edition_ask_daily` if ≥ 25 days exist, and appends a ↳ line here.
+- Items 2–3 (census, Founding Collector) stay on Trevor's Dune switches; no task of this thread waits on them.
+
 **Parity changes recorded today:** Market Cap issuer-held split — ✗ → ✓ for All Day (the split is "sealed in packs"; All Day has no reserve concept, `numHiddenInPacks` from Atlas). The 10-26 note "no All Day issuer / pack-inventory source" was wrong: `allday-badge-ingest` has written `hidden_in_packs` daily since June.
 
 ## Where it stands
