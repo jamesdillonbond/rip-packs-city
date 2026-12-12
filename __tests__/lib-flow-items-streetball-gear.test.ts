@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { boostLine, boostOn, gearBoost, shootoutExpected, sneakerTeamFor, teamMatch, withBoost } from "@/lib/flow-items/streetball-gear"
+import { boostLine, boostOn, gearBoost, rumblePower, shootoutExpected, sneakerTeamFor, teamMatch, withBoost } from "@/lib/flow-items/streetball-gear"
 
 // Pins the transcription of the deployed Streetball contract's gearBoost / teamMatch (read 2026-12-11).
 describe("gearBoost (Streetball contract)", () => {
@@ -55,6 +55,14 @@ describe("shootoutExpected (StreetballShootout.rack)", () => {
 
   it("withBoost adds and clamps to 0–99", () => {
     expect(withBoost({ dunks: 98, shooting: 50, playmaking: 0, defense: 99 }, { dunks: 3, shooting: 1, playmaking: -1, defense: 2 })).toEqual({ dunks: 99, shooting: 51, playmaking: 0, defense: 99 })
+  })
+})
+
+describe("rumblePower (StreetballRumble)", () => {
+  it("adds the four skills, each capped at 99; unknown when a rating is", () => {
+    expect(rumblePower({ dunks: 88, shooting: 84, playmaking: 85, defense: 82 })).toBe(339)
+    expect(rumblePower({ dunks: 120, shooting: 99, playmaking: 99, defense: 99 })).toBe(396)
+    expect(rumblePower({ dunks: 88, shooting: 84, playmaking: 85, defense: null })).toBeNull()
   })
 })
 

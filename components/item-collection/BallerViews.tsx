@@ -28,7 +28,7 @@ import {
 } from "@/lib/flow-items/read"
 import { BALLERZ_COLLECTION_ID } from "@/lib/flow-items/registry"
 import { ballerHref, ballerzOfficialUrl, sneakerHref, gaiaEvmTokenHref, isEvmAddress, openSeaFlowItemUrl, shortAddress, shortDatePt, timeAgo, topPercent } from "@/lib/flow-items/format"
-import { boostLine, boostOn, shootoutExpected, sneakerTeamFor, withBoost } from "@/lib/flow-items/streetball-gear"
+import { boostLine, boostOn, rumblePower, shootoutExpected, sneakerTeamFor, withBoost } from "@/lib/flow-items/streetball-gear"
 import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
 import { racksForBaller, readStreetballSummary, streetballDayLabel, topRacks, type StreetballRead } from "@/lib/flow-items/streetball"
 import { readHeldSneakerz } from "@/lib/flow-items/sneakerz-read"
@@ -126,6 +126,7 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
     : []
   // The daily Shootout's expected rack, barefoot (2026-12-11; the contract's shot chances).
   const xp = shootoutExpected(b)
+  const power = rumblePower(b)
   // A failed Streetball read shows no section (never "never played"); an empty match shows none either.
   const racks = streetball?.ok && p.nft ? racksForBaller(streetball.value, p.nft.nft_id) : []
   const official = ballerzOfficialUrl(b.baller_number)
@@ -209,6 +210,7 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
             {b.team ? <Stat label="On the team" value={`No. ${formatCount(p.team_rank)}`} caption={`of ${formatCount(p.counts.team)} ${b.team} Ballerz, by overall`} /> : null}
             {b.rarity_rank != null ? <Stat label="Rarity" value={`#${formatCount(b.rarity_rank)}`} caption={`${rankCaption(b.rarity_rank, p.total)} · by its traits`} /> : null}
             {xp !== null ? <Stat label="Shootout" value={`${xp.toFixed(2)} pts`} caption="Expected per rack, no Sneaker (game max 14.87)" /> : null}
+            {power !== null ? <Stat label="Rumble power" value={formatCount(power)} caption="Its four skills added up (240–396), before the game's roll" /> : null}
           </div>
           <p style={{ ...muted, marginTop: 12 }} data-state="not-priced">
             {NOT_PRICED}
@@ -311,7 +313,8 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
                     <Link href={sneakerHref(sn.template_id)} prefetch={false}>{sn.sneaker_number != null ? `Sneaker #${sn.sneaker_number}` : (sn.title ?? "Sneaker")}</Link>
                     <span style={muted}>{` — ${[sn.rarity, sn.design].filter(Boolean).join(" ")}: ${boostLine(boost) || "adds nothing"}${boost.teamMatch ? " (team match)" : ""}${(() => {
                       const laced = shootoutExpected(withBoost(b, boost))
-                      return xp !== null && laced !== null && laced > xp ? `; Shootout rack ${laced.toFixed(2)} expected (+${(laced - xp).toFixed(2)})` : ""
+                      const lacedPower = rumblePower(withBoost(b, boost))
+                      return `${xp !== null && laced !== null && laced > xp ? `; Shootout rack ${laced.toFixed(2)} expected (+${(laced - xp).toFixed(2)})` : ""}${power !== null && lacedPower !== null && lacedPower > power ? `; Rumble power ${lacedPower} (+${lacedPower - power})` : ""}`
                     })()}`}</span>
                   </li>
                 ))}

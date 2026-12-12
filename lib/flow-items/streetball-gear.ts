@@ -97,3 +97,12 @@ export function withBoost(sk: Skills, b: GearBoost): Skills {
   return { dunks: add(sk.dunks, b.dunks), shooting: add(sk.shooting, b.shooting), playmaking: add(sk.playmaking, b.playmaking), defense: add(sk.defense, b.defense) }
 }
 
+/**
+ * The weekly Rumble's power (StreetballRumble, read 2026-12-11): the four skills added up, each
+ * capped at 99, so 240 to 396 — the game then adds a random roll. Null when a rating is unknown.
+ */
+export function rumblePower(sk: Skills): number | null {
+  if (sk.dunks == null || sk.shooting == null || sk.playmaking == null || sk.defense == null) return null
+  return cap(sk.dunks) + cap(sk.shooting) + cap(sk.playmaking) + cap(sk.defense)
+}
+
