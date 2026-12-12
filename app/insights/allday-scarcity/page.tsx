@@ -17,6 +17,7 @@ import { fetchAllDayScarcityBoard } from "@/lib/insights/allday-scarcity-board"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import AllDayScarcityBoardClient, { type Row } from "./AllDayScarcityBoardClient"
+import AllDaySupplyPanel from "@/components/insights/AllDaySupplyPanel"
 
 // Match the API route's 30-minute edge cache (editions change slowly).
 export const revalidate = 1800
@@ -50,7 +51,8 @@ async function fetchInitialRows(): Promise<{ rows: Row[]; ok: boolean }> {
 }
 
 export default async function AllDayScarcityPage() {
-  const { rows, ok } = await fetchInitialRows()
+  // 2026-12-11: the supply panel reads its own source and fails on its own (fix per panel, not per page).
+  const [{ rows, ok }, supplyPanel] = await Promise.all([fetchInitialRows(), AllDaySupplyPanel()])
   // ⚠ `initialFetchedAt` is NULL, not the render clock, when the read FAILED.
   // "Updated <now>" is a claim about the DATA's freshness built from OUR clock: on
   // a failed read it told the reader our numbers were current at the same moment
@@ -63,6 +65,7 @@ export default async function AllDayScarcityPage() {
       initialRows={rows}
       initialDegraded={summarizeDegraded([boardStatus("Scarcity board", ok)])}
       initialFetchedAt={ok ? new Date().toISOString() : null}
+      supplySlot={supplyPanel}
     />
   )
 }

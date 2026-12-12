@@ -11,7 +11,7 @@
 // sort filters as progressive enhancement and only refetches when those change.
 
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
@@ -70,12 +70,15 @@ type Props = {
   initialFetchedAt: string | null
   /** Non-null only when the server-side default fetch FAILED (not when it was empty). */
   initialDegraded?: DegradedSummary | null
+  /** 2026-12-11: the server-rendered "Supply today" panel (components/insights/AllDaySupplyPanel). */
+  supplySlot?: ReactNode
 }
 
 export default function AllDayScarcityBoardClient({
   initialRows,
   initialFetchedAt,
   initialDegraded = null,
+  supplySlot = null,
 }: Props) {
   const [rows, setRows] = useState<Row[]>(initialRows)
   // Held in state, not read straight from the prop, so a successful filter/sort
@@ -160,6 +163,8 @@ export default function AllDayScarcityBoardClient({
       </section>
 
       <DegradedDataNotice summary={degraded} />
+
+      {supplySlot}
 
       <section className="rpc-ads-callout" aria-label="Cohort note">
         <div className="rpc-ads-callout-line">
