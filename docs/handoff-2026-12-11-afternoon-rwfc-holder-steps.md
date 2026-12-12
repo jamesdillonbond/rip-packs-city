@@ -34,6 +34,11 @@ Verdict: **GREEN Â· 1 shipped (`refresh_wmc_fmv_changed` steps by holder rows) Â
    - Not found by grep this pass: no client `throw json.error` or `Promise.reject` on the packs tree, and no direct supabase client there.
    - Next step: find which client fetch rejects with a route's JSON error body.
    - Beacon base rate: about 1 row per 6 days; 0 since 12-08.
+   - **Ruled out 12-11 ~5:00 PM PT (headless Chromium against production, `unhandledrejection` hooked before load):**
+     - Plain loads: `/nba-top-shot/collection?wallet=0xbd94cade097e50ac` (the E2E wallet) and `/nba-top-shot/packs`, 3 rounds each, 25 s each. No rejection, no 4xx/5xx.
+     - Fault injection: every `/api/**` call those pages make was failed in turn with a 500, using two bodies (a PostgREST error with a message, and `{error:{code:'57014',details:null}}`). That covers `profile/me`, `track-funnel`, `marketplace-status`, `collection-series`, `collection-moments`, `recent-sales`, `telemetry`, `packs` and `pack-listings`. **None produced an unhandled rejection**, so those fetches handle a failed response.
+     - The browser Supabase client (`lib/auth/supabase-client.ts`) is used only for sign-in; no client file calls `.from()` or `.rpc()`. supabase-js 2.104 `PostgrestError.toJSON()` always includes `message`, so the beacon's `{code, details}` object was built by our own code or arrived through a path not exercised here.
+     - Left to try: a call made after 9 s or on interaction (scroll, sort, tab change), or a server-to-client prop or promise. Script: rebuild from this note; the scratchpad copy is not durable.
 4. Carried from `docs/handoff-2026-12-11-overnight-pass.md`, each +1 night, no change found this pass:
    - board-census ladder rule (9)
    - `get_set_activity` #266, whose 72 h read is the 12-12 1:17 PM PT scheduled task (7)
