@@ -199,13 +199,14 @@ describe("SneakerDetail — worn in the Rumble", () => {
   const entry = { week: 0, index: 0, player: "0x8a62bcb61681ef66", ballerId: 8809, ballerNumber: 8567, team: "D.C. Dobermans", sneakerId: 33052, power: 350, score: 700, place: 1, entrants: 3 }
   it("names the Baller that laced it, its place and power, linked by template", async () => {
     reads.profile.mockResolvedValue({ ok: true, value: located })
-    reads.streetball.mockResolvedValue({ ok: true, value: { readAt: "t", today: 1, pickupGames: 0, horseChallenges: 0, shootoutRacks: 0, racks: [], champs: [], rumble: [entry, { ...entry, sneakerId: 1, ballerId: 5 }], rumbleWeek: 10 } })
+    reads.streetball.mockResolvedValue({ ok: true, value: { readAt: "t", today: 1, pickupGames: 0, horseChallenges: 0, shootoutRacks: 0, racks: [], champs: [], rumble: [entry, { ...entry, sneakerId: 1, ballerId: 5 }], rumbleWeek: 10, horseRecent: [], horseOpen: [], pickupWaiting: [] } })
     reads.ballerTpls.mockResolvedValue({ ok: true, value: new Map([[8809, 8830]]) })
     const out = await html(SneakerDetail({ templateId: 30709, nftId: null }))
     expect(out).toContain('data-rumble-worn="1"')
     expect(out).toContain('href="/ballerz/item/baller/t8830"')
     expect(out).toContain("Baller #8567")
     expect(out).toContain("won, 3 in the field")
+    expect(out).toContain("Laced in Rumble week 1 by")
   })
   it("a failed chain read lists nothing and claims nothing", async () => {
     reads.profile.mockResolvedValue({ ok: true, value: located })

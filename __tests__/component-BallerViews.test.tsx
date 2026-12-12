@@ -313,7 +313,7 @@ describe("BallerDetail — rarity, official page, slab, Streetball (2026-12-11)"
     ],
     champs: [],
     rumble: [] as Array<Record<string, unknown>>,
-    rumbleWeek: 10,
+    rumbleWeek: 10, horseRecent: [], horseOpen: [], pickupWaiting: [],
   })
 
   it("states the rarity rank with its method, and links the Baller's page on ballerz.com by number", async () => {
@@ -371,7 +371,7 @@ describe("BallerzOverviewPanels — rarest and Streetball (2026-12-11)", () => {
     racks: [{ day: 20766, player: "0x2d03fb6a06690a82", ballerId: 9483, ballerNumber: 2623, points: 24 }],
     champs: [{ week: 2, player: "0x371b35bf4d4c9001", ballerId: 1283, ballerNumber: 1100, team: "Phoenix Skulls", entrants: 5 }],
     rumble: [],
-    rumbleWeek: 10,
+    rumbleWeek: 10, horseRecent: [], horseOpen: [], pickupWaiting: [],
   }
 
   it("lists the rarest Ballerz, and says so when that read failed", async () => {
@@ -382,6 +382,17 @@ describe("BallerzOverviewPanels — rarest and Streetball (2026-12-11)", () => {
     const bad = await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} rarest={{ ok: false, error: "x" }} />)
     expect(bad).toContain("Rarest Ballerz")
     expect(bad).toContain('data-state="read-failed"')
+  })
+
+  it("Streetball: the squad on the Pickup court and the latest H-O-R-S-E results, linked", async () => {
+    const g = (ballerId: number, ballerNumber: number) => ({ player: "0x1", ballerId, ballerNumber, team: "T", sneakerId: null })
+    const live = { ...sb, pickupWaiting: [g(9483, 2623), g(5, 6)], horseRecent: [{ challengeId: 11, challenger: g(5, 6), defender: g(9483, 2623), challengerWon: false, letters: [5, 2] as [number, number] }], horseOpen: [{ challengeId: 12, side: g(5, 6), targetBallerId: null, expiresAt: null }] }
+    const out = await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} streetball={{ read: { ok: true, value: live }, templates: { ok: true, value: new Map([[9483, 2643]]) } }} />)
+    expect(out).toContain('data-pickup-waiting="2"')
+    expect(out).toContain('data-horse-recent="1"')
+    expect(out).toContain('href="/ballerz/item/baller/t2643"')
+    expect(out).toContain(" beat ")
+    expect(out).toContain("1 challenge is open now.")
   })
 
   it("Streetball: counts, best racks with Baller links by template, Rumble champions; a failed read says so", async () => {
@@ -444,7 +455,7 @@ describe("BallerDetail — Sneakerz to lace up (2026-12-11)", () => {
 // 2026-12-11: a Baller's weekly Rumble entries, with the Sneaker it laced (read from the chain).
 describe("BallerDetail — Rumble entries (2026-12-11)", () => {
   const located = { ...profile, nft: { nft_id: 8809, holder_address: "0xab08c6d1bd71756a", holder_checked_at: null, username: null, label: null } }
-  const sum = (rumble: Array<Record<string, unknown>>) => ({ ok: true, value: { readAt: "t", today: 20799, pickupGames: 0, horseChallenges: 0, shootoutRacks: 0, racks: [], champs: [], rumble, rumbleWeek: 3 } })
+  const sum = (rumble: Array<Record<string, unknown>>) => ({ ok: true, value: { readAt: "t", today: 20799, pickupGames: 0, horseChallenges: 0, shootoutRacks: 0, racks: [], champs: [], rumble, rumbleWeek: 3, horseRecent: [], horseOpen: [], pickupWaiting: [] } })
   it("lists each week's place, power and the Sneaker it laced; no Sneaker says so", async () => {
     reads.profile.mockResolvedValue({ ok: true, value: located })
     streetball.summary.mockResolvedValue(sum([
@@ -453,10 +464,29 @@ describe("BallerDetail — Rumble entries (2026-12-11)", () => {
     ]))
     const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
     expect(out).toContain('data-rumble-entries="2"')
-    expect(out).toContain("Rumble week 3: finished 2nd of 5, power 352")
+    expect(out).toContain("Rumble week 4: finished 2nd of 5, power 352")
     expect(out).toContain("Sneaker NFT #33052")
     // Week 1 is past (current week 3) and was never resolved: it says so, never "so far".
-    expect(out).toContain("Rumble week 1: entered with 2 in the field; that week was never decided on chain, power 339, no Sneaker.")
+    expect(out).toContain("Rumble week 2: entered with 2 in the field; that week was never decided on chain, power 339, no Sneaker.")
+  })
+})
+
+// 2026-12-11: HORSE's recent results and the Pickup squad on court, as the contracts keep them.
+describe("BallerDetail — HORSE and Pickup (2026-12-11)", () => {
+  const located = { ...profile, nft: { nft_id: 8809, holder_address: "0xab08c6d1bd71756a", holder_checked_at: null, username: null, label: null } }
+  const gear = (ballerId: number, ballerNumber: number, sneakerId: number | null) => ({ player: "0x1", ballerId, ballerNumber, team: "T", sneakerId })
+  it("lists its HORSE games with letters and the Sneaker laced, and says when it waits on the Pickup court", async () => {
+    reads.profile.mockResolvedValue({ ok: true, value: located })
+    streetball.summary.mockResolvedValue({ ok: true, value: { readAt: "t", today: 1, pickupGames: 0, horseChallenges: 0, shootoutRacks: 0, racks: [], champs: [], rumble: [], rumbleWeek: 10,
+      horseRecent: [{ challengeId: 11, challenger: gear(8809, 8567, 28422), defender: gear(6394, 2935, null), challengerWon: true, letters: [1, 5] }],
+      horseOpen: [], pickupWaiting: [gear(8809, 8567, null)] } })
+    const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(out).toContain('data-horse-games="1"')
+    expect(out).toContain("H-O-R-S-E: beat ")
+    expect(out).toContain("Baller #2935")
+    expect(out).toContain("(H to H-O-R-S-E)")
+    expect(out).toContain("Sneaker NFT #28422")
+    expect(out).toContain('data-pickup-waiting="1"')
   })
 })
 

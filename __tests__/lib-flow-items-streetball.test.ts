@@ -5,7 +5,7 @@
 //   * a Baller's racks are matched by Gaia NFT id, best first; the top racks are the best of the boards.
 import { describe, expect, it, vi } from "vitest"
 vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }))
-import { combineLines, hasPlayed, parseLine, parseSummary, racksForBaller, rumbleEntries, rumbleForBaller, rumbleForSneaker, rumblePlaceLabel, streetballDayLabel, topRacks } from "@/lib/flow-items/streetball"
+import { combineLines, hasPlayed, horseForBaller, horseForSneaker, horseLetters, parseLine, parseSummary, racksForBaller, rumbleEntries, rumbleForBaller, rumbleForSneaker, rumblePlaceLabel, streetballDayLabel, topRacks } from "@/lib/flow-items/streetball"
 import { ballerzOfficialUrl } from "@/lib/flow-items/format"
 import { rarestOf } from "@/components/item-collection/ItemBinder"
 
@@ -117,6 +117,41 @@ describe("Rumble entries", () => {
     expect(parseSummary(raw, "t").rumble).toEqual([])
     expect(parseSummary(raw, "t").rumbleWeek).toBeNull()
     expect(parseSummary({ ...raw, rumbleWeek: "10" }, "t").rumbleWeek).toBe(10)
+  })
+})
+
+describe("HORSE and Pickup state", () => {
+  const side = (ballerID: string, sneakerID: string | null) => ({ player: "0x8a62bcb61681ef66", ballerID, ballerNumber: "8567", team: "D.C. Dobermans", sneakerID })
+  const s = parseSummary({
+    ...raw,
+    horseRecent: [
+      { challengeID: "10", challenger: side("1", null), defender: side("2", "5"), challengerWon: false, letters: ["5", "2"] },
+      { challengeID: "11", challenger: side("8809", "28422"), defender: side("6394", "31895"), challengerWon: true, letters: ["1", "5"] },
+    ],
+    horseOpen: [{ challengeID: "12", side: side("8809", null), targetBallerID: null, expires: "1797050000.00000000" }],
+    pickupWaiting: [side("8809", null), side("3", "4")],
+  }, "t")
+
+  it("keeps HORSE newest first, each side's letters, open challenges with expiry, and the waiting squad", () => {
+    expect(s.horseRecent.map((g) => g.challengeId)).toEqual([11, 10])
+    expect(s.horseRecent[0]).toMatchObject({ challengerWon: true, letters: [1, 5], challenger: { ballerId: 8809, sneakerId: 28422 } })
+    expect(s.horseOpen[0]).toMatchObject({ challengeId: 12, targetBallerId: null })
+    expect(s.horseOpen[0].expiresAt).toMatch(/^2026-/)
+    expect(s.pickupWaiting.map((g) => g.ballerId)).toEqual([8809, 3])
+  })
+
+  it("finds a Baller's and a Sneaker's games from either side", () => {
+    expect(horseForBaller(s, 6394)[0]).toMatchObject({ won: false, myLetters: 5, oppLetters: 1 })
+    expect(horseForBaller(s, 8809)[0]).toMatchObject({ won: true, myLetters: 1 })
+    expect(horseForSneaker(s, 5)[0]).toMatchObject({ won: true, me: { ballerId: 2 } })
+    expect(horseLetters(0)).toBe("no letters")
+    expect(horseLetters(3)).toBe("H-O-R")
+    expect(horseLetters(9)).toBe("H-O-R-S-E")
+  })
+
+  it("an answer without HORSE or Pickup state reads as none", () => {
+    const bare = parseSummary(raw, "t")
+    expect([bare.horseRecent, bare.horseOpen, bare.pickupWaiting]).toEqual([[], [], []])
   })
 })
 

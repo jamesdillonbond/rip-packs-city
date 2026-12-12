@@ -9,7 +9,7 @@ import Link from "next/link"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
 import { formatCount, formatCurrency } from "@/lib/format"
 import { readBallerAsks, readBallerTemplatesForNfts, readBallerz, readSales, type BallerAsk, type BallerRow, type Read } from "@/lib/flow-items/read"
-import { readStreetballSummary, rumbleForSneaker, rumblePlaceLabel } from "@/lib/flow-items/streetball"
+import { horseForSneaker, horseLetters, readStreetballSummary, rumbleForSneaker, rumblePlaceLabel } from "@/lib/flow-items/streetball"
 import { ballerHref } from "@/lib/flow-items/format"
 import { BALLERZ_COLLECTION_ID } from "@/lib/flow-items/registry"
 import { gaiaEvmTokenHref, isEvmAddress, openSeaFlowItemUrl, shortAddress, timeAgo, topPercent } from "@/lib/flow-items/format"
@@ -78,7 +78,8 @@ export async function SneakerDetail({ templateId, nftId }: { templateId: number 
     profile.value?.nft ? readStreetballSummary() : Promise.resolve(null),
   ])
   const worn = streetball?.ok && profile.value?.nft ? rumbleForSneaker(streetball.value, profile.value.nft.nft_id) : []
-  const wornBallerTpl = worn.length > 0 ? await readBallerTemplatesForNfts([...new Set(worn.map((e) => e.ballerId))]) : null
+  const wornHorse = streetball?.ok && profile.value?.nft ? horseForSneaker(streetball.value, profile.value.nft.nft_id) : []
+  const wornBallerTpl = worn.length + wornHorse.length > 0 ? await readBallerTemplatesForNfts([...new Set([...worn.map((e) => e.ballerId), ...wornHorse.flatMap((h) => [h.me.ballerId, h.opp.ballerId])])]) : null
   const ask = askRead?.ok && askRead.value.length > 0 ? askRead.value[0] : null
   if (profile.value === null) {
     return (
@@ -208,6 +209,24 @@ export async function SneakerDetail({ templateId, nftId }: { templateId: number 
 
       <section className="rpc-card" style={card} aria-label="In Streetball">
         <h2 style={h2}>In Streetball</h2>
+        {wornHorse.length > 0 ? (
+          <ul style={{ margin: "0 0 8px", paddingLeft: 18 }} data-horse-worn={wornHorse.length}>
+            {wornHorse.map((h) => {
+              const link = (id: number, num: number | null) => {
+                const t = wornBallerTpl?.ok ? wornBallerTpl.value.get(id) : undefined
+                const name = num !== null ? `Baller #${num}` : `Gaia NFT #${id}`
+                return t !== undefined ? <Link href={ballerHref(t)} prefetch={false}>{name}</Link> : name
+              }
+              return (
+                <li key={`h${h.game.challengeId}-${h.me.ballerId}`} style={muted}>
+                  {"Laced in H-O-R-S-E by "}{link(h.me.ballerId, h.me.ballerNumber)}
+                  {`, who ${h.won ? "beat" : "lost to"} `}{link(h.opp.ballerId, h.opp.ballerNumber)}
+                  {` (${horseLetters(h.myLetters)} to ${horseLetters(h.oppLetters)}).`}
+                </li>
+              )
+            })}
+          </ul>
+        ) : null}
         {worn.length > 0 ? (
           <ul style={{ margin: "0 0 8px", paddingLeft: 18 }} data-rumble-worn={worn.length}>
             {worn.map((e) => {
@@ -215,7 +234,7 @@ export async function SneakerDetail({ templateId, nftId }: { templateId: number 
               const name = e.ballerNumber != null ? `Baller #${e.ballerNumber}` : `Gaia NFT #${e.ballerId}`
               return (
                 <li key={`${e.week}-${e.index}`} style={muted}>
-                  {`Laced in Rumble week ${e.week} by `}
+                  {`Laced in Rumble week ${e.week + 1} by `}
                   {tpl !== undefined ? <Link href={ballerHref(tpl)} prefetch={false}>{name}</Link> : name}
                   {` (${e.team}, power ${e.power}): ${rumblePlaceLabel(e, streetball?.ok ? streetball.value.rumbleWeek : null)}.`}
                 </li>

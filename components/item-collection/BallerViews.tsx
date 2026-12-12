@@ -30,7 +30,7 @@ import { BALLERZ_COLLECTION_ID } from "@/lib/flow-items/registry"
 import { ballerHref, ballerzOfficialUrl, sneakerHref, gaiaEvmTokenHref, isEvmAddress, openSeaFlowItemUrl, shortAddress, shortDatePt, timeAgo, topPercent } from "@/lib/flow-items/format"
 import { boostLine, boostOn, rumblePower, shootoutExpected, sneakerTeamFor, withBoost } from "@/lib/flow-items/streetball-gear"
 import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
-import { racksForBaller, readStreetballSummary, rumbleForBaller, rumblePlaceLabel, streetballDayLabel, topRacks, type StreetballRead } from "@/lib/flow-items/streetball"
+import { horseForBaller, horseLetters, racksForBaller, readStreetballSummary, rumbleForBaller, rumblePlaceLabel, streetballDayLabel, topRacks, type StreetballRead } from "@/lib/flow-items/streetball"
 import { readHeldSneakerz, readSneakerTemplateForNft } from "@/lib/flow-items/sneakerz-read"
 import InteractiveSlab from "@/components/InteractiveSlab"
 import { finishFromBadges } from "@/lib/slab-3d"
@@ -131,8 +131,12 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
   const racks = streetball?.ok && p.nft ? racksForBaller(streetball.value, p.nft.nft_id) : []
   // Its weekly Rumble entries (2026-12-11), with the Sneaker it laced each time (linked when RPC knows its template).
   const rumble = streetball?.ok && p.nft ? rumbleForBaller(streetball.value, p.nft.nft_id) : []
+  // HORSE's recent results and the squad waiting on the Pickup court, as the contracts keep them (2026-12-11).
+  const horse = streetball?.ok && p.nft ? horseForBaller(streetball.value, p.nft.nft_id) : []
+  const onCourt = !!(streetball?.ok && p.nft && streetball.value.pickupWaiting.some((g) => g.ballerId === p.nft!.nft_id))
+  const horseOppTpl = horse.length > 0 ? await readBallerTemplatesForNfts([...new Set(horse.map((h) => h.opp.ballerId))]) : null
   const rumbleSneakerTpl = new Map<number, number>()
-  for (const id of [...new Set(rumble.map((e) => e.sneakerId).filter((x): x is number => x !== null))].slice(0, 12)) {
+  for (const id of [...new Set([...rumble.map((e) => e.sneakerId), ...horse.map((h) => h.me.sneakerId)].filter((x): x is number => x !== null))].slice(0, 12)) {
     const t = await readSneakerTemplateForNft(id)
     if (t.ok && t.value !== null) rumbleSneakerTpl.set(id, t.value)
   }
@@ -332,14 +336,39 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
         </section>
       ) : null}
 
-      {racks.length > 0 || rumble.length > 0 ? (
+      {racks.length > 0 || rumble.length > 0 || horse.length > 0 || onCourt ? (
         <section className="rpc-card" style={card} aria-label="Streetball" data-streetball-racks={racks.length} data-streetball-rumbles={rumble.length}>
           <h2 style={h2}>Streetball</h2>
+          {onCourt ? <p style={{ ...muted, marginBottom: 8 }} data-pickup-waiting="1">{"On the Pickup court right now, in the squad waiting for its next 3-on-3 game."}</p> : null}
+          {horse.length > 0 ? (
+            <ul style={{ margin: "0 0 8px", paddingLeft: 18 }} data-horse-games={horse.length}>
+              {horse.map((h) => {
+                const oppTpl = horseOppTpl?.ok ? horseOppTpl.value.get(h.opp.ballerId) : undefined
+                const oppName = h.opp.ballerNumber !== null ? `Baller #${h.opp.ballerNumber}` : `Gaia NFT #${h.opp.ballerId}`
+                return (
+                  <li key={`h${h.game.challengeId}`} style={muted}>
+                    {`H-O-R-S-E: ${h.won ? "beat" : "lost to"} `}
+                    {oppTpl !== undefined ? <Link href={ballerHref(oppTpl)} prefetch={false}>{oppName}</Link> : oppName}
+                    {` (${horseLetters(h.myLetters)} to ${horseLetters(h.oppLetters)})`}
+                    {h.me.sneakerId === null ? ", no Sneaker" : (
+                      <>
+                        {", laced "}
+                        {rumbleSneakerTpl.has(h.me.sneakerId)
+                          ? <Link href={sneakerHref(rumbleSneakerTpl.get(h.me.sneakerId) as number)} prefetch={false}>{`Sneaker NFT #${h.me.sneakerId}`}</Link>
+                          : `Sneaker NFT #${h.me.sneakerId}`}
+                      </>
+                    )}
+                    {"."}
+                  </li>
+                )
+              })}
+            </ul>
+          ) : null}
           {rumble.length > 0 ? (
             <ul style={{ margin: "0 0 8px", paddingLeft: 18 }} data-rumble-entries={rumble.length}>
               {rumble.map((e) => (
                 <li key={`${e.week}-${e.index}`} style={muted}>
-                  {`Rumble week ${e.week}: ${rumblePlaceLabel(e, streetball?.ok ? streetball.value.rumbleWeek : null)}, power ${e.power}`}
+                  {`Rumble week ${e.week + 1}: ${rumblePlaceLabel(e, streetball?.ok ? streetball.value.rumbleWeek : null)}, power ${e.power}`}
                   {e.sneakerId === null ? ", no Sneaker" : (
                     <>
                       {", laced "}
@@ -443,7 +472,10 @@ export interface StreetballPanelData { read: StreetballRead; templates: Read<Map
 export async function readBallerzOverviewExtras(): Promise<{ rarest: Read<{ rows: BallerRow[]; total: number | null }>; streetball: StreetballPanelData }> {
   const [rarest, read] = await Promise.all([readBallerz({ sort: "rarity", limit: 6 }), readStreetballSummary()])
   const templates = read.ok
-    ? await readBallerTemplatesForNfts([...topRacks(read.value, 10).map((r) => r.ballerId), ...read.value.champs.slice(0, 10).map((c) => c.ballerId)])
+    ? await readBallerTemplatesForNfts([
+      ...topRacks(read.value, 10).map((r) => r.ballerId), ...read.value.champs.slice(0, 10).map((c) => c.ballerId),
+      ...read.value.pickupWaiting.map((g) => g.ballerId), ...read.value.horseRecent.slice(0, 5).flatMap((g) => [g.challenger.ballerId, g.defender.ballerId]),
+    ])
     : null
   return { rarest, streetball: { read, templates } }
 }
@@ -628,6 +660,30 @@ function BallerzStreetballPanel({ data }: { data: StreetballPanelData }) {
             </tbody>
           </table>
         </div>
+      ) : null}
+      {v.pickupWaiting.length > 0 ? (
+        <p style={{ ...muted, marginTop: 12 }} data-pickup-waiting={v.pickupWaiting.length}>
+          {"On the Pickup court now, waiting for the next squad to call next: "}
+          {v.pickupWaiting.map((g, i) => <span key={g.ballerId}>{i > 0 ? ", " : ""}{ballerLink(g.ballerId, g.ballerNumber)}</span>)}
+          {"."}
+        </p>
+      ) : null}
+      {v.horseRecent.length > 0 ? (
+        <p style={{ ...muted, marginTop: 12 }} data-horse-recent={v.horseRecent.length}>
+          {"Latest H-O-R-S-E: "}
+          {v.horseRecent.slice(0, 5).map((g, i) => {
+            const [w, l] = g.challengerWon ? [g.challenger, g.defender] : [g.defender, g.challenger]
+            return (
+              <span key={g.challengeId}>
+                {i > 0 ? "; " : ""}
+                {ballerLink(w.ballerId, w.ballerNumber)}
+                {" beat "}
+                {ballerLink(l.ballerId, l.ballerNumber)}
+              </span>
+            )
+          })}
+          {`.${v.horseOpen.length > 0 ? ` ${formatCount(v.horseOpen.length)} ${v.horseOpen.length === 1 ? "challenge is" : "challenges are"} open now.` : ""}`}
+        </p>
       ) : null}
       {champs.length > 0 ? (
         <p style={{ ...muted, marginTop: 12 }} data-streetball-champs={champs.length}>

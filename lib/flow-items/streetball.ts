@@ -124,6 +124,49 @@ access(all) struct RumbleEntry {
   }
 }
 
+access(all) struct Gear {
+  access(all) let player: Address
+  access(all) let ballerID: UInt64
+  access(all) let ballerNumber: String
+  access(all) let team: String
+  access(all) let sneakerID: UInt64?
+  init(player: Address, h: Streetball.Hooper) {
+    self.player = player
+    self.ballerID = h.baller.nftID
+    self.ballerNumber = h.baller.number
+    self.team = h.baller.team
+    self.sneakerID = h.sneaker?.nftID
+  }
+}
+
+access(all) struct HorseGame {
+  access(all) let challengeID: UInt64
+  access(all) let challenger: Gear
+  access(all) let defender: Gear
+  access(all) let challengerWon: Bool
+  access(all) let letters: [UInt8]
+  init(r: StreetballHorse.Result) {
+    self.challengeID = r.challengeID
+    self.challenger = Gear(player: r.challenger.player, h: r.challenger.hooper)
+    self.defender = Gear(player: r.defender.player, h: r.defender.hooper)
+    self.challengerWon = r.challengerWon
+    self.letters = r.lettersAgainst
+  }
+}
+
+access(all) struct OpenChallenge {
+  access(all) let challengeID: UInt64
+  access(all) let side: Gear
+  access(all) let targetBallerID: UInt64?
+  access(all) let expires: UFix64
+  init(c: StreetballHorse.Challenge) {
+    self.challengeID = c.challengeID
+    self.side = Gear(player: c.challenger.player, h: c.challenger.hooper)
+    self.targetBallerID = c.targetBallerID
+    self.expires = c.expires
+  }
+}
+
 access(all) fun main(fromDay: UInt64): {String: AnyStruct} {
   let today = Streetball.today()
   let racks: [Rack] = []
@@ -149,6 +192,14 @@ access(all) fun main(fromDay: UInt64): {String: AnyStruct} {
     }
     w = w + 1
   }
+  let horse: [HorseGame] = []
+  for r in StreetballHorse.getRecent() { horse.append(HorseGame(r: r)) }
+  let open: [OpenChallenge] = []
+  for c in StreetballHorse.getOpenChallenges() { open.append(OpenChallenge(c: c)) }
+  let waiting: [Gear] = []
+  if let sq = StreetballPickup.getWaiting() {
+    for h in sq.hoopers { waiting.append(Gear(player: sq.player, h: h)) }
+  }
   return {
     "today": today,
     "pickupGames": StreetballPickup.nextGameID - 1,
@@ -157,7 +208,10 @@ access(all) fun main(fromDay: UInt64): {String: AnyStruct} {
     "racks": racks,
     "champs": champs,
     "rumble": entries,
-    "rumbleWeek": week
+    "rumbleWeek": week,
+    "horseRecent": horse,
+    "horseOpen": open,
+    "pickupWaiting": waiting
   }
 }`
 
@@ -240,7 +294,19 @@ export interface StreetballSummary {
   rumble: StreetballRumbleEntry[]
   /** The Rumble's current week (null when the answer did not carry it). */
   rumbleWeek: number | null
+  /** HORSE's recent results as the contract keeps them (newest last on chain; newest first here). */
+  horseRecent: StreetballHorseGame[]
+  /** HORSE challenges open right now. */
+  horseOpen: StreetballOpenChallenge[]
+  /** The Pickup squad waiting on the court right now (empty: nobody is). */
+  pickupWaiting: StreetballGear[]
 }
+
+/** One side as a game records it (2026-12-11): the Baller and the Sneaker it laced. */
+export interface StreetballGear { player: string; ballerId: number; ballerNumber: number | null; team: string; sneakerId: number | null }
+/** A finished HORSE game; `letters` = [challenger's, defender's] letters at the end (HORSE spells out at 5). */
+export interface StreetballHorseGame { challengeId: number; challenger: StreetballGear; defender: StreetballGear; challengerWon: boolean; letters: [number, number] }
+export interface StreetballOpenChallenge { challengeId: number; side: StreetballGear; targetBallerId: number | null; expiresAt: string | null }
 
 const intOrNull = (v: unknown): number | null => (typeof v === "string" && /^\d{1,7}$/.test(v) ? Number(v) : null)
 
@@ -257,7 +323,22 @@ export function parseSummary(raw: unknown, readAt: string): StreetballSummary {
   }))
   champs.sort((a, b) => b.week - a.week)
   const rumble = rumbleEntries(Array.isArray(d.rumble) ? (d.rumble as Array<Record<string, unknown>>) : [])
-  return { readAt, today: n(d.today), pickupGames: n(d.pickupGames), horseChallenges: n(d.horseChallenges), shootoutRacks: n(d.shootoutRacks), racks, champs, rumble, rumbleWeek: d.rumbleWeek == null ? null : n(d.rumbleWeek) }
+  return { readAt, today: n(d.today), pickupGames: n(d.pickupGames), horseChallenges: n(d.horseChallenges), shootoutRacks: n(d.shootoutRacks), racks, champs, rumble, rumbleWeek: d.rumbleWeek == null ? null : n(d.rumbleWeek),
+    horseRecent: (Array.isArray(d.horseRecent) ? (d.horseRecent as Array<Record<string, unknown>>) : []).map((g) => ({
+      challengeId: n(g.challengeID), challenger: gearOf(g.challenger), defender: gearOf(g.defender), challengerWon: g.challengerWon === true,
+      letters: [Number((g.letters as unknown[] | undefined)?.[0] ?? 0), Number((g.letters as unknown[] | undefined)?.[1] ?? 0)] as [number, number],
+    })).reverse(),
+    horseOpen: (Array.isArray(d.horseOpen) ? (d.horseOpen as Array<Record<string, unknown>>) : []).map((c) => ({
+      challengeId: n(c.challengeID), side: gearOf(c.side), targetBallerId: c.targetBallerID == null ? null : n(c.targetBallerID),
+      expiresAt: Number.isFinite(Number(c.expires)) && Number(c.expires) > 0 ? new Date(Number(c.expires) * 1000).toISOString() : null,
+    })),
+    pickupWaiting: (Array.isArray(d.pickupWaiting) ? (d.pickupWaiting as Array<Record<string, unknown>>) : []).map(gearOf),
+  }
+}
+
+function gearOf(raw: unknown): StreetballGear {
+  const g = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>
+  return { player: String(g.player ?? ""), ballerId: n(g.ballerID), ballerNumber: intOrNull(g.ballerNumber), team: String(g.team ?? ""), sneakerId: g.sneakerID == null ? null : n(g.sneakerID) }
 }
 
 /** Pure: raw entries → entries with their place in a resolved week (score high to low, earlier entry first on a tie). */
@@ -284,7 +365,7 @@ async function readSummaryUncached(): Promise<StreetballSummary> {
 
 // 30 minutes: the boards move at most a few racks a day. A failed read THROWS, so unstable_cache
 // never stores it (it caches resolved values only).
-const cachedSummary = unstable_cache(readSummaryUncached, ["ballerz-streetball-summary-v2"], { revalidate: 1800, tags: ["ballerz-streetball"] })
+const cachedSummary = unstable_cache(readSummaryUncached, ["ballerz-streetball-summary-v3"], { revalidate: 1800, tags: ["ballerz-streetball"] })
 
 export type StreetballRead = { ok: true; value: StreetballSummary } | { ok: false; error: string }
 
@@ -335,5 +416,33 @@ export function rumblePlaceLabel(e: StreetballRumbleEntry, currentWeek: number |
   if (e.place === 1) return `won, ${e.entrants} in the field`
   const suf = (k: number) => (k % 100 >= 11 && k % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][k % 10] ?? "th")
   return `finished ${e.place}${suf(e.place)} of ${e.entrants}`
+}
+
+/** One side's view of a HORSE game: who it played, whether it won, its letters and the opponent's. */
+export interface HorseLine { game: StreetballHorseGame; me: StreetballGear; opp: StreetballGear; won: boolean; myLetters: number; oppLetters: number }
+
+function horseLines(s: StreetballSummary, pick: (g: StreetballGear) => boolean): HorseLine[] {
+  const out: HorseLine[] = []
+  for (const g of s.horseRecent) {
+    if (pick(g.challenger)) out.push({ game: g, me: g.challenger, opp: g.defender, won: g.challengerWon, myLetters: g.letters[0], oppLetters: g.letters[1] })
+    if (pick(g.defender)) out.push({ game: g, me: g.defender, opp: g.challenger, won: !g.challengerWon, myLetters: g.letters[1], oppLetters: g.letters[0] })
+  }
+  return out
+}
+
+/** A Baller's games among HORSE's recent results (the contract keeps the latest few only). */
+export function horseForBaller(s: StreetballSummary, nftId: number): HorseLine[] {
+  return horseLines(s, (g) => g.ballerId === nftId)
+}
+
+/** HORSE games among the recent results in which this Sneaker was laced. */
+export function horseForSneaker(s: StreetballSummary, nftId: number): HorseLine[] {
+  return horseLines(s, (g) => g.sneakerId === nftId)
+}
+
+const LETTERS = "HORSE"
+/** 3 → "H-O-R", 0 → "no letters". */
+export function horseLetters(k: number): string {
+  return k <= 0 ? "no letters" : LETTERS.slice(0, Math.min(k, 5)).split("").join("-")
 }
 
