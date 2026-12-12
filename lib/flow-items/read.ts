@@ -1929,3 +1929,41 @@ export async function readMflWalletListings(address: string): Promise<Read<MflWa
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
 }
+
+export interface MflTopBuyers {
+  days: number
+  buyers: number
+  usd: number
+  top: Array<{ address: string; username: string | null; usd: number; purchases: number; players: number; clubs: number; packsResale: number; packsFromMflUsd: number; biggestUsd: number | null; biggest: { kind: string; nft_id: number; name: string | null } | null }>
+}
+
+/** The biggest MFL buyers of the last N days (get_mfl_top_buyers, 2026-12-11). A failed or malformed read is ok:false, never an empty board. */
+export async function readMflTopBuyers(days = 7, limit = 10): Promise<Read<MflTopBuyers>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_top_buyers", { p_days: days, p_limit: limit }), "flow-items/mfl-top-buyers")
+    if (error || !data || typeof data !== "object") return { ok: false, error: String(error?.message ?? "no data") }
+    const d = data as Record<string, unknown>
+    const n = (x: unknown) => (x === null || x === undefined || x === "" ? NaN : Number(x))
+    if (![n(d.days), n(d.buyers), n(d.usd)].every(Number.isFinite) || !Array.isArray(d.top)) return { ok: false, error: "top buyers: unexpected shape" }
+    const top: MflTopBuyers["top"] = []
+    for (const r of d.top as Array<Record<string, unknown>>) {
+      if (typeof r.address !== "string" || !Number.isFinite(n(r.usd))) return { ok: false, error: "top buyers: unexpected row" }
+      const big = r.biggest as Record<string, unknown> | null
+      top.push({
+        address: r.address,
+        username: (r.username as string | null) ?? null,
+        usd: n(r.usd),
+        purchases: n(r.purchases) || 0,
+        players: n(r.players) || 0,
+        clubs: n(r.clubs) || 0,
+        packsResale: n(r.packs_resale) || 0,
+        packsFromMflUsd: n(r.packs_from_mfl_usd) || 0,
+        biggestUsd: Number.isFinite(n(r.biggest_usd)) ? n(r.biggest_usd) : null,
+        biggest: big && typeof big.kind === "string" && Number.isFinite(n(big.nft_id)) ? { kind: big.kind, nft_id: n(big.nft_id), name: (big.name as string | null) ?? null } : null,
+      })
+    }
+    return { ok: true, value: { days: n(d.days), buyers: n(d.buyers), usd: n(d.usd), top } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}

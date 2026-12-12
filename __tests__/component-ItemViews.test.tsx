@@ -40,6 +40,7 @@ const reads = {
   rarity: vi.fn(),
   similar: vi.fn(),
   owner: vi.fn(),
+  buyers: vi.fn(),
 }
 // Streetball reads the chain (lib/flow-items/streetball.ts); no network in a unit test.
 const streetball = vi.hoisted(() => ({ summary: vi.fn() }))
@@ -75,6 +76,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readMflRatingRarity: (...a: unknown[]) => reads.rarity(...a),
     readMflSimilarListings: (...a: unknown[]) => reads.similar(...a),
     readMflClubOwner: (...a: unknown[]) => reads.owner(...a),
+    readMflTopBuyers: (...a: unknown[]) => reads.buyers(...a),
     readItem: (...a: unknown[]) => reads.item(...a),
     readBallerz: (...a: unknown[]) => reads.ballerz(...a),
     readBallerzFacets: (...a: unknown[]) => reads.facets(...a),
@@ -139,6 +141,8 @@ beforeEach(() => {
   reads.similar.mockResolvedValue({ ok: true, value: null })
   reads.owner.mockReset()
   reads.owner.mockResolvedValue({ ok: true, value: null })
+  reads.buyers.mockReset()
+  reads.buyers.mockResolvedValue({ ok: false, error: "not mocked" })
   reads.squads.mockReset()
   reads.squads.mockResolvedValue({ ok: true, value: { holders: 0, playerHolders: 0, players: 0, clubs: 0, packs: 0, systemPlayers: 0, unrankedPlayers: 0, unrankedAccounts: 0, oldestCheck: null, newestCheck: null, top: [], strongest: [] } })
   reads.search.mockReset()
@@ -937,5 +941,24 @@ describe("2026-12-11 — an age read before MFL's season turn", () => {
     expect(out).toContain("before MFL&#x27;s season turn on")
     expect(out).not.toContain("lowered for age")
     expect(reads.mult).not.toHaveBeenCalled()
+  })
+})
+
+describe("2026-12-11 — MFL biggest buyers", () => {
+  it("lists buyers by username or short address with their biggest buy; a failed read is unavailable, never an empty board", async () => {
+    reads.buyers.mockResolvedValue({ ok: true, value: { days: 7, buyers: 711, usd: 78367.86, top: [
+      { address: "0xe04fdae7b83e185b", username: null, usd: 1873, purchases: 2, players: 2, clubs: 0, packsResale: 0, packsFromMflUsd: 0, biggestUsd: 1073, biggest: { kind: "player", nft_id: 101300, name: "Eugen Wittmann" } },
+      { address: "0x51a18ba11c0c087e", username: "packrat", usd: 1314, purchases: 14, players: 0, clubs: 1, packsResale: 13, packsFromMflUsd: 0, biggestUsd: 200, biggest: null },
+    ] } })
+    let out = await html(ItemOverview({ collection: mfl }))
+    expect(reads.buyers).toHaveBeenCalledWith(7, 10)
+    expect(out).toContain('data-panel="mfl-top-buyers"')
+    expect(out).toContain("711 wallets bought MFL items for $78,367.86")
+    expect(out).toContain("@packrat")
+    expect(out).toContain("/mfl/item/player/101300")
+    reads.buyers.mockResolvedValue({ ok: false, error: "timeout" })
+    out = await html(ItemOverview({ collection: mfl }))
+    expect(out).not.toContain('data-panel="mfl-top-buyers"')
+    expect(out).toContain("biggest buyers")
   })
 })

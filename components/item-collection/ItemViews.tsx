@@ -52,6 +52,7 @@ import {
   readMflPlayerRatingChange,
   readMflSimilarListings,
   readMflClubOwner,
+  readMflTopBuyers,
   readMflRatingRisers,
   readMflAgeMultipliers,
   ageAdjusted,
@@ -64,6 +65,7 @@ import {
   type MflDailyRow,
   readMflPackDrops,
   type MflPackDropRow,
+  type MflTopBuyers,
   readMflRatingRarity,
   LISTING_BOARD_MIN_COMPS,
   LISTING_BOARD_DEFAULT_MAX_AGE,
@@ -661,6 +663,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
   const isMfl = collection.id === "mfl"
   const dailyP = isMfl ? readMflDailyActivity(DAILY_DAYS) : null
   const dropsP = isMfl ? readMflPackDrops(30) : null
+  const buyersP = isMfl ? readMflTopBuyers(7, 10) : null
   const [overview, recent, top, ladder, clubs, packReturns, packResale, pulls, squads, pool, risers] = await Promise.all([
     readItemOverview(cid, 30),
     readSales(cid, { limit: 15 }),
@@ -676,6 +679,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
   ])
   const daily = dailyP ? await dailyP : null
   const drops = dropsP ? await dropsP : null
+  const buyers = buyersP ? await buyersP : null
   const transfers = overview.ok ? kinds0(isMfl).reduce((a, k) => a + (overview.value.byKind[k]?.transfers ?? 0), 0) : 0
   const [ballerFacets, ballerSummary, ballerBoard, ballerAsks, ballerExtras, sneakerSummary, sneakerAsks] = isMfl
     ? [null, null, null, null, null, null, null]
@@ -751,6 +755,13 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
         <section className="rpc-card" style={card} aria-label="Packs MFL sold" id="pack-drops">
           <h2 style={h2}>Packs MFL sold · 30 days</h2>
           {drops.ok ? <PackDropsPanel rows={drops.value} /> : <Unavailable what="MFL's own Pack sales" />}
+        </section>
+      ) : null}
+
+      {isMfl && buyers ? (
+        <section className="rpc-card" style={card} aria-label="Biggest buyers" id="buyers">
+          <h2 style={h2}>Biggest buyers · 7 days</h2>
+          {buyers.ok ? <TopBuyersPanel board={buyers.value} /> : <Unavailable what="MFL's biggest buyers" />}
         </section>
       ) : null}
 
@@ -909,6 +920,50 @@ function DailyActivityPanel({ rows, accent }: { rows: MflDailyRow[]; accent: str
 }
 
 /** MFL's own Pack sales by type (2026-12-11). Biggest by dollars first. */
+/** The biggest MFL buyers of the last 7 days (2026-12-11). Usernames where RPC knows one; system accounts left out. */
+function TopBuyersPanel({ board }: { board: MflTopBuyers }) {
+  if (board.top.length === 0) return <p style={muted} data-state="empty">{`No MFL purchase recorded in the last ${board.days} days.`}</p>
+  const cell: React.CSSProperties = { padding: "6px 8px", textAlign: "right", whiteSpace: "nowrap" }
+  return (
+    <div data-panel="mfl-top-buyers">
+      <p style={{ ...muted, marginBottom: 12 }}>
+        {`${formatCount(board.buyers)} wallets bought MFL items for ${formatCurrency(board.usd)} in the last ${board.days} days, Packs bought from MFL included. One-cent transfers between a collector's own wallets and MFL's own accounts are left out.`}
+      </p>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ ...muted, width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th scope="col" style={{ ...cell, textAlign: "left" }}>Buyer</th>
+              <th scope="col" style={cell}>Spent</th>
+              <th scope="col" style={cell}>Buys</th>
+              <th scope="col" style={{ ...cell, textAlign: "left" }}>Biggest buy</th>
+            </tr>
+          </thead>
+          <tbody>
+            {board.top.map((r) => (
+              <tr key={r.address} style={{ borderTop: "1px solid var(--rpc-border)" }}>
+                <td style={{ ...cell, textAlign: "left" }}><Link href={`/mfl/collection?wallet=${encodeURIComponent(r.address)}`} prefetch={false}>{r.username ? `@${r.username}` : shortAddress(r.address)}</Link></td>
+                <td style={cell}>{formatCurrency(r.usd)}</td>
+                <td style={cell} title={`${r.players} Players, ${r.clubs} Clubs, ${r.packsResale} Packs resold${r.packsFromMflUsd > 0 ? `, ${formatCurrency(r.packsFromMflUsd)} of Packs from MFL` : ""}`}>{formatCount(r.purchases)}</td>
+                <td style={{ ...cell, textAlign: "left", whiteSpace: "normal" }}>
+                  {r.biggest && r.biggestUsd !== null ? (
+                    <>
+                      {r.biggest.kind === "player" || r.biggest.kind === "club" || r.biggest.kind === "pack"
+                        ? <Link href={itemHref("mfl", r.biggest.kind as FlowItemKind, r.biggest.nft_id)} prefetch={false}>{r.biggest.name ?? `#${r.biggest.nft_id}`}</Link>
+                        : (r.biggest.name ?? `#${r.biggest.nft_id}`)}
+                      {` · ${formatCurrency(r.biggestUsd)}`}
+                    </>
+                  ) : "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 function PackDropsPanel({ rows }: { rows: MflPackDropRow[] }) {
   if (rows.length === 0) return <p style={muted} data-state="empty">MFL sold no Packs itself in the last 30 days.</p>
   const sorted = [...rows].sort((a, b) => b.usd - a.usd)

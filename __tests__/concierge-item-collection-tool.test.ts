@@ -515,7 +515,7 @@ describe("2026-12-11 — one MFL Player's listings and one Club's owner", () => 
   })
 
   it("clubId: holder by username, the wallet's numbers, never 'squad'; not found and failed are distinct", async () => {
-    const owner = { address: "0xabc", checkedAt: walk, source: "wallet_check", username: "fcfan", kind: "collector", counted: true, clubs: 2, players: 40, bestOverall: 90, top11Avg: 85, rated85Plus: 3, statsAt: walk, best: [] }
+    const owner = { address: "0xabc", checkedAt: walk, source: "wallet_check" as const, username: "fcfan", kind: "collector" as const, counted: true, clubs: 2, players: 40, bestOverall: 90, top11Avg: 85, rated85Plus: 3, statsAt: walk, best: [] }
     const ok = (await runItemCollectionTool({ collectionId: "mfl", clubId: 84 }, null, deps({ readMflClubOwner: async () => ({ ok: true, value: owner }) }))) as any
     expect(ok.club_owner).toMatchObject({ status: "ok", holder: "@fcfan", wallet_players: 40, wallet_best_11_average: null })
     expect(ok.club_owner.rule).toContain("never call them the Club's squad")
