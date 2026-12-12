@@ -1,0 +1,250 @@
+// lib/flow-items/streetball.ts
+//
+// BALLERZ Streetball (2026-12-11): the on-chain games the BALLERZ community launched on Flow on
+// 2026-10-05 (ballerz.com/streetball). Six contracts on 0xaf49000bf75fe955 — Streetball (shared
+// rules), StreetballPickup (3v3 pickup), StreetballHorse (H-O-R-S-E), StreetballShootout (a daily
+// rack of shots), StreetballRumble (a weekly draw) and StreetballSeason (team standings). Every
+// result comes from the chain's own randomness, and every record is public contract state, so RPC
+// reads it with scripts — no event walk, no table, no lane. Read 2026-12-11: 300 Shootout racks,
+// 26 Pickup games, 15 HORSE challenges; the daily Shootout boards hold racks from 2026-10-05 to
+// 2026-11-09 and none since.
+//
+// ⚠ Records are keyed by the PLAYER address, and a Dapper wallet plays through its HybridCustody
+// parent (Streetball.controls: player == holder, or the holder has REDEEMED the player as a
+// parent). A binder opens the Dapper wallet, so readStreetballRecord reads the holder AND every
+// parent it redeemed — verified 2026-12-11: holder 0xf5dac02e7209e709 has no record of its own,
+// its parent 0x2d03fb6a06690a82 holds 10-6 Pickup, 5-2 HORSE, 45 racks (best 21), 1 Rumble title.
+//
+// ⚠ The daily Shootout board keeps the TOP 10 racks of each day (boardSize = 10), not every rack:
+// a Baller's board appearances are its best days, never its full Shootout history. Every reader
+// says "on the daily boards".
+//
+// Three states: a failed script THROWS (callers render "couldn't read"); a read that succeeded
+// with no games is a real zero.
+
+import { unstable_cache } from "next/cache"
+import { runScript } from "@/lib/flow-items/chain"
+
+export const STREETBALL_ADDRESS = "0xaf49000bf75fe955"
+const HYBRID_CUSTODY_ADDRESS = "0xd8a7e05a7ac670c0"
+/** 2026-10-05 UTC as a Streetball day (unix seconds / 86400): the first Shootout board. */
+export const STREETBALL_FIRST_DAY = 20731
+
+const RECORD_SCRIPT = `import HybridCustody from ${HYBRID_CUSTODY_ADDRESS}
+import StreetballPickup from ${STREETBALL_ADDRESS}
+import StreetballShootout from ${STREETBALL_ADDRESS}
+import StreetballHorse from ${STREETBALL_ADDRESS}
+import StreetballRumble from ${STREETBALL_ADDRESS}
+
+access(all) struct Line {
+  access(all) let player: Address
+  access(all) let pickup: StreetballPickup.Record?
+  access(all) let horse: StreetballHorse.Record?
+  access(all) let shootout: StreetballShootout.Career?
+  access(all) let rumbleTitles: UInt64
+  init(player: Address) {
+    self.player = player
+    self.pickup = StreetballPickup.getRecord(player: player)
+    self.horse = StreetballHorse.getRecord(player: player)
+    self.shootout = StreetballShootout.getCareer(player: player)
+    self.rumbleTitles = StreetballRumble.getTitles(player: player)
+  }
+}
+
+access(all) fun main(holder: Address): [Line] {
+  let out: [Line] = [Line(player: holder)]
+  if let owned = getAccount(holder).capabilities.borrow<&{HybridCustody.OwnedAccountPublic}>(HybridCustody.OwnedAccountPublicPath) {
+    if owned.getType() == Type<@HybridCustody.OwnedAccount>() {
+      for p in owned.getParentAddresses() {
+        if owned.getRedeemedStatus(addr: p) == true && p != holder { out.append(Line(player: p)) }
+      }
+    }
+  }
+  return out
+}`
+
+const SUMMARY_SCRIPT = `import Streetball from ${STREETBALL_ADDRESS}
+import StreetballPickup from ${STREETBALL_ADDRESS}
+import StreetballShootout from ${STREETBALL_ADDRESS}
+import StreetballHorse from ${STREETBALL_ADDRESS}
+import StreetballRumble from ${STREETBALL_ADDRESS}
+
+access(all) struct Rack {
+  access(all) let day: UInt64
+  access(all) let player: Address
+  access(all) let ballerID: UInt64
+  access(all) let ballerNumber: String
+  access(all) let points: UInt8
+  init(day: UInt64, s: StreetballShootout.Score) {
+    self.day = day
+    self.player = s.player
+    self.ballerID = s.ballerID
+    self.ballerNumber = s.ballerNumber
+    self.points = s.points
+  }
+}
+
+access(all) struct Champ {
+  access(all) let week: UInt64
+  access(all) let player: Address
+  access(all) let ballerID: UInt64
+  access(all) let ballerNumber: String
+  access(all) let team: String
+  access(all) let entrants: Int
+  init(week: UInt64, e: StreetballRumble.Entrant, entrants: Int) {
+    self.week = week
+    self.player = e.player
+    self.ballerID = e.ballerID
+    self.ballerNumber = e.ballerNumber
+    self.team = e.team
+    self.entrants = entrants
+  }
+}
+
+access(all) fun main(fromDay: UInt64): {String: AnyStruct} {
+  let today = Streetball.today()
+  let racks: [Rack] = []
+  var d = fromDay
+  while d <= today {
+    for s in StreetballShootout.getBoard(day: d) { racks.append(Rack(day: d, s: s)) }
+    d = d + 1
+  }
+  let champs: [Champ] = []
+  let week = StreetballRumble.currentWeek()
+  var w: UInt64 = 0
+  while w <= week {
+    if let r = StreetballRumble.getResult(week: w) {
+      let field = StreetballRumble.getEntrants(week: w)
+      if r.winner >= 0 && r.winner < field.length { champs.append(Champ(week: w, e: field[r.winner], entrants: field.length)) }
+    }
+    w = w + 1
+  }
+  return {
+    "today": today,
+    "pickupGames": StreetballPickup.nextGameID - 1,
+    "horseChallenges": StreetballHorse.nextChallengeID - 1,
+    "shootoutRacks": StreetballShootout.nextEntryID - 1,
+    "racks": racks,
+    "champs": champs
+  }
+}`
+
+export interface StreetballLine {
+  player: string
+  pickup: { wins: number; losses: number; pointsFor: number; pointsAgainst: number; streak: number } | null
+  horse: { wins: number; losses: number } | null
+  shootout: { racks: number; points: number; best: number } | null
+  rumbleTitles: number
+}
+
+/** A wallet's Streetball record: the wallet itself, then each HybridCustody parent it redeemed. Throws on a failed read. */
+export async function readStreetballRecord(holder: string): Promise<StreetballLine[]> {
+  const raw = (await runScript(RECORD_SCRIPT, [{ type: "Address", value: holder }], 15_000)) as unknown
+  if (!Array.isArray(raw)) throw new Error("streetball record: unexpected shape")
+  return raw.map((r) => parseLine(r as Record<string, unknown>))
+}
+
+const n = (v: unknown): number => {
+  const x = Number(v)
+  if (!Number.isFinite(x)) throw new Error(`streetball: not a number: ${String(v)}`)
+  return x
+}
+
+export function parseLine(r: Record<string, unknown>): StreetballLine {
+  const p = r.pickup as Record<string, unknown> | null
+  const h = r.horse as Record<string, unknown> | null
+  const s = r.shootout as Record<string, unknown> | null
+  return {
+    player: String(r.player),
+    pickup: p ? { wins: n(p.wins), losses: n(p.losses), pointsFor: n(p.pointsFor), pointsAgainst: n(p.pointsAgainst), streak: n(p.streak) } : null,
+    horse: h ? { wins: n(h.wins), losses: n(h.losses) } : null,
+    shootout: s ? { racks: n(s.racks), points: n(s.points), best: n(s.best) } : null,
+    rumbleTitles: n(r.rumbleTitles ?? 0),
+  }
+}
+
+/** True when any line holds any game played. */
+export function hasPlayed(lines: StreetballLine[]): boolean {
+  return lines.some((l) => (l.pickup && l.pickup.wins + l.pickup.losses > 0) || (l.horse && l.horse.wins + l.horse.losses > 0) || (l.shootout && l.shootout.racks > 0) || l.rumbleTitles > 0)
+}
+
+/** The lines summed — one record for the person behind the wallet. */
+export function combineLines(lines: StreetballLine[]): Omit<StreetballLine, "player"> {
+  const out: Omit<StreetballLine, "player"> = { pickup: null, horse: null, shootout: null, rumbleTitles: 0 }
+  for (const l of lines) {
+    if (l.pickup) out.pickup = out.pickup
+      ? { wins: out.pickup.wins + l.pickup.wins, losses: out.pickup.losses + l.pickup.losses, pointsFor: out.pickup.pointsFor + l.pickup.pointsFor, pointsAgainst: out.pickup.pointsAgainst + l.pickup.pointsAgainst, streak: 0 }
+      : { ...l.pickup }
+    if (l.horse) out.horse = out.horse ? { wins: out.horse.wins + l.horse.wins, losses: out.horse.losses + l.horse.losses } : { ...l.horse }
+    if (l.shootout) out.shootout = out.shootout
+      ? { racks: out.shootout.racks + l.shootout.racks, points: out.shootout.points + l.shootout.points, best: Math.max(out.shootout.best, l.shootout.best) }
+      : { ...l.shootout }
+    out.rumbleTitles += l.rumbleTitles
+  }
+  return out
+}
+
+export interface StreetballRack { day: number; player: string; ballerId: number; ballerNumber: number | null; points: number }
+export interface StreetballChamp { week: number; player: string; ballerId: number; ballerNumber: number | null; team: string; entrants: number }
+export interface StreetballSummary {
+  readAt: string
+  today: number
+  pickupGames: number
+  horseChallenges: number
+  shootoutRacks: number
+  /** Every rack on a daily Shootout board (each day's top 10), newest day first. */
+  racks: StreetballRack[]
+  champs: StreetballChamp[]
+}
+
+const intOrNull = (v: unknown): number | null => (typeof v === "string" && /^\d{1,7}$/.test(v) ? Number(v) : null)
+
+export function parseSummary(raw: unknown, readAt: string): StreetballSummary {
+  if (!raw || typeof raw !== "object") throw new Error("streetball summary: unexpected shape")
+  const d = raw as Record<string, unknown>
+  if (!Array.isArray(d.racks) || !Array.isArray(d.champs)) throw new Error("streetball summary: missing racks/champs")
+  const racks = (d.racks as Array<Record<string, unknown>>).map((r) => ({
+    day: n(r.day), player: String(r.player), ballerId: n(r.ballerID), ballerNumber: intOrNull(r.ballerNumber), points: n(r.points),
+  }))
+  racks.sort((a, b) => b.day - a.day || b.points - a.points)
+  const champs = (d.champs as Array<Record<string, unknown>>).map((c) => ({
+    week: n(c.week), player: String(c.player), ballerId: n(c.ballerID), ballerNumber: intOrNull(c.ballerNumber), team: String(c.team ?? ""), entrants: n(c.entrants),
+  }))
+  champs.sort((a, b) => b.week - a.week)
+  return { readAt, today: n(d.today), pickupGames: n(d.pickupGames), horseChallenges: n(d.horseChallenges), shootoutRacks: n(d.shootoutRacks), racks, champs }
+}
+
+async function readSummaryUncached(): Promise<StreetballSummary> {
+  const raw = await runScript(SUMMARY_SCRIPT, [{ type: "UInt64", value: String(STREETBALL_FIRST_DAY) }], 20_000)
+  return parseSummary(raw, new Date().toISOString())
+}
+
+// 30 minutes: the boards move at most a few racks a day. A failed read THROWS, so unstable_cache
+// never stores it (it caches resolved values only).
+const cachedSummary = unstable_cache(readSummaryUncached, ["ballerz-streetball-summary-v1"], { revalidate: 1800, tags: ["ballerz-streetball"] })
+
+export type StreetballRead = { ok: true; value: StreetballSummary } | { ok: false; error: string }
+
+/** The Streetball summary (counts, every daily-board rack, Rumble champions), cached 30 min. Never throws. */
+export async function readStreetballSummary(): Promise<StreetballRead> {
+  try {
+    return { ok: true, value: await cachedSummary() }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** A Streetball day (unix days) as a calendar date string, UTC (the contract's own day). */
+export function streetballDayLabel(day: number): string {
+  return new Date(day * 86_400_000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
+}
+
+/** One Baller's racks on the daily boards (by Gaia NFT id), best first. */
+export function racksForBaller(s: StreetballSummary, nftId: number): StreetballRack[] {
+  return s.racks.filter((r) => r.ballerId === nftId).sort((a, b) => b.points - a.points || b.day - a.day)
+}
+
+/** The best racks ever posted on a daily board, best first (ties: earliest day first). */
+export function topRacks(s: StreetballSummary, limit = 10): StreetballRack[] {
+  return [...s.racks].sort((a, b) => b.points - a.points || a.day - b.day).slice(0, limit)
+}
