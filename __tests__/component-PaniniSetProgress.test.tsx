@@ -57,6 +57,32 @@ describe("PaniniSetProgress", () => {
     expect(text).not.toContain("Seen held")
   })
 
+  it("shows players held and rank per set for a seen username (2026-12-11)", async () => {
+    mockFetch(200, payload({
+      username: "adlcards", userSeen: true, sets: [row({ owned: 290, missing: 22 }), row({ setName: "Tiny Set" })],
+      ranks: [{ setName: "Base Prizms Gold", players: 300, ownedPlayers: 290, rank: 3, holders: 41 }], ranks_error: false,
+    }))
+    const c = await mount()
+    const text = c.textContent ?? ""
+    expect(text).toContain("Players · rank")
+    expect(text).toContain("290 of 300 · #3 of 41")
+    expect(text).not.toContain("Couldn’t load where this username ranks")
+  })
+
+  it("a failed rank read says so and never prints a rank", async () => {
+    mockFetch(200, payload({ username: "adlcards", userSeen: true, sets: [row({ owned: 5, missing: 307 })], ranks: null, ranks_error: true }))
+    const c = await mount()
+    const text = c.textContent ?? ""
+    expect(text).toContain("Couldn’t load where this username ranks")
+    expect(text).not.toMatch(/#\d+ of \d+/)
+  })
+
+  it("no username, no rank column", async () => {
+    mockFetch(200, payload())
+    const c = await mount()
+    expect(c.textContent ?? "").not.toContain("Players · rank")
+  })
+
   it("a set with no confirmed ask is 'no confirmed asks', never $0", async () => {
     mockFetch(200, payload({ sets: [row({ missingAsked: 0, missingUnasked: 312, costUsd: null, maxMissingAskUsd: null })] }))
     const text = (await mount()).textContent ?? ""

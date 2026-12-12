@@ -97,6 +97,27 @@ export function parsePaniniProductRow(row: unknown): PaniniProductRow | null {
 }
 
 /** A product's display name: Panini's own when known, else an honest placeholder. */
+/** A username's place in one set (2026-12-11, get_panini_set_ranks): players held of the set's players and rank among holders. */
+export interface PaniniSetRank {
+  setName: string
+  players: number
+  ownedPlayers: number
+  rank: number
+  holders: number
+}
+
+export function parsePaniniSetRank(row: unknown): PaniniSetRank | null {
+  if (!row || typeof row !== "object") return null
+  const r = row as Record<string, unknown>
+  const setName = typeof r.set_name === "string" && r.set_name.trim() !== "" ? r.set_name : null
+  const players = num(r.players)
+  const ownedPlayers = num(r.owned_players)
+  const rank = num(r.rank)
+  const holders = num(r.holders)
+  if (!setName || players === null || ownedPlayers === null || rank === null || holders === null || rank < 1) return null
+  return { setName, players, ownedPlayers, rank, holders }
+}
+
 export function paniniProductLabel(p: { setId: number; name: string | null }): string {
   return p.name ?? `Panini product ${p.setId} (name not yet known)`
 }

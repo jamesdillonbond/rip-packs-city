@@ -9,7 +9,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
  */
 
 type Res = { data: unknown; error: unknown }
-const state: { rpc: Res; products: Res; coverage: Res } = {
+const state: { rpc: Res; products: Res; coverage: Res; ranks: Res } = {
+  ranks: { data: [], error: null },
   rpc: { data: [], error: null },
   products: { data: [], error: null },
   coverage: { data: [], error: null },
@@ -20,6 +21,7 @@ const state: { rpc: Res; products: Res; coverage: Res } = {
 const rpcArgs: unknown[] = []
 const rpcFns: string[] = []
 const productArgs: unknown[] = []
+const rankArgs: unknown[] = []
 const eqs: [string, unknown][] = []
 
 vi.mock("@/lib/supabase", () => {
@@ -35,6 +37,10 @@ vi.mock("@/lib/supabase", () => {
         if (fn === "panini_set_progress_products") {
           productArgs.push(args)
           return { then: (resolve: any) => resolve(state.products) }
+        }
+        if (fn === "get_panini_set_ranks") {
+          rankArgs.push(args)
+          return { then: (resolve: any) => resolve(state.ranks) }
         }
         rpcArgs.push(args)
         rpcFns.push(fn)
@@ -69,7 +75,9 @@ beforeEach(() => {
   rpcArgs.length = 0
   rpcFns.length = 0
   productArgs.length = 0
+  rankArgs.length = 0
   eqs.length = 0
+  state.ranks = { data: [], error: null }
   state.rpc = { data: [ROW], error: null }
   state.products = { data: [WC, NFL], error: null }
   state.coverage = { data: [{ total_editions: 5101, pct_trustworthy: 35 }], error: null }
@@ -106,6 +114,32 @@ describe("GET /api/panini-set-progress", () => {
     expect(eqs).toEqual([])
     expect(json.userSeen).toBe(true)
     expect(json.userLastSeenAt).toBe("2026-09-27 14:24:49+00")
+  })
+
+  it("adds the username's place in each set (2026-12-11), read with the folded username and the product", async () => {
+    state.rpc = { data: [{ ...ROW, owned: 5, missing: 307 }], error: null }
+    state.products = { data: [WC, { ...NFL, owned: 5 }], error: null }
+    state.ranks = { data: [{ set_name: "Base Prizms Gold", players: 300, owned_players: 290, rank: 3, holders: 41, counted_at: null }], error: null }
+    const { json } = await body("?username=AdlCards")
+    expect(rankArgs[0]).toEqual({ p_username: "adlcards", p_product_set_id: 1940 })
+    expect(json.ranks).toEqual([{ setName: "Base Prizms Gold", players: 300, ownedPlayers: 290, rank: 3, holders: 41 }])
+    expect(json.ranks_error).toBe(false)
+  })
+
+  it("a failed rank read withholds only the ranks (ranks:null, ranks_error) — the progress table still serves", async () => {
+    state.rpc = { data: [{ ...ROW, owned: 5, missing: 307 }], error: null }
+    state.products = { data: [WC, { ...NFL, owned: 5 }], error: null }
+    state.ranks = { data: null, error: { message: "timeout" } }
+    const { status, json } = await body("?username=AdlCards")
+    expect(status).toBe(200)
+    expect(json.sets).toHaveLength(1)
+    expect(json.ranks).toBeNull()
+    expect(json.ranks_error).toBe(true)
+  })
+
+  it("no username, no rank read", async () => {
+    await body("")
+    expect(rankArgs).toHaveLength(0)
   })
 
   it("a username RPC has never seen is userSeen:false — not 'owns nothing'", async () => {

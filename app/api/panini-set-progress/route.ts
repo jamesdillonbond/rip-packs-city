@@ -38,7 +38,7 @@ import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { readPaniniCoverage } from "@/lib/panini/coverage"
 import { normalizePaniniUsername } from "@/lib/profile/collector-identities"
-import { parsePaniniSetRow, parsePaniniProductRow, PANINI_WC_SET_ID } from "@/lib/panini/set-progress"
+import { parsePaniniSetRow, parsePaniniProductRow, parsePaniniSetRank, PANINI_WC_SET_ID, type PaniniSetRank } from "@/lib/panini/set-progress"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
@@ -120,6 +120,24 @@ export async function GET(req: NextRequest) {
         )
       }
     }
+    // 2026-12-11: where the username stands in each set (players held, rank among holders). A side read: its failure
+    // withholds only the rank column (ranks: null + ranks_error), never the progress table.
+    let ranks: PaniniSetRank[] | null = null
+    let ranksError = false
+    if (username && product) {
+      const rk = await boundedRead(
+        db.rpc("get_panini_set_ranks", { p_username: username, p_product_set_id: product.setId }),
+        "panini-set-ranks",
+      )
+      if (rk.error || !Array.isArray(rk.data) || rk.data.length >= ROW_CLAMP) {
+        ranksError = true
+        console.error("[api/panini-set-progress] ranks", rk.error?.message ?? "non-array or clamped")
+      } else {
+        const parsed = (rk.data as unknown[]).map(parsePaniniSetRank).filter((x): x is PaniniSetRank => x !== null)
+        if (parsed.length !== rk.data.length) ranksError = true
+        else ranks = parsed
+      }
+    }
     const lastSeen = products.reduce<string | null>((m, p) => (p.ownerLastSeenAt && (!m || p.ownerLastSeenAt > m) ? p.ownerLastSeenAt : m), null)
     return NextResponse.json(
       {
@@ -130,6 +148,8 @@ export async function GET(req: NextRequest) {
         products,
         product,
         sets,
+        ranks,
+        ranks_error: ranksError,
         coverage: coverage.ok ? coverage.coverage : null,
         coverage_error: !coverage.ok,
         generatedAt: new Date().toISOString(),

@@ -23,7 +23,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import PaniniCoverageNote from "@/components/collection/PaniniCoverageNote"
 import type { PaniniCoverage } from "@/lib/panini/coverage"
-import { paniniProductLabel, type PaniniProductRow, type PaniniSetRow } from "@/lib/panini/set-progress"
+import { paniniProductLabel, type PaniniProductRow, type PaniniSetRank, type PaniniSetRow } from "@/lib/panini/set-progress"
 import { paniniProductSetSlug } from "@/lib/panini/set-page-slug"
 import SearchableSelect, { SEARCHABLE_SELECT_MIN } from "@/components/filters/SearchableSelect"
 
@@ -36,6 +36,9 @@ export interface PaniniSetProgressResponse {
   /** The product these sets belong to; null when RPC has catalogued none. */
   product?: PaniniProductRow | null
   sets: PaniniSetRow[]
+  /** 2026-12-11: the username's place in each set of 5+ players; null when not asked for or the read failed. */
+  ranks?: PaniniSetRank[] | null
+  ranks_error?: boolean
   coverage: PaniniCoverage | null
   coverage_error: boolean
 }
@@ -51,6 +54,19 @@ function usd(n: number | null | undefined): string {
 function count(n: number | null | undefined): string {
   if (n === null || n === undefined || !Number.isFinite(n)) return "—"
   return n.toLocaleString("en-US")
+}
+
+/** "12 of 15 · #3 of 40"; "complete" when every player is held; "—" for a set with no rank (fewer than 5 players, or none held). */
+function rankCell(r: PaniniSetRank | undefined): React.ReactNode {
+  if (!r) return "—"
+  const full = r.ownedPlayers >= r.players
+  return (
+    <>
+      {count(r.ownedPlayers)} of {count(r.players)}
+      {full ? " ✓" : ""}
+      <span style={{ color: "var(--rpc-text-muted)" }}> · #{count(r.rank)} of {count(r.holders)}</span>
+    </>
+  )
 }
 
 /** Absolute PT date — the reader's clock never enters render. */
@@ -307,6 +323,9 @@ function ProductSelect({ data, products, onPick }: { data: PaniniSetProgressResp
 
 function SetsBody({ data, onPickProduct }: { data: PaniniSetProgressResponse; onPickProduct: (setId: string) => void }) {
   const tracking = data.username !== null
+  // 2026-12-11: the rank column shows for a username RPC has seen, once a rank read answered (or failed, said below).
+  const showRanks = tracking && data.userSeen === true && (Array.isArray(data.ranks) || data.ranks_error === true)
+  const rankBySet = new Map((data.ranks ?? []).map((r) => [r.setName, r] as const))
   return (
     <>
       <PaniniCoverageNote coverage={data.coverage} failed={data.coverage_error} />
@@ -329,6 +348,11 @@ function SetsBody({ data, onPickProduct }: { data: PaniniSetProgressResponse; on
         </div>
       ) : null}
 
+      {showRanks && data.ranks_error ? (
+        <div style={{ marginTop: 10 }}>
+          <Note>Couldn&rsquo;t load where this username ranks in each set — the rest of the table is unaffected.</Note>
+        </div>
+      ) : null}
       {data.sets.length === 0 ? (
         <div style={{ marginTop: 12 }}>
           <Note>RPC has not indexed any Panini sets yet.</Note>
@@ -342,6 +366,7 @@ function SetsBody({ data, onPickProduct }: { data: PaniniSetProgressResponse; on
                 <th scope="col" style={th}>Editions seen</th>
                 <th scope="col" style={th}>Serials</th>
                 {tracking && data.userSeen ? <th scope="col" style={th}>Seen held</th> : null}
+                {showRanks ? <th scope="col" style={th}>Players · rank</th> : null}
                 <th scope="col" style={th}>Cost to finish</th>
                 <th scope="col" style={th}>Largest ask</th>
               </tr>
@@ -360,6 +385,7 @@ function SetsBody({ data, onPickProduct }: { data: PaniniSetProgressResponse; on
                       {s.missing === 0 ? " ✓" : ""}
                     </td>
                   ) : null}
+                  {showRanks ? <td style={td}>{rankCell(rankBySet.get(s.setName))}</td> : null}
                   <td style={td}>
                     {s.missing === 0 ? (
                       "—"
@@ -388,6 +414,13 @@ function SetsBody({ data, onPickProduct }: { data: PaniniSetProgressResponse; on
           Cost to finish adds up the lowest ask on each missing edition, counting only asks RPC re-read in the last 7 days. Editions with no such ask
           are shown as unpriced and are not in the total, so the real cost is at least this. &ldquo;Largest ask&rdquo; is the single most expensive
           missing edition — one chase card can be most of a set&apos;s total.
+          {showRanks ? (
+            <>
+              {" "}&ldquo;Players · rank&rdquo; counts the set&apos;s players this username holds at least one card of, and its place among every
+              holder Panini&apos;s serial pages show — counted once a day, so it can trail a recent buy. Sets of fewer than 5 players are not ranked.{" "}
+              <Link href="/insights/panini-set-completers" style={{ color: "var(--rpc-red-text)" }}>Every Panini set →</Link>
+            </>
+          ) : null}
         </Note>
       </div>
     </>
