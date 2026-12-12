@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs"
 import { runUfcFightCardTool } from "@/lib/concierge/ufc-fight-card-tool"
 
 const sb = (data: unknown, error: unknown = null) => ({ rpc: async () => ({ data, error }) })
-const side = (o: Record<string, unknown> = {}) => ({
+const side = (o: Record<string, unknown> = {}): Record<string, unknown> => ({
   name: "Charles Oliveira", winner: null, rpc_name: "Charles Oliveira", editions: 5, editions_listed: 3, min_ask_usd: 0.34,
   cheapest_edition_key: "CHARLES-OLIVEIRA-X", cheapest_set_name: "UFC 289 KO TKO", top_fmv_usd: 1, top_fmv_edition_key: "Y", top_fmv_set_name: "S",
   ufc_fights: 37, ufc_wins: 25, ufc_losses: 11, ...o,
