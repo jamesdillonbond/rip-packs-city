@@ -62,8 +62,9 @@ describe("prompt-cache breakpoint holds only invariant text", () => {
     // PANINI_TAB_PATHS / CANDY_TAB_PATHS (2026-09-25, Panini's publish): module-level
     // constants derived from the registry's `pages` — constant per deploy.
     // publishedTabsLine (2026-10-24): every published collection's registry `pages` — constant per deploy.
+    // ALLDAY_FINAL_SUPPLY_CONCIERGE (2026-12-11): a string constant in lib/allday-final-supply.ts — constant per deploy.
     // itemGrainBlock (2026-11-28): the MFL / BALLERZ paragraph from listedCollections() — registry only, constant per deploy.
-    const DEPLOY_CONSTANT = new Set(["publishedLabels", "FMV_METHODOLOGY_BLOCK", "candyTabs", "PANINI_TAB_PATHS", "CANDY_TAB_PATHS", "publishedTabsLine", "itemGrainBlock"])
+    const DEPLOY_CONSTANT = new Set(["publishedLabels", "FMV_METHODOLOGY_BLOCK", "candyTabs", "PANINI_TAB_PATHS", "CANDY_TAB_PATHS", "publishedTabsLine", "itemGrainBlock", "ALLDAY_FINAL_SUPPLY_CONCIERGE"])
     expect(
       interpolations.filter((n) => !DEPLOY_CONSTANT.has(n)),
       "per-request values must live in `dynamic`, BELOW the cache breakpoint — " +

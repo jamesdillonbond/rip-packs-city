@@ -24,12 +24,7 @@ export function isAllDaySlug(slug: string | null | undefined): boolean {
 }
 
 /** One sentence for the Market Cap tile's footnote on every All Day grain. */
-export const ALLDAY_FINAL_SUPPLY_NOTE =
-  `Supply is final: Dapper stopped issuing NFL All Day Moments on ${ALLDAY_ISSUANCE_ENDED_LABEL}, so minted counts no longer grow and burns only shrink them. ` +
-  `Issuer-held All Day Moments are the ones still sealed in packs; they reach collectors as packs are opened.`
+export const ALLDAY_FINAL_SUPPLY_NOTE = `Supply is final: Dapper stopped issuing NFL All Day Moments on ${ALLDAY_ISSUANCE_ENDED_LABEL}, so minted counts no longer grow and burns only shrink them. Issuer-held All Day Moments are the ones still sealed in packs; they reach collectors as packs are opened.`
 
 /** The concierge's common-question line. */
-export const ALLDAY_FINAL_SUPPLY_CONCIERGE =
-  `NFL All Day is a closed catalogue: Dapper stopped issuing new All Day Moments on ${ALLDAY_ISSUANCE_ENDED_LABEL} and the marketplace stays open, so every edition's minted supply is final and only burns reduce it. ` +
-  `Never promise, predict or describe an upcoming All Day drop or new All Day pack from Dapper; existing sealed packs can still be bought and opened. ` +
-  `Dapper has said it is working on a next NFL product but has announced nothing concrete — say that, never speculate on its date or shape.`
+export const ALLDAY_FINAL_SUPPLY_CONCIERGE = `NFL All Day is a closed catalogue: Dapper stopped issuing new All Day Moments on ${ALLDAY_ISSUANCE_ENDED_LABEL} and the marketplace stays open, so every edition's minted supply is final and only burns reduce it. Never promise, predict or describe an upcoming All Day drop or new All Day pack from Dapper; existing sealed packs can still be bought and opened. Dapper has said it is working on a next NFL product but has announced nothing concrete — say that, never speculate on its date or shape.`
