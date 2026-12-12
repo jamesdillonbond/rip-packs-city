@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 2:10 PM PT — 🗄 DB — a Top Shot offer posted between reprices now lifts the published FMV (and the wallet price) within 15 min (Cowork cloud; Trevor: "Yes" to fixing it)
+
+- **Why:** Trevor caught Run It Back Mo Williams (`25:369`) at FMV $15.48 under a $16 open edition offer. The offer floor (`fmv_snapshots_floor_topshot_at_best_offer`) runs only on INSERT; the edition's last sale (11-06) aged out of `fmv-recalc`'s 30-day page on 12-06, and `drain_fmv_cold_tail` reprices a sale-less edition only at 7 days, so the $16 offer (12-07 10:11 PM PT) sat above the price for 5 days. 67 editions in the same state, $373.
+- **What:** `20261212215955` — `lift_topshot_fmv_to_open_offer()` applies the same floor rule (best open unexpired edition offer, ≤ 3×) to each edition's newest snapshot in place, suffix `_bidfloor`; pg_cron `rpc-ts-fmv-lift-to-open-offer` (jobid 1017, `4,19,34,49 * * * *`, postgres), pipeline `topshot-fmv-lift-to-open-offer`. `20261212220646` — the same function pushes those corrections to `wallet_moments_cache` + `rwfc_applied` (the wallet lane reads snapshots by `computed_at`, so it never sees an in-place fix), 200 editions a tick, own exception block. anon/authenticated EXECUTE false (read with `has_function_privilege`); `check_when_others_timeout_blind()` length 0.
+- **First tick (2:04 PM PT, cold):** 4.2 s, 69 candidates, 67 lifted, $373.39; Mo Williams page read $16.
+- **Why not shorten the 7-day cold tail:** measured — sale-less editions priced above their live ask: 9 of 5,282 (the 10-22 ask_fell arm covers it); with this lane both directions a sale-less price can be plainly wrong are now event-driven. The remaining 2,515 "ask rose" ASK_ONLY rows are held by the caps on purpose, not stale.
+- **Watch:** pipeline `topshot-fmv-lift-to-open-offer` — every tick ok, `rows_written` single digits after the first, `extra.wmc_push_error` null; read `select count(*)` of open edition offers above the newest snapshot (within 3×) ≈ 0 at any time.
+- **Revert:** `SELECT cron.unschedule('rpc-ts-fmv-lift-to-open-offer'); DROP FUNCTION public.lift_topshot_fmv_to_open_offer();` (lifted rows are listed in each run's `extra.lifted` with the old price).
+
 ### 2026-12-12 · 1:40 PM PT — ⚡ code — /api/wallet-summary edge-caches a successful summary (5 min fresh, 6 h stale), as /api/collection-snapshot does (Claude Code cloud; Trevor: "Do what you think is best")
 
 - **Why:** all 7 `[api/wallet-summary] code=timeout` since the 12-09 per-wallet-plan fix were ONE wallet, `0xbd94cade097e50ac` (85k buffers / 5.8 s cold on a quiet minute), 6 inside the ~3:30–7 PM PT IO spell, 4 on one evening 22 min – 1 h 12 min apart. Not our E2E (it fires at :51). Kept the 12-09 DB fix (18.4K blocks/call vs ~68K lifetime).
