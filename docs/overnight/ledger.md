@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:10 PM PT — ⚡ code — Top Shot trade-in auction value reaches the edition page, the concierge, player pages and the dashboard (Cowork cloud; Trevor: "Keep going")
+
+- **Edition page (Top Shot):** a "Trade-in auction value" section — "≈ $X bid value per Moment (est.)" linking to `/insights/trade-in-auctions?player=…`, with the sale count and the rule; a computed edition with no qualifying sale says it cannot be committed. Its own Suspense and a `withBoardBudget` read by primary key (`lib/insights/trade-in-bid-edition.ts`); a failed read and a not-yet-computed edition render nothing, never "no value". `check-unbounded-server-reads` 0.
+- **Concierge:** `get_trade_in` gains `mode: "auction"` — the board (bid per $1 of ask) or a wallet's estimated total bid value, by tier, top editions; the rule says ESTIMATE and that the app decides; an unwalked wallet is `not_indexed`, a failed read an error (never $0). Prompt text names when to use it. 3 new cases in `api-support-chat-ecosystem-tools.test.ts`.
+- **Links:** Top Shot player pages ("Trade-in auction bid values: <player> →") and the dashboard's Flow-wallet quick links ("Trade-in auction bid value").
+- **Revert:** revert the commit.
+
 ### 2026-12-11 · 6:08 PM PT — 🗄 migration `20261212020044` + ⚡ code — Candy set pages get "Closest to Completing" from the on-chain census (Cowork cloud; Trevor: "Keep going")
 
 - **What:** `candy_set_completers` + `refresh_candy_set_completers()` (slot = player; sets with ≥ 5 players and ≤ 10 % player-less editions; holders = census minus `candy_house_wallets` and `candy_holder_board_exclusions`), pg_cron `rpc-candy-set-completers` `23 11 * * *` (3:23 AM PT) as cron_heavy, one statement. Code: `lib/candy/set-completers.ts`, `lib/candy/set-completion-server.ts` (bounded by withBoardBudget, never throws), `components/candy/CandySetCompletion.tsx`, wired into the shared set page for `candy-mlb` only. Leaders link to `/candy-mlb/collection?wallet=<exact base58>`.
