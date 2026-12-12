@@ -28,6 +28,7 @@
 import { fetchPaniniPremiums } from "@/lib/insights/panini-premiums"
 import { readBoardSnapshot } from "@/lib/insights/board-cache"
 import { editionKeyOfSku } from "@/lib/panini/overview-feeds"
+import { readPaniniNewestProducts } from "@/lib/panini/product"
 import { paniniEditionUrl } from "@/lib/panini/edition-url"
 import { textIncludes } from "@/lib/filter-match"
 import { slugifyPlayerName } from "@/lib/entity-labels"
@@ -1147,4 +1148,27 @@ export async function readPaniniScarcerForConcierge(db: Db, base: string, limit:
   } catch {
     return fail
   }
+}
+
+/**
+ * get_insight_board 'panini_newest_products' (2026-12-11 evening): products whose first sale RPC has on record falls in the
+ * last 120 days, newest first (panini_product_first_sales, daily). A failed read is an error, never "no new products".
+ */
+export async function readPaniniNewestProductsForConcierge(db: Db, base: string, limit: number, now: number = Date.now()): Promise<string> {
+  const newest = await readPaniniNewestProducts(120, Math.min(Math.max(limit, 1), 12), db, now)
+  if (newest === null) {
+    return JSON.stringify({ status: "error", message: "The newest Panini products could not be loaded right now. Do not say there are no new products." })
+  }
+  return JSON.stringify({
+    status: "ok",
+    board: "panini_newest_products",
+    url: `${base}/panini-blockchain/product`,
+    rows: newest.map((p) => ({
+      product: p.name,
+      sport: p.sport,
+      first_sale_on_record: new Date(p.first_sale_at).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) + " PT",
+      product_url: `${base}/panini-blockchain/product/${encodeURIComponent(p.slug)}`,
+    })),
+    how_to_read: "Newest first. first_sale_on_record is the earliest sale RPC holds for the product, in PT — usually within hours of the drop opening, not Panini's announced release time. An empty list means no product's first sale falls in the last 120 days.",
+  })
 }
