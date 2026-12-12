@@ -142,7 +142,7 @@ async function fetchOne(
 export async function fetchCandyMlbDefault(
   db: Db = supabaseAdmin
 ): Promise<BoardLiveResult<Record<string, unknown>>> {
-  const [rows, packEv, packMarket, deals, spreads, serials, scarcity, holders, players, parallel, movers] =
+  const [rows, packEv, packMarket, deals, spreads, serials, scarcity, holders, players, parallel, movers, buyback] =
     await Promise.all([
       fetchView(db, "candy_secondary_board", MARKET_COLS, "fmv_usd", false, 600, true),
       fetchOne(
@@ -234,6 +234,10 @@ export async function fetchCandyMlbDefault(
         600,
         true
       ),
+      // ICON buybacks (2026-12-11): ICONs Candy still holds in each buyback window's receiving
+      // wallet, per ICON set (mv_candy_buyback_board, hourly). Every Candy set, not Base only —
+      // the buyback took ICONs from every year, so it is NOT base-scoped. ~40 rows today.
+      fetchView(db, "candy_buyback_board", "window_label,identified_on,set_name,cards,editions", "cards", false, 400),
     ])
 
   // ⚠ `ok` on a BoardStatus means "usable", not "the query succeeded":
@@ -253,6 +257,7 @@ export async function fetchCandyMlbDefault(
     ["Players", players],
     ["Parallels", parallel],
     ["Floor movers", movers],
+    ["Buyback", buyback],
   ].map(([label, sec]: any) => ({
     label: label as string,
     ok: sec.ok && !sec.truncated,
@@ -275,6 +280,7 @@ export async function fetchCandyMlbDefault(
       players: players.rows,
       parallel: parallel.rows,
       movers: movers.rows,
+      buyback: buyback.rows,
       degraded: summarizeDegraded(sections),
       // ⚠ null when the PRIMARY (Market) read failed — the same section `ok` gates
       // on below. The page renders this as "Updated …"; a render-time stamp over a

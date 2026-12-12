@@ -198,3 +198,23 @@ describe("fetchCandyMlbDefault — paged Holders read", () => {
     expect(p.degraded.failed).toContain("Holders")
   })
 })
+
+describe("fetchCandyMlbDefault — ICON buyback section (2026-12-11)", () => {
+  it("reads candy_buyback_board across every Candy set (not Base-scoped) into payload.buyback", async () => {
+    for (const k of Object.keys(eqByTable)) delete eqByTable[k]
+    const rows = [{ window_label: "Nov–Dec 2026", identified_on: "2026-12-11", set_name: "2022 Leadoff ICONs", cards: 2636, editions: 200 }]
+    const res = await fetchCandyMlbDefault(fakeDb(allOk({ candy_buyback_board: { data: rows, error: null } })))
+    expect((res.payload as any).buyback).toEqual(rows)
+    expect(eqByTable["candy_buyback_board"]).toBeUndefined()
+  })
+
+  it("a failed buyback read degrades only that section and does not block caching", async () => {
+    const res = await fetchCandyMlbDefault(
+      fakeDb(allOk({ candy_buyback_board: { data: null, error: { message: "timeout" } } }))
+    )
+    expect(res.ok).toBe(true)
+    const p = res.payload as any
+    expect(p.buyback).toEqual([])
+    expect(p.degraded?.failed).toContain("Buyback")
+  })
+})

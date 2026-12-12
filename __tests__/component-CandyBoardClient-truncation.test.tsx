@@ -77,8 +77,9 @@ describe("a capped ranking says so", () => {
   it("renders exactly the capped number of rows", () => {
     const { container } = mount({ scarcity: scarcityRows(200) })
     fireEvent.click(tab(container, "Scarcity"))
-    // Header row is in <thead>, so count body rows only.
-    expect(container.querySelectorAll("tbody tr").length).toBe(130)
+    // Header row is in <thead>, so count body rows only. Since 2026-12-11 the Scarcity tab has a
+    // second table (the ICON buyback) below the scarcity ranking: count the FIRST table's rows.
+    expect(container.querySelector("table")!.querySelectorAll("tbody tr").length).toBe(130)
   })
 
   it("says NOTHING when the data fits", () => {
@@ -93,7 +94,7 @@ describe("a capped ranking says so", () => {
     // Boundary: rows.length === cap is not truncation.
     const { container } = mount({ scarcity: scarcityRows(130) })
     fireEvent.click(tab(container, "Scarcity"))
-    expect(container.querySelectorAll("tbody tr").length).toBe(130)
+    expect(container.querySelector("table")!.querySelectorAll("tbody tr").length).toBe(130)
     expect(container.querySelector(".cdy-trunc")).toBeNull()
   })
 

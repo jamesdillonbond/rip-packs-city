@@ -39,6 +39,7 @@ export default async function CandyMlbPage() {
       players={(payload.players as any[]) ?? []}
       parallel={(payload.parallel as any[]) ?? []}
       movers={(payload.movers as any[]) ?? []}
+      buyback={(payload.buyback as any[]) ?? []}
       degraded={(payload.degraded as DegradedSummary | null) ?? degradedFromSource(source, "Candy MLB board")}
       fetchedAt={(payload.fetchedAt as string | null) ?? null}
     />

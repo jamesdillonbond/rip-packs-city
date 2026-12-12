@@ -392,6 +392,7 @@ export default function CandyBoardClient({
   players = [],
   parallel = [],
   movers = [],
+  buyback = [],
   degraded = null,
   fetchedAt,
 }: {
@@ -407,6 +408,8 @@ export default function CandyBoardClient({
   parallel?: Dict[];
   /** Floor movers · 7 days (mv_candy_floor_movers) — empty until the 2026-12-01 lane row by construction. */
   movers?: Dict[];
+  /** ICON buybacks (candy_buyback_board, 2026-12-11): one row per (window, ICON set) — cards Candy still holds. */
+  buyback?: Dict[];
   /** Non-null only when a backing query FAILED — see lib/insights/board-status.ts. */
   degraded?: DegradedSummary | null;
   fetchedAt: string | null;
@@ -639,6 +642,35 @@ export default function CandyBoardClient({
     { k: "editions", label: "Editions", n: true, fmt: (v) => num(v) },
     { k: "priced_serials", label: "Priced", n: true, fmt: (v) => num(v) },
     { k: "est_fmv_usd", label: "Est. value", n: true, fmt: (v) => usd(v) },
+  ];
+  // ICON buybacks: pivot (window, set) rows to one row per set with a column per window,
+  // windows in the order Candy ran them (identified_on). A window with no row for a set reads 0.
+  const buybackWindows = useMemo(() => {
+    const first = new Map<string, string>();
+    for (const r of buyback) {
+      const w = String(r.window_label ?? "");
+      const d = String(r.identified_on ?? "");
+      if (!first.has(w) || d < first.get(w)!) first.set(w, d);
+    }
+    return [...first.entries()].sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0)).map(([w]) => w);
+  }, [buyback]);
+  const buybackRows = useMemo(() => {
+    const bySet = new Map<string, Dict>();
+    for (const r of buyback) {
+      const set = String(r.set_name ?? "");
+      const row = bySet.get(set) ?? { set_name: set, total: 0 };
+      const w = String(r.window_label ?? "");
+      row["w:" + w] = (Number(row["w:" + w]) || 0) + (Number(r.cards) || 0);
+      row.total = (Number(row.total) || 0) + (Number(r.cards) || 0);
+      bySet.set(set, row);
+    }
+    return [...bySet.values()];
+  }, [buyback]);
+  const buybackTotal = useMemo(() => buybackRows.reduce((n, r) => n + (Number(r.total) || 0), 0), [buybackRows]);
+  const buybackCols: Col[] = [
+    { k: "set_name", label: "ICON set", fmt: (v) => <span className="cdy-nm">{v || "—"}</span> },
+    ...buybackWindows.map((w) => ({ k: "w:" + w, label: w, n: true, fmt: (v: any) => num(v ?? 0) }) as Col),
+    { k: "total", label: "Candy holds", n: true, fmt: (v) => num(v) },
   ];
   const playerCols: Col[] = [
     { k: "player_name", label: "Player", fmt: (v) => <span className="cdy-nm">{v || "—"}</span> },
@@ -966,10 +998,18 @@ export default function CandyBoardClient({
           <DataTable rows={scarcity} cols={scarcityCols} defaultSort="circulating_pct" empty={sectionEmptyCopy("Scarcity", degraded, "No scarcity data.")} cap={130} />
           <div className="cdy-note">
             <b>Sealed</b> counts every Candy-owned wallet: unsold stock and the ICONs collectors sold back in
-            Candy&apos;s October buyback. Cards listed on Magic Eden still count as circulating — they belong to
-            their sellers. <b>Circulating</b> excludes Candy&apos;s wallets. Drop 3 (Jul 29) added
-            forward supply, so circulating % has moved since.
+            Candy&apos;s buybacks (October, and Nov&nbsp;29&nbsp;–&nbsp;Dec&nbsp;11). Cards listed on Magic Eden still count as
+            circulating — they belong to their sellers. <b>Circulating</b> excludes Candy&apos;s wallets. Drop 3 (Jul 29)
+            added forward supply, so circulating % has moved since.
           </div>
+          <div className="cdy-blurb" style={{ marginTop: 18 }}>
+            <b>ICONs sold back to Candy.</b> In Candy&apos;s &ldquo;Sell It Back&rdquo; buybacks collectors traded MLB ICONs to
+            Candy for Candy Credits (50¢ a 2026 ICON, 25¢ an older one). Those cards left collector hands. This counts
+            the ICONs Candy <b>still holds</b> from each window, by set, read from the hourly on-chain census
+            {buybackTotal > 0 ? <> — <b>{num(buybackTotal)}</b> today</> : null}. A card Candy re-sells or moves leaves the
+            count; a card sold back in the last few hours may not be in it yet.
+          </div>
+          <DataTable rows={buybackRows} cols={buybackCols} defaultSort="total" empty={sectionEmptyCopy("Buyback", degraded, "No bought-back ICONs found.")} cap={400} />
         </>
       )}
 
@@ -977,7 +1017,8 @@ export default function CandyBoardClient({
         <>
           <div className="cdy-blurb">
             <b>Holder concentration.</b> Collector wallets only — Candy&apos;s own wallets are excluded (the one
-            holding the sealed packs, its unsold ICON stock, and the ICONs bought back in its October buyback), and
+            holding the sealed packs, its unsold ICON stock, and the ICONs bought back in its October and
+            November–December buybacks), and
             so is Magic Eden&apos;s listing escrow, whose cards are credited to their sellers. A wallet stays excluded
             only while it has no market activity — it returns to the ranking the moment it trades.{" "}
             <b>Est. value</b> sums each held serial&apos;s edition FMV, which is as thin as every Candy price today.
