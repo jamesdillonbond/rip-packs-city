@@ -50,6 +50,11 @@ Verdict: **GREEN · 1 shipped (`refresh_wmc_fmv_changed` steps by holder rows) �
 
 ## Checked, no action
 
+- **wmc deadlocks, 7 d:** `rpc-wmc-metadata-reconcile` ×4 (12-09 → 12-10 2:15 PM PT), each against the API-called per-wallet `backfill_wmc_metadata_from_editions`. On 12-09 2:22 AM PT the API call was the victim. **Already fixed 12-11** (the live body takes its locks in id order with `FOR UPDATE … SKIP LOCKED`); none since.
+  - `rpc-refresh-wmc-fmv-changed` ×1 (12:17 PM PT 12-11), against `run_candy_wmc_fmv_resync_job`.
+  - ⚠ **Do NOT copy the SKIP LOCKED fix into rwfc.** Its `recorded` step writes `rwfc_applied` for every popped edition, so a skipped holder row would be recorded as applied and then dropped by the unchanged-price rule, a silent stale price. 1 a week retries on the next tick, so it is left alone.
+- Applying the 1–3-sale min-N rule on Candy was measured on 12-06 and not shipped. Today's numbers do not change that verdict.
+
 - **R125 weekly paired backtest, 4:20 PM PT** (recorded in `docs/strategy/features/fmv-pricing.md` item 4): Top Shot no reopen (largest gap MEDIUM −0.3). All Day LOW −2.6, the closest to the 3-pt bar. Candy MEDIUM −12.8 is the known min-N rule (inbox `2026-12-06T1845Z`). Candy ALL 41.6 % / 36.2 % already passes the 12-13 falsifier (44.4 % / 35.0 %); the scheduled 12-13 task owns the verdict.
 - All Day HIGH+MED at 4:15 PM PT: 1,611 (HIGH 103, MEDIUM 1,508), up from the overnight's MEDIUM 1,477. Not a second day of decline.
 - Rookie cohort stats view: 0.53 s cold (12.4k buffers). The 3 AM PT 8 s timeouts were load on the database, not the view.
