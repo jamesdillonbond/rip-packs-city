@@ -93,6 +93,15 @@ describe("SneakerDetail", () => {
     expect(out).toContain("@hooper")
     expect(out).toContain('href="/ballerz/collection?wallet=0xf5dac02e7209e709"')
   })
+
+  it("a Sneaker on Flow EVM says bridged, links OpenSea and the token, and offers no binder", async () => {
+    const evm = "0x000000000000000000000002b50a1bf95dfb33ee"
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { nft_id: 37622, holder_address: evm, holder_checked_at: null, username: null, label: null } } })
+    const out = await html(SneakerDetail({ templateId: 30709, nftId: null }))
+    expect(out).toContain('data-state="on-evm"')
+    expect(out).toContain("https://opensea.io/item/flow/0x798b0effe43a1144acf1be107f2e04bc5688fab6/37622")
+    expect(out).not.toContain("/ballerz/collection?wallet=")
+  })
 })
 
 describe("SneakerzMarket", () => {
@@ -112,12 +121,13 @@ describe("SneakerzMarket", () => {
 })
 
 describe("SneakerzOverviewPanel", () => {
-  const value = { total: 20735, located: 16500, holders: 2100, system_held: 0, oldest_check: null, by_rarity: [{ rarity: "Iconic", n: 501, located: 400 }], top: [{ holder_address: "0xf5dac02e7209e709", username: null, sneakerz: 165, iconic: 2, legendary: 9, team_colorways: 30 }] }
+  const value = { total: 20735, located: 16500, holders: 2100, system_held: 0, evm_held: 2, evm_wallets: 1, oldest_check: null, by_rarity: [{ rarity: "Iconic", n: 501, located: 400 }], top: [{ holder_address: "0xf5dac02e7209e709", username: null, sneakerz: 165, iconic: 2, legendary: 9, team_colorways: 30 }] }
   it("words holders as found, with rarity counts and a top-holder table", async () => {
     const out = await html(<SneakerzOverviewPanel summary={{ ok: true, value }} />)
     expect(out).toContain("RPC has found 16,500 of them in 2,100 wallets it knows (not every holder)")
     expect(out).toContain("400 found")
     expect(out).toContain("0xf5da…e709")
+    expect(out).toContain("2 more are bridged to Flow EVM, in 1 wallet there")
   })
   it("a failed read says so and claims nothing", async () => {
     const out = await html(<SneakerzOverviewPanel summary={{ ok: false, error: "down" }} />)

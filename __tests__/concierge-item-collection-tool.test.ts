@@ -451,7 +451,7 @@ describe("2026-12-11 — Packs MFL sold", () => {
 describe("get_item_collection — Sneakerz", () => {
   const sneaker = { template_id: 30709, sneaker_number: 20678, title: "Sneakerz #20678", rarity: "Custom", design: "Lowtop", style: "NYC", enhancement: "None", accessory: "Pigeon", background: "NYC", team: null, dripfactor: 4, jump: 73, image_url: null }
   const profile = { sneaker, total: 20735, jump_rank: 15831, counts: { rarity: 732, design: 5676, enhancement: 14493, accessory: 38, background: 500, dripfactor: 2223, team: 0 }, nft: null as null | Record<string, unknown> }
-  const summary = { total: 20735, located: 20595, holders: 3743, system_held: 12, oldest_check: null, by_rarity: [{ rarity: "Iconic", n: 501, located: 500 }], top: [{ holder_address: "0xf5dac02e7209e709", username: "will_da_sneak", sneakerz: 900, iconic: 20, legendary: 40, team_colorways: 300 }] }
+  const summary = { total: 20735, located: 20595, holders: 3743, system_held: 12, evm_held: 3, evm_wallets: 2, oldest_check: null, by_rarity: [{ rarity: "Iconic", n: 501, located: 500 }], top: [{ holder_address: "0xf5dac02e7209e709", username: "will_da_sneak", sneakerz: 900, iconic: 20, legendary: 40, team_colorways: 300 }] }
   const sdeps = (over: Partial<ItemCollectionToolDeps> = {}) => deps({
     readSneakerz: async () => ({ ok: true, value: { rows: [sneaker], total: 1 } }),
     readSneakerProfile: async () => ({ ok: true, value: profile as any }),

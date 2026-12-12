@@ -9,7 +9,7 @@ import Link from "next/link"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
 import { formatCount } from "@/lib/format"
 import { readBallerz, type Read } from "@/lib/flow-items/read"
-import { shortAddress, timeAgo, topPercent } from "@/lib/flow-items/format"
+import { gaiaEvmTokenHref, isEvmAddress, openSeaFlowItemUrl, shortAddress, timeAgo, topPercent } from "@/lib/flow-items/format"
 import { card, grid, h2, muted, Stat, Unavailable } from "@/components/item-collection/ItemParts"
 import { BallerCard } from "@/components/item-collection/BallerViews"
 import {
@@ -147,6 +147,14 @@ export async function SneakerDetail({ templateId, nftId }: { templateId: number 
           <p style={muted} data-state="not-located">{"RPC has not found this Sneaker in a wallet it knows. It checks every Flow wallet it has seen once a day; a wallet it has never seen isn't checked."}</p>
         ) : p.nft.holder_address === null ? (
           <p style={muted} data-state="moved">{`This Sneaker (Gaia NFT #${p.nft.nft_id}) left the wallet RPC last found it in${p.nft.holder_checked_at ? `, checked ${timeAgo(p.nft.holder_checked_at)}` : ""}, and RPC has not found it since.`}</p>
+        ) : isEvmAddress(p.nft.holder_address) ? (
+          <p style={muted} data-state="on-evm">
+            {"Bridged to Flow EVM, where it can be listed on OpenSea. It is in wallet "}
+            <a href={gaiaEvmTokenHref(p.nft.nft_id)} target="_blank" rel="noopener noreferrer">{shortAddress(p.nft.holder_address)}</a>
+            {` as token #${p.nft.nft_id}${p.nft.holder_checked_at ? `, checked ${timeAgo(p.nft.holder_checked_at)}` : ""}. RPC's binder opens Flow wallets only, so this one has no binder page. `}
+            <a href={openSeaFlowItemUrl(p.nft.nft_id)} target="_blank" rel="noopener noreferrer">See it on OpenSea</a>
+            {"."}
+          </p>
         ) : p.nft.label ? (
           <p style={muted} data-state="system-wallet">
             {`In the ${p.nft.label} (`}
@@ -287,7 +295,7 @@ export function SneakerzOverviewPanel({ summary }: { summary: Read<SneakerzSumma
           <p style={{ ...muted, marginBottom: 12 }}>
             {`${formatCount(summary.value.total)} Sneakerz — Gaia's footwear set for Ballerz, with a rarity, a design, a jump rating and a drip factor; some carry an enhancement or a team's colors, which in Streetball lift the Baller wearing them. `}
             {summary.value.located > 0
-              ? `RPC has found ${formatCount(summary.value.located)} of them in ${formatCount(summary.value.holders)} wallets it knows (not every holder).${summary.value.oldest_check ? ` Oldest check: ${timeAgo(summary.value.oldest_check)}.` : ""}`
+              ? `RPC has found ${formatCount(summary.value.located)} of them in ${formatCount(summary.value.holders)} wallets it knows (not every holder).${summary.value.evm_held > 0 ? ` ${formatCount(summary.value.evm_held)} more ${summary.value.evm_held === 1 ? "is" : "are"} bridged to Flow EVM, in ${formatCount(summary.value.evm_wallets)} ${summary.value.evm_wallets === 1 ? "wallet" : "wallets"} there, where OpenSea lists them.` : ""}${summary.value.oldest_check ? ` Oldest check: ${timeAgo(summary.value.oldest_check)}.` : ""}`
               : "RPC's daily wallet check has not located any yet."}
             {" "}
             <Link href="/ballerz/market?kind=sneaker">Browse all Sneakerz →</Link>

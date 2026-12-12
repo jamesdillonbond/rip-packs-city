@@ -25,7 +25,7 @@
 //     price read for that time. Anything else is counted, never guessed.
 //   * a Baller the token metadata cannot tie to exactly one catalog template is counted, not stored.
 
-import { BALLERZ_COLLECTION_ID, BALLERZ_SET_IDS } from "@/lib/flow-items/registry"
+import { BALLERZ_COLLECTION_ID, BALLERZ_SET_IDS, SNEAKERZ_SET_ID } from "@/lib/flow-items/registry"
 import { openSeaFlowItemUrl } from "@/lib/flow-items/format"
 
 export const GAIA_EVM_CONTRACT = "0x798b0effe43a1144acf1be107f2e04bc5688fab6"
@@ -51,6 +51,8 @@ export interface EvmToken {
   set_id: number | null
   set_name: string | null
   baller_number: number | null
+  /** "Sneakerz #n" (Gaia set 7, 2026-12-11). */
+  sneaker_number: number | null
   image: string | null
   traits: Record<string, string>
 }
@@ -75,6 +77,7 @@ export function parseEvmToken(raw: unknown): EvmToken | null {
   }
   const name = typeof meta.name === "string" ? meta.name : null
   const m = name ? /^Baller #(\d+)$/i.exec(name.trim()) : null
+  const sn = name ? /^Sneakerz? #(\d+)$/i.exec(name.trim()) : null
   const setId = traits.setID !== undefined && /^\d+$/.test(traits.setID) ? Number(traits.setID) : null
   return {
     nft_id: id,
@@ -82,6 +85,7 @@ export function parseEvmToken(raw: unknown): EvmToken | null {
     set_id: setId,
     set_name: traits.set ?? null,
     baller_number: m ? Number(m[1]) : null,
+    sneaker_number: sn ? Number(sn[1]) : null,
     image: typeof meta.image === "string" ? meta.image : null,
     traits,
   }
@@ -89,6 +93,21 @@ export function parseEvmToken(raw: unknown): EvmToken | null {
 
 /** Pure: is this token a Baller (a Gaia set RPC's catalog covers, named "Baller #n")? */
 export const isBallerToken = (t: EvmToken): boolean => t.set_id !== null && BALLERZ_SET_IDS.has(t.set_id) && t.baller_number !== null
+
+/** Pure: is this token a Sneaker (Gaia set 7, named "Sneakerz #n")? 2026-12-11. */
+export const isSneakerToken = (t: EvmToken): boolean => t.set_id === SNEAKERZ_SET_ID && t.sneaker_number !== null
+
+export interface SneakerTemplateRow { template_id: number; sneaker_number: number; image_url: string | null }
+
+/** Pure: the ONE Sneakerz template a bridged Sneaker is — by number, the art file settling a shared number; else null. */
+export function matchSneakerTemplate(t: EvmToken, templates: SneakerTemplateRow[]): number | null {
+  const c = templates.filter((r) => r.sneaker_number === t.sneaker_number)
+  if (c.length === 1) return c[0].template_id
+  if (c.length === 0) return null
+  const tail = ipfsTail(t.image)
+  const byArt = tail ? c.filter((r) => ipfsTail(r.image_url) === tail) : []
+  return byArt.length === 1 ? byArt[0].template_id : null
+}
 
 /** `ipfs://CID/346.png` → `CID/346.png`, the part every gateway URL of the same file ends with. */
 export const ipfsTail = (u: string | null): string | null => {
@@ -302,16 +321,82 @@ export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: st
       counts.evm_holders_retired = retired
     }
 
+    // ── Sneakerz on Flow EVM (2026-12-11) — the same three steps for Gaia set 7 ──
+    const sneakers = tokens.filter(isSneakerToken)
+    counts.sneakerz_bridged_ever = sneakers.length
+    const sneakersOnEvm = sneakers.filter((t) => t.owner !== null && t.owner !== BRIDGE_EVM_ACCOUNT)
+    counts.sneakerz_on_evm = sneakersOnEvm.length
+    counts.sneakerz_back_on_cadence = sneakers.filter((t) => t.owner === BRIDGE_EVM_ACCOUNT).length
+    const sNumbers = [...new Set(sneakers.map((t) => t.sneaker_number as number))]
+    const sTemplates: SneakerTemplateRow[] = []
+    for (let i = 0; i < sNumbers.length; i += 200) {
+      const { data, error } = await db.from("sneakerz_templates").select("template_id,sneaker_number,image_url").gt("minted", 0).in("sneaker_number", sNumbers.slice(i, i + 200))
+      if (error) throw new Error(`sneakerz_templates read: ${error.message}`)
+      for (const r of (data ?? []) as Array<Record<string, unknown>>) sTemplates.push({ template_id: Number(r.template_id), sneaker_number: Number(r.sneaker_number), image_url: (r.image_url as string | null) ?? null })
+    }
+    const sByTemplate = new Map(sTemplates.map((r) => [r.template_id, r]))
+    const sneakerRow = (t: EvmToken, tpl: number): Record<string, unknown> => ({
+      collection_id: BALLERZ_COLLECTION_ID, kind: "sneaker", nft_id: t.nft_id,
+      name: `Sneaker #${t.sneaker_number}`, image_url: sByTemplate.get(tpl)?.image_url ?? null, traits: t.traits,
+      template_id: tpl, traits_read_at: nowIso, updated_at: nowIso,
+    })
+    const sRows: Array<Record<string, unknown>> = []
+    let sUnmatched = 0
+    for (const t of sneakersOnEvm) {
+      const tpl = matchSneakerTemplate(t, sTemplates)
+      if (tpl === null) { sUnmatched++; continue }
+      sRows.push({ ...sneakerRow(t, tpl), holder_address: t.owner, holder_checked_at: nowIso })
+    }
+    counts.sneakerz_unmatched = sUnmatched
+    let sWritten = 0
+    if (sRows.length > 0) {
+      const { data, error } = await db.from("flow_items").upsert(sRows, { onConflict: "collection_id,kind,nft_id" }).select("nft_id")
+      if (error) throw new Error(`flow_items sneaker write: ${error.message}`)
+      sWritten = Array.isArray(data) ? data.length : 0
+    }
+    counts.sneaker_holders_written = sWritten
+    if (sWritten !== sRows.length) problems.push(`Sneakerz holders: ${sWritten} of ${sRows.length} written`)
+    // Back on Cadence: insert-only, never over a row the census wrote with its holder.
+    const sBack: Array<Record<string, unknown>> = []
+    for (const t of sneakers) {
+      if (t.owner !== BRIDGE_EVM_ACCOUNT) continue
+      const tpl = matchSneakerTemplate(t, sTemplates)
+      if (tpl !== null) sBack.push(sneakerRow(t, tpl))
+    }
+    counts.sneaker_returned_rows_added = 0
+    if (sBack.length > 0) {
+      const { data, error } = await db.from("flow_items").upsert(sBack, { onConflict: "collection_id,kind,nft_id", ignoreDuplicates: true }).select("nft_id")
+      if (error) throw new Error(`flow_items returned-Sneakerz write: ${error.message}`)
+      counts.sneaker_returned_rows_added = Array.isArray(data) ? data.length : 0
+    }
+    counts.sneaker_evm_holders_retired = null
+    if (complete) {
+      const { data: stored, error } = await db.from("flow_items").select("nft_id,holder_address").eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "sneaker").like("holder_address", EVM_HOLDER_LIKE)
+      if (error) throw new Error(`flow_items sneaker evm holders read: ${error.message}`)
+      const still = new Set(sneakersOnEvm.map((t) => t.nft_id))
+      const gone = ((stored ?? []) as Array<Record<string, unknown>>).map((r) => Number(r.nft_id)).filter((id) => !still.has(id))
+      let retired = 0
+      if (gone.length > 0) {
+        const { data, error: e2 } = await db.from("flow_items").update({ holder_address: null, holder_checked_at: nowIso, updated_at: nowIso })
+          .eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "sneaker").in("nft_id", gone).like("holder_address", EVM_HOLDER_LIKE).select("nft_id")
+        if (e2) throw new Error(`flow_items sneaker evm holder retire: ${e2.message}`)
+        retired = Array.isArray(data) ? data.length : 0
+      }
+      counts.sneaker_evm_holders_retired = retired
+    }
+
     // ── OpenSea sales ──
     const ballerIds = new Set(ballerz.map((t) => t.nft_id))
+    const sneakerIds = new Set(sneakers.map((t) => t.nft_id))
     const tl = await readAllPages(`/tokens/${GAIA_EVM_CONTRACT}/transfers`, fetchJson)
     if (!tl.complete) problems.push(`transfer list incomplete${tl.error ? `: ${tl.error}` : ""}`)
     const transfers = tl.items.map(parseEvmTransfer).filter((t): t is EvmTransfer => t !== null)
     counts.transfers_read = transfers.length
     const perTx = new Map<string, EvmTransfer[]>()
     for (const t of transfers) perTx.set(t.tx, [...(perTx.get(t.tx) ?? []), t])
-    const candidates = [...perTx.entries()].filter(([, ts]) => ts.some((t) => ballerIds.has(t.nft_id)) && ts.every((t) => t.from !== "0x0000000000000000000000000000000000000000"))
-    counts.ballerz_transfer_txs = candidates.length
+    const candidates = [...perTx.entries()].filter(([, ts]) => ts.some((t) => ballerIds.has(t.nft_id) || sneakerIds.has(t.nft_id)) && ts.every((t) => t.from !== "0x0000000000000000000000000000000000000000"))
+    counts.ballerz_transfer_txs = candidates.filter(([, ts]) => ts.some((t) => ballerIds.has(t.nft_id))).length
+    counts.sneakerz_transfer_txs = candidates.filter(([, ts]) => ts.some((t) => sneakerIds.has(t.nft_id))).length
 
     const { data: have, error: haveErr } = await db.from("flow_item_sales").select("transaction_hash").eq("collection_id", BALLERZ_COLLECTION_ID).eq("venue", OPENSEA_VENUE)
     if (haveErr) throw new Error(`flow_item_sales read: ${haveErr.message}`)
@@ -343,12 +428,13 @@ export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: st
       const usd = await flowUsdAt(t.at, fetchJson)
       if (usd === null) { priceUnread++; continue }
       sales.push({
-        collection_id: BALLERZ_COLLECTION_ID, kind: "baller", nft_id: t.nft_id,
+        collection_id: BALLERZ_COLLECTION_ID, kind: sneakerIds.has(t.nft_id) ? "sneaker" : "baller", nft_id: t.nft_id,
         price_usd: Math.round(v.flow * usd * 100) / 100, currency: "FLOW", venue: OPENSEA_VENUE, is_primary: false,
         seller_address: t.from, buyer_address: t.to ?? v.buyer, transaction_hash: tx, block_height: t.block, sold_at: t.at,
       })
     }
     counts.sales_found = sales.length
+    counts.sneaker_sales_found = sales.filter((r) => r.kind === "sneaker").length
     counts.sale_tx_unread = txUnread
     counts.not_seaport = notSeaport
     counts.sale_multi_item = multiItem

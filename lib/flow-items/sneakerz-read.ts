@@ -177,6 +177,9 @@ export interface SneakerzSummary {
   holders: number
   system_held: number
   oldest_check: string | null
+  /** Bridged to Flow EVM (2026-12-11), not in located / holders / top. */
+  evm_held: number
+  evm_wallets: number
   by_rarity: Array<{ rarity: string; n: number; located: number }>
   top: Array<{ holder_address: string; username: string | null; sneakerz: number; iconic: number; legendary: number; team_colorways: number }>
 }
@@ -196,6 +199,8 @@ export async function readSneakerzSummary(limit = 15): Promise<Read<SneakerzSumm
         holders: Number(d.holders ?? 0),
         system_held: Number(d.system_held ?? 0),
         oldest_check: (d.oldest_check as string | null) ?? null,
+        evm_held: Number(d.evm_held ?? 0),
+        evm_wallets: Number(d.evm_wallets ?? 0),
         by_rarity: (d.by_rarity as Array<Record<string, unknown>>).map((r) => ({ rarity: String(r.rarity), n: Number(r.n), located: Number(r.located) })),
         top: (d.top as Array<Record<string, unknown>>).map((t) => ({
           holder_address: String(t.holder_address),

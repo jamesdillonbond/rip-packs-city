@@ -513,6 +513,7 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
             sneakerz_located: ss.value.located,
             wallets_holding: ss.value.holders,
             ...(ss.value.system_held > 0 ? { held_by_the_project_wallet: ss.value.system_held } : {}),
+            ...(ss.value.evm_held > 0 ? { bridged_to_flow_evm: { sneakerz: ss.value.evm_held, evm_wallets: ss.value.evm_wallets, note: "Not in located or the holder ranking. OpenSea lists these." } } : {}),
             by_rarity: ss.value.by_rarity,
             top_holders: ss.value.top.map((t) => ({ collector: t.username ? `@${t.username}` : t.holder_address, sneakerz: t.sneakerz, iconic: t.iconic, legendary: t.legendary, team_colorways: t.team_colorways, binder: `${pages.binder}?wallet=${t.holder_address}` })),
             catalog: `${pages.market}?kind=sneaker`,

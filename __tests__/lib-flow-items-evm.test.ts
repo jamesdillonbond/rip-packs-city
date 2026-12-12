@@ -6,6 +6,7 @@ import {
   BRIDGE_EVM_ACCOUNT, GAIA_EVM_CONTRACT, OPENSEA_VENUE, flowUsdAt, ipfsTail, isBallerToken, matchTemplate,
   openSeaFlowItemUrl, parseOpenSeaListing, runBallerzOpenSeaAsks,
   parseEvmToken, parseEvmTransfer, readAllPages, runBallerzEvmRead, seaportSale, wflowPaid, WFLOW_CONTRACT,
+  isSneakerToken, matchSneakerTemplate,
 } from "@/lib/flow-items/evm"
 import { flowscanTxHref, isEvmAddress } from "@/lib/flow-items/format"
 
@@ -337,5 +338,50 @@ describe("runBallerzOpenSeaAsks", () => {
   it("a failed ask write fails the run", async () => {
     const { db } = fakeDb({ "flow_items:select": held, "flow_item_asks:upsert": { data: null, error: { message: "boom" } } })
     expect(await runBallerzOpenSeaAsks(db, api([book]), price, "t")).toMatchObject({ ok: false, error: "flow_item_asks write: boom" })
+  })
+})
+
+// 2026-12-11: Sneakerz (Gaia set 7) are most of the bridged Gaia NFTs; the EVM lane now reads them too.
+describe("Sneakerz on Flow EVM", () => {
+  it("parses a Sneaker token and matches its template by number", () => {
+    const t = parseEvmToken(token(30995, HOLDER, "Sneakerz #14056", "7", "14056.gif", "Sneakerz"))!
+    expect(t.sneaker_number).toBe(14056)
+    expect(t.baller_number).toBeNull()
+    expect(isSneakerToken(t)).toBe(true)
+    expect(isBallerToken(t)).toBe(false)
+    expect(matchSneakerTemplate(t, [{ template_id: 24000, sneaker_number: 14056, image_url: null }])).toBe(24000)
+    expect(matchSneakerTemplate(t, [])).toBeNull()
+  })
+
+  it("stores a Sneaker on EVM under its EVM holder as kind sneaker, and names an OpenSea sale of one as a Sneaker sale", async () => {
+    const SALE_TX = "0x" + "ef".repeat(32)
+    const explorer = async (url: string): Promise<unknown> => {
+      if (url.startsWith("https://coins.llama.fi/")) return { coins: { "coingecko:flow": { price: 0.5 } } }
+      const routes: Record<string, unknown> = {
+        [`/tokens/${GAIA_EVM_CONTRACT}`]: { total_supply: "2" },
+        [`/tokens/${GAIA_EVM_CONTRACT}/instances`]: { items: [token(30995, HOLDER, "Sneakerz #14056", "7", "14056.gif", "Sneakerz"), token(30996, BRIDGE_EVM_ACCOUNT, "Sneakerz #14057", "7", "14057.gif", "Sneakerz")], next_page_params: null },
+        [`/tokens/${GAIA_EVM_CONTRACT}/transfers`]: { items: [transfer(30995, SALE_TX, SELLER, HOLDER)], next_page_params: null },
+        [`/transactions/${SALE_TX}`]: seaportTx("20000000000000000000"),
+      }
+      const key = url.replace("https://evm.flowscan.io/api/v2", "")
+      if (!(key in routes)) throw new Error(`HTTP 404 ${key}`)
+      return routes[key]
+    }
+    const { db, writes } = fakeDb({
+      "sneakerz_templates:select": { data: [{ template_id: 24000, sneaker_number: 14056, image_url: null }, { template_id: 24001, sneaker_number: 14057, image_url: null }], error: null },
+      "flow_items:upsert": { data: [{ nft_id: 30995 }], error: null },
+      "flow_items:select": { data: [], error: null },
+      "flow_item_sales:upsert": { data: [{ id: 1 }], error: null },
+    })
+    const r = await runBallerzEvmRead(db, explorer, "2026-12-11T18:30:00.000Z")
+    expect(r.error).toBeNull()
+    expect(r.counts).toMatchObject({ sneakerz_bridged_ever: 2, sneakerz_on_evm: 1, sneakerz_back_on_cadence: 1, sneaker_holders_written: 1, sneakerz_transfer_txs: 1, sneaker_sales_found: 1, ballerz_bridged_ever: 0 })
+    const ups = writes.filter((w) => w.table === "flow_items" && w.op === "upsert").map((w) => w.payload as Array<Record<string, unknown>>)
+    expect(ups[0]).toEqual([expect.objectContaining({ kind: "sneaker", nft_id: 30995, template_id: 24000, holder_address: HOLDER, name: "Sneaker #14056" })])
+    // Back on Cadence: insert-only, no holder claimed.
+    expect(ups[1]).toEqual([expect.objectContaining({ kind: "sneaker", nft_id: 30996, template_id: 24001 })])
+    expect(ups[1][0]).not.toHaveProperty("holder_address")
+    const sale = writes.find((w) => w.table === "flow_item_sales")!.payload as Array<Record<string, unknown>>
+    expect(sale).toEqual([expect.objectContaining({ kind: "sneaker", nft_id: 30995, price_usd: 10, venue: OPENSEA_VENUE })])
   })
 })
