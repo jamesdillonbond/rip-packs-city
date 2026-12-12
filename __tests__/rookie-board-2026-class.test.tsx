@@ -79,8 +79,9 @@ describe("RookieBoardClient CLASS tab", () => {
 })
 
 describe("the page reads the whole board", () => {
+  // 2026-12-12: the page's default view moved to its board-cache builder (the snapshot ladder).
   it("asks for 1000 rows, not 500 (the view held 551 on 2026-10-22)", () => {
-    const src = stripComments(readFileSync("app/insights/rookie-board/page.tsx", "utf8"))
+    const src = stripComments(readFileSync("lib/insights/rookie-edition-board-default.ts", "utf8"))
     expect(src).toMatch(/limit:\s*1000/)
     expect(src).not.toMatch(/limit:\s*500\b/)
   })

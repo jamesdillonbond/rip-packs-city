@@ -92,6 +92,9 @@ export type BoardCacheKey =
   | "allday-serial-premiums"
   | "allday-version-premiums"
   | "allday-set-squeeze"
+  | "rookie-edition-board"
+  | "serial-premiums"
+  | "underpriced-serials"
 
 /** The hot boards the cron proactively warms. `label` feeds the cron's per-board
  *  telemetry; `key` is the snapshot row + the value each page passes to the cache. */
@@ -153,6 +156,13 @@ export const WARM_BOARDS: { key: BoardCacheKey; label: string; warmEveryMs?: num
   // under the 8 s budget and overran twice in a week (12-07, 12-10); ~46k buffers, 0.55 s mean, 15 s worst. Every
   // tick, like `allday-squeeze`. See lib/insights/allday-set-squeeze-default.ts.
   { key: "allday-set-squeeze", label: "All Day set squeeze" },
+  // 2026-12-12: three Top Shot boards whose pages read their view live under the 8 s budget, and each
+  // overran it once in the week to 12-12 (rookie board 12-11 4:02 AM PT, serial premiums 12-10 6:02 PM,
+  // underpriced serials 12-10 10:46 AM — pgss worst 28–30 s). All cheap per read (~7.2k, ~1.6k, ~2.9k
+  // buffers), so every tick. ⚠ `rookie-edition-board` is /insights/rookie-board, NOT `rookies` (the Index).
+  { key: "rookie-edition-board", label: "Rookie board" },
+  { key: "serial-premiums", label: "Serial premiums" },
+  { key: "underpriced-serials", label: "Underpriced serials" },
 ]
 
 /**

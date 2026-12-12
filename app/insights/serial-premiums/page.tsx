@@ -17,34 +17,30 @@
 
 import SerialPremiumsBoardClient from "./SerialPremiumsBoardClient"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
+import { readBoardOrLive } from "@/lib/insights/board-cache"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
-import { fetchBoardForPage } from "@/lib/insights/board-page-fetch"
-import { fetchSerialPremiums, type SerialBoardRow } from "@/lib/serial-premiums-board"
+import { fetchSerialPremiumsDefault } from "@/lib/insights/serial-premiums-default"
+import type { SerialBoardRow } from "@/lib/serial-premiums-board"
 
-// The backing view reads sales live; 15-min ISR matches the route's edge cache.
+// 15-min ISR matches the route's edge cache and the warm cadence.
 export const revalidate = 900
 
-
 export default async function SerialPremiumsPage() {
-  const { data: rows, fetchedAt, ok } = await fetchBoardForPage<SerialBoardRow[]>(
-    "Serial premiums",
-    [],
-    (db) => fetchSerialPremiums(db, {
-      mode: "no1",
-      tier: null,
-      windowDays: 90,
-      minPremium: 5,
-      sort: "premium",
-      limit: 100,
-    }),
-  )
+  // 2026-12-12: the snapshot ladder (fresh → live → last-good), not a live read under the 8 s budget —
+  // the 6:02 PM PT 12-10 regeneration overran it. See lib/insights/serial-premiums-default.ts.
+  const { payload } = await readBoardOrLive("serial-premiums", () => fetchSerialPremiumsDefault())
+  // Served only if it was READ: null (or missing) is a failed read, never an empty board.
+  const rows = Array.isArray(payload.rows) ? (payload.rows as SerialBoardRow[]) : null
+  const ok = rows !== null
+  // When the ROWS were read (a snapshot keeps its own), never the render clock; withheld on a failed read.
+  const fetchedAt = (payload.fetchedAt as string | null | undefined) ?? null
   return (
     <>
       <DegradedDataNotice summary={summarizeDegraded([boardStatus("Serial premiums", ok)])} />
       {/* ⚠ The banner above is NOT a substitute: without this the board states
           "No qualifying … sales in this window." as a fact about the window.
           Fix per PANEL, not per page. */}
-      <SerialPremiumsBoardClient initialRows={rows} initialFetchedAt={ok ? fetchedAt : null} initialFailed={!ok} />
+      <SerialPremiumsBoardClient initialRows={rows ?? []} initialFetchedAt={ok ? fetchedAt : null} initialFailed={!ok} />
     </>
   )
 }

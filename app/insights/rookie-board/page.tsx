@@ -13,41 +13,36 @@
 
 import RookieBoardClient from "./RookieBoardClient"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
+import { readBoardOrLive } from "@/lib/insights/board-cache"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
-import { fetchBoardForPage } from "@/lib/insights/board-page-fetch"
-import { fetchRookieEditionBoard, type RookieEditionRow } from "@/lib/rookie-edition-board"
+import { fetchRookieEditionBoardDefault } from "@/lib/insights/rookie-edition-board-default"
+import type { RookieEditionRow } from "@/lib/rookie-edition-board"
 
+// 15-min ISR matches the warm cadence of the board-cache snapshot behind it.
 export const revalidate = 900
 
-
 export default async function RookieBoardPage() {
-  const { data: rows, fetchedAt, ok } = await fetchBoardForPage<RookieEditionRow[]>(
-    "Rookie board",
-    [],
-    (db) => fetchRookieEditionBoard(db, {
-      mode: "board",
-      tier: null,
-      parallelId: null,
-      player: null,
-      set: null,
-      sort: "fmv",
-      // ⚠ Was 500 while the view held 551 rows (2026-10-22): the board silently
-      // dropped its 51 lowest-FMV editions. 1000 is PostgREST's cap.
-      limit: 1000,
-    }),
-  )
+  // 2026-12-12: the snapshot ladder (fresh → live → last-good), not a live read under the 8 s budget —
+  // the 4:02 AM PT 12-11 regeneration overran it. See lib/insights/rookie-edition-board-default.ts.
+  const { payload } = await readBoardOrLive("rookie-edition-board", () => fetchRookieEditionBoardDefault())
+  // Served only if it was READ: null (or missing, on a timed-out live read with no snapshot) is a failed
+  // read, rendered as unknown and never as an empty board.
+  const rows = Array.isArray(payload.rows) ? (payload.rows as RookieEditionRow[]) : null
+  const ok = rows !== null
+  // When the ROWS were read (a snapshot keeps its own), never the render clock; withheld on a failed read.
+  const fetchedAt = (payload.fetchedAt as string | null | undefined) ?? null
   return (
     <>
       <DegradedDataNotice summary={summarizeDegraded([boardStatus("Rookie board", ok)])} />
       {/*
         ⚠ `initialFailed` is the FIFTH honesty layer, and the banner above is NOT a
         substitute for it — the 2026-08-24 sweep that fixed five boards records that
-        all five already had one. `fetchBoardForPage` returns `[]` on a failed read,
-        and that arrives below carrying NO PROVENANCE.
+        all five already had one. A failed read arrives below as `[]` carrying NO
+        PROVENANCE but for this flag.
         ⚠ This client NEVER refetches — `const rows = initialRows`, no state and no
         effect — so "No rookie editions match those filters." stands for the whole visit.
       */}
-      <RookieBoardClient initialRows={rows} initialFetchedAt={ok ? fetchedAt : null} initialFailed={!ok} />
+      <RookieBoardClient initialRows={rows ?? []} initialFetchedAt={ok ? fetchedAt : null} initialFailed={!ok} />
     </>
   )
 }

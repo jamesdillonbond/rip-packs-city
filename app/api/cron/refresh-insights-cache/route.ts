@@ -42,6 +42,9 @@ import { fetchParallelPremiumsDefault } from "@/lib/insights/parallel-premiums-d
 import { fetchAllDaySerialPremiumsDefault } from "@/lib/insights/allday-serial-premiums-default"
 import { fetchAllDayVersionPremiumsDefault } from "@/lib/insights/allday-version-premiums-default"
 import { fetchAllDaySetSqueezeDefault } from "@/lib/insights/allday-set-squeeze-default"
+import { fetchRookieEditionBoardDefault } from "@/lib/insights/rookie-edition-board-default"
+import { fetchSerialPremiumsDefault } from "@/lib/insights/serial-premiums-default"
+import { fetchUnderpricedSerialsDefault } from "@/lib/insights/underpriced-serials-default"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 
 export const dynamic = "force-dynamic"
@@ -68,6 +71,9 @@ const BUILDERS: Record<BoardCacheKey, () => Promise<any>> = {
   "allday-serial-premiums": () => fetchAllDaySerialPremiumsDefault(),
   "allday-version-premiums": () => fetchAllDayVersionPremiumsDefault(),
   "allday-set-squeeze": () => fetchAllDaySetSqueezeDefault(),
+  "rookie-edition-board": () => fetchRookieEditionBoardDefault(),
+  "serial-premiums": () => fetchSerialPremiumsDefault(),
+  "underpriced-serials": () => fetchUnderpricedSerialsDefault(),
 }
 
 async function run(request: NextRequest) {
