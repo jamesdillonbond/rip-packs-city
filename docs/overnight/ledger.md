@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:05 PM PT — ⚡ code — Panini Set Completers: the summary line says "No sets ranked yet" while the board is unbuilt (Cowork cloud)
+
+- **What:** the board's count line read "0 of the 0 sets shown have at least one completer" during the first build; it now says "No sets ranked yet" (or "Couldn't load the board" on a failed read). Also recorded in the Panini roadmap: the Ethereum bridge is live but small on OpenSea (1,747 items, $33K total volume, read 12-11), so it stays monitor-only.
+- **Revert:** revert the commit by message ("panini: set completers summary line").
+
 ### 2026-12-11 · 6:00 PM PT — 🗄 migration `20261212015636` + ⚡ code — Panini product pages say when a product was issued under the NBA / NFL licence (Cowork cloud; Trevor: "Keep going"; from the 12-11 news read)
 
 - **Why:** Panini's NBA licence moved to Fanatics in October 2025 and its NFL licence ended March 31, 2026; the products issued under them are a finished run (news read in `docs/strategy/collections/panini.md`, 12-11 block).
