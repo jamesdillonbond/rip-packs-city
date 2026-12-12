@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:34 PM PT — 🗄 migrations `20261212022007` + `20261212022046` + ⚡ code — Panini New Collectors (Cowork cloud; Trevor: "Keep going")
+
+- **DB:** table `panini_new_collectors_board` (one jsonb row; RLS on, anon/authenticated revoked) + `refresh_panini_new_collectors()` (SECURITY DEFINER, anon EXECUTE revoked; ~18 s over `panini_sales`), first fill done (10,539 buyers on record). pg_cron `rpc-panini-new-collectors` daily `37 14 * * *` (6:37 AM PST) as `cron_heavy`.
+- **Code:** `/insights/panini-new-collectors` + JSON `/api/public/insights/panini-new-collectors` (`lib/insights/panini-new-collectors.ts`); registry, sitemap (PANINI_PUBLIC), hub card, llms.txt, smoke list, concierge board `panini_new_collectors`. Per PT month; months under 45 days old are marked "still arriving" (floors), repeat rates withheld until window + lag pass. Tests `__tests__/panini-new-collectors.test.tsx`; flag/sitemap counts re-pinned (+1).
+- **Revert:** revert the code commit; `SELECT cron.unschedule('rpc-panini-new-collectors'); DROP FUNCTION public.refresh_panini_new_collectors(); DROP TABLE public.panini_new_collectors_board;`
+
 ### 2026-12-11 · 6:31 PM PT — ⚡ test config — `components/candy/**` joins the component coverage gate (Cowork cloud; follow-up to the 6:08 PM PT entry)
 
 - **Found:** unit shard 2 red on `b941f96` — `component-gate-include-completeness` saw the new `components/candy/` subtree in neither `vitest.components.config.ts`'s include nor `KNOWN_UNMEASURED`. Mine (the 6:08 PM entry created the subtree).
