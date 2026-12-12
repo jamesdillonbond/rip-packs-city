@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 8:00 PM PT — ⚡ code + DB — Top Shot trade-in auction board: league (NBA / WNBA) and set filters (Cowork cloud; Trevor: "Keep going")
+
+- **DB** `20261212035236_audit_20261211_topshot_trade_in_bid_league`: `topshot_trade_in_bid_values.league` (written by the SECDEF refresh via `topshot_league_for`, the one SQL home of the rule; backfilled 4,494 rows = 3,882 NBA / 612 WNBA); `v_insights_trade_in_bid` appends `league` (security_invoker kept). Refresh body otherwise identical (live prosrc md5 matched the file before replace).
+- **Code**: `?league=all|nba|wnba` + `?set=` on `/api/public/insights/trade-in-auctions`; League chips (+ `?league=` URL) on `/insights/trade-in-auctions` — WNBA Vault Pack auctions (live 12-02) take WNBA Moments; concierge `get_trade_in` mode auction gains `league` / `set`. Tests: route, fetcher, component, concierge.
+- **Revert**: `git revert` the code commit (find by message "trade-in auctions: league"); DB: re-apply the function body from `20261212004043`, `DROP VIEW public.v_insights_trade_in_bid` + re-create from `20261212002341`, `ALTER TABLE public.topshot_trade_in_bid_values DROP COLUMN league`.
+
 ### 2026-12-11 · 7:59 PM PT — ⚡ code — concierge `get_ufc_fight_card` tool (Cowork cloud; Trevor: "Do it all")
 
 - **What:** "who's fighting this weekend / who on the card has Moments / who won tonight" — the same `get_ufc_fight_card()` read as the overview panel: bouts, each fighter's UFC record coming in, UFC Strike editions, cheapest Aptos ask with edition link, fighter page, winner + finish once decided. `lib/concierge/ufc-fight-card-tool.ts`; registered in `app/api/support-chat/route.ts` (definition, handler, 8 s timeout, on-request list). Three states: `error` (failed/malformed — never "no fights"), `no_card`, `ok`.
