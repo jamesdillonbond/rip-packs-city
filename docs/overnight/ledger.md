@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:39 PM PT — 🗄 migration `20261212033730` + ⚡ code — Panini "Newest products" + overview news (Cowork cloud; Trevor: "Do it all")
+
+- **DB:** table `panini_product_first_sales` (earliest `panini_sales` row on record per product; RLS on, anon/authenticated revoked) + `refresh_panini_product_first_sales()` (SECURITY DEFINER, anon EXECUTE revoked; ~3 s, write-then-delete), first fill 77 products. pg_cron `rpc-panini-product-first-sales` daily `41 14 * * *` as `cron_heavy`.
+- **Code:** `/panini-blockchain/product` leads with a "Newest products" card (first sale on record in the last 120 days, PT dates; a failed read says so) — `readPaniniNewestProducts` in `lib/panini/product.ts`. Panini overview "What's new" gains New Collectors, Set Completers + Sets-tab rank, and the licensed-era line (`lib/collections.ts` news).
+- **Revert:** revert the code commit; `SELECT cron.unschedule('rpc-panini-product-first-sales'); DROP FUNCTION public.refresh_panini_product_first_sales(); DROP TABLE public.panini_product_first_sales;`
+
 ### 2026-12-11 · 7:35 PM PT — 🗄 migration `20261212033404` + ⚡ code — MFL overview: "Biggest buyers · 7 days"; concierge test typing fix (Cowork cloud; Trevor: "Do it all")
 
 - New `get_mfl_top_buyers(days, limit)` (service_role only, ~1.9k buffers): every recorded purchase incl. Packs bought from MFL, one-cent transfers and MFL/excluded accounts left out; buyers ranked by USD with their biggest buy. Overview panel `#buyers` links each buyer to their binder; failed read = unavailable, never an empty board.
