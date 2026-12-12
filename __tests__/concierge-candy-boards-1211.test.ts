@@ -14,7 +14,7 @@ const src = readFileSync("app/api/support-chat/route.ts", "utf8")
 
 describe("concierge — Candy boards added 12-11", () => {
   it("offers and routes candy_set_completers and candy_buyback", () => {
-    expect(src).toMatch(/"candy_serial_premiums", "candy_set_completers", "candy_buyback", "candy_squeeze", "pinnacle_capsules"\]/)
+    expect(src).toMatch(/"candy_serial_premiums", "candy_set_completers", "candy_buyback", "candy_printing_premiums", "candy_squeeze", "pinnacle_capsules"\]/)
     expect(src).toContain('candy_set_completers: "candy-set-completers",')
     expect(src).toContain('if (toolInput.board === "candy_buyback") {')
     expect(src).toContain('.from("candy_buyback_board")')
@@ -38,5 +38,13 @@ describe("concierge — Candy boards added 12-11", () => {
     expect(src).toContain(`${CANDY_LICENCE_NOTES.dc.text} (source: ${CANDY_LICENCE_NOTES.dc.source}) — never say new DC drops are coming;`)
     expect(candyLicenceNote("dc")).toBe(CANDY_LICENCE_NOTES.dc)
     expect(CANDY_LICENCE_NOTES.dc.sourceUrl).toMatch(/^https:\/\//)
+  })
+  it("routes candy_printing_premiums to the set-page reader; a failure is an error and empty is never 'no premium'", () => {
+    const block = src.slice(src.indexOf('if (toolInput.board === "candy_printing_premiums") {'), src.indexOf('if (toolInput.board === "candy_buyback") {'))
+    expect(block).toContain("fetchCandyPrintingPremiums(supabase, [setName])")
+    expect(block).toContain('status: "error"')
+    expect(block).toContain("never say the printings carry no premium")
+    expect(block).toContain("not an FMV")
+    expect(block).not.toMatch(/confidence/i)
   })
 })
