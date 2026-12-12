@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:28 PM PT — 🗄 migration `20261212022143` + ⚡ code — BALLERZ Sneakerz on Flow EVM / OpenSea (Cowork cloud; Trevor: "Keep going")
+
+- **What:** the daily EVM lane (`lib/flow-items/evm.ts`, `task=evm`) now reads Sneakerz (Gaia set 7, "Sneakerz #n") as well as Ballerz: a Sneaker on EVM is stored as kind `sneaker` under its EVM holder (template by number, art settling a shared number), one back on Cadence is added insert-only (no holder claimed), a stored EVM holder is retired only on a complete token list, and an OpenSea sale of a Sneaker is written as a Sneaker sale. `get_sneakerz_summary` adds `evm_held` / `evm_wallets` (located, holders and top already left EVM out). The Sneaker page says "Bridged to Flow EVM" with OpenSea + token links and no binder link; the overview and the concierge census give the EVM count apart.
+- **Also:** `task=backfill` dispatched 6:19 PM PT for blocks 137,390,342–174,070,610, so Dapper-market Sneaker sales from before today's ingest change are recorded (idempotent on (tx, kind, nft)).
+- **Revert:** `git revert <this commit>`; DB: re-apply the `get_sneakerz_summary` body from `20261212010444_audit_20261211_sneakerz_catalog.sql`; rows: `delete from flow_items where collection_id='8ea6e910-7755-4130-8372-59693ee9b187' and kind='sneaker' and holder_address ~ '^0x[0-9a-f]{40}$'`.
+
 ### 2026-12-11 · 6:27 PM PT — 🧪 tests — two guards red on `main` after the 12-11 Candy / Panini set-page commits, re-pinned (Cowork cloud; unit shard 2/4 red on `d8d0020`)
 
 - **`component-gate-include-completeness`:** `components/candy/` (first component `CandySetCompletion`, from `b941f96`) was in neither the coverage include nor the allowlist. Added to `vitest.components.config.ts`; `__tests__/candy-set-completers.test.tsx` already renders it.
