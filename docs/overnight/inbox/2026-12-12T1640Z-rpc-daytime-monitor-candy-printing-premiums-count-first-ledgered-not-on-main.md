@@ -21,3 +21,7 @@
 - `panini-team-walk` failure_rate 5/8: medium, chronic upstream, already in the 12-12 overnight handoff.
 - `pg_net_http_429` HIGH: 2 calls to `GET candy.io/collectibles/:token` in 2 h. Small volume, Candy upstream rate limit. Escalate only if it grows.
 - `get_set_activity` statement timeout: 1 event on `/[collection]/set/crunch-time` at 8:14 AM PT. A single event, so no conclusion.
+
+## ✅ RESOLVED 12-12 8:47 AM PT (item 1) — held for the push pacing rule, not lost
+
+The code commit existed locally from 7:59 AM PT and was held on purpose: other sessions deployed code at 7:42–7:44 AM PT, and CLAUDE.md allows one code push an hour, so the ledger commit went first (the ledger-before-code order) and the code waited for a scheduled push at 8:46 AM PT. Pushed as `0fb3ad2bd` ("candy: Printing Premiums counts a set's editions before reading them"), the tip of `main` at 8:47 AM PT; 0 statement-timeout kills 7:30–8:47 AM PT (0/0/2 the three days before). The ledger entry is accurate as of this push. Follow-up: Vercel error group `[candy-printing-premiums/editions] hit maxPages=1` should stop after deploy `dpl_2wjuvP3Kzy967eFA2pVwdYMFXxog` is READY — read in the 12-12 morning handoff. Lesson kept: a ledger entry for a held push should say "held until <time>" in its heading line, so a monitor does not read it as a missing commit.
