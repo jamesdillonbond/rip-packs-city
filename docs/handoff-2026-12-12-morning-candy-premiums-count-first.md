@@ -1,0 +1,21 @@
+# Handoff 2026-12-12 morning — Candy Printing Premiums counts first; queue sweep
+
+Claude Code cloud session, 7:30–8:50 AM PT 12-12 (Trevor: "Do everything you can"). Follows `docs/handoff-2026-12-11-afternoon-rwfc-holder-steps.md` and the 12-12 overnight pass.
+
+## Shipped
+
+1. **Scratch tables dropped (7:34 AM PT).** `audit_20261211_pgss_snap_a/_b/_c` — `pg_tables` shows 0 left. Closes the cleanup line in the 12-11 afternoon handoff.
+2. **Candy Printing Premiums counts a set's editions before reading them** (overnight queue item 13). `lib/candy/printing-premiums-server.ts`: a `head: true` exact count with the same filters runs first; over `MAX_EDITIONS` (600) the section is skipped without the capped read, so `fetchAllPaged` no longer logs `hit maxPages=1; result is partial` as an error on every large set page (20 lines from 12 users overnight, the top Vercel error group). A failed or missing count is `{ ok: false }`, never 0. Cost measured on the largest Candy set (4,996 editions): 774 buffers, ~6 ms. Tests: 2 new cases in `__tests__/candy-printing-premiums.test.tsx`, each red against a planted defect (count gate removed; `typeof count` check removed).
+
+## Checked, no action
+
+- **`rpc-topshot-unsold-parallel-comps` (overnight item 11):** the 6:53 AM PT 12-12 run succeeded in 30 s. The 6:53 PM PT 12-11 timeout was one run, not two in a row — **closed**. `rpc-topshot-unsold-tier-comps`: 6 of 6 ok in 30 h.
+- **Plain-object rejection on `/nba-top-shot/collection` (item 6):** `usage_events.client_error` has 0 rows in 72 h; newest is 1:37 AM PT 12-08. The beacon is still mounted (`components/telemetry/ClientErrorBeacon.tsx`, `app/error.tsx`, `app/global-error.tsx`). No positive control was run (it would write a fake error row to production).
+- **Candy census REUSE port (item 7):** already shipped 10:43 AM PT 12-11 (ledger), and the 8:10 PM PT 12-11 run passes every line of focus steer 18: `hydrated_reused` 265, `hydrated_fetched` 0, `unhydrated_skipped` 0, `serials_distinct` 52,572 (unchanged), 32 `ball24:` editions, 0 without a thumbnail, 470 s. **Close it.**
+
+- **Vercel errors, 12 h to 7:58 AM PT:** the Candy partial-read group is 38 lines from 30 users (the fix above). `get_panini_product_first_sale` "not in the schema cache" on `/[collection]/product/[slug]` (2 lines, 7:38–7:42 AM PT) is the window between `5ca046e87` dropping the function and its deploy `d96c3c5af` going READY at 7:44 AM PT; the caller is gone from the tree, so it stops on its own. The rest are single old-pattern lines (ipfs-media race, one edition `market_bundle` and one `panini_deal_board_all` timeout, one `pack_lifecycle` 5 s read).
+
+## Queued for Trevor / Claude Code
+
+1. **[watch, any session, 1 night] `candy-editions-ingest` 5:10 PM PT 12-12.** The 5:10 PM PT 12-11 run was killed at Vercel's 800 s limit (heartbeat row only; `Task timed out after 800 seconds` at 5:24:09 PM PT). Two `wmc upsert err: canceling statement due to lock timeout` lines at 5:21:30 and 5:23:04 PM PT both fall inside jobid 303's 5:17:01–5:23:07 PM run, on the 12-11 2:23 PM body that made 303 run ~6 min back to back (fixed 10:19 PM PT, `20261212061946`). Fits 303 holding the wmc row locks; not proven. Pass: today's 5:10 PM PT run writes its `candy-editions-ingest` row with `ok=true` and no lock-timeout lines. Two killed 5:10 PM runs in a row is the finding.
+2. **[watch, 1 night] jobid 303 durations 12-12 4–8 PM PT under ~160 s** (carried from the overnight handoff item 12; the same window decides item 1).
