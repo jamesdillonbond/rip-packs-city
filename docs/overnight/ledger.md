@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 12:30 PM PT — ⚡ code — Fast Break reader reads "Your place:" (Top Shot relabelled "Your Rank:"); Classic + Pro finished-night results had stopped landing after 12-11 3:51 PM PT (Claude Code cloud, scheduled Fast Break sync)
+
+- `lib/fast-break/topshot-sync.ts` `finishedResult` + `pending` accept `Your (?:Rank|place):`; regression test from the verbatim 12-12 live text (planted defect: fails on the old regex). Reader-only change; DB untouched.
+- Revert: `git revert` the commit titled "fast-break reader: read Top Shot's 'Your place:' finished-night label".
+
 ### 2026-12-12 · 8:02 AM PT — ⚡ code + DB — Top Shot Big Nights, `/insights/big-nights` (Cowork cloud; Trevor: "Keep going")
 
 - **DB (applied)**: `20261212154254_audit_20261212_topshot_nba_nights` — table `topshot_nba_nights` (RLS, anon SELECT), SECDEF writer `refresh_topshot_nba_nights(p_days)` (anon EXECUTE revoked, verified false), view `v_insights_topshot_nba_nights` (security_invoker); `…154333_…_cron` — pg_cron 1016 `rpc-topshot-nba-nights` hourly at :14, one statement, pipeline `topshot-nba-nights`; `…154408_…_night_dates` — view `v_insights_topshot_nba_night_dates`. Backfilled 8 nights (749 rows, 7.2 s warm).
