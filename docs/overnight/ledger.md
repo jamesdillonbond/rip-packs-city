@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 4:50 PM PT — 🗄 migration `20261212004219` + ⚡ code — "Packs MFL sold · 30 days" board; MFL Player link cards show the whole card (Cowork cloud; Trevor: "Keep going")
+
+- **`get_mfl_pack_drops(p_days)`** (service_role only; anon EXECUTE false): MFL's own Pack sales by Pack type — median price, sold, buyers, opened, first/last sale. ⚠ 968 of 970 primary Pack sales lacking `pack_template_id` were Packs opened before the indexer read their traits; the type comes from `mfl_pack_mints` instead. Read-back 12-11: 1,180 sales / $39,164.20 / 11 types — equal to the overview's "sold by MFL itself" line. Panel on `/mfl/overview#pack-drops`; `readMflPackDrops` (tests in `__tests__/lib-flow-items-mfl-daily-activity.test.ts`).
+- **OG cards:** `renderEntityOg` gains `heroShape: "portrait"` (360×540, whole art); `/api/og/item` uses it for Players — the square crop cut the Player's head off the card. Default unchanged for every other card.
+- **Revert:** `git revert` the commit titled "mfl: Packs MFL sold board, portrait Player cards"; DB: `drop function public.get_mfl_pack_drops(integer);`
+
 ### 2026-12-11 · 4:45 PM PT — 🗄 migrations `20261212002100` + `20261212002128` + ⚡ code — BALLERZ: trait rarity, Streetball (the community's on-chain games), ballerz.com links, per-Baller link previews, the slab (Cowork cloud; Trevor: "continue to further our progress on our Ballerz roadmap … rolling out additional features … Do research on recent updates and news")
 
 - **Rarity:** `ballerz_templates.rarity_score / rarity_rank` (+ partial index) filled by `refresh_ballerz_rarity()` (service_role/postgres only; anon EXECUTE false, verified). 9,902 of 9,902 ranked; `get_baller_profile` now returns both columns (anon EXECUTE false, unchanged). Second migration scores each accessory on its own (Gaia stores them as one comma string; the combination ranked the table on its own). Shown on Baller pages, cards, a "Rarest Ballerz" overview panel, a catalog Rarity sort, the binder, the concierge.
