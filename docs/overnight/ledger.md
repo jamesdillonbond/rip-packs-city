@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:35 PM PT — 🧪 tests — trade-in auction board fetchers covered (Cowork cloud; unit-coverage ratchet still 0.01 short on `53b73d3`: statements 91.79 vs 91.80)
+
+- **What:** `__tests__/trade-in-bid-board-fetch.test.ts` (5): each sort orders on its own column with the `edition_id` tiebreak; ratio / edge sorts drop rows without an ask; min bid filters; the player filter is cleaned; a failed board read is `data: null`; a wallet rpc error or wrong shape is a failed read, never an empty wallet. These fetchers were mocked in the route test, so untested.
+- **Revert:** revert the commit (test only).
+
 ### 2026-12-11 · 7:35 PM PT — ⚡ code — BALLERZ: the Rumble's actual Baller + Sneaker pairings, read from the chain (Cowork cloud; Trevor: "Keep going")
 
 - **What:** StreetballRumble exposes `getEntrants(week)` (Baller, the Sneaker it laced, power) and `getResult(week)` (scores). The Streetball summary script now returns every entry of every week (19 across weeks 0–10 at 7:30 PM PT, checked against mainnet); `rumbleEntries` places each resolved week (score high→low, earlier entry first on a tie, as the contract says). Baller page Streetball section lists its Rumble weeks (place, power, the Sneaker laced, linked); a Sneaker page lists the Rumble entries that laced it (Baller linked, place, power). Summary cache key → v2. Also: direct tests for `readNewSneakerzTemplates` (CI statement coverage read 91.77 % vs 91.8 % on `2df3342`; every unit test there passed).
