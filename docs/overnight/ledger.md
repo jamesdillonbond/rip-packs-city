@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:47 PM PT — ⚡ code — All Day Version Premiums reach the concierge and the edition page (Cowork cloud; Trevor: "Keep going")
+
+- **What:** `get_insight_board` gains board `allday_version_premiums` (sales-only medians, summary per comparison, "a missing version is not 1×"); the edition page's "Other Versions of This Play" note links the board. Tests: `allday-version-premiums.test.tsx` (routing + link), `allday-final-supply.test.tsx` enum pin re-pinned to the new neighbour.
+- **Revert:** revert the commit "All Day version premiums: concierge board + edition-page link" (find by message).
+
 ### 2026-12-11 · 7:45 PM PT — 🗄 migrations `20261212032725` + `20261212032902` + ⚡ code — UFC fight week: records on the Fight Card, "Fights Dec 12 at UFC 335" on edition pages, concierge answers UFC fights (Cowork cloud; Trevor: "Do it all")
 
 - **Aliases (`20261212032725`):** Ming Shi ← shi-ming, Mingyang Zhang ← zhang-mingyang, Maria Godinez Gonzalez ← loopy-godinez (ESPN writes family name first / ring name). All 371 UFC fighters with editions now resolve in `get_ufc_fighter_fights`.
