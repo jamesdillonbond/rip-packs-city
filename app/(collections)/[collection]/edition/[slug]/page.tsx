@@ -30,6 +30,7 @@ import { fetchAllDayScarcityRow, allDayInsightChips } from "@/lib/allday/edition
 import { fetchPaniniChipFacts, paniniInsightChips } from "@/lib/panini/edition-insight-chips"
 import { fetchPaniniPrintings } from "@/lib/panini/edition-printings"
 import { fetchCandyPrintings } from "@/lib/candy/edition-printings"
+import { fetchAllDayVersions } from "@/lib/allday/edition-versions"
 import { fetchCandyRarityLabel, nativeRarityChipText } from "@/lib/candy/edition-rarity-label"
 import { fetchCandyMarketHistory, fetchCandyScarcityRow } from "@/lib/candy/edition-market-history"
 import CandyMarketHistory from "@/components/entity/CandyMarketHistory"
@@ -1597,6 +1598,16 @@ export default async function EditionPage(
         </Suspense>
       )}
 
+      {/* NFL All Day (2026-12-11, parity pass): the same ladder from All Day's shape — every
+          version of a play (Rare /300 beside Legendary /30; parallels /299 · /50 · /25) is its
+          own numeric edition sharing play_id_onchain inside one set (lib/allday/edition-versions.ts).
+          Self-hides with < 2 versions or a failed read. */}
+      {collection === "nfl-all-day" && (
+        <Suspense fallback={null}>
+          <AllDayVersionsSection editionId={detail.id} collection={collection} />
+        </Suspense>
+      )}
+
       {/* Panini (2026-11-23, parity pass): the same ladder from Panini's shape — one product + player + card
           number + parallel family (lib/panini/edition-printings.ts). Self-hides with < 2 printings or a failed read. */}
       {isPanini && detail.external_id && (
@@ -2246,6 +2257,43 @@ async function CandyInsightChips({ externalId }: { externalId: string }) {
 async function CandyMarketHistorySection({ editionId }: { editionId: string }) {
   const { ok, rows } = await fetchCandyMarketHistory(editionId).catch(() => ({ ok: false, rows: [] }))
   return <CandyMarketHistory ok={ok} rows={rows} />
+}
+
+// NFL All Day (Top Shot parity, 2026-12-11): the versions of this play — tier ladders and
+// numbered parallels — each its own edition. A failed read or a one-version play renders
+// nothing; a failed FMV read keeps the ladder and shows "no FMV" (unknown), never $0.
+async function AllDayVersionsSection({ editionId, collection }: { editionId: string; collection: string }) {
+  const { versions } = await fetchAllDayVersions(editionId).catch(() => ({ ok: false, versions: [] }))
+  if (versions.length < 2) return null
+  return (
+    <Section title="Other Versions of This Play">
+      <div className="rpc-mono" style={{ marginTop: -6, marginBottom: 10, fontSize: 11, color: "var(--rpc-text-muted)", lineHeight: 1.6 }}>
+        Same play, different versions — each is its own edition with its own mint, serials and market.
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 10 }}>
+        {versions.map((s) => (
+          <Link
+            key={s.externalId}
+            href={editionHref(collection, s.externalId, s.id)}
+            className="rpc-card"
+            style={{ padding: 10, textDecoration: "none", color: "inherit", display: "block", border: s.isSelf ? "1px solid var(--rpc-red)" : "1px solid var(--rpc-border)" }}
+          >
+            <IpfsThumb src={proxyIpfsImageUrl(s.thumbnailUrl, 320)} alt={s.label} label={s.label} />
+            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 6, marginBottom: 4 }}>
+              <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 14, color: s.isSelf ? "var(--rpc-red-text)" : "var(--rpc-text-primary)", letterSpacing: "0.04em", lineHeight: 1.2 }}>{s.label}</span>
+              {s.isSelf && <span className="rpc-mono" style={{ fontSize: 9, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--rpc-red-text)" }}>viewing</span>}
+            </div>
+            <div className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-primary)" }}>
+              {s.fmvUsd != null ? fmtUsd(s.fmvUsd) : <span style={{ color: "var(--rpc-text-muted)" }}>no FMV</span>}
+            </div>
+            <div className="rpc-mono" style={{ fontSize: 10, color: "var(--rpc-text-secondary)", marginTop: 2 }}>
+              {s.circulation != null ? `/${fmtCount(s.circulation)} mint` : "mint —"}
+            </div>
+          </Link>
+        ))}
+      </div>
+    </Section>
+  )
 }
 
 // Candy MLB (Top Shot parity, 2026-10-26): Top Shot's "Parallel Printings" ladder, built from
