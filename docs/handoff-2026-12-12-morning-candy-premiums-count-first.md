@@ -21,3 +21,9 @@ Claude Code cloud session, 7:30–8:50 AM PT 12-12 (Trevor: "Do everything you c
 
 1. **[watch, any session, 1 night] `candy-editions-ingest` 5:10 PM PT 12-12.** The 5:10 PM PT 12-11 run was killed at Vercel's 800 s limit (heartbeat row only; `Task timed out after 800 seconds` at 5:24:09 PM PT). Two `wmc upsert err: canceling statement due to lock timeout` lines at 5:21:30 and 5:23:04 PM PT both fall inside jobid 303's 5:17:01–5:23:07 PM run, on the 12-11 2:23 PM body that made 303 run ~6 min back to back (fixed 10:19 PM PT, `20261212061946`). Fits 303 holding the wmc row locks; not proven. Pass: today's 5:10 PM PT run writes its `candy-editions-ingest` row with `ok=true` and no lock-timeout lines. Two killed 5:10 PM runs in a row is the finding.
 2. **[watch, 1 night] jobid 303 durations 12-12 4–8 PM PT under ~160 s** (carried from the overnight handoff item 12; the same window decides item 1).
+
+## Stuck-resync (job 617) — chunked with a cursor (12:54 PM PT 12-12)
+
+- **Problem:** `resync_stuck_wmc_fmv` was killed at 600 s two days running. On 12-12 the Top Shot leg took 599 s, kept 0 rows, and 5 collections were never reached. On 12-11 it was killed in candy_mlb.
+- **Shipped:** migration `20261212205425_audit_20261212_stuck_wmc_fmv_resync_chunks_with_cursor` (commits `51ba4cd61` ledger, `88fd59309` code). It walks 500-edition chunks in `editions.id` order, with one block per chunk. Before each chunk it stops if past the budget: 450 s under 600 s. It resumes from `wmc_fmv_resync_cursor`. Live md5 matches the file. anon and authenticated cannot EXECUTE. The table has RLS on and no grants. CI is green.
+- **Watch:** 4:33 AM PT 12-13 (a scheduled check-in at 5:30 AM PT reads it). Pass means ok=true, duration ≲ 460 s, and either `stopped_in` plus a cursor row or `not_reached` = [].
