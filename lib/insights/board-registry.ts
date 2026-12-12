@@ -103,6 +103,14 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     publicApi: true,
   },
   {
+    slug: "trade-in-auctions",
+    kind: "dataset",
+    name: "Top Shot Trade-In Auction Values",
+    description:
+      "Every NBA Top Shot edition's trade-in auction bid value, rebuilt from Top Shot's published median-of-recent-sales rule, against its lowest ask — the most bid value per dollar — and what a wallet's Moments are worth in a trade-in auction.",
+    publicApi: true,
+  },
+  {
     slug: "autographs",
     kind: "dataset",
     name: "Autographed Moments",

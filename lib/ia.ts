@@ -129,6 +129,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       { label: "Compare collections", href: "/trades/compare", hint: "What two collectors could swap" },
       { label: "Trade room", href: "/trades", auth: true, hint: "Two wallets, one signed swap, no custody" },
       { label: "Top Shot This trade-in", href: "/insights/trade-in" },
+      { label: "Trade-in auction values", href: "/insights/trade-in-auctions", hint: "Bid value per dollar, your Moments' bid" },
     ],
   },
   {

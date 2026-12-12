@@ -373,7 +373,9 @@ describe("segment 0 — static + insights + overviews + series + profiles", () =
     // 111 → 112 the same afternoon: /insights/whales (Whale Watch).
     // 112 → 118 2026-11-28: MFL + BALLERZ published (overview, market, collection each).
     // 118 → 119 on 2026-12-11: /insights/panini-set-completers (Panini Set Completers).
-    expect(s).toHaveLength(119)
+    // 119 → 120 2026-12-11: /insights/trade-in-auctions (Top Shot trade-in auction bid values).
+    expect(s).toHaveLength(120)
+    expect(s.find((x) => x.url === `${BASE}/insights/trade-in-auctions`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/whales`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/candy-squeeze`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/candy-serial-premiums`)).toBeTruthy()

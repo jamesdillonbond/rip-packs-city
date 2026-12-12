@@ -1,0 +1,102 @@
+// app/api/public/insights/trade-in-auctions/route.ts
+//
+// PUBLIC INSIGHTS — Top Shot Trade-In Auction bid values. Per edition: the bid value RPC reconstructs from Top Shot's
+// published median rule (see lib/insights/trade-in-bid-board.ts), the lowest live ask, and bid value per dollar of
+// ask. Backed by v_insights_trade_in_bid (security_invoker = on, anon-granted; migration 20261212002341).
+// No FMV and no confidence by design.
+//
+// Lives under /api/public/* so proxy.ts lets it through with no auth.
+//
+// Query params:
+//   player=<text>          ilike match on player_name
+//   sort=ratio|bid|edge    default ratio (most bid value per $1 of ask)
+//   min_bid=<usd>          only editions whose bid value is at least this
+//   limit=<1..500>         default 100
+//   wallet=0x…             INSTEAD of the board: the wallet's Moments at their bid value
+//                          (get_topshot_trade_in_bid_wallet, one read)
+//
+// CACHE: 10-minute s-maxage on the board (the writer runs every 10 min); the wallet arm is no-store.
+
+import { NextRequest, NextResponse } from "next/server"
+import { supabaseAdmin as supabase } from "@/lib/supabase"
+import { boundedRead } from "@/lib/api/bounded-read"
+import { boardUnavailable } from "@/lib/insights/board-error"
+import { boardRowMeta } from "@/lib/insights/board-meta"
+import { normalizeFlowAddress } from "@/lib/address"
+import {
+  BID_SORTS,
+  BID_WALLET_TOP,
+  cleanBidPlayer,
+  fetchBidBoard,
+  fetchBidWallet,
+  parseMinBid,
+  type BidRow,
+  type BidSort,
+} from "@/lib/insights/trade-in-bid-board"
+
+const RULE = "median of the edition's sales in the last 30 days or its last 10 sales (whichever is more), under a year old, one per buyer, sell-backs excluded"
+
+export async function GET(req: NextRequest) {
+  const startedAt = Date.now()
+  const sp = new URL(req.url).searchParams
+
+  const walletRaw = sp.get("wallet")
+  if (walletRaw != null) {
+    const wallet = normalizeFlowAddress(walletRaw)
+    // a malformed address is refused, never answered with an empty wallet
+    if (!wallet) return NextResponse.json({ error: "wallet must be a Flow 0x address", code: "bad_request" }, { status: 400 })
+    let result
+    try {
+      result = await boundedRead(fetchBidWallet(supabase as never, wallet), "insights/trade-in-auctions wallet", 8000)
+    } catch (e) {
+      return boardUnavailable(e, "insights/trade-in-auctions wallet")
+    }
+    if (result.error || !result.data) return boardUnavailable(result.error, "insights/trade-in-auctions wallet")
+    const res = NextResponse.json({
+      meta: {
+        fetched_at: new Date().toISOString(),
+        source: "get_topshot_trade_in_bid_wallet",
+        rule: RULE,
+        estimate: true,
+        limit: BID_WALLET_TOP,
+        elapsed_ms: Date.now() - startedAt,
+      },
+      wallet: result.data,
+    })
+    res.headers.set("Cache-Control", "no-store")
+    return res
+  }
+
+  const player = cleanBidPlayer(sp.get("player"))
+  const sortRaw = sp.get("sort")?.trim().toLowerCase() || "ratio"
+  const sort: BidSort = (BID_SORTS as readonly string[]).includes(sortRaw) ? (sortRaw as BidSort) : "ratio"
+  const minBid = parseMinBid(sp.get("min_bid"))
+  const limit = Math.max(1, Math.min(500, Number(sp.get("limit")) || 100))
+
+  let result
+  try {
+    result = await boundedRead(fetchBidBoard(supabase as never, { player, sort, minBid, limit }), "insights/trade-in-auctions", 8000)
+  } catch (e) {
+    return boardUnavailable(e, "insights/trade-in-auctions")
+  }
+  if (result.error || !result.data) return boardUnavailable(result.error, "insights/trade-in-auctions")
+  const rows = result.data as BidRow[]
+
+  const elapsedMs = Date.now() - startedAt
+  console.log(`[public/insights/trade-in-auctions] returned=${rows.length} player=${player || "-"} sort=${sort} min_bid=${minBid} elapsedMs=${elapsedMs}`)
+
+  const res = NextResponse.json({
+    meta: {
+      fetched_at: new Date().toISOString(),
+      source: "v_insights_trade_in_bid",
+      rule: RULE,
+      estimate: true,
+      ...boardRowMeta(rows.length, limit),
+      elapsed_ms: elapsedMs,
+      filters: { player: player || null, sort, min_bid: minBid, limit },
+    },
+    rows,
+  })
+  res.headers.set("Cache-Control", "public, s-maxage=600, stale-while-revalidate=120")
+  return res
+}

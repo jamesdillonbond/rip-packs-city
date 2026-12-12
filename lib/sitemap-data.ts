@@ -1105,6 +1105,7 @@ export const INSIGHT_ROUTES: readonly string[] = [
   'parallel-premiums',
   'autographs',
   'trade-in',
+  'trade-in-auctions',
   'market-pulse',
   'drops',
   'new-collectors',

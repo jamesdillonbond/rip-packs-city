@@ -398,6 +398,15 @@ const CARDS: Card[] = [
     available: true,
   },
   {
+    slug: "/insights/trade-in-auctions",
+    eyebrow: "Live",
+    title: "Trade-In Auction Values",
+    blurb:
+      "In a Top Shot trade-in auction your bid is the total bid value of the Moments you commit, and Top Shot now sets it as the median of recent sales. See which editions add the most bid value per dollar at the lowest ask, and what your Moments are worth in one.",
+    cta: "Open auction values",
+    available: true,
+  },
+  {
     slug: "/insights/autographs",
     eyebrow: "Live",
     title: "Autographed Moments",
