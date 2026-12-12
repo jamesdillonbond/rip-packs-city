@@ -23,6 +23,9 @@ Trevor, 12-11 ~4:16 PM PT: "continue to further our progress on our NFL All Day 
 
 - **#262 down to residue** (`20261212012113`): the 12 series-9 editions without a game date were re-read from All Day's own record; 3 Rachaad White parallels got 2025-10-05, the other 9 are not games on All Day either. No new placeholders can be minted after the halt.
 
+- **Floor-ask history starts** (`20261212015755`, pg_cron 1006, daily 8:23 PM PST): `allday_edition_ask_daily`, 4,704 editions on day one. Next: a lowest-ask line on the All Day edition chart once ~30 days exist (Pinnacle's `lib/pinnacle/ask-history.ts` merge is the pattern).
+- **Concierge supply answers verified live** (`get_insight_board` `allday_supply`, Trevor's Chrome, ~6:05 PM PT).
+
 **Next — prioritized for a closed catalogue**
 1. **Supply since the halt / since the ledger began** (reader on the ledger, from ~12-25 when 14 days exist): burns and sealed-pack drawdown per tier, per set and per edition; the edition page's Market Cap tile gains "−N burned in 30 days". Burns before 12-11 can only come from chain events (`AllDay.MomentNFTBurned`) — a Dune read; see item 3 for the credit question.
 2. **Top Owners / Top Collector Leaderboard for All Day** — the census pipeline is built and its All Day query (Dune **9205183**) is queued behind the 12-15 first-run check (docs/features/top-fans.md). A closed catalogue is the cheapest possible census: supply does not grow, so one run stays mostly true. After it lands, the parity rows "Edition: Top Owners" and "Player: Top Collectors" flip.

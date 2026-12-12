@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 5:58 PM PT — 🗄 migration `20261212015755` — NFL All Day floor-ask history starts (`allday_edition_ask_daily`, pg_cron 1006) (Cowork cloud; Trevor: "Keep going")
+
+- All Day kept only the CURRENT floor ask; Top Shot, Pinnacle and Panini keep a history (parity row "Edition: ask history" ◐). `allday_edition_ask_daily` (edition × PT day: lowest live ask from `allday_edition_floor_ask`, its on-chain check time) via `record_allday_edition_ask_daily()`, pg_cron **1006** `23 4 * * *` UTC (8:23 PM PST), pipeline `allday-edition-ask-daily` cadence-watched (info). First run 12-11: 4,704 editions with an ask. The chart reader comes once there is history.
+- Also verified live this hour: the concierge answered an All Day supply + "new drops?" question from Trevor's signed-in Chrome with the ledger's numbers and the closed-catalogue line, and said the record began 12-11 instead of quoting a "since" figure.
+- **Revert:** `SELECT cron.unschedule('rpc-allday-edition-ask-daily'); DELETE FROM pipeline_cadence_watchlist WHERE pipeline='allday-edition-ask-daily'; DROP FUNCTION record_allday_edition_ask_daily(); DROP TABLE allday_edition_ask_daily;`
+
 ### 2026-12-11 · 5:55 PM PT — 🗄 migration `20261212015402` — Candy house-wallet detector: a trust arm flags the next Candy-owned wallet before it tops the collector boards (Cowork cloud; Trevor: "Keep going")
 
 - **Why:** two Candy buyback wallets (Bh43uN… Oct, 8nD7st… Nov–Dec) each ranked as Candy's #1 collector until found by hand; the next window will use a new wallet. `check_candy_treasury_divergence` has no caller.
