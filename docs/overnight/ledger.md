@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:33 PM PT — ⚡ code — MFL concierge: one Player's listings (playerId) and one Club's owner (clubId) (Cowork cloud; Trevor: "Do it all")
+
+- `get_item_collection` takes `playerId` → `player_listings` (this Player's listed price, cheapest same rating + group with ages; three states) and `clubId` → `club_owner` (holder by username, wallet counts; never "the Club's squad"; not found ≠ failed). Wired in `app/api/support-chat/route.ts`.
+- Revert: revert the code commit (find by message "MFL concierge: playerId and clubId").
+
 ### 2026-12-11 · 7:30 PM PT — 🗄 migration `20261212032833` + ⚡ code — MFL binder: "Listed on MFL" (Cowork cloud; Trevor: "Do it all")
 
 - New `get_mfl_wallet_listings(address)` (service_role only) + index on `mfl_open_listings_cache(seller_address)`: a wallet's listings in the latest listings census, cheapest first, sold-since dropped; null when the census is >30 h old.
