@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 5:28 PM PT — 🧪 tests — route test for `/api/public/insights/panini-set-completers`, so `api-route-tsx-test-completeness` is green (Cowork cloud; unit shard 2/4 red on `59810d4`)
+
+- **Found:** the 12-11 Panini Set Completers route (another session's) had no test; the rot-guard lists every route a test does not reference. The other red on that shard (`find-future-dated-ledger-headings`) was my own 5:50 PM heading, corrected to 5:20 PM in `4f8b711`.
+- **What:** `__tests__/api-public-insights-panini-set-completers.test.ts` (3: malformed limit is a 400 and never reaches the read; rows with `counts_are_floors`; a failed read is a 5xx, never an empty board).
+- **Revert:** revert the commit (test only).
+
 ### 2026-12-11 · 5:21 PM PT — 🗄 migration `20261212012113` — 3 All Day parallels get their game date from All Day's own record; #262 down to residue (Cowork cloud; Trevor: "Keep going")
 
 - Re-read the 12 series-9 All Day editions with no `game_date` from nflallday.com/edition/<id> in Trevor's Chrome. 4643–4645 (Rachaad White, Ground Greatness (Parallel)): 2025-10-05, Seahawks vs Buccaneers — teams already stored, date written. The 8 Rookie Debut: Signature Edition rows list one team twice on All Day and 4214 reads "Invalid date" there — left NULL by rule.
