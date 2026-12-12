@@ -163,13 +163,20 @@ describe("CandyPrintingPremiumsSection", () => {
   it("renders each printing with its multiple, against the named base", () => {
     const { getByTestId } = render(<CandyPrintingPremiumsSection res={ok} />)
     const t = getByTestId("candy-printing-premiums").textContent ?? ""
-    expect(t).toContain("/225")
+    expect(t).toContain("the same player\u2019s /225,")
+    expect(t).not.toMatch(/player.s (the|that)/)
     expect(t).toContain("/125")
     expect(t).toContain("1.98×")
     expect(t).toContain("BLUE /15")
     expect(t).toContain("50×")
     expect(t).toContain("60 of 60")
     expect(t).not.toMatch(/FMV|confidence|HIGH|MEDIUM|LOW/)
+  })
+  it("with no single base size it says 'most common printing', once", () => {
+    const { getByTestId } = render(<CandyPrintingPremiumsSection res={{ ok: true, premiums: { ...ok.premiums, baseCirculation: null } } as CandyPrintingPremiumsRead} />)
+    const t = getByTestId("candy-printing-premiums").textContent ?? ""
+    expect(t).toContain("the same player\u2019s most common printing,")
+    expect(t).not.toMatch(/player.s (the|that)/)
   })
   it("a failed read says it couldn't load", () => {
     const { container } = render(<CandyPrintingPremiumsSection res={{ ok: false }} />)

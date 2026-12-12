@@ -30,7 +30,7 @@ export default function CandyPrintingPremiumsSection({ res }: { res: CandyPrinti
     )
   }
   const { rows, baseCirculation } = res.premiums
-  const base = baseCirculation !== null ? `the /${fmtCount(baseCirculation)}` : "that player's most common printing"
+  const base = baseCirculation !== null ? `/${fmtCount(baseCirculation)}` : "most common printing"
   return (
     <div data-testid="candy-printing-premiums">
       <p style={{ margin: "0 0 10px", fontSize: 13, lineHeight: 1.5, color: "var(--rpc-text-secondary)" }}>
