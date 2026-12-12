@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 5:55 PM PT — 🗄 migrations `20261212010444` / `…010451` / `…010458` / `…010856` + 🗂 data + ⚡ code — BALLERZ Sneakerz: catalog, census, sales, pages, binder team matches, sitemap (Cowork cloud; Trevor: "Keep going" on the BALLERZ roadmap)
+
+- **DB:** `sneakerz_templates` (anon SELECT) + `get_sneakerz_facets()`, `get_sneaker_profile(bigint)`, `get_sneakerz_summary(int)` (service_role only; anon EXECUTE false); `flow_items` / `flow_item_sales` kind CHECK + `'sneaker'` (NOT VALID, then VALIDATE); `rarity_tier` generated sort column.
+- **Data:** 20,735 set-7 templates read from Gaia in the cloud session, committed as `docs/research/sneakerz-templates-gaia-set7-2026-12-11.json` (`e54a200`, md5 `ff60bc04…`), fetched by the DB with `net.http_get` and inserted (20,735 rows, md5 matched).
+- **Code:** census keeps set 7 as kind `sneaker` (retire per kind); deposit lane and sale ingest keep Sneakerz; catalog step reads only new set-7 templates; `/ballerz/item/sneaker/t<template>` (public in `proxy.ts`), `/ballerz/market?kind=sneaker`, overview panel, binder tab + team matches; sitemap segment 11.
+- **Revert:** `git revert` the commit titled "ballerz: Sneakerz — catalog, census, pages, binder team matches, sitemap"; DB: `delete from flow_items where collection_id = '8ea6e910-7755-4130-8372-59693ee9b187' and kind = 'sneaker'; delete from flow_item_sales where kind = 'sneaker';` restore both kind CHECKs to `('player','club','pack','baller')`; `drop function public.get_sneakerz_summary(integer), public.get_sneaker_profile(bigint), public.get_sneakerz_facets(); drop table public.sneakerz_templates;`
+
 ### 2026-12-11 · 5:28 PM PT — 🧪 tests — route test for `/api/public/insights/panini-set-completers`, so `api-route-tsx-test-completeness` is green (Cowork cloud; unit shard 2/4 red on `59810d4`)
 
 - **Found:** the 12-11 Panini Set Completers route (another session's) had no test; the rot-guard lists every route a test does not reference. The other red on that shard (`find-future-dated-ledger-headings`) was my own 5:50 PM heading, corrected to 5:20 PM in `4f8b711`.

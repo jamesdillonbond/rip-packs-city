@@ -42,6 +42,18 @@ Trevor, 2026-12-11 4:15 PM PT: "continue to further our progress on our Ballerz 
 4. **Per-Baller link previews**: `/api/og/baller?t=<template>` (art, team, role, rarity, overall and top %), used by every located Baller page's metadata (was the generic collection card).
 5. **Interactive slab** on the Baller page hero (feature parity with Moments, Cards and Pins): back = ratings with overall rank, rarity, team rank, body, jersey; never a price.
 
+## Sneakerz (2026-12-11, Trevor: "Keep going")
+
+Gaia set 7, "Sneakerz" — footwear for Ballerz — now lives in the BALLERZ section. Read from Gaia 12-11: **20,735 templates, every one minted** (20,736 NFTs: one template minted twice; 3 numbers carry two templates). Official rarities Common 8,600 · Uncommon 5,400 · Rare 4,002 · Legendary 1,500 · Custom 732 · Iconic 501; designs Trainer / Lowtop / Hightop / Super Hightops / Cross Trainer…; enhancements (Stopping on a Dime, Drive the Lane, Ankle Breaker, Bullseye); 133 accessories; jump 60–99; drip factor −1…5. **5,242 are team colorways** (`teamcolor` Yes; team = `style` minus its trailing code, 44 teams). In Streetball a Sneaker lifts its Baller, and a team colorway is a "team match" for Ballerz of that team.
+
+- **Catalog:** `public.sneakerz_templates` (migration `20261212010444`; `rarity_tier` generated sort key `20261212010856`). First fill from the chain in the cloud session (≈10,000 `getTotalMinted` scripts: set 7 fits 2 templates per call), committed as `docs/research/sneakerz-templates-gaia-set7-2026-12-11.json` (md5 `ff60bc04…`) and loaded by the DB with `net.http_get`. Afterwards the `?mode=catalog` step (by hand: Flow items backfill `task=catalog`) reads only templates RPC has not stored (`readNewSneakerzTemplates`, ≤ 2,000 per run).
+- **Storage:** held Sneakerz are `flow_items` kind `sneaker` under the BALLERZ collection (kind CHECKs widened NOT VALID `20261212010451`, validated `20261212010458`). Every DB reader of `flow_items` filters by kind (checked 12-11), so no Baller count moved.
+- **Census:** `runBallerzCensus` keeps set 7 as Sneakerz (`sneakers_read/written`, `sneakers_known_before`, `sneaker_holders_retired`; departures per kind). `other_gaia_sets` now means sets 4–6 and 8 only. The 10-minute deposit lane stores deposited Sneakerz too.
+- **Sales:** the sale ingest keeps a set-7 sale as a Sneaker sale (`kind = sneaker`, counted `sneaker_sales`) instead of dropping it. Earlier Sneaker sales (since 2025-12-29) were dropped by the old rule; a backfill re-run would recover them. OpenSea (Flow EVM) Sneakerz — 190 of the 225 bridged Gaia NFTs — are not read yet (`isBallerToken`).
+- **Pages:** `/ballerz/item/sneaker/t<template>` (traits with shares, jump rank, holder, the team's Ballerz for a team colorway, `ballerz.com/sneakerz/<number>`; NFT-id URL resolves; public in `proxy.ts`), catalog `/ballerz/market?kind=sneaker` (rarity / design / enhancement / team filters; sort by number, rarity tier, jump, drip), a Sneakerz panel on the overview (by rarity, found, top holders), binder Sneakerz tab with card lines and **team matches** (teams where the wallet holds both a Baller and a Sneaker in its colors). Not priced.
+- **Sitemap:** segment 11 (`/sitemap/11.xml`), one URL per minted Sneaker.
+- **Not yet:** a per-Sneaker link-preview card; the concierge; OpenSea Sneakerz.
+
 ## Holder census (2026-12-06)
 
 The 11-28 plan waited on Dune for a Gaia Deposit history to learn (a) who holds Ballerz and (b) which NFT id is which Baller. Neither needs it.
