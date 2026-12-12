@@ -986,6 +986,13 @@ export default function CollectionOverviewClient({
             <Link href="/teams" data-testid="panini-overview-teams" className="rpc-mono rpc-tap44" style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-primary)", textDecoration: "none" }}>
               Team hubs →
             </Link>
+            {/* 2026-12-11: the two Panini collector boards. */}
+            <Link href="/insights/panini-set-completers" data-testid="panini-overview-set-completers" className="rpc-mono rpc-tap44" style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-primary)", textDecoration: "none" }}>
+              Set completers →
+            </Link>
+            <Link href="/insights/panini-new-collectors" data-testid="panini-overview-new-collectors" className="rpc-mono rpc-tap44" style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-primary)", textDecoration: "none" }}>
+              New collectors →
+            </Link>
           </div>
         </section>
       )}

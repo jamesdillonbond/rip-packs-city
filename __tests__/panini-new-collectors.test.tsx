@@ -135,5 +135,10 @@ describe("panini new collectors — wiring", () => {
     const sched = readFileSync("supabase/migrations/20261212022046_audit_20261211_panini_new_collectors_schedule.sql", "utf8")
     expect(sched).toMatch(/SET LOCAL ROLE cron_heavy;/)
     expect(sched).toMatch(/\$\$SELECT public\.refresh_panini_new_collectors\(\)\$\$/)
+    // 2026-12-11 evening: the job now calls a logged wrapper (pipeline_runs + a cadence watch); the body is unchanged.
+    const logged = readFileSync("supabase/migrations/20261212034404_audit_20261211_panini_boards_logged_runs.sql", "utf8")
+    expect(logged).toMatch(/cron\.schedule\('rpc-panini-new-collectors', '37 14 \* \* \*', \$c\$SELECT public\.run_panini_new_collectors_logged\(\)\$c\$\)/)
+    expect(logged).toMatch(/revoke execute on function public\.run_panini_new_collectors_logged\(\) from public, anon, authenticated/)
+    expect(logged).toMatch(/exception when query_canceled or others then/)
   })
 })
