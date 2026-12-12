@@ -8,7 +8,7 @@
 // never silently truncated. A batch whose read failed leaves those items unread
 // (`read: false`), not dropped and not shown as empty.
 
-import { MFL_ADDRESS, GAIA_ADDRESS, BALLERZ_SET_IDS, intTrait, parsePositions, type FlowItemKind } from "@/lib/flow-items/registry"
+import { MFL_ADDRESS, GAIA_ADDRESS, BALLERZ_SET_IDS, SNEAKERZ_SET_ID, intTrait, parsePositions, type FlowItemKind } from "@/lib/flow-items/registry"
 import { readFromHolders, runScript } from "@/lib/flow-items/chain"
 import { flowItemImageUrl } from "@/lib/flow-items/media"
 
@@ -119,8 +119,18 @@ export async function readHoldings(wallet: string, collection: "mfl" | "ballerz"
       })
     })
   })
-  // Gaia holds other sets too; a BALLERZ binder lists only sets 1-3 (unread items stay, flagged).
-  const kept = collection === "ballerz" ? items.filter((x) => !x.read || (x.set_id !== null && BALLERZ_SET_IDS.has(x.set_id))) : items
-  if (collection === "ballerz") counts.baller = kept.length
+  // Gaia holds other sets too; a BALLERZ binder lists sets 1-3 as Ballerz and, since 2026-12-11,
+  // set 7 as Sneakerz (unread items stay, flagged, under Ballerz as before).
+  const kept = collection === "ballerz"
+    ? items
+      .filter((x) => !x.read || (x.set_id !== null && (BALLERZ_SET_IDS.has(x.set_id) || x.set_id === SNEAKERZ_SET_ID)))
+      .map((x) => (x.read && x.set_id === SNEAKERZ_SET_ID ? { ...x, kind: "sneaker" as FlowItemKind } : x))
+    : items
+  if (collection === "ballerz") {
+    counts.baller = kept.filter((x) => x.kind === "baller").length
+    const sneakers = kept.filter((x) => x.kind === "sneaker").length
+    if (sneakers > 0) counts.sneaker = sneakers
+    else delete counts.sneaker
+  }
   return { wallet, counts, capped, items: kept, unread }
 }

@@ -1,0 +1,212 @@
+// lib/flow-items/sneakerz-read.ts
+//
+// Server reads for BALLERZ Sneakerz (Gaia set 7, 2026-12-11): the catalog (sneakerz_templates), a
+// Sneaker's profile, catalog facets and the holder summary. Same three states as read.ts — a
+// failed read is { ok: false }, an empty one is { ok: true } with nothing in it, never a made-up
+// zero. Sneakerz are not priced: no sale has been recorded and the market is the same quiet one
+// as Ballerz'.
+
+import { supabaseAdmin } from "@/lib/supabase"
+import { boundedRead } from "@/lib/api/bounded-read"
+import { BALLERZ_COLLECTION_ID } from "@/lib/flow-items/registry"
+import type { Read } from "@/lib/flow-items/read"
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const db = supabaseAdmin as any
+
+/** Gaia's six official Sneakerz rarities, rarest first (counts read 2026-12-11). */
+export const SNEAKERZ_RARITIES = ["Iconic", "Custom", "Legendary", "Rare", "Uncommon", "Common"] as const
+
+export interface SneakerRow {
+  template_id: number
+  sneaker_number: number | null
+  title: string | null
+  rarity: string | null
+  design: string | null
+  style: string | null
+  enhancement: string | null
+  accessory: string | null
+  background: string | null
+  /** The team of a team colorway; null otherwise. */
+  team: string | null
+  dripfactor: number | null
+  jump: number | null
+  image_url: string | null
+}
+
+const SNEAKER_COLS = "template_id,sneaker_number,title,rarity,design,style,enhancement,accessory,background,team,dripfactor,jump,image_url"
+
+const num = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v))
+
+export function sneakerRow(r: Record<string, unknown>): SneakerRow {
+  return {
+    ...(r as unknown as SneakerRow),
+    template_id: Number(r.template_id),
+    sneaker_number: num(r.sneaker_number),
+    dripfactor: num(r.dripfactor),
+    jump: num(r.jump),
+  }
+}
+
+export function sneakerTitle(s: Pick<SneakerRow, "sneaker_number" | "title">): string {
+  return s.sneaker_number != null ? `Sneaker #${s.sneaker_number}` : (s.title ?? "Sneaker")
+}
+
+export const sneakerHref = (templateId: number | string): string => `/ballerz/item/sneaker/t${templateId}`
+
+export const SNEAKERZ_SORTS = ["number", "rarity", "jump", "drip"] as const
+export type SneakerzSort = (typeof SNEAKERZ_SORTS)[number]
+
+export interface SneakerzQuery {
+  rarity?: string | null
+  design?: string | null
+  enhancement?: string | null
+  team?: string | null
+  number?: number | null
+  sort?: SneakerzSort
+  limit?: number
+  offset?: number
+}
+
+/** The Sneakerz catalog: every minted set-7 template (all 20,735 are minted, read 2026-12-11). */
+export async function readSneakerz(q: SneakerzQuery = {}): Promise<Read<{ rows: SneakerRow[]; total: number | null }>> {
+  try {
+    let query = db.from("sneakerz_templates").select(SNEAKER_COLS, { count: "exact" }).gt("minted", 0)
+    if (q.rarity) query = query.eq("rarity", q.rarity)
+    if (q.design) query = query.eq("design", q.design)
+    if (q.enhancement) query = query.eq("enhancement", q.enhancement)
+    if (q.team) query = query.eq("team", q.team)
+    if (q.number != null) query = query.eq("sneaker_number", q.number)
+    const sort = q.sort ?? "number"
+    // Rarity: rarest tier first (rarity_tier, a generated column: Iconic 1 … Common 6), then by number.
+    query = sort === "rarity"
+      ? query.order("rarity_tier", { ascending: true, nullsFirst: false }).order("sneaker_number", { ascending: true }).order("template_id", { ascending: true })
+      : sort === "jump"
+      ? query.order("jump", { ascending: false, nullsFirst: false }).order("template_id", { ascending: true })
+      : sort === "drip"
+        ? query.order("dripfactor", { ascending: false, nullsFirst: false }).order("template_id", { ascending: true })
+        : query.order("sneaker_number", { ascending: true }).order("template_id", { ascending: true })
+    const limit = Math.min(Math.max(q.limit ?? 48, 1), 96)
+    const offset = Math.max(q.offset ?? 0, 0)
+    const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/sneakerz")
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    return { ok: true, value: { rows: (data as Array<Record<string, unknown>>).map(sneakerRow), total: typeof count === "number" ? count : null } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+export interface Facet { v: string; n: number }
+export interface SneakerzFacets {
+  total: number
+  nfts: number
+  rarities: Facet[]
+  designs: Facet[]
+  enhancements: Facet[]
+  teams: Facet[]
+}
+
+export async function readSneakerzFacets(): Promise<Read<SneakerzFacets>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_sneakerz_facets"), "flow-items/sneakerz-facets")
+    if (error || !data || typeof data !== "object") return { ok: false, error: String(error?.message ?? "no data") }
+    const d = data as Record<string, unknown>
+    const total = num(d.total)
+    if (total === null || !Array.isArray(d.rarities)) return { ok: false, error: "sneakerz facets: unexpected shape" }
+    const clean = (a: unknown) => (Array.isArray(a) ? (a as Facet[]).map((x) => ({ v: String(x.v), n: Number(x.n) })) : [])
+    return { ok: true, value: { total, nfts: num(d.nfts) ?? total, rarities: clean(d.rarities), designs: clean(d.designs), enhancements: clean(d.enhancements), teams: clean(d.teams) } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+export interface SneakerProfile {
+  sneaker: SneakerRow
+  total: number
+  jump_rank: number
+  counts: { rarity: number; design: number; enhancement: number; accessory: number; background: number; dripfactor: number; team: number }
+  nft: { nft_id: number; holder_address: string | null; holder_checked_at: string | null; username: string | null; label: string | null } | null
+}
+
+/** One Sneaker by template id, or { ok: true, value: null } when no minted Sneaker has that template. */
+export async function readSneakerProfile(templateId: number): Promise<Read<SneakerProfile | null>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_sneaker_profile", { p_template_id: templateId }), "flow-items/sneaker-profile")
+    if (error) return { ok: false, error: String(error.message ?? error) }
+    if (data === null || data === undefined) return { ok: true, value: null }
+    const d = data as Record<string, unknown>
+    const s = d.sneaker as Record<string, unknown> | undefined
+    const total = num(d.total)
+    if (!s || total === null || !d.counts) return { ok: false, error: "sneaker profile: unexpected shape" }
+    const nft = d.nft as Record<string, unknown> | null
+    return {
+      ok: true,
+      value: {
+        sneaker: sneakerRow(s),
+        total,
+        jump_rank: Number(d.jump_rank),
+        counts: d.counts as SneakerProfile["counts"],
+        nft: nft && nft.nft_id != null
+          ? { nft_id: Number(nft.nft_id), holder_address: (nft.holder_address as string | null) ?? null, holder_checked_at: (nft.holder_checked_at as string | null) ?? null, username: (nft.username as string | null) ?? null, label: (nft.label as string | null) ?? null }
+          : null,
+      },
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** The template of a Sneaker NFT RPC has read, or { ok: true, value: null } when it has not. */
+export async function readSneakerTemplateForNft(nftId: number): Promise<Read<number | null>> {
+  try {
+    const { data, error } = await boundedRead(
+      db.from("flow_items").select("template_id").eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "sneaker").eq("nft_id", nftId).maybeSingle(),
+      "flow-items/sneaker-template",
+    )
+    if (error) return { ok: false, error: String(error.message ?? error) }
+    return { ok: true, value: data?.template_id != null ? Number(data.template_id) : null }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+export interface SneakerzSummary {
+  total: number
+  located: number
+  holders: number
+  system_held: number
+  oldest_check: string | null
+  by_rarity: Array<{ rarity: string; n: number; located: number }>
+  top: Array<{ holder_address: string; username: string | null; sneakerz: number; iconic: number; legendary: number; team_colorways: number }>
+}
+
+export async function readSneakerzSummary(limit = 15): Promise<Read<SneakerzSummary>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_sneakerz_summary", { p_limit: limit }), "flow-items/sneakerz-summary")
+    if (error || !data || typeof data !== "object") return { ok: false, error: String(error?.message ?? "no data") }
+    const d = data as Record<string, unknown>
+    const total = num(d.total)
+    if (total === null || !Array.isArray(d.top) || !Array.isArray(d.by_rarity)) return { ok: false, error: "sneakerz summary: unexpected shape" }
+    return {
+      ok: true,
+      value: {
+        total,
+        located: Number(d.located ?? 0),
+        holders: Number(d.holders ?? 0),
+        system_held: Number(d.system_held ?? 0),
+        oldest_check: (d.oldest_check as string | null) ?? null,
+        by_rarity: (d.by_rarity as Array<Record<string, unknown>>).map((r) => ({ rarity: String(r.rarity), n: Number(r.n), located: Number(r.located) })),
+        top: (d.top as Array<Record<string, unknown>>).map((t) => ({
+          holder_address: String(t.holder_address),
+          username: (t.username as string | null) ?? null,
+          sneakerz: Number(t.sneakerz),
+          iconic: Number(t.iconic),
+          legendary: Number(t.legendary),
+          team_colorways: Number(t.team_colorways),
+        })),
+      },
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}

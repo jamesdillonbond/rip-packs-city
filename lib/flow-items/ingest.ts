@@ -32,6 +32,7 @@ import {
 } from "@/lib/flow-items/chain"
 import {
   BALLERZ_SET_IDS,
+  SNEAKERZ_SET_ID,
   MFL_PUBLISHER_WALLETS,
   USD_PEGGED_VAULTS,
   flowItemTypeFor,
@@ -201,6 +202,8 @@ export interface ResolveCounts {
   price_uncertain: number
   non_usd_vault: number
   not_ballerz_set: number
+  /** Gaia set-7 sales kept as Sneaker sales (2026-12-11); absent when none. */
+  sneaker_sales?: number
   holder_read_failed: number
   holder_not_found: number
 }
@@ -324,10 +327,15 @@ export async function resolveSales(candidates: Candidate[], nowIso: string) {
     if (read && !read.found) counts.holder_not_found++
     const traits = read?.found ? (read.traits ?? {}) : null
     const extra = read?.found ? (read.extra ?? {}) : {}
+    let kind: FlowItemKind = p.type.kind
     if (p.type.kind === "baller") {
       // Gaia also mints non-Ballerz sets; a sale is a Ballerz sale only when the set is read.
+      // Since 2026-12-11 a set-7 sale is kept as a Sneaker sale (kind "sneaker").
       const setId = intTrait(extra.setID)
-      if (setId === null || !BALLERZ_SET_IDS.has(setId)) {
+      if (setId === SNEAKERZ_SET_ID) {
+        kind = "sneaker"
+        counts.sneaker_sales = (counts.sneaker_sales ?? 0) + 1
+      } else if (setId === null || !BALLERZ_SET_IDS.has(setId)) {
         counts.not_ballerz_set++
         continue
       }
@@ -338,7 +346,7 @@ export async function resolveSales(candidates: Candidate[], nowIso: string) {
     const packTemplateId = intTrait(extra.packTemplateID)
     sales.push({
       collection_id: p.type.collectionId,
-      kind: p.type.kind,
+      kind,
       nft_id: Number(p.nftId),
       price_usd: Math.round(p.price * 100) / 100,
       currency: p.currency,
@@ -356,13 +364,13 @@ export async function resolveSales(candidates: Candidate[], nowIso: string) {
       traits_source: traits ? "buyer_read_at_ingest" : null,
     })
     if (traits && p.buyer) {
-      const key = `${p.type.collectionId}:${p.type.kind}:${p.nftId}`
+      const key = `${p.type.collectionId}:${kind}:${p.nftId}`
       const prev = items.get(key)
       // Keep the NEWEST sale's read when one NFT sold twice in a window.
       if (!prev || prev.traits_read_at <= p.soldAt) {
         items.set(key, {
           collection_id: p.type.collectionId,
-          kind: p.type.kind,
+          kind,
           nft_id: Number(p.nftId),
           name: read?.name ?? null,
           image_url: flowItemImageUrl(read?.img), // Gaia thumbnails are ipfs:// (2026-11-29)

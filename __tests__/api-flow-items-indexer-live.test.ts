@@ -19,7 +19,10 @@ const db = vi.hoisted(() => ({
   shortWrite: false,
   refreshCalls: 0,
   refreshError: null as { message: string } | null,
+  sneakerKnown: [{ template_id: 10019 }] as Array<{ template_id: number }>,
+  sneakerReadError: null as { message: string } | null,
 }))
+const newSneakerz = vi.fn()
 const scan = vi.fn()
 const resolve = vi.fn()
 const write = vi.fn()
@@ -37,6 +40,10 @@ vi.mock("@/lib/supabase", () => {
     const q: Record<string, unknown> = {}
     q.select = () => q
     q.eq = () => q
+    // Keyset page of stored Sneakerz template ids (catalog mode, 2026-12-11).
+    q.gt = () => q
+    q.order = () => q
+    q.limit = async () => (db.sneakerReadError ? { data: null, error: db.sneakerReadError } : { data: table === "sneakerz_templates" ? db.sneakerKnown : [], error: null })
     q.single = async () => (db.cursorReadError ? { data: null, error: db.cursorReadError } : { data: { last_processed_block: db.cursor }, error: null })
     q.update = (row: { last_processed_block: number }) => ({
       eq: async () => {
@@ -85,6 +92,7 @@ vi.mock("@/lib/flow-items/census", () => ({
 vi.mock("@/lib/flow-items/catalog", () => ({
   readPackTemplates: async () => [{ id: 1 }, { id: 2 }],
   readBallerzTemplates: async () => [{ template_id: 1, minted: 1 }, { template_id: 2, minted: null }],
+  readNewSneakerzTemplates: (...a: unknown[]) => newSneakerz(...a),
 }))
 
 const url = "https://t/api/flow-items-indexer"
@@ -295,12 +303,35 @@ describe("census mode (2026-12-06)", () => {
 })
 
 describe("catalog mode", () => {
+  beforeEach(() => {
+    db.sneakerReadError = null
+    newSneakerz.mockReset().mockResolvedValue({ rows: [], templatesInSet: 1, skippedOverCap: 0 })
+  })
+
   it("writes pack templates and Ballerz, and reports unread minted counts", async () => {
     const res = await POST(makeReq({ url: url + "?mode=catalog", auth: `Bearer ${TOKEN}` }))
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body).toMatchObject({ ok: true, pack_templates_written: 2, ballerz_templates_written: 2, ballerz_minted_templates: 1, ballerz_minted_unread: 1 })
     expect(db.writes.map((w) => w.table)).toEqual(["mfl_pack_templates", "ballerz_templates"])
+  })
+
+  // 2026-12-11: Sneakerz (Gaia set 7) — only templates RPC has not stored are read and written.
+  it("reads only Sneakerz templates RPC has not stored, and writes them", async () => {
+    newSneakerz.mockResolvedValue({ rows: [{ template_id: 30800, minted: 1 }, { template_id: 30801, minted: null }], templatesInSet: 20737, skippedOverCap: 0 })
+    const res = await POST(makeReq({ url: url + "?mode=catalog", auth: `Bearer ${TOKEN}` }))
+    const body = await res.json()
+    expect(newSneakerz.mock.calls[0][0]).toEqual(new Set([10019]))
+    expect(body).toMatchObject({ ok: true, sneakerz_templates_known: 1, sneakerz_templates_new: 2, sneakerz_templates_written: 2, sneakerz_minted_unread: 1 })
+    expect(db.writes.map((w) => w.table)).toContain("sneakerz_templates")
+  })
+
+  it("a failed read of the stored Sneakerz ids fails the run rather than re-reading the whole set", async () => {
+    db.sneakerReadError = { message: "timeout" }
+    const res = await POST(makeReq({ url: url + "?mode=catalog", auth: `Bearer ${TOKEN}` }))
+    expect(res.status).toBe(500)
+    expect(newSneakerz).not.toHaveBeenCalled()
+    expect(logged.at(-1)).toMatchObject({ p_pipeline: "flow-items-catalog", p_ok: false })
   })
 
   it("a write returning fewer rows than offered is ok:false, never a logged success", async () => {

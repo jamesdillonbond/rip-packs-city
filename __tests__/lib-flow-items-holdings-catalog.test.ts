@@ -71,17 +71,29 @@ describe("readHoldings", () => {
     expect(h.items).toHaveLength(MAX_ITEMS)
   })
 
-  it("BALLERZ keeps sets 1-3 and unread items, drops other Gaia sets, and recounts", async () => {
-    chain.runScript.mockResolvedValueOnce({ baller: ["1", "2", "3"] })
+  // Re-pinned 2026-12-11: set 7 (Sneakerz) is no longer dropped — it is kept as kind "sneaker"
+  // with its own count. Another Gaia set (5, Shareef O'Neal) is still dropped.
+  it("BALLERZ keeps sets 1-3 and unread items, keeps set 7 as Sneakerz, drops other Gaia sets, and recounts", async () => {
+    chain.runScript.mockResolvedValueOnce({ baller: ["1", "2", "3", "4"] })
     chain.readFromHolders.mockResolvedValueOnce([
+      { id: "4", found: true, traits: {}, extra: { setID: 5, templateID: 40 } },
       { id: "3", found: true, traits: {}, extra: { setID: 2, templateID: 30 } },
-      { id: "2", found: true, traits: {}, extra: { setID: 7, templateID: 20 } },
+      { id: "2", found: true, traits: { rarity: "Custom" }, extra: { setID: 7, templateID: 20 } },
       { id: "1", found: false },
     ])
     const h = await readHoldings("0xabc", "ballerz")
-    expect(h.items.map((i) => i.nft_id)).toEqual(["3", "1"])
+    expect(h.items.map((i) => i.nft_id)).toEqual(["3", "2", "1"])
     expect(h.counts.baller).toBe(2)
-    expect(h.items[0]).toMatchObject({ set_id: 2, template_id: 30 })
+    expect(h.counts.sneaker).toBe(1)
+    expect(h.items[0]).toMatchObject({ kind: "baller", set_id: 2, template_id: 30 })
+    expect(h.items[1]).toMatchObject({ kind: "sneaker", set_id: 7, template_id: 20 })
+  })
+
+  it("a BALLERZ wallet with no Sneakerz reports no sneaker count (never 0 as a claim)", async () => {
+    chain.runScript.mockResolvedValueOnce({ baller: ["3"] })
+    chain.readFromHolders.mockResolvedValueOnce([{ id: "3", found: true, traits: {}, extra: { setID: 2, templateID: 30 } }])
+    const h = await readHoldings("0xabc", "ballerz")
+    expect(h.counts.sneaker).toBeUndefined()
   })
 })
 

@@ -18,6 +18,13 @@ export const GAIA_ADDRESS = "0x8b148183c28ff88f"
 export const BALLERZ_SET_IDS: ReadonlySet<number> = new Set([1, 2, 3])
 
 /**
+ * Gaia set 7, "Sneakerz" (2026-12-11): 20,735 templates, every one minted, read from Gaia. A
+ * Sneaker is a template of this set; flow_items stores held ones as kind "sneaker" under the
+ * BALLERZ collection.
+ */
+export const SNEAKERZ_SET_ID = 7
+
+/**
  * MFL's own wallet: it collects the marketplace fee on player sales and lists packs on the
  * v1 storefront (22 of 88 sampled pack sales, 2026-11-28). A sale it SELLS is a primary sale.
  */
@@ -30,7 +37,7 @@ export const MFL_PUBLISHER_WALLETS: ReadonlySet<string> = new Set(["0x15e71a9f7f
  */
 export const MFL_DISTRIBUTOR_WALLETS: ReadonlySet<string> = new Set(["0xff8d2bbed8164db0"])
 
-export type FlowItemKind = "player" | "club" | "pack" | "baller"
+export type FlowItemKind = "player" | "club" | "pack" | "baller" | "sneaker"
 
 export interface FlowItemType {
   nftTypeId: string
@@ -78,6 +85,7 @@ export const FLOW_ITEM_UNITS: Record<FlowItemKind, { one: string; many: string }
   club: { one: "Club", many: "Clubs" },
   pack: { one: "Pack", many: "Packs" },
   baller: { one: "Baller", many: "Ballerz" },
+  sneaker: { one: "Sneaker", many: "Sneakerz" },
 }
 
 /**

@@ -17,7 +17,7 @@
 // run read that wallet's id list and the id was not in it. A batch that failed to read retires
 // nothing and fails the run; an unread NFT keeps whatever RPC knew before.
 
-import { BALLERZ_COLLECTION_ID, BALLERZ_SET_IDS, GAIA_ADDRESS, intTrait } from "@/lib/flow-items/registry"
+import { BALLERZ_COLLECTION_ID, BALLERZ_SET_IDS, GAIA_ADDRESS, SNEAKERZ_SET_ID, intTrait } from "@/lib/flow-items/registry"
 import { CHUNK_SIZE, decodePayload, type FlowEventBlock, type HolderRead } from "@/lib/flow-items/chain"
 import { flowItemImageUrl } from "@/lib/flow-items/media"
 import type { FlowItemKind } from "@/lib/flow-items/registry"
@@ -85,7 +85,8 @@ export async function scanGaiaHolders(addresses: string[], chain: CensusChain, c
 
 export interface BallerItemRow {
   collection_id: string
-  kind: "baller"
+  /** "sneaker" = Gaia set 7 (2026-12-11): the census keeps Sneakerz too, under the same collection. */
+  kind: "baller" | "sneaker"
   nft_id: number
   name: string | null
   image_url: string | null
@@ -99,7 +100,9 @@ export interface BallerItemRow {
 
 export interface ReadResult {
   ballerz: BallerItemRow[]
-  /** Gaia NFTs of another set (Sneakerz, rings…): read fine, not Ballerz. */
+  /** Sneakerz (Gaia set 7), kept since 2026-12-11. */
+  sneakers: BallerItemRow[]
+  /** Gaia NFTs of another set (Shareef O'Neal, Bryson DeChambeau, rings…): read fine, neither Ballerz nor Sneakerz. */
   otherSets: number
   /** NFTs the scan listed that the read could not return (batch failed, or moved in between). */
   unread: number
@@ -112,7 +115,7 @@ export async function readGaiaNfts(holdings: Map<string, string[]>, chain: Censu
   for (const [holder, ids] of holdings) for (const id of ids) all.push({ holder, kind: "baller", id })
   const batches: Array<typeof all> = []
   for (let i = 0; i < all.length; i += READ_BATCH) batches.push(all.slice(i, i + READ_BATCH))
-  const out: ReadResult = { ballerz: [], otherSets: 0, unread: 0, failedBatches: 0, firstError: null }
+  const out: ReadResult = { ballerz: [], sneakers: [], otherSets: 0, unread: 0, failedBatches: 0, firstError: null }
   await pool(batches, concurrency, async (batch) => {
     let reads: HolderRead[]
     try {
@@ -135,13 +138,14 @@ export async function readGaiaNfts(holdings: Map<string, string[]>, chain: Censu
         out.unread++
         return
       }
-      if (!BALLERZ_SET_IDS.has(setId)) {
+      const isSneaker = setId === SNEAKERZ_SET_ID
+      if (!BALLERZ_SET_IDS.has(setId) && !isSneaker) {
         out.otherSets++
         return
       }
-      out.ballerz.push({
+      ;(isSneaker ? out.sneakers : out.ballerz).push({
         collection_id: BALLERZ_COLLECTION_ID,
-        kind: "baller",
+        kind: isSneaker ? "sneaker" : "baller",
         nft_id: Number(b.id),
         name: r.name ?? null,
         image_url: flowItemImageUrl(r.img),
@@ -199,19 +203,19 @@ export async function readCandidates(db: Db): Promise<Candidate[]> {
   throw new Error("candidates read: page limit reached")
 }
 
-async function readKnownBallerz(db: Db): Promise<Array<{ nft_id: number; holder_address: string | null }>> {
+async function readKnownBallerz(db: Db, kind: "baller" | "sneaker" = "baller"): Promise<Array<{ nft_id: number; holder_address: string | null }>> {
   const out: Array<{ nft_id: number; holder_address: string | null }> = []
   let after = -1
-  for (let page = 0; page < 100; page++) {
+  for (let page = 0; page < 200; page++) {
     const { data, error } = await db
       .from("flow_items")
       .select("nft_id,holder_address")
       .eq("collection_id", BALLERZ_COLLECTION_ID)
-      .eq("kind", "baller")
+      .eq("kind", kind)
       .gt("nft_id", after)
       .order("nft_id", { ascending: true })
       .limit(1000)
-    if (error) throw new Error(`known ballerz read: ${error.message}`)
+    if (error) throw new Error(`known ${kind} read: ${error.message}`)
     if (!Array.isArray(data)) throw new Error("known ballerz read: no data")
     for (const r of data as Array<{ nft_id: number | string; holder_address: string | null }>) out.push({ nft_id: Number(r.nft_id), holder_address: r.holder_address })
     if (data.length < 1000) return out
@@ -240,6 +244,8 @@ export async function runBallerzCensus(db: Db, chain: CensusChain, nowIso: strin
     counts.candidates = candidates.length
     const known = await readKnownBallerz(db)
     counts.known_before = known.length
+    const knownSneakers = await readKnownBallerz(db, "sneaker")
+    counts.sneakers_known_before = knownSneakers.length
 
     const scan = await scanGaiaHolders(candidates.map((c) => c.address), chain)
     counts.wallets_scanned = scan.scanned.size
@@ -249,6 +255,7 @@ export async function runBallerzCensus(db: Db, chain: CensusChain, nowIso: strin
 
     const read = await readGaiaNfts(scan.holdings, chain, nowIso)
     counts.ballerz_read = read.ballerz.length
+    counts.sneakers_read = read.sneakers.length
     counts.other_gaia_sets = read.otherSets
     counts.nfts_unread = read.unread
     counts.read_batches_failed = read.failedBatches
@@ -260,6 +267,13 @@ export async function runBallerzCensus(db: Db, chain: CensusChain, nowIso: strin
       written += Array.isArray(data) ? data.length : 0
     }
     counts.ballerz_written = written
+    let sneakersWritten = 0
+    for (let i = 0; i < read.sneakers.length; i += 500) {
+      const { data, error } = await db.from("flow_items").upsert(read.sneakers.slice(i, i + 500), { onConflict: "collection_id,kind,nft_id" }).select("nft_id")
+      if (error) throw new Error(`flow_items sneaker write: ${error.message}`)
+      sneakersWritten += Array.isArray(data) ? data.length : 0
+    }
+    counts.sneakers_written = sneakersWritten
 
     const gone = departedBallerz(known, scan)
     let retired = 0
@@ -273,6 +287,18 @@ export async function runBallerzCensus(db: Db, chain: CensusChain, nowIso: strin
       retired += Array.isArray(data) ? data.length : 0
     }
     counts.holders_retired = retired
+    const sneakersGone = departedBallerz(knownSneakers, scan)
+    let sneakersRetired = 0
+    for (let i = 0; i < sneakersGone.length; i += 200) {
+      const { data, error } = await db
+        .from("flow_items")
+        .update({ holder_address: null, holder_checked_at: nowIso, updated_at: nowIso })
+        .eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "sneaker").in("nft_id", sneakersGone.slice(i, i + 200))
+        .select("nft_id")
+      if (error) throw new Error(`flow_items sneaker holder retire: ${error.message}`)
+      sneakersRetired += Array.isArray(data) ? data.length : 0
+    }
+    counts.sneaker_holders_retired = sneakersRetired
 
     // Per-wallet result, only for wallets that hold Gaia NFTs now or did at the last census.
     const stamps = candidates
@@ -291,6 +317,8 @@ export async function runBallerzCensus(db: Db, chain: CensusChain, nowIso: strin
     if (read.failedBatches > 0) problems.push(`${read.failedBatches} NFT batch(es) failed to read (${read.firstError})`)
     if (written !== read.ballerz.length) problems.push(`flow_items wrote ${written} of ${read.ballerz.length}`)
     if (retired !== gone.length) problems.push(`retired ${retired} of ${gone.length}`)
+    if (sneakersWritten !== read.sneakers.length) problems.push(`flow_items wrote ${sneakersWritten} of ${read.sneakers.length} Sneakerz`)
+    if (sneakersRetired !== sneakersGone.length) problems.push(`retired ${sneakersRetired} of ${sneakersGone.length} Sneakerz`)
     if (stamped !== stamps.length) problems.push(`stamped ${stamped} of ${stamps.length}`)
     return { ok: problems.length === 0, error: problems.length ? problems.join("; ") : null, counts }
   } catch (e) {
@@ -371,7 +399,7 @@ export function latestDeposits(deposits: GaiaDeposit[]): Map<string, string[]> {
  * wallet no longer holds by read time is left for the next deposit or the daily census.
  */
 export async function applyGaiaDeposits(db: Db, chain: CensusChain, deposits: GaiaDeposit[], nowIso: string): Promise<Record<string, number>> {
-  const counts: Record<string, number> = { deposits: deposits.length, wallets: 0, wallets_added: 0, ballerz_read: 0, ballerz_written: 0, other_gaia_sets: 0, nfts_unread: 0, read_batches_failed: 0 }
+  const counts: Record<string, number> = { deposits: deposits.length, wallets: 0, wallets_added: 0, ballerz_read: 0, ballerz_written: 0, sneakers_read: 0, sneakers_written: 0, other_gaia_sets: 0, nfts_unread: 0, read_batches_failed: 0 }
   if (deposits.length === 0) return counts
   const byWallet = latestDeposits(deposits)
   counts.wallets = byWallet.size
@@ -383,9 +411,16 @@ export async function applyGaiaDeposits(db: Db, chain: CensusChain, deposits: Ga
   }
   const read = await readGaiaNfts(byWallet, chain, nowIso)
   counts.ballerz_read = read.ballerz.length
+  counts.sneakers_read = read.sneakers.length
   counts.other_gaia_sets = read.otherSets
   counts.nfts_unread = read.unread
   counts.read_batches_failed = read.failedBatches
+  for (let i = 0; i < read.sneakers.length; i += 500) {
+    const { data, error } = await db.from("flow_items").upsert(read.sneakers.slice(i, i + 500), { onConflict: "collection_id,kind,nft_id" }).select("nft_id")
+    if (error) throw new Error(`flow_items sneaker write: ${error.message}`)
+    counts.sneakers_written += Array.isArray(data) ? data.length : 0
+  }
+  if (counts.sneakers_written !== read.sneakers.length) throw new Error(`flow_items wrote ${counts.sneakers_written} of ${read.sneakers.length} Sneakerz`)
   for (let i = 0; i < read.ballerz.length; i += 500) {
     const { data, error } = await db.from("flow_items").upsert(read.ballerz.slice(i, i + 500), { onConflict: "collection_id,kind,nft_id" }).select("nft_id")
     if (error) throw new Error(`flow_items write: ${error.message}`)

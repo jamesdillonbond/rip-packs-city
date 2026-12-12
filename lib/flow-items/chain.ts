@@ -131,7 +131,7 @@ const u64s = (ids: Array<number | string>) => ({ type: "Array", value: ids.map((
 const addrs = (a: string[]) => ({ type: "Array", value: a.map((x) => ({ type: "Address", value: x })) })
 const strs = (a: string[]) => ({ type: "Array", value: a.map((x) => ({ type: "String", value: x })) })
 
-const CONTRACT_FOR: Record<FlowItemKind, string> = { player: "MFLPlayer", club: "MFLClub", pack: "MFLPack", baller: "Gaia" }
+const CONTRACT_FOR: Record<FlowItemKind, string> = { player: "MFLPlayer", club: "MFLClub", pack: "MFLPack", baller: "Gaia", sneaker: "Gaia" }
 
 /**
  * Reads each (holder, kind, id) NFT from the holder's public collection: Display name +

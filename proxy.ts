@@ -1133,6 +1133,8 @@ export function isPublicPath(pathname: string, method: string): boolean {
       // 2026-12-06: a Baller's own page is keyed by Gaia template, written "t<id>" (the bare number
       // is the NFT id). Shipped without this, every catalog card sent a signed-out visitor to /login.
       /^\/ballerz\/item\/baller\/(?:\d{1,15}|t\d{1,9})$/.test(pathname) ||
+      // 2026-12-11: Sneakerz (Gaia set 7) pages, keyed the same way.
+      /^\/ballerz\/item\/sneaker\/(?:\d{1,15}|t\d{1,9})$/.test(pathname) ||
       pathname === "/api/flow-items/holdings")
   ) {
     return true

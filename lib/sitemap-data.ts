@@ -1131,7 +1131,10 @@ export const BALLERZ_SEGMENT = 9
 /** MFL item pages (2026-12-06): the bounded set in the mfl_sitemap_items view. */
 export const MFL_SEGMENT = 10
 
-export const SITEMAP_SEGMENT_IDS = [0, 1, 2, 3, 4, ...PANINI_SHARDS.map((s) => s.segment), BALLERZ_SEGMENT, MFL_SEGMENT]
+/** BALLERZ Sneakerz pages (/ballerz/item/sneaker/t<template>), ~20,735 URLs (2026-12-11). */
+export const SNEAKERZ_SEGMENT = 11
+
+export const SITEMAP_SEGMENT_IDS = [0, 1, 2, 3, 4, ...PANINI_SHARDS.map((s) => s.segment), BALLERZ_SEGMENT, MFL_SEGMENT, SNEAKERZ_SEGMENT]
 
 /**
  * MFL Players and Clubs worth a URL (view mfl_sitemap_items, 20261206191744): Players with a
@@ -1178,7 +1181,7 @@ async function getMflSitemapItems(): Promise<Array<{ kind: 'player' | 'club'; id
  * never minted (122 of set 2) has no page — it renders noindex — so only `minted >= 1` is listed.
  * Paged past the 1,000-row clamp on the unique key; a failed page throws (R47: never a partial set).
  */
-async function getBallerTemplateIds(): Promise<number[]> {
+async function getBallerTemplateIds(table: 'ballerz_templates' | 'sneakerz_templates' = 'ballerz_templates'): Promise<number[]> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) throw new SitemapReadIncomplete('ballerz templates: supabase env missing, so nothing could be read')
@@ -1188,13 +1191,13 @@ async function getBallerTemplateIds(): Promise<number[]> {
     const out: number[] = []
     for (let from = 0; from < 50000; from += PAGE) {
       const { data, error } = await sb
-        .from('ballerz_templates')
+        .from(table)
         .select('template_id')
         .gte('minted', 1)
         .order('template_id', { ascending: true })
         .range(from, from + PAGE - 1)
       if (error) {
-        throw new SitemapReadIncomplete('ballerz_templates page ' + from + ' failed, so the set is partial: ' + error.message)
+        throw new SitemapReadIncomplete(table + ' page ' + from + ' failed, so the set is partial: ' + error.message)
       }
       const rows = (data ?? []) as Array<{ template_id: number | string }>
       for (const r of rows) {
@@ -1203,10 +1206,10 @@ async function getBallerTemplateIds(): Promise<number[]> {
       }
       if (rows.length < PAGE) return out
     }
-    throw new SitemapReadIncomplete('ballerz_templates filled every page up to 50000, so there are probably more')
+    throw new SitemapReadIncomplete(table + ' filled every page up to 50000, so there are probably more')
   } catch (err) {
     if (err instanceof SitemapReadIncomplete) throw err
-    throw new SitemapReadIncomplete('ballerz_templates query threw: ' + (err instanceof Error ? err.message : String(err)))
+    throw new SitemapReadIncomplete(table + ' query threw: ' + (err instanceof Error ? err.message : String(err)))
   }
 }
 
@@ -1242,6 +1245,13 @@ async function buildSitemapSegmentUncapped(id: number): Promise<MetadataRoute.Si
     if (!listedCollections().some((c) => c.id === 'ballerz')) return []
     const ids = await getBallerTemplateIds()
     return ids.map((t) => ({ url: `${BASE_URL}/ballerz/item/baller/t${t}`, changeFrequency: 'monthly' as const, priority: 0.4 }))
+  }
+
+  // ── Segment 11: BALLERZ Sneakerz pages (2026-12-11) ───────────────────────
+  if (id === SNEAKERZ_SEGMENT) {
+    if (!listedCollections().some((c) => c.id === 'ballerz')) return []
+    const ids = await getBallerTemplateIds('sneakerz_templates')
+    return ids.map((t) => ({ url: `${BASE_URL}/ballerz/item/sneaker/t${t}`, changeFrequency: 'monthly' as const, priority: 0.3 }))
   }
 
   // ── Segment 10: MFL Players and Clubs with a recent sale worth a page ──────

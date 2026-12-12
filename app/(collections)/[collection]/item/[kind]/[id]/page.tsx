@@ -15,12 +15,14 @@ import { notFound } from "next/navigation"
 import { getCollection } from "@/lib/collections"
 import { ItemDetail } from "@/components/item-collection/ItemViews"
 import { BallerDetail, ballerTitle } from "@/components/item-collection/BallerViews"
+import { SneakerDetail } from "@/components/item-collection/SneakerViews"
+import { readSneakerProfile, readSneakerTemplateForNft, sneakerHref, sneakerTitle } from "@/lib/flow-items/sneakerz-read"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
 import { readBallerProfile, readBallerTemplateForNft, readBallerz, readItem } from "@/lib/flow-items/read"
 import { ballerHref, topPercent } from "@/lib/flow-items/format"
 import { OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo"
 
-const KINDS: Record<string, FlowItemKind[]> = { mfl: ["player", "club", "pack"], ballerz: ["baller"] }
+const KINDS: Record<string, FlowItemKind[]> = { mfl: ["player", "club", "pack"], ballerz: ["baller", "sneaker"] }
 
 function parse(collection: string, kind: string, id: string) {
   const registry = getCollection(collection)
@@ -29,7 +31,7 @@ function parse(collection: string, kind: string, id: string) {
   // 2026-12-06: a Baller's own page is keyed by Gaia TEMPLATE id, written "t<id>" — every minted
   // Baller has one, while RPC knows the NFT id only for Ballerz it has located. The bare-number
   // form stays the NFT id (older links, sale rows) and resolves to the same page.
-  if (kind === "baller" && /^t\d{1,9}$/.test(id)) return { registry, kind: "baller" as FlowItemKind, nftId: null, templateId: Number(id.slice(1)) }
+  if ((kind === "baller" || kind === "sneaker") && /^t\d{1,9}$/.test(id)) return { registry, kind: kind as FlowItemKind, nftId: null, templateId: Number(id.slice(1)) }
   if (!/^\d{1,15}$/.test(id)) return null
   return { registry, kind: kind as FlowItemKind, nftId: Number(id) as number | null, templateId: null as number | null }
 }
@@ -70,11 +72,39 @@ async function ballerMetadata(p: { nftId: number | null; templateId: number | nu
   }
 }
 
+/** A Sneaker page's metadata (2026-12-11). A template with no minted Sneaker, or an NFT RPC has never read, is noindex. */
+async function sneakerMetadata(p: { nftId: number | null; templateId: number | null }): Promise<Metadata> {
+  const image = "/api/og/collection?id=ballerz"
+  let tpl = p.templateId
+  if (tpl === null && p.nftId !== null) {
+    const r = await readSneakerTemplateForNft(p.nftId)
+    if (!r.ok) return { title: `BALLERZ Sneaker #${p.nftId}` }
+    tpl = r.value
+  }
+  if (tpl === null) return { title: `Sneakerz NFT #${p.nftId}`, robots: { index: false, follow: true } }
+  const url = sneakerHref(tpl)
+  const prof = await readSneakerProfile(tpl)
+  if (!prof.ok) return { title: "BALLERZ Sneaker", alternates: { canonical: url } }
+  if (prof.value === null) return { title: "No such Sneaker", robots: { index: false, follow: true } }
+  const s = prof.value.sneaker
+  const name = sneakerTitle(s)
+  const title = `${name}${s.rarity ? ` · ${s.rarity}` : ""}${s.design ? ` ${s.design}` : ""} — BALLERZ Sneakerz`
+  const description = `${name}: ${[s.rarity, s.design, s.team ? `${s.team} colorway` : null].filter(Boolean).join(", ")}, jump ${s.jump ?? "—"}, drip factor ${s.dripfactor ?? "—"}${s.enhancement && s.enhancement !== "None" ? `, ${s.enhancement}` : ""}. Traits, how many Sneakerz share them, and holder on Flow.`
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { ...OG_INHERITED, title, description, url, images: [image] },
+    twitter: { ...TWITTER_INHERITED, title, description, images: [image] },
+  }
+}
+
 export async function generateMetadata(props: { params: Promise<{ collection: string; kind: string; id: string }> }): Promise<Metadata> {
   const { collection, kind, id } = await props.params
   const p = parse(collection, kind, id)
   if (!p) return { robots: { index: false, follow: false } }
   if (p.kind === "baller") return ballerMetadata(p)
+  if (p.kind === "sneaker") return sneakerMetadata(p)
   if (p.nftId === null) return { robots: { index: false, follow: false } }
   const unit = FLOW_ITEM_UNITS[p.kind].one
   const cid = p.registry.supabaseCollectionId
@@ -104,6 +134,7 @@ export default async function ItemPage(props: { params: Promise<{ collection: st
   const p = parse(collection, kind, id)
   if (!p) notFound()
   if (p.kind === "baller") return <BallerDetail templateId={p.templateId} nftId={p.nftId} />
+  if (p.kind === "sneaker") return <SneakerDetail templateId={p.templateId} nftId={p.nftId} />
   if (p.nftId === null) notFound()
   return <ItemDetail collection={p.registry} kind={p.kind} nftId={p.nftId} />
 }

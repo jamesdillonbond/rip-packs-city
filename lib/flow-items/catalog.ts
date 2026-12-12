@@ -7,7 +7,7 @@
 // Both are readable without any holder (unlike MFL player traits).
 
 import { BALLERZ_TEMPLATE_IDS_SCRIPT, GAIA_MINTED_SCRIPT, GAIA_TEMPLATES_SCRIPT, PACK_TEMPLATES_SCRIPT, cadenceU64Array, runScript } from "@/lib/flow-items/chain"
-import { BALLERZ_SET_IDS, intTrait } from "@/lib/flow-items/registry"
+import { BALLERZ_SET_IDS, SNEAKERZ_SET_ID, intTrait } from "@/lib/flow-items/registry"
 import { flowItemImageUrl } from "@/lib/flow-items/media"
 
 // Gateway choice (Filebase, not ipfs.io — ipfs.io bot-challenges browsers): lib/flow-items/media.ts.
@@ -139,4 +139,107 @@ export async function readBallerzTemplates(nowIso: string): Promise<BallerzTempl
   )
   for (const r of rows) r.minted = minted.get(r.template_id) ?? null
   return rows
+}
+
+// ── Sneakerz (Gaia set 7), 2026-12-11 ───────────────────────────────────────────────────────────
+
+export interface SneakerzTemplateRow {
+  template_id: number
+  set_id: number
+  sneaker_number: number | null
+  title: string | null
+  rarity: string | null
+  design: string | null
+  style: string | null
+  enhancement: string | null
+  accessory: string | null
+  background: string | null
+  /** The team of a team colorway (metadata.teamcolor = "Yes"): `style` without its trailing code. Null otherwise. */
+  team: string | null
+  dripfactor: number | null
+  jump: number | null
+  image_url: string | null
+  metadata: Record<string, string>
+  minted: number | null
+  read_at: string
+}
+
+/** "D.C. Dobermans 701" → "D.C. Dobermans", only for a team colorway. */
+export function sneakerTeam(m: Record<string, string>): string | null {
+  if (m.teamcolor !== "Yes" || typeof m.style !== "string") return null
+  const t = m.style.replace(/\s+\d+$/, "").trim()
+  return t !== "" && t !== m.style.trim() ? t : null
+}
+
+/** Signed integer trait ("-1" drip factor is real), or null. */
+function signedInt(v: unknown): number | null {
+  return typeof v === "string" && /^-?\d{1,4}$/.test(v) ? Number(v) : null
+}
+
+/** Pure: one set-7 template's metadata → a sneakerz_templates row. */
+export function sneakerzRow(templateId: number, m: Record<string, string>, nowIso: string): SneakerzTemplateRow {
+  const s = (k: string) => (typeof m[k] === "string" && m[k] !== "" ? m[k] : null)
+  return {
+    template_id: templateId,
+    set_id: SNEAKERZ_SET_ID,
+    sneaker_number: intTrait(m.id),
+    title: s("title"),
+    rarity: s("rarity"),
+    design: s("design"),
+    style: s("style"),
+    enhancement: s("enhancement"),
+    accessory: s("accessory"),
+    background: s("background"),
+    team: sneakerTeam(m),
+    dripfactor: signedInt(m.dripfactor),
+    jump: intTrait(m.jump),
+    image_url: ipfsToHttp(m.img),
+    metadata: m,
+    minted: null,
+    read_at: nowIso,
+  }
+}
+
+/**
+ * Sneakerz templates RPC has not stored yet (set 7 is not locked, so drops can add templates).
+ * A full first read is ~10,000 minted-count scripts (Gaia.getTotalMinted fits 2 set-7 templates per
+ * call), so this reads only NEW template ids: metadata 300 per call, minted 2 per call. A failed
+ * minted call leaves `minted` NULL (unread, never 0). THROWS if the id list itself fails.
+ */
+export async function readNewSneakerzTemplates(knownIds: ReadonlySet<number>, nowIso: string, maxNew = 2000): Promise<{ rows: SneakerzTemplateRow[]; templatesInSet: number; skippedOverCap: number }> {
+  const bySet = (await runScript(BALLERZ_TEMPLATE_IDS_SCRIPT, [cadenceU64Array([SNEAKERZ_SET_ID])])) as Record<string, string[]>
+  const all = (bySet[String(SNEAKERZ_SET_ID)] ?? []).map(Number).filter((n) => Number.isSafeInteger(n))
+  const fresh = all.filter((id) => !knownIds.has(id))
+  const take = fresh.slice(0, maxNew)
+  const rows: SneakerzTemplateRow[] = []
+  for (let i = 0; i < take.length; i += 300) {
+    const slice = take.slice(i, i + 300)
+    const meta = (await runScript(GAIA_TEMPLATES_SCRIPT, [cadenceU64Array(slice)])) as Record<string, Record<string, string>>
+    for (const id of slice) {
+      const m = meta[String(id)]
+      if (m) rows.push(sneakerzRow(id, m, nowIso))
+    }
+  }
+  const jobs: number[][] = []
+  for (let i = 0; i < rows.length; i += 2) jobs.push(rows.slice(i, i + 2).map((r) => r.template_id))
+  const minted = new Map<number, number>()
+  let next = 0
+  await Promise.all(
+    Array.from({ length: Math.min(12, jobs.length) }, async () => {
+      while (next < jobs.length) {
+        const ids = jobs[next++]
+        try {
+          const r = (await runScript(GAIA_MINTED_SCRIPT, [{ type: "UInt64", value: String(SNEAKERZ_SET_ID) }, cadenceU64Array(ids)])) as Record<string, string>
+          for (const [k, v] of Object.entries(r)) {
+            const n = Number(v)
+            if (Number.isInteger(n) && n >= 0) minted.set(Number(k), n)
+          }
+        } catch {
+          /* left NULL */
+        }
+      }
+    }),
+  )
+  for (const r of rows) r.minted = minted.get(r.template_id) ?? null
+  return { rows, templatesInSet: all.length, skippedOverCap: fresh.length - take.length }
 }

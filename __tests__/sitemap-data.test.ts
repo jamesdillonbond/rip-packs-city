@@ -118,13 +118,14 @@ beforeEach(() => {
     profile_bio: ok([]),
     pack_distributions: ok([]),
     pinnacle_catalog: ok([]),
+    sneakerz_templates: ok([]),
   }
 })
 
 describe("SITEMAP_SEGMENT_IDS", () => {
   it("declares the 5 original children, the four Panini edition shards (2026-10-14) and the BALLERZ segment (2026-12-06)", () => {
-    // 2026-12-06 (later the same day): + the MFL item segment.
-    expect(SITEMAP_SEGMENT_IDS).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    // 2026-12-06 (later the same day): + the MFL item segment. 2026-12-11: + the Sneakerz segment (11).
+    expect(SITEMAP_SEGMENT_IDS).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
   })
 })
 
@@ -181,7 +182,27 @@ describe("BALLERZ Baller pages (segment 9) — one URL per minted template, 2026
     h.t.ballerz_templates = ok([{ template_id: 7 }])
     for (const id of SITEMAP_SEGMENT_IDS.filter((x) => x !== 9)) {
       const s = await buildSitemapSegment(id)
-      expect(s.some((e) => e.url.includes("/ballerz/item/"))).toBe(false)
+      expect(s.some((e) => e.url.includes("/ballerz/item/baller/"))).toBe(false)
+    }
+  })
+})
+
+describe("BALLERZ Sneakerz pages (segment 11) — one URL per minted set-7 template, 2026-12-11", () => {
+  it("lists every minted Sneaker by its template URL, paged past the clamp, only minted", async () => {
+    h.t.sneakerz_templates = ok(Array.from({ length: 1200 }, (_, i) => ({ template_id: String(10019 + i) })))
+    const s = await buildSitemapSegment(11)
+    expect(s).toHaveLength(1200)
+    expect(s[0].url).toBe(`${BASE}/ballerz/item/sneaker/t10019`)
+    expect(h.filters).toContainEqual({ table: "sneakerz_templates", op: "gte", col: "minted", val: 1 })
+  })
+
+  it("a failed read throws — never an empty or partial Sneakerz list; no other segment lists one", async () => {
+    h.t.sneakerz_templates = err("boom")
+    await expect(buildSitemapSegment(11)).rejects.toThrow(/sneakerz_templates page 0 failed/)
+    h.t.sneakerz_templates = ok([{ template_id: 30709 }])
+    for (const id of SITEMAP_SEGMENT_IDS.filter((x) => x !== 11)) {
+      const s = await buildSitemapSegment(id)
+      expect(s.some((e) => e.url.includes("/ballerz/item/sneaker/"))).toBe(false)
     }
   })
 })

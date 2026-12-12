@@ -79,6 +79,8 @@ import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
 import { itemHref, itemSubtitle, shortAddress, shortDatePt, timeAgo } from "@/lib/flow-items/format"
 import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
 import { BallerCard, BallerzOverviewPanels, BallerzTeamHeader, readBallerzOverviewExtras } from "@/components/item-collection/BallerViews"
+import { SneakerzMarket, SneakerzOverviewPanel } from "@/components/item-collection/SneakerViews"
+import { readSneakerzSummary } from "@/lib/flow-items/sneakerz-read"
 
 /** Median sale by rating × position group — the comparable-sales ladder Players are priced from. */
 function CompLadder({ rows }: { rows: CompRow[] }) {
@@ -562,9 +564,9 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
   const daily = dailyP ? await dailyP : null
   const drops = dropsP ? await dropsP : null
   const transfers = overview.ok ? kinds0(isMfl).reduce((a, k) => a + (overview.value.byKind[k]?.transfers ?? 0), 0) : 0
-  const [ballerFacets, ballerSummary, ballerBoard, ballerAsks, ballerExtras] = isMfl
-    ? [null, null, null, null, null]
-    : await Promise.all([readBallerzFacets(), readBallerzSummary(), readBallerzHolderBoard(25), readBallerAsks(), readBallerzOverviewExtras()])
+  const [ballerFacets, ballerSummary, ballerBoard, ballerAsks, ballerExtras, sneakerSummary] = isMfl
+    ? [null, null, null, null, null, null]
+    : await Promise.all([readBallerzFacets(), readBallerzSummary(), readBallerzHolderBoard(25), readBallerAsks(), readBallerzOverviewExtras(), readSneakerzSummary(15)])
   const kinds = kinds0(isMfl)
 
   return (
@@ -687,6 +689,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
       ) : null}
 
       {!isMfl && ballerSummary && ballerBoard ? <BallerzOverviewPanels facets={ballerFacets} summary={ballerSummary} board={ballerBoard} asks={ballerAsks ?? undefined} rarest={ballerExtras?.rarest} streetball={ballerExtras?.streetball} /> : null}
+      {!isMfl && sneakerSummary ? <SneakerzOverviewPanel summary={sneakerSummary} /> : null}
 
       <section className="rpc-card" style={card} aria-label="Recent sales">
         <h2 style={h2}>Recent sales</h2>
@@ -848,6 +851,9 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
   if (!cid) return null
   const page = Math.max(1, intOrNull(one(searchParams.page)) ?? 1)
 
+  // Sneakerz (2026-12-11): the same Market tab, ?kind=sneaker.
+  if (collection.id === "ballerz" && one(searchParams.kind) === "sneaker") return <SneakerzMarket searchParams={searchParams} />
+
   if (collection.id === "ballerz") {
     const team = one(searchParams.team)
     const body = one(searchParams.body)
@@ -876,6 +882,7 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
     return (
       <section className="rpc-card" style={card} aria-label="BALLERZ catalog">
         <h2 style={h2}>BALLERZ catalog</h2>
+        <p style={{ ...muted, marginBottom: 8 }}><Link href="/ballerz/market?kind=sneaker">Sneakerz catalog →</Link></p>
         <form method="get" action="/ballerz/market" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12, alignItems: "center" }}>
           <label style={muted}>
             {"Baller # "}

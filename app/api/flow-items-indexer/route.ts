@@ -5,7 +5,7 @@ import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { getSealedHeight } from "@/lib/flow-items/chain"
 import { resolveSales, scanSales, writeIngest } from "@/lib/flow-items/ingest"
 import { scanOpenings, writeOpenings } from "@/lib/flow-items/openings"
-import { readBallerzTemplates, readPackTemplates } from "@/lib/flow-items/catalog"
+import { readBallerzTemplates, readNewSneakerzTemplates, readPackTemplates } from "@/lib/flow-items/catalog"
 import { fetchEventRange, readFromHolders, runScript } from "@/lib/flow-items/chain"
 import { applyGaiaDeposits, runBallerzCensus, scanGaiaDeposits } from "@/lib/flow-items/census"
 import { runMflSquadCensus } from "@/lib/flow-items/mfl-census"
@@ -305,8 +305,31 @@ export async function POST(req: NextRequest) {
       extra.ballerz_minted_templates = ballerz.filter((b) => (b.minted ?? 0) > 0).length
       // An unread minted count is not a failure of the write, but it is reported.
       if (ballerz.some((b) => b.minted === null)) extra.ballerz_minted_unread = ballerz.filter((b) => b.minted === null).length
-      written = (pd?.length ?? 0) + bw
-      if (bw !== ballerz.length || (pd?.length ?? 0) !== packs.length) {
+      // Sneakerz (Gaia set 7, 2026-12-11): only templates RPC has not stored. A failed read of the
+      // stored ids fails the step (it would otherwise re-read the whole set).
+      const known = new Set<number>()
+      for (let after = -1, page = 0; page < 100; page++) {
+        const { data: kd, error: kErr } = await db.from("sneakerz_templates").select("template_id").gt("template_id", after).order("template_id", { ascending: true }).limit(1000)
+        if (kErr) throw new Error(`sneakerz_templates read: ${kErr.message}`)
+        for (const r of (kd ?? []) as Array<{ template_id: number | string }>) known.add(Number(r.template_id))
+        if (!kd || kd.length < 1000) break
+        after = Number((kd[kd.length - 1] as { template_id: number | string }).template_id)
+      }
+      const sn = await readNewSneakerzTemplates(known, nowIso)
+      let sw = 0
+      for (let i = 0; i < sn.rows.length; i += 500) {
+        const { data, error: sErr } = await db.from("sneakerz_templates").upsert(sn.rows.slice(i, i + 500), { onConflict: "template_id" }).select("template_id")
+        if (sErr) throw new Error(`sneakerz_templates write: ${sErr.message}`)
+        sw += data?.length ?? 0
+      }
+      extra.sneakerz_templates_known = known.size
+      extra.sneakerz_templates_in_set = sn.templatesInSet
+      extra.sneakerz_templates_new = sn.rows.length
+      extra.sneakerz_templates_written = sw
+      if (sn.skippedOverCap > 0) extra.sneakerz_templates_left_for_next_run = sn.skippedOverCap
+      if (sn.rows.some((r) => r.minted === null)) extra.sneakerz_minted_unread = sn.rows.filter((r) => r.minted === null).length
+      written = (pd?.length ?? 0) + bw + sw
+      if (bw !== ballerz.length || (pd?.length ?? 0) !== packs.length || sw !== sn.rows.length) {
         ok = false
         error = "a catalog write returned fewer rows than offered"
       }

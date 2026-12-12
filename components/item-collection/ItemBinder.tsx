@@ -12,6 +12,7 @@ import { useSearchParams } from "next/navigation"
 import { formatCount, formatCurrency } from "@/lib/format"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
 import { ballerHref, itemHref, itemSubtitle, mergePulledPackTypes } from "@/lib/flow-items/format"
+import { sneakerHref } from "@/lib/flow-items/sneakerz-read"
 import { fetchSavedFlowWalletForItems } from "@/lib/profile/saved-wallet-for-collection"
 import type { MflWalletPulls } from "@/lib/flow-items/read"
 
@@ -41,6 +42,31 @@ export function ballerLine(traits: Record<string, unknown> | null | undefined): 
     ratings: all ? `SHT ${r[0]} · PLY ${r[1]} · DEF ${r[2]} · DNK ${r[3]}` : null,
   }
 }
+/**
+ * Teams where a wallet holds a Baller AND a Sneaker in that team's colors (2026-12-11). A Sneaker's
+ * team is its `style` without the trailing code when `teamcolor` is "Yes" (Gaia's metadata).
+ */
+export function teamMatches(ballerTeams: Array<string | null>, items: Held[]): string[] {
+  const have = new Set(ballerTeams.filter((t): t is string => !!t))
+  const out = new Set<string>()
+  for (const it of items) {
+    if (it.kind !== "sneaker" || !it.read) continue
+    const t = it.traits ?? {}
+    if (t.teamcolor !== "Yes" || typeof t.style !== "string") continue
+    const team = t.style.replace(/\s+\d+$/, "").trim()
+    if (team && team !== t.style.trim() && have.has(team)) out.add(team)
+  }
+  return [...out].sort()
+}
+
+/** A held Sneaker's rarity, design and jump, from the traits its wallet returned (2026-12-11). */
+export function sneakerLine(traits: Record<string, unknown> | null | undefined): string {
+  const t = traits ?? {}
+  const str = (k: string) => (typeof t[k] === "string" && t[k] !== "" ? (t[k] as string) : null)
+  const parts = [str("rarity"), str("design"), str("jump") ? `Jump ${str("jump")}` : null].filter(Boolean)
+  return parts.length > 0 ? parts.join(" · ") : "Traits not read"
+}
+
 /** The rarest Baller among a wallet's read items (lowest rarity rank), or null when none has a rank. */
 export function rarestOf(items: Held[], rarity: Record<string, { rank: number; score: number }>): { template_id: number; rank: number; name: string } | null {
   let best: { template_id: number; rank: number; name: string } | null = null
@@ -223,6 +249,7 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
   const ballerTeams = new Set(ballerz.map((x) => x.team).filter(Boolean)).size
   const progress = collection === "ballerz" ? teamProgress(ballerz.map((x) => x.team), d.team_sizes) : []
   const rarestHeld = collection === "ballerz" && d.rarity ? rarestOf(d.items, d.rarity) : null
+  const matches = collection === "ballerz" ? teamMatches(ballerz.map((x) => x.team), d.items) : []
   const sb = collection === "ballerz" && d.streetball?.played && d.streetball.record ? d.streetball.record : null
   const kinds = (Object.keys(d.counts) as FlowItemKind[]).filter((k) => (d.counts[k] ?? 0) > 0)
   if (kinds.length === 0) {
@@ -276,6 +303,11 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
           {"Ballerz are not priced: there are too few recent sales to price one fairly."}
         </p>
       )}
+      {matches.length > 0 ? (
+        <p style={muted} data-team-matches={matches.length}>
+          {`Team matches: ${matches.length === 1 ? "1 team" : `${formatCount(matches.length)} teams`} where this wallet holds both a Baller and a Sneaker in that team's colors (${matches.slice(0, 4).join(", ")}${matches.length > 4 ? ", …" : ""}). In Streetball a matching Sneaker lifts the Baller wearing it.`}
+        </p>
+      ) : null}
       {sb ? (
         <p style={muted} data-streetball-record>
           {`Streetball record: ${[
@@ -310,10 +342,10 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
         {shown.map((i) => {
           const v = d.values[i.nft_id]
           return (
-            <Link key={`${i.kind}:${i.nft_id}`} href={i.kind === "baller" && i.template_id != null ? ballerHref(i.template_id) : itemHref(collection, i.kind, i.nft_id)} prefetch={false} className="rpc-card" style={{ padding: 8, color: "inherit" }}>
+            <Link key={`${i.kind}:${i.nft_id}`} href={i.kind === "baller" && i.template_id != null ? ballerHref(i.template_id) : i.kind === "sneaker" && i.template_id != null ? sneakerHref(i.template_id) : itemHref(collection, i.kind, i.nft_id)} prefetch={false} className="rpc-card" style={{ padding: 8, color: "inherit" }}>
               {i.image_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={proxyIpfsImageUrl(i.image_url, 320) ?? undefined} alt="" width={140} height={140} style={{ width: "100%", height: "auto", borderRadius: 6, ...(i.kind === "baller" ? { imageRendering: "pixelated" as const } : {}) }} loading="lazy" />
+                <img src={proxyIpfsImageUrl(i.image_url, 320) ?? undefined} alt="" width={140} height={140} style={{ width: "100%", height: "auto", borderRadius: 6, ...(i.kind === "baller" || i.kind === "sneaker" ? { imageRendering: "pixelated" as const } : {}) }} loading="lazy" />
               ) : null}
               <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, marginTop: 6 }}>{i.name ?? `${FLOW_ITEM_UNITS[i.kind].one} #${i.nft_id}`}</div>
               {i.kind === "baller" && i.read ? (() => {
@@ -325,7 +357,9 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
                     {i.template_id != null && d.rarity?.[String(i.template_id)] ? <div style={{ ...muted, fontSize: 12 }}>{`Rarity #${formatCount(d.rarity[String(i.template_id)].rank)}`}</div> : null}
                   </>
                 )
-              })() : (
+              })() : i.kind === "sneaker" && i.read ? (
+                <div style={{ ...muted, fontSize: 12 }}>{sneakerLine(i.traits)}</div>
+              ) : (
                 <div style={{ ...muted, fontSize: 12 }}>{i.read ? itemSubtitle(i.kind, i.overall, i.positions, i.division) : "Details not read"}</div>
               )}
               {i.kind === "player" && collection === "mfl" ? (

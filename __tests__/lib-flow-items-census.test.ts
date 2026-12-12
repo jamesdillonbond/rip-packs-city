@@ -68,6 +68,15 @@ describe("readGaiaNfts", () => {
     expect(r.unread).toBe(1)
   })
 
+  // 2026-12-11: Sneakerz (set 7) are kept as kind "sneaker"; other sets are still only counted.
+  it("keeps Sneakerz (set 7) as kind sneaker, apart from the Ballerz", async () => {
+    const holdings = new Map([[addr(1), ["10", "13"]]])
+    const r = await readGaiaNfts(holdings, chainWith({}, { nfts: { "10": { set: 2, tpl: 3383 }, "13": { set: 7, tpl: 30709 } } }), NOW)
+    expect(r.ballerz.map((b) => b.nft_id)).toEqual([10])
+    expect(r.sneakers).toEqual([expect.objectContaining({ kind: "sneaker", nft_id: 13, template_id: 30709, holder_address: addr(1) })])
+    expect(r.otherSets).toBe(0)
+  })
+
   it("a failed read batch leaves its NFTs unread and is counted", async () => {
     const r = await readGaiaNfts(new Map([[addr(1), ["10", "11"]]]), chainWith({}, { failRead: true }), NOW)
     expect(r.ballerz).toEqual([])
@@ -93,8 +102,8 @@ describe("departedBallerz — retire only what a READ wallet stopped listing", (
 })
 
 // A tiny in-memory stand-in for the supabase client, recording writes.
-function fakeDb(opts: { candidates: Array<{ address: string; source: string; gaia_nft_count: number | null }>; known: Array<{ nft_id: number; holder_address: string | null }>; failWrite?: string; shortWrite?: boolean; failCandidates?: boolean }) {
-  const writes: Array<{ table: string; op: string; rows: unknown; ids?: unknown }> = []
+function fakeDb(opts: { candidates: Array<{ address: string; source: string; gaia_nft_count: number | null }>; known: Array<{ nft_id: number; holder_address: string | null; kind?: "baller" | "sneaker" }>; failWrite?: string; shortWrite?: boolean; failCandidates?: boolean }) {
+  const writes: Array<{ table: string; op: string; rows: unknown; ids?: unknown; kind?: string | null }> = []
   const db = {
     writes,
     rpc: vi.fn(async () => ({ data: 3, error: null })),
@@ -104,9 +113,10 @@ function fakeDb(opts: { candidates: Array<{ address: string; source: string; gai
       let rows: unknown = null
       let after: string | number = table === "flow_items" ? -1 : ""
       let inIds: unknown = null
+      let kind: string | null = null
       const self = () => q
       q.select = () => self()
-      q.eq = () => self()
+      q.eq = (c: string, v: unknown) => { if (c === "kind") kind = String(v); return self() }
       q.order = () => self()
       q.limit = () => self()
       q.gt = (_c: string, v: string | number) => { after = v; return self() }
@@ -119,10 +129,11 @@ function fakeDb(opts: { candidates: Array<{ address: string; source: string; gai
             if (opts.failCandidates) return Promise.resolve({ data: null, error: { message: "candidates down" } }).then(res)
             return Promise.resolve({ data: opts.candidates.filter((c) => c.address > (after as string)).slice(0, 1000), error: null }).then(res)
           }
-          return Promise.resolve({ data: opts.known.filter((k) => k.nft_id > (after as number)).slice(0, 1000), error: null }).then(res)
+          // A known row with no kind is a Baller (the pre-Sneakerz fixtures).
+          return Promise.resolve({ data: opts.known.filter((k) => (k.kind ?? "baller") === (kind ?? "baller") && k.nft_id > (after as number)).slice(0, 1000), error: null }).then(res)
         }
         if (opts.failWrite === `${table}:${op}`) return Promise.resolve({ data: null, error: { message: "write refused" } }).then(res)
-        writes.push({ table, op, rows, ids: inIds })
+        writes.push({ table, op, rows, ids: inIds, kind })
         const n = op === "update" ? (inIds as unknown[]) : (rows as unknown[])
         return Promise.resolve({ data: opts.shortWrite ? n.slice(1) : n, error: null }).then(res)
       }
@@ -151,6 +162,18 @@ describe("runBallerzCensus", () => {
       { address: addr(1), source: "sales", gaia_scanned_at: NOW, gaia_nft_count: 2 },
       { address: addr(2), source: "sales", gaia_scanned_at: NOW, gaia_nft_count: 0 },
     ])
+  })
+
+  it("writes Sneakerz and retires a departed Sneaker on its own kind, never a Baller of the same id", async () => {
+    const db = fakeDb({ candidates, known: [{ nft_id: 10, holder_address: addr(1) }, { nft_id: 88, holder_address: addr(2), kind: "sneaker" }] })
+    const r = await runBallerzCensus(db, chainWith({ [addr(1)]: ["10", "13"] }, { nfts: { "10": { set: 2, tpl: 3383 }, "13": { set: 7, tpl: 30709 } } }), NOW)
+    expect(r).toMatchObject({ ok: true, error: null })
+    expect(r.counts).toMatchObject({ ballerz_read: 1, ballerz_written: 1, sneakers_read: 1, sneakers_written: 1, sneakers_known_before: 1, holders_retired: 0, sneaker_holders_retired: 1 })
+    const ups = db.writes.filter((w) => w.table === "flow_items" && w.op === "upsert")
+    expect(ups.flatMap((u) => (u.rows as Array<{ kind: string; nft_id: number }>).map((x) => `${x.kind}:${x.nft_id}`))).toEqual(["baller:10", "sneaker:13"])
+    const retire = db.writes.filter((w) => w.table === "flow_items" && w.op === "update")
+    expect(retire).toHaveLength(1)
+    expect(retire[0]).toMatchObject({ ids: [88], kind: "sneaker" })
   })
 
   it("a wallet batch that failed to scan fails the run and retires nothing from it", async () => {
