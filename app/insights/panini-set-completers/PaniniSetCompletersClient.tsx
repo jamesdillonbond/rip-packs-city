@@ -107,7 +107,9 @@ export default function PaniniSetCompletersClient({
 
       {rows.length === 0 ? (
         <div className="rpc-card" style={{ marginTop: 18, padding: 24, textAlign: "center", color: "var(--rpc-text-muted)", fontFamily: "var(--font-mono)", fontSize: 13 }}>
-          {sectionEmptyCopy(!failed, "Panini set completers", "No Panini set has a ranked holder yet.")}
+          {!failed && data.computedAt == null && (data.setsTotal ?? 0) === 0
+            ? "This board is being built for the first time — check back soon."
+            : sectionEmptyCopy(!failed, "Panini set completers", "No Panini set has a ranked holder yet.")}
         </div>
       ) : (
         <div className="rpc-scroll-x" {...scrollRegion("Panini set completers")} style={{ marginTop: 14, overflowX: "auto" }}>

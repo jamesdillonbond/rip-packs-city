@@ -7,12 +7,12 @@
 
 import { supabaseAdmin } from "@/lib/supabase"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
-import { fetchPaniniSetCompletionForSet, type PaniniSetCompleterRow } from "@/lib/insights/panini-set-completers"
+import { fetchPaniniSetCompletionForSet, type PaniniSetCompletion } from "@/lib/insights/panini-set-completers"
 
 export async function readPaniniSetCompletion(
   setNames: string[],
   productName: string | null,
-): Promise<PaniniSetCompleterRow[] | null> {
+): Promise<PaniniSetCompletion | null> {
   try {
     return await withBoardBudget(fetchPaniniSetCompletionForSet(supabaseAdmin, setNames, productName), "panini-set-completion")
   } catch (e) {

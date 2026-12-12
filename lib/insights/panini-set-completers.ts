@@ -124,13 +124,19 @@ export async function fetchPaniniSetCompleters(db: Db, limit = PANINI_SET_COMPLE
  * name is what both carry), so only that product's rows come back. Returns null on a failed read — the section
  * says "couldn't load", never "nobody holds this set".
  */
+export interface PaniniSetCompletion {
+  rows: PaniniSetCompleterRow[]
+  /** false = the table has never been filled, so an empty `rows` says nothing about this set. */
+  built: boolean
+}
+
 export async function fetchPaniniSetCompletionForSet(
   db: Db,
   setNames: string[],
   productName: string | null,
-): Promise<PaniniSetCompleterRow[] | null> {
+): Promise<PaniniSetCompletion | null> {
   const names = [...new Set(setNames.filter((n) => typeof n === "string" && n.trim() !== ""))]
-  if (names.length === 0) return []
+  if (names.length === 0) return { rows: [], built: true }
   try {
     let q = db.from("panini_set_completers").select(SELECT).in("set_name", names)
     if (productName) q = q.eq("product_name", productName)
@@ -139,7 +145,15 @@ export async function fetchPaniniSetCompletionForSet(
       console.error("[panini-set-completion]", error.message)
       return null
     }
-    return ((data ?? []) as unknown[]).map(toPaniniSetCompleterRow).filter((r): r is PaniniSetCompleterRow => r !== null)
+    const rows = ((data ?? []) as unknown[]).map(toPaniniSetCompleterRow).filter((r): r is PaniniSetCompleterRow => r !== null)
+    if (rows.length > 0) return { rows, built: true }
+    // No row for this set: only a statement about the set once the table has been built at all.
+    const { count, error: cErr } = await db.from("panini_set_completers").select("product_set_id", { count: "exact", head: true })
+    if (cErr || typeof count !== "number") {
+      console.error("[panini-set-completion] built check", cErr?.message ?? "no count")
+      return null
+    }
+    return { rows, built: count > 0 }
   } catch (e) {
     console.error("[panini-set-completion] threw", e instanceof Error ? e.message : String(e))
     return null

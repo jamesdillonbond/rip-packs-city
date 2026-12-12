@@ -26,8 +26,8 @@ import { candyPropertyHref, fetchCandySetProperty } from "@/lib/candy/properties
 import HeroMontage from "@/components/entity/HeroMontage"
 import { fetchPaniniSetSales, fetchPaniniProductSetSales, type PaniniSetSales } from "@/lib/panini/set-sales"
 import PaniniSetSalesBody from "@/components/entity/PaniniSetSales"
-import PaniniSetCompletion from "@/components/panini/PaniniSetCompletion"
-import type { PaniniSetCompleterRow } from "@/lib/insights/panini-set-completers"
+import PaniniSetCompletionSection from "@/components/panini/PaniniSetCompletion"
+import type { PaniniSetCompletion } from "@/lib/insights/panini-set-completers"
 import { readPaniniSetCompletion } from "@/lib/insights/panini-set-completion-server"
 import { Suspense } from "react"
 import MarketCapTile from "@/components/entity/MarketCapTile"
@@ -223,7 +223,7 @@ export default async function SetPage(props: { params: Promise<{ collection: str
     : null
   // Panini (2026-12-11): who is closest to completing this set (panini_set_completers, rebuilt daily).
   // Never throws; null = the read failed and the section says so. A product's page reads only its product.
-  const paniniCompletionP: Promise<PaniniSetCompleterRow[] | null> | null = isPanini
+  const paniniCompletionP: Promise<PaniniSetCompletion | null> | null = isPanini
     ? readPaniniSetCompletion(setNames, productSetId ? detail.product_name ?? null : null)
     : null
   try {
@@ -463,7 +463,7 @@ export default async function SetPage(props: { params: Promise<{ collection: str
       {/* ── Panini: closest to completing (2026-12-11) ───────────────────── */}
       {isPanini && (
         <Section title="Closest to Completing">
-          <PaniniSetCompletion rows={paniniCompletion} />
+          <PaniniSetCompletionSection res={paniniCompletion} />
         </Section>
       )}
 

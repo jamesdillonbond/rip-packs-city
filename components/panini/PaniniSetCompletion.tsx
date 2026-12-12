@@ -1,21 +1,26 @@
 // PaniniSetCompletion — "Closest to completing" on a Panini set page (2026-12-11), from panini_set_completers
 // (lib/insights/panini-set-completers.ts). Server-rendered; no client JS.
 //
-// HONESTY: `rows === null` is a failed read and says so ("does not mean nobody holds it"). `[]` means the set
-// has fewer than 5 players or no reader-visible holder, and says that. Every count is a floor.
+// HONESTY: `res === null` is a failed read and says so ("does not mean nobody holds it"). A table never built yet says
+// so (an empty read then says nothing about this set). `[]` on a built table means the set has fewer than 5 players or
+// no holder on Panini's serial pages, and says that. Every count is a floor.
 
 import Link from "next/link"
 import { StatCell, fmtCount } from "@/components/entity/_shared"
 import { paniniCollectorHref } from "@/lib/insights/panini-collector-href"
-import type { PaniniSetCompleterRow } from "@/lib/insights/panini-set-completers"
+import type { PaniniSetCompletion } from "@/lib/insights/panini-set-completers"
 
 const LEADERS_SHOWN = 5
 
-export default function PaniniSetCompletion({ rows }: { rows: PaniniSetCompleterRow[] | null }) {
+export default function PaniniSetCompletionSection({ res }: { res: PaniniSetCompletion | null }) {
   const muted: React.CSSProperties = { padding: "4px 0 8px", color: "var(--rpc-text-muted)", fontFamily: "var(--font-mono)", fontSize: 12 }
-  if (rows === null) {
+  if (res === null) {
     return <div role="alert" style={muted}>Couldn&rsquo;t load who is completing this set — refresh to try again. This does not mean nobody holds it.</div>
   }
+  if (!res.built) {
+    return <div style={muted}>Completion counts for Panini sets are still being built for the first time — check back soon.</div>
+  }
+  const rows = res.rows
   if (rows.length === 0) {
     return <div style={muted}>Not ranked: completion is counted for sets of 5 or more players with a holder on Panini&rsquo;s serial pages.</div>
   }

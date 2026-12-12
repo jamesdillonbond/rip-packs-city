@@ -88,6 +88,14 @@ describe("panini set completers — set page read", () => {
     expect(calls).toContainEqual(["in", ["set_name", ["Base Prizms Gold"]]])
     expect(calls).toContainEqual(["eq", ["product_name", "2026 Panini NFT Prizm World Cup Soccer"]])
   })
+  it("an empty read on an EMPTY table reports built:false (not 'this set has no holders')", async () => {
+    const { db } = fakeDb({ data: [], count: 0 })
+    expect(await fetchPaniniSetCompletionForSet(db, ["Base"], null)).toEqual({ rows: [], built: false })
+  })
+  it("an empty read on a built table reports built:true", async () => {
+    const { db } = fakeDb({ data: [], count: 3000 })
+    expect(await fetchPaniniSetCompletionForSet(db, ["Base"], null)).toEqual({ rows: [], built: true })
+  })
   it("does not filter by product on a shared set-name page", async () => {
     const { db, calls } = fakeDb({ data: [] })
     await fetchPaniniSetCompletionForSet(db, ["Base"], null)
@@ -97,17 +105,22 @@ describe("panini set completers — set page read", () => {
 
 describe("PaniniSetCompletion section", () => {
   it("a failed read says so and never claims nobody holds the set", () => {
-    const html = renderToStaticMarkup(<PaniniSetCompletion rows={null} />)
+    const html = renderToStaticMarkup(<PaniniSetCompletion res={null} />)
     expect(html).toContain("Couldn")
     expect(html).toContain("does not mean nobody holds it")
   })
   it("labels counts as floors and links leaders", () => {
     const row = toPaniniSetCompleterRow(ROW)!
-    const html = renderToStaticMarkup(<PaniniSetCompletion rows={[row]} />)
+    const html = renderToStaticMarkup(<PaniniSetCompletion res={{ rows: [row], built: true }} />)
     expect(html).toContain("at least")
     expect(html).toContain("/panini-blockchain/collection?username=Jascar")
     expect(html).toContain("10/10 · complete")
     expect(html).not.toContain("9/10 · complete")
+  })
+  it("a table never built says so instead of 'not ranked'", () => {
+    const html = renderToStaticMarkup(<PaniniSetCompletion res={{ rows: [], built: false }} />)
+    expect(html).toContain("being built for the first time")
+    expect(html).not.toContain("Not ranked")
   })
   it("the method note states counts are floors", () => {
     expect(PANINI_SET_COMPLETERS_METHOD).toMatch(/at least/)
