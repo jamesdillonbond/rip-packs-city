@@ -205,10 +205,12 @@ Trevor, 12-11 4:15 PM PT: keep pushing the MFL roadmap — features specific to 
 16. **Perf read (pg_stat_statements since go-live):** the three comparables ladders were the biggest MFL readers by total time (~10,000 s), but at today's rate (~20 calls/hour behind the 10-minute per-instance cache) they cost ~30 s/hour — left as is. `mfl_refresh_squad_stats` (daily) touches ~2.2M buffers per run, mostly a cold index walk of 421k Players; a slim-table rewrite is the lever if it nears its 90 s timeout. `get_mfl_listings_status` is 86 ms warm (its 3.4 s mean was cold IO).
 17. **Overview season-turn notice:** for 45 days after `get_mfl_last_age_turn()` reports a turn, the intro says MFL's season turned on that date. Nothing to switch on at the turn.
 
+**12-12 morning read (7:40 PM PT 12-11 → 7:40 AM PT 12-12):** every listings-cache run succeeded (36 of 36; rebuilt once, on the 10:40 PM PT walk, 4,207 listings); the hourly Pack-returns refresh and the 5:24 AM PT multiplier fit ran on the new bodies; CI green on the last 8 commits on `main`. ⚠ **The "Players age a year at a season turn" premise behind items 9, 11 and 17 is not supported by the first data.** The age log caught 6 Players one year older among the 539 re-read at 10:18 PM PT 12-11, each last read 12-06/07. A turn would age nearly all of them at once; 6 of 539 over ~5 days is about the rate you would expect if each Player ages on its own date (539 × 5 / 365 ≈ 7). So MFL ages may move continuously, Player by Player. The turn detector needs ≥ 200 Players re-read older on one Pacific day, so it cannot fire on this trickle: items 9, 11 and 17 stay inert, and an age read days ago is at most a few days stale. A scheduled read on Mon 12-21 (this collection's Next list) settles it with two more weeks of the log.
+
 **Next:**
-- At the season turn: Player pages (item 9) and the multiplier fit (item 11) handle it automatically. Check the first fit after the turn by hand (band counts should shift younger, as in the planted control). 14,258 Players have an age (12-11), against 5,620 on 12-06.
+- Settle how MFL ages Players (scheduled check, Mon 12-21 ~10:23 AM PT): if ages move Player by Player, re-word items 9/17 (and the "Players age a year at a turn" copy) or retire them; if a season turn does age everyone, the detector, Player pages and multiplier fit already handle it — eyeball the first fit after it. 14,258 Players have an age (12-11), against 5,620 on 12-06.
 - The Chrome reader skipped its 12-11 3:47 PM PT run (no `mfl_api_sync_runs` row; 12-10's two runs completed). The 30-hour watch will flag a second miss. Walk length is growing with the market (136 pages on 12-08, 186 on 12-10, ~11 min at 3.5 s a page), still inside the 30-minute token.
-- Season-turn liquidity: a turn ages every Player at once; read sales by age band across it.
+- Season-turn liquidity: only if a turn does age every Player at once — read sales by age band across it.
 
 ## UI flow
 
