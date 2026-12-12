@@ -52,7 +52,8 @@ export function sneakerTitle(s: Pick<SneakerRow, "sneaker_number" | "title">): s
   return s.sneaker_number != null ? `Sneaker #${s.sneaker_number}` : (s.title ?? "Sneaker")
 }
 
-export const sneakerHref = (templateId: number | string): string => `/ballerz/item/sneaker/t${templateId}`
+// The page URL lives in format.ts (pure) so client modules never load lib/supabase through this file.
+export { sneakerHref } from "@/lib/flow-items/format"
 
 export const SNEAKERZ_SORTS = ["number", "rarity", "jump", "drip"] as const
 export type SneakerzSort = (typeof SNEAKERZ_SORTS)[number]

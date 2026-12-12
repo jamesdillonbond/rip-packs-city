@@ -118,3 +118,8 @@ export function mergePulledPackTypes(byPack: Array<{ templateId: number | null; 
   }
   return [...m.entries()].map(([name, opened]) => ({ name, opened })).sort((a, b) => b.opened - a.opened || a.name.localeCompare(b.name))
 }
+
+/** A Sneaker's own page (2026-12-11), keyed by Gaia template like a Baller's. Pure, so client modules can import it. */
+export function sneakerHref(templateId: number | string): string {
+  return `/ballerz/item/sneaker/t${templateId}`
+}
