@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 8:02 AM PT — ⚡ code + DB — Top Shot Big Nights, `/insights/big-nights` (Cowork cloud; Trevor: "Keep going")
+
+- **DB (applied)**: `20261212154254_audit_20261212_topshot_nba_nights` — table `topshot_nba_nights` (RLS, anon SELECT), SECDEF writer `refresh_topshot_nba_nights(p_days)` (anon EXECUTE revoked, verified false), view `v_insights_topshot_nba_nights` (security_invoker); `…154333_…_cron` — pg_cron 1016 `rpc-topshot-nba-nights` hourly at :14, one statement, pipeline `topshot-nba-nights`; `…154408_…_night_dates` — view `v_insights_topshot_nba_night_dates`. Backfilled 8 nights (749 rows, 7.2 s warm).
+- **Code**: board page + client, `/api/public/insights/big-nights`, `lib/insights/nba-nights-board.ts`, registry/sitemap/llms/IA/hub/smoke registrations, concierge `get_insight_board` board `big_nights`; tests (lib, route, fetchers, component, concierge). Box scores only — projections are not published.
+- **Revert**: `git revert` the code commit (find by message "Big Nights"); DB: `SELECT cron.unschedule('rpc-topshot-nba-nights'); DROP VIEW public.v_insights_topshot_nba_night_dates; DROP VIEW public.v_insights_topshot_nba_nights; DROP FUNCTION public.refresh_topshot_nba_nights(integer); DROP TABLE public.topshot_nba_nights;`
+
 ### 2026-12-12 · 7:59 AM PT — ⚡ code — Candy Printing Premiums counts a set's editions first: overnight queue item 13 shipped (Claude Code cloud; Trevor: "Do everything you can")
 - **Why:** a Candy set over `MAX_EDITIONS` (600) is skipped by design, but the section found that out by reading 1,000 editions with `maxPages: 1` and a `label`, so `fetchAllPaged` logged `hit maxPages=1; result is partial` as an ERROR on every such set page: 20 lines from 12 users overnight, the top Vercel error group (12-12 overnight handoff item 13).
 - **What:** `lib/candy/printing-premiums-server.ts` runs a `head: true` exact count with the same filters first; over 600 the section is skipped and the capped read never runs. A failed or missing count is `{ ok: false }`, never 0. The render is unchanged. Measured on the largest Candy set (4,996 editions): 774 buffers, ~6 ms.
