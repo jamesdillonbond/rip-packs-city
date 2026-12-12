@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 8:17 PM PT — ⚡ code — ESLint ratchet back to baseline (150): react-hooks/purity in the MFL overview + prefer-const in a Panini test (Cowork cloud; Trevor: "Do it all")
+
+- `components/item-collection/ItemViews.tsx`: the season-turn notice's `Date.now()` moved into a module helper (`recentSeasonTurn`) — it had grown react-hooks/purity 6 → 7 (mine, 8:02 PM).
+- `__tests__/api-panini-set-progress.test.ts` (Panini session, bded01d6): `let { status, json }` → `const first` + `let json`; prefer-const was a new rule at 1. Test still 23/23.
+- Local `npm run lint:ratchet`: 150 violations, baseline 150. Revert: revert this commit.
+
 ### 2026-12-11 · 8:10 PM PT — ⚡ code — BALLERZ: H-O-R-S-E results and the Pickup court from the chain; Rumble weeks numbered from 1 everywhere (Cowork cloud; Trevor: "Keep going")
 
 - **What:** the Streetball summary script also returns StreetballHorse.getRecent() (each side's Baller + the Sneaker it laced, winner, letters), getOpenChallenges() and StreetballPickup.getWaiting() (checked on mainnet 7:58 PM PT: 8 recent games, 0 open, 3 Ballerz waiting). Baller page: its recent H-O-R-S-E games ("beat Baller #2935 (H to H-O-R-S-E), laced Sneaker NFT #28422") and "on the Pickup court right now"; Sneaker page: H-O-R-S-E games it was laced in; overview: the squad on court and the latest results (+ open challenges). The overview numbered Rumble weeks from 1 and the Baller/Sneaker lists from 0 — both now from 1. Cache key → v3.
