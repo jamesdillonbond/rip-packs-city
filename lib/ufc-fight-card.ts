@@ -131,3 +131,29 @@ export function fightCardWhen(iso: string | null, timeZone?: string): string | n
   const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone })
   return `${day} · ${time}`
 }
+
+/**
+ * A fighter name as a comparable key — the TS twin of public.ufc_name_key(): accents folded, "." and apostrophes
+ * dropped, every other non-alphanumeric run a single space ("José Aldo" = "Jose Aldo", "T.J. Dillashaw" = "TJ Dillashaw").
+ */
+export function ufcNameKey(name: string | null | undefined): string {
+  return (name ?? "")
+    .normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[.'’]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+}
+
+/** The name keys of the card's fighters who have UFC Strike editions (the sniper's "on this card" filter). */
+export function cardFighterKeys(card: UfcFightCard): Set<string> {
+  const keys = new Set<string>()
+  for (const b of card.bouts) for (const f of b.fighters) if (f.editions > 0) keys.add(ufcNameKey(f.rpcName ?? f.name))
+  return keys
+}
+
+/** Short event label for a chip: "UFC 335" from "UFC 335: Oliveira vs. Lopes"; the whole name when there is no colon. */
+export function fightCardShortName(eventName: string): string {
+  const i = eventName.indexOf(":")
+  return (i > 0 ? eventName.slice(0, i) : eventName).trim()
+}

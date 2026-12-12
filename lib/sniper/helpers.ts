@@ -4,6 +4,7 @@
 // extracted verbatim in the Phase 1 structural refactor of
 // app/(collections)/[collection]/sniper/page.tsx. No logic changes.
 
+import { ufcNameKey } from "@/lib/ufc-fight-card";
 import type { CSSProperties } from "react";
 import { marketplaceMomentUrl, dapperMarketMomentUrl } from "@/lib/collections";
 import { PINNACLE_VARIANT_COLORS, PINNACLE_VARIANT_LABELS } from "@/lib/pinnacle/pinnacleTypes";
@@ -46,6 +47,8 @@ export interface SniperDealFilterOpts {
   team?: string | null;
   /** exact `studio` match (Disney Pinnacle); "all"/empty is a no-op */
   studio?: string | null;
+  /** UFC Strike (2026-12-11): only these fighters (name keys from lib/ufc-fight-card ufcNameKey); null/absent is a no-op */
+  fighterKeys?: Set<string> | null;
   /** keep only chase editions (`isChaser === true`) */
   chaserOnly?: boolean;
   /**
@@ -256,6 +259,7 @@ export function filterSniperDeals(deals: SniperDeal[], opts: SniperDealFilterOpt
     if (team && (d.teamName ?? "").trim().toLowerCase() !== team) return false;
     if (studio && (d.studio ?? "").trim().toLowerCase() !== studio) return false;
     if (opts.chaserOnly && d.isChaser !== true) return false;
+    if (opts.fighterKeys && !opts.fighterKeys.has(ufcNameKey(d.playerName))) return false;
     if (q) {
       if (
         !textIncludes(d.playerName, q) &&

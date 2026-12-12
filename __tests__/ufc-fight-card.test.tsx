@@ -157,3 +157,30 @@ describe("UfcFightCardPanel", () => {
     expect(el.querySelectorAll('[data-testid="ufc-fight-card-win"]').length).toBe(1)
   })
 })
+
+describe("ufcNameKey / cardFighterKeys (sniper 'on this card' filter, 2026-12-11)", () => {
+  it("matches public.ufc_name_key on the live catalogue's awkward spellings", async () => {
+    const { ufcNameKey } = await import("@/lib/ufc-fight-card")
+    expect(ufcNameKey("Sean O'Malley")).toBe("sean omalley")
+    expect(ufcNameKey("Da'Mon Blackshear")).toBe("damon blackshear")
+    expect(ufcNameKey("Benoit Saint-Denis")).toBe("benoit saint denis")
+    expect(ufcNameKey("Khalil Rountree Jr.")).toBe("khalil rountree jr")
+    expect(ufcNameKey("José Aldo")).toBe("jose aldo")
+    expect(ufcNameKey("Roque Conceição")).toBe("roque conceicao")
+  })
+  it("keys only fighters with UFC Strike editions, by their catalogue name", async () => {
+    const { cardFighterKeys, fightCardShortName } = await import("@/lib/ufc-fight-card")
+    const p = parseUfcFightCard(rawCard())
+    if (!p.ok || !p.card) throw new Error("no card")
+    expect([...cardFighterKeys(p.card)]).toEqual(["charles oliveira"])
+    expect(fightCardShortName("UFC 335: Oliveira vs. Lopes")).toBe("UFC 335")
+    expect(fightCardShortName("Noche UFC")).toBe("Noche UFC")
+  })
+  it("the sniper filter keeps only the card's fighters, and no option is a no-op", async () => {
+    const { filterSniperDeals } = await import("@/lib/sniper/helpers")
+    const row = (playerName: string) => ({ playerName, setName: "", teamName: "", discount: 0, source: "ufc_aptos" }) as never
+    const rows = [row("Charles Oliveira"), row("Conor McGregor")]
+    expect(filterSniperDeals(rows, { fighterKeys: new Set(["charles oliveira"]) }).length).toBe(1)
+    expect(filterSniperDeals(rows, {}).length).toBe(2)
+  })
+})
