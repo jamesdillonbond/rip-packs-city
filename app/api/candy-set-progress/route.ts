@@ -50,6 +50,7 @@ import { isSolanaAddress } from "@/lib/address"
 // The name-suffix derivation the Collection tab already uses — not a fresh copy.
 import { parallelFromEditionName } from "@/lib/collection/server-moment"
 import { CANDY_PUBLISHED_CHECKLIST_PLAYERS } from "@/lib/chains/solana/candy-checklist"
+import { readCandySetRanks, type CandySetRank } from "@/lib/candy/set-ranks"
 
 export const dynamic = "force-dynamic"
 // Above the 8 s per-read bound × the handful of reads, so the lambda cannot
@@ -417,6 +418,21 @@ export async function GET(req: NextRequest) {
 
     sets.sort((a, b) => b.completionPct - a.completionPct)
 
+    // 2026-12-11 (Panini parity): the wallet's place among every census holder of each ranked set (sets of 5+
+    // players), from the same daily snapshot as the set pages' "Closest to Completing". A side read: a failure
+    // withholds only the ranks (`ranksError: true`), never the tracker.
+    const ranksRead = await readCandySetRanks(
+      { rpc: (fn, args) => boundedRead((supabaseAdmin as any).rpc(fn, args), "candy-set-progress/ranks") },
+      wallet,
+    )
+    if (!ranksRead.ok) console.error("[candy-set-progress] ranks read failed")
+    const rankOf = (setId: string): Pick<CandySetRank, "rank" | "holders" | "countedAt"> | null => {
+      if (!ranksRead.ok) return null
+      const r = ranksRead.ranks.get(setId)
+      return r ? { rank: r.rank, holders: r.holders, countedAt: r.countedAt } : null
+    }
+    const rankedSets = sets.map((s) => ({ ...s, holderRank: rankOf(s.setId) }))
+
     // Candy's PUBLISHED checklist can name players RPC has never seen a minted
     // card for (3 on 2026-09-25). Computed live against the catalog read above,
     // so the list empties itself when a card for one of them is indexed.
@@ -434,7 +450,8 @@ export async function GET(req: NextRequest) {
         notStartedSets: sets.filter((s) => s.completionPct === 0).length,
         asksAsOf: newestAskStamp === null ? null : new Date(newestAskStamp).toISOString(),
         publishedChecklist: { total: CANDY_PUBLISHED_CHECKLIST_PLAYERS.length, notIndexed },
-        sets,
+        sets: rankedSets,
+        ranksError: !ranksRead.ok,
         generatedAt: new Date().toISOString(),
       },
       { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },

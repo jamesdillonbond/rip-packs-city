@@ -24,7 +24,12 @@ vi.mock("next/link", () => ({
 }))
 vi.mock("@/components/MomentMedia", () => ({ default: () => <div data-testid="moment-media" /> }))
 vi.mock("@/components/marketplace-status", () => ({ MarketplaceStatusBanner: () => null }))
-vi.mock("@/lib/owner-key", () => ({ getOwnerKey: () => "0xmine" }))
+vi.mock("@/lib/owner-key", () => ({
+  getOwnerKey: () => "0xmine",
+  // 2026-12-11: the Candy (Solana) arm reads a chain-scoped key.
+  getOwnerKeyForChain: (chain: string | null | undefined) => (chain === "solana" ? "1BWutmTvYPwDtmw9abTkS4Ssr8no61spGAvW1X6NDix" : "0xmine"),
+  ownerKeyMatchesChain: () => true,
+}))
 vi.mock("@/lib/profile/saved-wallet-for-collection", () => ({
   fetchSavedWalletForCollection: async () => null,
 }))
@@ -283,6 +288,27 @@ describe("CollectionSetsClient — the tracker", () => {
     expect(txt).toMatch(/S1/)
     // 2026-11-24 re-pin: All Day series 6 is the contract's "Historical (2024 Release)" → compact "Hist '24".
     expect(txt).toMatch(/Hist '24/)
+  })
+
+  it("Candy: a ranked set shows the wallet's rank among holders; an unranked one shows none; a failed read says so (12-11)", async () => {
+    mount(() => json(200, RESP({
+      sets: [
+        SET({ setId: "r", setName: "Ranked Set", holderRank: { rank: 3, holders: 542, countedAt: "2026-12-11T11:23:00Z" } }),
+        SET({ setId: "u", setName: "Unranked Set", holderRank: null }),
+      ],
+      ranksError: false,
+    })), "candy-mlb")
+    await waitFor(() => expect(document.body.textContent).toMatch(/Ranked Set/))
+    const ranks = screen.getAllByTestId("set-holder-rank")
+    expect(ranks).toHaveLength(1)
+    expect(ranks[0].textContent).toBe("RANK #3 OF 542 HOLDERS")
+    expect(ranks[0].getAttribute("title")).toMatch(/counted Dec 11/)
+    expect(screen.queryByTestId("candy-ranks-error")).toBeNull()
+    cleanup()
+    mount(() => json(200, RESP({ sets: [SET({ holderRank: null })], ranksError: true })), "candy-mlb")
+    await waitFor(() => expect(document.body.textContent).toMatch(/Archive Set/))
+    expect(screen.getByTestId("candy-ranks-error").textContent).toMatch(/Couldn.t load your ranks/)
+    expect(screen.queryByTestId("set-holder-rank")).toBeNull()
   })
 
   it("⚠ the Top Shot 'Completed Sets' caveat appears on Top Shot only", async () => {

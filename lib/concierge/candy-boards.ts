@@ -109,11 +109,18 @@ export async function readCandySetCompletionForConcierge(
         every_missing_slot_priced: s.costConfidence === "high",
         cheapest_single_ask_usd: num(s.lowestSingleAsk),
         bottleneck: s.bottleneckPrice != null ? { player: s.bottleneckPlayerName ?? null, ask_usd: num(s.bottleneckPrice) } : null,
+        // 2026-12-11: rank among every census holder of the set by players held (sets of 5+ players; daily).
+        rank_among_holders: s.holderRank && typeof s.holderRank === "object" ? num((s.holderRank as Record<string, unknown>).rank) : null,
+        holders: s.holderRank && typeof s.holderRank === "object" ? num((s.holderRank as Record<string, unknown>).holders) : null,
+        rank_counted_at: s.holderRank && typeof s.holderRank === "object" ? ((s.holderRank as Record<string, unknown>).countedAt ?? null) : null,
         rainbow_printings_owned: num(s.ownedPrintings),
         printings_total: num(s.totalPrintings),
         cheapest_missing: Array.isArray(s.missing) ? (s.missing as Record<string, unknown>[]).slice(0, 8).map(piece) : [],
       })),
       sets_tab_url: tabUrl,
+      rank_note: body.ranksError === true
+        ? "The rank read failed — do not state any rank or holder count for this wallet; say it could not be loaded."
+        : "rank_among_holders is the wallet's place among every collector holding a card of that set, by players held, counted once a day from the chain (rank_counted_at); null means the set is not ranked (fewer than 5 players) — never call that 'unranked last'.",
       how_to_read:
         "A Candy set slot is a PLAYER (100 in the 2026 ICONs set); the five-colour Rainbow cards are extra printings of five of those players — depth, not slots. cost_to_finish sums the cheapest live Magic Eden ask per missing slot; when every_missing_slot_priced is false, some missing players have no live ask, so the cost is a lower bound — say so. Quote the numbers; never call a set cheap or a good buy.",
       note: "RPC is read-only — link the Sets tab; never offer to buy.",

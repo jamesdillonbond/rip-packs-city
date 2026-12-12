@@ -72,6 +72,9 @@ interface SetProgress {
    *  Only the Pinnacle backend sends them today. */
   totalPrintings?: number;
   ownedPrintings?: number;
+  /** Candy only (2026-12-11): this wallet's place among every census holder of the set, by players held,
+   *  from the daily snapshot. null = the set is not ranked (fewer than 5 players) or not counted yet. */
+  holderRank?: { rank: number; holders: number; countedAt: string } | null;
 }
 
 interface SetsResponse {
@@ -85,6 +88,8 @@ interface SetsResponse {
   generatedAt: string;
   /** Candy only: the published checklist, and its players RPC has no card for. */
   publishedChecklist?: { total: number; notIndexed: string[] };
+  /** Candy only: the holder-rank read failed — ranks are withheld, the rest of the tracker stands. */
+  ranksError?: boolean;
   /** Set when the route could not ask this question of this wallet (e.g. Top
    *  Shot's tracker given a non-Flow address): `sets: []` is then NOT "none". */
   reason?: string;
@@ -92,6 +97,13 @@ interface SetsResponse {
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+
+/** An absolute PT day ("Dec 11") — the reader's clock never enters render. */
+function ptDay(iso: string): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "recently";
+  return new Date(t).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric" });
+}
 
 type SortKey = "completion" | "cost" | "name";
 type FilterKey = "all" | "complete" | "in_progress" | "not_started";
@@ -531,6 +543,11 @@ export default function CollectionSetsClient({ collection }: { collection: strin
                       {" "}Candy&apos;s published checklist names {data.publishedChecklist.total} players; RPC has not seen a minted card for{" "}
                       {data.publishedChecklist.notIndexed.join(", ")}, so they are not counted here yet.
                     </>
+                  ) : null}
+                  {" "}&ldquo;Rank&rdquo; is your place among every collector holding a card of the set, by players held, counted once a day from the chain &mdash; it can trail a recent buy; sets of fewer than 5 players are not ranked.{" "}
+                  <Link href="/insights/candy-set-completers" prefetch={false} style={{ color: "var(--rpc-red-text)" }}>Every Candy set &rarr;</Link>
+                  {data.ranksError ? (
+                    <span data-testid="candy-ranks-error">{" "}Couldn&rsquo;t load your ranks just now &mdash; the rest of this page is unaffected.</span>
                   ) : null}
                 </>
               ) : (
@@ -983,7 +1000,7 @@ function SetCard({
           </span>
         </div>
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: printingDepth ? 4 : 12 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: printingDepth || set.holderRank ? 4 : 12 }}>
           <span style={{ fontFamily: monoFont, fontSize: 11, color: c.muted, letterSpacing: "0.04em" }}>
             {set.ownedCount} / {set.totalEditions} OWNED
           </span>
@@ -997,10 +1014,19 @@ function SetCard({
             Pinnacle Standard and its Golden differ ~13x in price, so a
             completionist wants both numbers and must never see them mixed. */}
         {printingDepth && (
-          <div style={{ fontFamily: monoFont, fontSize: 9, color: c.muted, letterSpacing: "0.06em", marginBottom: 12 }}>
+          <div style={{ fontFamily: monoFont, fontSize: 9, color: c.muted, letterSpacing: "0.06em", marginBottom: set.holderRank ? 4 : 12 }}>
             {printingDepth}
           </div>
         )}
+        {set.holderRank ? (
+          <div
+            data-testid="set-holder-rank"
+            title={`Your place among the ${set.holderRank.holders.toLocaleString("en-US")} collectors holding a card of this set, by players held — counted ${ptDay(set.holderRank.countedAt)}`}
+            style={{ fontFamily: monoFont, fontSize: 9, color: c.muted, letterSpacing: "0.06em", marginBottom: 12 }}
+          >
+            RANK #{set.holderRank.rank.toLocaleString("en-US")} OF {set.holderRank.holders.toLocaleString("en-US")} HOLDERS
+          </div>
+        ) : null}
 
         <div style={{ display: "flex", gap: 8 }}>
           <button

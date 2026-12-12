@@ -20,6 +20,7 @@ const state: {
   fmv: { data: Row[] | null; error: any }
   floor: { data: Row[] | null; error: any }
   walks: { data: Row[] | null; error: any }
+  ranks: { data: Row[] | null; error: any }
 } = {
   editions: [],
   owned: [],
@@ -29,7 +30,9 @@ const state: {
   // Re-pinned 2026-11-14: a wallet holding no Candy now needs a clean-walk stamp
   // for "0 of 100" to be an answer. The default premise is a WALKED wallet.
   walks: { data: [{ wallet_address: "x" }], error: null },
+  ranks: { data: [], error: null },
 }
+const rpcCalls: Array<[string, Record<string, unknown>]> = []
 const calls = { editions: 0, owned: 0 }
 const ownedFilters: Array<[string, unknown]> = []
 
@@ -65,7 +68,15 @@ vi.mock("@/lib/supabase", () => {
     }
     return b
   }
-  return { supabaseAdmin: { from: (t: string) => builder(t) } }
+  return {
+    supabaseAdmin: {
+      from: (t: string) => builder(t),
+      rpc: (fn: string, args: Record<string, unknown>) => {
+        rpcCalls.push([fn, args])
+        return Promise.resolve(fn === "get_candy_set_ranks" ? state.ranks : { data: null, error: { message: "unknown rpc" } })
+      },
+    },
+  }
 })
 
 import { GET, CANDY_FLOOR_MAP_STALE_HOURS } from "@/app/api/candy-set-progress/route"
@@ -106,6 +117,8 @@ beforeEach(() => {
   state.fmv = { data: [], error: null }
   state.floor = { data: [], error: null }
   state.walks = { data: [{ wallet_address: "x" }], error: null }
+  state.ranks = { data: [], error: null }
+  rpcCalls.length = 0
 })
 
 async function body(url = URL_OK) {
@@ -290,5 +303,44 @@ describe("GET /api/candy-set-progress", () => {
     expect(status).toBe(200)
     expect(json.sets[0].totalMissingCost).toBeNull()
     expect(json.sets[0].asksEnriched).toBe(false)
+  })
+
+  // 2026-12-11 (Panini parity): the wallet's rank among census holders, per ranked set.
+  describe("holder ranks", () => {
+    const rankRow = (over: Row = {}) => ({ set_id: SET, set_name: "2026 MLB Base Series ICONs", players: 100, owned_players: 1, rank: 3, holders: 542, counted_at: "2026-12-11T11:23:00Z", ...over })
+    it("attaches a set's rank, read with the base58 key VERBATIM", async () => {
+      state.editions = [page([ed("aaron-judge")])]
+      state.owned = [page([{ moment_id: "m1", edition_key: "aaron-judge", serial_number: 7, is_locked: false }])]
+      state.ranks = { data: [rankRow()], error: null }
+      const { status, json } = await body()
+      expect(status).toBe(200)
+      expect(json.ranksError).toBe(false)
+      expect(json.sets[0].holderRank).toEqual({ rank: 3, holders: 542, countedAt: "2026-12-11T11:23:00Z" })
+      expect(rpcCalls).toEqual([["get_candy_set_ranks", { p_wallet: WALLET }]])
+    })
+    it("an unranked set carries null, not a made-up rank", async () => {
+      state.editions = [page([ed("aaron-judge")])]
+      state.ranks = { data: [], error: null }
+      const { json } = await body()
+      expect(json.ranksError).toBe(false)
+      expect(json.sets[0].holderRank).toBeNull()
+    })
+    it("a FAILED rank read withholds ranks and says so — the tracker still answers", async () => {
+      state.editions = [page([ed("aaron-judge")])]
+      state.owned = [page([{ moment_id: "m1", edition_key: "aaron-judge", serial_number: 7, is_locked: false }])]
+      state.ranks = { data: null, error: { message: "boom" } }
+      const { status, json } = await body()
+      expect(status).toBe(200)
+      expect(json.ranksError).toBe(true)
+      expect(json.sets[0].ownedCount).toBe(1)
+      expect(json.sets[0].holderRank).toBeNull()
+    })
+    it("a malformed rank row fails the whole read rather than showing a partial set of ranks", async () => {
+      state.editions = [page([ed("aaron-judge")])]
+      state.ranks = { data: [rankRow(), rankRow({ set_id: "other", rank: 0 })], error: null }
+      const { json } = await body()
+      expect(json.ranksError).toBe(true)
+      expect(json.sets[0].holderRank).toBeNull()
+    })
   })
 })

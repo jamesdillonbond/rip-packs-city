@@ -61,6 +61,19 @@ describe("readCandySetCompletionForConcierge", () => {
     expect(out).not.toContain("HIGH")
     expect(out).not.toMatch(/confidence/i)
   })
+  it("carries the wallet's holder rank per set, and forbids stating one when the rank read failed (12-11)", async () => {
+    const set = (over: Record<string, unknown>) => ({ setName: "S", totalEditions: 100, ownedCount: 98, missingCount: 2, completionPct: 98, missing: [], ...over })
+    const ok = JSON.parse(await readCandySetCompletionForConcierge(BASE, SOL, jsonFetch({
+      sets: [set({ holderRank: { rank: 4, holders: 542, countedAt: "2026-12-11T11:23:00Z" } }), set({ setName: "T", holderRank: null })],
+      ranksError: false,
+    }).f))
+    expect(ok.sets[0]).toMatchObject({ rank_among_holders: 4, holders: 542, rank_counted_at: "2026-12-11T11:23:00Z" })
+    expect(ok.sets[1]).toMatchObject({ rank_among_holders: null, holders: null })
+    expect(ok.rank_note).toMatch(/not ranked/)
+    const bad = JSON.parse(await readCandySetCompletionForConcierge(BASE, SOL, jsonFetch({ sets: [set({ holderRank: null })], ranksError: true }).f))
+    expect(bad.status).toBe("ok")
+    expect(bad.rank_note).toMatch(/do not state any rank/)
+  })
   it("a failed read is an error, never 'no set progress'", async () => {
     const { f } = jsonFetch({ error: "x" }, 503)
     expect(JSON.parse(await readCandySetCompletionForConcierge(BASE, SOL, f)).status).toBe("error")
