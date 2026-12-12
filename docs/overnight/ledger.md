@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 5:50 PM PT — 🗄 migrations `20261212014837` · `20261212014852` · `20261212014955` + ⚡ code — Panini Set Completers refresh applied (owner slices); Sets tab shows players held and rank (Cowork cloud; Trevor: "Keep going")
+
+- **Applied (Trevor present to confirm):** `20261212014837` — `refresh_panini_set_completers_step(90)` + `rebuild_panini_set_completers()` (SECURITY DEFINER, anon/authenticated EXECUTE false, verified), job 1003 `rpc-panini-set-completers` as `cron_heavy` at :06/:16/…/:56; a finished cycle rests 20 h. `20261212014852` drops the unscheduled one-pass `refresh_panini_set_completers()`. The 5:10 PM entry's "not applied" line is superseded.
+- **New:** `get_panini_set_ranks(username, product)` (`20261212014955`, service role only) and a "Players · rank" column on the Panini Sets tab for a seen username ("290 of 300 · #3 of 41"); a failed rank read says so and leaves the rest of the table (`ranks: null`, `ranks_error`). Tests: `api-panini-set-progress`, `component-PaniniSetProgress`.
+- **Verify:** `select * from panini_set_completers_state` — cursor advancing each tick, `last_step.seconds` ≤ ~120; first cycle published when `last_cycle_completed_at` is set; then the board and set pages show rows.
+- **Revert:** `SET LOCAL ROLE cron_heavy; SELECT cron.unschedule('rpc-panini-set-completers'); RESET ROLE; DROP FUNCTION public.refresh_panini_set_completers_step(integer); DROP FUNCTION public.rebuild_panini_set_completers(); DROP FUNCTION public.get_panini_set_ranks(text, integer);` and revert the commit by message ("panini: sets tab players and rank").
+
 ### 2026-12-11 · 5:52 PM PT — ⚡ code — concierge reads NFL All Day supply (`get_insight_board` board `allday_supply`) (Cowork cloud; Trevor: "Keep going")
 
 - New board on the concierge's `get_insight_board`: per-tier minted / burned / sealed in packs / collector-held / locked from the daily supply record (`fetchAllDaySupply`, same read as the scarcity page's panel), with `issuance_ended`, `has_history` and `*_since_base` that stay null until the record has an earlier day (the tool text forbids a "since" figure before then). Before this the concierge had no All Day burn / sealed-pack totals to answer from.

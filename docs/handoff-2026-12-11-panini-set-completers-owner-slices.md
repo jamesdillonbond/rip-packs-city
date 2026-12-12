@@ -1,5 +1,7 @@
 # Handoff — Panini Set Completers: apply the owner-sliced refresh (2026-12-11, Cowork cloud)
 
+> ✅ **APPLIED 2026-12-11 ~5:50 PM PT** with Trevor present: `20261212014837` (functions + job 1003), `20261212014852` (one-pass function dropped). Nothing below is left to apply; the steps stay as the verify list.
+
 **Why this is a handoff.** The board, its JSON twin, the set-page section and the concierge board are live on `main`, but `panini_set_completers` is still EMPTY. The one-pass refresh (`refresh_panini_set_completers()`) cannot finish in `cron_heavy`'s 600 s: the 4:33 PM PT run (heap scan) and the 4:52 PM PT run (index-only scan, migration `20261212003947`) both died reading `panini_card_serials` under the evening IO spell (~10 ms a random read; 300 owners = 754 block reads = 7.7 s). Its jobs are unscheduled (`20261212010648`).
 
 The fix splits the work by OWNER: `refresh_panini_set_completers_step(90)` walks the owner index from a cursor in 200-owner slices for 90 s per call, writes players held per (owner, product, set) into `panini_set_owner_counts`, and at the end of a cycle rebuilds the public table (`rebuild_panini_set_completers()`). A finished cycle rests 20 h. Its tables are already applied (`20261212010543`). **The two functions and the schedule were held at the Supabase MCP's confirmation prompt** (the prompt was auto-cancelled with Trevor away; nothing ran), so they are below to apply.
