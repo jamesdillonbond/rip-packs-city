@@ -38,6 +38,7 @@ const reads = {
   mult: vi.fn(),
   freshByAge: [] as unknown[],
   rarity: vi.fn(),
+  similar: vi.fn(),
 }
 // Streetball reads the chain (lib/flow-items/streetball.ts); no network in a unit test.
 const streetball = vi.hoisted(() => ({ summary: vi.fn() }))
@@ -71,6 +72,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readMflPlayerRatingChange: (...a: unknown[]) => reads.change(...a),
     readMflAgeMultipliers: (...a: unknown[]) => reads.mult(...a),
     readMflRatingRarity: (...a: unknown[]) => reads.rarity(...a),
+    readMflSimilarListings: (...a: unknown[]) => reads.similar(...a),
     readItem: (...a: unknown[]) => reads.item(...a),
     readBallerz: (...a: unknown[]) => reads.ballerz(...a),
     readBallerzFacets: (...a: unknown[]) => reads.facets(...a),
@@ -131,6 +133,8 @@ beforeEach(() => {
   reads.mult.mockResolvedValue({ ok: true, value: [] })
   reads.freshByAge = []
   reads.rarity.mockResolvedValue({ ok: false, error: "not mocked" })
+  reads.similar.mockReset()
+  reads.similar.mockResolvedValue({ ok: true, value: null })
   reads.squads.mockReset()
   reads.squads.mockResolvedValue({ ok: true, value: { holders: 0, playerHolders: 0, players: 0, clubs: 0, packs: 0, systemPlayers: 0, unrankedPlayers: 0, unrankedAccounts: 0, oldestCheck: null, newestCheck: null, top: [], strongest: [] } })
   reads.search.mockReset()
@@ -843,5 +847,41 @@ describe("2026-12-06 — MFL: risers, the Player catalog, age-aware comparables"
     expect(out).toContain("of about the same age when minted")
     expect(out).toContain("no range is raised for a young Player")
     expect(out).not.toContain("Age is not in the comparison yet")
+  })
+})
+
+describe("2026-12-11 — Listed now on an MFL Player page", () => {
+  const walk = new Date(Date.now() - 3 * 3600_000).toISOString()
+  const l = (over: Record<string, unknown>) => ({ listingId: 1, playerId: 5, name: "Other CB", overall: 81, positions: ["CB"], age: 26, priceUsd: 22, listedAt: walk, isThisPlayer: false, ...over })
+
+  it("lists this Player's own price first and the cheapest others, worded as the 3-day census", async () => {
+    reads.similar.mockResolvedValue({ ok: true, value: { walkFinishedAt: walk, openInGroup: 4, rows: [l({ listingId: 9, playerId: 93952, name: "Satoshi Miyoshi", priceUsd: 40, isThisPlayer: true }), l({})] } })
+    const out = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
+    expect(reads.similar).toHaveBeenCalledWith(93952, 8)
+    expect(out).toContain('data-similar="ok"')
+    expect(out).toContain("This Player is listed for $40")
+    expect(out).toContain("3 other DEF Players rated 81 are listed; the 1 cheapest:")
+    expect(out).toContain("Other CB")
+    expect(out).toContain("created in the 3 days before")
+  })
+
+  it("three states: a stale census says it can't tell (never 'none listed'); a failed read is unavailable; a fresh empty census says none", async () => {
+    reads.similar.mockResolvedValue({ ok: true, value: null })
+    let out = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
+    expect(out).toContain('data-similar="stale"')
+    expect(out).not.toContain("is listed.")
+    reads.similar.mockResolvedValue({ ok: false, error: "timeout" })
+    out = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
+    expect(out).toContain('data-similar="unavailable"')
+    expect(out).not.toContain("No DEF Player")
+    reads.similar.mockResolvedValue({ ok: true, value: { walkFinishedAt: walk, openInGroup: 0, rows: [] } })
+    out = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
+    expect(out).toContain("No DEF Player rated 81 is listed.")
+  })
+
+  it("a Club page never asks", async () => {
+    reads.item.mockResolvedValue({ ok: true, value: { kind: "club", nft_id: 7, name: "FC", image_url: null, traits: {}, overall: null, positions: null, division: 3, holder_address: null, holder_checked_at: null, traits_read_at: null } })
+    await html(ItemDetail({ collection: mfl, kind: "club", nftId: 7 }))
+    expect(reads.similar).not.toHaveBeenCalled()
   })
 })

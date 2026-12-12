@@ -1756,3 +1756,67 @@ export async function readMflWalletPulls(address: string, days = 90): Promise<Re
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
 }
+
+export interface MflSimilarListing {
+  listingId: number
+  playerId: number
+  name: string | null
+  overall: number
+  positions: string[] | null
+  age: number | null
+  priceUsd: number
+  listedAt: string | null
+  isThisPlayer: boolean
+}
+
+export interface MflSimilarListings {
+  /** When the census this answer comes from finished (the Chrome reader's last complete walk). */
+  walkFinishedAt: string
+  /** How many open listings share the rating + position group (this Player's own included). */
+  openInGroup: number
+  rows: MflSimilarListing[]
+}
+
+/**
+ * "Listed now" on an MFL Player page (get_mfl_similar_listings over mfl_open_listings_cache,
+ * 2026-12-11): open listings of Players with the same rating and position group, this Player first
+ * when it is listed. THREE states: ok:false = the read failed; ok + null = the census is missing or
+ * older than 30 hours (nothing can be said about what is listed); ok + rows [] = a fresh census holds
+ * no listing in this group. The census only covers listings created in the 3 days before it ran.
+ */
+export async function readMflSimilarListings(playerId: number, limit = 8): Promise<Read<MflSimilarListings | null>> {
+  try {
+    const [fresh, rowsRes] = await Promise.all([
+      boundedRead(db.from("mfl_open_listings_cache").select("walk_finished_at").order("walk_finished_at", { ascending: false }).limit(1), "flow-items/mfl-listings-cache-walk"),
+      boundedRead(db.rpc("get_mfl_similar_listings", { p_player_id: playerId, p_limit: limit }), "flow-items/mfl-similar-listings"),
+    ])
+    if (fresh.error) return { ok: false, error: String(fresh.error.message ?? "read failed") }
+    if (rowsRes.error) return { ok: false, error: String(rowsRes.error.message ?? "read failed") }
+    const walk = (fresh.data as Array<{ walk_finished_at: string }> | null)?.[0]?.walk_finished_at
+    if (typeof walk !== "string") return { ok: true, value: null }
+    if (Date.now() - new Date(walk).getTime() > 30 * 3600_000) return { ok: true, value: null }
+    const raw = (rowsRes.data as Array<Record<string, unknown>> | null) ?? []
+    const rows: MflSimilarListing[] = []
+    for (const r of raw) {
+      // Number(null) is 0 — a missing price must fail the read, not list a Player for $0.
+      const n = (x: unknown) => (x === null || x === undefined || x === "" ? NaN : Number(x))
+      const listingId = n(r.listing_id), playerId_ = n(r.player_id), overall = n(r.overall), price = n(r.price_usd)
+      if (![listingId, playerId_, overall, price].every(Number.isFinite)) return { ok: false, error: "similar listings: unexpected shape" }
+      rows.push({
+        listingId,
+        playerId: playerId_,
+        name: (r.name as string | null) ?? null,
+        overall,
+        positions: Array.isArray(r.positions) ? (r.positions as string[]) : null,
+        age: r.age === null || r.age === undefined ? null : Number(r.age),
+        priceUsd: price,
+        listedAt: (r.listed_at as string | null) ?? null,
+        isThisPlayer: r.is_this_player === true,
+      })
+    }
+    const openInGroup = raw.length > 0 ? Number(raw[0].open_in_group) : 0
+    return { ok: true, value: { walkFinishedAt: walk, openInGroup: Number.isFinite(openInGroup) ? openInGroup : rows.length, rows } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}

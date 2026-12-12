@@ -50,6 +50,7 @@ import {
   readMflPlayerHolder,
   readMflPlayerCatalog,
   readMflPlayerRatingChange,
+  readMflSimilarListings,
   readMflRatingRisers,
   readMflAgeMultipliers,
   ageAdjusted,
@@ -539,6 +540,69 @@ function ListingBoard({ status, board, maxAge, hrefFor }: {
       {board.value.matched > board.value.rows.length ? <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`Showing the ${formatCount(board.value.rows.length)} furthest under, of ${formatCount(board.value.matched)}. Narrow the rating to see others.`}</p> : null}
       {foot}
     </>
+  )
+}
+
+/**
+ * "Listed now" on an MFL Player page (2026-12-11): open listings of Players with the same rating and
+ * position group from the latest complete listings census, this Player first when it is listed.
+ * Three states — read failed / census stale (nothing said) / fresh census with no listing in the group.
+ * The census only covers listings created in the 3 days before it ran, so the copy never says "every".
+ */
+function SimilarListingsPanel({ read, overall, group }: { read: Awaited<ReturnType<typeof readMflSimilarListings>>; overall: number; group: string | null }) {
+  const label = `${group ?? ""} Players rated ${overall}`.trim()
+  const labelOne = `${group ?? ""} Player rated ${overall}`.trim()
+  if (!read.ok) {
+    return <section className="rpc-card" style={card} aria-label="Listed now" data-similar="unavailable"><h2 style={h2}>Listed now</h2><Unavailable what="open listings" /></section>
+  }
+  if (read.value === null) {
+    return (
+      <section className="rpc-card" style={card} aria-label="Listed now" data-similar="stale">
+        <h2 style={h2}>Listed now</h2>
+        <p style={muted}>{"RPC hasn't read MFL's open listings in the last 30 hours, so it can't say what is listed right now."}</p>
+      </section>
+    )
+  }
+  const v = read.value
+  const self = v.rows.find((r) => r.isThisPlayer)
+  const others = v.rows.filter((r) => !r.isThisPlayer)
+  const otherCount = Math.max(0, v.openInGroup - (self ? 1 : 0))
+  const foot = <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`From MFL listings created in the 3 days before RPC's last read, ${timeAgo(v.walkFinishedAt)}. Players that sold since are left out. Age moves price a lot — compare like with like.`}</p>
+  return (
+    <section className="rpc-card" style={card} aria-label="Listed now" data-similar={v.rows.length ? "ok" : "none"}>
+      <h2 style={h2}>Listed now</h2>
+      <p style={muted}>
+        {self ? `This Player is listed for ${formatCurrency(self.priceUsd)}. ` : ""}
+        {otherCount > 0
+          ? `${formatCount(otherCount)} other ${otherCount === 1 ? `${labelOne} is` : `${label} are`} listed${others.length < otherCount ? `; the ${others.length} cheapest:` : ":"}`
+          : self ? `No other ${labelOne} is listed.` : `No ${labelOne} is listed.`}
+      </p>
+      {others.length > 0 ? (
+        <div className="rpc-table-wrapper">
+          <table className="rpc-table">
+            <thead>
+              <tr>
+                <th scope="col">Player</th>
+                <th scope="col" style={{ textAlign: "right" }}>Age</th>
+                <th scope="col" style={{ textAlign: "right" }}>Listed for</th>
+                <th scope="col">Buy</th>
+              </tr>
+            </thead>
+            <tbody>
+              {others.map((r) => (
+                <tr key={r.listingId}>
+                  <td className="rpc-table-cell--player"><Link href={itemHref("mfl", "player", r.playerId)} prefetch={false}>{r.name ?? `Player #${r.playerId}`}</Link></td>
+                  <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{r.age ?? "—"}</td>
+                  <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCurrency(r.priceUsd)}</td>
+                  <td className="rpc-table-cell--muted"><a href={mflPlayerHref(r.playerId)} target="_blank" rel="noopener noreferrer">On MFL</a></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {foot}
+    </section>
   )
 }
 
@@ -1092,7 +1156,7 @@ function Pager({ page, hasMore, total, hrefFor, prev = "← Newer", next = "Olde
 export async function ItemDetail({ collection, kind, nftId }: { collection: Collection; kind: FlowItemKind; nftId: number }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
-  const [item, sales, ladder, clubLadder, opening, freshRead, ageRead, holderRead, changeRead] = await Promise.all([
+  const [item, sales, ladder, clubLadder, opening, freshRead, ageRead, holderRead, changeRead, similarRead] = await Promise.all([
     readItem(cid, kind, nftId),
     readSales(cid, { kind, nftId, limit: 50 }),
     kind === "player" ? readPlayerComps(30) : Promise.resolve(null),
@@ -1102,6 +1166,7 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
     kind === "player" && collection.id === "mfl" ? readPlayerAge(nftId) : Promise.resolve(null),
     kind === "player" && collection.id === "mfl" ? readMflPlayerHolder(nftId) : Promise.resolve(null),
     kind === "player" && collection.id === "mfl" ? readMflPlayerRatingChange(nftId) : Promise.resolve(null),
+    kind === "player" && collection.id === "mfl" ? readMflSimilarListings(nftId, 8) : Promise.resolve(null),
   ])
   // A bounded rating change only (old value read within 10 days of the change). Failed or none: no line.
   const change = changeRead?.ok ? changeRead.value : null
@@ -1227,6 +1292,8 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
       ) : opening && !opening.ok ? (
         <section className="rpc-card" style={card} aria-label="What this Pack produced"><Unavailable what="this Pack's opening" /></section>
       ) : null}
+
+      {similarRead && it?.overall != null ? <SimilarListingsPanel read={similarRead} overall={it.overall} group={positionGroup(it.positions)} /> : null}
 
       {traits.length > 0 ? (
         <section className="rpc-card" style={card} aria-label="Traits">
