@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:58 PM PT — 🧪 tests + ⚡ code — Panini New Collectors: two CI guards red on `52bafa1`, fixed (Cowork cloud; follow-up to the 6:34 PM PT entry)
+
+- **`api-route-tsx-test-completeness`:** the new route had no test — added `__tests__/api-public-insights-panini-new-collectors.test.ts` (built / unbuilt / failed read is a 5xx, never an empty board).
+- **`responsive-grid-minimum-fits-a-phone`:** the gateway grid's `minmax(280px, 1fr)` is now `minmax(min(280px, 100%), 1fr)`.
+- **Revert:** revert the commit.
+
 ### 2026-12-11 · 7:00 PM PT — 🗄 migration `20261212025728` — seven UFC fighters get their ESPN name as an alias (Cowork cloud; follow-up to "UFC Fights")
 
 - **What:** `player_name_aliases` (note `audit_20261211 ufc espn name`): Cheyanne Buys ← cheyanne-vlismas, Mairon Santos Alves ← mairon-santos, Michelle Waterson ← michelle-waterson-gomez, Waldo Cortes ← waldo-cortes-acosta, Minotauro Nogueira ← antonio-rodrigo-nogueira, Mayra Bueno ← mayra-bueno-silva, Mirko Cro Cop ← mirko-filipovic. Same people (married / full / ring names); no slug clash; each one ESPN athlete. No rename.
