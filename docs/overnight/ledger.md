@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:41 PM PT — ⚡ code — concierge: `get_insight_board` board `panini_newest_products` (Cowork cloud; Trevor: "Do it all")
+
+- Answers "what's the newest Panini drop?" from `panini_product_first_sales` (first sale on record in the last 120 days, PT, product page link); a failed read is an error that forbids "no new products". `readPaniniNewestProductsForConcierge` in `lib/concierge/panini-boards.ts`; test `__tests__/concierge-panini-newest-products.test.ts`.
+- **Revert:** revert the commit.
+
 ### 2026-12-11 · 7:41 PM PT — 🗄 migration `20261212034025` — MFL biggest buyers: a Pack's biggest buy is named by its type (Cowork cloud; Trevor: "Do it all")
 
 - `get_mfl_top_buyers` (CREATE OR REPLACE, ACL unchanged, anon=false): flow_items has no Pack names, so a Pack biggest-buy fell back to "#253424"; it now reads the type from the Pack's mint ("Legendary Player", "Rare Player"). Read-back: 10 of 10 rows named.
