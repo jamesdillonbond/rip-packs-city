@@ -27,6 +27,11 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readBallerAsks: (...a: unknown[]) => reads.asks(...a),
   }
 })
+const gear = vi.hoisted(() => ({ held: vi.fn() }))
+vi.mock("@/lib/flow-items/sneakerz-read", async (orig) => {
+  const actual = await orig<typeof import("@/lib/flow-items/sneakerz-read")>()
+  return { ...actual, readHeldSneakerz: (...a: unknown[]) => gear.held(...a) }
+})
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
 
 import { BallerDetail, BallerzOverviewPanels, BallerzTeamHeader } from "@/components/item-collection/BallerViews"
@@ -55,6 +60,8 @@ beforeEach(() => {
     : { ok: true, value: { rows: [baller, { ...baller, template_id: 2000, baller_number: 2028 }], total: 242 } })
   reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
   reads.asks.mockResolvedValue({ ok: true, value: [] })
+  gear.held.mockReset()
+  gear.held.mockResolvedValue({ ok: true, value: { rows: [], complete: true } })
 })
 
 describe("BallerDetail", () => {
@@ -386,3 +393,41 @@ describe("BallerzOverviewPanels — rarest and Streetball (2026-12-11)", () => {
     expect(bad).not.toMatch(/0 Shootout|no games/i)
   })
 })
+
+// 2026-12-11: Streetball pairing — the Sneakerz in a located Baller's own wallet that add most to it.
+describe("BallerDetail — Sneakerz to lace up (2026-12-11)", () => {
+  const located = { ...profile, nft: { nft_id: 5402, holder_address: "0xab08c6d1bd71756a", holder_checked_at: null, username: "windmill_jam19", label: null } }
+  const sn = (n: number, over: Record<string, unknown>) => ({ template_id: 30000 + n, nft_id: 40000 + n, sneaker_number: n, title: null, rarity: "Common", design: "Lowtop", style: null, enhancement: "None", accessory: null, background: null, team: null, dripfactor: 0, jump: 60, image_url: null, ...over })
+
+  it("ranks the wallet's Sneakerz by what they add, team match included, and reads the holder's own wallet", async () => {
+    reads.profile.mockResolvedValue({ ok: true, value: located })
+    gear.held.mockResolvedValue({ ok: true, value: { complete: true, rows: [
+      sn(1, {}),
+      sn(2, { rarity: "Iconic", jump: 99 }),
+      sn(3, { rarity: "Uncommon", team: "Seattle Scream", dripfactor: 2 }),
+    ] } })
+    const out = await html(BallerDetail({ templateId: 1741, nftId: null }))
+    expect(gear.held).toHaveBeenCalledWith("0xab08c6d1bd71756a")
+    expect(out).toContain('data-held-sneakerz="3"')
+    // Iconic jump 99: Dunks +3 · Defense +3 (6); Uncommon team colors drip 2: Playmaking +2 · Defense +2 (4).
+    expect(out.indexOf("Sneaker #2")).toBeLessThan(out.indexOf("Sneaker #3"))
+    expect(out).toContain("Dunks +3 · Defense +3")
+    expect(out).toContain("Playmaking +2 · Defense +2 (team match)")
+    expect(out).toContain('href="/ballerz/item/sneaker/t30002"')
+    expect(out).not.toMatch(/\$\d/)
+  })
+
+  it("none held says so; a failed read, an EVM or a project wallet shows no section", async () => {
+    reads.profile.mockResolvedValue({ ok: true, value: located })
+    expect(await html(BallerDetail({ templateId: 1741, nftId: null }))).toContain('data-state="none-held"')
+    gear.held.mockResolvedValue({ ok: false, error: "down" })
+    expect(await html(BallerDetail({ templateId: 1741, nftId: null }))).not.toContain("Sneakerz to lace up")
+    gear.held.mockClear()
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { ...located.nft, label: "BALLERZ project wallet" } } })
+    expect(await html(BallerDetail({ templateId: 1741, nftId: null }))).not.toContain("Sneakerz to lace up")
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, nft: { ...located.nft, holder_address: "0x000000000000000000000002acd88081197a0529" } } })
+    expect(await html(BallerDetail({ templateId: 1741, nftId: null }))).not.toContain("Sneakerz to lace up")
+    expect(gear.held).not.toHaveBeenCalled()
+  })
+})
+

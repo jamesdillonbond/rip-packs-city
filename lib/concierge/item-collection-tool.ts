@@ -24,6 +24,7 @@ import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRo
 import type { Holdings } from "@/lib/flow-items/holdings"
 import type { FlowItemKind } from "@/lib/flow-items/registry"
 import type { SneakerProfile, SneakerRow, SneakerzQuery, SneakerzSummary } from "@/lib/flow-items/sneakerz-read"
+import { boostLine, gearBoost } from "@/lib/flow-items/streetball-gear"
 
 export interface ItemCollectionToolDeps {
   readItemOverview: (collectionId: string, days?: number) => Promise<Read<ItemOverview>>
@@ -475,6 +476,8 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
               name: `Sneaker #${sn.sneaker_number ?? n}`,
               rarity: sn.rarity, design: sn.design, style: sn.style, enhancement: sn.enhancement, accessory: sn.accessory, background: sn.background,
               team_colorway: sn.team, jump: sn.jump, drip_factor: sn.dripfactor,
+              // 2026-12-11: what it adds in Streetball, from the contract's own gearBoost / teamMatch.
+              streetball_gear: { adds: boostLine(gearBoost(sn)) || "nothing", ...(sn.team ? { team_match: `+1 playmaking and +1 defense more on a ${sn.team} Baller` } : {}), source: "the Streetball contract's rules; the game caps each skill at its maximum" },
               page: `${deps.siteBase}/ballerz/item/sneaker/t${sn.template_id}`,
               official_page: sn.sneaker_number != null ? `https://ballerz.com/sneakerz/${sn.sneaker_number}` : null,
             }

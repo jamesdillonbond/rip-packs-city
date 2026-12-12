@@ -8,11 +8,12 @@
 import Link from "next/link"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
 import { formatCount, formatCurrency } from "@/lib/format"
-import { readBallerAsks, readBallerz, readSales, type BallerAsk, type Read } from "@/lib/flow-items/read"
+import { readBallerAsks, readBallerz, readSales, type BallerAsk, type BallerRow, type Read } from "@/lib/flow-items/read"
 import { BALLERZ_COLLECTION_ID } from "@/lib/flow-items/registry"
 import { gaiaEvmTokenHref, isEvmAddress, openSeaFlowItemUrl, shortAddress, timeAgo, topPercent } from "@/lib/flow-items/format"
 import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
 import { askSentence, BallerCard } from "@/components/item-collection/BallerViews"
+import { boostLine, gearBoost } from "@/lib/flow-items/streetball-gear"
 import {
   SNEAKERZ_SORTS,
   readSneakerProfile,
@@ -86,7 +87,14 @@ export async function SneakerDetail({ templateId, nftId }: { templateId: number 
   const s = p.sneaker
   const title = sneakerTitle(s)
   // A team colorway pairs with its team's Ballerz (a Streetball "team match"). A failed read shows no list.
-  const teammates = s.team ? await readBallerz({ team: s.team, sort: "overall", limit: 6 }) : null
+  // Team Flow and Team Dapper Ballerz carry " (M)" / " (W)" (Streetball's teamMatch), so those read both teams.
+  const ballerTeams = s.team ? (SUFFIXED_TEAMS.has(s.team) ? [`${s.team} (M)`, `${s.team} (W)`] : [s.team]) : []
+  const teamReads = await Promise.all(ballerTeams.map((team) => readBallerz({ team, sort: "overall", limit: 6 })))
+  const teammates: Read<{ rows: BallerRow[] }> | null = ballerTeams.length === 0 ? null
+    : teamReads.every((r) => r.ok)
+      ? { ok: true, value: { rows: teamReads.flatMap((r) => (r.ok ? r.value.rows : [])).sort((a, b) => (b.overall ?? 0) - (a.overall ?? 0) || a.template_id - b.template_id).slice(0, 6) } }
+      : { ok: false, error: "team read failed" }
+  const boost = gearBoost(s)
   const share = (n: number) => `${formatCount(n)} · ${((n / p.total) * 100).toFixed(n / p.total < 0.01 ? 2 : 1)}%`
   const traits: Array<{ label: string; value: string | null; n: number; href?: string }> = [
     { label: "Rarity", value: s.rarity, n: p.counts.rarity, href: s.rarity ? marketHref({ rarity: s.rarity }) : undefined },
@@ -191,6 +199,20 @@ export async function SneakerDetail({ templateId, nftId }: { templateId: number 
         )}
       </section>
 
+      <section className="rpc-card" style={card} aria-label="In Streetball">
+        <h2 style={h2}>In Streetball</h2>
+        <p style={muted} data-gear-boost={boostLine(boost) || "none"}>
+          {boostLine(boost)
+            ? `Laced up on any Baller, this Sneaker adds ${boostLine(boost)}.`
+            : "Laced up on a Baller, this Sneaker adds nothing to its skills (its jump, rarity, enhancement and drip factor are all below what the game counts)."}
+          {s.team ? ` On a ${s.team} Baller it adds Playmaking +1 and Defense +1 more: a team match.` : ""}
+        </p>
+        <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
+          {"From the Streetball contract's own rules (jump above 60 adds dunks, rarity adds defense, each enhancement its skill, drip factor playmaking). The game caps each skill at its maximum. "}
+          <a href="https://ballerz.com/streetball" target="_blank" rel="noopener noreferrer">Play on ballerz.com</a>
+        </p>
+      </section>
+
       {s.team ? (
         <section className="rpc-card" style={card} aria-label={`${s.team} Ballerz`}>
           <h2 style={h2}>{`${s.team} Ballerz`}</h2>
@@ -200,7 +222,11 @@ export async function SneakerDetail({ templateId, nftId }: { templateId: number 
             <>
               <p style={{ ...muted, marginBottom: 8 }}>{`A ${s.team} colorway: in Streetball it is a team match for these Ballerz. The top-rated:`}</p>
               <div style={grid(150)}>{teammates.value.rows.map((b) => <BallerCard key={b.template_id} b={b} />)}</div>
-              <p style={{ ...muted, marginTop: 8 }}><Link href={`/ballerz/market?${new URLSearchParams({ team: s.team, sort: "overall" }).toString()}`}>{`All ${s.team} Ballerz →`}</Link></p>
+              <p style={{ ...muted, marginTop: 8 }}>
+                {ballerTeams.map((team, i) => (
+                  <span key={team}>{i > 0 ? " · " : ""}<Link href={`/ballerz/market?${new URLSearchParams({ team, sort: "overall" }).toString()}`}>{`All ${team} Ballerz →`}</Link></span>
+                ))}
+              </p>
             </>
           )}
         </section>
@@ -208,6 +234,9 @@ export async function SneakerDetail({ templateId, nftId }: { templateId: number 
     </div>
   )
 }
+
+/** Sneaker teams whose Ballerz carry " (M)" / " (W)" (Streetball's teamMatch; read 12-11). */
+const SUFFIXED_TEAMS = new Set(["Team Flow", "Team Dapper"])
 
 type SP = Record<string, string | string[] | undefined>
 const one = (v: string | string[] | undefined): string | null => (Array.isArray(v) ? v[0] ?? null : v ?? null)

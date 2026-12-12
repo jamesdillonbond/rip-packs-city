@@ -162,6 +162,44 @@ export async function readSneakerProfile(templateId: number): Promise<Read<Sneak
   }
 }
 
+/** A Sneaker a wallet holds: its NFT id and its catalog row. */
+export type HeldSneaker = SneakerRow & { nft_id: number }
+
+/**
+ * Every Sneaker RPC has found in one Flow wallet (2026-12-11, for Streetball pairing on a Baller's
+ * page), up to `cap`. `complete` is false when the wallet holds more than the cap or a page was short
+ * of its catalog rows — the caller says so rather than calling the list the whole wallet.
+ */
+export async function readHeldSneakerz(holder: string, cap = 2000): Promise<Read<{ rows: HeldSneaker[]; complete: boolean }>> {
+  try {
+    const items: Array<{ nft_id: number; template_id: number }> = []
+    let complete = true
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await boundedRead(
+        db.from("flow_items").select("nft_id,template_id").eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "sneaker").eq("holder_address", holder)
+          .order("nft_id", { ascending: true }).range(from, from + 999),
+        "flow-items/held-sneakerz",
+      )
+      if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+      for (const r of data as Array<Record<string, unknown>>) if (r.template_id != null) items.push({ nft_id: Number(r.nft_id), template_id: Number(r.template_id) })
+      if (data.length < 1000) break
+      if (from + 1000 >= cap) { complete = false; break }
+    }
+    const ids = [...new Set(items.map((i) => i.template_id))]
+    const byTpl = new Map<number, SneakerRow>()
+    for (let i = 0; i < ids.length; i += 300) {
+      const { data, error } = await boundedRead(db.from("sneakerz_templates").select(SNEAKER_COLS).in("template_id", ids.slice(i, i + 300)), "flow-items/held-sneakerz-templates")
+      if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+      for (const r of data as Array<Record<string, unknown>>) { const row = sneakerRow(r); byTpl.set(row.template_id, row) }
+    }
+    const rows: HeldSneaker[] = []
+    for (const it of items) { const t = byTpl.get(it.template_id); if (t) rows.push({ ...t, nft_id: it.nft_id }); else complete = false }
+    return { ok: true, value: { rows, complete } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
 /** The template of a Sneaker NFT RPC has read, or { ok: true, value: null } when it has not. */
 export async function readSneakerTemplateForNft(nftId: number): Promise<Read<number | null>> {
   try {

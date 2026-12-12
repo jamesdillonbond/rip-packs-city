@@ -9,7 +9,7 @@ const state = vi.hoisted(() => ({ queue: [] as Array<Result | Error>, calls: [] 
 
 function builder() {
   const b: Record<string, unknown> = {}
-  for (const m of ["from", "select", "eq", "gt", "order", "range", "maybeSingle"]) {
+  for (const m of ["from", "select", "eq", "gt", "in", "order", "range", "maybeSingle"]) {
     b[m] = (...args: unknown[]) => {
       state.calls.push([m, args])
       return b
@@ -28,7 +28,7 @@ function builder() {
 
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: new Proxy({}, { get: (_t, k) => (builder() as Record<string, unknown>)[k as string] }) }))
 
-import { readSneakerProfile, readSneakerTemplateForNft, readSneakerz, readSneakerzFacets, readSneakerzSummary, sneakerTitle } from "@/lib/flow-items/sneakerz-read"
+import { readHeldSneakerz, readSneakerProfile, readSneakerTemplateForNft, readSneakerz, readSneakerzFacets, readSneakerzSummary, sneakerTitle } from "@/lib/flow-items/sneakerz-read"
 
 const row = { template_id: "30709", sneaker_number: "20678", title: "Sneakerz #20678", rarity: "Custom", design: "Lowtop", style: "NYC", enhancement: "None", accessory: "Pigeon", background: "NYC", team: null, dripfactor: "4", jump: "73", image_url: null }
 
@@ -132,3 +132,25 @@ describe("sneakerTitle", () => {
     expect(sneakerTitle({ sneaker_number: null, title: null })).toBe("Sneaker")
   })
 })
+
+describe("readHeldSneakerz", () => {
+  it("joins the wallet's Sneaker NFTs to their catalog rows", async () => {
+    state.queue.push({ data: [{ nft_id: 37627, template_id: 30709 }, { nft_id: 1, template_id: null }], error: null })
+    state.queue.push({ data: [row], error: null })
+    expect(await readHeldSneakerz("0xf5dac02e7209e709")).toEqual({ ok: true, value: { complete: true, rows: [expect.objectContaining({ nft_id: 37627, template_id: 30709, jump: 73 })] } })
+    expect(called("eq")).toContainEqual(["holder_address", "0xf5dac02e7209e709"])
+  })
+
+  it("a wallet past the cap, or an NFT whose template is missing, is not complete; a failed read is ok:false", async () => {
+    state.queue.push({ data: Array.from({ length: 1000 }, (_, i) => ({ nft_id: i, template_id: 30709 })), error: null })
+    state.queue.push({ data: [row], error: null })
+    const capped = await readHeldSneakerz("0xa", 1000)
+    expect(capped).toMatchObject({ ok: true, value: { complete: false } })
+    state.queue.push({ data: [{ nft_id: 9, template_id: 999 }], error: null })
+    state.queue.push({ data: [], error: null })
+    expect(await readHeldSneakerz("0xa")).toEqual({ ok: true, value: { rows: [], complete: false } })
+    state.queue.push({ data: null, error: { message: "down" } })
+    expect(await readHeldSneakerz("0xa")).toEqual({ ok: false, error: "down" })
+  })
+})
+

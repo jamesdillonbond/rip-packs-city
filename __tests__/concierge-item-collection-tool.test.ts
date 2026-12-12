@@ -464,6 +464,8 @@ describe("get_item_collection — Sneakerz", () => {
     const s = out.sneaker.sneakerz[0]
     expect(s).toMatchObject({ name: "Sneaker #20678", rarity: "Custom", jump: 73, page: "https://rpc.test/ballerz/item/sneaker/t30709", official_page: "https://ballerz.com/sneakerz/20678" })
     expect(s.jump_rank).toMatchObject({ rank: 15831, of: 20735 })
+    // Custom, jump 73, drip 4: Dunks +1 · Playmaking +2 · Defense +1.
+    expect(s.streetball_gear.adds).toBe("Dunks +1 · Playmaking +2 · Defense +1")
     expect(s.holder.status).toBe("not_located")
     expect(JSON.stringify(out.sneaker)).not.toMatch(/usd|\$/i)
     expect(out.sneakerz.sneakerz_located).toBe(20595)

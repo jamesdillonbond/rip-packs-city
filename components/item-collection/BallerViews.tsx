@@ -27,9 +27,11 @@ import {
   type Read,
 } from "@/lib/flow-items/read"
 import { BALLERZ_COLLECTION_ID } from "@/lib/flow-items/registry"
-import { ballerHref, ballerzOfficialUrl, gaiaEvmTokenHref, isEvmAddress, openSeaFlowItemUrl, shortAddress, shortDatePt, timeAgo, topPercent } from "@/lib/flow-items/format"
+import { ballerHref, ballerzOfficialUrl, sneakerHref, gaiaEvmTokenHref, isEvmAddress, openSeaFlowItemUrl, shortAddress, shortDatePt, timeAgo, topPercent } from "@/lib/flow-items/format"
+import { boostLine, boostOn, sneakerTeamFor } from "@/lib/flow-items/streetball-gear"
 import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
 import { racksForBaller, readStreetballSummary, streetballDayLabel, topRacks, type StreetballRead } from "@/lib/flow-items/streetball"
+import { readHeldSneakerz } from "@/lib/flow-items/sneakerz-read"
 import InteractiveSlab from "@/components/InteractiveSlab"
 import { finishFromBadges } from "@/lib/slab-3d"
 
@@ -112,6 +114,16 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
     // Streetball names a Baller by NFT id, so only a located Baller can be matched (cached 30 min).
     p.nft ? readStreetballSummary() : Promise.resolve(null),
   ])
+  // 2026-12-11: the Sneakerz in this Baller's own Flow wallet that add most to it in Streetball
+  // (Streetball fields a Baller and a Sneaker from the same collection). Not for an EVM or a
+  // project/system wallet. A failed read shows no section, never "holds no Sneakerz".
+  const flowHolder = p.nft?.holder_address && !isEvmAddress(p.nft.holder_address) && !p.nft.label ? p.nft.holder_address : null
+  const held = flowHolder ? await readHeldSneakerz(flowHolder) : null
+  const bestGear = held?.ok
+    ? held.value.rows.map((sn) => ({ sn, boost: boostOn(b.team, sn) }))
+      .sort((x, y) => y.boost.total - x.boost.total || Number(y.boost.teamMatch) - Number(x.boost.teamMatch) || (x.sn.sneaker_number ?? 0) - (y.sn.sneaker_number ?? 0))
+      .slice(0, 3)
+    : []
   // A failed Streetball read shows no section (never "never played"); an empty match shows none either.
   const racks = streetball?.ok && p.nft ? racksForBaller(streetball.value, p.nft.nft_id) : []
   const official = ballerzOfficialUrl(b.baller_number)
@@ -282,6 +294,28 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
         )}
       </section>
 
+      {held?.ok && flowHolder ? (
+        <section className="rpc-card" style={card} aria-label="Sneakerz to lace up" data-held-sneakerz={held.value.rows.length}>
+          <h2 style={h2}>Sneakerz to lace up</h2>
+          {held.value.rows.length === 0 ? (
+            <p style={muted} data-state="none-held">{"RPC has found no Sneakerz in this Baller's wallet. In Streetball a Sneaker adds to its Baller's skills, more in the Baller's team colors."}</p>
+          ) : (
+            <>
+              <p style={{ ...muted, marginBottom: 8 }}>{`Of the ${formatCount(held.value.rows.length)}${held.value.complete ? "" : "+"} Sneakerz RPC has found in this Baller's wallet, the ones that add most to it in Streetball:`}</p>
+              <ul style={{ margin: 0, paddingLeft: 18 }}>
+                {bestGear.map(({ sn, boost }) => (
+                  <li key={sn.nft_id} style={{ marginBottom: 4 }} data-sneaker-boost={boost.total}>
+                    <Link href={sneakerHref(sn.template_id)} prefetch={false}>{sn.sneaker_number != null ? `Sneaker #${sn.sneaker_number}` : (sn.title ?? "Sneaker")}</Link>
+                    <span style={muted}>{` — ${[sn.rarity, sn.design].filter(Boolean).join(" ")}: ${boostLine(boost) || "adds nothing"}${boost.teamMatch ? " (team match)" : ""}`}</span>
+                  </li>
+                ))}
+              </ul>
+              <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{"From the Streetball contract's rules: jump above 60 adds dunks, rarity adds defense, each enhancement its skill, drip factor playmaking, and team colors +1 playmaking and +1 defense. Sneakerz are not priced."}</p>
+            </>
+          )}
+        </section>
+      ) : null}
+
       {racks.length > 0 ? (
         <section className="rpc-card" style={card} aria-label="Streetball" data-streetball-racks={racks.length}>
           <h2 style={h2}>Streetball</h2>
@@ -343,7 +377,7 @@ export function BallerzTeamHeader({ team, sneakerz }: { team: Read<BallerzTeam |
         <Stat label="Found in wallets" value={`${formatCount(t.located)} of ${formatCount(t.ballerz)}`} caption={`${formatCount(t.holders)} ${t.holders === 1 ? "wallet" : "wallets"} RPC knows`} />
         {/* 2026-12-11: a failed or uncounted Sneakerz read shows no tile, never "0". */}
         {sneakerz?.ok && sneakerz.value.total !== null && sneakerz.value.total > 0 ? (
-          <Link href={`/ballerz/market?kind=sneaker&team=${encodeURIComponent(t.team)}`} prefetch={false} style={{ color: "inherit", textDecoration: "none" }} data-team-sneakerz={sneakerz.value.total}>
+          <Link href={`/ballerz/market?kind=sneaker&team=${encodeURIComponent(sneakerTeamFor(t.team))}`} prefetch={false} style={{ color: "inherit", textDecoration: "none" }} data-team-sneakerz={sneakerz.value.total}>
             <Stat label="Sneakerz in team colors" value={formatCount(sneakerz.value.total)} caption="A Streetball team match for these Ballerz →" />
           </Link>
         ) : null}

@@ -12,6 +12,7 @@ import { useSearchParams } from "next/navigation"
 import { formatCount, formatCurrency } from "@/lib/format"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
 import { ballerHref, itemHref, itemSubtitle, mergePulledPackTypes, sneakerHref } from "@/lib/flow-items/format"
+import { teamMatch } from "@/lib/flow-items/streetball-gear"
 import { fetchSavedFlowWalletForItems } from "@/lib/profile/saved-wallet-for-collection"
 import type { MflWalletPulls } from "@/lib/flow-items/read"
 
@@ -53,7 +54,9 @@ export function teamMatches(ballerTeams: Array<string | null>, items: Held[]): s
     const t = it.traits ?? {}
     if (t.teamcolor !== "Yes" || typeof t.style !== "string") continue
     const team = t.style.replace(/\s+\d+$/, "").trim()
-    if (team && team !== t.style.trim() && have.has(team)) out.add(team)
+    if (!team || team === t.style.trim()) continue
+    // Streetball's teamMatch: "Team Flow" colors match "Team Flow (M)" and "Team Flow (W)" Ballerz.
+    for (const bt of have) if (teamMatch(bt, team)) out.add(bt)
   }
   return [...out].sort()
 }

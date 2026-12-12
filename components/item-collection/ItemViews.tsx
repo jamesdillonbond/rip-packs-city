@@ -83,6 +83,7 @@ import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/componen
 import { BallerCard, BallerzOverviewPanels, BallerzTeamHeader, readBallerzOverviewExtras } from "@/components/item-collection/BallerViews"
 import { SneakerzMarket, SneakerzOverviewPanel } from "@/components/item-collection/SneakerViews"
 import { readSneakerz, readSneakerzSummary } from "@/lib/flow-items/sneakerz-read"
+import { sneakerTeamFor } from "@/lib/flow-items/streetball-gear"
 
 /** Median sale by rating × position group — the comparable-sales ladder Players are priced from. */
 function CompLadder({ rows }: { rows: CompRow[] }) {
@@ -982,7 +983,7 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
       readBallerzFacets(),
       team ? readBallerzTeam(team) : Promise.resolve(null),
       // 2026-12-11: Sneakerz in this team's colors (a Streetball team match for its Ballerz).
-      team ? readSneakerz({ team, limit: 1 }) : Promise.resolve(null),
+      team ? readSneakerz({ team: sneakerTeamFor(team), limit: 1 }) : Promise.resolve(null),
     ])
     const q = (p: Record<string, string | number | null>) => {
       const u = new URLSearchParams()

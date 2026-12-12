@@ -74,6 +74,21 @@ describe("SneakerDetail", () => {
     expect(out.match(/data-state="not-located"/g)?.length).toBe(2)
   })
 
+  it("says what it adds in Streetball, from the contract's rules, with the team match", async () => {
+    const out = await html(SneakerDetail({ templateId: 30709, nftId: null }))
+    // Uncommon, jump 75, drip 3: Dunks +1 · Playmaking +1 · Defense +1.
+    expect(out).toContain("this Sneaker adds Dunks +1 · Playmaking +1 · Defense +1.")
+    expect(out).toContain("On a D.C. Dobermans Baller it adds Playmaking +1 and Defense +1 more")
+  })
+
+  it("a Team Flow colorway reads both Team Flow (M) and (W) Ballerz", async () => {
+    reads.profile.mockResolvedValue({ ok: true, value: { ...profile, sneaker: { ...sneaker, team: "Team Flow", style: "Team Flow 900" } } })
+    const out = await html(SneakerDetail({ templateId: 30709, nftId: null }))
+    expect(reads.ballerz).toHaveBeenCalledWith(expect.objectContaining({ team: "Team Flow (M)" }))
+    expect(reads.ballerz).toHaveBeenCalledWith(expect.objectContaining({ team: "Team Flow (W)" }))
+    expect(out).toContain("All Team Flow (W) Ballerz")
+  })
+
   it("a team colorway lists that team's Ballerz; a failed read says so, never 'no Ballerz'", async () => {
     expect(await html(SneakerDetail({ templateId: 30709, nftId: null }))).toContain('href="/ballerz/item/baller/t1741"')
     expect(reads.ballerz).toHaveBeenCalledWith(expect.objectContaining({ team: "D.C. Dobermans" }))
@@ -161,6 +176,8 @@ describe("binder", () => {
     const items = [held({ teamcolor: "Yes", style: "D.C. Dobermans 701" }), held({ teamcolor: "Yes", style: "Portland Bats 702" }), held({ teamcolor: "No", style: "Seattle Scream 9" })]
     expect(teamMatches(["D.C. Dobermans", "Seattle Scream"], items)).toEqual(["D.C. Dobermans"])
     expect(teamMatches([], items)).toEqual([])
+    // Streetball: Team Flow colors match a "Team Flow (M)" Baller.
+    expect(teamMatches(["Team Flow (M)"], [held({ teamcolor: "Yes", style: "Team Flow 900" })])).toEqual(["Team Flow (M)"])
   })
   it("a Sneaker's card line comes from its traits; none read says so", () => {
     expect(sneakerLine({ rarity: "Custom", design: "Lowtop", jump: "73" })).toBe("Custom · Lowtop · Jump 73")
