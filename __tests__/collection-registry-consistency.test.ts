@@ -202,9 +202,13 @@ describe("collection-slug facade agrees with the collections.ts registry", () =>
     }
     const hrefs = src.match(/href\s*=\s*(\{[^}]*\}|"[^"]*"|'[^']*')/g) ?? []
     expect(src.match(/href=/g)?.length ?? 0, "every href must be the checked form").toBe(hrefs.length)
-    expect(hrefs.length).toBe(1)
+    // 2026-12-11: + one static link to the Panini Set Completers board (a board, not an entity page).
+    expect(hrefs.length).toBe(2)
+    expect(hrefs.filter((h) => h === 'href="/insights/panini-set-completers"')).toHaveLength(1)
+    const dynamic = hrefs.filter((h) => h !== 'href="/insights/panini-set-completers"')
+    expect(dynamic).toHaveLength(1)
     // (the brace-bounded match stops at the template's first `}`)
-    expect(hrefs[0]!.replace(/\s/g, "")).toBe("href={`/panini-blockchain/set/${encodeURIComponent(slug)}")
+    expect(dynamic[0]!.replace(/\s/g, "")).toBe("href={`/panini-blockchain/set/${encodeURIComponent(slug)}")
     expect(src).toContain("const slug = paniniProductSetSlug(productSetId, setName)")
   })
 
