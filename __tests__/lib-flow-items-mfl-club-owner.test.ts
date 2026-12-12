@@ -10,7 +10,7 @@ vi.mock("@/lib/supabase", () => ({
 }))
 vi.mock("@/lib/api/bounded-read", () => ({ boundedRead: (q: PromiseLike<unknown>) => q }))
 
-import { readMflClubOwner } from "@/lib/flow-items/read"
+import { readMflClubOwner, readMflWalletListings } from "@/lib/flow-items/read"
 
 beforeEach(() => { state.next = null; state.calls = [] })
 
@@ -32,5 +32,21 @@ describe("readMflClubOwner", () => {
     expect((await readMflClubOwner(7)).ok).toBe(false)
     state.next = { data: { kind: "collector" }, error: null }
     expect((await readMflClubOwner(7)).ok).toBe(false)
+  })
+})
+
+
+describe("readMflWalletListings (2026-12-11)", () => {
+  it("parses rows; a stale census is ok + null; a failed or malformed read is ok:false", async () => {
+    state.next = { data: { walk_finished_at: "2026-12-12T00:40:38Z", listings: [{ listing_id: 1, player_id: 2, name: "A", overall: 70, positions: ["GK"], age: 30, price_usd: "5.5", listed_at: null }] }, error: null }
+    const r = await readMflWalletListings("0xabc")
+    expect(state.calls.at(-1)).toEqual(["get_mfl_wallet_listings", { p_address: "0xabc" }])
+    expect(r.ok && r.value && r.value.listings[0]).toMatchObject({ player_id: 2, price_usd: 5.5, overall: 70 })
+    state.next = { data: null, error: null }
+    expect(await readMflWalletListings("0xabc")).toEqual({ ok: true, value: null })
+    state.next = { data: null, error: { message: "x" } }
+    expect((await readMflWalletListings("0xabc")).ok).toBe(false)
+    state.next = { data: { walk_finished_at: "t", listings: [{ listing_id: 1, player_id: 2, price_usd: null }] }, error: null }
+    expect((await readMflWalletListings("0xabc")).ok).toBe(false)
   })
 })

@@ -11,10 +11,10 @@ import { useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { formatCount, formatCurrency } from "@/lib/format"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
-import { ballerHref, itemHref, itemSubtitle, mergePulledPackTypes, sneakerHref } from "@/lib/flow-items/format"
+import { ballerHref, itemHref, itemSubtitle, mergePulledPackTypes, sneakerHref, timeAgo } from "@/lib/flow-items/format"
 import { teamMatch } from "@/lib/flow-items/streetball-gear"
 import { fetchSavedFlowWalletForItems } from "@/lib/profile/saved-wallet-for-collection"
-import type { MflWalletPulls } from "@/lib/flow-items/read"
+import type { MflWalletListings, MflWalletPulls } from "@/lib/flow-items/read"
 
 interface Held {
   kind: FlowItemKind
@@ -110,6 +110,7 @@ interface Answer {
   squad_rank?: { rank: number; of: number; counted_at: string } | null
   /** MFL (2026-12-11): Packs this wallet opened and Players MFL delivered to it; null = the read failed. */
   pulls?: MflWalletPulls | null
+  listed?: ({ state: "ok" } & MflWalletListings) | { state: "stale" } | { state: "unavailable" }
 }
 
 /**
@@ -151,6 +152,36 @@ function WalletForm({ collection, initial }: { collection: "mfl" | "ballerz"; in
 }
 
 /** MFL binder (2026-12-11): the Packs this wallet opened and the best Players MFL delivered to it. */
+const LISTED_SHOWN = 20
+
+/** Players this wallet has listed on MFL's market (2026-12-11). Three states; never "nothing listed" from a failed or stale read. */
+function ListedSection({ listed }: { listed: NonNullable<Answer["listed"]> }) {
+  if (listed.state === "unavailable") return <p style={muted} data-listed="unavailable">{"Couldn't read this wallet's MFL listings right now."}</p>
+  if (listed.state === "stale") return <p style={muted} data-listed="stale">{"RPC hasn't read MFL's listings in the last 30 hours, so it can't say what this wallet has listed."}</p>
+  if (listed.listings.length === 0) {
+    return <p style={muted} data-listed="none">{"None of this wallet's Players is in RPC's last read of MFL listings (it covers listings created in the 3 days before it)."}</p>
+  }
+  const shown = listed.listings.slice(0, LISTED_SHOWN)
+  return (
+    <details style={{ margin: "8px 0" }} data-listed="ok">
+      <summary style={{ cursor: "pointer" }}>
+        {`Listed on MFL: ${formatCount(listed.listings.length)} ${listed.listings.length === 1 ? "Player" : "Players"}, from ${formatCurrency(listed.listings[0].price_usd)}.`}
+      </summary>
+      <ul style={{ ...muted, margin: "6px 0 0", paddingLeft: 18 }}>
+        {shown.map((l) => (
+          <li key={l.listing_id}>
+            <Link href={itemHref("mfl", "player", l.player_id)} prefetch={false}>{l.name ?? `Player #${l.player_id}`}</Link>
+            {`${l.overall !== null ? ` · ${l.overall} OVR` : ""}${l.age !== null ? ` · age ${l.age}` : ""} · ${formatCurrency(l.price_usd)}`}
+          </li>
+        ))}
+      </ul>
+      <p style={{ ...muted, fontSize: 12 }}>
+        {`${listed.listings.length > shown.length ? `The ${shown.length} cheapest of ${formatCount(listed.listings.length)}. ` : ""}From listings created in the 3 days before RPC's last read of MFL's market, ${timeAgo(listed.walkFinishedAt)}; Players sold since are left out.`}
+      </p>
+    </details>
+  )
+}
+
 function PullsSection({ pulls }: { pulls: MflWalletPulls | null }) {
   if (pulls === null) return <p style={muted} data-pulls="unavailable">{"Couldn't read this wallet's Pack openings right now."}</p>
   if (pulls.opened === 0 && pulls.playersDelivered === 0) {
@@ -283,6 +314,7 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
           <Link href="/mfl/overview#squads" prefetch={false}>Biggest squads</Link>
         </p>
       ) : null}
+      {collection === "mfl" && d.listed !== undefined ? <ListedSection listed={d.listed} /> : null}
       {collection === "mfl" && d.pulls !== undefined ? <PullsSection pulls={d.pulls} /> : null}
       {collection === "mfl" ? (
         <p style={muted}>

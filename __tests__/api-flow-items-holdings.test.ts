@@ -12,6 +12,7 @@ const readClubLadder = vi.fn()
 const readFreshPlayers = vi.fn()
 const readMflSquadRank = vi.fn()
 const readMflWalletPulls = vi.fn()
+const readMflWalletListings = vi.fn()
 const readBallerzFacets = vi.fn()
 const readBallerRarity = vi.fn()
 const readStreetballRecord = vi.fn()
@@ -33,6 +34,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readClubLadder: (...a: unknown[]) => readClubLadder(...a),
     readMflSquadRank: (...a: unknown[]) => readMflSquadRank(...a),
     readMflWalletPulls: (...a: unknown[]) => readMflWalletPulls(...a),
+    readMflWalletListings: (...a: unknown[]) => readMflWalletListings(...a),
     readBallerzFacets: (...a: unknown[]) => readBallerzFacets(...a),
     readBallerRarity: (...a: unknown[]) => readBallerRarity(...a),
   }
@@ -66,6 +68,8 @@ describe("GET /api/flow-items/holdings", () => {
     readMflSquadRank.mockResolvedValue({ ok: true, value: { rank: null, of: null, countedAt: null } })
     readMflWalletPulls.mockReset()
     readMflWalletPulls.mockResolvedValue({ ok: false, error: "not stubbed" })
+    readMflWalletListings.mockReset()
+    readMflWalletListings.mockResolvedValue({ ok: false, error: "not stubbed" })
   })
 
   it("age at mint (12-06): a fresh pull with the trait is priced from its rating × age bucket, and the squad total sums THAT mean; without the trait, rating × position", async () => {
@@ -95,6 +99,24 @@ describe("GET /api/flow-items/holdings", () => {
     readMflWalletPulls.mockClear()
     expect((await get("&summary=1")).pulls).toBeUndefined()
     expect(readMflWalletPulls).not.toHaveBeenCalled()
+  })
+
+  it("listed (12-11): three states from the listings census — ok with rows, stale (null) and unavailable (failed); never for the summary", async () => {
+    const h = { wallet: W, counts: { player: 1 }, capped: false, unread: 0, items: [player("1", 81, ["CB"])] }
+    readCompLadder.mockResolvedValue({ ok: true, value: [] })
+    readHoldings.mockResolvedValue(h)
+    const get = async (q = "") => (await GET(makeReq({ url: `${url}?collection=mfl&wallet=${W}${q}`, method: "GET" }))).json()
+    const value = { walkFinishedAt: "2026-12-12T00:40:38Z", listings: [{ listing_id: 1, player_id: 1, name: "A", overall: 81, positions: ["CB"], age: 24, price_usd: 30, listed_at: null }] }
+    readMflWalletListings.mockResolvedValue({ ok: true, value })
+    expect((await get()).listed).toEqual({ state: "ok", ...value })
+    expect(readMflWalletListings).toHaveBeenCalledWith(W)
+    readMflWalletListings.mockResolvedValue({ ok: true, value: null })
+    expect((await get()).listed).toEqual({ state: "stale" })
+    readMflWalletListings.mockResolvedValue({ ok: false, error: "timeout" })
+    expect((await get()).listed).toEqual({ state: "unavailable" })
+    readMflWalletListings.mockClear()
+    expect((await get("&summary=1")).listed).toBeUndefined()
+    expect(readMflWalletListings).not.toHaveBeenCalled()
   })
 
   it("squad rank (12-06): asked with the Player count just read; a failed read, an unranked wallet or no census states NO rank — never #1", async () => {

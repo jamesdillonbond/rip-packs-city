@@ -1891,3 +1891,41 @@ export async function readMflClubOwner(clubId: number): Promise<Read<MflClubOwne
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
 }
+
+export interface MflWalletListings {
+  walkFinishedAt: string
+  listings: Array<{ listing_id: number; player_id: number; name: string | null; overall: number | null; positions: string[] | null; age: number | null; price_usd: number; listed_at: string | null }>
+}
+
+/**
+ * The Players a wallet has listed, from the latest MFL listings census (get_mfl_wallet_listings,
+ * 2026-12-11). ok + null = the census is missing or older than 30 hours (say RPC can't tell);
+ * ok + [] = none of this wallet's listings are in a fresh census. Covers listings created in the
+ * 3 days before that read.
+ */
+export async function readMflWalletListings(address: string): Promise<Read<MflWalletListings | null>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_wallet_listings", { p_address: address }), "flow-items/mfl-wallet-listings")
+    if (error) return { ok: false, error: String(error.message ?? "read failed") }
+    if (data === null || data === undefined) return { ok: true, value: null }
+    const d = data as Record<string, unknown>
+    if (typeof d.walk_finished_at !== "string" || !Array.isArray(d.listings)) return { ok: false, error: "wallet listings: unexpected shape" }
+    const n = (x: unknown) => (x === null || x === undefined || x === "" ? NaN : Number(x))
+    const listings: MflWalletListings["listings"] = []
+    for (const r of d.listings as Array<Record<string, unknown>>) {
+      const listing_id = n(r.listing_id), player_id = n(r.player_id), price = n(r.price_usd)
+      if (![listing_id, player_id, price].every(Number.isFinite)) return { ok: false, error: "wallet listings: unexpected row" }
+      listings.push({
+        listing_id, player_id, price_usd: price,
+        name: (r.name as string | null) ?? null,
+        overall: Number.isFinite(n(r.overall)) ? n(r.overall) : null,
+        positions: Array.isArray(r.positions) ? (r.positions as string[]) : null,
+        age: Number.isFinite(n(r.age)) ? n(r.age) : null,
+        listed_at: (r.listed_at as string | null) ?? null,
+      })
+    }
+    return { ok: true, value: { walkFinishedAt: d.walk_finished_at, listings } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
