@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:00 PM PT — 🗄 migration `20261212015636` + ⚡ code — Panini product pages say when a product was issued under the NBA / NFL licence (Cowork cloud; Trevor: "Keep going"; from the 12-11 news read)
+
+- **Why:** Panini's NBA licence moved to Fanatics in October 2025 and its NFL licence ended March 31, 2026; the products issued under them are a finished run (news read in `docs/strategy/collections/panini.md`, 12-11 block).
+- **What:** `get_panini_product_first_sale(int[])` (service role only, anon EXECUTE false) — earliest sale on record for a product; `lib/panini/league-licence.ts` claims "issued while Panini held the NBA / NFL licence" ONLY when that sale predates the licence end (NBA before 2025-10-01, NFL before 2026-04-01 PT); anything else (later first sale, no sale, other sport) makes no claim. Measured: all 46 Basketball and 36 of 37 Football products qualify; 2026 Mangaverse Football (first sale 12-10) does not. Tests: `panini-league-licence`, `component-PaniniProductBody`.
+- **First refresh step of Panini Set Completers (job 1003, 5:56 PM PT):** ok, 90.7 s, 28 slices, 41,015 owner-set rows; cursor advancing.
+- **Revert:** `DROP FUNCTION public.get_panini_product_first_sale(integer[]);` and revert the commit by message ("panini: licence line on product pages").
+
 ### 2026-12-11 · 5:58 PM PT — 🗄 migration `20261212015755` — NFL All Day floor-ask history starts (`allday_edition_ask_daily`, pg_cron 1006) (Cowork cloud; Trevor: "Keep going")
 
 - All Day kept only the CURRENT floor ask; Top Shot, Pinnacle and Panini keep a history (parity row "Edition: ask history" ◐). `allday_edition_ask_daily` (edition × PT day: lowest live ask from `allday_edition_floor_ask`, its on-chain check time) via `record_allday_edition_ask_daily()`, pg_cron **1006** `23 4 * * *` UTC (8:23 PM PST), pipeline `allday-edition-ask-daily` cadence-watched (info). First run 12-11: 4,704 editions with an ask. The chart reader comes once there is history.
