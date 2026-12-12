@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 4:40 PM PT — ⚡ code — MFL link-preview cards for Players, Clubs and Packs; concierge answers "how busy has MFL been" (Cowork cloud; Trevor: "Keep going" on the MFL roadmap)
+
+- **`/api/og/item`** (new): an MFL Player/Club/Pack page now unfurls with the item's own card — Player art, name, positions and rating; a Club's logo and division; a Pack's art — instead of the generic MFL collection card. Club logos are addressed as `.webp` (satori cannot draw it); `mflOgArt` asks for the same path's `.png` (measured 200 image/png). A failed item read is `readFailed` (short cache). Item page metadata points MFL items at it; BALLERZ keeps the collection card. Tests: `__tests__/api-og-item-card.test.ts`, render sweep row, item-metadata test re-pinned (premise changed).
+- **Concierge `get_item_collection`** returns `day_by_day` for MFL: the last 14 Pacific days (USD by type, sales, buyers, Packs opened) and last-7 vs previous-7 totals, from `readMflDailyActivity`; a failed read is `unavailable`. Tool description names the question.
+- **Revert:** `git revert` the commit titled "mfl: item link-preview cards and the concierge day-by-day". No database half.
+
 ### 2026-12-11 · 4:50 PM PT — 🧪 scratch DB object — `public.audit_20261211_pgss_snap_a` (pg_stat_statements snapshot, 4,851 rows; RLS on, anon/authenticated revoked, verified) for a late-window IO diff (Claude Code cloud; Trevor: "Okay proceed")
 - **Why:** queue item 14, 7–8 statement-timeout kills a night in 10 PM–1 AM PT. Every cron job ran 1.5–2× longer on those nights while WAL stayed flat (2.5–6 GB/h per checkpoint logs), so durations measure the estate. Snapshots `_b` (9:15 PM PT check-in) and `_c` (1:05 AM PT check-in) give a per-statement blocks diff.
 - **Revert / cleanup:** `DROP TABLE IF EXISTS public.audit_20261211_pgss_snap_a, public.audit_20261211_pgss_snap_b, public.audit_20261211_pgss_snap_c;` (the 1:05 AM PT check-in drops them).

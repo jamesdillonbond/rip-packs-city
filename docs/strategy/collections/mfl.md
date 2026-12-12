@@ -189,6 +189,8 @@ Trevor, 12-11 4:15 PM PT: keep pushing the MFL roadmap — features specific to 
 **Shipped:**
 1. **"Day by day · 30 days" on /mfl/overview** — the per-day chart the other collections' Analytics pages have. Stacked bars of Players / Clubs / Packs resold / Packs sold by MFL in USD, Pack openings underneath, a last-7-vs-previous-7 line, and every day as a collapsed table. `get_mfl_daily_activity(p_days)` (`20261212002041`, 1,779 buffers for 30 days), `readMflDailyActivity` refuses a window with a missing day (a missing day must not render as a $0 day). Transfers out exactly as the 30-day totals.
 2. **Age change log** (`20261212002555`): `mfl_player_api` is an upsert, so the season turn would have left no trace. A trigger now logs every re-read age change to `mfl_player_age_changes`; `get_mfl_age_turns(days)` lists Players re-read older/younger per Pacific day. Control 12-11: a rolled-back +1 logged one row.
+3. **Link-preview cards for MFL items** (`/api/og/item`): a shared Player shows its own card art, rating and positions; a Club its logo (the `.png` twin of its `.webp`) and division. Before, every MFL item unfurled as the generic MFL card.
+4. **Concierge:** `get_item_collection` returns the last 14 days day by day for MFL ("how busy has MFL been this week?").
 
 **Next:**
 - When `get_mfl_age_turns` shows a turn (a day with hundreds "older"): flag ages read before it as one season stale on Player pages, and leave them out of the age multiplier (or add 1) — then re-fit `mfl_age_multipliers`. 14,258 Players have an age (12-11), against 5,620 on 12-06.
