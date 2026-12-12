@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 8:02 PM PT — 🗄 migration `20261212035251` + ⚡ code — MFL: wallet-listings hex-guarded lower (CI guard fix) + overview season-turn notice (Cowork cloud; Trevor: "Do it all")
+
+- `get_mfl_wallet_listings` now matches through the repo idiom `CASE WHEN p_address ~* '^0x' THEN lower(p_address) ELSE p_address END`; `20261212032833`'s file corrected to the same body (its bare `lower()` reddened `new-migrations-do-not-lowercase-a-solana-wallet`; another session had already marked it flow-only in 88e47924 — the marker stays, the body is now hex-guarded too). Same 412 rows for an upper-cased Flow address; anon=false.
+- Overview: when `get_mfl_last_age_turn()` reports a turn in the last 45 days, the intro says MFL's season turned on that date (failed read or none = nothing shown).
+- Full local suite before this push: shards 2–4 green, shard 1's only failure was the guard fixed here.
+- Revert: revert the code commit (find by message "MFL: wallet listings hex guard"); the function change needs no revert.
+
 ### 2026-12-11 · 8:00 PM PT — ⚡ code + DB — Top Shot trade-in auction board: league (NBA / WNBA) and set filters (Cowork cloud; Trevor: "Keep going")
 
 - **DB** `20261212035236_audit_20261211_topshot_trade_in_bid_league`: `topshot_trade_in_bid_values.league` (written by the SECDEF refresh via `topshot_league_for`, the one SQL home of the rule; backfilled 4,494 rows = 3,882 NBA / 612 WNBA); `v_insights_trade_in_bid` appends `league` (security_invoker kept). Refresh body otherwise identical (live prosrc md5 matched the file before replace).
