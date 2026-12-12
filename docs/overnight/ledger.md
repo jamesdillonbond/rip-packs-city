@@ -49,7 +49,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 ### 2026-12-11 · 7:59 PM PT — ⚡ code — concierge `get_ufc_fight_card` tool (Cowork cloud; Trevor: "Do it all")
 
 - **What:** "who's fighting this weekend / who on the card has Moments / who won tonight" — the same `get_ufc_fight_card()` read as the overview panel: bouts, each fighter's UFC record coming in, UFC Strike editions, cheapest Aptos ask with edition link, fighter page, winner + finish once decided. `lib/concierge/ufc-fight-card-tool.ts`; registered in `app/api/support-chat/route.ts` (definition, handler, 8 s timeout, on-request list). Three states: `error` (failed/malformed — never "no fights"), `no_card`, `ok`.
-- **Checks:** 5 new tests; all 91 concierge/support-chat test files (1,202 tests) green; tsc, ci:guards green.
+- **Checks:** 5 new tests; all 91 concierge/support-chat test files (1,202 tests) green; ci:guards green. ⚠ Correction: `65e92a4` shipped a tsc error in the new test (TS2322, fixture typing) — my `tsc | tail; echo $?` read the pipe's status, not tsc's; fixed in `ae26020`, full `tsc --noEmit` exit 0 after. The Fight Card record now carries a "coming into this card" tooltip.
 - **Revert:** `git revert <code commit>`.
 
 ### 2026-12-11 · 7:58 PM PT — ⚡ code — Panini Set Completers board: set / product search box; screen-reader labels fixed (Cowork cloud; Trevor: "Do it all")
