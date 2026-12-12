@@ -33,7 +33,7 @@ import { sneakerTeam, sneakerzRow } from "@/lib/flow-items/catalog"
 import { teamMatches, sneakerLine } from "@/components/item-collection/ItemBinder"
 
 const sneaker = { template_id: 30709, sneaker_number: 9965, title: "Sneakerz #9965", rarity: "Uncommon", design: "Lowtop", style: "D.C. Dobermans 701", enhancement: "None", accessory: "Ivy with Flowers", background: "Lavender Night", team: "D.C. Dobermans", dripfactor: 3, jump: 75, image_url: "https://ipfs.filebase.io/ipfs/QmW8C4cHRq2mPcTVMPphwpf3RyQ5rYJAB3bERNsbLLYaEM/9965.png" }
-const profile = { sneaker, total: 20735, jump_rank: 14476, counts: { rarity: 5400, design: 5676, enhancement: 14493, accessory: 40, background: 1250, dripfactor: 4096, team: 120 }, nft: null as null | Record<string, unknown> }
+const profile = { sneaker: { ...sneaker, rarity_score: 9800.5, rarity_rank: 1014 }, total: 20735, jump_rank: 14476, counts: { rarity: 5400, design: 5676, enhancement: 14493, accessory: 40, background: 1250, dripfactor: 4096, team: 120 }, nft: null as null | Record<string, unknown> }
 const baller = { template_id: 1741, set_id: 2, baller_number: 1769, title: "BALLER #1769", team: "D.C. Dobermans", role: "Player", body: "Human IV", hair: null, jersey: null, accessories: null, jersey_number: "26", shooting: 84, playmaking: 85, defense: 82, dunks: 88, overall: 84.8, image_url: null, rarity_score: null, rarity_rank: null }
 
 async function html(el: Promise<ReactElement | null> | ReactElement) {
@@ -69,6 +69,8 @@ describe("SneakerDetail", () => {
     expect(out).toContain("5,400 · 26.0%")
     expect(out).toContain('href="https://ballerz.com/sneakerz/9965"')
     expect(out).toContain("Sneakerz are not priced")
+    expect(out).toContain("Trait rarity")
+    expect(out).toContain("#1,014")
     expect(out).not.toMatch(/FMV|\$\d/)
     // Not located: the holder says so, and so does the sales history (sales are recorded by NFT).
     expect(out.match(/data-state="not-located"/g)?.length).toBe(2)

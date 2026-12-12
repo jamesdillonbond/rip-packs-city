@@ -476,6 +476,7 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
               name: `Sneaker #${sn.sneaker_number ?? n}`,
               rarity: sn.rarity, design: sn.design, style: sn.style, enhancement: sn.enhancement, accessory: sn.accessory, background: sn.background,
               team_colorway: sn.team, jump: sn.jump, drip_factor: sn.dripfactor,
+              ...(sn.rarity_rank != null ? { trait_rarity: { rank: sn.rarity_rank, of_minted: "all minted Sneakerz", method: "how few Sneakerz share each trait, added up; jump excluded" } } : {}),
               // 2026-12-11: what it adds in Streetball, from the contract's own gearBoost / teamMatch.
               streetball_gear: { adds: boostLine(gearBoost(sn)) || "nothing", ...(sn.team ? { team_match: `+1 playmaking and +1 defense more on a ${sn.team} Baller` } : {}), source: "the Streetball contract's rules; the game caps each skill at its maximum" },
               page: `${deps.siteBase}/ballerz/item/sneaker/t${sn.template_id}`,

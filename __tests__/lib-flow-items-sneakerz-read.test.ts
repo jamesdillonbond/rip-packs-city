@@ -50,7 +50,7 @@ describe("readSneakerz", () => {
   })
 
   it("jump and drip sort highest first; the default is by number; an unknown count is null, never 0", async () => {
-    for (const [sort, col] of [["jump", "jump"], ["drip", "dripfactor"], [undefined, "sneaker_number"]] as const) {
+    for (const [sort, col] of [["jump", "jump"], ["drip", "dripfactor"], ["traits", "rarity_rank"], [undefined, "sneaker_number"]] as const) {
       state.calls = []
       state.queue.push({ data: [], error: null, count: null })
       expect(await readSneakerz(sort ? { sort } : {})).toEqual({ ok: true, value: { rows: [], total: null } })

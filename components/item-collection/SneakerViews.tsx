@@ -40,7 +40,7 @@ export function SneakerCard({ s }: { s: SneakerRow }) {
         <img src={proxyIpfsImageUrl(s.image_url, 320) ?? undefined} alt={title} width={140} height={140} style={{ width: "100%", height: "auto", borderRadius: 6, ...pixel }} loading="lazy" />
       ) : null}
       <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, marginTop: 6, textTransform: "uppercase" }}>{title}</div>
-      <div className="rpc-label">{s.rarity ?? "—"}</div>
+      <div className="rpc-label">{`${s.rarity ?? "—"}${s.rarity_rank != null ? ` · Rarity #${formatCount(s.rarity_rank)}` : ""}`}</div>
       <div style={{ ...muted, fontSize: 12 }}>{[s.design, s.team ? `${s.team} colors` : null].filter(Boolean).join(" · ") || "—"}</div>
       <div style={{ ...muted, fontSize: 12 }}>{`Jump ${s.jump ?? "—"} · Drip ${s.dripfactor ?? "—"}${s.enhancement && s.enhancement !== "None" ? ` · ${s.enhancement}` : ""}`}</div>
     </Link>
@@ -122,6 +122,7 @@ export async function SneakerDetail({ templateId, nftId }: { templateId: number 
             <Stat label="Jump" value={String(s.jump ?? "—")} caption={`Rank ${formatCount(p.jump_rank)} of ${formatCount(p.total)}${pct !== null ? ` · top ${pct}%` : ""}`} />
             <Stat label="Drip factor" value={s.dripfactor != null ? String(s.dripfactor) : "—"} caption={`${formatCount(p.counts.dripfactor)} Sneakerz share it`} />
             {s.rarity ? <Stat label="Rarity" value={s.rarity} caption={`${formatCount(p.counts.rarity)} of ${formatCount(p.total)} Sneakerz`} /> : null}
+            {s.rarity_rank != null ? <Stat label="Trait rarity" value={`#${formatCount(s.rarity_rank)}`} caption={`of ${formatCount(p.total)}; 1 is the rarest`} /> : null}
           </div>
           <p style={{ ...muted, marginTop: 12 }} data-state="not-priced">{NOT_PRICED}</p>
           {s.sneaker_number != null ? (
@@ -155,7 +156,7 @@ export async function SneakerDetail({ templateId, nftId }: { templateId: number 
             </tbody>
           </table>
         </div>
-        <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`Traits are part of the Sneaker, set when it was minted. In Streetball, the BALLERZ community's on-chain games, a Sneaker gives the Baller wearing it a lift, and a team colorway matches Ballerz of that team.`}</p>
+        <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`Traits are part of the Sneaker, set when it was minted. Trait rarity adds up how few Sneakerz share each one (rarity, design, colorway, enhancement, accessory, background, drip factor; jump is a rating and is left out). In Streetball, the BALLERZ community's on-chain games, a Sneaker gives the Baller wearing it a lift, and a team colorway matches Ballerz of that team.`}</p>
       </section>
 
       <section className="rpc-card" style={card} aria-label="Holder">
@@ -306,7 +307,8 @@ export async function SneakerzMarket({ searchParams }: { searchParams: SP }) {
           {"Sort "}
           <select name="sort" defaultValue={sort} aria-label="Sort">
             <option value="number">Sneaker #</option>
-            <option value="rarity">Rarity</option>
+            <option value="rarity">Rarity tier</option>
+            <option value="traits">Trait rarity</option>
             <option value="jump">Jump</option>
             <option value="drip">Drip factor</option>
           </select>

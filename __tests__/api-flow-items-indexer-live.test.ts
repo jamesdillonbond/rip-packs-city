@@ -21,6 +21,8 @@ const db = vi.hoisted(() => ({
   refreshError: null as { message: string } | null,
   sneakerKnown: [{ template_id: 10019 }] as Array<{ template_id: number }>,
   sneakerReadError: null as { message: string } | null,
+  rarityCalls: [] as string[],
+  rarityError: null as { message: string } | null,
 }))
 const newSneakerz = vi.fn()
 const scan = vi.fn()
@@ -61,6 +63,10 @@ vi.mock("@/lib/supabase", () => {
     return q
   }
   return { supabaseAdmin: { from, rpc: async (f: string, a: Record<string, unknown>) => {
+    if (f === "refresh_ballerz_rarity" || f === "refresh_sneakerz_rarity") {
+      db.rarityCalls.push(f)
+      return db.rarityError ? { data: null, error: db.rarityError } : { data: 3, error: null }
+    }
     if (f === "refresh_mfl_pack_returns") {
       db.refreshCalls++
       return db.refreshError ? { data: null, error: db.refreshError } : { data: 6, error: null }
@@ -305,6 +311,8 @@ describe("census mode (2026-12-06)", () => {
 describe("catalog mode", () => {
   beforeEach(() => {
     db.sneakerReadError = null
+    db.rarityCalls = []
+    db.rarityError = null
     newSneakerz.mockReset().mockResolvedValue({ rows: [], templatesInSet: 1, skippedOverCap: 0 })
   })
 
@@ -324,6 +332,18 @@ describe("catalog mode", () => {
     expect(newSneakerz.mock.calls[0][0]).toEqual(new Set([10019]))
     expect(body).toMatchObject({ ok: true, sneakerz_templates_known: 1, sneakerz_templates_new: 2, sneakerz_templates_written: 2, sneakerz_minted_unread: 1 })
     expect(db.writes.map((w) => w.table)).toContain("sneakerz_templates")
+    // Both rarity rankings are refreshed after the catalog wrote to them.
+    expect(db.rarityCalls).toEqual(["refresh_ballerz_rarity", "refresh_sneakerz_rarity"])
+    expect(body).toMatchObject({ ballerz_rarity_rows_changed: 3, sneakerz_rarity_rows_changed: 3 })
+  })
+
+  it("no new Sneakerz: only the Ballerz ranking is refreshed; a failed refresh fails the run", async () => {
+    await POST(makeReq({ url: url + "?mode=catalog", auth: `Bearer ${TOKEN}` }))
+    expect(db.rarityCalls).toEqual(["refresh_ballerz_rarity"])
+    db.rarityError = { message: "timeout" }
+    const res = await POST(makeReq({ url: url + "?mode=catalog", auth: `Bearer ${TOKEN}` }))
+    expect(res.status).toBe(500)
+    expect(logged.at(-1)).toMatchObject({ p_pipeline: "flow-items-catalog", p_ok: false })
   })
 
   it("a failed read of the stored Sneakerz ids fails the run rather than re-reading the whole set", async () => {

@@ -32,9 +32,12 @@ export interface SneakerRow {
   dripfactor: number | null
   jump: number | null
   image_url: string | null
+  /** Trait rarity (2026-12-11, refresh_sneakerz_rarity): rank 1 = rarest of all minted Sneakerz. */
+  rarity_score?: number | null
+  rarity_rank?: number | null
 }
 
-const SNEAKER_COLS = "template_id,sneaker_number,title,rarity,design,style,enhancement,accessory,background,team,dripfactor,jump,image_url"
+const SNEAKER_COLS = "template_id,sneaker_number,title,rarity,design,style,enhancement,accessory,background,team,dripfactor,jump,image_url,rarity_score,rarity_rank"
 
 const num = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v))
 
@@ -45,6 +48,8 @@ export function sneakerRow(r: Record<string, unknown>): SneakerRow {
     sneaker_number: num(r.sneaker_number),
     dripfactor: num(r.dripfactor),
     jump: num(r.jump),
+    rarity_score: num(r.rarity_score),
+    rarity_rank: num(r.rarity_rank),
   }
 }
 
@@ -55,7 +60,7 @@ export function sneakerTitle(s: Pick<SneakerRow, "sneaker_number" | "title">): s
 // The page URL lives in format.ts (pure) so client modules never load lib/supabase through this file.
 export { sneakerHref } from "@/lib/flow-items/format"
 
-export const SNEAKERZ_SORTS = ["number", "rarity", "jump", "drip"] as const
+export const SNEAKERZ_SORTS = ["number", "rarity", "traits", "jump", "drip"] as const
 export type SneakerzSort = (typeof SNEAKERZ_SORTS)[number]
 
 export interface SneakerzQuery {
@@ -82,6 +87,8 @@ export async function readSneakerz(q: SneakerzQuery = {}): Promise<Read<{ rows: 
     // Rarity: rarest tier first (rarity_tier, a generated column: Iconic 1 … Common 6), then by number.
     query = sort === "rarity"
       ? query.order("rarity_tier", { ascending: true, nullsFirst: false }).order("sneaker_number", { ascending: true }).order("template_id", { ascending: true })
+      : sort === "traits"
+      ? query.order("rarity_rank", { ascending: true, nullsFirst: false }).order("template_id", { ascending: true })
       : sort === "jump"
       ? query.order("jump", { ascending: false, nullsFirst: false }).order("template_id", { ascending: true })
       : sort === "drip"

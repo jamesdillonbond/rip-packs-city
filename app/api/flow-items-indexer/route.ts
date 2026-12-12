@@ -328,6 +328,18 @@ export async function POST(req: NextRequest) {
       extra.sneakerz_templates_written = sw
       if (sn.skippedOverCap > 0) extra.sneakerz_templates_left_for_next_run = sn.skippedOverCap
       if (sn.rows.some((r) => r.minted === null)) extra.sneakerz_minted_unread = sn.rows.filter((r) => r.minted === null).length
+      // Trait rarity ranks (2026-12-11) are read off the catalog: re-rank after a run that wrote it.
+      // Ballerz' minted counts are rewritten every run; Sneakerz only when new templates landed.
+      if (bw > 0) {
+        const { data: br, error: brErr } = await db.rpc("refresh_ballerz_rarity")
+        if (brErr) throw new Error(`refresh_ballerz_rarity: ${brErr.message}`)
+        extra.ballerz_rarity_rows_changed = typeof br === "number" ? br : null
+      }
+      if (sw > 0) {
+        const { data: sr, error: srErr } = await db.rpc("refresh_sneakerz_rarity")
+        if (srErr) throw new Error(`refresh_sneakerz_rarity: ${srErr.message}`)
+        extra.sneakerz_rarity_rows_changed = typeof sr === "number" ? sr : null
+      }
       written = (pd?.length ?? 0) + bw + sw
       if (bw !== ballerz.length || (pd?.length ?? 0) !== packs.length || sw !== sn.rows.length) {
         ok = false
