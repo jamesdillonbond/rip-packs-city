@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:58 PM PT — 🗄 migrations `20261212024745` + `20261212025823` — MFL: two refreshers made ~25× cheaper, same output (Cowork cloud; Trevor: "Keep going" on the MFL roadmap)
+
+- `mfl_refresh_age_multipliers()` (daily, catalog route): each learning sale's 30-day comparables now come from its own rating + position group (time-ordered arrays) instead of a scan of all ~24k sales. 54 s of a 90 s timeout → 1.2 s; fit identical (5 bands, 6,267 sales, same multipliers); planted-turn control unchanged.
+- `refresh_mfl_pack_returns()` (hourly, flow-items indexer): totals per pack type on each side before joining (the per-opening join was a nested loop filtering 76M rows). Rolled-back A/B: 28.1 s → 2.2 s, 23 rows each, 0 differing. Cold runs had reached 39.6 s of a 120 s timeout.
+- Both CREATE OR REPLACE, ACLs unchanged (anon=false). Revert: re-apply `20261212024202_…age_at_sale.sql` and the 12-11 live pack-returns body (`20261129211500_…` + the `where true` delete).
+
 ### 2026-12-11 · 6:58 PM PT — 🧪 tests + ⚡ code — Panini New Collectors: two CI guards red on `52bafa1`, fixed (Cowork cloud; follow-up to the 6:34 PM PT entry)
 
 - **`api-route-tsx-test-completeness`:** the new route had no test — added `__tests__/api-public-insights-panini-new-collectors.test.ts` (built / unbuilt / failed read is a 5xx, never an empty board).
