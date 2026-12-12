@@ -35,6 +35,27 @@ export interface AllDayVersion {
   thumbnailUrl: string | null
   fmvUsd: number | null
   isSelf: boolean
+  /**
+   * This version's price as a multiple of the WIDEST version's (largest mint) — the
+   * All Day reading of Top Shot's "premium vs Standard" pill. Null for the widest
+   * version itself, a version tied with it on mint, or when either price is unknown.
+   */
+  premiumVsWidest: number | null
+}
+
+/** Premium of each version over the widest-mint version. Pure; exported for the test. */
+export function withPremiums(versions: Array<Omit<AllDayVersion, "premiumVsWidest">>): AllDayVersion[] {
+  let widest: Omit<AllDayVersion, "premiumVsWidest"> | null = null
+  for (const v of versions) if (v.circulation != null && (widest == null || v.circulation > (widest.circulation ?? -1))) widest = v
+  const base = widest?.fmvUsd ?? null
+  return versions.map((v) => ({
+    ...v,
+    premiumVsWidest:
+      widest && v !== widest && base != null && base > 0 && v.fmvUsd != null &&
+      v.circulation != null && v.circulation < (widest.circulation ?? 0)
+        ? v.fmvUsd / base
+        : null,
+  }))
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -102,7 +123,7 @@ export async function fetchAllDayVersions(
     if (!fmv.error) for (const f of fmv.data ?? []) fmvBy.set(f.edition_id, num(f.fmv_usd))
     return {
       ok: true,
-      versions: rows.map((r) => ({
+      versions: withPremiums(rows.map((r) => ({
         id: r.id as string,
         externalId: r.external_id as string,
         label: allDayTierLabel(r.tier),
@@ -110,7 +131,7 @@ export async function fetchAllDayVersions(
         thumbnailUrl: typeof r.thumbnail_url === "string" ? r.thumbnail_url : null,
         fmvUsd: fmvBy.get(r.id as string) ?? null,
         isSelf: r.id === editionId,
-      })),
+      }))),
     }
   } catch {
     return { ok: false, versions: [] }

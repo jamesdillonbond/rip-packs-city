@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { readFileSync } from "node:fs"
-import { fetchAllDayVersions, allDayTierLabel, ALLDAY_COLLECTION_ID } from "@/lib/allday/edition-versions"
+import { fetchAllDayVersions, allDayTierLabel, withPremiums, ALLDAY_COLLECTION_ID } from "@/lib/allday/edition-versions"
 
 // 2026-12-11 — All Day's versions of a play (Rare /300 + Legendary /30; parallels
 // /299 · /50 · /25) are separate numeric editions sharing play_id_onchain inside one
@@ -94,5 +94,29 @@ describe("fetchAllDayVersions", () => {
     expect(src).toContain('collection === "nfl-all-day" && (')
     expect(src).toContain("<AllDayVersionsSection")
     expect(src).toContain("fetchAllDayVersions(editionId)")
+  })
+  describe("withPremiums — price vs the widest-mint version", () => {
+    const v = (id: string, circulation: number | null, fmvUsd: number | null) =>
+      ({ id, externalId: id, label: "Rare", circulation, thumbnailUrl: null, fmvUsd, isSelf: false })
+
+    it("divides each scarcer version by the widest version's price", () => {
+      const r = withPremiums([v("w", 299, 1.2), v("m", 50, 3.6), v("s", 25, 12)])
+      expect(r.map((x) => x.premiumVsWidest)).toEqual([null, 3.6 / 1.2, 12 / 1.2])
+    })
+
+    it("⛔ an unknown price on either side is no premium — never a ratio against 0", () => {
+      expect(withPremiums([v("w", 299, null), v("s", 25, 12)]).map((x) => x.premiumVsWidest)).toEqual([null, null])
+      expect(withPremiums([v("w", 299, 0), v("s", 25, 12)]).map((x) => x.premiumVsWidest)).toEqual([null, null])
+      expect(withPremiums([v("w", 299, 1), v("s", 25, null)]).map((x) => x.premiumVsWidest)).toEqual([null, null])
+    })
+
+    it("a version tied with the widest on mint gets no premium", () => {
+      expect(withPremiums([v("a", 299, 1), v("b", 299, 5)]).map((x) => x.premiumVsWidest)).toEqual([null, null])
+    })
+  })
+
+  it("the page renders the premium chip only through isPremiumShown", () => {
+    const src = readFileSync("app/(collections)/[collection]/edition/[slug]/page.tsx", "utf8")
+    expect(src).toContain("isPremiumShown(s.premiumVsWidest) && widestMint != null")
   })
 })

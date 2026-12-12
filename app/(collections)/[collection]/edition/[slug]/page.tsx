@@ -31,6 +31,7 @@ import { fetchPaniniChipFacts, paniniInsightChips } from "@/lib/panini/edition-i
 import { fetchPaniniPrintings } from "@/lib/panini/edition-printings"
 import { fetchCandyPrintings } from "@/lib/candy/edition-printings"
 import { fetchAllDayVersions } from "@/lib/allday/edition-versions"
+import { fmtMult, isPremiumShown } from "@/lib/entity-parallel-tier-format"
 import { fetchCandyRarityLabel, nativeRarityChipText } from "@/lib/candy/edition-rarity-label"
 import { fetchCandyMarketHistory, fetchCandyScarcityRow } from "@/lib/candy/edition-market-history"
 import CandyMarketHistory from "@/components/entity/CandyMarketHistory"
@@ -2265,6 +2266,7 @@ async function CandyMarketHistorySection({ editionId }: { editionId: string }) {
 async function AllDayVersionsSection({ editionId, collection }: { editionId: string; collection: string }) {
   const { versions } = await fetchAllDayVersions(editionId).catch(() => ({ ok: false, versions: [] }))
   if (versions.length < 2) return null
+  const widestMint = versions.reduce<number | null>((m, v) => (v.circulation != null && (m == null || v.circulation > m) ? v.circulation : m), null)
   return (
     <Section title="Other Versions of This Play">
       <div className="rpc-mono" style={{ marginTop: -6, marginBottom: 10, fontSize: 11, color: "var(--rpc-text-muted)", lineHeight: 1.6 }}>
@@ -2285,6 +2287,11 @@ async function AllDayVersionsSection({ editionId, collection }: { editionId: str
             </div>
             <div className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-primary)" }}>
               {s.fmvUsd != null ? fmtUsd(s.fmvUsd) : <span style={{ color: "var(--rpc-text-muted)" }}>no FMV</span>}
+              {isPremiumShown(s.premiumVsWidest) && widestMint != null && (
+                <span title={`Priced at ${fmtMult(s.premiumVsWidest)} the /${fmtCount(widestMint)} version`} style={{ color: "var(--rpc-red-text)", fontWeight: 700, marginLeft: 6, fontSize: 10 }}>
+                  {fmtMult(s.premiumVsWidest)} vs /{fmtCount(widestMint)}
+                </span>
+              )}
             </div>
             <div className="rpc-mono" style={{ fontSize: 10, color: "var(--rpc-text-secondary)", marginTop: 2 }}>
               {s.circulation != null ? `/${fmtCount(s.circulation)} mint` : "mint —"}
