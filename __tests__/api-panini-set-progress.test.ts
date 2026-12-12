@@ -165,8 +165,9 @@ describe("GET /api/panini-set-progress", () => {
     state.rpc = { data: [{ ...ROW, owned: 5, missing: 307 }], error: null }
     state.products = { data: [WC, { ...NFL, owned: 5 }], error: null }
     state.oneAway = { data: null, error: { message: "timeout" } }
-    let { status, json } = await body("?username=AdlCards")
-    expect(status).toBe(200)
+    const first = await body("?username=AdlCards")
+    let json = first.json
+    expect(first.status).toBe(200)
     expect(json.one_away).toBeNull()
     expect(json.one_away_error).toBe(true)
     state.oneAway = { data: { completed: null, one_away: 1, sets_held: 1, sets: [] }, error: null }

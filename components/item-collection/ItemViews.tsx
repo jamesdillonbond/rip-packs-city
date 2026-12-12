@@ -658,6 +658,11 @@ function SimilarListingsPanel({ read, overall, group }: { read: Awaited<ReturnTy
   )
 }
 
+/** A season turn still worth mentioning: started within the last 45 days. */
+function recentSeasonTurn(iso: string | null, now: number = Date.now()): string | null {
+  return iso && now - new Date(iso).getTime() < 45 * 86_400_000 ? iso : null
+}
+
 export async function ItemOverview({ collection }: { collection: Collection }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
@@ -684,7 +689,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
   const buyers = buyersP ? await buyersP : null
   // MFL's season turn (2026-12-11): shown for 45 days after it starts. A failed read or no turn shows nothing.
   const turnRead = turnP ? await turnP : null
-  const turnAt = turnRead?.ok && turnRead.value && Date.now() - new Date(turnRead.value).getTime() < 45 * 86_400_000 ? turnRead.value : null
+  const turnAt = turnRead?.ok ? recentSeasonTurn(turnRead.value) : null
   const transfers = overview.ok ? kinds0(isMfl).reduce((a, k) => a + (overview.value.byKind[k]?.transfers ?? 0), 0) : 0
   const [ballerFacets, ballerSummary, ballerBoard, ballerAsks, ballerExtras, sneakerSummary, sneakerAsks] = isMfl
     ? [null, null, null, null, null, null, null]
