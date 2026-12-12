@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:44 PM PT — ⚡ code — All Day "Other Versions": price premium vs the widest version (Cowork cloud; Trevor: "Keep going")
+
+- **What:** each scarcer version card now shows its price as a multiple of the widest-mint version ("3.0× vs /299"), the All Day reading of Top Shot's premium-vs-Standard pill; shown only at ≥ 1.3× (Top Shot's `isPremiumShown`), never when either price is unknown or zero. `withPremiums()` in `lib/allday/edition-versions.ts`; tests in `__tests__/lib-allday-edition-versions.test.ts` (planted defect: allowing a $0 base reds the unknown-price case).
+- **Revert:** revert the commit "All Day versions: premium vs the widest version" (find by message).
+
 ### 2026-12-11 · 6:42 PM PT — ⚡ code — /insights/candy-set-completers: every Candy MLB set ranked by collectors who hold every player (Cowork cloud; Trevor: "Keep going")
 
 - **What:** a public board over `candy_set_completers` (6:08 PM PT entry): page + layout + client (`app/insights/candy-set-completers/`), JSON `/api/public/insights/candy-set-completers` (boardUnavailable on a failed read, `counts_are_floors: false` — the census is a full walk), registered in `board-registry`, the /insights hub (Candy group), `INSIGHT_ROUTES` (sitemap), `e2e/smoke.spec.ts` and `public/llms.txt`; the set-page section links to it. Sets link to `/candy-mlb/set/<slug>` by the SQL rule `get_candy_property_board` uses; leaders to `/candy-mlb/collection?wallet=<exact base58>`. Gated by `CANDY_MLB_PUBLIC` like every `/insights/candy*` route (proxy).
