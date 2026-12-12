@@ -177,6 +177,7 @@ export const COLLECTIONS: Collection[] = [
     news: [
       // 2026-10-25: was a January item naming a stale sales rate; dated RPC changes (ledger).
       // 2026-12-11: the closed catalogue (lib/allday-final-supply.ts) — the site had never said it.
+      { title: "Every version of a play, and what the scarcer one sells for", date: "2026-12-11", summary: "Edition pages now list the other versions of the same play (a Rare /300 beside a Legendary /30, or parallels /299 · /50 · /25), and a new board shows what each scarcer version actually sells for against the widest one.", url: "/insights/allday-version-premiums" },
       { title: "Supply is final", date: "2026-12-11", summary: "No NFL All Day Moments have been minted since Dapper ended issuance on May 13, 2026. Market cap cards now say so and show All Day's issuer-held Moments as what they are: still sealed in packs. RPC now keeps a daily record of burns and sealed-pack counts.", url: "/nfl-all-day/overview" },
       { title: "Ask-based prices capped at recent sales", date: "2026-10-22", summary: "Where an edition has no recent sale to price from and RPC uses its lowest ask, the price no longer sits above what that edition has recently sold for.", url: "/nfl-all-day/market" },
       { title: "Floor asks dated by their last on-chain check", date: "2026-10-20", summary: "Edition pages say when the floor ask was last verified on chain, not when the newest listing appeared.", url: "/nfl-all-day/market" },
