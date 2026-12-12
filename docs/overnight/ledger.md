@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 8:04 PM PT — ⚡ code — Candy set pages get "Printing Premiums": what each printing sells for against the same player's widest printing (Cowork cloud; Trevor: "Do it all")
+- **What:** a section on Candy set pages (Top Shot Parallel Premiums / Panini premiums / All Day version premiums parity). Per player, the 90-day median sale of each printing ÷ the median of that player's widest printing (serial #1 sales out; printing ≥ 2 sales, widest ≥ 3); the median across players per printing, middle half, players compared, sales. Shown with ≥ 5 players. Read from `sets`/`editions`/`sales_market` in `lib/candy/printing-premiums-server.ts` (bounded by `withBoardBudget`; chunks of 150 edition ids; sets over 600 editions skipped); model in `lib/candy/printing-premiums.ts`. No DB change.
+- **Measured before the ship (SQL, 12-11 ~7:40 PM PT), 2026 All-Star Game:** /125 1.98× (1.44–2.41, 60 players), /50 9.38× (7.36–12.26, 59), Rainbow /15 colours 36–54×, Home Run Derby /15 72×, /10 63× (5 players). Busiest set's read: 3.5k buffers, ~100 ms. Every other set has too few sales; the section is left out there.
+- **Also in this entry's window:** the 7:44 PM entry's DC note commit also carried `CandyPropertyBody.tsx` + its test (staged by a stash pop); its revert is both commits ("ledger: Candy DC licence note…" holds the component half).
+- Tests: `candy-printing-premiums` (16). tsc clean; unbounded-server-reads 0; 89 Candy/set test files green. (Lint ratchet reads 152 vs 150 on this tree — `no-unused-vars` 5 → 7 — not in these files; eslint on every file here is clean.)
+- **Revert:** revert the commit by message ("candy: set pages get Printing Premiums").
+
 ### 2026-12-11 · 8:02 PM PT — 🗄 migration `20261212035251` + ⚡ code — MFL: wallet-listings hex-guarded lower (CI guard fix) + overview season-turn notice (Cowork cloud; Trevor: "Do it all")
 
 - `get_mfl_wallet_listings` now matches through the repo idiom `CASE WHEN p_address ~* '^0x' THEN lower(p_address) ELSE p_address END`; `20261212032833`'s file corrected to the same body (its bare `lower()` reddened `new-migrations-do-not-lowercase-a-solana-wallet`; another session had already marked it flow-only in 88e47924 — the marker stays, the body is now hex-guarded too). Same 412 rows for an upper-cased Flow address; anon=false.
