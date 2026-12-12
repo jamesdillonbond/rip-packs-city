@@ -1577,3 +1577,39 @@ export async function readMflPlayerCatalog(q: CatalogQuery = {}): Promise<Read<{
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
 }
+
+export interface MflDailyRow {
+  day: string
+  player_usd: number
+  club_usd: number
+  pack_resale_usd: number
+  pack_primary_usd: number
+  sales: number
+  buyers: number
+  openings: number
+  openers: number
+}
+
+/**
+ * MFL sales and Pack openings per Pacific day (get_mfl_daily_activity, 2026-12-11). The function
+ * returns EVERY day in the window, so a short or malformed answer is a failed read, never a
+ * run of quiet days: fewer rows than asked → ok:false.
+ */
+export async function readMflDailyActivity(days = 30): Promise<Read<MflDailyRow[]>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_daily_activity", { p_days: days }), "flow-items/mfl-daily-activity")
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    const num = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v))
+    const rows: MflDailyRow[] = []
+    for (const r of data as Array<Record<string, unknown>>) {
+      const f = [num(r.player_usd), num(r.club_usd), num(r.pack_resale_usd), num(r.pack_primary_usd), num(r.sales), num(r.buyers), num(r.openings), num(r.openers)]
+      if (typeof r.day !== "string" || f.some((x) => x === null)) return { ok: false, error: "daily activity: unexpected shape" }
+      const [player_usd, club_usd, pack_resale_usd, pack_primary_usd, sales, buyers, openings, openers] = f as number[]
+      rows.push({ day: r.day, player_usd, club_usd, pack_resale_usd, pack_primary_usd, sales, buyers, openings, openers })
+    }
+    if (rows.length !== Math.max(1, Math.min(days, 90))) return { ok: false, error: `daily activity: ${rows.length} days returned for ${days}` }
+    return { ok: true, value: rows }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}

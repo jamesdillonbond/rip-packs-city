@@ -58,6 +58,8 @@ import {
   type PlayerComps,
   type RatingRisers,
   readMflUnpulledPool,
+  readMflDailyActivity,
+  type MflDailyRow,
   readMflRatingRarity,
   LISTING_BOARD_MIN_COMPS,
   LISTING_BOARD_DEFAULT_MAX_AGE,
@@ -540,6 +542,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
   const isMfl = collection.id === "mfl"
+  const dailyP = isMfl ? readMflDailyActivity(DAILY_DAYS) : null
   const [overview, recent, top, ladder, clubs, packReturns, packResale, pulls, squads, pool, risers] = await Promise.all([
     readItemOverview(cid, 30),
     readSales(cid, { limit: 15 }),
@@ -553,6 +556,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
     isMfl ? readMflUnpulledPool() : Promise.resolve(null),
     isMfl ? readMflRatingRisers(8, 12) : Promise.resolve(null),
   ])
+  const daily = dailyP ? await dailyP : null
   const transfers = overview.ok ? kinds0(isMfl).reduce((a, k) => a + (overview.value.byKind[k]?.transfers ?? 0), 0) : 0
   const [ballerFacets, ballerSummary, ballerBoard, ballerAsks] = isMfl
     ? [null, null, null, null]
@@ -608,6 +612,13 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
           </>
         )}
       </section>
+
+      {isMfl && daily ? (
+        <section className="rpc-card" style={card} aria-label="Day by day" id="daily">
+          <h2 style={h2}>{`Day by day · ${DAILY_DAYS} days`}</h2>
+          {daily.ok ? <DailyActivityPanel rows={daily.value} accent={collection.accent} /> : <Unavailable what="the day-by-day sales" />}
+        </section>
+      ) : null}
 
       {isMfl && ladder ? (
         <section className="rpc-card" style={card} aria-label="Player prices by rating">
@@ -682,6 +693,90 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
           <SalesTable rows={top.value.rows} urlSlug={collection.id} />
         </section>
       ) : null}
+    </div>
+  )
+}
+
+const DAILY_DAYS = 30
+
+/**
+ * Sales by Pacific day, stacked by what sold, with Pack openings underneath (2026-12-11). Every
+ * day in the window is drawn: a zero bar is a day with no sale, because the reader refuses a
+ * window with a missing day. Transfers are out, so the bars add up to the "Last 30 days" totals.
+ */
+function DailyActivityPanel({ rows, accent }: { rows: MflDailyRow[]; accent: string }) {
+  const series: Array<{ key: keyof MflDailyRow; label: string; color: string }> = [
+    { key: "player_usd", label: "Players", color: accent },
+    { key: "club_usd", label: "Clubs", color: "var(--rpc-info-text)" },
+    { key: "pack_resale_usd", label: "Packs, resold", color: "var(--rpc-warning)" },
+    { key: "pack_primary_usd", label: "Packs sold by MFL", color: "var(--rpc-text-muted)" },
+  ]
+  const total = (r: MflDailyRow) => r.player_usd + r.club_usd + r.pack_resale_usd + r.pack_primary_usd
+  const maxUsd = Math.max(1, ...rows.map(total))
+  const maxOpen = Math.max(1, ...rows.map((r) => r.openings))
+  const W = 300, H = 110, OH = 34, gap = 1
+  const bw = W / rows.length
+  const sum = (from: number, to: number) => rows.slice(from, to).reduce((a, r) => a + total(r), 0)
+  const n = rows.length
+  const last7 = n >= 14 ? sum(n - 7, n) : null
+  const prev7 = n >= 14 ? sum(n - 14, n - 7) : null
+  const busiest = rows.reduce((a, r) => (total(r) > total(a) ? r : a), rows[0])
+  const mostOpened = rows.reduce((a, r) => (r.openings > a.openings ? r : a), rows[0])
+  const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
+  return (
+    <div data-panel="mfl-daily">
+      <p style={{ ...muted, marginBottom: 12 }}>
+        {last7 !== null && prev7 !== null
+          ? `${formatCurrency(last7)} sold in the last 7 days${prev7 > 0 ? `, against ${formatCurrency(prev7)} the 7 days before` : ""}. Busiest day: ${dayLabel(busiest.day)} (${formatCurrency(total(busiest))}). Most Packs opened: ${dayLabel(mostOpened.day)} (${formatCount(mostOpened.openings)}).`
+          : `Busiest day: ${dayLabel(busiest.day)} (${formatCurrency(total(busiest))}).`}
+        {" Days are Pacific time; today is still going. One-cent transfers between wallets are left out."}
+      </p>
+      <svg viewBox={`0 0 ${W} ${H + OH + 14}`} width="100%" role="img" aria-label={`MFL sales and Pack openings per day, ${dayLabel(rows[0].day)} to ${dayLabel(rows[n - 1].day)}`} style={{ display: "block", maxWidth: 760 }}>
+        {rows.map((r, i) => {
+          let y = H
+          return (
+            <g key={r.day}>
+              <title>{`${dayLabel(r.day)}: ${formatCurrency(total(r))} (${series.map((s) => `${s.label} ${formatCurrency(r[s.key] as number)}`).join(", ")}) · ${formatCount(r.sales)} sales · ${formatCount(r.openings)} Packs opened`}</title>
+              {series.map((s) => {
+                const v = r[s.key] as number
+                const h = (v / maxUsd) * (H - 4)
+                y -= h
+                return v > 0 ? <rect key={s.key} x={i * bw + gap / 2} y={y} width={bw - gap} height={h} fill={s.color} /> : null
+              })}
+              <rect x={i * bw + gap / 2} y={H + 6 + OH - (r.openings / maxOpen) * OH} width={bw - gap} height={(r.openings / maxOpen) * OH} fill="var(--rpc-text-secondary)" opacity={0.55} />
+            </g>
+          )
+        })}
+        <line x1={0} x2={W} y1={H} y2={H} stroke="var(--rpc-border)" strokeWidth={0.5} />
+        <text x={0} y={H + OH + 14} fontSize={7} fill="var(--rpc-text-secondary)" fontFamily="var(--font-mono)">{dayLabel(rows[0].day)}</text>
+        <text x={W} y={H + OH + 14} fontSize={7} fill="var(--rpc-text-secondary)" fontFamily="var(--font-mono)" textAnchor="end">{dayLabel(rows[n - 1].day)}</text>
+        <text x={0} y={8} fontSize={7} fill="var(--rpc-text-secondary)" fontFamily="var(--font-mono)">{formatCurrency(maxUsd)}</text>
+        <text x={0} y={H + 14} fontSize={7} fill="var(--rpc-text-secondary)" fontFamily="var(--font-mono)">{`Packs opened · up to ${formatCount(maxOpen)}`}</text>
+      </svg>
+      <p style={{ ...muted, marginTop: 8, display: "flex", flexWrap: "wrap", gap: "4px 14px" }}>
+        {series.map((s) => (
+          <span key={s.key}><span aria-hidden style={{ display: "inline-block", width: 10, height: 10, background: s.color, marginRight: 6, verticalAlign: "middle" }} />{s.label}</span>
+        ))}
+      </p>
+      <details style={{ marginTop: 8 }}>
+        <summary style={{ ...muted, cursor: "pointer" }}>Every day as a table</summary>
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ ...muted, width: "100%", borderCollapse: "collapse", marginTop: 8 }}>
+            <thead>
+              <tr>{["Day", "Players", "Clubs", "Packs resold", "Packs from MFL", "Sales", "Buyers", "Packs opened"].map((h) => <th key={h} style={{ textAlign: h === "Day" ? "left" : "right", padding: "4px 6px", fontWeight: 600 }}>{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {[...rows].reverse().map((r) => (
+                <tr key={r.day} style={{ borderTop: "1px solid var(--rpc-border)" }}>
+                  <td style={{ padding: "4px 6px" }}>{dayLabel(r.day)}</td>
+                  {[r.player_usd, r.club_usd, r.pack_resale_usd, r.pack_primary_usd].map((v, i) => <td key={i} style={{ padding: "4px 6px", textAlign: "right" }}>{formatCurrency(v)}</td>)}
+                  {[r.sales, r.buyers, r.openings].map((v, i) => <td key={`c${i}`} style={{ padding: "4px 6px", textAlign: "right" }}>{formatCount(v)}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </div>
   )
 }
