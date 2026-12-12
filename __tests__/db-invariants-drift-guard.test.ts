@@ -1905,7 +1905,7 @@ const PINS = [
     // run fixed 3,564 rows in two collections, was killed in the third and kept nothing).
     fn: "resync_stuck_wmc_fmv",
     test: "supabase/tests/resync_stuck_wmc_fmv.sql",
-    migration: "supabase/migrations/20261211180007_audit_20261211_stuck_wmc_fmv_resync_times_each_collection.sql",
+    migration: "supabase/migrations/20261212205425_audit_20261212_stuck_wmc_fmv_resync_chunks_with_cursor.sql",
   },
   {
     fn: "get_user_top_owned_moments",
