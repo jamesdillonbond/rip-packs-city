@@ -27,6 +27,7 @@ const row = (o: Partial<BidRow> = {}): BidRow => ({
   low_ask: 80,
   bid_to_ask: 1.19,
   bid_minus_ask: 15,
+  league: "NBA",
   ...o,
 })
 
@@ -88,6 +89,19 @@ describe("TradeInAuctionsClient", () => {
     fireEvent.click(screen.getByText("$10"))
     await waitFor(() => expect(screen.getByText(/Couldn.t load this view just now/)).toBeTruthy())
     expect(screen.queryByText("Cooper Flagg")).toBeNull()
+  })
+
+  it("the WNBA league chip refetches the WNBA slice and says what it is for; ?league= in the URL pre-selects it", async () => {
+    answers[`${API}?sort=ratio&limit=200&min_bid=1&league=wnba`] = { status: 200, body: { rows: [row({ player_name: "Paige Bueckers", league: "WNBA" })], meta: {} } }
+    render(<TradeInAuctionsClient initialRows={[row()]} initialFetchedAt="2026-12-12T00:45:00Z" />)
+    fireEvent.click(screen.getByText("WNBA"))
+    await waitFor(() => expect(screen.getByText("Paige Bueckers")).toBeTruthy())
+    expect(screen.getByText(/WNBA Vault Pack trade-in auctions take WNBA Moments/)).toBeTruthy()
+    cleanup()
+    urls = []
+    window.history.replaceState(null, "", "/insights/trade-in-auctions?league=wnba")
+    render(<TradeInAuctionsClient initialRows={[row()]} initialFetchedAt="2026-12-12T00:45:00Z" />)
+    await waitFor(() => expect(urls).toContain(`${API}?sort=ratio&limit=200&min_bid=1&league=wnba`))
   })
 
   it("the wallet arm: unindexed reads as unindexed; a failed read says so; a valued wallet shows totals, tiers and top editions", async () => {

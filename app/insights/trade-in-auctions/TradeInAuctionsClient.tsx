@@ -4,8 +4,8 @@
 //
 // Client interactivity for /insights/trade-in-auctions. Renders the server's initialRows (most bid value per $1 of
 // ask, bid ≥ $1) immediately for crawlers, then refetches /api/public/insights/trade-in-auctions when the reader types
-// a player, switches sort or changes the minimum bid. The second arm reads a wallet's Moments at their bid value.
-// `?player=` / `?wallet=` in the page URL pre-run either arm.
+// a player, switches sort, league or the minimum bid. The second arm reads a wallet's Moments at their bid value.
+// `?player=` / `?league=` / `?wallet=` in the page URL pre-run either arm.
 //
 // FACTS + one labelled estimate: the bid value is RPC's reconstruction of Top Shot's published rule
 // (lib/insights/trade-in-bid-board.ts); the ask is Top Shot's lowest listing. No FMV and no confidence.
@@ -18,6 +18,8 @@ import {
   DEFAULT_MIN_BID,
   MIN_BID_CHOICES,
   bidEditionHref,
+  parseBidLeague,
+  type BidLeague,
   type BidRow,
   type BidSort,
   type BidWallet,
@@ -48,6 +50,12 @@ const SORTS: { key: BidSort; label: string; blurb: string }[] = [
   { key: "bid", label: "Highest bid value", blurb: "Editions that add the most to a bid per Moment." },
 ]
 
+const LEAGUES: { key: BidLeague; label: string; blurb: string }[] = [
+  { key: "all", label: "All", blurb: "" },
+  { key: "nba", label: "NBA", blurb: " NBA Moments only." },
+  { key: "wnba", label: "WNBA", blurb: " WNBA Moments only \u2014 WNBA Vault Pack trade-in auctions take WNBA Moments." },
+]
+
 type WalletState = { kind: "idle" } | { kind: "loading" } | { kind: "error" } | { kind: "ok"; w: BidWallet }
 
 export default function TradeInAuctionsClient({
@@ -65,6 +73,7 @@ export default function TradeInAuctionsClient({
   const [fetchedAt, setFetchedAt] = useState<string | null>(initialFetchedAt)
   const [sort, setSort] = useState<BidSort>("ratio")
   const [minBid, setMinBid] = useState<number>(DEFAULT_MIN_BID)
+  const [league, setLeague] = useState<BidLeague>("all")
   const [player, setPlayer] = useState("")
   const [applied, setApplied] = useState("")
   const [loading, setLoading] = useState(false)
@@ -73,7 +82,7 @@ export default function TradeInAuctionsClient({
   const [wallet, setWallet] = useState("")
   const [walletState, setWalletState] = useState<WalletState>({ kind: "idle" })
 
-  function load(nextPlayer: string, nextSort: BidSort, nextMin: number) {
+  function load(nextPlayer: string, nextSort: BidSort, nextMin: number, nextLeague: BidLeague) {
     ctrlRef.current?.abort()
     const ctrl = new AbortController()
     ctrlRef.current = ctrl
@@ -82,6 +91,7 @@ export default function TradeInAuctionsClient({
     const qs = new URLSearchParams({ sort: nextSort, limit: "200" })
     if (nextMin > 0) qs.set("min_bid", String(nextMin))
     if (nextPlayer) qs.set("player", nextPlayer)
+    if (nextLeague !== "all") qs.set("league", nextLeague)
     fetchJson<{ rows?: BidRow[]; meta?: { fetched_at?: string } }>(`/api/public/insights/trade-in-auctions?${qs.toString()}`, { signal: ctrl.signal })
       .then((res) => {
         if (ctrl.signal.aborted) return
@@ -103,23 +113,28 @@ export default function TradeInAuctionsClient({
   function pickSort(k: BidSort) {
     if (k === sort) return
     setSort(k)
-    load(applied, k, minBid)
+    load(applied, k, minBid, league)
+  }
+  function pickLeague(l: BidLeague) {
+    if (l === league) return
+    setLeague(l)
+    load(applied, sort, minBid, l)
   }
   function pickMin(n: number) {
     if (n === minBid) return
     setMinBid(n)
-    load(applied, sort, n)
+    load(applied, sort, n, league)
   }
   function search(e: React.FormEvent) {
     e.preventDefault()
     const p = player.trim()
     setApplied(p)
-    load(p, sort, minBid)
+    load(p, sort, minBid, league)
   }
   function clearPlayer() {
     setPlayer("")
     setApplied("")
-    load("", sort, minBid)
+    load("", sort, minBid, league)
   }
 
   function readWallet(w: string) {
@@ -140,12 +155,14 @@ export default function TradeInAuctionsClient({
     const sp = new URLSearchParams(window.location.search)
     const p = sp.get("player")?.trim() ?? ""
     const w = sp.get("wallet")?.trim() ?? ""
+    const l = parseBidLeague(sp.get("league"))
     const t = setTimeout(() => {
+      if (l !== "all") setLeague(l)
       if (p) {
         setPlayer(p)
         setApplied(p)
-        load(p, "ratio", DEFAULT_MIN_BID)
       }
+      if (p || l !== "all") load(p, "ratio", DEFAULT_MIN_BID, l)
       if (w) {
         setWallet(w)
         readWallet(w)
@@ -156,6 +173,7 @@ export default function TradeInAuctionsClient({
   }, [])
 
   const sortBlurb = SORTS.find((s) => s.key === sort)?.blurb ?? ""
+  const leagueBlurb = LEAGUES.find((x) => x.key === league)?.blurb ?? ""
 
   return (
     <main style={{ maxWidth: 1080, margin: "0 auto", padding: "32px 16px 80px" }}>
@@ -192,6 +210,14 @@ export default function TradeInAuctionsClient({
           <Chip key={s.key} active={sort === s.key} onClick={() => pickSort(s.key)} label={s.label} />
         ))}
       </div>
+      <div role="group" aria-label="League" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 8, alignItems: "center" }}>
+        <span style={{ fontSize: 11, color: "var(--rpc-text-muted)" }}>League</span>
+        {LEAGUES.map((x) => (
+          <button key={x.key} type="button" aria-pressed={league === x.key} onClick={() => pickLeague(x.key)} className="rpc-mono" style={chipBtn(league === x.key)}>
+            {x.label}
+          </button>
+        ))}
+      </div>
       <div role="group" aria-label="Minimum bid value" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 8, alignItems: "center" }}>
         <span style={{ fontSize: 11, color: "var(--rpc-text-muted)" }}>Bid value at least</span>
         {MIN_BID_CHOICES.map((n) => (
@@ -202,6 +228,7 @@ export default function TradeInAuctionsClient({
       </div>
       <p style={{ fontSize: 12, color: "var(--rpc-text-muted)", margin: "0 0 16px" }}>
         {sortBlurb}
+        {leagueBlurb}
         {applied ? ` Showing ${applied}.` : ""}
       </p>
 

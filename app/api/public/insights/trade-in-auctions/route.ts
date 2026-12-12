@@ -11,6 +11,8 @@
 //   player=<text>          ilike match on player_name
 //   sort=ratio|bid|edge    default ratio (most bid value per $1 of ask)
 //   min_bid=<usd>          only editions whose bid value is at least this
+//   league=all|nba|wnba    default all (WNBA Vault Pack auctions take WNBA Moments)
+//   set=<text>             ilike match on set_name (set-specific auctions, e.g. Rookie Debut)
 //   limit=<1..500>         default 100
 //   wallet=0x…             INSTEAD of the board: the wallet's Moments at their bid value
 //                          (get_topshot_trade_in_bid_wallet, one read)
@@ -29,6 +31,7 @@ import {
   cleanBidPlayer,
   fetchBidBoard,
   fetchBidWallet,
+  parseBidLeague,
   parseMinBid,
   type BidRow,
   type BidSort,
@@ -71,11 +74,13 @@ export async function GET(req: NextRequest) {
   const sortRaw = sp.get("sort")?.trim().toLowerCase() || "ratio"
   const sort: BidSort = (BID_SORTS as readonly string[]).includes(sortRaw) ? (sortRaw as BidSort) : "ratio"
   const minBid = parseMinBid(sp.get("min_bid"))
+  const league = parseBidLeague(sp.get("league"))
+  const set = cleanBidPlayer(sp.get("set"))
   const limit = Math.max(1, Math.min(500, Number(sp.get("limit")) || 100))
 
   let result
   try {
-    result = await boundedRead(fetchBidBoard(supabase as never, { player, sort, minBid, limit }), "insights/trade-in-auctions", 8000)
+    result = await boundedRead(fetchBidBoard(supabase as never, { player, sort, minBid, league, set, limit }), "insights/trade-in-auctions", 8000)
   } catch (e) {
     return boardUnavailable(e, "insights/trade-in-auctions")
   }
@@ -83,7 +88,7 @@ export async function GET(req: NextRequest) {
   const rows = result.data as BidRow[]
 
   const elapsedMs = Date.now() - startedAt
-  console.log(`[public/insights/trade-in-auctions] returned=${rows.length} player=${player || "-"} sort=${sort} min_bid=${minBid} elapsedMs=${elapsedMs}`)
+  console.log(`[public/insights/trade-in-auctions] returned=${rows.length} player=${player || "-"} sort=${sort} min_bid=${minBid} league=${league} set=${set || "-"} elapsedMs=${elapsedMs}`)
 
   const res = NextResponse.json({
     meta: {
@@ -93,7 +98,7 @@ export async function GET(req: NextRequest) {
       estimate: true,
       ...boardRowMeta(rows.length, limit),
       elapsed_ms: elapsedMs,
-      filters: { player: player || null, sort, min_bid: minBid, limit },
+      filters: { player: player || null, sort, min_bid: minBid, league, set: set || null, limit },
     },
     rows,
   })

@@ -9,9 +9,10 @@ import { fetchBidBoard, fetchBidWallet } from "@/lib/insights/trade-in-bid-board
 function fakeDb(res: { data: any; error: any }, rpcRes?: { data: any; error: any }) {
   const calls: string[] = []
   const q: any = {
-    select: (c: string) => { calls.push(`select`); return q },
+    select: (_c: string) => { calls.push(`select`); return q },
     ilike: (c: string, p: string) => { calls.push(`ilike:${c}:${p}`); return q },
-    filter: (c: string, op: string, v: string) => { calls.push(`filter:${c}:${op}`); return q },
+    eq: (c: string, v: string) => { calls.push(`eq:${c}:${v}`); return q },
+    filter: (c: string, op: string, _v: string) => { calls.push(`filter:${c}:${op}`); return q },
     gte: (c: string, v: number) => { calls.push(`gte:${c}:${v}`); return q },
     not: (c: string, op: string) => { calls.push(`not:${c}:${op}`); return q },
     order: (c: string, o: any) => { calls.push(`order:${c}:${o.ascending ? "asc" : "desc"}`); return q },
@@ -50,6 +51,19 @@ describe("fetchBidBoard", () => {
     await fetchBidBoard(b.db as never, { sort: "edge", limit: 5 })
     expect(b.calls).toContain("not:bid_minus_ask:is")
     expect(b.calls).toContain("order:bid_minus_ask:desc")
+  })
+  it("league filters on the stored league (upper-case); 'all' or absent applies no league filter; set is a cleaned ilike", async () => {
+    const w = fakeDb({ data: [{ ...ROW, league: "WNBA" }], error: null })
+    const r = await fetchBidBoard(w.db as never, { sort: "ratio", league: "wnba", set: "Rookie_Debut%", limit: 5 })
+    expect(w.calls).toContain("eq:league:WNBA")
+    expect(w.calls).toContain("ilike:set_name:%RookieDebut%")
+    expect(r.data?.[0].league).toBe("WNBA")
+    const a = fakeDb({ data: [{ ...ROW, league: "bogus" }], error: null })
+    const ra = await fetchBidBoard(a.db as never, { sort: "ratio", league: "all", limit: 5 })
+    expect(a.calls.some((c) => c.startsWith("eq:"))).toBe(false)
+    expect(a.calls.some((c) => c.startsWith("ilike:set_name"))).toBe(false)
+    // an unrecognised stored league is null, never coerced to NBA
+    expect(ra.data?.[0].league).toBeNull()
   })
   it("a failed read is data null with the error, never an empty board", async () => {
     const { db } = fakeDb({ data: null, error: { message: "boom" } })

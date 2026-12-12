@@ -535,6 +535,16 @@ describe("concierge — get_trade_in (2026-10-31)", () => {
     expect(url).toContain("limit=5")
     expect(r).toMatchObject({ status: "ok", count: 1 })
   })
+  it("mode auction board passes league (nba|wnba only) and set through; an unknown league is dropped", async () => {
+    const f = stubFetch([jsonRoute("/api/public/insights/trade-in-auctions", { rows: [], meta: {} })])
+    await drive("get_trade_in", { mode: "auction", league: "WNBA", set: "Rookie Debut", limit: 5 })
+    const url = f.calls.find((c) => c.url.includes("/insights/trade-in-auctions"))!.url
+    expect(url).toContain("league=wnba")
+    expect(url).toContain("set=Rookie+Debut")
+    const g = stubFetch([jsonRoute("/api/public/insights/trade-in-auctions", { rows: [], meta: {} })])
+    await drive("get_trade_in", { mode: "auction", league: "nfl", limit: 5 })
+    expect(g.calls.find((c) => c.url.includes("/insights/trade-in-auctions"))!.url).not.toContain("league=")
+  })
   it("mode auction with a wallet relays the estimated total, tiers and top editions, and says it is an estimate", async () => {
     stubFetch([jsonRoute("/api/public/insights/trade-in-auctions", { wallet: { wallet: "0xbd94cade097e50ac", moments: 12, moments_with_value: 10, moments_not_yet_computed: 2, total_bid_value: 345.5, oldest_value_at: null, by_tier: [{ tier: "COMMON", moments: 12, with_value: 10, total: 345.5 }], top: [{ edition_key: "281:9321", bid_value: 95, moments: 1, total: 95 }, { edition_key: "1:2", bid_value: 5, moments: 1, total: 5 }] } })])
     const r = await drive("get_trade_in", { mode: "auction", wallet: "0xBD94CADE097E50AC", limit: 1 })

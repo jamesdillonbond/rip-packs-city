@@ -113,6 +113,15 @@ describe("GET /api/public/insights/trade-in-auctions", () => {
     expect(state.lastOpts).toMatchObject({ player: "flagg", sort: "bid", minBid: 10, limit: 25 })
   })
 
+  it("league and set filters reach the reader; an unknown league is all (no filter), never a guess", async () => {
+    const res = await GET(req(`${base}?league=WNBA&set=Rookie%25Debut`))
+    const body = await res.json()
+    expect(body.meta.filters).toMatchObject({ league: "wnba", set: "RookieDebut" })
+    expect(state.lastOpts).toMatchObject({ league: "wnba", set: "RookieDebut" })
+    const bogus = await GET(req(`${base}?league=nfl`))
+    expect((await bogus.json()).meta.filters).toMatchObject({ league: "all", set: null })
+  })
+
   it("defaults sort, min_bid and limit (NaN-safe)", async () => {
     const res = await GET(req(`${base}?sort=bogus&min_bid=x&limit=abc`))
     const body = await res.json()

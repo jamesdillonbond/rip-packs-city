@@ -27,6 +27,18 @@ export const MIN_BID_CHOICES = [0, 1, 10, 50] as const
 /** The page's default view (server rows and the client's first state must agree). */
 export const DEFAULT_MIN_BID = 1
 
+/**
+ * League filter. WNBA Vault Pack trade-in auctions (live since 2026-12-02) take WNBA Moments, so a collector bidding
+ * there wants the WNBA slice. League is written by the refresh via public.topshot_league_for (#219, the one SQL home
+ * of the rule; migration 20261212035236). "all" applies no filter.
+ */
+export const BID_LEAGUES = ["all", "nba", "wnba"] as const
+export type BidLeague = (typeof BID_LEAGUES)[number]
+export function parseBidLeague(raw: string | null | undefined): BidLeague {
+  const v = String(raw ?? "").trim().toLowerCase()
+  return (BID_LEAGUES as readonly string[]).includes(v) ? (v as BidLeague) : "all"
+}
+
 export type BidRow = {
   edition_id: string
   external_id: string
@@ -46,6 +58,8 @@ export type BidRow = {
   bid_to_ask: number | null
   /** bid value − lowest ask; null when no ask. */
   bid_minus_ask: number | null
+  /** "NBA" | "WNBA"; null when the set is unknown (never guessed). */
+  league: "NBA" | "WNBA" | null
 }
 
 export type BidWalletTier = { tier: string; moments: number; with_value: number; total: number }
@@ -74,6 +88,7 @@ export type BidWallet = {
 const COLS = [
   "edition_id", "external_id", "player_name", "team_name", "set_name", "printing", "tier", "series",
   "circulation_count", "bid_value", "bid_sales", "last_sale_at", "bid_at", "low_ask", "bid_to_ask", "bid_minus_ask",
+  "league",
 ].join(", ")
 
 function num(v: unknown): number | null {
@@ -108,6 +123,7 @@ export function normalizeBidRow(raw: Record<string, unknown>): BidRow | null {
     low_ask: askOk ? ask : null,
     bid_to_ask: askOk ? num(raw.bid_to_ask) : null,
     bid_minus_ask: askOk ? num(raw.bid_minus_ask) : null,
+    league: raw.league === "NBA" || raw.league === "WNBA" ? raw.league : null,
   }
 }
 
@@ -162,6 +178,7 @@ export function bidEditionHref(externalId: string): string {
 type BoardQuery = {
   select: (cols: string) => BoardQuery
   ilike: (col: string, pattern: string) => BoardQuery
+  eq: (col: string, value: string) => BoardQuery
   filter: (col: string, op: string, value: string) => BoardQuery
   gte: (col: string, value: number) => BoardQuery
   not: (col: string, op: string, value: null) => BoardQuery
@@ -173,7 +190,7 @@ export type BidBoardClient = {
   rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }>
 }
 
-/** Strips LIKE wildcards from a typed player filter so a user cannot widen the match. */
+/** Strips LIKE wildcards from a typed player (or set) filter so a user cannot widen the match. */
 export function cleanBidPlayer(raw: string | null | undefined): string {
   return String(raw ?? "").replace(/[%_\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 60)
 }
@@ -185,15 +202,19 @@ export function parseMinBid(raw: string | null | undefined): number {
 
 export async function fetchBidBoard(
   db: BidBoardClient,
-  opts: { player?: string | null; sort: BidSort; minBid?: number; limit: number },
+  opts: { player?: string | null; sort: BidSort; minBid?: number; league?: BidLeague; set?: string | null; limit: number },
 ): Promise<{ data: BidRow[] | null; error: { message?: string } | null }> {
   const player = cleanBidPlayer(opts.player)
   const minBid = opts.minBid && opts.minBid > 0 ? opts.minBid : 0
+  const league = opts.league ?? "all"
+  const set = cleanBidPlayer(opts.set)
   const build = (accentRegex: string | null) => {
     let q = db.from("v_insights_trade_in_bid").select(COLS)
     if (accentRegex) q = q.filter("player_name", "imatch", accentRegex)
     else if (player) q = q.ilike("player_name", `%${player}%`)
     if (minBid > 0) q = q.gte("bid_value", minBid)
+    if (league !== "all") q = q.eq("league", league.toUpperCase())
+    if (set) q = q.ilike("set_name", `%${set}%`)
     switch (opts.sort) {
       case "bid":
         q = q.order("bid_value", { ascending: false })
