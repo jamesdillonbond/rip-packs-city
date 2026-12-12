@@ -1,0 +1,152 @@
+// lib/insights/panini-set-completers.ts
+//
+// Panini Set Completers (2026-12-11) — the Panini twin of Top Shot's /insights/set-completers, read from
+// panini_set_completers (migration 20261212002349, rebuilt daily at 3:11 AM PT by pg_cron
+// rpc-panini-set-completers as cron_heavy).
+//
+// What a "set" and a "card" mean here: a Panini set page is one (product, set name) pair, and the set name
+// already carries the parallel ("Phenomenon Prizms Orange"), so a card in a set is one PLAYER in it. A
+// collector completes the set by holding at least one card of every player. Owners are Panini usernames
+// read from Panini's own serial pages (panini_card_serials) — the census the Top Fans tables use.
+//
+// HONESTY
+//   · Every count is a FLOOR: a serial the walk has not read cannot add to a holder's count, so the UI says
+//     "at least" and never "only N collectors".
+//   · A failed read THROWS (the page turns it into "couldn't load", never an empty board); a row missing its
+//     keys is dropped, never rendered as zeros.
+//   · Sets with fewer than 5 players are not ranked (computed in SQL).
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = any
+
+export const PANINI_SET_COMPLETERS_LIMIT = 300
+
+export const PANINI_SET_COMPLETERS_METHOD =
+  "A set is one product's set name (the name carries the parallel), and a card is one player in it. A collector completes the set by holding at least one card of every player. Holders are Panini usernames read from Panini's own serial pages, so every count is at least what is shown. Sets with fewer than 5 players are left out. Rebuilt daily."
+
+export interface PaniniSetLeader {
+  owner: string
+  owned: number
+}
+
+export interface PaniniSetCompleterRow {
+  product_set_id: number
+  set_name: string
+  set_slug: string | null
+  product_name: string | null
+  sport: string | null
+  cards: number
+  holders: number
+  completers: number
+  one_away: number
+  leaders: PaniniSetLeader[]
+}
+
+export interface PaniniSetCompletersPayload {
+  rows: PaniniSetCompleterRow[]
+  computedAt: string | null
+  /** Sets on the full table (the board shows the top PANINI_SET_COMPLETERS_LIMIT). */
+  setsTotal: number | null
+}
+
+export const EMPTY_PANINI_SET_COMPLETERS: PaniniSetCompletersPayload = { rows: [], computedAt: null, setsTotal: null }
+
+const SELECT = "product_set_id,set_name,set_slug,product_name,sport,cards,holders,completers,one_away,leaders,computed_at"
+
+function int(v: unknown): number | null {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN
+  return Number.isFinite(n) ? Math.trunc(n) : null
+}
+
+type Rec = Record<string, unknown>
+const rec = (v: unknown): Rec => (v && typeof v === "object" ? (v as Rec) : {})
+
+function str(v: unknown): string | null {
+  return typeof v === "string" && v.trim() !== "" ? v : null
+}
+
+export function parseLeaders(v: unknown): PaniniSetLeader[] {
+  if (!Array.isArray(v)) return []
+  const out: PaniniSetLeader[] = []
+  for (const x of v) {
+    const owner = str(rec(x).owner)
+    const owned = int(rec(x).owned)
+    if (owner && owned != null && owned > 0) out.push({ owner, owned })
+  }
+  return out
+}
+
+/** One DB row → a board row, or null when a key or count is missing (never coerced to 0). */
+export function toPaniniSetCompleterRow(raw: unknown): PaniniSetCompleterRow | null {
+  const r = rec(raw)
+  const product_set_id = int(r.product_set_id)
+  const set_name = str(r.set_name)
+  const cards = int(r.cards)
+  const holders = int(r.holders)
+  const completers = int(r.completers)
+  const one_away = int(r.one_away)
+  if (product_set_id == null || !set_name || cards == null || holders == null || completers == null || one_away == null) return null
+  return {
+    product_set_id,
+    set_name,
+    set_slug: str(r.set_slug),
+    product_name: str(r.product_name),
+    sport: str(r.sport),
+    cards,
+    holders,
+    completers,
+    one_away,
+    leaders: parseLeaders(r.leaders),
+  }
+}
+
+/** The board: sets ranked by completers, then collectors one card away, then holders. Throws on a failed read. */
+export async function fetchPaniniSetCompleters(db: Db, limit = PANINI_SET_COMPLETERS_LIMIT): Promise<PaniniSetCompletersPayload> {
+  const { data, error, count } = await db
+    .from("panini_set_completers")
+    .select(SELECT, { count: "exact" })
+    .order("completers", { ascending: false })
+    .order("one_away", { ascending: false })
+    .order("holders", { ascending: false })
+    .order("product_set_id", { ascending: true })
+    .order("set_name", { ascending: true })
+    .limit(Math.min(Math.max(1, limit), 1000))
+  if (error) throw new Error(`panini_set_completers: ${error.message}`)
+  const raw = (data ?? []) as unknown[]
+  const rows = raw.map(toPaniniSetCompleterRow).filter((r): r is PaniniSetCompleterRow => r !== null)
+  const computedAt = raw.length > 0 ? str(rec(raw[0]).computed_at) : null
+  return { rows, computedAt, setsTotal: typeof count === "number" ? count : null }
+}
+
+/**
+ * The completion rows for one set page: one row per product carrying these set names. A product's own set page
+ * passes its product name (the `sets` row is keyed by uuid, the table by Panini's product id, and the product
+ * name is what both carry), so only that product's rows come back. Returns null on a failed read — the section
+ * says "couldn't load", never "nobody holds this set".
+ */
+export async function fetchPaniniSetCompletionForSet(
+  db: Db,
+  setNames: string[],
+  productName: string | null,
+): Promise<PaniniSetCompleterRow[] | null> {
+  const names = [...new Set(setNames.filter((n) => typeof n === "string" && n.trim() !== ""))]
+  if (names.length === 0) return []
+  try {
+    let q = db.from("panini_set_completers").select(SELECT).in("set_name", names)
+    if (productName) q = q.eq("product_name", productName)
+    const { data, error } = await q.order("holders", { ascending: false }).order("product_set_id", { ascending: true }).limit(50)
+    if (error) {
+      console.error("[panini-set-completion]", error.message)
+      return null
+    }
+    return ((data ?? []) as unknown[]).map(toPaniniSetCompleterRow).filter((r): r is PaniniSetCompleterRow => r !== null)
+  } catch (e) {
+    console.error("[panini-set-completion] threw", e instanceof Error ? e.message : String(e))
+    return null
+  }
+}
+
+/** A collector's Panini Collection tab, by username. */
+export function paniniCollectorHref(owner: string): string {
+  return `/panini-blockchain/collection?username=${encodeURIComponent(owner)}`
+}

@@ -200,7 +200,7 @@ describe("flipping PANINI_PUBLIC moves EXACTLY the panini entries and nothing el
     return (s as any[]).map((x) => x.url)
   }
 
-  it("the symmetric difference is exactly the PANINI_PUBLIC boards (/insights/panini-squeeze + panini-premiums)", async () => {
+  it("the symmetric difference is exactly the PANINI_PUBLIC boards (/insights/panini-squeeze + panini-premiums + panini-set-completers)", async () => {
     const on = await sitemapUnder(true)
     const off = await sitemapUnder(false)
 
@@ -217,11 +217,13 @@ describe("flipping PANINI_PUBLIC moves EXACTLY the panini entries and nothing el
     expect(onlyOn, "turning the flag ON added something other than the Panini boards").toEqual([
       `${BASE}/insights/panini-squeeze`,
       `${BASE}/insights/panini-premiums`,
+      // 2026-12-11: /insights/panini-set-completers rides the same flag.
+      `${BASE}/insights/panini-set-completers`,
     ])
     expect(onlyOff, "turning the flag OFF removed something it should not have").toEqual([])
-    // "Both directions move by the same N" (N = the flag's boards: 2 since 2026-10-10), stated as
+    // "Both directions move by the same N" (N = the flag's boards: 2 since 2026-10-10, 3 since 2026-12-11), stated as
     // the counts rather than as two absolute totals that drift apart on every unrelated change.
-    expect(on.length - off.length).toBe(2)
+    expect(on.length - off.length).toBe(3)
   })
 
   it("POSITIVE CONTROL — the comparison can SEE a difference", async () => {

@@ -273,6 +273,14 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     publicApi: false,
   },
   {
+    slug: "panini-set-completers",
+    kind: "dataset",
+    name: "Panini Set Completers",
+    description:
+      "Every Panini Blockchain set ranked by how many collectors hold a card of every player in it, how many are one card away, and who leads — read from Panini's own serial pages, so every count is a floor.",
+    publicApi: true,
+  },
+  {
     slug: "panini-squeeze",
     kind: "dataset",
     name: "Panini WC Prizm Squeeze",

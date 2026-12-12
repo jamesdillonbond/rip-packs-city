@@ -124,6 +124,7 @@ const PAGES: PageCheck[] = [
   { path: "/insights/underpriced-serials", name: "insights · underpriced serials" },
   { path: "/insights/panini-squeeze", name: "insights · panini squeeze" },
   { path: "/insights/panini-premiums", name: "insights · panini premiums" },
+  { path: "/insights/panini-set-completers", name: "insights · panini set completers" },
   { path: "/insights/candy-mlb", name: "insights · candy mlb" },
 
   // ⚠ DO NOT ADD the top-level /analytics dashboards here (2026-08-02).

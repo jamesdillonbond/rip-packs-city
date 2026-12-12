@@ -1121,7 +1121,7 @@ export const INSIGHT_ROUTES: readonly string[] = [
   // crawl-budget burn + a "Crawled, currently not indexed" signal). Adding
   // the slug here is NOT a separate go-live step; it rides the launch flag.
   ...(CANDY_MLB_PUBLIC ? ['candy-mlb'] : []),
-  ...(PANINI_PUBLIC ? ['panini-squeeze', 'panini-premiums'] : []),
+  ...(PANINI_PUBLIC ? ['panini-squeeze', 'panini-premiums', 'panini-set-completers'] : []),
 ]
 
 /** Segment 9: every minted Baller's page (/ballerz/item/baller/t<template>), ~9,902 URLs (2026-12-06). */

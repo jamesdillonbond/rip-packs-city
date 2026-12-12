@@ -512,6 +512,15 @@ const CARDS: Card[] = [
           cta: "Open Panini premiums",
           available: true,
         },
+        {
+          slug: "/insights/panini-set-completers",
+          eyebrow: "Panini · Live",
+          title: "Panini Set Completers",
+          blurb:
+            "Who is closest to finishing each Panini set — collectors holding a card of every player in it, how many are one card away, and the leader — read from Panini's own serial pages.",
+          cta: "Open Panini set completers",
+          available: true,
+        },
       ]
     : []),
 ]
