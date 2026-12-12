@@ -8,6 +8,8 @@
 // ON RECORD and lag 12–160 h, the totals say how many editions they cover, and a failed read renders
 // "couldn't load" — never zeros. No FMV confidence tier appears anywhere (standing rule, 2026-10-18).
 
+import PaniniProductSetCompletionSection from "@/components/panini/PaniniProductSetCompletion"
+import type { PaniniProductSetCompletion } from "@/lib/insights/panini-set-completers"
 import Link from "next/link"
 import type { CSSProperties } from "react"
 import { Section, StatCell, fmtUsd, fmtCount, relTime } from "@/components/entity/_shared"
@@ -61,6 +63,7 @@ export default function PaniniProductBody({
   marketCap,
   property = null,
   firstSaleAt = null,
+  setCompletion,
 }: {
   collection: string
   collectionLabel: string
@@ -74,6 +77,8 @@ export default function PaniniProductBody({
   property?: { name: string; href: string; subjects?: string } | null
   /** Earliest sale on record (2026-12-11) — only evidence for the licence line; null = no claim. */
   firstSaleAt?: string | null
+  /** Set Completion (2026-12-11 evening); absent = not read (no section); null = the read failed (it says so). */
+  setCompletion?: PaniniProductSetCompletion | null
 }) {
   const unpriced = p.editions - p.priced_editions
   const licence = paniniIssuedUnderLicence(p.sport, firstSaleAt)
@@ -159,6 +164,12 @@ export default function PaniniProductBody({
           </div>
         )}
       </Section>
+
+      {setCompletion !== undefined && (
+        <Section title="Set Completion">
+          <PaniniProductSetCompletionSection res={setCompletion} collection={collection} />
+        </Section>
+      )}
 
       {marketCap && (!marketCap.ok || marketCap.cap) && <PaniniProductMarketCapTile res={marketCap} />}
 

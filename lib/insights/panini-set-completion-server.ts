@@ -7,7 +7,12 @@
 
 import { supabaseAdmin } from "@/lib/supabase"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
-import { fetchPaniniSetCompletionForSet, type PaniniSetCompletion } from "@/lib/insights/panini-set-completers"
+import {
+  fetchPaniniSetCompletionForProduct,
+  fetchPaniniSetCompletionForSet,
+  type PaniniProductSetCompletion,
+  type PaniniSetCompletion,
+} from "@/lib/insights/panini-set-completers"
 
 export async function readPaniniSetCompletion(
   setNames: string[],
@@ -17,6 +22,16 @@ export async function readPaniniSetCompletion(
     return await withBoardBudget(fetchPaniniSetCompletionForSet(supabaseAdmin, setNames, productName), "panini-set-completion")
   } catch (e) {
     console.error("[panini-set-completion] budget", e instanceof Error ? e.message : String(e))
+    return null
+  }
+}
+
+/** Product page "Set Completion" (2026-12-11 evening). Same contract: bounded, never throws, null = failed. */
+export async function readPaniniProductSetCompletion(productName: string): Promise<PaniniProductSetCompletion | null> {
+  try {
+    return await withBoardBudget(fetchPaniniSetCompletionForProduct(supabaseAdmin, productName), "panini-product-set-completion")
+  } catch (e) {
+    console.error("[panini-product-set-completion] budget", e instanceof Error ? e.message : String(e))
     return null
   }
 }

@@ -161,4 +161,48 @@ export async function fetchPaniniSetCompletionForSet(
 }
 
 /** A collector's Panini Collection tab, by username. */
+/** A product's set-completion summary (product pages, 2026-12-11 evening). */
+export interface PaniniProductSetCompletion {
+  /** The product's most-completed sets (completers, then holders), up to the limit. */
+  rows: PaniniSetCompleterRow[]
+  /** Sets of this product that are ranked (5+ players with a holder). */
+  setsRanked: number
+  /** Of those, sets with at least one completer. */
+  setsWithCompleter: number
+  /** false = the table has never been filled, so zeros say nothing about this product. */
+  built: boolean
+}
+
+/**
+ * The product page's "Set Completion" summary. Three reads on a ~2k-row table. null = a read failed (the section says
+ * so, never "no sets completed").
+ */
+export async function fetchPaniniSetCompletionForProduct(db: Db, productName: string, limit = 6): Promise<PaniniProductSetCompletion | null> {
+  if (!productName.trim()) return { rows: [], setsRanked: 0, setsWithCompleter: 0, built: true }
+  try {
+    const [rowsRes, rankedRes, withRes] = await Promise.all([
+      db.from("panini_set_completers").select(SELECT).eq("product_name", productName)
+        .order("completers", { ascending: false }).order("holders", { ascending: false }).order("set_name", { ascending: true }).limit(limit),
+      db.from("panini_set_completers").select("product_set_id", { count: "exact", head: true }).eq("product_name", productName),
+      db.from("panini_set_completers").select("product_set_id", { count: "exact", head: true }).eq("product_name", productName).gt("completers", 0),
+    ])
+    const err = rowsRes.error || rankedRes.error || withRes.error
+    if (err || typeof rankedRes.count !== "number" || typeof withRes.count !== "number") {
+      console.error("[panini-product-set-completion]", err?.message ?? "no count")
+      return null
+    }
+    const rows = ((rowsRes.data ?? []) as unknown[]).map(toPaniniSetCompleterRow).filter((r): r is PaniniSetCompleterRow => r !== null)
+    if (rankedRes.count > 0) return { rows, setsRanked: rankedRes.count, setsWithCompleter: withRes.count, built: true }
+    const { count, error: cErr } = await db.from("panini_set_completers").select("product_set_id", { count: "exact", head: true })
+    if (cErr || typeof count !== "number") {
+      console.error("[panini-product-set-completion] built check", cErr?.message ?? "no count")
+      return null
+    }
+    return { rows: [], setsRanked: 0, setsWithCompleter: 0, built: count > 0 }
+  } catch (e) {
+    console.error("[panini-product-set-completion] threw", e instanceof Error ? e.message : String(e))
+    return null
+  }
+}
+
 export { paniniCollectorHref } from "@/lib/insights/panini-collector-href"

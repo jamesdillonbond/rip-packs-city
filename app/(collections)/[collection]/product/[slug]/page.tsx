@@ -4,6 +4,7 @@
 // gates existence and the canonical slug; this page renders the product (PaniniProductBody) or, on a
 // failed read, says it couldn't load. Data: lib/panini/product.ts (panini_product_rollup, hourly).
 
+import { readPaniniProductSetCompletion } from "@/lib/insights/panini-set-completion-server"
 import type { Metadata } from "next"
 import { fetchPaniniPropertyBoard, paniniPropertyHref, subjectPlural } from "@/lib/panini/properties"
 import { notFound } from "next/navigation"
@@ -54,12 +55,14 @@ export default async function PaniniProductPage(props: Props) {
   if (!res.ok) return <PaniniProductUnavailable collection={collection} />
   if (!res.product) notFound()
   const ids = res.product.product_set_ids.length ? res.product.product_set_ids : [res.product.product_set_id]
-  const [packs, topPlayers, marketCap, properties, firstSaleAt] = await Promise.all([
+  const [packs, topPlayers, marketCap, properties, firstSaleAt, setCompletion] = await Promise.all([
     fetchPaniniProductPacks(ids).catch(() => ({ packs: null, productName: null })),
     readPaniniProductTopPlayers(res.product.slug),
     readPaniniProductMarketCap(res.product.slug),
     fetchPaniniPropertyBoard(),
     readPaniniProductFirstSale(ids),
+    // 2026-12-11 evening: "Set Completion" from panini_set_completers (bounded; null = failed, said so).
+    readPaniniProductSetCompletion(res.product.name),
   ])
   // 2026-11-26: the league / brand breadcrumb step; a failed read or an unplaced product simply has none.
   const propertySlug = properties.ok ? properties.board.productProperty[res.product.slug] : undefined
@@ -79,7 +82,7 @@ export default async function PaniniProductPage(props: Props) {
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", padding: "16px 16px 48px" }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
-      <PaniniProductBody collection={collection} collectionLabel={collectionDisplayName(collection)} product={res.product} packs={packs} topPlayers={topPlayers} marketCap={marketCap} property={property} firstSaleAt={firstSaleAt} />
+      <PaniniProductBody collection={collection} collectionLabel={collectionDisplayName(collection)} product={res.product} packs={packs} topPlayers={topPlayers} marketCap={marketCap} property={property} firstSaleAt={firstSaleAt} setCompletion={setCompletion} />
     </div>
   )
 }
