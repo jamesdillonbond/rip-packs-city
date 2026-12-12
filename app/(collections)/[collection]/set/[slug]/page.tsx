@@ -32,6 +32,9 @@ import { readPaniniSetCompletion } from "@/lib/insights/panini-set-completion-se
 import CandySetCompletionSection from "@/components/candy/CandySetCompletion"
 import type { CandySetCompletion } from "@/lib/candy/set-completers"
 import { readCandySetCompletion } from "@/lib/candy/set-completion-server"
+import TopShotSetCompletionSection from "@/components/entity/TopShotSetCompletion"
+import type { TopShotSetCompletion } from "@/lib/topshot/set-completers"
+import { readTopShotSetCompletion } from "@/lib/topshot/set-completion-server"
 import { Suspense } from "react"
 import MarketCapTile from "@/components/entity/MarketCapTile"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
@@ -233,6 +236,10 @@ export default async function SetPage(props: { params: Promise<{ collection: str
   // on-chain census). Never throws; null = the read failed and the section says so.
   const isCandy = collection === "candy-mlb"
   const candyCompletionP: Promise<CandySetCompletion | null> | null = isCandy ? readCandySetCompletion(setNames) : null
+  // Top Shot (2026-12-11): who is closest to completing this set (topshot_set_completers, rebuilt daily from the
+  // ownership index; floors). Never throws; null = the read failed and the section says so.
+  const isTopShotSet = collection === "nba-top-shot"
+  const topShotCompletionP: Promise<TopShotSetCompletion | null> | null = isTopShotSet ? readTopShotSetCompletion(setNames) : null
   try {
     ;[editionsRes, tierMix, activityRes] = await Promise.all([
       structuralSection<EditionTile>("set editions", fetchEditions(coll.id, slug, PAGE_SIZE, 0)),
@@ -247,6 +254,7 @@ export default async function SetPage(props: { params: Promise<{ collection: str
   const paniniSales = paniniSalesP ? await paniniSalesP : null
   const paniniCompletion = paniniCompletionP ? await paniniCompletionP : null
   const candyCompletion = candyCompletionP ? await candyCompletionP : null
+  const topShotCompletion = topShotCompletionP ? await topShotCompletionP : null
 
   const minLabel = detail.min_series !== null ? seriesDisplay(detail.min_series, collection) : null
   const maxLabel = detail.max_series !== null ? seriesDisplay(detail.max_series, collection) : null
@@ -479,6 +487,13 @@ export default async function SetPage(props: { params: Promise<{ collection: str
       {isCandy && (
         <Section title="Closest to Completing">
           <CandySetCompletionSection res={candyCompletion} urlSlug={collection} />
+        </Section>
+      )}
+
+      {/* ── Top Shot: closest to completing (2026-12-11) ─────────────────── */}
+      {isTopShotSet && (
+        <Section title="Closest to Completing">
+          <TopShotSetCompletionSection res={topShotCompletion} />
         </Section>
       )}
 
