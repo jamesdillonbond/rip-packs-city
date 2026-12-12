@@ -409,3 +409,22 @@ describe("2026-12-06 — MFL rating risers and age at mint in the squad estimate
     expect(seen).toEqual([19, null])
   })
 })
+
+describe("2026-12-11 — MFL day by day", () => {
+  const day = (d: string, usd: number, openings = 0) => ({ day: d, player_usd: usd, club_usd: 0, pack_resale_usd: 0, pack_primary_usd: 0, sales: usd > 0 ? 1 : 0, buyers: usd > 0 ? 1 : 0, openings, openers: openings > 0 ? 1 : 0 })
+  const rows = Array.from({ length: 14 }, (_, i) => day(`2026-12-${String(i + 1).padStart(2, "0")}`, i < 7 ? 10 : 30, i === 13 ? 5 : 0))
+
+  it("asks for 14 days, totals the two weeks, keeps zero days; three states; never for BALLERZ", async () => {
+    let asked: number | undefined
+    const out = (await runItemCollectionTool({ collectionId: "mfl" }, null, deps({ readMflDailyActivity: async (n?: number) => { asked = n; return { ok: true, value: rows } } }))) as any
+    expect(asked).toBe(14)
+    expect(out.day_by_day).toMatchObject({ status: "ok", last_7_days_sold_usd: 210, previous_7_days_sold_usd: 70, last_7_days_packs_opened: 5, previous_7_days_packs_opened: 0 })
+    expect(out.day_by_day.days).toHaveLength(14)
+    expect(out.day_by_day.page).toBe("https://rpc.test/mfl/overview#daily")
+    const bad = (await runItemCollectionTool({ collectionId: "mfl" }, null, deps({ readMflDailyActivity: async () => ({ ok: false, error: "x" }) }))) as any
+    expect(bad.day_by_day.status).toBe("unavailable")
+    expect(bad.day_by_day.last_7_days_sold_usd).toBeUndefined()
+    const b = (await runItemCollectionTool({ collectionId: "ballerz" }, null, deps({ readMflDailyActivity: async () => ({ ok: true, value: rows }) }))) as any
+    expect(b.day_by_day).toBeUndefined()
+  })
+})

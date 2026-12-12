@@ -20,7 +20,7 @@
 // Three states per part: a failed read is `status: "unavailable"`, never a zero; an empty
 // read is an answer; rows otherwise.
 
-import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRow, CompValue, HolderBoard, ItemOverview, ListingBoardQuery, ListingBoardRow, ListingsStatus, PlayerComps, RatingRisers, Read, SquadBoard, SquadRank, UnpulledPool } from "@/lib/flow-items/read"
+import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRow, CompValue, HolderBoard, ItemOverview, ListingBoardQuery, ListingBoardRow, ListingsStatus, MflDailyRow, PlayerComps, RatingRisers, Read, SquadBoard, SquadRank, UnpulledPool } from "@/lib/flow-items/read"
 import type { Holdings } from "@/lib/flow-items/holdings"
 import type { FlowItemKind } from "@/lib/flow-items/registry"
 
@@ -52,6 +52,8 @@ export interface ItemCollectionToolDeps {
   readMflUnpulledPool?: () => Promise<Read<UnpulledPool | null>>
   /** MFL (2026-12-06): ratings that rose in the last week, from the catalog walk. */
   readMflRatingRisers?: (days?: number, limit?: number) => Promise<Read<RatingRisers>>
+  /** MFL (2026-12-11): sales and Pack openings per Pacific day, every day present. */
+  readMflDailyActivity?: (days?: number) => Promise<Read<MflDailyRow[]>>
 }
 
 /** The board's own age ceiling (lib/flow-items/read.ts LISTING_BOARD_DEFAULT_MAX_AGE; pinned equal by the tool's test). */
@@ -350,6 +352,30 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
             page: `${deps.siteBase}/mfl/overview#risers`,
             rule: "Ratings are MFL's own, read from the chain; RPC re-reads every Player over seven days. Give the dates. Do not predict a rating or a price from a rise.",
           }
+  }
+
+  // 3e · MFL: the last two weeks day by day (2026-12-11).
+  if (slug === "mfl" && deps.readMflDailyActivity) {
+    const da = await deps.readMflDailyActivity(14)
+    if (!da.ok) {
+      out.day_by_day = { status: "unavailable", message: "The read failed — say so; never describe a day as quiet or give a weekly total from it." }
+    } else {
+      const total = (r: MflDailyRow) => Math.round((r.player_usd + r.club_usd + r.pack_resale_usd + r.pack_primary_usd) * 100) / 100
+      const sumUsd = (rs: MflDailyRow[]) => Math.round(rs.reduce((a, r) => a + total(r), 0) * 100) / 100
+      const rows = da.value
+      const last7 = rows.slice(-7), prev7 = rows.slice(0, rows.length - 7)
+      out.day_by_day = {
+        status: "ok",
+        timezone: "America/Los_Angeles",
+        days: rows.map((r) => ({ day: r.day, sold_usd: total(r), players_usd: r.player_usd, clubs_usd: r.club_usd, packs_resold_usd: r.pack_resale_usd, packs_sold_by_mfl_usd: r.pack_primary_usd, sales: r.sales, buyers: r.buyers, packs_opened: r.openings })),
+        last_7_days_sold_usd: sumUsd(last7),
+        previous_7_days_sold_usd: sumUsd(prev7),
+        last_7_days_packs_opened: last7.reduce((a, r) => a + r.openings, 0),
+        previous_7_days_packs_opened: prev7.reduce((a, r) => a + r.openings, 0),
+        page: `${deps.siteBase}/mfl/overview#daily`,
+        rule: "Pacific-time days; the last day is today and still running, so never call it slow. One-cent wallet-to-wallet transfers are left out. A day with 0 sales is a real zero. Describe what happened; do not predict where volume or prices go next.",
+      }
+    }
   }
 
   // 4 · BALLERZ: one Baller by its number, and who holds Ballerz (2026-12-06).

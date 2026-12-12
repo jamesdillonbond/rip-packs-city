@@ -87,3 +87,14 @@ export function topPercent(rank: number, total: number): number | null {
 export function shortAddress(a: string): string {
   return a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a
 }
+
+/**
+ * MFL art for a link-preview card (2026-12-11, app/api/og/item): satori cannot decode WebP, and a
+ * Club's `logo.webp` has a `logo.png` twin on the same path (measured 200 image/png). Null for any
+ * other host — the card then draws no art rather than fetching an unknown origin.
+ */
+export function mflOgArt(url: string | null | undefined): string | null {
+  if (!url || !/^https:\/\/d13e14gtps4iwl\.cloudfront\.net\//.test(url)) return null
+  return url.replace(/\.webp(?=$|\?)/i, ".png")
+}
+

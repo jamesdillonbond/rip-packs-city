@@ -84,7 +84,8 @@ export async function generateMetadata(props: { params: Promise<{ collection: st
   const title = named ? `${named} — ${p.registry.label} ${unit} #${p.nftId}` : `${p.registry.label} ${unit} #${p.nftId}`
   const description = `Sales history${p.kind === "player" ? ", rating and comparable-sales price" : p.kind === "club" ? ", division and division price" : ""} for ${named ?? `${p.registry.label} ${unit} #${p.nftId}`} on Flow.`
   const url = `/${p.registry.id}/item/${p.kind}/${p.nftId}`
-  const image = `/api/og/collection?id=${p.registry.id}`
+  // 2026-12-11: MFL items unfurl with their own card (Player art, rating; Club logo, division).
+  const image = p.registry.id === "mfl" ? `/api/og/item?collection=mfl&kind=${p.kind}&id=${p.nftId}` : `/api/og/collection?id=${p.registry.id}`
   const meta: Metadata = {
     title,
     description,
