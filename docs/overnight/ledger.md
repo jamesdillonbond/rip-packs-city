@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 8:10 PM PT — ⚡ code — BALLERZ: H-O-R-S-E results and the Pickup court from the chain; Rumble weeks numbered from 1 everywhere (Cowork cloud; Trevor: "Keep going")
+
+- **What:** the Streetball summary script also returns StreetballHorse.getRecent() (each side's Baller + the Sneaker it laced, winner, letters), getOpenChallenges() and StreetballPickup.getWaiting() (checked on mainnet 7:58 PM PT: 8 recent games, 0 open, 3 Ballerz waiting). Baller page: its recent H-O-R-S-E games ("beat Baller #2935 (H to H-O-R-S-E), laced Sneaker NFT #28422") and "on the Pickup court right now"; Sneaker page: H-O-R-S-E games it was laced in; overview: the squad on court and the latest results (+ open challenges). The overview numbered Rumble weeks from 1 and the Baller/Sneaker lists from 0 — both now from 1. Cache key → v3.
+- **Revert:** `git revert <this commit>` (code only).
+
 ### 2026-12-11 · 8:09 PM PT — ⚡ code — concierge reads Candy Printing Premiums (`get_insight_board` board `candy_printing_premiums`) (Cowork cloud; Trevor: "Do it all")
 - Same reader as the set-page section (`fetchCandyPrintingPremiums`), `set` = exact Candy set name (default 2026 MLB All-Star Game ICONs). A failed read is an error ("never say a printing has no premium"); no rows says too few sales, never "no premium"; never an FMV. Test: `concierge-candy-boards-1211` (+1); 91 concierge test files green; tsc clean.
 - **Revert:** revert the commit by message ("concierge: candy_printing_premiums").
