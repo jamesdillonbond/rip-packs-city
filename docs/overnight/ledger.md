@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:17 PM PT — ⚡ code — UFC Strike overview: "N migrated since <day>" in the Aptos supply sentence (Cowork cloud; Trevor: "Keep going")
+- **Why:** the Flow → Aptos migration woke up (526,733 on 12-07 → 529,058 on 12-11, 76 new wallets) and the overview's supply sentence gave only a running total, so nothing on the page said it moved.
+- **Change:** `readUfcAptosSupplyTotals` reads `ufc_aptos_supply_daily` (its own bounded read) and `pickRecentAnchor` picks the newest snapshot at least 7 days old, else the oldest at least 3 days old (the 12-06/12-07 handoff samples until 12-18). `ufcAptosSupplySentence` adds "2,325 migrated since Dec 7." (or "None migrated since …"). A failed daily read drops only that clause; the supply total still renders. No UI file changed. Tests +2 in `__tests__/lib-ufc-aptos-supply.test.ts`.
+- **Revert:** `git revert` the commit "UFC Strike overview: migrated-since clause …".
+
 ### 2026-12-11 · 6:14 PM PT — 🗄 migration `20261212021256` + ⚡ code — MFL: season-turn-aware ages on Player pages + concierge "Packs MFL sold" (Cowork cloud; Trevor: "Keep going" on the MFL roadmap)
 
 - New `get_mfl_last_age_turn(p_min_players default 200)` (service_role only): the start of the most recent season turn — the first OLDER age change within two days of the latest Pacific day with ≥ 200 Players re-read older (`mfl_player_age_changes`). Null today (no turn since the log began). Rolled-back control: 251 planted changes → turn at the planted start; at 300 → null.

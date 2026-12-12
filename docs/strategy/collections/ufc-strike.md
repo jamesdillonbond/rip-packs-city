@@ -13,7 +13,7 @@
 
 ### Roadmap (ranked, 12-11)
 
-1. **"Migrated this week" on the overview** from `ufc_aptos_supply_daily`, once 7 daily rows exist (~12-18). One clause in the existing supply sentence, not a panel.
+1. ✅ **"Migrated since" on the overview — shipped 12-11 6:17 PM PT, without waiting a week:** the clause anchors on the newest daily snapshot ≥ 7 days old, else the oldest ≥ 3 days old, so the 12-07 handoff sample serves until the record has a week ("2,325 migrated since Dec 7").
 2. ✅ **Fight-week sniper filter — shipped 12-11 5:40 PM PT:** "On the UFC 335 card · N fighters" chip on `/ufc/sniper` (`?card=1`), linked from the overview Fight Card before the fight. Binder filter not built (a collector's binder rarely holds many of one card's fighters).
    - ✅ **Found building it, fixed on Trevor's approval (`20261212012405`):** three fighters split across two `players` rows each — Bobby Green → King Green, Daniel Hooker → Dan Hooker, Jailton Malhadinho → Jailton Almeida (ufc.com headings; old slugs 308). **The probe for more (run 12-11, 6 PM PT): map every edition to its ESPN athlete (`get_ufc_moment_fight`, in chunks of ~160) and its Aptos token's athlete trait, then look for one athlete under two RPC names — 0 left after the merge.** Same sweep renamed "Renato Carneiro" to Renato Moicano (`20261212020601`, ufc.com's name; it also gave his UFC 281 edition its fight context). ESPN-only spelling differences (Shogun Rua / Mauricio Rua, Ian Garry / Ian Machado Garry, …) are one person on one row and were left: ledger 12-11 6:07 PM PT lists them.
 3. **Strike Now companion** — only if UFC Strike publishes picks/results in a readable form; today it is a logged-in app page. Watch.
