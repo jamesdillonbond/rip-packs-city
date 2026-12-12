@@ -38,6 +38,17 @@ describe("PaniniSetCompletersClient", () => {
     expect(screen.queryByText("collector one")).toBeNull()
   })
 
+  it("the search box filters by set or product name, and says so when nothing in the loaded rows matches", () => {
+    const rows = [row(), row({ product_set_id: 2, set_name: "Rookies", product_name: "Mosaic", sport: "Football", leaders: [] })]
+    render(<PaniniSetCompletersClient data={{ rows, computedAt: "2026-12-11T20:00:00Z", setsTotal: 2 }} failed={false} />)
+    const box = screen.getByTestId("panini-set-completers-search")
+    fireEvent.change(box, { target: { value: "mosaic" } })
+    expect(screen.getAllByText(/Rookies/).length).toBeGreaterThan(0)
+    expect(screen.queryByText("collector one")).toBeNull()
+    fireEvent.change(box, { target: { value: "zzz" } })
+    expect(screen.getByText(/No set in the 2 shown matches/)).toBeTruthy()
+  })
+
   it("a failed server read does not read as a measured empty board", () => {
     const { container } = render(<PaniniSetCompletersClient data={{ rows: [], computedAt: null, setsTotal: null }} failed />)
     expect(container.textContent ?? "").not.toMatch(/No set has/i)

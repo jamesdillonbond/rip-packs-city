@@ -120,7 +120,7 @@ export default function PaniniNewCollectorsClient({
                   <tr>
                     <th scope="col" style={thStyle("left")}>Month</th>
                     <th scope="col" style={thStyle("right")}>New</th>
-                    <th scope="col" style={thStyle("left")}><span className="rpc-sr-only">Bar</span></th>
+                    <th scope="col" style={thStyle("left")}><span className="sr-only">Bar</span></th>
                     <th scope="col" style={thStyle("right")}>Active</th>
                     <th scope="col" style={thStyle("right")}>Volume</th>
                     <th scope="col" style={thStyle("right")}>Median 1st buy</th>

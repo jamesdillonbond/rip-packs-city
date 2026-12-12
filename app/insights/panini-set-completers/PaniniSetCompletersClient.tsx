@@ -39,6 +39,8 @@ export default function PaniniSetCompletersClient({
 }) {
   const [sort, setSort] = useState<SortKey>("completers")
   const [sport, setSport] = useState<string>("all")
+  // 2026-12-11 evening: a set / product search over the loaded rows.
+  const [query, setQuery] = useState("")
 
   const sports = useMemo(() => {
     const s = new Set<string>()
@@ -47,7 +49,9 @@ export default function PaniniSetCompletersClient({
   }, [data.rows])
 
   const rows = useMemo(() => {
-    const r = data.rows.filter((x) => sport === "all" || x.sport === sport)
+    const qn = query.trim().toLowerCase()
+    const r = data.rows.filter((x) => (sport === "all" || x.sport === sport)
+      && (!qn || x.set_name.toLowerCase().includes(qn) || (x.product_name ?? "").toLowerCase().includes(qn)))
     r.sort((a, b) => {
       if (sort === "one_away") return b.one_away - a.one_away || b.completers - a.completers
       if (sort === "holders") return b.holders - a.holders || b.completers - a.completers
@@ -55,7 +59,7 @@ export default function PaniniSetCompletersClient({
       return b.completers - a.completers || b.one_away - a.one_away || b.holders - a.holders
     })
     return r
-  }, [data.rows, sort, sport])
+  }, [data.rows, sort, sport, query])
 
   const setsWithACompleter = data.rows.filter((r) => r.completers > 0).length
 
@@ -107,7 +111,26 @@ export default function PaniniSetCompletersClient({
         </div>
       )}
 
-      {rows.length === 0 ? (
+      {data.rows.length > 0 && (
+        <div style={{ marginTop: 10 }}>
+          <label htmlFor="panini-set-completers-q" className="sr-only">Search sets or products</label>
+          <input
+            id="panini-set-completers-q"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search a set or product…"
+            data-testid="panini-set-completers-search"
+            style={{ width: "100%", maxWidth: 360, padding: "8px 10px", fontFamily: "var(--font-mono)", fontSize: 13, background: "var(--rpc-surface)", color: "var(--rpc-text-primary)", border: "1px solid var(--rpc-border)", borderRadius: 6 }}
+          />
+        </div>
+      )}
+
+      {rows.length === 0 && data.rows.length > 0 ? (
+        <div className="rpc-card" style={{ marginTop: 18, padding: 24, textAlign: "center", color: "var(--rpc-text-muted)", fontFamily: "var(--font-mono)", fontSize: 13 }}>
+          No set in the {data.rows.length.toLocaleString("en-US")} shown matches that search or sport.
+        </div>
+      ) : rows.length === 0 ? (
         <div className="rpc-card" style={{ marginTop: 18, padding: 24, textAlign: "center", color: "var(--rpc-text-muted)", fontFamily: "var(--font-mono)", fontSize: 13 }}>
           {!failed && data.computedAt == null && (data.setsTotal ?? 0) === 0
             ? "This board is being built for the first time — check back soon."
