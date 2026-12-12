@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:14 PM PT — 🗄 migration `20261212021256` + ⚡ code — MFL: season-turn-aware ages on Player pages + concierge "Packs MFL sold" (Cowork cloud; Trevor: "Keep going" on the MFL roadmap)
+
+- New `get_mfl_last_age_turn(p_min_players default 200)` (service_role only): the start of the most recent season turn — the first OLDER age change within two days of the latest Pacific day with ≥ 200 Players re-read older (`mfl_player_age_changes`). Null today (no turn since the log began). Rolled-back control: 251 planted changes → turn at the planted start; at 300 → null.
+- Player page: an age read before that turn shows as "Age N when read <date>, before MFL's season turn on <date>" and is no longer used to lower the price range. A failed turn read hides the age (the pre-12-06 behaviour), never shows it as current.
+- Concierge `get_item_collection` (MFL) returns `packs_sold_by_mfl`: MFL's own Pack sales by type over 30 days with the middle price paid; three states; no odds or worth.
+- Revert: `drop function public.get_mfl_last_age_turn(integer);` + revert the code commit (find by message "MFL: season-turn-aware ages").
+
 ### 2026-12-11 · 6:10 PM PT — ⚡ code — Top Shot trade-in auction value reaches the edition page, the concierge, player pages and the dashboard (Cowork cloud; Trevor: "Keep going")
 
 - **Edition page (Top Shot):** a "Trade-in auction value" section — "≈ $X bid value per Moment (est.)" linking to `/insights/trade-in-auctions?player=…`, with the sale count and the rule; a computed edition with no qualifying sale says it cannot be committed. Its own Suspense and a `withBoardBudget` read by primary key (`lib/insights/trade-in-bid-edition.ts`); a failed read and a not-yet-computed edition render nothing, never "no value". `check-unbounded-server-reads` 0.
