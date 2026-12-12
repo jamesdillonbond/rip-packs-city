@@ -1319,6 +1319,12 @@ function ProfilePageInner() {
               >
                 Top Shot This trade-in value
               </Link>
+              <Link
+                href={`/insights/trade-in-auctions?wallet=${encodeURIComponent(flow)}`}
+                style={{ ...quickLinkStyle, color: "var(--rpc-red-text)", textDecoration: "none" }}
+              >
+                Trade-in auction bid value
+              </Link>
             </>
           ) : null
         })()}

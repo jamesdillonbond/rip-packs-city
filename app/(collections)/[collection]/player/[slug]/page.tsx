@@ -571,6 +571,16 @@ export default async function PlayerPage(props: { params: Promise<{ collection: 
                 Top Shot This trade-in: cheapest {detail.name} pack →
               </Link>
             )}
+            {/* 2026-12-11: trade-in AUCTIONS use a different number (median of recent sales) — the
+                bid-value board, pre-filtered the same way. */}
+            {collection === "nba-top-shot" && (
+              <Link
+                href={`/insights/trade-in-auctions?player=${encodeURIComponent(detail.name)}`}
+                style={{ display: "block", marginTop: 6, fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--rpc-red-text)", textDecoration: "none" }}
+              >
+                Trade-in auction bid values: {detail.name} →
+              </Link>
+            )}
             {/* 2026-11-02: the Trade Block — decorative, client-side; renders only when a
                 successful read finds open listings naming this player / character. */}
             <OnTheBlockLink collection={collection} name={detail.name} />

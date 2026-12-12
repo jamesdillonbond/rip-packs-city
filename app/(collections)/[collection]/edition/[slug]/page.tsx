@@ -33,6 +33,7 @@ import { fetchCandyPrintings } from "@/lib/candy/edition-printings"
 import { fetchCandyRarityLabel, nativeRarityChipText } from "@/lib/candy/edition-rarity-label"
 import { fetchCandyMarketHistory, fetchCandyScarcityRow } from "@/lib/candy/edition-market-history"
 import CandyMarketHistory from "@/components/entity/CandyMarketHistory"
+import { readEditionTradeInBid } from "@/lib/insights/trade-in-bid-edition"
 import { editionDescriptionText } from "@/lib/edition/description"
 import { lookupTopShotFossilRedirect } from "@/lib/edition/fossil-redirect"
 import { lookupCandyEditionAliasRedirect, lookupTopShotEditionAliasRedirect } from "@/lib/edition/alias-redirect"
@@ -1657,6 +1658,14 @@ export default async function EditionPage(
         </Section>
       )}
 
+      {/* Top Shot (2026-12-11): this edition's trade-in AUCTION bid value (median rule, RPC's estimate). Own
+          Suspense + its own bounded read, so a slow read never holds the page; a failed read renders nothing. */}
+      {collection === "nba-top-shot" && (
+        <Suspense fallback={null}>
+          <TopShotTradeInBidSection editionId={detail.id} playerName={detail.player_name ?? null} />
+        </Suspense>
+      )}
+
       {/* Candy (2026-10-26): the entity → insights link direction Top Shot's chips give, pointed at
           the views of /insights/candy-mlb (?tab= deep links). One cheap MV read. */}
       {collection === "candy-mlb" && detail.external_id && (
@@ -2173,6 +2182,37 @@ async function CandyNativeRarityChip({ editionId, tier }: { editionId: string; t
     >
       {text}
     </span>
+  )
+}
+
+// Top Shot trade-in auctions (2026-12-11). "value" → the estimated bid value per Moment and a link to the board;
+// "none" → computed, no qualifying sale in a year, so Top Shot gives it no bid value (it cannot be committed);
+// "absent" (not computed yet) and "failed" render nothing — the section is decorative, and a failed read must not
+// read as "no value".
+async function TopShotTradeInBidSection({ editionId, playerName }: { editionId: string; playerName: string | null }) {
+  const read = await readEditionTradeInBid(editionId)
+  if (read.kind === "failed" || read.kind === "absent") return null
+  const href = playerName ? `/insights/trade-in-auctions?player=${encodeURIComponent(playerName)}` : "/insights/trade-in-auctions"
+  return (
+    <Section title="Trade-in auction value">
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+        {read.kind === "value" ? (
+          <Link href={href} className="rpc-mono" style={INSIGHT_CHIP_STYLE} data-testid="trade-in-bid-chip">
+            ≈ {fmtUsd(read.bid)} bid value per Moment (est.) →
+          </Link>
+        ) : (
+          <span className="rpc-mono" style={{ fontSize: 12, color: "var(--rpc-text-muted)" }} data-testid="trade-in-bid-none">
+            No sale in the last year that Top Shot&apos;s rule counts, so this edition has no trade-in auction bid value and cannot be committed right now.
+          </span>
+        )}
+      </div>
+      {read.kind === "value" ? (
+        <div className="rpc-mono" style={{ marginTop: 8, fontSize: 11, color: "var(--rpc-text-muted)", lineHeight: 1.5 }}>
+          RPC&apos;s estimate of Top Shot&apos;s rule: the median of {read.sales} recent sale{read.sales === 1 ? "" : "s"} (last 30 days or last 10, one per
+          buyer, sell-backs excluded). Every serial shares it. The Top Shot app&apos;s number decides.
+        </div>
+      ) : null}
+    </Section>
   )
 }
 

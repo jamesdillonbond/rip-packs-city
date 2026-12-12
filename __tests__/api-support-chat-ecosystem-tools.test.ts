@@ -525,6 +525,34 @@ describe("concierge — get_trade_in (2026-10-31)", () => {
     expect(r).toMatchObject({ status: "error" })
     expect(r.players).toBeUndefined()
   })
+  // 2026-12-11: mode "auction" — Top Shot trade-in AUCTION bid values (median rule), a different figure from the ASP.
+  it("mode auction with no wallet reads the auction board, most bid per dollar first, scoped to the player", async () => {
+    const f = stubFetch([jsonRoute("/api/public/insights/trade-in-auctions", { rows: [{ player_name: "Darryn Peterson", bid_value: 95, low_ask: 80, bid_to_ask: 1.19 }], meta: { estimate: true } })])
+    const r = await drive("get_trade_in", { mode: "auction", player: "peterson", limit: 5 })
+    const url = f.calls.find((c) => c.url.includes("/insights/trade-in-auctions"))!.url
+    expect(url).toContain("sort=ratio")
+    expect(url).toContain("player=peterson")
+    expect(url).toContain("limit=5")
+    expect(r).toMatchObject({ status: "ok", count: 1 })
+  })
+  it("mode auction with a wallet relays the estimated total, tiers and top editions, and says it is an estimate", async () => {
+    stubFetch([jsonRoute("/api/public/insights/trade-in-auctions", { wallet: { wallet: "0xbd94cade097e50ac", moments: 12, moments_with_value: 10, moments_not_yet_computed: 2, total_bid_value: 345.5, oldest_value_at: null, by_tier: [{ tier: "COMMON", moments: 12, with_value: 10, total: 345.5 }], top: [{ edition_key: "281:9321", bid_value: 95, moments: 1, total: 95 }, { edition_key: "1:2", bid_value: 5, moments: 1, total: 5 }] } })])
+    const r = await drive("get_trade_in", { mode: "auction", wallet: "0xBD94CADE097E50AC", limit: 1 })
+    expect(r).toMatchObject({ status: "ok", total_bid_value_estimate: 345.5, moments: 12, moments_with_value: 10, moments_not_yet_computed: 2 })
+    expect(r.top).toHaveLength(1)
+    expect(String(r.rule)).toMatch(/median/)
+    expect(String(r.rule)).toMatch(/ESTIMATE/)
+    expect(String(r.page)).toContain("/insights/trade-in-auctions")
+  })
+  it("mode auction: an unwalked wallet is not_indexed; a failed read is an error, never a $0 bid", async () => {
+    stubFetch([jsonRoute("/api/public/insights/trade-in-auctions", { wallet: { wallet: "0x00000000000000aa", moments: 0, moments_with_value: 0, total_bid_value: 0, by_tier: [], top: [] } })])
+    const a = await drive("get_trade_in", { mode: "auction", wallet: "0x00000000000000aa" })
+    expect(a).toMatchObject({ status: "not_indexed" })
+    stubFetch([jsonRoute("/api/public/insights/trade-in-auctions", { error: "unavailable" }, { status: 503, ok: false })])
+    const b = await drive("get_trade_in", { mode: "auction", wallet: "0x00000000000000aa" })
+    expect(b).toMatchObject({ status: "error" })
+    expect(b.total_bid_value_estimate).toBeUndefined()
+  })
 })
 
 // 2026-11-02: Top Shot "Chase left". Relays /api/packs/chase with densities rounded and a
