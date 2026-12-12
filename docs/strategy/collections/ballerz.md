@@ -71,6 +71,7 @@ Gaia set 7, "Sneakerz" — footwear for Ballerz — now lives in the BALLERZ sec
   - **EVM run** (`task=evm`, run 48919551507): success; queued behind the backfill, ran 9:21 PM PT (`ballerz-evm-read`). Total supply 225, all read, token list complete. **Sneakerz on Flow EVM: 135** (190 bridged ever, 55 back on Cadence), `sneaker_holders_written` 135, **`sneakerz_unmatched` 0**, `sneaker_sales_found` 0, 68 Sneakerz transfer txs read, `sale_failed_tx` / `sale_price_unread` / `sale_tx_unread` 0. Asks step (`ballerz-opensea-asks`): ok, 1 Sneaker ask found (2 asks written in all).
   - **`get_sneakerz_summary`:** 20,735 total · 3,743 holders · 20,595 located · **EVM held 135 across 7 wallets** · system-held 0 · oldest check 5:40 PM PT 12-11.
   - Unmatched / failed: none on either run.
+  - Closed 12-12 7:40 AM PT: nothing from the 12-11 pass is pending. Open for a later pass: Shootout / Pickup Sneaker pairings (events only), pre-2022 sale history (Dune).
 
 ## Holder census (2026-12-06)
 
