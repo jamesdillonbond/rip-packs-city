@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 8:57 PM PT — 🧪 fix — Panini Set Completers search is accent-blind via `textIncludes()` (CI red: `a-search-box-matches-accented-names`) (Cowork cloud)
+
+- The 12-11 search box used `toLowerCase().includes`; it now uses `lib/filter-match.ts` `textIncludes()` ("atletico" finds "Atlético"), as the guard requires (unit shard 2/4 red since `1269606`).
+- **Revert:** revert the commit.
+
 ### 2026-12-11 · 8:37 PM PT — 🧪 fix — Panini product "Set Completion" table is keyboard-reachable (CI red: `scroll-regions-are-keyboard-reachable`) (Cowork cloud)
 
 - `components/panini/PaniniProductSetCompletion.tsx`'s `.rpc-scroll-x` now spreads `scrollRegion(<label>)` like every other horizontal scroller (unit shard 1/4 red since `0fc3b83`).
