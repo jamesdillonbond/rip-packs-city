@@ -48,9 +48,33 @@ describe("GET /api/wallet-summary", () => {
     rpc.data = { totalMoments: 5 }
     const res = await GET(req("https://t/api/wallet-summary?wallet=0xb5081692483c2336"))
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ totalMoments: 5, resolved_wallet: "0xb5081692483c2336" })
+    const { generated_at, ...rest } = await res.json()
+    expect(rest).toEqual({ totalMoments: 5, resolved_wallet: "0xb5081692483c2336" })
+    expect(Number.isNaN(Date.parse(generated_at)), "a cached copy must say when it was true").toBe(false)
     expect(resolver.calls).toEqual([]) // an address never hits the resolver
     expect(rpc.lastArgs.p_wallet).toBe("0xb5081692483c2336")
+  })
+  // 2026-12-12: all 7 timeouts since the 12-09 fix were one whale, minutes apart, each cold in front
+  // of the reader. A success is edge-cached with a long stale window; nothing else ever is.
+  it("a non-empty summary is edge-cached with a long stale window (#228 lever b)", async () => {
+    rpc.data = { total_moments: 19709, wallet_fmv: 28480 }
+    const res = await GET(req("https://t/api/wallet-summary?wallet=0xbd94cade097e50ac"))
+    expect(res.status).toBe(200)
+    expect(res.headers.get("cache-control")).toBe("public, s-maxage=300, stale-while-revalidate=21600")
+  })
+  it("an EMPTY summary is never edge-cached — a wallet mid-backfill must not be pinned at 0", async () => {
+    for (const data of [{ total_moments: 0, wallet_fmv: 0 }, { wallet_fmv: 0 }, null]) {
+      rpc.data = data
+      const res = await GET(req("https://t/api/wallet-summary?wallet=0xb5081692483c2336"))
+      expect(res.status).toBe(200)
+      expect(res.headers.get("cache-control"), JSON.stringify(data)).toBe("no-store")
+    }
+  })
+  it("a failed read is never edge-cached (no-store), so the stale window can only hold a success", async () => {
+    rpc.error = { message: "canceling statement due to statement timeout", code: "57014" }
+    const res = await GET(req("https://t/api/wallet-summary?wallet=0xbd94cade097e50ac"))
+    expect(res.status).toBeGreaterThanOrEqual(500)
+    expect(res.headers.get("cache-control")).toBe("no-store")
   })
   it("500s on an RPC error", async () => {
     rpc.error = { message: "nope" }

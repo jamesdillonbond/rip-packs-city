@@ -129,7 +129,28 @@ export async function GET(req: NextRequest) {
     return apiErrorResponse(error, "api/wallet-summary")
   }
   const offers = bestOfferFields(await offersRead)
-  return NextResponse.json({ ...withoutLockStateForChainsThatHaveNone(data, collectionId), ...offers, resolved_wallet: address })
+  // 2026-12-12 (#228 lever (b), the one /api/collection-snapshot took 11-08): a long STALE window, so
+  // the CDN answers a whale's summary at once and recomputes it in the background. Measured 12-12: all
+  // 7 `read exceeded 20000ms` since the 12-09 per-wallet-plan fix were ONE wallet (0xbd94cade097e50ac,
+  // 85k buffers / 5.8 s cold on a quiet minute), 6 of them inside the ~3:30–7 PM PT IO spell, and 4
+  // came 22 min – 1 h 12 min apart on one evening — each ran cold in front of the reader. Fresh stays
+  // 5 min; stale up to 6 h, the wallet cache's own staleness bound. `generated_at` is stamped at
+  // compute time, so a copy served stale still says when it was true. Only a success is ever stored:
+  // a failure is apiErrorResponse (no-store), and an EMPTY summary (0 / absent total_moments, e.g. a
+  // wallet whose backfill has not landed yet) is no-store too, so a zero can never be pinned at the edge.
+  const body = { ...withoutLockStateForChainsThatHaveNone(data, collectionId), ...offers, resolved_wallet: address }
+  return NextResponse.json(
+    { ...body, generated_at: new Date().toISOString() },
+    { headers: { "Cache-Control": walletSummaryCacheControl(body) } },
+  )
+}
+
+export const WALLET_SUMMARY_CACHE_CONTROL = "public, s-maxage=300, stale-while-revalidate=21600"
+
+/** The edge-cache header for a SUCCESSFUL summary: public + long stale window, unless it is empty. */
+export function walletSummaryCacheControl(body: Record<string, unknown>): string {
+  const n = Number(body.total_moments)
+  return Number.isFinite(n) && n > 0 ? WALLET_SUMMARY_CACHE_CONTROL : "no-store"
 }
 
 export const BEST_OFFER_READ_BUDGET_MS = 8_000
