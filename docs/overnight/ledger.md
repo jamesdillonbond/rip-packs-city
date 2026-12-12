@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:20 PM PT — ⚡ code — All Day edition pages show "Other Versions of This Play" (Cowork cloud; Trevor: "Keep going")
+
+- **What:** every All Day edition page now lists the other versions of its play (Rare /300 beside Legendary /30; parallels /299 · /50 · /25), each linked with tier, mint and FMV. 551 plays / ~1,400 editions had a ladder the page never showed (`get_edition_parallels` only matches `setID:playID` keys). `lib/allday/edition-versions.ts` + `AllDayVersionsSection` in the edition page; test `__tests__/lib-allday-edition-versions.test.ts`. No DB change.
+- **Revert:** revert the commit "All Day: Other Versions of This Play on edition pages" (find by message).
+
 ### 2026-12-11 · 6:17 PM PT — ⚡ code — BALLERZ Sneakerz: per-Sneaker link card + Sneakerz in the concierge (Cowork cloud; Trevor: "Keep going")
 
 - **What:** new `/api/og/sneaker?t=<template>` card (art, rarity + design, team colorway, jump with its rank; never a price), used as the og/twitter image on every `/ballerz/item/sneaker/t<id>` page instead of the generic BALLERZ card. Concierge `get_item_collection` takes `sneakerNumber` (traits, jump rank, trait shares, holder when located, page + ballerz.com page) and `sneakerz: true` (the census: found / minted, by rarity, top holders among wallets RPC knows). A failed read is "unavailable", never zero.
