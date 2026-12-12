@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 5:20 PM PT — 🗄 migration `20261212010528` + ⚡ code — MFL binder: "Packs opened · 90 days" (Cowork cloud; Trevor: "Keep going")
+
+- **`get_mfl_wallet_pulls(p_address, p_days)`** (service_role only; anon EXECUTE false): one wallet's Pack openings by Pack type (template from `mfl_pack_mints`), Players MFL's distribution account delivered to it, how many RPC has rated, and the 10 best. Busiest opener (768 openings / 90 days): 6,235 buffers, 1.4 s cold. Wallet with nothing: zeros.
+- `/api/flow-items/holdings` (MFL, not `summary=1`) returns `pulls` (null = the read failed); the binder shows a collapsed "Packs opened · 90 days" section (re-released Pack types with the same name merged; "delivered" wording because MFL's account also sends non-Pack Players). Tests: holdings route case, reader + merge cases.
+- **Revert:** `git revert` the commit titled "mfl: Packs opened in the binder"; DB: `drop function public.get_mfl_wallet_pulls(text, integer);`
+
 ### 2026-12-11 · 5:05 PM PT — ⚡ code (tests/a11y only) — CI repairs after the BALLERZ push: `/api/og/baller` joins the OG render sweep; the MFL day-by-day and pack-drop tables get `scope="col"` (Cowork cloud)
 
 - **Why:** CI on `e85a877` red on `api-route-tsx-test-completeness` (the new OG route had no test) and `table-headers-carry-scope` (ItemViews MFL tables from the concurrent MFL pass). Still red and not this session's: the Panini set-completers route test and the unbounded-read ratchet (Panini session), Migration parity (UFC/Candy/Top Shot/MFL files not yet pushed).

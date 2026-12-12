@@ -192,6 +192,7 @@ Trevor, 12-11 4:15 PM PT: keep pushing the MFL roadmap — features specific to 
 3. **Link-preview cards for MFL items** (`/api/og/item`): a shared Player shows its own card art, rating and positions; a Club its logo (the `.png` twin of its `.webp`) and division. Before, every MFL item unfurled as the generic MFL card.
 4. **Concierge:** `get_item_collection` returns the last 14 days day by day for MFL ("how busy has MFL been this week?").
 5. **Packs MFL sold · 30 days** (`get_mfl_pack_drops`, `20261212004219`): MFL's own Pack sales by type with price, buyers and how many are already opened. 968 of 970 primary Pack sales had no template on the sale row (opened before the indexer read them); the type comes from `mfl_pack_mints`. 12-11 read: Standard Pack 339 sold ($16,087), Rare Pack 90 ($13,439; middle price $159.99, up from $127.99 at go-live), Limited Pack 478 ($6,901). Player link cards now show the whole card (portrait frame).
+6. **Binder: Packs opened · 90 days** (`get_mfl_wallet_pulls`, `20261212010528`) — a wallet's openings by Pack type and the best Players MFL delivered to it, collapsed under the squad line. Top Shot's binder Packs tab, for MFL.
 
 **Next:**
 - When `get_mfl_age_turns` shows a turn (a day with hundreds "older"): flag ages read before it as one season stale on Player pages, and leave them out of the age multiplier (or add 1) — then re-fit `mfl_age_multipliers`. 14,258 Players have an age (12-11), against 5,620 on 12-06.
