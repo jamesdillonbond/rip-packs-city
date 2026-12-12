@@ -173,6 +173,28 @@ Trevor, 12-06 10:30 AM PT: "Scheduled read in chrome will suffice if there's no 
 
 Trevor asked on 12-06 whether RPC picks up Ballerz sales on OpenSea (it did not; `docs/strategy/collections/ballerz.md`, "Flow EVM and OpenSea"). The same read for MFL, from the EVM explorer at ~2:05 PM PT: all three MFL types are onboarded to Flow's VM bridge (Player `0x117cc97619c11f17333bd8229c50f0ccc600bf8c`, Club `0x1de931a87d389de298b150ff01d6dc3bd0b7d281`, Pack `0xd77da66125bb2d9ace3bd703b17a231eee9f093b`). Ever bridged: 46 Players (2 wallets, moved in July 2025, no OpenSea sale), 1 Club, 4 Packs. OpenSea sales: 3, all Packs, all accepted offers on 2026-06-05 and 06-07 for 1, 1 and 5 wrapped FLOW (cents). No lane was built: the blind spot is 3 penny Pack sales. Re-read with the same explorer calls if MFL announces OpenSea support; `lib/flow-items/evm.ts` is the pattern (holders from the token list, sales from Seaport transactions, accepted offers priced by `wflowPaid`).
 
+## 12-11 pass — what is happening in MFL, and what shipped (Cowork cloud, 4:15 PM PT on)
+
+Trevor, 12-11 4:15 PM PT: keep pushing the MFL roadmap — features specific to MFL and ones other collections have that MFL lacks; research recent MFL news.
+
+**What MFL did since the 12-06 audit (read 12-11):**
+- **Season 18** (Pro Manager) drew 566 leagues across 10 tiers, 6,270 clubs; Matchday 1 was the first week of November (@playMFL, Nov 2). Seasons run about six weeks, so a **season turn is due around mid-to-late December** — and every Player ages a year at a turn (see "Age change log" below).
+- **MFL Arena** opened to everyone 10-27 (free, real-time, 90-minute matches, Gems currency). Pro players bought with $MFL can play Arena too but are locked to ONE mode per season by their first match; Arena pack players are not NFTs and cannot be traded. So Arena adds demand for tradeable pro Players, not new supply on chain.
+- **Winterfest** 12-01 → 01-03: advent calendar, live Snow Brawls and Brawl Cups from 12-09, The Winter Crown (Swiss stage 12-26 to 12-28, final 12-30). Every Player in a Winterfest match is set to 75 overall, so ratings do not matter there. The Lucky Wheel can pay out "new players for your club" — expect deliveries that are not Pack openings.
+- **Quick Sell** (since June): a Player sold back to MFL for $MFL. Checked 12-11 against "Not pulled yet": 1 of the 87,877 Players in MFL's distribution account has an RPC-recorded sale since 2025-12-29, so quick-sold Players are not landing in that account; the panel's claim holds. (The pool was 91,480 on 12-06: 3,603 fewer in five days.)
+- MFL's official X handle is **@playMFL** (footer of news.playmfl.com) — closes the 12-06 "not confirmed" note on the X draft. News feed: https://news.playmfl.com/feed.xml (stopped at the 10-26 Arena post; Winterfest was announced elsewhere).
+
+**The market since 12-03 (get_mfl_daily_activity, read 12-11 ~4:25 PM PT):** the busiest stretch RPC has recorded. Sales per day ran ~80–220 from 11-12 to 12-02 and 450–1,244 from 12-03 to 12-10 (4,950 Pack openings on 12-03; MFL's own Pack sales $12,866 on 12-09). Player prices by rating band did NOT move with it: medians last 7 days vs the 7 before were flat from 40 to 74 and 75–84 rose ~20 % (15 vs 12, 33.50 vs 28); 85+ is too thin and age-mixed to read. A "price movers" board was considered and NOT built: at this volume the only weekly moves are noise or age mix.
+
+**Shipped:**
+1. **"Day by day · 30 days" on /mfl/overview** — the per-day chart the other collections' Analytics pages have. Stacked bars of Players / Clubs / Packs resold / Packs sold by MFL in USD, Pack openings underneath, a last-7-vs-previous-7 line, and every day as a collapsed table. `get_mfl_daily_activity(p_days)` (`20261212002041`, 1,779 buffers for 30 days), `readMflDailyActivity` refuses a window with a missing day (a missing day must not render as a $0 day). Transfers out exactly as the 30-day totals.
+2. **Age change log** (`20261212002555`): `mfl_player_api` is an upsert, so the season turn would have left no trace. A trigger now logs every re-read age change to `mfl_player_age_changes`; `get_mfl_age_turns(days)` lists Players re-read older/younger per Pacific day. Control 12-11: a rolled-back +1 logged one row.
+
+**Next:**
+- When `get_mfl_age_turns` shows a turn (a day with hundreds "older"): flag ages read before it as one season stale on Player pages, and leave them out of the age multiplier (or add 1) — then re-fit `mfl_age_multipliers`. 14,258 Players have an age (12-11), against 5,620 on 12-06.
+- The Chrome reader skipped its 12-11 3:47 PM PT run (no `mfl_api_sync_runs` row; 12-10's two runs completed). The 30-hour watch will flag a second miss. Walk length is growing with the market (136 pages on 12-08, 186 on 12-10, ~11 min at 3.5 s a page), still inside the 30-minute token.
+- Season-turn liquidity: a turn ages every Player at once; read sales by age band across it.
+
 ## UI flow
 
 - **Discovery:** the collection switcher, top-nav Collections menu, footer and sitemap list MFL with a BETA badge (`listedCollections()`). Home, About, Help, the login tagline and the root description do NOT name MFL: their copy promises live FMV and pack EV, which MFL does not have (`publishedCollections()` = edition grain only; pinned).
