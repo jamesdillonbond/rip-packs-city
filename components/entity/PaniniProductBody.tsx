@@ -23,7 +23,6 @@ import { fmtUsdCompact } from "@/lib/insights/market-cap-format"
 import { slugifyPlayerName } from "@/lib/entity-labels"
 import type { PaniniProductPack } from "@/lib/panini/edition-extras"
 import { paniniSportLabel } from "@/lib/panini/sport-label"
-import { paniniIssuedUnderLicence } from "@/lib/panini/league-licence"
 import PaniniPlayerChecklist from "@/components/panini/PaniniPlayerChecklist"
 
 /** "Players" -> "player"; anything not a plain -s plural reads "player". */
@@ -62,7 +61,6 @@ export default function PaniniProductBody({
   topPlayers,
   marketCap,
   property = null,
-  firstSaleAt = null,
   setCompletion,
 }: {
   collection: string
@@ -75,13 +73,10 @@ export default function PaniniProductBody({
   marketCap?: { ok: boolean; cap: PaniniProductMarketCap | null }
   /** The league / brand this product is made under (2026-11-26) — a breadcrumb step; absent = not read or unplaced. */
   property?: { name: string; href: string; subjects?: string } | null
-  /** Earliest sale on record (2026-12-11) — only evidence for the licence line; null = no claim. */
-  firstSaleAt?: string | null
   /** Set Completion (2026-12-11 evening); absent = not read (no section); null = the read failed (it says so). */
   setCompletion?: PaniniProductSetCompletion | null
 }) {
   const unpriced = p.editions - p.priced_editions
-  const licence = paniniIssuedUnderLicence(p.sport, firstSaleAt)
   return (
     <div data-testid="panini-product">
       <Breadcrumbs items={[{ name: collectionLabel, href: `/${collection}/overview` }, { name: "Products", href: `/${collection}/product` }, ...(property ? [{ name: property.name, href: property.href }] : []), { name: p.name }]} />
@@ -97,11 +92,6 @@ export default function PaniniProductBody({
           {fmtCount(p.editions)} editions seen · {fmtCount(p.players)} {(property?.subjects ?? "Players").toLowerCase()} · {fmtCount(p.sets)} sets
           {p.computed_at ? ` · updated ${relTime(p.computed_at)}` : ""}
         </div>
-        {licence ? (
-          <div className="rpc-mono" data-testid="panini-product-licence" style={{ marginTop: 6, fontSize: 11, color: "var(--rpc-text-muted)" }}>
-            Issued while Panini held the {licence.league} licence, which {licence.endedLabel} — Panini Blockchain issues no new {licence.league}-licensed products.
-          </div>
-        ) : null}
       </header>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginTop: 14 }}>

@@ -12,7 +12,6 @@ import {
   readPaniniProductTopPlayers,
   readPaniniProductMarketCap,
   listPaniniProducts,
-  readPaniniProductFirstSale,
   readPaniniNewestProducts,
 } from "@/lib/panini/product"
 
@@ -114,24 +113,6 @@ describe("listPaniniProducts", () => {
   it("an error or a clamped (1,000-row) page is a failed read (null), never a short list", async () => {
     expect(await listPaniniProducts(fromDb({ error: { message: "e" } }))).toBeNull()
     expect(await listPaniniProducts(fromDb({ data: Array.from({ length: 1000 }, () => ({})) }))).toBeNull()
-  })
-})
-
-describe("readPaniniProductFirstSale", () => {
-  it("returns the earliest sale and passes the set ids", async () => {
-    const { db, calls } = rpcDb({ data: "2022-01-05T00:00:00Z" })
-    expect(await readPaniniProductFirstSale([1, 2], db)).toBe("2022-01-05T00:00:00Z")
-    expect(calls).toEqual([["get_panini_product_first_sale", { p_set_ids: [1, 2] }]])
-  })
-  it("no ids skips the read; an error, empty or throw is null (no licence claim)", async () => {
-    const { db, calls } = rpcDb({ data: "x" })
-    expect(await readPaniniProductFirstSale([], db)).toBeNull()
-    expect(calls).toEqual([])
-    const spy = vi.spyOn(console, "error").mockImplementation(() => {})
-    expect(await readPaniniProductFirstSale([1], rpcDb({ error: { message: "e" } }).db)).toBeNull()
-    expect(await readPaniniProductFirstSale([1], rpcDb({ data: "" }).db)).toBeNull()
-    expect(await readPaniniProductFirstSale([1], rpcDb(() => { throw new Error() }).db)).toBeNull()
-    spy.mockRestore()
   })
 })
 

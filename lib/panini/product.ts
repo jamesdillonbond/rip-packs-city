@@ -262,31 +262,6 @@ export async function listPaniniProducts(db: any = supabaseAdmin): Promise<Panin
   }
 }
 
-/**
- * The earliest sale RPC holds for any edition of the product (2026-12-11, get_panini_product_first_sale), the evidence
- * behind "issued under the NBA / NFL licence". Never throws: null = no sale on record OR the read failed — either way
- * the page makes no licence claim.
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function readPaniniProductFirstSale(setIds: number[], db: any = supabaseAdmin): Promise<string | null> {
-  if (setIds.length === 0) return null
-  try {
-    const { data, error } = await withQueryDeadline<unknown>(
-      db.rpc("get_panini_product_first_sale", { p_set_ids: setIds }),
-      "panini/product-first-sale",
-      apiReadTimeoutMs(),
-    )
-    if (error) {
-      console.error("[panini-product-first-sale]", error.message)
-      return null
-    }
-    return typeof data === "string" && data ? data : null
-  } catch (e) {
-    console.error("[panini-product-first-sale] threw", e instanceof Error ? e.message : String(e))
-    return null
-  }
-}
-
 /** A product whose earliest sale on record is recent ("Newest products" on the index, 2026-12-11). */
 export interface PaniniNewestProduct {
   slug: string

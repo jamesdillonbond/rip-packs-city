@@ -209,15 +209,14 @@ describe("PaniniProductMarketCapTile (2026-11-23)", () => {
   })
 })
 
-describe("PaniniProductBody licence line (2026-12-11)", () => {
-  it("an NBA product first sold before October 2025 says it was issued under the NBA licence", () => {
-    const c = render(<PaniniProductBody collection="panini-blockchain" collectionLabel="Panini" product={{ ...P, sport: "Basketball" }} packs={PACKS} firstSaleAt="2024-02-01T00:00:00Z" />).container
-    expect(c.querySelector('[data-testid="panini-product-licence"]')?.textContent).toContain("NBA licence, which moved to Fanatics in October 2025")
-  })
-  it("no first sale, a later one, or a soccer product makes no licence claim", () => {
-    for (const [sport, at] of [["Basketball", null], ["Football", "2026-12-10T15:31:01Z"], ["Soccer", "2024-01-01T00:00:00Z"]] as const) {
-      const c = render(<PaniniProductBody collection="panini-blockchain" collectionLabel="Panini" product={{ ...P, sport }} packs={PACKS} firstSaleAt={at} />).container
+describe("PaniniProductBody makes no licence claim (Trevor 2026-12-12)", () => {
+  // The 12-11 "issued under the NBA / NFL licence" line was removed on Trevor's call: RPC does not differentiate
+  // licensed from unlicensed Panini products. Pinned so it does not come back by accident.
+  it("no product page says it was issued under a league licence", () => {
+    for (const sport of ["Basketball", "Football", "Soccer"]) {
+      const c = render(<PaniniProductBody collection="panini-blockchain" collectionLabel="Panini" product={{ ...P, sport }} packs={PACKS} />).container
       expect(c.querySelector('[data-testid="panini-product-licence"]')).toBeNull()
+      expect(c.textContent ?? "").not.toMatch(/licen[cs]e/i)
       cleanup()
     }
   })
