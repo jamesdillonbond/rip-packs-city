@@ -24,6 +24,9 @@ import TeamActivity, { type ActivityRow } from "@/components/entity/TeamActivity
 import Breadcrumbs from "@/components/entity/Breadcrumbs"
 import { candyPropertyHref, fetchCandySetProperty } from "@/lib/candy/properties"
 import HeroMontage from "@/components/entity/HeroMontage"
+import CandyPrintingPremiumsSection, { showCandyPrintingPremiums } from "@/components/candy/CandyPrintingPremiums"
+import { readCandyPrintingPremiums } from "@/lib/candy/printing-premiums-server"
+import type { CandyPrintingPremiumsRead } from "@/lib/candy/printing-premiums"
 import { fetchPaniniSetSales, fetchPaniniProductSetSales, type PaniniSetSales } from "@/lib/panini/set-sales"
 import PaniniSetSalesBody from "@/components/entity/PaniniSetSales"
 import PaniniSetCompletionSection from "@/components/panini/PaniniSetCompletion"
@@ -236,6 +239,9 @@ export default async function SetPage(props: { params: Promise<{ collection: str
   // on-chain census). Never throws; null = the read failed and the section says so.
   const isCandy = collection === "candy-mlb"
   const candyCompletionP: Promise<CandySetCompletion | null> | null = isCandy ? readCandySetCompletion(setNames) : null
+  // Candy (2026-12-11): what each printing sells for against the same player's widest printing (90 days of
+  // sales). Never throws; { ok: false } = the read failed and the section says so; ok with no rows = no section.
+  const candyPremiumsP: Promise<CandyPrintingPremiumsRead> | null = isCandy ? readCandyPrintingPremiums(setNames) : null
   // Top Shot (2026-12-11): who is closest to completing this set (topshot_set_completers, rebuilt daily from the
   // ownership index; floors). Never throws; null = the read failed and the section says so.
   const isTopShotSet = collection === "nba-top-shot"
@@ -254,6 +260,7 @@ export default async function SetPage(props: { params: Promise<{ collection: str
   const paniniSales = paniniSalesP ? await paniniSalesP : null
   const paniniCompletion = paniniCompletionP ? await paniniCompletionP : null
   const candyCompletion = candyCompletionP ? await candyCompletionP : null
+  const candyPremiums = candyPremiumsP ? await candyPremiumsP : null
   const topShotCompletion = topShotCompletionP ? await topShotCompletionP : null
 
   const minLabel = detail.min_series !== null ? seriesDisplay(detail.min_series, collection) : null
@@ -487,6 +494,11 @@ export default async function SetPage(props: { params: Promise<{ collection: str
       {isCandy && (
         <Section title="Closest to Completing">
           <CandySetCompletionSection res={candyCompletion} urlSlug={collection} />
+        </Section>
+      )}
+      {isCandy && candyPremiums && showCandyPrintingPremiums(candyPremiums) && (
+        <Section title="Printing Premiums">
+          <CandyPrintingPremiumsSection res={candyPremiums} />
         </Section>
       )}
 
