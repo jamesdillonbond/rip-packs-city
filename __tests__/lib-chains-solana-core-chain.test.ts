@@ -192,6 +192,24 @@ describe("fetchCoreAsset", () => {
   it("says a burned asset has no account rather than inventing one", async () => {
     await expect(fetchCoreAsset(addr(1), { fetchImpl: async () => info(null), urls: ["https://rpc.test"] })).rejects.toThrow(/no account/)
   })
+  it("retries a 429 (12-12: one refusal failed a whole wallet refresh) but not a burned asset", async () => {
+    let n = 0
+    const ok = { owner: CORE_PROGRAM_ID, data: [Buffer.from(assetBytes({})).toString("base64"), "base64"] }
+    const a = await fetchCoreAsset(addr(1), { urls: ["https://rpc.test"], sleep: noSleep, fetchImpl: async () => (++n === 1 ? ({ ok: false, status: 429, json: async () => ({}) }) as unknown as Response : info(ok)) })
+    expect(n).toBe(2)
+    expect(a.owner).toBe(OWNER)
+    n = 0
+    await expect(fetchCoreAsset(addr(1), { urls: ["https://rpc.test"], sleep: noSleep, fetchImpl: async () => { n++; return info(null) } })).rejects.toThrow(/no account/)
+    expect(n).toBe(1)
+  })
+  it("spaces concurrent calls instead of bursting them", async () => {
+    const clock = 1_000_000
+    const slept: number[] = []
+    const ok = { owner: CORE_PROGRAM_ID, data: [Buffer.from(assetBytes({})).toString("base64"), "base64"] }
+    const o = { urls: ["https://rpc.test"], now: () => clock, sleep: async (ms: number) => { slept.push(ms) }, fetchImpl: async () => info(ok) }
+    await Promise.all([fetchCoreAsset(addr(1), o), fetchCoreAsset(addr(2), o), fetchCoreAsset(addr(3), o)])
+    expect(slept.sort((x, y) => x - y)).toEqual([300, 600])
+  })
   it("refuses an account another program owns", async () => {
     await expect(fetchCoreAsset(addr(1), { fetchImpl: async () => info({ owner: addr(55), data: ["AA==", "base64"] }), urls: ["https://rpc.test"] })).rejects.toThrow(/not a Core asset/)
   })
@@ -212,7 +230,29 @@ describe("fetchCoreAssetsById", () => {
   })
 
   it("a failed call THROWS — an id is never reported gone because the read failed", async () => {
-    await expect(fetchCoreAssetsById([addr(1)], { urls, fetchImpl: async () => ({ ok: false, status: 429, json: async () => ({}) }) as unknown as Response })).rejects.toThrow(/HTTP 429/)
+    await expect(fetchCoreAssetsById([addr(1)], { urls, sleep: noSleep, fetchImpl: async () => ({ ok: false, status: 429, json: async () => ({}) }) as unknown as Response })).rejects.toThrow(/HTTP 429/)
+  })
+
+  // 2026-12-12: one 429 from the public endpoint failed a whole Candy wallet refresh; the small reads now
+  // retry like fetchCoreAssets does.
+  it("retries a 429 with a back-off, then answers", async () => {
+    let n = 0
+    const slept: number[] = []
+    const m = await fetchCoreAssetsById([addr(1)], { urls, sleep: async (ms) => { slept.push(ms) }, fetchImpl: async () => (++n === 1 ? ({ ok: false, status: 429, json: async () => ({}) }) as unknown as Response : multi([acct()])) })
+    expect(n).toBe(2)
+    // Seconds, not the collection read's 3 s + 8 s: the Collection tab's refresh reaches this read.
+    expect(slept).toContain(1_500)
+    expect(Math.max(...slept)).toBeLessThan(3_000)
+    expect(m.get(addr(1))?.collection).toBe(COLLECTION)
+  })
+
+  it("gives up after three refused attempts, and never retries an answer that arrived", async () => {
+    let n = 0
+    await expect(fetchCoreAssetsById([addr(1)], { urls, sleep: noSleep, fetchImpl: async () => { n++; return ({ ok: false, status: 503, json: async () => ({}) }) as unknown as Response } })).rejects.toThrow(/HTTP 503/)
+    expect(n).toBe(3)
+    n = 0
+    await expect(fetchCoreAssetsById([addr(1), addr(2)], { urls, sleep: noSleep, fetchImpl: async () => { n++; return multi([acct()]) } })).rejects.toThrow(/1 accounts for 2 ids/)
+    expect(n).toBe(1)
   })
 
   it("refuses an answer with the wrong number of accounts", async () => {

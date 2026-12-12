@@ -330,41 +330,94 @@ export async function fetchCoreAssets(
   throw new Error(last)
 }
 
+/**
+ * The small reads (getAccountInfo, getMultipleAccounts), paced and retried like fetchCoreAssets.
+ * 2026-12-12: these had neither. Under the DAS refusal hold every Candy escrow-listed getAsset becomes a
+ * getAccountInfo here, fired by several workers at once at an endpoint that allows 40 requests per 10 s,
+ * and one 429 failed the whole wallet refresh (12-12 7:41 AM and 11:42 AM PT: "chain getAccountInfo HTTP
+ * 429"). Now calls from one process are at least SMALL_CALL_GAP_MS apart (a slot is reserved before the
+ * await, so concurrent callers queue instead of bursting), and a 429, a 5xx, a timeout or a dropped
+ * connection is retried twice, with a SHORTER back-off than the collection read: the Collection tab's
+ * wallet refresh (app/api/candy/wallet-refresh, 30 s walk budget, the client aborts at 45 s) reaches
+ * getAccountInfo through das.getAsset, so a retry here must cost seconds, not the 11 s of RETRY_BACKOFF_MS.
+ * An answer that arrived and says something (no account, not a Core asset, a JSON-RPC error) is never retried.
+ */
+const SMALL_CALL_GAP_MS = 300
+const SMALL_RETRY_BACKOFF_MS = [1_500, 4_000]
+let smallNextAt = 0
+
+async function smallRpc<T>(
+  method: string,
+  params: unknown[],
+  timeoutMs: number,
+  read: (json: unknown) => T,
+  opts: { fetchImpl?: FetchFn; urls?: string[]; sleep?: (ms: number) => Promise<void>; now?: () => number },
+): Promise<T> {
+  const doFetch: FetchFn = opts.fetchImpl ?? ((u, i) => fetch(u, i))
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
+  const now = opts.now ?? Date.now
+  const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
+  let last = "no rpc configured"
+  for (let attempt = 0; attempt <= SMALL_RETRY_BACKOFF_MS.length; attempt++) {
+    if (attempt > 0) await sleep(SMALL_RETRY_BACKOFF_MS[attempt - 1])
+    let retryable = false
+    for (const url of opts.urls ?? CORE_CHAIN_RPC_URLS) {
+      const slot = Math.max(now(), smallNextAt)
+      smallNextAt = slot + SMALL_CALL_GAP_MS
+      const wait = slot - now()
+      if (wait > 0) await sleep(wait)
+      retryable = false
+      let json: unknown
+      try {
+        const resp = await doFetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+          signal: AbortSignal.timeout(timeoutMs),
+        })
+        if (!resp.ok) {
+          retryable = resp.status === 429 || resp.status >= 500
+          throw new Error(`chain ${method} HTTP ${resp.status}`)
+        }
+        json = await resp.json()
+      } catch (e) {
+        last = e instanceof Error ? e.message : String(e)
+        if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError" || /fetch failed|terminated|socket/i.test(last))) retryable = true
+        continue
+      }
+      try {
+        return read(json)
+      } catch (e) {
+        last = e instanceof Error ? e.message : String(e)
+      }
+    }
+    if (!retryable) break
+  }
+  throw new Error(last)
+}
+
 /** One Core asset by id (getAccountInfo). Throws when the account does not exist or is not an asset. */
 export async function fetchCoreAsset(
   id: string,
-  opts: { fetchImpl?: FetchFn; urls?: string[] } = {},
+  opts: { fetchImpl?: FetchFn; urls?: string[]; sleep?: (ms: number) => Promise<void>; now?: () => number } = {},
 ): Promise<CoreChainAsset> {
   if (!pubkeyBytes(id)) throw new Error(`chain read: "${id}" is not a Solana address`)
-  const doFetch: FetchFn = opts.fetchImpl ?? ((u, i) => fetch(u, i))
-  let last = "no rpc configured"
-  for (const url of opts.urls ?? CORE_CHAIN_RPC_URLS) {
-    try {
-      const resp = await doFetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getAccountInfo", params: [id, { encoding: "base64" }] }),
-        signal: AbortSignal.timeout(15_000),
-      })
-      if (!resp.ok) throw new Error(`chain getAccountInfo HTTP ${resp.status}`)
-      const json = (await resp.json()) as { result?: { value?: { owner?: string; data?: string[] } | null }; error?: { message?: string } }
-      if (json.error) throw new Error(`chain getAccountInfo error: ${json.error.message ?? "unknown"}`)
-      const v = json.result?.value
-      if (!v) throw new Error(`chain getAccountInfo: ${id} has no account (burned, or never an asset)`)
-      if (v.owner !== CORE_PROGRAM_ID || typeof v.data?.[0] !== "string") throw new Error(`chain getAccountInfo: ${id} is not a Core asset`)
-      const a = decodeCoreAsset(id, b64ToBytes(v.data[0]))
-      if (typeof a === "string") throw new Error(`chain getAccountInfo: ${id}: ${a}`)
-      return a
-    } catch (e) {
-      last = e instanceof Error ? e.message : String(e)
-    }
-  }
-  throw new Error(last)
+  return smallRpc("getAccountInfo", [id, { encoding: "base64" }], 15_000, (raw) => {
+    const json = raw as { result?: { value?: { owner?: string; data?: string[] } | null }; error?: { message?: string } }
+    if (json.error) throw new Error(`chain getAccountInfo error: ${json.error.message ?? "unknown"}`)
+    const v = json.result?.value
+    if (!v) throw new Error(`chain getAccountInfo: ${id} has no account (burned, or never an asset)`)
+    if (v.owner !== CORE_PROGRAM_ID || typeof v.data?.[0] !== "string") throw new Error(`chain getAccountInfo: ${id} is not a Core asset`)
+    const a = decodeCoreAsset(id, b64ToBytes(v.data[0]))
+    if (typeof a === "string") throw new Error(`chain getAccountInfo: ${id}: ${a}`)
+    return a
+  }, opts)
 }
 
 /** Test seam: forget the pacing clock. */
 export function resetCoreChainPacing(): void {
   nextCallAt = 0
+  smallNextAt = 0
 }
 
 /**
@@ -374,38 +427,24 @@ export function resetCoreChainPacing(): void {
  */
 export async function fetchCoreAssetsById(
   ids: string[],
-  opts: { fetchImpl?: FetchFn; urls?: string[] } = {},
+  opts: { fetchImpl?: FetchFn; urls?: string[]; sleep?: (ms: number) => Promise<void>; now?: () => number } = {},
 ): Promise<Map<string, CoreChainAsset | null>> {
   const out = new Map<string, CoreChainAsset | null>()
   if (ids.length === 0) return out
   if (ids.length > 100) throw new Error(`chain read: getMultipleAccounts takes at most 100 ids, got ${ids.length}`)
   for (const id of ids) if (!pubkeyBytes(id)) throw new Error(`chain read: "${id}" is not a Solana address`)
-  const doFetch: FetchFn = opts.fetchImpl ?? ((u, i) => fetch(u, i))
-  let last = "no rpc configured"
-  for (const url of opts.urls ?? CORE_CHAIN_RPC_URLS) {
-    try {
-      const resp = await doFetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getMultipleAccounts", params: [ids, { encoding: "base64" }] }),
-        signal: AbortSignal.timeout(20_000),
-      })
-      if (!resp.ok) throw new Error(`chain getMultipleAccounts HTTP ${resp.status}`)
-      const json = (await resp.json()) as { result?: { value?: Array<{ owner?: string; data?: string[] } | null> }; error?: { message?: string } }
-      if (json.error) throw new Error(`chain getMultipleAccounts error: ${json.error.message ?? "unknown"}`)
-      const values = json.result?.value
-      if (!Array.isArray(values) || values.length !== ids.length) throw new Error(`chain getMultipleAccounts answered ${Array.isArray(values) ? values.length : "no"} accounts for ${ids.length} ids`)
-      ids.forEach((id, i) => {
-        const v = values[i]
-        if (!v || v.owner !== CORE_PROGRAM_ID || typeof v.data?.[0] !== "string") { out.set(id, null); return }
-        const a = decodeCoreAsset(id, b64ToBytes(v.data[0]))
-        out.set(id, typeof a === "string" ? null : a)
-      })
-      return out
-    } catch (e) {
-      out.clear()
-      last = e instanceof Error ? e.message : String(e)
-    }
-  }
-  throw new Error(last)
+  return smallRpc("getMultipleAccounts", [ids, { encoding: "base64" }], 20_000, (raw) => {
+    const json = raw as { result?: { value?: Array<{ owner?: string; data?: string[] } | null> }; error?: { message?: string } }
+    if (json.error) throw new Error(`chain getMultipleAccounts error: ${json.error.message ?? "unknown"}`)
+    const values = json.result?.value
+    if (!Array.isArray(values) || values.length !== ids.length) throw new Error(`chain getMultipleAccounts answered ${Array.isArray(values) ? values.length : "no"} accounts for ${ids.length} ids`)
+    const m = new Map<string, CoreChainAsset | null>()
+    ids.forEach((id, i) => {
+      const v = values[i]
+      if (!v || v.owner !== CORE_PROGRAM_ID || typeof v.data?.[0] !== "string") { m.set(id, null); return }
+      const a = decodeCoreAsset(id, b64ToBytes(v.data[0]))
+      m.set(id, typeof a === "string" ? null : a)
+    })
+    return m
+  }, opts)
 }
