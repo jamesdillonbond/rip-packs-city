@@ -51,3 +51,32 @@ describe("All Day supply panel", () => {
     expect(() => shapeAllDaySupply(null)).toThrow()
   })
 })
+
+describe("AllDaySupplyPanel (async loader)", () => {
+  it("renders the table on a good read and the failure line when the read throws", async () => {
+    const mod = await import("@/lib/insights/allday-supply")
+    const { vi } = await import("vitest")
+    const spy = vi.spyOn(mod, "loadAllDaySupply")
+    const { default: AllDaySupplyPanel } = await import("@/components/insights/AllDaySupplyPanel")
+
+    spy.mockResolvedValueOnce(shapeAllDaySupply([row("ALL")]))
+    let t = render(await AllDaySupplyPanel()).container.textContent ?? ""
+    expect(t).toContain("All tiers")
+    cleanup()
+
+    spy.mockRejectedValueOnce(new Error("boom"))
+    t = render(await AllDaySupplyPanel()).container.textContent ?? ""
+    expect(t).toContain("couldn't load the supply figures")
+    spy.mockRestore()
+  })
+
+  it("fetchAllDaySupply passes the window and throws on an RPC error", async () => {
+    const { fetchAllDaySupply } = await import("@/lib/insights/allday-supply")
+    const calls: unknown[] = []
+    const ok = { rpc: async (fn: string, args: unknown) => (calls.push([fn, args]), { data: [row("ALL")], error: null }) }
+    expect((await fetchAllDaySupply(ok, 14))?.total.tier).toBe("ALL")
+    expect(calls).toEqual([["get_allday_supply_summary", { p_days: 14 }]])
+    const bad = { rpc: async () => ({ data: null, error: { message: "nope" } }) }
+    await expect(fetchAllDaySupply(bad)).rejects.toThrow("nope")
+  })
+})
