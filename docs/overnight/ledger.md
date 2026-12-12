@@ -20,7 +20,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 ### 2026-12-11 · 6:58 PM PT — 🧪 tests + ⚡ code — Panini New Collectors: two CI guards red on `52bafa1`, fixed (Cowork cloud; follow-up to the 6:34 PM PT entry)
 
-- **`api-route-tsx-test-completeness`:** the new route had no test — added `__tests__/api-public-insights-panini-new-collectors.test.ts` (built / unbuilt / failed read is a 5xx, never an empty board).
+- **`api-route-tsx-test-completeness`:** the new route had no test — added `__tests__/api-public-insights-panini-new-collectors.test.ts` (built / unbuilt / failed read is a 5xx, never an empty board). Its state typed `unknown`, not `any` (follow-up commit).
 - **`responsive-grid-minimum-fits-a-phone`:** the gateway grid's `minmax(280px, 1fr)` is now `minmax(min(280px, 100%), 1fr)`.
 - **Revert:** revert the commit.
 

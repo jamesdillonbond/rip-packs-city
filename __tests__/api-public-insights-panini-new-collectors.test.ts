@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 // good read returns the months with the method stated and built=true; an unbuilt table says built=false (never
 // an empty board read as "no collectors"); a failed read is a 5xx, never an empty board.
 
-const state: { payload: any; throwErr: Error | null } = { payload: null, throwErr: null }
+const state: { payload: unknown; throwErr: Error | null } = { payload: null, throwErr: null }
 
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {}, supabase: {} }))
 vi.mock("@/lib/insights/panini-new-collectors", async (orig) => {
