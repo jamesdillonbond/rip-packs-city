@@ -286,3 +286,39 @@ export async function readPaniniProductFirstSale(setIds: number[], db: any = sup
     return null
   }
 }
+
+/** A product whose earliest sale on record is recent ("Newest products" on the index, 2026-12-11). */
+export interface PaniniNewestProduct {
+  slug: string
+  name: string
+  sport: string | null
+  first_sale_at: string
+}
+
+/**
+ * Products whose earliest sale RPC has on record falls within `days` (panini_product_first_sales, rebuilt daily
+ * by pg_cron rpc-panini-product-first-sales), newest first. null = the read failed; [] = none that recent. The date
+ * is the first sale on RECORD, not Panini's release time (first sales land within hours of a drop opening).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function readPaniniNewestProducts(days = 120, limit = 8, db: any = supabaseAdmin, now: number = Date.now()): Promise<PaniniNewestProduct[] | null> {
+  try {
+    const since = new Date(now - days * 86_400_000).toISOString()
+    const { data, error } = await withQueryDeadline<Record<string, unknown>[]>(
+      db.from("panini_product_first_sales")
+        .select("slug,name,sport,first_sale_at")
+        .gte("first_sale_at", since)
+        .order("first_sale_at", { ascending: false })
+        .order("slug", { ascending: true })
+        .limit(limit),
+      "panini/newest-products",
+      apiReadTimeoutMs(),
+    )
+    if (error || !Array.isArray(data)) return null
+    return data
+      .filter((r) => typeof r.slug === "string" && typeof r.name === "string" && typeof r.first_sale_at === "string")
+      .map((r) => ({ slug: r.slug as string, name: r.name as string, sport: typeof r.sport === "string" ? r.sport : null, first_sale_at: r.first_sale_at as string }))
+  } catch {
+    return null
+  }
+}

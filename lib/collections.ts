@@ -383,6 +383,9 @@ export const COLLECTIONS: Collection[] = [
     // 2026-11-23 (Panini parity pass): dated RPC changes, each in the ledger — the same rule as the other
     // collections' news (no coverage stats dressed as news).
     news: [
+      { title: "New Collectors", date: "2026-12-11", summary: "A new board tracks who is entering Panini each month: collectors making their first marketplace purchase, what they spend, the products and players that bring them in, and how many come back.", url: "/insights/panini-new-collectors" },
+      { title: "Set Completers and your rank in every set", date: "2026-12-11", summary: "See who is closest to finishing each Panini set, on a new board and on every set page. Enter your Panini username on the Sets tab to see how many players you hold in each set and where you rank.", url: "/insights/panini-set-completers" },
+      { title: "Licensed-era products", date: "2026-12-11", summary: "Product pages now say when a basketball or football product was issued while Panini held the NBA or NFL licence, which has since ended.", url: "/panini-blockchain/product" },
       { title: "Rookie cards board", date: "2026-11-23", summary: "A new Rookie cards tab ranks every player whose Panini cards are flagged rookie card — across every product and sport — with their FMV total, cheapest live ask and last 30 days of sales.", url: "/insights/panini-squeeze?tab=rookies" },
       { title: "Product pages: market cap and top players", date: "2026-11-23", summary: "Each product page now shows the product's market cap and its top players by FMV, and player pages show ESPN season stats.", url: "/panini-blockchain/product" },
       { title: "Team checklists on franchise hubs", date: "2026-11-23", summary: "Each team hub's Panini panel now lists every card placed on that team. Enter your Panini username to see which you own and what the rest would cost.", url: "/teams/nba/blazers" },

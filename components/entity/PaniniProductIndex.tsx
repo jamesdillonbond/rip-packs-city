@@ -15,6 +15,7 @@ import { scrollRegion } from "@/lib/a11y/scroll-region"
 import { paniniProductHref } from "@/lib/panini/product-url"
 import { paniniSportLabel } from "@/lib/panini/sport-label"
 import { PANINI_PROPERTY_HEADINGS, paniniPropertyHref, seasonSpan, type PaniniPropertyBoard } from "@/lib/panini/properties"
+import type { PaniniNewestProduct } from "@/lib/panini/product"
 
 export interface PaniniProductIndexRow {
   name: string
@@ -38,6 +39,7 @@ export default function PaniniProductIndex({
   collectionLabel,
   rows,
   board = null,
+  newest,
 }: {
   collection: string
   collectionLabel: string
@@ -45,6 +47,8 @@ export default function PaniniProductIndex({
   rows: PaniniProductIndexRow[] | null
   /** League / brand grouping (2026-11-26); null or absent = group by Panini's sport, as before. */
   board?: PaniniPropertyBoard | null
+  /** "Newest products" (2026-12-11): undefined = not read (no card); null = the read failed; [] = none recent. */
+  newest?: PaniniNewestProduct[] | null
 }) {
   const bySize = (list: PaniniProductIndexRow[]) => [...list].sort((a, b) => b.editions - a.editions || a.name.localeCompare(b.name))
   const total = (list: readonly PaniniProductIndexRow[]) => list.reduce((n, r) => n + r.editions, 0)
@@ -89,6 +93,7 @@ export default function PaniniProductIndex({
         Every Panini product RPC has seen a card from — its sets, values, sales and packs.
       </div>
       <PaniniCoverageNote coverage={null} />
+      {newest !== undefined && rows !== null && rows.length > 0 ? <NewestProducts collection={collection} newest={newest} /> : null}
       {rows === null ? (
         <div data-testid="panini-product-index-failed" className="rpc-mono" style={{ marginTop: 16, padding: "12px 14px", border: "1px dashed var(--rpc-border)", borderRadius: 6, color: "var(--rpc-text-muted)", fontSize: 11 }}>
           Products couldn&apos;t be loaded — refresh to try again.
@@ -144,5 +149,42 @@ export default function PaniniProductIndex({
         Sales are those on record; Panini sales reach RPC hours to days after they happen.
       </div>
     </div>
+  )
+}
+
+/** "May 4, 2026" in PT. */
+function ptDate(iso: string): string {
+  const d = new Date(iso)
+  return Number.isFinite(d.getTime())
+    ? d.toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", year: "numeric" })
+    : "—"
+}
+
+function NewestProducts({ collection, newest }: { collection: string; newest: PaniniNewestProduct[] | null }) {
+  return (
+    <section data-testid="panini-newest-products" className="rpc-card" style={{ padding: 18, marginTop: 14 }}>
+      <h2 style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16, letterSpacing: "0.10em", textTransform: "uppercase", color: "var(--rpc-text-primary)", margin: "0 0 10px" }}>
+        Newest products
+      </h2>
+      {newest === null ? (
+        <div className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-muted)" }}>Newest products couldn&apos;t be loaded — the full list is below.</div>
+      ) : newest.length === 0 ? (
+        <div className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-muted)" }}>No product&apos;s first sale on record falls in the last four months.</div>
+      ) : (
+        <ol style={{ margin: 0, padding: 0, listStyle: "none" }}>
+          {newest.map((p) => (
+            <li key={p.slug} style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "4px 10px", padding: "6px 0", borderBottom: "1px solid var(--rpc-border-subtle, var(--rpc-border))" }}>
+              <Link href={paniniProductHref(collection, p.slug)} prefetch={false} style={{ flex: "1 1 220px", fontSize: 13, color: "var(--rpc-text-primary)" }}>{p.name}</Link>
+              <span className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-muted)" }}>
+                {p.sport ? `${paniniSportLabel(p.sport)} · ` : ""}first sale {ptDate(p.first_sale_at)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="rpc-mono" style={{ marginTop: 8, fontSize: 10, color: "var(--rpc-text-muted)" }}>
+        Ordered by the first sale RPC has on record — usually within hours of a drop opening.
+      </div>
+    </section>
   )
 }

@@ -13,6 +13,7 @@ import {
   readPaniniProductMarketCap,
   listPaniniProducts,
   readPaniniProductFirstSale,
+  readPaniniNewestProducts,
 } from "@/lib/panini/product"
 
 type Res = { data?: unknown; error?: { message: string } | null }
@@ -131,5 +132,29 @@ describe("readPaniniProductFirstSale", () => {
     expect(await readPaniniProductFirstSale([1], rpcDb({ data: "" }).db)).toBeNull()
     expect(await readPaniniProductFirstSale([1], rpcDb(() => { throw new Error() }).db)).toBeNull()
     spy.mockRestore()
+  })
+})
+
+describe("readPaniniNewestProducts", () => {
+  function db(res: Res) {
+    const seen: Record<string, unknown[]> = {}
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const q: any = {
+      select: (...a: unknown[]) => ((seen.select = a), q),
+      gte: (...a: unknown[]) => ((seen.gte = a), q),
+      order: () => q,
+      limit: () => Promise.resolve({ data: res.data ?? null, error: res.error ?? null }),
+    }
+    return { seen, db: { from: () => q } }
+  }
+  it("reads products whose first sale is within the window and drops malformed rows", async () => {
+    const now = Date.parse("2026-12-12T00:00:00Z")
+    const { db: d, seen } = db({ data: [{ slug: "a", name: "A", sport: null, first_sale_at: "2026-12-10T15:00:00Z" }, { slug: "b", name: "B", first_sale_at: null }] })
+    const r = await readPaniniNewestProducts(120, 8, d, now)
+    expect(r).toEqual([{ slug: "a", name: "A", sport: null, first_sale_at: "2026-12-10T15:00:00Z" }])
+    expect(seen.gte).toEqual(["first_sale_at", new Date(now - 120 * 86_400_000).toISOString()])
+  })
+  it("an error is null (a failed read), never []", async () => {
+    expect(await readPaniniNewestProducts(120, 8, db({ error: { message: "e" } }).db)).toBeNull()
   })
 })

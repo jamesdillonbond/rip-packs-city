@@ -48,3 +48,26 @@ describe("PaniniProductIndex", () => {
     expect(c.textContent).not.toMatch(/womens basketball/i)
   })
 })
+
+describe("PaniniProductIndex — Newest products (2026-12-11)", () => {
+  const rows = [row({ name: "WC", slug: "wc" })]
+  it("lists the newest products with their first sale in PT, linking each page", () => {
+    const c = render(<PaniniProductIndex collection="panini-blockchain" collectionLabel="Panini" rows={rows}
+      newest={[{ slug: "2026-mangaverse", name: "2026 Mangaverse", sport: "Football", first_sale_at: "2026-12-10T15:31:01Z" }]} />).container
+    const s = c.querySelector('[data-testid="panini-newest-products"]')!
+    expect(s.textContent).toContain("first sale Dec 10, 2026")
+    expect(s.querySelector("a")?.getAttribute("href")).toContain("2026-mangaverse")
+  })
+  it("a failed read says so — never 'no new products'", () => {
+    const s = render(<PaniniProductIndex collection="panini-blockchain" collectionLabel="Panini" rows={rows} newest={null} />).container
+      .querySelector('[data-testid="panini-newest-products"]')!
+    expect(s.textContent).toContain("couldn't be loaded")
+    expect(s.textContent).not.toContain("last four months")
+  })
+  it("no card when the caller did not read it, or the product list itself failed", () => {
+    expect(render(<PaniniProductIndex collection="panini-blockchain" collectionLabel="Panini" rows={rows} />).container
+      .querySelector('[data-testid="panini-newest-products"]')).toBeNull()
+    expect(render(<PaniniProductIndex collection="panini-blockchain" collectionLabel="Panini" rows={null} newest={[]} />).container
+      .querySelector('[data-testid="panini-newest-products"]')).toBeNull()
+  })
+})
