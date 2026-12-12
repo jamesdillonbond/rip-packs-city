@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 5:10 PM PT — 🗄 migrations `20261212010543` · `20261212010648` + ⚡ code — Panini Set Completers: first fill failed twice, refresh paused, "being built" copy (Cowork cloud; follow-up to the 4:45 PM entry)
+
+- **Found:** both first-fill runs of `refresh_panini_set_completers()` died at the 600 s `cron_heavy` cap reading `panini_card_serials` — the heap-scan body (job 998, cancelled at 7 min when its job was re-created) and the index-only body (job 1002, 4:52 PM PT, `statement timeout` in the pairs step). Random reads ran ~10 ms each under the evening IO spell (300 owners = 754 block reads = 7.7 s).
+- **Shipped:** `20261212010648` unschedules both of its jobs (a daily job would spend 10 min of reads a night and write nothing). `20261212010543` adds the working tables for an owner-sliced refresh. Code: an empty, never-built table now reads "being built for the first time" on the board and on set pages (`built:false`), never "not ranked" / "no completers".
+- **Not applied:** the owner-sliced functions and their every-10-minute schedule were held at the Supabase MCP's confirmation prompt (auto-cancelled, Trevor away; nothing ran). SQL and steps: `docs/handoff-2026-12-11-panini-set-completers-owner-slices.md`.
+- **Revert:** `DROP TABLE public.panini_set_owner_counts; DROP TABLE public.panini_set_completers_state;` and revert the commit by message ("panini: set completers being-built state").
+
 ### 2026-12-11 · 5:20 PM PT — 🗄 migration `20261212010528` + ⚡ code — MFL binder: "Packs opened · 90 days" (Cowork cloud; Trevor: "Keep going")
 
 - **`get_mfl_wallet_pulls(p_address, p_days)`** (service_role only; anon EXECUTE false): one wallet's Pack openings by Pack type (template from `mfl_pack_mints`), Players MFL's distribution account delivered to it, how many RPC has rated, and the 10 best. Busiest opener (768 openings / 90 days): 6,235 buffers, 1.4 s cold. Wallet with nothing: zeros.
