@@ -1820,3 +1820,60 @@ export async function readMflSimilarListings(playerId: number, limit = 8): Promi
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
 }
+
+export interface MflClubOwner {
+  address: string
+  /** When RPC saw the Club there ("wallet_check"), or the sale that moved it after that check ("sale"). */
+  checkedAt: string | null
+  source: "wallet_check" | "sale"
+  username: string | null
+  kind: "collector" | "mfl" | "unidentified" | "system"
+  /** False when RPC has never counted the owner's wallet — the numbers below are then null. */
+  counted: boolean
+  clubs: number | null
+  players: number | null
+  bestOverall: number | null
+  top11Avg: number | null
+  rated85Plus: number | null
+  statsAt: string | null
+  best: Array<{ nft_id: number; name: string | null; overall: number; positions: string[] | null }>
+}
+
+/**
+ * Who holds an MFL Club and what that wallet holds (get_mfl_club_owner, 2026-12-11). MFL assigns
+ * Players to Clubs inside the game, so this is the OWNER'S WALLET, never "this Club's squad".
+ * ok + null = no holder recorded (not "nobody owns it"); a failed read is ok:false.
+ */
+export async function readMflClubOwner(clubId: number): Promise<Read<MflClubOwner | null>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_club_owner", { p_club_id: clubId }), "flow-items/mfl-club-owner")
+    if (error) return { ok: false, error: String(error.message ?? "read failed") }
+    if (data === null || data === undefined) return { ok: true, value: null }
+    const d = data as Record<string, unknown>
+    if (typeof d.address !== "string" || typeof d.counted !== "boolean" || !Array.isArray(d.best)) return { ok: false, error: "club owner: unexpected shape" }
+    const num = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v))
+    const kind = d.kind === "mfl" || d.kind === "unidentified" || d.kind === "system" ? d.kind : "collector"
+    return {
+      ok: true,
+      value: {
+        address: d.address,
+        checkedAt: typeof d.checked_at === "string" ? d.checked_at : null,
+        source: d.source === "sale" ? "sale" : "wallet_check",
+        username: (d.username as string | null) ?? null,
+        kind,
+        counted: d.counted,
+        clubs: num(d.clubs),
+        players: num(d.players),
+        bestOverall: num(d.best_overall),
+        top11Avg: num(d.top11_avg),
+        rated85Plus: num(d.rated_85_plus),
+        statsAt: typeof d.stats_at === "string" ? d.stats_at : null,
+        best: (d.best as Array<Record<string, unknown>>)
+          .filter((b) => num(b.nft_id) !== null && num(b.overall) !== null)
+          .map((b) => ({ nft_id: Number(b.nft_id), name: (b.name as string | null) ?? null, overall: Number(b.overall), positions: Array.isArray(b.positions) ? (b.positions as string[]) : null })),
+      },
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}

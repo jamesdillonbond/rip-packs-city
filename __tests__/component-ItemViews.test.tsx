@@ -39,6 +39,7 @@ const reads = {
   freshByAge: [] as unknown[],
   rarity: vi.fn(),
   similar: vi.fn(),
+  owner: vi.fn(),
 }
 // Streetball reads the chain (lib/flow-items/streetball.ts); no network in a unit test.
 const streetball = vi.hoisted(() => ({ summary: vi.fn() }))
@@ -73,6 +74,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readMflAgeMultipliers: (...a: unknown[]) => reads.mult(...a),
     readMflRatingRarity: (...a: unknown[]) => reads.rarity(...a),
     readMflSimilarListings: (...a: unknown[]) => reads.similar(...a),
+    readMflClubOwner: (...a: unknown[]) => reads.owner(...a),
     readItem: (...a: unknown[]) => reads.item(...a),
     readBallerz: (...a: unknown[]) => reads.ballerz(...a),
     readBallerzFacets: (...a: unknown[]) => reads.facets(...a),
@@ -135,6 +137,8 @@ beforeEach(() => {
   reads.rarity.mockResolvedValue({ ok: false, error: "not mocked" })
   reads.similar.mockReset()
   reads.similar.mockResolvedValue({ ok: true, value: null })
+  reads.owner.mockReset()
+  reads.owner.mockResolvedValue({ ok: true, value: null })
   reads.squads.mockReset()
   reads.squads.mockResolvedValue({ ok: true, value: { holders: 0, playerHolders: 0, players: 0, clubs: 0, packs: 0, systemPlayers: 0, unrankedPlayers: 0, unrankedAccounts: 0, oldestCheck: null, newestCheck: null, top: [], strongest: [] } })
   reads.search.mockReset()
@@ -883,5 +887,43 @@ describe("2026-12-11 — Listed now on an MFL Player page", () => {
     reads.item.mockResolvedValue({ ok: true, value: { kind: "club", nft_id: 7, name: "FC", image_url: null, traits: {}, overall: null, positions: null, division: 3, holder_address: null, holder_checked_at: null, traits_read_at: null } })
     await html(ItemDetail({ collection: mfl, kind: "club", nftId: 7 }))
     expect(reads.similar).not.toHaveBeenCalled()
+  })
+})
+
+describe("2026-12-11 — an MFL Club's owner", () => {
+  const club = { kind: "club", nft_id: 7, name: "FC Test", image_url: null, traits: {}, overall: null, positions: null, division: 3, holder_address: null, holder_checked_at: null, traits_read_at: null }
+  const best = Array.from({ length: 11 }, (_, i) => ({ nft_id: 100 + i, name: `P${i}`, overall: 90 - i, positions: ["CB"] }))
+  const owner = { address: "0xc02fb68a02649614", checkedAt: new Date().toISOString(), source: "wallet_check", username: "fcfan", kind: "collector", counted: true, clubs: 3, players: 120, bestOverall: 90, top11Avg: 85, rated85Plus: 6, statsAt: new Date().toISOString(), best }
+
+  it("names the holder, links the binder, and says the wallet's Players are not the Club's lineup", async () => {
+    reads.item.mockResolvedValue({ ok: true, value: club })
+    reads.owner.mockResolvedValue({ ok: true, value: owner })
+    const out = await html(ItemDetail({ collection: mfl, kind: "club", nftId: 7 }))
+    expect(reads.owner).toHaveBeenCalledWith(7)
+    expect(out).toContain('data-owner="collector"')
+    expect(out).toContain("@fcfan")
+    expect(out).toContain("/mfl/collection?wallet=0xc02fb68a02649614")
+    expect(out).toContain("120 Players and 3 Clubs; its best 11 average 85.0, 6 rated 85+")
+    expect(out).toContain("not this Club&#x27;s lineup")
+    expect(out).toContain("P10")
+  })
+
+  it("three states: no holder says not found (never 'nobody owns it'); a failed read is unavailable; an uncounted wallet gives no numbers", async () => {
+    reads.item.mockResolvedValue({ ok: true, value: club })
+    let out = await html(ItemDetail({ collection: mfl, kind: "club", nftId: 7 }))
+    expect(out).toContain('data-owner="not-found"')
+    reads.owner.mockResolvedValue({ ok: false, error: "timeout" })
+    out = await html(ItemDetail({ collection: mfl, kind: "club", nftId: 7 }))
+    expect(out).toContain('data-owner="unavailable"')
+    expect(out).not.toContain("Held by")
+    reads.owner.mockResolvedValue({ ok: true, value: { ...owner, counted: false, players: null, clubs: null, top11Avg: null, rated85Plus: null, best: [] } })
+    out = await html(ItemDetail({ collection: mfl, kind: "club", nftId: 7 }))
+    expect(out).toContain("hasn&#x27;t counted what else this wallet holds")
+    expect(out).not.toContain("0 Players")
+  })
+
+  it("a Player page never asks", async () => {
+    await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
+    expect(reads.owner).not.toHaveBeenCalled()
   })
 })

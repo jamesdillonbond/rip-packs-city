@@ -51,6 +51,7 @@ import {
   readMflPlayerCatalog,
   readMflPlayerRatingChange,
   readMflSimilarListings,
+  readMflClubOwner,
   readMflRatingRisers,
   readMflAgeMultipliers,
   ageAdjusted,
@@ -540,6 +541,53 @@ function ListingBoard({ status, board, maxAge, hrefFor }: {
       {board.value.matched > board.value.rows.length ? <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`Showing the ${formatCount(board.value.rows.length)} furthest under, of ${formatCount(board.value.matched)}. Narrow the rating to see others.`}</p> : null}
       {foot}
     </>
+  )
+}
+
+/**
+ * Club page "Owner" (2026-12-11): who holds the Club and what that wallet holds. MFL puts Players in
+ * Clubs inside the game, so the copy says "this wallet", never "this Club's squad".
+ */
+function ClubOwnerPanel({ read }: { read: Awaited<ReturnType<typeof readMflClubOwner>> }) {
+  if (!read.ok) {
+    return <section className="rpc-card" style={card} aria-label="Owner" data-owner="unavailable"><h2 style={h2}>Owner</h2><Unavailable what="this Club's owner" /></section>
+  }
+  if (read.value === null) {
+    return (
+      <section className="rpc-card" style={card} aria-label="Owner" data-owner="not-found">
+        <h2 style={h2}>Owner</h2>
+        <p style={muted}>{"RPC has not found this Club in a wallet it knows."}</p>
+      </section>
+    )
+  }
+  const o = read.value
+  const who = o.username ? `@${o.username}` : shortAddress(o.address)
+  const when = o.checkedAt ? (o.source === "sale" ? ` (bought ${timeAgo(o.checkedAt)})` : ` (checked ${timeAgo(o.checkedAt)})`) : ""
+  return (
+    <section className="rpc-card" style={card} aria-label="Owner" data-owner={o.kind}>
+      <h2 style={h2}>Owner</h2>
+      <p style={muted}>
+        {o.kind === "collector" ? (
+          <>{"Held by "}<Link href={`/mfl/collection?wallet=${encodeURIComponent(o.address)}`} prefetch={false}>{who}</Link>{when}{"."}</>
+        ) : o.kind === "mfl" ? `In MFL's own account${when}.` : `In an account RPC cannot identify as a collector's, ${shortAddress(o.address)}${when}.`}
+      </p>
+      {o.kind === "collector" && o.counted && o.players !== null ? (
+        <>
+          <p style={muted}>
+            {`When RPC last counted this wallet${o.statsAt ? ` (${timeAgo(o.statsAt)})` : ""} it held ${formatCount(o.players)} Players${o.clubs !== null ? ` and ${formatCount(o.clubs)} ${o.clubs === 1 ? "Club" : "Clubs"}` : ""}${o.top11Avg !== null && o.best.length >= 11 ? `; its best 11 average ${o.top11Avg.toFixed(1)}` : ""}${o.rated85Plus ? `, ${formatCount(o.rated85Plus)} rated 85+` : ""}. MFL puts Players in Clubs inside the game, so these are the wallet's Players, not this Club's lineup.`}
+          </p>
+          {o.best.length > 0 ? (
+            <ul style={{ ...muted, margin: "8px 0 0", paddingLeft: 18 }}>
+              {o.best.map((b) => (
+                <li key={b.nft_id}><Link href={itemHref("mfl", "player", b.nft_id)} prefetch={false}>{b.name ?? `Player #${b.nft_id}`}</Link>{` · ${itemSubtitle("player", b.overall, b.positions, null)}`}</li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ) : o.kind === "collector" && !o.counted ? (
+        <p style={muted}>{"RPC hasn't counted what else this wallet holds yet."}</p>
+      ) : null}
+    </section>
   )
 }
 
@@ -1156,7 +1204,7 @@ function Pager({ page, hasMore, total, hrefFor, prev = "← Newer", next = "Olde
 export async function ItemDetail({ collection, kind, nftId }: { collection: Collection; kind: FlowItemKind; nftId: number }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
-  const [item, sales, ladder, clubLadder, opening, freshRead, ageRead, holderRead, changeRead, similarRead] = await Promise.all([
+  const [item, sales, ladder, clubLadder, opening, freshRead, ageRead, holderRead, changeRead, similarRead, ownerRead] = await Promise.all([
     readItem(cid, kind, nftId),
     readSales(cid, { kind, nftId, limit: 50 }),
     kind === "player" ? readPlayerComps(30) : Promise.resolve(null),
@@ -1167,6 +1215,7 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
     kind === "player" && collection.id === "mfl" ? readMflPlayerHolder(nftId) : Promise.resolve(null),
     kind === "player" && collection.id === "mfl" ? readMflPlayerRatingChange(nftId) : Promise.resolve(null),
     kind === "player" && collection.id === "mfl" ? readMflSimilarListings(nftId, 8) : Promise.resolve(null),
+    kind === "club" && collection.id === "mfl" ? readMflClubOwner(nftId) : Promise.resolve(null),
   ])
   // A bounded rating change only (old value read within 10 days of the change). Failed or none: no line.
   const change = changeRead?.ok ? changeRead.value : null
@@ -1292,6 +1341,8 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
       ) : opening && !opening.ok ? (
         <section className="rpc-card" style={card} aria-label="What this Pack produced"><Unavailable what="this Pack's opening" /></section>
       ) : null}
+
+      {ownerRead ? <ClubOwnerPanel read={ownerRead} /> : null}
 
       {similarRead && it?.overall != null ? <SimilarListingsPanel read={similarRead} overall={it.overall} group={positionGroup(it.positions)} /> : null}
 
