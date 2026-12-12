@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:17 PM PT — ⚡ code — BALLERZ Sneakerz: per-Sneaker link card + Sneakerz in the concierge (Cowork cloud; Trevor: "Keep going")
+
+- **What:** new `/api/og/sneaker?t=<template>` card (art, rarity + design, team colorway, jump with its rank; never a price), used as the og/twitter image on every `/ballerz/item/sneaker/t<id>` page instead of the generic BALLERZ card. Concierge `get_item_collection` takes `sneakerNumber` (traits, jump rank, trait shares, holder when located, page + ballerz.com page) and `sneakerz: true` (the census: found / minted, by rarity, top holders among wallets RPC knows). A failed read is "unavailable", never zero.
+- **Tests:** OG render sweep lists the route; item-page metadata pins the Sneaker card; 3 new concierge tests.
+- **Revert:** `git revert <this commit>` (code only; no DB change).
+
 ### 2026-12-11 · 6:17 PM PT — ⚡ code — UFC Strike overview: "N migrated since <day>" in the Aptos supply sentence (Cowork cloud; Trevor: "Keep going")
 - **Why:** the Flow → Aptos migration woke up (526,733 on 12-07 → 529,058 on 12-11, 76 new wallets) and the overview's supply sentence gave only a running total, so nothing on the page said it moved.
 - **Change:** `readUfcAptosSupplyTotals` reads `ufc_aptos_supply_daily` (its own bounded read) and `pickRecentAnchor` picks the newest snapshot at least 7 days old, else the oldest at least 3 days old (the 12-06/12-07 handoff samples until 12-18). `ufcAptosSupplySentence` adds "N migrated since <day>" (or "None migrated since …"); live read-back 390 px: "2,329 migrated since Dec 6." (the oldest ≥ 3-day sample is 12-06, not 12-07 as first written). A failed daily read drops only that clause; the supply total still renders. No UI file changed. Tests +2 in `__tests__/lib-ufc-aptos-supply.test.ts`.
