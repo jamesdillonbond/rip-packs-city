@@ -1,5 +1,24 @@
-# UFC Strike — collection roadmap (refreshed 2026-10-17, PT)
+# UFC Strike — collection roadmap (refreshed 2026-12-11, PT)
 > Dated snapshot; every number is a dated sample — re-derive before quoting. Canonical plan: [roadmap-2026-10-17.md](../roadmap-2026-10-17.md). Defects: [known-issues.md](../../reference/known-issues.md) (item text wins over this file).
+
+## 2026-12-11 — Fight Card on the overview, fight-day results, the migration woke up (Cowork cloud)
+
+**Ask (Trevor, 12-11 4:16 PM PT):** "continue to further our progress on our UFC Strike roadmap … rolling out additional features, both specific to this collection, and those from other collections we have yet to bring over. What makes sense to do here? Do research on recent updates and news from the collection." Ledger 12-11 4:45 PM PT.
+
+**News read (12-11):** the official blog's last post is 2025-12-05 (the Telegram "Gifts" auction: 10 fighters, Base and Golden, each with a free Series 3 Base Pack "slated for Q1 2026"). Series 3 has not shipped beyond the 8 Aptos-only editions RPC already maps; the in-platform marketplace stays off (trading is on Rarible / Tradeport). UFC Strike's X account now posts a free "Strike Now" pick'em for every UFC event (Qatar 11-19, Saudi Arabia 12-05, UFC 335 12-12), rewarded in Fight.ID points. So the product rhythm is the UFC calendar, not drops.
+
+- **Shipped: Fight Card** (`/ufc/overview`, `components/ufc/UfcFightCard.tsx`, `/api/ufc/fight-card`, `get_ufc_fight_card()` `20261212003000`). The next UFC card (or one that started < 30 h ago) from ESPN, each fighter joined to UFC Strike editions: how many editions, the cheapest live Aptos ask (linked to that edition), the fighter page; winners after the fight. UFC 335 at ship: 13 bouts, 11 of 26 fighters with Moments. Exact name-key match only (no surname guess on the card side). Reads only the event's latest ESPN pass (the lane is add-only: dropped bouts and pre-rename rows stay in the table).
+- **Shipped: fight-day refresh** (`20261212003100`): ESPN's current year is re-read every 3 h when a card is within 6 h ahead / 30 h behind, so results land the same night (was once a day, ~1:16 AM PT).
+- **Measured: the Flow → Aptos migration resumed.** 526,733 → 529,058 Moments on Aptos (12-07 → 12-11, +2,325) and 76 new wallets (median 30 Moments each) — collectors migrating, not an airdrop; wallets 3,010 → 3,086. Nothing in the news explains the timing. **Recorded from now on:** `ufc_aptos_supply_daily` (pg_cron `rpc-ufc-aptos-supply-daily`, 2:23 PM PT; wallets exclude listing objects).
+
+### Roadmap (ranked, 12-11)
+
+1. **"Migrated this week" on the overview** from `ufc_aptos_supply_daily`, once 7 daily rows exist (~12-18). One clause in the existing supply sentence, not a panel.
+2. **Fight-week sniper filter:** "fighters on this card" as a sniper/binder filter (the card's name keys are already resolved). Cheap once the card has a week of real use.
+3. **Strike Now companion** — only if UFC Strike publishes picks/results in a readable form; today it is a logged-in app page. Watch.
+4. **Series 3 / new drops:** the supply lane's new-edition alert turns red on the first unmapped issuer collection; mapping an Aptos-only edition still needs an `editions` row (build that the first time it fires).
+5. Carried: Dec 14 Dune link for the Aug–Oct 2025 migrants; the 12-13 scheduled read (census cadence, 7-day market cap, weekly re-price).
+6. **Not bringing over (measured):** Hot Floors (needs sweeps; UFC on Aptos had 1 sale in 30 days), Packs / Pack Sniper (no Aptos pack market), Market tab (the sniper already lists every live Aptos ask by edition; a second browse of 446 floors adds a tab, not an answer). Re-open Hot Floors at ≥ 20 Aptos UFC sales in 30 days (the 11-16 reopen bar).
 
 ## 2026-12-06 — audit pass: prices follow APT, Aptos supply on the page, Series 3 (Cowork cloud)
 
