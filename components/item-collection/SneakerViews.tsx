@@ -8,7 +8,9 @@
 import Link from "next/link"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
 import { formatCount, formatCurrency } from "@/lib/format"
-import { readBallerAsks, readBallerz, readSales, type BallerAsk, type BallerRow, type Read } from "@/lib/flow-items/read"
+import { readBallerAsks, readBallerTemplatesForNfts, readBallerz, readSales, type BallerAsk, type BallerRow, type Read } from "@/lib/flow-items/read"
+import { readStreetballSummary, rumbleForSneaker, rumblePlaceLabel } from "@/lib/flow-items/streetball"
+import { ballerHref } from "@/lib/flow-items/format"
 import { BALLERZ_COLLECTION_ID } from "@/lib/flow-items/registry"
 import { gaiaEvmTokenHref, isEvmAddress, openSeaFlowItemUrl, shortAddress, timeAgo, topPercent } from "@/lib/flow-items/format"
 import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
@@ -68,11 +70,15 @@ export async function SneakerDetail({ templateId, nftId }: { templateId: number 
   if (!profile.ok) return <section className="rpc-card" style={card}><Unavailable what="this Sneaker" /></section>
   // An OpenSea ask exists only for a Sneaker on Flow EVM (2026-12-11). A failed read shows no ask, never "not listed".
   const evmNft = profile.value?.nft && isEvmAddress(profile.value.nft.holder_address) ? profile.value.nft.nft_id : null
-  const [askRead, sales] = await Promise.all([
+  const [askRead, sales, streetball] = await Promise.all([
     evmNft !== null ? readBallerAsks(evmNft, undefined, "sneaker") : Promise.resolve(null),
     // Sales are recorded by NFT (2026-12-11: Dapper's marketplace, and OpenSea for bridged Sneakerz).
     profile.value?.nft ? readSales(BALLERZ_COLLECTION_ID, { kind: "sneaker", nftId: profile.value.nft.nft_id, limit: 50 }) : Promise.resolve(null),
+    // The weekly Rumble records the Sneaker each entrant laced (2026-12-11; cached 30 min). Needs the NFT id.
+    profile.value?.nft ? readStreetballSummary() : Promise.resolve(null),
   ])
+  const worn = streetball?.ok && profile.value?.nft ? rumbleForSneaker(streetball.value, profile.value.nft.nft_id) : []
+  const wornBallerTpl = worn.length > 0 ? await readBallerTemplatesForNfts([...new Set(worn.map((e) => e.ballerId))]) : null
   const ask = askRead?.ok && askRead.value.length > 0 ? askRead.value[0] : null
   if (profile.value === null) {
     return (
@@ -202,6 +208,21 @@ export async function SneakerDetail({ templateId, nftId }: { templateId: number 
 
       <section className="rpc-card" style={card} aria-label="In Streetball">
         <h2 style={h2}>In Streetball</h2>
+        {worn.length > 0 ? (
+          <ul style={{ margin: "0 0 8px", paddingLeft: 18 }} data-rumble-worn={worn.length}>
+            {worn.map((e) => {
+              const tpl = wornBallerTpl?.ok ? wornBallerTpl.value.get(e.ballerId) : undefined
+              const name = e.ballerNumber != null ? `Baller #${e.ballerNumber}` : `Gaia NFT #${e.ballerId}`
+              return (
+                <li key={`${e.week}-${e.index}`} style={muted}>
+                  {`Laced in Rumble week ${e.week} by `}
+                  {tpl !== undefined ? <Link href={ballerHref(tpl)} prefetch={false}>{name}</Link> : name}
+                  {` (${e.team}, power ${e.power}): ${rumblePlaceLabel(e)}.`}
+                </li>
+              )
+            })}
+          </ul>
+        ) : null}
         <p style={muted} data-gear-boost={boostLine(boost) || "none"}>
           {boostLine(boost)
             ? `Laced up on any Baller, this Sneaker adds ${boostLine(boost)}.`

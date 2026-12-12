@@ -101,6 +101,29 @@ access(all) struct Champ {
   }
 }
 
+access(all) struct RumbleEntry {
+  access(all) let week: UInt64
+  access(all) let index: Int
+  access(all) let player: Address
+  access(all) let ballerID: UInt64
+  access(all) let ballerNumber: String
+  access(all) let team: String
+  access(all) let sneakerID: UInt64?
+  access(all) let power: UInt16
+  access(all) let score: UInt16?
+  init(week: UInt64, index: Int, e: StreetballRumble.Entrant, score: UInt16?) {
+    self.week = week
+    self.index = index
+    self.player = e.player
+    self.ballerID = e.ballerID
+    self.ballerNumber = e.ballerNumber
+    self.team = e.team
+    self.sneakerID = e.sneakerID
+    self.power = e.power
+    self.score = score
+  }
+}
+
 access(all) fun main(fromDay: UInt64): {String: AnyStruct} {
   let today = Streetball.today()
   let racks: [Rack] = []
@@ -110,12 +133,19 @@ access(all) fun main(fromDay: UInt64): {String: AnyStruct} {
     d = d + 1
   }
   let champs: [Champ] = []
+  let entries: [RumbleEntry] = []
   let week = StreetballRumble.currentWeek()
   var w: UInt64 = 0
   while w <= week {
-    if let r = StreetballRumble.getResult(week: w) {
-      let field = StreetballRumble.getEntrants(week: w)
-      if r.winner >= 0 && r.winner < field.length { champs.append(Champ(week: w, e: field[r.winner], entrants: field.length)) }
+    let field = StreetballRumble.getEntrants(week: w)
+    let r = StreetballRumble.getResult(week: w)
+    if r != nil && r!.winner >= 0 && r!.winner < field.length { champs.append(Champ(week: w, e: field[r!.winner], entrants: field.length)) }
+    var i = 0
+    while i < field.length {
+      var score: UInt16? = nil
+      if r != nil && i < r!.scores.length { score = r!.scores[i] }
+      entries.append(RumbleEntry(week: w, index: i, e: field[i], score: score))
+      i = i + 1
     }
     w = w + 1
   }
@@ -125,7 +155,9 @@ access(all) fun main(fromDay: UInt64): {String: AnyStruct} {
     "horseChallenges": StreetballHorse.nextChallengeID - 1,
     "shootoutRacks": StreetballShootout.nextEntryID - 1,
     "racks": racks,
-    "champs": champs
+    "champs": champs,
+    "rumble": entries,
+    "rumbleWeek": week
   }
 }`
 
@@ -186,6 +218,15 @@ export function combineLines(lines: StreetballLine[]): Omit<StreetballLine, "pla
 
 export interface StreetballRack { day: number; player: string; ballerId: number; ballerNumber: number | null; points: number }
 export interface StreetballChamp { week: number; player: string; ballerId: number; ballerNumber: number | null; team: string; entrants: number }
+/**
+ * One Baller's entry in a weekly Rumble (2026-12-11), read from StreetballRumble.getEntrants /
+ * getResult: the Sneaker it laced (Gaia NFT id, or null), its power, and — once the week is
+ * resolved — its score and finishing place (1 = last Baller standing; a tie goes to the earlier entry).
+ */
+export interface StreetballRumbleEntry {
+  week: number; index: number; player: string; ballerId: number; ballerNumber: number | null; team: string
+  sneakerId: number | null; power: number; score: number | null; place: number | null; entrants: number
+}
 export interface StreetballSummary {
   readAt: string
   today: number
@@ -195,6 +236,8 @@ export interface StreetballSummary {
   /** Every rack on a daily Shootout board (each day's top 10), newest day first. */
   racks: StreetballRack[]
   champs: StreetballChamp[]
+  /** Every Rumble entry of every week, newest week first. */
+  rumble: StreetballRumbleEntry[]
 }
 
 const intOrNull = (v: unknown): number | null => (typeof v === "string" && /^\d{1,7}$/.test(v) ? Number(v) : null)
@@ -211,7 +254,25 @@ export function parseSummary(raw: unknown, readAt: string): StreetballSummary {
     week: n(c.week), player: String(c.player), ballerId: n(c.ballerID), ballerNumber: intOrNull(c.ballerNumber), team: String(c.team ?? ""), entrants: n(c.entrants),
   }))
   champs.sort((a, b) => b.week - a.week)
-  return { readAt, today: n(d.today), pickupGames: n(d.pickupGames), horseChallenges: n(d.horseChallenges), shootoutRacks: n(d.shootoutRacks), racks, champs }
+  const rumble = rumbleEntries(Array.isArray(d.rumble) ? (d.rumble as Array<Record<string, unknown>>) : [])
+  return { readAt, today: n(d.today), pickupGames: n(d.pickupGames), horseChallenges: n(d.horseChallenges), shootoutRacks: n(d.shootoutRacks), racks, champs, rumble }
+}
+
+/** Pure: raw entries → entries with their place in a resolved week (score high to low, earlier entry first on a tie). */
+export function rumbleEntries(raw: Array<Record<string, unknown>>): StreetballRumbleEntry[] {
+  const rows: StreetballRumbleEntry[] = raw.map((e) => ({
+    week: n(e.week), index: n(e.index), player: String(e.player), ballerId: n(e.ballerID), ballerNumber: intOrNull(e.ballerNumber), team: String(e.team ?? ""),
+    sneakerId: e.sneakerID == null ? null : n(e.sneakerID), power: n(e.power), score: e.score == null ? null : n(e.score), place: null, entrants: 0,
+  }))
+  const byWeek = new Map<number, StreetballRumbleEntry[]>()
+  for (const r of rows) byWeek.set(r.week, [...(byWeek.get(r.week) ?? []), r])
+  for (const field of byWeek.values()) {
+    for (const r of field) r.entrants = field.length
+    if (field.some((r) => r.score === null)) continue
+    const order = [...field].sort((a, b) => (b.score as number) - (a.score as number) || a.index - b.index)
+    order.forEach((r, i) => { r.place = i + 1 })
+  }
+  return rows.sort((a, b) => b.week - a.week || a.index - b.index)
 }
 
 async function readSummaryUncached(): Promise<StreetballSummary> {
@@ -221,7 +282,7 @@ async function readSummaryUncached(): Promise<StreetballSummary> {
 
 // 30 minutes: the boards move at most a few racks a day. A failed read THROWS, so unstable_cache
 // never stores it (it caches resolved values only).
-const cachedSummary = unstable_cache(readSummaryUncached, ["ballerz-streetball-summary-v1"], { revalidate: 1800, tags: ["ballerz-streetball"] })
+const cachedSummary = unstable_cache(readSummaryUncached, ["ballerz-streetball-summary-v2"], { revalidate: 1800, tags: ["ballerz-streetball"] })
 
 export type StreetballRead = { ok: true; value: StreetballSummary } | { ok: false; error: string }
 
@@ -248,3 +309,22 @@ export function racksForBaller(s: StreetballSummary, nftId: number): StreetballR
 export function topRacks(s: StreetballSummary, limit = 10): StreetballRack[] {
   return [...s.racks].sort((a, b) => b.points - a.points || a.day - b.day).slice(0, limit)
 }
+
+/** One Baller's Rumble entries (by Gaia NFT id), newest week first. */
+export function rumbleForBaller(s: StreetballSummary, nftId: number): StreetballRumbleEntry[] {
+  return s.rumble.filter((r) => r.ballerId === nftId)
+}
+
+/** The Rumble entries that laced this Sneaker (by Gaia NFT id), newest week first. */
+export function rumbleForSneaker(s: StreetballSummary, nftId: number): StreetballRumbleEntry[] {
+  return s.rumble.filter((r) => r.sneakerId === nftId)
+}
+
+/** "won", "2nd of 7", or "entered (week not decided yet)". */
+export function rumblePlaceLabel(e: StreetballRumbleEntry): string {
+  if (e.place === null) return `entered, ${e.entrants} in the field so far`
+  if (e.place === 1) return `won, ${e.entrants} in the field`
+  const suf = (k: number) => (k % 100 >= 11 && k % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][k % 10] ?? "th")
+  return `finished ${e.place}${suf(e.place)} of ${e.entrants}`
+}
+

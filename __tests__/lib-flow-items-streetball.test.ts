@@ -5,7 +5,7 @@
 //   * a Baller's racks are matched by Gaia NFT id, best first; the top racks are the best of the boards.
 import { describe, expect, it, vi } from "vitest"
 vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }))
-import { combineLines, hasPlayed, parseLine, parseSummary, racksForBaller, streetballDayLabel, topRacks } from "@/lib/flow-items/streetball"
+import { combineLines, hasPlayed, parseLine, parseSummary, racksForBaller, rumbleEntries, rumbleForBaller, rumbleForSneaker, rumblePlaceLabel, streetballDayLabel, topRacks } from "@/lib/flow-items/streetball"
 import { ballerzOfficialUrl } from "@/lib/flow-items/format"
 import { rarestOf } from "@/components/item-collection/ItemBinder"
 
@@ -83,3 +83,36 @@ describe("ballerz.com link and rarest held", () => {
     expect(rarestOf(items, {})).toBeNull()
   })
 })
+
+// 2026-12-11: every Rumble entry with the Sneaker it laced, and its place once the week is resolved.
+describe("Rumble entries", () => {
+  const e = (week: string, index: string, ballerID: string, sneakerID: string | null, power: string, score: string | null) =>
+    ({ week, index, player: "0x2d03fb6a06690a82", ballerID, ballerNumber: "8567", team: "D.C. Dobermans", sneakerID, power, score })
+  const rows = rumbleEntries([
+    e("0", "0", "8809", "33052", "350", "675"),
+    e("0", "1", "9483", null, "340", "700"),
+    e("0", "2", "1283", "30995", "360", "700"),
+    e("10", "0", "8809", "33052", "352", null),
+  ])
+
+  it("places a resolved week by score, an earlier entry first on a tie; an open week has no place", () => {
+    const w0 = rows.filter((r) => r.week === 0)
+    expect(w0.map((r) => [r.ballerId, r.place, r.entrants])).toEqual([[8809, 3, 3], [9483, 1, 3], [1283, 2, 3]])
+    expect(rows[0]).toMatchObject({ week: 10, place: null, entrants: 1, sneakerId: 33052, score: null })
+  })
+
+  it("finds a Baller's and a Sneaker's entries by NFT id, and labels the place", () => {
+    const s = parseSummary({ ...raw, rumble: [e("0", "0", "8809", "33052", "350", "675")] }, "t")
+    expect(rumbleForBaller(s, 8809)).toHaveLength(1)
+    expect(rumbleForSneaker(s, 33052)[0]).toMatchObject({ ballerId: 8809, power: 350 })
+    expect(rumbleForSneaker(s, 1)).toEqual([])
+    expect(rumblePlaceLabel(rows.find((r) => r.ballerId === 9483)!)).toBe("won, 3 in the field")
+    expect(rumblePlaceLabel(rows.find((r) => r.ballerId === 1283)!)).toBe("finished 2nd of 3")
+    expect(rumblePlaceLabel(rows[0])).toBe("entered, 1 in the field so far")
+  })
+
+  it("an answer with no Rumble list reads as none, the racks still parsed", () => {
+    expect(parseSummary(raw, "t").rumble).toEqual([])
+  })
+})
+

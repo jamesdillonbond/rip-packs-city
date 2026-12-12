@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { ReactElement } from "react"
 
-const reads = vi.hoisted(() => ({ profile: vi.fn(), tplForNft: vi.fn(), list: vi.fn(), facets: vi.fn(), ballerz: vi.fn(), asks: vi.fn(), sales: vi.fn() }))
+const reads = vi.hoisted(() => ({ profile: vi.fn(), tplForNft: vi.fn(), list: vi.fn(), facets: vi.fn(), ballerz: vi.fn(), asks: vi.fn(), sales: vi.fn(), streetball: vi.fn(), ballerTpls: vi.fn() }))
 vi.mock("@/lib/flow-items/sneakerz-read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/sneakerz-read")>()
   return {
@@ -24,7 +24,11 @@ vi.mock("@/lib/flow-items/sneakerz-read", async (orig) => {
 })
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
-  return { ...actual, readBallerz: (...a: unknown[]) => reads.ballerz(...a), readBallerAsks: (...a: unknown[]) => reads.asks(...a), readSales: (...a: unknown[]) => reads.sales(...a) }
+  return { ...actual, readBallerz: (...a: unknown[]) => reads.ballerz(...a), readBallerAsks: (...a: unknown[]) => reads.asks(...a), readSales: (...a: unknown[]) => reads.sales(...a), readBallerTemplatesForNfts: (...a: unknown[]) => reads.ballerTpls(...a) }
+})
+vi.mock("@/lib/flow-items/streetball", async (orig) => {
+  const actual = await orig<typeof import("@/lib/flow-items/streetball")>()
+  return { ...actual, readStreetballSummary: (...a: unknown[]) => reads.streetball(...a) }
 })
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
 
@@ -49,6 +53,8 @@ beforeEach(() => {
   reads.list.mockResolvedValue({ ok: true, value: { rows: [sneaker], total: 20735 } })
   reads.asks.mockResolvedValue({ ok: true, value: [] })
   reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
+  reads.streetball.mockResolvedValue({ ok: false, error: "no chain in tests" })
+  reads.ballerTpls.mockResolvedValue({ ok: true, value: new Map() })
 })
 
 describe("catalog row", () => {
@@ -186,3 +192,26 @@ describe("binder", () => {
     expect(sneakerLine(null)).toBe("Traits not read")
   })
 })
+
+// 2026-12-11: the weekly Rumble records the Sneaker each entrant laced; a Sneaker page lists those entries.
+describe("SneakerDetail — worn in the Rumble", () => {
+  const located = { ...profile, nft: { nft_id: 33052, holder_address: "0xf5dac02e7209e709", holder_checked_at: null, username: null, label: null } }
+  const entry = { week: 0, index: 0, player: "0x8a62bcb61681ef66", ballerId: 8809, ballerNumber: 8567, team: "D.C. Dobermans", sneakerId: 33052, power: 350, score: 700, place: 1, entrants: 3 }
+  it("names the Baller that laced it, its place and power, linked by template", async () => {
+    reads.profile.mockResolvedValue({ ok: true, value: located })
+    reads.streetball.mockResolvedValue({ ok: true, value: { readAt: "t", today: 1, pickupGames: 0, horseChallenges: 0, shootoutRacks: 0, racks: [], champs: [], rumble: [entry, { ...entry, sneakerId: 1, ballerId: 5 }] } })
+    reads.ballerTpls.mockResolvedValue({ ok: true, value: new Map([[8809, 8830]]) })
+    const out = await html(SneakerDetail({ templateId: 30709, nftId: null }))
+    expect(out).toContain('data-rumble-worn="1"')
+    expect(out).toContain('href="/ballerz/item/baller/t8830"')
+    expect(out).toContain("Baller #8567")
+    expect(out).toContain("won, 3 in the field")
+  })
+  it("a failed chain read lists nothing and claims nothing", async () => {
+    reads.profile.mockResolvedValue({ ok: true, value: located })
+    const out = await html(SneakerDetail({ templateId: 30709, nftId: null }))
+    expect(out).not.toContain("data-rumble-worn")
+    expect(out).not.toMatch(/never (worn|laced)/i)
+  })
+})
+

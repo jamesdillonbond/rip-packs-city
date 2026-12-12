@@ -30,8 +30,8 @@ import { BALLERZ_COLLECTION_ID } from "@/lib/flow-items/registry"
 import { ballerHref, ballerzOfficialUrl, sneakerHref, gaiaEvmTokenHref, isEvmAddress, openSeaFlowItemUrl, shortAddress, shortDatePt, timeAgo, topPercent } from "@/lib/flow-items/format"
 import { boostLine, boostOn, rumblePower, shootoutExpected, sneakerTeamFor, withBoost } from "@/lib/flow-items/streetball-gear"
 import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
-import { racksForBaller, readStreetballSummary, streetballDayLabel, topRacks, type StreetballRead } from "@/lib/flow-items/streetball"
-import { readHeldSneakerz } from "@/lib/flow-items/sneakerz-read"
+import { racksForBaller, readStreetballSummary, rumbleForBaller, rumblePlaceLabel, streetballDayLabel, topRacks, type StreetballRead } from "@/lib/flow-items/streetball"
+import { readHeldSneakerz, readSneakerTemplateForNft } from "@/lib/flow-items/sneakerz-read"
 import InteractiveSlab from "@/components/InteractiveSlab"
 import { finishFromBadges } from "@/lib/slab-3d"
 
@@ -129,6 +129,13 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
   const power = rumblePower(b)
   // A failed Streetball read shows no section (never "never played"); an empty match shows none either.
   const racks = streetball?.ok && p.nft ? racksForBaller(streetball.value, p.nft.nft_id) : []
+  // Its weekly Rumble entries (2026-12-11), with the Sneaker it laced each time (linked when RPC knows its template).
+  const rumble = streetball?.ok && p.nft ? rumbleForBaller(streetball.value, p.nft.nft_id) : []
+  const rumbleSneakerTpl = new Map<number, number>()
+  for (const id of [...new Set(rumble.map((e) => e.sneakerId).filter((x): x is number => x !== null))].slice(0, 12)) {
+    const t = await readSneakerTemplateForNft(id)
+    if (t.ok && t.value !== null) rumbleSneakerTpl.set(id, t.value)
+  }
   const official = ballerzOfficialUrl(b.baller_number)
   // An ask exists only for a Baller on Flow EVM (OpenSea). A failed read shows no ask, never "not listed".
   const askRead = p.nft && isEvmAddress(p.nft.holder_address) ? await readBallerAsks(p.nft.nft_id) : null
@@ -325,12 +332,30 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
         </section>
       ) : null}
 
-      {racks.length > 0 ? (
-        <section className="rpc-card" style={card} aria-label="Streetball" data-streetball-racks={racks.length}>
+      {racks.length > 0 || rumble.length > 0 ? (
+        <section className="rpc-card" style={card} aria-label="Streetball" data-streetball-racks={racks.length} data-streetball-rumbles={rumble.length}>
           <h2 style={h2}>Streetball</h2>
+          {rumble.length > 0 ? (
+            <ul style={{ margin: "0 0 8px", paddingLeft: 18 }} data-rumble-entries={rumble.length}>
+              {rumble.map((e) => (
+                <li key={`${e.week}-${e.index}`} style={muted}>
+                  {`Rumble week ${e.week}: ${rumblePlaceLabel(e)}, power ${e.power}`}
+                  {e.sneakerId === null ? ", no Sneaker" : (
+                    <>
+                      {", laced "}
+                      {rumbleSneakerTpl.has(e.sneakerId)
+                        ? <Link href={sneakerHref(rumbleSneakerTpl.get(e.sneakerId) as number)} prefetch={false}>{`Sneaker NFT #${e.sneakerId}`}</Link>
+                        : `Sneaker NFT #${e.sneakerId}`}
+                    </>
+                  )}
+                  {"."}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <p style={muted}>
-            {`On the daily Shootout board ${formatCount(racks.length)} ${racks.length === 1 ? "time" : "times"}; best rack ${racks[0].points} points (${streetballDayLabel(racks[0].day)}). `}
-            {"Shootout is one of the on-chain Streetball games the BALLERZ community runs on Flow; each day's board keeps that day's ten best racks, so this is the Baller's best days, not every rack. "}
+            {racks.length > 0 ? `On the daily Shootout board ${formatCount(racks.length)} ${racks.length === 1 ? "time" : "times"}; best rack ${racks[0].points} points (${streetballDayLabel(racks[0].day)}). ` : ""}
+            {racks.length > 0 ? "Shootout and the weekly Rumble are on-chain Streetball games the BALLERZ community runs on Flow; each day's Shootout board keeps that day's ten best racks, so those are the Baller's best days, not every rack. " : "The weekly Rumble is one of the on-chain Streetball games the BALLERZ community runs on Flow; every entry and its result are read from the chain. "}
             <a href="https://ballerz.com/streetball" target="_blank" rel="noopener noreferrer">Play on ballerz.com</a>
           </p>
         </section>
