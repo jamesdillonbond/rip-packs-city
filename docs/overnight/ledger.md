@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:54 PM PT — ⚡ code — All Day overview news item: versions + Version Premiums (Cowork cloud; Trevor: "Keep going")
+
+- **What:** `lib/collections.ts` All Day `news` gains "Every version of a play, and what the scarcer one sells for" → /insights/allday-version-premiums. Concierge `allday_version_premiums` verified live from Trevor's Chrome (~7:58 PM PT: "/25 sells for about 3× the /299 … across 39 comparisons", and it named the Legendary-vs-Rare rows as a different comparison).
+- **Revert:** revert the commit "All Day news: versions and Version Premiums" (find by message).
+
 ### 2026-12-11 · 7:50 PM PT — ⚡ code — Panini product pages: "Set Completion" section (Cowork cloud; Trevor: "Do it all")
 
 - Set Completers' first cycle finished at 7:36 PM PT (2,164 sets, 1,623 with a completer; sanity checks clean), so product pages now show it: sets ranked, sets completed by someone, and the most-completed sets linking their set pages (`fetchPaniniSetCompletionForProduct` + `readPaniniProductSetCompletion`, bounded; a failed read says so; `components/panini/PaniniProductSetCompletion.tsx`). Test `__tests__/panini-product-set-completion.test.tsx`.
