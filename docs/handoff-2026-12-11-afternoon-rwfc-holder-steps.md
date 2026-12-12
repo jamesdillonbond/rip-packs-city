@@ -50,6 +50,10 @@ Verdict: **GREEN · 1 shipped (`refresh_wmc_fmv_changed` steps by holder rows) �
 
 ## Checked, no action
 
+- **R125 weekly paired backtest, 4:20 PM PT** (recorded in `docs/strategy/features/fmv-pricing.md` item 4): Top Shot no reopen (largest gap MEDIUM −0.3). All Day LOW −2.6, the closest to the 3-pt bar. Candy MEDIUM −12.8 is the known min-N rule (inbox `2026-12-06T1845Z`). Candy ALL 41.6 % / 36.2 % already passes the 12-13 falsifier (44.4 % / 35.0 %); the scheduled 12-13 task owns the verdict.
+- All Day HIGH+MED at 4:15 PM PT: 1,611 (HIGH 103, MEDIUM 1,508), up from the overnight's MEDIUM 1,477. Not a second day of decline.
+- Rookie cohort stats view: 0.53 s cold (12.4k buffers). The 3 AM PT 8 s timeouts were load on the database, not the view.
+
 - `refresh-insights-cache` parallel-premiums leg: about 3 % kills, falls back to last-good.
 - `pinnacle-metadata-backfill`: 0 eligible on every run. Its kills fall in the evening spell, and discovery is cheap (2.4k buffers, 0.3 s).
 - `panini-team-walk` 5 of 11 failed: Panini site page timeouts. The plan re-picks incomplete teams.
