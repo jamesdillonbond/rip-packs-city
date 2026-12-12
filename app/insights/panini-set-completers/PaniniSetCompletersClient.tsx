@@ -82,7 +82,9 @@ export default function PaniniSetCompletersClient({
 
       <div className="rpc-mono" style={{ marginTop: 14, display: "flex", flexWrap: "wrap", gap: 16, fontSize: 11, color: "var(--rpc-text-muted)" }}>
         <span>
-          {fmtInt(setsWithACompleter)} of the {fmtInt(data.rows.length)} sets shown have at least one completer
+          {data.rows.length === 0
+            ? (failed ? "Couldn’t load the board" : "No sets ranked yet")
+            : `${fmtInt(setsWithACompleter)} of the ${fmtInt(data.rows.length)} sets shown have at least one completer`}
           {data.setsTotal != null && data.setsTotal > data.rows.length ? ` (top ${fmtInt(data.rows.length)} of ${fmtInt(data.setsTotal)} sets)` : ""}
         </span>
         <span>· Rebuilt <FreshnessStamp iso={failed ? null : data.computedAt} /></span>
