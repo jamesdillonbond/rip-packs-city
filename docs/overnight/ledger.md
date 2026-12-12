@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 1:15 PM PT — ⚡ code — Top Shot sync reports finished nights it could not read (`resultsUnread`), and the Classic/Pro sync message now shows saved / failed / partial / unread results (Claude Code cloud; Trevor: "Keep going")
+
+- `app/api/fast-break/topshot-sync/route.ts`: `resultsUnread` = min(3, won/lost nights on the page) − results sent, plus a `console.warn`; `components/fast-break/TopShotSync.tsx` names it, `resultsFailed` and `resultsIncomplete` (all three were invisible on a run sync). Closes the silent shape behind today's "Your place:" miss. Tests: route + component, each red without the fix.
+- Revert: `git revert` the commit titled "fast-break sync: report finished nights the reader could not read".
+
 ### 2026-12-12 · 12:54 PM PT — 🗄 DB — `resync_stuck_wmc_fmv` walks each collection in 500-edition chunks from a stored cursor and stops at a budget (Claude Code cloud; Trevor: "Keep going")
 - **Why:** job 617 (4:33 AM PT daily) was killed at 600 s two days running — 12-12 the Top Shot leg alone took 599 s, kept 0 rows, and 5 collections were never reached; 12-11 killed in candy_mlb. One cold Top Shot chunk of 500 editions measured 12 s / ~50k buffers, so Top Shot needs ~390 s on its own.
 - **What:** migration `20261212205425_audit_20261212_stuck_wmc_fmv_resync_chunks_with_cursor` — new table `wmc_fmv_resync_cursor` (RLS on, no anon/authenticated grants); the function stops before a chunk once past 75 % of statement_timeout (≥ 60 s short; 450 s under 600 s), each chunk is its own block (a kill rolls back only that chunk), and the next run resumes after the last finished chunk. New `extra` keys: `stopped_in`, `resumed_after`, `chunks`. Live md5 `5030cb91…` = file body; anon/authenticated EXECUTE false; cron_heavy true. Pin re-pinned with a budget/resume section (3 planted defects caught); preflight 8/8.
