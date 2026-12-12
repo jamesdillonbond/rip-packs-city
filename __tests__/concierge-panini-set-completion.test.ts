@@ -28,6 +28,21 @@ const ROW = {
 }
 
 describe("readPaniniSetCompletionForConcierge", () => {
+  it("adds players held and rank among holders per set (2026-12-11); a failed rank read says so and states no rank", async () => {
+    const rankRes = { data: [{ set_name: "Base Prizms Gold", players: 40, owned_players: 39, rank: 2, holders: 17 }], error: null as unknown }
+    const make = (rk: { data: unknown; error: unknown }) => {
+      const base = db({ data: [ROW], error: null })
+      const rpc = base.rpc
+      return { ...base, rpc: (name: string, args: unknown) => (name === "get_panini_set_ranks" ? { then: (res: (v: unknown) => unknown) => res(rk) } : rpc(name, args)) }
+    }
+    let r = JSON.parse(await readPaniniSetCompletionForConcierge(make(rankRes), "https://x", { username: "Spinotron" }))
+    expect(r.sets[0]).toMatchObject({ players_in_set: 40, players_held: 39, rank_among_holders: 2, holders: 17 })
+    expect(String(r.rank_note)).toMatch(/floors/)
+    r = JSON.parse(await readPaniniSetCompletionForConcierge(make({ data: null, error: { message: "timeout" } }), "https://x", { username: "Spinotron" }))
+    expect(r.sets[0].rank_among_holders).toBeUndefined()
+    expect(String(r.rank_note)).toMatch(/do not state a rank/)
+  })
+
   it("filters to sets in progress and orders server-side: fully priced first, then cheapest", async () => {
     const d = db({ data: [ROW], error: null })
     const r = JSON.parse(await readPaniniSetCompletionForConcierge(d, "https://x", { username: "Spinotron", limit: 3 }))

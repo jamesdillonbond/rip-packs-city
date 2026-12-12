@@ -863,13 +863,35 @@ export async function readPaniniSetCompletionForConcierge(
           : "RPC has not seen this username part-way through any Panini set. Say exactly that — it does NOT mean they own nothing; RPC only sees serials it has read under the name.",
       })
     }
+    // 2026-12-11: players held and rank among holders per set (get_panini_set_ranks), one read per product shown.
+    // Best effort: a failed read leaves rank fields off those rows and says so (rank_note), never a made-up rank.
+    const rows = data as Record<string, unknown>[]
+    const rankKey = (pid: unknown, sn: unknown) => `${String(pid)}::${String(sn)}`
+    const ranks = new Map<string, { players: number; owned_players: number; rank: number; holders: number }>()
+    let rankFailed = false
+    const productIds = [...new Set(rows.map((r) => Number(r.product_set_id)).filter((x) => Number.isInteger(x)))]
+    for (const pid of productIds) {
+      const rk = await db.rpc("get_panini_set_ranks", { p_username: username.toLowerCase(), p_product_set_id: pid })
+      if (rk.error || !Array.isArray(rk.data)) { rankFailed = true; continue }
+      for (const x of rk.data as Record<string, unknown>[]) {
+        const players = num(x.players), owned = num(x.owned_players), rank = num(x.rank), holders = num(x.holders)
+        if (players === null || owned === null || rank === null || holders === null) continue
+        ranks.set(rankKey(pid, x.set_name), { players, owned_players: owned, rank, holders })
+      }
+    }
     return JSON.stringify({
       status: "ok",
       username: username.toLowerCase(),
       collection: "panini-blockchain",
       set_query: setName || null,
       ordering: "fully priced sets first (no missing edition without an ask), then by cost to finish, cheapest first",
-      sets: (data as Record<string, unknown>[]).map((r) => paniniSetRow(r, base, username.toLowerCase())),
+      sets: rows.map((r) => {
+        const rk = ranks.get(rankKey(r.product_set_id, r.set_name))
+        return { ...paniniSetRow(r, base, username.toLowerCase()), ...(rk ? { players_in_set: rk.players, players_held: rk.owned_players, rank_among_holders: rk.rank, holders: rk.holders } : {}) }
+      }),
+      rank_note: rankFailed
+        ? "The rank read failed for at least one product — do not state a rank for sets without rank_among_holders."
+        : "players_held / players_in_set and rank_among_holders (of holders) count players held at least one card of, from Panini's serial pages, once a day; a set without them has fewer than 5 players or is not ranked yet. Ranks are floors on what RPC has read — say 'at least' style, never claim a definitive leaderboard.",
       how_to_read: PANINI_SET_NOTE,
       sets_tab_url: tabUrl,
       note: "A Panini collector is a Panini USERNAME, unrelated to any Top Shot account of the same name. RPC is read-only — link the Sets tab; never offer to buy.",
