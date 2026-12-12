@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:00 PM PT — 🗄 migration `20261212015218` + ⏱ pg_cron + ⚡ code — MFL Player pages: "Listed now" (Cowork cloud; Trevor: "Keep going" on the MFL roadmap)
+
+- New table `mfl_open_listings_cache` (latest complete listings walk, 4,150 rows at first fill), `mfl_refresh_open_listings_cache()` (rebuilds only when a newer complete walk exists; writes first, then retires older-walk rows), pg_cron `mfl-open-listings-cache` at :07/:27/:47, and `get_mfl_similar_listings(player_id, limit)` (same rating + position group, this Player first, sold-since dropped, nothing when the walk is >30 h old) — 1,188 buffers / 19 ms vs 43,556 / 15.9 s for the uncached read.
+- Player page section "Listed now": this Player's own price if listed, the cheapest others with age and an "On MFL" link; three states (failed read · census stale · none in group); copy says "created in the 3 days before RPC's last read".
+- Revert: `select cron.unschedule('mfl-open-listings-cache'); drop function public.get_mfl_similar_listings(bigint, integer); drop function public.mfl_refresh_open_listings_cache(); drop table public.mfl_open_listings_cache;` + revert the code commit (find by message "MFL Player pages: Listed now").
+
 ### 2026-12-11 · 6:05 PM PT — ⚡ code — Panini Set Completers: the summary line says "No sets ranked yet" while the board is unbuilt (Cowork cloud)
 
 - **What:** the board's count line read "0 of the 0 sets shown have at least one completer" during the first build; it now says "No sets ranked yet" (or "Couldn't load the board" on a failed read). Also recorded in the Panini roadmap: the Ethereum bridge is live but small on OpenSea (1,747 items, $33K total volume, read 12-11), so it stays monitor-only.
