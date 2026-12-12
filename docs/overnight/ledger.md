@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:25 PM PT — ⚡ code — All Day "Other Versions": match on the on-chain set, so tier ladders show (Cowork cloud; follow-up to 6:20 PM)
+
+- **What:** the 6:20 PM ladder filtered siblings by `set_id`, but RPC's `sets` rows split one on-chain set by tier, so every Rare /300 + Legendary /30 ladder (180 plays) stayed hidden — found live on edition 1506. Now filters on `set_id_onchain`; the /299 · /50 · /25 parallels were already showing (4426 verified live). Test pins `set_id_onchain` and the absence of a `set_id` filter.
+- **Revert:** revert the commit "All Day versions: match on the on-chain set" (find by message).
+
 ### 2026-12-11 · 6:20 PM PT — ⚡ code — All Day edition pages show "Other Versions of This Play" (Cowork cloud; Trevor: "Keep going")
 
 - **What:** every All Day edition page now lists the other versions of its play (Rare /300 beside Legendary /30; parallels /299 · /50 · /25), each linked with tier, mint and FMV. 551 plays / ~1,400 editions had a ladder the page never showed (`get_edition_parallels` only matches `setID:playID` keys). `lib/allday/edition-versions.ts` + `AllDayVersionsSection` in the edition page; test `__tests__/lib-allday-edition-versions.test.ts`. No DB change.
