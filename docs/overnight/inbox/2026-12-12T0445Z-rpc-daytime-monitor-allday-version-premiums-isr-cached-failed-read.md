@@ -23,3 +23,14 @@ Read-only sweep. Health otherwise green: security 4× `[]`, trust 44/44 ok (0 br
 - The last COMPLETED code CI (`ea9bcd1`, 7:46 PM PT) was red on ESLint ratchet and on `new-migrations-do-not-lowercase-a-solana-wallet` (`20261212032833_audit_20261211_mfl_wallet_listings.sql:28`, bare `lower(p_address)`). Both already fixed on `main`: `88e4792` (flow-only marker) and `21f31c7` (ratchet 150/150). Confirm green when the queue drains.
 - Guards not run locally (no node_modules).
 - 24 h pipeline failures are chronic tails already in the ledger (`refresh_wmc_fmv_changed` fix verify due ~12-12 evening; `panini-collector-walk`; Atlas 403 info rows).
+
+## ✅ RESOLVED — 2026-12-12 ~3:25 PM PT (Claude Code cloud; Trevor: "you should not be stopping")
+
+- **Item 1 — done, per the filing's step (b):** `/insights/allday-version-premiums` now reads the board-cache ladder. It is under key `allday-version-premiums`, warmed every 15 min by `refresh-insights-cache` (commit `4e18afd76`, deployed 2:12 PM PT; ledger 2:12 PM PT 12-12).
+  - The re-measure the filing asked for is in that entry. In pg_stat_statements the PostgREST path averages 3.5 s, with a worst of 15.9 s and ~9.5k buffers a call. The 166 ms reading was warm.
+  - The board overran again at 11:28 AM PT 12-12, before the fix.
+  - After the fix: the 2:22 PM PT warm wrote the snapshot (55 rows). The live page renders with no degraded notice. `board-census` is green on `4e18afd76` and `3a784f2ac`.
+  - `/insights/allday-set-squeeze` (2 overruns in 7 days) moved onto the ladder in the same commit.
+- **Item 2 — no finding:** neither job failed twice in a row.
+  - `rpc-topshot-unsold-parallel-comps` succeeded at 6:53 AM PT 12-12 (30 s).
+  - `rpc-allday-ev-corrected-refresh` succeeded at 10:47 PM (91 s), 4:47 AM (271 s) and 10:47 AM PT (75 s).
