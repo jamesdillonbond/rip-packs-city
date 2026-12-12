@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:03 PM PT — ⚡ code — BALLERZ: Streetball gear — what each Sneaker adds, the best Sneakerz for each Baller, Team Flow/Dapper team matches (Cowork cloud; Trevor: "Do it all")
+
+- **What:** read the deployed Streetball contract (`0xaf49000bf75fe955`, 12-11): a Sneaker's boost is a fixed rule (`gearBoost`: jump → dunks, rarity → defense, enhancement → its skill, drip → playmaking; `teamMatch` +1 playmaking / +1 defense). Transcribed as pure `lib/flow-items/streetball-gear.ts` (pinned by tests). Sneaker page: "In Streetball" section (what it adds, team match). Baller page: "Sneakerz to lace up" — the three Sneakerz in the Baller's own Flow wallet that add most, team match included (new `readHeldSneakerz`; not for EVM or project wallets; a failed read shows nothing). Concierge: `streetball_gear` on a Sneaker. Fix: Team Flow / Team Dapper Ballerz carry " (M)"/" (W)" (the contract's own rule), so binder team matches, the team view's Sneakerz tile and a Team Flow colorway's Ballerz list now match them (were missed).
+- **Revert:** `git revert <this commit>` (code only).
+
 ### 2026-12-11 · 6:58 PM PT — 🗄 migrations `20261212024745` + `20261212025823` — MFL: two refreshers made ~25× cheaper, same output (Cowork cloud; Trevor: "Keep going" on the MFL roadmap)
 
 - `mfl_refresh_age_multipliers()` (daily, catalog route): each learning sale's 30-day comparables now come from its own rating + position group (time-ordered arrays) instead of a scan of all ~24k sales. 54 s of a 90 s timeout → 1.2 s; fit identical (5 bands, 6,267 sales, same multipliers); planted-turn control unchanged.
