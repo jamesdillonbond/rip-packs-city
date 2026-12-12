@@ -6,6 +6,7 @@
 
 import Link from "next/link"
 import { StatCell, fmtCount } from "@/components/entity/_shared"
+import { scrollRegion } from "@/lib/a11y/scroll-region"
 import type { PaniniProductSetCompletion } from "@/lib/insights/panini-set-completers"
 
 export default function PaniniProductSetCompletionSection({ res, collection }: { res: PaniniProductSetCompletion | null; collection: string }) {
@@ -25,7 +26,7 @@ export default function PaniniProductSetCompletionSection({ res, collection }: {
         <StatCell label="Sets ranked" value={fmtCount(res.setsRanked)} sub="5+ players" />
         <StatCell label="Completed by someone" value={fmtCount(res.setsWithCompleter)} sub="sets with 1+ completer" />
       </div>
-      <div className="rpc-scroll-x">
+      <div className="rpc-scroll-x" {...scrollRegion("Most-completed sets in this product")}>
         <table style={{ borderCollapse: "collapse", width: "100%", minWidth: 420 }}>
           <thead>
             <tr>
