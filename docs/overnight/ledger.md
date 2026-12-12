@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:49 PM PT — 🧪 docs-in-SQL — the MFL wallet-listings migration states it lowercases a Flow address on purpose, so `new-migrations-do-not-lowercase-a-solana-wallet` is green (Cowork cloud; red on `main` since `2b70625`)
+
+- **What:** a `-- solana-lower: flow-only (…)` comment above `as $$` in `20261212032833_audit_20261211_mfl_wallet_listings.sql` (outside the function body, so the file still matches the live function). MFL wallets are Flow hex; the listings census stores them lowercased. No DB change.
+- **Revert:** revert the commit.
+
 ### 2026-12-11 · 7:47 PM PT — ⚡ code — All Day Version Premiums reach the concierge and the edition page (Cowork cloud; Trevor: "Keep going")
 
 - **What:** `get_insight_board` gains board `allday_version_premiums` (sales-only medians, summary per comparison, "a missing version is not 1×"); the edition page's "Other Versions of This Play" note links the board. Tests: `allday-version-premiums.test.tsx` (routing + link), `allday-final-supply.test.tsx` enum pin re-pinned to the new neighbour.
