@@ -27,3 +27,15 @@ Claude Code cloud session, 7:30–8:50 AM PT 12-12 (Trevor: "Do everything you c
 - **Problem:** `resync_stuck_wmc_fmv` was killed at 600 s two days running. On 12-12 the Top Shot leg took 599 s, kept 0 rows, and 5 collections were never reached. On 12-11 it was killed in candy_mlb.
 - **Shipped:** migration `20261212205425_audit_20261212_stuck_wmc_fmv_resync_chunks_with_cursor` (commits `51ba4cd61` ledger, `88fd59309` code). It walks 500-edition chunks in `editions.id` order, with one block per chunk. Before each chunk it stops if past the budget: 450 s under 600 s. It resumes from `wmc_fmv_resync_cursor`. Live md5 matches the file. anon and authenticated cannot EXECUTE. The table has RLS on and no grants. CI is green.
 - **Watch:** 4:33 AM PT 12-13 (a scheduled check-in at 5:30 AM PT reads it). Pass means ok=true, duration ≲ 460 s, and either `stopped_in` plus a cursor row or `not_reached` = [].
+
+## Two All Day boards onto the snapshot ladder (2:12 PM PT 12-12)
+
+- **Version premiums:** `/insights/allday-version-premiums` read was 3.5 s mean and 15.9 s worst, not the ~150 ms its header claimed. It overran the 8 s budget at 11:28 AM PT.
+- **Set squeeze:** `/insights/allday-set-squeeze` overran twice in 7 days.
+- **Shipped:** both now read `readBoardOrLive` under their own keys (commit `4e18afd76`; CI green, board-census included).
+- **Verified:** the warm at 2:22 PM PT wrote both snapshots (100 and 55 rows) with `warmed` 16, ok. The 17th board, panini-boards, warms hourly. Both live pages render with no degraded notice.
+
+## Solana single-asset chain reads paced and retried (pending push, 3:12 PM PT window)
+
+- **Problem:** `fetchCoreAsset` and `fetchCoreAssetsById` had no pacing and no 429 retry. Two Candy wallet runs failed on 12-12 on one public-RPC 429.
+- **Fix:** see the ledger entry.
