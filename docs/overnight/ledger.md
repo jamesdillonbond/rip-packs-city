@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:57 PM PT — 📝 docs only — Candy "New Collectors" board investigated and NOT built (Cowork cloud; Trevor: "Keep going" on the Candy roadmap)
+- Finding recorded in `docs/strategy/collections/candy-mlb.md` item 2c: Candy sales coverage starts 2026-07-20 (left-censored) and the 10-22 wallet migration makes returning collectors read as new; no honest board possible today. Also measured: no Candy sales 10-12 → 11-07 PT.
+- No DB or code change. Revert: `git revert` this commit.
+
 ### 2026-12-11 · 6:56 PM PT — 🗄 migrations `20261212024402`, `20261212024404`, `20261212024649` + ⚡ code — BALLERZ Sneakerz: OpenSea asks, sales history, team colorways (Cowork cloud; Trevor: "Do it all")
 
 - **What:** (1) `flow_item_asks.kind` CHECK widened to `sneaker` (NOT VALID `…024402`, validated `…024404`); the daily OpenSea asks step stores asks for Sneakerz held on EVM under kind `sneaker` and retires per kind; the Sneaker page shows its ask as an asking price, and the Sneakerz overview panel lists live asks. (2) `get_sneaker_profile` gains `sales` (`…024649`; anon EXECUTE still false); the Sneaker page gets a Sales history table (by NFT, as Sneaker sales) and the concierge a `recorded_sales` field. (3) The overview's "Last 30 days" tiles add Sneakerz sold. (4) A Ballerz team view (`/ballerz/market?team=…`) gets a "Sneakerz in team colors" tile linking the Sneakerz catalog for that team (42 of 44 Sneakerz teams are Ballerz teams; Team Dapper / Team Flow are not). (5) Direct tests for every `sneakerz-read.ts` reader (CI's coverage ratchet fell 0.1 on `be2d85b`).
