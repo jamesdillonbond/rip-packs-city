@@ -6,7 +6,8 @@
 
 import Link from "next/link"
 import { StatCell, fmtCount } from "@/components/entity/_shared"
-import { paniniCollectorHref, type PaniniSetCompleterRow } from "@/lib/insights/panini-set-completers"
+import { paniniCollectorHref } from "@/lib/insights/panini-collector-href"
+import type { PaniniSetCompleterRow } from "@/lib/insights/panini-set-completers"
 
 const LEADERS_SHOWN = 5
 

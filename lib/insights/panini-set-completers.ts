@@ -147,6 +147,4 @@ export async function fetchPaniniSetCompletionForSet(
 }
 
 /** A collector's Panini Collection tab, by username. */
-export function paniniCollectorHref(owner: string): string {
-  return `/panini-blockchain/collection?username=${encodeURIComponent(owner)}`
-}
+export { paniniCollectorHref } from "@/lib/insights/panini-collector-href"
