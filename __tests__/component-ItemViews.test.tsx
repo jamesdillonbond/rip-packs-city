@@ -41,6 +41,7 @@ const reads = {
   similar: vi.fn(),
   owner: vi.fn(),
   buyers: vi.fn(),
+  turn: vi.fn(),
 }
 // Streetball reads the chain (lib/flow-items/streetball.ts); no network in a unit test.
 const streetball = vi.hoisted(() => ({ summary: vi.fn() }))
@@ -77,6 +78,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readMflSimilarListings: (...a: unknown[]) => reads.similar(...a),
     readMflClubOwner: (...a: unknown[]) => reads.owner(...a),
     readMflTopBuyers: (...a: unknown[]) => reads.buyers(...a),
+    readMflLastAgeTurn: (...a: unknown[]) => reads.turn(...a),
     readItem: (...a: unknown[]) => reads.item(...a),
     readBallerz: (...a: unknown[]) => reads.ballerz(...a),
     readBallerzFacets: (...a: unknown[]) => reads.facets(...a),
@@ -143,6 +145,8 @@ beforeEach(() => {
   reads.owner.mockResolvedValue({ ok: true, value: null })
   reads.buyers.mockReset()
   reads.buyers.mockResolvedValue({ ok: false, error: "not mocked" })
+  reads.turn.mockReset()
+  reads.turn.mockResolvedValue({ ok: true, value: null })
   reads.squads.mockReset()
   reads.squads.mockResolvedValue({ ok: true, value: { holders: 0, playerHolders: 0, players: 0, clubs: 0, packs: 0, systemPlayers: 0, unrankedPlayers: 0, unrankedAccounts: 0, oldestCheck: null, newestCheck: null, top: [], strongest: [] } })
   reads.search.mockReset()
@@ -960,5 +964,18 @@ describe("2026-12-11 — MFL biggest buyers", () => {
     out = await html(ItemOverview({ collection: mfl }))
     expect(out).not.toContain('data-panel="mfl-top-buyers"')
     expect(out).toContain("biggest buyers")
+  })
+})
+
+describe("2026-12-11 — MFL season-turn notice on the overview", () => {
+  it("shows a recent turn; no turn, an old turn or a failed read shows nothing", async () => {
+    reads.turn.mockResolvedValue({ ok: true, value: new Date(Date.now() - 3 * 86_400_000).toISOString() })
+    expect(await html(ItemOverview({ collection: mfl }))).toContain('data-fact="season-turn"')
+    reads.turn.mockResolvedValue({ ok: true, value: null })
+    expect(await html(ItemOverview({ collection: mfl }))).not.toContain('data-fact="season-turn"')
+    reads.turn.mockResolvedValue({ ok: true, value: new Date(Date.now() - 60 * 86_400_000).toISOString() })
+    expect(await html(ItemOverview({ collection: mfl }))).not.toContain('data-fact="season-turn"')
+    reads.turn.mockResolvedValue({ ok: false, error: "x" })
+    expect(await html(ItemOverview({ collection: mfl }))).not.toContain('data-fact="season-turn"')
   })
 })

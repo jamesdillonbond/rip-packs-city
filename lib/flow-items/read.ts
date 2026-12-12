@@ -1967,3 +1967,14 @@ export async function readMflTopBuyers(days = 7, limit = 10): Promise<Read<MflTo
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
 }
+
+/** When MFL's latest season turn started (get_mfl_last_age_turn, 2026-12-11). ok + null = no turn seen since the age log began. */
+export async function readMflLastAgeTurn(): Promise<Read<string | null>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_last_age_turn", { p_min_players: 200 }), "flow-items/mfl-last-age-turn")
+    if (error) return { ok: false, error: String(error.message ?? "read failed") }
+    return { ok: true, value: typeof data === "string" ? data : null }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}

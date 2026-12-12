@@ -53,6 +53,7 @@ import {
   readMflSimilarListings,
   readMflClubOwner,
   readMflTopBuyers,
+  readMflLastAgeTurn,
   readMflRatingRisers,
   readMflAgeMultipliers,
   ageAdjusted,
@@ -664,6 +665,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
   const dailyP = isMfl ? readMflDailyActivity(DAILY_DAYS) : null
   const dropsP = isMfl ? readMflPackDrops(30) : null
   const buyersP = isMfl ? readMflTopBuyers(7, 10) : null
+  const turnP = isMfl ? readMflLastAgeTurn() : null
   const [overview, recent, top, ladder, clubs, packReturns, packResale, pulls, squads, pool, risers] = await Promise.all([
     readItemOverview(cid, 30),
     readSales(cid, { limit: 15 }),
@@ -680,6 +682,9 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
   const daily = dailyP ? await dailyP : null
   const drops = dropsP ? await dropsP : null
   const buyers = buyersP ? await buyersP : null
+  // MFL's season turn (2026-12-11): shown for 45 days after it starts. A failed read or no turn shows nothing.
+  const turnRead = turnP ? await turnP : null
+  const turnAt = turnRead?.ok && turnRead.value && Date.now() - new Date(turnRead.value).getTime() < 45 * 86_400_000 ? turnRead.value : null
   const transfers = overview.ok ? kinds0(isMfl).reduce((a, k) => a + (overview.value.byKind[k]?.transfers ?? 0), 0) : 0
   const [ballerFacets, ballerSummary, ballerBoard, ballerAsks, ballerExtras, sneakerSummary, sneakerAsks] = isMfl
     ? [null, null, null, null, null, null, null]
@@ -695,6 +700,11 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
             ? "Every MFL Player, Club and Pack is one of a kind, so there is no edition price. RPC tracks every sale on Dapper's marketplace, prices a Player by recent sales of Players with the same rating and position, and a Club by recent sales of Clubs in its division."
             : "Every Baller is one of a kind: a basketball avatar with its own team, look and four ratings. RPC carries every minted Baller, finds the wallets that hold them, and records every sale on Dapper's marketplace since December 29, 2025, and on OpenSea for Ballerz bridged to Flow EVM. Ballerz are not priced: there are too few recent sales to price one fairly."}
         </p>
+        {turnAt ? (
+          <p style={{ ...muted, marginTop: 8 }} data-fact="season-turn">
+            {`MFL's season turned on ${shortDatePt(turnAt)}: every Player ages a year at a turn. A Player page whose age RPC read before then says so, and RPC re-reads ages as it goes.`}
+          </p>
+        ) : null}
       </section>
 
       <section className="rpc-card" style={card} aria-label="Last 30 days">

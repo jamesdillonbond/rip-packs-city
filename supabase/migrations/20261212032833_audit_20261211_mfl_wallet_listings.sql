@@ -8,6 +8,7 @@
 -- before the walk, so older listings are not in it; the binder says so.
 --
 -- anon-exec: revoked (get_mfl_wallet_listings) — service_role only, like every other flow_items reader.
+-- Hex-guarded lower (the repo idiom): a Flow address is case-insensitive hex; anything else is matched as given.
 -- Revert: drop function public.get_mfl_wallet_listings(text); drop index public.mfl_open_listings_cache_seller_idx;
 
 set local lock_timeout = '3s';
@@ -26,7 +27,7 @@ as $$
   ), l as (
     select c.listing_id, c.player_id, c.name, c.overall, c.positions, c.age, c.price_usd, c.listed_at
     from mfl_open_listings_cache c, w
-    where c.seller_address = lower(p_address) and c.walk_finished_at = w.walk
+    where c.seller_address = case when p_address ~* '^0x' then lower(p_address) else p_address end and c.walk_finished_at = w.walk
       and not exists (
         select 1 from flow_item_sales s
         where s.collection_id = '46701f87-dc58-4edd-b38a-7b44d7acf6d4' and s.kind = 'player'
