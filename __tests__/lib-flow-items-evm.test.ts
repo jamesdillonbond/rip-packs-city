@@ -114,14 +114,17 @@ function fakeDb(answers: Record<string, { data: unknown; error: unknown }>) {
   const writes: Array<{ table: string; op: string; payload: unknown }> = []
   const from = (table: string) => {
     let op = "select"
+    let kind: string | null = null
     const q: Record<string, unknown> = {}
     const chain = new Proxy(q, {
       get(_t, prop: string) {
         if (prop === "then") {
-          const a = answers[`${table}:${op}`] ?? { data: [], error: null }
+          // A kind-scoped answer (`table:op:kind`, 2026-12-11) wins over the table's plain answer.
+          const a = (kind !== null ? answers[`${table}:${op}:${kind}`] : undefined) ?? answers[`${table}:${op}`] ?? { data: [], error: null }
           return (res: (v: unknown) => void) => res(a)
         }
         return (...args: unknown[]) => {
+          if (prop === "eq" && args[0] === "kind") kind = String(args[1])
           if (prop === "upsert" || prop === "update" || prop === "delete") { op = prop; writes.push({ table, op: prop, payload: args[0] }) }
           return chain
         }
@@ -290,7 +293,7 @@ describe("runBallerzOpenSeaAsks", () => {
   const book = { listings: [listing(15797, "1000"), listing(22079, "1000"), listing(16849, "1000"), listing(2557, "50000")] }
 
   it("stores the ask on a Baller held on EVM, in FLOW and dollars, and leaves other Gaia sets' listings out", async () => {
-    const { db, writes } = fakeDb({ "flow_items:select": held, "flow_item_asks:upsert": { data: [{ nft_id: 2557 }], error: null }, "flow_item_asks:select": { data: [{ nft_id: 2557 }], error: null } })
+    const { db, writes } = fakeDb({ "flow_items:select:baller": held, "flow_item_asks:upsert": { data: [{ nft_id: 2557 }], error: null }, "flow_item_asks:select:baller": { data: [{ nft_id: 2557 }], error: null } })
     const a = api([book])
     const r = await runBallerzOpenSeaAsks(db, a, price, "2026-12-06T23:40:00.000Z")
     expect(r).toMatchObject({ ok: true, error: null })
@@ -302,7 +305,7 @@ describe("runBallerzOpenSeaAsks", () => {
   })
 
   it("follows `next`, and a complete book that no longer shows a stored ask deletes it", async () => {
-    const { db, writes } = fakeDb({ "flow_items:select": held, "flow_item_asks:select": { data: [{ nft_id: 2557 }], error: null }, "flow_item_asks:delete": { data: [{ nft_id: 2557 }], error: null } })
+    const { db, writes } = fakeDb({ "flow_items:select:baller": held, "flow_item_asks:select:baller": { data: [{ nft_id: 2557 }], error: null }, "flow_item_asks:delete": { data: [{ nft_id: 2557 }], error: null } })
     const a = api([{ listings: [listing(15797, "1000")], next: "cursor1" }, { listings: [] }])
     const r = await runBallerzOpenSeaAsks(db, a, price, "2026-12-06T23:40:00.000Z")
     expect(r.ok).toBe(true)
@@ -312,7 +315,7 @@ describe("runBallerzOpenSeaAsks", () => {
   })
 
   it("an incomplete book stores what it read, deletes nothing and fails the run", async () => {
-    const { db, writes } = fakeDb({ "flow_items:select": held, "flow_item_asks:upsert": { data: [{ nft_id: 2557 }], error: null }, "flow_item_asks:select": { data: [{ nft_id: 2557 }, { nft_id: 829 }], error: null } })
+    const { db, writes } = fakeDb({ "flow_items:select:baller": held, "flow_item_asks:upsert": { data: [{ nft_id: 2557 }], error: null }, "flow_item_asks:select:baller": { data: [{ nft_id: 2557 }, { nft_id: 829 }], error: null } })
     const r = await runBallerzOpenSeaAsks(db, api([{ listings: [listing(2557, "50000")], next: "c" }, new Error("HTTP 429 /api/v2/listings")]), price, "2026-12-06T23:40:00.000Z")
     expect(r.ok).toBe(false)
     expect(r.error).toBe("OpenSea book incomplete: HTTP 429 /api/v2/listings")
@@ -321,14 +324,14 @@ describe("runBallerzOpenSeaAsks", () => {
   })
 
   it("no key, or no collection for the contract, fails the run before anything is written", async () => {
-    const a = fakeDb({ "flow_items:select": held })
+    const a = fakeDb({ "flow_items:select:baller": held })
     expect(await runBallerzOpenSeaAsks(a.db, api([book], { key: async () => { throw new Error("HTTP 403 api.opensea.io/auth/keys") } }), price, "t")).toMatchObject({ ok: false, error: "opensea key: HTTP 403 api.opensea.io/auth/keys" })
     expect(await runBallerzOpenSeaAsks(a.db, api([book], { slug: null }), price, "t")).toMatchObject({ ok: false, error: "opensea contract: no collection slug" })
     expect(a.writes).toHaveLength(0)
   })
 
   it("an unread FLOW price stores the ask in FLOW with no dollar figure, never a guessed one", async () => {
-    const { db, writes } = fakeDb({ "flow_items:select": held, "flow_item_asks:upsert": { data: [{ nft_id: 2557 }], error: null }, "flow_item_asks:select": { data: [{ nft_id: 2557 }], error: null } })
+    const { db, writes } = fakeDb({ "flow_items:select:baller": held, "flow_item_asks:upsert": { data: [{ nft_id: 2557 }], error: null }, "flow_item_asks:select:baller": { data: [{ nft_id: 2557 }], error: null } })
     const r = await runBallerzOpenSeaAsks(db, api([book]), async () => { throw new Error("429") }, "2026-12-06T23:40:00.000Z")
     expect(r.ok).toBe(true)
     expect(r.counts).toMatchObject({ asks_without_usd: 1, flow_usd: null })
@@ -336,7 +339,7 @@ describe("runBallerzOpenSeaAsks", () => {
   })
 
   it("a failed ask write fails the run", async () => {
-    const { db } = fakeDb({ "flow_items:select": held, "flow_item_asks:upsert": { data: null, error: { message: "boom" } } })
+    const { db } = fakeDb({ "flow_items:select:baller": held, "flow_item_asks:upsert": { data: null, error: { message: "boom" } } })
     expect(await runBallerzOpenSeaAsks(db, api([book]), price, "t")).toMatchObject({ ok: false, error: "flow_item_asks write: boom" })
   })
 })
@@ -383,5 +386,23 @@ describe("Sneakerz on Flow EVM", () => {
     expect(ups[1][0]).not.toHaveProperty("holder_address")
     const sale = writes.find((w) => w.table === "flow_item_sales")!.payload as Array<Record<string, unknown>>
     expect(sale).toEqual([expect.objectContaining({ kind: "sneaker", nft_id: 30995, price_usd: 10, venue: OPENSEA_VENUE })])
+  })
+})
+
+// 2026-12-11: OpenSea asks for Sneakerz held on EVM, stored under kind sneaker.
+describe("runBallerzOpenSeaAsks — Sneakerz", () => {
+  it("stores a Sneaker's ask as kind sneaker, and a Baller's as kind baller", async () => {
+    const price = async () => ({ coins: { "coingecko:flow": { price: 0.01 } } })
+    const api = { key: async () => "K", get: async (url: string) => url.includes("/chain/flow/contract/") ? { collection: "ballerz-3" } : { listings: [listing(15797, "1000"), listing(2557, "50000")] } }
+    const { db, writes } = fakeDb({
+      "flow_items:select:baller": { data: [{ nft_id: 2557 }], error: null },
+      "flow_items:select:sneaker": { data: [{ nft_id: 15797 }], error: null },
+      "flow_item_asks:upsert": { data: [{ nft_id: 2557 }, { nft_id: 15797 }], error: null },
+    })
+    const r = await runBallerzOpenSeaAsks(db, api, price, "2026-12-11T19:00:00.000Z")
+    expect(r).toMatchObject({ ok: true })
+    expect(r.counts).toMatchObject({ ballerz_on_evm: 1, sneakerz_on_evm: 1, asks_found: 2, sneaker_asks_found: 1, other_listings: 0 })
+    const rows = writes.find((w) => w.op === "upsert")!.payload as Array<Record<string, unknown>>
+    expect(rows).toEqual(expect.arrayContaining([expect.objectContaining({ nft_id: 15797, kind: "sneaker", price_native: 1000, price_usd: 10 }), expect.objectContaining({ nft_id: 2557, kind: "baller" })]))
   })
 })

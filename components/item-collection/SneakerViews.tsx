@@ -7,11 +7,12 @@
 
 import Link from "next/link"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
-import { formatCount } from "@/lib/format"
-import { readBallerz, type Read } from "@/lib/flow-items/read"
+import { formatCount, formatCurrency } from "@/lib/format"
+import { readBallerAsks, readBallerz, readSales, type BallerAsk, type Read } from "@/lib/flow-items/read"
+import { BALLERZ_COLLECTION_ID } from "@/lib/flow-items/registry"
 import { gaiaEvmTokenHref, isEvmAddress, openSeaFlowItemUrl, shortAddress, timeAgo, topPercent } from "@/lib/flow-items/format"
-import { card, grid, h2, muted, Stat, Unavailable } from "@/components/item-collection/ItemParts"
-import { BallerCard } from "@/components/item-collection/BallerViews"
+import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
+import { askSentence, BallerCard } from "@/components/item-collection/BallerViews"
 import {
   SNEAKERZ_SORTS,
   readSneakerProfile,
@@ -64,6 +65,14 @@ export async function SneakerDetail({ templateId, nftId }: { templateId: number 
   }
   const profile = await readSneakerProfile(tpl)
   if (!profile.ok) return <section className="rpc-card" style={card}><Unavailable what="this Sneaker" /></section>
+  // An OpenSea ask exists only for a Sneaker on Flow EVM (2026-12-11). A failed read shows no ask, never "not listed".
+  const evmNft = profile.value?.nft && isEvmAddress(profile.value.nft.holder_address) ? profile.value.nft.nft_id : null
+  const [askRead, sales] = await Promise.all([
+    evmNft !== null ? readBallerAsks(evmNft, undefined, "sneaker") : Promise.resolve(null),
+    // Sales are recorded by NFT (2026-12-11: Dapper's marketplace, and OpenSea for bridged Sneakerz).
+    profile.value?.nft ? readSales(BALLERZ_COLLECTION_ID, { kind: "sneaker", nftId: profile.value.nft.nft_id, limit: 50 }) : Promise.resolve(null),
+  ])
+  const ask = askRead?.ok && askRead.value.length > 0 ? askRead.value[0] : null
   if (profile.value === null) {
     return (
       <section className="rpc-card" style={card} data-state="no-such-sneaker">
@@ -152,6 +161,7 @@ export async function SneakerDetail({ templateId, nftId }: { templateId: number 
             {"Bridged to Flow EVM, where it can be listed on OpenSea. It is in wallet "}
             <a href={gaiaEvmTokenHref(p.nft.nft_id)} target="_blank" rel="noopener noreferrer">{shortAddress(p.nft.holder_address)}</a>
             {` as token #${p.nft.nft_id}${p.nft.holder_checked_at ? `, checked ${timeAgo(p.nft.holder_checked_at)}` : ""}. RPC's binder opens Flow wallets only, so this one has no binder page. `}
+            {ask ? <span data-state="opensea-ask">{`${askSentence(ask, "Sneaker")} `}</span> : null}
             <a href={openSeaFlowItemUrl(p.nft.nft_id)} target="_blank" rel="noopener noreferrer">See it on OpenSea</a>
             {"."}
           </p>
@@ -167,6 +177,17 @@ export async function SneakerDetail({ templateId, nftId }: { templateId: number 
             <Link href={binderHref(p.nft.holder_address)}>{p.nft.username ? `@${p.nft.username}` : shortAddress(p.nft.holder_address)}</Link>
             {` as Gaia NFT #${p.nft.nft_id}${p.nft.holder_checked_at ? `, checked on Flow ${timeAgo(p.nft.holder_checked_at)}` : ""}.`}
           </p>
+        )}
+      </section>
+
+      <section className="rpc-card" style={card} aria-label="Sales history">
+        <h2 style={h2}>Sales history</h2>
+        {p.nft === null ? (
+          <p style={muted} data-state="not-located">{"Sales are recorded by NFT, and RPC doesn't know this Sneaker's NFT yet, so it can't list its sales."}</p>
+        ) : !sales || !sales.ok ? <Unavailable what="sales history" /> : sales.value.rows.length === 0 ? (
+          <p style={muted} data-state="empty">No sale of this Sneaker on Dapper&apos;s marketplace since December 29, 2025, or on OpenSea.</p>
+        ) : (
+          <SalesTable rows={sales.value.rows} urlSlug="ballerz" showItem={false} />
         )}
       </section>
 
@@ -286,7 +307,7 @@ export async function SneakerzMarket({ searchParams }: { searchParams: SP }) {
 }
 
 /** The Sneakerz overview panel: how many there are by rarity, how many RPC found, who holds them. */
-export function SneakerzOverviewPanel({ summary }: { summary: Read<SneakerzSummary> }) {
+export function SneakerzOverviewPanel({ summary, asks }: { summary: Read<SneakerzSummary>; asks?: Read<BallerAsk[]> | null }) {
   return (
     <section className="rpc-card" style={card} aria-label="Sneakerz">
       <h2 style={h2}>Sneakerz</h2>
@@ -300,6 +321,20 @@ export function SneakerzOverviewPanel({ summary }: { summary: Read<SneakerzSumma
             {" "}
             <Link href="/ballerz/market?kind=sneaker">Browse all Sneakerz →</Link>
           </p>
+          {asks?.ok && asks.value.length > 0 ? (
+            <p style={{ ...muted, marginBottom: 12 }} data-state="opensea-asks">
+              {`Listed on OpenSea when RPC last looked (${timeAgo(asks.value[0].last_seen_at)}): `}
+              {asks.value.map((a, i) => (
+                <span key={a.nft_id}>
+                  {i > 0 ? ", " : ""}
+                  {a.template_id !== null ? <Link href={sneakerHref(a.template_id)} prefetch={false}>{a.name ?? `Gaia NFT #${a.nft_id}`}</Link> : (a.name ?? `Gaia NFT #${a.nft_id}`)}
+                  {a.price_native !== null && a.currency ? ` for ${formatCount(a.price_native)} ${a.currency}` : ""}
+                  {a.price_usd !== null ? ` (about ${formatCurrency(a.price_usd)})` : ""}
+                </span>
+              ))}
+              {". Asking prices, not what Sneakerz sell for."}
+            </p>
+          ) : null}
           <div style={grid(130)}>
             {summary.value.by_rarity.map((r) => (
               <Link key={r.rarity} href={marketHref({ rarity: r.rarity })} prefetch={false} style={{ color: "inherit", textDecoration: "none" }}>

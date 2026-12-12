@@ -322,15 +322,15 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
 }
 
 /** "Listed on OpenSea for 50,000 FLOW (about $568.93), seen 2 h ago." — an ask, worded as one. */
-function askSentence(a: BallerAsk): string {
+export function askSentence(a: BallerAsk, noun = "Baller"): string {
   const native = a.price_native !== null && a.currency ? `${formatCount(a.price_native)} ${a.currency}` : null
   const usd = a.price_usd !== null ? formatCurrency(a.price_usd) : null
   const price = native && usd ? `${native} (about ${usd})` : native ?? usd
-  return `Listed on OpenSea${price ? ` for ${price}` : ""}, seen ${timeAgo(a.last_seen_at)}. That is the seller's asking price, not what a Baller sells for.`
+  return `Listed on OpenSea${price ? ` for ${price}` : ""}, seen ${timeAgo(a.last_seen_at)}. That is the seller's asking price, not what a ${noun} sells for.`
 }
 
 /** A team's header above its catalog page: size, ratings, and who holds the most of it among located Ballerz. */
-export function BallerzTeamHeader({ team }: { team: Read<BallerzTeam | null> }) {
+export function BallerzTeamHeader({ team, sneakerz }: { team: Read<BallerzTeam | null>; sneakerz?: Read<{ total: number | null }> | null }) {
   if (!team.ok) return <p style={{ ...muted, marginBottom: 12 }} data-state="read-failed">{"Couldn't load this team's summary right now; its Ballerz are listed below."}</p>
   if (team.value === null) return null
   const t = team.value
@@ -341,6 +341,12 @@ export function BallerzTeamHeader({ team }: { team: Read<BallerzTeam | null> }) 
         <Stat label="Ballerz" value={formatCount(t.ballerz)} />
         <Stat label="Average overall" value={fmtOverall(t.avg_overall)} caption={`Best ${fmtOverall(t.best_overall)}`} />
         <Stat label="Found in wallets" value={`${formatCount(t.located)} of ${formatCount(t.ballerz)}`} caption={`${formatCount(t.holders)} ${t.holders === 1 ? "wallet" : "wallets"} RPC knows`} />
+        {/* 2026-12-11: a failed or uncounted Sneakerz read shows no tile, never "0". */}
+        {sneakerz?.ok && sneakerz.value.total !== null && sneakerz.value.total > 0 ? (
+          <Link href={`/ballerz/market?kind=sneaker&team=${encodeURIComponent(t.team)}`} prefetch={false} style={{ color: "inherit", textDecoration: "none" }} data-team-sneakerz={sneakerz.value.total}>
+            <Stat label="Sneakerz in team colors" value={formatCount(sneakerz.value.total)} caption="A Streetball team match for these Ballerz →" />
+          </Link>
+        ) : null}
       </div>
       {t.top.length > 0 ? (
         <p style={{ ...muted, marginTop: 8 }}>

@@ -127,6 +127,8 @@ export interface SneakerProfile {
   jump_rank: number
   counts: { rarity: number; design: number; enhancement: number; accessory: number; background: number; dripfactor: number; team: number }
   nft: { nft_id: number; holder_address: string | null; holder_checked_at: string | null; username: string | null; label: string | null } | null
+  /** Recorded sales of this Sneaker's NFT (2026-12-11); null when the profile carried none (no NFT known). */
+  sales: { n: number; last_price_usd: number | null; last_sold_at: string | null; last_venue: string | null } | null
 }
 
 /** One Sneaker by template id, or { ok: true, value: null } when no minted Sneaker has that template. */
@@ -149,6 +151,9 @@ export async function readSneakerProfile(templateId: number): Promise<Read<Sneak
         counts: d.counts as SneakerProfile["counts"],
         nft: nft && nft.nft_id != null
           ? { nft_id: Number(nft.nft_id), holder_address: (nft.holder_address as string | null) ?? null, holder_checked_at: (nft.holder_checked_at as string | null) ?? null, username: (nft.username as string | null) ?? null, label: (nft.label as string | null) ?? null }
+          : null,
+        sales: d.sales && typeof d.sales === "object" && num((d.sales as Record<string, unknown>).n) !== null
+          ? (() => { const x = d.sales as Record<string, unknown>; return { n: Number(x.n), last_price_usd: num(x.last_price_usd), last_sold_at: (x.last_sold_at as string | null) ?? null, last_venue: (x.last_venue as string | null) ?? null } })()
           : null,
       },
     }

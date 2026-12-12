@@ -548,10 +548,16 @@ export async function readOpenSeaBook(api: OpenSeaApi, key: string, slug: string
 export async function runBallerzOpenSeaAsks(db: Db, api: OpenSeaApi, fetchJson: FetchJson, nowIso: string): Promise<EvmReport> {
   const counts: Record<string, number | string | null> = {}
   try {
-    const { data: held, error } = await db.from("flow_items").select("nft_id").eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller").like("holder_address", EVM_HOLDER_LIKE)
-    if (error) throw new Error(`flow_items evm holders read: ${error.message}`)
-    const onEvm = new Set(((held ?? []) as Array<Record<string, unknown>>).map((r) => Number(r.nft_id)).filter((n) => Number.isSafeInteger(n)))
-    counts.ballerz_on_evm = onEvm.size
+    // Ballerz AND Sneakerz (2026-12-11) RPC holds as on EVM, each ask stored under its own kind.
+    const kindOf = new Map<number, "baller" | "sneaker">()
+    for (const kind of ["baller", "sneaker"] as const) {
+      const { data: held, error } = await db.from("flow_items").select("nft_id").eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", kind).like("holder_address", EVM_HOLDER_LIKE)
+      if (error) throw new Error(`flow_items evm ${kind} holders read: ${error.message}`)
+      for (const r of (held ?? []) as Array<Record<string, unknown>>) { const n = Number(r.nft_id); if (Number.isSafeInteger(n)) kindOf.set(n, kind) }
+    }
+    const onEvm = new Set(kindOf.keys())
+    counts.ballerz_on_evm = [...kindOf.values()].filter((k) => k === "baller").length
+    counts.sneakerz_on_evm = [...kindOf.values()].filter((k) => k === "sneaker").length
 
     let key: string
     try { key = await api.key() } catch (e) { throw new Error(`opensea key: ${e instanceof Error ? e.message : String(e)}`) }
@@ -565,7 +571,7 @@ export async function runBallerzOpenSeaAsks(db: Db, api: OpenSeaApi, fetchJson: 
     const book = await readOpenSeaBook(api, key, slug)
     counts.listings_read = book.listings
     counts.book_complete = book.complete ? 1 : 0
-    // Cheapest live ask per Baller on EVM; listings of other Gaia sets (Sneakerz) are not Ballerz.
+    // Cheapest live ask per Baller / Sneaker on EVM; listings of anything RPC does not hold as on EVM are left out.
     const best = new Map<number, OpenSeaAsk>()
     for (const a of book.asks) {
       if (!onEvm.has(a.nft_id)) continue
@@ -574,11 +580,12 @@ export async function runBallerzOpenSeaAsks(db: Db, api: OpenSeaApi, fetchJson: 
     }
     counts.other_listings = book.asks.length - [...book.asks].filter((a) => onEvm.has(a.nft_id)).length
     counts.asks_found = best.size
+    counts.sneaker_asks_found = [...best.keys()].filter((id) => kindOf.get(id) === "sneaker").length
 
     const usd = best.size > 0 && [...best.values()].some((a) => a.currency === "FLOW" || a.currency === "WFLOW") ? await flowUsdAt(nowIso, fetchJson) : null
     counts.flow_usd = usd
     const rows = [...best.values()].map((a) => ({
-      collection_id: BALLERZ_COLLECTION_ID, kind: "baller", nft_id: a.nft_id, venue: OPENSEA_VENUE,
+      collection_id: BALLERZ_COLLECTION_ID, kind: kindOf.get(a.nft_id) ?? "baller", nft_id: a.nft_id, venue: OPENSEA_VENUE,
       price_usd: usd !== null && (a.currency === "FLOW" || a.currency === "WFLOW") ? Math.round(a.native * usd * 100) / 100 : null,
       price_native: a.native, currency: a.currency, seller_name: a.seller, expires_at: a.expiresAt,
       venue_url: openSeaFlowItemUrl(a.nft_id), last_seen_at: nowIso,
@@ -594,14 +601,16 @@ export async function runBallerzOpenSeaAsks(db: Db, api: OpenSeaApi, fetchJson: 
 
     counts.asks_retired = null
     if (book.complete) {
-      const { data: stored, error: se } = await db.from("flow_item_asks").select("nft_id").eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller").eq("venue", OPENSEA_VENUE)
-      if (se) throw new Error(`flow_item_asks read: ${se.message}`)
-      const gone = ((stored ?? []) as Array<Record<string, unknown>>).map((r) => Number(r.nft_id)).filter((id) => !best.has(id))
       let retired = 0
-      if (gone.length > 0) {
-        const { data, error: de } = await db.from("flow_item_asks").delete().eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller").eq("venue", OPENSEA_VENUE).in("nft_id", gone).select("nft_id")
-        if (de) throw new Error(`flow_item_asks retire: ${de.message}`)
-        retired = Array.isArray(data) ? data.length : 0
+      for (const kind of ["baller", "sneaker"] as const) {
+        const { data: stored, error: se } = await db.from("flow_item_asks").select("nft_id").eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", kind).eq("venue", OPENSEA_VENUE)
+        if (se) throw new Error(`flow_item_asks read: ${se.message}`)
+        const gone = ((stored ?? []) as Array<Record<string, unknown>>).map((r) => Number(r.nft_id)).filter((id) => !(best.has(id) && kindOf.get(id) === kind))
+        if (gone.length > 0) {
+          const { data, error: de } = await db.from("flow_item_asks").delete().eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", kind).eq("venue", OPENSEA_VENUE).in("nft_id", gone).select("nft_id")
+          if (de) throw new Error(`flow_item_asks retire: ${de.message}`)
+          retired += Array.isArray(data) ? data.length : 0
+        }
       }
       counts.asks_retired = retired
     }

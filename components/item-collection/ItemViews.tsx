@@ -82,7 +82,7 @@ import { itemHref, itemSubtitle, shortAddress, shortDatePt, timeAgo } from "@/li
 import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
 import { BallerCard, BallerzOverviewPanels, BallerzTeamHeader, readBallerzOverviewExtras } from "@/components/item-collection/BallerViews"
 import { SneakerzMarket, SneakerzOverviewPanel } from "@/components/item-collection/SneakerViews"
-import { readSneakerzSummary } from "@/lib/flow-items/sneakerz-read"
+import { readSneakerz, readSneakerzSummary } from "@/lib/flow-items/sneakerz-read"
 
 /** Median sale by rating × position group — the comparable-sales ladder Players are priced from. */
 function CompLadder({ rows }: { rows: CompRow[] }) {
@@ -676,9 +676,9 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
   const daily = dailyP ? await dailyP : null
   const drops = dropsP ? await dropsP : null
   const transfers = overview.ok ? kinds0(isMfl).reduce((a, k) => a + (overview.value.byKind[k]?.transfers ?? 0), 0) : 0
-  const [ballerFacets, ballerSummary, ballerBoard, ballerAsks, ballerExtras, sneakerSummary] = isMfl
-    ? [null, null, null, null, null, null]
-    : await Promise.all([readBallerzFacets(), readBallerzSummary(), readBallerzHolderBoard(25), readBallerAsks(), readBallerzOverviewExtras(), readSneakerzSummary(15)])
+  const [ballerFacets, ballerSummary, ballerBoard, ballerAsks, ballerExtras, sneakerSummary, sneakerAsks] = isMfl
+    ? [null, null, null, null, null, null, null]
+    : await Promise.all([readBallerzFacets(), readBallerzSummary(), readBallerzHolderBoard(25), readBallerAsks(), readBallerzOverviewExtras(), readSneakerzSummary(15), readBallerAsks(undefined, undefined, "sneaker")])
   const kinds = kinds0(isMfl)
 
   return (
@@ -801,7 +801,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
       ) : null}
 
       {!isMfl && ballerSummary && ballerBoard ? <BallerzOverviewPanels facets={ballerFacets} summary={ballerSummary} board={ballerBoard} asks={ballerAsks ?? undefined} rarest={ballerExtras?.rarest} streetball={ballerExtras?.streetball} /> : null}
-      {!isMfl && sneakerSummary ? <SneakerzOverviewPanel summary={sneakerSummary} /> : null}
+      {!isMfl && sneakerSummary ? <SneakerzOverviewPanel summary={sneakerSummary} asks={sneakerAsks} /> : null}
 
       <section className="rpc-card" style={card} aria-label="Recent sales">
         <h2 style={h2}>Recent sales</h2>
@@ -951,7 +951,7 @@ function PackDropsPanel({ rows }: { rows: MflPackDropRow[] }) {
 }
 
 function kinds0(isMfl: boolean): FlowItemKind[] {
-  return isMfl ? ["player", "club", "pack"] : ["baller"]
+  return isMfl ? ["player", "club", "pack"] : ["baller", "sneaker"]
 }
 
 type SP = Record<string, string | string[] | undefined>
@@ -977,10 +977,12 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
     // ?wallet=0x… marks the Ballerz that wallet held at the census's last check (binder → team links carry it).
     const walletRaw = (one(searchParams.wallet) ?? "").trim().toLowerCase()
     const wallet = /^0x[0-9a-f]{16}$/.test(walletRaw) ? walletRaw : null
-    const [list, facets, teamHead] = await Promise.all([
+    const [list, facets, teamHead, teamSneakerz] = await Promise.all([
       readBallerz({ team, body, role, number, sort, limit: per, offset: (page - 1) * per }),
       readBallerzFacets(),
       team ? readBallerzTeam(team) : Promise.resolve(null),
+      // 2026-12-11: Sneakerz in this team's colors (a Streetball team match for its Ballerz).
+      team ? readSneakerz({ team, limit: 1 }) : Promise.resolve(null),
     ])
     const q = (p: Record<string, string | number | null>) => {
       const u = new URLSearchParams()
@@ -1038,7 +1040,7 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
           {filtered ? <Link href={wallet ? `/ballerz/market?wallet=${wallet}` : "/ballerz/market"} style={muted}>Clear</Link> : null}
         </form>
         {!facets.ok ? <p style={{ ...muted, marginBottom: 8 }} data-state="read-failed">{"Team, body and role filters couldn't load right now; the catalog below is complete."}</p> : null}
-        {teamHead ? <BallerzTeamHeader team={teamHead} /> : null}
+        {teamHead ? <BallerzTeamHeader team={teamHead} sneakerz={teamSneakerz} /> : null}
         {wallet && held ? (
           held.ok ? (
             <p style={{ ...muted, marginBottom: 12 }} data-ballerz-held-for={wallet}>

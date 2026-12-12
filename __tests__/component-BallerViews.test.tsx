@@ -284,6 +284,15 @@ describe("BallerzTeamHeader (2026-12-06)", () => {
     expect(await html(<BallerzTeamHeader team={{ ok: false, error: "x" }} />)).toContain('data-state="read-failed"')
     expect(await html(<BallerzTeamHeader team={{ ok: true, value: null }} />)).toBe("")
   })
+
+  it("links the team's Sneakerz colorways (2026-12-11); a failed or zero read shows no tile", async () => {
+    const out = await html(<BallerzTeamHeader team={{ ok: true, value: team }} sneakerz={{ ok: true, value: { total: 120 } }} />)
+    expect(out).toContain('href="/ballerz/market?kind=sneaker&amp;team=Portland%20Bats"')
+    expect(out).toContain("Sneakerz in team colors")
+    expect(out).toContain("120")
+    expect(await html(<BallerzTeamHeader team={{ ok: true, value: team }} sneakerz={{ ok: false, error: "x" }} />)).not.toContain("Sneakerz in team colors")
+    expect(await html(<BallerzTeamHeader team={{ ok: true, value: team }} sneakerz={{ ok: true, value: { total: 0 } }} />)).not.toContain("Sneakerz in team colors")
+  })
 })
 
 // 2026-12-11: rarity, the official ballerz.com link, the slab, and Streetball.

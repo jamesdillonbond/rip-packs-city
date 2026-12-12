@@ -497,6 +497,9 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
                   : v.nft.label
                     ? { status: "system_wallet", wallet_is: v.nft.label, wallet: v.nft.holder_address, checked_at: v.nft.holder_checked_at, message: "Not a collector's wallet — say whose it is." }
                   : { status: "located", username: v.nft.username, wallet: v.nft.holder_address, checked_at: v.nft.holder_checked_at, binder: `${pages.binder}?wallet=${v.nft.holder_address}` },
+              recorded_sales: v.nft === null || v.sales === null
+                ? { status: "unknown", message: "Sales are recorded by NFT and RPC does not know this Sneaker's NFT yet." }
+                : { status: "ok", sales_since_2025_12_29: v.sales.n, last_sale_usd: v.sales.last_price_usd, last_sale_at: v.sales.last_sold_at, last_venue: v.sales.last_venue, note: "A past sale, not a value. Sneakerz are not priced." },
             })
           }
           out.sneaker = { status: "ok", sneakerz: found, rule: "Sneakerz are not priced. Never state a value." }

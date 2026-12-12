@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { ReactElement } from "react"
 
-const reads = vi.hoisted(() => ({ profile: vi.fn(), tplForNft: vi.fn(), list: vi.fn(), facets: vi.fn(), ballerz: vi.fn() }))
+const reads = vi.hoisted(() => ({ profile: vi.fn(), tplForNft: vi.fn(), list: vi.fn(), facets: vi.fn(), ballerz: vi.fn(), asks: vi.fn(), sales: vi.fn() }))
 vi.mock("@/lib/flow-items/sneakerz-read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/sneakerz-read")>()
   return {
@@ -24,7 +24,7 @@ vi.mock("@/lib/flow-items/sneakerz-read", async (orig) => {
 })
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
-  return { ...actual, readBallerz: (...a: unknown[]) => reads.ballerz(...a) }
+  return { ...actual, readBallerz: (...a: unknown[]) => reads.ballerz(...a), readBallerAsks: (...a: unknown[]) => reads.asks(...a), readSales: (...a: unknown[]) => reads.sales(...a) }
 })
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
 
@@ -47,6 +47,8 @@ beforeEach(() => {
   reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [baller], total: 1 } })
   reads.facets.mockResolvedValue({ ok: true, value: { total: 20735, nfts: 20736, rarities: [{ v: "Iconic", n: 501 }], designs: [], enhancements: [], teams: [] } })
   reads.list.mockResolvedValue({ ok: true, value: { rows: [sneaker], total: 20735 } })
+  reads.asks.mockResolvedValue({ ok: true, value: [] })
+  reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
 })
 
 describe("catalog row", () => {
@@ -68,7 +70,8 @@ describe("SneakerDetail", () => {
     expect(out).toContain('href="https://ballerz.com/sneakerz/9965"')
     expect(out).toContain("Sneakerz are not priced")
     expect(out).not.toMatch(/FMV|\$\d/)
-    expect(out.match(/data-state="not-located"/g)?.length).toBe(1)
+    // Not located: the holder says so, and so does the sales history (sales are recorded by NFT).
+    expect(out.match(/data-state="not-located"/g)?.length).toBe(2)
   })
 
   it("a team colorway lists that team's Ballerz; a failed read says so, never 'no Ballerz'", async () => {
@@ -92,6 +95,12 @@ describe("SneakerDetail", () => {
     const out = await html(SneakerDetail({ templateId: 30709, nftId: null }))
     expect(out).toContain("@hooper")
     expect(out).toContain('href="/ballerz/collection?wallet=0xf5dac02e7209e709"')
+    // Its sales are read by NFT as Sneaker sales; none recorded says so plainly, a failed read never says "no sale".
+    expect(reads.sales).toHaveBeenLastCalledWith("8ea6e910-7755-4130-8372-59693ee9b187", { kind: "sneaker", nftId: 37627, limit: 50 })
+    expect(out).toContain("No sale of this Sneaker on Dapper")
+    reads.sales.mockResolvedValue({ ok: false, error: "down" })
+    const failed = await html(SneakerDetail({ templateId: 30709, nftId: null }))
+    expect(failed).not.toContain("No sale of this Sneaker")
   })
 
   it("a Sneaker on Flow EVM says bridged, links OpenSea and the token, and offers no binder", async () => {
@@ -101,6 +110,13 @@ describe("SneakerDetail", () => {
     expect(out).toContain('data-state="on-evm"')
     expect(out).toContain("https://opensea.io/item/flow/0x798b0effe43a1144acf1be107f2e04bc5688fab6/37622")
     expect(out).not.toContain("/ballerz/collection?wallet=")
+    expect(out).not.toContain('data-state="opensea-ask"')
+    // With an ask RPC saw on OpenSea: worded as an asking price, read for this NFT as a Sneaker.
+    reads.asks.mockResolvedValue({ ok: true, value: [{ nft_id: 37622, template_id: 30709, name: "Sneaker #9965", price_usd: 10, price_native: 1000, currency: "FLOW", seller_name: null, venue_url: "u", last_seen_at: new Date().toISOString() }] })
+    const listed = await html(SneakerDetail({ templateId: 30709, nftId: null }))
+    expect(reads.asks).toHaveBeenLastCalledWith(37622, undefined, "sneaker")
+    expect(listed).toContain("Listed on OpenSea for 1,000 FLOW")
+    expect(listed).toContain("not what a Sneaker sells for")
   })
 })
 
@@ -128,6 +144,9 @@ describe("SneakerzOverviewPanel", () => {
     expect(out).toContain("400 found")
     expect(out).toContain("0xf5da…e709")
     expect(out).toContain("2 more are bridged to Flow EVM, in 1 wallet there")
+    const withAsks = await html(<SneakerzOverviewPanel summary={{ ok: true, value }} asks={{ ok: true, value: [{ nft_id: 37622, template_id: 30709, name: "Sneaker #9965", price_usd: 10, price_native: 1000, currency: "FLOW", seller_name: null, venue_url: "u", last_seen_at: new Date().toISOString() }] }} />)
+    expect(withAsks).toContain('href="/ballerz/item/sneaker/t30709"')
+    expect(withAsks).toContain("Asking prices, not what Sneakerz sell for.")
   })
   it("a failed read says so and claims nothing", async () => {
     const out = await html(<SneakerzOverviewPanel summary={{ ok: false, error: "down" }} />)
