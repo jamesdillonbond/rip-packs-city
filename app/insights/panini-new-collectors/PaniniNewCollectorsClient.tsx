@@ -175,7 +175,7 @@ export default function PaniniNewCollectorsClient({
           <section style={{ marginTop: 26 }} data-testid="panini-nc-gateway">
             <h2 style={eyebrow}>What brings them in{gwLabel ? ` · first purchases ${gwLabel}` : ""}</h2>
             {data.gatewayWindow && data.gatewayWindow.newBuyers > 0 ? (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: 14 }}>
                 <GatewayCard title="Gateway products" total={data.gatewayWindow.newBuyers}
                   rows={data.gatewayProducts.map((p) => ({ key: p.name, label: p.name, sub: p.sport, href: p.slug ? `/panini-blockchain/product/${encodeURIComponent(p.slug)}` : null, n: p.buyers }))} />
                 <GatewayCard title="Gateway players" total={data.gatewayWindow.newBuyers}
