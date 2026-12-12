@@ -20,7 +20,7 @@
 // Three states per part: a failed read is `status: "unavailable"`, never a zero; an empty
 // read is an answer; rows otherwise.
 
-import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRow, CompValue, HolderBoard, ItemOverview, ListingBoardQuery, ListingBoardRow, ListingsStatus, MflDailyRow, PlayerComps, RatingRisers, Read, SquadBoard, SquadRank, UnpulledPool } from "@/lib/flow-items/read"
+import type { BallerProfile, BallerRow, BallerzQuery, ClubRow, ClubValue, CompRow, CompValue, HolderBoard, ItemOverview, ListingBoardQuery, ListingBoardRow, ListingsStatus, MflDailyRow, MflPackDropRow, PlayerComps, RatingRisers, Read, SquadBoard, SquadRank, UnpulledPool } from "@/lib/flow-items/read"
 import type { Holdings } from "@/lib/flow-items/holdings"
 import type { FlowItemKind } from "@/lib/flow-items/registry"
 
@@ -54,6 +54,8 @@ export interface ItemCollectionToolDeps {
   readMflRatingRisers?: (days?: number, limit?: number) => Promise<Read<RatingRisers>>
   /** MFL (2026-12-11): sales and Pack openings per Pacific day, every day present. */
   readMflDailyActivity?: (days?: number) => Promise<Read<MflDailyRow[]>>
+  /** MFL's own Pack sales by type, 30 days (2026-12-11). Optional so older callers keep compiling. */
+  readMflPackDrops?: (days?: number) => Promise<Read<MflPackDropRow[]>>
 }
 
 /** The board's own age ceiling (lib/flow-items/read.ts LISTING_BOARD_DEFAULT_MAX_AGE; pinned equal by the tool's test). */
@@ -374,6 +376,22 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
         previous_7_days_packs_opened: prev7.reduce((a, r) => a + r.openings, 0),
         page: `${deps.siteBase}/mfl/overview#daily`,
         rule: "Pacific-time days; the last day is today and still running, so never call it slow. One-cent wallet-to-wallet transfers are left out. A day with 0 sales is a real zero. Describe what happened; do not predict where volume or prices go next.",
+      }
+    }
+  }
+
+  // 3f · MFL: the Packs MFL itself sold in the last 30 days, by type (2026-12-11).
+  if (slug === "mfl" && deps.readMflPackDrops) {
+    const pd = await deps.readMflPackDrops(30)
+    if (!pd.ok) {
+      out.packs_sold_by_mfl = { status: "unavailable", message: "The read failed — say so; never say MFL sold no Packs." }
+    } else {
+      out.packs_sold_by_mfl = {
+        status: "ok",
+        days: 30,
+        types: pd.value.map((r) => ({ name: r.name ?? (r.templateId !== null ? `Pack type ${r.templateId}` : "Pack type not read"), sold: r.sold, sold_usd: r.usd, middle_price_usd: r.medianUsd, buyers: r.buyers, already_opened: r.opened, first_sold_at: r.firstSoldAt, last_sold_at: r.lastSoldAt })),
+        page: `${deps.siteBase}/mfl/overview#pack-drops`,
+        rule: "These are MFL's own primary sales (the price MFL charged), not resales and not a Pack's value. middle_price_usd is the median price paid. Say whether a type is still selling only from last_sold_at; never state odds, what a Pack will pull, or whether it is worth buying.",
       }
     }
   }

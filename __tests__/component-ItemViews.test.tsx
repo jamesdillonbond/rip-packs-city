@@ -927,3 +927,15 @@ describe("2026-12-11 — an MFL Club's owner", () => {
     expect(reads.owner).not.toHaveBeenCalled()
   })
 })
+
+describe("2026-12-11 — an age read before MFL's season turn", () => {
+  it("shows the age as read before the turn and does not lower the range for it", async () => {
+    reads.age.mockResolvedValue({ ok: true, value: { age: 34, read_at: "2026-12-10T20:00:00Z", beforeTurnAt: "2026-12-19T17:00:00Z" } })
+    reads.mult.mockClear()
+    const out = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
+    expect(out).toContain('data-age-stale="true"')
+    expect(out).toContain("before MFL&#x27;s season turn on")
+    expect(out).not.toContain("lowered for age")
+    expect(reads.mult).not.toHaveBeenCalled()
+  })
+})

@@ -579,12 +579,23 @@ describe("2026-12-06 — listings census reads", () => {
   })
 
   it("readPlayerAge: read, not read yet, and failed are three answers", async () => {
-    state.queue.push({ data: { age: 24, read_at: "t" }, error: null })
-    expect(await readPlayerAge(5)).toEqual({ ok: true, value: { age: 24, read_at: "t" } })
-    state.queue.push({ data: null, error: null })
+    // Each call reads the age, then the last season turn (null = none seen).
+    state.queue.push({ data: { age: 24, read_at: "2026-12-10T00:00:00Z" }, error: null }, { data: null, error: null })
+    expect(await readPlayerAge(5)).toEqual({ ok: true, value: { age: 24, read_at: "2026-12-10T00:00:00Z", beforeTurnAt: null } })
+    state.queue.push({ data: null, error: null }, { data: null, error: null })
     expect(await readPlayerAge(5)).toEqual({ ok: true, value: null })
-    state.queue.push({ data: null, error: { message: "down" } })
+    state.queue.push({ data: null, error: { message: "down" } }, { data: null, error: null })
     expect(await readPlayerAge(5)).toEqual({ ok: false, error: "down" })
+  })
+
+  it("readPlayerAge (2026-12-11): an age read before the latest season turn carries the turn; after it, none; a failed turn read fails the read", async () => {
+    state.queue.push({ data: { age: 24, read_at: "2026-12-10T00:00:00Z" }, error: null }, { data: "2026-12-19T17:00:00+00:00", error: null })
+    expect(await readPlayerAge(5)).toEqual({ ok: true, value: { age: 24, read_at: "2026-12-10T00:00:00Z", beforeTurnAt: "2026-12-19T17:00:00+00:00" } })
+    expect(called("rpc").at(-1)).toEqual(["get_mfl_last_age_turn", { p_min_players: 200 }])
+    state.queue.push({ data: { age: 25, read_at: "2026-12-20T00:00:00Z" }, error: null }, { data: "2026-12-19T17:00:00+00:00", error: null })
+    expect(await readPlayerAge(5)).toEqual({ ok: true, value: { age: 25, read_at: "2026-12-20T00:00:00Z", beforeTurnAt: null } })
+    state.queue.push({ data: { age: 24, read_at: "2026-12-10T00:00:00Z" }, error: null }, { data: null, error: { message: "turn down" } })
+    expect(await readPlayerAge(5)).toEqual({ ok: false, error: "turn down" })
   })
 })
 

@@ -1220,7 +1220,11 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
   // A bounded rating change only (old value read within 10 days of the change). Failed or none: no line.
   const change = changeRead?.ok ? changeRead.value : null
   // Current age comes from MFL's own API (not on chain). Unread or failed: the line is simply absent.
-  const age = ageRead?.ok ? ageRead.value : null
+  const ageRaw = ageRead?.ok ? ageRead.value : null
+  // An age read before the latest season turn is a season old (2026-12-11): shown as such, and not
+  // used to lower the price range.
+  const ageStaleAt = ageRaw?.beforeTurnAt ?? null
+  const age = ageRaw && !ageStaleAt ? ageRaw : null
   // Fresh pulls have their own comparables (2026-11-29). A failed freshness read leaves the
   // Player unpriced ("unavailable") rather than pricing it as an old Player.
   const compsFailed = kind === "player" && (!ladder?.ok || !freshRead?.ok)
@@ -1256,7 +1260,7 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
         <div style={{ flex: "1 1 260px" }}>
           <div className="rpc-label">{`${collection.label} ${unit} · #${nftId}`}</div>
           <h1 style={{ ...h2, fontSize: 26, margin: "6px 0 8px" }}>{title}</h1>
-          {it ? <p style={muted}>{itemSubtitle(kind, it.overall, it.positions, it.division)}{age ? <span data-fact="age" title={`MFL's own figure, read ${timeAgo(age.read_at)}. Players age each season.`}>{` · Age ${age.age}`}</span> : null}</p> : null}
+          {it ? <p style={muted}>{itemSubtitle(kind, it.overall, it.positions, it.division)}{age ? <span data-fact="age" title={`MFL's own figure, read ${timeAgo(age.read_at)}. Players age each season.`}>{` · Age ${age.age}`}</span> : ageRaw && ageStaleAt ? <span data-fact="age" data-age-stale="true">{` · Age ${ageRaw.age} when read ${shortDatePt(ageRaw.read_at)}, before MFL's season turn on ${shortDatePt(ageStaleAt)} (Players age a year at a turn)`}</span> : null}</p> : null}
           {rarity && it?.overall != null ? (
             <p style={muted} data-fact="rating-rarity">{`${formatCount(rarity.atOrAbove)} of the ${formatCount(rarity.playersRead)} Players RPC has read on chain are rated ${it.overall} or higher; ${formatCount(rarity.same)} are rated exactly ${it.overall}.`}</p>
           ) : null}

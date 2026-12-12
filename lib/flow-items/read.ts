@@ -1347,12 +1347,25 @@ export async function readListingBoard(q: ListingBoardQuery = {}): Promise<Read<
 }
 
 /** A Player's current age as MFL's API gave it. ok + null = RPC has not read this Player there. */
-export async function readPlayerAge(playerId: number): Promise<Read<{ age: number; read_at: string } | null>> {
+/**
+ * An MFL Player's age as RPC last read it from MFL's API, and (2026-12-11) whether that read came
+ * before the latest season turn (get_mfl_last_age_turn): Players age a year at a turn, so an age read
+ * before it is a season old. A failed turn read fails the whole read — the page then shows no age and
+ * no age adjustment, which is what it did before ages were read at all.
+ */
+export async function readPlayerAge(playerId: number): Promise<Read<{ age: number; read_at: string; beforeTurnAt: string | null } | null>> {
   try {
-    const { data, error } = await boundedRead(db.from("mfl_player_api").select("age,read_at").eq("player_id", playerId).maybeSingle(), "flow-items/player-age")
-    if (error) return { ok: false, error: String(error.message ?? error) }
-    const d = data as { age: number | null; read_at: string } | null
-    return { ok: true, value: d && d.age != null ? { age: Number(d.age), read_at: d.read_at } : null }
+    const [ageRes, turnRes] = await Promise.all([
+      boundedRead(db.from("mfl_player_api").select("age,read_at").eq("player_id", playerId).maybeSingle(), "flow-items/player-age"),
+      boundedRead(db.rpc("get_mfl_last_age_turn", { p_min_players: 200 }), "flow-items/mfl-last-age-turn"),
+    ])
+    if (ageRes.error) return { ok: false, error: String(ageRes.error.message ?? ageRes.error) }
+    if (turnRes.error) return { ok: false, error: String(turnRes.error.message ?? turnRes.error) }
+    const d = ageRes.data as { age: number | null; read_at: string } | null
+    if (!d || d.age == null) return { ok: true, value: null }
+    const turn = typeof turnRes.data === "string" ? turnRes.data : null
+    const before = turn !== null && new Date(d.read_at).getTime() < new Date(turn).getTime()
+    return { ok: true, value: { age: Number(d.age), read_at: d.read_at, beforeTurnAt: before ? turn : null } }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }

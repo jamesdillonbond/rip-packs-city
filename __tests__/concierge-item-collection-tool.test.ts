@@ -428,3 +428,21 @@ describe("2026-12-11 — MFL day by day", () => {
     expect(b.day_by_day).toBeUndefined()
   })
 })
+
+describe("2026-12-11 — Packs MFL sold", () => {
+  const row = { templateId: 7, name: "Rare Pack", packType: "RARE", sold: 90, usd: 13439, medianUsd: 159.99, buyers: 40, opened: 80, firstSoldAt: "2026-11-12T00:00:00Z", lastSoldAt: "2026-12-11T00:00:00Z" }
+
+  it("asks for 30 days, names an unread type plainly, keeps the no-odds rule; three states; never for BALLERZ", async () => {
+    let asked: number | undefined
+    const out = (await runItemCollectionTool({ collectionId: "mfl" }, null, deps({ readMflPackDrops: async (n?: number) => { asked = n; return { ok: true, value: [row, { ...row, templateId: null, name: null }] } } }))) as any
+    expect(asked).toBe(30)
+    expect(out.packs_sold_by_mfl).toMatchObject({ status: "ok", page: "https://rpc.test/mfl/overview#pack-drops" })
+    expect(out.packs_sold_by_mfl.types[0]).toMatchObject({ name: "Rare Pack", sold: 90, middle_price_usd: 159.99 })
+    expect(out.packs_sold_by_mfl.types[1].name).toBe("Pack type not read")
+    expect(out.packs_sold_by_mfl.rule).toContain("never state odds")
+    const bad = (await runItemCollectionTool({ collectionId: "mfl" }, null, deps({ readMflPackDrops: async () => ({ ok: false, error: "x" }) }))) as any
+    expect(bad.packs_sold_by_mfl).toEqual({ status: "unavailable", message: expect.stringContaining("never say MFL sold no Packs") })
+    const b = (await runItemCollectionTool({ collectionId: "ballerz" }, null, deps({ readMflPackDrops: async () => ({ ok: true, value: [row] }) }))) as any
+    expect(b.packs_sold_by_mfl).toBeUndefined()
+  })
+})
