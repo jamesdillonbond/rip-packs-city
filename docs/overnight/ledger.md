@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 5:21 PM PT — 🗄 migration `20261212012113` — 3 All Day parallels get their game date from All Day's own record; #262 down to residue (Cowork cloud; Trevor: "Keep going")
+
+- Re-read the 12 series-9 All Day editions with no `game_date` from nflallday.com/edition/<id> in Trevor's Chrome. 4643–4645 (Rachaad White, Ground Greatness (Parallel)): 2025-10-05, Seahawks vs Buccaneers — teams already stored, date written. The 8 Rookie Debut: Signature Edition rows list one team twice on All Day and 4214 reads "Invalid date" there — left NULL by rule.
+- #262's "every new season" half retired: issuance ended 2026-05-13, so no new placeholder plays can be minted.
+- **Revert:** `UPDATE editions e SET game_date = b.game_date FROM audit_20261211_allday_parallel_game_date_backup b WHERE e.id = b.id;` then drop the backup.
+
 ### 2026-12-11 · 5:20 PM PT — 🧪 tests — component render tests for the trade-in auction board, Panini Set Completers and Candy Market history, so the component-coverage ratchet holds (Cowork cloud; CI "Component coverage — merge + coverage ratchet" red on `491ab7a`)
 
 - **Found:** the merge job failed lines 93.63 / functions 88.68 / statements 90.31 against 93.75 / 89.30 / 90.85: new client components with no render test (`TradeInAuctionsClient`, mine; `PaniniSetCompletersClient`, another session's 12-11 board, 0 %; `CandyMarketHistory`, 0 %).
