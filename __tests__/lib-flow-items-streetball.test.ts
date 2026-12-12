@@ -109,10 +109,14 @@ describe("Rumble entries", () => {
     expect(rumblePlaceLabel(rows.find((r) => r.ballerId === 9483)!)).toBe("won, 3 in the field")
     expect(rumblePlaceLabel(rows.find((r) => r.ballerId === 1283)!)).toBe("finished 2nd of 3")
     expect(rumblePlaceLabel(rows[0])).toBe("entered, 1 in the field so far")
+    expect(rumblePlaceLabel(rows[0], 10)).toBe("entered, 1 in the field so far")
+    expect(rumblePlaceLabel({ ...rows[0], week: 4 }, 10)).toBe("entered with 1 in the field; that week was never decided on chain")
   })
 
   it("an answer with no Rumble list reads as none, the racks still parsed", () => {
     expect(parseSummary(raw, "t").rumble).toEqual([])
+    expect(parseSummary(raw, "t").rumbleWeek).toBeNull()
+    expect(parseSummary({ ...raw, rumbleWeek: "10" }, "t").rumbleWeek).toBe(10)
   })
 })
 

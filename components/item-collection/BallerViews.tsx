@@ -339,7 +339,7 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
             <ul style={{ margin: "0 0 8px", paddingLeft: 18 }} data-rumble-entries={rumble.length}>
               {rumble.map((e) => (
                 <li key={`${e.week}-${e.index}`} style={muted}>
-                  {`Rumble week ${e.week}: ${rumblePlaceLabel(e)}, power ${e.power}`}
+                  {`Rumble week ${e.week}: ${rumblePlaceLabel(e, streetball?.ok ? streetball.value.rumbleWeek : null)}, power ${e.power}`}
                   {e.sneakerId === null ? ", no Sneaker" : (
                     <>
                       {", laced "}

@@ -238,6 +238,8 @@ export interface StreetballSummary {
   champs: StreetballChamp[]
   /** Every Rumble entry of every week, newest week first. */
   rumble: StreetballRumbleEntry[]
+  /** The Rumble's current week (null when the answer did not carry it). */
+  rumbleWeek: number | null
 }
 
 const intOrNull = (v: unknown): number | null => (typeof v === "string" && /^\d{1,7}$/.test(v) ? Number(v) : null)
@@ -255,7 +257,7 @@ export function parseSummary(raw: unknown, readAt: string): StreetballSummary {
   }))
   champs.sort((a, b) => b.week - a.week)
   const rumble = rumbleEntries(Array.isArray(d.rumble) ? (d.rumble as Array<Record<string, unknown>>) : [])
-  return { readAt, today: n(d.today), pickupGames: n(d.pickupGames), horseChallenges: n(d.horseChallenges), shootoutRacks: n(d.shootoutRacks), racks, champs, rumble }
+  return { readAt, today: n(d.today), pickupGames: n(d.pickupGames), horseChallenges: n(d.horseChallenges), shootoutRacks: n(d.shootoutRacks), racks, champs, rumble, rumbleWeek: d.rumbleWeek == null ? null : n(d.rumbleWeek) }
 }
 
 /** Pure: raw entries → entries with their place in a resolved week (score high to low, earlier entry first on a tie). */
@@ -320,9 +322,16 @@ export function rumbleForSneaker(s: StreetballSummary, nftId: number): Streetbal
   return s.rumble.filter((r) => r.sneakerId === nftId)
 }
 
-/** "won", "2nd of 7", or "entered (week not decided yet)". */
-export function rumblePlaceLabel(e: StreetballRumbleEntry): string {
-  if (e.place === null) return `entered, ${e.entrants} in the field so far`
+/**
+ * "won, 7 in the field", "finished 2nd of 7", "entered, 2 in the field so far" (this week), or — a
+ * past week nobody resolved on chain — "entered; that week was never decided on chain".
+ */
+export function rumblePlaceLabel(e: StreetballRumbleEntry, currentWeek: number | null = null): string {
+  if (e.place === null) {
+    return currentWeek !== null && e.week < currentWeek
+      ? `entered with ${e.entrants} in the field; that week was never decided on chain`
+      : `entered, ${e.entrants} in the field so far`
+  }
   if (e.place === 1) return `won, ${e.entrants} in the field`
   const suf = (k: number) => (k % 100 >= 11 && k % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][k % 10] ?? "th")
   return `finished ${e.place}${suf(e.place)} of ${e.entrants}`

@@ -217,7 +217,7 @@ export async function SneakerDetail({ templateId, nftId }: { templateId: number 
                 <li key={`${e.week}-${e.index}`} style={muted}>
                   {`Laced in Rumble week ${e.week} by `}
                   {tpl !== undefined ? <Link href={ballerHref(tpl)} prefetch={false}>{name}</Link> : name}
-                  {` (${e.team}, power ${e.power}): ${rumblePlaceLabel(e)}.`}
+                  {` (${e.team}, power ${e.power}): ${rumblePlaceLabel(e, streetball?.ok ? streetball.value.rumbleWeek : null)}.`}
                 </li>
               )
             })}

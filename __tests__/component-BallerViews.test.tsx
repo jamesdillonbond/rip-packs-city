@@ -313,6 +313,7 @@ describe("BallerDetail — rarity, official page, slab, Streetball (2026-12-11)"
     ],
     champs: [],
     rumble: [] as Array<Record<string, unknown>>,
+    rumbleWeek: 10,
   })
 
   it("states the rarity rank with its method, and links the Baller's page on ballerz.com by number", async () => {
@@ -370,6 +371,7 @@ describe("BallerzOverviewPanels — rarest and Streetball (2026-12-11)", () => {
     racks: [{ day: 20766, player: "0x2d03fb6a06690a82", ballerId: 9483, ballerNumber: 2623, points: 24 }],
     champs: [{ week: 2, player: "0x371b35bf4d4c9001", ballerId: 1283, ballerNumber: 1100, team: "Phoenix Skulls", entrants: 5 }],
     rumble: [],
+    rumbleWeek: 10,
   }
 
   it("lists the rarest Ballerz, and says so when that read failed", async () => {
@@ -442,7 +444,7 @@ describe("BallerDetail — Sneakerz to lace up (2026-12-11)", () => {
 // 2026-12-11: a Baller's weekly Rumble entries, with the Sneaker it laced (read from the chain).
 describe("BallerDetail — Rumble entries (2026-12-11)", () => {
   const located = { ...profile, nft: { nft_id: 8809, holder_address: "0xab08c6d1bd71756a", holder_checked_at: null, username: null, label: null } }
-  const sum = (rumble: Array<Record<string, unknown>>) => ({ ok: true, value: { readAt: "t", today: 20799, pickupGames: 0, horseChallenges: 0, shootoutRacks: 0, racks: [], champs: [], rumble } })
+  const sum = (rumble: Array<Record<string, unknown>>) => ({ ok: true, value: { readAt: "t", today: 20799, pickupGames: 0, horseChallenges: 0, shootoutRacks: 0, racks: [], champs: [], rumble, rumbleWeek: 3 } })
   it("lists each week's place, power and the Sneaker it laced; no Sneaker says so", async () => {
     reads.profile.mockResolvedValue({ ok: true, value: located })
     streetball.summary.mockResolvedValue(sum([
@@ -453,7 +455,8 @@ describe("BallerDetail — Rumble entries (2026-12-11)", () => {
     expect(out).toContain('data-rumble-entries="2"')
     expect(out).toContain("Rumble week 3: finished 2nd of 5, power 352")
     expect(out).toContain("Sneaker NFT #33052")
-    expect(out).toContain("Rumble week 1: entered, 2 in the field so far, power 339, no Sneaker.")
+    // Week 1 is past (current week 3) and was never resolved: it says so, never "so far".
+    expect(out).toContain("Rumble week 1: entered with 2 in the field; that week was never decided on chain, power 339, no Sneaker.")
   })
 })
 
