@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 1:20 AM PT — 📝 docs — overnight pass: GREEN (0 trust breaches), 0 shipped (idle: no-work); rwfc route-only fix reads healthy on its first night (jobid 303 avg 29 s vs 206–316 s); `allday-version-premiums` self-cleared (board-census green on `7457ebf`); kills 10:05 PM → 1:05 AM PT 0 (vs 6/7); NEW queued: Candy Printing Premiums logs its designed large-set skip as an error (top Vercel group, 20 lines) (Cowork cloud, scheduled overnight pass)
+
+- Handoff: `docs/handoff-2026-12-12-overnight-pass.md`; metrics: `docs/overnight/metrics-latest.json`. No DB or code change. Revert: none needed (docs only).
+
 ### 2026-12-11 · 10:19 PM PT — 🗄 migration 20261212061946 audit_20261211_rwfc_cap_route_only_count_once (Trevor approved the apply)
 Follow-up to 20261211222320: the 500-holder-row step cap now applies only under a statement_timeout ≤ 60 s (the wmc-fmv-populate route); pg_cron jobid 303 (600 s) is back to 5 editions per step with no holder count, and where the cap applies each edition is counted once (`_rwfc_recent.holders`). Why: the 2:23 PM change took jobid 303 from 69–157 s to 206–316 s avg (4–8 PM PT) and 42 % of the instance's dirtied blocks 4:50–9:15 PM PT. Live prosrc md5 461af2c1… = file; anon/authenticated EXECUTE false. Pin re-written (red on 3 planted defects), DB suite 335/335, preflight green. Watch: jobid 303 durations 12-12 4–8 PM PT < ~160 s; route statement-timeout kills stay 0.
 Revert: re-apply the function from supabase/migrations/20261211222320_audit_20261211_rwfc_steps_by_holder_rows.sql (CREATE OR REPLACE only), point supabase/tests/refresh_wmc_fmv_changed.sql and the db-invariants-drift-guard registry back at it.
