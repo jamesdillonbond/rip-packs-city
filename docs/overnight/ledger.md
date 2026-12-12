@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 5:52 PM PT — ⚡ code — concierge reads NFL All Day supply (`get_insight_board` board `allday_supply`) (Cowork cloud; Trevor: "Keep going")
+
+- New board on the concierge's `get_insight_board`: per-tier minted / burned / sealed in packs / collector-held / locked from the daily supply record (`fetchAllDaySupply`, same read as the scarcity page's panel), with `issuance_ended`, `has_history` and `*_since_base` that stay null until the record has an earlier day (the tool text forbids a "since" figure before then). Before this the concierge had no All Day burn / sealed-pack totals to answer from.
+- Tests: `allday-final-supply.test.tsx` pins the board in the enum and the route; the 54 concierge test files pass.
+- **Revert:** revert this commit (by message).
+
 ### 2026-12-11 · 6:20 PM PT — ⚡ code — CI repair: the binder imports `sneakerHref` from pure `lib/flow-items/format.ts`, not from the server reader (Cowork cloud)
 
 - **Why:** CI on `7391e33` red on `client-modules-never-reach-lib-supabase` — the "use client" binder reached `lib/supabase` through `sneakerz-read.ts`. Census by hand 5:40 PM PT ok: 20,595 Sneakerz located in 3,743 wallets, Ballerz unchanged (9,776 read).
