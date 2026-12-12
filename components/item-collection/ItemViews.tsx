@@ -60,6 +60,8 @@ import {
   readMflUnpulledPool,
   readMflDailyActivity,
   type MflDailyRow,
+  readMflPackDrops,
+  type MflPackDropRow,
   readMflRatingRarity,
   LISTING_BOARD_MIN_COMPS,
   LISTING_BOARD_DEFAULT_MAX_AGE,
@@ -543,6 +545,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
   if (!cid) return null
   const isMfl = collection.id === "mfl"
   const dailyP = isMfl ? readMflDailyActivity(DAILY_DAYS) : null
+  const dropsP = isMfl ? readMflPackDrops(30) : null
   const [overview, recent, top, ladder, clubs, packReturns, packResale, pulls, squads, pool, risers] = await Promise.all([
     readItemOverview(cid, 30),
     readSales(cid, { limit: 15 }),
@@ -557,6 +560,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
     isMfl ? readMflRatingRisers(8, 12) : Promise.resolve(null),
   ])
   const daily = dailyP ? await dailyP : null
+  const drops = dropsP ? await dropsP : null
   const transfers = overview.ok ? kinds0(isMfl).reduce((a, k) => a + (overview.value.byKind[k]?.transfers ?? 0), 0) : 0
   const [ballerFacets, ballerSummary, ballerBoard, ballerAsks, ballerExtras] = isMfl
     ? [null, null, null, null, null]
@@ -625,6 +629,13 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
           <h2 style={h2}>Player prices by rating</h2>
           <p style={{ ...muted, marginBottom: 12 }}>Median sale over the last 30 days, by rating at the time of sale and position group. Sales count in brackets; cells with fewer than 3 sales are left blank. One-cent transfers between wallets are not counted.</p>
           {ladder.ok ? <CompLadder rows={ladder.value} /> : <Unavailable what="Player prices" />}
+        </section>
+      ) : null}
+
+      {isMfl && drops ? (
+        <section className="rpc-card" style={card} aria-label="Packs MFL sold" id="pack-drops">
+          <h2 style={h2}>Packs MFL sold · 30 days</h2>
+          {drops.ok ? <PackDropsPanel rows={drops.value} /> : <Unavailable what="MFL's own Pack sales" />}
         </section>
       ) : null}
 
@@ -777,6 +788,49 @@ function DailyActivityPanel({ rows, accent }: { rows: MflDailyRow[]; accent: str
           </table>
         </div>
       </details>
+    </div>
+  )
+}
+
+/** MFL's own Pack sales by type (2026-12-11). Biggest by dollars first. */
+function PackDropsPanel({ rows }: { rows: MflPackDropRow[] }) {
+  if (rows.length === 0) return <p style={muted} data-state="empty">MFL sold no Packs itself in the last 30 days.</p>
+  const sorted = [...rows].sort((a, b) => b.usd - a.usd)
+  const total = rows.reduce((a, r) => a + r.usd, 0)
+  const sold = rows.reduce((a, r) => a + r.sold, 0)
+  const opened = rows.reduce((a, r) => a + r.opened, 0)
+  const cell: React.CSSProperties = { padding: "6px 8px", textAlign: "right", whiteSpace: "nowrap" }
+  return (
+    <div data-panel="mfl-pack-drops">
+      <p style={{ ...muted, marginBottom: 12 }}>
+        {`${formatCount(sold)} Packs sold by MFL itself for ${formatCurrency(total)}; ${formatCount(opened)} of them are already opened. The price is the middle sale — MFL has changed some prices during the month. A Pack's type is read from its mint, so Packs opened right after the sale are counted too.`}
+      </p>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ ...muted, width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th style={{ ...cell, textAlign: "left" }}>Pack</th>
+              <th style={cell}>Price</th>
+              <th style={cell}>Sold</th>
+              <th style={cell}>Buyers</th>
+              <th style={cell}>Opened</th>
+              <th style={cell}>Last sold</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((r) => (
+              <tr key={r.templateId ?? "unknown"} style={{ borderTop: "1px solid var(--rpc-border)" }}>
+                <td style={{ ...cell, textAlign: "left", whiteSpace: "normal" }}>{r.name ?? (r.templateId !== null ? `Pack type ${r.templateId}` : "Type not read")}</td>
+                <td style={cell}>{formatCurrency(r.medianUsd)}</td>
+                <td style={cell}>{formatCount(r.sold)}</td>
+                <td style={cell}>{formatCount(r.buyers)}</td>
+                <td style={cell}>{r.sold > 0 ? `${Math.round((r.opened / r.sold) * 100)}%` : "—"}</td>
+                <td style={cell}>{timeAgo(r.lastSoldAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

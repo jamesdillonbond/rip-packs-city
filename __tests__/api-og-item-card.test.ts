@@ -52,7 +52,7 @@ describe("GET /api/og/item", () => {
   it("a Player: its art, name, positions and rating", async () => {
     state.item = { ok: true, value: { kind: "player", nft_id: 400764, name: "Laurens Zwaan", image_url: "https://d13e14gtps4iwl.cloudfront.net/players/v2/400764/card.png?co=63", overall: 63, positions: ["CB", "RB"], division: null } }
     await GET(req("collection=mfl&kind=player&id=400764"))
-    expect(state.opts).toMatchObject({ eyebrow: "MFL · PLAYER", title: "Laurens Zwaan", subtitle: "CB / RB", statLabel: "Rating", statValue: "63", artFailed: false })
+    expect(state.opts).toMatchObject({ eyebrow: "MFL · PLAYER", title: "Laurens Zwaan", subtitle: "CB / RB", statLabel: "Rating", statValue: "63", artFailed: false, heroShape: "portrait" })
     expect((state.opts!.images as string[]).length).toBe(1)
   })
 

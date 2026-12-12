@@ -64,6 +64,7 @@ export async function GET(req: NextRequest) {
     accent,
     images: image ? [image] : [],
     artFailed: art !== null && image === null,
+    heroShape: k === "player" ? "portrait" : "square",
     ...stat,
   })
 }

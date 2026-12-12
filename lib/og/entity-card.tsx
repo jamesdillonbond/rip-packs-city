@@ -36,6 +36,12 @@ export interface EntityOgOpts {
    * on the long cache.
    */
   readFailed?: boolean
+  /**
+   * The single-hero frame. "square" (default) crops the art to 440×440, right for a Moment still.
+   * "portrait" (2026-12-11, MFL Player cards) draws a 360×540 frame and fits the whole art in it —
+   * a square crop of a portrait trading card cut off the Player's head.
+   */
+  heroShape?: "square" | "portrait"
 }
 
 export async function renderEntityOg(opts: EntityOgOpts): Promise<ImageResponse> {
@@ -53,6 +59,7 @@ export async function renderEntityOg(opts: EntityOgOpts): Promise<ImageResponse>
   const wanted = (opts.images || []).filter(Boolean).slice(0, 4)
   const imgs = await ogImageDataUris(wanted)
   const single = imgs.length <= 1
+  const portrait = single && opts.heroShape === "portrait"
   // ⚠ "ASKED AND GOT NOTHING", not "has no art". A card with no art to draw is
   // in a stable, correct state and keeps the long cache; a card whose every
   // upstream failed is a blank that must not outlive the outage that caused it.
@@ -77,8 +84,8 @@ export async function renderEntityOg(opts: EntityOgOpts): Promise<ImageResponse>
       ) : single ? (
         <div
           style={{
-            width: 440,
-            height: 440,
+            width: portrait ? 360 : 440,
+            height: portrait ? 540 : 440,
             border: `4px solid ${accent}`,
             borderRadius: 16,
             overflow: "hidden",
@@ -89,7 +96,7 @@ export async function renderEntityOg(opts: EntityOgOpts): Promise<ImageResponse>
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={imgs[0]} alt="" width={440} height={440} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          <img src={imgs[0]} alt="" width={portrait ? 360 : 440} height={portrait ? 540 : 440} style={{ width: "100%", height: "100%", objectFit: portrait ? "contain" : "cover" }} />
         </div>
       ) : (
         <div style={{ width: 460, height: 460, display: "flex", flexWrap: "wrap", gap: 12 }}>

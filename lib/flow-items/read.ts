@@ -1678,3 +1678,40 @@ export async function readMflDailyActivity(days = 30): Promise<Read<MflDailyRow[
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
 }
+
+export interface MflPackDropRow {
+  templateId: number | null
+  name: string | null
+  packType: string | null
+  sold: number
+  usd: number
+  medianUsd: number
+  buyers: number
+  opened: number
+  firstSoldAt: string
+  lastSoldAt: string
+}
+
+/**
+ * MFL's own (primary) Pack sales by Pack type (get_mfl_pack_drops, 2026-12-11). The type comes
+ * from the Pack's mint when the sale row lacks it; a row with no type at all is kept (templateId
+ * null) so the totals still add up to the overview's "sold by MFL itself" line.
+ */
+export async function readMflPackDrops(days = 30): Promise<Read<MflPackDropRow[]>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_pack_drops", { p_days: days }), "flow-items/mfl-pack-drops")
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    const num = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v))
+    const rows: MflPackDropRow[] = []
+    for (const r of data as Array<Record<string, unknown>>) {
+      const sold = num(r.sold), usd = num(r.usd), med = num(r.median_usd), buyers = num(r.buyers), opened = num(r.opened)
+      if (sold === null || usd === null || med === null || buyers === null || opened === null || typeof r.first_sold_at !== "string" || typeof r.last_sold_at !== "string") {
+        return { ok: false, error: "pack drops: unexpected shape" }
+      }
+      rows.push({ templateId: num(r.template_id), name: (r.name as string | null) ?? null, packType: (r.pack_type as string | null) ?? null, sold, usd, medianUsd: med, buyers, opened, firstSoldAt: r.first_sold_at, lastSoldAt: r.last_sold_at })
+    }
+    return { ok: true, value: rows }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}

@@ -53,3 +53,26 @@ describe("readMflDailyActivity", () => {
     expect((await readMflDailyActivity(1)).ok).toBe(false)
   })
 })
+
+import { readMflPackDrops } from "@/lib/flow-items/read"
+
+describe("readMflPackDrops", () => {
+  const row = { template_id: "98", name: "Limited Pack", pack_type: "LIMITED", sold: 478, usd: "6901.22", median_usd: "14.99", buyers: 231, opened: 472, first_sold_at: "2026-11-18T22:00:28Z", last_sold_at: "2026-12-10T14:29:39Z" }
+
+  it("parses rows and keeps a row whose type was not read (template null) so totals still add up", async () => {
+    state.queue.push({ data: [row, { ...row, template_id: null, name: null, pack_type: null, sold: 2 }], error: null })
+    const r = await readMflPackDrops(30)
+    expect(state.calls.at(-1)).toEqual(["get_mfl_pack_drops", { p_days: 30 }])
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.value[0]).toMatchObject({ templateId: 98, usd: 6901.22, medianUsd: 14.99, opened: 472 })
+    expect(r.value[1]).toMatchObject({ templateId: null, name: null, sold: 2 })
+  })
+
+  it("an error or a malformed row is a failed read, never an empty board", async () => {
+    state.queue.push({ data: null, error: { message: "timeout" } })
+    expect((await readMflPackDrops()).ok).toBe(false)
+    state.queue.push({ data: [{ ...row, sold: null }], error: null })
+    expect((await readMflPackDrops()).ok).toBe(false)
+  })
+})
