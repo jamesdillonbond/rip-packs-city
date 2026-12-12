@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:35 PM PT — 🗄 migration `20261212033404` + ⚡ code — MFL overview: "Biggest buyers · 7 days"; concierge test typing fix (Cowork cloud; Trevor: "Do it all")
+
+- New `get_mfl_top_buyers(days, limit)` (service_role only, ~1.9k buffers): every recorded purchase incl. Packs bought from MFL, one-cent transfers and MFL/excluded accounts left out; buyers ranked by USD with their biggest buy. Overview panel `#buyers` links each buyer to their binder; failed read = unavailable, never an empty board.
+- Fix: `__tests__/concierge-item-collection-tool.test.ts` literal types (`as const`) — the 7:33 PM commit typechecked red.
+- Revert: `drop function public.get_mfl_top_buyers(integer, integer);` + revert the code commit (find by message "MFL overview: Biggest buyers").
+
 ### 2026-12-11 · 7:35 PM PT — 🗄 migration `20261212032739` + ⚡ code — NFL All Day Version Premiums board (Cowork cloud; Trevor: "Keep going")
 
 - **What:** `/insights/allday-version-premiums` + `/api/public/insights/allday-version-premiums` — Top Shot's Parallel Premiums brought to All Day from REAL SALES: each scarcer version of a play (a /25 parallel, a Legendary /30) priced by its median sale over 180 days against the widest version's median, both sides ≥ 3 sales. `get_allday_version_premiums(p_days, p_min_sales)` (service role, SECDEF, anon revoked; 55 rows on 12-11, median 2.5×, ~143 ms). Summary cards per comparison (median of ≥ 3 plays). Registry, sitemap (122 → 123), hub card, llms.txt, smoke list; default OG card from the registry. Tests: `allday-version-premiums.test.tsx`, `api-public-insights-allday-version-premiums.test.ts`.
