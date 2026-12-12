@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:44 PM PT — 🗄 migration `20261212034404` + ⚡ code — Panini: today's three refreshes log to `pipeline_runs` + cadence watches; overview links the two new boards (Cowork cloud; Trevor: "Do it all")
+
+- **DB:** logged wrappers `run_panini_set_completers_step_logged(90)`, `run_panini_new_collectors_logged()`, `run_panini_product_first_sales_logged()` (SECURITY DEFINER, anon EXECUTE revoked; bodies unchanged — a failed or killed body is logged ok=false with its error). Jobs `rpc-panini-set-completers` / `-new-collectors` / `-product-first-sales` re-scheduled on the wrappers, same names and times (new jobids 1011 / 1012 / 1013). `pipeline_cadence_watchlist` rows `panini-set-completers-step` (40 / 120 min), `panini-new-collectors` and `panini-product-first-sales` (1560 / 2940 min), info. First logged run: product first sales ok, 77 rows, 13.2 s.
+- **Code:** Panini overview's boards card links Set completers and New collectors (test re-pinned).
+- **Revert:** see the migration header (re-schedule each job on its old command, drop the wrappers, delete the three watchlist rows); revert the code commit.
+
 ### 2026-12-11 · 7:44 PM PT — ⚡ code — Candy: DC licence-ended note on the DC brand page + concierge; concierge reads Candy Set Completers and the ICON buyback board (Cowork cloud; Trevor: "Do it all")
 - **DC:** `/candy-mlb/property/dc` shows "Candy's DC Comics licence has ended, so no new DC releases are coming. The comics already minted stay on the chain and keep trading." with its source (Candy CEO Tad Smith, TokenPost, December 2026 — https://www.tokenpost.com/news/business/69443). One module, `lib/candy/licence-notes.ts`; the concierge's Candy line carries the same text and is told never to promise new DC drops. Other brands: no note.
 - **Concierge `get_insight_board`:** new boards `candy_set_completers` (the public route) and `candy_buyback` (`candy_buyback_board`, service role; answers say the cards are what Candy STILL holds, never the total ever sold back; a failed read is an error). The Top-Shot-only `set_completers` refused on a Candy question now names `candy_set_completers`.
