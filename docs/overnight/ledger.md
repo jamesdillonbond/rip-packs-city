@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:30 PM PT — 🗄 migration `20261212032833` + ⚡ code — MFL binder: "Listed on MFL" (Cowork cloud; Trevor: "Do it all")
+
+- New `get_mfl_wallet_listings(address)` (service_role only) + index on `mfl_open_listings_cache(seller_address)`: a wallet's listings in the latest listings census, cheapest first, sold-since dropped; null when the census is >30 h old.
+- `/api/flow-items/holdings` (MFL) returns `listed` with three states (ok / stale / unavailable); the binder shows "Listed on MFL: N Players, from $X" collapsed, the 20 cheapest, worded as listings created in the 3 days before RPC's last read.
+- Revert: `drop function public.get_mfl_wallet_listings(text); drop index public.mfl_open_listings_cache_seller_idx;` + revert the code commit (find by message "MFL binder: Listed on MFL").
+
 ### 2026-12-11 · 7:25 PM PT — 🧪 tests — unit coverage ratchet back over its floor: `lib/panini/product.ts` readers tested (Cowork cloud; CI "merge + coverage ratchet" red on `b36e69c` / `1a1f995` / `f0b5cee`)
 
 - Global coverage read functions 93.59 % (floor 93.6) and statements 91.77 % (floor 91.8). `lib/panini/product.ts` sat at ~39 % statements, and this evening's `readPaniniProductFirstSale` added more untested lines. New `__tests__/lib-panini-product-reads.test.ts` (12 tests: every reader's ok / empty / failed states) takes the file to ~97 %.
