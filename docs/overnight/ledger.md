@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 7:57 PM PT — ⚡ code — Panini Set Completers: set / sport filters (JSON twin + concierge) (Cowork cloud; Trevor: "Do it all")
+
+- `/api/public/insights/panini-set-completers?set=<set or product name, partial>&sport=<exact>`; `get_insight_board` board `panini_set_completers` passes `set` / `sport`, so "who's closest to completing Base Prizms Gold?" answers that set instead of the top of the board. Wildcards and `or()` syntax are dropped from the input. Tests extended.
+- **Revert:** revert the commit.
+
 ### 2026-12-11 · 7:57 PM PT — 🗄 migration `20261212034722` + ⚡ code — UFC Fights link each fight to the fighter's UFC Strike Moment from it (Cowork cloud; Trevor: "Do it all")
 
 - **DB:** `get_ufc_fighter_fights` v2 — the fighter's Moment fights (`get_ufc_moment_fight` per edition) are read once; each recent fight carries `moment_edition_key` / `moment_set_name`, plus `fights_with_moments` and `moment_fights` (every UFC bout with a Moment, newest first, ≤ 20). Live prosrc re-read before the replace (`98332f2f…` = 20261212024424); new md5 `30e8bcc1…` = file body; anon EXECUTE false. Read back: Oliveira 4 fights with a Moment (newest UFC 289 vs Dariush), Jon Jones 4, Shogun Rua 2, Bruno Silva 1; max across all 371 fighters is 4.
