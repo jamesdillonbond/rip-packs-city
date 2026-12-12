@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-11 · 6:46 PM PT — 🗄 migration `20261212024202` — MFL age multipliers fit by age AT SALE across a season turn (Cowork cloud; Trevor: "Keep going" on the MFL roadmap)
+
+- `mfl_refresh_age_multipliers()` (CREATE OR REPLACE, ACL unchanged, anon=false) now moves a sale's age band by one year when `get_mfl_last_age_turn()` falls between the sale and the age read (−1 sold before / read after; +1 read before / sold after). Body otherwise verbatim from live (md5 5047db14…).
+- No-change control: identical fit with no turn (5 bands, 6,267 sales, 3.500 / 2.000 / 1.309 / 0.963 / 0.500). Positive control (rolled back, planted turn 30 days ago): bands shift (182 / 862 / 1,571 / 1,468 / 2,184 sales). ⚠ One run takes ~54 s of its 90 s `statement_timeout` — unchanged by this edit, worth watching as sales grow.
+- Revert: re-apply the body from `20261206234516_audit_20261206_mfl_risers_catalog_browser_age_comps.sql`.
+
 ### 2026-12-11 · 6:44 PM PT — ⚡ code — All Day "Other Versions": price premium vs the widest version (Cowork cloud; Trevor: "Keep going")
 
 - **What:** each scarcer version card now shows its price as a multiple of the widest-mint version ("3.0× vs /299"), the All Day reading of Top Shot's premium-vs-Standard pill; shown only at ≥ 1.3× (Top Shot's `isPremiumShown`), never when either price is unknown or zero. `withPremiums()` in `lib/allday/edition-versions.ts`; tests in `__tests__/lib-allday-edition-versions.test.ts` (planted defect: allowing a $0 base reds the unknown-price case).
