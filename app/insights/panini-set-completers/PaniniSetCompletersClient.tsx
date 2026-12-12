@@ -11,6 +11,7 @@ import Link from "next/link"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
 import { sectionEmptyCopy } from "@/lib/entity/section-empty-copy"
 import { scrollRegion } from "@/lib/a11y/scroll-region"
+import { textIncludes } from "@/lib/filter-match"
 import {
   PANINI_SET_COMPLETERS_METHOD,
   paniniCollectorHref,
@@ -49,9 +50,9 @@ export default function PaniniSetCompletersClient({
   }, [data.rows])
 
   const rows = useMemo(() => {
-    const qn = query.trim().toLowerCase()
+    const qn = query.trim()
     const r = data.rows.filter((x) => (sport === "all" || x.sport === sport)
-      && (!qn || x.set_name.toLowerCase().includes(qn) || (x.product_name ?? "").toLowerCase().includes(qn)))
+      && (!qn || textIncludes(x.set_name, qn) || textIncludes(x.product_name, qn)))
     r.sort((a, b) => {
       if (sort === "one_away") return b.one_away - a.one_away || b.completers - a.completers
       if (sort === "holders") return b.holders - a.holders || b.completers - a.completers
