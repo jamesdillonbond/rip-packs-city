@@ -423,12 +423,12 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "get_player_games",
-    description: "A player's most recent games — ESPN box-score line, fantasy points, how that compares with their season average — beside that collection's player market cap the day before and the day after each game. Call it for 'how did X play last night', 'how has X been playing', 'did X's big game move his Moments / cards', 'is X's market cap reacting to his games'. Covers NBA, WNBA, NFL, MLB and eight soccer leagues (LaLiga, Premier League, Serie A, Bundesliga, Ligue 1, MLS, Liga Portugal, Eredivisie) from October 2026 (LaLiga from August). The name is resolved to the PERSON first; an ambiguous name returns candidates — ask which. status 'not_linked' means no feed is tied to that person (retired, an unread league, or a shared name) — say so, never that they did not play. When you mention a market-cap move, give its supply note when present, and never present one game as proof that performance moved the price. Not for Disney Pinnacle or UFC.",
+    description: "A player's most recent games — ESPN box-score line, fantasy points, how that compares with their season average — beside that collection's player market cap the day before and the day after each game. Call it for 'how did X play last night', 'how has X been playing', 'did X's big game move his Moments / cards', 'is X's market cap reacting to his games'. Covers NBA, WNBA, NFL, MLB and eight soccer leagues (LaLiga, Premier League, Serie A, Bundesliga, Ligue 1, MLS, Liga Portugal, Eredivisie) from October 2026 (LaLiga from August). The name is resolved to the PERSON first; an ambiguous name returns candidates — ask which. status 'not_linked' means no feed is tied to that person (retired, an unread league, or a shared name) — say so, never that they did not play. When you mention a market-cap move, give its supply note when present, and never present one game as proof that performance moved the price. For UFC (collectionId ufc) it returns the fighter's UFC record, next bout and last fights from ESPN instead of box scores and market cap — use it for 'who does X fight next', 'what is X's record', 'did X win'. Not for Disney Pinnacle.",
     input_schema: {
       type: "object" as const,
       properties: {
         name: { type: "string", description: "The player's name as the user typed it." },
-        collectionId: { type: "string", description: "nba-top-shot, nfl-all-day, laliga-golazos, candy-mlb or panini-blockchain. Defaults to the page's active collection, else nba-top-shot." },
+        collectionId: { type: "string", description: "nba-top-shot, nfl-all-day, laliga-golazos, candy-mlb, panini-blockchain or ufc (a fighter's UFC record, next bout and last fights). Defaults to the page's active collection, else nba-top-shot." },
         limit: { type: "number", description: "How many recent games (default 5, max 15)." },
       },
       required: ["name"],

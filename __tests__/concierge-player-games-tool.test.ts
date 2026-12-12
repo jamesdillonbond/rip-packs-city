@@ -11,7 +11,7 @@ import {
 // The concierge's get_player_games tool (2026-11-08). Pins: Top Shot / All Day / Candy are read
 // by the RESOLVED PERSON (the All Day slug "josh-allen" carries two ESPN ids — the QB and an
 // unlinked namesake — and only the person key separates them); Golazos / Panini by the market-cap
-// slug; Pinnacle / UFC refused without a read; and the four honest states (error, not_linked,
+// slug; Pinnacle refused without a read; UFC reads the fighter's UFC fights by player id (2026-12-11); and the four honest states (error, not_linked,
 // ambiguous, no_games) never collapse into "did not play" or a fabricated line.
 
 const calls: Array<{ fn: string; args: any }> = []
@@ -77,11 +77,11 @@ describe("get_player_games — what it reads", () => {
 })
 
 describe("get_player_games — refusals read nothing", () => {
-  it("refuses Pinnacle and UFC without a read", async () => {
-    for (const c of ["disney-pinnacle", "ufc"]) {
-      const out = await runPlayerGamesTool({ name: "x", collectionId: c }, "nba-top-shot", deps())
-      expect(out.status).toBe("not_applicable")
-    }
+  // 2026-12-11 re-pin: UFC used to be refused ("not linked to fight results") — it now reads the fighter's UFC
+  // fights (get_ufc_fighter_fights), so only Pinnacle is refused without a read. UFC's states are pinned below.
+  it("refuses Pinnacle without a read", async () => {
+    const out = await runPlayerGamesTool({ name: "x", collectionId: "disney-pinnacle" }, "nba-top-shot", deps())
+    expect(out.status).toBe("not_applicable")
     expect(calls).toHaveLength(0)
   })
 
@@ -183,5 +183,42 @@ describe("get_player_games — wired into the concierge", () => {
   it("hands the RESOLVED person id to the tool, not a name", () => {
     const branch = SRC.slice(SRC.indexOf('if (toolName === "get_player_games")'))
     expect(branch.slice(0, 1500)).toMatch(/playerId: resolution\.player\.id/)
+  })
+})
+describe("get_player_games — UFC fighters (2026-12-11)", () => {
+  beforeEach(() => { calls.length = 0; rpcData = null; rpcError = null })
+  const OK = {
+    status: "ok", athlete_name: "Charles Oliveira", fights: 37, wins: 25, losses: 11,
+    next: { event_name: "UFC 335: Oliveira vs. Lopes", event_at: "2026-12-12T22:00:00+00:00", opponent_name: "Diego Lopes", weight_class: "Lightweight", rounds: 5 },
+    recent: [{ event_name: "UFC 326", event_date: "2026-03-07", opponent_name: "Max Holloway", weight_class: "Lightweight", result: "W", end_period: 5, end_clock: "5:00" }],
+  }
+  it("reads get_ufc_fighter_fights by the resolved player id and returns record, next bout and fights", async () => {
+    rpcData = OK
+    const out = await runPlayerGamesTool({ name: "oliveira", collectionId: "ufc", limit: 3 }, "nba-top-shot", deps())
+    expect(calls).toEqual([{ fn: "get_ufc_fighter_fights", args: { p_player_id: "p-luka", p_limit: 3 } }])
+    expect(out.status).toBe("ok")
+    expect(out.ufc_record).toBe("25–11–1")
+    expect((out.next_fight as any).opponent).toBe("Diego Lopes")
+    expect((out.fights as any[])[0]).toMatchObject({ result: "W", ended: "R5 5:00" })
+  })
+  it("a failed or malformed read is an error, never 'no fights'", async () => {
+    rpcError = { message: "boom" }
+    expect((await runPlayerGamesTool({ name: "x", collectionId: "ufc" }, "nba-top-shot", deps())).status).toBe("error")
+    rpcError = null
+    rpcData = { status: "ok" }
+    expect((await runPlayerGamesTool({ name: "x", collectionId: "ufc" }, "nba-top-shot", deps())).status).toBe("error")
+  })
+  it("unmatched and ambiguous never become a record", async () => {
+    rpcData = { status: "unmatched" }
+    const a = await runPlayerGamesTool({ name: "x", collectionId: "ufc" }, "nba-top-shot", deps())
+    expect(a.status).toBe("not_linked")
+    expect(a.ufc_record).toBeUndefined()
+    rpcData = { status: "ambiguous" }
+    expect((await runPlayerGamesTool({ name: "x", collectionId: "ufc" }, "nba-top-shot", deps())).status).toBe("ambiguous")
+  })
+  it("a person stop reads nothing", async () => {
+    const out = await runPlayerGamesTool({ name: "Marvin Harrison", collectionId: "ufc" }, "nba-top-shot", deps())
+    expect(out.status).toBe("ambiguous")
+    expect(calls).toHaveLength(0)
   })
 })

@@ -26,6 +26,10 @@ export type UfcFightCardFighter = {
   topFmvUsd: number | null
   topFmvEditionKey: string | null
   topFmvSetName: string | null
+  /** UFC record coming INTO this card (ESPN; get_ufc_fight_card v2, 20261212032902). null = not in the payload. */
+  ufcFights: number | null
+  ufcWins: number | null
+  ufcLosses: number | null
 }
 
 export type UfcFightCardBout = {
@@ -72,6 +76,9 @@ function parseFighter(raw: unknown): UfcFightCardFighter | null {
     topFmvUsd: num(r.top_fmv_usd),
     topFmvEditionKey: str(r.top_fmv_edition_key),
     topFmvSetName: str(r.top_fmv_set_name),
+    ufcFights: num(r.ufc_fights),
+    ufcWins: num(r.ufc_wins),
+    ufcLosses: num(r.ufc_losses),
   }
 }
 
@@ -156,4 +163,16 @@ export function cardFighterKeys(card: UfcFightCard): Set<string> {
 export function fightCardShortName(eventName: string): string {
   const i = eventName.indexOf(":")
   return (i > 0 ? eventName.slice(0, i) : eventName).trim()
+}
+
+/**
+ * "UFC 25–11–1" (third number = draws and no contests), "UFC debut" for 0 fights, or null when the payload does
+ * not carry a record or it is inconsistent (a record we cannot read is not shown, never shown as 0–0).
+ */
+export function fighterRecordLine(f: Pick<UfcFightCardFighter, "ufcFights" | "ufcWins" | "ufcLosses">): string | null {
+  const { ufcFights: n, ufcWins: w, ufcLosses: l } = f
+  if (n == null || w == null || l == null || n < 0 || w < 0 || l < 0 || w + l > n) return null
+  if (n === 0) return "UFC debut"
+  const other = n - w - l
+  return `UFC ${w}–${l}${other > 0 ? `–${other}` : ""}`
 }

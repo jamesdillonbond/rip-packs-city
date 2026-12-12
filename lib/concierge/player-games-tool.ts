@@ -9,7 +9,9 @@
 //                                player_identities), never the bare name
 //   Golazos / Panini           → keyed on the market-cap name slug through their
 //                                one-person crosswalks (no league id exists for them)
-//   Disney Pinnacle / UFC      → not applicable (characters; a closed market)
+//   UFC Strike                 → the fighter's UFC fights (2026-12-11): record, next bout, last fights from
+//                                ESPN's UFC scoreboard via get_ufc_fighter_fights (no market-cap pairing)
+//   Disney Pinnacle            → not applicable (characters)
 //
 // Honesty (four states, never collapsed):
 //   error       the read failed — the model says it could not check
@@ -22,6 +24,7 @@
 
 import { getCollectionByUrlSlug } from "@/lib/collection-slug"
 import { marketCapKey, marketMove, round2, statLine, type RecentGamesResult } from "@/lib/player-recent-games"
+import { parseUfcFighterFights, ufcFinishLine, ufcRecordLine } from "@/lib/ufc-fighter-fights"
 
 // The pure helpers moved to lib/player-recent-games.ts (shared with the player page's
 // Recent Games section); re-exported so existing imports keep working.
@@ -41,7 +44,6 @@ export interface PlayerGamesToolDeps {
 
 const NOT_APPLICABLE: Record<string, string> = {
   disney_pinnacle: "Disney Pinnacle pins are characters, not athletes — there are no games to read.",
-  ufc_strike: "UFC Strike is not linked to fight results, and its market is closed (no market cap to compare).",
 }
 
 export const PLAYER_GAMES_METHOD =
@@ -67,6 +69,8 @@ export async function runPlayerGamesTool(
 
   const person = await deps.resolvePerson(info.id, name)
   if (person.status === "stop") return person.payload
+
+  if (info.dbSlug === "ufc_strike") return runUfcFights(person, limit, deps)
 
   const slugs = Array.from(new Set([person.slug, marketCapKey(person.label), marketCapKey(name)].filter((s) => s && s.length > 0)))
   const byPerson = info.dbSlug === "nba_top_shot" || info.dbSlug === "nfl_all_day" || info.dbSlug === "candy_mlb"
@@ -125,5 +129,51 @@ export async function runPlayerGamesTool(
       market: marketMove(g),
     })),
     method: PLAYER_GAMES_METHOD,
+  }
+}
+export const UFC_FIGHTS_METHOD =
+  "Fights are ESPN's UFC results (every UFC event since 1993). The record counts completed UFC bouts only — Dana White's Contender Series is a tryout and is left out; the third number, when present, is draws and no contests together. " +
+  "The fighter is matched through their own UFC Strike editions (each Moment names a fight), so two fighters who share a name are never merged. There is no market-cap pairing for UFC."
+
+/** UFC Strike: the fighter's UFC fights (get_ufc_fighter_fights). Same four honesty states as the game feed. */
+async function runUfcFights(
+  person: { playerId: string | null; label: string },
+  limit: number,
+  deps: PlayerGamesToolDeps,
+): Promise<Record<string, unknown>> {
+  if (!person.playerId) {
+    return { status: "not_linked", player: person.label, collection: "ufc_strike", message: `${person.label} is not a UFC Strike fighter RPC can match to ESPN's UFC results. Say that — do not say they have no fights.` }
+  }
+  const { data, error } = await deps.supabase.rpc("get_ufc_fighter_fights", { p_player_id: person.playerId, p_limit: limit })
+  const parsed = error ? ({ ok: false } as const) : parseUfcFighterFights(data)
+  if (!parsed.ok) {
+    return { status: "error", player: person.label, message: "The fight record could not be read just now — say you could not check, never that the fighter has no fights." }
+  }
+  if (parsed.status === "ambiguous") {
+    return { status: "ambiguous", player: person.label, collection: "ufc_strike", message: `More than one ESPN fighter matches ${person.label} — ask which one and never combine their fights.` }
+  }
+  if (parsed.status !== "ok") {
+    return { status: "not_linked", player: person.label, collection: "ufc_strike", message: `No UFC fight record is linked to ${person.label}. Say that — do not say they have no fights.` }
+  }
+  const d = parsed.data
+  return {
+    status: d.fights === 0 && !d.next ? "no_games" : "ok",
+    player: person.label,
+    espn_name: d.athleteName,
+    collection: "ufc_strike",
+    ufc_record: d.fights > 0 ? ufcRecordLine(d) : null,
+    ufc_fights: d.fights,
+    next_fight: d.next
+      ? { event: d.next.eventName, starts_at: d.next.eventAt, opponent: d.next.opponentName, weight_class: d.next.weightClass, rounds: d.next.rounds }
+      : null,
+    fights: d.recent.map((f) => ({
+      date: f.eventDate,
+      event: f.eventName,
+      opponent: f.opponentName,
+      result: f.result,
+      weight_class: f.weightClass,
+      ended: ufcFinishLine(f),
+    })),
+    method: UFC_FIGHTS_METHOD,
   }
 }

@@ -13,7 +13,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { editionHref, momentSubjectHref } from "@/lib/entity-href"
-import { boutWinner, fightCardWhen, fightersWithMoments, parseUfcFightCard, type UfcFightCard, type UfcFightCardBout, type UfcFightCardFighter } from "@/lib/ufc-fight-card"
+import { boutWinner, fightCardWhen, fightersWithMoments, fighterRecordLine, parseUfcFightCard, type UfcFightCard, type UfcFightCardBout, type UfcFightCardFighter } from "@/lib/ufc-fight-card"
 
 export const FIRST_BOUTS = 5
 
@@ -55,6 +55,11 @@ function Fighter({ f, isWinner, decided, align }: { f: UfcFightCardFighter; isWi
           : <span className="rpc-heading" style={{ fontSize: "var(--text-sm)", color: "var(--rpc-text-secondary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span>}
         {isWinner && align === "left" && <WinBadge />}
       </div>
+      {fighterRecordLine(f) && (
+        <div className="rpc-mono" data-testid="ufc-fight-card-record" style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-secondary)", lineHeight: 1.4 }}>
+          {fighterRecordLine(f)}
+        </div>
+      )}
       <div className="rpc-mono" style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)", lineHeight: 1.4 }}>
         {askHref && f.minAskUsd != null
           ? <Link href={askHref} prefetch={false} style={{ color: "inherit", textDecoration: "underline dotted" }} title={f.cheapestSetName ?? undefined}>{fighterLine(f)}</Link>

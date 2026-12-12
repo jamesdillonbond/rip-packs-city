@@ -88,6 +88,7 @@ import ParallelTierSwitcher from "@/components/entity/ParallelTierSwitcher"
 import { MarketplaceStatusBanner } from "@/components/marketplace-status"
 import { isMarketClosed } from "@/lib/market-closed"
 import { isUfcAptosBinder } from "@/lib/ufc-aptos"
+import UfcFightWeekNote from "@/components/ufc/UfcFightWeekNote"
 import { fetchUfcAptosEditionFloor, ufcAptosPctListed, type UfcAptosFloor, type UfcAptosSupply } from "@/lib/ufc-aptos-floor"
 import { fmvBasis, isAskDerivedFmv } from "@/lib/fmv-basis"
 import { readCappedByExternalId } from "@/lib/fmv-capped"
@@ -1174,6 +1175,10 @@ export default async function EditionPage(
         </p>
       )}
 
+      {/* 2026-12-11: fight week — this fighter is on the next UFC card (or fought in the last 30 h). Decorative. */}
+      {isUfc && (detail.player_page_name || detail.player_name) && (
+        <UfcFightWeekNote fighterName={(detail.player_page_name || detail.player_name) as string} fighterHref={playerHref} />
+      )}
       <section style={{ marginTop: 14, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
         <StatCell
           label="Current FMV"

@@ -38,7 +38,7 @@ export interface RecentGamesResult {
   mcap_now: number | null
 }
 
-/** Collections with a game feed. Pinnacle (characters) and UFC (closed market, no fight feed) have none. */
+/** Collections with a game feed. Pinnacle (characters) has none; UFC fighters get their own "UFC Fights" section (lib/ufc-fighter-fights.ts). */
 export const RECENT_GAMES_COLLECTIONS = new Set(["nba_top_shot", "nfl_all_day", "candy_mlb", "laliga_golazos", "panini_blockchain"])
 
 /** Collections read by the RESOLVED PERSON (players.id → player_identities); the rest by name slug through a one-person crosswalk. */
