@@ -18,7 +18,7 @@ vi.mock("@/lib/og/img-data", () => ({
   },
 }))
 
-import { challengeCardData, entryLine, renderChallengeCard } from "@/app/api/og/trophy-challenge/[slug]/route"
+import { challengeCardData, closesLine, entryLine, renderChallengeCard, ruleLine } from "@/app/api/og/trophy-challenge/[slug]/route"
 import { generateMetadata } from "@/app/trophy-challenges/[slug]/page"
 
 const payload = (n: number) => ({
@@ -115,5 +115,22 @@ describe("board card token (#239)", () => {
     expect(challengeBoardToken(repinned)).not.toBe(t)
     expect(challengeBoardToken(null)).toBeNull()
     expect(challengeBoardToken({ challenge: {} })).toBeNull()
+  })
+})
+
+describe("the empty card's rule and close lines (12-12)", () => {
+  it("states the one-player rule and the team minimum", () => {
+    expect(ruleLine({ player_names: ["CJ McCollum"], team_minimum: { count: 3, team_names: ["Portland Trail Blazers"], label: "his Blazers years" } }))
+      .toBe("6 CJ McCollum pieces · 3 from his Blazers years")
+    expect(ruleLine({ player_names: ["Damian Lillard"] })).toBe("6 Damian Lillard pieces")
+    expect(ruleLine({})).toBeNull()
+  })
+  it("says the close time in Pacific", () => {
+    expect(closesLine("2026-12-15T02:00:00+00:00")).toBe("Closes Mon, Dec 14 · 6:00 PM PT")
+    expect(closesLine(null)).toBeNull()
+  })
+  it("an empty board gets its own card key, so a stored empty card re-renders", () => {
+    const empty = { challenge: { title: "X" }, entries: [], entry_count: 0 }
+    expect(challengeBoardToken(empty)).not.toBe(challengeBoardToken({ ...empty, entry_count: 1 }))
   })
 })

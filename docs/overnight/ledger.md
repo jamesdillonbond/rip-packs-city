@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 4:40 PM PT — ⚡ code — an empty challenge board's preview card says the rule and the close time (Cowork cloud; Trevor: "a link that has a social media link preview")
+- **What:** `/api/og/trophy-challenge/[slug]` empty state draws "6 CJ McCollum pieces · 3 from his Blazers years", "Top Shot Moments + Panini cards — enter on Rip Packs City" and "Closes Mon, Dec 14 · 6:00 PM PT" (from `rules` / `ends_at`; the close line is true before and after the open, so a stored card cannot go stale on it). `challengeBoardToken` adds an `empty-v2` pin at 0 entries so the stored blank card re-renders. Tests in `trophy-challenge-link-preview`.
+- **Revert:** revert the code commit.
+
 ### 2026-12-12 · 4:37 PM PT — ⚡ code — menu and /help point at Blazers Legends: 3J (Cowork cloud; Trevor: go live by 6 PM)
 - **What:** `lib/ia.ts` Collectors item "Dame Time challenge" → "Blazers Legends: 3J challenge" (`/trophy-challenges/blazers-legends-3j`); `groupForPath` keeps every `/trophy-challenges/*` board in Collectors, so Dame Time's board keeps its highlight. `/help` names the current challenge and links Dame Time as the first.
 - **DB (same time):** `trophy_challenges` row `blazers-legends-3j` set active, starts 12-12 6:00 PM PT, ends 12-14 6:00 PM PT; it opens on its own (dashboard Enter appears at 6; the board says "Opens …" until then).

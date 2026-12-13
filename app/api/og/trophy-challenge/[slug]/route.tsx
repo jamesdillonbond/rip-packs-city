@@ -26,6 +26,7 @@ import { fullCardHeaders, ogCardKey, serveStoredCard } from "@/lib/og/card-store
 import { cleanCardToken } from "@/lib/og/card-url"
 import { hiResThumb, tierAccent } from "@/lib/trophy/slab-style"
 import { isChallengeSlug } from "@/lib/trophy/challenge-link"
+import { parseChallengeRules } from "@/lib/trophy/challenge-rules"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -34,7 +35,7 @@ const RED = "#E03A2F" // brand-exception: OG images cannot read CSS custom prope
 
 type Entry = { username: string; slab: Record<string, unknown> | null }
 export type ChallengeCardData =
-  | { kind: "ok"; title: string; tagline: string | null; entryCount: number; entries: Entry[] }
+  | { kind: "ok"; title: string; tagline: string | null; entryCount: number; entries: Entry[]; ruleLine: string | null; closesLine: string | null }
   | { kind: "missing" }
   | { kind: "failed" }
 
@@ -51,7 +52,28 @@ export function challengeCardData(raw: unknown): ChallengeCardData {
     slabs.sort((a: any, b: any) => (a.slot ?? 9) - (b.slot ?? 9))
     return { username: String(e?.username ?? ""), slab: slabs[0] ?? null }
   })
-  return { kind: "ok", title, tagline: typeof d.challenge?.tagline === "string" ? d.challenge.tagline : null, entryCount, entries }
+  return {
+    kind: "ok", title, tagline: typeof d.challenge?.tagline === "string" ? d.challenge.tagline : null, entryCount, entries,
+    ruleLine: ruleLine(d.challenge?.rules), closesLine: closesLine(d.challenge?.ends_at),
+  }
+}
+
+/** "6 CJ McCollum pieces · 3 from his Blazers years" — what the empty card says to do (12-12). Null: nothing to say. */
+export function ruleLine(rules: unknown): string | null {
+  const r = parseChallengeRules(rules)
+  if (r.playerNames.length !== 1) return null
+  const tm = r.teamMinimum
+  return `6 ${r.playerNames[0]} pieces${tm ? ` · ${tm.count} from ${tm.label}` : ""}`
+}
+
+/** "Closes Mon, Dec 14 · 6:00 PM PT" — true before and after the open, so a stored card never goes stale on it. */
+export function closesLine(endsAt: unknown): string | null {
+  if (typeof endsAt !== "string") return null
+  const d = new Date(endsAt)
+  if (Number.isNaN(d.getTime())) return null
+  const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric" }).format(d)
+  const time = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" }).format(d)
+  return `Closes ${day} · ${time} PT`
 }
 
 /** The line under the title. Never a zero we did not read; zero we DID read invites. */
@@ -181,8 +203,20 @@ export async function renderChallengeCard(slug: string): Promise<Response> {
                 </div>
               ))
             ) : (
-              <div style={{ display: "flex", fontSize: 34, color: "rgba(255,255,255,0.6)", letterSpacing: 2 }}>
-                SHOW OFF YOUR SIX — ENTER ON RIP PACKS CITY
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>
+                {card.ruleLine ? (
+                  <div style={{ display: "flex", fontSize: 44, fontWeight: 900, letterSpacing: 2, color: "#fff" }}>
+                    {card.ruleLine.toUpperCase()}
+                  </div>
+                ) : null}
+                <div style={{ display: "flex", fontSize: 30, color: "rgba(255,255,255,0.6)", letterSpacing: 2 }}>
+                  TOP SHOT MOMENTS + PANINI CARDS — ENTER ON RIP PACKS CITY
+                </div>
+                {card.closesLine ? (
+                  <div style={{ display: "flex", marginTop: 6, fontSize: 24, fontFamily: fam.mono, color: RED, letterSpacing: 2 }}>
+                    {card.closesLine.toUpperCase()}
+                  </div>
+                ) : null}
               </div>
             )}
           </div>

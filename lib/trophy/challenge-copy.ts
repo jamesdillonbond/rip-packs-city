@@ -21,7 +21,10 @@ export function challengeBoardToken(raw: unknown): string | null {
       pins.push({ slot: i * 10 + Number(s?.slot ?? 0), moment_id: `${String(e?.username ?? "")}:${String(s?.moment_id ?? "")}` })
     }
   })
-  pins.push({ slot: 999, moment_id: `n${typeof d.entry_count === "number" ? d.entry_count : d.entries.length}` })
+  const n = typeof d.entry_count === "number" ? d.entry_count : d.entries.length
+  pins.push({ slot: 999, moment_id: `n${n}` })
+  // 12-12: the empty card started saying the rule and the close time; a new key so stored empty cards re-render.
+  if (n === 0) pins.push({ slot: 998, moment_id: "empty-v2" })
   return pinsToken(pins)
 }
 
