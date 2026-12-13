@@ -317,7 +317,9 @@ const SENTINEL_MAX_DELTA_NAMES = 6;
  * productive defect class, committed inside an alarm.
  */
 export type SentinelPrevious =
-  | { ok: true; names: string[]; at: string | null }
+  // `critical` + `status` feed the EMAIL rule (sentinelShouldEmail). Optional so
+  // a hand-built previous without them reads as "unknown", never as "was clear".
+  | { ok: true; names: string[]; at: string | null; critical?: string[]; status?: SentinelOverallStatus }
   // `at` is present when a previous sweep row WAS read but its names were not
   // usable: the delta is unavailable, the gap is still measurable (R77).
   | { ok: false; reason: string; at?: string | null };
@@ -397,6 +399,10 @@ async function queryPreviousSweep(supabase: any, nowIso: string): Promise<Sentin
         ok: true,
         names: [...c, ...w].map((n) => String(n)),
         at: prevRow.started_at ?? null,
+        critical: c.map((n: unknown) => String(n)),
+        // Derived from the SAME arrays as `names`, not from `extra.status`, so the
+        // two can never disagree about one row.
+        status: c.length ? "CRITICAL" : w.length ? "WARN" : "ALL CLEAR",
       };
     }
   } catch (e: any) {
@@ -496,6 +502,49 @@ export function sentinelShouldNotify(args: {
   const changed =
     nonOk.some((n) => !prev.has(n)) || previous.names.some((n) => !now.has(n));
   return changed ? { notify: true, reason: "changed" } : { notify: false, reason: "unchanged" };
+}
+
+export type SentinelOverallStatus = "ALL CLEAR" | "WARN" | "CRITICAL";
+
+export function sentinelOverallStatus(checks: Array<{ status: string }>): SentinelOverallStatus {
+  if (checks.some((c) => c.status === "critical")) return "CRITICAL";
+  if (checks.some((c) => c.status === "warn")) return "WARN";
+  return "ALL CLEAR";
+}
+
+/**
+ * Whether this sweep should EMAIL. Stricter than `sentinelShouldNotify`, which
+ * still governs Telegram unchanged.
+ *
+ * 2026-12-13: the sentinel emailed 34 times in 48 h (0 of them CRITICAL) — WARN
+ * set churn plus the 6-hourly restatement. Resend's free tier is 100 emails/day
+ * SHARED with user sign-in (magic-link) mail, so ops noise spent the budget that
+ * lets users log in. Email now sends only when:
+ *   - the overall status CHANGED (ALL CLEAR ↔ WARN ↔ CRITICAL), or
+ *   - a check went critical that was not critical on the previous sweep.
+ * Over the same 48 h that is 7 emails, not 34.
+ *
+ * ⚠ An unreadable previous sweep emails ONLY if this sweep has a critical check:
+ * failing open on WARN would restore hourly email for as long as the read fails,
+ * and Telegram already fails open for that case.
+ */
+export function sentinelShouldEmail(args: {
+  checks: Array<{ name: string; status: string }>;
+  previous: SentinelPrevious;
+}): { email: boolean; reason: string } {
+  const { checks, previous } = args;
+  const status = sentinelOverallStatus(checks);
+  const critNow = checks.filter((c) => c.status === "critical").map((c) => c.name);
+  if (!previous.ok || !previous.status || !previous.critical) {
+    return critNow.length
+      ? { email: true, reason: "critical-previous-unavailable" }
+      : { email: false, reason: "previous-unavailable" };
+  }
+  if (status !== previous.status) return { email: true, reason: `status:${previous.status}->${status}` };
+  const prevCrit = new Set(previous.critical);
+  const newlyCritical = critNow.filter((n) => !prevCrit.has(n));
+  if (newlyCritical.length) return { email: true, reason: "newly-critical" };
+  return { email: false, reason: "status-unchanged" };
 }
 
 /**
@@ -3444,11 +3493,7 @@ async function runSentinelWithin(clock: WallBudgetClock) {
 
   const hasCritical = checks.some((c) => c.status === "critical");
   const hasWarn = checks.some((c) => c.status === "warn");
-  const overallStatus = hasCritical
-    ? "CRITICAL"
-    : hasWarn
-      ? "WARN"
-      : "ALL CLEAR";
+  const overallStatus = sentinelOverallStatus(checks);
 
   const report = {
     timestamp: now.toISOString(),
@@ -3516,7 +3561,12 @@ async function runSentinelWithin(clock: WallBudgetClock) {
       report.notifications.push(tg.ok ? "telegram" : `telegram-FAILED:${tg.reason}`);
     }
 
-    {
+    // Email has its own, stricter rule (status change or newly-critical) —
+    // see sentinelShouldEmail. Telegram above is unchanged.
+    const emailDecision = sentinelShouldEmail({ checks, previous });
+    if (!emailDecision.email) {
+      report.notifications.push(`email-suppressed:${emailDecision.reason}`);
+    } else {
       const emailSubject = `${statusEmoji} RPC Sentinel: ${overallStatus} - ${countLine}`;
       const rows = checks
         .map(

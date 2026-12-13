@@ -95,7 +95,7 @@ describe("readPreviousSweep — the one read standing between the checks and the
       answeringClient([{ started_at: "2026-09-18T15:34:00Z", extra: { warn: ["Dune Spend"], critical: [] } }]),
       "2026-09-18T16:39:00Z",
     )
-    expect(prev).toEqual({ ok: true, names: ["Dune Spend"], at: "2026-09-18T15:34:00Z" })
+    expect(prev).toEqual({ ok: true, names: ["Dune Spend"], at: "2026-09-18T15:34:00Z", critical: [], status: "WARN" })
   })
 
   it("keeps the existing failure arms (read error → UNAVAILABLE with the reason)", async () => {

@@ -1750,7 +1750,11 @@ describe("POST /api/sentinel — records its own run durably", () => {
     // Delivery outcome, not delivery intent. This is the field that makes a
     // silently-dead alert channel falsifiable.
     expect(extra.notifications).toContain("telegram")
-    expect(extra.notifications).toContain("email")
+    // 2026-12-13: email sends only on a status change / newly-critical check
+    // (sentinelShouldEmail). This fixture's previous sweep is unreadable and the
+    // verdict is ALL CLEAR, so email is correctly withheld — and the record must
+    // still SAY so, with the reason, rather than carry no email entry at all.
+    expect(extra.notifications).toContain("email-suppressed:previous-unavailable")
   })
 
   it("carries the BREACHING CHECK NAMES out, not just a count", async () => {

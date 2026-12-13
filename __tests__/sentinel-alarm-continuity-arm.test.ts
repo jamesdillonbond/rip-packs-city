@@ -81,7 +81,7 @@ describe("the previous read skips rows the RUNNER wrote", () => {
       limit: async () => ({ data: rows, error: null }),
     }
     const prev = await readPreviousSweep(chain, "2026-09-18T19:04:07Z")
-    expect(prev).toEqual({ ok: true, names: ["Dune Spend"], at: "2026-09-18T12:04:07Z" })
+    expect(prev).toEqual({ ok: true, names: ["Dune Spend"], at: "2026-09-18T12:04:07Z", critical: [], status: "WARN" })
     expect(summariseContinuity(prev, "2026-09-18T19:04:07Z", formatPT).detail).toContain("BLIND for 7h 0m")
   })
 })
