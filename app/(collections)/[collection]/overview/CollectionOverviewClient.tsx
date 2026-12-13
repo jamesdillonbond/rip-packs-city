@@ -993,6 +993,9 @@ export default function CollectionOverviewClient({
             <Link href="/insights/panini-new-collectors" data-testid="panini-overview-new-collectors" className="rpc-mono rpc-tap44" style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-primary)", textDecoration: "none" }}>
               New collectors →
             </Link>
+            <Link href="/insights/panini-top-of-market" data-testid="panini-overview-top-of-market" className="rpc-mono rpc-tap44" style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-primary)", textDecoration: "none" }}>
+              Top of market →
+            </Link>
           </div>
         </section>
       )}

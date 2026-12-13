@@ -305,6 +305,14 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     publicApi: true,
   },
   {
+    slug: "panini-top-of-market",
+    kind: "dataset",
+    name: "Panini Top of Market",
+    description:
+      "The 50 most valuable Panini Blockchain digital cards by RPC's published price, listed only when at least three sales stand behind it — with each card's sales on record, last sale and lowest confirmed ask.",
+    publicApi: true,
+  },
+  {
     slug: "panini-premiums",
     kind: "dataset",
     name: "Panini Premiums",

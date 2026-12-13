@@ -123,6 +123,8 @@ describe("Panini overview", () => {
     // 2026-12-11: the two Panini collector boards.
     expect(screen.getByTestId("panini-overview-set-completers").getAttribute("href")).toBe("/insights/panini-set-completers")
     expect(screen.getByTestId("panini-overview-new-collectors").getAttribute("href")).toBe("/insights/panini-new-collectors")
+    // 2026-12-13: Top of Market.
+    expect(screen.getByTestId("panini-overview-top-of-market").getAttribute("href")).toBe("/insights/panini-top-of-market")
   })
 
   it("no-change control: Top Shot still renders its 24h volume and its insider detectors", async () => {

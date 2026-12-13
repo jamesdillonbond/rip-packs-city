@@ -62,6 +62,7 @@ Each board is a schema.org Dataset (or WebApplication for the wallet tools); mos
 - /insights/panini-squeeze — Panini WC Prizm Squeeze. Which 2026 Panini Prizm World Cup cards are still sealed — remaining supply, rip %, FMV and sealed-dollar exposure.
 - /insights/panini-set-completers — Panini Set Completers. Every Panini set ranked by collectors holding a card of every player in it, one card away, and the leading username (counts are floors). JSON: /api/public/insights/panini-set-completers.
 - /insights/panini-new-collectors — Panini New Collectors. Collectors making their first Panini marketplace purchase each month, what they spend, gateway products and players, and how many come back (newest months still arriving). JSON: /api/public/insights/panini-new-collectors.
+- /insights/panini-top-of-market — Panini Top of Market. The 50 most valuable Panini cards by RPC's published price, listed only when at least three sales stand behind it; counted sales, last sale and lowest confirmed ask per card. JSON: /api/public/insights/panini-top-of-market.
 - /insights/panini-premiums — Panini Premiums. What numbered Panini parallels command over the common base, and what #1 / perfect-mint serials sold for.
 
 ## Cross-collection hubs

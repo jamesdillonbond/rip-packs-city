@@ -384,6 +384,7 @@ export const COLLECTIONS: Collection[] = [
     // 2026-11-23 (Panini parity pass): dated RPC changes, each in the ledger — the same rule as the other
     // collections' news (no coverage stats dressed as news).
     news: [
+      { title: "Top of Market", date: "2026-12-13", summary: "A new board ranks the most valuable Panini cards by RPC's price. A card is listed only when at least three sales stand behind it, and each row shows its last sale and lowest confirmed ask.", url: "/insights/panini-top-of-market" },
       { title: "New Collectors", date: "2026-12-11", summary: "A new board tracks who is entering Panini each month: collectors making their first marketplace purchase, what they spend, the products and players that bring them in, and how many come back.", url: "/insights/panini-new-collectors" },
       { title: "Set Completers and your rank in every set", date: "2026-12-11", summary: "See who is closest to finishing each Panini set, on a new board and on every set page. Enter your Panini username on the Sets tab to see how many players you hold in each set and where you rank.", url: "/insights/panini-set-completers" },
       { title: "Rookie cards board", date: "2026-11-23", summary: "A new Rookie cards tab ranks every player whose Panini cards are flagged rookie card — across every product and sport — with their FMV total, cheapest live ask and last 30 days of sales.", url: "/insights/panini-squeeze?tab=rookies" },

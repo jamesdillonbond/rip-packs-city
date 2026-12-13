@@ -566,6 +566,15 @@ const CARDS: Card[] = [
           cta: "Open Panini new collectors",
           available: true,
         },
+        {
+          slug: "/insights/panini-top-of-market",
+          eyebrow: "Panini · Live",
+          title: "Panini Top of Market",
+          blurb:
+            "The most valuable Panini Blockchain cards by RPC's published price — listed only when at least three sales stand behind it, with each card's last sale and lowest confirmed ask.",
+          cta: "Open Panini top of market",
+          available: true,
+        },
       ]
     : []),
 ]
