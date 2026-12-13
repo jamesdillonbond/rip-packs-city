@@ -121,6 +121,17 @@ describe("suggestCategoryNames", () => {
     expect(suggestCategoryNames("Lorcana TCG", live)).toEqual(["Lorcana"])
     expect(suggestCategoryNames("Riftbound: League of Legends Trading Card Game", live)).toEqual(["Riftbound"])
   })
+  it("ranks the best match first, not the first match in TCGCSV order (live run 12-13)", () => {
+    // The first live run listed five names sharing only "card"/"game" for Riftbound, because
+    // it took the first five matches in category order.
+    const many = [
+      "Boardgames", "Cardfight Vanguard", "Future Card BuddyFight", "Card Sleeves", "Card Storage Tins",
+      "Weiss Schwarz", "Riftbound League of Legends TCG",
+    ]
+    expect(suggestCategoryNames("Riftbound: League of Legends Trading Card Game", many)[0]).toBe(
+      "Riftbound League of Legends TCG",
+    )
+  })
   it("suggests nothing rather than something arbitrary", () => {
     expect(suggestCategoryNames("Zzz", live)).toEqual([])
     expect(suggestCategoryNames("Weiss Schwarz", live)).toEqual([])

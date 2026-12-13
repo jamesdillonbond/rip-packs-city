@@ -125,19 +125,26 @@ export function priceRow(
 }
 
 /**
- * Real TCGCSV category names that look like a seeded name which matched nothing — any
- * name sharing a word of 4+ letters with it. For the error message only: the seed is
- * corrected by a human, never by this function.
+ * Real TCGCSV category names that look like a seeded name which matched nothing — names
+ * sharing a word of 4+ letters with it, best first: ranked by how many seeded letters they
+ * share (so "Riftbound" outranks a name that only shares "card"), ties in TCGCSV order.
+ * For the error message only: the seed is corrected by a human, never by this function.
+ * (2026-12-13: the first live run listed five names sharing only "card"/"game" for
+ * Riftbound because it took the FIRST five matches, not the best.)
  */
 export function suggestCategoryNames(seeded: string, available: string[], limit = 5): string[] {
-  const words = seeded.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4)
+  const words = [...new Set(seeded.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4))]
   if (words.length === 0) return []
   return available
-    .filter((n) => {
+    .map((n, i) => {
       const l = n.toLowerCase()
-      return words.some((w) => l.includes(w))
+      const score = words.filter((w) => l.includes(w)).reduce((a, w) => a + w.length, 0)
+      return { n, i, score }
     })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || a.i - b.i)
     .slice(0, limit)
+    .map((x) => x.n)
 }
 
 export type IngestState = { game: string; snapshot_date: string | null; status: string }
