@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 8:17 AM PT — 📝 docs — X drops report archived (scheduled X draft task)
+
+- `docs/social/posts/2026-12-13/` (README + rpc-sun-1.png): the 12/13-12/20 report, five Origins Overtime Packs; drafted, not yet confirmed posted. Revert: git rm the folder.
+
 ### 2026-12-13 · 7:36 AM PT — ⚡ code — UFC "where does this Moment live" retries one Aptos indexer 429/5xx (production has no APTOS_API_KEY)
 - **Why:** `/api/ufc/moment-chain` returned "Couldn't check where this Moment lives." to 7 visitors in 12 h on `aptos indexer 429` (plus 2 on the 10 s abort). Vercel env has **no `APTOS_API_KEY`** (names listed 7:35 AM PT; the GitHub ingest carries one as a repo secret), so the site runs on the indexer's anonymous rate limit.
 - **What:** one retry after 400 ms on a 429 or 5xx, both attempts under the one 10 s bound; a 4xx is not retried; a second failure is still the honest error. `__tests__/api-ufc-moment-chain.test.ts` +2 cases, the failed-read case now asserts exactly one retry; 2 planted defects caught (no retry; retry every status). Full preflight green.
