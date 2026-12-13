@@ -153,7 +153,7 @@ async function renderShowcase(
             ) : null}
             <div style={{ display: "flex", marginTop: 26 }}>
               <div style={{ display: "flex", padding: "10px 18px", borderRadius: 999, border: `2px solid ${RED}`, fontSize: 20, fontWeight: 900, letterSpacing: 3 }}>
-                {(card.entryCount === 1 ? "1 COLLECTOR IN · YOU'RE NEXT" : `${card.entryCount} COLLECTORS IN · YOU'RE NEXT`)}
+                ENTER FREE ON RIP PACKS CITY
               </div>
             </div>
           </div>
@@ -259,7 +259,8 @@ export async function renderChallengeCard(slug: string): Promise<Response> {
                 letterSpacing: 3,
               }}
             >
-              {entryLine(card.entryCount).toUpperCase()}
+              {/* 12-12 (Trevor): no entry count on a preview. */}
+              ENTER FREE
             </div>
           </div>
 
