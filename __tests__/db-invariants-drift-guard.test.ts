@@ -50,10 +50,18 @@ const PINS = [
   },
   {
     // Added 2026-11-26 (the slab's back on UFC Strike). Every year 1993..now once, the current year again after a day;
-    // 2026-12-11: after 3 hours on a fight day, so the UFC Strike fight card shows results the same night.
+    // 2026-12-11: after 3 hours on a fight day, so the UFC Strike fight card shows results the same night;
+    // 2026-12-13: through the year 60 days out (espn_mma_newest_year), so January's card lands in December.
     fn: "espn_mma_scoreboard_dispatch",
     test: "supabase/tests/espn_mma_scoreboard_drain.sql",
-    migration: "supabase/migrations/20261212003100_audit_20261211_espn_mma_fight_day_refresh.sql",
+    migration: "supabase/migrations/20261213175647_audit_20261213_espn_mma_reads_next_year_from_november.sql",
+  },
+  {
+    // Added 2026-12-13. The newest ESPN UFC year the dispatch reads: the year 60 days out (UTC), so from ~Nov 2
+    // next year's cards land before Jan 1 (UFC 335 was 2026's last card; the next, Jan 16, had no row).
+    fn: "espn_mma_newest_year",
+    test: "supabase/tests/espn_mma_scoreboard_drain.sql",
+    migration: "supabase/migrations/20261213175647_audit_20261213_espn_mma_reads_next_year_from_november.sql",
   },
   {
     // Added 2026-11-26 (the slab's back on UFC Strike). One row per fighter per bout from ESPN's yearly UFC scoreboard, each with its opponent.

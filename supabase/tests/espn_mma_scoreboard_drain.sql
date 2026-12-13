@@ -5,6 +5,8 @@
 --       UFC scoreboard; a failed year is 'error', never a partial write;
 --   (b) the dispatch asks every year 1993..now once, and the CURRENT year again after a day — after 3 hours on a
 --       fight day (a card within 6 h ahead / 30 h behind; 20261212003100);
+--   (b3) the newest year read is the year 60 days out (UTC): from ~Nov 2 next year's cards are read before
+--       Jan 1, and that year is re-read like the current one (20261213175647; UFC 335 was 2026's last card).
 --   (c) the reader finds the edition's event — "UFC <n>" by number (UFC 30 is not UFC 300), "UFC FIGHT
 --       NIGHT MON D YYYY" by date (that UTC date or the next, never a Contender Series card) — exactly
 --       one event, then exactly one bout of the Moment's fighter in it (accents and punctuation folded);
@@ -15,7 +17,7 @@
 --
 -- The function DDL below is VERBATIM from
 -- supabase/migrations/20261126191332_audit_20261126_ufc_fight_results_lane.sql (lane, ufc_name_key),
--- supabase/migrations/20261212003100_audit_20261211_espn_mma_fight_day_refresh.sql (dispatch) and
+-- supabase/migrations/20261213175647_audit_20261213_espn_mma_reads_next_year_from_november.sql (espn_mma_newest_year, dispatch) and
 -- supabase/migrations/20261126191951_audit_20261126_ufc_moment_fight_names_and_months.sql (get_ufc_moment_fight);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
@@ -60,6 +62,14 @@ as $$
   select nullif(btrim(regexp_replace(regexp_replace(lower(extensions.unaccent(coalesce(p_name, ''))), '[.''’]', '', 'g'), '[^a-z0-9]+', ' ', 'g')), '')
 $$;
 
+CREATE OR REPLACE FUNCTION public.espn_mma_newest_year(p_at timestamptz)
+returns int
+language sql immutable
+set search_path = pg_catalog, public
+as $$
+  select extract(year from (p_at at time zone 'UTC') + interval '60 days')::int
+$$;
+
 CREATE OR REPLACE FUNCTION public.espn_mma_scoreboard_dispatch()
 returns int
 language plpgsql security definer
@@ -81,15 +91,16 @@ begin
   ) into v_fight_day;
   for r in
     select y.year
-      from generate_series(1993, extract(year from now())::int) y(year)
+      -- through the year 60 days out: from ~Nov 2 next year's cards are read before Jan 1 (20261213172000)
+      from generate_series(1993, public.espn_mma_newest_year(now())) y(year)
       left join public.espn_mma_year_fetches f on f.year = y.year
      where f.year is null
         or (f.status = 'error' and f.attempts < 3 and coalesce(f.fetched_at, f.requested_at) < now() - interval '1 hour')
         or (f.status = 'requested' and f.requested_at < now() - interval '1 hour')
-        -- the current year keeps adding events: once a day
-        or (y.year = extract(year from now())::int and f.status = 'ok' and f.fetched_at < now() - interval '1 day')
+        -- the current (and, from November, next) year keeps adding events: once a day
+        or (y.year >= extract(year from now())::int and f.status = 'ok' and f.fetched_at < now() - interval '1 day')
         -- and every 3 hours on a fight day
-        or (y.year = extract(year from now())::int and f.status = 'ok' and v_fight_day and f.fetched_at < now() - interval '3 hours')
+        or (y.year >= extract(year from now())::int and f.status = 'ok' and v_fight_day and f.fetched_at < now() - interval '3 hours')
      order by y.year desc
      limit 12
   loop
@@ -326,6 +337,12 @@ INSERT INTO public.editions VALUES
 -- (b) dispatch: every year once
 SELECT _assert(espn_mma_scoreboard_dispatch() = 12, 'b: twelve years per run');
 SELECT _assert((SELECT count(*) FROM net._test_requests WHERE url LIKE '%scoreboard?dates=' || extract(year from now())::int) = 1, 'b: newest year first');
+SELECT _assert((SELECT count(*) FROM net._test_requests WHERE url LIKE '%scoreboard?dates=' || espn_mma_newest_year(now())) = 1, 'b3: the year 60 days out is read in the first run');
+SELECT _assert((SELECT count(*) FROM net._test_requests WHERE url LIKE '%scoreboard?dates=' || (espn_mma_newest_year(now()) + 1)) = 0, 'b3: never further out');
+SELECT _assert(espn_mma_newest_year('2026-10-31T12:00Z') = 2026, 'b3: October: the current year only');
+SELECT _assert(espn_mma_newest_year('2026-11-02T12:00Z') = 2027, 'b3: from Nov 2: next year too');
+SELECT _assert(espn_mma_newest_year('2026-12-13T17:00Z') = 2027, 'b3: mid-December (UFC 335 done, next card Jan 16): next year');
+SELECT _assert(espn_mma_newest_year('2027-01-01T00:30Z') = 2027, 'b3: January: the year itself');
 UPDATE espn_mma_year_fetches SET status = 'ok', fetched_at = now();
 SELECT _assert(espn_mma_scoreboard_dispatch() = 12, 'b: the next twelve');
 UPDATE espn_mma_year_fetches SET status = 'ok', fetched_at = now();
