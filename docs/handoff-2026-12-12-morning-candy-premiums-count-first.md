@@ -80,3 +80,8 @@ Claude Code cloud session, 7:30–8:50 AM PT 12-12 (Trevor: "Do everything you c
 - **Panini Linked Walk** last result 0x1 at 9:20 PM PT, but `panini-collector-walk` wrote ok rows for every user 9:25–9:38 PM PT — the exit code is not data loss.
 - **Stranded output committed:** the 12-09 flow-ecosystem-watch entry (`docs/overnight/flow-ecosystem-watch.md`), uncommitted in the laptop tree.
 - **Still open, all dated and owned:** Candy Sunday prune 2:20 AM PT 12-13 (Cowork); job 617 stuck-resync 4:33 AM PT 12-13 (scheduled 5:30 AM PT check-in); `/nba-top-shot/collection` plain-object rejection (beacon 0 rows in 72 h); Candy Market cold read (only on a visitor's error).
+
+## Morning read, 5:30 AM PT 12-13
+
+1. **First chunked stuck-resync run (job 617, 4:33 AM PT): ✅ PASS.** `ok=true`, 452 s (under the ~460 s bound; the old body was killed at 600 s). 71 chunks, `failed_in` null, `not_reached` [], `stopped_in` Top Shot with a cursor row (`after_edition_id 530726d9…`, written 4:40 AM PT), so the next run resumes there. Fixed 3,990 rows: All Day 1,994, Top Shot 1,995, Golazos 1. ⚠ **Lead, not a finding:** Candy took 179 s of the 452 s and fixed **0** rows, and UFC 0 ms. If the next runs repeat that, Candy's stuck-row probe is the budget to cut, since it would give Top Shot ~40 % more time. Read two more runs before acting.
+2. **Candy census `extra.wmc_denorm_error`: not readable yet. My scheduling error, not a failure.** `candy-editions-ingest` runs at `10 1,4 * * *` UTC, which is **5:10 and 8:10 PM PT only**; there is no 5:10 AM run. Both 12-12 runs (5:10 and 8:10 PM PT) predate the 9:46 PM PT deploy. The first run carrying the field is 5:10 PM PT 12-13; a scheduled task reads it at 5:35 PM PT.
