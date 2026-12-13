@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 8:21 PM PT — ⚡ code — 3J email: no rarity tiers in the chase list (Trevor, after the test send: "Get rid of the rarity tier mention in the chase section, but looks good to go")
+
+- **What:** `CHALLENGE_LAUNCH_CONTENT["blazers-legends-3j"].chase` drops Legendary/Rare; series and serials stay. Test pins no tier words. Test copy went to Trevor's account email at ~8:20 PM PT (Resend 01a26da0…).
+- **Revert:** `git revert` this commit.
+
 ### 2026-12-12 · 8:16 PM PT — ⚡ code — no caption under the challenge card's showcase grid (Trevor: "Get rid of that blurb under the images … Just unnecessary and extra")
 
 - **What:** `renderShowcase` draws the "@user's entry" line only for an entry; a stored `card_showcase` draws nothing under the grid (the text stays as image alt). Token key "showcase-v3" so the stored card re-renders. Also 12-12 ~8:07 PM PT, data only: 3J `card_showcase` reordered — Panini row on top, Top Shot row below (Trevor: "put the panini on one row and top shot in the other row").

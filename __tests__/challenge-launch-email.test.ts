@@ -23,6 +23,9 @@ describe("challenge launch email", () => {
     expect(e.html).toContain(challengeUrl("blazers-legends-3j").replace(/&/g, "&amp;"))
     expect(e.subject).toMatch(/Blazers Legends: 3J/)
   })
+  it("names no rarity tier in the chase list (Trevor 12-12)", () => {
+    expect(e.text).not.toMatch(/Legendary|Rare|Fandom|Common|Ultimate/)
+  })
   it("never states how many have entered", () => {
     expect(e.html).not.toMatch(/\d+ (collectors|entries|finishers) /i)
   })
