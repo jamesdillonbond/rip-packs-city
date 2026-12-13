@@ -1,0 +1,166 @@
+// _shared/tcgcsv-sealed.ts — pure logic for the ingest-tcgcsv-sealed edge function.
+//
+// TCGCSV (https://tcgcsv.com) republishes TCGplayer's catalogue and prices daily. The
+// edge function IMPORTS this module (so vitest reaches the decisions that matter):
+//   - isSealed        which TCGplayer products count as sealed product
+//   - productType     the board's product bucket (first match wins)
+//   - priceRow        one TCGCSV price → one sealed_price_snapshots row, or null when it
+//                     carries no price at all (an unknown is NEVER written as 0)
+//   - suggestCategoryNames  when a seeded category name matches nothing, which real
+//                     TCGCSV names look like it — reported, never auto-applied
+//   - pickTarget      which game the next tick works on
+//
+// Tests: __tests__/edge-tcgcsv-sealed.test.ts.
+
+export type TcgProduct = {
+  productId: number
+  name: string
+  cleanName?: string | null
+  imageUrl?: string | null
+  url?: string | null
+  groupId: number
+  extendedData?: { name: string; value: string }[] | null
+}
+
+export type TcgPrice = {
+  productId: number
+  subTypeName?: string | null
+  marketPrice?: number | null
+  lowPrice?: number | null
+  midPrice?: number | null
+  highPrice?: number | null
+  directLowPrice?: number | null
+}
+
+/**
+ * Sealed = a TCGplayer product with no card `Number` in extendedData (singles carry
+ * Number / Rarity). Code cards are excluded — they are a single-use digital code, not
+ * sealed product anyone flips.
+ */
+export function isSealed(p: TcgProduct): boolean {
+  const ext = p.extendedData ?? []
+  const hasNumber = ext.some((e) => e?.name === "Number" && String(e.value ?? "").trim() !== "")
+  if (hasNumber) return false
+  if (/code card/i.test(p.name)) return false
+  return true
+}
+
+export const PRODUCT_TYPES = [
+  "booster_box", "booster_box_case", "etb", "booster_bundle", "collection", "tin", "blister",
+  "build_battle", "booster_pack", "deck", "vault_bundle", "other",
+] as const
+export type ProductType = (typeof PRODUCT_TYPES)[number]
+
+/** Bucket a product by name. Order matters: the first match wins. */
+export function productType(name: string): ProductType {
+  const n = name.toLowerCase()
+  if (/\bcase\b/.test(n)) return "booster_box_case"
+  if (/elite trainer box/.test(n)) return "etb"
+  if (/booster (box|display)|display box/.test(n)) return "booster_box"
+  if (/booster bundle/.test(n)) return "booster_bundle"
+  if (/vault/.test(n)) return "vault_bundle"
+  if (/build (&|and) battle/.test(n)) return "build_battle"
+  if (/\btin\b/.test(n)) return "tin"
+  if (/blister/.test(n)) return "blister"
+  if (/collection|premium|box set|gift set/.test(n)) return "collection"
+  if (/\bdeck\b/.test(n)) return "deck"
+  if (/booster pack|sleeved booster|\bpack\b/.test(n)) return "booster_pack"
+  return "other"
+}
+
+/** Pokémon Center exclusives (name match; a heuristic, not a catalogue fact). */
+export function isStoreExclusive(name: string): boolean {
+  return /pok[eé]mon center/i.test(name)
+}
+
+/** A finite number, or null. Never coerces a missing / non-numeric value to 0. */
+export function num(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) ? v : null
+}
+
+/** Days since an ISO date; +Infinity when absent or unparseable (treated as "old"). */
+export function daysSince(iso: string | null | undefined, nowMs: number): number {
+  if (!iso) return Number.POSITIVE_INFINITY
+  const t = Date.parse(iso)
+  return Number.isFinite(t) ? (nowMs - t) / 86_400_000 : Number.POSITIVE_INFINITY
+}
+
+export type SnapshotRow = {
+  product_id: string
+  snapshot_date: string
+  sub_type: string
+  market_usd: number | null
+  low_usd: number | null
+  mid_usd: number | null
+  high_usd: number | null
+  direct_low_usd: number | null
+  source: "tcgcsv_daily" | "tcgcsv_archive"
+}
+
+/**
+ * One TCGCSV price → one snapshot row, or null when the product is not in `idBySource`
+ * or the price row carries no market / low / mid price (no row = unknown; never a 0).
+ */
+export function priceRow(
+  pr: TcgPrice,
+  idBySource: Map<number, string>,
+  snapshotDate: string,
+  source: SnapshotRow["source"],
+): SnapshotRow | null {
+  const id = idBySource.get(Number(pr.productId))
+  if (!id) return null
+  const row: SnapshotRow = {
+    product_id: id,
+    snapshot_date: snapshotDate,
+    sub_type: (pr.subTypeName ?? "").trim() || "Normal",
+    market_usd: num(pr.marketPrice),
+    low_usd: num(pr.lowPrice),
+    mid_usd: num(pr.midPrice),
+    high_usd: num(pr.highPrice),
+    direct_low_usd: num(pr.directLowPrice),
+    source,
+  }
+  if (row.market_usd == null && row.low_usd == null && row.mid_usd == null) return null
+  return row
+}
+
+/**
+ * Real TCGCSV category names that look like a seeded name which matched nothing — any
+ * name sharing a word of 4+ letters with it. For the error message only: the seed is
+ * corrected by a human, never by this function.
+ */
+export function suggestCategoryNames(seeded: string, available: string[], limit = 5): string[] {
+  const words = seeded.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4)
+  if (words.length === 0) return []
+  return available
+    .filter((n) => {
+      const l = n.toLowerCase()
+      return words.some((w) => l.includes(w))
+    })
+    .slice(0, limit)
+}
+
+export type IngestState = { game: string; snapshot_date: string | null; status: string }
+
+/**
+ * The game the next tick works on: the first enabled, resolved game not yet `done` for
+ * `snapshotDate`, in seed order — except that a game whose last tick ERRORED goes after
+ * every game that did not, so one persistently failing group cannot starve the others.
+ * Null = everything is done for this snapshot (the tick is a no-op).
+ */
+export function pickTarget<C extends { game: string; category_id: number | null }>(
+  enabled: C[],
+  states: Map<string, IngestState>,
+  snapshotDate: string,
+): C | null {
+  const pending = enabled.filter((c) => {
+    if (c.category_id == null) return false
+    const s = states.get(c.game)
+    return !s || s.snapshot_date !== snapshotDate || s.status !== "done"
+  })
+  const isErrored = (c: C) => {
+    const s = states.get(c.game)
+    return !!s && s.snapshot_date === snapshotDate && s.status === "error"
+  }
+  return pending.find((c) => !isErrored(c)) ?? pending[0] ?? null
+}

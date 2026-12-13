@@ -1,0 +1,74 @@
+name: Sealed TCGCSV backfill
+
+# 2026-12-13 (Claude Code cloud; Trevor: "Yes do it all" — sealed product price pipeline, handoff
+# docs/physical/README.md "Sealed product (TCGCSV)").
+# Backfills sealed_price_snapshots from TCGCSV's daily price archives (from 2024-02-08) with
+# scripts/sealed/tcgcsv-backfill.mjs. Dispatch only, no schedule. Run AFTER the nightly ingest
+# (ingest-tcgcsv-sealed) has filled sealed_products. Dry run first (apply=false), read the counts,
+# then apply. Never overwrites a nightly row. Revert:
+#   DELETE FROM public.sealed_price_snapshots WHERE source = 'tcgcsv_archive';
+
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "First archive date (YYYY-MM-DD); TCGCSV archives begin 2024-02-08"
+        required: true
+        default: "2024-02-08"
+      end:
+        description: "Last archive date (YYYY-MM-DD); blank = yesterday (UTC)"
+        required: false
+        default: ""
+      step:
+        description: "Days between snapshots (7 = weekly, 1 = daily)"
+        required: true
+        default: "7"
+      apply:
+        description: "Write rows (false = dry run)"
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sealed-tcgcsv-backfill
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Ensure 7z (PPMd)
+        run: |
+          set -euo pipefail
+          if ! command -v 7z >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq p7zip-full
+          fi
+          7z i | head -n 5
+      - name: Backfill (apply=${{ inputs.apply }})
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          IN_START: ${{ inputs.start }}
+          IN_END: ${{ inputs.end }}
+          IN_STEP: ${{ inputs.step }}
+          IN_APPLY: ${{ inputs.apply }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NEXT_PUBLIC_SUPABASE_URL:-}" ] || [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "::error::Supabase secrets not configured"; exit 2
+          fi
+          args=(--start "$IN_START" --step "$IN_STEP")
+          if [ -n "$IN_END" ]; then args+=(--end "$IN_END"); fi
+          if [ "$IN_APPLY" = "true" ]; then args+=(--apply); fi
+          node scripts/sealed/tcgcsv-backfill.mjs "${args[@]}"

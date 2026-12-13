@@ -1,0 +1,157 @@
+import { describe, it, expect } from "vitest"
+import { readFileSync } from "node:fs"
+import path from "node:path"
+import {
+  isSealed,
+  productType,
+  isStoreExclusive,
+  num,
+  daysSince,
+  priceRow,
+  suggestCategoryNames,
+  pickTarget,
+  PRODUCT_TYPES,
+  type IngestState,
+} from "../supabase/functions/_shared/tcgcsv-sealed"
+
+// The ingest-tcgcsv-sealed edge function imports this module; these pin the decisions
+// that would publish a wrong number: what counts as sealed, that an unknown price never
+// becomes 0, and that a failing game cannot starve the rest.
+
+const ROOT = path.resolve(__dirname, "..")
+
+describe("isSealed", () => {
+  it("a product with a card Number is a single, not sealed", () => {
+    expect(isSealed({ productId: 1, groupId: 1, name: "Pikachu ex", extendedData: [{ name: "Number", value: "063/191" }] })).toBe(false)
+  })
+  it("a product with no Number is sealed", () => {
+    expect(isSealed({ productId: 1, groupId: 1, name: "Booster Box", extendedData: [{ name: "Description", value: "36 packs" }] })).toBe(true)
+    expect(isSealed({ productId: 1, groupId: 1, name: "Booster Box", extendedData: null })).toBe(true)
+  })
+  it("a blank Number does not make it a single", () => {
+    expect(isSealed({ productId: 1, groupId: 1, name: "Booster Box", extendedData: [{ name: "Number", value: "  " }] })).toBe(true)
+  })
+  it("code cards are excluded", () => {
+    expect(isSealed({ productId: 1, groupId: 1, name: "Code Card - Booster Pack", extendedData: [] })).toBe(false)
+  })
+})
+
+describe("productType", () => {
+  it.each([
+    ["Scarlet & Violet Booster Box Case", "booster_box_case"],
+    ["Pokemon Center Elite Trainer Box", "etb"],
+    ["Booster Box", "booster_box"],
+    ["Legacy Booster Display", "booster_box"],
+    ["Booster Bundle", "booster_bundle"],
+    ["Legacy Vault", "vault_bundle"],
+    ["Build & Battle Box", "build_battle"],
+    ["Pikachu Tin", "tin"],
+    ["3-Pack Blister", "blister"],
+    ["Ultra Premium Collection", "collection"],
+    ["Starter Deck", "deck"],
+    ["Sleeved Booster", "booster_pack"],
+    ["Booster Pack", "booster_pack"],
+    ["Playmat", "other"],
+  ])("%s → %s", (name, want) => {
+    expect(productType(name)).toBe(want)
+  })
+
+  it("every bucket is allowed by the sealed_products CHECK", () => {
+    const sql = readFileSync(
+      path.join(ROOT, "supabase/migrations/20261213223755_audit_20261213_sealed_products_tcgcsv.sql"),
+      "utf8",
+    )
+    const check = sql.match(/product_type IN\s*\(([^)]*)\)/)
+    expect(check).not.toBeNull()
+    const allowed = new Set([...check![1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]))
+    expect([...PRODUCT_TYPES].filter((t) => !allowed.has(t))).toEqual([])
+    expect([...allowed].filter((t) => !(PRODUCT_TYPES as readonly string[]).includes(t))).toEqual([])
+  })
+})
+
+describe("isStoreExclusive", () => {
+  it("matches Pokémon Center with or without the accent", () => {
+    expect(isStoreExclusive("Pokemon Center Elite Trainer Box")).toBe(true)
+    expect(isStoreExclusive("Pokémon Center Elite Trainer Box")).toBe(true)
+    expect(isStoreExclusive("Elite Trainer Box")).toBe(false)
+  })
+})
+
+describe("num / daysSince", () => {
+  it("num never turns a missing value into 0", () => {
+    expect(num(null)).toBeNull()
+    expect(num(undefined)).toBeNull()
+    expect(num("12.5")).toBeNull()
+    expect(num(Number.NaN)).toBeNull()
+    expect(num(0)).toBe(0)
+    expect(num(12.5)).toBe(12.5)
+  })
+  it("daysSince treats a missing or bad date as old", () => {
+    const now = Date.parse("2026-12-13T00:00:00Z")
+    expect(daysSince(null, now)).toBe(Number.POSITIVE_INFINITY)
+    expect(daysSince("garbage", now)).toBe(Number.POSITIVE_INFINITY)
+    expect(daysSince("2026-12-03T00:00:00", now)).toBeCloseTo(10, 0)
+  })
+})
+
+describe("priceRow", () => {
+  const ids = new Map([[100, "uuid-100"]])
+  it("writes no row for a product outside the sealed catalogue", () => {
+    expect(priceRow({ productId: 999, marketPrice: 10 }, ids, "2026-12-13", "tcgcsv_daily")).toBeNull()
+  })
+  it("writes no row — never a zero — when TCGCSV carries no price", () => {
+    expect(priceRow({ productId: 100, marketPrice: null, lowPrice: null, midPrice: null, highPrice: 50 }, ids, "2026-12-13", "tcgcsv_daily")).toBeNull()
+  })
+  it("keeps a missing market price NULL beside a known low", () => {
+    const r = priceRow({ productId: 100, marketPrice: null, lowPrice: 120 }, ids, "2026-12-13", "tcgcsv_archive")
+    expect(r).not.toBeNull()
+    expect(r!.market_usd).toBeNull()
+    expect(r!.low_usd).toBe(120)
+    expect(r!.source).toBe("tcgcsv_archive")
+  })
+  it("defaults a blank sub-type to Normal", () => {
+    expect(priceRow({ productId: 100, marketPrice: 5, subTypeName: "" }, ids, "2026-12-13", "tcgcsv_daily")!.sub_type).toBe("Normal")
+    expect(priceRow({ productId: 100, marketPrice: 5, subTypeName: "Holofoil" }, ids, "2026-12-13", "tcgcsv_daily")!.sub_type).toBe("Holofoil")
+  })
+})
+
+describe("suggestCategoryNames", () => {
+  const live = ["Pokemon", "Pokemon Japan", "Lorcana", "Riftbound", "Magic"]
+  it("names the real categories sharing a word with an unmatched seed", () => {
+    expect(suggestCategoryNames("Lorcana TCG", live)).toEqual(["Lorcana"])
+    expect(suggestCategoryNames("Riftbound: League of Legends Trading Card Game", live)).toEqual(["Riftbound"])
+  })
+  it("suggests nothing rather than something arbitrary", () => {
+    expect(suggestCategoryNames("Zzz", live)).toEqual([])
+    expect(suggestCategoryNames("Weiss Schwarz", live)).toEqual([])
+  })
+})
+
+describe("pickTarget", () => {
+  const cats = [
+    { game: "pokemon", category_id: 3 },
+    { game: "one_piece", category_id: 68 },
+    { game: "riftbound", category_id: null },
+  ]
+  const st = (game: string, snapshot_date: string, status: string): [string, IngestState] => [game, { game, snapshot_date, status }]
+
+  it("picks the first game with no state", () => {
+    expect(pickTarget(cats, new Map(), "2026-12-13")?.game).toBe("pokemon")
+  })
+  it("skips games done today and unresolved categories", () => {
+    const m = new Map([st("pokemon", "2026-12-13", "done"), st("one_piece", "2026-12-13", "done")])
+    expect(pickTarget(cats, m, "2026-12-13")).toBeNull()
+  })
+  it("a game done YESTERDAY is pending today", () => {
+    const m = new Map([st("pokemon", "2026-12-12", "done")])
+    expect(pickTarget(cats, m, "2026-12-13")?.game).toBe("pokemon")
+  })
+  it("an errored game goes after the others, so it cannot starve them", () => {
+    const m = new Map([st("pokemon", "2026-12-13", "error")])
+    expect(pickTarget(cats, m, "2026-12-13")?.game).toBe("one_piece")
+  })
+  it("an errored game is retried once nothing else is pending", () => {
+    const m = new Map([st("pokemon", "2026-12-13", "error"), st("one_piece", "2026-12-13", "done")])
+    expect(pickTarget(cats, m, "2026-12-13")?.game).toBe("pokemon")
+  })
+})
