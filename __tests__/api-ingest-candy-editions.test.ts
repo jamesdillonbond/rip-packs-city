@@ -32,6 +32,8 @@ const st = vi.hoisted(() => ({
   listings: { data: [] as any[] | null, error: null as any },
   linkCalls: 0,
   linkResult: { data: { players_created: 0, editions_linked: 0 }, error: null } as { data: unknown; error: any },
+  // backfill_wmc_metadata_from_editions (the post-walk denorm): what it answers, or "throw".
+  denormResult: { data: null, error: null } as { data: unknown; error: any } | "throw",
   sets: [{ key: "base26", collectionAddress: "col-addr", writesPacks: true, editionKeyPrefix: null }] as any[],
   walkedAddrs: [] as string[],
   // hydrate: ids that fail to hydrate; hydrated assets take a.realEd as their edition key
@@ -71,6 +73,10 @@ vi.mock("@/lib/supabase", () => ({
       if (name === "candy_link_catalog") {
         st.linkCalls++
         return st.linkResult
+      }
+      if (name === "backfill_wmc_metadata_from_editions") {
+        if (st.denormResult === "throw") throw new Error("fetch failed")
+        return st.denormResult
       }
       st.runs.push(args)
       return { data: null, error: null }
@@ -147,6 +153,9 @@ vi.mock("@/lib/chains/solana/hydrate", () => ({
 vi.mock("@/lib/chains/solana/normalize", () => ({
   CANDY_MLB_COLLECTION_ADDRESS: "col-addr",
   CANDY_MLB_SLUG: "candy_mlb",
+  // 2026-12-12: was missing, so the post-walk denorm threw on this mock in EVERY test here and the route's
+  // catch swallowed it without a trace — the bug the wmc_denorm_error block at the end pins.
+  CANDY_MLB_UUID: "209ade70-32c5-4470-bc7c-4793d660f713",
   candyDiscoveryReady: () => st.ready,
   // "burntpack" is BOTH — the case that proves packs are checked before the
   // burnt filter (a burnt pack is an OPENED pack and must still be recorded).
@@ -177,6 +186,7 @@ beforeEach(() => {
   st.normalizedIds = []
   st.linkCalls = 0
   st.linkResult = { data: { players_created: 0, editions_linked: 0 }, error: null }
+  st.denormResult = { data: null, error: null }
   st.sets = [{ key: "base26", collectionAddress: "col-addr", writesPacks: true, editionKeyPrefix: null }]
   st.walkedAddrs = []
   vi.unstubAllEnvs()
@@ -715,3 +725,32 @@ describe("candy-editions — an unhydrated card that is already stored, unchange
   })
 })
 
+
+// 2026-12-12 — the 5:10 PM PT census lost its wmc metadata denorm to a lock timeout, and its row read clean:
+// the error went to console only. It is RECORDED now (extra.wmc_denorm_error), and — like escrow_remap_error —
+// does not fail the run: the RPC only fills NULLs and re-runs every census.
+describe("candy-editions — the wmc metadata denorm's failure is recorded, not swallowed", () => {
+  async function walk() {
+    vi.stubEnv("INGEST_SECRET_TOKEN", "secret")
+    st.pages = [[{ kind: "icon", ed: "ed1", w: "w1", m: "m1" }]]
+    await POST(makeReq({ url: "https://t/api/ingest/candy-editions", auth: "Bearer secret" }))
+    await st.captured!()
+    return terminal()
+  }
+  it("a clean denorm records null", async () => {
+    const t = await walk()
+    expect(t.p_extra).toHaveProperty("wmc_denorm_error", null)
+    expect(t.p_ok).toBe(true)
+  })
+  it("an error result is recorded in extra and the run stays ok", async () => {
+    st.denormResult = { data: null, error: { message: "canceling statement due to lock timeout" } }
+    const t = await walk()
+    expect(t.p_extra.wmc_denorm_error).toContain("lock timeout")
+    expect(t.p_ok).toBe(true)
+  })
+  it("a thrown call is recorded the same way", async () => {
+    st.denormResult = "throw"
+    const t = await walk()
+    expect(t.p_extra.wmc_denorm_error).toContain("fetch failed")
+  })
+})

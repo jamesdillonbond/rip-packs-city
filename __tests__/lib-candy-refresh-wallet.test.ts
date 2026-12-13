@@ -77,6 +77,7 @@ function db() {
   return {
     rpc: async (name: string, args: any) => {
       state.rpcs.push({ name, args })
+      if (name === "backfill_wmc_metadata_from_editions" && (state as any).denormError) return { data: null, error: { message: (state as any).denormError } }
       return { data: name === "candy_retire_wallet_unseen" ? 3 : name === "purge_candy_wmc_ghost_rows_for" ? 2 : null, error: null }
     },
     from: (table: string) => {
@@ -488,5 +489,25 @@ describe("refreshCandyWallet", () => {
       expect(r.complete).toBe(false)
       expect(state.rpcs.map((x) => x.name)).not.toContain("candy_retire_wallet_unseen")
     })
+  })
+})
+
+// 2026-12-12 — the metadata denorm's failure was console-only; it is recorded on the result now and never
+// touches `complete` (a COALESCE fill that re-runs on every refresh and census).
+describe("refreshCandyWallet — the metadata denorm's failure is recorded", () => {
+  it("records null on a clean denorm, and the denorm runs", async () => {
+    state.pages = [[{ id: "a", candy: true }]]
+    ;(state as any).denormError = null
+    const r = await refreshCandyWallet(db(), W, { retire: true })
+    expect(state.rpcs.map((x) => x.name)).toContain("backfill_wmc_metadata_from_editions")
+    expect(r.denorm_error).toBeNull()
+  })
+  it("records a failed denorm, and the walk stays complete", async () => {
+    state.pages = [[{ id: "a", candy: true }]]
+    ;(state as any).denormError = "canceling statement due to lock timeout"
+    const r = await refreshCandyWallet(db(), W, { retire: true })
+    expect(r.denorm_error).toContain("lock timeout")
+    expect(r.complete).toBe(true)
+    ;(state as any).denormError = null
   })
 })

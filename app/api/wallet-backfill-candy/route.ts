@@ -133,6 +133,7 @@ export async function POST(req: NextRequest) {
         editions_error: r.editions_error,
         catalog_collections: r.catalog_collections,
         catalog_error: r.catalog_error,
+        denorm_error: r.denorm_error,
         other_candy_items: r.other_candy?.items ?? null,
         retired: r.retired,
         ghosts_purged: r.ghosts_purged,

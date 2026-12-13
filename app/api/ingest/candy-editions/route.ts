@@ -218,6 +218,8 @@ async function handleIngest(req: NextRequest) {
     let escrowRemapped = 0
     let escrowUnmatched = 0
     let escrowRemapError: string | null = null
+    // The wmc metadata denorm's failure, recorded (not swallowed) — see the post-pass below.
+    let wmcDenormError: string | null = null
     // R123 (2026-09-20): every rejected upsert below used to be console.logged and
     // then the run row claimed ok=true with a hardcoded `true, null`. A rejected
     // write is non-fatal to the WALK (later chunks and tables still run) but it
@@ -477,11 +479,16 @@ async function handleIngest(req: NextRequest) {
           { p_wallet_address: null, p_collection_id: CANDY_MLB_UUID },
         )
         if (denormErr) {
-          console.log(`[${PIPELINE_NAME}] wmc metadata denorm err: ${denormErr.message}`)
+          wmcDenormError = String(denormErr.message ?? denormErr).slice(0, 200)
+          console.log(`[${PIPELINE_NAME}] wmc metadata denorm err: ${wmcDenormError}`)
         }
       } catch (e) {
-        console.log(`[${PIPELINE_NAME}] wmc metadata denorm threw: ${e instanceof Error ? e.message : String(e)}`)
+        wmcDenormError = (e instanceof Error ? e.message : String(e)).slice(0, 200)
+        console.log(`[${PIPELINE_NAME}] wmc metadata denorm threw: ${wmcDenormError}`)
       }
+      // ⚠ Recorded in `extra.wmc_denorm_error`, NOT a run failure (like `escrow_remap_error`): the RPC only
+      // fills NULLs and re-runs on every census, so a lock-timeout miss heals on the next run. Before 12-12 it
+      // was console-only — the 5:10 PM PT 12-12 run lost it to a lock timeout and its row read clean.
 
       // Give every edition a player_id (new sets bring new players). A failure is
       // recorded and fails the run; it never blocks the census rows already written.
@@ -528,6 +535,7 @@ async function handleIngest(req: NextRequest) {
         escrow_remapped: escrowRemapped,
         escrow_unmatched: escrowUnmatched,
         escrow_remap_error: escrowRemapError,
+        wmc_denorm_error: wmcDenormError,
         wmc_lock_retries: wmcLockRetry.retries,
         wmc_lock_recovered: wmcLockRetry.recovered,
         sets: perSet,

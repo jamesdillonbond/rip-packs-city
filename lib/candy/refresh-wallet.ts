@@ -89,6 +89,12 @@ export interface CandyWalletRefreshResult {
   other_candy: { items: number; collections: Array<{ name: string | null; items: number }> } | null
   other_candy_error: string | null
   /**
+   * 2026-12-12: the wmc metadata denorm's failure (COALESCE-guarded fill; non-fatal, so it never touches
+   * `complete`). It was console-only, so a lock-timeout miss left no trace in the run's row. null = ran clean
+   * or did not run (nothing written).
+   */
+  denorm_error: string | null
+  /**
    * 2026-11-12 (#246 source): cards DAS returned WITHOUT metadata. Keyed from the bare name they fabricate
    * a label-less edition, so they are never written: the existing row (if any) only has last_seen_at
    * touched — keeping it out of retirement under the key it already has — and the census fills it later.
@@ -141,6 +147,7 @@ export async function refreshCandyWallet(
     catalog_error: null,
     other_candy: null,
     other_candy_error: null,
+    denorm_error: null,
     unhydrated_kept: 0,
     unhydrated_fetched: 0,
     unhydrated_unwritten: 0,
@@ -408,9 +415,13 @@ export async function refreshCandyWallet(
         p_wallet_address: wallet,
         p_collection_id: CANDY_MLB_UUID,
       })
-      if (error) console.log(`[candy-refresh-wallet] metadata denorm err: ${error.message}`)
+      if (error) {
+        r.denorm_error = String(error.message ?? error).slice(0, 200)
+        console.log(`[candy-refresh-wallet] metadata denorm err: ${r.denorm_error}`)
+      }
     } catch (e) {
-      console.log(`[candy-refresh-wallet] metadata denorm threw: ${e instanceof Error ? e.message : String(e)}`)
+      r.denorm_error = (e instanceof Error ? e.message : String(e)).slice(0, 200)
+      console.log(`[candy-refresh-wallet] metadata denorm threw: ${r.denorm_error}`)
     }
   }
 
