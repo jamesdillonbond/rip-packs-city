@@ -373,6 +373,7 @@ async function syncPoll(
       next_checkpoint?: string | null
       rows_processed?: number
       error?: string
+      skipped?: string | null
     }
     let isTransient = false
     let parsedBody: SyncChildResponse | null = null
@@ -432,6 +433,14 @@ async function syncPoll(
 
     const body = parsedBody!
     if (typeof body.rows_processed === "number") result.rows_processed_total += body.rows_processed
+
+    // 2026-12-13: the child did not walk -- another run holds its lock (most often OUR previous round trip,
+    // still finishing its post-pass after our fetch timed out). Stop polling, as before, but it is not a
+    // finished walk: it used to land here as complete and the COMPLETE row read ok for a wallet left at 59%.
+    if (body.skipped) {
+      result.errors.push(`rt=${rt} child skipped (${body.skipped}) at checkpoint ${checkpoint ?? "0"} -- walk not finished`)
+      break
+    }
 
     if (body.complete === true) {
       result.ok = body.ok !== false

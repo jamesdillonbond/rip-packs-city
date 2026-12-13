@@ -16,7 +16,9 @@ import { makeReq } from "./cron-req-helper"
 
 const st = vi.hoisted(() => ({
   cap: null as null | (() => Promise<void>),
-  result: { rowsFound: 12, complete: true, nextStartIndex: null as number | null, scanned: true },
+  result: { rowsFound: 12, complete: true, nextStartIndex: null as number | null, scanned: true } as {
+    rowsFound: number; complete: boolean; nextStartIndex: number | null; scanned: boolean; skipped?: string
+  },
   runArgs: [] as any[],
   scanCalls: [] as any[],
   scanThrows: false,
@@ -157,6 +159,15 @@ describe("POST /api/wallet-backfill-pinnacle — default fire-and-forget", () =>
 describe("POST /api/wallet-backfill-pinnacle — ?sync=true checkpoint mode", () => {
   const sync = (qs = "") =>
     makeReq({ url: `${url}?sync=true${qs}`, auth: `Bearer ${TOKEN}`, body: { wallet: "0xbd94cade097e50ac" } })
+
+  // 2026-12-13: a lock skip answers complete (stop polling) but says it did not walk.
+  it("passes a lock skip through as `skipped`, and a real walk as skipped:null", async () => {
+    expect((await (await POST(sync())).json()).skipped).toBeNull()
+    st.result = { rowsFound: 0, complete: true, nextStartIndex: null, scanned: false, skipped: "skipped_in_progress" }
+    const body = await (await POST(sync())).json()
+    expect(body.complete).toBe(true)
+    expect(body.skipped).toBe("skipped_in_progress")
+  })
 
   it("runs inline and returns a complete checkpoint payload", async () => {
     const res = await POST(sync())

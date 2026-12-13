@@ -818,14 +818,15 @@ describe("runAllDayDetailsBackfill", () => {
   it("no-ops (complete) with skipped_in_progress when the lock is held", async () => {
     H.state.lockClaim = false
     const out = await runAllDayDetailsBackfill(baseArgs())
-    expect(out).toEqual({ rowsFound: 0, complete: true, nextStartIndex: null, scanned: false })
+    // complete (stop polling) but SKIPPED: a caller must not read it as a finished walk (2026-12-13)
+    expect(out).toEqual({ rowsFound: 0, complete: true, nextStartIndex: null, scanned: false, skipped: "skipped_in_progress" })
     expect(lastLog().p_extra.terminated_reason).toBe("skipped_in_progress")
   })
 
   it("no-ops (complete) with skipped_db_saturated when the claim was refused by a saturated database", async () => {
     H.state.lockClaim = "db_saturated"
     const out = await runAllDayDetailsBackfill(baseArgs())
-    expect(out).toEqual({ rowsFound: 0, complete: true, nextStartIndex: null, scanned: false })
+    expect(out).toEqual({ rowsFound: 0, complete: true, nextStartIndex: null, scanned: false, skipped: "skipped_db_saturated" })
     expect(lastLog().p_extra.terminated_reason).toBe("skipped_db_saturated")
   })
 
@@ -1088,6 +1089,18 @@ describe("runAllDayDetailsBackfill", () => {
 // ── runPinnacleDetailsBackfill ───────────────────────────────────────────────
 
 describe("runPinnacleDetailsBackfill", () => {
+  it("a held lock is complete (stop polling) but marked skipped, never a finished walk (2026-12-13)", async () => {
+    H.state.lockClaim = false
+    const out = await runPinnacleDetailsBackfill(pinArgs())
+    expect(out).toEqual({ rowsFound: 0, complete: true, nextStartIndex: null, scanned: false, skipped: "skipped_in_progress" })
+  })
+
+  it("control: a real walk carries no skipped mark", async () => {
+    H.state.fclQuery = async () => [{ id: "1", editionKey: "k", serial: "1" }]
+    const out = await runPinnacleDetailsBackfill(pinArgs())
+    expect(out.skipped).toBeUndefined()
+  })
+
   const PIN_CFG = {
     slug: "disney_pinnacle",
     collectionUuid: PINNACLE_COLLECTION_UUID,

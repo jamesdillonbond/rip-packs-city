@@ -150,6 +150,8 @@ export async function POST(req: NextRequest) {
       started_at: startedAtIso,
       complete: result.complete,
       next_checkpoint: result.nextStartIndex == null ? null : String(result.nextStartIndex),
+      // Not a finished walk: another run held the lock (see BackfillRunResult.skipped).
+      skipped: result.skipped ?? null,
       rows_processed: result.rowsFound,
       max_duration_ms: maxDurationMs,
     })

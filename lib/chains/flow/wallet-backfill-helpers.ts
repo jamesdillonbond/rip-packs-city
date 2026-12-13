@@ -240,6 +240,13 @@ export interface BackfillRunResult {
    * the wallet's one-per-24h dispatch slot.
    */
   custodyUnread?: boolean
+  /**
+   * 2026-12-13: the run did NOT walk — another run holds this wallet+collection lock (or the claim met a
+   * saturated DB). `complete` stays true so a sync caller stops polling, but a caller must not read that
+   * as a finished walk: on 12-13 the orchestrator logged a 59%-cached Pinnacle whale ok after its retry
+   * met the still-running first round trip. The route passes it through as `skipped`.
+   */
+  skipped?: string
 }
 
 // fcl.query (used for the AllDay/Pinnacle DETAILS calls below) has no
@@ -930,7 +937,7 @@ export async function runAllDayDetailsBackfill(args: BackfillArgs): Promise<Back
         ? `[${config.pipelineName}] ${terminatedReason} wallet=${wallet} — lock claim hit a saturated database; the next cohort cycle retries`
         : `[${config.pipelineName}] ${terminatedReason} wallet=${wallet} — concurrent run holds the lock`,
     )
-    return { rowsFound: 0, complete: true, nextStartIndex: null, scanned: false }
+    return { rowsFound: 0, complete: true, nextStartIndex: null, scanned: false, skipped: terminatedReason }
   }
 
   // Dapper studio-platform custody walk (AllDay only). Kicked off IN PARALLEL
@@ -1457,7 +1464,7 @@ export async function runPinnacleDetailsBackfill(args: BackfillArgs): Promise<Ba
         ? `[${config.pipelineName}] ${terminatedReason} wallet=${wallet} — lock claim hit a saturated database; the next cohort cycle retries`
         : `[${config.pipelineName}] ${terminatedReason} wallet=${wallet} — concurrent run holds the lock`,
     )
-    return { rowsFound: 0, complete: true, nextStartIndex: null, scanned: false }
+    return { rowsFound: 0, complete: true, nextStartIndex: null, scanned: false, skipped: terminatedReason }
   }
 
   try {

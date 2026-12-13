@@ -403,6 +403,35 @@ describe("wallet-backfill-multicollection — the parent's own deadline", () => 
     expect(complete[0].args?.p_ok).toBe(false)
   })
 
+  // 12-13 8:39 AM PT, live: round trip 1 outran our fetch timeout in its post-pass, the retry met its
+  // still-held lock, the child answered complete+skipped, and the COMPLETE row read ok for a 59% wallet.
+  it("a retry that meets the child's lock is recorded as NOT complete, with the reason", async () => {
+    fetchMock = installFetchMock(
+      stubs({
+        pinnacle: [
+          { status: 0, throw: "The operation was aborted due to timeout" },
+          { status: 200, json: { ok: true, complete: true, next_checkpoint: null, rows_processed: 0, skipped: "skipped_in_progress" } },
+        ],
+      }),
+    )
+    const spy = install()
+    await POST(post({ wallet: WALLET }))
+    await runDeferred()
+
+    expect(syncCallsTo(fetchMock, "/api/wallet-backfill-pinnacle")).toHaveLength(2)
+    const complete = logsFor(spy.rpcCalls, "wallet-backfill-multicollection-complete")[0].args
+    expect(complete?.p_ok).toBe(false)
+    expect(String(complete?.p_error)).toContain("disney_pinnacle")
+    const cExtra = complete?.p_extra as Record<string, unknown>
+    expect(cExtra.sync_completed_collections).toEqual(["nfl_all_day"])
+    const pin = (cExtra.sync_round_trips_actual as Array<Record<string, unknown>>).find(
+      (r) => r.collection === "disney_pinnacle",
+    )
+    expect(pin).toMatchObject({ ok: false, final_complete: false, recovered_after_retry: false })
+    const samples = cExtra.dispatch_error_samples as Record<string, string[]>
+    expect(samples.disney_pinnacle.join("|")).toContain("child skipped (skipped_in_progress)")
+  })
+
   it("control: a fast child is never cut short — every round trip gets the full 270 s budget", async () => {
     fetchMock = installFetchMock(
       stubs({ allday: [{ status: 200, json: { ok: true, complete: false, next_checkpoint: "cp-n" } }] }),
