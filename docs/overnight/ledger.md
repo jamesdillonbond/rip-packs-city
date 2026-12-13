@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 6:51 PM PT — ⚡ code — the trophy picker locks the page behind it, so a fast flick can't latch onto the background (tetrislblock testing 3J on a phone; Trevor relayed)
+- **Why:** "The first time I started scrolling on the cj moments page too quickly and the page scrolling broke entirely and I had to refresh … I think it latched on to the background scroll instead of the popup with the moments." The picker is a fixed overlay with a scrolling dialog and a scrolling list inside it; nothing stopped a touch scroll from chaining to the page underneath.
+- **What:** new `lib/hooks/useBodyScrollLock` (overflow hidden + overscroll-behavior none on html/body while open; restores the previous inline values exactly; counts nested locks); `TrophyPickerModal` uses it, and the dialog and its list get `overscroll-behavior: contain`. Tests: `use-body-scroll-lock.test.tsx`. Other modals unchanged.
+- **Revert:** revert the code commit.
+
 ### 2026-12-12 · 6:25 PM PT — ⚡ code — challenge link previews never state how many have entered (Trevor: "Don't mention on the link preview how many ppl have finished it so far")
 - **What:** `challengeDescription` drops the count ("Enter free on Rip Packs City." always; 6:26 PM PT: was "Show off your six…", which repeated the tagline). Board card chips: the 1–3 entry showcase reads "ENTER FREE ON RIP PACKS CITY", the 0 and 4+ entry layouts "ENTER FREE" (was "1 COLLECTOR IN · YOU'RE NEXT" / "N collectors entered" / "No entries yet"). Board token pin → `layout-v5`. Tests updated.
 - **Revert:** revert the code commit.

@@ -15,6 +15,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useModalA11y } from "@/lib/hooks/useModalA11y";
+import { useBodyScrollLock } from "@/lib/hooks/useBodyScrollLock";
 import LeagueFilter, { type LeagueValue } from "@/components/filters/LeagueFilter";
 import SerialFmvBadge, { type SerialFmvData } from "@/components/SerialFmvBadge";
 import SerialBadge from "@/components/collection/SerialBadge";
@@ -300,6 +301,8 @@ export default function TrophyPickerModal({
   // Escape-to-close + focus trap + focus restore. The modal is always "open"
   // while mounted (parent controls mount), so isOpen is a constant true.
   const contentRef = useModalA11y<HTMLDivElement>(true, close);
+  // 12-12: a fast flick on a phone chained to the page behind and froze the picker until a refresh.
+  useBodyScrollLock(true);
 
   // panini=1: the trophy case is the one picker that can pin a Panini card
   // (the route leaves them out for the hero/avatar pickers).
@@ -625,6 +628,9 @@ export default function TrophyPickerModal({
           maxWidth: 560,
           maxHeight: "90vh",
           overflow: "auto",
+          // a scroll that reaches the dialog's end stops there instead of moving the page behind it (12-12)
+          overscrollBehavior: "contain",
+          WebkitOverflowScrolling: "touch",
           padding: 20,
           color: "var(--rpc-text-primary)",
         }}
@@ -1001,6 +1007,7 @@ export default function TrophyPickerModal({
                   gap: 8,
                   maxHeight: 540,
                   overflowY: "auto",
+                  overscrollBehavior: "contain",
                   paddingRight: 4,
                   marginTop: 10,
                 }}
