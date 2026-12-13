@@ -3039,11 +3039,12 @@ const PINS = [
     // DELETE is load-bearing: without it, a wallet that qualifies on one stale
     // row loses its ENTIRE cache including moments seen minutes ago. Also pins
     // the seeded exemption in BOTH directions (active exempt, inactive not),
-    // and (#227) a collector's saved wallet is exempt.
+    // and (#227) a collector's saved wallet is exempt. 2026-12-13: stops at a 450 s budget and keeps
+    // what it deleted (the 12-13 run was killed at 600 s and rolled back ~960k deletes).
     fn: "prune_stale_wmc",
     test: "supabase/tests/prune_stale_wmc.sql",
     migration:
-      "supabase/migrations/20261206170423_audit_20261206_prune_stale_wmc_candy_needs_proof.sql",
+      "supabase/migrations/20261213150628_audit_20261213_prune_stale_wmc_stops_at_a_budget.sql",
   },
   // ── Added 2026-08-15: scheduled writers that already had a matching
   // committed migration, so they needed only a test. Worth checking for before

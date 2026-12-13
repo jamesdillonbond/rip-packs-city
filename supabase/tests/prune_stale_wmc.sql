@@ -18,13 +18,16 @@
 --      last seen (the touch re-stamps at 3 days), or, for a row no walked collection
 --      owns, every census collection has finished a walk since. A dark provider
 --      (Helius 429 from 12-04) otherwise ages every Candy row into this delete.
+--   6. a run that runs out of time STOPS before the next wallet and keeps what it deleted
+--      (2026-12-13): Sun 12-13 2:20 AM PT the 600 s kill rolled back ~960k deletes and wrote no
+--      run row. The stop logs ok=false and names how many candidate wallets it did not reach.
 --
 -- The per-wallet LOOP is also a correctness requirement rather than a style
 -- choice: a single set-based DELETE spanning >3 distinct wallets is blocked at
 -- runtime by rpc_guard_block_destructive on this table.
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20261206170423_audit_20261206_prune_stale_wmc_candy_needs_proof.sql),
+-- (supabase/migrations/20261213150628_audit_20261213_prune_stale_wmc_stops_at_a_budget.sql),
 -- whose body was verified byte-identical to live prod via prosrc md5 on
 -- 2026-08-15. __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
@@ -101,10 +104,25 @@ DECLARE
   v_candy_prefixes text[];
   v_candy_floors timestamptz[];
   v_candy_other_floor timestamptz;
+  -- 2026-12-13: the run stops cleanly at a budget instead of being killed. Sun 12-13 2:20 AM PT it hit the
+  -- 600 s statement_timeout: one transaction, so all ~960k deletes rolled back and no pipeline_runs row was
+  -- written (the 12-06 run deleted 217k in 76 s). Now the budget is checked before each wallet: a run that
+  -- runs out keeps every wallet already pruned, logs ok=false with how many wallets remain, and the next
+  -- run picks up the rest (a pruned wallet is no longer a candidate).
+  v_wallets   text[];
+  v_stop_at   integer;   -- the first wallet NOT reached (a FOR variable is local to its loop)
+  v_n         integer;
+  v_budget_s  numeric;
+  v_deadline  timestamptz;
+  v_stopped   boolean := false;
 BEGIN
   -- Belt-and-suspenders: robust even if invoked by a role with a tighter default
   -- (service_role 30s); cron_heavy already defaults to 600s.
   PERFORM set_config('statement_timeout', '600000', true);
+  -- Budget: 450 s (75 % of the 600 s above), so the stop, the log row and the commit all land before the kill.
+  -- rpc.prune_wmc_budget_s overrides it (the pin uses 0 to exercise the stop); unset in production.
+  v_budget_s := coalesce(nullif(current_setting('rpc.prune_wmc_budget_s', true), '')::numeric, 450);
+  v_deadline := v_started + make_interval(secs => v_budget_s);
 
   -- 2026-12-06: a stale Candy row is deleted only on PROOF the card is gone. Candy holdings are
   -- refreshed by the collections census (candy_touch_wmc_seen re-stamps a card it sees once its
@@ -136,7 +154,7 @@ BEGIN
     FROM public.candy_collections c
    WHERE c.kind <> 'test' AND c.census = false AND c.set_id IS NOT NULL AND c.edition_prefix IS NOT NULL;
 
-  FOR v_wallet IN
+  v_wallets := ARRAY(
     SELECT DISTINCT w.wallet_address
     FROM public.wallet_moments_cache w
     LEFT JOIN unnest(v_candy_prefixes, v_candy_floors) AS f(edition_prefix, floor)
@@ -159,7 +177,17 @@ BEGIN
       )
       AND (w.collection_id IS DISTINCT FROM v_candy
            OR w.last_seen_at < CASE WHEN f.edition_prefix IS NOT NULL THEN f.floor ELSE v_candy_other_floor END)
-  LOOP
+    ORDER BY w.wallet_address);
+  v_n := coalesce(array_length(v_wallets, 1), 0);
+
+  FOR v_i IN 1 .. v_n LOOP
+    -- Checked BEFORE a wallet: stop with every earlier wallet's deletes kept.
+    IF clock_timestamp() > v_deadline THEN
+      v_stopped := true;
+      v_stop_at := v_i;
+      EXIT;
+    END IF;
+    v_wallet := v_wallets[v_i];
     DELETE FROM public.wallet_moments_cache d
     WHERE d.id IN (
       SELECT w.id
@@ -183,9 +211,15 @@ BEGIN
     p_pipeline := 'weekly-wmc-prune',
     p_started_at := v_started,
     p_rows_written := v_stale_cache_deleted,
+    p_ok := NOT v_stopped,
+    p_error := CASE WHEN v_stopped THEN 'time budget reached: ' || (v_n - v_stop_at + 1) || ' of ' || v_n || ' candidate wallets not reached' END,
     p_extra := jsonb_build_object(
       'stale_cache_deleted', v_stale_cache_deleted,
       'wallets_pruned',      v_wallets_pruned,
+      'candidate_wallets',   v_n,
+      'stopped_early',       v_stopped,
+      'wallets_not_reached', CASE WHEN v_stopped THEN v_n - v_stop_at + 1 ELSE 0 END,
+      'budget_s',            v_budget_s,
       'candy_other_floor',   v_candy_other_floor,
       'candy_collections_without_clean_walk',
         (SELECT count(*) FROM unnest(v_candy_floors) AS x(floor) WHERE x.floor IS NULL)
@@ -193,9 +227,11 @@ BEGIN
   );
 
   RETURN jsonb_build_object(
-    'ok', true,
+    'ok', NOT v_stopped,
     'stale_cache_deleted', v_stale_cache_deleted,
     'wallets_pruned',      v_wallets_pruned,
+    'stopped_early',       v_stopped,
+    'wallets_not_reached', CASE WHEN v_stopped THEN v_n - v_stop_at + 1 ELSE 0 END,
     'candy_other_floor',   v_candy_other_floor,
     'duration_ms', (EXTRACT(EPOCH FROM (clock_timestamp() - v_started)) * 1000)::integer
   );
@@ -336,6 +372,36 @@ SELECT _assert_eq((public.prune_stale_wmc() ->> 'stale_cache_deleted'), '0',
   'one census collection with no completed walk -> no Candy row outside a walked collection is pruned');
 SELECT _assert((SELECT extra ? 'candy_other_floor' FROM public._pipeline_runs_log ORDER BY ctid DESC LIMIT 1),
   'the run records the floor it used');
+
+-- ── The time budget (2026-12-13): stop BEFORE a wallet, keep what is done ──────
+-- Sun 12-13 2:20 AM PT the 600 s kill rolled back the whole run (~960k deletes) and wrote no
+-- pipeline_runs row. A budget of 0 is already spent when the loop starts: nothing is deleted,
+-- the run still RETURNS and still LOGS, and it says how many wallets it did not reach.
+INSERT INTO public.wallet_moments_cache (wallet_address, moment_id, last_seen_at) VALUES
+  ('0xBUDGET_A', 'b1', now() - interval '30 days'),
+  ('0xBUDGET_B', 'b2', now() - interval '30 days');
+SET LOCAL rpc.prune_wmc_budget_s = '0';
+SELECT _assert_eq((public.prune_stale_wmc() ->> 'stopped_early'), 'true',
+  'a spent budget stops the run instead of letting statement_timeout kill it');
+SELECT _assert_eq(
+  (SELECT count(*)::text FROM public.wallet_moments_cache WHERE wallet_address LIKE '0xBUDGET_%'), '2',
+  'a stopped run deletes nothing past the stop');
+SELECT _assert_eq(
+  (SELECT extra ->> 'wallets_not_reached' FROM public._pipeline_runs_log ORDER BY ctid DESC LIMIT 1), '2',
+  'the stopped run LOGS how many candidate wallets it did not reach');
+SELECT _assert_eq(
+  (SELECT extra ->> 'stopped_early' FROM public._pipeline_runs_log ORDER BY ctid DESC LIMIT 1), 'true',
+  'and says it stopped early, so a backlog is visible in pipeline_runs');
+-- Positive control: with the budget back, the same two wallets are pruned and the run is complete.
+SET LOCAL rpc.prune_wmc_budget_s = '450';
+SELECT _assert_eq((public.prune_stale_wmc() ->> 'stale_cache_deleted'), '2',
+  'with time left the same wallets are pruned: the stop, not the selection, held them');
+SELECT _assert_eq(
+  (SELECT extra ->> 'stopped_early' FROM public._pipeline_runs_log ORDER BY ctid DESC LIMIT 1), 'false',
+  'a completed run reports stopped_early false');
+SELECT _assert_eq(
+  (SELECT extra ->> 'wallets_not_reached' FROM public._pipeline_runs_log ORDER BY ctid DESC LIMIT 1), '0',
+  'and zero wallets not reached');
 
 SELECT '✓ prune_stale_wmc invariants pass' AS result;
 ROLLBACK;
