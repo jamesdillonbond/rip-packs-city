@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 3:58 PM PT — 🗄 migration + ⚡ code + 🗄 data — Sealed TCGCSV: window widened to 5:57 PM PT; Magic Intro Packs are decks (Trevor: "Keep going and do it all")
+- **Migration `20261213235345_audit_20261213_sealed_tcgcsv_ingest_window_to_0157z`:** job 1020 now runs `7,17,27,37,47,57 0,1,21,22,23 * * *` UTC (1:07–5:57 PM PST, 30 ticks). The first Sunday walk ran out of window: Lorcana done, Magic at 394/459, four games untouched.
+- **Code:** `productType` sends "Intro Pack" and "Planeswalker Deck" to `deck` (a 60-card deck plus boosters), pinned by a test.
+- **Data:** about 190 existing Intro Pack rows were re-bucketed to `deck` in place.
+- **Revert:** `SELECT cron.alter_job(1020, schedule := '7,17,27,37,47,57 21,22,23 * * *');` then `git revert` this commit and re-dispatch the edge deploy.
+
 ### 2026-12-13 · 3:41 PM PT — 🗄 data — Sealed TCGCSV rebuilt under the fixed sealed rule; first clean ticks
 - **Data:** at 3:23 PM PT (between ticks) deleted all 8,471 `sealed_products` rows (6,925 snapshots cascaded) and both `sealed_ingest_state` rows. All came from the two pre-fix ticks, and none carried an MSRP.
 - **Rebuilt:**
