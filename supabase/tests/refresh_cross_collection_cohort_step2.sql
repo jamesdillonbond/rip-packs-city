@@ -48,10 +48,9 @@
 -- supabase/tests/refresh_cross_collection_cohort_lock_window.sql.
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20260825170000_audit_20260825_ccm_step2_hash_join_the_cohort_that_is_72pct_of_wmc.sql),
--- pulled from live prod via pg_get_functiondef on 2026-08-25
--- (md5 8322bb56b8153b69c94f5d9335d11dc4, verified against the DB's own md5 rather
--- than by eye). __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
+-- (supabase/migrations/20261213184348_audit_20261213_ccm_step2_forces_the_seq_scan_the_planner_drifted_off.sql).
+-- The 08-25 body it replaced matched live prod at md5 8322bb56b8153b69c94f5d9335d11dc4
+-- (pg_get_functiondef, re-verified 2026-12-13 before the replace). __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- ⚠ RE-PINNED 2026-08-25 for the enable_nestloop fix. The job had failed on EVERY
 -- scheduled run since 08-18 at exactly 300s, while its successes took 9-13s — a
@@ -64,6 +63,14 @@
 -- a nested loop that did not complete in 140s WARM. NOTHING BELOW CHANGES: same
 -- rows, same output, same computed_at contract, and every assertion in this file
 -- passed unchanged on the new body.
+--
+-- ⚠ RE-PINNED 2026-12-13: three more SET LOCALs (enable_indexonlyscan / indexscan /
+-- bitmapscan = off). After an autovacuum the planner had moved from the 08-25 seq
+-- scan to a FULL index-only walk of idx_wmc_wallet_coll_ek_fmv_tier (collection_id
+-- is not its leading column). wmc churn re-clears the visibility map, so that walk
+-- did 1.34M heap fetches / 3.5M buffers / 109 s at a quiet hour, and the 12-13
+-- 2:35 AM PT run was killed at 303 s. Seq scan measured 302k buffers / 22 s. The
+-- query text and every assertion below are unchanged.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
 
@@ -106,12 +113,19 @@ DECLARE
   v_set_count int := 0;
   v_started timestamptz := NOW();
 BEGIN
-  -- The cohort is 72% of the Top Shot partition of wallet_moments_cache
-  -- (1,363,128 of 1,888,824 rows), but the planner estimates the join at
-  -- 664,888 and picks a Nested Loop: 220 separate index descents into a 927 MB
-  -- table. That timed out at 300s on every nightly run from 2026-08-18.
-  -- One sequential pass measures 122,524 buffers / 28s COLD. Transaction-scoped.
+  -- The cohort holds a large share of the Top Shot rows in wallet_moments_cache, so
+  -- ONE sequential pass is the right shape. Two planner choices beat it on paper and
+  -- lose in practice:
+  --   * Nested Loop of per-wallet descents: timed out at 300s on every run 08-18..24.
+  --   * a FULL index-only walk of idx_wmc_wallet_coll_ek_fmv_tier (collection_id is
+  --     not its leading column) chosen right after an autovacuum. wmc's churn clears
+  --     the visibility map within hours: 1.34M heap fetches, 3.5M buffers, 109s quiet
+  --     (12-13), killed at 303s that night.
+  -- Seq scan measured 302,202 buffers / 22s (12-13). Transaction-scoped.
   SET LOCAL enable_nestloop = off;
+  SET LOCAL enable_indexonlyscan = off;
+  SET LOCAL enable_indexscan = off;
+  SET LOCAL enable_bitmapscan = off;
 
   CREATE TEMP TABLE _ccm_step2_next ON COMMIT DROP AS
   SELECT

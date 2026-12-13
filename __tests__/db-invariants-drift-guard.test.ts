@@ -3554,8 +3554,9 @@ const PINS = [
     // left this entry on the old migration, so the live db:pins:check went red
     // the next morning while the in-CI guard stayed green — is exactly why this
     // line is edited here rather than left for later.
+    // RE-POINTED 2026-12-13 with the forced seq-scan fix (same commit, same reason).
     migration:
-      "supabase/migrations/20260825170000_audit_20260825_ccm_step2_hash_join_the_cohort_that_is_72pct_of_wmc.sql",
+      "supabase/migrations/20261213184348_audit_20261213_ccm_step2_forces_the_seq_scan_the_planner_drifted_off.sql",
   },
   {
     // pg_cron `45 9 * * *`. Refreshes the five "new collectors" MVs.
