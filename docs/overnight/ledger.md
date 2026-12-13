@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 9:09 PM PT — ⚡ code — Candy's wmc metadata denorm records its failure instead of swallowing it (Claude Code cloud; the 8:30 PM PT evening watch)
+- **Why:** the 5:10 PM PT 12-12 `candy-editions-ingest` run logged `wmc metadata denorm err: canceling statement due to lock timeout` (5:19:28 PM PT), and its `pipeline_runs` row read clean. The post-walk `backfill_wmc_metadata_from_editions` call was console-only in the census route and in `refreshCandyWallet`. Its test suite proved the point: the normalize mock lacked `CANDY_MLB_UUID`, so the denorm THREW in every test in `api-ingest-candy-editions.test.ts`, and the catch hid it without a trace.
+- **What:** `app/api/ingest/candy-editions/route.ts` records the denorm failure as `extra.wmc_denorm_error`. `lib/candy/refresh-wallet.ts` adds `denorm_error` to the result; `/api/candy/wallet-refresh` spreads it into its row, and `/api/wallet-backfill-candy` adds it to `extra`. Neither fails the run (like `escrow_remap_error`), because the RPC only fills NULLs and re-runs every census and refresh. The test mock is fixed, with 5 new tests and 2 planted defects caught.
+- **Watch:** the next census rows (5:10 AM / PM PT) carry `extra.wmc_denorm_error` (null on a clean run).
+- **Revert:** `git revert <this commit>`; nothing in the DB changes.
+
 ### 2026-12-12 · 9:08 PM PT — 🗄 migration + ⚡ code — per-type email opt-outs (Trevor: "Do we have the unsubscribe options broken down by the types of emails sent out?" → "Yes")
 
 - **Migration** `20261213050535_audit_20261212_email_subscribers_per_type_optouts` (applied live): `email_subscribers.challenge_emails`, `.onboarding_emails` boolean NOT NULL DEFAULT true. Revert: drop both columns.
