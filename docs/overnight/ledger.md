@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 10:45 AM PT — 📏 read-only — 12-13 read of the two 12-06 Candy changes: prune run FAILED (already contained 7:08 AM PT), tier median HOLDS
+- Scheduled task `trig_01AkvYP3sP2iwq4ypqZTFLMi`; no DB or schedule change. **Prune proof rule (`20261206170423`): DOES NOT HOLD on run health.** Job 199 at 2:20 AM PT was killed at 600 s, 0 rows deleted, no `pipeline_runs` row, so the new `extra` keys are unread. Candy wmc 1,380,038 (1,373,862 on 12-06), none deleted; census ok (newest 5 runs `skipped_fresh` 393). The 7:08 AM PT entry below (`20261213150628`) is the containment and is live (prosrc md5 `1f78977c…` = file body). Open: whether the proof-rule join slowed the per-wallet delete is unmeasured; first real read is Sun 12-20 2:20 AM PT.
+- **Tier median (`20261206164058`): HOLDS.** Job 977: 340 runs since 12-06 9 AM PT, 0 failed, max 9.2 s; `tiers_written` 5 every run; floor read 2,402 buffers (2,396 on 12-06).
+- **Helius:** not refusing. 3 days: census 7 of 72 failed (lock and fetch timeouts), wallet refresh 7 of 66 (time budget), editions ingest 0 of 5.
+- Lines written under items 9 and 10 of `docs/handoff-2026-12-06-overnight-pass.md` and item 3 of the 12-13 handoff. **Revert:** `git revert` this commit (docs only).
+
 ### 2026-12-13 · 10:36 AM PT — 🗄 data — one-off re-run of `refresh_cross_collection_cohort_step2` (the set-overlap table was 30 h old after the 2:35 AM PT kill)
 
 Inbox `2026-12-13T1635Z` item 1 (HIGH): `cross_collection_ts_set_overlap_mat` was 30 h old against its 26 h limit because job 4 was killed at 300 s at 2:35 AM PT. A one-shot pg_cron job (`zz-ccm-step2-rerun-20261213`, jobid 1018, 10:35 AM PT) ran the unchanged function and then unscheduled itself: succeeded in 60 s, 288 rows, `computed_at` 10:35 AM PT, job gone. The function's body and schedule are unchanged. The nightly run at 2:35 AM PT 12-14 is the falsifier for the kill's cause. **Revert:** none needed; the next nightly run overwrites the table.

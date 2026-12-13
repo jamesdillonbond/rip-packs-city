@@ -62,6 +62,7 @@ Nothing. Every item the 12-12 overnight handoff queued was closed by the evening
 1. **[P3, Claude Code, 10 nights] Move a direct-read board to the snapshot ladder when board-census names it.** Standing rule; no board named on the last 3 smokes.
 2. **[watch, 8 nights] `get_set_activity` / entity-section timeouts (#266).** 2 groups in 6 h (both 8:14–8:27 PM PT 12-12); "improving" per the 11 PM PT catch-up.
 3. **[watch, Cowork, 8 nights] First Sunday prune under the Candy proof rule: Sun 12-13 2:20 AM PT.** Fires after this pass; its own scheduled read covers it.
+   ↳ **Read 12-13 ~10:45 AM PT:** the run was killed at 600 s and deleted nothing (Candy 1,380,038, none deleted); contained 7:08 AM PT by `20261213150628`. Detail under item 9 of `docs/handoff-2026-12-06-overnight-pass.md`. Next read: Sun 12-20 2:20 AM PT.
 4. **[P3, Claude Code, 7 nights] What rejects with a plain object on `/nba-top-shot/collection`?** Beacon 1 row in 24 h.
 5. **[P3, any session, 5 nights] Candy Market cold read** — only on a visitor's `[/api/market] candy fetch err`.
 6. **[watch, 1 night — NEW] `candy_offer_spread_board` over budget on the ~3:28 AM PT quiet sweep?** Evening read 3,490 ms vs 3,000. If it is still over on a quiet sweep, re-baseline from a warm EXPLAIN (BUFFERS) or give it a stored copy; never raise `max_ms` off an evening sample.
