@@ -417,6 +417,9 @@ export default function TrophyCasesPanel({
   const handledRequest = useRef<number | null>(null);
   useEffect(() => {
     if (!openRequest || load.state !== "ok" || handledRequest.current === openRequest.n) return;
+    // 2026-12-12: no wallet saved (a KNOWN empty list — null is unknown and proceeds) means the picker would
+    // open empty. Hold the request unhandled; saving a wallet changes savedChains and re-runs this effect.
+    if (savedChains != null && savedChains.length === 0) return;
     handledRequest.current = openRequest.n;
     const entry = load.cases.find((c) => c.challenge?.slug === openRequest.slug);
     if (entry) {
@@ -427,7 +430,7 @@ export default function TrophyCasesPanel({
     }
     const ch = (load.challenges ?? []).find((x) => x.slug === openRequest.slug);
     if (ch) void enterAndPick(ch);
-  }, [openRequest, load, enterAndPick]);
+  }, [openRequest, load, enterAndPick, savedChains]);
 
   const send = useCallback(
     async (url: string, method: string, body: unknown, okText: string): Promise<boolean> => {

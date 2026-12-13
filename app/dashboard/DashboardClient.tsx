@@ -1581,6 +1581,23 @@ function ProfilePageInner() {
             a scroll that has to beat a main case still loading above it (Trevor,
             11-07: the scroll-only version "still seems to load at the top"). */}
         {userId && (
+          <>
+          {/* 2026-12-12 (3J launch night): both new collectors (jammerz, chewiewoolf) signed up from the 3J
+              link, landed here with no wallet, and the Challenge link opened an EMPTY picker twice before each
+              went looking for the wallet form — on another tab. The form comes first here, above the entry;
+              TrophyCasesPanel holds the picker until savedChains is non-empty, then opens it on its own. */}
+          {focusChallenge && heroFormShown && (
+            <div style={{ order: -2 }} data-testid="challenge-wallet-first">
+              <SignInBanner
+                usernameInput={usernameInput}
+                setUsernameInput={setUsernameInput}
+                onUsernameSubmit={resolveAndAssociate}
+                saving={usernameSaving}
+                error={usernameError}
+                challengeTitle={liveChallenge?.slug === focusChallenge ? liveChallenge.title : "the Challenge"}
+              />
+            </div>
+          )}
           <div style={focusChallenge ? { order: -1 } : undefined} data-testid="trophy-cases-panel-slot">
           <TrophyCasesPanel
             focusChallenge={focusChallenge}
@@ -1595,9 +1612,12 @@ function ProfilePageInner() {
             savedChains={loading || walletsFailed ? null : savedWalletChains(wallets.map((w) => w.wallet_addr), detectAddressChain)}
             onToast={pushToast}
             onLiveChallenge={setLiveChallenge}
-            openRequest={challengeOpenRequest}
+            // Held while the wallet read is in flight: savedChains is null then, and the panel treats null as
+            // unknown and opens — an empty picker for a collector whose wallets have not arrived yet.
+            openRequest={loading ? null : challengeOpenRequest}
           />
           </div>
+          </>
         )}
           </div>
         )}
@@ -1767,12 +1787,15 @@ function SignInBanner({
   onUsernameSubmit,
   saving,
   error,
+  challengeTitle = null,
 }: {
   usernameInput: string;
   setUsernameInput: (v: string) => void;
   onUsernameSubmit: () => void;
   saving: boolean;
   error: string | null;
+  /** Set when a Challenge link brought a wallet-less collector here (2026-12-12): the form says why it comes first. */
+  challengeTitle?: string | null;
 }) {
   const candyLive = !!getPublishedCollection("candy-mlb");
 
@@ -1797,7 +1820,7 @@ function SignInBanner({
       style={{ position: "relative", padding: "28px 24px", overflow: "hidden" }}
     >
       <div style={{ fontFamily: monoFont, fontSize: 10, color: accentText(ACCENT_RED), letterSpacing: "0.2em", textTransform: "uppercase", marginBottom: 8 }}>
-        Welcome to Rip Packs City
+        {challengeTitle ? `Enter ${challengeTitle}` : "Welcome to Rip Packs City"}
       </div>
       <div
         style={{
@@ -1811,8 +1834,13 @@ function SignInBanner({
           marginBottom: 10,
         }}
       >
-        Track Your Collection
+        {challengeTitle ? "Add Your Wallet First" : "Track Your Collection"}
       </div>
+      {challengeTitle && (
+        <div data-testid="challenge-wallet-first-copy" style={{ fontFamily: monoFont, fontSize: 13, color: "var(--rpc-text-primary)", lineHeight: 1.5, marginBottom: 8, maxWidth: 620 }}>
+          Your Case is picked from what your wallet holds. Load it once and the picker opens with your pieces.
+        </div>
+      )}
       <div style={{ fontFamily: monoFont, fontSize: 13, color: "var(--rpc-text-secondary)", lineHeight: 1.5, marginBottom: 16, maxWidth: 620 }}>
         Paste {accepted.slice(0, -1).join(", ")}
         {accepted.length > 1 ? ", or " : ""}

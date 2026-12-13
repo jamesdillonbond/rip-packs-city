@@ -352,6 +352,20 @@ describe("TrophyCasesPanel (owner dashboard)", () => {
     expect(p.challengeSlug).toBe("dame-time")
   })
 
+  // 2026-12-12 (3J launch night): jammerz and chewiewoolf arrived by the 3J link with no wallet and the
+  // request opened an EMPTY picker. A KNOWN-empty wallet list holds the request; saving a wallet opens it.
+  it("holds an open request while the collector has no wallet saved, then opens it once one is", async () => {
+    routes["GET /api/profile/trophy-cases"] = () =>
+      ok({ cases: [{ id: CASE, name: "Dame Time", created_at: "", completed_at: null, challenge: DAME, slabs: [] }], challenges: [] })
+    const req = { slug: "dame-time", n: 1 }
+    const { rerender } = render(<TrophyCasesPanel ownerKey={null} savedChains={[]} onToast={() => {}} openRequest={req} />)
+    await screen.findByText(/Challenge entry/)
+    expect(screen.queryByTestId("picker")).toBeNull()
+    rerender(<TrophyCasesPanel ownerKey={null} savedChains={["flow"]} onToast={() => {}} openRequest={req} />)
+    await screen.findByTestId("picker")
+    expect(picker.mock.calls.at(-1)![0].slot).toBe(1)
+  })
+
   it("copyMainToast never hides a skip, and says so when nothing landed", () => {
     expect(copyMainToast("Dame Time", { copied: 0, skipped: [{ reason: "nope" }] }, true)).toBe(
       "Entered Dame Time — none of your main-case pieces could be added (1 skipped: nope)",
