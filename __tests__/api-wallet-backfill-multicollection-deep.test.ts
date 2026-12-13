@@ -195,6 +195,8 @@ describe("wallet-backfill-multicollection — telemetry pair + fan-out", () => {
         transient_retries: 0,
         recovered_after_retry: false,
         round_trip_cap: 4,
+        stopped_on_parent_budget: false,
+        last_checkpoint: null,
       },
       {
         collection: "disney_pinnacle",
@@ -204,6 +206,8 @@ describe("wallet-backfill-multicollection — telemetry pair + fan-out", () => {
         transient_retries: 0,
         recovered_after_retry: false,
         round_trip_cap: 4,
+        stopped_on_parent_budget: false,
+        last_checkpoint: null,
       },
     ])
 
@@ -339,6 +343,83 @@ describe("wallet-backfill-multicollection — dispatch gaps + caps", () => {
     expect(samples.nfl_all_day.join("|")).toContain("hit SYNC_ROUND_TRIP_CAP=4")
     expect(samples.disney_pinnacle.join("|")).toContain("complete=false but next_checkpoint=null")
     expect(cExtra.sync_completed_collections).toEqual([])
+  })
+})
+
+// 2026-12-13: the sync loops answer to the orchestrator's OWN maxDuration (800 s). On 12-12 a 39,826-pin
+// Pinnacle wallet's 4th round trip outran it: the lambda was killed with no COMPLETE row and the checkpoint
+// lost. Each child here takes exactly the budget it was given (+10 s), as the real one does.
+describe("wallet-backfill-multicollection — the parent's own deadline", () => {
+  const PARENT_LIMIT_MS = 800_000
+
+  function slowPinnacle(log: Array<{ at: number; budget: number }>): FetchStub {
+    let n = 0
+    return {
+      match: (url) => new URL(url).pathname === "/api/wallet-backfill-pinnacle",
+      respond: (url) => {
+        const budget = Number(new URL(url).searchParams.get("max_duration_ms"))
+        log.push({ at: Date.now(), budget })
+        vi.setSystemTime(Date.now() + budget + 10_000)
+        n++
+        return { status: 200, json: { ok: true, complete: false, next_checkpoint: `cp-${n}`, rows_processed: 7700 } }
+      },
+    }
+  }
+
+  it("never starts a round trip that would outrun maxDuration, and records where it stopped", async () => {
+    const calls: Array<{ at: number; budget: number }> = []
+    const s = stubs()
+    s[1] = slowPinnacle(calls)
+    fetchMock = installFetchMock(s)
+    const spy = install()
+
+    const t0 = Date.now()
+    await POST(post({ wallet: WALLET }))
+    await runDeferred()
+
+    expect(calls.length).toBeGreaterThan(0)
+    expect(calls.length).toBeLessThan(4) // the 4-round-trip cap is NOT what stopped it
+    for (const c of calls) {
+      // a round trip's worst case is its budget + 30 s slack; it must end before the kill
+      expect(c.at + c.budget + 30_000).toBeLessThanOrEqual(t0 + PARENT_LIMIT_MS)
+      expect(c.budget).toBeGreaterThanOrEqual(60_000)
+    }
+    // The COMPLETE row lands (the 12-12 kill left none) and says why the walk stopped and where.
+    const complete = logsFor(spy.rpcCalls, "wallet-backfill-multicollection-complete")
+    expect(complete).toHaveLength(1)
+    const cExtra = complete[0].args?.p_extra as Record<string, unknown>
+    const pin = (cExtra.sync_round_trips_actual as Array<Record<string, unknown>>).find(
+      (r) => r.collection === "disney_pinnacle",
+    )
+    expect(pin).toMatchObject({
+      stopped_on_parent_budget: true,
+      final_complete: false,
+      round_trips: calls.length,
+      last_checkpoint: `cp-${calls.length}`,
+    })
+    const samples = cExtra.dispatch_error_samples as Record<string, string[]>
+    expect(samples.disney_pinnacle.join("|")).toContain("parent budget exhausted")
+    expect(samples.disney_pinnacle.join("|")).not.toContain("hit SYNC_ROUND_TRIP_CAP")
+    expect(complete[0].args?.p_ok).toBe(false)
+  })
+
+  it("control: a fast child is never cut short — every round trip gets the full 270 s budget", async () => {
+    fetchMock = installFetchMock(
+      stubs({ allday: [{ status: 200, json: { ok: true, complete: false, next_checkpoint: "cp-n" } }] }),
+    )
+    const spy = install()
+    await POST(post({ wallet: WALLET }))
+    await runDeferred()
+
+    const allday = syncCallsTo(fetchMock, "/api/wallet-backfill-allday")
+    expect(allday).toHaveLength(4)
+    for (const c of allday) expect(new URL(c.url).searchParams.get("max_duration_ms")).toBe("270000")
+    const cExtra = logsFor(spy.rpcCalls, "wallet-backfill-multicollection-complete")[0].args
+      ?.p_extra as Record<string, unknown>
+    const row = (cExtra.sync_round_trips_actual as Array<Record<string, unknown>>).find(
+      (r) => r.collection === "nfl_all_day",
+    )
+    expect(row).toMatchObject({ stopped_on_parent_budget: false, last_checkpoint: "cp-n" })
   })
 })
 

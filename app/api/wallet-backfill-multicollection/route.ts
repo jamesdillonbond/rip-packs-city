@@ -44,6 +44,7 @@ import { NextRequest, NextResponse, after } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { ownLookup } from "@/lib/safe-lookup"
+import { roundTripBudgetMs } from "@/lib/pipeline/round-trip-budget"
 
 export const dynamic = "force-dynamic"
 // 800s ceiling (Vercel Pro Lambda hard cap).
@@ -98,6 +99,17 @@ const SYNC_ROUND_TRIP_CAP_BY_COLLECTION: Record<string, number> = {
   disney_pinnacle: 4,
 }
 const SYNC_ROUND_TRIP_CAP_MAX = 4
+// 2026-12-13: the sync loops answer to THIS invocation's maxDuration. Up to 4 round trips × (270 s budget +
+// 30 s slack) after ~50 s of staggered dispatch is ~1,250 s against an 800 s cap, and on 12-12 12:42 PM PT a
+// 39,826-pin Pinnacle wallet reached its 4th round trip and the lambda was killed at 800 s: no COMPLETE row,
+// the checkpoint (23,374) lost with it. Each round trip is now sized to what is left before PARENT_RESERVE_MS
+// (the COMPLETE row's retried write + the saved-wallet card refresh), and a loop with less than a useful
+// round trip left stops, records the checkpoint and says why. The child resumes a fresh pass past its
+// cached head (wallet-backfill-helpers skip-ahead), so the next dispatch carries on from there.
+const PARENT_MAX_DURATION_MS = 800_000 // = maxDuration above, in ms
+const PARENT_RESERVE_MS = 60_000
+const ROUND_TRIP_SLACK_MS = 30_000
+const MIN_ROUND_TRIP_BUDGET_MS = 60_000
 function capFor(slug: string): number {
   return ownLookup(SYNC_ROUND_TRIP_CAP_BY_COLLECTION, slug) ?? SYNC_ROUND_TRIP_CAP_DEFAULT
 }
@@ -141,6 +153,8 @@ interface SyncResult {
   transient_retries: number
   recovered_after_retry: boolean
   round_trip_cap: number
+  /** The loop stopped because a further round trip would outrun this invocation's maxDuration. */
+  stopped_on_parent_budget: boolean
 }
 
 // Round 12 Item 1: retry+backoff wrapper for log_pipeline_run.
@@ -310,6 +324,7 @@ async function syncPoll(
   wallet: string,
   skipCached: boolean,
   ingestToken: string,
+  deadlineAt: number,
 ): Promise<SyncResult> {
   const cap = capFor(target.slug)
   const result: SyncResult = {
@@ -324,15 +339,30 @@ async function syncPoll(
     transient_retries: 0,
     recovered_after_retry: false,
     round_trip_cap: cap,
+    stopped_on_parent_budget: false,
   }
   let checkpoint: string | null = null
   let priorRtWasTransient = false
 
   for (let rt = 0; rt < cap; rt++) {
+    // The parent's own deadline first: a round trip that cannot finish before it would get this lambda
+    // killed with no COMPLETE row (see PARENT_MAX_DURATION_MS).
+    const budgetMs = roundTripBudgetMs(deadlineAt - Date.now(), {
+      maxBudgetMs: SYNC_MAX_DURATION_MS,
+      slackMs: ROUND_TRIP_SLACK_MS,
+      minBudgetMs: MIN_ROUND_TRIP_BUDGET_MS,
+    })
+    if (budgetMs === null) {
+      result.stopped_on_parent_budget = true
+      result.errors.push(
+        `rt=${rt} parent budget exhausted before round trip ${rt + 1} — stopped at checkpoint ${checkpoint ?? "0"}`,
+      )
+      break
+    }
     result.round_trips = rt + 1
     const qs = new URLSearchParams({
       sync: "true",
-      max_duration_ms: String(SYNC_MAX_DURATION_MS),
+      max_duration_ms: String(budgetMs),
     })
     if (checkpoint !== null) qs.set("checkpoint", checkpoint)
     const url = `${origin}${target.path}?${qs.toString()}`
@@ -360,7 +390,7 @@ async function syncPoll(
           Authorization: `Bearer ${ingestToken}`,
         },
         body: JSON.stringify({ wallet, skip_cached: skipCached }),
-        signal: AbortSignal.timeout(SYNC_MAX_DURATION_MS + 30_000),
+        signal: AbortSignal.timeout(budgetMs + ROUND_TRIP_SLACK_MS),
       })
       result.last_status = res.status
       parsedBody = await res.json().catch(() => null) as SyncChildResponse | null
@@ -426,13 +456,15 @@ async function syncPoll(
     result.last_checkpoint = checkpoint
   }
 
-  if (!result.final_complete && result.errors.length === 0) {
+  if (!result.final_complete && !result.stopped_on_parent_budget && result.errors.length === 0) {
     result.errors.push(`hit SYNC_ROUND_TRIP_CAP=${cap} (${target.slug}) without complete=true`)
   }
   return result
 }
 
 export async function POST(req: NextRequest) {
+  // maxDuration counts from here, after() included.
+  const parentDeadlineAt = Date.now() + PARENT_MAX_DURATION_MS - PARENT_RESERVE_MS
   // Constant-time, fail-closed (lib/auth/bearer-secret.ts; review S4 2026-10-11).
   if (!bearerMatches(req.headers.get("authorization"), "INGEST_SECRET_TOKEN")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -551,7 +583,7 @@ export async function POST(req: NextRequest) {
     const syncResults = await Promise.all(
       SYNC_COLLECTIONS.map((target, idx) => (async () => {
         if (idx > 0) await sleepMs(CHILD_STAGGER_MS * idx)
-        return syncPoll(origin, target, wallet, skipCached, ingestToken)
+        return syncPoll(origin, target, wallet, skipCached, ingestToken, parentDeadlineAt)
       })())
     )
     const totalMs = Date.now() - t0
@@ -592,6 +624,8 @@ export async function POST(req: NextRequest) {
       transient_retries: r.transient_retries,
       recovered_after_retry: r.recovered_after_retry,
       round_trip_cap: r.round_trip_cap,
+      stopped_on_parent_budget: r.stopped_on_parent_budget,
+      last_checkpoint: r.last_checkpoint,
     }))
     const syncCompletedCollections = syncResults.filter(r => r.final_complete).map(r => r.collection)
     const recoveredAfterRetryCount = syncResults.filter(r => r.recovered_after_retry).length

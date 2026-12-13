@@ -1246,6 +1246,70 @@ describe("runPaginatedDetailsBackfill", () => {
     expect(log.p_error).toContain("paginated boom")
   })
 
+  // 2026-12-13 skip-ahead. A fresh pass starts at the first id NOT cached-and-keyed, so a mega-wallet a
+  // killed run left 23,374/39,826 done is not re-read from index 0 (and killed at the same place) forever.
+  describe("skip-ahead past the cached head", () => {
+    const rangeStarts = () => {
+      const starts: string[] = []
+      H.state.fclQuery = async (opts: any) => {
+        const a = typeof opts?.args === "function" ? opts.args((v: unknown) => v, {}) : []
+        starts.push(String(a[1]))
+        return []
+      }
+      return starts
+    }
+
+    it("a fresh skip-cached pass starts at the first uncached id and counts the head as skipped", async () => {
+      ;(fetch as any).mockResolvedValue(flowIdsResponse([1, 2, 3, 4]))
+      H.state.cachedRows = [{ moment_id: "1", edition_key: "a" }, { moment_id: "2", edition_key: "b" }]
+      const starts = rangeStarts()
+      const out = await runPaginatedDetailsBackfill(pagArgs({ mode: "pinnacle", skipCached: true, force: false }))
+      expect(starts).toEqual(["2"])
+      expect(out.complete).toBe(true)
+      expect(lastLog().p_extra.pagination_skipped_ahead).toBe(2)
+      expect(lastLog().p_extra.skipped_cached).toBe(2)
+    })
+
+    it("control: a cached row WITHOUT an edition key is not skipped — the walk starts at it", async () => {
+      ;(fetch as any).mockResolvedValue(flowIdsResponse([1, 2, 3]))
+      H.state.cachedRows = [{ moment_id: "1", edition_key: null }, { moment_id: "2", edition_key: "b" }]
+      const starts = rangeStarts()
+      await runPaginatedDetailsBackfill(pagArgs({ mode: "pinnacle", skipCached: true, force: false }))
+      expect(starts).toEqual(["0"])
+      expect(lastLog().p_extra.pagination_skipped_ahead).toBe(0)
+    })
+
+    it("control: only the CONTIGUOUS head is skipped — a cached id after a gap is still walked", async () => {
+      ;(fetch as any).mockResolvedValue(flowIdsResponse([1, 2, 3]))
+      H.state.cachedRows = [{ moment_id: "1", edition_key: "a" }, { moment_id: "3", edition_key: "c" }]
+      const starts = rangeStarts()
+      await runPaginatedDetailsBackfill(pagArgs({ mode: "pinnacle", skipCached: true, force: false }))
+      expect(starts).toEqual(["1"])
+    })
+
+    it("control: force, or skip_cached off, walks from 0", async () => {
+      ;(fetch as any).mockResolvedValue(flowIdsResponse([1, 2, 3]))
+      H.state.cachedRows = [{ moment_id: "1", edition_key: "a" }, { moment_id: "2", edition_key: "b" }]
+      let starts = rangeStarts()
+      await runPaginatedDetailsBackfill(pagArgs({ mode: "pinnacle", skipCached: true, force: true }))
+      expect(starts).toEqual(["0"])
+      starts = rangeStarts()
+      await runPaginatedDetailsBackfill(pagArgs({ mode: "pinnacle", skipCached: false }))
+      expect(starts).toEqual(["0"])
+    })
+
+    it("control: a checkpointed round trip resumes at its checkpoint, not past the cache", async () => {
+      ;(fetch as any).mockResolvedValue(flowIdsResponse([1, 2, 3, 4]))
+      H.state.cachedRows = [
+        { moment_id: "1", edition_key: "a" }, { moment_id: "2", edition_key: "b" }, { moment_id: "3", edition_key: "c" },
+      ]
+      const starts = rangeStarts()
+      await runPaginatedDetailsBackfill(pagArgs({ mode: "pinnacle", skipCached: true, force: false, startIndex: 1 }))
+      expect(starts).toEqual(["1"])
+      expect(lastLog().p_extra.pagination_skipped_ahead).toBe(0)
+    })
+  })
+
   it("walks chunks in pinnacle range mode (object rows)", async () => {
     ;(fetch as any).mockResolvedValue(flowIdsResponse([9]))
     H.state.fclQuery = async () => [{ id: "9", editionKey: "k9", serial: "3" }]

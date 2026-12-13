@@ -1959,7 +1959,20 @@ export async function runPaginatedDetailsBackfill(args: PaginatedBackfillArgs): 
     //   nextStartIndex (closure) — set to `start` when breaking on deadline so
     //     the caller can resume from this offset on the next round-trip.
     activeChunk = chunkSize
-    let start = resumeFrom
+    // Skip-ahead (2026-12-13). A fresh pass (no checkpoint) over a wallet whose head is already cached
+    // starts at the first id that is NOT cached-and-keyed. Before this, every fresh pass re-read the
+    // cached head through Cadence: on 12-12 a 39,826-pin Pinnacle wallet narrowed to 62 ids a call,
+    // walked ~7,700 ids per 280 s round trip, and the parent was killed at 800 s with 23,374 written.
+    // The next pass would have re-read those 23,374 from index 0 and been killed at the same place, so
+    // the wallet could never finish. Safe whatever getIDs() order does between passes: every id before
+    // the start is in the cache, which is exactly what the in-loop skip below would skip anyway. A
+    // partial cachedMap (a failed page read) only moves the start EARLIER: more work, never less.
+    let skippedAhead = 0
+    if (skipCached && !force && resumeFrom === 0) {
+      while (skippedAhead < onChainIds.length && cachedMap.get(onChainIds[skippedAhead]) === true) skippedAhead++
+      totalSkippedCached += skippedAhead
+    }
+    let start = resumeFrom + skippedAhead
     while (start < onChainIds.length) {
       const elapsed = Date.now() - startedMs
       const hitCallerDeadline =
@@ -2175,6 +2188,7 @@ export async function runPaginatedDetailsBackfill(args: PaginatedBackfillArgs): 
         pagination_narrowings: narrowings,
         pagination_elapsed_ms: Date.now() - paginationStartedMs,
         pagination_resume_from: resumeFrom,
+        pagination_skipped_ahead: skippedAhead,
         pagination_next_start_index: nextStartIndex,
         mode: fullMode,
       },
