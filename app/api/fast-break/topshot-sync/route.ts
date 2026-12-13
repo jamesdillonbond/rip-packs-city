@@ -154,8 +154,15 @@ export async function POST(req: NextRequest) {
   // A result whose counted lineup did not read in full (fewer than 5 non-bench players — the 11-29
   // 11:24 AM PT sync kept ONE player on 4 of 6 nights) is not stored: it would overwrite a complete
   // row and be scored as if one player were the lineup.
-  const completeResults = (parsed.data.results ?? []).filter(r => r.players.filter(p => !p.bench).length >= 5)
-  const resultsIncomplete = (parsed.data.results?.length ?? 0) - completeResults.length
+  // ONE result per night (2026-12-13): the reader retries a night whose objective has not rendered
+  // and pushes its result on EACH attempt, so a payload can carry the same date twice. The upsert
+  // then fails whole ("ON CONFLICT DO UPDATE command cannot affect row a second time") and NO
+  // night lands — Classic Dec 10–12 on the 12-13 11:43 AM PT sync. Keep the LAST read of a date.
+  const byDate = new Map<string, NonNullable<typeof parsed.data.results>[number]>()
+  for (const r of parsed.data.results ?? []) byDate.set(r.date, r)
+  const readResults = [...byDate.values()]
+  const completeResults = readResults.filter(r => r.players.filter(p => !p.bench).length >= 5)
+  const resultsIncomplete = readResults.length - completeResults.length
   if (completeResults.length) {
     const { data: rd, error: rsErr } = await (supabase as any).rpc("fast_break_ingest_user_results", {
       p: { contest_id: parsed.data.contest_id, user_id: user.id, results: completeResults },
@@ -170,7 +177,7 @@ export async function POST(req: NextRequest) {
   // for a day every sync reported success while no result landed). The reader sends its newest three
   // reads, so up to three are owed; fewer sent than that is reported, never silent.
   const finishedShown = parsed.data.nights.filter(n => n.status === "won" || n.status === "lost").length
-  const resultsUnread = Math.max(0, Math.min(3, finishedShown) - (parsed.data.results?.length ?? 0))
+  const resultsUnread = Math.max(0, Math.min(3, finishedShown) - readResults.length)
   if (resultsUnread > 0) console.warn(`[fast-break-topshot-sync] ${resultsUnread} finished night(s) shown on Top Shot but not read by the reader`)
   return NextResponse.json({ ok: true, result: data, walletPinned: !!wallet, lineup, lineupFailed, requirementsFailed, resultsWritten, resultsFailed, resultsIncomplete, resultsUnread, eligibilityFailed }, { headers: ROUTE_HEADERS })
 }

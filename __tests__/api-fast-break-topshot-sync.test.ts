@@ -262,6 +262,24 @@ describe("POST /api/fast-break/topshot-sync", () => {
     rpcResultFn = null
   })
 
+  // 12-13: the reader pushed a finished night's result once per retry, so the payload named
+  // 2026-12-12 twice; the upsert refused the whole batch ("cannot affect row a second time") and no
+  // night landed. The write must carry each date at most once — the LAST read of it.
+  it("sends each finished night once even when the reader read it twice, keeping the last read", async () => {
+    const five = (v: number) => ["Giannis Antetokounmpo", "Jalen Brunson", "Franz Wagner", "Anthony Davis", "Nikola Jokić"]
+      .map(name => ({ name, bench: false, stats: { value: v }, sub_for: null, not_needed: false }))
+    const first = { date: "2026-12-12", status: "lost", rank: 1662, points: 121, totals: { Points: 121 }, players: five(1) }
+    const second = { ...first, players: five(2) }
+    const other = { date: "2026-12-11", status: "won", rank: 273, points: 48, totals: { Rebounds: 48 }, players: five(3) }
+    calls.rpc = []
+    const res = await POST(req({ ...PAYLOAD, results: [other, first, second] }))
+    const body = await res.json()
+    const sent = calls.rpc.find(c => c.name === "fast_break_ingest_user_results")!.args.p.results as { date: string }[]
+    expect(sent.map(r => r.date).sort()).toEqual(["2026-12-11", "2026-12-12"])
+    expect(sent.find(r => r.date === "2026-12-12")).toEqual(second)
+    expect(body.resultsIncomplete).toBe(0)
+  })
+
   // 12-12: Top Shot relabelled a finished night's rank line and the reader read every result as null;
   // for a day each sync answered ok with resultsWritten null — indistinguishable from "nothing to save".
   it("reports finished nights Top Shot showed but the reader did not send, and only those", async () => {
