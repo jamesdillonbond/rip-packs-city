@@ -1,7 +1,8 @@
 // app/api/public/insights/panini-top-of-market/route.ts
 //
 // PUBLIC INSIGHTS — Panini Top of Market (2026-12-13): JSON twin of /insights/panini-top-of-market. The 50
-// highest published Panini prices with at least 3 counted sales behind them. The read lives in
+// highest published Panini prices with at least 3 counted sales behind them and a price at or under the median
+// of the last 3. The read lives in
 // lib/insights/panini-top-of-market.ts. A failed read is boardUnavailable, never an empty board.
 //
 // CACHE: 15-minute s-maxage (the row is rebuilt hourly at :45).
@@ -30,7 +31,8 @@ export async function GET() {
       computed_at: payload.computedAt,
       built: payload.computedAt != null,
       priced_at_or_above_floor: payload.candidates,
-      with_enough_sales: payload.backed,
+      with_enough_sales: payload.withSales,
+      priced_at_or_under_last_3_sales: payload.backed,
       above_10k: payload.over10k,
       pending_above_10k: payload.pendingOver10k,
       floor_usd: payload.floorUsd,
@@ -48,6 +50,7 @@ export async function GET() {
       counted_sales: c.sales,
       last_counted_sale_usd: c.lastSaleUsd,
       last_counted_sale_at: c.lastSaleAt,
+      median_last_3_counted_sales_usd: c.median3Usd,
       low_ask_usd: c.lowAskUsd,
       ask_confirmed_at: c.askConfirmedAt,
       edition_url: `${SITE_URL}/panini-blockchain/edition/${encodeURIComponent(c.externalId)}`,

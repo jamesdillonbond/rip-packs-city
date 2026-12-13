@@ -29,7 +29,7 @@ beforeEach(() => {
 describe("GET /api/public/insights/panini-top-of-market", () => {
   it("returns the cards and the method, with built=true", async () => {
     state.payload = parsePaniniTopOfMarket(
-      { cards: [{ external_id: "packcard-1_a", player: "LeBron James", set: "Base Prizms Gold", fmv_usd: 50000, sales: 12, last_sale_usd: 50001, low_ask_usd: null }], backed: 228, over_10k: 8, pending_over_10k: 4, floor_usd: 1000, min_sales: 3 },
+      { cards: [{ external_id: "packcard-1_a", player: "LeBron James", set: "Base Prizms Gold", fmv_usd: 50000, sales: 12, last_sale_usd: 50001, low_ask_usd: null }], with_sales: 228, backed: 167, over_10k: 8, pending_over_10k: 4, floor_usd: 1000, min_sales: 3 },
       "2026-12-13T19:45:00Z",
     )
     const res = await GET()
@@ -43,6 +43,8 @@ describe("GET /api/public/insights/panini-top-of-market", () => {
     expect(JSON.stringify(body)).not.toMatch(/confidence/i)
     expect(body.meta.built).toBe(true)
     expect(body.meta.above_10k).toBe(8)
+    expect(body.meta.with_enough_sales).toBe(228)
+    expect(body.meta.priced_at_or_under_last_3_sales).toBe(167)
     expect(body.meta.pending_above_10k).toBe(4)
     expect(body.meta.method).toMatch(/at least 3 counted sales/)
     expect(res.headers.get("Cache-Control")).toContain("s-maxage=900")

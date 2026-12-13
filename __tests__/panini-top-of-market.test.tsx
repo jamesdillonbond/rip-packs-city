@@ -28,7 +28,7 @@ import { getInsightsBoard } from "@/lib/insights/board-registry"
 const PAYLOAD = {
   cards: [
     // Deliberately out of order and mis-ranked: the parser ranks by price itself.
-    { rank: 9, external_id: "packcard-2_b", player: "Lionel Messi", set: "Base Prizms Gold", fmv_usd: 39000, sales: 3, last_sale_usd: 57500, last_sale_at: "2026-07-08T10:00:00+00:00", mint_cap: 10, product: "2026 Panini NFT Prizm World Cup Soccer", product_slug: "2026-panini-nft-prizm-world-cup-soccer", sport: "Soccer", low_ask_usd: 49000, listed: 1, ask_confirmed_at: "2026-12-10T00:00:00Z", confidence: "STALE", buyer: "whale_one" },
+    { rank: 9, external_id: "packcard-2_b", player: "Lionel Messi", set: "Base Prizms Gold", fmv_usd: 39000, sales: 3, last_sale_usd: 57500, median3_usd: 39000, last_sale_at: "2026-07-08T10:00:00+00:00", mint_cap: 10, product: "2026 Panini NFT Prizm World Cup Soccer", product_slug: "2026-panini-nft-prizm-world-cup-soccer", sport: "Soccer", low_ask_usd: 49000, listed: 1, ask_confirmed_at: "2026-12-10T00:00:00Z", confidence: "STALE", buyer: "whale_one" },
     { rank: 1, external_id: "packcard-1_a", player: "LeBron James", set: "Base Prizms Gold", fmv_usd: 50000, sales: 12, last_sale_usd: 50001, last_sale_at: "2026-07-24T01:05:01+00:00", mint_cap: 10, product: "2024-25 Panini NFT Prizm Basketball", product_slug: "2024-25-panini-nft-prizm-basketball", sport: "Basketball", low_ask_usd: null, listed: null, ask_confirmed_at: null },
     { rank: 3, external_id: "packcard-3_c", player: "LeBron James", set: "Kaboom Gold - Vertical", fmv_usd: 11500, sales: 3, last_sale_usd: 16250, last_sale_at: "2025-08-31T22:36:01+00:00", mint_cap: 10, product: null, product_slug: null, sport: null, low_ask_usd: 0, listed: 0, ask_confirmed_at: null },
     { external_id: "packcard-4_no_price", player: "Nobody", fmv_usd: null, sales: 5 },
@@ -36,7 +36,8 @@ const PAYLOAD = {
     { external_id: "packcard-5_no_sales", player: "No Sales Count", fmv_usd: 88888 },
   ],
   candidates: 576,
-  backed: 228,
+  with_sales: 228,
+  backed: 167,
   over_10k: 8,
   pending_over_10k: 4,
   floor_usd: 1000,
@@ -68,7 +69,9 @@ describe("panini top of market — parsing", () => {
     expect(p.cards[1].lowAskUsd).toBe(49000)
   })
   it("carries the counts and keeps an absent one null", () => {
-    expect([p.candidates, p.backed, p.over10k, p.pendingOver10k, p.minSales]).toEqual([576, 228, 8, 4, 3])
+    expect([p.candidates, p.withSales, p.backed, p.over10k, p.pendingOver10k, p.minSales]).toEqual([576, 228, 167, 8, 4, 3])
+    expect(p.cards[1].median3Usd).toBe(39000)
+    expect(p.cards[0].median3Usd).toBeNull()
     expect(parsePaniniTopOfMarket({ cards: [] }, null).over10k).toBeNull()
   })
   it("labels a sale by month only", () => {
@@ -101,7 +104,7 @@ describe("PaniniTopOfMarketClient", () => {
     expect(html).toContain("$50,000")
     expect(html).toContain("$57,500")
     expect(html).toContain("Jul 2026")
-    expect(html).toContain("228 cards at $1,000+ have 3+ counted sales")
+    expect(html).toContain("167 cards at $1,000+ qualify")
   })
   it("links each card to its edition page and its product page", () => {
     expect(html).toContain('href="/panini-blockchain/edition/packcard-1_a"')
@@ -138,6 +141,7 @@ describe("PaniniTopOfMarketClient", () => {
   })
   it("the method states the sales floor, the flagged-account rule and that accounts are never named", () => {
     expect(PANINI_TOP_OF_MARKET_METHOD).toMatch(/at least 3 counted sales/)
+    expect(PANINI_TOP_OF_MARKET_METHOD).toMatch(/at or under the median of the last 3/)
     expect(PANINI_TOP_OF_MARKET_METHOD).toMatch(/back and forth/)
     expect(PANINI_TOP_OF_MARKET_METHOD).toMatch(/never named/)
   })
@@ -158,5 +162,10 @@ describe("panini top of market — wiring", () => {
     // The sales floor uses the price rule's own predicate: no flagged account on either side.
     expect(m).toMatch(/reciprocal_flag/)
     expect(m).toMatch(/sc\.sales >= c_min_sales/)
+    // 20261213201639: a count of sales is not enough — the price must sit at or under the median of the last 3.
+    const m2 = readFileSync("supabase/migrations/20261213201639_audit_20261213_panini_top_of_market_price_under_sales.sql", "utf8")
+    expect(m2).toMatch(/where sc\.sales >= c_min_sales and sc\.fmv_usd <= sc\.median3/)
+    expect(m2).toMatch(/order by q\.sold_at desc limit 3/)
+    expect(m2).toMatch(/anon-exec: unchanged \(refresh_panini_top_of_market\)/)
   })
 })

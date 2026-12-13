@@ -1,7 +1,8 @@
 // lib/insights/panini-top-of-market.ts
 //
 // Panini Top of Market (2026-12-13) — the 50 highest published Panini prices that at least 3 counted sales
-// stand behind. Reads the one-row table panini_top_of_market_board (rebuilt hourly by pg_cron
+// stand behind: 3+ counted sales AND a price at or under the median of the last 3 of them (20261213201639;
+// the first cut tested the count alone and listed a $5,021 price whose last counted sale was $8). Reads the one-row table panini_top_of_market_board (rebuilt hourly by pg_cron
 // rpc-panini-top-of-market → refresh_panini_top_of_market()). Pure parse + a throwing fetch: the page and the
 // JSON twin both call fetchPaniniTopOfMarket; a failed read THROWS so neither can render "no cards".
 //
@@ -26,6 +27,8 @@ export interface PaniniTopCard {
   sales: number
   lastSaleUsd: number | null
   lastSaleAt: string | null
+  /** Median of the card's last 3 counted sales; the price is at or under it. */
+  median3Usd: number | null
   lowAskUsd: number | null
   listed: number | null
   askConfirmedAt: string | null
@@ -36,6 +39,8 @@ export interface PaniniTopOfMarketPayload {
   /** Editions priced at or above `floorUsd`, before the sales floor. */
   candidates: number | null
   /** Of those, editions with at least `minSales` counted sales. */
+  withSales: number | null
+  /** Of those, editions priced at or under the median of their last 3 counted sales: the board's population. */
   backed: number | null
   over10k: number | null
   /** Cards whose counted sales back a price above $10,000 but which carry no published price yet. */
@@ -48,6 +53,7 @@ export interface PaniniTopOfMarketPayload {
 export const EMPTY_PANINI_TOP_OF_MARKET: PaniniTopOfMarketPayload = {
   cards: [],
   candidates: null,
+  withSales: null,
   backed: null,
   over10k: null,
   pendingOver10k: null,
@@ -57,7 +63,7 @@ export const EMPTY_PANINI_TOP_OF_MARKET: PaniniTopOfMarketPayload = {
 }
 
 export const PANINI_TOP_OF_MARKET_METHOD =
-  "Ranked by RPC's published price (FMV) for the card, highest first. A card is listed only when at least 3 counted sales are on record for it. A counted sale leaves out any sale where the buyer or the seller is an account RPC has flagged for trading the same cards back and forth, so sales and last-sale figures here can be lower than the raw history on the card's page. A price above $10,000 is published only when 3 or more counted sales back it, at no more than the median of the last 3. Panini sales reach RPC days after they happen, so a recent sale may not be counted yet. Lowest ask is an ask RPC confirmed in the last 7 days; a dash means none was confirmed, not that the card is unlisted. Accounts are never named."
+  "Ranked by RPC's published price (FMV) for the card, highest first. A card is listed only when at least 3 counted sales are on record for it and its price is at or under the median of the last 3 of them. A counted sale leaves out any sale where the buyer or the seller is an account RPC has flagged for trading the same cards back and forth, so sales and last-sale figures here can be lower than the raw history on the card's page. Panini sales reach RPC days after they happen, so a recent sale may not be counted yet. Lowest ask is an ask RPC confirmed in the last 7 days; a dash means none was confirmed, not that the card is unlisted. Accounts are never named."
 
 // The repo's untyped supabase client convention (see panini-set-completers.ts).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -98,6 +104,7 @@ export function parsePaniniTopOfMarket(payload: unknown, computedAt: string | nu
       sales: Math.round(sales),
       lastSaleUsd: num(r.last_sale_usd),
       lastSaleAt: str(r.last_sale_at),
+      median3Usd: num(r.median3_usd),
       lowAskUsd: ask != null && ask > 0 ? ask : null,
       listed: num(r.listed),
       askConfirmedAt: str(r.ask_confirmed_at),
@@ -108,6 +115,7 @@ export function parsePaniniTopOfMarket(payload: unknown, computedAt: string | nu
   return {
     cards,
     candidates: num(p.candidates),
+    withSales: num(p.with_sales),
     backed: num(p.backed),
     over10k: num(p.over_10k),
     pendingOver10k: num(p.pending_over_10k),

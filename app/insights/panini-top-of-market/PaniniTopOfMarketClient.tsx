@@ -61,8 +61,8 @@ export default function PaniniTopOfMarketClient({
       </h1>
       <p style={{ margin: "10px 0 0", maxWidth: 760, fontSize: 15, lineHeight: 1.5, color: "var(--rpc-text-secondary)" }}>
         The most valuable Panini Blockchain cards by RPC&rsquo;s published price —{" "}
-        <strong style={{ color: "var(--rpc-text-primary)" }}>listed only when at least {minSales} sales stand behind it</strong>.
-        A card priced off an asking price alone is not ranked here.
+        <strong style={{ color: "var(--rpc-text-primary)" }}>listed only when at least {minSales} sales stand behind it</strong>,
+        with the price at or under the median of the last {minSales}. A card priced off an asking price alone is not ranked here.
       </p>
 
       <div className="rpc-mono" style={{ marginTop: 14, display: "flex", flexWrap: "wrap", gap: 16, fontSize: 11, color: "var(--rpc-text-muted)" }}>
@@ -70,7 +70,7 @@ export default function PaniniTopOfMarketClient({
           {failed
             ? "Couldn’t load the board"
             : data.backed != null && data.floorUsd != null
-              ? `${fmtInt(data.backed)} cards at ${fmtUsd(data.floorUsd)}+ have ${minSales}+ counted sales · top ${fmtInt(data.cards.length)} shown`
+              ? `${fmtInt(data.backed)} cards at ${fmtUsd(data.floorUsd)}+ qualify · top ${fmtInt(data.cards.length)} shown`
               : unbuilt
                 ? "Not built yet"
                 : `${fmtInt(data.cards.length)} cards shown`}
