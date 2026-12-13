@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 1:29 PM PT — ⚡ code (lane script) + 📄 docs — UFC census logs what the Aptos indexer cost each pass; Dune link for the Aug–Oct 2025 migrants sized and queued for approval (Trevor: "Keep going")
+- **Why:** the 12-13 week read found census passes slowing from 12 min (12-06) to the 25-min budget (4 of the last 5 stop with 26–86 editions unread; 243–386 tokens/s against ~630 on 12-07), and nothing in `pipeline_runs.extra` says whether the indexer answers slower or refuses more.
+- **Shipped:** `scripts/ufc-aptos-census.mjs` adds `pages`, `retries`, `gave_up`, `avg_page_ms` to the run summary (`pipeline_runs.extra`). No change to what is read or written. Dry run against the live indexer: 1 page, 0 retries, 268 ms.
+- **Measured, no change:** today's +$17.1K market cap step is the APT conversion: the median 12-13 ÷ 12-06 price over 444 re-priced editions is 1.0370, and $0.3369 ÷ $0.3248 (the 12-12 and 12-05 closes) is 1.0373.
+- **Dune link, not run:** 5,077 Aptos mint batches from 2025-08-05 → 10-22 are unmatched (mainnet26 is gone); the 1,338 unlinked wallets they went to hold 379,248 of 529,511 Moments on Aptos (72 %). Dune saved query `9297412` (one row per Flow burn transaction, `block_date` + exact topics) is saved and NOT executed: Dune reads 4,000 / 4,000 credits until the reset at 4:00 PM PT 12-13, and a hand-run query needs Trevor's go (apis-and-cadence.md, 11-19 rule).
+- **Watch:** the next `ufc-aptos-census` row's `extra.retries` and `avg_page_ms`.
+- **Revert:** `git revert` the code commit (summary keys only).
+
 ### 2026-12-13 · 1:25 PM PT — 📄 docs only — UFC Strike week read (scheduled, read-only): census cadence, 7-day market cap, weekly re-price all hold
 - **Read, nothing changed in the DB or on any schedule:** census 14 passes 12-06 → 12-13, 0 failed, longest gap 20.1 h (limit 4 days); market cap $1,129,049 vs $1,107,664 seven days ago (+$21,385, +1.9 %); 0 of 435 listed editions priced above their Aptos ask after the first weekly re-price (12-13 ~11:31 AM PT); leaderboard rebuilt 2:56 AM PT from `aptos_census`; traits 590 / 590; no new UFC edition to map.
 - **Where:** one "Read 12-13" line in `docs/strategy/collections/ufc-strike.md`; detail in the Project doc `claude/handoff-2026-12-06-ufc-audit-pass-part-2-census-leaderboard-market-cap.md`.
