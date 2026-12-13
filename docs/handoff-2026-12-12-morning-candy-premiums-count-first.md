@@ -123,3 +123,9 @@ Claude Code cloud session, 7:30–8:50 AM PT 12-12 (Trevor: "Do everything you c
 - **Probe, production, anonymous:** `/nba-top-shot/collection?wallet=0xbd94cade097e50ac` in Playwright (installed Chrome, 2327 px) under America/Los_Angeles en-US, Europe/Berlin de-DE, Asia/Tokyo ja-JP and UTC en-GB, console + `pageerror` + `unhandledrejection` hooked before load, 15 s each: **clean on all four.** The signed-in render was not reachable.
 - Verdict: no fix without a second session reproducing it; keep as a watch, not a P3 to work.
 - **Also 7:30 AM PT:** Panini `?username=` crawler reads — ledger entry (robots.txt).
+
+### 7:45 AM PT follow-ups
+
+- **Correction to the 7:30 AM PT note:** a parallel session (ledger 7:30 AM PT, `e1de9dd0c`) traced the 2:24–4:14 AM PT `/api/panini-collection` timeouts to crawlers fetching whale `?username=` pages, and fixed it in robots.txt. That attribution is measured; my "inside the prune window" was clock correlation only. The two daily jobs killed at 2:23 / 2:35 AM PT still sit inside the prune window, and that also remains unproven.
+- **`refresh-insights-cache` after the three new Top Shot boards (5:10 PM PT 12-12):** p50 13.4 s vs 13.9 s before and p90 28.9 s vs 27.0 s, 0 failed in 36 h. No cost. Its one 60.6 s run (2:52 AM PT) is the "Task timed out after 60 seconds" in Vercel's 300 s error group; there was also a 60.0 s max before the change.
+- **Sweep, clean:** `detect_stalled_pipelines` [], `check_zero_yield_lanes` 0 of 511, secdef anon violations 0, `check_when_others_timeout_blind` 0. Pipeline alerts are info only (Atlas 403 base rate, "no nft" designed outcomes).
