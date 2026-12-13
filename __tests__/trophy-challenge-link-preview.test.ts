@@ -125,6 +125,13 @@ describe("board card token — static since 12-12", () => {
     expect(challengeBoardToken(null)).toBeNull()
     expect(challengeBoardToken({ challenge: {} })).toBeNull()
   })
+  it("renders the stored showcase (and asks for its art), not any entry's", async () => {
+    rpc.mockResolvedValue({ data: { challenge: { title: "3J", rules: { player_names: ["CJ McCollum"], card_showcase: [{ thumbnail_url: "https://img/s1.png" }, { thumbnail_url: "https://img/s2.png" }] } }, entry_count: 2, entries: payload(2).entries }, error: null })
+    const res = await renderChallengeCard("blazers-legends-3j")
+    expect(res.headers.get("content-type")).toMatch(/image/)
+    expect(artUrls.flat().join(" ")).toContain("s1.png")
+    expect(artUrls.flat().join(" ")).not.toContain("c0-s1.png")
+  })
   it("a new showcase list is a new card; entries still are not", () => {
     const ch = { title: "3J", rules: { card_showcase: [{ thumbnail_url: "https://img/a.png" }] } }
     const t = challengeBoardToken({ challenge: ch, entries: [] })
