@@ -25,6 +25,8 @@ export function challengeBoardToken(raw: unknown): string | null {
   pins.push({ slot: 999, moment_id: `n${n}` })
   // 12-12: the empty card started saying the rule and the close time; a new key so stored empty cards re-render.
   if (n === 0) pins.push({ slot: 998, moment_id: "empty-v2" })
+  // 12-12: 1–4 entry cards re-laid out (handle no longer runs into the footer); a new key so stored ones re-render.
+  pins.push({ slot: 997, moment_id: "layout-v3" })
   return pinsToken(pins)
 }
 

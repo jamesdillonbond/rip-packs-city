@@ -18,6 +18,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Watch:** the next `refresh-insights-cache` row should read `warmed` 19 and write three new `public_board_snapshots` rows. The pages should show no degraded notice.
 - **Revert:** `git revert <this commit>`. The three snapshot rows become unused and can be ignored.
 
+### 2026-12-12 · 5:47 PM PT — ⚡ code — challenge board card: slabs capped at 190 wide so a 1–4 entry board doesn't push the handle into the footer (Cowork cloud; live QA of Blazers Legends: 3J)
+- **Why:** the first 3J entry's board card drew one 250×325 slab; "@jamesdillonbond" overlapped the footer URL.
+- **What:** `app/api/og/trophy-challenge/[slug]` — every count under 6 draws 190-wide slabs (≈247 tall). `challengeBoardToken` adds a `layout-v3` pin so stored cards re-render once.
+- **Revert:** revert the code commit.
+
 ### 2026-12-12 · 4:40 PM PT — ⚡ code — an empty challenge board's preview card says the rule and the close time (Cowork cloud; Trevor: "a link that has a social media link preview")
 - **What:** `/api/og/trophy-challenge/[slug]` empty state draws "6 CJ McCollum pieces · 3 from his Blazers years", "Top Shot Moments + Panini cards — enter on Rip Packs City" and "Closes Mon, Dec 14 · 6:00 PM PT" (from `rules` / `ends_at`; the close line is true before and after the open, so a stored card cannot go stale on it). `challengeBoardToken` adds an `empty-v2` pin at 0 entries so the stored blank card re-renders. Tests in `trophy-challenge-link-preview`.
 - **Revert:** revert the code commit.

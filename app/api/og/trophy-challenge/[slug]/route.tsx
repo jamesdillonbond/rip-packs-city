@@ -125,7 +125,8 @@ export async function renderChallengeCard(slug: string): Promise<Response> {
     const uris = await ogImageDataUriSlots(withArt.map((e) => hiResThumb(e.slab!.thumbnail_url as string) ?? null))
     const artless = uris.filter((u) => !u).length
     const n = withArt.length
-    const w = n >= 6 ? 168 : n === 5 ? 190 : n === 4 ? 220 : 250
+    // 12-12: 220/250 wide cards ran 286/325 tall and pushed the handle into the footer line on a 1–4 entry board.
+    const w = n >= 6 ? 168 : 190
     const h = Math.round(w * 1.3)
 
     return new ImageResponse(
