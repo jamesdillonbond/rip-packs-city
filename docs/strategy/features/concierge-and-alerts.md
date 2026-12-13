@@ -38,6 +38,8 @@ Since 10-14 a "?" control on the edition page's FMV tile and on the team checkli
 Live 10-17: `alerts-dispatch` 104/104 runs ok in 24 h; 14 `alert_deliveries` in 7 d; **`fmv_alerts` holds 0 rows** (the designed state for `fmv_scanned 0`).
 
 **Email:**
+- **Per-type opt-outs (12-12).** `email_subscribers.digest_weekly`, `.challenge_emails`, `.onboarding_emails` (all default on); `unsubscribed_at` = stop all. Types live in `lib/email/email-types.ts`; every sender passes its type to `ensureUnsubToken` and puts `&type=` on its unsubscribe link; the unsubscribe page offers "Stop <type> emails" or "Stop all RPC emails" (one-click POST on a typed link stops that type only); `/dashboard/notifications` has a switch per type. Deal/price alerts keep their own pause link and the Alerts page.
+- **Challenge launch email (12-12).** `POST /api/admin/email-blast/challenge` — audience = confirmed accounts minus internal, entrants and opted-out; claimed per recipient in alert_deliveries ('challenge_launch') so it can never double-send; refuses without the postal address. First send: 3J, 69 recipients, ~8:30 PM PT 12-12.
 - The welcome email is live and idempotent (`claim_welcome_email`, 10-11).
 - **Digests are flag-off:** `WEEKLY_DIGEST_ENABLED` and `SEND_DIGEST_ENABLED` are unset, and neither route sends without `RPC_SENDER_POSTAL_ADDRESS` either (10-18; until then `send-digest` had no flag at all).
 - The contact mailbox `rippackscity@gmail.com` is live everywhere (10-12).
