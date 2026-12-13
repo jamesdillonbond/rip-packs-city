@@ -33,15 +33,27 @@ export type TcgPrice = {
 }
 
 /**
- * Sealed = a TCGplayer product with no card `Number` in extendedData (singles carry
- * Number / Rarity). Code cards are excluded — they are a single-use digital code, not
- * sealed product anyone flips.
+ * Not sealed product even with no Number/Rarity: code cards (a single-use digital code),
+ * and the numbered inserts TCGplayer lists beside sealed product — puzzle inserts, lore
+ * cards, case file cards, anything named "(n of m)".
+ */
+const NOT_SEALED_NAME = /code card|puzzle insert|lore card|case file card|\(\s*(?:version\s+)?\d+\s+of\s+\d+\s*\)/i
+
+/**
+ * Sealed = a TCGplayer product with NEITHER a card `Number` NOR a `Rarity` in extendedData,
+ * and not a known insert (NOT_SEALED_NAME).
+ *
+ * ⚠ 2026-12-13, first live run: the handoff's rule was "no Number" alone. Older Magic sets
+ * carry no collector number, so 7,221 of 8,095 Magic "sealed" rows were single cards ("Sea
+ * Serpent", "Mana Vault" → vault_bundle), and Lorcana's puzzle inserts / lore cards /
+ * "Case File Cards (1 of 18)" came through as sealed (the last as a booster_box_case).
+ * Singles carry a Rarity on every TCGplayer game, so a Rarity alone disqualifies.
  */
 export function isSealed(p: TcgProduct): boolean {
   const ext = p.extendedData ?? []
-  const hasNumber = ext.some((e) => e?.name === "Number" && String(e.value ?? "").trim() !== "")
-  if (hasNumber) return false
-  if (/code card/i.test(p.name)) return false
+  const has = (field: string) => ext.some((e) => e?.name === field && String(e.value ?? "").trim() !== "")
+  if (has("Number") || has("Rarity")) return false
+  if (NOT_SEALED_NAME.test(p.name)) return false
   return true
 }
 
@@ -54,7 +66,7 @@ export type ProductType = (typeof PRODUCT_TYPES)[number]
 /** Bucket a product by name. Order matters: the first match wins. */
 export function productType(name: string): ProductType {
   const n = name.toLowerCase()
-  if (/\bcase\b/.test(n)) return "booster_box_case"
+  if (/\bcase\b(?!\s*file)/.test(n)) return "booster_box_case"
   if (/elite trainer box/.test(n)) return "etb"
   if (/booster (box|display)|display box/.test(n)) return "booster_box"
   if (/booster bundle/.test(n)) return "booster_bundle"

@@ -34,6 +34,25 @@ describe("isSealed", () => {
   it("code cards are excluded", () => {
     expect(isSealed({ productId: 1, groupId: 1, name: "Code Card - Booster Pack", extendedData: [] })).toBe(false)
   })
+  it("a single with a Rarity but no collector Number is not sealed (old Magic sets; live run 12-13)", () => {
+    expect(isSealed({ productId: 1, groupId: 1, name: "Sea Serpent", extendedData: [{ name: "Rarity", value: "C" }] })).toBe(false)
+    expect(isSealed({ productId: 1, groupId: 1, name: "Mana Vault", extendedData: [{ name: "Rarity", value: "R" }] })).toBe(false)
+  })
+  it.each([
+    "Ursula - Sea Witch Queen Puzzle Insert (Top Middle)",
+    "Reign of Jafar Lore Card (5 of 19)",
+    "Whispers in the Well Case File Cards (1 of 18)",
+    "Reign of Jafar Puzzle Insert (Version 2 of 2) (Top Left)",
+  ])("Lorcana insert %s is not sealed (live run 12-13)", (name) => {
+    expect(isSealed({ productId: 1, groupId: 1, name, extendedData: [] })).toBe(false)
+  })
+  it("real Lorcana sealed product still is", () => {
+    for (const name of [
+      "Disney Lorcana: The First Chapter Illumineer's Trove Case",
+      "Disney Lorcana: Whispers in the Well Starter Deck [Set of 2]",
+      "Disney Lorcana: Hyperia City Booster Box",
+    ]) expect(isSealed({ productId: 1, groupId: 1, name, extendedData: [] })).toBe(true)
+  })
 })
 
 describe("productType", () => {
