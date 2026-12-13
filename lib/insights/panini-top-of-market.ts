@@ -2,7 +2,9 @@
 //
 // Panini Top of Market (2026-12-13) — the 50 highest published Panini prices that at least 3 counted sales
 // stand behind: 3+ counted sales AND a price at or under the median of the last 3 of them (20261213201639;
-// the first cut tested the count alone and listed a $5,021 price whose last counted sale was $8). Reads the one-row table panini_top_of_market_board (rebuilt hourly by pg_cron
+// the first cut tested the count alone, which let 61 cards priced above that median onto the board).
+// ⚠ The header of 20261213201639 names a /2 LeBron card ($5,021, last counted sale $8) as the case. That card
+// PASSES the rule: its counted sales are $5,021, $10,000 and $8, median $5,021. The example was mine and wrong. Reads the one-row table panini_top_of_market_board (rebuilt hourly by pg_cron
 // rpc-panini-top-of-market → refresh_panini_top_of_market()). Pure parse + a throwing fetch: the page and the
 // JSON twin both call fetchPaniniTopOfMarket; a failed read THROWS so neither can render "no cards".
 //
