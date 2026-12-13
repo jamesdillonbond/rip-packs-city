@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 10:51 AM PT — 📏 read-only — why the 12-13 wmc prune ran out of time: cold heap reads, not the Candy proof join
+- Generic-plan EXPLAIN of the per-wallet select on one 19,574-row wallet: 18.86 s, 18.66 s of it in 16,260 block reads; the proof-rule join hashes 393 rows once (0.3 ms). Reverting `20261206170423` would not speed it up. Backlog 963,337 rows / 526 wallets, Candy 0.
+- Expect Sun 12-20 2:20 AM PT to stop at 450 s with `ok=false` (by design) and the drain to take several Sundays. Correlated with the failed run: job 968 `rpc-topshot-moment-id-editions` also failed at 600 s (183–224 s the three nights before).
+- Nothing changed in the DB or on a schedule. Queued under item 3 of the 12-13 handoff: smaller budget on a quieter daily slot. **Revert:** `git revert` this commit (docs only).
+
 ### 2026-12-13 · 10:50 AM PT — ⚡ code — Whale Watch share card names no collector; description says Candy, drops UFC
 
 - `/api/og/insights/whales` footer no longer prints "Top spender this week: <username> · $NK" (X shows this card under the Whale Watch post; the account names no collector there). Footer now lists the collections. `/insights/whales` meta description: "Candy", no "UFC Strike". Guard: `__tests__/og-whales-card-names-no-collector.test.ts` (fails on the old card). Revert: git revert the code commit by message "whales card: name no collector".
