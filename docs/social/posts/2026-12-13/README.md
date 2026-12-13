@@ -1,6 +1,6 @@
 # @RipPacksCity — 2026-12-13: The RPC Weekly Pack Drop Report, 12/13-12/20
 
-Drafted 8:16 AM PT by the scheduled task — not yet confirmed posted (add the post link when Trevor shares it).
+Drafted 8:16 AM PT by the scheduled task. **Not posted:** Trevor passed on it ("These packs kinda suck") and took the Whale Watch launch post (`docs/social/post-ideas.md`) for the day instead.
 
 Image: `rpc-sun-1.png` (5 cards, each with the drop's own pack art).
 
