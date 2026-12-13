@@ -36,6 +36,7 @@ import { addr, arrayOf, runFlowScript, u64, type CdcValue } from "@/lib/giveaway
 import { readTopShotHoldings, type Holding } from "@/lib/giveaways/topshot-holdings"
 import { chunk } from "@/lib/giveaways/deliver"
 import { getPool, GiveawayError, verifyDeliveries, type DropRow } from "@/lib/giveaways/store"
+import { removeFundedFromSourceCaches } from "@/lib/giveaways/wallet-cache"
 
 const FLOW_ADDRESS = /^0x[0-9a-f]{16}$/
 const SEAL_TIMEOUT_MS = 45_000
@@ -180,6 +181,9 @@ export async function confirmFunding(db: SupabaseClient, drop: DropRow, deps: Va
     if (error.code === "22023") throw new GiveawayError(error.message, 409, "refused")
     throw error
   }
+  // The sponsor wallets no longer hold these on chain (the vault does, read above): drop their cache rows.
+  const cleared = await removeFundedFromSourceCaches(db, drop.collection_id, pool, cfg.addr)
+  if (cleared.error) console.log(`[giveaway-vault] source cache clear drop=${drop.id}: ${cleared.error}`)
   return { moved: Number(data ?? 0) }
 }
 

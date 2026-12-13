@@ -18,6 +18,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Watch:** the next `refresh-insights-cache` row should read `warmed` 19 and write three new `public_board_snapshots` rows. The pages should show no degraded notice.
 - **Revert:** `git revert <this commit>`. The three snapshot rows become unused and can be ignored.
 
+### 2026-12-12 · 5:52 PM PT — ⚡ code — funding a giveaway drop removes the moved Moments from the sponsor wallets' cache rows (Cowork cloud; Trevor: "fix everything else you've found")
+- **Why:** after the 3J reward pool (60 Moments) moved into the vault, RPC still listed all 60 under RipPacksCity and Trevor's wallet, and the trophy picker offered the CJ Holo Icon #45/99 he no longer held. Cleared by hand at 5:48 PM PT (60 rows).
+- **What:** `confirmFunding` (lib/giveaways/vault.ts), after the chain read shows the vault holding the whole pool and the drop is marked funded, calls `removeFundedFromSourceCaches` (lib/giveaways/wallet-cache.ts): deletes each source wallet's `wallet_moments_cache` row for the moved ids, scoped by collection_id; skips rows already sourced from the vault; never throws. Test in `giveaways-vault`.
+- **Data (same pass):** Dame Time description no longer says "Entries have reopened"; it reads closed.
+- **Revert:** revert the code commit.
+
 ### 2026-12-12 · 5:47 PM PT — ⚡ code — challenge board card: slabs capped at 190 wide so a 1–4 entry board doesn't push the handle into the footer (Cowork cloud; live QA of Blazers Legends: 3J)
 - **Why:** the first 3J entry's board card drew one 250×325 slab; "@jamesdillonbond" overlapped the footer URL.
 - **What:** `app/api/og/trophy-challenge/[slug]` — every count under 6 draws 190-wide slabs (≈247 tall). `challengeBoardToken` adds a `layout-v3` pin so stored cards re-render once.

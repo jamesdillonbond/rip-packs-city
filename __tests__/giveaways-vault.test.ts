@@ -62,19 +62,27 @@ function pm(id: string, over: Partial<PoolRow> = {}): PoolRow {
 
 function fakeDb(opts: { pool?: PoolRow[]; rpc?: (name: string, args: Record<string, unknown>) => { data: unknown; error: { message: string; code?: string } | null } } = {}) {
   const updates: Array<{ payload: unknown; ids: unknown }> = []
+  const deletes: Array<{ table: string; eqs: Array<[string, unknown]>; ids: unknown }> = []
   const rpcs: Array<{ name: string; args: Record<string, unknown> }> = []
   const db = {
-    from() {
+    from(table: string) {
       let payload: unknown = null
       let ids: unknown = null
+      let del = false
+      const eqs: Array<[string, unknown]> = []
       const b = {
         select: () => b,
         update: (p: unknown) => ((payload = p), b),
-        eq: () => b,
+        delete: () => ((del = true), b),
+        eq: (k: string, v: unknown) => (eqs.push([k, v]), b),
         in: (_k: string, v: unknown) => ((ids = v), b),
         order: () => b,
         limit: () => b,
         then: (res: (r: unknown) => unknown) => {
+          if (del) {
+            deletes.push({ table, eqs, ids })
+            return Promise.resolve({ data: null, error: null }).then(res)
+          }
           if (payload) updates.push({ payload, ids })
           return Promise.resolve(payload ? { data: null, error: null } : { data: opts.pool ?? [], error: null }).then(res)
         },
@@ -86,7 +94,7 @@ function fakeDb(opts: { pool?: PoolRow[]; rpc?: (name: string, args: Record<stri
       return Promise.resolve(opts.rpc ? opts.rpc(name, args) : { data: null, error: null })
     },
   }
-  return { db: db as unknown as SupabaseClient, updates, rpcs }
+  return { db: db as unknown as SupabaseClient, updates, rpcs, deletes }
 }
 
 const boolArr = (n: number, v = true): CdcValue => ({ type: "Array", value: Array.from({ length: n }, () => ({ type: "Bool", value: v })) })
@@ -152,6 +160,18 @@ describe("giveaways/vault — funding", () => {
     expect(read).toHaveBeenCalledWith(VAULT, ["1", "2"])
     expect(f.rpcs).toEqual([{ name: "mark_giveaway_vault_funded", args: { p_drop_id: DROP.id, p_vault: VAULT } }])
     await expect(confirmFunding(f.db, { ...DROP, status: "closed" }, { env: ENV, read })).rejects.toMatchObject({ code: "wrong_status" })
+  })
+
+  it("once funded, the sponsor wallets' cache rows for the moved Moments are removed (and nothing before)", async () => {
+    const pool = [pm("1", { source_wallet: "0x00000000000000aa" }), pm("2", { source_wallet: "0x00000000000000bb" }), pm("4", { source_wallet: VAULT })]
+    const f = fakeDb({ pool, rpc: () => ({ data: 3, error: null }) })
+    await expect(confirmFunding(f.db, DROP, { env: ENV, read: async () => held(["1"]) })).rejects.toMatchObject({ code: "vault_incomplete" })
+    expect(f.deletes).toHaveLength(0)
+    await confirmFunding(f.db, DROP, { env: ENV, read: async () => held(["1", "2", "4"]) })
+    expect(f.deletes).toEqual([
+      { table: "wallet_moments_cache", eqs: [["collection_id", "c"], ["wallet_address", "0x00000000000000aa"]], ids: ["1"] },
+      { table: "wallet_moments_cache", eqs: [["collection_id", "c"], ["wallet_address", "0x00000000000000bb"]], ids: ["2"] },
+    ])
   })
 })
 

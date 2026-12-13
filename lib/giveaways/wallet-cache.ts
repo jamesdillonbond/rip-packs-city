@@ -140,3 +140,40 @@ export async function recordDeliveredInWalletCache(
   }
   return report
 }
+
+/**
+ * After funding moved a pool into the vault (2026-12-12, Blazers Legends: 3J): the sponsor
+ * wallets' cache rows for those Moments are gone on chain, but no walk had run, so RPC still
+ * listed all 60 in the sponsor's collection and the trophy picker offered a Legendary the
+ * sponsor no longer held. confirmFunding has just read the vault holding every one of them,
+ * so each source wallet's row is removed. Never throws; scoped by collection_id (#142).
+ */
+export async function removeFundedFromSourceCaches(
+  db: SupabaseClient,
+  collectionId: string,
+  moved: { moment_id: string; source_wallet: string }[],
+  vault: string,
+): Promise<CacheWriteReport> {
+  const report: CacheWriteReport = { written: 0, error: null }
+  const byWallet = new Map<string, string[]>()
+  for (const m of moved) {
+    const w = (m.source_wallet ?? "").toLowerCase()
+    if (!FLOW_ADDRESS.test(w) || w === vault.toLowerCase()) continue
+    byWallet.set(w, [...(byWallet.get(w) ?? []), m.moment_id])
+  }
+  for (const [wallet, ids] of byWallet) {
+    try {
+      const { error } = await db
+        .from("wallet_moments_cache")
+        .delete()
+        .eq("collection_id", collectionId)
+        .eq("wallet_address", wallet)
+        .in("moment_id", ids)
+      if (error) report.error ??= `cache clear ${wallet}: ${error.message}`
+      else report.written += ids.length
+    } catch (e) {
+      report.error ??= `cache clear ${wallet}: ${e instanceof Error ? e.message : String(e)}`
+    }
+  }
+  return report
+}
