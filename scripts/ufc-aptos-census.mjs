@@ -44,16 +44,25 @@ const headers = { "content-type": "application/json", ...(process.env.APTOS_API_
 
 export const CENSUS_QUERY = `query($c:String!,$a:String!){current_token_datas_v2(where:{collection_id:{_eq:$c},token_data_id:{_gt:$a}},order_by:{token_data_id:asc},limit:100){token_data_id token_properties current_token_ownerships(where:{amount:{_gt:"0"}}){owner_address}}}`
 
+// What the indexer cost this run (2026-12-13): a pass slowed from 12 to 25+ minutes in a week with nothing here
+// saying whether that was slower answers or refused ones. pages = answered reads, retries = attempts that got no usable
+// answer, gave_up = reads abandoned after every try, wait_ms = time inside fetch.
+const net = { pages: 0, retries: 0, gave_up: 0, wait_ms: 0 }
+
 async function gql(query, variables, tries = 5) {
   for (let i = 0; i < tries; i++) {
+    const tReq = Date.now()
     const r = await fetch(INDEXER, { method: "POST", headers, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(30_000) }).catch(() => null)
     if (r?.ok) {
       const j = await r.json().catch(() => null)
+      net.wait_ms += Date.now() - tReq
       await sleep(PACE)
-      if (j?.data && !j.errors) return j.data
-    }
+      if (j?.data && !j.errors) { net.pages++; return j.data }
+    } else net.wait_ms += Date.now() - tReq
+    net.retries++
     await sleep(1500 * (i + 1))
   }
+  net.gave_up++
   return null
 }
 
@@ -189,7 +198,7 @@ async function main() {
   } }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker))
 
-  const summary = { ...stats, remaining: Math.max(0, queue.length - stats.read), seconds: Math.round((Date.now() - t0) / 1000) }
+  const summary = { ...stats, remaining: Math.max(0, queue.length - stats.read), seconds: Math.round((Date.now() - t0) / 1000), pages: net.pages, retries: net.retries, gave_up: net.gave_up, avg_page_ms: net.pages + net.retries ? Math.round(net.wait_ms / (net.pages + net.retries)) : null }
   console.log(JSON.stringify(summary))
   if (OUT) writeFileSync(OUT, JSON.stringify(out))
   if (APPLY) {
