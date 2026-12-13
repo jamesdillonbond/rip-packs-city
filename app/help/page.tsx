@@ -171,9 +171,10 @@ const FAQS: Faq[] = [
         main case — the six Moments or cards you most want to show off, public at{" "}
         <code>/profile/&lt;username&gt;/trophy-case</code> — and below it <strong>More Trophy Cases</strong> lets you build
         extra themed cases (up to 10) and enter <strong>challenges</strong>. Every pick saves itself the moment you confirm
-        it; a challenge entry needs no name. The first challenge is{" "}
-        <Link href="/trophy-challenges/dame-time" style={LINK}>Dame Time</Link>: up to six Damian Lillard pieces, NBA Top
-        Shot Moments and Panini cards both count. Only pieces you hold (under your saved wallets or linked Panini username)
+        it; a challenge entry needs no name. The current challenge is{" "}
+        <Link href="/trophy-challenges/blazers-legends-3j" style={LINK}>Blazers Legends: 3J</Link>: six CJ McCollum pieces,
+        at least three from his Blazers years, NBA Top Shot Moments and Panini cards both count (the first was{" "}
+        <Link href="/trophy-challenges/dame-time" style={LINK}>Dame Time</Link>). Only pieces you hold (under your saved wallets or linked Panini username)
         can go in, and RPC checks each pin. Every extra case and challenge entry shows on your public profile.
       </>
     ),

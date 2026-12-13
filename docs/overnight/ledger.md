@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 4:37 PM PT — ⚡ code — menu and /help point at Blazers Legends: 3J (Cowork cloud; Trevor: go live by 6 PM)
+- **What:** `lib/ia.ts` Collectors item "Dame Time challenge" → "Blazers Legends: 3J challenge" (`/trophy-challenges/blazers-legends-3j`); `groupForPath` keeps every `/trophy-challenges/*` board in Collectors, so Dame Time's board keeps its highlight. `/help` names the current challenge and links Dame Time as the first.
+- **DB (same time):** `trophy_challenges` row `blazers-legends-3j` set active, starts 12-12 6:00 PM PT, ends 12-14 6:00 PM PT; it opens on its own (dashboard Enter appears at 6; the board says "Opens …" until then).
+- **Revert:** revert the code commit; the row's `is_active=false` closes it.
+
 ### 2026-12-12 · 4:33 PM PT — ⚡ code — a switched-on challenge that has not started says "Opens <time> PT" instead of "This challenge has closed." (Cowork cloud; Trevor: "plan on going live by 6pm" + hype posts)
 - **What:** `/api/public/trophy-challenges/[slug]` returns `opens_at` (is_active, not open, starts_at in the future; server-decided like `is_open`). The board shows "Opens Sat, Dec 12, 6:00 PM PT" and, signed out, "Create a free account to get ready". So Blazers Legends: 3J can be set active with starts_at 6 PM and posted early.
 - **Revert:** revert the code commit; a not-yet-started board reads closed again.

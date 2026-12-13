@@ -114,7 +114,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       // 2026-11-26: the coverage map — one tile per league / brand, listing every collection that has it.
       { label: "Leagues and brands", href: "/leagues", hint: "Everything RPC covers, and where it lives" },
       { label: "My teams", href: "/my-teams", auth: true },
-      { label: "Dame Time challenge", href: "/trophy-challenges/dame-time" },
+      { label: "Blazers Legends: 3J challenge", href: "/trophy-challenges/blazers-legends-3j" },
       { label: "Special-serial owners", href: "/special-serial-owners", auth: true },
       { label: "Fast Break optimizer", href: "/nba-top-shot/fast-break", auth: true },
     ],
@@ -220,6 +220,8 @@ export function groupForPath(pathname: string): IaGroupId | null {
     if (g.items.some((i) => i.href.split("?")[0] === p && !i.href.includes("{collection}"))) return g.id
   }
   if (BOARD_PATH_GROUP[p]) return BOARD_PATH_GROUP[p]
+  // Every challenge board is a Collectors page; the menu links only the current one (12-12: 3J replaced Dame Time).
+  if (p.startsWith("/trophy-challenges/")) return "collectors"
   for (const g of IA_GROUPS) {
     const hrefs = [g.href, ...g.items.map((i) => i.href)].map((h) => h.split("?")[0])
     for (const h of hrefs) {

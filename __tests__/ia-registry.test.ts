@@ -95,6 +95,7 @@ describe("IA registry", () => {
     expect(groupForPath("/insights/offer-spread")).toBe("market") // an exact item match beats the /insights hub prefix
     expect(groupForPath("/insights/trade-in")).toBe("trade")
     expect(groupForPath("/trophy-challenges/dame-time")).toBe("collectors")
+    expect(groupForPath("/trophy-challenges/blazers-legends-3j")).toBe("collectors")
     expect(groupForPath("/dashboard")).toBe("me")
     expect(groupForPath("/")).toBeNull()
     expect(groupForPath("/marketing")).toBeNull() // prefix lookalike
