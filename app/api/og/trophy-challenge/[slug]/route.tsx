@@ -86,7 +86,7 @@ export function showcaseEntry(d: { challenge?: any }): Lead | null {
     .filter((x: any) => x && typeof x.thumbnail_url === "string" && /^https:\/\//.test(x.thumbnail_url))
     .slice(0, 6)
     .map((x: any, i: number) => ({ slot: i + 1, thumbnail_url: x.thumbnail_url, tier: typeof x.tier === "string" ? x.tier : null }))
-  return slabs.length ? { username: "", caption: "Top CJ McCollum editions · Top Shot + Panini", slabs } : null
+  return slabs.length ? { username: "", caption: "Top CJ McCollum editions", slabs } : null
 }
 
 /** "Closes Mon, Dec 14 · 6:00 PM PT" — true before and after the open, so a stored card never goes stale on it. */
@@ -195,9 +195,12 @@ async function renderShowcase(
                 </div>
               ))}
             </div>
-            <div style={{ display: "flex", marginTop: 12, fontSize: 18, fontFamily: fam.mono, color: "rgba(255,255,255,0.8)" }}>
-              {lead.caption ?? `@${lead.username.slice(0, 20)}'s entry`}
-            </div>
+            {/* A stored showcase draws no line under it (Trevor 12-12: "Just unnecessary and extra"); an entry keeps its handle. */}
+            {lead.caption === undefined ? (
+              <div style={{ display: "flex", marginTop: 12, fontSize: 18, fontFamily: fam.mono, color: "rgba(255,255,255,0.8)" }}>
+                @{lead.username.slice(0, 20)}&apos;s entry
+              </div>
+            ) : null}
           </div>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 18, fontFamily: fam.mono, color: "rgba(255,255,255,0.5)" }}>

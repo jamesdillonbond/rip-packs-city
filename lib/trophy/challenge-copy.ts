@@ -20,7 +20,7 @@ export function challengeBoardToken(raw: unknown): string | null {
   const content = JSON.stringify([c.title ?? null, c.tagline ?? null, c.rules ?? null])
   const pins: { slot: number; moment_id: string }[] = [
     { slot: 1, moment_id: content },
-    { slot: 997, moment_id: "showcase-v2" },
+    { slot: 997, moment_id: "showcase-v3" },
   ]
   return pinsToken(pins)
 }

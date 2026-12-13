@@ -157,7 +157,7 @@ describe("the empty card's rule and close lines (12-12)", () => {
     ] } }, entries: [{ username: "first", slabs: [{ slot: 1, moment_id: "f1", thumbnail_url: "https://img/f1.png" }] }] }
     const sc = showcaseEntry(d)
     expect(sc?.slabs.map((s: any) => s.thumbnail_url)).toEqual(["https://img/a.png", "https://img/c.png"])
-    expect(sc?.caption).toMatch(/Top Shot \+ Panini/)
+    expect(sc?.caption).toBe("Top CJ McCollum editions") // alt text only; nothing drawn under the grid
     expect(showcaseEntry({ challenge: { rules: {} } })).toBeNull()
     const card = challengeCardData({ ...d, entry_count: 1 })
     expect(card.kind === "ok" && card.showcase?.slabs.length).toBe(2)
