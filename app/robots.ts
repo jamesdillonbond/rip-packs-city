@@ -56,6 +56,14 @@ const WILDCARD_DISALLOW: string[] = [
   '/*?owner=',
   '/*?owner_key=',
   '/*?address=',
+  // 2026-12-13: Panini's collection and sets tabs are keyed by `?username=`, the same
+  // per-user permutation as `?wallet=`, and were not covered. Public boards (Top Fans,
+  // whale watch, collector links) link there and list the BIGGEST collectors, so a
+  // crawler that follows them opens exactly the whales: 2:24-4:14 AM PT 12-13 it
+  // drove ~20 /api/panini-collection reads past their 25 s budget (one whale is
+  // ~28k random heap pages, 13 s on a quiet database), with 1 human Panini page
+  // view in that window. Link-preview fetchers stay allowed (list below).
+  '/*?username=',
   // 2026-10-21 (Search Console → Settings → Crawl stats, 90 d): of 128K
   // Googlebot requests only 32% were HTML. 45% (57.9K) were Next.js
   // RSC flight payloads — `<page>?_rsc=<hash>`, the client-navigation /
@@ -115,6 +123,7 @@ export const PREVIEW_FETCHERS_MAY_READ: string[] = [
   '/*?owner=',
   '/*?owner_key=',
   '/*?address=',
+  '/*?username=',
   '/login',
   '/dashboard',
 ]
