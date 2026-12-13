@@ -36,7 +36,7 @@ failure it documents.
 
 ## 2026-12-13 — 1 filing
 
-- [Daytime monitor 5:30 PM PT 12-12: Component coverage ratchet red on main since 574f1ba (statements 90.84 vs 90.85; ChallengeBoardClient likely untested) HIGH; one board-census smoke failure, did not repeat; one-tick pg_cron startup-timeout cluster at 5:16 PM PT (SYMPTOM)](2026-12-13T0135Z-rpc-daytime-monitor-component-coverage-ratchet-red-on-main.md)
+- [✅ RESOLVED 12-12 6:05 PM PT (tests 35ba0cc + c909e39; CI green from c909e39 on) — the miss was two timing-dependent component tests (PackHistoryClient search debounce, FirstRunTour next-frame re-measure), not ChallengeBoardClient (app/ is outside the coverage include). Daytime monitor 5:30 PM PT 12-12: Component coverage ratchet red on main since 574f1ba (statements 90.84 vs 90.85; ChallengeBoardClient likely untested) HIGH; one board-census smoke failure, did not repeat; one-tick pg_cron startup-timeout cluster at 5:16 PM PT (SYMPTOM)](2026-12-13T0135Z-rpc-daytime-monitor-component-coverage-ratchet-red-on-main.md)
 
 ## 2026-12-12 — 2 filings
 
