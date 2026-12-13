@@ -35,6 +35,29 @@ export function challengeFromNext(next: string): string | null {
 
 type Status = "idle" | "sending" | "sent" | "error" | "waitlist"
 
+/** What the sign-in page says about the Challenge a visitor is headed into (2026-12-13). */
+export interface LoginChallenge {
+  title: string
+  rule: string | null
+  reward: boolean
+}
+
+/**
+ * PURE. The OPEN challenge `slug` names, from the public live list — or null. Only a challenge the server says is
+ * live right now is named: a closed or unknown slug, or a failed read, leaves the page on its plain sign-in copy
+ * rather than inviting someone into something they cannot enter.
+ */
+export function liveChallengeFor(slug: string | null, list: unknown): LoginChallenge | null {
+  if (!slug || !list || typeof list !== "object") return null
+  const items = (list as { challenges?: unknown }).challenges
+  if (!Array.isArray(items)) return null
+  const hit = items.find((c) => c && typeof c === "object" && (c as { slug?: unknown }).slug === slug) as
+    | { title?: unknown; rule?: unknown; reward?: unknown }
+    | undefined
+  if (!hit || typeof hit.title !== "string" || !hit.title.trim()) return null
+  return { title: hit.title, rule: typeof hit.rule === "string" ? hit.rule : null, reward: hit.reward === true }
+}
+
 // How often the "Check your email" screen asks whether this browser is signed in
 // yet, and for how long. The link may be opened in another tab of this browser;
 // without this the tab that asked sat on "Check your email" for good.
@@ -64,6 +87,21 @@ export default function LoginClient() {
   // account creation. Same form, same magic link — a first link creates the
   // account — so the toggle below changes WORDS, never the request.
   const [signup, setSignup] = useState(params.get("intent") === "signup")
+  // 2026-12-13 (3J): a visitor from X tapped ENTER on alxo's shared 3J Case at 2:20 AM PT, reached this page
+  // headed "Sign in to your account" with no word of the Challenge, and left without asking for a code. When
+  // `next` carries a live Challenge, the page now says that is where this email step leads.
+  const challengeSlug = challengeFromNext(redirect)
+  const [challenge, setChallenge] = useState<LoginChallenge | null>(null)
+  useEffect(() => {
+    if (!challengeSlug) return
+    let gone = false
+    void fetchJson<unknown>("/api/public/trophy-challenges/live", { cache: "no-store" }).then((r) => {
+      if (!gone && r.ok) setChallenge(liveChallengeFor(challengeSlug, r.json))
+    })
+    return () => {
+      gone = true
+    }
+  }, [challengeSlug])
   const [email, setEmail] = useState("")
   const [status, setStatus] = useState<Status>("idle")
   const [error, setError] = useState(urlError ?? "")
@@ -230,8 +268,20 @@ export default function LoginClient() {
               fontSize: 20, letterSpacing: "0.04em", textTransform: "uppercase",
               lineHeight: 1.1, marginBottom: 10, textAlign: "center",
             }}>
-              {signup ? "Create your free account" : "Sign in to your account"}
+              {challenge ? `Enter ${challenge.title}` : signup ? "Create your free account" : "Sign in to your account"}
             </h1>
+            {challenge && (
+              <div data-testid="login-challenge-context" style={{
+                fontFamily: "var(--font-mono)", fontSize: 11, lineHeight: 1.55, textAlign: "center",
+                color: "var(--rpc-text-primary)", marginBottom: 12,
+              }}>
+                {challenge.rule ? `${challenge.rule}.` : null}
+                {challenge.reward ? " Every finisher gets a reward pack." : null}
+                <div style={{ color: "var(--rpc-text-secondary)", marginTop: 4 }}>
+                  Free, and it&apos;s the same email step whether you&apos;re new here or already have an account.
+                </div>
+              </div>
+            )}
             <ol aria-label="How it works" style={{
               listStyle: "none", display: "flex", flexDirection: "column", gap: 6,
               fontFamily: "var(--font-mono)", fontSize: 11, lineHeight: 1.55,

@@ -586,3 +586,49 @@ describe("LoginClient — a sign-in completed in another tab", () => {
     expect(screen.getByText(/check your email/i)).toBeTruthy()
   })
 })
+
+// 2026-12-13 (3J): a visitor tapped ENTER on a shared 3J Case, landed here under "Sign in to your account" with
+// no word of the Challenge, and left without asking for a code. A live Challenge in `next` now heads the page;
+// anything else (closed or unknown slug, failed read) keeps the plain copy — never an invite into nothing.
+describe("LoginClient — Challenge-aware heading", () => {
+  const NEXT = "next=" + encodeURIComponent("/dashboard?tab=trophy&challenge=blazers-legends-3j")
+  const LIVE = {
+    challenges: [{ slug: "blazers-legends-3j", title: "Blazers Legends: 3J", rule: "Pin 6 CJ McCollum pieces · 3 from his Blazers years", showcase: [], ends_at: null, reward: true }],
+  }
+  const routeLive = (res: { ok: boolean; status: number; json: () => Promise<unknown> }) =>
+    fetchMock.mockImplementation(async (url: string) =>
+      String(url).includes("/api/public/trophy-challenges/live") ? res : { ok: true, status: 200, json: async () => ({ user: null }) },
+    )
+
+  it("names the live Challenge, its rule and the reward, and says new or returning is the same step", async () => {
+    routeLive({ ok: true, status: 200, json: async () => LIVE })
+    renderAt(NEXT)
+    expect(await screen.findByRole("heading", { name: "Enter Blazers Legends: 3J" })).toBeTruthy()
+    const ctx = screen.getByTestId("login-challenge-context").textContent ?? ""
+    expect(ctx).toMatch(/Pin 6 CJ McCollum pieces · 3 from his Blazers years\./)
+    expect(ctx).toMatch(/Every finisher gets a reward pack\./)
+    expect(ctx).toMatch(/new here or already have an account/)
+  })
+
+  it("keeps the plain sign-in heading when the Challenge read fails", async () => {
+    routeLive({ ok: false, status: 503, json: async () => ({ error: "x" }) })
+    renderAt(NEXT)
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("trophy-challenges/live"))).toBe(true))
+    expect(screen.getByRole("heading", { name: /sign in to your account/i })).toBeTruthy()
+    expect(screen.queryByTestId("login-challenge-context")).toBeNull()
+  })
+
+  it("keeps the plain heading for a slug that is not live (closed or unknown)", async () => {
+    routeLive({ ok: true, status: 200, json: async () => ({ challenges: [] }) })
+    renderAt(NEXT)
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("trophy-challenges/live"))).toBe(true))
+    expect(screen.getByRole("heading", { name: /sign in to your account/i })).toBeTruthy()
+    expect(screen.queryByTestId("login-challenge-context")).toBeNull()
+  })
+
+  it("does not look up a Challenge when `next` carries none", async () => {
+    renderAt("next=" + encodeURIComponent("/dashboard"))
+    await screen.findByRole("heading", { name: /sign in to your account/i })
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("trophy-challenges/live"))).toBe(false)
+  })
+})
