@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 11:21 AM PT — 📏 read-only — PANINI week read of the 12-06 changes: 8 prices above $10,000 published and backed (highest $50,000), sale lag p50 38 h on the one settled day, but 15,903 editions past 7 days and job 983 killed once (scheduled task `trig_01Uz3gWszCvp2DHqNCL7CpyW`, docs only)
+- Top prices PASS: 8 above $10,000, none above $50,000, each at or under `panini_sales_backed_price`; 4 qualifying cards unpriced because not re-walked since 12-06 (174-184 h). A top-of-market board is buildable. Sale lag 12-07: p50 38 h, p90 113 h against 80-145 / 112-175 (one settled day).
+- Priced per day 8,858-11,982. Freshness: 68,550 editions, 15,903 older than 7 days (0 on 12-06), stalest 220 h; catalogue +6,383 editions since 12-06. No hot run 12-11 12:00 PM to 12-13 6:00 AM PT. Jobs 981-985: 983 one statement timeout at 600 s (12-11 4:53 PM PT), others 0 failed, longest 551 s (984).
+- **Shipped:** one "Read 12-13" line in `docs/strategy/collections/panini.md` and a "Read 12-13" block in the part-3 Project handoff doc. No DB, schedule or code change. Keep, shrink or switch off the second walker (`PANINI_HOT_WALK=0`) is Trevor's call; the task's off-switch condition is not met.
+- **Revert:** remove that line and this entry (find the commit by message "Panini week read: Read 12-13").
+
 ### 2026-12-13 · 10:51 AM PT — 📏 read-only — why the 12-13 wmc prune ran out of time: cold heap reads, not the Candy proof join
 - Generic-plan EXPLAIN of the per-wallet select on one 19,574-row wallet: 18.86 s, 18.66 s of it in 16,260 block reads; the proof-rule join hashes 393 rows once (0.3 ms). Reverting `20261206170423` would not speed it up. Backlog 963,337 rows / 526 wallets, Candy 0.
 - Expect Sun 12-20 2:20 AM PT to stop at 450 s with `ok=false` (by design) and the drain to take several Sundays. Correlated with the failed run: job 968 `rpc-topshot-moment-id-editions` also failed at 600 s (183–224 s the three nights before).
