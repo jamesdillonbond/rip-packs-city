@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest"
-import { render, cleanup, waitFor } from "@testing-library/react"
+import { render, cleanup, waitFor, fireEvent } from "@testing-library/react"
 import FirstRunTour from "@/components/onboarding/FirstRunTour"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
@@ -58,5 +58,27 @@ describe("FirstRunTour", () => {
       expect(b, b).not.toMatch(/rippackscity\.com\/profile\//)
       expect(b, b).not.toMatch(/<[a-z-]+>/i)
     }
+  })
+})
+
+// 2026-12-12: the anchor nudge re-measures on the NEXT animation frame. No test waited a
+// frame, so whether that callback ran before cleanup depended on CI timing and flipped the
+// component coverage gate (90.85 %) on commits that never touched the tour. Wait one out.
+describe("FirstRunTour — anchor re-measure", () => {
+  it("re-measures on the next frame after announcing the step's anchor", async () => {
+    const heard: string[] = []
+    const onStep = (e: Event) => heard.push(String((e as CustomEvent).detail?.anchor ?? ""))
+    window.addEventListener("rpc:tour-step", onStep)
+    const raf = vi.spyOn(window, "requestAnimationFrame")
+    const { container, getByText } = render(<FirstRunTour enabled onDismiss={vi.fn()} />)
+    // step 1 is the welcome (no anchor); step 2 points at the portfolio tiles
+    fireEvent.click(getByText("Show me around"))
+    await new Promise<void>((r) => requestAnimationFrame(() => r()))
+    await new Promise<void>((r) => requestAnimationFrame(() => r()))
+    window.removeEventListener("rpc:tour-step", onStep)
+    expect(heard).toContain("portfolio-stats")
+    expect(container.querySelector('[role="dialog"]')).toBeTruthy()
+    expect(raf).toHaveBeenCalled()
+    raf.mockRestore()
   })
 })

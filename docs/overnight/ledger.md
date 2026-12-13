@@ -18,6 +18,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Watch:** the next `refresh-insights-cache` row should read `warmed` 19 and write three new `public_board_snapshots` rows. The pages should show no degraded notice.
 - **Revert:** `git revert <this commit>`. The three snapshot rows become unused and can be ignored.
 
+### 2026-12-12 · 6:03 PM PT — 🧪 test — FirstRunTour's next-frame re-measure is waited out too (the coverage gate's second flipper)
+- **Why:** 35ba0cc (the pack-history debounce test) still failed the merge gate at 90.84 % statements. Per-file diff vs 4849748 (passed): PackHistoryClient now steady at 91.05 %, but `FirstRunTour.tsx` 99 % → 97.02 % (functions 100 → 88.88 %) — its `requestAnimationFrame` re-measure after announcing a step's anchor ran only when a test outlived a frame. (SniperClient also moves by one function, 81.5 ↔ 80.82 %; left, smaller.)
+- **What:** `component-FirstRunTour.test.tsx` adds "re-measures on the next frame after announcing the step's anchor" — advances to the anchored step, waits two frames, asserts the `rpc:tour-step` event named `portfolio-stats`.
+- **Revert:** revert the test commit.
+
 ### 2026-12-12 · 5:55 PM PT — 🧪 test — the pack-history search debounce is waited out, so the component coverage gate stops flipping (Cowork cloud; Trevor: "fix everything else you've found")
 - **Why:** CI "Component coverage — merge + coverage ratchet" failed 90.84 % vs 90.85 % on 574f1ba / 392536e (and 3 reruns) while 8c12ade between them passed; none touched a measured component. Per-file diff: `PackHistoryClient.tsx` functions 86.56 % in passing runs vs 83.58 % in failing ones — the two callbacks of its 300 ms search debounce (lines 285–286) ran only when a test happened to outlive the timer.
 - **What:** `__tests__/component-PackHistoryAndOverviewClients.test.tsx` adds "a typed search reaches the history read after the debounce, trimmed" — types into Search pack name and waits for the read carrying `q=Rookie`. Locally the two callbacks are now covered on every run.
