@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 1:25 PM PT — 📄 docs only — UFC Strike week read (scheduled, read-only): census cadence, 7-day market cap, weekly re-price all hold
+- **Read, nothing changed in the DB or on any schedule:** census 14 passes 12-06 → 12-13, 0 failed, longest gap 20.1 h (limit 4 days); market cap $1,129,049 vs $1,107,664 seven days ago (+$21,385, +1.9 %); 0 of 435 listed editions priced above their Aptos ask after the first weekly re-price (12-13 ~11:31 AM PT); leaderboard rebuilt 2:56 AM PT from `aptos_census`; traits 590 / 590; no new UFC edition to map.
+- **Where:** one "Read 12-13" line in `docs/strategy/collections/ufc-strike.md`; detail in the Project doc `claude/handoff-2026-12-06-ufc-audit-pass-part-2-census-leaderboard-market-cap.md`.
+- **Revert:** `git revert` this commit (docs only).
+
 ### 2026-12-13 · 12:24 PM PT — 🗄 migration + data — Fast Break: a finished Pro night's "no rule" read can no longer erase its stored lineup rule; the 12 wiped Pro nights restored (Trevor chose "Fix and restore")
 - **Why:** finished Pro nights no longer render Top Shot's LINEUP REQUIREMENTS panel, so the sync reader sends `requirement_count` 0 for them and `fast_break_ingest_night_requirements` wrote it over the stored rule — every night of the Pro Run Nov 30–Dec 13 read 0 / NULL after the 11:43 AM PT sync (Dec 12 was 7 + text at 11:44 AM PT).
 - **Shipped (migration `audit_20261213_fast_break_night_requirements_never_downgrade`):** a 0 never replaces a stored count > 0; a NULL text never replaces stored text at an unchanged count. Proved on a rolled-back temp copy (downgrade 0 rows, re-read rule 1 row) and live after apply (Dec 12 downgrade → `nights_updated` 0, rule kept).
