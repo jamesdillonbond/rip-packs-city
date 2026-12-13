@@ -34,6 +34,9 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ slug: stri
   // clock during render (hydration guard). Same rule the entry route enforces.
   const ch = (data as { challenge?: { is_active?: boolean; starts_at?: string | null; ends_at?: string | null } }).challenge
   const is_open = ch ? challengeIsOpen({ is_active: ch.is_active === true, starts_at: ch.starts_at ?? null, ends_at: ch.ends_at ?? null }) : false
+  // Switched on but not started yet (12-12: Blazers Legends: 3J was announced ahead of its 6 PM PT open). Without
+  // this the board said "This challenge has closed." to everyone the hype post sent over early.
+  const opens_at = ch && !is_open && ch.is_active === true && ch.starts_at && Date.parse(ch.starts_at) > Date.now() ? ch.starts_at : null
   let reward: RewardDrop | null = null
   let reward_error = false
   {
@@ -51,7 +54,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ slug: stri
       reward = r.data as RewardDrop | null
     }
   }
-  return NextResponse.json({ ...(data as object), is_open, reward, reward_error }, {
+  return NextResponse.json({ ...(data as object), is_open, opens_at, reward, reward_error }, {
     headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" },
   });
 }

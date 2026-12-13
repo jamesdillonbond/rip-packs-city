@@ -125,6 +125,22 @@ describe("GET /api/public/trophy-challenges/[slug]", () => {
     expect(state.lastRpc.args).toEqual({ p_slug: "dame-time", p_limit: 48 })
   })
 
+  it("an active challenge that has not started says when it opens; open, closed and inactive boards carry null", async () => {
+    const at = (starts_at: string, is_active = true, ends_at: string | null = null) => {
+      state.rpc = { data: { challenge: { slug: "blazers-legends-3j", title: "Blazers Legends: 3J", is_active, starts_at, ends_at }, entry_count: 0, entries: [] }, error: null }
+      return boardGET(req("https://x/"), ctx("blazers-legends-3j")).then((r) => r.json())
+    }
+    const future = new Date(Date.now() + 3_600_000).toISOString()
+    const past = new Date(Date.now() - 3_600_000).toISOString()
+    const a = await at(future)
+    expect(a.is_open).toBe(false)
+    expect(a.opens_at).toBe(future)
+    expect((await at(past)).opens_at).toBeNull()
+    expect((await at(past)).is_open).toBe(true)
+    expect((await at(future, false)).opens_at).toBeNull()
+    expect((await at(past, true, past)).opens_at).toBeNull()
+  })
+
   it("carries the open reward drop for the challenge; none is null", async () => {
     state.rpc = { data: { challenge: { slug: "dame-time", title: "Dame Time" }, entry_count: 0, entries: [] }, error: null }
     reward.fail = false

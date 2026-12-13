@@ -31,6 +31,8 @@ interface Board {
   entries: Entry[]
   /** Decided SERVER-side by the route (no wall-clock read on the client). */
   is_open?: boolean
+  /** Switched on but not started: when it opens (server-decided, like is_open). */
+  opens_at?: string | null
   /** The open giveaway drop whose packs are for this challenge's finishers (null: none taking claims, or the read failed). */
   reward?: { slug: string; title: string } | null
 }
@@ -86,6 +88,16 @@ export function challengeSigninHref(slug: string): string {
 /** Where a CLOSED board sends its viewer (2026-11-10): a completed entrant to
  *  their case; anyone signed in to their own trophy case; signed out to sign-up
  *  with the trophy tab as the return path. */
+/** "Sat, Dec 12, 6:00 PM PT" — always Pacific, the time the challenge was announced in. */
+export function formatOpensAt(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return "soon"
+  const s = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+  }).format(d)
+  return `${s} PT`
+}
+
 export function closedChallengeHref(
   viewer: "signed-in" | "signed-out" | "unknown",
   own: { username: string; complete: boolean } | null,
@@ -177,6 +189,7 @@ export default function ChallengeBoardClient({ slug }: { slug: string }) {
 
   const { challenge, entries, entry_count } = state.board
   const open = state.board.is_open === true
+  const opensAt = !open && state.board.opens_at ? state.board.opens_at : null
   // A signed-in collector who has ENTERED sees their own progress, not "Enter".
   // 11-08: two entrants sat at 2 / 6 and 4 / 6 with nothing on the board telling
   // them what finishing takes. A challenge is complete at all 6 (Trevor, 11-08).
@@ -298,6 +311,24 @@ export default function ChallengeBoardClient({ slug }: { slug: string }) {
           >
             Enter from your dashboard
           </Link>
+        ) : opensAt ? (
+          <span data-rpc-challenge-opens style={{ display: "inline-flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+            <span style={{ fontFamily: monoFont, fontSize: 12, color: "var(--rpc-text-primary)" }}>Opens {formatOpensAt(opensAt)}</span>
+            {viewer === "signed-out" && (
+              <Link
+                href={challengeSignupHref(slug)}
+                onClick={() => trackFunnelEvent({ eventType: "signin_click", surface: "challenge_board_signup" })}
+                style={{
+                  fontFamily: condensedFont, fontWeight: 800, fontSize: 13, letterSpacing: "0.08em", textTransform: "uppercase",
+                  padding: "10px 16px", borderRadius: 8, textDecoration: "none",
+                  // brand-exception: white label on the red CTA button
+                  background: "var(--rpc-red-fill)", color: "#fff",
+                }}
+              >
+                Create a free account to get ready
+              </Link>
+            )}
+          </span>
         ) : (
           // 2026-11-10: a closed board was a dead end. Dame Time locked 11-10
           // while its X post kept sending people here; one signed up from it and

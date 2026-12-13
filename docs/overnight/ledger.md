@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 4:33 PM PT — ⚡ code — a switched-on challenge that has not started says "Opens <time> PT" instead of "This challenge has closed." (Cowork cloud; Trevor: "plan on going live by 6pm" + hype posts)
+- **What:** `/api/public/trophy-challenges/[slug]` returns `opens_at` (is_active, not open, starts_at in the future; server-decided like `is_open`). The board shows "Opens Sat, Dec 12, 6:00 PM PT" and, signed out, "Create a free account to get ready". So Blazers Legends: 3J can be set active with starts_at 6 PM and posted early.
+- **Revert:** revert the code commit; a not-yet-started board reads closed again.
+
 ### 2026-12-12 · 4:30 PM PT — ⚡ code — challenge team rule: a Panini parallel with no team-walk row takes its team from a sibling parallel of the same card (Cowork cloud; Trevor: "Double check that this is all built out fully and accurately")
 - **Why:** checking every CJ McCollum Panini edition against `panini_team_listings` found 2 of 32 pskus with no row — one is "BC 2020-21 Prizm Base Prizms Green Ice", a Blazers card the 4:15 PM rule would have counted as off-team. All 39 held CJ Top Shot editions resolved to a team.
 - **What:** `pieceOnTeam` falls back to `psku LIKE 'packcard-<set>\_%\_<card#>'` (same set id + card number = same player card) with the franchise key. Two tests added.

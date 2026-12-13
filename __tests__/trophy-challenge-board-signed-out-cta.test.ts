@@ -90,3 +90,11 @@ describe("challengeShopHref", () => {
     expect(challengeShopHref(null)).toBeNull()
   })
 })
+
+describe("formatOpensAt", () => {
+  it("states the open time in Pacific, whatever the viewer's zone", async () => {
+    const { formatOpensAt } = await import("@/app/trophy-challenges/[slug]/ChallengeBoardClient")
+    expect(formatOpensAt("2026-12-13T02:00:00Z")).toBe("Sat, Dec 12, 6:00 PM PT")
+    expect(formatOpensAt("not a date")).toBe("soon")
+  })
+})
