@@ -101,3 +101,17 @@ Claude Code cloud session, 7:30–8:50 AM PT 12-12 (Trevor: "Do everything you c
 - **Candy proof rule: held.** 0 Candy rows were candidates.
 - **But job 199 (`rpc-weekly-wmc-prune`, 2:20 AM PT) was killed at its 600 s statement_timeout.** It runs as one transaction, so the kill rolled back every delete and wrote no `pipeline_runs` row. Candidates were ~962k rows: Top Shot 783k / 517 wallets, All Day 161k / 290, Pinnacle 11k, Golazos 4k, UFC 2k. Earlier runs: 12-06 217k in 76 s; 11-29 1.28M in 97 s. Why this run was ~10× slower is not measured; pg_stat_statements holds no row for the nested DELETE. The 2:26–2:49 AM PT cluster of statement and budget timeouts on other lanes sits inside its 10-minute window.
 - **Fixed: migration `20261213150628`** (ledger 7:08 AM PT). The run now stops before the next wallet at 450 s, keeps what it deleted, and logs `stopped_early` and `wallets_not_reached`. The backlog waits for Sun 12-20 2:20 AM PT; these are stale cache rows of unsaved, unseeded wallets, so a week's delay costs nothing visible. Scheduled read: 7:45 AM PT 12-20 (`trig_01NxbmUQqRK8J9Qn2uLc7kk6`). If that run stops early, size the delete rate before adding a second weekly slot.
+
+### Sweep 7:15–7:30 AM PT 12-13: two more lanes fixed, and what the killed prune took with it
+
+- **Shipped (ledger 7:19 and 7:23 AM PT):**
+  - `pinnacle_metadata_discovery` now has a 55 s ceiling (`20261213151903`). Before it, 7 of 72 hourly ticks died at service_role's 30 s.
+  - `rpc-sold-pack-opener-names` now runs every 3 h (`20261213152206`). Each run cost 49 s and 226k buffers to find 0 candidates. The next run is at 10:17 AM PT; check that it logs ok.
+- **The 2:20 AM PT prune kill had knock-on damage.** Inside its 10 minutes:
+  - `rpc-topshot-moment-id-editions` (job 968, 2:23 AM PT) was also killed at 600 s. Its last 3 days ran 183–224 s.
+  - `rpc-ccm-step2` (job 4, 2:35 AM PT) was killed at 300 s. Its last 3 days ran 64–114 s.
+  - 24 `/api/panini-collection` reads hit the 25 s budget between 2:24 and 4:14 AM PT, 10 of them in one 2:52 AM PT burst. Those were collectors seeing "This collection is unavailable right now."
+  - The `get_set_activity` / team-squeeze revalidate timeouts in the same window.
+
+  This is correlation by clock, not a measured cause. Both daily jobs run again tomorrow on their normal schedules. If the 12-20 prune (now capped at 450 s) still overlaps failures at 2:23 / 2:35 AM PT, move job 199 to a quieter Sunday slot rather than raising anyone's timeout.
+- **Looked at and left:** `lock-check-batch` (5 of 144 Top Shot reads killed at its 120 s function cap, all in IO spells; the query is already index-ordered and tuned, see its 11-28 comment). `atlas-pack-market` page failures and `wallet-backfill-allday` "atlas no response" are upstream.
