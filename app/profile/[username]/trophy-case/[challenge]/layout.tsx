@@ -25,7 +25,7 @@ export async function generateMetadata({
   const slug = decodeURIComponent(challenge ?? "").trim().toLowerCase()
   const notFoundMeta: Metadata = {
     title: { absolute: "Trophy case not found | Rip Packs City" },
-    description: "There is no such trophy challenge entry on Rip Packs City.",
+    description: "There is no such Trophy Case Challenge entry on Rip Packs City.",
     robots: { index: false, follow: true },
   }
   if (!key || !isChallengeSlug(slug)) return notFoundMeta

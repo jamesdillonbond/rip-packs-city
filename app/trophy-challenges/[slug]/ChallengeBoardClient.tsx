@@ -182,7 +182,7 @@ export default function ChallengeBoardClient({ slug }: { slug: string }) {
   if (state.kind === "missing") {
     return (
       <div style={{ fontFamily: monoFont, fontSize: 12, color: "var(--rpc-text-muted)" }}>
-        There&rsquo;s no trophy challenge here. <Link href="/">Back home</Link>
+        There&rsquo;s no Trophy Case Challenge here. <Link href="/">Back home</Link>
       </div>
     )
   }
@@ -204,7 +204,7 @@ export default function ChallengeBoardClient({ slug }: { slug: string }) {
         }
       `}</style>
       <div style={{ fontFamily: monoFont, fontSize: 10, letterSpacing: "0.18em", textTransform: "uppercase", color: "var(--rpc-text-muted)" }}>
-        Trophy case challenge
+        Trophy Case Challenge
       </div>
       <h1 style={{ margin: "6px 0 8px", fontFamily: condensedFont, fontWeight: 900, fontSize: 40, letterSpacing: "0.02em", textTransform: "uppercase", lineHeight: 1 }}>
         {challenge.title}

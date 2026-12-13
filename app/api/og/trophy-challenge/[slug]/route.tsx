@@ -34,8 +34,10 @@ export const dynamic = "force-dynamic"
 const RED = "#E03A2F" // brand-exception: OG images cannot read CSS custom properties
 
 type Entry = { username: string; slab: Record<string, unknown> | null }
+/** The leading entry's whole case — what a 1–3 entry board shows instead of one lonely slab (12-12). */
+type Lead = { username: string; slabs: Record<string, unknown>[] }
 export type ChallengeCardData =
-  | { kind: "ok"; title: string; tagline: string | null; entryCount: number; entries: Entry[]; ruleLine: string | null; closesLine: string | null }
+  | { kind: "ok"; title: string; tagline: string | null; entryCount: number; entries: Entry[]; lead: Lead | null; ruleLine: string | null; closesLine: string | null }
   | { kind: "missing" }
   | { kind: "failed" }
 
@@ -47,13 +49,15 @@ export function challengeCardData(raw: unknown): ChallengeCardData {
   if (!title) return { kind: "failed" }
   const list = Array.isArray(d.entries) ? (d.entries as any[]) : []
   const entryCount = typeof d.entry_count === "number" ? d.entry_count : list.length
+  let lead: Lead | null = null
   const entries: Entry[] = list.slice(0, 6).map((e) => {
     const slabs = (Array.isArray(e?.slabs) ? e.slabs : []).filter((s: any) => s?.thumbnail_url)
     slabs.sort((a: any, b: any) => (a.slot ?? 9) - (b.slot ?? 9))
+    if (!lead && slabs.length) lead = { username: String(e?.username ?? ""), slabs: slabs.slice(0, 6) }
     return { username: String(e?.username ?? ""), slab: slabs[0] ?? null }
   })
   return {
-    kind: "ok", title, tagline: typeof d.challenge?.tagline === "string" ? d.challenge.tagline : null, entryCount, entries,
+    kind: "ok", title, tagline: typeof d.challenge?.tagline === "string" ? d.challenge.tagline : null, entryCount, entries, lead,
     ruleLine: ruleLine(d.challenge?.rules), closesLine: closesLine(d.challenge?.ends_at),
   }
 }
@@ -109,6 +113,89 @@ function renderFallback(fonts?: OgFont[], display = "sans-serif") {
   )
 }
 
+async function renderShowcase(
+  slug: string,
+  card: Extract<ChallengeCardData, { kind: "ok" }>,
+  lead: Lead,
+  fonts: OgFont[] | undefined,
+  fam: ReturnType<typeof brandFamilies>,
+): Promise<Response> {
+  const uris = await ogImageDataUriSlots(lead.slabs.map((s) => hiResThumb(s.thumbnail_url as string) ?? null))
+  const artless = uris.filter((u) => !u).length
+  const w = 156
+  const h = Math.round(w * 1.3)
+  return new ImageResponse(
+    (
+      <div
+        style={{
+          width: "100%", height: "100%", display: "flex", flexDirection: "column", padding: "44px 48px 36px",
+          background: "linear-gradient(135deg, #080808 0%, #14100f 55%, #1a0d0b 100%)", fontFamily: fam.display, color: "#fff",
+        }}
+      >
+        <div style={{ display: "flex", flex: 1 }}>
+          <div style={{ display: "flex", flexDirection: "column", width: 560, paddingRight: 24 }}>
+            <div style={{ display: "flex", color: RED, fontSize: 20, letterSpacing: 6, fontWeight: 900 }}>TROPHY CASE CHALLENGE</div>
+            <div style={{ display: "flex", flexWrap: "wrap", fontSize: 72, fontWeight: 900, letterSpacing: 2, lineHeight: 1, marginTop: 10 }}>
+              {card.title.toUpperCase()}
+            </div>
+            {card.ruleLine ? (
+              <div style={{ display: "flex", flexWrap: "wrap", fontSize: 34, fontWeight: 900, letterSpacing: 1, lineHeight: 1.15, marginTop: 26 }}>
+                {card.ruleLine.toUpperCase()}
+              </div>
+            ) : card.tagline ? (
+              <div style={{ display: "flex", fontSize: 24, color: "rgba(255,255,255,0.75)", marginTop: 22, fontFamily: fam.mono }}>{card.tagline.slice(0, 90)}</div>
+            ) : null}
+            <div style={{ display: "flex", fontSize: 22, color: "rgba(255,255,255,0.6)", marginTop: 14, fontFamily: fam.mono }}>
+              Top Shot Moments + Panini cards
+            </div>
+            {card.closesLine ? (
+              <div style={{ display: "flex", fontSize: 22, color: RED, marginTop: 10, fontFamily: fam.mono, letterSpacing: 1 }}>{card.closesLine}</div>
+            ) : null}
+            <div style={{ display: "flex", marginTop: 26 }}>
+              <div style={{ display: "flex", padding: "10px 18px", borderRadius: 999, border: `2px solid ${RED}`, fontSize: 20, fontWeight: 900, letterSpacing: 3 }}>
+                {(card.entryCount === 1 ? "1 COLLECTOR IN · YOU'RE NEXT" : `${card.entryCount} COLLECTORS IN · YOU'RE NEXT`)}
+              </div>
+            </div>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flex: 1 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 12, width: 3 * w + 2 * 12 + 8, justifyContent: "center" }}>
+              {lead.slabs.map((s, i) => (
+                <div
+                  key={i}
+                  style={{
+                    display: "flex", width: w, height: h, borderRadius: 10, overflow: "hidden", alignItems: "center", justifyContent: "center",
+                    border: `2px solid ${tierAccent((s.tier as string | null) ?? null)}`, background: "#111",
+                  }}
+                >
+                  {uris[i] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={uris[i]!} alt={`@${lead.username}'s piece`} width={w} height={h} style={{ objectFit: "cover" }} />
+                  ) : (
+                    <div style={{ display: "flex", color: "rgba(255,255,255,0.4)", fontSize: 14, fontFamily: fam.mono }}>ART UNAVAILABLE</div>
+                  )}
+                </div>
+              ))}
+            </div>
+            <div style={{ display: "flex", marginTop: 12, fontSize: 18, fontFamily: fam.mono, color: "rgba(255,255,255,0.8)" }}>
+              @{lead.username.slice(0, 20)}&apos;s entry
+            </div>
+          </div>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 18, fontFamily: fam.mono, color: "rgba(255,255,255,0.5)" }}>
+          <div style={{ display: "flex" }}>rippackscity.com/trophy-challenges/{slug}</div>
+          <div style={{ display: "flex", color: RED }}>RIP PACKS CITY</div>
+        </div>
+      </div>
+    ),
+    {
+      width: 1200,
+      height: 630,
+      ...(fonts ? { fonts } : {}),
+      headers: { ...ogCacheHeaders(artless > 0), ...fullCardHeaders(artless === 0) },
+    },
+  )
+}
+
 export async function renderChallengeCard(slug: string): Promise<Response> {
   const fonts = await brandFonts()
   const fam = brandFamilies(fonts)
@@ -120,6 +207,10 @@ export async function renderChallengeCard(slug: string): Promise<Response> {
     if (error) return renderFallback(fonts, fam.display)
     const card = challengeCardData(data)
     if (card.kind !== "ok") return renderFallback(fonts, fam.display)
+
+    // 12-12 (Trevor, on the first 3J share in Discord: "This link preview kinda sucks"): one slab in a
+    // wide empty card. Under 4 entries the card shows the rule and the leading entry's whole case instead.
+    if (card.entryCount >= 1 && card.entryCount <= 3 && card.lead) return renderShowcase(slug, card, card.lead, fonts, fam)
 
     const withArt = card.entries.filter((e) => e.slab)
     const uris = await ogImageDataUriSlots(withArt.map((e) => hiResThumb(e.slab!.thumbnail_url as string) ?? null))

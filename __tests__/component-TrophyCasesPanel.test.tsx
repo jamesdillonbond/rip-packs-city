@@ -529,7 +529,7 @@ describe("ChallengeBoardClient", () => {
   it("an unknown challenge says so", async () => {
     routes["GET /api/public/trophy-challenges/nope"] = () => ({ ok: false, status: 404, json: async () => ({}) })
     render(<ChallengeBoardClient slug="nope" />)
-    expect(await screen.findByText(/no trophy challenge here/)).toBeTruthy()
+    expect(await screen.findByText(/no Trophy Case Challenge here/)).toBeTruthy()
   })
 
   it("a closed challenge shows closed, with no entry CTA", async () => {

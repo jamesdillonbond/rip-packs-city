@@ -19,7 +19,7 @@ export function titleFromSlug(slug: string): string {
 export function challengeCaseDescription(input: { displayName: string; title: string; filled: number | null }): string {
   const { displayName, title, filled } = input
   if (filled && filled > 0) {
-    return `${filled} of 6 ${title} pieces picked by ${displayName} — their entry in the ${title} trophy challenge on Rip Packs City.`
+    return `${filled} of 6 ${title} pieces picked by ${displayName} — their entry in the ${title} Trophy Case Challenge on Rip Packs City.`
   }
-  return `${displayName}'s entry in the ${title} trophy challenge on Rip Packs City.`
+  return `${displayName}'s entry in the ${title} Trophy Case Challenge on Rip Packs City.`
 }

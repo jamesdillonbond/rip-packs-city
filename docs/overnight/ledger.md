@@ -18,6 +18,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Watch:** the next `refresh-insights-cache` row should read `warmed` 19 and write three new `public_board_snapshots` rows. The pages should show no degraded notice.
 - **Revert:** `git revert <this commit>`. The three snapshot rows become unused and can be ignored.
 
+### 2026-12-12 · 6:18 PM PT — ⚡ code — a 1–3 entry challenge board card shows the rule and the leading entry's whole case; "Trophy Case Challenge" capitalized (Cowork cloud; Trevor, on the 3J link in Discord: "This link preview kinda sucks" / "make sure Case and Challenge are capitalized")
+- **What:** `/api/og/trophy-challenge/[slug]` — under 4 entries (`renderShowcase`): title, "6 CJ McCollum pieces · 3 from his Blazers years", "Top Shot Moments + Panini cards", the close time, a "1 COLLECTOR IN · YOU'RE NEXT" chip, and the first entry's six pieces in a 3×2 grid. 4+ entries keep the one-piece-per-entry row. `challengeBoardToken` pin → `layout-v4`, so stored cards re-render. Copy: page title/alt, board eyebrow, empty-board line, entry share description and its not-found text now say "Trophy Case Challenge".
+- **Revert:** revert the code commit.
+
 ### 2026-12-12 · 6:03 PM PT — 🧪 test — FirstRunTour's next-frame re-measure is waited out too (the coverage gate's second flipper)
 - **Why:** 35ba0cc (the pack-history debounce test) still failed the merge gate at 90.84 % statements. Per-file diff vs 4849748 (passed): PackHistoryClient now steady at 91.05 %, but `FirstRunTour.tsx` 99 % → 97.02 % (functions 100 → 88.88 %) — its `requestAnimationFrame` re-measure after announcing a step's anchor ran only when a test outlived a frame. (SniperClient also moves by one function, 81.5 ↔ 80.82 %; left, smaller.)
 - **What:** `component-FirstRunTour.test.tsx` adds "re-measures on the next frame after announcing the step's anchor" — advances to the anchored step, waits two frames, asserts the `rpc:tour-step` event named `portfolio-stats`.

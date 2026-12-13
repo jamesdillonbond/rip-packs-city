@@ -47,7 +47,7 @@ describe("/trophy-challenges/[slug] page", () => {
     expect(el).toBeTruthy()
     expect(notFoundMock).not.toHaveBeenCalled()
     const md = await generateMetadata({ params: Promise.resolve({ slug: "dame-time-3" }) })
-    expect(md.title).toBe("Dame Time · Trophy case challenge")
+    expect(md.title).toBe("Dame Time · Trophy Case Challenge")
     expect(md.robots).toEqual({ index: false, follow: true })
   })
 
@@ -55,7 +55,7 @@ describe("/trophy-challenges/[slug] page", () => {
     probeMock.mockResolvedValue({ kind: "unknown" })
     const { generateMetadata } = await import("@/app/trophy-challenges/[slug]/page")
     const md = await generateMetadata({ params: Promise.resolve({ slug: "dame-time-4" }) })
-    expect(md.title).toBe("Trophy case challenge")
+    expect(md.title).toBe("Trophy Case Challenge")
   })
 
   it("an unknown slug's metadata names no canonical / og (it streams into the 404's head)", async () => {

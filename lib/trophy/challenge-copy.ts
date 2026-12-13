@@ -25,14 +25,14 @@ export function challengeBoardToken(raw: unknown): string | null {
   pins.push({ slot: 999, moment_id: `n${n}` })
   // 12-12: the empty card started saying the rule and the close time; a new key so stored empty cards re-render.
   if (n === 0) pins.push({ slot: 998, moment_id: "empty-v2" })
-  // 12-12: 1–4 entry cards re-laid out (handle no longer runs into the footer); a new key so stored ones re-render.
-  pins.push({ slot: 997, moment_id: "layout-v3" })
+  // 12-12: 1–3 entry boards show the rule + the leading case (v4); a new key so stored cards re-render.
+  pins.push({ slot: 997, moment_id: "layout-v4" })
   return pinsToken(pins)
 }
 
 export function challengeDescription(p: { tagline: string | null; entryCount?: number | null } | null): string {
   if (!p) return "Collectors show off their trophy cases for a Rip Packs City challenge."
-  const lead = p.tagline ? p.tagline.replace(/[.\s]+$/, "") + "." : "A Rip Packs City trophy case challenge."
+  const lead = p.tagline ? p.tagline.replace(/[.\s]+$/, "") + "." : "A Rip Packs City Trophy Case Challenge."
   const n = p.entryCount
   if (n == null) return `${lead} Show off your six on Rip Packs City.`
   if (n === 0) return `${lead} No entries yet — be the first.`

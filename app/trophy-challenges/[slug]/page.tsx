@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     }
   }
   const named = probe.kind === "found"
-  const title = named ? `${probe.title} · Trophy case challenge` : "Trophy case challenge"
+  const title = named ? `${probe.title} · Trophy Case Challenge` : "Trophy Case Challenge"
   const description = challengeDescription(named ? probe : null)
   const canonical = `https://www.rippackscity.com/trophy-challenges/${slug}`
   // Its OWN card (2026-11-07, Trevor: challenges "should have their own special
@@ -49,7 +49,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // `?s=` = what the card draws (#239): a new entry is a new image URL for every cache.
   const token = named ? probe.cardToken : null
   const image = `https://www.rippackscity.com/api/og/trophy-challenge/${encodeURIComponent(slug)}${token ? `?s=${token}` : ""}`
-  const alt = named ? `${probe.title} — a Rip Packs City trophy case challenge` : "A Rip Packs City trophy case challenge"
+  const alt = named ? `${probe.title} — a Rip Packs City Trophy Case Challenge` : "A Rip Packs City Trophy Case Challenge"
   return {
     title,
     description,
