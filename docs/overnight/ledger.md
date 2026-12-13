@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 12:21 PM PT — 🗄 migration + code — PANINI Top of Market: a card is listed only when its price is at or under the median of its last 3 counted sales (my first cut tested the count alone)
+- **Found on the live page an hour after shipping:** a /2 card priced $5,021 whose last counted sale was $8 in 2022, on a board that says sales stand behind each price. A count of 3 sales said nothing about the price level.
+- **Shipped:** `20261213201639` (CREATE OR REPLACE `refresh_panini_top_of_market`, ACL unchanged, anon EXECUTE read back false): `fmv_usd <= median of the last 3 counted sales`, the rule that already governs every Panini price above $10,000, on every row. 228 cards had 3+ counted sales; 167 pass (50th at $2,723); the top 9 did not change. Page copy, method text, JSON twin (`median_last_3_counted_sales_usd`) and tests follow.
+- **Revert:** re-apply the function body from `20261213192952`; revert the commit by message ("Panini Top of Market: price at or under the last 3 counted sales").
+
 ### 2026-12-13 · 12:12 PM PT — ⚡ code — Fast Break sync: a finished night read twice no longer sinks every result in the batch (Classic Dec 10–12 missing after the 11:43 AM PT sync)
 - **Why:** the Fast Break sync task's 11:43 AM PT Classic payload named a finished night twice (the reader re-pushes a result on each retry of a night whose objective had not rendered); `fast_break_ingest_user_results` failed whole with "ON CONFLICT DO UPDATE command cannot affect row a second time" (Vercel log 11:47 AM PT), so no Classic result landed. Classic Dec 12 (lost, 121 pts, 1662nd) is still missing until the next sync.
 - **Shipped:** `app/api/fast-break/topshot-sync/route.ts` keeps one result per date (the last read) before the write; `resultsUnread` / `resultsIncomplete` count the deduplicated set. Test `sends each finished night once …` fails on the old route, passes on the new.
