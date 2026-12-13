@@ -1947,8 +1947,10 @@ const PINS = [
     // slab's special-serial marks — the one input specialCats() lacked.
     // ⚠ REPOINTED 2026-11-06: p_case_id DEFAULT NULL (multiple trophy cases) —
     // the read is scoped to ONE case (NULL = main), and case_id is projected.
+    // ⚠ REPOINTED 2026-12-12: a heuristic, unlinked 'pack_pull' (the bulk seed's
+    // guess) reads NULL acquisition_method, so the slab stops saying PACK PULL.
     migration:
-      "supabase/migrations/20261106194000_audit_20261106_multiple_trophy_cases_and_challenges.sql",
+      "supabase/migrations/20261213031143_audit_20261212_trophy_slab_hides_guessed_pack_pulls.sql",
   },
   {
     fn: "get_moment_detail",

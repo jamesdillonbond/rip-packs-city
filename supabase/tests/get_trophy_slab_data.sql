@@ -16,6 +16,9 @@
 --   * badges come from get_edition_badges_unified when the edition resolves, else
 --     the frozen tm.badges;
 --   * acquired_price / acquisition_method take the LATEST moment_acquisitions row;
+--   * ⭐ a 'pack_pull' that is only a seeded guess (confidence 'heuristic', no
+--     pack_dist_id / source_pack_rip_id) reads NULL — the slab never says PACK
+--     PULL on a guess (2026-12-12); a linked or verified pull still does;
 --   * slots ordered ASC; a user with no slabs -> '[]' (never NULL);
 --   * ⭐ ART IS THE ONE FIELD WHERE THE SNAPSHOT WINS — asserted in BOTH
 --     directions: a stored thumbnail is kept even when the edition has its own,
@@ -30,7 +33,7 @@
 --     never jersey #0 — specialCats() would otherwise need to know).
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261106194000_audit_20261106_multiple_trophy_cases_and_challenges.sql);
+-- (supabase/migrations/20261213031143_audit_20261212_trophy_slab_hides_guessed_pack_pulls.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -67,7 +70,7 @@ CREATE TABLE public.fmv_snapshots (
 CREATE TABLE public.collections (id uuid PRIMARY KEY, slug text, name text);
 CREATE TABLE public.moment_acquisitions (
   nft_id text, buy_price numeric, acquisition_method text, acquired_date timestamptz,
-  collection_id uuid);
+  collection_id uuid, acquisition_confidence text, pack_dist_id text, source_pack_rip_id text);
 
 CREATE FUNCTION public.serial_fmv_estimate(p_cid uuid, p_serial int, p_circ int, p_tier text, p_fmv numeric, p_conf text, p_jersey int, p_edition_id uuid)
  RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$ SELECT jsonb_build_object('est', p_fmv) $$;
@@ -182,7 +185,20 @@ BEGIN
         LIMIT 1
       ) AS acquired_price,
       (
-        SELECT ma.acquisition_method FROM moment_acquisitions ma
+        -- A seeded GUESS is not a pack pull (2026-12-12, Trevor: "were these
+        -- ones in my trophy case actually acquired by pack pull?"). The bulk
+        -- seed labelled every arrival with no buy record 'pack_pull' at
+        -- confidence 'heuristic'; with no pack link that is a transfer as often
+        -- as a pull, so the slab shows nothing rather than "PACK PULL".
+        SELECT CASE
+                 WHEN ma.acquisition_method = 'pack_pull'
+                  AND ma.acquisition_confidence = 'heuristic'
+                  AND ma.pack_dist_id IS NULL
+                  AND ma.source_pack_rip_id IS NULL
+                 THEN NULL
+                 ELSE ma.acquisition_method
+               END
+        FROM moment_acquisitions ma
         WHERE ma.nft_id = tm.moment_id
           AND ma.collection_id = tm.collection_id
         ORDER BY ma.acquired_date DESC NULLS LAST
@@ -384,6 +400,19 @@ SELECT _assert_eq((public.get_trophy_slab_data(:U1::uuid) -> 0 ->> 'fmv'), '22',
 -- ── 6. acquisition latest-wins ───────────────────────────────────────────────
 SELECT _assert_eq((public.get_trophy_slab_data(:U1::uuid) -> 1 ->> 'acquired_price'), '30', 'mA acquired_price = latest IN ITS OWN COLLECTION (30), not the newer 999 from another collection');
 SELECT _assert_eq((public.get_trophy_slab_data(:U1::uuid) -> 1 ->> 'acquisition_method'), 'marketplace', 'mA method = latest');
+
+-- ── 6b. a guessed pack pull reads NULL; a linked one still reads pack_pull ────
+SAVEPOINT guessed_pull;
+UPDATE public.moment_acquisitions SET acquisition_method = 'pack_pull', acquisition_confidence = 'heuristic'
+ WHERE nft_id = 'mA' AND collection_id = :TS::uuid AND buy_price = 30;
+SELECT _assert_eq((public.get_trophy_slab_data(:U1::uuid) -> 1 ->> 'acquisition_method'), NULL, 'heuristic unlinked pack_pull reads NULL');
+UPDATE public.moment_acquisitions SET source_pack_rip_id = 'rip-1'
+ WHERE nft_id = 'mA' AND collection_id = :TS::uuid AND buy_price = 30;
+SELECT _assert_eq((public.get_trophy_slab_data(:U1::uuid) -> 1 ->> 'acquisition_method'), 'pack_pull', 'linked heuristic pack_pull still reads pack_pull');
+UPDATE public.moment_acquisitions SET source_pack_rip_id = NULL, acquisition_confidence = 'verified'
+ WHERE nft_id = 'mA' AND collection_id = :TS::uuid AND buy_price = 30;
+SELECT _assert_eq((public.get_trophy_slab_data(:U1::uuid) -> 1 ->> 'acquisition_method'), 'pack_pull', 'verified pack_pull still reads pack_pull');
+ROLLBACK TO SAVEPOINT guessed_pull;
 
 -- ── 7. ART: the snapshot wins, and a MISSING snapshot falls back to the edition ─
 -- ⭐ BOTH DIRECTIONS, because each one alone is satisfied by a wrong function.

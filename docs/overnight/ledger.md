@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 7:20 PM PT — 🗄 migration — trophy slabs stop saying PACK PULL on a seeded guess (Trevor: "were these ones in my trophy case actually acquired by pack pull? That seems like a lot")
+
+- **What:** 3 of Trevor's 6 3J slabs read PACK PULL from `moment_acquisitions` rows the bulk seed wrote: `pack_pull` at confidence `heuristic`, no `pack_dist_id`/`source_pack_rip_id`, tx `seed:<id>`, all stamped 2025-07-04 within a minute alongside 20 others (a wallet arrival, not a rip). The seed holds 5,502 heuristic pack_pull rows, 4,887 with no pack link. `get_trophy_slab_data` now returns `acquisition_method` NULL for exactly that shape; verified or pack-linked pulls still read `pack_pull`. Data rows untouched.
+- **Migration:** `20261213031143_audit_20261212_trophy_slab_hides_guessed_pack_pulls` (body from the pin; pin == live verified before, md5 `4b3bc36d…`; after apply live == file, md5 `09981a8b…`; anon EXECUTE false, unchanged). Pin `supabase/tests/get_trophy_slab_data.sql` gains §6b (guess → NULL, linked → pack_pull, verified → pack_pull); passed on local PG16. Drift guard repointed.
+- **Verified live:** Trevor's 3J case slots 4–6 now read method NULL; slots 1–3 marketplace.
+- **Revert:** re-apply the function block from `20261106194000_audit_20261106_multiple_trophy_cases_and_challenges.sql`, and `git revert` this commit.
+
 ### 2026-12-12 · 7:00 PM PT — ⚡ code — trophy share cards decode Top Shot series ("Series 0" → "Series 1"), and case card tokens get a render revision (Trevor: "I noticed the series was weird in the link preview for pean")
 
 - **What:** peanpean's Blazers Legends: 3J case card read "Series 0 · Dunk" (S1 Base Set) and "Series 6 · 3 Pointer" (2023-24 Archive Set). `lib/og/trophy-detail.ts` `contextLine` printed the raw on-chain series. It now takes the row's collection (slug, or UUID via `getCollectionByUuid`) and decodes through `seriesDisplay` (the Moment-page map: Top Shot and All Day). Other collections and rows with no collection still print the number as given, so the no-blanket-remap rule holds. `lib/og/card-url.ts` adds `CARD_RENDER_REV = "2"` to the `pinsToken` hash, so every stored case/profile card and every unfurl URL is new and re-renders with the fix.
