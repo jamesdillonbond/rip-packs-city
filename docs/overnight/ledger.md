@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 7:30 AM PT — ⚡ code — robots.txt keeps search crawlers off Panini `?username=` collection pages (crawler-driven whale reads past 25 s overnight)
+- **Why:** 2:24–4:14 AM PT 12-13, ~22 `/api/panini-collection` reads hit `RPC_READ_TIMEOUT` (25 s), the top real-route error group in 12 h. Every Panini page view in that window but one (a player page) was `automated`. Public boards (Top Fans, whale watch, `panini-collector-href`) link to `/panini-blockchain/collection?username=<owner>` for the BIGGEST collectors, and `app/robots.ts` disallowed `?wallet=`/`?owner=`/`?address=` but not `?username=`. Measured `panini_owner_cards('scottyj111')`: 13.3 s on a quiet database, 11 s of it one bitmap heap scan over ~28k heap pages of the 15 GB `panini_card_serials` (one page per card; a covering index would need ~13 more columns on top of the 2.4 GB of owner indexes). Human traffic to the tab: 5 views in 7 days, so no snapshot table.
+- **What:** `/*?username=` added to `WILDCARD_DISALLOW` and to `PREVIEW_FETCHERS_MAY_READ` (link previews of a shared Panini collection still work). New `__tests__/robots-blocks-panini-username-permutations.test.ts`; planted defect (line removed) caught. Full preflight green.
+- **Limit:** robots.txt binds only compliant crawlers; one that ignores it still runs the read and gets the honest 503.
+- **Revert:** `git revert <this commit>`.
+
 ### 2026-12-13 · 7:23 AM PT — ⏱ cron — `rpc-sold-pack-opener-names` (job 952) every 3 h instead of hourly
 
 Its candidate query re-derives every sold pack's opener each run: 49 s, 226k buffers (69k from disk), 0 candidates (EXPLAIN ANALYZE, 7:20 AM PT). It asked for 13 names in 30 h, and 5 runs in 72 h hit the 120 s kill. Migration `20261213152206`: `cron.alter_job` to `17 */3 * * *`. That still allows 200 names a day, and the existing watchlist row (183 / 366 min) fits a 180-min cadence. The function body is untouched. Next run: 10:17 AM PT. **Revert:** `SELECT cron.alter_job(job_id := 952, schedule := '17 * * * *');`

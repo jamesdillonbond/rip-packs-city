@@ -115,3 +115,11 @@ Claude Code cloud session, 7:30–8:50 AM PT 12-12 (Trevor: "Do everything you c
 
   This is correlation by clock, not a measured cause. Both daily jobs run again tomorrow on their normal schedules. If the 12-20 prune (now capped at 450 s) still overlaps failures at 2:23 / 2:35 AM PT, move job 199 to a quieter Sunday slot rather than raising anyone's timeout.
 - **Looked at and left:** `lock-check-batch` (5 of 144 Top Shot reads killed at its 120 s function cap, all in IO spells; the query is already index-ordered and tuned, see its 11-28 comment). `atlas-pack-market` page failures and `wallet-backfill-allday` "atlas no response" are upstream.
+
+### Overnight item 4 (`/nba-top-shot/collection` plain-object rejection) — evidence read 7:15 AM PT 12-13 (Claude Code, laptop)
+
+- **The new 4:45 AM PT row is browser noise, not our code:** iPhone CriOS, message `Na`, stack frames at `/insights/tc-report:508:420` and `:203:221` — that page is 248 lines and lines 203–204 are CSS, so the frames belong to a script the browser injected (WebKit attributes those to the document URL).
+- **Every real-visitor row on that page in 7 days is ONE session** (`6248db1d…`, desktop Chrome, width 2327): the 12-07 `[object Object]` rejection and a 12-12 11:23 AM PT React #418 (`args[]=HTML`).
+- **Probe, production, anonymous:** `/nba-top-shot/collection?wallet=0xbd94cade097e50ac` in Playwright (installed Chrome, 2327 px) under America/Los_Angeles en-US, Europe/Berlin de-DE, Asia/Tokyo ja-JP and UTC en-GB, console + `pageerror` + `unhandledrejection` hooked before load, 15 s each: **clean on all four.** The signed-in render was not reachable.
+- Verdict: no fix without a second session reproducing it; keep as a watch, not a P3 to work.
+- **Also 7:30 AM PT:** Panini `?username=` crawler reads — ledger entry (robots.txt).
