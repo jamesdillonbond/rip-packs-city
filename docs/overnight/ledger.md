@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 3:12 PM PT — ⚡ code + 🗄 data — Sealed TCGCSV: first tick read; Magic category name fixed; unmatched-name suggestions ranked
+- **First real tick (3:07 PM PT, job 1020):** Lorcana resolved ("Lorcana TCG") and walked 21/21 groups in 14.6 s: 376 products, 366 price rows, `ok=false` only for 2 unmatched names. Magic's real name is "Magic".
+- **Riftbound:** the suggestion took the FIRST five names sharing any word (Boardgames, Cardfight Vanguard…). Suggestions are now ranked by shared letters and pinned by a test; redeploying.
+- **Data:** `UPDATE sealed_tcgcsv_categories SET category_name = 'Magic' WHERE game = 'magic'` (was 'Magic: The Gathering').
+- **Revert:** `git revert` this commit and re-dispatch `edge-fn-deploy.yml` for `ingest-tcgcsv-sealed`; the name fix needs no revert.
+
 ### 2026-12-13 · 2:58 PM PT — 🗄 migration + ⚡ deploy — Sealed TCGCSV ingest deployed and scheduled (part 2 of the 2:52 PM entry)
 - **Deployed:** `ingest-tcgcsv-sealed` from `main` 8c81fedec via `edge-fn-deploy.yml` (run 49175557853). The workflow confirmed the deployed body equals the repo file and that `verify_jwt` is false.
 - **Scheduled:** migration `20261213225807_audit_20261213_sealed_tcgcsv_ingest_schedule` adds pg_cron job 1020, `rpc-sealed-tcgcsv-ingest`, at `7,17,27,37,47,57 21,22,23 * * *` UTC (every 10 min, 1:07–3:57 PM PST), run as `postgres`, with the gate key sent as a header.
