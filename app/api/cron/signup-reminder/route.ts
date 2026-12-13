@@ -239,7 +239,7 @@ async function run(req: NextRequest) {
         if (seen.has(key)) { skipped++; continue; }
         seen.add(key);
 
-        const tok = await ensureUnsubToken(email);
+        const tok = await ensureUnsubToken(email, { type: "onboarding" });
         if ("skip" in tok) {
           skipped++;
           if (tok.reason === "error") {
@@ -258,7 +258,7 @@ async function run(req: NextRequest) {
         }
         if (sentBefore) { skipped++; continue; }
 
-        const unsubscribeUrl = `${ORIGIN}/api/subscribe/unsubscribe?token=${tok.token}`;
+        const unsubscribeUrl = `${ORIGIN}/api/subscribe/unsubscribe?token=${tok.token}&type=onboarding`;
         const opts = {
           email,
           wallet_addr: r.wallet_addr,

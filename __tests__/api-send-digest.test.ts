@@ -309,7 +309,7 @@ describe("GET /api/send-digest — a failed read never ships as an emptier email
     expect(body.text).toContain("/api/subscribe/unsubscribe?token=vt1")
     expect(body.text).not.toMatch(/<[a-z]/i)
     expect(body.reply_to).toBe("rippackscity@gmail.com")
-    expect(body.headers["List-Unsubscribe"]).toMatch(/^<https?:\/\/[^>]+\/api\/subscribe\/unsubscribe\?token=vt1>$/)
+    expect(body.headers["List-Unsubscribe"]).toMatch(/^<https?:\/\/[^>]+\/api\/subscribe\/unsubscribe\?token=vt1&type=digest>$/)
     expect(body.headers["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click")
   })
 

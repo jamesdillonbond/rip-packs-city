@@ -21,6 +21,8 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.rippackscity.c
 
 interface PrefsBody {
   digest_weekly?: boolean
+  challenge_emails?: boolean
+  onboarding_emails?: boolean
   deal_alerts?: boolean
   badge_alerts?: boolean
   portfolio_alerts?: boolean
@@ -83,6 +85,8 @@ export async function POST(req: NextRequest) {
   // the fields present in the body; a NEW row gets the defaults.
   const provided: Record<string, unknown> = {}
   if (typeof body.digest_weekly === "boolean") provided.digest_weekly = body.digest_weekly
+  if (typeof body.challenge_emails === "boolean") provided.challenge_emails = body.challenge_emails
+  if (typeof body.onboarding_emails === "boolean") provided.onboarding_emails = body.onboarding_emails
   if (typeof body.deal_alerts === "boolean") provided.deal_alerts = body.deal_alerts
   if (typeof body.badge_alerts === "boolean") provided.badge_alerts = body.badge_alerts
   if (typeof body.portfolio_alerts === "boolean") provided.portfolio_alerts = body.portfolio_alerts
@@ -97,6 +101,8 @@ export async function POST(req: NextRequest) {
   const defaults: Record<string, unknown> = {
     email,
     digest_weekly: true,
+    challenge_emails: true,
+    onboarding_emails: true,
     deal_alerts: false,
     badge_alerts: false,
     portfolio_alerts: false,
@@ -186,7 +192,7 @@ export async function GET() {
   }
   const { data, error } = await (supabaseAdmin as any)
     .from("email_subscribers")
-    .select("id, email, verified, wallet_address, digest_weekly, deal_alerts, badge_alerts, portfolio_alerts, collection_ids, deal_min_discount, deal_max_price, deal_tiers, unsubscribed_at")
+    .select("id, email, verified, wallet_address, digest_weekly, challenge_emails, onboarding_emails, deal_alerts, badge_alerts, portfolio_alerts, collection_ids, deal_min_discount, deal_max_price, deal_tiers, unsubscribed_at")
     .ilike("email", ilikeLiteral(user.email.toLowerCase()))
     .maybeSingle()
   if (error) {

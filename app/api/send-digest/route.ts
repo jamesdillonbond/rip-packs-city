@@ -94,7 +94,7 @@ async function buildEmail(origin: string, sub: Subscriber, market: MarketBlocks)
   const { pulse, deals } = market
 
   const unsubUrl = sub.verification_token
-    ? `${origin}/api/subscribe/unsubscribe?token=${sub.verification_token}`
+    ? `${origin}/api/subscribe/unsubscribe?token=${sub.verification_token}&type=digest`
     : `${origin}/profile`
 
   // 2026-11-02: total_pnl is summed only over moments with a KNOWN purchase price, and the cross-collection

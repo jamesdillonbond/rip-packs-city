@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 9:08 PM PT — 🗄 migration + ⚡ code — per-type email opt-outs (Trevor: "Do we have the unsubscribe options broken down by the types of emails sent out?" → "Yes")
+
+- **Migration** `20261213050535_audit_20261212_email_subscribers_per_type_optouts` (applied live): `email_subscribers.challenge_emails`, `.onboarding_emails` boolean NOT NULL DEFAULT true. Revert: drop both columns.
+- **Types** (`lib/email/email-types.ts`): digest (`digest_weekly`), challenges (`challenge_emails`), onboarding (`onboarding_emails`). `unsubscribed_at` still = stop all.
+- **Senders:** `ensureUnsubToken(email, { type })` skips a reader who turned that type off (respectDigestOff = type digest). weekly-digest + send-digest → digest; day1-onboarding + signup-reminder → onboarding; challenge email blast → challenges (dry run counts per-type opt-outs too). Every unsubscribe link carries `&type=`.
+- **Unsubscribe page:** a typed link offers "Stop <type> emails" and "Stop all RPC emails"; POST with a type (incl. RFC 8058 one-click) sets only that column; `all=1` or no type sets unsubscribed_at. Untyped links unchanged.
+- **Notifications page:** switches for Challenges and drops + Tips for new accounts beside Weekly digest; a note when all email is off (saving turns checked kinds back on, as before).
+- **Tests:** api-subscribe-unsubscribe (typed page, typed POST, all=1), recipient-guards-email-type, component-NotificationsClient (3 switches, load/save, all-off note), send-digest header.
+- **Revert:** `git revert` this commit, then the migration revert.
+
 ### 2026-12-12 · 8:48 PM PT — ⚡ code — case and profile share pages: og:url carries the card version (same X cache trap as the 3J board)
 
 - **What:** `versionedOgUrl(canonical, token)` in `lib/og/card-url.ts`; used for og:url on `/profile/<u>`, `/profile/<u>/trophy-case` and `/profile/<u>/trophy-case/<challenge>`. X keys its card on og:url, so a finisher who shared their 3J case and then re-pinned kept the old card everywhere. Canonical stays plain; empty case → plain.

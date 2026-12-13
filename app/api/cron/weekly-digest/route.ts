@@ -391,7 +391,7 @@ async function run(req: NextRequest) {
         // (incomplete) rather than mail a bare delta that may be mostly our correction.
         const rp = await loadRepricing(m.user_id, m.prior_date, m.latest_date);
         if (!rp.ok) { skipped++; incomplete++; continue; }
-        const unsubscribeUrl = `${ORIGIN}/api/subscribe/unsubscribe?token=${tok.token}`;
+        const unsubscribeUrl = `${ORIGIN}/api/subscribe/unsubscribe?token=${tok.token}&type=digest`;
         const alertSuggestion = await loadAlertSuggestion(m.user_id);
         const packWeek = await loadPackWeek(m.user_id);
         const paniniWeek = await loadPaniniWeek(m.user_id);

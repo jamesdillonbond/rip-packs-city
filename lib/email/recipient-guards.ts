@@ -19,6 +19,7 @@
 
 import { supabaseAdmin } from "@/lib/supabase"
 import { randomUUID } from "crypto"
+import { EMAIL_TYPES, type EmailType } from "@/lib/email/email-types"
 
 export type UnsubTokenResult =
   | { token: string }
@@ -41,14 +42,16 @@ type SubscriberRow = {
  */
 export async function ensureUnsubToken(
   email: string,
-  opts: { respectDigestOff?: boolean } = {},
+  opts: { respectDigestOff?: boolean; type?: EmailType } = {},
 ): Promise<UnsubTokenResult> {
   const sb = supabaseAdmin as any
-  const cols = opts.respectDigestOff
-    ? "verification_token, unsubscribed_at, digest_weekly"
-    : "verification_token, unsubscribed_at"
+  // `type` (2026-12-12): the email kind this send belongs to; a reader who turned that kind off is
+  // skipped like an unsubscribe. `respectDigestOff` is the older spelling of type "digest".
+  const type: EmailType | undefined = opts.type ?? (opts.respectDigestOff ? "digest" : undefined)
+  const typeCol = type ? EMAIL_TYPES[type].column : null
+  const cols = typeCol ? `verification_token, unsubscribed_at, ${typeCol}` : "verification_token, unsubscribed_at"
   const optedOut = (r: SubscriberRow) =>
-    !!r.unsubscribed_at || (opts.respectDigestOff === true && r.digest_weekly === false)
+    !!r.unsubscribed_at || (typeCol != null && (r as Record<string, unknown>)[typeCol] === false)
 
   const { data: existing, error: readErr } = await sb
     .from("email_subscribers")
@@ -82,7 +85,7 @@ export async function ensureUnsubToken(
     verification_token: token,
     unsubscribed_at: null,
   }
-  if (opts.respectDigestOff) insertRow.digest_weekly = true
+  if (typeCol) insertRow[typeCol] = true
   const { error: insErr } = await sb.from("email_subscribers").insert(insertRow)
   if (!insErr) return { token }
   // Lost an insert race (or the insert failed): only a row we can READ decides.

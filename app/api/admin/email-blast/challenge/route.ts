@@ -105,10 +105,10 @@ export async function POST(req: NextRequest) {
   if (mode === "test") {
     const to = typeof body?.test_to === "string" ? body.test_to.trim().toLowerCase() : ""
     if (!EMAIL_RE.test(to)) return NextResponse.json({ error: "test_to must be an email" }, { status: 400 })
-    const tok = await ensureUnsubToken(to)
+    const tok = await ensureUnsubToken(to, { type: "challenges" })
     if ("skip" in tok) return NextResponse.json({ error: `test recipient skipped: ${tok.reason}` }, { status: 409 })
-    const email = buildChallengeLaunchEmail(content, { unsubscribeUrl: `${ORIGIN}/api/subscribe/unsubscribe?token=${tok.token}`, footerLine, heroImageUrl })
-    const id = await sendOne(to, `[TEST] ${email.subject}`, email.html, email.text, `${ORIGIN}/api/subscribe/unsubscribe?token=${tok.token}`)
+    const email = buildChallengeLaunchEmail(content, { unsubscribeUrl: `${ORIGIN}/api/subscribe/unsubscribe?token=${tok.token}&type=challenges`, footerLine, heroImageUrl })
+    const id = await sendOne(to, `[TEST] ${email.subject}`, email.html, email.text, `${ORIGIN}/api/subscribe/unsubscribe?token=${tok.token}&type=challenges`)
     return NextResponse.json({ ok: true, mode, sent_to: to, resend_id: id })
   }
 
@@ -144,9 +144,9 @@ export async function POST(req: NextRequest) {
     let unverified = 0
     let already_sent = 0
     for (const u of audience) {
-      const s = await sb.from("email_subscribers").select("unsubscribed_at").eq("email", u.email).maybeSingle()
+      const s = await sb.from("email_subscribers").select("unsubscribed_at, challenge_emails").eq("email", u.email).maybeSingle()
       if (s.error) { unverified++; continue }
-      if (s.data?.unsubscribed_at) { unsubscribed++; continue }
+      if (s.data?.unsubscribed_at || s.data?.challenge_emails === false) { unsubscribed++; continue }
       const d = await sb.from("alert_deliveries").select("id").eq("owner_key", u.id).eq("alert_kind", ALERT_KIND).eq("subject_key", slug).eq("dedup_bucket", BUCKET).limit(1)
       if (d.error) { unverified++; continue }
       if ((d.data ?? []).length) already_sent++
@@ -165,9 +165,9 @@ export async function POST(req: NextRequest) {
   const errors: string[] = []
   const ids: string[] = []
   for (const u of audience) {
-    const tok = await ensureUnsubToken(u.email)
+    const tok = await ensureUnsubToken(u.email, { type: "challenges" })
     if ("skip" in tok) { skipped++; if (tok.reason === "error") errors.push(`unsub ${u.email.slice(-10)}: ${tok.error}`); continue }
-    const unsubscribeUrl = `${ORIGIN}/api/subscribe/unsubscribe?token=${tok.token}`
+    const unsubscribeUrl = `${ORIGIN}/api/subscribe/unsubscribe?token=${tok.token}&type=challenges`
     const email = buildChallengeLaunchEmail(content, { unsubscribeUrl, footerLine, heroImageUrl })
     const claim = await claimEmailDelivery({ ownerKey: u.id, channelUserId: u.email, alertKind: ALERT_KIND, subjectKey: slug, bucket: BUCKET, payload: { slug } })
     if (claim.state === "held") { skipped++; continue }

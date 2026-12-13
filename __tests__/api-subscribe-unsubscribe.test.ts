@@ -5,11 +5,11 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 // unsubscribed opted readers out who never clicked) — it renders a confirm button. POST (the button, and RFC 8058
 // one-click) unsubscribes, and says so only when the token matched a subscriber.
 
-const state: { error: any; rows: unknown[] | null; updates: number } = { error: null, rows: [{ id: 1 }], updates: 0 }
+const state: { error: any; rows: unknown[] | null; updates: number; patch: any } = { error: null, rows: [{ id: 1 }], updates: 0, patch: null }
 
 vi.mock("@/lib/supabase", () => {
   const b: any = {
-    update: () => { state.updates++; return b },
+    update: (p: any) => { state.updates++; state.patch = p; return b },
     eq: () => b,
     select: async () => ({ data: state.error ? null : state.rows, error: state.error }),
   }
@@ -20,7 +20,7 @@ import { GET, POST } from "@/app/api/subscribe/unsubscribe/route"
 
 const req = (u: string) => ({ nextUrl: new URL(u), url: u }) as any
 
-beforeEach(() => { state.error = null; state.rows = [{ id: 1 }]; state.updates = 0 })
+beforeEach(() => { state.error = null; state.rows = [{ id: 1 }]; state.updates = 0; state.patch = null })
 
 describe("GET /api/subscribe/unsubscribe", () => {
   it("400s without a token", async () => {
@@ -68,5 +68,29 @@ describe("the unsubscribe page never claims an unsubscribe in its title it has n
     const title = (body.match(/<title>([^<]*)<\/title>/) ?? [])[1] ?? ""
     expect(title).toContain("Unsubscribe from RPC emails?")
     expect(title).not.toMatch(/^Unsubscribed/)
+  })
+})
+
+// 2026-12-12: per-type opt-outs. A typed link offers "stop this kind" and "stop all".
+describe("per-type unsubscribe", () => {
+  it("a typed link's page offers both choices and changes nothing", async () => {
+    const html = await (await GET(req("https://t/api/subscribe/unsubscribe?token=abc&type=challenges"))).text()
+    expect(html).toContain("Stop challenges and drops emails")
+    expect(html).toContain("Stop all RPC emails")
+    expect(html).toContain("type=challenges")
+    expect(html).toContain("all=1")
+    expect(state.updates).toBe(0)
+  })
+  it("POST with a type turns off only that type; all=1 or no type stops everything", async () => {
+    const r1 = await POST(req("https://t/api/subscribe/unsubscribe?token=abc&type=challenges"))
+    expect(await r1.text()).toContain("Challenges and drops emails stopped")
+    expect(state.patch.challenge_emails).toBe(false)
+    expect(state.patch.unsubscribed_at).toBeUndefined()
+    await POST(req("https://t/api/subscribe/unsubscribe?token=abc&type=challenges&all=1"))
+    expect(state.patch.unsubscribed_at).toBeTruthy()
+    await POST(req("https://t/api/subscribe/unsubscribe?token=abc&type=bogus"))
+    expect(state.patch.unsubscribed_at).toBeTruthy()
+    await POST(req("https://t/api/subscribe/unsubscribe?token=abc&type=onboarding"))
+    expect(state.patch.onboarding_emails).toBe(false)
   })
 })

@@ -185,7 +185,7 @@ async function run(req: NextRequest) {
         if (!r) { skipped++; continue }
         const tail = r.userId.slice(-8)
 
-        const tok = await ensureUnsubToken(r.email)
+        const tok = await ensureUnsubToken(r.email, { type: "onboarding" })
         if ("skip" in tok) {
           skipped++
           if (tok.reason === "error") { guardErrors++; note(`guard ${tail}: ${tok.error}`) }
@@ -199,7 +199,7 @@ async function run(req: NextRequest) {
         const alertSuggestion = r.segment === "wallet" ? await loadAlertSuggestion(r.userId) : null
         const opts = {
           segment: r.segment, username: r.username, fmvUsd: r.fmvUsd, momentCount: r.momentCount, alertSuggestion,
-          unsubscribeUrl: `${ORIGIN}/api/subscribe/unsubscribe?token=${tok.token}`,
+          unsubscribeUrl: `${ORIGIN}/api/subscribe/unsubscribe?token=${tok.token}&type=onboarding`,
         }
         const subject = buildDay1Subject(opts)
         const html = buildDay1Html(opts)

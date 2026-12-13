@@ -262,11 +262,14 @@ describe("NotificationsClient — only switches a sender honours are offered (20
   // grep), so offering those toggles promised email that could never arrive.
   // The page keeps the one switch the digest senders read and points listing
   // alerts at /alerts, which does send.
-  it("offers Weekly digest only — no deal / badge / portfolio toggles, no deal-filter panel", async () => {
+  it("offers one switch per email type (digest, challenges, onboarding) — no deal / badge / portfolio toggles", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ok({ subscriber: SUB }) as any))
     render(<NotificationsClient />)
     await waitFor(() => expect(screen.getByText("collector@example.com")).toBeTruthy())
-    expect(screen.getAllByRole("checkbox")).toHaveLength(1)
+    // 2026-12-12: per-type opt-outs — the weekly digest plus "Challenges and drops" and "Tips for new accounts".
+    expect(screen.getAllByRole("checkbox")).toHaveLength(3)
+    expect(screen.getByLabelText("Challenges and drops")).toBeTruthy()
+    expect(screen.getByLabelText("Tips for new accounts")).toBeTruthy()
     expect(screen.queryByText("Deal alerts")).toBeNull()
     expect(screen.queryByText("Badge alerts")).toBeNull()
     expect(screen.queryByText("Portfolio alerts")).toBeNull()
@@ -309,5 +312,26 @@ describe("NotificationsClient — only switches a sender honours are offered (20
     await waitFor(() => expect(screen.getByText("Preferences saved.")).toBeTruthy())
     const body = JSON.parse((f.mock.calls[1][1] as RequestInit).body as string)
     expect(body.deal_max_price).toBeNull()
+  })
+})
+
+describe("NotificationsClient — per-type email switches (2026-12-12)", () => {
+  it("loads each type's state, saves it, and says when everything is off", async () => {
+    const calls: any[] = []
+    vi.stubGlobal("fetch", vi.fn(async (_u: string, init?: any) => {
+      if (init?.method === "POST") { calls.push(JSON.parse(init.body)); return ok({ id: "s1", email: "collector@example.com", verified: true }) as any }
+      return ok({ subscriber: { ...SUB, challenge_emails: false, onboarding_emails: true, unsubscribed_at: "2026-11-18T17:22:01Z" } }) as any
+    }))
+    render(<NotificationsClient />)
+    await waitFor(() => expect(screen.getByText("collector@example.com")).toBeTruthy())
+    expect(document.querySelector("[data-rpc-all-emails-off]")).toBeTruthy()
+    const challenges = screen.getByLabelText("Challenges and drops") as HTMLInputElement
+    expect(challenges.checked).toBe(false)
+    expect((screen.getByLabelText("Tips for new accounts") as HTMLInputElement).checked).toBe(true)
+    challenges.click()
+    screen.getByRole("button", { name: /save preferences/i }).click()
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0].challenge_emails).toBe(true)
+    expect(calls[0].onboarding_emails).toBe(true)
   })
 })

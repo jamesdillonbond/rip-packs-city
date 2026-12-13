@@ -23,6 +23,7 @@ import { useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { accentText } from "@/lib/accent-text"
+import { EMAIL_TYPES } from "@/lib/email/email-types"
 
 interface Subscriber {
   id: string
@@ -30,6 +31,8 @@ interface Subscriber {
   verified: boolean
   wallet_address: string | null
   digest_weekly: boolean
+  challenge_emails?: boolean
+  onboarding_emails?: boolean
   deal_alerts: boolean
   badge_alerts: boolean
   portfolio_alerts: boolean
@@ -54,6 +57,8 @@ export default function NotificationsClient() {
 
   // Local form state
   const [digestWeekly, setDigestWeekly] = useState(true)
+  const [challengeEmails, setChallengeEmails] = useState(true)
+  const [onboardingEmails, setOnboardingEmails] = useState(true)
   const [dealAlerts, setDealAlerts] = useState(false)
   const [badgeAlerts, setBadgeAlerts] = useState(false)
   const [portfolioAlerts, setPortfolioAlerts] = useState(false)
@@ -86,6 +91,8 @@ export default function NotificationsClient() {
         setSub(s)
         if (s) {
           setDigestWeekly(s.digest_weekly)
+          setChallengeEmails(s.challenge_emails !== false)
+          setOnboardingEmails(s.onboarding_emails !== false)
           setDealAlerts(s.deal_alerts)
           setBadgeAlerts(s.badge_alerts)
           setPortfolioAlerts(s.portfolio_alerts)
@@ -114,6 +121,8 @@ export default function NotificationsClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           digest_weekly: digestWeekly,
+          challenge_emails: challengeEmails,
+          onboarding_emails: onboardingEmails,
           deal_alerts: dealAlerts,
           badge_alerts: badgeAlerts,
           portfolio_alerts: portfolioAlerts,
@@ -132,6 +141,8 @@ export default function NotificationsClient() {
         verified: j.verified,
         wallet_address: sub?.wallet_address ?? null,
         digest_weekly: digestWeekly,
+        challenge_emails: challengeEmails,
+        onboarding_emails: onboardingEmails,
         deal_alerts: dealAlerts,
         badge_alerts: badgeAlerts,
         portfolio_alerts: portfolioAlerts,
@@ -197,6 +208,11 @@ export default function NotificationsClient() {
           </p>
         )}
 
+        {sub?.unsubscribed_at && (
+          <div data-rpc-all-emails-off style={{ background: "var(--rpc-surface)", border: "1px solid var(--rpc-border)", color: "var(--rpc-text-secondary)", padding: "12px 16px", borderRadius: 8, marginBottom: 16, fontSize: 14, lineHeight: 1.5 }}>
+            All RPC emails are off for this address (you unsubscribed). Saving below turns back on the ones you leave checked.
+          </div>
+        )}
         <section style={{ background: "var(--rpc-surface)", border: "1px solid var(--rpc-border)", borderRadius: 12, padding: 24, marginBottom: 24 }}>
           <h2 style={{ fontSize: "1.1rem", margin: "0 0 12px" }}>What to receive</h2>
           <div style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "10px 0" }}>
@@ -209,6 +225,19 @@ export default function NotificationsClient() {
               </div>
             </div>
           </div>
+          {/* 2026-12-12: one switch per kind of email, the same kinds an email's unsubscribe link offers. */}
+          {([
+            ["pref-challenge-emails", "challenges", challengeEmails, setChallengeEmails],
+            ["pref-onboarding-emails", "onboarding", onboardingEmails, setOnboardingEmails],
+          ] as const).map(([id, type, on, set]) => (
+            <div key={id} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "10px 0" }}>
+              <input id={id} type="checkbox" checked={on} onChange={e => set(e.target.checked)} style={{ marginTop: 3 }} />
+              <div>
+                <label htmlFor={id} style={{ display: "block", fontWeight: 600, cursor: "pointer" }}>{EMAIL_TYPES[type].label}</label>
+                <div style={{ fontSize: 13, color: "var(--rpc-text-secondary)", lineHeight: 1.45 }}>{EMAIL_TYPES[type].description}</div>
+              </div>
+            </div>
+          ))}
           {/*
             2026-11-06: the "Deal alerts" / "Badge alerts" / "Portfolio alerts"
             toggles and the deal-filter panel were REMOVED from this page. No

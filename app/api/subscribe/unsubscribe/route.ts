@@ -8,6 +8,7 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
+import { EMAIL_TYPES, isEmailType } from "@/lib/email/email-types"
 
 // The tab title is the heading (2026-11-02): it said "Unsubscribed" on the confirm page and the
 // error pages too — a claim the page body did not make.
@@ -31,11 +32,16 @@ export async function GET(req: NextRequest) {
   if (!token) {
     return new NextResponse(html("Invalid unsubscribe link"), { status: 400, headers: HTML })
   }
-  const action = `${req.nextUrl.pathname}?${req.nextUrl.searchParams.toString()}`
-  const page = html("Unsubscribe from RPC emails?").replace(
-    "<p>Change it back",
-    `<form method="post" action="${esc(action)}" style="margin:0 0 14px"><button type="submit" style="background:#e55a4c;color:#0a0a0a;border:0;border-radius:10px;padding:12px 22px;font-size:16px;font-weight:700;cursor:pointer;min-height:44px">Unsubscribe</button></form><p>Change it back`,
-  )
+  // 2026-12-12: a link that names its email type offers two choices — stop this kind, or stop all.
+  const type = req.nextUrl.searchParams.get("type")
+  const base = `${req.nextUrl.pathname}?token=${encodeURIComponent(token)}`
+  const btn = (label: string, action: string, primary: boolean) =>
+    `<form method="post" action="${esc(action)}" style="margin:0 0 12px"><button type="submit" style="background:${primary ? "#e55a4c" : "transparent"};color:${primary ? "#0a0a0a" : "#fca5a5"};border:${primary ? "0" : "1px solid rgba(229,90,76,0.6)"};border-radius:10px;padding:12px 22px;font-size:16px;font-weight:700;cursor:pointer;min-height:44px;min-width:240px">${esc(label)}</button></form>`
+  const buttons = isEmailType(type)
+    ? btn(`Stop ${EMAIL_TYPES[type].label.toLowerCase()} emails`, `${base}&type=${type}`, true) + btn("Stop all RPC emails", `${base}&all=1`, false)
+    : btn("Unsubscribe", base, true)
+  const heading = isEmailType(type) ? "Which emails should we stop?" : "Unsubscribe from RPC emails?"
+  const page = html(heading).replace("<p>Change it back", `${buttons}<p>Change it back`)
   return new NextResponse(page, { status: 200, headers: HTML })
 }
 
@@ -46,9 +52,16 @@ export async function POST(req: NextRequest) {
   }
   try {
     const now = new Date().toISOString()
+    // 2026-12-12: `type` (without `all=1`) stops only that kind of email — also what an RFC 8058
+    // one-click POST to a typed link does. No type, or `all=1`, stops everything (unsubscribed_at).
+    const type = req.nextUrl.searchParams.get("type")
+    const onlyType = isEmailType(type) && req.nextUrl.searchParams.get("all") !== "1" ? type : null
+    const patch = onlyType
+      ? { [EMAIL_TYPES[onlyType].column]: false, updated_at: now }
+      : { unsubscribed_at: now, updated_at: now }
     const { data, error } = await (supabaseAdmin as any)
       .from("email_subscribers")
-      .update({ unsubscribed_at: now, updated_at: now })
+      .update(patch)
       .eq("verification_token", token)
       .select("id")
     if (error) {
@@ -58,7 +71,10 @@ export async function POST(req: NextRequest) {
     if (!Array.isArray(data) || data.length === 0) {
       return new NextResponse(html("We don't recognise this link"), { status: 404, headers: HTML })
     }
-    return new NextResponse(html("You've been unsubscribed"), { status: 200, headers: HTML })
+    return new NextResponse(
+      html(onlyType ? `${EMAIL_TYPES[onlyType].label} emails stopped` : "You've been unsubscribed"),
+      { status: 200, headers: HTML },
+    )
   } catch {
     return new NextResponse(html("Could not unsubscribe"), { status: 500, headers: HTML })
   }
