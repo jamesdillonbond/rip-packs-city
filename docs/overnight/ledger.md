@@ -12,6 +12,21 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 2:52 PM PT — 🗄 migration + ⚡ code + 📄 docs — Sealed TCG product prices from TCGCSV: tables, ingest function, backfill workflow, MSRP seed (Trevor: "Yes do it all. Connect the repo and proceed.")
+- **Shipped (part 1):** migration `20261213223755_audit_20261213_sealed_products_tcgcsv`, applied 2:37 PM PT. It creates `sealed_tcgcsv_categories` (6 games), `sealed_ingest_state`, `sealed_products`, `sealed_price_snapshots`, the service_role-only reader `get_sealed_spread_board(text,numeric,int)` and the Vault key `cron_gate_key__ingest-tcgcsv-sealed`. Verified: anon and authenticated EXECUTE false, anon SELECT on the tables false, `check_secdef_anon_exec_drift()` empty, 6 category rows.
+- **Code:**
+  - edge function `ingest-tcgcsv-sealed`, with its logic in `_shared/tcgcsv-sealed.ts` (tests in `__tests__/edge-tcgcsv-sealed.test.ts`);
+  - `scripts/sealed/tcgcsv-backfill.mjs` and the dispatch-only `.github/workflows/sealed-tcgcsv-backfill.yml`;
+  - operator SQL `docs/physical/sealed-msrp-seed.sql`.
+- **Changed from the handoff:**
+  - logs through `log_pipeline_run` (`pipeline_runs` has no `metadata` column; the handoff's direct insert would have failed every run);
+  - an unmatched category name now lists the closest real TCGCSV names;
+  - a game whose tick errored goes after the others, so it cannot starve them;
+  - products and prices are deduped before upsert;
+  - the backfill reuses the ingest's `priceRow`, counts rows actually inserted, uses the repo's secret names (`NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`) and SHA-pinned actions, and passes inputs through env.
+- **Still to come:** deploy via `edge-fn-deploy.yml`, then part 2 (the `rpc-sealed-tcgcsv-ingest` schedule). Each gets its own entry.
+- **Revert:** see "Revert" in `docs/physical/README.md` "Sealed product (TCGCSV)" (unschedule, drop function, drop 4 tables, delete Vault secret); `git revert` this commit for the files.
+
 ### 2026-12-13 · 1:43 PM PT — 📄 docs only — Candy price backtest one week after the low-serial band change (scheduled, read-only): holds
 - **Read:** `fmv_sales_backtest('candy_mlb', 14)` published 40.7 % median error / 35.8 % within ±25 % (n 508) against the 12-06 baseline 44.4 % / 35.0 % (n 618). 7-day window (all after the change): 31.2 % / 40.2 %, n 184 — thin. Candy re-priced every day 12-06 → 12-13 (913–2,021 snapshots a day). Market 7 d: 273 sales / $4,706 / 218 editions (12-06: 457 / $4,765 / 306).
 - **Worked example:** Batman: The Legacy Cowl #1 reads $14.51; no sale since 12-02. Its `fmv_snapshots` rows read $6.18 through 12-01 and $14.44 from 12-02 3:28 PM PT (19 sales that morning), so on those rows the example recovered before the 12-06 band change; the 12-06 "$6.18 → $14.51" attribution was not re-derived.

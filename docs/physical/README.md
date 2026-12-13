@@ -62,6 +62,49 @@ Start here before touching anything under `lib/physical/`, `app/api/physical/`, 
   - live on 11-23: 248 like-for-like 2026 Prizm WNBA cards, then 252 by dollars, $436,961 of digital 90-day sales;
   - the paper side needs 3+ sales too, so expect usable pairs to cluster on the stars.
 
+## Sealed product (TCGCSV) — internal, 2026-12-13
+
+**Trevor, 2026-12-13 ~2:10 PM PT:** "Yes do it all. Connect the repo and proceed." This is phase 1 of the "Physical sealed product on RPC — scoping" doc: a nightly price history for sealed Pokémon (EN and JP), One Piece, Riftbound, Lorcana and Magic product. It feeds a future spread board and Trevor's own sealed buying. **Nothing here is public.** The four tables are RLS-on with no policies and revoked from anon and authenticated, the reader is service_role only, and `PHYSICAL_CARDS` stays off.
+
+**Source decision.** TCGCSV (https://tcgcsv.com) republishes TCGplayer's own catalogue and prices daily. It is free, needs no key, and has archives back to 2024-02-08. Its FAQ says permission is implicit, and asks that apps not call it from user-facing clients. RPC's rule treats third-party aggregators as discovery only. Trevor approved TCGCSV as this pipeline's price source on 2026-12-13 after that rule was flagged. Only server-side jobs call it; no page or route does. Recorded in `docs/reference/apis-and-cadence.md` ("TCGCSV").
+
+| Part | What it is |
+|---|---|
+| `supabase/migrations/20261213223755_audit_20261213_sealed_products_tcgcsv.sql` | `sealed_tcgcsv_categories` (6 games; `category_id` resolved by exact name at run time), `sealed_ingest_state` (resumable cursor per game), `sealed_products` (catalogue; manual `msrp_usd` + `msrp_source`, `pack_count`), `sealed_price_snapshots` (one row per product, day and sub-type), `get_sealed_spread_board(p_game, p_min_market, p_limit)`, and the Vault gate key. |
+| follow-up migration `…_audit_20261213_sealed_tcgcsv_ingest_schedule.sql` | pg_cron `rpc-sealed-tcgcsv-ingest`, `7,17,27,37,47,57 21,22,23 * * *` UTC (1:07–3:57 PM PST), after TCGCSV's ~20:00 UTC refresh. |
+| `supabase/functions/ingest-tcgcsv-sealed/` | One time-boxed batch (110 s) per tick on the next game not done for today's snapshot. The cursor is saved after every group. Groups published in the last 730 days are walked daily, older ones on Sundays (UTC). Logs `pipeline_runs` pipeline `sealed-tcgcsv-ingest`. Logic: `_shared/tcgcsv-sealed.ts` (tests: `__tests__/edge-tcgcsv-sealed.test.ts`). |
+| `scripts/sealed/tcgcsv-backfill.mjs` + `.github/workflows/sealed-tcgcsv-backfill.yml` | Dispatch-only backfill from TCGCSV's daily archives (default weekly back to 2024-02-08). Dry run by default. Writes only for products already in the catalogue, and never overwrites a nightly row. |
+| `docs/physical/sealed-msrp-seed.sql` | Operator SQL: preview, then apply MSRPs for 19 products. `msrp_source` says "verify against retailer listing" until each is checked against the retailer's own launch listing. |
+
+**Rules kept.**
+- An unknown price is never written as 0. A product with no price row gets no snapshot, and a missing market price stays NULL.
+- The spread and net are NULL without an MSRP.
+- A category name that matches nothing is reported in `pipeline_runs.error` with the closest real TCGCSV names. It is never guessed. ⚠ The seeded names were not verified against tcgcsv.com, because the authoring sessions could not reach it. Riftbound's and Lorcana's are the likeliest misses.
+- Fix a wrong name with `UPDATE sealed_tcgcsv_categories SET category_name = '<exact name>' WHERE game = '<game>'`, and the next tick resolves it.
+
+**Net per unit** = market × 0.8675 (eBay 13.25 % trading-card fee) − $0.40 per order − shipping ($10 booster box or case, else $5) − MSRP.
+
+**Order to finish.**
+1. Wait for the first full nightly pass: every game `done` in `sealed_ingest_state`.
+2. Dispatch the backfill dry run (`apply=false`), read the counts, then run it with `apply=true`.
+3. Run the MSRP preview, then apply.
+4. Read `select * from get_sealed_spread_board('pokemon', 0, 50);`.
+
+**Revert.**
+```sql
+SELECT cron.unschedule('rpc-sealed-tcgcsv-ingest');
+DROP FUNCTION IF EXISTS public.get_sealed_spread_board(text, numeric, int);
+DROP TABLE IF EXISTS public.sealed_price_snapshots, public.sealed_products,
+                     public.sealed_ingest_state, public.sealed_tcgcsv_categories;
+DELETE FROM vault.secrets WHERE name = 'cron_gate_key__ingest-tcgcsv-sealed';
+```
+Then replace the edge function with a 410 tombstone (`ingest-external-announcements` is the template) and redeploy it. To remove the backfill only: `DELETE FROM public.sealed_price_snapshots WHERE source = 'tcgcsv_archive';`.
+
+**Next (not built).**
+- A flagged `/insights/sealed` spread board reading `get_sealed_spread_board` through a server route.
+- A release-week alert when a seeded product's net per unit crosses a threshold.
+- Sports hobby boxes, which TCGplayer does not cover: eBay or HCI, Trevor's open feed decision above.
+
 ## Verification on record
 
 Read the ledger first: entries 2026-11-22 ~8:30 PM → 2026-11-23 ~10:58 AM PT.

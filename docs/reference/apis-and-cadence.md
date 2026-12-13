@@ -333,6 +333,18 @@ Each argument must be `btoa(JSON.stringify({type, value}))` — NOT raw object. 
 
 ---
 
+### TCGCSV — sealed TCG product prices (approved 2026-12-13)
+
+- **What:** https://tcgcsv.com republishes TCGplayer's catalogue and prices daily, at about 20:00 UTC. It is free and needs no key. Endpoints used:
+  - `/last-updated.txt`
+  - `/tcgplayer/categories`
+  - `/tcgplayer/<categoryId>/groups`
+  - `/tcgplayer/<categoryId>/<groupId>/products` and `/prices` (a 404 means an empty group, not an error)
+  - archives at `/archive/tcgplayer/prices-YYYY-MM-DD.ppmd.7z`, from 2024-02-08
+- **Sourcing decision:** RPC treats third-party aggregators as discovery only. **Trevor approved TCGCSV as the price source for the sealed-product pipeline on 2026-12-13** ("do it all", after the rule was flagged). The approval covers that pipeline, not other uses.
+- **Etiquette (TCGCSV FAQ):** never call it from a user-facing client. Only `ingest-tcgcsv-sealed` (pg_cron) and the dispatch-only backfill workflow call it, with a 250 ms gap between requests and a named User-Agent.
+- **Not reachable from the Claude Code cloud sandbox** (proxy allowlist), so verify a category name from a run's `pipeline_runs.error`, which lists the closest real names. Where: `docs/physical/README.md` "Sealed product (TCGCSV)".
+
 ## Sniper feed specifics
 
 File: `app/api/sniper-feed/route.ts`
