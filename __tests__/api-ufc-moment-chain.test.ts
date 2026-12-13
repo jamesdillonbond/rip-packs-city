@@ -59,10 +59,30 @@ describe("GET /api/ufc/moment-chain", () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it("a failed indexer read is a 5xx, never a chain", async () => {
-    fetchMock.mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({}) })
+  it("a failed indexer read is a 5xx, never a chain — after exactly one retry", async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 503, json: async () => ({}) })
     const res = await GET(req(`?edition=${ED}&serial=2`))
     expect(res.status).toBeGreaterThanOrEqual(500)
     expect(await res.json()).not.toHaveProperty("chain")
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  // 2026-12-13: production runs on the indexer's anonymous limit (no APTOS_API_KEY); one 429 must not
+  // cost the visitor the answer.
+  it("a 429 is retried once and the second answer is used", async () => {
+    fetchMock
+      .mockResolvedValueOnce({ ok: false, status: 429, json: async () => ({}) })
+      .mockResolvedValueOnce(ok([]))
+    const res = await GET(req(`?edition=${ED}&serial=2`))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ chain: "flow" })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it("a 400 from the indexer is not retried — waiting cannot fix a bad query", async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({}) })
+    const res = await GET(req(`?edition=${ED}&serial=2`))
+    expect(res.status).toBeGreaterThanOrEqual(500)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

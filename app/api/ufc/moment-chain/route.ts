@@ -42,13 +42,24 @@ export async function GET(req: NextRequest) {
     if (collections.length === 0) return NextResponse.json({ chain: null }, { headers: { "Cache-Control": "public, s-maxage=300" } })
 
     const key = process.env.APTOS_API_KEY
-    const res = await fetch(APTOS_INDEXER, {
-      method: "POST",
-      headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
-      body: JSON.stringify({ query: Q, variables: { c: collections, p: { "Serial Number": String(serial) } } }),
-      signal: AbortSignal.timeout(10_000),
-      cache: "no-store",
-    })
+    // 2026-12-13: production has no APTOS_API_KEY (the GitHub ingest has one as a repo secret), so
+    // this runs on the indexer's anonymous rate limit: 7 visitors got "aptos indexer 429" in the 12 h
+    // to 7:30 AM PT. One retry after 400 ms on a 429 or 5xx; anything else, or a second failure, is
+    // still the honest error below. Both attempts share the one 10 s bound.
+    const signal = AbortSignal.timeout(10_000)
+    const ask = () =>
+      fetch(APTOS_INDEXER, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
+        body: JSON.stringify({ query: Q, variables: { c: collections, p: { "Serial Number": String(serial) } } }),
+        signal,
+        cache: "no-store",
+      })
+    let res = await ask()
+    if (res.status === 429 || res.status >= 500) {
+      await new Promise((r) => setTimeout(r, 400))
+      res = await ask()
+    }
     if (!res.ok) throw new Error(`aptos indexer ${res.status}`)
     const j = (await res.json()) as { data?: { current_token_ownerships_v2?: Array<{ owner_address: string; token_data_id: string; current_token_data?: { collection_id?: string } }> }; errors?: unknown }
     const rows = j.data?.current_token_ownerships_v2
