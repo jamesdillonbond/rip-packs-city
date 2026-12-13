@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 1:43 PM PT — 📄 docs only — Candy price backtest one week after the low-serial band change (scheduled, read-only): holds
+- **Read:** `fmv_sales_backtest('candy_mlb', 14)` published 40.7 % median error / 35.8 % within ±25 % (n 508) against the 12-06 baseline 44.4 % / 35.0 % (n 618). 7-day window (all after the change): 31.2 % / 40.2 %, n 184 — thin. Candy re-priced every day 12-06 → 12-13 (913–2,021 snapshots a day). Market 7 d: 273 sales / $4,706 / 218 editions (12-06: 457 / $4,765 / 306).
+- **Worked example:** Batman: The Legacy Cowl #1 reads $14.51; no sale since 12-02. Its `fmv_snapshots` rows read $6.18 through 12-01 and $14.44 from 12-02 3:28 PM PT (19 sales that morning), so on those rows the example recovered before the 12-06 band change; the 12-06 "$6.18 → $14.51" attribution was not re-derived.
+- **Changed:** nothing in code or DB. One "↳ Read 12-13" line in `docs/strategy/collections/candy-mlb.md`; Project doc `claude/handoff-2026-12-06-candy-audit.md` gained a "Read 12-13" block.
+- **Revert:** `git revert` this commit (docs only).
+
 ### 2026-12-13 · 1:29 PM PT — ⚡ code (lane script) + 📄 docs — UFC census logs what the Aptos indexer cost each pass; Dune link for the Aug–Oct 2025 migrants sized and queued for approval (Trevor: "Keep going")
 - **Why:** the 12-13 week read found census passes slowing from 12 min (12-06) to the 25-min budget (4 of the last 5 stop with 26–86 editions unread; 243–386 tokens/s against ~630 on 12-07), and nothing in `pipeline_runs.extra` says whether the indexer answers slower or refuses more.
 - **Shipped:** `scripts/ufc-aptos-census.mjs` adds `pages`, `retries`, `gave_up`, `avg_page_ms` to the run summary (`pipeline_runs.extra`). No change to what is read or written. Dry run against the live indexer: 1 page, 0 retries, 268 ms.
