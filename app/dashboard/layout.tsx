@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { BRAND_TITLE_TEMPLATE } from "@/lib/seo";
 import GlobalSiteHeader from "@/components/GlobalSiteHeader";
 import { PageContentAnchor } from "@/components/SkipToContent";
+import LiveChallengeBanner from "@/components/challenges/LiveChallengeBanner";
 
 export const metadata: Metadata = {
   // R31: object + template, so a dashboard sub-page with its own title (Email
@@ -29,6 +30,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <>
       <GlobalSiteHeader />
       <PageContentAnchor />
+      {/* 2026-12-12 (Trevor: "clear CTA and visibility on the homepage and dashboard"): every live
+          trophy challenge, on every dashboard tab. Renders nothing when none is open. */}
+      <LiveChallengeBanner surface="dashboard" />
       {children}
     </>
   );

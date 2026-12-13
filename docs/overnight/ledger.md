@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 8:35 PM PT — ⚡ code — "Live now" trophy-challenge banner on the home page and every dashboard tab (Trevor: "Make sure there's a clear CTA and visibility on the homepage and dashboard, driving towards this")
+
+- **What:** `GET /api/public/trophy-challenges/live` (open challenges: slug, title, one-line rule, `rules.card_showcase` thumbnails, ends_at, `reward` when a draft/sealed/open drop exists for its finishers; failed read → 503; s-maxage 60) and `components/challenges/LiveChallengeBanner.tsx` (thumbnail strip, "Live now · Trophy Case Challenge", title, rule, "Top Shot Moments and Panini cards both count.", reward line only when true, red button → the board: "Enter free →" on home, "Go to the challenge →" on the dashboard). Mounted at the top of `<main>` in `components/HomePageMarketing.tsx` and under the header in `app/dashboard/layout.tsx`. Renders nothing on a failed/empty read; disappears by itself when no challenge is open. Telemetry: `live-challenge-banner-shown` / `-click` with surface.
+- **Tests:** `component-LiveChallengeBanner`, `api-public-trophy-challenges-live`.
+- **Revert:** `git revert` this commit.
+
 ### 2026-12-12 · 8:28 PM PT — ⚡ code — challenge board og:url carries the card version (Trevor: the X composer kept showing the old 3J card, even with ?utm_source=x)
 
 - **What:** `app/trophy-challenges/[slug]/page.tsx` og:url = canonical + `?v=<card token>`; canonical unchanged. X keys its card cache on og:url, so it served the card it fetched for the plain URL earlier tonight (close time + peanpean's entry) for every variant. A new card version is now a new og:url.

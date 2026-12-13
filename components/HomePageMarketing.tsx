@@ -10,6 +10,7 @@ import GlobalSearch from "@/components/search/GlobalSearch";
 import SiteFooter from "@/components/SiteFooter";
 import PinwheelDivider from "@/components/visual/PinwheelDivider";
 import HomeFmvPreview from "@/components/HomeFmvPreview";
+import LiveChallengeBanner from "@/components/challenges/LiveChallengeBanner";
 import { publishedCollections } from "@/lib/collections";
 import { organizationJsonLd } from "@/lib/seo";
 import { accentText } from "@/lib/accent-text"
@@ -289,6 +290,8 @@ export default function HomePageMarketing() {
           section lives inside it; the header and footer stay their own
           landmarks. Block element, no styles — no layout change. */}
       <main>
+      {/* 2026-12-12: a live trophy challenge leads the page (renders nothing when none is open). */}
+      <LiveChallengeBanner surface="home" />
       {/* HERO */}
       <section
         className="rpc-home-section rpc-home-hero"
