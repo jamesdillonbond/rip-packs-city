@@ -19,7 +19,7 @@ const DAME = parseChallengeRules({
   require_owned: true,
 })
 
-type Tables = Record<string, { data: any; error: any }>
+type Tables = Record<string, { data: any; error: any } | { data: any; error: any }[]>
 
 /** A table-keyed fake supabase client: every chain on table T resolves to tables[T]. */
 function fakeDb(tables: Tables, calls: { table: string; filters: any[] }[] = []) {
@@ -28,13 +28,16 @@ function fakeDb(tables: Tables, calls: { table: string; filters: any[] }[] = [])
       const rec = { table, filters: [] as any[] }
       calls.push(rec)
       const b: any = {}
-      for (const m of ["select", "eq", "in", "not", "limit", "is", "order", "neq", "contains"]) {
+      for (const m of ["select", "eq", "in", "not", "limit", "is", "order", "neq", "contains", "like"]) {
         b[m] = (...args: any[]) => {
           rec.filters.push([m, ...args])
           return b
         }
       }
-      b.then = (resolve: any) => resolve(tables[table] ?? { data: [], error: null })
+      // An array is a queue: each chain on the table takes the next response (the last one repeats).
+      const t = tables[table]
+      const res = Array.isArray(t) ? (t.length > 1 ? t.shift() : t[0]) : t
+      b.then = (resolve: any) => resolve(res ?? { data: [], error: null })
       return b
     },
   }
@@ -250,6 +253,35 @@ describe("team_minimum — at least 3 of the 6 from his Blazers years", () => {
     const r = await checkChallengePin(fakeDb(tables), CJ, "CJ Comes Home", {
       userId: "u1", momentId: "s1", collectionId: PANINI_COLLECTION_ID, paniniPlayerName: "CJ McCollum",
       paniniEditionId: "packcard-9", offTeamInCase: 3,
+    })
+    expect(r.kind).toBe("ineligible")
+  })
+
+  it("a Panini parallel with no listing row of its own takes its team from a sibling parallel of the same card", async () => {
+    const calls: { table: string; filters: any[] }[] = []
+    const tables: Tables = {
+      collections: { data: [{ slug: "panini_blockchain" }], error: null },
+      panini_team_listings: [{ data: [], error: null }, { data: [{ sku: "sib" }], error: null }],
+    }
+    const r = await checkChallengePin(fakeDb(tables, calls), CJ, "CJ Comes Home", {
+      userId: "u1", momentId: "s1", collectionId: PANINI_COLLECTION_ID, paniniPlayerName: "CJ McCollum",
+      paniniEditionId: "packcard-1551_284633_7102283_236", offTeamInCase: 3,
+    })
+    expect(r).toEqual({ kind: "eligible", onTeam: true })
+    const l = calls.filter((c) => c.table === "panini_team_listings")
+    expect(l).toHaveLength(2)
+    expect(l[1].filters).toContainEqual(["like", "psku", "packcard-1551\\_%\\_236"])
+    expect(l[1].filters).toContainEqual(["contains", "franchise_keys", ["NBA:blazers"]])
+  })
+
+  it("a Panini parallel whose siblings are all on another team stays off-team", async () => {
+    const tables: Tables = {
+      collections: { data: [{ slug: "panini_blockchain" }], error: null },
+      panini_team_listings: [{ data: [], error: null }, { data: [], error: null }],
+    }
+    const r = await checkChallengePin(fakeDb(tables), CJ, "CJ Comes Home", {
+      userId: "u1", momentId: "s1", collectionId: PANINI_COLLECTION_ID, paniniPlayerName: "CJ McCollum",
+      paniniEditionId: "packcard-1819_346902_9128416_202", offTeamInCase: 3,
     })
     expect(r.kind).toBe("ineligible")
   })

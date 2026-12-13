@@ -104,7 +104,20 @@ export async function pieceOnTeam(db: any, tm: TeamMinimum, piece: { collectionI
         .contains("franchise_keys", [tm.franchiseKey])
         .limit(1);
       if (l.error) return { ok: false, error: l.error };
-      return { ok: true, onTeam: (l.data ?? []).length > 0 };
+      if ((l.data ?? []).length > 0) return { ok: true, onTeam: true };
+      // Not every parallel psku has a listing row of its own (12-12: CJ's 2020-21 Prizm Green Ice, a Blazers card,
+      // had none). The same card number in the same set is the same player card, so a sibling parallel's team stands
+      // in. `\_` keeps LIKE's one-char wildcard from matching a longer card number (_236 vs _1236).
+      const m = /^packcard-(\d+)_\d+_\d+_(\d+)$/.exec(piece.paniniEditionId);
+      if (!m) return { ok: true, onTeam: false };
+      const sib = await db
+        .from("panini_team_listings")
+        .select("sku")
+        .like("psku", `packcard-${m[1]}\\_%\\_${m[2]}`)
+        .contains("franchise_keys", [tm.franchiseKey])
+        .limit(1);
+      if (sib.error) return { ok: false, error: sib.error };
+      return { ok: true, onTeam: (sib.data ?? []).length > 0 };
     }
     if (tm.teamNames.length === 0) return { ok: true, onTeam: false };
     const wmc = await db
