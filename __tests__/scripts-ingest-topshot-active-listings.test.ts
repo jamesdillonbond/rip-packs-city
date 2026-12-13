@@ -4,7 +4,7 @@ import path from "node:path"
 // A plain .mjs script — TS resolves it under allowJs, so no directive is needed.
 // ⚠ An `@ts-expect-error` here is itself a tsc ERROR (TS2578, "unused directive"): green
 // vitest, red typecheck, the repo's most-repeated CI breakage met from a new angle.
-import { buildRow, parseAtlasBoundary, atlasBoundaryBody, dedupeRows, withTimeout } from "../scripts/ingest-topshot-active-listings.mjs"
+import { buildRow, parseAtlasBoundary, atlasBoundaryBody, dedupeRows, withTimeout, withTargetsRetry } from "../scripts/ingest-topshot-active-listings.mjs"
 import { readFileSync } from "node:fs"
 
 // `scripts/ingest-topshot-active-listings.mjs` IS the whole of the
@@ -282,5 +282,59 @@ describe("a hung browser call cannot hold the run", () => {
     expect(src).toMatch(/return withTimeout\(page\.evaluate\(/)
     expect(src).toMatch(/const watchdog = setTimeout\(\(\) => \{[\s\S]{0,400}process\.exit\(1\)/)
     expect(src).toMatch(/\.finally\(\(\) => clearTimeout\(watchdog\)\)/)
+  })
+})
+
+
+// 2026-12-12: the targets read hit a statement timeout (500) at 5:13 and 8:13 PM PT and the
+// runner died on the first failure without a pipeline_runs row, so two lost sweeps read as a
+// sleeping laptop. A 5xx / network failure is retried; a 4xx is not; a final failure is LOGGED.
+describe("withTargetsRetry — the targets read survives a transient 5xx", () => {
+  const httpErr = (status: number) => Object.assign(new Error(`GET targets failed: ${status}`), { status })
+  const run = async (failures: unknown[], delaysMs = [10, 20]) => {
+    const waits: number[] = []
+    let calls = 0
+    const fn = async () => {
+      const f = failures[calls++]
+      if (f) throw f
+      return ["t"]
+    }
+    const out = await withTargetsRetry(fn, { delaysMs, sleepFn: async (ms: number) => { waits.push(ms) }, log: () => {} })
+      .then((v: unknown) => ({ ok: true as const, v }), (e: unknown) => ({ ok: false as const, e }))
+    return { out, calls, waits }
+  }
+
+  it("retries a 500 and returns the targets the next attempt reads", async () => {
+    const { out, calls, waits } = await run([httpErr(500)])
+    expect(out).toEqual({ ok: true, v: ["t"] })
+    expect(calls).toBe(2)
+    expect(waits).toEqual([10])
+  })
+
+  it("retries a network failure (no status)", async () => {
+    const { out, calls } = await run([new TypeError("fetch failed"), new TypeError("fetch failed")])
+    expect(out.ok).toBe(true)
+    expect(calls).toBe(3)
+  })
+
+  it("does NOT retry a 401 — waiting cannot fix a bad token", async () => {
+    const { out, calls, waits } = await run([httpErr(401)])
+    expect(out.ok).toBe(false)
+    expect(calls).toBe(1)
+    expect(waits).toEqual([])
+  })
+
+  it("gives up after the last delay and rethrows the last error", async () => {
+    const last = httpErr(503)
+    const { out, calls, waits } = await run([httpErr(500), httpErr(500), last])
+    expect(out).toEqual({ ok: false, e: last })
+    expect(calls).toBe(3)
+    expect(waits).toEqual([10, 20])
+  })
+
+  it("main logs a FAILED run (no deactivate) when the targets read never succeeds", () => {
+    const src = readFileSync(SCRIPT, "utf8")
+    expect(src).toMatch(/allTargets = await withTargetsRetry\(getTargets\)/)
+    expect(src).toMatch(/catch \(e\) \{[\s\S]{0,600}final: true, deactivate: false, startedAt, ok: false,[\s\S]{0,40}targets_unavailable/)
   })
 })

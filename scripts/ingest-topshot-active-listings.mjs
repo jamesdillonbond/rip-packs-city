@@ -131,10 +131,38 @@ function withTimeout(promise, ms, label) {
 async function getTargets() {
   const res = await fetch(`${ROUTE}?phase=targets&floor=${FLOOR}`, {
     headers: { authorization: `Bearer ${TOKEN}` },
+    // The route's maxDuration is 60 s; this bound only catches a connection that never answers.
+    signal: AbortSignal.timeout(90_000),
   });
-  if (!res.ok) throw new Error(`GET targets failed: ${res.status} ${await res.text()}`);
+  if (!res.ok) {
+    const err = new Error(`GET targets failed: ${res.status} ${await res.text()}`);
+    err.status = res.status;
+    throw err;
+  }
   const j = await res.json();
   return j.targets || [];
+}
+
+// 2026-12-12: the targets read (topshot_serial_board_targets, ~17 s / 317k buffers on a QUIET
+// database) hit service_role's 30 s statement_timeout at 5:13 and 8:13 PM PT under the evening
+// IO load. The runner died on the first 500 and wrote NO pipeline_runs row, so two lost sweeps
+// read as "the laptop was asleep". A 5xx or a network failure is retried after a wait; a 4xx
+// (auth, bad floor) is not — waiting cannot fix it. The caller logs a failed run if all fail.
+const TARGETS_RETRY_DELAYS_MS = [60_000, 120_000];
+async function withTargetsRetry(fn, { delaysMs = TARGETS_RETRY_DELAYS_MS, sleepFn = sleep, log = console.log } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (e) {
+      const status = e && typeof e.status === "number" ? e.status : null;
+      const retryable = status == null || status >= 500;
+      if (!retryable || attempt >= delaysMs.length) throw e;
+      log(
+        `[listings-ingest] targets read failed (attempt ${attempt + 1}/${delaysMs.length + 1}): ${String(e).slice(0, 160)} — retrying in ${Math.round(delaysMs[attempt] / 1000)}s`
+      );
+      await sleepFn(delaysMs[attempt]);
+    }
+  }
 }
 
 async function postRoute(payload) {
@@ -366,7 +394,26 @@ async function main() {
   let timedOut = false;
   console.log(`[listings-ingest] start floor=$${FLOOR} dryRun=${DRY_RUN} base=${BASE_URL} deadlineMs=${DEADLINE_MS}`);
 
-  const allTargets = await getTargets();
+  let allTargets;
+  try {
+    allTargets = await withTargetsRetry(getTargets);
+  } catch (e) {
+    // A sweep that never got its targets must still leave a FAILED row, or the stall reads as a
+    // machine that never ran. No deactivate: nothing was re-seen, so nothing is known to be gone.
+    if (!DRY_RUN && !CHUNK_MODE) {
+      try {
+        await postRoute({
+          final: true, deactivate: false, startedAt, ok: false,
+          error: `targets_unavailable: ${String(e && e.message ? e.message : e).slice(0, 200)}`,
+          floor: FLOOR, stats: { atlas_mode: ATLAS_FETCH_MODE, targets_processed: 0, targets_skipped: 0, listings_found: 0, rows_upserted: 0 },
+          arm: process.env.GITHUB_ACTIONS === "true" ? "backstop" : "primary",
+        });
+      } catch (logErr) {
+        console.error(`[listings-ingest] could not log the failed run either: ${String(logErr).slice(0, 160)}`);
+      }
+    }
+    throw e;
+  }
   const targets = allTargets.slice(
     TARGET_OFFSET,
     MAX_TARGETS === Infinity ? allTargets.length : TARGET_OFFSET + MAX_TARGETS
@@ -543,4 +590,4 @@ if (isDirectRun) {
     .finally(() => clearTimeout(watchdog));
 }
 
-export { buildRow, parseAtlasBoundary, atlasBoundaryBody, dedupeRows, withTimeout };
+export { buildRow, parseAtlasBoundary, atlasBoundaryBody, dedupeRows, withTimeout, withTargetsRetry };
