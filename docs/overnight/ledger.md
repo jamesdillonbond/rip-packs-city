@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 3:25 PM PT — ⚡ code — Sentinel EMAIL only on a status change or a newly-critical check (Trevor: stop hourly emails eating Resend free 100/day, which blocks sign-in mail)
+- `app/api/sentinel/route.ts`: new `sentinelShouldEmail()` gates the email channel only — sends when overall status changes (ALL CLEAR ↔ WARN ↔ CRITICAL) or a check goes critical that was not critical last sweep. Unreadable previous sweep → emails only if CRITICAL. Telegram rule (`sentinelShouldNotify`) unchanged. Skipped emails are recorded as `email-suppressed:<reason>` in `extra.notifications` (does not match `email`/`email-FAILED`, so the delivery-health arm is unaffected). `readPreviousSweep` now also returns the previous `critical` names + derived `status`.
+- Measured before: 54 sweeps / 48 h → 34 emails, 0 CRITICAL; the same 48 h had 7 status changes. Tests: new `__tests__/sentinel-email-only-on-status-change.test.ts`; 3 exact-shape pins updated for the two new fields.
+- Revert: `git revert` this commit (find it by message "sentinel: email only on status change").
+
 ### 2026-12-13 · 3:22 PM PT — ⚡ code + 🗄 data — Sealed TCGCSV: single cards were being ingested as sealed; rule tightened, Riftbound name fixed
 - **Found on the 3:17 PM PT tick:** 7,221 of 8,095 Magic "sealed" rows were single cards from older sets, which carry no collector `Number` (the handoff's only test). Name matching then bucketed "Mana Vault" as a vault bundle and "Tin-Wing Chimera" as a tin. Lorcana leaked puzzle inserts, lore cards and "Case File Cards (n of 18)", the last bucketed as a case.
 - **Fix (`_shared/tcgcsv-sealed.ts`):** a product is sealed only with neither `Number` nor `Rarity`, and not an insert (`(n of m)`, puzzle insert, lore card, case file card). "case file" no longer means a booster-box case. Pinned with the live names in `__tests__/edge-tcgcsv-sealed.test.ts`.
