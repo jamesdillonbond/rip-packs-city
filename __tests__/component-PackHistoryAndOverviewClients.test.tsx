@@ -217,6 +217,23 @@ describe("PackHistoryClient", () => {
     await waitFor(() => expect(urls.at(-1)).not.toMatch(/[?&](q|tier|outcome|sort)=/))
   })
 
+  // 2026-12-12: the search box is debounced 300 ms. No test waited it out, so whether the
+  // debounce callback ran before a test ended depended on CI timing, and the component
+  // coverage gate (90.85 %) flipped on commits that never touched this file. This waits it out.
+  it("a typed search reaches the history read after the debounce, trimmed", async () => {
+    const urls: string[] = []
+    mount().mockImplementation(async (input: unknown) => {
+      const url = String(input)
+      if (url.includes("saved-wallets")) return json(200, WALLETS)
+      if (url.includes("pack-summary")) return json(200, SUMMARY)
+      if (url.includes("pack-history")) { urls.push(url); return json(200, { packs: [ROW()], total_count: 1 }) }
+      return json(200, {})
+    })
+    const box = await screen.findByLabelText("Search pack name")
+    fireEvent.change(box, { target: { value: "  Rookie  " } })
+    await waitFor(() => expect(urls.some((u) => /[?&]q=Rookie(&|$)/.test(u))).toBe(true), { timeout: 3000 })
+  })
+
   it("starts from the address bar's status and filters, and writes changes back", async () => {
     window.history.replaceState(null, "", "/dashboard/packs?packs_view=ripped&packs_sort=held_asc&packs_q=Rookie")
     const urls: string[] = []
