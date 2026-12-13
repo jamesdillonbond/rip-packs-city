@@ -68,6 +68,12 @@ function subscribe(cb: () => void): () => void {
 const getNow = () => Math.floor(Date.now() / 1000) * 1000;
 const getServerNow = () => null;
 
+/** The same ticking clock, for a caller that gates on "still open" (2026-12-12, shared-Case visitor CTA).
+ *  Null on the server and the first client render, so a gate built on it is hydration-safe. */
+export function useChallengeNow(): number | null {
+  return useSyncExternalStore(subscribe, getNow, getServerNow);
+}
+
 export default function ChallengeCountdown({
   endsAt,
   compact = false,

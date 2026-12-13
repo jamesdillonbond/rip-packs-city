@@ -22,7 +22,7 @@ import { accentFill, accentText, labelOn } from "@/lib/accent-text"
 import { challengeEntryHref } from "@/lib/trophy/challenge-link"
 import { pinsToken } from "@/lib/og/card-url"
 import { track } from "@/lib/telemetry/track"
-import ChallengeCountdown from "@/components/profile/ChallengeCountdown"
+import ChallengeCountdown, { countdownText, useChallengeNow } from "@/components/profile/ChallengeCountdown"
 
 const MONO = "var(--font-mono)";
 const DISPLAY = "var(--font-display)";
@@ -92,15 +92,11 @@ export default function TrophyCaseShareClient({
   const isOwner = !!viewerUsername && viewerUsername.toLowerCase() === username.toLowerCase();
   // 2026-12-12 (3J launch night): 5 visitors arrived on alxo's shared 3J Case from X and every one left after
   // that single page — the only ENTER link sat under six slabs and the share buttons, three rows down on a
-  // phone. A visitor now sees the way in before the slabs. Decided after hydration (client clock), so the
-  // server never renders a "still open" claim about a Challenge that may have closed since the ISR build.
-  const [challengeOpen, setChallengeOpen] = useState(false);
-  useEffect(() => {
-    if (!challenge) return;
-    const end = challenge.endsAt ? Date.parse(challenge.endsAt) : NaN;
-    // hydration-safe: inside useEffect — the server and first client render both have challengeOpen=false.
-    setChallengeOpen(Number.isNaN(end) ? false : end > Date.now());
-  }, [challenge]);
+  // phone. A visitor now sees the way in before the slabs. Gated on the countdown's own clock (null on the
+  // server and the first client render), so the server never renders a "still open" claim about a Challenge
+  // that may have closed since the ISR build, and the bar drops out live at the close.
+  const now = useChallengeNow();
+  const challengeOpen = !!challenge?.endsAt && now != null && countdownText(challenge.endsAt, now) != null;
   // Nothing to share until something is pinned — and never a case we could
   // not read.
   const shareable = !readFailed && slabs.length > 0;
