@@ -18,7 +18,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Watch:** the next `refresh-insights-cache` row should read `warmed` 19 and write three new `public_board_snapshots` rows. The pages should show no degraded notice.
 - **Revert:** `git revert <this commit>`. The three snapshot rows become unused and can be ignored.
 
-### 2026-12-12 · 5:58 PM PT — 🧪 test — the pack-history search debounce is waited out, so the component coverage gate stops flipping (Cowork cloud; Trevor: "fix everything else you've found")
+### 2026-12-12 · 5:55 PM PT — 🧪 test — the pack-history search debounce is waited out, so the component coverage gate stops flipping (Cowork cloud; Trevor: "fix everything else you've found")
 - **Why:** CI "Component coverage — merge + coverage ratchet" failed 90.84 % vs 90.85 % on 574f1ba / 392536e (and 3 reruns) while 8c12ade between them passed; none touched a measured component. Per-file diff: `PackHistoryClient.tsx` functions 86.56 % in passing runs vs 83.58 % in failing ones — the two callbacks of its 300 ms search debounce (lines 285–286) ran only when a test happened to outlive the timer.
 - **What:** `__tests__/component-PackHistoryAndOverviewClients.test.tsx` adds "a typed search reaches the history read after the debounce, trimmed" — types into Search pack name and waits for the read carrying `q=Rookie`. Locally the two callbacks are now covered on every run.
 - **Revert:** revert the test commit.
