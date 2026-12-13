@@ -125,12 +125,11 @@ describe("board card token — static since 12-12", () => {
     expect(challengeBoardToken(null)).toBeNull()
     expect(challengeBoardToken({ challenge: {} })).toBeNull()
   })
-  it("with a showcase case, only that case's pins move it", () => {
-    const ch = { title: "3J", rules: { card_showcase_username: "host" } }
-    const host = { username: "host", slabs: [{ slot: 1, moment_id: "h1" }] }
-    const t = challengeBoardToken({ challenge: ch, entries: [host] })
-    expect(challengeBoardToken({ challenge: ch, entries: [{ username: "new", slabs: [{ slot: 1, moment_id: "n1" }] }, host] })).toBe(t)
-    expect(challengeBoardToken({ challenge: ch, entries: [{ ...host, slabs: [{ slot: 1, moment_id: "h9" }] }] })).not.toBe(t)
+  it("a new showcase list is a new card; entries still are not", () => {
+    const ch = { title: "3J", rules: { card_showcase: [{ thumbnail_url: "https://img/a.png" }] } }
+    const t = challengeBoardToken({ challenge: ch, entries: [] })
+    expect(challengeBoardToken({ challenge: ch, entries: [{ username: "new", slabs: [{ slot: 1, moment_id: "n1" }] }] })).toBe(t)
+    expect(challengeBoardToken({ challenge: { ...ch, rules: { card_showcase: [{ thumbnail_url: "https://img/z.png" }] } }, entries: [] })).not.toBe(t)
   })
 })
 
@@ -145,17 +144,15 @@ describe("the empty card's rule and close lines (12-12)", () => {
     expect(closesLine("2026-12-15T02:00:00+00:00")).toBe("Closes Mon, Dec 14 · 6:00 PM PT")
     expect(closesLine(null)).toBeNull()
   })
-  it("the card's showcase is the named case, in slot order — never whoever entered first", () => {
-    const d = { challenge: { title: "3J", rules: { card_showcase_username: "Host" } }, entries: [
-      { username: "first", slabs: [{ slot: 1, moment_id: "f1", thumbnail_url: "https://img/f1.png" }] },
-      { username: "host", slabs: [{ slot: 2, moment_id: "h2", thumbnail_url: "https://img/h2.png" }, { slot: 1, moment_id: "h1", thumbnail_url: "https://img/h1.png" }] },
-    ] }
+  it("the card's showcase is the stored edition list, in order — never an entry", () => {
+    const d = { challenge: { title: "3J", rules: { card_showcase: [
+      { thumbnail_url: "https://img/a.png", tier: "LEGENDARY" }, { thumbnail_url: "http://insecure/b.png" }, { thumbnail_url: "https://img/c.png" },
+    ] } }, entries: [{ username: "first", slabs: [{ slot: 1, moment_id: "f1", thumbnail_url: "https://img/f1.png" }] }] }
     const sc = showcaseEntry(d)
-    expect(sc?.username).toBe("host")
-    expect(sc?.slabs.map((s: any) => s.moment_id)).toEqual(["h1", "h2"])
-    expect(showcaseEntry({ ...d, challenge: { title: "3J", rules: {} } })).toBeNull()
-    expect(showcaseEntry({ ...d, entries: [d.entries[0]] })).toBeNull()
-    const card = challengeCardData({ ...d, entry_count: 2 })
-    expect(card.kind === "ok" && card.showcase?.username).toBe("host")
+    expect(sc?.slabs.map((s: any) => s.thumbnail_url)).toEqual(["https://img/a.png", "https://img/c.png"])
+    expect(sc?.caption).toMatch(/Top Shot \+ Panini/)
+    expect(showcaseEntry({ challenge: { rules: {} } })).toBeNull()
+    const card = challengeCardData({ ...d, entry_count: 1 })
+    expect(card.kind === "ok" && card.showcase?.slabs.length).toBe(2)
   })
 })

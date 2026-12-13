@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 8:01 PM PT — ⚡ code — challenge card shows the top 6 CJ editions by FMV (3 Blazers, 3 not, 3 Panini), not anyone's case (Trevor: "Don't show mine. Just show the top 6 CJ McCollum FMV moment thumbnails by edition … 3 blazers, and 3 not. Also try to mix in 3 panini")
+
+- **What:** `showcaseEntry()` now reads `rules.card_showcase` (up to six stored `{thumbnail_url, tier}`, https only) instead of a username; caption "Top CJ McCollum editions · Top Shot + Panini". Token: challenge content only ("showcase-v2"), so a new showcase list is a new card and entries never are. Also: the email-blast route reads its content via `ownLookup` (CI's prototype-key guard, which failed 5841602).
+- **Data (3J):** `rules - 'card_showcase_username' || card_showcase` = Panini 2020-21 Prizm Green Ice /2 ($105, Blazers), Top Shot S1 Holo MMXX /50 ($74, Blazers), Panini Base Green /5 ($34.67, Blazers), Panini 2024-25 Court Kings Masterpiece 1/1 ($75, Pelicans), Top Shot 2025-26 Top Shot This: Playoffs /5 ($50, Hawks), Top Shot S4 Holo Icon /99 ($31, Pelicans) — latest FMV per edition at 7:58 PM PT; teams from editions.team_name / panini_team_listings. Revert: `rules - 'card_showcase'`.
+- **Revert:** `git revert` this commit.
+
 ### 2026-12-12 · 7:51 PM PT — ⚡ code + 🗄 migration — 3J launch email, ready to send on Trevor's go (Trevor: "We also need to prep an email blast")
 
 - **What:** `lib/emails/challenge-launch-email.ts` (branded template; copy per slug in `CHALLENGE_LAUNCH_CONTENT`, 3J only; series on every repeat set; hero = the board link-preview card) and `POST /api/admin/email-blast/challenge` (RPC_ADMIN_TOKEN; modes `dry_run` / `test` / `send`). Audience = confirmed-email accounts minus `internal_accounts`, minus anyone already entered in the challenge, minus unsubscribed. Each recipient is claimed in `alert_deliveries` ('challenge_launch', subject = slug, bucket 'launch') before the send; failed sends release. Refuses to send without the postal address. Paced 550 ms per send. Logs pipeline `challenge-launch-email`.

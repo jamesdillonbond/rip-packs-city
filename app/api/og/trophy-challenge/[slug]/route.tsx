@@ -36,7 +36,7 @@ const RED = "#E03A2F" // brand-exception: OG images cannot read CSS custom prope
 
 type Entry = { username: string; slab: Record<string, unknown> | null }
 /** The leading entry's whole case — what a 1–3 entry board shows instead of one lonely slab (12-12). */
-type Lead = { username: string; slabs: Record<string, unknown>[] }
+type Lead = { username: string; caption?: string; slabs: Record<string, unknown>[] }
 export type ChallengeCardData =
   | { kind: "ok"; title: string; tagline: string | null; entryCount: number; entries: Entry[]; lead: Lead | null; showcase: Lead | null; ruleLine: string | null; closesLine: string | null }
   | { kind: "missing" }
@@ -73,15 +73,20 @@ export function ruleLine(rules: unknown): string | null {
   return `6 ${r.playerNames[0]} pieces${tm ? ` · ${tm.count} from ${tm.label}` : ""}`
 }
 
-/** The case a challenge's card always shows (rules.card_showcase_username), with its pieces in slot order. */
-export function showcaseEntry(d: { challenge?: any; entries?: unknown }): Lead | null {
-  const want = d.challenge?.rules?.card_showcase_username
-  if (typeof want !== "string" || !want.trim() || !Array.isArray(d.entries)) return null
-  const e = (d.entries as any[]).find((x) => String(x?.username ?? "").toLowerCase() === want.trim().toLowerCase())
-  if (!e) return null
-  const slabs = (Array.isArray(e.slabs) ? e.slabs : []).filter((s: any) => s?.thumbnail_url)
-  slabs.sort((a: any, b: any) => (a.slot ?? 9) - (b.slot ?? 9))
-  return slabs.length ? { username: String(e.username), slabs: slabs.slice(0, 6) } : null
+/**
+ * The fixed pieces a challenge's card always shows (rules.card_showcase: up to six
+ * { thumbnail_url, tier } in display order). Trevor 12-12: "Don't show mine. Just show the top 6 CJ
+ * McCollum FMV moment thumbnails by edition … 3 blazers, and 3 not … mix in 3 panini". Chosen once
+ * and stored on the challenge, so the card never changes with entries. Null: none configured.
+ */
+export function showcaseEntry(d: { challenge?: any }): Lead | null {
+  const list = d.challenge?.rules?.card_showcase
+  if (!Array.isArray(list)) return null
+  const slabs = list
+    .filter((x: any) => x && typeof x.thumbnail_url === "string" && /^https:\/\//.test(x.thumbnail_url))
+    .slice(0, 6)
+    .map((x: any, i: number) => ({ slot: i + 1, thumbnail_url: x.thumbnail_url, tier: typeof x.tier === "string" ? x.tier : null }))
+  return slabs.length ? { username: "", caption: "Top CJ McCollum editions · Top Shot + Panini", slabs } : null
 }
 
 /** "Closes Mon, Dec 14 · 6:00 PM PT" — true before and after the open, so a stored card never goes stale on it. */
@@ -183,7 +188,7 @@ async function renderShowcase(
                 >
                   {uris[i] ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={uris[i]!} alt={`@${lead.username}'s piece`} width={w} height={h} style={{ objectFit: "cover" }} />
+                    <img src={uris[i]!} alt={lead.caption ?? `@${lead.username}'s piece`} width={w} height={h} style={{ objectFit: "cover" }} />
                   ) : (
                     <div style={{ display: "flex", color: "rgba(255,255,255,0.4)", fontSize: 14, fontFamily: fam.mono }}>ART UNAVAILABLE</div>
                   )}
@@ -191,7 +196,7 @@ async function renderShowcase(
               ))}
             </div>
             <div style={{ display: "flex", marginTop: 12, fontSize: 18, fontFamily: fam.mono, color: "rgba(255,255,255,0.8)" }}>
-              @{lead.username.slice(0, 20)}&apos;s entry
+              {lead.caption ?? `@${lead.username.slice(0, 20)}'s entry`}
             </div>
           </div>
         </div>
@@ -224,7 +229,7 @@ export async function renderChallengeCard(slug: string): Promise<Response> {
 
     // 12-12 (Trevor: "Why does link preview show peanpean's? Should show almost a static one that
     // shouldn't change", then "not the blank boxes"): a challenge can name the case its card always
-    // shows (rules.card_showcase_username — the host's own entry). That card is fixed: the same six
+    // shows (rules.card_showcase — six fixed edition thumbnails). That card is fixed: the same six
     // pieces whoever enters next. Without one, the entry layouts below.
     if (card.showcase) return renderShowcase(slug, card, card.showcase, fonts, fam)
     if (card.entryCount >= 1 && card.entryCount <= 3 && card.lead) return renderShowcase(slug, card, card.lead, fonts, fam)

@@ -26,6 +26,7 @@ import { claimEmailDelivery, ensureUnsubToken } from "@/lib/email/recipient-guar
 import { commercialSendBlockedReason, commercialSenderLine, REPLY_TO } from "@/lib/emails/sender-identity"
 import { buildChallengeLaunchEmail, CHALLENGE_LAUNCH_CONTENT } from "@/lib/emails/challenge-launch-email"
 import { challengeBoardToken } from "@/lib/trophy/challenge-copy"
+import { ownLookup } from "@/lib/safe-lookup"
 import { CHALLENGE_PROBE_ENTRIES } from "@/lib/trophy/challenge-probe"
 
 export const maxDuration = 300
@@ -85,7 +86,7 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as { slug?: unknown; mode?: unknown; test_to?: unknown } | null
   const slug = typeof body?.slug === "string" ? body.slug : ""
   const mode = (["dry_run", "test", "send"] as const).find((m) => m === body?.mode) as Mode | undefined
-  const content = CHALLENGE_LAUNCH_CONTENT[slug]
+  const content = ownLookup(CHALLENGE_LAUNCH_CONTENT, slug)
   if (!content) return NextResponse.json({ error: "unknown_slug" }, { status: 400 })
   if (!mode) return NextResponse.json({ error: "mode must be dry_run, test or send" }, { status: 400 })
 
