@@ -445,6 +445,21 @@ describe("contextLine — formats the series, and refuses to remap it", () => {
     expect(contextLine(1, null)).toBe("Series 1")
     expect(contextLine(0, null)).toBe("Series 0")
   })
+
+  it("decodes Top Shot's on-chain series when the row names the collection", () => {
+    // peanpean's 3J card, 2026-12-12: S1 Base Set read "Series 0", the
+    // 2023-24 Archive Set read "Series 6".
+    const ts = { collection_id: "95f28a17-224a-4025-96ad-adf8a4c63bfd" }
+    expect(contextLine(0, "Dunk", ts)).toBe("Series 1 · Dunk")
+    expect(contextLine(6, "3 Pointer", ts)).toBe("Series 2023-24 · 3 Pointer")
+    expect(contextLine(4, null, { collection_slug: "nba_top_shot" })).toBe("Series 3")
+    expect(trophyDetail({ series: 0, play_description: "Dunk", ...ts }, null, 40).context).toBe("Series 1 · Dunk")
+  })
+
+  it("leaves other collections' series numbers as they are", () => {
+    expect(contextLine(1, null, { collection_slug: "laliga_golazos" })).toBe("Series 1")
+    expect(contextLine(1, null, { collection_id: "06248cc4-b85f-47cd-af67-1855d14acd75" })).toBe("Series 1")
+  })
 })
 
 describe("clip", () => {

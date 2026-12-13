@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 7:00 PM PT — ⚡ code — trophy share cards decode Top Shot series ("Series 0" → "Series 1"), and case card tokens get a render revision (Trevor: "I noticed the series was weird in the link preview for pean")
+
+- **What:** peanpean's Blazers Legends: 3J case card read "Series 0 · Dunk" (S1 Base Set) and "Series 6 · 3 Pointer" (2023-24 Archive Set). `lib/og/trophy-detail.ts` `contextLine` printed the raw on-chain series. It now takes the row's collection (slug, or UUID via `getCollectionByUuid`) and decodes through `seriesDisplay` (the Moment-page map: Top Shot and All Day). Other collections and rows with no collection still print the number as given, so the no-blanket-remap rule holds. `lib/og/card-url.ts` adds `CARD_RENDER_REV = "2"` to the `pinsToken` hash, so every stored case/profile card and every unfurl URL is new and re-renders with the fix.
+- **Tests:** `og-cards-use-official-badge-art` (Top Shot decode via UUID and slug; Golazos 1 stays "Series 1").
+- **Revert:** `git revert` this commit (cards re-render under the old tokens).
+- **Metric:** peanpean's 3J card reads "Series 1 · Dunk" / "Series 2023-24 · 3 Pointer".
+
 ### 2026-12-12 · 6:51 PM PT — ⚡ code — the trophy picker locks the page behind it, so a fast flick can't latch onto the background (tetrislblock testing 3J on a phone; Trevor relayed)
 - **Why:** "The first time I started scrolling on the cj moments page too quickly and the page scrolling broke entirely and I had to refresh … I think it latched on to the background scroll instead of the popup with the moments." The picker is a fixed overlay with a scrolling dialog and a scrolling list inside it; nothing stopped a touch scroll from chaining to the page underneath.
 - **What:** new `lib/hooks/useBodyScrollLock` (overflow hidden + overscroll-behavior none on html/body while open; restores the previous inline values exactly; counts nested locks); `TrophyPickerModal` uses it, and the dialog and its list get `overscroll-behavior: contain`. Tests: `use-body-scroll-lock.test.tsx`. Other modals unchanged.

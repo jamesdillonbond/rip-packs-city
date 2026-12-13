@@ -21,6 +21,13 @@
 // cache — ours and theirs — sees a new image. The routes key the store on it.
 export const OG_CARD_URL_VERSION = "2"
 
+/**
+ * Bumped when what a case card DRAWS changes for the same pins, so stored cards
+ * and Discord/iMessage unfurls are new objects rather than the old drawing.
+ * 2: Top Shot series decoded on the detail line (2026-12-12, "Series 0" → "Series 1").
+ */
+export const CARD_RENDER_REV = "2"
+
 /** A short, stable hash of a case's contents (slot + moment). "0" for empty. */
 export function pinsToken(pins: ReadonlyArray<{ slot?: unknown; moment_id?: unknown }> | null | undefined): string {
   const parts = (pins ?? [])
@@ -30,7 +37,7 @@ export function pinsToken(pins: ReadonlyArray<{ slot?: unknown; moment_id?: unkn
   if (parts.length === 0) return "0"
   // FNV-1a, 32-bit — a cache key, not a security boundary.
   let h = 0x811c9dc5
-  for (const ch of parts.join("|")) {
+  for (const ch of `r${CARD_RENDER_REV}|` + parts.join("|")) {
     h ^= ch.charCodeAt(0)
     h = Math.imul(h, 0x01000193) >>> 0
   }

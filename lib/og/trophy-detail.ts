@@ -45,6 +45,8 @@
 
 import { specialCats } from "@/lib/badges/glyphs"
 import { specialSerialStyle } from "@/lib/badges/official-art"
+import { getCollectionByUuid } from "@/lib/collection-slug"
+import { seriesDisplay } from "@/lib/series-label"
 
 export interface TrophyDetailSource {
   serial_number?: number | null
@@ -155,10 +157,27 @@ export function serialLine(
 export function contextLine(
   series: number | string | null | undefined,
   playDescription: string | null | undefined,
+  collection?: { collection_slug?: string | null; collection_id?: string | null },
 ): string {
   const parts: string[] = []
   const s = typeof series === "number" ? String(series) : (series ?? "").toString().trim()
-  if (s) parts.push(/^\d+$/.test(s) ? `Series ${s}` : s)
+  // 2026-12-12 (peanpean's Blazers Legends: 3J card read "Series 0 · Dunk" and
+  // "Series 6 · 3 Pointer"): the trophy RPC hands back the RAW on-chain series,
+  // so a Top Shot S1 Base Set Moment is 0 and a 2023-24 Moment is 6. When the
+  // row says which collection it is, decode through the same per-collection map
+  // the Moment pages use (Top Shot and All Day maps; anything else stays
+  // "Series N"). With no collection we still print the number as given, which
+  // keeps the no-blanket-remap rule above intact.
+  if (s) {
+    if (/^\d+$/.test(s)) {
+      const slug =
+        collection?.collection_slug ??
+        (collection?.collection_id ? getCollectionByUuid(collection.collection_id)?.dbSlug ?? null : null)
+      parts.push(seriesDisplay(Number(s), slug))
+    } else {
+      parts.push(s)
+    }
+  }
   const play = (playDescription ?? "").trim()
   if (play) parts.push(play)
   return parts.join(" · ")
@@ -196,7 +215,7 @@ export function trophyDetail(
     // LEADING SPACE (" Walt Disney Animation Studios • The Lion King Vol.2"),
     // which at this size reads as a misaligned line rather than as a space.
     set: clip(row.set_name ?? "", budget),
-    context: clip(contextLine(row.series, row.play_description), budget),
+    context: clip(contextLine(row.series, row.play_description, row), budget),
     special,
     specialColor: specialSerialStyle(row.collection_slug ?? row.collection_id ?? null).accentOnDark,
   }
