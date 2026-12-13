@@ -22,7 +22,7 @@ import { requireUser } from "@/lib/auth/supabase-server";
 import { boundedRead } from "@/lib/api/bounded-read";
 import { warmCardsLater } from "@/lib/og/card-warm";
 import { loadOwnCase, parseCaseId, refuseClosedChallenge } from "@/lib/trophy/cases";
-import { checkChallengePin, parseChallengeRules } from "@/lib/trophy/challenge-rules";
+import { checkChallengePin, countOffTeamPieces, parseChallengeRules } from "@/lib/trophy/challenge-rules";
 import { PANINI_COLLECTION_ID } from "@/lib/trophy/slab-href";
 import { rankFillCandidates, topShotThumbnail, type FillCandidateRow } from "@/lib/trophy/fill-case";
 import { sanitizeTrophyThumbnail } from "@/lib/profile/trophy-thumbnail";
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
 
   const [caseRes, walletsRes, colsRes] = await Promise.all([
     boundedRead(
-      supabase.from("trophy_moments").select("slot, moment_id, edition_id").eq("user_id", user.id).eq("case_id", caseId),
+      supabase.from("trophy_moments").select("slot, moment_id, edition_id, collection_id").eq("user_id", user.id).eq("case_id", caseId),
       `${ROUTE}/entry`
     ),
     boundedRead(supabase.from("saved_wallets").select("wallet_addr").eq("user_id", user.id), `${ROUTE}/wallets`),
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
   if (walletsRes.error) return apiErrorResponse(walletsRes.error, ROUTE);
   if (colsRes.error) return apiErrorResponse(colsRes.error, ROUTE);
 
-  const inCase = (caseRes.data ?? []) as unknown as { slot: number; moment_id: string; edition_id: string | null }[];
+  const inCase = (caseRes.data ?? []) as unknown as { slot: number; moment_id: string; edition_id: string | null; collection_id: string }[];
   const free = [1, 2, 3, 4, 5, 6].filter((s) => !inCase.some((p) => p.slot === s));
   if (free.length === 0) return NextResponse.json({ need: 0, picks: [], short: 0, pinned: 0 });
 
@@ -146,6 +146,15 @@ export async function POST(req: NextRequest) {
     nowMs: Date.now(),
   }) as typeof rows;
 
+  // 2026-12-12 team_minimum: off-team pieces already pinned, then counted up as proposals are accepted, so the
+  // proposal can never break the rule (once the off-team slots are full, only team pieces pass the gate).
+  let offTeamInCase: number | undefined;
+  if (rules.teamMinimum) {
+    const off = await countOffTeamPieces(supabase, rules.teamMinimum, inCase);
+    if (!off.ok) return apiErrorResponse(off.error, ROUTE, UNCHECKED);
+    offTeamInCase = off.n;
+  }
+
   // Gate each proposal exactly as a hand pin is gated, until the free slots are covered.
   const picks: (typeof rows)[number][] = [];
   for (const r of ranked) {
@@ -155,9 +164,13 @@ export async function POST(req: NextRequest) {
       momentId: String(r.moment_id),
       collectionId: String(r.collection_id),
       paniniPlayerName: null,
+      offTeamInCase,
     });
     if (check.kind === "unchecked") return apiErrorResponse(check.error, ROUTE, UNCHECKED);
-    if (check.kind === "eligible") picks.push(r);
+    if (check.kind === "eligible") {
+      picks.push(r);
+      if (offTeamInCase !== undefined && check.onTeam === false) offTeamInCase += 1;
+    }
   }
 
   const short = free.length - picks.length;

@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 4:40 PM PT — ⚡ code — trophy challenges can require N of the 6 slots from one team (`rules.team_minimum`), Top Shot and Panini alike (Cowork cloud; Trevor: "requirements of 3 slots with CJ on the Blazers, and 3 slots of CJ on any team")
+- **What:** `lib/trophy/challenge-rules.ts` parses `team_minimum {count, team_names, franchise_key, label}`. `checkChallengePin` refuses an off-team pin once the case already has 6 − count off-team pieces. Flow team comes from `editions.team_name` (via the case's `wallet_moments_cache` row, never the client's edition_id); Panini team from `panini_team_listings.franchise_keys`. A piece whose team can't be placed counts as off-team. The pin, fill and copy-main routes all pass the case's off-team count; fill and copy-main keep counting as they place pieces.
+- **Tests:** `__tests__/trophy-challenge-rules.test.ts` + 12 `team_minimum` cases. Challenges without the key are unchanged.
+- **Watch:** first CJ challenge (staged inactive) — refusals in the pin route should name the team rule only when 3 off-team pieces are already pinned.
+- **Revert:** revert the code commit; rows with `team_minimum` then fall back to the player rule alone.
+
 ### 2026-12-12 · 3:45 PM PT — 🗄 DB — Top Shot offer pull floors at the lowest recent sale on long-traded editions; the haircut skips offer-pulled prices; 1,505 prices restamped (Cowork cloud; Trevor: "Dig deeper and research more yourself")
 
 - **Why:** Terry Porter The Tour (`76:3057`) — 140 sales, never under $7 — published $2.99 off a $2 open offer (ASK_ONLY $10 pulled; the 11-26 half floor is LOW-only). Trevor pushed back twice ("still feels low if it's never sold that low").

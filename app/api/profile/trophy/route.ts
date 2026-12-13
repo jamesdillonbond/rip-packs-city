@@ -24,7 +24,7 @@ import { logTrophyFunnelEvent } from "@/lib/trophy/funnel-event";
 import { resolvePaniniTrophyCard, type PaniniTrophyCard } from "@/lib/trophy/panini-card";
 import { PANINI_COLLECTION_ID } from "@/lib/trophy/slab-href";
 import { loadOwnCase, parseCaseId, refuseClosedChallenge, scopeToCase, type OwnCase } from "@/lib/trophy/cases";
-import { checkChallengePin, parseChallengeRules } from "@/lib/trophy/challenge-rules";
+import { checkChallengePin, countOffTeamPieces, parseChallengeRules } from "@/lib/trophy/challenge-rules";
 import { warmCardsLater } from "@/lib/og/card-warm";
 
 const BAD_CASE = { error: "caseId must be a trophy case id" };
@@ -162,11 +162,35 @@ export async function POST(req: NextRequest) {
   // CHALLENGE RULES — only for a challenge case, after the Panini card (if any)
   // has been verified, so the player label checked is the server's, never the body's.
   if (challenge) {
-    const check = await checkChallengePin(supabase, parseChallengeRules(challenge.rules), challenge.title, {
+    const rules = parseChallengeRules(challenge.rules);
+    // 2026-12-12 team_minimum: count the case's OTHER pieces that are off the team (the slot being written is
+    // excluded — a replace frees it). Re-resolved server-side; see countOffTeamPieces.
+    let offTeamInCase: number | undefined;
+    if (rules.teamMinimum && scope.caseId) {
+      const others = await supabase
+        .from("trophy_moments")
+        .select("collection_id, moment_id, edition_id")
+        .eq("user_id", user.id)
+        .eq("case_id", scope.caseId)
+        .neq("slot", slot);
+      if (others.error) {
+        console.error("[trophy POST] challenge case read failed");
+        return apiErrorResponse(others.error, "api/profile/trophy", "Couldn't check that against the challenge right now — try again in a moment.");
+      }
+      const off = await countOffTeamPieces(supabase, rules.teamMinimum, others.data ?? []);
+      if (!off.ok) {
+        console.error("[trophy POST] challenge team count failed");
+        return apiErrorResponse(off.error, "api/profile/trophy", "Couldn't check that against the challenge right now — try again in a moment.");
+      }
+      offTeamInCase = off.n;
+    }
+    const check = await checkChallengePin(supabase, rules, challenge.title, {
       userId: user.id,
       momentId: String(momentId),
       collectionId: resolvedCollectionId,
       paniniPlayerName: panini ? panini.playerName : null,
+      paniniEditionId: panini ? panini.editionId : null,
+      offTeamInCase,
     });
     if (check.kind === "unchecked") {
       console.error("[trophy POST] challenge check failed");

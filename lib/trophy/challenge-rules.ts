@@ -24,11 +24,32 @@
 
 import { PANINI_COLLECTION_ID } from "@/lib/trophy/slab-href";
 
+/**
+ * 2026-12-12 (Trevor, the CJ McCollum challenge: "3 slots with CJ on the Blazers, and 3 slots of CJ on any
+ * team"): at least `count` of a case's 6 pieces must be from one team. Stored as
+ *   "team_minimum": { "count": 3, "team_names": ["Portland Trail Blazers"],
+ *                     "franchise_key": "NBA:blazers", "label": "his Blazers years" }
+ * `team_names` is matched against the Flow edition's own team_name; `franchise_key` against the Panini team
+ * walk (panini_team_listings.franchise_keys by psku — Panini `editions` rows carry no team). A piece whose team
+ * we cannot place counts as an any-team piece: it never blocks a collector, it just cannot fill a team slot.
+ * Enforced at pin time — once a case holds 6 - count off-team pieces, only team pieces are accepted — so "a
+ * case is complete with all 6 slots pinned" stays the one completion rule.
+ */
+export interface TeamMinimum {
+  count: number;
+  teamNames: string[];
+  franchiseKey: string | null;
+  label: string;
+}
+
 export interface ChallengeRules {
   playerNames: string[];
   collectionSlugs: string[] | null;
   requireOwned: boolean;
+  teamMinimum: TeamMinimum | null;
 }
+
+const CASE_SLOTS = 6;
 
 /** Parse the stored jsonb, tolerating absent keys (absent = no constraint). */
 export function parseChallengeRules(raw: unknown): ChallengeRules {
@@ -40,7 +61,98 @@ export function parseChallengeRules(raw: unknown): ChallengeRules {
     playerNames: strs(r.player_names),
     collectionSlugs: slugs.length > 0 ? slugs : null,
     requireOwned: r.require_owned === true,
+    teamMinimum: parseTeamMinimum(r.team_minimum, strs),
   };
+}
+
+function parseTeamMinimum(raw: unknown, strs: (v: unknown) => string[]): TeamMinimum | null {
+  if (!raw || typeof raw !== "object") return null;
+  const t = raw as Record<string, unknown>;
+  const count = typeof t.count === "number" && Number.isInteger(t.count) ? t.count : 0;
+  const teamNames = strs(t.team_names);
+  const franchiseKey = typeof t.franchise_key === "string" && t.franchise_key.trim() ? t.franchise_key.trim() : null;
+  // A rule nothing can satisfy, or that asks for more than a case holds, is no rule — never a case no one can finish.
+  if (count < 1 || count > CASE_SLOTS || (teamNames.length === 0 && !franchiseKey)) return null;
+  const label = typeof t.label === "string" && t.label.trim() ? t.label.trim() : teamNames[0] ?? franchiseKey!;
+  return { count, teamNames, franchiseKey, label };
+}
+
+/** The case already holds as many off-team pieces as the rule allows, so the next piece must be on the team. */
+export function teamSlotsFull(tm: TeamMinimum, offTeamInCase: number): boolean {
+  return offTeamInCase >= CASE_SLOTS - tm.count;
+}
+
+export function teamRefusal(challengeTitle: string, tm: TeamMinimum): string {
+  return `${challengeTitle} needs ${tm.count} of your ${CASE_SLOTS} from ${tm.label} — your other ${CASE_SLOTS - tm.count} slots are taken, so this one has to be from ${tm.label}.`;
+}
+
+export type TeamRead = { ok: true; onTeam: boolean } | { ok: false; error: unknown };
+
+/**
+ * Is this piece from the rule's team? Resolved server-side only (never the stored or requested edition id of a
+ * Flow pin, which the client supplies). Not placeable -> onTeam false.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function pieceOnTeam(db: any, tm: TeamMinimum, piece: { collectionId: string; momentId: string; paniniEditionId: string | null }): Promise<TeamRead> {
+  try {
+    if (piece.collectionId === PANINI_COLLECTION_ID) {
+      if (!tm.franchiseKey || !piece.paniniEditionId) return { ok: true, onTeam: false };
+      const l = await db
+        .from("panini_team_listings")
+        .select("sku")
+        .eq("psku", piece.paniniEditionId)
+        .contains("franchise_keys", [tm.franchiseKey])
+        .limit(1);
+      if (l.error) return { ok: false, error: l.error };
+      return { ok: true, onTeam: (l.data ?? []).length > 0 };
+    }
+    if (tm.teamNames.length === 0) return { ok: true, onTeam: false };
+    const wmc = await db
+      .from("wallet_moments_cache")
+      .select("edition_key")
+      .eq("moment_id", piece.momentId)
+      .eq("collection_id", piece.collectionId)
+      .not("edition_key", "is", null)
+      .limit(1);
+    if (wmc.error) return { ok: false, error: wmc.error };
+    const editionKey = (wmc.data?.[0]?.edition_key as string | undefined) ?? null;
+    if (!editionKey) return { ok: true, onTeam: false };
+    const ed = await db
+      .from("editions")
+      .select("team_name")
+      .eq("collection_id", piece.collectionId)
+      .eq("external_id", editionKey)
+      .limit(1);
+    if (ed.error) return { ok: false, error: ed.error };
+    const team = (ed.data?.[0]?.team_name as string | undefined) ?? null;
+    const wanted = new Set(tm.teamNames.map(normalizeName));
+    return { ok: true, onTeam: team != null && wanted.has(normalizeName(team)) };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
+/**
+ * How many of these case pieces are NOT from the rule's team. A Panini row's stored edition_id IS server-derived
+ * (lib/trophy/panini-card.ts); a Flow row's is not, so Flow pieces re-resolve through the wallet index.
+ */
+export async function countOffTeamPieces(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  db: any,
+  tm: TeamMinimum,
+  pieces: readonly { collection_id: string; moment_id: string; edition_id?: string | null }[],
+): Promise<{ ok: true; n: number } | { ok: false; error: unknown }> {
+  let n = 0;
+  for (const p of pieces) {
+    const r = await pieceOnTeam(db, tm, {
+      collectionId: p.collection_id,
+      momentId: String(p.moment_id),
+      paniniEditionId: p.collection_id === PANINI_COLLECTION_ID ? (p.edition_id ?? null) : null,
+    });
+    if (!r.ok) return r;
+    if (!r.onTeam) n += 1;
+  }
+  return { ok: true, n };
 }
 
 export function normalizeName(s: string): string {
@@ -84,7 +196,8 @@ export function describePlayers(names: string[]): string {
 }
 
 export type ChallengeCheck =
-  | { kind: "eligible" }
+  /** `onTeam` is set only when the challenge has a team_minimum — callers that add several pieces count with it. */
+  | { kind: "eligible"; onTeam?: boolean }
   | { kind: "ineligible"; status: number; error: string }
   | { kind: "unchecked"; error: unknown };
 
@@ -94,12 +207,44 @@ export interface ChallengePinInput {
   collectionId: string;
   /** The Panini card's server-derived player label (null when not Panini). */
   paniniPlayerName: string | null;
+  /** The Panini card's server-derived edition (psku) — its team comes from the Panini team walk. */
+  paniniEditionId?: string | null;
+  /**
+   * Off-team pieces ALREADY in the case, not counting the slot this pin replaces (countOffTeamPieces).
+   * Required when the challenge has a team_minimum: a caller that forgets it gets "unchecked" (a retryable
+   * 503), never a silent pass.
+   */
+  offTeamInCase?: number;
 }
 
 /**
  * Check one pin against one challenge's rules. `db` is the service-role client.
  */
 export async function checkChallengePin(
+  db: any,
+  rules: ChallengeRules,
+  challengeTitle: string,
+  input: ChallengePinInput
+): Promise<ChallengeCheck> {
+  const player = await checkChallengePlayer(db, rules, challengeTitle, input);
+  if (player.kind !== "eligible" || !rules.teamMinimum) return player;
+  const tm = rules.teamMinimum;
+  if (typeof input.offTeamInCase !== "number") {
+    return { kind: "unchecked", error: new Error("team_minimum challenge checked without offTeamInCase") };
+  }
+  const team = await pieceOnTeam(db, tm, {
+    collectionId: input.collectionId,
+    momentId: input.momentId,
+    paniniEditionId: input.paniniEditionId ?? null,
+  });
+  if (!team.ok) return { kind: "unchecked", error: team.error };
+  if (!team.onTeam && teamSlotsFull(tm, input.offTeamInCase)) {
+    return { kind: "ineligible", status: 422, error: teamRefusal(challengeTitle, tm) };
+  }
+  return { kind: "eligible", onTeam: team.onTeam };
+}
+
+async function checkChallengePlayer(
   db: any,
   rules: ChallengeRules,
   challengeTitle: string,

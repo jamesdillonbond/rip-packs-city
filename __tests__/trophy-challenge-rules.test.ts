@@ -1,8 +1,10 @@
 import { describe, it, expect } from "vitest"
 import {
   checkChallengePin,
+  countOffTeamPieces,
   parseChallengeRules,
   playerLabelMatches,
+  teamSlotsFull,
 } from "@/lib/trophy/challenge-rules"
 import { PANINI_COLLECTION_ID } from "@/lib/trophy/slab-href"
 
@@ -26,7 +28,7 @@ function fakeDb(tables: Tables, calls: { table: string; filters: any[] }[] = [])
       const rec = { table, filters: [] as any[] }
       calls.push(rec)
       const b: any = {}
-      for (const m of ["select", "eq", "in", "not", "limit", "is", "order"]) {
+      for (const m of ["select", "eq", "in", "not", "limit", "is", "order", "neq", "contains"]) {
         b[m] = (...args: any[]) => {
           rec.filters.push([m, ...args])
           return b
@@ -151,5 +153,122 @@ describe("checkChallengePin — Dame Time", () => {
       paniniPlayerName: "Jrue Holiday",
     })
     expect(no.kind).toBe("ineligible")
+  })
+})
+
+
+// 2026-12-12 (Trevor): the CJ McCollum challenge — "3 slots with CJ on the Blazers, and 3 slots of CJ on any team".
+describe("team_minimum — at least 3 of the 6 from his Blazers years", () => {
+  const CJ = parseChallengeRules({
+    player_names: ["CJ McCollum"],
+    collection_slugs: ["nba_top_shot", "panini_blockchain"],
+    require_owned: true,
+    team_minimum: { count: 3, team_names: ["Portland Trail Blazers"], franchise_key: "NBA:blazers", label: "his Blazers years" },
+  })
+  const cjOn = (team: string | null): Tables => ({
+    ...happy,
+    editions: { data: [{ player_name: "CJ McCollum", team_name: team }], error: null },
+  })
+
+  it("parses the rule; a rule no case can satisfy is no rule", () => {
+    expect(CJ.teamMinimum).toEqual({ count: 3, teamNames: ["Portland Trail Blazers"], franchiseKey: "NBA:blazers", label: "his Blazers years" })
+    expect(parseChallengeRules({ team_minimum: { count: 7, team_names: ["X"] } }).teamMinimum).toBeNull()
+    expect(parseChallengeRules({ team_minimum: { count: 3 } }).teamMinimum).toBeNull()
+    expect(parseChallengeRules({}).teamMinimum).toBeNull()
+  })
+
+  it("off-team slots fill at 6 - count", () => {
+    expect(teamSlotsFull(CJ.teamMinimum!, 2)).toBe(false)
+    expect(teamSlotsFull(CJ.teamMinimum!, 3)).toBe(true)
+  })
+
+  it("a Pelicans CJ is eligible while an any-team slot is open, and says it is off-team", async () => {
+    const r = await checkChallengePin(fakeDb(cjOn("New Orleans Pelicans")), CJ, "CJ Comes Home", { ...input, offTeamInCase: 2 })
+    expect(r).toEqual({ kind: "eligible", onTeam: false })
+  })
+
+  it("once 3 off-team pieces are in, a Pelicans CJ is refused with the reason", async () => {
+    const r = await checkChallengePin(fakeDb(cjOn("New Orleans Pelicans")), CJ, "CJ Comes Home", { ...input, offTeamInCase: 3 })
+    expect(r.kind).toBe("ineligible")
+    if (r.kind === "ineligible") expect(r.error).toMatch(/3 of your 6 from his Blazers years/)
+  })
+
+  it("a Blazers CJ is always eligible, even with the off-team slots full", async () => {
+    const r = await checkChallengePin(fakeDb(cjOn("Portland Trail Blazers")), CJ, "CJ Comes Home", { ...input, offTeamInCase: 3 })
+    expect(r).toEqual({ kind: "eligible", onTeam: true })
+  })
+
+  it("a CJ whose team we cannot place counts as off-team (never a Blazers slot)", async () => {
+    const r = await checkChallengePin(fakeDb(cjOn(null)), CJ, "CJ Comes Home", { ...input, offTeamInCase: 3 })
+    expect(r.kind).toBe("ineligible")
+  })
+
+  it("⚠ a caller that forgets offTeamInCase gets 'unchecked', never a silent pass", async () => {
+    const r = await checkChallengePin(fakeDb(cjOn("New Orleans Pelicans")), CJ, "CJ Comes Home", input)
+    expect(r.kind).toBe("unchecked")
+  })
+
+  it("⚠ a failed team read is 'unchecked'", async () => {
+    const tables = { ...cjOn("Portland Trail Blazers") }
+    let n = 0
+    const db = {
+      from(table: string) {
+        const b: any = {}
+        for (const m of ["select", "eq", "in", "not", "limit", "is", "order", "neq", "contains"]) b[m] = () => b
+        b.then = (resolve: any) => {
+          // the player check reads editions first; the team read is the second editions read
+          if (table === "editions" && ++n === 2) return resolve({ data: null, error: new Error("boom") })
+          return resolve(tables[table] ?? { data: [], error: null })
+        }
+        return b
+      },
+    }
+    expect((await checkChallengePin(db, CJ, "CJ Comes Home", { ...input, offTeamInCase: 0 })).kind).toBe("unchecked")
+  })
+
+  it("a Panini card's team comes from the Panini team walk by its psku", async () => {
+    const calls: { table: string; filters: any[] }[] = []
+    const tables: Tables = {
+      collections: { data: [{ slug: "panini_blockchain" }], error: null },
+      panini_team_listings: { data: [{ sku: "s1" }], error: null },
+    }
+    const r = await checkChallengePin(fakeDb(tables, calls), CJ, "CJ Comes Home", {
+      userId: "u1", momentId: "s1", collectionId: PANINI_COLLECTION_ID, paniniPlayerName: "CJ McCollum",
+      paniniEditionId: "packcard-1_2_3_4", offTeamInCase: 3,
+    })
+    expect(r).toEqual({ kind: "eligible", onTeam: true })
+    const l = calls.find((c) => c.table === "panini_team_listings")!
+    expect(l.filters).toContainEqual(["eq", "psku", "packcard-1_2_3_4"])
+    expect(l.filters).toContainEqual(["contains", "franchise_keys", ["NBA:blazers"]])
+  })
+
+  it("a Panini card not in the team walk is off-team", async () => {
+    const tables: Tables = {
+      collections: { data: [{ slug: "panini_blockchain" }], error: null },
+      panini_team_listings: { data: [], error: null },
+    }
+    const r = await checkChallengePin(fakeDb(tables), CJ, "CJ Comes Home", {
+      userId: "u1", momentId: "s1", collectionId: PANINI_COLLECTION_ID, paniniPlayerName: "CJ McCollum",
+      paniniEditionId: "packcard-9", offTeamInCase: 3,
+    })
+    expect(r.kind).toBe("ineligible")
+  })
+
+  it("countOffTeamPieces re-resolves Flow pieces through the wallet index, not their stored edition_id", async () => {
+    const calls: { table: string; filters: any[] }[] = []
+    const off = await countOffTeamPieces(fakeDb(cjOn("New Orleans Pelicans"), calls), CJ.teamMinimum!, [
+      { collection_id: TS, moment_id: "m1", edition_id: "forged:1" },
+      { collection_id: TS, moment_id: "m2", edition_id: "forged:2" },
+    ])
+    expect(off).toEqual({ ok: true, n: 2 })
+    const eds = calls.filter((c) => c.table === "editions")
+    expect(eds.every((c) => !c.filters.some((f) => f[2] === "forged:1" || f[2] === "forged:2"))).toBe(true)
+  })
+
+  it("a challenge with no team rule is unchanged (no onTeam, no extra reads)", async () => {
+    const calls: { table: string; filters: any[] }[] = []
+    const r = await checkChallengePin(fakeDb(happy, calls), DAME, "Dame Time", input)
+    expect(r).toEqual({ kind: "eligible" })
+    expect(calls.filter((c) => c.table === "editions")).toHaveLength(1)
   })
 })

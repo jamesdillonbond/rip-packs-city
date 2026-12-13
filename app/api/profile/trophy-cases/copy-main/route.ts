@@ -24,7 +24,7 @@ import { requireUser } from "@/lib/auth/supabase-server";
 import { boundedRead } from "@/lib/api/bounded-read";
 import { warmCardsLater } from "@/lib/og/card-warm";
 import { loadOwnCase, parseCaseId, refuseClosedChallenge } from "@/lib/trophy/cases";
-import { checkChallengePin, parseChallengeRules } from "@/lib/trophy/challenge-rules";
+import { checkChallengePin, countOffTeamPieces, parseChallengeRules } from "@/lib/trophy/challenge-rules";
 import { resolvePaniniTrophyCard } from "@/lib/trophy/panini-card";
 import { PANINI_COLLECTION_ID } from "@/lib/trophy/slab-href";
 
@@ -85,17 +85,25 @@ export async function POST(req: NextRequest) {
       `${ROUTE}/main`
     ),
     boundedRead(
-      supabase.from("trophy_moments").select("slot, moment_id, collection_id").eq("user_id", user.id).eq("case_id", caseId),
+      supabase.from("trophy_moments").select("slot, moment_id, collection_id, edition_id").eq("user_id", user.id).eq("case_id", caseId),
       `${ROUTE}/entry`
     ),
   ]);
   if (mainRes.error) return apiErrorResponse(mainRes.error, ROUTE);
   if (caseRes.error) return apiErrorResponse(caseRes.error, ROUTE);
 
-  const inCase = (caseRes.data ?? []) as unknown as { slot: number; moment_id: string; collection_id: string }[];
+  const inCase = (caseRes.data ?? []) as unknown as { slot: number; moment_id: string; collection_id: string; edition_id: string | null }[];
   const held = new Set(inCase.map((p) => `${p.collection_id}:${p.moment_id}`));
   const free = [1, 2, 3, 4, 5, 6].filter((s) => !inCase.some((p) => p.slot === s));
   const rules = parseChallengeRules(challenge.rules);
+
+  // 2026-12-12 team_minimum: off-team pieces already in the entry, counted up as pieces are copied.
+  let offTeamInCase: number | undefined;
+  if (rules.teamMinimum) {
+    const off = await countOffTeamPieces(supabase, rules.teamMinimum, inCase);
+    if (!off.ok) return apiErrorResponse(off.error, ROUTE, "Couldn't check your pieces against the challenge right now — try again in a moment.");
+    offTeamInCase = off.n;
+  }
 
   const rows: Record<string, unknown>[] = [];
   const skipped: { slot: number; player_name: string | null; reason: string }[] = [];
@@ -104,6 +112,7 @@ export async function POST(req: NextRequest) {
     if (rows.length >= free.length) break; // entry is full
 
     let paniniPlayerName: string | null = null;
+    let paniniEditionId: string | null = null;
     if (pin.collection_id === PANINI_COLLECTION_ID) {
       const res = await resolvePaniniTrophyCard(supabase, user.id, String(pin.moment_id));
       if (!res.ok) return apiErrorResponse(res.error, ROUTE, "Couldn't verify your Panini cards right now — try again in a moment.");
@@ -112,6 +121,7 @@ export async function POST(req: NextRequest) {
         continue;
       }
       paniniPlayerName = res.card.playerName;
+      paniniEditionId = res.card.editionId;
     }
 
     const check = await checkChallengePin(supabase, rules, challenge.title, {
@@ -119,6 +129,8 @@ export async function POST(req: NextRequest) {
       momentId: String(pin.moment_id),
       collectionId: String(pin.collection_id),
       paniniPlayerName,
+      paniniEditionId,
+      offTeamInCase,
     });
     if (check.kind === "unchecked") {
       return apiErrorResponse(check.error, ROUTE, "Couldn't check your pieces against the challenge right now — try again in a moment.");
@@ -127,6 +139,8 @@ export async function POST(req: NextRequest) {
       skipped.push({ slot: pin.slot, player_name: pin.player_name, reason: check.error });
       continue;
     }
+
+    if (offTeamInCase !== undefined && check.onTeam === false) offTeamInCase += 1;
 
     const row: Record<string, unknown> = { user_id: user.id, case_id: caseId, slot: free[rows.length], pinned_at: new Date().toISOString() };
     for (const k of COPIED) row[k] = pin[k] ?? null;
