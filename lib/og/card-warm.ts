@@ -17,6 +17,7 @@ import { boundedRead } from "@/lib/api/bounded-read"
 import { ogProfileCardPath, ogTrophyCaseCardPath, pinsToken } from "@/lib/og/card-url"
 import { challengeCaseOgPath } from "@/lib/trophy/challenge-link"
 import { challengeBoardToken } from "@/lib/trophy/challenge-copy"
+import { CHALLENGE_PROBE_ENTRIES } from "@/lib/trophy/challenge-probe"
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"
 
@@ -47,7 +48,7 @@ export async function cardPathsAfterPinChange(db: any, userId: string, caseId: s
   if (pins.error) return []
   const paths = [challengeCaseOgPath(username, slug, pinsToken(pins.data as any))]
   // The challenge BOARD card changed too (#239): warm it at its new token.
-  const board = await read(db.rpc("get_trophy_challenge_entries", { p_slug: slug, p_limit: 6 }), "board")
+  const board = await read(db.rpc("get_trophy_challenge_entries", { p_slug: slug, p_limit: CHALLENGE_PROBE_ENTRIES }), "board")
   const bt = board.error ? null : challengeBoardToken(board.data)
   if (bt) paths.push(`/api/og/trophy-challenge/${encodeURIComponent(slug)}?s=${bt}`)
   return paths

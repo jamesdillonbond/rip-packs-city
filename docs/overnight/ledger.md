@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 7:47 PM PT — ⚡ code — challenge board card shows a FIXED showcase case instead of blank slots (Trevor: "Omg no not the blank boxes")
+
+- **What:** reverts the slot-grid card from the entry below. A challenge can name the case its card always shows: `rules.card_showcase_username` (3J → jamesdillonbond, set 12-12). `showcaseEntry()` finds it in the entries payload; the card draws that case (title, rule, Top Shot + Panini, ENTER FREE, the six pieces) and never switches to a new entrant. `challengeBoardToken` hashes the challenge + only that case's pins. `CHALLENGE_PROBE_ENTRIES` 6 → 48 (route, page probe and warm read the same payload so the showcase is found wherever it sits).
+- **Data:** `update trophy_challenges set rules = rules || '{"card_showcase_username":"jamesdillonbond"}' where slug='blazers-legends-3j'`. Revert: `rules - 'card_showcase_username'`.
+- **Tests:** `trophy-challenge-link-preview` (showcase pick + slot order; token moves only with the showcase case), probe limit test.
+- **Revert:** `git revert` this commit + the data revert above.
+
 ### 2026-12-12 · 7:39 PM PT — ⚡ code — challenge board link preview is static: title, rule and the six slots, no close time, no entries (Trevor: "Take the close time off"; "Why does link preview show peanpean's? Should show almost a static one that shouldn't change")
 
 - **What:** `app/api/og/trophy-challenge/[slug]/route.tsx` — new `renderStatic` (title, rule line, "Top Shot Moments + Panini cards", ENTER FREE chip, a 3×2 slot grid: the team-minimum slots in red with the team label, the rest "ANY TEAM"); used whenever the challenge has a one-player rule. `closesLine` is no longer drawn on any card (helper kept). `lib/trophy/challenge-copy.ts` `challengeBoardToken` now hashes only the challenge's title/tagline/rules + "static-v1", so new entries keep the same URL and X/Discord keep one preview.

@@ -18,10 +18,17 @@ export function challengeBoardToken(raw: unknown): string | null {
   if (!d || !Array.isArray(d.entries)) return null
   const c = d.challenge ?? {}
   const content = JSON.stringify([c.title ?? null, c.tagline ?? null, c.rules ?? null])
-  return pinsToken([
+  const pins: { slot: number; moment_id: string }[] = [
     { slot: 1, moment_id: content },
-    { slot: 997, moment_id: "static-v1" },
-  ])
+    { slot: 997, moment_id: "showcase-v1" },
+  ]
+  // The showcase case is the only entry the card draws, so only its pins move the token.
+  const want = (c.rules as any)?.card_showcase_username
+  const e = typeof want === "string"
+    ? (d.entries as any[]).find((x) => String(x?.username ?? "").toLowerCase() === want.trim().toLowerCase())
+    : null
+  for (const s of Array.isArray(e?.slabs) ? e.slabs : []) pins.push({ slot: 10 + Number(s?.slot ?? 0), moment_id: String(s?.moment_id ?? "") })
+  return pinsToken(pins)
 }
 
 export function challengeDescription(p: { tagline: string | null; entryCount?: number | null } | null): string {

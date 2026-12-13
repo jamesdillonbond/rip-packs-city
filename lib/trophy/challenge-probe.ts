@@ -26,7 +26,8 @@ export type ChallengeProbe =
 
 export const CHALLENGE_PROBE_TIMEOUT_MS = 3000
 /** Six, not one (2026-11-07, #239): the board card's token needs the entries it draws. */
-export const CHALLENGE_PROBE_ENTRIES = 6
+// 48 (was 6, 12-12): the card reads the showcase case wherever it sits among the entries.
+export const CHALLENGE_PROBE_ENTRIES = 48
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function probeTrophyChallenge(db: any, slug: string): Promise<ChallengeProbe> {

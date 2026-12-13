@@ -23,6 +23,7 @@ import { boundedRead } from "@/lib/api/bounded-read"
 import { ogImageDataUriSlots } from "@/lib/og/img-data"
 import { brandFonts, brandFamilies, OG_CACHE_HEADERS, ogCacheHeaders, type OgFont } from "@/lib/og/brand-fonts"
 import { fullCardHeaders, ogCardKey, serveStoredCard } from "@/lib/og/card-store"
+import { CHALLENGE_PROBE_ENTRIES } from "@/lib/trophy/challenge-probe"
 import { cleanCardToken } from "@/lib/og/card-url"
 import { hiResThumb, tierAccent } from "@/lib/trophy/slab-style"
 import { isChallengeSlug } from "@/lib/trophy/challenge-link"
@@ -37,7 +38,7 @@ type Entry = { username: string; slab: Record<string, unknown> | null }
 /** The leading entry's whole case — what a 1–3 entry board shows instead of one lonely slab (12-12). */
 type Lead = { username: string; slabs: Record<string, unknown>[] }
 export type ChallengeCardData =
-  | { kind: "ok"; title: string; tagline: string | null; entryCount: number; entries: Entry[]; lead: Lead | null; ruleLine: string | null; closesLine: string | null; teamSlots: { count: number; label: string } | null }
+  | { kind: "ok"; title: string; tagline: string | null; entryCount: number; entries: Entry[]; lead: Lead | null; showcase: Lead | null; ruleLine: string | null; closesLine: string | null }
   | { kind: "missing" }
   | { kind: "failed" }
 
@@ -60,7 +61,7 @@ export function challengeCardData(raw: unknown): ChallengeCardData {
     kind: "ok", title, tagline: typeof d.challenge?.tagline === "string" ? d.challenge.tagline : null, entryCount, entries, lead,
     // No close time on the card (Trevor, 2026-12-12: "Take the close time off"). The
     // board page still shows when it closes; closesLine() stays for that copy.
-    ruleLine: ruleLine(d.challenge?.rules), closesLine: null, teamSlots: teamSlots(d.challenge?.rules),
+    ruleLine: ruleLine(d.challenge?.rules), closesLine: null, showcase: showcaseEntry(d),
   }
 }
 
@@ -72,11 +73,15 @@ export function ruleLine(rules: unknown): string | null {
   return `6 ${r.playerNames[0]} pieces${tm ? ` · ${tm.count} from ${tm.label}` : ""}`
 }
 
-/** The team-minimum slots for the static card's slot grid: { 3, "BLAZERS YEARS" }. Null: no team rule. */
-export function teamSlots(rules: unknown): { count: number; label: string } | null {
-  const tm = parseChallengeRules(rules).teamMinimum
-  if (!tm || !(tm.count > 0)) return null
-  return { count: Math.min(6, tm.count), label: tm.label.replace(/^(his|her|their)\s+/i, "").toUpperCase() }
+/** The case a challenge's card always shows (rules.card_showcase_username), with its pieces in slot order. */
+export function showcaseEntry(d: { challenge?: any; entries?: unknown }): Lead | null {
+  const want = d.challenge?.rules?.card_showcase_username
+  if (typeof want !== "string" || !want.trim() || !Array.isArray(d.entries)) return null
+  const e = (d.entries as any[]).find((x) => String(x?.username ?? "").toLowerCase() === want.trim().toLowerCase())
+  if (!e) return null
+  const slabs = (Array.isArray(e.slabs) ? e.slabs : []).filter((s: any) => s?.thumbnail_url)
+  slabs.sort((a: any, b: any) => (a.slot ?? 9) - (b.slot ?? 9))
+  return slabs.length ? { username: String(e.username), slabs: slabs.slice(0, 6) } : null
 }
 
 /** "Closes Mon, Dec 14 · 6:00 PM PT" — true before and after the open, so a stored card never goes stale on it. */
@@ -205,87 +210,12 @@ async function renderShowcase(
   )
 }
 
-function renderStatic(
-  slug: string,
-  card: Extract<ChallengeCardData, { kind: "ok" }>,
-  fonts: OgFont[] | undefined,
-  fam: ReturnType<typeof brandFamilies>,
-): Response {
-  const ts = card.teamSlots
-  const w = 150
-  const h = 170
-  return new ImageResponse(
-    (
-      <div
-        style={{
-          width: "100%", height: "100%", display: "flex", flexDirection: "column", padding: "44px 48px 36px",
-          background: "linear-gradient(135deg, #080808 0%, #14100f 55%, #1a0d0b 100%)", fontFamily: fam.display, color: "#fff",
-        }}
-      >
-        <div style={{ display: "flex", flex: 1 }}>
-          <div style={{ display: "flex", flexDirection: "column", width: 600, paddingRight: 24 }}>
-            <div style={{ display: "flex", color: RED, fontSize: 20, letterSpacing: 6, fontWeight: 900 }}>TROPHY CASE CHALLENGE</div>
-            <div style={{ display: "flex", flexWrap: "wrap", fontSize: 76, fontWeight: 900, letterSpacing: 2, lineHeight: 1, marginTop: 10 }}>
-              {card.title.toUpperCase()}
-            </div>
-            {card.ruleLine ? (
-              <div style={{ display: "flex", flexWrap: "wrap", fontSize: 34, fontWeight: 900, letterSpacing: 1, lineHeight: 1.15, marginTop: 26 }}>
-                {card.ruleLine.toUpperCase()}
-              </div>
-            ) : card.tagline ? (
-              <div style={{ display: "flex", fontSize: 24, color: "rgba(255,255,255,0.75)", marginTop: 22, fontFamily: fam.mono }}>{card.tagline.slice(0, 90)}</div>
-            ) : null}
-            <div style={{ display: "flex", fontSize: 22, color: "rgba(255,255,255,0.6)", marginTop: 14, fontFamily: fam.mono }}>
-              Top Shot Moments + Panini cards
-            </div>
-            <div style={{ display: "flex", marginTop: 30 }}>
-              <div style={{ display: "flex", padding: "10px 18px", borderRadius: 999, border: `2px solid ${RED}`, fontSize: 20, fontWeight: 900, letterSpacing: 3 }}>
-                ENTER FREE ON RIP PACKS CITY
-              </div>
-            </div>
-          </div>
-          <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "center" }}>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 14, width: 3 * w + 2 * 14 + 4, justifyContent: "center" }}>
-              {Array.from({ length: 6 }, (_, i) => {
-                const team = ts ? i < ts.count : false
-                return (
-                  <div
-                    key={i}
-                    style={{
-                      display: "flex", flexDirection: "column", width: w, height: h, borderRadius: 14, padding: "12px 14px",
-                      justifyContent: "space-between",
-                      border: team ? `4px solid ${RED}` : "3px solid rgba(255,255,255,0.55)",
-                      background: team ? "rgba(224,58,47,0.22)" : "rgba(255,255,255,0.04)",
-                    }}
-                  >
-                    <div style={{ display: "flex", fontSize: 18, fontFamily: fam.mono, color: team ? RED : "rgba(255,255,255,0.6)" }}>
-                      {String(i + 1).padStart(2, "0")}
-                    </div>
-                    <div style={{ display: "flex", flexWrap: "wrap", fontSize: 22, fontWeight: 900, letterSpacing: 1, lineHeight: 1.05 }}>
-                      {ts ? (team ? ts.label : "ANY TEAM") : "ANY TEAM"}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 18, fontFamily: fam.mono, color: "rgba(255,255,255,0.5)" }}>
-          <div style={{ display: "flex" }}>rippackscity.com/trophy-challenges/{slug}</div>
-          <div style={{ display: "flex", color: RED }}>RIP PACKS CITY</div>
-        </div>
-      </div>
-    ),
-    { width: 1200, height: 630, ...(fonts ? { fonts } : {}), headers: { ...ogCacheHeaders(false), ...fullCardHeaders(true) } },
-  )
-}
-
 export async function renderChallengeCard(slug: string): Promise<Response> {
   const fonts = await brandFonts()
   const fam = brandFamilies(fonts)
   try {
     const { data, error } = await boundedRead(
-      (supabaseAnon as any).rpc("get_trophy_challenge_entries", { p_slug: slug, p_limit: 6 }),
+      (supabaseAnon as any).rpc("get_trophy_challenge_entries", { p_slug: slug, p_limit: CHALLENGE_PROBE_ENTRIES }),
       "og/trophy-challenge/get_trophy_challenge_entries",
     )
     if (error) return renderFallback(fonts, fam.display)
@@ -293,9 +223,10 @@ export async function renderChallengeCard(slug: string): Promise<Response> {
     if (card.kind !== "ok") return renderFallback(fonts, fam.display)
 
     // 12-12 (Trevor: "Why does link preview show peanpean's? Should show almost a static one that
-    // shouldn't change"): the board card is the challenge, not its entries — title, rule, and the six
-    // slots. The entry layouts below are kept for a challenge with no one-player rule to draw.
-    if (card.ruleLine) return renderStatic(slug, card, fonts, fam)
+    // shouldn't change", then "not the blank boxes"): a challenge can name the case its card always
+    // shows (rules.card_showcase_username — the host's own entry). That card is fixed: the same six
+    // pieces whoever enters next. Without one, the entry layouts below.
+    if (card.showcase) return renderShowcase(slug, card, card.showcase, fonts, fam)
     if (card.entryCount >= 1 && card.entryCount <= 3 && card.lead) return renderShowcase(slug, card, card.lead, fonts, fam)
 
     const withArt = card.entries.filter((e) => e.slab)

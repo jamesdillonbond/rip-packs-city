@@ -24,7 +24,7 @@ describe("probeTrophyChallenge", () => {
     const d = db(Promise.resolve({ data: null, error: null }))
     expect(await probeTrophyChallenge(d, "no-such")).toEqual({ kind: "missing" })
     // p_limit 6 since 2026-11-07 (#239): the board card token needs the six entries it draws.
-    expect(d.rpc).toHaveBeenCalledWith("get_trophy_challenge_entries", { p_slug: "no-such", p_limit: 6 })
+    expect(d.rpc).toHaveBeenCalledWith("get_trophy_challenge_entries", { p_slug: "no-such", p_limit: 48 })
   })
 
   it("an errored read is 'unknown', NOT 'missing'", async () => {

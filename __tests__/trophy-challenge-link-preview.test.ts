@@ -18,7 +18,7 @@ vi.mock("@/lib/og/img-data", () => ({
   },
 }))
 
-import { challengeCardData, closesLine, entryLine, renderChallengeCard, ruleLine, teamSlots } from "@/app/api/og/trophy-challenge/[slug]/route"
+import { challengeCardData, closesLine, entryLine, renderChallengeCard, ruleLine, showcaseEntry } from "@/app/api/og/trophy-challenge/[slug]/route"
 import { generateMetadata } from "@/app/trophy-challenges/[slug]/page"
 
 const payload = (n: number) => ({
@@ -125,6 +125,13 @@ describe("board card token — static since 12-12", () => {
     expect(challengeBoardToken(null)).toBeNull()
     expect(challengeBoardToken({ challenge: {} })).toBeNull()
   })
+  it("with a showcase case, only that case's pins move it", () => {
+    const ch = { title: "3J", rules: { card_showcase_username: "host" } }
+    const host = { username: "host", slabs: [{ slot: 1, moment_id: "h1" }] }
+    const t = challengeBoardToken({ challenge: ch, entries: [host] })
+    expect(challengeBoardToken({ challenge: ch, entries: [{ username: "new", slabs: [{ slot: 1, moment_id: "n1" }] }, host] })).toBe(t)
+    expect(challengeBoardToken({ challenge: ch, entries: [{ ...host, slabs: [{ slot: 1, moment_id: "h9" }] }] })).not.toBe(t)
+  })
 })
 
 describe("the empty card's rule and close lines (12-12)", () => {
@@ -138,9 +145,17 @@ describe("the empty card's rule and close lines (12-12)", () => {
     expect(closesLine("2026-12-15T02:00:00+00:00")).toBe("Closes Mon, Dec 14 · 6:00 PM PT")
     expect(closesLine(null)).toBeNull()
   })
-  it("the slot grid reads the team minimum (label without 'his'), and nothing when there is no team rule", () => {
-    expect(teamSlots({ player_names: ["CJ McCollum"], team_minimum: { count: 3, team_names: ["Portland Trail Blazers"], label: "his Blazers years" } }))
-      .toEqual({ count: 3, label: "BLAZERS YEARS" })
-    expect(teamSlots({ player_names: ["Damian Lillard"] })).toBeNull()
+  it("the card's showcase is the named case, in slot order — never whoever entered first", () => {
+    const d = { challenge: { title: "3J", rules: { card_showcase_username: "Host" } }, entries: [
+      { username: "first", slabs: [{ slot: 1, moment_id: "f1", thumbnail_url: "https://img/f1.png" }] },
+      { username: "host", slabs: [{ slot: 2, moment_id: "h2", thumbnail_url: "https://img/h2.png" }, { slot: 1, moment_id: "h1", thumbnail_url: "https://img/h1.png" }] },
+    ] }
+    const sc = showcaseEntry(d)
+    expect(sc?.username).toBe("host")
+    expect(sc?.slabs.map((s: any) => s.moment_id)).toEqual(["h1", "h2"])
+    expect(showcaseEntry({ ...d, challenge: { title: "3J", rules: {} } })).toBeNull()
+    expect(showcaseEntry({ ...d, entries: [d.entries[0]] })).toBeNull()
+    const card = challengeCardData({ ...d, entry_count: 2 })
+    expect(card.kind === "ok" && card.showcase?.username).toBe("host")
   })
 })
