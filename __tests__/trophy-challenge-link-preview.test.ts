@@ -99,7 +99,8 @@ describe("the board's preview metadata", () => {
     expect(m.openGraph.images[0].url).toBe(`https://www.rippackscity.com/api/og/trophy-challenge/dame-time?s=${challengeBoardToken(payload(4))}`)
     expect(m.twitter.images[0].url).toBe(m.openGraph.images[0].url)
     expect(m.twitter.card).toBe("summary_large_image")
-    expect(m.openGraph.url).toBe(m.alternates.canonical)
+    // og:url = canonical + the card version, so X re-fetches a changed card (12-12); canonical stays plain.
+    expect(m.openGraph.url).toBe(`${m.alternates.canonical}?v=${challengeBoardToken(payload(4))}`)
     expect(m.description).toBe("Six Dame pieces. Enter free on Rip Packs City.")
   })
   it("the description never states how many have entered (Trevor 12-12), read or not", () => {

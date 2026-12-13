@@ -59,7 +59,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       type: "website",
       locale: "en_US",
       siteName: "Rip Packs City",
-      url: canonical,
+      // 12-12 (Trevor: the X composer kept the OLD card for the plain link, and for ?utm_source=x too):
+      // X keys its card cache on og:url, so og:url carries the card version — a new card is a new
+      // og:url every cache re-fetches. The canonical (SEO) stays the plain URL.
+      url: token ? `${canonical}?v=${token}` : canonical,
       title: `${title} | Rip Packs City`,
       description,
       images: [{ url: image, width: 1200, height: 630, alt }],

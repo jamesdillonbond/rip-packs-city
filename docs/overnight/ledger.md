@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 8:28 PM PT — ⚡ code — challenge board og:url carries the card version (Trevor: the X composer kept showing the old 3J card, even with ?utm_source=x)
+
+- **What:** `app/trophy-challenges/[slug]/page.tsx` og:url = canonical + `?v=<card token>`; canonical unchanged. X keys its card cache on og:url, so it served the card it fetched for the plain URL earlier tonight (close time + peanpean's entry) for every variant. A new card version is now a new og:url.
+- **Revert:** `git revert` this commit.
+
 ### 2026-12-12 · 8:21 PM PT — ⚡ code — 3J email: no rarity tiers in the chase list (Trevor, after the test send: "Get rid of the rarity tier mention in the chase section, but looks good to go")
 
 - **What:** `CHALLENGE_LAUNCH_CONTENT["blazers-legends-3j"].chase` drops Legendary/Rare; series and serials stay. Test pins no tier words. Test copy went to Trevor's account email at ~8:20 PM PT (Resend 01a26da0…).
