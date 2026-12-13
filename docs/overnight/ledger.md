@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 11:40 PM PT — 🔧 tooling — preflight says a zero-path run checked NOTHING (it read as a pass after the 3J wallet-first push)
+- **Why:** run after `git push`, preflight diffs against an origin/main that already holds the change, finds 0 paths, and printed "docs-only change … Nothing heavy to run" with exit 0 — a run that inspected nothing, worded as a pass.
+- **What:** `scripts/preflight.mjs` `nothingToCheckNote()` (pure) prints "this run checked NOTHING … the CI run on that commit is the check" for 0 paths; pinned in `pre-commit-and-preflight.test.ts` (planted defect caught). Full preflight green before this push. Lesson in testing-and-ci.md (end); session entry in docs/sessions/2026-12.md.
+- **Revert:** `git revert <this commit>`.
+
 ### 2026-12-12 · 11:13 PM PT — ⚡ code — Challenge link with no wallet: the wallet form comes first, the picker waits (3J: both new collectors hit an empty picker)
 - **Why:** 3J brought 2 brand-new collectors (jammerz from X at 10:07 PM PT, chewiewoolf at 10:30 PM PT). Both signed in, landed on the Trophy tab with no wallet, and the Challenge link opened an EMPTY picker twice before each found the wallet form, which renders only on Overview. jammerz took ~11 min to finish; chewiewoolf ~3.
 - **What:** `DashboardClient.tsx` renders the existing `SignInBanner` above the Challenge entry on the Trophy tab when a Challenge link arrives with no wallet (copy: "Enter <Challenge> · Add Your Wallet First"), and holds `openRequest` while the wallet read is in flight. `TrophyCasesPanel.tsx` holds the request while `savedChains` is a KNOWN-empty list (null = unknown still proceeds, as pinned) and opens the picker on its own once a wallet saves. 1 new test; planted defect caught. tsc + lint ratchet (150) green.
