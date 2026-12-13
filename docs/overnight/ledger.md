@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 7:51 PM PT — ⚡ code + 🗄 migration — 3J launch email, ready to send on Trevor's go (Trevor: "We also need to prep an email blast")
+
+- **What:** `lib/emails/challenge-launch-email.ts` (branded template; copy per slug in `CHALLENGE_LAUNCH_CONTENT`, 3J only; series on every repeat set; hero = the board link-preview card) and `POST /api/admin/email-blast/challenge` (RPC_ADMIN_TOKEN; modes `dry_run` / `test` / `send`). Audience = confirmed-email accounts minus `internal_accounts`, minus anyone already entered in the challenge, minus unsubscribed. Each recipient is claimed in `alert_deliveries` ('challenge_launch', subject = slug, bucket 'launch') before the send; failed sends release. Refuses to send without the postal address. Paced 550 ms per send. Logs pipeline `challenge-launch-email`.
+- **Migration:** `20261213034915_audit_20261212_alert_deliveries_allow_challenge_launch` (adds 'challenge_launch' to the alert_kind CHECK; applied live). Revert: re-add the six-value CHECK after deleting any 'challenge_launch' rows.
+- **Not sent.** Nothing sends until an admin posts `mode: "send"`.
+- **Tests:** `challenge-launch-email` (series, footer, unsubscribe, no counts, auth/slug/mode refusals).
+- **Revert:** `git revert` this commit + the migration revert.
+
 ### 2026-12-12 · 7:47 PM PT — ⚡ code — challenge board card shows a FIXED showcase case instead of blank slots (Trevor: "Omg no not the blank boxes")
 
 - **What:** reverts the slot-grid card from the entry below. A challenge can name the case its card always shows: `rules.card_showcase_username` (3J → jamesdillonbond, set 12-12). `showcaseEntry()` finds it in the entries payload; the card draws that case (title, rule, Top Shot + Panini, ENTER FREE, the six pieces) and never switches to a new entrant. `challengeBoardToken` hashes the challenge + only that case's pins. `CHALLENGE_PROBE_ENTRIES` 6 → 48 (route, page probe and warm read the same payload so the showcase is found wherever it sits).
