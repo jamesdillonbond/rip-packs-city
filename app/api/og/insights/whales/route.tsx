@@ -1,8 +1,10 @@
 // app/api/og/insights/whales/route.tsx
 //
 // Open Graph card for /insights/whales. 1200x630 PNG via next/og. Shows the live
-// headline (whales tracked, active this week, spent this week) and the week's top
-// spender, read from the public route. A failed read renders "—" for every value,
+// headline (whales tracked, active this week, spent this week), read from the public
+// route. It names NO collector: X shows this card under @RipPacksCity posts, and the
+// account never names a collector outside the Monday / big-sale posts (Trevor,
+// 2026-12-13: the week's top spender came off the footer). A failed read renders "—" for every value,
 // never a zero. The hardcoded #E03A2F is the documented Satori exception every
 // insights OG route shares (Satori can't resolve CSS vars).
 
@@ -11,7 +13,6 @@ import { NextRequest } from "next/server"
 import { brandFonts, brandFamilies, OG_CACHE_HEADERS } from "@/lib/og/brand-fonts"
 import { ogFetch } from "@/lib/og/og-fetch"
 import { usdSignFirst } from "@/lib/usd-format"
-import { whaleName, type WhaleLeader } from "@/lib/whale-watch-board"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -36,7 +37,6 @@ export async function GET(req: NextRequest) {
   let tracked: number | null = null
   let active: number | null = null
   let spend: number | null = null
-  let top: WhaleLeader | null = null
   try {
     const origin = new URL(req.url).origin
     const r = await ogFetch(`${origin}/api/public/insights/whales`, { cache: "no-store" })
@@ -45,8 +45,6 @@ export async function GET(req: NextRequest) {
       if (typeof j?.tracked_wallets === "number") tracked = j.tracked_wallets
       if (typeof j?.active_7d === "number") active = j.active_7d
       if (typeof j?.spend_7d_usd === "number") spend = j.spend_7d_usd
-      const leaders: WhaleLeader[] = Array.isArray(j?.leaders?.["7d"]) ? j.leaders["7d"] : []
-      top = leaders[0] ?? null
     }
   } catch {
     /* generic card fallback */
@@ -114,7 +112,7 @@ export async function GET(req: NextRequest) {
 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 18, color: "rgba(255,255,255,0.55)" }}>
           <div style={{ display: "flex" }}>
-            {top ? `Top spender this week: ${whaleName(top)} · ${fmtMoneyCompact(top.spent_usd)}` : "Every collection we track"}
+            Top Shot · Panini · All Day · Pinnacle · Candy · Golazos
           </div>
           <div style={{ display: "flex" }}>rippackscity.com/insights/whales</div>
         </div>

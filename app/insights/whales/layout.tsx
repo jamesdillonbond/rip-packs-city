@@ -13,7 +13,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.c
 
 const TITLE = "Whale Watch — Who's Spending Big on Top Shot, Panini, All Day and More"
 const DESCRIPTION =
-  "The collectors behind the biggest sales on NBA Top Shot, NFL All Day, Panini, Candy MLB, Disney Pinnacle, LaLiga Golazos and UFC Strike — what they spent this week and this month, and their latest big buys. Free. No signup."
+  "The collectors behind the biggest sales on NBA Top Shot, Panini, NFL All Day, Disney Pinnacle, Candy and LaLiga Golazos — what they spent this week and this month, and their latest big buys. Free. No signup."
 
 export const metadata: Metadata = {
   title: TITLE,
