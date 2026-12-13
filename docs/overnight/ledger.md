@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 10:50 AM PT — ⚡ code — Whale Watch share card names no collector; description says Candy, drops UFC
+
+- `/api/og/insights/whales` footer no longer prints "Top spender this week: <username> · $NK" (X shows this card under the Whale Watch post; the account names no collector there). Footer now lists the collections. `/insights/whales` meta description: "Candy", no "UFC Strike". Guard: `__tests__/og-whales-card-names-no-collector.test.ts` (fails on the old card). Revert: git revert the code commit by message "whales card: name no collector".
+
 ### 2026-12-13 · 10:45 AM PT — 📏 read-only — 12-13 read of the two 12-06 Candy changes: prune run FAILED (already contained 7:08 AM PT), tier median HOLDS
 - Scheduled task `trig_01AkvYP3sP2iwq4ypqZTFLMi`; no DB or schedule change. **Prune proof rule (`20261206170423`): DOES NOT HOLD on run health.** Job 199 at 2:20 AM PT was killed at 600 s, 0 rows deleted, no `pipeline_runs` row, so the new `extra` keys are unread. Candy wmc 1,380,038 (1,373,862 on 12-06), none deleted; census ok (newest 5 runs `skipped_fresh` 393). The 7:08 AM PT entry below (`20261213150628`) is the containment and is live (prosrc md5 `1f78977c…` = file body). Open: whether the proof-rule join slowed the per-wallet delete is unmeasured; first real read is Sun 12-20 2:20 AM PT.
 - **Tier median (`20261206164058`): HOLDS.** Job 977: 340 runs since 12-06 9 AM PT, 0 failed, max 9.2 s; `tiers_written` 5 every run; floor read 2,402 buffers (2,396 on 12-06).
