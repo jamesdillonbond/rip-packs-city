@@ -39,3 +39,10 @@ Claude Code cloud session, 7:30–8:50 AM PT 12-12 (Trevor: "Do everything you c
 
 - **Problem:** `fetchCoreAsset` and `fetchCoreAssetsById` had no pacing and no 429 retry. Two Candy wallet runs failed on 12-12 on one public-RPC 429.
 - **Fix:** see the ledger entry.
+
+## Three Top Shot boards on the board-cache ladder (pushed 5:09 PM PT, deployed 5:10 PM PT)
+
+- `/insights/rookie-board`, `/insights/serial-premiums` and `/insights/underpriced-serials` now read `readBoardOrLive` under the keys `rookie-edition-board`, `serial-premiums` and `underpriced-serials`. Each had overrun the 8 s live budget once in the week to 12-12. Commit `bc0e8ab1e`; ledger entry dated 4:46 PM PT.
+- First warm, 5:22 PM PT: `refresh-insights-cache` ok, 19 warmed. Snapshots: rookie-edition-board 885 rows, serial-premiums 100, underpriced-serials **0**.
+- **The 0 is real, not a failed read:** the view itself returns 0 rows. Of 117 active headline listings (#1 or last mint), 108 carry a serial estimate, and every one asks ≥ 1.5× that estimate (median 16×). The page dates that empty board with `listingsSeenAt` (2:18 PM PT, from the 2:13 PM PT `topshot-active-listings` run). ⚠ The 5:13 PM PT listings run had not logged by 5:28 PM PT (every 3 h: 2:13, 11:13, 8:13 …). The 8:45 PM PT check should confirm the laptop feeder ran.
+- CI: everything green on `bc0e8ab1e` except **Component coverage — merge + coverage ratchet**, which fails at statements 90.84 % < 90.85 %. That was ALREADY red, at the same number, on `574f1ba97` and `392536e2d` (another session's trophy-challenge commits), and this change touches no measured component. It belongs to that session; not fixed here, to avoid colliding with its live work.
