@@ -13,7 +13,11 @@ import { pskuSetId } from "@/lib/chains/panini/ingest-normalize";
 export const PANINI_HOT_SOLD_DAYS = 30;
 export const PANINI_HOT_MIN_AGE_HOURS = 36;
 export const PANINI_HOT_MAX_AGE_HOURS = 120;
-export const PANINI_HOT_CAP = 1200;
+// 600 since 2026-12-13 (1,200 from 12-06). The 12-13 week read: sale lag fell (p50 38 h on the settled day,
+// from 80-145 h) but both walkers share one capacity, so cards with no recent sale were priced 4,800-7,500
+// a day against 8,560 before, and 15,903 editions went more than 7 days unseen (0 on 12-06). Trevor chose
+// to halve the list. What 600 recovers is not measured yet; read `panini_editions.last_seen_at` after a week.
+export const PANINI_HOT_CAP = 600;
 
 /**
  * Editions sold recently, in an admitted product, last seen inside the age window — stalest first, capped.
