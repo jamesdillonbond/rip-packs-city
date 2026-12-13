@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 3:41 PM PT — 🗄 data — Sealed TCGCSV rebuilt under the fixed sealed rule; first clean ticks
+- **Data:** at 3:23 PM PT (between ticks) deleted all 8,471 `sealed_products` rows (6,925 snapshots cascaded) and both `sealed_ingest_state` rows. All came from the two pre-fix ticks, and none carried an MSRP.
+- **Rebuilt:**
+  - 3:27 PM PT, `ok=true`: Lorcana 188 products, all real sealed.
+  - 3:37 PM PT, `ok=true`: Magic 183/459 groups, 1,028 products (boxes, cases, prerelease kits, From the Vault, Commander), against 8,095 before the fix.
+  - All six category names now resolve.
+- **Expect:** today's window ends at 3:57 PM PT, so Pokémon EN/JP, One Piece and Riftbound first run Monday 12-14 from 1:07 PM PT (a weekday, so recent groups only).
+- **Revert:** n/a. The next ticks rebuild the deleted rows; full pipeline revert is in `docs/physical/README.md`.
+
 ### 2026-12-13 · 3:25 PM PT — ⚡ code — Sentinel EMAIL only on a status change or a newly-critical check (Trevor: stop hourly emails eating Resend free 100/day, which blocks sign-in mail)
 - `app/api/sentinel/route.ts`: new `sentinelShouldEmail()` gates the email channel only — sends when overall status changes (ALL CLEAR ↔ WARN ↔ CRITICAL) or a check goes critical that was not critical last sweep. Unreadable previous sweep → emails only if CRITICAL. Telegram rule (`sentinelShouldNotify`) unchanged. Skipped emails are recorded as `email-suppressed:<reason>` in `extra.notifications` (does not match `email`/`email-FAILED`, so the delivery-health arm is unaffected). `readPreviousSweep` now also returns the previous `critical` names + derived `status`.
 - Measured before: 54 sweeps / 48 h → 34 emails, 0 CRITICAL; the same 48 h had 7 status changes. Tests: new `__tests__/sentinel-email-only-on-status-change.test.ts`; 3 exact-shape pins updated for the two new fields.

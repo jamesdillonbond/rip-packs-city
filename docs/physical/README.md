@@ -79,7 +79,9 @@ Start here before touching anything under `lib/physical/`, `app/api/physical/`, 
 **Rules kept.**
 - An unknown price is never written as 0. A product with no price row gets no snapshot, and a missing market price stays NULL.
 - The spread and net are NULL without an MSRP.
+- **"Sealed" = neither a `Number` nor a `Rarity` in TCGplayer's extendedData, and not a numbered insert** (`(n of m)`, puzzle insert, lore card, case file card). The handoff tested `Number` alone. On the first live tick that let in 7,221 old-set Magic singles, which carry no collector number, and Lorcana inserts. Those rows were deleted and rebuilt 2026-12-13 3:23 PM PT (ledger).
 - A category name that matches nothing is reported in `pipeline_runs.error` with the closest real TCGCSV names. It is never guessed. ⚠ The seeded names were not verified against tcgcsv.com, because the authoring sessions could not reach it. Riftbound's and Lorcana's are the likeliest misses.
+- Live names, verified by the first ticks on 2026-12-13: Pokemon (3), Pokemon Japan (85), One Piece Card Game (68), Lorcana TCG (71), **Magic** (1), and **Riftbound League of Legends Trading Card Game** (no colon). The two in bold were wrong in the handoff and were corrected in the table.
 - Fix a wrong name with `UPDATE sealed_tcgcsv_categories SET category_name = '<exact name>' WHERE game = '<game>'`, and the next tick resolves it.
 
 **Net per unit** = market × 0.8675 (eBay 13.25 % trading-card fee) − $0.40 per order − shipping ($10 booster box or case, else $5) − MSRP.
