@@ -34,5 +34,5 @@ export function challengeDescription(p: { tagline: string | null; entryCount?: n
   if (!p) return "Collectors show off their trophy cases for a Rip Packs City challenge."
   const lead = p.tagline ? p.tagline.replace(/[.\s]+$/, "") + "." : "A Rip Packs City Trophy Case Challenge."
   // 12-12 (Trevor): a preview never says how many have entered or finished — the count is the board's to show.
-  return `${lead} Show off your six on Rip Packs City.`
+  return `${lead} Enter free on Rip Packs City.`
 }

@@ -94,12 +94,12 @@ describe("the board's preview metadata", () => {
     expect(m.twitter.images[0].url).toBe(m.openGraph.images[0].url)
     expect(m.twitter.card).toBe("summary_large_image")
     expect(m.openGraph.url).toBe(m.alternates.canonical)
-    expect(m.description).toBe("Six Dame pieces. Show off your six on Rip Packs City.")
+    expect(m.description).toBe("Six Dame pieces. Enter free on Rip Packs City.")
   })
   it("the description never states how many have entered (Trevor 12-12), read or not", () => {
     for (const n of [null, 0, 1, 27]) {
       const d = challengeDescription({ tagline: "Six Dame pieces.", entryCount: n })
-      expect(d).toBe("Six Dame pieces. Show off your six on Rip Packs City.")
+      expect(d).toBe("Six Dame pieces. Enter free on Rip Packs City.")
       expect(d).not.toMatch(/\d+ collector|entered|be the first/)
     }
   })

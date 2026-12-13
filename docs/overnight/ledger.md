@@ -13,7 +13,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 ### 2026-12-12 · 6:25 PM PT — ⚡ code — challenge link previews never state how many have entered (Trevor: "Don't mention on the link preview how many ppl have finished it so far")
-- **What:** `challengeDescription` drops the count ("Show off your six on Rip Packs City." always). Board card chips: the 1–3 entry showcase reads "ENTER FREE ON RIP PACKS CITY", the 0 and 4+ entry layouts "ENTER FREE" (was "1 COLLECTOR IN · YOU'RE NEXT" / "N collectors entered" / "No entries yet"). Board token pin → `layout-v5`. Tests updated.
+- **What:** `challengeDescription` drops the count ("Enter free on Rip Packs City." always; 6:26 PM PT: was "Show off your six…", which repeated the tagline). Board card chips: the 1–3 entry showcase reads "ENTER FREE ON RIP PACKS CITY", the 0 and 4+ entry layouts "ENTER FREE" (was "1 COLLECTOR IN · YOU'RE NEXT" / "N collectors entered" / "No entries yet"). Board token pin → `layout-v5`. Tests updated.
 - **Revert:** revert the code commit.
 
 ### 2026-12-12 · 4:46 PM PT — ⚡ code — three Top Shot boards move onto the board-cache ladder: rookie board, serial premiums, underpriced serials (Claude Code cloud; Trevor: "What else can you work on in the meantime?")
