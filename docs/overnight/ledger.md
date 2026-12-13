@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 8:48 PM PT — ⚡ code — case and profile share pages: og:url carries the card version (same X cache trap as the 3J board)
+
+- **What:** `versionedOgUrl(canonical, token)` in `lib/og/card-url.ts`; used for og:url on `/profile/<u>`, `/profile/<u>/trophy-case` and `/profile/<u>/trophy-case/<challenge>`. X keys its card on og:url, so a finisher who shared their 3J case and then re-pinned kept the old card everywhere. Canonical stays plain; empty case → plain.
+- **Revert:** `git revert` this commit.
+
 ### 2026-12-12 · 8:35 PM PT — ⚡ code — "Live now" trophy-challenge banner on the home page and every dashboard tab (Trevor: "Make sure there's a clear CTA and visibility on the homepage and dashboard, driving towards this")
 
 - **What:** `GET /api/public/trophy-challenges/live` (open challenges: slug, title, one-line rule, `rules.card_showcase` thumbnails, ends_at, `reward` when a draft/sealed/open drop exists for its finishers; failed read → 503; s-maxage 60) and `components/challenges/LiveChallengeBanner.tsx` (thumbnail strip, "Live now · Trophy Case Challenge", title, rule, "Top Shot Moments and Panini cards both count.", reward line only when true, red button → the board: "Enter free →" on home, "Go to the challenge →" on the dashboard). Mounted at the top of `<main>` in `components/HomePageMarketing.tsx` and under the header in `app/dashboard/layout.tsx`. Renders nothing on a failed/empty read; disappears by itself when no challenge is open. Telemetry: `live-challenge-banner-shown` / `-click` with surface.

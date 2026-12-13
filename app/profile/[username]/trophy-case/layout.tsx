@@ -15,7 +15,7 @@
 
 import type { Metadata } from "next"
 import { getPublicProfile } from "@/lib/profile/public-profile"
-import { ogTrophyCaseCardPath, pinsToken } from "@/lib/og/card-url"
+import { ogTrophyCaseCardPath, pinsToken, versionedOgUrl } from "@/lib/og/card-url"
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"
 
@@ -64,7 +64,8 @@ export async function generateMetadata({
   const trophyCount = resolved?.trophies?.length ?? 0
 
   const canonical = `${BASE_URL}/profile/${encodeURIComponent(key)}/trophy-case`
-  const ogUrl = `${BASE_URL}${ogTrophyCaseCardPath(key, resolved ? pinsToken(resolved.trophies as { slot?: unknown; moment_id?: unknown }[]) : null)}`
+  const cardToken = resolved ? pinsToken(resolved.trophies as { slot?: unknown; moment_id?: unknown }[]) : null
+  const ogUrl = `${BASE_URL}${ogTrophyCaseCardPath(key, cardToken)}`
   const title = `${displayName}'s Trophy Case | Rip Packs City`
   const description = trophyCaseDescription({ displayName, trophyCount })
   const imageAlt = `${displayName}'s trophy case on Rip Packs City`
@@ -77,7 +78,8 @@ export async function generateMetadata({
       type: "profile",
       locale: "en_US",
       siteName: "Rip Packs City",
-      url: canonical,
+      // og:url carries the card version so X re-fetches a re-pinned case (12-12); canonical stays plain.
+      url: versionedOgUrl(canonical, cardToken),
       title,
       description,
       images: [{ url: ogUrl, width: 1200, height: 630, alt: imageAlt }],

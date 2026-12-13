@@ -44,6 +44,15 @@ export function pinsToken(pins: ReadonlyArray<{ slot?: unknown; moment_id?: unkn
   return h.toString(36)
 }
 
+/**
+ * og:url for a page whose card changes (2026-12-12). X keys its card cache on og:url, so a case
+ * re-pinned after its first share kept the OLD card for every link variant. The card's content token
+ * rides og:url (`?v=`); the canonical stays plain. Empty case ("0") or no token → the canonical.
+ */
+export function versionedOgUrl(canonical: string, token: string | null | undefined): string {
+  return token && token !== "0" ? `${canonical}?v=${token}` : canonical
+}
+
 /** A state token as the routes accept it (base36, short). */
 export function cleanCardToken(raw: string | null | undefined): string | null {
   const t = (raw ?? "").trim().toLowerCase()

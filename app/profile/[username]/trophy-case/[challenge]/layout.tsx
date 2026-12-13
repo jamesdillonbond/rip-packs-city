@@ -11,7 +11,7 @@ import { getPublicProfile } from "@/lib/profile/public-profile"
 import { getPublicChallengeCase } from "@/lib/trophy/public-challenge-case"
 import { challengeCaseOgPath, challengeCaseSharePath, isChallengeSlug } from "@/lib/trophy/challenge-link"
 import { challengeCaseDescription, titleFromSlug } from "./shared"
-import { pinsToken } from "@/lib/og/card-url"
+import { pinsToken, versionedOgUrl } from "@/lib/og/card-url"
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"
 
@@ -44,7 +44,8 @@ export async function generateMetadata({
   const filled = entry ? entry.slabs.length : null
 
   const canonical = `${BASE_URL}${challengeCaseSharePath(key, slug)}`
-  const ogUrl = `${BASE_URL}${challengeCaseOgPath(key, slug, entry ? pinsToken(entry.slabs) : null)}`
+  const cardToken = entry ? pinsToken(entry.slabs) : null
+  const ogUrl = `${BASE_URL}${challengeCaseOgPath(key, slug, cardToken)}`
   const pageTitle = `${displayName}'s ${title} Trophy Case | Rip Packs City`
   const description = challengeCaseDescription({ displayName, title, filled })
   const imageAlt = `${displayName}'s ${title} trophy case on Rip Packs City`
@@ -57,7 +58,8 @@ export async function generateMetadata({
       type: "profile",
       locale: "en_US",
       siteName: "Rip Packs City",
-      url: canonical,
+      // og:url carries the card version so X re-fetches a re-pinned case (12-12); canonical stays plain.
+      url: versionedOgUrl(canonical, cardToken),
       title: pageTitle,
       description,
       images: [{ url: ogUrl, width: 1200, height: 630, alt: imageAlt }],

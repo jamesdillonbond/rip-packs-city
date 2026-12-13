@@ -144,7 +144,8 @@ describe("its link preview", () => {
   it("points at its OWN card and canonical — not the main case's", async () => {
     const m: any = await generateMetadata(params())
     expect(m.alternates.canonical).toMatch(/\/profile\/trev\/trophy-case\/dame-time$/)
-    expect(m.openGraph.url).toBe(m.alternates.canonical)
+    // og:url = canonical + the case version, so X re-fetches a re-pinned case (12-12).
+    expect(m.openGraph.url).toBe(`${m.alternates.canonical}?v=${pinsToken(entry.slabs)}`)
     // The entry's CONTENT token rides the URL (lib/og/card-url pinsToken): a pin
     // change is a new image URL for every cache (tetrislblock's 1-of-6 card).
     expect(m.openGraph.images[0].url).toMatch(new RegExp(`/api/og/trophy-case/trev\\?case=dame-time&s=${pinsToken(entry.slabs)}$`))
