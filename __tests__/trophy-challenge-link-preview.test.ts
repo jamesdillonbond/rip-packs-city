@@ -18,7 +18,7 @@ vi.mock("@/lib/og/img-data", () => ({
   },
 }))
 
-import { challengeCardData, closesLine, entryLine, renderChallengeCard, ruleLine } from "@/app/api/og/trophy-challenge/[slug]/route"
+import { challengeCardData, closesLine, entryLine, renderChallengeCard, ruleLine, teamSlots } from "@/app/api/og/trophy-challenge/[slug]/route"
 import { generateMetadata } from "@/app/trophy-challenges/[slug]/page"
 
 const payload = (n: number) => ({
@@ -61,6 +61,12 @@ describe("the card", () => {
     expect(c.entries[0].slab?.thumbnail_url).toBe("https://img/c0-s1.png")
     expect(c.entryCount).toBe(8)
   })
+  it("never draws a close time, even when the challenge has one (Trevor, 2026-12-12)", () => {
+    const c = challengeCardData({ ...payload(3), challenge: { title: "3J", ends_at: "2026-12-15T02:00:00+00:00" } })
+    expect(c.kind).toBe("ok")
+    if (c.kind !== "ok") return
+    expect(c.closesLine).toBeNull()
+  })
   it("an unknown challenge is `missing`; an unreadable payload is `failed` — neither draws a count", () => {
     expect(challengeCardData(null).kind).toBe("missing")
     expect(challengeCardData({ entries: [] }).kind).toBe("failed")
@@ -89,7 +95,7 @@ describe("the board's preview metadata", () => {
   it("points at the challenge's OWN card, canonical and twitter alike", async () => {
     rpc.mockResolvedValue({ data: payload(4), error: null })
     const m: any = await generateMetadata({ params: Promise.resolve({ slug: "dame-time" }) })
-    // `?s=` = what the card draws (#239): a new entry is a new image URL.
+    // `?s=` = what the card draws: the challenge itself (static since 12-12).
     expect(m.openGraph.images[0].url).toBe(`https://www.rippackscity.com/api/og/trophy-challenge/dame-time?s=${challengeBoardToken(payload(4))}`)
     expect(m.twitter.images[0].url).toBe(m.openGraph.images[0].url)
     expect(m.twitter.card).toBe("summary_large_image")
@@ -105,17 +111,17 @@ describe("the board's preview metadata", () => {
   })
 })
 
-describe("board card token (#239)", () => {
-  it("changes with a new entry, a new pin, or a moved pin — and is null for an unreadable payload", () => {
-    const base = payload(3)
+describe("board card token — static since 12-12", () => {
+  it("does NOT change with entries or pins; changes when the challenge itself changes; null when unreadable", () => {
+    const base = { ...payload(3), challenge: { title: "Dame Time", tagline: "Six Dame pieces.", rules: { player_names: ["Damian Lillard"] } } }
     const t = challengeBoardToken(base)
     expect(t).toBeTruthy()
-    expect(challengeBoardToken(payload(4))).not.toBe(t)
+    expect(challengeBoardToken({ ...payload(4), challenge: base.challenge })).toBe(t)
     const repinned = JSON.parse(JSON.stringify(base))
-    repinned.entries[0].slabs[0].thumbnail_url = "x" // art URL is not content
-    expect(challengeBoardToken(repinned)).toBe(t)
     repinned.entries[0].slabs[0].slot = 5
-    expect(challengeBoardToken(repinned)).not.toBe(t)
+    expect(challengeBoardToken(repinned)).toBe(t)
+    expect(challengeBoardToken({ ...base, challenge: { ...base.challenge, title: "Dame Time 2" } })).not.toBe(t)
+    expect(challengeBoardToken({ ...base, challenge: { ...base.challenge, rules: { player_names: ["CJ McCollum"] } } })).not.toBe(t)
     expect(challengeBoardToken(null)).toBeNull()
     expect(challengeBoardToken({ challenge: {} })).toBeNull()
   })
@@ -132,8 +138,9 @@ describe("the empty card's rule and close lines (12-12)", () => {
     expect(closesLine("2026-12-15T02:00:00+00:00")).toBe("Closes Mon, Dec 14 · 6:00 PM PT")
     expect(closesLine(null)).toBeNull()
   })
-  it("an empty board gets its own card key, so a stored empty card re-renders", () => {
-    const empty = { challenge: { title: "X" }, entries: [], entry_count: 0 }
-    expect(challengeBoardToken(empty)).not.toBe(challengeBoardToken({ ...empty, entry_count: 1 }))
+  it("the slot grid reads the team minimum (label without 'his'), and nothing when there is no team rule", () => {
+    expect(teamSlots({ player_names: ["CJ McCollum"], team_minimum: { count: 3, team_names: ["Portland Trail Blazers"], label: "his Blazers years" } }))
+      .toEqual({ count: 3, label: "BLAZERS YEARS" })
+    expect(teamSlots({ player_names: ["Damian Lillard"] })).toBeNull()
   })
 })

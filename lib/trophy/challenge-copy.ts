@@ -7,27 +7,21 @@
 import { pinsToken } from "@/lib/og/card-url"
 
 /**
- * The board card's content token (known-issues #239): what the card draws — the
- * entry count and the first six entries' pins — so a new or changed entry is a
- * NEW card URL for every cache (same idea as a case's pinsToken). Null when the
- * payload is unreadable: no token, never a token of a failed read.
+ * The board card's token. Since 12-12 the board card is STATIC (Trevor: "Should show almost a
+ * static one that shouldn't change since it's [live]") — the challenge's title, tagline and rules,
+ * never its entries. So the token is a hash of exactly that: a new entry is the SAME card URL, and
+ * only an edit to the challenge itself (or a new layout key) re-renders it. Null when the payload is
+ * unreadable: no token, never a token of a failed read.
  */
 export function challengeBoardToken(raw: unknown): string | null {
-  const d = raw as { entries?: unknown; entry_count?: unknown } | null
+  const d = raw as { entries?: unknown; challenge?: { title?: unknown; tagline?: unknown; rules?: unknown } } | null
   if (!d || !Array.isArray(d.entries)) return null
-  const pins: { slot: number; moment_id: string }[] = []
-  ;(d.entries as any[]).slice(0, 6).forEach((e, i) => {
-    for (const s of Array.isArray(e?.slabs) ? e.slabs : []) {
-      pins.push({ slot: i * 10 + Number(s?.slot ?? 0), moment_id: `${String(e?.username ?? "")}:${String(s?.moment_id ?? "")}` })
-    }
-  })
-  const n = typeof d.entry_count === "number" ? d.entry_count : d.entries.length
-  pins.push({ slot: 999, moment_id: `n${n}` })
-  // 12-12: the empty card started saying the rule and the close time; a new key so stored empty cards re-render.
-  if (n === 0) pins.push({ slot: 998, moment_id: "empty-v2" })
-  // 12-12: 1–3 entry boards show the rule + the leading case (v4); no entry count on any card (v5). A new key so stored cards re-render.
-  pins.push({ slot: 997, moment_id: "layout-v5" })
-  return pinsToken(pins)
+  const c = d.challenge ?? {}
+  const content = JSON.stringify([c.title ?? null, c.tagline ?? null, c.rules ?? null])
+  return pinsToken([
+    { slot: 1, moment_id: content },
+    { slot: 997, moment_id: "static-v1" },
+  ])
 }
 
 export function challengeDescription(p: { tagline: string | null; entryCount?: number | null } | null): string {

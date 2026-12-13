@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-12 · 7:39 PM PT — ⚡ code — challenge board link preview is static: title, rule and the six slots, no close time, no entries (Trevor: "Take the close time off"; "Why does link preview show peanpean's? Should show almost a static one that shouldn't change")
+
+- **What:** `app/api/og/trophy-challenge/[slug]/route.tsx` — new `renderStatic` (title, rule line, "Top Shot Moments + Panini cards", ENTER FREE chip, a 3×2 slot grid: the team-minimum slots in red with the team label, the rest "ANY TEAM"); used whenever the challenge has a one-player rule. `closesLine` is no longer drawn on any card (helper kept). `lib/trophy/challenge-copy.ts` `challengeBoardToken` now hashes only the challenge's title/tagline/rules + "static-v1", so new entries keep the same URL and X/Discord keep one preview.
+- **Tests:** `trophy-challenge-link-preview` (token stable across entries/pins, changes on a challenge edit; no close line; `teamSlots`).
+- **Revert:** `git revert` this commit.
+
 ### 2026-12-12 · 7:20 PM PT — 🗄 migration — trophy slabs stop saying PACK PULL on a seeded guess (Trevor: "were these ones in my trophy case actually acquired by pack pull? That seems like a lot")
 
 - **What:** 3 of Trevor's 6 3J slabs read PACK PULL from `moment_acquisitions` rows the bulk seed wrote: `pack_pull` at confidence `heuristic`, no `pack_dist_id`/`source_pack_rip_id`, tx `seed:<id>`, all stamped 2025-07-04 within a minute alongside 20 others (a wallet arrival, not a rip). The seed holds 5,502 heuristic pack_pull rows, 4,887 with no pack link. `get_trophy_slab_data` now returns `acquisition_method` NULL for exactly that shape; verified or pack-linked pulls still read `pack_pull`. Data rows untouched.
