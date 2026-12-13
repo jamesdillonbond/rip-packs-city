@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 2:58 PM PT — 🗄 migration + ⚡ deploy — Sealed TCGCSV ingest deployed and scheduled (part 2 of the 2:52 PM entry)
+- **Deployed:** `ingest-tcgcsv-sealed` from `main` 8c81fedec via `edge-fn-deploy.yml` (run 49175557853). The workflow confirmed the deployed body equals the repo file and that `verify_jwt` is false.
+- **Scheduled:** migration `20261213225807_audit_20261213_sealed_tcgcsv_ingest_schedule` adds pg_cron job 1020, `rpc-sealed-tcgcsv-ingest`, at `7,17,27,37,47,57 21,22,23 * * *` UTC (every 10 min, 1:07–3:57 PM PST), run as `postgres`, with the gate key sent as a header.
+- **Revert:** `SELECT cron.unschedule('rpc-sealed-tcgcsv-ingest');` then the full revert in `docs/physical/README.md`.
+
 ### 2026-12-13 · 2:52 PM PT — 🗄 migration + ⚡ code + 📄 docs — Sealed TCG product prices from TCGCSV: tables, ingest function, backfill workflow, MSRP seed (Trevor: "Yes do it all. Connect the repo and proceed.")
 - **Shipped (part 1):** migration `20261213223755_audit_20261213_sealed_products_tcgcsv`, applied 2:37 PM PT. It creates `sealed_tcgcsv_categories` (6 games), `sealed_ingest_state`, `sealed_products`, `sealed_price_snapshots`, the service_role-only reader `get_sealed_spread_board(text,numeric,int)` and the Vault key `cron_gate_key__ingest-tcgcsv-sealed`. Verified: anon and authenticated EXECUTE false, anon SELECT on the tables false, `check_secdef_anon_exec_drift()` empty, 6 category rows.
 - **Code:**
