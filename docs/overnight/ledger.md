@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 7:08 AM PT — 🗄 migration — weekly wmc prune (job 199) stops at a 450 s budget and keeps what it deleted
+
+Sun 12-13 2:20 AM PT `prune_stale_wmc()` hit its 600 s statement_timeout. It runs as one transaction, so the kill rolled back every delete (~960k candidate rows, mostly Top Shot 783k / All Day 161k; Candy 0) and wrote no `pipeline_runs` row. Earlier runs: 12-06 217k in 76 s; 11-29 1.28M in 97 s. Migration `20261213150628`: the budget is checked before each wallet. A run that runs out stops, keeps the wallets already pruned, and logs `ok=false` with `stopped_early` and `wallets_not_reached`; the next run picks up the rest. Selection is unchanged. Pin `supabase/tests/prune_stale_wmc.sql` gains a budget-0 stop plus a positive control (3 planted defects caught); live prosrc md5 = file md5 (`7173352…`); anon EXECUTE false. Next run: Sun 12-20 2:20 AM PT. **Revert:** re-apply the function from `20261206170423_audit_20261206_prune_stale_wmc_candy_needs_proof.sql`.
+
 ### 2026-12-13 · 1:05 AM PT — 📝 docs — overnight pass: GREEN (1 evening-sample breach: `candy_offer_spread_board` 3,490 ms vs 3,000), 0 shipped (idle: no-work — every carried item closed by the 12-12 evening sessions)
 - **Read:** security `[]` ×4, stalled `[]`, kills 0, beacon 1, Top Shot backtest flat (abs err 16.7 %, ratio 1.000). DB −2,575 MB is the Saturday wmc reindex (wmc 10,924 → 7,842 MB, rows intact). jobid 303 deadlocks at 3:57 / 4:17 PM PT were inside the window the evening read passed; 0 since.
 - **New watch:** `candy_offer_spread_board` on the ~3:28 AM PT quiet sweep; act only on a quiet-hour overrun.
