@@ -138,3 +138,9 @@ Claude Code cloud session, 7:30–8:50 AM PT 12-12 (Trevor: "Do everything you c
 - **Shipped (`7ad4533f2`): a mega-wallet backfill no longer dies at 800 s.** 12-12 12:42 PM PT, 0x3b56…9946 (39,826 Pinnacle pins) was killed with no COMPLETE row; 23,374/39,826 cached; any re-dispatch would have re-read that head and died again. Now a fresh pass skips the cached head, and the parent sizes round trips to its own budget. Re-dispatched 8:30 AM PT as a live check (see ledger).
 - **Runtime errors, 24 h:** nothing new with volume. `ipfs-media: another gateway answered first` (52) is the documented benign emitter, with a do-not-fix-without-a-repro note in the route. The `get_set_activity` timeouts all fall between 2:30 and 4:54 AM PT (prune and crawlers), none since.
 - **8:52 AM PT follow-up, open (P3, Claude Code):** a 40k-pin Pinnacle whale (0x3b56…9946) cannot finish in one orchestrator run. Its ids walk at 62 per Cadence call (~7,700 per 280 s), and `getIDs()` order reshuffles between passes, so the 12-13 skip-ahead only skipped 223. The lever is a details read by **explicit id list** for the uncached ids (new Cadence script; MCP-verify mainnet source; `check-inline-scripts` guard). Today's run now reports it honestly as not complete (ledger 8:52 AM PT). Its wmc stays at ~59%+ until then. One wallet, unowned, so low urgency.
+
+### 10:25 AM PT scheduled check (`trig_01DaqnfPbvtPCVRYh4ufQbHu`): both PASS
+
+- **`sold-pack-opener-names`:** the first run on the 3 h schedule went at 10:17 AM PT (ok, 31 ms, 0 asked). The username lane was already busy, so it skipped by design. Nothing ran at 8:17 or 9:17.
+- **`pinnacle-metadata-backfill`:** 4 runs since the 7:19 AM PT ceiling (7:22, 8:22, 9:22, 10:22), all ok, 0 discovery timeouts. The 7:22 AM PT run took 27.3 s, which would have been 2.7 s from the old 30 s cap.
+- **Also 10:36 AM PT:** the stale cross-collection set-overlap table was refreshed by a one-shot (ledger; inbox `2026-12-13T1635Z` update).

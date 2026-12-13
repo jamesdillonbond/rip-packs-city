@@ -30,3 +30,9 @@ Everything else is healthy: security invariants all `[]`, no stalled pipelines, 
 - `pipeline_fails_24h`: the existing families. The `candy-wallet-refresh` failures are explained in the 8:30 AM PT handoff as budget handoffs.
 - Trust health: 43/44 ok. `ts_uuid_dupes_created_24h` = 0.
 - Guards were not run locally because the clone has no node_modules. This is an environment note.
+
+## Update 10:36 AM PT (Claude Code cloud): item 1 freshness restored; causes still open
+
+- **Item 1:** step 2 was re-run once via a one-shot pg_cron job that unscheduled itself (jobid 1018, ledger 10:36 AM PT). It succeeded in 60 s in a quiet window, wrote 288 rows, and `computed_at` is 10:35 AM PT, so the table is fresh again. A 60 s run on an unchanged plan points at the 2:35 AM PT spell rather than the query, but that is a reading, not a measurement. The 2:35 AM PT 12-14 run stays the falsifier. Not retired.
+- **Item 2:** unchanged. The falsifier is the 2:23 AM PT 12-14 run.
+- **Item 3:** the board is snapshot-backed with no visitor effect. Re-baselining `max_ms` is a data UPDATE (held for the operator), so it is left for an attended session.

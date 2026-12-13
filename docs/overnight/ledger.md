@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 10:36 AM PT — 🗄 data — one-off re-run of `refresh_cross_collection_cohort_step2` (the set-overlap table was 30 h old after the 2:35 AM PT kill)
+
+Inbox `2026-12-13T1635Z` item 1 (HIGH): `cross_collection_ts_set_overlap_mat` was 30 h old against its 26 h limit because job 4 was killed at 300 s at 2:35 AM PT. A one-shot pg_cron job (`zz-ccm-step2-rerun-20261213`, jobid 1018, 10:35 AM PT) ran the unchanged function and then unscheduled itself: succeeded in 60 s, 288 rows, `computed_at` 10:35 AM PT, job gone. The function's body and schedule are unchanged. The nightly run at 2:35 AM PT 12-14 is the falsifier for the kill's cause. **Revert:** none needed; the next nightly run overwrites the table.
+
 ### 2026-12-13 · 9:57 AM PT — 🗄 migration — the UFC fight data now reads next year's ESPN schedule from November, so January's card shows before Jan 1
 
 Trevor approved ("Yes", 12-13). UFC 335 was ESPN 2026's last UFC card; the next is Jan 16, 2027, but `espn_mma_scoreboard_dispatch()` read years only through now, so from ~8 PM PT tonight to Jan 1 the /ufc/overview Fight Card, fighter-page next fight and edition fight-week note would have been blank. New `espn_mma_newest_year(timestamptz)` (year 60 days out, UTC); the dispatch reads through it and re-reads `year >= current` daily / 3-hourly on a fight day. Applied as `20261213175647` (anon EXECUTE false on both; live body md5 = file); pin `supabase/tests/espn_mma_scoreboard_drain.sql` b3 (planted defect fails it), drift guard registered. The hourly `rpc-ufc-scoreboard-dispatch` (:13) reads 2027 next.
