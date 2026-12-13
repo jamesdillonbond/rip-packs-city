@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 7:19 AM PT — 🗄 migration — `pinnacle_metadata_discovery` gets a 55 s statement_timeout (7 of 72 hourly ticks died at service_role's 30 s)
+
+`/api/cron/pinnacle-metadata-backfill` lost 7 of 72 ticks in 72 h to "discovery: canceling statement due to statement timeout" (30.3 s). Healthy ticks run 1–23 s; the cold loose-index walk alone is 4.1 s. Migration `20261213151903`: `ALTER FUNCTION … SET statement_timeout = '55s'`, the same lever as `topshot_serial_board_targets` (20261213074654); the body is untouched and the route's maxDuration is 120 s. proconfig verified; anon EXECUTE false. **Revert:** `ALTER FUNCTION public.pinnacle_metadata_discovery(integer, integer, integer) RESET statement_timeout;`
+
 ### 2026-12-13 · 7:18 AM PT — ⚡ code — sign-in names the live Challenge a visitor is headed into (Trevor: "Yes", after the 12-13 morning 3J read)
 - **Why:** 2:20 AM PT a visitor from X tapped ENTER on alxo's shared 3J Case, reached /login under "Sign in to your account" with no mention of the Challenge, and left without requesting a code (one visitor — a signal, not a pattern).
 - **What:** `app/login/LoginClient.tsx`: when `next` carries `?challenge=<slug>`, it reads `/api/public/trophy-challenges/live` via `fetchJson`; only a slug the server lists as live heads the page "Enter <title>" with the rule, "Every finisher gets a reward pack." (when a drop exists) and "same email step whether you're new here or already have an account". A failed read, or a closed/unknown slug, keeps the plain copy (`liveChallengeFor`, pure). 4 new tests; 2 planted defects caught. Full preflight green, coverage gate included.
