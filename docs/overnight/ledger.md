@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 12:02 PM PT — 🛠️ shipped (DB + code) — PANINI Top of Market board: the 50 highest published prices with 3+ counted sales behind them (Trevor: "Build it now")
+- **DB (applied, `20261213192952`):** table `panini_top_of_market_board` (one jsonb row, RLS on, anon revoked), `refresh_panini_top_of_market()` and `run_panini_top_of_market_logged()` (SECURITY DEFINER, anon EXECUTE revoked and read back false), pg_cron `rpc-panini-top-of-market` `45 * * * *` as `cron_heavy`, cadence watch `panini-top-of-market` at info. First build by hand: 50 cards, 228 qualifying, 8 above $10,000, 4 pending; about 17k buffers.
+- **Code:** `/insights/panini-top-of-market` (page, layout, client), `/api/public/insights/panini-top-of-market`, `lib/insights/panini-top-of-market.ts`; board registry, insights index, sitemap (PANINI_PUBLIC), llms.txt, Panini overview link and news row, concierge board `panini_top_of_market`, e2e smoke row; two test files plus four re-pinned counts.
+- **Rule:** a card is listed only with 3+ sales that have no account flagged for circular trading on either side, the predicate of `panini_sales_backed_price`. No confidence tier and no account name is rendered.
+- **Revert:** revert the commit by message ("Panini Top of Market board"); then the DB block in the migration header (unschedule as `cron_heavy`, drop the two functions and the table, delete the watchlist row).
+
 ### 2026-12-13 · 11:26 AM PT — ⚡ code — PANINI second walker list halved: 1,200 → 600 recently sold cards a run (Trevor chose "Shrink it" on the Read 12-13 trade)
 - **Why:** the week read found sale lag down (p50 38 h on the settled day, from 80-145 h) but 15,903 of 68,550 editions more than 7 days unseen (0 on 12-06), because the two walkers share one capacity.
 - **Shipped:** `PANINI_HOT_CAP = 600` in `lib/chains/panini/hot-walk.ts` (route-side; no runner change, no DB change). Not measured yet: how much freshness 600 recovers. Read after a week: `panini_editions` older than 7 days, quiet cards priced per day, settled-day lag.
