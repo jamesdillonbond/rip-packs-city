@@ -90,6 +90,17 @@ export default function TrophyCaseShareClient({
     .filter((t) => t && t.moment_id)
     .slice(0, 6) as unknown as TrophySlabData[];
   const isOwner = !!viewerUsername && viewerUsername.toLowerCase() === username.toLowerCase();
+  // 2026-12-12 (3J launch night): 5 visitors arrived on alxo's shared 3J Case from X and every one left after
+  // that single page — the only ENTER link sat under six slabs and the share buttons, three rows down on a
+  // phone. A visitor now sees the way in before the slabs. Decided after hydration (client clock), so the
+  // server never renders a "still open" claim about a Challenge that may have closed since the ISR build.
+  const [challengeOpen, setChallengeOpen] = useState(false);
+  useEffect(() => {
+    if (!challenge) return;
+    const end = challenge.endsAt ? Date.parse(challenge.endsAt) : NaN;
+    // hydration-safe: inside useEffect — the server and first client render both have challengeOpen=false.
+    setChallengeOpen(Number.isNaN(end) ? false : end > Date.now());
+  }, [challenge]);
   // Nothing to share until something is pinned — and never a case we could
   // not read.
   const shareable = !readFailed && slabs.length > 0;
@@ -173,6 +184,45 @@ export default function TrophyCaseShareClient({
             @{username}
           </Link>
         </div>
+
+        {challenge && challengeOpen && !isOwner && (
+          <div
+            data-testid="visitor-challenge-cta"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexWrap: "wrap",
+              gap: 12,
+              margin: "0 auto 28px",
+              padding: "12px 16px",
+              maxWidth: 640,
+              borderRadius: 10,
+              border: "1px solid var(--rpc-border)",
+              background: "var(--rpc-surface)",
+            }}
+          >
+            <span style={{ fontFamily: MONO, fontSize: 12, color: "var(--rpc-text-primary)", textAlign: "center" }}>
+              Build your own {challenge.title} Case
+            </span>
+            {challenge.endsAt && <ChallengeCountdown endsAt={challenge.endsAt} compact />}
+            <Link
+              href={challengeEntryHref(challenge.slug)}
+              onClick={() => track("trophy-share-cta-click", { surface: "challenge-case-top", challenge: challenge.slug, owner: false })}
+              className="rpc-btn-primary"
+              style={{
+                textDecoration: "none",
+                fontSize: 12,
+                padding: "8px 16px",
+                background: accentFill(accent),
+                borderColor: accentFill(accent),
+                color: labelOn(accent),
+              }}
+            >
+              ENTER →
+            </Link>
+          </div>
+        )}
 
         {readFailed ? (
           /* Says what is true — that WE could not read it — rather than making

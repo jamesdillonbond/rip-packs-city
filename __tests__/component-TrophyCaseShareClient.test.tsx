@@ -163,3 +163,52 @@ describe("TrophyCaseShareClient — owner vs visitor copy", () => {
     expect(container.textContent).toMatch(/BUILD YOUR OWN TROPHY CASE/)
   })
 })
+
+// 2026-12-12, 3J launch night: 5 visitors reached alxo's shared 3J Case from X and all left after that one
+// page — the only ENTER link sat below six slabs. A visitor must see the way in ABOVE the slabs while the
+// Challenge is open; the owner and a closed Challenge must not get it.
+describe("TrophyCaseShareClient — visitor Challenge CTA above the slabs", () => {
+  const six = Array.from({ length: 6 }, (_, i) => trophy(`m${i}`, `CJ ${i}`))
+  const future = new Date(Date.now() + 36 * 3600_000).toISOString()
+  const past = new Date(Date.now() - 3600_000).toISOString()
+  const ch = (endsAt: string | null) => ({ slug: "blazers-legends-3j", title: "Blazers Legends: 3J", endsAt })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("shows a signed-out visitor an ENTER link to the Challenge, placed before the slabs", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, json: async () => ({}) })))
+    const { container } = render(<TrophyCaseShareClient {...base} username="alxo" trophies={six} challenge={ch(future)} />)
+    const cta = await waitFor(() => {
+      const el = container.querySelector("[data-testid=visitor-challenge-cta]")
+      expect(el).not.toBeNull()
+      return el!
+    })
+    expect(cta.querySelector("a")?.getAttribute("href")).toBe("/dashboard?tab=trophy&challenge=blazers-legends-3j")
+    const firstSlab = screen.getAllByTestId("slab")[0]
+    expect(cta.compareDocumentPosition(firstSlab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it("does not show it to the Case's owner", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ user: { id: "u-1", username: "alxo" } }) })))
+    const { container } = render(<TrophyCaseShareClient {...base} username="alxo" trophies={six} challenge={ch(future)} />)
+    await waitFor(() => expect(container.textContent).toMatch(/EDIT YOUR BLAZERS LEGENDS: 3J CASE/))
+    expect(container.querySelector("[data-testid=visitor-challenge-cta]")).toBeNull()
+  })
+
+  it("does not invite anyone into a Challenge that has closed, or one with no end time", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, json: async () => ({}) })))
+    const a = render(<TrophyCaseShareClient {...base} username="alxo" trophies={six} challenge={ch(past)} />)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(a.container.querySelector("[data-testid=visitor-challenge-cta]")).toBeNull()
+    cleanup()
+    const b = render(<TrophyCaseShareClient {...base} username="alxo" trophies={six} challenge={ch(null)} />)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(b.container.querySelector("[data-testid=visitor-challenge-cta]")).toBeNull()
+  })
+
+  it("is absent on a main (non-Challenge) Case", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, json: async () => ({}) })))
+    const { container } = render(<TrophyCaseShareClient {...base} username="alxo" trophies={six} />)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(container.querySelector("[data-testid=visitor-challenge-cta]")).toBeNull()
+  })
+})

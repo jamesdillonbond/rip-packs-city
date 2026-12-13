@@ -23,6 +23,7 @@ import { publishedCollections } from "@/lib/collections";
 import { track } from "@/lib/telemetry/track";
 import { getFunnelContext } from "@/lib/track-funnel";
 import { describeSlots, fillTargets, togglePick } from "@/lib/trophy/fill-slots";
+import type { TeamMinimum } from "@/lib/trophy/challenge-rules";
 import { PANINI_LINK_HREF } from "@/components/profile/ChallengeProgressNudge";
 import { seriesLabel, isUnmappedSeriesLabel } from "@/lib/analytics/series-labels";
 import {
@@ -194,6 +195,20 @@ interface Props {
    * it is filling and offers the entry instead.
    */
   challengeOffer?: { title: string; onUse: () => void } | null;
+  /**
+   * The challenge's team rule (2026-12-12, Blazers Legends: 3J — "3 with CJ on the Blazers"). A GUIDE only:
+   * the server decides by franchise (aliases, Panini sibling parallels), so a client label match may miss a
+   * piece the server counts. We therefore TAG a match and never mark or block a non-match. On 3J night
+   * hatedjay picked six, one was refused at pin time as a 4th off-team piece — nothing had told him the rule.
+   */
+  teamRule?: TeamMinimum | null;
+}
+
+/** Does this piece's own team label name the rule's team? Positive-only: false means "can't tell", never "off-team". */
+export function labelOnTeam(m: { team_name?: string | null }, rule: TeamMinimum | null | undefined): boolean {
+  if (!rule || !m.team_name) return false;
+  const t = m.team_name.trim().toLowerCase().replace(/\s+/g, " ");
+  return rule.teamNames.some((n) => n.trim().toLowerCase().replace(/\s+/g, " ") === t);
 }
 
 export default function TrophyPickerModal({
@@ -210,6 +225,7 @@ export default function TrophyPickerModal({
   openSlots = null,
   challengeSlug = null,
   challengeOffer = null,
+  teamRule = null,
 }: Props) {
   const [tab, setTab] = useState<"grid" | "manual">("grid");
   const [moments, setMoments] = useState<PickerMoment[] | null>(null);
@@ -513,9 +529,11 @@ export default function TrophyPickerModal({
     const landedSlots: number[] = [];
     const landedIds: string[] = [];
     let failure: string | null = null;
+    let refusal: string | null = null;
     for (let i = 0; i < queue.length; i++) {
       const err = await postPin(queue[i], remaining[i]);
       if (err) {
+        refusal = err;
         failure = `${queue[i].player_name ?? queue[i].character_name ?? "That pick"}: ${err}`;
         break;
       }
@@ -528,6 +546,9 @@ export default function TrophyPickerModal({
       landed: landedIds.length,
       case: caseId ? "extra" : "main",
       ...(challengeSlug ? { challenge_slug: challengeSlug } : {}),
+      // What the collector was told when a pick was refused (2026-12-12): the 3J review could see 6 picked /
+      // 5 landed but not WHY. The server's own sentence, truncated — never a wallet or id.
+      ...(refusal ? { refusal: refusal.slice(0, 200) } : {}),
     });
     setSaving(false);
     if (!failure) {
@@ -770,6 +791,12 @@ export default function TrophyPickerModal({
               {picked.length === 0
                 ? `Tap up to ${remaining.length} — they fill your empty slots in order.`
                 : `${picked.length} of ${remaining.length} picked → ${describeSlots(remaining.slice(0, picked.length))}`}
+              {teamRule && (
+                <div data-testid="team-rule-hint" style={{ color: "var(--rpc-text-primary)", marginTop: 2 }}>
+                  {`${teamRule.count} of your 6 must be from ${teamRule.label}`}
+                  {picked.length > 0 ? ` · ${picked.filter((p) => labelOnTeam(p, teamRule)).length} picked so far` : ""}
+                </div>
+              )}
             </div>
             {picked.length > 0 && (
               <div style={{ display: "flex", gap: 8 }}>
@@ -1018,6 +1045,7 @@ export default function TrophyPickerModal({
                     m={m}
                     disabled={saving}
                     alreadyPinned={pinnedIds.has(m.moment_id)}
+                    teamTag={teamRule && labelOnTeam(m, teamRule) ? teamRule.label : null}
                     pickedAs={
                       multi
                         ? (() => {
@@ -1236,9 +1264,12 @@ function MomentRow({
   disabled,
   alreadyPinned,
   pickedAs = null,
+  teamTag = null,
   onClick,
 }: {
   m: PickerMoment;
+  /** Set when this piece counts toward the challenge's team rule (positive match only). */
+  teamTag?: string | null;
   disabled: boolean;
   /** Already in another slot — shown as taken, and not clickable. */
   alreadyPinned?: boolean;
@@ -1425,6 +1456,11 @@ function MomentRow({
             }}
           >
             {m.team_name}
+          </div>
+        )}
+        {teamTag && (
+          <div data-testid="team-rule-tag" style={{ fontFamily: monoFont, fontSize: 9, color: "var(--rpc-success-text)", letterSpacing: "0.06em", textTransform: "uppercase" }}>
+            ✓ Counts toward {teamTag}
           </div>
         )}
         <div

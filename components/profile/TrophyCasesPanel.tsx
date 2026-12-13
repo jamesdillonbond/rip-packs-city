@@ -655,6 +655,7 @@ export default function TrophyCasesPanel({
           replacingName={slotsOf(pick.c.slabs)[pick.slot - 1]?.player_name ?? null}
           openSlots={openSlotsOf(pick.c.slabs.map((s) => s.slot))}
           savedChains={savedChains}
+          teamRule={pick.c.challenge ? parseChallengeRules(pick.c.challenge.rules).teamMinimum : null}
         />
       )}
     </section>
