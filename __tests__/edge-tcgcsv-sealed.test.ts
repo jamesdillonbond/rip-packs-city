@@ -68,6 +68,7 @@ describe("productType", () => {
     ["3-Pack Blister", "blister"],
     ["Ultra Premium Collection", "collection"],
     ["Starter Deck", "deck"],
+    ["Alara Reborn - Intro Pack - Rumbler", "deck"],
     ["Sleeved Booster", "booster_pack"],
     ["Booster Pack", "booster_pack"],
     ["Playmat", "other"],

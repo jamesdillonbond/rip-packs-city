@@ -75,7 +75,7 @@ export function productType(name: string): ProductType {
   if (/\btin\b/.test(n)) return "tin"
   if (/blister/.test(n)) return "blister"
   if (/collection|premium|box set|gift set/.test(n)) return "collection"
-  if (/\bdeck\b/.test(n)) return "deck"
+  if (/\bdeck\b|intro pack|planeswalker deck/.test(n)) return "deck" // a Magic Intro Pack is a 60-card deck + 2 boosters
   if (/booster pack|sleeved booster|\bpack\b/.test(n)) return "booster_pack"
   return "other"
 }

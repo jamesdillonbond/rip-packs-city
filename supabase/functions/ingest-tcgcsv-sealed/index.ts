@@ -5,7 +5,7 @@
 // (https://tcgcsv.com, refreshed ~20:00 UTC, no API key). Source approved by Trevor
 // 2026-12-13 (docs/reference/data-sourcing note in docs/physical/README.md).
 //
-// Caller:  pg_cron job `rpc-sealed-tcgcsv-ingest` (every 10 min, 21:07–23:57 UTC = 1:07–3:57 PM
+// Caller:  pg_cron job `rpc-sealed-tcgcsv-ingest` (every 10 min, 21:07–01:57 UTC = 1:07–5:57 PM
 //          PST), Vault gate `cron_gate_key('ingest-tcgcsv-sealed')`, x-rpc-gate-key header.
 // Writes:  sealed_tcgcsv_categories.category_id, sealed_ingest_state, sealed_products,
 //          sealed_price_snapshots. Logs: pipeline_runs via log_pipeline_run, pipeline
