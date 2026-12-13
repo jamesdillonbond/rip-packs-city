@@ -15,6 +15,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 ### 2026-12-12 · 8:16 PM PT — ⚡ code — no caption under the challenge card's showcase grid (Trevor: "Get rid of that blurb under the images … Just unnecessary and extra")
 
 - **What:** `renderShowcase` draws the "@user's entry" line only for an entry; a stored `card_showcase` draws nothing under the grid (the text stays as image alt). Token key "showcase-v3" so the stored card re-renders. Also 12-12 ~8:07 PM PT, data only: 3J `card_showcase` reordered — Panini row on top, Top Shot row below (Trevor: "put the panini on one row and top shot in the other row").
+- **Rollout race (8:17 PM PT):** the page went live with the v3 token while an old image instance rendered and STORED the captioned card under it (`challenge/blazers-legends-3j.16bg4n7.png`; SQL can't delete storage objects). Fixed by data: `rules || '{"card_rev":2}'` → new token `g4l0nj`, rendered by the new code, verified as X's crawler. Revert: `rules - 'card_rev'`.
 - **Revert:** `git revert` this commit.
 
 ### 2026-12-12 · 8:01 PM PT — ⚡ code — challenge card shows the top 6 CJ editions by FMV (3 Blazers, 3 not, 3 Panini), not anyone's case (Trevor: "Don't show mine. Just show the top 6 CJ McCollum FMV moment thumbnails by edition … 3 blazers, and 3 not. Also try to mix in 3 panini")
