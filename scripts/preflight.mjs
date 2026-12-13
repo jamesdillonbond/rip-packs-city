@@ -84,6 +84,19 @@ export function planFor(paths, { full = false, quick = false } = {}) {
   }
 }
 
+/**
+ * PURE. The note for a run that has NOTHING to check, or null.
+ *
+ * ⚠ 2026-12-12: run after the push, preflight compares against an origin/main that already holds the change,
+ * finds 0 paths, and used to print "docs-only change … Nothing heavy to run" — a run that inspected nothing,
+ * worded as a pass (it read that way on the 3J wallet-first commit). Zero paths is not docs-only: say what was
+ * checked (nothing) and where the real answer is.
+ */
+export function nothingToCheckNote(paths) {
+  if (paths.length > 0) return null
+  return "nothing differs from origin/main (no commits ahead, nothing uncommitted) — this run checked NOTHING. If you already pushed, the CI run on that commit is the check."
+}
+
 const WALKS = /readdirSync|ls-files|\bwalk\(/
 
 /**
@@ -223,6 +236,11 @@ function main() {
   const quick = process.argv.includes("--quick")
   const paths = changedPaths()
   const plan = planFor(paths, { full, quick })
+  const nothing = nothingToCheckNote(paths)
+  if (nothing) {
+    console.log(`preflight: ${nothing}`)
+    return
+  }
   console.log(`preflight: ${paths.length} changed path(s); ${plan.isCode ? "CODE" : "docs-only"}`)
   if (!plan.isCode) {
     console.log("docs-only change — CI runs only the docs guards (the pre-commit hook covers the fast ones). Nothing heavy to run.")

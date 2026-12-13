@@ -8,7 +8,7 @@ import {
   droppedLedgerHeadings,
   selectChecks,
 } from "@/scripts/pre-commit-check.mjs"
-import { isDocsPath, planFor, isTreeWalkingTest, testsNamingPaths, walkingHelpers, migrationWalkers } from "@/scripts/preflight.mjs"
+import { isDocsPath, planFor, isTreeWalkingTest, testsNamingPaths, walkingHelpers, migrationWalkers, nothingToCheckNote } from "@/scripts/preflight.mjs"
 
 // 2026-10-12. The local hooks exist because CI found these minutes AFTER the
 // push, on a branch other sessions were pushing to (pre-commit-check.mjs and
@@ -112,6 +112,16 @@ describe("preflight: the plan follows CI's own docs-only rule", () => {
     const p = planFor(["docs/overnight/ledger.md", "CLAUDE.md"])
     expect(p.isCode).toBe(false)
     expect([p.tsc, p.lint, p.components, p.workers]).toEqual([false, false, false, false])
+  })
+
+  // 2026-12-12: run AFTER the push, preflight found 0 paths and printed "docs-only change … Nothing heavy to
+  // run" — a run that inspected nothing, worded as a pass. Zero paths must say it checked NOTHING.
+  it("says a zero-path run checked NOTHING — never that it was a docs-only change", () => {
+    const note = nothingToCheckNote([])
+    expect(note).toMatch(/checked NOTHING/)
+    expect(note).not.toMatch(/docs-only/i)
+    expect(nothingToCheckNote(["docs/overnight/ledger.md"])).toBeNull()
+    expect(nothingToCheckNote(["app/page.tsx"])).toBeNull()
   })
 
   it("selects the component gate — the 10-11 red — for a component or client change", () => {
