@@ -33,10 +33,10 @@ export default function LiveChallengeBanner({ surface }: { surface: "home" | "da
     let active = true
     if (typeof fetch !== "function") return
     fetch("/api/public/trophy-challenges/live")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((b) => {
-        if (!active) return
-        const l = parseLive(b)
+      .then(async (r) => {
+        // A failed read renders nothing (a promotion, not a claim about the reader) — never "no challenge".
+        if (!r.ok || !active) return
+        const l = parseLive(await r.json())
         setLive(l)
         if (l.length) track("live-challenge-banner-shown", { surface, challenges: l.map((c) => c.slug).join(",") })
       })
