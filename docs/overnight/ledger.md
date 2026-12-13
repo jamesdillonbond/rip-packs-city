@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 1:05 AM PT — 📝 docs — overnight pass: GREEN (1 evening-sample breach: `candy_offer_spread_board` 3,490 ms vs 3,000), 0 shipped (idle: no-work — every carried item closed by the 12-12 evening sessions)
+- **Read:** security `[]` ×4, stalled `[]`, kills 0, beacon 1, Top Shot backtest flat (abs err 16.7 %, ratio 1.000). DB −2,575 MB is the Saturday wmc reindex (wmc 10,924 → 7,842 MB, rows intact). jobid 303 deadlocks at 3:57 / 4:17 PM PT were inside the window the evening read passed; 0 since.
+- **New watch:** `candy_offer_spread_board` on the ~3:28 AM PT quiet sweep; act only on a quiet-hour overrun.
+- **Handoff:** `docs/handoff-2026-12-13-overnight-pass.md`. Oldest routed: board-census ladder rule, 10 nights.
+- **Revert:** docs only — `git revert` this commit.
+
 ### 2026-12-12 · 11:50 PM PT — 🗄 migration — `topshot_serial_board_targets` gets a 55 s statement_timeout (24 of 56 listings sweeps since 12-06 died at service_role's 30 s)
 - **Why:** the laptop log counts per day since 12-06 — 1, 4, 5, 4, 6, 2, 2 of 8 sweeps dead on `GET targets failed: 500 … statement timeout`, 0 in the 24 days before; none left a `pipeline_runs` row. The read is ~17 s / 317k buffers even quiet. The 11:45 PM PT retry alone cannot outlast a sustained IO spell.
 - **What:** migration `20261213074654_audit_20261212_topshot_serial_board_targets_55s_ceiling` — `ALTER FUNCTION … SET statement_timeout = '55s'` (a higher function timeout applies via PostgREST, A/B 08-27; the route's maxDuration is 60 s). Body untouched. Live `proconfig` = `search_path=public, statement_timeout=55s`; anon/authenticated EXECUTE false. Through the production route at 11:49 PM PT: 200, 277 targets, 19.0 s.
