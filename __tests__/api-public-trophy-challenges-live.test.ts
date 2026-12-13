@@ -9,8 +9,8 @@ function chain(result: () => any) {
   return c
 }
 vi.mock("@/lib/supabase", () => ({
-  supabase: { from: () => chain(() => state.challenges) },
-  supabaseAdmin: { from: () => chain(() => state.drops) },
+  supabase: {},
+  supabaseAdmin: { from: (t: string) => chain(() => (t === "trophy_challenges" ? state.challenges : state.drops)) },
 }))
 import { GET, liveRuleLine, showcaseThumbs } from "@/app/api/public/trophy-challenges/live/route"
 

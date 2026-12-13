@@ -11,7 +11,7 @@
 // A failed challenge read → 503 (the banner renders nothing; never "no challenge").
 
 import { NextResponse } from "next/server"
-import { supabase as supabaseAnon, supabaseAdmin } from "@/lib/supabase"
+import { supabaseAdmin } from "@/lib/supabase"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { challengeIsOpen } from "@/lib/trophy/cases"
 import { parseChallengeRules } from "@/lib/trophy/challenge-rules"
@@ -46,7 +46,8 @@ export function showcaseThumbs(rules: unknown): string[] {
 
 export async function GET() {
   const { data, error } = await boundedRead(
-    (supabaseAnon as any)
+    // Server client: trophy_challenges has no anon grant (RLS on, no policy). Only public columns leave.
+    (supabaseAdmin as any)
       .from("trophy_challenges")
       .select("id, slug, title, rules, is_active, starts_at, ends_at")
       .eq("is_active", true)
