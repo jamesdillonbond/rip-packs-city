@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 3:22 PM PT — ⚡ code + 🗄 data — Sealed TCGCSV: single cards were being ingested as sealed; rule tightened, Riftbound name fixed
+- **Found on the 3:17 PM PT tick:** 7,221 of 8,095 Magic "sealed" rows were single cards from older sets, which carry no collector `Number` (the handoff's only test). Name matching then bucketed "Mana Vault" as a vault bundle and "Tin-Wing Chimera" as a tin. Lorcana leaked puzzle inserts, lore cards and "Case File Cards (n of 18)", the last bucketed as a case.
+- **Fix (`_shared/tcgcsv-sealed.ts`):** a product is sealed only with neither `Number` nor `Rarity`, and not an insert (`(n of m)`, puzzle insert, lore card, case file card). "case file" no longer means a booster-box case. Pinned with the live names in `__tests__/edge-tcgcsv-sealed.test.ts`.
+- **Data:** Riftbound's real name is "Riftbound League of Legends Trading Card Game" (no colon) and is set. Next: delete every `sealed_products` row (snapshots cascade) and `sealed_ingest_state`, so the fixed rule rebuilds from scratch. The next entry records it.
+- **Revert:** `git revert` this commit and re-dispatch `edge-fn-deploy.yml` for `ingest-tcgcsv-sealed`.
+
 ### 2026-12-13 · 3:12 PM PT — ⚡ code + 🗄 data — Sealed TCGCSV: first tick read; Magic category name fixed; unmatched-name suggestions ranked
 - **First real tick (3:07 PM PT, job 1020):** Lorcana resolved ("Lorcana TCG") and walked 21/21 groups in 14.6 s: 376 products, 366 price rows, `ok=false` only for 2 unmatched names. Magic's real name is "Magic".
 - **Riftbound:** the suggestion took the FIRST five names sharing any word (Boardgames, Cardfight Vanguard…). Suggestions are now ranked by shared letters and pinned by a test; redeploying.
