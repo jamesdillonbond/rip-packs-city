@@ -27,6 +27,8 @@
 // ⛔ The SQL here and the query saved on Dune must stay identical — the saved query id is what runs.
 // After editing censusSql, update the Dune query (scripts/print-top-collector-census-sql.mjs prints it).
 
+import { padFlowAddress } from "@/lib/dune/arrival-provenance"
+
 export type CensusKey = "topshot" | "allday" | "golazos" | "pinnacle"
 
 export interface CensusConfig {
@@ -133,6 +135,15 @@ function lit(s: string): string {
   return `'${s.replace(/'/g, "''")}'`
 }
 
+// Dune strips leading zeros from Flow addresses ("0x0a07…" arrives as "0xa07…", 15 hex digits), so every
+// address the census compares or returns is re-padded to the canonical 0x + 16 hex form IN THE SQL: the
+// exclusion list (padded in RPC's DB) would otherwise miss a zero-led system wallet, and the 12-14 All Day
+// run lost 97 rows to normalizeCensusRow's 16-hex check. Trino's concat/lpad return NULL on a NULL
+// input, so a withdraw/burn row's NULL owner stays NULL.
+export function padAddr(expr: string): string {
+  return `concat('0x', lpad(regexp_replace(lower(${expr}), '^0x', ''), 16, '0'))`
+}
+
 export function censusSql(cfg: CensusConfig): string {
   const A = `A.${cfg.address}.${cfg.contract}`
   const nftType = `${A}.NFT`
@@ -156,7 +167,7 @@ WITH map AS (
 ),
 ents AS (SELECT ek, kind, key FROM map WHERE kind IN ('player', 'team')),
 ek_info AS (SELECT ek, max(fmv) AS fmv, max(circ) AS circ, max(jersey) AS jersey FROM map WHERE kind IN ('player', 'team') GROUP BY ek),
-excl AS (SELECT DISTINCT lower(key) AS addr FROM map WHERE kind = 'exclude'),
+excl AS (SELECT DISTINCT ${padAddr("key")} AS addr FROM map WHERE kind = 'exclude'),
 raw AS (
   SELECT topics[1] AS topic, data, block_height, log_index
     FROM flow.cadence_events
@@ -177,10 +188,10 @@ subadd AS (
     FROM raw WHERE topic = ${lit(subadd)} GROUP BY 1
 ),` : ""}
 moves AS (
-  SELECT CAST(json_extract_scalar(data, '$.id') AS bigint) AS id, lower(json_extract_scalar(data, '$.to')) AS owner, block_height, log_index
+  SELECT CAST(json_extract_scalar(data, '$.id') AS bigint) AS id, ${padAddr("json_extract_scalar(data, '$.to')")} AS owner, block_height, log_index
     FROM raw WHERE topic = ${lit(deposit)}
   UNION ALL
-  SELECT CAST(json_extract_scalar(data, '$.id') AS bigint), lower(json_extract_scalar(data, '$.to')), block_height, log_index
+  SELECT CAST(json_extract_scalar(data, '$.id') AS bigint), ${padAddr("json_extract_scalar(data, '$.to')")}, block_height, log_index
     FROM raw WHERE topic = ${lit(`${NFT_STANDARD}.Deposited`)} AND json_extract_scalar(data, '$.type') = ${lit(nftType)}
   UNION ALL
   SELECT CAST(json_extract_scalar(data, '$.id') AS bigint), CAST(NULL AS varchar), block_height, log_index
@@ -253,7 +264,7 @@ function n(v: unknown): number | null {
 export function normalizeCensusRow(raw: Record<string, unknown>): CensusRow | null {
   const kind = typeof raw.entity_kind === "string" ? raw.entity_kind : null
   const key = raw.entity_key == null ? null : String(raw.entity_key)
-  const owner = typeof raw.owner === "string" ? raw.owner.toLowerCase() : null
+  const owner = padFlowAddress(raw.owner)
   const items = n(raw.items)
   if (!kind || !["player", "team"].includes(kind) || !key || !owner || !/^0x[0-9a-f]{16}$/.test(owner) || items == null) return null
   return {

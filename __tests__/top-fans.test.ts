@@ -140,6 +140,12 @@ describe("the Dune census (every holder, not the wallets RPC walked)", () => {
       expect(sql).toContain(`json_extract_scalar(data, '$.type') = 'A.${cfg.address}.${cfg.contract}.NFT'`)
       expect(sql).toContain(`'A.${cfg.address}.${cfg.contract}.NFT.ResourceDestroyed'`)
       expect(sql).toContain("WHERE c.owner NOT IN (SELECT addr FROM excl)")
+      // both sides of the exclusion and every returned owner are padded to 0x + 16 hex (Dune strips zeros)
+      expect(sql).toContain("excl AS (SELECT DISTINCT concat('0x', lpad(regexp_replace(lower(key), '^0x', ''), 16, '0')) AS addr")
+      expect(sql).toContain("concat('0x', lpad(regexp_replace(lower(json_extract_scalar(data, '$.to')), '^0x', ''), 16, '0')) AS owner")
+      // every '$.to' read goes through the pad (2 deposit forms), none bare
+      expect(sql.split("json_extract_scalar(data, '$.to')").length - 1).toBe(2)
+      expect(sql.split("lpad(regexp_replace(lower(json_extract_scalar(data, '$.to'))").length - 1).toBe(2)
       expect(cfg.queryId).toMatch(/^\d+$/)
     }
   })
@@ -158,6 +164,9 @@ describe("the Dune census (every holder, not the wallets RPC walked)", () => {
     const ok = { entity_kind: "team", entity_key: "portland-trail-blazers", owner: "0xBD94CADE097E50AC", items: 3, special_items: 1, fmv_usd: 5, fmv_items: 3, holders: 9, entity_items: 40, entity_special: 2 }
     expect(normalizeCensusRow(ok)?.owner).toBe("0xbd94cade097e50ac")
     expect(normalizeCensusRow({ ...ok, owner: "not-an-address" })).toBeNull()
+    // Dune strips leading zeros (12-14 All Day: 97 rows lost) — re-padded, not rejected
+    expect(normalizeCensusRow({ ...ok, owner: "0xa076d7e31bdad20" })?.owner).toBe("0x0a076d7e31bdad20")
+    expect(normalizeCensusRow({ ...ok, owner: "0x1234567890abcdef0" })).toBeNull()
     expect(normalizeCensusRow({ ...ok, entity_kind: "franchise" })).toBeNull()
     expect(normalizeCensusRow({ ...ok, items: null })).toBeNull()
   })
