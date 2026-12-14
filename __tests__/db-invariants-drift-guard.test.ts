@@ -1382,7 +1382,8 @@ const PINS = [
   {
     fn: "topshot_serial_board_candidates",
     test: "supabase/tests/topshot_serial_board_candidates.sql",
-    migration: "supabase/migrations/20260726012000_audit_20260726_serial_board_candidates_pooled_edition_id.sql",
+    // Re-pointed 2026-12-13 with the per-edition latest-FMV rewrite (same commit).
+    migration: "supabase/migrations/20261214023433_audit_20261213_serial_board_candidates_reads_the_latest_fmv_per_edition.sql",
   },
   {
     fn: "upsert_pack_rips_from_api",

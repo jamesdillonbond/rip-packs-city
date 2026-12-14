@@ -8,9 +8,12 @@
 -- broken latest-FMV pick would price off a stale snapshot.
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20260726012000_audit_20260726_serial_board_candidates_pooled_edition_id.sql),
--- with its body verified byte-identical to live prod via pg_get_functiondef on
--- 2026-07-31. serial_fmv_estimate (itself pinned separately) is STUBBED here to a
+-- (supabase/migrations/20261214023433_audit_20261213_serial_board_candidates_reads_the_latest_fmv_per_edition.sql),
+-- with its body verified against live prod (prosrc md5 38ecc71b…) on 2026-12-13.
+-- RE-PINNED 2026-12-13: the latest FMV is now one LATERAL index probe per edition
+-- (ORDER BY computed_at DESC LIMIT 1) instead of a DISTINCT ON over the whole TS
+-- snapshot history, which timed out every evening. Output was set-compared equal on
+-- prod (7,345 rows, 0/0); every assertion below is unchanged. serial_fmv_estimate (itself pinned separately) is STUBBED here to a
 -- deterministic estimate so this test isolates the candidate FILTER + ordering.
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
@@ -56,20 +59,24 @@ CREATE OR REPLACE FUNCTION public.topshot_serial_board_candidates(p_min_no1_esti
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  WITH latest_fmv AS (
-    SELECT DISTINCT ON (fs.edition_id) fs.edition_id, fs.fmv_usd, fs.confidence::text AS confidence
-    FROM fmv_snapshots fs
-    WHERE fs.collection_id = '95f28a17-224a-4025-96ad-adf8a4c63bfd'
-    ORDER BY fs.edition_id, fs.computed_at DESC
-  ),
-  base AS (
+  -- Latest FMV per edition = ONE probe of (collection_id, edition_id, computed_at DESC) per
+  -- edition. A DISTINCT ON over the collection's whole snapshot history read 2M index entries
+  -- to keep ~16k and timed out every evening (12-11..13).
+  WITH base AS (
     SELECT e.id AS rpc_edition_id, e.external_id,
            e.set_id_onchain, e.play_id_onchain, e.series, e.tier::text AS tier,
            e.circulation_count, lf.fmv_usd AS edition_fmv_usd, lf.confidence,
            (serial_fmv_estimate('95f28a17-224a-4025-96ad-adf8a4c63bfd', 1, e.circulation_count, e.tier::text, lf.fmv_usd, lf.confidence, e.id) ->> 'estimate_usd')::numeric AS no1_estimate_usd,
            (serial_fmv_estimate('95f28a17-224a-4025-96ad-adf8a4c63bfd', e.circulation_count, e.circulation_count, e.tier::text, lf.fmv_usd, lf.confidence, e.id) ->> 'estimate_usd')::numeric AS perfect_estimate_usd
     FROM editions e
-    JOIN latest_fmv lf ON lf.edition_id = e.id
+    CROSS JOIN LATERAL (
+      SELECT fs.fmv_usd, fs.confidence::text AS confidence
+      FROM fmv_snapshots fs
+      WHERE fs.collection_id = '95f28a17-224a-4025-96ad-adf8a4c63bfd'
+        AND fs.edition_id = e.id
+      ORDER BY fs.computed_at DESC
+      LIMIT 1
+    ) lf
     WHERE e.collection_id = '95f28a17-224a-4025-96ad-adf8a4c63bfd'
       AND e.set_id_onchain IS NOT NULL
       AND e.play_id_onchain IS NOT NULL
@@ -102,8 +109,8 @@ INSERT INTO public.editions (id, collection_id, external_id, set_id_onchain, pla
   (:eAllDay::uuid,:ad::uuid, 'ad:1',  10,  1, 1, 'LEGENDARY', 200),  -- wrong collection → excluded
   (:eStale::uuid, :ts::uuid, '141:6', 141, 6, 4, 'RARE',      250);  -- newest FMV is LOW → excluded
 
--- eStale carries an OLD high-conf snapshot and a NEWER low-conf one → the DISTINCT
--- ON (computed_at DESC) must pick the low-conf latest, excluding it.
+-- eStale carries an OLD high-conf snapshot and a NEWER low-conf one → the latest-FMV
+-- pick (computed_at DESC) must take the low-conf latest, excluding it.
 INSERT INTO public.fmv_snapshots (edition_id, collection_id, fmv_usd, confidence, computed_at) VALUES
   (:eHi::uuid,    :ts::uuid, 50, 'HIGH',   '2026-07-31T10:00:00Z'),
   (:eMed::uuid,   :ts::uuid, 20, 'MEDIUM', '2026-07-31T10:00:00Z'),
