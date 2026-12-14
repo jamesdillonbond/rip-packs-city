@@ -161,7 +161,7 @@ Claude Code cloud session, 7:30–8:50 AM PT 12-12 (Trevor: "Do everything you c
 1. **[P2, Claude Code, 1 night] Scope the Candy census metadata fill.** Add `candy_wmc_fill_moments(p_moment_ids text[])` with the same COALESCE rule, and have `app/api/ingest/candy-editions/route.ts` call it in 1–5k chunks over the moment_ids it wrote. Ship only if 2+ of the last 4 censuses log `wmc_denorm_error`. Owner: `trig_011o14T7h3ftGMNdSqk4d1wj`.
 2. **[watch, Claude Code, 1 night] Jobs 968 / 4 on Mon 12-14 2:23 / 2:35 AM PT.** Clean → retire items 1–2 of inbox `2026-12-13T1635Z-…`. Owner: `trig_01YS2EonAUgV82DRFiCsFrvo`.
 3. **[watch, any session, 1 night] First budgeted weekly prune, Sun 12-20 2:20 AM PT.** Owner: `trig_01UsyhfGhqJSKQYjwrVDtt7e`.
-4. **[P3, Trevor, 1 night] Add the Supabase + Vercel connectors to the three tasks above** at claude.ai/code/routines/<id>, or they fire without database access.
-5. **[P3, Trevor, 1 night] Inbox `2026-12-13T1635Z-…` item 3: the held re-baseline UPDATE.** It is a plain data write, which MCP holds for you.
+4. **[P3, Trevor, 1 night] Add the Supabase + Vercel connectors to the three tasks above** at claude.ai/code/routines/<id>. This can only be done in the claude.ai UI: the create call refuses connectors for this org and update has no field for them. Until then, the connector-free backstop covers items 1–2: one-shot pg_cron checks write `verdict-20261213-candy-census-denorm` and `verdict-20261214-jobs-968-4` to `pipeline_runs` (ok=false on failure).
+5. ~~Inbox `2026-12-13T1635Z-…` item 3: the re-baseline~~ **RESOLVED 6:44 PM PT 12-13** (Trevor: "You do it"): migration `20261214024026`, max_ms 9100 → 25000, min_rows 917 → 1377 (ledger).
 6. **[P3, Claude Code, 1 night] 40k-pin Pinnacle whale (0x3b56…9946): details read by explicit id list** (8:52 AM PT note above). One wallet, low urgency.
 

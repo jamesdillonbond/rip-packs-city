@@ -43,3 +43,9 @@ Everything else is healthy: security invariants all `[]`, no stalled pipelines, 
 - **Shipped `20261213184348`:** step 2 now also turns off index, index-only and bitmap scans, which forces the one sequential pass the 08-25 fix intended. Same query text: **302k buffers / 22 s** EXPLAIN, and a real call took **18 s** (288 rows, `computed_at` 10:44 AM PT). The pin was re-pinned and the drift guard proved with a planted defect. See the ledger, 10:47 AM PT.
 - **Falsifier unchanged:** job 4 at 2:35 AM PT 12-14 should succeed well under 300 s. Items 2 and 3 are untouched.
 - **A candidate for item 2, NOT measured** (the job runs 120–264 s, past the 60 s MCP cap): `refresh_topshot_moment_id_editions()` has a wmc leg filtered only on `collection_id` (`WHERE w.collection_id = v_ts AND w.moment_id ~ …`). That is the same shape that drifted onto the full index-only walk here. If the 2:23 AM PT 12-14 run fails, check that leg's plan for `Heap Fetches` first.
+
+## Update 6:44 PM PT 12-13 (Claude Code cloud): item 3 ✅ RESOLVED; items 1–2 have an automatic verdict
+
+- **Item 3 ✅ RESOLVED:** `v_topshot_parallel_premiums` re-baselined by the arm's own rule (migration `20261214024026`). max_ms 9100 → 25000 (6 × the 7-day p50 of 4,400 ms over 28 probes, capped); min_rows 917 → 1377 (25 % of 5,506).
+- **Items 1–2:** one-shot pg_cron jobid 1022 writes `verdict-20261214-jobs-968-4` to `pipeline_runs` at 7:40 AM PT 12-14. ok=true means both 2–3 AM PT runs succeeded, which retires items 1–2. Standalone task `trig_01YS2EonAUgV82DRFiCsFrvo` reads it too.
+
