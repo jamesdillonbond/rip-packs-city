@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 5:46 PM PT — 🧪 test — GachaClient component test (main CI red on the component-coverage ratchet since the gacha board: functions 88.99% < 89.3%, statements 90.57% < 90.85%)
+
+Adds `__tests__/component-GachaClient.test.tsx` (8 tests: Courtyard-labelled figures + no FMV/confidence words, null → dash, a failed server read says so, local sort + category filter, odds drill-down, no-bands copy, failed drill-down, URL pre-select). GachaClient.tsx now 100% functions/lines. Also swaps `any` for `unknown` in the 5:35 PM route test. Test-only, no deploy. **Revert:** `git revert` this commit.
+
 ### 2026-12-13 · 5:40 PM PT — 🛠 sealed: "Extra Booster: … Box" is a booster box (shipping $10, not $5)
 - `productType()`: a name with "booster" that ends in "box" is `booster_box`. Before, One Piece Extra Booster boxes landed in `other` or `collection` and got $5 shipping in the net formula, so the seeded East Blue box would have read $5 too high once priced. 2 tests. Edge function redeployed.
 - Data: 4 rows reclassified (3 One Piece Extra Booster boxes and Magic's Shards of Alara Premium Foil Booster Pack Box).
