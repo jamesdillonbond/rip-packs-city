@@ -255,8 +255,12 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
       const stats = chipEls0().find((e) => norm(e) === "Stats");
       if (stats) {
         stats.click(); await sleep(2200);
-        const S = main().innerText;
-        const w = S.match(/Top Lineup\s*\n\s*Total Points: (\d+(?:\.\d+)?)/); const b = S.match(/Best Possible Lineup\s*\n\s*Total Points: (\d+(?:\.\d+)?)/);
+        // The totals can render AFTER "Top Performers" (2026-12-13: Dec 12 filed five performers
+        // but winner / best possible null, with both totals on the page). Re-read for up to ~4 s.
+        const W_RE = /Top Lineup\s*\n\s*Total Points: (\d+(?:\.\d+)?)/; const B_RE = /Best Possible Lineup\s*\n\s*Total Points: (\d+(?:\.\d+)?)/;
+        let S = main().innerText;
+        for (let w = 0; w < 20 && !(W_RE.test(S) && B_RE.test(S)); w++) { await sleep(200); S = main().innerText; }
+        const w = S.match(W_RE); const b = S.match(B_RE);
         r.winner_points = w ? Number(w[1]) : null; r.best_possible = b ? Number(b[1]) : null;
         const tp = S.indexOf("Top Performers");
         if (tp >= 0) r.top_performers = pairs(S.slice(tp).split("\n").map((x) => x.trim()).filter(Boolean).slice(2)).slice(0, 10);

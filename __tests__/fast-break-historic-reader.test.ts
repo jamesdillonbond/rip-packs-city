@@ -155,6 +155,38 @@ PTS
     ])
   })
 
+  it("waits for the Stats totals when Top Performers render first (Dec 12, 2026-12-13 live)", async () => {
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent ?? "" },
+    })
+    // 2026-12-13 3:59 PM PT: Dec 12 filed top_performers (5) but winner_points / best_possible
+    // NULL — the Stats panel's "Top Lineup / Total Points" block arrived after the fixed 2.2 s
+    // read while "Top Performers" was already there. The totals ARE on the page (249.5 / 270).
+    const result = `\nYour Rank: 662nd\nYou finished 662nd\nFast Break Points\n156\nElvin\nHayes\n21\nNate\nThurmond\n40\nKevin\nGarnett\n26\nMoses\nMalone\n36\nConnie\nHawkins\n33\n`
+    const perf = `\nTop Performers\nTop 5\nTerrell\nBrandon\nPTS\n61.5\nDeron\nWilliams\nPTS\n55\n`
+    const totals = `\nTop Lineup\nTotal Points: 249.5\nK. Walker\nBest Possible Lineup\nTotal Points: 270\n`
+    document.body.innerHTML = `<main><button id="chip">FINAL Sat, Dec 12</button><button id="today">OPEN Today</button><button id="lineup">Your Lineup</button><button id="stats">Stats</button><div id="view"></div></main>`
+    const view = document.getElementById("view")!
+    document.getElementById("chip")!.addEventListener("click", () => {
+      history.replaceState(null, "", "?league=simulation&contest=run-fb-historic-2026-11-30-v2-d8")
+      view.textContent = result
+    })
+    document.getElementById("stats")!.addEventListener("click", () => {
+      view.textContent = perf
+      setTimeout(() => { view.textContent = totals + perf }, 3500)
+    })
+    document.getElementById("lineup")!.addEventListener("click", () => { view.textContent = result })
+    history.replaceState(null, "", "?league=simulation")
+    vi.useFakeTimers({ now: new Date("2026-12-13T23:57:00Z") })
+    const run: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+    await vi.runAllTimersAsync()
+    const out = JSON.parse(await run)
+    expect(out.results).toHaveLength(1)
+    expect(out.results[0]).toMatchObject({ date: "2026-12-12", rank: 662, points: 156, winner_points: 249.5, best_possible: 270 })
+    expect(out.results[0].top_performers.slice(0, 2)).toEqual([{ name: "Terrell Brandon", points: 61.5 }, { name: "Deron Williams", points: 55 }])
+  })
+
   it("dates Run 4's first result by its chip, not start + day index (d1 of 11-30 IS 11-30)", async () => {
     // 2026-11-30 9:44 PM PT live: "FINAL Today" (run-fb-historic-2026-11-30-v2-d1) beside
     // "OPEN Tue, Dec 1". Run 3 counted days from 0 and Run 4 from 1, so start + d filed this as Dec 1.
