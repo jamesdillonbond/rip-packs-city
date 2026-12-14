@@ -25,6 +25,31 @@ describe("/api/admin/backfill-offer-fill-sales", () => {
     expect((await res.json()).error).toBe("Unauthorized")
   })
 
+  // The vercel.json cron calls GET with a bearer. A WRONG bearer must be refused,
+  // never downgraded to the 200 status payload (a misconfigured secret would then
+  // read as a healthy cron tick) — and must not run the drain.
+  it("GET with a WRONG bearer is refused 401, not served the status payload", async () => {
+    // Secret SET, so the 401 is the comparison failing — not fail-closed on an unset var.
+    vi.stubEnv("CRON_SECRET", "the-real-cron-secret")
+    let res: Response
+    try {
+      res = await GET(adminReq("https://t/api/admin/backfill-offer-fill-sales?sync=1", { authorization: "Bearer wrong" }))
+    } finally {
+      vi.unstubAllEnvs()
+    }
+    expect(res.status).toBe(401)
+    const body = await res.json()
+    expect(body.error).toBe("Unauthorized")
+    expect(body).not.toHaveProperty("cursor")
+    expect(body).not.toHaveProperty("cursor_after")
+  })
+
+  it("GET with no Authorization header still serves the public status payload", async () => {
+    const res = await GET(adminReq("https://t/api/admin/backfill-offer-fill-sales?sync=1"))
+    expect(res.status).toBe(200)
+    expect((await res.json()).cursor).toEqual(cursor.data)
+  })
+
   it("GET returns the un-gated cursor info payload", async () => {
     const res = await GET()
     expect(res.status).toBe(200)

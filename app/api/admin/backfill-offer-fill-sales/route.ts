@@ -24,7 +24,9 @@ import { tokenMatches } from "@/lib/auth/bearer-secret"
 // Drains a bounded block range per call behind its own event_cursor; wire a
 // low-cadence cron until the cursor reaches the current frontier, then it no-ops.
 //
-// POST /api/admin/backfill-offer-fill-sales  Bearer $INGEST_SECRET_TOKEN
+// POST /api/admin/backfill-offer-fill-sales  Bearer $INGEST_SECRET_TOKEN | $CRON_SECRET
+// GET  same, with a bearer → synchronous catch-up (the vercel.json cron, which
+//      calls ?sync=1 on "9,24,39,54 * * * *"; the GHA workflow stays as backup)
 //   ?start_block=N  (one-time override of the cursor start)
 //   ?range=N        (max blocks this invocation; default 80000, cap 300000)
 //   ?sync=1         (run the drain synchronously and return its result — used by
@@ -139,13 +141,29 @@ async function getLatestSealedHeight(): Promise<number> {
   return Number(json[0]?.header?.height ?? 0)
 }
 
-export async function POST(req: NextRequest) {
+// Auth: Bearer INGEST_SECRET_TOKEN (GHA / operator) OR Bearer CRON_SECRET
+// (Vercel cron — injected automatically). Header only. Mirrors the dual-auth in
+// app/api/cron/allday-sales-history-backfill. Fails closed: an unset secret
+// matches nothing (tokenMatches skips empty env vars).
+function isAuthed(req: NextRequest): boolean {
   const auth = req.headers.get("authorization") ?? ""
   const bearer = auth.replace(/^Bearer\s+/i, "")
-  if (!TOKEN || !(tokenMatches(bearer, "INGEST_SECRET_TOKEN"))) return unauthorized()
+  const CRON = process.env.CRON_SECRET ?? ""
+  return (
+    (TOKEN.length > 0 && tokenMatches(bearer, "INGEST_SECRET_TOKEN")) ||
+    (CRON.length > 0 && tokenMatches(bearer, "CRON_SECRET"))
+  )
+}
 
+function parseRange(req: NextRequest): number {
   const rangeParam = Number(req.nextUrl.searchParams.get("range") ?? DEFAULT_RANGE)
-  const maxRange = Math.min(Math.max(rangeParam || DEFAULT_RANGE, CHUNK_SIZE), RANGE_CAP)
+  return Math.min(Math.max(rangeParam || DEFAULT_RANGE, CHUNK_SIZE), RANGE_CAP)
+}
+
+export async function POST(req: NextRequest) {
+  if (!isAuthed(req)) return unauthorized()
+
+  const maxRange = parseRange(req)
   const startBlockOverride = req.nextUrl.searchParams.get("start_block")
 
   // Synchronous path (GHA, curl --max-time 600). The drain runs to BUDGET_MS
@@ -335,13 +353,28 @@ async function logRun(
   }
 }
 
-// ⚠ ANON-REACHABLE (no parameters, so no bearer check is possible) — and the
+// GET has two faces (2026-12-13):
+//   • WITH an Authorization header → the Vercel cron path. A valid
+//     CRON_SECRET / INGEST_SECRET_TOKEN bearer runs the catch-up synchronously
+//     (identical to POST ?sync=1); a WRONG bearer is refused 401 — never
+//     downgraded to the status payload, or a misconfigured secret would read as
+//     a healthy cron tick returning 200.
+//   • WITHOUT one → the public status probe below, unchanged.
+//
+// ⚠ The status probe is ANON-REACHABLE — and the
 // error was DISCARDED, so a failed cursor read published `ok: true` with
 // `cursor: null`: indistinguishable from "the backfill has not started yet",
 // which is exactly the state an operator would read this probe to check.
 // `.maybeSingle()` already returns `{data: null, error: null}` for no rows, so
 // the genuinely-not-started case does not need the error branch.
-export async function GET() {
+export async function GET(req?: NextRequest) {
+  const authHeader = req?.headers.get("authorization") ?? ""
+  if (req && authHeader.length > 0) {
+    if (!isAuthed(req)) return unauthorized()
+    const result = await drain(parseRange(req), req.nextUrl.searchParams.get("start_block"))
+    return NextResponse.json(result, { status: 200 })
+  }
+
   const { data, error } = await (supabaseAdmin as any)
     .from("event_cursor")
     .select("last_processed_block, updated_at")
