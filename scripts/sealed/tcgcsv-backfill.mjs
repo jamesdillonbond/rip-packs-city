@@ -108,6 +108,29 @@ function walk(dir, out = []) {
   return out
 }
 
+// TCGCSV rate-limits archive downloads: the first dry run (2026-12-13) got a 429 on the 73rd
+// in a row. Pace every download, and on 429/503 back off (honouring Retry-After) and retry.
+// A day that still fails after the retries throws, as before: no partial run reads as complete.
+const ARCHIVE_GAP_MS = 3_000
+const RETRY_STATUSES = new Set([429, 503])
+const MAX_RETRIES = 6
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+async function fetchArchive(day) {
+  for (let attempt = 0; ; attempt++) {
+    await sleep(ARCHIVE_GAP_MS)
+    const res = await fetch(`https://tcgcsv.com/archive/tcgplayer/prices-${day}.ppmd.7z`, {
+      headers: { "user-agent": UA },
+      signal: AbortSignal.timeout(300_000),
+    })
+    if (!RETRY_STATUSES.has(res.status) || attempt >= MAX_RETRIES) return res
+    const ra = Number(res.headers.get("retry-after"))
+    const waitMs = Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 300_000) : Math.min(15_000 * 2 ** attempt, 300_000)
+    console.log(`${day}: archive GET ${res.status}, retry ${attempt + 1}/${MAX_RETRIES} in ${Math.round(waitMs / 1000)}s`)
+    await res.arrayBuffer().catch(() => {})
+    await sleep(waitMs)
+  }
+}
+
 async function main() {
   const startedAt = new Date().toISOString()
   const { catIds, byProduct } = await loadCatalogue()
@@ -118,10 +141,7 @@ async function main() {
   for (const day of dates(START, END, STEP)) {
     const tmp = mkdtempSync(join(tmpdir(), "tcgcsv-"))
     try {
-      const res = await fetch(`https://tcgcsv.com/archive/tcgplayer/prices-${day}.ppmd.7z`, {
-        headers: { "user-agent": UA },
-        signal: AbortSignal.timeout(300_000),
-      })
+      const res = await fetchArchive(day)
       if (res.status === 404) {
         totals.missing++
         console.log(`${day}: no archive (404)`)
