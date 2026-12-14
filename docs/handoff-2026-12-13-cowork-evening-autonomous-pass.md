@@ -1,4 +1,4 @@
-# Handoff — 2026-12-13 evening autonomous pass (Cowork cloud, 8:11 PM PT → )
+# Handoff — 2026-12-13 evening autonomous pass (Cowork cloud, 8:11 PM PT → ~10:05 PM PT)
 
 > ⚠ Any tool blocker named here is specific to **this cloud session**. Trevor's machine and Claude Code push normally via Git Credential Manager. **Commit these files as usual.**
 
@@ -22,6 +22,13 @@ Trevor, 8:11 PM PT 12-13: "work autonomously for the next 8 hours … find thing
 1. **`20261214042127` — set pages' Recent Sales two-phase per-edition read (#266 tail)** (commit `4628e31`, ledger 12-13 8:20 PM PT). Details and verification in the ledger entry and the migration header. Falsifier: `get_set_activity` timeout groups in Vercel runtime errors over 24 h from 8:20 PM PT (was ~24 groups / 6 reader-facing failures). First read 8:51 PM PT: 0 errors or warnings in 35 min.
 
 2. **Trophy picker for the biggest holders** (`20261214045835` ALTER 8s→30s, then `20261214051221` page-before-joins; route bound 30 s + `maxDuration = 60`; commit `350056f`; ledger 12-13 9:12 PM PT). Trigger: **mxtthxw** opened the picker 3× from the live 3J Challenge banner at 6:40 PM PT and every read died at 8 s. Verified with 98 prod comparisons in a self-aborting transaction (0 differences), a planted off-by-one, and the pinned DB test on scratch Postgres. Cold after: mxtthxw ~21 s, alxo ~33 s (may still miss 30 s), rigged still over (Panini branch). **Worth telling mxtthxw the picker works now** (Trevor's call — it was not filed feedback).
+
+## Post-ship checks (9:58–10:05 PM PT)
+- **Page sweep** (Chrome, served HTML, 2 in flight, 30+ min after the 9:27 PM deploy): 48 core pages (home, about, help, teams, leagues, every collection's overview/collection/market/packs/sniper/sets/analytics where it exists) — **48 × 200, 0 with "couldn't load" / "unavailable" / error text.** Slowest: /ballerz/overview 8.9 s, /mfl/market 8.2 s, /mfl/overview 7.1 s, /nba-top-shot/overview 6.3 s — first renders after the deploy emptied the cache.
+- **Vercel errors 8:24 → 10:04 PM PT:** 0 on `/api/profile/top-moments`, 0 `get_set_activity`. Remaining: 4 ipfs-media race lines, 1 analytics-smoke, 1 refresh-insights-cache (Panini deal board, see below), 1 `/trophy-challenges/blazers-legends-3j` probe over its 3 s bound at 9:49 PM PT (by design: the page renders with its own retry notice; only the preview title is lost).
+- Statement-timeout kills 8:11–9:25 PM PT: 1, against 1 / 2 / 1 on the prior three nights (pacing rule 5 clear). My own measurement reads tonight were heavy (55–103 s each); none overlapped a kill.
+- **ipfs-media "another gateway answered first":** ~64 lines in 24 h against the ~1.4/day the route's 11-30 comment records. Still benign (the client gets its response) and the comment forbids another fix without a Node 24 reproduction — **noted only.**
+- `metrics-latest.json` not written: the 1 AM PT scheduled night pass owns it, and nothing tonight changes its arms.
 
 ## Reads owed by focus.md (done)
 - **Candy census metadata fill (steer 12-13 item 1):** `verdict-20261213-candy-census-denorm` ok=true at 8:40 PM PT; the 8:10 PM run carried no `wmc_denorm_error` → 1 timeout in the last 4 runs, under the "2+ in 4" bar. **No scoped fill shipped.**
