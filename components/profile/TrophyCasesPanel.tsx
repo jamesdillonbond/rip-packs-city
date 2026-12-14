@@ -375,6 +375,21 @@ export default function TrophyCasesPanel({
     [onToast, refresh, canShare]
   );
 
+  // 2026-12-13 (3J): chillez69 signed up, tapped Enter with no wallet saved and got an EMPTY picker twice before
+  // finding the wallet form. The 12-12 hold covered only the ?challenge= link path; every picker this panel
+  // opens goes through here. A KNOWN-empty wallet list says so instead (null = unknown and still opens).
+  const noWalletSaved = savedChains != null && savedChains.length === 0;
+  const openPicker = useCallback(
+    (p: { c: TrophyCaseData; slot: number }) => {
+      if (noWalletSaved) {
+        onToast("Add your wallet first — your Case is picked from the Moments it holds.", "info");
+        return;
+      }
+      setPick(p);
+    },
+    [noWalletSaved, onToast]
+  );
+
   // "Enter" (2026-11-08): entering used to create an EMPTY case and stop there.
   // Both outside entrants that evening skipped it, filled their MAIN case one
   // modal per slot with the search box reset each time, then copied it over —
@@ -406,9 +421,9 @@ export default function TrophyCasesPanel({
       if (!created) return;
       const cases = await refresh();
       const entry = cases?.find((c) => c.challenge?.slug === ch.slug);
-      if (entry) setPick({ c: entry, slot: 1 });
+      if (entry) openPicker({ c: entry, slot: 1 });
     },
-    [onToast, refresh]
+    [onToast, refresh, openPicker]
   );
 
   // "Use my Dame Time case" from the MAIN-case picker (2026-11-08 weekend review):
@@ -570,7 +585,7 @@ export default function TrophyCasesPanel({
           board={load.board}
           username={load.username}
           busy={busy}
-          onPick={(slot) => setPick({ c, slot })}
+          onPick={(slot) => openPicker({ c, slot })}
           onRemove={(slot) =>
             send("/api/profile/trophy", "DELETE", { slot, caseId: c.id }, "Trophy removed")
           }

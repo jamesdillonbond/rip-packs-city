@@ -137,6 +137,23 @@ describe("TrophyCasesPanel (owner dashboard)", () => {
     expect(p.openSlots).toEqual([1, 2, 3, 4, 5, 6])
   })
 
+  // 2026-12-13 (3J): chillez69 signed up, tapped Enter with no wallet saved and got an EMPTY picker twice.
+  it("Enter with NO wallet saved still enters, but says to add a wallet instead of opening an empty picker", async () => {
+    let entered = false
+    routes["GET /api/profile/trophy-cases"] = () =>
+      ok(entered ? { cases: [{ id: CASE, name: "Dame Time", challenge: DAME, slabs: [] }], challenges: [DAME] } : { cases: [], challenges: [DAME] })
+    routes["POST /api/profile/trophy-cases"] = () => {
+      entered = true
+      return ok({ case: { id: CASE } })
+    }
+    const toast = vi.fn()
+    render(<TrophyCasesPanel ownerKey={null} savedChains={[]} onToast={toast} />)
+    fireEvent.click(await screen.findByText("Enter"))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/Add your wallet first/), "info"))
+    expect(entered).toBe(true)
+    expect(screen.queryByTestId("picker")).toBeNull()
+  })
+
   it("⚠ deep link: ?challenge=<slug> (survives the login bounce, unlike a hash) scrolls to the row, highlights it, and the challenge row is the target — not the panel top", async () => {
     const scrolled: string[] = []
     const orig = (Element.prototype as any).scrollIntoView
