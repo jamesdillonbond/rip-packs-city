@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 1:05 AM PT — 📝 docs — overnight pass: GREEN (0 trust breaches), 0 shipped (idle: no-work); post-ship watch clean (`get_set_activity` 0 timeout groups since the 8:20 PM PT fix, top-moments 0); the monitor's 11:31 PM PT page-read burst re-measured as a one-off (0 `/players/[slug]` errors in the prior 7 d); kills 10:05 PM → 1:05 AM PT 0 (vs 0/0/3) (Cowork cloud, scheduled overnight pass)
+- Handoff: `docs/handoff-2026-12-14-overnight-pass.md`. Carried: board-census ladder rule (11 nights), #266 watch (close after 24 h), `/nba-top-shot/collection` plain-object rejection (8), Candy Market cold read (6, trigger-only); new watch: jobid 1024 first run 5:54 AM PT. Sunday-prune watch closed as superseded by jobid 1024.
+- Revert: none (docs + metrics only).
+
 ### 2026-12-13 · 10:27 PM PT — ⚡ code — Fast Break sync reads an ENDED run, so a run’s last night lands (Trevor: “Yes” to fixing it)
 - `lib/fast-break/topshot-sync.ts` reader: with no live (status 2) run, take the run the `fastbreak-offseason` line names (“Latest results from CLASSIC - RUN 4 - …”), and never date its “Today” past the run’s `endsAt` (ET). Before: `no_contest_id`, so the last night of every run never synced (Classic + Pro Dec 13). Also `historic_page_shown` when `?mode=classic` opens the Historic strip. Tests: 4 in `__tests__/fast-break-classic-lineup-reader.test.ts` (3 red on the old reader). Docs: `docs/features/fast-break.md` (open `?league=nba&mode=classic|pro`).
 - Live: Classic Dec 13 synced with the new reader — won, 280th; no Dec 14 night created. Pro: see the entry’s follow-up in chat.
