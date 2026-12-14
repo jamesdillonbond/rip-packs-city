@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 12:07 PM PT — ⚙ config — dune-proxy allowlist carries 9302464 (#263 pack-reveal lane; Trevor: "Yes, add it")
+- Cloudflare dashboard → `dune-proxy` → `DUNE_ALLOWED_QUERY_IDS` += `,9302464` via Claude in Chrome; value read back from the form before Deploy and it matched `workers/dune-proxy/wrangler.toml` exactly. Clears the `query_id_not_allowed` the 11:05 AM PT entry named for Trevor; the lane ticks at :17.
+- Revert: remove `,9302464` from the variable in the dashboard.
+
 ### 2026-12-14 · 12:07 PM PT — 📝 docs — Fast Break sync expectations: Pro starters can STAY in the card list (12-14, 11 = 11) and a Pro next night equal to Classic's is not a missed rule (Dec 15 Debut rule passes all 54 of Trevor's players)
 - Scheduled Fast Break sync (11:43 AM PT) landed all three modes; new Classic/Pro runs Dec 14–27 and a new Historic run; no night's objective or rule changed. `docs/features/fast-break.md` "Which cards can be fielded" note 2 rewritten (two shapes, both correct) + note 2b added (check `qualifies()` against RPC traits before calling an upcoming Pro night unfiltered). The scheduled task trig_01A6juegNRweNtk1dXNeUjYM prompt still says starters leave the card list: updating it was blocked by the permission check, pending Trevor's OK.
 - Revert: revert this commit (docs only).
