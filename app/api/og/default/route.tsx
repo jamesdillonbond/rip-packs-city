@@ -18,7 +18,7 @@
 
 import { ImageResponse } from "next/og";
 // Pure static registry — no node APIs.
-import { publishedChainsBadge, publishedCollections } from "@/lib/collections";
+import { listedCollections, publishedChainsBadge } from "@/lib/collections";
 import { brandFonts, brandFamilies, ogCacheHeaders } from "@/lib/og/brand-fonts";
 
 export const runtime = "nodejs";
@@ -34,7 +34,9 @@ const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.c
 // Panini and Candy MLB for weeks after they were published, under a headline
 // that said "Flow NFTs" while the footer badge (already registry-driven) said
 // FLOW + SOLANA.
-const COLLECTIONS = publishedCollections().map((c) => c.label);
+// 2026-12-14: listedCollections(), not publishedCollections() — the latter drops the
+// item-grain collections (MFL, Ballerz), which are live on the site and belong here.
+const COLLECTIONS = listedCollections().map((c) => c.label);
 
 const LOGO_FILE = "rip-packs-city-logo.png";
 
@@ -153,7 +155,8 @@ export async function GET() {
         <div
           style={{
             display: "flex",
-            gap: 10,
+            // 9 collections since 2026-12-14 (MFL, Ballerz): 15 px chips keep them on one row.
+            gap: 8,
             marginTop: "auto",
             flexWrap: "wrap",
           }}
@@ -164,9 +167,9 @@ export async function GET() {
                 key={name}
                 style={{
                   color: "#FFFFFF",
-                  fontSize: 17,
+                  fontSize: 15,
                   fontWeight: 700,
-                  padding: "8px 13px",
+                  padding: "8px 11px",
                   borderRadius: 8,
                   background: "rgba(255,255,255,0.05)",
                   border: "1px solid rgba(224,58,47,0.3)",

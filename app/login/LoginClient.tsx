@@ -22,7 +22,7 @@ import Link from "next/link"
 import { sendMagicLink } from "@/lib/auth/supabase-client"
 import { navigateAfterSignIn } from "@/lib/auth/navigate-after-sign-in"
 import { fetchJson } from "@/lib/analytics/fetch-json"
-import { publishedCollections } from "@/lib/collections"
+import { publishedChainsText, publishedCollections } from "@/lib/collections"
 import { track } from "@/lib/telemetry/track"
 
 /**
@@ -264,7 +264,7 @@ export default function LoginClient() {
             color: "var(--rpc-text-muted)", letterSpacing: "0.2em",
             marginTop: 6, textTransform: "uppercase",
           }}>
-            Collector Intelligence {"·"} Flow + Solana
+            Collector Intelligence {"·"} {publishedChainsText()}
           </div>
         </div>
 

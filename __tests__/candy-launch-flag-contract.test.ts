@@ -173,9 +173,10 @@ describe("SEO invariants — independent of the flag", () => {
 })
 
 describe("chain attribution is derived, not hardcoded (P4)", () => {
-  it("reports FLOW + SOLANA now that Candy MLB is published (2026-09-06)", async () => {
+  it("includes SOLANA now that Candy MLB is published (2026-09-06)", async () => {
     const { publishedChainsBadge } = await import("@/lib/collections")
-    expect(publishedChainsBadge()).toBe("BUILT ON FLOW + SOLANA")
+    // FLOW + APTOS + PANINI + SOLANA since 2026-12-14 (badgeChains on UFC and Panini).
+    expect(publishedChainsBadge()).toBe("BUILT ON FLOW + APTOS + PANINI + SOLANA")
   })
 
   it("never renders a dangling 'BUILT ON'", async () => {
@@ -183,12 +184,15 @@ describe("chain attribution is derived, not hardcoded (P4)", () => {
     expect(publishedChainsBadge()).toMatch(/^BUILT ON \S/)
   })
 
-  it("names every distinct published chain once, in registry order", async () => {
-    const { publishedChainsBadge, publishedCollections } = await import("@/lib/collections")
+  it("names every distinct listed chain once, FLOW first", async () => {
+    const { publishedChainsBadge, listedCollections } = await import("@/lib/collections")
     const badge = publishedChainsBadge()
-    const chains = new Set(publishedCollections().map((c) => c.dbChain).filter(Boolean))
-    // One label per distinct chain — this is what makes the badge become
-    // "BUILT ON FLOW + SOLANA" automatically when candy-mlb is published.
-    expect(badge.replace("BUILT ON ", "").split(" + ")).toHaveLength(chains.size)
+    const chains = new Set(
+      listedCollections().flatMap((c) => c.badgeChains ?? (c.dbChain ? [c.dbChain.toUpperCase()] : [])),
+    )
+    const parts = badge.replace("BUILT ON ", "").split(" + ")
+    expect(parts).toHaveLength(chains.size)
+    expect(new Set(parts).size).toBe(parts.length)
+    expect(parts[0]).toBe("FLOW")
   })
 })

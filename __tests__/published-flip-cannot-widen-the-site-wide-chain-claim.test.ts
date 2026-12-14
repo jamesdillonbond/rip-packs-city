@@ -57,7 +57,10 @@ describe("the site-wide chain claim cannot be widened by a `published` flip alon
     expect(published.length).toBeGreaterThan(0)
     expect(unpublished.length).toBeGreaterThan(0)
 
-    expect(publishedChainsBadge()).toBe("BUILT ON FLOW + SOLANA")
+    // 2026-12-14 — widened DELIBERATELY (Trevor: the link preview "says just flow and
+    // Solana, when we support a few additional chains"): UFC Strike carries Aptos and
+    // Panini Blockchain its own chain, both via `badgeChains`, not a flip.
+    expect(publishedChainsBadge()).toBe("BUILT ON FLOW + APTOS + PANINI + SOLANA")
   })
 
   it("no unpublished collection changes the badge when flipped on its own", () => {
@@ -117,6 +120,7 @@ describe("the site-wide chain claim cannot be widened by a `published` flip alon
     // null, not "ethereum": RPC holds 5,094 WC Prizm editions and zero rows from
     // the OpenSea bridge plane that value used to name.
     expect(panini!.dbChain ?? null).toBeNull()
-    expect(publishedChainsBadge()).not.toMatch(/ETHEREUM|PANINI/)
+    // Since 2026-12-14 PANINI is in the badge on purpose (badgeChains); ETHEREUM never.
+    expect(publishedChainsBadge()).not.toMatch(/ETHEREUM/)
   })
 })

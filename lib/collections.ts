@@ -61,6 +61,14 @@ export interface Collection {
    * (UFC Strike: Flow + Aptos, 2026-11-26). Never branch on it — use `dbChain`.
    */
   chainDisplay?: string
+  /**
+   * Chain names this collection adds to the SITE-WIDE "BUILT ON …" badge (footer + default OG
+   * card), when they differ from what `dbChain` alone would say. Display-only, like
+   * `chainDisplay`: UFC Strike is Flow + Aptos, and Panini Blockchain runs on Panini's own
+   * chain, which has no `chain_type` value (dbChain null). Added 2026-12-14 after the link
+   * preview read "BUILT ON FLOW + SOLANA" while RPC also covers Aptos and the Panini chain.
+   */
+  badgeChains?: string[]
   partner: string
   accent: string
   /** Secondary accent for hover states + tier chips. Defaults to accent. */
@@ -270,6 +278,7 @@ export const COLLECTIONS: Collection[] = [
     id: "ufc",
     label: "UFC Strike",
     chainDisplay: "Flow + Aptos",
+    badgeChains: ["FLOW", "APTOS"],
     shortLabel: "Strike",
     sport: "MMA",
     chain: "flow",
@@ -296,6 +305,8 @@ export const COLLECTIONS: Collection[] = [
     id: "panini-blockchain",
     label: "Panini Blockchain",
     shortLabel: "Panini",
+    // Badge says PANINI (its own chain), never ETHEREUM — see the dbChain note below.
+    badgeChains: ["PANINI"],
     // 2026-10-10 — "Soccer" → "Multi-Sport": since the 09-28 multi-product admission the
     // walk covers Soccer, Basketball, Football, Womens Basketball and Baseball
     // (panini_products.last_grid_sport), and Soccer is under 40 % of the catalogue.
@@ -617,27 +628,36 @@ const CHAIN_BADGE_LABELS: Record<string, string> = {
 }
 
 /**
- * Chain-attribution badge text for site-wide chrome (footer badge + the default
- * OG card), derived from the PUBLISHED collections rather than hardcoded.
+ * Chain-attribution badge text for site-wide chrome (footer badge, default OG
+ * card, sign-in page), derived from the LISTED collections rather than hardcoded.
  *
- * Both call sites previously hardcoded "BUILT ON FLOW", which became a factual
- * error the moment a Solana-backed surface (the Candy MLB board) could render
- * them. Deriving it keeps the provenance claim — which is worth keeping — while
- * making it true, and means adding or retiring a chain needs no copy edit.
- *
- * Returns "BUILT ON FLOW" today (all 5 published collections are Flow) and
- * "BUILT ON FLOW + SOLANA" once `published: true` is set on `candy-mlb`.
- * Falls back to the historical string if the registry yields no known chain, so
- * this can never render a dangling "BUILT ON".
+ * Each collection contributes its `badgeChains` when set (UFC Strike: Flow +
+ * Aptos; Panini Blockchain: Panini's own chain), otherwise its `dbChain`. FLOW
+ * always leads, then chains in registry order. Today:
+ * "BUILT ON FLOW + APTOS + PANINI + SOLANA" (was "FLOW + SOLANA" until
+ * 2026-12-14, which left out two chains RPC covers). ETHEREUM never appears
+ * from Panini: its dbChain is null on purpose (the OpenSea bridge plane is not
+ * what RPC ingests). Falls back to "BUILT ON FLOW" so it can never dangle.
  */
-export function publishedChainsBadge(): string {
+export function publishedChains(): string[] {
   const seen: string[] = []
-  for (const c of publishedCollections()) {
-    const label = c.dbChain ? CHAIN_BADGE_LABELS[c.dbChain] : null
-    if (label && !seen.includes(label)) seen.push(label)
+  for (const c of listedCollections()) {
+    const labels = c.badgeChains ?? (c.dbChain ? [CHAIN_BADGE_LABELS[c.dbChain]] : [])
+    for (const label of labels) if (label && !seen.includes(label)) seen.push(label)
   }
-  if (seen.length === 0) return "BUILT ON FLOW"
-  return `BUILT ON ${seen.join(" + ")}`
+  if (seen.length === 0) return ["FLOW"]
+  return seen.includes("FLOW") ? ["FLOW", ...seen.filter(l => l !== "FLOW")] : seen
+}
+
+export function publishedChainsBadge(): string {
+  return `BUILT ON ${publishedChains().join(" + ")}`
+}
+
+/** Title-case form for running text: "Flow + Aptos + Panini + Solana". */
+export function publishedChainsText(): string {
+  return publishedChains()
+    .map(l => l.charAt(0) + l.slice(1).toLowerCase())
+    .join(" + ")
 }
 
 export function getCollection(id: string): Collection | undefined {
