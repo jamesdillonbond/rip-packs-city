@@ -32,6 +32,8 @@
 // allowlist (DUNE_ALLOWED_QUERY_IDS, Cloudflare dashboard) carries 9301326 each tick logs ok=false with
 // query_id_not_allowed; once it does, one tick stages the execution and later ticks are 1-row up-to-date
 // reads — then remove the entry. Applying the dates is separate: apply_flow_arrival_dates().
+// Loaded 10:41 AM PT 12-14 (73,122 rows, completed=true); applied 10:51 AM PT (20,088 date rows, migration
+// 20261214185123); entry removed the same morning. No lane is scheduled.
 
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { NextRequest, NextResponse, after } from "next/server"
