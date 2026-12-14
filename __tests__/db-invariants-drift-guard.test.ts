@@ -1932,7 +1932,9 @@ const PINS = [
     // psku edition BEFORE the per-card panini_card_serials lookup (cold cost).
     // Repointed 2026-11-10: serial_fmv_estimate + the wallet rows' latest-snapshot read run only for the
     // returned page (MATERIALIZED page CTE); rows and order unchanged.
-    migration: "supabase/migrations/20261110221809_audit_20261110_top_owned_moments_estimates_only_the_returned_page.sql",
+    // Repointed 2026-12-13: with no name filter the wallet rows are cut to offset+limit BEFORE the editions /
+    // Pinnacle joins (wallet_top), and statement_timeout is 30s — whales' Trophy picker failed at 8 s.
+    migration: "supabase/migrations/20261214051221_audit_20261213_top_owned_moments_page_before_joins.sql",
   },
   {
     fn: "get_trophy_slab_data",

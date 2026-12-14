@@ -52,6 +52,15 @@ import { ownLookup } from "@/lib/safe-lookup";
 /** Deepest page "Load more" may ask for (~100 pages of the picker's 96). */
 const MAX_OFFSET = 9600;
 
+// WHALE BUDGET (2026-12-13): the picker never loaded for the largest holders. mxtthxw
+// (41,311 Moments) opened it three times from the live 3J Challenge banner at 6:40 PM PT
+// and each read died at the 8 s default. The RPC now cuts the page before its joins
+// (20261214051221); cold, the holdings read alone is still ~20 s for a 40k wallet, so
+// this read — and the function's own statement_timeout — get 30 s. A slow first open
+// beats one that can never load; warm opens are unchanged.
+const TOP_MOMENTS_READ_TIMEOUT_MS = 30_000;
+export const maxDuration = 60;
+
 export async function GET(req: NextRequest) {
   const ownerKey = req.nextUrl.searchParams.get("ownerKey");
   const limitRaw = Number(req.nextUrl.searchParams.get("limit") ?? 24);
@@ -98,7 +107,7 @@ export async function GET(req: NextRequest) {
     // Sent only for a later page, so a first-page call names exactly the
     // arguments every deployed signature of the RPC has had.
     ...(offset > 0 ? { p_offset: offset } : {}),
-  }), "api/profile/top-moments/get_user_top_owned_moments");
+  }), "api/profile/top-moments/get_user_top_owned_moments", TOP_MOMENTS_READ_TIMEOUT_MS);
 
   if (error) {
     console.error("[profile/top-moments]", error.message);

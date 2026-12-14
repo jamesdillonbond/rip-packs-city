@@ -35,7 +35,7 @@
 --     or another collection's filter excludes the branch.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261108160555_audit_20261108_trophy_picker_load_more_offset.sql);
+-- (supabase/migrations/20261214051221_audit_20261213_top_owned_moments_page_before_joins.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -93,7 +93,7 @@ CREATE OR REPLACE FUNCTION public.get_user_top_owned_moments(p_user_id uuid, p_l
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
- SET statement_timeout TO '8s'
+ SET statement_timeout TO '30s'
  SET plan_cache_mode TO 'force_custom_plan'
 AS $function$
 DECLARE
@@ -136,6 +136,26 @@ BEGIN
       ) AS rn
     FROM filtered f
   ),
+  -- PAGE BEFORE THE JOINS (2026-12-13): with no name filter, every ordering key
+  -- of the final page (fmv, serial, moment_id, collection_id) is the holding's
+  -- own column, so a holding outside the top offset+limit by that order cannot
+  -- reach the page. The joins below (editions, collections, Pinnacle) are 1:1
+  -- (unique keys; pinnacle_editions.edition_key has no duplicates, 12-13) and
+  -- only decorate, so cutting first returns the same rows. It turns a whale's
+  -- 41k editions lookups into ~60: mxtthxw's opening load was 55 s / 288k
+  -- buffers and failed at 8 s on the live 3J Challenge (6:40 PM PT 12-13).
+  -- A name filter reads the joined team name, so that path still ranks it all.
+  wallet_top AS MATERIALIZED (
+    (SELECT r.*
+       FROM ranked r
+      WHERE r.rn = 1 AND v_words IS NULL
+      ORDER BY r.fmv_usd DESC NULLS LAST, r.serial_number ASC NULLS LAST, r.moment_id, r.collection_id
+      LIMIT (p_limit + GREATEST(COALESCE(p_offset, 0), 0)))
+    UNION ALL
+    SELECT r.*
+      FROM ranked r
+     WHERE r.rn = 1 AND v_words IS NOT NULL
+  ),
   wallet_rows AS (
     SELECT
       r.moment_id AS o_moment_id, r.collection_id AS o_collection_id, c.slug::TEXT AS o_collection_slug,
@@ -162,7 +182,7 @@ BEGIN
       -- computed only for the returned page, below. Computed per row here it cost a whale's first load
       -- 47,625 laterals + estimates (517k buffers) to return 24 rows.
       'w'::text AS k_kind, e.id AS k_eid, r.tier AS k_tier, NULL::numeric AS k_sf_fmv, NULL::text AS k_sf_conf
-    FROM ranked r
+    FROM wallet_top r
     LEFT JOIN collections c ON c.id = r.collection_id
     LEFT JOIN editions e
       ON e.collection_id = r.collection_id
