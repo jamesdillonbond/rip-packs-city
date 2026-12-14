@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 1:30 PM PT — 📝 docs — Panini pack-EV backtest re-run, one week on (read-only): Stickers holds, WNBA now fails, nothing new publishable
+- Scheduled task (set 12-06). SELECTs only; no EV published or changed, `panini_pack_ev_tier_publish` untouched (still the single 1058 row). Findings in section 0 of `docs/strategy/panini-pack-ev-strategy-2026-11-22.md`.
+- WC Stickers 1058: board EV $9.72, realized ÷ expected 0.98 over ~5,059 opened packs, shadow runs 75 of 75 ok. WNBA Hobby 1056 / FOTL 1055 past 500 opened and now fail (1.18 / 1.15, Epic tier under-priced); `gate_ok` still false. Rolling Stones 1060 moved 0.76 → 0.92 (1063 still 0.23). New packs: NWSL Black 1065 passes, blocked by one held-back check at 0.899 vs 0.90; Mangaverse 1069 not a candidate.
+- Revert: `git revert` this commit (docs only; no DB change).
+
 ### 2026-12-14 · 1:25 PM PT — 🗄 data + ⚡ code — #263 closed: all 106,602 pack-reveal rows loaded (93,101 pulls on 27,721 sold packs); reveals cron entry removed (Trevor: "You do it")
 - The allowlist step was already done (12:07 PM PT entry). `?lane=reveals` 12:17 PM tick: 26,000 rows, loader stopped at offset 25,000 on `canceling statement due to lock timeout` (rolled back that page only); I ran `load_pack_reveal_import()` by hand for the 998 rows it left (864 pulls). 1:17 PM tick resumed at 25,000 and completed: 81,603 found, 106,602 staged, 1 repeated key skipped, 82 loader calls, `loader_error` null, 253 s.
 - Totals: `pack_open_pulls` reveal rows 93,101; 0 staged rows unloaded; 5 rows (1 pack) wait for a rip. Unnamed pulls: All Day 5,617 → 2,536, Top Shot 1,121 → 1,125 (all but 46 on packs the read did not cover). 71 Top Shot items had no Dune mint (no set/play) — stay unnamed; 0 Top Shot items with a mint but no `editions` row.

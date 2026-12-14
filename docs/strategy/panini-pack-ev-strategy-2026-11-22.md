@@ -8,6 +8,37 @@ Companion: [panini-fmv-packev-methodology.md](panini-fmv-packev-methodology.md) 
 
 ## 0. Progress (dated — newest first)
 
+**2026-12-14 ~1:25 PM PT — backtest re-run, one week on (read-only; nothing published or changed)** (scheduled task set 12-06). Source: `select * from panini_pack_ev_pull_backtest()`, `panini_pack_ev_board`, `panini_pack_ev_tier_shadow`, `pipeline_runs`. All figures are samples from this read.
+
+- ✅ **WC Stickers 1058 still holds.** Board: EV **$9.72** (12-06: $9.41), typical pull **$5**, `ev_modeled` true, pack $7. Realized ÷ expected **0.98** over ~5,059 opened packs (12-06: 1.01 over 4,120). Shadow `gate_ok` true. `panini-pack-ev-tier-shadow`: 75 of 75 runs ok in the last 3 days (hourly, no errors). Every run stops at its 80-second budget and covers 25–80 products, oldest first; every live pack's row is under 2 hours old against the 6-hour publish limit. No withdraw needed.
+- **Every pack with at least 500 pulled cards:**
+
+  | Pack | Opened (est.) | Realized vs expected per pack | Ratio (12-06) | Passes (12-06) |
+  |---|---|---|---|---|
+  | WC Stickers 1058 | 5,059 | $7.06 vs $7.19 | 0.98 (1.01) | yes (yes) |
+  | Rolling Stones 1060 | 5,249 | $22.95 vs $24.95 | 0.92 (0.76) | **yes (no)** |
+  | Mosaic Road to WC 719 | 2,751 | $7.52 vs $5.15 | 1.46 (1.49) | no (no) |
+  | Prizm Black NWSL 1065 — new | 1,832 | $12.46 vs $13.04 | 0.96 | yes |
+  | 2022 WC Prizm 755 | 1,666 | $7.14 vs $7.17 | 1.00 (1.00) | yes (yes) |
+  | WNBA Hobby 1056 | 717 | $22.21 vs $18.88 | 1.18 (1.09) | **no (yes)** |
+  | WNBA FOTL 1055 | 579 | $35.39 vs $30.74 | 1.15 (1.06) | **no (yes)** |
+  | Mangaverse Football 1069 — new | 494 | $10.92 vs $10.77 | 1.01 | yes |
+  | 2021 NFL Prizm 580 | 148 | $34.31 vs $6.65 | 5.16 | no |
+  | WC Prizm Hobby 1038 / FOTL 1039 | 143 / 117 | $105.81 vs $75.04 / $162.80 vs $112.79 | 1.41 / 1.44 | no |
+
+  These cover catalogued cards only (no Legendary pulls are visible in any pack), so a pass is still necessary, not sufficient. 580, 1038 and 1039 are far short of 500 opened packs.
+- **WNBA Hobby 1056 / FOTL 1055 are past 500 opened packs and now FAIL** (1.18 and 1.15 against the 15 % limit; they read 1.09 / 1.06 a week ago on fewer pulls). The whole miss is the Epic tier: pulled Epics are worth $45.25 against the model's $34.96 (481 pulls; FOTL $45.88 vs $37.67). Uncommon and Ultra Rare match; Rare is 9 % low. The three WNBA packs still share one card pool in this test.
+  - `gate_ok` is still false for both. Hobby: its Epic tier matches 1,151 catalogued cards against the 738 Panini lists (the note still says the serial range cannot separate this pack's parallels). FOTL: no over-match, but the price check on held-back cards fails in the Epic tier (Dual Color Blast 0.31 and Fearless Prizms Gold 0.38 predicted ÷ observed; Base Prizms Gold 0.88 on 191 cards). Both notes say 3 live packs share the product.
+  - Legendary slot: 124 of 296 cards catalogued (42 %), the rest priced at an estimated $588 each. Not checkable.
+  - Published Hobby EV (sales model) **$18** vs shadow design **$26.08** (12-06: $18 vs $26.03). Realized catalogued value is $22.21 per Hobby-sized pack, but that pools FOTL and White Sparkle pulls, so it is not a clean read of Hobby.
+  - **Nothing has changed in the 12-06 finding**; the backtest now adds that the tier model under-prices WNBA Epics. Not publishable.
+- **Prizm Black NWSL 1065 (new) is the closest candidate, not there yet.** Passes the backtest (0.96, 1,832 opened, every tier within 6 %), one pack on the product, design EV $19.17 ≈ catalogued EV $19.39. `gate_ok` is false on one held-back check: the Rare parallel Kaleidoscopic reads 0.899 against a 0.90 limit (15 cards). Its Legendary slot (48 % catalogued) carries about $3.50 of the $19.17. The board today shows $13.62 for it as an "at least" figure from the remaining-pool model, against an $18 pack.
+- **Mangaverse Football 1069 (new) — not a candidate.** Passes on catalogued cards (1.01, ~494 opened), but `gate_ok` fails on seven Ultra Rare parallels (0.76–1.32), and the Legendary slot (28 % catalogued, estimated $552 a card) is about $9.40 of its $23.14 design EV.
+- **Rolling Stones 1060 moved: 0.76 → 0.92, now a pass.** Epic pulls are $64.66 against $72.59 expected (12-06: $59.50 vs $86.45); the other tiers are within 3 %. The card-matching problem is not gone: the single-card pack 1063 still reads 0.23 ($21.12 vs $93.26, 57 pulls) and the two packs still share the Epic pool. `gate_ok` false (two small held-back checks in fully catalogued tiers). Design EV $39.91 on a $16 pack, with about $25 of it from the shared Epic tier. Not publishable.
+- **755 and 719: no material change.** 755 design EV $30.71 vs catalogued $18.41 (1.67×). 719 still 1.46, same under-priced tiers (Rare $5.41 vs $3.46, Ultra Rare $18.17 vs $9.00).
+- **Publishable from the tier model today: Stickers only (already published).** `panini_pack_ev_tier_publish` still holds the single 1058 row.
+- **Decision for Trevor:** whether to publish 1065 from the tier model once its `gate_ok` reads true (it needs a `panini_pack_ev_tier_publish` row; the gate is not to be loosened to get there). It would replace the "at least $13.62" with about $19 on an $18 pack. No other decision is open.
+
 **2026-12-06 ~2:20 PM PT — the three backtest decisions, done** (Trevor: "Do it all"). Migration `audit_20261206_panini_pack_ev_tier_model_published_for_backtested_packs`.
 - ✅ **WC Stickers 1058 is published from the tier model's design view.** Live on the board: EV **$9.41**, typical pull **$5** (one card slot at its median card × 5), +$2 against the $7 pack floor. The pack card says the EV includes an estimate for cards nobody has listed yet.
 - **How a pack gets published from the tier model:** a row in `panini_pack_ev_tier_publish` (an explicit approval after a backtest), plus the model's own `gate_ok`, a design EV, a typical pull and a run under 6 hours old. Removing the row un-publishes the pack at once. The tier branch wins over the remaining-pool model and never over the guaranteed-contents, WC or WNBA models.
