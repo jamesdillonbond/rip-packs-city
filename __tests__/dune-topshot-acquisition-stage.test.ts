@@ -250,3 +250,19 @@ describe("mapPackRevealRow (#263 pack reveals)", () => {
     expect(m?.set_id).toBeNull()
   })
 })
+
+describe("buildRevealExtraTokens (#263 follow-up)", () => {
+  it("keeps numeric Top Shot / All Day pulls once each, sorted, and drops anything else", async () => {
+    const { buildRevealExtraTokens, PACK_REVEAL_COLLECTIONS } = await import("@/lib/dune/topshot-acquisition-stage")
+    expect(
+      buildRevealExtraTokens([
+        { collection_id: PACK_REVEAL_COLLECTIONS.ts, pack_nft_id: "9", nft_id: "1" },
+        { collection_id: PACK_REVEAL_COLLECTIONS.ad, pack_nft_id: "8", nft_id: "2" },
+        { collection_id: PACK_REVEAL_COLLECTIONS.ts, pack_nft_id: "9", nft_id: "1" },
+        { collection_id: "06248cc4-b85f-47cd-af67-1855d14acd75", pack_nft_id: "7", nft_id: "3" },
+        { collection_id: PACK_REVEAL_COLLECTIONS.ts, pack_nft_id: "9", nft_id: "A.1" },
+        { collection_id: "toString", pack_nft_id: "9", nft_id: "1" },
+      ]),
+    ).toEqual(["ad:8:2", "ts:9:1"])
+  })
+})

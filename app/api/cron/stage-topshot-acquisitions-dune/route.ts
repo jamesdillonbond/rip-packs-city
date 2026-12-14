@@ -8,8 +8,9 @@
 // and nothing here writes moment_acquisitions: Trevor reviews the staged rows before any
 // cost-basis write (standing rule).
 //
-// It NEVER executes the query. Executions are run by hand (Dune MCP) so their credit cost is a
-// decision, not a schedule. Each tick first reads ONE row to learn the latest execution id and its
+// The staging walk NEVER executes the query. Executions are run by hand (Dune MCP) so their credit cost
+// is a decision, not a schedule — the one exception is ?lane=reveals&execute=extra (bottom of this file),
+// fenced to one successful execute per 20 h. Each tick first reads ONE row to learn the latest execution id and its
 // total row count; when the stage already holds that execution in full it stops there, so the
 // hourly cron is ~free once the stage is current. A new execution is restaged in full.
 //
@@ -42,6 +43,9 @@
 // for a rip). Remove the entry once a tick logs completed + loader ok.
 // Loaded 1:17 PM PT 12-14 (resumed from 25,000 after a 12:17 PM lock timeout; 106,602 rows staged, completed=true,
 // loader ok); entry removed the same afternoon. No lane is scheduled.
+// 2026-12-14 ~2:35 PM PT: two entries back for the follow-up — `?lane=reveals&execute=extra` daily at 23:07 UTC
+// (3:07 PM PST; fires once, then the 20 h fence makes it a no-op) re-runs 9302464 for the ~3.8k pulls still
+// unnamed, and `?lane=reveals` ("17 * * * *") stages that execution. Remove both once it is loaded.
 
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { NextRequest, NextResponse, after } from "next/server"
@@ -60,6 +64,8 @@ import {
   mapHopRow,
   PACK_REVEAL_QUERY_ID,
   mapPackRevealRow,
+  buildRevealExtraTokens,
+  PACK_REVEAL_COLLECTIONS,
 } from "@/lib/dune/topshot-acquisition-stage"
 
 export const dynamic = "force-dynamic"
@@ -155,6 +161,13 @@ async function run(req: NextRequest) {
   }
   const laneName = laneParam as LaneName
   const lane = LANES[laneName]
+  const executeParam = req.nextUrl.searchParams.get("execute")
+  if (executeParam != null) {
+    if (laneName !== "reveals" || executeParam !== "extra") {
+      return NextResponse.json({ error: "execute=extra is only for lane=reveals" }, { status: 400 })
+    }
+    return runRevealExtraExecute()
+  }
   const pipeline = laneName === "purchases" ? PIPELINE_NAME : `${PIPELINE_NAME}-${laneName}`
   const proxyUrl = process.env.DUNE_PROXY_URL
   const proxySecret = process.env.DUNE_PROXY_SECRET
@@ -400,4 +413,123 @@ async function run(req: NextRequest) {
   })
 
   return NextResponse.json({ ok: true, accepted: true, pipeline }, { status: 202 })
+}
+
+// ── ?lane=reveals&execute=extra (#263 follow-up, 2026-12-14) ─────────────────────────────────────
+// Re-executes the reveal query (9302464) with wallets = '' and extra = every UNNAMED Top Shot / All Day
+// pull on record ('<coll>:<pack>:<nft>' tokens). The query then looks each NFT's mint up directly (no
+// Revealed row needed), so the next ?lane=reveals tick stages that execution and its loader names those
+// rows (a named row is never overwritten). This is the only path in this route that SPENDS Dune
+// credits (~180 for the full-history mint scan, 12-14), so it is fenced: the shared kill switch, at most
+// one successful execute per 20 h for this pipeline, and nothing at all when there is no unnamed pull.
+// It does not wait for the execution; Dune keeps serving the previous result until the new one completes.
+const EXECUTE_PIPELINE = `${PIPELINE_NAME}-reveals-execute`
+const EXECUTE_MIN_GAP_MS = 20 * 3600_000
+const TOKEN_PAGE = 1000
+
+async function runRevealExtraExecute() {
+  const proxyUrl = process.env.DUNE_PROXY_URL
+  const proxySecret = process.env.DUNE_PROXY_SECRET
+  const startedAt = new Date().toISOString()
+  await writeInvocationHeartbeat({ pipeline: EXECUTE_PIPELINE, startedAtMs: Date.parse(startedAt) })
+
+  after(async () => {
+    const startedMs = Date.now()
+    let ok = true
+    let errMsg: string | null = null
+    let tokens = 0
+    let skippedReason: string | null = null
+    let executionId: string | null = null
+    try {
+      if (!proxyUrl || !proxySecret) throw new Error("DUNE_PROXY_URL / DUNE_PROXY_SECRET unset")
+      const { data: st, error: stErr } = await supabaseAdmin
+        .from("dune_budget_state")
+        .select("paused")
+        .eq("id", 1)
+        .single()
+      if (stErr || !st) throw new Error(`dune_budget_state read: ${stErr?.message ?? "no row"}`)
+      if (st.paused === true) skippedReason = "dune_paused"
+
+      if (skippedReason == null) {
+        const { count: recent, error: recentErr } = await supabaseAdmin
+          .from("pipeline_runs")
+          .select("id", { count: "exact", head: true })
+          .eq("pipeline", EXECUTE_PIPELINE)
+          .eq("ok", true)
+          .not("extra->>execution_id", "is", null)
+          .gte("started_at", new Date(startedMs - EXECUTE_MIN_GAP_MS).toISOString())
+        if (recentErr || recent == null) throw new Error(`recent-execute read: ${recentErr?.message ?? "no count"}`)
+        if (recent > 0) skippedReason = "executed_within_20h"
+      }
+
+      if (skippedReason == null) {
+        const rows: Array<{ collection_id: string; pack_nft_id: string; nft_id: string }> = []
+        for (let from = 0; ; from += TOKEN_PAGE) {
+          const { data, error } = await supabaseAdmin
+            .from("pack_open_pulls")
+            .select("collection_id,pack_nft_id,nft_id")
+            .is("edition_id", null)
+            .in("collection_id", Object.values(PACK_REVEAL_COLLECTIONS))
+            .order("collection_id", { ascending: true })
+            .order("pack_nft_id", { ascending: true })
+            .order("nft_id", { ascending: true })
+            .range(from, from + TOKEN_PAGE - 1)
+          // A failed page fails the run: a partial token list would spend credits on part of the set.
+          if (error || !data) throw new Error(`unnamed pulls read at ${from}: ${error?.message ?? "no data"}`)
+          rows.push(...data)
+          if (data.length < TOKEN_PAGE) break
+        }
+        const list = buildRevealExtraTokens(rows)
+        tokens = list.length
+        if (tokens === 0) skippedReason = "no_unnamed_pulls"
+        else {
+          const exRes = await fetch(`${proxyUrl}/execute?query_id=${PACK_REVEAL_QUERY_ID}`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${proxySecret}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ query_parameters: { wallets: "", extra: list.join(",") } }),
+            cache: "no-store",
+            signal: AbortSignal.timeout(60_000),
+          })
+          await recordDuneUsage({
+            pipeline: EXECUTE_PIPELINE,
+            endpoint: "execute",
+            queryId: PACK_REVEAL_QUERY_ID,
+            httpStatus: exRes.status,
+            note: `extra tokens=${tokens}`,
+          })
+          if (!exRes.ok) {
+            const detail = await exRes.text().catch(() => "<body unreadable>")
+            throw new Error(`execute HTTP ${exRes.status}: ${detail.slice(0, 300)}`)
+          }
+          executionId = ((await exRes.json().catch(() => null)) as { execution_id?: string } | null)?.execution_id ?? null
+          if (!executionId) throw new Error("execute answered without an execution_id")
+        }
+      }
+    } catch (e) {
+      ok = false
+      errMsg = e instanceof Error ? e.message : String(e)
+    }
+    try {
+      await supabaseAdmin.rpc("log_pipeline_run", {
+        p_pipeline: EXECUTE_PIPELINE,
+        p_started_at: startedAt,
+        p_rows_found: tokens,
+        p_rows_written: null,
+        p_rows_skipped: null,
+        p_ok: ok,
+        p_error: errMsg,
+        p_extra: {
+          query_id: PACK_REVEAL_QUERY_ID,
+          execution_id: executionId,
+          extra_tokens: tokens,
+          ...(skippedReason ? { skipped_reason: skippedReason } : {}),
+          duration_ms: Date.now() - startedMs,
+        },
+      })
+    } catch (logErr) {
+      console.log(`[${EXECUTE_PIPELINE}] log_pipeline_run err: ${logErr instanceof Error ? logErr.message : String(logErr)}`)
+    }
+  })
+
+  return NextResponse.json({ ok: true, accepted: true, pipeline: EXECUTE_PIPELINE }, { status: 202 })
 }

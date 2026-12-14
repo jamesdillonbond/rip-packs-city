@@ -238,3 +238,27 @@ export function mapPackRevealRow(raw: Record<string, unknown>, executionId: stri
     dune_execution_id: executionId,
   }
 }
+
+// 2026-12-14 (#263 follow-up): the reveal read above only covers packs that LEFT a saved wallet. Pulls a
+// saved wallet opened itself before 2025-10-15 (and the few the read could not name) sit in
+// pack_open_pulls unnamed with their pack and NFT ids known. The same query names them through its
+// `extra` parameter ('<coll>:<pack>:<nft>' tokens; its mint lookups then run to the run date), so a
+// re-execution with wallets = '' and extra = these tokens needs no SQL change. Builds that token list:
+// numeric ids only, Top Shot / All Day only, each (coll, pack, nft) once, in a stable order.
+export function buildRevealExtraTokens(
+  rows: Array<{ collection_id?: unknown; pack_nft_id?: unknown; nft_id?: unknown }>,
+): string[] {
+  const byUuid: Record<string, string> = {}
+  for (const [k, v] of Object.entries(PACK_REVEAL_COLLECTIONS)) byUuid[v] = k
+  const out = new Set<string>()
+  for (const r of rows) {
+    const coll = typeof r.collection_id === "string" && Object.prototype.hasOwnProperty.call(byUuid, r.collection_id)
+      ? byUuid[r.collection_id]
+      : null
+    const pack = r.pack_nft_id == null ? "" : String(r.pack_nft_id)
+    const nft = r.nft_id == null ? "" : String(r.nft_id)
+    if (!coll || !/^\d{1,24}$/.test(pack) || !/^\d{1,24}$/.test(nft)) continue
+    out.add(`${coll}:${pack}:${nft}`)
+  }
+  return Array.from(out).sort()
+}

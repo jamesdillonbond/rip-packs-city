@@ -168,3 +168,90 @@ describe("stage-topshot-acquisitions-dune ?lane=reveals", () => {
     expect(terminalLog(spy.rpcCalls)).toMatchObject({ p_ok: true })
   })
 })
+
+const execReq = (q = "lane=reveals&execute=extra") =>
+  new NextRequest(`https://t/api/cron/stage-topshot-acquisitions-dune?${q}`, {
+    headers: new Headers({ authorization: "Bearer cron-secret" }),
+  })
+
+describe("stage-topshot-acquisitions-dune ?lane=reveals&execute=extra", () => {
+  const PULLS = [
+    { collection_id: "dee28451-5d62-409e-a1ad-a83f763ac070", pack_nft_id: "111", nft_id: "5" },
+    { collection_id: "95f28a17-224a-4025-96ad-adf8a4c63bfd", pack_nft_id: "222", nft_id: "6" },
+    { collection_id: "95f28a17-224a-4025-96ad-adf8a4c63bfd", pack_nft_id: "222", nft_id: "x" },
+  ]
+
+  it("refuses execute on any other lane, before scheduling anything", async () => {
+    install({})
+    const res = await GET(execReq("lane=hop&execute=extra"))
+    expect(res.status).toBe(400)
+    expect(state.afterCbs).toHaveLength(0)
+  })
+
+  it("executes 9302464 once with wallets '' and one token per unnamed numeric pull, and logs the execution", async () => {
+    const spy = install({
+      pipeline_runs: [{ data: null, error: null }, { data: null, error: null, count: 0 }],
+      pack_open_pulls: { data: PULLS, error: null },
+    })
+    fetchMock = installFetchMock([
+      { match: (u) => u.includes("/execute"), respond: () => ({ json: { execution_id: "EXN" } }) },
+    ])
+    await GET(execReq())
+    await runDeferred()
+    expect(fetchMock.calls).toHaveLength(1)
+    expect(fetchMock.calls[0].url).toContain("query_id=9302464")
+    const body = JSON.parse(String(fetchMock.calls[0].init?.body))
+    expect(body.query_parameters).toEqual({ wallets: "", extra: "ad:111:5,ts:222:6" })
+    const log = terminalLog(spy.rpcCalls)
+    expect(log).toMatchObject({ p_ok: true, p_rows_found: 2 })
+    expect(log.p_extra).toMatchObject({ execution_id: "EXN", extra_tokens: 2 })
+  })
+
+  it("does not spend again within 20 h of a successful execute", async () => {
+    const spy = install({
+      pipeline_runs: [{ data: null, error: null }, { data: null, error: null, count: 1 }],
+      pack_open_pulls: { data: PULLS, error: null },
+    })
+    fetchMock = installFetchMock([])
+    await GET(execReq())
+    await runDeferred()
+    expect(fetchMock.calls).toHaveLength(0)
+    expect(terminalLog(spy.rpcCalls).p_extra.skipped_reason).toBe("executed_within_20h")
+  })
+
+  it("a failed read of the unnamed pulls fails the run and never executes on a partial list", async () => {
+    const spy = install({
+      pipeline_runs: [{ data: null, error: null }, { data: null, error: null, count: 0 }],
+      pack_open_pulls: { data: null, error: { message: "timeout" } },
+    })
+    fetchMock = installFetchMock([])
+    await GET(execReq())
+    await runDeferred()
+    expect(fetchMock.calls).toHaveLength(0)
+    expect(terminalLog(spy.rpcCalls)).toMatchObject({ p_ok: false })
+  })
+
+  it("the kill switch stops it before any read or spend", async () => {
+    const spy = install({ dune_budget_state: { data: { paused: true }, error: null } })
+    fetchMock = installFetchMock([])
+    await GET(execReq())
+    await runDeferred()
+    expect(fetchMock.calls).toHaveLength(0)
+    expect(terminalLog(spy.rpcCalls).p_extra.skipped_reason).toBe("dune_paused")
+  })
+
+  it("a refused execute (403) fails the run", async () => {
+    const spy = install({
+      pipeline_runs: [{ data: null, error: null }, { data: null, error: null, count: 0 }],
+      pack_open_pulls: { data: PULLS, error: null },
+    })
+    fetchMock = installFetchMock([
+      { match: (u) => u.includes("/execute"), respond: () => ({ json: { error: "query_id_not_allowed" }, status: 403 }) },
+    ])
+    await GET(execReq())
+    await runDeferred()
+    const log = terminalLog(spy.rpcCalls)
+    expect(log.p_ok).toBe(false)
+    expect(log.p_error).toMatch(/execute HTTP 403/)
+  })
+})
