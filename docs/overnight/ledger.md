@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 6:10 PM PT — 🗄 #190 step 3 loaded: 102,800 transfer-hop rows staged; cron entry retired; breakdown sent to Trevor
+- The 5:57 PM PT `?lane=hop` tick staged execution `01M7FVKJ3ECV58KPMVTV7H3T77` in full: `pipeline_runs` ok, 102,800 found = written, `completed:true`, 157 s. Reading it cost ~156 Dune credits (164 / 4,000 used this cycle). **Nothing written to `moment_acquisitions`.**
+- Breakdown (23,803 held, unpriced transfers; 4,985 have a priced sender purchase, $162,662) is in known-issues #190. Trevor decides whether any slice imports.
+- **Code:** the vercel.json hop cron entry is removed again (the lane is complete; later ticks would only re-read 1 row per hour). **Revert:** re-add `{"path":"/api/cron/stage-topshot-acquisitions-dune?lane=hop","schedule":"57 * * * *"}`. Stage data revert: `DELETE FROM public.topshot_transfer_hop_stage WHERE dune_execution_id = '01M7FVKJ3ECV58KPMVTV7H3T77';` (review-only table; nothing reads it).
+
 ### 2026-12-13 · 5:46 PM PT — 🧪 test — GachaClient component test (main CI red on the component-coverage ratchet since the gacha board: functions 88.99% < 89.3%, statements 90.57% < 90.85%)
 
 Adds `__tests__/component-GachaClient.test.tsx` (8 tests: Courtyard-labelled figures + no FMV/confidence words, null → dash, a failed server read says so, local sort + category filter, odds drill-down, no-bands copy, failed drill-down, URL pre-select). GachaClient.tsx now 100% functions/lines. Also swaps `any` for `unknown` in the 5:35 PM route test. Test-only, no deploy. **Revert:** `git revert` this commit.
