@@ -56,6 +56,11 @@ const TOOLS: Tool[] = [
     blurb: "One timeline per human visit: source (incl. AI assistants), views, pastes, concierge, returning.",
   },
   {
+    href: "/admin/sealed",
+    title: "Sealed Spread Board",
+    blurb: "Physical sealed TCG product (TCGCSV): market vs MSRP, net per unit after eBay fees, 7d/30d moves.",
+  },
+  {
     href: "/admin/fmv-health",
     title: "FMV Health",
     blurb: "Thin-sales guard cap audit — what got downgraded, when, and why.",
