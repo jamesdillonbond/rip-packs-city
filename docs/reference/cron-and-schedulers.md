@@ -3344,3 +3344,16 @@ Found chasing an apparent ":06 pile-up" (Claude Code cloud; ledger 11-28 evening
 - **The instrument** (one `execute_sql` call, no objects left behind): `create temp table _p1 on commit drop as select queryid, userid, dbid, toplevel, calls, shared_blks_read rd, shared_blks_hit ht, total_exec_time t from pg_stat_statements; … select pg_sleep(40); select pg_stat_clear_snapshot();` then join `pg_stat_statements` back to `_p1` and order by the read delta. Snapshot EVERY row: a top-N-by-cumulative snapshot missed 90 % of the window.
 - **Levers:** the dispatch pacing in `app/api/seed-wallet-refresh/route.ts` — ✅ shipped 12-10 5:55 PM PT (`MAX_PAUSE_MS` 20 s → 120 s, cohorts spread over 6–9 min; Trevor delegated the spend call; about 44 function-minutes a day at 8 dispatching invocations — redo that arithmetic if the route dispatches more often). It spreads the work and does not shrink it: cutting the wave's own reads, once attributed, is still open. Its effect was read 12-11 (above). Full case: inbox `2026-12-11T0106Z`.
 
+## ⭐ A single-transaction pg_cron DELETE that can outrun its cap: stop at a BUDGET, keep the work (2026-12-13)
+
+`prune_stale_wmc()` (job 199, weekly) was one transaction. On Sun 12-13 it was killed at 600 s, which **rolled back every delete** (~962k candidate rows), so the backlog could only grow, and it held locks the 2:23 / 2:35 AM PT jobs then queued behind. The fix (`20261213150628`) is the shape to reuse:
+
+- Collect the units first (`v_units := ARRAY(SELECT DISTINCT … ORDER BY …)`). Then `FOR v_i IN 1 .. v_n LOOP IF clock_timestamp() > v_deadline THEN v_stopped := true; v_stop_at := v_i; EXIT; END IF; … END LOOP;`. ⚠ A PL/pgSQL `FOR` loop variable is local to the loop and reads NULL after it, so copy it into `v_stop_at` inside the IF.
+- Set the budget well under the cap (450 s against 600), with a GUC override (`current_setting('rpc.prune_wmc_budget_s', true)`) so a pin can drive it to 0.
+- Log `ok := NOT v_stopped`, and include `stopped_early`, the number of units not reached and the budget in `extra`. **A partial run is honest only if it says so**, so never stamp it ok.
+- Pin both arms: budget 0 stops with every row kept and `wallets_not_reached = N`; the positive control at the real budget deletes them and logs `stopped_early false`.
+
+The deadline check runs between units, so one huge unit can still overrun. Bound the unit size, or check inside it too. ⚠ Leave the order of the units deterministic, so a stopped run's successor resumes on the same ones rather than a reshuffle.
+
+**A one-off data action that needs pg_cron's role, or must run later:** `cron.schedule('zz-<name>-<date>', '<min> <hr> <dom> <mon> *', $$<work>; SELECT cron.unschedule('zz-<name>-<date>');$$)`. It fires once and removes itself. Assert `count(*) FROM cron.job WHERE jobname LIKE 'zz-%'` = 0 afterwards (12-13: `zz-ccm-step2-rerun-20261213`, jobid 1018, 60 s, 288 rows).
+

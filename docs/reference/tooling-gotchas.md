@@ -2664,6 +2664,7 @@ from net._http_response where id between <first id> and <last id>;
 - `get_runtime_logs` over 24 h–7 d **times out** with a free-text query. Narrow to minutes, pass `requestId`, or use `get_runtime_errors` with `routes` (clustered, 7 d, fast).
 - ⭐ **A request id encodes its edge start time** (`dfmqj-1795604666666-…` = 11:04:26.666Z). Subtracting it from the error's log time gave **7.05 s on three separate cases**: a fixed interval is somebody's timeout, so look for whose.
 - ⛔ **A `send_later` / session-bound scheduled task dies with an archived thread.** Before archiving, move dated reads into `docs/overnight/focus.md` (the passes read it), or into a fresh-session scheduled task. Deleting another task can be refused by the permission classifier; leave a harmless redundant one in place and say so in its filing.
+- ⚠ **A fresh-session task created by `create_trigger` from a CLOUD Claude Code session carries NO connectors (2026-12-13).** The `connectors` parameter is refused ("not available for this organization"), and the result warns that fired sessions run without `mcp__*` tools, so a "read pipeline_runs" check fires blind. Tasks created from a Cowork/claude.ai project inherit the project's connectors and do not have this problem. Do three things: write the prompt to stop and record "connector missing" instead of guessing; give Trevor the `claude.ai/code/routines/<id>` links to add Supabase/Vercel; and put the same dated read in a `focus.md` steer as a backstop.
 
 ## ⚠ Three Cowork lessons from the 11-28 → 11-29 inbox drain (Cowork cloud, PT)
 

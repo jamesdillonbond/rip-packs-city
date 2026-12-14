@@ -71,3 +71,9 @@ Nothing. Every item the 12-12 overnight handoff queued was closed by the evening
 ### Closed since the last handoff
 - Items 3, 5, 9 (unsold-tier-comps, `candy-tier-median-fmv`, job 886/990): **closed** — no failures in 40 h (7b5dde9).
 - Items 7, 10, 11, 13 and the jobid 303 watch: **closed** (0e0b815, 7b5dde9, 33e6edd).
+
+## Closed by the 12-13 daytime session (Claude Code cloud; note added 6:40 PM PT)
+
+- **Item 3 (first Sunday prune), closed:** job 199 was killed at 600 s at 2:20 AM PT and rolled back. Candy's proof rule held (0 Candy candidates). The prune is now budget-stopped at 450 s (`20261213150628`). The Sun 12-20 run is read by standalone task `trig_01UsyhfGhqJSKQYjwrVDtt7e`.
+- **Item 6 (`candy_offer_spread_board` on the quiet sweep), closed:** 1,988 ms at 3:28 AM PT, under the 3,000 ms budget. No change.
+- **New queue from that session:** `docs/handoff-2026-12-12-morning-candy-premiums-count-first.md`, last section (`## Queued for Trevor / Claude Code`), plus the `focus.md` steer of 12-13 ~6:40 PM PT.
