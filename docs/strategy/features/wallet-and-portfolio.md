@@ -112,7 +112,8 @@ There is no wallet SIGN-IN (#0, 08-08: identifiers only). Verification is option
 5. X copy: main post with the media and no link, link in the 2/2 reply (`?v=<card token>` from the page's og:url if X shows an old card); present drafts as code blocks.
 6. The banner, board card, share cards and close-out are automatic; schedule a close-out read for the close time.
 7. Funnel, from 3J (all automatic now — check it still holds): a shared Case shows visitors ENTER above the slabs while the Challenge is open; the sign-in page names the Challenge from `next`; a collector with no wallet sees the wallet form, never an empty picker; the picker states any `team_minimum`. Read the first evening's traffic (`v_human_usage_events`, journeys by `vid`) the same night — 3J's four fixes all came from reading single visitors' paths, not totals.
-8. Don't nudge unfinished entrants unless Trevor asks (12-13: "don't send him a message"). Check first whether they CAN finish — at 3J's close all three unfinished entrants simply held too few qualifying pieces.
+8. "Fill my case" now says what a short entry still needs (how many must be team pieces; that Panini counts and is pinned from a slot) — 12-13 evening.
+9. Don't nudge unfinished entrants unless Trevor asks (12-13: "don't send him a message"). Check first whether they CAN finish — at 3J's close all three unfinished entrants simply held too few qualifying pieces.
 
 ## Shipped recently (since mid-September)
 
