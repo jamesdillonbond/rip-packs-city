@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 10:27 PM PT — ⚡ code — Fast Break sync reads an ENDED run, so a run’s last night lands (Trevor: “Yes” to fixing it)
+- `lib/fast-break/topshot-sync.ts` reader: with no live (status 2) run, take the run the `fastbreak-offseason` line names (“Latest results from CLASSIC - RUN 4 - …”), and never date its “Today” past the run’s `endsAt` (ET). Before: `no_contest_id`, so the last night of every run never synced (Classic + Pro Dec 13). Also `historic_page_shown` when `?mode=classic` opens the Historic strip. Tests: 4 in `__tests__/fast-break-classic-lineup-reader.test.ts` (3 red on the old reader). Docs: `docs/features/fast-break.md` (open `?league=nba&mode=classic|pro`).
+- Live: Classic Dec 13 synced with the new reader — won, 280th; no Dec 14 night created. Pro: see the entry’s follow-up in chat.
+- Revert: `git revert` this commit (reader only; no DB change).
+
 ### 2026-12-13 · 10:22 PM PT — 🗄 migration + ⚡ code — the wmc prune drains its backlog in a 120 s slice every morning instead of one long Sunday run (Cowork evening pass; Trevor: "Keep going")
 - `20261214062158_audit_20261213_prune_stale_wmc_daily_120s_slices` — the patch built 12-13 ~12:30 PM PT (Project `claude/patches/2026-12-13-prune-daily-120s/`, approval had timed out), applied unchanged plus a base-md5 guard. `prune_stale_wmc` budget 450 s → 120 s; a stop that deleted rows logs `ok=true` + `stopped_early`, a stop that deleted nothing logs `ok=false`. Job 199 (`20 10 * * 0` as `postgres`, two-statement command) → **jobid 1024** `54 13 * * *` (5:54 AM PT daily) as `cron_heavy`, one statement. Verified: prosrc md5 `2f9c5d4d…`, one job row.
 - Why: 963,337 stale rows in 526 wallets; the 12-13 Sunday run was killed at 600 s and rolled back ~960k deletes; the 450 s version would have stopped early for weeks and held the disk 7 min per run.
