@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 5:10 PM PT — 🛠 build fix: sealed-ingest test fixtures missing `groupId` (prod deploys were ERROR since 4:58 PM PT)
+- The 4:58 PM PT sealed-ingest commit added three `isSealed({...})` fixtures without the required `groupId`; `next build` type-checks `__tests__`, so that deploy and the #190 one after it both ended ERROR (prod stayed on the 4:50 PM PT MFL build). Added `groupId: 1` to the three fixtures; `tsc --noEmit` clean, 48/48 in the file.
+- **Revert:** `git revert` the commit by message "groupId on three sealed test fixtures".
+
 ### 2026-12-13 · 4:54 PM PT — ⚡ code — Entity + analytics pages: ISR 600 → 1800 (Vercel ISR-write cost, part 2 of the 4:20 PM entry)
 - 600 → 1800: `[collection]/{character, edition, pack/dist, player, series, set}/[slug]`, `/players/[slug]`, `/analytics/{sales,loans}/[collection]`, `/analytics/wallets/[address]`.
 - `/analytics` and `/analytics/wallets` also 600 → 1800, but both are `force-dynamic` (live `private, no-store`), so the page value is INERT. On `/analytics` the five 600 s `fetch` Data Cache windows also went to 1800; its 60 s pulse and 300 s listings fetches are unchanged.
