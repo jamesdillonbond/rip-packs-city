@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 4:41 PM PT — 🛠 sealed backfill: back off on TCGCSV 429 + pace downloads
+- First dry run (GHA run 49186228766): the archive layout is correct and the counts are sane (about 3,900 sealed price rows per date in 2024-02, rising to about 5,000 by 2025-06). It then hit **HTTP 429 on the 73rd consecutive archive** (2025-06-26) and exited 1. Nothing was written (dry run).
+- Fix: `scripts/sealed/tcgcsv-backfill.mjs` waits 3 s between downloads and retries 429/503 up to 6 times, honouring Retry-After (else 15 s doubling, capped at 5 min). A day still failing after the retries throws, as before. The dry run is re-dispatched.
+- **Revert:** `git revert` this commit (by message: "back off on TCGCSV 429").
+
 ### 2026-12-13 · 4:34 PM PT — 🛠 sealed ingest: an undated catch-all group no longer reads as "released today"
 - **Finding:** TCGCSV stamps a group that has no date with the current date. 22 groups (POP Series 1 from 2004, Secret Lair, Pokémon "Miscellaneous Cards & Products", Magic promos) read `group_published_on = 2026-12-13`. Any MSRP-seeded product in them would have landed in the release-week alert window **every day**.
 - **Fix:** `_shared/tcgcsv-sealed.ts` `groupReleaseDate()` stores NULL when the date equals today (UTC). A real set's group is created weeks ahead with its future date. 3 tests. Edge function redeployed via edge-fn-deploy.yml.
