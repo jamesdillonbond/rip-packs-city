@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 3:17 PM PT — 📝 docs — #263 follow-up blocked: Dune will not execute a TEMP query through the API (needs 9302464 saved as non-temp; the Dune connector is signed out here)
+- The 3:07 PM PT `?lane=reveals&execute=extra` tick read 3,764 unnamed pulls, sent the execute, and Dune answered `403 Not allowed to execute query. Query is archived or an unsaved query`. Logged ok=false, nothing spent, no execution. ⚠ A temp query runs from the Dune UI/MCP but not from `/api/v1/query/<id>/execute`.
+- Fix: save 9302464 as a non-temp query (Dune MCP `updateDuneQuery` `is_temp:false`; public is fine — the wallet list is never a saved default). The `7 23 * * *` entry then retries by itself at 3:07 PM PT the next day (the 20 h fence counts only a successful execute), and the hourly `?lane=reveals` entry stages it. Both entries stay until then.
+
 ### 2026-12-14 · 2:43 PM PT — 🗄 migration + ⚡ code — Profile hero card loads for whale wallets (30 s budget, like the Trophy picker)
 - `/api/profile/hero-moment` timed out (57014) three times for one signed-in viewer at 1:20–1:23 PM PT. For the largest saved wallet (240,485 Moments) `get_user_hero_moment` is 147 ms warm but 8.8 s cold (6.1k disk reads), past its 5 s timeout. Migration `20261214223530_audit_20261214_hero_moment_whale_budget` sets the function's statement_timeout to 30 s; the route's read budget is 30 s with `maxDuration` 60 (same as `/api/profile/top-moments`). Preflight 6/6 green.
 - Revert: `ALTER FUNCTION public.get_user_hero_moment(uuid) SET statement_timeout = '5s';` and revert this commit (find by message).
