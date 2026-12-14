@@ -89,8 +89,8 @@ Start here before touching anything under `lib/physical/`, `app/api/physical/`, 
 **Net per unit** = market × 0.8675 (eBay 13.25 % trading-card fee) − $0.40 per order − shipping ($10 booster box or case, else $5) − MSRP.
 
 **Order to finish.**
-1. Wait for the first full nightly pass: every game `done` in `sealed_ingest_state`.
-2. Dispatch the backfill dry run (`apply=false`), read the counts, then run it with `apply=true`.
+1. ~~Wait for the first full nightly pass~~: all six games `done` by 4:57 PM PT 2026-12-13.
+2. ~~Backfill~~: applied 2026-12-13, 765,673 archive snapshots (149 weekly dates).
 3. ~~Run the MSRP preview, then apply.~~ Done 2026-12-13 4:32 PM PT on EXACT names (17 products); 3 are still to seed once ingested (see the seed file).
 4. Read `select * from get_sealed_spread_board('pokemon', 0, 50);`.
 

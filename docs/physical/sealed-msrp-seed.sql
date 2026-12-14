@@ -44,8 +44,7 @@ FROM seed s ORDER BY 3, 1, 2;
 --
 -- STILL TO SEED (not yet in sealed_products at 4:32 PM PT 12-13 — look the exact name up after the walk):
 --   pokemon   Mega Rayquaza ex Premium Tournament Collection   49.99  (8 packs)
---   riftbound Legacy … Booster Display                         120.00 (24 packs)
---   riftbound Legacy … Vault (bundle)                           34.99 (6 packs)
+--   (Riftbound `Legacy - Booster Display` $120 and `Legacy - Vault Bundle` $34.99: SEEDED 2026-12-13 ~5:15 PM PT.)
 --
 -- Verify: select * from public.get_sealed_spread_board(null, 0, 500) where msrp_usd is not null;
 -- Revert: UPDATE public.sealed_products SET msrp_usd = NULL, msrp_source = NULL
