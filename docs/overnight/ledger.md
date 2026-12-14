@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 12:07 PM PT — 📝 docs — Fast Break sync expectations: Pro starters can STAY in the card list (12-14, 11 = 11) and a Pro next night equal to Classic's is not a missed rule (Dec 15 Debut rule passes all 54 of Trevor's players)
+- Scheduled Fast Break sync (11:43 AM PT) landed all three modes; new Classic/Pro runs Dec 14–27 and a new Historic run; no night's objective or rule changed. `docs/features/fast-break.md` "Which cards can be fielded" note 2 rewritten (two shapes, both correct) + note 2b added (check `qualifies()` against RPC traits before calling an upcoming Pro night unfiltered). Scheduled task trig_01A6juegNRweNtk1dXNeUjYM prompt updated to match.
+- Revert: revert this commit; restore the task prompt's "Saved-lineup STARTERS leave the card list" sentence.
+
 ### 2026-12-14 · 12:01 PM PT — 🗄 migration — Top Fans owners get usernames hourly, not once a month (pg_cron jobid 1025)
 - `queue_top_collector_usernames` asks Atlas for at most 1,200 owners per call and only a census finalize called it, so the 12-14 census left 1,220 Top Shot and 1,246 All Day leaderboard owners never asked (they render as addresses for a month). Migration `20261214200032_audit_20261214_top_fans_username_backfill_cron` schedules `rpc-top-fans-username-backfill` at `11 * * * *` over the five census collections; it is self-limiting (untried, or nameless and not tried in 14 days) and drained by jobid 650.
 - Also checked: the Top Shot Blazers #1 wallet is MakatiNBAcardz (a real buyer, 53k purchases in a year); #2 `0x05b67ba314000b2d` has no Top Shot username and no sales in a year — left as is, noted in docs/features/top-fans.md.
