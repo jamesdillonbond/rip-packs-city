@@ -19,6 +19,11 @@
 //   * /players/{id} for the Players RPC asks for (recently sold, age unknown), 1.5 s apart.
 // It POSTs what it read to RPC with the run's single-use token (mfl_api_sync_begin()).
 //
+// TWO COUNTS (2026-12-13): the feed returns CLOSED listings too (status CANCELED etc.), which the
+// reader skips. S.listings counts every row read; S.open counts the AVAILABLE ones it sends. On
+// 12-13 a walk read 4,800 rows and sent 2,476; every walk since 12-06 kept 52-65 %. The run note
+// carries both ("rows 4800, open 2476") so the gap does not read as lost rows.
+//
 // ONE COPY: the scheduled task fetches this text from GET /api/public/mfl/api-sync?reader=1 and
 // runs it verbatim. It is plain ES5-style JavaScript in a string: no backticks, no backslashes,
 // no "${" — the test pins that, and that it parses.
@@ -40,7 +45,7 @@ export const MFL_READER_BUDGET_MS = 22 * 60 * 1000
 
 export const MFL_API_READER_SOURCE = [
   "(async function () {",
-  "  var S = (window.__rpcMfl = { phase: 'start', pages: 0, listings: 0, players: 0, targets: 0, posted: 0, errors: [], done: false, listingsComplete: false });",
+  "  var S = (window.__rpcMfl = { phase: 'start', pages: 0, listings: 0, open: 0, players: 0, targets: 0, posted: 0, errors: [], done: false, listingsComplete: false });",
   "  var TOKEN = window.__rpcMflToken;",
   "  var RPC = 'https://www.rippackscity.com" + MFL_API_SYNC_PATH + "';",
   "  var API = 'https://api.playmfl.com';",
@@ -93,6 +98,7 @@ export const MFL_API_READER_SOURCE = [
   "        var l = rows[i];",
   "        if (l && typeof l.createdDateTime === 'number' && (oldest === null || l.createdDateTime < oldest)) oldest = l.createdDateTime;",
   "        if (!l || !l.player || (l.status && l.status !== 'AVAILABLE')) continue;",
+  "        S.open++;",
   "        bufL.push({ id: l.listingResourceId, player_id: l.player.id, price: l.price, seller: l.sellerAddress || (l.player.ownedBy && l.player.ownedBy.walletAddress) || '', listed_at_ms: l.createdDateTime });",
   "        var pr = playerRow(l.player, 'listing');",
   "        if (pr) bufP.push(pr);",
@@ -124,7 +130,7 @@ export const MFL_API_READER_SOURCE = [
   "    }",
   "    if (buf.length) await post({ action: 'ingest', players: buf });",
   "    S.phase = 'finish';",
-  "    await post({ action: 'ingest', finish: true, listings_complete: complete, note: 'pages ' + S.pages + ', listings ' + S.listings + ', players ' + S.players + (S.errors.length ? '; ' + S.errors.join(' | ') : '') });",
+  "    await post({ action: 'ingest', finish: true, listings_complete: complete, note: 'pages ' + S.pages + ', rows ' + S.listings + ', open ' + S.open + ', players ' + S.players + (S.errors.length ? '; ' + S.errors.join(' | ') : '') });",
   "  } catch (e) {",
   "    S.errors.push(String((e && e.message) || e));",
   "    try { await post({ action: 'ingest', finish: true, listings_complete: false, note: 'failed: ' + S.errors.join(' | ') }); } catch (e2) { S.errors.push('finish not recorded'); }",
