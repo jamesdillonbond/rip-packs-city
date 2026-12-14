@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 4:44 PM PT — 🗄 data: sealed MSRP seed, 17 products, on EXACT names (Trevor: "Keep going and do it all")
+- `UPDATE sealed_products SET msrp_usd, pack_count, msrp_source='release calendar 2026-12-13 — verify against retailer listing'` for 17 Pokémon and One Piece products, each matched by exact name to exactly one row. The handoff's wildcard patterns were NOT used: `%Booster Box%` also matched the Booster Box Case and Half Booster Box rows, and `%Elite Trainer Box%` matched every ETB Case. `docs/physical/sealed-msrp-seed.sql` was rewritten to the exact-name version.
+- Board now: 16 seeded rows priced. The top is Flowing Fists PC ETB at +$271.84 net per unit; the Perfect Order, Delta Reign and Flowing Fists booster boxes are about −$21 to −$25. East Blue has no market price yet. Alert candidates: 0, correctly: no seeded set releases Dec 6–27, and Flowing Fists (Feb 6) enters the window Jan 23.
+- Still to seed after ingest: Mega Rayquaza ex PTC and Riftbound Legacy (display and vault).
+- **Revert:** `UPDATE public.sealed_products SET msrp_usd=NULL, msrp_source=NULL WHERE msrp_source LIKE 'release calendar 2026-12-13%';`
+
 ### 2026-12-13 · 4:29 PM PT — 🗄 sealed spread board (admin) + release-week alert (Trevor: "Keep going and do it all")
 - **DB (applied 4:00 PM PT):** `20261213235852_audit_20261213_sealed_release_alert_candidates.sql` — `get_sealed_release_alert_candidates(min_net, days_before, days_after)`, SECDEF, service_role only (anon/authenticated EXECUTE false). 0 candidates today: no MSRPs are seeded yet.
 - **Code:** `/admin/sealed` (admin-token board over `get_sealed_spread_board` plus per-game ingest status; "no priced products" is shown only once a game's walk is `done`), `/api/admin/sealed-board`, and `/api/cron/sealed-release-alert` (Vercel cron `13 2 * * *` = 6:13 PM PST; one Telegram/email via `sendOpsAlert`, 24 h debounce, nothing sent when empty; the read is bounded at 20 s, and a failure is ok=false + 500). `lib/sealed/release-alert.ts`, 24 tests. Preflight 8/8 green.

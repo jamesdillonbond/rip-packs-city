@@ -91,7 +91,7 @@ Start here before touching anything under `lib/physical/`, `app/api/physical/`, 
 **Order to finish.**
 1. Wait for the first full nightly pass: every game `done` in `sealed_ingest_state`.
 2. Dispatch the backfill dry run (`apply=false`), read the counts, then run it with `apply=true`.
-3. Run the MSRP preview, then apply.
+3. ~~Run the MSRP preview, then apply.~~ Done 2026-12-13 4:40 PM PT on EXACT names (17 products); 3 are still to seed once ingested (see the seed file).
 4. Read `select * from get_sealed_spread_board('pokemon', 0, 50);`.
 
 **Revert.**
