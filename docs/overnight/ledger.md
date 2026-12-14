@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 4:58 PM PT — 🛠 sealed ingest: skip Pokémon JP "Quick Starter Gift Set" singles + card-attribute fields
+- All six games finished their first nightly walk by 4:57 PM PT: Pokémon 2,986, Magic 3,847, One Piece 466, Pokémon JP 383, Lorcana 188, Riftbound 85 products.
+- **Leak found in a bucket spot-check:** 50 single cards ("Charmander", "Magneton", …) from Pokémon JP's "Quick Starter Gift Set (Green Deck)" and "(Red Deck)" groups. TCGplayer lists each card with no Number or Rarity. Riftbound's and Pokémon JP's other buckets read clean.
+- **Fix:** `isSealedGroup()` skips groups matching `/quick starter gift set/i` (verified: both groups held only singles). `isSealed()` also rejects a product carrying a card's own attributes (HP, Stage, Card Type, Attack 1, Weakness, Power, Toughness, Cost). That second check is a hypothesis: I could not read the extendedData of these singles from here. 4 tests. Edge function redeployed.
+- **Data (after the backfill finishes):** delete those 50 products. Their snapshots cascade.
+- **Revert:** `git revert` the code commit (by message: "Quick Starter Gift Set"), then redeploy the function.
+
 ### 2026-12-13 · 4:50 PM PT — 🛠 MFL reader: the run note carries rows read AND open listings sent
 - **Finding (Trevor: "Investigate it"):** the 4:18 PM PT walk's note said "listings 4800" while RPC recorded 2,476. Nothing was lost. MFL's `/listings` feed returns closed listings too; the reader skips any status other than `AVAILABLE`. One page read in Trevor's Chrome (approved in chat): 48 `AVAILABLE`, 2 `CANCELED`, 0 rows the ingest function would reject. All 15 complete walks since 12-06 kept 52–65 % of rows read.
 - **Change:** `lib/flow-items/mfl-api-reader.ts` counts the rows it sends (`S.open`) and the finish note now reads `pages N, rows X, open Y, players Z`. No change to what is read, sent or stored. First seen on the next scheduled run.
