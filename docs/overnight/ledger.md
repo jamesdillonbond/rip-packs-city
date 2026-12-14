@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 1:25 PM PT — 🗄 data + ⚡ code — #263 closed: all 106,602 pack-reveal rows loaded (93,101 pulls on 27,721 sold packs); reveals cron entry removed (Trevor: "You do it")
+- The allowlist step was already done (12:07 PM PT entry). `?lane=reveals` 12:17 PM tick: 26,000 rows, loader stopped at offset 25,000 on `canceling statement due to lock timeout` (rolled back that page only); I ran `load_pack_reveal_import()` by hand for the 998 rows it left (864 pulls). 1:17 PM tick resumed at 25,000 and completed: 81,603 found, 106,602 staged, 1 repeated key skipped, 82 loader calls, `loader_error` null, 253 s.
+- Totals: `pack_open_pulls` reveal rows 93,101; 0 staged rows unloaded; 5 rows (1 pack) wait for a rip. Unnamed pulls: All Day 5,617 → 2,536, Top Shot 1,121 → 1,125 (all but 46 on packs the read did not cover). 71 Top Shot items had no Dune mint (no set/play) — stay unnamed; 0 Top Shot items with a mint but no `editions` row.
+- Trevor's first 100 sold packs (same 200 ids as this morning): Top Shot contents_unknown 57 → 1, valued 41 → 97; All Day 37 → 0, 35 → 99.
+- Code: `?lane=reveals` entry removed from vercel.json (lane stays callable); route header notes the load. known-issues #263 closed; packs.md updated.
+- Revert: the 11:05 AM PT entry's data revert covers every reveal row; cron — re-add `{ "path": "/api/cron/stage-topshot-acquisitions-dune?lane=reveals", "schedule": "17 * * * *" }`.
+
 ### 2026-12-14 · 12:37 PM PT — 🗄 migration — Fast Break sync no longer times out on a new run's first sync; "Nicolas Claxton" resolves to Nic Claxton
 - `20261214203648_audit_20261214_fast_break_ingest_skip_wallet_read_when_unplayed`: `fast_break_ingest_topshot()` now runs the uses upsert (and with it `get_fb_eligible_players_v3`, mean 3.7 s / max 29.9 s) only when one of tonight's cards has been played. On 12-14 (Classic + Pro Run 5 opened) the sync route logged `statement timeout` on Classic 1 of 2 and Pro 2 of 3. Live `prosrc` md5 verified equal to 20261128213553 before, and to the new file after (27a6b6c1…). Mid-run syncs with played cards still take the wallet read — not fixed here.
 - `20261214203650_audit_20261214_nicolas_claxton_alias`: alias `nicolasclaxton` → Nic Claxton (Hardcourt's spelling; 12-14 lineup run listed him "missing").
