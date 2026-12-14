@@ -54,6 +54,16 @@ describe("challengeFromNext (magic-link telemetry)", () => {
     expect(challengeFromNext("/dashboard")).toBeNull()
     expect(challengeFromNext("/dashboard?challenge=<script>")).toBeNull()
   })
+  // 2026-12-13: the site header's SIGN IN on a Challenge page returns to the board itself.
+  it("names the challenge when the return path IS the board page — and nothing for other trophy pages", () => {
+    expect(challengeFromNext("/trophy-challenges/blazers-legends-3j")).toBe("blazers-legends-3j")
+    expect(challengeFromNext("/trophy-challenges/blazers-legends-3j/")).toBe("blazers-legends-3j")
+    expect(challengeFromNext("/trophy-challenges/blazers-legends-3j?v=abc")).toBe("blazers-legends-3j")
+    expect(challengeFromNext("/trophy-challenges")).toBeNull()
+    expect(challengeFromNext("/trophy-challenges/Bad_Slug")).toBeNull()
+    expect(challengeFromNext("/trophy-challenges/x/entries")).toBeNull()
+    expect(challengeFromNext("/profile/alxo/trophy-case/blazers-legends-3j")).toBeNull()
+  })
 })
 
 import { ownEntryOf, viewerHandleFromMe } from "@/app/trophy-challenges/[slug]/ChallengeBoardClient"

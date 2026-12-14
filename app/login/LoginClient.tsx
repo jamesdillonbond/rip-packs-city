@@ -25,12 +25,19 @@ import { fetchJson } from "@/lib/analytics/fetch-json"
 import { publishedCollections } from "@/lib/collections"
 import { track } from "@/lib/telemetry/track"
 
-/** The challenge slug a login return path carries, or null. */
+/**
+ * The challenge slug a login return path carries, or null: `?challenge=<slug>` (the board's own ENTER buttons)
+ * or, since 2026-12-13, the board page itself `/trophy-challenges/<slug>` — the site header's SIGN IN /
+ * CREATE FREE ACCOUNT on a Challenge page return there, and the sign-in page then showed its generic heading.
+ */
 export function challengeFromNext(next: string): string | null {
+  const ok = (slug: string | null | undefined) => (slug && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) && slug.length <= 60 ? slug : null)
   const q = next.indexOf("?")
+  const path = q < 0 ? next : next.slice(0, q)
+  const board = /^\/trophy-challenges\/([^/?#]+)\/?$/.exec(path)
+  if (board) return ok(board[1])
   if (q < 0) return null
-  const slug = new URLSearchParams(next.slice(q + 1)).get("challenge")
-  return slug && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) && slug.length <= 60 ? slug : null
+  return ok(new URLSearchParams(next.slice(q + 1)).get("challenge"))
 }
 
 type Status = "idle" | "sending" | "sent" | "error" | "waitlist"

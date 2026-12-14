@@ -610,6 +610,12 @@ describe("LoginClient — Challenge-aware heading", () => {
     expect(ctx).toMatch(/new here or already have an account/)
   })
 
+  it("names the Challenge when the header's SIGN IN returns to the board page itself", async () => {
+    routeLive({ ok: true, status: 200, json: async () => LIVE })
+    renderAt("next=" + encodeURIComponent("/trophy-challenges/blazers-legends-3j"))
+    expect(await screen.findByRole("heading", { name: "Enter Blazers Legends: 3J" })).toBeTruthy()
+  })
+
   it("keeps the plain sign-in heading when the Challenge read fails", async () => {
     routeLive({ ok: false, status: 503, json: async () => ({ error: "x" }) })
     renderAt(NEXT)
