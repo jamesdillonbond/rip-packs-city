@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 4:54 PM PT — ⚡ code — Entity + analytics pages: ISR 600 → 1800 (Vercel ISR-write cost, part 2 of the 4:20 PM entry)
+- 600 → 1800: `[collection]/{character, edition, pack/dist, player, series, set}/[slug]`, `/players/[slug]`, `/analytics/{sales,loans}/[collection]`, `/analytics/wallets/[address]`.
+- `/analytics` and `/analytics/wallets` also 600 → 1800, but both are `force-dynamic` (live `private, no-store`), so the page value is INERT. On `/analytics` the five 600 s `fetch` Data Cache windows also went to 1800; its 60 s pulse and 300 s listings fetches are unchanged.
+- `[collection]/team/[slug]` left at 3600 (raised at 4:20 PM; 1800 would lower it). Sniper, deals, hot-floor and squeeze pages (300 s) untouched.
+- The sales/loans/FMV dashboards' "refreshes every 10 minutes" copy stays true: they are client components reading the unchanged 600 s APIs.
+- **Revert:** `git revert` this commit.
+
 ### 2026-12-13 · 5:05 PM PT — 🗄 #190 step 3: Dune unpaused for the new cycle + hop lane cron re-added
 - Dune getUsage at 5:01 PM PT: new Analyst period (Dec 13 4 PM PT → Jan 13 4 PM PT), 7.9 / 4,000 credits used. The 102,800-row result of query 9129613 (execution `01M7FVKJ3ECV58KPMVTV7H3T77`) is still held by Dune, so it is NOT re-run (that run cost 1,646.7 credits).
 - **DB:** `dune_budget_state.paused` true → false (`20261214010136`). **Revert:** `UPDATE public.dune_budget_state SET paused = true WHERE id = 1;`
