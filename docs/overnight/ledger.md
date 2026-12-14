@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 6:25 PM PT — 🗄 data: sealed MSRPs checked against published sources (Trevor: "Use chrome if you need")
+- Chrome was not reachable (no computer attached to this cloud session), so this used web search of distributor, publisher and MSRP-guide pages. `msrp_source` now says what backs each figure:
+  - **verified (12):** the Flowing Fists, Delta Reign and Perfect Order booster boxes and the Flowing Fists ETB; 30th Celebration ETB, PC ETB, UPC Day and Night, Booster Bundle and Ditto; East Blue (Bandai $4.99 × 24); Riftbound Legacy display and vault (UVS distributor MSRP; Riot has published none).
+  - **single source (2):** 30th Binder $31.99; Come In, World (another source disputes it).
+  - **unverified (3):** Flowing Fists PC ETB and Booster Bundle, Delta Reign ETB. These are standard-tier prices with no listing found.
+- **Cleared:** 30th Celebration Poster Collection ($14.99 had no source). Its MSRP is NULL, so it leaves the seeded board and the alert.
+- **Revert:** `UPDATE sealed_products SET msrp_usd=NULL, msrp_source=NULL WHERE msrp_source LIKE '%2026-12-13%';` clears every seed (supersedes the earlier `LIKE 'release calendar 2026-12-13%'` path, which no longer matches).
+
 ### 2026-12-13 · 6:10 PM PT — 🗄 #190 step 3 loaded: 102,800 transfer-hop rows staged; cron entry retired; breakdown sent to Trevor
 - The 5:57 PM PT `?lane=hop` tick staged execution `01M7FVKJ3ECV58KPMVTV7H3T77` in full: `pipeline_runs` ok, 102,800 found = written, `completed:true`, 157 s. Reading it cost ~156 Dune credits (164 / 4,000 used this cycle). **Nothing written to `moment_acquisitions`.**
 - Breakdown (23,803 held, unpriced transfers; 4,985 have a priced sender purchase, $162,662) is in known-issues #190. Trevor decides whether any slice imports.

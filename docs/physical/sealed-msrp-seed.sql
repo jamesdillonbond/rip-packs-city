@@ -47,5 +47,7 @@ FROM seed s ORDER BY 3, 1, 2;
 --   (Riftbound `Legacy - Booster Display` $120 and `Legacy - Vault Bundle` $34.99: SEEDED 2026-12-13 ~5:15 PM PT.)
 --
 -- Verify: select * from public.get_sealed_spread_board(null, 0, 500) where msrp_usd is not null;
--- Revert: UPDATE public.sealed_products SET msrp_usd = NULL, msrp_source = NULL
---         WHERE msrp_source LIKE 'release calendar 2026-12-13%';
+-- 2026-12-13 ~6:30 PM PT: msrp_source rewritten per product to 'verified …' / 'SINGLE SOURCE …' / 'UNVERIFIED …' with the
+-- page that backs it (ledger); the Poster Collection was cleared (no source). Read: select name, msrp_usd, msrp_source
+-- from sealed_products where msrp_usd is not null order by msrp_source;
+-- Revert: UPDATE public.sealed_products SET msrp_usd = NULL, msrp_source = NULL WHERE msrp_source LIKE '%2026-12-13%';
