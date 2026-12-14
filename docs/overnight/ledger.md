@@ -12,17 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
-<<<<<<< Updated upstream
 ### 2026-12-14 · 12:37 PM PT — 🗄 migration — Fast Break sync no longer times out on a new run's first sync; "Nicolas Claxton" resolves to Nic Claxton
 - `20261214203648_audit_20261214_fast_break_ingest_skip_wallet_read_when_unplayed`: `fast_break_ingest_topshot()` now runs the uses upsert (and with it `get_fb_eligible_players_v3`, mean 3.7 s / max 29.9 s) only when one of tonight's cards has been played. On 12-14 (Classic + Pro Run 5 opened) the sync route logged `statement timeout` on Classic 1 of 2 and Pro 2 of 3. Live `prosrc` md5 verified equal to 20261128213553 before, and to the new file after (27a6b6c1…). Mid-run syncs with played cards still take the wallet read — not fixed here.
 - `20261214203650_audit_20261214_nicolas_claxton_alias`: alias `nicolasclaxton` → Nic Claxton (Hardcourt's spelling; 12-14 lineup run listed him "missing").
 - Revert: re-apply the `fast_break_ingest_topshot` body from `20261128213553`; `delete from public.nba_player_aliases where alias_normalized = 'nicolasclaxton' and source = 'manual';`
-=======
+
 ### 2026-12-14 · 12:35 PM PT — 🗄 migration + 🗄 data + ⚡ code — Top Fans: All Day / Golazos contract accounts out of the boards; census source note no longer says "won't appear" (Trevor: "Apply it")
 - Found on the rendered Chiefs page: #1 "collector" was `0xe4cf…c65d`, the NFL All Day contract account (44,665 Moments there; on 1,062 All Day boards), and the Golazos contract account `0x87ca73a41bb50ad5` sat on 125 Golazos boards — issuer stock, not collectors. Migration `20261214203421_audit_20261214_exclude_allday_golazos_contract_accounts` adds both to `flowty_excluded_addresses` (every later census and its other readers drop them) and removes their 1,187 rows now, subtracting each from that entity's totals (Chiefs 50,696 / 375,394 → 50,695 / 330,729). Boards where the account held too little to rank keep a small overcount until January's census.
 - Code: `topFansSourceNote` gains a `dune_census` branch ("From an on-chain count of every Moment/pin on Flow… issuer's own accounts and marketplace contracts are left out") and the footer says "collectors hold" for it; the walked-wallet note ("A collector nobody has looked up won't appear") was rendering under the full census, a false limitation. Test pins it.
 - Revert: `DELETE FROM flowty_excluded_addresses WHERE address IN ('0xe4cf4bdc1751c65d','0x87ca73a41bb50ad5');` (board rows return with the next census); code: revert this commit (find by message).
->>>>>>> Stashed changes
 
 ### 2026-12-14 · 12:07 PM PT — ⚙ config — dune-proxy allowlist carries 9302464 (#263 pack-reveal lane; Trevor: "Yes, add it")
 - Cloudflare dashboard → `dune-proxy` → `DUNE_ALLOWED_QUERY_IDS` += `,9302464` via Claude in Chrome; value read back from the form before Deploy and it matched `workers/dune-proxy/wrangler.toml` exactly. Clears the `query_id_not_allowed` the 11:05 AM PT entry named for Trevor; the lane ticks at :17.
