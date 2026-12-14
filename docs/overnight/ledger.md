@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 4:34 PM PT — 🛠 sealed ingest: an undated catch-all group no longer reads as "released today"
+- **Finding:** TCGCSV stamps a group that has no date with the current date. 22 groups (POP Series 1 from 2004, Secret Lair, Pokémon "Miscellaneous Cards & Products", Magic promos) read `group_published_on = 2026-12-13`. Any MSRP-seeded product in them would have landed in the release-week alert window **every day**.
+- **Fix:** `_shared/tcgcsv-sealed.ts` `groupReleaseDate()` stores NULL when the date equals today (UTC). A real set's group is created weeks ahead with its future date. 3 tests. Edge function redeployed via edge-fn-deploy.yml.
+- **Data:** `UPDATE sealed_products SET group_published_on = NULL WHERE group_published_on = '2026-12-13'`: 1,923 rows (Magic 1,244, Pokémon 679). No MSRP-seeded row was touched (all 17 are in dated sets).
+- **Revert:** `git revert` the code commit (by message: "undated catch-all group"), then redeploy the function. The data needs no revert: NULL means unknown, and the next tick under the old code would re-stamp it.
+
 ### 2026-12-13 · 4:44 PM PT — 🗄 data: sealed MSRP seed, 17 products, on EXACT names (Trevor: "Keep going and do it all")
 - ⚠ **Time correction:** the UPDATE ran at about 4:32 PM PT and this entry was written at 4:33 PM PT. "4:44" in the heading is a typo, left because headings are append-only.
 - `UPDATE sealed_products SET msrp_usd, pack_count, msrp_source='release calendar 2026-12-13 — verify against retailer listing'` for 17 Pokémon and One Piece products, each matched by exact name to exactly one row. The handoff's wildcard patterns were NOT used: `%Booster Box%` also matched the Booster Box Case and Half Booster Box rows, and `%Elite Trainer Box%` matched every ETB Case. `docs/physical/sealed-msrp-seed.sql` was rewritten to the exact-name version.
