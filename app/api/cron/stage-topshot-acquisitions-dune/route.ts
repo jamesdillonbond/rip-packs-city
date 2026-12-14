@@ -25,6 +25,8 @@
 // Dune reads are paused (cycle spent). To load a new execution: add the lane's cron entry, deploy, run it
 // once from Vercel → Schedules → Cron Jobs, then remove the entry. The hop lane is re-added by the
 // Dec 13 scheduled task (known-issues #190).
+// 2026-12-13 ~5:05 PM PT: hop lane re-added ("57 * * * *") to load execution 01M7FVKJ3ECV58KPMVTV7H3T77.
+// Once pipeline_runs shows completed=true for it, every later tick is a 1-row up-to-date read — remove it.
 
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { NextRequest, NextResponse, after } from "next/server"

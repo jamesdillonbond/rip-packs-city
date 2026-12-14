@@ -39,6 +39,10 @@
       "schedule": "*/20 * * * *"
     },
     {
+      "path": "/api/cron/stage-topshot-acquisitions-dune?lane=hop",
+      "schedule": "57 * * * *"
+    },
+    {
       "path": "/api/cron/allday-resolve-unmapped-tail",
       "schedule": "40 */3 * * *"
     },
