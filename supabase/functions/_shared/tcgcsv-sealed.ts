@@ -53,8 +53,23 @@ export function isSealed(p: TcgProduct): boolean {
   const ext = p.extendedData ?? []
   const has = (field: string) => ext.some((e) => e?.name === field && String(e.value ?? "").trim() !== "")
   if (has("Number") || has("Rarity")) return false
+  // A card's own attributes mark a single even when TCGplayer omits Number/Rarity.
+  if (CARD_FIELDS.some(has)) return false
   if (NOT_SEALED_NAME.test(p.name)) return false
   return true
+}
+
+const CARD_FIELDS = ["HP", "Stage", "Card Type", "CardType", "Attack 1", "Weakness", "Power", "Toughness", "Cost"]
+
+/**
+ * Groups that hold the CONTENTS of a product, listed card by card with no Number or Rarity.
+ * 2026-12-13: Pokémon JP "Quick Starter Gift Set (Green Deck)" / "(Red Deck)" put 50 single
+ * cards ("Charmander", "Magneton", …) into the sealed catalogue. Every product in them was a
+ * single, so the whole group is skipped.
+ */
+const NOT_SEALED_GROUP = /quick starter gift set/i
+export function isSealedGroup(groupName: string): boolean {
+  return !NOT_SEALED_GROUP.test(groupName)
 }
 
 export const PRODUCT_TYPES = [

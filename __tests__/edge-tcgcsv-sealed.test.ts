@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import path from "node:path"
 import {
   isSealed,
+  isSealedGroup,
   productType,
   isStoreExclusive,
   num,
@@ -200,5 +201,23 @@ describe("groupReleaseDate", () => {
   it("returns null for a missing or unparseable date, never a fabricated one", () => {
     expect(groupReleaseDate(null, now)).toBeNull()
     expect(groupReleaseDate("not a date", now)).toBeNull()
+  })
+})
+
+describe("isSealedGroup / card attribute fields", () => {
+  it("skips the Pokémon JP Quick Starter Gift Set groups (deck contents listed as singles)", () => {
+    expect(isSealedGroup("Quick Starter Gift Set (Green Deck)")).toBe(false)
+    expect(isSealedGroup("Quick Starter Gift Set (Red Deck)")).toBe(false)
+  })
+  it("keeps real set and product groups", () => {
+    expect(isSealedGroup("SV2a: Pokemon Card 151")).toBe(true)
+    expect(isSealedGroup("SV: ex Starter Set Pikachu ex & Pawmot")).toBe(true)
+  })
+  it("treats a product with a card's own attributes as a single even without Number/Rarity", () => {
+    expect(isSealed({ productId: 1, name: "Charmander", extendedData: [{ name: "HP", value: "50" }] })).toBe(false)
+    expect(isSealed({ productId: 2, name: "Charmander", extendedData: [{ name: "Card Type", value: "Pokemon" }] })).toBe(false)
+  })
+  it("an empty card field does not disqualify a sealed product", () => {
+    expect(isSealed({ productId: 3, name: "Starter Set ex Eevee ex", extendedData: [{ name: "HP", value: "" }] })).toBe(true)
   })
 })

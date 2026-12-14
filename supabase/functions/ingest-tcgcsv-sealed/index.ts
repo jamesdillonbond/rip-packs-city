@@ -34,6 +34,7 @@ import {
   groupReleaseDate,
   type IngestState,
   isSealed,
+  isSealedGroup,
   isStoreExclusive,
   pickTarget,
   priceRow,
@@ -203,7 +204,7 @@ Deno.serve(async (req) => {
 
       await sleep(REQUEST_GAP_MS)
       const prodResp = await getJson<{ results: TcgProduct[] }>(`/tcgplayer/${target.category_id}/${g.groupId}/products`)
-      const sealed = (prodResp?.results ?? []).filter(isSealed)
+      const sealed = isSealedGroup(g.name) ? (prodResp?.results ?? []).filter(isSealed) : []
       if (sealed.length > 0) {
         await sleep(REQUEST_GAP_MS)
         const priceResp = await getJson<{ results: TcgPrice[] }>(`/tcgplayer/${target.category_id}/${g.groupId}/prices`)
