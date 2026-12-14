@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 5:05 PM PT — 🗄 #190 step 3: Dune unpaused for the new cycle + hop lane cron re-added
+- Dune getUsage at 5:01 PM PT: new Analyst period (Dec 13 4 PM PT → Jan 13 4 PM PT), 7.9 / 4,000 credits used. The 102,800-row result of query 9129613 (execution `01M7FVKJ3ECV58KPMVTV7H3T77`) is still held by Dune, so it is NOT re-run (that run cost 1,646.7 credits).
+- **DB:** `dune_budget_state.paused` true → false (`20261214010136`). **Revert:** `UPDATE public.dune_budget_state SET paused = true WHERE id = 1;`
+- **Code:** `vercel.json` cron `/api/cron/stage-topshot-acquisitions-dune?lane=hop` at `57 * * * *` pages that stored result into `topshot_transfer_hop_stage` (review-only; nothing writes `moment_acquisitions`). It resumes on failure and stops at a 1-row read once complete. **Revert / retire:** remove the vercel.json entry (by message: "#190 hop lane").
+
 ### 2026-12-13 · 4:58 PM PT — 🛠 sealed ingest: skip Pokémon JP "Quick Starter Gift Set" singles + card-attribute fields
 - All six games finished their first nightly walk by 4:57 PM PT: Pokémon 2,986, Magic 3,847, One Piece 466, Pokémon JP 383, Lorcana 188, Riftbound 85 products.
 - **Leak found in a bucket spot-check:** 50 single cards ("Charmander", "Magneton", …) from Pokémon JP's "Quick Starter Gift Set (Green Deck)" and "(Red Deck)" groups. TCGplayer lists each card with no Number or Rarity. Riftbound's and Pokémon JP's other buckets read clean.
