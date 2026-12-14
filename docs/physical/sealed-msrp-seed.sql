@@ -7,11 +7,11 @@
 --
 -- ⚠ MATCH ON THE EXACT TCGplayer NAME, NEVER A WILDCARD. The handoff's `%Booster Box%` patterns also
 -- matched "Booster Box Case" and "Half Booster Box", and `%Elite Trainer Box%` matched every ETB Case
--- (preview 2026-12-13 4:40 PM PT) — a wildcard seed would have stamped a $161.64 MSRP on a 6-box case.
+-- (preview 2026-12-13 4:32 PM PT) — a wildcard seed would have stamped a $161.64 MSRP on a 6-box case.
 -- Look the exact name up first:
 --   select name, group_name, product_type from sealed_products where game = '<game>' and group_name ilike '%<set>%' order by name;
 --
--- APPLIED 2026-12-13 ~4:40 PM PT (17 products, each matched exactly once — ledger):
+-- APPLIED 2026-12-13 ~4:32 PM PT (17 products, each matched exactly once — ledger):
 WITH seed(game, nm, msrp, packs) AS (VALUES
  ('pokemon','Flowing Fists Elite Trainer Box',49.99,9),
  ('pokemon','Flowing Fists Pokemon Center Elite Trainer Box (Exclusive)',59.99,NULL),
@@ -42,7 +42,7 @@ FROM seed s ORDER BY 3, 1, 2;
 -- FROM seed s WHERE p.game = s.game AND p.name = s.nm
 -- RETURNING p.game, p.name, p.msrp_usd;
 --
--- STILL TO SEED (not yet in sealed_products at 4:40 PM PT 12-13 — look the exact name up after the walk):
+-- STILL TO SEED (not yet in sealed_products at 4:32 PM PT 12-13 — look the exact name up after the walk):
 --   pokemon   Mega Rayquaza ex Premium Tournament Collection   49.99  (8 packs)
 --   riftbound Legacy … Booster Display                         120.00 (24 packs)
 --   riftbound Legacy … Vault (bundle)                           34.99 (6 packs)
