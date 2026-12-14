@@ -16,7 +16,7 @@ describe("set activity rows are titled by the edition, not the set", () => {
     expect(src).not.toMatch(/name: row\.set_name \}/)
   })
   it("get_set_activity returns edition_name in BOTH output branches", () => {
-    const mig = readFileSync(join(process.cwd(), "supabase", "migrations", "20261207030826_audit_20261206_set_activity_rows_carry_the_edition_name.sql"), "utf8")
+    const mig = readFileSync(join(process.cwd(), "supabase", "migrations", "20261214042127_audit_20261213_set_activity_two_phase_per_edition_read.sql"), "utf8")
     const body = mig.slice(mig.indexOf("CREATE OR REPLACE FUNCTION public.get_set_activity"))
     expect(body.match(/e\.name\s+AS edition_name,/g) ?? []).toHaveLength(2)
     expect(mig).toMatch(/has_function_privilege\('anon', 'public\.get_set_activity/)
