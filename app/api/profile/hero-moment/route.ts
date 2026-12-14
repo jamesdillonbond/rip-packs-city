@@ -71,6 +71,13 @@ const SMOKE_TEST_HERO = {
 // resolves to nobody still falls back to the session. Only a read FAILURE stops
 // being spelled like "no such owner".
 
+// WHALE BUDGET (2026-12-14): one signed-in viewer's hero card timed out three times at 1:20–1:23 PM PT.
+// The auto-pick reads every holding's FMV; for a 240k-Moment wallet that is 147 ms warm but 8.8 s cold —
+// past the old 5 s function timeout and the 8 s default read budget. The function's statement_timeout is
+// now 30 s (20261214223530) and this read gets the same 30 s, mirroring app/api/profile/top-moments.
+const HERO_MOMENT_READ_TIMEOUT_MS = 30_000;
+export const maxDuration = 60;
+
 export async function GET(req: NextRequest) {
   const ownerKey = req.nextUrl.searchParams.get("ownerKey");
   const strict = req.nextUrl.searchParams.get("strict") === "1";
@@ -91,7 +98,7 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await boundedRead(supabase.rpc("get_user_hero_moment", {
     p_user_id: userId,
-  }), "api/profile/hero-moment/get_user_hero_moment");
+  }), "api/profile/hero-moment/get_user_hero_moment", HERO_MOMENT_READ_TIMEOUT_MS);
 
   if (error) {
     console.error("[profile/hero-moment]", error.message);
