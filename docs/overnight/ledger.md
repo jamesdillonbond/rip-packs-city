@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 10:51 AM PT — 🗄 data + ⚡ code — #261 done: 20,088 held All Day / Pinnacle / UFC / Golazos items gain their acquisition date; temporary cron entry removed
+- The `?lane=arrivals` tick at 10:41 AM PT staged Dune execution `01M9TKH9NFR06PZCZ4MFWBYBHW` (73,122 rows, `completed=true`). Data migration `20261214185123_audit_20261214_apply_flow_arrival_dates_261` ran `apply_flow_arrival_dates(25000)`: inserted All Day 11,487 · Pinnacle 7,768 · UFC 674 · Golazos 159 = **20,088** date-only rows (method `unknown`, no price, source `chain_arrival_flow_dune_20261214`), exactly the pre-run dry count. Saved-wallet held items with no acquisition row: **20,092 → 4** (All Day items sold after their Dune arrival, left out by design).
+- Code: the `41 */2 * * *` `?lane=arrivals` entry removed from `vercel.json`; the lane stays callable.
+- Revert: `DELETE FROM moment_acquisitions WHERE source = 'chain_arrival_flow_dune_20261214';` then `UPDATE flow_arrival_stage SET applied_at = NULL, applied_result = NULL;`.
+
 ### 2026-12-14 · 9:15 AM PT — ⚙ config — dune-proxy allowlist carries Dune query 9301326 (#261 arrivals; Trevor: "You do it")
 - Cloudflare dashboard → Workers → `dune-proxy` → `DUNE_ALLOWED_QUERY_IDS` = `7899011,8027085,8030177,9129456,9129294,9129489,9129613,9301326` (was the same without `9301326`), deployed from the dashboard via Claude in Chrome after Trevor signed in. Mirrored in `workers/dune-proxy/wrangler.toml` so a `wrangler deploy` keeps it.
 - Effect: the `?lane=arrivals` tick (`41 */2 * * *`, next 10:41 AM PT) can now page execution `01M9TKH9NFR06PZCZ4MFWBYBHW` into `flow_arrival_stage`.
