@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 11:50 AM PT — 🗄 data — Top Fans census finalized for All Day and Top Shot (all four Flow collections now on the full-holder census)
+- All Day (11:38 AM PT): 34,948 rows / 4,037 owners / 1,456 entities, unkeyed 0. Top Shot (11:43 AM PT): 40,238 rows / 4,414 owners / 1,474 entities, unkeyed 0. Both via the workflow dispatch; pipeline_runs ok with finalize ok.
+- Revert: the census replaces `entity_top_fans` per collection each run; the previous partial boards are not kept — re-run the census or disable the lane (`UPDATE dune_budget_allocation SET enabled=false WHERE pipeline='top-collector-census-dune'`).
+
 ### 2026-12-14 · 11:30 AM PT — ⚡ code + ⚙ config — Top Fans census: Dune-stripped owner addresses re-padded (All Day run lost 97 rows), all four saved census queries updated
 - **Cause:** the 11:06 AM All Day run (`01M9TZ6FEAFS26TVY0W3XWBFEW`, 34,954 rows, 69.46 credits) failed with "97 result rows could not be keyed" — Dune strips leading zeros from Flow addresses (`0xa076d7e31bdad20`, 15 hex), and `normalizeCensusRow` requires 0x + 16 hex. Nothing was finalized; the old board stayed. Second, quieter defect in the same spot: `excl` compared those stripped owners against RPC's padded `flowty_excluded_addresses`, so a zero-led system wallet would not have been excluded.
 - **Fix:** `censusSql` pads every `$.to` owner and every exclude key to 0x + 16 hex in the SQL (`padAddr`; NULL stays NULL for withdraw/burn rows); `normalizeCensusRow` pads too (`padFlowAddress`). Tests pin both sides of the exclusion and a stripped owner → padded. Saved Dune queries 9205180/9205183/9205184/9205185 updated to the generator's output (read back 9205183).
