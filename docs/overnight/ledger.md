@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 4:50 PM PT — 🛠 MFL reader: the run note carries rows read AND open listings sent
+- **Finding (Trevor: "Investigate it"):** the 4:18 PM PT walk's note said "listings 4800" while RPC recorded 2,476. Nothing was lost. MFL's `/listings` feed returns closed listings too; the reader skips any status other than `AVAILABLE`. One page read in Trevor's Chrome (approved in chat): 48 `AVAILABLE`, 2 `CANCELED`, 0 rows the ingest function would reject. All 15 complete walks since 12-06 kept 52–65 % of rows read.
+- **Change:** `lib/flow-items/mfl-api-reader.ts` counts the rows it sends (`S.open`) and the finish note now reads `pages N, rows X, open Y, players Z`. No change to what is read, sent or stored. First seen on the next scheduled run.
+- **Revert:** `git revert` this commit (by message: "MFL reader: run note carries rows and open").
+
 ### 2026-12-13 · 4:41 PM PT — 🛠 sealed backfill: back off on TCGCSV 429 + pace downloads
 - First dry run (GHA run 49186228766): the archive layout is correct and the counts are sane (about 3,900 sealed price rows per date in 2024-02, rising to about 5,000 by 2025-06). It then hit **HTTP 429 on the 73rd consecutive archive** (2025-06-26) and exited 1. Nothing was written (dry run).
 - Fix: `scripts/sealed/tcgcsv-backfill.mjs` waits 3 s between downloads and retries 429/503 up to 6 times, honouring Retry-After (else 15 s doubling, capped at 5 min). A day still failing after the retries throws, as before. The dry run is re-dispatched.
