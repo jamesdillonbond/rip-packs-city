@@ -221,3 +221,17 @@ describe("isSealedGroup / card attribute fields", () => {
     expect(isSealed({ productId: 3, groupId: 1, name: "Starter Set ex Eevee ex", extendedData: [{ name: "HP", value: "" }] })).toBe(true)
   })
 })
+
+describe("productType — boxes of boosters named without \"Booster Box\"", () => {
+  it("classes One Piece Extra Booster boxes and Magic booster-pack boxes as booster_box", () => {
+    expect(productType("Extra Booster: East Blue Box")).toBe("booster_box")
+    expect(productType("Extra Booster: Anime 25th Collection Box")).toBe("booster_box")
+    expect(productType("Shards of Alara - Premium Foil Booster Pack Box")).toBe("booster_box")
+  })
+  it("leaves a case, a booster pack and a non-booster box alone", () => {
+    expect(productType("Extra Booster: East Blue Box Case")).toBe("booster_box_case")
+    expect(productType("Extra Booster: East Blue Pack")).toBe("booster_pack")
+    expect(productType("Oinkologne ex Box")).toBe("other")
+  })
+})
+

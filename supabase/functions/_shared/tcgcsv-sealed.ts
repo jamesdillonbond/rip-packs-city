@@ -83,7 +83,8 @@ export function productType(name: string): ProductType {
   const n = name.toLowerCase()
   if (/\bcase\b(?!\s*file)/.test(n)) return "booster_box_case"
   if (/elite trainer box/.test(n)) return "etb"
-  if (/booster (box|display)|display box/.test(n)) return "booster_box"
+  // "Extra Booster: East Blue Box", "Premium Foil Booster Pack Box": a box of boosters named without "Booster Box" (2026-12-13).
+  if (/booster (box|display)|display box|booster\b.*\bbox\s*$/.test(n)) return "booster_box"
   if (/booster bundle/.test(n)) return "booster_bundle"
   if (/vault/.test(n)) return "vault_bundle"
   if (/build (&|and) battle/.test(n)) return "build_battle"
