@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 11:30 AM PT — ⚡ code + ⚙ config — Top Fans census: Dune-stripped owner addresses re-padded (All Day run lost 97 rows), all four saved census queries updated
+- **Cause:** the 11:06 AM All Day run (`01M9TZ6FEAFS26TVY0W3XWBFEW`, 34,954 rows, 69.46 credits) failed with "97 result rows could not be keyed" — Dune strips leading zeros from Flow addresses (`0xa076d7e31bdad20`, 15 hex), and `normalizeCensusRow` requires 0x + 16 hex. Nothing was finalized; the old board stayed. Second, quieter defect in the same spot: `excl` compared those stripped owners against RPC's padded `flowty_excluded_addresses`, so a zero-led system wallet would not have been excluded.
+- **Fix:** `censusSql` pads every `$.to` owner and every exclude key to 0x + 16 hex in the SQL (`padAddr`; NULL stays NULL for withdraw/burn rows); `normalizeCensusRow` pads too (`padFlowAddress`). Tests pin both sides of the exclusion and a stripped owner → padded. Saved Dune queries 9205180/9205183/9205184/9205185 updated to the generator's output (read back 9205183).
+- Golazos and Pinnacle runs reported 0 unkeyed rows, so no zero-led owner reached their boards — kept as is.
+- Revert: find this commit by message and revert it; restore the prior SQL on the four Dune queries (Dune query history, version 1).
+
 ### 2026-12-14 · 11:05 AM PT — 🗄 migration + 🗄 data + ⚡ code — #263 Sold tab: the Dune pack-reveal read ran (106,603 rows); Trevor's first 100 sold packs now show their pulls; the rest load once the dune-proxy allowlist carries 9302464 (scheduled task trig_01815CPvwQcCAskR67UZdSVd)
 - Dune: private temp query **9302464** = `docs/integrations/dune-topshot-pack-reveals.sql` (parameters saved empty; 70 saved wallets + 394 `extra` tokens passed only to the run). Execution `01M9TX815NNAPTD523QH0KBXJX`: 106,603 rows, 182.5 credits, no SQL fix needed.
 - `20261214183938_audit_20261214_pack_reveal_import_execution_id`: `pack_reveal_import.dune_execution_id` + index (additive).
