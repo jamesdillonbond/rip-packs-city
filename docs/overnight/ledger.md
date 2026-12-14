@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 5:35 PM PT — 🧪 test — `/api/public/insights/gacha` route test (CI `api-route-tsx-test-completeness` asks every route for one)
+
+Adds `__tests__/api-public-insights-gacha.test.ts`: board 200 + note + cache header; unknown platform 400 with no Courtyard rows; category cleaning + limit clamp; 5xx on error and throw; machine arm 200 / 404 / 5xx / 400. Test-only, no deploy. **Revert:** `git revert` this commit.
+
 ### 2026-12-13 · 5:16 PM PT — 🗄 data: sealed backfill applied (765,673 rows), 50 JP gift-set singles deleted, Riftbound Legacy MSRPs
 - **Backfill** (GHA run 49188362686, `apply=true`): 149 weekly TCGCSV archives 2024-02-08 → 2026-12-10, 0 missing, **765,673 `tcgcsv_archive` snapshots written** (ignoreDuplicates, so no nightly row was overwritten). The board's 7- and 30-day change columns now fill in.
 - **Deleted** the 50 Pokémon JP "Quick Starter Gift Set" single cards (fix shipped earlier). Their snapshots cascaded: 772,191 → 771,433.
