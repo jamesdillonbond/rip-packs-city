@@ -214,10 +214,10 @@ describe("isSealedGroup / card attribute fields", () => {
     expect(isSealedGroup("SV: ex Starter Set Pikachu ex & Pawmot")).toBe(true)
   })
   it("treats a product with a card's own attributes as a single even without Number/Rarity", () => {
-    expect(isSealed({ productId: 1, name: "Charmander", extendedData: [{ name: "HP", value: "50" }] })).toBe(false)
-    expect(isSealed({ productId: 2, name: "Charmander", extendedData: [{ name: "Card Type", value: "Pokemon" }] })).toBe(false)
+    expect(isSealed({ productId: 1, groupId: 1, name: "Charmander", extendedData: [{ name: "HP", value: "50" }] })).toBe(false)
+    expect(isSealed({ productId: 2, groupId: 1, name: "Charmander", extendedData: [{ name: "Card Type", value: "Pokemon" }] })).toBe(false)
   })
   it("an empty card field does not disqualify a sealed product", () => {
-    expect(isSealed({ productId: 3, name: "Starter Set ex Eevee ex", extendedData: [{ name: "HP", value: "" }] })).toBe(true)
+    expect(isSealed({ productId: 3, groupId: 1, name: "Starter Set ex Eevee ex", extendedData: [{ name: "HP", value: "" }] })).toBe(true)
   })
 })
