@@ -40,6 +40,8 @@
 // review stages, this lane RUNS ITS LOADER (load_pack_reveal_import) after every page it writes and on every
 // up-to-date tick (the loader is idempotent: it only takes rows it has not loaded, plus 'no_rip' rows waiting
 // for a rip). Remove the entry once a tick logs completed + loader ok.
+// Loaded 1:17 PM PT 12-14 (resumed from 25,000 after a 12:17 PM lock timeout; 106,602 rows staged, completed=true,
+// loader ok); entry removed the same afternoon. No lane is scheduled.
 
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { NextRequest, NextResponse, after } from "next/server"
