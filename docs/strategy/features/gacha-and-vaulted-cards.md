@@ -50,9 +50,29 @@ permission.
 - The cert (grader + number) is the identity across platforms, never the token. Key tokens by platform, chain and contract.
 - Units are "Cards". Pricing confidence stays internal.
 
+## On-chain pull model — Courtyard (measured 2026-12-13 evening, Dune 9297850–9297859, ~3 credits)
+
+- **A pull mints a new card token** (ERC-721 `0x251b…dcad`, `from` = 0x0) to the buyer. Two mint paths, both measured on 12-12:
+  - `0x07d79f0f…6d16083e` (pack contract, event topic0 `0xcaa93258…`): 30,662 txs / 40,929 cards. Payment is in the same tx:
+    buyer → `0x7760…516e` (USDC), forwarded to treasury `0x66db…e642`. ~1–3 % of txs carry $0 (paid off-chain or free).
+  - `0x730f168c…183f74aa1`, sent by 5 relayer wallets: 13,285 txs / 15,607 cards to 4,505 recipients; USDC to `0x66db` in only
+    8,677 txs. ⚠ Its 7-day sell-back on 12-05 pulls was 121 % of the USDC seen — payment on this path is only partly on-chain,
+    so it cannot be used for a return figure until that is explained.
+  - Together ≈ 56.5k cards/day, in line with Courtyard's own ~52k pulls/24 h.
+- **Price per pull is readable on the pack-contract path**: $2, $4, $5, $6, $8, $10, $15, $25, $50, $75, $99, $100, $125, $250 …
+  (12-05 had 42k pulls at $2 — a promotion day; volume mix moves a lot day to day).
+- **Buyback**: router `0x7c57…e50e` pays USDC as the card moves to `0x66db`/`0x7760`; per-card amount = tx USDC ÷ cards in tx.
+  The router handled 53.8k buyback txs on 12-12 (old pulls included), so "paid in" vs "paid back" must be a COHORT, never a
+  same-day ratio.
+- **Cohort result, pulls on 2026-12-05, pack-contract path, USDC-paid**: 90,338 cards, $1,102,676 paid; 86,616 (96 %) sold
+  back within 7 days for $830,677 — **75 % of what was paid came back within a week**.
+
 ## Next
 
-1. On-chain returns board: per platform and day, what rippers paid into the machines and what the platform paid back on
-   buybacks, from public chain data only.
+1. On-chain returns board (Courtyard first, pack-contract path): one row per pull-day × price point — cards pulled, USDC paid,
+   share sold back within 7 days, USDC paid back, return %. A daily Dune query (≈1 credit) over a closed 7-day cohort, stored
+   in Supabase through the existing Dune lane (respect `dune_budget_state`). Leave the relayer path out until its payment is
+   explained, and say so on the page.
+2. Collector Crypt (Solana) and Beezie (Base): same cohort model — trace pull payments and buyback payouts on-chain first.
 2. Phase 2 (unchanged): one price per graded cert from real peer trades, then vaulted Cards in a portfolio by address — inside the
    physical-cards prototype (`docs/physical/README.md`). Card identity for Courtyard still needs a data partnership.
