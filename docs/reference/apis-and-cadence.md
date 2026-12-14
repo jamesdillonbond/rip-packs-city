@@ -620,3 +620,13 @@ Verified 11-30 against controls: `124:4360::1` → 500, `124:4842::1` → 500, `
 **Proving a parallel's real edition (11-30, #264).** In order of cost: (1) the Moment's holder — `TopShot.getMomentsSubedition(nftID:)` plus `borrowMoment(id:).data.setID/playID` from that wallet's collection (the wallet-search metadata script; try the last buyer in `sales`, not only wallets we cache); (2) Top Shot's own page `https://nbatopshot.com/moment/<flow id>` (renders set name, season and `#serial/circulation`; read in a browser — a burned Moment answers "Moment not found"); (3) the mint event `TopShot.MomentMinted` on Dune (needs credits). Other read-only chain helpers: `TopShot.getPlaysInSet`, `getNumMomentsInEdition`, `getSetSeries`, `getSubeditionByID(subeditionID:).name`. **Series map** (chain series → season, checked against Top Shot pages): set 26 = S2, 51 = S4, 90 = S5 = 2022-23, 124 / 149 = S6 = 2023-24, 171 = S7 = 2024-25, 218 = S8 = 2025-26.
 
 **What it does settle:** **circulation floors** — where the counter is ABOVE our stored circulation, ours is stale: exactly 1 of 5,223 (`218:8066::16` stored 1, chain ≥ 99; raised with GREATEST, `20261201023324`). Equal or lower → keep ours. The parallel-circulation lane above is unscheduled since 2026-09-08 because its GraphQL feed died; **this read is the replacement source** if it is ever re-scheduled. ⚠ The function inserts 0 into the admin's map for an unseen key — harmless in a script (nothing persists), but never call it from a transaction.
+
+## ⛔ Read a platform's TERMS before building on its API — a public endpoint is not permission (2026-12-13)
+
+`/insights/gacha` read Courtyard's unauthenticated `api.courtyard.io/vending-machines` every 15 minutes and republished it. It
+was taken down the same evening: Courtyard's ToS §11.1 (personal, non-commercial use; no data mining or public display of
+Content) and §14.8 (no robot, scraper or script it has not authorised). Collector Crypt's terms ban automated access "for any
+purpose, including monitoring or copying". RPC had already written the Courtyard finding down on 2026-11-22
+(`lib/physical/courtyard-trades.ts`) and nobody re-read it. Before wiring any new platform feed: read its terms for
+robots / scraping / automated access / commercial use / republishing, and grep the repo for the platform's name. Public chain
+data is the fallback that needs no permission. Case: `docs/strategy/features/gacha-and-vaulted-cards.md`.

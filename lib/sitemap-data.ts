@@ -1109,7 +1109,6 @@ export const INSIGHT_ROUTES: readonly string[] = [
   'trade-in',
   'trade-in-auctions',
   'big-nights',
-  'gacha',
   'market-pulse',
   'drops',
   'new-collectors',

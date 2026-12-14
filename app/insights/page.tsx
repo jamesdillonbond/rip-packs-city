@@ -418,15 +418,6 @@ const CARDS: Card[] = [
     available: true,
   },
   {
-    slug: "/insights/gacha",
-    eyebrow: "Live",
-    title: "Gacha Pack Odds & Real Returns",
-    blurb:
-      "Courtyard sells random pulls of real graded cards and buys most of them straight back. See every pack's price, Courtyard's own odds and stated value, the chance a pull is worth what you paid, and what you get back if you sell every pull back.",
-    cta: "Open gacha odds",
-    available: true,
-  },
-  {
     slug: "/insights/big-nights",
     eyebrow: "Live",
     title: "Big Nights",
