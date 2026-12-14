@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 10:10 PM PT — ⚡ code — offer-fill backfill also runs on a Vercel cron (Trevor: "You do it")
+- **What:** `/api/admin/backfill-offer-fill-sales` accepts `CRON_SECRET` as well as `INGEST_SECRET_TOKEN` (same dual auth as `allday-sales-history-backfill`). A GET WITH a valid bearer runs the catch-up synchronously (same as POST `?sync=1`); a GET with a WRONG bearer is 401; a GET with no Authorization header still serves the public status payload. `vercel.json` gains `/api/admin/backfill-offer-fill-sales?sync=1` on `9,24,39,54 * * * *`. The GHA workflow `offer-fill-backfill.yml` stays as backup; no secrets or settings changed.
+- **Verified:** new test (wrong bearer with `CRON_SECRET` set → 401, no cursor in body) fails on a planted fall-through defect; tree-walking guards 266/266, lint ratchet 150 = baseline, `tsc --noEmit` 0 (6 GB heap; preflight's default heap OOM'd).
+- **Note:** the Vercel cron and the GHA schedule share minutes; the route holds no lock, so a tick can walk the same range twice — writes are idempotent (sales `transaction_hash` unique), cost is duplicate Flow REST reads.
+- **Revert:** revert the code commit by message ("offer-fill backfill: Vercel cron"); nothing in the DB changed.
+
 ### 2026-12-13 · 10:08 PM PT — 🗄 data — dropped the evening pass's four scratch probe objects (Trevor: "Do it all")
 - `DROP FUNCTION public.zz_probe_cmp_run(int), public.zz_probe_cmp(jsonb,jsonb), public.zz_probe_get_set_activity(uuid,text,integer,integer); DROP TABLE public.zz_probe_set_activity_cmp;` via MCP `execute_sql`. Verified 0 `zz_probe%` functions and 0 relations after. Nothing read them (service-role-only probe scaffolding from the 8:20 PM set-activity equivalence test).
 - Revert: none needed (scratch); the probe bodies are reproducible from the handoff `docs/handoff-2026-12-13-cowork-evening-autonomous-pass.md`.
