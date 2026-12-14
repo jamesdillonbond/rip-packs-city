@@ -1,4 +1,4 @@
-# Inbox index — 771 live filings
+# Inbox index — 772 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,8 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-14 — 4 filings
+## 2026-12-14 — 5 filings
 
+- [Daytime monitor 12-14 2:30 PM PT — Candy card-page lane (candy.io) lands in the generic pg_net_http_403 arm at CRITICAL for a single Cloudflare challenge (2nd time; 429 HIGH 12-12); give it an attributed info row](2026-12-14T2235Z-rpc-daytime-monitor-candy-io-card-lane-files-as-pg-net-critical.md)
 - [Daytime monitor 12-14 11:30 AM PT — Top Fans census All Day run refused: 97 result rows could not be keyed (recent ship); SYMPTOM, 2nd day: vacuum job 919 killed at 11:04 AM PT + statement-timeout cluster 11:03–11:26 AM PT](2026-12-14T1935Z-rpc-daytime-monitor-census-allday-unkeyed-and-1104-cluster-repeats.md)
 - [Daytime monitor 12-14 8:30 AM PT — #266 get_set_activity timeouts recurred after the 8:20 PM fix (3:27 / 5:23 AM PT; do not close on the 24 h rule) + Candy ghost purge job 201 hit 120 s (2 of 10 runs)](2026-12-14T1640Z-rpc-daytime-monitor-set-activity-timeouts-recur-after-fix.md)
 - [Daytime monitor 12-13 11:30 PM PT — SYMPTOM: ~2-min page-read timeout burst 11:31–11:33 PM PT (player-hub ×40+ slugs, panini set completion, tier mix, pack detail) on the :30–:33 heavy-cron band; self-cleared; re-measure](2026-12-14T0735Z-rpc-daytime-monitor-1131pm-page-read-timeout-burst-on-the-32-band.md)
