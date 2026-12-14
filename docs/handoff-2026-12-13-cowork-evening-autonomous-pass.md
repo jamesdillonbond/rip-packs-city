@@ -65,3 +65,9 @@ Trevor, 8:11 PM PT 12-13: "work autonomously for the next 8 hours … find thing
 - Re-runs: All Day ok (34,948 rows, 1,456 entities); Top Shot ok (40,238 rows, 1,474 entities). Golazos and Pinnacle were already ok. Every run had unkeyed 0, and no owner is in the exclusion list. Dune cycle spend: 1,200.7 / 4,000.
 - To check: on Top Shot, the Blazers #1 and #2 are zero-led wallets (`0x0d744d23165bfb6c`, `0x05b67ba314000b2d`) that were never visible before. Confirm they are collectors, not an unlisted custody account.
 - The 12-15 scheduled check (trig_012coXRHzigxGYSMt2gQQhz9) will find all four censused this cycle and skip them.
+
+## 12-14 12:25 PM PT — usernames + pack-reveal allowlist
+
+- Top Fans usernames: a census run queues at most 1,200 owners, and runs are monthly, so 1,220 Top Shot and 1,246 All Day board owners were never asked. New pg_cron job 1025 `rpc-top-fans-username-backfill` (hourly at :11) keeps queueing the rest. The first tick at 12:11 PM queued 120 requests (2,400 wallets). Atlas 403s (intermittent since 8 AM PT) do not burn a wallet's 14-day retry: a failed request is drained without writing `wallet_usernames`, so the next tick re-picks it.
+- Blazers #1 on Top Shot is MakatiNBAcardz (53k buys a year — a collector). #2 `0x05b67ba314000b2d` has no username and no sales in a year; left on the board.
+- `dune-proxy` allowlist now carries 9302464 (Trevor said yes). The 12:17 PM PT reveals tick read 25,000 rows and wrote 21,787 pulls, then its loader hit a lock timeout at offset 25,000. The lane resumes from there each hour; 106,603 rows total.
