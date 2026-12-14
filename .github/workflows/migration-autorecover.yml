@@ -155,8 +155,15 @@ jobs:
             2*) echo "gha-schedule-heartbeat written (HTTP $CODE)" ;;
             *)  echo "::warning::gha-schedule-heartbeat NOT written (HTTP ${CODE:-none})" ;;
           esac
+      # ref = the branch TIP at checkout time, not the commit the trigger was queued
+      # against. Run #330 (2026-12-13 22:58Z) checked out 8c81fed, three minutes older
+      # than main: a session had pushed 20261213225807's file at 22:58:22Z, so this job
+      # saw it as fileless, recovered it to the same path, and the rebase stopped on an
+      # add/add conflict. Reading the tip narrows that window; the push step below
+      # handles what is left of it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -317,6 +324,33 @@ jobs:
             # reported by migration-parity, which is the honest state.
             if ! git pull --rebase --quiet origin "${GITHUB_REF_NAME}"; then
               git rebase --abort 2>/dev/null || true
+              # The one benign conflict: a session pushed its own file for the SAME
+              # migration while this ran. Its file carries the author's comments, ours
+              # is prod's stored statements, so both add one path with different bytes.
+              # If origin now holds a file for EVERY migration name this commit adds,
+              # the gap is already closed: drop our commit, move to origin's tip so the
+              # verify step re-checks the real tree, and finish green. Matched by name,
+              # the same rule migration-parity and the recover script use. Any other
+              # conflict still fails as before.
+              if git fetch --quiet origin "${GITHUB_REF_NAME}"; then
+                ORIGIN_NAMES=$(git ls-tree -r --name-only "origin/${GITHUB_REF_NAME}" -- supabase/migrations \
+                               | sed -nE 's#^supabase/migrations/[0-9]{14}_(.+)\.sql$#\1#p')
+                OURS=$(git diff --name-only --diff-filter=A HEAD~1 HEAD -- supabase/migrations)
+                COVERED=1
+                [ -n "$OURS" ] || COVERED=0
+                for f in $OURS; do
+                  NAME=$(basename "$f" .sql | sed -E 's/^[0-9]{14}_//')
+                  if ! printf '%s\n' "$ORIGIN_NAMES" | grep -qxF "$NAME"; then
+                    COVERED=0
+                    echo "origin/${GITHUB_REF_NAME} has no file for $NAME"
+                  fi
+                done
+                if [ "$COVERED" -eq 1 ]; then
+                  git reset --hard --quiet "origin/${GITHUB_REF_NAME}"
+                  echo "::notice::Every migration this run recovered was committed by hand while it ran; dropped this run's commit, nothing to push."
+                  exit 0
+                fi
+              fi
               echo "::error::rebase onto origin/${GITHUB_REF_NAME} failed on attempt $attempt; not pushing a checkout in an unknown state."
               exit 1
             fi
