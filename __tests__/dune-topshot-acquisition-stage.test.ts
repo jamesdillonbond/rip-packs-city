@@ -164,3 +164,89 @@ describe("mapFlowArrivalRow (#261 arrival dates)", () => {
     expect(mapFlowArrivalRow({ ...ok, at: "yesterday" }, "E")).toBeNull()
   })
 })
+
+describe("mapPackRevealRow (#263 pack reveals)", () => {
+  const tsMoment = {
+    collection: "ts",
+    pack_nft_id: "1234567",
+    item_kind: "moment",
+    item_id: "53186932",
+    reveal_tx: "0xABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789",
+    reveal_block: 21000000,
+    set_id: 84,
+    play_id: 4321,
+    subedition_id: 0,
+    edition_key: null,
+    serial_number: 777,
+  }
+
+  it("maps a Top Shot moment row to pack_reveal_import with the collection uuid and source dune", async () => {
+    const { mapPackRevealRow, PACK_REVEAL_COLLECTIONS } = await import("@/lib/dune/topshot-acquisition-stage")
+    expect(mapPackRevealRow(tsMoment, "EXEC1")).toEqual({
+      collection_id: PACK_REVEAL_COLLECTIONS.ts,
+      pack_nft_id: "1234567",
+      item_kind: "moment",
+      item_id: "53186932",
+      reveal_tx: "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+      reveal_block: 21000000,
+      set_id: 84,
+      play_id: 4321,
+      subedition_id: 0,
+      edition_key: null,
+      serial_number: 777,
+      source: "dune",
+      dune_execution_id: "EXEC1",
+    })
+  })
+
+  it("maps an All Day row to its uuid and keeps the editionID as edition_key", async () => {
+    const { mapPackRevealRow, PACK_REVEAL_COLLECTIONS } = await import("@/lib/dune/topshot-acquisition-stage")
+    const m = mapPackRevealRow(
+      { ...tsMoment, collection: "ad", set_id: null, play_id: null, subedition_id: null, edition_key: "2345", serial_number: "12" },
+      "E",
+    )
+    expect(m?.collection_id).toBe(PACK_REVEAL_COLLECTIONS.ad)
+    expect(m?.edition_key).toBe("2345")
+    expect(m?.serial_number).toBe(12)
+    expect(m?.set_id).toBeNull()
+  })
+
+  it("keeps a row with no mint data as unnamed (nulls), never as zeros", async () => {
+    const { mapPackRevealRow } = await import("@/lib/dune/topshot-acquisition-stage")
+    const m = mapPackRevealRow(
+      { ...tsMoment, reveal_tx: null, reveal_block: null, set_id: null, play_id: null, subedition_id: null, serial_number: null },
+      "E",
+    )
+    expect(m).not.toBeNull()
+    expect([m?.reveal_tx, m?.reveal_block, m?.set_id, m?.play_id, m?.serial_number]).toEqual([null, null, null, null, null])
+  })
+
+  it("does not set loaded_at or load_outcome, so re-staging cannot reset a loaded row", async () => {
+    const { mapPackRevealRow } = await import("@/lib/dune/topshot-acquisition-stage")
+    const m = mapPackRevealRow(tsMoment, "E") as Record<string, unknown>
+    expect("loaded_at" in m).toBe(false)
+    expect("load_outcome" in m).toBe(false)
+  })
+
+  it("maps a box's inner pack as item_kind pack", async () => {
+    const { mapPackRevealRow } = await import("@/lib/dune/topshot-acquisition-stage")
+    expect(mapPackRevealRow({ ...tsMoment, item_kind: "pack", item_id: "999" }, "E")?.item_kind).toBe("pack")
+  })
+
+  it("skips an unknown collection, an unknown kind and non-numeric ids rather than guessing", async () => {
+    const { mapPackRevealRow } = await import("@/lib/dune/topshot-acquisition-stage")
+    expect(mapPackRevealRow({ ...tsMoment, collection: "gl" }, "E")).toBeNull()
+    expect(mapPackRevealRow({ ...tsMoment, collection: "toString" }, "E")).toBeNull()
+    expect(mapPackRevealRow({ ...tsMoment, item_kind: "box" }, "E")).toBeNull()
+    expect(mapPackRevealRow({ ...tsMoment, pack_nft_id: "12a" }, "E")).toBeNull()
+    expect(mapPackRevealRow({ ...tsMoment, item_id: "" }, "E")).toBeNull()
+  })
+
+  it("drops a malformed tx or edition key to null instead of writing it", async () => {
+    const { mapPackRevealRow } = await import("@/lib/dune/topshot-acquisition-stage")
+    const m = mapPackRevealRow({ ...tsMoment, reveal_tx: "abc", edition_key: "A.123", set_id: 1.5 }, "E")
+    expect(m?.reveal_tx).toBeNull()
+    expect(m?.edition_key).toBeNull()
+    expect(m?.set_id).toBeNull()
+  })
+})

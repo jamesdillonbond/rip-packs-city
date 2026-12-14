@@ -34,6 +34,12 @@
 // reads — then remove the entry. Applying the dates is separate: apply_flow_arrival_dates().
 // Loaded 10:41 AM PT 12-14 (73,122 rows, completed=true); applied 10:51 AM PT (20,088 date rows, migration
 // 20261214185123); entry removed the same morning. No lane is scheduled.
+// 2026-12-14 ~11 AM PT (#263): reveals lane added ("17 * * * *") for query 9302464 (PackNFT.Revealed
+// contents of packs saved wallets sold, opened before 2025-10-15). Same allowlist step as arrivals had: until
+// DUNE_ALLOWED_QUERY_IDS carries 9302464 each tick logs ok=false with query_id_not_allowed. Unlike the
+// review stages, this lane RUNS ITS LOADER (load_pack_reveal_import) after every page it writes and on every
+// up-to-date tick (the loader is idempotent: it only takes rows it has not loaded, plus 'no_rip' rows waiting
+// for a rip). Remove the entry once a tick logs completed + loader ok.
 
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { NextRequest, NextResponse, after } from "next/server"
@@ -50,6 +56,8 @@ import {
   mapFlowArrivalRow,
   mapProvenanceStageRow,
   mapHopRow,
+  PACK_REVEAL_QUERY_ID,
+  mapPackRevealRow,
 } from "@/lib/dune/topshot-acquisition-stage"
 
 export const dynamic = "force-dynamic"
@@ -64,19 +72,25 @@ const LANES = {
     queryId: STAGE_QUERY_ID,
     table: "topshot_dune_acquisition_stage",
     onConflict: "wallet,nft_id",
+    countColumn: "nft_id",
     map: mapStageRow,
+    loader: null,
   },
   provenance: {
     queryId: PROVENANCE_QUERY_ID,
     table: "topshot_arrival_provenance",
     onConflict: "wallet,nft_id,arrival_tx",
+    countColumn: "nft_id",
     map: mapProvenanceStageRow,
+    loader: null,
   },
   hop: {
     queryId: HOP_QUERY_ID,
     table: "topshot_transfer_hop_stage",
     onConflict: "sender,nft_id",
+    countColumn: "nft_id",
     map: mapHopRow,
+    loader: null,
   },
   // #261 (2026-12-14): All Day / Pinnacle / Golazos / UFC arrival DATES into saved wallets.
   // Review stage only; apply_flow_arrival_dates() decides what reaches moment_acquisitions.
@@ -84,7 +98,20 @@ const LANES = {
     queryId: FLOW_ARRIVAL_QUERY_ID,
     table: "flow_arrival_stage",
     onConflict: "collection_slug,wallet,nft_id",
+    countColumn: "nft_id",
     map: mapFlowArrivalRow,
+    loader: null,
+  },
+  // #263 (2026-12-14): contents of packs saved wallets sold, opened before 2025-10-15 (PackNFT.Revealed).
+  // Not a review stage: load_pack_reveal_import() names pulls only from chain data, never overwrites a
+  // named pull, and is run by this lane once the execution is staged in full.
+  reveals: {
+    queryId: PACK_REVEAL_QUERY_ID,
+    table: "pack_reveal_import",
+    onConflict: "collection_id,pack_nft_id,item_kind,item_id",
+    countColumn: "item_id",
+    map: mapPackRevealRow,
+    loader: "load_pack_reveal_import",
   },
 } as const
 type LaneName = keyof typeof LANES
@@ -148,6 +175,13 @@ async function run(req: NextRequest) {
     let walkOffset: number | null = null
     let completed = false
     let startOffset = 0
+    let loaderResult: unknown = null
+    let loaderCalls = 0
+    // A row whose conflict key this walk already wrote is skipped and counted: two rows with one key in
+    // one upsert is a Postgres error, and across pages it would make the read-back count fall short.
+    const seenKeys = new Set<string>()
+    let duplicateKeys = 0
+    let loaderError: string | null = null
 
     const fetchPage = async (offset: number, limit: number): Promise<ResultsPage> => {
       for (let attempt = 0; ; attempt++) {
@@ -191,6 +225,27 @@ async function run(req: NextRequest) {
       return body
     }
 
+    // A lane with a loader runs it after EVERY page it writes (and on an up-to-date tick), so each call
+    // handles about one page of rows: load_pack_reveal_import takes every unloaded row in one statement,
+    // and the full 106,603-row execution in one call would outrun the ~120 s PostgREST cap (638 rows took
+    // 5.3 s, 12-14). The loader is idempotent (it takes only rows it has not loaded, plus rows still
+    // waiting for a rip), so a page re-read after a resume is loaded at most once. Its numeric outputs
+    // are summed for the log; an error throws, which fails the run and resumes at that page.
+    const runLoader = async (where: string) => {
+      if (!lane.loader) return
+      const { data: ld, error: ldErr } = await supabaseAdmin.rpc(lane.loader)
+      if (ldErr) {
+        loaderError = ldErr.message
+        throw new Error(`${lane.loader} ${where}: ${ldErr.message}`)
+      }
+      loaderCalls++
+      const acc = (loaderResult ?? {}) as Record<string, number>
+      for (const [k, v] of Object.entries((ld ?? {}) as Record<string, unknown>)) {
+        if (typeof v === "number") acc[k] = (acc[k] ?? 0) + v
+      }
+      loaderResult = acc
+    }
+
     try {
       if (!proxyUrl || !proxySecret) throw new Error("DUNE_PROXY_URL / DUNE_PROXY_SECRET unset")
 
@@ -214,7 +269,7 @@ async function run(req: NextRequest) {
 
         const { count: haveCount, error: haveErr } = await supabaseAdmin
           .from(lane.table)
-          .select("nft_id", { count: "exact", head: true })
+          .select(lane.countColumn, { count: "exact", head: true })
           .eq("dune_execution_id", executionId)
         if (haveErr || haveCount == null) throw new Error(`stage count read: ${haveErr?.message ?? "no count"}`)
 
@@ -232,6 +287,7 @@ async function run(req: NextRequest) {
         if (haveCount >= totalRows || doneRuns > 0) {
           upToDate = true
           stagedForExecution = haveCount
+          await runLoader("on an up-to-date tick")
         } else {
           // Resume where the last tick on THIS execution stopped. Pages already written are not
           // re-read: Dune bills result reads by volume, and a restart from 0 would buy them again.
@@ -261,9 +317,19 @@ async function run(req: NextRequest) {
             found += rows.length
             const mapped: Record<string, unknown>[] = []
             for (const r of rows) {
-              const m = lane.map(r, executionId)
-              if (m) mapped.push(m)
-              else skipped++
+              const m = lane.map(r, executionId) as Record<string, unknown> | null
+              if (!m) {
+                skipped++
+                continue
+              }
+              const key = lane.onConflict.split(",").map((c) => String(m[c])).join("|")
+              if (seenKeys.has(key)) {
+                skipped++
+                duplicateKeys++
+                continue
+              }
+              seenKeys.add(key)
+              mapped.push(m)
             }
             for (let i = 0; i < mapped.length; i += WRITE_CHUNK) {
               const { error: upErr } = await supabaseAdmin
@@ -271,6 +337,7 @@ async function run(req: NextRequest) {
                 .upsert(mapped.slice(i, i + WRITE_CHUNK), { onConflict: lane.onConflict })
               if (upErr) throw new Error(`stage upsert at offset ${offset}: ${upErr.message}`)
             }
+            if (mapped.length > 0) await runLoader(`after offset ${offset}`)
             if (page.next_offset == null || rows.length === 0) break
             offset = Number(page.next_offset)
             await sleep(INTER_PAGE_MS)
@@ -281,7 +348,7 @@ async function run(req: NextRequest) {
           // Written = what the table now holds for this execution, read back.
           const { count: afterCount, error: afterErr } = await supabaseAdmin
             .from(lane.table)
-            .select("nft_id", { count: "exact", head: true })
+            .select(lane.countColumn, { count: "exact", head: true })
             .eq("dune_execution_id", executionId)
           if (afterErr || afterCount == null) throw new Error(`stage count re-read: ${afterErr?.message ?? "no count"}`)
           stagedForExecution = afterCount
@@ -320,6 +387,8 @@ async function run(req: NextRequest) {
           ...(startOffset > 0 ? { resumed_from: startOffset } : {}),
           ...(resumeOffset != null ? { resume_offset: resumeOffset } : {}),
           ...(pausedStop ? { paused: true } : {}),
+          ...(duplicateKeys > 0 ? { duplicate_keys: duplicateKeys } : {}),
+          ...(lane.loader ? { loader: lane.loader, loader_calls: loaderCalls, loader_result: loaderResult, loader_error: loaderError } : {}),
           duration_ms: Date.now() - startedMs,
         },
       })

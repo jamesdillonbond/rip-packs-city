@@ -170,3 +170,71 @@ export function mapFlowArrivalRow(raw: Record<string, unknown>, executionId: str
     dune_execution_id: executionId,
   }
 }
+
+// ── Pack reveal lane (#263, 2026-12-14) ─────────────────────────────────────────────────────────
+// Private temp query 9302464 = docs/integrations/dune-topshot-pack-reveals.sql: for every Top Shot /
+// All Day pack that left a saved wallet before 2025-10-15, its PackNFT.Revealed contents (one row per
+// item) with the moment's mint (Top Shot set/play/subedition/serial; All Day editionID/serial). No live
+// Flow node serves those blocks (#181), so this is the only source. The wallet list is the query's
+// `wallets` parameter, passed at execution only. load_pack_reveal_import() turns the rows into
+// pack_open_pulls / pack_box_contents; this mapper never sets loaded_at / load_outcome, so re-staging an
+// execution cannot reset a row the loader already handled.
+export const PACK_REVEAL_QUERY_ID = "9302464"
+
+export const PACK_REVEAL_COLLECTIONS: Record<string, string> = {
+  ts: "95f28a17-224a-4025-96ad-adf8a4c63bfd",
+  ad: "dee28451-5d62-409e-a1ad-a83f763ac070",
+}
+
+export type PackRevealRow = {
+  collection_id: string
+  pack_nft_id: string
+  item_kind: "moment" | "pack"
+  item_id: string
+  reveal_tx: string | null
+  reveal_block: number | null
+  set_id: number | null
+  play_id: number | null
+  subedition_id: number | null
+  edition_key: string | null
+  serial_number: number | null
+  source: "dune"
+  dune_execution_id: string
+}
+
+// A whole number from Dune (number or numeric string), else null. Never 0 for a missing value.
+function intOrNull(v: unknown): number | null {
+  if (typeof v === "number") return Number.isSafeInteger(v) ? v : null
+  if (typeof v === "string" && /^-?\d{1,15}$/.test(v.trim())) return Number(v.trim())
+  return null
+}
+
+// Map one Dune row (collection, pack_nft_id, item_kind, item_id, reveal_tx, reveal_block, set_id,
+// play_id, subedition_id, edition_key, serial_number). null = skipped (reported, never written).
+export function mapPackRevealRow(raw: Record<string, unknown>, executionId: string): PackRevealRow | null {
+  const coll = typeof raw.collection === "string" ? raw.collection : ""
+  const collectionId = Object.prototype.hasOwnProperty.call(PACK_REVEAL_COLLECTIONS, coll)
+    ? PACK_REVEAL_COLLECTIONS[coll]
+    : null
+  const pack = raw.pack_nft_id == null ? "" : String(raw.pack_nft_id).trim()
+  const item = raw.item_id == null ? "" : String(raw.item_id).trim()
+  const kind = raw.item_kind === "moment" || raw.item_kind === "pack" ? raw.item_kind : null
+  if (!collectionId || !kind || !/^\d{1,24}$/.test(pack) || !/^\d{1,24}$/.test(item)) return null
+  const txRaw = raw.reveal_tx == null ? "" : String(raw.reveal_tx).toLowerCase().replace(/^0x/, "")
+  const editionKey = raw.edition_key == null ? "" : String(raw.edition_key).trim()
+  return {
+    collection_id: collectionId,
+    pack_nft_id: pack,
+    item_kind: kind,
+    item_id: item,
+    reveal_tx: /^[0-9a-f]{64}$/.test(txRaw) ? txRaw : null,
+    reveal_block: intOrNull(raw.reveal_block),
+    set_id: intOrNull(raw.set_id),
+    play_id: intOrNull(raw.play_id),
+    subedition_id: intOrNull(raw.subedition_id),
+    edition_key: /^\d{1,24}$/.test(editionKey) ? editionKey : null,
+    serial_number: intOrNull(raw.serial_number),
+    source: "dune",
+    dune_execution_id: executionId,
+  }
+}
