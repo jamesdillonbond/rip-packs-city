@@ -1,7 +1,10 @@
 -- Rip Packs City: contents of Top Shot AND All Day packs that left a saved wallet, revealed before
--- 2025-10-15. Written 2026-11-27 (Sold-tab backfill). NOT YET EXECUTED: the Dune team is out of credits
--- until 2026-12-14 and its extra-credits limit is 0; the team is also at its private-query cap, so this
--- lives here rather than as a saved Dune query.
+-- 2025-10-15. Written 2026-11-27 (Sold-tab backfill). EXECUTED 2026-12-14 ~10:45 AM PT as private TEMP
+-- Dune query 9302464 (a temp query was allowed; parameters saved with empty defaults — wallets '' and
+-- extra 'none' — and the real values passed only to the execution): execution 01M9TX815NNAPTD523QH0KBXJX,
+-- 106,603 rows, 182.5 credits, medium engine, ~30 min, no SQL errors (70 wallets; 394 extra tokens).
+-- Loaded by /api/cron/stage-topshot-acquisitions-dune?lane=reveals (needs 9302464 in the dune-proxy
+-- allowlist). The body below is what ran.
 --
 -- WHY THIS SOURCE: no live Flow node serves blocks before 130290659 (mainnet26 and older; #181), and
 -- Atlas, Top Shot's public GraphQL and the Find Labs historical API were all dead on 11-27.
