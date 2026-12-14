@@ -58,11 +58,18 @@ Nothing. Nothing open is SHIP-eligible: every remaining item is route code (Clau
 
 ## Queued for Trevor / Claude Code
 
-1. **[P3, Claude Code, 11 nights] Move a direct-read board to the snapshot ladder when board-census names it.** Standing rule; no board named on recent smokes.
-2. **[watch, 9 nights] `get_set_activity` / entity-section timeouts (#266).** Fix `20261214042127` live since 8:20 PM PT 12-13; 0 groups in the first 4.6 h. Close on the next pass if the full 24 h is clean.
+1. **[P3, Claude Code, 11 nights] Move a direct-read board to the snapshot ladder when board-census names it.** Standing rule; no board named on recent smokes. ↳ **Trevor 12-14 1:51 PM PT (health-check verdict): DECLINE as a queue item.** Drop it from the queue; it re-enters only when board-census names a board.
+2. **[watch, 9 nights] `get_set_activity` / entity-section timeouts (#266).** Fix `20261214042127` live since 8:20 PM PT 12-13; 0 groups in the first 4.6 h. Close on the next pass if the full 24 h is clean. ↳ **Trevor 12-14 1:51 PM PT (health-check verdict): RE-DATE to Wed 12-16; do not close yet.** The 24 h was not clean: 2 revalidation timeouts after the fix (`metallic-gold-le` 3:27 AM, `holo-icon` 5:23 AM PT), both wide sets on the wide-set path (known-issues #266, 12-14 ~9:30 AM PT note). Close on 12-16 only if Vercel shows 0 `get_set_activity` groups over the 48 h after the fix.
 3. **[P3, Claude Code, 8 nights] What rejects with a plain object on `/nba-top-shot/collection`?** Beacon 1 row in 24 h.
 4. **[P3, any session, 6 nights] Candy Market cold read** — only on a visitor's `[/api/market] candy fetch err`.
 5. **[watch, 1 night — NEW] jobid 1024 (`weekly-wmc-prune`, daily 5:54 AM PT) first run:** `budget_s` 120, `ok` true + `stopped_early`, < ~150 s, neighbours at 5:54–5:57 AM PT not slower.
+
+### Health-check verdicts (Trevor, 12-14 1:51 PM PT)
+The 12-14 weekly health check's four asks are answered; do not re-ask them next week.
+- **Autonomous change `1f9f8b2` (12-08, client-error beacon describes a non-Error rejection): CONFIRMED, keep.** 0 `[object Object]` rows since it shipped (5 on 12-07); post-change rows carry readable text (e.g. Postgres `57014`).
+- **Stale queue 1 (board-census ladder rule): DECLINE as a queue item** (item 1 above).
+- **Stale queue 2 (#266 `get_set_activity`): RE-DATE to Wed 12-16** (item 2 above).
+- **Stale queue 3 (first Sunday prune under the Candy proof rule): DECLINE / drop** — already closed below; the daily `weekly-wmc-prune` row is the read.
 
 ### Closed since the last handoff
 - Item 3 (Sunday prune): **closed** — superseded by the daily 120 s slices (jobid 1024, 10:22 PM PT 12-13); the new first-run read is item 5.
