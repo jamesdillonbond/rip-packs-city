@@ -35,6 +35,11 @@ permission.
   `gacha_machines`, `gacha_machine_snapshots`, `gacha_machine_cards` (the read policies were dropped). Migration
   `20261214022956_audit_20261213_gacha_courtyard_takedown.sql`. The tables stay, service-role only, holding one evening of
   Courtyard data; `refresh_gacha_courtyard()` stays defined but has no caller.
+- **2026-12-14 ~1:56 PM PT: permanently deleted (Trevor: "Fix and delete").** Migration
+  `20261214215607_audit_20261214_gacha_courtyard_delete.sql` drops `v_insights_gacha_machines`, the four `gacha_*` tables,
+  `refresh_gacha_courtyard()` and `gacha_odds_stats()`, and deletes the 7 `gacha-courtyard-refresh` rows from `pipeline_runs`
+  (+1 from `pipeline_runs_daily`). No revert by design: re-collecting needs Courtyard's written permission first. Do not
+  recreate these objects or anything that stores platform API data.
 
 ## Facts measured 2026-12-13 (from the chain, Dune)
 
@@ -74,6 +79,23 @@ permission.
    in Supabase through the existing Dune lane (respect `dune_budget_state`). Leave the relayer path out until its payment is
    explained, and say so on the page.
 2. Collector Crypt (Solana) and Beezie (Base): same cohort model — trace pull payments and buyback payouts on-chain first.
+
+### Required on the board before it ships (Trevor approved 2026-12-14 as part of the ethics and legal checklist)
+
+The 12-14 1:37 PM PT build run stopped before building (Dune refused its sign-in), so none of this is live yet. Whoever builds
+the board — the scheduled task re-fired, or anyone else — ships nothing until every item holds:
+
+a. Visible on the page, exactly: "Rip Packs City is not affiliated with, endorsed by or sponsored by Courtyard."
+b. Near the headline, exactly: "These are past results from public records. They are not odds, not a prediction for any pull,
+   and not financial or gambling advice."
+c. An 18+ note and, exactly: "If buying packs stops being fun, call 1-800-GAMBLER."
+d. Source credit: "Public blockchain records, queried with Dune". Totals only, never raw Dune rows.
+e. Courtyard by plain name only: no logo, images or card pictures anywhere, the OG/share image included.
+f. A visible "Report an error" link to RPC's existing contact/feedback route (no new one).
+g. No wallet addresses or transaction hashes on the page, in the public API or on the OG image.
+
+Also: no ads, no ranking or "best pack" words, a short plain note on the method, estimates labelled as estimates, Courtyard the
+only platform at launch (Phygitals later; Collector Crypt and Beezie off). The client component test asserts lines a–d render.
 
 **Scheduled:** item 1 is a one-time scheduled task, "RPC: build the on-chain Courtyard pull-returns board (Mon 12-14)", firing Mon 2026-12-14 1:37 PM PT in a fresh cloud session (auto approval, push notification). Its prompt carries the full spec above; it stops and reports instead of shipping if the 12-05 cohort does not reproduce within ~2 % or a platform API would be needed.
 
