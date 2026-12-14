@@ -4,7 +4,7 @@
 
 Trevor, 8:11 PM PT 12-13: "work autonomously for the next 8 hours … find things to work on. Fix any issues you encounter. Use chrome as needed." 8:35 PM PT: "Yes do it and keep going" (approving the scratch-object DROPs).
 
-**Verdict:** GREEN · 1 shipped (DB migration) · see "Queued" for what is waiting.
+**Verdict:** GREEN · 2 shipped (set-activity read; Trophy picker for whales) · see "Queued" for what is waiting.
 
 ## Capability triage (8:12 PM PT)
 - Shell green; push via `add_repo` (dry-run exit 0); Supabase + Vercel MCP up; Claude in Chrome connected (one tab).
@@ -21,6 +21,8 @@ Trevor, 8:11 PM PT 12-13: "work autonomously for the next 8 hours … find thing
 ## Shipped
 1. **`20261214042127` — set pages' Recent Sales two-phase per-edition read (#266 tail)** (commit `4628e31`, ledger 12-13 8:20 PM PT). Details and verification in the ledger entry and the migration header. Falsifier: `get_set_activity` timeout groups in Vercel runtime errors over 24 h from 8:20 PM PT (was ~24 groups / 6 reader-facing failures). First read 8:51 PM PT: 0 errors or warnings in 35 min.
 
+2. **Trophy picker for the biggest holders** (`20261214045835` ALTER 8s→30s, then `20261214051221` page-before-joins; route bound 30 s + `maxDuration = 60`; commit `350056f`; ledger 12-13 9:12 PM PT). Trigger: **mxtthxw** opened the picker 3× from the live 3J Challenge banner at 6:40 PM PT and every read died at 8 s. Verified with 98 prod comparisons in a self-aborting transaction (0 differences), a planted off-by-one, and the pinned DB test on scratch Postgres. Cold after: mxtthxw ~21 s, alxo ~33 s (may still miss 30 s), rigged still over (Panini branch). **Worth telling mxtthxw the picker works now** (Trevor's call — it was not filed feedback).
+
 ## Reads owed by focus.md (done)
 - **Candy census metadata fill (steer 12-13 item 1):** `verdict-20261213-candy-census-denorm` ok=true at 8:40 PM PT; the 8:10 PM run carried no `wmc_denorm_error` → 1 timeout in the last 4 runs, under the "2+ in 4" bar. **No scoped fill shipped.**
 - **Carried item 6 (`candy_offer_spread_board`):** 3:28 AM PT 12-13 quiet sweep read 1,988 ms vs 3,000 → closed; the overs are evening-load samples.
@@ -29,10 +31,10 @@ Trevor, 8:11 PM PT 12-13: "work autonomously for the next 8 hours … find thing
 - **#266 coverage read:** the last-good cache fired 0 times in the 23 h to 8:40 PM PT; 6 readers got "couldn't load" (baseline ~12/day). All 6 were cold long-tail entities. Logged in known-issues #266.
 - **`panini_deal_board_all`:** ~240–268k buffers per read by design of the view; 11 warm timeouts / 24 h, but the `panini-boards` snapshot was 7 min old at 8:44 PM PT — the warm retries and succeeds, no reader impact. A stored copy would cut three full reads an hour to one; not built tonight.
 - **`get_team_detail` (franchise hub panels):** Lakers cold 3.6 s / 2,799 disk reads; 4 panel misses in 24 h at the hub's 10 s bound. Low reader impact.
-- **`get_user_top_owned_moments` — whales cannot load their profile showcase / Trophy picker.** rigged's single wallet holds 48,098 Moments; the raw heap read of those rows alone is 26,187 cold blocks / 12 s, past the function's 8 s `statement_timeout`, so the read always fails cold. Two more accounts are in range (mxtthxw, alxo). An index-only rank via `idx_wmc_wallet_coll_ek_fmv_tier` still needed 14,160 heap fetches (pages not all-visible on frequently refreshed wallets). Durable fix is a design call: a stored per-user top list refreshed with the wallet, or a cutoff from the index plus a bounded heap read. Queued for an attended session.
+- **`get_user_top_owned_moments` (first read, before the ship below it):** rigged's single wallet holds 48,098 Moments; the raw heap read of those rows alone is 26,187 cold blocks / 12 s, past the function's 8 s `statement_timeout`, so the read always fails cold. Two more accounts are in range (mxtthxw, alxo). An index-only rank via `idx_wmc_wallet_coll_ek_fmv_tier` still needed 14,160 heap fetches (pages not all-visible on frequently refreshed wallets). Durable fix is a design call: a stored per-user top list refreshed with the wallet, or a cutoff from the index plus a bounded heap read. Queued for an attended session.
 - **Job 919 (`maint-vacuum-panini-card-serials`):** 1 kill in its last 10 runs (11:04 AM PT 12-13); others 110–300 s. Next run 3:04 AM PT.
 
 ## Queued for Trevor / Claude Code
 1. **[P4, Trevor, 0 nights] Drop the four scratch objects** (approved 8:35 PM PT; the MCP's confirmation card timed out twice). Paste in the SQL editor: `DROP FUNCTION public.zz_probe_cmp_run(int), public.zz_probe_cmp(jsonb,jsonb), public.zz_probe_get_set_activity(uuid,text,integer,integer); DROP TABLE public.zz_probe_set_activity_cmp;` — service-role only, nothing reads them.
-2. **[P2, Claude Code (attended), 0 nights — NEW] Whale profile top-Moments read** (measurements above).
+2. **[P2, Claude Code (attended), 0 nights — NEW] Whale top-Moments read, durable fix.** Tonight's cut + 30 s unblocks a ~40k-Moment wallet on a cold open (~21 s) but not rigged (Panini branch, ~6k cards) or reliably alxo (~33 s). Design: a stored per-user top list refreshed with the wallet refresh (or a covering index ranking holdings without the heap — wmc write cost to weigh). Measurements in the ledger entry and migration header.
 3. Carried from 12-13 overnight: items 1 (board → snapshot ladder when census names one: none named, 53/53), 3 (wmc prune backlog sizing), 4 (plain-object rejection on `/nba-top-shot/collection`), 5 (Candy Market cold read) — night counts +1.
