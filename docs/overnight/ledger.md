@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 4:20 PM PT — ⚡ code — ISR windows raised on crawler-heavy public pages (Vercel ISR-write cost, ~$100/mo)
+- `/insights` 1800→3600 · `/market` 300→3600 · `/insights/candy-mlb` 300→3600 · `/teams` 3600→21600 · `/teams/[league]/[slug]` 600→3600 · `/[collection]/team/[slug]` 600→3600.
+- Not changed: `/[collection]/overview`, `/collection`, `/packs`, `/market` are served DYNAMIC (`private, no-store`, no `x-nextjs-prerender` — measured live 4:05 PM PT), so they write no ISR at all; overview's `revalidate = 3600` is inert. No `revalidatePath`/`revalidateTag` exists anywhere in the repo.
+- Trade-off: a degraded team-hub render now persists up to 1 h (was 10 min); Candy MLB is covered by the snapshot ladder.
+- **Revert:** `git revert` this commit.
+
 ### 2026-12-13 · 4:25 PM PT — 🗄 migration — Historic results: a missed re-read no longer erases a known total or legends (Trevor: "Yes")
 - **Migration `20261214001715_audit_20261213_fast_break_historic_results_keep_known_on_missed_read`:** `fast_break_ingest_historic_results` upsert now keeps the stored `rank` / `points` / `winner_points` / `best_possible` when the new read is NULL, and the stored `legends` / `top_performers` when the new array is empty; a read with a value still wins. Follows the 4:18 PM reader fix (the 3:59 PM sync had filed Dec 12's totals NULL).
 - **Verified:** base `prosrc` md5 re-read before apply (67971f5c…, unchanged); live body md5 = file body (98909c22…); EXECUTE is service_role only; rolled-back probe: a NULL / [] re-read of Dec 12 kept 249.5 / 270 and 5 legends / 5 performers.
