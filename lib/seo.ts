@@ -88,7 +88,7 @@ export const BRAND_TITLE_TEMPLATE = '%s | Rip Packs City'
 //
 // The three INHERITED fields (type/locale/siteName) are deliberately NOT in here
 // — see the note in the openGraph block below, and OG_INHERITED further down.
-export const ROOT_OG_IMAGE = '/api/og/default?v=2'
+export const ROOT_OG_IMAGE = '/api/og/default?v=3'
 
 export const ROOT_OG_CONTENT = {
   title: ROOT_TITLE,

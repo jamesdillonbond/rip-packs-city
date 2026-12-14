@@ -83,7 +83,7 @@ describe("robots: link-preview fetchers can read shared pages", () => {
     for (const agent of LINK_PREVIEW_AGENTS) {
       for (const p of PRIVATE) expect(allowed(agent, p), `${agent} ${p}`).toBe(false)
       // the carve-outs a card needs are still there
-      expect(allowed(agent, "/api/og/default?v=2"), agent).toBe(true)
+      expect(allowed(agent, "/api/og/default?v=3"), agent).toBe(true)
       expect(allowed(agent, "/api/public/ipfs-media/bafy123"), agent).toBe(true)
     }
   })
