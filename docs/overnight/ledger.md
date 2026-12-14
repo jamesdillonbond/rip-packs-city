@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 5:39 PM PT — 🗄 migration: sealed lanes on the cadence watchlist
+- `20261214013913_audit_20261213_sealed_cadence_watch.sql` (applied): `pipeline_cadence_watchlist` rows for `sealed-tcgcsv-ingest` (1,440 min silent / without success; the longest normal gap is 5:57 PM → 1:07 PM PST = 1,150 min) and `sealed-release-alert` (1,560 / 3,000). Both 'info'. Before this, nothing would have noticed either lane stopping: the watchlist is opt-in.
+- **Revert:** `DELETE FROM public.pipeline_cadence_watchlist WHERE pipeline IN ('sealed-tcgcsv-ingest','sealed-release-alert');`
+
 ### 2026-12-13 · 5:35 PM PT — 🧪 test — `/api/public/insights/gacha` route test (CI `api-route-tsx-test-completeness` asks every route for one)
 
 Adds `__tests__/api-public-insights-gacha.test.ts`: board 200 + note + cache header; unknown platform 400 with no Courtyard rows; category cleaning + limit clamp; 5xx on error and throw; machine arm 200 / 404 / 5xx / 400. Test-only, no deploy. **Revert:** `git revert` this commit.
