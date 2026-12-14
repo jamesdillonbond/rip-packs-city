@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 10:08 PM PT — 🗄 data — dropped the evening pass's four scratch probe objects (Trevor: "Do it all")
+- `DROP FUNCTION public.zz_probe_cmp_run(int), public.zz_probe_cmp(jsonb,jsonb), public.zz_probe_get_set_activity(uuid,text,integer,integer); DROP TABLE public.zz_probe_set_activity_cmp;` via MCP `execute_sql`. Verified 0 `zz_probe%` functions and 0 relations after. Nothing read them (service-role-only probe scaffolding from the 8:20 PM set-activity equivalence test).
+- Revert: none needed (scratch); the probe bodies are reproducible from the handoff `docs/handoff-2026-12-13-cowork-evening-autonomous-pass.md`.
+
 ### 2026-12-13 · 9:12 PM PT — 🗄 + ⚡ the Trophy picker loads for the biggest holders (mxtthxw was blocked from the live 3J Challenge; Trevor: "Keep going and doing what you can")
 - **Why:** at 6:40 PM PT mxtthxw clicked the live Blazers Legends 3J banner and opened the picker three times; each `/api/profile/top-moments` read died at 8 s (`get_user_top_owned_moments`). The opening load ranked every holding and joined `editions` / `pinnacle_editions` for ALL of them before cutting the page: mxtthxw (41,311 Moments) 55.3 s / 288k buffers; rigged (48,098 + ~6k Panini cards) 73.9 s / 479k.
 - **What:** `20261214045835` (ALTER: statement_timeout 8s → 30s, body untouched, ~8:58 PM PT) then `20261214051221` (full definition): with no name filter, a new `wallet_top` step keeps the top offset+limit holdings by the page's exact order BEFORE the 1:1 joins; the name-search path is unchanged. Live prosrc md5 `4651d1e3…` = file; anon/authenticated EXECUTE false. Route: this read bounded at 30 s, `maxDuration = 60`. Pin copy + drift guard repointed.
