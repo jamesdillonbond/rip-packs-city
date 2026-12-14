@@ -15,7 +15,7 @@ compatibility_date = "2026-06-26"
 # Smoke after deploy:
 #   curl https://dune-proxy.<subdomain>.workers.dev/health   ->  {"ok":true}
 
-# Set in the Cloudflare dashboard 2026-11-14 ~9:10 PM PT (known-issue #190; 9301326 added 2026-12-14 ~9:15 AM PT for #261); mirrored here so a
+# Set in the Cloudflare dashboard 2026-11-14 ~9:10 PM PT (known-issue #190; 9301326 added 2026-12-14 ~9:15 AM PT for #261; the census ids 9205180/83/84/85 ~11:20 AM PT); mirrored here so a
 # `wrangler deploy` does not drop it. REPLACES DEFAULT_ALLOWED_QUERY_IDS in index.ts.
 [vars]
-DUNE_ALLOWED_QUERY_IDS = "7899011,8027085,8030177,9129456,9129294,9129489,9129613,9301326"
+DUNE_ALLOWED_QUERY_IDS = "7899011,8027085,8030177,9129456,9129294,9129489,9129613,9301326,9205180,9205183,9205184,9205185"
