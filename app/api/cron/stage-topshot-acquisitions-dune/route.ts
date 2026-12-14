@@ -28,6 +28,10 @@
 // 2026-12-13 ~5:05 PM PT: hop lane re-added ("57 * * * *") to load execution 01M7FVKJ3ECV58KPMVTV7H3T77.
 // Once pipeline_runs shows completed=true for it, every later tick is a 1-row up-to-date read — remove it.
 // Loaded 5:57 PM PT (102,800 rows, completed=true); entry removed the same evening. No lane is scheduled.
+// 2026-12-14 ~7:45 AM PT (#261): arrivals lane added ("41 */2 * * *") for query 9301326. Until the dune-proxy
+// allowlist (DUNE_ALLOWED_QUERY_IDS, Cloudflare dashboard) carries 9301326 each tick logs ok=false with
+// query_id_not_allowed; once it does, one tick stages the execution and later ticks are 1-row up-to-date
+// reads — then remove the entry. Applying the dates is separate: apply_flow_arrival_dates().
 
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { NextRequest, NextResponse, after } from "next/server"
@@ -39,7 +43,9 @@ import {
   STAGE_QUERY_ID,
   PROVENANCE_QUERY_ID,
   HOP_QUERY_ID,
+  FLOW_ARRIVAL_QUERY_ID,
   mapStageRow,
+  mapFlowArrivalRow,
   mapProvenanceStageRow,
   mapHopRow,
 } from "@/lib/dune/topshot-acquisition-stage"
@@ -69,6 +75,14 @@ const LANES = {
     table: "topshot_transfer_hop_stage",
     onConflict: "sender,nft_id",
     map: mapHopRow,
+  },
+  // #261 (2026-12-14): All Day / Pinnacle / Golazos / UFC arrival DATES into saved wallets.
+  // Review stage only; apply_flow_arrival_dates() decides what reaches moment_acquisitions.
+  arrivals: {
+    queryId: FLOW_ARRIVAL_QUERY_ID,
+    table: "flow_arrival_stage",
+    onConflict: "collection_slug,wallet,nft_id",
+    map: mapFlowArrivalRow,
   },
 } as const
 type LaneName = keyof typeof LANES

@@ -117,3 +117,56 @@ export function mapHopRow(raw: Record<string, unknown>, executionId: string): Ho
     dune_execution_id: executionId,
   }
 }
+
+// ── Flow arrival-date lane (#261, 2026-12-14) ────────────────────────────────────────────────
+// Private temp query 9301326: for All Day, Pinnacle, Golazos and UFC Strike, each NFT whose LATEST
+// <Contract>.Deposit (Dune flow.cadence_events, 2021 → Dune's last day, 2026-10-23 at the build)
+// is into a saved Flow wallet — the wallet that holds it, and when it arrived. Dates only: nothing
+// here is a price, so apply_flow_arrival_dates() writes method 'unknown' rows with no buy_price, for
+// held items that have no acquisition row at all. The wallet list is the query's `wallets`
+// parameter (never saved into the SQL). Cost measured 2026-12-14: 33.6 credits for one wallet —
+// the cost is the full-history Deposit scan, not the wallet count.
+export const FLOW_ARRIVAL_QUERY_ID = "9301326"
+
+// Dune's contract name (split_part(topic, '.', 3)) → collections.slug.
+export const FLOW_ARRIVAL_COLLECTIONS: Record<string, string> = {
+  AllDay: "nfl_all_day",
+  Pinnacle: "disney_pinnacle",
+  Golazos: "laliga_golazos",
+  UFC_NFT: "ufc_strike",
+}
+
+export type FlowArrivalRow = {
+  collection_slug: string
+  wallet: string
+  nft_id: string
+  arrived_at: string
+  arrival_tx: string
+  dune_query_id: string
+  dune_execution_id: string
+}
+
+// Map one Dune row (c, id, w, at, tx). null = skipped (reported, never written).
+export function mapFlowArrivalRow(raw: Record<string, unknown>, executionId: string): FlowArrivalRow | null {
+  const contract = typeof raw.c === "string" ? raw.c : ""
+  const slug = Object.prototype.hasOwnProperty.call(FLOW_ARRIVAL_COLLECTIONS, contract)
+    ? FLOW_ARRIVAL_COLLECTIONS[contract]
+    : null
+  // Dune strips leading zeros from Flow addresses; padFlowAddress restores the 16-digit form.
+  const wallet = padFlowAddress(raw.w)
+  const nft = raw.id == null ? "" : String(raw.id)
+  const at = typeof raw.at === "string" ? raw.at : ""
+  const tx = raw.tx == null ? "" : String(raw.tx).toLowerCase()
+  if (!slug || !wallet || !/^\d+$/.test(nft) || !/^[0-9a-f]{64}$/.test(tx)) return null
+  const ms = parseDuneTs(at)
+  if (Number.isNaN(ms)) return null
+  return {
+    collection_slug: slug,
+    wallet,
+    nft_id: nft,
+    arrived_at: new Date(ms).toISOString(),
+    arrival_tx: tx,
+    dune_query_id: FLOW_ARRIVAL_QUERY_ID,
+    dune_execution_id: executionId,
+  }
+}

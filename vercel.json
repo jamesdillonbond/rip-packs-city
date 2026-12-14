@@ -227,6 +227,10 @@
       "schedule": "37 11 * * *"
     },
     {
+      "path": "/api/cron/stage-topshot-acquisitions-dune?lane=arrivals",
+      "schedule": "41 */2 * * *"
+    },
+    {
       "path": "/api/cron/sealed-release-alert",
       "schedule": "13 2 * * *"
     }
