@@ -147,6 +147,12 @@ export function topFansSourceNote(urlSlug: string, source?: string | null): stri
   if (source === "aptos_census") {
     return "From every UFC Strike Moment on Aptos, by the wallet that holds it. A listed Moment counts for its seller. UFC Strike's own unsold stock and Moments still on Flow are left out."
   }
+  // The Dune full-holder census (12-14): every holder on Flow, not the wallets RPC walked — so the walked-wallet
+  // note below ("won't appear") would now be FALSE for these four. Monthly, so say it is a snapshot.
+  if (source === "dune_census") {
+    const what = urlSlug === "disney-pinnacle" ? "pin" : "Moment"
+    return `From an on-chain count of every ${what} on Flow, by the wallet that holds it now (refreshed monthly). The issuer's own accounts and marketplace contracts are left out.`
+  }
   switch (urlSlug) {
     case "nba-top-shot":
       return "From wallets RPC has looked up plus RPC's on-chain Top Shot ownership index. A collector neither has seen won't appear."

@@ -53,6 +53,14 @@ describe("topFansSourceNote", () => {
     expect(note).toMatch(/still on Flow are left out/)
     expect(fmt.topFansSourceNote("ufc", "wallet_moments_cache")).toMatch(/won't appear/)
   })
+  it("the Dune census (every holder on Flow) never says a collector 'won't appear'", () => {
+    for (const s of ["nba-top-shot", "nfl-all-day", "laliga-golazos", "disney-pinnacle"]) {
+      const note = fmt.topFansSourceNote(s, "dune_census")
+      expect(note).not.toMatch(/won't appear|looked up/)
+      expect(note).toMatch(/every (Moment|pin) on Flow/)
+    }
+    expect(fmt.topFansSourceNote("disney-pinnacle", "dune_census")).toMatch(/every pin/)
+  })
   it("the walked-wallet collections never claim completeness", () => {
     for (const s of ["nba-top-shot", "nfl-all-day", "laliga-golazos", "ufc-strike"]) {
       expect(fmt.topFansSourceNote(s)).toMatch(/won't appear/)
