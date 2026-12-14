@@ -74,6 +74,8 @@ Start here before touching anything under `lib/physical/`, `app/api/physical/`, 
 | `supabase/migrations/20261213225807_audit_20261213_sealed_tcgcsv_ingest_schedule.sql` + `20261213235345_…_window_to_0157z.sql` | pg_cron `rpc-sealed-tcgcsv-ingest` (job 1020), `7,17,27,37,47,57 0,1,21,22,23 * * *` UTC (1:07–5:57 PM PST, 30 ticks), after TCGCSV's ~20:00 UTC refresh. Widened the first evening so a Sunday full walk fits. |
 | `supabase/functions/ingest-tcgcsv-sealed/` | One time-boxed batch (110 s) per tick on the next game not done for today's snapshot. The cursor is saved after every group. Groups published in the last 730 days are walked daily, older ones on Sundays (UTC). Logs `pipeline_runs` pipeline `sealed-tcgcsv-ingest`. Logic: `_shared/tcgcsv-sealed.ts` (tests: `__tests__/edge-tcgcsv-sealed.test.ts`). |
 | `scripts/sealed/tcgcsv-backfill.mjs` + `.github/workflows/sealed-tcgcsv-backfill.yml` | Dispatch-only backfill from TCGCSV's daily archives (default weekly back to 2024-02-08). Dry run by default. Writes only for products already in the catalogue, and never overwrites a nightly row. |
+| `/admin/sealed` (`app/admin/sealed/`) + `/api/admin/sealed-board` | Admin-token spread board: game tabs, an "MSRP-seeded only" toggle, and an ingest status strip per game. An unknown value shows "—". A game with no rows says "no priced products" only once its walk is `done`; otherwise it reports unmatched, errored or not finished. |
+| `20261213235852_…_sealed_release_alert_candidates.sql` + `/api/cron/sealed-release-alert` | `get_sealed_release_alert_candidates(min_net, days_before, days_after)`: MSRP-seeded products in sets released in the last 7 days or the next 14, priced in the last 2 days, with net per unit ≥ `SEALED_ALERT_MIN_NET_USD` (default $10). A Vercel cron at 6:13 PM PST sends one Telegram and email through `sendOpsAlert`, debounced for 24 h per candidate set. Nothing is sent when nothing qualifies. A failed read logs `sealed-release-alert` ok=false and returns 500. |
 | `docs/physical/sealed-msrp-seed.sql` | Operator SQL: preview, then apply MSRPs for 19 products. `msrp_source` says "verify against retailer listing" until each is checked against the retailer's own launch listing. |
 
 **Rules kept.**
@@ -95,6 +97,7 @@ Start here before touching anything under `lib/physical/`, `app/api/physical/`, 
 **Revert.**
 ```sql
 SELECT cron.unschedule('rpc-sealed-tcgcsv-ingest');
+DROP FUNCTION IF EXISTS public.get_sealed_release_alert_candidates(numeric, int, int);
 DROP FUNCTION IF EXISTS public.get_sealed_spread_board(text, numeric, int);
 DROP TABLE IF EXISTS public.sealed_price_snapshots, public.sealed_products,
                      public.sealed_ingest_state, public.sealed_tcgcsv_categories;
@@ -103,8 +106,7 @@ DELETE FROM vault.secrets WHERE name = 'cron_gate_key__ingest-tcgcsv-sealed';
 Then replace the edge function with a 410 tombstone (`ingest-external-announcements` is the template) and redeploy it. To remove the backfill only: `DELETE FROM public.sealed_price_snapshots WHERE source = 'tcgcsv_archive';`.
 
 **Next (not built).**
-- A flagged `/insights/sealed` spread board reading `get_sealed_spread_board` through a server route.
-- A release-week alert when a seeded product's net per unit crosses a threshold.
+- A public, flagged `/insights/sealed` board (the admin board above is internal only).
 - Sports hobby boxes, which TCGplayer does not cover: eBay or HCI, Trevor's open feed decision above.
 
 ## Verification on record

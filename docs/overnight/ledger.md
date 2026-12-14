@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 4:29 PM PT — 🗄 sealed spread board (admin) + release-week alert (Trevor: "Keep going and do it all")
+- **DB (applied 4:00 PM PT):** `20261213235852_audit_20261213_sealed_release_alert_candidates.sql` — `get_sealed_release_alert_candidates(min_net, days_before, days_after)`, SECDEF, service_role only (anon/authenticated EXECUTE false). 0 candidates today: no MSRPs are seeded yet.
+- **Code:** `/admin/sealed` (admin-token board over `get_sealed_spread_board` plus per-game ingest status; "no priced products" is shown only once a game's walk is `done`), `/api/admin/sealed-board`, and `/api/cron/sealed-release-alert` (Vercel cron `13 2 * * *` = 6:13 PM PST; one Telegram/email via `sendOpsAlert`, 24 h debounce, nothing sent when empty; the read is bounded at 20 s, and a failure is ok=false + 500). `lib/sealed/release-alert.ts`, 24 tests. Preflight 8/8 green.
+- **Ingest at 4:20 PM PT:** Lorcana, Magic and One Piece done; Pokémon 188/222. No singles in the Pokémon or One Piece buckets.
+- **Revert:** `git revert` the code commit (by message: "sealed spread board"), then `DROP FUNCTION public.get_sealed_release_alert_candidates(numeric,int,int);`.
 ### 2026-12-13 · 4:20 PM PT — ⚡ code — ISR windows raised on crawler-heavy public pages (Vercel ISR-write cost, ~$100/mo)
 - `/insights` 1800→3600 · `/market` 300→3600 · `/insights/candy-mlb` 300→3600 · `/teams` 3600→21600 · `/teams/[league]/[slug]` 600→3600 · `/[collection]/team/[slug]` 600→3600.
 - Not changed: `/[collection]/overview`, `/collection`, `/packs`, `/market` are served DYNAMIC (`private, no-store`, no `x-nextjs-prerender` — measured live 4:05 PM PT), so they write no ISR at all; overview's `revalidate = 3600` is inert. No `revalidatePath`/`revalidateTag` exists anywhere in the repo.
