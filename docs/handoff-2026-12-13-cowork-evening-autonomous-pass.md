@@ -71,3 +71,10 @@ Trevor, 8:11 PM PT 12-13: "work autonomously for the next 8 hours … find thing
 - Top Fans usernames: a census run queues at most 1,200 owners, and runs are monthly, so 1,220 Top Shot and 1,246 All Day board owners were never asked. New pg_cron job 1025 `rpc-top-fans-username-backfill` (hourly at :11) keeps queueing the rest. The first tick at 12:11 PM queued 120 requests (2,400 wallets). Atlas 403s (intermittent since 8 AM PT) do not burn a wallet's 14-day retry: a failed request is drained without writing `wallet_usernames`, so the next tick re-picks it.
 - Blazers #1 on Top Shot is MakatiNBAcardz (53k buys a year — a collector). #2 `0x05b67ba314000b2d` has no username and no sales in a year; left on the board.
 - `dune-proxy` allowlist now carries 9302464 (Trevor said yes). The 12:17 PM PT reveals tick read 25,000 rows and wrote 21,787 pulls, then its loader hit a lock timeout at offset 25,000. The lane resumes from there each hour; 106,603 rows total.
+
+## 12-14 1:15 PM PT — Top Fans contract accounts + source note
+
+- Rendering the boards showed the All Day contract account (`0xe4cf…c65d`) as #1 "collector" on 1,062 All Day boards; the Golazos contract account was on 125. Trevor approved the fix: both are in `flowty_excluded_addresses`, their rows are gone, and the boards' totals were adjusted (migration 20261214203421).
+- The leaderboard footer under the census now says it counts every holder on Flow. Before, it said a collector nobody had looked up "won't appear", which was false. Live and verified on the Chiefs page.
+- Deploy trap hit again: the ledger, migration and conflict-marker commits were all skipped by `ignoreCommand`. A small code commit (`5811039`) was needed to ship the change.
+- An autostash conflict briefly pushed conflict markers into the ledger (`880cc9f`). They were removed in `852cbd0`. Lesson: never `pull --autostash` with a dirty ledger; commit first.
