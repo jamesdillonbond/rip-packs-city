@@ -80,6 +80,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       { label: "Pack reality", href: "/insights/pack-reality" },
       { label: "Top Shot pack market", href: "/insights/topshot-pack-market" },
       { label: "All Day pack market", href: "/insights/allday-pack-market" },
+      { label: "Gacha pack odds", href: "/insights/gacha", hint: "Courtyard packs: odds, stated value, sell-back return" },
       { label: "My pack history", href: "/dashboard/packs", auth: true },
     ],
   },

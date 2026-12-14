@@ -400,7 +400,9 @@ describe("segment 0 — static + insights + overviews + series + profiles", () =
     // 122 → 123 2026-12-11 evening: /insights/allday-version-premiums (All Day Version Premiums).
     // 123 → 124 2026-12-12: /insights/big-nights (Top Shot Big Nights).
     // 124 → 125 2026-12-13: /insights/panini-top-of-market (Panini Top of Market).
-    expect(s).toHaveLength(125)
+    // 125 → 126 2026-12-13: /insights/gacha (vaulted-card gacha pack odds, Courtyard first).
+    expect(s).toHaveLength(126)
+    expect(s.find((x) => x.url === `${BASE}/insights/gacha`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/panini-top-of-market`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/allday-version-premiums`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/candy-set-completers`)).toBeTruthy()

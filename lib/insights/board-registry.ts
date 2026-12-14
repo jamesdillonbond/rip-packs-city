@@ -111,6 +111,14 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     publicApi: true,
   },
   {
+    slug: "gacha",
+    kind: "dataset",
+    name: "Gacha Pack Odds and Real Returns",
+    description:
+      "Every Courtyard vending machine pack of vaulted graded cards: its price, Courtyard's own stated value, buyback ratio and odds bands, the chance a pull is worth the price, and the average a ripper gets back by selling every pull back.",
+    publicApi: true,
+  },
+  {
     slug: "big-nights",
     kind: "dataset",
     name: "Big Nights on Top Shot",
