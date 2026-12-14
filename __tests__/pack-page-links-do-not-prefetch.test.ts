@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { stripComments } from "../scripts/lib/strip-comments.mjs"
 
 // 2026-11-16: a pack page (/<collection>/pack/dist/<id>, and /<collection>/pack/<nft> which
-// redirects to it) is an ISR page (revalidate 600) whose render fans out to ~8 bounded reads
+// redirects to it) is an ISR page (revalidate 1800) whose render fans out to ~8 bounded reads
 // (ev_contributors, pack_market, drop_pool, pack_lifecycle, pack_sales_history, …, 5 s each).
 // The wallet Packs table, the pack-market / pack-reality boards, pack history, grails and
 // chase lists render one <Link> per pack, and Next's default viewport prefetch fetches every

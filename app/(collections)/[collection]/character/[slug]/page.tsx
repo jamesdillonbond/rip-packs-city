@@ -6,5 +6,6 @@
 // file 308s any non-Pinnacle collection back to /player/.
 
 export { default, generateMetadata, generateStaticParams } from "../../player/[slug]/page"
-export const revalidate = 600
+// 30 min (was 10 min, 2026-12-13, ISR-write cost).
+export const revalidate = 1800
 export const dynamicParams = true

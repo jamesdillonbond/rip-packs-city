@@ -22,7 +22,9 @@ import RecentWhaleTrades from "@/components/analytics/RecentWhaleTrades"
 // dynamic keeps the build deterministic; ISR-style revalidation keeps
 // repeat hits fast at the edge.
 export const dynamic = "force-dynamic"
-export const revalidate = 600
+// 30 min (was 10 min, 2026-12-13). INERT while this page is force-dynamic: it the Data Cache writes
+// come from the fetches below, whose 10-min windows moved to 30 min the same day.
+export const revalidate = 1800
 
 export const metadata: Metadata = analyticsMetadata({
   title: "Analytics — On-chain Intelligence for Flow Collectibles",
@@ -85,7 +87,7 @@ interface WalletsOverviewCardResponse {
 async function loadLoansSummary(): Promise<LoansSummaryResponse | null> {
   try {
     const res = await fetch(`${ANALYTICS_BASE_URL}/api/analytics/loans/summary?window=all`, {
-      next: { revalidate: 600 },
+      next: { revalidate: 1800 },
     })
     if (!res.ok) return null
     return (await res.json()) as LoansSummaryResponse
@@ -97,7 +99,7 @@ async function loadLoansSummary(): Promise<LoansSummaryResponse | null> {
 async function loadSalesSummary(): Promise<SalesSummaryResponse | null> {
   try {
     const res = await fetch(`${ANALYTICS_BASE_URL}/api/analytics/sales/summary?window=l30`, {
-      next: { revalidate: 600 },
+      next: { revalidate: 1800 },
     })
     if (!res.ok) return null
     return (await res.json()) as SalesSummaryResponse
@@ -133,7 +135,7 @@ async function loadListingsSummary(): Promise<ListingsSummaryCardResponse | null
 async function loadFmvHealth(): Promise<FmvHealthCardResponse | null> {
   try {
     const res = await fetch(`${ANALYTICS_BASE_URL}/api/analytics/fmv/health`, {
-      next: { revalidate: 600 },
+      next: { revalidate: 1800 },
     })
     if (!res.ok) return null
     return (await res.json()) as FmvHealthCardResponse
@@ -145,7 +147,7 @@ async function loadFmvHealth(): Promise<FmvHealthCardResponse | null> {
 async function loadWalletsOverview(): Promise<WalletsOverviewCardResponse | null> {
   try {
     const res = await fetch(`${ANALYTICS_BASE_URL}/api/analytics/wallets/overview`, {
-      next: { revalidate: 600 },
+      next: { revalidate: 1800 },
     })
     if (!res.ok) return null
     return (await res.json()) as WalletsOverviewCardResponse
@@ -157,7 +159,7 @@ async function loadWalletsOverview(): Promise<WalletsOverviewCardResponse | null
 async function loadSetsSummary(): Promise<SetsSummaryCardResponse | null> {
   try {
     const res = await fetch(`${ANALYTICS_BASE_URL}/api/analytics/sets/summary`, {
-      next: { revalidate: 600 },
+      next: { revalidate: 1800 },
     })
     if (!res.ok) return null
     return (await res.json()) as SetsSummaryCardResponse

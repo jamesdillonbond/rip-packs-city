@@ -69,7 +69,8 @@ interface PageParams {
   params: Promise<{ collection: string }>
 }
 
-export const revalidate = 600
+// 30 min (was 10 min, 2026-12-13, ISR-write cost).
+export const revalidate = 1800
 
 export function generateStaticParams() {
   return Object.keys(COLLECTIONS).map((collection) => ({ collection }))

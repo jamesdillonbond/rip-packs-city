@@ -47,7 +47,8 @@ import EditionsGridPaginated, { type EditionTile } from "@/components/entity/Edi
 import TopFansSection from "@/components/entity/TopFansSection"
 import { playerHubTopFansTargets } from "@/lib/entity/top-fans-targets"
 
-export const revalidate = 600
+// 30 min (was 10 min, 2026-12-13, ISR-write cost).
+export const revalidate = 1800
 export const dynamicParams = true
 
 export async function generateStaticParams() {

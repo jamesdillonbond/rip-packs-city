@@ -31,7 +31,8 @@ import MarketCapTile from "@/components/entity/MarketCapTile"
 import { isTeamMoment, momentSubjectHref } from "@/lib/entity-href"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 
-export const revalidate = 600
+// 30 min (was 10 min, 2026-12-13, ISR-write cost).
+export const revalidate = 1800
 export const dynamicParams = true
 
 export async function generateStaticParams() {

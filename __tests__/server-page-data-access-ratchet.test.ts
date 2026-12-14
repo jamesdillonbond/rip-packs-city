@@ -97,7 +97,7 @@ const APP_DIR = join(process.cwd(), "app")
  * lib/analytics/wallets/detail-fetchers.ts. That extraction was not done for the
  * ratchet — it was done because all three returned a bare `null` for BOTH "no
  * such wallet" and "the read failed", and the page answered `notFound()` on an
- * explicitly SEO-indexable surface served under ISR (revalidate=600), so one
+ * explicitly SEO-indexable surface served under ISR (revalidate=1800), so one
  * statement timeout CACHED that 404 for ten minutes. Moving them into lib/ is
  * what let a behavioural test drive both branches; the ratchet entry falling off
  * is a side effect, and this line records that the budget was lowered in the

@@ -111,7 +111,8 @@ import { jsonLdScript } from "@/lib/seo/json-ld-script"
 import { askHeavyPct, poolMixMeasuredFlat } from "@/lib/packs/pool-skew"
 import { ogCardDayKey } from "@/lib/og/card-day-key"
 
-export const revalidate = 600
+// 30 min (was 10 min, 2026-12-13, ISR-write cost).
+export const revalidate = 1800
 export const dynamicParams = true
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"

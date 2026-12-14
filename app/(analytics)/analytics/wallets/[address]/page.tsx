@@ -3,7 +3,7 @@
 // /analytics/wallets/0x... renders that wallet's role-specific stats,
 // recent loan activity, and counterparty links.
 //
-// Uses ISR (revalidate=600) so each page picks up new loan activity
+// Uses ISR (revalidate=1800) so each page picks up new loan activity
 // without rebuilding. dynamicParams: true means we generate on first
 // request rather than statically pre-rendering all 60+ wallets at build.
 
@@ -21,7 +21,8 @@ import {
 } from "@/lib/analytics/wallets/detail-fetchers"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 
-export const revalidate = 600
+// 30 min (was 10 min, 2026-12-13, ISR-write cost).
+export const revalidate = 1800
 export const dynamicParams = true
 
 interface PageParams {
@@ -107,8 +108,8 @@ export default async function WalletPage({ params }: PageParams) {
     loadPositionTransfers(addr),
   ])
   // ⚠ A FAILED read must never become a 404. This page is explicitly
-  // SEO-indexable and served under ISR (revalidate=600), so a single statement
-  // timeout would not 404 one request — it would CACHE that 404 for ten minutes,
+  // SEO-indexable and served under ISR (revalidate=1800), so a single statement
+  // timeout would not 404 one request — it would CACHE that 404 for thirty minutes,
   // for every visitor and every crawler. `ok && !data` is a real "no such
   // wallet" and still 404s. See lib/analytics/wallets/detail-fetchers.ts.
   if (!walletRes.ok) return <WalletUnavailableCard label={addr} />
@@ -175,7 +176,7 @@ export default async function WalletPage({ params }: PageParams) {
  *
  * ⚠ Deliberately NOT a 404. This page is explicitly SEO-indexable and served
  * under ISR with `revalidate = 600`, so a 404 emitted during a statement timeout
- * is CACHED for the next ten minutes — a real, linked wallet reads as deleted to
+ * is CACHED for the next thirty minutes — a real, linked wallet reads as deleted to
  * every visitor and crawler that arrives in that window. The metadata branch
  * carries `robots: noindex, follow` for the same reason. Mirrors
  * MomentUnavailableCard in app/moment/[id]/page.tsx.

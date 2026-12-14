@@ -20,7 +20,8 @@ import { analyticsMetadata, ANALYTICS_BASE_URL } from "@/lib/analytics/seo"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 
 export const dynamic = 'force-dynamic'
-export const revalidate = 600
+// 30 min (was 10 min, 2026-12-13). INERT while this page is force-dynamic: it writes no ISR.
+export const revalidate = 1800
 
 export const metadata: Metadata = analyticsMetadata({
   title: "Flowty Wallet Directory (Historical) — Lenders & Borrowers",

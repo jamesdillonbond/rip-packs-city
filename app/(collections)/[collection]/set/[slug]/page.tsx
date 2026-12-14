@@ -42,7 +42,8 @@ import { Suspense } from "react"
 import MarketCapTile from "@/components/entity/MarketCapTile"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 
-export const revalidate = 600
+// 30 min (was 10 min, 2026-12-13, ISR-write cost).
+export const revalidate = 1800
 export const dynamicParams = true
 
 export async function generateStaticParams() {
@@ -171,7 +172,7 @@ export default async function SetPage(props: { params: Promise<{ collection: str
   // "500: This page couldn't load" after 18 s under DB load.
   //
   // ⚠ AND AN error.tsx BOUNDARY DOES NOT CATCH IT. This route is ISR
-  // (`revalidate = 600`, `dynamicParams = true`), so the throw happens while the
+  // (`revalidate = 1800`, `dynamicParams = true`), so the throw happens while the
   // page is being GENERATED, not while a mounted tree renders — Next serves its
   // own default error page and the segment boundary never runs. Verified: the
   // boundary IS in the deployed bundle and the 500 was still Next's default.

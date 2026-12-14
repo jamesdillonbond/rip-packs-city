@@ -14,7 +14,7 @@ import {
 // ── WHY THESE EXIST ────────────────────────────────────────────────────────
 // The page returned a bare `null` from all three loaders for BOTH "no such
 // wallet" and "the RPC failed", and answered `notFound()`. The page is
-// explicitly SEO-indexable and served under ISR with `revalidate = 600`, so one
+// explicitly SEO-indexable and served under ISR with `revalidate = 1800`, so one
 // statement timeout did not 404 a single request — it CACHED that 404 for ten
 // minutes, for every visitor and every crawler, while `generateMetadata`
 // published "Wallet not found" beside it.
