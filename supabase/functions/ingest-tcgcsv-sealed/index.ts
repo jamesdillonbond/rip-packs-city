@@ -31,6 +31,7 @@ import { cronGate } from "../_shared/cron-gate.ts"
 import { dedupeByConflictKey } from "../_shared/upsert-dedupe.ts"
 import {
   daysSince,
+  groupReleaseDate,
   type IngestState,
   isSealed,
   isStoreExclusive,
@@ -218,7 +219,7 @@ Deno.serve(async (req) => {
             category_id: target.category_id,
             group_id: g.groupId,
             group_name: g.name,
-            group_published_on: g.publishedOn ? g.publishedOn.slice(0, 10) : null,
+            group_published_on: groupReleaseDate(g.publishedOn, Date.now()),
             name: p.name,
             clean_name: p.cleanName ?? null,
             product_type: productType(p.name),

@@ -97,6 +97,22 @@ export function daysSince(iso: string | null | undefined, nowMs: number): number
   return Number.isFinite(t) ? (nowMs - t) / 86_400_000 : Number.POSITIVE_INFINITY
 }
 
+/**
+ * The group's RELEASE date, or null when it carries none. TCGCSV stamps a group that has no date
+ * of its own with the current date — on 2026-12-13 POP Series 1 (2004), Secret Lair Drop Series and
+ * Pokémon's "Miscellaneous Cards & Products" all read 2026-12-13. A real set's group is created
+ * weeks ahead with its FUTURE date, so "published today (UTC)" is not information. Storing it
+ * would put every product in those groups inside the release-week alert window every day.
+ * (Recency for walking still uses the raw value: a catch-all group is walked daily, which is right.)
+ */
+export function groupReleaseDate(publishedOn: string | null | undefined, nowMs: number): string | null {
+  if (!publishedOn) return null
+  const t = Date.parse(publishedOn)
+  if (!Number.isFinite(t)) return null
+  const day = new Date(t).toISOString().slice(0, 10)
+  return day === new Date(nowMs).toISOString().slice(0, 10) ? null : day
+}
+
 export type SnapshotRow = {
   product_id: string
   snapshot_date: string

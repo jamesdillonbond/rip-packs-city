@@ -7,6 +7,7 @@ import {
   isStoreExclusive,
   num,
   daysSince,
+  groupReleaseDate,
   priceRow,
   suggestCategoryNames,
   pickTarget,
@@ -184,5 +185,20 @@ describe("pickTarget", () => {
   it("an errored game is retried once nothing else is pending", () => {
     const m = new Map([st("pokemon", "2026-12-13", "error"), st("one_piece", "2026-12-13", "done")])
     expect(pickTarget(cats, m, "2026-12-13")?.game).toBe("pokemon")
+  })
+})
+
+describe("groupReleaseDate", () => {
+  const now = Date.parse("2026-12-13T22:07:00Z")
+  it("drops a date equal to today (UTC) — TCGCSV's stamp on an undated catch-all group", () => {
+    expect(groupReleaseDate("2026-12-13T00:00:00", now)).toBeNull()
+  })
+  it("keeps a real past or future release date", () => {
+    expect(groupReleaseDate("2027-02-06T00:00:00", now)).toBe("2027-02-06")
+    expect(groupReleaseDate("2004-08-01T00:00:00", now)).toBe("2004-08-01")
+  })
+  it("returns null for a missing or unparseable date, never a fabricated one", () => {
+    expect(groupReleaseDate(null, now)).toBeNull()
+    expect(groupReleaseDate("not a date", now)).toBeNull()
   })
 })
