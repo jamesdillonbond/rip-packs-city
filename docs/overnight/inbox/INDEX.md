@@ -1,4 +1,4 @@
-# Inbox index — 767 live filings
+# Inbox index — 768 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -33,6 +33,10 @@ still open should have a register row, and if it does not, that gap is the findi
 failure it documents.
 
 ---
+
+## 2026-12-14 — 1 filing
+
+- [Daytime monitor 12-13 5:30 PM PT — main CI red since 56c0725 (/insights/gacha): gacha route has no test + component coverage ratchet (functions 88.96 < 89.3, statements 90.58 < 90.85) HIGH](2026-12-14T0135Z-rpc-daytime-monitor-main-ci-red-since-gacha-board.md)
 
 ## 2026-12-13 — 4 filings
 
