@@ -343,6 +343,8 @@ Each argument must be `btoa(JSON.stringify({type, value}))` — NOT raw object. 
   - archives at `/archive/tcgplayer/prices-YYYY-MM-DD.ppmd.7z`, from 2024-02-08
 - **Sourcing decision:** RPC treats third-party aggregators as discovery only. **Trevor approved TCGCSV as the price source for the sealed-product pipeline on 2026-12-13** ("do it all", after the rule was flagged). The approval covers that pipeline, not other uses.
 - **Etiquette (TCGCSV FAQ):** never call it from a user-facing client. Only `ingest-tcgcsv-sealed` (pg_cron) and the dispatch-only backfill workflow call it, with a 250 ms gap between requests and a named User-Agent.
+- **Archives rate-limit:** about 72 back-to-back archive downloads, then HTTP 429. 3 s between downloads, plus a retry honouring `Retry-After`, ran 149 archives clean (2026-12-13; `scripts/sealed/tcgcsv-backfill.mjs`).
+- **A group's `publishedOn` is not always a release date:** undated catch-all groups (Miscellaneous Cards & Products, Secret Lair Drop Series, POP Series) carry TODAY's date and move with it. The ingest stores NULL when the date equals the run's UTC day (`groupReleaseDate`).
 - **Not reachable from the Claude Code cloud sandbox** (proxy allowlist), so verify a category name from a run's `pipeline_runs.error`, which lists the closest real names. Where: `docs/physical/README.md` "Sealed product (TCGCSV)".
 
 ## Sniper feed specifics

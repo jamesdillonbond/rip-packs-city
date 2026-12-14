@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 6:33 PM PT — 📝 docs: sealed pipeline handoff to Cowork (retailer MSRPs), Mon 12-14 check scheduled, docs closed out
+- New `docs/handoffs/2026-12-13-sealed-msrp-retailer-verify.md`: upgrade the 5 weak MSRPs from retailer pages (needs a logged-in browser), seed Mega Rayquaza ex PTC once ingested, check `/admin/sealed` renders. Read-only on sites; an MSRP with no backing page stays NULL.
+- Scheduled: one-shot fresh-session task `trig_01EpryvPaDQjNoMFAoUYZjKo`, Mon 12-14 6:41 PM PT, reads the first full day under the 12-13 fixes. Created without connectors (the org refuses the parameter), so it may lack the Supabase tool; the handoff covers that. Nothing scheduled is tied to this thread.
+- Docs: `docs/physical/README.md` (order-to-finish 4–6, watchlist, post-walk fixes), `apis-and-cadence.md` TCGCSV (429 after ~72 archives; today-dated catch-all groups), `testing-and-ci.md` (`next build` type-checks `__tests__`), `docs/sessions/2026-12.md`.
+- Revert: `git revert` this commit (docs only); delete the task with `delete_trigger trig_01EpryvPaDQjNoMFAoUYZjKo`.
+
 ### 2026-12-13 · 6:25 PM PT — 🗄 data: sealed MSRPs checked against published sources (Trevor: "Use chrome if you need")
 - Chrome was not reachable (no computer attached to this cloud session), so this used web search of distributor, publisher and MSRP-guide pages. `msrp_source` now says what backs each figure:
   - **verified (12):** the Flowing Fists, Delta Reign and Perfect Order booster boxes and the Flowing Fists ETB; 30th Celebration ETB, PC ETB, UPC Day and Night, Booster Bundle and Ditto; East Blue (Bandai $4.99 × 24); Riftbound Legacy display and vault (UVS distributor MSRP; Riot has published none).

@@ -92,7 +92,13 @@ Start here before touching anything under `lib/physical/`, `app/api/physical/`, 
 1. ~~Wait for the first full nightly pass~~: all six games `done` by 4:57 PM PT 2026-12-13.
 2. ~~Backfill~~: applied 2026-12-13, 765,673 archive snapshots (149 weekly dates).
 3. ~~Run the MSRP preview, then apply.~~ Done 2026-12-13 4:32 PM PT on EXACT names (17 products); 3 are still to seed once ingested (see the seed file).
-4. Read `select * from get_sealed_spread_board('pokemon', 0, 50);`.
+4. Read `select * from get_sealed_spread_board('pokemon', 0, 50);` (7.7k buffers, about 50 ms warm on 2026-12-13).
+5. **MSRP sources.** 18 rows carry a `msrp_source` (12 verified against published sources, 2 single-source, 3 unverified, ledger 6:25 PM PT); the Poster Collection's was cleared to NULL. Upgrading the five weak ones from retailer pages needs a logged-in browser. Handed off to Cowork: `docs/handoffs/2026-12-13-sealed-msrp-retailer-verify.md`, which also seeds Mega Rayquaza ex PTC once it is ingested.
+6. **Mon 12-14 6:41 PM PT** one-shot cloud check of the first full day under the 12-13 fixes (`trig_01EpryvPaDQjNoMFAoUYZjKo`). It writes its paragraph above this list.
+
+**Watched.** `sealed-tcgcsv-ingest` (silent ≤ 1,440 min) and `sealed-release-alert` (silent ≤ 1,560 min, success ≤ 3,000 min) are on `pipeline_cadence_watchlist` at severity info (migration `20261214013913`).
+
+**Fixed after the first walk (2026-12-13).** Catch-all groups that TCGCSV stamps with today's date store a NULL release date; "Quick Starter Gift Set" groups are skipped and a product with a card field (HP, Stage, Power …) is a single; "Extra Booster: … Box" is a booster box ($10 shipping, 4 rows reclassified). Ledger 4:34–5:40 PM PT.
 
 **Revert.**
 ```sql
