@@ -27,3 +27,6 @@ Spell control at 11:34 AM PT: 1 of 2 active sessions in IO wait (quiet now). Ite
 - Pipeline alerts: Atlas/Cloudflare 403 and 404 info rows, Flow `no nft` 400s (designed); nothing lost per their own text.
 - `pinnacle-image` `MODULE_NOT_FOUND` (one, 10:47 AM PT) is on an older deployment and has recurred since 10-19.
 - Guards not run locally (no node_modules in the clone) — environment note.
+
+## Update — 12-14 11:55 AM PT (census half resolved)
+The All Day census rows that could not be keyed were Flow addresses with their leading zeros stripped by Dune. The census SQL and the normalizer now pad owners and exclude keys to the full 0x + 16 hex (commit 025ecba; the four saved Dune queries were updated too). The All Day re-run at 11:38 AM PT was ok, with 0 unkeyed rows. Top Shot ran at 11:43 AM PT and was also ok. The 11:04 AM cluster part of this filing was not touched.
