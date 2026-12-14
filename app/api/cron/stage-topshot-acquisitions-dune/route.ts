@@ -27,6 +27,7 @@
 // Dec 13 scheduled task (known-issues #190).
 // 2026-12-13 ~5:05 PM PT: hop lane re-added ("57 * * * *") to load execution 01M7FVKJ3ECV58KPMVTV7H3T77.
 // Once pipeline_runs shows completed=true for it, every later tick is a 1-row up-to-date read — remove it.
+// Loaded 5:57 PM PT (102,800 rows, completed=true); entry removed the same evening. No lane is scheduled.
 
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { NextRequest, NextResponse, after } from "next/server"
