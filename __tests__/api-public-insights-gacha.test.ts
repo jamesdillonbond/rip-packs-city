@@ -5,12 +5,13 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 // thrown read maps to the shared 5xx envelope (never an empty board); the machine arm 404s a machine that does not exist
 // and 5xxs a failed read; the category filter is cleaned; every answer names the platform figures as the platform's.
 
+type Res = { data: unknown; error: unknown }
 const state: {
-  board: { data: any[] | null; error: any }
-  machine: { data: any | null; error: any }
+  board: Res
+  machine: Res
   throwErr: Error | null
-  lastBoard: any
-  lastMachine: any
+  lastBoard: { category?: string | null; limit?: number } | null
+  lastMachine: unknown
 } = { board: { data: [], error: null }, machine: { data: null, error: null }, throwErr: null, lastBoard: null, lastMachine: null }
 
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {}, supabase: {} }))
@@ -18,12 +19,12 @@ vi.mock("@/lib/insights/gacha-board", async (orig) => {
   const actual = await orig<typeof import("@/lib/insights/gacha-board")>()
   return {
     ...actual,
-    fetchGachaBoard: async (_db: any, opts: any) => {
-      state.lastBoard = opts
+    fetchGachaBoard: async (_db: unknown, opts: unknown) => {
+      state.lastBoard = opts as typeof state.lastBoard
       if (state.throwErr) throw state.throwErr
       return state.board
     },
-    fetchGachaMachine: async (_db: any, platform: string, id: string) => {
+    fetchGachaMachine: async (_db: unknown, platform: string, id: string) => {
       state.lastMachine = { platform, id }
       if (state.throwErr) throw state.throwErr
       return state.machine
@@ -33,7 +34,7 @@ vi.mock("@/lib/insights/gacha-board", async (orig) => {
 
 import { GET } from "@/app/api/public/insights/gacha/route"
 
-const req = (u: string) => ({ url: u, nextUrl: new URL(u) }) as any
+const req = (u: string) => ({ url: u, nextUrl: new URL(u) }) as unknown as Parameters<typeof GET>[0]
 const base = "https://t/api/public/insights/gacha"
 const row = { platform: "courtyard", machine_id: "pkmn-dragon-1000", title: "Dragon Pack", price_usd: 1000, stated_ev_usd: 960, sellback_return_pct: 0.8122 }
 
@@ -70,8 +71,8 @@ describe("GET /api/public/insights/gacha — board", () => {
 
   it("cleans the category filter and clamps the limit", async () => {
     await GET(req(`${base}?category=PKMN%25';--&limit=99999`))
-    expect(state.lastBoard.category).toBe("pkmn")
-    expect(state.lastBoard.limit).toBe(500)
+    expect(state.lastBoard?.category).toBe("pkmn")
+    expect(state.lastBoard?.limit).toBe(500)
   })
 
   it("maps a failed read to a 5xx, never an empty board", async () => {
