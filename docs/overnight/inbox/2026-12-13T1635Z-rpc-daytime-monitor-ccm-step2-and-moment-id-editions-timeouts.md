@@ -49,3 +49,7 @@ Everything else is healthy: security invariants all `[]`, no stalled pipelines, 
 - **Item 3 ✅ RESOLVED:** `v_topshot_parallel_premiums` re-baselined by the arm's own rule (migration `20261214024026`). max_ms 9100 → 25000 (6 × the 7-day p50 of 4,400 ms over 28 probes, capped); min_rows 917 → 1377 (25 % of 5,506).
 - **Items 1–2:** one-shot pg_cron jobid 1022 writes `verdict-20261214-jobs-968-4` to `pipeline_runs` at 7:40 AM PT 12-14. ok=true means both 2–3 AM PT runs succeeded, which retires items 1–2. Standalone task `trig_01YS2EonAUgV82DRFiCsFrvo` reads it too.
 
+
+## Update 6:50 PM PT 12-13 (Claude Code on Trevor's box): a second reader
+
+- `trig_01EdPaDuCCDjUV6iguQHTNvC` (cloud one-off, 7:40 AM PT 12-14, read-only, Supabase attached) also reads items 1–2, plus the evening Top Shot listings sweeps fixed at 6:35 PM PT (ledger). It overlaps job 1022 / `trig_01YS2EonAUgV82DRFiCsFrvo` on items 1–2. If the two disagree, the job 1022 `pipeline_runs` row is the record.
