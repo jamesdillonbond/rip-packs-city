@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 5:05 PM PT — 🗄 + ⚡ /insights/gacha — Courtyard pack odds, stated value and sell-back return (Trevor: "Keep going. Public is fine")
+- **DB (applied 4:36 PM PT):** `20261214003645_audit_20261213_gacha_machines_courtyard.sql` — tables `gacha_machines`, `gacha_machine_snapshots`, `gacha_machine_cards` (anon SELECT, RLS on), `gacha_fetches` (no anon), view `v_insights_gacha_machines` (security_invoker), `gacha_odds_stats(jsonb,numeric)` (anon, pure arithmetic), SECDEF writer `refresh_gacha_courtyard()` (service_role only) reading Courtyard's public API through pg_net; pg_cron job 1021 `rpc-gacha-courtyard-refresh` every 15 min. First fill 4:37 PM PT: 120 machines, 120 snapshots, 5,132 showcase cards. `check_public_security_invariants()` 0 rows.
+- **Code:** `/insights/gacha` (page, layout, client), `/api/public/insights/gacha` (+ `?machine=`), `lib/insights/gacha-board.ts`, 9 tests; registry, `/insights` index, sitemap 125 → 126, llms.txt, Packs menu, e2e smoke. Feature doc `docs/strategy/features/gacha-and-vaulted-cards.md`.
+- **Revert:** `git revert` the code commit (by message: "/insights/gacha"), then `SELECT cron.unschedule('rpc-gacha-courtyard-refresh');` and the DROPs in the migration header.
+
 ### 2026-12-13 · 5:10 PM PT — 🛠 build fix: sealed-ingest test fixtures missing `groupId` (prod deploys were ERROR since 4:58 PM PT)
 - The 4:58 PM PT sealed-ingest commit added three `isSealed({...})` fixtures without the required `groupId`; `next build` type-checks `__tests__`, so that deploy and the #190 one after it both ended ERROR (prod stayed on the 4:50 PM PT MFL build). Added `groupId: 1` to the three fixtures; `tsc --noEmit` clean, 48/48 in the file.
 - **Revert:** `git revert` the commit by message "groupId on three sealed test fixtures".
