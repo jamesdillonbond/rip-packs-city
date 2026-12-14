@@ -54,6 +54,7 @@ vi.mock("@/lib/trophy/cases", async (orig) => ({
 vi.mock("@/lib/trophy/challenge-rules", async (orig) => ({
   ...(await orig<typeof import("@/lib/trophy/challenge-rules")>()),
   checkChallengePin: async (_db: any, _r: any, _t: any, input: any) => state.check(input),
+  countOffTeamPieces: async () => state.offTeam ?? { ok: true, n: 0 },
 }))
 vi.mock("@/lib/og/card-warm", () => ({ warmCardsLater: () => {} }))
 
@@ -98,6 +99,7 @@ beforeEach(() => {
   state.upserted = null
   state.upsertOpts = null
   state.upsertResult = null
+  state.offTeam = null
 })
 
 describe("POST /api/profile/trophy-cases/fill", () => {
@@ -162,6 +164,26 @@ describe("POST /api/profile/trophy-cases/fill", () => {
     expect((await POST(req({ caseId: "nope" }))).status).toBe(400)
     state.user = null
     expect((await POST(req({ caseId: CASE }))).status).toBe(401)
+  })
+
+  // 2026-12-13 (3J close): chillez69 held 5 CJ, 1 from his Blazers years; the panel said only "N short of 6".
+  it("under a team rule, a short proposal says how many of the missing slots must be team pieces", async () => {
+    const TJ = { ...DAME, slug: "blazers-legends-3j", title: "Blazers Legends: 3J", rules: { ...DAME.rules, player_names: ["CJ McCollum"], team_minimum: { count: 3, team_names: ["Portland Trail Blazers"], label: "his Blazers years" } } }
+    state.own = { ok: true, case: { id: CASE, name: "3J", challenge: TJ } }
+    // 2 in the case: 1 Blazers, 1 off-team. Candidates: one off-team piece passes; a second is refused.
+    state.inCase = { data: [1, 2].map((s) => ({ slot: s, moment_id: "p" + s, edition_id: "pe" + s, collection_id: TS })), error: null }
+    state.offTeam = { ok: true, n: 1 }
+    state.check = (i: any) => (i.momentId === "rich" ? { kind: "eligible", onTeam: false } : { kind: "ineligible", status: 422, error: "no" })
+    const body = await (await POST(req({ caseId: CASE }))).json()
+    expect(body.short).toBe(3)
+    // team pieces: 1 in the case + 0 proposed → 3 - 1 = 2 still needed, of the 3 short
+    expect(body.team).toEqual({ label: "his Blazers years", stillNeeded: 2 })
+  })
+
+  it("no team rule → no team field; nothing short → no team field", async () => {
+    state.check = (i: any) => (i.momentId === "rich" ? { kind: "ineligible", status: 422, error: "no" } : { kind: "eligible" })
+    state.inCase = { data: [1, 2, 3, 4].map((s) => ({ slot: s, moment_id: "p" + s, edition_id: "pe" + s })), error: null }
+    expect((await (await POST(req({ caseId: CASE }))).json()).team).toBeUndefined()
   })
 
   it("a full entry proposes nothing", async () => {

@@ -95,6 +95,35 @@ export function fillConfirmCopy(title: string, picks: FillPick[], short: number)
   return `Pin these ${picks.length} to your ${title} entry?\n\n${lines.join("\n")}${tail}`;
 }
 
+/** The fill route's `team` field, or null when absent or malformed. */
+export function teamShortOf(v: unknown): FillShort["team"] {
+  const t = v as { label?: unknown; stillNeeded?: unknown } | null | undefined;
+  return t && typeof t.label === "string" && typeof t.stillNeeded === "number" && Number.isInteger(t.stillNeeded) && t.stillNeeded >= 0
+    ? { label: t.label, stillNeeded: t.stillNeeded }
+    : null;
+}
+
+/** What a short challenge entry still needs, from the fill route (2026-12-13). */
+export interface FillShort {
+  short: number;
+  team?: { label: string; stillNeeded: number } | null;
+  panini?: boolean;
+}
+
+/**
+ * PURE. "You're 3 short of 6 — 2 must be from his Blazers years. Panini cards count too — pin those from a slot."
+ * 2026-12-13 (3J close): all three unfinished entrants were short on pieces, not stuck on the site — and the line
+ * said only "N short of 6". The team part shows only when the route returned it (a count it could vouch for).
+ */
+export function fillShortCopy(fs: FillShort): string {
+  const base = `You're ${fs.short} short of 6`;
+  const t = fs.team && fs.team.stillNeeded > 0
+    ? ` — ${fs.team.stillNeeded === fs.short ? (fs.short === 1 ? "it" : "all of them") : fs.team.stillNeeded} must be from ${fs.team.label}`
+    : "";
+  const p = fs.panini ? ". Panini cards count too — pin those from a slot" : "";
+  return `${base}${t}${p}`;
+}
+
 export function boardListingOf(d: { board_username?: unknown; board_username_known?: unknown } | null | undefined): BoardListing {
   if (d?.board_username_known !== true) return "unknown";
   return typeof d.board_username === "string" && d.board_username.length > 0 ? "listed" : "needs_username";
@@ -321,7 +350,7 @@ export default function TrophyCasesPanel({
   // "Fill my case" (2026-11-08 weekend review): propose the pieces for the empty
   // slots (highest FMV, new editions first), confirm, then pin. The server gates
   // every piece exactly like a hand pin.
-  const [shortBy, setShortBy] = useState<Record<string, number>>({});
+  const [shortBy, setShortBy] = useState<Record<string, FillShort>>({});
   // The share buttons render only with a public handle to build the URL on (see the
   // challenge-share block), so the completion toast points at them only then.
   const canShare = load.state === "ok" && !!load.username;
@@ -346,9 +375,10 @@ export default function TrophyCasesPanel({
         }
         const picks: FillPick[] = Array.isArray(d?.picks) ? d.picks : [];
         const short = typeof d?.short === "number" ? d.short : 0;
-        setShortBy((m) => ({ ...m, [c.id]: short }));
+        const fs: FillShort = { short, team: teamShortOf(d?.team), panini: d?.paniniNotConsidered === true };
+        setShortBy((m) => ({ ...m, [c.id]: fs }));
         if (picks.length === 0) {
-          onToast(`None of your held pieces fit the empty slots — ${title} needs ${short} more.`, "info");
+          onToast(`None of your held pieces fit the empty slots. ${fillShortCopy(fs)}.`, "info");
           return;
         }
         if (!window.confirm(fillConfirmCopy(title, picks, short))) return;
@@ -360,7 +390,7 @@ export default function TrophyCasesPanel({
         }
         const pinned = typeof dd?.pinned === "number" ? dd.pinned : 0;
         const left = typeof dd?.short === "number" ? dd.short : short;
-        setShortBy((m) => ({ ...m, [c.id]: left }));
+        setShortBy((m) => ({ ...m, [c.id]: { short: left, team: teamShortOf(dd?.team), panini: fs.panini } }));
         onToast(
           left > 0 ? `Pinned ${pinned} — ${left} slot${left === 1 ? "" : "s"} still empty` : `Pinned ${pinned} — your ${title} entry is complete${canShare ? ". Share it from the buttons above your case." : ""}`,
           pinned > 0 ? "success" : "info"
@@ -599,7 +629,7 @@ export default function TrophyCasesPanel({
           }
           onFillFromMain={() => void fillFromMain(c)}
           onFillCase={() => void fillCase(c)}
-          shortBy={shortBy[c.id] ?? 0}
+          shortBy={shortBy[c.id] ?? null}
         />
       ))}
 
@@ -694,12 +724,12 @@ function CaseBlock({
   onDelete,
   onNoteSaved,
   onFillCase,
-  shortBy = 0,
+  shortBy = null,
 }: {
   /** "Fill my case" — propose, confirm, pin (challenge entries only). */
   onFillCase?: () => void;
   /** Slots the last fill attempt could not cover from the owner's holdings. */
-  shortBy?: number;
+  shortBy?: FillShort | null;
   c: TrophyCaseData;
   board: BoardListing;
   username: string | null;
@@ -824,9 +854,9 @@ function CaseBlock({
           >
             Fill my case ({6 - filled} left)
           </button>
-          {shortBy > 0 && (
+          {shortBy && shortBy.short > 0 && (
             <span data-testid="fill-short" style={{ fontFamily: monoFont, fontSize: 11, color: "var(--rpc-text-secondary)" }}>
-              You&rsquo;re {shortBy} short of 6
+              {fillShortCopy(shortBy)}
               {(() => {
                 const href = challengeShopHref(ch.rules);
                 return href ? (

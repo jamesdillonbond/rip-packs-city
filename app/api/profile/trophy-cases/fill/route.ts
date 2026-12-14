@@ -22,7 +22,7 @@ import { requireUser } from "@/lib/auth/supabase-server";
 import { boundedRead } from "@/lib/api/bounded-read";
 import { warmCardsLater } from "@/lib/og/card-warm";
 import { loadOwnCase, parseCaseId, refuseClosedChallenge } from "@/lib/trophy/cases";
-import { checkChallengePin, countOffTeamPieces, parseChallengeRules } from "@/lib/trophy/challenge-rules";
+import { checkChallengePin, countOffTeamPieces, parseChallengeRules, teamSlotsStillNeeded } from "@/lib/trophy/challenge-rules";
 import { PANINI_COLLECTION_ID } from "@/lib/trophy/slab-href";
 import { rankFillCandidates, topShotThumbnail, type FillCandidateRow } from "@/lib/trophy/fill-case";
 import { sanitizeTrophyThumbnail } from "@/lib/profile/trophy-thumbnail";
@@ -149,10 +149,13 @@ export async function POST(req: NextRequest) {
   // 2026-12-12 team_minimum: off-team pieces already pinned, then counted up as proposals are accepted, so the
   // proposal can never break the rule (once the off-team slots are full, only team pieces pass the gate).
   let offTeamInCase: number | undefined;
+  // Team pieces in the case and among the proposals, for the "N of them must be from <team>" line (2026-12-13).
+  let teamPieces = 0;
   if (rules.teamMinimum) {
     const off = await countOffTeamPieces(supabase, rules.teamMinimum, inCase);
     if (!off.ok) return apiErrorResponse(off.error, ROUTE, UNCHECKED);
     offTeamInCase = off.n;
+    teamPieces = inCase.length - off.n;
   }
 
   // Gate each proposal exactly as a hand pin is gated, until the free slots are covered.
@@ -170,6 +173,7 @@ export async function POST(req: NextRequest) {
     if (check.kind === "eligible") {
       picks.push(r);
       if (offTeamInCase !== undefined && check.onTeam === false) offTeamInCase += 1;
+      if (check.onTeam === true) teamPieces += 1;
     }
   }
 
@@ -183,12 +187,18 @@ export async function POST(req: NextRequest) {
     serial_number: p.serial_number,
     fmv: p.fmv_usd == null ? null : Number(p.fmv_usd),
   }));
+  // Of the slots still short, how many must be team pieces. Omitted when the challenge has no team rule or
+  // nothing is short; a count that rests on picks that did not all land is omitted rather than guessed.
+  const teamShort = (shortNow: number, allLanded: boolean) =>
+    rules.teamMinimum && shortNow > 0 && allLanded
+      ? { label: rules.teamMinimum.label, stillNeeded: teamSlotsStillNeeded(rules.teamMinimum, teamPieces, shortNow) }
+      : undefined;
   if (!confirm) {
-    return NextResponse.json({ need: free.length, picks: proposal, short, paniniNotConsidered: paniniRuled });
+    return NextResponse.json({ need: free.length, picks: proposal, short, paniniNotConsidered: paniniRuled, team: teamShort(short, true) });
   }
   // All six are needed to complete (Trevor, 11-08) — a confirm that cannot reach 6
   // still pins what it can, and says how many it could not.
-  if (picks.length === 0) return NextResponse.json({ need: free.length, picks: [], short, pinned: 0 });
+  if (picks.length === 0) return NextResponse.json({ need: free.length, picks: [], short, pinned: 0, team: teamShort(short, true) });
 
   const now = new Date().toISOString();
   const { data, error } = await supabase
@@ -220,5 +230,11 @@ export async function POST(req: NextRequest) {
   }
   warmCardsLater(supabase, user.id, caseId);
   const pinned = Array.isArray(data) ? data.length : 0;
-  return NextResponse.json({ need: free.length, picks: proposal, short: free.length - pinned, pinned });
+  return NextResponse.json({
+    need: free.length,
+    picks: proposal,
+    short: free.length - pinned,
+    pinned,
+    team: teamShort(free.length - pinned, pinned === picks.length),
+  });
 }

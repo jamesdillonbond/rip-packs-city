@@ -86,6 +86,15 @@ export function teamRefusal(challengeTitle: string, tm: TeamMinimum): string {
   return `${challengeTitle} needs ${tm.count} of your ${CASE_SLOTS} from ${tm.label} — your other ${CASE_SLOTS - tm.count} slots are taken, so this one has to be from ${tm.label}.`;
 }
 
+/**
+ * PURE. Of the `short` slots a collector still cannot fill, how many must be team pieces (2026-12-13, 3J close:
+ * all three unfinished entrants were short on pieces — chillez69 held 5 CJ but 1 from his Blazers years — and
+ * the panel said only "N short of 6"). `teamPieces` = team pieces already in the case plus any just proposed.
+ */
+export function teamSlotsStillNeeded(tm: TeamMinimum, teamPieces: number, short: number): number {
+  return Math.max(0, Math.min(short, tm.count - teamPieces));
+}
+
 export type TeamRead = { ok: true; onTeam: boolean } | { ok: false; error: unknown };
 
 /**

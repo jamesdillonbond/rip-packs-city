@@ -24,7 +24,7 @@ vi.mock("@/components/profile/TrophyPickerModal", () => ({
   },
 }))
 
-import TrophyCasesPanel, { copyMainToast, fillConfirmCopy, slotsOf, unfinishedLiveChallenge } from "@/components/profile/TrophyCasesPanel"
+import TrophyCasesPanel, { copyMainToast, fillConfirmCopy, fillShortCopy, slotsOf, teamShortOf, unfinishedLiveChallenge } from "@/components/profile/TrophyCasesPanel"
 import PublicTrophyCases from "@/components/profile/PublicTrophyCases"
 import ChallengeBoardClient from "@/app/trophy-challenges/[slug]/ChallengeBoardClient"
 
@@ -331,8 +331,32 @@ describe("TrophyCasesPanel (owner dashboard)", () => {
     const toast = vi.fn()
     render(<TrophyCasesPanel ownerKey={null} savedChains={null} onToast={toast} />)
     fireEvent.click(await screen.findByTestId("fill-my-case"))
-    await waitFor(() => expect(toast).toHaveBeenCalledWith("None of your held pieces fit the empty slots — Dame Time needs 1 more.", "info"))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("None of your held pieces fit the empty slots. You're 1 short of 6.", "info"))
     expect((await screen.findByTestId("fill-short")).textContent).toMatch(/1 short of 6/)
+  })
+
+  // 2026-12-13 (3J close): all three unfinished entrants were short on PIECES; the line said only "N short of 6".
+  it("a short entry under a team rule says how many must be team pieces, and that Panini counts", async () => {
+    routes["GET /api/profile/trophy-cases"] = () =>
+      ok({ cases: [{ id: CASE, name: "3J", created_at: "", completed_at: null, challenge: DAME, slabs: [slab(1), slab(2), slab(3)] }], challenges: [] })
+    routes["POST /api/profile/trophy-cases/fill"] = () =>
+      ok({ need: 3, picks: [], short: 3, paniniNotConsidered: true, team: { label: "his Blazers years", stillNeeded: 2 } })
+    render(<TrophyCasesPanel ownerKey={null} savedChains={null} onToast={() => {}} />)
+    fireEvent.click(await screen.findByTestId("fill-my-case"))
+    expect((await screen.findByTestId("fill-short")).textContent).toMatch(
+      /You're 3 short of 6 — 2 must be from his Blazers years\. Panini cards count too — pin those from a slot/,
+    )
+  })
+
+  it("fillShortCopy / teamShortOf: the team part only when the route vouched for it", () => {
+    expect(fillShortCopy({ short: 2 })).toBe("You're 2 short of 6")
+    expect(fillShortCopy({ short: 2, team: { label: "his Blazers years", stillNeeded: 0 } })).toBe("You're 2 short of 6")
+    expect(fillShortCopy({ short: 2, team: { label: "his Blazers years", stillNeeded: 2 } })).toBe("You're 2 short of 6 — all of them must be from his Blazers years")
+    expect(fillShortCopy({ short: 1, team: { label: "his Blazers years", stillNeeded: 1 } })).toBe("You're 1 short of 6 — it must be from his Blazers years")
+    expect(teamShortOf({ label: "x", stillNeeded: 1 })).toEqual({ label: "x", stillNeeded: 1 })
+    expect(teamShortOf(undefined)).toBeNull()
+    expect(teamShortOf({ label: "x", stillNeeded: -1 })).toBeNull()
+    expect(teamShortOf({ label: "x", stillNeeded: "2" })).toBeNull()
   })
 
   it("fillConfirmCopy names each slot and never hides a remaining gap", () => {
