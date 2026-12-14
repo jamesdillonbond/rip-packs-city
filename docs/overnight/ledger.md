@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 9:15 AM PT — ⚙ config — dune-proxy allowlist carries Dune query 9301326 (#261 arrivals; Trevor: "You do it")
+- Cloudflare dashboard → Workers → `dune-proxy` → `DUNE_ALLOWED_QUERY_IDS` = `7899011,8027085,8030177,9129456,9129294,9129489,9129613,9301326` (was the same without `9301326`), deployed from the dashboard via Claude in Chrome after Trevor signed in. Mirrored in `workers/dune-proxy/wrangler.toml` so a `wrangler deploy` keeps it.
+- Effect: the `?lane=arrivals` tick (`41 */2 * * *`, next 10:41 AM PT) can now page execution `01M9TKH9NFR06PZCZ4MFWBYBHW` into `flow_arrival_stage`.
+- Revert: remove `,9301326` from the variable in the dashboard and from wrangler.toml.
+
 ### 2026-12-14 · 8:09 AM PT — ⚡ code — RPC logo replaces the Next.js starter favicon (Google and Safari showed Vercel’s triangle next to rippackscity.com; Trevor: “Yes”)
 - `app/favicon.ico` was the create-next-app default (25,931 bytes, sha256 `2b8ad2d3…`). Next.js links it as `sizes="256x256"` ahead of the layout’s `/rip-packs-city-logo.png`, and crawlers fetch `/favicon.ico` directly, so search and Safari showed the triangle. Replaced with the RPC logo at 16/32/48/64/128/256 px, built from `public/rip-packs-city-logo.png` (sha256 `ce639e0e…`). `/favicon.ico` was already public in `proxy.ts` and excluded from its matcher — no gate change.
 - Guard: `__tests__/favicon-is-rpc-brand.test.ts` (not the starter hash; square ICO with 16/32/48). Planted defect: the old file reds it.
