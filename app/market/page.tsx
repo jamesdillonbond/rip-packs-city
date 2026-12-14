@@ -28,9 +28,10 @@ import { formatAsOfPt } from "@/lib/sniper/hub"
 import { fmtUsdWhole1000 as usd } from "@/lib/usd-format"
 import { pageShareMetadata } from "@/lib/seo"
 
-// Five minutes, like /sniper. The pulse RPC is ~0.6 s; this keeps it off the
-// per-request path.
-export const revalidate = 300
+// 1 h (was 5 min, 2026-12-13, ISR-write cost): the tiles are 24 h sales/volume and
+// the week's top sales, so an hourly regeneration loses nothing a reader can see.
+// Still ISR, so the pulse RPC (~0.6 s) stays off the per-request path.
+export const revalidate = 3600
 
 const TOP_SALES_N = 8
 

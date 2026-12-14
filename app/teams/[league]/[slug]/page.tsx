@@ -52,7 +52,8 @@ import TeamActivity, { type ActivityRow } from "@/components/entity/TeamActivity
 import TopFansSection from "@/components/entity/TopFansSection"
 import { franchiseHubTopFansTargets } from "@/lib/entity/top-fans-targets"
 
-export const revalidate = 600
+// 1 h (was 10 min, 2026-12-13, ISR-write cost): 30-day activity and FMV totals.
+export const revalidate = 3600
 export const dynamicParams = true
 
 export async function generateStaticParams() {

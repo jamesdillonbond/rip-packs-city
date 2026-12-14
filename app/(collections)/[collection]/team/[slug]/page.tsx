@@ -32,7 +32,8 @@ import MarketCapTile from "@/components/entity/MarketCapTile"
 import TopFansSection from "@/components/entity/TopFansSection"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 
-export const revalidate = 600
+// 1 h (was 10 min, 2026-12-13, ISR-write cost): 30-day activity and FMV totals.
+export const revalidate = 3600
 export const dynamicParams = true
 
 export async function generateStaticParams() {

@@ -22,7 +22,9 @@ import { fetchCandyMlbDefault } from "@/lib/insights/candy-board";
 import type { DegradedSummary } from "@/lib/insights/board-status";
 import { degradedFromSource } from "@/lib/insights/board-status";
 
-export const revalidate = 300;
+// 1 h (was 5 min, 2026-12-13, ISR-write cost). A failed regeneration still serves the
+// last-good snapshot through readBoardOrLive, so the longer window cannot pin a degraded board.
+export const revalidate = 3600;
 
 export default async function CandyMlbPage() {
   const { payload, source } = await readBoardOrLive("candy-mlb", () => fetchCandyMlbDefault());

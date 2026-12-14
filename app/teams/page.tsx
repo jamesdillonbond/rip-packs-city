@@ -22,7 +22,9 @@ import { fetchFranchiseDirectory, type DirectoryLeague } from "@/lib/franchise-d
 import { Section, SectionUnavailable } from "@/components/entity/_shared"
 import Breadcrumbs from "@/components/entity/Breadcrumbs"
 
-export const revalidate = 3600
+// 6 h (was 1 h, 2026-12-13, ISR-write cost): the franchise directory changes when a
+// team is added or renamed, not hourly.
+export const revalidate = 21600
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"
 

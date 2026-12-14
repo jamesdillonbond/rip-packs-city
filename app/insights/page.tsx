@@ -18,7 +18,9 @@ import { insightsHubJsonLd } from "@/lib/insights/board-registry"
 import { INSIGHT_ROUTES } from "@/lib/sitemap-data"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 
-export const revalidate = 1800
+// 1 h (was 30 min, 2026-12-13): the hub stats are 24 h / 7 d windows, so a 30-min
+// window bought ISR writes, not freshness.
+export const revalidate = 3600
 
 type HubStats = {
   insights: {
