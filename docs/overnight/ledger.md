@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 12:37 PM PT — 🗄 migration — Fast Break sync no longer times out on a new run's first sync; "Nicolas Claxton" resolves to Nic Claxton
+- `20261214203648_audit_20261214_fast_break_ingest_skip_wallet_read_when_unplayed`: `fast_break_ingest_topshot()` now runs the uses upsert (and with it `get_fb_eligible_players_v3`, mean 3.7 s / max 29.9 s) only when one of tonight's cards has been played. On 12-14 (Classic + Pro Run 5 opened) the sync route logged `statement timeout` on Classic 1 of 2 and Pro 2 of 3. Live `prosrc` md5 verified equal to 20261128213553 before, and to the new file after (27a6b6c1…). Mid-run syncs with played cards still take the wallet read — not fixed here.
+- `20261214203650_audit_20261214_nicolas_claxton_alias`: alias `nicolasclaxton` → Nic Claxton (Hardcourt's spelling; 12-14 lineup run listed him "missing").
+- Revert: re-apply the `fast_break_ingest_topshot` body from `20261128213553`; `delete from public.nba_player_aliases where alias_normalized = 'nicolasclaxton' and source = 'manual';`
+
 ### 2026-12-14 · 12:07 PM PT — ⚙ config — dune-proxy allowlist carries 9302464 (#263 pack-reveal lane; Trevor: "Yes, add it")
 - Cloudflare dashboard → `dune-proxy` → `DUNE_ALLOWED_QUERY_IDS` += `,9302464` via Claude in Chrome; value read back from the form before Deploy and it matched `workers/dune-proxy/wrangler.toml` exactly. Clears the `query_id_not_allowed` the 11:05 AM PT entry named for Trevor; the lane ticks at :17.
 - Revert: remove `,9302464` from the variable in the dashboard.
