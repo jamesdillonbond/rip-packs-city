@@ -97,6 +97,38 @@ g. No wallet addresses or transaction hashes on the page, in the public API or o
 Also: no ads, no ranking or "best pack" words, a short plain note on the method, estimates labelled as estimates, Courtyard the
 only platform at launch (Phygitals later; Collector Crypt and Beezie off). The client component test asserts lines a–d render.
 
+### Built INERT 2026-12-14 ~3:15 PM PT (Trevor: "Build it inert now") — not live yet
+
+The Dune connector was signed out, so nothing below has been run against Dune. Everything else is on `main`:
+
+- **Migration** `20261214223641_audit_20261214_gacha_onchain_cohorts`: table `gacha_onchain_cohorts` (PK platform + path +
+  pull_date + price_usd; RLS on, anon SELECT; a CHECK keeps money columns NULL on the count-only paths), view
+  `v_insights_gacha_onchain_weekly` (security_invoker, Monday weeks), and the `dune_budget_allocation` row
+  `gacha-onchain-cohorts-dune` created **enabled = false**. Table empty. `check_public_security_invariants()` → 0 rows after.
+- **Dune SQL (DRAFT, never run):** `GACHA_COHORTS_SQL` in `lib/dune/gacha-onchain-cohorts.ts`. Parameter `{{days_back}}`
+  (default 3); pull dates `[current_date − 7 − days_back, current_date − 8]`, so every row is a closed cohort.
+- **Lane:** `/api/cron/gacha-onchain-cohorts-dune` (census shape: bearer, heartbeat, budget gate, execute via dune-proxy
+  with `query_parameters.days_back`, paged results, upsert, `ok` derived from rows the upsert returned). Logs
+  `dune_not_configured` until `GACHA_COHORTS_QUERY_ID` is set. **Not scheduled.**
+- **Board:** `/insights/gacha` + `/api/public/insights/gacha`, registry entry (text OG card), required lines a–d, "Report an
+  error" → `/help#contact-h`. Staged behind `GACHA_ONCHAIN_PUBLIC = false` (lib/launch-flags.ts): noindex, no sitemap
+  slug, no hub card, no Packs menu entry. The page answers anonymously and shows "No closed week of public records is
+  loaded yet." The smoke list carries it (the anon-public guard requires that).
+
+### Go-live (in order; stop if step 2 misses)
+
+1. Dune connector signed in. `getUsage` first (cycle 12-14 → 01-14 UTC, 4,000 credits).
+2. Run `GACHA_COHORTS_SQL` as a temp query with `days_back` set so 2026-12-05 is in the window. Its 12-05
+   `pack_contract` rows must sum within ~2 % of 9297858: 90,338 Cards · $1,102,676 paid · 86,616 sold back · $830,677
+   back. Read its credits; the daily run (`days_back` 3) must be ~1–3 credits.
+3. Save it non-temp. Vercel env `GACHA_COHORTS_QUERY_ID` = its id (production). Add the id to
+   `DEFAULT_ALLOWED_QUERY_IDS` in `workers/dune-proxy/index.ts` and dispatch `workers-deploy.yml` (`dune-proxy`).
+4. `UPDATE dune_budget_allocation SET enabled = true WHERE pipeline = 'gacha-onchain-cohorts-dune'`. Fire the route
+   once with `?days_back=60` (backfill; stay under ~80 credits) and read its `pipeline_runs` row. Then schedule it daily
+   at a quiet PT hour (not 6–9 AM PT; pick a free slot from `cron.job` and docs/reference/cron-and-schedulers.md).
+5. Flip `GACHA_ONCHAIN_PUBLIC = true` in the same push as the `public/llms.txt` line and the sitemap-data test count
+   (+1). Verify the rendered page and the JSON, anon read, `check_public_security_invariants()` = 0 rows.
+
 **Scheduled:** item 1 is a one-time scheduled task, "RPC: build the on-chain Courtyard pull-returns board (Mon 12-14)", firing Mon 2026-12-14 1:37 PM PT in a fresh cloud session (auto approval, push notification). Its prompt carries the full spec above; it stops and reports instead of shipping if the 12-05 cohort does not reproduce within ~2 % or a platform API would be needed.
 
 **Earlier work to reuse:** `scripts/physical/courtyard-pack-returns.mjs` (11-22, chain-only pack returns: median 0.70 per $1, dollar-weighted 0.82, n ≈ 430) and the Courtyard data-partnership draft in Project doc `claude/physical-cards-outreach-drafts-2026-11-22.md` §3 (the route to showing card identity, odds or values with permission).

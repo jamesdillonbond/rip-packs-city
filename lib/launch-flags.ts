@@ -64,3 +64,17 @@ export const CANDY_MLB_PUBLIC = true
  * Rollback: set back to `false` + push (~3 min, no DB unwind).
  */
 export const PANINI_PUBLIC = true
+
+/**
+ * On-chain gacha returns board (/insights/gacha, Courtyard first). Built INERT on 2026-12-14 (Trevor: "Build it inert
+ * now") because the Dune connector was signed out, so the saved Dune query could not be checked against the 12-05
+ * cohort (Dune 9297858) before shipping.
+ *
+ * `false` = STAGED: robots noindex, absent from the sitemap, the /insights hub and the Packs menu. The page and its
+ * public JSON still answer (an empty table renders "no closed week loaded yet", never a figure).
+ * `true` = PUBLIC: flip it in the SAME push that adds the board's public/llms.txt line and e2e/smoke.spec.ts entry,
+ * and only after the go-live steps in docs/strategy/features/gacha-and-vaulted-cards.md ("Go-live") have all held.
+ *
+ * Rollback: set back to `false` + push.
+ */
+export const GACHA_ONCHAIN_PUBLIC = false

@@ -12,7 +12,7 @@ import { IA_GROUPS, groupForPath, type IaGroupId } from "@/lib/ia"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { createClient } from "@supabase/supabase-js"
 import InsightsWalletSearch from "@/components/insights/InsightsWalletSearch"
-import { CANDY_MLB_PUBLIC, PANINI_PUBLIC } from "@/lib/launch-flags"
+import { CANDY_MLB_PUBLIC, GACHA_ONCHAIN_PUBLIC, PANINI_PUBLIC } from "@/lib/launch-flags"
 import { fmtUsd, liveStat } from "@/lib/insights-hub-format"
 import { insightsHubJsonLd } from "@/lib/insights/board-registry"
 import { INSIGHT_ROUTES } from "@/lib/sitemap-data"
@@ -484,6 +484,19 @@ const CARDS: Card[] = [
   // Rendered only once the launch flag flips, so the hub never links a board
   // that proxy.ts 302s to /login. Adding the card is NOT a separate go-live
   // step; it rides the surface's launch flag in lib/launch-flags.ts.
+  ...(GACHA_ONCHAIN_PUBLIC
+    ? [
+        {
+          slug: "/insights/gacha",
+          eyebrow: "Public records",
+          title: "Courtyard Pull Returns",
+          blurb:
+            "Courtyard pulls paid in USDC on Polygon, and how much came back to people who sold their Cards back within 7 days, by week and by price point. Past results from public blockchain records, not odds.",
+          cta: "Open pull returns",
+          available: true,
+        },
+      ]
+    : []),
   ...(CANDY_MLB_PUBLIC
     ? [
         {

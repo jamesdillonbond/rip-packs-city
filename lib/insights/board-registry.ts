@@ -111,6 +111,14 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     publicApi: true,
   },
   {
+    slug: "gacha",
+    kind: "dataset",
+    name: "Courtyard Pull Returns (public on-chain records)",
+    description:
+      "Courtyard pack pulls paid in USDC on Polygon, and the USDC paid back to people who sold their Cards back within 7 days, by week and by price point. Aggregated from public blockchain records with Dune; past results, not odds.",
+    publicApi: true,
+  },
+  {
     slug: "big-nights",
     kind: "dataset",
     name: "Big Nights on Top Shot",

@@ -116,7 +116,7 @@ describe("shipped state — Panini is LIVE (2026-08-01 go-live)", () => {
 
 describe("rollback direction — flipping the flag off re-gates the launch", () => {
   it("omits panini-squeeze from the sitemap when the flag is off", async () => {
-    vi.doMock("@/lib/launch-flags", () => ({ CANDY_MLB_PUBLIC: true, PANINI_PUBLIC: false }))
+    vi.doMock("@/lib/launch-flags", () => ({ CANDY_MLB_PUBLIC: true, PANINI_PUBLIC: false, GACHA_ONCHAIN_PUBLIC: false }))
     const { buildSitemapSegment } = await import("@/lib/sitemap-data")
     const s = await buildSitemapSegment(0)
     expect(s.some((x: any) => x.url === `${BASE}/insights/panini-squeeze`)).toBe(false)
@@ -133,13 +133,13 @@ describe("rollback direction — flipping the flag off re-gates the launch", () 
   })
 
   it("restores robots:noindex when the flag is off", async () => {
-    vi.doMock("@/lib/launch-flags", () => ({ CANDY_MLB_PUBLIC: true, PANINI_PUBLIC: false }))
+    vi.doMock("@/lib/launch-flags", () => ({ CANDY_MLB_PUBLIC: true, PANINI_PUBLIC: false, GACHA_ONCHAIN_PUBLIC: false }))
     const { metadata } = await import("@/app/insights/panini-squeeze/layout")
     expect(metadata.robots).toEqual({ index: false, follow: false })
   })
 
   it("the two flags are independent — flipping Candy off does not un-publish Panini", async () => {
-    vi.doMock("@/lib/launch-flags", () => ({ CANDY_MLB_PUBLIC: false, PANINI_PUBLIC: true }))
+    vi.doMock("@/lib/launch-flags", () => ({ CANDY_MLB_PUBLIC: false, PANINI_PUBLIC: true, GACHA_ONCHAIN_PUBLIC: false }))
     const { buildSitemapSegment } = await import("@/lib/sitemap-data")
     const s = await buildSitemapSegment(0)
     expect(s.some((x: any) => x.url === `${BASE}/insights/panini-squeeze`)).toBe(true)
@@ -194,7 +194,7 @@ describe("source wiring — every consumer reads the flag", () => {
 describe("flipping PANINI_PUBLIC moves EXACTLY the panini entries and nothing else", () => {
   async function sitemapUnder(PANINI_PUBLIC: boolean): Promise<string[]> {
     vi.resetModules()
-    vi.doMock("@/lib/launch-flags", () => ({ CANDY_MLB_PUBLIC: true, PANINI_PUBLIC }))
+    vi.doMock("@/lib/launch-flags", () => ({ CANDY_MLB_PUBLIC: true, PANINI_PUBLIC, GACHA_ONCHAIN_PUBLIC: false }))
     const { buildSitemapSegment } = await import("@/lib/sitemap-data")
     const s = await buildSitemapSegment(0)
     return (s as any[]).map((x) => x.url)

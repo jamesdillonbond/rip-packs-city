@@ -75,7 +75,7 @@ import { getCollectionByDbSlug, getCollectionByUuid } from '@/lib/collection-slu
 import { slugifyName, slugifyPlayerName } from '@/lib/entity-labels'
 import { isTeamMoment, pinnacleFranchiseName } from '@/lib/entity-href'
 import { isExhibitionTeamSlug } from '@/lib/team-denylist'
-import { CANDY_MLB_PUBLIC, PANINI_PUBLIC } from '@/lib/launch-flags'
+import { CANDY_MLB_PUBLIC, GACHA_ONCHAIN_PUBLIC, PANINI_PUBLIC } from '@/lib/launch-flags'
 import { PUBLIC_TAB_PAGES } from '@/lib/seo'
 import { franchiseHubPath } from '@/lib/franchise-hub-path'
 import { playerHubPath } from '@/lib/player-hub-path'
@@ -1125,6 +1125,7 @@ export const INSIGHT_ROUTES: readonly string[] = [
   // crawl-budget burn + a "Crawled, currently not indexed" signal). Adding
   // the slug here is NOT a separate go-live step; it rides the launch flag.
   ...(CANDY_MLB_PUBLIC ? ['candy-mlb'] : []),
+  ...(GACHA_ONCHAIN_PUBLIC ? ['gacha'] : []),
   ...(PANINI_PUBLIC ? ['panini-squeeze', 'panini-premiums', 'panini-set-completers', 'panini-new-collectors', 'panini-top-of-market'] : []),
 ]
 
