@@ -17,6 +17,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Deleted** the 50 Pokémon JP "Quick Starter Gift Set" single cards (fix shipped earlier). Their snapshots cascaded: 772,191 → 771,433.
 - **MSRP:** `Legacy - Booster Display` $120 (24 packs) and `Legacy - Vault Bundle` $34.99 (6 packs), on exact names. Release date Jan 29. Vault Bundle +$28.29 net per unit, Display −$3.91. That makes 19 seeded; Mega Rayquaza ex PTC is not on TCGplayer yet.
 - Owned: my four new test fixtures lacked `groupId`. The Vercel build type-checks `__tests__`, and another session fixed it (1f0e91628). I ran vitest but not `tsc` on that commit.
+- Impact: three production builds ERRORed about 4:58–5:11 PM PT (3fa27e326, then f62e32932 and b348eb4fc from other sessions, which inherited the broken file). The previous good deploy kept serving, and 1f0e91628 is READY. The #190 hop-lane cron and the ISR change went live only with that fix.
 - **Revert:** `DELETE FROM sealed_price_snapshots WHERE source='tcgcsv_archive';` · `UPDATE sealed_products SET msrp_usd=NULL, msrp_source=NULL WHERE game='riftbound' AND msrp_source LIKE 'release calendar 2026-12-13%';` · the deleted singles were single cards. If wanted back, the next ingest would only re-add them after the code fix is reverted.
 
 ### 2026-12-13 · 5:05 PM PT — 🗄 + ⚡ /insights/gacha — Courtyard pack odds, stated value and sell-back return (Trevor: "Keep going. Public is fine")
