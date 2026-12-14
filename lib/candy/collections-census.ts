@@ -633,7 +633,7 @@ export async function runCollectionsCensus(
         else rep.wmc_serial_filled += data?.length ?? 0
       }
       // TOUCH (2026-11-29): the insert-only write never advanced last_seen_at on a row this walk SEES, so
-      // prune_stale_wmc (weekly; non-saved wallets' rows unseen 14 days) deleted still-held cards and this
+      // prune_stale_wmc (weekly then, daily since 2026-12-13; non-saved wallets' rows unseen 14 days) deleted still-held cards and this
       // census re-inserted them with no FMV — 11-29: 1,284,252 rows pruned, ~26k Candy rows re-priced per
       // 2-hourly fill. Same class as #227. Mark the rows this walk saw as seen, only once > 3 days stale;
       // a SOLD card's old-owner row is not seen here and still ages out. NON-FATAL by design: the next lap

@@ -3045,17 +3045,17 @@ const PINS = [
       "supabase/migrations/20261119110000_audit_20261119_candy_ghost_purge_ranks_only_duplicated_moments.sql",
   },
   {
-    // pg_cron `20 10 * * 0`. A WEEKLY delete against the ~2.2M-row portfolio
+    // pg_cron `54 13 * * *` (daily since 2026-12-13; weekly before). A delete against the ~2.2M-row portfolio
     // store. The 14-day bound appears TWICE and the copy inside the per-wallet
     // DELETE is load-bearing: without it, a wallet that qualifies on one stale
     // row loses its ENTIRE cache including moments seen minutes ago. Also pins
     // the seeded exemption in BOTH directions (active exempt, inactive not),
-    // and (#227) a collector's saved wallet is exempt. 2026-12-13: stops at a 450 s budget and keeps
+    // and (#227) a collector's saved wallet is exempt. 2026-12-13: stops at a 120 s budget and keeps
     // what it deleted (the 12-13 run was killed at 600 s and rolled back ~960k deletes).
     fn: "prune_stale_wmc",
     test: "supabase/tests/prune_stale_wmc.sql",
     migration:
-      "supabase/migrations/20261213150628_audit_20261213_prune_stale_wmc_stops_at_a_budget.sql",
+      "supabase/migrations/20261214062158_audit_20261213_prune_stale_wmc_daily_120s_slices.sql",
   },
   // ── Added 2026-08-15: scheduled writers that already had a matching
   // committed migration, so they needed only a test. Worth checking for before

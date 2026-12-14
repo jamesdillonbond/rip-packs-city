@@ -446,7 +446,7 @@ export async function GET(req: NextRequest) {
     // WHO ACTUALLY REMOVES SOLD/BURNED MOMENTS (verified live 2026-09-19, so nobody re-derives it):
     //   · `upsert_wallet_moments(wallet, collection, moments)` — the FULL-SET writer; it deletes
     //     rows not present in the supplied set. This is the authoritative reconcile.
-    //   · `prune_stale_wmc()` — pg_cron jobid 199, weekly, Sundays.
+    //   · `prune_stale_wmc()` — pg_cron jobid 199, daily since 2026-12-13 (weekly before).
     //   · `purge_candy_wmc_ghost_rows()` — pg_cron jobid 201, daily.
     //   · ⚠ ADDED 2026-09-28 — this list had missed the MAIN one: `deleteUnseenWmcRows`
     //     (lib/chains/flow/wmc-unseen-delete.ts), run by every Flow wallet-backfill runner on a
@@ -828,7 +828,7 @@ export async function GET(req: NextRequest) {
       // One query: stalest CAP rows + exact count of all stale rows (for `remaining`).
       // ⚠ CORRECTED 2026-09-19: this comment used to read "reconciled earlier in this route",
       // which is FALSE — this route never deletes. Removal happens in `upsert_wallet_moments`
-      // (full-set writer), `prune_stale_wmc()` (jobid 199, weekly) and
+      // (full-set writer), `prune_stale_wmc()` (jobid 199, daily) and
       // `purge_candy_wmc_ghost_rows()` (jobid 201, daily). So these rows are the wallet's live
       // holdings AS OF THE LAST FULL-SET WRITE OR PRUNE, not as of this request — which matters
       // because a weekly prune means the tail can be up to a week behind on this path.

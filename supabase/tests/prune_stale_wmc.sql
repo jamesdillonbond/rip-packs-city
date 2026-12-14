@@ -1,5 +1,5 @@
--- DB invariant: public.prune_stale_wmc — the WEEKLY DELETE (pg_cron
--- `20 10 * * 0`) against wallet_moments_cache, the ~2.2M-row portfolio store
+-- DB invariant: public.prune_stale_wmc — the DAILY DELETE (pg_cron
+-- `54 13 * * *` since 2026-12-13; weekly `20 10 * * 0` before) against wallet_moments_cache, the ~2.2M-row portfolio store
 -- that ~34 DB functions sum for a collector's FMV total.
 --
 -- Every failure mode here is silent data loss, not an error:
@@ -20,14 +20,17 @@
 --      (Helius 429 from 12-04) otherwise ages every Candy row into this delete.
 --   6. a run that runs out of time STOPS before the next wallet and keeps what it deleted
 --      (2026-12-13): Sun 12-13 2:20 AM PT the 600 s kill rolled back ~960k deletes and wrote no
---      run row. The stop logs ok=false and names how many candidate wallets it did not reach.
+--      run row. The stop names how many candidate wallets it did not reach.
+--   7. a stop AFTER deleting something is a finished slice (ok=true); a stop that deleted
+--      nothing is a failed run (ok=false) — the daily 120 s slice must not read red while it
+--      drains a backlog, and must not read green when it made no progress (2026-12-13).
 --
 -- The per-wallet LOOP is also a correctness requirement rather than a style
 -- choice: a single set-based DELETE spanning >3 distinct wallets is blocked at
 -- runtime by rpc_guard_block_destructive on this table.
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20261213150628_audit_20261213_prune_stale_wmc_stops_at_a_budget.sql),
+-- (supabase/migrations/20261214062158_audit_20261213_prune_stale_wmc_daily_120s_slices.sql),
 -- whose body was verified byte-identical to live prod via prosrc md5 on
 -- 2026-08-15. __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
@@ -68,7 +71,7 @@ CREATE TABLE public.saved_wallets (
 -- self-contained on a vanilla Postgres. Named arguments must match the live
 -- 11-arg signature for the call to resolve — a wrong argument NAME is exactly
 -- the failure that made /api/cron/stale-fmv-monitor write zero rows forever.
-CREATE TABLE public._pipeline_runs_log (pipeline text, rows_written int, extra jsonb);
+CREATE TABLE public._pipeline_runs_log (pipeline text, rows_written int, extra jsonb, ok boolean, error text);
 CREATE OR REPLACE FUNCTION public.log_pipeline_run(
   p_pipeline text,
   p_started_at timestamptz DEFAULT NULL,
@@ -83,7 +86,7 @@ CREATE OR REPLACE FUNCTION public.log_pipeline_run(
   p_extra jsonb DEFAULT NULL
 ) RETURNS void LANGUAGE plpgsql AS $stub$
 BEGIN
-  INSERT INTO public._pipeline_runs_log VALUES (p_pipeline, p_rows_written, p_extra);
+  INSERT INTO public._pipeline_runs_log VALUES (p_pipeline, p_rows_written, p_extra, p_ok, p_error);
 END $stub$;
 
 -- >>> BEGIN verbatim prune_stale_wmc (byte-identical to the migration/prod) >>>
@@ -107,7 +110,7 @@ DECLARE
   -- 2026-12-13: the run stops cleanly at a budget instead of being killed. Sun 12-13 2:20 AM PT it hit the
   -- 600 s statement_timeout: one transaction, so all ~960k deletes rolled back and no pipeline_runs row was
   -- written (the 12-06 run deleted 217k in 76 s). Now the budget is checked before each wallet: a run that
-  -- runs out keeps every wallet already pruned, logs ok=false with how many wallets remain, and the next
+  -- runs out keeps every wallet already pruned, logs how many wallets remain, and the next
   -- run picks up the rest (a pruned wallet is no longer a candidate).
   v_wallets   text[];
   v_stop_at   integer;   -- the first wallet NOT reached (a FOR variable is local to its loop)
@@ -119,9 +122,11 @@ BEGIN
   -- Belt-and-suspenders: robust even if invoked by a role with a tighter default
   -- (service_role 30s); cron_heavy already defaults to 600s.
   PERFORM set_config('statement_timeout', '600000', true);
-  -- Budget: 450 s (75 % of the 600 s above), so the stop, the log row and the commit all land before the kill.
+  -- Budget: 120 s a run, DAILY (since 20261214062158; was 450 s weekly). The delete is bound by cold reads
+  -- (~1 block a row, ~1 ms a read), so a 450 s run held the disk for 7 minutes and its neighbours ran 2-7x
+  -- long. The clock starts before the candidate scan (~26 s), so about 90 s goes to deletes.
   -- rpc.prune_wmc_budget_s overrides it (the pin uses 0 to exercise the stop); unset in production.
-  v_budget_s := coalesce(nullif(current_setting('rpc.prune_wmc_budget_s', true), '')::numeric, 450);
+  v_budget_s := coalesce(nullif(current_setting('rpc.prune_wmc_budget_s', true), '')::numeric, 120);
   v_deadline := v_started + make_interval(secs => v_budget_s);
 
   -- 2026-12-06: a stale Candy row is deleted only on PROOF the card is gone. Candy holdings are
@@ -211,8 +216,11 @@ BEGIN
     p_pipeline := 'weekly-wmc-prune',
     p_started_at := v_started,
     p_rows_written := v_stale_cache_deleted,
-    p_ok := NOT v_stopped,
-    p_error := CASE WHEN v_stopped THEN 'time budget reached: ' || (v_n - v_stop_at + 1) || ' of ' || v_n || ' candidate wallets not reached' END,
+    -- A stop after deleting something is a finished SLICE (the backlog is in extra); a stop that
+    -- deleted nothing made no progress and is a failed run.
+    p_ok := (NOT v_stopped) OR v_stale_cache_deleted > 0,
+    p_error := CASE WHEN v_stopped AND v_stale_cache_deleted = 0
+                    THEN 'time budget reached before any delete: ' || (v_n - v_stop_at + 1) || ' of ' || v_n || ' candidate wallets not reached' END,
     p_extra := jsonb_build_object(
       'stale_cache_deleted', v_stale_cache_deleted,
       'wallets_pruned',      v_wallets_pruned,
@@ -227,7 +235,7 @@ BEGIN
   );
 
   RETURN jsonb_build_object(
-    'ok', NOT v_stopped,
+    'ok', (NOT v_stopped) OR v_stale_cache_deleted > 0,
     'stale_cache_deleted', v_stale_cache_deleted,
     'wallets_pruned',      v_wallets_pruned,
     'stopped_early',       v_stopped,
@@ -392,8 +400,34 @@ SELECT _assert_eq(
 SELECT _assert_eq(
   (SELECT extra ->> 'stopped_early' FROM public._pipeline_runs_log ORDER BY ctid DESC LIMIT 1), 'true',
   'and says it stopped early, so a backlog is visible in pipeline_runs');
+SELECT _assert_eq(
+  (SELECT ok::text FROM public._pipeline_runs_log ORDER BY ctid DESC LIMIT 1), 'false',
+  'a stop that deleted NOTHING is a failed run');
+SELECT _assert(
+  (SELECT error IS NOT NULL FROM public._pipeline_runs_log ORDER BY ctid DESC LIMIT 1),
+  'and carries an error naming the wallets not reached');
+
+-- A stop AFTER progress is a finished slice. A delete trigger makes the first wallet outlast a
+-- 0.5 s budget, so the check before the second wallet stops the run with one wallet pruned.
+CREATE FUNCTION public._slow_delete() RETURNS trigger LANGUAGE plpgsql AS $slow$
+BEGIN PERFORM pg_sleep(1); RETURN NULL; END $slow$;
+CREATE TRIGGER _slow_delete AFTER DELETE ON public.wallet_moments_cache
+  FOR EACH STATEMENT EXECUTE FUNCTION public._slow_delete();
+SET LOCAL rpc.prune_wmc_budget_s = '0.5';
+SELECT _assert_eq((public.prune_stale_wmc() ->> 'stale_cache_deleted'), '1',
+  'a budget that runs out mid-run keeps the wallet already pruned');
+SELECT _assert_eq(
+  (SELECT concat_ws(',', ok::text, extra ->> 'stopped_early', extra ->> 'wallets_not_reached', coalesce(error, 'no-error'))
+     FROM public._pipeline_runs_log ORDER BY ctid DESC LIMIT 1), 'true,true,1,no-error',
+  'a stop after progress logs ok=true, stopped_early=true and the one wallet left');
+SELECT _assert_eq(
+  (SELECT count(*)::text FROM public.wallet_moments_cache WHERE wallet_address LIKE '0xBUDGET_%'), '1',
+  'the wallet past the stop is untouched');
+DROP TRIGGER _slow_delete ON public.wallet_moments_cache;
+INSERT INTO public.wallet_moments_cache (wallet_address, moment_id, last_seen_at) VALUES
+  ('0xBUDGET_A', 'b1', now() - interval '30 days');
 -- Positive control: with the budget back, the same two wallets are pruned and the run is complete.
-SET LOCAL rpc.prune_wmc_budget_s = '450';
+SET LOCAL rpc.prune_wmc_budget_s = '120';
 SELECT _assert_eq((public.prune_stale_wmc() ->> 'stale_cache_deleted'), '2',
   'with time left the same wallets are pruned: the stop, not the selection, held them');
 SELECT _assert_eq(

@@ -101,7 +101,7 @@ function withStamp(outcome: UnseenDeleteOutcome, stampError: string | undefined)
  *
  * WHY THIS EXISTS. Nothing else deletes a wmc row when a moment LEAVES a wallet:
  * the ingest path only ever upserts, and the sole cleanup is prune_stale_wmc()
- * (pg_cron rpc-weekly-wmc-prune, Sundays) deleting rows whose last_seen_at is
+ * (pg_cron rpc-weekly-wmc-prune, daily since 2026-12-13) deleting rows whose last_seen_at is
  * older than 14 days. So a sold or transferred moment lingers for up to 14 days
  * plus up to 7 more until the weekly run — a ~14–21 day window in which the
  * dashboard, the /share card and saved_wallets.cached_moment_count all OVERCOUNT

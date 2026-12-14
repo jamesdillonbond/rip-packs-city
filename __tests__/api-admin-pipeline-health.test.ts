@@ -13,6 +13,7 @@ vi.mock("@/lib/supabase", () => ({
 }))
 
 import { GET } from "@/app/api/admin/pipeline-health/route"
+import { classifyPipelineDrift } from "@/lib/admin/pipeline-drift"
 
 const ADMIN = "test-admin-token"
 
@@ -160,19 +161,27 @@ describe("GET /api/admin/pipeline-health", () => {
   // ⚠ Pinned as a PAIR. The weekly case proves the floor no longer over-fires;
   // the daily control proves removing it did not make the check toothless — a
   // fix that simply deleted the floor would pass the first and fail the second.
-  it("a genuinely WEEKLY pipeline silent 65h is NOT red — the 24h floor does not override its cadence", async () => {
+  // 2026-12-13: weekly-wmc-prune became DAILY (migration 20261214062158), so the route's table holds
+  // no pipeline slower than daily and the rule is exercised on the classifier with an explicit
+  // weekly cadence (8 days), the value the table carried until then.
+  it("a genuinely WEEKLY cadence silent 65h is NOT red — the 24h floor does not override it", () => {
+    const now = Date.now()
+    // 3900m is well inside 2x (23040m) — a weekly job three days after its run.
+    const weekly = classifyPipelineDrift(now, ago(3900), 60 * 24 * 8)
+    expect(weekly.drift).toBe("green")
+    // and it still turns yellow past 2x and red past 5x its own cadence
+    expect(classifyPipelineDrift(now, ago(60 * 24 * 17), 60 * 24 * 8).drift).toBe("yellow")
+    expect(classifyPipelineDrift(now, ago(60 * 24 * 41), 60 * 24 * 8).drift).toBe("red")
+  })
+
+  it("weekly-wmc-prune is expected DAILY since 2026-12-13: 65h of silence is red", async () => {
     process.env.RPC_ADMIN_TOKEN = ADMIN
-    rpc.data = [
-      // weekly-wmc-prune: jobid 199 `20 10 * * 0`, expected 60*24*8 = 11520m.
-      // 3900m is well inside 2x (23040m) — a weekly job three days after its run.
-      { pipeline: "weekly-wmc-prune", last_run: ago(3900), runs_6h: 0, fails_6h: 0 },
-    ]
+    rpc.data = [{ pipeline: "weekly-wmc-prune", last_run: ago(3900), runs_6h: 0, fails_6h: 0 }]
     const res = await GET(req(`Bearer ${ADMIN}`))
-    expect(res.status).toBe(200)
     const body = await res.json()
     const row = body.rows.find((r: any) => r.pipeline === "weekly-wmc-prune")
-    expect(row.drift).not.toBe("red")
-    expect(row.drift).toBe("green")
+    expect(row.expected_min).toBe(60 * 24)
+    expect(row.drift).toBe("red")
   })
 
   it("the daily CONTROL: a pipeline expected at least daily IS still red past 24h", async () => {

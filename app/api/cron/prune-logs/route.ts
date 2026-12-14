@@ -16,7 +16,7 @@ export const maxDuration = 60
 // contention the wmc leg rolled the whole txn back and nothing got pruned. It is
 // now split into two independently-committing pg_cron jobs on 600s budgets:
 //   rpc-weekly-log-purges  (daily 09:40Z) -> run_weekly_log_purges()  [heartbeat]
-//   rpc-weekly-wmc-prune   (Sun  10:20Z)  -> prune_stale_wmc()
+//   rpc-weekly-wmc-prune   (daily 13:54Z)  -> prune_stale_wmc()
 // so this route only owns the daily prune_log_tables leg below.
 
 export async function GET(req: NextRequest) {
