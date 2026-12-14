@@ -134,3 +134,4 @@ Project docs: `claude/handoff-2026-11-22-physical-cards-prototype.md` and `claud
 
 - **Courtyard (Polygon):** ~94 % of "trades" are Courtyard's own buyback wallet, so a peer price can only come from the ~1,350 single-token trades a day. Pack openers got back a median 0.70 per $1, dollar-weighted 0.82. Card identity needs a data partnership.
 - **Gated** by the 2026-10-17 real-world-asset decision ("a future add, not right now") and by the accuracy gate. Nothing here is promoted.
+- ↳ **2026-12-13:** Trevor scoped vaulted cards. Gacha coverage is from public chain data only (platform terms bar the APIs); the 12-13 Dec 5 cohort measured 75 % of USDC paid back within 7 days on Courtyard pack-contract pulls (n = 90k). Plan: [../strategy/features/gacha-and-vaulted-cards.md](../strategy/features/gacha-and-vaulted-cards.md). Card identity for Courtyard still needs a data partnership.

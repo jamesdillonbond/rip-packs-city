@@ -74,5 +74,9 @@ permission.
    in Supabase through the existing Dune lane (respect `dune_budget_state`). Leave the relayer path out until its payment is
    explained, and say so on the page.
 2. Collector Crypt (Solana) and Beezie (Base): same cohort model — trace pull payments and buyback payouts on-chain first.
+
+**Scheduled:** item 1 is a one-time scheduled task, "RPC: build the on-chain Courtyard pull-returns board (Mon 12-14)", firing Mon 2026-12-14 1:37 PM PT in a fresh cloud session (auto approval, push notification). Its prompt carries the full spec above; it stops and reports instead of shipping if the 12-05 cohort does not reproduce within ~2 % or a platform API would be needed.
+
+**Earlier work to reuse:** `scripts/physical/courtyard-pack-returns.mjs` (11-22, chain-only pack returns: median 0.70 per $1, dollar-weighted 0.82, n ≈ 430) and the Courtyard data-partnership draft in Project doc `claude/physical-cards-outreach-drafts-2026-11-22.md` §3 (the route to showing card identity, odds or values with permission).
 2. Phase 2 (unchanged): one price per graded cert from real peer trades, then vaulted Cards in a portfolio by address — inside the
    physical-cards prototype (`docs/physical/README.md`). Card identity for Courtyard still needs a data partnership.

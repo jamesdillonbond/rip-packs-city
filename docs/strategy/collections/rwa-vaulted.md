@@ -1,6 +1,8 @@
 # RWA Vaulted — collection roadmap (refreshed 2026-10-17, PT)
 > Dated snapshot; every number is a dated sample — re-derive before quoting. Canonical plan: [roadmap-2026-10-17.md](../roadmap-2026-10-17.md). Defects: [known-issues.md](../../reference/known-issues.md) (item text wins over this file).
 
+> **2026-12-13 update:** Trevor scoped vaulted-card gacha coverage; it lives as an /insights feature built from public chain data only, not as this collection slot. See [../features/gacha-and-vaulted-cards.md](../features/gacha-and-vaulted-cards.md). This slot is unchanged (`published: false`).
+
 ## Where it stands
 **A reserved placeholder slot with nothing behind it: no data, no lanes and no product.** It is the 8th entry in [lib/collections.ts](../../../lib/collections.ts):
 - `id: "rwa"`, label "RWA Vaulted", `chain: "rwa"`, `dbChain: null`, partner "Courtyard / Beezie"
