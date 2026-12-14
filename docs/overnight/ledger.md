@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-13 · 4:18 PM PT — ⚡ code — Fast Break Historic reader waits for the Stats totals (Dec 12 filed winner/best NULL)
+- **Why:** the 3:59 PM PT sync filed Dec 12 with five top performers but `winner_points` / `best_possible` NULL. Top Shot shows both (249.5 / 270); the totals render after "Top Performers", past the reader's fixed 2.2 s read.
+- **Code:** `lib/fast-break/topshot-sync.ts` Historic Stats read re-checks for up to ~4 s until both totals parse; new case in `__tests__/fast-break-historic-reader.test.ts` (failed on the old reader, passes now).
+- **Not shipped (needs Trevor):** migration making `fast_break_ingest_historic_results` keep a known total / legends when a re-read misses them (today a NULL overwrites). Auto mode refused the apply; patch saved to the project at `claude/patches/2026-12-13-historic-results-keep-known/`.
+- **Revert:** `git revert` this commit (reader only; no DB change).
+
 ### 2026-12-13 · 3:58 PM PT — 🗄 migration + ⚡ code + 🗄 data — Sealed TCGCSV: window widened to 5:57 PM PT; Magic Intro Packs are decks (Trevor: "Keep going and do it all")
 - **Migration `20261213235345_audit_20261213_sealed_tcgcsv_ingest_window_to_0157z`:** job 1020 now runs `7,17,27,37,47,57 0,1,21,22,23 * * *` UTC (1:07–5:57 PM PST, 30 ticks). The first Sunday walk ran out of window: Lorcana done, Magic at 394/459, four games untouched.
 - **Code:** `productType` sends "Intro Pack" and "Planeswalker Deck" to `deck` (a 60-card deck plus boosters), pinned by a test.
