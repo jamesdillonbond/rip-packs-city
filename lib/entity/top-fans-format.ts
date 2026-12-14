@@ -147,7 +147,8 @@ export function topFansSourceNote(urlSlug: string, source?: string | null): stri
   if (source === "aptos_census") {
     return "From every UFC Strike Moment on Aptos, by the wallet that holds it. A listed Moment counts for its seller. UFC Strike's own unsold stock and Moments still on Flow are left out."
   }
-  // The Dune full-holder census (12-14): every holder on Flow, not the wallets RPC walked — so the walked-wallet
+  // The Dune full-holder census (12-14): every holder on Flow, not the wallets RPC walked (the issuers' contract
+  // accounts are excluded via flowty_excluded_addresses, migration 20261214203421) — so the walked-wallet
   // note below ("won't appear") would now be FALSE for these four. Monthly, so say it is a snapshot.
   if (source === "dune_census") {
     const what = urlSlug === "disney-pinnacle" ? "pin" : "Moment"
