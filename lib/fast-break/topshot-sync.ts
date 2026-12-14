@@ -336,6 +336,43 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
     return { requirement_count: Number(h[1]), requirement: text.length >= 5 ? text : null };
   };
   const et = etNow();
+  // Since Run 4 (2026-11-30) a night's ?contest= is an opaque "contest-<uuid>", no longer
+  // "contest-run-nba-<mode>-<runStart>-<night>". Each date chip names its own contest in
+  // data-testid="fastbreak-day-contest-<uuid>", and the run id lives only in the page's embedded
+  // atlas.v1.Run objects (status 2 = live; mode 1 = Classic, 2 = Pro). RPC's contract keeps the
+  // "contest-run-nba-<mode>-<runStart>" prefix, rebuilt here from that run id.
+  // AN ENDED RUN (2026-12-13, live 9:47 PM PT): the moment a run's last slate goes final, Top Shot
+  // marks it status 3 and shows "No live NBA Classic run right now. Latest results from CLASSIC -
+  // RUN 4 - NBA 2026-27 SEASON." above the run's own chips ("WON Today" = its last night). Keyed on
+  // status 2 alone, the reader returned no_contest_id and the LAST NIGHT OF EVERY RUN never reached
+  // RPC (Classic and Pro Dec 13, both won). With no live run, take the run that line names.
+  const offseasonText = ((main().querySelector('[data-testid="fastbreak-offseason"]') || {}).textContent || "").replace(/\s+/g, " ").trim();
+  const latestRunName = (offseasonText.match(/Latest results from (.+?)\.?$/) || [])[1] || null;
+  // Read ONCE per sync: the page HTML is large, and the first Run-4 Pro sync (11-30) froze its tab
+  // mid-run (cause unconfirmed) while this scan ran once per chip.
+  let pageRun;
+  const scanRun = () => {
+    const want = new URLSearchParams(location.search).get("mode") === "pro" ? 2 : 1;
+    const h = document.documentElement.innerHTML.replace(/\\/g, "");
+    const runs = [];
+    for (const m of h.matchAll(/"id":"(run-nba-(classic|pro)-\d{4}-\d{2}-\d{2})"([^{}]*?)"mode":(\d+)/g)) {
+      const st = m[3].match(/"status":(\d+)/); if (!st || Number(m[4]) !== want) continue;
+      const nm = m[3].match(/"name":"([^"]*)"/);
+      const tail = h.slice(m.index + m[0].length, m.index + m[0].length + 400);
+      const ends = tail.match(/"endsAt":\{[^{}]*?"seconds":"\$n(\d+)"/);
+      runs.push({ id: m[1], status: Number(st[1]), name: nm ? nm[1] : null, endsAt: ends ? Number(ends[1]) : null });
+    }
+    return runs.find((r) => r.status === 2) || (latestRunName ? runs.find((r) => r.name === latestRunName) : null) || null;
+  };
+  const runOnPage = () => pageRun !== undefined ? pageRun : (pageRun = scanRun());
+  const liveRunPrefix = () => { const r = runOnPage(); return r ? "contest-" + r.id : null; };
+  // An ended run has no night after its end: its "Today" chip is its LAST night whatever the clock
+  // says. Past noon ET the morning rule below no longer moves "Today" back a day, so without this
+  // clamp the run's final night would be filed as a NEW night one day later, over a run that is over.
+  const endedRun = latestRunName ? runOnPage() : null;
+  const endedLast = endedRun && endedRun.status !== 2 && endedRun.endsAt
+    ? (() => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date((endedRun.endsAt - 1) * 1000)).map((x) => [x.type, x.value])); return p.year + "-" + p.month + "-" + p.day; })()
+    : null;
   // A chip's own text carries its date and the collector's result ("WON Mon, Nov 16"), so every
   // night is recorded from the label even if clicking it fails; the click only adds the objective.
   const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
@@ -346,7 +383,8 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
   };
   const strip = [...new Set(chips().map(norm))].map((l) => l.match(chipRe)).filter(Boolean);
   const todayG = strip.find((g) => g[2] === "Today");
-  const today = resolveToday(et.year + "-" + et.month + "-" + et.day, Number(et.hour), todayG ? todayG[1] || null : null, strip.filter((g) => g[2] !== "Today").map(namedDate));
+  const resolvedToday = resolveToday(et.year + "-" + et.month + "-" + et.day, Number(et.hour), todayG ? todayG[1] || null : null, strip.filter((g) => g[2] !== "Today").map(namedDate));
+  const today = endedLast && resolvedToday > endedLast ? endedLast : resolvedToday;
   const labelDate = (g) => (g[2] === "Today" ? today : namedDate(g));
   // A FINISHED night's view (2026-11-29, live): "Your Rank: 580th", "31pts", "LOST" + a tagline,
   // the target totals ("Assists" / "31", or "3-Pointers Made" / "11" + "3-Pointers Attempted" /
@@ -391,22 +429,7 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
   };
   const results = [];
   const nights = []; const byDate = new Map(); let runPrefix = null;
-  // Since Run 4 (2026-11-30) a night's ?contest= is an opaque "contest-<uuid>", no longer
-  // "contest-run-nba-<mode>-<runStart>-<night>". Each date chip names its own contest in
-  // data-testid="fastbreak-day-contest-<uuid>", and the run id lives only in the page's embedded
-  // atlas.v1.Run objects (status 2 = live; mode 1 = Classic, 2 = Pro). RPC's contract keeps the
-  // "contest-run-nba-<mode>-<runStart>" prefix, rebuilt here from that run id.
   const chipContest = (el) => { const t = (el.getAttribute("data-testid") || "").match(/^fastbreak-day-(contest-[a-z0-9-]+)$/); return t ? t[1] : null; };
-  // Read ONCE per sync: the page HTML is large, and the first Run-4 Pro sync (11-30) froze its tab
-  // mid-run (cause unconfirmed) while this scan ran once per chip.
-  let livePrefix;
-  const liveRunPrefix = () => livePrefix !== undefined ? livePrefix : (livePrefix = scanRunPrefix());
-  const scanRunPrefix = () => {
-    const want = new URLSearchParams(location.search).get("mode") === "pro" ? 2 : 1;
-    const h = document.documentElement.innerHTML.replace(/\\/g, "");
-    for (const m of h.matchAll(/"id":"(run-nba-(classic|pro)-\d{4}-\d{2}-\d{2})"[^{}]*?"status":(\d+)[^{}]*?"mode":(\d+)/g)) if (Number(m[3]) === 2 && Number(m[4]) === want) return "contest-" + m[1];
-    return null;
-  };
   for (const lab of [...new Set(chips().map(norm))]) {
     const g = lab.match(chipRe); const date = g && labelDate(g); if (!date || byDate.has(date)) continue;
     const night = { date, objective: null, status: g[1] ? g[1].toLowerCase().replace(" ", "_") : null };
@@ -430,6 +453,9 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
       }
     }
   }
+  // ?mode=classic alone opens the LAST league viewed (2026-12-13: it showed Historic's strip, so the
+  // reader found no NBA chip). Say so, instead of a no_contest_id that reads as "between runs".
+  if (!runPrefix && main().querySelector('[data-testid^="fastbreak-day-run-fb-historic-"]')) return JSON.stringify({ error: "historic_page_shown", hint: "open nbatopshot.com/fastbreak?league=nba&mode=classic (or mode=pro)" });
   if (!runPrefix) return JSON.stringify({ error: "no_contest_id" });
   nights.sort((a, b) => (a.date < b.date ? -1 : 1));
   const todayChip = chips().find((e) => /Today/.test(norm(e))); if (todayChip) { todayChip.click(); await sleep(2000); }

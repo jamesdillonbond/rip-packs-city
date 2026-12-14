@@ -499,3 +499,67 @@ ${card("ELIGIBLE", "#7", "Kris Dunn", { badge: "DAY TO DAY", title: "3 of 3 play
     })
   })
 })
+
+// 2026-12-13 9:47 PM PT, live: once a run's last slate goes final Top Shot marks the run status 3 and
+// shows "No live NBA Classic run right now. Latest results from CLASSIC - RUN 4 - …" above the run's
+// own chips. The reader took only a status-2 run, returned no_contest_id, and the LAST night of every
+// run (Classic and Pro Dec 13, both won) never reached RPC.
+describe("an ENDED run's last night", () => {
+  const endsAt = 1797224340 // 2026-12-13 23:59 ET, from the live atlas.v1.Run
+  const run = (id: string, name: string, status: number, mode: number) =>
+    String.raw`{\"$typeName\":\"atlas.v1.Run\",\"id\":\"${id}\",\"product\":2,\"league\":\"nba\",\"name\":\"${name}\",\"status\":${status},\"leaderboardId\":\"run:${id}\",\"mode\":${mode},\"startsAt\":{\"$typeName\":\"google.protobuf.Timestamp\",\"seconds\":\"$n1796040000\",\"nanos\":0},\"endsAt\":{\"$typeName\":\"google.protobuf.Timestamp\",\"seconds\":\"$n${endsAt}\",\"nanos\":0}}`
+  const embed = `<script>self.__next_f.push([1,"${[
+    run("run-nba-pro-2026-11-30", "PRO - RUN 4 - NBA 2026-27 SEASON", 3, 2),
+    run("run-nba-classic-2026-11-30", "CLASSIC - RUN 4 - NBA 2026-27 SEASON", 3, 1),
+    run("run-nba-classic-2026-11-16", "CLASSIC - RUN 3 - NBA 2026-27 SEASON", 3, 1),
+  ].join(",")}"])</script>`
+  async function sync(now: string, mode: "classic" | "pro", offseason: string | null) {
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent ?? "" },
+    })
+    history.replaceState(null, "", `?league=nba&mode=${mode}`)
+    document.head.innerHTML = embed
+    const chips: Array<[string, string, string]> = [
+      ["LOST Sat, Dec 12", "548b9878-a924-4d66-b36f-4677e1a62d9d", "Combine for 42 Field Goals Made + 75 Field Goals Attempted"],
+      ["WON Today", "38b7c5fb-5bd5-45cc-b908-40a1450542a3", "Combine for 120 Points"],
+    ]
+    document.body.innerHTML = `<main>${offseason ? `<p data-testid="fastbreak-offseason"><span>${offseason.split(".")[0]}</span>.${offseason.slice(offseason.indexOf(".") + 1)}</p>` : ""}${chips.map(([l, id]) => `<button role="tab" data-testid="fastbreak-day-contest-${id}">${l}</button>`).join("")}<div id="obj"></div></main>`
+    for (const b of document.querySelectorAll("main button")) b.addEventListener("click", () => {
+      const id = b.getAttribute("data-testid")!.replace("fastbreak-day-", "")
+      history.replaceState(null, "", `?league=nba&mode=${mode}&contest=${id}`)
+      document.getElementById("obj")!.textContent = chips.find(c => "contest-" + c[1] === id)![2]
+    })
+    vi.useFakeTimers({ now: new Date(now) })
+    const p: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+    await vi.runAllTimersAsync()
+    const out = JSON.parse(await p)
+    vi.useRealTimers()
+    document.head.innerHTML = ""
+    return out
+  }
+  const classicNote = "No live NBA Classic run right now. Latest results from CLASSIC - RUN 4 - NBA 2026-27 SEASON."
+
+  it("reads the run the offseason line names, dated by its chips (12:47 AM ET)", async () => {
+    const out = await sync("2026-12-14T05:47:00Z", "classic", classicNote)
+    expect(out.contest_id).toBe("contest-run-nba-classic-2026-11-30")
+    expect(out.today).toBe("2026-12-13")
+    expect(out.nights.map((n: { date: string; status: string }) => [n.date, n.status])).toEqual([["2026-12-12", "lost"], ["2026-12-13", "won"]])
+  })
+
+  it("never dates an ended run's 'Today' after the run's end, even past noon ET", async () => {
+    const out = await sync("2026-12-14T20:00:00Z", "classic", classicNote)
+    expect(out.today).toBe("2026-12-13")
+    expect(out.nights.some((n: { date: string }) => n.date === "2026-12-14")).toBe(false)
+  })
+
+  it("takes the Pro run on the Pro page, never the Classic one", async () => {
+    const out = await sync("2026-12-14T05:47:00Z", "pro", "No live NBA Pro run right now. Latest results from PRO - RUN 4 - NBA 2026-27 SEASON.")
+    expect(out.contest_id).toBe("contest-run-nba-pro-2026-11-30")
+  })
+
+  it("without the offseason line an ended run is still not taken as live", async () => {
+    const out = await sync("2026-12-14T05:47:00Z", "classic", null)
+    expect(out).toEqual({ error: "no_contest_id" })
+  })
+})
