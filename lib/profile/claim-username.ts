@@ -51,8 +51,9 @@ export async function claimUsernameFromTopShot(
   userId: string,
   topShotUsername: string | null | undefined,
   /** Deep audit A-1: false = the wallet is not proven for this account, so never WRITE a handle
-   *  (an existing handle is still reported). Defaults to true for callers that hold a proof. */
-  opts: { proven: boolean } = { proven: true },
+   *  (an existing handle is still reported). REQUIRED since 2026-12-15 (deep audit A-4): it used to
+   *  default to `{ proven: true }`, so a new caller that forgot it handed out handles with no proof. */
+  opts: { proven: boolean },
 ): Promise<ClaimOutcome> {
   const derived = handleFromTopShotUsername(topShotUsername)
   if (!derived.ok) return { claimed: false, reason: "unusable" }
@@ -195,13 +196,13 @@ export async function claimHandleForProvenWallet(
     if (error) return { claimed: false, reason: "error" }
     const name = (Array.isArray(data) ? data[0] : null)?.username
     if (typeof name !== "string" || !name.trim()) return { claimed: false, reason: "unusable" }
-    const first = await claimUsernameFromTopShot(db, userId, name.trim())
+    const first = await claimUsernameFromTopShot(db, userId, name.trim(), { proven: true })
     if (first.claimed || first.reason !== "taken" || !first.handle) return first
     // 2026-11-15 claim-then-release: handles go to the FIRST SAVER until verification
     // is easy (isWalletOwnedByUser), so a proof must be able to take a handle back
     // from an account that only got it by saving this wallet unproven.
     if (!(await releaseHandleFromUnprovenHolder(db, userId, addr, first.handle))) return first
-    return await claimUsernameFromTopShot(db, userId, name.trim())
+    return await claimUsernameFromTopShot(db, userId, name.trim(), { proven: true })
   } catch {
     return { claimed: false, reason: "error" }
   }

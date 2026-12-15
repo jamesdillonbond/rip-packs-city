@@ -67,6 +67,7 @@ interface PackRow {
   gross_ev: number | string | null
   value_ratio: number | string | null
   is_positive_ev: boolean | null
+  fmv_coverage_pct: number | string | null
   depletion_pct: number | null
   ev_depletion_pct: number | string | null
   edition_count: number | string | null
@@ -89,7 +90,7 @@ async function fetchPack(distId: string, collectionSlug: string | null): Promise
   const sb: any = createClient(url, key, { auth: { persistSession: false } })
   let q = sb
     .from("pack_table_rows")
-    .select("title, tier, retail_price_usd, ev_pack_price, pack_ev, gross_ev, value_ratio, is_positive_ev, depletion_pct, ev_depletion_pct, edition_count, secondary_ask, secondary_available, ev_snapshotted_at, collection_slug")
+    .select("title, tier, retail_price_usd, ev_pack_price, pack_ev, gross_ev, value_ratio, is_positive_ev, fmv_coverage_pct, depletion_pct, ev_depletion_pct, edition_count, secondary_ask, secondary_available, ev_snapshotted_at, collection_slug")
     .eq("dist_id", distId)
     .limit(1)
   if (collectionSlug) q = q.eq("collection_slug", collectionSlug)
@@ -272,10 +273,16 @@ export async function GET(req: NextRequest) {
   const packEv = grossEv !== null && secondaryAskAnchor !== null ? grossEv - secondaryAskAnchor : null
   const valueRatio = grossEv !== null && secondaryAskAnchor !== null ? grossEv / secondaryAskAnchor : null
   const isPositive = packEv !== null && packEv > 0
-  const hasVerdict = secondaryAskAnchor !== null && !evStale && !evSurvivorBiased && packEv !== null
+  // Coverage gate (2026-12-15 deep audit C-2) — the SAME 80% floor the pack page applies
+  // (`coverageOk`, COVERAGE_FLOOR). Below it the EV is a lower bound priced partly from
+  // nothing, so the unfurl must not paint it as a green/red verdict: Origins Case (dist
+  // 8968) carried is_positive_ev at 29% coverage. Unknown coverage is not OK (page rule).
+  const fmvCoverage = num(row?.fmv_coverage_pct)
+  const coverageOk = fmvCoverage !== null && fmvCoverage >= 80
+  const hasVerdict = secondaryAskAnchor !== null && !evStale && !evSurvivorBiased && coverageOk && packEv !== null
   const depletion = row?.depletion_pct ?? null
 
-  const verdictLabel = secondaryAskAnchor === null ? "NO ASK" : evStale ? "EV STALE" : evSurvivorBiased ? "EV N/A" : packEv === null ? "EV PENDING" : isPositive ? "+EV" : "−EV"
+  const verdictLabel = secondaryAskAnchor === null ? "NO ASK" : evStale ? "EV STALE" : evSurvivorBiased ? "EV N/A" : packEv === null ? "EV PENDING" : !coverageOk ? "EV N/A" : isPositive ? "+EV" : "−EV"
   const verdictColor = !hasVerdict ? "#9CA3AF" : isPositive ? "#10B981" : "#EF4444"
   const verdictBg = !hasVerdict ? "rgba(156,163,175,0.10)" : isPositive ? "rgba(16,185,129,0.10)" : "rgba(239,68,68,0.10)"
   const verdictBorder = !hasVerdict ? "rgba(156,163,175,0.25)" : isPositive ? "rgba(16,185,129,0.30)" : "rgba(239,68,68,0.30)"

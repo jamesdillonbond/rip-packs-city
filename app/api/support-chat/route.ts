@@ -4594,6 +4594,9 @@ async function executeToolInner(
         rows.sort((a: any, b: any) =>
           (b.estimate_quality === "tight" ? 1 : 0) - (a.estimate_quality === "tight" ? 1 : 0) ||
           Number(b.discount_pct ?? 0) - Number(a.discount_pct ?? 0));
+        // 2026-12-15 deep audit E-2: `total` below counts the rows RETURNED; say when more exist
+        // (more matches than `limit`, or the board read itself hit its fetch cap).
+        const boardTotalIsCapped = rows.length > limit || (data ?? []).length >= boardFetch;
         rows = rows.slice(0, limit);
         if (rows.length > 0) {
           const serialMeta = await fetchEditionMetadata(supabase, tsUuid, rows.map((r: any) => r.external_id));
@@ -4609,6 +4612,7 @@ async function executeToolInner(
             // that they are still there.
             note: `Top Shot only. Every row is listed BELOW its serial-FMV. serial_fmv_usd is the per-serial estimate; estimate_quality='tight' is more reliable than 'coarse'. fmv on these rows is authoritative. ${feedNote}`,
             total: rows.length,
+            total_is_capped: boardTotalIsCapped,
             rows: rows.map((r: any) => ({
               editionKey: r.external_id ?? r.edition_key ?? null,
               player: r.player_name,
@@ -6838,6 +6842,8 @@ async function executeToolInner(
             status: "ok",
             player_query: player,
             total: rows.length,
+            // 2026-12-15 deep audit E-2: the read is capped at 400 editions, so a full page is a floor.
+            total_is_capped: (pe ?? []).length >= 400,
             editions: rows.slice(0, 40),
             note: "Top Shot editions for this player carrying a matched badge. The *_indexed_usd figures are snapshot fields, not live asks and not FMV — call get_fmv / get_edition_listings for a value or a live floor.",
           };

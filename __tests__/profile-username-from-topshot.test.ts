@@ -157,7 +157,7 @@ describe("claimUsernameFromTopShot — the three DB rules", () => {
 
   it("claims a free handle", async () => {
     const { db, calls } = makeDb({ existing: null })
-    const r = await claimUsernameFromTopShot(db, "u-1", "Rigged")
+    const r = await claimUsernameFromTopShot(db, "u-1", "Rigged", { proven: true })
     expect(r).toEqual({ claimed: true, handle: "rigged" })
     expect(calls.upserts[0]).toMatchObject({ user_id: "u-1", username: "rigged" })
   })
@@ -166,7 +166,7 @@ describe("claimUsernameFromTopShot — the three DB rules", () => {
     // Their handle is their identity and the URL other people have shared. This
     // path re-runs every time a collector refreshes their collection.
     const { db, calls } = makeDb({ existing: { username: "chosen-by-hand" } })
-    const r = await claimUsernameFromTopShot(db, "u-1", "Rigged")
+    const r = await claimUsernameFromTopShot(db, "u-1", "Rigged", { proven: true })
     expect(r).toEqual({ claimed: false, reason: "already_set", handle: "chosen-by-hand" })
     expect(calls.upserts).toHaveLength(0)
   })
@@ -175,7 +175,7 @@ describe("claimUsernameFromTopShot — the three DB rules", () => {
     // Silently handing someone `rigged2` presents a consolation prize as their
     // name. 23505 is the UNIQUE(username) index.
     const { db } = makeDb({ existing: null, writeError: { code: "23505" } })
-    const r = await claimUsernameFromTopShot(db, "u-1", "Rigged")
+    const r = await claimUsernameFromTopShot(db, "u-1", "Rigged", { proven: true })
     expect(r).toEqual({ claimed: false, reason: "taken", handle: "rigged" })
   })
 
@@ -184,7 +184,7 @@ describe("claimUsernameFromTopShot — the three DB rules", () => {
     // collides with their OWN row's value — reported as "taken", an outcome
     // invented from a transient error.
     const { db, calls } = makeDb({ readError: { message: "timeout" } })
-    const r = await claimUsernameFromTopShot(db, "u-1", "Rigged")
+    const r = await claimUsernameFromTopShot(db, "u-1", "Rigged", { proven: true })
     expect(r).toEqual({ claimed: false, reason: "error" })
     expect(calls.upserts).toHaveLength(0)
   })
@@ -193,13 +193,13 @@ describe("claimUsernameFromTopShot — the three DB rules", () => {
     // Measured: 1 of 21 collectors had saved wallets and no profile_bio row. An
     // UPDATE would match zero rows and report success.
     const { db, calls } = makeDb({ existing: null })
-    await claimUsernameFromTopShot(db, "u-2", "Nemi")
+    await claimUsernameFromTopShot(db, "u-2", "Nemi", { proven: true })
     expect(calls.upserts[0]).toHaveProperty("user_id", "u-2")
   })
 
   it("reports a non-unique write failure as an error, not as taken", async () => {
     const { db } = makeDb({ existing: null, writeError: { code: "57014" } })
-    expect(await claimUsernameFromTopShot(db, "u-1", "Rigged")).toEqual({
+    expect(await claimUsernameFromTopShot(db, "u-1", "Rigged", { proven: true })).toEqual({
       claimed: false,
       reason: "error",
     })
@@ -211,7 +211,7 @@ describe("claimUsernameFromTopShot — the three DB rules", () => {
         throw new Error("db exploded")
       },
     }
-    expect(await claimUsernameFromTopShot(exploding, "u-1", "Rigged")).toEqual({
+    expect(await claimUsernameFromTopShot(exploding, "u-1", "Rigged", { proven: true })).toEqual({
       claimed: false,
       reason: "error",
     })
@@ -220,7 +220,7 @@ describe("claimUsernameFromTopShot — the three DB rules", () => {
   it("does not write at all for an unusable name", async () => {
     const { db, calls } = makeDb({ existing: null })
     for (const bad of ["edit", "@!", null]) {
-      const r = await claimUsernameFromTopShot(db, "u-1", bad)
+      const r = await claimUsernameFromTopShot(db, "u-1", bad, { proven: true })
       expect(r).toEqual({ claimed: false, reason: "unusable" })
     }
     expect(calls.upserts).toHaveLength(0)

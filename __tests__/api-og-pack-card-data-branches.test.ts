@@ -89,9 +89,37 @@ const HEALTHY = {
   secondary_available: true,
   depletion_pct: 55,
   collection_slug: "nba_top_shot",
+  // 2026-12-15: the card now applies the pack page's 80% coverage floor (deep audit C-2),
+  // so a healthy pack states full coverage. Premise re-pin, not an inversion.
+  fmv_coverage_pct: 100,
 }
 
 const TS = "?distId=5020&collection=nba-top-shot"
+
+// 2026-12-15 deep audit C-2: Origins Case (dist 8968) carried is_positive_ev at 29% FMV
+// coverage; the pack page renders that neutral with a caveat, the unfurl painted it green.
+describe("/api/og/pack — the coverage gate", () => {
+  it("does NOT paint +EV when under 80% of the pool is priced", async () => {
+    mockDb({ pack: { ...HEALTHY, fmv_coverage_pct: 29 } })
+    const el = await render(TS)
+    const text = ogText(el)
+    expect(text).not.toContain("+EV")
+    expect(text).not.toContain("3.00x")
+    expect(text).toContain("EV N/A")
+    expect(usesColor(el, "#10B981")).toBe(false)
+  })
+
+  it("unknown coverage is not a verdict either (the page's rule)", async () => {
+    mockDb({ pack: { ...HEALTHY, fmv_coverage_pct: null } })
+    const text = ogText(await render(TS))
+    expect(text).not.toContain("+EV")
+  })
+
+  it("exactly 80% keeps the verdict (the floor is inclusive, as on the page)", async () => {
+    mockDb({ pack: { ...HEALTHY, fmv_coverage_pct: 80 } })
+    expect(ogText(await render(TS))).toContain("+EV")
+  })
+})
 
 describe("/api/og/pack — the verdict", () => {
   it("renders a +EV verdict with the ratio when value beats the live ask", async () => {

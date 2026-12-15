@@ -28,12 +28,21 @@
 //  · RESPONSES CAN ARRIVE OUT OF ORDER. Each request carries a sequence number
 //    and a stale response is dropped, so a slow "li" cannot overwrite a fast
 //    "lillard". Debounced at 180ms.
+//
+//  · A PASTED WALLET IS NOT A CATALOG MISS (2026-12-15 deep audit F-1). The
+//    header box is the first input on every page, so collectors paste wallet
+//    addresses into it; the catalog has no wallet rows, so it dead-ended at
+//    "No matches for 0x…". When the query is a supported address (lib/address,
+//    any chain — never a bare toLowerCase), the FIRST option is "Look up this
+//    wallet", to the same /share/<wallet> page the home-page wallet box opens.
+//    The address is passed through untouched (Solana keys are case-sensitive).
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useNarrowViewport } from "@/lib/hooks/use-narrow-viewport";
 import { searchKindLabel } from "@/lib/search/href";
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media";
+import { isSupportedAddress } from "@/lib/address";
 
 interface Hit {
   kind: string;
@@ -115,6 +124,24 @@ export default function GlobalSearch() {
 
   const showPanel = open && trimmed.length >= 2;
 
+  const walletHit: Hit | null = useMemo(
+    () =>
+      isSupportedAddress(trimmed)
+        ? {
+            kind: "wallet",
+            label: "Look up this wallet →",
+            sublabel: null,
+            href: "/share/" + encodeURIComponent(trimmed),
+            collection: "",
+            collectionName: trimmed,
+            thumbnailUrl: null,
+            editionCount: null,
+          }
+        : null,
+    [trimmed],
+  );
+  const shown: Hit[] = useMemo(() => (walletHit ? [walletHit, ...hits] : hits), [walletHit, hits]);
+
   function go(hit: Hit | undefined) {
     if (!hit) return;
     setOpen(false);
@@ -124,21 +151,21 @@ export default function GlobalSearch() {
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "Escape") { setOpen(false); return; }
-    if (!showPanel || hits.length === 0) return;
-    if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => Math.min(i + 1, hits.length - 1)); }
+    if (!showPanel || shown.length === 0) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => Math.min(i + 1, shown.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
-    else if (e.key === "Enter") { e.preventDefault(); go(hits[active]); }
+    else if (e.key === "Enter") { e.preventDefault(); go(shown[active]); }
   }
 
   const panel = useMemo(() => {
-    if (status === "loading" && hits.length === 0) {
+    if (status === "loading" && shown.length === 0) {
       return <Msg>Searching…</Msg>;
     }
-    if (status === "error") {
+    if (status === "error" && !walletHit) {
       // Distinct from "no results" on purpose.
       return <Msg tone="error">Search is unavailable right now. Try again in a moment.</Msg>;
     }
-    if (status === "ok" && hits.length === 0) {
+    if (status === "ok" && shown.length === 0) {
       return (
         <div style={{ padding: "12px 14px" }}>
           <div style={{ fontFamily: monoFont, fontSize: 12, color: "var(--rpc-text-secondary)" }}>
@@ -164,7 +191,7 @@ export default function GlobalSearch() {
         </div>
       )}
       <ul id="rpc-gs-listbox" role="listbox" aria-label="Search results" style={{ listStyle: "none", margin: 0, padding: 4, maxHeight: 420, overflowY: "auto" }}>
-        {hits.map((h, i) => (
+        {shown.map((h, i) => (
           <li key={h.kind + h.href}>
             <button
               type="button"
@@ -198,7 +225,7 @@ export default function GlobalSearch() {
                   {h.label}
                 </span>
                 <span style={{ display: "block", fontFamily: monoFont, fontSize: 9, letterSpacing: "0.08em", color: "var(--rpc-text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {searchKindLabel(h.kind, h.collection === "disney-pinnacle", h.collection === "panini-blockchain")}
+                  {h.kind === "wallet" ? "Wallet" : searchKindLabel(h.kind, h.collection === "disney-pinnacle", h.collection === "panini-blockchain")}
                   {" · "}
                   {h.collectionName}
                   {h.sublabel ? " · " + h.sublabel : ""}
@@ -211,7 +238,7 @@ export default function GlobalSearch() {
       </ul>
       </>
     );
-  }, [status, hits, active, trimmed, meta]);
+  }, [status, shown, walletHit, active, trimmed, meta]);
 
   return (
     <div ref={boxRef} style={{ position: "relative", flex: "0 1 320px", minWidth: 110 }}>
@@ -231,7 +258,7 @@ export default function GlobalSearch() {
         aria-haspopup="listbox"
         aria-expanded={!!showPanel}
         aria-controls="rpc-gs-listbox"
-        aria-activedescendant={showPanel && active >= 0 && active < hits.length ? `rpc-gs-opt-${active}` : undefined}
+        aria-activedescendant={showPanel && active >= 0 && active < shown.length ? `rpc-gs-opt-${active}` : undefined}
         className="rpc-gs-input"
         onChange={(e) => { setQ(e.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)}

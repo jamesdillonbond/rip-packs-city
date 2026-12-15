@@ -221,3 +221,33 @@ describe("GlobalSearch", () => {
     expect(container.textContent).toContain("CHARACTER")
   })
 })
+
+// 2026-12-15 deep audit F-1: a wallet pasted into the header box dead-ended at
+// "No matches for 0x…" — the catalog holds no wallet rows. A supported address
+// must offer the wallet page first, never conclude there is nothing.
+describe("GlobalSearch — a pasted wallet", () => {
+  it("offers 'Look up this wallet' to /share/<wallet> instead of 'No matches'", async () => {
+    const { container, findByText, queryByText } = render(<GlobalSearch />)
+    type(container.querySelector("input")!, "0xd5fbc5cf7d1e7dd2")
+    expect(await findByText(/Look up this wallet/)).toBeTruthy()
+    expect(queryByText(/No matches for/)).toBeNull()
+    fireEvent.click(container.querySelector('[role="option"]')!)
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/share/0xd5fbc5cf7d1e7dd2"))
+  })
+
+  it("keeps a case-sensitive Solana key exactly as typed", async () => {
+    const key = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU"
+    const { container, findByText } = render(<GlobalSearch />)
+    type(container.querySelector("input")!, key)
+    expect(await findByText(/Look up this wallet/)).toBeTruthy()
+    fireEvent.click(container.querySelector('[role="option"]')!)
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/share/" + key))
+  })
+
+  it("a plain word gets no wallet row (no-change control)", async () => {
+    const { container, findByText, queryByText } = render(<GlobalSearch />)
+    type(container.querySelector("input")!, "lillard")
+    expect(await findByText(/No matches for/)).toBeTruthy()
+    expect(queryByText(/Look up this wallet/)).toBeNull()
+  })
+})
