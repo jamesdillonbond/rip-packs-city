@@ -30,3 +30,7 @@
 - Measured now (warm): `metallic-gold-le` 1.27 s, `holo-icon` 0.32 s end to end; the sparse step alone 6,325 buffers / 15 ms (1,023 index-only probes, 70 heap fetches). Cold, the 5,000-row heap read plus ~6k index pages can pass the function's 8 s `statement_timeout` at 3–5 AM PT. Readers were not affected: both failures were ISR revalidations, and the last-good copy (≤ 2 h) is served.
 - Disposition: **#266 stays open as a watch** (2 groups in ~12 h vs ~24/day before the fix). If wide Top Shot sets keep timing out more than ~2/day, the lever is to make the 5,000-row first pass index-only (it needs only `edition_id` + `sold_at` to decide), not a higher timeout. Not changed today.
 - Candidate 2 (`rpc-candy-wmc-ghost-purge`): agreed, watch at the monitor's 3-of-10 rule.
+
+## ✅ GHOST PURGE (job 201) FIXED 12-15 ~9:45 AM PT (Claude Code cloud, autonomous pass) — `20261215174115`
+
+- The kills (12-14, 12-15 1:10 AM PT, exactly 120 s) were the function's own `statement_timeout=120s`. The duplicate scan alone measured 57.7 s at ~9:40 AM PT (1.11M buffers, 302k heap fetches) with 140 duplicated Candy moments waiting. Raised to 300 s (body unchanged). Read the 1:10 AM PT 12-16 run. The `get_set_activity` half of this filing stays with #266 (Trevor: 12-16).

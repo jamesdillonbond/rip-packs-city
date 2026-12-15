@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-15 · 9:41 AM PT — 🗄 migration — Candy ghost purge's own timeout 120 s → 300 s (job 201 killed at 120 s two nights running; ghosts accumulating)
+- **Found:** job 201 `rpc-candy-wmc-ghost-purge` (1:10 AM PT, postgres) killed at exactly 120 s on 12-14 and 12-15 in its duplicate-moment scan; 12-08..12-13 ran 18–85 s. The 120 s is the function's own `statement_timeout` (postgres sets none). Measured ~9:40 AM PT: the scan alone 57.7 s, 1.11M buffers, 302k heap fetches, and **140** moments with a second Candy row (7 when written, 11-19).
+- **What:** `20261215174115` — `ALTER FUNCTION purge_candy_wmc_ghost_rows() SET statement_timeout = '300s'` (guard raised, not stripped; body md5 `4fe88862…` unchanged and asserted; ACL unchanged).
+- **Watch:** 1:10 AM PT 12-16 run succeeds and deletes the backlog (the function returns the count); 140 duplicated moments → ~0. If the scan keeps growing, the next lever is cutting heap fetches (scan only recently changed Candy rows), not another raise.
+- **Revert:** `ALTER FUNCTION public.purge_candy_wmc_ghost_rows() SET statement_timeout = '120s';`
+
 ### 2026-12-15 · 9:31 AM PT — 🗄 migration — heavy-wallet pack-history cache gets a 420 s run budget and walks its keys stalest-first (jobid 1033 killed at 600 s twice)
 - **Found:** jobid 1033 (`rpc-heavy-wallet-pack-history-cache`, cron_heavy 600 s) killed at 600 s at 10:23 PM PT 12-14 and 2:23 AM PT 12-15 (`WITH buy_src`); the 2:23 AM kill was in a quiet window (2 failures of 551 pg_cron runs 2:15–2:35 AM PT). Other runs 141–296 s. A kill refreshes nothing and writes no `pipeline_runs` row. The function had no budget and a fixed key order.
 - **What:** `20261215173122` — md5-asserted splice (base `cc960ba7…`, after `5de9209f…`): past 420 s the remaining keys are skipped and counted (every wallet still visited, so the end-of-run DELETE never drops a skipped heavy wallet); keys ordered by `wallet_pack_history_cache.computed_at ASC NULLS FIRST` so a skipped key leads next tick; `extra` gains `stopped_early` / `skipped` / `budget_s`. ACLs unchanged (anon/authenticated none, cron_heavy kept); R118 check still 0.
