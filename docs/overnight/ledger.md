@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 5:02 PM PT — 🚀 code + ⚙ config — gacha lane wired to verified Dune query 9304703 (board still staged)
+- Dune connector back. Saved non-temp query 9304703: its 12-05 pack-contract rows equal 9297858 exactly (90,338 Cards · $1,102,676 · 86,616 sold back · $830,677 → 75.3 %); a days_back=3 run cost 2.3 credits (medium). Cycle usage before: 1,448 of 4,000.
+- Vercel env `GACHA_COHORTS_QUERY_ID=9304703` (production, plain). Code: the verified SQL replaces the draft in `lib/dune/gacha-onchain-cohorts.ts`; 9304703 added to dune-proxy's allowlist (index.ts + wrangler.toml var); new `.github/workflows/gacha-onchain-cohorts.yml` (daily 2:53 AM PST, dispatch `days_back`). `GACHA_ONCHAIN_PUBLIC` stays false until the backfill lands.
+- Revert: delete the Vercel env var; revert the commit "gacha: wire the lane to Dune 9304703" (find by message); remove 9304703 from the worker var and redeploy.
+
 ### 2026-12-14 · 3:12 PM PT — 🗄 migration + 🚀 code — on-chain gacha returns board built INERT (Trevor: "Build it inert now"); not live, not scheduled
 - Migration `20261214223641_audit_20261214_gacha_onchain_cohorts`: table `gacha_onchain_cohorts` (RLS on, anon SELECT, empty), view `v_insights_gacha_onchain_weekly` (security_invoker), `dune_budget_allocation` row `gacha-onchain-cohorts-dune` **enabled = false**. Verified after: `check_public_security_invariants()` 0 rows, anon has no INSERT, view `security_invoker=on`.
 - Code: lane `/api/cron/gacha-onchain-cohorts-dune` (inert until `GACHA_COHORTS_QUERY_ID` is set; unscheduled), `/insights/gacha` + `/api/public/insights/gacha` behind new `GACHA_ONCHAIN_PUBLIC = false` (noindex; no sitemap/hub/menu link; smoke-listed because it answers anon). Dune SQL is a DRAFT never run — the Dune connector is signed out. Go-live steps: `docs/strategy/features/gacha-and-vaulted-cards.md` § "Go-live".
