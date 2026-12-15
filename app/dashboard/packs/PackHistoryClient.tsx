@@ -15,7 +15,7 @@ import InlineWalletSave from "@/components/dashboard/InlineWalletSave"
 import UnclaimedRewardCard from "@/components/profile/UnclaimedRewardCard"
 import { fmtUsd, relativeTime } from "@/lib/dashboard/format"
 import { currencySuffix, displayCurrency, isUsdPegged } from "@/lib/usd-format"
-import { packCoverage, collectionPlWithheld, PACK_FILTER_DEFAULTS, packFilterForStatus, packFilterParams, packFiltersNarrow, packTierOptions, packFiltersFromUrl, packFiltersHref, packSortForTab, type PackFilterState, type PackTabTotals } from "@/lib/packs-wallet-view-format"
+import { packCoverage, collectionPlWithheld, PACK_FILTER_DEFAULTS, packFilterForStatus, packFilterParams, packFiltersNarrow, packTierOptions, packFiltersFromUrl, packFiltersHref, packSortForTab, packHistoryCacheNote, type PackFilterState, type PackTabTotals, type PackHistoryCacheStamp } from "@/lib/packs-wallet-view-format"
 import PackFilterBar from "@/components/packs/PackFilterBar"
 import { heldPacksCaption, pullsHeldLine, packHeldFmvLabel, packHeldPullsLabel, packValueLabel, packBuyLabel, packIdentityNote, packInferredAcquisitionLine, packMarketLabel, packPullLabel, packPullSerialLabel, packsRippedCaption, packsSoldCaption, spentCaption, type HeldPackValue } from "@/lib/packs-wallet-view-format"
 import Link from "next/link"
@@ -183,6 +183,8 @@ interface History {
   /** When this wallet's holdings were last read from Dapper's pack index. An explicit null
    *  means never; an absent key is an older payload. See lib/packs/pack-sync-state.ts. */
   identity_sync?: PackIdentitySync | null
+  /** 2026-12-14: present when the route served a heavy wallet's precomputed copy. */
+  cache?: PackHistoryCacheStamp | null
 }
 
 /** The RPC buckets buys/sells by sale_currency and labels a NULL currency
@@ -705,6 +707,13 @@ export default function PackHistoryClient() {
             tabTotal={history?.tab_totals?.tab_packs ?? null}
             onClear={clearFilters}
           />
+        )}
+
+        {/* 2026-12-14: a heavy wallet's first page may be the precomputed copy -- say when it is from. */}
+        {activeWallet && history && !historyLoading && !historyError && packHistoryCacheNote(history.cache) && (
+          <div data-testid="pack-history-cache-note" style={{ fontFamily: monoFont, fontSize: 11, color: "var(--rpc-text-muted)" }}>
+            {packHistoryCacheNote(history.cache)}
+          </div>
         )}
 
         {/* 2026-12-11: a pack read still under way is said so, above the table. The response

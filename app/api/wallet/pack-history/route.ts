@@ -53,6 +53,8 @@ const TIER_RE = /^[a-z0-9][a-z0-9 _-]{0,29}$/
 // carry no deadline of their own.
 export const PACK_HISTORY_READ_BUDGET_MS = 20_000
 export const maxDuration = 30
+// A heavy wallet's precomputed first page is served when younger than this (refreshed every 2 h).
+export const PACK_HISTORY_CACHE_FRESH_SECONDS = 3 * 60 * 60
 
 export async function GET(req: NextRequest) {
   let user
@@ -166,20 +168,49 @@ export async function GET(req: NextRequest) {
     }
   })
 
+  const rpcArgs = {
+    p_wallet: wallet,
+    p_collection_slug: collectionSlug,
+    p_status: status,
+    p_limit: limit,
+    p_offset: offset,
+    p_search: searchRaw || null,
+    p_tier: tierRaw || null,
+    p_outcome: outcomeRaw && outcomeRaw !== "all" ? outcomeRaw : null,
+    p_sort: sortRaw || null,
+  }
+
+  // 2026-12-14 (migration 20261215060000): a HEAVY wallet's first pages (>= 10,000 opened packs -- rigged's
+  // Opened tab read 45-117 s against the 20 s budget) are precomputed every 2 h. A fresh copy (< 3 h) is
+  // served as is; an older one only when the live read fails. Either way the response says when it was
+  // computed (`cache`), never passing it off as live. A failed cache read just falls through to live.
+  let cached: { result: Record<string, unknown>; computed_at: string; age_seconds: number } | null = null
   try {
-    const { data, error } = await boundedRead(sb.rpc("get_wallet_pack_history", {
-      p_wallet: wallet,
-      p_collection_slug: collectionSlug,
-      p_status: status,
-      p_limit: limit,
-      p_offset: offset,
-      p_search: searchRaw || null,
-      p_tier: tierRaw || null,
-      p_outcome: outcomeRaw && outcomeRaw !== "all" ? outcomeRaw : null,
-      p_sort: sortRaw || null,
-    }), "api/wallet/pack-history/get_wallet_pack_history", PACK_HISTORY_READ_BUDGET_MS)
+    const { data: c, error: cErr } = await boundedRead(sb.rpc("read_wallet_pack_history_cache", rpcArgs),
+      "api/wallet/pack-history/read_wallet_pack_history_cache", 3_000)
+    if (cErr) console.error("[wallet/pack-history] cache read", cErr.message)
+    else if (c && typeof c === "object" && c.result) cached = c
+  } catch (err) {
+    console.error("[wallet/pack-history] cache read threw", err instanceof Error ? err.message : String(err))
+  }
+  if (cached && cached.age_seconds < PACK_HISTORY_CACHE_FRESH_SECONDS) {
+    return NextResponse.json(
+      { ...cached.result, cache: { computed_at: cached.computed_at, age_seconds: cached.age_seconds, stale: false } },
+      { headers: { "Cache-Control": "no-cache, no-store, must-revalidate" } },
+    )
+  }
+
+  try {
+    const { data, error } = await boundedRead(sb.rpc("get_wallet_pack_history", rpcArgs),
+      "api/wallet/pack-history/get_wallet_pack_history", PACK_HISTORY_READ_BUDGET_MS)
     if (error) {
       console.error("[wallet/pack-history]", error.message)
+      if (cached) {
+        return NextResponse.json(
+          { ...cached.result, cache: { computed_at: cached.computed_at, age_seconds: cached.age_seconds, stale: true } },
+          { headers: { "Cache-Control": "no-cache, no-store, must-revalidate" } },
+        )
+      }
       return apiErrorResponse(error, "api/wallet/pack-history");
     }
     return NextResponse.json(data ?? {}, {

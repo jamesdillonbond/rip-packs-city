@@ -68,6 +68,12 @@ export const SUPERSEDED: Record<string, { by: string; job: string }> = {
     by: "20261215055812_audit_20261214_match_reconstructed_rips_job_runs_as_cron_heavy_single_statement.sql",
     job: "rpc-match-reconstructed-rips",
   },
+  // 2026-12-14 ~10:20 PM PT: same shape, same fix -- rescheduled as cron_heavy one statement before it ever ran
+  // on schedule (the one-off fill that did run was unscheduled in the same migration).
+  "20261215055359_audit_20261214_wallet_pack_history_cache_for_heavy_wallets.sql": {
+    by: "20261215061415_audit_20261214_heavy_wallet_pack_history_cache_job_runs_as_cron_heavy.sql",
+    job: "rpc-heavy-wallet-pack-history-cache",
+  },
 }
 
 describe("a pg_cron command scheduled by a migration is ONE statement (no SET-prefix, no `a; b`)", () => {

@@ -48,6 +48,8 @@ import {
   packTierOptions,
   packFiltersNarrow,
   packFilterParams,
+  packHistoryCacheNote,
+  type PackHistoryCacheStamp,
   packFiltersFromUrl,
   packFiltersHref,
   packSortForTab,
@@ -159,6 +161,8 @@ interface History {
     packs?: number | null
     last_error?: string | null
   } | null
+  /** 2026-12-14: present when the route served a heavy wallet's precomputed copy. */
+  cache?: PackHistoryCacheStamp | null
 }
 
 const PAGE_SIZE = 25
@@ -779,7 +783,10 @@ export default function WalletPacksView({ collection, wallet: walletProp, wallet
             index. Say how fresh that is instead of letting the tab read as
             complete. */}
         {history && !loading && !error && (
-          <span style={{ fontFamily: mono, fontSize: 10, color: "var(--rpc-text-muted)" }}>{identitySyncNote(history.identity_sync)}</span>
+          <span style={{ fontFamily: mono, fontSize: 10, color: "var(--rpc-text-muted)" }}>
+            {identitySyncNote(history.identity_sync)}
+            {packHistoryCacheNote(history.cache) ? <><br />{packHistoryCacheNote(history.cache)}</> : null}
+          </span>
         )}
         <Link href="/dashboard/packs" className="rpc-chip" style={{ color: accentText(accent), borderColor: accent }}>
           Full pack history + lifecycle →

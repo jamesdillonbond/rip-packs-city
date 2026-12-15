@@ -8,7 +8,9 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 // 400s, slug normalization (hyphen↔DB form), the limit clamp, the verify-lookup
 // 500, and the RPC error + thrown-RPC 500 legs.
 
-const state: { user: any; owned: any; rpc: any; rpcParams: any; rpcThrows: boolean } = {
+const state: { user: any; owned: any; rpc: any; rpcParams: any; rpcThrows: boolean; cacheRpc: any; liveCalls: number } = {
+  cacheRpc: null,
+  liveCalls: 0,
   user: null,
   owned: { data: [], error: null },
   rpc: { data: null, error: null },
@@ -25,6 +27,8 @@ vi.mock("@/lib/supabase", () => {
     supabaseAdmin: {
       from: () => b,
       rpc: async (_fn: string, params: any) => {
+        if (_fn === "read_wallet_pack_history_cache" && state.cacheRpc) return state.cacheRpc
+        if (_fn === "get_wallet_pack_history") state.liveCalls++
         state.rpcParams = params
         if (state.rpcThrows) throw new Error("rpc exploded")
         return state.rpc
@@ -59,6 +63,8 @@ beforeEach(() => {
   state.rpc = { data: null, error: null }
   state.rpcParams = null
   state.rpcThrows = false
+  state.cacheRpc = null
+  state.liveCalls = 0
   afterCalls.length = 0
 })
 
@@ -212,5 +218,47 @@ describe("GET /api/wallet/pack-history", () => {
     const res = await GET(req("https://t/api/wallet/pack-history?wallet=0xabc"))
     expect(res.status).toBe(500)
     expect((await res.json()).error).not.toContain("rpc exploded")
+  })
+})
+
+describe("heavy-wallet cache (2026-12-14)", () => {
+  const copy = (age: number) => ({
+    data: { result: { total_count: 35442, packs: [] }, computed_at: "2026-12-15T06:23:00Z", age_seconds: age },
+    error: null,
+  })
+  it("serves a fresh precomputed copy without the live read, and says it is one", async () => {
+    verified()
+    state.cacheRpc = copy(600)
+    const res = await GET(req("https://t/api/wallet/pack-history?wallet=0xabc&status=ripped"))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.total_count).toBe(35442)
+    expect(body.cache).toEqual({ computed_at: "2026-12-15T06:23:00Z", age_seconds: 600, stale: false })
+    expect(state.liveCalls).toBe(0)
+  })
+  it("an old copy is not served while the live read works", async () => {
+    verified()
+    state.cacheRpc = copy(4 * 3600)
+    state.rpc = { data: { total_count: 1 }, error: null }
+    const body = await (await GET(req("https://t/api/wallet/pack-history?wallet=0xabc&status=ripped"))).json()
+    expect(state.liveCalls).toBe(1)
+    expect(body.total_count).toBe(1)
+    expect(body.cache).toBeUndefined()
+  })
+  it("an old copy stands in for a failed live read, labelled stale", async () => {
+    verified()
+    state.cacheRpc = copy(4 * 3600)
+    state.rpc = { data: null, error: { message: "canceling statement due to statement timeout", code: "57014" } }
+    const res = await GET(req("https://t/api/wallet/pack-history?wallet=0xabc&status=ripped"))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.cache.stale).toBe(true)
+    expect(body.total_count).toBe(35442)
+  })
+  it("no copy and a failed live read is still an error, never an empty history", async () => {
+    verified()
+    state.rpc = { data: null, error: { message: "canceling statement due to statement timeout", code: "57014" } }
+    const res = await GET(req("https://t/api/wallet/pack-history?wallet=0xabc&status=ripped"))
+    expect(res.status).toBeGreaterThanOrEqual(500)
   })
 })

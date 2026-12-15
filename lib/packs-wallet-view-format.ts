@@ -990,3 +990,16 @@ export function collectionPlWithheld(
   // wallet check above enforces it) and keep the spend arm, which the row carries.
   return packCoverage({ ...row, ripped_value_known_count: row.packs_ripped, inferred_primary_count: 0 }).plWithheld
 }
+
+/** 2026-12-14 (/api/wallet/pack-history cache): a heavy wallet's first page may be a precomputed copy.
+ *  Say so, with its time in PT -- never pass it off as live. `null` for a live read. */
+export interface PackHistoryCacheStamp { computed_at?: string | null; age_seconds?: number | null; stale?: boolean | null }
+export function packHistoryCacheNote(cache: PackHistoryCacheStamp | null | undefined): string | null {
+  if (!cache || !cache.computed_at) return null
+  const d = new Date(cache.computed_at)
+  if (!Number.isFinite(d.getTime())) return null
+  const at = d.toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+  return cache.stale
+    ? `Large pack history · showing the copy from ${at} PT — the live read didn't finish in time`
+    : `Large pack history · as of ${at} PT (refreshed every 2 hours)`
+}

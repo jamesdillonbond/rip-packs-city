@@ -16,6 +16,7 @@ import {
   fmtPackUsd,
   relativePackTime,
   packIdentityNote,
+  packHistoryCacheNote,
   packBuyLabel,
   packPullLabel,
   packInferredAcquisitionLine,
@@ -680,5 +681,20 @@ describe("estimated drop of a pack opened without a pack NFT (2026-12-14, v41)",
   })
   it("an estimate with no price is still a dash, never $0", () => {
     expect(packBuyLabel({ has_buy: false, buy_usd: null, buy_price_source: "retail_estimated" })).toBe("—")
+  })
+})
+
+describe("heavy-wallet cache note (2026-12-14)", () => {
+  it("a live read says nothing", () => {
+    expect(packHistoryCacheNote(null)).toBeNull()
+    expect(packHistoryCacheNote({})).toBeNull()
+  })
+  it("a fresh copy says when it was computed, in PT", () => {
+    expect(packHistoryCacheNote({ computed_at: "2026-12-15T06:23:00Z", age_seconds: 60, stale: false }))
+      .toBe("Large pack history · as of Dec 14, 10:23 PM PT (refreshed every 2 hours)")
+  })
+  it("a stale copy served after a failed live read says so", () => {
+    expect(packHistoryCacheNote({ computed_at: "2026-12-15T06:23:00Z", age_seconds: 20000, stale: true }))
+      .toBe("Large pack history · showing the copy from Dec 14, 10:23 PM PT — the live read didn't finish in time")
   })
 })
