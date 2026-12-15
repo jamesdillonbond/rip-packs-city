@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 7:50 PM PT — ⚙ config + 🗄 data — wallet chain ledger: one-shot Dune lanes retired after rigged's load
+- Both lanes finished: history (224,060 rows, 6:57 PM tick) and mints (134,338 Moments, all given an edition, 7:42 PM tick). Removed the `?lane=history` and `?lane=mints` entries from `vercel.json`; the route and both LANES stay, so a later wallet can be loaded by adding the entry back.
+- Data: `rebuild_wallet_reconstructed_rips('0xf77bf547fccf6656')` re-run → 22,204 custodial packs reconstructed, 22,196 valued (was 5,954 before the mints). Oldest page of the Sold tab: 200 of 200 named with serials (was 174 titled "Moment").
+- Revert: re-add the two cron entries to `vercel.json` (schedules 27,57 and 12,42). The rebuild is idempotent; re-running it reproduces the same rows.
+
 ### 2026-12-14 · 7:28 PM PT — 🗄 migration — sealed-pack sync: a big wallet's walk is no longer restarted at 2 hours
 
 - **Found by the scheduled check of `20261215014921`:** rigged's forced walk (dispatched 5:49 PM PT) was healthy at page 20 / 3,800 packs / 0 errors, one 200-pack page per ~5-minute tick. The sweep (and `request_wallet_pack_sync`, which the binder's pack-history route calls) treated any sync open 2 hours as lost and reset it to page 1, so a wallet over ~24 pages could never finish; his would have been restarted by the 8:17 PM PT sweep.
