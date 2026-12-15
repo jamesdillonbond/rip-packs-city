@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-15 · 3:25 AM PT — ⚙ config — history + mints Dune lanes removed: stalled on Dune's monthly credit limit
+- The every-wallet load ran out of Dune credits (3,999.999 of 4,000 used; reading results is billed too): every tick since 12:12 AM PT returned 402. History stopped at offset 534,000 of 2,046,606 (execution 01M9W24Q4C2ZC02GNRM16KQM7M), mints at 1,041,000 of 1,102,299 (01M9W251CK28BVZ3SF9S7Y8BRS). The existing `?lane=reveals` lane is 402 too until the credits renew 2027-01-14.
+- The 2:37 AM rebuild + 2:57 AM match ran on what loaded: 93,495 custodial opens across saved wallets (was 56,767), 51,688 with an estimated cost (was 31,228).
+- Removed both entries from `vercel.json` (route header says how to resume). Revert: re-add `?lane=history` `27,57 * * * *` and `?lane=mints` `12,42 * * * *`.
+
 ### 2026-12-15 · 2:05 AM PT — 🚀 code + 📝 docs — monthly deep audit: 3 small UI fixes shipped; 2 P1 DB fixes STAGED (could not apply unattended); 3 more P1s handed off
 - Report `docs/audits/deep-audit-2026-12-15.md`; handoff `docs/handoff-2026-12-15-deep-audit.md`; register rows R156–R160 + a 12-15 re-probe note.
 - Shipped (one code commit, the tip): D-6 `/analytics/wallets/<addr>` no longer badges a 0-loan wallet "BORROWER" (pin `__tests__/wallet-profile-no-loans-no-role.test.tsx`); D-4 `/analytics` 390 px overflow (`InsiderSignals` `grid-cols-1` + `min-w-0`); F-3 Pinnacle FMV chart stroke → `var(--rpc-red, …)`. Revert: `git revert <code sha>`.
