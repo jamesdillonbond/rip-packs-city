@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-15 · 1:53 PM PT — 📝 docs — watch closed: job 920 (`rpc-refresh-candy-edition-holders`) clean all day; job 919 11:04 AM PT clean
+- Closes the overnight queue item "[watch] job 920 at 1:33 AM PT": succeeded at 1:33 (67 s), 4:33 (81 s), 7:33 (13 s), 10:33 AM (112 s) and 1:33 PM PT (156 s) — no 300 s kill since the 12-14 10:33 PM PT one. Job 919 (vacuum) 11:04 AM PT succeeded in 245 s (3:04 AM PT run 474 s). Still open: job 201 ghost purge — first run under the 300 s timeout is 1:10 AM PT 12-16.
+- Revert: n/a (record only).
+
 ### 2026-12-15 · 1:48 PM PT — 🗄 migration — a withheld over-$10k FMV is now written as NO_DATA, not as LOW/ASK_ONLY/MEDIUM with no price (deep-audit C-3, write half)
 - `fmv_snapshots_block_phantoms` NULLed fmv/asp/floor on an intercepted phantom and left the confidence label as written; its Panini twin `panini_fmv_snapshots_withhold_over_cap` did the same. 87 of the 110 `edition_fmv_current` rows with a confidence and no price are intercepted editions (`fmv_phantom_attempts`); 587 `panini_fmv_snapshots` rows. Both triggers now set `confidence = 'NO_DATA'` on the WITHHELD branch only; a price kept at the sales-backed ceiling keeps its label. The audit row keeps the attempted confidence.
 - Later triggers checked: none tests `fmv_usd IS NULL`, none restores a price via GREATEST/COALESCE; the only negated confidence gate (cap_ufc) already skipped NULL-price rows. Pins `fmv_block_phantoms.sql` + `panini_fmv_snapshots_withhold_over_cap.sql` re-pinned (the Panini R3 "other columns untouched" assertion's premise changed) and pass locally; removing the new line fails each. Live md5 = file for both; ACLs unchanged.
