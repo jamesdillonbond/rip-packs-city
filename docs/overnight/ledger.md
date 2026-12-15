@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 6:22 PM PT — 📝 docs — Phygitals NOT added to /insights/gacha: on-chain payouts exceed on-chain pull payments
+- Measured on Dune (~29 credits): crediting Phygitals buybacks to the player's latest on-chain pull gives 91–103 % back within 1 hour (11-30 → 12-06) — pulls are partly paid by card or in-app balance off-chain, so no honest return figure exists from chain data. Findings + what would unblock it in `docs/strategy/features/gacha-and-vaulted-cards.md`. Query 9304940 archived. No code, no DB change.
+
 ### 2026-12-14 · 6:05 PM PT — 🗄 migration + docs — offer-fill backfill watch rescaled to its Vercel cron; GHA workflow documented as backup (Trevor: "Work through anything left unresolved")
 - **Verified first:** the 12-13 Vercel cron (`34bafcceb`) delivered 79 of 79 ticks from 10:24 PM PT 12-13 to 5:54 PM PT 12-14, 0 failed, cursor advanced every tick, 1–9 s each; GHA ticks land ~4 min later (13 in the window), so the feared double-walk does not happen in practice.
 - **What:** `20261215020235` — `pipeline_cadence_watchlist` row `backfill-offer-fill-sales` 963 → 60 min silent, 1926 → 120 min without success (sized for GitHub's ~5/day; a dead Vercel cron would have stayed invisible ~16 h). File md5 = applied statements md5. Docs: workflow header comment, `operations/cron-schedule.md` GHA row, `reference/cron-and-schedulers.md` "96 asked, 5 got" note.

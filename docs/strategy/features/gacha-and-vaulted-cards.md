@@ -97,6 +97,26 @@ g. No wallet addresses or transaction hashes on the page, in the public API or o
 Also: no ads, no ranking or "best pack" words, a short plain note on the method, estimates labelled as estimates, Courtyard the
 only platform at launch (Phygitals later; Collector Crypt and Beezie off). The client component test asserts lines a–d render.
 
+### Phygitals — measured 2026-12-14 ~6:30 PM PT, NOT added to the board (on-chain payments do not cover its pulls)
+
+Trevor said "Do it" to adding Phygitals. Measured first; the numbers do not support a published return figure.
+
+- **Terms:** Phygitals ToS (updated 2026-10-26, docs.phygitals.com/user-agreements/terms-of-service) §9/§10 bar bots,
+  scrapers and automated access to the *Service*; nothing on third-party analysis of public chain data. Same reading as
+  Courtyard: chain data only, no Phygitals API or site reads.
+- **Chain model (Dune, tokens_solana.transfers):** pulls are plain USDC transfers from the player into
+  `62Q9…sS8dS` (the 2nd wallet `42oN…f97e` was idle 12-11), signed by Phygitals' server; memos tag the front-end
+  (`pumpfun-<uuid>`, `jupiter-<uuid>`, or an 11-char id). Buybacks are plain USDC transfers back to the same wallet, no card
+  token on-chain (cards are custodial). 86 % of payouts land ≤ 60 s after that wallet's latest pull (9304907, 12-11).
+- **Why it stops here:** crediting each payout to the player's latest on-chain pull gives **91–103 % back within 1 hour**
+  (11-30 → 12-06, 9304950; ~1 % more at 7 days) — more than was paid, which a platform paying an 85 %-of-FMV buyback
+  cannot sustain. Phygitals' docs say packs can be paid by credit card or an in-app USDC/USDT balance, so many pulls never
+  appear on-chain while their buybacks do. Same failure as Courtyard's relayer path (121 %). The 12-14 scoping figure for
+  Dec 11 (67 %) paired each pull with ONE next payout; the two pairings disagree by ~30 points, so neither is a fact.
+- **What would unblock it:** a per-pull on-chain link between payment and payout (none found: payout txs carry no memo,
+  9304896) or Phygitals' written permission to use its data.
+- Cost of this check: ~29 credits (9304886–9304950). Saved query 9304940 archived.
+
 ### LIVE 2026-12-14 ~5:27 PM PT — `/insights/gacha`, on-chain Courtyard pull returns
 
 - **Dune query 9304703** (saved, non-temp; `GACHA_COHORTS_QUERY_ID` in Vercel production). Its 2026-12-05 rows equal
