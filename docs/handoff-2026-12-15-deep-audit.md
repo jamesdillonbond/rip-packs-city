@@ -1,0 +1,47 @@
+# Handoff — 2026-12-15 monthly deep audit residue
+
+From the scheduled deep-audit pass (report: `docs/audits/deep-audit-2026-12-15.md`, which has every evidence number and window). Everything below was found read-only and NOT shipped. Times are Pacific.
+
+## 1. ATTENDED — apply the two staged migrations (P1, both small)
+
+Neither could be applied unattended: `apply_migration` of the DROP was held for a confirmation nobody could answer, and auto mode refused routing around that gate. In an attended session:
+
+1. **A-1 `portfolio_snapshots` public read (P1 security).** `docs/proposals/audit_20261215_portfolio_snapshots_drop_public_read-STAGED.sql`.
+   - PRE-CHECK: `select polname, polroles::regrole[], pg_get_expr(polqual,polrelid) from pg_policy where polrelid='public.portfolio_snapshots'::regclass` → one row `public_read_portfolio_snapshots`, `{-}` (PUBLIC), `true`.
+   - Apply with `apply_migration` (name `audit_20261215_portfolio_snapshots_drop_public_read`), then commit the file as `supabase/migrations/<recorded version>_audit_20261215_portfolio_snapshots_drop_public_read.sql` (read the version back from `supabase_migrations.schema_migrations`).
+   - POST-CHECK: `begin; set local role anon; select count(*) from public.portfolio_snapshots; rollback;` → 0. Then load `/profile/<your handle>` signed in and confirm the value-history card still renders (it reads via service role).
+   - Optional: add a `check_public_security_invariants()` arm for "a policy with `USING true` on a table holding `owner_key`/`user_id`" so the class cannot come back silently.
+2. **D-2 `/analytics/sets` "Series ? · $0 median · $0 total" (P1 wrong public data).** `docs/proposals/audit_20261215_analytics_sets_series_null_series_join-STAGED.sql`.
+   - PRE-CHECK: `select md5(prosrc) from pg_proc where proname='analytics_sets_series_overview'` → `99c9c774e2564aaa389e16fdd253f5e2` (stop if it moved — full-body replace).
+   - Apply, commit under the recorded version. `series-2026-27-in-every-series-map.test.ts` reads the NEWEST definition — the file keeps every map entry, but run that test after renaming.
+   - POST-CHECK: `select collection, series_label, edition_count_with_fmv, median_edition_fmv, total_series_fmv_robust from analytics_sets_series_overview() where series is null` → non-zero medians/totals for candy/panini/ufc; rendered `/analytics/sets` shows no `$0 median` row.
+
+## 2. Trevor decisions
+
+- **B-1 Dune credits exhausted (P1).** The 12-13 → 1-13 cycle's 4,000 credits are spent; both Top Shot acquisition Dune lanes 402 every tick since 10:42 PM 12-14 (history 26% loaded, mints 94%). Choose: buy credits to finish the 70-wallet rebuild, or pause (`dune_budget_state.paused=true`, reason "resume 1/13 4 PM PT") and remove the two vercel.json lanes until then. Also: the local credit counter did not trip before Dune refused — fix the counter whichever you pick. `top-collector-census-dune` (enabled 12-14) will hit the same wall.
+- **C-1 Giannis `8:62` at FMV $2 (P1).** Pricing-logic change, so not autonomous. Suggested order: (b) an ASK_ONLY arm in `v_fmv_sanity_flags` (flag when a bid seen in 24 h is >3× FMV) — monitoring only, low-risk; (a) `_histcap`/cold-tail ignore sales whose serial exceeds circulation; (c) re-key or quarantine the Tier-B mis-keyed sales (#116 reopened in substance).
+- **B-2 laptop fallback double-fires fmv-recalc.** Add `rpc-pipeline.yml` to `SKIP` in `scripts/gha-schedule-fallback.mjs`, or accept the overlap. 54% vs 9% `historical_fallback_error` inside/outside the windows.
+
+## 3. Claude Code (code; each low-to-moderate risk)
+
+- **D-1** `/api/analytics/packs/summary` ~45% statement timeouts in 23 h (regression of the 11-21/22 fix): EXPLAIN (ANALYZE, BUFFERS) `analytics_packs_summary`; check `pack_ev_history` index bloat (`listing_covering` 309 MB, `listing_time` 164 MB); else move to the snapshot ladder.
+- **C-2** apply `pack-deals.ts`'s 80% coverage gate to the +EV verdict in `pack_table_rows`, the dist page and the OG card; key parallel lookups by `::sub`.
+- **C-3** writers set NO_DATA when FMV is NULL; headline counter adds `fmv_usd is not null`.
+- **D-3** `/analytics/sets/[id]` must not ISR-cache "This set's rollup didn't load" (#33 pattern).
+- **D-5** `flowty_analytics_wallet_directory` + page: unknown volume → NULL → "—", not $0.
+- **D-7** fallback image for `/api/public/pinnacle-image/*` 404 and NFL edition-110 media.
+- **E-1** `candy-editions-ingest` 12-14 5:10 PM killed (INFERRED) / 8:10 PM 730 s with 17 write errors: read the Vercel log and the run's `extra`; if two more runs exceed 700 s, split the hydrate step.
+- **E-2** `support-chat` badge-editions and underpriced-serials tools: add `total_is_capped`.
+- **F-1** header search: when the query is a valid address (`lib/address.ts`), first row "Look up this wallet →" to `/share/<wallet>`.
+- **F-2** share page caption: "incl. 22 sealed packs · $6,629" when the pack read succeeds.
+- **A-2** salt/HMAC `pack_pull_log.ip_hash`; **A-3** pin `search_path` on the 6 new plpgsql fns flagged mutable; **A-4** make `claimUsernameFromTopShot`'s `opts` required.
+- **C-5/C-6/C-7** Candy player-id gaps (26), Pinnacle wmc NULL `render_id` (464 rows), gacha `price_usd=0.00`-as-unknown.
+
+## 4. Measure before acting
+
+- **B-3** new 5:14–5:18 PM PT startup-timeout burst (12-07/12/14); weekly count 41 → 170. Read the Postgres log as was done for the :07 cluster on 12-10.
+- **B-4** `ownership-onchain-walk` index-walk timeout ~1/day.
+
+## Revert paths for what DID ship
+
+Three code fixes (D-6, D-4, F-3) in one commit — `git revert <sha>` (sha in the ledger entry for 12-15 2:05 AM PT).
