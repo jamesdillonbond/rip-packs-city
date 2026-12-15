@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 6:05 PM PT — 🗄 migration + docs — offer-fill backfill watch rescaled to its Vercel cron; GHA workflow documented as backup (Trevor: "Work through anything left unresolved")
+- **Verified first:** the 12-13 Vercel cron (`34bafcceb`) delivered 79 of 79 ticks from 10:24 PM PT 12-13 to 5:54 PM PT 12-14, 0 failed, cursor advanced every tick, 1–9 s each; GHA ticks land ~4 min later (13 in the window), so the feared double-walk does not happen in practice.
+- **What:** `20261215020235` — `pipeline_cadence_watchlist` row `backfill-offer-fill-sales` 963 → 60 min silent, 1926 → 120 min without success (sized for GitHub's ~5/day; a dead Vercel cron would have stayed invisible ~16 h). File md5 = applied statements md5. Docs: workflow header comment, `operations/cron-schedule.md` GHA row, `reference/cron-and-schedulers.md` "96 asked, 5 got" note.
+- **Revert:** `UPDATE public.pipeline_cadence_watchlist SET max_silent_minutes = 963, max_minutes_without_success = 1926 WHERE pipeline = 'backfill-offer-fill-sales';` + revert the commit by message ("offer-fill backfill watch").
+
 ### 2026-12-14 · 6:00 PM PT — 🗄 migration — sealed-pack sync sweep picks the longest-waiting wallets first
 
 - **Why:** Trevor asked whether RPC tracks all of rigged's pack activity. Buys, rips and pulls were current, but his sealed-pack list had not refreshed since 12-12 6:17 PM PT. `sweep_saved_wallet_pack_syncs` (jobid 510, hourly :17, limit 15) picked due wallets `ORDER BY wallet`; with 20 due, rigged (0xf77b…) ranked 18th every run. Seven 0xe…/0xf… saved wallets were starved, two since 12-10.
