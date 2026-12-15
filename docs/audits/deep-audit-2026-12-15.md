@@ -44,7 +44,7 @@ Why not applied: `apply_migration` of the `DROP POLICY` was held for a human con
 | B-3 | P2 | pg_cron "job startup timeout" per week 0 → 35 → 41 → **170** (week of 12-07) → 19 (1.1 days into 12-14). New, unfiled 5:14–5:18 PM PT burst on 12-07/12/14 (28/28/19 jobs). Cause INFERRED (jobs 408/846/303 in band). | measure from the Postgres log before moving anything |
 | B-4 | P2 | `ownership-onchain-walk` index-walk statement timeout ~1/day (6 of 8 days 12-07→12-14), reported honestly. | plan read |
 | A-2 | P2 latent | `pack_pull_log` anon-readable; its `ip_hash` is unsalted `sha256(ip)`[:32] (`app/api/pack-pulls/route.ts`). 0 rows today. | salt/HMAC + column revoke |
-| A-3 | P2 | `function_search_path_mutable` 3 → 11 (8 new; all INVOKER, none anon/authenticated-executable, no CREATE on public for low roles). | pin the 6 plpgsql ones |
+| A-3 | P2 | `function_search_path_mutable` 3 → 11 (8 new; all INVOKER, none anon/authenticated-executable, no CREATE on public for low roles). | ~~pin the 6 plpgsql ones~~ ⛔ **12-15: do NOT — the 6 are COMMITting procedures (2D000); see the handoff.** |
 | A-4 | P2 | `claimUsernameFromTopShot(…, opts = { proven: true })` defaults to proven; all current callers pass proof. A future caller omitting `opts` would hand out a handle unproven. INFERRED risk. | make `opts` required |
 | — | P3 watch | jobid 303 `rpc-refresh-wmc-fmv-changed`: 4 deadlocks / 1,008 runs (7 d, last 12-14 5:17 PM). Counterparty is a PostgREST session (Postgres log). SKIP LOCKED was explicitly declined for 303 on 11-25 (would mark editions applied that were skipped). Below the accepted ~3/day. | none — recorded |
 

@@ -36,6 +36,7 @@ Neither could be applied unattended: `apply_migration` of the DROP was held for 
 - **F-1** header search: when the query is a valid address (`lib/address.ts`), first row "Look up this wallet →" to `/share/<wallet>`.
 - **F-2** share page caption: "incl. 22 sealed packs · $6,629" when the pack read succeeds.
 - **A-2** salt/HMAC `pack_pull_log.ip_hash`; **A-3** pin `search_path` on the 6 new plpgsql fns flagged mutable; **A-4** make `claimUsernameFromTopShot`'s `opts` required.
+  - ⛔ **A-3 DO NOT APPLY (measured 12-15 ~10:00 AM PT, Claude Code cloud).** All six "plpgsql fns" are PROCEDURES (`prokind=p`) and every one `COMMIT`s inside; a procedure with a `SET search_path` clause raises `2D000 invalid transaction termination` at its first COMMIT (docs/reference/database.md:899). An `ALTER FUNCTION` attempt failed atomically (`42809 … is not a function`) — 0 of 6 pinned, verified. The other five flags are `LANGUAGE sql` helpers, where a SET clause blocks inlining. The advisor finding is accepted as-is: all 11 are INVOKER and not executable by anon/authenticated.
 - **C-5/C-6/C-7** Candy player-id gaps (26), Pinnacle wmc NULL `render_id` (464 rows), gacha `price_usd=0.00`-as-unknown.
 
 ## 4. Measure before acting
