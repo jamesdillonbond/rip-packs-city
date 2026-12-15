@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 7:28 PM PT — 🗄 migration — sealed-pack sync: a big wallet's walk is no longer restarted at 2 hours
+
+- **Found by the scheduled check of `20261215014921`:** rigged's forced walk (dispatched 5:49 PM PT) was healthy at page 20 / 3,800 packs / 0 errors, one 200-pack page per ~5-minute tick. The sweep (and `request_wallet_pack_sync`, which the binder's pack-history route calls) treated any sync open 2 hours as lost and reset it to page 1, so a wallet over ~24 pages could never finish; his would have been restarted by the 8:17 PM PT sweep.
+- **What:** `20261215032801` — an open sync is lost only if open 2 h **and** no uncollected wallet page request dispatched in the last 30 min (pending partial index). Both functions. ACLs unchanged (anon false). Probe: rigged's walk reads as in flight.
+- **Same check, other wallets:** the six 0xe…/0xf… wallets starved before 6 PM all synced at the 6:17 PM PT tick (dishtherock44 348 packs, nummthumz 232, hatedjay 207, absolutsiikness 699, pinoysocialboy 429; crottykid 504 packs, stopped on page 5 by Atlas's Cloudflare challenge). Only stale row > 24 h: 0x40d8e33333d73e40 (no longer a saved wallet).
+- **Known, unchanged:** `lib/packs/pack-sync-state.ts` stops showing "refreshing" after 2 h (it makes no claim then).
+- **Revert:** re-apply the function blocks of `20261215014921` (sweep) and `20261119050000` (request).
+
 ### 2026-12-14 · 7:20 PM PT — 🗄 migration + ⚙ config + 🚀 code — wallet chain ledger: mints name sold Moments; trade-ins are not gifts; rigged loaded (Trevor: "Keep going")
 
 - **Load (6:57 PM tick):** `?lane=history` staged all **224,060** rows of execution `01M9VQ67VN4AH75SBBW7GHWWHC` in one tick (530 s, 0 skipped, loader checked 224,060, **72,736** already shown by `sales` / moment_acquisitions). New to rigged's timeline: Top Shot buys 2021 893 · 2022 1,110 · 2023 2,172; sells 71 / 189 / 283; pulls 2021–23 20,426.
