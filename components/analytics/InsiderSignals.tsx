@@ -88,7 +88,7 @@ export default function InsiderSignals() {
         </span>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3 [&>*]:min-w-0">
         {/* Alerts */}
         <div>
           <h3 className="mb-2 text-[10px] uppercase tracking-widest text-[color:var(--rpc-text-muted)] font-semibold">

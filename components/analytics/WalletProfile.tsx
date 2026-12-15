@@ -120,10 +120,14 @@ function fmtRelative(iso: string | null | undefined): string {
 function classifyRole(
   borrowerCount: number,
   lenderCount: number
-): "Borrower" | "Lender" | "Mixed" {
+): "Borrower" | "Lender" | "Mixed" | null {
+  // 2026-12-15 deep audit D-6: a wallet with NO loans on either side is neither a
+  // borrower nor a lender (e.g. a top BUYER linked from /analytics/sales). Labelling it
+  // "Borrower" was a false claim; render no badge instead.
   if (borrowerCount > 0 && lenderCount > 0) return "Mixed"
   if (lenderCount > 0) return "Lender"
-  return "Borrower"
+  if (borrowerCount > 0) return "Borrower"
+  return null
 }
 
 function statusBadge(status: string): { label: string; cls: string } {
@@ -272,14 +276,16 @@ export default function WalletProfile({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold text-[color:var(--rpc-text-primary)]">{display}</h1>
-            <span
-              className={
-                "rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wider font-semibold " +
-                roleBadgeCls
-              }
-            >
-              {role}
-            </span>
+            {role != null && (
+              <span
+                className={
+                  "rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wider font-semibold " +
+                  roleBadgeCls
+                }
+              >
+                {role}
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-2 mt-1.5">
             <code className="text-xs text-[color:var(--rpc-text-secondary)] font-mono break-all">{addr}</code>

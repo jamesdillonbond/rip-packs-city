@@ -144,7 +144,7 @@ export default function PinnacleFmvChart({ points, asks }: { points: PinnacleFmv
               }}
             />
             {/* brand-exception: recharts SVG stroke can't resolve var(--rpc-red) */}
-            <Line type="monotone" dataKey="fmv_usd" stroke="#E03A2F" strokeWidth={2} dot={false} isAnimationActive={false} />
+            <Line type="monotone" dataKey="fmv_usd" stroke="var(--rpc-red, #E03A2F)" strokeWidth={2} dot={false} isAnimationActive={false} />
             {askKnown ? (
               /* brand-exception: recharts SVG stroke can't resolve a CSS var. Step line: an ask holds
                  until the next sweep changes it; a null (no live ask) breaks the line. */
