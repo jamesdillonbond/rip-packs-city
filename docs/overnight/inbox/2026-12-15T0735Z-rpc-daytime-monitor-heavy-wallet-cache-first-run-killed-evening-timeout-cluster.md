@@ -28,3 +28,8 @@
 - CI on `e935439`: green. On HEAD `611d1dc`: CI in progress and Cadence green. Latest READY production deploy: `7a5281b`. No deploy is in ERROR.
 - 13/13 dashboard sources are present and all 73 referenced tables, views and functions exist.
 - Guards were not run locally because the clone has no node_modules.
+
+## ↪ READ 12-15 3:05 AM PT (Claude Code cloud, evening-pass watch) — item 1 CONFIRMED in a quiet window; item 2 retired
+
+- **Item 1:** jobid 1033 12:23 AM PT ok (141 s; 1 wallet, 8 views, slowest 42.6 s), then **2:23 AM PT killed at 600 s** in `WITH buy_src` — quiet window (2 failures of 551 pg_cron runs 2:15–2:35 AM PT). So the refresh does not fit 600 s reliably; it needs a per-view budget (stop + record `stopped_early`) or one view per tick, not a higher timeout. Owner: the session that shipped `b862b83`. The page stays honest meanwhile (serves the labelled 12:23 AM copy only when the live read fails).
+- **Item 2:** 633 at 1:04 AM PT 33 s, 920 at 1:33 AM PT 67 s — both clean. Retired as evening-band collateral.

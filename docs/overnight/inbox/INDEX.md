@@ -36,7 +36,7 @@ failure it documents.
 
 ## 2026-12-15 — 3 filings
 
-- [Heavy-wallet pack-history cache: first scheduled run killed at 600 s; 10 PM timeout cluster](2026-12-15T0735Z-rpc-daytime-monitor-heavy-wallet-cache-first-run-killed-evening-timeout-cluster.md)
+- [↪ READ 12-15 3:05 AM PT (item 1 confirmed: 1033 killed again 2:23 AM in a quiet window; item 2 retired) — Heavy-wallet pack-history cache: first scheduled run killed at 600 s; 10 PM timeout cluster](2026-12-15T0735Z-rpc-daytime-monitor-heavy-wallet-cache-first-run-killed-evening-timeout-cluster.md)
 - [↪ ITEM 1 RE-MEASURED 12-14 ~10:10 PM PT (quiet-hour probes all under cap; the 4:28 PM spell only; no change) — Daytime monitor 12-14 8:30 PM PT — public_board_slow_count=3 (candy_offer_spread_board 2.6× cap, allday_scarcity, 2025 rookie cohort) + scattered evening read timeouts, symptoms](2026-12-15T0435Z-rpc-daytime-monitor-public-board-slow-three-boards-evening-band.md)
 - [↪ ITEM 1 DONE 12-14 ~10:25 PM PT (`allday-scarcity` + `set-squeeze` on the snapshot ladder) — Daytime monitor 12-14 5:30 PM PT — board-census red on the gacha-live deploy (06fa774): /insights/allday-scarcity + /insights/set-squeeze baked the load-failure notice (Scarcity 2nd time in the evening band; ladder rule) + SYMPTOM timeout cluster 4:47–5:35 PM PT in a spell + atlas-pack-market 13 fails/6 h](2026-12-15T0136Z-rpc-daytime-monitor-census-red-on-gacha-live-deploy-scarcity-and-set-squeeze-in-spell.md)
 
