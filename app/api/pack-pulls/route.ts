@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 import { apiErrorResponse } from "@/lib/api-error";
 import { createClient } from "@supabase/supabase-js"
-import { createHash } from "crypto"
+import { createHmac } from "node:crypto"
 import { ownLookup } from "@/lib/safe-lookup"
+import { signingSecret } from "@/lib/auth/flow-signature"
 
 const supabase: any = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -24,10 +25,16 @@ const DAILY_IP_LIMIT_ALL_PACKS = 100
 // insert cannot be used to store arbitrary text.
 const PACK_LISTING_ID_SHAPE = /^[A-Za-z0-9:_.-]{1,80}$/
 
-function hashIp(req: NextRequest): string {
+// KEYED, not a bare digest (deep-audit A-2, 2026-12-15). `sha256(ip)` over the
+// IPv4 space is a 2^32 lookup table — anyone who could read `ip_hash` could
+// reverse every row to an address. An HMAC under the server secret cannot be
+// enumerated without that secret. It is still deterministic, which is all the
+// per-IP daily caps below need. No secret → throw, and the POST fails CLOSED.
+const IP_HASH_LABEL = "rpc-pack-pull-ip:v1"
+export function hashIp(req: NextRequest, secret: string = signingSecret()): string {
   const fwd = req.headers.get("x-forwarded-for") ?? ""
   const ip = fwd.split(",")[0]?.trim() || "unknown"
-  return createHash("sha256").update(ip).digest("hex").slice(0, 32)
+  return createHmac("sha256", secret).update(`${IP_HASH_LABEL}:${ip}`, "utf8").digest("hex").slice(0, 32)
 }
 
 export async function GET(req: NextRequest) {
@@ -77,7 +84,14 @@ export async function POST(req: NextRequest) {
   const collectionId = ownLookup(COLLECTION_IDS, collectionSlug)
   if (!collectionId) return NextResponse.json({ error: "Unknown collection" }, { status: 400 })
 
-  const ipHash = hashIp(req)
+  let ipHash: string
+  try {
+    ipHash = hashIp(req)
+  } catch (e) {
+    // No secret means no rate-limit key: refuse rather than write unlimited.
+    console.warn(`[pack-pulls] ip hash unavailable: ${(e as Error).message}`)
+    return NextResponse.json({ error: "Submissions are temporarily unavailable — try again shortly" }, { status: 503 })
+  }
   const startOfDay = new Date()
   startOfDay.setUTCHours(0, 0, 0, 0)
 

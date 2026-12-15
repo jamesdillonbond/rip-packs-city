@@ -41,7 +41,8 @@ vi.mock("@supabase/supabase-js", () => {
   }
 })
 
-import { GET, POST } from "@/app/api/pack-pulls/route"
+import { createHash } from "node:crypto"
+import { GET, POST, hashIp } from "@/app/api/pack-pulls/route"
 
 const getReq = (url: string) => ({ nextUrl: new URL(url) }) as any
 
@@ -53,7 +54,10 @@ function post(body: unknown): NextRequest {
   })
 }
 
+const TEST_SECRET = "test-signing-secret-at-least-32-characters-long"
+
 beforeEach(() => {
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", TEST_SECRET)
   state.rpc = []
   state.rpcErr = null
   state.count = 0
@@ -145,6 +149,38 @@ describe("POST /api/pack-pulls", () => {
       const res = await POST(post({ packListingId: bad, tier: "RARE" }))
       expect(res.status).toBe(400)
     }
+    expect(state.inserted).toHaveLength(0)
+  })
+
+  // Deep-audit A-2 (2026-12-15): the stored key was sha256(ip)[:32] — a 2^32
+  // table reverses every IPv4 row. It must be KEYED by the server secret.
+  it("stores a KEYED ip hash: not sha256(ip), and it changes with the secret", async () => {
+    const res = await POST(post({ packListingId: "abc", tier: "RARE" }))
+    expect(res.status).toBe(200)
+    const stored = (state.inserted[0] as { ip_hash: string }).ip_hash
+    expect(stored).toMatch(/^[0-9a-f]{32}$/)
+    expect(stored).not.toBe(createHash("sha256").update("1.2.3.4").digest("hex").slice(0, 32))
+    const req = post({})
+    expect(hashIp(req, TEST_SECRET)).toBe(stored)
+    expect(hashIp(req, "another-secret-that-is-also-32-chars-long!")).not.toBe(stored)
+  })
+
+  it("is deterministic per IP (the daily caps key on it) and differs across IPs", () => {
+    const a1 = hashIp(post({}), TEST_SECRET)
+    const a2 = hashIp(post({}), TEST_SECRET)
+    const other = new NextRequest("https://t/api/pack-pulls", {
+      method: "POST",
+      headers: new Headers({ "x-forwarded-for": "5.6.7.8" }),
+      body: "{}",
+    })
+    expect(a1).toBe(a2)
+    expect(hashIp(other, TEST_SECRET)).not.toBe(a1)
+  })
+
+  it("FAILS CLOSED with no signing secret: 503, and nothing is inserted", async () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "")
+    const res = await POST(post({ packListingId: "abc", tier: "RARE" }))
+    expect(res.status).toBe(503)
     expect(state.inserted).toHaveLength(0)
   })
 })
