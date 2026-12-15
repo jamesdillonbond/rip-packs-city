@@ -1467,6 +1467,13 @@ const PINS = [
     migration: "supabase/migrations/20260713031000_audit_20260713_resolve_challenge_slots.sql",
   },
   {
+    // Added 2026-12-15 (deep-audit C-5). A Candy label that is a spelling variant of an existing player
+    // ("Bobby Witt, Jr.") links to it by slug, unless that player holds an edition on another team.
+    fn: "candy_link_catalog",
+    test: "supabase/tests/candy_link_catalog.sql",
+    migration: "supabase/migrations/20261215234630_audit_20261215_candy_link_catalog_links_spelling_variants_by_slug.sql",
+  },
+  {
     fn: "fmv_snapshots_block_phantoms",
     test: "supabase/tests/fmv_block_phantoms.sql",
     // 2026-12-15 (C-3): a withheld price is written NO_DATA.
