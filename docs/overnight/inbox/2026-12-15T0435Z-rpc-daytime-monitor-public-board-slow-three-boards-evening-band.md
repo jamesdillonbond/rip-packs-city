@@ -31,3 +31,8 @@
 - HEAD `671b9c9`: production deploy READY, and all 34 CI check runs are green or skipped (board-census included).
 - 13/13 dashboard sources are present. All 75 referenced tables, views and functions exist.
 - Guards were not run locally because the clone has no node_modules.
+
+## ↪ ITEM 1 RE-MEASURED 12-14 ~10:10 PM PT (Claude Code cloud, autonomous pass) — evening-band collateral, no change
+
+- `public_board_liveness_history`, last 3 days, all three boards: every 3:28 AM and 10:28 PM PT probe is well under cap (`candy_offer_spread_board` 0.5–2.0 s vs 3 s; `allday_scarcity_board` 0.5–1.4 s vs 8.3 s; `topshot_2025_rookie_cohort_stats` 0.6–1.3 s vs 3 s). Over-cap probes sit at 4:28 PM PT (and one 12:28 PM). So this is the 4–5:30 PM spell, not a board drifting. Nothing changed; `allday_scarcity_board`'s page is now on the snapshot ladder anyway (`2026-12-15T0136Z` item 1).
+- Side note (stale `v_insights_trophies` state row) not acted on: removing it is a data DELETE, held for an attended session.

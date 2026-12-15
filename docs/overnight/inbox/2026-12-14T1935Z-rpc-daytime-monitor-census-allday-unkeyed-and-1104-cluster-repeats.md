@@ -30,3 +30,9 @@ Spell control at 11:34 AM PT: 1 of 2 active sessions in IO wait (quiet now). Ite
 
 ## Update — 12-14 11:55 AM PT (census half resolved)
 The All Day census rows that could not be keyed were Flow addresses with their leading zeros stripped by Dune. The census SQL and the normalizer now pad owners and exclude keys to the full 0x + 16 hex (commit 025ecba; the four saved Dune queries were updated too). The All Day re-run at 11:38 AM PT was ok, with 0 unkeyed rows. Top Shot ran at 11:43 AM PT and was also ok. The 11:04 AM cluster part of this filing was not touched.
+
+## ↪ ITEM 2 READ 12-14 ~10:10 PM PT (Claude Code cloud, autonomous pass) — the kill is in the VACUUM phase; no change yet
+
+- Job 919 is a plain `VACUUM` (return message `VACUUM` on success), and the 12-13 11:04 AM PT kill reads `while vacuuming block 87076` — so the filing's "likely in the ANALYZE step" does not hold for 12-13 (12-14's message carries no CONTEXT).
+- 8-day history: every 3:04 AM PT run 72–302 s; 11:04 AM PT runs 12–246 s through 12-12, then 600 s / 618 s kills on 12-13 and 12-14 — both days with attended Dune/ingest work at ~11 AM PT. Two overlaps, no separation, so no slot move tonight.
+- Falsifier: the 11:04 AM PT 12-15 run. If it dies again on a day without attended work near 11 AM, move the second slot off the 11 AM band (the 3:04 AM run alone has kept `relallvisible` at 98.6 %).

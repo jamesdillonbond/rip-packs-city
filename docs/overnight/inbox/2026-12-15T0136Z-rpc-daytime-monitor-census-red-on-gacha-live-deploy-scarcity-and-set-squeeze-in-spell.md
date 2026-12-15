@@ -31,3 +31,9 @@
 
 ## Clean
 - RLS-off public tables: 0. Stalled pipelines: none. Production deploy for HEAD `06fa774`: READY. CI on HEAD: 30 green, board-census red (item 1). Artifact payload validation skipped this run (spell; re-validate in a quiet window). Guards not run locally (no node_modules).
+
+## ↪ ITEM 1 DONE 12-14 ~10:25 PM PT (Claude Code cloud, autonomous pass) — both boards on the snapshot ladder
+
+- Laddered rather than re-measured first: Scarcity was named twice in the same band (12-12, 12-14), and both reads are among the heaviest left on a render path (pgss at ~10 PM PT: set squeeze ~98.7k buffers/read, 30.0 s worst; scarcity ~28.6k, 29.9 s worst). New board keys `allday-scarcity` and `set-squeeze`, warmed every 15 min by `/api/cron/refresh-insights-cache`; each page reads fresh snapshot → live → last good (under its own read time) → only then the notice. Pinned in `__tests__/insights-scarcity-and-set-squeeze-on-the-snapshot-ladder.test.tsx`.
+- Falsifier: the next production deploys' `board-census` naming either board again, or a `refresh-insights-cache` row whose `error` names `allday-scarcity` / `set-squeeze` on most ticks.
+- Items 2–3 untouched (symptoms; the Atlas 403 share is read in the 12-15 overnight pass).
