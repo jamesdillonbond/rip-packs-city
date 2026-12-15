@@ -77,3 +77,28 @@ export async function loadWalletDirectory(
     return { rows: [], ok: false }
   }
 }
+
+/**
+ * The volume a directory row can honestly claim, or `null` when it is UNKNOWN.
+ *
+ * ⚠ `flowty_analytics_wallet_directory` COALESCEs a missing principal to 0, and
+ * limbo loans (`flowty_limbo_loans`) carry no principal at all. So a wallet whose
+ * loans are all limbo — or funded with a NULL principal — came back as "$0" next
+ * to "1–8 loans": a measured zero manufactured from an absence (deep-audit
+ * 2026-12-15 D-5: 21 of 70 wallets). A wallet with loans and no recorded principal
+ * has an UNKNOWN volume; a wallet with no loans genuinely has $0.
+ * A positive total is a real sum of the principals that ARE recorded.
+ */
+export function directoryVolume(row: {
+  borrower_loan_count: unknown
+  lender_loan_count: unknown
+  borrower_principal_usd: unknown
+  lender_principal_usd: unknown
+}): number | null {
+  const usd =
+    (Number(row.borrower_principal_usd) || 0) + (Number(row.lender_principal_usd) || 0)
+  const loans =
+    (Number(row.borrower_loan_count) || 0) + (Number(row.lender_loan_count) || 0)
+  if (usd > 0) return usd
+  return loans > 0 ? null : 0
+}

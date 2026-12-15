@@ -91,13 +91,16 @@ async function readSnapshotCollection(supabase: Sb, label: string, uuid: string)
   // Denominator is the snapshot table itself (every edition gets a row; a
   // missing one means "not yet refreshed" per its comment) rather than
   // `editions`, so this read shares no table with the price tools' own reads.
+  // ⚠ HIGH/MEDIUM counts only rows that CARRY a price (deep-audit 2026-12-15 C-3):
+  // ~190 rows held a non-NO_DATA confidence with a NULL fmv_usd, 7 of them MEDIUM —
+  // a confidence with no price is not a priced edition, so it cannot be in the headline.
   const [editions, priced, highMed] = await Promise.all([
     headCount(() => supabase.from("edition_fmv_current").select("edition_id", { count: "exact", head: true }).eq("collection_id", uuid)),
     headCount(() =>
       supabase.from("edition_fmv_current").select("edition_id", { count: "exact", head: true }).eq("collection_id", uuid).not("fmv_usd", "is", null),
     ),
     headCount(() =>
-      supabase.from("edition_fmv_current").select("edition_id", { count: "exact", head: true }).eq("collection_id", uuid).in("confidence", ["HIGH", "MEDIUM"]),
+      supabase.from("edition_fmv_current").select("edition_id", { count: "exact", head: true }).eq("collection_id", uuid).in("confidence", ["HIGH", "MEDIUM"]).not("fmv_usd", "is", null),
     ),
   ]);
   return {
@@ -114,7 +117,7 @@ async function readPinnacle(supabase: Sb): Promise<CoverageRow> {
   const [renders, priced, highMed] = await Promise.all([
     headCount(() => supabase.from("pinnacle_catalog").select("render_id", { count: "exact", head: true })),
     headCount(() => supabase.from("pinnacle_catalog").select("render_id", { count: "exact", head: true }).not("fmv_usd", "is", null)),
-    headCount(() => supabase.from("pinnacle_catalog").select("render_id", { count: "exact", head: true }).in("fmv_confidence", ["HIGH", "MEDIUM"])),
+    headCount(() => supabase.from("pinnacle_catalog").select("render_id", { count: "exact", head: true }).in("fmv_confidence", ["HIGH", "MEDIUM"]).not("fmv_usd", "is", null)),
   ]);
   return {
     collection: "Disney Pinnacle (per render)",

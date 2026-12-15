@@ -11,7 +11,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowRight, Wallet } from "lucide-react"
-import { loadWalletDirectory } from "@/lib/analytics/wallet-directory"
+import { directoryVolume, loadWalletDirectory } from "@/lib/analytics/wallet-directory"
 import { resolveUsernames, displayName } from "@/lib/flowty-username"
 import WalletIdenticon from "@/components/analytics/WalletIdenticon"
 import WalletsHubOverview from "@/components/analytics/WalletsHubOverview"
@@ -71,14 +71,14 @@ export default async function WalletsIndexPage() {
   const enriched = rows
     .map((r) => ({
       ...r,
-      total_volume:
-        (Number(r.borrower_principal_usd) || 0) +
-        (Number(r.lender_principal_usd) || 0),
+      // null = loans with no recorded principal (limbo / NULL principal) — rendered
+      // "—", never "$0". See directoryVolume.
+      total_volume: directoryVolume(r),
       total_loans:
         (Number(r.borrower_loan_count) || 0) +
         (Number(r.lender_loan_count) || 0),
     }))
-    .sort((a, b) => b.total_volume - a.total_volume)
+    .sort((a, b) => (b.total_volume ?? -1) - (a.total_volume ?? -1))
 
   const names = await resolveUsernames(enriched.map((r) => r.addr))
 
@@ -206,7 +206,11 @@ export default async function WalletsIndexPage() {
                           {row.total_loans}
                         </td>
                         <td className="py-2.5 px-3 text-right text-[color:var(--rpc-text-primary)] tabular-nums font-medium">
-                          {fmtUsd(row.total_volume)}
+                          {row.total_volume == null ? (
+                            <span title="Principal not recorded for these loans">—</span>
+                          ) : (
+                            fmtUsd(row.total_volume)
+                          )}
                         </td>
                         <td className="py-2.5 px-3 text-right text-[color:var(--rpc-text-secondary)] tabular-nums text-xs">
                           {fmtRelative(row.last_active_at)}
