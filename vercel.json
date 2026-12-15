@@ -235,14 +235,6 @@
       "schedule": "17 * * * *"
     },
     {
-      "path": "/api/cron/stage-topshot-acquisitions-dune?lane=history",
-      "schedule": "27,57 * * * *"
-    },
-    {
-      "path": "/api/cron/stage-topshot-acquisitions-dune?lane=mints",
-      "schedule": "12,42 * * * *"
-    },
-    {
       "path": "/api/cron/sealed-release-alert",
       "schedule": "13 2 * * *"
     }
