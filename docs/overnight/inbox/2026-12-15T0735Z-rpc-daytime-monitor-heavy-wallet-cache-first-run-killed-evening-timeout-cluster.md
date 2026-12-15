@@ -33,3 +33,7 @@
 
 - **Item 1:** jobid 1033 12:23 AM PT ok (141 s; 1 wallet, 8 views, slowest 42.6 s), then **2:23 AM PT killed at 600 s** in `WITH buy_src` — quiet window (2 failures of 551 pg_cron runs 2:15–2:35 AM PT). So the refresh does not fit 600 s reliably; it needs a per-view budget (stop + record `stopped_early`) or one view per tick, not a higher timeout. Owner: the session that shipped `b862b83`. The page stays honest meanwhile (serves the labelled 12:23 AM copy only when the live read fails).
 - **Item 2:** 633 at 1:04 AM PT 33 s, 920 at 1:33 AM PT 67 s — both clean. Retired as evening-band collateral.
+
+## ✅ ITEM 1 FIXED 12-15 9:31 AM PT (Claude Code cloud, autonomous pass) — `20261215173122`
+
+- `refresh_heavy_wallet_pack_history_cache()` now stops starting keys past a 420 s run budget (counts them as `skipped`, `stopped_early`), and walks keys stalest-first by `computed_at`, so a run ends inside 600 s and records itself, and a skipped key leads next tick. Not a higher timeout. Watch: 10:23 AM PT and later runs of jobid 1033.
