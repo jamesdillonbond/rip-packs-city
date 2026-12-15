@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-15 · 10:57 AM PT — 💻 code — /analytics/wallets shows "—" (not "$0") for wallets with loans but no recorded principal; concierge FMV headline counts only priced rows (deep-audit D-5, C-3 counter half)
+- D-5: `lib/analytics/wallet-directory.ts` `directoryVolume()` → null when a wallet has loans and no recorded principal (limbo loans / NULL principal; 21 of 70 wallets showed "$0"); the page renders "—" and sorts those last. Test `__tests__/wallet-directory-unknown-volume-is-not-zero.test.ts` (fails on the old `usd` return).
+- C-3 counter: `lib/concierge/fmv-coverage.ts` HIGH/MEDIUM counts add `fmv_usd IS NOT NULL` (snapshot collections + Pinnacle). Live: 6 MEDIUM rows with NULL FMV (Panini 5, Top Shot 1). Test `__tests__/fmv-coverage-high-med-requires-a-price.test.ts` (fails without the filter). C-3's WRITE half (writers saving a confidence with no price: Panini LOW 48 / ASK_ONLY 29, Top Shot ASK_ONLY 18 …) is NOT done — several writers, left for an attended pass.
+- E-2 was in this commit too and was dropped: the 9:56 AM PT session shipped it (`04d66a4cd`).
+- Post-ship watch from the 9:31 AM entry: jobid 1033 at 10:23 AM PT — succeeded 132 s, 8 written, skipped 0, stopped_early false (first run under the 420 s budget).
+- Pacing: pushed > 1 h after the 9:56 AM deploy; statement-timeout kills 9–11 AM PT: 3 today vs 3 / 1 on 12-13 / 12-14.
+- Revert: `git revert` the commit "fix: wallet directory unknown volume renders "—"; FMV headline counts only priced rows".
+
 ### 2026-12-15 · 9:57 AM PT — 🚀 code — deep-audit follow-up (Trevor: "Fix what you can"): wallet paste in header search, OG pack card coverage gate, handle-claim proof required, concierge capped totals
 - F-1: `components/search/GlobalSearch.tsx` offers "Look up this wallet →" (`/share/<wallet>`, address untouched, any chain via `lib/address`) instead of "No matches for 0x…". Pins in `__tests__/component-GlobalSearch.test.tsx` (2 fail on the old body).
 - C-2: `/api/og/pack` applies the pack page's 80% FMV-coverage floor; below it (or unknown) the unfurl reads "EV N/A", not a green +EV (Origins Case 8968 was +EV at 29%). Fixture re-pinned at 100% coverage + 3 gate tests.
