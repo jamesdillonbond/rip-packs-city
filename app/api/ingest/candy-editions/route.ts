@@ -47,6 +47,19 @@ export const dynamic = "force-dynamic"
 //
 // ⚠ pipeline_runs retains only ~73h; read pipeline_runs_daily for this route's
 // history, or a healthy daily cadence looks like a long-dead cron.
+//
+// SLOT (2026-12-15, deep audit E-1/B-3): moved from :10 to :22 (vercel.json
+// `22 1,4 * * *` UTC = 5:22 / 8:22 PM PT). At :10 every run landed on pg_cron 408
+// (`rpc-populate-pinnacle-wmc-fmv`, hourly :09, up to its 600 s cap) and 303
+// (`refresh_wmc_fmv_changed`, :07 every 10 min) — all three rewriting
+// wallet_moments_cache. Measured 12-14 5:09-5:15 PM PT: 303 ran 364 s (normal
+// ~89 s), 408 hit 600 s, this route's wmc upserts took 10-13 s a chunk, plain
+// PostgREST reads 10-30 s, a 19-job pg_cron startup-timeout burst at 5:14-5:18,
+// and this run was killed at 800 s (heartbeat, no completion row). Durations had
+// climbed 333 -> 519 -> 620 -> 731 s on 12-12..12-14 with byte-identical
+// rows_found (57,726) — contention, not data growth, as in the 08-04 note above.
+// :22 starts after 408's cap (:19) and before the next heavy :27/:37 window.
+// ⚠ Do not move it to :50-:59 — the Candy collections census runs at :57.
 export const maxDuration = 800
 
 const PIPELINE_NAME = "candy-editions-ingest"
