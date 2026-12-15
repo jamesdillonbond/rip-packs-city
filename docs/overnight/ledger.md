@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 10:43 PM PT — 🧩 code — All Day scarcity + Set squeeze move onto the snapshot ladder (inbox 2026-12-15T0136Z, census named both)
+- **Found:** board-census on the gacha deploy named `/insights/allday-scarcity` and `/insights/set-squeeze` (direct live reads in the page render) — the standing rule says a named board moves to the ladder.
+- **What:** `lib/insights/allday-scarcity-default.ts` + `lib/insights/set-squeeze-default.ts` (builders: `rows:null`, `fetchedAt:null` on a failed read); keys `allday-scarcity` / `set-squeeze` in `BoardCacheKey` + `WARM_BOARDS`; both in the `refresh-insights-cache` BUILDERS; pages read `readBoardOrLive(...)` and keep their degraded notice via `summarizeDegraded`. Tests: new ladder test, wiring guard's INLINE list shrinks by two, cron counts 19→21.
+- **Pushed:** committed 10:43 PM PT, pushed at ~11:30 PM PT (pacing: another session's code deploy at 10:29 PM PT).
+- **Watch:** next `refresh-insights-cache` row warms 21; `public_board_snapshots` gains both keys; next board-census does not name either.
+- **Revert:** revert the commit (the two snapshot rows are harmless; delete them by board_key if wanted).
+
 ### 2026-12-14 · 10:30 PM PT — 🚀 code — Fast Break reader: a first name that looks like a stat code ("OG") no longer drops the whole finished night (9:43 PM sync)
 - **Why:** the 9:43 PM PT Top Shot sync landed Classic, Historic and Pro's Dec 15 look-ahead, but Pro Dec 14 (LOST, 23 reb, 234th) filed NO result: `finishedResult` treated "OG" (OG Anunoby's first-name line) as a stat code (`^[0-9]?[A-Z]{2,4}$`) and stopped before its first player. PJ / CJ / RJ / TJ / KJ / AJ / JT first names hit the same path.
 - **Fix (`lib/fast-break/topshot-sync.ts`):** a code ends the name only when a value (a number or "—") follows it (`isStat`). Test: verbatim Pro Dec 14 text, incl. the new "Season reward / +50 points" lines — red on the old reader, green on the fix. Preflight green (tsc run alone at an 8 GB heap; at the default heap it OOMs).
