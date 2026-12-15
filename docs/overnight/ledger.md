@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 10:00 PM PT — 🗄 migration — R118 check classifies two per-wallet loops (was 2, now 0)
+- **Found:** `check_when_others_timeout_blind()` read 2: `match_saved_wallet_reconstructed_rips` and `refresh_heavy_wallet_pack_history_cache` (both new 12-14) — per-wallet loops whose handler records and continues, the shape the exclusion list exists for (catching 57014 in a loop would disarm the timer).
+- **What:** `20261215060209` adds both names to the exclusion list (md5-asserted base `bfced68e…`). Post-condition: check returns 0, verified live.
+- **Revert:** re-run the migration's DO block with the replacement inverted (restores prosrc md5 `bfced68e…`) — drops the two names.
+- **Clock note:** the two entries below are headed 10:15 PM and 10:05 PM PT; they actually shipped at ~9:58 PM and ~9:50 PM PT (headings left as pushed — CI reads an in-place heading edit as a deletion).
+
 ### 2026-12-14 · 10:15 PM PT — 🗄 migration — `rpc-match-reconstructed-rips` runs as cron_heavy with ONE statement (main was red on the cron-command guard)
 - **Found:** `20261215045317` (9:20 PM PT entry below) scheduled job 1026 as postgres with `SET statement_timeout = '900s'; SELECT public.match_saved_wallet_reconstructed_rips();` — the two-statement shape that froze the scheduler (database.md). `migration-cron-command-is-one-statement` went red on main and blocked every push's pre-push.
 - **What:** `20261215055812` — unschedule, GRANT EXECUTE to cron_heavy, reschedule as cron_heavy (600 s from the role), same slot `57 10 * * *` UTC (2:57 AM PT), command `SELECT public.match_saved_wallet_reconstructed_rips()`. New jobid **1032**. Budget: the two manual runs took 129 s / 135 s. Guard: SUPERSEDED exemption for the 9:20 PM file, asserted against this one.
