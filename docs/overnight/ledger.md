@@ -12,6 +12,18 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 7:20 PM PT — 🗄 migration + ⚙ config + 🚀 code — wallet chain ledger: mints name sold Moments; trade-ins are not gifts; rigged loaded (Trevor: "Keep going")
+
+- **Load (6:57 PM tick):** `?lane=history` staged all **224,060** rows of execution `01M9VQ67VN4AH75SBBW7GHWWHC` in one tick (530 s, 0 skipped, loader checked 224,060, **72,736** already shown by `sales` / moment_acquisitions). New to rigged's timeline: Top Shot buys 2021 893 · 2022 1,110 · 2023 2,172; sells 71 / 189 / 283; pulls 2021–23 20,426.
+- **Custodial pack opens rebuilt:** `rebuild_wallet_reconstructed_rips('0xf77b…6656')` 10,079 → **22,204** (retired 1,955), but only 5,954 valued: most 2021–23 pulls he sold had no edition on record.
+- **Found:** 44,612 "transfers out" went to Top Shot system accounts (0xfa57… 24,120 in 2021–23; TopShot_Buyback_2 0xe1f2… 20,492 in 2025) and 2,723 to the All Day contract account — trade-ins, not gifts or sales.
+- **Dune:** private temp query **9305074** (`docs/integrations/dune-wallet-chain-mints.sql`), the mint of every Moment ever deposited into `{{wallets}}`; rigged execution `01M9VV244J2FNQ5SB2B4WAS783`, 134,340 rows, 39.5 credits.
+- **Migration `20261215031708`:** `wallet_chain_mints` + `load_wallet_chain_mints()` (Top Shot `set:play::sub` when that edition exists, else `set:play`; All Day `editionID`); timeline chain arm takes edition + serial from the mint and sends a T/X out to a system account (`flowty_excluded_addresses` or the three Dapper pack accounts) as `moment_send` / `trade_in` (never on the Sold tab); `rebuild_wallet_reconstructed_rips` names a pull by its mint. Live prosrc = file for both functions (`52bd0d13…`, `387cda33…`); control wallet 0xbd94… byte-identical on all five filters. Pin extended (F priced 6.50 via mints; an All Day mint never names a Top Shot pull); red on two planted defects (collection scope dropped → 3 valued; mint arm off → 1).
+- **Config:** dune-proxy `DUNE_ALLOWED_QUERY_IDS` += `,9305074` (Cloudflare dashboard via Claude in Chrome, read back before Deploy); mirrored in wrangler.toml + index.ts.
+- **Code:** `?lane=mints` (mapper `mapWalletChainMintRow`, loader `load_wallet_chain_mints`), cron `12,42 * * * *`; history page says "Traded in". Tests: mapper + lane.
+- **Next (scheduled check):** after the mints tick logs `completed`, rerun `rebuild_wallet_reconstructed_rips('0xf77bf547fccf6656')`, then remove both cron entries.
+- **Revert:** cron entry out; `DROP FUNCTION public.load_wallet_chain_mints(integer); DROP TABLE public.wallet_chain_mints;` after re-applying the function blocks of `20261215021521` (timeline) and `20261215021702` (rips rebuild); allowlist: remove 9305074.
+
 ### 2026-12-14 · 6:55 PM PT — ⚙ config — gacha board refresh bridge (scheduled task) until dune-proxy is redeployed
 - Trevor chose "Both": scheduled cloud task `trig_01YWYkeUHZZ7Qq1YFPgcaXiL` (daily 3:23 AM PT) runs Dune 9304703 via the Dune connector, upserts `gacha_onchain_cohorts` via Supabase, logs pipeline `gacha-onchain-cohorts-bridge`, and turns itself off once the real lane logs ok. Trevor still redeploys dune-proxy from the laptop.
 - Revert: disable or delete the scheduled task.
