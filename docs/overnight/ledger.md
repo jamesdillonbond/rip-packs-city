@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 5:27 PM PT — 🗄 data + 🚀 code — /insights/gacha LIVE (on-chain Courtyard pull returns); daily lane blocked on a dune-proxy redeploy
+- Data: 1,332 rows into `gacha_onchain_cohorts` (pull dates 2026-11-02 → 12-07) from Dune 9304703 (60-day run, 27.5 credits), loaded through pg_net from `supabase/data/gacha-onchain-backfill-20261214.txt`. 12-05 = 9297858 exactly. Latest closed week, Nov 30–Dec 6: 76.5 % of USDC paid came back within 7 days. `dune_budget_allocation` `gacha-onchain-cohorts-dune` enabled.
+- Pre-10-26 pulls read 0 % sold back (buybacks not yet through router `0x7c57…`), so they were NOT loaded; `COHORT_FLOOR = 2026-11-02` skips them in the lane too.
+- Code: `GACHA_ONCHAIN_PUBLIC = true` (sitemap 125 → 126, hub card, Packs menu, `llms.txt`), floor + its test, method line on the page.
+- ⚠ The daily GHA (10:53 UTC) will log ok:false until dune-proxy is redeployed with 9304703 (CI skips without `CLOUDFLARE_API_TOKEN`; laptop: `node scripts/deploy-workers.mjs dune-proxy`).
+- Revert: flag back to `false` + push; DB `DELETE FROM gacha_onchain_cohorts WHERE dune_execution_id = '01M9VKYW7KKH8TG8B01JGVA90E'`; `UPDATE dune_budget_allocation SET enabled = false WHERE pipeline = 'gacha-onchain-cohorts-dune'`.
+
 ### 2026-12-14 · 5:02 PM PT — 🚀 code + ⚙ config — gacha lane wired to verified Dune query 9304703 (board still staged)
 - Dune connector back. Saved non-temp query 9304703: its 12-05 pack-contract rows equal 9297858 exactly (90,338 Cards · $1,102,676 · 86,616 sold back · $830,677 → 75.3 %); a days_back=3 run cost 2.3 credits (medium). Cycle usage before: 1,448 of 4,000.
 - Vercel env `GACHA_COHORTS_QUERY_ID=9304703` (production, plain). Code: the verified SQL replaces the draft in `lib/dune/gacha-onchain-cohorts.ts`; 9304703 added to dune-proxy's allowlist (index.ts + wrangler.toml var); new `.github/workflows/gacha-onchain-cohorts.yml` (daily 2:53 AM PST, dispatch `days_back`). `GACHA_ONCHAIN_PUBLIC` stays false until the backfill lands.
