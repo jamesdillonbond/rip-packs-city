@@ -12,7 +12,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
-### 2026-12-14 · 7:00 PM PT — 🗄 migration + ⚙ config + 🚀 code — wallet on-chain ledger: rigged's 2020–26 Top Shot / All Day history from Dune (Trevor: "Yes do it all", "Keep going")
+### 2026-12-14 · 6:35 PM PT — 🗄 migration + ⚙ config + 🚀 code — wallet on-chain ledger: rigged's 2020–26 Top Shot / All Day history from Dune (Trevor: "Yes do it all", "Keep going")
 
 - **Why:** RPC's `sales` holds 2020–23 Top Shot prices with almost no buyer/seller (2021: 1,211 of 167,152 rows), and moment_acquisitions only knows held Moments, so a collector's early buys, sells, pulls and transfers were missing. Dune `flow.cadence_events` has full Flow history from 2021.
 - **Dune:** private temp query **9304903** (`docs/integrations/dune-wallet-chain-history.sql`): every TopShot/AllDay Deposit into / Withdraw out of `{{wallets}}`, same-tx counterparty and USD settlement (MP/LC/OC), X non-USD, P pack delivery, T transfer, S self, N none. First execution (rigged): `01M9VQ67VN4AH75SBBW7GHWWHC`, 224,060 rows, 169.4 credits.
