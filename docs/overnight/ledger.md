@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 6:00 PM PT — 🗄 migration — sealed-pack sync sweep picks the longest-waiting wallets first
+
+- **Why:** Trevor asked whether RPC tracks all of rigged's pack activity. Buys, rips and pulls were current, but his sealed-pack list had not refreshed since 12-12 6:17 PM PT. `sweep_saved_wallet_pack_syncs` (jobid 510, hourly :17, limit 15) picked due wallets `ORDER BY wallet`; with 20 due, rigged (0xf77b…) ranked 18th every run. Seven 0xe…/0xf… saved wallets were starved, two since 12-10.
+- **What:** `20261215014921` — same eligibility, `GROUP BY` + `ORDER BY min(coalesce(completed_at, requested_at)) NULLS FIRST, wallet`. ACL unchanged (anon/authenticated EXECUTE false, verified). Rigged's sync dispatched by hand (request 4481213, force).
+- **Falsifier:** any saved wallet with `pack_wallet_sync` older than ~6 h after the 7:17 PM PT tick.
+- **Revert:** re-apply the function block of `20260919053000`.
+
 ### 2026-12-14 · 5:48 PM PT — 🚀 code — /insights/gacha: "$0 on-chain" wording + small price points folded into one row
 - `2ea0f8e`: the uncounted pack pulls are labelled "$0 on-chain (mostly free promotional pulls)", not "paid off-chain" — Dune 9304843: every pack-contract pull tx carries a USDC transfer to Courtyard, and the "unpaid" Cards are $0 transfers (37,300 of 255,153 on the 12-03 promo day).
 - This commit: price points under 100 Cards over the table's 4 weeks fold into one "Other prices" row (99 → 43 rows + 1; the folded rows held 1,061 of 1,035,447 Cards). API adds `prices.other`.
