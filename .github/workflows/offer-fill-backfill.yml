@@ -4,6 +4,10 @@ on:
   # what the cron asks. The cron is a ceiling, not the cadence; it is NOT lowered to match,
   # because a lower ask gets fewer runs (8/day asks get 5-7, 4/day asks get 3-4).
   schedule:
+    # ⭐ BACKUP since 2026-12-13: the PRIMARY is the vercel.json cron on the same
+    # minutes (GET ?sync=1 with Vercel's CRON_SECRET bearer, commit 34bafcceb),
+    # which GitHub's scheduler cannot shed. Measured 12-13 10:24 PM → 12-14 5:54 PM PT:
+    # 79 Vercel ticks, 0 failed; GHA ticks land ~4 min later and find ~1 min of blocks.
     # Off-anchor minutes (never :00/:20/:40), clear of the :7,22,37,52
     # sales-history slots and the :15 TFP/badge slots. Each tick LOOPS bounded
     # ~20k-block ?sync=1 calls (each ≤~120s, well under the route's

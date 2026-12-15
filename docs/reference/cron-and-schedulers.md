@@ -739,6 +739,8 @@ figure derived from one.
 Measured across 17 scheduled workflows in a single 24 h window: **observed ≈ `min(expected, 5)`**.
 Eight workflows asking for **24–96 runs/day all received 4–6 (mean 5.0)**, with no relationship to
 whether they asked for 24 or 96. `offer-fill-backfill` asks for **96 ticks and gets 5**.
+(✅ Resolved for that lane 2026-12-13: it now runs on a `vercel.json` cron at the same 96/day — 79 of 79 ticks
+delivered and ok in its first 19.5 h — with the GHA workflow kept as backup; operations/cron-schedule.md.)
 
 ⛔ **So raising a GHA cadence buys nothing above ~5/day, and a cron that states more is a FALSE DOCUMENT**
 the next reader will trust. Either move the schedule to cron-job.org — which is not subject to this and
