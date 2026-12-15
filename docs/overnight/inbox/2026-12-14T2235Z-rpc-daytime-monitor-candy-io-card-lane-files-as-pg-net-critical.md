@@ -15,3 +15,8 @@ Read-only pass. Sweep at 2:33 PM PT: `rpc_ops_snapshot()` security all `[]`, `st
 - `maint-vacuum-panini-card-serials` failed at 11:04 AM PT (1 of 2 runs): `2026-12-14T1935Z`.
 - `rpc-candy-wmc-ghost-purge` 1:10 AM PT 120 s kill: `2026-12-14T1640Z` (watch at 3 of 10).
 - Vercel runtime errors in the last 3 h are all read timeouts in existing groups (`/api/profile/hero-moment` 57014 ×3 for 1 user, franchise-hub panels at 1:59 PM PT, pack-detail 5 s bounds, trophy-challenges probe). They match the IO-wait reading above. SYMPTOM: re-measure in a quiet window before acting.
+
+## ✅ RESOLVED 12-14 10:05 PM PT (Claude Code cloud, autonomous pass) — `20261215054648`
+
+- Done as suggested: the arm joins `big_spender_candy_owner_checks.request_id` (the lane already kept its ids) as `candy-owner-cards`, info by default, high when no 200 in 6 h and 3+ failures since. Guard widened to candy.io; planted 403 → `candy-owner-cards-upstream-403`, no generic row.
+- ⚠ **The re-measure changed the risk read:** this was not one challenge. Every candy.io read since 4 AM PT 12-14 answered 403 (12 of 12; last 200 11:42 AM PT 12-13), so the attributed row reads **high** today, by its own rule. The lane's run row now carries `harvested_ok` and `last_200_at`, so `ok=true` no longer hides it. 26 Solana big spenders stay unnamed while candy.io blocks this egress; nothing is written wrong.

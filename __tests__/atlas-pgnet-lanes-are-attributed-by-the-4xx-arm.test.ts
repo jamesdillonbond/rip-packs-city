@@ -21,7 +21,10 @@ import { stripSqlComments } from "../scripts/lib/strip-sql-comments.mjs"
 // studio-platform GraphQL host is challenged the same way, and four of its lanes (pack pulls,
 // All Day drop windows, pack-index mints, Pinnacle sale serials) had never been taught to the arm
 // (20261109150000) -- each would have filed its first challenge as an unattributed CRITICAL.
-const ATLAS_HOST = /api\.production\.(?:atlas|studio-platform)\.dapperlabs\.com/
+// 2026-12-14: widened to candy.io (Cloudflare-fronted too). Its card-page lane
+// (big_spender_candy_owner_checks, 20261128025619) filed every challenge as an unattributed CRITICAL
+// pg_net_http_403 until 20261215054648 taught it to the arm.
+const ATLAS_HOST = /api\.production\.(?:atlas|studio-platform)\.dapperlabs\.com|candy\.io\/collectibles/
 const ARM = /check_edge_fn_http_failures/
 
 const SUPPRESSED: Record<string, string> = {
