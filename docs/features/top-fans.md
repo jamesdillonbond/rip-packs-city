@@ -96,6 +96,15 @@ Cost (dated calibration, `docs/reference/apis-and-cadence.md`): one full-history
 
 Order: (1) with both switches on, dispatch `top-collector-census.yml` with `collection=laliga-golazos` (smallest); (2) read the execution's cost (`pipeline_runs` extra.execution_id → Dune `getExecutionResults` `executionCostCredits`, and `getUsage` before/after); (3) if Golazos cost × the size ratios fits the cycle with room for other Dune work, run disney-pinnacle, nfl-all-day, nba-top-shot one at a time, reading cost after each; (4) the first-run checks above per collection. If the 12/15 Monday tick fires first, it hits the gate and logs `budget_stopped` — expected.
 
+## Status after 12-14 (thread close-out, ~6 PM PT)
+
+All four Flow collections run on the Dune full-holder census (`entity_top_fans_runs.source = 'dune_census'`). Candy, Panini and UFC keep their own census sources. Nothing is open in the thread that built it; what remains is owned here:
+
+- **Day-after read:** scheduled task "RPC: Top Fans census — day-after read of the 12-14 runs + fixes (12-15)" (11:13 AM PT 12-15, `trig_012coXRHzigxGYSMt2gQQhz9`). It checks the boards, the excluded accounts, the username backfill, the rendered Chiefs and Blazers boards, the hero-card errors and Dune spend. It is read-only and files an inbox item if anything is wrong.
+- **Next census:** automatic. The weekly Monday tick of `top-collector-census.yml` re-runs each collection once per Dune cycle; the next cycle starts 01-14. That run also clears the small totals residue the 12-14 exclusions left on boards where an excluded account held too few to rank.
+- **Usernames:** pg_cron jobid 1025 (hourly at :11) queues census owners with no username, re-trying nameless ones after 14 days. It is drained by jobid 650.
+- **Infrastructure accounts:** excluded so far: the All Day and Golazos contract accounts, the TSHOT vault and the Flow EVM bridge escrow. A new census can surface others (bridges, vaults, escrows). Before calling an unnamed wallet holding tens of thousands of items a collector, read its deployed contracts on the Flow access node. Adding one to `flowty_excluded_addresses` is Trevor's call.
+
 ## Overlap — resolved 11-27
 
 The older walked-wallet "Top Collectors" panels were retired the same evening (section below).

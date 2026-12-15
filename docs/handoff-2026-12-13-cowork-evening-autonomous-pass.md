@@ -78,3 +78,19 @@ Trevor, 8:11 PM PT 12-13: "work autonomously for the next 8 hours … find thing
 - The leaderboard footer under the census now says it counts every holder on Flow. Before, it said a collector nobody had looked up "won't appear", which was false. Live and verified on the Chiefs page.
 - Deploy trap hit again: the ledger, migration and conflict-marker commits were all skipped by `ignoreCommand`. A small code commit (`5811039`) was needed to ship the change.
 - An autostash conflict briefly pushed conflict markers into the ledger (`880cc9f`). They were removed in `852cbd0`. Lesson: never `pull --autostash` with a dirty ledger; commit first.
+
+## Thread close-out — 12-14 ~6 PM PT (Trevor: "Work through anything left unresolved … before I archive this thread")
+
+Nothing is left only in this thread. Every follow-up is owned by a scheduled task that starts its own session, or by a pg_cron job:
+
+| Item | Owner |
+|---|---|
+| Top Fans day-after read (boards, exclusions, usernames, rendered pages, hero-card errors, Dune spend) | scheduled task `trig_012coXRHzigxGYSMt2gQQhz9`, 11:13 AM PT 12-15 (prompt rewritten 12-14 ~6 PM PT; it originally ran the first census, which is done) |
+| Next census + clearing the exclusion residue in board totals | weekly Monday tick of `top-collector-census.yml`, first run of the 01-14 Dune cycle |
+| Top Fans usernames | pg_cron jobid 1025 (hourly :11) + jobid 650 |
+| Daily wmc prune first week | scheduled task `trig_01UsyhfGhqJSKQYjwrVDtt7e`, Sun 12-20 7:45 AM PT |
+| ISR write cost after the revalidate raises | scheduled task `trig_01YTPsZGZDUYLijGXqBgXVo9`, Mon 12-21 1:23 PM PT |
+| `get_set_activity` wide-set timeouts (#266 watch) | the overnight pass (item 2 of its queue) |
+| Pack-reveal loader (#263, another session's lane) | that session's follow-ups; the allowlist step is done here |
+
+No reminder is bound to this thread.
