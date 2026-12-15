@@ -100,7 +100,7 @@ describe("shipped state — Candy is LIVE (2026-07-31 go-live)", () => {
 
 describe("rollback direction — flipping the flag off re-gates the launch", () => {
   it("omits candy-mlb from the sitemap when the flag is off", async () => {
-    vi.doMock("@/lib/launch-flags", () => ({ CANDY_MLB_PUBLIC: false, PANINI_PUBLIC: false, GACHA_ONCHAIN_PUBLIC: false }))
+    vi.doMock("@/lib/launch-flags", () => ({ CANDY_MLB_PUBLIC: false, PANINI_PUBLIC: false, GACHA_ONCHAIN_PUBLIC: true }))
     const { buildSitemapSegment } = await import("@/lib/sitemap-data")
     const s = await buildSitemapSegment(0)
     expect(s.some((x: any) => x.url === `${BASE}/insights/candy-mlb`)).toBe(false)

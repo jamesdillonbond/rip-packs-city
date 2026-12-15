@@ -97,6 +97,24 @@ g. No wallet addresses or transaction hashes on the page, in the public API or o
 Also: no ads, no ranking or "best pack" words, a short plain note on the method, estimates labelled as estimates, Courtyard the
 only platform at launch (Phygitals later; Collector Crypt and Beezie off). The client component test asserts lines a–d render.
 
+### LIVE 2026-12-14 ~5:27 PM PT — `/insights/gacha`, on-chain Courtyard pull returns
+
+- **Dune query 9304703** (saved, non-temp; `GACHA_COHORTS_QUERY_ID` in Vercel production). Its 2026-12-05 rows equal
+  9297858 exactly: 90,338 Cards · $1,102,676 paid · 86,616 sold back · $830,677 back (75.3 %). Definitions follow 9297858:
+  paid = USDC into the payment wallet or treasury in the pull tx (internal hop excluded); sold back = the Card moves to
+  Courtyard in a tx where router `0x7c57…` pays USDC, on the pull date through 7 UTC days after. Cost: `days_back` 3 =
+  2.3 credits (medium); the 60-day backfill = 27.5 credits.
+- **Floor `COHORT_FLOOR` = 2026-11-02.** Pulls before ~10-26 show 0 % sold back because buybacks did not yet run
+  through that router (10-26: 26 %, 10-27 on: 82–96 %). Earlier dates are skipped, never written; the page says so.
+- **Backfill** 11-02 → 12-07 (1,332 rows) loaded from `supabase/data/gacha-onchain-backfill-20261214.txt` through pg_net,
+  because the worker could not be redeployed (next bullet). Latest closed week Nov 30 – Dec 6: **76.5 %** of USDC paid
+  came back within 7 days (95.9 % of Cards sold back); earlier weeks 65.7 % → 72.6 %.
+- **Daily lane** `.github/workflows/gacha-onchain-cohorts.yml` 10:53 UTC (2:53 AM PST), budget row enabled.
+  ⚠ **It fails until dune-proxy is redeployed with 9304703 allowlisted** (in `wrangler.toml` `DUNE_ALLOWED_QUERY_IDS` on
+  `main`): `workers-deploy.yml` skips without `CLOUDFLARE_API_TOKEN`, so run `node scripts/deploy-workers.mjs dune-proxy`
+  from the laptop (or add the token as a repo secret). Until then the board holds the backfill and stops at Dec 7.
+- `GACHA_ONCHAIN_PUBLIC = true`: sitemap, /insights hub card, Packs menu entry, `llms.txt` line.
+
 ### Built INERT 2026-12-14 ~3:15 PM PT (Trevor: "Build it inert now") — not live yet
 
 The Dune connector was signed out, so nothing below has been run against Dune. Everything else is on `main`:

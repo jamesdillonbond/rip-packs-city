@@ -75,6 +75,9 @@ export const PANINI_PUBLIC = true
  * `true` = PUBLIC: flip it in the SAME push that adds the board's public/llms.txt line and e2e/smoke.spec.ts entry,
  * and only after the go-live steps in docs/strategy/features/gacha-and-vaulted-cards.md ("Go-live") have all held.
  *
+ * Flipped `true` 2026-12-14 ~5:27 PM PT: query 9304703 reproduced the 12-05 cohort exactly and the backfill
+ * (pull dates 2026-11-02 … 12-07) is loaded.
+ *
  * Rollback: set back to `false` + push.
  */
-export const GACHA_ONCHAIN_PUBLIC = false
+export const GACHA_ONCHAIN_PUBLIC = true

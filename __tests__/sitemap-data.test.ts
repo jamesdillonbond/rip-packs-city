@@ -402,8 +402,9 @@ describe("segment 0 — static + insights + overviews + series + profiles", () =
     // 124 → 125 2026-12-13: /insights/panini-top-of-market (Panini Top of Market).
     // 125 → 126 2026-12-13: /insights/gacha (vaulted-card gacha pack odds, Courtyard first).
     // 126 → 125 2026-12-13 evening: /insights/gacha taken down (Courtyard terms bar automated access + republishing).
-    expect(s).toHaveLength(125)
-    expect(s.find((x) => x.url === `${BASE}/insights/gacha`)).toBeFalsy()
+    // 125 → 126 2026-12-14: /insights/gacha back as the ON-CHAIN Courtyard pull-returns board (GACHA_ONCHAIN_PUBLIC).
+    expect(s).toHaveLength(126)
+    expect(s.find((x) => x.url === `${BASE}/insights/gacha`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/panini-top-of-market`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/allday-version-premiums`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/candy-set-completers`)).toBeTruthy()

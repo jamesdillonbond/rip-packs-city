@@ -160,6 +160,7 @@ export default function GachaClient({ board, failed = false }: { board: GachaBoa
           <li>Sold back means the same Card went back to Courtyard through its buyback by the seventh day after the pull date (UTC days); USDC back is what the seller received in that transaction, split evenly across the Cards in it.</li>
           <li>Selling back is optional. A kept Card counts as $0 back, so the return understates what people who keep their Cards hold.</li>
           <li>A pull date is added once its 7-day window has closed, so the newest week shown ends at least 8 days ago.</li>
+          <li>The board starts with the week of Nov 2, 2026: before late October, Courtyard&apos;s buybacks did not run through the route these records follow.</li>
         </ul>
       </section>
 

@@ -33,6 +33,14 @@ export type GachaPlatform = (typeof GACHA_PLATFORMS)[number]
 export const GACHA_PATHS = ["pack_contract", "pack_contract_unpaid", "relayer"] as const
 export type GachaPath = (typeof GACHA_PATHS)[number]
 
+/**
+ * The first pull date the board holds. Measured 2026-12-14 on the 60-day backfill: pulls before ~2026-10-26 show 0 %
+ * sold back, because Courtyard's buybacks did not yet run through the router this query reads (10-26 pulls: 26 %,
+ * 10-27 onward: 82–96 %). A 0 % there would be a false claim, so earlier dates are skipped, never written. 11-02 is the
+ * first Monday after the router came on, so every week on the board is a whole one.
+ */
+export const COHORT_FLOOR = "2026-11-02"
+
 /** Daily runs re-read this many closed pull dates (idempotent upserts); a backfill passes more. */
 export const DAILY_DAYS_BACK = 3
 export const MAX_DAYS_BACK = 60

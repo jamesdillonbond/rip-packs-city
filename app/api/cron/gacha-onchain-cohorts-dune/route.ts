@@ -24,7 +24,7 @@ import { NextRequest, NextResponse, after } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { readDuneBudget, logDuneBudgetStop, recordDuneUsage } from "@/lib/dune/budget"
-import { clampDaysBack, gachaCohortsQueryId, normalizeCohortRow, type GachaCohortRow } from "@/lib/dune/gacha-onchain-cohorts"
+import { clampDaysBack, COHORT_FLOOR, gachaCohortsQueryId, normalizeCohortRow, type GachaCohortRow } from "@/lib/dune/gacha-onchain-cohorts"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 800
@@ -110,6 +110,7 @@ async function run(req: NextRequest) {
     let found = 0
     let written = 0
     let unparsed = 0
+    let beforeFloor = 0
     let err: string | null = null
     try {
       const ex = await proxy(`/execute?query_id=${queryId}`, {
@@ -155,14 +156,17 @@ async function run(req: NextRequest) {
         found += page.length
         for (const r of page) {
           const parsed = normalizeCohortRow(r)
-          if (parsed) rows.push(parsed)
-          else unparsed++
+          if (!parsed) unparsed++
+          // before the buyback router came on: a 0 % sold back there is not a fact (COHORT_FLOOR)
+          else if (parsed.pull_date < COHORT_FLOOR) beforeFloor++
+          else rows.push(parsed)
         }
         if (page.length < PAGE_LIMIT || body.next_offset == null) break
         offset = body.next_offset
       }
       extra.total_row_count = total
       extra.rows_unparsed = unparsed
+      extra.rows_before_floor = beforeFloor
       if (total != null && found !== total) throw new Error(`walk received ${found} of ${total} rows`)
       if (unparsed > 0) throw new Error(`${unparsed} result rows failed to parse — query and parser disagree`)
 

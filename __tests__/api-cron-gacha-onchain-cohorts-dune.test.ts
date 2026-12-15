@@ -197,6 +197,15 @@ describe("gacha-onchain-cohorts-dune — walk", () => {
     const ex = calls.find((c) => c.url.includes("/execute"))
     expect(JSON.parse(ex?.body ?? "{}")).toEqual({ query_parameters: { days_back: 3 } })
   })
+  it("skips pull dates before COHORT_FLOOR (no buyback-router data) — never writes a false 0 %", async () => {
+    stubProxy({ results: results([ret({ pull_date: "2026-10-20", cards_sold_back_7d: 0, usdc_back_7d: 0 }), ret()]) })
+    await mod.POST(req("?days_back=60"))
+    await runDeferred()
+    expect(logArgs().p_ok).toBe(true)
+    expect(logArgs().p_rows_written).toBe(1)
+    expect(logArgs().p_extra.rows_before_floor).toBe(1)
+    expect(state.upserts[0].rows.map((r) => r.pull_date)).toEqual(["2026-12-05"])
+  })
   it("clamps a backfill days_back to 60 and forwards it", async () => {
     const calls = stubProxy({ results: results([ret()]) })
     await mod.POST(req("?days_back=999"))
