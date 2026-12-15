@@ -35,6 +35,10 @@
 // reads — then remove the entry. Applying the dates is separate: apply_flow_arrival_dates().
 // Loaded 10:41 AM PT 12-14 (73,122 rows, completed=true); applied 10:51 AM PT (20,088 date rows, migration
 // 20261214185123); entry removed the same morning. No lane is scheduled.
+// 2026-12-14 ~7 PM PT: history lane added ("27,57 * * * *") for query 9304903 (wallet chain ledger, first
+// execution = rigged, 224,060 rows). Needs 9304903 in DUNE_ALLOWED_QUERY_IDS (Cloudflare dashboard) like the
+// lanes above. Once a tick logs completed=true: run rebuild_wallet_reconstructed_rips(<wallet>) for each
+// wallet in the execution, then remove the entry.
 // 2026-12-14 ~11 AM PT (#263): reveals lane added ("17 * * * *") for query 9302464 (PackNFT.Revealed
 // contents of packs saved wallets sold, opened before 2025-10-15). Same allowlist step as arrivals had: until
 // DUNE_ALLOWED_QUERY_IDS carries 9302464 each tick logs ok=false with query_id_not_allowed. Unlike the
@@ -66,6 +70,8 @@ import {
   mapPackRevealRow,
   buildRevealExtraTokens,
   PACK_REVEAL_COLLECTIONS,
+  WALLET_CHAIN_HISTORY_QUERY_ID,
+  mapWalletChainHistoryRow,
 } from "@/lib/dune/topshot-acquisition-stage"
 
 export const dynamic = "force-dynamic"
@@ -120,6 +126,19 @@ const LANES = {
     countColumn: "item_id",
     map: mapPackRevealRow,
     loader: "load_pack_reveal_import",
+  },
+  // 2026-12-14 (Trevor: "Yes do it all"): a saved wallet's whole on-chain Top Shot / All Day ledger
+  // (query 9304903; buys, sells, pulls, transfers with price and counterparty), 2020-09 to Dune's end.
+  // load_wallet_chain_history() marks the rows `sales` / moment_acquisitions already show, so the
+  // history readers add only what was missing. After a wallet's execution is staged in full, run
+  // rebuild_wallet_reconstructed_rips(<wallet>) once so its custodial pack opens include sold pulls.
+  history: {
+    queryId: WALLET_CHAIN_HISTORY_QUERY_ID,
+    table: "wallet_chain_history",
+    onConflict: "collection_id,wallet,tx_hash,nft_id,direction,log_index",
+    countColumn: "nft_id",
+    map: mapWalletChainHistoryRow,
+    loader: "load_wallet_chain_history",
   },
 } as const
 type LaneName = keyof typeof LANES

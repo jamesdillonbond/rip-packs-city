@@ -1026,10 +1026,12 @@ const PINS = [
     // Re-pointed 2026-10-09: SET plan_cache_mode = force_custom_plan. From the 6th
     // call in one session the generic plan took over and a 32k-pull wallet hung
     // past 120 s -- the chain-arrival-pack-pulls wedge.
+    // Re-pointed 2026-12-14: reads the on-chain ledger (wallet_chain_history, kind P) before
+    // moment_acquisitions, so pulls a wallet has since sold still form their custodial pack opens.
     fn: "rebuild_wallet_reconstructed_rips",
     test: "supabase/tests/rebuild_wallet_reconstructed_rips.sql",
     migration:
-      "supabase/migrations/20261009165544_audit_20261009_wallet_rips_rebuild_plans_per_wallet.sql",
+      "supabase/migrations/20261215021702_audit_20261214_wallet_rips_rebuild_reads_chain_pulls.sql",
   },
   {
     // Added 2026-09-26. Rebuilds what each drop's opened packs yielded (mean

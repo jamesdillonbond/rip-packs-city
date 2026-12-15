@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest"
-import { mapStageRow, STAGE_QUERY_ID, mapFlowArrivalRow, FLOW_ARRIVAL_QUERY_ID } from "@/lib/dune/topshot-acquisition-stage"
+import {
+  mapStageRow,
+  STAGE_QUERY_ID,
+  mapFlowArrivalRow,
+  FLOW_ARRIVAL_QUERY_ID,
+  mapWalletChainHistoryRow,
+  WALLET_CHAIN_HISTORY_QUERY_ID,
+} from "@/lib/dune/topshot-acquisition-stage"
 
 const good = {
   wallet: "0x75b51fecb785006f",
@@ -264,5 +271,71 @@ describe("buildRevealExtraTokens (#263 follow-up)", () => {
         { collection_id: "toString", pack_nft_id: "9", nft_id: "1" },
       ]),
     ).toEqual(["ad:8:2", "ts:9:1"])
+  })
+})
+
+describe("mapWalletChainHistoryRow (2026-12-14 wallet chain ledger)", () => {
+  const tx = "0ae647b48eae65dca395fa230513fd67cc98c96c1e58ee09148dd6b1f7b27d9a"
+  const buy = {
+    c: "TopShot", id: "17091116", w: "0xf77bf547fccf6656", dir: "in",
+    at: "2021-10-19 00:35:59.942 UTC", h: 19401476, li: 8, tx, k: "MP", p: "7", cp: "0x6318640ac16fca5",
+  }
+
+  it("maps a settled buy, pads the counterparty Dune stripped, and stamps query + execution", () => {
+    expect(mapWalletChainHistoryRow(buy, "EXEC9")).toEqual({
+      collection_id: "95f28a17-224a-4025-96ad-adf8a4c63bfd",
+      wallet: "0xf77bf547fccf6656",
+      nft_id: "17091116",
+      direction: "in",
+      occurred_at: "2021-10-19T00:35:59.942Z",
+      block_height: 19401476,
+      log_index: 8,
+      tx_hash: tx,
+      kind: "MP",
+      price_usd: 7,
+      counterparty: "0x06318640ac16fca5",
+      dune_query_id: WALLET_CHAIN_HISTORY_QUERY_ID,
+      dune_execution_id: "EXEC9",
+    })
+  })
+
+  it("maps All Day to its collection", () => {
+    expect(mapWalletChainHistoryRow({ ...buy, c: "AllDay" }, "E")?.collection_id).toBe("dee28451-5d62-409e-a1ad-a83f763ac070")
+  })
+
+  it("never stores a price on an unsettled kind (a pull, a transfer, a non-USD buy)", () => {
+    for (const k of ["P", "T", "X", "S", "N"]) {
+      expect(mapWalletChainHistoryRow({ ...buy, k, p: "7" }, "E")?.price_usd).toBeNull()
+    }
+  })
+
+  it("keeps a missing counterparty NULL (a mint or burn), never a fabricated address", () => {
+    expect(mapWalletChainHistoryRow({ ...buy, k: "N", cp: null }, "E")?.counterparty).toBeNull()
+  })
+
+  it("skips rows it cannot place: unknown contract, direction or kind, bad id, tx, log index, time, or a settled kind with no price", () => {
+    expect(mapWalletChainHistoryRow({ ...buy, c: "Pinnacle" }, "E")).toBeNull()
+    expect(mapWalletChainHistoryRow({ ...buy, dir: "sideways" }, "E")).toBeNull()
+    expect(mapWalletChainHistoryRow({ ...buy, k: "ZZ" }, "E")).toBeNull()
+    expect(mapWalletChainHistoryRow({ ...buy, id: "12a" }, "E")).toBeNull()
+    expect(mapWalletChainHistoryRow({ ...buy, tx: "abc" }, "E")).toBeNull()
+    expect(mapWalletChainHistoryRow({ ...buy, li: null }, "E")).toBeNull()
+    expect(mapWalletChainHistoryRow({ ...buy, at: "not a time" }, "E")).toBeNull()
+    expect(mapWalletChainHistoryRow({ ...buy, p: null }, "E")).toBeNull()
+    expect(mapWalletChainHistoryRow({ ...buy, p: "-1" }, "E")).toBeNull()
+  })
+})
+
+describe("stage route: history lane", () => {
+  it("is registered against query 9304903, the wallet_chain_history table and its loader", async () => {
+    const fs = await import("node:fs")
+    const src = fs.readFileSync("app/api/cron/stage-topshot-acquisitions-dune/route.ts", "utf8")
+    const block = src.slice(src.indexOf("  history: {"), src.indexOf("} as const"))
+    expect(block).toContain("WALLET_CHAIN_HISTORY_QUERY_ID")
+    expect(block).toContain('table: "wallet_chain_history"')
+    expect(block).toContain('onConflict: "collection_id,wallet,tx_hash,nft_id,direction,log_index"')
+    expect(block).toContain('loader: "load_wallet_chain_history"')
+    const lib = await import("@/lib/dune/topshot-acquisition-stage")
+    expect(lib.WALLET_CHAIN_HISTORY_QUERY_ID).toBe("9304903")
   })
 })

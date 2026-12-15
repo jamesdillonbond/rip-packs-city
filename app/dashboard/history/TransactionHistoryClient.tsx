@@ -33,7 +33,7 @@ const monoFont = "var(--font-mono)"
 const ACCENT_RED = "var(--rpc-red, #E03A2F)"
 const RED_FILL = "var(--rpc-red-fill, #D93529)" // under white label text (AA, 2026-11-07)
 
-type Kind = "pack_buy" | "pack_open" | "pack_sell" | "moment_buy" | "moment_pull" | "moment_sell"
+type Kind = "pack_buy" | "pack_open" | "pack_sell" | "moment_buy" | "moment_pull" | "moment_sell" | "moment_send"
 
 interface TxEvent {
   kind: Kind
@@ -89,6 +89,9 @@ const KIND_META: Record<Kind, { verb: string; tint: string }> = {
   moment_buy: { verb: "Bought", tint: "#F59E0B" },
   moment_pull: { verb: "Pulled", tint: "#A855F7" },
   moment_sell: { verb: "Sold", tint: "#34D399" },
+  // 2026-12-14: a Moment the wallet moved out with no sale on chain (wallet_chain_history kind T,
+  // "all" timeline only) — never counted as a sale.
+  moment_send: { verb: "Sent", tint: "#94A3B8" },
 }
 
 // Acquisition method → friendlier label for non-marketplace moment_buy rows.
@@ -96,6 +99,10 @@ const METHOD_LABEL: Record<string, string> = {
   gift: "Gift",
   challenge_reward: "Challenge reward",
   loan_default: "Loan default",
+  // 2026-12-14: on-chain ledger rows — a transfer in, and a buy settled in a currency other than USD/DUC
+  // (no dollar amount is claimed for it).
+  transfer: "Received",
+  non_usd: "Bought (non-USD)",
 }
 
 // fmtUsd / relativeTime / truncAddr extracted to @/lib/dashboard/format (unit-tested there).
@@ -372,7 +379,7 @@ function TimelineRow({ e }: { e: TxEvent }) {
   const amountText = e.amount_usd != null ? fmtUsd(e.amount_usd) + currencySuffix(e.currency) : "—"
 
   const counterpartyLabel =
-    (e.kind === "moment_sell" || e.kind === "pack_sell") && e.counterparty
+    (e.kind === "moment_sell" || e.kind === "pack_sell" || e.kind === "moment_send") && e.counterparty
       ? "to " + truncAddr(e.counterparty)
       : isPrimaryPack
         ? "drop / reward"

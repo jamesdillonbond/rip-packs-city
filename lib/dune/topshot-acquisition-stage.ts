@@ -262,3 +262,84 @@ export function buildRevealExtraTokens(
   }
   return Array.from(out).sort()
 }
+
+// ── Wallet chain ledger lane (2026-12-14) ───────────────────────────────────────────────────────────
+// Private temp query 9304903 = docs/integrations/dune-wallet-chain-history.sql: every TopShot / AllDay
+// Deposit into and Withdraw out of the `wallets` parameter from 2020-09-01 to Dune's end, with the
+// same-tx counterparty and the USD settlement for that id (MP = MomentPurchased, LC = ListingCompleted
+// paid in DUC, OC = OfferCompleted not in FLOW; X = a purchase in another currency; P = a delivery from
+// a Dapper pack account or in a PackNFT transaction; T = a transfer; S = the wallet to itself; N = no
+// other side). RPC's own `sales` has 2020–23 prices with almost no buyer/seller, so this is the only
+// record of a wallet's early trading. load_wallet_chain_history() marks the rows our own tables already
+// show (covered_by), so readers add only what was missing.
+export const WALLET_CHAIN_HISTORY_QUERY_ID = "9304903"
+
+export const WALLET_CHAIN_HISTORY_COLLECTIONS: Record<string, string> = {
+  TopShot: "95f28a17-224a-4025-96ad-adf8a4c63bfd",
+  AllDay: "dee28451-5d62-409e-a1ad-a83f763ac070",
+}
+
+const CHAIN_KINDS = new Set(["MP", "LC", "OC", "X", "P", "N", "S", "T"])
+
+export type WalletChainHistoryRow = {
+  collection_id: string
+  wallet: string
+  nft_id: string
+  direction: "in" | "out"
+  occurred_at: string
+  block_height: number | null
+  log_index: number
+  tx_hash: string
+  kind: string
+  price_usd: number | null
+  counterparty: string | null
+  dune_query_id: string
+  dune_execution_id: string
+}
+
+// Map one Dune row (c, id, w, dir, at, h, li, tx, k, p, cp). null = skipped (reported, never written).
+export function mapWalletChainHistoryRow(
+  raw: Record<string, unknown>,
+  executionId: string,
+): WalletChainHistoryRow | null {
+  const contract = typeof raw.c === "string" ? raw.c : ""
+  const collectionId = Object.prototype.hasOwnProperty.call(WALLET_CHAIN_HISTORY_COLLECTIONS, contract)
+    ? WALLET_CHAIN_HISTORY_COLLECTIONS[contract]
+    : null
+  // Dune strips leading zeros from Flow addresses; padFlowAddress restores the 16-digit form.
+  const wallet = padFlowAddress(raw.w)
+  const nft = raw.id == null ? "" : String(raw.id).trim()
+  const dir = raw.dir === "in" || raw.dir === "out" ? raw.dir : null
+  const kind = typeof raw.k === "string" && CHAIN_KINDS.has(raw.k) ? raw.k : null
+  const tx = raw.tx == null ? "" : String(raw.tx).toLowerCase().replace(/^0x/, "")
+  const li = intOrNull(raw.li)
+  const at = typeof raw.at === "string" ? raw.at : ""
+  if (!collectionId || !wallet || !dir || !kind || li == null || !/^\d{1,24}$/.test(nft) || !/^[0-9a-f]{64}$/.test(tx)) {
+    return null
+  }
+  const ms = parseDuneTs(at)
+  if (Number.isNaN(ms)) return null
+  // A price is only a price on a settled kind; a non-numeric or negative one is not stored as a number.
+  let price: number | null = null
+  if (kind === "MP" || kind === "LC" || kind === "OC") {
+    const n = typeof raw.p === "number" ? raw.p : typeof raw.p === "string" ? Number(raw.p) : NaN
+    if (!Number.isFinite(n) || n < 0) return null
+    price = Math.round(n * 100) / 100
+  }
+  const cp = raw.cp == null || raw.cp === "" ? null : padFlowAddress(raw.cp)
+  return {
+    collection_id: collectionId,
+    wallet,
+    nft_id: nft,
+    direction: dir,
+    occurred_at: new Date(ms).toISOString(),
+    block_height: intOrNull(raw.h),
+    log_index: li,
+    tx_hash: tx,
+    kind,
+    price_usd: price,
+    counterparty: cp,
+    dune_query_id: WALLET_CHAIN_HISTORY_QUERY_ID,
+    dune_execution_id: executionId,
+  }
+}

@@ -11,9 +11,12 @@
 --      priced (FMV > 0); editions collection-scoped, latest snapshot wins.
 --   4. Idempotent, and a rebuild RETIRES a burst that is no longer one (write
 --      first, delete only what this run did not write) -- for this wallet only.
+--   5. (2026-12-14) The wallet's on-chain ledger (wallet_chain_history, direction in, kind P)
+--      is read too: a pull the wallet no longer holds (no moment_acquisitions row) still forms
+--      a burst, and the chain's exact time wins over a date-only acquisition row.
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20261009165544_audit_20261009_wallet_rips_rebuild_plans_per_wallet.sql).
+-- (supabase/migrations/20261215021702_audit_20261214_wallet_rips_rebuild_reads_chain_pulls.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -27,6 +30,7 @@ CREATE TABLE public.wallet_moments_cache (wallet_address text, moment_id text, c
 CREATE TABLE public.fmv_snapshots (collection_id uuid, edition_id uuid, fmv_usd numeric, computed_at timestamptz);
 CREATE TABLE public.moment_acquisitions (wallet text, collection_id uuid, nft_id text, acquired_date timestamptz, acquisition_method text, source text);
 CREATE TABLE public.pack_open_pulls (collection_id uuid, pack_nft_id text, nft_id text);
+CREATE TABLE public.wallet_chain_history (collection_id uuid, wallet text, nft_id text, direction text, kind text, occurred_at timestamptz);
 CREATE TABLE public.wallet_reconstructed_rips (
   wallet text NOT NULL, collection_id uuid NOT NULL, burst_id text NOT NULL, opened_at timestamptz NOT NULL,
   moments_pulled int NOT NULL, nft_ids text[] NOT NULL, n_resolved int NOT NULL, n_priced int NOT NULL,
@@ -55,14 +59,25 @@ BEGIN
   END IF;
 
   WITH pulls AS (
-    -- one delivery per moment: its earliest pack-pull row for this wallet
-    SELECT DISTINCT ON (ma.collection_id, ma.nft_id) ma.collection_id, ma.nft_id, ma.acquired_date
-    FROM public.moment_acquisitions ma
-    WHERE ma.wallet = v_wallet
-      AND ma.acquisition_method = 'pack_pull'
-      AND ma.acquired_date IS NOT NULL
-      AND ma.collection_id IS NOT NULL
-    ORDER BY ma.collection_id, ma.nft_id, ma.acquired_date
+    -- one delivery per moment. 2026-12-14: the wallet's on-chain ledger (wallet_chain_history, kind P)
+    -- comes first: exact block times, and it also holds pulls the wallet has since sold or moved, which
+    -- moment_acquisitions (held moments only) never saw. Then the earliest pack-pull row for this wallet.
+    SELECT DISTINCT ON (x.collection_id, x.nft_id) x.collection_id, x.nft_id, x.acquired_date
+    FROM (
+      SELECT ch.collection_id, ch.nft_id, ch.occurred_at AS acquired_date, 0 AS pri
+      FROM public.wallet_chain_history ch
+      WHERE ch.wallet = v_wallet
+        AND ch.direction = 'in'
+        AND ch.kind = 'P'
+      UNION ALL
+      SELECT ma.collection_id, ma.nft_id, ma.acquired_date, 1 AS pri
+      FROM public.moment_acquisitions ma
+      WHERE ma.wallet = v_wallet
+        AND ma.acquisition_method = 'pack_pull'
+        AND ma.acquired_date IS NOT NULL
+        AND ma.collection_id IS NOT NULL
+    ) x
+    ORDER BY x.collection_id, x.nft_id, x.pri, x.acquired_date
   ), gapped AS (
     SELECT p.*,
            p.acquired_date - lag(p.acquired_date) OVER (PARTITION BY p.collection_id ORDER BY p.acquired_date, p.nft_id) AS gap
@@ -185,13 +200,26 @@ INSERT INTO public.moment_acquisitions VALUES
   -- another wallet's burst, which a rebuild of 0xw must never touch
   ('0xv', '95f28a17-224a-4025-96ad-adf8a4c63bfd', '50', '2024-05-01 10:00:00', 'pack_pull', 'bulk_seed');
 INSERT INTO public.pack_open_pulls VALUES ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'PK1', '7');
+-- On-chain ledger for 0xw:
+--   burst F: 10, 11 -- pulls since sold (no acquisition row), 0.5 s apart -> one reveal, unpriced
+--   burst G: 12 -- acquisition row is date-only (midnight); chain time 10:06 wins
+--   13 arrived as a transfer (kind T), not a pull -> ignored
+--   0xv's chain pull 51 must never reach 0xw
+INSERT INTO public.moment_acquisitions VALUES
+  ('0xw', '95f28a17-224a-4025-96ad-adf8a4c63bfd', '12', '2024-05-01 00:00:00', 'pack_pull', 'chain_arrival');
+INSERT INTO public.wallet_chain_history VALUES
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '0xw', '10', 'in', 'P', '2024-05-01 10:05:00'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '0xw', '11', 'in', 'P', '2024-05-01 10:05:00.5'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '0xw', '12', 'in', 'P', '2024-05-01 10:06:00'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '0xw', '13', 'in', 'T', '2024-05-01 10:05:00.2'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '0xv', '51', 'in', 'P', '2024-05-01 10:05:00.1');
 
 DO $$
 DECLARE v jsonb; n int;
 BEGIN
   PERFORM public.rebuild_wallet_reconstructed_rips('0xv');
   v := public.rebuild_wallet_reconstructed_rips('0xW');
-  PERFORM _assert_eq(v->>'reconstructed', '3', 'bursts A, B, C; D and E are already rips');
+  PERFORM _assert_eq(v->>'reconstructed', '5', 'bursts A, B, C, F, G; D and E are already rips');
   PERFORM _assert_eq(v->>'valued', '1', 'only A is fully priced');
   PERFORM _assert_eq((SELECT array_to_string(nft_ids, ',') FROM public.wallet_reconstructed_rips WHERE wallet = '0xw' AND burst_id = 'burst:1'),
                      '1,2,3', 'A: deliveries 2 ms apart are one reveal; the marketplace buy is not a pull');
@@ -206,18 +234,25 @@ BEGIN
                   'D: a burst overlapping a known PackNFT pull list is not reconstructed');
   PERFORM _assert(NOT EXISTS (SELECT 1 FROM public.wallet_reconstructed_rips WHERE '8' = ANY (nft_ids)),
                   'E: a burst the on-chain rip ingest delivered is not reconstructed');
+  PERFORM _assert_eq((SELECT array_to_string(nft_ids, ',') FROM public.wallet_reconstructed_rips WHERE wallet = '0xw' AND burst_id = 'burst:10'),
+                     '10,11', 'F: chain pulls the wallet no longer holds form a reveal; a transfer in is not a pull');
+  PERFORM _assert((SELECT opened_at = '2024-05-01 10:06:00'::timestamptz AND moments_pulled = 1
+                     FROM public.wallet_reconstructed_rips WHERE wallet = '0xw' AND burst_id = 'burst:12'),
+                  'G: the chain time wins over a date-only acquisition row');
+  PERFORM _assert(NOT EXISTS (SELECT 1 FROM public.wallet_reconstructed_rips WHERE wallet = '0xw' AND '51' = ANY (nft_ids)),
+                  'another wallet''s chain pull never reaches this wallet');
 
   -- idempotent
   v := public.rebuild_wallet_reconstructed_rips('0xw');
   SELECT count(*) INTO n FROM public.wallet_reconstructed_rips WHERE wallet = '0xw';
-  PERFORM _assert_eq(n::text, '3', 'a second rebuild writes the same three rows');
+  PERFORM _assert_eq(n::text, '5', 'a second rebuild writes the same five rows');
 
   -- burst B is now known to be part of a PackNFT -> retired; 0xv untouched
   INSERT INTO public.pack_open_pulls VALUES ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'PK2', '4');
   v := public.rebuild_wallet_reconstructed_rips('0xw');
   PERFORM _assert_eq(v->>'retired', '1', 'B retired once a known rip covers it');
   PERFORM _assert(NOT EXISTS (SELECT 1 FROM public.wallet_reconstructed_rips WHERE burst_id = 'burst:4'), 'B gone');
-  PERFORM _assert((SELECT count(*) = 1 FROM public.wallet_reconstructed_rips WHERE wallet = '0xv'), 'another wallet''s rows survive');
+  PERFORM _assert((SELECT count(*) = 2 FROM public.wallet_reconstructed_rips WHERE wallet = '0xv'), 'another wallet''s rows (its acquisition burst and its chain burst) survive');
   PERFORM _assert((public.rebuild_wallet_reconstructed_rips(''))->>'ok' = 'false', 'empty wallet refused');
 END $$;
 
