@@ -36,6 +36,7 @@ const row = (over: Partial<GachaWeeklyRow> = {}): GachaWeeklyRow => ({
 const board = buildGachaBoard([
   row(),
   row({ price_usd: 2, cards_pulled: 1000, usdc_paid: 2000, cards_sold_back_7d: 900, usdc_back_7d: 1400 }),
+  row({ price_usd: 71.1, cards_pulled: 2, usdc_paid: 142.2, cards_sold_back_7d: 2, usdc_back_7d: 100 }),
   row({ path: "relayer", price_usd: 0, cards_pulled: 15607, usdc_paid: null, cards_sold_back_7d: null, usdc_back_7d: null }),
   row({ week_start: "2026-12-07", days: 2, usdc_back_7d: 1102676 }),
 ])
@@ -74,6 +75,12 @@ describe("GachaClient — figures", () => {
     expect(t).toContain("75.3%")
     expect(t).toContain("2 of 7 days so far")
     expect(t).toContain("15,607")
+  })
+  it("groups small price points into one 'Other prices' row", () => {
+    const { container } = render(<GachaClient board={board} />)
+    const t = text(container)
+    expect(t).toContain("Other prices")
+    expect(t).toContain("1 price point under 100 Cards each")
   })
   it("shows no wallet address, transaction hash, ranking or confidence words", () => {
     const { container } = render(<GachaClient board={board} />)

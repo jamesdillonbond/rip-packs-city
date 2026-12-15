@@ -13,7 +13,7 @@ import { buildGachaBoard, fetchGachaWeekly, type GachaBoard } from "@/lib/insigh
 // The writer runs once a day.
 export const revalidate = 3600
 
-const EMPTY: GachaBoard = { weeks: [], latestComplete: null, prices: [], priceWeeks: [], computedAt: null }
+const EMPTY: GachaBoard = { weeks: [], latestComplete: null, prices: [], priceOther: null, priceWeeks: [], computedAt: null }
 
 export default async function GachaPage() {
   const { data: board, ok } = await fetchBoardForPage<GachaBoard>("Courtyard pull returns", EMPTY, async (db) => {

@@ -15,7 +15,7 @@
 import Link from "next/link"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import type { CSSProperties } from "react"
-import { PRICE_TABLE_WEEKS, type GachaBoard, type GachaWeek } from "@/lib/insights/gacha-onchain-board"
+import { MIN_PRICE_CARDS, PRICE_TABLE_WEEKS, type GachaBoard, type GachaWeek } from "@/lib/insights/gacha-onchain-board"
 
 export const LINE_NOT_AFFILIATED = "Rip Packs City is not affiliated with, endorsed by or sponsored by Courtyard."
 export const LINE_PAST_RESULTS =
@@ -121,7 +121,7 @@ export default function GachaClient({ board, failed = false }: { board: GachaBoa
           <p style={sub}>
             The latest {board.priceWeeks.length === 1 ? "closed week" : `${board.priceWeeks.length} closed weeks`}
             {board.priceWeeks.length < PRICE_TABLE_WEEKS ? " loaded so far" : ""}. Price per pull is an estimate: the USDC in a
-            transaction divided by the Cards it minted. Sorted by price.
+            transaction divided by the Cards it minted. Sorted by price; odd prices from multi-Card or discounted transactions are grouped at the end.
           </p>
           <div style={{ overflowX: "auto" }}>
             <table style={table}>
@@ -147,6 +147,23 @@ export default function GachaClient({ board, failed = false }: { board: GachaBoa
                   </tr>
                 ))}
               </ShowMoreRows>
+              {board.priceOther ? (
+                <tfoot>
+                  <tr style={rowStyle}>
+                    <td style={{ ...td, color: "var(--rpc-text-secondary)" }}>
+                      Other prices
+                      <div style={{ fontSize: 10, color: "var(--rpc-text-muted)" }}>
+                        {board.priceOther.points} price point{board.priceOther.points === 1 ? "" : "s"} under {MIN_PRICE_CARDS} Cards each
+                      </div>
+                    </td>
+                    <td style={tdR}>{fmtInt(board.priceOther.cards_pulled)}</td>
+                    <td style={tdR}>{fmtUsd(board.priceOther.usdc_paid)}</td>
+                    <td style={tdR}>{fmtPct(board.priceOther.sold_back_share)}</td>
+                    <td style={tdR}>{fmtUsd(board.priceOther.usdc_back_7d)}</td>
+                    <td style={{ ...tdR, fontWeight: 700, color: "var(--rpc-text-primary)" }}>{fmtPct(board.priceOther.return_pct)}</td>
+                  </tr>
+                </tfoot>
+              ) : null}
             </table>
           </div>
         </section>

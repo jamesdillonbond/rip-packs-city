@@ -16,6 +16,12 @@ export const GACHA_PLATFORM_LABEL: Record<string, string> = { courtyard: "Courty
 export const BOARD_WEEKS = 12
 /** The per-price table covers this many of the latest complete weeks. */
 export const PRICE_TABLE_WEEKS = 4
+/**
+ * A price point with fewer Cards than this over the price table's weeks is folded into one "other prices" row. Odd
+ * per-Card prices come from multi-Card or discounted transactions (tx USDC ÷ Cards): measured 2026-12-14, 56 of 99 price
+ * points held 1,061 of 1,035,447 Cards, each a row of noise.
+ */
+export const MIN_PRICE_CARDS = 100
 
 export interface GachaWeeklyRow {
   platform: string
@@ -66,6 +72,8 @@ export interface GachaBoard {
   latestComplete: GachaWeek | null
   /** Per price point over the latest PRICE_TABLE_WEEKS complete weeks, cheapest first. */
   prices: GachaPricePoint[]
+  /** Price points under MIN_PRICE_CARDS, summed into one row (price_usd null); null when there are none. */
+  priceOther: (Omit<GachaPricePoint, "price_usd"> & { price_usd: null; points: number }) | null
   /** The complete weeks the price table covers, newest first. */
   priceWeeks: string[]
   /** Newest computed_at across the rows read, or null. */
@@ -141,12 +149,27 @@ export function buildGachaBoard(rows: GachaWeeklyRow[]): GachaBoard {
     p.cards_sold_back_7d += n(r.cards_sold_back_7d)
     p.usdc_back_7d += n(r.usdc_back_7d)
   }
-  const prices = [...byPrice.values()].sort((a, b) => a.price_usd - b.price_usd)
+  const all = [...byPrice.values()].sort((a, b) => a.price_usd - b.price_usd)
+  const prices = all.filter((p) => p.cards_pulled >= MIN_PRICE_CARDS)
+  const small = all.filter((p) => p.cards_pulled < MIN_PRICE_CARDS)
+  let priceOther: GachaBoard["priceOther"] = null
+  if (small.length) {
+    const o = { price_usd: null, points: small.length, cards_pulled: 0, usdc_paid: 0, cards_sold_back_7d: 0, usdc_back_7d: 0, return_pct: null as number | null, sold_back_share: null as number | null }
+    for (const p of small) {
+      o.cards_pulled += p.cards_pulled
+      o.usdc_paid += p.usdc_paid
+      o.cards_sold_back_7d += p.cards_sold_back_7d
+      o.usdc_back_7d += p.usdc_back_7d
+    }
+    o.return_pct = ratio(o.usdc_back_7d, o.usdc_paid)
+    o.sold_back_share = ratio(o.cards_sold_back_7d, o.cards_pulled)
+    priceOther = o
+  }
   for (const p of prices) {
     p.return_pct = ratio(p.usdc_back_7d, p.usdc_paid)
     p.sold_back_share = ratio(p.cards_sold_back_7d, p.cards_pulled)
   }
-  return { weeks, latestComplete: completeWeeks[0] ?? null, prices, priceWeeks, computedAt }
+  return { weeks, latestComplete: completeWeeks[0] ?? null, prices, priceOther, priceWeeks, computedAt }
 }
 
 /** Monday of the week `weeksBack` weeks before `now` (UTC dates; the view's weeks are date_trunc('week')). */

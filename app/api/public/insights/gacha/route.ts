@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
     },
     latest_complete_week: board.latestComplete,
     weeks: board.weeks,
-    prices: { weeks: board.priceWeeks, rows: board.prices },
+    prices: { weeks: board.priceWeeks, rows: board.prices, other: board.priceOther },
   })
   res.headers.set("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=600")
   return res

@@ -47,11 +47,26 @@ describe("buildGachaBoard", () => {
   it("sums price points over the latest complete weeks, cheapest first", () => {
     const b = buildGachaBoard([
       row({ price_usd: 25 }),
-      row({ price_usd: 2, cards_pulled: 10, usdc_paid: 20, cards_sold_back_7d: 10, usdc_back_7d: 14 }),
-      row({ week_start: "2026-11-23", price_usd: 2, cards_pulled: 10, usdc_paid: 20, cards_sold_back_7d: 5, usdc_back_7d: 6 }),
+      row({ price_usd: 2, cards_pulled: 100, usdc_paid: 20, cards_sold_back_7d: 100, usdc_back_7d: 14 }),
+      row({ week_start: "2026-11-23", price_usd: 2, cards_pulled: 100, usdc_paid: 20, cards_sold_back_7d: 50, usdc_back_7d: 6 }),
     ])
     expect(b.prices.map((p) => p.price_usd)).toEqual([2, 25])
-    expect(b.prices[0]).toMatchObject({ cards_pulled: 20, usdc_paid: 40, usdc_back_7d: 20, return_pct: 0.5 })
+    expect(b.prices[0]).toMatchObject({ cards_pulled: 200, usdc_paid: 40, usdc_back_7d: 20, return_pct: 0.5 })
+  })
+  it("folds price points under MIN_PRICE_CARDS into one 'other' row — totals unchanged", () => {
+    const b = buildGachaBoard([
+      row({ price_usd: 25, cards_pulled: 500, usdc_paid: 12500, cards_sold_back_7d: 400, usdc_back_7d: 9000 }),
+      row({ price_usd: 71.1, cards_pulled: 2, usdc_paid: 142.2, cards_sold_back_7d: 2, usdc_back_7d: 100 }),
+      row({ price_usd: 33.33, cards_pulled: 3, usdc_paid: 100, cards_sold_back_7d: 1, usdc_back_7d: 0 }),
+    ])
+    expect(b.prices.map((p) => p.price_usd)).toEqual([25])
+    expect(b.priceOther).toMatchObject({ price_usd: null, points: 2, cards_pulled: 5, usdc_paid: 242.2, usdc_back_7d: 100 })
+    expect(b.priceOther?.return_pct).toBeCloseTo(100 / 242.2, 6)
+    const sum = b.prices.reduce((s, p) => s + p.cards_pulled, 0) + (b.priceOther?.cards_pulled ?? 0)
+    expect(sum).toBe(b.weeks[0].cards_pulled)
+  })
+  it("has no 'other' row when every price point is large enough", () => {
+    expect(buildGachaBoard([row()]).priceOther).toBeNull()
   })
   it("is empty — not zero — with no rows", () => {
     const b = buildGachaBoard([])
