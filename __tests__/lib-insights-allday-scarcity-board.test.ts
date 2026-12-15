@@ -173,13 +173,18 @@ describe("the page and the route now share one query", () => {
       join(process.cwd(), "app", "api", "public", "insights", "allday-scarcity", "route.ts"),
       "utf8",
     )
+    // 2026-12-14: the page reads through the board-cache ladder; its live read is the default builder, which is
+    // where the shared fetcher must be. The page must reach it through that builder, not a copy of its own.
+    const builder = readFileSync(join(process.cwd(), "lib", "insights", "allday-scarcity-default.ts"), "utf8")
+    expect(page, "page must read through the ladder builder").toContain("fetchAllDayScarcityDefault")
     // The page's comment used to claim it read the view "exactly as the API
     // route does". Nothing enforced that; this does.
     for (const [name, src] of [
-      ["page", page],
+      ["page's builder", builder],
       ["route", route],
     ] as const) {
       expect(src, `${name} must not redeclare SELECT_COLS`).not.toMatch(/const SELECT_COLS\s*=/)
+      expect(page, "page must not query the view directly").not.toContain('from("allday_scarcity_board")')
       expect(src, `${name} must not query the view directly`).not.toContain(
         'from("allday_scarcity_board")',
       )

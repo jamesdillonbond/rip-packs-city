@@ -45,6 +45,8 @@ import { fetchAllDaySetSqueezeDefault } from "@/lib/insights/allday-set-squeeze-
 import { fetchRookieEditionBoardDefault } from "@/lib/insights/rookie-edition-board-default"
 import { fetchSerialPremiumsDefault } from "@/lib/insights/serial-premiums-default"
 import { fetchUnderpricedSerialsDefault } from "@/lib/insights/underpriced-serials-default"
+import { fetchAllDayScarcityDefault } from "@/lib/insights/allday-scarcity-default"
+import { fetchSetSqueezeDefault } from "@/lib/insights/set-squeeze-default"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 
 export const dynamic = "force-dynamic"
@@ -74,6 +76,8 @@ const BUILDERS: Record<BoardCacheKey, () => Promise<any>> = {
   "rookie-edition-board": () => fetchRookieEditionBoardDefault(),
   "serial-premiums": () => fetchSerialPremiumsDefault(),
   "underpriced-serials": () => fetchUnderpricedSerialsDefault(),
+  "allday-scarcity": () => fetchAllDayScarcityDefault(),
+  "set-squeeze": () => fetchSetSqueezeDefault(),
 }
 
 async function run(request: NextRequest) {

@@ -95,6 +95,8 @@ export type BoardCacheKey =
   | "rookie-edition-board"
   | "serial-premiums"
   | "underpriced-serials"
+  | "allday-scarcity"
+  | "set-squeeze"
 
 /** The hot boards the cron proactively warms. `label` feeds the cron's per-board
  *  telemetry; `key` is the snapshot row + the value each page passes to the cache. */
@@ -163,6 +165,12 @@ export const WARM_BOARDS: { key: BoardCacheKey; label: string; warmEveryMs?: num
   { key: "rookie-edition-board", label: "Rookie board" },
   { key: "serial-premiums", label: "Serial premiums" },
   { key: "underpriced-serials", label: "Underpriced serials" },
+  // 2026-12-14: two boards board-census named on production deploys (allday-scarcity on 12-12 and 12-14, Top Shot
+  // set-squeeze on 12-14), each baking "could not be loaded" into the build prerender in the evening band. Their pages
+  // read the views live (scarcity ~28.6k buffers, 1.4 s mean; set squeeze ~98.7k, 0.9 s mean; both ~30 s worst).
+  // Every tick. See lib/insights/allday-scarcity-default.ts and lib/insights/set-squeeze-default.ts.
+  { key: "allday-scarcity", label: "All Day scarcity" },
+  { key: "set-squeeze", label: "Set squeeze" },
 ]
 
 /**

@@ -30,8 +30,8 @@ const INLINE_FETCH_BOARDS = [
   "trophies",
   "offer-spread",
   "pinnacle-scarcity",
-  "allday-scarcity",
-  "set-squeeze",
+  // allday-scarcity and set-squeeze moved to the board-cache ladder 2026-12-14 (rows:null on a failed read;
+  // pinned in __tests__/insights-scarcity-and-set-squeeze-on-the-snapshot-ladder.test.tsx).
 ] as const
 
 function pageSource(board: string): string {
