@@ -1028,10 +1028,11 @@ const PINS = [
     // past 120 s -- the chain-arrival-pack-pulls wedge.
     // Re-pointed 2026-12-14: reads the on-chain ledger (wallet_chain_history, kind P) before
     // moment_acquisitions, so pulls a wallet has since sold still form their custodial pack opens.
+    // Re-pointed again 2026-12-14 ~7:30 PM PT: such a pull is named by its mint (wallet_chain_mints).
     fn: "rebuild_wallet_reconstructed_rips",
     test: "supabase/tests/rebuild_wallet_reconstructed_rips.sql",
     migration:
-      "supabase/migrations/20261215021702_audit_20261214_wallet_rips_rebuild_reads_chain_pulls.sql",
+      "supabase/migrations/20261215031708_audit_20261214_wallet_chain_mints_and_trade_ins.sql",
   },
   {
     // Added 2026-09-26. Rebuilds what each drop's opened packs yielded (mean

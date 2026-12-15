@@ -343,3 +343,49 @@ export function mapWalletChainHistoryRow(
     dune_execution_id: executionId,
   }
 }
+
+// ── Wallet chain mints lane (2026-12-14) ─────────────────────────────────────────────────────────────
+// Private temp query 9305074 = docs/integrations/dune-wallet-chain-mints.sql: for every TopShot / AllDay
+// Moment ever deposited into the `wallets` parameter, its mint (Top Shot setID/playID/subeditionID/serial,
+// All Day editionID/serial). It names the Moments in wallet_chain_history the wallet no longer holds;
+// load_wallet_chain_mints() resolves each to an RPC edition (NULL when RPC has no such edition).
+export const WALLET_CHAIN_MINTS_QUERY_ID = "9305074"
+
+export type WalletChainMintRow = {
+  collection_id: string
+  nft_id: string
+  set_id: number | null
+  play_id: number | null
+  subedition_id: number | null
+  edition_key: string | null
+  serial_number: number | null
+  dune_query_id: string
+  dune_execution_id: string
+}
+
+// Map one Dune row (c, id, s, p, sub, ed, sn). null = skipped (reported, never written). A Top Shot row
+// needs set + play and an All Day row needs its edition: a mint that cannot name an edition is not stored.
+export function mapWalletChainMintRow(raw: Record<string, unknown>, executionId: string): WalletChainMintRow | null {
+  const contract = typeof raw.c === "string" ? raw.c : ""
+  const collectionId = Object.prototype.hasOwnProperty.call(WALLET_CHAIN_HISTORY_COLLECTIONS, contract)
+    ? WALLET_CHAIN_HISTORY_COLLECTIONS[contract]
+    : null
+  const nft = raw.id == null ? "" : String(raw.id).trim()
+  if (!collectionId || !/^\d{1,24}$/.test(nft)) return null
+  const setId = intOrNull(raw.s)
+  const playId = intOrNull(raw.p)
+  const ed = raw.ed == null ? "" : String(raw.ed).trim()
+  if (contract === "TopShot" && (setId == null || playId == null)) return null
+  if (contract === "AllDay" && !/^\d{1,24}$/.test(ed)) return null
+  return {
+    collection_id: collectionId,
+    nft_id: nft,
+    set_id: contract === "TopShot" ? setId : null,
+    play_id: contract === "TopShot" ? playId : null,
+    subedition_id: contract === "TopShot" ? intOrNull(raw.sub) : null,
+    edition_key: contract === "AllDay" ? ed : null,
+    serial_number: intOrNull(raw.sn),
+    dune_query_id: WALLET_CHAIN_MINTS_QUERY_ID,
+    dune_execution_id: executionId,
+  }
+}

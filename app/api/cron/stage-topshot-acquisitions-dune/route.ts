@@ -39,6 +39,9 @@
 // execution = rigged, 224,060 rows). Needs 9304903 in DUNE_ALLOWED_QUERY_IDS (Cloudflare dashboard) like the
 // lanes above. Once a tick logs completed=true: run rebuild_wallet_reconstructed_rips(<wallet>) for each
 // wallet in the execution, then remove the entry.
+// 2026-12-14 ~7:30 PM PT: mints lane added ("12,42 * * * *") for query 9305074 (first execution = rigged,
+// 134,340 rows). Same allowlist step. Once it logs completed=true: rebuild_wallet_reconstructed_rips(<wallet>),
+// then remove both this entry and the history entry.
 // 2026-12-14 ~11 AM PT (#263): reveals lane added ("17 * * * *") for query 9302464 (PackNFT.Revealed
 // contents of packs saved wallets sold, opened before 2025-10-15). Same allowlist step as arrivals had: until
 // DUNE_ALLOWED_QUERY_IDS carries 9302464 each tick logs ok=false with query_id_not_allowed. Unlike the
@@ -72,6 +75,8 @@ import {
   PACK_REVEAL_COLLECTIONS,
   WALLET_CHAIN_HISTORY_QUERY_ID,
   mapWalletChainHistoryRow,
+  WALLET_CHAIN_MINTS_QUERY_ID,
+  mapWalletChainMintRow,
 } from "@/lib/dune/topshot-acquisition-stage"
 
 export const dynamic = "force-dynamic"
@@ -139,6 +144,17 @@ const LANES = {
     countColumn: "nft_id",
     map: mapWalletChainHistoryRow,
     loader: "load_wallet_chain_history",
+  },
+  // 2026-12-14: the mint of every Moment in that ledger (query 9305074), so Moments the wallet no longer
+  // holds get a name, a serial and a price. load_wallet_chain_mints() resolves each to an RPC edition.
+  // After a wallet's mints are loaded, run rebuild_wallet_reconstructed_rips(<wallet>) again.
+  mints: {
+    queryId: WALLET_CHAIN_MINTS_QUERY_ID,
+    table: "wallet_chain_mints",
+    onConflict: "collection_id,nft_id",
+    countColumn: "nft_id",
+    map: mapWalletChainMintRow,
+    loader: "load_wallet_chain_mints",
   },
 } as const
 type LaneName = keyof typeof LANES

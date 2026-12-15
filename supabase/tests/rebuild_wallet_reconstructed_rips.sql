@@ -13,10 +13,11 @@
 --      first, delete only what this run did not write) -- for this wallet only.
 --   5. (2026-12-14) The wallet's on-chain ledger (wallet_chain_history, direction in, kind P)
 --      is read too: a pull the wallet no longer holds (no moment_acquisitions row) still forms
---      a burst, and the chain's exact time wins over a date-only acquisition row.
+--      a burst, and the chain's exact time wins over a date-only acquisition row; such a pull is named
+--      by its mint (wallet_chain_mints) when moments and wmc cannot name it.
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20261215021702_audit_20261214_wallet_rips_rebuild_reads_chain_pulls.sql).
+-- (supabase/migrations/20261215031708_audit_20261214_wallet_chain_mints_and_trade_ins.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -31,6 +32,7 @@ CREATE TABLE public.fmv_snapshots (collection_id uuid, edition_id uuid, fmv_usd 
 CREATE TABLE public.moment_acquisitions (wallet text, collection_id uuid, nft_id text, acquired_date timestamptz, acquisition_method text, source text);
 CREATE TABLE public.pack_open_pulls (collection_id uuid, pack_nft_id text, nft_id text);
 CREATE TABLE public.wallet_chain_history (collection_id uuid, wallet text, nft_id text, direction text, kind text, occurred_at timestamptz);
+CREATE TABLE public.wallet_chain_mints (collection_id uuid, nft_id text, edition_id uuid);
 CREATE TABLE public.wallet_reconstructed_rips (
   wallet text NOT NULL, collection_id uuid NOT NULL, burst_id text NOT NULL, opened_at timestamptz NOT NULL,
   moments_pulled int NOT NULL, nft_ids text[] NOT NULL, n_resolved int NOT NULL, n_priced int NOT NULL,
@@ -118,7 +120,10 @@ BEGIN
           WHERE mo.nft_id = u.nft_id AND mo.collection_id = f.collection_id AND mo.edition_id IS NOT NULL LIMIT 1),
         (SELECT e.id FROM public.wallet_moments_cache w
            JOIN public.editions e ON e.collection_id = w.collection_id AND e.external_id = w.edition_key
-          WHERE w.moment_id = u.nft_id AND w.collection_id = f.collection_id AND w.edition_key IS NOT NULL LIMIT 1)
+          WHERE w.moment_id = u.nft_id AND w.collection_id = f.collection_id AND w.edition_key IS NOT NULL LIMIT 1),
+        -- 2026-12-14: a pull the wallet has since sold is named by its mint (wallet_chain_mints, Dune).
+        (SELECT cm.edition_id FROM public.wallet_chain_mints cm
+          WHERE cm.collection_id = f.collection_id AND cm.nft_id = u.nft_id AND cm.edition_id IS NOT NULL)
       ) AS edition_id
     ) ed ON true
     LEFT JOIN LATERAL (
@@ -213,6 +218,12 @@ INSERT INTO public.wallet_chain_history VALUES
   ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '0xw', '12', 'in', 'P', '2024-05-01 10:06:00'),
   ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '0xw', '13', 'in', 'T', '2024-05-01 10:05:00.2'),
   ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '0xv', '51', 'in', 'P', '2024-05-01 10:05:00.1');
+-- F's pulls are named only by their mints (no moments / wmc row): 10 -> a1 (FMV 4), 11 -> a2 (FMV 2.5).
+-- An All Day mint for id 10 must not name the Top Shot 10.
+INSERT INTO public.wallet_chain_mints VALUES
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '10', '00000000-0000-0000-0000-0000000000a1'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '11', '00000000-0000-0000-0000-0000000000a2'),
+  ('dee28451-5d62-409e-a1ad-a83f763ac070', '12', '00000000-0000-0000-0000-0000000000a3');
 
 DO $$
 DECLARE v jsonb; n int;
@@ -220,7 +231,7 @@ BEGIN
   PERFORM public.rebuild_wallet_reconstructed_rips('0xv');
   v := public.rebuild_wallet_reconstructed_rips('0xW');
   PERFORM _assert_eq(v->>'reconstructed', '5', 'bursts A, B, C, F, G; D and E are already rips');
-  PERFORM _assert_eq(v->>'valued', '1', 'only A is fully priced');
+  PERFORM _assert_eq(v->>'valued', '2', 'A and F are fully priced');
   PERFORM _assert_eq((SELECT array_to_string(nft_ids, ',') FROM public.wallet_reconstructed_rips WHERE wallet = '0xw' AND burst_id = 'burst:1'),
                      '1,2,3', 'A: deliveries 2 ms apart are one reveal; the marketplace buy is not a pull');
   PERFORM _assert_eq((SELECT pull_value_usd::text FROM public.wallet_reconstructed_rips WHERE burst_id = 'burst:1'), '9.50',
@@ -236,6 +247,10 @@ BEGIN
                   'E: a burst the on-chain rip ingest delivered is not reconstructed');
   PERFORM _assert_eq((SELECT array_to_string(nft_ids, ',') FROM public.wallet_reconstructed_rips WHERE wallet = '0xw' AND burst_id = 'burst:10'),
                      '10,11', 'F: chain pulls the wallet no longer holds form a reveal; a transfer in is not a pull');
+  PERFORM _assert_eq((SELECT pull_value_usd::text FROM public.wallet_reconstructed_rips WHERE wallet = '0xw' AND burst_id = 'burst:10'),
+                     '6.50', 'F: named by their mints, 4 + 2.5');
+  PERFORM _assert((SELECT n_resolved = 0 AND pull_value_usd IS NULL FROM public.wallet_reconstructed_rips WHERE wallet = '0xw' AND burst_id = 'burst:12'),
+                  'G: an All Day mint never names a Top Shot pull');
   PERFORM _assert((SELECT opened_at = '2024-05-01 10:06:00'::timestamptz AND moments_pulled = 1
                      FROM public.wallet_reconstructed_rips WHERE wallet = '0xw' AND burst_id = 'burst:12'),
                   'G: the chain time wins over a date-only acquisition row');

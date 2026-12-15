@@ -105,6 +105,12 @@ const METHOD_LABEL: Record<string, string> = {
   non_usd: "Bought (non-USD)",
 }
 
+// 2026-12-14: a moment_send to a Top Shot / All Day system account (buyback, pack or contract account) is a
+// trade-in, not a gift.
+const SEND_METHOD_LABEL: Record<string, string> = {
+  trade_in: "Traded in",
+}
+
 // fmtUsd / relativeTime / truncAddr extracted to @/lib/dashboard/format (unit-tested there).
 
 function urlSlug(dbSlug: string): string {
@@ -369,9 +375,11 @@ function TimelineRow({ e }: { e: TxEvent }) {
   const verb =
     e.kind === "moment_buy" && e.method && METHOD_LABEL[e.method]
       ? METHOD_LABEL[e.method]
-      : isPrimaryPack
-        ? "Received pack"
-        : meta.verb
+      : e.kind === "moment_send" && e.method && SEND_METHOD_LABEL[e.method]
+        ? SEND_METHOD_LABEL[e.method]
+        : isPrimaryPack
+          ? "Received pack"
+          : meta.verb
 
   // Amount tint: sells are proceeds (green); everything else neutral.
   const amountTint = e.kind === "moment_sell" || e.kind === "pack_sell" ? accentText("#34D399") : "var(--rpc-text-primary)"

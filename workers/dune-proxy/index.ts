@@ -81,7 +81,7 @@ function authOk(request: Request, env: Env): boolean {
 //   9205180 / 9205183 / 9205184 / 9205185 — Top Collector census: Top Shot / All Day / Golazos / Pinnacle
 //            (top-collector-census-dune, 2026-11-27; SQL in lib/dune/top-collector-census.ts)
 //   9304703 — Courtyard on-chain pull cohorts (gacha-onchain-cohorts-dune, 2026-12-14; SQL in lib/dune/gacha-onchain-cohorts.ts)
-const DEFAULT_ALLOWED_QUERY_IDS = ["7899011", "8027085", "8030177", "9129456", "9129294", "9129489", "9129613", "9205180", "9205183", "9205184", "9205185", "9304703", "9304903"];
+const DEFAULT_ALLOWED_QUERY_IDS = ["7899011", "8027085", "8030177", "9129456", "9129294", "9129489", "9129613", "9205180", "9205183", "9205184", "9205185", "9304703", "9304903", "9305074"];
 
 function allowedQueryIds(env: Env): Set<string> {
   const raw = (env.DUNE_ALLOWED_QUERY_IDS ?? "").trim();

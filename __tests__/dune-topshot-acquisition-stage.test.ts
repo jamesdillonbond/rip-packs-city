@@ -6,6 +6,8 @@ import {
   FLOW_ARRIVAL_QUERY_ID,
   mapWalletChainHistoryRow,
   WALLET_CHAIN_HISTORY_QUERY_ID,
+  mapWalletChainMintRow,
+  WALLET_CHAIN_MINTS_QUERY_ID,
 } from "@/lib/dune/topshot-acquisition-stage"
 
 const good = {
@@ -337,5 +339,47 @@ describe("stage route: history lane", () => {
     expect(block).toContain('loader: "load_wallet_chain_history"')
     const lib = await import("@/lib/dune/topshot-acquisition-stage")
     expect(lib.WALLET_CHAIN_HISTORY_QUERY_ID).toBe("9304903")
+  })
+})
+
+describe("mapWalletChainMintRow (2026-12-14 wallet chain mints)", () => {
+  it("maps a Top Shot mint to set/play/subedition/serial and stamps query + execution", () => {
+    expect(mapWalletChainMintRow({ c: "TopShot", id: "36272043", s: "26", p: "1157", sub: "0", ed: null, sn: "4021" }, "EX")).toEqual({
+      collection_id: "95f28a17-224a-4025-96ad-adf8a4c63bfd",
+      nft_id: "36272043",
+      set_id: 26,
+      play_id: 1157,
+      subedition_id: 0,
+      edition_key: null,
+      serial_number: 4021,
+      dune_query_id: WALLET_CHAIN_MINTS_QUERY_ID,
+      dune_execution_id: "EX",
+    })
+  })
+
+  it("maps an All Day mint to its edition id", () => {
+    const r = mapWalletChainMintRow({ c: "AllDay", id: "1638871", s: null, p: null, sub: null, ed: "657", sn: "336" }, "EX")
+    expect(r?.collection_id).toBe("dee28451-5d62-409e-a1ad-a83f763ac070")
+    expect(r?.edition_key).toBe("657")
+    expect(r?.set_id).toBeNull()
+    expect(r?.serial_number).toBe(336)
+  })
+
+  it("skips a mint that cannot name an edition, or an unknown contract", () => {
+    expect(mapWalletChainMintRow({ c: "TopShot", id: "1", s: null, p: "2", sn: "1" }, "E")).toBeNull()
+    expect(mapWalletChainMintRow({ c: "AllDay", id: "1", ed: null, sn: "1" }, "E")).toBeNull()
+    expect(mapWalletChainMintRow({ c: "Pinnacle", id: "1", ed: "3", sn: "1" }, "E")).toBeNull()
+    expect(mapWalletChainMintRow({ c: "TopShot", id: "x1", s: "1", p: "2" }, "E")).toBeNull()
+  })
+
+  it("is registered as the mints lane against query 9305074 and its loader", async () => {
+    const fs = await import("node:fs")
+    const src = fs.readFileSync("app/api/cron/stage-topshot-acquisitions-dune/route.ts", "utf8")
+    const block = src.slice(src.indexOf("  mints: {"), src.indexOf("} as const"))
+    expect(block).toContain("WALLET_CHAIN_MINTS_QUERY_ID")
+    expect(block).toContain('table: "wallet_chain_mints"')
+    expect(block).toContain('onConflict: "collection_id,nft_id"')
+    expect(block).toContain('loader: "load_wallet_chain_mints"')
+    expect(WALLET_CHAIN_MINTS_QUERY_ID).toBe("9305074")
   })
 })
