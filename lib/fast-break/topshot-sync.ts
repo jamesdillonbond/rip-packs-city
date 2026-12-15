@@ -406,6 +406,10 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
     // The old parser stopped at the first "<code> / —" and kept ONE player on every two-stat night.
     // A placeholder is an UNKNOWN value: skip it, keep reading names.
     const isDash = (x) => x != null && /^[—–-]$/.test(x);
+    // A stat code is a code WITH A VALUE after it. A first name can look like one (2026-12-14, Pro
+    // Dec 14: "OG" / "Anunoby" / "5" — "OG" matched isCode, the player loop stopped at its first
+    // line, and the whole LOST night was dropped; PJ, CJ, RJ, TJ, KJ, AJ, JT read the same way).
+    const isStat = (j) => isCode(L[j]) && (isNum(L[j + 1]) || isDash(L[j + 1]));
     const totals = {}; const players = []; let i = 0; let bench = false;
     // A PRIZE night (2026-12-08 sync of Classic Dec 6, Trevor 1st) puts "Your prize" / "$100 Top Shot
     // Credit" between the tagline and the totals, so the totals loop never started and both prize
@@ -416,8 +420,8 @@ export const TOPSHOT_READER_SOURCE = String.raw`(async () => {
     while (i < L.length && /^(Points|Rebounds|Assists|Steals|Blocks|Turnovers|3-Pointers|Field Goals|Free Throws)/.test(L[i]) && isNum(L[i + 1])) { totals[L[i]] = Number(L[i + 1]); i += 2; }
     while (i < L.length && players.length < 8) {
       if (L[i] === "BENCH") { bench = true; i++; continue; }
-      if (isNum(L[i]) || isCode(L[i]) || isDash(L[i]) || /^(Came in for|Not needed)/.test(L[i])) break;
-      const name = L[i] + (L[i + 1] != null && !isNum(L[i + 1]) && !isCode(L[i + 1]) && !isDash(L[i + 1]) && !/^(Came in for|Not needed|BENCH)/.test(L[i + 1]) ? " " + L[++i] : ""); i++;
+      if (isNum(L[i]) || isStat(i) || isDash(L[i]) || /^(Came in for|Not needed)/.test(L[i])) break;
+      const name = L[i] + (L[i + 1] != null && !isNum(L[i + 1]) && !isStat(i + 1) && !isDash(L[i + 1]) && !/^(Came in for|Not needed|BENCH)/.test(L[i + 1]) ? " " + L[++i] : ""); i++;
       const pl = { name, bench, stats: {}, sub_for: null, not_needed: false };
       if (isNum(L[i])) { pl.stats.value = Number(L[i]); i++; } else if (isDash(L[i])) i++;
       while (isCode(L[i]) && (isNum(L[i + 1]) || isDash(L[i + 1]))) { if (isNum(L[i + 1])) pl.stats[L[i]] = Number(L[i + 1]); i += 2; }

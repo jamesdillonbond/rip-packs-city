@@ -250,6 +250,40 @@ Empty`
     vi.useRealTimers()
   })
 
+  // 12-14 9:55 PM PT live (Pro Dec 14, Trevor's account): "OG" — OG Anunoby's first name line —
+  // matched the stat-code test, the player loop stopped before its first player, and the whole LOST
+  // night never reached RPC. A code is a stat only when a value follows it. Verbatim innerText; it
+  // also carries Top Shot's new "Season reward" lines between the tagline and the totals.
+  it("reads a player whose first name looks like a stat code (OG Anunoby, Pro 12-14), with the season-reward lines", async () => {
+    Object.defineProperty(HTMLElement.prototype, "innerText", {
+      configurable: true,
+      get() { return (this as HTMLElement).textContent ?? "" },
+    })
+    const text = "Combine for 29 Rebounds\nYour Lineup\nStandings\nPrizes\nStats\n\nYour place: 234th\n\n23pts\n\nLOST\nBetter luck next slate\nSeason reward\n+50 points\n50 points earned\nRebounds\n23\n\nOG\n\nAnunoby\n\n5\n\nMorez\n\nJohnson Jr.\n\n8\n\nBrandon\n\nMiller\n\n4\n\nDarryn\n\nPeterson\n\n1\n\nImmanuel\n\nQuickley\n\n5\n\nBENCH\n\nNickeil\n\nAlexander-Walker\n\nNot needed"
+    history.replaceState(null, "", `?mode=pro&contest=contest-run-nba-pro-2026-12-14-2026-12-15`)
+    document.body.innerHTML = `<main><button id="c14">LOST Mon, Dec 14</button><div id="v"></div></main>`
+    document.getElementById("c14")!.addEventListener("click", () => {
+      history.replaceState(null, "", `?mode=pro&contest=contest-run-nba-pro-2026-12-14-2026-12-14`)
+      document.getElementById("v")!.textContent = text
+    })
+    vi.useFakeTimers({ now: new Date("2026-12-15T05:55:00Z") })
+    const go: Promise<string> = new Function(`return ${TOPSHOT_READER_SOURCE}`)()
+    await vi.runAllTimersAsync()
+    const out = JSON.parse(await go)
+    expect(out.results).toEqual([{
+      date: "2026-12-14", status: "lost", rank: 234, points: 23, totals: { Rebounds: 23 },
+      players: [
+        { name: "OG Anunoby", bench: false, stats: { value: 5 }, sub_for: null, not_needed: false },
+        { name: "Morez Johnson Jr.", bench: false, stats: { value: 8 }, sub_for: null, not_needed: false },
+        { name: "Brandon Miller", bench: false, stats: { value: 4 }, sub_for: null, not_needed: false },
+        { name: "Darryn Peterson", bench: false, stats: { value: 1 }, sub_for: null, not_needed: false },
+        { name: "Immanuel Quickley", bench: false, stats: { value: 5 }, sub_for: null, not_needed: false },
+        { name: "Nickeil Alexander-Walker", bench: true, stats: {}, sub_for: null, not_needed: true },
+      ],
+    }])
+    vi.useRealTimers()
+  })
+
   // 12-08 sync: Classic Dec 6 (Trevor 1st, $100 Top Shot Credit) filed "Your prize $100 Top Shot
   // Credit" and "Rebounds" as players with totals {} — the prize lines sit before the totals.
   // Exact live line order not captured; reconstructed from the misparsed row.
