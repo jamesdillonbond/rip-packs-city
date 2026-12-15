@@ -47,3 +47,8 @@ Neither could be applied unattended: `apply_migration` of the DROP was held for 
 ## Revert paths for what DID ship
 
 Three code fixes (D-6, D-4, F-3) in one commit — `git revert <sha>` (sha in the ledger entry for 12-15 2:05 AM PT).
+
+> **Status update 2026-12-15 ~9:57 AM PT (attended follow-up, Trevor: "Fix what you can"):**
+> - **Shipped:** F-1 (wallet row in header search), C-2 (OG pack card coverage gate — the dist page already had it), A-4 (`opts` required), E-2 (`total_is_capped` at both concierge sites).
+> - **Done by other sessions:** B-1 (Dune lanes removed until 1-14, `cfe4b85`), D-1 (loose index scan, ledger 9:52 AM PT).
+> - **Still open:** §1 A-1 + D-2 — the `apply_migration` confirmation timed out again with Trevor present; run the DROP in the Supabase SQL editor, or retry and watch for the prompt. F-2 left for Trevor (conflicts with the "one number" rule). D-3 left under #249's recorded decision (reopen only on a measured whole-page rate). D-5, A-3, C-3, C-5/6/7, D-7, E-1, B-2/3/4 unchanged.

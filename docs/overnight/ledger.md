@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-15 · 9:57 AM PT — 🚀 code — deep-audit follow-up (Trevor: "Fix what you can"): wallet paste in header search, OG pack card coverage gate, handle-claim proof required, concierge capped totals
+- F-1: `components/search/GlobalSearch.tsx` offers "Look up this wallet →" (`/share/<wallet>`, address untouched, any chain via `lib/address`) instead of "No matches for 0x…". Pins in `__tests__/component-GlobalSearch.test.tsx` (2 fail on the old body).
+- C-2: `/api/og/pack` applies the pack page's 80% FMV-coverage floor; below it (or unknown) the unfurl reads "EV N/A", not a green +EV (Origins Case 8968 was +EV at 29%). Fixture re-pinned at 100% coverage + 3 gate tests.
+- A-4: `claimUsernameFromTopShot` `opts` is REQUIRED (was defaulting to `{ proven: true }`); internal post-proof callers pass it explicitly.
+- E-2: concierge underpriced-serials and badge-editions tools report `total_is_capped`.
+- NOT done: A-1 `portfolio_snapshots` DROP POLICY — `apply_migration` confirmation timed out again (no answer); D-2 sets-series fix queued with it. Both still staged in `docs/proposals/`. Revert for the code: `git revert <this code commit>`.
 ### 2026-12-15 · 9:52 AM PT — 🗄 migration — /api/analytics/packs/summary: newest-snapshot keys by loose index scan (deep-audit D-1, ~45% statement timeouts)
 - `analytics_packs_summary` read the whole `idx_pack_ev_history_listing_time` index every call (pack_ev_history now 1,226,598 rows / 5,611 packs, 3x since the 09-29 rewrite): 43,467 buffers, 21,267 cold reads, 11.5 s cold. pgss before: 13,393 calls, mean 3,882 ms, max 29,992 ms, 54,798 blocks/call. Now a recursive loose index scan + per-key `LIMIT 1`: 127 ms, 243 cold reads in the same window (buffer HITS similar, ~50k — the win is distinct pages / disk reads).
 - Equivalence on prod before apply: key set 5,611 = 5,611, EXCEPT 0/0; whole function live vs pg_temp copy over 3 argument shapes 0 diffs, planted-ASC control 3 diffs. Live md5 1b1fbb39… = file body; ACL unchanged (postgres, service_role). Pin `supabase/tests/pinnacle_pack_drop_ev.sql` re-pointed; passes locally, planted ASC fails it.
