@@ -54,3 +54,9 @@ Three code fixes (D-6, D-4, F-3) in one commit — `git revert <sha>` (sha in th
 > - **Shipped:** F-1 (wallet row in header search), C-2 (OG pack card coverage gate — the dist page already had it), A-4 (`opts` required), E-2 (`total_is_capped` at both concierge sites).
 > - **Done by other sessions:** B-1 (Dune lanes removed until 1-14, `cfe4b85`), D-1 (loose index scan, ledger 9:52 AM PT).
 > - **Still open:** §1 A-1 + D-2 — the `apply_migration` confirmation timed out again with Trevor present; run the DROP in the Supabase SQL editor, or retry and watch for the prompt. F-2 left for Trevor (conflicts with the "one number" rule). D-3 left under #249's recorded decision (reopen only on a measured whole-page rate). D-5, A-3, C-3, C-5/6/7, D-7, E-1, B-2/3/4 unchanged.
+
+> **Status update 2026-12-15 ~1:55 PM PT (attended, Trevor: "Keep going"):**
+> - **Done since 9:57 AM by other sessions:** D-2 applied (`20261215174304`), D-5 + C-3 counter (`ede9f7f`). A-3 must NOT be applied (`d6ebf5e` — COMMITting procedures).
+> - **E-1 / B-3: slot moved, not code.** `candy-editions-ingest` `10 1,4` → `22 1,4` UTC (5:22 / 8:22 PM PT). Evidence and exit in the ledger entry. Hydration was not the cost; contention with pg_cron 408 (:09) + 303 (:07) on wallet_moments_cache was.
+> - **C-6 cleared on its own** (0 NULL `render_id` Pinnacle wmc rows at 1:50 PM PT). **D-7 Pinnacle 404 is by design** (`GEN-20CG-ALIN-S0` is a 1-of-1 with no upstream image; the route 404s so the tile falls back).
+> - **A-1 still not applied:** a third `apply_migration` confirmation timed out unanswered. Run the one-line DROP in the Supabase SQL editor.
