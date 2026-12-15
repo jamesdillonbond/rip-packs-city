@@ -4,7 +4,7 @@
 -- attempt to fmv_phantom_attempts. This is the guard that keeps a phantom grail
 -- valuation off the public surface. The function DDL below is a VERBATIM copy of
 -- the committed migration
--- (supabase/migrations/20261206175927_audit_20261206_panini_over_cap_price_published_when_sales_backed.sql);
+-- (supabase/migrations/20261215214802_audit_20261215_withheld_over_cap_fmv_is_no_data.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -86,6 +86,11 @@ BEGIN
     NEW.fmv_usd := NULL;
     NEW.asp_usd := NULL;
     NEW.floor_price_usd := NULL;
+    -- 2026-12-15 (deep-audit C-3): the label goes with the price. Leaving it as written published
+    -- LOW / ASK_ONLY / MEDIUM rows with no FMV (87 of the 110 such edition_fmv_current rows on
+    -- 2026-12-15); a confidence count read them as priced. Same withdrawn shape as
+    -- fmv_snapshots_cap_ufc_to_aptos_ask and the cold-tail writer (NULL / NO_DATA).
+    NEW.confidence := 'NO_DATA';
   END IF;
   RETURN NEW;
 END;
@@ -101,8 +106,13 @@ INSERT INTO editions VALUES ('11111111-1111-1111-1111-111111111111', '22222222-2
 INSERT INTO fmv_snapshots VALUES ('11111111-1111-1111-1111-111111111111', 42000, 40000, 39000, 'LOW', 0);
 SELECT _assert(
   (SELECT fmv_usd IS NULL AND asp_usd IS NULL AND floor_price_usd IS NULL
-     FROM fmv_snapshots WHERE confidence = 'LOW' AND sales_count_30d = 0),
+     FROM fmv_snapshots WHERE sales_count_30d = 0),
   'phantom high FMV with LOW confidence must be nulled');
+-- 2026-12-15 (deep-audit C-3): the label goes with the price — a withheld row is NO_DATA, never LOW-with-no-FMV.
+SELECT _assert_eq((SELECT confidence FROM fmv_snapshots WHERE sales_count_30d = 0), 'NO_DATA',
+  'a withheld phantom carries NO_DATA, not the confidence it was written with');
+SELECT _assert_eq((SELECT confidence FROM fmv_phantom_attempts WHERE attempted_fmv = 42000), 'LOW',
+  'the audit row keeps the confidence that was attempted');
 SELECT _assert_eq(
   (SELECT count(*)::text FROM fmv_phantom_attempts WHERE attempted_fmv = 42000 AND source_route = 'trigger_intercept'),
   '1', 'phantom attempt must be audited with the original values + collection_id');
@@ -121,6 +131,8 @@ INSERT INTO fmv_snapshots VALUES ('11111111-1111-1111-1111-111111111111', 50000,
 SELECT _assert(
   (SELECT fmv_usd IS NULL FROM fmv_snapshots WHERE sales_count_30d = 2),
   'HIGH confidence with < 3 sales must still be blocked');
+SELECT _assert_eq((SELECT confidence FROM fmv_snapshots WHERE sales_count_30d = 2), 'NO_DATA',
+  'a withheld HIGH is NO_DATA too');
 
 -- Case 4 — ordinary sub-$10k FMV → untouched regardless of confidence.
 INSERT INTO fmv_snapshots VALUES ('11111111-1111-1111-1111-111111111111', 500, 480, 470, 'LOW', 0);
@@ -142,6 +154,8 @@ INSERT INTO panini_sales VALUES
 INSERT INTO fmv_snapshots VALUES ('33333333-3333-3333-3333-333333333333', 62000, NULL, NULL, 'LOW', NULL);
 SELECT _assert_eq((SELECT fmv_usd::text FROM fmv_snapshots WHERE edition_id = '33333333-3333-3333-3333-333333333333'),
   '15000', 'Panini with 3 recorded sales: kept at the last-3 median');
+SELECT _assert_eq((SELECT confidence FROM fmv_snapshots WHERE edition_id = '33333333-3333-3333-3333-333333333333'),
+  'LOW', 'a price KEPT at the sales-backed ceiling keeps its label');
 INSERT INTO fmv_snapshots VALUES ('44444444-4444-4444-4444-444444444444', 500000, NULL, NULL, 'ASK_ONLY', NULL);
 SELECT _assert((SELECT fmv_usd IS NULL FROM fmv_snapshots WHERE edition_id = '44444444-4444-4444-4444-444444444444'),
   'Panini with no recorded sale: still a phantom');

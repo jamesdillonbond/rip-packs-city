@@ -14,7 +14,7 @@
 --       (Panini's six-figure prints are largely a few accounts trading with each other).
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261206175927_audit_20261206_panini_over_cap_price_published_when_sales_backed.sql); __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts.
+-- (supabase/migrations/20261215214802_audit_20261215_withheld_over_cap_fmv_is_no_data.sql); __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
 
@@ -64,6 +64,8 @@ BEGIN
       FROM panini_editions pe WHERE pe.id = NEW.edition_id;
     IF v_backed IS NULL THEN
       NEW.fmv_usd := NULL;
+      -- 2026-12-15 (deep-audit C-3): a withheld price is NO_DATA, never a confidence with no price.
+      NEW.confidence := 'NO_DATA';
     ELSE
       NEW.fmv_usd := LEAST(NEW.fmv_usd, v_backed);
     END IF;
@@ -98,10 +100,13 @@ SELECT _assert((SELECT fmv_usd IS NULL FROM panini_fmv_snapshots WHERE id = 2), 
 SELECT _assert_eq((SELECT fmv_usd::text FROM panini_fmv_snapshots WHERE id = 3), '10000', 'R2: exactly the cap passes');
 SELECT _assert_eq((SELECT fmv_usd::text FROM panini_fmv_snapshots WHERE id = 4), '9999.99', 'R2: below the cap passes');
 SELECT _assert((SELECT fmv_usd IS NULL FROM panini_fmv_snapshots WHERE id = 5), 'R2: NULL stays NULL');
+-- 2026-12-15 (deep-audit C-3): a withheld price is NO_DATA; a passing one keeps its label.
+SELECT _assert_eq((SELECT string_agg(confidence, ',' ORDER BY id) FROM panini_fmv_snapshots WHERE id IN (1, 2, 3, 4)),
+  'NO_DATA,NO_DATA,LOW,MEDIUM', 'R6: withheld rows are NO_DATA, rows at or under the cap keep their confidence');
 
 UPDATE panini_fmv_snapshots SET fmv_usd = 25000 WHERE id = 4;
 SELECT _assert_eq((SELECT coalesce(fmv_usd::text, 'null') || '/' || confidence || '/' || algo_version FROM panini_fmv_snapshots WHERE id = 4),
-  'null/MEDIUM/panini-1.4.0', 'R3: an update above the cap is withheld; other columns untouched');
+  'null/NO_DATA/panini-1.4.0', 'R3: an update above the cap is withheld as NO_DATA (2026-12-15, C-3); algo_version untouched');
 
 INSERT INTO panini_fmv_snapshots VALUES
   (6, 'e6', 62000, 'LOW',    'panini-1.4.2'),
