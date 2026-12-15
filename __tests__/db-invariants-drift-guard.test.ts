@@ -1191,7 +1191,7 @@ const PINS = [
     // the page; tab_totals follow them and gain tab_packs + tiers. Signature changed (old 5-arg overload dropped).
     // v39 (2026-11-26, Trevor "Yes do that"): winners / losers count only packs with a cost above $0.
     // v40 (2026-11-26): p_sort held_desc / held_asc -- opened packs by the pulls still held, at wallet FMV.
-    migration: "supabase/migrations/20261126221321_audit_20261126_pack_history_v40_sort_by_held_value.sql",
+    migration: "supabase/migrations/20261215051649_audit_20261214_pack_history_v42_researched_drop_prices.sql",
   },
   {
     // Added 2026-09-18 with the sibling above: the hero totals (packs_sold,

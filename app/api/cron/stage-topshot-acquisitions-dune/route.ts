@@ -41,7 +41,11 @@
 // wallet in the execution, then remove the entry.
 // 2026-12-14 ~7:30 PM PT: mints lane added ("12,42 * * * *") for query 9305074 (first execution = rigged,
 // 134,340 rows). Same allowlist step. Once it logs completed=true: rebuild_wallet_reconstructed_rips(<wallet>),
-// then remove both this entry and the history entry.
+// then remove both this entry and the history entry. Loaded 7:42 PM PT (rigged) and both entries removed.
+// 2026-12-14 ~9:20 PM PT: BOTH entries back for the other 70 saved wallets (Trevor: "done for everyone",
+// executions 01M9W24Q4C2ZC02GNRM16KQM7M history / 01M9W251CK28BVZ3SF9S7Y8BRS mints). Once both log
+// completed=true: rebuild_saved_wallet_reconstructed_rips(), then match_saved_wallet_reconstructed_rips(),
+// then remove both entries again.
 // 2026-12-14 ~11 AM PT (#263): reveals lane added ("17 * * * *") for query 9302464 (PackNFT.Revealed
 // contents of packs saved wallets sold, opened before 2025-10-15). Same allowlist step as arrivals had: until
 // DUNE_ALLOWED_QUERY_IDS carries 9302464 each tick logs ok=false with query_id_not_allowed. Unlike the

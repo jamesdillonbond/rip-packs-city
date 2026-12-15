@@ -666,3 +666,19 @@ describe("binder Packs filters: Still held sort and the address bar", () => {
     expect(new URL(packFiltersHref(out, PACK_FILTER_DEFAULTS, "unopened", "unopened")).search).toBe("?section=packs&wallet=0xabc")
   })
 })
+
+describe("estimated drop of a pack opened without a pack NFT (2026-12-14, v41)", () => {
+  it("prices it at the estimated drop's retail and says it is an estimate", () => {
+    expect(packBuyLabel({ has_buy: false, buy_usd: 4, buy_price_source: "retail_estimated" })).toBe("$4.00 retail (est.)")
+    expect(packInferredAcquisitionLine({ has_buy: false, buy_price_source: "retail_estimated" }))
+      .toBe("No purchase on record · the drop's retail, drop estimated from the Moments it delivered")
+  })
+  it("says the drop itself is estimated, never presenting it as recorded", () => {
+    expect(packIdentityNote({ dist_id: "DV41", status: "ripped", dist_source: "estimated" }))
+      .toBe("Opened without a pack NFT · drop estimated from its Moments")
+    expect(packIdentityNote({ dist_id: "DV41", status: "ripped", dist_source: "rip" })).toBeNull()
+  })
+  it("an estimate with no price is still a dash, never $0", () => {
+    expect(packBuyLabel({ has_buy: false, buy_usd: null, buy_price_source: "retail_estimated" })).toBe("—")
+  })
+})

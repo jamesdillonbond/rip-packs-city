@@ -137,6 +137,13 @@ CREATE TABLE public.golazos_pack_opens (pack_nft_id text, dist_id text, opener_a
 CREATE TABLE public.pinnacle_pack_opens (LIKE public.golazos_pack_opens);
 CREATE TABLE public.wallet_reconstructed_rips (wallet text, collection_id uuid, burst_id text, opened_at timestamptz,
   moments_pulled int, nft_ids text[] DEFAULT '{}', n_resolved int, n_priced int, pull_value_usd numeric(14,2));
+-- v41 (2026-12-14): the estimated drop of a reconstructed open
+CREATE TABLE public.wallet_reconstructed_rip_dists (wallet text, collection_id uuid, burst_id text, dist_id text,
+  price_prob numeric, n_candidates int NOT NULL DEFAULT 0, n_named int NOT NULL DEFAULT 0, matched_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (wallet, collection_id, burst_id));
+-- v42 (2026-12-14): researched drop prices, read for reconstructed opens only
+CREATE TABLE public.topshot_dist_retail_research (dist_id text PRIMARY KEY, retail_usd numeric, is_reward boolean NOT NULL DEFAULT false,
+  slots int, start_time timestamptz, basis text NOT NULL, source text NOT NULL, researched_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE public.pack_box_contents (collection_id uuid NOT NULL, box_pack_nft_id text NOT NULL, pack_nft_id text NOT NULL,
   opener_address text NOT NULL, first_seen_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (collection_id, box_pack_nft_id, pack_nft_id));
 CREATE TABLE public.pack_open_pull_values (
@@ -397,10 +404,19 @@ BEGIN
     UNION ALL
     -- 2026-09-26 (v9): packs opened with NO pack NFT (custodial Top Shot packs),
     -- reconstructed from the wallet's pack-pull delivery bursts
-    -- (wallet_reconstructed_rips). No dist, no price paid; rip_source says so.
-    SELECT NULL::uuid, burst_id, collection_id, opened_at, moments_pulled, NULL::text, pull_value_usd,
-           'reconstructed', moments_pulled, n_resolved, n_priced
-    FROM public.wallet_reconstructed_rips WHERE wallet = v_wallet
+    -- (wallet_reconstructed_rips). No pack NFT, no price paid on record; rip_source says so.
+    -- v41 (2026-12-14, Trevor "Research online for the pack price ... full coverage"): the drop it most
+    -- likely came from (wallet_reconstructed_rip_dists, match_wallet_reconstructed_rips), only when the
+    -- drops that cost the same hold >= 70 % of the likelihood (backtest: 91.9 % priced right). Its title,
+    -- retail / Trade Tickets / reward rules then apply as for any drop; dist_source = 'estimated' and
+    -- buy_price_source = 'retail_estimated' say it is an estimate.
+    SELECT NULL::uuid, rr.burst_id, rr.collection_id, rr.opened_at, rr.moments_pulled,
+           CASE WHEN md.price_prob >= 0.7 THEN md.dist_id END, rr.pull_value_usd,
+           'reconstructed', rr.moments_pulled, rr.n_resolved, rr.n_priced
+    FROM public.wallet_reconstructed_rips rr
+    LEFT JOIN public.wallet_reconstructed_rip_dists md
+      ON md.wallet = rr.wallet AND md.collection_id = rr.collection_id AND md.burst_id = rr.burst_id
+    WHERE rr.wallet = v_wallet
   ),
   -- (3) Dapper's index of what the wallet HOLDS or OPENED (pack_nft_identity,
   --     filled by the pack-nft-identity lane's wallet sync): the packs our
@@ -496,6 +512,7 @@ BEGIN
       -- distribution: rip > the wallet's own rows > any marketplace row > the index
       COALESCE(wr.dist_id, bd.dist_id, sd.dist_id, hx.dist_id, NULLIF(pi.dist_id, '0')) AS dist_id,
       CASE
+        WHEN wr.dist_id IS NOT NULL AND wr.rip_source = 'reconstructed' THEN 'estimated'
         WHEN wr.dist_id IS NOT NULL THEN 'rip'
         WHEN bd.dist_id IS NOT NULL OR sd.dist_id IS NOT NULL THEN 'own_row'
         WHEN hx.dist_id IS NOT NULL THEN 'peer_sale'
@@ -603,6 +620,8 @@ BEGIN
            WHEN NOT r.has_buy AND (r.from_box IS NOT NULL OR rt.is_box_extra) THEN 0::numeric
            WHEN NOT r.has_buy AND r.from_box IS NULL AND rt.ticket_usd IS NOT NULL THEN rt.ticket_usd
            WHEN NOT r.has_buy AND r.from_box IS NULL AND rt.is_reward THEN 0::numeric
+           -- v41: a reconstructed open with an estimated drop is priced at that drop's retail
+           WHEN NOT r.has_buy AND r.rip_source = 'reconstructed' AND r.dist_id IS NOT NULL THEN rt.retail_usd
            WHEN NOT r.has_buy AND inf.inferable THEN rt.retail_usd
            ELSE r.buy_price END AS buy_usd,
       CASE
@@ -610,6 +629,8 @@ BEGIN
         WHEN NOT r.has_buy AND (r.from_box IS NOT NULL OR rt.is_box_extra) THEN 'box'
         WHEN NOT r.has_buy AND rt.ticket_usd IS NOT NULL THEN 'trade_tickets'
         WHEN NOT r.has_buy AND rt.is_reward THEN 'reward'
+        WHEN NOT r.has_buy AND r.rip_source = 'reconstructed' AND r.dist_id IS NOT NULL
+             AND rt.retail_usd IS NOT NULL THEN 'retail_estimated'
         WHEN NOT r.has_buy AND inf.inferable AND rt.retail_usd IS NOT NULL THEN 'retail_inferred'
         WHEN NOT r.has_buy THEN NULL
         WHEN r.bought_primary AND rt.is_reward THEN 'reward'
@@ -637,6 +658,11 @@ BEGIN
       ON apm.dist_id = r.dist_id
      AND apm.product = CASE r.collection_id WHEN v_ts THEN 'nba' WHEN v_ad THEN 'nfl'
                             WHEN v_gz THEN 'laliga' WHEN v_pin THEN 'disney' END
+    -- v42 (2026-12-14): a price RPC researched for a Top Shot drop Dapper's records carry none for
+    -- (topshot_dist_retail_research: online sources, or every priced sibling of the same series agreeing).
+    -- Read ONLY for a reconstructed open's estimated drop, whose cost is already labelled an estimate.
+    LEFT JOIN public.topshot_dist_retail_research rr
+      ON r.rip_source = 'reconstructed' AND r.collection_id = v_ts AND rr.dist_id = r.dist_id
     -- 2026-09-26 (v12): an All Day distribution Dapper types REWARD cost the
     -- wallet nothing -- $0, a known price. A price of 0 on any other type stays
     -- unknown (internal holds like "Jan 29 hold" carry 0 too).
@@ -646,7 +672,9 @@ BEGIN
                   -- v34: Atlas's retail where the distribution record has none (never for a Trade Ticket pack)
                   ELSE COALESCE(public.pack_retail_usd(pd.metadata->>'retail_price_usd', pd.title),
                                 CASE WHEN coalesce(pd.title, apm.title, '') !~* 'trade ticket'
-                                     THEN NULLIF(apm.retail_usd, 0) END) END AS retail_usd,
+                                     THEN NULLIF(apm.retail_usd, 0) END,
+                                -- v42: the researched price, last
+                                rr.retail_usd) END AS retail_usd,
              -- v30: a Top Shot Trade Ticket pack's price is its ticket count (retail_price_usd,
              -- UFix64-normalised) x the lowest listed Top Shot moment -- Trevor's ticket value.
              -- The min is uncorrelated (one InitPlan, run only when a ticket pack is reached).
@@ -668,7 +696,9 @@ BEGIN
                       OR (r.collection_id = v_ts
                           AND coalesce(pd.title, apm.title, '') !~* '(trade ticket|booster)'
                           AND (coalesce(pd.title, apm.title, '') ~* '(airdrop|redemption|giveaway|weighted draw|player''s choice|quest prize|daily prizing)'
-                               OR apm.dist_type = 'REWARD'))
+                               OR apm.dist_type = 'REWARD'
+                               -- v42: a drop the research found to be a reward ($0)
+                               OR rr.is_reward))
                       -- v34: All Day -- a drop with no price that Dapper types REWARD (either record), whose
                       -- title names a reward / bonus / challenge / airdrop / Playbook / free / makeup / claim /
                       -- promo / gift pack, or that Atlas lists at $0 retail from 2024 on (Atlas's $0 is wrong
@@ -2720,6 +2750,77 @@ BEGIN
   PERFORM _assert_eq((public.get_wallet_pack_history('0xv27w', NULL, 'ripped', 50, 0, p_sort => 'held_desc'))->'filters'->>'sort', 'held_desc',
                      'V40-2 held_desc is a known sort, not recent');
   RAISE NOTICE '✓ V40 opened packs sort by what is still held';
+END $$;
+
+-- V41 (2026-12-14, Trevor "Research online for the pack price ... full coverage"): a reconstructed open carries the
+-- drop it most likely came from (wallet_reconstructed_rip_dists) only at price_prob >= 0.7 -- then that drop's title
+-- and retail, labelled estimated; a reward drop is $0 reward; below 0.7 nothing is borrowed.
+INSERT INTO public.pack_distributions (collection_id, dist_id, title, metadata) VALUES
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'DV41', 'Locker Pack (Release 10)', '{"retail_price_usd": 4}'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'DV41R', 'Fast Break Reward Pack', '{"retail_price_usd": 9}');
+INSERT INTO public.wallet_reconstructed_rips (wallet, collection_id, burst_id, opened_at, moments_pulled, n_resolved, n_priced, pull_value_usd) VALUES
+  ('0xv41w', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'burst:4101', '2022-08-01', 3, 3, 3, 6.00),
+  ('0xv41w', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'burst:4102', '2022-08-02', 3, 3, 3, 5.00),
+  ('0xv41w', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'burst:4103', '2022-08-03', 3, 3, 3, 2.00),
+  ('0xv41w', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'burst:4104', '2022-08-04', 3, 3, 3, 1.00);
+INSERT INTO public.wallet_reconstructed_rip_dists (wallet, collection_id, burst_id, dist_id, price_prob) VALUES
+  ('0xv41w', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'burst:4101', 'DV41', 0.93),
+  ('0xv41w', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'burst:4102', 'DV41', 0.55),
+  ('0xv41w', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'burst:4103', 'DV41R', 0.81),
+  ('0xother41', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'burst:4104', 'DV41', 0.99);
+
+DO $$
+DECLARE r jsonb; row_ jsonb;
+BEGIN
+  r := public.get_wallet_pack_history('0xv41w', NULL, 'ripped', 50, 0);
+  PERFORM _assert_eq(r->>'total_count', '4', 'V41-0 all four reconstructed opens list');
+  SELECT p INTO row_ FROM jsonb_array_elements(r->'packs') p WHERE p->>'pack_nft_id' = 'burst:4101';
+  PERFORM _assert_eq(row_->>'dist_id', 'DV41', 'V41-1 a confident estimate names its drop');
+  PERFORM _assert_eq(row_->>'dist_source', 'estimated', 'V41-1 ... and says it is estimated');
+  PERFORM _assert_eq(row_->>'pack_name', 'Locker Pack (Release 10)', 'V41-1 the drop''s title');
+  PERFORM _assert((row_->>'buy_usd')::numeric = 4 AND row_->>'buy_price_source' = 'retail_estimated', 'V41-1 priced at the drop''s retail, labelled retail_estimated');
+  PERFORM _assert_eq(row_->>'rip_source', 'reconstructed', 'V41-1 still a reconstructed open');
+  SELECT p INTO row_ FROM jsonb_array_elements(r->'packs') p WHERE p->>'pack_nft_id' = 'burst:4102';
+  PERFORM _assert(row_->>'dist_id' IS NULL AND row_->>'buy_usd' IS NULL AND row_->>'buy_price_source' IS NULL,
+                  'V41-2 below 0.7 nothing is borrowed: no drop, no cost');
+  PERFORM _assert_eq(row_->>'pack_name', 'NBA Top Shot pack (no pack NFT, reconstructed)', 'V41-2 the labelled name stays');
+  SELECT p INTO row_ FROM jsonb_array_elements(r->'packs') p WHERE p->>'pack_nft_id' = 'burst:4103';
+  PERFORM _assert((row_->>'buy_usd')::numeric = 0 AND row_->>'buy_price_source' = 'reward', 'V41-3 an estimated reward drop is $0 reward, never its retail');
+  SELECT p INTO row_ FROM jsonb_array_elements(r->'packs') p WHERE p->>'pack_nft_id' = 'burst:4104';
+  PERFORM _assert(row_->>'dist_id' IS NULL AND row_->>'buy_usd' IS NULL, 'V41-4 another wallet''s estimate for the same burst id is never borrowed');
+  RAISE NOTICE '✓ V41 reconstructed opens priced at an estimated drop only when confident';
+END $$;
+
+-- V42 (2026-12-14): a researched price (topshot_dist_retail_research) prices a reconstructed open's estimated drop that
+-- Dapper's records carry no price for -- and never a pack bought on the record.
+INSERT INTO public.pack_distributions (collection_id, dist_id, title, metadata) VALUES
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'DV42', 'Cleveland Cavaliers Pack February', '{}'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'DV42R', 'Alex Sarr Honors (Series 2024-25)', '{}');
+INSERT INTO public.topshot_dist_retail_research (dist_id, retail_usd, is_reward, basis, source) VALUES
+  ('DV42', 2, false, 'online', 'https://blog.nbatopshot.com/posts/team-packs-remixed'),
+  ('DV42R', 0, true, 'siblings', 'every priced Honors drop is $0');
+INSERT INTO public.wallet_reconstructed_rips (wallet, collection_id, burst_id, opened_at, moments_pulled, n_resolved, n_priced, pull_value_usd) VALUES
+  ('0xv42w', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'burst:4201', '2024-03-01', 2, 2, 2, 3.00),
+  ('0xv42w', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'burst:4202', '2025-03-01', 1, 1, 1, 9.00);
+INSERT INTO public.wallet_reconstructed_rip_dists (wallet, collection_id, burst_id, dist_id, price_prob) VALUES
+  ('0xv42w', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'burst:4201', 'DV42', 0.95),
+  ('0xv42w', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'burst:4202', 'DV42R', 0.9);
+-- the same drop bought on the record (a primary buy row): the research is never read for it
+INSERT INTO public.pack_purchases (collection_id, pack_nft_id, buyer_address, seller_address, sale_price, sealed_at, is_primary_drop, event_kind, pack_dist_id) VALUES
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'P4203', '0xv42w', '0xdapper', NULL, '2024-03-02', true, 'primary_drop', 'DV42');
+
+DO $$
+DECLARE r jsonb; row_ jsonb;
+BEGIN
+  r := public.get_wallet_pack_history('0xv42w', NULL, NULL, 50, 0);
+  SELECT p INTO row_ FROM jsonb_array_elements(r->'packs') p WHERE p->>'pack_nft_id' = 'burst:4201';
+  PERFORM _assert((row_->>'buy_usd')::numeric = 2 AND row_->>'buy_price_source' = 'retail_estimated',
+                  'V42-1 the researched $2 prices the estimated drop, labelled retail_estimated');
+  SELECT p INTO row_ FROM jsonb_array_elements(r->'packs') p WHERE p->>'pack_nft_id' = 'burst:4202';
+  PERFORM _assert((row_->>'buy_usd')::numeric = 0 AND row_->>'buy_price_source' = 'reward', 'V42-2 a researched reward drop is $0 reward');
+  SELECT p INTO row_ FROM jsonb_array_elements(r->'packs') p WHERE p->>'pack_nft_id' = 'P4203';
+  PERFORM _assert(row_->>'buy_usd' IS NULL, 'V42-3 a pack bought on the record never reads the research');
+  RAISE NOTICE '✓ V42 researched drop prices, for reconstructed opens only';
 END $$;
 
 ROLLBACK;

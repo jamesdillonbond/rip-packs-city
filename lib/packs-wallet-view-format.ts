@@ -119,15 +119,20 @@ export function relativePackTime(iso: string | null | undefined, now: number = D
 // "trade_tickets" (2026-11-14, Trevor): a Trade Ticket pack, valued at its ticket count x the
 // lowest listed Top Shot moment. "reward" (same day): a Top Shot reward pack with no buy row -- $0.
 // A pack carries its own cost; the moments it yields carry $0 in moment P/L.
-export type BuyPriceSource = "onchain" | "marketplace" | "retail" | "retail_inferred" | "box" | "trade_tickets" | "reward" | null
+// "retail_estimated" (2026-12-14, get_wallet_pack_history v41): a pack opened with no pack NFT
+// (reconstructed from its delivery burst) priced at the retail of the drop its Moments most likely
+// came from -- only when that drop's price holds >= 70 % of the likelihood. An estimate, said so.
+export type BuyPriceSource = "onchain" | "marketplace" | "retail" | "retail_inferred" | "retail_estimated" | "box" | "trade_tickets" | "reward" | null
 
 /** Second line under the pack name. `null` when nothing needs saying. */
 export function packIdentityNote(
   row: {
     dist_id: string | null; status: string; pack_name?: string | null; current_owner?: string | null
-    minted_to_wallet_at?: string | null
+    minted_to_wallet_at?: string | null; dist_source?: string | null
   },
 ): string | null {
+  // v41: the drop of a pack opened before pack NFTs is estimated from the Moments it delivered
+  if (row.dist_source === "estimated" && row.dist_id) return "Opened without a pack NFT · drop estimated from its Moments"
   if (row.status === "transferred") {
     const owner = row.current_owner ? ` · now held by ${row.current_owner.slice(0, 6)}…${row.current_owner.slice(-4)}` : ""
     return "Left this wallet without a recorded sale" + owner
@@ -167,6 +172,9 @@ export function packBuyLabel(row: {
   if (row.buy_price_source === "reward" && usd != null) return "$0 (reward)"
   if (!row.has_buy) {
     if (row.buy_price_source === "box") return "From a box"
+    if (row.buy_price_source === "retail_estimated" && row.buy_usd != null) {
+      return fmtPackUsd(row.buy_usd) + " retail (est.)"
+    }
     if (row.buy_price_source === "retail_inferred" && row.buy_usd != null) {
       return row.buy_usd === 0 ? "$0 (reward, inferred)" : fmtPackUsd(row.buy_usd) + " retail (inferred)"
     }
@@ -404,6 +412,7 @@ export function packInferredAcquisitionLine(row: {
   }
   if (row.buy_price_source === "box") return "Came out of a box you opened · its cost is part of the box's price"
   if (row.buy_price_source === "retail_inferred") return "No purchase on record · acquired inside the drop's sale window"
+  if (row.buy_price_source === "retail_estimated") return "No purchase on record · the drop's retail, drop estimated from the Moments it delivered"
   if (row.buy_price_source === "trade_tickets") return "Bought with Trade Tickets · each ticket valued at the lowest listed Top Shot moment"
   if (row.buy_price_source === "reward") return "Reward pack · no cost"
   return null
