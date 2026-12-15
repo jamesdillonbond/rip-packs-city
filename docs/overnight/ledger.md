@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-15 · 1:45 PM PT — 📝 docs — #264 12-15 read: last Moment 39192471 NOT proven (Dune cycle spent, 3,999.999/4,000); 9 phantoms still NO_DATA; never-checked share 16 %
+- No DB change. `39192471` stays on `26:690::3` ($1 STALE) until a Dune mint read; the follow-up scheduled task needs Trevor's approval (an unattended run cannot create one).
+- Phantom hold met: all 9 `repair-20261130-phantom` editions read NO_DATA; newest writer `cold-tail-1.0` (12-14 7:47 PM PT) writes NO_DATA itself.
+- 1 % sample: never-checked 1,823 / 11,313 (16.1 %; 2nd draw 15.4 %). Pre-12-01 rows 6.1 % (was 17 %), rows created since 24 %. Detail in known-issues #264.
+- Revert: `git revert` the commit "docs: #264 12-15 read".
+
 ### 2026-12-15 · 10:57 AM PT — 💻 code — /analytics/wallets shows "—" (not "$0") for wallets with loans but no recorded principal; concierge FMV headline counts only priced rows (deep-audit D-5, C-3 counter half)
 - D-5: `lib/analytics/wallet-directory.ts` `directoryVolume()` → null when a wallet has loans and no recorded principal (limbo loans / NULL principal; 21 of 70 wallets showed "$0"); the page renders "—" and sorts those last. Test `__tests__/wallet-directory-unknown-volume-is-not-zero.test.ts` (fails on the old `usd` return).
 - C-3 counter: `lib/concierge/fmv-coverage.ts` HIGH/MEDIUM counts add `fmv_usd IS NOT NULL` (snapshot collections + Pinnacle). Live: 6 MEDIUM rows with NULL FMV (Panini 5, Top Shot 1). Test `__tests__/fmv-coverage-high-med-requires-a-price.test.ts` (fails without the filter). C-3's WRITE half (writers saving a confidence with no price: Panini LOW 48 / ASK_ONLY 29, Top Shot ASK_ONLY 18 …) is NOT done — several writers, left for an attended pass.
