@@ -97,6 +97,13 @@ g. No wallet addresses or transaction hashes on the page, in the public API or o
 Also: no ads, no ranking or "best pack" words, a short plain note on the method, estimates labelled as estimates, Courtyard the
 only platform at launch (Phygitals later; Collector Crypt and Beezie off). The client component test asserts lines a–d render.
 
+### Courtyard relayer path — re-checked 2026-12-14 ~7 PM PT, stays out of the return figure
+
+Dune 9304987 (12-05, 0.8 credits): of 17,597 relayer-path Cards, 10,371 sit in txs with USDC paid to Courtyard, but only
+1.5 % of those work out to a whole-dollar price per Card (median $12.57), against nearly all of the pack-contract path. So
+the on-chain USDC there is a partial payment (the rest from a balance or card), not the pull price; its 7-day "return"
+is 121 %. The other 7,226 Cards carry no USDC at all. The board keeps counting relayer Cards only.
+
 ### Phygitals — measured 2026-12-14 ~6:30 PM PT, NOT added to the board (on-chain payments do not cover its pulls)
 
 Trevor said "Do it" to adding Phygitals. Measured first; the numbers do not support a published return figure.
