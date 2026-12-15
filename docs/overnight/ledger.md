@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 5:48 PM PT — 🚀 code — /insights/gacha: "$0 on-chain" wording + small price points folded into one row
+- `2ea0f8e`: the uncounted pack pulls are labelled "$0 on-chain (mostly free promotional pulls)", not "paid off-chain" — Dune 9304843: every pack-contract pull tx carries a USDC transfer to Courtyard, and the "unpaid" Cards are $0 transfers (37,300 of 255,153 on the 12-03 promo day).
+- This commit: price points under 100 Cards over the table's 4 weeks fold into one "Other prices" row (99 → 43 rows + 1; the folded rows held 1,061 of 1,035,447 Cards). API adds `prices.other`.
+- Lane check (dispatched 5:44 PM PT): `execute HTTP 403: query_id_not_allowed` — dune-proxy still needs its redeploy; lane left enabled so the failure stays visible.
+- Revert: revert the commits by message ("label the uncounted pack pulls…", "fold small price points…").
+
 ### 2026-12-14 · 5:27 PM PT — 🗄 data + 🚀 code — /insights/gacha LIVE (on-chain Courtyard pull returns); daily lane blocked on a dune-proxy redeploy
 - Data: 1,332 rows into `gacha_onchain_cohorts` (pull dates 2026-11-02 → 12-07) from Dune 9304703 (60-day run, 27.5 credits), loaded through pg_net from `supabase/data/gacha-onchain-backfill-20261214.txt`. 12-05 = 9297858 exactly. Latest closed week, Nov 30–Dec 6: 76.5 % of USDC paid came back within 7 days. `dune_budget_allocation` `gacha-onchain-cohorts-dune` enabled.
 - Pre-10-26 pulls read 0 % sold back (buybacks not yet through router `0x7c57…`), so they were NOT loaded; `COHORT_FLOOR = 2026-11-02` skips them in the lane too.
