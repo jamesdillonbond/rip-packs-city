@@ -20,7 +20,7 @@ import { boardUnavailable } from "@/lib/insights/board-error"
 import { buildGachaBoard, fetchGachaWeekly, GACHA_PLATFORM_LABEL } from "@/lib/insights/gacha-onchain-board"
 
 const NOTE =
-  "Public Polygon records, queried with Dune. Courtyard pack-contract pulls paid in USDC on-chain only; pulls paid off-chain and the relayer path are counted as Cards but not in any return figure. return_pct = usdc_back_7d / usdc_paid. Selling back is optional and a kept card counts as $0 back, so return_pct understates what keepers hold. Past results, not odds, not a prediction, not financial or gambling advice."
+  "Public Polygon records, queried with Dune. Courtyard pack-contract pulls paid in USDC on-chain only; pulls with $0 USDC on-chain (mostly free promotional pulls) and the relayer path are counted as Cards but not in any return figure. return_pct = usdc_back_7d / usdc_paid. Selling back is optional and a kept card counts as $0 back, so return_pct understates what keepers hold. Past results, not odds, not a prediction, not financial or gambling advice."
 
 export async function GET(req: NextRequest) {
   const startedAt = Date.now()

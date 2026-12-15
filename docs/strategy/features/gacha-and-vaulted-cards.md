@@ -114,6 +114,12 @@ only platform at launch (Phygitals later; Collector Crypt and Beezie off). The c
   `main`): `workers-deploy.yml` skips without `CLOUDFLARE_API_TOKEN`, so run `node scripts/deploy-workers.mjs dune-proxy`
   from the laptop (or add the token as a repo secret). Until then the board holds the backfill and stops at Dec 7.
 - `GACHA_ONCHAIN_PUBLIC = true`: sitemap, /insights hub card, Packs menu entry, `llms.txt` line.
+- **The `pack_contract_unpaid` Cards are $0 USDC transfers, not missing payments** (Dune 9304843, 12-03): every
+  pack-contract pull tx carries a USDC transfer to Courtyard; 37,300 of that day's 255,153 Cards were in txs whose transfer
+  was $0, i.e. free promotional pulls. They spike on promo days (12-01 13.9k, 12-03 37.3k, 12-04 14.7k). The page now says
+  "$0 on-chain (mostly free promotional pulls)".
+- **Lane check, 5:44 PM PT 12-14** (dispatched once): `execute HTTP 403: query_id_not_allowed` from dune-proxy, as expected
+  until the worker is redeployed. Left enabled on purpose: the failure is the honest signal that the board is not refreshing.
 
 ### Built INERT 2026-12-14 ~3:15 PM PT (Trevor: "Build it inert now") — not live yet
 
