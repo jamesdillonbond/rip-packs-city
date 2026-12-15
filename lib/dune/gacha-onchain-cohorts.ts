@@ -15,13 +15,14 @@
 //                                pulls (its 7-day "return" measured 121 % on 12-05), so it is never in a return figure.
 //                                Card count only.
 //
-// Sold back = the same card token moved to Courtyard (treasury or payment wallet) in a tx sent to the buyback router
-// within 7 × 24 h of its mint; USDC back per card = the USDC paid to the seller in that tx ÷ the cards it moved.
+// Sold back = the same card token moved to Courtyard (treasury or payment wallet) in a tx where the buyback router pays
+// out USDC, on the pull date or within the 7 UTC days after it; USDC back per card = the router's USDC in that tx ÷ the
+// cards it moved. (Definitions follow 9297858.)
 //
-// ⚠ STATUS 2026-12-14: DRAFT, NOT YET RUN. The SQL below was written while the Dune connector was signed out. Before
-// it is saved and scheduled it must reproduce the 12-05 cohort measured by Dune query 9297858 within ~2 %
-// (pack-contract, USDC-paid: 90,338 cards · $1,102,676 paid · 86,616 sold back in 7 days · $830,677 back). Until then
-// GACHA_COHORTS_QUERY_ID is unset and the cron route logs `dune_not_configured`.
+// Saved as Dune query 9304703 (non-temp; GACHA_COHORTS_QUERY_ID). VERIFIED 2026-12-14 ~4 PM PT: its 2026-12-05
+// pack-contract rows sum to exactly the 9297858 cohort (90,338 Cards · $1,102,676 paid · 86,616 sold back in 7 days ·
+// $830,677 back → 75.3 %). A days_back=3 run cost 2.3 credits (medium engine). This constant mirrors the saved SQL;
+// edit both together.
 
 /** Card ERC-721 on Polygon. A pull mints a new token from 0x0 to the buyer. */
 export const COURTYARD_CARD_CONTRACT = "0x251be3a17af4892035c37ebf5890f4a4d889dcad"
@@ -41,91 +42,82 @@ export const MAX_DAYS_BACK = 60
  * it through dune-proxy's query_parameters. Addresses below are public contracts, not anything shown on the page.
  */
 export const GACHA_COHORTS_SQL = `-- RPC: Courtyard on-chain pull cohorts (Polygon). Public chain data only.
--- One row per (pull_date, path, price_usd) for pull dates in [current_date - 7 - days_back, current_date - 8].
+-- One row per (pull_date, path, price_usd) for pull dates in [current_date - 7 - days_back, current_date - 8],
+-- so every pull date's 7-day sell-back window (pull date .. pull date + 7, UTC days) has closed.
+-- Definitions follow Dune 9297858 (the 2026-12-05 cohort check).
 WITH bounds AS (
   SELECT
     date_add('day', 1 - CAST({{days_back}} AS integer), date_add('day', -8, current_date)) AS first_pull_date,
     date_add('day', -8, current_date) AS last_pull_date
 ),
 mints AS (
-  SELECT m.evt_tx_hash AS tx_hash, m.evt_block_time AS minted_at, m.tokenId AS token_id
-  FROM erc721_polygon.evt_Transfer m CROSS JOIN bounds b
-  WHERE m.contract_address = 0x251be3a17af4892035c37ebf5890f4a4d889dcad
-    AND m."from" = 0x0000000000000000000000000000000000000000
-    AND m.evt_block_date BETWEEN b.first_pull_date AND b.last_pull_date
+  SELECT n.tx_hash, n.block_date AS pull_date, n.token_id
+  FROM nft.transfers n CROSS JOIN bounds b
+  WHERE n.blockchain = 'polygon'
+    AND n.block_date BETWEEN b.first_pull_date AND b.last_pull_date
+    AND n.contract_address = 0x251be3a17af4892035c37ebf5890f4a4d889dcad
+    AND n."from" = 0x0000000000000000000000000000000000000000
 ),
-mint_tx AS (
+pull_tx AS (
   SELECT t.hash AS tx_hash,
     CASE WHEN t."to" = 0x07d79f0f6879f4d555431573320236628d16083e THEN 'pack_contract' ELSE 'relayer' END AS path
   FROM polygon.transactions t CROSS JOIN bounds b
   WHERE t.block_date BETWEEN b.first_pull_date AND b.last_pull_date
     AND t."to" IN (0x07d79f0f6879f4d555431573320236628d16083e, 0x730f168c2f682cb077cca1dae12a389183f74aa1)
+    AND t.hash IN (SELECT tx_hash FROM mints)
+),
+paid AS (
+  -- buyer -> Courtyard (payment wallet or treasury) in USDC, 6 dp; the internal hop between the two is excluded
+  SELECT u.evt_tx_hash AS tx_hash, sum(u.value) / 1e6 AS usdc
+  FROM erc20_polygon.evt_Transfer u CROSS JOIN bounds b
+  WHERE u.evt_block_date BETWEEN b.first_pull_date AND b.last_pull_date
+    AND u.contract_address = 0x3c499c542cef5e3811e1192ce70d8cc03d5c3359
+    AND u."to" IN (0x776023a4573bd972c4c3e2a76f611d3c2bef516e, 0x66dbff2ce099d19b4e8c5dc8b254ec7aeaf5e642)
+    AND u."from" NOT IN (0x776023a4573bd972c4c3e2a76f611d3c2bef516e, 0x66dbff2ce099d19b4e8c5dc8b254ec7aeaf5e642)
+    AND u.evt_tx_hash IN (SELECT tx_hash FROM pull_tx)
+  GROUP BY 1
 ),
 pulls AS (
-  SELECT m.tx_hash, m.minted_at, m.token_id, x.path FROM mints m JOIN mint_tx x ON x.tx_hash = m.tx_hash
+  SELECT m.token_id, m.pull_date, p.path,
+    COALESCE(pd.usdc, 0) / count(*) OVER (PARTITION BY m.tx_hash) AS paid_per_card
+  FROM mints m JOIN pull_tx p ON p.tx_hash = m.tx_hash LEFT JOIN paid pd ON pd.tx_hash = m.tx_hash
 ),
-tx_cards AS (SELECT tx_hash, count(*) AS cards FROM pulls GROUP BY 1),
-pay AS (
-  -- buyer -> payment wallet in USDC (6 dp); the payment wallet's forward to the treasury goes elsewhere, so it is excluded
-  SELECT u.evt_tx_hash AS tx_hash, sum(CAST(u.value AS double)) / 1e6 AS usdc
+bb_tx AS (
+  -- buyback router pays USDC out in the same tx as the card moves back to Courtyard
+  SELECT u.evt_tx_hash AS tx_hash, sum(u.value) / 1e6 AS usdc
   FROM erc20_polygon.evt_Transfer u CROSS JOIN bounds b
-  WHERE u.contract_address = 0x3c499c542cef5e3811e1192ce70d8cc03d5c3359
-    AND u."to" = 0x776023a4573bd972c4c3e2a76f611d3c2bef516e
-    AND u.evt_block_date BETWEEN b.first_pull_date AND b.last_pull_date
+  WHERE u.evt_block_date BETWEEN b.first_pull_date AND date_add('day', 7, b.last_pull_date)
+    AND u.contract_address = 0x3c499c542cef5e3811e1192ce70d8cc03d5c3359
+    AND u."from" = 0x7c57a44474ddd74c055ae5ad08b3c9d22d64e50e
   GROUP BY 1
 ),
-priced AS (
-  SELECT p.token_id, p.minted_at, p.path, CAST(p.minted_at AS date) AS pull_date,
-    COALESCE(pay.usdc, 0) / c.cards AS paid_per_card
-  FROM pulls p JOIN tx_cards c ON c.tx_hash = p.tx_hash LEFT JOIN pay ON pay.tx_hash = p.tx_hash
-),
-backs AS (
-  SELECT r.evt_tx_hash AS tx_hash, r.tokenId AS token_id, r."from" AS seller, r.evt_block_time AS sold_at
-  FROM erc721_polygon.evt_Transfer r CROSS JOIN bounds b
-  WHERE r.contract_address = 0x251be3a17af4892035c37ebf5890f4a4d889dcad
-    AND r."to" IN (0x66dbff2ce099d19b4e8c5dc8b254ec7aeaf5e642, 0x776023a4573bd972c4c3e2a76f611d3c2bef516e)
-    AND r.evt_block_date BETWEEN b.first_pull_date AND date_add('day', 8, b.last_pull_date)
-),
-router_tx AS (
-  SELECT t.hash AS tx_hash
-  FROM polygon.transactions t CROSS JOIN bounds b
-  WHERE t."to" = 0x7c57a44474ddd74c055ae5ad08b3c9d22d64e50e
-    AND t.block_date BETWEEN b.first_pull_date AND date_add('day', 8, b.last_pull_date)
-),
-back_cards AS (
-  SELECT k.tx_hash, count(*) AS cards FROM backs k JOIN router_tx rt ON rt.tx_hash = k.tx_hash GROUP BY 1
-),
-back_pay AS (
-  SELECT u.evt_tx_hash AS tx_hash, sum(CAST(u.value AS double)) / 1e6 AS usdc
-  FROM erc20_polygon.evt_Transfer u
-  JOIN (SELECT DISTINCT tx_hash, seller FROM backs) s ON s.tx_hash = u.evt_tx_hash AND s.seller = u."to"
-  CROSS JOIN bounds b
-  WHERE u.contract_address = 0x3c499c542cef5e3811e1192ce70d8cc03d5c3359
-    AND u.evt_block_date BETWEEN b.first_pull_date AND date_add('day', 8, b.last_pull_date)
-  GROUP BY 1
-),
-back_per_card AS (
-  SELECT k.token_id, k.sold_at, COALESCE(bp.usdc, 0) / bc.cards AS back_usdc
-  FROM backs k JOIN back_cards bc ON bc.tx_hash = k.tx_hash LEFT JOIN back_pay bp ON bp.tx_hash = k.tx_hash
+bb_card AS (
+  SELECT n.token_id, n.block_date AS back_date, n.block_time,
+    bt.usdc / count(*) OVER (PARTITION BY n.tx_hash) AS usdc_per_card
+  FROM nft.transfers n JOIN bb_tx bt ON bt.tx_hash = n.tx_hash CROSS JOIN bounds b
+  WHERE n.blockchain = 'polygon'
+    AND n.block_date BETWEEN b.first_pull_date AND date_add('day', 7, b.last_pull_date)
+    AND n.contract_address = 0x251be3a17af4892035c37ebf5890f4a4d889dcad
+    AND n."to" IN (0x66dbff2ce099d19b4e8c5dc8b254ec7aeaf5e642, 0x776023a4573bd972c4c3e2a76f611d3c2bef516e)
 ),
 first_back AS (
-  SELECT p.token_id, p.minted_at, min_by(bk.back_usdc, bk.sold_at) AS back_usdc
-  FROM priced p
-  JOIN back_per_card bk ON bk.token_id = p.token_id
-    AND bk.sold_at > p.minted_at AND bk.sold_at <= p.minted_at + INTERVAL '7' DAY
+  SELECT p.token_id, min_by(bk.usdc_per_card, bk.block_time) AS back_usdc
+  FROM pulls p
+  JOIN bb_card bk ON bk.token_id = p.token_id
+    AND bk.back_date BETWEEN p.pull_date AND date_add('day', 7, p.pull_date)
   WHERE p.path = 'pack_contract' AND p.paid_per_card > 0
-  GROUP BY 1, 2
+  GROUP BY 1
 )
 SELECT CAST(p.pull_date AS varchar) AS pull_date, 'pack_contract' AS path, round(p.paid_per_card, 2) AS price_usd,
   count(*) AS cards_pulled, round(sum(p.paid_per_card), 2) AS usdc_paid,
   count(f.token_id) AS cards_sold_back_7d, round(COALESCE(sum(f.back_usdc), 0), 2) AS usdc_back_7d
-FROM priced p LEFT JOIN first_back f ON f.token_id = p.token_id AND f.minted_at = p.minted_at
+FROM pulls p LEFT JOIN first_back f ON f.token_id = p.token_id
 WHERE p.path = 'pack_contract' AND p.paid_per_card > 0
 GROUP BY 1, 3
 UNION ALL
 SELECT CAST(pull_date AS varchar), CASE WHEN path = 'relayer' THEN 'relayer' ELSE 'pack_contract_unpaid' END, 0,
   count(*), CAST(NULL AS double), CAST(NULL AS bigint), CAST(NULL AS double)
-FROM priced
+FROM pulls
 WHERE path = 'relayer' OR paid_per_card = 0
 GROUP BY 1, 2
 ORDER BY 1, 2, 3`

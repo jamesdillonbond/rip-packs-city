@@ -68,12 +68,12 @@ describe("clampDaysBack / gachaCohortsQueryId", () => {
 describe("GACHA_COHORTS_SQL", () => {
   it("reads public chain tables only — no platform API", () => {
     expect(GACHA_COHORTS_SQL).not.toMatch(/courtyard\.io|collectorcrypt|http/i)
-    expect(GACHA_COHORTS_SQL).toMatch(/erc721_polygon\.evt_Transfer/)
+    expect(GACHA_COHORTS_SQL).toMatch(/nft\.transfers/)
     expect(GACHA_COHORTS_SQL).toMatch(/polygon\.transactions/)
   })
   it("returns only CLOSED pull dates (≥ 8 days old) and a 7-day sell-back window", () => {
     expect(GACHA_COHORTS_SQL).toMatch(/date_add\('day', -8, current_date\) AS last_pull_date/)
-    expect(GACHA_COHORTS_SQL).toMatch(/INTERVAL '7' DAY/)
+    expect(GACHA_COHORTS_SQL).toMatch(/bk\.back_date BETWEEN p\.pull_date AND date_add\('day', 7, p\.pull_date\)/)
     expect(GACHA_COHORTS_SQL).toMatch(/\{\{days_back\}\}/)
   })
   it("returns aggregates, never a wallet or transaction column", () => {

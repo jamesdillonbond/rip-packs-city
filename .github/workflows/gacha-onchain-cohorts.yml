@@ -1,0 +1,49 @@
+name: Gacha on-chain cohorts (Dune)
+# Daily refresh of the /insights/gacha board (Courtyard pull returns from PUBLIC Polygon records): one call to
+# /api/cron/gacha-onchain-cohorts-dune, which runs saved Dune query 9304703 for the last 3 CLOSED pull dates (≥ 8 days
+# old) and upserts gacha_onchain_cohorts (lib/dune/gacha-onchain-cohorts.ts). ~2.3 Dune credits a run (measured
+# 2026-12-14, medium engine). The route stops at the shared spend gate (dune_budget_state.paused, the
+# dune_budget_allocation row 'gacha-onchain-cohorts-dune' disabled, or credits spent) and logs it as a configured stop.
+# 10:53 UTC = 2:53 AM PST / 3:53 AM PDT — off the 6–9 AM PT window; :53 holds no other GHA schedule here.
+# workflow_dispatch takes days_back (1–60; the route clamps) for a one-time backfill.
+# The call returns 202 and does its work in the route's after(); the outcome is the `gacha-onchain-cohorts-dune` row
+# in pipeline_runs, not this job's status.
+on:
+  schedule:
+    - cron: "53 10 * * *"
+  workflow_dispatch:
+    inputs:
+      days_back:
+        description: "Closed pull dates to (re)load, 1–60 (default 3)"
+        required: false
+        default: "3"
+permissions:
+  contents: read
+concurrency:
+  group: gacha-onchain-cohorts
+  cancel-in-progress: false
+jobs:
+  cohorts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate days_back
+        id: days
+        env:
+          DAYS_BACK: ${{ github.event.inputs.days_back || '3' }}
+        run: |
+          if ! printf '%s' "$DAYS_BACK" | grep -Eq '^[0-9]{1,2}$'; then
+            echo "::error::days_back must be a whole number 1–60"
+            exit 1
+          fi
+          echo "value=$DAYS_BACK" >> "$GITHUB_OUTPUT"
+      - name: Gacha on-chain cohorts
+        uses: ./.github/actions/rpc-call
+        with:
+          url: "https://www.rippackscity.com/api/cron/gacha-onchain-cohorts-dune?days_back=${{ steps.days.outputs.value }}"
+          token: ${{ secrets.INGEST_SECRET_TOKEN }}
+          label: Gacha on-chain cohorts
+          method: POST
+          accept: "202"
+          max-time: "60"

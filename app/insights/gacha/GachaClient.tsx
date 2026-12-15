@@ -157,7 +157,7 @@ export default function GachaClient({ board, failed = false }: { board: GachaBoa
         <ul style={{ color: "var(--rpc-text-secondary)", fontSize: 13, lineHeight: 1.6, paddingLeft: 18, margin: 0 }}>
           <li>Only public Polygon records. Courtyard pack-contract pulls paid in USDC on-chain, with the payment in the same transaction as the new Card.</li>
           <li>Pulls paid off-chain, and pulls through Courtyard&apos;s relayer path (whose payments are only partly on-chain), are not in any return figure. Their Cards are counted separately.</li>
-          <li>Sold back means the same Card went back to Courtyard through its buyback within 7 days of the pull; USDC back is what the seller received in that transaction, split evenly across the Cards in it.</li>
+          <li>Sold back means the same Card went back to Courtyard through its buyback by the seventh day after the pull date (UTC days); USDC back is what the seller received in that transaction, split evenly across the Cards in it.</li>
           <li>Selling back is optional. A kept Card counts as $0 back, so the return understates what people who keep their Cards hold.</li>
           <li>A pull date is added once its 7-day window has closed, so the newest week shown ends at least 8 days ago.</li>
         </ul>

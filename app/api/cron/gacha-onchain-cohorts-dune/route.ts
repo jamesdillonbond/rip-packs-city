@@ -15,9 +15,9 @@
 // ⚠ ok is DERIVED: the walk must receive every row the execution reports, every row must parse (an unparseable row
 // fails the run — the query and the parser disagree), and rows_written is what the upsert RETURNED, never what was
 // offered. A pull date is only ever closed (≥ 8 days old), so a re-run rewrites identical values.
-// ⚠ INERT until GACHA_COHORTS_QUERY_ID is set AND the lane's dune_budget_allocation row is enabled (created disabled
-// 2026-12-14: the query must first reproduce the 12-05 cohort, Dune 9297858, within ~2 %). The query id must also be in
-// dune-proxy's allowlist (workers/dune-proxy/index.ts DEFAULT_ALLOWED_QUERY_IDS).
+// Saved query 9304703 (GACHA_COHORTS_QUERY_ID, production); it reproduced the 12-05 cohort (Dune 9297858) exactly on
+// 2026-12-14. Also needs the id in dune-proxy's allowlist (workers/dune-proxy/index.ts) and the lane's
+// dune_budget_allocation row enabled. Scheduled daily by .github/workflows/gacha-onchain-cohorts.yml.
 
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { NextRequest, NextResponse, after } from "next/server"
