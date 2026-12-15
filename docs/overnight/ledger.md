@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-15 · 9:52 AM PT — 🗄 migration — /api/analytics/packs/summary: newest-snapshot keys by loose index scan (deep-audit D-1, ~45% statement timeouts)
+- `analytics_packs_summary` read the whole `idx_pack_ev_history_listing_time` index every call (pack_ev_history now 1,226,598 rows / 5,611 packs, 3x since the 09-29 rewrite): 43,467 buffers, 21,267 cold reads, 11.5 s cold. pgss before: 13,393 calls, mean 3,882 ms, max 29,992 ms, 54,798 blocks/call. Now a recursive loose index scan + per-key `LIMIT 1`: 127 ms, 243 cold reads in the same window (buffer HITS similar, ~50k — the win is distinct pages / disk reads).
+- Equivalence on prod before apply: key set 5,611 = 5,611, EXCEPT 0/0; whole function live vs pg_temp copy over 3 argument shapes 0 diffs, planted-ASC control 3 diffs. Live md5 1b1fbb39… = file body; ACL unchanged (postgres, service_role). Pin `supabase/tests/pinnacle_pack_drop_ev.sql` re-pointed; passes locally, planted ASC fails it.
+- File: `supabase/migrations/20261215175021_audit_20261215_analytics_packs_summary_loose_index_scan_latest_key.sql`. Watch: pgss mean/max for the call over the next day.
+- Revert: re-apply the function from `20260930003500_audit_20260929_analytics_packs_summary_reads_latest_snapshot_index_only.sql`.
+
 ### 2026-12-15 · 9:43 AM PT — 🗄 migration — /analytics/sets "Series ? · $0 median · $0 total" fixed (deep-audit D-2 / R157, the staged proposal applied)
 - **Found (deep audit 12-15):** `analytics_sets_series_overview` joined the per-series median with `=`, so the NULL-series bucket never matched; its cap became 0 and every FMV in it summed to $0. Live before apply: candy_mlb 1,398 / panini 12,678 / ufc 7 priced editions, median NULL, total $0.00.
 - **What:** `20261215174304` — the staged body verbatim (`IS NOT DISTINCT FROM` join; robust total sums only priced editions). Base md5 `99c9c774…` checked before; live body md5 `108c4039…` = the file's body. ACL unchanged (anon false). After: candy $4.82 / $21,798; panini $2.00 / $99,598; ufc $2.36 / $26. File moved from `docs/proposals/…-STAGED.sql`.
