@@ -999,7 +999,8 @@ const PINS = [
     fn: "analytics_packs_summary",
     test: "supabase/tests/pinnacle_pack_drop_ev.sql",
     // 2026-09-28 (#157): Pinnacle packs at DROP grain (v_pinnacle_pack_drop_ev).
-    migration: "supabase/migrations/20260930003500_audit_20260929_analytics_packs_summary_reads_latest_snapshot_index_only.sql",
+    // 2026-12-15: latest_key by loose index scan (deep-audit D-1).
+    migration: "supabase/migrations/20261215175021_audit_20261215_analytics_packs_summary_loose_index_scan_latest_key.sql",
   },
   {
     fn: "analytics_packs_top_ev",
