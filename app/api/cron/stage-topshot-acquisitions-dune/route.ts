@@ -45,7 +45,10 @@
 // 2026-12-14 ~9:20 PM PT: BOTH entries back for the other 70 saved wallets (Trevor: "done for everyone",
 // executions 01M9W24Q4C2ZC02GNRM16KQM7M history / 01M9W251CK28BVZ3SF9S7Y8BRS mints). Once both log
 // completed=true: rebuild_saved_wallet_reconstructed_rips(), then match_saved_wallet_reconstructed_rips(),
-// then remove both entries again.
+// then remove both entries again. 2026-12-15 3:25 AM PT: both removed STALLED, not complete -- Dune's monthly
+// credits ran out (402 from 12:12 AM PT) at history offset 534,000 of 2,046,606 and mints 1,041,000 of 1,102,299.
+// Credits renew 2027-01-14: re-add both entries then; each lane resumes from the last committed offset of the
+// same execution only if that execution's results are still served (Dune keeps results ~90 days).
 // 2026-12-14 ~11 AM PT (#263): reveals lane added ("17 * * * *") for query 9302464 (PackNFT.Revealed
 // contents of packs saved wallets sold, opened before 2025-10-15). Same allowlist step as arrivals had: until
 // DUNE_ALLOWED_QUERY_IDS carries 9302464 each tick logs ok=false with query_id_not_allowed. Unlike the
