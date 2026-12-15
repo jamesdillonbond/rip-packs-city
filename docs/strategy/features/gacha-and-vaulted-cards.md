@@ -140,6 +140,9 @@ Trevor said "Do it" to adding Phygitals. Measured first; the numbers do not supp
   ⚠ **It fails until dune-proxy is redeployed with 9304703 allowlisted** (in `wrangler.toml` `DUNE_ALLOWED_QUERY_IDS` on
   `main`): `workers-deploy.yml` skips without `CLOUDFLARE_API_TOKEN`, so run `node scripts/deploy-workers.mjs dune-proxy`
   from the laptop (or add the token as a repo secret). Until then the board holds the backfill and stops at Dec 7.
+  ↳ **Bridge (Trevor chose "Both", 12-14 ~7:55 PM PT):** scheduled task `trig_01YWYkeUHZZ7Qq1YFPgcaXiL`, daily 3:23 AM PT,
+  runs 9304703 (`days_back` 3) through the Dune and Supabase connectors, validates, upserts, logs pipeline
+  `gacha-onchain-cohorts-bridge`, and disables itself once `gacha-onchain-cohorts-dune` logs ok with rows written.
 - `GACHA_ONCHAIN_PUBLIC = true`: sitemap, /insights hub card, Packs menu entry, `llms.txt` line.
 - **The `pack_contract_unpaid` Cards are $0 USDC transfers, not missing payments** (Dune 9304843, 12-03): every
   pack-contract pull tx carries a USDC transfer to Courtyard; 37,300 of that day's 255,153 Cards were in txs whose transfer

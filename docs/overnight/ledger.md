@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-14 · 6:55 PM PT — ⚙ config — gacha board refresh bridge (scheduled task) until dune-proxy is redeployed
+- Trevor chose "Both": scheduled cloud task `trig_01YWYkeUHZZ7Qq1YFPgcaXiL` (daily 3:23 AM PT) runs Dune 9304703 via the Dune connector, upserts `gacha_onchain_cohorts` via Supabase, logs pipeline `gacha-onchain-cohorts-bridge`, and turns itself off once the real lane logs ok. Trevor still redeploys dune-proxy from the laptop.
+- Revert: disable or delete the scheduled task.
+
 ### 2026-12-14 · 6:44 PM PT — 📝 docs — Courtyard relayer path re-checked: stays out of the gacha return figure
 - Dune 9304987: relayer USDC per Card is a whole-dollar price on 1.5 % of paid Cards (median $12.57), so it is a partial payment; return would read 121 %. Spec updated. No code or DB change.
 
