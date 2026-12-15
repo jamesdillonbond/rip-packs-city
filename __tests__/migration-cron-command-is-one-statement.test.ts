@@ -62,6 +62,12 @@ export const SUPERSEDED: Record<string, { by: string; job: string }> = {
     by: "20261206202610_audit_20261206_panini_set_sales_cache_job_runs_as_cron_heavy_single_statement.sql",
     job: "rpc-panini-set-sales-cache",
   },
+  // 2026-12-14 ~9:20 PM PT: job 1026 scheduled with `SET statement_timeout = '900s'; SELECT …` (main went red on this
+  // guard); replaced ~10:15 PM PT, before its first 2:57 AM PT run, by a cron_heavy one-statement job (1032).
+  "20261215045317_audit_20261214_reconstructed_rips_matched_to_drops.sql": {
+    by: "20261215055812_audit_20261214_match_reconstructed_rips_job_runs_as_cron_heavy_single_statement.sql",
+    job: "rpc-match-reconstructed-rips",
+  },
 }
 
 describe("a pg_cron command scheduled by a migration is ONE statement (no SET-prefix, no `a; b`)", () => {
