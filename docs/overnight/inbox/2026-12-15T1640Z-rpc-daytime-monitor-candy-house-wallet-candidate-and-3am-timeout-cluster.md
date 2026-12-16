@@ -26,3 +26,9 @@ Run: `rpc-daytime-monitor`, first tick of the day (cloud clone). Prod `cfe4b85` 
 - Dune history/mints/reveals failure-rate alerts — known (credit limit, lanes removed 3:25 AM PT, ledger).
 - `public_board_slow_count` 4 (was 3 overnight) — known spell collateral.
 - Top Shot HIGH+MED 7,209 vs 6,691 at the 1:05 AM PT baseline (recovered).
+
+## 🟢 Item 1 follow-up — 2026-12-16 ~1:15 PM PT (Claude Code)
+
+`candy_house_wallet_candidates` is empty again, but no person decided anything: there is no `candy_wallet_reviews` row and no `candy_holder_board_exclusions` row for `AAHqNDMk…TsSok`. It left through the refresher's own `NOT EXISTS candy_listings` test. The wallet now has **20 open listings**, **1,803** Candy cards (all first seen in the last 7 days, up from 691), and **0** sales, offers or pack trades. Thousands of cards with no purchases, then listings, fits a heavy pack opener, which is a collector. It also fits a house wallet that sells. Not traced on chain from here (no Solana RPC host in this session's network). **Still open, low:** if this wallet tops the public Candy holder board, trace its mints, as the item's original action says. Note that a listing clears ANY candidate, including a house wallet that lists, so the arm cannot see that case.
+
+Read ~1:18 PM PT: the wallet has **no row in `candy_holder_board`**, so nothing public ranks it today.
