@@ -10,3 +10,10 @@ Already known, so not re-filed here: `public_board_slow_count` = 1 (`candy_offer
 - **Observed (11:34 AM PT, 2 h window):** `pack_pull_requests` holds 2 × `http_404` (LaLiga `kind=wallet`, last at 11:14 AM PT), 6 × `http_403` (NFL, challenge base rate, raised as info), and 22 × 200 (8 LaLiga, 14 NFL). The rule "any other 4xx → high" pages on the 404s even though the lane is delivering.
 - **Risk read:** low. The problem is how the alarm is graded. No data is affected.
 - **Suggested action:** fix this arm in the same change as the on-demand arm. Treat a 404 whose body is `404 page not found` like the Atlas market and editions lanes do: info, unless no 200 lands in the window. Pin both arms with a planted 404 among 200s, and assert that the alert is info. Re-read the live `prosrc` before the `CREATE OR REPLACE`.
+
+## ✅ RESOLVED — 2026-12-16 12:48 PM PT (Claude Code)
+
+`20261216204843_audit_20261216_atlas_404_route_miss_is_base_rate_on_ondemand_and_pack_pulls`: in the
+atlas-ondemand and pack-pulls arms of `check_edge_fn_http_failures()`, a 404 whose body starts
+`404 page not found` now follows the 403/429 rule (info unless the lane got no 200 and 3+ 4xx in the
+window). Same-minute read, 2 h window: both `-404` rows **high → info**; the `-403` rows unchanged.

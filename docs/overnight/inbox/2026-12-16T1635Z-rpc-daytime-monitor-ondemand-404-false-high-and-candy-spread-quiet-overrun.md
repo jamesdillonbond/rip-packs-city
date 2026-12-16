@@ -20,3 +20,19 @@ Already known, so not re-filed here: the Dune 402s (credits used up; history and
 - **Observed:** the 3:28 AM PT probes over the last five days read 673, 1,988, 549, **17,535** (12-15) and **3,349** (12-16) ms. The last five probes in a row are all over cap: 7,794 / 12,131 / 17,535 / 2,276 (under) / 3,450 / 3,701 / 3,349 ms. Before 12-14 the board was usually 0.5–2 s. Row count is flat at about 2,650–2,700. The 12-13 ledger entry said "act only on a quiet-hour overrun", and the 12-15 4:35Z filing asked for a quiet-window re-measure. Two quiet-hour overruns are now on record.
 - **Risk read:** low to medium. The board is public, and it is still about 9× under the ~30 s read path, but its level has shifted up since 12-14.
 - **Suggested action:** run `EXPLAIN (ANALYZE, BUFFERS)` on the board's view in a quiet window and compare buffers with a pre-12-14 baseline, if one is recorded. Then decide between fixing a plan or index regression and re-baselining `max_ms` with a 7-day p50/p95, the way `allday_scarcity_board` was re-baselined on 12-13 (`20261214024026`). Do not raise the cap without the buffer read.
+
+## ✅ Item 1 RESOLVED (item 2, `candy_offer_spread_board`, still open) — 2026-12-16 12:48 PM PT (Claude Code)
+
+`20261216204843_audit_20261216_atlas_404_route_miss_is_base_rate_on_ondemand_and_pack_pulls`: in the
+atlas-ondemand and pack-pulls arms of `check_edge_fn_http_failures()`, a 404 whose body starts
+`404 page not found` now follows the 403/429 rule (info unless the lane got no 200 and 3+ 4xx in the
+window). Same-minute read, 2 h window: both `-404` rows **high → info**; the `-403` rows unchanged.
+
+## ✅ Item 2 RESOLVED — 2026-12-16 12:51 PM PT (Claude Code)
+
+Buffer read (warm, midday): the probe's `count(*)` shape 83.8k buffers / 179-297 ms; the full page read
+105.7k / 505 ms. The slow 12-14/15 probes coincided with every other board slowing too (47 boards averaged
+1.1-1.4 s those minutes — estate load, not this view); the latest 3.3-3.7 s readings are this view alone.
+`candy_listing_floor` was planned TWICE (~36k buffers each). `20261216205138` computes it once in a
+MATERIALIZED CTE: **105.7k → 69.6k buffers (-34 %), 505 → 290 ms**, rows identical (2,735 = 2,735,
+EXCEPT ALL 0 / 0, asserted in the migration's own transaction). Cap NOT raised. Watch: the next 3:28 AM PT probe.
