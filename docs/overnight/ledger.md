@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-16 · Daytime-monitor filings 1635Z + 1940Z closed: two DB fixes, applied 12:48 PM / 12:51 PM PT
+
+- **`20261216204843` — a 404 route-miss is base rate on atlas-ondemand + pack-pulls.** Splice of `check_edge_fn_http_failures(interval)` (md5 `b7bbcf4e…` → `875af14c…`): in those two arms only, a `404` whose sample starts `404 page not found` (the router's own miss, not a data 404) reads `info` like 403/429, unless the lane is blocked. Both -404 rows HIGH → info; the 403 rows did not move. **Revert:** re-apply the body from `20261215054648_audit_20261214_the_4xx_arm_attributes_the_candy_owner_card_lane.sql` (premise md5 `b7bbcf4e288a1b531e2421fef89ab1fb`).
+- **`20261216205138` — `candy_offer_spread_board` computes its floor once.** `candy_listing_floor` was planned twice (~36k buffers each). Now a MATERIALIZED CTE, `security_invoker = on` restated. Buffers 105.7k → 69.6k (−34%), 505 → 290 ms warm; rows identical (2,735; EXCEPT ALL 0/0 inside the migration). Cap NOT raised. **Revert:** the view body from `20261108191456_audit_20261108_candy_board_views_expose_set.sql`.
+- Inbox: both filings + INDEX lines marked ✅ RESOLVED. Kill counts before push: 11 (vs 23/41 the two prior days, same window).
+
 ### 2026-12-16 · 11:50 AM PT — MFL pre-2025-12-29 history: NOT loaded, no Dune credit spent (cycle used up: 3,999.999 / 4,000); plan written for the 2027-01 cycle · BALLERZ census unchanged 9,753 located (docs only, scheduled task)
 - `docs/strategy/collections/mfl.md` "Next" item 1: 12-16 result, sizing from RPC's own rows (9.6k–30k MFL sales a month in 2026 → pre-history ~300k–500k rows), and the plan: one sizing query (~60–180 credits) after Jan 13 4 PM PT, plus a `task: dune` backfill mode feeding the live sale mapper to be built before any load.
 - BALLERZ `get_ballerz_holder_board(1)`: located 9,753 · system_held 23 · evm_held 17 of 9,902 (3,277 holders) — no change since 12-06.
