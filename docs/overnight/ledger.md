@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-16 · overnight pass: #266 get_set_activity CLOSED (0 groups over ~53 h after the fix) · job 920 watch retired · sold-floor 131 self-drained · NEW P3 panini_deal_board_all warm at the 30 s cap (docs only)
+- **#266:** Trevor's 12-16 criterion met: 0 Vercel groups naming `get_set_activity` from 8:20 PM PT 12-13 to 1:05 AM PT 12-16. RESOLVED.
+- **Job 920:** 8/8 clean since 1:33 AM PT 12-15. **Job 1033:** 11 clean since the 2:23 AM PT 12-15 kill, one at 561 s of 600; the 2:23 AM PT 12-16 run is the read (daytime monitor).
+- **Top Shot HIGH+MED** 6,691 → 7,386 (MEDIUM back to 5,305): the −540 recovered. FMV backtest TS median_ratio 0.917 (naive 0.929) — mix, not estimator; watch for < 0.90 with naive above it.
+- **NEW P3 (Claude Code):** `panini_deal_board_all` 7 Vercel timeouts/24 h on the hourly `panini-boards` warm; pgss max 29.9 s, mean 10.2 s, ~271k buffers/call (flat vs the 11-30 rewrite's 292k → cold-read tail). Not autonomous (pricing-board view). Handoff `docs/handoff-2026-12-16-overnight-pass.md`.
+
 ### 2026-12-15 · C-3 "23 other writers" REFUTED (all 108 remaining rows predate the write fix) · ready-queue items 1–3 read (docs only)
 - **C-3:** 108 `edition_fmv_current` rows with a null price and a confidence other than NO_DATA, **0 computed after the 1:48 PM PT fix**. All 28 non-Panini rows, plus 57 of the 80 Panini rows, have a `fmv_phantom_attempts` row; the other 23 Panini rows are from the Panini over-cap trigger, which does not log there. So the earlier "23 rows, other writers, still open" was wrong. These are pre-fix withholds that clear on recompute. Corrected in the handoff. Nothing shipped.
 - **Queue #2 (`[object Object]` rejection on `/nba-top-shot/collection`, 9 nights):** all 5 rows came from one browser session (`6248db1d…`) on 12-07. The beacon has described plain-object reasons since `1f9f8b25b` (12-08), and in 30 days there has been no further `[object Object]` row, nor in the 8 days since 1f9f8b25b, on any path. Nothing to fix until a described row arrives; this is now a watch, not queued work.
