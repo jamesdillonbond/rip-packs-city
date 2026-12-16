@@ -1,3 +1,36 @@
+-- 2026-12-16 · panini_deal_board (World Cup deals) resolves FMV for WORLD CUP editions only, not all 70k.
+-- anon-exec: n/a (a view; security_invoker=on restated below, grants unchanged by CREATE OR REPLACE).
+--
+-- WHY: panini_deal_board was `SELECT … FROM panini_deal_board_all WHERE product_set_id = 2332`. The
+-- all-view's `ef` CTE is MATERIALIZED, so the product filter cannot reach it: every WC read probed the
+-- latest FMV snapshot of all 70,381 Panini editions and threw away 7,372 of 8,913 qualifying rows
+-- afterwards. The hourly panini-boards warm (lib/insights/panini-more-boards.ts) reads the all-view and
+-- then this one, so it paid the full view TWICE; the overnight pass of 12-16 filed it at the 30 s
+-- service_role cap again (pgss: 1,612 calls, mean 10.2 s, max 29.9 s, ~271k buffers/call).
+--
+-- MEASURED 12-16 ~10 AM PT (EXPLAIN ANALYZE BUFFERS, same session, `count(*)` over the view):
+--   before: 294,134 buffers (2,871 read), 2.23 s — ef probed 70,381 editions.
+--   after:   34,338 buffers (126 read),   0.23 s — ef probes the 5,433 editions in product 2332.
+-- EQUIVALENCE: the new body vs the old view, EXCEPT ALL both ways over all 20 columns: 245 = 245 rows,
+-- 0 / 0 differences. It must be: the only use of product_set_id is the ef row's own, and every join
+-- downstream of ef is per-ef-row (two LATERALs, and the dropped LEFT JOIN on panini_products is on its
+-- primary key set_id, so it never multiplied rows and the WC view outputs none of its columns).
+--
+-- THE BODY IS panini_deal_board_all's (20261201030021) VERBATIM, with `e_1.product_set_id = 2332` added
+-- inside ef and the product/sport columns and the panini_products join dropped. It is now a COPY, so it
+-- can drift: __tests__/panini-deal-board-wc-follows-the-all-view.test.ts fails any later migration that
+-- redefines panini_deal_board_all without restating this view in the same file.
+--
+-- Columns, order, names and types are unchanged (no dependents). CREATE OR REPLACE VIEW resets
+-- reloptions, so security_invoker=on is restated.
+--
+-- REVERT:
+--   CREATE OR REPLACE VIEW public.panini_deal_board WITH (security_invoker = on) AS
+--   SELECT sku, edition_external_id, player_name, parallel, tier, serial_number, mint_cap, ask_usd,
+--     best_offer_usd, last_sale_usd, edition_fmv_usd, fmv_usd, discount_pct, est_profit_usd, special_flag,
+--     owner, ask_confirmed_at, recent_sales_median_usd, recent_sales_n, deal_basis
+--   FROM panini_deal_board_all WHERE product_set_id = 2332;
+
 DO $premise$
 BEGIN
   IF md5(pg_get_viewdef('public.panini_deal_board'::regclass, true)) <> '0cacedc9cd54b1cf066bc16ee2364585' THEN

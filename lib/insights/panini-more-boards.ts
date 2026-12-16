@@ -146,6 +146,11 @@ export async function fetchPaniniMoreBoards(
   // whole view: ~240k buffers, 0.8 s warm but 15–29 s cold. Fired together they raced each other
   // for the same cold pages and both hit the 30 s service_role statement_timeout (10-25 9:52 PM
   // and 10-26 5:07 PM PT, both boards at once). In sequence the second read finds the pages warm.
+  // ⚠ 2026-12-16 (20261216175911): panini_deal_board is no longer a filter over the all-view — it
+  // carries its own copy of the body with product 2332 INSIDE the materialized `ef`, so it resolves
+  // FMV for ~5.4k WC editions, not ~70k: 34k buffers / 0.3 s against 294k / 2.2 s, same 245 rows.
+  // Only the all-product read still pays the whole view. A guard
+  // (__tests__/panini-deal-board-wc-follows-the-all-view.test.ts) keeps the copy in step.
   const dealsPair = (async () => {
     const all = await read(
       db.from("panini_deal_board_all").select(DEAL_ALL_COLS)
