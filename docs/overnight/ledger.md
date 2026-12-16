@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-15 · C-3 "23 other writers" REFUTED (all 108 remaining rows predate the write fix) · ready-queue items 1–3 read (docs only)
+- **C-3:** 108 `edition_fmv_current` rows with a null price and a confidence other than NO_DATA, **0 computed after the 1:48 PM PT fix**. All 28 non-Panini rows, plus 57 of the 80 Panini rows, have a `fmv_phantom_attempts` row; the other 23 Panini rows are from the Panini over-cap trigger, which does not log there. So the earlier "23 rows, other writers, still open" was wrong. These are pre-fix withholds that clear on recompute. Corrected in the handoff. Nothing shipped.
+- **Queue #2 (`[object Object]` rejection on `/nba-top-shot/collection`, 9 nights):** all 5 rows came from one browser session (`6248db1d…`) on 12-07. The beacon has described plain-object reasons since `1f9f8b25b` (12-08), and in 30 days there has been no further `[object Object]` row, nor in the 8 days since 1f9f8b25b, on any path. Nothing to fix until a described row arrives; this is now a watch, not queued work.
+- **Queue #3 (Candy Market cold read):** 0 `candy fetch err` lines in Vercel over 23 h.
+- **Queue #1 (`get_set_activity`, closes Wed 12-16):** interim read of 0 Vercel log lines over 23 h.
+
 ### 2026-12-15 · post-ship reads: C-5 linked 26/26 at the 5:22 PM PT ingest · B-4 5:30 PM PT walk clean · A-2 deploy READY (docs only)
 - **C-5:** 0 of 26 Candy editions left unlinked. "Bobby Witt, Jr." (18) → `candy-bobby-witt-jr`; "Steven  Kwan" (8) → `candy-steven-kwan`. The `candy-editions-ingest` run at 5:22 PM PT was ok in 380 s; the 12-14 run in the old 5:10 slot was killed at 800 s. That is one clean read for the other session's E-1/B-3 slot move.
 - **B-4:** the `ownership-onchain-walk` run at 5:30 PM PT was clean: 88.7 s, `index_error` null, id floor read, 3,938 index rows written. That is 1 clean evening run; read 12-16 5:30 PM PT before closing.
