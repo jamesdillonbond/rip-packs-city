@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-16 · 11:50 AM PT — MFL pre-2025-12-29 history: NOT loaded, no Dune credit spent (cycle used up: 3,999.999 / 4,000); plan written for the 2027-01 cycle · BALLERZ census unchanged 9,753 located (docs only, scheduled task)
+- `docs/strategy/collections/mfl.md` "Next" item 1: 12-16 result, sizing from RPC's own rows (9.6k–30k MFL sales a month in 2026 → pre-history ~300k–500k rows), and the plan: one sizing query (~60–180 credits) after Jan 13 4 PM PT, plus a `task: dune` backfill mode feeding the live sale mapper to be built before any load.
+- BALLERZ `get_ballerz_holder_board(1)`: located 9,753 · system_held 23 · evm_held 17 of 9,902 (3,277 holders) — no change since 12-06.
+- REVERT: `git revert` this commit (by message: "MFL pre-history: plan, no Dune spend").
+
 ### 2026-12-16 · Trevor-held audit items shipped: A-1 portfolio_snapshots policy dropped · B-1 Dune paused + 402 latch · C-1 Giannis $2 → $500 (ASK_ONLY bid floor corroborated past 3x) · B-2 fallback skips fmv-recalc · F-2 share caption itemises packs · pack_pull_log inert policy dropped
 - **A-1** (11:05 AM PT) `20261216190534` — `DROP POLICY public_read_portfolio_snapshots`; 0 policies, RLS on, anon count 0. REVERT: re-create the policy (`FOR SELECT USING (true)`) — ⚠ that re-opens every wallet's snapshots to anon.
 - **pack_pull_log** (11:15 AM PT) `20261216191510` — inert `public_read_pack_pull_log` dropped (grants already revoked 12-15). REVERT: `CREATE POLICY public_read_pack_pull_log ON public.pack_pull_log FOR SELECT USING (true);`
