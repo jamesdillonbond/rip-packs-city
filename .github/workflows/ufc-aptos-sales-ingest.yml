@@ -91,11 +91,35 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
+      # 2026-12-16: from the 6:13 PM PT 12-15 run on, EVERY keyed Aptos request answered HTTP 429 (0 in the
+      # 6:47 AM PT run before it; inbox 2026-12-16T0440Z): the shape of a spent key quota, not throttling. The
+      # scripts' errors ("indexer gave up") drop the status and body, so this step asks once, keyed and keyless,
+      # and prints both. Keyed 429 + keyless 2xx -> the rest of the run goes keyless (every script paces itself
+      # slower without a key, and the header above says a keyless run completes). Anything else keeps the key,
+      # so this can only REMOVE a key that is already refused. Never fails the job.
+      - name: Aptos key probe (a refused key must not fail the whole run)
+        id: aptos_key
+        continue-on-error: true
+        env:
+          APTOS_API_KEY: ${{ secrets.APTOS_API_KEY }}
+        run: |
+          U="https://api.mainnet.aptoslabs.com/v1"
+          if [ -z "${APTOS_API_KEY:-}" ]; then echo "no key configured"; echo "use_key=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          K=$(curl -s -o /tmp/k.body -w "%{http_code}" --max-time 20 -H "Authorization: Bearer $APTOS_API_KEY" "$U") || K="none"
+          A=$(curl -s -o /tmp/a.body -w "%{http_code}" --max-time 20 "$U") || A="none"
+          echo "keyed HTTP $K: $(head -c 300 /tmp/k.body 2>/dev/null | tr -d '\r\n')"
+          echo "keyless HTTP $A: $(head -c 120 /tmp/a.body 2>/dev/null | tr -d '\r\n')"
+          if [ "$K" = "429" ] && [ "${A#2}" != "$A" ]; then
+            echo "::warning::APTOS_API_KEY refused with 429 while the keyless endpoint answers $A, so this run goes keyless (slower). Check the key's quota in Geomi."
+            echo "use_key=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "use_key=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Ingest
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          APTOS_API_KEY: ${{ secrets.APTOS_API_KEY }}
+          APTOS_API_KEY: ${{ steps.aptos_key.outputs.use_key != 'false' && secrets.APTOS_API_KEY || '' }}
           APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
           BUDGET: ${{ inputs.budget_sec || '900' }}
         run: |
@@ -112,7 +136,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          APTOS_API_KEY: ${{ secrets.APTOS_API_KEY }}
+          APTOS_API_KEY: ${{ steps.aptos_key.outputs.use_key != 'false' && secrets.APTOS_API_KEY || '' }}
           APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
         run: |
           set -euo pipefail
@@ -124,7 +148,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          APTOS_API_KEY: ${{ secrets.APTOS_API_KEY }}
+          APTOS_API_KEY: ${{ steps.aptos_key.outputs.use_key != 'false' && secrets.APTOS_API_KEY || '' }}
           APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
         run: |
           set -euo pipefail
@@ -136,7 +160,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          APTOS_API_KEY: ${{ secrets.APTOS_API_KEY }}
+          APTOS_API_KEY: ${{ steps.aptos_key.outputs.use_key != 'false' && secrets.APTOS_API_KEY || '' }}
           APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
         run: |
           set -euo pipefail
@@ -148,7 +172,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          APTOS_API_KEY: ${{ secrets.APTOS_API_KEY }}
+          APTOS_API_KEY: ${{ steps.aptos_key.outputs.use_key != 'false' && secrets.APTOS_API_KEY || '' }}
           APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
         run: |
           set -euo pipefail
@@ -162,7 +186,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          APTOS_API_KEY: ${{ secrets.APTOS_API_KEY }}
+          APTOS_API_KEY: ${{ steps.aptos_key.outputs.use_key != 'false' && secrets.APTOS_API_KEY || '' }}
           APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
         run: |
           set -euo pipefail
@@ -179,7 +203,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          APTOS_API_KEY: ${{ secrets.APTOS_API_KEY }}
+          APTOS_API_KEY: ${{ steps.aptos_key.outputs.use_key != 'false' && secrets.APTOS_API_KEY || '' }}
           APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
         run: |
           set -euo pipefail
@@ -197,7 +221,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          APTOS_API_KEY: ${{ secrets.APTOS_API_KEY }}
+          APTOS_API_KEY: ${{ steps.aptos_key.outputs.use_key != 'false' && secrets.APTOS_API_KEY || '' }}
           APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
         run: |
           set -euo pipefail

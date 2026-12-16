@@ -18,3 +18,7 @@ Filed by `rpc-daytime-monitor`, 12-15 ~8:40 PM PT. Not in a saturation spell (0 
 - pg_cron `rpc-candy-wmc-ghost-purge` (1:10 AM PT) and `rpc-chain-arrivals-seed` (3:13 AM PT) timeouts — both pre-date this tick and are filed in 12-15T1640Z.
 - `/api/public/pinnacle-image/[renderId]` `MODULE_NOT_FOUND ./.next/server/pages/_next/image.js`, ~7 events 6:19–6:36 PM PT on `dpl_DaiEJ…` (known since 10-19, inbox 10-22T0313Z).
 - Security invariants all `[]`, stalled pipelines `[]`, 13/13 dashboards' referenced objects exist, latest production deploy `b8e2269` READY (three newer docs-only commits CANCELED by `ignoreCommand`, expected).
+
+## 🟢 Follow-up — 2026-12-16 1:05 PM PT (Claude Code): sustained, and the cause is a 429 on the KEY
+
+The 12:58 AM PT 12-16 run failed the same way. Both failed runs log **HTTP 429 on every Aptos request, starting with the first one**. The 6:47 AM PT 12-15 run logged 0. The secret is present (redacted `***`, and the "not set" warning never fired), so the keyed requests are the ones being refused, which looks like a spent Geomi quota. That is inferred; nobody has read the dashboard. Shipped: a probe step in the workflow that logs the keyed and keyless status and body, and runs keyless when only the key is refused. **Next:** read the next run's `Aptos key probe` lines. Keyless 2xx with the lanes green means the run is working again (slower); then **Trevor** checks the key's quota/plan in Geomi. Both 429 means it is not the key.
