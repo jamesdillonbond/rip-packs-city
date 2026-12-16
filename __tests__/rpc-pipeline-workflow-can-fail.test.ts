@@ -229,3 +229,43 @@ describe("every route this workflow calls writes a durable pipeline_runs row", (
     expect(block).not.toMatch(/p_rows_(found|written|skipped): 0/)
   })
 })
+
+// Deep-audit B-2 (2026-12-16): the laptop schedule fallback dispatches with skip_recalc=true, because its
+// late dispatch lands on cron-job.org's force-stale fmv-recalc. The step's own bash, executed: the flag must
+// stop the curl BEFORE it runs, and the status it leaves must not read as a 200 to the gate.
+describe("the FMV recalc step honours skip_recalc, executed", () => {
+  const recalc = curlSteps.find((s) => /\/api\/fmv-recalc/.test(s.run))
+  function runStep(skip: string) {
+    const dir = mkdtempSync(join(tmpdir(), "rpc-recalc-"))
+    const bin = mkdtempSync(join(tmpdir(), "rpc-fakecurl-"))
+    try {
+      // A curl that records it was called and answers 200, so a missed skip is visible either way.
+      writeFileSync(join(bin, "curl"), `#!/bin/sh\necho called > "${dir}/curl-was-called"\nprintf 200\n`, { mode: 0o755 })
+      const script = (recalc.run as string).replaceAll("${{ inputs.skip_recalc }}", skip).replaceAll("${{ secrets.INGEST_SECRET_TOKEN }}", "x")
+      execFileSync("bash", ["-e", "-c", script], { env: { ...process.env, STATUS_DIR: dir, PATH: `${bin}:${process.env.PATH}` }, encoding: "utf8" })
+      const read = (f: string) => { try { return readFileSync(join(dir, f), "utf8").trim() } catch { return null } }
+      return { status: read("fmv-recalc"), curled: read("curl-was-called") != null }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+      rmSync(bin, { recursive: true, force: true })
+    }
+  }
+
+  it("finds the recalc step", () => {
+    expect(recalc, "no fmv-recalc step").toBeTruthy()
+  })
+
+  it("skip_recalc=true: no call to the route, and a status that is NOT 200", () => {
+    const r = runStep("true")
+    expect(r.curled).toBe(false)
+    expect(r.status).toBe("skipped")
+  })
+
+  it("scheduled run (input absent → empty) and skip_recalc=false still call the route", () => {
+    for (const v of ["", "false"]) {
+      const r = runStep(v)
+      expect(r.curled).toBe(true)
+      expect(r.status).toBe("200")
+    }
+  })
+})

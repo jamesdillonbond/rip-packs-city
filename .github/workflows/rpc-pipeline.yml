@@ -17,6 +17,17 @@ on:
   schedule:
     - cron: "5-5,25,45 * * * *"
   workflow_dispatch:
+    inputs:
+      # Deep-audit B-2 (2026-12-16). Passed ONLY by the laptop schedule fallback
+      # (scripts/gha-schedule-fallback.mjs INPUTS). Its dispatches land a few minutes
+      # after the :05/:25/:45 fire time — on cron-job.org's force-stale fmv-recalc at
+      # :08/:28/:48 — and on 12-13/12-14 that doubled 18 recalcs on one cursor
+      # (`historical_fallback_error` 54% inside those windows vs 9% outside). That
+      # minute's recalc is already cron-job.org's; the other four lanes still run.
+      skip_recalc:
+        description: "Skip the FMV recalc step (cron-job.org's force-stale run covers it)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -110,6 +121,12 @@ jobs:
         timeout-minutes: 4
         continue-on-error: true
         run: |
+          if [ "${{ inputs.skip_recalc }}" = "true" ]; then
+            echo "FMV recalc skipped: laptop-fallback dispatch; cron-job.org's force-stale recalc covers this minute (B-2)."
+            # Not 200: the gate counts only a real 200 as an endpoint that worked.
+            echo "skipped" > "$STATUS_DIR/fmv-recalc"
+            exit 0
+          fi
           STATUS=$(curl -s --max-time 200 -o /tmp/recalc.json -w "%{http_code}" -X POST \
             -H "Authorization: Bearer ${{ secrets.INGEST_SECRET_TOKEN }}" \
             https://www.rippackscity.com/api/fmv-recalc) || STATUS=""

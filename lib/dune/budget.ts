@@ -144,6 +144,8 @@ export async function readDuneBudget(
       ? "dune_budget_state.paused"
       : raw.pipeline_enabled === false
         ? "lane disabled in dune_budget_allocation"
+        : (toInt(raw.dune_refused_402_cycle) ?? 0) > 0
+          ? `Dune refused with 402 this cycle (${toInt(raw.dune_refused_402_cycle)}×, last ${String(raw.last_402_at ?? "?")}) — credits spent until the cycle resets`
         : toInt(raw.credits_est_left) === 0
           ? "credit meter spent (est) — an execute would 402, and a stale walk buys nothing"
           : dp <= 0 || rows <= 0

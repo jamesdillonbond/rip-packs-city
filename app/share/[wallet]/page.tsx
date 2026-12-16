@@ -21,7 +21,7 @@ import { momentSubjectName } from "@/lib/entity-href"
 import { accentText } from "@/lib/accent-text"
 import { resolveUsernames, nameKey } from "@/lib/flowty-username"
 import { scrollRegion } from "@/lib/a11y/scroll-region"
-import { shareWalletTotalUsd, walletTotalCaption, type HeldPacksTotal } from "@/lib/dashboard/held-packs"
+import { shareWalletTotalUsd, walletTotalCaption, sealedPacksIncludedCaption, type HeldPacksTotal } from "@/lib/dashboard/held-packs"
 
 interface SnapshotData {
   wallet: string
@@ -343,7 +343,9 @@ export default async function SharePage(props: { params: Promise<{ wallet: strin
             // single figure as the dashboard and profile.
             // UFC included (Trevor 2026-11-22: "We should have ufc") — same helper as the OG card.
             const value = shareWalletTotalUsd(data.perCollection, data.totalFmv, packs.total, packs.failed)
-            const note = walletTotalCaption(packs.total, packs.failed)
+            // F-2 (2026-12-16): when the pack read succeeded, say what the packs added — the breakdown
+            // below lists Moments only.
+            const note = walletTotalCaption(packs.total, packs.failed) ?? sealedPacksIncludedCaption(packs.total, packs.failed)
             return (
               <>
                 <div style={{ fontSize: 56, fontWeight: 900, color: "var(--rpc-red-text)", letterSpacing: "0.02em" }}>

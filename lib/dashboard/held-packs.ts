@@ -141,6 +141,22 @@ export function walletTotalCaption(
 }
 
 /**
+ * Share page only (2026-12-16, deep-audit F-2): the headline includes sealed packs at capped low ask,
+ * but the breakdown below it lists Moments only, so a reader saw $43,274 over rows summing to $36,646
+ * with nothing naming the $6,629 gap. Itemise the pack share of the figure — only when the pack read
+ * fully succeeded and actually added something; a failed or partial read keeps walletTotalCaption's note.
+ */
+export function sealedPacksIncludedCaption(
+  packs: HeldPacksTotal | null,
+  packsFailed: boolean,
+): string | null {
+  if (packsFailed || !packs || packs.walletsFailed > 0) return null
+  if (!(packs.held > 0) || !(packs.lowAskUsd > 0)) return null
+  const usd = packs.lowAskUsd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return `incl. ${packs.held.toLocaleString("en-US")} sealed pack${packs.held === 1 ? "" : "s"} · $${usd}`
+}
+
+/**
  * The share card's single figure (page AND its OG image, 2026-11-22): every collection's FMV —
  * UFC (closed on Flow) included, so the snapshot's own `totalFmv` (which leaves closed markets
  * out) is used only when the per-collection rows are absent — plus sealed packs at capped low ask.

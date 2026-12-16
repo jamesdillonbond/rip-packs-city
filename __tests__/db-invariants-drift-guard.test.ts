@@ -2730,7 +2730,8 @@ const PINS = [
     // 2026-11-04 evening: a Top Shot FMV is floored at the best OPEN edition-level offer (<= 3x), _bidfloor.
     fn: "fmv_snapshots_floor_topshot_at_best_offer",
     test: "supabase/tests/fmv_snapshots_floor_topshot_at_best_offer.sql",
-    migration: "supabase/migrations/20261105033000_audit_20261104_topshot_fmv_floor_at_best_offer.sql",
+    // Re-pinned 2026-12-16 (C-1): ASK_ONLY past 3x floors at the second distinct buyer's best bid.
+    migration: "supabase/migrations/20261216191735_audit_20261216_topshot_ask_only_bid_floor_corroborated_past_3x.sql",
   },
   {
     // 2026-11-04 evening: the weekly FMV accuracy instrument (published price vs the sales that followed it).

@@ -59,6 +59,9 @@ const SKIP = new Set()
  */
 export const INPUTS = {
   "ufc-aptos-sales-ingest.yml": () => ["-f", "apply=true"],
+  // Deep-audit B-2 (2026-12-16): a fallback dispatch lands on cron-job.org's force-stale fmv-recalc
+  // (:08/:28/:48) and doubled it on one cursor. Skip only that step; the pipeline's other four lanes run.
+  "rpc-pipeline.yml": () => ["-f", "skip_recalc=true"],
   // badge-sync: the */6 cron is the tag sweep, the 2,8,14,20 cron is the catalog walk (inputs.catalog).
   "badge-sync.yml": (cron) => ["-f", `catalog=${/^45/.test(cron) ? "true" : "false"}`],
   "topshot-offers-history-backfill.yml": () => [

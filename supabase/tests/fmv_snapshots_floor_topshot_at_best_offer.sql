@@ -4,7 +4,9 @@
 -- (offer <= 1.5x the price), better in every confidence tier and for listing purchases and offer fills alike.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (20261105033000_audit_20261104_topshot_fmv_floor_at_best_offer);
+-- (20261216191735_audit_20261216_topshot_ask_only_bid_floor_corroborated_past_3x; first 20261105033000).
+-- 2026-12-16 (C-1): an ASK_ONLY price with a bid past 3x is floored at the SECOND distinct buyer's best bid
+-- when two distinct buyers are bidding (one troll offer still moves nothing).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -13,7 +15,8 @@ BEGIN;
 
 -- Minimal stand-ins: only the columns the guard reads.
 CREATE TABLE offers (
-  collection_id uuid, edition_id uuid, offer_amount_usd numeric, status text, offer_type text, expires_at timestamptz);
+  collection_id uuid, edition_id uuid, offer_amount_usd numeric, status text, offer_type text, expires_at timestamptz,
+  buyer_address text);
 CREATE TABLE fmv_snapshots (
   edition_id uuid, collection_id uuid, fmv_usd numeric, confidence text, algo_version text);
 
@@ -27,6 +30,8 @@ AS $function$
 DECLARE
   c_topshot constant uuid := '95f28a17-224a-4025-96ad-adf8a4c63bfd';
   v_bid numeric;
+  v_bid2 numeric;
+  v_buyers int;
 BEGIN
   IF NEW.collection_id = c_topshot
      AND NEW.fmv_usd IS NOT NULL
@@ -44,6 +49,20 @@ BEGIN
     IF v_bid IS NOT NULL AND v_bid > NEW.fmv_usd AND v_bid <= 3 * NEW.fmv_usd THEN
       NEW.fmv_usd := round(v_bid, 2);
       NEW.algo_version := COALESCE(NEW.algo_version, '') || '_bidfloor';
+    ELSIF v_bid IS NOT NULL AND v_bid > 3 * NEW.fmv_usd AND NEW.confidence = 'ASK_ONLY' THEN
+      -- C-1 (2026-12-16): an ASK_ONLY price has no sales behind it, so the 3x troll bound is
+      -- replaced by CORROBORATION: two distinct buyers, floored at the SECOND buyer's best bid.
+      SELECT min(t.b), count(*) INTO v_bid2, v_buyers FROM (
+        SELECT o.buyer_address, max(o.offer_amount_usd) AS b
+          FROM public.offers o
+         WHERE o.collection_id = c_topshot AND o.edition_id = NEW.edition_id
+           AND o.status = 'open' AND o.offer_type = 'edition'
+           AND (o.expires_at IS NULL OR o.expires_at > now())
+         GROUP BY o.buyer_address ORDER BY 2 DESC LIMIT 2) t;
+      IF v_buyers = 2 AND v_bid2 > NEW.fmv_usd THEN
+        NEW.fmv_usd := round(v_bid2, 2);
+        NEW.algo_version := COALESCE(NEW.algo_version, '') || '_bidfloor';
+      END IF;
     END IF;
   END IF;
   RETURN NEW;
@@ -80,6 +99,19 @@ INSERT INTO offers VALUES
   ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'f1000000-0000-0000-0000-000000000008', 15.00, 'open',      'edition',    now() + interval '1 day'),
   ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'f1000000-0000-0000-0000-000000000009',  6.00, 'open',      'edition',    NULL);
 
+-- C-1 (2026-12-16), ASK_ONLY past 3x:
+--   f10 ASK_ONLY 5.00; buyer A 40.00, buyer B 30.00 and 20.00  -> 30.00 (second DISTINCT buyer's best)
+--   f11 ASK_ONLY 5.00; ONE buyer at 40.00 and 35.00           -> unchanged (no corroboration)
+--   f12 LOW 5.00; buyer A 40.00, buyer B 30.00                 -> unchanged (sales-backed: 3x bound holds)
+INSERT INTO offers (collection_id, edition_id, offer_amount_usd, status, offer_type, expires_at, buyer_address) VALUES
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'f1000000-0000-0000-0000-000000000010', 40.00, 'open', 'edition', NULL, '0xa'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'f1000000-0000-0000-0000-000000000010', 30.00, 'open', 'edition', NULL, '0xb'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'f1000000-0000-0000-0000-000000000010', 20.00, 'open', 'edition', NULL, '0xb'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'f1000000-0000-0000-0000-000000000011', 40.00, 'open', 'edition', NULL, '0xa'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'f1000000-0000-0000-0000-000000000011', 35.00, 'open', 'edition', NULL, '0xa'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'f1000000-0000-0000-0000-000000000012', 40.00, 'open', 'edition', NULL, '0xa'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'f1000000-0000-0000-0000-000000000012', 30.00, 'open', 'edition', NULL, '0xb');
+
 INSERT INTO fmv_snapshots VALUES
   ('f1000000-0000-0000-0000-000000000001', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 5.00, 'LOW',      '1.8.3'),
   ('f1000000-0000-0000-0000-000000000002', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 5.00, 'MEDIUM',   '1.8.3'),
@@ -90,6 +122,9 @@ INSERT INTO fmv_snapshots VALUES
   ('f1000000-0000-0000-0000-000000000007', 'dee28451-5d62-409e-a1ad-a83f763ac070', 5.00, 'LOW',      '1.8.3'),
   ('f1000000-0000-0000-0000-000000000008', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 5.00, 'ASK_ONLY', '1.8.3_salescap'),
   ('f1000000-0000-0000-0000-000000000009', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 5.00, 'LOW',      '1.8.3'),
+  ('f1000000-0000-0000-0000-000000000010', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 5.00, 'ASK_ONLY', 'cold-tail-1.0_histcap'),
+  ('f1000000-0000-0000-0000-000000000011', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 5.00, 'ASK_ONLY', 'cold-tail-1.0_histcap'),
+  ('f1000000-0000-0000-0000-000000000012', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 5.00, 'LOW',      '1.8.3'),
   -- NULL / zero prices pass through untouched
   ('f1000000-0000-0000-0000-000000000001', '95f28a17-224a-4025-96ad-adf8a4c63bfd', NULL, 'LOW',      'null-row'),
   ('f1000000-0000-0000-0000-000000000001', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 0,    'LOW',      'zero-row');
@@ -116,7 +151,13 @@ SELECT _assert_eq((SELECT coalesce(fmv_usd::text, 'NULL') || '|' || algo_version
   'NULL|null-row', 'a NULL price passes through unchanged');
 SELECT _assert_eq((SELECT fmv_usd::text || '|' || algo_version FROM fmv_snapshots WHERE algo_version = 'zero-row'),
   '0|zero-row', 'a zero price passes through unchanged (not raised: there is nothing to floor)');
-SELECT _assert_eq((SELECT count(*)::text FROM offers), '13', 'the guard reads offers and never writes them');
+SELECT _assert_eq((SELECT fmv_usd::text || '|' || algo_version FROM fmv_snapshots WHERE edition_id = 'f1000000-0000-0000-0000-000000000010'),
+  '30.00|cold-tail-1.0_histcap_bidfloor', 'an ASK_ONLY price past 3x is floored at the SECOND distinct buyer''s best bid (C-1)');
+SELECT _assert_eq((SELECT fmv_usd::text || '|' || algo_version FROM fmv_snapshots WHERE edition_id = 'f1000000-0000-0000-0000-000000000011'),
+  '5.00|cold-tail-1.0_histcap', 'ONE buyer past 3x moves nothing, even on an ASK_ONLY price (no corroboration)');
+SELECT _assert_eq((SELECT fmv_usd::text || '|' || algo_version FROM fmv_snapshots WHERE edition_id = 'f1000000-0000-0000-0000-000000000012'),
+  '5.00|1.8.3', 'a sales-backed (LOW) price keeps the 3x bound even with two buyers past it');
+SELECT _assert_eq((SELECT count(*)::text FROM offers), '20', 'the guard reads offers and never writes them');
 
 SELECT '✓ fmv_snapshots_floor_topshot_at_best_offer invariants pass' AS result;
 ROLLBACK;

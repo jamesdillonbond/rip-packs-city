@@ -72,6 +72,15 @@ describe("every scheduled workflow is dispatchable by the fallback", () => {
   it("ufc-aptos-sales-ingest is dispatched with apply=true (its dispatch default is a dry run)", () => {
     expect(INPUTS["ufc-aptos-sales-ingest.yml"]()).toEqual(["-f", "apply=true"])
   })
+
+  // Deep-audit B-2 (2026-12-16): a fallback dispatch of rpc-pipeline lands on cron-job.org's force-stale
+  // fmv-recalc and doubled it. The fallback must skip that ONE step, and the workflow must honour the flag.
+  it("rpc-pipeline is dispatched with skip_recalc=true, and the workflow declares and honours that input", () => {
+    expect(INPUTS["rpc-pipeline.yml"]()).toEqual(["-f", "skip_recalc=true"])
+    const yaml = readFileSync(join(process.cwd(), ".github", "workflows", "rpc-pipeline.yml"), "utf8")
+    expect(yaml).toMatch(/workflow_dispatch:\s*\n\s*inputs:\s*\n(?:\s*#.*\n)*\s*skip_recalc:/)
+    expect(yaml).toMatch(/if \[ "\$\{\{ inputs\.skip_recalc \}\}" = "true" \]; then/)
+  })
 })
 
 describe("a job gated on github.event.schedule names a cron its file declares", () => {

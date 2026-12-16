@@ -108,6 +108,31 @@ describe("readDuneBudget — the allowance", () => {
     expect(b.reason).toContain("credit meter")
   })
 
+  it("a 402 from Dune this cycle (the B-1 latch) is a refusal that names Dune's refusal, not the estimate", async () => {
+    // 2026-12-14: Dune answered 402 while the execution-count estimate still showed
+    // credits left. dune_budget_status() now latches on any 402 since cycle start.
+    const b = await readDuneBudget(
+      "top-collector-census-dune",
+      db({
+        rpc: async () => ({
+          data: {
+            ...OK_STATUS,
+            credits_est_left: 0,
+            dune_refused_402_cycle: 55,
+            last_402_at: "2026-12-16T18:17:31Z",
+            datapoints_allowed_now: 0,
+            can_start: false,
+          },
+          error: null,
+        }),
+      }),
+    )
+    expect(b.canStart).toBe(false)
+    expect(b.datapointsAllowedNow).toBe(0)
+    expect(b.reason).toContain("402")
+    expect(b.reason).not.toContain("(est)")
+  })
+
   it("a lane disabled in the allocation table names that, not a cap", async () => {
     const b = await readDuneBudget(
       "sales-ingest-dune",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { heldPacksCaption, packsByCollection, sumHeldPacks, walletTotalUsd, walletTotalCaption } from "@/lib/dashboard/held-packs"
+import { heldPacksCaption, packsByCollection, sumHeldPacks, walletTotalUsd, walletTotalCaption, sealedPacksIncludedCaption } from "@/lib/dashboard/held-packs"
 
 const fmt = (n: number) => "$" + n.toFixed(2)
 
@@ -98,5 +98,23 @@ describe("packsByCollection (2026-11-25 Saved Wallets tiles)", () => {
     expect(packsByCollection({ count: 3 })).toBeNull()
     expect(packsByCollection(null)).toBeNull()
     expect(packsByCollection({ by_collection: {} })).toEqual({})
+  })
+})
+
+describe("sealedPacksIncludedCaption (2026-12-16 F-2: the share headline names its pack share)", () => {
+  const ok = { held: 22, listed: 20, lowAskUsd: 6629.48, walletsFailed: 0 } as any
+  it("itemises the packs the headline added, in the same dollars walletTotalUsd adds", () => {
+    expect(sealedPacksIncludedCaption(ok, false)).toBe("incl. 22 sealed packs · $6,629.48")
+    expect(walletTotalUsd(36646, 0, ok, false) - 36646).toBeCloseTo(6629.48, 2)
+  })
+  it("a failed or partial pack read claims nothing (walletTotalCaption's note covers it)", () => {
+    expect(sealedPacksIncludedCaption(ok, true)).toBeNull()
+    expect(sealedPacksIncludedCaption({ ...ok, walletsFailed: 1 }, false)).toBeNull()
+    expect(sealedPacksIncludedCaption(null, false)).toBeNull()
+  })
+  it("no packs, or packs that added $0, add no caption", () => {
+    expect(sealedPacksIncludedCaption({ ...ok, held: 0, lowAskUsd: 0 }, false)).toBeNull()
+    expect(sealedPacksIncludedCaption({ ...ok, lowAskUsd: 0 }, false)).toBeNull()
+    expect(sealedPacksIncludedCaption({ ...ok, held: 1, lowAskUsd: 12 }, false)).toBe("incl. 1 sealed pack · $12.00")
   })
 })

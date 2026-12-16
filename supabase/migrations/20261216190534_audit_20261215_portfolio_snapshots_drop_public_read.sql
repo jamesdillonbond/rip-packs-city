@@ -1,0 +1,19 @@
+-- audit_20261215 (monthly deep audit, finding A-1, P1 security).
+-- CAUSE: policy `public_read_portfolio_snapshots` (FOR SELECT, roles PUBLIC, USING true) let anyone
+-- holding the public anon key read every row of portfolio_snapshots straight from /rest/v1 —
+-- 5,951 rows across 75 owners (owner_key = auth user id; daily total_fmv, moment_count, wallet_count,
+-- pack holdings/value), and profile_bio (anon-readable) maps 69 of 73 owners to a handle. This bypassed
+-- the 2026-11-14 owner-only gate on /api/profile/portfolio-history and /api/profile/value-history
+-- ("only ever your own rows"). The policy is not in any repo migration (created out of band).
+-- EVIDENCE (2026-12-15 ~2:00 AM PT): every reader is the service role (portfolio-history, value-history,
+-- lib/emails/weekly-packs.ts — all supabaseAdmin); writers are pg_cron/postgres and SECURITY DEFINER fns;
+-- no view depends on the table; the 4 INVOKER fns that read it are not executable by anon/authenticated.
+-- APPLY in an ATTENDED session via apply_migration (DROP POLICY asks for a human confirmation; the
+-- unattended 12-15 audit could not answer it). Then name the repo file after the version it records.
+-- RLS stays ENABLED, so anon/authenticated read 0 rows afterwards; service_role bypasses RLS.
+-- POST-CHECK: set role anon; select count(*) from public.portfolio_snapshots;  -> 0  (reset role)
+-- REVERT: CREATE POLICY public_read_portfolio_snapshots ON public.portfolio_snapshots FOR SELECT USING (true);
+-- APPLIED 2026-12-16 11:05 AM PT (attended, Trevor authorized). POST-CHECK passed: 0 policies remain, RLS still
+-- enabled, `set local role anon; select count(*)` -> 0.
+-- anon-exec: n/a (no function created or changed)
+DROP POLICY IF EXISTS public_read_portfolio_snapshots ON public.portfolio_snapshots;
