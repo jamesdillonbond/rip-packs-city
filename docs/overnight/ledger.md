@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-16 · 1:05 PM PT — UFC Aptos ingest: a refused Aptos key no longer fails the whole run (workflow only)
+
+- **Why:** the 6:13 PM PT 12-15 and 12:58 AM PT 12-16 runs of `UFC Strike Aptos sales ingest` failed in every Aptos step. The logs show **HTTP 429 on every request, including the first**, against 0 in the 6:47 AM PT 12-15 run on almost the same tree, so the key's quota is most likely spent. That is an inference from the logs; the Geomi dashboard needs Trevor's login. The scripts' "indexer gave up" errors throw away the status and body. Inbox `2026-12-16T0440Z`.
+- **What:** `.github/workflows/ufc-aptos-sales-ingest.yml` gains an `aptos_key` probe step. It sends one keyed and one keyless GET, logs each status and the start of each body, and only when the keyed answer is 429 AND the keyless one is 2xx does it hand the eight Aptos steps an empty key (every script already paces itself slower without a key). Any other result keeps the key, so the probe can only drop a key that is already being refused. `continue-on-error`. No Vercel build.
+- **Revert:** restore `APTOS_API_KEY: ${{ secrets.APTOS_API_KEY }}` on the eight steps and delete the probe step.
+
 ### 2026-12-16 · Daytime-monitor filings 1635Z + 1940Z closed: two DB fixes, applied 12:48 PM / 12:51 PM PT
 
 - **`20261216204843` — a 404 route-miss is base rate on atlas-ondemand + pack-pulls.** Splice of `check_edge_fn_http_failures(interval)` (md5 `b7bbcf4e…` → `875af14c…`): in those two arms only, a `404` whose sample starts `404 page not found` (the router's own miss, not a data 404) reads `info` like 403/429, unless the lane is blocked. Both -404 rows HIGH → info; the 403 rows did not move. **Revert:** re-apply the body from `20261215054648_audit_20261214_the_4xx_arm_attributes_the_candy_owner_card_lane.sql` (premise md5 `b7bbcf4e288a1b531e2421fef89ab1fb`).
