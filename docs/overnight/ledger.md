@@ -3889,7 +3889,6 @@ Trevor: "Do it". `trig_01J7M3Qv6XoiB3u8kvQWhdJB` updated with `update_trigger` (
 ### 2026-12-02 · 9:33 PM PT — ⏸ Origins Box / Case recipe seed: blocked on the inner packs (inbox `2026-12-03T0504Z`)
 - `topshot_container_missing_recipe_count` = 2 is Origins Box 8967 and Origins Case 8968 (first seen 7:25 PM PT). Only their Collector Pack (8966) exists. The Box Topper, Case Topper and Premium Pack dists are on neither Atlas nor `pack_distributions`, so no complete recipe can be written. A partial one would publish an understated EV, and the template's DO block refuses it. No DB change. Filing dispositioned, INDEX marked, focus steer added.
 - **Also (8:55 PM PT):** CI on `1d4a7e1` (pipelines:kills wording) passed. The client-error beacon is alive (10 in 30 d, latest 11-30) and recorded 0 in 48 h. Pipeline alerts ≥ medium are the 3 known classes. Vercel 24 h error groups are the 1:20 AM PT Supabase blip plus single bounded section tails.
-- Correction: the "1:05 PM PT" UFC Aptos entry below shipped at 12:57 PM PT (`a2a2f1b29`); its heading was written before a clock was read.
 - **Revert:** docs only.
 
 ### 2026-12-02 · 9:26 PM PT — 🗑️ 20 duplicate purchase rows deleted from moment_acquisitions (Trevor-approved) + a guard against new ones
@@ -5055,12 +5054,10 @@ Comment/doc only (`run-mode.ts` header says forecast not measured; `panini-sched
 
 ### 2026-11-28 · 11:22 AM PT — 📝 DOCS — the Candy force resync's real job: new holdings arrive with a NULL price
 - The one drifted Candy wallet row at 11:10 AM PT was a holding created 11:04 AM PT with NULL `fmv_usd` (edition priced 10:28). The NULL-fill path limits to the first N NULL rows before matching, and ~1.29M unpriced Candy NULL rows crowd out the fillable ones, so the force resync fills them. `docs/reference/database.md` note corrected to this mechanism; force job stays.
-- Correction: the "1:05 PM PT" UFC Aptos entry below shipped at 12:57 PM PT (`a2a2f1b29`); its heading was written before a clock was read.
 - **Revert:** docs only.
 
 ### 2026-11-28 · 11:20 AM PT — 📝 DOCS — #141's original miss is closed; the Candy force resync now covers another writer (keep it)
 - Measured: for Candy, 3,127 of 3,128 priced editions have `rwfc_applied` equal to their latest snapshot, so job 303 keeps up (its confidence-only miss was fixed by #248, 11-14). The force job's 5–28 rows/run are wallet rows another writer set to a stale non-null price after 303 applied the edition. Recorded in `docs/reference/database.md` with the next step (log what the force pass changes, name the writer) and a do-not-retire note.
-- Correction: the "1:05 PM PT" UFC Aptos entry below shipped at 12:57 PM PT (`a2a2f1b29`); its heading was written before a clock was read.
 - **Revert:** docs only.
 
 ### 2026-11-28 · 11:19 AM PT — 🗄 APPLIED `20261128191734` `20261128191759` — Fast Break runs have no Captain in the DB; daily ESPN roster sync (Noah Penda matched)
@@ -5069,7 +5066,6 @@ Comment/doc only (`run-mode.ts` header says forecast not measured; `panini-sched
 
 ### 2026-11-28 · 11:18 AM PT — 📝 DOCS — Candy force-resync read measured; the LATERAL rewrite is the #121 trade, not shipped
 - `docs/reference/database.md`: `DISTINCT ON` 12.1 s / 108,737 buffers vs `LATERAL` 4.8 s / 151,154 buffers (same 3,128 rows) for the #141 Candy force resync's read; recorded beside #121 so it is not re-tried blind. The lever is #141's root cause in job 303, not this read.
-- Correction: the "1:05 PM PT" UFC Aptos entry below shipped at 12:57 PM PT (`a2a2f1b29`); its heading was written before a clock was read.
 - **Revert:** docs only.
 
 ### 2026-11-28 · 11:05 AM PT — 📝 DOCS — `20261128183106` and `20261128184001` verified on production ticks
@@ -5106,7 +5102,6 @@ Comment/doc only (`run-mode.ts` header says forecast not measured; `panini-sched
 
 ### 2026-11-28 · 9:11 AM PT — 📝 DOCS — non-inlined SQL functions and `plan_cache_mode`: the lock-check case and two controls that did not benefit
 - `docs/reference/database.md`: why `get_lock_check_batch` gained 40× from `force_custom_plan`, and that `get_top_accumulators` / `get_collection_stats` (same function class) read identical buffers with it — so it is a per-function measurement, not a blanket setting.
-- Correction: the "1:05 PM PT" UFC Aptos entry below shipped at 12:57 PM PT (`a2a2f1b29`); its heading was written before a clock was read.
 - **Revert:** docs only.
 
 ### 2026-11-28 · 9:09 AM PT — 🗄 APPLIED `20261128170903` — lock-check candidate picker runs on custom plans (Pinnacle 26 s → 0.6 s)
@@ -5125,7 +5120,6 @@ Comment/doc only (`run-mode.ts` header says forecast not measured; `panini-sched
 
 ### 2026-11-28 · 8:31 AM PT — 📝 DOCS — which pg_cron jobs the 120 s cap binds (by owner); near-cap sweep found nothing else to fix
 - `docs/reference/cron-and-schedulers.md`: the cap binds only `postgres`-owned jobs without a `SET statement_timeout` prefix (`cron_heavy` runs at 600 s; a function's own proconfig timeout is inert). Sweep after `20261128162818`: jobid 926 (declares 300 s, max 116 s) is `cron_heavy`-owned so safe; 886 / 913 are self-budgeted at 90 s; nothing else near the cap.
-- Correction: the "1:05 PM PT" UFC Aptos entry below shipped at 12:57 PM PT (`a2a2f1b29`); its heading was written before a clock was read.
 - **Revert:** docs only.
 
 ### 2026-11-28 · 8:28 AM PT — 🗄 APPLIED `20261128162818` — pg_cron 632 (topshot moment-id editions) runs under its declared 300 s budget
@@ -5136,7 +5130,6 @@ Comment/doc only (`run-mode.ts` header says forecast not measured; `panini-sched
 ### 2026-11-28 · 8:25 AM PT — 📝 DOCS — Candy holders MV refresh measured (not a trend; stays closed per focus.md); ESPN drain fix verified live
 - Disposition on inbox `2026-11-28T1611Z`: jobid 920 times out ~once a day at varying hours (18–120 s spread over 4 days), the MV has 0 dead tuples, and a quiet-window EXPLAIN reads 50.6 s (48.3 s disk; 217k wmc heap fetches). focus.md:16's re-open trigger (a quiet-window timeout) is not met. The filing's 999 non-finding is re-attributed to this session's watchlist insert.
 - `20261128154406` verified in production: the 8:21 AM PT `nba-espn-projections` run is `ok` and reports `boxscore_not_found: 0`.
-- Correction: the "1:05 PM PT" UFC Aptos entry below shipped at 12:57 PM PT (`a2a2f1b29`); its heading was written before a clock was read.
 - **Revert:** docs only.
 
 ### 2026-11-28 · 8:07 AM PT — 🗄 DATA (monitoring state) + 📝 DOCS — board alarms re-measured after the trophies MV joined the watchlist; refresh cost corrected
@@ -5150,14 +5143,12 @@ Comment/doc only (`run-mode.ts` header says forecast not measured; `panini-sched
 
 ### 2026-11-28 · 7:48 AM PT — 📝 DOCS — correction: three entries below were stamped ahead of the clock
 - The entries headed **8:10 AM PT** (handoff items 1 and 4), **8:05 AM PT** (`20261128154406`, ESPN drain) and **7:45 AM PT** (`20261128153925`, trophies MV) were written ~20 min ahead of the real time — estimated, not read from a clock. Actual: trophies applied **~7:39 AM PT**, ESPN drain **~7:44 AM PT**, the docs entry **~7:45 AM PT**. Headings are left as written (the ledger is append-only; an in-place heading edit reads as a deletion to CI's ledger-guard). The ESPN inbox disposition and the two migration-file comments are corrected in place.
-- Correction: the "1:05 PM PT" UFC Aptos entry below shipped at 12:57 PM PT (`a2a2f1b29`); its heading was written before a clock was read.
 - **Revert:** docs only.
 
 ### 2026-11-28 · 8:10 AM PT — 📝 DOCS — overnight handoff items 1 and 4 were already closed (re-carried in error)
 - **Item 1, held DELETE of 384 Top Shot same-tx twins:** applied 11-26 5:26 PM PT as `20261127012648` (384 rows / $1,841.67 archived; file committed; ledger "384 same-tx twins … Closed"). Re-derived live 11-28: 0 twin pairs remain.
 - **Item 4, pg_net 401 on flowscan:** attributed 11-27 2:31 PM PT to the retired-spork probe session (disposition in inbox `2026-11-27T2213Z`); no code calls flowscan; the alert has aged out (absent from `rpc_ops_snapshot()` 11-28 8:05 AM PT).
 - ESPN inbox `2026-11-28T0713Z` gains its disposition (fixed by `20261128154406`). Items 2 and 3 of the 11-28 handoff shipped this morning (ledger entries above).
-- Correction: the "1:05 PM PT" UFC Aptos entry below shipped at 12:57 PM PT (`a2a2f1b29`); its heading was written before a clock was read.
 - **Revert:** docs only.
 
 ### 2026-11-28 · 8:05 AM PT — 🗄 APPLIED `20261128154406` — ESPN box-score drain: a 404'd game is "not found", not a failed run
@@ -6889,7 +6880,6 @@ Rendered QA of this afternoon's work found two defects. **(1)** The Candy Binder
 ### 2026-11-24 ~9:56 PM PT · ✅ VERIFIED (docs only) — `rpc-topshot-misattrib-remap` (job 926, `cron_heavy` since `20261125025303`) first run succeeded, 102.5 s (Claude Code, attended; Trevor: "keep going")
 
 - Old job 721 history: ok 55.6–98.5 s on 11-16 → 11-22, failed at exactly 120.1 s on 11-19 and 11-23 (`statement_timeout`). Tonight's 102.5 s is inside the old ok band, so the 600 s `cron_heavy` budget is in place but not yet exercised; a later run > 120 s that succeeds proves it. Durations trend up (~60 → ~100 s over a week). Inbox `2026-11-24T1617Z` marked.
-- Correction: the "1:05 PM PT" UFC Aptos entry below shipped at 12:57 PM PT (`a2a2f1b29`); its heading was written before a clock was read.
 - **Revert:** docs only.
 
 ### 2026-11-24 ~10:05 PM PT · 🗄 APPLIED (`20261125055322`) + 🔧 SHIPPED (code) — the last All Day surfaces still printing the raw series number now use the official names (Claude Code cloud; Trevor: "Keep going")
@@ -6980,7 +6970,6 @@ Rendered QA of this afternoon's work found two defects. **(1)** The Candy Binder
 
 - `pg_net_request_log` holds 5 publicnode calls ever: 7:17 PM PT (200) and 7:56 PM PT (4 × 403), the hour a concurrent session was reading OpenSea bid rent from the chain. No public function or pg_cron command names publicnode; the only DB Solana caller (`candy_collections_discover_begin`, jobs 840/841) posts to `api.mainnet-beta.solana.com` once a day. The Candy chain lanes that fall through publicnode run in Vercel, not pg_net, so they cannot feed this arm.
 - The arm's window is 2 h, so it reads clean after ~9:57 PM PT with no change. No Candy freshness cost (filing: `candy_sales_stale_hours` 0.8).
-- Correction: the "1:05 PM PT" UFC Aptos entry below shipped at 12:57 PM PT (`a2a2f1b29`); its heading was written before a clock was read.
 - **Revert:** docs only.
 
 ### 2026-11-24 ~8:28 PM PT · 🔧 SHIPPED (code) — Candy sales lanes: re-read 15 min below the high-water mark (same-second and late-indexed sales were dropped for good); a two-bid OpenSea transaction is reported, not priced; chain-sales states its ~4 h rotation (Claude Code cloud; Trevor: "Keep going")
