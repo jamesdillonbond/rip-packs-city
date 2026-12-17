@@ -22,3 +22,7 @@ Filed by `rpc-daytime-monitor` (cloud, read-only). Observed under IO saturation:
 - Vercel runtime errors (3 h): 12 groups, each count ≤ 2, mostly read timeouts, which fits the IO spell. `client_error` beacon: 1 in 24 h.
 - CI: `CI` green on every commit through `e0c6c4c`. Latest READY production deploy is `777eb17`; the later docs-only commits were CANCELED by `ignoreCommand`, as expected. Guards were not run locally (no node_modules).
 - Dashboards: all DB objects referenced by the 13 live artifact sources exist.
+
+## ✅ Item 1 acted on — 2026-12-16 ~5:45 PM PT (Claude Code cloud, attended)
+
+14-day distribution by slot (n = 14 each): **00:47 UTC (4:47 PM PT) p50 237 s, 3 kills + a 593 s run**. 06:47 p50 103 s, 12:47 p50 206 s, 18:47 p50 83 s, 0 fails between them. The slot is the consistent outlier, so `20261217014457` moves jobid 65 to `50 5,11,17,23 * * *`: other-job load in its window 59.4 → 32.1 busy job-minutes/day for the failing slot, 186.8 → 135.7 across all four. Timeout untouched. **Watch:** the 3:50 PM PT ticks 12-17..19. A kill there means the read is the lever (ledger 5:45 PM PT).
