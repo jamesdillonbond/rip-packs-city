@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-16 · 4:11 PM PT — pg_cron: `rpc-topshot-moment-id-editions` (jobid 968) leaves the 2:23 AM PT band for 5:08 AM PT
+
+- **Why:** killed at 600 s on 12-13, 568 s on 12-15 (median ~190 s). Since 12-14 it shares 10:23 UTC with jobid 1033, which was killed in that same minute on 12-15. Slot measured over 4 days: other-job seconds in its 420 s window drop from 1,449 to 492 a day at 13:08 UTC. 13:51 was rejected because the wmc prune and leg 324 run inside its window. Inbox 2026-12-13T1635Z item 2.
+- **What:** `20261217001108`: same job name/jobid/owner/command, `23 10 * * *` → `8 13 * * *`. Read back live. Also: job 1033's post-fix watch retired (17/17 clean since the kill) and the sold-floor 131 filing resolved (6 now).
+- **Watch:** first run 5:08 AM PT 12-17.
+- **Revert:** `SET LOCAL ROLE cron_heavy; SELECT cron.schedule('rpc-topshot-moment-id-editions', '23 10 * * *', 'SELECT public.refresh_topshot_moment_id_editions();'); RESET ROLE;`
+
 ### 2026-12-16 · 4:08 PM PT — correction: the keyless UFC Aptos run restores 2 lanes, not 6 of 9 (docs only)
 
 - The 1:33 PM PT entry below read "six of nine steps passed" from step badges on a DRY RUN. In dry-run mode supply and census exit 0 on an incomplete read. Their summaries: supply read 0 of 591; census trusted 7 of 144 read, upserted 0. **Keyless actually restores sales ingest (REST, caught up) and wallet links.** Identity link, holdings, listings, supply and census, all GraphQL, stay down until the Geomi credit refreshes Jan 1 (Dec 31 4 PM PT). Lesson: read a dry run's summary line, never its step badge.
