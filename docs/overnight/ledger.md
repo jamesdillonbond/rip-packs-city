@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-16 · 7:03 PM PT — 📝 social — Hawks hashtag #TrueToAtlanta confirmed (scheduled X draft task)
+- Trevor confirmed #TrueToAtlanta for the Atlanta Hawks: added to `TEAM_HASHTAG` in `scripts/social/x-draft.mjs` and the confirmed list in `docs/social/x-calendar.md`. No site code touched. Revert: delete the `"Atlanta Hawks"` line and the calendar mention.
+
 ### 2026-12-16 · 6:37 PM PT — follow-up: parallel-on-base watch cost after `20261217013439` is in band (Claude Code cloud, attended)
 
 - The 6:27 PM PT production tick ran **32.7 s**, ok, `unqueued_sample` key present (0 unqueued). The prior 6:27 PM ticks ran 59 s and 24 s, so this is in band. The 101.9 s at 5:34 PM PT was the IO spell (the 5:30 PM PT monitor: 9 of 10 sessions in IO wait), not the change. Kept. No revert.
