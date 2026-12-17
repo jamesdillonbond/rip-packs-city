@@ -4,6 +4,7 @@ import {
   applyPhantomGuard,
   applyStaleGuard,
   applyAllFmvGuards,
+  applyNoPriceNoLabel,
   capFmvAtCheapestAsk,
 } from "@/lib/fmv-phantom-guard"
 
@@ -113,5 +114,48 @@ describe("capFmvAtCheapestAsk (ask-ceiling for non-special-serial FMV)", () => {
   })
   it("is a pure min (never raises the FMV toward a higher ask)", () => {
     expect(capFmvAtCheapestAsk(10, 999)).toBe(10)
+  })
+})
+
+// deep-audit C-3 (2026-12-16): a snapshot with no price must not carry a confidence label. A count
+// of MEDIUM/LOW rows reads such a row as priced. Two fmv-recalc paths wrote one after the 12-15
+// trigger fix: this source-side phantom guard (it nulls BEFORE the insert, so the trigger never saw
+// the row) and the stale-touch re-stamp, which copied a pre-fix NULL/MEDIUM row forward every day.
+describe("no price, no label", () => {
+  it("a nulled phantom is not left wearing its LOW label", () => {
+    const out = applyPhantomGuard({ fmv_usd: 500000, confidence: "LOW", sales_count_30d: 0 })
+    expect(out.fmv_usd).toBeNull()
+    expect(out.confidence).not.toBe("LOW")
+    expect(out.confidence).toBe("NO_DATA")
+  })
+
+  it("a stale-touch carry of a NULL / MEDIUM fossil is not re-written as MEDIUM", () => {
+    // The shape the stale-touch path hands the guards: fmv_usd copied from the previous row (null).
+    const out = applyAllFmvGuards({
+      edition_id: "021dec40",
+      fmv_usd: null,
+      floor_price_usd: null,
+      confidence: "MEDIUM",
+      sales_count_30d: 0,
+    })
+    expect(out.fmv_usd).toBeNull()
+    expect(out.confidence).not.toBe("MEDIUM")
+    expect(out.confidence).toBe("NO_DATA")
+  })
+
+  it("every non-NO_DATA label on a null price is withdrawn", () => {
+    for (const confidence of ["HIGH", "MEDIUM", "LOW", "ASK_ONLY", "STALE", "SALES_ONLY"]) {
+      expect(applyAllFmvGuards({ fmv_usd: null, confidence, sales_count_30d: 0 }).confidence).toBe("NO_DATA")
+    }
+  })
+
+  it("a priced row keeps its label (the rule touches only a null price)", () => {
+    expect(applyAllFmvGuards({ fmv_usd: 50, confidence: "MEDIUM", sales_count_30d: 4 }).confidence).toBe("MEDIUM")
+    expect(applyAllFmvGuards({ fmv_usd: 0.5, confidence: "LOW", sales_count_30d: 0 }).confidence).toBe("LOW")
+  })
+
+  it("a row without an fmv_usd key is not judged", () => {
+    const row = { edition_id: "x", confidence: "LOW" }
+    expect(applyNoPriceNoLabel(row)).toBe(row)
   })
 })

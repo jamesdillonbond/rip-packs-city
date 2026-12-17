@@ -12,7 +12,9 @@
 //   2. { fmv_usd: 500000, confidence: 'LOW',  sales_count_30d: 0 } → fmv/wap/floor nulled
 //   3. { fmv_usd: 15000,  confidence: 'HIGH', sales_count_30d: 3 } → unchanged (legitimate rare-card)
 //   4. { fmv_usd: 15000,  confidence: 'HIGH', sales_count_30d: 2 } → fmv/wap/floor nulled
-//   5. { fmv_usd: null,   confidence: 'LOW',  sales_count_30d: 0 } → unchanged (already null)
+//   5. { fmv_usd: null,   confidence: 'LOW',  sales_count_30d: 0 } → unchanged (already null; applyAllFmvGuards
+//      then relabels it NO_DATA via applyNoPriceNoLabel)
+//   A nulled phantom is labelled NO_DATA (2026-12-16), matching the trigger.
 
 export function isFmvPhantom(row: {
   fmv_usd: number | null | undefined
@@ -49,6 +51,11 @@ export function applyPhantomGuard<T extends Record<string, unknown>>(row: T): T 
     fmv_usd: null,
     asp_usd: null,
     floor_price_usd: null,
+    // 2026-12-16 (deep-audit C-3): the label goes with the price, as the DB trigger has done since
+    // 20261215214802. This guard runs BEFORE the insert, so the trigger never saw these rows: it is
+    // why post-fix snapshots still landed as MEDIUM/LOW with no price, and why fmv_phantom_attempts
+    // went quiet after 11-26.
+    confidence: "NO_DATA",
   } as T
 }
 
@@ -92,7 +99,22 @@ export function applyStaleGuard<T extends Record<string, unknown>>(row: T): T {
 // helper rather than nest applyStaleGuard(applyPhantomGuard(...)) at
 // every push site.
 export function applyAllFmvGuards<T extends Record<string, unknown>>(row: T): T {
-  return applyStaleGuard(applyPhantomGuard(row))
+  return applyNoPriceNoLabel(applyStaleGuard(applyPhantomGuard(row)))
+}
+
+// A snapshot with no FMV carries no confidence (deep-audit C-3, 2026-12-16). fmv-recalc's
+// stale-touch re-stamp copies the previous snapshot forward; when that row was a pre-fix
+// "MEDIUM with no price" it re-wrote the null AND the label every day, so the fossil never
+// cleared on recompute (Top Shot 021dec40…: MEDIUM / NULL re-stamped 12-13, 12-14, 12-15, 12-16).
+// A confidence count reads such a row as priced. Same withdrawn shape as the phantom trigger,
+// fmv_snapshots_cap_ufc_to_aptos_ask and the cold-tail writer: NULL / NO_DATA.
+//
+// Only an explicit null is relabelled. A row with no fmv_usd key at all is left alone, since
+// that is not a snapshot this helper was asked to judge.
+export function applyNoPriceNoLabel<T extends Record<string, unknown>>(row: T): T {
+  if (!("fmv_usd" in row) || row.fmv_usd !== null) return row
+  if (row.confidence === "NO_DATA") return row
+  return { ...row, confidence: "NO_DATA" } as T
 }
 
 // Ask-ceiling (Trevor, 2026-08-07): a non-special-serial edition's FMV must
