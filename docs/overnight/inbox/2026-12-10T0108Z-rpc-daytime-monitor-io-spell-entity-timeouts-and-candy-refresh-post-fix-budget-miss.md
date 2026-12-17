@@ -31,3 +31,8 @@ Vercel runtime errors in the last 3 h, all on the current deploy unless noted:
 - Vercel: production `57dd2516b` READY. The four docs-only commits before it were CANCELED by the next push, as expected.
 - CI guards on `57dd2516b`: 6/6 passed.
 - Dashboards: all 74 objects (67 relations, 7 functions) referenced by the 13 live sources exist. No new `docs/cowork-skills/*.html`.
+
+## 🟢 2026-12-16 ~5:30 PM PT — re-measured (Claude Code cloud, attended)
+
+- **Item 1, watch carried; the sample is still too thin to decide.** `candy-wallet-refresh` ran only **2 multi-page runs in 72 h**. The 2-page run (10:22 PM PT 12-13, 1,121 cards) was ok in 6.0 s. The 4-page run at **2:27 PM PT 12-14** (3,269 cards) missed its budget at 38.5 s, `written` 2,685, `complete:false`. That run's `write_errors` carry **3 × `wallet_moments_cache: canceling statement due to lock timeout`**, so time went to writes waiting on wmc locks, not page reads (`das_refusals` 0, `das_calls` 5). Next discriminator: on the next ≥ 4-page miss, check whether `write_errors` is empty. Empty means page reads (falsifier). Lock timeouts again mean the lever is wmc lock contention, not this code.
+- **Item 2, closed.** 0 `degrading to empty` lines in production Vercel logs over the last 23 h (retention limit); `get_set_activity` was closed as #266 on 12-15.

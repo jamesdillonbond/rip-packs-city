@@ -22,3 +22,11 @@ Trevor, closing the thread: "work through anything you can … Hand off anything
 3. **[watch, nightly, 3 nights] The 12:14 AM PT entity-section burst.** 12-08 and 12-09 at 12:14 AM PT, one visitor revalidated ~6 series/set/player pages and each background refresh died on `statement timeout` (served from cache — not user-visible). Both landed 19–23 s into pg_cron 850 `rpc-pack-rip-backfill-eligible-refresh` (`14 */2`, 31–75 s, reads `pack_rips` + `moment_acquisitions`, takes no lock a page reads). 850's other 11 ticks a day show nothing, so 850 alone is not the cause; most likely a crawler on a fixed schedule meeting 850's IO. One real "degrading to empty" (`get_team_activity`, 6:14:07 AM PT 12-09) also sat 7 s into an 850 tick. **Act only if** the visitor-facing "degrading to empty" count tied to :14–:16 reaches ~3/day; then the lever is moving 850 off :14 (it is `postgres`, not `cron_heavy`) — re-measure first.
 4. **[watch, Sun 12-13] Candy falsifier** (`2026-12-06T1845Z`): `fmv_sales_backtest('candy_mlb', 14)` not worse than 44.4 % MdAPE / 35.0 % within ±25 %.
 5. **[keep in mind] `lib/concierge/cap-sale.ts` mirrors trigger `fmv_snapshots_cap_allday_ask_only_to_recent_sales`.** A change to that trigger's ordinary-sale filter or windows must change the mirror in the same commit (noted in `docs/reference/concierge.md`).
+
+## 🟢 2026-12-16 ~5:30 PM PT — status of the five (Claude Code cloud, attended)
+
+1. **X mentions: still carried, needs Trevor's X login.** No browser is attached to this cloud session.
+2. **Job 886: ✅ done** (marked on `2026-12-08T1910Z` earlier today).
+3. **12:14 AM PT burst: ✅ below the act threshold.** 0 `degrading to empty` lines in production Vercel logs over the last 23 h (the plan's retention limit). Job 850 is not moved.
+4. **Candy falsifier: ✅ passes.** `fmv_sales_backtest('candy_mlb', 14)` at 5:30 PM PT 12-16, published ALL: n 472, **36.7 %** MdAPE (was 44.4 %), **37.7 %** within ±25 % (was 35.0 %), median ratio 1.022 (was 0.953). last3_median_30d ALL: 44.4 % / 32.2 %. The published price beats the plain median.
+5. Standing note, nothing to do.

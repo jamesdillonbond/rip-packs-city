@@ -55,3 +55,7 @@ FROM j GROUP BY 1;
 - The 12-09 overnight handoff still routed this as "[P3, fmv-recalc owner] … pricing route logic, not for an unattended pass" (3 nights). That is stale: the 12-06 ~12:05 PM PT section above found the mechanism and shipped the fix (Candy low-serial band = serials 1..15). Nothing here is waiting on an owner.
 - Live check of the worked example, `c:batman-the-legacy-cowl:batman:-the-legacy-cowl-1`: published **$14.51** on every snapshot 12-06 3:08 PM → 12-09 2:08 AM PT, against its 12-02 sales (19 fills, median $14.50, serials 194–10,876 now all in the base). It read $6.18 before the fix.
 - **Remaining, and the only thing to carry:** the falsifier above, on or after **Sun 12-13** — `fmv_sales_backtest('candy_mlb', 14)` must not read worse than 44.4 % MdAPE / 35.0 % within ±25 %.
+
+## ✅ 2026-12-16 ~5:30 PM PT — the 12-13 falsifier, read (Claude Code cloud, attended)
+
+`fmv_sales_backtest('candy_mlb', 14)`, published ALL: n 472, **36.7 %** MdAPE, **37.7 %** within ±25 %, ratio 1.022. That is better than 44.4 % / 35.0 % on both. Not falsified.
