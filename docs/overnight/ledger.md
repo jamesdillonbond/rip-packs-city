@@ -12,6 +12,20 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-16 · 7:23 PM PT — fmv-recalc: a snapshot with no price is written as NO_DATA, not MEDIUM/LOW (deep-audit C-3, the two writers 12-15 missed) (Claude Code cloud, attended)
+
+- **Finding:** 12-15's "0 rows computed after the fix" no longer holds. Top Shot `021dec40…` is MEDIUM with NULL FMV, `algo 1.8.3`, re-written 12-13, 12-14, 12-15 and 12-16 (3:48 PM PT). Its last `fmv_phantom_attempts` row is 11-26, so the trigger did not do this. Two `fmv-recalc` paths did:
+  - (1) `applyPhantomGuard` nulls the price **before** the insert and keeps the label. The 12-15 trigger fix (`20261215214802`) never sees those rows, which is also why phantom attempts went quiet after 11-26.
+  - (2) The stale-touch re-stamp copies the previous snapshot forward (`fmv: r.fmv_usd`), so a pre-fix NULL/MEDIUM fossil is re-written with its label every day. It never "clears on recompute".
+  - Live now: 91 such `edition_fmv_current` rows: Panini LOW 39 / ASK_ONLY 28 / MEDIUM 4; Top Shot ASK_ONLY 17 / STALE 2 / MEDIUM 1.
+- **Fix, `lib/fmv-phantom-guard.ts`:**
+  - `applyPhantomGuard` sets `confidence: 'NO_DATA'`, as the trigger does.
+  - New `applyNoPriceNoLabel` runs last in `applyAllFmvGuards`: an explicit `fmv_usd: null` gets NO_DATA, and a priced row is untouched. All nine `fmv-recalc` row builders go through `applyAllFmvGuards`; every other path writes a number.
+  - Tests: 5 new in `__tests__/fmv-phantom-guard.test.ts`. Both planted defects fail them (removing the wrapper call: 2 red; keeping the phantom label: 1 red). Preflight green: tsc, guards, lint ratchet 150 = baseline, 267 tree-walk guards.
+- **Scope:** Top Shot / All Day / other `fmv_snapshots` editions written by `fmv-recalc` relabel on their next write. The Panini rows come from the Panini FMV writer and are not touched here. Their trigger has written NO_DATA since 12-15, so the 71 Panini rows should drain as those editions are re-priced (none written since 12-15 12:11 PM).
+- **Watch:** after the next `fmv-recalc` pass on Top Shot, `021dec40…` should read NO_DATA, and no non-Panini row with `fmv_usd IS NULL AND confidence <> 'NO_DATA' AND computed_at > <deploy>` should exist.
+- **Revert:** revert the code commit.
+
 ### 2026-12-16 · 7:09 PM PT — `panini_deal_board_all` finds each edition's latest FMV in one pass, not 70k per-edition lookups (overnight queue item 3) (Claude Code cloud, attended)
 
 - **Migration `20261217030839_audit_20261216_panini_deal_board_all_latest_fmv_in_one_pass`.** The view's `ef` CTE did a `LATERAL … ORDER BY computed_at DESC LIMIT 1` per Panini edition (70,603 index lookups into 522k snapshots). It now runs one `DISTINCT ON` over `panini_fmv_snapshots`. With `|| ''`, the planner picks a seq scan + sort: 14.2k buffers / 2.35 s, against 666k buffers when it streams the index.
