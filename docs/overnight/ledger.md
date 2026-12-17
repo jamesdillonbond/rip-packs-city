@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-16 · 4:08 PM PT — correction: the keyless UFC Aptos run restores 2 lanes, not 6 of 9 (docs only)
+
+- The 1:33 PM PT entry below read "six of nine steps passed" from step badges on a DRY RUN. In dry-run mode supply and census exit 0 on an incomplete read. Their summaries: supply read 0 of 591; census trusted 7 of 144 read, upserted 0. **Keyless actually restores sales ingest (REST, caught up) and wallet links.** Identity link, holdings, listings, supply and census, all GraphQL, stay down until the Geomi credit refreshes Jan 1 (Dec 31 4 PM PT). Lesson: read a dry run's summary line, never its step badge.
+- **Revert:** docs only.
+
 ### 2026-12-16 · 1:33 PM PT — UFC Aptos key probe, first read: Geomi MonthlyCredit cap; keyless restores 6 of 9 steps (docs only)
 
 - Dry-run dispatch `49903119977` on `a2a2f1b29`: keyed `429 Blocked due to MonthlyCredit cap … refresh at the start of the next month`, keyless 200, so the run went keyless. Passed: ingest, wallet links, traits, supply, census (supply and census had failed in both earlier runs). Still failing: identity link, holdings, listings (GraphQL indexer, keyless limit). Those three wait for the credit refresh Jan 1 (Dec 31 4 PM PT). No spend.

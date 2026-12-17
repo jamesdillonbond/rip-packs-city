@@ -39,7 +39,7 @@ failure it documents.
 - [✅ RESOLVED (see file) — Daytime monitor 12-16 11:30 AM PT — `dapper-pack-pulls-upstream-404` pages HIGH on 2 base-rate LaLiga 404s (sibling of the on-demand arm); all else known](2026-12-16T1940Z-rpc-daytime-monitor-pack-pulls-404-false-high-sibling.md)
 - [✅ RESOLVED (see file) — Daytime monitor 12-16 8:30 AM PT — on-demand Atlas 404 alarm fires HIGH on base-rate pack-sales 404s; `candy_offer_spread_board` over cap on two quiet probes](2026-12-16T1635Z-rpc-daytime-monitor-ondemand-404-false-high-and-candy-spread-quiet-overrun.md)
 - [Daytime monitor 12-15 11:30 PM PT — `topshot_sold_floor_asks_found` BREACH 131 (single tick, clear keeping up; known sawtooth, watch)](2026-12-16T0740Z-rpc-daytime-monitor-ts-sold-floor-asks-breach-131.md)
-- [🟢 Geomi MonthlyCredit cap; keyless fallback restores 6/9 steps, 3 GraphQL steps wait for the Jan 1 refresh (see file) — Daytime monitor 12-15 8:30 PM PT — UFC Aptos evening pass failed end-to-end ("indexer gave up"); all else known](2026-12-16T0440Z-rpc-daytime-monitor-ufc-aptos-evening-pass-failed-indexer-gave-up.md)
+- [🟢 Geomi MonthlyCredit cap; keyless keeps sales ingest + wallet links, the 5 GraphQL lanes wait for the Jan 1 refresh (see file) — Daytime monitor 12-15 8:30 PM PT — UFC Aptos evening pass failed end-to-end ("indexer gave up"); all else known](2026-12-16T0440Z-rpc-daytime-monitor-ufc-aptos-evening-pass-failed-indexer-gave-up.md)
 
 ## 2026-12-15 — 4 filings
 
