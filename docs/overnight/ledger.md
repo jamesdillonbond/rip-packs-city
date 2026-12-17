@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-16 · 5:23 PM PT — Candy offer-spread board: first post-fix probe 1,042 ms; its liveness floor recalibrated 5 → 647 rows
+
+- **Post-ship read of `20261216205138`:** the 4:28 PM PT production probe read **1,042 ms** (2,727 rows); the four before the fix read 3,349–3,701 ms. One sample.
+- **`20261217012314`:** the board's watch row had `min_rows = 5` from 11-10 (a 22-row board); it now holds ~2,600, so a collapse to 10 rows would not alarm. 25 % of the 7-day p50 (2,587) → **647**. `max_ms` 3000 unchanged. Read back live.
+- Also closed by 3-day reads (inbox, docs only): jobs 919, 825, 886 (max 116 s of 120, thin), 990, 834. B-4: the 5:19 PM PT ownership walk ran clean (133 s, 14,770 rows); the rest of the evening is read at the 5:50 PM PT check-in.
+- **Revert:** `UPDATE public.public_board_liveness_watchlist SET min_rows = 5, note = substring(note FROM position('Previous note: ' IN note) + 15) WHERE view_name = 'candy_offer_spread_board';`
+
 ### 2026-12-16 · 5:20 PM PT — Trevor declines Geomi spend (Aptos low value); recorded under "Declined — do not re-suggest" (docs only)
 
 - Trevor, 5:20 PM PT: no Geomi payment; Aptos is low value right now. Added to the Declined list. The five GraphQL Aptos lanes stay stale until the free credit refreshes Dec 31 4 PM PT; no action before then.
