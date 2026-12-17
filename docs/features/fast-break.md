@@ -34,7 +34,7 @@ Trevor, 2026-11-27: "How can we continue to build what we've started with Fastbr
 | object | what |
 |---|---|
 | `fast_break_runs` | one row per run. `objective = 'thresholds'` for regular-season runs. **No writer — runs are added by hand.** |
-| `fast_break_nights` | each night's targets for a run (`targets` jsonb, keys = `nba_player_game_stats` columns). **Recorded by hand** from the Fast Break page; Atlas `GameEngineService/GetContest` needs a user JWT. Contest id pattern: `contest-run-nba-classic-YYYY-MM-DD-YYYY-MM-DD`. |
+| `fast_break_nights` | each night's targets for a run (`targets` jsonb, keys = `nba_player_game_stats` columns). Written by the browser page sync (`source = 'topshot_page_sync'`) and, since 12-16, by the Atlas lane (`source = 'atlas'`, only nights no other writer holds; see "Atlas lane" below). The 11-27 note that Atlas `GameEngineService/GetContest` needs a user JWT is retired: it is public. Contest id pattern: `contest-run-nba-classic-YYYY-MM-DD-YYYY-MM-DD`. |
 | `nba_player_game_stats` | ESPN box scores, one row per player per final game; `fp_dk` generated. Written by the `nba-espn-projections` lane (kind `boxscore`, last 3 days, ≤ 12 games a tick). Season backfilled 11-27 (288 games; 3 May playoff games 404 at ESPN). |
 | `nba_player_projections` | now also `proj_three_attempts`, `proj_fgm/fga/ftm/fta`. Every stat = (3 × ESPN season number + n × season-to-date actual) / (3 + n); method gets `+form-k3`. Players ESPN does not project fall back to their actual season averages (`espn-season-actual-v1`). |
 | `get_fb_eligible_players_v3(wallet, run, user)` | per player: best Moment, Top Shot ASP, uses (NULL = unlimited), THIS user's times used, remaining. v2 (FMV-priced, run-wide uses) is superseded. |
@@ -123,7 +123,7 @@ Top Shot's Historic mode (`nbatopshot.com/fastbreak?league=simulation`, contests
 - **Keep checks:** RPC counts a lineup legend's hidden steals/blocks as 0, so its pick can wrongly drop him. For every open lineup legend it would drop, `keepChecks()` re-runs the optimizer with him kept and shows the gap and the steals + blocks per game he needs to close it (gap ÷ 3) — e.g. 11-28: Malone 0.9, Cheeks 2.0, Iverson 4.1.
 - ⚠ Legends already in the collector's saved lineup show only PTS/REB/AST on Top Shot (no STL/BLK), so their score is a LOWER BOUND; the route and page say "at least".
 - Read: `GET /api/fast-break/historic` (signed in) — failed read = 500, nothing synced = `not_synced`.
-- The Atlas GameEngineService needs a Top Shot JWT; RPC does not use it.
+- The Atlas GameEngineService is public for reads (measured 12-16); the Classic and Pro lane below uses it. Historic contests carry no objectives there (`objectives: []`), so Historic still comes from the page.
 
 ## Historic track record (11-28 late evening)
 Historic games are simulated, so there is no box score to score RPC against — Top Shot's own FINAL night view is the only record. It shows (11-28, live): "You finished 310th", "Fast Break Points 197.5", then the collector's five legends as first / last / points lines (Gilmore 51, Malone 45, Cheeks 37, Iverson 32.5, Payton 32); the **Stats** tab adds "Top Lineup — Total Points: 266", "Best Possible Lineup — Total Points: 269.5" and the top five performers. After a night is FINAL its legend cards are gone. Past nights' chips open the same view (11-27: 207th, 208.5).
@@ -159,3 +159,15 @@ Historic games are simulated, so there is no box score to score RPC against — 
 3. Hardcourt.io support and an X "tonight's targets" post are open ideas (areas/hardcourt-io-support).
 4. First pre-tip Pro night with a rule after 11-29: the scheduled sync checks ELIGIBLE count = Top Shot's "N ready to field" and that RPC's Pro lineup is all ELIGIBLE. If they differ, the reader's `closest("[data-eligibility]")` is reading the wrong card.
 5. The next Classic / Pro runs (after Nov 16–29) were not listed by Top Shot at 6:17 PM PT 11-29; the sync creates them when they appear and moves `is_active`. Until then the page shows the between-runs state.
+
+## Atlas lane (12-16)
+
+Top Shot's builder page (https://nbatopshot.com/build/context.md) lists `GameEngineService` as public. Measured 12-16: `ListActiveRuns`, `SearchContests`, `GetContest`, `GetContestStats`, `GetPlayerSlots`, `GetContestStandings` all answer with no login, on both `nbatopshot.com/api/atlas/public` and the host RPC's other lanes use.
+
+- **Lane:** pg_cron 1036 `rpc-fast-break-atlas` (`18,48 * * * *`) → `fast_break_atlas_tick()`, pipeline `fast-break-atlas` (migrations `20261217032212`, `20261217032224`). It walks ListActiveRuns → SearchContests → GetContest, and GetContestStats once a contest is final. At most 7 requests a tick, User-Agent `RipPacksCity/1.0`. A failed request is retried on the next tick.
+- **`fast_break_atlas_contests`:** one row per contest: Atlas run id, mode, `game_date` (the date in the contest name, else the lock time in PT), status, lock time, entries, Atlas's own `objectives` and `requirement` JSON, `targets` in RPC keys, requirement text and count in the page's wording, and after the final whistle `submissions`, `wins`, `losses`, `player_usage` (NBA player ids and lineup counts; no collector data).
+- **Rules for `fast_break_nights`:** a night no writer holds is inserted with `source = 'atlas'` (the run row is created the way the page sync creates it). Another writer's row is never overwritten: same targets = `nights_verdict` `match`, different = `differs` (counted in `pipeline_runs.extra.nights_differ`, sampled in `extra.differ_sample`). `requirement` is filled only where `requirement_count IS NULL`.
+- **Not written:** a night whose objectives use a stat key, comparator or aggregation other than the seven keys seen on 12-16 (`points`, `rebounds`, `assists`, `steals`, `blocks`, `three_points_made`, `three_points_att`), `>=`, cumulative. It gets `targets = '{}'` and verdict `unparsed`; add the key to `fast_break_atlas_targets` and `fast_break_atlas_objective_text` together.
+- **Verified before shipping:** 25 of 25 readable nights of the Dec 14–27 runs had the same targets, objective sentence, requirement sentence and requirement count in Atlas as in `fast_break_nights`. Local run against those payloads: insert path, run creation, `differs` and unreadable answers all behaved as above.
+- **Unused so far:** `GetPlayerSlots` (the night's 417-player pool with eligibility, season averages for the night's stats, `ownershipPct`) and `GetContestStandings` (rank, score, lineups; carries usernames and Flow addresses, so usernames only on any surface).
+
