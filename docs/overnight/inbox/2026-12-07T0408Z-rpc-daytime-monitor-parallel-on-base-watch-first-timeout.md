@@ -48,3 +48,7 @@ The 12:36 PM PT run read `batch_requested` 20,000 / `rows_resolved` 20,000, `bud
 
 - **Timeout: not recurring.** 0 statement-timeout runs in 72 h (12 ticks, 24–59 s). The subedition queue `pending` is ~10.9k, down from ~45k on 12-06 (the 40k-batch fix of 12-07 holds).
 - **One trip, not a timeout:** 12:27 AM PT 12-15, `unqueued` 30 ("never queued for the chain"), cleared by the next tick. The row's `sample` was null because it is drawn only from the other arm. `20261217013439` adds `extra.unqueued_sample`, so the next trip names its sales and source. Cost watch: the 6:27 PM PT 12-16 tick (ledger 5:37 PM PT).
+
+## ↳ 2026-12-16 6:37 PM PT — cost read
+
+The first production tick after `20261217013439` (6:27 PM PT) ran 32.7 s, ok, with the `unqueued_sample` key present. That is inside the 24–59 s band. No revert.

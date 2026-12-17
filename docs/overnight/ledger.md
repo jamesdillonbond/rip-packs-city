@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-16 · 6:37 PM PT — follow-up: parallel-on-base watch cost after `20261217013439` is in band (Claude Code cloud, attended)
+
+- The 6:27 PM PT production tick ran **32.7 s**, ok, `unqueued_sample` key present (0 unqueued). The prior 6:27 PM ticks ran 59 s and 24 s, so this is in band. The 101.9 s at 5:34 PM PT was the IO spell (the 5:30 PM PT monitor: 9 of 10 sessions in IO wait), not the change. Kept. No revert.
+- **Revert:** none (docs only).
+
 ### 2026-12-16 · 5:55 PM PT — ownership-onchain-walk: holdings index write in chunks of 2,000, not 5,000 (deep-audit B-4) (Claude Code cloud, attended)
 
 - **Why:** the 5:30 PM PT run died again ("index-walk: canceling statement due to statement timeout", 164 s). By error string, **3 of the 4 kills 12-14..16 were `topshot_index_walk_holdings`**, and only 1 was the id-floor scan the audit had planned an index for. Holdings: mean 1.9 s, ~88.7k blocks per 5,000-id call, every lookup indexed, tail 28.9 s against the 30 s `service_role` cap, only in the 5–5:30 PM PT spell.
