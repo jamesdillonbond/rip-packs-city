@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-16 · 5:45 PM PT — pg_cron: `rpc-allday-ev-corrected-refresh` (jobid 65) off the 4:47 PM PT slot, `47 */6` → `50 5,11,17,23` (`20261217014457`) (Claude Code cloud, attended)
+
+- **Why:** inbox `2026-12-17T0136Z`. 14 days by slot: **00:47 UTC (4:47 PM PT) p50 237 s, 3 kills at 600 s plus a 593 s run**. The other three slots: p50 83–206 s, 0 fails. Other pg_cron work in the job's 10-min window: 186.8 → 135.7 busy job-minutes/day across the four slots, 59.4 → 32.1 for the failing one. `:48` scored 133.7 but is the exact minute of `rpc-thp-leg-pack-ev`, so `:50`. The new evening slot, 3:50 PM PT, sits before the 4:45–5:30 PM PT seeded-wallet band.
+- **What:** same name and jobid, same command (`REFRESH MATERIALIZED VIEW CONCURRENTLY mv_allday_pack_ev_corrected`), cron_heavy, still 6 h apart. First run 9:50 PM PT tonight.
+- **Watch:** the 3:50 PM PT ticks 12-17..19. A kill there means the read is the lever, not the slot.
+- **Revert:** `SET LOCAL ROLE cron_heavy; SELECT cron.schedule('rpc-allday-ev-corrected-refresh', '47 */6 * * *', 'REFRESH MATERIALIZED VIEW CONCURRENTLY public.mv_allday_pack_ev_corrected'); RESET ROLE;`
+
 ### 2026-12-16 · 5:37 PM PT — parallel-on-base watch: the "never queued" arm now carries its own sample (`20261217013439`) (Claude Code cloud, attended)
 
 - **Why:** `check_topshot_parallel_sales_on_base` (#251 watch, jobid 990) has two alarm arms and one sample. On 12-15 12:27 AM PT the never-queued arm tripped alone (`unqueued` 30) and the row said "see extra.sample" while `sample` was null (it is drawn only from the unmoved arm). The trip cleared next tick and nothing could say which writer it was.
