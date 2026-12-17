@@ -25,3 +25,13 @@ At ~11:04 PM PT, **13 of 14 active sessions were in IO wait**. The oldest was `a
 1. Read the next `candy-wallet-refresh` runs. If they are ok, these were contended ticks: no action needed.
 2. If wmc lock timeouts repeat outside a spell, find the lock holder with Postgres logs (`query_logs`, `lock timeout` / `deadlock detected`) for that minute. Do not guess from the job schedule. Earlier wmc-contention cases are in the ledger (11-25 `populate_wmc_image` vs backfill deadlocks; the 12-0x `pinnacle-wmc-render-id` lock timeout during a migration).
 3. Do not raise `lock_timeout` or add retries until the holder is known.
+
+## 🟢 Re-measured 2026-12-16 7:15 PM PT (Claude Code cloud) — a background rate, no chronic lane; no action
+
+`pipeline_runs` over 72 h, any run whose `error` or `extra` carries "lock timeout":
+
+- 12-14 was a cluster (fmv-recalc 5/88, topshot-fmv-lift 3/96, candy-collections-census 3/24, and seven other lanes with 1–2 each).
+- Since 12-15 the rate is 1–2 a day per lane, on five lanes: candy-collections-census 1/24 and 2/19, allday-lock-refresh 1/24 and 1/19, topshot-fmv-lift-to-open-offer 1/96 and 1/77, wallet-backfill 2/368, and none on candy-wallet-refresh since 12-14.
+- Every hit is one write chunk or one census page. The lane recovers the next tick. Nothing failed two ticks in a row.
+
+Item 1 of the suggested action is satisfied: candy-wallet-refresh is ok. Item 2's trigger ("repeat outside a spell") is met only by that low background rate, which is not enough to justify a lock-holder hunt. The one lane worth a look, if it grows, is `candy-collections-census`: it runs ~600 s on the hour+57 and writes wmc per page. Re-open if any lane shows two consecutive lock-timeout ticks, or the census exceeds 3/day.
