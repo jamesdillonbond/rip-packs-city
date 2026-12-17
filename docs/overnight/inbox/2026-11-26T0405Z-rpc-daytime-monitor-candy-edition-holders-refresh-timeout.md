@@ -23,3 +23,7 @@ Re-measure, do not conclude from one run. Read `cron.job_run_details` for `rpc-r
 ## Secondary note (info, not a finding)
 
 `pg_net_http_404` carried `severity:high` this sweep but its body is the benign Flow historic-node probe — `"block height 74310017 is less than the spork root block height 137390146. Try to use a historic node"` — i.e. a single script querying a block below the current spork root (self-inflicted reading (b) in the alert), 1 call / 2 h, not an edge-fn auth misconfig and not an outage. Nothing lost. If the night pass wants the row to clear, record the probe's `request_id` per the alert's own instruction.
+
+## ↪ SUPERSEDED (marked 2026-12-16 7:18 PM PT, Claude Code cloud)
+
+The same refresh is the subject of `2026-11-26T2207Z-daytime-monitor-candy-edition-holders-2nd-timeout.md`, FIXED by `20261129162032` (job 920 given a 300 s budget) and verified 8/8 on 11-29. The job 920 watch was retired in the 12-16 overnight handoff. Nothing to do here.

@@ -178,7 +178,7 @@ failure it documents.
 - [✅ FIXED + VERIFIED 8/8 11-29 8:20 AM PT `20261129162032` (job 920 300 s budget; watch next 8 ticks) — candy-edition-holders MV refresh: 2nd statement-timeout in 24h (21:33Z + 03:33Z) under IO saturation during the afternoon shipping wave — SYMPTOM, re-measure in a quiet window over ≥ several days before acting — rpc-daytime-monitor, LOW/self-healing; swept onto main by the 11-27 overnight pass](2026-11-26T2207Z-daytime-monitor-candy-edition-holders-2nd-timeout.md)
 - [✅ RESOLVED 11-27 3:15 PM PT (Cowork, attended): sessiondata.vhdx renamed by fix-sessions-vhdx-FORCE.cmd, /sessions 100 % → 1 %, full clone fits again, .bak recycled — VM /sessions scratch disk 100% full blocks push route 1 (nightly VM clone); un-deletable cross-user `nobody` dirs; shallow sparse-clone fallback proven & used to push this — rpc-daytime-monitor, LOW/infra](2026-11-26T1936Z-rpc-daytime-monitor-vm-sessions-disk-full-blocks-push-route-1.md)
 - [✅ APPLIED 11-26 as `20261126161804` — HELD DELETE (not applied, confirmation timed out): two stale zero-yield suppressions whose own re-check conditions are met — `ufc-enrichment-drain` (live again via the backstop) and `pack-pull-source-rip-id-backfill` (examined 12,976 in 72 h); SQL editor or attended apply — Claude Code cloud, LOW](2026-11-26T0432Z-claude-code-held-delete-two-stale-zero-yield-suppressions.md)
-- [candy-edition-holders MV refresh: one statement timeout at 03:33Z (7/8 recent ticks ok; self-clears) — rpc-daytime-monitor, LOW](2026-11-26T0405Z-rpc-daytime-monitor-candy-edition-holders-refresh-timeout.md)
+- [↪ superseded by 2026-11-26T2207Z (fixed `20261129162032`) · candy-edition-holders MV refresh: one statement timeout at 03:33Z (7/8 recent ticks ok; self-clears) — rpc-daytime-monitor, LOW](2026-11-26T0405Z-rpc-daytime-monitor-candy-edition-holders-refresh-timeout.md)
 
 ## 2026-11-25 — 2 filings
 
@@ -235,7 +235,7 @@ failure it documents.
 
 ## 2026-11-17 — 3 filings
 - [✅ RESOLVED 11-17 7:03 PM PT (schedules resumed; flaky since, see 11-18T1610Z) — Daytime monitor 2026-11-17 ~19:11Z — GHA scheduled workflows STILL dark (no schedule-tagged tick since 08:43Z; the ~16:35Z re-registration push did not take); 2 low-cadence lanes dark since ~02:00Z; data-freshness blast radius LOW (trust 42/42 ok); platform otherwise GREEN](2026-11-17T1911Z-daytime-monitor.md)
-- [Claude Code → night pass: remaining acquisition dates (~11.3k undated pulls, ~18k held moments with no row across All Day / Pinnacle / UFC / Golazos, TS 110 + kind S) need Dune chain history — NOT before the Dune reset (Dec 13 4 PM PT); method + table inside](2026-11-17T0440Z-claude-code-acquisition-dates-remaining-needs-dune.md)
+- [✅ done 12-14 (#261; 186 undated left) · Claude Code → night pass: remaining acquisition dates (~11.3k undated pulls, ~18k held moments with no row across All Day / Pinnacle / UFC / Golazos, TS 110 + kind S) need Dune chain history — NOT before the Dune reset (Dec 13 4 PM PT); method + table inside](2026-11-17T0440Z-claude-code-acquisition-dates-remaining-needs-dune.md)
 - [✅ RESOLVED 11-16 ~8:30 PM PT (`20261117044500`, 23,608 dated) — Claude Code → Cowork: APPLY the Trevor-approved Top Shot transfer-arrival-dates migration (`apply_topshot_arrival_transfers`, 23,608 held moments get their on-chain arrival date; method stays unknown) — two MCP applies timed out on the confirmation prompt; SQL + steps + revert inside](2026-11-17T0358Z-claude-code-for-cowork-topshot-transfer-arrival-dates.md)
 
 ## 2026-11-16 — 5 filings

@@ -29,3 +29,9 @@ read `executionCostCredits` (a 102,800-row inequality join once cost 1,646 credi
 
 New pack pulls are dated at insert by `trg_moment_acq_pack_pull_date` wherever an open time exists, so this set
 should not grow except via `pack_open_pulls`-only All Day pulls.
+
+## ✅ RESOLVED (marked 2026-12-16 7:24 PM PT, Claude Code cloud; the work shipped 12-14)
+
+The Dune cycle after the reset carried this. Ledger 2026-12-14 10:51 AM PT (#261): 20,088 held All Day / Pinnacle / UFC / Golazos items gained a date-only acquisition row (`chain_arrival_flow_dune_20261214`); saved-wallet held items with no row went from 20,092 to 4. The pack-reveal and on-chain ledger queries (9302464, 9304903, 9305074) ran in the same cycle.
+
+Re-measured now: `moment_acquisitions` rows with `acquired_date IS NULL` = **186 in total**: All Day `loan_default` 85, All Day `pack_pull` 51, Top Shot `loan_default` 50. That compares with ~11.3k undated pulls when this was filed. Dune is at 4,000 / 4,000 for the cycle ending 2027-01-14, so nothing more can run before then. The 186 are not worth a cycle's credits on their own.
