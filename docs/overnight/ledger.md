@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-16 · 5:37 PM PT — parallel-on-base watch: the "never queued" arm now carries its own sample (`20261217013439`) (Claude Code cloud, attended)
+
+- **Why:** `check_topshot_parallel_sales_on_base` (#251 watch, jobid 990) has two alarm arms and one sample. On 12-15 12:27 AM PT the never-queued arm tripped alone (`unqueued` 30) and the row said "see extra.sample" while `sample` was null (it is drawn only from the unmoved arm). The trip cleared next tick and nothing could say which writer it was.
+- **What:** md5-premised splice (`990799e9…` → `aed864ca…`). The never-queued set becomes a CTE read twice (one probe pass). New `extra.unqueued_sample` (≤ 5 rows: nft_id, base, source, sold_at, ingested_at), and the error text names both keys. Counts, arms and `ok` are unchanged. Dry run green; 47 migration-reading test files / 877 tests pass.
+- **Verified:** one call ok, key present (null at 0 unqueued). ⚠ It took **101.9 s** against 24–59 s on recent ticks. The reads were IO-bound (pgss: ~27 s of each call in block-read time, max 120 s before this change), so cost is not settled. **Watch:** the 6:27 PM PT tick (send_later `trig_01SUvECsc5mcpaXj6zi4Z7Jx` reads it at 6:36 PM PT). Revert if quiet-estate ticks run > ~70 s.
+- **Revert:** the migration file's block with each (old, new) pair swapped and premise md5 `aed864cad5c07893889f22d70f8c525f`.
+
 ### 2026-12-16 · 5:25 PM PT — liveness floors: three more watch rows recalibrated to today's population
 
 - Swept every active `public_board_liveness_watchlist` row against its own rule (min_rows = 25 % of the population; 7-day history, 28 probes each). Three sat 4x+ below it: candy_special_serials_board 151 → 9,715, mv_insights_trophies 206 → 2,264, candy_holder_board 93 → 443. `public_board_liveness_probe()` counts row_count < min_rows as empty, so those floors could not see a collapse. Current counts all clear the new floors. `20261217012456`, read back.
