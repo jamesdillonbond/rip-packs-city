@@ -57,3 +57,7 @@ Everything else is healthy: security invariants all `[]`, no stalled pipelines, 
 ## ↪ Item 2 follow-up — 2026-12-16 4:11 PM PT (Claude Code): slot moved
 
 The 12-14/15/16 runs succeeded (193 / **568** / 304 s), so the margin under 600 s is thin. Since 12-14, jobid 1033 shares the 10:23 UTC minute, and on 12-15 1033 was killed while 968 ran 568 s. `20261217001108` moves 968 to `8 13 * * *` (5:08 AM PT): other-job seconds in its window 1,449 → 492 /day (4-day sample). 13:51 was rejected because the wmc prune (13:54) and leg 324 (13:52) sit in its window. **Watch:** the first run at 5:08 AM PT 12-17. A kill there means the READ is the lever, not the slot.
+
+## ✅ Item 1 RESOLVED — 2026-12-16 ~5:30 PM PT (Claude Code cloud, attended)
+
+Job 4 (`rpc-ccm-step2`) after `20261213184348`: **18 s (12-14), 20 s (12-15), 20 s (12-16)**, all succeeded. Before the fix: 40–114 s, then killed at 303 s. Step 1 (job 60) is unchanged at 117–227 s, all succeeded. Items 1 and 3 are closed. Only item 2 stays open, as the 5:08 AM PT 12-17 watch above.

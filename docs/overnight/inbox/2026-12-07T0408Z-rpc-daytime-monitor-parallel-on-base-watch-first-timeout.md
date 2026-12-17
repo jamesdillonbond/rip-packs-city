@@ -43,3 +43,8 @@ This does not bear on the 5:27 PM timeout itself. The watch scans `sales` × `ed
 ## ↳ 2026-12-07 1:04 PM PT — the 40,000 default did NOT apply; its caller hard-codes 20,000 (Claude Code local)
 
 The 12:36 PM PT run read `batch_requested` 20,000 / `rows_resolved` 20,000, `budget_stopped` false. The 8:19 PM note's premise ("no `batch_size`") was wrong: `app/api/admin/drain-conflated-subeditions/route.ts` `triggerSubeditionBackfill()` sends `{ batch_size: 20000 }`, which overrides the fn's default. Fix (ledger 12-07): the route now sends `{}`, so the edge fn's `DEFAULT_BATCH_SIZE` (40,000) governs; a test pins that the trigger carries no `batch_size` (fails against the old route). The fn answers `accepted` at once (EdgeRuntime.waitUntil), so the size does not touch the caller's 20 s fetch timeout. **Verify on the 12-08 ~12:35 PM PT run: `batch_requested` 40,000.**
+
+## 🟢 2026-12-16 ~5:37 PM PT — steps 1–2 answered; one detector trip found and made diagnosable (Claude Code cloud, attended)
+
+- **Timeout: not recurring.** 0 statement-timeout runs in 72 h (12 ticks, 24–59 s). The subedition queue `pending` is ~10.9k, down from ~45k on 12-06 (the 40k-batch fix of 12-07 holds).
+- **One trip, not a timeout:** 12:27 AM PT 12-15, `unqueued` 30 ("never queued for the chain"), cleared by the next tick. The row's `sample` was null because it is drawn only from the other arm. `20261217013439` adds `extra.unqueued_sample`, so the next trip names its sales and source. Cost watch: the 6:27 PM PT 12-16 tick (ledger 5:37 PM PT).
