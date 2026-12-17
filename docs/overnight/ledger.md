@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-16 · 5:55 PM PT — ownership-onchain-walk: holdings index write in chunks of 2,000, not 5,000 (deep-audit B-4) (Claude Code cloud, attended)
+
+- **Why:** the 5:30 PM PT run died again ("index-walk: canceling statement due to statement timeout", 164 s). By error string, **3 of the 4 kills 12-14..16 were `topshot_index_walk_holdings`**, and only 1 was the id-floor scan the audit had planned an index for. Holdings: mean 1.9 s, ~88.7k blocks per 5,000-id call, every lookup indexed, tail 28.9 s against the 30 s `service_role` cap, only in the 5–5:30 PM PT spell.
+- **What:** `INDEX_CHUNK` 5000 → 2000 in `app/api/cron/ownership-onchain-walk/route.ts`. Same total work; one call bounded near ~12 s at the same tail; a timeout now loses one chunk instead of the run's whole index write. New test (4,500 ids → 3 calls ≤ 2,000, walked wallets stamped once) fails on 5000. Preflight 6/6 (tsc, guards, ratchet, 3,260 tree-walk tests). The floor index stays deferred: 1 kill, ~250–300 MB on a table job 968 rebuilds.
+- **Watch:** the 5–5:30 PM PT runs 12-17..19, read by error string.
+- **Revert:** `git revert` this commit (constant back to 5000; drop the test).
+
 ### 2026-12-16 · 5:45 PM PT — pg_cron: `rpc-allday-ev-corrected-refresh` (jobid 65) off the 4:47 PM PT slot, `47 */6` → `50 5,11,17,23` (`20261217014457`) (Claude Code cloud, attended)
 
 - **Why:** inbox `2026-12-17T0136Z`. 14 days by slot: **00:47 UTC (4:47 PM PT) p50 237 s, 3 kills at 600 s plus a 593 s run**. The other three slots: p50 83–206 s, 0 fails. Other pg_cron work in the job's 10-min window: 186.8 → 135.7 busy job-minutes/day across the four slots, 59.4 → 32.1 for the failing one. `:48` scored 133.7 but is the exact minute of `rpc-thp-leg-pack-ev`, so `:50`. The new evening slot, 3:50 PM PT, sits before the 4:45–5:30 PM PT seeded-wallet band.
