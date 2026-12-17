@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-16 · 7:09 PM PT — `panini_deal_board_all` finds each edition's latest FMV in one pass, not 70k per-edition lookups (overnight queue item 3) (Claude Code cloud, attended)
+
+- **Migration `20261217030839_audit_20261216_panini_deal_board_all_latest_fmv_in_one_pass`.** The view's `ef` CTE did a `LATERAL … ORDER BY computed_at DESC LIMIT 1` per Panini edition (70,603 index lookups into 522k snapshots). It now runs one `DISTINCT ON` over `panini_fmv_snapshots`. With `|| ''`, the planner picks a seq scan + sort: 14.2k buffers / 2.35 s, against 666k buffers when it streams the index.
+- **Equivalence:** 0 of 70,603 editions tie on their latest `computed_at`. Both forms return 8,941 `ef` rows. The column list is identical, so the dependent `mv_panini_public_deals` is unaffected.
+- **Measured, same session, `count(*)`:** before 337k buffers / 30.0 s; after 100.4k cold (23.6 s) and 100.5k warm (12.1 s). Rows match (1,961, and 1,960 after one listing moved).
+- **The World Cup view `panini_deal_board` is unchanged.** It is restated verbatim as the guard requires: md5 54db5187… before and after, and it stays on its 2332-scoped LATERAL. `security_invoker=on` and the grants read back unchanged on both views.
+- **Watch:** the next hourly `panini-boards` warm. Expect pgss mean well under 10.2 s, and no `panini_deal_board_all` statement-timeout group in Vercel over 24 h.
+- **Revert:** re-run the `CREATE OR REPLACE VIEW public.panini_deal_board_all` from `20261201030021_audit_20261130_panini_deal_board_all_per_edition_serial_probe.sql`, without the premise block.
+
 ### 2026-12-16 · 7:03 PM PT — 📝 social — Hawks hashtag #TrueToAtlanta confirmed (scheduled X draft task)
 - Trevor confirmed #TrueToAtlanta for the Atlanta Hawks: added to `TEAM_HASHTAG` in `scripts/social/x-draft.mjs` and the confirmed list in `docs/social/x-calendar.md`. No site code touched. Revert: delete the `"Atlanta Hawks"` line and the calendar mention.
 
