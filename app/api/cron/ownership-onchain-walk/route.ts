@@ -62,7 +62,12 @@ const WALLETS_PER_RUN = 800; // stalest-verified holder wallets per run (cycles 
 const CONCURRENCY = 6; // parallel Flow REST reads — modest, to stay under public-node rate limits
 const UPSERT_CHUNK = 500;
 const MARK_CHUNK = 1000;
-const INDEX_CHUNK = 5000;
+// 2026-12-16: 5000 -> 2000. topshot_index_walk_holdings is ~linear in ids (pgss: mean 1.9 s, ~88.7k
+// blocks per 5000-id call) but its tail reached 28.9 s against the 30 s service_role cap in the
+// 5-5:30 PM PT spell: 3 of the 4 kills 12-14..12-16 were this call ("index-walk:" without "id floor:").
+// A smaller chunk bounds one call near 12 s at the same tail, and a timeout loses one chunk, not the run's
+// whole index write. Same total work. (deep-audit-2026-12-15 B-4)
+const INDEX_CHUNK = 2000;
 const BUDGET_MS = 720_000; // stop before the 800s lambda ceiling
 const WALLET_ERROR_SAMPLE_MAX = 10; // named failures carried on the run row (extra.wallet_error_samples)
 

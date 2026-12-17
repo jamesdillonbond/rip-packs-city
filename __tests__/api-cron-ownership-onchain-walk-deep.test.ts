@@ -574,6 +574,33 @@ describe("ownership-onchain-walk — indexes new-set holdings", () => {
     expect(log?.p_extra).toMatchObject({ id_floor: 52537846, index_ids_sent: 2, index_written: 2, candidates_stamped: 1, unmapped_queued: 3, index_error: null })
   })
 
+  // 2026-12-16 (B-4): one holdings call must stay well under the 30 s service_role cap in the evening
+  // spell, so the ids go out in chunks of at most 2000, and only the first chunk stamps the walked wallets.
+  it("sends a large id set in chunks of at most 2000, stamping the walked wallets once", async () => {
+    const W = "0xwallet00000000a5"
+    const FLOOR = 52537846
+    state.heldByWallet = { [W]: Array.from({ length: 4500 }, (_, i) => String(FLOOR + i)) }
+    const spy = install({
+      "rpc:get_stale_ownership_wallets": { data: [{ owner_address: W }], error: null },
+      "rpc:get_topshot_index_walk_id_floor": { data: FLOOR, error: null },
+      "rpc:topshot_index_walk_holdings": { data: { written: 1, candidates_stamped: 0, unmapped_queued: 0 }, error: null },
+      topshot_ownership: { data: [], error: null },
+    })
+
+    await POST(req())
+    await runDeferred()
+
+    const calls = indexCalls(spy.rpcCalls)
+    expect(calls).toHaveLength(3)
+    const sizes = calls.map((c) => ((c.args as { p_nft_ids: number[] }).p_nft_ids).length)
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(2000)
+    expect(sizes.reduce((a, b) => a + b, 0)).toBe(4500)
+    const walked = calls.map((c) => ((c.args as { p_walked: string[] }).p_walked))
+    expect(walked[0]).toEqual([W])
+    expect(walked.slice(1).every((w) => w.length === 0)).toBe(true)
+    expect(logRun(spy.rpcCalls)?.p_extra).toMatchObject({ index_ids_sent: 4500, index_written: 3 })
+  })
+
   it("a failed floor read sends NO ids, still stamps the walked wallets, and fails the run", async () => {
     const W = "0xwallet00000000a2"
     state.heldByWallet = { [W]: ["53000000"] }
