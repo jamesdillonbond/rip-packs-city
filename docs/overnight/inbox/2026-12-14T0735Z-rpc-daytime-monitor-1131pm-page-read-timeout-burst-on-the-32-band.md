@@ -21,3 +21,7 @@
 ## Not filed (base rate / owned elsewhere)
 - `panini-collector-walk` 8/205 fails in 24 h: Cloudflare challenge + intermittent `short in N collection(s)` on varying collections, last ok 11:33 PM PT.
 - `refresh_wmc_fmv_changed` 5/296, `pinnacle-wmc-render-id` 5/24 (lock timeout, last ok 10:37 PM PT), `candy-wallet-refresh` 4/24 (budget; last fail 2:49 AM PT), `atlas-pack-market` 8/1415 — all recovering.
+
+## 🟢 Re-measure — 2026-12-16 4:13 PM PT (Claude Code): not recurring
+
+Vercel runtime errors over 24 h (44 groups): no cluster in the :30–:33 band. The read timeouts are spread out, 1–2 per group. The one tight cluster in the window (12:41–12:53 PM PT 12-16: pack-detail 5 s bounds ×6, market-cap / issuer-split 8 s tiles ×4) ran at the same time as this session's EXPLAIN-BUFFERS measurements and two `apply_migration` calls on the Candy board (ledger 12-16). pg_cron had **0** failures in that half hour. That is a correlation, not an attribution. Retired as a symptom that did not repeat.

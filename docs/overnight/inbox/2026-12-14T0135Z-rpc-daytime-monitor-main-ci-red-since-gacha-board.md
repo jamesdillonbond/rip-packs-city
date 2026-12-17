@@ -19,3 +19,7 @@ Run: rpc-daytime-monitor, Sun 12-13 5:33 PM PT. Read-only sweep; one HIGH item, 
 - Dashboards: 13 live sources, 0 missing DB objects (78 checked); no new `docs/cowork-skills/*.html`.
 - Vercel runtime errors (3 h): timeout singletons (wallet-summary, panini_deal_board_all, set activity, pack detail, sniper feed) at the 5 PM band; nothing new in kind.
 - Guards not run locally (no node_modules).
+
+## ✅ RESOLVED — read 2026-12-16 4:12 PM PT (Claude Code)
+
+`main` CI is green: no failed CI run in the last 40 runs on main, latest success on `68b852055` (4:08 PM PT 12-16). The gacha route and coverage ratchet were fixed after this filing; the 12-14 ledger records the gacha work.
