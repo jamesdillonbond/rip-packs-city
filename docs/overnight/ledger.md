@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-16 · 7:40 PM PT — the two new Atlas lanes move to the host RPC's other lanes use; pg_net DNS-timeout rate filed (`20261217033908`) (claude.ai cloud chat, Trevor on mobile)
+
+- **Why:** the Fast Break lane's first seven ticks on `nbatopshot.com/api/atlas/public` lost 7 of 27 requests to timeouts (4 in DNS), and two earlier bursts of 12 on that mount drew 2 plain-text 404s. The same mount paced one request a second: 3 timeouts in 208. pg_net sends a tick's requests together, so the mount's dislike of concurrency is the lane's problem. `api.production.atlas.dapperlabs.com/public` answered the same methods with the same payloads and took a burst of 20 cleanly.
+- **What:** md5-premised splice of `fast_break_atlas_tick` (`816b58d8…` → `24a50083…`) and `topshot_market_summary_check_tick` (`bb6b7ad4…` → `24fae4a6…`): host string swapped, `timeout_milliseconds` 15000 → 10000. User-Agent `RipPacksCity/1.0` unchanged. Tested on local Postgres (splice, replay as a no-op, the full lane test script). Live: both md5s as expected, anon/authenticated EXECUTE still false, drift 0, applied text md5 = the committed file.
+- **Lane state at 7:40 PM PT:** 26 contests listed for the Dec 14–27 Classic and Pro runs; 13 fetched so far, **13 of 13 `match`** with `fast_break_nights`, 0 `differs`, 0 `unparsed`, 0 rows written to `fast_break_nights` (every night already had the page sync's row).
+- **Also filed:** inbox `2026-12-17T0345Z`: about 1.4 % of ALL pg_net requests on this instance time out in DNS (223 of 15,980 held responses; 3.5 % in the 6 PM PT hour), each holding its batch for its full timeout. Not one host; cause not established.
+- **Watch:** `fast-break-atlas` rows from the 7:48 PM PT tick on: `extra.http_failed` should fall to the estate's background rate (a few percent). **Falsifier:** timeouts on this lane stay near one in four on the old host too, which would point at the lane or at tonight's DNS spell, not the mount.
+- **Revert:** the same splice with the two strings swapped and the md5 pairs reversed (header of `20261217033908`).
+
 ### 2026-12-16 · 7:22 PM PT — Fast Break nights from Atlas + a daily ledger check against Top Shot's own 24 h summary (`20261217032212`, `20261217032224`) (claude.ai cloud chat, Trevor on mobile: "Do all you can. Connect to the repo.")
 
 - **Why:** Trevor asked whether RPC uses Top Shot's builder page (https://nbatopshot.com/build/context.md). 22 of 27 untested public methods answered with no login. Two are wired; the rest are in Project doc `claude/handoff-2026-12-16-atlas-public-methods.md`.

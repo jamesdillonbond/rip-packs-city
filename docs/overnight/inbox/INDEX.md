@@ -1,4 +1,4 @@
-# Inbox index — 781 live filings
+# Inbox index — 782 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,8 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-17 — 1 filing
+## 2026-12-17 — 2 filings
 
+- [OPEN (measure first) — pg_net: ~1.4 % of all requests die in DNS (223 of 15,980 in ~6 h; 3.5 % in the 6 PM PT hour) and each holds its batch for its full timeout; not one host](2026-12-17T0345Z-cloud-chat-pg-net-dns-timeouts-hold-batches.md)
 - [✅ slot moved, watch 3:50 PM PT ticks (see file) — Daytime monitor 12-16 5:30 PM PT — `rpc-allday-ev-corrected-refresh` 4:47 PM PT slot timed out again (3rd in 6 days, SYMPTOM in spell); all else known](2026-12-17T0136Z-rpc-daytime-monitor-allday-ev-refresh-447pm-slot-third-timeout.md)
 
 ## 2026-12-16 — 4 filings
