@@ -52,3 +52,7 @@ At ~5:04 PM PT, **7 of 10 active sessions were in IO wait**, and this is the ~5 
 - **First production runs after it:** 5:27 PM 84 s, 5:32 PM 74 s, 5:37 PM 44 s, all ok (~20k rows read, 35–43 keys). These fall in the evening IO band this filing names. The 24 h median of dense runs is 27 s.
 - **Left alone:** the 20,000-row budget. A pass already takes more than 2.5 days (last restart 12-05 2:57 AM PT), and halving the budget doubles that. Raise it only if failures persist after this change.
 - **Close condition (night pass):** zero job 834 failures from 6 PM 12-07 to 6 PM 12-08. If there are any, read `return_message`. A timeout inside the `UPDATE … FROM cand` statement (not `SELECT array_agg`) is the remaining join, and the lever then is the budget.
+
+## ✅ RESOLVED (not recurring) — 2026-12-16 5:22 PM PT (Claude Code)
+
+jobid 834 over 3 days: 864 runs, 4 failures, the last at 12-15 3:22 AM PT; 0 on 12-16. p50 16 s, max 136 s. Background rate during the 12-14/15 night spells, not a climb.

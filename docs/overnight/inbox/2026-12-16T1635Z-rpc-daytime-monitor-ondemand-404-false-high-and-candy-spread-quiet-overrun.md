@@ -36,3 +36,5 @@ Buffer read (warm, midday): the probe's `count(*)` shape 83.8k buffers / 179-297
 `candy_listing_floor` was planned TWICE (~36k buffers each). `20261216205138` computes it once in a
 MATERIALIZED CTE: **105.7k → 69.6k buffers (-34 %), 505 → 290 ms**, rows identical (2,735 = 2,735,
 EXCEPT ALL 0 / 0, asserted in the migration's own transaction). Cap NOT raised. Watch: the next 3:28 AM PT probe.
+
+**Post-ship read (5:22 PM PT 12-16):** the 4:28 PM PT production liveness probe read **1,042 ms** (2,727 rows). The four probes before the fix read 3,349–3,701 ms. One sample, at an evening hour.

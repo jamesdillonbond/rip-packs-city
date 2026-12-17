@@ -43,3 +43,7 @@
 3. **`check_pgcron_recent_failures()` does not filter on the message.** It lists only jobs whose **latest** run failed (`where l.status = 'failed'`). A frequent job that hit a startup timeout and then succeeded on its next tick therefore never appears, and that covers nearly all of them. This has been documented since 08-26 at `docs/reference/cron-and-schedulers.md` ("VERIFYING a re-stagger", reason 1). The rate instrument for this class is `check_pgcron_failure_rate(p_window)`. No fix filed.
 
 **Shipped:** `20261208050341` moves the watch from `27 1,7,13,19` to **`27 2,8,14,20`** (6:27 PM / 12:27 AM / 6:27 AM / 12:27 PM PST). It keeps the 6-hour spacing, the command and the timeout. The new hour set totals 21,056 busy-s/day with 6 failures in 7 days, against 23,218 and 74 for the old set. It is now jobid **990** (was 885); a row was added to cron-schedule.md. **Exit:** the 6:27 PM PT ticks on 12-08 → 12-10 log ok. **Falsifier:** if a 02 UTC tick also times out, stop moving it, because then the read (174k buffers/call, growing with `pending`) is the lever. Revert: in the migration header.
+
+## ✅ RESOLVED (not recurring) — 2026-12-16 5:22 PM PT (Claude Code)
+
+jobid 990 over 3 days: 12 runs, 0 failures, p50 32 s, max 59 s, including the 5:27 PM PT ticks.

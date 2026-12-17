@@ -13,3 +13,7 @@
 **Status:** symptom observed under possible saturation. Re-measure in a quiet window before acting.
 
 **Suggested action (night pass):** first, read the full-mode duration distribution over at least 7 days. If kills keep happening outside IO spells, check the full branch's buffers/call (pgss), not its wall-clock time. Only then decide whether the full sweep needs a bounded slice or cursor. Don't raise the timeout based on this filing alone.
+
+## ✅ RESOLVED (not recurring) — 2026-12-16 5:22 PM PT (Claude Code)
+
+jobid 825 over 3 days: 432 runs, 0 pg_cron failures, p50 12 s. The only killed full tick was 12-14 5:30 PM PT (pipeline_runs ok=false, 120,002 ms, honest: the function catches the timeout and records it, so pg_cron reads 'succeeded'). Since 12-15, no tick over 100 s. Reopen on a new ok=false.

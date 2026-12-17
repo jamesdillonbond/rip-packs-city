@@ -24,3 +24,7 @@ Filed by `rpc-daytime-monitor` (cloud clone, read-only). Everything else healthy
 - Pipeline alerts: Atlas/Cloudflare 403 info rows, Flow `no nft` 400s (designed), pack-identity 404s. All info, nothing lost.
 - `pipeline_fails_24h` families (atlas-pack-market 8, panini-collector-walk 7, wallet backfills 5) are existing ones.
 - Guards not run locally (no node_modules in the clone) — environment note.
+
+## ✅ RESOLVED as a symptom — 2026-12-16 5:21 PM PT (Claude Code)
+
+Job 919 since the filing: killed again 12-14 11:04 AM PT (618 s), then **4 of 4 succeeded** (12-15 3:04 AM 474 s, 11:04 AM 245 s; 12-16 3:04 AM 114 s, 11:04 AM 261 s). The ledger closed the 12-15 watch (1:53 PM PT entry). Both kills were the 11:04 AM PT slot inside the late-morning timeout clusters (item 2), and that slot has run clean twice since. Reopen on a new kill.
