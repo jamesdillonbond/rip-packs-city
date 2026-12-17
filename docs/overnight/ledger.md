@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-16 · 5:25 PM PT — liveness floors: three more watch rows recalibrated to today's population
+
+- Swept every active `public_board_liveness_watchlist` row against its own rule (min_rows = 25 % of the population; 7-day history, 28 probes each). Three sat 4x+ below it: candy_special_serials_board 151 → 9,715, mv_insights_trophies 206 → 2,264, candy_holder_board 93 → 443. `public_board_liveness_probe()` counts row_count < min_rows as empty, so those floors could not see a collapse. Current counts all clear the new floors. `20261217012456`, read back.
+- **Revert:** the UPDATE in the file header (restores 151 / 206 / 93 and the prior notes).
+
 ### 2026-12-16 · 5:23 PM PT — Candy offer-spread board: first post-fix probe 1,042 ms; its liveness floor recalibrated 5 → 647 rows
 
 - **Post-ship read of `20261216205138`:** the 4:28 PM PT production probe read **1,042 ms** (2,727 rows); the four before the fix read 3,349–3,701 ms. One sample.
