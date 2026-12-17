@@ -17,3 +17,7 @@ Filed by `rpc-daytime-monitor`, 12-15 ~11:40 PM PT. Not in a saturation spell (0
 - UFC Aptos 6:13 PM PT run failure — filed 12-16T0440Z; next run ~6:47 AM PT.
 - Security invariants all `[]`, stalled pipelines `[]`, `ts_uuid_dupes_created_24h` 0, 13/13 dashboards' referenced objects exist. CI on `328d74f` green (docs-only path). Latest production deploy `b8e2269` READY; four newer docs-only commits CANCELED by `ignoreCommand`, as expected.
 - Guards not run locally (no node_modules in the cloud clone).
+
+## ✅ RESOLVED — 2026-12-16 4:08 PM PT (Claude Code)
+
+Self-drained, as the filing expected: `topshot_sold_floor_asks_found` = **6** at the 4:00 PM PT 12-16 compute (131 at the filed tick). The overnight pass recorded the drain as well (ledger 12-16 overnight pass). No action.

@@ -37,3 +37,7 @@
 ## ✅ ITEM 1 FIXED 12-15 9:31 AM PT (Claude Code cloud, autonomous pass) — `20261215173122`
 
 - `refresh_heavy_wallet_pack_history_cache()` now stops starting keys past a 420 s run budget (counts them as `skipped`, `stopped_early`), and walks keys stalest-first by `computed_at`, so a run ends inside 600 s and records itself, and a skipped key leads next tick. Not a higher timeout. Watch: 10:23 AM PT and later runs of jobid 1033.
+
+## ↪ Post-fix read 12-16 4:08 PM PT (Claude Code)
+
+jobid 1033 since the 12-15 2:23 AM PT kill: **17 of 17 succeeded**, including the watched 2:23 AM PT 12-16 run (253 s). Range 117–561 s; the 561 s run at 8:23 PM PT 12-15 is the thin-margin outlier the overnight handoff named. Watch retired. Reopen only on a new kill.
