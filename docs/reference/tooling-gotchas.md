@@ -2038,7 +2038,7 @@ npx tsc --noEmit         # before deploying, esp. when Vercel is rate-limited.
                          #   134 / "heap out of memory" is a heap that is too small, not a red.
                          # ⚠ 2026-12-18, the cloud sandbox (7 GB): the same 134 at 3072 was written off
                          #   three times in one morning as "tsc cannot run here, CI is the gate". With
-                         #   6144 it runs (exit 0, ~4 min). The scoped stand-in used in its place
+                         #   6144 it runs (exit 0; 10 s once warm). The scoped stand-in used in its place
                          #   (`tsc -p` over a tsconfig that `extends` the repo's and lists files) had
                          #   listed the touched SOURCE files and not the touched TESTS; `next build`
                          #   type-checks tests, vitest does not, and ten TS18046 in one test file failed
