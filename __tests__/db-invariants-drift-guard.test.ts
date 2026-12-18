@@ -4020,6 +4020,13 @@ const PINS = [
     migration: "supabase/migrations/20261126013801_audit_20261125_serial_cal_and_pool_sync_reissue_for_pins.sql",
   },
   {
+    // Added 2026-12-18. The id-keyed NBA player directory behind the Fast Break field recap: asks Atlas
+    // BY ID (100 at a time, one request in flight), names only the ids it asked for, never guesses a miss.
+    fn: "topshot_atlas_player_names_tick",
+    test: "supabase/tests/topshot_atlas_player_names_tick.sql",
+    migration: "supabase/migrations/20261218191820_audit_20261218_topshot_player_names_by_id_for_the_fast_break_field_recap.sql",
+  },
+  {
     // Added 2026-10-10 (#85). Picks the editions whose Atlas snapshot is re-fetched next; an
     // edition whose last snapshot was incomplete (> one 200-row page) waits 30 days, not 24 h
     // (7 days was a no-op: shorter than the ~11-day rotation).

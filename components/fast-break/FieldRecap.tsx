@@ -115,6 +115,11 @@ export default function FieldRecap({
                   {n.requirement && (
                     <div style={{ color: "var(--rpc-text-secondary)", marginTop: 2 }}>{n.requirement}</div>
                   )}
+                  {n.topUsed && n.topUsed.length > 0 && (
+                    <div data-most-fielded style={{ color: "var(--rpc-text-secondary)", marginTop: 4 }}>
+                      Most fielded: {n.topUsed.map((p) => `${p.name} ${p.pct}%`).join(" · ")}
+                    </div>
+                  )}
                 </td>
                 <td style={{ ...TD, textAlign: "right", whiteSpace: "nowrap" }}>{n.entries.toLocaleString("en-US")}</td>
                 <td style={{ ...TD, textAlign: "right", whiteSpace: "nowrap", paddingRight: 0 }}>
@@ -138,7 +143,8 @@ export default function FieldRecap({
         </table>
       </div>
       <p style={{ ...NOTE, color: "var(--rpc-text-muted)" }}>
-        Totals for the whole field, as Top Shot counts them once a night is final. Data from NBA Top Shot.
+        Totals for the whole field, as Top Shot counts them once a night is final. Most fielded = the three
+        players in the most lineups, with the share of lineups that used each. Data from NBA Top Shot.
       </p>
     </section>
   )

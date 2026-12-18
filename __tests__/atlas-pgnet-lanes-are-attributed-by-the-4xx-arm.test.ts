@@ -27,7 +27,10 @@ import { stripSqlComments } from "../scripts/lib/strip-sql-comments.mjs"
 // 2026-12-16: widened to the mount Top Shot documents for builders (nbatopshot.com/api/atlas/public). The
 // Fast Break and market-summary lanes (20261217032212) called only that mount, so this walk never saw
 // their request tables, and their first 403 filed as an unattributed CRITICAL (taught in 20261217, part C).
-const ATLAS_HOST = /api\.production\.(?:atlas|studio-platform)\.dapperlabs\.com|nbatopshot\.com\/api\/atlas|candy\.io\/collectibles/
+// 2026-12-18: widened to `atlas_public_base(`. Since 20261218175338 no Top Shot function carries the Atlas
+// host as a literal: it asks the routing helper. A new lane written that way names NO host in its own
+// migration (only its atlas_host_routing row might), so this walk would not have seen its request table.
+const ATLAS_HOST = /api\.production\.(?:atlas|studio-platform)\.dapperlabs\.com|nbatopshot\.com\/api\/atlas|candy\.io\/collectibles|atlas_public_base\(/
 const ARM = /check_edge_fn_http_failures/
 
 const SUPPRESSED: Record<string, string> = {
@@ -44,6 +47,9 @@ const SUPPRESSED: Record<string, string> = {
   // 2026-12-16: a RESULTS table (one row per daily check) that keeps the request id as provenance; the
   // dispatch identity is topshot_market_summary_requests, which the arm joins.
   topshot_market_summary_checks: "results table; its dispatch record topshot_market_summary_requests is joined",
+  // 2026-12-18: request_id here is the IN-FLIGHT mark of the player-name lane, cleared on collect. Every
+  // request it sends is recorded in atlas_ondemand_requests (fn 'players:nba'), which the arm joins.
+  topshot_atlas_players: "dispatch identity recorded in atlas_ondemand_requests (fn players:nba), which the arm joins",
 }
 
 function lanes() {

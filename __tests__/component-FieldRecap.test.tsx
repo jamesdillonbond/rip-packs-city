@@ -18,6 +18,7 @@ const NIGHT: FieldNight = {
   cleared: 657,
   scored: 1828,
   clearedPct: 36,
+  topUsed: null,
 }
 
 describe("nightLabel", () => {
@@ -99,5 +100,40 @@ describe("FieldRecap", () => {
       "2026-12-17",
       "2026-12-16",
     ])
+  })
+
+  it("names the three most-fielded players with the share of lineups that used each", () => {
+    const { container, getByTestId } = render(
+      <FieldRecap
+        ok
+        mode="classic"
+        nights={[
+          {
+            ...NIGHT,
+            topUsed: [
+              { name: "Ten Player", pct: 84 },
+              { name: "Twenty Player", pct: 79 },
+              { name: "Forty Player", pct: 66 },
+            ],
+          },
+        ]}
+      />,
+    )
+    expect(container.querySelector("[data-most-fielded]")!.textContent).toBe(
+      "Most fielded: Ten Player 84% · Twenty Player 79% · Forty Player 66%",
+    )
+    // the footnote says what the figure is
+    expect((getByTestId("fast-break-field-recap").textContent ?? "").replace(/\s+/g, " ")).toContain(
+      "the three players in the most lineups",
+    )
+  })
+
+  it("shows no most-fielded line for a night without named players (never an empty label)", () => {
+    for (const topUsed of [null, []]) {
+      const { container } = render(<FieldRecap ok mode="classic" nights={[{ ...NIGHT, topUsed }]} />)
+      expect(container.querySelector("[data-most-fielded]")).toBeNull()
+      expect(container.textContent).not.toMatch(/Most fielded:/)
+      cleanup()
+    }
   })
 })

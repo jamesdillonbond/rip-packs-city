@@ -2,27 +2,44 @@ import { describe, it, expect, vi } from "vitest"
 
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {}, supabase: {} }))
 
-import { fetchFieldRecap, normalizeFieldNights, objectiveText, FIELD_RECAP_NIGHTS } from "@/lib/fast-break/field-recap"
+import { fetchFieldRecap, normalizeFieldNights, objectiveText, topUsage, FIELD_RECAP_NIGHTS } from "@/lib/fast-break/field-recap"
 
 // "How the field did" (2026-12-18): finished Fast Break nights with the whole field's totals.
 // The defect this file exists to prevent is the page's usual one: a read that failed, or a
 // night whose totals do not add up, rendered as a confident number.
 
 /** A chainable supabase-js stand-in that records what was asked and resolves `result`. */
-function db(result: unknown, opts: { hang?: boolean } = {}) {
+function db(result: unknown, opts: { hang?: boolean; names?: unknown; namesHang?: boolean } = {}) {
   const calls: Array<[string, unknown[]]> = []
-  const b: Record<string, unknown> = {}
-  for (const m of ["select", "eq", "not", "order", "limit"]) {
-    b[m] = (...args: unknown[]) => {
-      calls.push([m, args])
-      return b
+  const builder = (table: string) => {
+    const b: Record<string, unknown> = {}
+    for (const m of ["select", "eq", "not", "order", "limit", "in"]) {
+      b[m] = (...args: unknown[]) => {
+        calls.push([m, args])
+        return b
+      }
     }
+    b.then = (resolve: (v: unknown) => void) => {
+      if (table === "topshot_atlas_players") {
+        if (!opts.namesHang) resolve(opts.names ?? { data: [], error: null })
+      } else if (!opts.hang) resolve(result)
+    }
+    return b
   }
-  b.then = (resolve: (v: unknown) => void) => {
-    if (!opts.hang) resolve(result)
-  }
-  return { client: { from: (t: string) => (calls.push(["from", [t]]), b) }, calls }
+  return { client: { from: (t: string) => (calls.push(["from", [t]]), builder(t)) }, calls }
 }
+
+const USAGE = [
+  { playerId: "30", lineupPct: 42.099, lineupCount: "770" },
+  { playerId: "10", lineupPct: 84.199, lineupCount: "1540" },
+  { playerId: "20", lineupPct: 78.676, lineupCount: "1439" },
+  { playerId: "40", lineupPct: 65.6, lineupCount: "1200" },
+]
+const NAMES = new Map([
+  ["10", "Ten Player"],
+  ["20", "Twenty Player"],
+  ["40", "Forty Player"],
+])
 
 const ROW = {
   contest_id: "c-1",
@@ -62,6 +79,7 @@ describe("normalizeFieldNights", () => {
         cleared: 657,
         scored: 1828,
         clearedPct: 36,
+        topUsed: null,
       },
     ])
   })
@@ -149,6 +167,112 @@ describe("fetchFieldRecap", () => {
       const p = fetchFieldRecap("classic", db(null, { hang: true }).client)
       await vi.advanceTimersByTimeAsync(3_100)
       expect(await p).toEqual({ ok: false, nights: [] })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe("topUsage", () => {
+  it("takes the three most-fielded ids, most-fielded first, with whole percents", () => {
+    expect(topUsage(USAGE)).toEqual([
+      { playerId: "10", pct: 84 },
+      { playerId: "20", pct: 79 },
+      { playerId: "40", pct: 66 },
+    ])
+  })
+
+  it("breaks a tie by id so the order never flips between renders", () => {
+    const tie = [
+      { playerId: "9", lineupPct: 50 },
+      { playerId: "7", lineupPct: 50 },
+      { playerId: "8", lineupPct: 50 },
+    ]
+    expect(topUsage(tie)!.map((t) => t.playerId)).toEqual(["7", "8", "9"])
+    expect(topUsage([...tie].reverse())!.map((t) => t.playerId)).toEqual(["7", "8", "9"])
+  })
+
+  it("answers null rather than a short list, and skips rows it cannot read", () => {
+    expect(topUsage(null)).toBeNull()
+    expect(topUsage({})).toBeNull()
+    expect(topUsage(USAGE.slice(0, 2))).toBeNull()
+    expect(
+      topUsage([...USAGE.slice(0, 2), { playerId: "abc", lineupPct: 99 }, { playerId: "50", lineupPct: "many" }, { playerId: "60", lineupPct: 140 }, null]),
+    ).toBeNull()
+    expect(topUsage([...USAGE, { playerId: "70", lineupPct: "90.4" }])![0]).toEqual({ playerId: "70", pct: 90 })
+  })
+})
+
+describe("normalizeFieldNights — the players the field used", () => {
+  const row = { ...ROW, player_usage: USAGE }
+
+  it("names the three most-fielded players when every one of them has a name", () => {
+    expect(normalizeFieldNights([row], NAMES)[0].topUsed).toEqual([
+      { name: "Ten Player", pct: 84 },
+      { name: "Twenty Player", pct: 79 },
+      { name: "Forty Player", pct: 66 },
+    ])
+  })
+
+  it("names NOBODY when one of the three has no name: two out of three would read as the top two", () => {
+    const partial = new Map(NAMES)
+    partial.delete("20")
+    expect(normalizeFieldNights([row], partial)[0].topUsed).toBeNull()
+  })
+
+  it("has no players without a names map or without readable usage, and keeps the rest of the night", () => {
+    expect(normalizeFieldNights([row])[0].topUsed).toBeNull()
+    expect(normalizeFieldNights([row], null)[0].topUsed).toBeNull()
+    const [n] = normalizeFieldNights([{ ...ROW, player_usage: "x" }], NAMES)
+    expect(n.topUsed).toBeNull()
+    expect(n.clearedPct).toBe(36)
+  })
+})
+
+describe("fetchFieldRecap — the names read", () => {
+  const night = { ...ROW, player_usage: USAGE }
+  const nameRows = [
+    { player_id: "10", player_name: "Ten Player" },
+    { player_id: "20", player_name: " Twenty Player " },
+    { player_id: "40", player_name: "Forty Player" },
+  ]
+
+  it("asks the id-keyed directory for exactly the ids the nights would show", async () => {
+    const { client, calls } = db({ data: [night], error: null }, { names: { data: nameRows, error: null } })
+    const out = await fetchFieldRecap("classic", client)
+    expect(calls).toContainEqual(["from", ["topshot_atlas_players"]])
+    expect(calls).toContainEqual(["in", ["player_id", ["10", "20", "40"]]])
+    expect(out.nights[0].topUsed).toEqual([
+      { name: "Ten Player", pct: 84 },
+      { name: "Twenty Player", pct: 79 },
+      { name: "Forty Player", pct: 66 },
+    ])
+  })
+
+  it("does not ask for names when no night has usage to name", async () => {
+    const { client, calls } = db({ data: [ROW], error: null })
+    await fetchFieldRecap("classic", client)
+    expect(calls).not.toContainEqual(["from", ["topshot_atlas_players"]])
+  })
+
+  it("keeps the recap OK, without players, when the names read errors, hangs or names a blank", async () => {
+    for (const opts of [
+      { names: { data: null, error: { message: "boom" } } },
+      { names: { data: "junk", error: null } },
+      { names: { data: [...nameRows.slice(0, 2), { player_id: "40", player_name: "  " }], error: null } },
+    ]) {
+      const out = await fetchFieldRecap("classic", db({ data: [night], error: null }, opts).client)
+      expect(out.ok, JSON.stringify(opts)).toBe(true)
+      expect(out.nights[0].clearedPct).toBe(36)
+      expect(out.nights[0].topUsed, JSON.stringify(opts)).toBeNull()
+    }
+    vi.useFakeTimers()
+    try {
+      const p = fetchFieldRecap("classic", db({ data: [night], error: null }, { namesHang: true }).client)
+      await vi.advanceTimersByTimeAsync(2_100)
+      const out = await p
+      expect(out.ok).toBe(true)
+      expect(out.nights[0].topUsed).toBeNull()
     } finally {
       vi.useRealTimers()
     }

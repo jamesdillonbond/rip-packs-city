@@ -114,8 +114,8 @@ export default async function FastBreakPage(props: {
   // there's no extra HTTP hop on the server-rendering path.
   const gameDate = todayInET()
   // The field recap (2026-12-18) rides the same Promise.all: each read is bounded on its
-  // own (3 s) and answers { ok } instead of throwing, so the page's ceiling stays the
-  // slowest read, not the sum. Historic has no contest totals, so it asks for nothing.
+  // own (3 s, plus 2 s for the players' names) and answers { ok } instead of throwing, so
+  // the page's ceiling stays the slowest read, not the sum. Historic has no contest totals, so it asks for nothing.
   const [{ run, ok: runOk }, { games, ok: slateOk }, recap] = await Promise.all([
     fetchActiveRun(undefined, mode),
     fetchSlate(gameDate),
