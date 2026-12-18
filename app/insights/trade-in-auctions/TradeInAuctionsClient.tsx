@@ -12,7 +12,7 @@
 // A failed read is a banner, never "no editions" or "no Moments".
 
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
-import { useEffect, useRef, useState, type CSSProperties } from "react"
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import Link from "next/link"
 import {
   DEFAULT_MIN_BID,
@@ -62,7 +62,10 @@ export default function TradeInAuctionsClient({
   initialRows,
   initialFailed = false,
   initialFetchedAt,
+  openAuctionsSlot = null,
 }: {
+  /** Server-rendered "Open on Top Shot now" panel (OpenAuctionsPanel); null renders nothing. */
+  openAuctionsSlot?: ReactNode
   initialRows: BidRow[]
   /** TRUE when the SERVER read failed, so `initialRows`'s `[]` is an absence of data, not "no editions". */
   initialFailed?: boolean
@@ -195,6 +198,8 @@ export default function TradeInAuctionsClient({
           <Link href="/insights/trade-in">Top Shot This trade-in finder</Link>.
         </p>
       </header>
+
+      {openAuctionsSlot}
 
       <form onSubmit={search} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
         <input value={player} onChange={(e) => setPlayer(e.target.value)} placeholder="Player, e.g. Cooper Flagg" aria-label="Player" className="rpc-mono" style={input} />

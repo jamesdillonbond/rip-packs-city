@@ -5,6 +5,9 @@
 // editions and their drill-down links are in the raw server HTML. The client layers search, sort, the minimum-bid
 // chips and the wallet arm.
 //
+// 2026-12-18: a second, independent read feeds the "Open on Top Shot now" panel (Top Shot's own auction list and
+// official bid values). Its failure is announced by the degraded notice and never touches the board's rows.
+//
 // Metadata + JSON-LD live in layout.tsx.
 
 import TradeInAuctionsClient from "./TradeInAuctionsClient"
@@ -12,11 +15,23 @@ import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
 import { fetchBoardForPage } from "@/lib/insights/board-page-fetch"
 import { DEFAULT_MIN_BID, fetchBidBoard, type BidRow } from "@/lib/insights/trade-in-bid-board"
+import OpenAuctionsPanel from "./OpenAuctionsPanel"
+import { fetchOpenTradeInAuctions, openAuctionsToShow, type OpenAuctions } from "@/lib/insights/trade-in-open-auctions"
 
 // The writer runs every 10 minutes; the route's edge cache matches.
 export const revalidate = 600
 
 export default async function TradeInAuctionsPage() {
+  const openRead = fetchBoardForPage<OpenAuctions | null>(
+    "Open Trade-In Auctions",
+    null,
+    async (db) => {
+      const r = await fetchOpenTradeInAuctions(db)
+      // A failed read must reach the degraded branch, never render as "nothing open".
+      if (r.error || !r.data) throw new Error(r.error?.message ?? "open trade-in auctions read failed")
+      return r.data
+    },
+  )
   const { data: rows, fetchedAt, ok } = await fetchBoardForPage<BidRow[]>(
     "Trade-In Auction Values",
     [],
@@ -27,10 +42,20 @@ export default async function TradeInAuctionsPage() {
       return r.data
     },
   )
+  const open = await openRead
+  // "Now" is the read's own stamp (when we asked), so the page stays a pure function of what it read.
+  const openNow = open.ok && open.fetchedAt ? openAuctionsToShow(open.data, Date.parse(open.fetchedAt)) : []
   return (
     <>
-      <DegradedDataNotice summary={summarizeDegraded([boardStatus("Trade-In Auction Values", ok)])} />
-      <TradeInAuctionsClient initialRows={rows} initialFetchedAt={ok ? fetchedAt : null} initialFailed={!ok} />
+      <DegradedDataNotice
+        summary={summarizeDegraded([boardStatus("Trade-In Auction Values", ok), boardStatus("Open Trade-In Auctions", open.ok)])}
+      />
+      <TradeInAuctionsClient
+        initialRows={rows}
+        initialFetchedAt={ok ? fetchedAt : null}
+        initialFailed={!ok}
+        openAuctionsSlot={<OpenAuctionsPanel auctions={openNow} />}
+      />
     </>
   )
 }
