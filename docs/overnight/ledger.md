@@ -12,6 +12,32 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 11:59 AM PT — 🗄 NBA player names by id from Top Shot's player service; the Fast Break field recap names each night's three most-fielded players; pacing decided (ask Supabase Support) (claude.ai cloud chat)
+
+**Why.** Trevor 11:11 AM PT: "Keep going." Two things were left from the morning: the field recap could not say who the field used (RPC named 121 of the 282 NBA player ids in `fast_break_atlas_contests.player_usage`), and pacing.
+
+**What shipped.**
+- **🗄 `20261218191820` (applied 11:18 AM PT).** `topshot_atlas_players` (NBA player id → name, team, position) and `topshot_atlas_player_names_tick()` on pg_cron 1042, `28,58 * * * *` (the two lightest of eight candidate minutes).
+  - It asks Atlas **by id** (`PlayerService/SearchPlayers` with `playerIds`, up to 100 a request, one request in flight). Nothing is matched on a name.
+  - A 200 names only the ids that request asked for. An asked id the answer lacks stays unnamed, is counted as a miss and waits 7 days. A challenge or a request that never answers is asked again and the run stays ok; a 200 with a bad body or another 4xx fails the run. Names are re-read after 30 days.
+  - The response also carries prices, market cap and season averages. None of it is stored.
+  - Base and headers come from the routing helpers, with its own `atlas_host_routing` row (25 `nba` lanes now). Each request is recorded in `atlas_ondemand_requests` as `players:nba`, which the 4xx alert arm already joins.
+  - Pin `supabase/tests/topshot_atlas_player_names_tick.sql` (6 claims), registered in the drift guard.
+- **Guard widened** (`__tests__/atlas-pgnet-lanes-are-attributed-by-the-4xx-arm.test.ts`): its host pattern now includes `atlas_public_base(`. Since this morning's routing migration a Top Shot lane names no host in its own migration, so a new lane's request table would have gone unseen. Proved by planted defect: with the helper pattern alone and no suppression, the guard goes red naming `topshot_atlas_players`.
+- **Field recap** (`lib/fast-break/field-recap.ts`, `components/fast-break/FieldRecap.tsx`): under each finished night's target, "Most fielded: A 84% · B 79% · C 66%" — the three players in the most lineups, with the share of lineups that used each. A night gets the line only when all three have a name (two of three would read as the top two). The names read is a second bounded read (2 s) that can fail without failing the recap.
+- **Pacing: decided, not built.** A pacer job, staggered second-interval schedules and a sleep in front of each job were each turned down (reasons in `docs/strategy/topshot-builder-rules-2026-12-18.md`, "Pacing"). The setting built for it is `pg_net.batch_size`, which needs a grant from Supabase Support; the request text is in that doc for Trevor to send.
+
+**Checks.**
+- Lane, before the apply: the pin on local Postgres, 13 of 13 planted defects red (7-day wait, ok derivation, batch size, one in flight, base and headers from the helpers, blank names, challenge handling, the ondemand record, the 10-minute give-up, the 30-day re-read, the numeric-id filter, the failure handler).
+- Lane, on production: applied text md5 = the committed file (`60f10c72…`); anon and authenticated EXECUTE false, anon SELECT on the table false; `check_secdef_anon_exec_drift()` 0. Three manual ticks named 200 ids; **the first real cron tick (11:28:00 AM PT, 213 ms) named the last 82: 282 of 282 ids named, 0 misses, 3 of 3 requests 200.**
+- Code: whole-tree `tsc` exit 0; 34 tests on the recap (11 more planted defects, 10 red and 1 that only swaps one failure path for an equivalent one); `ci:guards` ✓; `lint:ratchet` 150; 54 migration-and-pin guard files ✓; 267 tree-walking guards ✓; component coverage gate ✓.
+
+**A mistake in this pass.** I held the migration's file back for the noon push window with the code, so `main` had an applied migration with no file for 42 minutes (11:18 AM to 12:00 PM PT) until `rpc-migration-autorecover` committed it from production (`d43b098`, byte-identical to mine). A migration file alone does not build (`supabase/migrations/**` is excluded), so it should have been pushed the minute it was applied, as the 9:53 AM one was not either (7 minutes). Rule for next time: push the migration file at once, on its own; the pin, its registry row and the code wait for the hour.
+
+**Revert.** Code: `git revert` the code commit (the panel then shows no players, as at 11:00 AM PT). Lane: `SELECT cron.unschedule('rpc-topshot-atlas-player-names'); DROP FUNCTION public.topshot_atlas_player_names_tick(); DELETE FROM public.atlas_host_routing WHERE lane = 'topshot_atlas_player_names_tick'; DELETE FROM public.pipeline_cadence_watchlist WHERE pipeline = 'topshot-atlas-player-names'; DROP TABLE public.topshot_atlas_players;` plus removing the pin, its registry row and the guard's suppression entry.
+
+**Watch.** Exit: production `/nba-top-shot/fast-break` shows "Most fielded: Nickeil Alexander-Walker 84% · Aaron Wiggins 79% · Toumani Camara 66%" on the Dec 17 Classic night. Falsifier: a night showing fewer than three names, or the lane logging `not_known_to_atlas` above 0 for an id Top Shot's own site names. The 12-19 10:37 AM PT scheduled read now covers this lane too.
+
 ### 2026-12-18 · 11:09 AM PT — verified on production: Fast Break field recap, footer credit; Top Shot lanes 54 minutes on the documented mount (claude.ai cloud chat, docs only)
 
 - **`643dcaa` built READY at 11:00 AM PT; CI, Smoke Tests and E2E DOM Smoke green.** The 11:00 AM entry's exit is met, read from the served HTML signed out at 11:06 AM PT:

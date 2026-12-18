@@ -20,7 +20,24 @@
 
 ## Decided, not finished
 
-**Pacing.** The page asks for about one request a second per tool, with caching. Dated sample, 24 h to 12-18 9:45 AM PT: RPC's Top Shot lanes send about 18,900 requests a day, 0.22 a second on average, but pg_cron fires on the minute, so several lanes send in the same second (up to about 20 on some minutes). What was done on 12-18: the largest single burst, the edition catalogue walk, was halved (4 a minute instead of 8 every two minutes; same throughput). What is left: true pacing needs either one outbound queue for every Atlas request, or a lower `pg_net.batch_size`, which Supabase only lets Support grant. Neither was done here. It is the next piece of work on this lane.
+**Pacing.** The page asks for about one request a second per tool, with caching. Dated sample, 24 h to 12-18 9:45 AM PT: RPC's Top Shot lanes send about 18,900 requests a day, 0.22 a second on average, but pg_cron fires on the minute, so several lanes send in the same second (up to about 20 on some minutes). What was done on 12-18: the largest single burst, the edition catalogue walk, was halved (4 a minute instead of 8 every two minutes; same throughput). What is left: true pacing needs either one outbound queue for every Atlas request, or a lower `pg_net.batch_size`, which Supabase only lets Support grant.
+
+**Decided 12-18 11:30 AM PT: ask Supabase Support; do not rebuild the lanes.** I looked at three ways to pace from inside the database and turned each down:
+- *One pacer job that runs the lanes one at a time.* It would replace ten cron jobs that work with one new moving part in the middle of the Top Shot data path, and a slow lane would hold up the others. Too much risk for a courtesy.
+- *Second-interval schedules at different lengths.* pg_cron restarts every interval job at the same instant, so the lanes would fall back into step after any database restart with nothing to say so.
+- *A sleep in front of each job.* It holds a database connection and a snapshot open for the whole sleep, and `now()` inside the job would then be the time before the sleep.
+
+`pg_net.batch_size` is the setting built for this. It caps how many requests leave per pass for the whole database (all 51,000 or so a day, not only Top Shot's), which also flattens the on-the-minute burst (72 in one second at its worst in a 6-hour sample). On the mount the bursts are answered today (739 of 739 in the first hour), so nothing is broken while the request is open.
+
+A request Trevor can send to Supabase Support:
+
+> Project `bxcqstmqfzmuolpuynti`. We send about 51,000 pg_net requests a day. pg_cron fires on the minute, so they leave in bursts (up to 72 in one second), and one upstream asks for about one request a second. Your pg_net guide says changing its settings needs a grant from Support. Could you run this for the project?
+>
+> `grant alter system on parameter pg_net.batch_size to postgres;`
+>
+> We would then lower `pg_net.batch_size` and call `net.worker_restart()` ourselves.
+
+Once granted: start at 10, read the lanes for a day, then try 5. Revert is setting it back to 200.
 
 ## Not changed, and why
 
@@ -42,6 +59,7 @@ These three are one question, and it is not mine or a guard's to settle: **does 
 
 - **Not stored: other collectors' lineups (`GameEngineService/GetPlayerSlots`) and the standings.** They are other people's play. Top Shot shows its own leaderboard, and a copy on RPC adds nothing for a collector that Top Shot does not already give them.
 - **Stored already, aggregate only:** each night's entries, how many lineups cleared, and how often each player was fielded (`fast_break_atlas_contests`). That is the field as a whole, with no person in it, and it is the part worth showing.
+- **Shown since 12-18:** "How the field did" on the Fast Break page — target, lineups entered, share that cleared, and the three players in the most lineups. The players' names come from `topshot_atlas_players`, read from Top Shot's player service by NBA player id (`20261218191820`); nothing is matched on a name, and the prices in the same response are not stored.
 
 ## A note Trevor can send to Top Shot
 
