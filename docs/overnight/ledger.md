@@ -12,6 +12,18 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 9:06 AM PT — FIX: `main` did not build from 8:57 AM PT — a type error in my own test (`4bce9c8`); production stayed on the 7:53 AM build (claude.ai cloud chat)
+
+**What happened.** My 8:57 AM PT push (`4bce9c8`) added tests to `__tests__/api-support-chat-ecosystem-tools.test.ts` that read nested keys off the tool result, which is typed `Record<string, unknown>` — ten `TS18046` errors. `next build` type-checks test files, so the Vercel build ended in ERROR, and so did the next session's build on top of it (`dfb7b1e`, the Dependabot vite / semver fix) for the same ten lines and nothing of its own. **The site was never down:** a failed build does not replace the live one, so production kept serving `0289ed7` (7:53 AM PT). What was delayed: this morning's third pass and the other session's dependency fix.
+
+**Why my checks missed it.** Whole-tree `tsc` died here at a 3,072 MB heap (exit 134), and I wrote that down three times this morning as "cannot run in this sandbox — CI is the gate" instead of asking why. It was the heap: the other session found the same 134 on Trevor's box at 9:01 AM PT and moved preflight to 6,144 MB, and with that setting **the whole-tree check runs in this sandbox too (7 GB of memory; exit 0 on the fixed tree, ~4 minutes)**. In its place I had type-checked a scoped list that held the source files I touched and not the TEST files; vitest does not type-check, so all 88 tests in that file passed. The two earlier pushes this morning had the same gap and happened to be clean.
+
+**Fix.** The ten reads go through a typed view of the result (test-only change). Whole-tree `NODE_OPTIONS=--max-old-space-size=6144 npx tsc --noEmit`: exit 0. The scoped check, where it is still used for speed, now lists every touched test file; proved by planting one untyped read (`tsc` exit 2, the same `TS18046`). `docs/reference/tooling-gotchas.md` carries both points.
+
+**Revert.** Not applicable (a test-only fix); reverting it re-breaks the build.
+
+**Watch.** Exit: the build for this commit reaches READY and CI is green; then the 8:57 AM entry's own exit is checked on production. Falsifier: the build fails again on any file.
+
 ### 2026-12-18 · 9:00 AM PT — Dependabot #42 `vite` (critical) and #41 `semver` closed in the lockfile; Pack Lifecycle per-pack view and a covering index; preflight's tsc heap 3 → 6 GB (Claude Code, attended)
 
 - **Dependencies (inbox `2026-12-18T1601Z`, the fix it handed to this box):**
