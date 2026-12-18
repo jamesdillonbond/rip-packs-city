@@ -18,6 +18,8 @@ import { runHasCaptain } from "@/lib/fast-break/threshold-optimizer"
 import { TopShotSyncCard, TopShotSyncReceiver } from "@/components/fast-break/TopShotSync"
 import HistoricLineupClient from "@/components/fast-break/HistoricLineupClient"
 import SlateRow from "@/components/fast-break/SlateRow"
+import FieldRecap from "@/components/fast-break/FieldRecap"
+import { fetchFieldRecap } from "@/lib/fast-break/field-recap"
 
 export const dynamic = "force-dynamic"
 
@@ -111,9 +113,13 @@ export default async function FastBreakPage(props: {
   // 2. Active run + tonight's slate — read directly from supabaseAdmin so
   // there's no extra HTTP hop on the server-rendering path.
   const gameDate = todayInET()
-  const [{ run, ok: runOk }, { games, ok: slateOk }] = await Promise.all([
+  // The field recap (2026-12-18) rides the same Promise.all: each read is bounded on its
+  // own (3 s) and answers { ok } instead of throwing, so the page's ceiling stays the
+  // slowest read, not the sum. Historic has no contest totals, so it asks for nothing.
+  const [{ run, ok: runOk }, { games, ok: slateOk }, recap] = await Promise.all([
     fetchActiveRun(undefined, mode),
     fetchSlate(gameDate),
+    historic ? Promise.resolve(null) : fetchFieldRecap(mode),
   ])
 
   // 3. Auth + Top Shot wallet lookup. Sign-in card if no user, then
@@ -226,6 +232,10 @@ export default async function FastBreakPage(props: {
           )}
         </>
       )}
+
+      {/* How the whole field did on finished nights. Totals only, so it is shown to
+          everyone, signed in or not, under whatever card is above it. */}
+      {recap && <FieldRecap ok={recap.ok} nights={recap.nights} mode={mode} />}
     </section>
   )
 

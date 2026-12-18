@@ -145,3 +145,20 @@ describe("SiteFooter — IA group columns", () => {
     for (const gated of ["/trades", "/dashboard/packs", "/my-teams", "/alerts"]) expect(all).not.toContain(gated)
   })
 })
+
+describe("SiteFooter — credits Top Shot as the source of Top Shot data", () => {
+  // 2026-12-18: Top Shot's builder page (nbatopshot.com/build/context.md) asks tools that read its
+  // public API to credit the source in the UI. The footer mounts on every page, so it is the one
+  // place the credit cannot be dropped by a single surface.
+  it("carries the credit wording Top Shot asks for", () => {
+    const { getByTestId } = render(<SiteFooter />)
+    expect(getByTestId("footer-source-credit").textContent).toContain("Data from NBA Top Shot")
+  })
+
+  it("never lets the credit read as an endorsement, or the estimates as Top Shot's", () => {
+    const { getByTestId } = render(<SiteFooter />)
+    const text = (getByTestId("footer-source-credit").textContent ?? "").replace(/\s+/g, " ")
+    expect(text).toMatch(/not affiliated with or endorsed by NBA Top Shot or Dapper Labs/)
+    expect(text).toMatch(/estimates are Rip Packs City.s own/)
+  })
+})

@@ -269,6 +269,31 @@ export default function SiteFooter() {
         </Link>
       </div>
 
+      {/* Source credit (2026-12-18). Top Shot's builder page asks every tool that reads its
+          public API to credit the source in the UI with this wording. It sits beside the
+          independence line so a credit is never read as an endorsement; the estimates
+          (FMV and the rest) are RPC's own and are said to be. */}
+      <div
+        data-testid="footer-source-credit"
+        style={{
+          borderTop: "1px solid var(--rpc-border)",
+          padding: "10px 24px",
+          maxWidth: "var(--max-width)",
+          margin: "0 auto",
+          fontSize: "var(--text-xs)",
+          color: "var(--rpc-text-secondary)",
+          letterSpacing: "0.06em",
+          textAlign: "center",
+        }}
+      >
+        Top Shot Moment, listing, sale and pack data: Data from NBA Top Shot. FMV and other
+        estimates are Rip Packs City&apos;s own. Rip Packs City is independent and is not
+        affiliated with or endorsed by NBA Top Shot or Dapper Labs.{" "}
+        <Link href="/about" style={{ color: "var(--rpc-text-muted)", textDecoration: "underline", textDecorationStyle: "dotted" }}>
+          About RPC
+        </Link>
+      </div>
+
       <div
         style={{
           padding: "8px 24px 12px",

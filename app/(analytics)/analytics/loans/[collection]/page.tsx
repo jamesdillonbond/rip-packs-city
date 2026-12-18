@@ -28,7 +28,7 @@ const COLLECTIONS: Record<string, CollectionConfig> = {
     label: "NBA Top Shot",
     shortLabel: "Top Shot",
     pitch:
-      "Historical capital flow on NBA Top Shot peer-to-peer NFT-collateralized loans through Flowty.",
+      "Historical capital flow on NBA Top Shot peer-to-peer Moment-collateralized loans through Flowty.",
     description:
       "On-chain Flowty loan book for NBA Top Shot moments. Capital deployed, lender and borrower leaderboards, monthly cohorts, and outstanding principal — historical archive (Flowty closed its marketplace May 2026).",
   },
