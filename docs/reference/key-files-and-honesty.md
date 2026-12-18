@@ -3016,3 +3016,13 @@ A cached (ISR) page is rebuilt only when someone next asks for it — the stale 
 - **When the block is the only thing in its section,** wrap the SECTION, or the reader is left with a bare heading.
 - **Tests that render such a block must pin the clock** (`vi.useFakeTimers({ toFake: ["Date"], now })`): a fixture that closes on a real date turns every test red on that date otherwise.
 - **When you find another:** grep cached pages (`export const revalidate`) for copy that says "now", "open", "live", "today", "ends", "closes" beside a value read at build time.
+
+## A disclosure fixed on ONE of two surfaces keeps lying on the other — for three months (2026-12-18, `/analytics/listings`)
+
+`ts_listings` (the Top Shot order-book feed) was switched off 2026-05-26 and both surfaces that rendered it were given a notice saying so. On 2026-09-07 the feed was rewired and came back. On 09-20 the per-collection analytics tab's notice was replaced by a verdict derived from the block's own `age_hours` (`lib/analytics/ts-orderbook-freshness.ts`), and the item was closed. **The cross-collection Listings dashboard kept its fixed amber notice — "This feed is retired… its last row was written on 2026-05-15" — until 2026-12-18**, along with the page description and the hub tile that repeated it. The 09-20 lesson ("a hardcoded sentence about a feed's state cannot notice its premise expiring") was written in a file one directory away.
+
+- **Why nothing caught it:** the ratchet for this defect walks for surfaces that render the `topshot_orderbook` block without the provenance module. The dashboard rendered NO figure from the block — only a sentence — so it was outside the guard's population by construction. A guard on a number is silent about a claim made in words.
+- **What it says now:** Top Shot's own count of copies listed, summed (`topshot_listed_census()`), in three states decided from numbers the block publishes about itself — whole (the total), partial (how far the read has got, and NO total), unknown (could not load). Never a date.
+- **The guard added:** `retired-orderbook-source-not-rendered-ratchet` now also bans, at zero, a `.tsx` under `app/` or `components/` naming `ts_listings` or calling a feed retired / switched off in rendered source. It is a spelling, not the property (no regex can find "a fixed sentence about a feed's state"); it catches the copy-paste of this one.
+- **When you fix a disclosure, grep for the SENTENCE, not the block it describes.**
+
