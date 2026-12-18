@@ -555,20 +555,23 @@ describe("concierge — get_trade_in (2026-10-31)", () => {
     expect(String(r.page)).toContain("/insights/trade-in-auctions")
   })
   // 2026-12-18: the auctions open on Top Shot now, at Top Shot's OWN values.
+  // The tool result is `unknown`-valued; these tests read nested keys, so they read it through this view.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type Result = Record<string, any>
   it("mode auction board relays meta.open_auctions and each row's official value; a failed open read stays null, never an empty list", async () => {
     stubFetch([jsonRoute("/api/public/insights/trade-in-auctions", { rows: [{ player_name: "Jayson Tatum", bid_value: 500, official_value: 700, official_auction: "Trade in: Earn a Tatum Moment" }], meta: { estimate: true, open_auctions: [{ title: "Trade in: Earn a Tatum Moment", closes_at: "2026-12-21T20:00:00Z", eligible_editions: 99, values_read_at: "2026-12-18T10:56:00Z" }] } })])
-    const r = await drive("get_trade_in", { mode: "auction", player: "tatum", limit: 5 })
+    const r: Result = await drive("get_trade_in", { mode: "auction", player: "tatum", limit: 5 })
     expect(r.meta.open_auctions).toEqual([{ title: "Trade in: Earn a Tatum Moment", closes_at: "2026-12-21T20:00:00Z", eligible_editions: 99, values_read_at: "2026-12-18T10:56:00Z" }])
     expect(r.rows[0]).toMatchObject({ bid_value: 500, official_value: 700, official_auction: "Trade in: Earn a Tatum Moment" })
     stubFetch([jsonRoute("/api/public/insights/trade-in-auctions", { rows: [], meta: { open_auctions: null } })])
-    const failed = await drive("get_trade_in", { mode: "auction", player: "tatum", limit: 5 })
+    const failed: Result = await drive("get_trade_in", { mode: "auction", player: "tatum", limit: 5 })
     expect(failed.meta.open_auctions).toBeNull()
   })
   it("mode auction with a wallet adds its eligible Moments at Top Shot's values; a failed or missing open read is 'unavailable', never 'none eligible'", async () => {
     const wallet = { wallet: "0xbd94cade097e50ac", moments: 12, moments_with_value: 10, moments_not_yet_computed: 2, total_bid_value: 345.5, oldest_value_at: null, by_tier: [], top: [] }
     const auction = { auction_id: "a1", title: "Trade in: Earn a Tatum Moment", closes_at: "2026-12-21T20:00:00Z", values_read_at: "2026-12-18T10:56:00Z", eligible_moments: 4, eligible_editions: 2, total_official_value: 1934.5, top: [{ edition_key: "90:3169", official_value: 1756, moments: 1, total: 1756 }, { edition_key: "26:690::3", official_value: 59.5, moments: 3, total: 178.5 }] }
     stubFetch([jsonRoute("/api/public/insights/trade-in-auctions", { wallet, open_auctions: { ok: true, wallet_has_moments: true, auctions: [auction] } })])
-    const r = await drive("get_trade_in", { mode: "auction", wallet: "0xBD94CADE097E50AC", limit: 1 })
+    const r: Result = await drive("get_trade_in", { mode: "auction", wallet: "0xBD94CADE097E50AC", limit: 1 })
     expect(r).toMatchObject({ status: "ok", total_bid_value_estimate: 345.5 })
     expect(r.open_auctions.status).toBe("ok")
     expect(r.open_auctions.auctions[0]).toMatchObject({ title: "Trade in: Earn a Tatum Moment", closes_at: "2026-12-21T20:00:00Z", eligible_moments: 4, eligible_editions: 2, total_official_value: 1934.5 })
@@ -577,7 +580,7 @@ describe("concierge — get_trade_in (2026-10-31)", () => {
 
     for (const open of [undefined, { ok: false }, { ok: true, auctions: "x" }, "nope"]) {
       stubFetch([jsonRoute("/api/public/insights/trade-in-auctions", open === undefined ? { wallet } : { wallet, open_auctions: open })])
-      const f = await drive("get_trade_in", { mode: "auction", wallet: "0xBD94CADE097E50AC" })
+      const f: Result = await drive("get_trade_in", { mode: "auction", wallet: "0xBD94CADE097E50AC" })
       expect(f.status).toBe("ok")
       expect(f.total_bid_value_estimate).toBe(345.5)
       expect(f.open_auctions.status).toBe("unavailable")
@@ -585,11 +588,11 @@ describe("concierge — get_trade_in (2026-10-31)", () => {
     }
 
     stubFetch([jsonRoute("/api/public/insights/trade-in-auctions", { wallet, open_auctions: { ok: true, wallet_has_moments: true, auctions: [] } })])
-    const none = await drive("get_trade_in", { mode: "auction", wallet: "0xBD94CADE097E50AC" })
+    const none: Result = await drive("get_trade_in", { mode: "auction", wallet: "0xBD94CADE097E50AC" })
     expect(none.open_auctions).toMatchObject({ status: "ok", auctions: [] })
 
     stubFetch([jsonRoute("/api/public/insights/trade-in-auctions", { wallet, open_auctions: { ok: true, wallet_has_moments: true, auctions: [{ ...auction, values_read_at: null, eligible_moments: 0, eligible_editions: 0, total_official_value: 0, top: [] }] } })])
-    const unread = await drive("get_trade_in", { mode: "auction", wallet: "0xBD94CADE097E50AC" })
+    const unread: Result = await drive("get_trade_in", { mode: "auction", wallet: "0xBD94CADE097E50AC" })
     expect(unread.open_auctions.auctions[0]).toMatchObject({ values_read_at: null, eligible_moments: null, eligible_editions: null, total_official_value: null })
   })
   it("mode auction: an unwalked wallet is not_indexed; a failed read is an error, never a $0 bid", async () => {
