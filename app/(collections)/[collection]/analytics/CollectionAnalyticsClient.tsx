@@ -35,6 +35,7 @@ import { MARKET_PERIODS, THIN_30D_SALES, effectiveMarketPeriod, isThinThirtyDayA
 import CrossCollectionHoldingsCard from "@/components/analytics/CrossCollectionHoldingsCard"
 import { useOwnFlowWallet } from "@/lib/hooks/useOwnFlowWallet"
 import { fmt, fmtUsd, shortAddr, relativeDate, shortSlug } from "@/lib/analytics/format"
+import { classifyTopshotCensus, parseTopshotCensus, topshotCensusWindow } from "@/lib/analytics/topshot-listed-census"
 import { classifyTsOrderbook, TS_ORDERBOOK_STALE_LABEL, tsOrderbookStaleBody, TS_ORDERBOOK_UNKNOWN_LABEL, TS_ORDERBOOK_UNKNOWN_BODY } from "@/lib/analytics/ts-orderbook-freshness"
 import { accentText, labelOn, accentFill } from "@/lib/accent-text"
 import { scrollRegion } from "@/lib/a11y/scroll-region"
@@ -206,6 +207,9 @@ type ListingsSummaryResponse = {
     newest_ingested_at?: string | null
     age_hours?: number | null
   } | null
+  // Top Shot's own listed counts, summed, with their coverage (2026-12-18). Read ONLY through
+  // parseTopshotCensus / classifyTopshotCensus — `null` is a failed read, not a zero.
+  topshot_listed_census?: unknown
   marketplace_listings?: Array<{
     collection: string
     count?: number
@@ -548,6 +552,16 @@ function OrderBookCard({ short }: { short: string }) {
   const count = isTs ? (orderbook?.count ?? 0) : (fromMarket?.count ?? 0)
   const median = isTs ? (orderbook?.median_ask_usd ?? null) : (fromMarket?.median_ask_usd ?? null)
   const p90 = isTs ? (orderbook?.p90_ask_usd ?? null) : (fromMarket?.p90_ask_usd ?? null)
+  // Top Shot's OWN count of copies listed, summed (2026-12-18). Independent of the 24 h window
+  // above, so it is shown under whichever branch that window lands in — but only as a WHOLE
+  // total (lib/analytics/topshot-listed-census.ts). Partial, failed and absent all show nothing
+  // here: this card's headline is the window, and a half-read sum beside it would read as depth.
+  const census = isTs ? parseTopshotCensus(data?.topshot_listed_census) : null
+  const censusWhole = census != null && classifyTopshotCensus(census) === "whole"
+  // "editions" is the right noun here and is not the shared cards' {countNoun}: this line renders
+  // for Top Shot ONLY (census is null elsewhere), and Top Shot's count is per edition.
+  const censusCopies = census ? census.copies_listed.toLocaleString("en-US") : ""
+  const censusEditions = census ? census.editions_listed.toLocaleString("en-US") : ""
 
   return (
     <div className="rounded-xl border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-4">
@@ -609,6 +623,13 @@ function OrderBookCard({ short }: { short: string }) {
             </div>
           </div>
         </>
+      )}
+      {!loading && censusWhole && census && (
+        <div className="mt-2 border-t border-[color:var(--rpc-border-subtle)] pt-2 text-[11px] text-[color:var(--rpc-text-muted)]" data-testid="topshot-census-note">
+          Top Shot counts{" "}
+          <span className="font-semibold text-[color:var(--rpc-text-secondary)]">{censusCopies}</span>{" "}
+          copies listed in all, across {censusEditions} editions (counted {topshotCensusWindow(census)}).
+        </div>
       )}
     </div>
   )

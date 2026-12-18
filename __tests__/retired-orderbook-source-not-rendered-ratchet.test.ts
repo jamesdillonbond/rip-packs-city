@@ -165,4 +165,58 @@ describe("retired orderbook source is never rendered as depth (D12b)", () => {
     // The shape that actually shipped broken: a feed dark since May.
     expect(classifyTsOrderbook(24 * 120)).toBe("stale")
   })
+
+  // ── 2026-12-18: THE SENTENCE, not the block ────────────────────────────────
+  // The 09-20 fix above reached the per-collection tab. The cross-collection
+  // Listings dashboard rendered NO figure from `topshot_orderbook` — only a fixed
+  // notice, "This feed is retired… its last row was written on 2026-05-15" — so it
+  // was outside this guard's population by construction and kept saying that for
+  // three months after the feed came back (case: docs/reference/key-files-and-honesty.md).
+  //
+  // ⚠ WHAT THIS IS AND IS NOT. No regex finds "a fixed sentence about a feed's
+  // state", so this bans the SPELLINGS that sentence used, at zero, in rendered
+  // source: a surface naming the internal table, or calling a feed retired /
+  // switched off. It will not catch a new sentence in new words. It does catch
+  // this one being pasted back, and a population of zero is the passing state.
+  const FIXED_FEED_STATE_COPY = [/\bts_listings\b/, /feed is retired/i, /retired feed/i, /sampler (?:was|is) (?:switched off|retired)/i]
+
+  function fixedFeedStateOffenders(read: (full: string) => string = (f) => readFileSync(f, "utf8")): string[] {
+    const bad: string[] = []
+    for (const root of ROOTS) {
+      for (const full of walk(join(process.cwd(), root))) {
+        const src = stripComments(read(full))
+        const hit = FIXED_FEED_STATE_COPY.find((re) => re.test(src))
+        if (hit) bad.push(`${relative(process.cwd(), full).split(sep).join("/")} ${hit}`)
+      }
+    }
+    return bad
+  }
+
+  it("no .tsx surface names ts_listings or states that a feed is retired, in rendered source", () => {
+    expect(
+      fixedFeedStateOffenders(),
+      "A rendering surface carries fixed copy about the Top Shot listings feed's state. That copy was " +
+        "false for three months on /analytics/listings. Derive what is shown from numbers the data " +
+        "publishes about itself (lib/analytics/ts-orderbook-freshness.ts, lib/analytics/topshot-listed-census.ts).",
+    ).toEqual([])
+  })
+
+  it("CONTROL: the ban sees the sentence that shipped, and ignores it inside a comment", () => {
+    // Planted defect, in memory: the walk is real, one file's content is swapped.
+    const target = join(process.cwd(), "components", "analytics", "ListingsDashboard.tsx")
+    const shipped =
+      "export default function X() { return <p><strong>This feed is retired.</strong> The <code>ts_listings</code> sampler was switched off on 2026-05-26.</p> }"
+    const withSentence = fixedFeedStateOffenders((f) => (f === target ? shipped : readFileSync(f, "utf8")))
+    expect(withSentence).toHaveLength(1)
+    expect(withSentence[0]).toContain("components/analytics/ListingsDashboard.tsx")
+    // The same words as case history in a comment are wanted, and must not trip it.
+    const inComment = fixedFeedStateOffenders((f) =>
+      f === target ? "// This feed is retired. The ts_listings sampler was switched off.\nexport default function X() { return null }" : readFileSync(f, "utf8"),
+    )
+    expect(inComment).toEqual([])
+    // And the walk reached the file at all (a guard that inspects nothing passes too).
+    let seen = 0
+    fixedFeedStateOffenders((f) => { seen++; return readFileSync(f, "utf8") })
+    expect(seen).toBeGreaterThan(400)
+  })
 })

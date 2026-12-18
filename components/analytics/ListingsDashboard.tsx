@@ -33,6 +33,14 @@ import {
   normalizeMarketplaceListings,
   normalizeDataCaveats,
 } from "@/lib/analytics-listings-compute"
+import {
+  classifyTopshotCensus,
+  parseTopshotCensus,
+  topshotCensusCoverage,
+  topshotCensusWindow,
+  TOPSHOT_CENSUS_PARTIAL_LABEL,
+  TOPSHOT_CENSUS_UNKNOWN_LABEL,
+} from "@/lib/analytics/topshot-listed-census"
 
 const ALL_COLLECTIONS = [
   { key: "topshot", label: "Top Shot" },
@@ -141,9 +149,17 @@ export default function ListingsDashboard() {
 
   const loanOffers = summary?.loan_offers
   // summary.topshot_orderbook is still returned by /api/analytics/listings/summary
-  // but is deliberately NOT rendered: it aggregates `ts_listings`, a table retired
-  // 2026-05-26 that holds one row from 2026-05-15 (deep-audit D12). Left in the API
-  // response so removing it stays a separate, reviewable change.
+  // but is deliberately NOT rendered here: it aggregates `ts_listings`, a 24-hour
+  // window over a feed that re-reports only changed listings (#149) — a fraction
+  // of the Top Shot book, which this cross-collection page would present as depth.
+  // What this page shows instead is Top Shot's own listed count (below).
+  //
+  // The section is hidden when the collection filter excludes Top Shot: the route
+  // attaches the block only when Top Shot is in scope, and "absent because not
+  // asked for" must not render as "couldn't load".
+  const topshotInScope = activeCollections.length === 0 || activeCollections.includes("topshot")
+  const census = parseTopshotCensus(summary?.topshot_listed_census)
+  const censusState = classifyTopshotCensus(census)
   // Audit 2026-05-20: analytics_listings_summary RPC can return marketplace_listings
   // as {} (not []) when empty; ?? [] only catches null/undefined, so .map would throw.
   const marketplace = normalizeMarketplaceListings(summary?.marketplace_listings)
@@ -163,8 +179,8 @@ export default function ListingsDashboard() {
           </h1>
           <p className="text-sm text-[color:var(--rpc-text-secondary)] mt-1 max-w-2xl">
             Active loan offers, plus per-collection ask snapshots from the Sniper deal feed
-            (low-price-biased, not full orderbook depth). The Top Shot orderbook sampler is retired —
-            see the note in that section.
+            (low-price-biased, not full orderbook depth). For Top Shot, the count of copies listed is
+            Top Shot&apos;s own, summed across editions.
           </p>
         </div>
 
@@ -399,45 +415,66 @@ export default function ListingsDashboard() {
         </div>
       </section>
 
-      {/* Top Shot orderbook */}
-      <section>
-        <div className="mb-3">
-          <h2 className="text-lg font-semibold text-[color:var(--rpc-text-primary)]">Top Shot orderbook</h2>
-          <p className="text-xs text-[color:var(--rpc-text-muted)]">Retired feed — see note below</p>
-        </div>
+      {/* Top Shot: copies listed.
+          ── WHAT THIS REPLACED (2026-12-18) ─────────────────────────────────────
+          Until today this section was a fixed amber notice: "This feed is retired.
+          The ts_listings sampler was switched off on 2026-05-26 and its last row
+          was written on 2026-05-15." That stopped being true on 2026-09-07, when
+          ts_listings was rewired to the Atlas firehose — the per-collection tab
+          was corrected on 09-20 (lib/analytics/ts-orderbook-freshness.ts) and
+          this copy was missed, so it told readers a live feed was dead for three
+          months. A hardcoded sentence about a feed's state cannot notice its
+          premise expiring.
 
-        {/* ⚠ RETIRED FEED — deep-audit D12.
-            This section used to render 5 KPI cards (count / min / median / p90 /
-            max ask) computed from `ts_listings`. That table was retired with the
-            Top Shot listings-indexer on 2026-05-26: it holds exactly ONE row,
-            last written 2026-05-15. So every one of those figures was a
-            percentile over a single 86-day-old row — fabricated market data.
-
-            The banner made it worse rather than disclosing it: it told the
-            reader the table "holds a periodically-refreshed sample… typically
-            100-200 listings", so a visitor seeing "1" concluded the Top Shot
-            market had one listing rather than that the feed had been dead for
-            three months. A stale disclosure converts a dead feed into an
-            apparently-live market reading.
-
-            The rest of the app already knew: edition/[slug]/page.tsx:500 and
-            moment/[id]/page.tsx:1380 render an em-dash instead of a fake 0%,
-            and SniperFilterBar.tsx:157 states plainly that it "is a dead table:
-            1 row, frozen 2026-05-15". This panel was simply missed.
-
-            Live Top Shot ask data is in `badge_editions` (4,541 editions with
-            low_ask > 0) and is what the Market and Sniper tabs read. */}
-        <div className="rounded-lg border border-amber-900/30 bg-amber-950/20 p-3 flex items-start gap-2 mb-3">
-          <Info size={14} className="text-amber-400 flex-shrink-0 mt-0.5" />
-          <p className="text-xs text-[color:var(--rpc-text-secondary)] leading-relaxed">
-            <strong>This feed is retired.</strong> The{" "}
-            <code className="font-mono text-amber-300">ts_listings</code> sampler was switched off on
-            2026-05-26 and its last row was written on 2026-05-15, so no orderbook depth is shown here
-            rather than a figure derived from a single stale row. Live Top Shot ask data is on the{" "}
-            <strong>Market</strong> and <strong>Sniper</strong> tabs.
-          </p>
-        </div>
-      </section>
+          It is NOT replaced by `summary.topshot_orderbook`: that block counts a
+          24-hour window of a feed that re-reports only CHANGED listings (#149), a
+          fraction of the book. What is shown is Top Shot's OWN count per edition,
+          summed — and only while those counts cover the catalogue. The verdict
+          comes from numbers the block publishes about itself
+          (lib/analytics/topshot-listed-census.ts): whole → the total; partial →
+          how far the read has got and NO total; unknown → we say we could not
+          load it. Never a zero, never a date. */}
+      {topshotInScope ? (
+        <section data-testid="topshot-listed-census">
+          <div className="mb-3">
+            <h2 className="text-lg font-semibold text-[color:var(--rpc-text-primary)]">Top Shot copies listed</h2>
+            <p className="text-xs text-[color:var(--rpc-text-muted)]">Top Shot&apos;s own count per edition, summed</p>
+          </div>
+          {loading ? (
+            <div className="h-20 animate-pulse rounded-xl border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)]" />
+          ) : censusState === "whole" && census ? (
+            <div className="rounded-xl border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-5" data-census-state="whole">
+              <div className="text-2xl font-black text-[color:var(--rpc-text-primary)] tabular-nums">
+                {census.copies_listed.toLocaleString("en-US")}{" "}
+                <span className="text-xs font-semibold text-[color:var(--rpc-text-muted)]">copies listed</span>
+              </div>
+              <p className="mt-1 text-xs text-[color:var(--rpc-text-secondary)] leading-relaxed">
+                Across {census.editions_listed.toLocaleString("en-US")} of {census.editions_read.toLocaleString("en-US")} editions,
+                counted by Top Shot {topshotCensusWindow(census)}. Data from NBA Top Shot.
+              </p>
+              <p className="mt-1 text-xs text-[color:var(--rpc-text-muted)] leading-relaxed">
+                This is a count per edition, not a list of asks, so no median or range is shown. Lowest asks are on
+                the <strong>Market</strong> and <strong>Sniper</strong> tabs.
+              </p>
+            </div>
+          ) : censusState === "partial" && census ? (
+            <div className="rounded-lg border border-[color:var(--rpc-border)] bg-[var(--rpc-bg)] p-3 flex items-start gap-2" data-census-state="partial">
+              <Info size={14} className="text-[color:var(--rpc-text-secondary)] flex-shrink-0 mt-0.5" />
+              <p className="text-xs text-[color:var(--rpc-text-secondary)] leading-relaxed">
+                <strong>{TOPSHOT_CENSUS_PARTIAL_LABEL}</strong> {topshotCensusCoverage(census)} editions so far. No
+                market total is shown until the read covers the catalogue.
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-[color:var(--rpc-border)] bg-[var(--rpc-bg)] p-3 flex items-start gap-2" data-census-state="unknown">
+              <Info size={14} className="text-[color:var(--rpc-text-secondary)] flex-shrink-0 mt-0.5" />
+              <p className="text-xs text-[color:var(--rpc-text-secondary)] leading-relaxed">
+                <strong>{TOPSHOT_CENSUS_UNKNOWN_LABEL}</strong> This says nothing about the market.
+              </p>
+            </div>
+          )}
+        </section>
+      ) : null}
 
       {/* Marketplace listings (sniper sampled) */}
       <section className="rounded-xl border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-5">

@@ -4020,6 +4020,22 @@ const PINS = [
     migration: "supabase/migrations/20261126013801_audit_20261125_serial_cal_and_pool_sync_reissue_for_pins.sql",
   },
   {
+    // Added 2026-12-18. Top Shot's own listed count by editions.external_id for the Market tab's
+    // "# Listed": only counts read within 6 h, an unread edition ABSENT (never zero), service_role only.
+    fn: "get_topshot_listed_counts",
+    test: "supabase/tests/get_topshot_listed_counts.sql",
+    // Re-pointed the same afternoon: 20261218215948 created it with `= ANY (ids)`, which a SQL function
+    // evaluates row by row (222 ms for 500 ids); this one joins the de-duplicated id list (8 ms).
+    migration: "supabase/migrations/20261218222034_audit_20261218_topshot_listed_counts_joins_the_id_list_instead_of_scanning_it.sql",
+  },
+  {
+    // Added 2026-12-18. Those counts summed, WITH their coverage (editions read of editions known), so a
+    // reader can refuse a partial walk as a market total; aged-out counts are neither summed nor read.
+    fn: "topshot_listed_census",
+    test: "supabase/tests/topshot_listed_census.sql",
+    migration: "supabase/migrations/20261218215948_audit_20261218_topshot_listed_counts_for_market_rows_and_a_whole_market_count.sql",
+  },
+  {
     // Added 2026-12-18. The id-keyed NBA player directory behind the Fast Break field recap: asks Atlas
     // BY ID (100 at a time, one request in flight), names only the ids it asked for, never guesses a miss.
     fn: "topshot_atlas_player_names_tick",

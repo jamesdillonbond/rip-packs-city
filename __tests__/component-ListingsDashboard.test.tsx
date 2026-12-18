@@ -198,3 +198,114 @@ describe("ListingsDashboard", () => {
     expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("sort=apr_asc"))).toBe(true)
   })
 })
+
+// ── Top Shot: copies listed (2026-12-18) ─────────────────────────────────────
+// This section was a fixed notice saying the Top Shot feed "is retired" and that its last row
+// was written 2026-05-15 — untrue since 2026-09-07. It now shows Top Shot's own listed count,
+// summed, and ONLY while the counts cover the catalogue. Each test asserts the absence of the
+// false claim for its state, not just the presence of the right words.
+describe("ListingsDashboard — Top Shot copies listed", () => {
+  const CENSUS = {
+    editions_known: 15554, editions_read: 15554, editions_listed: 14900, copies_listed: 1050321,
+    oldest_seen_at: "2026-12-18T20:00:00Z", newest_seen_at: "2026-12-18T21:59:00Z", age_hours: 1.98,
+  }
+  const withSummary = (summary: Record<string, unknown> | "fail") =>
+    vi.fn(async (url: string) => {
+      const u = String(url)
+      if (u.includes("/listings/summary")) {
+        if (summary === "fail") return { ok: false, status: 500, json: async () => ({ error: "listings_summary_failed" }) } as any
+        return { ok: true, status: 200, json: async () => ({ as_of: "2026-12-18T22:00:00Z", marketplace_listings: [], ...summary }) } as any
+      }
+      return { ok: true, status: 200, json: async () => ({ rows: [] }) } as any
+    })
+  const section = () => document.querySelector('[data-testid="topshot-listed-census"]')
+  const stateOf = () => section()?.querySelector("[data-census-state]")?.getAttribute("data-census-state") ?? null
+
+  it("never says the feed is retired, in any state (the sentence was false for three months)", async () => {
+    for (const s of [{ topshot_listed_census: CENSUS }, { topshot_listed_census: null }, {}, "fail"] as const) {
+      vi.stubGlobal("fetch", withSummary(s as never))
+      render(<ListingsDashboard />)
+      await waitFor(() => expect(stateOf()).not.toBeNull())
+      expect(document.body.textContent).not.toMatch(/retired/i)
+      expect(document.body.textContent).not.toContain("2026-05-15")
+      expect(document.body.textContent).not.toContain("2026-05-26")
+      cleanup()
+    }
+  })
+
+  it("WHOLE: shows Top Shot's total, the editions it covers, the window, and whose number it is", async () => {
+    vi.stubGlobal("fetch", withSummary({ topshot_listed_census: CENSUS }))
+    render(<ListingsDashboard />)
+    await waitFor(() => expect(stateOf()).toBe("whole"))
+    const text = section()?.textContent ?? ""
+    expect(text).toContain("1,050,321")
+    expect(text).toContain("copies listed")
+    expect(text).toContain("14,900 of 15,554 editions")
+    expect(text).toContain("in the last 2 hours")
+    expect(text).toContain("Data from NBA Top Shot.")
+    // It is a count, and says so: no ask statistics are implied.
+    expect(text).toMatch(/not a list of asks/)
+  })
+
+  it("PARTIAL: says how far the read has got and shows NO total", async () => {
+    vi.stubGlobal("fetch", withSummary({ topshot_listed_census: { ...CENSUS, editions_read: 5108, editions_listed: 4984, copies_listed: 359719, age_hours: 0.68 } }))
+    render(<ListingsDashboard />)
+    await waitFor(() => expect(stateOf()).toBe("partial"))
+    const text = section()?.textContent ?? ""
+    expect(text).toContain("5,108 of 15,554 editions so far")
+    // The partial sum must not appear anywhere on the page: it reads exactly like a market total.
+    expect(document.body.textContent).not.toContain("359,719")
+    expect(section()?.querySelector("[data-census-state]")?.textContent).not.toContain("copies listed")
+    expect(text).toMatch(/No\s+market total is shown/)
+  })
+
+  it("FAILED census read (null): says it could not load, with no number and no zero", async () => {
+    vi.stubGlobal("fetch", withSummary({ topshot_listed_census: null }))
+    render(<ListingsDashboard />)
+    await waitFor(() => expect(stateOf()).toBe("unknown"))
+    const text = section()?.textContent ?? ""
+    expect(text).toContain("Couldn't load Top Shot's listed count.")
+    expect(text).toContain("This says nothing about the market.")
+    expect(text).not.toMatch(/\d/)
+  })
+
+  it("FAILED summary fetch: the same honest state, not a total and not 'being read'", async () => {
+    vi.stubGlobal("fetch", withSummary("fail"))
+    render(<ListingsDashboard />)
+    await waitFor(() => expect(stateOf()).toBe("unknown"))
+    expect(section()?.textContent).not.toMatch(/\d/)
+  })
+
+  it("a block of the wrong shape is unknown, never rendered as numbers", async () => {
+    vi.stubGlobal("fetch", withSummary({ topshot_listed_census: { copies_listed: "1050321", editions_known: 15554 } }))
+    render(<ListingsDashboard />)
+    await waitFor(() => expect(stateOf()).toBe("unknown"))
+    expect(document.body.textContent).not.toContain("1,050,321")
+  })
+
+  it("while loading it shows neither a number nor a failure", async () => {
+    let release: (v: unknown) => void = () => {}
+    const gate = new Promise((r) => { release = r })
+    vi.stubGlobal("fetch", vi.fn(async () => { await gate; return { ok: true, status: 200, json: async () => ({ rows: [] }) } as any }))
+    render(<ListingsDashboard />)
+    expect(section()).not.toBeNull()
+    expect(stateOf()).toBeNull()
+    expect(section()?.textContent).not.toContain("Couldn't load")
+    release(null)
+    await waitFor(() => expect(stateOf()).not.toBeNull())
+  })
+
+  it("is hidden when the collection filter excludes Top Shot — absent because not asked for is not 'couldn't load'", async () => {
+    const f = withSummary({ topshot_listed_census: CENSUS })
+    vi.stubGlobal("fetch", f)
+    render(<ListingsDashboard />)
+    await waitFor(() => expect(stateOf()).toBe("whole"))
+    fireEvent.click(screen.getByRole("button", { name: "NFL All Day" }))
+    await waitFor(() => expect(section()).toBeNull())
+    expect(document.body.textContent).not.toContain("Couldn't load Top Shot's listed count.")
+    // …and comes back when Top Shot is added to the filter.
+    fireEvent.click(screen.getByRole("button", { name: "Top Shot" }))
+    await waitFor(() => expect(section()).not.toBeNull())
+  })
+})
+

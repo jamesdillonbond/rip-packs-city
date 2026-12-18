@@ -44,6 +44,7 @@ import { apiErrorResponse, errorLogDetail } from "@/lib/api-error"
 import { readPaniniCoverage } from "@/lib/panini/coverage"
 import { PANINI_BOARD_LIVE, PANINI_BOARD_STORED, PANINI_MARKET_CACHE_CONTROL, paniniStoredBoardIsFresh } from "@/lib/panini/market-board"
 import { boundedRead } from "@/lib/api/bounded-read"
+import { readTopshotListedCounts } from "@/lib/market/topshot-listed-counts"
 import { candyMarketBoardSource } from "@/lib/candy/stored-market-board"
 import { readCappedByEditionId, readCappedByExternalId } from "@/lib/fmv-capped"
 import { readCanonicalBadgeTitles, filterRowsByBadges } from "@/lib/market/canonical-badges"
@@ -1569,6 +1570,23 @@ export async function GET(req: NextRequest) {
       const total = postFiltered.length
       const paged = postFiltered.slice(offset, offset + limit)
       const hasMore = offset + limit < total
+      // "# Listed" for Top Shot (2026-12-18): Top Shot's OWN count for each row's edition, read
+      // for the PAGE only (no sort or filter uses it). get_topshot_sniper_deals_v3 returns no
+      // count, so before this the column was an em-dash on every Top Shot row. A failed read,
+      // an edition with no fresh count, and a zero beside an ask all leave the em-dash — see
+      // lib/market/topshot-listed-counts.ts for why none of those is "0 listed".
+      const topshotListed = isTopShot
+        ? await readTopshotListedCounts(supabaseAdmin as any, paged.map((r: any) => r.momentId))
+        : null
+      if (topshotListed && !topshotListed.ok) {
+        console.log(`[/api/market] topshot listed counts read err: ${topshotListed.error}`)
+      } else if (topshotListed) {
+        for (const r of paged as any[]) {
+          if (r.listedCount != null || typeof r.momentId !== "string") continue
+          const n = topshotListed.counts.get(r.momentId)
+          if (n != null) r.listedCount = n
+        }
+      }
       // ⚠ 2026-11-14: compared with the PAGE size (50), so 120 fully-fetched editions read "50 OF 120+".
       // Every modern arm reads a window of at least max(limit, 500) rows (the sniper RPCs' p_limit,
       // fetchPaniniMarketListings' `window`), so a read can only have been CUT when it returned at
@@ -1590,7 +1608,7 @@ export async function GET(req: NextRequest) {
           matchedBeforeFilters: null,
         },
         clamp: { applied: true, ceilings: TIER_CEILING },
-        diagnostics: { rawCount: count, postClampCount: clamped.length, postFilterCount: total, source: "modern", windowTruncated: modernPageFull, ...(canonicalBadges && !canonicalBadges.ok ? { badgesUnavailable: true } : {}) },
+        diagnostics: { rawCount: count, postClampCount: clamped.length, postFilterCount: total, source: "modern", windowTruncated: modernPageFull, ...(canonicalBadges && !canonicalBadges.ok ? { badgesUnavailable: true } : {}), ...(topshotListed && !topshotListed.ok ? { listedCountsUnavailable: true } : {}) },
         ...coverageField,
         facets,
         // true = the Owned / Not owned filter was applied by the RPC over the whole

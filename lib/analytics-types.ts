@@ -362,6 +362,11 @@ export interface ListingsSummaryResponse {
   // normalizeDataCaveats(), never directly.
   data_caveats?: Record<string, string> | string[] | null
   as_of: string
+  // Attached by /api/analytics/listings/summary (2026-12-18), not by the RPC: Top Shot's own
+  // listed counts summed, with their coverage. `null` = that read FAILED (the route still
+  // answers the rest); absent = the request was not scoped to include Top Shot. Read it through
+  // parseTopshotCensus / classifyTopshotCensus (lib/analytics/topshot-listed-census.ts), never directly.
+  topshot_listed_census?: unknown
 }
 
 export interface ListingsOpenLoanOfferRow {

@@ -361,6 +361,80 @@ describe("CollectionAnalyticsClient — each card's failed branch precedes its e
     expect(screen.queryByText("No live listings.")).toBeNull()
   })
 
+  // ── Top Shot's own listed total under the card (2026-12-18) ────────────────
+  // Independent of the 24 h window above it, and shown ONLY as a whole-market total.
+  const CENSUS = {
+    editions_known: 15554, editions_read: 15554, editions_listed: 14900, copies_listed: 1050321,
+    oldest_seen_at: "2026-12-18T20:00:00Z", newest_seen_at: "2026-12-18T21:59:00Z", age_hours: 1.98,
+  }
+  const censusNote = () => document.querySelector('[data-testid="topshot-census-note"]')
+  const freshBook = { topshot_orderbook: { count: 12_400, median_ask_usd: 4, p90_ask_usd: 19, age_hours: 0.05 }, marketplace_listings: [] }
+
+  it("order book: Top Shot adds its own whole-market listed total when the counts cover the catalogue", async () => {
+    routes["/api/analytics/listings/summary"] = () => json(200, { ...freshBook, topshot_listed_census: CENSUS })
+    render(<CollectionAnalyticsClient />)
+    await waitFor(() => expect(censusNote()).not.toBeNull())
+    const text = censusNote()?.textContent ?? ""
+    expect(text).toContain("Top Shot counts")
+    expect(text).toContain("1,050,321")
+    expect(text).toContain("across 14,900 editions")
+    expect(text).toContain("counted in the last 2 hours")
+    // The window's own count and its "not the whole book" line both stay.
+    expect(document.body.textContent).toContain("12,400")
+    expect(document.body.textContent).toContain("not the whole book")
+  })
+
+  it("order book: a PARTIAL census shows no total at all — a half-read sum would read as depth", async () => {
+    routes["/api/analytics/listings/summary"] = () =>
+      json(200, { ...freshBook, topshot_listed_census: { ...CENSUS, editions_read: 5108, editions_listed: 4984, copies_listed: 359719 } })
+    render(<CollectionAnalyticsClient />)
+    await waitFor(() => expect(document.body.textContent).toContain("12,400"))
+    expect(censusNote()).toBeNull()
+    expect(document.body.textContent).not.toContain("359,719")
+  })
+
+  it("order book: a failed (null), absent or malformed census shows nothing — never 0 copies", async () => {
+    for (const census of [null, undefined, { copies_listed: "1050321" }, []]) {
+      routes["/api/analytics/listings/summary"] = () => json(200, { ...freshBook, ...(census === undefined ? {} : { topshot_listed_census: census }) })
+      render(<CollectionAnalyticsClient />)
+      await waitFor(() => expect(document.body.textContent).toContain("12,400"))
+      expect(censusNote()).toBeNull()
+      expect(document.body.textContent).not.toMatch(/Top Shot counts/)
+      cleanup()
+    }
+  })
+
+  it("order book: the total still shows when the 24 h window is STALE — the two sources are independent", async () => {
+    routes["/api/analytics/listings/summary"] = () =>
+      json(200, {
+        topshot_orderbook: { count: 12_400, median_ask_usd: 4, p90_ask_usd: 19, age_hours: 24 * 120 },
+        marketplace_listings: [],
+        topshot_listed_census: CENSUS,
+      })
+    render(<CollectionAnalyticsClient />)
+    await screen.findByText(/has not been rebuilt for 120 days/)
+    expect(censusNote()?.textContent).toContain("1,050,321")
+    expect(document.body.textContent).not.toContain("12,400")
+  })
+
+  it("order book: another collection never shows Top Shot's total, even if the block arrives", async () => {
+    PARAMS.collection = "nfl-all-day"
+    try {
+      routes["/api/ready"] = () => json(200, { per_collection: [{ slug: "nfl-all-day", sales_24h: 900 }] })
+      routes["/api/analytics/listings/summary"] = () =>
+        json(200, {
+          marketplace_listings: [{ collection: "allday", count: 1_234, median_ask_usd: 3, p90_ask_usd: 8 }],
+          topshot_listed_census: CENSUS,
+        })
+      render(<CollectionAnalyticsClient />)
+      await waitFor(() => expect(document.body.textContent).toContain("1,234"))
+      expect(censusNote()).toBeNull()
+      expect(document.body.textContent).not.toContain("1,050,321")
+    } finally {
+      PARAMS.collection = "nba-top-shot"
+    }
+  })
+
   it("order book: still says 'No live listings.' on a genuine zero (live-source collection)", async () => {
     PARAMS.collection = "nfl-all-day"
     try {

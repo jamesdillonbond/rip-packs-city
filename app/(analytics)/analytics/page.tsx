@@ -316,7 +316,7 @@ export default async function AnalyticsOverviewPage() {
     {
       href: "/analytics/listings",
       label: "Listings",
-      description: "Flowty loan offers (historical archive) plus a sample of the Top Shot orderbook.",
+      description: "Flowty loan offers (historical archive), per-collection ask snapshots, and Top Shot's own count of copies listed.",
       icon: List,
       status: "historical",
       methodologyTopic: "listings",
