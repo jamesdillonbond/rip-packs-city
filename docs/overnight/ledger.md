@@ -12,6 +12,23 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 1:50 PM PT — 🗄 "% Listed" on Top Shot edition pages now comes from Top Shot's own count; before this 13,408 of 15,679 editions showed an em-dash (claude.ai cloud chat)
+
+**What shipped.**
+- **🗄 `20261218214353` (applied 1:44 PM PT; file pushed alone one minute later, `56a1fbd`).** `get_edition_market_bundle`'s Top Shot arm answers `topshot_atlas_edition_listed.num_listed` (Top Shot's `numListed`, kept since `20261218211716`) while that count was read within 6 hours. No row, or an older one: the arm falls through to the 09-26 rule unchanged (RPC's own window count only when the edition's whole book was re-seen in 24 hours, else NULL). In-place splice, md5 premise `8b19e172…`, one anchor; ACL asserted unchanged.
+- **Code, comments only** (`app/(collections)/[collection]/edition/[slug]/page.tsx`, `lib/entity/edition-market-fetchers.ts`): both described the 09-26 rule as the whole story. The page needed no change: it already renders the count when the reader gives one.
+
+**The evidence the 1:23 PM entry asked for.** Against RPC's verification lane (`topshot_atlas_edition_verified.open_listings`, a full re-read of one edition's book), editions with a complete verification in the 4 hours before, read 1:43 PM PT: **100 editions, 88 equal, 11 off by one, 1 off by two** (Top Shot 724 copies in all, RPC 729). Read within 30 minutes of each other: 22 editions, 18 equal, 4 off by one, 0 off by more. The falsifier did not trip.
+- **One half of that exit was not waited for:** a row for every mapped edition. 3,124 of 15,554 had one at 1:43 PM PT, and the walk turns out to take about two hours, not 75 minutes. An edition without a row takes the older rule exactly as before, so nothing is shown that was not shown already; the rest fill in as the walk reaches them.
+
+**Checks on production after the apply.** 150 of 150 editions with a row answer Top Shot's count; 150 of 150 without a row answer as the older rule would (138 NULL, 12 counts, 0 mismatches). anon EXECUTE false, drift check 0. Edition `90:4045` (Kyrie Irving, 8,000 minted), which the older rule left as an em-dash, serves "% Listed 4.3% · 341 of 8,000 listed" at 1:46 PM PT. 0 `listed-counts` errors; statement-timeout kills since 6 AM PT: 0. Whole-tree `tsc` exit 0, `ci:guards` ✓, 45 migration guard files ✓, 267 tree-walking guards ✓.
+
+**Not done, same source.** Order Book Depth on the analytics tab, the `/api/market` listed counts and the squeeze boards still read RPC's own 24-hour window. Each should be re-read against `topshot_atlas_edition_listed` before it is trusted (roadmap line, nba-top-shot.md).
+
+**Revert.** The inverse replace on `pg_get_functiondef(get_edition_market_bundle)`: remove the `COALESCE(` … numListed subselect and restore `THEN (`; or re-apply the function from `20261026233943`. The page goes back to the em-dash wherever RPC cannot vouch for the book.
+
+**Watch.** Exit: by ~4:00 PM PT every mapped edition has a row under 6 hours old, and tomorrow's read still agrees with the verification lane within one copy on 95 % of same-half-hour pairs. Falsifier: a page showing more copies listed than minted, or a count for an edition Top Shot shows with none.
+
 ### 2026-12-18 · 1:23 PM PT — 🗄 Top Shot's own listed count per edition is now kept, from the editions page RPC already reads; no reader changed yet (claude.ai cloud chat)
 
 **Why.** Trevor 1:13 PM PT: "Keep going." Looking for what else the morning's Atlas work left on the table, I checked what `atlas_editions_drain` keeps from `EditionService/SearchEditions`. It kept the low ask, highest offer, owned, locked and in-pack counts, and dropped `numListed`, Top Shot's own count of copies for sale. That is the number known issue #149 has been missing since 09-26: RPC's listing table is a 24-hour window over a change-only feed, so `get_edition_market_bundle` answers a Top Shot listed count only when it can vouch for the whole book and an em-dash otherwise.
