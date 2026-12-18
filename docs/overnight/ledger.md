@@ -12,6 +12,20 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 3:18 PM PT — ✅ verification: the Top Shot listed counts are whole and on production (claude.ai cloud chat; no change shipped by this entry)
+
+Closes the watches in the 1:50 PM and 2:35 PM entries as far as today can. Code commit `873b2e7`: build READY 2:59 PM PT; CI, E2E DOM Smoke, Smoke Tests and Cadence type-check all green.
+
+- **The walk finished its pass at about 3:17 PM PT**, 1 hour 58 minutes after the first count was kept. Production summary at 3:17:32 PM PT: **15,551 of 15,554 editions read (99.98 %), 2,021,647 copies listed across 14,789 editions.** No `listed-counts` errors, 0 rows for an edition RPC has not mapped, 0 editions with more listed than minted.
+- **Rendered on production (Chrome, 3:18 PM PT).** `/analytics/listings`: "2,021,647 copies listed · Across 14,789 of 15,551 editions, counted by Top Shot in the last 2 hours. Data from NBA Top Shot." At 3:00 PM PT, mid-walk, the same section read "Top Shot's listed count is being read. 13,418 of 15,554 editions so far. No market total is shown until the read covers the catalogue." — the partial state, live, with no total. `/nba-top-shot/analytics`: the Order Book Depth card carries "Top Shot counts … copies listed in all, across 14,789 editions" under "Re-seen in the last 24 h — recently active listings, not the whole book". `/nba-top-shot/market` at 3:01 PM PT: "# LISTED" 31, 282, 100, 108, 230 … on 39 of the first 50 rows, an em-dash on the 11 the walk had not reached, no zero, none above the mint.
+- **Agreement with RPC's own verification lane**, pairs read within 30 minutes of each other, 3:16 PM PT: 67 editions, 59 equal, 8 off by one, 0 off by more (1:43 PM PT: 22, 18, 4, 0). The edition-page exit asked for 95 % within one copy: 100 %.
+- **The open comparison from the 2:35 PM entry is answered.** `get_collection_stats`' Top Shot `listing_count` — editions with an ask in `badge_editions` — read **14,789** at 3:16 PM PT. Top Shot's own count of editions with a copy listed read **14,789** at 3:17 PM PT. Two sources that share no lane agree exactly, so the collection overview's count needs no change.
+- **For scale (#149):** the 24-hour window held 44,700 Top Shot listings while Top Shot counted 2.02 million copies for sale. The window is about 2 % of the book, which is why it could not answer "% Listed".
+- **Cost.** `get_topshot_listed_counts` through PostgREST: 3 calls, mean 58 ms including the first. `topshot_listed_census`: 6 calls, mean 29 ms. Statement-timeout kills since 6 AM PT: 0.
+- **Seen, not mine, not touched:** `/analytics/listings` sat on "Loading…" for about half a minute on one cold visit. `analytics_listings_summary` has a slow tail (pg_stat_statements: 19,349 calls, mean 1.26 s, max 30 s); the page waits on it before any section renders. The census read is behind it, bounded at 3 s.
+
+**Still watched** by the one-time read on 12-19 at 10:37 AM PT (its prompt carries the coverage, agreement and listed-over-minted checks): the census stays whole overnight.
+
 ### 2026-12-18 · 2:35 PM PT — "# Listed" on the Top Shot Market tab, and Top Shot's total of copies listed in place of a "this feed is retired" notice that had been false since September (claude.ai cloud chat)
 
 **What shipped.** Two more readers of the count the 1:23 PM entry started keeping (`topshot_atlas_edition_listed`, Top Shot's `numListed`). No new requests to Top Shot.
