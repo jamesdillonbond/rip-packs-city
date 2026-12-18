@@ -82,7 +82,7 @@ Never omit `teamId` on a Vercel API/MCP call.
 
 ## Frequently used commands
 
-**List: [tooling-gotchas.md](docs/reference/tooling-gotchas.md)** (package.json data). ⚠ **`npm ci` FIRST in a fresh sandbox or agent worktree**, or `npx vitest`/`tsc` die on `MODULE_NOT_FOUND …`. ⭐ **`tsc --noEmit` DOES run in the laptop VM** with `--max-old-space-size=3072`; it OOMs at the default heap; skipping it put a compile error on `main` (09-19).
+**List: [tooling-gotchas.md](docs/reference/tooling-gotchas.md)** (package.json data). ⚠ **`npm ci` FIRST in a fresh sandbox or agent worktree**, or `npx vitest`/`tsc` die on `MODULE_NOT_FOUND …`. ⭐ **`tsc --noEmit` DOES run in the laptop VM** with `--max-old-space-size=6144`; it OOMs at the default heap; skipping it put a compile error on `main` (09-19).
 
 
 ⚠ **Exit-code traps** (pipe status, `grep && push`, a wrapper's `exit code 0`): verbatim in tooling-gotchas.md.

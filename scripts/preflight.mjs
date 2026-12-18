@@ -24,7 +24,7 @@
  *
  *   docs-only (every path under docs/ or *.md — CI's own `changes` rule)
  *                       → nothing heavy; CI runs only the docs guards either
- *   any code            → tsc (3 GB heap), `ci:guards`, `lint:ratchet`,
+ *   any code            → tsc (6 GB heap, = CI), `ci:guards`, `lint:ratchet`,
  *                         `vitest related` over the changed sources + changed tests
  *   components/**, a non-route .tsx, or a *.test.tsx
  *                       → `test:coverage:components` (the 10-11 gate, ~5 min)
@@ -255,7 +255,7 @@ function main() {
   // (2026-10-17). A process command line allows 32,767 chars.
   const vitest = (args) => [process.execPath, ["node_modules/vitest/vitest.mjs", ...args], {}, { noShell: true }]
   const steps = []
-  if (plan.tsc) steps.push(["tsc --noEmit", npx, ["tsc", "--noEmit"], { NODE_OPTIONS: "--max-old-space-size=3072" }])
+  if (plan.tsc) steps.push(["tsc --noEmit", npx, ["tsc", "--noEmit"], { NODE_OPTIONS: "--max-old-space-size=6144" }])
   steps.push(["ci:guards", npm, ["run", "-s", "ci:guards"]])
   if (plan.lint) steps.push(["lint:ratchet", npm, ["run", "-s", "lint:ratchet"]])
   if (plan.related.length) steps.push([`vitest related (${plan.related.length} path(s))`, ...vitest(["related", "--run", "--passWithNoTests", ...plan.related])])
