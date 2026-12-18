@@ -9,6 +9,7 @@
 
 import Link from "next/link"
 import type { CSSProperties } from "react"
+import HideAfter from "@/components/ui/HideAfter"
 import { bidEditionHref } from "@/lib/insights/trade-in-bid-board"
 import { fmtUsdCents, type OpenAuction } from "@/lib/insights/trade-in-open-auctions"
 
@@ -31,7 +32,13 @@ const td: CSSProperties = { padding: "8px 10px" }
 
 export default function OpenAuctionsPanel({ auctions }: { auctions: OpenAuction[] }) {
   if (auctions.length === 0) return null
+  // The page is cached (10 minutes, rebuilt on the next visit), so "open now" can be SERVED after an auction closed.
+  // HideAfter takes each auction down on the reader's clock at its closing time, and the whole panel once the last
+  // one has closed. An auction with no closing time listed is never hidden this way.
+  const ends = auctions.map((a) => (a.closes_at ? Date.parse(a.closes_at) : Number.NaN))
+  const lastClose = ends.every((t) => Number.isFinite(t)) ? new Date(Math.max(...ends)).toISOString() : null
   return (
+    <HideAfter until={lastClose}>
     <section aria-label="Trade-in auctions open on Top Shot" data-testid="open-auctions" style={{ margin: "0 0 18px", border: "1px solid var(--rpc-border)", borderRadius: 8, padding: "12px 14px" }}>
       <div className="rpc-label" style={{ color: "var(--rpc-red-text)", letterSpacing: "0.12em", fontSize: 11 }}>
         Open on Top Shot now
@@ -39,7 +46,8 @@ export default function OpenAuctionsPanel({ auctions }: { auctions: OpenAuction[
       {auctions.map((a) => {
         const more = a.values_read - a.editions.length
         return (
-          <div key={a.auction_id} style={{ marginTop: 8 }}>
+          <HideAfter key={a.auction_id} until={a.closes_at}>
+          <div style={{ marginTop: 8 }}>
             <div style={{ fontWeight: 700, color: "var(--rpc-text-primary)", fontSize: 15 }}>{a.title}</div>
             <div style={{ color: "var(--rpc-text-secondary)", fontSize: 12, lineHeight: 1.5 }}>
               {a.closes_at ? `Closes ${fmtPt(a.closes_at)}` : "Closing time not listed"}
@@ -96,8 +104,10 @@ export default function OpenAuctionsPanel({ auctions }: { auctions: OpenAuction[
               </details>
             )}
           </div>
+          </HideAfter>
         )
       })}
     </section>
+    </HideAfter>
   )
 }

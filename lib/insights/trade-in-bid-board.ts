@@ -66,6 +66,8 @@ export type BidRow = {
    */
   official_value?: number | null
   official_auction?: string | null
+  /** When that auction closes; the page stops showing the official value on the reader's clock at this time. */
+  official_closes_at?: string | null
 }
 
 export type BidWalletTier = { tier: string; moments: number; with_value: number; total: number }

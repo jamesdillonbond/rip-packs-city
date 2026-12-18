@@ -235,7 +235,7 @@ describe("TradeInAuctionsClient", () => {
   it("one Moment in one edition reads in the singular; missing names are dashes; a mark without an auction title still explains itself", async () => {
     render(<TradeInAuctionsClient initialRows={[row({ official_value: 12, official_auction: null })]} initialFetchedAt="2026-12-12T00:45:00Z" />)
     expect(screen.getByTestId("official-value").textContent).toBe("Top Shot: $12.00")
-    expect(screen.getByTestId("official-value").getAttribute("title")).toBe("Top Shot's own bid value in an auction open now")
+    expect(screen.getByTestId("official-value").getAttribute("title")).toBe("Top Shot's own bid value in a trade-in auction")
     await valueWallet("0xd1", {
       ok: true,
       wallet_has_moments: true,
@@ -251,5 +251,22 @@ describe("TradeInAuctionsClient", () => {
     expect(block.textContent).not.toContain("Closes")
     expect(block.textContent).toContain("Show the edition that adds the most")
     expect(block.querySelector("tbody tr")?.textContent).toContain("— · Standard")
+  })
+
+  it("a row's Top Shot value is taken down once its auction has closed (the board page is cached); a row with no closing time keeps it", () => {
+    render(
+      <TradeInAuctionsClient
+        initialRows={[
+          row({ official_value: 952.5, official_auction: "Closed auction", official_closes_at: "2020-01-01T00:00:00Z" }),
+          row({ edition_id: "e2", player_name: "Cooper Flagg", official_value: 12, official_auction: "Open auction", official_closes_at: "2999-01-01T00:00:00Z" }),
+          row({ edition_id: "e3", player_name: "No End", official_value: 7, official_auction: "No end listed", official_closes_at: null }),
+        ]}
+        initialFetchedAt="2026-12-12T00:45:00Z"
+      />,
+    )
+    const marks = screen.getAllByTestId("official-value")
+    expect(marks.map((m) => m.textContent)).toEqual(["Top Shot: $12.00", "Top Shot: $7.00"])
+    // the row itself, and RPC's estimate on it, stay
+    expect(screen.getByText("Darryn Peterson")).toBeTruthy()
   })
 })

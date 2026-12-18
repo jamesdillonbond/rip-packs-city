@@ -868,7 +868,7 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: "get_trade_in",
     description:
-      "Top Shot This TRADE-IN math (Series 2026-27, NBA Top Shot ONLY). Top Shot counts every $10 of a PLAYER's Moments, at Top Shot's OWN average sale price (ASP), as one Top Shot This pack of that player. Two reads. (1) No wallet: the public finder — per edition, Top Shot's ASP, the lowest live ask, Moments per pack = ceil(10 ÷ ASP) and cost per pack at the ask, cheapest pack first; pass `player` to scope it ('what's the cheapest way to a Jokić pack'). (2) With `wallet` (a Flow 0x address or a Top Shot username): per player, the wallet's ASP total over the Moments RPC has indexed, whole packs, the ASP still needed for the next pack, and `next_pack` — the cheapest listed Moment(s) of that player that close the gap; `packs_total` is the WHOLE wallet's packs and `players` is only the top few by ASP (quote packs_total, never a sum of the rows you were shown). Use for 'how many Top Shot This packs can I get', 'what do my Moments count for', 'cheapest way to another LeBron pack', 'is it worth buying X to trade in'. MODE 'auction' (2026-12-11) answers Top Shot's TRADE-IN AUCTIONS instead (Rookie Debut, WNBA Vault Packs, Constellations, Signature Style …): a bid is the total BID VALUE of the Moments committed, and since 2026-12-01 Top Shot sets an edition's bid value as the MEDIAN of its sales in the last 30 days or its last 10 (whichever is more), under a year old, one per buyer, sell-backs excluded — a DIFFERENT number from the Top Shot This ASP. With no wallet: editions ranked by bid value per $1 of lowest ask (`player`, `league` nba|wnba and `set` scope it — WNBA Vault Pack auctions take WNBA Moments, Rookie Debut auctions take that set); with a wallet: total estimated bid value, by tier, and the editions that add most. Use mode 'auction' for 'what's my bid worth in the trade-in auction', 'cheapest bid power for the Rookie Debut auction', 'bid value of X'. Auction figures are RPC's ESTIMATE of Top Shot's rule from RPC's sales record — say 'estimated', and that the app's own number decides; an edition with no qualifying sale has no value and cannot be committed. The auction page is /insights/trade-in-auctions. RULES: every figure is Top Shot's ASP or Top Shot's lowest ask, never RPC FMV — do not call a Moment 'worth' its ASP, it is what the trade-in COUNTS; one Moment at the lowest ask is confirmed, the next may cost more; status not_indexed means RPC has not walked that wallet — say so, NEVER 'holds nothing'; eligibility is Top Shot's call — tell the user to confirm in the Top Shot app. Read-only.",
+      "Top Shot This TRADE-IN math (Series 2026-27, NBA Top Shot ONLY). Top Shot counts every $10 of a PLAYER's Moments, at Top Shot's OWN average sale price (ASP), as one Top Shot This pack of that player. Two reads. (1) No wallet: the public finder — per edition, Top Shot's ASP, the lowest live ask, Moments per pack = ceil(10 ÷ ASP) and cost per pack at the ask, cheapest pack first; pass `player` to scope it ('what's the cheapest way to a Jokić pack'). (2) With `wallet` (a Flow 0x address or a Top Shot username): per player, the wallet's ASP total over the Moments RPC has indexed, whole packs, the ASP still needed for the next pack, and `next_pack` — the cheapest listed Moment(s) of that player that close the gap; `packs_total` is the WHOLE wallet's packs and `players` is only the top few by ASP (quote packs_total, never a sum of the rows you were shown). Use for 'how many Top Shot This packs can I get', 'what do my Moments count for', 'cheapest way to another LeBron pack', 'is it worth buying X to trade in'. MODE 'auction' (2026-12-11) answers Top Shot's TRADE-IN AUCTIONS instead (Rookie Debut, WNBA Vault Packs, Constellations, Signature Style …): a bid is the total BID VALUE of the Moments committed, and since 2026-12-01 Top Shot sets an edition's bid value as the MEDIAN of its sales in the last 30 days or its last 10 (whichever is more), under a year old, one per buyer, sell-backs excluded — a DIFFERENT number from the Top Shot This ASP. With no wallet: editions ranked by bid value per $1 of lowest ask (`player`, `league` nba|wnba and `set` scope it — WNBA Vault Pack auctions take WNBA Moments, Rookie Debut auctions take that set); with a wallet: total estimated bid value, by tier, and the editions that add most. Use mode 'auction' for 'what's my bid worth in the trade-in auction', 'cheapest bid power for the Rookie Debut auction', 'bid value of X'. Auction figures are RPC's ESTIMATE of Top Shot's rule from RPC's sales record — say 'estimated', and that the app's own number decides; an edition with no qualifying sale has no value and cannot be committed. OPEN AUCTIONS (2026-12-18): `meta.open_auctions` lists the auctions open on Top Shot now (title, closes_at); a board row with `official_value` is eligible in one and that figure is Top Shot's OWN bid value (a published fact, to the cent — quote it as Top Shot's, not as an estimate, next to RPC's estimate when they differ); with a wallet, `open_auctions.auctions` gives its eligible Moments and total at Top Shot's values. `open_auctions` null / status unavailable = that read failed, NOT 'nothing is open'; an empty list = nothing is open right now. The auction page is /insights/trade-in-auctions. RULES: every figure is Top Shot's ASP or Top Shot's lowest ask, never RPC FMV — do not call a Moment 'worth' its ASP, it is what the trade-in COUNTS; one Moment at the lowest ask is confirmed, the next may cost more; status not_indexed means RPC has not walked that wallet — say so, NEVER 'holds nothing'; eligibility is Top Shot's call — tell the user to confirm in the Top Shot app. Read-only.",
     input_schema: {
       type: "object" as const,
       properties: {
@@ -1950,6 +1950,32 @@ function annotateEmptyTopSales(raw: string, coll: string, pulseRaw: string, wind
     out.note = `${bar} This window's sale count could not be read — say that, and do not guess.`;
   }
   return JSON.stringify(out);
+}
+
+/**
+ * The trade-in route's `open_auctions` block, for the concierge. Three states, never two: the read failed or came
+ * back in another shape → `unavailable`; read ok and nothing open → an empty `auctions`; otherwise, per auction,
+ * the wallet's eligible Moments and their total at Top Shot's own values (`values_read_at: null` = Top Shot's
+ * values for that auction have not been read yet, so its zeros mean nothing).
+ */
+function openAuctionsForConcierge(raw: unknown, limit: number): Record<string, unknown> {
+  const unavailable = { status: "unavailable", note: "The open-auction read did not answer. This says nothing about whether an auction is open or what this wallet could commit." };
+  if (!raw || typeof raw !== "object") return unavailable;
+  const o = raw as { ok?: unknown; auctions?: unknown };
+  if (o.ok !== true || !Array.isArray(o.auctions)) return unavailable;
+  return {
+    status: "ok",
+    note: "official = Top Shot's OWN bid values for an auction open now (not RPC's estimate). Eligibility is by edition; whether a particular Moment can be committed (locked, in a pack) is decided in the Top Shot app. An auction with values_read_at null has not been read yet: do not say 'none eligible' for it.",
+    auctions: (o.auctions as Array<Record<string, unknown>>).map((a) => ({
+      title: a?.title ?? null,
+      closes_at: a?.closes_at ?? null,
+      values_read_at: a?.values_read_at ?? null,
+      eligible_moments: a?.values_read_at == null ? null : (a?.eligible_moments ?? null),
+      eligible_editions: a?.values_read_at == null ? null : (a?.eligible_editions ?? null),
+      total_official_value: a?.values_read_at == null ? null : (a?.total_official_value ?? null),
+      top: (Array.isArray(a?.top) ? (a.top as unknown[]) : []).slice(0, limit),
+    })),
+  };
 }
 
 async function fetchPublicInsight(
@@ -6091,7 +6117,7 @@ async function executeToolInner(
       try {
         const res = await fetch(`${base}/api/public/insights/trade-in-auctions?wallet=${encodeURIComponent(resolvedAddr)}`, { signal: AbortSignal.timeout(9000) });
         if (!res.ok) return JSON.stringify({ status: "error", http_status: res.status, message: `trade-in auction read returned ${res.status}` });
-        const json = (await res.json()) as { error?: unknown; wallet?: { moments?: number; moments_with_value?: number; moments_not_yet_computed?: number; total_bid_value?: number; oldest_value_at?: string | null; by_tier?: unknown[]; top?: unknown[] } } | null;
+        const json = (await res.json()) as { error?: unknown; wallet?: { moments?: number; moments_with_value?: number; moments_not_yet_computed?: number; total_bid_value?: number; oldest_value_at?: string | null; by_tier?: unknown[]; top?: unknown[] }; open_auctions?: { ok?: unknown; wallet_has_moments?: unknown; auctions?: unknown } } | null;
         if (json?.error || !json?.wallet || typeof json.wallet.moments !== "number") return JSON.stringify({ status: "error", message: "trade-in auction read returned an unexpected shape" });
         const w = json.wallet;
         const who = { wallet: resolvedAddr, username_input: /^0x/.test(walletIn) ? null : walletIn };
@@ -6109,6 +6135,9 @@ async function executeToolInner(
           oldest_value_at: w.oldest_value_at ?? null,
           by_tier: Array.isArray(w.by_tier) ? w.by_tier : [],
           top: (Array.isArray(w.top) ? w.top : []).slice(0, limit),
+          // 2026-12-18: the wallet against the auctions OPEN on Top Shot now, at Top Shot's OWN values (not an
+          // estimate). Its own read: `unavailable` says nothing about the wallet — never "none eligible".
+          open_auctions: openAuctionsForConcierge(json.open_auctions, limit),
           page: "/insights/trade-in-auctions?wallet=" + encodeURIComponent(resolvedAddr),
         });
       } catch (err) {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach } from "vitest"
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest"
 import { render, cleanup, screen } from "@testing-library/react"
 
 // 2026-12-18: the "Open on Top Shot now" panel of /insights/trade-in-auctions. It renders NOTHING when no auction
@@ -26,7 +26,15 @@ const auction = (o: Partial<OpenAuction> = {}): OpenAuction => ({
   ...o,
 })
 
-afterEach(cleanup)
+// The fixtures close on 2026-12-21. The panel now takes an auction down on the reader's clock at its closing time
+// (components/ui/HideAfter.tsx), so the clock is pinned: without this, every test here would go red on 12-21.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-18T16:00:00Z") })
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe("OpenAuctionsPanel", () => {
   it("renders nothing at all when no auction is open", () => {
@@ -93,5 +101,33 @@ describe("OpenAuctionsPanel", () => {
   it("the board renders no panel when the slot is absent", () => {
     const { container } = render(<TradeInAuctionsClient initialRows={[]} initialFetchedAt={null} />)
     expect(container.querySelector('[data-testid="open-auctions"]')).toBeNull()
+  })
+
+  // The board page is cached; an "open now" panel can be SERVED after its auction closed.
+  it("a panel served after the auction closed renders nothing — it never says 'open now' about a closed auction", () => {
+    vi.setSystemTime(new Date("2026-12-21T20:00:01Z"))
+    const { container } = render(<OpenAuctionsPanel auctions={[auction()]} />)
+    expect(container.innerHTML).toBe("")
+  })
+
+  it("with two auctions, only the one that has closed is taken down; the panel goes when the last one closes", () => {
+    const two = [auction(), auction({ auction_id: "a2", title: "Win a Vault Pack", closes_at: "2026-12-23T20:00:00Z" })]
+    vi.setSystemTime(new Date("2026-12-22T00:00:00Z"))
+    render(<OpenAuctionsPanel auctions={two} />)
+    const text = screen.getByTestId("open-auctions").textContent ?? ""
+    expect(text).not.toContain("Trade in: Earn a Moment")
+    expect(text).toContain("Win a Vault Pack")
+    cleanup()
+    vi.setSystemTime(new Date("2026-12-24T00:00:00Z"))
+    expect(render(<OpenAuctionsPanel auctions={two} />).container.innerHTML).toBe("")
+  })
+
+  it("an auction with no closing time listed is never taken down this way, and keeps the panel up", () => {
+    vi.setSystemTime(new Date("2027-06-01T00:00:00Z"))
+    render(<OpenAuctionsPanel auctions={[auction(), auction({ auction_id: "a2", title: "No end listed", closes_at: null })]} />)
+    const text = screen.getByTestId("open-auctions").textContent ?? ""
+    expect(text).toContain("No end listed")
+    expect(text).toContain("Closing time not listed")
+    expect(text).not.toContain("Trade in: Earn a Moment")
   })
 })

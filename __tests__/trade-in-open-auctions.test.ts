@@ -186,13 +186,17 @@ describe("official values on board rows", () => {
     expect(normalizeOfficialValues("x")).toBeNull()
     expect(normalizeOfficialValues({})).toEqual({})
     expect(normalizeOfficialValues({ e1: { official_value: 59.5, auction_title: "T" }, e2: { official_value: 0 }, e3: null })).toEqual({
-      e1: { official_value: 59.5, auction_title: "T" },
+      e1: { official_value: 59.5, auction_title: "T", auction_id: null, closes_at: null, values_read_at: null },
+    })
+    expect(normalizeOfficialValues({ e1: { official_value: 59.5, auction_title: "T", auction_id: "a1", closes_at: "2026-12-21T20:00:00Z", values_read_at: "2026-12-18T10:56:00Z" } })).toEqual({
+      e1: { official_value: 59.5, auction_title: "T", auction_id: "a1", closes_at: "2026-12-21T20:00:00Z", values_read_at: "2026-12-18T10:56:00Z" },
     })
   })
 
   it("marks only the rows whose edition is eligible, and asks for exactly the rows' editions", async () => {
-    const d = db({ data: { e1: { official_value: 59.5, auction_title: "Trade in: Earn a Moment" } }, error: null })
+    const d = db({ data: { e1: { official_value: 59.5, auction_title: "Trade in: Earn a Moment", closes_at: "2026-12-21T20:00:00Z" } }, error: null })
     const out = await annotateOfficialValues(d, rows)
+    expect(out[0]).toMatchObject({ official_closes_at: "2026-12-21T20:00:00Z" })
     expect(d.calls).toEqual([{ fn: "get_topshot_open_auction_values", args: { p_edition_ids: ["e1", "e2"] } }])
     expect(out[0]).toMatchObject({ edition_id: "e1", bid_value: 60, official_value: 59.5, official_auction: "Trade in: Earn a Moment" })
     expect(out[1]).toEqual({ edition_id: "e2", bid_value: 5 })

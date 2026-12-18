@@ -39,9 +39,14 @@ import {
 import {
   annotateOfficialValues,
   fetchOpenAuctionsWallet,
+  fetchOpenTradeInAuctions,
   openAuctionWalletToShow,
+  openAuctionsToShow,
   type OpenAuctionWalletView,
 } from "@/lib/insights/trade-in-open-auctions"
+
+/** What the board arm says about the auctions open on Top Shot now. `null` = that read failed (says nothing). */
+type OpenAuctionSummary = { title: string; closes_at: string | null; eligible_editions: number | null; values_read_at: string | null }
 
 const RULE = "median of the edition's sales in the last 30 days or its last 10 sales (whichever is more), under a year old, one per buyer, sell-backs excluded"
 
@@ -99,6 +104,15 @@ export async function GET(req: NextRequest) {
   const set = cleanBidPlayer(sp.get("set"))
   const limit = Math.max(1, Math.min(500, Number(sp.get("limit")) || 100))
 
+  // The auctions open now ride along in `meta` (the concierge reads `meta`): their own read, started beside the
+  // board's. A failure is `open_auctions: null` — never an empty list, which would say "nothing is open".
+  const openRead: Promise<OpenAuctionSummary[] | null> = boundedRead(fetchOpenTradeInAuctions(supabase as never, 1), "insights/trade-in-auctions open-auctions", 4000)
+    .then((r) =>
+      r.error || !r.data
+        ? null
+        : openAuctionsToShow(r.data, Date.now()).map((a) => ({ title: a.title, closes_at: a.closes_at, eligible_editions: a.eligible_editions, values_read_at: a.values_read_at })),
+    )
+    .catch(() => null)
   let result
   try {
     result = await boundedRead(fetchBidBoard(supabase as never, { player, sort, minBid, league, set, limit }), "insights/trade-in-auctions", 8000)
@@ -108,6 +122,7 @@ export async function GET(req: NextRequest) {
   if (result.error || !result.data) return boardUnavailable(result.error, "insights/trade-in-auctions")
   // Top Shot's own value for rows eligible in an open auction. A failed annotate leaves the rows as they are.
   const rows = await annotateOfficialValues(supabase as never, result.data as BidRow[])
+  const openAuctions = await openRead
 
   const elapsedMs = Date.now() - startedAt
   console.log(`[public/insights/trade-in-auctions] returned=${rows.length} player=${player || "-"} sort=${sort} min_bid=${minBid} league=${league} set=${set || "-"} elapsedMs=${elapsedMs}`)
@@ -121,6 +136,8 @@ export async function GET(req: NextRequest) {
       ...boardRowMeta(rows.length, limit),
       elapsed_ms: elapsedMs,
       filters: { player: player || null, sort, min_bid: minBid, league, set: set || null, limit },
+      // Rows eligible in one of these carry `official_value` (Top Shot's own figure, not an estimate) and `official_auction`.
+      open_auctions: openAuctions,
     },
     rows,
   })

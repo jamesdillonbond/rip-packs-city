@@ -144,7 +144,14 @@ export async function fetchOpenTradeInAuctions(
 /** A bid counts to the cent, so an official value always shows its cents ($952.50, never $953). */
 export { fmtUsdCents } from "@/lib/usd-format"
 
-export type OfficialValue = { official_value: number; auction_title: string | null }
+export type OfficialValue = {
+  official_value: number
+  auction_title: string | null
+  /** Since 20261218162750: which auction, when it closes, and when RPC last read Top Shot's values for it. */
+  auction_id: string | null
+  closes_at: string | null
+  values_read_at: string | null
+}
 
 /** How long the board waits for the official values before showing its rows without them. */
 export const OFFICIAL_VALUES_TIMEOUT_MS = 4000
@@ -157,7 +164,14 @@ export function normalizeOfficialValues(raw: unknown): Record<string, OfficialVa
     if (!v || typeof v !== "object") continue
     const value = positive((v as Record<string, unknown>).official_value)
     if (value == null) continue
-    out[id] = { official_value: value, auction_title: str((v as Record<string, unknown>).auction_title) }
+    const o = v as Record<string, unknown>
+    out[id] = {
+      official_value: value,
+      auction_title: str(o.auction_title),
+      auction_id: str(o.auction_id),
+      closes_at: str(o.closes_at),
+      values_read_at: str(o.values_read_at),
+    }
   }
   return out
 }
@@ -167,7 +181,7 @@ export function normalizeOfficialValues(raw: unknown): Record<string, OfficialVa
  * malformed read leaves every row as it was: the official line is then absent, which claims nothing, and the
  * board's own read is never failed by this one.
  */
-export async function annotateOfficialValues<T extends { edition_id: string; official_value?: number | null; official_auction?: string | null }>(
+export async function annotateOfficialValues<T extends { edition_id: string; official_value?: number | null; official_auction?: string | null; official_closes_at?: string | null }>(
   db: OpenAuctionsClient,
   rows: T[],
   timeoutMs: number = OFFICIAL_VALUES_TIMEOUT_MS,
@@ -192,7 +206,10 @@ export async function annotateOfficialValues<T extends { edition_id: string; off
   }
   if (!map) return rows
   const found = map
-  return rows.map((r) => (found[r.edition_id] ? { ...r, official_value: found[r.edition_id].official_value, official_auction: found[r.edition_id].auction_title } : r))
+  return rows.map((r) => {
+    const hit = found[r.edition_id]
+    return hit ? { ...r, official_value: hit.official_value, official_auction: hit.auction_title, official_closes_at: hit.closes_at } : r
+  })
 }
 
 export type OpenAuctionWalletEdition = {

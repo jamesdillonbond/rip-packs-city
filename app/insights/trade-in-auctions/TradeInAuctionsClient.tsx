@@ -26,6 +26,7 @@ import {
 } from "@/lib/insights/trade-in-bid-board"
 import { fmtUsdCents, type OpenAuctionWallet, type OpenAuctionWalletView } from "@/lib/insights/trade-in-open-auctions"
 import { fetchJson } from "@/lib/analytics/fetch-json"
+import HideAfter from "@/components/ui/HideAfter"
 import { shortSeriesLabel } from "@/lib/series-label"
 import { onTablistKeyDown } from "@/lib/a11y/tablist-keys"
 
@@ -283,13 +284,15 @@ export default function TradeInAuctionsClient({
                 <td style={{ ...td, textAlign: "right", color: "var(--rpc-text-primary)", fontWeight: 700 }}>
                   {fmtUsd(r.bid_value)}
                   {r.official_value != null && r.official_value > 0 ? (
-                    <div
-                      data-testid="official-value"
-                      title={r.official_auction ? `Top Shot's own bid value in "${r.official_auction}", open now` : "Top Shot's own bid value in an auction open now"}
-                      style={{ fontSize: 10, fontWeight: 700, color: "var(--rpc-red-text)", whiteSpace: "nowrap" }}
-                    >
-                      Top Shot: {fmtUsdCents(r.official_value)}
-                    </div>
+                    <HideAfter until={r.official_closes_at}>
+                      <div
+                        data-testid="official-value"
+                        title={r.official_auction ? `Top Shot's own bid value in its trade-in auction "${r.official_auction}"` : "Top Shot's own bid value in a trade-in auction"}
+                        style={{ fontSize: 10, fontWeight: 700, color: "var(--rpc-red-text)", whiteSpace: "nowrap" }}
+                      >
+                        Top Shot: {fmtUsdCents(r.official_value)}
+                      </div>
+                    </HideAfter>
                   ) : null}
                 </td>
                 <td style={{ ...td, textAlign: "right", color: "var(--rpc-text-muted)" }}>{r.bid_sales}</td>

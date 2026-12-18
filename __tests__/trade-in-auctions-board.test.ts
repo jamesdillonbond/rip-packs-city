@@ -197,7 +197,8 @@ describe("GET /api/public/insights/trade-in-auctions", () => {
     state.board = { data: [{ edition_id: "e1", external_id: "90:3169", bid_value: 61, low_ask: 70 }, { edition_id: "e2", external_id: "1:2", bid_value: 5, low_ask: 6 }], error: null }
     state.rpc.get_topshot_open_auction_values = { data: { e1: { official_value: 59.5, auction_title: "Trade in: Earn a Moment" } }, error: null }
     const body = await (await GET(req(base))).json()
-    expect(state.rpcCalls).toEqual([["get_topshot_open_auction_values", { p_edition_ids: ["e1", "e2"] }]])
+    expect(state.rpcCalls.filter(([fn]) => fn === "get_topshot_open_auction_values")).toEqual([["get_topshot_open_auction_values", { p_edition_ids: ["e1", "e2"] }]])
+    expect(state.rpcCalls.filter(([fn]) => fn === "get_topshot_open_trade_in_auctions")).toEqual([["get_topshot_open_trade_in_auctions", { p_top: 1 }]])
     expect(body.rows[0]).toMatchObject({ edition_id: "e1", bid_value: 61, official_value: 59.5, official_auction: "Trade in: Earn a Moment" })
     expect(body.rows[1].official_value).toBeUndefined()
   })
@@ -252,5 +253,36 @@ describe("GET /api/public/insights/trade-in-auctions", () => {
     const res = await GET(req(`${base}?wallet=0xbd94cade097e50ac`))
     expect(res.status).toBeGreaterThanOrEqual(500)
     expect((await res.json()).open_auctions).toBeUndefined()
+  })
+
+  // 2026-12-18 (third pass): the board arm names the auctions open now in `meta`.
+  const openList = (over: Record<string, unknown> = {}) => ({
+    list_read_at: new Date().toISOString(),
+    auctions: [{ auction_id: "a1", title: "Trade in: Earn a Moment", opens_at: null, closes_at: new Date(Date.now() + 86_400_000).toISOString(), eligible_editions: 99, values_read_at: new Date().toISOString(), values_read: 99, values_mapped: 99, editions: [] }],
+    ...over,
+  })
+  it("meta.open_auctions lists what is open now: title, closing time, eligible count", async () => {
+    state.rpc.get_topshot_open_trade_in_auctions = { data: openList(), error: null }
+    const body = await (await GET(req(base))).json()
+    expect(body.meta.open_auctions).toHaveLength(1)
+    expect(body.meta.open_auctions[0]).toMatchObject({ title: "Trade in: Earn a Moment", eligible_editions: 99 })
+    expect(Object.keys(body.meta.open_auctions[0]).sort()).toEqual(["closes_at", "eligible_editions", "title", "values_read_at"])
+  })
+  it("a failed open-auction read is null — never an empty list, which would say nothing is open; the board still answers", async () => {
+    state.board = { data: [{ edition_id: "e1", external_id: "90:3169", bid_value: 61, low_ask: 70 }], error: null }
+    for (const answer of [undefined, { data: null, error: { message: "boom" } }, { data: "nope", error: null }]) {
+      if (answer) state.rpc.get_topshot_open_trade_in_auctions = answer
+      const res = await GET(req(base))
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body.meta.open_auctions).toBeNull()
+      expect(body.rows).toHaveLength(1)
+    }
+  })
+  it("nothing open, a stale list or an ended auction is an empty list (read ok)", async () => {
+    state.rpc.get_topshot_open_trade_in_auctions = { data: openList({ auctions: [] }), error: null }
+    expect((await (await GET(req(base))).json()).meta.open_auctions).toEqual([])
+    state.rpc.get_topshot_open_trade_in_auctions = { data: openList({ list_read_at: new Date(Date.now() - 4 * 3_600_000).toISOString() }), error: null }
+    expect((await (await GET(req(base))).json()).meta.open_auctions).toEqual([])
   })
 })

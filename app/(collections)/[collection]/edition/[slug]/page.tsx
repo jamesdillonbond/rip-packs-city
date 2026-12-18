@@ -35,7 +35,9 @@ import { fmtMult, isPremiumShown } from "@/lib/entity-parallel-tier-format"
 import { fetchCandyRarityLabel, nativeRarityChipText } from "@/lib/candy/edition-rarity-label"
 import { fetchCandyMarketHistory, fetchCandyScarcityRow } from "@/lib/candy/edition-market-history"
 import CandyMarketHistory from "@/components/entity/CandyMarketHistory"
-import { readEditionTradeInBid } from "@/lib/insights/trade-in-bid-edition"
+import { readEditionOfficialValue, readEditionTradeInBid, tradeInSectionShows } from "@/lib/insights/trade-in-bid-edition"
+import TradeInOfficialValue from "@/components/entity/TradeInOfficialValue"
+import HideAfter from "@/components/ui/HideAfter"
 import { editionDescriptionText } from "@/lib/edition/description"
 import { lookupTopShotFossilRedirect } from "@/lib/edition/fossil-redirect"
 import { lookupCandyEditionAliasRedirect, lookupTopShotEditionAliasRedirect } from "@/lib/edition/alias-redirect"
@@ -2207,22 +2209,45 @@ async function CandyNativeRarityChip({ editionId, tier }: { editionId: string; t
 // "none" → computed, no qualifying sale in a year, so Top Shot gives it no bid value (it cannot be committed);
 // "absent" (not computed yet) and "failed" render nothing — the section is decorative, and a failed read must not
 // read as "no value".
+// 2026-12-18: when the edition is eligible in an auction OPEN NOW, Top Shot's own value leads the section (its own
+// read; a failure or "not eligible" renders nothing). With Top Shot's value on the page, RPC's "no bid value …
+// cannot be committed" sentence is NOT printed — Top Shot is taking the edition, so that sentence would be false.
 async function TopShotTradeInBidSection({ editionId, playerName }: { editionId: string; playerName: string | null }) {
+  // Both readers are bounded and catch their own failures (they answer { kind: "failed" }); neither can reject,
+  // so starting the second before awaiting the first runs them side by side without an unguarded read.
+  const officialRead = readEditionOfficialValue(editionId)
   const read = await readEditionTradeInBid(editionId)
-  if (read.kind === "failed" || read.kind === "absent") return null
+  const official = await officialRead
+  const shows = tradeInSectionShows(read, official)
+  if (!shows.any) return null
   const href = playerName ? `/insights/trade-in-auctions?player=${encodeURIComponent(playerName)}` : "/insights/trade-in-auctions"
-  return (
+  // This page is cached for 30 minutes and rebuilt only on the next visit, so Top Shot's value can be served after
+  // its auction closed. HideAfter takes it down on the reader's clock at the closing time; when it is the ONLY
+  // thing in the section, the whole section goes with it rather than leaving a bare heading.
+  const section = (
     <Section title="Trade-in auction value">
+      {official.kind === "value" ? (
+        <HideAfter until={official.closesAt}>
+          <TradeInOfficialValue
+            value={official.value}
+            auctionTitle={official.auctionTitle}
+            closesAt={official.closesAt}
+            valuesReadAt={official.valuesReadAt}
+            href={href}
+            chipStyle={INSIGHT_CHIP_STYLE}
+          />
+        </HideAfter>
+      ) : null}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
         {read.kind === "value" ? (
           <Link href={href} className="rpc-mono" style={INSIGHT_CHIP_STYLE} data-testid="trade-in-bid-chip">
             ≈ {fmtUsd(read.bid)} bid value per Moment (est.) →
           </Link>
-        ) : (
+        ) : shows.none ? (
           <span className="rpc-mono" style={{ fontSize: 12, color: "var(--rpc-text-muted)" }} data-testid="trade-in-bid-none">
             No sale in the last year that Top Shot&apos;s rule counts, so this edition has no trade-in auction bid value and cannot be committed right now.
           </span>
-        )}
+        ) : null}
       </div>
       {read.kind === "value" ? (
         <div className="rpc-mono" style={{ marginTop: 8, fontSize: 11, color: "var(--rpc-text-muted)", lineHeight: 1.5 }}>
@@ -2232,6 +2257,7 @@ async function TopShotTradeInBidSection({ editionId, playerName }: { editionId: 
       ) : null}
     </Section>
   )
+  return official.kind === "value" && !shows.estimate ? <HideAfter until={official.closesAt}>{section}</HideAfter> : section
 }
 
 async function CandyInsightChips({ externalId }: { externalId: string }) {
