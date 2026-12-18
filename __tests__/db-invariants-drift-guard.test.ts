@@ -989,8 +989,9 @@ const PINS = [
     test: "supabase/tests/analytics_listings_summary.sql",
     // 2026-09-28: Pinnacle Order Book Depth reads pinnacle_live_listings.
     // 2026-10-18: All Day + Golazos read cached_listings_v2 (their v1 rows are Flowty's alone).
+    // 2026-12-18: that arm's dead-listing FMV is one join on edition_fmv_current, not a snapshot probe per edition.
     migration:
-      "supabase/migrations/20261018220225_audit_20261018_analytics_listings_summary_onchain_order_book.sql",
+      "supabase/migrations/20261218235138_audit_20261218_analytics_listings_summary_reads_fmv_from_the_edition_cache.sql",
   },
   {
     fn: "pinnacle_period_comparison",

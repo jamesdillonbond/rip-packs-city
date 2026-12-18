@@ -309,3 +309,124 @@ describe("ListingsDashboard — Top Shot copies listed", () => {
   })
 })
 
+// ── Each section waits only on its own read (2026-12-18) ─────────────────────
+// The two reads were awaited together, so the loan-offers table showed "Loading offers…" for as long
+// as the SUMMARY took (its RPC has a slow tail: mean 1.26 s, max 30 s). A deferred promise per route
+// lets a test hold one read open and assert on the other.
+describe("ListingsDashboard — sections load independently", () => {
+  function deferred() {
+    let resolve: (v: unknown) => void = () => {}
+    const promise = new Promise((r) => { resolve = r })
+    return { promise, resolve }
+  }
+  const OFFER = {
+    listing_resource_id: 1, collection: "topshot", borrower_addr: null, storefront_address: "0xabc", borrower_inferred: false,
+    principal_usd: 225, principal_currency: "DUC", interest_rate: 0.1, apr_pct: 189, term_days: 30, expires_at: null, listed_at: "2026-02-13T00:00:00Z", nft_id: 7620675,
+  }
+  const SUMMARY = { as_of: "2026-12-18T22:00:00Z", marketplace_listings: [{ collection: "allday", count: 32800, min_ask_usd: 0.09, max_ask_usd: 98000, avg_ask_usd: 5, median_ask_usd: 1 }] }
+
+  it("the offers table renders while the summary is STILL IN FLIGHT", async () => {
+    const summary = deferred()
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url).includes("/listings/summary")) { await summary.promise; return { ok: true, status: 200, json: async () => SUMMARY } as any }
+      return { ok: true, status: 200, json: async () => ({ rows: [OFFER] }) } as any
+    }))
+    render(<ListingsDashboard />)
+    // The offer row is on screen...
+    await waitFor(() => expect(document.body.textContent).toContain("7620675"))
+    expect(document.body.textContent).not.toContain("Loading offers…")
+    // ...while the summary-fed sections are honestly still loading: no number, no failure, no empty claim.
+    expect(document.body.textContent).toContain("Loading marketplace data…")
+    expect(document.body.textContent).not.toContain("No marketplace data.")
+    expect(document.body.textContent).not.toContain("Couldn't load")
+    expect(document.querySelector('[data-testid="topshot-listed-census"] [data-census-state]')).toBeNull()
+    summary.resolve(null)
+    await waitFor(() => expect(document.body.textContent).not.toContain("Loading marketplace data…"))
+    expect(document.body.textContent).toContain("32.8k")
+  })
+
+  it("the summary sections render while the OFFERS read is still in flight", async () => {
+    const offers = deferred()
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url).includes("/listings/summary")) return { ok: true, status: 200, json: async () => SUMMARY } as any
+      await offers.promise
+      return { ok: true, status: 200, json: async () => ({ rows: [OFFER] }) } as any
+    }))
+    render(<ListingsDashboard />)
+    await waitFor(() => expect(document.body.textContent).toContain("32.8k"))
+    expect(document.body.textContent).toContain("Loading offers…")
+    expect(document.body.textContent).not.toContain("No open offers match the current filters.")
+    offers.resolve(null)
+    await waitFor(() => expect(document.body.textContent).toContain("7620675"))
+  })
+
+  // ⚠ The EMPTY variants are the ones that bite. With a row on screen the "Loading…" cell is not rendered at
+  // all, so the three tests around these passed with each section still wired to the OTHER read's flag
+  // (three planted defects survived). An empty answer has to choose between "Loading…" and the empty
+  // sentence, which is exactly the choice the flag makes.
+  it("an EMPTY offers answer says so while the summary is still in flight — not 'Loading offers…'", async () => {
+    const summary = deferred()
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url).includes("/listings/summary")) { await summary.promise; return { ok: true, status: 200, json: async () => SUMMARY } as any }
+      return { ok: true, status: 200, json: async () => ({ rows: [] }) } as any
+    }))
+    render(<ListingsDashboard />)
+    await waitFor(() => expect(document.body.textContent).toContain("No open offers match the current filters."))
+    expect(document.body.textContent).not.toContain("Loading offers…")
+    expect(document.body.textContent).toContain("Loading marketplace data…")
+    summary.resolve(null)
+    await waitFor(() => expect(document.body.textContent).toContain("32.8k"))
+  })
+
+  it("an EMPTY summary answer says so while the offers read is still in flight — not 'Loading marketplace data…'", async () => {
+    const offers = deferred()
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url).includes("/listings/summary")) return { ok: true, status: 200, json: async () => ({ as_of: "2026-12-18T22:00:00Z", marketplace_listings: [], topshot_listed_census: null }) } as any
+      await offers.promise
+      return { ok: true, status: 200, json: async () => ({ rows: [OFFER] }) } as any
+    }))
+    render(<ListingsDashboard />)
+    await waitFor(() => expect(document.body.textContent).toContain("No marketplace data."))
+    expect(document.body.textContent).not.toContain("Loading marketplace data…")
+    // The listed-count section has left its skeleton too, and says what it knows (the read failed: null).
+    expect(document.querySelector('[data-testid="topshot-listed-census"] [data-census-state]')?.getAttribute("data-census-state")).toBe("unknown")
+    expect(document.body.textContent).toContain("Loading offers…")
+    offers.resolve(null)
+    await waitFor(() => expect(document.body.textContent).toContain("7620675"))
+  })
+
+  it("a FAILED summary does not turn an empty offers answer into 'couldn't load open offers'", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url).includes("/listings/summary")) return { ok: false, status: 500, json: async () => ({ error: "listings_summary_failed" }) } as any
+      return { ok: true, status: 200, json: async () => ({ rows: [] }) } as any
+    }))
+    render(<ListingsDashboard />)
+    await waitFor(() => expect(document.body.textContent).toContain("Couldn't load marketplace data just now"))
+    await waitFor(() => expect(document.body.textContent).toContain("No open offers match the current filters."))
+    expect(document.body.textContent).not.toContain("Couldn't load open offers")
+  })
+
+  it("a FAILED offers read does not turn an empty summary into 'couldn't load marketplace data'", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url).includes("/listings/summary")) return { ok: true, status: 200, json: async () => ({ as_of: "2026-12-18T22:00:00Z", marketplace_listings: [] }) } as any
+      return { ok: false, status: 503, json: async () => ({ error: "unavailable" }) } as any
+    }))
+    render(<ListingsDashboard />)
+    await waitFor(() => expect(document.body.textContent).toContain("Couldn't load open offers just now"))
+    await waitFor(() => expect(document.body.textContent).toContain("No marketplace data."))
+    expect(document.body.textContent).not.toContain("Couldn't load marketplace data")
+  })
+
+  it("one read failing does not mark the other failed, and does not leave it loading", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url).includes("/listings/summary")) return { ok: false, status: 500, json: async () => ({ error: "listings_summary_failed" }) } as any
+      return { ok: true, status: 200, json: async () => ({ rows: [OFFER] }) } as any
+    }))
+    render(<ListingsDashboard />)
+    await waitFor(() => expect(document.body.textContent).toContain("7620675"))
+    await waitFor(() => expect(document.body.textContent).toContain("Couldn't load marketplace data just now"))
+    expect(document.body.textContent).not.toContain("Couldn't load open offers")
+    expect(document.body.textContent).not.toContain("Loading")
+  })
+})
+

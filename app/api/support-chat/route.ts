@@ -163,6 +163,7 @@ import { REPLY_TO } from "@/lib/emails/sender-identity";
 import { ilikeLiteral } from "@/lib/db/ilike-literal";
 import { shareWalletTotalUsd, type HeldPacksTotal } from "@/lib/dashboard/held-packs";
 import { readLinkedPaniniValue } from "@/lib/panini/linked-value";
+import { TRADE_IN_MOMENT_RULE } from "@/lib/insights/trade-in-moment-rule";
 
 const supabase: any = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -1965,7 +1966,7 @@ function openAuctionsForConcierge(raw: unknown, limit: number): Record<string, u
   if (o.ok !== true || !Array.isArray(o.auctions)) return unavailable;
   return {
     status: "ok",
-    note: "official = Top Shot's OWN bid values for an auction open now (not RPC's estimate). Eligibility is by edition; whether a particular Moment can be committed (locked, in a pack) is decided in the Top Shot app. An auction with values_read_at null has not been read yet: do not say 'none eligible' for it.",
+    note: "official = Top Shot's OWN bid values for an auction open now (not RPC's estimate). Eligibility is by edition. " + TRADE_IN_MOMENT_RULE + " An auction with values_read_at null has not been read yet: do not say 'none eligible' for it.",
     auctions: (o.auctions as Array<Record<string, unknown>>).map((a) => ({
       title: a?.title ?? null,
       closes_at: a?.closes_at ?? null,

@@ -398,7 +398,12 @@ async function attachSerialFmvEstimates(supabase: SupabaseClient, deals: SniperD
 // ─── Top Shot GQL ─────────────────────────────────────────────────────────────
 
 // ─── Top Shot listings from Supabase cache ────────────────────────────────────
-// ts_listings is populated every 5 min by GitHub Actions via Flowty API.
+// ts_listings is rebuilt every few minutes from the Atlas firehose (pg_cron, since
+// 2026-09-07; migration 20260907020428): the Dapper-marketplace listings the feed
+// re-reported in the last 24 h, one row per listing with its serial. It is a WINDOW,
+// about 2 % of the open book (#149) — a pool of recent listings, never a census.
+// (Until 12-18 this line said "populated every 5 min by GitHub Actions via Flowty API",
+// which described the sampler retired on 2026-05-26.)
 // The marketplace/graphql endpoint is Cloudflare-protected from Vercel IPs,
 // so we use the Supabase table as the primary TS feed source.
 
@@ -2407,8 +2412,10 @@ async function computeSniperFeed(opts: {
     // get_topshot_sniper_deals is EDITION-level: serial_number is NULL on
     // every row (verified live 200/200), so an edition row can never satisfy a
     // per-serial predicate. Dropping them is the honest answer - passing them
-    // through is what made "Special serials" a no-op. The UI no longer offers
-    // this control, but the query param is still reachable directly.
+    // through is what made "Special serials" a no-op. The per-listing leg below
+    // DOES carry serials and applies the same filter to its own rows. The UI no
+    // longer offers this control (why: components/sniper/SniperFilterBar.tsx,
+    // re-derived 2026-12-18), but the query param is still reachable directly.
     if (serialFilter === "special" || serialFilter === "jersey") rpcDeals = [];
     return rpcDeals;
   };

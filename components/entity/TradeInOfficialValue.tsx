@@ -9,6 +9,7 @@
 import Link from "next/link"
 import type { CSSProperties } from "react"
 import { fmtUsdCents } from "@/lib/usd-format"
+import { TRADE_IN_MOMENT_RULE } from "@/lib/insights/trade-in-moment-rule"
 
 function fmtPt(iso: string): string | null {
   const d = new Date(iso)
@@ -43,8 +44,8 @@ export default function TradeInOfficialValue({
           end stays true after it. components/ui/HideAfter.tsx removes the block once that time has passed. */}
       <div className="rpc-mono" style={{ marginTop: 8, fontSize: 11, color: "var(--rpc-text-muted)", lineHeight: 1.5 }}>
         {title ? `Trade-in auction: ${title}${/[.!?]$/.test(title) ? "" : "."}` : "A Top Shot trade-in auction."}{" "}
-        {closes ? `Closes ${closes}.` : "Open when this was read."} Top Shot&apos;s own bid value for this edition{read ? `, read ${read}` : ""}. Whether a
-        particular Moment can be committed (locked, or still in a pack) is decided in the Top Shot app. Data from NBA Top Shot.
+        {closes ? `Closes ${closes}.` : "Open when this was read."} Top Shot&apos;s own bid value for this edition{read ? `, read ${read}` : ""}.{" "}
+        {TRADE_IN_MOMENT_RULE} Data from NBA Top Shot.
       </div>
     </div>
   )

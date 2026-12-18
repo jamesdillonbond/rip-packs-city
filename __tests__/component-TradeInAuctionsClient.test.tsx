@@ -189,6 +189,8 @@ describe("TradeInAuctionsClient", () => {
     const block = screen.getByTestId("open-auction-wallet")
     expect(block.textContent).toContain("Trade in: Earn a Tatum Moment")
     expect(block.textContent).toContain("$1,934.50 at Top Shot's own bid values across 4 indexed Moments in 2 eligible editions.")
+    // 2026-12-18: the footnote states Top Shot's published rule, and that RPC makes no listing check.
+    expect(block.textContent).toContain("Eligibility is by edition. Per Top Shot's auction rules, a locked Moment can be bid if its edition qualifies, and a Moment listed for sale has to be delisted first. RPC does not check listings. Data from NBA Top Shot.")
     expect(block.textContent).toContain("Closes Dec 21, 12:00 PM PT.")
     expect(block.textContent).toContain("Data from NBA Top Shot")
     const details = block.querySelector("details")

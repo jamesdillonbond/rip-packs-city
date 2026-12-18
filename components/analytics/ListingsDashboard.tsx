@@ -70,7 +70,11 @@ export default function ListingsDashboard() {
 
   const [summary, setSummary] = useState<ListingsSummaryResponse | null>(null)
   const [offers, setOffers] = useState<LoanOffersResponse | null>(null)
-  const [loading, setLoading] = useState(true)
+  // Per LEG, like the failure flags below (2026-12-18). The two reads were awaited TOGETHER, so the
+  // loan-offers table (a ~50 ms read) sat on "Loading offers…" for as long as the summary took — and
+  // the summary has a slow tail (analytics_listings_summary: mean 1.26 s, max 30 s since August). Each
+  // section now waits only on the read that feeds it.
+  const [loading, setLoading] = useState({ summary: true, offers: true })
   // Per LEG: the two reads back two different tables, and a loan-offers outage
   // must not blank the marketplace snapshot that loaded fine.
   const [loadFailed, setLoadFailed] = useState({ summary: false, offers: false })
@@ -101,7 +105,7 @@ export default function ListingsDashboard() {
 
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
+    setLoading({ summary: true, offers: true })
     const summaryQs = new URLSearchParams()
     if (collectionsQs) summaryQs.set("collections", collectionsQs)
 
@@ -118,22 +122,30 @@ export default function ListingsDashboard() {
     // and the table states "No open offers match the current filters."
     // fetchJson gates the parse on the status, which is exactly what its own
     // header says it exists to do.
-    Promise.all([
-      fetchJson<ListingsSummaryResponse>(`/api/analytics/listings/summary?${summaryQs.toString()}`),
-      fetchJson<LoanOffersResponse>(`/api/analytics/listings/loan-offers?${offersQs.toString()}`),
-    ])
-      .then(([s, o]) => {
+    // fetchJson never rejects, so each `.catch` only catches a programming fault in its own leg.
+    fetchJson<ListingsSummaryResponse>(`/api/analytics/listings/summary?${summaryQs.toString()}`)
+      .then((s) => {
         if (cancelled) return
-        setLoadFailed({ summary: !s.ok, offers: !o.ok })
+        setLoadFailed((f) => ({ ...f, summary: !s.ok }))
         setSummary(s.json)
+      })
+      .catch(() => {
+        if (!cancelled) setLoadFailed((f) => ({ ...f, summary: true }))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading((l) => ({ ...l, summary: false }))
+      })
+    fetchJson<LoanOffersResponse>(`/api/analytics/listings/loan-offers?${offersQs.toString()}`)
+      .then((o) => {
+        if (cancelled) return
+        setLoadFailed((f) => ({ ...f, offers: !o.ok }))
         setOffers(o.json)
       })
       .catch(() => {
-        // fetchJson never rejects, so this only catches a programming fault.
-        if (!cancelled) setLoadFailed({ summary: true, offers: true })
+        if (!cancelled) setLoadFailed((f) => ({ ...f, offers: true }))
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) setLoading((l) => ({ ...l, offers: false }))
       })
 
     return () => {
@@ -335,7 +347,7 @@ export default function ListingsDashboard() {
               {(offers?.rows ?? []).length === 0 ? (
                 <tr>
                   <td colSpan={9} className="py-8 text-center text-sm text-[color:var(--rpc-text-muted)]">
-                    {loading
+                    {loading.offers
                       ? "Loading offers…"
                       : loadFailed.offers
                         ? "Couldn't load open offers just now — this says nothing about what's listed."
@@ -440,7 +452,7 @@ export default function ListingsDashboard() {
             <h2 className="text-lg font-semibold text-[color:var(--rpc-text-primary)]">Top Shot copies listed</h2>
             <p className="text-xs text-[color:var(--rpc-text-muted)]">Top Shot&apos;s own count per edition, summed</p>
           </div>
-          {loading ? (
+          {loading.summary ? (
             <div className="h-20 animate-pulse rounded-xl border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)]" />
           ) : censusState === "whole" && census ? (
             <div className="rounded-xl border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-5" data-census-state="whole">
@@ -509,7 +521,7 @@ export default function ListingsDashboard() {
               {marketplace.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-sm text-[color:var(--rpc-text-muted)]">
-                    {loading
+                    {loading.summary
                       ? "Loading marketplace data…"
                       : loadFailed.summary
                         ? "Couldn't load marketplace data just now — this says nothing about the market."

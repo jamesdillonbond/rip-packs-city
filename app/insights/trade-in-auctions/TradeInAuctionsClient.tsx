@@ -25,6 +25,7 @@ import {
   type BidWallet,
 } from "@/lib/insights/trade-in-bid-board"
 import { fmtUsdCents, type OpenAuctionWallet, type OpenAuctionWalletView } from "@/lib/insights/trade-in-open-auctions"
+import { TRADE_IN_MOMENT_RULE } from "@/lib/insights/trade-in-moment-rule"
 import { fetchJson } from "@/lib/analytics/fetch-json"
 import HideAfter from "@/components/ui/HideAfter"
 import { shortSeriesLabel } from "@/lib/series-label"
@@ -433,8 +434,7 @@ function OpenAuctionWalletBlock({ open }: { open: OpenAuctionWalletView | null }
         </div>
       ))}
       <p style={{ fontSize: 11, color: "var(--rpc-text-muted)", margin: "6px 0 0", lineHeight: 1.5 }}>
-        Eligibility is by edition. Whether Top Shot accepts a particular Moment (locked, or still in a pack) is decided in the Top Shot app. Data from NBA
-        Top Shot.
+        Eligibility is by edition. {TRADE_IN_MOMENT_RULE} Data from NBA Top Shot.
       </p>
     </div>
   )

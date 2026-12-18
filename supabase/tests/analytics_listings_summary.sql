@@ -12,9 +12,12 @@
 --   3. (2026-10-18) All Day + Golazos are counted from cached_listings_v2 (open,
 --      unexpired, not Flowty, not a sold-after-listing ghost), NEVER from their
 --      v1 rows (Flowty's book alone).
+--   4. (2026-12-18) that arm's dead-listing FMV comes from edition_fmv_current in
+--      one join, never a snapshot-history probe per edition; an edition the cache
+--      does not hold, or holds with no price, takes the absolute $100K rule.
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20261018220225_audit_20261018_analytics_listings_summary_onchain_order_book.sql).
+-- (supabase/migrations/20261218235138_audit_20261218_analytics_listings_summary_reads_fmv_from_the_edition_cache.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -31,7 +34,7 @@ CREATE TABLE public.pinnacle_catalog (render_id text PRIMARY KEY, fmv_usd numeri
 CREATE TABLE public.pinnacle_live_listings (nft_id text, render_id text, serial_number int, price_usd numeric, seen_at timestamptz);
 CREATE TABLE public.cached_listings_v2 (listing_resource_id bigint, source text, collection_id uuid, edition_id uuid, price_usd numeric, completed_at timestamptz, expiry_at timestamptz);
 CREATE TABLE public.allday_listings_sold_after_listing (listing_resource_id bigint, source text);
-CREATE TABLE public.fmv_snapshots (edition_id uuid, fmv_usd numeric, computed_at timestamptz);
+CREATE TABLE public.edition_fmv_current (edition_id uuid PRIMARY KEY, fmv_usd numeric);
 
 CREATE OR REPLACE FUNCTION public.analytics_listings_summary(p_collections text[] DEFAULT NULL::text[])
  RETURNS jsonb
@@ -158,9 +161,14 @@ BEGIN
   -- 2026-10-18: All Day + Golazos from the on-chain listing index
   -- (cached_listings_v2): open, priced, unexpired, not Flowty, and not a ghost
   -- (allday_listings_sold_after_listing, the same rule as the All Day market).
-  -- FMV is resolved once per EDITION, not joined per listing through the
-  -- fmv_current view, which would build the whole view; the dead-listing filter
-  -- is the shared one.
+  -- The dead-listing filter is the shared one. Its FMV comes from
+  -- edition_fmv_current (2026-12-18): one pass over an 18 MB table instead of
+  -- an index probe into the snapshot history per listed edition (5,237 probes,
+  -- 32,069 buffers of 39,793 for this arm; 10,002 after). The filter is "ask
+  -- within 50x FMV", so the cache's up-to-a-day correction latency cannot move
+  -- it; an edition whose newest snapshot records no price, or that the cache
+  -- does not hold, takes the absolute $100K rule. Never through the fmv_current
+  -- VIEW, which would build the whole view.
   onchain_l AS MATERIALIZED (
     SELECT CASE c.slug WHEN 'nfl_all_day' THEN 'allday' ELSE 'golazos' END AS coll,
            l.edition_id, l.price_usd
@@ -178,16 +186,6 @@ BEGIN
           WHERE g.listing_resource_id = l.listing_resource_id AND g.source = l.source
        )
   ),
-  onchain_fmv AS MATERIALIZED (
-    SELECT d.edition_id, f.fmv_usd
-      FROM (SELECT DISTINCT edition_id FROM onchain_l WHERE edition_id IS NOT NULL) d
-      LEFT JOIN LATERAL (
-        SELECT s.fmv_usd FROM fmv_snapshots s
-         WHERE s.edition_id = d.edition_id AND s.fmv_usd IS NOT NULL
-         ORDER BY s.computed_at DESC
-         LIMIT 1
-      ) f ON true
-  ),
   onchain AS (
     SELECT
       ol.coll                                                   AS coll,
@@ -197,7 +195,7 @@ BEGIN
       ROUND(AVG(ol.price_usd)::numeric, 2)                      AS avg_v,
       ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY ol.price_usd)::numeric, 2) AS med
     FROM onchain_l ol
-    LEFT JOIN onchain_fmv ef ON ef.edition_id = ol.edition_id
+    LEFT JOIN edition_fmv_current ef ON ef.edition_id = ol.edition_id
     WHERE (ef.fmv_usd IS NOT NULL AND ol.price_usd <= ef.fmv_usd * 50)
        OR (ef.fmv_usd IS NULL AND ol.price_usd < 100000)
     GROUP BY ol.coll
@@ -270,25 +268,33 @@ INSERT INTO public.collections VALUES
 INSERT INTO public.cached_listings VALUES   -- Flowty's v1 rows: must be ignored
   ('aaaaaaaa-0000-0000-0000-000000000001', 1, NULL),
   ('aaaaaaaa-0000-0000-0000-000000000002', 1, NULL);
-INSERT INTO public.fmv_snapshots VALUES
-  ('eeeeeeee-0000-0000-0000-000000000001', 2,  now() - interval '2 days'),
-  ('eeeeeeee-0000-0000-0000-000000000001', 10, now());                     -- latest wins
+INSERT INTO public.edition_fmv_current VALUES
+  ('eeeeeeee-0000-0000-0000-000000000001', 10),     -- the cache's one row per edition
+  ('eeeeeeee-0000-0000-0000-000000000003', NULL);   -- newest snapshot records no price
 INSERT INTO public.cached_listings_v2 VALUES
   (1, 'direct_v2',     'aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 8,   NULL, NULL),
   (2, 'storefront_v2', 'aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 20,  NULL, NULL),
-  (3, 'direct_v2',     'aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 600, NULL, NULL),          -- > 50x the LATEST FMV: dropped
+  (3, 'direct_v2',     'aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 600, NULL, NULL),          -- > 50x the cached FMV: dropped
   (4, 'direct_v2',     'aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 9,   now(), NULL),         -- completed: dropped
   (5, 'flowty',        'aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 9,   NULL, NULL),          -- Flowty: dropped
   (6, 'direct_v2',     'aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 9,   NULL, now() - interval '1 day'), -- expired: dropped
   (7, 'direct_v2',     'aaaaaaaa-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001', 9,   NULL, NULL),          -- ghost: dropped
-  (8, 'storefront_v2', 'aaaaaaaa-0000-0000-0000-000000000002', 'eeeeeeee-0000-0000-0000-000000000002', 3,   NULL, NULL);
+  (8, 'storefront_v2', 'aaaaaaaa-0000-0000-0000-000000000002', 'eeeeeeee-0000-0000-0000-000000000002', 3,   NULL, NULL),          -- Golazos, edition not in the cache: no FMV, under $100K: kept
+  (9, 'storefront_v2', 'aaaaaaaa-0000-0000-0000-000000000002', 'eeeeeeee-0000-0000-0000-000000000003', 5000, NULL, NULL),         -- cached with NO price: the $100K rule, kept (not "50x nothing")
+  (10,'storefront_v2', 'aaaaaaaa-0000-0000-0000-000000000002', 'eeeeeeee-0000-0000-0000-000000000003', 250000, NULL, NULL),       -- cached with NO price, >= $100K: dropped
+  (11,'storefront_v2', 'aaaaaaaa-0000-0000-0000-000000000002', NULL,                                   7,   NULL, NULL);          -- a listing with no edition: no FMV, kept
 INSERT INTO public.allday_listings_sold_after_listing VALUES (7, 'direct_v2');
 
 SELECT _assert_eq((SELECT m->>'count' FROM jsonb_array_elements(public.analytics_listings_summary(ARRAY['allday'])->'marketplace_listings') m WHERE m->>'collection' = 'allday'), '2', 'All Day: only open, unexpired, non-Flowty, non-ghost asks within 50x the latest FMV');
 SELECT _assert_eq((SELECT (m->>'min_ask_usd') || '-' || (m->>'max_ask_usd') FROM jsonb_array_elements(public.analytics_listings_summary(ARRAY['allday'])->'marketplace_listings') m WHERE m->>'collection' = 'allday'), '8.00-20.00', 'All Day min/max from the on-chain book, not the $1 v1 row');
-SELECT _assert_eq((SELECT m->>'count' FROM jsonb_array_elements(public.analytics_listings_summary(ARRAY['golazos'])->'marketplace_listings') m WHERE m->>'collection' = 'golazos'), '1', 'Golazos counted from cached_listings_v2');
+SELECT _assert_eq((SELECT m->>'count' FROM jsonb_array_elements(public.analytics_listings_summary(ARRAY['golazos'])->'marketplace_listings') m WHERE m->>'collection' = 'golazos'), '3', 'Golazos counted from cached_listings_v2: an uncached edition, a cached edition with no price, and a listing with no edition are each kept under $100K');
 SELECT _assert_eq((SELECT count(*)::text FROM jsonb_array_elements(public.analytics_listings_summary(ARRAY['golazos'])->'marketplace_listings') m WHERE m->>'collection' = 'allday'), '0', 'the filter excludes All Day');
 SELECT _assert_eq((SELECT count(*)::text FROM jsonb_array_elements(public.analytics_listings_summary(NULL)->'marketplace_listings') m WHERE m->>'collection' IN ('allday','golazos')), '2', 'one entry each — the v1 rows add no second row');
+
+SELECT _assert_eq((SELECT (m->>'min_ask_usd') || '-' || (m->>'max_ask_usd') FROM jsonb_array_elements(public.analytics_listings_summary(ARRAY['golazos'])->'marketplace_listings') m WHERE m->>'collection' = 'golazos'), '3.00-5000.00', 'Golazos: a no-price edition takes the $100K rule (5,000 kept, 250,000 dropped)');
+-- 4. (2026-12-18) the arm never reads the snapshot history: that table does not exist in this
+--    test, so a body that still probed it would have raised above. Stated, so the property has a name.
+SELECT _assert(to_regclass('public.fmv_snapshots') IS NULL, 'this test runs with NO fmv_snapshots table: the function cannot be reading it');
 
 SELECT '✓ analytics_listings_summary: all assertions passed' AS result;
 

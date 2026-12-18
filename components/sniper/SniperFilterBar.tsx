@@ -241,21 +241,30 @@ export default function SniperFilterBar(props: {
             style={{ width: 72, background: "var(--rpc-surface-raised)", border: "1px solid var(--rpc-border)", borderRadius: "var(--radius-sm)", padding: "6px 8px", color: "var(--rpc-text-primary)", fontFamily: "var(--font-mono)", fontSize: "var(--text-sm)", outline: "none" }}
           />
         </label>
-        {/* SPECIAL-SERIAL SELECT REMOVED 2026-08-01 - it could not be satisfied
-            on ANY collection, so it was a control that visibly did nothing.
-              * Top Shot: the board is served by get_topshot_sniper_deals, which
-                is EDITION-level - serial_number is NULL on 200/200 rows live,
-                so no row can ever be a "special serial". (Its per-listing
-                source, ts_listings, is a dead table: 1 row, frozen 2026-05-15.)
-              * All Day / Pinnacle / Golazos / UFC: `serialFilter` was never
-                even passed to their compute functions in
-                app/api/sniper-feed/route.ts, so it was a no-op by construction.
-            Restoring it needs a real per-listing Top Shot source (the retired
-            topshot-listings-indexer, or a serial-aware RPC). The `serial`
-            query param is still honoured server-side and now honestly returns
-            nothing rather than silently ignoring the filter. The
-            serialFilter/onSerialChange props are intentionally retained so
-            re-enabling is a UI-only change. */}
+        {/* SPECIAL-SERIAL SELECT: removed 2026-08-01, re-derived 2026-12-18, STILL removed —
+            for a different reason than the one written here until 12-18.
+
+            The 08-01 note said Top Shot's per-listing source (ts_listings) was "a dead table: 1 row,
+            frozen 2026-05-15", so no row could carry a serial. That stopped being true on 2026-09-07:
+            ts_listings is rebuilt from the Atlas firehose every few minutes, every row carries a
+            serial (44,785 rows on 12-18: 418 #1s, 316 perfect mints), and the Top Shot leg of
+            /api/sniper-feed has read it since. `?serial=special|jersey` is honoured server-side.
+
+            Why the control is not back, measured 12-18:
+              * The feed's pool is the newest 200 listings (or a team/player/tier/price scope), so the
+                filter as wired would search 200 rows and nearly always answer nothing.
+              * Scoped at the source it would reach 734 headline serials, of which 8 were priced under
+                RPC's serial estimate — all on editions whose estimate is $5 to $29. That is the list
+                the Underpriced #1s board (/insights/underpriced-serials) deliberately leaves out with
+                its $100 floor, because the estimate is coarsest exactly there.
+              * The Sniper would price those rows with its own serial multiplier, the board with
+                serial_fmv_estimate: two estimates for one listing on two pages.
+              * All Day / Pinnacle / Golazos / UFC: `serialFilter` is still not passed to their
+                compute functions, so it would be Top Shot only.
+            Headline serials have one surface, the board. A "browse every #1 listed" view is a
+            different feature (a list, not a deal) and is not built.
+
+            The serialFilter/onSerialChange props stay so a future control is a UI-only change. */}
         <select
           aria-label="Sort deals"
           value={sortBy}

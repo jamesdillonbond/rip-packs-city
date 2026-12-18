@@ -20,7 +20,10 @@ describe("TradeInOfficialValue", () => {
     expect(text).toContain("Trade-in auction: Trade in: Earn a Moment. Closes Mon, Dec 21, 12:00 PM PT.")
     expect(text).toContain("Top Shot's own bid value for this edition, read Fri, Dec 18, 2:56 AM PT.")
     expect(text).not.toMatch(/open now/i)
-    expect(text).toContain("decided in the Top Shot app")
+    // Re-pinned 2026-12-18: Top Shot publishes the rule ("decided in the Top Shot app" said less than it does).
+    expect(text).toContain("a locked Moment can be bid if its edition qualifies")
+    expect(text).toContain("listed for sale has to be delisted first")
+    expect(text).not.toContain("decided in the Top Shot app")
     expect(text).toContain("Data from NBA Top Shot")
     expect(text).not.toContain("est.")
   })
@@ -29,7 +32,7 @@ describe("TradeInOfficialValue", () => {
     render(<TradeInOfficialValue value={1756} auctionTitle={null} closesAt={null} valuesReadAt={null} href="/insights/trade-in-auctions" />)
     expect(screen.getByTestId("trade-in-official-chip").textContent).toContain("$1,756.00")
     const text = screen.getByTestId("trade-in-official").textContent ?? ""
-    expect(text).toContain("A Top Shot trade-in auction. Open when this was read. Top Shot's own bid value for this edition. Whether")
+    expect(text).toContain("A Top Shot trade-in auction. Open when this was read. Top Shot's own bid value for this edition. Per Top Shot's auction rules")
     expect(text).not.toContain("Closes")
     expect(text).not.toContain("read ")
   })
