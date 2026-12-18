@@ -393,7 +393,8 @@ const PINS = [
     // 2026-10-31: a 403/408/429/5xx/no-response is CHALLENGED (re-asked), not a failed run.
     // 2026-11-16: a new drop read before any pack is minted is re-read in 2 h, not parked 30 days.
     // 2026-11-21: a delisted drop's summary 404 is GONE (parked 30 days), not a failed run.
-    migration: "supabase/migrations/20261122031811_audit_20261121_pack_supply_tick_parks_a_delisted_404_drop.sql",
+    // 2026-12-18: the Atlas base (and headers, where it carried a literal) come from atlas_host_routing; re-pinned to the snapshot.
+    migration: "supabase/migrations/20261218180000_audit_20261218_snapshot_atlas_routed_pinned_functions.sql",
   },
   {
     // Added 2026-10-03. Per-edition issuer-held split (in sealed packs vs reserve):
@@ -478,7 +479,8 @@ const PINS = [
     // Added 2026-10-31 (#218). The one pg_net page request + request row (dispatch and retry).
     fn: "atlas_pack_market_request_page",
     test: "supabase/tests/atlas_pack_market_tick.sql",
-    migration: "supabase/migrations/20261101022135_audit_20261031_atlas_pack_market_book.sql",
+    // 2026-12-18: the Atlas base (and headers, where it carried a literal) come from atlas_host_routing; re-pinned to the snapshot.
+    migration: "supabase/migrations/20261218180000_audit_20261218_snapshot_atlas_routed_pinned_functions.sql",
   },
   {
     // Added 2026-10-31 (#218). Drain (403/5xx re-asked up to 3 attempts), a pass is complete only when every page landed, dispatch <=4 pages/product/min.
@@ -505,7 +507,8 @@ const PINS = [
     // dispatcher and the drain's retry.
     fn: "atlas_supply_request_page",
     test: "supabase/tests/atlas_supply_drain.sql",
-    migration: "supabase/migrations/20261009150802_audit_20261009_atlas_supply_retries_a_challenged_page.sql",
+    // 2026-12-18: the Atlas base (and headers, where it carried a literal) come from atlas_host_routing; re-pinned to the snapshot.
+    migration: "supabase/migrations/20261218180000_audit_20261218_snapshot_atlas_routed_pinned_functions.sql",
   },
   {
     // Added 2026-10-03. Atlas EditionService walk for Golazos ('laliga') + Pinnacle
@@ -1801,7 +1804,8 @@ const PINS = [
     // (and retires a withdrawn signature), re-stamps edition_autograph_checks, retries 403 pages.
     fn: "autograph_sweep_tick",
     test: "supabase/tests/autograph_sweep_tick.sql",
-    migration: "supabase/migrations/20261020030228_audit_20261019_editions_autographed_at_from_atlas.sql",
+    // 2026-12-18: the Atlas base (and headers, where it carried a literal) come from atlas_host_routing; re-pinned to the snapshot.
+    migration: "supabase/migrations/20261218180000_audit_20261218_snapshot_atlas_routed_pinned_functions.sql",
   },
   {
     fn: "get_edition_badges_unified",
@@ -4021,7 +4025,8 @@ const PINS = [
     // (7 days was a no-op: shorter than the ~11-day rotation).
     fn: "atlas_edition_verify_dispatch",
     test: "supabase/tests/atlas_edition_verify_dispatch.sql",
-    migration: "supabase/migrations/20261010181823_audit_20261010_edition_verify_incomplete_wait_exceeds_the_rotation.sql",
+    // 2026-12-18: the Atlas base (and headers, where it carried a literal) come from atlas_host_routing; re-pinned to the snapshot.
+    migration: "supabase/migrations/20261218180000_audit_20261218_snapshot_atlas_routed_pinned_functions.sql",
   },
   {
     // Added 2026-10-10 (#101). The independent resolver for Top Shot misattribution candidates:
@@ -4029,7 +4034,8 @@ const PINS = [
     fn: "resolve_topshot_misattrib_via_atlas",
     test: "supabase/tests/resolve_topshot_misattrib_via_atlas.sql",
     // 2026-10-10 (#171): held unknown parallels are queued for the chain lane.
-    migration: "supabase/migrations/20261010183509_audit_20261010_misattrib_resolver_queues_unknown_parallels_for_the_chain.sql",
+    // 2026-12-18: the Atlas base (and headers, where it carried a literal) come from atlas_host_routing; re-pinned to the snapshot.
+    migration: "supabase/migrations/20261218180000_audit_20261218_snapshot_atlas_routed_pinned_functions.sql",
   },
   {
     // Added 2026-10-10 (#18). The public /api/fmv's serial premium: the fitted estimator, one batch

@@ -57,6 +57,10 @@ CREATE TABLE public.atlas_supply_requests (
 
 
 -- >>> BEGIN verbatim atlas_supply_request_page (keep byte-identical to the migration) >>>
+-- 2026-12-18: the Atlas base (and, where the function used a literal, its headers) now come from the routing helpers
+-- (public.atlas_host_routing); these stubs answer the original host.
+CREATE FUNCTION public.atlas_public_base(text, text) RETURNS text LANGUAGE sql AS $$ SELECT 'https://api.production.atlas.dapperlabs.com/public/atlas.v1.'::text $$;
+CREATE FUNCTION public.atlas_market_headers(text) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;
 CREATE OR REPLACE FUNCTION public.atlas_supply_request_page(p_product text, p_offset integer, p_attempt integer)
  RETURNS bigint
  LANGUAGE plpgsql
@@ -67,9 +71,9 @@ DECLARE
   v_req bigint;
 BEGIN
   v_req := net.http_post(
-    url     := 'https://api.production.atlas.dapperlabs.com/public/atlas.v1.EditionService/SearchEditions',
+    url     := public.atlas_public_base(p_product, 'atlas_supply_request_page') || 'EditionService/SearchEditions',
     body    := jsonb_build_object('product', p_product, 'limit', '100', 'offset', p_offset::text),
-    headers := '{"content-type":"application/json","connect-protocol-version":"1","origin":"https://nbatopshot.com","referer":"https://nbatopshot.com/","user-agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36"}'::jsonb,
+    headers := CASE WHEN p_product = 'nba' THEN public.atlas_market_headers('nba') ELSE '{"content-type":"application/json","connect-protocol-version":"1","origin":"https://nbatopshot.com","referer":"https://nbatopshot.com/","user-agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36"}'::jsonb END::jsonb,
     timeout_milliseconds := 30000);
   INSERT INTO public.atlas_supply_requests (request_id, product, offset_at, attempt)
   VALUES (v_req, p_product, p_offset, p_attempt);

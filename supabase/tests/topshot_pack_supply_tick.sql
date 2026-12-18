@@ -131,6 +131,10 @@ CREATE INDEX IF NOT EXISTS topshot_atlas_pack_requests_open_idx
 -- <<< END table DDL <<<
 
 -- >>> BEGIN verbatim topshot_pack_supply_tick (keep byte-identical to the migration) >>>
+-- 2026-12-18: the Atlas base (and, where the function used a literal, its headers) now come from the routing helpers
+-- (public.atlas_host_routing); these stubs answer the original host.
+CREATE FUNCTION public.atlas_public_base(text, text) RETURNS text LANGUAGE sql AS $$ SELECT 'https://api.production.atlas.dapperlabs.com/public/atlas.v1.'::text $$;
+CREATE FUNCTION public.atlas_market_headers(text) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;
 CREATE OR REPLACE FUNCTION public.topshot_pack_supply_tick(p_budget integer DEFAULT 2)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -139,8 +143,8 @@ CREATE OR REPLACE FUNCTION public.topshot_pack_supply_tick(p_budget integer DEFA
 AS $function$
 DECLARE
   v_started   timestamptz := clock_timestamp();
-  v_url       constant text := 'https://api.production.atlas.dapperlabs.com/public/atlas.v1.DistributionService/';
-  v_headers   constant jsonb := '{"content-type":"application/json","connect-protocol-version":"1","origin":"https://nbatopshot.com","referer":"https://nbatopshot.com/","user-agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36"}'::jsonb;
+  v_url       constant text := public.atlas_public_base('nba', 'topshot_pack_supply_tick') || 'DistributionService/';
+  v_headers   constant jsonb := public.atlas_market_headers('nba')::jsonb;
   r           record;
   d           record;
   v_body      jsonb;

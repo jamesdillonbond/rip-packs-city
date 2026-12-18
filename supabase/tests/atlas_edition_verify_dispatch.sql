@@ -27,6 +27,9 @@ CREATE TABLE public.topshot_atlas_edition_verified (atlas_edition_id text PRIMAR
 CREATE TABLE public.topshot_atlas_market_requests (request_id bigint, product text, offset_at int, error text,
   drained_at timestamptz, dispatched_at timestamptz DEFAULT now());
 
+-- 2026-12-18: the Atlas base (and, where the function used a literal, its headers) now come from the routing helpers
+-- (public.atlas_host_routing); these stubs answer the original host.
+CREATE FUNCTION public.atlas_public_base(text, text) RETURNS text LANGUAGE sql AS $$ SELECT 'https://api.production.atlas.dapperlabs.com/public/atlas.v1.'::text $$;
 CREATE OR REPLACE FUNCTION public.atlas_edition_verify_dispatch(p_max integer DEFAULT 2)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -73,7 +76,7 @@ BEGIN
      LIMIT GREATEST(p_max, 0)
   LOOP
     v_req := net.http_post(
-      url := 'https://api.production.atlas.dapperlabs.com/public/atlas.v1.MarketplaceService/SearchMarketplaceTransactions',
+      url := public.atlas_public_base('nba', 'atlas_edition_verify_dispatch') || 'MarketplaceService/SearchMarketplaceTransactions',
       body := jsonb_build_object('product', 'nba', 'editionId', r.atlas_edition_id, 'limit', 200),
       headers := public.atlas_market_headers('nba'),
       timeout_milliseconds := 20000);

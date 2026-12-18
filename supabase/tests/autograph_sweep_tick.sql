@@ -41,12 +41,15 @@ CREATE TABLE public.autograph_sweep_requests (
   rows_seen integer, rows_written integer, error text);
 
 -- >>> BEGIN verbatim autograph_sweep_tick (keep byte-identical to the migration) >>>
+-- 2026-12-18: the Atlas base (and, where the function used a literal, its headers) now come from the routing helpers
+-- (public.atlas_host_routing); these stubs answer the original host.
+CREATE FUNCTION public.atlas_public_base(text, text) RETURNS text LANGUAGE sql AS $$ SELECT 'https://api.production.atlas.dapperlabs.com/public/atlas.v1.'::text $$;
 CREATE OR REPLACE FUNCTION public.autograph_sweep_tick(p_pages_per_product integer DEFAULT 2)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public, pg_temp
-AS $fn$
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
 DECLARE
   v_started  timestamptz := clock_timestamp();
   r          record;
@@ -163,7 +166,7 @@ BEGIN
     LOOP
       INSERT INTO public.autograph_sweep_requests (request_id, product, page_offset, cycle_started_at)
       VALUES (net.http_post(
-                url := 'https://api.production.atlas.dapperlabs.com/public/atlas.v1.EditionService/SearchEditions',
+                url := public.atlas_public_base(s.product, 'autograph_sweep_tick') || 'EditionService/SearchEditions',
                 body := jsonb_build_object('product', s.product, 'limit', '100', 'offset', r.page_offset::text),
                 headers := public.atlas_market_headers(s.product),
                 timeout_milliseconds := 30000),
@@ -188,7 +191,7 @@ BEGIN
     'dispatched', v_dispatched, 'errors', to_jsonb(v_errors),
     'duration_ms', (extract(epoch FROM clock_timestamp() - v_started) * 1000)::int);
 END;
-$fn$;
+$function$;
 -- <<< END verbatim autograph_sweep_tick <<<
 
 -- ── fixtures ────────────────────────────────────────────────────────────────

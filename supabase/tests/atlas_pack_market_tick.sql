@@ -143,7 +143,11 @@ BEGIN
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.atlas_pack_market_request_page(p_product text, p_offset integer, p_attempt integer, p_pass timestamptz)
+-- 2026-12-18: the Atlas base (and, where the function used a literal, its headers) now come from the routing helpers
+-- (public.atlas_host_routing); these stubs answer the original host.
+CREATE FUNCTION public.atlas_public_base(text, text) RETURNS text LANGUAGE sql AS $$ SELECT 'https://api.production.atlas.dapperlabs.com/public/atlas.v1.'::text $$;
+CREATE FUNCTION public.atlas_market_headers(text) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;
+CREATE OR REPLACE FUNCTION public.atlas_pack_market_request_page(p_product text, p_offset integer, p_attempt integer, p_pass timestamp with time zone)
  RETURNS bigint
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -154,11 +158,9 @@ DECLARE
   v_site text := CASE p_product WHEN 'nfl' THEN 'https://nflallday.com' ELSE 'https://nbatopshot.com' END;
 BEGIN
   v_req := net.http_post(
-    url     := 'https://api.production.atlas.dapperlabs.com/public/atlas.v1.DistributionService/SearchDistributions',
+    url     := public.atlas_public_base(p_product, 'atlas_pack_market_request_page') || 'DistributionService/SearchDistributions',
     body    := jsonb_build_object('product', p_product, 'limit', '100', 'offset', p_offset::text),
-    headers := jsonb_build_object('content-type', 'application/json', 'connect-protocol-version', '1',
-                 'origin', v_site, 'referer', v_site || '/',
-                 'user-agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36'),
+    headers := public.atlas_market_headers(p_product),
     timeout_milliseconds := 30000);
   INSERT INTO public.atlas_pack_market_requests (request_id, product, offset_at, attempt, pass_started_at)
   VALUES (v_req, p_product, p_offset, p_attempt, p_pass);

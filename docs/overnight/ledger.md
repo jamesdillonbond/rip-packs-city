@@ -12,6 +12,28 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 9:56 AM PT — 🗄 Atlas host and headers now come from one routing table (`atlas_host_routing`); 24 Top Shot functions read it; NOTHING moved yet (claude.ai cloud chat)
+
+**Why.** Trevor 9:27 AM PT: "Keep going. Don't stop until nothing is left open. Make decisions based upon what's best for our users and for RPC long term." One of the three open items was the 28 older Atlas functions still on `api.production.atlas.dapperlabs.com` with a browser User-Agent, while Top Shot's builder page documents `nbatopshot.com/api/atlas/public` and asks for a User-Agent naming the tool. Dated sample, 24 h to 12-18 9:45 AM PT: 6–7 % of requests on the older host are answered 403 on every lane (editions 390 of 5,752; market:nba 294 of 5,078; pack summaries 170 of 2,496); the three lanes already on the documented mount had 0 × 403.
+
+**What shipped (🗄 `20261218175338`, applied 9:53 AM PT; the file header's "~10:00 AM PT" is 7 minutes late).**
+- `public.atlas_host_routing (lane, product) → base_url, named_ua`. `base_url` is CHECKed to the two known bases. RLS on, no anon/authenticated grant.
+- `atlas_public_base(product, lane)`: that lane's base, the older host when no row says otherwise. `atlas_named_ua(product)`: the `('*', product)` row. Both SECURITY DEFINER, EXECUTE for postgres / service_role / cron_heavy only.
+- `atlas_market_headers(product)`: same answer as before unless `atlas_named_ua(product)` is true, then the named `RipPacksCity/1.0` header set with no origin/referer.
+- 24 functions spliced in place (md5 premise on each live body, exact occurrence counts, md5 of each result asserted): the host literal became `atlas_public_base(<product>, '<function name>') || '…'`, and the four functions that carried a header literal now call `atlas_market_headers`. The four functions on other products only (`allday_resolve_unmapped_via_atlas`, `atlas_allday_nfts_by_owner_begin`, `atlas_disney_begin`, `pinnacle_sale_serials_tick`) were not touched.
+- Six of the 24 have a DB pin. Their resulting definitions are in the unapplied snapshot `20261218180000_audit_20261218_snapshot_atlas_routed_pinned_functions.sql` (the documented re-pin recipe); the six pins and their six registry rows now name it.
+
+**No behaviour change on apply.** All 25 seeded rows hold the older host and `named_ua = false`; the migration's own closing check compares the helpers' answers with the literals they replaced.
+
+**Checks.**
+- Local Postgres, before the apply: 24 routed, 25 rows; flipping one row changes only that lane and product; a bad base is refused by the CHECK; a second run refuses (md5 premise); the six pins exit 0; the pack-supply pin goes red when its stub answers the mount, so the function does read the helper.
+- Production, after: 24 seeded lanes each read `atlas_public_base(` and carry no host literal; migration text md5 on production = the committed file (`35020a9d…`); snapshot bodies' `md5(prosrc)` = production's for all six; anon EXECUTE false, cron_heavy true; `check_secdef_anon_exec_drift()` 0.
+- First ticks after the apply (9:53:30–9:54:43 AM PT): 26 pg_net responses, all 200; 29 cron runs succeeded, 0 failed. Statement-timeout kills since 6 AM PT: 0.
+
+**Revert.** `UPDATE public.atlas_host_routing SET base_url = 'https://api.production.atlas.dapperlabs.com/public/atlas.v1.', named_ua = false;` puts every lane back on the older host and headers with no DDL (today it is a no-op: nothing has moved). To remove the indirection itself, re-apply each function from the migration that last defined it and point the six registry rows back; the table and helpers can stay.
+
+**Next.** Lanes move one row at a time, each with its own entry here.
+
 ### 2026-12-18 · 9:17 AM PT — inbox: Dependabot #41/#42 filing marked RESOLVED (fixed in `dfb7b1e`, live with the `9610811` deploy) (Claude Code, attended, docs only)
 - Revert: `git revert <this sha>`.
 

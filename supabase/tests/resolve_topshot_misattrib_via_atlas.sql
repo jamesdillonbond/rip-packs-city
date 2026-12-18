@@ -38,6 +38,9 @@ CREATE TABLE public._runs (pipeline text, ok boolean, extra jsonb);
 CREATE FUNCTION public.log_pipeline_run(text, timestamptz, integer, integer, integer, boolean, text, text, text, text, jsonb)
   RETURNS void LANGUAGE sql AS $$ INSERT INTO public._runs VALUES ($1, $6, $11) $$;
 
+-- 2026-12-18: the Atlas base (and, where the function used a literal, its headers) now come from the routing helpers
+-- (public.atlas_host_routing); these stubs answer the original host.
+CREATE FUNCTION public.atlas_public_base(text, text) RETURNS text LANGUAGE sql AS $$ SELECT 'https://api.production.atlas.dapperlabs.com/public/atlas.v1.'::text $$;
 CREATE OR REPLACE FUNCTION public.resolve_topshot_misattrib_via_atlas(p_max integer DEFAULT 2)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -121,7 +124,7 @@ BEGIN
        LIMIT GREATEST(p_max, 0)
     LOOP
       v_req := net.http_post(
-        url := 'https://api.production.atlas.dapperlabs.com/public/atlas.v1.MarketplaceService/SearchMarketplaceTransactions',
+        url := public.atlas_public_base('nba', 'resolve_topshot_misattrib_via_atlas') || 'MarketplaceService/SearchMarketplaceTransactions',
         body := jsonb_build_object('product', 'nba', 'nftId', r.nft_id, 'limit', 50),
         headers := public.atlas_market_headers('nba'),
         timeout_milliseconds := 20000);
