@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 11:09 AM PT — verified on production: Fast Break field recap, footer credit; Top Shot lanes 54 minutes on the documented mount (claude.ai cloud chat, docs only)
+
+- **`643dcaa` built READY at 11:00 AM PT; CI, Smoke Tests and E2E DOM Smoke green.** The 11:00 AM entry's exit is met, read from the served HTML signed out at 11:06 AM PT:
+  - `/nba-top-shot/fast-break`: "How the field did", Classic, four finished nights — Dec 17 36% (657 of 1,828), Dec 16 84% (1,629 of 1,950), Dec 15 92% (1,690 of 1,842), Dec 14 77% (1,246 of 1,620) — under the sign-in card.
+  - `?mode=pro`: Dec 17 62% (505 of 813), Dec 16 60%, Dec 15 78%, Dec 14 52%, each with its fielding rule.
+  - The footer credit line is in the page.
+- **Moved lanes, 10:15 to 11:08 AM PT under the named User-Agent:** 739 of 739 answered requests were 200 (up to 22 in one second); 0 failed pipeline runs since the first move at 10:03 AM PT; `check_edge_fn_http_failures` reads info on every row; statement-timeout kills since 6 AM PT: 0.
+- **The 24-hour watch has an owner:** a one-time scheduled task on 12-19 at 10:37 AM PT reads the same tables and writes its verdict into the Project doc `claude/topshot-build-context-probe-2026-12-16.md`. It changes nothing.
+- Revert: not applicable (a record).
+
 ### 2026-12-18 · 11:00 AM PT — Fast Break "How the field did" panel; site-wide "Data from NBA Top Shot" credit (claude.ai cloud chat)
 
 **Why.** Trevor 9:27 AM PT: "Keep going. Don't stop until nothing is left open." Two of the open items were Fast Break field data and the builder page's credit rule (decision record: `docs/strategy/topshot-builder-rules-2026-12-18.md`).
