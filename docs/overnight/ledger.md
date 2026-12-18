@@ -12,6 +12,20 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 6:13 AM PT — 🗄 migration — All Day `get_team_squeeze` prices each team edition's floor per edition, not by sorting the whole live book (ready-queue item 2; Claude Code cloud, attended)
+
+- **Why.** The All Day arm joined `allday_edition_floor_ask` (DISTINCT ON over every live All Day listing). The planner cannot parameterize it, so every team page sorted 33,548 listings (6,055 buffers) to price ~160 editions. The 8 s cap fires only under estate IO saturation: 4 of the 6 degrades in 24 h fell 11:59 AM–12:33 PM PT 12-17, beside job 1033's kill. Reads sampled 12-18 6:10 AM PT ran ~3,700/s at 1.6 ms each, against 0.26 ms lifetime.
+- **What.** New partial index `idx_cl_v2_edition_active_price` (built CONCURRENTLY, 3.5 MB). The function body is spliced with an md5 guard (base `e538f896…` → `b7f460d6…`): per-edition `min(price_usd)` over the view's exact predicate. The view itself is untouched.
+- **Proof.**
+  - Population equivalence: 6,190 editions, 4,741 priced both ways, 0 mismatches.
+  - Output md5 byte-identical before/after for 6 teams × 50 rows.
+  - Buffers 7,342 → 2,825 per call (floor leg 6,055 → 1,546, index-only); the largest team (241 editions) stays ~2.4k.
+  - anon exec false before and after.
+- **Not fixed:** the estate IO ceiling itself.
+- **Watch:** "team squeeze get_team_squeeze failed" in runtime logs over the next 48 h.
+- **Revert:** re-apply the body from `20261027040640_audit_20261026_allday_team_squeeze.sql`, then `DROP INDEX CONCURRENTLY IF EXISTS public.idx_cl_v2_edition_active_price;`
+- File: `supabase/migrations/20261218141255_audit_20261218_allday_team_squeeze_floor_per_edition.sql`.
+
 ### 2026-12-18 · 6:01 AM PT — overnight pass, OFF-HOURS monitor-mode: 0 shipped; #266 closure retracted; All Day team-squeeze timeouts filed; 12-17 fleet-dark sign-up gap (docs only, scheduled task)
 
 - **Mode:** fired 6:01 AM PT (DB clock), one minute past the 00:00–06:00 window → monitor-mode, queue only. No 12-17 night pass: the scheduled fleet failed all of 12-17 on `USAGE_LIMIT_REACHED` (monitor filing `2026-12-18T1405Z`).
