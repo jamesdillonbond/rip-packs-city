@@ -3549,3 +3549,13 @@ Restricting a wallet's `moment_acquisitions` to the Moments it still holds (`wal
 - This is the mirror of the 09-25 rule above (a helper in a predicate re-runs per row): there the fix was to make the value a one-time InitPlan array; here the array is already one value and the cost is the per-row membership test.
 - No index was added: at 500 ids an index on `external_id` costs more buffers than one pass of a 261-page table.
 
+## 2026-12-18 — a per-key probe into `fmv_snapshots` inside a READ function is its cold-cache cost; join `edition_fmv_current` when the use tolerates a day (claude.ai cloud chat)
+
+`analytics_listings_summary` (the Order Book Depth card and `/analytics/listings`): pg_stat_statements since 08-12 — 19,350 calls, **mean 1,258 ms, 848 ms of it block READ time** (1,705 blocks from disk per call), max 29,974 ms. Timed the same afternoon: 3,872 ms cold, 305 ms warm. The duration was never the query plan; it was how many RANDOM blocks a cold call needs.
+
+- **Where they were:** the All Day + Golazos arm resolved an FMV for its dead-listing filter with `LEFT JOIN LATERAL (SELECT … FROM fmv_snapshots WHERE edition_id = d.edition_id ORDER BY computed_at DESC LIMIT 1)` — 5,237 probes, **32,069 of the arm's 39,793 buffers**, each probe a few index pages plus a heap page somewhere in a year partition.
+- **The change (`audit_20261218_analytics_listings_summary_reads_fmv_from_the_edition_cache`):** one `LEFT JOIN edition_fmv_current` — 10,002 buffers for the arm, 2,260 of them one sequential pass of an 18 MB table. Warm it is slightly SLOWER (328 ms vs 206 ms for the arm: hashing 98k rows); it was shipped for the cold case, which is the one users wait on, and judged on buffers, not on the warm timing.
+- **Why the cache is allowed here and not everywhere:** the FMV is used only for "ask within 50× FMV". The cache's known staleness (an in-place correction is not re-read until the 2:36 AM reconcile — 170 rows were in that state at 3:25 PM PT: 161 Panini, 9 Top Shot, $584 absolute in all) cannot move a 50× test. A board that SHOWS the FMV still needs the considerations in the `edition_fmv_current` table comment.
+- **Equivalence was measured on the KEPT set, not assumed:** 5,237 editions, FMV differs on 7, kept listings 36,772 by both rules, 0 kept differently. Not identical by construction (an edition whose newest snapshot has no price now takes the $100K rule) and the migration header says so.
+- **Read `shared_blk_read_time / calls` before blaming a plan.** When most of a mean is read time, the lever is blocks touched, and the cheapest blocks are sequential ones.
+

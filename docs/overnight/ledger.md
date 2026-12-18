@@ -12,6 +12,32 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 3:53 PM PT — the four items left open at 3:20 PM: the listings page's slow load, two stale comments, the Sniper special-serial premise, and which Moments can be bid in a trade-in auction (claude.ai cloud chat)
+
+Trevor, 3:20 PM PT: "Don't stop until there's nothing left open." Each item below is closed by a change or by a decision with its numbers.
+
+**1. `/analytics/listings` could sit on "Loading…" for half a minute. Two changes.**
+- **🗄 `20261218235138` (applied 3:51 PM PT; file in this push, because its pin's registration is a `__tests__` edit and the pointer guard would red `main` on the file alone).** `analytics_listings_summary`: the All Day + Golazos arm took the FMV for its "ask within 50× FMV" filter from one `fmv_snapshots` index probe per listed edition — 5,237 probes, 32,069 of the arm's 39,793 buffers. It now joins `edition_fmv_current` once: 10,002 buffers. pg_stat_statements since 08-12: 19,350 calls, mean 1,258 ms, **848 ms of it disk reads**; timed today 3,872 ms cold and 305 ms warm, so the cost was the cold blocks, not the plan. Literal DDL built from the pin (pin = live proven by md5 first); pin re-pointed, 3 of 3 planted defects red.
+  - **Equivalence, measured before the apply on the kept set:** 5,237 editions, FMV differs on 7; 38,072 listings; kept 36,772 by both rules, 0 kept differently. **After the apply, on production:** All Day 32,855 asks (avg $17.55, median $1.00) and Golazos 3,918 (avg $64.92, median $2.00), identical to the read one minute before. Not identical by construction — an edition whose newest snapshot has no price now takes the $100K rule — and the header says so.
+  - Warm, the arm is slightly slower (328 ms vs 206 ms). It was shipped for the cold call and judged on buffers.
+- **`ListingsDashboard`: each section waits only on its own read.** The two reads were awaited together, so the loan-offers table waited on the summary. Loading and failure are now per read.
+
+**2. Two code comments described the listings feed as it was in May.** `components/sniper/SniperFilterBar.tsx` and `app/api/sniper-feed/route.ts` rewritten. Comments only; the 12-18 ratchet covers rendered source and neither sentence was rendered.
+
+**3. The Sniper special-serial select: re-derived, and it stays removed — for the measured reason, not the one recorded.** The 08-01 note said Top Shot had no per-listing source. It has had one since 09-07: `ts_listings`, 44,785 rows today, every one with a serial (418 #1s, 316 perfect mints), and the feed honours `?serial=special`. But the feed's pool is the newest 200 listings; scoped at the source the filter would reach 734 headline serials, of which **8** were priced under RPC's serial estimate, all on editions estimated at $5 to $29 — the slice `/insights/underpriced-serials` leaves out on purpose with its $100 floor — and the Sniper and that board would price one listing with two different serial estimates. Headline serials keep one surface. (Checked on the way: the board's 1 row against the window's 8 is its stated floor, not a gap.)
+
+**4. Trade-in auctions, eligibility by Moment.** Top Shot's support article "NBA Top Shot Trade-In Auctions" answers what three RPC surfaces called "decided in the Top Shot app": a locked Moment can be bid if it qualifies; a Moment listed for sale cannot until it is delisted; the bid value is set at open and holds (what RPC measured over 31 hours on 12-18). The edition page, the wallet arm and the concierge now state that through one constant, `lib/insights/trade-in-moment-rule.ts`, with "RPC does not check listings" in the sentence. Eligible totals stay by edition.
+
+**Checks.** Whole-tree `tsc` exit 0 · lint ratchet 150 (baseline 150) · `ci:guards` 6/6 · 306 guard files and 54 pin / migration files ✓ · 56 related files ✓ · component coverage gate ✓ run alone (90.89 / 82.64 / 89.42 / 94.21) · **12 of 12 planted defects red** in the new code — after 3 survived the first version of the dashboard tests (with a row on screen the "Loading…" cell is never rendered, so the flag under test was never consulted; the empty-answer tests that consult it are the ones added). anon and authenticated EXECUTE false on the function, drift check 0. Statement-timeout kills since 6 AM PT: 0.
+
+**Seen, measured, not mine and not touched.** `check_edition_fmv_current_source_drift(1)` read 50 (its cap) at 3:25 PM PT; the true count was **170 rows — 161 Panini, 9 Top Shot, $584 absolute in all, largest $43.73** — snapshots rewritten in place today (Panini `_compblend`, Top Shot `_bidfloor`) that the cache will not re-read until the 2:36 AM PT reconcile. That is the documented, bounded class; the check's "ban at zero" is true once a day. It does not touch the change above (a 50× filter). Whoever next points a board that SHOWS a price at the cache should read that number first.
+
+**Still not mine to close.** The note to Top Shot and the request to Supabase Support (both drafted in `docs/strategy/topshot-builder-rules-2026-12-18.md`; the builder page names no contact, so where the first goes is Trevor's call). The 12-19 10:37 AM PT read runs on its own.
+
+**Revert.** Code: `git revert` the code commit of this entry (message: "listings page sections load independently"). DB: re-apply `analytics_listings_summary` from `20261018220225` and point the pin's registration back at it.
+
+**Watch.** Exit: over the next week the function's mean block reads per call fall from 1,705 (pg_stat_statements delta from 12-18 3:51 PM PT; read `shared_blks_read` and `shared_blk_read_time`, not the lifetime mean). Falsifier: All Day or Golazos Order Book Depth counts moving by more than normal listing churn against the old rule, or a kill on this function.
+
 ### 2026-12-18 · 3:18 PM PT — ✅ verification: the Top Shot listed counts are whole and on production (claude.ai cloud chat; no change shipped by this entry)
 
 Closes the watches in the 1:50 PM and 2:35 PM entries as far as today can. Code commit `873b2e7`: build READY 2:59 PM PT; CI, E2E DOM Smoke, Smoke Tests and Cadence type-check all green.
