@@ -60,6 +60,12 @@ export type BidRow = {
   bid_minus_ask: number | null
   /** "NBA" | "WNBA"; null when the set is unknown (never guessed). */
   league: "NBA" | "WNBA" | null
+  /**
+   * Top Shot's OWN bid value for this edition in an auction that is open now (lib/insights/trade-in-open-auctions.ts).
+   * Absent / null = not eligible in an open auction, or that read did not complete: either way no claim is made.
+   */
+  official_value?: number | null
+  official_auction?: string | null
 }
 
 export type BidWalletTier = { tier: string; moments: number; with_value: number; total: number }

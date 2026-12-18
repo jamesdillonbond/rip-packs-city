@@ -35,6 +35,17 @@ export function fmtUsdWhole1000(n: number | null | undefined): string {
 }
 
 /**
+ * USD to the cent at EVERY size ("$952.50", "$1,756.00") — for a figure someone else publishes and counts to the
+ * cent (Top Shot's own trade-in bid value), where rounding would misquote it. Em-dash for null / undefined /
+ * non-finite (never a fake "$0").
+ */
+export function fmtUsdCents(n: number | null | undefined): string {
+  const neg = usdSignFirst(n, fmtUsdCents); if (neg !== null) return neg
+  if (n == null || !Number.isFinite(Number(n))) return "—"
+  return "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+/**
  * NEGATIVE USD RENDERS SIGN-FIRST: "-$50.34", never "$-50.34" (Trevor,
  * 2026-09-25, #137 b — this replaces the old "$-" house convention).
  *

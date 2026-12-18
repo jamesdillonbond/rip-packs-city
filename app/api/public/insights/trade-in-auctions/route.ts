@@ -36,6 +36,12 @@ import {
   type BidRow,
   type BidSort,
 } from "@/lib/insights/trade-in-bid-board"
+import {
+  annotateOfficialValues,
+  fetchOpenAuctionsWallet,
+  openAuctionWalletToShow,
+  type OpenAuctionWalletView,
+} from "@/lib/insights/trade-in-open-auctions"
 
 const RULE = "median of the edition's sales in the last 30 days or its last 10 sales (whichever is more), under a year old, one per buyer, sell-backs excluded"
 
@@ -48,6 +54,19 @@ export async function GET(req: NextRequest) {
     const wallet = normalizeFlowAddress(walletRaw)
     // a malformed address is refused, never answered with an empty wallet
     if (!wallet) return NextResponse.json({ error: "wallet must be a Flow 0x address", code: "bad_request" }, { status: 400 })
+    // The open-auction read runs beside the wallet read and is its own panel: its failure is reported as
+    // `open_auctions.ok = false` and never fails (or empties) the wallet answer.
+    const openRead: Promise<OpenAuctionWalletView> = boundedRead(
+      fetchOpenAuctionsWallet(supabase as never, wallet),
+      "insights/trade-in-auctions wallet open-auctions",
+      8000,
+    )
+      .then((r): OpenAuctionWalletView =>
+        r.error || !r.data
+          ? { ok: false }
+          : { ok: true, wallet_has_moments: r.data.wallet_has_moments, auctions: openAuctionWalletToShow(r.data, Date.now()) },
+      )
+      .catch((): OpenAuctionWalletView => ({ ok: false }))
     let result
     try {
       result = await boundedRead(fetchBidWallet(supabase as never, wallet), "insights/trade-in-auctions wallet", 8000)
@@ -55,6 +74,7 @@ export async function GET(req: NextRequest) {
       return boardUnavailable(e, "insights/trade-in-auctions wallet")
     }
     if (result.error || !result.data) return boardUnavailable(result.error, "insights/trade-in-auctions wallet")
+    const openAuctions = await openRead
     const res = NextResponse.json({
       meta: {
         fetched_at: new Date().toISOString(),
@@ -65,6 +85,7 @@ export async function GET(req: NextRequest) {
         elapsed_ms: Date.now() - startedAt,
       },
       wallet: result.data,
+      open_auctions: openAuctions,
     })
     res.headers.set("Cache-Control", "no-store")
     return res
@@ -85,7 +106,8 @@ export async function GET(req: NextRequest) {
     return boardUnavailable(e, "insights/trade-in-auctions")
   }
   if (result.error || !result.data) return boardUnavailable(result.error, "insights/trade-in-auctions")
-  const rows = result.data as BidRow[]
+  // Top Shot's own value for rows eligible in an open auction. A failed annotate leaves the rows as they are.
+  const rows = await annotateOfficialValues(supabase as never, result.data as BidRow[])
 
   const elapsedMs = Date.now() - startedAt
   console.log(`[public/insights/trade-in-auctions] returned=${rows.length} player=${player || "-"} sort=${sort} min_bid=${minBid} league=${league} set=${set || "-"} elapsedMs=${elapsedMs}`)

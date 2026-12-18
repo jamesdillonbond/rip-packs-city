@@ -48,7 +48,7 @@ describe("OpenAuctionsPanel", () => {
     render(<OpenAuctionsPanel auctions={[auction()]} />)
     const rows = screen.getByTestId("open-auctions").querySelectorAll("tbody tr")
     expect(rows).toHaveLength(2)
-    expect(rows[0].textContent).toContain("$1,756")
+    expect(rows[0].textContent).toContain("$1,756.00")
     expect(rows[0].textContent).toContain("$2,100")
     expect(rows[1].textContent).toContain("$59.50")
     expect(rows[1].textContent).toContain("Vortex")

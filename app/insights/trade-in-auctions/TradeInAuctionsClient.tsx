@@ -24,6 +24,7 @@ import {
   type BidSort,
   type BidWallet,
 } from "@/lib/insights/trade-in-bid-board"
+import { fmtUsdCents, type OpenAuctionWallet, type OpenAuctionWalletView } from "@/lib/insights/trade-in-open-auctions"
 import { fetchJson } from "@/lib/analytics/fetch-json"
 import { shortSeriesLabel } from "@/lib/series-label"
 import { onTablistKeyDown } from "@/lib/a11y/tablist-keys"
@@ -56,7 +57,17 @@ const LEAGUES: { key: BidLeague; label: string; blurb: string }[] = [
   { key: "wnba", label: "WNBA", blurb: " WNBA Moments only \u2014 WNBA Vault Pack trade-in auctions take WNBA Moments." },
 ]
 
-type WalletState = { kind: "idle" } | { kind: "loading" } | { kind: "error" } | { kind: "ok"; w: BidWallet }
+/** `open` = the wallet against the auctions open on Top Shot now; null when that panel's read did not answer. */
+type WalletState = { kind: "idle" } | { kind: "loading" } | { kind: "error" } | { kind: "ok"; w: BidWallet; open: OpenAuctionWalletView | null }
+
+/** A malformed `open_auctions` is that panel's failed read, never an empty one. */
+function readOpenAuctionsView(v: unknown): OpenAuctionWalletView | null {
+  if (!v || typeof v !== "object") return null
+  const o = v as { ok?: unknown; wallet_has_moments?: unknown; auctions?: unknown }
+  if (o.ok === false) return { ok: false }
+  if (o.ok !== true || typeof o.wallet_has_moments !== "boolean" || !Array.isArray(o.auctions)) return null
+  return { ok: true, wallet_has_moments: o.wallet_has_moments, auctions: o.auctions as OpenAuctionWallet[] }
+}
 
 export default function TradeInAuctionsClient({
   initialRows,
@@ -142,10 +153,10 @@ export default function TradeInAuctionsClient({
 
   function readWallet(w: string) {
     setWalletState({ kind: "loading" })
-    fetchJson<{ wallet?: BidWallet }>(`/api/public/insights/trade-in-auctions?wallet=${encodeURIComponent(w)}`).then((res) => {
+    fetchJson<{ wallet?: BidWallet; open_auctions?: unknown }>(`/api/public/insights/trade-in-auctions?wallet=${encodeURIComponent(w)}`).then((res) => {
       const body = res.json?.wallet
       if (!res.ok || !body || typeof body.moments !== "number") return setWalletState({ kind: "error" })
-      setWalletState({ kind: "ok", w: body })
+      setWalletState({ kind: "ok", w: body, open: readOpenAuctionsView(res.json?.open_auctions) })
     })
   }
   function submitWallet(e: React.FormEvent) {
@@ -269,7 +280,18 @@ export default function TradeInAuctionsClient({
                     {r.tier ? ` · ${r.tier.toLowerCase()}` : ""}
                   </div>
                 </td>
-                <td style={{ ...td, textAlign: "right", color: "var(--rpc-text-primary)", fontWeight: 700 }}>{fmtUsd(r.bid_value)}</td>
+                <td style={{ ...td, textAlign: "right", color: "var(--rpc-text-primary)", fontWeight: 700 }}>
+                  {fmtUsd(r.bid_value)}
+                  {r.official_value != null && r.official_value > 0 ? (
+                    <div
+                      data-testid="official-value"
+                      title={r.official_auction ? `Top Shot's own bid value in "${r.official_auction}", open now` : "Top Shot's own bid value in an auction open now"}
+                      style={{ fontSize: 10, fontWeight: 700, color: "var(--rpc-red-text)", whiteSpace: "nowrap" }}
+                    >
+                      Top Shot: {fmtUsdCents(r.official_value)}
+                    </div>
+                  ) : null}
+                </td>
                 <td style={{ ...td, textAlign: "right", color: "var(--rpc-text-muted)" }}>{r.bid_sales}</td>
                 <td style={{ ...td, textAlign: "right", color: "var(--rpc-text-secondary)" }}>{fmtUsd(r.low_ask)}</td>
                 <td style={{ ...td, textAlign: "right", color: "var(--rpc-red-text)", fontWeight: 800 }}>{fmtMult(r.bid_to_ask)}</td>
@@ -309,7 +331,10 @@ export default function TradeInAuctionsClient({
               RPC hasn&apos;t indexed any Top Shot Moments for {walletState.w.wallet}. Add it on your <Link href="/dashboard">dashboard</Link> and it will be walked.
             </p>
           ) : (
-            <WalletResult w={walletState.w} />
+            <>
+              <OpenAuctionWalletBlock open={walletState.open} />
+              <WalletResult w={walletState.w} />
+            </>
           )
         ) : null}
       </section>
@@ -323,6 +348,92 @@ export default function TradeInAuctionsClient({
         {fetchedAt ? `Board read ${fmtPt(fetchedAt)}.` : "Board read — (the read did not complete, so there is no data time to show)."}
       </p>
     </main>
+  )
+}
+
+/**
+ * The wallet against the auctions open on Top Shot now, at Top Shot's OWN values. Its own panel: a failed read
+ * says so and claims nothing about the wallet; nothing open renders nothing; values not read yet says that.
+ */
+function OpenAuctionWalletBlock({ open }: { open: OpenAuctionWalletView | null }) {
+  if (!open || !open.ok) {
+    return (
+      <p data-testid="open-auction-wallet-failed" style={{ color: "var(--rpc-text-muted)", fontSize: 13, margin: "0 0 12px" }}>
+        Couldn&apos;t read the auction open on Top Shot for this wallet just now &mdash; this says nothing about what it holds. The estimates below are
+        unaffected.
+      </p>
+    )
+  }
+  if (open.auctions.length === 0) return null
+  return (
+    <div data-testid="open-auction-wallet" style={{ margin: "0 0 16px", padding: "12px 14px", border: "1px solid var(--rpc-border)", borderRadius: 8 }}>
+      <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--rpc-red-text)", marginBottom: 6 }}>
+        Open on Top Shot now
+      </div>
+      {open.auctions.map((a) => (
+        <div key={a.auction_id} style={{ marginBottom: 6 }}>
+          <div style={{ fontWeight: 700, color: "var(--rpc-text-primary)", fontSize: 14 }}>{a.title}</div>
+          {a.values_read_at == null ? (
+            <p style={{ color: "var(--rpc-text-muted)", fontSize: 13, margin: "4px 0 0" }}>
+              Top Shot&apos;s values for this auction have not been read yet, so nothing can be said about this wallet&apos;s eligible Moments.
+            </p>
+          ) : a.eligible_moments > 0 ? (
+            <>
+              <p style={{ color: "var(--rpc-text-secondary)", fontSize: 14, margin: "4px 0 6px", lineHeight: 1.5 }}>
+                <strong style={{ color: "var(--rpc-text-primary)" }}>{fmtUsdCents(a.total_official_value)}</strong> at Top Shot&apos;s own bid values across{" "}
+                {a.eligible_moments.toLocaleString("en-US")} indexed {a.eligible_moments === 1 ? "Moment" : "Moments"} in{" "}
+                {a.eligible_editions.toLocaleString("en-US")} eligible {a.eligible_editions === 1 ? "edition" : "editions"}.
+                {a.closes_at ? ` Closes ${fmtPt(a.closes_at)}.` : ""}
+              </p>
+              <details>
+                <summary style={{ cursor: "pointer", fontSize: 13, color: "var(--rpc-text-secondary)" }}>
+                  {a.top.length === 1 ? "Show the edition that adds the most" : `Show the ${a.top.length} editions that add the most`}
+                </summary>
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, marginTop: 6 }}>
+                    <thead>
+                      <tr>
+                        <th scope="col" style={th}>Player</th>
+                        <th scope="col" style={th}>Edition</th>
+                        <th scope="col" style={{ ...th, textAlign: "right" }}>Moments</th>
+                        <th scope="col" style={{ ...th, textAlign: "right" }}>Top Shot value each</th>
+                        <th scope="col" style={{ ...th, textAlign: "right" }}>Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {a.top.map((t) => (
+                        <tr key={t.edition_key} style={{ borderTop: "1px solid var(--rpc-border)" }}>
+                          <td style={td}>
+                            <Link href={bidEditionHref(t.edition_key)} prefetch={false} style={{ color: "var(--rpc-text-primary)", fontWeight: 600 }}>
+                              {t.player_name ?? "—"}
+                            </Link>
+                          </td>
+                          <td style={{ ...td, color: "var(--rpc-text-secondary)" }}>
+                            {t.set_name ?? "—"} · {t.printing}
+                            {t.tier ? ` · ${t.tier.toLowerCase()}` : ""}
+                          </td>
+                          <td style={{ ...td, textAlign: "right", color: "var(--rpc-text-muted)" }}>{t.moments}</td>
+                          <td style={{ ...td, textAlign: "right", color: "var(--rpc-text-secondary)" }}>{fmtUsdCents(t.official_value)}</td>
+                          <td style={{ ...td, textAlign: "right", color: "var(--rpc-text-primary)", fontWeight: 700 }}>{fmtUsdCents(t.total)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </>
+          ) : open.wallet_has_moments ? (
+            <p style={{ color: "var(--rpc-text-muted)", fontSize: 13, margin: "4px 0 0" }}>
+              None of the Moments RPC has indexed for this wallet are in an edition eligible for this auction.
+            </p>
+          ) : null}
+        </div>
+      ))}
+      <p style={{ fontSize: 11, color: "var(--rpc-text-muted)", margin: "6px 0 0", lineHeight: 1.5 }}>
+        Eligibility is by edition. Whether Top Shot accepts a particular Moment (locked, or still in a pack) is decided in the Top Shot app. Data from NBA
+        Top Shot.
+      </p>
+    </div>
   )
 }
 

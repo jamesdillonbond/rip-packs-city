@@ -16,7 +16,7 @@ import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
 import { fetchBoardForPage } from "@/lib/insights/board-page-fetch"
 import { DEFAULT_MIN_BID, fetchBidBoard, type BidRow } from "@/lib/insights/trade-in-bid-board"
 import OpenAuctionsPanel from "./OpenAuctionsPanel"
-import { fetchOpenTradeInAuctions, openAuctionsToShow, type OpenAuctions } from "@/lib/insights/trade-in-open-auctions"
+import { annotateOfficialValues, fetchOpenTradeInAuctions, openAuctionsToShow, type OpenAuctions } from "@/lib/insights/trade-in-open-auctions"
 
 // The writer runs every 10 minutes; the route's edge cache matches.
 export const revalidate = 600
@@ -39,7 +39,8 @@ export default async function TradeInAuctionsPage() {
       const r = await fetchBidBoard(db, { sort: "ratio", minBid: DEFAULT_MIN_BID, limit: 100 })
       // A failed read must reach the degraded branch, never render as "no editions".
       if (r.error || !r.data) throw new Error(r.error?.message ?? "trade-in auction board read failed")
-      return r.data
+      // Top Shot's own value for rows eligible in an open auction; a failed annotate leaves the rows as read.
+      return annotateOfficialValues(db, r.data)
     },
   )
   const open = await openRead

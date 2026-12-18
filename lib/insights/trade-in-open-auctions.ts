@@ -136,3 +136,166 @@ export async function fetchOpenTradeInAuctions(
   if (!d) return { data: null, error: { message: "unexpected open-auctions read shape" } }
   return { data: d, error: null }
 }
+
+// ── 2026-12-18 (second pass): the same official values on the board's own rows and in the wallet arm ─────────────
+// Migration audit_20261218_open_auction_values_for_board_rows_and_wallets. Both readers share the panel's definition
+// of "open" (public.topshot_open_trade_in_auctions).
+
+/** A bid counts to the cent, so an official value always shows its cents ($952.50, never $953). */
+export { fmtUsdCents } from "@/lib/usd-format"
+
+export type OfficialValue = { official_value: number; auction_title: string | null }
+
+/** How long the board waits for the official values before showing its rows without them. */
+export const OFFICIAL_VALUES_TIMEOUT_MS = 4000
+
+/** A map that is not an object is a FAILED read (null). An entry without a positive value is dropped, never $0. */
+export function normalizeOfficialValues(raw: unknown): Record<string, OfficialValue> | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
+  const out: Record<string, OfficialValue> = {}
+  for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!v || typeof v !== "object") continue
+    const value = positive((v as Record<string, unknown>).official_value)
+    if (value == null) continue
+    out[id] = { official_value: value, auction_title: str((v as Record<string, unknown>).auction_title) }
+  }
+  return out
+}
+
+/**
+ * Adds Top Shot's official value to the rows whose edition is eligible in an open auction. A failed or
+ * malformed read leaves every row as it was: the official line is then absent, which claims nothing, and the
+ * board's own read is never failed by this one.
+ */
+export async function annotateOfficialValues<T extends { edition_id: string; official_value?: number | null; official_auction?: string | null }>(
+  db: OpenAuctionsClient,
+  rows: T[],
+  timeoutMs: number = OFFICIAL_VALUES_TIMEOUT_MS,
+): Promise<T[]> {
+  const ids = Array.from(new Set(rows.map((r) => r.edition_id).filter((id) => typeof id === "string" && id !== "")))
+  if (ids.length === 0) return rows
+  let map: Record<string, OfficialValue> | null = null
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    // Bounded here, not by the caller: a slow annotate must hand back the rows as read, never hold or fail them.
+    const answer = await Promise.race([
+      Promise.resolve(db.rpc("get_topshot_open_auction_values", { p_edition_ids: ids })),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), timeoutMs)
+      }),
+    ])
+    if (answer && !answer.error) map = normalizeOfficialValues(answer.data)
+  } catch {
+    map = null
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+  if (!map) return rows
+  const found = map
+  return rows.map((r) => (found[r.edition_id] ? { ...r, official_value: found[r.edition_id].official_value, official_auction: found[r.edition_id].auction_title } : r))
+}
+
+export type OpenAuctionWalletEdition = {
+  edition_key: string
+  player_name: string | null
+  set_name: string | null
+  printing: string
+  tier: string | null
+  official_value: number
+  moments: number
+  total: number
+}
+
+export type OpenAuctionWallet = {
+  auction_id: string
+  title: string
+  closes_at: string | null
+  /** null = Top Shot's values for this auction have not been read yet: nothing may be said about eligibility. */
+  values_read_at: string | null
+  eligible_moments: number
+  eligible_editions: number
+  total_official_value: number
+  top: OpenAuctionWalletEdition[]
+}
+
+export type OpenAuctionsWallet = {
+  list_read_at: string | null
+  /** false = RPC has indexed no Top Shot Moments for the wallet (NOT "holds nothing eligible"). */
+  wallet_has_moments: boolean
+  auctions: OpenAuctionWallet[]
+}
+
+/** Editions listed per auction in the wallet arm. */
+export const OPEN_AUCTION_WALLET_TOP = 25
+
+export function normalizeOpenAuctionsWallet(raw: unknown): OpenAuctionsWallet | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
+  const j = raw as Record<string, unknown>
+  if (!Array.isArray(j.auctions) || typeof j.wallet_has_moments !== "boolean") return null
+  const auctions: OpenAuctionWallet[] = []
+  for (const a of j.auctions as Array<Record<string, unknown>>) {
+    if (!a || typeof a !== "object") continue
+    const id = str(a.auction_id)
+    const title = str(a.title)
+    if (!id || !title) continue
+    const top: OpenAuctionWalletEdition[] = []
+    for (const e of Array.isArray(a.top) ? (a.top as Array<Record<string, unknown>>) : []) {
+      if (!e || typeof e !== "object") continue
+      const key = str(e.edition_key)
+      const value = positive(e.official_value)
+      const moments = positive(e.moments)
+      if (!key || value == null || moments == null) continue
+      top.push({
+        edition_key: key,
+        player_name: str(e.player_name),
+        set_name: str(e.set_name),
+        printing: str(e.printing) ?? "Standard",
+        tier: str(e.tier),
+        official_value: value,
+        moments,
+        total: positive(e.total) ?? value * moments,
+      })
+    }
+    auctions.push({
+      auction_id: id,
+      title,
+      closes_at: str(a.closes_at),
+      values_read_at: str(a.values_read_at),
+      eligible_moments: num(a.eligible_moments) ?? 0,
+      eligible_editions: num(a.eligible_editions) ?? 0,
+      total_official_value: num(a.total_official_value) ?? 0,
+      top,
+    })
+  }
+  return { list_read_at: str(j.list_read_at), wallet_has_moments: j.wallet_has_moments, auctions }
+}
+
+/** Same rule as the panel: a stale list calls nothing open, and an ended auction is never shown. */
+export function openAuctionWalletToShow(d: OpenAuctionsWallet | null, nowMs: number): OpenAuctionWallet[] {
+  if (!d || !d.list_read_at) return []
+  const readMs = Date.parse(d.list_read_at)
+  if (!Number.isFinite(readMs) || nowMs - readMs > OPEN_AUCTION_LIST_MAX_AGE_MS) return []
+  return d.auctions.filter((a) => {
+    if (!a.closes_at) return true
+    const end = Date.parse(a.closes_at)
+    return !Number.isFinite(end) || end > nowMs
+  })
+}
+
+export async function fetchOpenAuctionsWallet(
+  db: OpenAuctionsClient,
+  wallet: string,
+  limit: number = OPEN_AUCTION_WALLET_TOP,
+): Promise<{ data: OpenAuctionsWallet | null; error: { message?: string } | null }> {
+  const { data, error } = await db.rpc("get_topshot_open_auction_wallet", { p_wallet: wallet, p_limit: limit })
+  if (error) return { data: null, error }
+  const d = normalizeOpenAuctionsWallet(data)
+  if (!d) return { data: null, error: { message: "unexpected open-auction wallet read shape" } }
+  return { data: d, error: null }
+}
+
+/**
+ * What the wallet arm sends for the open auctions. `ok:false` = that read failed (says nothing about the
+ * wallet); `ok:true` with no auctions = nothing is open (or the list read is too old to say).
+ */
+export type OpenAuctionWalletView = { ok: false } | { ok: true; wallet_has_moments: boolean; auctions: OpenAuctionWallet[] }

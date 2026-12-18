@@ -6,15 +6,35 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 // the player filter, defaults sort/min_bid NaN-safely, states the rule and that the value is an estimate, and maps a
 // failed read to the shared 5xx envelope.
 
-const state: { board: { data: any[] | null; error: any }; wallet: { data: any | null; error: any }; throwErr: Error | null; lastOpts: any; lastWallet: any } = {
+const state: {
+  board: { data: any[] | null; error: any }
+  wallet: { data: any | null; error: any }
+  throwErr: Error | null
+  lastOpts: any
+  lastWallet: any
+  /** Answers for the open-auction readers, by function name. A missing name throws, as a client with no rpc would. */
+  rpc: Record<string, { data: unknown; error: { message?: string } | null }>
+  rpcCalls: Array<[string, unknown]>
+} = {
   board: { data: [], error: null },
   wallet: { data: null, error: null },
   throwErr: null,
   lastOpts: null,
   lastWallet: null,
+  rpc: {},
+  rpcCalls: [],
 }
 
-vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {}, supabase: {} }))
+vi.mock("@/lib/supabase", () => {
+  const client = {
+    rpc: (fn: string, args: unknown) => {
+      state.rpcCalls.push([fn, args])
+      if (!state.rpc[fn]) throw new Error(`no answer for ${fn}`)
+      return Promise.resolve(state.rpc[fn])
+    },
+  }
+  return { supabaseAdmin: client, supabase: client }
+})
 vi.mock("@/lib/insights/trade-in-bid-board", async (orig) => {
   const actual = await orig<typeof import("@/lib/insights/trade-in-bid-board")>()
   return {
@@ -44,6 +64,8 @@ beforeEach(() => {
   state.throwErr = null
   state.lastOpts = null
   state.lastWallet = null
+  state.rpc = {}
+  state.rpcCalls = []
 })
 
 describe("normalizeBidRow", () => {
@@ -153,5 +175,82 @@ describe("GET /api/public/insights/trade-in-auctions", () => {
     state.wallet = { data: null, error: { message: "boom" } }
     const w = await GET(req(`${base}?wallet=0xbd94cade097e50ac`))
     expect(w.status).toBeGreaterThanOrEqual(500)
+  })
+
+  // 2026-12-18: Top Shot's own values for the auction open now, on the board rows and in the wallet arm.
+  const WALLET_OK = { wallet: "0xbd94cade097e50ac", moments: 2, moments_with_value: 2, moments_not_yet_computed: 0, total_bid_value: 5, oldest_value_at: null, by_tier: [], top: [] }
+  const openAnswer = (over: Record<string, unknown> = {}) => ({
+    wallet: "0xbd94cade097e50ac",
+    list_read_at: new Date().toISOString(),
+    wallet_has_moments: true,
+    auctions: [
+      {
+        auction_id: "a1", title: "Trade in: Earn a Moment", closes_at: new Date(Date.now() + 86_400_000).toISOString(), values_read_at: new Date().toISOString(),
+        eligible_moments: 3, eligible_editions: 1, total_official_value: 178.5,
+        top: [{ edition_key: "90:3169", player_name: "Jayson Tatum", set_name: "Metallic Gold LE", printing: "Standard", tier: "RARE", official_value: 59.5, moments: 3, total: 178.5 }],
+      },
+    ],
+    ...over,
+  })
+
+  it("board rows eligible in an open auction carry Top Shot's official value; the others carry none", async () => {
+    state.board = { data: [{ edition_id: "e1", external_id: "90:3169", bid_value: 61, low_ask: 70 }, { edition_id: "e2", external_id: "1:2", bid_value: 5, low_ask: 6 }], error: null }
+    state.rpc.get_topshot_open_auction_values = { data: { e1: { official_value: 59.5, auction_title: "Trade in: Earn a Moment" } }, error: null }
+    const body = await (await GET(req(base))).json()
+    expect(state.rpcCalls).toEqual([["get_topshot_open_auction_values", { p_edition_ids: ["e1", "e2"] }]])
+    expect(body.rows[0]).toMatchObject({ edition_id: "e1", bid_value: 61, official_value: 59.5, official_auction: "Trade in: Earn a Moment" })
+    expect(body.rows[1].official_value).toBeUndefined()
+  })
+
+  it("a failed official-values read leaves the board as read — still 200, same rows, no official value", async () => {
+    state.board = { data: [{ edition_id: "e1", external_id: "90:3169", bid_value: 61, low_ask: 70 }], error: null }
+    for (const answer of [undefined, { data: null, error: { message: "boom" } }, { data: "nope", error: null }]) {
+      if (answer) state.rpc.get_topshot_open_auction_values = answer
+      const res = await GET(req(base))
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body.rows).toHaveLength(1)
+      expect(body.rows[0].bid_value).toBe(61)
+      expect(body.rows[0].official_value).toBeUndefined()
+    }
+  })
+
+  it("the wallet arm adds the wallet's eligible Moments at Top Shot's values for the open auction", async () => {
+    state.wallet = { data: WALLET_OK, error: null }
+    state.rpc.get_topshot_open_auction_wallet = { data: openAnswer(), error: null }
+    const res = await GET(req(`${base}?wallet=0xBD94CADE097E50AC`))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(state.rpcCalls).toEqual([["get_topshot_open_auction_wallet", { p_wallet: "0xbd94cade097e50ac", p_limit: 25 }]])
+    expect(body.wallet.total_bid_value).toBe(5)
+    expect(body.open_auctions).toMatchObject({ ok: true, wallet_has_moments: true })
+    expect(body.open_auctions.auctions[0]).toMatchObject({ eligible_moments: 3, eligible_editions: 1, total_official_value: 178.5 })
+  })
+
+  it("a failed open-auction read is its own flag: the wallet answer still stands and nothing is claimed about eligibility", async () => {
+    state.wallet = { data: WALLET_OK, error: null }
+    for (const answer of [undefined, { data: null, error: { message: "boom" } }, { data: { auctions: "x" }, error: null }]) {
+      if (answer) state.rpc.get_topshot_open_auction_wallet = answer
+      const res = await GET(req(`${base}?wallet=0xbd94cade097e50ac`))
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body.wallet.total_bid_value).toBe(5)
+      expect(body.open_auctions).toEqual({ ok: false })
+    }
+  })
+
+  it("a stale auction list calls nothing open for the wallet (ok, no auctions) — not a failure and not 'none eligible'", async () => {
+    state.wallet = { data: WALLET_OK, error: null }
+    state.rpc.get_topshot_open_auction_wallet = { data: openAnswer({ list_read_at: new Date(Date.now() - 4 * 3_600_000).toISOString() }), error: null }
+    const body = await (await GET(req(`${base}?wallet=0xbd94cade097e50ac`))).json()
+    expect(body.open_auctions).toEqual({ ok: true, wallet_has_moments: true, auctions: [] })
+  })
+
+  it("a failed wallet read is still the shared 5xx even when the open-auction read answered", async () => {
+    state.wallet = { data: null, error: { message: "boom" } }
+    state.rpc.get_topshot_open_auction_wallet = { data: openAnswer(), error: null }
+    const res = await GET(req(`${base}?wallet=0xbd94cade097e50ac`))
+    expect(res.status).toBeGreaterThanOrEqual(500)
+    expect((await res.json()).open_auctions).toBeUndefined()
   })
 })

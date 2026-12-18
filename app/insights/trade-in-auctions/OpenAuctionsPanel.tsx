@@ -10,7 +10,7 @@
 import Link from "next/link"
 import type { CSSProperties } from "react"
 import { bidEditionHref } from "@/lib/insights/trade-in-bid-board"
-import type { OpenAuction } from "@/lib/insights/trade-in-open-auctions"
+import { fmtUsdCents, type OpenAuction } from "@/lib/insights/trade-in-open-auctions"
 
 function fmtUsd(n: number | null): string {
   if (n == null) return "—"
@@ -80,7 +80,7 @@ export default function OpenAuctionsPanel({ auctions }: { auctions: OpenAuction[
                               {e.printing}
                             </span>
                           </td>
-                          <td style={{ ...td, textAlign: "right", color: "var(--rpc-text-primary)", fontWeight: 700 }}>{fmtUsd(e.official_value)}</td>
+                          <td style={{ ...td, textAlign: "right", color: "var(--rpc-text-primary)", fontWeight: 700 }}>{fmtUsdCents(e.official_value)}</td>
                           <td style={{ ...td, textAlign: "right", color: "var(--rpc-text-secondary)" }}>{fmtUsd(e.rpc_estimate)}</td>
                           <td style={{ ...td, textAlign: "right", color: "var(--rpc-text-secondary)" }}>{fmtUsd(e.low_ask)}</td>
                         </tr>

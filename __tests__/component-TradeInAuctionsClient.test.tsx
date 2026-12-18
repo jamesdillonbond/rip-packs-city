@@ -144,4 +144,112 @@ describe("TradeInAuctionsClient", () => {
     await waitFor(() => expect(urls).toContain(`${API}?sort=ratio&limit=200&min_bid=1&player=Peterson`))
     await waitFor(() => expect(urls).toContain(`${API}?wallet=0x9`))
   })
+
+  // 2026-12-18: Top Shot's OWN values for the auction open now — on eligible board rows and in the wallet arm.
+  it("a board row eligible in an open auction shows Top Shot's value with its cents under RPC's estimate; other rows show none", () => {
+    render(
+      <TradeInAuctionsClient
+        initialRows={[row({ official_value: 952.5, official_auction: "Trade in: Earn a Moment" }), row({ edition_id: "e2", player_name: "Cooper Flagg" }), row({ edition_id: "e3", player_name: "Zero Value", official_value: 0 })]}
+        initialFetchedAt="2026-12-12T00:45:00Z"
+      />,
+    )
+    const marks = screen.getAllByTestId("official-value")
+    expect(marks).toHaveLength(1)
+    expect(marks[0].textContent).toBe("Top Shot: $952.50")
+    expect(marks[0].getAttribute("title")).toContain("Trade in: Earn a Moment")
+    expect(marks[0].closest("tr")?.textContent).toContain("Darryn Peterson")
+    expect(marks[0].closest("td")?.textContent).toContain("$95.00")
+  })
+
+  const WALLET = (addr: string) => ({
+    wallet: addr, moments: 5, moments_with_value: 3, moments_not_yet_computed: 1, total_bid_value: 120.5, oldest_value_at: "2026-12-12T00:40:00Z",
+    by_tier: [{ tier: "COMMON", moments: 5, with_value: 3, total: 120.5 }],
+    top: [{ edition_key: "281:9321", player_name: "Darryn Peterson", set_name: "Rookie Debut", tier: "COMMON", series: 9, printing: "Standard", bid_value: 95, moments: 1, total: 95 }],
+  })
+  const OPEN_AUCTION = (over: Record<string, unknown> = {}) => ({
+    auction_id: "a1", title: "Trade in: Earn a Tatum Moment", closes_at: "2026-12-21T20:00:00Z", values_read_at: "2026-12-18T13:00:00Z",
+    eligible_moments: 4, eligible_editions: 2, total_official_value: 1934.5,
+    top: [
+      { edition_key: "90:3169", player_name: "Jayson Tatum", set_name: "Metallic Gold LE", printing: "Standard", tier: "RARE", official_value: 1756, moments: 1, total: 1756 },
+      { edition_key: "26:690::3", player_name: "Jayson Tatum", set_name: "Base Set", printing: "Vortex", tier: "COMMON", official_value: 59.5, moments: 3, total: 178.5 },
+    ],
+    ...over,
+  })
+  async function valueWallet(addr: string, open: unknown) {
+    answers[`${API}?wallet=${addr}`] = { status: 200, body: open === undefined ? { wallet: WALLET(addr) } : { wallet: WALLET(addr), open_auctions: open } }
+    fireEvent.change(screen.getByLabelText("Top Shot wallet address"), { target: { value: addr } })
+    fireEvent.click(screen.getByText("Value my Moments"))
+    await waitFor(() => expect(urls).toContain(`${API}?wallet=${addr}`))
+    await waitFor(() => expect(screen.getAllByText("$121").length).toBe(2))
+  }
+
+  it("the wallet arm totals the wallet's eligible Moments at Top Shot's values, with the editions collapsed", async () => {
+    render(<TradeInAuctionsClient initialRows={[]} initialFetchedAt="2026-12-12T00:45:00Z" />)
+    await valueWallet("0xa1", { ok: true, wallet_has_moments: true, auctions: [OPEN_AUCTION()] })
+    const block = screen.getByTestId("open-auction-wallet")
+    expect(block.textContent).toContain("Trade in: Earn a Tatum Moment")
+    expect(block.textContent).toContain("$1,934.50 at Top Shot's own bid values across 4 indexed Moments in 2 eligible editions.")
+    expect(block.textContent).toContain("Closes Dec 21, 12:00 PM PT.")
+    expect(block.textContent).toContain("Data from NBA Top Shot")
+    const details = block.querySelector("details")
+    expect(details?.hasAttribute("open")).toBe(false)
+    const trs = block.querySelectorAll("tbody tr")
+    expect(trs).toHaveLength(2)
+    expect(trs[1].textContent).toContain("$59.50")
+    expect(trs[1].textContent).toContain("$178.50")
+    expect(trs[0].querySelector("a")?.getAttribute("href")).toBe("/nba-top-shot/edition/90%3A3169")
+    // the block sits above RPC's estimate, which is still shown
+    expect(block.compareDocumentPosition(screen.getAllByText("$121")[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByTestId("open-auction-wallet-failed")).toBeNull()
+  })
+
+  it("a failed or missing open-auction read says so, claims nothing about the wallet, and leaves the estimate standing", async () => {
+    render(<TradeInAuctionsClient initialRows={[]} initialFetchedAt="2026-12-12T00:45:00Z" />)
+    for (const [addr, open] of [["0xb1", { ok: false }], ["0xb2", undefined], ["0xb3", { ok: true, auctions: "x" }]] as const) {
+      await valueWallet(addr, open)
+      expect(screen.getByTestId("open-auction-wallet-failed").textContent).toMatch(/Couldn.t read the auction open on Top Shot for this wallet/)
+      expect(screen.queryByTestId("open-auction-wallet")).toBeNull()
+      expect(screen.queryByText(/None of the Moments/)).toBeNull()
+    }
+  })
+
+  it("nothing open renders nothing; values not read yet says that; only an indexed wallet with values read is told none are eligible", async () => {
+    render(<TradeInAuctionsClient initialRows={[]} initialFetchedAt="2026-12-12T00:45:00Z" />)
+    await valueWallet("0xc1", { ok: true, wallet_has_moments: true, auctions: [] })
+    expect(screen.queryByTestId("open-auction-wallet")).toBeNull()
+    expect(screen.queryByTestId("open-auction-wallet-failed")).toBeNull()
+
+    const none = { eligible_moments: 0, eligible_editions: 0, total_official_value: 0, top: [] }
+    await valueWallet("0xc2", { ok: true, wallet_has_moments: true, auctions: [OPEN_AUCTION({ ...none, values_read_at: null })] })
+    expect(screen.getByTestId("open-auction-wallet").textContent).toContain("have not been read yet")
+    expect(screen.queryByText(/None of the Moments/)).toBeNull()
+
+    await valueWallet("0xc3", { ok: true, wallet_has_moments: true, auctions: [OPEN_AUCTION(none)] })
+    expect(screen.getByText(/None of the Moments RPC has indexed for this wallet are in an edition eligible/)).toBeTruthy()
+    expect(screen.getByTestId("open-auction-wallet").textContent).not.toContain("$0")
+
+    await valueWallet("0xc4", { ok: true, wallet_has_moments: false, auctions: [OPEN_AUCTION(none)] })
+    expect(screen.queryByText(/None of the Moments/)).toBeNull()
+  })
+
+  it("one Moment in one edition reads in the singular; missing names are dashes; a mark without an auction title still explains itself", async () => {
+    render(<TradeInAuctionsClient initialRows={[row({ official_value: 12, official_auction: null })]} initialFetchedAt="2026-12-12T00:45:00Z" />)
+    expect(screen.getByTestId("official-value").textContent).toBe("Top Shot: $12.00")
+    expect(screen.getByTestId("official-value").getAttribute("title")).toBe("Top Shot's own bid value in an auction open now")
+    await valueWallet("0xd1", {
+      ok: true,
+      wallet_has_moments: true,
+      auctions: [
+        OPEN_AUCTION({
+          closes_at: null, eligible_moments: 1, eligible_editions: 1, total_official_value: 59.5,
+          top: [{ edition_key: "26:690", player_name: null, set_name: null, printing: "Standard", tier: null, official_value: 59.5, moments: 1, total: 59.5 }],
+        }),
+      ],
+    })
+    const block = screen.getByTestId("open-auction-wallet")
+    expect(block.textContent).toContain("$59.50 at Top Shot's own bid values across 1 indexed Moment in 1 eligible edition.")
+    expect(block.textContent).not.toContain("Closes")
+    expect(block.textContent).toContain("Show the edition that adds the most")
+    expect(block.querySelector("tbody tr")?.textContent).toContain("— · Standard")
+  })
 })
