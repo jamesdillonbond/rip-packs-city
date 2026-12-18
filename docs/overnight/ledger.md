@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 12:18 PM PT — verified on production: the field recap names the most-fielded players; Top Shot lanes two hours on the documented mount (claude.ai cloud chat, docs only)
+
+- **`676a674` built READY at 12:06 PM PT** and serves the noon code (`15f4351`). Every red check on both commits was a checkout that could not reach GitHub between 12:01 and 12:08 PM PT; re-run at 12:12 PM PT, CI, Smoke Tests, E2E DOM Smoke, Migration parity and the Cadence check are green.
+- **The 11:59 AM entry's exit is met**, read from the served HTML signed out at 12:12 PM PT. Classic: Dec 17 "Most fielded: Nickeil Alexander-Walker 84% · Aaron Wiggins 79% · Toumani Camara 66%", Dec 16 Walker Kessler 76% · Karl-Anthony Towns 74% · Victor Wembanyama 69%, Dec 15 James Harden 92% · Nikola Jokić 88% · Deni Avdija 74%, Dec 14 Scottie Barnes 78% · Giannis Antetokounmpo 75% · Stephen Curry 74%. Pro: all four nights carry three names. No night shows fewer than three.
+- **Player-name lane:** scheduled ticks at 11:28 and 11:58 AM PT both ok; 282 of 282 ids named, 0 misses, nothing in flight.
+- **Moved lanes, 10:15 AM to 12:16 PM PT under the named User-Agent:** 1,540 of 1,540 answered `nba` requests were 200 (editions 476, pack market 417, market and verify 407, pack summaries 240). **Control, same two hours, the three products that were NOT moved:** 132 × 200 and 9 × 403 (6.4 %) on the older host. The one failed Atlas run since the move was an All Day pack-market page, 403 on the older host at 11:12 AM PT. Statement-timeout kills since 6 AM PT: 0. The alert check's only non-info row is the candy.io card-page 403 known since 12-13.
+- Revert: not applicable (a record).
+
 ### 2026-12-18 · 12:06 PM PT — the noon push did not build: GitHub was unreachable from Vercel and from Actions for about a minute; this docs commit re-triggers it (claude.ai cloud chat)
 
 - `15f4351` (pushed 12:01:04 PM PT) has no build. Vercel: "There was a permanent problem cloning the repo" at 12:01:16 PM PT, deployment ERROR. GitHub Actions, same commit, 12:01:14–12:01:36 PM PT: the Cadence check's checkout failed three times with "Failed to connect to github.com port 443". Neither ran any of the commit's code. Production stayed on `643dcaa` (11:00 AM PT).
