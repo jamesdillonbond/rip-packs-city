@@ -1,6 +1,6 @@
 # Dependabot: two open alerts since 12-16 — `vite` 8.3.5 (critical, #42) and `semver` < 7.8.6 (medium, #41); not fixable from the cloud sandbox
 
-Filed by a claude.ai cloud chat (Trevor on mobile) on 2026-12-18 ~8:05 AM PT, after `git push` printed "GitHub found 2 vulnerabilities on the default branch (1 critical, 1 moderate)". Nothing was changed for this item; `package-lock.json` is as it was.
+Filed by a claude.ai cloud chat (Trevor on mobile) on 2026-12-18 8:01 AM PT, after `git push` printed "GitHub found 2 vulnerabilities on the default branch (1 critical, 1 moderate)". Nothing was changed for this item; `package-lock.json` is as it was.
 
 ## 1. What is open (read from the Dependabot API, 12-18 8:00 AM PT)
 
@@ -10,7 +10,7 @@ Filed by a claude.ai cloud chat (Trevor on mobile) on 2026-12-18 ~8:05 AM PT, af
 
 ## 2. Exposure, as far as it was checked
 
-- RPC does not run a Vite dev server: `vite` is here only as vitest's bundler (tests and the coverage gates). The advisory is about a dev server reachable from the network. So nothing in production serves this code; the exposure is a developer or CI machine running vitest's server on a non-loopback interface. Checked 12-18 8:06 AM PT: no `vitest*.config.*` sets a `host` or `api:` key, there is no `vite.config.*`, and neither `package.json` nor any workflow runs `vitest --ui`, `--api` or `vite dev` — so nothing here starts a network-exposed Vite server.
+- RPC does not run a Vite dev server: `vite` is here only as vitest's bundler (tests and the coverage gates). The advisory is about a dev server reachable from the network. So nothing in production serves this code; the exposure is a developer or CI machine running vitest's server on a non-loopback interface. Checked 12-18 8:01 AM PT: no `vitest*.config.*` sets a `host` or `api:` key, there is no `vite.config.*`, and neither `package.json` nor any workflow runs `vitest --ui`, `--api` or `vite dev` — so nothing here starts a network-exposed Vite server.
 - `semver` under `sharp` is in the runtime tree (image code), but `sharp` calls it on its own fixed version strings at load, not on user input. Not verified beyond reading the dependency path.
 
 ## 3. Why this was not shipped from here
