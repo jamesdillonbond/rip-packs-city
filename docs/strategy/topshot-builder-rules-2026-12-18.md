@@ -1,0 +1,57 @@
+# Top Shot's builder page — what RPC follows, and the one question that is Trevor's (2026-12-18)
+
+**Source.** `nbatopshot.com/build/context.md`, Top Shot's page for people building tools on its public read API. It has a section of rules it says every project follows. Read in full on 2026-12-18 ~9:45 AM PT.
+
+**Mandate.** Trevor, 12-18 9:27 AM PT: "Keep going. Don't stop until nothing is left open. Make decisions based upon what's best for our users and for RPC long term."
+
+**The principle behind every decision below.** RPC reads Top Shot's data all day. Top Shot has now said in public how it wants tools to do that. RPC is better off being a tool Top Shot can see, name and talk to than one that looks like a browser on an address nobody documented. Where the page's rules are about conduct, RPC follows them. Where they are about what a product may show, RPC's features were built before the page existed and are RPC's own work on public sales and listings; those are not changed here, and the question goes to Top Shot through Trevor.
+
+## Decided and done
+
+| Rule on the page | Decision | State on 12-18 |
+|---|---|---|
+| Use the documented base, `nbatopshot.com/api/atlas/public` | Follow it | Every Top Shot lane reads its base from `atlas_host_routing`. See "Where each lane is" in [apis-and-cadence.md](../reference/apis-and-cadence.md) for the live state. |
+| Send a User-Agent that names the project | Follow it | `RipPacksCity/1.0 (+https://www.rippackscity.com)`; one row, `('*','nba').named_ua`. |
+| Credit the source in the UI | Follow it | Site footer, every page: the page's own wording, beside a line saying the estimates are RPC's and RPC is independent. The trade-in auction panel and the edition page's official value already carried it. |
+| Call them Moments, never NFTs | Already true | Audit 12-18: no Top Shot surface calls a Moment an NFT. One Top Shot description (loan analytics) said "NFT-collateralized"; it now says "Moment-collateralized". Other collections' own vocabulary is unchanged. |
+| No tool that tells people to buy now | Already true | Audit 12-18: no such wording in any page or component. The concierge prompt forbids it by name ("buy now", "act fast", "don't miss") and refuses buy or sell calls. |
+| No buying, selling, bidding or listing automation | Already true | RPC is read-only. Its only signed transactions are admin giveaway delivery and the no-custody trade room between two collectors. |
+| Skip the API's own change and market-cap fields | Already true | RPC does not read `marketCapCents`, `change24hPct` or `change7dPct`; nothing in the repo or the database names them. |
+
+## Decided, not finished
+
+**Pacing.** The page asks for about one request a second per tool, with caching. Dated sample, 24 h to 12-18 9:45 AM PT: RPC's Top Shot lanes send about 18,900 requests a day, 0.22 a second on average, but pg_cron fires on the minute, so several lanes send in the same second (up to about 20 on some minutes). What was done on 12-18: the largest single burst, the edition catalogue walk, was halved (4 a minute instead of 8 every two minutes; same throughput). What is left: true pacing needs either one outbound queue for every Atlas request, or a lower `pg_net.batch_size`, which Supabase only lets Support grant. Neither was done here. It is the next piece of work on this lane.
+
+## Not changed, and why
+
+**1. Estimates, portfolio value, index and market-cap boards.** The page says not to show price-change, market-cap, up or down percentage or other investment-style figures, and to show facts instead: lowest ask, last sale, how many are listed. RPC's reason to exist is an honest estimate of what a Moment is worth, with the method published and "not investment advice" on every page. Removing FMV, portfolio value, The RPC Index or the market-cap board would remove the product. Not changed.
+
+**2. Deals, Sniper, Pack Sniper and deal alerts.** The page says no sniping automation and no alerts built to snipe underpriced listings. RPC automates nothing: it lists asks below its estimate and, for a collector who asks, emails when one appears. A person still goes to Top Shot and buys by hand. But the names and the purpose are close enough to what the page describes that RPC should not decide alone that they are fine. Not changed.
+
+**3. Other collectors' wallets.** The page says to show other collectors' usernames only where Top Shot shows them publicly, and never their Flow addresses unless the user typed them. RPC shows a username where it has one and a shortened address where it does not (top buyers, Top Fans, a Moment's owner, wallet profiles). Not changed.
+
+These three are one question, and it is not mine or a guard's to settle: **does Top Shot regard RPC as a tool its builder rules apply to as written, or as an independent analytics site that reads the same data?** Only Top Shot can answer, and only Trevor can ask.
+
+### What would change the answer
+
+- Top Shot tells Trevor a feature is outside what it allows: change or remove that feature, and say so in the ledger.
+- The named User-Agent starts being refused (401 or 403 on every request for more than a tick or two; the `topshot-builder-api` alert pages at 2 h): **that is Top Shot's answer. Do not switch the lanes back to browser headers to get around it.** Leave the lanes failing honestly, tell Trevor, and let him talk to Top Shot. Moving a lane back to the older host for an outage on the mount itself (5xx, timeouts) is fine; moving back to hide who is asking is not.
+- Top Shot publishes terms for the API beyond this page: read them and redo this record.
+
+## Fast Break field data
+
+- **Not stored: other collectors' lineups (`GameEngineService/GetPlayerSlots`) and the standings.** They are other people's play. Top Shot shows its own leaderboard, and a copy on RPC adds nothing for a collector that Top Shot does not already give them.
+- **Stored already, aggregate only:** each night's entries, how many lineups cleared, and how often each player was fielded (`fast_break_atlas_contests`). That is the field as a whole, with no person in it, and it is the part worth showing.
+
+## A note Trevor can send to Top Shot
+
+> Hi — I run Rip Packs City (rippackscity.com), an independent analytics site for Top Shot collectors. I read your builder page and have moved our Top Shot reads onto the documented API, with a User-Agent that names us (RipPacksCity/1.0) and a "Data from NBA Top Shot" credit on the site.
+>
+> Three things we do go further than the page's rules describe, and I'd rather ask than assume:
+> 1. We publish our own fair-market-value estimate for each edition, and portfolio and market totals built on it. Method is public and every page says it is not investment advice.
+> 2. We list asks below our estimate ("Sniper", "Pack Sniper") and can email a collector when one appears. Nothing is automated: people buy on Top Shot by hand. We never tell anyone to buy.
+> 3. Where we have no username for a wallet we show a shortened address.
+>
+> Are those fine as they are? If any isn't, tell me what you'd want changed and I'll change it. Also happy to pace our requests however suits you: we average about one request every five seconds, in bursts on the minute.
+>
+> — Trevor
