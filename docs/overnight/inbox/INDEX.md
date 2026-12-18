@@ -40,7 +40,7 @@ failure it documents.
 
 ## 2026-12-17 — 2 filings
 
-- [OPEN (measure first) — pg_net: ~1.4 % of all requests die in DNS (223 of 15,980 in ~6 h; 3.5 % in the 6 PM PT hour) and each holds its batch for its full timeout; not one host](2026-12-17T0345Z-cloud-chat-pg-net-dns-timeouts-hold-batches.md)
+- [OPEN · hourly recorder live 12-18 (`pg_net_dns_hourly`; 1.6–5.8 %/h) — pg_net: ~1.4 % of all requests die in DNS (223 of 15,980 in ~6 h; 3.5 % in the 6 PM PT hour) and each holds its batch for its full timeout; not one host](2026-12-17T0345Z-cloud-chat-pg-net-dns-timeouts-hold-batches.md)
 - [✅ slot moved, watch 3:50 PM PT ticks (see file) — Daytime monitor 12-16 5:30 PM PT — `rpc-allday-ev-corrected-refresh` 4:47 PM PT slot timed out again (3rd in 6 days, SYMPTOM in spell); all else known](2026-12-17T0136Z-rpc-daytime-monitor-allday-ev-refresh-447pm-slot-third-timeout.md)
 
 ## 2026-12-16 — 4 filings

@@ -12,6 +12,19 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 6:05 AM PT — 🗄 migration — pg_net DNS stalls recorded per hour (`pg_net_dns_hourly`), so the rate has a history beyond pg_net's 6 h (Claude Code cloud, attended)
+
+- **Why:** step 1 of inbox `2026-12-17T0345Z` was to sample the DNS-timeout rate hourly before changing anything. `net._http_response` keeps ~6 h, so no one could tell new from steady.
+- **What:** `20261218140457`, new objects only:
+  - Table `public.pg_net_dns_hourly`: RLS on, revoked from PUBLIC/anon/authenticated, service_role SELECT.
+  - `record_pg_net_dns_hourly()`: SECURITY DEFINER sql, EXECUTE only for postgres and service_role.
+  - pg_cron job `rpc-pg-net-dns-hourly` at `17 * * * *`.
+  - A stall is `timed_out` with a DNS time ≥ 1 s. Only complete hours inside retention are recorded.
+  - Post-checks assert anon can neither execute the function nor read the table. Five migration guards pass (457 tests).
+- **First rows (12-18, 1–5 AM PT):** DNS stalls 4.4 / 5.8 / 1.6 / 2.2 / 1.6 % of responses (37–112 an hour), holding 790–2,770 request-seconds an hour. That is above the filing's 1 % line in every hour.
+- **Next:** about 3 days of rows, then the one-lane `timeout_milliseconds` test from the filing.
+- **Revert:** `SELECT cron.unschedule('rpc-pg-net-dns-hourly'); DROP FUNCTION public.record_pg_net_dns_hourly(); DROP TABLE public.pg_net_dns_hourly;`
+
 ### 2026-12-18 · 6:02 AM PT — follow-up: `panini_deal_board_all` one-pass (`20261217030839`) and the C-3 NO_DATA writer fix read in production (Claude Code cloud, attended; docs only)
 
 - **panini_deal_board_all, 34 production calls since 7:09 PM PT 12-16:**

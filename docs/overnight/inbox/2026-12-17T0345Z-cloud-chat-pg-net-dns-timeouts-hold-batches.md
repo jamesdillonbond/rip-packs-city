@@ -24,3 +24,22 @@ Filed by a claude.ai cloud chat (Trevor on mobile, attended loosely) while shipp
 ## 4. Suggested next step (not done)
 
 Sample `count(*) filter (where error_msg like '%DNS time: %' and timed_out) / count(*)` from `net._http_response` hourly for a few days (a trust arm or a monitor line) before changing anything. If it stays above 1 %, ask Supabase support about the instance resolver, and try a 10 s timeout on the market lane.
+
+## Step 4 started 2026-12-18 6:05 AM PT (Claude Code cloud): the hourly sample now exists
+
+`20261218140457`: `public.pg_net_dns_hourly` (one row per UTC hour: responses, timed_out, dns_stalls, dns_stall_s), written by `record_pg_net_dns_hourly()` from pg_cron `rpc-pg-net-dns-hourly` at :17. A DNS stall is `timed_out` with a DNS time ≥ 1,000 ms. Only hours wholly inside pg_net's retention are recorded.
+
+First five complete hours (12-18, PT):
+
+| hour | responses | DNS stalls | % | request-seconds held |
+|---|---|---|---|---|
+| 1 AM | 1,908 | 83 | 4.4 | 2,010 |
+| 2 AM | 1,943 | 112 | 5.8 | 2,770 |
+| 3 AM | 3,519 | 58 | 1.6 | 1,370 |
+| 4 AM | 2,671 | 60 | 2.2 | 1,480 |
+| 5 AM | 2,335 | 37 | 1.6 | 790 |
+
+That is above the filing's 1 % line in every hour, and higher than its 12-16 figures (1.4 % over 6 h). Nearly every timeout is a DNS stall (`timed_out` 39–116 an hour). Read it with:
+`select hour at time zone 'America/Los_Angeles', dns_stalls, responses, round(100.0*dns_stalls/responses,1) from pg_net_dns_hourly order by hour desc;`
+
+**Next (not done):** after ~3 days of rows, compare the rate by hour of day and against IO spells. If it holds above 1 %, try the cheap lever from §3 on one high-volume lane (a 10 s `timeout_milliseconds`) and read the queue wait before and after. Ask Supabase support about the instance resolver only with the history in hand.
