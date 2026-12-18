@@ -12,6 +12,19 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 7:38 AM PT — 🗄 migration — `v_topshot_pack_lifecycle_global` reads `pack_rips` once, so the Pack Lifecycle dashboard loads again (handoff `2026-12-18-pack-lifecycle-dashboard-global-view-timeout`; Claude Code, attended)
+
+- **Why:** the view ran past 2 min 17 s, so the dashboard could not load at all. It walked `pack_rips` (1.0M Top Shot rows) in six separate subqueries, each costing ~1.0M buffers (one alone took 72 s cold), and probed `pack_rips` once per purchase row (~2.5M buffers). Its only reader is the Cowork artifact `rpc-pack-lifecycle`. No route, pg_cron command, function or edge function reads it.
+- **What:** `20261218153845`. Same 16 columns, names, order and types, not materialised, `security_invoker=on` restated, guarded by the prior body's md5. Rip aggregates come from one index-only pass over `idx_pack_rips_dist_agg_v4` plus the `dist_id IS NULL` partial indexes. Sealed-observed is a merge LEFT JOIN on the unique `pack_nft_id`.
+- **Proof:** every rip and purchase column equals the original subqueries run verbatim in the same minute (1,001,174 / 2,697 dists / 447,466 seen / 51,340 sealed / 351,276 withdrawn, and the rest). Buffers ~8.5M → 716k. Measured 31 s under live IO (17 s of that is read wait); warm parts 1.7 s + 5.6 s. The full dashboard payload now completes in 64 s. Its per-dist `sealed` section (`v_topshot_pack_lifecycle`, 19 s) predates this change and was not touched.
+- **Revert:** `CREATE OR REPLACE VIEW public.v_topshot_pack_lifecycle_global WITH (security_invoker = on) AS <the commented prior body at the end of the migration file>` (byte-verified against `pg_get_viewdef`, md5 `a5a9fde4…`).
+- **Queue reads in the same session (no change):**
+  - Top Shot backtest unchanged: published 0.882, naive 0.889.
+  - Job 1033: no kill since 12:23 PM PT 12-17, one run at 530 s (4:23 AM PT 12-18).
+  - The two sign-ups (10:04 PM PT 12-16 and 8:52 PM PT 12-17): both confirmed email accounts, not internal; the first has 39 usage events. Reported to Trevor.
+  - `get_team_squeeze`: 0 failures in the 1.5 h since 6:13 AM.
+  - `panini_deal_board_all`: 2 timeouts in 23 h (12:52 and 2:07 AM PT), so not closed.
+
 ### 2026-12-18 · 6:34 AM PT — overnight task re-fired, OFF-HOURS monitor-mode: 0 shipped; the four 6:05–6:26 AM ships watched, all healthy (docs only, scheduled task)
 
 - **Health:** security `[]` ×4, stalled `[]`, trust breaches `[]`, prod `aa64954` READY. 24 h fails are the known pg_net DNS class (inbox `2026-12-17T0345Z`); `pg_net_dns_hourly` is populated.

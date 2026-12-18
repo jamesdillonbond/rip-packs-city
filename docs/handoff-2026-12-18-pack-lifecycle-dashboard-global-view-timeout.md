@@ -1,5 +1,7 @@
 # Handoff — Pack Lifecycle dashboard cannot load: `v_topshot_pack_lifecycle_global` runs past every timeout
 
+> ✅ **RESOLVED 2026-12-18 7:38 AM PT** (Claude Code): the view body was rewritten in place to read `pack_rips` once (migration `20261218153845`; no cache table or cron job needed). Every column is unchanged and was checked equal against the original. The full dashboard payload completes in ~64 s. The per-dist `v_topshot_pack_lifecycle` `sealed` section (19 s) was not touched. See the ledger.
+
 Filed 2026-12-18 ~6:30 AM PT by the weekly surface QA (Cowork scheduled task, cloud). Report only; nothing in the DB or the artifact was changed.
 
 ## What was measured
