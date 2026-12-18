@@ -12,6 +12,19 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 6:02 AM PT — follow-up: `panini_deal_board_all` one-pass (`20261217030839`) and the C-3 NO_DATA writer fix read in production (Claude Code cloud, attended; docs only)
+
+- **panini_deal_board_all, 34 production calls since 7:09 PM PT 12-16:**
+  - **Timeouts:** 2 in 34 h (last 2:07 AM PT 12-18), against ~7 a day before.
+  - **Work per call:** ~104k blocks, worked out from the pgss totals, against 271,646 before.
+  - **Mean time:** 15.1 s against 10.2 s, but not comparable. A cancelled statement never reaches pgss, so the old mean left out the ~30% of runs that hit the 30 s cap. Min 1.4 s, sd 5.9 s.
+  - **Kept.** Two costs remain: the `DISTINCT ON` sort spills (pgss temp_blks_written 290,963 cumulative), and the full-table seq scan of `panini_fmv_snapshots` (193 MB) is slow when cold. The next lever is a smaller `panini_fmv_snapshots` (522k rows for 70k editions: prune superseded snapshots), not this view. Not done here.
+- **C-3 (`21cdd77f9`, deployed 8:45 PM PT 12-16):**
+  - The fossil `021dec40…` now reads **NO_DATA** (re-written 5:48 AM PT 12-18).
+  - **0** `edition_fmv_current` rows with a NULL price and a confidence other than NO_DATA were computed after the deploy.
+  - Remaining fossils: 91 → 68 (Panini 57, Top Shot 11), draining as editions are re-written.
+- **Watches retired:** job 65 on its new slot ran 6/6 ok, 82–98 s (it died at 600 s on the old slot at 4:47 PM PT 12-16). Job 968 at 5:08 AM PT ran ok, 363 s on 12-17 and 176 s on 12-18.
+
 ### 2026-12-16 · 8:09 PM PT — Atlas lanes back on the documented mount; official trade-in auction values stored; the alert check learns the three lanes (`20261217040915`) (claude.ai cloud chat, Trevor on mobile)
 
 - ⚠ **My mistake first.** Between 7:47 and 7:50 PM PT I sent probe calls to the Atlas host without recording their request ids, against the rule in apis-and-cadence.md ("Probing from a session? RECORD THE REQUEST ID"), which I had not re-read. A Cloudflare spell was on, 21 of them answered 403, and `check_edge_fn_http_failures` filed a **CRITICAL `pg_net_http_403`** (plus HIGH `_400` and `_404` from earlier probes). Found at ~7:58 PM PT by the repo guard reddening on my next migration. Fixed ~8:03 PM PT by the documented convention: 328 probe rows (296 × 200, 21 × 403, 4 × 404, 2 × 400, 5 unanswered) recorded in `topshot_atlas_market_requests` as `__probe__ …`, `offset_at -1`. No `pipeline_alert_state` or `ops_alert_dedup` row existed for it when checked. Trevor was told at ~7:59 PM PT.
