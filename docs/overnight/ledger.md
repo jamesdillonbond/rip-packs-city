@@ -12,6 +12,26 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 1:23 PM PT — 🗄 Top Shot's own listed count per edition is now kept, from the editions page RPC already reads; no reader changed yet (claude.ai cloud chat)
+
+**Why.** Trevor 1:13 PM PT: "Keep going." Looking for what else the morning's Atlas work left on the table, I checked what `atlas_editions_drain` keeps from `EditionService/SearchEditions`. It kept the low ask, highest offer, owned, locked and in-pack counts, and dropped `numListed`, Top Shot's own count of copies for sale. That is the number known issue #149 has been missing since 09-26: RPC's listing table is a 24-hour window over a change-only feed, so `get_edition_market_bundle` answers a Top Shot listed count only when it can vouch for the whole book and an em-dash otherwise.
+
+**Measured first (12-18 1:16 PM PT, one set, dated sample).** Set 4, 60 editions: RPC answered a listed count for 1 of 60, and that one said 0 where Top Shot said 2. Top Shot's `numListed` summed to 445 across the 60.
+
+**What shipped (🗄 `20261218211716`, applied 1:17 PM PT; the file was pushed alone one minute later, `b77c795`. The file header's "~1:25 PM PT" is 8 minutes late).**
+- `topshot_atlas_edition_listed` (Atlas edition id → `num_listed`, `low_ask_cents`, `latest_listed_at`, `seen_at`, `changed_at`). `seen_at` is written on every read, so it is a last-checked stamp; `changed_at` moves only when the count does.
+- `atlas_editions_drain` spliced in place (md5 premise `14d138ac…`, one anchor that must occur once). The new statement sits in its own block: an error in it is noted on the set's `last_error` as `listed-counts: …` and the badge lane carries on.
+- **No reader reads the table.** No new requests: the count rides the page the walk already downloads.
+
+**Checks.**
+- Local Postgres: the live drain loaded at the same md5, splice applied once, a second run refused; the statement on a crafted page kept one row per id, skipped a non-numeric id, a missing count and a negative count, stored "nothing listed" as a NULL ask, and moved `changed_at` only when the count changed.
+- Production, first two ticks (1:19 and 1:21 PM PT): 440 editions, 423 with listings, 8,833 copies listed; 0 rows with a count but no ask, 0 with an ask but a zero count, 0 unmapped; 0 `listed-counts` errors; drain time unchanged (731 ms and 1,127 ms; 683–1,431 ms in the five ticks before). anon EXECUTE on the drain false; anon SELECT on the table false; drift check 0.
+- Early agreement with RPC's own verification lane (`topshot_atlas_edition_verified.open_listings`), editions with a complete verification in the 3 hours before: 17 editions, 13 equal, 4 off by one, 0 off by more (reads 12 to 151 minutes apart).
+
+**Revert.** Remove the block from `atlas_editions_drain` by the inverse replace on `pg_get_functiondef` (from the comment "-- 2026-12-18: Top Shot's own count" through its `END;`), then `DROP TABLE public.topshot_atlas_edition_listed;`. Nothing reads the table, so the first half alone is a complete revert.
+
+**Watch.** Exit: one full rotation (about 75 minutes, so by ~2:35 PM PT) with every mapped edition holding a row and at least 100 editions agreeing with the verification lane within one copy; then the reader moves in its own migration. Falsifier: disagreement of more than one copy on more than 5 % of same-half-hour pairs — then `numListed` counts something else, and the reader stays as it is.
+
 ### 2026-12-18 · 12:18 PM PT — verified on production: the field recap names the most-fielded players; Top Shot lanes two hours on the documented mount (claude.ai cloud chat, docs only)
 
 - **`676a674` built READY at 12:06 PM PT** and serves the noon code (`15f4351`). Every red check on both commits was a checkout that could not reach GitHub between 12:01 and 12:08 PM PT; re-run at 12:12 PM PT, CI, Smoke Tests, E2E DOM Smoke, Migration parity and the Cadence check are green.
