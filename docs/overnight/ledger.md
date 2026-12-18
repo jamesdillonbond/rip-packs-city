@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 6:15 AM PT — weekly surface QA: Panini Squeeze dashboard footer no longer says "not yet public"; Pack Lifecycle dashboard view timeout handed off (Cowork scheduled task, cloud)
+
+- **Artifact refreshed:** `rpc-panini-squeeze-v2` (Panini Prizm Squeeze, https://claude.ai/artifact/JYrNwm8PpZpU6b9Arzz2qG, version 2). The footer said "Pre-launch — internal preview, not yet public"; Panini is `is_active=true`, `published: true` in `lib/collections.ts`, and `/insights/panini-squeeze` serves 200 with `index, follow`. The line now names the public board. Published bytes `cmp`-equal to `docs/cowork-skills/rpc-panini-squeeze-v2.html` (wrapper stripped). Failure-handling audit 0 blind; helper + bundle tests 30/30.
+- **Handoff:** `docs/handoff-2026-12-18-pack-lifecycle-dashboard-global-view-timeout.md` — `v_topshot_pack_lifecycle_global` runs past 2 min 17 s (pack_rips 3.8M rows), so the Pack Lifecycle dashboard cannot load (it shows an error, not zeros). No DB change made.
+- **Revert:** `git revert` this commit, then republish the old source to the same artifact URL (version 1 is in its history).
+
 ### 2026-12-18 · 6:13 AM PT — 🗄 migration — All Day `get_team_squeeze` prices each team edition's floor per edition, not by sorting the whole live book (ready-queue item 2; Claude Code cloud, attended)
 
 - **Why.** The All Day arm joined `allday_edition_floor_ask` (DISTINCT ON over every live All Day listing). The planner cannot parameterize it, so every team page sorted 33,548 listings (6,055 buffers) to price ~160 editions. The 8 s cap fires only under estate IO saturation: 4 of the 6 degrades in 24 h fell 11:59 AM–12:33 PM PT 12-17, beside job 1033's kill. Reads sampled 12-18 6:10 AM PT ran ~3,700/s at 1.6 ms each, against 0.26 ms lifetime.
