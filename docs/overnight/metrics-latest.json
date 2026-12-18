@@ -1,33 +1,33 @@
 {
-  "generated_at_pt": "2026-12-16 ~1:10 AM PT (genuine overnight pass, cloud clone with push)",
-  "generated_at_utc": "2026-12-16T09:10Z",
-  "pass": "OVERNIGHT, AMBER (1 breach: public_board_slow_count 1, filed 12-15), 0 shipped (idle: no-work). Clock no-skew: DB now() 09:02Z = 1:02 AM PT. Handoff: docs/handoff-2026-12-16-overnight-pass.md",
+  "generated_at_pt": "2026-12-18 ~6:01 AM PT (OFF-HOURS monitor-mode pass, cloud clone with push)",
+  "generated_at_utc": "2026-12-18T14:01Z",
+  "pass": "OFF-HOURS, AMBER (0 trust breaches; TS FMV median_ratio 0.882 < 0.90; #266 closure retracted; fleet dark 12-17 on usage limit), 0 shipped (idle: blocked, off-hours). Handoff: docs/handoff-2026-12-18-overnight-pass.md",
   "shipped": 0,
   "reverted": 0,
-  "idle": "no-work. Oldest routed: /nba-top-shot/collection plain-object rejection watch 10 nights. Closed: #266 get_set_activity. New P3: panini_deal_board_all warm at 30 s cap.",
-  "watches": "(1) jobid 1033 2:23 AM PT 12-16 (561 s run at 8:23 PM PT 12-15). (2) UFC Aptos 6:47 AM PT 12-16 run. (3) TS FMV median_ratio 0.917 - flag if < 0.90 with naive above it.",
-  "verdict": "AMBER. Security [] x4. stalled []. Trust breaches 1 (public_board_slow_count 1). when_others_blind 0. Vercel 32 groups/24h, honest degrades + panini_deal_board_all 7. client_error beacon 0/24h. Prod b8e2269 READY.",
-  "fmv_accuracy_r125": "Top Shot 7d published ALL n 34645, median_ratio 0.917, abs err 24.0%, within_25 51.9% (naive last3 0.929/25.0%/51.5%); HIGH 0.941/15.8%/62.4%. All Day published ALL n 2827 median_ratio 1.050, abs err $0.07 (naive 1.000).",
+  "idle": "blocked (off-hours). Oldest routed: /nba-top-shot/collection plain-object rejection watch 11 nights. New: fleet dark 12-17 + unreported 12-16 signup (Trevor), All Day get_team_squeeze timeouts (P3), TS median_ratio watch.",
+  "watches": "(1) job 1033: 1 kill 12:23 PM PT 12-17, 3 runs >=489 s / 20. (2) wmc prune candidates 520 / not reached 431 (flat). (3) TS FMV median_ratio 0.882 vs naive 0.889.",
+  "verdict": "AMBER. Security [] x4. stalled 2 at 6:01 AM (mfl-api-sync 2263 min, recovered 6:04 AM; panini-ingest info). Trust breaches 0. when_others_blind 0. Vercel 50 groups/24h (tool cap). client_error 0/24h. Prod 21cdd77 READY.",
+  "fmv_accuracy_r125": "Top Shot 7d published ALL n 32989, median_ratio 0.882, abs err 21.1%, within_25 54.8% (naive last3 0.889/21.9%/54.0%); HIGH 0.895/15.0%/63.7%. All Day published ALL n 2553 median_ratio 1.000, abs err $0.07 (naive 1.000).",
   "fmv_high_med": {
-    "nba_top_shot": { "HIGH": 2081, "MEDIUM": 5305, "sum": 7386 },
-    "panini_blockchain": { "HIGH": 2403, "MEDIUM": 26514, "sum": 28917 },
-    "nfl_all_day": { "HIGH": 111, "MEDIUM": 1561, "sum": 1672 },
-    "disney_pinnacle": { "HIGH": 173, "MEDIUM": 426, "sum": 599 },
-    "candy_mlb": { "HIGH": 1, "MEDIUM": 173, "sum": 174 },
+    "nba_top_shot": { "HIGH": 2022, "MEDIUM": 5219, "sum": 7241 },
+    "panini_blockchain": { "HIGH": 2476, "MEDIUM": 26769, "sum": 29245 },
+    "nfl_all_day": { "HIGH": 114, "MEDIUM": 1454, "sum": 1568 },
+    "disney_pinnacle": { "HIGH": 185, "MEDIUM": 465, "sum": 650 },
+    "candy_mlb": { "HIGH": 2, "MEDIUM": 167, "sum": 169 },
     "laliga_golazos": { "HIGH": 0, "MEDIUM": 9, "sum": 9 },
     "ufc_strike": { "HIGH": 0, "MEDIUM": 0, "sum": 0 }
   },
   "editions_by_collection": {
-    "candy_mlb": 21743,
+    "candy_mlb": 21720,
     "ufc_strike": 625,
     "nfl_all_day": 6190,
     "nba_top_shot": 15679,
     "laliga_golazos": 575,
-    "panini_blockchain": 70184
+    "panini_blockchain": 71280
   },
-  "db_size_mb": 72105,
-  "unmapped_sales_open": 1058,
+  "db_size_mb": 69250,
+  "unmapped_sales_open": 1077,
   "sentinel_ts_uuid_editions_48h": 0,
-  "statement_timeout_kills_3h_before_0102": { "tonight": 1, "prior_nights": [1, 1, 12] },
-  "deltas_vs_prev": "FMV HIGH+MED: nba 6691->7386 (+695, MEDIUM 4590->5305; -540 recovered), panini 28693->28917, nfl 1401->1672, pinnacle 630->599, candy 113->174, golazos 9->9. Editions panini +529, candy +150. db 71514->72105 MB. unmapped flat 1058. Trust breaches 1->1."
+  "statement_timeout_errors_pipeline_runs_24h": { "tonight": 31, "prev_24h": 21 },
+  "deltas_vs_prev": "FMV HIGH+MED: nba 7386->7241 (-145), panini 28917->29245, nfl 1672->1568 (-104), pinnacle 599->650, candy 174->169, golazos 9->9. Editions panini +1096, candy -23. db 72105->69250 MB. unmapped 1058->1077. Trust breaches 1->0."
 }

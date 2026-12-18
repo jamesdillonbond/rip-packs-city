@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 6:01 AM PT — overnight pass, OFF-HOURS monitor-mode: 0 shipped; #266 closure retracted; All Day team-squeeze timeouts filed; 12-17 fleet-dark sign-up gap (docs only, scheduled task)
+
+- **Mode:** fired 6:01 AM PT (DB clock), one minute past the 00:00–06:00 window → monitor-mode, queue only. No 12-17 night pass: the scheduled fleet failed all of 12-17 on `USAGE_LIMIT_REACHED` (monitor filing `2026-12-18T1405Z`).
+- **Health:** security `[]` ×4, trust breaches 0, blind handlers 0, client errors 0. Stalled at 6:01 AM: `mfl-api-sync` 37.7 h (the usage limit) — recovered 6:04 AM PT, 1,557 listings; `panini-ingest` (info, home box). 54 h sign-up read: 2 new users (10:04 PM PT 12-16, 8:52 PM PT 12-17); the 12-16 one falls outside the next pending-signups run's 30 h window → for Trevor.
+- **Accuracy:** Top Shot published `median_ratio` 0.882 (naive 0.889) — crossed 0.90 with both estimators moving together and fresh snapshots: market/mix, watched. All Day 1.000.
+- **Post-ship watch (12-16 evening ships):** all healthy — C-3 NO_DATA holds (0 priceless labelled rows / 20 h), market summary check 3,831 = 3,831, rearm `behind` 48 → 14, auctions `awaiting_prices` 0, job 65 6/6 clean (closes inbox `2026-12-17T0136Z`). Job 1033: 1 kill at 12:23 PM PT 12-17.
+- **Correction:** the 12-16 pass's #266 closure read an unfiltered `get_runtime_errors` (capped at 50 groups). Route-filtered, `get_set_activity` timed out 2× inside the 48 h criterion and ~1 reader-facing a day since. #266 stays 🟠 verifying.
+- **New (queued):** All Day `get_team_squeeze` — 11 reader-facing degrades + ~25 revalidation timeouts / 7 d, all All Day, 160–190 ms at rest; P3 for an attended EXPLAIN. Daily wmc prune candidates flat (~430–520), not draining.
+- **Revert:** none needed (no production change). Handoff `docs/handoff-2026-12-18-overnight-pass.md`.
+
 ### 2026-12-18 · 6:05 AM PT — 🗄 migration — pg_net DNS stalls recorded per hour (`pg_net_dns_hourly`), so the rate has a history beyond pg_net's 6 h (Claude Code cloud, attended)
 
 - **Why:** step 1 of inbox `2026-12-17T0345Z` was to sample the DNS-timeout rate hourly before changing anything. `net._http_response` keeps ~6 h, so no one could tell new from steady.
