@@ -24,7 +24,7 @@
 
 **Decided 12-18 11:30 AM PT: ask Supabase Support; do not rebuild the lanes.** I looked at three ways to pace from inside the database and turned each down:
 - *One pacer job that runs the lanes one at a time.* It would replace ten cron jobs that work with one new moving part in the middle of the Top Shot data path, and a slow lane would hold up the others. Too much risk for a courtesy.
-- *Second-interval schedules at different lengths.* pg_cron restarts every interval job at the same instant, so the lanes would fall back into step after any database restart with nothing to say so.
+- *Second-interval schedules at different lengths.* Not tested here. An interval job counts from when pg_cron loads it, so I expect the lanes to start in step again after any database restart, and nothing on this platform would say so. A fix that can quietly undo itself is not one to lean on.
 - *A sleep in front of each job.* It holds a database connection and a snapshot open for the whole sleep, and `now()` inside the job would then be the time before the sleep.
 
 `pg_net.batch_size` is the setting built for this. It caps how many requests leave per pass for the whole database (all 51,000 or so a day, not only Top Shot's), which also flattens the on-the-minute burst (72 in one second at its worst in a 6-hour sample). On the mount the bursts are answered today (739 of 739 in the first hour), so nothing is broken while the request is open.

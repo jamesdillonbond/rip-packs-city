@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 12:06 PM PT — the noon push did not build: GitHub was unreachable from Vercel and from Actions for about a minute; this docs commit re-triggers it (claude.ai cloud chat)
+
+- `15f4351` (pushed 12:01:04 PM PT) has no build. Vercel: "There was a permanent problem cloning the repo" at 12:01:16 PM PT, deployment ERROR. GitHub Actions, same commit, 12:01:14–12:01:36 PM PT: the Cadence check's checkout failed three times with "Failed to connect to github.com port 443". Neither ran any of the commit's code. Production stayed on `643dcaa` (11:00 AM PT).
+- Not a second code push for the hour: this commit changes one sentence in `docs/strategy/topshot-builder-rules-2026-12-18.md` (the reason for turning down second-interval schedules was stated as fact; it is an expectation I did not test, and now says so) and adds this entry. The build-skip script compares against the last deployment that succeeded, so the push builds `15f4351`'s code.
+- Revert: not applicable.
+
 ### 2026-12-18 · 11:59 AM PT — 🗄 NBA player names by id from Top Shot's player service; the Fast Break field recap names each night's three most-fielded players; pacing decided (ask Supabase Support) (claude.ai cloud chat)
 
 **Why.** Trevor 11:11 AM PT: "Keep going." Two things were left from the morning: the field recap could not say who the field used (RPC named 121 of the 282 NBA player ids in `fast_break_atlas_contests.player_usage`), and pacing.
