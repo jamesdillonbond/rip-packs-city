@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 6:34 AM PT — overnight task re-fired, OFF-HOURS monitor-mode: 0 shipped; the four 6:05–6:26 AM ships watched, all healthy (docs only, scheduled task)
+
+- **Health:** security `[]` ×4, stalled `[]`, trust breaches `[]`, prod `aa64954` READY. 24 h fails are the known pg_net DNS class (inbox `2026-12-17T0345Z`); `pg_net_dns_hourly` is populated.
+- **Watch:** trade-in panel renders the Tatum auction (fetched HTML); team-squeeze index valid, anon exec false on both new functions; the 48 h team-squeeze log watch carries to the next pass.
+- **Revert:** none needed (no production change). Addendum in `docs/handoff-2026-12-18-overnight-pass.md`.
+
 ### 2026-12-18 · 6:26 AM PT — `/insights/trade-in-auctions` shows the auction open on Top Shot and Top Shot's own bid values (`20261218140607` + page code) (claude.ai cloud chat, Trevor on mobile)
 
 - **Why:** RPC's board value is a reconstruction of Top Shot's rule and moves with every sale. Top Shot's value for an open auction's eligible editions does not. Read on the open Jayson Tatum auction, 12-16 8:14 PM → 12-18 2:56 AM PT (five price reads): **0 of 99 official values changed** while 33 of those editions had a sale, and RPC's estimate went from matching 68 of the 99 to the cent to matching 59. For an open auction the official number is the one a bid is counted at.

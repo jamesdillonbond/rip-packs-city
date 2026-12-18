@@ -80,3 +80,20 @@ The 12-16 pass closed #266 on "0 `get_set_activity` groups in ~53 h" read from a
 ## Shipped
 
 Nothing. OFF-HOURS run; no production change was made, nothing to revert.
+
+## Addendum — 6:34 AM PT re-fire of the scheduled pass (monitor-mode, docs only)
+
+> ⚠ Any limitation noted here is specific to **this cloud session**. Trevor's machine and Claude Code push normally. **Commit these files as usual.**
+
+The nightly task fired a second time at 6:33 AM PT (it was scheduled for 1:01 AM PT). That is outside 00:00–06:00, so this run shipped nothing. It did not repeat the 6:01 AM pass above. It re-baselined and watched the four changes that landed after that pass.
+
+**OFF-HOURS · GREEN · 0 shipped · idle: blocked (off-hours) · oldest routed: /nba-top-shot/collection plain-object rejection watch 11 nights** (unchanged from the 6:01 pass; this run did not re-read the queue).
+
+- **Health (6:34 AM PT):** security `[]` ×4, `stalled_pipelines` `[]` (mfl-api-sync recovered), trust breaches `[]`, DB 69,332 MB. Prod `aa64954` READY (`dpl_BCYJxDiGCfyAmKU3x6V2A2WHF2Jd`). The three before it were CANCELED because a newer commit superseded each one. None errored.
+- **24 h failures — the known class, not new:** `pack-nft-identity` 69/287 (pg_net `DNS time: 20003 ms`), `atlas-pack-sales-ingest` 89/1,440, `atlas-pack-market` 50/1,420, `wallet-backfill-allday` 25/444 (`atlas no response`). These are the pg_net DNS stalls from inbox `2026-12-17T0345Z`. `pg_net_dns_hourly` (6:05 AM ship) has rows and now records the rate hourly. Read its trend before changing anything.
+- **Post-ship watch (6:05 → 6:26 AM PT ships):**
+  - `get_topshot_open_trade_in_auctions`: anon exec false. `/insights/trade-in-auctions` returns 200, and the HTML contains the open Tatum auction ("NBA Cup MVP Moment"), so the panel renders. This was a fetch of the served HTML, not a browser DOM check.
+  - `get_team_squeeze`: anon exec false. `idx_cl_v2_edition_active_price` `indisvalid=true`. Only ~20 min of data since the change, too short to judge. The 48 h runtime-log watch on "team squeeze get_team_squeeze failed" stays with the next pass.
+  - `pg_net_dns_hourly`: populated.
+  - Panini Squeeze footer republish: no DB part to check.
+- **Shipped:** nothing. **Reverted:** nothing.
