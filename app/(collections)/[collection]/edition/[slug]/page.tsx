@@ -766,6 +766,11 @@ export default async function EditionPage(
   // open listing the firehose has not re-observed in 24 h — ts_listings is a 24 h
   // re-observation window, not a census, and 10,871 editions read "0 of N listed" over
   // open listings (Tre Jones 124:5108: 69). Null here means "unknown", never "none".
+  //
+  // ⭐ 2026-12-18 (20261218214353): the Top Shot arm now answers Top Shot's OWN count first —
+  // `numListed` from the editions page the catalogue walk already reads, kept in
+  // topshot_atlas_edition_listed and used while it was read within 6 h. The 09-26 rule above is
+  // what it falls back to. Before this, 13,408 of 15,679 canonical editions read an em-dash here.
   const listedSupply = currentSibling?.circulation_count ?? detail.circulation_count
   // Panini: serials listed AND re-read in the last 7 days — a LOWER bound on what
   // is listed (a listing the walk has not re-read this week is not counted).

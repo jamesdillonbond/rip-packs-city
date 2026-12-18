@@ -103,6 +103,12 @@ export interface MarketBundle {
    * `get_edition_market_bundle` gates its Top Shot arm on a DERIVED freshness
    * test (`max(ingested_at) > now() - interval '6 hours'`) rather than a
    * hardcoded retirement date, so it self-healed the day the feed returned.
+   *
+   * ⭐ 2026-12-18: for Top Shot the count is now Top Shot's own (`numListed` from
+   * Atlas SearchEditions, table topshot_atlas_edition_listed, read within 6 h) when
+   * there is one; RPC's own window count is the fallback, and it still answers
+   * `null` when it cannot vouch for the whole book (#149). The contract above is
+   * unchanged: `null` = unknown, `0` = Top Shot says nothing is listed.
    */
   active_listings: number | null
 }
