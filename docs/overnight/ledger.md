@@ -12,6 +12,22 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 9:00 AM PT — Dependabot #42 `vite` (critical) and #41 `semver` closed in the lockfile; Pack Lifecycle per-pack view and a covering index; preflight's tsc heap 3 → 6 GB (Claude Code, attended)
+
+- **Dependencies (inbox `2026-12-18T1601Z`, the fix it handed to this box):**
+  - vite 8.3.5 → **8.3.8**, pinned exactly as a devDependency; rolldown and its platform bindings 1.2.16 → 1.2.19.
+  - Every semver 7.x copy → **7.8.6**, including sharp's runtime copy; the top-level 6.3.1 → 6.3.2.
+  - Resolved with `--before=2026-12-11`. This box's npm ignores `.npmrc` `min-release-age`: a plain `npm update` pulled vite 8.4.4 and rolldown 1.5.1, both 2–3 days old, which was reverted. The 10 `libc` fields this npm drops were restored from HEAD, so the lock diff is versions only.
+  - `npm ci` clean, `npm audit` 0. Preflight: tsc, ci:guards, lint:ratchet, related tests and changed-path tests all ✓, and 266 of 267 tree-walking guard files ✓. The one red was `no-conflict-markers-on-main` timing out at 30 s under load; alone it passes 3 of 3 in 8.7 s. Coverage: `test:coverage:components` ✓; `test:coverage` ran with 22 local failures, all 30 s timeouts under load (CI on Linux is the gate for it).
+  - **Revert:** `git revert` the code commit.
+- **Preflight tsc heap 3072 → 6144** (`scripts/preflight.mjs`; CLAUDE.md quotes the same flag). The committed tree now runs out of memory at 3 GB on this box (exit 134, verified on HEAD before the bump), so preflight showed a red tsc that was not a type error. CI already uses 6144 (`ci.yml`). At 6144 it exits 0 in ~70 s.
+- **🗄 `20261218160600`: `v_topshot_pack_lifecycle` (per-pack; read only by the Pack Lifecycle artifact).** Rips are read through the covering partial indexes, and sealed-observed is a join on the unique `pack_nft_id`. The SELECT list is byte-identical (md5-checked).
+  - Proof: one REPEATABLE READ transaction, 3,300 = 3,300 rows, row md5 `28e3a8d5…` both ways, EXCEPT 0.
+  - Rip and sealed legs ~2.01M → 230k buffers; the dashboard's `sealed` section 19 s → 5.7 s.
+  - **Revert:** the prior body is in the file (md5 `dd2652fd…`).
+- **🗄 `20261218160821`: `idx_pack_purchases_coll_nft_kind`** (collection_id, pack_nft_id) INCLUDE (event_kind), 36 MB, built CONCURRENTLY first. The global view's purchases leg went 491k → 17.5k buffers (index-only), and the whole global view 716k → 272k (8.5M this morning). The full dashboard payload now finishes in 39 s, against 64 s at 7:40 AM and a timeout before that. **Revert:** `DROP INDEX CONCURRENTLY IF EXISTS public.idx_pack_purchases_coll_nft_kind;`
+- **Left as watches, with reasons:** `panini_deal_board_all` (2 background timeouts / 23 h; readers keep the last good copy, and the named lever, pruning FMV history, is a product call). Job 1033 (no second kill). wmc prune (decision due 12-20). Top Shot `median_ratio` (0.882, flat). The artifact's copy still says "Dist attribution ~21%" while the live figure is 100 %; Cowork owns the artifact.
+
 ### 2026-12-18 · 8:56 AM PT — Top Shot's own auction value on the Top Shot edition page and in the concierge; "open now" blocks come down at the closing time on cached pages (`20261218162750` + page code) (claude.ai cloud chat, Trevor on mobile: "Keep going")
 
 **Shipped.** Third pass on the 6:26 and 7:52 AM entries.

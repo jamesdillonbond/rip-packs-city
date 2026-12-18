@@ -2031,6 +2031,11 @@ npx tsc --noEmit         # before deploying, esp. when Vercel is rate-limited.
                          #   default heap, and writing it off as "CI will typecheck" is what put a
                          #   compile error on main. ⚠ `tsc … | tail` reports TAIL's exit code —
                          #   redirect to a file, or read ${PIPESTATUS[0]}.
+                         # ⚠ 2026-12-18: 3072 now OOMs on Trevor's Windows box on the committed
+                         #   tree (exit 134, "heap out of memory"), so preflight reported a red
+                         #   tsc that was not a type error. 6144 → exit 0. Preflight and CI
+                         #   (ci.yml NODE_OPTIONS) both use 6144 now. A tsc step that dies on
+                         #   134 / "heap out of memory" is a heap that is too small, not a red.
 npm test                 # vitest run — route + lib suites (single file: npx vitest run <path>)
 npm run test:coverage    # primary gate (what CI ratchets on)
 npm run test:coverage:components   # component gate
