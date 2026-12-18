@@ -12,6 +12,26 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 11:00 AM PT — Fast Break "How the field did" panel; site-wide "Data from NBA Top Shot" credit (claude.ai cloud chat)
+
+**Why.** Trevor 9:27 AM PT: "Keep going. Don't stop until nothing is left open." Two of the open items were Fast Break field data and the builder page's credit rule (decision record: `docs/strategy/topshot-builder-rules-2026-12-18.md`).
+
+**What shipped (code only; no migration, no schedule).**
+- **Fast Break → "How the field did"** (`lib/fast-break/field-recap.ts`, `components/fast-break/FieldRecap.tsx`, wired into `app/(collections)/[collection]/fast-break/page.tsx`). For the last 7 FINISHED nights of the mode on screen (Classic or Pro): the night's target, lineups entered, and the share that cleared it, e.g. "Thu, Dec 17 · Combine for 16 3-Pointers Made · 1,829 · 36% (657 of 1,828)". Shown to everyone, signed in or not; Historic has no contest totals and shows nothing.
+  - Source: `fast_break_atlas_contests`, already filled since 12-16 from Top Shot's contest totals. Totals for the whole field only — no lineup, collector or username is read or shown.
+  - Only `stats_final` rows: a night still being played has running totals. The percentage divides by the lineups Top Shot scored (cleared + missed), not by entries, and a night without a win condition or with half a count shows entries and a dash.
+  - Three states: read failed → "Couldn't load the finished nights" (never "no nights"); nothing finished yet → no panel; rows → the table. The read is bounded at 3 s and rides the page's existing `Promise.all`, so the page's ceiling is unchanged.
+  - Not shown: who the field used. `player_usage` is stored, but RPC can name only 121 of its 282 NBA player ids (`players.nba_stats_id`; `nba_players.nba_stats_id` is empty). A list that names two players in five would look broken. It needs an id-keyed player directory first (Atlas `PlayerService`), which is the follow-up.
+  - Decided NOT to store: other collectors' lineups (`GetPlayerSlots`) and standings. They are other people's play, and Top Shot shows its own leaderboard.
+- **Footer credit, every page** (`components/SiteFooter.tsx`): "Top Shot Moment, listing, sale and pack data: Data from NBA Top Shot. FMV and other estimates are Rip Packs City's own. Rip Packs City is independent and is not affiliated with or endorsed by NBA Top Shot or Dapper Labs." The credit is the wording Top Shot's builder page asks for; the two sentences beside it keep it from reading as an endorsement.
+- One Top Shot page description said "NFT-collateralized loans"; it now says "Moment-collateralized" (the builder page's wording rule; other collections' vocabulary unchanged).
+
+**Checks.** Whole-tree `tsc` at 6144 MB: exit 0. 23 new tests + 2 footer tests; 10 of 10 planted defects red (dropping the finished-night filter, dividing by entries, ignoring the win condition, a failed read answering ok, rendering an empty panel, a percentage where there is no count, the date read in a far-east zone, the credit removed, and two more). `ci:guards` ✓, `lint:ratchet` 150 (baseline 150), related and named tests ✓, 267 tree-walking guards ✓, component coverage gate ✓ (90.9 / 82.63 / 89.45 / 94.21).
+
+**Revert.** `git revert` the code commit (no data or schema to undo).
+
+**Watch.** Exit: production `/nba-top-shot/fast-break` serves the panel with the 12-17 Classic night at 36 % and `?mode=pro` at 62 %, signed out; the footer line is in the served HTML of the home page. Falsifier: the panel shows a night Top Shot still has open, or a percentage above 100.
+
 ### 2026-12-18 · 10:17 AM PT — every Top Shot Atlas lane is on the mount Top Shot documents and names RPC; the builder page's rules have a decision record (claude.ai cloud chat; data and schedule only, no code)
 
 **What moved (rows in `atlas_host_routing`; the 9:56 AM entry said one entry per move — they are listed here together, each with its own time).**
