@@ -1,5 +1,7 @@
 # Dependabot: two open alerts since 12-16 — `vite` 8.3.5 (critical, #42) and `semver` < 7.8.6 (medium, #41); not fixable from the cloud sandbox
 
+> ✅ **RESOLVED 12-18 (Claude Code, attended, from the laptop).** `dfb7b1e`: `vite` 8.3.8 pinned as a devDependency (rolldown 1.2.19), every `semver` 7.x → 7.8.6, resolved with `--before=2026-12-11` (7-day rule). The Dependabot API read #41 and #42 **fixed** after the push; production audit job green. Live on production with the `9610811` deploy (READY, read 9:16 AM PT; `dfb7b1e` itself failed only on the unrelated `4bce9c8` test-type error).
+
 Filed by a claude.ai cloud chat (Trevor on mobile) on 2026-12-18 8:01 AM PT, after `git push` printed "GitHub found 2 vulnerabilities on the default branch (1 critical, 1 moderate)". Nothing was changed for this item; `package-lock.json` is as it was.
 
 ## 1. What is open (read from the Dependabot API, 12-18 8:00 AM PT)

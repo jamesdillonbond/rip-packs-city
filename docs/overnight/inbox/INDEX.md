@@ -37,7 +37,7 @@ failure it documents.
 ## 2026-12-18 — 3 filings
 
 - [OPEN — Daytime monitor 12-18 8:33 AM PT — `public_board_slow_count`=2 on the 3:28 AM quiet sweep: `topshot_2025_rookie_cohort_stats` 9.6 s (3 of last 4 probes over 3 s, read live by /insights/rookies) + `candy_offer_spread_board` 3.09 s (12-13 watch condition, marginal)](2026-12-18T1635Z-rpc-daytime-monitor-rookie-cohort-stats-slow-on-quiet-sweep.md)
-- [OPEN — Dependabot #42 `vite` 8.3.5 (critical, dev, via vitest) and #41 `semver` < 7.8.6 (medium); open since 12-16, tracked nowhere else; not fixable from the cloud sandbox (vite 8.3.7 needs rolldown ~1.2.18; `npm update` crashes there)](2026-12-18T1601Z-cloud-chat-dependabot-vite-8-3-7-and-semver-7-8-6.md)
+- [✅ RESOLVED (see file) — Dependabot #42 `vite` 8.3.5 (critical, dev, via vitest) and #41 `semver` < 7.8.6 (medium); open since 12-16, tracked nowhere else; not fixable from the cloud sandbox (vite 8.3.7 needs rolldown ~1.2.18; `npm update` crashes there)](2026-12-18T1601Z-cloud-chat-dependabot-vite-8-3-7-and-semver-7-8-6.md)
 - [OPEN — Daytime monitor 12-18 6:00 AM PT — scheduled-task fleet dark through 12-17 (USAGE_LIMIT_REACHED); `mfl-api-sync` past its 30 h horizon, /mfl/market listings lapsed](2026-12-18T1405Z-rpc-daytime-monitor-scheduled-fleet-dark-12-17-usage-limit-mfl-census-lapsed.md)
 
 ## 2026-12-17 — 2 filings
