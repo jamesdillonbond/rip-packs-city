@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-19 · 10:45 AM PT — 🔎 Candy wallet origin trace: read-only script + dispatch workflow, to classify the 9 house-wallet candidates without Dune (credits 3,999.999 / 4,000 until 1-14) (Claude Code cloud, attended)
+
+- `scripts/candy-wallet-origin-trace.mjs` and `.github/workflows/candy-wallet-origin-trace.yml` (`workflow_dispatch` only, base58-validated input). For each wallet they list its signatures on the public RPCs `lib/candy/chain-sales.ts` already uses, sample ~24 transactions across its history, and count Core `CreateV2` against `Transfer`, the fee payers, and whether the wallet ever signs. This is the 12-11 review's discriminator: Candy-paid CreateV2 into the customer's own wallet is a late migration and the wallet is a collector. No keys, no writes, no Vercel build.
+- **Revert:** delete both files.
+
 ### 2026-12-19 · 10:40 AM PT — ⚙ Postgres `checkpoint_timeout` 5min → 15min, `max_wal_size` 4GB → 8GB (reload-only), applied through a new dispatch-only workflow, at Trevor's go-ahead ("You do it all") (Claude Code cloud, attended)
 
 - **Why:** inbox `2026-12-19T1745Z`. `checkpoint_timeout` was the 5-min default. 36,708 timed checkpoints against 137 requested. Full-page images were ~85 % of WAL bytes. The morning's checkpoints ran near-continuously, with 20–54 s fsyncs.
