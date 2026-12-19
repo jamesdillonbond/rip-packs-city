@@ -29,3 +29,10 @@ Per the Supabase docs ("Customizing Postgres configs"), both parameters are **CL
 **Verify after the change:** `SHOW checkpoint_timeout` = 15min. In `postgres_logs` the checkpoint lines should be ~15 min apart. `pg_stat_wal.wal_fpi` growth per hour (sample before and after) should fall. Timeout kills in `pipeline_runs` should be compared across a full day each side.
 
 **Revert:** `--config checkpoint_timeout=5min --config max_wal_size=4GB` (the CLI overwrites defaults, so set explicit values; `reset` does not restore them).
+
+## ↪ 12-19 ~10:05 AM PT (same session) — our biggest avoidable write: Atlas re-sightings, measured but NOT shipped
+
+- `atlas_market_drain` → `atlas_market_upsert_events` runs `ON CONFLICT (uuid) DO UPDATE` with **no WHERE clause**. Over 24 h it saw 992,961 events, and only **77,624 (7.8 %) were new**. The other ~915k were rewrites of existing rows, mostly just `last_seen_at = now()`.
+- `topshot_atlas_market_events`: **HOT 0.0 %** (18k of 55.3 M updates). 9 of its 12 indexes contain an updated column (`last_seen_at`, `completed`, `purchased`, …), so each re-sighting is a new tuple plus 12 index entries. Fillfactor cannot fix that.
+- Why it was not changed: `last_seen_at` is read at **minute precision by 16 functions**. `sync_sales_from_atlas` pages on it as a CURSOR, `atlas_edition_verify_settle` compares it to dispatch time, `get_topshot_listings_by_serial` has a 10-minute "confirmed_verified" window, and the verify dispatchers, listing syncs and `v_rpc_trust_health` read it too. Skipping no-change rewrites ("only when a field changed or `last_seen_at` is older than N min") would shift every one of those signals by up to N minutes. That is a design decision for an attended session that reads all 16, not an unattended ship.
+- If someone takes it on: the cheapest-to-prove form is `DO UPDATE … WHERE (EXCLUDED.completed AND NOT e.completed) OR … OR e.last_seen_at < now() - interval 'N minutes'`, with N chosen below the tightest reader window (10 min). Measure the `wal_bytes` delta on pgss queryid `5480388204091088487` across a day.
