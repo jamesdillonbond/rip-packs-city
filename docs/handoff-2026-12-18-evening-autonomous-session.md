@@ -49,6 +49,8 @@ Also: inbox `2026-12-18T1405Z` (fleet dark 12-17) updated. Both consequences rec
 
 ## Health (read through 12:55 AM PT 12-19)
 
+- **Last read 1:03 AM PT:** quiet since 11:25 PM PT, with 1 statement-timeout kill and 0 pg_cron failures. Job 1046 ran 20–54 s on its new minutes (7 runs). Job 984 ran 33–57 s at both :02 and :32. Job 1033 ran 314 s at 12:23 AM PT under the 240 s budget (one slow key; no 600 s run).
+
 - `v_rpc_trust_health`: **all arms OK at 12:48 AM PT**. Earlier one red arm, `public_board_slow_count` = 2 (`candy_offer_spread_board` 5,533 ms, `topshot_2025_rookie_cohort_stats` 3,261 ms, both at 4:28 PM PT; the first re-times at 132 ms now). Next sweep 10:28 PM PT.
 - `detect_stalled_pipelines()` empty. Pipeline alerts are all known: `ufc-aptos-census` (Geomi spend declined), Pinnacle Atlas 500s, `candy-owner-cards-upstream-403`, and `pinnacle-catalog-floor-refresh` (one Atlas timeout at 5:45 PM PT; **recovered 11:45 PM PT, ok, 2,582 rows**).
 - pg_cron failures 24 h: 7, all 4:00–4:14 PM PT (the fsync window).
