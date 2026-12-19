@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 8:33 PM PT — 🗄 sentinel "UNREGISTERED edge lane" WARN closed: `rpc-sealed-tcgcsv-ingest` registered in `edge_lane_watch` (Claude Code cloud, attended)
+
+- **Why:** `check_edge_lane_observability()` flagged pg_cron job 1020 (`ingest-tcgcsv-sealed`) as observed by nothing. It is observed: it logs pipeline `sealed-tcgcsv-ingest` (98/98 ok in the 73 h window) and sits on `pipeline_cadence_watchlist` since 20261214013913 — the registry row was simply never written.
+- **Shipped:** migration `20261219043339_audit_20261218_register_sealed_tcgcsv_edge_lane.sql` (one INSERT, observed_via `pipeline_runs`, severity `warn`). After: inspected 12, fresh 12, unregistered 0.
+- **Revert:** `DELETE FROM public.edge_lane_watch WHERE jobname = 'rpc-sealed-tcgcsv-ingest';` and drop the file.
+
 ### 2026-12-18 · 8:10 PM PT — Panini all-products deals read the pg_cron copy `mv_panini_deal_board_all` when it is fresh (≤ 35 min), else the live view (Claude Code cloud, attended)
 
 - **Code:** `lib/insights/panini-more-boards.ts` → `readDealsAll()`. It reads the copy (same columns, order and 600 cap) only when the read answers, has rows, and every row's `refreshed_at` is within 35 minutes. Otherwise it reads `panini_deal_board_all` live, exactly as before. So a dead refresh cannot present old asks as current, and an empty copy is never "no deals". `refreshed_at` is stripped from the rows.
