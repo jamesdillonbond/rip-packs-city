@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-19 · 9:45 AM PT — Candy 12-11 follow-up read: lanes green, 9 house-wallet candidates flagged (not excluded), FMV falsifier not tripped (Cowork cloud, scheduled)
+- Docs-only: one line under item 2 in `docs/strategy/collections/candy-mlb.md`. No DB or code change. Revert: delete that line.
+
 ### 2026-12-19 · 7:50 AM PT — 🗄 `get_lock_check_batch`: the seeded-wallet hot arm runs only when the user tier is short of `p_limit` (Top Shot ~123k → ~10k buffers per call) (Claude Code cloud, attended)
 
 - **What:** migration `20261219155003_audit_20261219_lock_check_batch_gate_seeded_hot_arm_on_user_shortfall`. The forced-priority hot leg is split into a user arm and a seeded arm behind the one-time filter `(SELECT count(*) FROM hot_user) < p_limit`. The general leg, the `hot` tier, the ranking and the signature/ACL/SET clauses are unchanged. Live `prosrc` md5 `34c2593d011c3c0ad31ee67ab131dbcc`.
