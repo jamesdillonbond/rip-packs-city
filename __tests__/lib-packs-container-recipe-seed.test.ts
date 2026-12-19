@@ -88,6 +88,54 @@ describe("seedRecipe — every doubt skips", () => {
   })
 })
 
+// 2026-12-18 — the Origins Premium Box (9058): a description that OPENS with the list and states no
+// totals, whose "Origins Premium Pack" is also the name of the 12-07 one-Moment pack (8980). Live rows,
+// first_seen_at as read 7:05 PM PT 12-18 (all four of the new drop in one minute).
+const PREMIUM_BOX = dist("9058", "Origins Premium Box", 6, {
+  description: "5 Origins Premium Packs and a Box Topper. Every box holds at least one Origins from a top rookie and at least one Origins Hexwave /25 or Animated /10 across its five packs. The Box Topper is an Origins Hexwave /25, an Origins Animated /10, a Mojo /25 or a Mythic Motion /25.",
+})
+const at = (d: DistRow, first_seen_at: string): DistRow => ({ ...d, first_seen_at })
+const PREMIUM_ROWS: DistRow[] = [
+  ...ROWS.map((d) => at(d, "2026-12-08T00:25:16Z")),
+  at(dist("9060", "Origins Premium Pack", 6, { description: "6 Moments, with 3 Rares in every pack." }), "2026-12-18T18:25:16Z"),
+  at(dist("9062", "Origins Premium Box Topper", 1), "2026-12-18T18:25:16Z"),
+  at(dist("9059", "Origins Chance Hit", 3), "2026-12-18T18:25:16Z"),
+]
+
+describe("leading-list shape + same-drop tie-break (Origins Premium Box, 12-18)", () => {
+  it("parses a first sentence that is the whole list, with no stated totals", () => {
+    expect(parseContainerDescription(PREMIUM_BOX.metadata!.description as string)).toEqual({
+      packs: null,
+      moments: null,
+      items: [{ count: 5, name: "Origins Premium Pack" }, { count: 1, name: "Box Topper" }],
+    })
+  })
+  it("seeds the hand-written recipe (20261219025332): 5 × 9060 + 1 × 9062, NOT the 12-07 Premium Pack 8980", () => {
+    expect(seedRecipe(at(PREMIUM_BOX, "2026-12-18T18:25:16Z"), PREMIUM_ROWS)).toEqual({
+      ok: true,
+      lines: [{ inner_dist_id: "9060", inner_count: 5 }, { inner_dist_id: "9062", inner_count: 1 }],
+    })
+  })
+  it("without a listing time the two Premium Packs stay AMBIGUOUS — the tie-break never guesses", () => {
+    expect(seedRecipe(PREMIUM_BOX, PREMIUM_ROWS)).toEqual({ ok: false, reason: 'ambiguous: "Origins Premium Pack" (8980, 9060)' })
+  })
+  it("two same-drop packs BOTH listed beside the container stay ambiguous", () => {
+    const twin = at(dist("9061", "Origins Premium Pack", 6), "2026-12-18T19:00:00Z")
+    expect(seedRecipe(at(PREMIUM_BOX, "2026-12-18T18:25:16Z"), [...PREMIUM_ROWS, twin])).toEqual({ ok: false, reason: 'ambiguous: "Origins Premium Pack" (8980, 9060, 9061)' })
+  })
+  it("the pack count must still equal number_of_pack_slots", () => {
+    const seven = { ...at(PREMIUM_BOX, "2026-12-18T18:25:16Z"), metadata: { ...PREMIUM_BOX.metadata, number_of_pack_slots: "7" } }
+    expect(seedRecipe(seven, PREMIUM_ROWS)).toEqual({ ok: false, reason: "list holds 6 packs, number_of_pack_slots is 7" })
+  })
+  it("refuses a lead sentence that is not purely packs: a Moments line, one line only, or prose", () => {
+    expect(parseContainerDescription("6 Moments, with 3 Rares in every pack.")).toBeNull()
+    expect(parseContainerDescription("5 Moments and a Box Topper.")).toBeNull()
+    expect(parseContainerDescription("10 Origins Collector Packs. Great value.")).toBeNull()
+    expect(parseContainerDescription("A box full of surprises and a Box Topper, for fans.")).toBeNull()
+    expect(parseContainerDescription("Each Case Contains: 1 Case Topper 1 Premium Pack 10 Standard Packs.")).toBeNull()
+  })
+})
+
 describe("isContainer — the trust arm's test", () => {
   it("typed box/case or a title ending Box/Case; not Box Topper or Jukebox", () => {
     expect(isContainer(ORIGINS_BOX)).toBe(true)

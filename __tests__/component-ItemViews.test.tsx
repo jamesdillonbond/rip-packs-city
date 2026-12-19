@@ -236,6 +236,19 @@ describe("ItemMarket", () => {
     reads.sales.mockResolvedValue({ ok: false, error: "timeout" })
     const out = await html(ItemMarket({ collection: mfl, searchParams: {} }))
     expect(out).toContain('data-state="read-failed"')
+    // No list was read, so there is no filtered list to qualify.
+    expect(out).not.toContain('data-fact="rating-filter-coverage"')
+  })
+
+  it("MFL sales: a rating filter says older sales without a recorded rating are left out (2026-12-18); no filter, no note", async () => {
+    reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
+    const filtered = await html(ItemMarket({ collection: mfl, searchParams: { kind: "player", min: "85" } }))
+    expect(filtered).toContain('data-fact="rating-filter-coverage"')
+    expect(filtered).toContain("older sales are under-listed")
+    // The empty result still says no match — with the note beside it, so it cannot read as "none ever sold".
+    expect(filtered).toContain('data-state="empty"')
+    const unfiltered = await html(ItemMarket({ collection: mfl, searchParams: { kind: "player" } }))
+    expect(unfiltered).not.toContain('data-fact="rating-filter-coverage"')
   })
 })
 

@@ -1252,6 +1252,14 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
         </label>
         <button type="submit" className="rpc-chip">Apply</button>
       </form>
+      {/* 2026-12-18: a rating filter can only match sales whose rating AT SALE was recorded — every sale
+          since late November, but 30–60 % of each earlier month were read without one (the backfill read
+          traits only where the buyer still held the Player). A filtered list must not pass for complete. */}
+      {(min != null || max != null) && res.ok ? (
+        <p style={{ ...muted, fontSize: 12, marginBottom: 8 }} data-fact="rating-filter-coverage">
+          {"A rating filter counts only sales whose rating at the time of sale RPC recorded. That is nearly every sale since late November 2026, but many earlier sales have none, so older sales are under-listed here."}
+        </p>
+      ) : null}
       {!res.ok ? <Unavailable what="sales" /> : res.value.rows.length === 0 ? (
         <p style={muted} data-state="empty">No sales match these filters.</p>
       ) : (

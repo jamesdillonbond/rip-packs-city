@@ -23,12 +23,30 @@
 //   - Σ count × each inner pack's number_of_pack_slots = the stated M.
 // The first opened container replaces a seeded ('description') recipe with an observed one (step 1
 // of the writer), so a seed is a stand-in until real opens exist, never a permanent claim.
+//
+// SECOND SHAPE (2026-12-18, Claude Code; the Origins Premium Box 9058 skipped hourly from 10:25 AM PT
+// until it was seeded by hand, migration 20261219025332): a description that OPENS with the list and
+// states no totals —
+//   "5 Origins Premium Packs and a Box Topper. Every box holds at least one Origins from a top rookie …"
+// It is trusted only when the WHOLE first sentence is a counted list of packs (no "Moments" line) and
+// Σ count = number_of_pack_slots. With no stated Moment total there is one check fewer, so the
+// resolution rules are unchanged and every doubt still skips.
+//
+// SAME-DROP TIE-BREAK (same date): a premium line reuses a pack name its own drop already had —
+// "Origins Premium Pack" is both 8980 (12-07, one Moment, the Origins Case's) and 9060 (12-18, six
+// Moments, this box's). When two same-drop packs match a name, the one first seen within
+// SAME_LISTING_HOURS of the container is taken if it is the ONLY one; otherwise it stays ambiguous.
 
 export interface DistRow {
   dist_id: string
   title: string | null
   metadata: Record<string, unknown> | null
+  /** pack_distributions.first_seen_at; only the same-drop tie-break reads it. */
+  first_seen_at?: string | null
 }
+
+/** A pack listed this close to its container is the container's own (the tie-break above). */
+export const SAME_LISTING_HOURS = 24
 
 export interface RecipeLine {
   inner_dist_id: string
@@ -61,22 +79,17 @@ function singular(name: string): string {
 }
 
 export interface ParsedDescription {
-  packs: number
-  moments: number
+  /** Stated totals; null for the leading-list shape, which states none. */
+  packs: number | null
+  moments: number | null
   items: Array<{ count: number; name: string }>
 }
 
 const WORD_COUNT: Record<string, number> = { a: 1, an: 1, one: 1 }
 
-/** The contents a description states, or null when it is not in the one shape we trust. */
-export function parseContainerDescription(desc: string | null | undefined): ParsedDescription | null {
-  if (!desc) return null
-  const text = desc.replace(/\s+/g, " ").trim()
-  const m = text.match(/holds (\d+) packs? and (\d+) Moments?\s*:\s*([^.]+)\./i)
-  if (!m) return null
-  const packs = Number(m[1])
-  const moments = Number(m[2])
-  const parts = m[3].split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map((p) => p.trim()).filter(Boolean)
+/** "a Box Topper, 8 Premium Packs and 10 Collector Packs" → counted lines, or null on any doubt. */
+function parseCountedList(list: string): Array<{ count: number; name: string }> | null {
+  const parts = list.split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map((p) => p.trim()).filter(Boolean)
   if (!parts.length) return null
   const items: Array<{ count: number; name: string }> = []
   for (const p of parts) {
@@ -84,9 +97,30 @@ export function parseContainerDescription(desc: string | null | undefined): Pars
     if (!im) return null
     const count = WORD_COUNT[im[1].toLowerCase()] ?? Number(im[1])
     if (!Number.isInteger(count) || count <= 0) return null
-    items.push({ count, name: singular(im[2].trim()) })
+    const name = singular(im[2].trim())
+    // A line counting MOMENTS is not a pack ("6 Moments, with 3 Rares…" is a pack's own description).
+    if (/\bmoments?$/i.test(name)) return null
+    items.push({ count, name })
   }
-  return { packs, moments, items }
+  return items
+}
+
+/** The contents a description states, or null when it is not in a shape we trust. */
+export function parseContainerDescription(desc: string | null | undefined): ParsedDescription | null {
+  if (!desc) return null
+  const text = desc.replace(/\s+/g, " ").trim()
+  const m = text.match(/holds (\d+) packs? and (\d+) Moments?\s*:\s*([^.]+)\./i)
+  if (m) {
+    const items = parseCountedList(m[3])
+    return items ? { packs: Number(m[1]), moments: Number(m[2]), items } : null
+  }
+  // Leading-list shape: the FIRST sentence is the whole list, and it names at least two lines (a
+  // container that holds one kind of pack and says nothing else is not something to guess at).
+  const lead = text.match(/^((?:a|an|one|\d+)\s[^.:;]+)\./i)
+  if (!lead) return null
+  const items = parseCountedList(lead[1])
+  if (!items || items.length < 2) return null
+  return { packs: null, moments: null, items }
 }
 
 /** "Origins Box" → "origins"; "Rookie Debut Case" → "rookie debut". */
@@ -110,6 +144,14 @@ export function resolveInner(name: string, container: DistRow, candidates: DistR
   const same = matches.filter((c) => norm(c.title!).startsWith(`${drop} `))
   if (same.length === 1) return { dist: same[0] }
   if (!same.length) return { reason: `unresolved: "${name}"` }
+  const listed = Date.parse(container.first_seen_at ?? "")
+  if (Number.isFinite(listed)) {
+    const near = same.filter((c) => {
+      const t = Date.parse(c.first_seen_at ?? "")
+      return Number.isFinite(t) && Math.abs(t - listed) <= SAME_LISTING_HOURS * 3_600_000
+    })
+    if (near.length === 1) return { dist: near[0] }
+  }
   return { reason: `ambiguous: "${name}" (${same.map((c) => c.dist_id).join(", ")})` }
 }
 
@@ -118,7 +160,7 @@ export function seedRecipe(container: DistRow, candidates: DistRow[]): SeedResul
   const desc = typeof container.metadata?.description === "string" ? container.metadata.description : null
   if (!desc) return { ok: false, reason: "no description" }
   const parsed = parseContainerDescription(desc)
-  if (!parsed) return { ok: false, reason: "description not in the 'holds N packs and M Moments:' shape" }
+  if (!parsed) return { ok: false, reason: "description not in the 'holds N packs and M Moments:' or leading-list shape" }
   const slots = slotsOf(container)
   if (slots == null) return { ok: false, reason: "container has no number_of_pack_slots" }
 
@@ -135,9 +177,9 @@ export function seedRecipe(container: DistRow, candidates: DistRow[]): SeedResul
   }
   const lines = [...byId.values()].sort((a, b) => a.inner_dist_id.localeCompare(b.inner_dist_id))
   const packs = lines.reduce((s, l) => s + l.inner_count, 0)
-  if (packs !== parsed.packs) return { ok: false, reason: `list holds ${packs} packs, description says ${parsed.packs}` }
+  if (parsed.packs != null && packs !== parsed.packs) return { ok: false, reason: `list holds ${packs} packs, description says ${parsed.packs}` }
   if (packs !== slots) return { ok: false, reason: `list holds ${packs} packs, number_of_pack_slots is ${slots}` }
-  if (moments !== parsed.moments) return { ok: false, reason: `list yields ${moments} Moments, description says ${parsed.moments}` }
+  if (parsed.moments != null && moments !== parsed.moments) return { ok: false, reason: `list yields ${moments} Moments, description says ${parsed.moments}` }
   return { ok: true, lines }
 }
 
@@ -173,7 +215,7 @@ export async function runContainerRecipeSeed(db: any, now: Date = new Date()): P
   const since = new Date(now.getTime() - CONTAINER_DAYS * 86_400_000).toISOString()
   const { data: recent, error: recentErr } = await db
     .from("pack_distributions")
-    .select("dist_id, title, metadata")
+    .select("dist_id, title, metadata, first_seen_at")
     .eq("collection_id", COLLECTION_ID)
     .gte("first_seen_at", since)
     .order("dist_id", { ascending: true })
@@ -216,7 +258,7 @@ export async function runContainerRecipeSeed(db: any, now: Date = new Date()): P
     // "Rookie Debut Box Topper" carries the same title).
     const { data: cand, error: candErr } = await db
       .from("pack_distributions")
-      .select("dist_id, title, metadata")
+      .select("dist_id, title, metadata, first_seen_at")
       .eq("collection_id", COLLECTION_ID)
       .gte("first_seen_at", innerSince)
       .ilike("title", `${escLike(drop)} %`)
