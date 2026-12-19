@@ -49,3 +49,7 @@ So: **add this window to the Supabase Support question for Trevor** (inbox `0305
 | 5:16:35 AM | 20.1 s | 16.5 s |
 
 Every other checkpoint in the 4-hour read synced in 0.05–8 s. So the stalls are not confined to ~4 PM and ~10 PM PT. They also hit early morning, and the Support question should say "several windows a day, including 3–5:30 AM PT 12-19". The `lock-check-batch` Top Shot timeouts at 3:08 / 4:38 / 5:08 AM fall inside this window. Their separate cost problem (~123k blocks per call) was fixed the same morning in `20261219155003`.
+
+## ↪ 12-19 ~10:15 AM PT (Claude Code cloud) — read latency is high OUTSIDE the logged stalls too
+
+For the Support question: two EXPLAIN (ANALYZE, BUFFERS) reads this morning, neither inside a long-sync checkpoint. At 10:15 AM PT, `topshot_parallel_sales_followup` step 1 read 8,607 blocks in 15,243 ms of I/O time, **1.77 ms per 8 kB read**. At 7:50 AM PT, a `get_lock_check_batch` copy read 5,893 blocks in 12,757 ms, **2.16 ms per read**. Morning checkpoints are also near-continuous now: syncs of 37 / 54 / 25 / 21 / 23 / 54 / 36 / 37 s between 7:42 and 9:08 AM PT (inbox `2026-12-19T1745Z`). So "4 PM and 10 PM windows" understates it. Ask Support about sustained read latency as well as checkpoint fsync.
