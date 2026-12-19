@@ -37,7 +37,7 @@ failure it documents.
 ## 2026-12-19 — 4 filings
 
 - [↪ EXPLAINED 12-18 7:25 PM PT (storage fsync stalls at 00:00–00:45 UTC, not a schedule collision; Supabase Support question for Trevor in 2026-12-19T0305Z) — Daytime monitor 12-18 5:33 PM PT — 4:00–4:20 PM PT statement-timeout window two days running, now reaching user pages](2026-12-19T0135Z-rpc-daytime-monitor-4pm-pt-statement-timeout-window-two-days-running-reaches-user-pages.md)
-- [OPEN — Pack Lifecycle artifact footnote still says "Dist attribution ~21%"; live view reads 100% (Cowork-owned artifact, copy-only fix; KPI tile is live and right)](2026-12-19T0153Z-claude-code-pack-lifecycle-artifact-attribution-footnote-stale.md)
+- [✅ RESOLVED 12-18 8:50 PM PT (footnote states no figure; artifact + repo copy) — Pack Lifecycle artifact footnote still said "Dist attribution ~21%"; live view reads 100% (Cowork-owned artifact, copy-only fix; KPI tile is live and right)](2026-12-19T0153Z-claude-code-pack-lifecycle-artifact-attribution-footnote-stale.md)
 - [✅ RESOLVED 12-18 7:00 PM PT (Claude Code) — one line in `CLAUDE.md`: the census rule should name the venue’s own count (`numListed`); blocked twice by the cloud chat’s permission check, exact text and checks in the file](2026-12-19T0204Z-claude-ai-cloud-chat-claude-md-census-rule-one-line-for-claude-code.md)
 - [OPEN — FOR TREVOR (Supabase Support question) — the 4 PM PT window is storage fsync stalls at 00:00–00:45 UTC (checkpoint syncs 25–39 s, single-file fsyncs 8–15 s), not a `*/N` schedule collision (12Z/18Z share the overlap and are clean)](2026-12-19T0305Z-claude-code-4pm-pt-window-is-storage-fsync-stalls-not-a-schedule-collision.md)
 

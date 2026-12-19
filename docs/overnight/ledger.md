@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 8:50 PM PT — Pack Lifecycle artifact footnote no longer claims "Dist attribution ~21%" (Claude Code cloud, attended)
+
+- The live view reads 100 % and the KPI tile was already live. Only the prose was stale. The footnote now states no figure. Artifact `1792515613-d3ee` → `1797655830-5a40` (one edit), and the repo copy `docs/cowork-skills/rpc-pack-lifecycle.html` is identical. Inbox `2026-12-19T0153Z` resolved.
+- **Revert:** restore the old sentence in both. The artifact history keeps `1792515613-d3ee`.
+
 ### 2026-12-18 · 8:38 PM PT — 🗄 `panini-deal-board-all-mv` refresh moved to cron_heavy (600 s) + cadence watch (Claude Code cloud, attended)
 
 - **Found (first six production runs of the 7:17 PM PT copy):** 20 / 27 / 97 / 112 / 52 / 54 s against the postgres role's 120 s cap. Same work every run (pgss: ~132k blocks/call, ~37k read from disk, ~8.7k temp), so the spread is IO. The 112 s run was 8 s from a kill. A kill is caught (ok=false) and the reader falls back to the live view after 35 min, so this is margin, not an outage. Nothing alarmed on a silent copy, because the fallback hides it.
