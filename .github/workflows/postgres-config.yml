@@ -62,7 +62,7 @@ jobs:
           echo "applying: $CONFIG"
 
       - name: Before
-        run: npx --yes supabase@2.118.0 --experimental --project-ref "$SUPABASE_PROJECT_ID" postgres-config get
+        run: npx --yes supabase@2.118.0 --experimental postgres-config get --project-ref "$SUPABASE_PROJECT_ID"
 
       - name: Apply (reload only)
         run: |
@@ -70,8 +70,8 @@ jobs:
           ARGS=()
           IFS=',' read -ra PAIRS <<< "$CONFIG"
           for pair in "${PAIRS[@]}"; do ARGS+=(--config "$pair"); done
-          npx --yes supabase@2.118.0 --experimental --project-ref "$SUPABASE_PROJECT_ID" \
-            postgres-config update "${ARGS[@]}" --no-restart
+          npx --yes supabase@2.118.0 --experimental \
+            postgres-config update "${ARGS[@]}" --no-restart --project-ref "$SUPABASE_PROJECT_ID"
 
       - name: After
-        run: npx --yes supabase@2.118.0 --experimental --project-ref "$SUPABASE_PROJECT_ID" postgres-config get
+        run: npx --yes supabase@2.118.0 --experimental postgres-config get --project-ref "$SUPABASE_PROJECT_ID"
