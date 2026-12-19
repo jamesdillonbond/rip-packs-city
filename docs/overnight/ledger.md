@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-19 · 10:40 AM PT — ⚙ Postgres `checkpoint_timeout` 5min → 15min, `max_wal_size` 4GB → 8GB (reload-only), applied through a new dispatch-only workflow, at Trevor's go-ahead ("You do it all") (Claude Code cloud, attended)
+
+- **Why:** inbox `2026-12-19T1745Z`. `checkpoint_timeout` was the 5-min default. 36,708 timed checkpoints against 137 requested. Full-page images were ~85 % of WAL bytes. The morning's checkpoints ran near-continuously, with 20–54 s fsyncs.
+- **How:** `.github/workflows/postgres-config.yml` (new, `workflow_dispatch` only). It runs `supabase postgres-config update --no-restart` with the repo's existing `SUPABASE_ACCESS_TOKEN` secret, allowlisted to `checkpoint_timeout=<N>min` / `max_wal_size=<N>GB` (both `sighup`, verified in `pg_settings` before the change), and prints the config before and after.
+- **Pre-state (pg_settings, 10:38 AM PT):** checkpoint_timeout 300 s, max_wal_size 4096 MB, completion_target 0.9, wal_compression zstd, postmaster start 9-20 10:39 AM PT.
+- **Revert:** dispatch `postgres-config.yml` with `config=checkpoint_timeout=5min,max_wal_size=4GB`. `RESET` does not undo a CLI override.
+- **Watch:** `pg_postmaster_start_time()` unchanged (no restart). The next `checkpoint complete` lines arrive ~15 min apart. `pg_stat_wal.wal_fpi` per hour should fall. pg_wal can grow up to ~8 GB on disk.
+
 ### 2026-12-19 · 9:45 AM PT — Candy 12-11 follow-up read: lanes green, 9 house-wallet candidates flagged (not excluded), FMV falsifier not tripped (Cowork cloud, scheduled)
 - Docs-only: one line under item 2 in `docs/strategy/collections/candy-mlb.md`. No DB or code change. Revert: delete that line.
 
