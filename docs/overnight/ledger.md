@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-19 · 7:50 AM PT — 🗄 `get_lock_check_batch`: the seeded-wallet hot arm runs only when the user tier is short of `p_limit` (Top Shot ~123k → ~10k buffers per call) (Claude Code cloud, attended)
+
+- **What:** migration `20261219155003_audit_20261219_lock_check_batch_gate_seeded_hot_arm_on_user_shortfall`. The forced-priority hot leg is split into a user arm and a seeded arm behind the one-time filter `(SELECT count(*) FROM hot_user) < p_limit`. The general leg, the `hot` tier, the ranking and the signature/ACL/SET clauses are unchanged. Live `prosrc` md5 `34c2593d011c3c0ad31ee67ab131dbcc`.
+- **Why:** overnight queue item 5. The Top Shot call failed 10× in 30 h at ~120–130 s, six of them outside the fsync windows. The user tier alone has 13,504 due Top Shot rows against `p_limit` 1000, so seeded rows could never reach the output, but all ~236 seeded wallets were still scanned (pgss 7:38 AM run: 115.8 s, ~123k blocks).
+- **Measured** through a pg_temp copy with the same SET clauses: Top Shot (1000, 7) took **10,317 buffers, 12.9 s** (5.9k of the reads cold). Equivalence on (NULL, 200, 7) across all collections: live vs live had an empty EXCEPT both ways; live vs gated matched on 199/200 rows, the one swap being two seeded All Day rows tied at `lock_checked_at` NULL. That also shows the seeded arm still opens when the user tier is short. Pinnacle returned 0 rows from both, so it is not a control.
+- **Watch:** the next `lock-check-batch` runs at :08/:38. Expect no Top Shot `batch_read_errors` and pgss blocks/call ≪ 123k.
+- **Revert:** re-apply the `CREATE OR REPLACE` from `20261128210509` (body md5 `ef819bdb3f46d10b6aa0ffd05a788590`).
+
 ### 2026-12-19 · 1:10 AM PT — scheduled overnight pass: GREEN, 0 shipped (an attended Claude Code session was still committing), review + docs only (Cowork cloud, scheduled)
 - No production change. One single-tick trust breach: `topshot_sold_floor_asks_found` 58 on the 1:00 AM PT full pass, cleared the same tick (known sales-burst class).
 - Post-ship watch on the evening session: job 1033 183 / 314 s with no kill (closed); job 1046 10/10 ok; job 984 :02 back to 37 / 57 s after the 10 PM fsync window.
