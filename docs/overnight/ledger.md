@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-19 · 1:10 AM PT — scheduled overnight pass: GREEN, 0 shipped (an attended Claude Code session was still committing), review + docs only (Cowork cloud, scheduled)
+- No production change. One single-tick trust breach: `topshot_sold_floor_asks_found` 58 on the 1:00 AM PT full pass, cleared the same tick (known sales-burst class).
+- Post-ship watch on the evening session: job 1033 183 / 314 s with no kill (closed); job 1046 10/10 ok; job 984 :02 back to 37 / 57 s after the 10 PM fsync window.
+- New watches: `lock-check-batch` Top Shot picker timeouts (5/48 in 24 h, 1 outside the stall windows); Top Shot FMV HIGH+MEDIUM −267 at the 9:35 PM PT recompute.
+- Docs: `docs/handoff-2026-12-19-overnight-pass.md`, `docs/overnight/metrics-latest.json`, session entry. Revert: none needed (docs only).
+
 ### 2026-12-19 · 12:25 AM PT — player slugs fold ø ł đ ß æ œ ı þ ð the way Postgres `unaccent` does (Claude Code cloud, attended)
 - `lib/entity-labels.ts` `slugifyPlayerName`: NFD does not decompose these letters, so "Alexander Sørloth" became `alexander-s-rloth`. The sitemap published that form, plus `j-rgen-strand-larsen`, while `unaccent()` and Panini give `alexander-sorloth` / `jorgen-strand-larsen`, so the player hub could not join the two. The map is `unaccent`'s live output for each letter. Both URL forms resolve before and after (the player RPCs match the raw and the unaccented name); links and the sitemap now use the unaccented form. Live population: 2 Golazos players.
 - Test: `__tests__/moment-subject-name-and-unaccented-player-slugs.test.tsx` (planted defect, folding removed → red). Full preflight green. The push was held 11:25 PM → 12:25 AM PT by pacing rule 5 (15 kills vs a 3-night high of 5, on the 10 PM fsync stalls).
