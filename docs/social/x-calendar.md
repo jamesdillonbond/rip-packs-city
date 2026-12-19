@@ -242,6 +242,12 @@ In packs: 747
 Minted, not in packs: 63
 ```
 
+## Reward-pack claim post + video — template, 12-16
+
+When a challenge's reward packs open, post the claim like the Dame Time one (https://x.com/rippackscity/status/2120326867857408478, 11-10): lead "Finish the challenge. Rip the pack.", say every finisher gets a 2-Moment reward pack delivered to their Top Shot account in seconds, end on a "Who's pulling the <chaser>?" line and the team hashtag; the claim link (`/giveaways/<drop slug>`) goes in the 2/2 reply. Attach a ~20 s 1080×1350 video: pack tear → Moment reveal → pool list → "Finish the challenge. Rip the pack." end card.
+
+Trevor's rules for the video (12-16, 3J): the reveal shows real Top Shot Moment thumbnails, as the Dame Time video did; for a player challenge both reveal Moments are that player; the pack never says "Sample Pack" and never shows a real pack number; the two Moments come from different packs and show no serials, so no real pack's contents are given away; repeat sets carry their series. First use and the render scripts: `docs/social/posts/2026-12-16/`.
+
 ## When the data isn't there
 
 If the script sets `skip_reason`, the task says so and offers the "week in numbers" post (`--slot sat`) as a fallback. If an API fails, nothing is drafted from a guess.
