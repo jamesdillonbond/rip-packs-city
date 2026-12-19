@@ -49,7 +49,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { verifyAdminRequest, adminUnauthorizedResponse } from "@/lib/admin-auth";
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat";
-import { hasFloorPricedThinRows } from "@/lib/fmv/haircut-precheck";
+import { hasFloorPricedThinRows, HAIRCUT_PRECHECK_BOUND_MS } from "@/lib/fmv/haircut-precheck";
 import { ownLookup } from "@/lib/safe-lookup";
 
 export const maxDuration = 300;
@@ -305,6 +305,32 @@ export async function POST(req: NextRequest) {
       // RPC is one statement and cannot be partially applied.
       const elapsedMs = Date.now() - startedAt
       if (elapsedMs > LEG_START_DEADLINE_MS) {
+        // 2026-12-18: a leg past the deadline may still have NOTHING TO DO. The
+        // precheck below answers that in one bounded read (≤ 5 s; Panini's leg
+        // read 180 ms on 12-16), and the 12-17 and 12-18 runs logged ok=false
+        // only because Panini, ranked last, was skipped before it could say so.
+        // Asked only while the read plus the terminal-write reserve still fits
+        // inside the wall; a successful zero records not_applicable (ok), and
+        // anything else (rows to haircut, a failed or slow read) is the same
+        // logged skip as before, never a pass.
+        const precheckFits =
+          leg.id !== null && elapsedMs + HAIRCUT_PRECHECK_BOUND_MS < WALL_MS - TERMINAL_WRITE_RESERVE_MS
+        if (precheckFits) {
+          const precheckStartedAt = Date.now()
+          if ((await hasFloorPricedThinRows(supabaseAdmin, leg.id as string)) === false) {
+            legResults.push({
+              slug: leg.slug,
+              ok: true,
+              rows_examined: 0,
+              rows_haircut: 0,
+              dollars_removed: 0,
+              error: null,
+              duration_ms: Date.now() - precheckStartedAt,
+              not_applicable: "no thin row with a floor price",
+            })
+            continue
+          }
+        }
         legResults.push({
           slug: leg.slug,
           ok: false,

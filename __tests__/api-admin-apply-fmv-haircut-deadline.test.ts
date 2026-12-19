@@ -275,6 +275,68 @@ describe("apply-fmv-haircut — a kill at the wall is logged, not silent", () =>
       state.thinCounts = {}
     })
 
+    // 2026-12-18: the 12-17 and 12-18 14:35 PT runs logged ok=false for ONE
+    // reason — Panini, ranked last, was past the deadline and skipped, though
+    // its leg reads "no thin row with a floor price" in 180 ms. Every leg with
+    // work ran. Past the deadline the precheck is still asked (it is bounded),
+    // and only a SUCCESSFUL ZERO turns the skip into not_applicable.
+    it("past the deadline, a leg whose precheck reads a successful zero is not_applicable (ok), not a skipped failure (12-17/12-18 14:35 PT)", async () => {
+      seed()
+      state.thinCounts = { [CANDY]: 348, [TS]: 205, [PANINI]: 0 }
+      state.legMs = { [TS]: LEG_START_DEADLINE_MS + 1 }
+      await live()
+      expect(state.calls.filter((c) => c.startsWith("rpc:"))).toEqual([`rpc:${CANDY}`, `rpc:${TS}`])
+      expect(state.prechecks).toContain(PANINI)
+      const run = state.runs[0]
+      const panini = (run.p_extra.legs as Array<any>).find((l) => l.slug === "panini_blockchain")
+      expect(panini.ok).toBe(true)
+      expect(panini.skipped).toBeUndefined()
+      expect(panini.not_applicable).toMatch(/no thin row with a floor price/)
+      expect(run.p_ok).toBe(true)
+      expect(run.p_error ?? null).toBeNull()
+      expect(run.p_extra.legs_skipped).toBe(0)
+      state.thinCounts = {}
+    })
+
+    it("past the deadline, a leg WITH thin rows is still skipped and still fails the run — the precheck never runs the RPC late", async () => {
+      seed()
+      state.thinCounts = { [CANDY]: 348, [TS]: 205, [PANINI]: 7 }
+      state.legMs = { [TS]: LEG_START_DEADLINE_MS + 1 }
+      await live()
+      expect(state.calls.filter((c) => c.startsWith("rpc:"))).toEqual([`rpc:${CANDY}`, `rpc:${TS}`])
+      const run = state.runs[0]
+      expect(run.p_ok).toBe(false)
+      expect(run.p_extra.legs_skipped).toBe(1)
+      expect(run.p_error).toContain("panini_blockchain: skipped")
+      state.thinCounts = {}
+    })
+
+    it("past the deadline, a FAILED precheck read is still a skip, never not_applicable", async () => {
+      seed()
+      state.thinCounts = { [CANDY]: 348, [TS]: 205, [PANINI]: "error" }
+      state.legMs = { [TS]: LEG_START_DEADLINE_MS + 1 }
+      await live()
+      const run = state.runs[0]
+      const panini = (run.p_extra.legs as Array<any>).find((l) => l.slug === "panini_blockchain")
+      expect(panini.skipped).toBe(true)
+      expect(panini.not_applicable).toBeUndefined()
+      expect(run.p_ok).toBe(false)
+      state.thinCounts = {}
+    })
+
+    it("too close to the wall for the precheck plus the terminal write, the leg is skipped WITHOUT asking", async () => {
+      seed()
+      state.thinCounts = { [CANDY]: 348, [TS]: 205, [PANINI]: 0 }
+      // wall 300 s − 30 s reserve − 5 s precheck bound = 265 s: start Panini past it.
+      state.legMs = { [TS]: maxDuration * 1000 - 30_000 - 5_000 }
+      await live()
+      expect(state.prechecks).not.toContain(PANINI)
+      const run = state.runs[0]
+      expect((run.p_extra.legs as Array<any>).find((l) => l.slug === "panini_blockchain").skipped).toBe(true)
+      expect(run.p_ok).toBe(false)
+      state.thinCounts = {}
+    })
+
     it("a skipped-as-inapplicable leg spends none of the deadline", async () => {
       seed()
       state.thinCounts = { [CANDY]: 0, [PANINI]: 0, [TS]: 205 }
