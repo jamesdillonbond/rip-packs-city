@@ -1223,6 +1223,15 @@ export async function POST(req: NextRequest) {
     const count30ByEdition = new Map<string, number>()
     for (const [id, d] of editionSalesMap) count30ByEdition.set(id, d.sales.length)
 
+    // 2026-12-19: thin editions whose 90d slice could not be read. Step 4 SKIPS them, so each
+    // keeps its previous snapshot. Before this, a failed slice left them on the bare 30d set,
+    // priced as liquidity 1, and published as LOW: every run from 4:28 to 6:48 AM PT on 12-19
+    // hit `statement timeout` on slice 0. That demoted ~300 editions per run, and the next
+    // clean daytime pass promoted them back. 454 of the 625 MEDIUM→LOW editions that night
+    // had 6+ market sales in 90 days. The run read ok=true, and this was not recorded anywhere.
+    const extWidenFailedIds = new Set<string>()
+    let extWidenError: string | null = null
+
     {
       const thinIds = [...editionSalesMap.entries()]
         .filter(([id, d]) => {
@@ -1246,7 +1255,11 @@ export async function POST(req: NextRequest) {
         ).toISOString()
         let extSalesFetched = 0
         let extEditionsWidened = 0
-        const EXT_IN_CHUNK = 500
+        // 2026-12-19: 500 → 100. The cost is heap reads, not the plan. A 500-edition slice
+        // touched ~3,200 cold pages (16 s by EXPLAIN ANALYZE at 12:10 PM PT, outside any stall
+        // window), and every .range() page re-runs the whole read before its sort. A 100-edition
+        // slice reads about a fifth of that per statement. Each failed page is retried once.
+        const EXT_IN_CHUNK = 100
         const EXT_PAGE = 1000
         for (let i = 0; i < thinIds.length; i += EXT_IN_CHUNK) {
           const slice = thinIds.slice(i, i + EXT_IN_CHUNK)
@@ -1254,21 +1267,29 @@ export async function POST(req: NextRequest) {
           let from = 0
           let extSliceFailed = false
           for (;;) {
-            const { data: extRows, error: extErr } = await supabaseAdmin
-              // sales minus issuer buy-backs (known-issues #169) — never `sales` here
-              .from("sales_market")
-              .select("edition_id, price_usd, sold_at, serial_number")
-              .gte("sold_at", extWindowStart)
-              .gt("price_usd", 0)
-              .neq("collection_id", PINNACLE_COLLECTION_ID)
-              .in("edition_id", slice)
-              .order("id", { ascending: true })
-              .range(from, from + EXT_PAGE - 1)
+            let extRows: unknown[] | null = null
+            let extErr: { message: string } | null = null
+            for (let attempt = 0; attempt < 2; attempt++) {
+              const res = await supabaseAdmin
+                // sales minus issuer buy-backs (known-issues #169) — never `sales` here
+                .from("sales_market")
+                .select("edition_id, price_usd, sold_at, serial_number")
+                .gte("sold_at", extWindowStart)
+                .gt("price_usd", 0)
+                .neq("collection_id", PINNACLE_COLLECTION_ID)
+                .in("edition_id", slice)
+                .order("id", { ascending: true })
+                .range(from, from + EXT_PAGE - 1)
+              extRows = res.data
+              extErr = res.error
+              if (!extErr) break
+            }
             if (extErr) {
               console.warn(
                 `[FMV-RECALC] 90d extension fetch error (slice ${i}, range ${from}):`,
                 extErr.message,
               )
+              extWidenError ??= `90d extension read failed (slice ${i}, range ${from}): ${extErr.message}`
               extSliceFailed = true
               break
             }
@@ -1289,7 +1310,14 @@ export async function POST(req: NextRequest) {
           // missing, order is by id). Adopting one because it is "longer than the
           // 30d set" persisted FMV and latestSoldAt from a truncated set. Keep
           // the slice's honest 30d sets instead (2026-10-10).
-          if (extSliceFailed) continue
+          // ⛔ …and do not PRICE them off that 30d set either (2026-12-19). An edition is in
+          // this slice because its 30d set is too thin to price well, so a row written from it
+          // is the degraded answer, published as fact. Step 4 skips these editions, and each
+          // keeps its previous snapshot until a run whose widening read succeeds.
+          if (extSliceFailed) {
+            for (const id of slice) extWidenFailedIds.add(id)
+            continue
+          }
           for (const [edId, widenedSales] of byEdition.entries()) {
             const data = editionSalesMap.get(edId)
             if (!data) continue
@@ -1366,8 +1394,11 @@ export async function POST(req: NextRequest) {
     // `const` was found, which is the evidence it was worth deleting rather than
     // documenting. Nothing read either key. See register #86.
 
+    let extWidenSkipped = 0
     for (const [editionId, edEntry] of editionSalesMap.entries()) {
       const { collectionId } = edEntry
+      // Its 90d widening read failed: keep the previous snapshot, do not write a thin-set price.
+      if (extWidenFailedIds.has(editionId)) { extWidenSkipped++; continue }
       const edMeta = editionMetaById.get(editionId)
       const tierUpper = (edMeta?.tier ?? "").toUpperCase()
       const isCommonish = !tierUpper || tierUpper === "COMMON" || tierUpper === "FANDOM"
@@ -2954,6 +2985,10 @@ export async function POST(req: NextRequest) {
           disconnected_ask_clamp_error: clampError,
           edition_meta_skipped: metaFailedIds.size,
           edition_meta_error: editionMetaError,
+          // 2026-12-19: thin editions left on their previous snapshot because the 90d widening
+          // read failed. 0 + null = the read worked or there were no thin editions.
+          ext_widen_skipped: extWidenSkipped,
+          ext_widen_error: extWidenError,
           haircut_collections_run: haircutCollectionsRun,
           thin_sales_caps: thinSalesCaps,
           disconnected_ask_clamp_rows: clampRows,
