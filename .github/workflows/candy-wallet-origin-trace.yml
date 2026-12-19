@@ -1,0 +1,39 @@
+name: Candy wallet origin trace (read-only)
+
+# 2026-12-19. Runs scripts/candy-wallet-origin-trace.mjs for the wallets given:
+# whether each wallet's cards arrived as Candy-paid Core CreateV2 mints (a late
+# legacy migration into a customer's own wallet: a collector) or as transfers in
+# from other owners (a house / distribution wallet). Public Solana RPCs only, no
+# secrets, no writes. Used to classify `candy_house_wallet_candidates`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      wallets:
+        description: "Space-separated base58 wallet addresses"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      WALLETS: ${{ inputs.wallets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24'
+      - name: Trace
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$WALLETS" | grep -Eq '^[1-9A-HJ-NP-Za-km-z ]+$'; then
+            echo "::error::wallets must be base58 addresses separated by spaces"
+            exit 2
+          fi
+          # shellcheck disable=SC2086
+          node scripts/candy-wallet-origin-trace.mjs $WALLETS
