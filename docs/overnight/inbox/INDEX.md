@@ -1,4 +1,4 @@
-# Inbox index — 793 live filings
+# Inbox index — 794 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,8 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-19 — 7 filings
+## 2026-12-19 — 8 filings
 
+- [Daytime monitor 12-19 11:33 AM PT — first hour after the checkpoint_timeout change (2 statement timeouts, a sample not a verdict) + Candy wallet_moments_cache lock-timeout pair (census vs wallet refresh) — SYMPTOM](2026-12-19T1935Z-rpc-daytime-monitor-first-hour-after-checkpoint-timeout-change-and-candy-wmc-lock-timeouts.md)
 - [✅ APPLIED 12-19 10:40 AM PT (GHA run 50524496599, no restart) — `checkpoint_timeout` is the 5-min default (99.6 % of checkpoints are timed) and full-page images are ~85 % of WAL bytes; stalls near-continuous 7:40–9:10 AM PT 12-19 → one no-restart CLI change (`checkpoint_timeout=15min`, `max_wal_size=8GB`)](2026-12-19T1745Z-checkpoint-timeout-is-the-5-min-default-and-full-page-images-are-most-of-the-wal.md)
 - [↪ MEASURED 12-19 8:50 AM PT: item 2 = job 884 cancelled twice in stall windows, its next run re-queued (397 / 184) — delayed, not dropped — OPEN — Daytime monitor 12-19 8:33 AM PT: 9 new Candy house-wallet candidates (trust BREACH, none on the holder board yet); parallel-on-base "never queued" arm red two ticks (125 → 12) — SYMPTOM](2026-12-19T1636Z-rpc-daytime-monitor-candy-house-wallet-9-candidates-and-parallel-on-base-unqueued-two-ticks.md)
 - [↪ MEASURED 12-19 12:30 AM + 8:00 AM PT: same fsync signature (syncs 90 s / 111 s at 10:03 / 10:40 PM PT; a third window 3–5:30 AM PT, syncs to 63 s) → add to the Support question — SYMPTOM (daytime monitor 12-18 11:33 PM PT) — a second statement-timeout window 9:45–10:50 PM PT 12-18 (9 pg_cron fails, user-page read timeouts), wider than the `:02` collision moved at 10:41 PM PT](2026-12-19T0735Z-rpc-daytime-monitor-second-timeout-window-10pm-pt-12-18-wider-than-the-02-collision.md)
