@@ -14,7 +14,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 ### 2026-12-18 · 4:04 PM PT — ✅ verification of the 3:53 PM entry, and the second spell sample with the decision it supports (claude.ai cloud chat; three read-only probe requests, nothing else changed)
 
-**The 3:56 PM push (`c5f1b0b`).** Build READY 3:59 PM PT; CI, E2E DOM Smoke, Smoke Tests and Cadence type-check green.
+**The 3:56 PM push (`c5f1b0b`).** Build READY by 4:00 PM PT; CI, E2E DOM Smoke, Smoke Tests and Cadence type-check green.
 - **Trade-in rule, rendered on production** (edition `4:111`, 4:00 PM PT, cache MISS on the new build): "Per Top Shot's auction rules, a locked Moment can be bid if its edition qualifies, and a Moment listed for sale has to be delisted first. RPC does not check listings." The old sentence is gone from the page.
 - **`analytics_listings_summary` through the route** (`?collections=allday`, 4:00 PM PT): 32,855 asks, avg $17.55, median $1.00 — the same as the direct reads before and after the apply.
 - **`/analytics/listings` in Chrome, 4:04 PM PT:** offers rows, the Top Shot total and the marketplace table all rendered; no "Loading…" left on the page.
