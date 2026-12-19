@@ -3359,3 +3359,24 @@ The deadline check runs between units, so one huge unit can still overrun. Bound
 
 **A one-off data action that needs pg_cron's role, or must run later:** `cron.schedule('zz-<name>-<date>', '<min> <hr> <dom> <mon> *', $$<work>; SELECT cron.unschedule('zz-<name>-<date>');$$)`. It fires once and removes itself. Assert `count(*) FROM cron.job WHERE jobname LIKE 'zz-%'` = 0 afterwards (12-13: `zz-ccm-step2-rerun-20261213`, jobid 1018, 60 s, 288 rows).
 
+
+## Added 2026-12-19 — two instruments that answer a DIFFERENT question when read too wide
+
+### ⛔ `check_edge_fn_http_failures(p_window)` attributes a 4xx to its lane only at 12 hours or less — past that it POOLS every lane at the original severity
+
+`bounds.can_attribute` is `p_window <= interval '12 hours'` (`20260905110532`; load-bearing: past a request table's retention "absent" means "pruned", not "not this lane"). A wider window is the designed fallback: every lane's answers land in the generic `pg_net_http_<code>` rows, `critical` for 401 / 403 and `high` otherwise. On 12-19 a scheduled read asked for `interval '24 hours'`, got `pg_net_http_403` critical (425) and `pg_net_http_400` high (371), and reported both to Trevor as live alerts. At 2, 6 and 12 hours the same answers were seven `info` rows: retried Cloudflare challenges on the older Atlas host, and 382 of 382 HTTP 400s the hydrator's designed `panic: no nft`.
+
+- **Read it at the window production reads** (`get_pipeline_alerts` passes 2 hours), or at most 12. Since `20261219184934` a generic row past the bound LEADS with `ATTRIBUTION IS OFF AT THIS WINDOW`; a row without that sentence is a real unattributed 4xx.
+- **A 24-hour question is answered from the request tables, not from this function**: they carry `status_code` and `product` per request (`topshot_atlas_market_requests`, `atlas_pack_market_requests`, `topshot_atlas_pack_requests`, `atlas_edition_requests`), and `pg_net_request_log` joins a request id to its host and path for at least a day.
+- ⚠ **The attributed rows' percentages dilute past 6 hours**: `net._http_response` keeps about 6 hours, so the numerator stops while the dispatched denominator keeps counting (market feed: 2.8 % at 6 hours, 1.4 % at 12, the same 49 challenges). Not fixed; production's 2 hours is inside it.
+
+### ⚠ A pg_stat_statements row for a function called through PostgREST pools EVERY argument — a change to one arm cannot be judged on its mean
+
+`WITH pgrst_source AS (… analytics_listings_summary($1))` is one row for every `p_collections` value. The 12-18 change cut one arm (All Day + Golazos) from 39,793 to 10,002 buffers; 82 calls later the row's blocks touched per call read 19,608 against a lifetime 17,480 — "no drop". The mix had moved: 30 of the 82 calls were all-collections (42,229 blocks each), against a lighter lifetime mix.
+
+**The read that answers it — both bodies, every arm, same data, same minute, no production DDL:**
+1. **The mix**: the route logs its argument (`[analytics/listings/summary] start collections=…`); count the Vercel runtime-log lines since the baseline. The line count must equal the pgss `calls` delta (82 = 82), or the mix is not the population.
+2. **The old body**: `supabase_migrations.schema_migrations.statements` holds the applied text of the previous definer. In ONE `execute_sql` call: a `DO` block that `regexp_match`es the `CREATE OR REPLACE FUNCTION … $function$ … $function$` out of it, renames it to `pg_temp.<name>_old` and `EXECUTE`s it; a `pg_temp.measure(q)` that runs `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` and returns hit + read; then one `SELECT` measuring old and live per arm. `pgrst_ddl_watch` skips `pg_temp`, so there is no schema-cache reload, and the objects die with the session.
+3. **The model must reproduce today's value before it is used**: live per-arm blocks × logged mix gave 19,268 against 19,608 observed (1.7 % off). Only then is the old body × the same mix (34,766) a counterfactual.
+
+⚠ A fresh session's FIRST call carries about 2,800 extra blocks of catalog and plan loading (standalone `EXPLAIN`s read 11,036 / 11,370 where the in-session series read 8,241 / 8,587). Compare arms inside one session.
