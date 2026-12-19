@@ -1,4 +1,4 @@
-# Inbox index — 791 live filings
+# Inbox index — 792 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,8 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-19 — 5 filings
+## 2026-12-19 — 6 filings
 
+- [OPEN — Daytime monitor 12-19 8:33 AM PT: 9 new Candy house-wallet candidates (trust BREACH, none on the holder board yet); parallel-on-base "never queued" arm red two ticks (125 → 12) — SYMPTOM](2026-12-19T1636Z-rpc-daytime-monitor-candy-house-wallet-9-candidates-and-parallel-on-base-unqueued-two-ticks.md)
 - [↪ MEASURED 12-19 12:30 AM + 8:00 AM PT: same fsync signature (syncs 90 s / 111 s at 10:03 / 10:40 PM PT; a third window 3–5:30 AM PT, syncs to 63 s) → add to the Support question — SYMPTOM (daytime monitor 12-18 11:33 PM PT) — a second statement-timeout window 9:45–10:50 PM PT 12-18 (9 pg_cron fails, user-page read timeouts), wider than the `:02` collision moved at 10:41 PM PT](2026-12-19T0735Z-rpc-daytime-monitor-second-timeout-window-10pm-pt-12-18-wider-than-the-02-collision.md)
 - [↪ EXPLAINED 12-18 7:25 PM PT (storage fsync stalls at 00:00–00:45 UTC, not a schedule collision; Supabase Support question for Trevor in 2026-12-19T0305Z) — Daytime monitor 12-18 5:33 PM PT — 4:00–4:20 PM PT statement-timeout window two days running, now reaching user pages](2026-12-19T0135Z-rpc-daytime-monitor-4pm-pt-statement-timeout-window-two-days-running-reaches-user-pages.md)
 - [✅ RESOLVED 12-18 8:50 PM PT (footnote states no figure; artifact + repo copy) — Pack Lifecycle artifact footnote still said "Dist attribution ~21%"; live view reads 100% (Cowork-owned artifact, copy-only fix; KPI tile is live and right)](2026-12-19T0153Z-claude-code-pack-lifecycle-artifact-attribution-footnote-stale.md)
