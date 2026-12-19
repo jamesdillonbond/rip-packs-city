@@ -1,4 +1,4 @@
-# Inbox index — 787 live filings
+# Inbox index — 788 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,9 +34,13 @@ failure it documents.
 
 ---
 
-## 2026-12-18 — 5 filings
+## 2026-12-19 — 2 filings
 
 - [OPEN — Daytime monitor 12-18 5:33 PM PT — 4:00–4:20 PM PT statement-timeout window two days running, now reaching user pages](2026-12-19T0135Z-rpc-daytime-monitor-4pm-pt-statement-timeout-window-two-days-running-reaches-user-pages.md)
+- [OPEN — Pack Lifecycle artifact footnote still says "Dist attribution ~21%"; live view reads 100% (Cowork-owned artifact, copy-only fix; KPI tile is live and right)](2026-12-19T0153Z-claude-code-pack-lifecycle-artifact-attribution-footnote-stale.md)
+
+## 2026-12-18 — 4 filings
+
 - [OPEN — Daytime monitor 12-18 11:35 AM PT — `panini_deal_board_all` statement timeouts 6 in 3 h on Vercel (vs 2 in 34 h at the 6:02 AM read); routes include `/login.rsc`; symptom, quiet-window re-measure](2026-12-18T1935Z-rpc-daytime-monitor-panini-deal-board-all-timeouts-6-in-3h.md)
 - [OPEN — Daytime monitor 12-18 8:33 AM PT — `public_board_slow_count`=2 on the 3:28 AM quiet sweep: `topshot_2025_rookie_cohort_stats` 9.6 s (3 of last 4 probes over 3 s, read live by /insights/rookies) + `candy_offer_spread_board` 3.09 s (12-13 watch condition, marginal)](2026-12-18T1635Z-rpc-daytime-monitor-rookie-cohort-stats-slow-on-quiet-sweep.md)
 - [✅ RESOLVED (see file) — Dependabot #42 `vite` 8.3.5 (critical, dev, via vitest) and #41 `semver` < 7.8.6 (medium); open since 12-16, tracked nowhere else; not fixable from the cloud sandbox (vite 8.3.7 needs rolldown ~1.2.18; `npm update` crashes there)](2026-12-18T1601Z-cloud-chat-dependabot-vite-8-3-7-and-semver-7-8-6.md)

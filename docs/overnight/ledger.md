@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 5:58 PM PT — main green again: the monitor's `2026-12-19T0135Z` inbox entry moved to its UTC-date section; Pack Lifecycle artifact footnote filed for Cowork (Claude Code, attended, docs only)
+- CI was red at `b912648` (`inbox-index-entries-sit-under-their-own-date`). New filing `2026-12-19T0153Z-claude-code-pack-lifecycle-artifact-attribution-footnote-stale.md`. Session entry 12-18 ~9:05 AM–5:58 PM PT. All 5 inbox tests pass (27). Revert: `git revert <this sha>`.
+
 ### 2026-12-18 · 4:04 PM PT — ✅ verification of the 3:53 PM entry, and the second spell sample with the decision it supports (claude.ai cloud chat; three read-only probe requests, nothing else changed)
 
 **The 3:56 PM push (`c5f1b0b`).** Build READY by 4:00 PM PT; CI, E2E DOM Smoke, Smoke Tests and Cadence type-check green.
