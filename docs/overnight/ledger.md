@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 9:26 PM PT — 🗄 job 1033 heavy-wallet pack-history cache: run budget 420 → 240 s (killed at 600 s on 12-17 under the 420 budget)
+
+- **Found:** the budget is checked before each key, so it bounds when the last key STARTS. One wallet, 8 keys. A single key took 30–314 s in the 36 h read (`extra.slowest_ms`: 13 runs at 30k–64k, slow ticks at 131k–314k). 420 + 314 > 600, and the 12-17 12:23 PM PT run was killed. A kill rolls back the run's `pipeline_runs` row too, so only `cron.job_run_details` sees it.
+- **Shipped:** migration `20261219052627_audit_20261218_heavy_wallet_pack_history_cache_budget_240.sql`, an md5-asserted one-line splice (base `5de9209f…` → `bbe39154…`), ACL unchanged (asserted), R118 check 0. The slowest key on record now ends at ≤ 554 s. Normal runs (110–204 s) never reach 240 s. On a slow tick more keys are skipped, and they go first next tick.
+- **Watch:** 10:23 PM PT and later runs. Expect no 600 s run. `stopped_early=true` with `skipped` 2–5 on the slow ticks is the planned shape.
+- **Revert:** re-run the file's DO block with 240 and 420 swapped, asserting base `bbe39154…`.
+
 ### 2026-12-18 · 9:15 PM PT — apply-fmv-haircut: a leg past the deadline that has nothing to do is `not_applicable`, not a skipped failure (Claude Code cloud, attended)
 
 - **Found:** the 12-17 and 12-18 2:35 PM PT runs logged `ok=false`. On 12-18 the ONLY failure was `panini_blockchain: skipped` (157 s elapsed > the 150 s leg-start deadline). Panini is ranked last (12-10, when its leg cost 37–125 s), but since the 12-11 precheck it reads "no thin row with a floor price" in 180 ms (12-16) and never reaches the RPC. Every leg with work ran (Top Shot 111 examined / 1 haircut, All Day 195 / 5). So a correct run read as a failed one, two days running, and would every day the heavy legs pass 150 s.
