@@ -60,3 +60,23 @@ Also: inbox `2026-12-18T1405Z` (fleet dark 12-17) updated. Both consequences rec
 - Supabase security advisor (WARN): 11 functions with a mutable `search_path`. All 11 are SECURITY INVOKER with no `proconfig`, so they are not a hole (a caller's search_path only changes their own lookups). The 7 anon / 8 authenticated SECURITY DEFINER warnings are the dated allowlists (`20261019151201`, `20261106200716`, `20260731213000`). `check_function_search_path_drift()` = `[]`.
 - `public_board_slow_count` = 2 is the 6:48 PM PT precompute (the leg runs at :48 of 2/8/14/20 UTC). The 10:28 PM PT sweep found 0 slow. Next precompute 12:48 AM PT.
 - Slug finding (shipped 12:25 AM PT, item 11): JS `slugifyPlayerName` turned ø into a hyphen (NFD does not decompose it). The sitemap publishes `laliga-golazos/player/alexander-s-rloth` and `.../j-rgen-strand-larsen`, while `unaccent()` and Panini give `alexander-sorloth` / `jorgen-strand-larsen`. Both forms render, each self-canonical.
+
+---
+
+## 12-19 morning continuation (Trevor: "Keep going"), 7:10–9:05 AM PT
+
+⚠ Scope: this session pushes normally. Nothing here is blocked on push access.
+
+**Shipped (DB):**
+- `20261219155003`: `get_lock_check_batch` puts the seeded-wallet hot arm behind a one-time filter `(SELECT count(*) FROM hot_user) < p_limit`. Top Shot picker: ~123k → 13.6k blocks per pair of calls, 115.8 s → 31.3 s (pgss diff across the 8:38 AM run). 8:08 and 8:38 runs ok with 0 `batch_read_errors`. Output matched on 199/200 rows (the one swap is a NULL-tie), and old vs old matched exactly. Revert: re-apply `20261128210509` (md5 `ef819bdb…`). Overnight queue item 5 is **closed**.
+
+**Closed by reading:**
+- Overnight item 6 (Top Shot HIGH+MEDIUM drop): ask corroboration lost to the market, not a defect (roadmap-status 12-19 entry).
+- Monitor 12-19 8:33 AM item 2 (parallel-on-base `unqueued`): job 884 was cancelled at 120 s in two stall windows, and its next run re-queued the sales (397 / 184). The sales were delayed, not dropped.
+
+**New evidence for Trevor's Supabase Support question:** a third fsync-stall window, **3–5:30 AM PT 12-19** (checkpoint sync 62.6 s / longest fsync 26.4 s at 3:27 AM; 32–45 s syncs 4:15–4:56 AM). That window produced 29 timeout kills against 1 the morning before. So the stalls are several windows a day, not two (inbox `0735Z`).
+
+**Watches added:**
+- `candy-wallet-refresh` lock timeouts on `wallet_moments_cache`: 6 of 384 runs since 2:22 AM PT, none the day before. Each retries on the next tick. The holder is not established. A plausible suspect is the bulk wmc updaters (`refresh_wmc_fmv_changed` also timed out 3× in the same hours).
+- The 2:27 PM PT `topshot-parallel-on-base-watch` tick should read `unqueued` 0.
+- Nine Candy house-wallet candidates: our data has no acquisition rows for them. The classification needs an on-chain read (fee payer or mint authority), which this session can't reach.
