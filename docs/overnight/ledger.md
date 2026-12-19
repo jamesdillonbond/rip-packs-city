@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 8:38 PM PT — 🗄 `panini-deal-board-all-mv` refresh moved to cron_heavy (600 s) + cadence watch (Claude Code cloud, attended)
+
+- **Found (first six production runs of the 7:17 PM PT copy):** 20 / 27 / 97 / 112 / 52 / 54 s against the postgres role's 120 s cap. Same work every run (pgss: ~132k blocks/call, ~37k read from disk, ~8.7k temp), so the spread is IO. The 112 s run was 8 s from a kill. A kill is caught (ok=false) and the reader falls back to the live view after 35 min, so this is margin, not an outage. Nothing alarmed on a silent copy, because the fallback hides it.
+- **Shipped:** migration `20261219043845_audit_20261218_panini_deal_board_all_mv_runs_as_cron_heavy.sql`. GRANT EXECUTE to cron_heavy; job re-scheduled as cron_heavy (jobid 1043 → **1045**, same `2,18,32,48 * * * *`, same command); `pipeline_cadence_watchlist` row (45 / 45 min, medium). In-migration asserts: one job, cron_heavy, anon still cannot execute. Net DB time vs the live reads it replaced: ~1.6 h/day vs ~4.9 h/day.
+- **Revert:** in the migration header (unschedule as cron_heavy, re-schedule as postgres, REVOKE, DELETE the watch row).
+
 ### 2026-12-18 · 8:33 PM PT — 🗄 sentinel "UNREGISTERED edge lane" WARN closed: `rpc-sealed-tcgcsv-ingest` registered in `edge_lane_watch` (Claude Code cloud, attended)
 
 - **Why:** `check_edge_lane_observability()` flagged pg_cron job 1020 (`ingest-tcgcsv-sealed`) as observed by nothing. It is observed: it logs pipeline `sealed-tcgcsv-ingest` (98/98 ok in the 73 h window) and sits on `pipeline_cadence_watchlist` since 20261214013913 — the registry row was simply never written.
