@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 7:10 PM PT — 🗄 Origins Premium Box (9058) gets a recipe: 5 × Origins Premium Pack (9060) + 1 × Premium Box Topper (9062); trust arm `topshot_container_missing_recipe_count` 1 → 0 (`20261219025332`; Claude Code cloud, attended)
+- The automated seeder skipped 9058 hourly since 10:25 AM PT ("description not in the 'holds N packs and M Moments:' shape" — Dapper wrote this one as prose), so the runbook's hand fallback. DO block asserts 6 packs = `number_of_pack_slots`, 31 Moments, both inner titles. Inner packs were all first seen in the box's minute; NOT 8980 (the 12-07 one-Moment Origins Premium Pack).
+- ⚠ No EV yet: neither inner pack has an `mv_pack_ev_latest` row at 7:05 PM PT (edition passes done 6:06 / 6:12 PM PT, pools 422 / 31 editions). The box prices at the first `:28` `refresh_container_pack_ev` after both inner EVs land. Watch for the next pass.
+- Revert: `DELETE FROM public.pack_container_recipes WHERE collection_id = '95f28a17-224a-4025-96ad-adf8a4c63bfd' AND container_dist_id = '9058' AND source = 'description';` and `git revert` this commit.
+
 ### 2026-12-18 · 7:00 PM PT — census rule in `CLAUDE.md` names the venue’s own count (`numListed`); inbox `2026-12-19T0204Z` resolved (Claude Code cloud, attended, docs only)
 - The one-sentence replacement exactly as filed; the original kept verbatim in `docs/reference/claude-md-condensed-originals.md` (`## 2026-12-18`). `CLAUDE.md` 39,938 → 39,955 characters (17 longer, not shorter as filed). Revert: `git revert` this commit.
 
