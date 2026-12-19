@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-19 · 10:45 AM PT — 🧾 Candy: 9 house-wallet candidates reviewed as `collector` (migration `20261219184355_audit_20261219_candy_wallet_reviews_12_18_migration_batch`, data insert into `candy_wallet_reviews`) (Claude Code cloud, at Trevor's "You do it all")
+- Evidence: GHA run 50524978895 (`candy-wallet-origin-trace`): all nine show Candy-paid Core CreateV2 mints from 6:51 AM PT 12-18, fee payer 2K9BZn (the same fee payer as the 12-11 review), and the wallet never signs. Under the 12-11 rule that is a late migration, so each wallet is a collector. Guarded insert: exactly 1 review row before, 10 `collector` rows after.
+- Watch: the 7:49 PM PT detector run (job 1014) should drop `candy_house_wallet_candidates` to 0.
+- Revert: `DELETE FROM public.candy_wallet_reviews WHERE reviewed_at::date='2026-12-19' AND reviewed_by LIKE 'Claude Code under Trevor%2026-12-19';`
+
 ### 2026-12-19 · 10:45 AM PT — 🔎 Candy wallet origin trace: read-only script + dispatch workflow, to classify the 9 house-wallet candidates without Dune (credits 3,999.999 / 4,000 until 1-14) (Claude Code cloud, attended)
 
 - `scripts/candy-wallet-origin-trace.mjs` and `.github/workflows/candy-wallet-origin-trace.yml` (`workflow_dispatch` only, base58-validated input). For each wallet they list its signatures on the public RPCs `lib/candy/chain-sales.ts` already uses, sample ~24 transactions across its history, and count Core `CreateV2` against `Transfer`, the fee payers, and whether the wallet ever signs. This is the 12-11 review's discriminator: Candy-paid CreateV2 into the customer's own wallet is a late migration and the wallet is a collector. No keys, no writes, no Vercel build.
