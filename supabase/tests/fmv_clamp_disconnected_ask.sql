@@ -14,6 +14,8 @@
 -- standing on nothing — two of them COMMON base moments at circ 10,000 publishing
 -- $24.75 and $14.30 against $0.37 / $0.25 order books. See
 -- supabase/migrations/20260804010000_audit_20260804_fmv_clamp_disconnected_ask_all_collections.sql.
+-- Re-pinned 2026-12-19 to 20261219231616_audit_20261219_fmv_clamp_reads_latest_only_for_gated_editions.sql: the latest
+-- snapshot is read only for editions that can be a target (LIMIT 1 each), not by a DISTINCT ON over all history.
 --
 -- NOT ONE THRESHOLD MOVED. The scope changed and nothing else, so the assertions
 -- below keep every original gate discriminator (median gate, p90 gate, confidence
@@ -98,13 +100,7 @@ BEGIN
   END IF;
 
   IF p_dry_run THEN
-    WITH latest AS (
-      SELECT DISTINCT ON (fs.edition_id) fs.id, fs.edition_id, fs.fmv_usd, fs.confidence
-      FROM public.fmv_snapshots fs
-      WHERE fs.collection_id = ANY(v_ids)
-      ORDER BY fs.edition_id, fs.computed_at DESC
-    ),
-    s90 AS (
+    WITH s90 AS (
       SELECT s.edition_id,
         count(*) FILTER (WHERE s.price_usd > 0.10) AS n_real,
         percentile_cont(0.9) WITHIN GROUP (ORDER BY s.price_usd) FILTER (WHERE s.price_usd > 0.10) AS p90,
@@ -112,6 +108,20 @@ BEGIN
       FROM public.sales_market s
       WHERE s.collection_id = ANY(v_ids) AND s.sold_at >= now() - interval '90 days'
       GROUP BY s.edition_id
+    ),
+    -- 2026-12-19: the latest snapshot is read only for editions that can be a target (n_real >= 5, p90 > 0 —
+    -- the same gate `targets` applies), one LIMIT 1 walk of (edition_id, computed_at DESC) each, instead of a
+    -- DISTINCT ON over every snapshot of every collection in scope (job 69: ~2.5M buffers, 65-290 s a day).
+    latest AS (
+      SELECT l.id, l.edition_id, l.fmv_usd, l.confidence
+      FROM s90 q
+      CROSS JOIN LATERAL (
+        SELECT fs.id, fs.edition_id, fs.fmv_usd, fs.confidence
+        FROM public.fmv_snapshots fs
+        WHERE fs.collection_id = ANY(v_ids) AND fs.edition_id = q.edition_id
+        ORDER BY fs.computed_at DESC
+        LIMIT 1) l
+      WHERE q.n_real >= 5 AND q.p90 > 0
     ),
     targets AS (
       SELECT l.id AS snapshot_id, l.fmv_usd AS old_fmv,
@@ -128,13 +138,7 @@ BEGIN
     SELECT count(*), COALESCE(sum(old_fmv - new_fmv), 0) INTO v_examined, v_dollars FROM targets;
     v_clamped := v_examined;
   ELSE
-    WITH latest AS (
-      SELECT DISTINCT ON (fs.edition_id) fs.id, fs.edition_id, fs.fmv_usd, fs.confidence
-      FROM public.fmv_snapshots fs
-      WHERE fs.collection_id = ANY(v_ids)
-      ORDER BY fs.edition_id, fs.computed_at DESC
-    ),
-    s90 AS (
+    WITH s90 AS (
       SELECT s.edition_id,
         count(*) FILTER (WHERE s.price_usd > 0.10) AS n_real,
         percentile_cont(0.9) WITHIN GROUP (ORDER BY s.price_usd) FILTER (WHERE s.price_usd > 0.10) AS p90,
@@ -142,6 +146,20 @@ BEGIN
       FROM public.sales_market s
       WHERE s.collection_id = ANY(v_ids) AND s.sold_at >= now() - interval '90 days'
       GROUP BY s.edition_id
+    ),
+    -- 2026-12-19: the latest snapshot is read only for editions that can be a target (n_real >= 5, p90 > 0 —
+    -- the same gate `targets` applies), one LIMIT 1 walk of (edition_id, computed_at DESC) each, instead of a
+    -- DISTINCT ON over every snapshot of every collection in scope (job 69: ~2.5M buffers, 65-290 s a day).
+    latest AS (
+      SELECT l.id, l.edition_id, l.fmv_usd, l.confidence
+      FROM s90 q
+      CROSS JOIN LATERAL (
+        SELECT fs.id, fs.edition_id, fs.fmv_usd, fs.confidence
+        FROM public.fmv_snapshots fs
+        WHERE fs.collection_id = ANY(v_ids) AND fs.edition_id = q.edition_id
+        ORDER BY fs.computed_at DESC
+        LIMIT 1) l
+      WHERE q.n_real >= 5 AND q.p90 > 0
     ),
     targets AS (
       SELECT l.id AS snapshot_id, l.fmv_usd AS old_fmv,
@@ -341,6 +359,43 @@ SELECT _assert((SELECT bool_and(rows_written = (extra->>'rows_clamped')::int) FR
   'rows_written carries the clamp count on every row');
 SELECT _assert((SELECT rows_written > 0 FROM pipeline_runs WHERE pipeline = 'fmv-clamp-disconnected-ask' ORDER BY id LIMIT 1),
   'a clamping run reports a nonzero rows_written');
+
+-- ── latest-per-edition (2026-12-19: read per qualifying edition by LIMIT 1, not DISTINCT ON) ──
+-- L1: an OLDER LOW $100 snapshot under a NEWER HIGH one → the HIGH row is the latest → NOT a target.
+-- L2: an OLDER HIGH $100 snapshot under a NEWER LOW one → CLAMPED, and only the NEWER row moves.
+-- L3: a LOW $100 snapshot with only 4 sales (not a target under either form) → untouched.
+DO $latest$
+DECLARE
+  c_ts uuid := '95f28a17-224a-4025-96ad-adf8a4c63bfd';
+  k int;
+BEGIN
+  INSERT INTO editions VALUES ('f1111111-1111-1111-1111-111111111111', 2000),
+                              ('f2222222-2222-2222-2222-222222222222', 2000),
+                              ('f3333333-3333-3333-3333-333333333333', 2000);
+  INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, confidence, algo_version, computed_at) VALUES
+    ('f1111111-1111-1111-1111-111111111111', c_ts, 100, 'LOW',  'old', now() - interval '1 day'),
+    ('f1111111-1111-1111-1111-111111111111', c_ts, 100, 'HIGH', 'new', now()),
+    ('f2222222-2222-2222-2222-222222222222', c_ts, 100, 'HIGH', 'old', now() - interval '1 day'),
+    ('f2222222-2222-2222-2222-222222222222', c_ts, 100, 'LOW',  'new', now()),
+    ('f3333333-3333-3333-3333-333333333333', c_ts, 100, 'LOW',  'v2',  now());
+  FOR k IN 1..5 LOOP
+    INSERT INTO sales VALUES ('f1111111-1111-1111-1111-111111111111', c_ts, 10, now() - interval '10 days');
+    INSERT INTO sales VALUES ('f2222222-2222-2222-2222-222222222222', c_ts, 10, now() - interval '10 days');
+  END LOOP;
+  FOR k IN 1..4 LOOP
+    INSERT INTO sales VALUES ('f3333333-3333-3333-3333-333333333333', c_ts, 10, now() - interval '10 days');
+  END LOOP;
+END $latest$;
+SELECT _assert_eq((SELECT rows_clamped::text FROM fmv_clamp_disconnected_ask('95f28a17-224a-4025-96ad-adf8a4c63bfd', true)),
+  '1', 'only the edition whose LATEST snapshot is LOW is a target (L2, not L1 or L3)');
+SELECT _assert_eq((SELECT rows_clamped::text FROM fmv_clamp_disconnected_ask('95f28a17-224a-4025-96ad-adf8a4c63bfd', false)),
+  '1', 'the real run clamps that one edition');
+SELECT _assert_eq((SELECT string_agg(algo_version || '=' || fmv_usd::text, ',' ORDER BY computed_at) FROM fmv_snapshots
+                    WHERE edition_id = 'f2222222-2222-2222-2222-222222222222'),
+  'old=100,new_p90clamp=15.00', 'L2: only the NEWER row is clamped; the older one keeps its price');
+SELECT _assert_eq((SELECT string_agg(fmv_usd::text, ',' ORDER BY computed_at) FROM fmv_snapshots
+                    WHERE edition_id IN ('f1111111-1111-1111-1111-111111111111', 'f3333333-3333-3333-3333-333333333333')),
+  '100,100,100', 'L1 and L3 are untouched');
 
 SELECT '✓ fmv_clamp_disconnected_ask invariants pass' AS result;
 ROLLBACK;

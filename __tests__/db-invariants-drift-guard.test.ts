@@ -1498,9 +1498,10 @@ const PINS = [
     // generalised fmv_clamp_disconnected_ask(uuid, boolean) supersedes it; no
     // threshold changed, only scope.
     // 2026-11-22: a full-scope run logs a heartbeat even when it clamps nothing; rows_written = clamps.
+    // 2026-12-19: latest snapshot read only for gated editions, LIMIT 1 each (job 69 ~2.5M buffers -> ~0.3M).
     fn: "fmv_clamp_disconnected_ask",
     test: "supabase/tests/fmv_clamp_disconnected_ask.sql",
-    migration: "supabase/migrations/20261122150304_audit_20261122_fmv_clamp_logs_a_heartbeat_on_full_scope_runs.sql",
+    migration: "supabase/migrations/20261219231616_audit_20261219_fmv_clamp_reads_latest_only_for_gated_editions.sql",
   },
   {
     // Re-pinned 2026-07-31: the pin ran ~2 weeks behind live (4 uncommitted
