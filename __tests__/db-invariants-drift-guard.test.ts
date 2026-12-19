@@ -2546,7 +2546,8 @@ const PINS = [
     fn: "fmv_apply_thin_sale_haircut",
     test: "supabase/tests/fmv_apply_thin_sale_haircut.sql",
     // 2026-12-12: an offer-pulled (_bidpull) price is never cut.
-    migration: "supabase/migrations/20261212234232_audit_20261212_fmv_haircut_skips_offer_pulled_prices.sql",
+    // 2026-12-19: latest-per-edition by an index skip scan (All Day 80 s -> 2.2 s per pass).
+    migration: "supabase/migrations/20261219225227_audit_20261219_fmv_haircut_reads_latest_per_edition_by_skip_scan.sql",
   },
   {
     // 2026-11-04 evening: the inline twin fmv-recalc step 8 calls — pinned for the first time with the bid stop.

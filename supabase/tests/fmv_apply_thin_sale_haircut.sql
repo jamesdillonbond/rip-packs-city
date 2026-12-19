@@ -12,7 +12,9 @@
 -- the same counts but writes NOTHING — the operator preview).
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261212234232_audit_20261212_fmv_haircut_skips_offer_pulled_prices.sql — an offer-pulled (_bidpull)
+-- (supabase/migrations/20261219225227_audit_20261219_fmv_haircut_reads_latest_per_edition_by_skip_scan.sql — latest-per-edition
+-- read by an index skip scan, not a DISTINCT ON over the collection's history (All Day 80 s -> 2.2 s per pass); before that
+-- 20261212234232_audit_20261212_fmv_haircut_skips_offer_pulled_prices.sql — an offer-pulled (_bidpull)
 -- price is never cut (the 12-12 recent-sale floor sets it AT the lowest recent sale, which the haircut gate read as
 -- "an ask masquerading as a sale"); before that 20261128045155_audit_20261127_candy_fmv_haircut_exempt.sql — Candy MLB is never cut (its sales clear at or
 -- above the ask); before that 20261122214417_audit_20261122_allday_haircut_stops_recutting_rows_its_bid_floor_holds.sql — All Day reads the bid its trigger holds a cut at, so a held row is not
@@ -60,11 +62,34 @@ DECLARE
   v_haircut  bigint := 0;
   v_dollars  numeric := 0;
 BEGIN
-  WITH latest AS (
-    SELECT DISTINCT ON (edition_id) *
-    FROM fmv_snapshots
-    WHERE (p_collection_id IS NULL OR collection_id = p_collection_id)
-    ORDER BY edition_id, computed_at DESC
+  -- 2026-12-19: per collection, latest-per-edition is a skip scan (one index probe per edition on
+  -- (collection_id, edition_id, computed_at DESC)) plus one LIMIT 1 probe each, not a DISTINCT ON that streamed the
+  -- collection's whole snapshot history: All Day 819k buffers / 80 s -> 95k / 2.2 s, the same 6,190 editions and
+  -- 197 candidates. The all-collections call (p_collection_id NULL) keeps the DISTINCT ON; each branch is
+  -- empty for the other's case.
+  WITH RECURSIVE ed AS (
+    (SELECT s.edition_id FROM fmv_snapshots s
+      WHERE s.collection_id = p_collection_id
+      ORDER BY s.edition_id LIMIT 1)
+    UNION ALL
+    SELECT (SELECT s.edition_id FROM fmv_snapshots s
+             WHERE s.collection_id = p_collection_id AND s.edition_id > ed.edition_id
+             ORDER BY s.edition_id LIMIT 1)
+    FROM ed WHERE ed.edition_id IS NOT NULL
+  ),
+  latest AS (
+    SELECT l.* FROM ed
+    CROSS JOIN LATERAL (
+      SELECT * FROM fmv_snapshots s
+       WHERE s.collection_id = p_collection_id AND s.edition_id = ed.edition_id
+       ORDER BY s.computed_at DESC LIMIT 1) l
+    WHERE ed.edition_id IS NOT NULL
+    UNION ALL
+    SELECT a.* FROM (
+      SELECT DISTINCT ON (edition_id) *
+      FROM fmv_snapshots
+      WHERE p_collection_id IS NULL
+      ORDER BY edition_id, computed_at DESC) a
   ),
   candidates AS (
     SELECT
@@ -128,11 +153,30 @@ BEGIN
   IF NOT p_dry_run THEN
     -- in-place UPDATE of the latest snapshot (floor_price stays as-is for transparency); the rows and the
     -- prices are the ones counted above, recomputed in the same shape.
-  WITH latest AS (
-    SELECT DISTINCT ON (edition_id) *
-    FROM fmv_snapshots
-    WHERE (p_collection_id IS NULL OR collection_id = p_collection_id)
-    ORDER BY edition_id, computed_at DESC
+  -- 2026-12-19: the same latest-per-edition read as the count above (see the note there).
+  WITH RECURSIVE ed AS (
+    (SELECT s.edition_id FROM fmv_snapshots s
+      WHERE s.collection_id = p_collection_id
+      ORDER BY s.edition_id LIMIT 1)
+    UNION ALL
+    SELECT (SELECT s.edition_id FROM fmv_snapshots s
+             WHERE s.collection_id = p_collection_id AND s.edition_id > ed.edition_id
+             ORDER BY s.edition_id LIMIT 1)
+    FROM ed WHERE ed.edition_id IS NOT NULL
+  ),
+  latest AS (
+    SELECT l.* FROM ed
+    CROSS JOIN LATERAL (
+      SELECT * FROM fmv_snapshots s
+       WHERE s.collection_id = p_collection_id AND s.edition_id = ed.edition_id
+       ORDER BY s.computed_at DESC LIMIT 1) l
+    WHERE ed.edition_id IS NOT NULL
+    UNION ALL
+    SELECT a.* FROM (
+      SELECT DISTINCT ON (edition_id) *
+      FROM fmv_snapshots
+      WHERE p_collection_id IS NULL
+      ORDER BY edition_id, computed_at DESC) a
   ),
   candidates AS (
     SELECT
@@ -387,6 +431,10 @@ INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, floor_price_usd, 
 SELECT _assert_eq((SELECT rows_examined::text  FROM fmv_apply_thin_sale_haircut('00000000-0000-0000-0000-00000000cccc'::uuid, true)), '4', 'dry-run examines the 4 qualifying editions');
 SELECT _assert_eq((SELECT rows_haircut::text   FROM fmv_apply_thin_sale_haircut('00000000-0000-0000-0000-00000000cccc'::uuid, true)), '4', 'dry-run counts 4 haircuts');
 SELECT _assert((SELECT total_dollars_removed FROM fmv_apply_thin_sale_haircut('00000000-0000-0000-0000-00000000cccc'::uuid, true)) = 120, 'dry-run totals $120 removed');
+-- 2026-12-19: a collection call reads latest-per-edition by skip scan; the NULL call keeps the DISTINCT ON branch.
+-- Each branch must stay empty for the other's case: NULL sees every collection (4 C + 1 D + 3 Top Shot), not 0 and not 16.
+SELECT _assert_eq((SELECT rows_examined::text FROM fmv_apply_thin_sale_haircut(NULL::uuid, true)), '8', 'dry-run with a NULL collection examines all 8 qualifying editions across collections');
+SELECT _assert_eq((SELECT rows_examined::text FROM fmv_apply_thin_sale_haircut('00000000-0000-0000-0000-00000000dddd'::uuid, true)), '1', 'collection D alone: its 1 edition, none of C');
 SELECT _assert_eq((SELECT sum(fmv_usd)::text FROM fmv_snapshots WHERE collection_id='00000000-0000-0000-0000-00000000cccc'), '900', 'dry-run wrote NOTHING (9 C-rows x 100 = 900)');
 
 -- 2) LIVE over collection C (call ONCE, capture the return).
