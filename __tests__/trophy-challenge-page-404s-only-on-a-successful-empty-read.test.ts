@@ -11,6 +11,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 vi.mock("@/lib/supabase", () => ({ supabase: {} }))
 
 import { probeTrophyChallenge, CHALLENGE_PROBE_TIMEOUT_MS } from "@/lib/trophy/challenge-probe"
+import { challengeBoardToken } from "@/lib/trophy/challenge-copy"
 
 function db(result: Promise<{ data: unknown; error: unknown }>) {
   return { rpc: vi.fn(() => result) }
@@ -23,8 +24,8 @@ describe("probeTrophyChallenge", () => {
   it("a successful read returning NULL is 'missing' (the only 404 case)", async () => {
     const d = db(Promise.resolve({ data: null, error: null }))
     expect(await probeTrophyChallenge(d, "no-such")).toEqual({ kind: "missing" })
-    // p_limit 6 since 2026-11-07 (#239): the board card token needs the six entries it draws.
-    expect(d.rpc).toHaveBeenCalledWith("get_trophy_challenge_entries", { p_slug: "no-such", p_limit: 48 })
+    // p_limit 1 since 12-19: the board token keys on the challenge row, not entries (showcase-v3).
+    expect(d.rpc).toHaveBeenCalledWith("get_trophy_challenge_entries", { p_slug: "no-such", p_limit: 1 })
   })
 
   it("an errored read is 'unknown', NOT 'missing'", async () => {
@@ -70,5 +71,18 @@ describe("probeTrophyChallenge", () => {
       "dame-time",
     )
     expect(r).toMatchObject({ kind: "found", entryCount: 5 })
+  })
+
+  // The page reads ONE entry (12-19) — safe only while the board token ignores entry contents.
+  // If challengeBoardToken ever keys on entries again, this fails and the page limit must rise.
+  it("the one-entry probe yields the SAME card token the full board does", async () => {
+    const challenge = { title: "Blazers Legends", tagline: "Three greats", rules: { slots: 3 } }
+    const full = { challenge, entry_count: 3, entries: [{ username: "a", slabs: [1] }, { username: "b", slabs: [2, 3] }, { username: "c", slabs: [] }] }
+    const one = { challenge, entry_count: 3, entries: [full.entries[0]] }
+    const r = await probeTrophyChallenge(db(Promise.resolve({ data: one, error: null })), "blazers-legends")
+    expect(r).toMatchObject({ kind: "found", entryCount: 3 })
+    const token = (r as { cardToken?: string | null }).cardToken
+    expect(token).toBeTruthy()
+    expect(token).toBe(challengeBoardToken(full))
   })
 })

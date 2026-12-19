@@ -28,14 +28,22 @@ export const CHALLENGE_PROBE_TIMEOUT_MS = 3000
 /** Six, not one (2026-11-07, #239): the board card's token needs the entries it draws. */
 // 48 (was 6, 12-12): the card reads the showcase case wherever it sits among the entries.
 export const CHALLENGE_PROBE_ENTRIES = 48
+/**
+ * The PAGE probe reads ONE entry (12-19). It uses only the challenge row, entry_count and
+ * challengeBoardToken — which since showcase-v3 keys on the challenge's title/tagline/rules,
+ * never on entry contents (it only needs `entries` to be an array). At 48 the probe read a
+ * 111 KB payload and hit its 3 s budget 15x in 20 h on blazers-legends-3j; at 1 it is
+ * 7.9 KB, 50 ms / 6.6k buffers warm (vs 253 ms / 11.7k), with identical challenge + count.
+ * CHALLENGE_PROBE_ENTRIES stays 48 for the OG / card-warm / email routes that DRAW entries.
+ */
+export const CHALLENGE_PAGE_PROBE_ENTRIES = 1
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function probeTrophyChallenge(db: any, slug: string): Promise<ChallengeProbe> {
   try {
     const { data, error } = await withBoardBudget(
-      // Six entries (not the floor of 1) so the same read yields the board
-      // card's content token (#239); still one RPC, bounded below.
-      db.rpc("get_trophy_challenge_entries", { p_slug: slug, p_limit: CHALLENGE_PROBE_ENTRIES }) as Promise<{ data: unknown; error: unknown }>,
+      // One entry: the token no longer depends on entry contents (see above).
+      db.rpc("get_trophy_challenge_entries", { p_slug: slug, p_limit: CHALLENGE_PAGE_PROBE_ENTRIES }) as Promise<{ data: unknown; error: unknown }>,
       "probe",
       CHALLENGE_PROBE_TIMEOUT_MS,
       "trophy-challenges/",
