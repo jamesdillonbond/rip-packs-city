@@ -33,3 +33,19 @@ Suggested action 1, run: `query_logs`, `postgres_logs`, `event_message like 'che
 The next-worst were 19.2 s (9:42 PM) and 17.9 s (10:45 PM), which are the edges of the window. Same shape as `2026-12-19T0305Z` (single-file fsyncs 8–54 s). That filing already lists "sometimes ~03:05 / 06:05 UTC". This read confirms 06:00 and 06:40 UTC on 12-19.
 
 So: **add this window to the Supabase Support question for Trevor** (inbox `0305Z`): "checkpoint syncs of 90 s and 111 s, single-file fsyncs of 25 s and 55 s, at 06:02 and 06:39 UTC 12-19." The 10:41 PM PT schedule move stays (harmless), but it was not the cause: job 984 ran 126 s at 11:02 PM PT with no collision. A read of mine (`fmv_sales_backtest`, ~100 s at 10:36 PM PT) overlapped the second stall, so it was as likely a victim as a contributor. Suggested action 2 (re-count tomorrow night) stands.
+
+## ↪ Measured 12-19 ~8:00 AM PT (Claude Code cloud, attended) — a THIRD window, 3–5:30 AM PT 12-19, same signature
+
+`pipeline_runs` statement-timeout kills per 15 min: 7 at 3:00 AM PT and 22 between 4:15 and 5:30 AM PT 12-19. The same clock window on 12-18 had one kill. Checkpoints from `postgres_logs`, 10:30–14:30 UTC:
+
+| checkpoint ended (PT) | sync | longest single-file fsync |
+|---|---|---|
+| 3:27:31 AM | **62.6 s** | **26.4 s** |
+| 4:15:50 AM | 32.3 s | 8.8 s |
+| 4:25:57 AM | 36.3 s | **22.8 s** |
+| 4:31:13 AM | 44.7 s | 13.3 s |
+| 4:36:27 AM | 43.2 s | 10.8 s |
+| 4:56:36 AM | 39.1 s | 14.8 s |
+| 5:16:35 AM | 20.1 s | 16.5 s |
+
+Every other checkpoint in the 4-hour read synced in 0.05–8 s. So the stalls are not confined to ~4 PM and ~10 PM PT. They also hit early morning, and the Support question should say "several windows a day, including 3–5:30 AM PT 12-19". The `lock-check-batch` Top Shot timeouts at 3:08 / 4:38 / 5:08 AM fall inside this window. Their separate cost problem (~123k blocks per call) was fixed the same morning in `20261219155003`.
