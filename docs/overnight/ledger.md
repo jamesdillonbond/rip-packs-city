@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-19 · 12:25 AM PT — player slugs fold ø ł đ ß æ œ ı þ ð the way Postgres `unaccent` does (Claude Code cloud, attended)
+- `lib/entity-labels.ts` `slugifyPlayerName`: NFD does not decompose these letters, so "Alexander Sørloth" became `alexander-s-rloth`. The sitemap published that form, plus `j-rgen-strand-larsen`, while `unaccent()` and Panini give `alexander-sorloth` / `jorgen-strand-larsen`, so the player hub could not join the two. The map is `unaccent`'s live output for each letter. Both URL forms resolve before and after (the player RPCs match the raw and the unaccented name); links and the sitemap now use the unaccented form. Live population: 2 Golazos players.
+- Test: `__tests__/moment-subject-name-and-unaccented-player-slugs.test.tsx` (planted defect, folding removed → red). Full preflight green. The push was held 11:25 PM → 12:25 AM PT by pacing rule 5 (15 kills vs a 3-night high of 5, on the 10 PM fsync stalls).
+- Revert: `git revert` the commit "fix: player slugs fold ø ł đ ß æ œ ı þ ð the way Postgres unaccent does".
+
 ### 2026-12-18 · 10:41 PM PT — 🗄 `panini-deal-board-all-mv` off the job-984 minutes: :02/:18/:32/:48 → :13/:24/:42/:54 (job 1045 → 1046, still cron_heavy) (Claude Code cloud, attended)
 - Why: two of its four slots were the exact minutes of job 984 `rpc-panini-sales-analytics-refresh` (`2,32`, another Panini reader). 984 ran 19–54 s before this job existed; its two slow runs since (8:02 PM PT 160 s, 10:02 PM PT 544 s) were both :02 collisions, and 10:02 PM PT carried a Vercel burst of reader timeouts. Two data points — the move is cheap (reader freshness window 35 min; worst gap now 19 min).
 - Slots by 24 h pg_cron seconds/hour over m..m+2: :13 286 · :24 228 · :42 278 · :54 193 vs ~470 at :02. :43 avoided (analytics smoke).
