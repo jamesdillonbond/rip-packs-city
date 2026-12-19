@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 9:15 PM PT — apply-fmv-haircut: a leg past the deadline that has nothing to do is `not_applicable`, not a skipped failure (Claude Code cloud, attended)
+
+- **Found:** the 12-17 and 12-18 2:35 PM PT runs logged `ok=false`. On 12-18 the ONLY failure was `panini_blockchain: skipped` (157 s elapsed > the 150 s leg-start deadline). Panini is ranked last (12-10, when its leg cost 37–125 s), but since the 12-11 precheck it reads "no thin row with a floor price" in 180 ms (12-16) and never reaches the RPC. Every leg with work ran (Top Shot 111 examined / 1 haircut, All Day 195 / 5). So a correct run read as a failed one, two days running, and would every day the heavy legs pass 150 s.
+- **Shipped:** `app/api/admin/apply-fmv-haircut/route.ts`. Past the deadline the bounded precheck (≤ 5 s) is still asked, but only while it plus the 30 s terminal-write reserve fits inside the 300 s wall. A successful zero records `not_applicable` (ok). Thin rows, a failed read or a slow read keep the same logged skip (ok=false), and the RPC never starts late. Tests: 4 new in `__tests__/api-admin-apply-fmv-haircut-deadline.test.ts`, three planted defects each caught (accepting a null read, dropping the wall-fit guard, removing the late precheck).
+- **Not changed:** the leg order, the deadline, and the heavy Top Shot / All Day legs (62–125 s each — a separate watch).
+- **Watch:** the 12-19 2:35 PM PT run. Expect `ok=true` with Panini `not_applicable`, unless a leg with work really fails.
+- **Revert:** `git revert` the commit "apply-fmv-haircut: a late leg with nothing to do is not_applicable".
+
 ### 2026-12-18 · 8:50 PM PT — Pack Lifecycle artifact footnote no longer claims "Dist attribution ~21%" (Claude Code cloud, attended)
 
 - The live view reads 100 % and the KPI tile was already live. Only the prose was stale. The footnote now states no figure. Artifact `1792515613-d3ee` → `1797655830-5a40` (one edit), and the repo copy `docs/cowork-skills/rpc-pack-lifecycle.html` is identical. Inbox `2026-12-19T0153Z` resolved.
