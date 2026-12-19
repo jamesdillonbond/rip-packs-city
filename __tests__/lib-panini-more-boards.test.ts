@@ -6,6 +6,8 @@ import {
   HOLDER_MIN_COPIES,
   HOLDER_STACKED_SHARE,
   HOLDER_CORNERED_SHARE,
+  readDealsAll,
+  DEALS_ALL_MV_MAX_AGE_MS,
 } from "@/lib/insights/panini-more-boards"
 
 /**
@@ -327,5 +329,50 @@ describe("fetchPaniniMoreBoards — Floor movers · 7 days (2026-11-04)", () => 
     expect(p.scarcer).toBeNull()
     expect(p.scarcer_error).toBe(true)
     expect(r.ok).toBe(false)
+  })
+})
+
+// 2026-12-18 (20261219031651): the all-product deals come from mv_panini_deal_board_all only
+// while it is fresh. Stated as absences: a stale, empty or failing copy is never served (the
+// live view is read instead), and the copy's refreshed_at never leaks into a row.
+describe("readDealsAll — materialized copy, live fallback", () => {
+  const NOW = Date.parse("2026-12-19T03:30:00Z")
+  const fresh = new Date(NOW - 5 * 60 * 1000).toISOString()
+  const stale = new Date(NOW - DEALS_ALL_MV_MAX_AGE_MS - 60 * 1000).toISOString()
+  const mvRow = (at: string) => ({ sku: "mv1", deal_basis: "fmv_and_recent_sales", sport: "Soccer", refreshed_at: at })
+
+  it("serves a fresh copy and does not read the live view", async () => {
+    const d = db({ mv_panini_deal_board_all: { data: [mvRow(fresh)] } }) as any
+    const r = await readDealsAll(d, NOW)
+    expect(r.error).toBeNull()
+    expect(r.rows?.map((x) => x.sku)).toEqual(["mv1"])
+    expect(r.rows?.[0]).not.toHaveProperty("refreshed_at")
+    expect(d.selects.panini_deal_board_all).toBeUndefined()
+    expect(d.orders.mv_panini_deal_board_all?.[0]).toBe("deal_basis")
+  })
+
+  for (const [label, res] of [
+    ["is older than the ceiling", { data: [mvRow(stale)] }],
+    ["has a row with no refreshed_at", { data: [mvRow(fresh), { sku: "x" }] }],
+    ["is empty (cannot date itself)", { data: [] }],
+    ["errors", { data: null, error: { message: "has not been populated" } }],
+  ] as const) {
+    it(`reads the live view, never the copy, when the copy ${label}`, async () => {
+      const d = db({ mv_panini_deal_board_all: res as any }) as any
+      const r = await readDealsAll(d, NOW)
+      expect(r.rows?.map((x) => x.sku)).toEqual(["a", "b"])
+      expect(r.rows?.some((x) => x.sku === "mv1")).toBe(false)
+      expect(d.selects.panini_deal_board_all?.[0]).toContain("sport")
+    })
+  }
+
+  it("a live-view failure after a stale copy is still a failed read, not the stale rows", async () => {
+    const d = db({
+      mv_panini_deal_board_all: { data: [mvRow(stale)] },
+      panini_deal_board_all: { data: null, error: { message: "timeout" } },
+    }) as any
+    const r = await readDealsAll(d, NOW)
+    expect(r.rows).toBeNull()
+    expect(r.error).toContain("timeout")
   })
 })

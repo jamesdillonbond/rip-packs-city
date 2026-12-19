@@ -138,6 +138,40 @@ async function read<T>(q: PromiseLike<{ data: T[] | null; error: { message: stri
   }
 }
 
+/** mv_panini_deal_board_all older than this is not read: the live view is read instead. */
+export const DEALS_ALL_MV_MAX_AGE_MS = 35 * 60 * 1000
+
+/**
+ * The all-product deal board, from its materialized copy when that copy is fresh.
+ *
+ * 2026-12-18 (20261219031651): the live view costs ~100k buffers and 12-24 s, and timed out
+ * under service_role's 30 s cap 10 times in 23 h (8 of them 9:20-11:50 AM PT), each time leaving
+ * the snapshot older. pg_cron (no 30 s cap) refreshes mv_panini_deal_board_all at
+ * :02/:18/:32/:48, 4-5 minutes before each warm. The copy is read only when it answers, has
+ * rows and was refreshed in the last 35 minutes. Otherwise the live view is read exactly as
+ * before, so a dead refresh can never present old asks as current, and an empty copy (cannot
+ * date itself) is never taken as "no deals".
+ */
+export async function readDealsAll(db: Db, nowMs: number = Date.now()): Promise<Read<Record<string, unknown>>> {
+  const order = (q: Db) => q
+    .order("deal_basis", { ascending: true })
+    .order("est_profit_usd", { ascending: false })
+    .order("sku", { ascending: true })
+    .limit(PANINI_ALL_DEALS_LIMIT)
+  try {
+    const { data, error } = await order(db.from("mv_panini_deal_board_all").select(DEAL_ALL_COLS + ",refreshed_at"))
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const ages = data.map((r: Record<string, unknown>) => Date.parse(String(r.refreshed_at ?? "")))
+      if (ages.every((t: number) => Number.isFinite(t) && nowMs - t <= DEALS_ALL_MV_MAX_AGE_MS)) {
+        return { rows: data.map(({ refreshed_at: _r, ...rest }: Record<string, unknown>) => rest), error: null }
+      }
+    }
+  } catch {
+    // fall through to the live view
+  }
+  return read(order(db.from("panini_deal_board_all").select(DEAL_ALL_COLS)), "panini_deal_board_all")
+}
+
 export async function fetchPaniniMoreBoards(
   db: Db = supabaseAdmin,
 ): Promise<BoardLiveResult<Record<string, unknown>>> {
@@ -152,14 +186,7 @@ export async function fetchPaniniMoreBoards(
   // Only the all-product read still pays the whole view. A guard
   // (__tests__/panini-deal-board-wc-follows-the-all-view.test.ts) keeps the copy in step.
   const dealsPair = (async () => {
-    const all = await read(
-      db.from("panini_deal_board_all").select(DEAL_ALL_COLS)
-        .order("deal_basis", { ascending: true })
-        .order("est_profit_usd", { ascending: false })
-        .order("sku", { ascending: true })
-        .limit(PANINI_ALL_DEALS_LIMIT),
-      "panini_deal_board_all",
-    )
+    const all = await readDealsAll(db)
     const wc = await read(
       db.from("panini_deal_board").select(DEAL_COLS)
         // Sale-corroborated deals FIRST ('fmv_and_recent_sales' sorts before
