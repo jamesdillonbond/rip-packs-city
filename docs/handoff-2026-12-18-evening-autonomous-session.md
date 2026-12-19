@@ -102,3 +102,13 @@ Also: inbox `2026-12-18T1405Z` (fleet dark 12-17) updated. Both consequences rec
 - **Plan usage: closed.** Every RPC scheduled task fired on time 12-17 → 12-19.
 - **Candy house-wallet candidates: closed.** Nine `collector` reviews were written (migration `20261219184355`, GHA trace run 50524978895). Watch the 7:49 PM PT detector: candidates should be 0.
 - **Team-page `get_team_detail`: decided not to build the rollup.** Vercel logs for 20 h (to 10:46 AM PT) show 4 timeouts: 4:05 PM PT 12-18 (Raptors), and Spurs, Timberwolves and Knicks at 10:05 AM PT 12-19. All four failed OPEN (`[team-layout] … failing OPEN`), so the page rendered. Cost is 5,230 blocks per call and a mean of 1.24 s, and no leg is slow cold. The rollup would add a nightly heavy job and show FMV totals up to 24 h stale, to cover 4 fail-open misses a day, each in a known stall minute. Revisit only if, after the checkpoint change, the count stays above ~10/day across a full week.
+
+### 12-19 ~11:45 AM PT addendum: overnight queue items 5 and 6 closed, sentinel worked to green
+
+- **Item 6 (Top Shot HIGH+MEDIUM −267): market churn, not a defect.** Transition split over every Top Shot edition that got a snapshot from 5 AM PT 12-18 (about 12k rows), latest confidence before vs now: MEDIUM→LOW 678, LOW→MEDIUM 620, HIGH→MEDIUM 170, MEDIUM→HIGH 128, ASK_ONLY→MEDIUM 18, HIGH→LOW 4, LOW→HIGH 2. **No HIGH/MEDIUM → NO_DATA/STALE**, which is the defect signature from the 12-11 steer. Net into HIGH+MEDIUM is −42 on this population.
+- **Item 5 (`lock-check-batch` Top Shot picker timeouts):** fixed at 7:50 AM PT by `20261219155003`. All 10 failures in the last 24 h are 7:38 PM–6:38 AM PT, before the fix. The runs from 8:08 AM PT on are all ok, with 0 `batch_read_errors`.
+- **Sentinel 10:04 AM PT warns:**
+  - Cadence Collapse: bridge (`20261219190210`), gone at 11:04.
+  - Candy candidates: 0, from a one-off pg_cron run at 11:12.
+  - Pipeline Success blind in 7/20 runs: fixed by `20261219191530`, 44k → 3k buffers.
+  - Left to age out: pg_cron startup timeouts and Correlated Tick Loss (stall hours 4–6 AM and 8 AM PT, gone from the 6 h window by ~3 PM PT), and `public_board_slow_count` (`candy_offer_spread_board` 12.7 s in the 3:28 AM sweep; warm 0.42 s; next sweep 12:28 PM, trust leg 12:48 PM).
