@@ -1,0 +1,39 @@
+# The 4 PM PT window is storage fsync stalls at 00:00–00:45 UTC, not a schedule collision (Claude Code cloud, attended, 2026-12-18 ~7:05 PM PT)
+
+Follows the monitor's `2026-12-19T0135Z-…-4pm-pt-statement-timeout-window-…` and the 5:59 PM PT ledger entry, whose hypothesis was "00:00 UTC is where the `*/2`, `*/3`, `*/6` hour jobs coincide". Read-only; nothing changed.
+
+## The hypothesis is falsified
+
+Every hour divisible by 6 (00, 06, 12, 18 UTC) has the same `*/2`, `*/3`, `*/6` overlap. pg_cron failures by UTC hour, 7 days to 7:00 PM PT 12-18 (`cron.job_run_details`, ~11,500 runs an hour every hour):
+
+| UTC hour | PT | failed | statement timeout |
+|---|---|---|---|
+| 00 | 4 PM | 35 | 14 |
+| 01 | 5 PM | 52 | 4 |
+| 10 | 2 AM | 50 | 4 |
+| 06 / 12 / 18 | 10 PM / 4 AM / 10 AM | 4 / 1 / 0 | 4 / 1 / 0 |
+| every other hour | | 0–4 | 0–4 |
+
+12Z and 18Z share the overlap and are clean. Most of the 01Z / 10Z failures are `job startup timeout` episodes on a single day (worker-slot exhaustion); the 00Z statement timeouts recur on both 12-17 and 12-18 (`rpc-panini-sales-analytics-refresh` 600 s at 4:02 PM both days, against its usual 20–60 s; `rpc-pack-pulls-id-neighbours`; `rpc-pack-rip-backfill-eligible-refresh`; `rpc-allday-ev-corrected-refresh`). No pg_cron, Vercel or GHA job runs heavy at 00Z only (checked: daily-at-hour-0/23 pg_cron schedules, `vercel.json` crons, workflow crons).
+
+## What the postgres log shows
+
+`checkpoint complete` lines (Supabase logs, 03Z 12-18 → 03Z 12-19). A checkpoint normally writes for ~270 s and SYNCS in 2–4 s. Syncs over 20 s in that 24 h:
+
+| UTC | PT | sync | longest single file |
+|---|---|---|---|
+| 03:05 12-18 | 7:05 PM 12-17 | 46.2 s | 17.1 s |
+| 06:05 | 10:05 PM 12-17 | 34.8 s | 32.5 s |
+| 12:05 | 4:05 AM 12-18 | 22.3 s | 9.0 s |
+| **00:11 12-19** | **4:11 PM 12-18** | **39.2 s** | **15.5 s** |
+| **00:31** | **4:31 PM** | **25.1 s** | 7.8 s |
+| **00:41** | **4:41 PM** | **30.3 s** | 11.1 s |
+
+The 00:00–00:45 UTC cluster is the only run of three in a row. A 15–32 s fsync on ONE file is the storage layer, not a write volume we generate (the checkpoints wrote 2.7–6.7 % of buffers, same as the quiet ones). Every pg_cron job running 3:57–4:30 PM PT slowed together (`rpc-refresh-wmc-fmv-changed` 189 → 373 s, `atlas_listing_verify_tick` 336 s, etc.), which is what an IO stall looks like and not what one job starving the others looks like. The 7:05 PM / 10:05 PM 12-17 stalls line up with that evening's slow runs (job 984: 362 s at 7:02 PM, 304 s at 10:02 PM).
+
+## What this means
+
+- **Not caused by RPC's schedules, and not fixable by moving one.** The cause sits below Postgres (a provider-side daily event near 00:00 UTC — a backup or snapshot is the obvious candidate, UNMEASURED). Moving jobs off 4:00–4:45 PM PT would only shift who dies.
+- **The board-liveness sweep (jobid 288) runs at `28 0,6,11,20`**, i.e. 4:28 PM PT inside the stall. Tonight's `public_board_slow_count = 2` breach (`topshot_2025_rookie_cohort_stats` 3.3 s, `candy_offer_spread_board` 5.5 s, both at 4:28 PM PT) is this, not a regression: re-read 7:00 PM PT, the Candy board 276 ms. Expect the arm to clear at the 10:28 PM PT sweep.
+- **For Trevor's Supabase Support request** (ledger 12-18 11:59 AM PT, "pacing decided (ask Supabase Support)"): add "checkpoint sync spikes to 25–46 s with single-file fsyncs of 15–32 s, daily at 00:00–00:45 UTC and sometimes ~03:05 / 06:05 UTC; is a backup or snapshot scheduled then, and can it move?" The instrument to re-read: `select timestamp, event_message from logs where source='postgres_logs' and event_message like 'checkpoint complete%'` (query_logs, 24 h window), sync > 20 s.
+- **Falsifier:** a 4 PM PT hour with no sync > 10 s and the same kill count would refute this. A stall cluster at another fixed UTC time with kills beside it would confirm it.

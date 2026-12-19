@@ -11,7 +11,7 @@ Written 2026-11-12 (Cowork cloud) after the Rookie Debut 2026-27 Box (8917) and 
 SELECT started_at, ok, rows_written, extra->'skipped' AS skipped, extra->'seeded' AS seeded, error
 FROM pipeline_runs WHERE pipeline = 'topshot-container-recipe-seed' ORDER BY started_at DESC LIMIT 5;
 ```
-Typical reasons: `unresolved: "Box Topper"` (the drop's topper is not listed yet — it usually lands hours later and the next run seeds), a description in free prose (WNBA Rookie Revelation style — seed by hand below), or a count that does not reconcile (read the description; do not force it). Silence of the job itself is watched (`pipeline_cadence_watchlist`, 150 / 300 min).
+Typical reasons: `unresolved: "Box Topper"` (the drop's topper is not listed yet — it usually lands hours later and the next run seeds), a description in free prose (WNBA Rookie Revelation style — seed by hand below; since 12-18 a first sentence that is the whole counted list, "5 Origins Premium Packs and a Box Topper.", is read), or a count that does not reconcile (read the description; do not force it). Silence of the job itself is watched (`pipeline_cadence_watchlist`, 150 / 300 min).
 
 ## Why this is needed
 
