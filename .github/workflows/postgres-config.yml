@@ -1,0 +1,77 @@
+name: Postgres config (reload-only, allowlisted)
+
+# 2026-12-19. Applies a Supabase CLI-only Postgres setting (`postgres-config
+# update`) from CI, using the SUPABASE_ACCESS_TOKEN / SUPABASE_PROJECT_ID repo
+# secrets edge-fn-deploy.yml already uses. Written for inbox
+# 2026-12-19T1745Z: checkpoint_timeout was the 5-min default, and full-page
+# images were ~85 % of WAL bytes.
+#
+# Guards:
+#   1. ALLOWLIST: only settings Supabase documents as `Restart: No` AND that
+#      this repo has a filed reason for. A restart-class setting is refused,
+#      since the --no-restart flag would leave it PENDING (and a replica that
+#      restarts alone can fail).
+#   2. --no-restart, always.
+#   3. The config is printed before and after. Confirm the change took effect
+#      with `select name, setting, unit, pending_restart from pg_settings where
+#      name in (...)` and `select pg_postmaster_start_time()` (it must not move).
+#
+# Revert: dispatch again with the old values (checkpoint_timeout=5min,
+# max_wal_size=4GB). `RESET`/`SET TO DEFAULT` does NOT undo a CLI override
+# (Supabase docs, "Customizing Postgres configs").
+
+on:
+  workflow_dispatch:
+    inputs:
+      config:
+        description: "Comma-separated key=value, e.g. checkpoint_timeout=15min,max_wal_size=8GB"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postgres-config
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    name: Apply ${{ inputs.config }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+      CONFIG: ${{ inputs.config }}
+    steps:
+      - name: Pre-flight
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ] || [ -z "${SUPABASE_PROJECT_ID:-}" ]; then
+            echo "::error::SUPABASE_ACCESS_TOKEN / SUPABASE_PROJECT_ID are not configured. Nothing changed."
+            exit 2
+          fi
+          IFS=',' read -ra PAIRS <<< "$CONFIG"
+          for pair in "${PAIRS[@]}"; do
+            if ! printf '%s' "$pair" | grep -Eq '^(checkpoint_timeout=[0-9]{1,3}min|max_wal_size=[0-9]{1,2}GB)$'; then
+              echo "::error::'$pair' is not allowlisted. Only checkpoint_timeout=<N>min and max_wal_size=<N>GB, both reload-only."
+              exit 2
+            fi
+          done
+          echo "applying: $CONFIG"
+
+      - name: Before
+        run: npx --yes supabase@2.118.0 --experimental --project-ref "$SUPABASE_PROJECT_ID" postgres-config get
+
+      - name: Apply (reload only)
+        run: |
+          set -euo pipefail
+          ARGS=()
+          IFS=',' read -ra PAIRS <<< "$CONFIG"
+          for pair in "${PAIRS[@]}"; do ARGS+=(--config "$pair"); done
+          npx --yes supabase@2.118.0 --experimental --project-ref "$SUPABASE_PROJECT_ID" \
+            postgres-config update "${ARGS[@]}" --no-restart
+
+      - name: After
+        run: npx --yes supabase@2.118.0 --experimental --project-ref "$SUPABASE_PROJECT_ID" postgres-config get
