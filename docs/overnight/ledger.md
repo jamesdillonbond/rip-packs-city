@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 10:41 PM PT — 🗄 `panini-deal-board-all-mv` off the job-984 minutes: :02/:18/:32/:48 → :13/:24/:42/:54 (job 1045 → 1046, still cron_heavy) (Claude Code cloud, attended)
+- Why: two of its four slots were the exact minutes of job 984 `rpc-panini-sales-analytics-refresh` (`2,32`, another Panini reader). 984 ran 19–54 s before this job existed; its two slow runs since (8:02 PM PT 160 s, 10:02 PM PT 544 s) were both :02 collisions, and 10:02 PM PT carried a Vercel burst of reader timeouts. Two data points — the move is cheap (reader freshness window 35 min; worst gap now 19 min).
+- Slots by 24 h pg_cron seconds/hour over m..m+2: :13 286 · :24 228 · :42 278 · :54 193 vs ~470 at :02. :43 avoided (analytics smoke).
+- Migration `20261219064133_audit_20261218_panini_deal_board_all_mv_off_the_panini_analytics_minute.sql`; first attempt via `cron.alter_job` hit 42501 (cron_heavy has no EXECUTE) and rolled back whole.
+- Watch: job 984's :02 durations back to < 60 s; job 1046 durations.
+- Revert: `SET LOCAL ROLE cron_heavy; SELECT cron.unschedule('panini-deal-board-all-mv'); SELECT cron.schedule('panini-deal-board-all-mv', '2,18,32,48 * * * *', 'SELECT public.refresh_panini_deal_board_all_mv()'); RESET ROLE;`
+
 ### 2026-12-18 · 9:26 PM PT — 🗄 job 1033 heavy-wallet pack-history cache: run budget 420 → 240 s (killed at 600 s on 12-17 under the 420 budget)
 
 - **Found:** the budget is checked before each key, so it bounds when the last key STARTS. One wallet, 8 keys. A single key took 30–314 s in the 36 h read (`extra.slowest_ms`: 13 runs at 30k–64k, slow ticks at 131k–314k). 420 + 314 > 600, and the 12-17 12:23 PM PT run was killed. A kill rolls back the run's `pipeline_runs` row too, so only `cron.job_run_details` sees it.
