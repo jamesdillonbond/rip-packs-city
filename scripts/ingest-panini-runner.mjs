@@ -203,9 +203,23 @@ async function fetchWalkOrder() {
     // brand-new discoveries are walked FIRST. `complete` is the route's own statement that
     // nothing was paged off or trimmed; without it the classifier must not run.
     const getUrl = FOCUS ? `${INGEST_URL}${INGEST_URL.includes("?") ? "&" : "?"}focus=1${HOT ? "&hot=1" : ""}` : INGEST_URL;
-    const r = await fetch(getUrl, { headers: { Authorization: `Bearer ${INGEST_TOKEN}` } });
-    if (!r.ok) { console.log(`[panini-runner] walk-order GET -> ${r.status}; falling back to shuffle`); return { list: [], complete: false, priority: [] }; }
-    const j = await r.json();
+    // 2026-12-19: retried like post() above. One failed GET used to cost a whole run: on 12-18 16:00 PT
+    // the single attempt failed, the run fell back to shuffle (and, with no run_mode answer, to a FULL
+    // run in a WALK slot), and walked 141 cards where a walk-only run writes ~1,000+. 401/403 are not
+    // retried (a bad token will not heal in 30 s). A body that fails to parse is retried too.
+    let j = null;
+    for (let attempt = 1; attempt <= 3 && j === null; attempt++) {
+      try {
+        const r = await fetch(getUrl, { headers: { Authorization: `Bearer ${INGEST_TOKEN}` } });
+        if (r.ok) { j = await r.json(); break; }
+        console.log(`[panini-runner] walk-order GET attempt ${attempt} -> ${r.status}`);
+        if (r.status === 401 || r.status === 403) break;
+      } catch (e) {
+        console.log(`[panini-runner] walk-order GET attempt ${attempt} failed: ${e.message}`);
+      }
+      if (attempt < 3) await new Promise((res) => setTimeout(res, attempt * 10000));
+    }
+    if (j === null) { console.log("[panini-runner] walk-order GET failed after retries; falling back to shuffle"); return { list: [], complete: false, priority: [] }; }
     // Walk scope first: the route says which products' cards to walk. Absent (an older deploy) or
     // empty -> the historical WC-only scope, never "everything".
     const sids = Array.isArray(j?.walk_set_ids) ? j.walk_set_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
