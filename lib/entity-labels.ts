@@ -135,7 +135,20 @@ export function slugifyName(name: string): string {
  * `extensions.unaccent(p.name)`, so this slug resolves for every spelling.
  * Set and team resolvers do NOT unaccent — keep using `slugifyName` for those,
  * or an accented set/team name that resolves today stops resolving.
+ *
+ * 2026-12-18: NFD does not decompose ø ł đ ß æ œ ı þ ð — they are letters, not
+ * letter + mark — so "Alexander Sørloth" slugged to `alexander-s-rloth` while the
+ * DB side (`unaccent`) and Panini's own spelling give `alexander-sorloth`. The
+ * sitemap published the broken form and the player hub could not join the two.
+ * UNACCENT_LETTERS is Postgres `unaccent`'s output for exactly those letters
+ * (read live 12-18), so the JS slug and the SQL match agree.
  */
+const UNACCENT_LETTERS: Record<string, string> = {
+  ø: "o", Ø: "O", ł: "l", Ł: "L", đ: "d", Đ: "D", ß: "ss", æ: "ae", Æ: "AE",
+  œ: "oe", Œ: "OE", ı: "i", þ: "th", Þ: "TH", ð: "d", Ð: "D",
+}
+
 export function slugifyPlayerName(name: string): string {
-  return slugifyName(name.normalize("NFD").replace(/\p{M}/gu, ""))
+  const folded = name.replace(/[øØłŁđĐßæÆœŒıþÞðÐ]/g, (ch) => UNACCENT_LETTERS[ch] ?? ch)
+  return slugifyName(folded.normalize("NFD").replace(/\p{M}/gu, ""))
 }

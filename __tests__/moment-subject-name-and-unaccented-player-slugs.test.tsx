@@ -45,6 +45,22 @@ describe("slugifyPlayerName — diacritics stripped for PLAYER slugs only", () =
     expect(slugifyPlayerName("Vit Krejci")).toBe(slugifyPlayerName("Vít Krejčí"))
   })
 
+  it("folds the letters NFD cannot decompose the way Postgres unaccent does (12-18: Sørloth)", () => {
+    // The sitemap published laliga-golazos/player/alexander-s-rloth while Panini and the
+    // DB's unaccent() name the same player alexander-sorloth.
+    expect(slugifyPlayerName("Alexander Sørloth")).toBe("alexander-sorloth")
+    expect(slugifyPlayerName("Alexander Sørloth")).toBe(slugifyPlayerName("Alexander Sorloth"))
+    expect(slugifyPlayerName("Jørgen Strand Larsen")).toBe("jorgen-strand-larsen")
+    expect(slugifyPlayerName("Robert Lewandowski Łódź")).toBe("robert-lewandowski-lodz")
+    expect(slugifyPlayerName("Thomas Müßig")).toBe("thomas-mussig")
+    expect(slugifyPlayerName("Æsir Þór Ðan")).toBe("aesir-thor-dan")
+    expect(slugifyPlayerName("Œdipe Đoković")).toBe("oedipe-dokovic")
+    // no letter of the folded set survives into a slug as a hyphen
+    for (const ch of "øØłŁđĐßæÆœŒıþÞðÐ") {
+      expect(slugifyPlayerName(`a${ch}b`)).not.toContain("-")
+    }
+  })
+
   it("is byte-identical to slugifyName for plain ASCII (the common case does not move)", () => {
     for (const n of ["LeBron James", " Domantas Sabonis ", "Shai Gilgeous-Alexander", "Jaren Jackson Jr."]) {
       expect(slugifyPlayerName(n)).toBe(slugifyName(n))
