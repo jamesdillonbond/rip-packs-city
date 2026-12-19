@@ -12,6 +12,29 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 4:04 PM PT — ✅ verification of the 3:53 PM entry, and the second spell sample with the decision it supports (claude.ai cloud chat; three read-only probe requests, nothing else changed)
+
+**The 3:56 PM push (`c5f1b0b`).** Build READY 3:59 PM PT; CI, E2E DOM Smoke, Smoke Tests and Cadence type-check green.
+- **Trade-in rule, rendered on production** (edition `4:111`, 4:00 PM PT, cache MISS on the new build): "Per Top Shot's auction rules, a locked Moment can be bid if its edition qualifies, and a Moment listed for sale has to be delisted first. RPC does not check listings." The old sentence is gone from the page.
+- **`analytics_listings_summary` through the route** (`?collections=allday`, 4:00 PM PT): 32,855 asks, avg $17.55, median $1.00 — the same as the direct reads before and after the apply.
+- **`/analytics/listings` in Chrome, 4:04 PM PT:** offers rows, the Top Shot total and the marketplace table all rendered; no "Loading…" left on the page.
+- **Baseline for the watch** (pg_stat_statements row for the function, 3:56:19 PM PT): calls 19,351 · total 24,345,405 ms · blocks hit 305,282,531 · blocks read 32,999,277 · read time 16,418,456 ms. The 12-19 10:37 AM PT read subtracts this.
+
+**The second spell sample** (open since 12-16; the two 12-17 tasks never ran). A Cloudflare spell was on the older Atlas address this afternoon. Six hours to 4:01 PM PT:
+
+| product | address | market feed 403s | pack market 403s |
+|---|---|---|---|
+| Top Shot | documented (nbatopshot.com) | 0 of 126 | 0 after its lane moved (1,236 answered) |
+| All Day | older | 14 of 132 | 98 of 791 |
+| Golazos | older | 18 of 130 | 6 of 50 |
+| Pinnacle | older | 20 of 128 | 4 of 48 |
+
+All 7 failed `atlas-pack-market` runs in those hours were All Day pages. Same result as 12-16: the spells belong to the older address, not to RPC's headers or its bursts.
+
+**Could the other three move too? Probed, decided no.** One request each to the product's own site with the named User-Agent, 4:03 PM PT, recorded as probes (`topshot_atlas_market_requests` ids 4690249–51): nflallday.com → 403 Cloudflare challenge page; laligagolazos.com → 200 with its website's HTML (no such address); disneypinnacle.com → 200 with data. All Day — the one failing runs — has no address pg_net can use. Pinnacle has an undocumented one and had no failed run. Left as they are; reasons and what would change it are in `docs/strategy/topshot-builder-rules-2026-12-18.md`, and the question is added to the note drafted there for Top Shot. (The pg_net queue held 73 requests at 4:03:37 PM PT; its oldest id was older than the probes and it was empty by 4:03:48. Not caused by them.)
+
+**Nothing is open on my side.** Trevor's: the note to Top Shot and the request to Supabase Support. On a timer: the 12-19 10:37 AM PT read (Atlas lanes, listed counts, the summary function's read blocks).
+
 ### 2026-12-18 · 3:53 PM PT — the four items left open at 3:20 PM: the listings page's slow load, two stale comments, the Sniper special-serial premise, and which Moments can be bid in a trade-in auction (claude.ai cloud chat)
 
 Trevor, 3:20 PM PT: "Don't stop until there's nothing left open." Each item below is closed by a change or by a decision with its numbers.

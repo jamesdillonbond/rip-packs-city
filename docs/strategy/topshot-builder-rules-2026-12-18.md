@@ -39,6 +39,11 @@ A request Trevor can send to Supabase Support:
 
 Once granted: start at 10, read the lanes for a day, then try 5. Revert is setting it back to 200.
 
+**All Day, Golazos and Pinnacle: not moved, decided again 12-18 4:05 PM PT with a second spell on the record.** The page is Top Shot's; the other three products' lanes still read `api.production.atlas.dapperlabs.com` with browser-style headers.
+- *The second spell sample* (the 12-17 tasks never ran). Six hours to 4:01 PM PT, same lanes, same minutes: Top Shot on the documented address, **0 challenge responses** in 126 market-feed requests and 0 in 1,236 pack-market requests since its lanes moved. On the older address: All Day 14 of 132 and 98 of 791 (11 % and 12 %), Golazos 18 of 130 and 6 of 50, Pinnacle 20 of 128 and 4 of 48. All 7 failed pack-market runs in those six hours were All Day pages. The spells belong to the older address, as on 12-16.
+- *Is there an equivalent address on each product's own site?* One request each, named User-Agent, 4:03 PM PT, recorded as probes (ids 4690249–51): **nflallday.com answered with the Cloudflare challenge page (403); laligagolazos.com answered with its website (no such address); disneypinnacle.com answered with data (200).** So All Day, the product that is failing runs, has no address pg_net can use; Golazos has none at all; Pinnacle has one that nobody has documented.
+- *Decision.* Leave all three where they are. Moving Pinnacle alone would put one more collection on an address its owner has not offered to builders, for a collection that had no failed run; and the fix All Day needs is not available from this side. The lanes retry, and the 12 % shows up as a few late pack-market pages, not as wrong data. **What would change it:** Dapper documenting an address for these products (asked in the note below), or All Day's failed runs starting to cost freshness a collector can see.
+
 ## Not changed, and why
 
 **1. Estimates, portfolio value, index and market-cap boards.** The page says not to show price-change, market-cap, up or down percentage or other investment-style figures, and to show facts instead: lowest ask, last sale, how many are listed. RPC's reason to exist is an honest estimate of what a Moment is worth, with the method published and "not investment advice" on every page. Removing FMV, portfolio value, The RPC Index or the market-cap board would remove the product. Not changed.
@@ -71,5 +76,7 @@ These three are one question, and it is not mine or a guard's to settle: **does 
 > 3. Where we have no username for a wallet we show a shortened address.
 >
 > Are those fine as they are? If any isn't, tell me what you'd want changed and I'll change it. Also happy to pace our requests however suits you: we average about one request every five seconds, in bursts on the minute.
+>
+> One more: is there an equivalent documented read address for NFL All Day, LaLiga Golazos and Disney Pinnacle? Our reads for those still use the older Atlas host, where roughly one request in eight gets a Cloudflare challenge during some hours. The Top Shot address you documented has not challenged us once.
 >
 > — Trevor
