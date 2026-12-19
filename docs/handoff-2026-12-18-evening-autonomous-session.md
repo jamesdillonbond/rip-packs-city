@@ -30,9 +30,10 @@ Also: inbox `2026-12-18T1405Z` (fleet dark 12-17) updated. Both consequences rec
 4. **[watch, next pass, 1 night] `panini-deal-board-all-mv` (job 1045).** All runs ok, and 0 `panini_deal_board_all` Vercel errors for 24 h after 8:15 PM PT. Its refresh reads ~37k blocks from disk four times an hour, so check that it is not crowding the :48–:49 minute (one rookie-cohort 8 s timeout at 8:49 PM PT, n = 1).
 5. **[watch, 4 nights → 1-run watch] Job 1033.** First runs under the 240 s budget: expect no 600 s run, `stopped_early` on slow ticks.
 6. **[watch, wk 12-14 read Mon 12-21 3:37 AM PT, 1 night] Top Shot MEDIUM in the $2–10 band**, where the naive median led the published price in wk 12-07 (47.9 vs 49.9 within ±25 %). Detail in `roadmap-status.md`.
-7. **[watch, 12-20 read, 2 nights] Daily wmc prune backlog** flat at ~430–520 candidate wallets.
-8. **[watch, 12 nights] `/nba-top-shot/collection` plain-object rejection** — no `[object Object]` row since 12-07.
-9. **[P3, any session, 10 nights] Candy Market cold read** — acts only on a visitor's `[/api/market] candy fetch err`. 0 in 24 h.
+7. **[watch, next weekly paired read ~12-25, 1 night] All Day ≥ $1 MEDIUM** paired within ±25 % sat **5.3 pts below naive** this week (n 114) and 2.1 the week before. A second week > 3 below reopens R125 (`nfl-all-day.md`, read 12-18). Everything else in the All Day paired read favours the published price.
+8. **[watch, 12-20 read, 2 nights] Daily wmc prune backlog** flat at ~430–520 candidate wallets.
+9. **[watch, 12 nights] `/nba-top-shot/collection` plain-object rejection** — no `[object Object]` row since 12-07.
+10. **[P3, any session, 10 nights] Candy Market cold read** — acts only on a visitor's `[/api/market] candy fetch err`. 0 in 24 h.
 
 ### Closed tonight (from the 12-18 overnight queue)
 
