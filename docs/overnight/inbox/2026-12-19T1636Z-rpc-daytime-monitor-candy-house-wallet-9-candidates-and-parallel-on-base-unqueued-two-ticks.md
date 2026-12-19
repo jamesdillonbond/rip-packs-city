@@ -24,3 +24,20 @@ Filed by `rpc-daytime-monitor` (scheduled, read-only; first tick of the day). No
 - `panini-rookie-board` 4:21 AM PT statement timeout (one run, inside the 3–5:30 AM window; 12-17 and 12-18 ok).
 - pg_cron failures 3–5:30 AM PT (jobs `rpc-topshot-moment-id-editions`, `rpc-pack-ev-history-thin`, `rpc-chain-arrivals-seed`, `maint-vacuum-panini-card-serials`): the filed fsync window. One outside it: `rpc-pack-rip-backfill-eligible-refresh` 8:14 AM PT statement timeout (2 of 12 in the window). Vercel shows a small cluster of reader timeouts at 8:13 AM PT in the same minute (`/api/collection-snapshot`, `get_set_activity`, `get_player_top_sales` Ohtani, analytics-smoke "saturated"). **SYMPTOM**: re-measure whether 8:13 AM is a fourth window before acting.
 - Security clean; stalled pipelines `[]`; cross-collection refresh ok (2:02 / 2:35 AM PT, 531 rows); 13/13 dashboards' objects exist; CI green on `58ce4e56`; latest READY prod deploy `346b37b5` (later commits are docs-only and were canceled by `ignoreCommand`, as expected).
+
+## ↪ Measured 12-19 ~8:50 AM PT (Claude Code cloud, attended) — item 2 is a delayed enqueue, not a dropped one
+
+The enqueue writer for these sales is pg_cron job 884, `topshot_parallel_sales_followup(2, 3)`, every 2 h at :41. Its `pipeline_runs` (`topshot-parallel-sales-followup`) over 72 h:
+
+| run (PT) | result | queued |
+|---|---|---|
+| 12-18 8:41 PM | ok, 83 s | 235 |
+| **12-18 10:41 PM** | **statement timeout at 120 s** (10 PM stall window) | — |
+| 12-19 12:41 AM | ok, 46 s | **397** |
+| 12-19 2:41 AM | ok, 99 s | 87 |
+| **12-19 4:41 AM** | **statement timeout at 120 s** (3–5:30 AM stall window) | — |
+| 12-19 6:41 AM | ok, 58 s | **184** |
+
+The queue INSERT (step 1) and the sale re-key (step 2) share one `BEGIN … EXCEPTION` block. A cancel anywhere in it rolls back that run's queueing. The failure is honest: `ok=false` with the error. The next run's 2-day window re-finds the same unmapped sales and queues them. The watch ticks fell in exactly those gaps: 12:27 AM (`unqueued` 125, after the 10:41 PM cancel and before the 12:41 AM catch-up) and 6:27 AM (`unqueued` 12, after the 4:41 AM cancel and before the 6:41 AM catch-up). Nothing was lost. The delay was up to one extra 2 h cycle, and the cause is the fsync-stall question already with Trevor (inbox `0305Z` / `0735Z`).
+
+Optional hardening, NOT shipped (low value; recovers automatically within 2 h): give step 1 its own exception block, so a re-key timeout cannot discard the queueing. Expectation for the 2:27 PM PT tick: `unqueued` 0 unless another 120 s cancel lands at 12:41 PM PT.
