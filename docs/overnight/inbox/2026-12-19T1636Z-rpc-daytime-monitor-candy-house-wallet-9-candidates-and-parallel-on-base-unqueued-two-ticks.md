@@ -41,3 +41,9 @@ The enqueue writer for these sales is pg_cron job 884, `topshot_parallel_sales_f
 The queue INSERT (step 1) and the sale re-key (step 2) share one `BEGIN … EXCEPTION` block. A cancel anywhere in it rolls back that run's queueing. The failure is honest: `ok=false` with the error. The next run's 2-day window re-finds the same unmapped sales and queues them. The watch ticks fell in exactly those gaps: 12:27 AM (`unqueued` 125, after the 10:41 PM cancel and before the 12:41 AM catch-up) and 6:27 AM (`unqueued` 12, after the 4:41 AM cancel and before the 6:41 AM catch-up). Nothing was lost. The delay was up to one extra 2 h cycle, and the cause is the fsync-stall question already with Trevor (inbox `0305Z` / `0735Z`).
 
 Optional hardening, NOT shipped (low value; recovers automatically within 2 h): give step 1 its own exception block, so a re-key timeout cannot discard the queueing. Expectation for the 2:27 PM PT tick: `unqueued` 0 unless another 120 s cancel lands at 12:41 PM PT.
+
+## ↪ 12-19 ~9:00 AM PT (same session) — item 1: what our own data can and cannot say
+
+- `moment_acquisitions` holds **0 rows** for all nine wallets in Candy MLB, so there is no recorded sender or acquisition method to group them by.
+- `wallet_moments_cache.created_at` is OUR discovery time. Each wallet's rows spread over ~7 h (p10–p90 419–538 min) at the census's pace, so it says nothing about when the cards arrived. The wallets are still growing (`8UDAnW…` 1,340 rows at 9 AM PT, up from 1,213 at the 7:49 AM refresh).
+- Only prior review on file (12-12): a 585-mint burst with Candy as fee payer was judged a **late Candy migration → `collector`**. The nine look like that event, appearing in two batches (6 wallets 7:04–8:07 AM PT 12-18, 3 at 9:57 PM PT 12-18). That is a hypothesis to check on-chain (one fee payer or mint authority across all nine), not a verdict. This session cannot reach a Solana RPC, so no review rows were written.
