@@ -17,3 +17,10 @@
 
 ## Known, not re-filed
 `topshot_container_missing_recipe_count`=1 BREACH (known since 12-08) · `ufc-aptos-census` 100% fail (Geomi credit cap until Jan 1, ledger 12-16) · `candy-owner-cards-upstream-403` high (candy.io blocking since 12-13) · pg_net DNS-time timeouts (inbox `2026-12-17T0345Z`) · `compute-pinnacle-pack-ev` Atlas HTTP 500s (upstream).
+
+## ↪ 12-18 5:54 PM PT (Claude Code cloud): two of the user-facing rows, measured this morning
+
+- **`/teams/nba/portland-trail-blazers` panel >10 s (3:59 PM).** Its RPC is `get_team_detail(top shot, slug)`: about 1 s warm for the Lakers (534 editions). Each leg, cold: names 45 ms, FMV lateral 0.4 s, 30-day sales 2.1 s (827 reads). No slow leg; the 10 s bound is crossed only when reads queue. Not changed.
+- **`/[collection]/team/[slug]` statement timeout (4:05 PM).** If this was All Day's `get_team_squeeze` (the 8 s cap), its cost per call was cut 7,342 → 2,825 buffers at 6:13 AM PT today (`20261218141255`). Vercel shows **0** `get_team_squeeze failed` lines since then. Read the 4:05 line's message before attributing it.
+- **pg_net DNS stalls returned in the same 4 PM hour** after 0 from 9 AM to 3 PM (`2026-12-17T0345Z` ↪ note). Observed together, not linked.
+- Read sample at 6:10 AM PT: 3,701 disk reads/s at 1.6 ms each (lifetime 0.26 ms). The estate sits at its read ceiling outside this window too.

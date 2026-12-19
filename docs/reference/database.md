@@ -3559,3 +3559,16 @@ Restricting a wallet's `moment_acquisitions` to the Moments it still holds (`wal
 - **Equivalence was measured on the KEPT set, not assumed:** 5,237 editions, FMV differs on 7, kept listings 36,772 by both rules, 0 kept differently. Not identical by construction (an edition whose newest snapshot has no price now takes the $100K rule) and the migration header says so.
 - **Read `shared_blk_read_time / calls` before blaming a plan.** When most of a mean is read time, the lever is blocks touched, and the cheapest blocks are sequential ones.
 
+
+## 2026-12-18 — a `DISTINCT ON` VIEW joined per key is computed WHOLE; a per-key aggregate over its exact predicate needs an index that holds the live rows (Claude Code cloud)
+
+`get_team_squeeze`'s All Day arm joined `allday_edition_floor_ask` (`DISTINCT ON (edition_id)` over every live All Day listing) to price ~160 team editions. Every call sorted the whole live book: 33,548 rows, **6,055 of the call's 7,342 buffers**. A `LEFT JOIN LATERAL (SELECT … FROM the_view WHERE edition_id = e.id)` was **flattened back into the same plan** (see the 12-01 `OFFSET 0` note above; untried here).
+
+- **A plain per-edition `min(price_usd)` over the view's exact predicate was NOT better on its own:** `idx_cl_v2_edition` walks every listing an edition ever had (31 of 38 completed), 6,231 random buffers. That is the #121 shape: the per-key probe wins only when an index carries the rows it keeps.
+- **With a partial index on the live rows** (`idx_cl_v2_edition_active_price`: `(edition_id, price_usd) INCLUDE (collection_id, expiry_at, listing_resource_id, source) WHERE completed_at IS NULL AND edition_id IS NOT NULL`, 3.5 MB for 54k of 382k rows): index-only, **7,342 → 2,825 buffers** per call; the floor leg 6,055 → 1,546. The per-key cost scales with the team (largest: 241 editions ≈ 2.4k), under the view's flat ~6k (`20261218141255`).
+- **Equivalence was proved on the population, not argued:** the view's `floor_ask` is the first row of `ORDER BY price_usd, listed_at DESC`, i.e. `min(price_usd)` of the same set. 6,190 All Day editions: 4,741 priced both ways, 0 mismatches. The function's jsonb output was md5-identical before and after for six teams × 50 rows.
+- **The view stays the definition for its other readers.** A second copy of a predicate is a drift risk; the migration header names the view as the source, so a change to its rules must update both.
+
+### Sampling `pg_stat_database` inside one statement batch returns ZERO
+
+`pg_stat_*` views are snapshotted once per transaction (`stats_fetch_consistency = cache`), so "read, `pg_sleep(20)`, read again" in one `execute_sql` call measured **0 reads**. Call `select pg_stat_clear_snapshot();` between the two reads. Measured with it 12-18 6:10 AM PT: **3,701 reads/s at 1.6 ms each**, against a lifetime 0.26 ms. That is the IO ceiling the panel timeouts sit on, not any one query.
