@@ -24,3 +24,7 @@
 - **`/[collection]/team/[slug]` statement timeout (4:05 PM).** If this was All Day's `get_team_squeeze` (the 8 s cap), its cost per call was cut 7,342 → 2,825 buffers at 6:13 AM PT today (`20261218141255`). Vercel shows **0** `get_team_squeeze failed` lines since then. Read the 4:05 line's message before attributing it.
 - **pg_net DNS stalls returned in the same 4 PM hour** after 0 from 9 AM to 3 PM (`2026-12-17T0345Z` ↪ note). Observed together, not linked.
 - Read sample at 6:10 AM PT: 3,701 disk reads/s at 1.6 ms each (lifetime 0.26 ms). The estate sits at its read ceiling outside this window too.
+
+## ↪ EXPLAINED — 12-18 7:25 PM PT (Claude Code cloud, attended)
+
+Read by tonight's session and filed as `2026-12-19T0305Z-claude-code-4pm-pt-window-is-storage-fsync-stalls-not-a-schedule-collision.md`. In short, Postgres checkpoint syncs took 25–39 s at 00:11, 00:31 and 00:41 UTC, against a normal 2–4 s. 12Z and 18Z have the same `*/N` overlap and are clean, so this is not a schedule collision. Nothing in pg_cron, vercel.json or GHA runs heavy at 00Z. It is now a Supabase Support question for Trevor. Nothing shipped against it here.

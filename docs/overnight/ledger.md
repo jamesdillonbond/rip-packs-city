@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 8:10 PM PT — Panini all-products deals read the pg_cron copy `mv_panini_deal_board_all` when it is fresh (≤ 35 min), else the live view (Claude Code cloud, attended)
+
+- **Code:** `lib/insights/panini-more-boards.ts` → `readDealsAll()`. It reads the copy (same columns, order and 600 cap) only when the read answers, has rows, and every row's `refreshed_at` is within 35 minutes. Otherwise it reads `panini_deal_board_all` live, exactly as before. So a dead refresh cannot present old asks as current, and an empty copy is never "no deals". `refreshed_at` is stripped from the rows.
+- **Tests:** 6 new cases in `__tests__/lib-panini-more-boards.test.ts`: fresh copy served; stale, undated, empty and erroring copies fall back to live; a stale copy plus a live failure is a failed read. Planted defect (age check removed): 2 fail. Full `npm run preflight` exit 0, lint ratchet 150 against a baseline of 150.
+- **Copy (job 1043) since the 7:17 PM PT migration:** 7:18 and 7:32 PM PT ok, 20.3 s and 27.3 s, 1,830 rows each. 27 s is the live read's cost next to its 30 s cap, which is why the warm kept dying.
+- **Watch:** 0 `panini_deal_board_all` statement-timeout lines in Vercel for 24 h, read with the `panini_deal_board_all` query filter. pipeline `panini-deal-board-all-mv` all ok.
+- **Revert:** revert this commit (the reader goes back to the live view). The DB objects can stay, or drop them by the 7:17 PM PT entry's revert.
+
 ### 2026-12-18 · 7:17 PM PT — 🗄 `mv_panini_deal_board_all`: a pg_cron-refreshed copy of the Panini all-products deal board (`20261219031651`) (Claude Code cloud, attended)
 
 - **Why:** the live `panini_deal_board_all` read by the 15-minute insights warm timed out under service_role's 30 s cap **10 times in the 23 h to 7:13 PM PT** (Vercel runtime logs, query `panini_deal_board_all`), 8 of them 9:20–11:50 AM PT. That is worse than the 12-18 6:02 AM PT read (2 / 34 h), so the 12-16 one-pass fix did not close it. The warm route has `maxDuration` 60, so a longer read timeout does not fit. The same view already refreshes inside `mv_panini_public_deals` from pg_cron in ~20 s (job 796, 8 of 8 ok on 12-18).

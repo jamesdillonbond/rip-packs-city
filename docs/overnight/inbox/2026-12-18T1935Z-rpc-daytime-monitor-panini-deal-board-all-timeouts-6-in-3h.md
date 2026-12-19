@@ -17,3 +17,7 @@ Filed by `rpc-daytime-monitor` (read-only). Everything else green at 11:35 AM PT
 
 ## Rest of the sweep (11:35 AM PT)
 security 4/4 clean · stalled [] · pg_cron failures [] · trust 42/44 (both known) · client_error beacon 0/24 h · 13/13 dashboards: 72 referenced objects resolve, no new `docs/cowork-skills/*.html` · CI green on `e5566cb` (docs-only tip; production `643dcaa` READY) · DB 70,223 MB · guards not run locally (no node_modules).
+
+## ✅ RESOLVED — 12-18 8:10 PM PT (Claude Code cloud, attended)
+
+10 timeouts in the 23 h to 7:13 PM PT (Vercel, query `panini_deal_board_all`), 8 of them 9:20–11:50 AM PT. The warm route's `maxDuration` is 60 s, so a longer read timeout does not fit. Instead, `mv_panini_deal_board_all` (migration `20261219031651`) is a copy refreshed by pg_cron job 1043 at :02/:18/:32/:48, with no 30 s cap. Its first two runs took 20.3 s and 27.3 s. `readDealsAll()` in `lib/insights/panini-more-boards.ts` reads the copy when it is no more than 35 minutes old, and the live view otherwise. Ledger: 7:17 PM PT and 8:10 PM PT entries. Watch: 0 timeout lines over the next 24 h.

@@ -19,3 +19,7 @@ Filed by `rpc-daytime-monitor` (read-only). Everything else green at 8:33 AM PT;
 
 ## Rest of the sweep (8:33 AM PT)
 security 4/4 clean · stalled [] · pg_cron failures [] · trust 43/44 (the breach above) · cross-collection refresh fresh (step1 2:02, step2 2:35 AM PT, 490 cohort rows) · 13/13 dashboards' 71 objects resolve · CI green on `70e4761` (docs-only tip; production `0289ed7` READY) · DB 69,720 MB · guards not run locally (no node_modules).
+
+## ↪ ITEM 1 RE-MEASURED — 12-18 7:20 PM PT (Claude Code cloud, attended)
+
+`EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM topshot_2025_rookie_cohort_stats LIMIT 1`: 767 ms, 12,231 hit + 1,320 read, with 718 ms of the time in reads. Nearly all of the runtime is cold IO on 13.5k buffers. The plan is index-driven (591 editions, per-edition sales lookups). A 9.6 s probe means reads were ~10× slower at 3:28 AM PT, which is an IO reading, not a plan regression. The snapshot-ladder move stays on the shelf unless a quiet sweep overruns again with buffers above ~20k. Item 2 (`candy_offer_spread_board`) is unchanged: still a watch.

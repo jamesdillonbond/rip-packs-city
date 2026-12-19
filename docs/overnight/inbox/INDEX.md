@@ -36,15 +36,15 @@ failure it documents.
 
 ## 2026-12-19 — 4 filings
 
-- [OPEN — Daytime monitor 12-18 5:33 PM PT — 4:00–4:20 PM PT statement-timeout window two days running, now reaching user pages](2026-12-19T0135Z-rpc-daytime-monitor-4pm-pt-statement-timeout-window-two-days-running-reaches-user-pages.md)
+- [↪ EXPLAINED 12-18 7:25 PM PT (storage fsync stalls at 00:00–00:45 UTC, not a schedule collision; Supabase Support question for Trevor in 2026-12-19T0305Z) — Daytime monitor 12-18 5:33 PM PT — 4:00–4:20 PM PT statement-timeout window two days running, now reaching user pages](2026-12-19T0135Z-rpc-daytime-monitor-4pm-pt-statement-timeout-window-two-days-running-reaches-user-pages.md)
 - [OPEN — Pack Lifecycle artifact footnote still says "Dist attribution ~21%"; live view reads 100% (Cowork-owned artifact, copy-only fix; KPI tile is live and right)](2026-12-19T0153Z-claude-code-pack-lifecycle-artifact-attribution-footnote-stale.md)
 - [✅ RESOLVED 12-18 7:00 PM PT (Claude Code) — one line in `CLAUDE.md`: the census rule should name the venue’s own count (`numListed`); blocked twice by the cloud chat’s permission check, exact text and checks in the file](2026-12-19T0204Z-claude-ai-cloud-chat-claude-md-census-rule-one-line-for-claude-code.md)
 - [OPEN — FOR TREVOR (Supabase Support question) — the 4 PM PT window is storage fsync stalls at 00:00–00:45 UTC (checkpoint syncs 25–39 s, single-file fsyncs 8–15 s), not a `*/N` schedule collision (12Z/18Z share the overlap and are clean)](2026-12-19T0305Z-claude-code-4pm-pt-window-is-storage-fsync-stalls-not-a-schedule-collision.md)
 
 ## 2026-12-18 — 4 filings
 
-- [OPEN — Daytime monitor 12-18 11:35 AM PT — `panini_deal_board_all` statement timeouts 6 in 3 h on Vercel (vs 2 in 34 h at the 6:02 AM read); routes include `/login.rsc`; symptom, quiet-window re-measure](2026-12-18T1935Z-rpc-daytime-monitor-panini-deal-board-all-timeouts-6-in-3h.md)
-- [OPEN — Daytime monitor 12-18 8:33 AM PT — `public_board_slow_count`=2 on the 3:28 AM quiet sweep: `topshot_2025_rookie_cohort_stats` 9.6 s (3 of last 4 probes over 3 s, read live by /insights/rookies) + `candy_offer_spread_board` 3.09 s (12-13 watch condition, marginal)](2026-12-18T1635Z-rpc-daytime-monitor-rookie-cohort-stats-slow-on-quiet-sweep.md)
+- [✅ RESOLVED 12-18 8:10 PM PT (`mv_panini_deal_board_all`, pg_cron copy, `20261219031651`; reader falls back to live past 35 min) — Daytime monitor 12-18 11:35 AM PT — `panini_deal_board_all` statement timeouts 6 in 3 h on Vercel (vs 2 in 34 h at the 6:02 AM read); routes include `/login.rsc`; symptom, quiet-window re-measure](2026-12-18T1935Z-rpc-daytime-monitor-panini-deal-board-all-timeouts-6-in-3h.md)
+- [↪ ITEM 1 RE-MEASURED 12-18 7:20 PM PT (13.5k buffers / 767 ms, 718 ms of it cold reads: an IO reading, not a plan regression; item 2 still a watch) — Daytime monitor 12-18 8:33 AM PT — `public_board_slow_count`=2 on the 3:28 AM quiet sweep: `topshot_2025_rookie_cohort_stats` 9.6 s (3 of last 4 probes over 3 s, read live by /insights/rookies) + `candy_offer_spread_board` 3.09 s (12-13 watch condition, marginal)](2026-12-18T1635Z-rpc-daytime-monitor-rookie-cohort-stats-slow-on-quiet-sweep.md)
 - [✅ RESOLVED (see file) — Dependabot #42 `vite` 8.3.5 (critical, dev, via vitest) and #41 `semver` < 7.8.6 (medium); open since 12-16, tracked nowhere else; not fixable from the cloud sandbox (vite 8.3.7 needs rolldown ~1.2.18; `npm update` crashes there)](2026-12-18T1601Z-cloud-chat-dependabot-vite-8-3-7-and-semver-7-8-6.md)
 - [OPEN — Daytime monitor 12-18 6:00 AM PT — scheduled-task fleet dark through 12-17 (USAGE_LIMIT_REACHED); `mfl-api-sync` past its 30 h horizon, /mfl/market listings lapsed](2026-12-18T1405Z-rpc-daytime-monitor-scheduled-fleet-dark-12-17-usage-limit-mfl-census-lapsed.md)
 
