@@ -49,6 +49,10 @@
 // credits ran out (402 from 12:12 AM PT) at history offset 534,000 of 2,046,606 and mints 1,041,000 of 1,102,299.
 // Credits renew 2027-01-14: re-add both entries then; each lane resumes from the last committed offset of the
 // same execution only if that execution's results are still served (Dune keeps results ~90 days).
+// 2026-12-18 ~6 PM PT: Trevor chose to finish the load in January (~3,300 of 4,000 credits). Owned by two standalone
+// scheduled tasks: "RPC: restart the old pack-history load after Dune credits renew (Jan 14)" (1-14 8:41 AM PT:
+// unpause dune_budget_state, re-add both entries) and "RPC: finish the old pack-history load (check, remove lanes,
+// report)" (1-17 9:13 AM PT; re-schedules itself up to three times, or parks the rest for 2-14 on a 402).
 // 2026-12-14 ~11 AM PT (#263): reveals lane added ("17 * * * *") for query 9302464 (PackNFT.Revealed
 // contents of packs saved wallets sold, opened before 2025-10-15). Same allowlist step as arrivals had: until
 // DUNE_ALLOWED_QUERY_IDS carries 9302464 each tick logs ok=false with query_id_not_allowed. Unlike the
