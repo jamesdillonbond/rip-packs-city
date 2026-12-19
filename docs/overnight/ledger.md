@@ -12,6 +12,20 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 7:17 PM PT — 🗄 `mv_panini_deal_board_all`: a pg_cron-refreshed copy of the Panini all-products deal board (`20261219031651`) (Claude Code cloud, attended)
+
+- **Why:** the live `panini_deal_board_all` read by the 15-minute insights warm timed out under service_role's 30 s cap **10 times in the 23 h to 7:13 PM PT** (Vercel runtime logs, query `panini_deal_board_all`), 8 of them 9:20–11:50 AM PT. That is worse than the 12-18 6:02 AM PT read (2 / 34 h), so the 12-16 one-pass fix did not close it. The warm route has `maxDuration` 60, so a longer read timeout does not fit. The same view already refreshes inside `mv_panini_public_deals` from pg_cron in ~20 s (job 796, 8 of 8 ok on 12-18).
+- **What:**
+  - `mv_panini_deal_board_all` is the view's rows plus `refreshed_at`. It has a unique index on `sku`, and only service_role can read it.
+  - `refresh_panini_deal_board_all_mv()` refreshes it concurrently and logs pipeline `panini-deal-board-all-mv`.
+  - It is refreshed by pg_cron job **1043** at `2,18,32,48 * * * *`, 4–5 minutes before each warm.
+  - First fill: **1,830 rows**, 1,830 distinct sku. anon cannot select it or execute the function.
+- **Reader:** the code change follows in its own entry. Until then nothing reads the copy, and the board is unchanged.
+- **Revert:**
+  - `SELECT cron.unschedule('panini-deal-board-all-mv');`
+  - `DROP FUNCTION public.refresh_panini_deal_board_all_mv();`
+  - `DROP MATERIALIZED VIEW public.mv_panini_deal_board_all;`
+
 ### 2026-12-18 · 7:20 PM PT — container seeder reads a lead-sentence list + same-drop tie-break (Origins Premium Box shape); MFL rating filter says older sales are under-listed; 4 PM PT window filed as storage fsync stalls (Claude Code cloud, attended)
 - **Seeder** (`lib/packs/container-recipe-seed.ts`): a description whose first sentence IS the counted list ("5 Origins Premium Packs and a Box Topper.") seeds when Σ count = `number_of_pack_slots`; when two same-drop packs share a name, the one first seen within 24 h of the container wins, else ambiguous. Dry-run over 1,277 live dists / 16 containers: every seed equals its stored recipe (incl. tonight's hand seed 9058), every prose container still skips. Planted defect (tie-break disabled) reds 2 tests.
 - **MFL Market tab:** with a rating filter set, a line says only sales with a recorded rating at sale are counted (30–60 % of each month through October have none; ~0 since 11-26). Copy only.
