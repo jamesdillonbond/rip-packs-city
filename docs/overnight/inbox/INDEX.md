@@ -38,7 +38,7 @@ failure it documents.
 
 - [OPEN — Daytime monitor 12-18 5:33 PM PT — 4:00–4:20 PM PT statement-timeout window two days running, now reaching user pages](2026-12-19T0135Z-rpc-daytime-monitor-4pm-pt-statement-timeout-window-two-days-running-reaches-user-pages.md)
 - [OPEN — Pack Lifecycle artifact footnote still says "Dist attribution ~21%"; live view reads 100% (Cowork-owned artifact, copy-only fix; KPI tile is live and right)](2026-12-19T0153Z-claude-code-pack-lifecycle-artifact-attribution-footnote-stale.md)
-- [OPEN — FOR CLAUDE CODE (attended, not the night pass) — one line in `CLAUDE.md`: the census rule should name the venue’s own count (`numListed`); blocked twice by the cloud chat’s permission check, exact text and checks in the file](2026-12-19T0204Z-claude-ai-cloud-chat-claude-md-census-rule-one-line-for-claude-code.md)
+- [✅ RESOLVED 12-18 7:00 PM PT (Claude Code) — one line in `CLAUDE.md`: the census rule should name the venue’s own count (`numListed`); blocked twice by the cloud chat’s permission check, exact text and checks in the file](2026-12-19T0204Z-claude-ai-cloud-chat-claude-md-census-rule-one-line-for-claude-code.md)
 
 ## 2026-12-18 — 4 filings
 

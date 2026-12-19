@@ -712,3 +712,9 @@ CLAUDE.md's Measurement discipline gained *"A DEFAULT UI LIST IS A SAMPLE; a UI 
 
 - Project overview: **Tagline** rule: [chain-strategy.md](chain-strategy.md) (end). (link re-pointed for this directory)
 - Two collection-string conventions: Two vocabularies, not interchangeable — mixing them corrupts `flowty_*` writes.
+
+## 2026-12-18 — the change-only-feed census rule names the venue’s own count (verbatim original; edit made 12-18 evening by Claude Code, attended, from inbox `2026-12-19T0204Z`)
+
+- Original (Honesty, change-only-feed bullet): `Atlas re-reports only CHANGED listings: a 24 h window held 29k of 411k open, its floor was false on 1,233 editions, its count "0 listed" on 10,871 — yet 20 % of older "open" rows were closed. Only a VERIFICATION answers; NULL until then (#149).`
+  Now: `Atlas re-reports only CHANGED listings: a 24 h window held 2 % of Top Shot’s book (45k of 2.02M, 12-18) — yet 20 % of older "open" rows were closed. Only a VERIFICATION or the venue’s OWN count (`numListed`: apis-and-cadence.md) answers; NULL until then (#149).`
+  Why: since 12-18 Top Shot publishes `numListed` per edition (`topshot_atlas_edition_listed`), a second honest answer beside a verification; a session reading only CLAUDE.md would leave a published count NULL. The displaced 09-26 figures (29,183 of 411,308; floor false on 1,233; "0 listed" on 10,871 of 13,537) stay in key-files-and-honesty.md, "A window over a change-only feed is not a census". The 12-18 sample: 44,785 window rows against 2,021,647 copies listed, read 3:17 PM PT. ⚠ The filing expected the new sentence to be shorter; it is 17 characters LONGER (39,938 → 39,955).

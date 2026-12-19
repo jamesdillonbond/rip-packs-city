@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-18 · 7:00 PM PT — census rule in `CLAUDE.md` names the venue’s own count (`numListed`); inbox `2026-12-19T0204Z` resolved (Claude Code cloud, attended, docs only)
+- The one-sentence replacement exactly as filed; the original kept verbatim in `docs/reference/claude-md-condensed-originals.md` (`## 2026-12-18`). `CLAUDE.md` 39,938 → 39,955 characters (17 longer, not shorter as filed). Revert: `git revert` this commit.
+
 ### 2026-12-18 · 6:05 PM PT — handed to Claude Code: one line in `CLAUDE.md` (the census rule should name the venue’s own count); nothing changed (claude.ai cloud chat, docs only)
 - Trevor approved the edit at 6:02 PM PT; this session’s permission check refused it a second time (`CLAUDE.md` is the instruction file), so it was not made and not routed around. At his instruction it is filed for an attended Claude Code session: `docs/overnight/inbox/2026-12-19T0204Z-claude-ai-cloud-chat-claude-md-census-rule-one-line-for-claude-code.md`. Not for the unattended night pass. Revert: `git revert` this docs commit.
 

@@ -35,3 +35,9 @@ The bold lead-in before it and everything after it stay as they are.
 ## If the answer is no
 
 Leaving `CLAUDE.md` as it is loses nothing that is recorded elsewhere: the full rule is in `docs/reference/key-files-and-honesty.md` (the #149 section and the 12-18 section "A disclosure fixed on ONE of two surfaces"), and the `numListed` readers are in `docs/reference/apis-and-cadence.md` (the SearchEditions row). In that case mark this filing closed in `INDEX.md` with "declined" and the date.
+
+## ✅ RESOLVED — 2026-12-18 ~7:00 PM PT (Claude Code cloud, attended session; Trevor: "work autonomously… Fix any issues you encounter")
+
+- The replacement was made exactly as written (old sentence asserted to occur once). `CLAUDE.md` read **39,938 → 39,955** characters (node `.length`): the new sentence is 17 characters **longer**, not shorter as item 1 expected. Still under 40,000; headroom is now ~45.
+- Old and new sentence appended verbatim to `docs/reference/claude-md-condensed-originals.md` under `## 2026-12-18`, with the 12-18 sample kept dated (44,785 of 2,021,647, 3:17 PM PT).
+- Checks: every `__tests__` file naming `CLAUDE.md` or the originals file — 138 files, 2,178 tests, all pass.
