@@ -25,3 +25,8 @@ Filed by `rpc-daytime-monitor`, 12-18 ~6:05 AM PT (first tick of the day). **Not
 - Vercel: 32 runtime-error groups in 12 h, all count 1 to 9. A small cluster of entity-section statement timeouts around 10:00 to 10:15 PM PT 12-17 (player top sales, team squeeze, profile reads) is SYMPTOM only, not measured. Pinnacle-image `MODULE_NOT_FOUND` is known (10-22T0313Z).
 - Dashboards: 13/13 live sources' referenced tables, views and functions exist (75 objects checked, 0 missing).
 - Guards not run locally (no node_modules): environment note only.
+
+## ↪ Update 2026-12-18 9:00 PM PT (Claude Code cloud, attended) — both consequences recovered; only Trevor's plan-usage check is left
+
+- **Item 1:** the fleet ran again from 1:28 AM PT 12-18. Monitor filings landed at 8:33 AM, 11:35 AM and 5:33 PM PT 12-18 (`2026-12-18T1635Z`, `2026-12-18T1935Z`, `2026-12-19T0135Z`). The open part is Trevor's: check plan usage, and thin the fleet if the limit is hit again.
+- **Item 2:** `mfl-api-sync` recovered on its own. The 6:01 AM PT run finished ok at 6:04 AM PT (1,557 listings), per the 12-18 overnight handoff, and `detect_stalled_pipelines()` was empty at 8:30 PM PT. Nothing owed.
