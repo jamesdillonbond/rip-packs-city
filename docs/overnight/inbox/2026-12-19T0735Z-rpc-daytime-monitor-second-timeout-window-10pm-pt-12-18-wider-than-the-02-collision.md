@@ -20,3 +20,16 @@ The 4 PM PT window was explained (inbox `2026-12-19T0305Z`) as storage fsync sta
 2. Tomorrow night, re-run the per-PT-hour failure count. One night is one data point.
 
 Other sweep notes, nothing new: `public_board_slow_count` 2 BREACH is the precompute from the 4 PM PT window (precompute 5.8 h old; already explained in the ledger) · `ufc-aptos-census` 6/6 failed and the `UFC Strike Aptos sales ingest` workflow failed at 3:01 PM and 10:53 PM PT: the Geomi credit cap until Jan 1 (ledger 12-16) · Pinnacle pack-EV / catalog-floor partial failures are Atlas 500 / timeout upstream.
+
+## ↪ Measured 12-19 ~12:30 AM PT (Claude Code cloud, attended) — the 10 PM PT window IS the same fsync signature
+
+Suggested action 1, run: `query_logs`, `postgres_logs`, `event_message like 'checkpoint complete%'`, 05:30–07:00 UTC 12-19. Fourteen checkpoints. Twelve synced in 0.1–19 s. Two are the outliers, and both fall exactly on the two clusters:
+
+| checkpoint ended (PT) | sync | longest single-file fsync | cluster it covers |
+|---|---|---|---|
+| 10:03:50 PM | **90.1 s** | **24.9 s** | 10:02–10:04 PM (job 984 544 s, `rpc-pack-pulls-id-neighbours` 10:04, the 10:02 Vercel burst) |
+| 10:40:41 PM | **111.0 s** | **54.6 s** | 10:33–10:43 PM (`candy-edition-holders` 10:33, `panini-market-board` startup timeout 10:37, `market-cap-refresh` 10:41, the 10:36 Vercel burst) |
+
+The next-worst were 19.2 s (9:42 PM) and 17.9 s (10:45 PM), which are the edges of the window. Same shape as `2026-12-19T0305Z` (single-file fsyncs 8–54 s). That filing already lists "sometimes ~03:05 / 06:05 UTC". This read confirms 06:00 and 06:40 UTC on 12-19.
+
+So: **add this window to the Supabase Support question for Trevor** (inbox `0305Z`): "checkpoint syncs of 90 s and 111 s, single-file fsyncs of 25 s and 55 s, at 06:02 and 06:39 UTC 12-19." The 10:41 PM PT schedule move stays (harmless), but it was not the cause: job 984 ran 126 s at 11:02 PM PT with no collision. A read of mine (`fmv_sales_backtest`, ~100 s at 10:36 PM PT) overlapped the second stall, so it was as likely a victim as a contributor. Suggested action 2 (re-count tomorrow night) stands.
