@@ -53,3 +53,7 @@ Every other checkpoint in the 4-hour read synced in 0.05–8 s. So the stalls ar
 ## ↪ 12-19 ~10:15 AM PT (Claude Code cloud) — read latency is high OUTSIDE the logged stalls too
 
 For the Support question: two EXPLAIN (ANALYZE, BUFFERS) reads this morning, neither inside a long-sync checkpoint. At 10:15 AM PT, `topshot_parallel_sales_followup` step 1 read 8,607 blocks in 15,243 ms of I/O time, **1.77 ms per 8 kB read**. At 7:50 AM PT, a `get_lock_check_batch` copy read 5,893 blocks in 12,757 ms, **2.16 ms per read**. Morning checkpoints are also near-continuous now: syncs of 37 / 54 / 25 / 21 / 23 / 54 / 36 / 37 s between 7:42 and 9:08 AM PT (inbox `2026-12-19T1745Z`). So "4 PM and 10 PM windows" understates it. Ask Support about sustained read latency as well as checkpoint fsync.
+
+## ↪ SENT — 12-19 10:37 AM PT (Claude Code cloud, at Trevor's "You do it all")
+
+Emailed from Trevor's Gmail to Supabase Support. The email covers the fsync-stall windows (00:00–00:45, 03:05, 06:05, 11:27, 12:15–12:56, 16:02 and 16:43 UTC), the checkpoint change, and the `pg_net.batch_size` grant request. Supabase opened it as **ticket SU-604983**, whose auto-reply asks Trevor to link the conversation to his account through the dashboard. Only Trevor can sign in to do that. Their Pro-plan response target is 2–3 business days. Keep this filing open until Support answers.
