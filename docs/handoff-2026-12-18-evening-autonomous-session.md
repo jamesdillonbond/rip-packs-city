@@ -1,6 +1,6 @@
 # Evening autonomous session — Fri 2026-12-18 (6:50 PM → ~2:50 AM PT 12-19, Claude Code cloud, attended-then-autonomous)
 
-**GREEN (1 trust arm red, `public_board_slow_count` = 2, both readings from the 4:28 PM PT storage-stall window, warm now; 0 stalled pipelines; 0 client errors) · 9 shipped · oldest routed: `/nba-top-shot/collection` plain-object rejection, 12 nights (watch only)**
+**GREEN (1 trust arm red, `public_board_slow_count` = 2, both readings from the 4:28 PM PT storage-stall window, warm now; 0 stalled pipelines; 0 client errors) · 10 shipped · oldest routed: `/nba-top-shot/collection` plain-object rejection, 12 nights (watch only)**
 
 Items routed 3+ nights: `/nba-top-shot/collection` plain-object rejection (12, watch only), Candy Market cold read (10, trigger-only, 0 visitor errors in 24 h), job 1033 (4, the cause is fixed tonight and is now a one-run watch). None is broken.
 
@@ -20,6 +20,8 @@ Trevor's ask (6:50 PM PT): "work autonomously for the next 8 hours … find thin
 8. **9:15 PM** — `apply-fmv-haircut`: a leg past the leg-start deadline that has nothing to do is `not_applicable`, not a skipped failure. The 12-17 and 12-18 runs read `ok=false` only because Panini (last, 180 ms, nothing to haircut) was skipped. Deploy `dpl_8jJo2oY9CH4VHskxqB9bbrHLiauB` READY, CI green.
 9. **9:26 PM** — job 1033 run budget 420 → 240 s (`20261219052627`). The budget bounds when the last key STARTS, one key has taken 314 s, and the 12-17 12:23 PM PT run was killed at 600 s under the old budget.
 
+10. **10:41 PM** — `panini-deal-board-all-mv` moved off job 984's minutes: :02/:18/:32/:48 → :13/:24/:42/:54 (`20261219064133`, job **1046**, still cron_heavy). Job 984 `rpc-panini-sales-analytics-refresh` (`2,32`) ran 19–54 s before the copy existed. Its two slow runs since were both :02 collisions: 160 s at 8:02 PM PT and 544 s at 10:02 PM PT. 10:02 PM also carried a Vercel burst of reader timeouts. That is two data points, so this was a cheap move, not a proven cause.
+
 Also: inbox `2026-12-18T1405Z` (fleet dark 12-17) updated. Both consequences recovered; Trevor's plan-usage check is left. Top Shot wk 12-07 MEDIUM read against a naive median, written into `roadmap-status.md` (market, not the rule).
 
 ## Queued for Trevor / Claude Code
@@ -27,13 +29,14 @@ Also: inbox `2026-12-18T1405Z` (fleet dark 12-17) updated. Both consequences rec
 1. **[P2, Trevor, 1 night] Supabase Support question: the 4 PM PT window is storage fsync stalls** (checkpoint syncs 25–39 s, single-file fsyncs 8–15 s at 00:00–00:45 UTC), not a schedule collision. Inbox `2026-12-19T0305Z` has the exact text to send. It produced 7 of the day's pg_cron failures and both `public_board_slow_count` readings.
 2. **[P2, Trevor, 2 nights] Plan usage.** The scheduled fleet was dark 12-17 on `USAGE_LIMIT_REACHED`; it has run normally since 1:28 AM PT 12-18. Thin the fleet if the limit is hit again.
 3. **[watch, next pass, 1 night] `apply-fmv-haircut` 2:35 PM PT 12-19.** Expect `ok=true` with Panini `not_applicable`. Separately, the heavy legs are growing: All Day 30 → 62–125 s and Top Shot 25 → 82–126 s. Top Shot hit a gateway timeout 12-17. No lever without an equivalence proof (`edition_fmv_current` stores stale copies of the predicate's columns; inbox `2026-08-24T0455Z`).
-4. **[watch, next pass, 1 night] `panini-deal-board-all-mv` (job 1045).** All runs ok, and 0 `panini_deal_board_all` Vercel errors for 24 h after 8:15 PM PT. Its refresh reads ~37k blocks from disk four times an hour, so check that it is not crowding the :48–:49 minute (one rookie-cohort 8 s timeout at 8:49 PM PT, n = 1).
+4. **[watch, next pass, 1 night] `panini-deal-board-all-mv` (job 1046 since 10:41 PM PT).** All runs ok (20–178 s), and 0 `panini_deal_board_all` Vercel errors after 8:15 PM PT. **Correction at 11:10 PM PT:** job 984 still took **126 s at 11:02 PM PT with no collision**, so the collision was not the cause. Its :02 run was already about 2× its :32 run before the copy existed (6 PM PT: 54 s vs 25 s; 5 PM PT: 35 s vs 19 s), and tonight's :02 runs are 160 / 544 / 126 s. Other jobs at :02 that ran over 60 s at 10:02 PM PT: `rpc-topshot-index-unmapped-hydrate` 99 s, `rpc-backfill-wmc-fmv-confidence` 61 s. **Next step:** read `refresh_panini_sales_analytics()` buffers per call (pgss) at :02 vs :32 before any move. The schedule move stays (harmless; the copy itself still runs 75–176 s).
 5. **[watch, 4 nights → 1-run watch] Job 1033.** First runs under the 240 s budget: expect no 600 s run, `stopped_early` on slow ticks.
 6. **[watch, wk 12-14 read Mon 12-21 3:37 AM PT, 1 night] Top Shot MEDIUM in the $2–10 band**, where the naive median led the published price in wk 12-07 (47.9 vs 49.9 within ±25 %). Detail in `roadmap-status.md`.
 7. **[watch, next weekly paired read ~12-25, 1 night] All Day ≥ $1 MEDIUM** paired within ±25 % sat **5.3 pts below naive** this week (n 114) and 2.1 the week before. A second week > 3 below reopens R125 (`nfl-all-day.md`, read 12-18). Everything else in the All Day paired read favours the published price.
-8. **[watch, 12-20 read, 2 nights] Daily wmc prune backlog** flat at ~430–520 candidate wallets.
-9. **[watch, 12 nights] `/nba-top-shot/collection` plain-object rejection** — no `[object Object]` row since 12-07.
-10. **[P3, any session, 10 nights] Candy Market cold read** — acts only on a visitor's `[/api/market] candy fetch err`. 0 in 24 h.
+8. **[P3, any session, 1 night — NEW] Job 984 `rpc-panini-sales-analytics-refresh` at :02** ran 160 / 544 / 126 s tonight against a 600 s cap (its :32 runs: 37–54 s). Every call does the same work (`panini_sales_analytics(30)`, two sorts over 1.16M sales at work_mem 192 MB), so the spread is the :02 minute's contention. A kill only keeps the previous snapshot. Lever when it matters: a quieter pair of minutes, sized like tonight's 1046 move (seconds/hour over m..m+2).
+9. **[watch, 12-20 read, 2 nights] Daily wmc prune backlog** flat at ~430–520 candidate wallets.
+10. **[watch, 12 nights] `/nba-top-shot/collection` plain-object rejection** — no `[object Object]` row since 12-07.
+11. **[P3, any session, 10 nights] Candy Market cold read** — acts only on a visitor's `[/api/market] candy fetch err`. 0 in 24 h.
 
 ### Closed tonight (from the 12-18 overnight queue)
 
