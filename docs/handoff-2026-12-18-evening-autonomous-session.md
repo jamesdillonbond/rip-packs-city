@@ -1,6 +1,6 @@
 # Evening autonomous session — Fri 2026-12-18 (6:50 PM → ~2:50 AM PT 12-19, Claude Code cloud, attended-then-autonomous)
 
-**GREEN (1 trust arm red, `public_board_slow_count` = 2, both readings from the 4:28 PM PT storage-stall window, warm now; 0 stalled pipelines; 0 client errors) · 10 shipped · oldest routed: `/nba-top-shot/collection` plain-object rejection, 12 nights (watch only)**
+**GREEN (0 trust arms red: `public_board_slow_count` 2 → 0 at the 12:48 AM PT precompute; 0 stalled pipelines; 0 client errors; two 10 PM PT checkpoint fsync stalls explained, inbox `0735Z`) · 11 shipped · oldest routed: `/nba-top-shot/collection` plain-object rejection, 12 nights (watch only)**
 
 Items routed 3+ nights: `/nba-top-shot/collection` plain-object rejection (12, watch only), Candy Market cold read (10, trigger-only, 0 visitor errors in 24 h), job 1033 (4, the cause is fixed tonight and is now a one-run watch). None is broken.
 
@@ -21,6 +21,8 @@ Trevor's ask (6:50 PM PT): "work autonomously for the next 8 hours … find thin
 9. **9:26 PM** — job 1033 run budget 420 → 240 s (`20261219052627`). The budget bounds when the last key STARTS, one key has taken 314 s, and the 12-17 12:23 PM PT run was killed at 600 s under the old budget.
 
 10. **10:41 PM** — `panini-deal-board-all-mv` moved off job 984's minutes: :02/:18/:32/:48 → :13/:24/:42/:54 (`20261219064133`, job **1046**, still cron_heavy). Job 984 `rpc-panini-sales-analytics-refresh` (`2,32`) ran 19–54 s before the copy existed. Its two slow runs since were both :02 collisions: 160 s at 8:02 PM PT and 544 s at 10:02 PM PT. 10:02 PM also carried a Vercel burst of reader timeouts. That is two data points, so this was a cheap move, not a proven cause.
+
+11. **12:25 AM PT 12-19** — player slugs fold ø ł đ ß æ œ ı þ ð the way Postgres `unaccent` does (`lib/entity-labels.ts`). The sitemap had published `laliga-golazos/player/alexander-s-rloth` and `j-rgen-strand-larsen`; it now lists `alexander-sorloth` / `jorgen-strand-larsen` (verified in the live sitemap). Both forms still resolve. Deploy `dpl_AVjmdWX7TLyjteph7PdCPK1vjdDV` READY. The push was held an hour by pacing rule 5.
 
 Also: inbox `2026-12-18T1405Z` (fleet dark 12-17) updated. Both consequences recovered; Trevor's plan-usage check is left. Top Shot wk 12-07 MEDIUM read against a naive median, written into `roadmap-status.md` (market, not the rule).
 
@@ -45,14 +47,14 @@ Also: inbox `2026-12-18T1405Z` (fleet dark 12-17) updated. Both consequences rec
 - Top Shot FMV `median_ratio` 0.882 — the market (Origins drop week): published 0.944 vs naive 0.947 over 2 days. Closed.
 - `panini_deal_board_all` hourly warm — fixed (shipped 4).
 
-## Health (last read ~9:30 PM PT)
+## Health (read through 12:55 AM PT 12-19)
 
-- `v_rpc_trust_health`: one red arm, `public_board_slow_count` = 2 (`candy_offer_spread_board` 5,533 ms, `topshot_2025_rookie_cohort_stats` 3,261 ms, both at 4:28 PM PT; the first re-times at 132 ms now). Next sweep 10:28 PM PT.
-- `detect_stalled_pipelines()` empty. Pipeline alerts are all known: `ufc-aptos-census` (Geomi spend declined), Pinnacle Atlas 500s, `candy-owner-cards-upstream-403`, and `pinnacle-catalog-floor-refresh` (one Atlas timeout; next run 11:45 PM PT).
+- `v_rpc_trust_health`: **all arms OK at 12:48 AM PT**. Earlier one red arm, `public_board_slow_count` = 2 (`candy_offer_spread_board` 5,533 ms, `topshot_2025_rookie_cohort_stats` 3,261 ms, both at 4:28 PM PT; the first re-times at 132 ms now). Next sweep 10:28 PM PT.
+- `detect_stalled_pipelines()` empty. Pipeline alerts are all known: `ufc-aptos-census` (Geomi spend declined), Pinnacle Atlas 500s, `candy-owner-cards-upstream-403`, and `pinnacle-catalog-floor-refresh` (one Atlas timeout at 5:45 PM PT; **recovered 11:45 PM PT, ok, 2,582 rows**).
 - pg_cron failures 24 h: 7, all 4:00–4:14 PM PT (the fsync window).
 - Client-error beacon: 0 in 24 h (alive, 11 in 14 days). Vercel: 11 groups in 6 h, mostly the 4 PM window.
 - Analytics smoke "inconclusive (db saturated)" at 7:43 and 8:43 PM PT. Two jobs start at :43: `rpc-refresh-special-serial-owners-mv` (104 s) and `rpc-pack-rips-chain-rekey` (101 s). 2 of 30 runs; recorded honestly as ok, so no move was made.
 - Pacing rule 5: 5 timeout kills since 6:50 PM PT at the first read (3-night high 3). **At 11:25 PM PT: 15 against a 3-night high of 5 (4 / 5 / 0) — rule 5 TRIPPED; no code push until ~12:25 AM PT.** By pipeline: `refresh-insights-cache` 4 (7:52 and 8:07 PM PT `panini_deal_board_all`, both before the 8:11 PM deploy; 10:07 and 10:37 PM `parallel-premiums` / `market-cap`), `lock-check-batch` 4, `analytics-smoke` 3 (:43), and one each of `price-recent-topshot-rips`, `sold-container-open-search`, `sold-pack-opener-names`, `topshot-parallel-sales-followup`. They cluster at 10:02–10:17 PM PT (job 984's 544 s run) and 10:36–10:43 PM PT. **Both clusters sit on checkpoint fsync stalls** (sync 90 s ending 10:03:50 PM PT, 111 s ending 10:40:41 PM PT; inbox `0735Z` ↪). My `fmv_sales_backtest('nba_top_shot', 7)` ran ~100 s at 10:36 PM PT (it used to take ~10 s), and the MCP call timed out at 60 s, so the result was lost. It overlapped the second stall, so it was as likely a victim as a contributor. Do not re-run it at night; item 6's Monday read is the next look.
 - Supabase security advisor (WARN): 11 functions with a mutable `search_path`. All 11 are SECURITY INVOKER with no `proconfig`, so they are not a hole (a caller's search_path only changes their own lookups). The 7 anon / 8 authenticated SECURITY DEFINER warnings are the dated allowlists (`20261019151201`, `20261106200716`, `20260731213000`). `check_function_search_path_drift()` = `[]`.
 - `public_board_slow_count` = 2 is the 6:48 PM PT precompute (the leg runs at :48 of 2/8/14/20 UTC). The 10:28 PM PT sweep found 0 slow. Next precompute 12:48 AM PT.
-- Slug finding (fix committed, push held by rule 5): JS `slugifyPlayerName` turned ø into a hyphen (NFD does not decompose it). The sitemap publishes `laliga-golazos/player/alexander-s-rloth` and `.../j-rgen-strand-larsen`, while `unaccent()` and Panini give `alexander-sorloth` / `jorgen-strand-larsen`. Both forms render, each self-canonical.
+- Slug finding (shipped 12:25 AM PT, item 11): JS `slugifyPlayerName` turned ø into a hyphen (NFD does not decompose it). The sitemap publishes `laliga-golazos/player/alexander-s-rloth` and `.../j-rgen-strand-larsen`, while `unaccent()` and Panini give `alexander-sorloth` / `jorgen-strand-larsen`. Both forms render, each self-canonical.
