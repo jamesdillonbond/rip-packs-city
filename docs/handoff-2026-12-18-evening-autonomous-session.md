@@ -128,3 +128,35 @@ Also: inbox `2026-12-18T1405Z` (fleet dark 12-17) updated. Both consequences rec
 - **Job 1046 `panini-deal-board-all-mv`:** 56 of 56 runs succeeded from midnight to 2:42 PM PT. Closed.
 - **`apply-fmv-haircut` 2:35 PM PT: FAILED (ok=false).** The All Day leg hit the gateway at 125 s (`upstream request timeout`), and the leg-start deadline then skipped UFC and Top Shot. Panini returned ok. Another session fixed the cause at 2:53 PM PT (migration `20261219225227`: the haircut's latest-per-edition read is now a skip scan, All Day 80 s → 2.2 s). I had a route-side reorder ready (All Day ranked as a heavy leg). It passed preflight, but I **did not ship it**: it was justified by All Day being slow, and that measurement no longer holds.
 - **Sentinel 3:04 PM PT:** `pg_cron Failures (6h)` has **cleared** (2 failures in the window, threshold 10). One finding remains: **`Pipeline Success: apply-fmv-haircut` — 4,349 min since the last clean run** (12-16). The fix is live, but the next scheduled run is cron-job.org "RPC Apply FMV Haircut" at 2:35 PM PT 12-20. It clears then, or sooner if someone clicks **Run now** on that cron-job.org job. Falsifier: the 12-20 run logs `upstream request timeout` on any leg.
+
+## Addendum ~8:25 AM PT 12-20: morning sentinel, and the thread closes
+
+Sentinel 8:04 AM PT findings, each one resolved or handed on:
+
+- **`panini-rookie-board` (job 921 timeouts): FIXED.** The rookie `DISTINCT` read 1.1M index entries with heap checks on the 10 GB `panini_card_serials` and took more than 45 s on its own. Migration `20261220161431_audit_20261220_panini_rookie_board_skip_scan.sql` swaps it for a recursive skip scan: 19,277 editions in 2.98 s cold. In a dry run against the old board: 2,122 players vs 2,111, none dropped, 11 new (from 1,056 rookie editions minted after the 12-18 refresh). After the apply, a refresh took 1.24 s. ACL and indexes are unchanged. Commits d0065f2ee and its parent ledger commit.
+- **`mfl-player-catalog`, `panini-fmv-ask-cap-shadow`:** both ran ok at 5:23 and 5:29 AM PT. They clear on the next sentinel.
+- **`apply-fmv-haircut`:** the fix has been live since 12-19 2:53 PM PT. It clears at the 2:35 PM PT cron-job.org run.
+- **`chain-arrivals-seed` (job 638), `rpc-pack-ev-history-thin` (job 889), Trust Health slow=2 (`candy_offer_spread_board` 14 s vs 3 s; `allday_scarcity_board` one 18 s spike):** not fixed in this thread. Measurements and candidate fixes are in the scheduled task below.
+- **`candy-chain-sales`:** the external API is rate-limiting us (25 of 30 collections refused). Info-level; nothing here to fix.
+
+**Trophy probe watch: CLOSED.** 0 `read exceeded 3000ms` lines in the 19 h after the 12-19 1:20 PM PT deploy. Control: 4 lines in the hour before it.
+
+**All Day haircut "$3,675 a day" (finding, read-only).** It is not drift. The same two ASK_ONLY `ultimate-v1` editions get a fresh snapshot every night at 10:45 PM PT with fmv = floor:
+- `b04e3d7b…`: $6,666 → $3,666.30
+- `eac1bfa6…`: $1,500 → $825
+
+The haircut cuts them ~16 h later at 2:35 PM PT: $2,999.70 + $675 = $3,674.70, which is the daily figure. Consequence: **for ~16 h a day those two editions publish FMV = ask.** The `1.8.3` LOW editions (e.g. $600 → $510) recut the same way on their own cadence. The lever is to apply the ask-only haircut in the `ultimate-v1` writer itself; that is item 7 of the scheduled task.
+
+**Scheduled task (lives outside this thread): `trig_0136j9p6Afxb45UFBsAhF7vZ`**, a one-shot fresh session at **3:07 PM PT 12-20**, push notification on. It:
+1. verifies the 2:35 PM haircut run;
+2. re-reads the sentinel and job 921;
+3. checks the SU-604983 thread;
+4. works job 638 (covering `sales` partition indexes, built one partition at a time with CIC), job 889, `candy_offer_spread_board`, and the `ultimate-v1` haircut window.
+
+⚠ **It stores no connectors.** A routine cannot inherit them from this session. Trevor: add Supabase (and Gmail, Vercel) at https://claude.ai/code/routines/trig_0136j9p6Afxb45UFBsAhF7vZ before 3:07 PM PT, or it runs repo-only and says so.
+
+No other scheduled task is bound to this session: the 12-19 check-ins were one-shots and have fired.
+
+**Still needs Trevor:**
+- Click "link your conversation" in the 12-19 10:42 AM PT Supabase email (SU-604983).
+- Optionally, **Run now** on cron-job.org "RPC Apply FMV Haircut" to clear that sentinel finding early.
