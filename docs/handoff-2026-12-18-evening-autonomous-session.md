@@ -160,3 +160,7 @@ No other scheduled task is bound to this session: the 12-19 check-ins were one-s
 **Still needs Trevor:**
 - Click "link your conversation" in the 12-19 10:42 AM PT Supabase email (SU-604983).
 - Optionally, **Run now** on cron-job.org "RPC Apply FMV Haircut" to clear that sentinel finding early.
+
+## Addendum ~8:55 AM PT 12-20: job 638 fixed
+
+`rpc-chain-arrivals-seed` (job 638) is **fixed and verified**. Per-partition covering indexes on `sales` (buyer and seller, 1.07 GB, attached under new parent indexes) plus a partial pack-pull index on `moment_acquisitions`. The function now reads pack pulls once per run instead of once per held moment. A production-form run took 41.8 s against the old 159–300 s, with ok=true and 486 seeded. Migration `20261220164741`; ledger entry ~8:50 AM PT. That clears item 2 of inbox filing 2026-12-20T1635Z. Item 4 of the 3:07 PM scheduled task is now verify-only (the prompt was updated).
