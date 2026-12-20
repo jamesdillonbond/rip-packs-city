@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~3:50 PM PT · Claude cloud chat · Pulls feed: Panini "Cards pulled this week" section (Trevor: "Keep going and do it all")
+- **DB (live 3:36 PM PT):** `refresh_public_pulls_board()` gains a `panini` block — cards seen pulled over 7 days from rises in `panini_edition_supply_obs.pulled_count` between walks (Panini publishes no opener or pack contents, so no rips), valued at `edition_fmv_current`; 40 most valuable with both window ends. First run 37,004 cards / 6,525 cards / $81,063; ~225k buffers, ~0.5 s per refresh. anon EXECUTE still false. File `supabase/migrations/20261220233600_audit_20261220_pulls_board_panini_pulled_section.sql`.
+- **Code:** `lib/insights/pulls-board.ts` (PaniniPulls types, shaper, PT window label, edition link), `app/insights/pulls/PullsClient.tsx` (section under the rips, 12 + Show all), tests, `docs/strategy/features/pulls-feed.md`. Candy still absent (no linked pulls).
+- **Revert:** re-apply the `refresh_public_pulls_board` block of `20261220205204_…`; `git revert` the code commit (find by message "Pulls: Panini cards pulled").
+
 ### 2026-12-20 · ~3:02 PM PT · Claude Code cloud · 📄 docs-only · BALLERZ sitemap segment 9 submitted on its own in Search Console (Trevor: "Do it")
 - **Search Console (Trevor's Chrome):** `/sitemap/9.xml` submitted as its own sitemap so the Pages report can be filtered to the 9,902 Baller pages; Success, 9,902 discovered. No code or DB change. Follow-up read of the filtered Pages report: scheduled task `trig_0131PCJqH99WTGzbAVz7Dgzh`, Sun 12-27 1:20 PM PT (added ~3:12 PM PT).
 - **Revert:** Search Console → Sitemaps → `/sitemap/9.xml` → ⋮ → Remove sitemap (the index still carries the segment); revert this docs commit.
