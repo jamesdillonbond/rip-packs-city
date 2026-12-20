@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · 8:40 AM PT — 📝 docs — X drops report image merged to one (Trevor asked)
+- `docs/social/posts/2026-12-20/`: rpc-sun-1.png now holds all 14 drops; rpc-sun-2.png removed; README image line updated. Revert: git revert this commit.
+
 ### 2026-12-20 · 8:33 AM PT — 🗄 DB — Top Shot packs with no Moments-per-pack value now get it from Atlas's own counts; 65 multi-Moment packs had been priced as 1-Moment packs (claude.ai chat, Trevor approved)
 - **Found:** `refresh_atlas_pack_ev` uses `metadata->>'number_of_pack_slots'`, default 1. Dists Dapper's index never described had no key, so their pack EV and value ratio were understated 2–10× (Standard Forge published $0.43 vs $1.27 from its pool and $1.35 average over 1,280 opens).
 - **Shipped:** `20261220163246_audit_20261220_fill_topshot_pack_slots_from_atlas.sql` — new `fill_topshot_pack_slots_from_atlas()` (pg_cron `rpc-topshot-pack-slots-from-atlas`, jobid 1052, `23 * * * *`; watchlist row) fills ONLY a missing key with round(sum `original_by_tier` ÷ `total_pack_count`), tagged `slots_source='atlas_counts'`. First run filled 624: 559 = 1 (unchanged behaviour), 65 = 2–10 (team packs, Chance Hits, Players of the Week, Carbon/Standard Forge, early Base Set). Pinned EV function untouched. Checked the other readers: `match_wallet_reconstructed_rips` prefers this key over `topshot_dist_retail_research.slots` — 34 overlap, 28 agree, 6 are "Single Moment Pack" with no research value (now 1). Anon exec false.

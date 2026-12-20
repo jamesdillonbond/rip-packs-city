@@ -2,7 +2,7 @@
 
 Drafted 8:20 AM PT by the scheduled task — not yet confirmed posted (add the post link when Trevor shares it).
 
-Image: `rpc-sun-1.png` (9 cards) and `rpc-sun-2.png` (5 cards), each with the drop's own art (Pin-Mas cards are crops of each release's banner on disneypinnacle.com/releases; Candy is a crop of the blog post's header art).
+Image: `rpc-sun-1.png` (all 14 drops on one image, 5+5+4 — Trevor asked for one image; first draft split them 9+5), each with the drop's own art (Pin-Mas cards are crops of each release's banner on disneypinnacle.com/releases; Candy is a crop of the blog post's header art).
 
 Post 1:
 
