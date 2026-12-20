@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~10:55 AM PT · Claude Code cloud · #268 closed: the ULTIMATE writer haircuts what it prices (DB function)
+- **What:** migration `20261220185306_audit_20261220_ultimate_fmv_haircuts_what_it_prices`. `recalc_ultimate_fmv()` (pg_cron `rpc-ultimate-fmv-recalc-v1`, 10:45 PM PT) now calls `fmv_apply_thin_sale_haircut_for_editions` on the editions it just priced, as fmv-recalc step 8 already does for its own rows. Before, two All Day ASK_ONLY editions published FMV = the raw ask for ~16 h a day ($6,666 / $1,500) until the 2:35 PM PT haircut. Same function, rules and bid floors; only the timing moves. Dry run: 277 ms, 33k buffers, the same 2 rows / $3,674.70. The same-day DELETE also takes its own `_haircut` rows (no stacking); a haircut error logs `ok=false` + `extra.haircut_error`. Trevor: "figure it out yourself" → option (a).
+- **Verified:** live body md5 = migration = test = `52614ff7…`; ACL unchanged; SQL test green, and the old body fails it (planted defect); drift-guard + migration guards 517 passed.
+- **Watch:** 12-20 10:45 PM PT run → `pipeline_runs` `ultimate-fmv-recalc-v1` `extra.haircut_rows` = 2, `ok=true`; All Day's 12-21 2:35 PM PT haircut "dollars removed" drops by ~$3,675.
+- **Revert:** re-apply the body from `20261029154358_audit_20261029_fmv_basis_age_never_younger_than_last_sale.sql`.
+
 ### 2026-12-20 · ~10:00 AM PT — 🗄 DB — job 889 `rpc-pack-ev-history-thin` thins a 1-day window twice daily (120 s kills 12-19/20; inbox 2026-12-20T1635Z item 1) + register #268
 Cause: a volume step, not contention. `pack_ev_history` went from ~8k to ~49k rows a day on 12-06, and the job's 3-day window (14–17 days back) reached those days on 12-19. A production-form run in a quiet window (one-shot pg_cron 1055, 9:57 AM PT) took **69.9 s**, ok=true, and deleted 73,780 rows. A full 3 × 49k window would pass the 120 s cap every night, and a `SET` prefix can't raise the budget, because the `CALL` COMMITs per chunk. The per-chunk DISTINCT step is cheap: 0.5 s and 962 buffers cold.
 
