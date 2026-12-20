@@ -32,6 +32,12 @@ Rules the surfaces hold (pinned in `__tests__/pulls-board.test.ts` and `__tests_
 - Units: Pins for Pinnacle, Moments elsewhere. No FMV confidence anywhere.
 - Dapper system accounts (`flowty_excluded_addresses`) are excluded.
 
+- **Pinnacle pulls** are named by `_pinnacle_pull_render(nft_id)` (`20261220205204`), the same chain
+  `price_pinnacle_pack_opens()` prices them with: mint event → on-chain editionID read → every other record of the
+  nft_id when they all agree. Mint events alone named 41 of 60 Pinnacle standouts; the chain names 57.
+- **Binder link:** an opened pack on the Opened tab links "See the rip ›" to its rip page (`ripPageHref`), except a
+  reconstructed custodial rip, whose id is a delivery burst, not a pack NFT.
+
 ## Physical cards
 
 Every row carries `source: "onchain"`. When physical cards land (`docs/physical/README.md`, still Trevor's decisions:
@@ -42,7 +48,6 @@ UI keys on `source` yet.
 ## Not done / next
 
 - Panini and Candy have no per-pack open records here (Panini rips aren't in these tables), so they are absent.
-- A "Share this rip" button on the binder's Opened tab would bring users to their own rip pages.
 - Golazos had no valued opens in the first week, so its chip doesn't render.
 
 ## Revert

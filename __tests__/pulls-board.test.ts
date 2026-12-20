@@ -25,7 +25,7 @@ vi.mock("@/lib/supabase", () => {
 import { GET as boardGET } from "@/app/api/public/insights/pulls/route"
 import { GET as ripGET } from "@/app/api/public/pulls/[collection]/[pack]/route"
 import {
-  shapePullsBoard, pctLabel, ripBadge, openerName, priceLabel, pullUnit, ripHref, hitHref, packHref, fmtUsd, pullThumb,
+  shapePullsBoard, pctLabel, ripBadge, openerName, priceLabel, pullUnit, ripHref, hitHref, packHref, fmtUsd, pullThumb, ripPageHref,
 } from "@/lib/insights/pulls-board"
 import { fetchPackRip } from "@/lib/insights/pulls-fetch"
 import { supabaseAdmin } from "@/lib/supabase"
@@ -149,6 +149,11 @@ describe("pulls-board helpers", () => {
     expect(pullThumb("https://assets.nbatopshot.com/media/53280688?type=hero", 72)).toMatch(/type=hero&width=\d+$/)
     expect(pullThumb("/api/public/pinnacle-image/OEV1-ASTC-MARI-S2", 44)).toBe("/api/public/pinnacle-image/OEV1-ASTC-MARI-S2")
     expect(pullThumb(null, 72)).toBeNull()
+  })
+  it("ripPageHref: only a numeric pack id on a collection with per-pack opens", () => {
+    expect(ripPageHref("nba-top-shot", "555")).toBe("/insights/pulls/nba-top-shot/555")
+    expect(ripPageHref("nba-top-shot", "burst-abc")).toBeNull()
+    expect(ripPageHref("panini-blockchain", "555")).toBeNull()
   })
   it("fmtUsd: dash for unknown, never $0", () => {
     expect(fmtUsd(null)).toBe("—")

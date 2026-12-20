@@ -232,6 +232,17 @@ export function hitHref(collection: string, hit: Pick<PullHit, "link_key"> | nul
   return urlSlug ? editionRouteHref(urlSlug, hit.link_key) : null
 }
 
+/**
+ * The rip page for a pack opened in the user's own binder (the Opened tab's "See the rip" link).
+ * Null for a collection without per-pack opens here, a non-numeric id (a reconstructed custodial
+ * rip carries a delivery-burst id, not a pack NFT id), or an unknown slug.
+ */
+export function ripPageHref(collectionUrlSlug: string, packNftId: string): string | null {
+  const urlOk = ["nba-top-shot", "nfl-all-day", "disney-pinnacle", "laliga-golazos"].includes(collectionUrlSlug)
+  if (!urlOk || !/^[0-9]{1,20}$/.test(packNftId)) return null
+  return `/insights/pulls/${collectionUrlSlug}/${encodeURIComponent(packNftId)}`
+}
+
 /** A pack opens its detail page (Trevor's rule), never the simulator. */
 export function packHref(r: Pick<PullRow, "collection" | "dist_id">): string | null {
   if (!r.dist_id) return null

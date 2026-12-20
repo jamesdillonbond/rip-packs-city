@@ -17,6 +17,7 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { getOwnerKey } from "@/lib/owner-key"
 import { getCollection, toDbSlug } from "@/lib/collections"
+import { ripPageHref } from "@/lib/insights/pulls-board"
 import {
   fmtPackUsd,
   identitySyncNote,
@@ -656,6 +657,15 @@ export default function WalletPacksView({ collection, wallet: walletProp, wallet
                                 is an id fragment, not a name. Say so. */}
                             {note && (
                               <span style={{ fontSize: 10, color: "var(--rpc-text-muted)" }}>{note}</span>
+                            )}
+                            {/* 2026-12-20: an opened pack's public rip page (every pull, its rank against every
+                                other opening of the drop, a share card). Not for a reconstructed custodial rip,
+                                whose id is a delivery burst, not a pack NFT. */}
+                            {packFilter === "opened" && row.has_rip && row.rip_source !== "reconstructed" && ripPageHref(collection, row.pack_nft_id) && (
+                              <Link prefetch={false} href={ripPageHref(collection, row.pack_nft_id)!} data-testid="see-the-rip"
+                                style={{ fontSize: 10, color: "var(--rpc-red-text)", textDecoration: "none" }}>
+                                See the rip ›
+                              </Link>
                             )}
                           </span>
                         </div>

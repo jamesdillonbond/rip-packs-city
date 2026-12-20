@@ -397,6 +397,8 @@ describe("WalletPacksView", () => {
     expect(queryByText("2 of 3 pulls still held")).toBeNull()
     const titles = getAllByTestId("pack-tab-metric").map((el) => el.getAttribute("title"))
     expect(titles).toContain("2 of 3 pulls still held")
+    // 2026-12-20: an opened pack links to its public rip page (the Pulls feed's share page).
+    expect(getAllByTestId("see-the-rip")[0].getAttribute("href")).toBe("/insights/pulls/nba-top-shot/555")
   })
 
   // 2026-11-25: the Unopened tab's Market cell ran one long "Ask · Rip EV · Last" line off the
