@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · 1:25 AM PT — 🔎 overnight pass, review + docs only — GREEN, 0 shipped; post-ship watch on the 12-19 ships is clean so far; the 3:35 PM PT cluster lines up with job 70 running 558 s (scheduled overnight pass, Cowork cloud)
+- **Watch:** job 303 sliced 33/33 ok since 7:37 PM PT, 0 Candy wmc lock timeouts since the ship (evening-only sample). Job 942 avg 4 s / max 7 s over 11 runs. No franchise-panel bound line after 7:32 PM PT. Checkpoint syncs > 20 s: 16 in 9.4 h before the 10:40 AM change, 3 in 14.3 h after; 9:30–11 PM PT statement-timeout kills 0 (12-18: 10). Job 1046 closed (22/22).
+- **Finding:** job 70 `rpc-refresh-misattrib-candidates` (3:35 PM PT daily, non-concurrent `REFRESH MATERIALIZED VIEW mv_topshot_misattrib_candidates`) ran 558 s on 12-19 vs 50–77 s the 7 days before, spanning the 3:35–3:45 PM cluster; it started right after a 57.7 s checkpoint sync. One sample, cause vs victim not separable. Read today's 3:35 PM run.
+- **Finding:** daily wmc prune candidates 492 → 520 → 483 over 12-17..12-19 (16–89 wallets pruned a day): not draining. Read today's 5:54 AM run.
+- Handoff `docs/handoff-2026-12-20-overnight-pass.md`.
+- **Revert:** n/a (docs only).
+
 ### 2026-12-19 · 7:32 PM PT — 🗄 DB — covering index `idx_sales_2026_edition_sold_cover` (+ empty `sales_2027` twin) so `get_team_detail`'s 30-day sales leg is index-only; the Top Shot franchise-hub panel was failing its 10 s bound (Claude Code local)
 - **Why:** 19 `[teams/franchise-panel:nba_top_shot:…] read exceeded 10000ms` lines in the 23 h of retained Vercel logs, spread across the day (not only the stall windows). Cold `get_team_detail` (Timberwolves) was 1.8 s with 989 disk reads; the 30-day sales leg was 829 of them, one heap fetch per sale. pgss: 119,726 calls, mean 1.25 s, max 25 s.
 - **After:** that leg is an Index Only Scan (Suns: 318 heap fetches for 3,715 rows, 11 ms); full function cold on Hornets 252 reads, 0.24 s (⚠ different team, not a same-team control). Built with `CREATE INDEX CONCURRENTLY` via execute_sql, valid, 105 MB. Standalone, not attached to the partitioned parent `idx_sales_edition` (223M scans; swapping it out is not safe). Record: `supabase/migrations/20261220033203_audit_20261219_sales_edition_sold_cover_for_team_detail.sql`.
