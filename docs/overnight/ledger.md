@@ -12,7 +12,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
-### 2026-12-20 · ~1:35 PM PT · Claude cloud chat · Pulls feed follow-up: Pinnacle pulls named like the pricer + binder "See the rip" (Trevor: "Keep going")
+### 2026-12-20 · ~1:05 PM PT · Claude cloud chat · Pulls feed follow-up: Pinnacle pulls named like the pricer + binder "See the rip" (Trevor: "Keep going")
 - **DB (applied ~12:52 PM PT):** `20261220205204_audit_20261220_pulls_name_pinnacle_pulls_like_the_pricer` — new `_pinnacle_pull_render(nft_id)` (anon EXECUTE false, verified) = `price_pinnacle_pack_opens()`'s naming chain; `refresh_public_pulls_board` and `get_public_pack_rip` call it (bodies otherwise unchanged; live md5 matched the files before the replace). Pinnacle standouts with a named pull: 41 → 57 of 60.
 - **Code:** Binder Opened tab links "See the rip ›" to `/insights/pulls/<collection>/<pack>` (`ripPageHref`; not for reconstructed custodial rips). Tests: `component-WalletPacksView`, `pulls-board`. Preflight full: 7 steps, 0 failed.
 - **Revert:** re-apply the board block of `20261220192129` and the `get_public_pack_rip` block of `20261220191914`, then `DROP FUNCTION public._pinnacle_pull_render(text)`; revert the code commit ("See the rip").
