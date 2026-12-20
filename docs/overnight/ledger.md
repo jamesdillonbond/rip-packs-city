@@ -12,6 +12,18 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~8:50 AM PT — 🗄 DB — job 638 `rpc-chain-arrivals-seed` reads through covering indexes (300 s kills 12-15/17/19/20; inbox 2026-12-20T1635Z item 2)
+Cause, from 45–55 s capped EXPLAIN ANALYZEs: three reads re-done in full every night over 72 saved wallets:
+- `bought`: 218,940 buyer rows from `sales`, a heap fetch per row, more than 45 s alone.
+- `sold`: 169,684 seller rows, same shape.
+- A `moment_acquisitions` probe by `nft_id` for all 361,597 held moments: 1.4M buffers, ~19 s of reads cold.
+
+Not the `saved_wallets` expression the filing guessed. Fix:
+- **(a) `sales`:** per-partition covering indexes built CONCURRENTLY via execute_sql (all valid): `(buyer_address, collection_id) INCLUDE (nft_id)` and `(seller_address, collection_id) INCLUDE (nft_id, block_height, sold_at)`, 1.07 GB. Parent-level `idx_sales_buyer_coll_cover` / `idx_sales_seller_coll_cover` attached all 8 of each, with no rebuild. Effect: `bought` more than 45 s → 0.87 s; `sold` 9.4 s cold.
+- **(b) Pack pulls:** `idx_ma_pack_pull_wallet_nft` (95 MB, partial, CONCURRENTLY), and the function reads the saved wallets' pack pulls once (`pulled`, 0.42 s) and hash-anti-joins. Same rows excluded.
+
+Migration `20261220164741_audit_20261220_chain_arrivals_seed_covering_reads.sql`; pin `supabase/tests/run_chain_arrival_lane.sql` re-synced (live, migration and test all md5 `cb90ed26…`). The test passed locally and failed on a planted defect (pulled anti-join removed → S1 red). ACL unchanged. **Revert:** re-apply the function body from `20261110165800`. The indexes are harmless to keep; to drop them, `DROP INDEX public.idx_sales_buyer_coll_cover, public.idx_sales_seller_coll_cover;` and `DROP INDEX CONCURRENTLY public.idx_ma_pack_pull_wallet_nft;`. Verify run: one-shot pg_cron 1053 at 8:51 AM PT (unscheduled after).
+
 ### 2026-12-20 · 8:40 AM PT — 📝 docs — X drops report image merged to one (Trevor asked)
 - `docs/social/posts/2026-12-20/`: rpc-sun-1.png now holds all 14 drops; rpc-sun-2.png removed; README image line updated. Revert: git revert this commit.
 
