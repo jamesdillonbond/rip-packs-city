@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~10:00 AM PT — 🗄 DB — job 889 `rpc-pack-ev-history-thin` thins a 1-day window twice daily (120 s kills 12-19/20; inbox 2026-12-20T1635Z item 1) + register #268
+Cause: a volume step, not contention. `pack_ev_history` went from ~8k to ~49k rows a day on 12-06, and the job's 3-day window (14–17 days back) reached those days on 12-19. A production-form run in a quiet window (one-shot pg_cron 1055, 9:57 AM PT) took **69.9 s**, ok=true, and deleted 73,780 rows. A full 3 × 49k window would pass the 120 s cap every night, and a `SET` prefix can't raise the budget, because the `CALL` COMMITs per chunk. The per-chunk DISTINCT step is cheap: 0.5 s and 962 buffers cold.
+
+Fix: `cron.alter_job(889)` → window 15d..14d, schedule `1 9,21 * * *` (**1:01 AM and 1:01 PM PT**, out of the 3–5:30 AM PT IO window). Every row is still covered by two runs, so a failed run gets retried, and each run does about a third of the work. Migration `20261220180010_audit_20261220_pack_ev_history_thin_one_day_twice_daily.sql`. **Revert:** `SELECT cron.alter_job(889, schedule := '1 13 * * *', command := $$CALL public.thin_pack_ev_history_all(now() - interval '17 days', now() - interval '14 days', false, 200);$$);`. One-shot jobs 1054 (removed before it fired) and 1055 are both unscheduled.
+
+Same pass, read-only:
+- **`candy_offer_spread_board`** reads in 306 ms with 64k buffers, nearly all from memory. Its 14 s Trust Health readings are cold reads in the 3–4 AM PT window, not a view defect. No change.
+- **Known issue #268 filed:** `recalc_ultimate_fmv()` publishes an ASK_ONLY ULTIMATE edition's lowest ask as its FMV, and the haircut cuts it ~16 h later (the steady ~$3,675/day on All Day). It needs a pricing decision, so it was not changed unattended. **Revert:** delete item 268 and re-run `npm run docs:issues-index`.
+
 ### 2026-12-20 · 8:55 AM PT — 🎨 social script — Sunday drops image: one image up to 15 drops (Trevor: "Yes one image")
 - `scripts/social/x-image.mjs`: PER_IMAGE 9 → 15, row splits for 10–15, compact type for 4- and 5-wide rows, nowrap chip, wrapping status pills with each time kept together; `docs/social/x-calendar.md` Images line updated. Checked at 14 / 12 / 10 drops: no card overflow. Site untouched. Revert: git revert this commit.
 
