@@ -16,6 +16,8 @@
 //     its valued opens (daily, rpc-pack-rip-value-quantiles). `pct` is the share of that drop's
 //     opens this rip beat; NULL when the drop has < 20 valued opens.
 //   get_public_pack_rip(collection, pack) — one rip with every pull (service role only).
+// The two fetchers live in lib/insights/pulls-fetch.ts (async; kept apart from the formatters so the
+// usd-negative-sign-first walker, which calls every export with a number, never fires a DB read).
 // Both are service_role only; the page and /api/public/... read them through supabaseAdmin.
 //
 // ⚠ Values are CURRENT fair-market value (pack_rips.pull_value_usd's basis), not value at open.
@@ -164,41 +166,12 @@ export function shapePullsBoard(raw: any, computedAt: string | null): PullsBoard
   }
 }
 
-/**
- * Read the precomputed board. THROWS on a failed read AND on a missing row — the snapshot is
- * rewritten every 20 minutes, so "no row" means the writer never ran, which is not the same
- * answer as "nobody opened a pack" and must not render as one.
- */
-export async function fetchPullsBoard(db: any): Promise<PullsBoard> {
-  const { data, error } = await db.from("public_pulls_board").select("board, computed_at").eq("id", 1).maybeSingle()
-  if (error) throw new Error(`public_pulls_board: ${error.message}`)
-  if (!data?.board) throw new Error("public_pulls_board: no snapshot has been written")
-  return shapePullsBoard(data.board, typeof data.computed_at === "string" ? data.computed_at : null)
-}
-
 export interface PackRip extends PullRow {
   pull_list: PullHit[]
 }
 
 /** Collections the rip page can read (the opens tables behind get_public_pack_rip). */
 export const PULLS_COLLECTIONS = ["nba_top_shot", "nfl_all_day", "disney_pinnacle", "laliga_golazos"] as const
-
-/**
- * One rip with every pull. Returns `{ rip: null }` for a pack we hold no open of (unknown, or
- * still sealed). THROWS on a failed read — a timeout must not render as "this pack was never
- * opened".
- */
-export async function fetchPackRip(db: any, collectionDbSlug: string, packNftId: string): Promise<{ rip: PackRip | null }> {
-  if (!(PULLS_COLLECTIONS as readonly string[]).includes(collectionDbSlug)) return { rip: null }
-  if (!/^[0-9A-Za-z_-]{1,80}$/.test(packNftId)) return { rip: null }
-  const { data, error } = await db.rpc("get_public_pack_rip", { p_collection_slug: collectionDbSlug, p_pack_nft_id: packNftId })
-  if (error) throw new Error(`get_public_pack_rip: ${error.message}`)
-  if (!data || data.found !== true) return { rip: null }
-  const row = shapeRow(data)
-  if (!row) return { rip: null }
-  const pull_list = Array.isArray(data.pulls) ? data.pulls.map(shapeHit).filter((x: PullHit | null): x is PullHit => x !== null) : []
-  return { rip: { ...row, hit: pull_list[0] ?? null, pull_list } }
-}
 
 const COLLECTION_LABEL: Record<string, string> = {
   nba_top_shot: "Top Shot",

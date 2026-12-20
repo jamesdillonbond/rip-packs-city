@@ -6,14 +6,14 @@
 // so proxy.ts lets anon through.
 //
 // Reads ONE precomputed row (public.public_pulls_board, rewritten every 20 min by pg_cron
-// rpc-public-pulls-board) through the service role, via lib/insights/pulls-board.ts — the same
+// rpc-public-pulls-board) through the service role, via lib/insights/pulls-fetch.ts — the same
 // fetcher the server page uses. A failed read or a missing snapshot is a 503 (boardUnavailable),
 // never an empty board: "nobody pulled anything" is a market claim.
 
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin as supabase } from "@/lib/supabase"
 import { boardUnavailable } from "@/lib/insights/board-error"
-import { fetchPullsBoard } from "@/lib/insights/pulls-board"
+import { fetchPullsBoard } from "@/lib/insights/pulls-fetch"
 
 export async function GET(_req: NextRequest) {
   const startedAt = Date.now()

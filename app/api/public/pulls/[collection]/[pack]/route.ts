@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin as supabase } from "@/lib/supabase"
 import { toDbSlug } from "@/lib/collections"
 import { boardUnavailable } from "@/lib/insights/board-error"
-import { fetchPackRip } from "@/lib/insights/pulls-board"
+import { fetchPackRip } from "@/lib/insights/pulls-fetch"
 
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ collection: string; pack: string }> }) {
   const { collection, pack } = await ctx.params

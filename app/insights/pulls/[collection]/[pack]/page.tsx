@@ -17,8 +17,8 @@ import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
 import { fetchBoardForPage } from "@/lib/insights/board-page-fetch"
 import { toDbSlug } from "@/lib/collections"
 import { OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo"
+import { fetchPackRip } from "@/lib/insights/pulls-fetch"
 import {
-  fetchPackRip,
   fmtUsd,
   hitHref,
   pctLabel,

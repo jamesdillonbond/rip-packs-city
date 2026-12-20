@@ -25,8 +25,9 @@ vi.mock("@/lib/supabase", () => {
 import { GET as boardGET } from "@/app/api/public/insights/pulls/route"
 import { GET as ripGET } from "@/app/api/public/pulls/[collection]/[pack]/route"
 import {
-  shapePullsBoard, pctLabel, ripBadge, openerName, priceLabel, pullUnit, ripHref, hitHref, packHref, fetchPackRip, fmtUsd,
+  shapePullsBoard, pctLabel, ripBadge, openerName, priceLabel, pullUnit, ripHref, hitHref, packHref, fmtUsd,
 } from "@/lib/insights/pulls-board"
+import { fetchPackRip } from "@/lib/insights/pulls-fetch"
 import { supabaseAdmin } from "@/lib/supabase"
 
 const req = (u = "https://t/x") => ({ url: u, nextUrl: new URL(u) }) as any

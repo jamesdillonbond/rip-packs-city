@@ -9,7 +9,8 @@ import PullsClient from "./PullsClient"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
 import { fetchBoardForPage } from "@/lib/insights/board-page-fetch"
-import { fetchPullsBoard, EMPTY_PULLS_BOARD, type PullsBoard } from "@/lib/insights/pulls-board"
+import { EMPTY_PULLS_BOARD, type PullsBoard } from "@/lib/insights/pulls-board"
+import { fetchPullsBoard } from "@/lib/insights/pulls-fetch"
 
 export const revalidate = 300
 

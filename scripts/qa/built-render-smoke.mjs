@@ -137,6 +137,9 @@ const PATTERN_PARAM_VALUES = {
   // valid MFL kind, so /mfl/item/player/1 reaches ItemDetail's reads (which fail here and must degrade,
   // < 500); every other collection 404s, which is the honest answer for a route it does not have.
   "/[collection]/item/[kind]/[id]": { kind: "player", id: "1" },
+  // 2026-12-20 (Pulls feed): a rip page 404s a malformed pack id before any read; a numeric id reaches
+  // get_public_pack_rip, which fails here, so the page must render its degraded notice — never a 404 for an outage.
+  "/insights/pulls/[collection]/[pack]": { pack: "1" },
 }
 
 /** Collection ids from the registry itself — never a hand-kept list (a list
