@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~1:25 PM PT · Claude Code cloud (scheduled) · 📄 docs-only · BALLERZ two-week Search Console read
+- **Read-only:** `/sitemap/9.xml` live with 9,902 URLs; 10 of 10 sampled Baller pages 200, self-canonical, `index, follow`. Search Console: segment 9 Success, 9,902 discovered; per-sitemap indexed split not available (only the index is submitted); 3 inspected Baller URLs = 2 Crawled – currently not indexed, 1 unknown; 0 clicks / 3 impressions in 14 days. No RPC defect, no code or DB change. Block: `docs/strategy/collections/ballerz.md` → "Search Console read — 2026-12-20".
+- **Revert:** revert this docs commit.
+
 ### 2026-12-20 · ~1:05 PM PT · Claude cloud chat · Pulls feed follow-up: Pinnacle pulls named like the pricer + binder "See the rip" (Trevor: "Keep going")
 - **DB (applied ~12:52 PM PT):** `20261220205204_audit_20261220_pulls_name_pinnacle_pulls_like_the_pricer` — new `_pinnacle_pull_render(nft_id)` (anon EXECUTE false, verified) = `price_pinnacle_pack_opens()`'s naming chain; `refresh_public_pulls_board` and `get_public_pack_rip` call it (bodies otherwise unchanged; live md5 matched the files before the replace). Pinnacle standouts with a named pull: 41 → 57 of 60.
 - **Code:** Binder Opened tab links "See the rip ›" to `/insights/pulls/<collection>/<pack>` (`ripPageHref`; not for reconstructed custodial rips). Tests: `component-WalletPacksView`, `pulls-board`. Preflight full: 7 steps, 0 failed.
