@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · 8:21 AM PT — 📝 docs — X drops report archived (scheduled X draft task)
+- `docs/social/posts/2026-12-20/` (README + rpc-sun-1.png, rpc-sun-2.png): the 12/20–12/27 drops report as drafted for Trevor, so next Sunday reads these drops as posted. Revert: git rm the folder.
+
 ### 2026-12-20 · ~8:15 AM PT — 🗄 DB — `mv_panini_rookie_board` finds rookie editions by skip scan (job 921 timeouts; sentinel `panini-rookie-board`)
 The board's `rk` CTE ran `SELECT DISTINCT edition_external_id … WHERE nft_type LIKE '%rookie card%'` over 1.1M index entries with heap checks on the 10 GB `panini_card_serials`: more than 45 s alone, so job 921 timed out and the board was 2 days stale. Swapped it for a recursive skip scan (one index probe per edition): 19,277 editions in 2.98 s cold. Dry run against the old board: 2,122 players vs 2,111, 0 dropped, 11 new (all from 1,056 rookie editions minted after the 12-18 refresh). After apply, `refresh_panini_rookie_board()` ran in 1.24 s and returned 2,122; ACL and both indexes are unchanged. Migration `20261220161431_audit_20261220_panini_rookie_board_skip_scan.sql`. **Revert:** `DROP MATERIALIZED VIEW public.mv_panini_rookie_board;` then re-run the CREATE/INDEX/GRANT/COMMENT block from `20261124034204_audit_20261123_panini_rookie_board.sql`.
 
