@@ -26,6 +26,7 @@ import { GET as boardGET } from "@/app/api/public/insights/pulls/route"
 import { GET as ripGET } from "@/app/api/public/pulls/[collection]/[pack]/route"
 import {
   shapePullsBoard, pctLabel, ripBadge, openerName, priceLabel, pullUnit, ripHref, hitHref, packHref, fmtUsd, pullThumb, ripPageHref,
+  shapePaniniPulls, paniniWindowLabel, paniniHitHref,
 } from "@/lib/insights/pulls-board"
 import { fetchPackRip } from "@/lib/insights/pulls-fetch"
 import { supabaseAdmin } from "@/lib/supabase"
@@ -166,5 +167,31 @@ describe("pulls-board helpers", () => {
     expect(b.stats.x.rips_7d).toBe(5)
     expect(b.stats.x.best_usd).toBeNull()
     expect(b.computed_at).toBeNull()
+    expect(b.panini).toBeNull()
+  })
+  it("shapePaniniPulls: a board without the block is null (no fabricated zero); bad hits are dropped", () => {
+    expect(shapePaniniPulls(undefined)).toBeNull()
+    expect(shapePaniniPulls({ hits: [] })).toBeNull()
+    const p = shapePaniniPulls({
+      cards_7d: 37004, editions_7d: 6525, value_7d_usd: "81063.42",
+      hits: [
+        { name: "Erling Haaland", set: "Base Mosaic Gold", circ: 10, pulled: 1, fmv_usd: 3000, since: "2026-12-09T12:19:51Z", seen: "2026-12-18T00:01:35Z", link_key: "packcard-1605_293028_7959144_56" },
+        { name: "No count", pulled: 0 },
+        { pulled: 2 },
+      ],
+    })
+    expect(p?.value_7d_usd).toBe(81063.42)
+    expect(p?.hits.map((h) => h.name)).toEqual(["Erling Haaland"])
+  })
+  it("paniniWindowLabel: both ends in PT days; one day once; 'by' with no start; nothing without the reading", () => {
+    // 2026-12-18T00:01Z is Dec 17 in Portland.
+    expect(paniniWindowLabel("2026-12-09T12:19:51Z", "2026-12-18T00:01:35Z")).toBe("Dec 9 – Dec 17")
+    expect(paniniWindowLabel("2026-12-17T18:00:00Z", "2026-12-17T20:00:00Z")).toBe("Dec 17")
+    expect(paniniWindowLabel(null, "2026-12-18T00:01:35Z")).toBe("by Dec 17")
+    expect(paniniWindowLabel("2026-12-09T12:19:51Z", null)).toBeNull()
+  })
+  it("paniniHitHref: the Panini edition page; nothing without a key", () => {
+    expect(paniniHitHref({ link_key: "packcard-1605_293028_7959144_56" })).toBe("/panini-blockchain/edition/packcard-1605_293028_7959144_56")
+    expect(paniniHitHref({ link_key: null })).toBeNull()
   })
 })

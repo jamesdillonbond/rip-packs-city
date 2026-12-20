@@ -47,7 +47,8 @@ UI keys on `source` yet.
 
 ## Not done / next
 
-- Panini and Candy have no per-pack open records here (Panini rips aren't in these tables), so they are absent.
+- Panini: added 2026-12-20 (migration `20261220233600_audit_20261220_pulls_board_panini_pulled_section`) as its own section, not rips. Panini publishes no opener or pack contents, only each card's pulled count; `panini_edition_supply_obs` reads it every walk (median gap ~3 days), so a rise between two readings is a card pulled in that window. The board's `panini` block: cards / different cards / value pulled over 7 days plus the 40 most valuable cards, each with both ends of its window (shown as PT days). First run: 37,004 cards, 6,525 cards, $81,063. Cost ~225k shared-hit buffers, ~0.5 s per 20-min refresh.
+- Candy has no linked pulls (candy_packs carries burn state and owner only), so it is still absent.
 - Golazos had no valued opens in the first week, so its chip doesn't render.
 
 ## Revert

@@ -24,6 +24,10 @@
 // ⚠ The pack price is the drop's retail when we hold it, else the pack's CURRENT market price
 //   (`price_kind` says which) — the page names the kind, never presents one as the other.
 // ⚠ Only OPENED packs exist in these tables, so a sealed pack's contents are never revealed.
+// ⚠ PANINI has no per-pack open record (no opener, no pack contents), so it has no rips. The board's
+//   `panini` block is the cards SEEN PULLED from packs over 7 days: a rise in an edition's pulled
+//   count between two walks of panini_edition_supply_obs (walk gap ~3 days at the median). Each
+//   card carries both ends of that window; the page says "between", never an exact time.
 // ⚠ `source` is "onchain" on every row today; physical rips logged by users join the same
 //   shape later (Trevor 2026-12-20: "We want to add physical cards at some point").
 
@@ -78,16 +82,45 @@ export interface PullsStats {
   best_usd: number | null
 }
 
+/** A Panini card seen pulled from a pack between two walks (no opener, no pack). */
+export interface PaniniPullHit {
+  name: string
+  set: string | null
+  /** Panini product (e.g. "2022 Panini NFT Mosaic Road to World Cup FIFA Soccer"). */
+  product: string | null
+  tier: string | null
+  circ: number | null
+  /** Copies of this card seen pulled in the window. */
+  pulled: number
+  fmv_usd: number | null
+  /** The walk before the rise (the earliest it can have been pulled). */
+  since: string | null
+  /** The walk that saw the rise (the latest it can have been pulled). */
+  seen: string | null
+  thumb: string | null
+  link_key: string | null
+}
+
+export interface PaniniPulls {
+  cards_7d: number
+  editions_7d: number
+  value_7d_usd: number
+  hits: PaniniPullHit[]
+}
+
 export interface PullsBoard {
   computed_at: string | null
   stats: Record<string, PullsStats>
   lists: Record<PullsList, PullRow[]>
+  /** Null when the board predates the Panini block, never a fabricated zero. */
+  panini: PaniniPulls | null
 }
 
 export const EMPTY_PULLS_BOARD: PullsBoard = {
   computed_at: null,
   stats: {},
   lists: { latest: [], biggest: [], best_24h: [] },
+  panini: null,
 }
 
 const numOrNull = (v: unknown): number | null => {
@@ -142,6 +175,54 @@ export function shapeRow(r: any): PullRow | null {
 }
 
 /** Shape one raw jsonb board. Exported for tests. */
+export function shapePaniniHit(h: any): PaniniPullHit | null {
+  if (!h || typeof h !== "object") return null
+  const name = strOrNull(h.name)
+  const pulled = numOrNull(h.pulled)
+  if (!name || pulled == null || pulled <= 0) return null
+  return {
+    name,
+    set: strOrNull(h.set),
+    product: strOrNull(h.product),
+    tier: strOrNull(h.tier),
+    circ: numOrNull(h.circ),
+    pulled,
+    fmv_usd: numOrNull(h.fmv_usd),
+    since: strOrNull(h.since),
+    seen: strOrNull(h.seen),
+    thumb: strOrNull(h.thumb),
+    link_key: strOrNull(h.link_key),
+  }
+}
+
+export function shapePaniniPulls(raw: any): PaniniPulls | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
+  const cards = numOrNull(raw.cards_7d)
+  const editions = numOrNull(raw.editions_7d)
+  const value = numOrNull(raw.value_7d_usd)
+  if (cards == null || editions == null || value == null) return null
+  const hits = Array.isArray(raw.hits) ? raw.hits.map(shapePaniniHit).filter((x: PaniniPullHit | null): x is PaniniPullHit => x !== null) : []
+  return { cards_7d: cards, editions_7d: editions, value_7d_usd: value, hits }
+}
+
+const PT_DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" })
+/** "Dec 9 – Dec 17" (PT) — the window a Panini card was seen pulled in. */
+export function paniniWindowLabel(since: string | null, seen: string | null): string | null {
+  const a = since ? new Date(since) : null
+  const b = seen ? new Date(seen) : null
+  const ok = (d: Date | null) => d != null && !Number.isNaN(d.getTime())
+  if (!ok(b)) return null
+  const bs = PT_DAY.format(b!)
+  if (!ok(a)) return `by ${bs}`
+  const as = PT_DAY.format(a!)
+  return as === bs ? bs : `${as} – ${bs}`
+}
+
+export function paniniHitHref(h: Pick<PaniniPullHit, "link_key">): string | null {
+  const urlSlug = fromDbSlug("panini_blockchain")
+  return h.link_key && urlSlug ? editionRouteHref(urlSlug, h.link_key) : null
+}
+
 export function shapePullsBoard(raw: any, computedAt: string | null): PullsBoard {
   const list = (rows: any): PullRow[] =>
     Array.isArray(rows) ? rows.map(shapeRow).filter((x): x is PullRow => x !== null) : []
@@ -164,6 +245,7 @@ export function shapePullsBoard(raw: any, computedAt: string | null): PullsBoard
       biggest: list(raw?.lists?.biggest),
       best_24h: list(raw?.lists?.best_24h),
     },
+    panini: shapePaniniPulls(raw?.panini),
   }
 }
 

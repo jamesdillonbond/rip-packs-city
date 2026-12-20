@@ -9,6 +9,9 @@
 // list says so in words. Each list is ranked per collection in the board, so "All" re-sorts the
 // union by the list's own key. Long lists show 24 cards and a "Show all" button (Trevor's rule:
 // a long list must not bury the page on a phone).
+//
+// Panini has no per-pack opens, so it gets its own section below the rips: cards SEEN PULLED between
+// two walks of Panini's pulled counts, each with its window (PT days), never an opener or a time.
 
 import { useMemo, useState } from "react"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
@@ -16,8 +19,13 @@ import RipCard from "@/components/pulls/RipCard"
 import { onTablistKeyDown } from "@/lib/a11y/tablist-keys"
 import {
   fmtUsd,
+  paniniHitHref,
+  paniniWindowLabel,
+  pullThumb,
   pullsCollectionLabel,
   PULLS_COLLECTION_ORDER,
+  type PaniniPullHit,
+  type PaniniPulls,
   type PullRow,
   type PullsBoard,
   type PullsList,
@@ -82,7 +90,7 @@ export default function PullsClient({ initialBoard, initialFailed = false }: Pro
     <main style={{ minHeight: "100vh", background: "var(--rpc-surface)", color: "var(--rpc-text-primary)", padding: "28px 16px 64px" }}>
       <div style={{ maxWidth: 1080, margin: "0 auto" }}>
         <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-red-text)", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: 6 }}>
-          Insights · Top Shot · Pinnacle · All Day · Golazos
+          Insights · Top Shot · Pinnacle · All Day · Golazos · Panini
         </div>
         <h1 style={{ fontFamily: "var(--font-display)", fontWeight: 900, fontSize: 34, textTransform: "uppercase", lineHeight: 1.05, margin: "0 0 10px" }}>
           Pulls
@@ -155,6 +163,8 @@ export default function PullsClient({ initialBoard, initialFailed = false }: Pro
               </>
             )}
 
+            {board.panini ? <PaniniSection p={board.panini} /> : null}
+
             <p style={{ color: "var(--rpc-text-muted)", fontSize: 12, lineHeight: 1.5, marginTop: 28 }}>
               How it works: a rip&apos;s value is what its pulls are worth now. Its rank compares it with every opened pack of the same
               drop we have valued; drops with fewer than 20 valued openings are not ranked. The pack price is the drop&apos;s price where
@@ -164,6 +174,85 @@ export default function PullsClient({ initialBoard, initialFailed = false }: Pro
         )}
       </div>
     </main>
+  )
+}
+
+const PANINI_INITIAL = 12
+
+function PaniniSection({ p }: { p: PaniniPulls }) {
+  const [open, setOpen] = useState(false)
+  const shown = open ? p.hits : p.hits.slice(0, PANINI_INITIAL)
+  return (
+    <section aria-labelledby="panini-pulls" data-testid="panini-pulls" style={{ marginTop: 36 }}>
+      <h2 id="panini-pulls" style={{ fontFamily: "var(--font-display)", fontWeight: 900, fontSize: 24, textTransform: "uppercase", margin: "0 0 6px" }}>
+        Panini · Cards pulled this week
+      </h2>
+      <p style={{ color: "var(--rpc-text-secondary)", maxWidth: 740, margin: "0 0 14px", fontSize: 14, lineHeight: 1.5 }}>
+        Panini doesn&apos;t publish who opened which pack, so there are no rips to rank here. It does publish how many of
+        each card have come out of packs. We read those counts every few days, and each card below rose between two
+        readings — the dates show that window.
+      </p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 16 }}>
+        <Stat label="Cards pulled · 7 days" value={p.cards_7d.toLocaleString("en-US")} />
+        <Stat label="Different cards · 7 days" value={p.editions_7d.toLocaleString("en-US")} />
+        <Stat label="Pulled value · 7 days" value={fmtUsd(p.value_7d_usd)} />
+      </div>
+      {p.hits.length === 0 ? (
+        <div style={{ padding: 16, borderRadius: 8, border: "1px solid var(--rpc-border)", color: "var(--rpc-text-secondary)" }}>
+          No valued Panini cards were seen pulled in the last 7 days.
+        </div>
+      ) : (
+        <>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))", gap: 10 }}>
+            {shown.map((h) => (
+              <PaniniCard key={h.link_key ?? `${h.name}-${h.set}`} h={h} />
+            ))}
+          </div>
+          {p.hits.length > PANINI_INITIAL ? (
+            <div style={{ textAlign: "center", marginTop: 14 }}>
+              <button
+                onClick={() => setOpen((x) => !x)}
+                style={{ padding: "6px 12px", minHeight: 44, borderRadius: 4, border: "1px solid var(--rpc-border)", background: "transparent", color: "var(--rpc-text-primary)", fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 12, textTransform: "uppercase", letterSpacing: "0.04em", cursor: "pointer" }}
+              >
+                {open ? "Show fewer" : `Show all ${p.hits.length}`}
+              </button>
+            </div>
+          ) : null}
+        </>
+      )}
+    </section>
+  )
+}
+
+function PaniniCard({ h }: { h: PaniniPullHit }) {
+  const href = paniniHitHref(h)
+  const thumb = pullThumb(h.thumb, 56)
+  const when = paniniWindowLabel(h.since, h.seen)
+  const body = (
+    <div style={{ display: "flex", gap: 12, alignItems: "center", padding: 10, borderRadius: 8, background: "var(--rpc-surface-raised)", border: "1px solid var(--rpc-border)", height: "100%" }}>
+      {thumb ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={thumb} alt="" width={56} height={78} loading="lazy" style={{ width: 56, height: 78, objectFit: "contain", flexShrink: 0 }} />
+      ) : null}
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16, lineHeight: 1.15 }}>{h.name}</div>
+        <div style={{ color: "var(--rpc-text-secondary)", fontSize: 13, overflowWrap: "anywhere" }}>
+          {[h.set, h.circ != null ? `/${h.circ}` : null].filter(Boolean).join(" · ")}
+        </div>
+        {h.product ? <div style={{ color: "var(--rpc-text-muted)", fontSize: 12, overflowWrap: "anywhere" }}>{h.product}</div> : null}
+        <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-muted)", marginTop: 4 }}>
+          {h.pulled > 1 ? `${h.pulled} pulled` : "Pulled"}{when ? ` ${when}` : ""}
+        </div>
+      </div>
+      <div style={{ fontFamily: "var(--font-display)", fontWeight: 900, fontSize: 18, flexShrink: 0 }}>{fmtUsd(h.fmv_usd)}</div>
+    </div>
+  )
+  return href ? (
+    <a href={href} style={{ color: "inherit", textDecoration: "none" }} aria-label={`${h.name}, ${h.set ?? "card"}, worth ${fmtUsd(h.fmv_usd)}`}>
+      {body}
+    </a>
+  ) : (
+    body
   )
 }
 

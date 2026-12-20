@@ -30,6 +30,7 @@ const board = (o: Partial<PullsBoard["lists"]> = {}): PullsBoard => ({
     disney_pinnacle: { rips_24h: 268, rips_7d: 1736, value_7d_usd: 12835.2, best_usd: 294.3 },
   },
   lists: { latest: [], biggest: [], best_24h: [], ...o },
+  panini: null,
 })
 
 describe("RipCard", () => {
@@ -53,6 +54,34 @@ describe("RipCard", () => {
     expect(text).toContain("Pulls not named yet")
     expect(text).toContain("1 Pin")
     expect(text).toContain("A collector")
+  })
+})
+
+describe("PullsClient · Panini section", () => {
+  const hit = (i: number) => ({
+    name: `Card ${i}`, set: "Base Mosaic Gold", product: "2022 Panini NFT Mosaic", tier: "LEGENDARY", circ: 10, pulled: 1,
+    fmv_usd: 100 + i, since: "2026-12-09T12:19:51Z", seen: "2026-12-18T00:01:35Z", thumb: null, link_key: `packcard-${i}`,
+  })
+  it("absent block renders no Panini section (never a zero week)", () => {
+    render(<PullsClient initialBoard={board()} initialFetchedAt={null} />)
+    expect(screen.queryByTestId("panini-pulls")).toBeNull()
+  })
+  it("shows the window, links the edition, names no opener, and caps a long list at 12", () => {
+    const b = { ...board(), panini: { cards_7d: 37004, editions_7d: 6525, value_7d_usd: 81063.42, hits: Array.from({ length: 15 }, (_, i) => hit(i)) } }
+    render(<PullsClient initialBoard={b} initialFetchedAt={null} />)
+    const sec = screen.getByTestId("panini-pulls")
+    const text = sec.textContent ?? ""
+    expect(text).toContain("37,004")
+    expect(text).toContain("Pulled Dec 9 – Dec 17")
+    expect(text).not.toMatch(/opened by|A collector/i)
+    expect(sec.querySelectorAll("a[href^='/panini-blockchain/edition/']").length).toBe(12)
+    fireEvent.click(screen.getByText("Show all 15"))
+    expect(sec.querySelectorAll("a[href^='/panini-blockchain/edition/']").length).toBe(15)
+  })
+  it("an empty Panini week says so in words", () => {
+    const b = { ...board(), panini: { cards_7d: 0, editions_7d: 0, value_7d_usd: 0, hits: [] } }
+    render(<PullsClient initialBoard={b} initialFetchedAt={null} />)
+    expect(screen.getByTestId("panini-pulls").textContent).toContain("No valued Panini cards were seen pulled")
   })
 })
 
