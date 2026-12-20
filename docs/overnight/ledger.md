@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · 8:12 AM PT — 🗄 DB — second daily wmc prune slot: pg_cron job 1051 `rpc-wmc-prune-evening` (7:54 PM PT, same `prune_stale_wmc()`, 120 s); plus 12-20 morning closures of the 12-19 watches, and this thread closed for archive (Claude Code local)
+- **Why:** the 5:54 AM PT prune (job 1024) has stopped early every day: candidates 492 → 520 → 483 → **521** today (64 wallets pruned, 110,488 rows, 457 not reached). Inflow is ~54 newly stale wallets a day, so one 120 s slice runs about level with it. The budget was not raised (the 12-13 reason: a long prune holds the disk). Slot from statement-timeout kills by PT hour, 12-18..12-20: 7–9 PM PT had 0–2 a day. Migration `20261220160931_audit_20261220_wmc_prune_second_daily_slot.sql`, verified live: jobid 1051, `cron_heavy`, `54 3 * * *`.
+- **Closed (read 8:07 AM PT):** job 303 sliced 77/77 ok since the change (avg 65 s, max 403 s), `rwfc_state.last_cutoff` current; `candy-wallet-refresh` lock-timeout failures 15 → 0 (⚠ over 52 runs: the Candy wallet wave of ~38 runs/h ended 8:30 PM PT 12-19, unrelated). Job 942: 26 runs, avg 6 s, max 14 s, 0 failures. `get_team_detail` index: 0 franchise-panel bound lines in Vercel since 7:33 PM PT. Checkpoint change, morning window: kills in the 3/4/5 AM PT hours 10/12/11 on 12-19 → 0/4/0 on 12-20 (overnight handoff item 6).
+- **Watch:** job 1051's first run tonight; `candidate_wallets` in `weekly-wmc-prune` extra should fall run over run (if flat after ~4 days, the inflow estimate was wrong). Still owned by the overnight handoff: job 70 at 3:35 PM PT, `apply-fmv-haircut` at 2:35 PM PT.
+- **Docs:** database.md and cron-and-schedulers.md (new sections at the end), `docs/sessions/2026-12.md`, `docs/handoff-2026-12-20-claude-code-thread-close.md`. No scheduled task is bound to this thread.
+- **Revert:** `SET LOCAL ROLE cron_heavy; SELECT cron.unschedule('rpc-wmc-prune-evening');` (in one transaction).
+
 ### 2026-12-20 · 8:21 AM PT — 📝 docs — X drops report archived (scheduled X draft task)
 - `docs/social/posts/2026-12-20/` (README + rpc-sun-1.png, rpc-sun-2.png): the 12/20–12/27 drops report as drafted for Trevor, so next Sunday reads these drops as posted. Revert: git rm the folder.
 
