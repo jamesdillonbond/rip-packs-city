@@ -177,3 +177,7 @@ No other scheduled task is bound to this session: the 12-19 check-ins were one-s
   - job 638 row and indexes;
   - job 889's 1:01 PM PT run.
   No other scheduled task depends on this thread, and the one-shot pg_cron jobs 1053/1054/1055 are all removed.
+
+## Addendum 12-20 ~10:58 AM PT — #268 decided and fixed
+
+Trevor: "figure it out yourself." Option (a) shipped as migration `20261220185306`. `recalc_ultimate_fmv()` now runs `fmv_apply_thin_sale_haircut_for_editions` on what it prices, the same path fmv-recalc step 8 already takes, so ASK_ONLY ULTIMATE editions are no longer published at the raw ask for ~16 h a day. Its first run is 10:45 PM PT tonight. The 12-21 2:19 PM PT scheduled read (item E) verifies it. Ledger ~10:55 AM PT.
