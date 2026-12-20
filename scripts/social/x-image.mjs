@@ -33,7 +33,8 @@ const SITE = "https://www.rippackscity.com"
 const API = `${SITE}/api/public/insights`
 const RAW = "https://raw.githubusercontent.com/jamesdillonbond/rip-packs-city/main"
 const TZ = "America/Los_Angeles"
-const PER_IMAGE = 9
+// Trevor, 12-20: "Yes one image" — the whole week on ONE image up to 15 drops (5+5+5); past that, split.
+const PER_IMAGE = 15
 const W = 1200
 const H = 675
 
@@ -216,7 +217,7 @@ function card(it, big, side) {
     <div class="chip"><span class="dot"></span>${esc(c.label)}</div>
     <div class="title">${esc(it.title)}</div>
     ${big && it.detail ? `<div class="detail">${esc(it.detail).replace(/-/g, "\u2011")}</div>` : ""}
-    <div class="row">${it.price ? `<span class="price">${esc(it.price)}</span>` : ""}<span class="when${it.upcoming ? " soon" : ""}${String(it.status ?? "").length > 20 ? " long" : ""}">${esc(it.status)}</span></div>
+    <div class="row">${it.price ? `<span class="price">${esc(it.price)}</span>` : ""}<span class="when${it.upcoming ? " soon" : ""}${String(it.status ?? "").length > 17 ? " long" : ""}">${esc(it.status).replace(/ (AM|PM) PT/g, "&nbsp;$1&nbsp;PT")}</span></div>
     </div>
   </div>`
 }
@@ -225,7 +226,7 @@ function card(it, big, side) {
 // to PER_IMAGE gets centred rows of equal-width cards — 4 = 2+2, 5 = 3+2, 7 = 4+3, 9 = 3+3+3 — never a
 // grid with holes. All cards get the 1–3-drop treatment (accent gradient, glow, status pill); type
 // steps down with the number of rows. A detail line shows while there are at most two rows.
-const ROW_SPLIT = { 1: [1], 2: [2], 3: [3], 4: [2, 2], 5: [3, 2], 6: [3, 3], 7: [4, 3], 8: [4, 4], 9: [3, 3, 3] }
+const ROW_SPLIT = { 1: [1], 2: [2], 3: [3], 4: [2, 2], 5: [3, 2], 6: [3, 3], 7: [4, 3], 8: [4, 4], 9: [3, 3, 3], 10: [5, 5], 11: [4, 4, 3], 12: [4, 4, 4], 13: [5, 4, 4], 14: [5, 5, 4], 15: [5, 5, 5] }
 function page({ items, pageNo, pages, fonts, logo, now }) {
   const n = items.length
   const split = ROW_SPLIT[n] ?? [n]
@@ -238,13 +239,14 @@ function page({ items, pageNo, pages, fonts, logo, now }) {
   const showDetail = nRows <= 2
   const sz = nRows === 1
     ? { title: n <= 2 ? 42 : 34, price: n <= 2 ? 58 : 46, pill: 16, chip: 15, pad: "26px 30px 28px", minH: n <= 2 ? 300 : 280, detail: 15 }
+    : maxK >= 5 ? { title: 16, price: 19, pill: 10, chip: 10, pad: "9px 11px 10px", minH: 0, detail: 10 }
     : nRows === 2
       ? { title: maxK >= 4 ? 20 : 22, price: maxK >= 4 ? 24 : 26, pill: 12, chip: 12, pad: "14px 20px 16px", minH: 0, detail: 12 }
-      : { title: 21, price: 24, pill: 12, chip: 12, pad: "11px 15px 13px", minH: 0, detail: 12 }
+      : maxK >= 4 ? { title: 16, price: 19, pill: 10, chip: 10, pad: "9px 11px 10px", minH: 0, detail: 10 } : { title: 21, price: 24, pill: 12, chip: 12, pad: "11px 15px 13px", minH: 0, detail: 12 }
   // Art box height steps down with the rows: room for the pack in one row, a thumbnail in three.
   const artH = nRows === 1 ? (n <= 2 ? 170 : 210) : 0
   // Beside the text in 2+ rows: a column a third of the card (narrower when four sit in a row).
-  const artW = nRows === 1 ? 0 : Math.round(cardW * (maxK >= 4 ? 0.26 : 0.34))
+  const artW = nRows === 1 ? 0 : Math.round(cardW * (maxK >= 5 ? 0.3 : maxK >= 4 ? 0.26 : 0.34))
   const rowsHtml = []
   let at = 0
   for (const k of split) {
@@ -280,14 +282,14 @@ h1 em{font-style:normal;color:#E03A2F}
 .card.side .art img{position:absolute;inset:0;margin:auto}
 .card.side .art{position:relative}
 .art img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 14px 26px rgba(0,0,0,.6)) drop-shadow(0 0 22px color-mix(in srgb,var(--acc) 35%,transparent))}
-.chip{font-family:Mono,monospace;font-size:${sz.chip}px;color:#BFC0BF;text-transform:uppercase;letter-spacing:1px;display:flex;align-items:center;gap:8px}
+.chip{font-family:Mono,monospace;font-size:${sz.chip}px;color:#BFC0BF;text-transform:uppercase;letter-spacing:${maxK >= 5 ? 0.3 : 1}px;white-space:nowrap;display:flex;align-items:center;gap:8px}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--acc)}
 .title{font-size:${sz.title}px;line-height:1;text-transform:uppercase;margin:${dense ? 6 : 10}px 0 0;overflow-wrap:anywhere}
 .detail{font-family:Mono,monospace;font-size:${sz.detail}px;line-height:1.35;color:#D4D4D4;margin-top:${dense ? 6 : 10}px}
 .row{display:flex;flex-direction:column;align-items:flex-start;gap:${dense ? 6 : 9}px;margin-top:auto;padding-top:${dense ? 8 : 12}px}
 .price{font-family:Mono,monospace;font-size:${sz.price}px;line-height:1;color:#fff}
-.when{font-family:Mono,monospace;font-size:${sz.pill}px;padding:${dense ? "4px 9px" : "6px 11px"};border-radius:999px;color:#FF4D40;background:rgba(255,77,64,.12);border:1px solid rgba(255,77,64,.35);white-space:nowrap}
-.when.long{font-size:${Math.round(sz.pill * 0.82)}px;letter-spacing:-0.2px;padding:${dense ? "4px 7px" : "6px 9px"}}
+.when{font-family:Mono,monospace;font-size:${sz.pill}px;padding:${dense ? "4px 9px" : "6px 11px"};border-radius:999px;color:#FF4D40;background:rgba(255,77,64,.12);border:1px solid rgba(255,77,64,.35);white-space:nowrap}${maxK >= 5 ? ".when{white-space:normal;border-radius:10px;display:inline-block;max-width:100%}" : ""}
+.when.long{font-size:${Math.round(sz.pill * 0.82)}px;letter-spacing:-0.2px;padding:${dense ? "4px 7px" : "6px 9px"};white-space:normal;border-radius:10px;display:inline-block;max-width:100%}
 .when.soon{color:#FBBF24;background:rgba(251,191,36,.10);border-color:rgba(251,191,36,.35)}
 footer{display:flex;justify-content:space-between;font-family:Mono,monospace;font-size:17px;color:#BFC0BF}
 footer b{color:#fff;font-weight:400}

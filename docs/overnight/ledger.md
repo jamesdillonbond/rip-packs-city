@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · 8:55 AM PT — 🎨 social script — Sunday drops image: one image up to 15 drops (Trevor: "Yes one image")
+- `scripts/social/x-image.mjs`: PER_IMAGE 9 → 15, row splits for 10–15, compact type for 4- and 5-wide rows, nowrap chip, wrapping status pills with each time kept together; `docs/social/x-calendar.md` Images line updated. Checked at 14 / 12 / 10 drops: no card overflow. Site untouched. Revert: git revert this commit.
+
 ### 2026-12-20 · ~8:50 AM PT — 🗄 DB — job 638 `rpc-chain-arrivals-seed` reads through covering indexes (300 s kills 12-15/17/19/20; inbox 2026-12-20T1635Z item 2)
 Cause, from 45–55 s capped EXPLAIN ANALYZEs: three reads re-done in full every night over 72 saved wallets:
 - `bought`: 218,940 buyer rows from `sales`, a heap fetch per row, more than 45 s alone.
