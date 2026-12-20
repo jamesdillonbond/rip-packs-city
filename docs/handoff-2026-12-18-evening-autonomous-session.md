@@ -164,3 +164,16 @@ No other scheduled task is bound to this session: the 12-19 check-ins were one-s
 ## Addendum ~8:55 AM PT 12-20: job 638 fixed
 
 `rpc-chain-arrivals-seed` (job 638) is **fixed and verified**. Per-partition covering indexes on `sales` (buyer and seller, 1.07 GB, attached under new parent indexes) plus a partial pack-pull index on `moment_acquisitions`. The function now reads pack pulls once per run instead of once per held moment. A production-form run took 41.8 s against the old 159–300 s, with ok=true and 486 seeded. Migration `20261220164741`; ledger entry ~8:50 AM PT. That clears item 2 of inbox filing 2026-12-20T1635Z. Item 4 of the 3:07 PM scheduled task is now verify-only (the prompt was updated).
+
+## Addendum ~10:05 AM PT 12-20: last items worked; thread closes
+
+- **Job 889 `rpc-pack-ev-history-thin`: FIXED.** Cause: on 12-06 `pack_ev_history` went from ~8k to ~49k rows a day, and the 3-day thinning window (14–17 days back) reached those days on 12-19. A quiet-window run took 69.9 s; a full window would pass the 120 s cap every night. The job now thins a 1-day window (15→14 days back) at **1:01 AM and 1:01 PM PT**, so every row is still covered twice. Migration `20261220180010`. First new-schedule run: 1:01 PM PT today.
+- **`candy_offer_spread_board`:** no change. It reads in 306 ms (64k buffers) outside the 3–4 AM PT window; the 14 s readings are that window's cold reads. It shares the cause tracked with Supabase support (SU-604983).
+- **ULTIMATE asking-price window:** filed as **known issue #268** with three options. It needs Trevor's pricing decision.
+- **Scheduled task `trig_0136j9p6Afxb45UFBsAhF7vZ` (3:07 PM PT today, push on, Supabase/Gmail/Vercel attached)** is now checks only:
+  - haircut 2:35 PM run;
+  - sentinel;
+  - SU-604983 reply;
+  - job 638 row and indexes;
+  - job 889's 1:01 PM PT run.
+  No other scheduled task depends on this thread, and the one-shot pg_cron jobs 1053/1054/1055 are all removed.
