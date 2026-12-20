@@ -25,7 +25,7 @@ vi.mock("@/lib/supabase", () => {
 import { GET as boardGET } from "@/app/api/public/insights/pulls/route"
 import { GET as ripGET } from "@/app/api/public/pulls/[collection]/[pack]/route"
 import {
-  shapePullsBoard, pctLabel, ripBadge, openerName, priceLabel, pullUnit, ripHref, hitHref, packHref, fmtUsd,
+  shapePullsBoard, pctLabel, ripBadge, openerName, priceLabel, pullUnit, ripHref, hitHref, packHref, fmtUsd, pullThumb,
 } from "@/lib/insights/pulls-board"
 import { fetchPackRip } from "@/lib/insights/pulls-fetch"
 import { supabaseAdmin } from "@/lib/supabase"
@@ -144,6 +144,11 @@ describe("pulls-board helpers", () => {
     expect(packHref(ROW)).toBe("/nba-top-shot/pack/dist/9059")
     expect(packHref({ ...ROW, dist_id: null })).toBeNull()
     expect(hitHref("nba_top_shot", null)).toBeNull()
+  })
+  it("pullThumb asks Top Shot's CDN for a tile-sized image and leaves our own paths alone", () => {
+    expect(pullThumb("https://assets.nbatopshot.com/media/53280688?type=hero", 72)).toMatch(/type=hero&width=\d+$/)
+    expect(pullThumb("/api/public/pinnacle-image/OEV1-ASTC-MARI-S2", 44)).toBe("/api/public/pinnacle-image/OEV1-ASTC-MARI-S2")
+    expect(pullThumb(null, 72)).toBeNull()
   })
   it("fmtUsd: dash for unknown, never $0", () => {
     expect(fmtUsd(null)).toBe("—")

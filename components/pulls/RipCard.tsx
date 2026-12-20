@@ -16,6 +16,7 @@ import {
   packHref,
   pctLabel,
   priceLabel,
+  pullThumb,
   pullUnit,
   pullsCollectionLabel,
   ripBadge,
@@ -64,7 +65,7 @@ export default function RipCard({ r, showShare = true }: { r: PullRow; showShare
       <div style={{ width: 72, height: 72, flex: "0 0 72px", borderRadius: 6, overflow: "hidden", background: "var(--rpc-bg-elev)" }}>
         {hit?.thumb ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={hit.thumb} alt={hit.name} width={72} height={72} loading="lazy" style={{ width: 72, height: 72, objectFit: "cover" }} />
+          <img src={pullThumb(hit.thumb, 72) ?? hit.thumb} alt={hit.name} width={72} height={72} loading="lazy" style={{ width: 72, height: 72, objectFit: "cover" }} />
         ) : null}
       </div>
       <div style={{ minWidth: 0, flex: 1 }}>

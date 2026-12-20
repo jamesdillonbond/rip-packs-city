@@ -22,6 +22,7 @@ import {
   fmtUsd,
   hitHref,
   pctLabel,
+  pullThumb,
   pullUnit,
   pullsCollectionLabel,
   type PackRip,
@@ -108,7 +109,7 @@ export default async function RipPage({ params }: { params: Promise<Params> }) {
                         <div style={{ width: 44, height: 44, flex: "0 0 44px", borderRadius: 4, overflow: "hidden", background: "var(--rpc-bg-elev)" }}>
                           {h.thumb ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={h.thumb} alt={h.name} width={44} height={44} loading="lazy" style={{ width: 44, height: 44, objectFit: "cover" }} />
+                            <img src={pullThumb(h.thumb, 44) ?? h.thumb} alt={h.name} width={44} height={44} loading="lazy" style={{ width: 44, height: 44, objectFit: "cover" }} />
                           ) : null}
                         </div>
                         <div style={{ minWidth: 0, flex: 1 }}>

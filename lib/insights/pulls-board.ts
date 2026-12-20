@@ -30,6 +30,7 @@
 import { fromDbSlug } from "@/lib/collections"
 import { editionRouteHref } from "@/lib/entity-href"
 import { usdSignFirst } from "@/lib/usd-format"
+import { proxyIpfsImageUrl, thumbWidthFor } from "@/lib/ipfs-media"
 
 export type PullsList = "latest" | "biggest" | "best_24h"
 
@@ -236,6 +237,26 @@ export function packHref(r: Pick<PullRow, "collection" | "dist_id">): string | n
   if (!r.dist_id) return null
   const urlSlug = fromDbSlug(r.collection)
   return urlSlug ? `/${urlSlug}/pack/dist/${encodeURIComponent(r.dist_id)}` : null
+}
+
+/**
+ * A pull's thumbnail at tile size. Top Shot's `assets.nbatopshot.com/media/<id>?type=hero` is the
+ * 2880×2880 master unless asked for a width (measured 2026-12-20: `&width=144` returns 144×144), so a
+ * 72 px tile asks for one; IPFS / Arweave art goes through the resizing proxies; other art passes through.
+ */
+export function pullThumb(url: string | null | undefined, cssPx: number): string | null {
+  if (!url) return null
+  const w = thumbWidthFor(cssPx * 2)
+  try {
+    const u = new URL(url)
+    if (u.hostname === "assets.nbatopshot.com") {
+      u.searchParams.set("width", String(w))
+      return u.toString()
+    }
+  } catch {
+    // a relative url (e.g. /api/public/pinnacle-image/...) is already ours
+  }
+  return proxyIpfsImageUrl(url, w)
 }
 
 export function fmtUsd(n: number | null | undefined): string {
