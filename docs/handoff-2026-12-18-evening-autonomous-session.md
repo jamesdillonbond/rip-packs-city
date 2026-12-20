@@ -181,3 +181,5 @@ No other scheduled task is bound to this session: the 12-19 check-ins were one-s
 ## Addendum 12-20 ~10:58 AM PT — #268 decided and fixed
 
 Trevor: "figure it out yourself." Option (a) shipped as migration `20261220185306`. `recalc_ultimate_fmv()` now runs `fmv_apply_thin_sale_haircut_for_editions` on what it prices, the same path fmv-recalc step 8 already takes, so ASK_ONLY ULTIMATE editions are no longer published at the raw ask for ~16 h a day. Its first run is 10:45 PM PT tonight. The 12-21 2:19 PM PT scheduled read (item E) verifies it. Ledger ~10:55 AM PT.
+
+**12-20 ~11:05 AM PT — the Supabase "link your conversation" step is dropped as a to-do for Trevor.** The link (support ticket SU-604983) needs a signed-in Supabase dashboard browser session. No cloud session can provide that, and no computer of Trevor's is attached. Supabase's own automated reply says linking is optional ("If you prefer to continue over email, no problem"), so the ticket proceeds over email. The 12-20 3:07 PM PT scheduled task reports whether Supabase has replied.
