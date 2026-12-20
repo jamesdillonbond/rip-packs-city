@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~3:02 PM PT · Claude Code cloud · 📄 docs-only · BALLERZ sitemap segment 9 submitted on its own in Search Console (Trevor: "Do it")
+- **Search Console (Trevor's Chrome):** `/sitemap/9.xml` submitted as its own sitemap so the Pages report can be filtered to the 9,902 Baller pages; Success, 9,902 discovered. No code or DB change. Follow-up read of the filtered Pages report is open (ballerz.md → "Search Console read — 2026-12-20").
+- **Revert:** Search Console → Sitemaps → `/sitemap/9.xml` → ⋮ → Remove sitemap (the index still carries the segment); revert this docs commit.
+
 ### 2026-12-20 · ~1:25 PM PT · Claude Code cloud (scheduled) · 📄 docs-only · BALLERZ two-week Search Console read
 - **Read-only:** `/sitemap/9.xml` live with 9,902 URLs; 10 of 10 sampled Baller pages 200, self-canonical, `index, follow`. Search Console: segment 9 Success, 9,902 discovered; per-sitemap indexed split not available (only the index is submitted); 3 inspected Baller URLs = 2 Crawled – currently not indexed, 1 unknown; 0 clicks / 3 impressions in 14 days. No RPC defect, no code or DB change. Block: `docs/strategy/collections/ballerz.md` → "Search Console read — 2026-12-20".
 - **Revert:** revert this docs commit.

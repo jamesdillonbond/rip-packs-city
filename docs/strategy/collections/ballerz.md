@@ -133,4 +133,4 @@ The 11-28 plan waited on Dune for a Gaia Deposit history to learn (a) who holds 
 
 **Verdict: no RPC defect, nothing changed.** The pages Google has crawled are fetchable, indexable and self-canonical; "Crawled – currently not indexed" and "unknown" are Google's queue and quality choice two weeks in, not a robots, canonical, redirect or soft-404 fault.
 
-**Open, needs Trevor:** to get a real indexed count for the Baller pages, submit `https://www.rippackscity.com/sitemap/9.xml` on its own in Search Console → Sitemaps (it then appears in the Pages filter after a few days). The scheduled read was told not to submit anything, so it did not.
+**Submitted 12-20 ~3:02 PM PT (Trevor: "Do it"):** `https://www.rippackscity.com/sitemap/9.xml` is now a submitted sitemap of its own in Search Console — "Sitemap submitted successfully"; the row reads Type Sitemap, submitted and last read Dec 20, Success, **9,902 discovered pages**. The index `/sitemap.xml` is untouched. Nothing in the repo changed. **Open:** the Pages report filtered to segment 9 fills in over a few days; that read (indexed vs not indexed, reasons with counts) has not been taken and is not yet scheduled.
