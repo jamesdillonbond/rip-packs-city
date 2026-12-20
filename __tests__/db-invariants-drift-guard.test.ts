@@ -643,8 +643,9 @@ const PINS = [
     fn: "seed_saved_wallet_chain_arrivals",
     test: "supabase/tests/run_chain_arrival_lane.sql",
     // 2026-11-10: the height estimate runs only for sold moments that survive the exclusions.
+    // 2026-12-20: pack pulls read once by wallet (`pulled`) + covering sales indexes.
     migration:
-      "supabase/migrations/20261110165800_audit_20261110_chain_arrivals_seed_estimates_height_only_for_new_sold_moments.sql",
+      "supabase/migrations/20261220164741_audit_20261220_chain_arrivals_seed_covering_reads.sql",
   },
   {
     fn: "enqueue_chain_arrivals",

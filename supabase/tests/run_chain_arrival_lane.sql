@@ -525,6 +525,7 @@ SECURITY DEFINER
 SET search_path TO 'public'
 SET statement_timeout TO '300s'
 AS $function$
+
 DECLARE
   v_started timestamptz := clock_timestamp();
   v_ts      constant uuid := '95f28a17-224a-4025-96ad-adf8a4c63bfd';
@@ -548,6 +549,13 @@ BEGIN
   -- purchase" reads the saved wallets' purchases ONCE by buyer (`bought`) and
   -- hash-anti-joins, instead of probing all eight sales partitions per moment
   -- (2.58 M buffers -> ~62 k). The 10-04 4:13 AM PT run hit its 300 s timeout.
+  --
+  -- 2026-12-20: "no pack-pull record" reads the saved wallets' Top Shot pack pulls
+  -- ONCE by wallet (`pulled`, index-only on idx_ma_pack_pull_wallet_nft) and
+  -- hash-anti-joins, instead of probing moment_acquisitions by nft_id for every
+  -- held moment (361,597 probes, 1.4 M buffers, ~19 s of reads cold). Same rows
+  -- excluded: `pulled` is that EXISTS restricted to the wallets in w, and every held
+  -- and sold row's wallet comes from w. Runs failed at 300 s on 12-15/17/19/20.
   WITH w AS (
     SELECT DISTINCT lower(trim(wallet_addr)) AS wallet FROM public.saved_wallets
      WHERE lower(trim(wallet_addr)) ~ '^0x[0-9a-f]{16}$'
@@ -556,6 +564,11 @@ BEGIN
       FROM w
       JOIN public.sales s ON s.buyer_address = w.wallet
      WHERE s.collection_id = v_ts
+  ), pulled AS MATERIALIZED (
+    SELECT DISTINCT a.wallet, a.nft_id
+      FROM w
+      JOIN public.moment_acquisitions a ON a.wallet = w.wallet
+     WHERE a.acquisition_method = 'pack_pull' AND a.collection_id = v_ts
   ), held AS (
     SELECT w.wallet, m.moment_id::bigint AS nft_id, v_hi AS hi
       FROM w
@@ -564,9 +577,7 @@ BEGIN
      WHERE NOT EXISTS (SELECT 1 FROM public.chain_arrival_probes p
                         WHERE p.wallet = w.wallet AND p.nft_id = m.moment_id::bigint)
        AND NOT EXISTS (SELECT 1 FROM public.pack_open_pulls o WHERE o.collection_id = v_ts AND o.nft_id = m.moment_id)
-       AND NOT EXISTS (SELECT 1 FROM public.moment_acquisitions a
-                        WHERE a.wallet = w.wallet AND a.collection_id = v_ts AND a.nft_id = m.moment_id
-                          AND a.acquisition_method = 'pack_pull')
+       AND NOT EXISTS (SELECT 1 FROM pulled pp WHERE pp.wallet = w.wallet AND pp.nft_id = m.moment_id)
        AND NOT EXISTS (SELECT 1 FROM bought b WHERE b.wallet = w.wallet AND b.nft_id = m.moment_id)
   ), sold AS (
     -- 2026-09-30: a moment the wallet SOLD after the floor is traceable too:
@@ -592,9 +603,7 @@ BEGIN
      WHERE NOT EXISTS (SELECT 1 FROM public.chain_arrival_probes p
                         WHERE p.wallet = so.wallet AND p.nft_id = so.nft_id)
        AND NOT EXISTS (SELECT 1 FROM public.pack_open_pulls o WHERE o.collection_id = v_ts AND o.nft_id = so.nft_id::text)
-       AND NOT EXISTS (SELECT 1 FROM public.moment_acquisitions a
-                        WHERE a.wallet = so.wallet AND a.collection_id = v_ts AND a.nft_id = so.nft_id::text
-                          AND a.acquisition_method = 'pack_pull')
+       AND NOT EXISTS (SELECT 1 FROM pulled pp WHERE pp.wallet = so.wallet AND pp.nft_id = so.nft_id::text)
        AND NOT EXISTS (SELECT 1 FROM bought b WHERE b.wallet = so.wallet AND b.nft_id = so.nft_id::text)
   ), sold_ok AS (
     SELECT sn.wallet, sn.nft_id, sn.hi FROM sold_new sn WHERE sn.hi > v_floor
