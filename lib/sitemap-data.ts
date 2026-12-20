@@ -1113,6 +1113,7 @@ export const INSIGHT_ROUTES: readonly string[] = [
   'drops',
   'new-collectors',
   'whales',
+  'pulls',
   'set-completers',
   'market-cap',
   'underpriced-serials',

@@ -78,6 +78,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       { label: "Drops this week", href: "/insights/drops", hint: "Every pack drop open now or starting this week" },
       { label: "Pack Sniper", href: "/{collection}/pack-sniper", page: "pack-sniper" },
       { label: "Pack drops", href: "/insights/pack-drops" },
+      { label: "Pulls", href: "/insights/pulls", hint: "The week's best rips, ranked against every rip of the pack" },
       { label: "Pack reality", href: "/insights/pack-reality" },
       { label: "Top Shot pack market", href: "/insights/topshot-pack-market" },
       { label: "All Day pack market", href: "/insights/allday-pack-market" },

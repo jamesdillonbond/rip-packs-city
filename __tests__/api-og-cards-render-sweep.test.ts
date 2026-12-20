@@ -71,6 +71,7 @@ const CARDS: Array<{ path: string; query?: string; params?: Record<string, strin
   { path: "app/api/og/profile/[username]/route", params: { username: "jamesdillonbond" } },
   { path: "app/api/og/trophy-case/[username]/route", params: { username: "jamesdillonbond" } },
   { path: "app/api/og/trophy-challenge/[slug]/route", params: { slug: "dame-time" } },
+  { path: "app/api/og/pulls/[collection]/[pack]/route", params: { collection: "nba-top-shot", pack: "48378514450849" } },
 
   // Insights board cards (self-fetch their public API)
   { path: "app/api/og/insights/route" },
@@ -212,6 +213,8 @@ const UNIVERSAL_JSON: Record<string, unknown> = {
   deals: ROWS.map((r) => ({ ...r, pack_name: "Test Pack", ev: 12.5, ask: 10, ev_ratio: 1.25 })),
   drops: ROWS.map((r) => ({ ...r, drop_name: "Test Drop", packs: 500, sold_pct: 40 })),
   trophies: ROWS.map((r) => ({ ...r, multiplier: 3.2, price_usd: 500 })),
+  // /api/og/pulls/[collection]/[pack] reads ONE rip under `rip` (2026-12-20).
+  rip: { collection: "nba_top_shot", pack: "Origins Chance Hit", value_usd: 240.4, pulls: 3, pct: 1, drop_opens: 1881, mult: 36.2, price_kind: "market", hit: { name: "Test Player", set: "Base Set", tier: "LEGENDARY", serial: 23, circ: 25, fmv_usd: 200 } },
   distribution: ROWS,
   top_ev: ROWS,
   count: ROWS.length,
@@ -630,6 +633,7 @@ describe("data-rich cards actually TAKE their data branch", () => {
     { path: "app/api/og/insights/deals/route" },
     { path: "app/api/og/profile/[username]/route", params: { username: "trevor" } },
     { path: "app/api/og/pack/lifecycle/route", query: "?id=1" },
+    { path: "app/api/og/pulls/[collection]/[pack]/route", params: { collection: "nba-top-shot", pack: "48378514450849" } },
   ]
 
   for (const card of DATA_CARDS) {

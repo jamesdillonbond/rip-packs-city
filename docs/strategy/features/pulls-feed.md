@@ -1,0 +1,52 @@
+# Pulls feed — public rips, ranked by pack (2026-12-20)
+
+**Live:** `/insights/pulls` (feed) · `/insights/pulls/<collection>/<pack nft id>` (one rip, noindex) ·
+`/api/public/insights/pulls` · `/api/public/pulls/<collection>/<pack>` · share card `/api/og/pulls/<collection>/<pack>`.
+
+## Why
+
+Trevor, 2026-12-20, after the competitor read of Refractor (refractorus.com — Project doc
+`claude/competitor-intel-refractorus-2026-12-20.md`): "Do it all", then "We want to add physical cards at some point".
+Refractor's Pulls page is a public feed of physical-card rips with a hit and a rarity tag and **no prices**. RPC holds
+every on-chain open and its current FMV, so each rip here carries what it is worth and where it ranks against every
+other opened pack of the same drop.
+
+## How it works
+
+| Object | What | Cadence |
+|---|---|---|
+| `pack_rip_value_quantiles` | per (collection, dist): valued opens `n` + 1st..99th percentile of `pull_value_usd` over ALL valued opens (`pack_rips`, `pinnacle_pack_opens`, `golazos_pack_opens`) | daily, pg_cron `rpc-pack-rip-value-quantiles` (jobid 1056, `59 11 * * *` UTC = 3:59 AM PT); ~15 s, ~263k buffers |
+| `public_pulls_board` | one jsonb row: 7 days of valued opens scored against the quantiles; three lists ranked **per collection** — `latest` (top 5 % of the drop or ≥ 3× pack price, and ≥ $5; 60), `biggest` (30), `best_24h` (30) — plus per-collection stats | every 20 min, pg_cron `rpc-public-pulls-board` (jobid 1057, `11,31,51 * * * *`); ~3 s, ~10k buffers |
+| `get_public_pack_rip(slug, pack)` | one rip + every pull | on read (service role) |
+
+All three are service_role only; routes read through `supabaseAdmin` via `lib/insights/pulls-board.ts`.
+
+Rules the surfaces hold (pinned in `__tests__/pulls-board.test.ts` and `__tests__/component-PullsClient.test.tsx`):
+- **Rank** = share of the drop's valued opens this rip beat (`_pulls_pct`). NULL under 20 valued opens — never "Top 100 %".
+- **Value** is CURRENT FMV (the `pull_value_usd` basis since `20260913032000`), not value at open. The page says so.
+- **Pack price** is the drop's retail when held, else the pack's current market price (`price_kind`); the card says
+  "drop price" or "pack price now". Measured 12-20: only ~11 % of a week's Top Shot rips have a drop retail.
+- **Only opened packs** exist in the opens tables, so a sealed pack is never revealed (Trevor's rule about his own packs).
+- **Names:** marketplace username (`wallet_usernames`, ~97 % of openers), else a shortened wallet marked "…", else
+  "A collector". The share card names **no** collector (Trevor 2026-12-13 rule for cards).
+- Units: Pins for Pinnacle, Moments elsewhere. No FMV confidence anywhere.
+- Dapper system accounts (`flowty_excluded_addresses`) are excluded.
+
+## Physical cards
+
+Every row carries `source: "onchain"`. When physical cards land (`docs/physical/README.md`, still Trevor's decisions:
+price feed first), a user-logged physical rip should write the same row shape with `source: "physical"` into the
+board's union, valued by the physical price feed and ranked against the same product's other logged rips. Nothing in the
+UI keys on `source` yet.
+
+## Not done / next
+
+- Panini and Candy have no per-pack open records here (Panini rips aren't in these tables), so they are absent.
+- A "Share this rip" button on the binder's Opened tab would bring users to their own rip pages.
+- Golazos had no valued opens in the first week, so its chip doesn't render.
+
+## Revert
+
+`select cron.unschedule('rpc-public-pulls-board'); select cron.unschedule('rpc-pack-rip-value-quantiles');`
+then the DROPs listed at the top of `supabase/migrations/20261220191914_audit_20261220_public_pulls_feed.sql`, and
+revert the code commit (find it by message "Pulls feed").

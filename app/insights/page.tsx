@@ -382,6 +382,15 @@ const CARDS: Card[] = [
     available: true,
   },
   {
+    slug: "/insights/pulls",
+    eyebrow: "Live",
+    title: "Pulls",
+    blurb:
+      "The week's best pack rips on Top Shot, Pinnacle, All Day and Golazos — every pull valued at today's prices and ranked against every other opening of the same pack. A Top 1% rip beat 99 of every 100 of them.",
+    cta: "Open pulls",
+    available: true,
+  },
+  {
     slug: "/insights/serial-premiums",
     eyebrow: "Live",
     title: "Serial Premiums — #1 Watch",

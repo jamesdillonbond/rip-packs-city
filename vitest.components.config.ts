@@ -65,6 +65,9 @@ export default defineConfig({
         // Added 2026-12-12 with its first component: `components/challenges/LiveChallengeBanner`
         // (__tests__/component-LiveChallengeBanner.test.tsx).
         "components/challenges/**/*.tsx",
+        // Added 2026-12-20 with its first component: `components/pulls/RipCard` (the Pulls feed card,
+        // __tests__/component-PullsClient.test.tsx).
+        "components/pulls/**/*.tsx",
         // Added 2026-09-06 with its first component: `components/telemetry/
         // ClientErrorBeacon` is the ONLY client-side error detector (#34) and
         // ships with tests that prove a thrown error becomes one bounded beacon.

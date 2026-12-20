@@ -272,6 +272,14 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     publicApi: true,
   },
   {
+    slug: "pulls",
+    kind: "dataset",
+    name: "Pulls — Pack Rips Ranked by Pack",
+    description:
+      "Opened packs on NBA Top Shot, Disney Pinnacle, NFL All Day and LaLiga Golazos over the last 7 days, valued at current fair market value and ranked against every other valued opening of the same pack — the latest standout rips, the best-ranked of the last 24 hours and the week's biggest.",
+    publicApi: true,
+  },
+  {
     slug: "offer-spread",
     kind: "dataset",
     name: "Bid vs Floor — Top Shot Offer/Ask Spread",
