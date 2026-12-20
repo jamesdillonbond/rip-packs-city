@@ -23,3 +23,14 @@ Vercel runtime errors, 4:54–5:02 AM PT 12-20: `get_player_top_sales` (5 NBA pl
 
 - Trust Health BREACH `public_board_slow_count` = 2. The precompute was 5.8 h old at read time, written around 2:50 AM PT, which matches the earlier "spell-window" pattern (ledger 12-19 / 12-15). Re-check after the next 6-hourly thp leg.
 - `ufc-aptos-census` 8/8 failing (Geomi credit cap, ledger 12-16). `candy-chain-sales` "running but not succeeding" (info, 3 runs). `pinnacle-catalog-floor-refresh` Atlas 403s (base rate).
+
+## ✅ RESOLVED 2026-12-20 ~10:05 AM PT (Claude Code cloud)
+
+- **Item 2 (`rpc-chain-arrivals-seed`, job 638): FIXED.** Cause: three reads redone in full every night, not the `saved_wallets` expression.
+  - Buyer lookups: 218,940 rows from `sales`, each needing a separate table read.
+  - Seller lookups: 169,684 rows, same shape.
+  - Pack-pull lookups: one per held moment, 361,597 in all.
+
+  Fix: covering indexes on `sales` and a partial pack-pull index, plus a once-per-run pack-pull set (migration `20261220164741`). A production-form run took 41.8 s with ok=true (it was 159–300 s). Ledger ~8:50 AM PT.
+- **Item 1 (`rpc-pack-ev-history-thin`, job 889): FIXED.** It was a step change, as suspected: `pack_ev_history` went from ~8k to ~49k rows a day on 12-06, and the 3-day thinning window reached those days on 12-19. A quiet-window run took 69.9 s, and a full window would pass the 120 s cap. The job now runs a 1-day window twice daily at 1:01 AM and 1:01 PM PT (migration `20261220180010`). Ledger ~10:00 AM PT.
+- **Item 3:** context only; nothing filed against it.

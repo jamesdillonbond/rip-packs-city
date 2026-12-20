@@ -36,7 +36,7 @@ failure it documents.
 
 ## 2026-12-20 — 2 filings
 
-- [Daytime monitor 12-20 8:33 AM PT — chain-arrivals-seed and pack-ev-history-thin at their caps two mornings running (symptom, quiet-window re-measure)](2026-12-20T1635Z-rpc-daytime-monitor-chain-arrivals-seed-and-pack-ev-history-thin-at-cap-two-mornings-running.md)
+- [✅ RESOLVED (see file) — Daytime monitor 12-20 8:33 AM PT — chain-arrivals-seed and pack-ev-history-thin at their caps two mornings running (symptom, quiet-window re-measure)](2026-12-20T1635Z-rpc-daytime-monitor-chain-arrivals-seed-and-pack-ev-history-thin-at-cap-two-mornings-running.md)
 - [Daytime monitor 12-19 5:33 PM PT — 3:35–3:45 PM PT statement-timeout cluster (12 lanes, before the migrations/index build) + Candy wallet_moments_cache lock timeouts still recurring (22/24h)](2026-12-20T0134Z-rpc-daytime-monitor-3-35-pm-pt-statement-timeout-cluster-and-candy-wmc-lock-timeouts-continuing.md)
 
 ## 2026-12-19 — 8 filings
