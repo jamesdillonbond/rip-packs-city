@@ -16,7 +16,10 @@
 --     NON-ultimate edition survives (never touched);
 --   * source-kind tallies (no_data / ask_only / sales_only / min_sale_ask) map from
 --     the model's source label;
---   * a pipeline_runs audit row is written with the counts.
+--   * a pipeline_runs audit row is written with the counts;
+--   * 2026-12-20 (#268): the thin-sale haircut runs on exactly the editions this run priced, a same-day
+--     re-run replaces the renamed (_haircut) row instead of stacking beside it, and a haircut failure
+--     still writes the prices but logs ok=false with the error (never a silent ok=true).
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
 -- (supabase/migrations/20260729000000_audit_20260729_snapshot_read_write_rpc_ddl_for_pinning.sql);
@@ -58,6 +61,28 @@ CREATE FUNCTION public.compute_ultimate_non_special_fmv(p_edition_id uuid)
   FROM public._ult_model WHERE ed_id = p_edition_id
 $$;
 
+-- 2026-12-20 (#268): stub the scoped haircut. It records what it was handed and cuts a TODAY ultimate-v1
+-- ASK_ONLY row priced AT its floor by 0.55 (the real function's ASK_ONLY default), or raises on demand.
+CREATE TABLE public._haircut_calls (ids uuid[]);
+CREATE TABLE public._haircut_fail (on_ boolean);
+CREATE FUNCTION public.fmv_apply_thin_sale_haircut_for_editions(p_edition_ids uuid[], p_dry_run boolean DEFAULT false)
+ RETURNS TABLE(rows_examined bigint, rows_haircut bigint, dollars_removed numeric)
+ LANGUAGE plpgsql AS $$
+DECLARE n bigint; d numeric;
+BEGIN
+  IF EXISTS (SELECT 1 FROM public._haircut_fail) THEN RAISE EXCEPTION 'stub haircut failure'; END IF;
+  INSERT INTO public._haircut_calls VALUES (p_edition_ids);
+  WITH c AS (
+    UPDATE public.fmv_snapshots f
+       SET fmv_usd = round(f.fmv_usd * 0.55, 2), algo_version = f.algo_version || '_haircut'
+     WHERE f.edition_id = ANY (p_edition_ids) AND f.confidence = 'ASK_ONLY'
+       AND f.fmv_usd = f.floor_price_usd AND f.algo_version = 'ultimate-v1'
+       AND f.computed_at >= date_trunc('day', now())
+    RETURNING f.floor_price_usd - f.fmv_usd AS cut)
+  SELECT count(*), coalesce(sum(cut), 0) INTO n, d FROM c;
+  RETURN QUERY SELECT n, n, d;
+END $$;
+
 -- >>> BEGIN verbatim recalc_ultimate_fmv (keep byte-identical to the migration) >>>
 CREATE OR REPLACE FUNCTION public.recalc_ultimate_fmv()
  RETURNS TABLE(total_editions integer, inserted integer, no_data integer, ask_only integer, sales_only integer, min_sale_ask integer, ran_at timestamp with time zone, duration_ms integer)
@@ -73,13 +98,19 @@ DECLARE
   v_sales_only int := 0;
   v_min int := 0;
   v_retired int := 0;
+  v_priced uuid[];
+  v_cut bigint := 0;
+  v_cut_dollars numeric := 0;
+  v_cut_error text;
   v_start timestamptz := clock_timestamp();
   v_ran timestamptz := now();
   v_finish timestamptz;
   v_dur int;
 BEGIN
+  -- 2026-12-20 (#268): today's rows include the ones this writer's own haircut renamed (below), so a
+  -- same-day re-run replaces them instead of stacking a second row beside them.
   DELETE FROM fmv_snapshots
-  WHERE algo_version = 'ultimate-v1'
+  WHERE algo_version IN ('ultimate-v1', 'ultimate-v1_haircut', 'ultimate-v1_haircut_bidfloor')
     AND computed_at >= date_trunc('day', v_ran)
     AND edition_id IN (SELECT id FROM editions WHERE tier = 'ULTIMATE');
 
@@ -115,7 +146,7 @@ BEGIN
       'ultimate-v1', v_ran
     FROM src s
     WHERE s.fmv IS NOT NULL
-    RETURNING 1
+    RETURNING edition_id
   ),
   -- 2026-10-25: a price this writer can no longer support is RETIRED, not left standing.
   -- It inserted only when it found a price, so an edition that lost its (often borrowed)
@@ -153,8 +184,20 @@ BEGIN
     (SELECT COUNT(*)::int FROM src WHERE src_kind = 'ask_only'),
     (SELECT COUNT(*)::int FROM src WHERE src_kind = 'sale_only'),
     (SELECT COUNT(*)::int FROM src WHERE src_kind = 'min_sale_ask'),
-    (SELECT COUNT(*)::int FROM ret)
-  INTO v_total, v_inserted, v_no_data, v_ask_only, v_sales_only, v_min, v_retired;
+    (SELECT COUNT(*)::int FROM ret),
+    (SELECT array_agg(edition_id) FROM ins)
+  INTO v_total, v_inserted, v_no_data, v_ask_only, v_sales_only, v_min, v_retired, v_priced;
+
+  -- 2026-12-20 (#268): the thin-sale haircut runs on what this writer just priced, as fmv-recalc step 8 does
+  -- for its own rows. Before, an ASK_ONLY row (fmv = the lowest ask) stood uncut from this run (~10:45 PM PT)
+  -- until the daily haircut at 2:35 PM PT, so for ~16 h a day the page published the raw ask (All Day
+  -- $6,666 -> $3,666.30 every afternoon). Same function, same rules, same bid floors; only the timing moves.
+  BEGIN
+    SELECT h.rows_haircut, h.dollars_removed INTO v_cut, v_cut_dollars
+      FROM fmv_apply_thin_sale_haircut_for_editions(v_priced, false) h;
+  EXCEPTION WHEN OTHERS THEN
+    v_cut_error := SQLERRM;
+  END;
 
   v_finish := clock_timestamp();
   v_dur := (EXTRACT(EPOCH FROM (v_finish - v_start)) * 1000)::int;
@@ -165,7 +208,7 @@ BEGIN
   )
   VALUES (
     'ultimate-fmv-recalc-v1', v_start, v_finish,
-    v_total, v_inserted + v_retired, v_no_data, true,
+    v_total, v_inserted + v_retired, v_no_data, v_cut_error IS NULL,
     jsonb_build_object(
       'algo_version', 'ultimate-v1',
       'no_data', v_no_data,
@@ -173,6 +216,9 @@ BEGIN
       'sales_only', v_sales_only,
       'min_sale_ask', v_min,
       'retired_no_data', v_retired,
+      'haircut_rows', v_cut,
+      'haircut_dollars', v_cut_dollars,
+      'haircut_error', v_cut_error,
       'duration_ms', v_dur
     )
   );
@@ -261,8 +307,42 @@ SELECT _assert_eq(
   (SELECT days_since_sale::text || '|' || basis_days_since_sale::text FROM public.fmv_snapshots WHERE edition_id = :edU1::uuid AND algo_version='ultimate-v1' AND computed_at >= date_trunc('day', now())),
   '1|2', 'edU1: last sale 1 day ago (the special serial), basis 2 days (the model''s non-special sale)');
 SELECT _assert_eq(
-  (SELECT days_since_sale::text || '|' || basis_days_since_sale::text FROM public.fmv_snapshots WHERE edition_id = :edU3::uuid AND algo_version='ultimate-v1' AND computed_at >= date_trunc('day', now())),
+  (SELECT days_since_sale::text || '|' || basis_days_since_sale::text FROM public.fmv_snapshots WHERE edition_id = :edU3::uuid AND algo_version LIKE 'ultimate-v1%' AND computed_at >= date_trunc('day', now())),
   '10|10', 'edU3: the basis is never younger than the last sale (model 9 floor-counted vs a 9.6-day sale -> both 10)');
+
+-- ── 10. 2026-12-20 (#268): the haircut ran on exactly what this run priced, in the same run ──
+SELECT _assert_eq(
+  (SELECT array_to_string(ARRAY(SELECT u FROM unnest(ids) u ORDER BY u), ',') FROM public._haircut_calls),
+  '11111111-1111-1111-1111-111111111111,33333333-3333-3333-3333-333333333333',
+  'the haircut is handed exactly the priced editions (edU1, edU3), not the retired or no_data ones');
+SELECT _assert_eq(
+  (SELECT fmv_usd::text || '|' || algo_version FROM public.fmv_snapshots WHERE edition_id = :edU3::uuid ORDER BY computed_at DESC LIMIT 1),
+  '275.00|ultimate-v1_haircut', 'edU3 (ASK_ONLY at its $500 ask) is never published at the raw ask: cut in the same run');
+SELECT _assert_eq(
+  (SELECT fmv_usd::text FROM public.fmv_snapshots WHERE edition_id = :edU1::uuid AND algo_version = 'ultimate-v1' AND computed_at >= date_trunc('day', now())),
+  '1000', 'edU1 (a sale-backed price) is not cut');
+SELECT _assert_eq(
+  (SELECT ok::text || '|' || (extra->>'haircut_rows') || '|' || (extra->>'haircut_dollars') || '|' || coalesce(extra->>'haircut_error', 'null')
+     FROM public.pipeline_runs WHERE pipeline='ultimate-fmv-recalc-v1' ORDER BY started_at DESC LIMIT 1),
+  'true|1|225.00|null', 'pipeline_runs names the haircut it applied');
+
+-- ── 11. a same-day re-run replaces the renamed _haircut row; it does not stack a second one ──
+SELECT * FROM public.recalc_ultimate_fmv() \gset run2_
+SELECT _assert_eq(
+  (SELECT count(*)::text || '|' || max(fmv_usd)::text FROM public.fmv_snapshots
+    WHERE edition_id = :edU3::uuid AND algo_version LIKE 'ultimate-v1%' AND computed_at >= date_trunc('day', now())),
+  '1|275.00', 'edU3 holds exactly one TODAY ultimate-v1 row after a re-run');
+
+-- ── 12. a haircut failure keeps the prices and says so: ok=false + the error, never a silent ok=true ──
+INSERT INTO public._haircut_fail VALUES (true);
+SELECT * FROM public.recalc_ultimate_fmv() \gset run3_
+SELECT _assert_eq(
+  (SELECT ok::text || '|' || coalesce(extra->>'haircut_error', 'null')
+     FROM public.pipeline_runs WHERE pipeline='ultimate-fmv-recalc-v1' ORDER BY started_at DESC LIMIT 1),
+  'false|stub haircut failure', 'a failed haircut reports ok=false with its error');
+SELECT _assert_eq(
+  (SELECT fmv_usd::text || '|' || algo_version FROM public.fmv_snapshots WHERE edition_id = :edU3::uuid ORDER BY computed_at DESC LIMIT 1),
+  '500|ultimate-v1', 'the price is still written when the haircut fails (no lost run)');
 
 SELECT '✓ recalc_ultimate_fmv: all assertions passed' AS result;
 
