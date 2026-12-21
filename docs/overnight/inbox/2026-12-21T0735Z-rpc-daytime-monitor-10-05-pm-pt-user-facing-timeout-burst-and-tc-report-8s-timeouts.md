@@ -45,3 +45,12 @@ Baseline this tick: security invariants all `[]`; `detect_stalled_pipelines` `[]
   2. **All Day: REVERIFY 24 h → 72 h** (one constant in `app/api/cron/allday-lock-refresh-batch/route.ts`). ≈ 380k → ≈ 130k stamps/day; the readers' 7-day promise keeps 2.3× margin. Cost: a newly locked/unlocked All Day moment shows the old state up to 3 days instead of 1.
   3. **Structural: move the per-row check stamp out of the wide table** (a per-wallet `last_lock_walk_at` + stamp rows only on a flip). Removes ≈ 380k non-HOT writes/day with no freshness loss; touches the picker RPC, the readers' age check and the guard tests.
   - Not recommended: `ALTER TABLE … SET (fillfactor = 90)` — only new/rewritten pages get the space, so it needs a table rewrite (`VACUUM FULL`/`pg_repack`) of a 2.3 GB heap + 7.7 GB of indexes to take effect.
+
+## Option 1 re-checked (~12:10 PM PT, 12-21) — NOT a code-only change; do not ship it as one
+
+Two facts from the code rule out "only stamp Candy `last_seen_at` when it is older than N hours" as a drop-in:
+
+1. **The stamp is the retirement's evidence of presence.** `candy_retire_wallet_unseen(p_wallet, p_walk_started_at)` (20261108204117) deletes every Candy row of the wallet with `last_seen_at < p_walk_started_at`. A held card whose stamp was skipped would be **deleted** by the same complete walk that saw it — the fail-OPEN rule inverted.
+2. **The write is an upsert of the whole row** (`lib/candy/refresh-wallet.ts`, the `rows` map ~line 292 and the escrow rows ~343). `ON CONFLICT DO UPDATE` writes a new tuple even when every column is equal, so dropping `last_seen_at` from the payload alone saves no tuple and no index entries.
+
+What a real fix needs, together: (a) retirement keyed on the walk's explicit seen-id set (pass `text[]`, `DELETE … AND NOT (moment_id = ANY(p_seen))`) instead of the timestamp — a migration plus a pinned-function change; (b) a differential write — read the wallet's existing Candy rows first, upsert only new/changed rows, touch `last_seen_at` only past a throttle; (c) re-check the other `last_seen_at` readers (`lib/candy/edition-floor-listing.ts:58` `.gte("last_seen_at", since)`, `prune_stale_wmc`) against a coarser stamp. That is a design change, not tonight's lever. Options 2 (All Day REVERIFY 24 h → 72 h) and 3 stand as filed.
