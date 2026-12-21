@@ -3,9 +3,10 @@
 --
 -- WHY: pg_cron job 638 `rpc-chain-arrivals-seed` (`13 11 * * *` UTC = 3:13 AM PT, as postgres) runs
 --   `SET statement_timeout = '300s'; SELECT public.seed_saved_wallet_chain_arrivals();`
--- — the two-statement shape that makes a pg_cron command a TRANSACTION BLOCK and can freeze the scheduler
--- (CLAUDE.md, Database; docs/reference/database.md; __tests__/migration-cron-command-is-one-statement.test.ts guards
--- new migrations, this job predates it). It was killed at 300 s on 4 of its 7 runs this week. 20261220164741
+-- — the two-statement shape that runs a pg_cron command inside a TRANSACTION BLOCK (docs/reference/database.md,
+-- R108; harmless for a plain SELECT — 35 live jobs share the shape and are left alone — but
+-- __tests__/migration-cron-command-is-one-statement.test.ts bars it in new migrations). The move here is for the 600 s
+-- role budget. It was killed at 300 s on 4 of its 7 runs this week. 20261220164741
 -- (covering reads) cut the work: the one run since, 3:13 AM PT 12-21, took 90 s. That is ONE post-fix sample, so the
 -- 600 s role budget is kept as headroom, not as the fix.
 --
