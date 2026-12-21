@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~6:30 PM PT · Claude cloud chat · Board-liveness morning sweep moved out of the 3–5:30 AM PT IO window (Trevor: "Keep going"; inbox 12-20T1935Z)
+- pg_cron 288 `rpc-public-board-liveness-sweep` `28 0,6,11,20` → `28 0,6,14,20` (3:28 → 6:28 AM PT); 290 `rpc-capture-board-liveness-history` `51 0,6,11,20` → `51 0,6,14,20`. Migration `20261221022945`. Why: three mornings (12-18/19/20) of `public_board_slow_count` breaches from the 3:28 sweep that re-read fast later (25–306 ms).
+- Checked first: no cron run > 20 s starts 6:20–6:41 AM PT (2 days); sweep runs 13–65 s (16 runs), so it ends before leg 326 reads at 6:48 AM PT — which now reads a 20-minute-old sweep instead of a 3 h one. Widest gap between sweeps 9 h → 8 h, still inside the 600-minute probe window (ledger 20260830000303).
+- **Falsifier:** a `public_board_slow_count` breach from the 6:28 AM PT sweep that also re-reads slow later is a real board, not the window.
+- **Revert:** in the migration header.
+
 ### 2026-12-20 · ~6:01 PM PT · Claude cloud chat · candy-chain-sales: a refused walk keeps its progress and goes to the back of the queue (Trevor: "Keep going"; inbox 12-21T0135Z item 1)
 - **Why:** every run since 12-20 1:11 AM PT was `rate_limited` (17 of 18 collections refused, rows 0). 2022 Leadoff ICONs had 3,971 new signatures; the free Solana nodes refused it after ~21 `getTransaction` reads, its cursor was all-or-nothing so it never moved, and a refused collection kept its `chain_checked_at`, so the same head blocked every run.
 - **Fix (`lib/candy/chain-sales.ts`):** transactions read OLDEST FIRST; a walk cut short by a 429 or the budget parks every decoded fill, then moves the cursor over the unbroken settled run (never past an unread signature) and stamps `chain_checked_at`; a collection refused at its signature listing keeps its cursor and is stamped too. Non-429 failures still move nothing.
