@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server"
 import { createElement } from "react"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { readDegraded, boardVerdict, isBoardPage, discoverInsightsBoards } from "../scripts/lib/insights-degraded.mjs"
+import { readDegraded, boardVerdict, isBoardPage, discoverInsightsBoards, permanentlyRedirectedBoards } from "../scripts/lib/insights-degraded.mjs"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
 
@@ -85,6 +85,20 @@ describe("discoverInsightsBoards", () => {
     }
     expect(boards).toContain("parallel-premiums")
     expect(boards).toContain("autographs")
+  })
+  it("leaves out a board next.config.ts permanently redirects (retired), and only that kind", () => {
+    const cfg = `[
+      { source: "/insights/old-board", has: [{ type: "query", key: "c", value: "x" }], destination: "/a", permanent: true },
+      { source: "/insights/old-board", destination: "/b", permanent: true },
+      { source: "/insights/conditional", has: [{ type: "query", key: "c", value: "x" }], destination: "/c", permanent: true },
+      { source: "/insights/temporary", destination: "/d", permanent: false },
+    ]`
+    expect([...permanentlyRedirectedBoards(cfg)]).toEqual(["old-board"])
+    // live: the 12-21 retirement of the Pack Sniper board
+    const boards = discoverInsightsBoards(process.cwd())
+    const live = permanentlyRedirectedBoards(readFileSync(join(process.cwd(), "next.config.ts"), "utf8"))
+    for (const b of live) expect(boards).not.toContain(b)
+    expect(live.has("pack-sniper")).toBe(true)
   })
 })
 

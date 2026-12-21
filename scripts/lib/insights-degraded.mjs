@@ -3,15 +3,34 @@
 // Pure helpers for scripts/qa/insights-degraded-census.mjs, kept here so the parsing is unit-tested
 // (__tests__/qa-insights-degraded-census.test.ts) without a network.
 
-import { readdirSync, existsSync } from "node:fs"
+import { readdirSync, existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
-/** Every /insights board that has a page of its own — derived from the tree, never a list. */
+/**
+ * The /insights boards next.config.ts PERMANENTLY redirects with no condition — a plain
+ * `{ source: "/insights/<board>", …, permanent: true }` entry. Such a board is retired: its page.tsx
+ * stays on disk for the guards that read it, but no visitor reaches it (2026-12-21: /insights/pack-sniper
+ * 308s to the Packs tab, and the census read that 308 as a broken board, Smoke Tests red three deploys).
+ * A redirect with a `has`/`missing` condition does not retire the board: the plain path still renders.
+ */
+export function permanentlyRedirectedBoards(nextConfigSrc) {
+  const out = new Set()
+  const re = /\{\s*source:\s*"\/insights\/([a-z0-9-]+)"\s*,([^{}]*)\}/g
+  for (const m of nextConfigSrc.matchAll(re)) {
+    if (/permanent:\s*true/.test(m[2]) && !/\b(has|missing):/.test(m[2])) out.add(m[1])
+  }
+  return out
+}
+
+/** Every /insights board that has a page of its own — derived from the tree, never a list — minus retired ones. */
 export function discoverInsightsBoards(repoRoot) {
   const dir = join(repoRoot, "app", "insights")
+  const cfg = join(repoRoot, "next.config.ts")
+  const retired = existsSync(cfg) ? permanentlyRedirectedBoards(readFileSync(cfg, "utf8")) : new Set()
   return readdirSync(dir, { withFileTypes: true })
     .filter((e) => e.isDirectory() && !e.name.startsWith("[") && !e.name.startsWith("(") && existsSync(join(dir, e.name, "page.tsx")))
     .map((e) => e.name)
+    .filter((n) => !retired.has(n))
     .sort()
 }
 
