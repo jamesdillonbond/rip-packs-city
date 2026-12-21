@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~12:08 PM PT · Claude cloud thread · 🖥 code — `/sealed` share card, concierge board and the X launch-post image (Trevor: "Keep going")
+
+- **Share card:** new `app/api/og/sealed/route.tsx`, linked from the page's `og:image` and an explicit `twitter:image` (X reads that first). It shows the three products furthest above a verified MSRP across the games on the board, with the price date. If the board is off or any read fails, it renders text only and prints no figure. Added to the OG render sweep. `topAboveMsrp` lives in `lib/sealed/public-board-shape.ts`.
+- **Concierge:** `board: "sealed"` on the public-board tool, via new `lib/concierge/sealed-board.ts`. It takes `game` and the lists above_msrp / below_msrp / most_valuable / moving. It reads through the page's own gates: a game below the launch bar (Pokémon) returns `not_on_board` with the reason, and a failed read returns an error, never an empty list. 13 tests.
+- **X image:** `scripts/social/x-image.mjs --slot sealed --items <file>` draws the top-sales layout (`salesPage` gained an optional header and a per-card note). Launch draft and image are in `docs/social/posts/2026-12-21/`; not posted.
+- **Also:** corrected the `SEALED_PUBLIC` comment to the real flip time (~11:13 AM PT).
+- **Checked:** preflight 7/7 green.
+- **Revert:** `git revert` this commit (find it by message). The page falls back to its previous metadata.
+
 ### 2026-12-21 · ~11:45 AM PT · Claude Code cloud (attended, autonomous) · 🖥 code — tc-report waits 20 s for the report read, not 8 s (the wallet-summary lever)
 
 - **Why:** `get_wallet_tc_report` still hit the route's 8 s bound after the 10:12 AM PT one-pass fix (10:54 and 11:29 AM PT; 7 visitors in ~30 h). pgss holds PostgREST calls of it up to 25.3 s that completed after the route had already answered 503. The largest Top Shot wallet measured 44.0 s cold / 0.58 s warm: cold heap fetches on `wallet_moments_cache` (~62 % all-visible), not the plan — write-up in inbox `2026-12-21T0735Z` item 2.
