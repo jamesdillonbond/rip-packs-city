@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~12:30 PM PT · Claude cloud session · 🗄 migration — chain-arrivals seed job is one statement, as cron_heavy (Trevor: "Keep going")
+
+- **What:** migration `20261221202535_audit_20261221_chain_arrivals_seed_job_is_one_statement_as_cron_heavy`. pg_cron `rpc-chain-arrivals-seed` re-scheduled as `SELECT public.seed_saved_wallet_chain_arrivals()` owned by `cron_heavy` (600 s). Same name, same `13 11 * * *` UTC (3:13 AM PT). It is now job **1062** (was 638). `cron_heavy` was granted EXECUTE on the function (SECURITY DEFINER). anon and authenticated still cannot run it (asserted).
+- **Why:** the old command, `SET statement_timeout = '300s'; SELECT …`, is the two-statement shape that turns a pg_cron command into a transaction block (CLAUDE.md, Database). It was killed at 300 s on 4 of 7 runs this week. Yesterday's covering-read fix (20261220164741) is the real speed-up: 90 s at 3:13 AM PT today. That is one sample, so the 600 s budget is headroom. This closes handoff item 8 for job 638; job 889 was fixed earlier today.
+- **Watch:** 3:13 AM PT 12-22 — job 1062 `succeeded`.
+- **Revert:** `SET LOCAL ROLE cron_heavy; SELECT cron.unschedule('rpc-chain-arrivals-seed'); RESET ROLE;` then re-schedule the old command as `postgres` (verbatim in the migration's REVERT), and `REVOKE EXECUTE ON FUNCTION public.seed_saved_wallet_chain_arrivals() FROM cron_heavy;`
+
 ### 2026-12-21 · ~12:25 PM PT · Claude cloud session · 🗄 migration — Candy ghost purge runs as cron_heavy (Trevor: "Keep going")
 
 - **What:** migration `20261221202334_audit_20261221_candy_ghost_purge_job_runs_as_cron_heavy`. pg_cron `rpc-candy-wmc-ghost-purge` re-scheduled under `cron_heavy` (600 s): same name, same `10 9 * * *` UTC (1:10 AM PT), same function. It is now job **1061** (was 201). `cron_heavy` was granted EXECUTE on `purge_candy_wmc_ghost_rows()`; the function is SECURITY DEFINER, so no table grant was needed. anon and authenticated still cannot run it (the migration asserts this).
