@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~3:59 PM PT · Claude cloud session · 🗄 migration — Panini sales-analytics refresh moves off :02, the busiest minute (Trevor: "Keep going" / "Don't stop")
+
+- **What:** migration `20261221235714_audit_20261221_panini_sales_analytics_off_the_busiest_minute`. `rpc-panini-sales-analytics-refresh` `2,32` → `32,56 * * * *`; same name, command and role (cron_heavy). It is job **1063** now (was 984; a cron_heavy job is rescheduled under its own role).
+- **Why:** ready-queue "job 984 at :02" (P3, 4 nights). Same work every call, yet over 3 days (72 runs each) :02 ran p50 49 s / p90 137 s against :32's 32 s / 54 s. Other jobs' runtime in the 3-minute window, averaged per hour: :02 342 s (p90 640), :56 263 s (p90 420). Job 1046 at :54 is normally done by :56 (p90 73 s). Contention only; the 12-18 10 PM 544 s run was the fsync stall.
+- **Watch:** :56 p50 near :32's ~32 s over the next day.
+- **Revert:** `SET LOCAL ROLE cron_heavy; SELECT cron.unschedule('rpc-panini-sales-analytics-refresh'); SELECT cron.schedule('rpc-panini-sales-analytics-refresh', '2,32 * * * *', 'SELECT public.refresh_panini_sales_analytics();');`
+
 ### 2026-12-21 · ~3:51 PM PT · Claude cloud session · 🧪 test — eslint-ratchet leftover-report test no longer fails every clock sweep (Trevor: "Keep going" / "Don't stop")
 
 - **What:** `__tests__/eslint-ratchet-detector.test.ts` stamps the "old" report at a fixed 2020-01-01 instead of `Date.now() - 1 h`. Test file only.
