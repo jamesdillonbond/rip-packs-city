@@ -22,8 +22,8 @@ export const dynamic = "force-dynamic"
 
 // brand-exception: OG cards are rendered by satori, which cannot read CSS variables.
 const RED = "#E03A2F"
-const TILE_W = 196
-const TILE_H = 170
+const TILE_W = 244
+const TILE_H = 176
 const GAP = 12
 
 async function ownerLabel(wallet: string): Promise<string> {
@@ -85,17 +85,17 @@ export async function GET(req: NextRequest) {
           <div style={{ display: "flex", flexWrap: "wrap", gap: GAP, width: TILE_W * 3 + GAP * 2, alignContent: "flex-start" }}>
             {items.map((it, i) => (
               <div key={i} style={{ display: "flex", flexDirection: "column", width: TILE_W, height: TILE_H, borderRadius: 10, overflow: "hidden", background: "#1C1C1C", border: "1px solid rgba(255,255,255,0.08)" }}>
-                <div style={{ display: "flex", width: TILE_W, height: 112, alignItems: "center", justifyContent: "center", background: "#111" }}>
+                <div style={{ display: "flex", width: TILE_W, height: 128, alignItems: "center", justifyContent: "center", background: "#111" }}>
                   {art[i] ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={art[i] as string} width={112} height={112} style={{ objectFit: "contain" }} alt="" />
+                    <img src={art[i] as string} width={128} height={128} style={{ objectFit: "contain" }} alt="" />
                   ) : (
                     <div style={{ display: "flex", color: "rgba(255,255,255,0.25)", fontSize: 40, fontWeight: 900 }}>{i + 1}</div>
                   )}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", padding: "6px 8px" }}>
                   <div style={{ display: "flex", color: "#fff", fontSize: 17, fontWeight: 900, overflow: "hidden", whiteSpace: "nowrap" }}>
-                    {it.name.length > 20 ? `${it.name.slice(0, 19)}…` : it.name}
+                    {it.name.length > 24 ? `${it.name.slice(0, 23)}…` : it.name}
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", fontFamily: fam.mono, fontSize: 12, color: "rgba(255,255,255,0.6)" }}>
                     <span>{serialLabel(it) ?? ""}</span>
