@@ -30,9 +30,12 @@
 // transaction is recorded in `unknown_ix` (`TakeBidCore:multi_in_tx`), never priced. Any other 7Aru instruction name
 // is counted in `unknown_ix` so a new fill shape surfaces instead of disappearing.
 //
-// Honesty: a collection's cursor advances only behind a walk that read every new signature, fetched
-// every transaction it needed and landed every offer, inside the budget. A failed read fails the
-// collection (and the run); the next run re-reads the same range.
+// Honesty: a collection's cursor advances only over signatures that were read, needed no transaction
+// or had theirs decoded, and whose fills were offered first. A complete walk moves it to the newest
+// signature; since 2026-12-20 a walk cut short by a 429 refusal or the budget moves it over the
+// unbroken OLDEST-FIRST run it finished and no further, and sends the collection to the back of the
+// queue (chain_checked_at). Any other failed read fails the collection (and the run) and moves nothing;
+// the next run re-reads the same range.
 //
 // ⚠ ROTATION, not hourly coverage (measured 2026-11-24): the route runs hourly, but one run reaches only part of the
 // ~398 collections inside its budget — 24 h to 11-24 8:30 PM PT averaged 103 checked (23–176), `not_reached` ~295.
@@ -346,6 +349,7 @@ export async function runCandyChainSales(
     if (now() > deadline) { out.not_reached = rows.length - out.checked; break }
     out.checked++
     const rep: ChainSalesCollection = { address: c.address, name: c.name, sigs: 0, fetched: 0, fills: 0, offered: 0, error: null }
+    let stamped = false
     out.collections.push(rep)
     try {
       const walk = await newSignatures(doFetch, c.address, c.chain_sig_cursor, floorSec, urls)
@@ -364,7 +368,14 @@ export async function runCandyChainSales(
         if (s.error) throw new Error(`sales read: ${s.error.message}`)
         for (const r of (s.data ?? []) as Array<{ transaction_hash: string }>) known.add(r.transaction_hash)
       }
-      const todo = all.filter((s) => !known.has(s))
+      // 2026-12-20: OLDEST FIRST, so a walk cut short (a 429 refusal, or the budget) can still advance the
+      // cursor over the unbroken run it finished — see `settledUpTo` below. Before, one collection with
+      // 3,971 new signatures (2022 Leadoff ICONs) was refused after ~21 reads on every run from 12-20
+      // 1:11 AM PT, never advanced, and kept its place at the head of the queue, so 17 of every 18
+      // collections each run were refused behind it.
+      const oldestFirst = walk.sigs.slice().reverse()
+      const todo = oldestFirst.filter((s) => !s.err && !known.has(s.signature)).map((s) => s.signature)
+      const decoded = new Set<string>()
       const fills: ChainFill[] = []
       let next = 0
       let budgetHit = false
@@ -385,9 +396,15 @@ export async function runCandyChainSales(
           out.take_bids_seen += d.takeBids
           for (const u of d.unknownIx) if (!out.unknown_ix.includes(u)) out.unknown_ix.push(u)
           for (const f of d.fills) if (candyCollections.has(f.collection)) fills.push(f)
+          decoded.add(sig)
         }
       }
-      await Promise.all(Array.from({ length: Math.min(conc, todo.length) }, worker))
+      let workErr: unknown = null
+      try {
+        await Promise.all(Array.from({ length: Math.min(conc, todo.length) }, worker))
+      } catch (e) {
+        workErr = e
+      }
       out.tx_fetched += rep.fetched
       rep.fills = fills.length
       out.fills_seen += fills.length
@@ -405,6 +422,24 @@ export async function runCandyChainSales(
         if (error) throw new Error(`offer ${f.signature}: ${error.message}`)
         if (landed === true) { rep.offered++; out.fills_offered++ } else out.fills_known++
       }
+      const workMsg = workErr == null ? null : workErr instanceof Error ? workErr.message : String(workErr)
+      if (budgetHit || (workMsg != null && / 429$/.test(workMsg))) {
+        // Cut short by the budget or a refusal: every fill decoded so far is parked above, so the cursor may
+        // move over the unbroken oldest-first run of signatures that needed no read or were decoded — never
+        // past one still unread. The collection also goes to the back of the queue (chain_checked_at) so the
+        // next run starts elsewhere; its unread signatures are read on its next turn.
+        let settledUpTo: string | null = null
+        for (const s of oldestFirst) {
+          if (s.err || known.has(s.signature) || decoded.has(s.signature)) settledUpTo = s.signature
+          else break
+        }
+        const partial: Record<string, unknown> = { chain_checked_at: new Date(now()).toISOString() }
+        if (settledUpTo) partial.chain_sig_cursor = settledUpTo
+        const { error: pErr } = await db.from("candy_collections").update(partial).eq("address", c.address)
+        if (pErr) throw new Error(`cursor write: ${pErr.message}`)
+        stamped = true
+      }
+      if (workErr != null) throw workErr
       if (budgetHit) { rep.error = "budget"; out.not_reached = rows.length - out.checked + 1; break }
       // Every new signature read, every needed transaction decoded, every offer landed: advance.
       const patch: Record<string, unknown> = { chain_checked_at: new Date(now()).toISOString() }
@@ -413,8 +448,15 @@ export async function runCandyChainSales(
       if (uErr) throw new Error(`cursor write: ${uErr.message}`)
     } catch (e) {
       rep.error = e instanceof Error ? e.message : String(e)
-      if (/ 429$/.test(rep.error)) out.rate_limited++
-      else out.failed++
+      if (/ 429$/.test(rep.error)) {
+        out.rate_limited++
+        // A collection refused before any transaction read (its signature listing) keeps its cursor but
+        // moves to the back of the queue, so a refused head cannot block every run behind it.
+        if (!stamped) {
+          const { error: sErr } = await db.from("candy_collections").update({ chain_checked_at: new Date(now()).toISOString() }).eq("address", c.address)
+          if (sErr) { out.failed++; rep.error = `${rep.error}; queue stamp: ${sErr.message}` }
+        }
+      } else out.failed++
     }
   }
   // A refusal is not a failure of this lane (the range is re-read next run), but a run in which

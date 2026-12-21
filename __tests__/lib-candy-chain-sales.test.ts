@@ -249,14 +249,64 @@ describe("runCandyChainSales", () => {
     expect(r.ok).toBe(true)
     expect(r.rate_limited).toBe(1)
     expect(r.failed).toBe(0)
-    expect(state.updates.map((u) => u.address)).toEqual([COLL])
+    // 2026-12-20 re-pin: the refused collection is now stamped to the back of the queue — WITHOUT a cursor
+    // (it "keeps its cursor"); only the walked collection's cursor moves.
+    expect(state.updates.map((u) => u.address)).toEqual([COLL, OTHER])
+    expect(state.updates[1].patch).toEqual({ chain_checked_at: new Date(NOW).toISOString() })
   })
   it("a run in which every collection was refused is NOT ok", async () => {
     state.refuse = COLL
     const r = await runCandyChainSales(db(), { budgetMs: 60_000, now: () => NOW, fetchImpl: refusing as any, urls: [PUB, ARCH], concurrency: 2, retryBackoffMs: 0 })
     expect(r.ok).toBe(false)
     expect(r.error).toMatch(/rate_limited/)
-    expect(state.updates).toEqual([])
+    // 2026-12-20 re-pin: stamped to the back of the queue, cursor untouched.
+    expect(state.updates).toEqual([{ address: COLL, patch: { chain_checked_at: new Date(NOW).toISOString() } }])
+  })
+
+  // 2026-12-20: 2022 Leadoff ICONs had 3,971 new signatures; the nodes refused it after ~21 reads every run, its
+  // cursor never moved, and it stayed at the head of the queue — 17 of 18 collections refused per run from
+  // 1:11 AM PT. A walk cut short now advances over the unbroken OLDEST-FIRST run it finished, and no further.
+  describe("a walk cut short", () => {
+    const sig = (i: number) => `S${i}`
+    beforeEach(() => {
+      // newest first: S5 … S1, then the cursor
+      state.hist[COLL] = [5, 4, 3, 2, 1].map((i) => ({ signature: sig(i), blockTime: 100 + i })).concat([{ signature: "OLD", blockTime: 1 }])
+      state.txs = { S1: LIST.tx, S2: LIST.tx, S3: LIST.tx, S4: BUY.tx, S5: LIST.tx }
+    })
+    const refuseTx = (bad: Set<string>) => async (url: string, init: any) => {
+      const body = JSON.parse(init.body)
+      if (body.method === "getTransaction" && bad.has(body.params[0])) return new Response("slow down", { status: 429 })
+      return fetchImpl(url, init)
+    }
+    it("a refusal mid-walk advances the cursor to the last signature before the first unread one", async () => {
+      const r = await runCandyChainSales(db(), { budgetMs: 60_000, now: () => NOW, fetchImpl: refuseTx(new Set(["S3"])) as any, urls: [PUB, ARCH], concurrency: 1, retryBackoffMs: 0 })
+      expect(r.rate_limited).toBe(1)
+      expect(state.updates).toEqual([{ address: COLL, patch: { chain_checked_at: new Date(NOW).toISOString(), chain_sig_cursor: "S2" } }])
+      expect(state.txCalls).not.toContain("S4") // oldest first: S1, S2, then S3 refused
+    })
+    it("never moves past an unread signature, even when later ones were decoded (concurrency)", async () => {
+      // S2 refused while another worker decodes S3, S4 (a fill) — the cursor stops at S1; the fill is still parked
+      const r = await runCandyChainSales(db(), { budgetMs: 60_000, now: () => NOW, fetchImpl: refuseTx(new Set(["S2"])) as any, urls: [PUB, ARCH], concurrency: 3, retryBackoffMs: 0 })
+      expect(r.rate_limited).toBe(1)
+      expect(state.updates[0].patch.chain_sig_cursor).toBe("S1")
+      for (const p of state.parks) expect(p.p_signature).toBe("S4")
+    })
+    it("a fill decoded before the cut is parked BEFORE the cursor moves past it", async () => {
+      const r = await runCandyChainSales(db(), { budgetMs: 60_000, now: () => NOW, fetchImpl: refuseTx(new Set(["S5"])) as any, urls: [PUB, ARCH], concurrency: 1, retryBackoffMs: 0 })
+      expect(r.rate_limited).toBe(1)
+      expect(state.parks.map((p) => p.p_signature)).toEqual(["S4"])
+      expect(state.updates[0].patch.chain_sig_cursor).toBe("S4")
+    })
+    it("a refusal on the very first read stamps the queue and leaves the cursor alone", async () => {
+      await runCandyChainSales(db(), { budgetMs: 60_000, now: () => NOW, fetchImpl: refuseTx(new Set(["S1"])) as any, urls: [PUB, ARCH], concurrency: 1, retryBackoffMs: 0 })
+      expect(state.updates).toEqual([{ address: COLL, patch: { chain_checked_at: new Date(NOW).toISOString() } }])
+    })
+    it("a non-429 failure still moves nothing (a transaction no RPC returns)", async () => {
+      delete state.txs.S2
+      const r = await runCandyChainSales(db(), { budgetMs: 60_000, now: () => NOW, fetchImpl: fetchImpl as any, urls: [PUB, ARCH], concurrency: 1, retryBackoffMs: 0 })
+      expect(r.ok).toBe(false)
+      expect(state.updates).toEqual([])
+    })
   })
   // 2026-11-22 (review of 58fbec845): a sweep can fill two Candy collections in ONE transaction. The walk skips a
   // signature already queued, so the fill for the collection NOT being walked must be parked now or never.
