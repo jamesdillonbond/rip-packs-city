@@ -17,7 +17,7 @@ import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { NextRequest, NextResponse, after } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat";
-import { dispatchDueDealAlerts, dispatchTriggeredFmvAlerts, getOwnerChannelTargets } from "@/lib/alerts";
+import { dispatchDueDealAlerts, dispatchTriggeredFmvAlerts, dispatchWalletMoveAlerts, getOwnerChannelTargets } from "@/lib/alerts";
 import { runPackChaseDispatch, type PackChaseRunResult } from "@/lib/packs/chase-alerts";
 
 const supabaseAdmin = createClient(
@@ -150,14 +150,37 @@ async function run(req: NextRequest) {
     }
     const enqueuedChase = chase?.deliveries_written ?? 0;
 
+    // Whole-wallet alerts (2026-12-20). Null until the RPC answered — an absent
+    // leg is not zeros (same rule as the verdicts above).
+    let enqueuedWallet = 0;
+    let walletVerdict: Record<string, number | boolean> | null = null;
+    try {
+      const wm = await dispatchWalletMoveAlerts(3);
+      if ("error" in wm) {
+        ok = false;
+        errMsg = `${errMsg ? errMsg + "; " : ""}wallet: ${wm.error}`;
+      } else {
+        enqueuedWallet = wm.enqueued ?? 0;
+        walletVerdict = {};
+        for (const k of ["scanned", "eligible", "seeded", "quiet", "fired", "no_channel", "empty_wallet"] as const) {
+          const v = (wm as Record<string, unknown>)[k];
+          if (typeof v === "number" && Number.isFinite(v)) walletVerdict[`wallet_${k}`] = v;
+        }
+        if (typeof wm.stopped_early === "boolean") walletVerdict.wallet_stopped_early = wm.stopped_early;
+      }
+    } catch (e) {
+      ok = false;
+      errMsg = `${errMsg ? errMsg + "; " : ""}wallet threw: ${e instanceof Error ? e.message : String(e)}`;
+    }
+
     try {
       // supabase-js RESOLVES with { error } rather than throwing, so an
       // un-destructured await dropped a failed log write without a trace.
       const { error: logError } = await supabaseAdmin.rpc("log_pipeline_run", {
         p_pipeline: PIPELINE_NAME,
         p_started_at: startedAt,
-        p_rows_found: enqueuedDeal + enqueuedFmv + enqueuedChase,
-        p_rows_written: enqueuedDeal + enqueuedFmv + enqueuedChase,
+        p_rows_found: enqueuedDeal + enqueuedFmv + enqueuedChase + enqueuedWallet,
+        p_rows_written: enqueuedDeal + enqueuedFmv + enqueuedChase + enqueuedWallet,
         p_rows_skipped: 0,
         p_ok: ok,
         p_error: errMsg,
@@ -178,6 +201,7 @@ async function run(req: NextRequest) {
                 enqueued_chase: chase.deliveries_written,
               }
             : {}),
+          ...(walletVerdict ? { enqueued_wallet: enqueuedWallet, ...walletVerdict } : {}),
           duration_ms: Date.now() - startedMs,
         },
       });

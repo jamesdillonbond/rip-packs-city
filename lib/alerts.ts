@@ -186,6 +186,31 @@ export async function dispatchTriggeredFmvAlerts(max = 200) {
   return data as { scanned: number; eligible?: number; enqueued: number; suppressed_unchanged?: number; rearmed?: number };
 }
 
+// Whole-wallet alerts (2026-12-20, Trevor: "Alerts on a whole wallet"). One
+// wallet_move_alerts row per saved wallet; public.dispatch_wallet_move_alerts checks
+// each at most once every 20 h against the FMV the reader was last told about, and
+// enqueues ONE 'wallet_move' delivery per verified channel when anything held moved
+// by move_pct or more. See supabase/migrations/*_audit_20261220_wallet_move_alerts.sql.
+// p_max is small on purpose: a cold whale wallet took 11.6 s to baseline, and the
+// function also stops starting new wallets after 12 s (`stopped_early`).
+export async function dispatchWalletMoveAlerts(max = 3) {
+  const { data, error } = await (supabase as any).rpc("dispatch_wallet_move_alerts", {
+    p_max: max,
+  });
+  if (error) return { error: error.message };
+  return data as {
+    scanned: number;
+    eligible?: number;
+    seeded?: number;
+    quiet?: number;
+    fired?: number;
+    enqueued: number;
+    no_channel?: number;
+    empty_wallet?: number;
+    stopped_early?: boolean;
+  };
+}
+
 // Atomically claim a batch of pending deliveries for one channel (status ->
 // 'sending'). A per-channel sender drains this, then marks each row.
 export async function claimPendingDeliveries(channel: Channel, max = 50) {
@@ -290,15 +315,44 @@ export interface FmvPayload {
   confidence: string | null;
 }
 
+// One Moment edition in a wallet that moved since the reader was last told about it.
+export interface WalletMover {
+  collection_id: string;
+  edition_key: string;
+  player_name: string | null;
+  set_name: string | null;
+  tier: string | null;
+  qty: number;
+  from_usd: number;
+  to_usd: number;
+  pct: number;
+  since: string | null;
+}
+
+// 'wallet_move' payload (dispatch_wallet_move_alerts). `movers` holds at most 10,
+// biggest dollar move first; `movers_count` is the full count.
+export interface WalletMovePayload {
+  alert_id: string;
+  wallet_addr: string;
+  label: string | null;
+  move_pct: number;
+  movers_count: number;
+  up_count: number;
+  net_usd: number | null;
+  value_usd: number | null;
+  collections_held: Array<{ slug: string; moments: number }>;
+  movers: WalletMover[];
+}
+
 export interface Delivery {
   id: string;
   owner_key: string;
   channel: Channel;
   channel_user_id: string;
-  alert_kind: "deal" | "fmv" | "pack_digest";
+  alert_kind: "deal" | "fmv" | "pack_digest" | "wallet_move";
   subject_key: string | null;
   dedup_bucket: string | null;
-  payload: DealPayload | FmvPayload | Record<string, unknown>;
+  payload: DealPayload | FmvPayload | WalletMovePayload | Record<string, unknown>;
   status: string;
   attempts: number;
 }

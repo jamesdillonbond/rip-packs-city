@@ -7,7 +7,11 @@
 // Pure formatting — no DB, no network. Safe to import anywhere server-side.
 
 import { emailBrandHeader } from "@/lib/emails/brand";
-import type { Delivery, DealPayload, FmvPayload } from "@/lib/alerts";
+import type { Delivery, DealPayload, FmvPayload, WalletMovePayload } from "@/lib/alerts";
+import {
+  moverHref, moverMove, moverSubline, moverTitle, walletHref, walletLabel,
+  walletMoveHeadline, walletMoveMore, walletMoveSummary,
+} from "@/lib/alerts/wallet-move-format";
 import { marketplaceMomentUrl } from "@/lib/collections";
 import { askAgeHours, askStampKind, fmtAskAge, isAskStale } from "@/lib/market/ask-freshness";
 import { usdSignFirst } from "@/lib/usd-format"
@@ -26,6 +30,10 @@ function isFmv(d: Delivery): d is Delivery & { payload: FmvPayload } {
 // Pack-chase watch fired (lib/packs/chase-alerts.ts). 'pack_digest' is the outbox kind.
 function isPackChase(d: Delivery): d is Delivery & { payload: PackChasePayload } {
   return d.alert_kind === "pack_digest" && typeof (d.payload as { dist_id?: unknown })?.dist_id === "string";
+}
+// Whole-wallet alert (dispatch_wallet_move_alerts, 2026-12-20).
+function isWalletMove(d: Delivery): d is Delivery & { payload: WalletMovePayload } {
+  return d.alert_kind === "wallet_move" && Array.isArray((d.payload as { movers?: unknown })?.movers);
 }
 function tierWord(t: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
@@ -254,6 +262,20 @@ export function buildTelegramMessage(deliveries: Delivery[], now: Date = new Dat
     }
   }
 
+  for (const d of deliveries.filter(isWalletMove)) {
+    const p = d.payload;
+    if (lines.length) lines.push("");
+    lines.push(`📈 <b>${esc(walletMoveHeadline(p))}</b>\n${esc(walletMoveSummary(p))}`);
+    for (const m of p.movers) {
+      const href = moverHref(m);
+      const title = esc(moverTitle(m));
+      const sub = moverSubline(m);
+      lines.push(`\n${href ? `<a href="${href}">${title}</a>` : title}${sub ? `\n${esc(sub)}` : ""}\n${esc(moverMove(m))}`);
+    }
+    const more = walletMoveMore(p);
+    lines.push(`\n${more ? `${esc(more)} · ` : ""}<a href="${walletHref(p)}">Open ${esc(walletLabel(p))} ↗</a>`);
+  }
+
   const chases = deliveries.filter(isPackChase);
   if (chases.length) {
     if (lines.length) lines.push("");
@@ -319,6 +341,21 @@ export function buildDiscordEmbeds(deliveries: Delivery[], now: Date = new Date(
         ],
         footer: { text: "Rip Packs City · /alerts to manage" },
       });
+    } else if (isWalletMove(d)) {
+      const p = d.payload;
+      const rows = p.movers.map((m) => {
+        const href = moverHref(m);
+        const sub = moverSubline(m);
+        return `${href ? `[${moverTitle(m)}](${href})` : moverTitle(m)}${sub ? ` · ${sub}` : ""}\n${moverMove(m)}`;
+      });
+      const more = walletMoveMore(p);
+      embeds.push({
+        title: walletMoveHeadline(p),
+        url: walletHref(p),
+        description: [walletMoveSummary(p), "", ...rows, ...(more ? ["", more] : [])].join("\n").slice(0, 4000),
+        color: RPC_RED,
+        footer: { text: "Rip Packs City · /alerts to manage" },
+      });
     } else if (isPackChase(d)) {
       const p = d.payload;
       embeds.push({
@@ -343,12 +380,15 @@ export function buildEmailMessage(deliveries: Delivery[], now: Date = new Date()
   const deals = deliveries.filter(isDeal);
   const fmvs = deliveries.filter(isFmv);
   const chases = deliveries.filter(isPackChase);
-  const total = deals.length + fmvs.length + chases.length;
+  const wallets = deliveries.filter(isWalletMove);
+  const total = deals.length + fmvs.length + chases.length + wallets.length;
 
   const subject =
-    chases.length && !deals.length && !fmvs.length
+    wallets.length === 1 && !deals.length && !fmvs.length && !chases.length
+      ? walletMoveHeadline(wallets[0].payload)
+      : chases.length && !deals.length && !fmvs.length && !wallets.length
       ? `${chases.length} pack chase alert${chases.length === 1 ? "" : "s"} from Rip Packs City`
-      : deals.length && !fmvs.length && !chases.length
+      : deals.length && !fmvs.length && !chases.length && !wallets.length
       ? `${deals.length} new deal${deals.length === 1 ? "" : "s"} match your Rip Packs City alert`
       : `${total} Rip Packs City alert${total === 1 ? "" : "s"}`;
 
@@ -414,16 +454,47 @@ export function buildEmailMessage(deliveries: Delivery[], now: Date = new Date()
     })
     .join("");
 
+  const walletBlocks = wallets
+    .map((d) => {
+      const p = d.payload;
+      const rows = p.movers
+        .map((m) => {
+          const href = moverHref(m);
+          const title = esc(moverTitle(m));
+          const sub = moverSubline(m);
+          const up = Number(m.pct) > 0;
+          return `
+        <tr>
+          <td style="padding:10px 0;border-bottom:1px solid #27272a;">
+            ${href ? `<a href="${href}" style="color:#fafafa;font-weight:700;text-decoration:none;font-size:15px;">${title}</a>` : `<span style="color:#fafafa;font-weight:700;font-size:15px;">${title}</span>`}
+            ${sub ? `<div style="color:rgba(255,255,255,0.5);font-size:12px;margin-top:2px;">${esc(sub)}</div>` : ""}
+          </td>
+          <td style="padding:10px 0;border-bottom:1px solid #27272a;text-align:right;white-space:nowrap;">
+            <div style="color:${up ? "#34d399" : "#f87171"};font-weight:800;font-family:ui-monospace,Menlo,monospace;">${esc(moverMove(m))}</div>
+          </td>
+        </tr>`;
+        })
+        .join("");
+      const more = walletMoveMore(p);
+      return `<div style="margin-top:16px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:rgba(255,255,255,0.5);font-weight:700;">${esc(walletLabel(p))}</div>
+          <div style="color:rgba(255,255,255,0.7);font-size:13px;margin-top:4px;">${esc(walletMoveHeadline(p))} · ${esc(walletMoveSummary(p))}</div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>
+          <div style="margin-top:8px;font-size:12px;">${more ? `<span style="color:rgba(255,255,255,0.5);">${esc(more)} · </span>` : ""}<a href="${walletHref(p)}" style="color:#e55a4c;font-weight:700;text-decoration:none;">Open ${esc(walletLabel(p))} ↗</a></div>
+          <div style="color:rgba(255,255,255,0.45);font-size:11px;margin-top:4px;">Prices are Rip Packs City FMV per Moment, compared with the last time we told you about each one.</div>`;
+    })
+    .join("");
+
   const html = `<!doctype html><html><head><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head><body style="margin:0;background:#0a0a0a;color:#fafafa;font-family:-apple-system,Segoe UI,Roboto,sans-serif;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#18181b;border:1px solid #27272a;border-radius:14px;">
         <tr><td style="padding:28px 28px 8px 28px;">
-          ${emailBrandHeader({ subtitle: "Deal alert" })}
+          ${emailBrandHeader({ subtitle: wallets.length && total === wallets.length ? "Wallet alert" : "Deal alert" })}
           <h1 style="margin:0 0 4px 0;font-size:22px;">${esc(subject)}</h1>
         </td></tr>
         <tr><td style="padding:8px 28px 24px 28px;">
           ${deals.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${dealRows}</table>` : ""}
           ${chases.length ? `<div style="margin-top:16px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:rgba(255,255,255,0.5);font-weight:700;">Pack chase</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${chaseRows}</table>` : ""}
+          ${wallets.length ? walletBlocks : ""}
           ${fmvs.length ? `<div style="margin-top:16px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:rgba(255,255,255,0.5);font-weight:700;">FMV alerts</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${fmvRows}</table>` : ""}
           <p style="margin:22px 0 0 0;text-align:center;">
             <a href="${SITE}/alerts" style="color:rgba(255,255,255,0.55);font-size:12px;text-decoration:underline;">Manage your alerts</a>
@@ -452,6 +523,17 @@ export function buildEmailMessage(deliveries: Delivery[], now: Date = new Date()
   for (const d of fmvs) {
     const p = d.payload;
     textLines.push(`• ${p.player_name || p.edition_key} — ask ${money(p.lowest_ask)} / FMV ${money(p.current_fmv)}`);
+  }
+  for (const d of wallets) {
+    const p = d.payload;
+    textLines.push(`${walletMoveHeadline(p)} (${walletMoveSummary(p)})`);
+    for (const m of p.movers) {
+      const sub = moverSubline(m);
+      textLines.push(`• ${moverTitle(m)}${sub ? ` (${sub})` : ""} — ${moverMove(m)}`);
+    }
+    const more = walletMoveMore(p);
+    if (more) textLines.push(more);
+    textLines.push(`  Open ${walletLabel(p)}: ${walletHref(p)}`);
   }
   for (const d of chases) {
     const p = d.payload;

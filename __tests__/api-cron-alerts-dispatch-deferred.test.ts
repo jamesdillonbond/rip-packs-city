@@ -23,9 +23,11 @@ vi.mock("next/server", async (importOriginal) => {
 
 const dealMock = vi.hoisted(() => vi.fn())
 const fmvMock = vi.hoisted(() => vi.fn())
+const walletMock = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/alerts", () => ({
   dispatchDueDealAlerts: dealMock,
   dispatchTriggeredFmvAlerts: fmvMock,
+  dispatchWalletMoveAlerts: walletMock,
   getOwnerChannelTargets: async () => [],
 }))
 
@@ -56,6 +58,10 @@ beforeEach(() => {
   fmvMock.mockReset()
   chaseMock.mockReset()
   chaseMock.mockResolvedValue(QUIET_CHASE)
+  // 2026-12-20: the whole-wallet leg, quiet by default so the cases above keep
+  // measuring only their own legs.
+  walletMock.mockReset()
+  walletMock.mockResolvedValue({ scanned: 0, eligible: 0, enqueued: 0, stopped_early: false })
   rpcMock.mockReset()
   rpcMock.mockResolvedValue({ data: null, error: null })
 })
@@ -283,5 +289,37 @@ describe("/api/cron/alerts-dispatch — deferred dispatch body", () => {
     expect(p.p_ok).toBe(false)
     expect(p.p_error).toBe("chase threw: pack_chase_watches: boom")
     expect(p.p_extra).not.toHaveProperty("chase_watches_scanned")
+  })
+
+  // ── Whole-wallet leg (2026-12-20) ─────────────────────────────────────────────
+  it("wallet leg: its enqueued rows count, and its verdict keys are logged under wallet_*", async () => {
+    dealMock.mockResolvedValue({ enqueued: 1 })
+    fmvMock.mockResolvedValue({ enqueued: 0 })
+    walletMock.mockResolvedValue({ scanned: 3, eligible: 5, seeded: 1, quiet: 1, fired: 1, enqueued: 2, no_channel: 0, empty_wallet: 0, stopped_early: true })
+    const p = await drive()
+    expect(p.p_ok).toBe(true)
+    expect(p.p_rows_written).toBe(3)
+    expect(p.p_extra).toMatchObject({ enqueued_wallet: 2, wallet_scanned: 3, wallet_eligible: 5, wallet_fired: 1, wallet_stopped_early: true })
+  })
+
+  it("wallet leg returning { error } fails the run and says so; deal/fmv still logged", async () => {
+    dealMock.mockResolvedValue({ enqueued: 1 })
+    fmvMock.mockResolvedValue({ enqueued: 0 })
+    walletMock.mockResolvedValue({ error: "canceling statement due to statement timeout" })
+    const p = await drive()
+    expect(p.p_ok).toBe(false)
+    expect(p.p_error).toContain("wallet: canceling statement")
+    // An unanswered leg carries NO wallet keys rather than zeros.
+    expect(p.p_extra).not.toHaveProperty("enqueued_wallet")
+    expect(p.p_extra).not.toHaveProperty("wallet_scanned")
+  })
+
+  it("wallet leg throwing fails the run with 'wallet threw'", async () => {
+    dealMock.mockResolvedValue({ enqueued: 0 })
+    fmvMock.mockResolvedValue({ enqueued: 0 })
+    walletMock.mockRejectedValue(new Error("boom"))
+    const p = await drive()
+    expect(p.p_ok).toBe(false)
+    expect(p.p_error).toContain("wallet threw: boom")
   })
 })
