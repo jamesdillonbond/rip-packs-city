@@ -192,3 +192,7 @@ Left out on purpose:
 - **30th Celebration:** our catalogue does not have all 30 of the study's "Classic Collection" cards (no Charizard; 18 are filed as "Rare"), and the study could not measure the RGB Rares. Entering only the rarities that match would understate the set.
 - **Prismatic Evolutions:** most of its value is in Poké Ball and Master Ball pattern reverse holos, which a hits-only number would leave out.
 - **Black Bolt / White Flare:** our catalogue's counts are right (69 and 70 Illustration Rares, confirmed by the study), but the study opened about 350 packs per set, about 700 combined. That is under the 1,000-pack rule, so these sets stay out until a larger study exists.
+
+### Pokémon Center ETBs — 2026-12-21 ~7:22 AM PT
+
+Seven Pokémon Center-exclusive ETBs are verified at $59.99 from the store's own listing (read in Trevor's Chrome). Pokémon's launch bar is now 44 of 70 (63%); 75% needs 53. Page 2 of the store's ETB search was refused for unusual activity, so eight Pokémon Center ETBs are still unread: Prismatic Evolutions, Journey Together, Destined Rivals, Mega Lucario, Phantasmal Flames, Ascended Heroes, 30th Celebration and Delta Reign. Reading them gives 52 of 70, one short; one more standard product with a publisher or distributor price is needed on top.
