@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~4:05 PM PT · Claude cloud session · 🧪 test — trophy-case share test no longer races the 5 s card deadline (Trevor: "Keep going" / "Don't stop")
+
+- **What:** `__tests__/trophy-challenge-case-share.test.tsx` mocks `serveStoredCard` to call the render directly. Test file only; no app code changes.
+- **Why:** the 9:58 AM PT `Clock sweep` run went red on "?case= draws the ENTRY's Moments" at sample 5 only. That test reads no clock. The route races the satori render against `OG_CARD_DEADLINE_MS` (5 s) and serves the art-less fallback when the render loses, so a slow cold render under full-suite load fails the test. At the same offset in isolation it passes 3/3. Proof with a planted 5.2 s render: fails without the mock, passes with it. The store's own race stays covered in `og-card-store.test.ts`.
+- **Revert:** delete the `vi.mock("@/lib/og/card-store", …)` block.
+
 ### 2026-12-21 · ~3:45 PM PT · Claude cloud session · 🗄 migration — pack-pull id-neighbours job every 6 h, off its kill hours (Trevor: "Keep going" / "Don't stop")
 
 - **What:** migration `20261221234355_audit_20261221_pack_pulls_id_neighbours_every_6h_off_the_kill_hours`. Job 633 `rpc-pack-pulls-id-neighbours` moved from `4 */3 * * *` to `4 3-21/6 * * *` UTC (7:04 PM, 1:04 AM, 7:04 AM and 1:04 PM PT). It is a schedule-only change: same job id, command and role.
