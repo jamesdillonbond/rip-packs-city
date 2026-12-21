@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~9:15 PM PT · Claude cloud thread · 🖥 code — `/sealed` added to the proxy public list, so flipping `SEALED_BOARD_PUBLIC` is the only launch step (Trevor: "Yes do it all")
+
+- **Found live:** `/sealed` 307ed signed-out visitors to `/login?next=/sealed`, because the proxy is deny-by-default. The page itself still 404s until the env var is set.
+- **Fix:** `isPublicPath("/sealed")` is now true (exact path only), with a test.
+- **Checks:** tree-walking and proxy guards 404/406 green. The 2 reds are the wallet-alerts session's own queued fixes (ledger 12-20, `a1d8170`), left alone at their request.
+- **Revert:** find the commit by message "Proxy: /sealed public path".
+
 ### 2026-12-20 · ~9:06 PM PT · Claude cloud thread · 🗄 migration + ⚡ edge fn + 🧹 data — release-date stamp fix (a run after midnight UTC dated 689 Pokémon catch-all products "2026-12-20"), singles only for real recent sets, Ball-pattern rarity bucket (Trevor: "Yes do it all")
 
 - **Found by my own manual Pokémon pass** (~9:05 PM PT, run to fill singles now instead of tomorrow):
