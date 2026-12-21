@@ -132,6 +132,9 @@ export const STATIC_SITEMAP_PAGES: ReadonlyArray<{
   { path: '/teams',                            changeFrequency: 'weekly',  priority: 0.6 },
   // 2026-11-26: the coverage map (app/leagues/page.tsx) — every league and brand, and where its cards live.
   { path: '/leagues',                          changeFrequency: 'weekly',  priority: 0.6 },
+  // 2026-12-21: the physical sealed-product board (app/sealed/page.tsx), public since Trevor's OK that day.
+  // It shows only games that clear the verified-MSRP launch bar, and answers 404 if none do.
+  { path: '/sealed',                           changeFrequency: 'daily',   priority: 0.6 },
   // /nba/fast-break added 2026-08-01: public (proxy.ts) and the header comment
   // at the top of this file had claimed it was covered since the file was
   // written — it never was. /pricing was added the same day and REMOVED

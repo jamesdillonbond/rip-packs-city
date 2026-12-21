@@ -98,6 +98,7 @@ const PAGES: PageCheck[] = [
   { path: "/insights/new-collectors", name: "insights · new collectors" },
   { path: "/insights/whales", name: "insights · whale watch" },
   { path: "/insights/pulls", name: "insights · pulls" },
+  { path: "/sealed", name: "sealed · market vs msrp" },
   { path: "/insights/offer-spread", name: "insights · offer spread" },
   { path: "/insights/pack-drops", name: "insights · pack drops" },
   { path: "/insights/pack-reality", name: "insights · pack reality" },
