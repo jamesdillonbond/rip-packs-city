@@ -12,6 +12,25 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~9:06 PM PT · Claude cloud thread · 🗄 migration + ⚡ edge fn + 🧹 data — release-date stamp fix (a run after midnight UTC dated 689 Pokémon catch-all products "2026-12-20"), singles only for real recent sets, Ball-pattern rarity bucket (Trevor: "Yes do it all")
+
+- **Found by my own manual Pokémon pass** (~9:05 PM PT, run to fill singles now instead of tomorrow):
+  - `groupReleaseDate` compared TCGCSV's stamp (its snapshot date, 12-20) with the RUN date (12-21 UTC), so 13 catch-all groups (689 products) got a release date of 2026-12-20.
+  - The nightly runs finish before midnight UTC, so they had not hit it.
+  - No release alert fired: none of those products has an MSRP.
+- **Data repair:**
+  - `group_published_on` reset to NULL on those 689 rows, matching the nightly state.
+  - 988 singles deleted from the 14 old groups (POP Series, trainer kits, promos, 2004–2009) that the raw stamp let in.
+  - Now 3,228 singles in 19 sets, Prismatic Evolutions through ME06.
+- **Fix:** `groupReleaseDate(publishedOn, snapshotDate, now)` drops both dates; singles use `singlesGroupEligible` (a real release date within 730 days). Tests added.
+- **Migration `20261221050411_audit_20261220_tcg_readers_ball_pattern_bucket`:** Master and Poké Ball pattern cards now get their own "(Ball pattern)" bucket.
+  - Prismatic Evolutions Common average went .05 → /bin/bash.12; the pattern Commons average .59.
+  - Body-only change; anon false re-checked.
+- **Edge fn:** `ingest-tcgcsv-sealed` redeployed from this commit.
+- **Revert:**
+  - Re-apply both readers from `20261221041958`.
+  - Revert the code commit by message "TCGCSV release-date stamp".
+
 ### 2026-12-20 · ~8:55 PM PT · Claude cloud thread · 🗄 migration + 🖥 code + ⚡ edge fn — sealed board built (OFF), Pokémon singles prices kept nightly, per-set singles value and a pack-EV reader that waits on pull rates (Trevor: "Yes do it all")
 
 - **Public sealed board `/sealed` (OFF):** 404 and noindex until `SEALED_BOARD_PUBLIC=1`, his call on showing TCGplayer (TCGCSV) prices publicly.
