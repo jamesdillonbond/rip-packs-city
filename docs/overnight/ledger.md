@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~3:45 PM PT · Claude cloud session · 🗄 migration — pack-pull id-neighbours job every 6 h, off its kill hours (Trevor: "Keep going" / "Don't stop")
+
+- **What:** migration `20261221234355_audit_20261221_pack_pulls_id_neighbours_every_6h_off_the_kill_hours`. Job 633 `rpc-pack-pulls-id-neighbours` moved from `4 */3 * * *` to `4 3-21/6 * * *` UTC (7:04 PM, 1:04 AM, 7:04 AM and 1:04 PM PT). It is a schedule-only change: same job id, command and role.
+- **Why:** the job was killed on 10 of 56 runs in 7 days. Over 14 days the kills fell at hours 0, 6 and 12 UTC (10 kills) against 1 at the four hours kept. The work is small, about 58 names and 76 clears per ~73 h, but each run re-derives all 6,027 inferred names through a non-inlined function (about 175k buffers a run). The change halves its IO and keeps it out of the 4 PM and 10 PM PT windows. A new name now waits up to 6 h instead of 3 h. The cadence watch (543 min) covers the 360 min gap.
+- **Watch:** the 7:04 PM PT run tonight succeeds.
+- **Revert:** `SELECT cron.alter_job(633, schedule := '4 */3 * * *');`
+
 ### 2026-12-21 · ~12:26 PM PT · Claude cloud thread · 🖥 code — concierge links keep a page's query string (`/sealed?game=lorcana`) (Trevor: "Keep going")
 
 - **Found live:** in a signed-out concierge check on `/sealed`, the answer to "which Lorcana boxes are furthest above MSRP, and Pokémon?" was correct (the Lorcana list, and Pokémon refused with its 63% reason). But its link to `/sealed?game=lorcana` rendered as "/sealed" plus plain "?game=lorcana": the bare-path rule in `lib/concierge/rich-text.ts` stopped at "?".
