@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~11:13 AM PT · Claude cloud thread · 🖥 code — `/sealed` linked from the Packs menu, footer, /insights hub and llms.txt (Trevor: "Yes do it all")
+
+- **Shipped:** new `SEALED_PUBLIC = true` in `lib/launch-flags.ts`, the link-side twin of the runtime `SEALED_BOARD_PUBLIC` env var (client components can't read a server env var). It drives the "Sealed vs MSRP" item in the IA Packs group (`lib/ia.ts`, which feeds the top nav, mobile nav and footer), a hub card on `/insights`, and a `/sealed` line in `public/llms.txt`.
+- **Checked:** related tests (973) and tsc green; preflight steps through the tree-walking guards green (the component-coverage step was left to CI).
+- **Revert:** set `SEALED_PUBLIC = false` and push, or `git revert` this commit (find it by message).
+
 ### 2026-12-21 · ~10:49 AM PT · Claude Code cloud (attended, autonomous) · 🗄 migration + 🖥 code — stored-media host census is a twice-daily snapshot, not a 15-minute scan
 
 - **What:** `get_stored_media_hosts()` (read by `/api/cron/data-integrity`) ran the full 19-column URL census on every call. An external caller hits the route every 15 min, so it ran ~97×/day: 78k buffers and 46k cold reads per call, 9.5 s mean against the route's 6 s bound (most answers never read; the abort does not cancel the statement). ~4.5 M disk reads/day.
