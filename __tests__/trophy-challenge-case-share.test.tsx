@@ -34,6 +34,17 @@ vi.mock("@/lib/og/img-data", () => ({
   },
 }))
 vi.mock("next/link", () => ({ default: ({ children, ...p }: any) => <a {...p}>{children}</a> }))
+// ⚠ THE STORE IS NOT THIS FILE'S SUBJECT — THE CARD IS (2026-12-21). The route serves through
+// serveStoredCard, which races the satori render against OG_CARD_DEADLINE_MS (5 s) and answers the
+// art-less fallback when the render loses. A cold render under a loaded full-suite run can take
+// longer than that, so "?case= draws the ENTRY's Moments" failed once in the 12-21 clock sweep
+// (sample 5 only) and passes 3/3 at that same clock in isolation: a load race, not the clock. The
+// store's own race, freshness and fallback are pinned in __tests__/og-card-store.test.ts. Here the
+// render runs directly, so each assertion reads what the card DRAWS, never which side won a timer.
+vi.mock("@/lib/og/card-store", async (orig) => ({
+  ...(await orig<typeof import("@/lib/og/card-store")>()),
+  serveStoredCard: (opts: { render: () => Promise<Response> }) => opts.render(),
+}))
 
 import { pickChallengeEntry } from "@/lib/trophy/public-challenge-case"
 import { challengeCaseOgPath, challengeCaseSharePath, isChallengeSlug } from "@/lib/trophy/challenge-link"
