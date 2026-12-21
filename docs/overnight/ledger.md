@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~8:09 PM PT · Claude cloud thread · 🖥 code (CI) — Smoke Tests green again: the board census no longer counts a retired, permanently redirected /insights board as broken (Trevor: "Yes do it all")
+
+- **Why red:** Smoke Tests had failed on three production deploys (b93ddc3, 58a5396, 3437d58). The cause: `/insights/pack-sniper` now 308s by design (the Pack Sniper fold-in), and `insights-degraded-census` read the 308 as "1 not 200".
+- **Fix:** `discoverInsightsBoards` now leaves out any board that `next.config.ts` permanently redirects with no `has`/`missing` condition (`permanentlyRedirectedBoards`). The page file stays on disk for its guards. A test pins the rule and the live pack-sniper case.
+- **Verified:** run against production, the census reports 54 asked, 54 ok, 0 not 200. Exit 0.
+- **Revert:** find the commit by message "Board census skips retired boards".
+
 ### 2026-12-20 · ~8:01 PM PT · Claude cloud thread · 🗄 2 migrations + 🖥 code — Rare Candy ideas shipped: pull rates on pack pages, a Best ROI list on Pulls, a wallet "Top 9" share card, the trade-in floor stated plainly; physical-card product ideas written up (Trevor: "Yes do it all, start coming up with physical card ideas too")
 
 - **Pack pages:** a new "What packs actually pulled" section on `/[collection]/pack/dist/[distId]`, read from `pack_rip_value_quantiles` + `pack_table_rows`. No migration. It shows:
@@ -35,7 +42,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
   - preflight green apart from 3 tree-walking guards, all fixed and re-run green: tsc, ratchet, component coverage, 225 tree-walkers, 385 migration/helper guards.
   - +5 test files.
 - **Revert the code:** find the commit by message "Rare Candy ideas".
-- **Follow-up, ~8:15 PM PT:** the Top 9 card tiles were widened to fill the canvas; the live card had left the right fifth empty (`Top 9 card: wider tiles`).
+- **Follow-up, ~8:05 PM PT:** the Top 9 card tiles were widened to fill the canvas; the live card had left the right fifth empty (`Top 9 card: wider tiles`).
 
 ### 2026-12-20 · ~8:00 PM PT · Claude cloud thread · 🖥 code — the live challenge banner says what finishing costs: the cheapest full set signed out, and what you still need plus its cost on the dashboard (Trevor: "Do all of these", idea 3 of 4)
 - **Why:** the usage read put the live challenge banner as the most-clicked prompt on the site (31 clicks by 14 people) but it carried no price. Now `GET /api/public/trophy-challenges/live` adds `cost {usd, short}` per open challenge, and the new signed-in `GET /api/profile/trophy-challenges/needs?slug=` returns `{held, need, teamNeed, teamLabel, costUsd, short, wallets}`. Logic in `lib/trophy/challenge-cost.ts`, same shape as `get_challenge_plan` (cheapest eligible listing per unfilled slot).
