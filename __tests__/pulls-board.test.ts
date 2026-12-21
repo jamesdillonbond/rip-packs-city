@@ -181,6 +181,8 @@ describe("pulls-board helpers", () => {
       ],
     })
     expect(p?.value_7d_usd).toBe(81063.42)
+    // a set named without a product prefix yields its own name as the "product": dropped, not repeated
+    expect(shapePaniniPulls({ cards_7d: 1, editions_7d: 1, value_7d_usd: 5, hits: [{ name: "Lamine Yamal", set: "Color Blast", product: "Color Blast", pulled: 1 }] })?.hits[0].product).toBeNull()
     expect(p?.hits.map((h) => h.name)).toEqual(["Erling Haaland"])
   })
   it("paniniWindowLabel: both ends in PT days; one day once; 'by' with no start; nothing without the reading", () => {

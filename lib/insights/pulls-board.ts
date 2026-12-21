@@ -180,10 +180,14 @@ export function shapePaniniHit(h: any): PaniniPullHit | null {
   const name = strOrNull(h.name)
   const pulled = numOrNull(h.pulled)
   if (!name || pulled == null || pulled <= 0) return null
+  const set = strOrNull(h.set)
+  const product = strOrNull(h.product)
   return {
     name,
-    set: strOrNull(h.set),
-    product: strOrNull(h.product),
+    set,
+    // The board takes the product from the set's "Product · Set" name; a set named without a product
+    // prefix yields the set name again ("Color Blast" / "Color Blast"), which is no product at all.
+    product: product && product !== set ? product : null,
     tier: strOrNull(h.tier),
     circ: numOrNull(h.circ),
     pulled,
