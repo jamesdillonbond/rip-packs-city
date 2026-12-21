@@ -184,8 +184,11 @@ MSRPs now come only from the publisher (its own page or store) or an authorized 
 
 Pokémon stays off until one of these happens.
 
-### Pull rates entered — 2026-12-20 ~11:55 PM PT
+### Pull rates entered — 2026-12-20 ~11:55 PM PT (updated ~11:58 PM PT)
 
-Four Pokémon sets now carry `company_study` pull rates from TCGplayer's Authentication Center (3,500–8,500 packs each): ME01 Mega Evolution, ME02 Phantasmal Flames, ME03 Perfect Order and ME04 Chaos Rising. Only the hit rarities are counted (Double Rare up to Mega Hyper Rare), so `/admin/tcg-sets` calls the number **Hit EV**. On today's prices, a pack's hits are worth 0.18–0.22× its market price. That is not a full pack EV, because Commons, Uncommons, Rares and reverse holos are left out. Each set's card counts per rarity match the study's exactly. The set overview now prices only the plain booster pack (it used to pick up ME02's $7.69 Fun Pack).
+Eight Pokémon sets now have `company_study` pull rates from TCGplayer's Authentication Center, each from a study of 2,000–8,000+ packs: Journey Together, Destined Rivals, Mega Evolution, Phantasmal Flames, Ascended Heroes, Perfect Order, Chaos Rising and Pitch Black. Only the hit rarities are counted (Double Rare and up), so `/admin/tcg-sets` calls the number **Hit EV**. On today's prices, a pack's hits are worth 0.18–0.23× its market price for seven of the sets, and 0.30× for Ascended Heroes. That is not a full pack EV: Commons, Uncommons, Rares and reverse holos are left out. Each set's card counts per rarity match its study exactly. The set overview now prices only the plain booster pack (it used to pick up ME02's $7.69 Fun Pack).
 
-TCGplayer has published studies for more sets that are not entered yet: Ascended Heroes, Pitch Black, 30th Celebration, and the Scarlet & Violet sets from Prismatic Evolutions to Destined Rivals. The Scarlet & Violet sets use a different rarity ladder (Hyper Rare, ACE SPEC), so each needs its own catalogue check before entry.
+Left out on purpose:
+- **30th Celebration:** the study's 30 "Classic Collection" cards have no matching rarity in our catalogue, and its RGB Rare rate is unknown.
+- **Prismatic Evolutions:** most of its value is in Poké Ball and Master Ball pattern reverse holos, which a hits-only number would leave out.
+- **Black Bolt / White Flare:** our catalogue's rarity counts (69–70 Illustration Rares) need checking first.
