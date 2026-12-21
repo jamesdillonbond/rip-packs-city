@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~4:10 PM PT · Claude cloud chat · Visitor check of the main pages: home FMV card names the Moment, Packs board pages load together (Trevor: "Keep going and fix anything you find")
+- **Read (Trevor's Chrome + a signed-out browser):** home, Market, Packs, Insights, Collectors (/teams), Trade (/trades/block), Top Shot overview all 200 with live data, no console errors.
+- **Code:** `/api/fmv/demo` samples carry `player`/`set`/`tier` and lead with the priciest recent priced snapshot; `HomeFmvPreview` prints the name line (LIVE only). `fetchAllPackRows` fetches pages 2..n together after page 1 (measured: 4 sequential pages, ~3.4 s, for 3,296 Top Shot packs).
+- **Not a fault, nothing changed:** Golazos "no sales in 24h · last Dec 19" — `golazos-sales-indexer` runs every ~20 min, ok, cursor advancing, sees thousands of Dapper v2 events a day and wrote 7 on 12-19 and 1 on 12-18 (quiet market, not a stall). "Collectors" → Team Hubs is by design: the Top Collector Leaderboard lives on each team hub.
+- **Exit / falsifier:** the home card shows a player name and the Packs board's /api/packs pages overlap in the browser's resource timing; a card still reading only a key, or pages still back to back, falsifies.
+- **Revert:** revert the code commit ("Home FMV card names the Moment; Packs board loads its pages together").
+
 ### 2026-12-20 · ~4:00 PM PT · Claude cloud chat · Pulls copy names Panini (Trevor: "Keep going")
 - Board registry description, /insights hub card, /insights/pulls meta description + keyword, and llms.txt now mention the Panini cards-pulled section. Copy only; no DB change.
 - **Revert:** `git revert` the commit "Pulls: copy names the Panini section".
