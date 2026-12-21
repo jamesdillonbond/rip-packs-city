@@ -480,7 +480,7 @@ export function buildEmailMessage(deliveries: Delivery[], now: Date = new Date()
           <div style="color:rgba(255,255,255,0.7);font-size:13px;margin-top:4px;">${esc(walletMoveHeadline(p))} · ${esc(walletMoveSummary(p))}</div>
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>
           <div style="margin-top:8px;font-size:12px;">${more ? `<span style="color:rgba(255,255,255,0.5);">${esc(more)} · </span>` : ""}<a href="${walletHref(p)}" style="color:#e55a4c;font-weight:700;text-decoration:none;">Open ${esc(walletLabel(p))} ↗</a></div>
-          <div style="color:rgba(255,255,255,0.45);font-size:11px;margin-top:4px;">Prices are Rip Packs City FMV per Moment, compared with the last time we told you about each one.</div>`;
+          <div style="color:rgba(255,255,255,0.55);font-size:11px;margin-top:4px;">Prices are Rip Packs City FMV per Moment, compared with the last time we told you about each one.</div>`;
     })
     .join("");
 

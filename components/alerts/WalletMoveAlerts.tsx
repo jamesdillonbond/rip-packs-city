@@ -71,8 +71,16 @@ export default function WalletMoveAlerts() {
       const { url, ...rest } = init
       const res = await fetch(url, { ...rest, headers: { 'content-type': 'application/json' } })
       if (!res.ok) {
-        const j = (await res.json().catch(() => null)) as { error?: string } | null
-        throw new Error(j?.error || String(res.status))
+        // The refusal's own reason when the body carries one; otherwise the
+        // generic message below. Either way the action reads as FAILED.
+        let reason = ''
+        try {
+          const j = (await res.json()) as { error?: unknown }
+          if (typeof j?.error === 'string') reason = j.error
+        } catch {
+          /* unreadable body: fall through to the generic failure */
+        }
+        throw new Error(reason || String(res.status))
       }
       setReload((k) => k + 1)
     } catch (e) {

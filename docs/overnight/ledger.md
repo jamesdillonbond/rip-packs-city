@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~9:49 PM PT · Claude cloud thread · 🔧 SHIPPED (code) — wallet alerts: the two guard tests 8dffe50 reddened are green again (Trevor: "Alerts on a whole wallet")
+- `components/alerts/WalletMoveAlerts.tsx`: the refusal-reason read no longer uses `res.json().catch(() => null)` (client failure-collapse ratchet back to 59); an unreadable body still reads as a failed action with the generic message. `lib/alerts/format.ts`: the wallet email's footnote is `rgba(255,255,255,0.55)` (text-safe tokens test). Both guards + the wallet tests pass locally.
+- Why it reached main red: before 8dffe50 I ran the alert / migration / proxy test files (286) instead of the whole suite, and both guards live outside that set. Lesson: a new component or email block runs the full suite, or at least every `*ratchet*` and `text-color*` guard.
+- **Revert:** `git revert` the commit "Wallet alerts: clear the two guard tests".
+
 ### 2026-12-20 · ~9:15 PM PT · Claude cloud thread · 🖥 code — `/sealed` added to the proxy public list, so flipping `SEALED_BOARD_PUBLIC` is the only launch step (Trevor: "Yes do it all")
 
 - **Found live:** `/sealed` 307ed signed-out visitors to `/login?next=/sealed`, because the proxy is deny-by-default. The page itself still 404s until the env var is set.
