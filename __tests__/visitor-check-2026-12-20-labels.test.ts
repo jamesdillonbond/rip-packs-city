@@ -32,3 +32,16 @@ describe("pin scarcity vs its variant", () => {
     expect(scarcityVsVariant(NaN, 10, 10).value).toBe("—")
   })
 })
+
+// 2026-12-20: at 500 px every page with the global header read "CREATE FREE ACC" — the full row
+// (handle, 16 px gaps, Sign in + pill) needs ~580 px. The compact row holds to 640 px and the
+// "Sign in" text yields up to 480 px (a 412 px Android needed ~426 px with both controls).
+describe("the signed-out header fits a phone", () => {
+  it("the compact header row and the Sign-in yield point cover the widths that clipped", async () => {
+    const fs = await import("node:fs")
+    const header = fs.readFileSync("components/GlobalSiteHeader.tsx", "utf8")
+    const cta = fs.readFileSync("components/auth/AccountCta.tsx", "utf8")
+    expect(header).toMatch(/@media \(max-width: 640px\) \{\s*\.rpc-gsh-row \{ gap: 8px !important; padding: 0 12px !important; \}/)
+    expect(cta).toContain("@media (max-width: 480px){ .rpc-account-cta-signin{ display:none; } }")
+  })
+})

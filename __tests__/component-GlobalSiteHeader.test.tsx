@@ -82,7 +82,7 @@ describe("GlobalSiteHeader — the site-wide nav contract", () => {
     // rule exists, targets both hooks, and both hooks are on the elements.
     const { container } = render(<GlobalSiteHeader />)
     const css = Array.from(container.querySelectorAll("style")).map((s) => s.textContent ?? "").join("\n")
-    expect(css).toMatch(/@media \(max-width: 480px\)/)
+    expect(css).toMatch(/@media \(max-width: 640px\)/) // 480 → 640 on 2026-12-20: the pill clipped at 500 px
     expect(css).toMatch(/\.rpc-gsh-label \{ display: none !important; \}/)
     expect(css).toMatch(/\.rpc-gsh-row \{ gap: 8px !important; padding: 0 12px !important; \}/)
     expect(container.querySelector(".rpc-gsh-row")).not.toBeNull()

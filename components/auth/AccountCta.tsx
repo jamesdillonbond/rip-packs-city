@@ -82,11 +82,13 @@ export default function AccountCta(props: {
       >
         Create free account
       </Link>
+      {/* 2026-12-20: the yield point moved 400 → 480 px. At 412 px (a common Android width) the compact
+          header with both controls needed ~426 px and clipped the pill. */}
       {/* The "Sign in" text yields first on a narrow phone header; the pill lands on
           the same form, which signs a returning user in too. */}
       {/* 2026-12-06: at 320 px the one-line pill ran 23 px past the viewport and read "CREATE FREE ACCOU" (the
           header clips, so no page-width check saw it). Under 360 px the label wraps to two lines instead. */}
-      <style>{`@media (max-width: 400px){ .rpc-account-cta-signin{ display:none; } } @media (max-width: 359px){ .rpc-account-cta-signup{ white-space:normal !important; max-width:84px; line-height:1.15; text-align:center; } }`}</style>
+      <style>{`@media (max-width: 480px){ .rpc-account-cta-signin{ display:none; } } @media (max-width: 359px){ .rpc-account-cta-signup{ white-space:normal !important; max-width:84px; line-height:1.15; text-align:center; } }`}</style>
     </span>
   )
 }

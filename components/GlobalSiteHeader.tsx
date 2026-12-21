@@ -46,8 +46,13 @@ export default function GlobalSiteHeader() {
           handle and the 16 px gaps are what give the search box its room —
           hide the one and tighten the other at md only. Simulated live before
           shipping: search ≥ 179 px and SIGN IN fully visible at 768 px. */}
+      {/* 2026-12-20 (visitor check): from 481 to ~600 px the full row (handle + 16 px gaps + SIGN IN
+          + CREATE FREE ACCOUNT) still ran past the clip, so a phone in landscape or a small tablet read
+          "CREATE FREE ACC" on every page with this header (seen at 500 px in a real Chromium). The
+          compact row now holds to 640 px: 12 px gutters + logo 36 + search ≥ 110 + theme 30 + both
+          account controls (~194) + 4 × 8 ≈ 436, inside 481. AccountCta drops "Sign in" up to 480. */}
       <style>{`
-        @media (max-width: 480px) {
+        @media (max-width: 640px) {
           .rpc-gsh-row { gap: 8px !important; padding: 0 12px !important; }
           .rpc-gsh-label { display: none !important; }
         }
