@@ -189,6 +189,6 @@ Pokémon stays off until one of these happens.
 Eight Pokémon sets now have `company_study` pull rates from TCGplayer's Authentication Center, each from a study of 2,000–8,000+ packs: Journey Together, Destined Rivals, Mega Evolution, Phantasmal Flames, Ascended Heroes, Perfect Order, Chaos Rising and Pitch Black. Only the hit rarities are counted (Double Rare and up), so `/admin/tcg-sets` calls the number **Hit EV**. On today's prices, a pack's hits are worth 0.18–0.23× its market price for seven of the sets, and 0.30× for Ascended Heroes. That is not a full pack EV: Commons, Uncommons, Rares and reverse holos are left out. Each set's card counts per rarity match its study exactly. The set overview now prices only the plain booster pack (it used to pick up ME02's $7.69 Fun Pack).
 
 Left out on purpose:
-- **30th Celebration:** the study's 30 "Classic Collection" cards have no matching rarity in our catalogue, and its RGB Rare rate is unknown.
+- **30th Celebration:** our catalogue does not have all 30 of the study's "Classic Collection" cards (no Charizard; 18 are filed as "Rare"), and the study could not measure the RGB Rares. Entering only the rarities that match would understate the set.
 - **Prismatic Evolutions:** most of its value is in Poké Ball and Master Ball pattern reverse holos, which a hits-only number would leave out.
-- **Black Bolt / White Flare:** our catalogue's rarity counts (69–70 Illustration Rares) need checking first.
+- **Black Bolt / White Flare:** our catalogue's counts are right (69 and 70 Illustration Rares, confirmed by the study), but the study opened about 350 packs per set, about 700 combined. That is under the 1,000-pack rule, so these sets stay out until a larger study exists.
