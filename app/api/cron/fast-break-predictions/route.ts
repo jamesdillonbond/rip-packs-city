@@ -196,11 +196,24 @@ async function snapshotProjections(db: Db, today: string, now: Date, errors: str
   if (!open.length) return 0
   const { data: proj, error: pErr } = await db
     .from("nba_player_projections")
-    .select(["nba_player_id", "game_id", "injury_status", ...Object.values(PROJ_COLUMN)].join(", "))
+    .select(["nba_player_id", "game_id", "injury_status", "proj_fp_dk", ...Object.values(PROJ_COLUMN)].join(", "))
     .in("game_id", open)
     .eq("game_date", today)
+    .not("proj_fp_dk", "is", null)
   if (pErr) { errors.push(`snapshot_projections_read: ${pErr.message}`); return 0 }
-  const rows = (proj ?? []).map((r: any) => {
+  // ONE row per player (2026-12-20, 9:41 PM PT run): a player who changes teams keeps his OLD-team
+  // row for the same date, which the ESPN drain marks stale with proj_fp_dk = null — Blake Wesley
+  // had DEN@LAC (stale) and IND@LAL for Dec 21, the upsert below met his key twice and the whole
+  // night's snapshot write failed ("ON CONFLICT DO UPDATE command cannot affect row a second
+  // time"). Every other projection reader already filters to proj_fp_dk NOT NULL, which the DB
+  // keeps to one row per (player, date). Filter in code too, and if two live rows still meet,
+  // write neither and name it rather than guess his game or lose everyone else's snapshot.
+  const live = (proj ?? []).filter((r: any) => r.proj_fp_dk != null)
+  const perPlayer = new Map<string, number>()
+  for (const r of live as any[]) perPlayer.set(r.nba_player_id, (perPlayer.get(r.nba_player_id) ?? 0) + 1)
+  const dupes = [...perPlayer].filter(([, n]) => n > 1).map(([id]) => id)
+  if (dupes.length) errors.push(`snapshot_duplicate_players: ${dupes.length} (${dupes.slice(0, 3).join(", ")})`)
+  const rows = live.filter((r: any) => perPlayer.get(r.nba_player_id) === 1).map((r: any) => {
     const stats: Partial<Record<StatKey, number>> = {}
     for (const k of Object.keys(PROJ_COLUMN) as StatKey[]) {
       const v = r[PROJ_COLUMN[k]]

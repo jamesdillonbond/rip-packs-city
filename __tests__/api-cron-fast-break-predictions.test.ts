@@ -40,7 +40,7 @@ function slate(n: number) {
   const ids = Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-00000000000${i}`)
   return {
     ids,
-    proj: ids.map((id, i) => ({ nba_player_id: id, game_id: "g1", injury_status: "ACTIVE", proj_points: 20 + i })),
+    proj: ids.map((id, i) => ({ nba_player_id: id, game_id: "g1", injury_status: "ACTIVE", proj_points: 20 + i, proj_fp_dk: 30 + i })),
     meta: ids.map((id, i) => ({ id, full_name: `Player ${i}`, current_team_abbr: "POR" })),
   }
 }
@@ -95,6 +95,52 @@ describe("GET /api/cron/fast-break-predictions", () => {
     await GET(req())
     expect(state.writes.filter(w => w.table === "fast_break_projection_snapshots")).toHaveLength(0)
     expect(state.runs[0].p_extra.snapshots).toBe(0)
+  })
+
+  it("a player traded mid-slate (stale old-team row) still gets exactly one snapshot, and everyone else's lands", async () => {
+    // 2026-12-20 9:41 PM PT: Blake Wesley had a stale DEN@LAC row (proj_fp_dk null) and a live
+    // IND@LAL row for Dec 21; both went into one upsert and the whole night's write failed.
+    vi.useFakeTimers({ now: new Date("2026-11-28T23:30:00Z"), toFake: ["Date"] })
+    const s = slate(3)
+    const traded = s.ids[0]
+    state.tables.fast_break_runs = { list: { data: [], error: null } }
+    state.tables.nba_games = { list: { data: [
+      { id: "g1", tipoff_at: "2026-11-29T03:00:00Z", status: "scheduled" },
+      { id: "g2", tipoff_at: "2026-11-29T03:30:00Z", status: "scheduled" },
+    ], error: null } }
+    state.tables.nba_player_projections = { list: { data: [
+      ...s.proj,
+      { nba_player_id: traded, game_id: "g2", injury_status: "ACTIVE", proj_points: 1, proj_fp_dk: null },
+    ], error: null } }
+    await GET(req())
+    const snaps = state.writes.filter(w => w.op === "upsert" && w.table === "fast_break_projection_snapshots")
+    expect(snaps).toHaveLength(1)
+    const keys = snaps[0].row.map((r: any) => r.nba_player_id)
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(snaps[0].row).toHaveLength(3)
+    expect(snaps[0].row.find((r: any) => r.nba_player_id === traded).game_id).toBe("g1")
+    expect(state.runs[0].p_extra.snapshots).toBe(3)
+    expect(state.runs[0].p_ok).toBe(true)
+  })
+
+  it("two LIVE rows for one player: that player is skipped and named, the rest still land", async () => {
+    vi.useFakeTimers({ now: new Date("2026-11-28T23:30:00Z"), toFake: ["Date"] })
+    const s = slate(3)
+    state.tables.fast_break_runs = { list: { data: [], error: null } }
+    state.tables.nba_games = { list: { data: [
+      { id: "g1", tipoff_at: "2026-11-29T03:00:00Z", status: "scheduled" },
+      { id: "g2", tipoff_at: "2026-11-29T03:30:00Z", status: "scheduled" },
+    ], error: null } }
+    state.tables.nba_player_projections = { list: { data: [
+      ...s.proj,
+      { nba_player_id: s.ids[0], game_id: "g2", injury_status: "ACTIVE", proj_points: 1, proj_fp_dk: 5 },
+    ], error: null } }
+    await GET(req())
+    const snaps = state.writes.filter(w => w.op === "upsert" && w.table === "fast_break_projection_snapshots")
+    expect(snaps[0].row.map((r: any) => r.nba_player_id)).not.toContain(s.ids[0])
+    expect(snaps[0].row).toHaveLength(2)
+    expect(state.runs[0].p_ok).toBe(false)
+    expect(state.runs[0].p_error).toContain("snapshot_duplicate_players: 1")
   })
 
   it("never writes once the first game has tipped off", async () => {
