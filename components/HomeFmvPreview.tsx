@@ -13,6 +13,10 @@ import { usdSignFirst } from "@/lib/usd-format"
 
 interface DemoSample {
   edition: string;
+  /** 2026-12-20: whose Moment it is — the bare key alone told a visitor nothing. */
+  player?: string | null;
+  set?: string | null;
+  tier?: string | null;
   fmv: number;
   confidence: string;
   exampleAdjustments?: {
@@ -22,6 +26,10 @@ interface DemoSample {
 }
 
 // (confColor removed 2026-07-11 with the confidence line.)
+
+function titleCase(s: string): string {
+  return s.toLowerCase().replace(/(^|[\s_-])([a-z])/g, (_m, a: string, b: string) => (a === "_" ? " " : a) + b.toUpperCase());
+}
 
 function money(n: number): string {
   const neg = usdSignFirst(n, money); if (neg !== null) return neg
@@ -61,6 +69,11 @@ export default function HomeFmvPreview() {
   // illustrative figures.
   const sampleCard = failed && !live;
   const edition = live ? sample!.edition : sampleCard ? "84:2892" : null;
+  // The name line shows only what the demo returned; the SAMPLE and LOADING cards carry none.
+  const nameLine = live
+    ? [sample!.player, [sample!.set, sample!.tier ? titleCase(sample!.tier) : null].filter(Boolean).join(" · ")]
+        .filter((p): p is string => typeof p === "string" && p.length > 0)
+    : [];
   const fmv: number | null = live ? sample!.fmv : sampleCard ? 148.0 : null;
   const adj1 = sample?.exampleAdjustments?.serial1;
   const adj23 = sample?.exampleAdjustments?.serial23;
@@ -126,7 +139,13 @@ export default function HomeFmvPreview() {
         }}
       >
         <div>
-          <div style={{ color: "var(--rpc-text-secondary)" }}>EDITION {edition ?? "—"}</div>
+          {nameLine.length > 0 && (
+            <div data-testid="fmv-preview-name" style={{ marginBottom: 4 }}>
+              <div style={{ color: "var(--rpc-text-primary)", fontSize: 14, fontWeight: 700 }}>{nameLine[0]}</div>
+              {nameLine[1] && <div style={{ color: "var(--rpc-text-secondary)" }}>{nameLine[1]}</div>}
+            </div>
+          )}
+          <div style={{ color: nameLine.length > 0 ? "var(--rpc-text-muted)" : "var(--rpc-text-secondary)", fontSize: nameLine.length > 0 ? 9 : undefined }}>EDITION {edition ?? "—"}</div>
           <div
             style={{
               fontFamily: "var(--font-display)",

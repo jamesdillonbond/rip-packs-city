@@ -39,6 +39,27 @@ beforeEach(() => {
 
 describe("GET /api/fmv/demo", () => {
 
+  // 2026-12-20 (visitor check): the home card read "EDITION 292:9646 · $1.00" — a bare key and the
+  // newest $1 common. Each sample now says whose Moment it is, and the priciest recent one leads.
+  it("names each sample and leads with the highest recent FMV", async () => {
+    tables.fmv_snapshots = { data: [
+      { edition_id: "c1", fmv_usd: 0.17, confidence: "HIGH", computed_at: "2026-12-20T03:00:00Z" },
+      { edition_id: "l1", fmv_usd: 46.5, confidence: "MEDIUM", computed_at: "2026-12-20T02:00:00Z" },
+      { edition_id: "r1", fmv_usd: 3.5, confidence: "MEDIUM", computed_at: "2026-12-20T01:00:00Z" },
+    ] }
+    tables.editions = { data: [
+      { id: "c1", external_id: "126:4923", player_name: "Kyle Lowry", set_name: "Fresh Threads", tier: "COMMON" },
+      { id: "l1", external_id: "268:9113", player_name: "Napheesa Collier", set_name: "WNBA Holo Icon", tier: "LEGENDARY" },
+      { id: "r1", external_id: "168:5761", player_name: null, set_name: "  ", tier: null },
+    ] }
+    const body = await (await GET()).json()
+    expect((body.samples as Array<{ edition: string }>).map((s) => s.edition)).toEqual(["268:9113", "168:5761", "126:4923"])
+    expect(body.samples[0]).toMatchObject({ player: "Napheesa Collier", set: "WNBA Holo Icon", tier: "LEGENDARY" })
+    // a missing name is null — never invented, never blank
+    expect(body.samples[1]).toMatchObject({ player: null, set: null, tier: null })
+  })
+
+
   // 2026-12-10: the newest snapshots were a batch of UFC "no price" rows (fmv_usd NULL, NO_DATA)
   // and the home page's live card read "$0.00" for the edition, its #1 and its #23.
   it("asks only for priced, sales-backed snapshots", async () => {

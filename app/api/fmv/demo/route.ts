@@ -81,7 +81,7 @@ export async function GET() {
   // one has to as well.
   const { data: editionRows, error: edErr } = await boundedRead(supabase
     .from("editions")
-    .select("id, external_id")
+    .select("id, external_id, player_name, set_name, tier")
     .in("id", internalIds), "api/fmv/demo/editions");
   console.log(`[fmv/demo] editions query elapsedMs=${Date.now() - edT0} rows=${editionRows?.length ?? 0}`);
 
@@ -91,7 +91,15 @@ export async function GET() {
   }
 
   const idToExt = new Map<string, string>();
-  for (const ed of (editionRows ?? [])) idToExt.set(ed.id as string, ed.external_id as string);
+  // 2026-12-20: the home page card printed only the key ("EDITION 292:9646") — a visitor cannot
+  // read a set:play id. The name, set and tier travel with each sample so the card can say whose
+  // Moment it is. Absent names stay absent (null), never invented.
+  const idToMeta = new Map<string, { player: string | null; set: string | null; tier: string | null }>();
+  const text = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
+  for (const ed of (editionRows ?? [])) {
+    idToExt.set(ed.id as string, ed.external_id as string);
+    idToMeta.set(ed.id as string, { player: text(ed.player_name), set: text(ed.set_name), tier: text(ed.tier) });
+  }
 
   // Build samples
   const seen = new Set<string>();
@@ -105,8 +113,12 @@ export async function GET() {
     seen.add(externalId);
     picked.push({ id: row.edition_id as string, externalId, base,
                   confidence: (row.confidence as string) ?? "LOW", computedAt: row.computed_at });
-    if (picked.length >= 5) break;
   }
+  // 2026-12-20: the home card shows samples[0], and "the newest priced snapshot" is almost always a
+  // $0.17 common whose serial premiums are cents — the least useful picture of what the API does.
+  // Among the recent priced editions, lead with the highest FMV (ties keep recency order).
+  picked.sort((a, b) => b.base - a.base);
+  picked.splice(5);
 
   // Rows came back but none carries a usable price: the same honest empty answer as no rows at
   // all, never "Real FMV data" over an empty or zero-priced list.
@@ -140,6 +152,9 @@ export async function GET() {
 
   const samples: unknown[] = picked.map(p => ({
     edition: p.externalId,
+    player: idToMeta.get(p.id)?.player ?? null,
+    set: idToMeta.get(p.id)?.set ?? null,
+    tier: idToMeta.get(p.id)?.tier ?? null,
     fmv: r2(p.base),
     confidence: p.confidence.toLowerCase(),
     updatedAt: p.computedAt,

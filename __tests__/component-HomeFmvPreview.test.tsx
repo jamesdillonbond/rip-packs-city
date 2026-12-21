@@ -24,6 +24,29 @@ afterEach(() => {
 })
 
 describe("HomeFmvPreview", () => {
+
+  it("2026-12-20 — a LIVE card names the Moment (player, set, tier), with the key underneath", async () => {
+    fetchMock.mockReturnValue(
+      demoResp({ samples: [{ edition: "268:9113", player: "Napheesa Collier", set: "WNBA Holo Icon", tier: "LEGENDARY", fmv: 46.5, confidence: "medium" }] }),
+    )
+    const { container, getByTestId } = render(<HomeFmvPreview />)
+    await waitFor(() => expect(container.textContent).toContain("LIVE FMV PREVIEW"))
+    expect(getByTestId("fmv-preview-name").textContent).toBe("Napheesa CollierWNBA Holo Icon · Legendary")
+    expect(container.textContent).toContain("EDITION 268:9113")
+  })
+
+  it("a LIVE sample with no name shows no name line, and the SAMPLE card never shows one", async () => {
+    fetchMock.mockReturnValue(demoResp({ samples: [{ edition: "1:1", fmv: 5, confidence: "high", player: null, set: null }] }))
+    const live = render(<HomeFmvPreview />)
+    await waitFor(() => expect(live.container.textContent).toContain("LIVE FMV PREVIEW"))
+    expect(live.queryByTestId("fmv-preview-name")).toBeNull()
+    cleanup()
+    fetchMock.mockReturnValue(demoResp({}, false))
+    const sample = render(<HomeFmvPreview />)
+    await waitFor(() => expect(sample.container.textContent).toContain("SAMPLE FMV CARD"))
+    expect(sample.queryByTestId("fmv-preview-name")).toBeNull()
+  })
+
   it("LOADING shows the label and NO numbers — the server HTML is all a crawler sees", () => {
     fetchMock.mockReturnValue(new Promise(() => {})) // never resolves
     const { container } = render(<HomeFmvPreview />)

@@ -13,14 +13,34 @@ export async function fetchAllPackRows<R, T extends { rows: R[]; total: number }
   page = PACK_BOARD_PAGE,
   maxPages = PACK_BOARD_MAX_PAGES,
 ): Promise<T> {
-  let first: T | null = null
-  const all: R[] = []
-  for (let p = 0; p < maxPages; p++) {
-    const json = await fetchPage(p * page, page)
-    if (!first) first = json
-    const batch = json.rows ?? []
-    all.push(...batch)
-    if (batch.length < page || all.length >= (first.total ?? 0)) return { ...first, rows: all }
+  // 2026-12-20 (visitor check): the pages used to load ONE AFTER ANOTHER — four ~1 s requests for
+  // 3,296 Top Shot packs, so the board sat on "Loading" for ~3.4 s. The first page states `total`,
+  // so every remaining page is known up front and is requested AT ONCE. Same rules as before: any
+  // failed page fails the read, and a board past the page ceiling is refused, never shortened.
+  const first = await fetchPage(0, page)
+  const all: R[] = [...(first.rows ?? [])]
+  if ((first.rows ?? []).length < page || all.length >= (first.total ?? 0)) return { ...first, rows: all }
+
+  const pagesNeeded = Math.ceil((first.total ?? 0) / page)
+  if (pagesNeeded > maxPages) throw tooMany()
+  const rest = await Promise.all(
+    Array.from({ length: pagesNeeded - 1 }, (_, i) => fetchPage((i + 1) * page, page)),
+  )
+  let last: R[] = first.rows ?? []
+  for (const json of rest) {
+    last = json.rows ?? []
+    all.push(...last)
   }
-  throw new Error("Too many packs to load at once — narrow the filter and try again.")
+  // The board can grow between the first page and the rest: while the last page came back full,
+  // keep walking one page at a time, exactly as the old loop did.
+  for (let p = pagesNeeded; last.length >= page; p++) {
+    if (p >= maxPages) throw tooMany()
+    last = (await fetchPage(p * page, page)).rows ?? []
+    all.push(...last)
+  }
+  return { ...first, rows: all }
+}
+
+function tooMany(): Error {
+  return new Error("Too many packs to load at once — narrow the filter and try again.")
 }

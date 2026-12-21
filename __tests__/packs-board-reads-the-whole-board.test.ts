@@ -54,3 +54,38 @@ describe("/api/packs pages with offset and a unique tiebreak", () => {
     expect(calls.find(([p]) => p === "range")?.[1]).toEqual([2000, 2999])
   })
 })
+
+// 2026-12-20 (visitor check): four sequential ~1 s pages kept the Top Shot board on "Loading"
+// for ~3.4 s. After the first page states `total`, the rest are requested together.
+describe("the Packs board requests the remaining pages at once", () => {
+  const board = (n: number) => Array.from({ length: n }, (_, i) => ({ dist_id: i }))
+  it("pages 2–4 are in flight together, and rows keep page order", async () => {
+    const rows = board(3296)
+    let inFlight = 0
+    let peak = 0
+    const fetchPage = vi.fn(async (offset: number, limit: number) => {
+      inFlight++; peak = Math.max(peak, inFlight)
+      // later pages answer FIRST — order must still be by offset
+      await new Promise((r) => setTimeout(r, offset === 0 ? 1 : 30 - offset / 200))
+      inFlight--
+      return { rows: rows.slice(offset, offset + limit), total: rows.length }
+    })
+    const out = await fetchAllPackRows(fetchPage)
+    expect(peak).toBe(3)
+    expect(out.rows.map((r) => r.dist_id)).toEqual(rows.map((r) => r.dist_id))
+  })
+  it("a board that grew after the first page is still read whole", async () => {
+    let rows = board(2000)
+    const fetchPage = vi.fn(async (offset: number, limit: number) => {
+      const res = { rows: rows.slice(offset, offset + limit), total: rows.length }
+      if (offset === 0) rows = board(2500)
+      return res
+    })
+    expect((await fetchAllPackRows(fetchPage)).rows).toHaveLength(2500)
+  })
+  it("refuses before requesting anything past the ceiling", async () => {
+    const fetchPage = vi.fn(async (offset: number, limit: number) => ({ rows: board(50).slice(offset, offset + limit), total: 50 }))
+    await expect(fetchAllPackRows(fetchPage, 10, 3)).rejects.toThrow(/Too many packs/)
+    expect(fetchPage).toHaveBeenCalledTimes(1)
+  })
+})
