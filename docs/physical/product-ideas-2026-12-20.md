@@ -76,3 +76,9 @@ The sealed release alert already runs for ops (Telegram/email when a new product
 3. Apply the holdings table (README decision 3) and where physical sits in the binder (decision 4; proposal above).
 4. The graded sold-price feed: HCI ~$99/mo or eBay Partner Network (README decisions 1–2).
 5. Whether vaulted, tokenized cards (Courtyard, Collector Crypt, Beezie) stay intel only (his 12-13 call) or become a bridge between digital and physical.
+
+## Built 2026-12-20 evening (Trevor: "Yes do it all")
+
+- **Idea 1:** `/sealed` is built and OFF; it answers 404 until `SEALED_BOARD_PUBLIC=1` (decision 1). Preview it with "Public view (preview)" on `/admin/sealed`. It is already a public path, so the env var is the only launch step. Adding it to the sitemap and the insights hub would follow launch.
+- **Idea 2, half:** Pokémon EN singles are priced nightly for sets released in the last two years: 3,228 cards in 19 sets on the first pass. `/admin/tcg-sets` shows per set the cards priced, the top single, the pack price and value by rarity, with Ball-pattern cards in their own bucket. Pack EV waits on pull rates (decision 2); the table is ready (`tcg_set_pull_rates`, source and sample size required).
+- Details and reverts: `docs/physical/README.md` and the ledger, 12-20 ~8:55–9:30 PM PT.
