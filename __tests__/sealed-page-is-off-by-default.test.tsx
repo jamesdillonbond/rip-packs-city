@@ -26,3 +26,11 @@ describe("/sealed while off", () => {
     expect(fetchSpy).toHaveBeenCalledWith("magic")
   })
 })
+
+describe("/sealed is a public path (the env var is the only launch step)", () => {
+  it("isPublicPath('/sealed') is true; deeper paths are not", async () => {
+    const { isPublicPath } = await import("@/proxy")
+    expect(isPublicPath("/sealed", "GET")).toBe(true)
+    expect(isPublicPath("/sealed/anything", "GET")).toBe(false)
+  })
+})

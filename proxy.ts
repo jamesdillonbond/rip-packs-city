@@ -580,6 +580,11 @@ export function isPublicPath(pathname: string, method: string): boolean {
   // data route is /api/public/trophy-challenges/<slug> (public above). Entering
   // a challenge happens on /dashboard via /api/profile/trophy-cases (signed in).
   if (pathname.startsWith("/trophy-challenges/")) return true
+  // Physical sealed-product board (2026-12-20). PUBLIC path, but the page itself answers 404 until
+  // SEALED_BOARD_PUBLIC=1 (lib/sealed/public-board.ts), Trevor's call on showing TCGplayer prices.
+  // Listed here so flipping that env var is the ONLY launch step (without it a signed-out visitor
+  // would meet the sign-in wall instead of the board).
+  if (pathname === "/sealed") return true
   if (pathname.startsWith("/api/giveaways/")) return true
   // /trades/block + /trades/block/<code> — the Trade Block's browse and listing pages
   // (Trevor, 2026-11-02: "Browsing can be public"). EXACT shapes: /trades itself, the trade
