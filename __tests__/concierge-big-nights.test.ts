@@ -12,7 +12,9 @@ const block = src.slice(src.indexOf('if (toolInput.board === "big_nights") {'), 
 
 describe("concierge — big_nights board", () => {
   it("is offered in the enum, described, and accepted by the dispatcher", () => {
-    expect(src).toMatch(/"pinnacle_capsules", "big_nights"\]/)
+    // 2026-12-20 re-pin: 'pulls' joined the enum after big_nights, so pin membership in the board
+    // enum (the property), not its position at the end of the array (the spelling).
+    expect(src).toMatch(/board: \{ type: "string", enum: \[[^\]]*"big_nights"[^\]]*\]/)
     expect(src).toContain("'big_nights' (NBA Top Shot BIG NIGHTS")
     expect(block.length).toBeGreaterThan(200)
   })

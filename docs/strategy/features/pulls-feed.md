@@ -56,3 +56,7 @@ UI keys on `source` yet.
 `select cron.unschedule('rpc-public-pulls-board'); select cron.unschedule('rpc-pack-rip-value-quantiles');`
 then the DROPs listed at the top of `supabase/migrations/20261220191914_audit_20261220_public_pulls_feed.sql`, and
 revert the code commit (find it by message "Pulls feed").
+
+## Concierge (2026-12-20)
+
+`get_insight_board` board `pulls` (`lib/concierge/pulls-board.ts`): lists `latest` / `best_24h` / `biggest`, narrowed by `collectionId`; `panini-blockchain` returns the Panini cards seen pulled with their reading window; `candy-mlb` is refused with its reason. Openers are usernames only ("a collector" otherwise; the wallet never reaches the model). A failed read or missing snapshot is an error payload. Tests: `__tests__/concierge-pulls-board.test.ts`.
