@@ -1,0 +1,19 @@
+# Daytime monitor — 12-20 11:33 PM PT tick
+
+**Filed by:** rpc-daytime-monitor (cloud, read-only). **Positive control at filing:** 1 active session, 1 in IO wait — NOT in a spell now. Both items below were observed from Vercel runtime-error groups that sit in the past; they are **SYMPTOMS — re-measure in a quiet window before acting.**
+
+Baseline this tick: security invariants all `[]`; `detect_stalled_pipelines` `[]`; trust health 44/44 ok; sentinel TS UUID 48h = 0; client_error beacon 0 in 6 h (7-day avg ~0.1 per 6 h); CI on `9e95941` all green, production deploy READY. Not re-filed (already owned): `ufc-aptos-census` 7/7 (Geomi credit cap, ledger), `candy-chain-sales` rate-limited (inbox `2026-12-21T0135Z`), `rpc-chain-arrivals-seed` 3:13 AM PT timeout (inbox `2026-12-20T1635Z`), the 4:11 PM PT startup-timeout minute, `fast-break-predictions` 9:41 PM PT failure (fixed by `5262b84`).
+
+## 1. A one-minute burst of user-facing statement timeouts at 10:05 PM PT 12-20 (06:05Z), with no pg_cron failure in it
+
+- **Source:** Vercel `get_runtime_errors` (6 h window). At 06:05:04–06:05:31Z: franchise-hub panels (`nba_top_shot:new-york-knicks`, `franchise-panini-editions:NBA:knicks`, 10 s bound), three Candy `get_set_activity` ISR revalidations (`palm-garden-inklings`, `2022-all-star-tricons`, `the-bat-cowl-collection`), `get_player_top_sales` (Candy `yordan-alvarez`, plus a `/character/` page), pack-detail `ev_contributors` + `get_pack_contents` (5 s bound), edition `market_bundle`. About 12 timeouts across ~7 route families inside 30 s. `sold-pack-opener-names` then failed with `canceling statement due to statement timeout` at 10:17 PM PT.
+- **What is NOT there:** `cron.job_run_details` has **no failed job** between 4:16 PM and now, so this is not the pg_cron collision shape.
+- **Related filing:** inbox `2026-12-19T0735Z-…second-timeout-window-10pm-pt-12-18…` saw a 10 PM PT window on 12-18. This is the same clock hour two nights later.
+- **Risk read:** user-facing, but each surface degraded honestly (the entity sections log "degrading to empty"; check that none of those empties renders as a conclusion — see CLAUDE.md "an empty state that CONCLUDES"). Many distinct entity pages revalidating in the same 30 s reads like a crawler sweep; that is a hypothesis, not a finding.
+- **Suggested action:** quiet-window re-measure. (a) Pull Vercel runtime logs for 06:04–06:06Z 12-21 and count requests by user agent, to tell a crawler burst from real visitors. (b) Read `pg_stat_activity` history / Supabase logs for that minute to see whether the DB was in IO wait. (c) If 10 PM PT recurs a third night, check the schedule for any non-pg_cron caller (GHA, cron-job.org) firing near 10:00–10:05 PM PT. Do not conclude a cause from this filing.
+
+## 2. `/api/public/insights/tc-report` — `get_wallet_tc_report` hit its 8 s read bound 5 times for 5 visitors in ~28 h
+
+- **Source:** Vercel runtime-error group `[public/insights/tc-report] code=timeout detail=RPC_READ_TIMEOUT … read exceeded 8000ms`, count 5, users 5, first 12-19 6:14 PM PT, last 12-20 10:47 PM PT. Not in any earlier inbox filing or the ledger (grep of `tc-report` / `get_wallet_tc_report`).
+- **Risk read:** low–medium. Route answers an honest timeout (it goes through the `RPC_READ_TIMEOUT` path), so no false claim, but every affected visitor got no report. 5 of 5 distinct users means it is not one heavy wallet retried.
+- **Suggested action:** quiet-window re-measure: run `get_wallet_tc_report` for a few wallets (a large Top Shot wallet and a small one) with `EXPLAIN (ANALYZE, BUFFERS)` and read blocks touched, not wall-clock. Compare the timeouts' times with the IO windows already on file (3–5:30 AM, 1–2:30 PM, ~4 PM, ~10 PM PT) before treating it as a slow function rather than a symptom of those windows.
