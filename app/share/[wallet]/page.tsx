@@ -670,6 +670,13 @@ export default async function SharePage(props: { params: Promise<{ wallet: strin
         {/* Action buttons */}
         <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", marginBottom: 32 }}>
           <ShareButton wallet={wallet} />
+          <a
+            href={`/share/${encodeURIComponent(wallet)}/top9`}
+            data-testid="share-top9-link"
+            style={{ padding: "12px 24px", border: "1px solid var(--rpc-red)", borderRadius: 8, color: "var(--rpc-red-text)", fontWeight: 700, fontSize: 14, textDecoration: "none", letterSpacing: "0.04em" }}
+          >
+            Top 9 card
+          </a>
           <SaveToCollectionCTA wallet={wallet} owner={owner.startsWith("@") ? owner : truncateAddressForDisplay(owner)} />
           <a
             href={`/insights/tc-report?wallet=${encodeURIComponent(wallet)}`}

@@ -66,6 +66,20 @@ describe("TradeInBoardClient", () => {
     expect(document.body.textContent).not.toMatch(/FMV|HIGH|MEDIUM|LOW/)
   })
 
+  it("states the floor: the cheapest pack across the server rows, linked, with the ask caveat", () => {
+    render(<TradeInBoardClient initialRows={[row({ cost_per_pack: 3.1, external_id: "x:1", player_name: "Pricey" }), row()]} initialFetchedAt="2026-10-31T16:13:00Z" />)
+    const floor = screen.getByTestId("trade-in-floor")
+    expect(floor.textContent).toMatch(/Cheapest Top Shot This pack right now: \$0\.70/)
+    expect(floor.textContent).toMatch(/2 × Nikola Jokić · Base Set at \$0\.35 each reaches \$10/)
+    expect(floor.textContent).toMatch(/the next may cost more/)
+    expect(floor.querySelector("a")!.getAttribute("href")).toBe("/nba-top-shot/edition/90%3A2968%3A%3A2")
+  })
+
+  it("no floor on a failed read", () => {
+    render(<TradeInBoardClient initialRows={[]} initialFailed initialFetchedAt={null} />)
+    expect(screen.queryByTestId("trade-in-floor")).toBeNull()
+  })
+
   it("a failed server read renders the banner and no data time, never 'no edition'", () => {
     render(<TradeInBoardClient initialRows={[]} initialFailed initialFetchedAt={null} />)
     expect(screen.getByText(/Couldn't load this view just now/)).toBeTruthy()

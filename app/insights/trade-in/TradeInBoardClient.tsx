@@ -20,6 +20,7 @@ import Link from "next/link"
 import {
   ASP_PER_PACK_USD,
   tradeInEditionHref,
+  tradeInFloor,
   type TradeInFill,
   type TradeInPortfolioRow,
   type TradeInRow,
@@ -72,6 +73,7 @@ export default function TradeInBoardClient({
   initialFetchedAt: string | null
 }) {
   const [rows, setRows] = useState<TradeInRow[]>(initialRows)
+  const floor = tradeInFloor(initialRows)
   const [fetchedAt, setFetchedAt] = useState<string | null>(initialFetchedAt)
   const [sort, setSort] = useState<TradeInSort>("cost")
   const [player, setPlayer] = useState("")
@@ -198,6 +200,18 @@ export default function TradeInBoardClient({
           edition by how many Moments reach ${ASP_PER_PACK_USD} of average sale price and what buying them at the lowest ask would
           cost. Confirm eligibility in the Top Shot app before you trade in.
         </p>
+        {/* The floor, stated plainly (2026-12-20, after the Rare Candy intel). From the SERVER read of the
+            cheapest-first board, so it never moves with a player search; withheld when that read failed. */}
+        {!initialFailed && floor ? (
+          <div data-testid="trade-in-floor" style={{ marginTop: 12, padding: "10px 14px", borderLeft: "3px solid var(--rpc-red)", background: "var(--rpc-surface)", borderRadius: 6, maxWidth: 760 }}>
+            <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, color: "var(--rpc-text-primary)" }}>
+              Cheapest Top Shot This pack right now: {fmtUsd(floor.cost_per_pack)}
+            </div>
+            <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-secondary)", marginTop: 4 }}>
+              {floor.moments_per_pack} × <Link href={tradeInEditionHref(floor.external_id)} style={{ color: "var(--rpc-text-primary)" }}>{floor.player_name ?? "this edition"}{floor.set_name ? ` · ${floor.set_name}` : ""}</Link> at {fmtUsd(floor.low_ask)} each reaches ${ASP_PER_PACK_USD} of Top Shot&apos;s average sale price. Only the first Moment at that ask is confirmed; the next may cost more.
+            </div>
+          </div>
+        ) : null}
       </header>
 
       <form onSubmit={search} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>

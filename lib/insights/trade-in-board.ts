@@ -281,3 +281,17 @@ export async function fetchTradeInWallet(
     error: null,
   }
 }
+
+/**
+ * The trade-in FLOOR (2026-12-20, after the Rare Candy intel: it states its pack trade-in floor
+ * plainly — "at least 50%"). The least it costs today to reach one Top Shot This pack: the row with
+ * the lowest cost per pack. Null for no rows (the caller says why — a failed read is not "no floor").
+ */
+export function tradeInFloor(rows: readonly TradeInRow[]): TradeInRow | null {
+  let best: TradeInRow | null = null
+  for (const r of rows) {
+    if (!(r.cost_per_pack > 0) || !(r.moments_per_pack > 0)) continue
+    if (!best || r.cost_per_pack < best.cost_per_pack) best = r
+  }
+  return best
+}

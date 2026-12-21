@@ -60,3 +60,8 @@ revert the code commit (find it by message "Pulls feed").
 ## Concierge (2026-12-20)
 
 `get_insight_board` board `pulls` (`lib/concierge/pulls-board.ts`): lists `latest` / `best_24h` / `biggest`, narrowed by `collectionId`; `panini-blockchain` returns the Panini cards seen pulled with their reading window; `candy-mlb` is refused with its reason. Openers are usernames only ("a collector" otherwise; the wallet never reaches the model). A failed read or missing snapshot is an error payload. Tests: `__tests__/concierge-pulls-board.test.ts`.
+
+## Best ROI list and pack-page pull rates (2026-12-20, Trevor: "Yes do it all" on the Rare Candy intel)
+
+- **Best ROI** (`best_roi`, migration `20261221031051`): the 7-day rips with the highest multiple of the pack price, 30 per collection; packs priced $1+ and pulls worth $1+ only. A tab on `/insights/pulls` and a concierge list. First run: three Standard Forge Pack pulls above 50× ($1.69 market price).
+- **"What packs actually pulled"** on every pack detail page (`components/packs/RealizedPulls.tsx`, `lib/packs/realized-pulls.ts`): from `pack_rip_value_quantiles`, the value half of the openings beat, 1 in 10, 1 in 100 (100+ openings only), the share that pulled at least the pack price, and bands as multiples of the price. Fewer than 20 valued openings shows the count; an all-same-value drop is one sentence; a band no percentile reaches reads "<1%", never "0%". Rare Candy prints illustrative odds; these are measured.

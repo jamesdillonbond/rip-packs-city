@@ -35,6 +35,7 @@ const LISTS: { val: PullsList; label: string; blurb: string }[] = [
   { val: "latest", label: "Latest standouts", blurb: "Rips in the top 5% of their pack, or worth 3× the pack price or more — newest first." },
   { val: "best_24h", label: "Best today", blurb: "The best-ranked rips of the last 24 hours against every opened pack of the same drop." },
   { val: "biggest", label: "Biggest this week", blurb: "The most valuable rips of the last 7 days, by what the pulls are worth now." },
+  { val: "best_roi", label: "Best ROI", blurb: "The biggest multiples of the pack price in the last 7 days — packs priced $1 or more. A market-price multiple is against what the pack sells for now." },
 ]
 
 const INITIAL = 24
@@ -43,6 +44,7 @@ function sortFor(list: PullsList, rows: PullRow[]): PullRow[] {
   const out = rows.slice()
   if (list === "latest") out.sort((a, b) => b.opened_at.localeCompare(a.opened_at))
   else if (list === "biggest") out.sort((a, b) => (b.value_usd ?? -1) - (a.value_usd ?? -1))
+  else if (list === "best_roi") out.sort((a, b) => (b.mult ?? -1) - (a.mult ?? -1) || (b.value_usd ?? -1) - (a.value_usd ?? -1))
   else out.sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || (b.value_usd ?? -1) - (a.value_usd ?? -1))
   return out
 }

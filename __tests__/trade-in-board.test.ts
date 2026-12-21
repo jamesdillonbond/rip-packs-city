@@ -149,3 +149,13 @@ describe("trade-in board — reads", () => {
     expect(bad.error).not.toBeNull()
   })
 })
+
+describe("tradeInFloor", () => {
+  it("picks the lowest cost per pack and skips unpriced rows", async () => {
+    const { tradeInFloor } = await import("@/lib/insights/trade-in-board")
+    const base = { edition_id: "e", external_id: "k", player_name: "A", team_name: null, set_name: null, printing: "", tier: null, series: null, circulation_count: null, live_supply: null, asp: 5, low_ask: 1, moments_per_pack: 2, cost_per_pack: 2, asp_to_ask: 5, asp_at: null }
+    expect(tradeInFloor([])).toBeNull()
+    expect(tradeInFloor([{ ...base, cost_per_pack: 0 }])).toBeNull()
+    expect(tradeInFloor([{ ...base, player_name: "B", cost_per_pack: 4 }, base])?.player_name).toBe("A")
+  })
+})

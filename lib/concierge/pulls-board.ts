@@ -103,11 +103,12 @@ export async function readPullsForConcierge(
     })
   }
 
-  const listKey: PullsList = opts.list === "biggest" || opts.list === "best_24h" ? opts.list : "latest"
+  const listKey: PullsList = opts.list === "biggest" || opts.list === "best_24h" || opts.list === "best_roi" ? opts.list : "latest"
   const rows = (board.lists[listKey] ?? []).filter((r) => !dbSlug || r.collection === dbSlug)
   const sorted = rows.slice().sort((a, b) =>
     listKey === "latest" ? b.opened_at.localeCompare(a.opened_at)
       : listKey === "biggest" ? (b.value_usd ?? -1) - (a.value_usd ?? -1)
+      : listKey === "best_roi" ? (b.mult ?? -1) - (a.mult ?? -1) || (b.value_usd ?? -1) - (a.value_usd ?? -1)
       : (b.pct ?? -1) - (a.pct ?? -1) || (b.value_usd ?? -1) - (a.value_usd ?? -1),
   )
   const stats = Object.entries(board.stats)
@@ -123,6 +124,6 @@ export async function readPullsForConcierge(
     rows_total: sorted.length,
     rows: sorted.slice(0, limit).map(rowOut),
     how_to_read:
-      "Each row is one opened pack. value_usd = what its pulls are worth at today's FMV, not at open. rank_share_beaten = the share of that drop's valued openings this rip beat (ties count half; 0.98 = 'Top 2%'); null means unranked (under 20 openings, or every opening pulls the same value) — never call it a top or bottom rip. pack_price_kind 'drop' = the drop's price, 'market' = the pack's price NOW, so say which. Lists: latest = top 5% of its drop or 3× the pack price (and $5+), newest first; best_24h = best-ranked in 24 hours; biggest = most valuable in 7 days. A collection absent from stats had no valued opening in 7 days — say that, not that the collection is dead. Only opened packs appear. Disney Pinnacle counts Pins; the others Moments.",
+      "Each row is one opened pack. value_usd = what its pulls are worth at today's FMV, not at open. rank_share_beaten = the share of that drop's valued openings this rip beat (ties count half; 0.98 = 'Top 2%'); null means unranked (under 20 openings, or every opening pulls the same value) — never call it a top or bottom rip. pack_price_kind 'drop' = the drop's price, 'market' = the pack's price NOW, so say which. Lists: latest = top 5% of its drop or 3× the pack price (and $5+), newest first; best_24h = best-ranked in 24 hours; biggest = most valuable in 7 days; best_roi = highest multiple of the pack price in 7 days (packs priced $1+) — a market multiple is against the pack price NOW, say so. A collection absent from stats had no valued opening in 7 days — say that, not that the collection is dead. Only opened packs appear. Disney Pinnacle counts Pins; the others Moments.",
   })
 }

@@ -36,7 +36,7 @@ import { editionRouteHref } from "@/lib/entity-href"
 import { usdSignFirst } from "@/lib/usd-format"
 import { proxyIpfsImageUrl, thumbWidthFor } from "@/lib/ipfs-media"
 
-export type PullsList = "latest" | "biggest" | "best_24h"
+export type PullsList = "latest" | "biggest" | "best_24h" | "best_roi"
 
 export interface PullHit {
   name: string
@@ -119,7 +119,7 @@ export interface PullsBoard {
 export const EMPTY_PULLS_BOARD: PullsBoard = {
   computed_at: null,
   stats: {},
-  lists: { latest: [], biggest: [], best_24h: [] },
+  lists: { latest: [], biggest: [], best_24h: [], best_roi: [] },
   panini: null,
 }
 
@@ -248,6 +248,7 @@ export function shapePullsBoard(raw: any, computedAt: string | null): PullsBoard
       latest: list(raw?.lists?.latest),
       biggest: list(raw?.lists?.biggest),
       best_24h: list(raw?.lists?.best_24h),
+      best_roi: list(raw?.lists?.best_roi),
     },
     panini: shapePaniniPulls(raw?.panini),
   }

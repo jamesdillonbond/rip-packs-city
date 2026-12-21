@@ -113,6 +113,8 @@ import { marketWalletHref } from "@/lib/analytics/wallet-href"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 import { askHeavyPct, poolMixMeasuredFlat } from "@/lib/packs/pool-skew"
 import { ogCardDayKey } from "@/lib/og/card-day-key"
+import RealizedPulls from "@/components/packs/RealizedPulls"
+import { fetchRealizedPulls } from "@/lib/packs/realized-pulls"
 
 // 30 min (was 10 min, 2026-12-13, ISR-write cost).
 export const revalidate = 1800
@@ -2786,11 +2788,12 @@ async function PackStreamedBottom({
   // issues no read and shows no panel — its empty state said "re-pooled from
   // Dapper Atlas", Top Shot copy that is false there (2026-10-19).
   const hasDropPool = collectionHasDropPool(collection)
-  const [salesRes, topPullsRes] = await Promise.all([
+  const [salesRes, topPullsRes, realizedRes] = await Promise.all([
     fetchPackSalesHistory(collectionId, distId, 10),
     hasDropPool
       ? fetchTopPulls(collectionId, distId, slots)
       : Promise.resolve({ rows: [], ok: true, partial: false }),
+    fetchRealizedPulls(collectionId, distId),
   ])
   const salesHistory = salesRes.rows
   const topPulls = topPullsRes.rows
@@ -2806,6 +2809,7 @@ async function PackStreamedBottom({
   return (
     <>
       <DegradedDataNotice summary={bottomDegraded} />
+      <RealizedPulls result={realizedRes} unit={getEntityLabels(collection).units} />
       <PackSalesHistory rows={salesHistory} names={packSaleNames} />
 
       {hasDropPool && <section id="top-pulls" data-jump-section="Top pulls" style={CARD_STYLE}>

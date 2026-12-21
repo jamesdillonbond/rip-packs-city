@@ -67,6 +67,7 @@ const CARDS: Array<{ path: string; query?: string; params?: Record<string, strin
   { path: "app/api/og/set/route", query: "?collection=nba-top-shot&slug=base-set" },
   { path: "app/api/og/team/route", query: "?collection=nba-top-shot&slug=portland-trail-blazers" },
   { path: "app/api/og/share/route", query: "?wallet=0xbd94cade097e50ac" },
+  { path: "app/api/og/share/top9/route", query: "?wallet=0xbd94cade097e50ac" },
   { path: "app/api/og/fast-break/route", query: "?date=2026-08-11" },
   { path: "app/api/og/profile/[username]/route", params: { username: "jamesdillonbond" } },
   { path: "app/api/og/trophy-case/[username]/route", params: { username: "jamesdillonbond" } },

@@ -32,6 +32,7 @@ const BOARD = {
   lists: {
     latest: [ROW(), ROW({ collection: "laliga_golazos", pack_nft_id: "1169853481", username: "SithlordGizmo87", pct: null, value_usd: 0.15 })],
     biggest: [], best_24h: [],
+    best_roi: [ROW({ pack_nft_id: "7", mult: 3 }), ROW({ pack_nft_id: "8", mult: 75.4 })],
   },
   panini: {
     cards_7d: 37004, editions_7d: 6525, value_7d_usd: 81063.42,
@@ -40,6 +41,12 @@ const BOARD = {
 }
 
 describe("readPullsForConcierge", () => {
+  it("best_roi returns the biggest multiple first", async () => {
+    const out = JSON.parse(await readPullsForConcierge(db({ data: { board: BOARD, computed_at: BOARD.computed_at } }), { list: "best_roi", limit: 10 }))
+    expect(out.list).toBe("best_roi")
+    expect(out.rows.map((r: { rip_url: string }) => r.rip_url)).toEqual(["/insights/pulls/nba-top-shot/8", "/insights/pulls/nba-top-shot/7"])
+    expect(out.how_to_read).toMatch(/best_roi = highest multiple/)
+  })
   it("a failed read is an error, never an empty feed", async () => {
     const out = JSON.parse(await readPullsForConcierge(db({ error: { message: "timeout" } }), { limit: 10 }))
     expect(out.status).toBe("error")

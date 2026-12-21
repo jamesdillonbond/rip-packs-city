@@ -29,7 +29,7 @@ const board = (o: Partial<PullsBoard["lists"]> = {}): PullsBoard => ({
     nba_top_shot: { rips_24h: 3181, rips_7d: 14711, value_7d_usd: 111028.83, best_usd: 701.4 },
     disney_pinnacle: { rips_24h: 268, rips_7d: 1736, value_7d_usd: 12835.2, best_usd: 294.3 },
   },
-  lists: { latest: [], biggest: [], best_24h: [], ...o },
+  lists: { latest: [], biggest: [], best_24h: [], best_roi: [], ...o },
   panini: null,
 })
 
@@ -102,6 +102,16 @@ describe("PullsClient", () => {
     expect(screen.getByText(/No rips on this list for Top Shot in the last 7 days/)).toBeTruthy()
     fireEvent.click(screen.getByRole("tab", { name: "Best today" }))
     expect(screen.getByText(/in the last 24 hours/)).toBeTruthy()
+  })
+  it("Best ROI sorts by multiple of the pack price, highest first", () => {
+    render(<PullsClient initialBoard={board({ best_roi: [
+      row({ pack_nft_id: "a", mult: 4, hit: { ...row().hit!, name: "Low Mult" } }),
+      row({ pack_nft_id: "b", mult: 75.4, value_usd: 127.43, hit: { ...row().hit!, name: "High Mult" } }),
+    ] })} initialFetchedAt="x" />)
+    fireEvent.click(screen.getByRole("tab", { name: "Best ROI" }))
+    const names = screen.getAllByText(/Mult$/).map((n) => n.textContent)
+    expect(names).toEqual(["High Mult", "Low Mult"])
+    expect(screen.getByText(/multiples of the pack price/)).toBeTruthy()
   })
   it("caps a long list at 24 with a Show all button", () => {
     const many = Array.from({ length: 30 }, (_, i) => row({ pack_nft_id: String(i), opened_at: `2026-12-19T${String(i % 24).padStart(2, "0")}:00:00Z` }))
