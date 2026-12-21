@@ -196,3 +196,5 @@ Left out on purpose:
 ### Pokémon Center ETBs — 2026-12-21 ~7:22 AM PT
 
 Seven Pokémon Center-exclusive ETBs are verified at $59.99 from the store's own listing (read in Trevor's Chrome). Pokémon's launch bar is now 44 of 70 (63%); 75% needs 53. Page 2 of the store's ETB search was refused for unusual activity, so eight Pokémon Center ETBs are still unread: Prismatic Evolutions, Journey Together, Destined Rivals, Mega Lucario, Phantasmal Flames, Ascended Heroes, 30th Celebration and Delta Reign. Reading them gives 52 of 70, one short; one more standard product with a publisher or distributor price is needed on top.
+
+**Update ~9:58 AM PT:** page 2 loaded on a second try, but the store no longer lists the eight missing Pokémon Center ETBs on their own; some appear only inside bundles with other items, at bundle prices. The Prismatic Evolutions Booster Bundle (PKU10025) is not on PHD Games' Prismatic sheet either; its $26.94 appears only at retailers, which does not meet the verified-source rule. Pokémon stays at 44 of 70. What would move it: a TPCi sell sheet for those products, or Trevor accepting a named retailer's launch price (e.g. Best Buy) as a source.
