@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~12:25 PM PT · Claude cloud session · 🗄 migration — Candy ghost purge runs as cron_heavy (Trevor: "Keep going")
+
+- **What:** migration `20261221202334_audit_20261221_candy_ghost_purge_job_runs_as_cron_heavy`. pg_cron `rpc-candy-wmc-ghost-purge` re-scheduled under `cron_heavy` (600 s): same name, same `10 9 * * *` UTC (1:10 AM PT), same function. It is now job **1061** (was 201). `cron_heavy` was granted EXECUTE on `purge_candy_wmc_ghost_rows()`; the function is SECURITY DEFINER, so no table grant was needed. anon and authenticated still cannot run it (the migration asserts this).
+- **Why:** the job was killed at exactly 120 s on 12-14, 12-15 and 12-21. The 12-15 raise of the function-level timeout to 300 s (20261215174115) was inert: under pg_cron the session's 120 s default applies, because `postgres` sets no timeout of its own. Each failed night leaves superseded Candy rows (a card shown in a wallet that no longer holds it).
+- **Watch:** 1:10 AM PT 12-22 — job 1061 `succeeded`, any duration under 600 s.
+- **Revert:** `SET LOCAL ROLE cron_heavy; SELECT cron.unschedule('rpc-candy-wmc-ghost-purge'); RESET ROLE;` then `SELECT cron.schedule('rpc-candy-wmc-ghost-purge','10 9 * * *','SELECT public.purge_candy_wmc_ghost_rows();'); REVOKE EXECUTE ON FUNCTION public.purge_candy_wmc_ghost_rows() FROM cron_heavy;`
+
 ### 2026-12-21 · ~12:08 PM PT · Claude cloud thread · 🖥 code — `/sealed` share card, concierge board and the X launch-post image (Trevor: "Keep going")
 
 - **Share card:** new `app/api/og/sealed/route.tsx`, linked from the page's `og:image` and an explicit `twitter:image` (X reads that first). It shows the three products furthest above a verified MSRP across the games on the board, with the price date. If the board is off or any read fails, it renders text only and prints no figure. Added to the OG render sweep. `topAboveMsrp` lives in `lib/sealed/public-board-shape.ts`.
