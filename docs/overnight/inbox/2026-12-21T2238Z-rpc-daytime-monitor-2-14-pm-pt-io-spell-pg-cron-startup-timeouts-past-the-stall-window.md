@@ -26,3 +26,10 @@ Read-only sweep. All times PT. **Observed under saturation — every item below 
 - **The cause is in the Postgres log** (`query_logs`, `checkpoint complete`). The checkpoint ending **2:31:32 PM PT** reported `sync=172.880 s`, `longest=79.220 s` (one file's fsync), 917 files, 12,233 buffers written (4.7 %). The checkpoints either side: 2:13:48 PM sync 11.7 s (longest 9.0 s), 2:45:14 PM sync 11.0 s (longest 6.5 s). The write volume is ordinary, but one fsync held for 79 s. Every job slowed together from ~2:09 PM (`rpc-ts-listings-atlas-sync` 529 s, `rpc-candy-wmc-fmv-resync` 461 s, `rpc-refresh-panini-squeeze` 261 s), which is the 12-19 signature.
 - **The other over-20 s checkpoints in the 24 h to 3:40 PM PT 12-21:** 11:59 PM PT 12-20 (sync 30.5 s, longest 8.4 s) and 3:29 AM PT 12-21 (28.7 s, 7.4 s). Today's 79 s single fsync is the worst recorded (12-19: 15–55 s).
 - **Not a schedule lever, and not ours to tune.** The three statement-timeout jobs (850, 913, 1000) are victims of the stall. Do not re-tune them from today's durations. The evidence goes to the open Supabase ticket (filing `2026-12-19T0305Z`, ticket SU-604983).
+
+## The daily FMV haircut is the spell's other casualty (Claude Code, ~3:55 PM PT)
+
+- `apply-fmv-haircut` runs once a day at 2:35 PM PT, inside today's spell. Candy's leg, normally 0.2 % of the work, hit the gateway's `upstream request timeout`, and the leg-start deadline then skipped MFL, All Day, UFC and Top Shot. Those legs did not run today.
+- 30 days of `pipeline_runs_daily`: 7 failed runs, 5 of them in the last 8 days (12-14, 12-17, 12-18, 12-19, 12-21). Healthy runs take 34–99 s; failed ones 157–270 s.
+- Impact is small: the haircut writes 3–46 rows a day (median about 10), so a skipped leg leaves those thin-sale prices un-haircut until the next day's run.
+- No in-repo scheduler calls the route (not `vercel.json`, pg_cron or GHA), so the 2:35 PM slot is on cron-job.org. **Not changed.** If the failures keep pace with the spells, the lever is a second, later slot on that console for the same URL (the route is idempotent per leg), not a change to the route.
