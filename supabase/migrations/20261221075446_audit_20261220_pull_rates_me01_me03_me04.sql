@@ -1,0 +1,23 @@
+-- Pull rates for three more Mega Evolution sets from TCGplayer's own Authentication Center studies (2026-12-21
+-- ~12:05 AM PT), same policy and table as 20261221075204. Per pack, 95% CI in the note. Hit rarities only, so the
+-- EV is a hit EV. Control: our catalogue card counts per rarity match each article exactly (ME01 DR 10 / UR 22 /
+-- IR 22 / SIR 10 / MHR 2; ME03 9 / 18 / 11 / 6 / 1; ME04 10 / 18 / 11 / 6 / 1).
+-- Revert: DELETE FROM public.tcg_set_pull_rates WHERE game = 'pokemon' AND group_id IN (24380, 24587, 24655);
+
+INSERT INTO public.tcg_set_pull_rates (game, group_id, rarity, per_pack, source, source_kind, sample_packs, note) VALUES
+  ('pokemon', 24380, 'Double Rare', 0.2091, 'TCGplayer Authentication Center study (tcgplayer.com, Mega Evolution Pull Rates, article 40cbeedc-21ce-473b-aef1-74e3969d9f91)', 'company_study', 5000, '20.91% ± 1.12% (95% CI); "more than 5,000" packs, recorded as 5,000'),
+  ('pokemon', 24380, 'Ultra Rare', 0.0823, 'TCGplayer Authentication Center study (tcgplayer.com, Mega Evolution Pull Rates, article 40cbeedc-21ce-473b-aef1-74e3969d9f91)', 'company_study', 5000, '8.23% ± 0.76% (95% CI); "more than 5,000" packs, recorded as 5,000'),
+  ('pokemon', 24380, 'Illustration Rare', 0.1089, 'TCGplayer Authentication Center study (tcgplayer.com, Mega Evolution Pull Rates, article 40cbeedc-21ce-473b-aef1-74e3969d9f91)', 'company_study', 5000, '10.89% ± 0.86% (95% CI); "more than 5,000" packs, recorded as 5,000'),
+  ('pokemon', 24380, 'Special Illustration Rare', 0.0099, 'TCGplayer Authentication Center study (tcgplayer.com, Mega Evolution Pull Rates, article 40cbeedc-21ce-473b-aef1-74e3969d9f91)', 'company_study', 5000, '0.99% ± 0.27% (95% CI); "more than 5,000" packs, recorded as 5,000'),
+  ('pokemon', 24380, 'Mega Hyper Rare', 0.0008, 'TCGplayer Authentication Center study (tcgplayer.com, Mega Evolution Pull Rates, article 40cbeedc-21ce-473b-aef1-74e3969d9f91)', 'company_study', 5000, '0.08% ± 0.08% (95% CI); "more than 5,000" packs, recorded as 5,000'),
+  ('pokemon', 24587, 'Double Rare', 0.2097, 'TCGplayer Authentication Center study (tcgplayer.com, Perfect Order Pull Rates, article 73148119-ebcb-40b7-84b6-52b3a6d0c631)', 'company_study', 3500, '20.97% ± 1.34% (95% CI); "more than 3,500" packs, recorded as 3,500'),
+  ('pokemon', 24587, 'Ultra Rare', 0.0854, 'TCGplayer Authentication Center study (tcgplayer.com, Perfect Order Pull Rates, article 73148119-ebcb-40b7-84b6-52b3a6d0c631)', 'company_study', 3500, '8.54% ± 0.92% (95% CI); "more than 3,500" packs, recorded as 3,500'),
+  ('pokemon', 24587, 'Illustration Rare', 0.1120, 'TCGplayer Authentication Center study (tcgplayer.com, Perfect Order Pull Rates, article 73148119-ebcb-40b7-84b6-52b3a6d0c631)', 'company_study', 3500, '11.20% ± 1.03% (95% CI); "more than 3,500" packs, recorded as 3,500'),
+  ('pokemon', 24587, 'Special Illustration Rare', 0.0123, 'TCGplayer Authentication Center study (tcgplayer.com, Perfect Order Pull Rates, article 73148119-ebcb-40b7-84b6-52b3a6d0c631)', 'company_study', 3500, '1.23% ± 0.36% (95% CI); "more than 3,500" packs, recorded as 3,500'),
+  ('pokemon', 24587, 'Mega Hyper Rare', 0.0006, 'TCGplayer Authentication Center study (tcgplayer.com, Perfect Order Pull Rates, article 73148119-ebcb-40b7-84b6-52b3a6d0c631)', 'company_study', 3500, '0.06% ± 0.08% (95% CI); "more than 3,500" packs, recorded as 3,500'),
+  ('pokemon', 24655, 'Double Rare', 0.2030, 'TCGplayer Authentication Center study (tcgplayer.com, Chaos Rising Pull Rates, article 304e8bfc-175a-4d31-93fe-5bb1be11e5d2)', 'company_study', 8500, '20.30% ± 0.85% (95% CI); "more than 8,500" packs, recorded as 8,500'),
+  ('pokemon', 24655, 'Ultra Rare', 0.0829, 'TCGplayer Authentication Center study (tcgplayer.com, Chaos Rising Pull Rates, article 304e8bfc-175a-4d31-93fe-5bb1be11e5d2)', 'company_study', 8500, '8.29% ± 0.58% (95% CI); "more than 8,500" packs, recorded as 8,500'),
+  ('pokemon', 24655, 'Illustration Rare', 0.1066, 'TCGplayer Authentication Center study (tcgplayer.com, Chaos Rising Pull Rates, article 304e8bfc-175a-4d31-93fe-5bb1be11e5d2)', 'company_study', 8500, '10.66% ± 0.65% (95% CI); "more than 8,500" packs, recorded as 8,500'),
+  ('pokemon', 24655, 'Special Illustration Rare', 0.0121, 'TCGplayer Authentication Center study (tcgplayer.com, Chaos Rising Pull Rates, article 304e8bfc-175a-4d31-93fe-5bb1be11e5d2)', 'company_study', 8500, '1.21% ± 0.23% (95% CI); "more than 8,500" packs, recorded as 8,500'),
+  ('pokemon', 24655, 'Mega Hyper Rare', 0.0010, 'TCGplayer Authentication Center study (tcgplayer.com, Chaos Rising Pull Rates, article 304e8bfc-175a-4d31-93fe-5bb1be11e5d2)', 'company_study', 8500, '0.10% ± 0.07% (95% CI); "more than 8,500" packs, recorded as 8,500')
+ON CONFLICT DO NOTHING;

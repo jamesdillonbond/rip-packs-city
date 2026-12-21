@@ -63,8 +63,10 @@ export default function TcgSetsClient() {
       <h1 className="rpc-heading" style={{ fontSize: 24, margin: "0 0 6px" }}>Pokémon sets — singles value</h1>
       <p style={note}>
         TCGplayer market prices via TCGCSV (nightly), sets released in the last two years. A card&apos;s value is its main printing
-        (Holofoil, else Normal); reverse holos are left out. Pack EV needs pull rates per rarity, entered with their source — none are entered
-        yet, so every set reads &quot;needs pull rates&quot;. Internal only. <Link href="/admin/sealed" style={{ color: "var(--rpc-red-text)" }}>Sealed board →</Link>
+        (Holofoil, else Normal); reverse holos are left out. Hit EV = for each rarity with entered pull rates, its rate per pack × the
+        average value of its cards. Rates come only from official odds or a company&apos;s own study of 1,000+ packs. Published studies
+        cover the hit rarities (Double Rare and up), so Commons, Uncommons, Rares and reverse holos are not in the number, and it is
+        compared with the set&apos;s Booster Pack price. Sets without rates read &quot;needs pull rates&quot;. Internal only. <Link href="/admin/sealed" style={{ color: "var(--rpc-red-text)" }}>Sealed board →</Link>
       </p>
       {loading && <p style={note}>Loading…</p>}
       {error && <p style={errStyle}>{error}</p>}
@@ -75,7 +77,7 @@ export default function TcgSetsClient() {
         <div style={{ overflowX: "auto" }}>
           <table data-testid="tcg-sets" style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, fontFamily: "var(--font-mono)" }}>
             <thead>
-              <tr>{["Set", "Released", "Cards priced", "Top single", "Pack price", "Pack EV"].map((h) => <th key={h} scope="col" style={th}>{h}</th>)}</tr>
+              <tr>{["Set", "Released", "Cards priced", "Top single", "Booster pack", "Hit EV"].map((h) => <th key={h} scope="col" style={th}>{h}</th>)}</tr>
             </thead>
             <tbody>
               {sets.map((s) => (
@@ -85,7 +87,7 @@ export default function TcgSetsClient() {
                   <td style={td}>{s.priced} / {s.cards}</td>
                   <td style={td}>{s.top_single ? `${s.top_single} · ${tcgUsd(s.top_single_usd)}` : "—"}</td>
                   <td style={td}>{tcgUsd(s.pack_market_usd)}</td>
-                  <td style={td}>{n(s.pack_ev_usd) != null ? `${tcgUsd(s.pack_ev_usd)}${n(s.ev_to_price) != null ? ` (${n(s.ev_to_price)}×)` : ""}` : s.rates_rarities > 0 ? "a rated rarity has no prices" : "needs pull rates"}</td>
+                  <td style={td} title={s.rates_sources ?? undefined}>{n(s.pack_ev_usd) != null ? `${tcgUsd(s.pack_ev_usd)}${n(s.ev_to_price) != null ? ` (${n(s.ev_to_price)}× pack)` : ""} · ${s.rates_rarities} rarities` : s.rates_rarities > 0 ? "a rated rarity has no prices" : "needs pull rates"}</td>
                 </tr>
               ))}
             </tbody>

@@ -183,3 +183,9 @@ MSRPs now come only from the publisher (its own page or store) or an authorized 
 2. Count only products the publisher prices, and mark the rest "no publisher MSRP" with a source, never silently.
 
 Pokémon stays off until one of these happens.
+
+### Pull rates entered — 2026-12-20 ~11:55 PM PT
+
+Four Pokémon sets now carry `company_study` pull rates from TCGplayer's Authentication Center (3,500–8,500 packs each): ME01 Mega Evolution, ME02 Phantasmal Flames, ME03 Perfect Order and ME04 Chaos Rising. Only the hit rarities are counted (Double Rare up to Mega Hyper Rare), so `/admin/tcg-sets` calls the number **Hit EV**. On today's prices, a pack's hits are worth 0.18–0.22× its market price. That is not a full pack EV, because Commons, Uncommons, Rares and reverse holos are left out. Each set's card counts per rarity match the study's exactly. The set overview now prices only the plain booster pack (it used to pick up ME02's $7.69 Fun Pack).
+
+TCGplayer has published studies for more sets that are not entered yet: Ascended Heroes, Pitch Black, 30th Celebration, and the Scarlet & Violet sets from Prismatic Evolutions to Destined Rivals. The Scarlet & Violet sets use a different rarity ladder (Hyper Rare, ACE SPEC), so each needs its own catalogue check before entry.

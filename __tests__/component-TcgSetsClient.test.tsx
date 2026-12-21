@@ -39,11 +39,12 @@ describe("TcgSetsClient", () => {
     expect(screen.getByTestId("tcg-sets").textContent).toContain("needs pull rates")
     expect(screen.getByTestId("tcg-sets").textContent).toContain("Umbreon ex · $1200.00")
   })
-  it("shows an EV with its multiple when rates exist", async () => {
+  it("shows a HIT EV with its multiple and the rarities it covers, and says what it leaves out", async () => {
     localStorage.setItem(ADMIN_TOKEN_KEY, "t")
     stub({ generated_at: "x", sets: [set({ rates_rarities: 5, pack_ev_usd: "6.20", ev_to_price: "0.65" })], rarities: null })
     render(<TcgSetsClient />)
-    await waitFor(() => expect(screen.getByTestId("tcg-sets").textContent).toContain("$6.20 (0.65×)"))
+    await waitFor(() => expect(screen.getByTestId("tcg-sets").textContent).toContain("$6.20 (0.65× pack) · 5 rarities"))
+    expect(screen.getByText(/Commons, Uncommons, Rares and reverse holos are not in the number/)).toBeTruthy()
   })
   it("empty store says when singles arrive", async () => {
     localStorage.setItem(ADMIN_TOKEN_KEY, "t")
