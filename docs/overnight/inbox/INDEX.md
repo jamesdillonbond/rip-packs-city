@@ -1,4 +1,4 @@
-# Inbox index — 798 live filings
+# Inbox index — 799 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,8 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-20 — 4 filings
+## 2026-12-20 — 5 filings
 
+- [Daytime monitor 12-20 5:33 PM PT — candy-chain-sales rate-limited 17 runs in a row since 1:11 AM PT; Flow REST volume 4–5× after the Golazos chain-opens lane, first 429s](2026-12-21T0135Z-rpc-daytime-monitor-candy-chain-sales-rate-limited-17-runs-and-flow-rest-volume-up-after-golazos-lane.md)
 - [Daytime monitor 12-20 2:33 PM PT — early-afternoon statement-timeout spell 1:07–2:29 PM PT (jobs 913/886/850/846 + user wallet/pack reads; symptom, re-measure) + main's inherited red CI already fixed by 2f7817b](2026-12-20T2235Z-rpc-daytime-monitor-early-afternoon-timeout-spell-1-07-to-2-29-pm-pt-and-stale-red-inherited-ci.md)
 - [Daytime monitor 12-20 11:35 AM PT — the "quiet" 3:28 AM PT board-liveness sweep runs inside the 3–5:30 AM PT IO window (public_board_slow_count breach, 3rd morning)](2026-12-20T1935Z-rpc-daytime-monitor-quiet-board-sweep-sits-inside-the-3-5am-io-window.md)
 - [✅ RESOLVED (see file) — Daytime monitor 12-20 8:33 AM PT — chain-arrivals-seed and pack-ev-history-thin at their caps two mornings running (symptom, quiet-window re-measure)](2026-12-20T1635Z-rpc-daytime-monitor-chain-arrivals-seed-and-pack-ev-history-thin-at-cap-two-mornings-running.md)
