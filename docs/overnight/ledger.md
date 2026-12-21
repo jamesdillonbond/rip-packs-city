@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~5:08 PM PT · Claude cloud chat · First chain-read Golazos open is on Pulls; Pulls ranks count ties half and drop the rank where every opening is equal (Trevor: "Keep going")
+- **Golazos lane result:** first new open written from the chain — SithlordGizmo87, Joaquin Farewell pack, Dec 14 9:28 PM PT, pull named (Joaquín · Aficionados #16694), drop 400 from the pack-id range, priced $0.15. Ran `price_golazos_pack_opens(50)` and `refresh_public_pulls_board()` once by hand so it showed now; Golazos chip + rip live on /insights/pulls.
+- **DB (live 5:06 PM PT):** migration `20261221010616_audit_20261220_pulls_rank_ties_count_half` — `_pulls_pct` returns NULL when all 99 percentile points of a drop are equal (222 of 1,069 ranked drops; their rips read "Better than 0%") and counts ties half otherwise. Controls: all-equal → NULL, n<20 → NULL, above all → 1.000, 60 tied low points → 0.303. anon EXECUTE false.
+- **Code:** `app/insights/pulls/PullsClient.tsx` "How it works" line names both rules; `docs/strategy/features/pulls-feed.md`.
+- **Revert:** re-apply `_pulls_pct` from `20261220191914`; `git revert` the commit "Pulls: ranks count ties half".
+
 ### 2026-12-20 · ~4:48 PM PT · Claude cloud chat · Golazos chain opens lane runs every 20 seconds (Trevor: "Keep going")
 - pg_cron jobid 1058 `'* * * * *'` → `'20 seconds'` (migration `20261221004746`). Measured first: 40 reads a tick, 0 throttled, 0 failed, ≤1 s a run. After: 120 windows a minute, still 0 throttled / 0 failed. Backlog to 10-06 now ~4.5 h.
 - **Revert:** `SELECT cron.alter_job(job_id := 1058, schedule := '* * * * *');`
