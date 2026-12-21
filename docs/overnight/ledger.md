@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~11:55 PM PT · Claude cloud thread · 🗄 data + migration + 🖥 code — company-study pull rates for four Mega Evolution sets; set overview prices the real booster pack; admin column renamed "Hit EV" (Trevor: "Keep going and don't stop until you've exhausted all you can do")
+
+- **Shipped:** 20 rows in `tcg_set_pull_rates` (ME01, ME02 Phantasmal Flames, ME03, ME04) from TCGplayer Authentication Center studies of 3,500–8,500 packs each, so they pass the `company_study` ≥1,000-pack rule. Every rarity's card count in our catalogue matches the article. Migrations `20261221075204`, `20261221075446`.
+- **Fix:** `get_tcg_set_overview` priced ME02 off the $7.69 "Fun Pack". It now takes only the plain booster pack (no sleeved, blister, bundle or fun pack). Migration `20261221075253` (CREATE OR REPLACE; anon EXECUTE stays false).
+- **Admin `/admin/tcg-sets`:** the column now reads "Hit EV" and shows `$X (0.22× pack) · N rarities`. The intro says Commons, Uncommons, Rares and reverse holos are not counted. The four sets read 0.18–0.22× of the pack price.
+- **Revert:** `DELETE FROM tcg_set_pull_rates WHERE game='pokemon' AND group_id IN (24380,24448,24587,24655)`; re-apply the previous `get_tcg_set_overview` body from `20261221050411`; `git revert` the code commit (find it by message).
+
 ### 2026-12-20 · ~11:20 PM PT · Claude cloud thread · 🧹 data + 🖥 code — sealed MSRPs from strong sources; `/sealed` gated per game on the launch bar (Trevor: "Keep going and don't stop until you've exhausted all you can do")
 - **Data:** 103 sealed MSRPs set from publisher or distributor sources (PHD Games sheets, UVS Games sell sheets, Bandai's and Wizards' own pages, Ravensburger's store), each with its source in `msrp_source`. Migrations `20261221065600_audit_20261220_sealed_msrp_verified_sources` (71 rows: Pokémon, One Piece, Riftbound, Lorcana; old values backed up in `zz_sealed_msrp_backup_20261220`) and `20261221070144_audit_20261220_sealed_msrp_magic_verified_sources` (32 Magic rows; none existed before).
 - **Corrections:** 30th Celebration UPC $179.99 → $177.21 (distributor case ÷ 4). Two Pokémon Center ETB prices cleared (fan-sourced / assumed). No release alert could fire: no newly priced product is inside the alert's release window.
