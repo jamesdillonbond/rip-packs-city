@@ -12,7 +12,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
-### 2026-12-20 · ~5:45 PM PT · Claude cloud chat · Visitor check, part 3: collection tabs, search, SEO, phone widths; header pill no longer clipped (Trevor: "Do what you think is best and keep going")
+### 2026-12-20 · ~5:10 PM PT · Claude cloud chat · Visitor check, part 3: collection tabs, search, SEO, phone widths; header pill no longer clipped (Trevor: "Do what you think is best and keep going")
 - **Read:** 47 collection tab pages (market, sniper, packs, sets, analytics, binder, play, product) 200 with no error text; market/sniper tabs rendered in Chrome with no console errors; catalog search answers. Sitemaps: 12 children all 200, 183,851 URLs. Entity/insights/home pages self-canonical, 2 JSON-LD blocks, `index, follow`. Random-number grep: only jitter, ids, the verify-challenge amount and the giveaway draw.
 - **Decision (Trevor delegated):** the $1 Panini Base Prizms Red rows on /sniper stay — real asks, FMV from ~20 sales Nov 25-27.
 - **Code:** GlobalSiteHeader compact row to 640 px (was 480); AccountCta hides "Sign in" to 480 px (was 400). At 500 px the pill read "CREATE FREE ACC" on every page with this header (seen in a 500 px Chromium); 412 px clipped too by arithmetic.
