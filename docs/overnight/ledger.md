@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~8:30 PM PT · Claude cloud thread · Pack Sniper on Panini's and Candy's pack pages (Trevor: "Keep going and do it across all collections")
+- **Panini Packs tab:** a Pack Sniper strip above the product cards (`components/packs/PaniniPackSniper.tsx`) ranks the packs listed below their modeled EV, best EV/floor first, top 5, each linked to its card (cards gain `id="panini-pack-<id>"`). Counts only a FLOOR cost basis (a listing), a modeled EV and non-stale stats; says nothing when the board's refresh is behind; an "at least" EV says so; a pack whose typical pull is under its floor is marked chase-driven.
+- **Candy Packs tab:** one Pack Sniper line (`components/packs/CandyPackSniper.tsx`): lowest CONFIRMED ask vs the modeled EV, how many confirmed asks sit below EV, typical pull beside it. Unconfirmed asks never count; a failed asks/EV read concludes nothing. Live at ship: 0 confirmed asks, so it says so.
+- **Not extended, by data:** Golazos (1 pack listed, none with a current EV; no marketplace link for its packs); Pinnacle (no sealed-pack resale tracked); UFC, MFL, BALLERZ (no packs).
+- Presentation only, over the payloads each tab already reads; no pricing or DB change.
+- **Revert:** `git revert` the commit titled "Pack Sniper on Panini's and Candy's pack pages".
+
 ### 2026-12-20 · ~8:15 PM PT · Claude cloud thread · 🖥 code — Panini serials store only the 3 raw fields anything reads (`offers_count`, `brought_at_price`, `brought_at_time`), not all 45 (Trevor: "Ship it", database-growth task)
 - **Why:** `panini_card_serials` is 17.9 GB (11.1 GB heap, 7.97M rows) and `raw` is ~1,026 of each row's ~1,211 bytes. Readers checked in the catalog (views, functions, triggers) and in the repo: `mv_panini_offer_spread` + `lib/panini/edition-extras.ts` (`offers_count`), `v_panini_serial_sale_field_supply` + trigger `panini_serial_raw_sale_flags` (`brought_at_*`). `toSerialRow` now writes `slimSerialRaw(p)`; `toPackRow` unchanged (pack raw is read for `pack_sku`/`pack_id`/`pack_name`).
 - **Effect:** the walk re-captures 74 % of serials in 7 days and 99 % in 30, so rows slim on their own and Panini's ~0.2 GB/day heap growth stops; database size does not drop until a later `VACUUM FULL`. A field added to `PANINI_SERIAL_RAW_KEYS` refills on the next walk.
