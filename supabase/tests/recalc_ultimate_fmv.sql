@@ -20,6 +20,8 @@
 --   * 2026-12-20 (#268): the thin-sale haircut runs on exactly the editions this run priced, a same-day
 --     re-run replaces the renamed (_haircut) row instead of stacking beside it, and a haircut failure
 --     still writes the prices but logs ok=false with the error (never a silent ok=true).
+--   * 2026-12-20 evening (R118): that haircut handler is `WHEN query_canceled OR OTHERS`, so a statement_timeout
+--     kill inside the haircut also keeps the prices and logs ok=false (OTHERS alone let it roll back the run).
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
 -- (supabase/migrations/20260729000000_audit_20260729_snapshot_read_write_rpc_ddl_for_pinning.sql);
@@ -195,7 +197,7 @@ BEGIN
   BEGIN
     SELECT h.rows_haircut, h.dollars_removed INTO v_cut, v_cut_dollars
       FROM fmv_apply_thin_sale_haircut_for_editions(v_priced, false) h;
-  EXCEPTION WHEN OTHERS THEN
+  EXCEPTION WHEN query_canceled OR OTHERS THEN
     v_cut_error := SQLERRM;
   END;
 

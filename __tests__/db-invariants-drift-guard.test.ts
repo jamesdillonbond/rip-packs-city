@@ -1801,7 +1801,8 @@ const PINS = [
     // Re-pinned 2026-10-25: retires a priced row it can no longer support (NO_DATA).
     // Re-pinned 2026-10-29: days_since_sale is the last market sale; the model's age is basis_days_since_sale.
     // Re-pinned 2026-12-20 (#268): runs the scoped thin-sale haircut on what it just priced.
-    migration: "supabase/migrations/20261220185306_audit_20261220_ultimate_fmv_haircuts_what_it_prices.sql",
+    // Re-pinned 2026-12-20 evening (R118): that haircut's handler catches query_canceled too.
+    migration: "supabase/migrations/20261221025618_audit_20261220_ultimate_fmv_haircut_handler_catches_query_canceled.sql",
   },
   {
     // 2026-10-19: the daily Atlas autograph sweep — writes editions.autographed_at on change
