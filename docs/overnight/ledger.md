@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~10:49 AM PT · Claude Code cloud (attended, autonomous) · 🗄 migration + 🖥 code — stored-media host census is a twice-daily snapshot, not a 15-minute scan
+
+- **What:** `get_stored_media_hosts()` (read by `/api/cron/data-integrity`) ran the full 19-column URL census on every call. An external caller hits the route every 15 min, so it ran ~97×/day: 78k buffers and 46k cold reads per call, 9.5 s mean against the route's 6 s bound (most answers never read; the abort does not cancel the statement). ~4.5 M disk reads/day.
+- **Fix:** migration `20261221184338_audit_20261221_stored_media_host_census_is_a_snapshot` — census body moved byte-identical to `compute_stored_media_hosts()`; snapshot table `stored_media_host_census` (RLS on, service_role SELECT only); `refresh_stored_media_host_census()` inserts the new snapshot then deletes older rows, raises on 0 rows (keeps the old one); `get_stored_media_hosts()` now reads the snapshot and returns `measured_at`. pg_cron `rpc-stored-media-host-census` at `24 7,19 * * *` UTC = 11:24 AM / 11:24 PM PT. Applied with Trevor's approval; first snapshot 47 rows at 10:43 AM PT; anon has no access to any of the four objects.
+- **Route:** `/api/cron/data-integrity` flags a census snapshot that is undated or older than 26 h (`stats.stored_media_census_age_hours`), so a dead refresher cannot read as clean. 3 new tests; guard SUPPRESSED key renamed to `compute_stored_media_hosts`.
+- **Watch:** first scheduled refresh 11:24 AM PT today (`cron.job_run_details`); pgss calls of the census should drop from ~97/day to 2.
+- **Revert:** `SELECT cron.unschedule('rpc-stored-media-host-census');` drop `get_stored_media_hosts`, `refresh_stored_media_host_census`; re-apply `get_stored_media_hosts` from 20261204160108; drop `compute_stored_media_hosts` and the table; revert the route commit (find by message "stored-media host census").
+
 ### 2026-12-21 · ~10:33 AM PT · Claude cloud thread · 🖥 code — `/sealed` launch-day fixes: site header/footer, and product art unblocked (Trevor: "Yes", same launch)
 
 - **Found live (signed-out render after the launch):** `/sealed` had no layout, so there was no header, no way home and no footer. Every product thumbnail was blank because `tcgplayer-cdn.tcgplayer.com` was not in the CSP `img-src`.
