@@ -7,6 +7,11 @@
 // home page and across /dashboard. Reads /api/public/trophy-challenges/live; a failed or empty read
 // renders NOTHING (never "no challenge running"). The button goes to the challenge board, which
 // shows each visitor the right next step (enter, finish, sign up).
+//
+// 2026-12-20 (Trevor picked all four usage-backed feature ideas; this is idea 3): the banner also says what
+// finishing costs. Everyone gets the cheapest full set (the live route's `cost`); on the dashboard a signed-in
+// collector gets what THEY still need beyond what they hold (/api/profile/trophy-challenges/needs). A failed
+// or missing price read shows no price line — never "$0" and never "you need all 6".
 
 import { useEffect, useState } from "react"
 import { track } from "@/lib/telemetry/track"
@@ -18,6 +23,60 @@ interface LiveChallenge {
   showcase: string[]
   ends_at: string | null
   reward: boolean
+  cost?: { usd: number; short: number } | null
+}
+
+export interface ChallengeNeeds {
+  held: number
+  need: number
+  teamNeed: number
+  teamLabel: string | null
+  costUsd: number | null
+  short: number
+  wallets: number
+}
+
+function num(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null
+}
+
+export function parseNeeds(body: unknown): ChallengeNeeds | null {
+  const b = (body && typeof body === "object" ? body : null) as Record<string, unknown> | null
+  if (!b) return null
+  const held = num(b.held), need = num(b.need), teamNeed = num(b.teamNeed), short = num(b.short), wallets = num(b.wallets)
+  if (held == null || need == null || teamNeed == null || short == null || wallets == null) return null
+  return { held, need, teamNeed, short, wallets, costUsd: num(b.costUsd), teamLabel: typeof b.teamLabel === "string" ? b.teamLabel : null }
+}
+
+const ASKS = "at today's lowest Top Shot asks"
+
+/** "$1.36", "$12.50", "$1,240" — cents only under $100. */
+export function fmtCost(usd: number): string {
+  if (usd < 100) return `$${usd.toFixed(2)}`
+  return `$${Math.round(usd).toLocaleString("en-US")}`
+}
+
+/** The signed-out line: the cheapest full set. */
+export function fullSetLine(cost: LiveChallenge["cost"]): string | null {
+  if (!cost || !(cost.usd > 0)) return null
+  if (cost.short > 0) {
+    return `${6 - cost.short} of the 6 cost about ${fmtCost(cost.usd)} ${ASKS}; ${cost.short} more ${cost.short === 1 ? "has" : "have"} no listing right now.`
+  }
+  return `Finish it for about ${fmtCost(cost.usd)} ${ASKS}.`
+}
+
+/** The signed-in line: what this collector still needs, and its cost. null → fall back to the full set. */
+export function needsLine(n: ChallengeNeeds | null): string | null {
+  if (!n || n.wallets === 0) return null
+  if (n.need === 0) return "You already hold enough to finish. Pin them on the board."
+  const team = n.teamNeed > 0 && n.teamLabel ? ` (${n.teamNeed} from ${n.teamLabel})` : ""
+  const head = `You hold ${n.held} of 6. You need ${n.need} more${team}`
+  if (n.costUsd == null) return `${head}.`
+  const priced = n.need - n.short
+  if (n.short > 0) {
+    return `${head}: ${priced} cost about ${fmtCost(n.costUsd)} ${ASKS}, and ${n.short} ${n.short === 1 ? "has" : "have"} no listing right now.`
+  }
+  return `${head}, about ${fmtCost(n.costUsd)} ${ASKS}.`
 }
 
 export function parseLive(body: unknown): LiveChallenge[] {
@@ -28,6 +87,7 @@ export function parseLive(body: unknown): LiveChallenge[] {
 
 export default function LiveChallengeBanner({ surface }: { surface: "home" | "dashboard" }) {
   const [live, setLive] = useState<LiveChallenge[]>([])
+  const [needs, setNeeds] = useState<Record<string, ChallengeNeeds>>({})
 
   useEffect(() => {
     let active = true
@@ -39,6 +99,17 @@ export default function LiveChallengeBanner({ surface }: { surface: "home" | "da
         const l = parseLive(await r.json())
         setLive(l)
         if (l.length) track("live-challenge-banner-shown", { surface, challenges: l.map((c) => c.slug).join(",") })
+        // Signed-in surface only: the home banner is the signed-out page, where this would only 401.
+        if (surface !== "dashboard") return
+        for (const c of l) {
+          fetch(`/api/profile/trophy-challenges/needs?slug=${encodeURIComponent(c.slug)}`)
+            .then(async (r) => {
+              if (!r.ok || !active) return
+              const n = parseNeeds(await r.json())
+              if (n && active) setNeeds((prev) => ({ ...prev, [c.slug]: n }))
+            })
+            .catch(() => {})
+        }
       })
       .catch(() => {})
     return () => {
@@ -87,6 +158,14 @@ export default function LiveChallengeBanner({ surface }: { surface: "home" | "da
               {c.rule ? `${c.rule}. ` : ""}Top Shot Moments and Panini cards both count.
               {c.reward ? " Every finisher gets a reward pack." : ""}
             </span>
+            {(() => {
+              const line = needsLine(needs[c.slug] ?? null) ?? fullSetLine(c.cost)
+              return line ? (
+                <span data-rpc-challenge-cost style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-sm)", color: "var(--rpc-text-primary)", lineHeight: 1.5, overflowWrap: "anywhere" }}>
+                  {line}
+                </span>
+              ) : null
+            })()}
           </div>
           <a
             href={`/trophy-challenges/${encodeURIComponent(c.slug)}`}

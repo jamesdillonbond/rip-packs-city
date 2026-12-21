@@ -9,12 +9,17 @@
 // challenge's finishers exists (draft / sealed / open). A failed reward read leaves `reward` false
 // rather than failing the banner — the banner then simply doesn't promise a pack.
 // A failed challenge read → 503 (the banner renders nothing; never "no challenge").
+//
+// 2026-12-20 (Trevor picked all four usage-backed ideas; idea 3): each item also carries `cost`, the
+// cheapest full set at today's confirmed Top Shot asks (lib/trophy/challenge-cost.ts). A failed price read
+// leaves `cost` null — the banner then shows no price, never "$0".
 
 import { NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { challengeIsOpen } from "@/lib/trophy/cases"
 import { parseChallengeRules } from "@/lib/trophy/challenge-rules"
+import { fullSetCost } from "@/lib/trophy/challenge-cost"
 
 export const dynamic = "force-dynamic"
 
@@ -25,6 +30,8 @@ export interface LiveChallenge {
   showcase: string[]
   ends_at: string | null
   reward: boolean
+  /** Cheapest full set with Top Shot Moments; `short` = slots no confirmed listing could price. */
+  cost: { usd: number; short: number } | null
 }
 
 /** "Pin 6 CJ McCollum pieces · 3 from his Blazers years" — null when the rule isn't one-player. */
@@ -71,13 +78,17 @@ export async function GET() {
     )
     if (!drops.error) rewarded = new Set(((drops.data ?? []) as any[]).map((d) => String(d.eligible_challenge_id)))
   }
-  const challenges: LiveChallenge[] = open.map((c) => ({
+  const costs = await Promise.all(
+    open.map((c) => fullSetCost(supabaseAdmin, parseChallengeRules(c.rules)).catch(() => null)),
+  )
+  const challenges: LiveChallenge[] = open.map((c, i) => ({
     slug: String(c.slug),
     title: String(c.title),
     rule: liveRuleLine(c.rules),
     showcase: showcaseThumbs(c.rules),
     ends_at: c.ends_at ?? null,
     reward: rewarded.has(String(c.id)),
+    cost: costs[i] && costs[i]!.costUsd != null ? { usd: costs[i]!.costUsd!, short: costs[i]!.short } : null,
   }))
   return NextResponse.json({ challenges }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } })
 }
