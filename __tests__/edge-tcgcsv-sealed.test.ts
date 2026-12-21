@@ -13,6 +13,9 @@ import {
   suggestCategoryNames,
   pickTarget,
   PRODUCT_TYPES,
+  singleFields,
+  singlePriceRow,
+  SINGLES_GAMES,
   type IngestState,
 } from "../supabase/functions/_shared/tcgcsv-sealed"
 
@@ -235,3 +238,22 @@ describe("productType — boxes of boosters named without \"Booster Box\"", () =
   })
 })
 
+
+describe("singles (2026-12-20)", () => {
+  const card = { productId: 7, name: "Pikachu ex", groupId: 1, extendedData: [{ name: "Number", value: "057/191" }, { name: "Rarity", value: "Double Rare" }] }
+  it("a card with a rarity or number is a single; sealed product and inserts are not", () => {
+    expect(singleFields(card)).toEqual({ card_number: "057/191", rarity: "Double Rare" })
+    expect(singleFields({ productId: 8, name: "Booster Box", groupId: 1, extendedData: [] })).toBeNull()
+    expect(singleFields({ productId: 9, name: "Code Card - Booster", groupId: 1, extendedData: [{ name: "Rarity", value: "Code Card" }] })).toBeNull()
+    expect(singleFields({ productId: 10, name: "Old card", groupId: 1, extendedData: [{ name: "Rarity", value: "Rare" }] })).toEqual({ card_number: null, rarity: "Rare" })
+  })
+  it("an unknown price is no row, never 0; the sub-type defaults to Normal", () => {
+    const ids = new Map([[7, "s7"]])
+    expect(singlePriceRow({ productId: 7, marketPrice: null, lowPrice: null, midPrice: null }, ids, "2026-12-20")).toBeNull()
+    expect(singlePriceRow({ productId: 99, marketPrice: 3 }, ids, "2026-12-20")).toBeNull()
+    expect(singlePriceRow({ productId: 7, marketPrice: 12.5, subTypeName: "" }, ids, "2026-12-20")).toMatchObject({ single_id: "s7", sub_type: "Normal", market_usd: 12.5, low_usd: null, priced_on: "2026-12-20" })
+  })
+  it("keeps Pokémon EN singles only, for now", () => {
+    expect([...SINGLES_GAMES]).toEqual(["pokemon"])
+  })
+})

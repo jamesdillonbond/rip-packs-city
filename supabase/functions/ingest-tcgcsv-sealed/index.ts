@@ -8,7 +8,9 @@
 // Caller:  pg_cron job `rpc-sealed-tcgcsv-ingest` (every 10 min, 21:07–01:57 UTC = 1:07–5:57 PM
 //          PST), Vault gate `cron_gate_key('ingest-tcgcsv-sealed')`, x-rpc-gate-key header.
 // Writes:  sealed_tcgcsv_categories.category_id, sealed_ingest_state, sealed_products,
-//          sealed_price_snapshots. Logs: pipeline_runs via log_pipeline_run, pipeline
+//          sealed_price_snapshots, and (2026-12-20) tcg_singles + tcg_single_prices for the
+//          SINGLES_GAMES of recent groups (internal; migration audit_20261220_tcg_singles_and_set_pack_ev).
+//          Logs: pipeline_runs via log_pipeline_run, pipeline
 //          `sealed-tcgcsv-ingest`. Schema + revert: migration audit_20261213_sealed_products_tcgcsv.
 //
 // One invocation = one time-boxed batch (TIME_BUDGET_MS) on the next game not yet done for
@@ -39,6 +41,9 @@ import {
   pickTarget,
   priceRow,
   productType,
+  SINGLES_GAMES,
+  singleFields,
+  singlePriceRow,
   suggestCategoryNames,
   type TcgPrice,
   type TcgProduct,
@@ -94,6 +99,8 @@ Deno.serve(async (req) => {
   let priceRowsSeen = 0
   let snapshotsWritten = 0
   let duplicatesDropped = 0
+  let singlesUpserted = 0
+  let singlePricesWritten = 0
   const unmatched: string[] = []
   const extra: Record<string, unknown> = {}
 
@@ -112,7 +119,8 @@ Deno.serve(async (req) => {
       p_cursor_after: cursorAfter,
       p_extra: {
         game, groups_done: groupsDone, products_upserted: productsUpserted,
-        duplicates_dropped: duplicatesDropped, unmatched, ...extra,
+        duplicates_dropped: duplicatesDropped, singles_upserted: singlesUpserted,
+        single_prices_written: singlePricesWritten, unmatched, ...extra,
       },
     })
     if (e) console.error(`[${SLUG}] log_pipeline_run failed: ${e.message}`)
@@ -124,7 +132,8 @@ Deno.serve(async (req) => {
     const body = {
       ok: ok && !logErr, error: error ?? (logErr ? `log_pipeline_run: ${logErr}` : null), game,
       cursor: cursorAfter, groups_done: groupsDone, products_upserted: productsUpserted,
-      snapshots_written: snapshotsWritten, unmatched, ...extra,
+      snapshots_written: snapshotsWritten, singles_upserted: singlesUpserted,
+      single_prices_written: singlePricesWritten, unmatched, ...extra,
     }
     return Response.json(body, { status: logErr && status === 200 ? 500 : status })
   }
@@ -205,10 +214,64 @@ Deno.serve(async (req) => {
       await sleep(REQUEST_GAP_MS)
       const prodResp = await getJson<{ results: TcgProduct[] }>(`/tcgplayer/${target.category_id}/${g.groupId}/products`)
       const sealed = isSealedGroup(g.name) ? (prodResp?.results ?? []).filter(isSealed) : []
-      if (sealed.length > 0) {
+      // Singles (2026-12-20): only SINGLES_GAMES, only recent groups. Internal (tcg_singles).
+      const singles = SINGLES_GAMES.includes(target.game) && recent
+        ? (prodResp?.results ?? []).flatMap((p) => {
+            const f = singleFields(p)
+            return f ? [{ p, f }] : []
+          })
+        : []
+      let prices: TcgPrice[] = []
+      if (sealed.length > 0 || singles.length > 0) {
         await sleep(REQUEST_GAP_MS)
         const priceResp = await getJson<{ results: TcgPrice[] }>(`/tcgplayer/${target.category_id}/${g.groupId}/prices`)
-        const prices = priceResp?.results ?? []
+        prices = priceResp?.results ?? []
+      }
+      if (singles.length > 0) {
+        const nowIso = new Date().toISOString()
+        const ded = dedupeByConflictKey(
+          singles.map(({ p, f }) => ({
+            source: "tcgcsv",
+            source_product_id: p.productId,
+            game: target.game,
+            category_id: target.category_id,
+            group_id: g.groupId,
+            group_name: g.name,
+            group_published_on: groupReleaseDate(g.publishedOn, Date.now()),
+            name: p.name,
+            card_number: f.card_number,
+            rarity: f.rarity,
+            image_url: p.imageUrl ?? null,
+            tcgplayer_url: p.url ?? null,
+            updated_at: nowIso,
+          })),
+          (r) => String(r.source_product_id),
+        )
+        const singleIdBySource = new Map<number, string>()
+        for (let i = 0; i < ded.rows.length; i += UPSERT_CHUNK) {
+          const { data, error } = await sb
+            .from("tcg_singles")
+            .upsert(ded.rows.slice(i, i + UPSERT_CHUNK), { onConflict: "source,source_product_id" })
+            .select("id, source_product_id")
+          if (error) throw new Error(`upsert tcg_singles (${target.game}/${g.groupId}): ${error.message}`)
+          for (const r of data ?? []) singleIdBySource.set(Number(r.source_product_id), r.id as string)
+          singlesUpserted += data?.length ?? 0
+        }
+        const prow = dedupeByConflictKey(
+          prices
+            .map((pr) => singlePriceRow(pr, singleIdBySource, snapshotDate))
+            .filter((r): r is NonNullable<typeof r> => r != null)
+            .map((r) => ({ ...r, written_at: nowIso })),
+          (r) => `${r.single_id}|${r.sub_type}`,
+        )
+        for (let i = 0; i < prow.rows.length; i += UPSERT_CHUNK) {
+          const chunk = prow.rows.slice(i, i + UPSERT_CHUNK)
+          const { error } = await sb.from("tcg_single_prices").upsert(chunk, { onConflict: "single_id,sub_type" })
+          if (error) throw new Error(`upsert tcg_single_prices (${target.game}/${g.groupId}): ${error.message}`)
+          singlePricesWritten += chunk.length
+        }
+      }
+      if (sealed.length > 0) {
 
         // Catalogue rows (msrp_usd / msrp_source / pack_count are manual and are not touched here).
         const nowIso = new Date().toISOString()

@@ -37,6 +37,7 @@ export const STATIC_TOP_LEVEL_SEGMENTS: ReadonlySet<string> = new Set([
   "go",
   "insights",
   "leagues",
+  "sealed",
   "legal",
   "login",
   "market",

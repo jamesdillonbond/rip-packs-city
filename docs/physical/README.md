@@ -111,8 +111,12 @@ DELETE FROM vault.secrets WHERE name = 'cron_gate_key__ingest-tcgcsv-sealed';
 ```
 Then replace the edge function with a 410 tombstone (`ingest-external-announcements` is the template) and redeploy it. To remove the backfill only: `DELETE FROM public.sealed_price_snapshots WHERE source = 'tcgcsv_archive';`.
 
+**Built 2026-12-20 (Trevor: "Yes do it all"), all OFF or internal:**
+- **Public board `/sealed`** (`app/sealed/page.tsx`, `lib/sealed/public-board.ts`, `components/sealed/SealedPublicBoard.tsx`). It is 404 and noindex until `SEALED_BOARD_PUBLIC=1`, Trevor's call on showing TCGplayer prices publicly. It shows market vs MSRP (spread only where an MSRP is seeded), 7/30-day change and booster boxes, ETBs, bundles, collections, tins and packs at $5+. It has no net and no profit math. Preview: the "Public view (preview)" button on `/admin/sealed`. It sits at `/sealed`, not `/insights/sealed`, because the board census reads every `app/insights/*` page and an off page there would red Smoke Tests. To launch: set the env var, then add it to the sitemap and the insights hub.
+- **Singles** (migration `20261221041958_audit_20261220_tcg_singles_and_set_pack_ev`): the TCGCSV ingest now also keeps Pokémon EN singles for groups released in the last 730 days, in `tcg_singles` with the latest price per sub-type in `tcg_single_prices` (no history). It is service_role only.
+- **Set value / pack EV** at `/admin/tcg-sets` (`get_tcg_set_overview`, `get_tcg_set_rarity_values`): per set it shows cards priced, the top single, the booster pack price and per-rarity average, median and top. The card value is its main printing (Holofoil, else Normal), and reverse holos are excluded. **Pack EV is NULL until pull rates are entered** in `tcg_set_pull_rates` (game, group_id, rarity, per_pack, source, sample_packs). Pokémon publishes no official rates, so which source to trust is Trevor's decision 2 in `product-ideas-2026-12-20.md`. Nothing is seeded.
+
 **Next (not built).**
-- A public, flagged `/insights/sealed` board (the admin board above is internal only).
 - Sports hobby boxes, which TCGplayer does not cover: eBay or HCI, Trevor's open feed decision above.
 
 ## Verification on record

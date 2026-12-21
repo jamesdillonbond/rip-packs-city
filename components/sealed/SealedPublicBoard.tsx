@@ -1,0 +1,149 @@
+"use client"
+
+/**
+ * The public sealed-product board body (/sealed, and its preview on /admin/sealed).
+ * Presentational: the server hands it one game's rows. Filters and sorts are local.
+ *
+ * Honesty: a failed read says so (never "no products"); an unknown MSRP, spread or change
+ * renders "—"; a spread is shown only against a seeded MSRP. Prices are TCGplayer market
+ * prices via TCGCSV, credited on the page.
+ */
+import { useMemo, useState } from "react"
+import { onTablistKeyDown } from "@/lib/a11y/tablist-keys"
+import Link from "next/link"
+import { SEALED_GAMES, SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
+import { PRODUCT_TYPE_LABEL, type SealedPublicBoard as Board, type SealedPublicRow } from "@/lib/sealed/public-board-shape"
+
+type Sort = "spread" | "market" | "change30"
+const SORTS: { key: Sort; label: string; blurb: string }[] = [
+  { key: "spread", label: "Above MSRP", blurb: "Products with a known MSRP, by how far today's market price sits above it. The rest follow by price." },
+  { key: "market", label: "Most valuable", blurb: "Highest market price first." },
+  { key: "change30", label: "Moving (30 days)", blurb: "Biggest rise in market price over our last 30 days of nightly prices." },
+]
+
+function usd(v: number | null): string {
+  if (v == null) return "—"
+  return `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+function pct(v: number | null): string {
+  if (v == null) return "—"
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`
+}
+
+export function sortSealedRows(rows: SealedPublicRow[], sort: Sort): SealedPublicRow[] {
+  const out = rows.slice()
+  if (sort === "market") out.sort((a, b) => b.market_usd - a.market_usd)
+  else if (sort === "change30") out.sort((a, b) => (b.change_30d_pct ?? -Infinity) - (a.change_30d_pct ?? -Infinity) || b.market_usd - a.market_usd)
+  else out.sort((a, b) => (b.spread_pct ?? -Infinity) - (a.spread_pct ?? -Infinity) || b.market_usd - a.market_usd)
+  return out
+}
+
+const INITIAL = 30
+
+/** `basePath` makes the game tabs links (`/sealed?game=…`); `onGame` makes them buttons (the admin preview). */
+export default function SealedPublicBoard({ board, basePath, onGame }: { board: Board; basePath?: string; onGame?: (g: SealedGame) => void }) {
+  const [type, setType] = useState<string>("all")
+  const [sort, setSort] = useState<Sort>("spread")
+  const [all, setAll] = useState(false)
+  const rows = useMemo(() => (board.ok ? board.rows : []), [board])
+  const types = useMemo(() => Array.from(new Set(rows.map((r) => r.product_type))), [rows])
+  const shown = useMemo(() => sortSealedRows(type === "all" ? rows : rows.filter((r) => r.product_type === type), sort), [rows, type, sort])
+  const visible = all ? shown : shown.slice(0, INITIAL)
+
+  return (
+    <div>
+      <nav aria-label="Game" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+        {SEALED_GAMES.map((g) =>
+          onGame ? (
+            <button key={g} aria-pressed={g === board.game} onClick={() => onGame(g)} style={chip(g === board.game)}>
+              {SEALED_GAME_LABEL[g]}
+            </button>
+          ) : (
+            <Link key={g} href={`${basePath ?? "/sealed"}?game=${g}`} aria-current={g === board.game ? "page" : undefined} style={chip(g === board.game)}>
+              {SEALED_GAME_LABEL[g]}
+            </Link>
+          ),
+        )}
+      </nav>
+
+      {!board.ok ? (
+        <p data-testid="sealed-unavailable" style={muted}>Couldn&apos;t load sealed prices just now. That says nothing about the market — reload to try again.</p>
+      ) : rows.length === 0 ? (
+        <p data-testid="sealed-empty" style={muted}>No {SEALED_GAME_LABEL[board.game]} product priced at $5 or more in the last two weeks.</p>
+      ) : (
+        <>
+          <div role="tablist" aria-label="Sort" onKeyDown={onTablistKeyDown} tabIndex={-1} style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
+            {SORTS.map((s) => (
+              <button key={s.key} role="tab" aria-selected={sort === s.key} tabIndex={sort === s.key ? 0 : -1} onClick={() => { setSort(s.key); setAll(false) }} style={chip(sort === s.key)}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <div aria-label="Product type" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+            <button aria-pressed={type === "all"} onClick={() => { setType("all"); setAll(false) }} style={chip(type === "all")}>All</button>
+            {types.map((t) => (
+              <button key={t} aria-pressed={type === t} onClick={() => { setType(t); setAll(false) }} style={chip(type === t)}>
+                {PRODUCT_TYPE_LABEL[t] ?? t}
+              </button>
+            ))}
+          </div>
+          <p style={{ ...muted, margin: "0 0 12px" }}>{SORTS.find((s) => s.key === sort)?.blurb}</p>
+          <ul data-testid="sealed-rows" style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+            {visible.map((r) => (
+              <li key={r.product_id} style={{ display: "grid", gridTemplateColumns: "56px minmax(0,1fr) auto", gap: 10, alignItems: "center", background: "var(--rpc-surface)", border: "1px solid var(--rpc-border-subtle)", borderRadius: 8, padding: 8 }}>
+                <div style={{ width: 56, height: 56, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--rpc-black)", borderRadius: 6, overflow: "hidden" }}>
+                  {r.image_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={r.image_url} alt="" loading="lazy" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
+                  ) : null}
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: 14, color: "var(--rpc-text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {r.tcgplayer_url ? (
+                      <a href={r.tcgplayer_url} target="_blank" rel="noopener noreferrer nofollow" style={{ color: "inherit", textDecoration: "none" }}>{r.name}</a>
+                    ) : r.name}
+                  </div>
+                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {PRODUCT_TYPE_LABEL[r.product_type] ?? r.product_type} · {r.set}
+                  </div>
+                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-secondary)" }}>
+                    MSRP {usd(r.msrp_usd)} · 7d {pct(r.change_7d_pct)} · 30d {pct(r.change_30d_pct)}
+                  </div>
+                </div>
+                <div style={{ textAlign: "right" }}>
+                  <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, color: "var(--rpc-text-primary)" }}>{usd(r.market_usd)}</div>
+                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-secondary)" }}>{r.spread_pct == null ? "no MSRP on file" : `${pct(r.spread_pct)} vs MSRP`}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {shown.length > INITIAL && !all ? (
+            <button onClick={() => setAll(true)} style={{ ...chip(false), marginTop: 10 }}>Show all {shown.length}</button>
+          ) : null}
+        </>
+      )}
+      <p style={{ ...muted, marginTop: 16, fontSize: 11 }}>
+        Market prices are TCGplayer&apos;s market price, via TCGCSV, read nightly
+        {board.ok && board.pricedOn ? ` (latest ${board.pricedOn})` : ""}. MSRP is shown only where we hold a sourced launch price.
+        Changes compare with our own earlier nightly reads. Not advice to buy or sell.
+      </p>
+    </div>
+  )
+}
+
+const muted: React.CSSProperties = { fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-muted)" }
+
+function chip(active: boolean): React.CSSProperties {
+  return {
+    padding: "6px 12px",
+    borderRadius: 999,
+    border: `1px solid ${active ? "var(--rpc-red)" : "var(--rpc-border)"}`,
+    background: active ? "var(--rpc-red-fill)" : "transparent",
+    // brand-exception: white label on the red fill — theme-independent
+    color: active ? "#fff" : "var(--rpc-text-secondary)",
+    fontFamily: "var(--font-mono)",
+    fontSize: 12,
+    cursor: "pointer",
+    textDecoration: "none",
+  }
+}

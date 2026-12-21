@@ -99,3 +99,32 @@ describe("SealedBoardClient", () => {
     expect(screen.queryByText(/No priced sealed products/)).toBeNull()
   })
 })
+
+describe("SealedBoardClient · public preview (2026-12-20)", () => {
+  it("renders the public board from the same rows: public types and $5+ only, no net, spread only with an MSRP", async () => {
+    localStorage.setItem(ADMIN_TOKEN_KEY, "t")
+    const row = (o: Record<string, unknown>) => ({
+      product_id: "p", game: "pokemon", group_name: "ME03", name: "x", product_type: "booster_box", is_store_exclusive: false,
+      tcgplayer_url: null, msrp_usd: null, market_usd: "240.00", priced_on: "2026-12-14", spread_pct: null,
+      net_per_unit_usd: "12.00", change_7d_pct: null, change_30d_pct: null, ...o,
+    })
+    stub({
+      generated_at: new Date().toISOString(), game: "pokemon", games: [base],
+      rows: [
+        row({ product_id: "a", name: "Seeded Box", msrp_usd: "160.00", spread_pct: "50.0" }),
+        row({ product_id: "b", name: "Cheap Pack", product_type: "booster_pack", market_usd: "4.00" }),
+        row({ product_id: "c", name: "A Deck", product_type: "deck" }),
+      ],
+    })
+    render(<SealedBoardClient />)
+    await waitFor(() => expect(screen.getByText("Seeded Box")).toBeTruthy())
+    screen.getByTestId("sealed-public-preview-toggle").click()
+    await waitFor(() => expect(screen.getByTestId("sealed-public-preview")).toBeTruthy())
+    const preview = screen.getByTestId("sealed-public-preview")
+    expect(preview.textContent).toContain("Seeded Box")
+    expect(preview.textContent).toContain("+50.0% vs MSRP")
+    expect(preview.textContent).not.toContain("Cheap Pack")
+    expect(preview.textContent).not.toContain("A Deck")
+    expect(preview.textContent).not.toMatch(/net/i)
+  })
+})

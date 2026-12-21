@@ -215,3 +215,59 @@ export function pickTarget<C extends { game: string; category_id: number | null 
   }
   return pending.find((c) => !isErrored(c)) ?? pending[0] ?? null
 }
+
+// ── Singles (2026-12-20) ───────────────────────────────────────────────────────────────────
+// The ingest also keeps the SINGLES of SINGLES_GAMES for recent groups (tcg_singles +
+// tcg_single_prices, migration audit_20261220_tcg_singles_and_set_pack_ev). Internal only.
+
+/** Games whose singles are kept. Pokémon EN first; widen deliberately (volume). */
+export const SINGLES_GAMES: readonly string[] = ["pokemon"]
+
+export type SingleFields = { card_number: string | null; rarity: string | null }
+
+/**
+ * A single card = a product with a Rarity or a card Number in extendedData (the opposite of
+ * isSealed's first test), minus code cards and inserts. Returns its number and rarity, or null.
+ */
+export function singleFields(p: TcgProduct): SingleFields | null {
+  const ext = p.extendedData ?? []
+  const val = (field: string) => {
+    const e = ext.find((x) => x?.name === field)
+    const v = e ? String(e.value ?? "").trim() : ""
+    return v || null
+  }
+  const rarity = val("Rarity")
+  const card_number = val("Number")
+  if (!rarity && !card_number) return null
+  if (NOT_SEALED_NAME.test(p.name)) return null
+  return { card_number, rarity }
+}
+
+export type SinglePriceRow = {
+  single_id: string
+  sub_type: string
+  market_usd: number | null
+  low_usd: number | null
+  mid_usd: number | null
+  high_usd: number | null
+  direct_low_usd: number | null
+  priced_on: string
+}
+
+/** One TCGCSV price → the LATEST price row of a kept single, or null (unknown stays unknown, never 0). */
+export function singlePriceRow(pr: TcgPrice, idBySource: Map<number, string>, pricedOn: string): SinglePriceRow | null {
+  const id = idBySource.get(Number(pr.productId))
+  if (!id) return null
+  const row: SinglePriceRow = {
+    single_id: id,
+    sub_type: (pr.subTypeName ?? "").trim() || "Normal",
+    market_usd: num(pr.marketPrice),
+    low_usd: num(pr.lowPrice),
+    mid_usd: num(pr.midPrice),
+    high_usd: num(pr.highPrice),
+    direct_low_usd: num(pr.directLowPrice),
+    priced_on: pricedOn,
+  }
+  if (row.market_usd == null && row.low_usd == null && row.mid_usd == null) return null
+  return row
+}

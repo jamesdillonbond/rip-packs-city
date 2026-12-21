@@ -98,6 +98,7 @@ export default defineConfig({
         // ⤵ 8 lines of history displaced VERBATIM (2026-09-02) to docs/reference/vitest-config-notes.md §9 — read them before changing the next key.
         "components/auth/**/*.tsx",
         "components/marketplace-status/**/*.tsx",
+        "components/sealed/**/*.tsx",
         "components/onboarding/**/*.tsx",
         // Added 2026-08-01 (KNOWN_UNMEASURED audit): two subtrees that had been
         // allowlisted with inaccurate "presentational" reasons but carry real

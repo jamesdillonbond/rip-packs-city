@@ -12,9 +12,12 @@
 // never $0. Prices are TCGplayer market via TCGCSV (docs/physical/README.md).
 
 import { useMemo, useState } from "react"
+import Link from "next/link"
 import { useAdminResource } from "@/lib/admin/use-admin-resource"
 import { accentText } from "@/lib/accent-text"
 import { SEALED_GAMES, SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
+import SealedPublicBoard from "@/components/sealed/SealedPublicBoard"
+import { PUBLIC_PRODUCT_TYPES, shapeSealedRow, type SealedPublicRow } from "@/lib/sealed/public-board-shape"
 
 interface BoardRow {
   product_id: string
@@ -92,6 +95,9 @@ export function gameEmptyCopy(s: GameState | undefined): string {
 export default function SealedBoardClient() {
   const [game, setGame] = useState<SealedGame | "all">("pokemon")
   const [msrpOnly, setMsrpOnly] = useState(false)
+  // 2026-12-20: preview of the PUBLIC board (/sealed, off until SEALED_BOARD_PUBLIC=1) from the same rows —
+  // the public filters ($5+, the public product types), no net, no art (this route returns none).
+  const [preview, setPreview] = useState(false)
   const url = `/api/admin/sealed-board?limit=500${game === "all" ? "" : `&game=${game}`}`
   const { token, tokenInput, setTokenInput, submitToken, data, loading, error, stale, refresh } =
     useAdminResource<Payload>(url)
@@ -133,12 +139,23 @@ export default function SealedBoardClient() {
   }
 
   const currentState = game === "all" ? undefined : stateByGame.get(game)
+  const previewGame: SealedGame = game === "all" ? "pokemon" : game
+  const previewRows: SealedPublicRow[] = (data?.rows ?? [])
+    .filter((r) => (PUBLIC_PRODUCT_TYPES as readonly string[]).includes(r.product_type) && (num(r.market_usd) ?? 0) >= 5)
+    .map((r) => shapeSealedRow(r as unknown as Record<string, unknown>, new Map()))
+    .filter((r): r is SealedPublicRow => r !== null)
 
   return (
     <main style={{ minHeight: "100vh", background: "var(--rpc-black)", color: "var(--rpc-text-primary)", padding: "24px 24px 60px" }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginBottom: 6 }}>
         <h1 className="rpc-heading" style={{ fontSize: 24, margin: 0 }}>Sealed spread board</h1>
-        <button onClick={refresh} style={btn(false)}>Refresh</button>
+        <div style={{ display: "flex", gap: 6 }}>
+          <button onClick={() => setPreview((v) => !v)} style={btn(preview)} data-testid="sealed-public-preview-toggle">
+            {preview ? "Back to admin board" : "Public view (preview)"}
+          </button>
+          <Link href="/admin/tcg-sets" style={{ ...btn(false), textDecoration: "none" }}>Pokémon sets →</Link>
+          <button onClick={refresh} style={btn(false)}>Refresh</button>
+        </div>
       </div>
       <p style={{ color: "var(--rpc-text-muted)", fontSize: 12, margin: "0 0 16px", maxWidth: 820 }}>
         TCGplayer market price (via TCGCSV, daily after ~1 PM PT) against MSRP. Net per unit = market × 0.8675 (eBay
@@ -146,7 +163,20 @@ export default function SealedBoardClient() {
         &quot;verify&quot; are not yet checked against the retailer listing. Internal only.
       </p>
 
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
+      {preview ? (
+        <div data-testid="sealed-public-preview" style={{ maxWidth: 960 }}>
+          <p style={{ color: "var(--rpc-text-muted)", fontSize: 12, margin: "0 0 12px" }}>
+            What /sealed will show once SEALED_BOARD_PUBLIC=1 (Trevor&apos;s call). Product art is left out of this preview.
+          </p>
+          {error && !data ? (
+            <SealedPublicBoard board={{ ok: false, game: previewGame }} onGame={(g) => setGame(g)} />
+          ) : (
+            <SealedPublicBoard board={{ ok: true, game: previewGame, rows: previewRows, pricedOn: null }} onGame={(g) => setGame(g)} />
+          )}
+        </div>
+      ) : null}
+
+      <div style={{ display: preview ? "none" : "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
         {(["all", ...SEALED_GAMES] as const).map((g) => (
           <button key={g} onClick={() => setGame(g)} style={btn(game === g)}>
             {g === "all" ? "All" : SEALED_GAME_LABEL[g]}
@@ -158,6 +188,7 @@ export default function SealedBoardClient() {
         </label>
       </div>
 
+      {!preview && (<>
       {data && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14, fontFamily: "var(--font-mono)", fontSize: 11 }}>
           {data.games.map((s) => (
@@ -248,6 +279,7 @@ export default function SealedBoardClient() {
           {rows.length} row{rows.length === 1 ? "" : "s"} · read {new Date(data.generated_at).toLocaleString("en-US", { timeZone: "America/Los_Angeles" })} PT
         </div>
       )}
+      </>)}
     </main>
   )
 }
