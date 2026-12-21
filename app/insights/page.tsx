@@ -386,7 +386,7 @@ const CARDS: Card[] = [
     eyebrow: "Live",
     title: "Pulls",
     blurb:
-      "The week's best pack rips on Top Shot, Pinnacle, All Day and Golazos — every pull valued at today's prices and ranked against every other opening of the same pack. A Top 1% rip beat 99 of every 100 of them.",
+      "The week's best pack rips on Top Shot, Pinnacle, All Day and Golazos — every pull valued at today's prices and ranked against every other opening of the same pack. A Top 1% rip beat 99 of every 100 of them. Plus the week's most valuable Panini cards pulled.",
     cta: "Open pulls",
     available: true,
   },

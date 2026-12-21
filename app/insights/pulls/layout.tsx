@@ -14,7 +14,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.c
 
 const TITLE = "Pulls — The Best Pack Rips on Top Shot, Pinnacle and All Day, Ranked"
 const DESCRIPTION =
-  "Every opened pack on NBA Top Shot, Disney Pinnacle, NFL All Day and LaLiga Golazos, valued at today's fair market value and ranked against every other rip of the same pack. The week's biggest hits, today's best-ranked rips and the latest standouts. Free, no signup."
+  "Every opened pack on NBA Top Shot, Disney Pinnacle, NFL All Day and LaLiga Golazos, valued at today's fair market value and ranked against every other rip of the same pack. The week's biggest hits, today's best-ranked rips, the latest standouts and the most valuable Panini cards pulled. Free, no signup."
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -26,6 +26,7 @@ export const metadata: Metadata = {
     "NFL All Day pack pulls",
     "pack rip value",
     "what did I pull Top Shot",
+    "Panini Blockchain pack pulls",
   ].join(", "),
   alternates: { canonical: `${SITE_URL}/insights/pulls` },
   openGraph: {

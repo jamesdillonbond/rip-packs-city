@@ -276,7 +276,7 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     kind: "dataset",
     name: "Pulls — Pack Rips Ranked by Pack",
     description:
-      "Opened packs on NBA Top Shot, Disney Pinnacle, NFL All Day and LaLiga Golazos over the last 7 days, valued at current fair market value and ranked against every other valued opening of the same pack — the latest standout rips, the best-ranked of the last 24 hours and the week's biggest.",
+      "Opened packs on NBA Top Shot, Disney Pinnacle, NFL All Day and LaLiga Golazos over the last 7 days, valued at current fair market value and ranked against every other valued opening of the same pack — the latest standout rips, the best-ranked of the last 24 hours and the week's biggest — plus the most valuable Panini cards seen pulled from packs this week.",
     publicApi: true,
   },
   {
