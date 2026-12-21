@@ -81,9 +81,10 @@ const sb = vi.hoisted(() => {
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => sb }))
 vi.mock("@/lib/ops-alert", () => ({ sendOpsAlert: alertSpy }))
 
-const HEALTHY_MEDIA_HOSTS = () => [
-  { src: "editions.thumbnail_url", kind: "image", host: "assets.nbatopshot.com", n: 5559, n_plain_http: 0, sample: "https://assets.nbatopshot.com/a.png" },
-  { src: "editions.video_url", kind: "video", host: "arweave.net", n: 9931, n_plain_http: 0, sample: "https://arweave.net/x" },
+// measured_at: the census is a pg_cron snapshot since 2026-12-21; a healthy read is fresh.
+const HEALTHY_MEDIA_HOSTS = (measuredAt: string | null = new Date().toISOString()) => [
+  { src: "editions.thumbnail_url", kind: "image", host: "assets.nbatopshot.com", n: 5559, n_plain_http: 0, sample: "https://assets.nbatopshot.com/a.png", measured_at: measuredAt },
+  { src: "editions.video_url", kind: "video", host: "arweave.net", n: 9931, n_plain_http: 0, sample: "https://arweave.net/x", measured_at: measuredAt },
 ]
 
 function resetCfg() {
@@ -309,6 +310,27 @@ describe("GET /api/cron/data-integrity — degrade + flag branches", () => {
     expect(body.stats.stored_media_values_inspected).toBe(0)
     expect(body.stats.stored_media_hosts_outside_policy).toBeNull()
     expect(body.issues.join(" ")).toMatch(/inspected nothing/)
+  })
+
+  it("a census snapshot older than 26 h is flagged as not current, not read as clean (2026-12-21)", async () => {
+    cfg.mediaHosts = { data: HEALTHY_MEDIA_HOSTS(new Date(Date.now() - 30 * 3_600_000).toISOString()), error: null }
+    const body = await (await GET(authedReq())).json()
+    expect(body.status).toBe("issues_found")
+    expect(body.stats.stored_media_census_age_hours).toBeGreaterThan(26)
+    expect(body.issues.join(" ")).toMatch(/census snapshot is 30(\.\d)?h old/)
+  })
+
+  it("an UNDATED census snapshot is flagged, never treated as fresh", async () => {
+    cfg.mediaHosts = { data: HEALTHY_MEDIA_HOSTS(null), error: null }
+    const body = await (await GET(authedReq())).json()
+    expect(body.stats.stored_media_census_age_hours).toBeNull()
+    expect(body.issues.join(" ")).toMatch(/census snapshot is undated/)
+  })
+
+  it("a fresh census snapshot reports its age and flags nothing", async () => {
+    const body = await (await GET(authedReq())).json()
+    expect(body.stats.stored_media_census_age_hours).toBeLessThan(1)
+    expect(body.issues).toEqual([])
   })
 
   it("a census with a row it cannot read is UNKNOWN, not clean", async () => {

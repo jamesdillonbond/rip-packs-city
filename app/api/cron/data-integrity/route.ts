@@ -32,6 +32,10 @@ const COVERAGE_RPC_TIMEOUT_MS = 8_000;
 // day at 06:41 UTC, so a healthy read is < 1 h old. 26 h = one whole missed day
 // plus slack: past it the job has stopped, and a stale 0 is not a measured 0.
 const GAP_SNAPSHOT_MAX_AGE_H = 26;
+// The stored-media census is a snapshot too since 2026-12-21 (pg_cron
+// rpc-stored-media-host-census, 11:24 AM / 11:24 PM PT). Same 26 h rule: past
+// it the refresher has stopped, and an old "0 outside policy" is not a measured 0.
+const MEDIA_CENSUS_MAX_AGE_H = 26;
 const TABLE_READ_TIMEOUT_MS = 3_000;
 
 const supabaseAdmin = createClient(
@@ -169,11 +173,30 @@ export async function GET(request: NextRequest) {
     stats.stored_media_values_inspected = null;
     stats.stored_media_sources_inspected = null;
     stats.stored_media_hosts_outside_policy = null;
+    stats.stored_media_census_age_hours = null;
     if (!mediaErr && Array.isArray(mediaHosts)) {
       try {
         const verdict = judgeStoredMediaHosts(mediaHosts);
         stats.stored_media_values_inspected = verdict.values;
         stats.stored_media_sources_inspected = verdict.sources;
+        // Snapshot age (2026-12-21): the newest measured_at across the rows.
+        // Undated or older than MEDIA_CENSUS_MAX_AGE_H is flagged, never read
+        // as a current census.
+        const measuredMs = mediaHosts.reduce((m: number, r: any) => {
+          const t = Date.parse(String(r?.measured_at));
+          return Number.isFinite(t) && t > m ? t : m;
+        }, Number.NEGATIVE_INFINITY);
+        const censusAgeH = Number.isFinite(measuredMs)
+          ? Number(((Date.now() - measuredMs) / 3_600_000).toFixed(1))
+          : null;
+        stats.stored_media_census_age_hours = censusAgeH;
+        if (verdict.values > 0 && (censusAgeH == null || censusAgeH > MEDIA_CENSUS_MAX_AGE_H)) {
+          issues.push(
+            `Stored media host census snapshot is ${censusAgeH == null ? "undated" : `${censusAgeH}h old`} ` +
+              `(>${MEDIA_CENSUS_MAX_AGE_H}h) — pg_cron rpc-stored-media-host-census has stopped refreshing it, ` +
+              "so its host verdict is not a current measurement"
+          );
+        }
         if (verdict.values === 0) {
           issues.push(
             "Stored media host census inspected nothing — get_stored_media_hosts() returned no rows, " +
