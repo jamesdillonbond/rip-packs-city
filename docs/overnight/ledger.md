@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~1:15 AM PT · scheduled overnight pass (cloud) · ✅ GREEN · 0 shipped (routed-to-claude-code) — review + docs only
+
+- Health: security [] ×4, stalled [], trust 44/44 ok, 0 client errors 24 h, prod READY `542e77d`. Statement-timeout kills 24 h 77 → 22.
+- Watches closed: job 70 (56 s), `apply-fmv-haircut` ok, checkpoint change morning window (4 kills vs 30), job 942 / `get_team_detail` indexes, Candy editions −130 (130 aliases retired, by design), `candy-chain-sales` recovered.
+- New watch: Top Shot published FMV median_ratio 0.900 vs naive last-3 0.944 (the two used to sit within 0.01). Job 303: 1 deadlock in 24 h.
+- No revert path (nothing shipped). Handoff `docs/handoff-2026-12-21-overnight-pass.md`.
+
 ### 2026-12-20 · ~11:58 PM PT · Claude cloud thread · 🗄 data — company-study pull rates for four more Pokémon sets (Pitch Black, Ascended Heroes, Destined Rivals, Journey Together); eight sets now carry Hit EV (Trevor: "Keep going and don't stop until you've exhausted all you can do")
 
 - **Shipped:** 21 rows in `tcg_set_pull_rates` from TCGplayer Authentication Center studies of 2,000–8,000+ packs. Every rarity's card count in our catalogue matches its article. Migrations `20261221075607`, `20261221075633`, `20261221075735`.

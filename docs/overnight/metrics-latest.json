@@ -1,35 +1,37 @@
 {
-  "generated_at_pt": "2026-12-20 ~1:25 AM PT (scheduled overnight pass, review + docs only)",
-  "generated_at_utc": "2026-12-20T09:25Z",
-  "pass": "GREEN (security [] x4, stalled [], trust 45/45 ok), 0 shipped (idle: routed-to-claude-code; 7 DB ships 12-19 3:21-7:32 PM PT under watch). Handoff docs/handoff-2026-12-20-overnight-pass.md",
+  "generated_at_pt": "2026-12-21 ~1:15 AM PT (scheduled overnight pass, review + docs only)",
+  "generated_at_utc": "2026-12-21T09:15Z",
+  "pass": "GREEN (security [] x4, stalled [], trust 44/44 ok), 0 shipped (idle: routed-to-claude-code; attended thread deployed until 11:58 PM PT). Handoff docs/handoff-2026-12-21-overnight-pass.md",
   "shipped": 0,
   "reverted": 0,
-  "idle": "routed-to-claude-code. Oldest routed: /nba-top-shot/collection plain-object rejection watch 14 nights.",
-  "watches": "(1) job 70 3:35 PM PT duration (558 s on 12-19 vs 50-77 s). (2) wmc prune candidates 483 flat. (3) job 303 sliced: 0 candy lock timeouts since 7:28 PM PT (evening only). (4) checkpoint change: >20 s syncs 16/9.4h before vs 3/14.3h after; 10 PM window kills 0 vs 10.",
-  "verdict": "GREEN at 1:25 AM PT. Last READY prod deploy = code commit ac96047; later commits CANCELED by ignoreCommand (docs/migration-only).",
-  "fmv_accuracy_r125": "not re-run tonight.",
+  "idle": "routed-to-claude-code. Oldest routed: /nba-top-shot/collection plain-object rejection watch 15 nights.",
+  "watches": "(1) Top Shot published FMV median_ratio 0.900 vs naive 0.944 (new gap). (2) job 303 deadlocks 1/24h. (3) wmc prune candidate wallets 464. (4) tc-report 8 s bound 7 visitors. (5) 10 PM PT timeout burst, third night?",
+  "verdict": "GREEN at 1:15 AM PT. Last READY prod deploy = 542e77d; 8668d9c CANCELED by ignoreCommand.",
+  "fmv_accuracy_r125": {
+    "nba_top_shot": {"published_ratio": 0.900, "published_abs_err_pct": 15.8, "naive_ratio": 0.944, "naive_abs_err_pct": 16.0},
+    "nfl_all_day": {"published_ratio": 0.889, "published_abs_err_pct": 25.0, "naive_ratio": 0.867, "naive_abs_err_pct": 26.9}
+  },
   "fmv_high_med": {
-    "nba_top_shot": {"HIGH": 2044, "MEDIUM": 5500, "sum": 7544},
-    "panini_blockchain": {"HIGH": 2509, "MEDIUM": 28248, "sum": 30757},
-    "nfl_all_day": {"HIGH": 117, "MEDIUM": 1550, "sum": 1667},
-    "disney_pinnacle": {"HIGH": 387, "MEDIUM": 517, "sum": 904},
-    "candy_mlb": {"HIGH": 2, "MEDIUM": 190, "sum": 192},
+    "nba_top_shot": {"HIGH": 2050, "MEDIUM": 5553, "sum": 7603},
+    "panini_blockchain": {"HIGH": 2535, "MEDIUM": 28340, "sum": 30875},
+    "nfl_all_day": {"HIGH": 122, "MEDIUM": 1557, "sum": 1679},
+    "disney_pinnacle": {"HIGH": 402, "MEDIUM": 532, "sum": 934},
+    "candy_mlb": {"HIGH": 1, "MEDIUM": 186, "sum": 187},
     "laliga_golazos": {"HIGH": 0, "MEDIUM": 9, "sum": 9},
     "ufc_strike": {"HIGH": 0, "MEDIUM": 0, "sum": 0}
   },
   "editions_by_collection": {
-    "candy_mlb": 21902,
+    "candy_mlb": 21772,
     "ufc_strike": 625,
     "nfl_all_day": 6190,
     "nba_top_shot": 15679,
     "laliga_golazos": 575,
-    "panini_blockchain": 74794
+    "panini_blockchain": 75049
   },
-  "db_size_mb": 72450,
-  "unmapped_sales_open": 1058,
+  "db_size_mb": 75235,
+  "unmapped_sales_open": 1066,
   "sentinel_ts_uuid_editions_48h": 0,
-  "client_errors_24h": 2,
-  "client_errors_human_24h": 0,
-  "statement_timeout_errors_pipeline_runs_24h": {"tonight": 77, "prev_24h": 27, "note": "51 of 77 in 2-9 AM PT 12-19 (before the 10:40 AM checkpoint change), 13 in the 3 PM PT hour"},
-  "deltas_vs_prev": "FMV HIGH+MED: nba 6974->7544 (+570), panini 29909->30757 (+848), nfl 1451->1667 (+216), pinnacle 756->904 (+148), candy 137->192 (+55), golazos 9->9. Editions panini +1896, candy +169. db 73613->72450 MB. unmapped 1058->1058. Trust breaches 1->0."
+  "client_errors_24h": 0,
+  "statement_timeout_errors_pipeline_runs_24h": {"tonight": 22, "prev_24h": 77, "note": "3-6 AM PT 12-20: 4 vs 30 on 12-19 (checkpoint change watch closed)"},
+  "deltas_vs_prev": "FMV HIGH+MED: nba 7544->7603 (+59), panini 30757->30875 (+118), nfl 1667->1679 (+12), pinnacle 904->934 (+30), candy 192->187 (-5), golazos 9->9. Editions panini +255, candy -130 (alias retirement). db 72450->75235 MB. unmapped 1058->1066."
 }
