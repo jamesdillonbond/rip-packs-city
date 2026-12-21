@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { parallelFamily, toEditionRow, toFmvRow, toFmvRowV11, toFmvRowV12, toFmvRowV13, toFmvRowV131, PANINI_ASK_ONLY_MULT, toPackRow, mergePackRowsById, toSerialRow, toSaleTimestamp, toSaleRecord, latestSalesBySku, isStrictIsoUtc, PANINI_UUID, pskuSetId } from "@/lib/chains/panini/ingest-normalize"
+import { parallelFamily, toEditionRow, toFmvRow, toFmvRowV11, toFmvRowV12, toFmvRowV13, toFmvRowV131, PANINI_ASK_ONLY_MULT, toPackRow, mergePackRowsById, toSerialRow, slimSerialRaw, PANINI_SERIAL_RAW_KEYS, toSaleTimestamp, toSaleRecord, latestSalesBySku, isStrictIsoUtc, PANINI_UUID, pskuSetId } from "@/lib/chains/panini/ingest-normalize"
 
 const NOW = "2026-07-16T00:00:00.000Z"
 
@@ -292,6 +292,15 @@ describe("toSerialRow", () => {
     const unknown = toSerialRow({ sku: "p__6_10", psku: "p" }, NOW)
     expect(unknown.is_listed).toBeNull()
     expect(unknown.serial_state).toBeNull()
+  })
+  it("keeps only the raw fields something still reads (2026-12-21)", () => {
+    const r = toSerialRow({ sku: "p__7_10", psku: "p", owner: "amy", state: "AVAILABLE", url_key: "p__7_10", image_url: "x", offers_count: 3, brought_at_price: null, brought_at_time: "2026-06-01T00:00:00Z" }, NOW)
+    expect(r.raw).toEqual({ offers_count: 3, brought_at_price: null, brought_at_time: "2026-06-01T00:00:00Z" })
+    // a key that was never sent stays absent, so raw ->> 'key' still reads NULL in SQL
+    expect(toSerialRow({ sku: "s" }, NOW).raw).toEqual({})
+    expect(slimSerialRaw(null)).toBeNull()
+    expect(slimSerialRaw(undefined)).toBeNull()
+    expect([...PANINI_SERIAL_RAW_KEYS].sort()).toEqual(["brought_at_price", "brought_at_time", "offers_count"])
   })
   it("walks the price ladder (buy_now -> price -> final -> amount)", () => {
     expect(toSerialRow({ sku: "s", price: 12 }, NOW).price_usd).toBe(12)

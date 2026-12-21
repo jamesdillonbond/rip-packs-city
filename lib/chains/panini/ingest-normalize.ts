@@ -270,7 +270,8 @@ export function toPackRow(p: any, nowIso: string, productSetId: number | null = 
 }
 
 // getPskuTotalCardsList product -> panini_card_serials row. nft_type is a comma-flag list; best_offer /
-// brought_at_price / state captured for the demand + deal signals. raw preserves all 45 fields.
+// brought_at_price / state captured for the demand + deal signals. raw keeps ONLY the payload fields
+// something still reads (PANINI_SERIAL_RAW_KEYS); see slimSerialRaw below.
 //
 // ⚠ brought_at_price has returned JSON null for every serial since 2026-07-29 and CANNOT be
 // recovered by changing the request: the 2026-08-08 A/B varied listType across all four real
@@ -278,6 +279,23 @@ export function toPackRow(p: any, nowIso: string, productSetId: number | null = 
 // 10 rows with 10 nulls — the parameter is INERT, and a fully signed request from Panini's own
 // front end gets the same nulls we do. Realized prices now come from the nftSalesData op
 // instead (toSaleRecord below). Do not re-attempt a request-shape fix here.
+// panini_card_serials.raw held Panini's whole 45-field card payload: ~1,026 of a row's ~1,211 bytes,
+// ~85 % of the table's 11 GB heap (measured 2026-12-21, 7.97M rows). Only three of those fields are
+// read back from raw: offers_count (mv_panini_offer_spread, lib/panini/edition-extras.ts) and
+// brought_at_price / brought_at_time (v_panini_serial_sale_field_supply, trigger
+// panini_serial_raw_sale_flags). Every other field we use already has its own column. So raw keeps
+// those three and drops the rest. Nothing is lost for good: each walk re-sends all 45 fields and ~99 %
+// of serials are re-captured within 30 days, so a field added here refills on its own.
+// ⚠ Before reading a NEW key from panini_card_serials.raw, add it to this list first.
+export const PANINI_SERIAL_RAW_KEYS = ["offers_count", "brought_at_price", "brought_at_time"] as const;
+export function slimSerialRaw(p: any): Record<string, unknown> | null {
+  if (p == null) return null;
+  if (typeof p !== "object" || Array.isArray(p)) return p;
+  const out: Record<string, unknown> = {};
+  for (const k of PANINI_SERIAL_RAW_KEYS) if (Object.prototype.hasOwnProperty.call(p, k)) out[k] = p[k];
+  return out;
+}
+
 export function toSerialRow(p: any, nowIso: string) {
   const sku = p?.sku ?? p?.psku_serial ?? null;
   const editionPsku = p?.psku ?? (typeof sku === "string" ? sku.replace(/_(\d+)_(\d+)$/, "") : null);
@@ -302,7 +320,7 @@ export function toSerialRow(p: any, nowIso: string) {
     serial_state: typeof p?.state === "string" && p.state ? p.state : null,
     owner: owner != null ? String(owner) : null,
     nft_type: nftType != null && nftType !== "" ? String(nftType) : null,
-    raw: p ?? null,
+    raw: slimSerialRaw(p),
     captured_at: nowIso,
   };
 }
