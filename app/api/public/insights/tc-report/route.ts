@@ -31,6 +31,19 @@ import { boardUnavailable } from "@/lib/insights/board-error";
 import { boundedRead } from "@/lib/api/bounded-read";
 import { readSqueezeCheck, readWalletScanState } from "@/lib/insights/squeeze-check";
 
+// #228 lever (b′) for this route, 2026-12-21 — the one /api/wallet-summary took 11-10.
+// 7 `RPC_READ_TIMEOUT` at the 8 s default in ~30 h to 11:29 AM PT 12-21, 7 distinct visitors.
+// pg_stat_statements holds PostgREST calls of `get_wallet_tc_report` up to 25.3 s that COMPLETED
+// after this route had answered 503 (boundedRead abandons the wait, not the query). Measured on the
+// largest Top Shot wallet (61,905 rows): 44.0 s cold / 0.58 s warm — the cost is cold heap fetches
+// (wallet_moments_cache is ~62 % all-visible), not the plan (inbox 2026-12-21T0735Z item 2). 20 s
+// turns the slow-but-finishing middle into answers; the very largest cold wallet still gets our 503.
+// 20 s sits under the service_role 30 s statement_timeout, and maxDuration covers it plus the
+// sequential scan-state read (8 s default) that follows. Callers: the /insights/tc-report page's
+// client fetch (no deadline of its own) and nothing else (the concierge calls the RPC directly).
+export const TC_REPORT_READ_BUDGET_MS = 20_000;
+export const maxDuration = 40;
+
 function looksLikeFlowAddress(s: string): boolean {
   return /^0x[a-fA-F0-9]{16}$/.test(s);
 }
@@ -51,8 +64,12 @@ export async function GET(req: NextRequest) {
 
   const label = "api/public/insights/tc-report";
   const [reportRead, allday, alldaySections] = await Promise.all([
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    boundedRead((supabase as any).rpc("get_wallet_tc_report", { p_wallet: wallet }), `${label}/get_wallet_tc_report`),
+    boundedRead(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabase as any).rpc("get_wallet_tc_report", { p_wallet: wallet }),
+      `${label}/get_wallet_tc_report`,
+      TC_REPORT_READ_BUDGET_MS,
+    ),
     readSqueezeCheck(supabase, wallet, "nfl-all-day", label),
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     boundedRead((supabase as any).rpc("get_wallet_allday_tc_sections", { p_wallet: wallet }), `${label}/get_wallet_allday_tc_sections`),

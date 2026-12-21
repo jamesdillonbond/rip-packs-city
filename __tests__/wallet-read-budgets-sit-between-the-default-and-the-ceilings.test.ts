@@ -24,6 +24,8 @@ describe("raised wallet read budgets", () => {
     ["/api/wallet-summary", () => import("@/app/api/wallet-summary/route"), "WALLET_SUMMARY_READ_BUDGET_MS"],
     ["/api/wallet/pack-summary", () => import("@/app/api/wallet/pack-summary/route"), "PACK_SUMMARY_READ_BUDGET_MS"],
     ["/api/wallet/pack-history", () => import("@/app/api/wallet/pack-history/route"), "PACK_HISTORY_READ_BUDGET_MS"],
+    // 2026-12-21: same lever, same envelope.
+    ["/api/public/insights/tc-report", () => import("@/app/api/public/insights/tc-report/route"), "TC_REPORT_READ_BUDGET_MS"],
   ]
   for (const [route, load, name] of cases) {
     it(`${route}: default < ${name} < min(30 s DB ceiling, maxDuration)`, async () => {
