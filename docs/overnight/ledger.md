@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~10:35 PM PT · Claude cloud thread · 🗄 migration + 🖥 code — two delegated sealed/TCG decisions taken (Trevor: "Do what you think is best and consider RPC long term, trends, and our users")
+- **`/sealed` stays OFF** until a verified MSRP covers ≥75% of the boxes, ETBs and bundles shown (9 of 156 recent ones tonight). `/admin/sealed` preview prints the live share (`sealedLaunchCoverage`, `SEALED_LAUNCH_MSRP_SHARE`).
+- **Only verified MSRPs print publicly:** `shapeSealedRow` shows MSRP only when `msrp_source` starts with "verified"; a failed source read fails closed. `/api/admin/sealed-board` adds `msrp_verified` and 500s naming the failed `msrp source` read.
+- **Pull-rate source policy in the table:** migration `20261221063323_audit_20261220_pull_rate_source_policy` adds `tcg_set_pull_rates.source_kind` ('official' | 'company_study') + CHECK `sample_packs >= 1000` for studies. Control: a 50-pack row was refused (23514). Table was empty; nothing seeded.
+- Reasoning + next steps: `docs/physical/README.md` (last section).
+- Revert: code — revert the commit by message "sealed: verified-MSRP-only public view + launch bar"; DB — `ALTER TABLE public.tcg_set_pull_rates DROP CONSTRAINT tcg_set_pull_rates_source_policy, DROP COLUMN source_kind;`
+
 ### 2026-12-20 · ~9:49 PM PT · Claude cloud thread · 🔧 SHIPPED (code) — wallet alerts: the two guard tests 8dffe50 reddened are green again (Trevor: "Alerts on a whole wallet")
 - `components/alerts/WalletMoveAlerts.tsx`: the refusal-reason read no longer uses `res.json().catch(() => null)` (client failure-collapse ratchet back to 59); an unreadable body still reads as a failed action with the generic message. `lib/alerts/format.ts`: the wallet email's footnote is `rgba(255,255,255,0.55)` (text-safe tokens test). Both guards + the wallet tests pass locally.
 - Why it reached main red: before 8dffe50 I ran the alert / migration / proxy test files (286) instead of the whole suite, and both guards live outside that set. Lesson: a new component or email block runs the full suite, or at least every `*ratchet*` and `text-color*` guard.
