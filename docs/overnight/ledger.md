@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~7:22 AM PT · Claude cloud thread · 🗄 data — seven Pokémon Center ETB MSRPs verified from pokemoncenter.com (Trevor: "Yes", to reading them in his Chrome)
+
+- **Shipped:** $59.99 verified on seven Pokémon Center-exclusive ETBs: Flowing Fists, Pitch Black, Perfect Order, Chaos Rising, Mega Evolution (Mega Gardevoir), Black Bolt, White Flare. Read from the store's ETB search page 1 in Trevor's Chrome. Migration `20261221151905`.
+- **Pokémon launch bar:** 37 → 44 of 70 (63%); 75% needs 53.
+- **Blocked:** page 2 answered "Access is temporarily restricted" (unusual activity from his network). I stopped and did not retry. Still unread: Prismatic Evolutions, Journey Together, Destined Rivals, Mega Lucario, Phantasmal Flames, Ascended Heroes, 30th Celebration and Delta Reign; reading all eight gives 52 of 70.
+- **Revert:** `UPDATE sealed_products SET msrp_usd=NULL, msrp_source=NULL WHERE id IN (…seven ids in the migration…)`.
+
 ### 2026-12-21 · ~1:15 AM PT · scheduled overnight pass (cloud) · ✅ GREEN · 0 shipped (routed-to-claude-code) — review + docs only
 
 - Health: security [] ×4, stalled [], trust 44/44 ok, 0 client errors 24 h, prod READY `542e77d`. Statement-timeout kills 24 h 77 → 22.
