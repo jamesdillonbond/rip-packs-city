@@ -1,4 +1,4 @@
-# Inbox index — 801 live filings
+# Inbox index — 802 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,8 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-21 — 3 filings
+## 2026-12-21 — 4 filings
 
+- [Daytime monitor 12-21 11:33 AM PT — 9:43–9:48 AM PT wallet timeout burst for one visitor (symptom); id-neighbours job 633 timed out at 10:04 AM PT; portfolio-snapshot-packs ok=false rows carry no error](2026-12-21T1935Z-rpc-daytime-monitor-9-48-am-pt-wallet-timeout-burst-and-id-neighbours-10-04-am-timeout.md)
 - [Daytime monitor 12-21 8:33 AM PT — public_board_slow_count breach from the moved 6:28 AM PT sweep (candy_offer_spread_board 4.1 s); ballerz-evm-read 403 from evm.flowscan.io; candy wmc ghost-purge timeout; flow_items IO reads](2026-12-21T1636Z-rpc-daytime-monitor-board-slow-breach-from-the-moved-6-28-sweep-and-ballerz-evm-read-flowscan-403.md)
 - [Daytime monitor 12-20 11:33 PM PT — 10:05 PM PT one-minute burst of user-facing statement timeouts (no pg_cron failure); tc-report 8 s timeouts for 5 visitors](2026-12-21T0735Z-rpc-daytime-monitor-10-05-pm-pt-user-facing-timeout-burst-and-tc-report-8s-timeouts.md)
 - [Daytime monitor 12-20 5:33 PM PT — candy-chain-sales rate-limited 17 runs in a row since 1:11 AM PT; Flow REST volume 4–5× after the Golazos chain-opens lane, first 429s](2026-12-21T0135Z-rpc-daytime-monitor-candy-chain-sales-rate-limited-17-runs-and-flow-rest-volume-up-after-golazos-lane.md)
