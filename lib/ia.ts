@@ -18,7 +18,7 @@
 // Nothing here creates a page. Every href below already exists.
 
 import { getCollection, collectionHasPage, type CollectionPage } from "@/lib/collections"
-import { GACHA_ONCHAIN_PUBLIC } from "@/lib/launch-flags"
+import { GACHA_ONCHAIN_PUBLIC, SEALED_PUBLIC } from "@/lib/launch-flags"
 
 export type IaGroupId = "market" | "packs" | "insights" | "collectors" | "trade" | "me"
 
@@ -83,6 +83,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
       { label: "All Day pack market", href: "/insights/allday-pack-market" },
       // STAGED: rides GACHA_ONCHAIN_PUBLIC (lib/launch-flags.ts), like the hub card and sitemap slug.
       ...(GACHA_ONCHAIN_PUBLIC ? [{ label: "Courtyard pull returns", href: "/insights/gacha", hint: "Public on-chain records: what pulls paid and got back" }] : []),
+      // Rides SEALED_PUBLIC (lib/launch-flags.ts), like the /insights hub card and the llms.txt line.
+      ...(SEALED_PUBLIC ? [{ label: "Sealed vs MSRP", href: "/sealed", hint: "Booster boxes and ETBs: market price against the launch price" }] : []),
       { label: "My pack history", href: "/dashboard/packs", auth: true },
     ],
   },

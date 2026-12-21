@@ -12,7 +12,7 @@ import { IA_GROUPS, groupForPath, type IaGroupId } from "@/lib/ia"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { createClient } from "@supabase/supabase-js"
 import InsightsWalletSearch from "@/components/insights/InsightsWalletSearch"
-import { CANDY_MLB_PUBLIC, GACHA_ONCHAIN_PUBLIC, PANINI_PUBLIC } from "@/lib/launch-flags"
+import { CANDY_MLB_PUBLIC, GACHA_ONCHAIN_PUBLIC, SEALED_PUBLIC, PANINI_PUBLIC } from "@/lib/launch-flags"
 import { fmtUsd, liveStat } from "@/lib/insights-hub-format"
 import { insightsHubJsonLd } from "@/lib/insights/board-registry"
 import { INSIGHT_ROUTES } from "@/lib/sitemap-data"
@@ -502,6 +502,19 @@ const CARDS: Card[] = [
           blurb:
             "Courtyard pulls paid in USDC on Polygon, and how much came back to people who sold their Cards back within 7 days, by week and by price point. Past results from public blockchain records, not odds.",
           cta: "Open pull returns",
+          available: true,
+        },
+      ]
+    : []),
+  ...(SEALED_PUBLIC
+    ? [
+        {
+          slug: "/sealed",
+          eyebrow: "Sealed · Nightly",
+          title: "Sealed: Market vs MSRP",
+          blurb:
+            "Booster boxes, Elite Trainer Boxes and bundles for One Piece, Lorcana, Riftbound and Magic: today's TCGplayer market price against the launch price, and how it has moved over our nightly reads. A launch price shows only where we hold a sourced one.",
+          cta: "Open the sealed board",
           available: true,
         },
       ]

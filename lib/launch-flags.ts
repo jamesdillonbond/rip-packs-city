@@ -81,3 +81,15 @@ export const PANINI_PUBLIC = true
  * Rollback: set back to `false` + push.
  */
 export const GACHA_ONCHAIN_PUBLIC = true
+
+/**
+ * /sealed — the physical sealed-product board (market price vs MSRP, nightly; app/sealed/page.tsx).
+ * The PAGE is switched by the runtime env var SEALED_BOARD_PUBLIC=1 (lib/sealed/public-board.ts); this constant
+ * switches the LINKS to it (Packs menu, footer, the /insights hub card, llms.txt), which client components render
+ * and so cannot read a server env var. Keep the two in step: turning the env var off without flipping this to
+ * `false` leaves links to a 404.
+ *
+ * Flipped `true` 2026-12-21 ~10:50 AM PT, after the page went public ~10:02 AM PT (Trevor: "Yes do it all").
+ * Rollback: set back to `false` + push (and remove the env var to hide the page itself).
+ */
+export const SEALED_PUBLIC = true
