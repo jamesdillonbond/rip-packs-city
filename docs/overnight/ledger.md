@@ -35,6 +35,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
   - preflight green apart from 3 tree-walking guards, all fixed and re-run green: tsc, ratchet, component coverage, 225 tree-walkers, 385 migration/helper guards.
   - +5 test files.
 - **Revert the code:** find the commit by message "Rare Candy ideas".
+- **Follow-up, ~8:15 PM PT:** the Top 9 card tiles were widened to fill the canvas; the live card had left the right fifth empty (`Top 9 card: wider tiles`).
 
 ### 2026-12-20 · ~8:00 PM PT · Claude cloud thread · 🖥 code — the live challenge banner says what finishing costs: the cheapest full set signed out, and what you still need plus its cost on the dashboard (Trevor: "Do all of these", idea 3 of 4)
 - **Why:** the usage read put the live challenge banner as the most-clicked prompt on the site (31 clicks by 14 people) but it carried no price. Now `GET /api/public/trophy-challenges/live` adds `cost {usd, short}` per open challenge, and the new signed-in `GET /api/profile/trophy-challenges/needs?slug=` returns `{held, need, teamNeed, teamLabel, costUsd, short, wallets}`. Logic in `lib/trophy/challenge-cost.ts`, same shape as `get_challenge_plan` (cheapest eligible listing per unfilled slot).
