@@ -303,10 +303,17 @@ describe("the npm script regenerates the report it compares", () => {
         env: { ...process.env, ESLINT_BIN: bin, ESLINT_REPORT: report },
       })
     afterAll(() => rmSync(tmp, { recursive: true, force: true }))
+    // ⚠ A FIXED PAST INSTANT, NOT `Date.now() - 1 h` (2026-12-21). The driver runs in a CHILD
+    // process and compares the report's mtime with ITS OWN clock. The clock sweep shifts only
+    // this process's Date (RPC_CLOCK_OFFSET_MS), so a stamp taken from it was "an hour old" here
+    // and up to a day in the FUTURE to the child: this test failed at every sweep sample, every
+    // day, while passing in CI. The driver's check is one-sided (older than its start), so any
+    // instant years back is old under every clock the sweep can set.
+    const OLD_REPORT_S = Date.UTC(2020, 0, 1) / 1000
 
     it("exits 2 naming the stale report when eslint crashes and an OLD report is present", () => {
       writeFileSync(report, "[]")
-      const old = (Date.now() - 60 * 60 * 1000) / 1000
+      const old = OLD_REPORT_S
       utimesSync(report, old, old)
       const r = run(stubCrash)
       expect(r.status).toBe(2)
@@ -315,7 +322,7 @@ describe("the npm script regenerates the report it compares", () => {
 
     it("POSITIVE CONTROL: a report the stub eslint just wrote is accepted and handed to the checker", () => {
       writeFileSync(report, "[]")
-      const old = (Date.now() - 60 * 60 * 1000) / 1000
+      const old = OLD_REPORT_S
       utimesSync(report, old, old)
       const r = run(stubWrite)
       // The stub rewrote the file, so the freshness refusal must NOT fire; what

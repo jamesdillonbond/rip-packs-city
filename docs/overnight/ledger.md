@@ -12,8 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~3:51 PM PT · Claude cloud session · 🧪 test — eslint-ratchet leftover-report test no longer fails every clock sweep (Trevor: "Keep going" / "Don't stop")
+
+- **What:** `__tests__/eslint-ratchet-detector.test.ts` stamps the "old" report at a fixed 2020-01-01 instead of `Date.now() - 1 h`. Test file only.
+- **Why:** every daily `Clock sweep` since at least 12-19 listed this test as failing "at EVERY offset, NOT clock-dependent". It is clock-dependent. The driver checks the report's age in a CHILD process on the real clock, while the sweep shifts only the parent's `Date`, so the "hour-old" stamp sat up to a day in the child's future. No sweep sample is unshifted, which is how "every offset" got misread as "not the clock". Proof: the old code fails at +13.7 h; the fix passes at +5.7 h, +13.7 h and −8.3 h.
+- **Revert:** restore the two `const old = (Date.now() - 60 * 60 * 1000) / 1000` lines.
+
 ### 2026-12-21 · ~4:05 PM PT · Claude cloud session · 🧪 test — trophy-case share test no longer races the 5 s card deadline (Trevor: "Keep going" / "Don't stop")
 
+- **Time correction:** shipped at ~3:48 PM PT; the heading time is wrong and stays as pushed (an in-place heading edit reads as a deletion to the ledger guard).
 - **What:** `__tests__/trophy-challenge-case-share.test.tsx` mocks `serveStoredCard` to call the render directly. Test file only; no app code changes.
 - **Why:** the 9:58 AM PT `Clock sweep` run went red on "?case= draws the ENTRY's Moments" at sample 5 only. That test reads no clock. The route races the satori render against `OG_CARD_DEADLINE_MS` (5 s) and serves the art-less fallback when the render loses, so a slow cold render under full-suite load fails the test. At the same offset in isolation it passes 3/3. Proof with a planted 5.2 s render: fails without the mock, passes with it. The store's own race stays covered in `og-card-store.test.ts`.
 - **Revert:** delete the `vi.mock("@/lib/og/card-store", …)` block.
