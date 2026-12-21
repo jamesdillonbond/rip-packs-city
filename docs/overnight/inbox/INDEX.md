@@ -34,9 +34,12 @@ failure it documents.
 
 ---
 
-## 2026-12-20 — 5 filings
+## 2026-12-21 — 1 filing
 
 - [Daytime monitor 12-20 5:33 PM PT — candy-chain-sales rate-limited 17 runs in a row since 1:11 AM PT; Flow REST volume 4–5× after the Golazos chain-opens lane, first 429s](2026-12-21T0135Z-rpc-daytime-monitor-candy-chain-sales-rate-limited-17-runs-and-flow-rest-volume-up-after-golazos-lane.md)
+
+## 2026-12-20 — 4 filings
+
 - [Daytime monitor 12-20 2:33 PM PT — early-afternoon statement-timeout spell 1:07–2:29 PM PT (jobs 913/886/850/846 + user wallet/pack reads; symptom, re-measure) + main's inherited red CI already fixed by 2f7817b](2026-12-20T2235Z-rpc-daytime-monitor-early-afternoon-timeout-spell-1-07-to-2-29-pm-pt-and-stale-red-inherited-ci.md)
 - [Daytime monitor 12-20 11:35 AM PT — the "quiet" 3:28 AM PT board-liveness sweep runs inside the 3–5:30 AM PT IO window (public_board_slow_count breach, 3rd morning)](2026-12-20T1935Z-rpc-daytime-monitor-quiet-board-sweep-sits-inside-the-3-5am-io-window.md)
 - [✅ RESOLVED (see file) — Daytime monitor 12-20 8:33 AM PT — chain-arrivals-seed and pack-ev-history-thin at their caps two mornings running (symptom, quiet-window re-measure)](2026-12-20T1635Z-rpc-daytime-monitor-chain-arrivals-seed-and-pack-ev-history-thin-at-cap-two-mornings-running.md)
