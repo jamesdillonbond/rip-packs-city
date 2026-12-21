@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~5:45 PM PT · Claude cloud chat · Visitor check, part 3: collection tabs, search, SEO, phone widths; header pill no longer clipped (Trevor: "Do what you think is best and keep going")
+- **Read:** 47 collection tab pages (market, sniper, packs, sets, analytics, binder, play, product) 200 with no error text; market/sniper tabs rendered in Chrome with no console errors; catalog search answers. Sitemaps: 12 children all 200, 183,851 URLs. Entity/insights/home pages self-canonical, 2 JSON-LD blocks, `index, follow`. Random-number grep: only jitter, ids, the verify-challenge amount and the giveaway draw.
+- **Decision (Trevor delegated):** the $1 Panini Base Prizms Red rows on /sniper stay — real asks, FMV from ~20 sales Nov 25-27.
+- **Code:** GlobalSiteHeader compact row to 640 px (was 480); AccountCta hides "Sign in" to 480 px (was 400). At 500 px the pill read "CREATE FREE ACC" on every page with this header (seen in a 500 px Chromium); 412 px clipped too by arithmetic.
+- **Exit / falsifier:** at 500 px the anon header shows the whole "CREATE FREE ACCOUNT" pill; a clipped pill at any width 360-767 falsifies.
+- **Revert:** revert the code commit ("Signed-out header fits 401–640 px …").
+
 ### 2026-12-20 · ~5:08 PM PT · Claude cloud chat · First chain-read Golazos open is on Pulls; Pulls ranks count ties half and drop the rank where every opening is equal (Trevor: "Keep going")
 - **Golazos lane result:** first new open written from the chain — SithlordGizmo87, Joaquin Farewell pack, Dec 14 9:28 PM PT, pull named (Joaquín · Aficionados #16694), drop 400 from the pack-id range, priced $0.15. Ran `price_golazos_pack_opens(50)` and `refresh_public_pulls_board()` once by hand so it showed now; Golazos chip + rip live on /insights/pulls.
 - **DB (live 5:06 PM PT):** migration `20261221010616_audit_20261220_pulls_rank_ties_count_half` — `_pulls_pct` returns NULL when all 99 percentile points of a drop are equal (222 of 1,069 ranked drops; their rips read "Better than 0%") and counts ties half otherwise. Controls: all-equal → NULL, n<20 → NULL, above all → 1.000, 60 tied low points → 0.303. anon EXECUTE false.
