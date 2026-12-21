@@ -111,6 +111,14 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     publicApi: true,
   },
   {
+    slug: "trade-in-or-sell",
+    kind: "tool",
+    name: "Trade In or Sell? Top Shot Trade-In Value Finder",
+    description:
+      "Paste a Top Shot username or Flow wallet and see, for every NBA Top Shot Moment it holds, what Top Shot This and the trade-in auctions count it at beside what selling it at the lowest ask would keep after Top Shot's fee — the Moments worth more traded in first.",
+    publicApi: false,
+  },
+  {
     slug: "gacha",
     kind: "dataset",
     name: "Courtyard Pull Returns (public on-chain records)",

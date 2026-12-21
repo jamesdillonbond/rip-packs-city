@@ -298,7 +298,8 @@ export default function TradeInBoardClient({
         <h2 style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 22, textTransform: "uppercase", margin: "0 0 6px" }}>What do my Moments count for?</h2>
         <p style={{ color: "var(--rpc-text-secondary)", fontSize: 14, maxWidth: 760, margin: "0 0 10px", lineHeight: 1.5 }}>
           Paste a Top Shot wallet address. Per player: Top Shot&apos;s average sale price summed over the Moments RPC has indexed for it, whole
-          packs at ${ASP_PER_PACK_USD} each, how much more would reach the next one &mdash; and the cheapest listed Moment of that player that gets there.
+          packs at ${ASP_PER_PACK_USD} each, how much more would reach the next one &mdash; and the cheapest listed Moment of that player that gets there.{" "}
+          <Link href="/insights/trade-in-or-sell" style={{ color: "var(--rpc-text-primary)" }}>Which are worth more traded in than sold? →</Link>
         </p>
         <form onSubmit={readPortfolio} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
           <input value={wallet} onChange={(e) => setWallet(e.target.value)} placeholder="0x…" aria-label="Top Shot wallet address" className="rpc-mono" style={input} />

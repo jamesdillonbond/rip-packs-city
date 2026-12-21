@@ -319,7 +319,8 @@ export default function TradeInAuctionsClient({
         <h2 style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 22, textTransform: "uppercase", margin: "0 0 6px" }}>What are my Moments worth in a trade-in auction?</h2>
         <p style={{ color: "var(--rpc-text-secondary)", fontSize: 14, maxWidth: 760, margin: "0 0 10px", lineHeight: 1.5 }}>
           Paste a Top Shot wallet address. RPC adds up the estimated bid value of every Moment it has indexed for it, by tier, and lists
-          the editions that add the most. Moments whose edition has no qualifying sale have no bid value and cannot be committed.
+          the editions that add the most. Moments whose edition has no qualifying sale have no bid value and cannot be committed.{" "}
+          <Link href="/insights/trade-in-or-sell" style={{ color: "var(--rpc-text-primary)" }}>Which are worth more traded in than sold? →</Link>
         </p>
         <form onSubmit={submitWallet} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
           <input value={wallet} onChange={(e) => setWallet(e.target.value)} placeholder="0x…" aria-label="Top Shot wallet address" className="rpc-mono" style={input} />

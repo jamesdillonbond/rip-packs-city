@@ -106,6 +106,7 @@ const PAGES: PageCheck[] = [
   { path: "/insights/autographs", name: "insights · autographs" },
   { path: "/insights/trade-in", name: "insights · trade-in" },
   { path: "/insights/trade-in-auctions", name: "insights · trade-in auctions" },
+  { path: "/insights/trade-in-or-sell", name: "insights · trade in or sell" },
   { path: "/insights/big-nights", name: "insights · big nights" },
   // 2026-12-14: on-chain Courtyard pull returns (public since GACHA_ONCHAIN_PUBLIC flipped 12-14). The required
   // not-affiliated line renders on every state, so a blank shell fails here.

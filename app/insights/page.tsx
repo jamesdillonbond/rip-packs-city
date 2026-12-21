@@ -418,6 +418,15 @@ const CARDS: Card[] = [
     available: true,
   },
   {
+    slug: "/insights/trade-in-or-sell",
+    eyebrow: "Live",
+    title: "Trade In or Sell?",
+    blurb:
+      "Enter your Top Shot username or wallet and see which of your Moments count for more in a Top Shot This or trade-in auction trade-in than you'd keep selling them at the lowest ask after Top Shot's fee.",
+    cta: "Check my Moments",
+    available: true,
+  },
+  {
     slug: "/insights/big-nights",
     eyebrow: "Live",
     title: "Big Nights",
