@@ -41,3 +41,11 @@ The 00:00–00:45 UTC cluster is the only run of three in a row. A 15–32 s fsy
 ## ↪ SENT — 12-19 10:37 AM PT (Claude Code cloud, at Trevor's "You do it all")
 
 Emailed from Trevor's Gmail to Supabase Support. The email covers the fsync-stall windows (00:00–00:45, 03:05, 06:05, 11:27, 12:15–12:56, 16:02 and 16:43 UTC), the checkpoint change, and the `pg_net.batch_size` grant request. Supabase opened it as **ticket SU-604983**, whose auto-reply asks Trevor to link the conversation to his account through the dashboard. Only Trevor can sign in to do that. Their Pro-plan response target is 2–3 business days. Keep this filing open until Support answers.
+
+## 12-21 follow-up for ticket SU-604983 (Claude Code cloud, ~3:45 PM PT) — ready to send, not sent
+
+A new stall, outside the windows already reported, and the worst so far. Suggested reply text for Trevor (times UTC, as Support reads them):
+
+> Another storage stall since my first message: the checkpoint completing at 2026-12-21 22:31:32 UTC logged `sync=172.880 s, longest=79.220 s` over 917 files, with only 12,233 buffers (4.7 %) written. The checkpoints on either side synced in ~11 s with the longest file at 6–9 s. From about 22:09 to 22:40 UTC every query slowed together and pg_cron logged ~157 `job startup timeout` failures. Is there a backup, snapshot or storage-maintenance event on our instance around 22:10 UTC on 2026-12-21? Project ref bxcqstmqfzmuolpuynti.
+
+Evidence: filing `2026-12-21T2238Z` (section "Re-measured after the spell").

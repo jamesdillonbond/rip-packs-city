@@ -18,3 +18,11 @@ Read-only sweep. All times PT. **Observed under saturation — every item below 
 - CI on `main` HEAD `a1686936` is green. The production deploy for `4b0e4974` is READY. The HEAD deploy shows CANCELED because the commit is docs-only (`ignoreCommand`), which is expected.
 - Dashboards: all 13 live sources' tables, views and functions exist. The unresolved names are CTE aliases or prose, plus `supabase_migrations` (its own schema). The payload queries were not re-run because of the spell.
 - Security invariants, the trust board and the FMV numbers were not read, because the snapshot timed out. The next quiet run should read them.
+
+## Re-measured after the spell (Claude Code cloud, ~3:45 PM PT) — CAUSE: a storage fsync stall, the 12-19 class, its worst on record
+
+- **Over by 2:40 PM PT.** pg_cron failures per 5 min: 0 to 2:10, then 1 / 4 / 37 / 51 / 33 / 38 (2:15–2:35), then 1 at 2:40 and 0 in every bucket from 2:45 to 3:35 PM.
+- **New in this window.** Startup timeouts between 1 and 3 PM PT over the last 8 days: 0 on every day but today (157). Earlier days' bursts were at 4:03–4:11 PM (12-17, 12-20), 5:18 PM (12-14) and 10:37 PM (12-18).
+- **The cause is in the Postgres log** (`query_logs`, `checkpoint complete`). The checkpoint ending **2:31:32 PM PT** reported `sync=172.880 s`, `longest=79.220 s` (one file's fsync), 917 files, 12,233 buffers written (4.7 %). The checkpoints either side: 2:13:48 PM sync 11.7 s (longest 9.0 s), 2:45:14 PM sync 11.0 s (longest 6.5 s). The write volume is ordinary, but one fsync held for 79 s. Every job slowed together from ~2:09 PM (`rpc-ts-listings-atlas-sync` 529 s, `rpc-candy-wmc-fmv-resync` 461 s, `rpc-refresh-panini-squeeze` 261 s), which is the 12-19 signature.
+- **The other over-20 s checkpoints in the 24 h to 3:40 PM PT 12-21:** 11:59 PM PT 12-20 (sync 30.5 s, longest 8.4 s) and 3:29 AM PT 12-21 (28.7 s, 7.4 s). Today's 79 s single fsync is the worst recorded (12-19: 15–55 s).
+- **Not a schedule lever, and not ours to tune.** The three statement-timeout jobs (850, 913, 1000) are victims of the stall. Do not re-tune them from today's durations. The evidence goes to the open Supabase ticket (filing `2026-12-19T0305Z`, ticket SU-604983).
