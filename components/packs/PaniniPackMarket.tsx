@@ -28,6 +28,7 @@ import PaniniCoverageNote from "@/components/collection/PaniniCoverageNote"
 import type { PaniniCoverage } from "@/lib/panini/coverage"
 import type { PaniniPackLabel } from "@/lib/panini/pack-market"
 import MomentMedia from "@/components/MomentMedia"
+import PaniniPackSniper from "@/components/packs/PaniniPackSniper"
 
 export interface PaniniPackProduct {
   id: string
@@ -174,6 +175,7 @@ function ProductCard({ p, staleAfterHours }: { p: PaniniPackProduct; staleAfterH
   const subtitle = title === p.name ? p.productName : (p.name ?? p.productName)
   return (
     <section
+      id={`panini-pack-${p.id}`}
       data-testid={`panini-pack-${p.id}`}
       data-ev-modeled={modeled ? "true" : "false"}
       style={{ marginTop: 20, padding: "16px 16px 12px", background: "var(--rpc-surface-raised, var(--rpc-surface))", border: "1px solid var(--rpc-border)", borderRadius: 10 }}
@@ -452,6 +454,8 @@ export default function PaniniPackMarket() {
               </Note>
             </div>
           ) : null}
+          {/* 2026-12-21: the Pack Sniper, folded onto Panini's pack pages (each card below is one). */}
+          <PaniniPackSniper products={shown} refreshBehind={data.refresh_behind === true} />
           {shown.map((p) => <ProductCard key={p.id} p={p} staleAfterHours={data.stale_after_hours} />)}
         </>
       )}

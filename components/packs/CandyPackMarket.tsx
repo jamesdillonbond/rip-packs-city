@@ -16,6 +16,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { getOwnerKeyForChain, ownerKeyMatchesChain } from "@/lib/owner-key"
 import MomentMedia from "@/components/MomentMedia"
+import CandyPackSniper from "@/components/packs/CandyPackSniper"
 
 interface PackMarketResponse {
   product: { name: string; imageUrl: string | null; retailUsd: number | null; declaredSupply: number | null }
@@ -237,6 +238,16 @@ export default function CandyPackMarket() {
         />
         <Tile label="Sales recorded" value={count(market.salesAll)} sub="all time" />
       </div>
+
+      {/* 2026-12-21: the Pack Sniper, folded onto Candy's pack page (this tab is its one modeled pack). */}
+      <CandyPackSniper
+        confirmedFloorUsd={market.confirmedFloorUsd}
+        confirmedWithinHours={market.confirmedWithinHours}
+        asks={data.asks}
+        asksError={data.asks_error}
+        ev={ev ? { actualEvUsd: ev.actualEvUsd, typicalPullUsd: ev.typicalPullUsd } : null}
+        evError={data.ev_error}
+      />
 
       <Section title="Pull value">
         {ev ? (
