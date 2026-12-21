@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~5:44 PM PT · Claude cloud chat · Concierge reads the Pulls feed (Trevor: "Keep going")
+- `get_insight_board` gains board `pulls` (new `lib/concierge/pulls-board.ts`, wired in `app/api/support-chat/route.ts`): best rips today / this week per collection, Panini cards seen pulled, Candy refused with its reason; usernames only, never a wallet; failed read = error payload. Test `__tests__/concierge-pulls-board.test.ts` (7); `concierge-big-nights.test.ts` re-pinned from the enum's last position to membership (pulls now follows big_nights). Preflight: tsc, ratchet, 268 guards green; 154 concierge/support-chat test files (2,492 tests) green.
+- Golazos lane at ~5:35 PM PT: ~15 days of blocks read, 0 failed, 1 open created (named, priced, drop known).
+- **Revert:** `git revert` the commit "Concierge: get_insight_board reads the Pulls feed".
+
 ### 2026-12-20 · ~5:10 PM PT · Claude cloud chat · Visitor check, part 3: collection tabs, search, SEO, phone widths; header pill no longer clipped (Trevor: "Do what you think is best and keep going")
 - **Read:** 47 collection tab pages (market, sniper, packs, sets, analytics, binder, play, product) 200 with no error text; market/sniper tabs rendered in Chrome with no console errors; catalog search answers. Sitemaps: 12 children all 200, 183,851 URLs. Entity/insights/home pages self-canonical, 2 JSON-LD blocks, `index, follow`. Random-number grep: only jitter, ids, the verify-challenge amount and the giveaway draw.
 - **Decision (Trevor delegated):** the $1 Panini Base Prizms Red rows on /sniper stay — real asks, FMV from ~20 sales Nov 25-27.
