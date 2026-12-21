@@ -76,7 +76,10 @@ const BARE_URL = /https?:\/\/[^\s<>()[\]]+/i;
 // take out this whole module, and with it the entire chat component, on an
 // older iPhone. `tsc` cannot transpile a regex literal, so the pattern ships to
 // the browser exactly as written. Callers must offset by group 1's length.
-const SITE_PATH = /(^|[\s(])(\/[a-z][a-z0-9-]*(?:\/[a-z0-9][a-z0-9%:-]*)*)/i;
+// An optional simple query (2026-12-21): "/sealed?game=lorcana" linked only "/sealed" and left
+// "?game=lorcana" as text. The query needs at least one key character after "?", so a question that ends
+// on a path ("…at /sealed?") is not swallowed; a sentence-final period is stripped by TRAILING_PUNCT.
+const SITE_PATH = /(^|[\s(])(\/[a-z][a-z0-9-]*(?:\/[a-z0-9][a-z0-9%:-]*)*(?:\?[a-z0-9_]+=[a-z0-9_%.-]*(?:&[a-z0-9_]+=[a-z0-9_%.-]*)*)?)/i;
 // **bold**
 const BOLD = /\*\*([^*\n]+)\*\*/;
 

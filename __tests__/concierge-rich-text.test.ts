@@ -255,3 +255,24 @@ describe("source guard — the chat path never renders HTML", () => {
     }
   })
 })
+
+describe("site paths with a query string (2026-12-21, /sealed?game=lorcana)", () => {
+  it("links the whole path and its query", () => {
+    expect(parseRichText("the full list is at /sealed?game=lorcana.")).toEqual([
+      { type: "text", text: "the full list is at " },
+      { type: "link", text: "/sealed?game=lorcana", href: "/sealed?game=lorcana" },
+      { type: "text", text: "." },
+    ])
+  })
+  it("does not swallow a question mark that ends a sentence", () => {
+    expect(parseRichText("Have you seen /sealed? It is new.")).toEqual([
+      { type: "text", text: "Have you seen " },
+      { type: "link", text: "/sealed", href: "/sealed" },
+      { type: "text", text: "? It is new." },
+    ])
+  })
+  it("keeps several parameters", () => {
+    const link = parseRichText("see /insights/pulls?list=best_roi&collection=nba-top-shot").find((t) => t.type === "link")
+    expect(link).toEqual({ type: "link", text: "/insights/pulls?list=best_roi&collection=nba-top-shot", href: "/insights/pulls?list=best_roi&collection=nba-top-shot" })
+  })
+})
