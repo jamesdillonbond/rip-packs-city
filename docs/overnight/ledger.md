@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~10:40 AM PT · Claude cloud thread · 🖥 code — `/sealed` launch-day fixes: site header/footer, and product art unblocked (Trevor: "Yes", same launch)
+
+- **Found live (signed-out render after the launch):** `/sealed` had no layout, so there was no header, no way home and no footer. Every product thumbnail was blank because `tcgplayer-cdn.tcgplayer.com` was not in the CSP `img-src`.
+- **Shipped:** new `app/sealed/layout.tsx` (GlobalSiteHeader, skip anchor, SiteFooter, concierge, FunnelTracker `insights_view` per path). Added the host to `proxy.ts` img-src and to both mirrors in `lib/media/avatar-proxy.ts` (`CSP_ALLOWED_IMAGE_HOSTS`, `CSP_IMAGE_ONLY_HOSTS`); the mirror test is green.
+- **Revert:** `git revert` this commit (find it by message).
+
 ### 2026-12-21 · ~10:27 AM PT · Claude Code cloud (attended, autonomous) · 🗄 migration + data — job 889 pack-ev-history thin: one pass, not 20 chunks
 
 - **Why:** pg_cron 889 `rpc-pack-ev-history-thin` hit its 120 s cap again at 1:01 AM PT 12-21, after the 12-20 1-day-window fix (overnight handoff item 8). That fix measured only the per-chunk DISTINCT step. A 1-day window is ~20 chunks of 200 listings. Each chunk walks `idx_pack_ev_history_listing_time` across every snapshot its listings ever had, plus a random heap fetch per row: ~8.8k buffers, ~5.6k of them cold reads, ~112k reads a run. That passes in the afternoon (19 s) and fails under night IO (~2.5 ms/read).
