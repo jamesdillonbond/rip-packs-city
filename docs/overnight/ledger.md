@@ -12,9 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
-### 2026-12-20 · ~6:00 PM PT · Claude cloud chat · 📄 docs-only · inbox INDEX: 12-21T0135Z filing moved under its own UTC date (main was red on it); Flow REST 429s attributed
+### 2026-12-20 · ~6:01 PM PT · Claude cloud chat · candy-chain-sales: a refused walk keeps its progress and goes to the back of the queue (Trevor: "Keep going"; inbox 12-21T0135Z item 1)
+- **Why:** every run since 12-20 1:11 AM PT was `rate_limited` (17 of 18 collections refused, rows 0). 2022 Leadoff ICONs had 3,971 new signatures; the free Solana nodes refused it after ~21 `getTransaction` reads, its cursor was all-or-nothing so it never moved, and a refused collection kept its `chain_checked_at`, so the same head blocked every run.
+- **Fix (`lib/candy/chain-sales.ts`):** transactions read OLDEST FIRST; a walk cut short by a 429 or the budget parks every decoded fill, then moves the cursor over the unbroken settled run (never past an unread signature) and stamps `chain_checked_at`; a collection refused at its signature listing keeps its cursor and is stamped too. Non-429 failures still move nothing.
+- **Tests:** `__tests__/lib-candy-chain-sales.test.ts` +5 (refusal mid-walk, concurrency gap, park-before-advance, first-read refusal, non-429), 2 re-pinned (refused collection now stamped, no cursor). Planted defect (`else continue` in the settle loop) caught. Preflight green (tsc, ratchet, 268 guards).
+- **Watch:** `candy-chain-sales` runs at :11 — `collections[].error` on Leadoff ICONs should show its cursor moving run to run; `checked` should rotate instead of the same 18.
+- **Revert:** `git revert` the commit "candy-chain-sales: refused walks keep their progress".
+
+### 2026-12-20 · ~5:53 PM PT · Claude cloud chat · 📄 docs-only · inbox INDEX: 12-21T0135Z filing moved under its own UTC date (main was red on it); Flow REST 429s attributed
 - `docs/overnight/inbox/INDEX.md`: the 5:33 PM PT monitor filing (2026-12-21T0135Z) sat under 2026-12-20 → new `2026-12-21 — 1 filing` heading; 12-20 now 4. `inbox-index-entries-sit-under-their-own-date` was red on `b7f7ac1` CI shard 4 for this alone; 27 inbox tests green after.
-- **That filing's item 2 (Flow REST 429s after the Golazos lane), read 6:00 PM PT:** all 4 × 429 in the last 3 h are one second, 4:29:07 PM PT, `/v1/events`, during the lane's first hour (40 reads in one burst each minute). 0 × 429 since the lane moved to 20-second ticks at 4:48 PM PT. The lane's backlog (~26k windows) ends ~9:30 PM PT; after that it sends ~1 window read per 3 minutes plus the head read. Watch item, not a revert.
+- **That filing's item 2 (Flow REST 429s after the Golazos lane), read 5:50 PM PT:** all 4 × 429 in the last 3 h are one second, 4:29:07 PM PT, `/v1/events`, during the lane's first hour (40 reads in one burst each minute). 0 × 429 since the lane moved to 20-second ticks at 4:48 PM PT. The lane's backlog (~26k windows) ends ~9:30 PM PT; after that it sends ~1 window read per 3 minutes plus the head read. Watch item, not a revert.
 - **Revert:** `git revert` this commit.
 
 ### 2026-12-20 · ~5:44 PM PT · Claude cloud chat · Concierge reads the Pulls feed (Trevor: "Keep going")
