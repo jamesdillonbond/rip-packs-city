@@ -12,6 +12,20 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~8:15 PM PT · Claude cloud thread · 🖥 code — Panini serials store only the 3 raw fields anything reads (`offers_count`, `brought_at_price`, `brought_at_time`), not all 45 (Trevor: "Ship it", database-growth task)
+- **Why:** `panini_card_serials` is 17.9 GB (11.1 GB heap, 7.97M rows) and `raw` is ~1,026 of each row's ~1,211 bytes. Readers checked in the catalog (views, functions, triggers) and in the repo: `mv_panini_offer_spread` + `lib/panini/edition-extras.ts` (`offers_count`), `v_panini_serial_sale_field_supply` + trigger `panini_serial_raw_sale_flags` (`brought_at_*`). `toSerialRow` now writes `slimSerialRaw(p)`; `toPackRow` unchanged (pack raw is read for `pack_sku`/`pack_id`/`pack_name`).
+- **Effect:** the walk re-captures 74 % of serials in 7 days and 99 % in 30, so rows slim on their own and Panini's ~0.2 GB/day heap growth stops; database size does not drop until a later `VACUUM FULL`. A field added to `PANINI_SERIAL_RAW_KEYS` refills on the next walk.
+- **Planned next (Trevor: "Do everything mentioned"):** ~12-28 slim the stragglers in place (batched UPDATE, no downtime); then `VACUUM FULL panini_card_serials` in a quiet hour (est. 5–10 min Panini lock, ~7.5 GB back). Steps: handoff-2026-12-21-panini-serial-raw-slim.md in the Project files.
+- **Tests:** `tsc --noEmit` clean; full `vitest run` 2,603 files / 30,894 tests green (new `toSerialRow` case).
+- **Watch:** rows captured after deploy have no `url_key` key in `raw`; `serialsWritten` > 0 on the next `panini-ingest`. Falsifier: a `serials upsert` error, or `raw_has_sale_*` flags flipping on rows whose payload still carries the keys.
+- **Revert:** `git revert` the commit "Panini serials: store only the three raw fields anything reads" (code only).
+
+### 2026-12-20 · ~7:55 PM PT · Claude cloud thread · 🗄 DB — dropped duplicate `idx_wmc_lock_wallet_coll` (204 MB) and archived + dropped 269 unreferenced audit/backup tables older than 30 days (217 MB → 88 MB archive) (Trevor: "The three low-risk items")
+- **Index:** same keys as `idx_wmc_lock_wallet_coll_cover`; dropped CONCURRENTLY by one-off pg_cron job 1059 (12 s, unscheduled). Recorded in `audit_20261221_drop_archived_audit_tables_and_record_wmc_lock_index_drop`, which also does the table drops after re-checking each archived row count. `idx_wmc_cohort_cover` KEPT: `rpc-ccm-step1` (job 60, avg 182 s vs its 180 s timeout) reads it index-only.
+- **Archive:** new schema `archive` (no API, no anon/authenticated grants, RLS on), table `archive.dropped_audit_tables` — 20k-row jsonb parts plus column types; restore recipe in the migration header. 42 old audit tables still named by a function/view/job (~812 MB) left in place.
+- **Not done:** pg_net reply TTL 6 h → 1 h — `check_edge_fn_http_failures`, `fast_break_atlas_tick`, `collect_wallet_pack_pulls` and `record_pg_net_dns_hourly` read replies older than 1 h.
+- **Revert:** index — one-off pg_cron `CREATE INDEX CONCURRENTLY idx_wmc_lock_wallet_coll ON public.wallet_moments_cache USING btree (wallet_address, collection_id, lock_checked_at NULLS FIRST)`; tables — recreate from `archive.dropped_audit_tables` per the migration header.
+
 ### 2026-12-20 · ~8:09 PM PT · Claude cloud thread · 🖥 code (CI) — Smoke Tests green again: the board census no longer counts a retired, permanently redirected /insights board as broken (Trevor: "Yes do it all")
 
 - **Why red:** Smoke Tests had failed on three production deploys (b93ddc3, 58a5396, 3437d58). The cause: `/insights/pack-sniper` now 308s by design (the Pack Sniper fold-in), and `insights-degraded-census` read the 308 as "1 not 200".
