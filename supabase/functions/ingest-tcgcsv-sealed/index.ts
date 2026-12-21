@@ -44,6 +44,7 @@ import {
   SINGLES_GAMES,
   singleFields,
   singlePriceRow,
+  singlesGroupEligible,
   suggestCategoryNames,
   type TcgPrice,
   type TcgProduct,
@@ -215,7 +216,7 @@ Deno.serve(async (req) => {
       const prodResp = await getJson<{ results: TcgProduct[] }>(`/tcgplayer/${target.category_id}/${g.groupId}/products`)
       const sealed = isSealedGroup(g.name) ? (prodResp?.results ?? []).filter(isSealed) : []
       // Singles (2026-12-20): only SINGLES_GAMES, only recent groups. Internal (tcg_singles).
-      const singles = SINGLES_GAMES.includes(target.game) && recent
+      const singles = SINGLES_GAMES.includes(target.game) && singlesGroupEligible(g.publishedOn, snapshotDate, Date.now(), RECENT_DAYS)
         ? (prodResp?.results ?? []).flatMap((p) => {
             const f = singleFields(p)
             return f ? [{ p, f }] : []
@@ -237,7 +238,7 @@ Deno.serve(async (req) => {
             category_id: target.category_id,
             group_id: g.groupId,
             group_name: g.name,
-            group_published_on: groupReleaseDate(g.publishedOn, Date.now()),
+            group_published_on: groupReleaseDate(g.publishedOn, snapshotDate, Date.now()),
             name: p.name,
             card_number: f.card_number,
             rarity: f.rarity,
@@ -283,7 +284,7 @@ Deno.serve(async (req) => {
             category_id: target.category_id,
             group_id: g.groupId,
             group_name: g.name,
-            group_published_on: groupReleaseDate(g.publishedOn, Date.now()),
+            group_published_on: groupReleaseDate(g.publishedOn, snapshotDate, Date.now()),
             name: p.name,
             clean_name: p.cleanName ?? null,
             product_type: productType(p.name),

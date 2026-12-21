@@ -120,13 +120,28 @@ export function daysSince(iso: string | null | undefined, nowMs: number): number
  * weeks ahead with its FUTURE date, so "published today (UTC)" is not information. Storing it
  * would put every product in those groups inside the release-week alert window every day.
  * (Recency for walking still uses the raw value: a catch-all group is walked daily, which is right.)
+ *
+ * ⚠ 2026-12-20: the stamp is the date of TCGCSV's SNAPSHOT, not of our run. A run after midnight
+ * UTC (5–6 PM PT, or any manual run in the evening PT) compared the stamp with the NEW UTC day and
+ * stored it as a release date — 689 Pokémon catch-all products read "released 2026-12-20". Both
+ * days are dropped now: the snapshot's date and the run's.
  */
-export function groupReleaseDate(publishedOn: string | null | undefined, nowMs: number): string | null {
+export function groupReleaseDate(publishedOn: string | null | undefined, snapshotDate: string, nowMs: number): string | null {
   if (!publishedOn) return null
   const t = Date.parse(publishedOn)
   if (!Number.isFinite(t)) return null
   const day = new Date(t).toISOString().slice(0, 10)
-  return day === new Date(nowMs).toISOString().slice(0, 10) ? null : day
+  return day === snapshotDate || day === new Date(nowMs).toISOString().slice(0, 10) ? null : day
+}
+
+/**
+ * Whether a group's SINGLES are kept: it must carry a real release date (groupReleaseDate) within
+ * the last `days` days. A catch-all group stamped with the snapshot date is never "recent" here
+ * (on 2026-12-20 the raw stamp let 14 POP-series / promo groups from 2004–2009 in).
+ */
+export function singlesGroupEligible(publishedOn: string | null | undefined, snapshotDate: string, nowMs: number, days: number): boolean {
+  const rel = groupReleaseDate(publishedOn, snapshotDate, nowMs)
+  return rel != null && daysSince(rel, nowMs) <= days
 }
 
 export type SnapshotRow = {

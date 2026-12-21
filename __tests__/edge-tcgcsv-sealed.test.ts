@@ -9,6 +9,7 @@ import {
   num,
   daysSince,
   groupReleaseDate,
+  singlesGroupEligible,
   priceRow,
   suggestCategoryNames,
   pickTarget,
@@ -194,16 +195,28 @@ describe("pickTarget", () => {
 
 describe("groupReleaseDate", () => {
   const now = Date.parse("2026-12-13T22:07:00Z")
+  it("drops the SNAPSHOT's date too — a run after midnight UTC must not store yesterday's stamp (2026-12-20)", () => {
+    const afterMidnight = Date.parse("2026-12-21T04:55:00Z")
+    expect(groupReleaseDate("2026-12-20T00:00:00", "2026-12-20", afterMidnight)).toBeNull()
+    expect(groupReleaseDate("2026-11-06T00:00:00", "2026-12-20", afterMidnight)).toBe("2026-11-06")
+  })
+  it("singles: only a group with a REAL release date in the window", () => {
+    const t = Date.parse("2026-12-21T04:55:00Z")
+    expect(singlesGroupEligible("2026-12-20T00:00:00", "2026-12-20", t, 730)).toBe(false) // catch-all stamp
+    expect(singlesGroupEligible("2004-08-01T00:00:00", "2026-12-20", t, 730)).toBe(false)
+    expect(singlesGroupEligible("2025-01-17T00:00:00", "2026-12-20", t, 730)).toBe(true)
+    expect(singlesGroupEligible(null, "2026-12-20", t, 730)).toBe(false)
+  })
   it("drops a date equal to today (UTC) — TCGCSV's stamp on an undated catch-all group", () => {
-    expect(groupReleaseDate("2026-12-13T00:00:00", now)).toBeNull()
+    expect(groupReleaseDate("2026-12-13T00:00:00", "2026-12-13", now)).toBeNull()
   })
   it("keeps a real past or future release date", () => {
-    expect(groupReleaseDate("2027-02-06T00:00:00", now)).toBe("2027-02-06")
-    expect(groupReleaseDate("2004-08-01T00:00:00", now)).toBe("2004-08-01")
+    expect(groupReleaseDate("2027-02-06T00:00:00", "2026-12-13", now)).toBe("2027-02-06")
+    expect(groupReleaseDate("2004-08-01T00:00:00", "2026-12-13", now)).toBe("2004-08-01")
   })
   it("returns null for a missing or unparseable date, never a fabricated one", () => {
-    expect(groupReleaseDate(null, now)).toBeNull()
-    expect(groupReleaseDate("not a date", now)).toBeNull()
+    expect(groupReleaseDate(null, "2026-12-13", now)).toBeNull()
+    expect(groupReleaseDate("not a date", "2026-12-13", now)).toBeNull()
   })
 })
 
