@@ -78,10 +78,14 @@ describe("SiteFooter — staged boards are never linked site-wide", () => {
       "/insights/rookies",
       "/insights/market",
       "/insights/pack-reality",
-      "/insights/pack-sniper",
     ]) {
       expect(h, `footer must link ${href}`).toContain(href)
     }
+  })
+
+  it("does not link the retired Pack Sniper board (2026-12-21: it 308s to the Packs tab)", () => {
+    // A site-wide link into a redirect spends a hop on every page that mounts the footer.
+    expect(hrefs(render(<SiteFooter />).container)).not.toContain("/insights/pack-sniper")
   })
 })
 

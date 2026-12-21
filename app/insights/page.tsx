@@ -175,15 +175,6 @@ const CARDS: Card[] = [
     available: true,
   },
   {
-    slug: "/insights/pack-sniper",
-    eyebrow: "Live",
-    title: "Pack Sniper",
-    blurb:
-      "Top Shot shows a sealed pack's low ask. We rank currently-listed sealed packs by that ask against expected pull value — lottery packs flagged, not promoted. The pre-buy companion to Pack Reality's post-rip honesty.",
-    cta: "Open pack sniper",
-    available: true,
-  },
-  {
     slug: "/insights/rookies",
     eyebrow: "Live",
     title: "Rookie Class Index — 2025 & 2026",

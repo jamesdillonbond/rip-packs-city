@@ -1,5 +1,10 @@
 // app/insights/pack-sniper/page.tsx
 //
+// ⚠ RETIRED 2026-12-21: next.config.ts 308s /insights/pack-sniper to the collection's
+// Packs tab before this page runs, so it is unreachable. Each pack page now carries its
+// Sniper row (components/packs/PackPageSniper.tsx) and the full ranked list lives in the
+// Sniper tab's Packs toggle. Kept on disk because its guards still read it.
+//
 // Public Pack Sniper deal board — SERVER component. Fetches the default view
 // (Top Shot, MATCHING the client's default — high-variance packs INCLUDED and
 // flagged, not hidden; see fetchInitial) via the

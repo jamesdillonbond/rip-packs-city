@@ -76,7 +76,6 @@ export const IA_GROUPS: readonly IaGroup[] = [
     items: [
       { label: "Pack EV", href: "/{collection}/packs", page: "packs", hint: "Expected value per pack, by drop" },
       { label: "Drops this week", href: "/insights/drops", hint: "Every pack drop open now or starting this week" },
-      { label: "Pack Sniper", href: "/{collection}/pack-sniper", page: "pack-sniper" },
       { label: "Pack drops", href: "/insights/pack-drops" },
       { label: "Pulls", href: "/insights/pulls", hint: "The week's best rips, ranked against every rip of the pack" },
       { label: "Pack reality", href: "/insights/pack-reality" },
@@ -209,7 +208,6 @@ const COLLECTION_PAGE_GROUP: Record<string, IaGroupId> = {
  * `/insights/pack-reality` IS a Packs item. Named here, on purpose.
  */
 const BOARD_PATH_GROUP: Record<string, IaGroupId> = {
-  "/insights/pack-sniper": "packs",
   "/insights/allday-pack-reality": "packs",
 }
 

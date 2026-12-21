@@ -7,7 +7,8 @@
 //
 // Consumed by:
 //   - app/api/public/insights/pack-sniper/route.ts  (public board data source)
-//   - app/insights/pack-sniper/page.tsx             (server-rendered default view)
+//   - app/insights/pack-sniper/page.tsx             (server-rendered default view; the URL 308s since 2026-12-21)
+//   - components/packs/PackPageSniper.tsx           (each pack page's Sniper panel, via the public route)
 //   - app/(collections)/[collection]/pack-sniper/page.tsx
 //
 // RECENCY OVERLAY (2026-06-21). The Dapper Studio aggregation has no per-listing

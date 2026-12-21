@@ -43,7 +43,6 @@ Each board is a schema.org Dataset (or WebApplication for the wallet tools); mos
 - /insights/allday-pack-reality — NFL All Day Pack Reality. Each pack's odds-corrected modeled EV vs the value its opened packs actually delivered on-chain.
 - /insights/topshot-pack-market — NBA Top Shot Pack Market. What sealed Top Shot packs actually resell for vs their original drop price.
 - /insights/allday-pack-market — NFL All Day Pack Market. What sealed All Day packs actually resell for vs their original drop price.
-- /insights/pack-sniper — Pack Sniper. Currently-listed sealed packs ranked by live secondary ask vs drop-weighted expected pull value.
 - /insights/pack-drops — Pack Drops. Vaultopolis re-pack drops of real Top Shot moments scored against RPC FMV.
 - /insights/pinnacle-market — The RPC Index for Disney Pinnacle. Daily market index by edition type (Limited, Open) from real secondary sales, each normalized to 100.
 - /insights/pinnacle-serial-premiums — Disney Pinnacle Serial Premiums. Every #1 and perfect-serial sale with the premium over the same pin's other serials.
@@ -142,7 +141,7 @@ FMV is the median of an edition's most recent typical sales (special serials suc
 ## Quick answers
 - "What is my Top Shot / All Day / Pinnacle collection worth?" — /insights/account-value, or paste a wallet on the home page for a /share/<wallet> card. No account needed.
 - "Is this moment underpriced?" — /insights/deals and each collection's /sniper tab list live listings priced below FMV.
-- "Which packs are +EV?" — /insights/pack-sniper (sealed packs vs expected pull value) and /insights/pack-reality (what packs actually delivered).
+- "Which packs are +EV?" — /nba-top-shot/packs or /nfl-all-day/packs (every pack's expected value; each pack page shows its live ask vs EV and the best-value packs listed right now) and /insights/pack-reality (what packs actually delivered).
 - "Can I buy through RPC?" — No. RPC is read-only intelligence; purchases happen on the marketplace a listing links to.
 
 ## Public JSON

@@ -1078,7 +1078,6 @@ export const INSIGHT_ROUTES: readonly string[] = [
   'allday-pack-reality',
   'allday-pack-market',
   'topshot-pack-market',
-  'pack-sniper',
   'rookies',
   'rookie-board',
   'first-mint',

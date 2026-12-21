@@ -104,6 +104,9 @@ import { summarizeDegraded, boardStatus } from "@/lib/insights/board-status"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
 import { getPackBookFreshness, type BookFreshness } from "@/lib/packs/pack-deals"
+import PackPageSniper from "@/components/packs/PackPageSniper"
+import { collectionHasPage } from "@/lib/collections"
+import { isSupportedPackCollection } from "@/lib/packs/live-pack-listings"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { accentText } from "@/lib/accent-text"
 import { marketWalletHref } from "@/lib/analytics/wallet-href"
@@ -1261,6 +1264,13 @@ export default async function PackDetailPage(
           <span>{evAnchorSummary}</span>
         </section>
       )}
+
+      {/* ── Pack Sniper (2026-12-21): the standalone board folded into the pack
+          page — this pack's live ask vs EV and the best-value listed packs now.
+          Client-fetched so ISR never bakes a "live" ask or caches a failed read
+          (components/packs/PackPageSniper.tsx). Only where the collection has a
+          live sealed-pack book (the registry's "pack-sniper" page). ── */}
+      {isSupportedPackCollection(collection) && collectionHasPage(collection, "pack-sniper") && <PackPageSniper collection={collection} distId={distId} />}
 
       {/* ── Streamed group (P3): observed lifecycle · EV reality check · what
           drives the remaining EV · sealed-pack resale. Fetched off the shell

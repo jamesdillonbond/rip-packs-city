@@ -24,7 +24,6 @@ const INSIGHTS_LINKS: Array<{ href: string; label: string }> = [
   { href: "/insights/rookies", label: "Rookie Index" },
   { href: "/insights/market", label: "The RPC Index" },
   { href: "/insights/pack-reality", label: "Pack Reality" },
-  { href: "/insights/pack-sniper", label: "Pack Sniper" },
   // STAGED — rides CANDY_MLB_PUBLIC so the footer never links a board that
   // 302s to /login. A brand-new surface has zero backlinks, so a site-wide
   // footer link is its single highest-leverage internal-linking entry point

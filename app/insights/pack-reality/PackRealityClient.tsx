@@ -562,8 +562,8 @@ export default function PackRealityClient({
           </p>
           <p>
             Thinking of buying a sealed pack instead of judging past rips?{" "}
-            <Link href="/insights/pack-sniper" className="rpc-pr-xlink">
-              The Pack Sniper ranks currently-listed packs by ask vs EV →
+            <Link href="/nba-top-shot/packs" className="rpc-pr-xlink">
+              Each pack&rsquo;s page now shows its live ask against EV, plus the best-value packs listed right now →
             </Link>
           </p>
         </div>

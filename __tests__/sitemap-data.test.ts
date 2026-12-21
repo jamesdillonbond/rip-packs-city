@@ -404,7 +404,9 @@ describe("segment 0 — static + insights + overviews + series + profiles", () =
     // 126 → 125 2026-12-13 evening: /insights/gacha taken down (Courtyard terms bar automated access + republishing).
     // 125 → 126 2026-12-14: /insights/gacha back as the ON-CHAIN Courtyard pull-returns board (GACHA_ONCHAIN_PUBLIC).
     // 126 → 127 2026-12-20: /insights/pulls (the public Pulls feed).
-    expect(s).toHaveLength(127)
+    // 127 → 126 2026-12-21: /insights/pack-sniper retired (308 → the Packs tab; its rows live on each pack page).
+    expect(s).toHaveLength(126)
+    expect(s.find((x) => x.url === `${BASE}/insights/pack-sniper`)).toBeUndefined()
     expect(s.find((x) => x.url === `${BASE}/insights/pulls`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/gacha`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/panini-top-of-market`)).toBeTruthy()

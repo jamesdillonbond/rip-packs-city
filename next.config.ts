@@ -67,6 +67,27 @@ const nextConfig: NextConfig = {
         destination: "https://www.rippackscity.com/:path*",
         permanent: true,
       },
+      // 2026-12-21 (Trevor: "Do all of these" — fold Pack Sniper into the pack
+      // pages): the standalone Pack Sniper board is retired. Its rows live on
+      // each pack's page now (components/packs/PackPageSniper.tsx), and the full
+      // ranked list stays one click away in the Sniper tab's Packs toggle
+      // (/<collection>/sniper?section=packs). Old links and search results 308
+      // to the collection's Packs tab, which lists every pack and links each
+      // pack page. The board read ?collection= (default Top Shot), so the All Day
+      // view goes to All Day's tab. The [collection]/pack-sniper route stays on
+      // disk for the other collections' gate shells; these two never reach it.
+      {
+        source: "/insights/pack-sniper",
+        has: [{ type: "query", key: "collection", value: "nfl-all-day" }],
+        destination: "/nfl-all-day/packs",
+        permanent: true,
+      },
+      { source: "/insights/pack-sniper", destination: "/nba-top-shot/packs", permanent: true },
+      {
+        source: "/:collection(nba-top-shot|nfl-all-day)/pack-sniper",
+        destination: "/:collection/packs",
+        permanent: true,
+      },
       { source: "/wallet",  destination: "/nba-top-shot/collection", permanent: false },
       { source: "/packs",   destination: "/nba-top-shot/packs",      permanent: false },
       { source: "/sets",    destination: "/nba-top-shot/sets",       permanent: false },

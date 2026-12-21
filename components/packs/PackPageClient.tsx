@@ -676,14 +676,17 @@ export default function PackPageClient({ collection, tiers, title, accent = 'var
           {/* 2026-09-27 — only where this collection HAS a Pack Sniper, and to its
               own tab. The link went to /insights/pack-sniper on every collection,
               which serves Top Shot / All Day only and defaulted to Top Shot — so
-              a Pinnacle or Golazos collector landed on another collection's packs. */}
+              a Pinnacle or Golazos collector landed on another collection's packs.
+              2026-12-21: the standalone board is retired (next.config.ts 308s it
+              here); the full ranked list lives in the Sniper tab's Packs toggle,
+              and each pack page carries its own row (PackPageSniper). */}
           {collectionHasPage(collection, 'pack-sniper') && (
             <Link
-              href={`/${collection}/pack-sniper`}
+              href={`/${collection}/sniper?section=packs`}
               className="text-[10px] uppercase tracking-wide text-[color:var(--rpc-text-secondary)] hover:text-[color:var(--rpc-text-primary)] ml-auto"
               style={{ color: 'var(--rpc-red-text)' }}
             >
-              Pack Sniper: currently-listed packs ranked by ask vs EV →
+              Every listed pack, ranked by ask vs EV →
             </Link>
           )}
         </div>

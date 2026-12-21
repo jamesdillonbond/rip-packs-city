@@ -119,6 +119,11 @@ describe("IA registry", () => {
   it("hub-only pack boards are filed under Packs by name, both collections alike", () => {
     expect(groupForPath("/insights/pack-reality")).toBe("packs")
     expect(groupForPath("/insights/allday-pack-reality")).toBe("packs")
-    expect(groupForPath("/insights/pack-sniper")).toBe("packs")
+  })
+
+  it("the retired Pack Sniper board is not a menu item (2026-12-21: folded into the pack pages)", () => {
+    // Its URLs 308 to the Packs tab (next.config.ts); a menu item would link a redirect.
+    const hrefs = IA_GROUPS.flatMap((g) => g.items.map((i) => i.href))
+    expect(hrefs.some((h) => h.includes("pack-sniper"))).toBe(false)
   })
 })
