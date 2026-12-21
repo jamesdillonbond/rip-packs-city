@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~4:00 PM PT · Claude cloud chat · Pulls copy names Panini (Trevor: "Keep going")
+- Board registry description, /insights hub card, /insights/pulls meta description + keyword, and llms.txt now mention the Panini cards-pulled section. Copy only; no DB change.
+- **Revert:** `git revert` the commit "Pulls: copy names the Panini section".
+
 ### 2026-12-20 · ~3:50 PM PT · Claude cloud chat · Pulls feed: Panini "Cards pulled this week" section (Trevor: "Keep going and do it all")
 - **DB (live 3:36 PM PT):** `refresh_public_pulls_board()` gains a `panini` block — cards seen pulled over 7 days from rises in `panini_edition_supply_obs.pulled_count` between walks (Panini publishes no opener or pack contents, so no rips), valued at `edition_fmv_current`; 40 most valuable with both window ends. First run 37,004 cards / 6,525 cards / $81,063; ~225k buffers, ~0.5 s per refresh. anon EXECUTE still false. File `supabase/migrations/20261220233600_audit_20261220_pulls_board_panini_pulled_section.sql`.
 - **Code:** `lib/insights/pulls-board.ts` (PaniniPulls types, shaper, PT window label, edition link), `app/insights/pulls/PullsClient.tsx` (section under the rips, 12 + Show all), tests, `docs/strategy/features/pulls-feed.md`. Candy still absent (no linked pulls).
