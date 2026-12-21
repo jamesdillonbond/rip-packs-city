@@ -12,6 +12,30 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~8:01 PM PT · Claude cloud thread · 🗄 2 migrations + 🖥 code — Rare Candy ideas shipped: pull rates on pack pages, a Best ROI list on Pulls, a wallet "Top 9" share card, the trade-in floor stated plainly; physical-card product ideas written up (Trevor: "Yes do it all, start coming up with physical card ideas too")
+
+- **Pack pages:** a new "What packs actually pulled" section on `/[collection]/pack/dist/[distId]`, read from `pack_rip_value_quantiles` + `pack_table_rows`. No migration. It shows:
+  - the median and 1-in-10 pull (1-in-100 at 100+ openings);
+  - the share of openings at or above the drop price, else the market price;
+  - bands as multiples of that price.
+  - Honesty: under 20 openings shows the count; a band no percentile point reaches shows "<1%", never 0%; a failed read says so.
+  - Sample: 2026 NBA Playoffs Chance Hit, 3% of 19,611 openings pulled $5 or more at today's values.
+- **Best ROI:** migration `20261221031051_audit_20261220_pulls_board_best_roi_list` adds the board list `best_roi` to `refresh_public_pulls_board`. It is the 7-day highest multiple of pack price, 30 per collection, with pack price ≥ $1 and pull ≥ $1.
+  - Base verified equal to the live function before the replace (md5 `36940ce1…`); ACL unchanged (anon false).
+  - Also added as a Pulls tab and as a concierge list value.
+  - Revert: re-apply the function from `20261221001353`.
+- **Top 9:** migration `20261221031538_audit_20261220_wallet_top_nine` adds `get_wallet_top_nine(text)`, SECDEF with anon EXECUTE false.
+  - It ranks on the index, then fetches only the 9 rows. On the largest wallet (48,627 Moments), cold: 3.5 s vs 10.5 s for a naive read.
+  - New public page `/share/<wallet>/top9` (noindex) and card `/api/og/share/top9`. The `/share/<wallet>` page gains a "Top 9 card" link.
+  - No total and no address beyond what `/share/<wallet>` already shows. A failed read renders a degraded card cached 60 s, never an empty grid.
+  - Revert: `DROP FUNCTION public.get_wallet_top_nine(text);` plus the code commit.
+- **Trade-in finder:** a callout stating the cheapest Top Shot This pack today, built from the server's cheapest-first read, with the next-may-cost-more caveat. Withheld on a failed read.
+- **Physical cards:** `docs/physical/product-ideas-2026-12-20.md` (also Project doc `claude/physical-cards-product-ideas-2026-12-20.md`) — eight ideas, a suggested order and five decisions for Trevor. Nothing built.
+- **Checks:**
+  - preflight green apart from 3 tree-walking guards, all fixed and re-run green: tsc, ratchet, component coverage, 225 tree-walkers, 385 migration/helper guards.
+  - +5 test files.
+- **Revert the code:** find the commit by message "Rare Candy ideas".
+
 ### 2026-12-20 · ~8:00 PM PT · Claude cloud thread · 🖥 code — the live challenge banner says what finishing costs: the cheapest full set signed out, and what you still need plus its cost on the dashboard (Trevor: "Do all of these", idea 3 of 4)
 - **Why:** the usage read put the live challenge banner as the most-clicked prompt on the site (31 clicks by 14 people) but it carried no price. Now `GET /api/public/trophy-challenges/live` adds `cost {usd, short}` per open challenge, and the new signed-in `GET /api/profile/trophy-challenges/needs?slug=` returns `{held, need, teamNeed, teamLabel, costUsd, short, wallets}`. Logic in `lib/trophy/challenge-cost.ts`, same shape as `get_challenge_plan` (cheapest eligible listing per unfilled slot).
 - **Rules:** Top Shot asks only, from `edition_offers` with `low_ask_confirmed_at` within 7 days (a check time, never `updated_at`); one listing per edition (only the low ask is known); team slots priced from team editions only; a collector's own low-ask NFT is never priced as a buy; holdings use the Fill-my-case ownership test (`provablyHeld`) plus Panini cards already pinned in the entry. Every failed read → no price line (live route `cost: null`; needs route 5xx and the banner falls back to the full-set line). Never "$0", never "you need all 6" from a failed read.
