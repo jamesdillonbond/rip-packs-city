@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~11:45 AM PT · Claude Code cloud (attended, autonomous) · 🖥 code — tc-report waits 20 s for the report read, not 8 s (the wallet-summary lever)
+
+- **Why:** `get_wallet_tc_report` still hit the route's 8 s bound after the 10:12 AM PT one-pass fix (10:54 and 11:29 AM PT; 7 visitors in ~30 h). pgss holds PostgREST calls of it up to 25.3 s that completed after the route had already answered 503. The largest Top Shot wallet measured 44.0 s cold / 0.58 s warm: cold heap fetches on `wallet_moments_cache` (~62 % all-visible), not the plan — write-up in inbox `2026-12-21T0735Z` item 2.
+- **What:** `/api/public/insights/tc-report` passes `TC_REPORT_READ_BUDGET_MS = 20_000` to `boundedRead` and sets `maxDuration = 40` (20 s report + the 8 s scan-state read that follows). Added to `__tests__/wallet-read-budgets-sit-between-the-default-and-the-ceilings.test.ts` (default < budget < min(30 s DB ceiling, maxDuration)). The very largest cold wallets still get the honest 503.
+- **Revert:** revert the commit "tc-report waits 20 s for the report read" (find by message).
+
 ### 2026-12-21 · ~11:13 AM PT · Claude cloud thread · 🖥 code — `/sealed` linked from the Packs menu, footer, /insights hub and llms.txt (Trevor: "Yes do it all")
 
 - **Shipped:** new `SEALED_PUBLIC = true` in `lib/launch-flags.ts`, the link-side twin of the runtime `SEALED_BOARD_PUBLIC` env var (client components can't read a server env var). It drives the "Sealed vs MSRP" item in the IA Packs group (`lib/ia.ts`, which feeds the top nav, mobile nav and footer), a hub card on `/insights`, and a `/sealed` line in `public/llms.txt`.
