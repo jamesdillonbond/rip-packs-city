@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~10:05 AM PT · Claude cloud thread · 🚀 launch — `/sealed` public for the games past the verified-MSRP bar (Trevor: "Yes", to switching it on for One Piece, Riftbound, Magic and Lorcana)
+
+- **Shipped:** Vercel env `SEALED_BOARD_PUBLIC=1` (production + preview, set ~9:55 AM PT). `/sealed` added to the sitemap (`lib/sitemap-data.ts`, count pin 127 → 128) and the rendered-DOM smoke list (`e2e/smoke.spec.ts`). The page already carried a canonical, an OG image and a fail-closed 404. Pokémon (44 of 70, 63%) and Pokémon JP stay hidden until they clear 75%.
+- **Checked:** preflight 6/6 green.
+- **Revert:** delete the Vercel env var `SEALED_BOARD_PUBLIC` (or set it to `0`) and redeploy; `git revert` this commit (find it by message) to drop the sitemap and smoke entries.
+
 ### 2026-12-21 · ~7:22 AM PT · Claude cloud thread · 🗄 data — seven Pokémon Center ETB MSRPs verified from pokemoncenter.com (Trevor: "Yes", to reading them in his Chrome)
 
 - **Shipped:** $59.99 verified on seven Pokémon Center-exclusive ETBs: Flowing Fists, Pitch Black, Perfect Order, Chaos Rising, Mega Evolution (Mega Gardevoir), Black Bolt, White Flare. Read from the store's ETB search page 1 in Trevor's Chrome. Migration `20261221151905`.
