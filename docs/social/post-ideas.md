@@ -28,3 +28,9 @@ House rules still apply to every idea: no collector named or tagged without cons
 - **Data:** `get_pinnacle_capsule_ev('<set name>')` (odds are Disney Pinnacle's own, from its release page; values are RPC's). The page is `/disney-pinnacle/set/<slug>`, sections "Mystery Capsule" and "Set Checklist". No share card exists yet: the image would be the big-sale or top-sales house template fed the four finish rows.
 - **Caveats to carry:** the odds are the issuer's, the values are today's and move; a capsule reveals one pin, not the average; no buy advice. Tag only the official @DisneyPinnacle account. Re-read every number on the day.
 - **Second idea, same data:** "Price drops" — Pinnacle pins listed 10 %+ under what they recently sold for (`/disney-pinnacle/sniper`). Name pins and prices, never the sellers.
+
+### Pulls launch + weekly best rips (added 12-20)
+
+- **What:** announce /insights/pulls: every opened pack on Top Shot, Pinnacle, All Day and Golazos valued at today's prices and ranked against every other opening of the same pack ("Top 1% of 1,881 rips"), plus the week's most valuable Panini cards seen pulled. Could run weekly as "Best rips of the week": the top rip per collection, one line each.
+- **Data:** `public_pulls_board` (every 20 min); each rip's share card is `/api/og/pulls/<collection>/<pack nft id>` and is the image. First Panini week (12-20): 37,004 cards pulled, top card Erling Haaland Mosaic Gold /10 at $3,000.
+- **Caveats to carry:** rips show the opener's username on the site; in a post name nobody unless they agree (house rule) — say "a collector". Panini cards have a window, not a time, and no opener. Values are today's, not at open. Re-read every number on the day.
