@@ -166,6 +166,8 @@ export const CSP_ALLOWED_IMAGE_HOSTS: readonly string[] = [
   "d13e14gtps4iwl.cloudfront.net",
   // 2026-12-04: Candy MLB card art on Candy's own CDN (4 editions), same commit as the CSP entry.
   "assets.candy.io",
+  // 2026-12-21: /sealed product art (TCGCSV sealed_products.image_url), same commit as the CSP entry.
+  "tcgplayer-cdn.tcgplayer.com",
   // ⛔ `cloudflare-ipfs.com` WAS HERE AND WAS REMOVED 2026-09-05, together with
   // its two entries in the proxy.ts CSP. The host is DECOMMISSIONED — it fails
   // DNS instantly, measured 0/8 CIDs in under 0.1 s — and nothing references it:
@@ -205,6 +207,7 @@ export const CSP_IMAGE_ONLY_HOSTS: readonly string[] = [
   "cdn.wnba.com",
   "d13e14gtps4iwl.cloudfront.net",
   "assets.candy.io",
+  "tcgplayer-cdn.tcgplayer.com",
 ]
 
 /** Wildcard `img-src` entries absent from `media-src`, as suffixes with the leading dot. */
