@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~10:12 AM PT · Claude Code cloud (attended, autonomous) · 🗄 migration — tc-report reads the wallet once; squeeze joins plan hash on large wallets
+
+- **Why:** `/api/public/insights/tc-report` hit its 8 s bound for **19 visitors in 48 h** (inbox `2026-12-21T0735Z` item 2, overnight handoff item 6). Each report section re-read the same wallet: rollup, WNBA, top sets and the nested `get_wallet_squeeze_exposure` each ran their own wmc scan. Under today's IO spells, cold reads ran 2.4–3.3 ms each, so blocks touched is the lever.
+- **Shipped:** `20261221180240` adds `_ts_squeeze_ctes_sql()`, the one shared copy of the squeeze CTEs, used by both functions. tc-report runs as one `EXECUTE … USING` statement over a single per-key aggregate. `20261221181104` fixes two planner traps that the first version hit: a filter on a materialized CTE estimated 59 rows for 3,820, and a join on a CTE column ruled out the Top Shot editions hash. `20261221181540` (~10:15 AM PT) replaces the carried-over bare `LOWER(p_wallet)` with the hex idiom, so a Candy (Solana) wallet's rollup is no longer lowercased to nothing. The output is identical for every `0x` input. Caught by the pre-push guard `new-migrations-do-not-lowercase-a-solana-wallet`.
+- **Measured (warm buffers):** 0x548315dd4b74e218 report 88,642 → 49,001, squeeze 27,060 → 20,154. 0xbd94cade097e50ac squeeze 51,763 → 20,758. Output compared equal to the old body in a rolled-back transaction (4 wallets, empty included), and rollup / top sets equal an old-style query run in the same statement after the apply.
+- **Watch:** pg_stat_statements buffers/call (tc-report 35,290; squeeze 77,018 before). Vercel `[public/insights/tc-report] code=timeout` over 48 h (19 before).
+- **Revert:** re-apply `get_wallet_tc_report` from `20261018190205` and `get_wallet_squeeze_exposure` from `20261209192151`, then `DROP FUNCTION public._ts_squeeze_ctes_sql();`.
+
 ### 2026-12-21 · ~10:05 AM PT · Claude cloud thread · 🚀 launch — `/sealed` public for the games past the verified-MSRP bar (Trevor: "Yes", to switching it on for One Piece, Riftbound, Magic and Lorcana)
 
 - **Shipped:** Vercel env `SEALED_BOARD_PUBLIC=1` (production + preview, set ~9:55 AM PT). `/sealed` added to the sitemap (`lib/sitemap-data.ts`, count pin 127 → 128) and the rendered-DOM smoke list (`e2e/smoke.spec.ts`). The page already carried a canonical, an OG image and a fail-closed 404. Pokémon (44 of 70, 63%) and Pokémon JP stay hidden until they clear 75%.
