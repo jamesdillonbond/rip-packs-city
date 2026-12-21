@@ -69,13 +69,39 @@ describe("fetchSealedPublicBoard", () => {
   })
 })
 
-describe("sealedLaunchCoverage (the 75% verified-MSRP launch bar)", () => {
-  it("counts core products only and needs a non-empty set to meet the bar", async () => {
+describe("the launch bar (75% verified MSRP over the catalogue, per game)", () => {
+  const row = (game: string, type: string, msrp: number | null, src: string | null) => ({ game, product_type: type, msrp_usd: msrp, msrp_source: src })
+
+  it("counts only core products with a VERIFIED source and a positive MSRP", async () => {
     const { sealedLaunchCoverage, SEALED_LAUNCH_MSRP_SHARE } = await import("@/lib/sealed/public-board-shape")
-    const r = (type: string, msrp: number | null) => ({ product_id: type + msrp, game: "pokemon", set: "S", name: "n", product_type: type, image_url: null, tcgplayer_url: null, msrp_usd: msrp, market_usd: 10, priced_on: null, spread_pct: null, change_7d_pct: null, change_30d_pct: null })
     expect(SEALED_LAUNCH_MSRP_SHARE).toBe(0.75)
     expect(sealedLaunchCoverage([])).toEqual({ core: 0, verified: 0, share: null, meetsBar: false })
-    const c = sealedLaunchCoverage([r("booster_box", 160), r("etb", 50), r("booster_bundle", 27), r("etb", null), r("tin", null)])
+    const c = sealedLaunchCoverage([
+      row("pokemon", "booster_box", 161.64, "verified 2026-12-20: PHD"),
+      row("pokemon", "etb", 49.99, "verified (derived) 2026-12-20: case / 10"),
+      row("pokemon", "booster_bundle", 26.94, "verified 2026-12-20: PHD"),
+      row("pokemon", "etb", 59.99, "UNVERIFIED 2026-12-13: assumed"),
+      row("pokemon", "tin", 20, "verified"),
+    ])
     expect(c).toMatchObject({ core: 4, verified: 3, share: 0.75, meetsBar: true })
+    // an UNVERIFIED price and an empty one both count against the bar
+    expect(sealedLaunchCoverage([row("x", "etb", 49.99, "SINGLE SOURCE"), row("x", "etb", null, "verified")]).verified).toBe(0)
+  })
+
+  it("splits by game; a game with no rows is not ready", async () => {
+    const { launchCoverageByGame } = await import("@/lib/sealed/public-board-shape")
+    const by = launchCoverageByGame([row("one_piece", "booster_box", 119.76, "verified"), row("pokemon", "etb", null, null)])
+    expect(by.one_piece.meetsBar).toBe(true)
+    expect(by.pokemon).toMatchObject({ core: 1, verified: 0, meetsBar: false })
+    expect(by.magic).toEqual({ core: 0, verified: 0, share: null, meetsBar: false })
+  })
+
+  it("fetchSealedLaunchStatus fails CLOSED on an error and on a possibly clamped read", async () => {
+    const { fetchSealedLaunchStatus } = await import("@/lib/sealed/public-board")
+    const chain = (res: unknown) => ({ from: () => ({ select: () => ({ in: () => ({ gte: () => ({ limit: () => Promise.resolve(res) }) }) }) }) })
+    expect(await fetchSealedLaunchStatus(chain({ data: null, error: { message: "boom" } }))).toEqual({ ok: false })
+    expect(await fetchSealedLaunchStatus(chain({ data: Array.from({ length: 1000 }, () => row("pokemon", "etb", 49.99, "verified")), error: null }))).toEqual({ ok: false })
+    const ok = await fetchSealedLaunchStatus(chain({ data: [row("riftbound", "booster_box", 120, "verified 2026-12-20")], error: null }))
+    expect(ok).toMatchObject({ ok: true, launched: ["riftbound"] })
   })
 })

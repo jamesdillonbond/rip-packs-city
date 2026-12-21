@@ -14,7 +14,7 @@
 import { supabaseAdmin } from "@/lib/supabase"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { SEALED_GAMES, type SealedGame } from "@/lib/sealed/release-alert"
-import { PUBLIC_PRODUCT_TYPES, shapeSealedRow, isVerifiedMsrpSource, type SealedRowMeta, type SealedPublicRow, type SealedPublicBoard } from "@/lib/sealed/public-board-shape"
+import { PUBLIC_PRODUCT_TYPES, SEALED_CORE_TYPES, SEALED_LAUNCH_WINDOW_DAYS, launchCoverageByGame, shapeSealedRow, isVerifiedMsrpSource, type SealedCatalogueRow, type SealedLaunchCoverage, type SealedRowMeta, type SealedPublicRow, type SealedPublicBoard } from "@/lib/sealed/public-board-shape"
 export { PUBLIC_PRODUCT_TYPES, PRODUCT_TYPE_LABEL, shapeSealedRow, isVerifiedMsrpSource, type SealedPublicRow, type SealedPublicBoard } from "@/lib/sealed/public-board-shape"
 
 /** The switch. Only the exact value "1" turns the public board on. */
@@ -22,6 +22,43 @@ export function isSealedBoardPublic(env: Record<string, string | undefined> = pr
   return env.SEALED_BOARD_PUBLIC === "1"
 }
 
+
+export type SealedLaunchStatus = { ok: true; byGame: Record<SealedGame, SealedLaunchCoverage>; launched: SealedGame[] } | { ok: false }
+
+/**
+ * Which games clear the launch bar (lib/sealed/public-board-shape.ts). One read of the catalogue's core
+ * products released in the window. Fails CLOSED: a failed read, or a result at the 1,000-row cap that
+ * may be clamped, is ok:false and no game is shown publicly.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function fetchSealedLaunchStatus(db: any = supabaseAdmin, now: Date = new Date()): Promise<SealedLaunchStatus> {
+  const CAP = 1000
+  try {
+    const cutoff = new Date(now.getTime() - SEALED_LAUNCH_WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10)
+    const res = (await withBoardBudget(
+      Promise.resolve(
+        db.from("sealed_products").select("game, product_type, msrp_usd, msrp_source").in("product_type", [...SEALED_CORE_TYPES]).gte("group_published_on", cutoff).limit(CAP),
+      ) as Promise<{ data: unknown; error: { message: string } | null }>,
+      "sealed_launch",
+      10_000,
+      "sealed/",
+    )) as { data: unknown; error: { message: string } | null }
+    if (res.error) {
+      console.error("[sealed] launch coverage read", res.error.message)
+      return { ok: false }
+    }
+    const rows = (Array.isArray(res.data) ? res.data : []) as SealedCatalogueRow[]
+    if (rows.length >= CAP) {
+      console.error("[sealed] launch coverage read hit the row cap; treating as incomplete")
+      return { ok: false }
+    }
+    const byGame = launchCoverageByGame(rows)
+    return { ok: true, byGame, launched: SEALED_GAMES.filter((g) => byGame[g].meetsBar) }
+  } catch (e) {
+    console.error("[sealed] launch coverage bound", e instanceof Error ? e.message : e)
+    return { ok: false }
+  }
+}
 
 export function parseSealedGame(raw: string | null | undefined): SealedGame {
   return raw && (SEALED_GAMES as readonly string[]).includes(raw) ? (raw as SealedGame) : "pokemon"

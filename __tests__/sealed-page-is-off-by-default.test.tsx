@@ -4,26 +4,47 @@ import { describe, it, expect, vi, afterEach } from "vitest"
 // prices, 2026-12-20). The page must not read the database while it is off.
 
 const fetchSpy = vi.fn()
-vi.mock("@/lib/sealed/public-board", async (orig) => ({ ...(await orig<typeof import("@/lib/sealed/public-board")>()), fetchSealedPublicBoard: (...a: unknown[]) => fetchSpy(...a) }))
+const statusSpy = vi.fn()
+vi.mock("@/lib/sealed/public-board", async (orig) => ({
+  ...(await orig<typeof import("@/lib/sealed/public-board")>()),
+  fetchSealedPublicBoard: (...a: unknown[]) => fetchSpy(...a),
+  fetchSealedLaunchStatus: (...a: unknown[]) => statusSpy(...a),
+}))
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND") } }))
 
-afterEach(() => { delete process.env.SEALED_BOARD_PUBLIC; fetchSpy.mockReset() })
+afterEach(() => { delete process.env.SEALED_BOARD_PUBLIC; fetchSpy.mockReset(); statusSpy.mockReset() })
+const cov = (meetsBar: boolean) => ({ core: 4, verified: meetsBar ? 4 : 1, share: meetsBar ? 1 : 0.25, meetsBar })
 
 describe("/sealed while off", () => {
   it("404s without reading, and is noindex", async () => {
     const mod = await import("@/app/sealed/page")
     await expect(mod.default({ searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_NOT_FOUND")
     expect(fetchSpy).not.toHaveBeenCalled()
+    expect(statusSpy).not.toHaveBeenCalled()
     const meta = await mod.generateMetadata({ searchParams: Promise.resolve({}) })
     expect(meta.robots).toEqual({ index: false, follow: false })
   })
-  it("renders when switched on", async () => {
+  it("when on, shows only games that clear the launch bar; an unlaunched game falls back to the first launched one", async () => {
     process.env.SEALED_BOARD_PUBLIC = "1"
-    fetchSpy.mockResolvedValue({ ok: true, game: "pokemon", rows: [], pricedOn: null })
+    statusSpy.mockResolvedValue({ ok: true, launched: ["one_piece", "riftbound"], byGame: { one_piece: cov(true), riftbound: cov(true), pokemon: cov(false) } })
+    fetchSpy.mockResolvedValue({ ok: true, game: "one_piece", rows: [], pricedOn: null })
     const mod = await import("@/app/sealed/page")
-    const el = await mod.default({ searchParams: Promise.resolve({ game: "magic" }) })
+    const el = await mod.default({ searchParams: Promise.resolve({ game: "pokemon" }) })
     expect(el).toBeTruthy()
-    expect(fetchSpy).toHaveBeenCalledWith("magic")
+    expect(fetchSpy).toHaveBeenCalledWith("one_piece")
+    expect(JSON.stringify(el)).toContain("\"games\":[\"one_piece\",\"riftbound\"]")
+    fetchSpy.mockClear()
+    await mod.default({ searchParams: Promise.resolve({ game: "riftbound" }) })
+    expect(fetchSpy).toHaveBeenCalledWith("riftbound")
+  })
+  it("when on, 404s if no game clears the bar or the coverage read fails (fail closed)", async () => {
+    process.env.SEALED_BOARD_PUBLIC = "1"
+    const mod = await import("@/app/sealed/page")
+    statusSpy.mockResolvedValue({ ok: true, launched: [], byGame: {} })
+    await expect(mod.default({ searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_NOT_FOUND")
+    statusSpy.mockResolvedValue({ ok: false })
+    await expect(mod.default({ searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_NOT_FOUND")
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 })
 

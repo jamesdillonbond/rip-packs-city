@@ -110,6 +110,7 @@ describe("SealedBoardClient · public preview (2026-12-20)", () => {
     })
     stub({
       generated_at: new Date().toISOString(), game: "pokemon", games: [base],
+      launch: { byGame: { pokemon: { core: 70, verified: 37, share: 37 / 70, meetsBar: false } }, launched: ["one_piece"] },
       rows: [
         row({ product_id: "a", name: "Seeded Box", msrp_usd: "160.00", spread_pct: "50.0", msrp_verified: true }),
         row({ product_id: "d", name: "Assumed ETB", product_type: "etb", msrp_usd: "49.99", spread_pct: "40.0", msrp_verified: false }),
@@ -130,7 +131,7 @@ describe("SealedBoardClient · public preview (2026-12-20)", () => {
     // an unverified MSRP is not printed publicly
     expect(preview.textContent).toContain("Assumed ETB")
     expect(preview.textContent).not.toContain("+40.0% vs MSRP")
-    // the launch bar: 1 verified of 2 core products (the box and the ETB) — 50%, not met
-    expect(screen.getByTestId("sealed-launch-bar").textContent).toMatch(/verified MSRP on 1 of 2 boxes, ETBs and bundles shown \(50%\) — needs 75%\. Not met yet\./)
+    // the launch bar comes from the route (catalogue coverage), not from these preview rows
+    expect(screen.getByTestId("sealed-launch-bar").textContent).toMatch(/verified MSRP on 37 of 70 boxes, ETBs and bundles from the last 24 months \(53%\) — needs 75%\. Not met: this game stays off \/sealed\./)
   })
 })

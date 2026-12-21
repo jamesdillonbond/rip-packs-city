@@ -1,22 +1,38 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
+import { cache } from "react"
 import { OG_INHERITED } from "@/lib/seo"
 import SealedPublicBoard from "@/components/sealed/SealedPublicBoard"
-import { fetchSealedPublicBoard, isSealedBoardPublic, parseSealedGame } from "@/lib/sealed/public-board"
-import { SEALED_GAME_LABEL } from "@/lib/sealed/release-alert"
+import { fetchSealedLaunchStatus, fetchSealedPublicBoard, isSealedBoardPublic } from "@/lib/sealed/public-board"
+import { SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
 
 // /sealed — physical sealed product (booster boxes, Elite Trainer Boxes, bundles…) for Pokémon,
 // One Piece, Lorcana, Riftbound and Magic: today's market price, the MSRP where we hold one, and
 // how prices have moved. Built 2026-12-20; OFF (404) until SEALED_BOARD_PUBLIC=1, which waits on
 // Trevor's OK to show TCGplayer prices publicly (docs/physical/product-ideas-2026-12-20.md).
+// Even when on, a game is shown only once it clears the launch bar (a verified MSRP on >= 75% of its
+// boxes, ETBs and bundles from the last 24 months — decided 2026-12-20 under Trevor's delegation).
+// No game clears it, or the coverage read fails → 404 (fail closed).
 
 export const dynamic = "force-dynamic"
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"
 
+const launchStatus = cache(() => fetchSealedLaunchStatus())
+
+/** The game to show: the requested one if it is launched, else the first launched game; null if none. */
+async function pickGame(raw: string | undefined): Promise<{ game: SealedGame; launched: SealedGame[] } | null> {
+  const status = await launchStatus()
+  if (!status.ok || status.launched.length === 0) return null
+  const game = raw && (status.launched as string[]).includes(raw) ? (raw as SealedGame) : status.launched[0]
+  return { game, launched: status.launched }
+}
+
 export async function generateMetadata(props: { searchParams: Promise<{ game?: string }> }): Promise<Metadata> {
   if (!isSealedBoardPublic()) return { robots: { index: false, follow: false } }
-  const game = parseSealedGame((await props.searchParams).game)
+  const picked = await pickGame((await props.searchParams).game)
+  if (!picked) return { robots: { index: false, follow: false } }
+  const { game } = picked
   const title = `${SEALED_GAME_LABEL[game]} sealed product prices vs MSRP`
   const description = `Booster boxes, Elite Trainer Boxes and bundles: today's market price, the launch price and how it has moved, read nightly.`
   return {
@@ -29,7 +45,9 @@ export async function generateMetadata(props: { searchParams: Promise<{ game?: s
 
 export default async function SealedPage(props: { searchParams: Promise<{ game?: string }> }) {
   if (!isSealedBoardPublic()) notFound()
-  const game = parseSealedGame((await props.searchParams).game)
+  const picked = await pickGame((await props.searchParams).game)
+  if (!picked) notFound()
+  const { game, launched } = picked
   const board = await fetchSealedPublicBoard(game)
   return (
     <main style={{ maxWidth: 960, margin: "0 auto", padding: "32px 16px 80px" }}>
@@ -41,7 +59,7 @@ export default async function SealedPage(props: { searchParams: Promise<{ game?:
         What booster boxes, Elite Trainer Boxes and bundles sell for today, against their launch price where we hold one, and how
         the price has moved over our own nightly reads.
       </p>
-      <SealedPublicBoard board={board} basePath="/sealed" />
+      <SealedPublicBoard board={board} basePath="/sealed" games={launched} />
     </main>
   )
 }

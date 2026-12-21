@@ -20,6 +20,7 @@ const state: {
   from: { data: unknown; error: { message: string } | null }
   calls: Array<{ fn: string; args: unknown }>
   src?: { data: unknown; error: { message: string } | null }
+  launch?: { data: unknown; error: { message: string } | null }
 } = { rpc: {}, from: { data: [], error: null }, calls: [] }
 
 vi.mock("@/lib/supabase", () => {
@@ -28,7 +29,15 @@ vi.mock("@/lib/supabase", () => {
       select: () => c,
       order: () => Promise.resolve(state.from),
       // sealed_products msrp_source read (2026-12-20)
-      in: () => Promise.resolve(state.src ?? { data: [], error: null }),
+      // sealed_products msrp_source read (2026-12-20) is awaited after .in(); the launch-coverage read
+      // (2026-12-20, later) continues .in().gte().limit().
+      in: () => {
+        const src = () => Promise.resolve(state.src ?? { data: [], error: null })
+        return {
+          then: (ok: any, bad: any) => src().then(ok, bad),
+          gte: () => ({ limit: () => Promise.resolve(state.launch ?? { data: [], error: null }) }),
+        }
+      },
     }
     return c
   }
@@ -86,6 +95,7 @@ beforeEach(() => {
   state.rpc = { log_pipeline_run: { data: null, error: null } }
   state.from = { data: [], error: null }
   state.calls = []
+  state.launch = undefined
   sent.length = 0
   Object.assign(sendResult, { suppressed: false, telegram: true, email: true, telegramReason: undefined, emailReason: undefined })
 })
@@ -245,5 +255,21 @@ describe("GET /api/admin/sealed-board", () => {
     expect(res.status).toBe(500)
     expect((await res.json()).error).toMatch(/^msrp source: /)
     state.src = undefined
+  })
+
+  it("returns the per-game launch coverage from the catalogue; a failed coverage read is a 500", async () => {
+    state.rpc.get_sealed_spread_board = { data: [], error: null }
+    state.from = { data: [], error: null }
+    state.launch = { data: [
+      { game: "one_piece", product_type: "booster_box", msrp_usd: "119.76", msrp_source: "verified (derived) 2026-12-20" },
+      { game: "pokemon", product_type: "etb", msrp_usd: "59.99", msrp_source: "UNVERIFIED assumed" },
+    ], error: null }
+    const body = await (await boardGET(req(`${url}?game=pokemon`, `Bearer ${SECRET}`))).json()
+    expect(body.launch.launched).toEqual(["one_piece"])
+    expect(body.launch.byGame.pokemon).toMatchObject({ core: 1, verified: 0, meetsBar: false })
+    state.launch = { data: null, error: { message: "timeout" } }
+    const res = await boardGET(req(`${url}?game=pokemon`, `Bearer ${SECRET}`))
+    expect(res.status).toBe(500)
+    expect((await res.json()).error).toMatch(/^launch coverage: /)
   })
 })

@@ -16,6 +16,7 @@ import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { supabaseAdmin } from "@/lib/supabase"
 import { SEALED_GAMES } from "@/lib/sealed/release-alert"
 import { isVerifiedMsrpSource } from "@/lib/sealed/public-board-shape"
+import { fetchSealedLaunchStatus } from "@/lib/sealed/public-board"
 
 export const maxDuration = 30
 export const dynamic = "force-dynamic"
@@ -64,6 +65,9 @@ export async function GET(req: NextRequest) {
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const rows = rawRows.map((r: any) => ({ ...r, msrp_verified: verified.get(r.product_id) === true }))
+  // The public launch bar per game (catalogue coverage, not this board's rows). Required, like the rest.
+  const launch = await fetchSealedLaunchStatus(db)
+  if (!launch.ok) return NextResponse.json({ error: "launch coverage: read failed" }, { status: 500 })
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const games = (Array.isArray(states.data) ? states.data : []).map((c: any) => {
     const s = Array.isArray(c.sealed_ingest_state) ? c.sealed_ingest_state[0] : c.sealed_ingest_state
@@ -88,5 +92,6 @@ export async function GET(req: NextRequest) {
     limit,
     rows,
     games,
+    launch: { byGame: launch.byGame, launched: launch.launched },
   })
 }

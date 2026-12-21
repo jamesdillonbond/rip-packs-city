@@ -17,7 +17,7 @@ import { useAdminResource } from "@/lib/admin/use-admin-resource"
 import { accentText } from "@/lib/accent-text"
 import { SEALED_GAMES, SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
 import SealedPublicBoard from "@/components/sealed/SealedPublicBoard"
-import { PUBLIC_PRODUCT_TYPES, SEALED_LAUNCH_MSRP_SHARE, sealedLaunchCoverage, shapeSealedRow, type SealedPublicRow } from "@/lib/sealed/public-board-shape"
+import { PUBLIC_PRODUCT_TYPES, SEALED_LAUNCH_MSRP_SHARE, shapeSealedRow, type SealedLaunchCoverage, type SealedPublicRow } from "@/lib/sealed/public-board-shape"
 
 interface BoardRow {
   product_id: string
@@ -54,6 +54,7 @@ interface Payload {
   game: string | null
   rows: BoardRow[]
   games: GameState[]
+  launch?: { byGame: Partial<Record<string, SealedLaunchCoverage>>; launched: string[] }
 }
 
 function num(v: number | string | null | undefined): number | null {
@@ -170,11 +171,12 @@ export default function SealedBoardClient() {
             is marked &quot;verified&quot; are shown.
           </p>
           {data ? (() => {
-            const c = sealedLaunchCoverage(previewRows)
+            const c: SealedLaunchCoverage | undefined = data.launch?.byGame?.[previewGame]
+            if (!c) return <p data-testid="sealed-launch-bar" style={{ color: "var(--rpc-text-secondary)", fontSize: 12, margin: "0 0 12px" }}>Launch bar: coverage not returned.</p>
             return (
               <p data-testid="sealed-launch-bar" style={{ color: c.meetsBar ? "var(--rpc-green, var(--rpc-text-secondary))" : "var(--rpc-text-secondary)", fontSize: 12, margin: "0 0 12px", fontFamily: "var(--font-mono)" }}>
-                Launch bar: verified MSRP on {c.verified} of {c.core} boxes, ETBs and bundles shown
-                {c.share != null ? ` (${Math.round(c.share * 100)}%)` : ""} — needs {Math.round(SEALED_LAUNCH_MSRP_SHARE * 100)}%. {c.meetsBar ? "Met for this game." : "Not met yet."}
+                Launch bar: verified MSRP on {c.verified} of {c.core} boxes, ETBs and bundles from the last 24 months
+                {c.share != null ? ` (${Math.round(c.share * 100)}%)` : ""} — needs {Math.round(SEALED_LAUNCH_MSRP_SHARE * 100)}%. {c.meetsBar ? "Met: this game shows on /sealed once it is switched on." : "Not met: this game stays off /sealed."}
               </p>
             )
           })() : null}

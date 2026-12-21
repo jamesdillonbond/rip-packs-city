@@ -160,3 +160,26 @@ Trevor: "Do what you think is best and consider RPC long term, trends, and our u
 - Nothing is seeded, so Pokémon pack EV stays "needs pull rates" until such a source is entered per rarity bucket.
 
 **Next, in order:** (a) verify MSRPs from publisher or distributor sources for the recent core products (the launch bar); (b) enter one company study's rates for one set and check the EV against that set's own reported results; (c) only then launch `/sealed` — sitemap, insights hub card and a TCGCSV thank-you link.
+
+### Progress on the launch bar — 2026-12-20 ~11:05 PM PT (same delegation)
+
+MSRPs now come only from the publisher (its own page or store) or an authorized distributor's sell sheet (PHD Games, UVS Games), each source written into `msrp_source`. Migrations `20261221065600_audit_20261220_sealed_msrp_verified_sources` (Pokémon, One Piece, Riftbound, Lorcana) and `20261221070144_audit_20261220_sealed_msrp_magic_verified_sources` (Magic). Old values were backed up first, in `zz_sealed_msrp_backup_20261220`.
+
+| Game | Core products, last 24 months | Verified MSRP | Clears 75%? |
+|---|---|---|---|
+| One Piece | 15 | 15 | yes — official $4.99/pack (PRB-02 $5.49) × box size |
+| Riftbound | 6 | 6 | yes — UVS / PHD $120 per display |
+| Magic | 38 | 32 | yes — PHD sheets; Wizards' own per-pack MSRPs for Reality Fracture and Nauctis |
+| Lorcana | 10 | 8 | yes — Ravensburger's own store, $143.99 per display |
+| Pokémon | 70 | 37 | **no** (53%) |
+| Pokémon JP | 17 | 0 | **no** — MSRPs are in yen; no USD comparison |
+
+**Corrections made on the way:** the 30th Celebration Ultra-Premium Collection was $179.99 from fan guides; the distributor case price ($708.84 / 4) makes it $177.21. Two Pokémon Center ETB prices (one fan-sourced, one assumed) were removed.
+
+**`/sealed` is now gated per game.** With `SEALED_BOARD_PUBLIC=1` it shows only games that clear the bar, counted from the catalogue (`fetchSealedLaunchStatus`). A failed or possibly clamped coverage read shows nothing (404). Today that would be One Piece, Riftbound, Magic and Lorcana — not Pokémon.
+
+**Pokémon's gap is structural, not research effort.** The rest of its 70 are 11 Pokémon Center-exclusive ETBs (price published only on pokemoncenter.com, which blocks automated reads), 6 "half booster boxes" and 4 "booster bundle displays" (distributor splits with no publisher MSRP; TCGplayer's own fact sheet lists them N/A), 3 retailer exclusives (Costco, Sam's Club, Dollar General), and 3 standard products no distributor sheet lists. Two ways to close it, neither done tonight:
+1. A person reads the Pokémon Center prices in a normal browser.
+2. Count only products the publisher prices, and mark the rest "no publisher MSRP" with a source, never silently.
+
+Pokémon stays off until one of these happens.

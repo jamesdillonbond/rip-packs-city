@@ -1,5 +1,5 @@
 // Client-safe shapes and labels for the public sealed board (lib/sealed/public-board.ts reads the database).
-import type { SealedGame } from "@/lib/sealed/release-alert"
+import { SEALED_GAMES, type SealedGame } from "@/lib/sealed/release-alert"
 
 export const PUBLIC_PRODUCT_TYPES = ["booster_box", "etb", "booster_bundle", "collection", "tin", "booster_pack", "booster_box_case"] as const
 
@@ -53,18 +53,32 @@ export function isVerifiedMsrpSource(source: unknown): boolean {
 }
 
 /**
- * The launch bar for the public board (decided 2026-12-20 under Trevor's delegation): a verified MSRP
- * on at least SEALED_LAUNCH_MSRP_SHARE of the core products shown (booster boxes, ETBs, bundles) —
- * the board's one claim beyond TCGplayer's own page is "vs MSRP", so it waits until that claim exists.
+ * The launch bar, per game (decided 2026-12-20 under Trevor's delegation): a verified MSRP on at least
+ * SEALED_LAUNCH_MSRP_SHARE of the game's core products (booster boxes, ETBs, bundles) released in the
+ * last SEALED_LAUNCH_WINDOW_DAYS — counted over the CATALOGUE, not over the rows a board happens to
+ * show (a board drops cheap and unpriced products and keeps old ones). The board's one claim beyond
+ * TCGplayer's own page is "vs MSRP", so a game is shown publicly only once that claim exists for it.
  */
 export const SEALED_LAUNCH_MSRP_SHARE = 0.75
+export const SEALED_LAUNCH_WINDOW_DAYS = 730
 export const SEALED_CORE_TYPES = ["booster_box", "etb", "booster_bundle"] as const
 
-export function sealedLaunchCoverage(rows: readonly SealedPublicRow[]): { core: number; verified: number; share: number | null; meetsBar: boolean } {
+export type SealedLaunchCoverage = { core: number; verified: number; share: number | null; meetsBar: boolean }
+/** A catalogue row: a core product released inside the window (the reader filters type and date). */
+export type SealedCatalogueRow = { game: string; product_type: string; msrp_usd: unknown; msrp_source: unknown }
+
+export function sealedLaunchCoverage(rows: readonly SealedCatalogueRow[]): SealedLaunchCoverage {
   const core = rows.filter((r) => (SEALED_CORE_TYPES as readonly string[]).includes(r.product_type))
-  const verified = core.filter((r) => r.msrp_usd != null).length
+  const verified = core.filter((r) => isVerifiedMsrpSource(r.msrp_source) && (sealedNum(r.msrp_usd) ?? 0) > 0).length
   const share = core.length ? verified / core.length : null
   return { core: core.length, verified, share, meetsBar: share != null && share >= SEALED_LAUNCH_MSRP_SHARE }
+}
+
+/** Coverage for every game, in SEALED_GAMES order (a game with no rows has share null and is not ready). */
+export function launchCoverageByGame(rows: readonly SealedCatalogueRow[]): Record<SealedGame, SealedLaunchCoverage> {
+  const out = {} as Record<SealedGame, SealedLaunchCoverage>
+  for (const g of SEALED_GAMES) out[g] = sealedLaunchCoverage(rows.filter((r) => r.game === g))
+  return out
 }
 
 export type SealedRowMeta = { image_url: string | null; msrp_verified: boolean }

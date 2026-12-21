@@ -41,7 +41,7 @@ export function sortSealedRows(rows: SealedPublicRow[], sort: Sort): SealedPubli
 const INITIAL = 30
 
 /** `basePath` makes the game tabs links (`/sealed?game=…`); `onGame` makes them buttons (the admin preview). */
-export default function SealedPublicBoard({ board, basePath, onGame }: { board: Board; basePath?: string; onGame?: (g: SealedGame) => void }) {
+export default function SealedPublicBoard({ board, basePath, onGame, games = SEALED_GAMES }: { board: Board; basePath?: string; onGame?: (g: SealedGame) => void; games?: readonly SealedGame[] }) {
   const [type, setType] = useState<string>("all")
   const [sort, setSort] = useState<Sort>("spread")
   const [all, setAll] = useState(false)
@@ -53,7 +53,7 @@ export default function SealedPublicBoard({ board, basePath, onGame }: { board: 
   return (
     <div>
       <nav aria-label="Game" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
-        {SEALED_GAMES.map((g) =>
+        {games.map((g) =>
           onGame ? (
             <button key={g} aria-pressed={g === board.game} onClick={() => onGame(g)} style={chip(g === board.game)}>
               {SEALED_GAME_LABEL[g]}
