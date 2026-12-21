@@ -14,8 +14,8 @@
 import { supabaseAdmin } from "@/lib/supabase"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { SEALED_GAMES, type SealedGame } from "@/lib/sealed/release-alert"
-import { PUBLIC_PRODUCT_TYPES, shapeSealedRow, type SealedPublicRow, type SealedPublicBoard } from "@/lib/sealed/public-board-shape"
-export { PUBLIC_PRODUCT_TYPES, PRODUCT_TYPE_LABEL, shapeSealedRow, type SealedPublicRow, type SealedPublicBoard } from "@/lib/sealed/public-board-shape"
+import { PUBLIC_PRODUCT_TYPES, shapeSealedRow, isVerifiedMsrpSource, type SealedRowMeta, type SealedPublicRow, type SealedPublicBoard } from "@/lib/sealed/public-board-shape"
+export { PUBLIC_PRODUCT_TYPES, PRODUCT_TYPE_LABEL, shapeSealedRow, isVerifiedMsrpSource, type SealedPublicRow, type SealedPublicBoard } from "@/lib/sealed/public-board-shape"
 
 /** The switch. Only the exact value "1" turns the public board on. */
 export function isSealedBoardPublic(env: Record<string, string | undefined> = process.env): boolean {
@@ -42,15 +42,18 @@ export async function fetchSealedPublicBoard(game: SealedGame, db: any = supabas
     }
     const raw = (Array.isArray(board.data) ? board.data : []) as Record<string, unknown>[]
     const kept = raw.filter((r) => (PUBLIC_PRODUCT_TYPES as readonly string[]).includes(String(r.product_type)))
-    // Art is decoration: a failed image read keeps the board and drops the pictures.
-    const images = new Map<string, string | null>()
+    // Art and the MSRP's source. A failed read keeps the board but drops the pictures AND every
+    // MSRP (an MSRP is shown only when its source is verified, and that is unknown here).
+    const meta = new Map<string, SealedRowMeta>()
     const ids = kept.map((r) => String(r.product_id)).filter(Boolean)
     if (ids.length) {
-      const img = await db.from("sealed_products").select("id, image_url").in("id", ids)
-      if (img.error) console.error("[sealed] image read", img.error.message)
-      for (const r of (img.data ?? []) as { id: string; image_url: string | null }[]) images.set(r.id, r.image_url)
+      const m = await db.from("sealed_products").select("id, image_url, msrp_source").in("id", ids)
+      if (m.error) console.error("[sealed] product meta read", m.error.message)
+      for (const r of (m.data ?? []) as { id: string; image_url: string | null; msrp_source: string | null }[]) {
+        meta.set(r.id, { image_url: r.image_url, msrp_verified: isVerifiedMsrpSource(r.msrp_source) })
+      }
     }
-    const rows = kept.map((r) => shapeSealedRow(r, images)).filter((r): r is SealedPublicRow => r !== null)
+    const rows = kept.map((r) => shapeSealedRow(r, meta)).filter((r): r is SealedPublicRow => r !== null)
     const pricedOn = rows.reduce<string | null>((m, r) => (r.priced_on && (!m || r.priced_on > m) ? r.priced_on : m), null)
     return { ok: true, game, rows, pricedOn }
   } catch (e) {

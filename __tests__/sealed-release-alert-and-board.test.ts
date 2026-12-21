@@ -19,6 +19,7 @@ const state: {
   rpc: Record<string, { data: unknown; error: { message: string } | null }>
   from: { data: unknown; error: { message: string } | null }
   calls: Array<{ fn: string; args: unknown }>
+  src?: { data: unknown; error: { message: string } | null }
 } = { rpc: {}, from: { data: [], error: null }, calls: [] }
 
 vi.mock("@/lib/supabase", () => {
@@ -26,6 +27,8 @@ vi.mock("@/lib/supabase", () => {
     const c: any = {
       select: () => c,
       order: () => Promise.resolve(state.from),
+      // sealed_products msrp_source read (2026-12-20)
+      in: () => Promise.resolve(state.src ?? { data: [], error: null }),
     }
     return c
   }
@@ -225,8 +228,22 @@ describe("GET /api/admin/sealed-board", () => {
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.rows).toHaveLength(1)
+    expect(body.rows[0].msrp_verified).toBe(false)
     expect(body.games[0]).toMatchObject({ game: "pokemon", resolved: true, status: "done", groups_total: 10 })
     const args = state.calls.find((c) => c.fn === "get_sealed_spread_board")!.args as any
     expect(args).toEqual({ p_game: "pokemon", p_min_market: 20, p_limit: 500 })
+  })
+
+  it("flags each row's MSRP as verified only from a 'verified' source; a failed source read is a 500", async () => {
+    state.rpc.get_sealed_spread_board = { data: [{ product_id: "x" }, { product_id: "y" }], error: null }
+    state.from = { data: [], error: null }
+    state.src = { data: [{ id: "x", msrp_source: "verified 2026-12-13: acdd.com" }, { id: "y", msrp_source: "UNVERIFIED assumed" }], error: null }
+    const body = await (await boardGET(req(`${url}?game=pokemon`, `Bearer ${SECRET}`))).json()
+    expect(body.rows.map((r: any) => r.msrp_verified)).toEqual([true, false])
+    state.src = { data: null, error: { message: "timeout" } }
+    const res = await boardGET(req(`${url}?game=pokemon`, `Bearer ${SECRET}`))
+    expect(res.status).toBe(500)
+    expect((await res.json()).error).toMatch(/^msrp source: /)
+    state.src = undefined
   })
 })

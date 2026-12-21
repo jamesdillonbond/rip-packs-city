@@ -17,7 +17,7 @@ import { useAdminResource } from "@/lib/admin/use-admin-resource"
 import { accentText } from "@/lib/accent-text"
 import { SEALED_GAMES, SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
 import SealedPublicBoard from "@/components/sealed/SealedPublicBoard"
-import { PUBLIC_PRODUCT_TYPES, shapeSealedRow, type SealedPublicRow } from "@/lib/sealed/public-board-shape"
+import { PUBLIC_PRODUCT_TYPES, SEALED_LAUNCH_MSRP_SHARE, sealedLaunchCoverage, shapeSealedRow, type SealedPublicRow } from "@/lib/sealed/public-board-shape"
 
 interface BoardRow {
   product_id: string
@@ -142,7 +142,7 @@ export default function SealedBoardClient() {
   const previewGame: SealedGame = game === "all" ? "pokemon" : game
   const previewRows: SealedPublicRow[] = (data?.rows ?? [])
     .filter((r) => (PUBLIC_PRODUCT_TYPES as readonly string[]).includes(r.product_type) && (num(r.market_usd) ?? 0) >= 5)
-    .map((r) => shapeSealedRow(r as unknown as Record<string, unknown>, new Map()))
+    .map((r) => shapeSealedRow(r as unknown as Record<string, unknown>, new Map([[r.product_id, { image_url: null, msrp_verified: (r as { msrp_verified?: boolean }).msrp_verified === true }]])))
     .filter((r): r is SealedPublicRow => r !== null)
 
   return (
@@ -166,8 +166,18 @@ export default function SealedBoardClient() {
       {preview ? (
         <div data-testid="sealed-public-preview" style={{ maxWidth: 960 }}>
           <p style={{ color: "var(--rpc-text-muted)", fontSize: 12, margin: "0 0 12px" }}>
-            What /sealed will show once SEALED_BOARD_PUBLIC=1 (Trevor&apos;s call). Product art is left out of this preview.
+            What /sealed will show once SEALED_BOARD_PUBLIC=1. Product art is left out of this preview. Only MSRPs whose source
+            is marked &quot;verified&quot; are shown.
           </p>
+          {data ? (() => {
+            const c = sealedLaunchCoverage(previewRows)
+            return (
+              <p data-testid="sealed-launch-bar" style={{ color: c.meetsBar ? "var(--rpc-green, var(--rpc-text-secondary))" : "var(--rpc-text-secondary)", fontSize: 12, margin: "0 0 12px", fontFamily: "var(--font-mono)" }}>
+                Launch bar: verified MSRP on {c.verified} of {c.core} boxes, ETBs and bundles shown
+                {c.share != null ? ` (${Math.round(c.share * 100)}%)` : ""} — needs {Math.round(SEALED_LAUNCH_MSRP_SHARE * 100)}%. {c.meetsBar ? "Met for this game." : "Not met yet."}
+              </p>
+            )
+          })() : null}
           {error && !data ? (
             <SealedPublicBoard board={{ ok: false, game: previewGame }} onGame={(g) => setGame(g)} />
           ) : (

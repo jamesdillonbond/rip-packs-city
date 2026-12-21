@@ -141,3 +141,22 @@ Project docs: `claude/handoff-2026-11-22-physical-cards-prototype.md` and `claud
 - **Courtyard (Polygon):** ~94 % of "trades" are Courtyard's own buyback wallet, so a peer price can only come from the ~1,350 single-token trades a day. Pack openers got back a median 0.70 per $1, dollar-weighted 0.82. Card identity needs a data partnership.
 - **Gated** by the 2026-10-17 real-world-asset decision ("a future add, not right now") and by the accuracy gate. Nothing here is promoted.
 - ↳ **2026-12-13:** Trevor scoped vaulted cards. Gacha coverage is from public chain data only (platform terms bar the APIs); the 12-13 Dec 5 cohort measured 75 % of USDC paid back within 7 days on Courtyard pack-contract pulls (n = 90k). Plan: [../strategy/features/gacha-and-vaulted-cards.md](../strategy/features/gacha-and-vaulted-cards.md). Card identity for Courtyard still needs a data partnership.
+
+## Decided 2026-12-20 ~10:35 PM PT under Trevor's delegation
+
+Trevor: "Do what you think is best and consider RPC long term, trends, and our users."
+
+**1. The public sealed board stays OFF until it says something TCGplayer's own page does not.**
+- Its one claim beyond a market price is "vs MSRP". Tonight a verified MSRP exists on only 9 of ~156 recent booster boxes, ETBs and bundles; four more are marked UNVERIFIED or SINGLE SOURCE.
+- Launching now would ship a board of "no MSRP on file", which runs against the roadmap's "accuracy is the gate" for a vertical our users have not asked for yet.
+- **Launch bar:** a verified MSRP on ≥75% of the boxes, ETBs and bundles shown for a game (`SEALED_LAUNCH_MSRP_SHARE`). The `/admin/sealed` preview prints the live share.
+- Price history is not the blocker: nightly archives already reach back to 2024-02 (157 days).
+- Terms checked: TCGCSV's FAQ says a free site displaying the data is fine, attribution is optional, and profit-seeking products tend to be shut down. RPC is free, and the board credits TCGplayer via TCGCSV. Re-read both at launch (the 12-13 gacha precedent: a terms bar takes a board down).
+- **Public MSRPs must be verified:** an MSRP whose recorded source does not start with "verified" is never printed publicly, and a failed source read hides every MSRP (fail closed).
+
+**2. Pull rates come from strong sources only, enforced in the table.**
+- `tcg_set_pull_rates.source_kind` is `official` (publisher-printed odds) or `company_study` (a named company's own openings, ≥1,000 packs, CHECK-enforced).
+- Forum, Reddit, YouTube and single-collector tallies are refused, per Trevor's 11-08 "not crowdsourced" rule. A 50-pack row was refused by the CHECK in a control.
+- Nothing is seeded, so Pokémon pack EV stays "needs pull rates" until such a source is entered per rarity bucket.
+
+**Next, in order:** (a) verify MSRPs from publisher or distributor sources for the recent core products (the launch bar); (b) enter one company study's rates for one set and check the EV against that set's own reported results; (c) only then launch `/sealed` — sitemap, insights hub card and a TCGCSV thank-you link.

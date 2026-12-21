@@ -15,6 +15,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { supabaseAdmin } from "@/lib/supabase"
 import { SEALED_GAMES } from "@/lib/sealed/release-alert"
+import { isVerifiedMsrpSource } from "@/lib/sealed/public-board-shape"
 
 export const maxDuration = 30
 export const dynamic = "force-dynamic"
@@ -50,7 +51,19 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: `ingest state: ${states.error.message}` }, { status: 500 })
   }
 
-  const rows = Array.isArray(board.data) ? board.data : []
+  const rawRows = Array.isArray(board.data) ? board.data : []
+  // 2026-12-20: each row says whether its MSRP's source is verified (the public preview shows only
+  // verified MSRPs). A failed read is a 500 naming it, like the other two reads.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ids = rawRows.map((r: any) => r.product_id).filter(Boolean)
+  const verified = new Map<string, boolean>()
+  if (ids.length) {
+    const src = await db.from("sealed_products").select("id, msrp_source").in("id", ids)
+    if (src.error) return NextResponse.json({ error: `msrp source: ${src.error.message}` }, { status: 500 })
+    for (const r of (src.data ?? []) as { id: string; msrp_source: string | null }[]) verified.set(r.id, isVerifiedMsrpSource(r.msrp_source))
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = rawRows.map((r: any) => ({ ...r, msrp_verified: verified.get(r.product_id) === true }))
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const games = (Array.isArray(states.data) ? states.data : []).map((c: any) => {
     const s = Array.isArray(c.sealed_ingest_state) ? c.sealed_ingest_state[0] : c.sealed_ingest_state

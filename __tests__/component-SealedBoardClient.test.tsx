@@ -111,7 +111,8 @@ describe("SealedBoardClient · public preview (2026-12-20)", () => {
     stub({
       generated_at: new Date().toISOString(), game: "pokemon", games: [base],
       rows: [
-        row({ product_id: "a", name: "Seeded Box", msrp_usd: "160.00", spread_pct: "50.0" }),
+        row({ product_id: "a", name: "Seeded Box", msrp_usd: "160.00", spread_pct: "50.0", msrp_verified: true }),
+        row({ product_id: "d", name: "Assumed ETB", product_type: "etb", msrp_usd: "49.99", spread_pct: "40.0", msrp_verified: false }),
         row({ product_id: "b", name: "Cheap Pack", product_type: "booster_pack", market_usd: "4.00" }),
         row({ product_id: "c", name: "A Deck", product_type: "deck" }),
       ],
@@ -126,5 +127,10 @@ describe("SealedBoardClient · public preview (2026-12-20)", () => {
     expect(preview.textContent).not.toContain("Cheap Pack")
     expect(preview.textContent).not.toContain("A Deck")
     expect(preview.textContent).not.toMatch(/net/i)
+    // an unverified MSRP is not printed publicly
+    expect(preview.textContent).toContain("Assumed ETB")
+    expect(preview.textContent).not.toContain("+40.0% vs MSRP")
+    // the launch bar: 1 verified of 2 core products (the box and the ETB) — 50%, not met
+    expect(screen.getByTestId("sealed-launch-bar").textContent).toMatch(/verified MSRP on 1 of 2 boxes, ETBs and bundles shown \(50%\) — needs 75%\. Not met yet\./)
   })
 })

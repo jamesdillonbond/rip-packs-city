@@ -43,18 +43,46 @@ export function sealedNum(v: unknown): number | null {
 }
 
 /** One board row; null for a row with no market price (it cannot be shown as a price). */
-export function shapeSealedRow(r: Record<string, unknown>, images: Map<string, string | null>): SealedPublicRow | null {
+/**
+ * An MSRP is shown publicly only when its recorded source starts with "verified" (the 12-13 seeding
+ * wrote "verified …", "UNVERIFIED …" and "SINGLE SOURCE …" notes). Decided 2026-12-20 under
+ * Trevor's delegation: an assumed launch price must not drive a public "x% above MSRP".
+ */
+export function isVerifiedMsrpSource(source: unknown): boolean {
+  return typeof source === "string" && /^verified\b/i.test(source.trim())
+}
+
+/**
+ * The launch bar for the public board (decided 2026-12-20 under Trevor's delegation): a verified MSRP
+ * on at least SEALED_LAUNCH_MSRP_SHARE of the core products shown (booster boxes, ETBs, bundles) —
+ * the board's one claim beyond TCGplayer's own page is "vs MSRP", so it waits until that claim exists.
+ */
+export const SEALED_LAUNCH_MSRP_SHARE = 0.75
+export const SEALED_CORE_TYPES = ["booster_box", "etb", "booster_bundle"] as const
+
+export function sealedLaunchCoverage(rows: readonly SealedPublicRow[]): { core: number; verified: number; share: number | null; meetsBar: boolean } {
+  const core = rows.filter((r) => (SEALED_CORE_TYPES as readonly string[]).includes(r.product_type))
+  const verified = core.filter((r) => r.msrp_usd != null).length
+  const share = core.length ? verified / core.length : null
+  return { core: core.length, verified, share, meetsBar: share != null && share >= SEALED_LAUNCH_MSRP_SHARE }
+}
+
+export type SealedRowMeta = { image_url: string | null; msrp_verified: boolean }
+
+/** One board row; null without a market price. A product missing from `meta` (its read failed) shows no MSRP — fail closed. */
+export function shapeSealedRow(r: Record<string, unknown>, meta: Map<string, SealedRowMeta>): SealedPublicRow | null {
   const market = sealedNum(r.market_usd)
   const id = typeof r.product_id === "string" ? r.product_id : null
   if (market == null || market <= 0 || !id) return null
-  const msrp = sealedNum(r.msrp_usd)
+  const m = meta.get(id)
+  const msrp = m?.msrp_verified ? sealedNum(r.msrp_usd) : null
   return {
     product_id: id,
     game: String(r.game ?? ""),
     set: String(r.group_name ?? ""),
     name: String(r.name ?? ""),
     product_type: String(r.product_type ?? "other"),
-    image_url: images.get(id) ?? null,
+    image_url: m?.image_url ?? null,
     tcgplayer_url: typeof r.tcgplayer_url === "string" ? r.tcgplayer_url : null,
     msrp_usd: msrp != null && msrp > 0 ? msrp : null,
     market_usd: market,

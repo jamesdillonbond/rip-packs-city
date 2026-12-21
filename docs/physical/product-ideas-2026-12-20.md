@@ -82,3 +82,9 @@ The sealed release alert already runs for ops (Telegram/email when a new product
 - **Idea 1:** `/sealed` is built and OFF; it answers 404 until `SEALED_BOARD_PUBLIC=1` (decision 1). Preview it with "Public view (preview)" on `/admin/sealed`. It is already a public path, so the env var is the only launch step. Adding it to the sitemap and the insights hub would follow launch.
 - **Idea 2, half:** Pokémon EN singles are priced nightly for sets released in the last two years: 3,228 cards in 19 sets on the first pass. `/admin/tcg-sets` shows per set the cards priced, the top single, the pack price and value by rarity, with Ball-pattern cards in their own bucket. Pack EV waits on pull rates (decision 2); the table is ready (`tcg_set_pull_rates`, source and sample size required).
 - Details and reverts: `docs/physical/README.md` and the ledger, 12-20 ~8:55–9:30 PM PT.
+
+## Decisions (2026-12-20 ~10:35 PM PT, under Trevor's delegation)
+
+- `/sealed` stays OFF until a verified MSRP covers ≥75% of the boxes, ETBs and bundles shown. Only verified MSRPs are ever printed publicly.
+- Pull rates: official odds, or a named company's own study of ≥1,000 packs, enforced in the table. Never community tallies.
+- Full reasoning and next steps: `docs/physical/README.md`, last section.
