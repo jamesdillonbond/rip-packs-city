@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~4:55 PM PT · Claude cloud chat · Visitor check, part 2: every page the home and insights hub link (84) plus 36 detail pages; two label fixes (Trevor: "Keep going")
+- **Read:** 84 linked public pages + 36 detail pages (pack, Moment, edition per collection, player, team, pin, pulls) all 200 with no error text in served HTML; 12 rendered in Trevor's Chrome with no console errors, no unswapped segments, no overflow. Pack Sniper: both legs 200, 50 deals each, 0 placeholders. Slow serves (Pinnacle/MFL/BALLERZ overviews 8-11 s) were cold starts right after a deploy; warm re-reads 0.4-1.7 s.
+- **Code:** `wholePctOff` (lib/market-format) so a 99.5 % discount reads −99 %, not −100 % (/sniper, collection overview deals, fmtDiscount); `scarcityVsVariant` (lib/pinnacle/catalog-format) so a pin at its variant average reads "Even". Test: `visitor-check-2026-12-20-labels`.
+- **Left for Trevor:** /sniper's top rows were three Panini Base Prizms Red cards asked at $1 against $60-$200 FMVs; those editions sold $1-2 in late Oct and $105-$400 Nov 25-27, last sale 23 days ago — real deals or stale FMV is his call. All Day edition 83 (Genesis /1) video 404s upstream (known, DeadImageGuard class).
+- **Revert:** revert the code commit ("Discounts short of 100% never read as free; …").
+
 ### 2026-12-20 · ~4:20 PM PT · Claude cloud chat · Golazos pack opens read from the Flow chain again; Golazos pulls named on Pulls; Candy confirmed not trackable (Trevor: "Figure those out")
 - **Why Golazos was missing:** `golazos_pack_opens` stopped 2026-10-06 — its only feed was Dapper's Studio index (dark since October; job 600 paused 11-18). ~5 opens a month went unrecorded.
 - **DB (live 4:13 PM PT):** migration `20261221001353_audit_20261220_pulls_name_golazos_pulls` — `get_public_pack_rip` and `refresh_public_pulls_board` gain the Golazos pulls branch (they had none). Rip page for pack 1169847136 now lists Joaquín · Aficionados #16613.
