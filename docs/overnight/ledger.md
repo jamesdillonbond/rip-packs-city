@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~7:15 PM PT · Claude cloud thread · 📏 read-only — why Top Shot's published FMV reads ~11 % under sales this week: one common-buying burst on 12-13/14 plus listing sweeps, not an estimator fault; nothing shipped (Trevor: "Keep going")
+- **Backtest (7 d, read 7:05 PM PT):** Top Shot published `median_ratio` 0.887 vs naive last-3 0.895; All Day published 0.889 vs naive 0.864. In both collections the naive estimator sits at or below the published one, so the gap is the market moving, not the pricing lagging it.
+- **By sale day (published only):** 1.000 most days 11-29..12-12; **12-13 0.680 and 12-14 0.667 (11,391 sales, ~3× a normal day)**; 12-15..12-20 0.90–0.947. The burst was COMMON tier: Base Set 8,155 sales over 1,396 editions at a median $0.34 against FMV $0.18, plus Archive Set, Playoffs, Crunch Time and others at the same shape. The current 7-day window still holds most of 12-14 PT.
+- **By source, same 7 d:** listing buys (`onchain`) 31,678 at ratio 0.842 (19k at 1.000 the week before); offer fills 4,268 at 1.050. FMV sits between bid and ask by design, so a week heavy in listing sweeps reads low.
+- **By band, last 6 d:** COMMON under $1 (15,940 sales) 0.909, i.e. FMV ~$0.20 against ~$0.22, a couple of cents; COMMON $1–100 and RARE $5–25 at 1.000. Median dollar error $0.07.
+- **Largest gaps checked by hand (last 3 d, ≥ 3 sales):** Flemings Rookie Debut `281:9392` spiked to ~$55 on 12-13/14 and is back to $18–22 (FMV $22, right); the $2.00 Rookie Debut / Equinox cluster is falling from $3 to $2 offer fills (FMV $2, right); Haliburton Base `26:482` FMV $11 HIGH sits on the $10–11 offer fills while three listing sweeps paid $17–18 (spread, not error); LeBron Archive `48:1627` low-serial sweeps. No edition needed a data fix.
+- **Next read:** after 12-21 ~7 PM PT the 12-14 burst leaves the 7-day window; expect `median_ratio` back near 0.92–0.95. Falsifier: still < 0.90 with naive above published.
+- Also read: the `ipfs-media` "another gateway answered first" Vercel group now runs ~6/h (18 in 3 h; 141 over 12-14..12-18), up from ~1.4/day in November. Still benign, and the route's own note bars another fix without a Node 24 reproduction, so left alone.
+- **Revert:** n/a (read-only).
+
 ### 2026-12-20 · ~7:02 PM PT · Claude cloud chat · Pulls: Panini card no longer repeats its set name as the product (Trevor: "Keep going")
 - Mobile QA of /insights/pulls (500 px): a Panini set named without a product prefix showed its own name twice ("Color Blast · /25" / "Color Blast"). `shapePaniniHit` now drops a product equal to the set (page + concierge). Images lazy-load fine; Pinnacle `/pinnacle/moment/…` links 200. Test +1; preflight green.
 - **Revert:** `git revert` the commit "Pulls: drop a Panini product that repeats the set".
