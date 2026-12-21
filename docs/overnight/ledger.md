@@ -12,6 +12,25 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~8:55 PM PT · Claude cloud thread · 🗄 migration + 🖥 code + ⚡ edge fn — sealed board built (OFF), Pokémon singles prices kept nightly, per-set singles value and a pack-EV reader that waits on pull rates (Trevor: "Yes do it all")
+
+- **Public sealed board `/sealed` (OFF):** 404 and noindex until `SEALED_BOARD_PUBLIC=1`, his call on showing TCGplayer (TCGCSV) prices publicly.
+  - Shows market vs MSRP (a spread only with a seeded MSRP), 7- and 30-day change, and public product types at $5 or more.
+  - No net or profit math.
+  - Preview: the "Public view (preview)" button on `/admin/sealed`.
+  - It sits outside `/insights` so the board census does not read an off page.
+- **Singles:** migration `20261221041958_audit_20261220_tcg_singles_and_set_pack_ev` adds `tcg_singles`, `tcg_single_prices` (latest per sub-type), `tcg_set_pull_rates` (empty by design), and the readers `get_tcg_set_overview` and `get_tcg_set_rarity_values`.
+  - Every object is service_role only; anon EXECUTE and SELECT checked false.
+  - The TCGCSV ingest now keeps Pokémon EN singles for groups released in the last 730 days (`SINGLES_GAMES`).
+  - Edge fn `ingest-tcgcsv-sealed` is redeployed by the edge-fn-deploy workflow from this commit.
+- **`/admin/tcg-sets`:** per set, it shows cards priced, the top single, the pack price, and value by rarity.
+  - Pack EV stays NULL ("needs pull rates") until rates with a source and sample size are entered (decision 2).
+- **Checks:** preflight green after 6 guard fixes (scope on th, tablist keys, OG inherit + image, top-level segment, component gate include). Component coverage gate 490 files green.
+- **Revert:**
+  - `DROP FUNCTION public.get_tcg_set_overview(text); DROP FUNCTION public.get_tcg_set_rarity_values(text, integer); DROP TABLE public.tcg_set_pull_rates, public.tcg_single_prices, public.tcg_singles;`
+  - Redeploy `ingest-tcgcsv-sealed` from the commit before.
+  - Revert the code commit by message "Sealed board (off) + Pokémon singles".
+
 ### 2026-12-20 · ~8:48 PM PT · Claude cloud thread · 🔧 SHIPPED (code + 🗄 migration) — wallet alerts: one alert per saved wallet when anything in it moves N % (Trevor: "Alerts on a whole wallet")
 - **What:** `/alerts` gets a "Wallet alerts" section. Each of the reader's saved wallets has Turn on / Pause / Delete and a move size of 10 / 20 / 30 / 50 % (default 20). Once a day at most per wallet, the reader gets ONE message (email / Telegram / Discord, the channels already linked) listing the Moments that moved by that much since they were last told about them, biggest dollar move first (top 10 + "…and N more"), with up/down counts, the net change and a link to the wallet's binder.
 - **DB (live):** `20261221034359` — `wallet_move_alerts` + `wallet_move_baselines` (RLS on, service_role only), `alert_deliveries.alert_kind` + `'wallet_move'`, `dispatch_wallet_move_alerts(p_max)` (secdef, service_role only). `20261221034611` — 12 s time box (largest saved wallet: 48,627 Moments / 8,410 priced editions baselined in 11.6 s cold, 0.5 s warm; daily check 0.26 s; service_role timeout 30 s). Live md5 = repo body (689162007a…). Invariants, search-path and secdef drift all empty after apply.
