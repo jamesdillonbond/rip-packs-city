@@ -32,3 +32,16 @@ Baseline this tick: security invariants all `[]`; `detect_stalled_pipelines` `[]
 - **Ruled out as the single cause:** job 984 ran **544 s** at 10:02 PM PT on 12-18 (a burst night), but **47 s** at 10:02 PM PT on 12-20 (the other burst night), so it does not explain both. Job 208 runs at :05 every 6 h, including 4 AM / 10 AM / 4 PM PT, so it does not explain why 10 PM is special either.
 - **Corroborating signal:** job 633 (id-neighbours, 120 s cap) fails mostly at 4:04 PM PT (4 of 10 runs since 12-11) and 10:04 PM PT (3 of 11); 1 of 11 at each other slot. The 4 PM slot is a known IO window; 10 PM now looks like a second one, not a pg_cron collision.
 - **Still open:** the user-agent split of the 06:04–06:06Z requests (crawler or people). Vercel keeps about 1 day of runtime logs, so it can only be read the night it happens.
+
+## Item 2, cont. — WHO rewrites `wallet_moments_cache` (2026-12-21 ~12:30 PM PT, Claude Code cloud). Decision options; nothing changed.
+
+- **Rate:** `n_tup_upd` rose 116k in 38 min (11:40 → 12:18 PM PT) ≈ **4.4 M updates/day on a 7.0 M-row table**, 3.6 % HOT. A non-HOT update writes a new entry in **all 22 indexes (7.66 GB)** and clears the page's all-visible bit — which is what makes a big wallet's read cold (item 2 above).
+- **1 % TABLESAMPLE, rows touched in the last 24 h, by column:**
+  - **Candy MLB `last_seen_at`: 5,106 of 14,454 sampled (35 %, ≈ 510k rows/day).** `candy-wallet-refresh` (1,332 runs/day) and `candy_touch_wmc_seen` stamp it. `last_seen_at` is in no index, so these COULD be HOT, but the table's pages are full (default fillfactor 100), so almost none are.
+  - **All Day `lock_checked_at`: 3,767 of 10,292 (37 %, ≈ 380k/day).** `allday-lock-refresh` stamps every examined row: e.g. 13,623 rows written for **26 real lock flips** at 11:23 AM PT (99.8 % stamp-only). `lock_checked_at` is in 4 indexes, so each stamp is non-HOT by construction. Already cut 6× on 10-04 (REVERIFY 24 h, route header).
+  - Top Shot: 1,799 / 44,074 `last_seen_at`, 1,713 created, 498 lock — normal ingest.
+- **Options, each a trade-off for Trevor, not a fix to ship blind:**
+  1. **Candy: stamp `last_seen_at` only when it is older than N hours** (e.g. 24 h), in the touch path. Cuts ≈ 510k writes/day to ≈ 1 per row per day or less; the only reader of the stamp is the prune/staleness logic, which works in days. Lowest-risk of the three; needs the touch function's readers checked first.
+  2. **All Day: REVERIFY 24 h → 72 h** (one constant in `app/api/cron/allday-lock-refresh-batch/route.ts`). ≈ 380k → ≈ 130k stamps/day; the readers' 7-day promise keeps 2.3× margin. Cost: a newly locked/unlocked All Day moment shows the old state up to 3 days instead of 1.
+  3. **Structural: move the per-row check stamp out of the wide table** (a per-wallet `last_lock_walk_at` + stamp rows only on a flip). Removes ≈ 380k non-HOT writes/day with no freshness loss; touches the picker RPC, the readers' age check and the guard tests.
+  - Not recommended: `ALTER TABLE … SET (fillfactor = 90)` — only new/rewritten pages get the space, so it needs a table rewrite (`VACUUM FULL`/`pg_repack`) of a 2.3 GB heap + 7.7 GB of indexes to take effect.
