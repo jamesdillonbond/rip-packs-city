@@ -18,12 +18,22 @@ export function parseList(value: string | null | undefined): string[] {
  * "+N%" in red), and exactly 0 is neutral. A regression here mis-colors deals
  * (e.g. a premium rendered as a discount).
  */
+/**
+ * A discount as a whole percent off (2026-12-20, visitor check): a $1 ask on a $200 FMV is 99.5 %
+ * off and `Math.round` printed "−100%", which reads as free. Anything short of a full 100 % off is
+ * shown as at most 99.
+ */
+export function wholePctOff(d: number): number {
+  const r = Math.round(d)
+  return d < 100 && r >= 100 ? 99 : r
+}
+
 export function fmtDiscount(d: number | null): { text: string; color: string } {
   if (d == null) return { text: "—", color: "var(--rpc-text-muted)" }
   // Band on the ROUNDED value: 0.3 used to render "-0%" and -0.3 a red "+0%".
   if (Math.round(d) === 0) return { text: "0%", color: "var(--rpc-text-muted)" }
-  if (d >= 25) return { text: `-${d.toFixed(0)}%`, color: "#22C55E" }
-  if (d >= 10) return { text: `-${d.toFixed(0)}%`, color: "#84CC16" }
+  if (d >= 25) return { text: `-${wholePctOff(d)}%`, color: "#22C55E" }
+  if (d >= 10) return { text: `-${wholePctOff(d)}%`, color: "#84CC16" }
   if (d > 0) return { text: `-${d.toFixed(0)}%`, color: "var(--rpc-text-secondary)" }
   if (d < 0) return { text: `+${Math.abs(d).toFixed(0)}%`, color: "#EF4444" }
   return { text: "0%", color: "var(--rpc-text-muted)" }

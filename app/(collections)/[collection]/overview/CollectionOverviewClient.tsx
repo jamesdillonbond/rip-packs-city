@@ -17,6 +17,7 @@ import { getEntityLabels } from "@/lib/entity-labels"
 import { ufcAptosSupplySentence, type UfcAptosSupplyTotals, type UfcAptosSupplyBoards as UfcAptosSupplyBoardsData } from "@/lib/ufc-aptos"
 import UfcAptosSupplyBoards from "@/components/ufc/UfcAptosSupplyBoards"
 import UfcFightCardPanel from "@/components/ufc/UfcFightCard"
+import { wholePctOff } from "@/lib/market-format"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -625,7 +626,7 @@ export default function CollectionOverviewClient({
                     </div>
                     <div className="rpc-mono" style={{ color: "var(--rpc-text-secondary)" }}>{askIsSubDollar ? "<$1" : fmtPrice(deal.ask_price)}</div>
                     {hasDiscount && (
-                      <div className="rpc-mono" style={{ color: "var(--rpc-red-text)", fontWeight: 700 }} title={isPinnacleDrops ? "Below the median of this pin's sales in the last 30 days" : undefined}>-{Math.round(deal.discount as number)}%</div>
+                      <div className="rpc-mono" style={{ color: "var(--rpc-red-text)", fontWeight: 700 }} title={isPinnacleDrops ? "Below the median of this pin's sales in the last 30 days" : undefined}>-{wholePctOff(deal.discount as number)}%</div>
                     )}
                   </>
                 )

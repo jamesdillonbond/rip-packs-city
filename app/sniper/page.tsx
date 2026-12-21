@@ -32,6 +32,7 @@ import { fetchDealsDefault } from "@/lib/insights/boards"
 import { pageShareMetadata } from "@/lib/seo"
 import { formatAsOfPt, pickHubDeals, type SniperDealRow } from "@/lib/sniper/hub"
 import { fmtUsdWhole1000 as usd } from "@/lib/usd-format"
+import { wholePctOff } from "@/lib/market-format"
 
 // Match /insights/deals and its API route's 5-minute edge cache.
 export const revalidate = 300
@@ -166,7 +167,7 @@ export default async function SniperHubPage() {
                     </span>
                     <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, flexShrink: 0 }}>
                       <span style={{ fontWeight: 800, color: "var(--rpc-red-text)", fontSize: 14 }}>
-                        −{Math.round(r.discount_pct ?? 0)}%
+                        −{wholePctOff(r.discount_pct ?? 0)}%
                       </span>
                       <span className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-secondary)" }}>
                         {usd(r.low_ask)} · FMV {usd(r.fmv_usd)}

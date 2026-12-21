@@ -22,7 +22,7 @@ import type { ReactNode } from "react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { dedupeLabelParts, joinMetaParts, metaField } from "@/lib/format"
-import { fmtList } from "@/lib/pinnacle/catalog-format"
+import { fmtList, scarcityVsVariant } from "@/lib/pinnacle/catalog-format"
 import { WalletLink } from "@/components/entity/_shared"
 import PinnacleFmvChart from "@/components/pinnacle/PinnacleFmvChart"
 import MarketCapTile from "@/components/entity/MarketCapTile"
@@ -373,26 +373,16 @@ export default async function PinnacleMomentPage({
         </div>
         <div className="rpc-pm-card">
           <div className="rpc-pm-card-label">Scarcity vs variant</div>
-          {scarcity_pct == null ? (
-            <div className="rpc-pm-card-val">—</div>
-          ) : scarcity_pct >= 0 ? (
-            <>
-              <div className="rpc-pm-card-val">{scarcity_pct.toFixed(0)}%</div>
-              <div className="rpc-pm-card-sub">rarer than variant avg</div>
-            </>
-          ) : (
-            // "more common" is unbounded as a % (a pin minted 6.6x the variant
-            // average reads as -559.2%), so express it as a clean multiple.
-            <>
-              <div className="rpc-pm-card-val">
-                {(ed.total_minted && variant_avg_mint
-                  ? ed.total_minted / variant_avg_mint
-                  : 1 - scarcity_pct / 100
-                ).toFixed(1)}×
-              </div>
-              <div className="rpc-pm-card-sub">more common than variant avg</div>
-            </>
-          )}
+          {(() => {
+            // 2026-12-20: the label rules live in scarcityVsVariant (tested); "0% rarer" now reads "Even".
+            const sv = scarcityVsVariant(scarcity_pct, ed.total_minted, variant_avg_mint)
+            return (
+              <>
+                <div className="rpc-pm-card-val">{sv.value}</div>
+                {sv.sub ? <div className="rpc-pm-card-sub">{sv.sub}</div> : null}
+              </>
+            )
+          })()}
         </div>
         <div className="rpc-pm-card">
           <div className="rpc-pm-card-label">Latest FMV</div>
