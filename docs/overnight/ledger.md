@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~12:26 PM PT · Claude cloud thread · 🖥 code — concierge links keep a page's query string (`/sealed?game=lorcana`) (Trevor: "Keep going")
+
+- **Found live:** in a signed-out concierge check on `/sealed`, the answer to "which Lorcana boxes are furthest above MSRP, and Pokémon?" was correct (the Lorcana list, and Pokémon refused with its 63% reason). But its link to `/sealed?game=lorcana` rendered as "/sealed" plus plain "?game=lorcana": the bare-path rule in `lib/concierge/rich-text.ts` stopped at "?".
+- **Shipped:** `SITE_PATH` takes an optional simple query (`?k=v&k=v`). A question that ends on a path ("…at /sealed?") is not swallowed, and a sentence-final period is still stripped. 3 new tests.
+- **Also checked:** `/sealed` in light mode; the share card `/api/og/sealed` live with real figures and named by both og:image and twitter:image.
+- **Revert:** `git revert` this commit (find it by message).
+
 ### 2026-12-21 · ~12:30 PM PT · Claude cloud session · 🗄 migration — chain-arrivals seed job is one statement, as cron_heavy (Trevor: "Keep going")
 
 - **What:** migration `20261221202535_audit_20261221_chain_arrivals_seed_job_is_one_statement_as_cron_heavy`. pg_cron `rpc-chain-arrivals-seed` re-scheduled as `SELECT public.seed_saved_wallet_chain_arrivals()` owned by `cron_heavy` (600 s). Same name, same `13 11 * * *` UTC (3:13 AM PT). It is now job **1062** (was 638). `cron_heavy` was granted EXECUTE on the function (SECURITY DEFINER). anon and authenticated still cannot run it (asserted).
