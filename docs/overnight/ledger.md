@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~10:27 AM PT · Claude Code cloud (attended, autonomous) · 🗄 migration + data — job 889 pack-ev-history thin: one pass, not 20 chunks
+
+- **Why:** pg_cron 889 `rpc-pack-ev-history-thin` hit its 120 s cap again at 1:01 AM PT 12-21, after the 12-20 1-day-window fix (overnight handoff item 8). That fix measured only the per-chunk DISTINCT step. A 1-day window is ~20 chunks of 200 listings. Each chunk walks `idx_pack_ev_history_listing_time` across every snapshot its listings ever had, plus a random heap fetch per row: ~8.8k buffers, ~5.6k of them cold reads, ~112k reads a run. That passes in the afternoon (19 s) and fails under night IO (~2.5 ms/read).
+- **Shipped:** `20261221182700` adds `thin_pack_ev_history_window()`, the same lag/lead thinning statement over the whole window through the `snapshotted_at` index. `thin_pack_ev_history_all` now calls it once. Same signature, so job 889's command is unchanged; `extra.mode='one_pass'`, `batches=1`. The chunk function is left in place, unused.
+- **Proved:** on two live 4-hour windows the delete-id sets of the chunked and one-pass forms are EXCEPT-identical in both directions (5,171 = 5,171 · 4,568 = 4,568, 0/0). Cost of the window: ~7k buffers / 3.2k reads, against ~175k / ~112k.
+- **Data:** ran the job's own CALL once at 10:27 AM PT (the 1:01 PM PT run would have done the same work). 23 s, 18,302 identical-neighbour rows deleted, ok=true, 0 left in the window.
+- **Also:** `docs/reference/database.md` gains a dated note: an MCP `execute_sql` is a fresh backend, and its first `sales` statement pays ~4.7k planning buffers (relcache) that pooled production backends do not. The Candy `get_set_activity` timeouts are cold-backend plus IO tails; no body change.
+- **Watch:** job 889 at 1:01 AM PT 12-22 (the night run that failed).
+- **Revert:** re-apply `thin_pack_ev_history_all` from `20261116014326`, then `DROP FUNCTION public.thin_pack_ev_history_window(timestamptz, timestamptz, boolean);`. Deleted rows were exact duplicates of both neighbours (`record=false`, as every 889 run).
+
 ### 2026-12-21 · ~10:12 AM PT · Claude Code cloud (attended, autonomous) · 🗄 migration — tc-report reads the wallet once; squeeze joins plan hash on large wallets
 
 - **Why:** `/api/public/insights/tc-report` hit its 8 s bound for **19 visitors in 48 h** (inbox `2026-12-21T0735Z` item 2, overnight handoff item 6). Each report section re-read the same wallet: rollup, WNBA, top sets and the nested `get_wallet_squeeze_exposure` each ran their own wmc scan. Under today's IO spells, cold reads ran 2.4–3.3 ms each, so blocks touched is the lever.
