@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-20 · ~4:48 PM PT · Claude cloud chat · Golazos chain opens lane runs every 20 seconds (Trevor: "Keep going")
+- pg_cron jobid 1058 `'* * * * *'` → `'20 seconds'` (migration `20261221004746`). Measured first: 40 reads a tick, 0 throttled, 0 failed, ≤1 s a run. After: 120 windows a minute, still 0 throttled / 0 failed. Backlog to 10-06 now ~4.5 h.
+- **Revert:** `SELECT cron.alter_job(job_id := 1058, schedule := '* * * * *');`
+
 ### 2026-12-20 · ~4:55 PM PT · Claude cloud chat · Visitor check, part 2: every page the home and insights hub link (84) plus 36 detail pages; two label fixes (Trevor: "Keep going")
 - **Read:** 84 linked public pages + 36 detail pages (pack, Moment, edition per collection, player, team, pin, pulls) all 200 with no error text in served HTML; 12 rendered in Trevor's Chrome with no console errors, no unswapped segments, no overflow. Pack Sniper: both legs 200, 50 deals each, 0 placeholders. Slow serves (Pinnacle/MFL/BALLERZ overviews 8-11 s) were cold starts right after a deploy; warm re-reads 0.4-1.7 s.
 - **Code:** `wholePctOff` (lib/market-format) so a 99.5 % discount reads −99 %, not −100 % (/sniper, collection overview deals, fmtDiscount); `scarcityVsVariant` (lib/pinnacle/catalog-format) so a pin at its variant average reads "Even". Test: `visitor-check-2026-12-20-labels`.
