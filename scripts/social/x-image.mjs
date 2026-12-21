@@ -63,6 +63,12 @@ const COLL = {
   laliga_golazos: { label: "LaLiga Golazos", accent: "#22C55E" },
   panini_blockchain: { label: "Panini", accent: "#C084FC" },
   candy_mlb: { label: "Candy", accent: "#FB923C" }, // Trevor, 11-27: "just show Candy instead of Candy MLB"
+  // Physical trading card games on /sealed (2026-12-21).
+  pokemon: { label: "Pokémon", accent: "#FACC15" },
+  one_piece: { label: "One Piece", accent: "#EF4444" },
+  lorcana: { label: "Lorcana", accent: "#38BDF8" },
+  riftbound: { label: "Riftbound", accent: "#14B8A6" },
+  magic: { label: "Magic", accent: "#F97316" },
 }
 
 const usd = (n) =>
@@ -302,7 +308,7 @@ footer b{color:#fff;font-weight:400}
 }
 
 // ---------- mon: the week's top 10 sales ----------
-const SITE_NAMES = { nba_top_shot: "Top Shot", nfl_all_day: "All Day", disney_pinnacle: "Pinnacle", laliga_golazos: "Golazos", panini_blockchain: "Panini", candy_mlb: "Candy" }
+const SITE_NAMES = { nba_top_shot: "Top Shot", nfl_all_day: "All Day", disney_pinnacle: "Pinnacle", laliga_golazos: "Golazos", panini_blockchain: "Panini", candy_mlb: "Candy", pokemon: "Pokémon", one_piece: "One Piece", lorcana: "Lorcana", riftbound: "Riftbound", magic: "Magic" }
 // Same rules as x-draft.mjs's buyerOf / shortSet (kept in step by hand: this file is fetched alone).
 function buyerOf(r) {
   const n = String(r.buyer_name ?? "").trim()
@@ -436,7 +442,9 @@ async function topSalesItems(warnings) {
   })
 }
 
-function salesPage({ items, fonts, logo, now }) {
+// `head` (optional) replaces the top-sales header and footer link, and an item's `note` replaces its buyer line —
+// how the /sealed launch post (--slot sealed, 2026-12-21) reuses this exact layout.
+function salesPage({ items, fonts, logo, now, head }) {
   const from = new Date(now.getTime() - 7 * 86400000)
   const md = (d) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "numeric", day: "numeric" }).format(d)
   const card = (it) => {
@@ -447,7 +455,7 @@ function salesPage({ items, fonts, logo, now }) {
       <div class="name">${esc(it.title)}</div>
       <div class="set">${esc(it.set)}</div>
       <div class="price">${esc(it.price)}</div>
-      <div class="buyer">${it.buyer ? `<span>Buyer</span> ${esc(it.buyer)}` : "&nbsp;"}</div>
+      <div class="buyer">${it.note ? esc(it.note) : it.buyer ? `<span>Buyer</span> ${esc(it.buyer)}` : "&nbsp;"}</div>
     </div>`
   }
   return `<!doctype html><html><head><meta charset="utf-8"><style>
@@ -482,10 +490,10 @@ h1 em{font-style:normal;color:#E03A2F}
 footer{display:flex;justify-content:space-between;font-family:Mono,monospace;font-size:16px;color:#BFC0BF}
 footer b{color:#fff;font-weight:400}
 </style></head><body><div class="bg"></div><div class="stripe"></div><div class="wrap">
-<header><div><h1>Top sales <em>this week</em></h1><div class="sub">${md(from)} – ${md(now)} · the 10 biggest sales of the last 7 days · USD</div></div>
+<header><div><h1>${head ? head.title : "Top sales <em>this week</em>"}</h1><div class="sub">${head ? esc(head.sub) : `${md(from)} – ${md(now)} · the 10 biggest sales of the last 7 days · USD`}</div></div>
 <img class="logo" src="data:image/png;base64,${logo}"></header>
 <div class="grid">${items.map(card).join("")}</div>
-<footer><span><b>rippackscity.com/insights/top-sales</b></span><span>@RipPacksCity</span></footer>
+<footer><span><b>${head ? esc(head.url) : "rippackscity.com/insights/top-sales"}</b></span><span>@RipPacksCity</span></footer>
 </div></body></html>`
 }
 
@@ -604,6 +612,7 @@ async function main() {
   if (slot === "mon") return monMain(out, outDir)
   if (slot === "big") return bigMain(out, outDir)
   if (slot === "wed") return wedMain(out, outDir)
+  if (slot === "sealed") return sealedMain(out, outDir)
   if (slot !== "sun") {
     out.warnings.push(`no image template for slot ${slot} yet — post the text with its link card`)
     console.log(JSON.stringify(out, null, 2))
@@ -1100,6 +1109,53 @@ async function bigMain(out, outDir) {
 
 // One image, 10 cards. A name or set too long for its card is ellipsized; a card pushed off the
 // canvas fails loudly as on Sunday.
+// --slot sealed --items <file.json> (2026-12-21): the /sealed launch image, in the top-sales layout.
+// Items are passed in, checked by hand against the live board — there is no public sealed JSON API yet:
+//   [{ game, title, sub, market_usd, msrp_usd, vs_msrp_pct, priced_on, image_url }]
+// Rules: only MSRPs whose source is verified (the board's own rule); every item is on the image.
+async function sealedMain(out, outDir) {
+  const file = arg("items")
+  if (!file) throw new Error("--slot sealed needs --items <file.json>")
+  const rows = JSON.parse(readFileSync(resolve(file), "utf8"))
+  const imgs = await Promise.all(
+    rows.map(async (r) => (await imageData(String(r.image_url ?? "").replace(/_200w\.jpg$/, "_400w.jpg"))) ?? (await imageData(r.image_url))),
+  )
+  const items = rows.map((r, i) => {
+    if (!imgs[i]) out.warnings.push(`no image for #${i + 1} ${r.title}`)
+    return { rank: i + 1, collection: r.game, title: r.title, set: `${r.sub} · MSRP ${usd(r.msrp_usd)}`, price: usd(r.market_usd), note: `+${Math.round(r.vs_msrp_pct)}% vs MSRP`, img: imgs[i] ? String(imgs[i]) : null, padded: false }
+  })
+  out.items = items.map(({ img, ...it }) => it)
+  const pricedOn = rows.map((r) => r.priced_on).filter(Boolean).sort().pop()
+  const fonts = {
+    barlow: (await asset("public/fonts/BarlowCondensed-Black.ttf")).toString("base64"),
+    mono: (await asset("public/fonts/ShareTechMono-Regular.ttf")).toString("base64"),
+  }
+  const logo = (await asset("public/rip-packs-city-logo-320.png")).toString("base64")
+  const browser = await launchChromium()
+  try {
+    const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2 })
+    const pg = await ctx.newPage()
+    const head = { title: "Sealed <em>vs MSRP</em>", sub: `TCGplayer market price${pricedOn ? ` on ${pricedOn}` : ""} vs launch price · the 10 furthest above · USD`, url: "rippackscity.com/sealed" }
+    await pg.setContent(salesPage({ items, fonts, logo, now: new Date(), head }), { waitUntil: "load" })
+    await pg.evaluate(() => document.fonts.ready)
+    await pg.evaluate(() => {
+      for (const b of document.querySelectorAll(".name, .buyer")) {
+        let px = parseFloat(getComputedStyle(b).fontSize)
+        while (b.scrollWidth > b.clientWidth + 1 && px > 9) { px -= 0.5; b.style.fontSize = px + "px" }
+      }
+    })
+    const cut = await pg.evaluate(() => [...document.querySelectorAll(".name, .buyer")].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent))
+    if (cut.length) out.warnings.push(`text still cut off: ${cut.join(" | ")}`)
+    const path = join(outDir, "sealed-vs-msrp.png")
+    await pg.screenshot({ path })
+    out.images.push(path)
+    await ctx.close()
+  } finally {
+    await browser.close()
+  }
+  console.log(JSON.stringify(out, null, 2))
+}
+
 async function monMain(out, outDir) {
   const items = await topSalesItems(out.warnings)
   out.items = items.map(({ img, ...it }) => it)

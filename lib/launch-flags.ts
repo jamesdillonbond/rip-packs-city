@@ -89,7 +89,7 @@ export const GACHA_ONCHAIN_PUBLIC = true
  * and so cannot read a server env var. Keep the two in step: turning the env var off without flipping this to
  * `false` leaves links to a 404.
  *
- * Flipped `true` 2026-12-21 ~10:50 AM PT, after the page went public ~10:02 AM PT (Trevor: "Yes do it all").
+ * Flipped `true` 2026-12-21 ~11:13 AM PT, after the page went public ~10:02 AM PT (Trevor: "Yes do it all").
  * Rollback: set back to `false` + push (and remove the env var to hide the page itself).
  */
 export const SEALED_PUBLIC = true

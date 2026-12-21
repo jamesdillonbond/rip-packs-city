@@ -107,3 +107,11 @@ export function shapeSealedRow(r: Record<string, unknown>, meta: Map<string, Sea
   }
 }
 
+export type SealedTopRow = { game: SealedGame; row: SealedPublicRow }
+
+/** The n products furthest above their launch price, across several games' boards (the /sealed share card). PURE. */
+export function topAboveMsrp(boards: Array<{ game: SealedGame; rows: readonly SealedPublicRow[] }>, n = 3): SealedTopRow[] {
+  const all: SealedTopRow[] = []
+  for (const b of boards) for (const row of b.rows) if (row.spread_pct != null && row.spread_pct > 0) all.push({ game: b.game, row })
+  return all.sort((a, b) => (b.row.spread_pct as number) - (a.row.spread_pct as number)).slice(0, n)
+}

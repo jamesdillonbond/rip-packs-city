@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { cache } from "react"
-import { OG_INHERITED } from "@/lib/seo"
+import { OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo"
 import SealedPublicBoard from "@/components/sealed/SealedPublicBoard"
 import { fetchSealedLaunchStatus, fetchSealedPublicBoard, isSealedBoardPublic } from "@/lib/sealed/public-board"
 import { SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
@@ -39,7 +39,8 @@ export async function generateMetadata(props: { searchParams: Promise<{ game?: s
     title,
     description,
     alternates: { canonical: `${SITE}/sealed` },
-    openGraph: { ...OG_INHERITED, title, description, url: `${SITE}/sealed`, siteName: "Rip Packs City", type: "website", images: [{ url: `${SITE}/api/og/default`, width: 1200, height: 630, alt: "Rip Packs City" }] },
+    openGraph: { ...OG_INHERITED, title, description, url: `${SITE}/sealed`, siteName: "Rip Packs City", type: "website", images: [{ url: `${SITE}/api/og/sealed`, width: 1200, height: 630, alt: "Sealed: market vs MSRP — Rip Packs City" }] },
+    twitter: { ...TWITTER_INHERITED, title, description, images: [`${SITE}/api/og/sealed`] },
   }
 }
 
