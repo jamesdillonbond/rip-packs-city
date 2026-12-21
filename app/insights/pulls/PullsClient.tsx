@@ -167,7 +167,7 @@ export default function PullsClient({ initialBoard, initialFailed = false }: Pro
 
             <p style={{ color: "var(--rpc-text-muted)", fontSize: 12, lineHeight: 1.5, marginTop: 28 }}>
               How it works: a rip&apos;s value is what its pulls are worth now. Its rank compares it with every opened pack of the same
-              drop we have valued; drops with fewer than 20 valued openings are not ranked. The pack price is the drop&apos;s price where
+              drop we have valued, with ties counted as half; drops with fewer than 20 valued openings, or where every opening pulls the same value, are not ranked. The pack price is the drop&apos;s price where
               we hold it, otherwise the pack&apos;s current market price, and the card says which. Only opened packs appear here.
             </p>
           </>

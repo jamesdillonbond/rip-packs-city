@@ -22,7 +22,7 @@ other opened pack of the same drop.
 All three are service_role only; routes read through `supabaseAdmin` via `lib/insights/pulls-board.ts`.
 
 Rules the surfaces hold (pinned in `__tests__/pulls-board.test.ts` and `__tests__/component-PullsClient.test.tsx`):
-- **Rank** = share of the drop's valued opens this rip beat (`_pulls_pct`). NULL under 20 valued opens — never "Top 100 %".
+- **Rank** = share of the drop's valued opens this rip beat (`_pulls_pct`), ties counted half (midrank, since `20261221010616`). NULL under 20 valued opens, and NULL when every percentile point of the drop is equal (222 of 1,069 ranked drops on 12-20, e.g. Golazos "Joaquin Farewell": every opening a $0.15 common — those rips used to read "Better than 0%") — never "Top 100 %".
 - **Value** is CURRENT FMV (the `pull_value_usd` basis since `20260913032000`), not value at open. The page says so.
 - **Pack price** is the drop's retail when held, else the pack's current market price (`price_kind`); the card says
   "drop price" or "pack price now". Measured 12-20: only ~11 % of a week's Top Shot rips have a drop retail.
