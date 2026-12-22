@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~10:08 PM PT · Claude Code cloud · 🗄 migration — panini_sales_ingest rewrites a re-seen sale only when it learns something (Trevor: "Keep going and doing all you can")
+
+- **Why:** at 10:02 PM PT a Panini player-page sales read (`lib/panini/player-sales.ts`) was reading `panini_sales` for 25 s. The ingest's `ON CONFLICT DO UPDATE SET last_seen_at = now(), …` rewrote ~197k of ~205k offered sales a day (pipeline_runs, 24 h). That's 8.83 M updates on 1.36 M rows, 56 % non-HOT, and the heap is only 34.7 % all-visible. Nothing reads `panini_sales.last_seen_at`.
+- **What:** the DO UPDATE gains a WHERE. A row is rewritten only when it gains buyer/seller/tx_hash/sale_kind, when a seed becomes `nft_sales_data`, or when its stamp is >30 d old. The payload adds `unchanged`. **`extra.sales_history_refreshed` on panini-ingest falls from ~197k/day to only the rows that changed. That is expected, not a stall.**
+- **Proof before apply:** a rollback-only temp copy on 5 real keys returned call 1 refreshed 3 / unchanged 1 / new 1, and the same call again refreshed 0 / unchanged 5.
+- **Revert:** re-apply the function body from `20261127232143_audit_20261127_panini_sales_ingest_catalog_fallback.sql`.
+- **Watch (night pass):** `pg_stat_user_tables.n_tup_upd` on panini_sales should grow ≪197k/day. `relallvisible/relpages` should rise after the next autovacuum. panini-ingest runs should stay ok with `sales_history_new` unchanged in scale.
+
 ### 2026-12-21 · ~10:00 PM PT · Claude cloud chat · 🗄 migrations + 🖥 code — The quiet refresh asks "has anything changed?" before re-reading a list (Trevor: "Keep going")
 
 - **Found in Trevor's Chrome:** the ~9:05 PM refresh worked on `/dashboard/history` (second read at 130 s, 1.3 s) but on `/dashboard/packs` its re-read took 21 s and 503'd during the IO spell. The list stayed up as designed, but re-reading ~72k blocks every 2 minutes was the wrong cost.
