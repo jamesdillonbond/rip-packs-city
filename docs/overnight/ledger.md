@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~5:05 PM PT · Claude cloud thread · 📄 docs + script — "Sealed below MSRP" follow-up post draft (Trevor: "Keep going")
+
+- `scripts/social/x-image.mjs --slot sealed --below [--sub …]`: mirror-image layout ("Sealed below MSRP", signed % notes, `sealed-below-msrp.png`); the launch layout's selection line moved to the same `--sub` default.
+- Draft + image + items in `docs/social/posts/2026-12-22-sealed-below/` (not posted; Trevor posts). Two prices checked against TCGplayer's price API.
+- Revert: `git revert` the commit after this ledger commit.
+
 ### 2026-12-21 · ~4:57 PM PT · Claude cloud thread · 🖥 code — /sealed "Below MSRP" view, `?sort=` deep links (Trevor: "Keep going")
 
 - New view tab **Below MSRP**: released products with a verified MSRP selling under it, furthest below first; pre-orders and no-MSRP rows left out; an empty view says so in words (`sealed-none-in-view`). `components/sealed/SealedPublicBoard.tsx`.
