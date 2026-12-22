@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 ~8:30 PM PT — /sealed product pages in the sitemap (segment 12)
+- **DB (applied, 20261222041947):** view `sealed_sitemap_products` (security_invoker, service_role only) — board product types priced $5+ in the last 14 days, with the latest read date. ~3.0k rows over all games today. Revert: `DROP VIEW public.sealed_sitemap_products;`
+- **Code:** `lib/sitemap-data.ts` adds `SEALED_SEGMENT = 12` → `/sitemap/12.xml` lists `/sealed/<id>` for the games launched on /sealed only (switch off or nothing launched → empty; a failed launch read or page throws, never a partial set). Tests re-pinned (index now 13 children). Revert: revert this commit (code first, then drop the view).
+
 ### 2026-12-21 · ~7:45 PM PT · Claude cloud chat · 🗄 migration + 🖥 code — A sold pack shows at the top of the Sold tab ~2 min after it sells (Trevor: "Why does it take so long for sold packs to show up on my profile?" / "Yes do it all")
 
 - **Why:** Atlas pack sales land in ~1.6 min (p95 2.1, 7 d, 5,532 Top Shot sales), but `block_time` = the LISTING, so the history sorted a new sale under its listing date until the on-chain row arrived (15-min worker: p50 8, p95 15, max 49 min).
