@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 ~9:17 PM PT — /sealed "Moved this week" view; 7d/30d moves bounded to a real window
+- **DB (applied, 20261222050540):** `get_sealed_board_view` (live body md5-verified equal to 20261222032419 first) gains view `change7`: moves of 5%+ either way against a read 7–10 days back, only products with a listing within 1.5× market (drops one-sale jumps such as the XY box at $10,500 with the cheapest listing $30,000), biggest first — 92 Pokémon, ~63 Magic today. The board's 7d / 30d figures now need a read 7–10 / 30–37 days back (before: the newest read at least that old, however old — ~20 7d and ~70 30d figures were measured over months). Revert: re-apply the body of 20261222032419.
+- **Code:** view in `lib/sealed/public-board-shape.ts` + `components/sealed/SealedPublicBoard.tsx` (rows show "±x% this week"); product-page moves bounded too (`summarizeSealedHistory`: 7+3, 30+7, 90+14, 365+30 days; archive reads are weekly, p99 gap 14); concierge list `moved_this_week`. Revert: revert this commit, then the DB.
+
 ### 2026-12-21 · ~9:20 PM PT · Claude cloud chat · 📏 MEASURED + 🗄 data — concierge replay: stay on Sonnet 5.5 (Trevor: "Yes do it all")
 
 - 48 calls, 5.5 medium vs 5.6 medium vs 5.6 low. 5.6 repeated a possibly stale $250 Panini ask as current 4 of 4 times where 5.5 checked and warned 2 of 2; 5.6 medium was also slower in total (158 s vs 123 s, from tool waits). Numbers and the retry conditions: docs/reference/concierge.md, 2026-12-21.
