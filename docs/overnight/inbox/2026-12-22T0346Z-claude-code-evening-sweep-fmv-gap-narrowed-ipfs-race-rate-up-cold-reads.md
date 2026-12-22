@@ -51,3 +51,9 @@ Three production changes, each with a ledger entry (~10:08, ~10:11, ~10:18 PM PT
 
 **For Trevor (one statement, raises the destructive prompt so I did not run it):** `idx_panini_sales_edition_sold` (118 MB) is now redundant. Every query it served has the same leading keys on the new index. Before dropping it, check that `pg_stat_user_indexes.idx_scan` for it has stopped growing (read 81,765,377 at ~10:05 PM PT). Then run:
 `DROP INDEX CONCURRENTLY public.idx_panini_sales_edition_sold;`
+
+### Follow-up (~10:40 PM PT): confirmed, plus two candidates found by grepping the expression
+
+- **Confirmed:** `panini_sales.n_tup_upd` was 8,829,041 at 10:10 PM and still 8,829,041 at 10:40 PM PT, so **0 updates in 30 min** (was ~8k/h). The ingest ran throughout.
+- **Candidate, NOT changed: `topshot_atlas_market_events`** (689 MB, 2.36 M rows). `atlas_market_upsert_events` has the same unconditional `DO UPDATE … last_seen_at = now()`, and the table shows 57.5 M updates, **0 % HOT**. But here `last_seen_at` is **load-bearing**: 16 functions read it (listing verify/settle, `sync_cached_listings_from_atlas`, `get_topshot_listings_by_serial`, alert deals, the prune) plus `v_rpc_trust_health`. Throttling it would change listing freshness on a change-only feed. It needs those readers' contract read first. Do not copy the Panini fix blindly.
+- **Candidate, NOT changed: `panini_card_serials`** (10 GB, 8.0 M rows, 64 M updates, **2 % HOT**). In 24 h the panini-ingest route bulk-upserted 1.13 M serial rows (`extra.serials`) and applied 158k sale prices (`extra.sales_applied`). Whether those writes are no-ops can't be measured from the table, because every row's stamp changes on each write. Lever: a differential upsert (R101 v2: offer only rows whose fields changed). The per-sale `update` uses `last_sale_at.lte.<sold_at>`, so re-applying the same sale rewrites an identical row. Owner: any session with a measured before/after.
