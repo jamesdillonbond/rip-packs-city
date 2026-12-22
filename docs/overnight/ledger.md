@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 ~10:14 PM PT — /sealed/set/<group id>: one page per set, linked and in the sitemap
+- **DB (applied, 20261222060213):** `get_sealed_board_view` gains `p_group_id bigint DEFAULT NULL` (5-arg dropped and 6-arg created in one transaction; the live app's 5-arg named call resolves to it — verified on the live board after apply). Body otherwise the 20261222054336 body (live md5-verified first). `sealed_sitemap_products` gains `group_id`. Revert: drop the 6-arg function and re-apply 20261222054336; re-apply the view from 20261222041947.
+- **Code:** `lib/sealed/set-page.ts` (reader, cached like the board, failed read never cached) and `app/sealed/set/[groupId]/page.tsx` (every board-type product of the set: market, MSRP where verified, % vs MSRP, 7d/30d; gated like the board; a set with no priced product is 404; a failed read says so). Product pages link the set (name and "Every sealed product in …"). Sitemap segment 12 adds one URL per set. Public through the existing `/<segment>/set/<slug>` proxy rule (pinned in the proxy test). Revert: revert this commit.
+
 ### 2026-12-21 · ~10:11 PM PT · Claude Code cloud · 🗄 migration — panini_sales gets the moments autovacuum override, so its visibility map recovers once the churn is gone
 
 - **Why:** the ~10:08 PM entry stops ~197k/day no-op rewrites. That also removes the dead rows that were the table's only autovacuum trigger (default 20 % of 1.36 M ≈ 272k). With ~8k inserts/day it would rarely vacuum, so the 34.7 % all-visible heap behind the Panini player read would stay cold.
