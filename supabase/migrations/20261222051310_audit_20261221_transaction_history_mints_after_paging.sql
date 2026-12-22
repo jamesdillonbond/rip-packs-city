@@ -16,16 +16,6 @@ DO $assert$ BEGIN
   END IF;
 END $assert$;
 
-CREATE OR REPLACE of an existing fn; ACL preserved, verified has_function_privilege anon=false 2026-12-21.
--- Revert: re-apply get_wallet_transaction_history from 20261215031708_audit_20261214_wallet_chain_mints_and_trade_ins.sql.
-
-DO $assert$ BEGIN
-  IF (SELECT md5(prosrc) FROM pg_proc WHERE proname = 'get_wallet_transaction_history' AND pronamespace = 'public'::regnamespace)
-     NOT IN ('18db10c84df1b0a9d57bfafc2cde2937', '35577fd6ffb4020966e6d13e2d4c1612') THEN
-    RAISE EXCEPTION 'get_wallet_transaction_history drifted -- re-read the live body before replacing';
-  END IF;
-END $assert$;
-
 CREATE OR REPLACE FUNCTION public.get_wallet_transaction_history(p_wallet text, p_limit integer DEFAULT 50, p_offset integer DEFAULT 0, p_kind text DEFAULT NULL::text)
 RETURNS jsonb
 LANGUAGE plpgsql
