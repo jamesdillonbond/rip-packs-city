@@ -17,3 +17,16 @@ The largest wallet in `wallet_holdings_snapshot` (52,120 Top Shot Moments):
 3. If it 500s at 25 s on a quiet minute: the lever is a per-wallet precompute of this RPC's jsonb (the snapshot-ladder pattern: serve last-good, refresh in the background), not a larger budget. The 30 s service_role ceiling is the hard limit.
 
 Also counted that afternoon: `/api/wallet-summary` has the same warm/cold shape (0.95 s / 17.9 s). It already has a 20 s bound and a 6 h stale window by design, so it was left alone.
+
+## Re-check, 6:30 PM PT (spell easing: 1 of 4 active backends in IO wait)
+
+| request | result |
+|---|---|
+| 1 (cold) | **200 in 19.9 s**, full intel (the old 8 s bound would have failed it) |
+| 2 (seconds later) | **500 at 25.5 s** (`read exceeded 25000ms`, region `cle1`) |
+| SQL `EXPLAIN` straight after | 3.06 s (478k hit, 3.7k read) |
+| 3–5 | **200 in 2.1 / 2.0 / 1.6 s** |
+
+- **Partly resolved:** outside the spell the bound now answers this wallet, cold and warm, in 4 of 5 requests.
+- ⚠ **Unexplained:** request 2 ran with the cache warm from request 1 and still exceeded 25 s. Nothing was still running afterwards (`pg_stat_activity` empty for the function); pgss for the PostgREST form reads mean 640 ms, max 29.9 s over 16,957 calls. Untested candidates: a PostgREST pool wait, or the 5.6k-block temp spill under the API role's `work_mem`.
+- **Next:** watch the `read exceeded 25000ms` count for this route over 24 h (Vercel runtime errors). If it repeats outside the spells, the precompute in "The re-check" step 3 is the lever.
