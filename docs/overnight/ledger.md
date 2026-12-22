@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~5:13 PM PT · Claude cloud thread · 🖥 code + 🗄 data — /sealed: Pokémon launches (no-US-MSRP products leave the launch bar's denominator) (Trevor: "We need to keep dialing in this feature")
+
+- **Data:** migration `20261222010825_audit_20261221_sealed_pokemon_no_us_msrp_tags` tags Pokémon products with NO US launch price as `msrp_source = 'NO US MSRP …'`: UK-only half booster boxes, Costco / Sam's Club bundles, and the Black Bolt / White Flare / Ascended Heroes "Booster Bundle Display" (no such item on the PHD sheets). 13 in the 24-month core window, 41 overall. Revert: `UPDATE sealed_products SET msrp_source = NULL WHERE game='pokemon' AND msrp_source LIKE 'NO US MSRP%'`.
+- **Code:** `sealedLaunchCoverage` drops `hasNoUsMsrp` rows from the denominator (`lib/sealed/public-board-shape.ts`). Pokémon: 44 verified of 57 = 77 % ≥ 75 % → shows on /sealed (first tab, the default) once this deploys. Copy updated (insights hub card, llms.txt, concierge tool description).
+- Pokémon board checked before shipping: every shown MSRP is PHD-sheet or Pokémon Center sourced; Flowing Fists (2027-02-06) rows render as pre-orders.
+- Revert (code): `git revert` the code commit after this ledger commit; Pokémon then drops off /sealed at the next request.
+
 ### 2026-12-21 · ~5:05 PM PT · Claude cloud thread · 📄 docs + script — "Sealed below MSRP" follow-up post draft (Trevor: "Keep going")
 
 - `scripts/social/x-image.mjs --slot sealed --below [--sub …]`: mirror-image layout ("Sealed below MSRP", signed % notes, `sealed-below-msrp.png`); the launch layout's selection line moved to the same `--sub` default.
