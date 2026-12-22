@@ -140,6 +140,9 @@ const PATTERN_PARAM_VALUES = {
   // 2026-12-20 (Pulls feed): a rip page 404s a malformed pack id before any read; a numeric id reaches
   // get_public_pack_rip, which fails here, so the page must render its degraded notice — never a 404 for an outage.
   "/insights/pulls/[collection]/[pack]": { pack: "1" },
+  // 2026-12-21 (sealed set pages): isSealedSetId() is 1-9 digits > 0, so a numeric TCGCSV group id reaches the
+  // launch-status + set reads, which fail here; the page must answer < 500 (degraded or 404), never crash.
+  "/sealed/set/[groupId]": { groupId: "1" },
 }
 
 /** Collection ids from the registry itself — never a hand-kept list (a list
