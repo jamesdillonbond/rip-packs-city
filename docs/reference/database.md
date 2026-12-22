@@ -2693,6 +2693,8 @@ re-derive before quoting.
 ### The differential upsert (R101 v2)
 
 - ⚠ **A differential upsert (`ON CONFLICT DO UPDATE … WHERE row IS DISTINCT FROM EXCLUDED`) WRITES the delta but PROBES every offered row** — 55k probes to write ~60 were ~700k of a tick's 927k buffers. LEFT JOIN the target first (cast to ITS types) and offer only the delta: −79 %/call (R101 v2, database.md).
+- ⚠ **The opposite case: an upsert whose DO UPDATE has NO WHERE and stamps `last_seen_at = now()` REWRITES every re-seen row** (2026-12-21, `panini_sales_ingest`). ~197k of ~205k offered rows a day were rewritten with nothing changed: 8.8 M updates on 1.36 M rows, 56 % non-HOT, 35 % all-visible. **The tell: the function's `refreshed` count ≈ its `valid` count.** Fix: `WHERE` the row learns a field, or the stamp is old (`20261222060743`), and grep the stamp's READERS first (none here).
+- ⛔ **Removing that churn also removes the table's only AUTOVACUUM TRIGGER** (the dead rows), so its visibility map stops recovering. Ship the `moments` override in the same pass (`20261222061136`: 34.7 % → 100 % all-visible within a minute). Then check the hot read is actually INDEX-ONLY. A read selecting columns the index lacks pays a heap fetch per row at any visibility (`20261222061754` INCLUDE cover: 7,013 → 3,554 buffers).
 
 ### `apply_migration`'s PGRST002 burst
 
