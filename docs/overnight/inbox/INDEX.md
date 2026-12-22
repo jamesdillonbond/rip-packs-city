@@ -1,4 +1,4 @@
-# Inbox index — 808 live filings
+# Inbox index — 809 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,8 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-22 — 5 filings
+## 2026-12-22 — 6 filings
 
+- [Daytime monitor 12-22 8:33 AM PT — candy_house_wallet_candidates still BREACH 2: last night's pair retired, two NEW same-batch wallets (6Ay4rd…, 7BunAx…) unreviewed](2026-12-22T1635Z-rpc-daytime-monitor-8-33-am-pt-candy-house-wallet-candidates-still-2-two-new-wallets.md)
 - [Daytime monitor 12-21 8:33 PM PT — trust BREACH candy_house_wallet_candidates = 2 (two new Candy wallets to review); IO spell still on at 8:34 PM PT, 6+ hours (symptom)](2026-12-22T0434Z-rpc-daytime-monitor-8-33-pm-pt-candy-house-wallet-candidates-breach-2-and-io-spell-six-hours.md)
 - [Claude Code 12-21 7:46 PM PT — evening sweep: Top Shot FMV published-vs-naive gap narrowed 0.044 → 0.027 (trigger not met); ipfs-media race line ~45× its recorded rate, still harmless; tc-report / set-activity / pack-lifecycle timeouts are cold IO, plans fine](2026-12-22T0346Z-claude-code-evening-sweep-fmv-gap-narrowed-ipfs-race-rate-up-cold-reads.md)
 - [Daytime monitor 12-21 5:33 PM PT — #251 watch tripped on one never-queued offer_fill sale (12:27 PM PT run); IO spell still on at 5:34 PM PT (symptom)](2026-12-22T0135Z-rpc-daytime-monitor-5-33-pm-pt-parallel-on-base-watch-one-unqueued-offer-fill-and-io-spell-continuing.md)
