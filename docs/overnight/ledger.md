@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 1:09 PM PT — 🗄 DB — two more Candy legacy-migration wallets reviewed as `collector` (Claude Code cloud, attended: "Keep going")
+- **Why (inbox 2026-12-22T1635Z):** `candy_house_wallet_candidates` stayed at BREACH 2 after the 12-21 pair was retired, now for `6Ay4rd…` (541 rows) and `7BunAx…` (573 rows). Both were first seen in the same 12-21 1:57 PM PT census pass.
+- **Evidence:** GHA run 51169704828 sampled 24 transactions per wallet: every one was a Core CreateV2 mint into the wallet, fee paid by Candy `2K9BZn`, 0 signed by the wallet, within 7:23–7:36 AM PT 12-21. The control in the same run (`3k82D7…`, reviewed 12-21) reproduced its 568 signatures and 24/24 CreateV2. The filing's falsifier (wallet-signed transfers in) is not met.
+- **Shipped:** migration `20261222210854_audit_20261222_candy_wallet_reviews_12_21_batch_remainder` inserts the two reviews, with a guard against re-review. Not run by hand during the IO spell: job 1014 retires them at 7:49 AM PT 12-23. **Watch:** the arm reads 0 after that run.
+- **Revert:** `DELETE FROM public.candy_wallet_reviews WHERE wallet_address IN ('6Ay4rdbze7KwBccCa216pD495zP7DvV5CvhX9WiHisZL','7BunAxfPHtjZQNcFMjFoGvczSv37ybSq7coMSM9A4ZbH');`
+
 ### 2026-12-22 · 1:04 PM PT — 🔧 script — `candy-wallet-origin-trace`: a null transaction is a fetch error, not a dropped sample (Claude Code cloud, attended: "Keep going")
 - **Why:** with the listing fixed (control `3k82D7…` read 568 again, from `api.mainnet-beta`; publicnode answered empty), every wallet printed `sampled: 0` with `fetch_errors: 0`. `getTransaction` returning null was dropped by `if (tx)` and never counted, so a trace with no evidence looked clean.
 - **Shipped:** `getTransaction` falls through to the next node on null, and a miss on every node is counted in `fetch_errors`. Read-only script.
