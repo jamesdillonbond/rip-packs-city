@@ -16,9 +16,9 @@ const RPCS = ["https://solana-rpc.publicnode.com", "https://api.mainnet-beta.sol
 const SAMPLE = Number(process.env.SAMPLE ?? 24)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-async function rpc(method, params) {
+async function rpc(method, params, urls = RPCS) {
   let last = "no rpc"
-  for (const url of RPCS) {
+  for (const url of urls) {
     for (let attempt = 0; attempt < 4; attempt++) {
       try {
         const res = await fetch(url, {
@@ -39,18 +39,29 @@ async function rpc(method, params) {
   throw new Error(`${method}: ${last}`)
 }
 
+// 2026-12-22: an EMPTY first page is not "this wallet has no history". A wallet the
+// census saw holding cards has at least one signature, so an empty answer is a node
+// that would not serve the history (12-22: two traces read 0 for a wallet that read
+// 568 on 12-21, and printed listing_complete:true). Ask the next node; if every node
+// answers empty, report the listing as UNVERIFIED, never as complete.
 async function allSignatures(address) {
-  const out = []
-  let before
-  for (let page = 0; page < 20; page++) {
-    const opts = { limit: 1000 }
-    if (before) opts.before = before
-    const res = await rpc("getSignaturesForAddress", [address, opts])
-    out.push(...res)
-    if (res.length < 1000) return { sigs: out, complete: true }
-    before = res[res.length - 1].signature
+  const emptyOn = []
+  for (const url of RPCS) {
+    const out = []
+    let before
+    for (let page = 0; page < 20; page++) {
+      const opts = { limit: 1000 }
+      if (before) opts.before = before
+      const res = (await rpc("getSignaturesForAddress", [address, opts], [url])) ?? []
+      out.push(...res)
+      if (res.length < 1000) break
+      before = res[res.length - 1].signature
+      if (page === 19) return { sigs: out, complete: false, rpc: url, emptyOn }
+    }
+    if (out.length > 0) return { sigs: out, complete: true, rpc: url, emptyOn }
+    emptyOn.push(url)
   }
-  return { sigs: out, complete: false }
+  return { sigs: [], complete: false, rpc: null, emptyOn }
 }
 
 function classify(tx, wallet) {
@@ -74,7 +85,7 @@ function classify(tx, wallet) {
 }
 
 async function trace(wallet) {
-  const { sigs, complete } = await allSignatures(wallet)
+  const { sigs, complete, rpc: rpcUsed, emptyOn } = await allSignatures(wallet)
   const times = sigs.map((s) => s.blockTime).filter(Boolean)
   // Sample evenly across the whole history, oldest included.
   const pick = []
@@ -99,6 +110,8 @@ async function trace(wallet) {
     wallet,
     signatures: sigs.length,
     listing_complete: complete,
+    listing_rpc: rpcUsed,
+    empty_on: emptyOn,
     first_pt: times.length ? new Date(Math.min(...times) * 1000).toLocaleString("en-US", { timeZone: "America/Los_Angeles" }) : null,
     last_pt: times.length ? new Date(Math.max(...times) * 1000).toLocaleString("en-US", { timeZone: "America/Los_Angeles" }) : null,
     span_min: times.length ? Math.round((Math.max(...times) - Math.min(...times)) / 60) : null,
