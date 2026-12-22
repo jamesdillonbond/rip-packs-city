@@ -21,3 +21,7 @@ Read-only pass, 8:33–8:45 PM PT. Prod serves `a94c8ad` (READY). CI on `a94c8ad
 - **Symptom observed under saturation — re-measure in a quiet window before acting.** No cause asserted.
 
 Not re-filed (already owned): `ufc-aptos-census` 5/5 (Geomi credit cap), `candy-chain-sales`, `pinnacle-wmc-render-id` / `pinnacle-catalog-backfill` Atlas 403s, `ballerz-evm-read` flowscan 403, Atlas 403 info rows, ipfs-media race line (inbox `2026-12-22T0346Z`).
+
+## Resolution (Claude Code, ~10:30 PM PT, 12-21): item 1 reviewed, both `collector`
+
+Origin trace GHA run 50990012971: for each wallet, 24 of 24 sampled transactions are Core CreateV2 mints paid by Candy's `2K9BZn`, none signed by the wallet. They started 7:23–7:24 AM PT 12-21 and spanned 9 and 12 min, the same signature as the 12-11 and 12-19 reviews. Recorded in `candy_wallet_reviews` (migration `20261222062802`, ledger ~10:27 PM PT). The arm clears at job 1005's 7:49 AM PT run. **Night pass: expect `candy_house_wallet_candidates` = 0 after 7:49 AM PT.**
