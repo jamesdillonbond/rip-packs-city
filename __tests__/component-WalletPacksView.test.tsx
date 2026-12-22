@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { render, cleanup, waitFor, fireEvent } from "@testing-library/react"
-import WalletPacksView from "@/components/packs/WalletPacksView"
+import { render, cleanup, waitFor, fireEvent, act } from "@testing-library/react"
+import WalletPacksView, { PACKS_REFRESH_MS } from "@/components/packs/WalletPacksView"
 
 // Drives the collection-scoped Packs body: the wallet-resolution gate (no wallet
 // → CTA, no fetch), the auth-required 401/403 branch (pack P&L is signed-in), the
@@ -551,5 +551,69 @@ describe("WalletPacksView", () => {
     const { findByText } = render(<WalletPacksView collection="nba-top-shot" />)
     const link = await findByText("NBA Top Shot pack (no pack NFT, reconstructed)")
     expect(link.getAttribute("title")).toBeNull()
+  })
+
+  // Trevor 2026-12-21: a sold pack only appeared after a reload.
+  describe("quiet refresh", () => {
+    const visible = (hidden: boolean) => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden })
+      document.dispatchEvent(new Event("visibilitychange"))
+    }
+    const sold = (id: string, name: string) => ({ ...heldRow, pack_nft_id: id, pack_name: name, status: "sold" as const, has_sell: true, sell_price: 47 })
+    afterEach(() => {
+      vi.useRealTimers()
+      Reflect.deleteProperty(document, "hidden")
+    })
+
+    async function mount(second: () => Promise<Response>) {
+      ownerKey = "0xowner"
+      window.history.replaceState(null, "", "/?packs_view=sold")
+      vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setInterval", "clearInterval", "Date"] })
+      let reads = 0
+      const outcomes: string[] = []
+      vi.stubGlobal("fetch", routeFetch({
+        summary: () => res(200, summaryBody),
+        history: () => (++reads === 1 ? res(200, { packs: [sold("1", "Old Sale")], total_count: 1 }) : second()),
+        soldOutcomes: (u) => { outcomes.push(u); return res(200, { packs: [] }) },
+      }))
+      const view = render(<WalletPacksView collection="nba-top-shot" />)
+      await view.findByText("Old Sale")
+      return { view, reads: () => reads, outcomes }
+    }
+
+    it("shows a new sale without a reload, and never blanks the list while it reads", async () => {
+      let release!: (r: Response) => void
+      const { view, reads } = await mount(() => new Promise((r) => { release = r }))
+      await act(async () => { vi.advanceTimersByTime(PACKS_REFRESH_MS) })
+      expect(reads()).toBe(2)
+      expect(view.queryByText("Old Sale")).toBeTruthy()
+      await act(async () => { release(await res(200, { packs: [sold("2", "New Sale"), sold("1", "Old Sale")], total_count: 2 })) })
+      expect(await view.findByText("New Sale")).toBeTruthy()
+    })
+
+    it("a failed re-read keeps the rows and shows no error", async () => {
+      const { view, reads } = await mount(() => res(503, { error: "read timed out" }))
+      await act(async () => { vi.advanceTimersByTime(PACKS_REFRESH_MS) })
+      expect(reads()).toBe(2)
+      expect(view.queryByText("Old Sale")).toBeTruthy()
+      expect(view.queryByText("read timed out")).toBeNull()
+    })
+
+    it("reads nothing while the tab is hidden, and re-reads on return", async () => {
+      const { reads } = await mount(() => res(200, { packs: [sold("1", "Old Sale")], total_count: 1 }))
+      visible(true)
+      await act(async () => { vi.advanceTimersByTime(PACKS_REFRESH_MS * 3) })
+      expect(reads()).toBe(1)
+      await act(async () => { visible(false) })
+      expect(reads()).toBe(2)
+    })
+
+    it("an unchanged list does not re-read what the buyers pulled", async () => {
+      const { reads, outcomes } = await mount(() => res(200, { packs: [sold("1", "Old Sale")], total_count: 1 }))
+      await waitFor(() => expect(outcomes).toHaveLength(1))
+      await act(async () => { vi.advanceTimersByTime(PACKS_REFRESH_MS) })
+      expect(reads()).toBe(2)
+      expect(outcomes).toHaveLength(1)
+    })
   })
 })
