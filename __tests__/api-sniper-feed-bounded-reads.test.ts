@@ -123,7 +123,21 @@ describe("GET /api/sniper-feed — a hanging database read resolves into the deg
     expect(body.lastRefreshed).toBeNull()
   })
 
+  // 2026-12-21: the All Day FMV map is built ONLY for the GQL leg (its one reader, buildDeal), so
+  // these two cases turn that leg on with a one-node pool. Before, the map was built on every
+  // request and these ran with the leg off — pinning a degraded flag on a board that never read it.
+  const withAlldayGqlPool = () => {
+    vi.stubEnv("ALLDAY_MARKETPLACE_GQL", "1")
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      text: async () => "",
+      json: async () => ({ data: { searchMarketplaceEditions: { edges: [{ node: { id: "n1" } }], pageInfo: { endCursor: null, hasNextPage: false } } } }),
+    })))
+  }
+
   it("an All Day EDITIONS read that never settles is NAMED under the FMV source it gates", async () => {
+    withAlldayGqlPool()
     st.hangOn = new Set(["editions"])
     const body = await (await GET(get(ADQS))).json()
     expect(body.sourcesFailed).toContain("allday-fmv")
@@ -131,11 +145,23 @@ describe("GET /api/sniper-feed — a hanging database read resolves into the deg
   })
 
   it("a get_editions_latest_fmv chunk that never settles is NAMED", async () => {
+    withAlldayGqlPool()
     st.editions = { data: [{ id: "e1", external_id: "555" }], error: null }
     rpc.mockImplementation((name: string) => (name === "get_editions_latest_fmv" ? never() : Promise.resolve({ data: [], error: null })))
     const body = await (await GET(get(ADQS))).json()
     expect(body.sourcesFailed).toContain("allday-fmv")
     expect(body.degraded).toBe(true)
+  })
+
+  it("with the GQL leg off the FMV map is never read, so a hang there cannot slow or degrade the board", async () => {
+    // Production since 2026-09-28: the RPC path carries its own FMV. A hanging editions read and a
+    // hanging FMV helper must both go untouched — not timed out, not named.
+    st.hangOn = new Set(["editions"])
+    rpc.mockImplementation((name: string) => (name === "get_editions_latest_fmv" ? never() : Promise.resolve({ data: [], error: null })))
+    const body = await (await GET(get(ADQS))).json()
+    expect(rpc.mock.calls.map((c) => c[0])).not.toContain("get_editions_latest_fmv")
+    expect(body.sourcesFailed ?? []).not.toContain("allday-fmv")
+    expect(body.degraded).not.toBe(true)
   })
 
   // ── Controls ──────────────────────────────────────────────────────────────

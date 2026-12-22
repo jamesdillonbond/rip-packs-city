@@ -112,6 +112,12 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); delete process.env.ALLDAY_MARKETPLACE_GQL })
 
 describe("GET /api/sniper-feed — a failed source is never rendered as a quiet floor", () => {
+  // 2026-12-21: the All Day FMV map is built only when the GQL leg returned nodes (its one reader is
+  // buildDeal). The FMV-map cases below seed a one-node pool so the map's failure branches still run.
+  const oneNodePool = () => {
+    gqlBody = { data: { searchMarketplaceEditions: { edges: [{ node: { id: "n1" } }], pageInfo: { endCursor: null, hasNextPage: false } } } }
+  }
+
   it("healthy build: degraded false and sourcesFailed empty (no-change control)", async () => {
     const healthy = await GET(get(ADQS))
     expect(healthy.headers.get("Cache-Control")).toContain("s-maxage=90")
@@ -178,6 +184,7 @@ describe("GET /api/sniper-feed — a failed source is never rendered as a quiet 
   // once the EDITIONS read has produced ids — the fixture has to seed them, or
   // this case would pass for the wrong reason (no FMV read attempted at all).
   it("a failed All Day FMV map read is named", async () => {
+    oneNodePool()
     st.editions = { data: [{ id: "e1", external_id: "555" }], error: null }
     st.fmv = { data: [], error: { message: "canceling statement due to statement timeout" } }
     const body = await (await GET(get(ADQS))).json()
@@ -186,6 +193,7 @@ describe("GET /api/sniper-feed — a failed source is never rendered as a quiet 
   })
 
   it("a THROWN All Day FMV RPC is named (the catch, not the error branch)", async () => {
+    oneNodePool()
     // supabase-js RETURNS errors, but the network layer under it still throws,
     // and the two land in different branches. The case above pins the error
     // field; this one pins the catch on the SAME read.
@@ -197,6 +205,7 @@ describe("GET /api/sniper-feed — a failed source is never rendered as a quiet 
   })
 
   it("a failed All Day EDITIONS read is named — it gates the FMV lookup", async () => {
+    oneNodePool()
     st.editions = { data: [] as any[], error: { message: "upstream request timeout" } }
     const body = await (await GET(get(ADQS))).json()
     expect(body.sourcesFailed).toContain("allday-fmv")
@@ -204,6 +213,7 @@ describe("GET /api/sniper-feed — a failed source is never rendered as a quiet 
   })
 
   it("a THROWN All Day FMV map read is named (the catch, not the error branch)", async () => {
+    oneNodePool()
     st.throwOn = new Set(["editions"])
     st.fmv = { data: [{ edition_id: "e1", fmv_usd: 10, confidence: "HIGH" }], error: null }
     const body = await (await GET(get(ADQS))).json()

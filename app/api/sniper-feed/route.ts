@@ -1613,8 +1613,22 @@ async function computeAllDaySniperFeed(opts: {
   // shape for Top Shot. The right pattern was in this file the whole time, one
   // function away, and the wrong one still shipped: **a correct sibling is not a
   // guard.**
+  //
+  // 2026-12-21: BUILT ONLY FOR THE GQL LEG. The map is read by buildDeal (step 4) and
+  // nowhere else; the RPC path (step 3, the only live path since the GQL leg went
+  // dark on 2026-09-28) takes FMV from get_allday_sniper_deals itself. Building it
+  // unconditionally cost ~20 sequential reads on EVERY All Day request: measured over
+  // 22 production requests in 20 h, the map took 1.5–42 s, median 19.6 s, before the
+  // feed did anything else — and at 4:06 PM PT 12-21 it took 42 s and the lambda was
+  // killed at 45 s. A failure here also named `allday-fmv` on a board that never read
+  // the map (a failure flag for one source gating a field fed by another).
   const fmvMap = new Map<string, { fmv: number | null; confidence: string }>();
-  try {
+
+  // 2. Pull the live marketplace pool from NFL All Day public GQL — only when
+  //    ALLDAY_MARKETPLACE_GQL=1 (see alldayMarketplaceGqlEnabled; dead since June).
+  const nodes = await fetchAlldayPool(sink);
+
+  if (nodes.length > 0) try {
     // 1a. AD editions first — this read IS bounded by an indexed collection_id
     //     on a plain table, and it is the id list the FMV read needs anyway.
     const extByEditionId = new Map<string, string>();
@@ -1682,11 +1696,7 @@ async function computeAllDaySniperFeed(opts: {
     console.error(`[sniper-feed] AD FMV map build failed: ${err instanceof Error ? err.message : String(err)}`);
     sink.note("allday-fmv");
   }
-  console.log(`[sniper-feed] AD FMV map size: ${fmvMap.size}`);
-
-  // 2. Pull the live marketplace pool from NFL All Day public GQL — only when
-  //    ALLDAY_MARKETPLACE_GQL=1 (see alldayMarketplaceGqlEnabled; dead since June).
-  const nodes = await fetchAlldayPool(sink);
+  if (nodes.length > 0) console.log(`[sniper-feed] AD FMV map size: ${fmvMap.size}`);
 
   // 3. The RPC path: the primary source while the GQL leg is off, and the
   //    fallback when it is on and returned nothing.
