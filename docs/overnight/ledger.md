@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~6:05 PM PT · Claude cloud thread · 🖥 code — /sealed phone layout + per-game canonical (Trevor: "Double check everything and keep pushing this forward")
+
+- Phone sweep (`scripts/qa/mobile-sweep.mjs`, 320 px) on four /sealed views: no overflow, no broken images, but the product links were 17 px tap targets and the wrapped game/view/type chips filled the first screen. Now each chip row scrolls sideways on one line, and the whole product row is the tap target (stretched link).
+- Canonical: the first launched game stays `/sealed`; every other game is its own canonical `/sealed?game=<game>` (its own title and rows); `?sort=` / `?type=` stay stripped. Test added.
+- Rechecked live: OG card renders (Pokémon now among its games), views and types return the right rows.
+- Revert: `git revert` the code commit after this ledger commit.
+
 ### 2026-12-21 · ~5:44 PM PT · Claude cloud session · 🗄 migration — Job 62 `rpc-remap-misattributed-sales` now records how many sales it moves (Trevor: "Keep going")
 
 - **Why:** job 62 (`23 */6 * * *`, cron_heavy) re-points Top Shot sales between editions and recorded nothing. Its command discarded the count that `remap_misattributed_topshot_sales()` returns, and there were 0 `pipeline_runs` rows for it under any name. Found while tracing the 12:27 PM PT `topshot-parallel-on-base-watch` trip (inbox `2026-12-22T0135Z`, follow-up appended). Sale 53119409 was queued at 3:37:00.268 PM by job 720, the misattribution resolver (started 3:37:00.266, `queued_for_subedition` 5). It likely reached its base edition between the 6:27 AM and 12:27 PM watch runs, and job 62 ran at 10:23 AM, but nothing could say what job 62 moved.
