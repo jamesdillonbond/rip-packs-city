@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 ~8:55 PM PT — /sealed product pages get their own link-preview card
+- **Code only:** `/api/og/sealed?id=<product>` draws the product (picture, name, set, market, MSRP and % vs MSRP only when verified/released/fresh, else the 30-day move, and a 400-day price line); gated like the page, and any gate miss or failed read falls back to the board card. `app/sealed/[id]/page.tsx` metadata points at it; `sealedOgLine` lives in `lib/sealed/product-history.ts`. Tests: og-sealed-product-card (product vs board told apart by the board read) + the OG render sweep. Revert: revert this commit.
+
 ### 2026-12-21 · ~8:55 PM PT · Claude cloud chat · 🖥 code — concierge made ready for Sonnet 5.6; live model unchanged (Trevor: "Yes do it all")
 
 - After Anthropic's 5.6 release email. `lib/concierge/model.ts`: allow-list + `CONCIERGE_MODEL` env switch, default stays `claude-sonnet-5-5`. Answer cap 2,048 → 3,072. The route now aborts a stalled stream at its own 52 s budget (the SDK timeout ends at the response headers). `stop_reason: refusal` has its own copy and category `concierge_refused`. Widget: dots until the first word, "Still working on it…" after 8 quiet seconds.
