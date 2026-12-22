@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~7:00 PM PT · Claude cloud thread · 🖥 code — /sealed/<id> product pages open to signed-out visitors (Trevor: "Do it all")
+
+- Live check after the product-page deploy: `/sealed/<uuid>` answered 307 → /login for a signed-out visitor — the proxy's public-path list had `/sealed` only. Added the exact shape `/sealed/<uuid>` (`proxy.ts`), pinned by `__tests__/proxy-sealed-product-pages-are-public.test.ts` (other shapes under /sealed/ stay closed).
+- Revert: `git revert` the code commit after this ledger commit.
+
 ### 2026-12-21 · ~6:49 PM PT · Claude cloud thread · 🖥 code + 🗄 migration + data — /sealed product pages with price history, cached board reads, Prismatic PC ETB MSRP (Trevor: "Do it all")
 
 - **Product pages** `/sealed/<product id>`: market price, MSRP (verified only) and vs MSRP, 7/30/90-day moves, range on record, a server-drawn SVG price chart (x axis is TIME — the history is an archive backfill plus nightly reads, so gaps are shown as gaps, and the page says so), the last 10 reads with lowest listing, and the TCGplayer link. Same gating as the board (switch, launched game, board product type) else 404; a failed read says so. Board rows now open the product page (prefetch off); the concierge returns `product_page`. New `lib/sealed/product-history.ts`, `components/sealed/SealedPriceChart.tsx`, `app/sealed/[id]/page.tsx`. Migration `20261222022413_audit_20261221_sealed_product_history` — `get_sealed_product_history(uuid)`, SECDEF, service_role only.
