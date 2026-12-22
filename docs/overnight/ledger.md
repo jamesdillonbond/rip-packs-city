@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~8:36 PM PT · Claude cloud chat · 🗄 migration — Transaction history dates marketplace pack sales and buys by the sale, not the listing (Trevor: "Yes")
+
+- Migration `20261222043510_audit_20261221_transaction_history_pack_sales_by_sold_at`: the four Top Shot / All Day marketplace arms of `get_wallet_transaction_history` read `COALESCE(h.sold_at, h.block_time)`. Follows the ~7:45 PM entry. Applied as a DO block, md5-checked against the committed body.
+- **Verified live:** two Top Shot sales not yet on chain (both listed a day or more earlier) are each first in their seller's Sold list, at their sale time.
+- **Revert:** re-apply the function from `20261215031708` (no assert there).
+
 ### 2026-12-21 ~8:30 PM PT — /sealed product pages in the sitemap (segment 12)
 - **DB (applied, 20261222041947):** view `sealed_sitemap_products` (security_invoker, service_role only) — board product types priced $5+ in the last 14 days, with the latest read date. ~3.0k rows over all games today. Revert: `DROP VIEW public.sealed_sitemap_products;`
 - **Code:** `lib/sitemap-data.ts` adds `SEALED_SEGMENT = 12` → `/sitemap/12.xml` lists `/sealed/<id>` for the games launched on /sealed only (switch off or nothing launched → empty; a failed launch read or page throws, never a partial set). Tests re-pinned (index now 13 children). Revert: revert this commit (code first, then drop the view).
