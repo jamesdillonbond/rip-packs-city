@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~9:20 PM PT · Claude cloud chat · 📏 MEASURED + 🗄 data — concierge replay: stay on Sonnet 5.5 (Trevor: "Yes do it all")
+
+- 48 calls, 5.5 medium vs 5.6 medium vs 5.6 low. 5.6 repeated a possibly stale $250 Panini ask as current 4 of 4 times where 5.5 checked and warned 2 of 2; 5.6 medium was also slower in total (158 s vs 123 s, from tool waits). Numbers and the retry conditions: docs/reference/concierge.md, 2026-12-21.
+- Vercel: two Preview-only env vars added, `CONCIERGE_MODEL` (left at `claude-sonnet-5-5`) and `NEXT_PUBLIC_SITE_URL`; one Preview deployment `dpl_B7iGcPmRs9WDPGAGkLDVw4en3ggE`. Production env untouched. Revert: delete both vars in Vercel.
+- Data: probe feedback rows 14480, 14482, 14507, 14509 set `wontfix`; widget QA row 14458 flagged `is_smoke_test`. Revert: `UPDATE support_conversations SET feedback_status='new', admin_note=NULL WHERE id IN (14480,14482,14507,14509); UPDATE support_conversations SET is_smoke_test=false, admin_note=NULL WHERE id=14458;`
+
 ### 2026-12-21 · ~9:15 PM PT · Claude cloud chat · 🗄 migration + 🖥 code — Transaction history no longer fails during a busy spell; Try again on failed pack / history reads (Trevor: "Keep going")
 
 - **Found by opening the page in Trevor's Chrome (~9:09 PM):** `/dashboard/history` answered "This is taking longer than it should" after 8 s. The function took 33 s, then 20 s: disk waits (~6,000 block reads at 4–5 ms) behind the usual background jobs. Not caused by tonight's changes.
