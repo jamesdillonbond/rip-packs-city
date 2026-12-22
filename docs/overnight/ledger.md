@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~7:10 PM PT · Claude cloud session · 🗄 migration — Job 633 → 1065: pack-pull id-neighbours now runs as cron_heavy (600 s); the ~3:45 PM move was the wrong lever (Trevor: "Keep going")
+
+- **Why:** the ~3:45 PM PT entry's watch failed. The 7:04 PM PT run was killed at 120 s (`statement timeout`), with nothing else running (the only other job > 20 s in that window ran 21 s). So it is not a collision: the run sits near its limit on its own (1:04 PM 57 s; 10:04 AM killed), and a cold cache tips it over. It ran as `postgres`, whose limit is the database default of 120 s; the function's own `SET statement_timeout = 300s` is inert under pg_cron.
+- **What:** migration `20261222030952_audit_20261221_pack_pulls_id_neighbours_runs_as_cron_heavy` grants EXECUTE to cron_heavy (the function is SECURITY DEFINER and takes an advisory lock, so runs cannot overlap), unschedules the postgres job and re-creates it under cron_heavy (600 s). Same name, schedule `4 3-21/6 * * *` and command; **new jobid 1065** (old 633). The body is unchanged and stays pinned by `supabase/tests/name_pack_pulls_by_id_neighbours.sql`. Pre- and post-condition asserts passed; `check_public_security_invariants()` 0 rows; full suite 2,622 files / 31,082 tests green. The ~3:45 PM schedule move stays: it still halves the IO.
+- **Verify next:** the 1:04 AM PT run (job 1065) succeeds and a `pack-pulls-id-neighbours` pipeline_runs row lands.
+- **Revert:** as cron_heavy `SELECT cron.unschedule('rpc-pack-pulls-id-neighbours');`, then as postgres `SELECT cron.schedule('rpc-pack-pulls-id-neighbours', '4 3-21/6 * * *', 'SELECT public.name_pack_pulls_by_id_neighbours();');` and `REVOKE EXECUTE ON FUNCTION public.name_pack_pulls_by_id_neighbours() FROM cron_heavy;`
+
 ### 2026-12-21 · ~7:00 PM PT · Claude cloud thread · 🖥 code — /sealed/<id> product pages open to signed-out visitors (Trevor: "Do it all")
 
 - Live check after the product-page deploy: `/sealed/<uuid>` answered 307 → /login for a signed-out visitor — the proxy's public-path list had `/sealed` only. Added the exact shape `/sealed/<uuid>` (`proxy.ts`), pinned by `__tests__/proxy-sealed-product-pages-are-public.test.ts` (other shapes under /sealed/ stay closed).
