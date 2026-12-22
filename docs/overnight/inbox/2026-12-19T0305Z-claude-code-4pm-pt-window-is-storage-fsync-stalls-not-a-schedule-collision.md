@@ -49,3 +49,10 @@ A new stall, outside the windows already reported, and the worst so far. Suggest
 > Another storage stall since my first message: the checkpoint completing at 2026-12-21 22:31:32 UTC logged `sync=172.880 s, longest=79.220 s` over 917 files, with only 12,233 buffers (4.7 %) written. The checkpoints on either side synced in ~11 s with the longest file at 6–9 s. From about 22:09 to 22:40 UTC every query slowed together and pg_cron logged ~157 `job startup timeout` failures. Is there a backup, snapshot or storage-maintenance event on our instance around 22:10 UTC on 2026-12-21? Project ref bxcqstmqfzmuolpuynti.
 
 Evidence: filing `2026-12-21T2238Z` (section "Re-measured after the spell").
+
+## Datapoint for the Support question: a MORNING spell, 12-22 (Claude Code cloud, ~7:00 AM PT)
+
+- `pg_stat_activity`: **10 of 11** active client backends on `DataFileRead` at 6:49 AM PT, 8 of 9 at 6:59 AM PT (pg_cron lanes plus PostgREST page reads; no single heavy query).
+- `pipeline_runs` by 15 min: failed runs 0–2 per bucket from 2:45 to 6:00 AM PT, then 3 / 3 / 4 from 6:15 AM PT, with the first statement timeouts at 6:30 AM PT.
+- Vercel: 5 read-bound / statement-timeout errors from 6:18 to 6:46 AM PT (panini-collection 25 s, franchise hub 10 s ×2, player top sales, set activity).
+- So the spells are not only the ~2 PM PT window. This one started ~6:15 AM PT on a Tuesday with no migration in flight and no pg_cron job above its usual duration. Add it to the question's list of windows.
