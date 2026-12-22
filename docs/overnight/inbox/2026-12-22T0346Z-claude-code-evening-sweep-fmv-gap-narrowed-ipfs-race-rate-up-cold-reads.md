@@ -40,3 +40,14 @@ All three time out only when their pages are not in cache, and their errors fall
 - **Ready-queue #10 job 303 deadlocks:** 3 in 72 h, none since 11:37 PM PT 12-20. Sized in `2026-12-22T0020Z`; no change.
 - **Client-error beacon, 72 h:** 2 rows, both crawler `ChunkLoadError` on 12-19. Nothing from a visitor.
 - **Sentinel 7:04 PM PT:** the Pipeline Success Coverage critical is the known trio (pinnacle-catalog Atlas 403, apply-fmv-haircut awaiting the second cron-job.org slot, ballerz flowscan 403).
+
+## Night (Claude Code, ~10:20 PM PT, 12-21): Panini sales write churn removed, player read now index-only
+
+Three production changes, each with a ledger entry (~10:08, ~10:11, ~10:18 PM PT):
+
+1. **`panini_sales_ingest` stops rewriting re-seen sales** (`20261222060743`). Previously ~197k of ~205k offered rows a day were rewritten, 56 % non-HOT. In the first 26 runs after the apply: 710 valid, 2 new, 0 rewritten, 0 failed. ⚠ **`extra.sales_history_refreshed` on panini-ingest now reads ~0 by design. It is not a stall.**
+2. **`panini_sales` autovacuum override** (`20261222061136`; same values as `moments`). Autovacuum ran at once: **34.7 % → 100 % all-visible** at 10:12:58 PM PT.
+3. **Covering index `idx_panini_sales_edition_sold_cover`** (`20261222061754`, built concurrently, 154 MB). The player-page read is now an Index Only Scan with 0 heap fetches: 7,013 → 3,554 buffers on the largest player.
+
+**For Trevor (one statement, raises the destructive prompt so I did not run it):** `idx_panini_sales_edition_sold` (118 MB) is now redundant. Every query it served has the same leading keys on the new index. Before dropping it, check that `pg_stat_user_indexes.idx_scan` for it has stopped growing (read 81,765,377 at ~10:05 PM PT). Then run:
+`DROP INDEX CONCURRENTLY public.idx_panini_sales_edition_sold;`
