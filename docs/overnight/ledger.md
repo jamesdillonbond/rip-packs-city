@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~5:26 PM PT · Claude cloud session · 📝 docs — CORRECTION to the ~5:19 PM wallet-intel entry: the 52k-Moment wallet is NOT yet proven fixed (live check failed during an IO spell)
+
+- Live on `dpl_3FvagpgJUtUfwSBUePgrVGjsAUML` at ~5:24 PM PT: the 52,120-Moment wallet answered **500 at 25.5 s** (the new bound, so the route behaved as designed). A 15,882-Moment wallet answered 200 in 0.5 s. Re-timed in SQL straight after: **> 45 s** (57014), although it ran in 1.06 s warm ~15 min earlier. At that minute **9 of 11 active client backends were waiting on IO** (`DataFileRead`/`DataFileWrite`, longest 2 m 53 s), which is the afternoon IO window. So "16–30 s cold" is a quiet-minute figure; during a spell no bound under the 30 s DB ceiling rescues this wallet.
+- Still true: the budget covers the 8–25 s band that the 8 s default failed (mid-size wallets and most cold reads outside spells). **Open:** re-check the 52k wallet outside the spell (after ~8 PM PT). If it still fails cold there, the lever is a per-wallet precompute (the snapshot-ladder pattern), not a larger budget.
+- No revert needed (docs only).
+
 ### 2026-12-21 · ~5:19 PM PT · Claude cloud session · 🖥 code — Share card's Top Shot intel loads for whale wallets: `/api/public/wallet-intel` read budget 8 s → 25 s (Trevor: "Keep going" / "Don't stop")
 
 - **Why:** ~40 `get_wallet_intel_summary read exceeded 8000ms` in the last 23 h, spread through the day, not just in the IO spells. Measured on the largest wallet in `wallet_holdings_snapshot` (52,120 Moments): **1.06 s warm** (482k buffer hits, no disk reads; plan fine) but **16–30 s cold** (the wallet's wmc slice alone: 12,118 disk reads, 14.1 s). The 8 s default failed every cold read, and a failed read leaves the cache cold for the next visitor, so a whale's `/share/<wallet>` never got its intel panel. Same lever as hero-moment (12-14) and wallet-summary (11-10).
