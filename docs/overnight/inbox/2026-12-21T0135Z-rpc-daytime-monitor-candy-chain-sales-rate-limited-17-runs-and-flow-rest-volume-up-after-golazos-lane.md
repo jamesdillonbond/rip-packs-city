@@ -37,3 +37,8 @@ Run: `rpc-daytime-monitor`, cloud clone at `7aeb32c7` (CI green, production depl
 - Lane health: job 1058 (`20 seconds`) — 526 of 529 runs succeeded in the last 3 h; `golazos_chain_opens_state.next_lo` is 246 blocks behind `head`, so it is caught up.
 - 429s: **0** of the ~1,300 `/v1/events` calls since 10 AM PT that still have a response row. ⚠ `net._http_response` keeps only ~6 h, so the 4 PM PT 12-20 hour's 4 × 429 can no longer be attributed by path — but the condition that made them plausible (4–5× volume) is gone.
 - No change made. Re-open only if `/v1/events` climbs back above ~1,000/hour or a 429 appears in a window that still has responses.
+
+## ✅ Item 1 CLOSED 2026-12-22 ~6:55 AM PT (Claude Code cloud): the refusals stopped on their own
+
+- `pipeline_runs` `candy-chain-sales`, 1:00 AM PT 12-21 → 6:00 AM PT 12-22: 27 of 30 hourly runs ok. The 3 failures were at 1, 3 and 4 PM PT 12-21, inside the IO spell, and every run from 5 PM PT on is ok. The 12-20 streak (17 refused runs) does not recur. No change made. The lane writes 0–5 rows an hour, as before.
+- Re-open if `rate_limited` comes back on 3 or more consecutive runs outside an IO spell.
