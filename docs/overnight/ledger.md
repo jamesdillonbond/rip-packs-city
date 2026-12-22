@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~9:05 PM PT · Claude cloud chat · 🖥 code — /dashboard/packs and /dashboard/history show a new sale without a reload (Trevor: "Keep going")
+
+- `lib/hooks/use-quiet-refresh.ts`: one shared quiet re-read (every 2 min while visible, and on returning to the tab when the list is 30+ s old; rows stay up, a failed re-read changes nothing, the page's own load always wins). Used by both dashboard pages and the binder's Packs section, whose inline copy from the ~7:45 PM entry it replaces.
+- `/dashboard/packs` also gained the newest-request-wins guard `/dashboard/history` has had since 11-14 (a filter change on page 2+ could land the older answer).
+- **Looked at, left alone:** `get_wallet_pack_summary` / `get_wallet_sold_pack_outcomes` still read `block_time` (only to pick a pack's latest sale; the date is not shown). rigged's precomputed pages (10,000+ packs, refreshed every 2 h) can still lag a sale by up to ~3 h: that wallet sold in 6 distinct hours in the last 30 days.
+- **Revert:** `git revert` the code commit after this ledger commit.
+
 ### 2026-12-21 ~8:55 PM PT — /sealed product pages get their own link-preview card
 - **Code only:** `/api/og/sealed?id=<product>` draws the product (picture, name, set, market, MSRP and % vs MSRP only when verified/released/fresh, else the 30-day move, and a 400-day price line); gated like the page, and any gate miss or failed read falls back to the board card. `app/sealed/[id]/page.tsx` metadata points at it; `sealedOgLine` lives in `lib/sealed/product-history.ts`. Tests: og-sealed-product-card (product vs board told apart by the board read) + the OG render sweep. Revert: revert this commit.
 
