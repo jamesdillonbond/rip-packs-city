@@ -41,7 +41,8 @@ function errorBubble(text: string): ChatMessage {
 
 // Categories the route stamps on a reply that is an outage / limit / error line
 // rather than an answer (classifyCategory + the degradation paths).
-const ERROR_CATEGORIES = new Set(["concierge_unavailable", "rate_limit", "daily_limit_reached", "error"]);
+const QUIET_MS = 8_000;
+const ERROR_CATEGORIES = new Set(["concierge_unavailable", "rate_limit", "daily_limit_reached", "error", "concierge_refused"]);
 export function isErrorCategory(category: unknown): boolean {
   return typeof category === "string" && ERROR_CATEGORIES.has(category);
 }
@@ -421,6 +422,16 @@ export default function SupportChat({ pageContext, pageEntity, collectionId, use
   const inputRef = useRef<HTMLTextAreaElement>(null);
   // In-flight request, so the reader can stop a long answer (2026-10-24).
   const abortRef = useRef<AbortController | null>(null);
+  // A quiet stretch (8 s with no new text) says "Still working on it…" — the
+  // model can pause for up to ~30 s mid-answer (2026-12-21).
+  const [quiet, setQuiet] = useState(false);
+  const quietTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const watchQuiet = useCallback((on: boolean) => {
+    if (quietTimer.current) clearTimeout(quietTimer.current);
+    quietTimer.current = on ? setTimeout(() => setQuiet(true), QUIET_MS) : null;
+    setQuiet(false);
+  }, []);
+  useEffect(() => () => { if (quietTimer.current) clearTimeout(quietTimer.current); }, []);
 
   const panelRef = useRef<HTMLDivElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
@@ -652,7 +663,7 @@ export default function SupportChat({ pageContext, pageEntity, collectionId, use
     track("chat-message-sent", { length: trimmed.length });
     sentAnyRef.current = true;
     setMessages((prev) => [...prev, { id: `u_${Date.now()}`, role: "user", text: trimmed, timestamp: new Date() }]);
-    setInput(""); setIsLoading(true);
+    setInput(""); setIsLoading(true); watchQuiet(true);
     const history = messages
       .filter((m) => m.id !== "typing" && m.text !== "..." && !m.isError)
       .map((m) => ({
@@ -734,6 +745,7 @@ export default function SupportChat({ pageContext, pageEntity, collectionId, use
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
+        watchQuiet(true);
         const chunk = decoder.decode(value, { stream: true });
         if (metaSeen) {
           metaJson += chunk;
@@ -771,11 +783,12 @@ export default function SupportChat({ pageContext, pageEntity, collectionId, use
     } finally {
       abortRef.current = null;
       setIsLoading(false);
+      watchQuiet(false);
       // The input is readOnly (not disabled) while loading so it keeps focus;
       // restore it explicitly for the suggestion-pill path, which moves focus.
       setTimeout(() => inputRef.current?.focus(), 0);
     }
-  }, [input, isLoading, sessionId, ownerKey, userWallet, pageContext, pageEntity, collectionId, walletConnected, isOpen, messages]);
+  }, [input, isLoading, sessionId, ownerKey, userWallet, pageContext, pageEntity, collectionId, walletConnected, isOpen, messages, watchQuiet]);
 
   useEffect(() => {
     function handleAsk(e: Event) {
@@ -865,7 +878,12 @@ export default function SupportChat({ pageContext, pageEntity, collectionId, use
             aria-busy={isLoading}
             aria-label="Conversation"
             style={{ flex: 1, overflowY: "auto", padding: "12px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
-            {messages.map((msg) => (
+            {messages.map((msg, i) => {
+              // The bubble being written now. The server sends headers at once, so
+              // it exists (empty) well before the first word: show the dots in it.
+              const live = isLoading && i === messages.length - 1 && msg.role !== "user";
+              const waiting = msg.id === "typing" || (live && !msg.text);
+              return (
               <div key={msg.id} className="rpc-msg-enter" style={{ display: "flex", flexDirection: "column", alignItems: msg.role === "user" ? "flex-end" : "flex-start" }}>
                 <div style={{
                   maxWidth: "88%", padding: "10px 14px",
@@ -876,7 +894,7 @@ export default function SupportChat({ pageContext, pageEntity, collectionId, use
                   whiteSpace: "pre-wrap", wordBreak: "break-word",
                   border: msg.role === "system" ? "1px solid rgba(52,211,153,0.22)" : msg.role !== "user" ? "1px solid var(--rpc-border-subtle)" : "none",
                 }}>
-                  {msg.id === "typing" ? (
+                  {waiting ? (
                     <span style={{ display: "inline-flex", alignItems: "center", padding: "4px 0" }}>
                       <span className="sr-only">Concierge is typing</span>
                       <span aria-hidden="true" className="rpc-typing-dot" /><span aria-hidden="true" className="rpc-typing-dot" /><span aria-hidden="true" className="rpc-typing-dot" />
@@ -888,6 +906,9 @@ export default function SupportChat({ pageContext, pageEntity, collectionId, use
                   ) : (
                     <MessageText text={msg.text} />
                   )}
+                  {live && quiet && (
+                    <div role="status" style={{ marginTop: 6, fontSize: 12, color: "var(--rpc-text-secondary)" }}>Still working on it…</div>
+                  )}
                   {msg.escalated && (
                     <div style={{ marginTop: 8, padding: "6px 10px", background: "rgba(224,58,47,0.1)", border: "1px solid rgba(224,58,47,0.25)", borderRadius: 8, fontSize: 12, color: "var(--rpc-red-text)" }}>📋 Flagged for the team — we&apos;ll follow up</div>
                   )}
@@ -897,11 +918,12 @@ export default function SupportChat({ pageContext, pageEntity, collectionId, use
                     {msg.momentCards.map((card, i) => (<MomentCardUI key={`${msg.id}_c${i}`} card={card} />))}
                   </div>
                 )}
-                {msg.role === "assistant" && !msg.escalated && !msg.isError && (
+                {msg.role === "assistant" && !msg.escalated && !msg.isError && !waiting && (
                   <FeedbackButtons messageId={msg.id} sessionId={sessionId} dbId={msg.dbId} feedback={msg.feedback} />
                 )}
               </div>
-            ))}
+              );
+            })}
             <div ref={messagesEndRef} />
           </div>
 

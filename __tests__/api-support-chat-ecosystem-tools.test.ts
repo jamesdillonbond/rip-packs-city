@@ -836,7 +836,7 @@ describe("concierge — an answer hop cut off with no text is retried once with 
     expect(body.response).not.toMatch(/Sniper|too complex|couldn't finish/)
     const third = A.createCalls[2] as unknown as { tool_choice?: { type: string }; max_tokens?: number }
     expect(third.tool_choice).toEqual({ type: "none" })
-    expect(third.max_tokens).toBe(2048)
+    expect(third.max_tokens).toBe(3072)
   })
   it("retries only once — a second empty cut-off ends in the honest fallback, not a loop", async () => {
     A.state.script = [

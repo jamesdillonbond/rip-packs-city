@@ -27,6 +27,7 @@ import { headers } from "next/headers";
 import { fitTelegramText } from "@/lib/telegram-message";
 import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
+import { conciergeModel } from "@/lib/concierge/model";
 import { getCollection, publishedCollections, listedCollections, COLLECTION_UUID_BY_SLUG, marketplaceMomentUrl, fromDbSlug, toDbSlug, getCollectionUuid, PAGE_LABELS, tabBarPages, type Collection, type CollectionPage } from "@/lib/collections";
 import { IA_GROUPS, MOBILE_GROUP_IDS, resolveHref, DEFAULT_COLLECTION } from "@/lib/ia";
 import { bumpAnonRate } from "@/lib/abuse/anon-rate";
@@ -55,7 +56,7 @@ import { playerPagePath } from "@/lib/player-route";
 import {
   GREETING_RE,
   classifyAnthropicError,
-  CONCIERGE_ERROR_MESSAGES,
+  CONCIERGE_ERROR_MESSAGES, CONCIERGE_REFUSAL,
   type ConciergeErrorMode,
 } from "@/lib/concierge/errors";
 import { editionKeyCollectionMismatch } from "@/lib/concierge/edition-key";
@@ -173,12 +174,13 @@ const supabase: any = createClient(
 );
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
 
-// Single source of truth for the concierge model id. When Anthropic retires a
-// model, bump this ONE line. A retirement surfaces as an Anthropic 404 /
+// Single source of truth for the concierge model id: lib/concierge/model.ts
+// (default + the `CONCIERGE_MODEL` env override). When Anthropic retires a
+// model, change it THERE. A retirement surfaces as an Anthropic 404 /
 // not_found_error, classified below as "model_error" and logged LOUDLY to
 // pipeline_runs as `concierge-model-error` — the generic "unknown" fallback hid
 // the 2026-06-15 sonnet-4 retirement for ~7 days.
-const CONCIERGE_MODEL = "claude-sonnet-5-5";
+const CONCIERGE_MODEL = conciergeModel();
 
 // Effort: lib/concierge/effort.ts (explicit since 2026-11-09).
 
@@ -8095,11 +8097,14 @@ export async function POST(req: NextRequest) {
     const MIN_MODEL_MS = 12_000;
     // 2026-10-25 replay: "Give me the collector report … the full rundown" hit
     // the old 1,024 cap on its answer hop in 2 of 3 runs. 2,048 costs nothing
-    // unless an answer uses it.
-    const CONCIERGE_MAX_TOKENS = 2048;
+    // unless an answer uses it. 2026-12-21: 3,072 — on Sonnet 5.6 thinking is
+    // always on and is paid out of this same cap.
+    const CONCIERGE_MAX_TOKENS = 3072;
     // Set when an answer hop was cut off by the cap with NO text (the budget went
     // into a tool call that never finished): one more hop with tools disabled.
     let forceAnswerHop = false;
+    // The model declined (stop_reason "refusal"). Counted as its own category.
+    let refused = false;
 
     // What the reader actually saw streamed, across iterations — persisted as the
     // answer so the transcript and the bubble agree (a "let me check…" preamble
@@ -8130,6 +8135,11 @@ export async function POST(req: NextRequest) {
         },
         { timeout: Math.max(5_000, remainingMs()) },
       );
+      // ⛔ The SDK's `timeout` stops at the response HEADERS; a stream that goes
+      // quiet after that was bounded by nothing but the 60 s Vercel kill, which
+      // loses the turn. Sonnet 5.6 can pause up to ~30 s between events.
+      let deadlineHit = false;
+      const deadline = setTimeout(() => { deadlineHit = true; stream.abort(); }, Math.max(5_000, remainingMs()));
       stream.on("text", (text: string) => {
         let out = text;
         if (!wroteThisHop && streamedText.trim()) out = "\n\n" + text;
@@ -8139,7 +8149,14 @@ export async function POST(req: NextRequest) {
           streamWriter.write(encoder.encode(out)).catch(() => {});
         }
       });
-      return await stream.finalMessage();
+      try {
+        return await stream.finalMessage();
+      } catch (err) {
+        if (deadlineHit) return null;
+        throw err;
+      } finally {
+        clearTimeout(deadline);
+      }
     };
 
     const runLoop = async () => {
@@ -8174,6 +8191,16 @@ export async function POST(req: NextRequest) {
               { timeout: Math.max(5_000, remainingMs()) },
             );
         trace.anthropic_ms = Date.now() - anthropicStart;
+        if (!response) {
+          // Our own deadline cut a stalled stream. Keep what the reader already
+          // saw and say so; with nothing shown, finalize() supplies the copy.
+          trace.stop_reason = "deadline";
+          iterationTraces.push(trace);
+          if (streamedText.trim()) {
+            finalResponse = streamedText.trim() + "\n\n_(I ran out of time mid-answer — ask me to continue and I'll pick up where this stops.)_";
+          }
+          break;
+        }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const usage: any = (response as any).usage ?? null;
         trace.cache_read = typeof usage?.cache_read_input_tokens === "number" ? usage.cache_read_input_tokens : null;
@@ -8300,6 +8327,16 @@ export async function POST(req: NextRequest) {
           continue;
         }
 
+        // The model declined. Before 2026-12-21 this fell through to "I couldn't
+        // finish that answer in time", which invites a retry that cannot work.
+        // Text already streamed stays on screen; otherwise partial text is dropped.
+        if (response.stop_reason === "refusal") {
+          refused = true;
+          finalResponse = [useStream ? streamedText.trim() : "", CONCIERGE_REFUSAL.response].filter(Boolean).join("\n\n");
+          iterationTraces.push(trace);
+          break;
+        }
+
         const lastHopText = hopText(response.content);
         finalResponse = useStream && streamedText.trim()
           ? streamedText.trim()
@@ -8345,6 +8382,14 @@ export async function POST(req: NextRequest) {
           iterationLimitHit = iterations >= MAX_ITERATIONS;
           finalResponse = "I couldn't finish that answer in time. Try asking for one part of it at a time — for example, one collection, one player or one section of a report.";
         }
+        // The widget renders the STREAM, not meta.response, so any line added
+        // here (the fallback, a cut-off marker, the refusal) has to be written to
+        // it too — a turn with no text used to end as an empty bubble.
+        const shown = streamedText.trim();
+        if (shown && !finalResponse.startsWith(shown)) finalResponse = `${shown}\n\n${finalResponse}`;
+        if (streamWriter && finalResponse.length > shown.length) {
+          await streamWriter.write(encoder.encode(finalResponse.slice(shown.length))).catch(() => {});
+        }
         if (escalated) {
           finalResponse += "\n\nYou can also DM us directly at https://twitter.com/RipPacksCity for a faster response.";
         }
@@ -8359,6 +8404,8 @@ export async function POST(req: NextRequest) {
       //   where category = 'iteration_limit' and is_smoke_test is not true;
       const category = iterationLimitHit && !conciergeErrorMode
         ? "iteration_limit"
+        : refused && !conciergeErrorMode
+        ? CONCIERGE_REFUSAL.category
         : resolveCategory(message, conciergeErrorMode);
 
       const playerSearched =

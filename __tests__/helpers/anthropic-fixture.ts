@@ -31,6 +31,10 @@ export type ScriptTurn =
   // Cut off by max_tokens while writing a tool call (no text block) — the
   // 2026-10-25 collector-report failure shape.
   | { truncatedTool: { name: string; input: unknown } }
+  // stop_reason "refusal", optionally after some text.
+  | { refusal: string }
+  // Streams `stall`, then never finishes until stream.abort() (stream() only).
+  | { stall: string }
 
 export interface ScriptState {
   script: ScriptTurn[]
@@ -38,7 +42,7 @@ export interface ScriptState {
 }
 
 interface FakeMessage {
-  stop_reason: "tool_use" | "end_turn" | "max_tokens"
+  stop_reason: "tool_use" | "end_turn" | "max_tokens" | "refusal"
   content: Array<
     | { type: "text"; text: string }
     | { type: "tool_use"; id: string; name: string; input: unknown }
@@ -65,7 +69,10 @@ function turnToMessage(turn: ScriptTurn | undefined, idx: number): FakeMessage {
       content: [{ type: "tool_use" as const, id: `tool_${idx}_cut`, name: turn.truncatedTool.name, input: turn.truncatedTool.input }],
     }
   }
-  if (!turn || "text" in turn || "error" in turn) {
+  if (turn && "refusal" in turn) {
+    return { stop_reason: "refusal", content: turn.refusal ? [{ type: "text", text: turn.refusal }] : [] }
+  }
+  if (!turn || "stall" in turn || "text" in turn || "error" in turn) {
     return { stop_reason: "end_turn", content: [{ type: "text", text: turn && "text" in turn ? turn.text : "" }] }
   }
   return {
@@ -105,7 +112,11 @@ export function buildAnthropicClass(state: ScriptState) {
         const msg = turnToMessage(turn, idx)
         state.cursor++
         const handlers: Record<string, (x: unknown) => void> = {}
+        let abort = () => {}
+        const aborted = new Promise<never>((_, reject) => { abort = () => reject(new Error("Request was aborted.")) })
+        aborted.catch(() => {})
         const s = {
+          abort: () => abort(),
           on(event: string, cb: (x: unknown) => void) {
             handlers[event] = cb
             return s
@@ -113,6 +124,11 @@ export function buildAnthropicClass(state: ScriptState) {
           async finalMessage(): Promise<FakeMessage> {
             const err = turnError(turn)
             if (err) throw err
+            if (turn && "stall" in turn) {
+              if (turn.stall && handlers.text) handlers.text(turn.stall)
+              return aborted
+            }
+            if (turn && "refusal" in turn && turn.refusal && handlers.text) handlers.text(turn.refusal)
             if (turn && "text" in turn && handlers.text) handlers.text(turn.text)
             return msg
           },

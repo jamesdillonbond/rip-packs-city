@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { render, cleanup, waitFor, fireEvent } from "@testing-library/react"
+import { render, cleanup, waitFor, fireEvent, act } from "@testing-library/react"
 import SupportChat from "@/components/SupportChat"
 
 // The existing SupportChat suite covers the FAB + the NON-stream JSON path + the
@@ -87,6 +87,28 @@ describe("SupportChat streaming path", () => {
     expect(sent.visitReferrer).toBe("utm_source=chatgpt.com&ref=https://chatgpt.com/")
     // the chat's capability-token session is its own id, not the visit id
     expect(sent.sessionId).not.toBe("visit-sid-0001")
+  })
+
+  it("a quiet stream shows the typing dots, then says it is still working, then clears both", async () => {
+    let ctl!: ReadableStreamDefaultController
+    const body = new ReadableStream({ start(c) { ctl = c } })
+    vi.stubGlobal("fetch", routeFetch(() => Promise.resolve({
+      ok: true, status: 200, headers: { get: (k: string) => (k === "x-rpc-stream" ? "1" : null) }, body,
+    } as unknown as Response)))
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { getByText, queryByText } = await openAndSend("slow one")
+      await waitFor(() => expect(getByText("Concierge is typing")).toBeTruthy())
+      expect(queryByText("Still working on it…")).toBeNull()
+      await act(async () => { await vi.advanceTimersByTimeAsync(8_500) })
+      expect(getByText("Still working on it…")).toBeTruthy()
+      await act(async () => { ctl.enqueue(new TextEncoder().encode("Done now")); ctl.close(); await vi.advanceTimersByTimeAsync(50) })
+      await waitFor(() => expect(getByText("Done now")).toBeTruthy())
+      expect(queryByText("Still working on it…")).toBeNull()
+      expect(queryByText("Concierge is typing")).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("shows a connection-issue message when the request throws", async () => {

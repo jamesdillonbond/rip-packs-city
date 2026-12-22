@@ -97,3 +97,12 @@ export const CONCIERGE_ERROR_MESSAGES: Record<
     category: "error",
   },
 }
+
+// The model declined to answer (stop_reason "refusal", a 200 — not an API error).
+// Deliberately NOT an outage category: the smoke suite's degraded lists must not
+// count it.
+export const CONCIERGE_REFUSAL = {
+  response:
+    "I can't help with that one. If you were asking about a price, a pack or a collection, try putting it another way.",
+  category: "concierge_refused",
+} as const

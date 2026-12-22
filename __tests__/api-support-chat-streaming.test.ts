@@ -104,4 +104,52 @@ describe("support-chat streaming variant", () => {
     expect(meta.response).toBe("AI concierge is having a moment. Please try again shortly.")
     expect(meta.category).toBe("concierge_overloaded")
   })
+
+  // 2026-12-21: the widget renders the stream, not meta.response.
+  it("a refusal says so in the stream and gets its own category", async () => {
+    setScript([{ refusal: "" }])
+    const { text, meta } = await readStream(await POST(post("a question the model declines")))
+    expect(text).toContain("I can't help with that one.")
+    expect(text).not.toContain("in time")
+    expect(meta.category).toBe("concierge_refused")
+  })
+
+  it("a refusal after some text keeps the text and adds the notice once", async () => {
+    setScript([{ refusal: "Here is the start" }])
+    const { text, meta } = await readStream(await POST(post("a question the model declines")))
+    expect(text).toBe(meta.response)
+    expect(text.match(/I can't help with that one/g)).toHaveLength(1)
+  })
+
+  it("a turn that ends with no text streams the fallback instead of an empty bubble", async () => {
+    setScript([{ text: "" }])
+    const { text } = await readStream(await POST(post("question about packs please")))
+    expect(text).toContain("couldn't finish that answer in time")
+  })
+
+  it("a preamble followed by tool calls to the step limit still streams the fallback", async () => {
+    setScript(Array.from({ length: 12 }, () => ({ preface: "Let me check.", tools: [{ name: "get_fmv", input: { edition: "1:2" } }] })))
+    const { text, meta } = await readStream(await POST(post("do a very long chain")))
+    expect(text).toContain("couldn't finish that answer in time")
+    expect(meta.category).toBe("iteration_limit")
+  })
+
+  it.each([["", "couldn't finish that answer in time"], ["Your set is", "I ran out of time mid-answer"]])(
+    "a stream that stalls after %j is cut at our deadline and still closes with meta",
+    async (stall, expected) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] })
+      try {
+        setScript([{ stall }])
+        const res = await POST(post("question about packs please"))
+        const body = readStream(res)
+        await vi.advanceTimersByTimeAsync(53_000)
+        const { text, meta } = await body
+        expect(text).toContain(stall)
+        expect(text).toContain(expected)
+        expect(meta.response).toBe(text)
+      } finally {
+        vi.useRealTimers()
+      }
+    },
+  )
 })
