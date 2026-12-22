@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~4:09 PM PT · Claude cloud session · 🖥 code — /insights/pinnacle-pack-reality moves onto the snapshot ladder (Trevor: "Keep going" / "Don't stop")
+
+- **Why:** board-census named this page DEGRADED on two consecutive production deploys (3:49 and 3:54 PM PT, "1 of 1 section could not be loaded", age=0s, both outside any storage stall) — the build prerender's live read lost its 25 s race and ISR would serve the notice for the page's hour (#33). `get_pinnacle_pack_reality()` measured 1.9 s at ~4:00 PM PT (49.6k hit + 3.2k read buffers, 1.7 s of it disk), so the function is not the problem; the unladdered read is.
+- **What:** new `lib/insights/pinnacle-pack-reality-default.ts` (a failed read is `drops: null`, never an empty board); board key `pinnacle-pack-reality` in `BoardCacheKey` + `WARM_BOARDS` (every tick) + the cron's builder map; the page reads through `readBoardOrLive` with the same 25 s live rung. New `__tests__/insights-pinnacle-pack-reality-snapshot-ladder.test.tsx` (10 cases; the snapshot-fallback case fails against the old page, planted); both cron tests re-pinned 21/22 → 22/23. tsc 0, lint ratchet 150 = baseline, 44 registry/board/guard test files green.
+- **Revert:** revert the commit (find it by message "pinnacle-pack-reality onto the snapshot ladder"); the `public_board_snapshots` row it leaves is harmless and has no constraint.
+
 ### 2026-12-21 · ~3:55 PM PT · Claude cloud thread · 🖥 code + 🗄 data — /sealed pre-announce audit: pre-orders carry no vs-MSRP, stale prices dropped, Riftbound Legacy MSRPs re-sourced (Trevor: "Dig deeper and triple check everything before we go and announce this")
 
 - **Pre-orders:** a product whose set releases after today (PT) keeps its price and MSRP but gets `spread_pct` null and a "pre-order · out <date>" label, so it never ranks "above MSRP" on the page, the OG card or the concierge (was: One Piece "Come In, World" +82.5% and Riftbound Legacy Vault Bundle +120.8%, both 2027 releases). `lib/sealed/public-board-shape.ts` (`shapeSealedRow` today param, `todayPt`), meta read adds `group_published_on`.
