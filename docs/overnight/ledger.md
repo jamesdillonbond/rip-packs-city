@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~10:38 PM PT · Claude cloud chat · 🧪 test config — `main` green again: the render smoke knows /sealed/set/[groupId]
+
+- `Build + render smoke` was red on `8d30ae4` with "no PARAM_VALUES entry for: /sealed/set/[groupId]" (route added in `a8fc508` by another thread). Added the pattern's value in `scripts/qa/built-render-smoke.mjs`. No product change.
+- **Pack history verified live in Trevor's Chrome after `8d30ae4`:** first load 7.5 s, change check 0.4 s with no list read, a simulated change re-read the list in 5 s with the rows up throughout; a last good copy was saved.
+- **Revert:** `git revert` this commit.
+
 ### 2026-12-21 · ~10:30 PM PT · Claude Code cloud · 🖥 CI — render smoke gets a value for /sealed/set/[groupId] (main was red)
 
 - **Why:** `Build + render smoke` failed on a8fc5080f and every commit after it: `✗ no PARAM_VALUES entry for: /sealed/set/[groupId]` (the sealed set pages, another session's push ~10:15 PM PT).
