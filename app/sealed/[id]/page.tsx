@@ -81,7 +81,7 @@ export default async function SealedProductRoute(props: { params: Promise<{ id: 
   const siblings = await fetchSealedSetSiblings(product.id)
   return (
     <main style={{ maxWidth: 960, margin: "0 auto", padding: "32px 16px 80px" }}>
-      <Link href={back} style={{ ...muted, color: "var(--rpc-text-secondary)", textDecoration: "none" }}>← {SEALED_GAME_LABEL[r.game]} sealed</Link>
+      <Link href={back} style={{ ...muted, color: "var(--rpc-text-secondary)", textDecoration: "none", display: "inline-flex", alignItems: "center", minHeight: 44 }}>← {SEALED_GAME_LABEL[r.game]} sealed</Link>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,120px) minmax(0,1fr)", gap: 16, alignItems: "center", margin: "14px 0 18px" }}>
         <div style={{ width: "100%", aspectRatio: "1", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--rpc-black)", borderRadius: 8, overflow: "hidden" }}>
           {product.image_url ? (
@@ -191,7 +191,7 @@ export default async function SealedProductRoute(props: { params: Promise<{ id: 
       )}
 
       {product.tcgplayer_url ? (
-        <a href={product.tcgplayer_url} target="_blank" rel="noopener noreferrer nofollow" style={{ display: "inline-block", padding: "10px 16px", borderRadius: 999, border: "1px solid var(--rpc-border)", color: "var(--rpc-text-primary)", fontFamily: "var(--font-mono)", fontSize: 13, textDecoration: "none" }}>
+        <a href={product.tcgplayer_url} target="_blank" rel="noopener noreferrer nofollow" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 16px", borderRadius: 999, border: "1px solid var(--rpc-border)", color: "var(--rpc-text-primary)", fontFamily: "var(--font-mono)", fontSize: 13, textDecoration: "none" }}>
           See it on TCGplayer ↗
         </a>
       ) : null}
