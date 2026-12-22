@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~7:58 PM PT · Claude cloud thread · 🗄 data + 🖥 code — six Pokémon Center ETBs at the store-standard $59.99, labelled (Trevor: "Do it all")
+
+- Trevor's OK on the offer: migration `20261222035248_audit_20261221_sealed_msrp_pc_etb_standard_price` — Journey Together, Destined Rivals, Mega Lucario, Phantasmal Flames, Ascended Heroes, Delta Reign PC ETBs get $59.99, source `verified (pattern) …` (8 of 8 Pokémon Center ETBs read on the store were $59.99; these six pages are bot-blocked). First launch price on the board not read per product — so it is LABELLED: board row "MSRP $59.99 (store standard)", product page "Pokémon Center standard price" + footnote, concierge `msrp_is_store_standard`. `isStandardMsrpSource` in `lib/sealed/public-board-shape.ts`; tests added.
+- Revert: `UPDATE sealed_products SET msrp_usd=NULL, msrp_source='UNVERIFIED 2026-12-21: Pokémon Center product page refuses automated reads; press reports $59.99 (not the publisher)' WHERE msrp_source LIKE 'verified (pattern)%'`; code: `git revert` the commit after this ledger commit.
+
 ### 2026-12-21 · ~7:47 PM PT · Claude cloud thread · 🧩 edge-fn deploy — ingest-tcgcsv-sealed with the MasterCase rule (Trevor: "Figure it out")
 
 - Dispatched `edge-fn-deploy.yml` (function=`ingest-tcgcsv-sealed`, ref main @ dc4854c) through `gh api` (the API works through the proxy; only `gh auth status` reports a failure). Run 50965898862: success, including "deployed body equals the repo file" and "verify_jwt is false". The nightly import now keeps the TMNT MasterCase as a case.
