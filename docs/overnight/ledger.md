@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~10:18 PM PT · Claude Code cloud · 🗄 index — covering index for the Panini player-page sales read
+
+- **Why:** after the 10:12 PM autovacuum (panini_sales 34.7 % → 100 % all-visible), the player read was still a plain Index Scan. It selects `sku, amount_usd`, which `idx_panini_sales_edition_sold` lacks, so it paid one heap fetch per sale: 7,208 rows / ~7,000 buffers / 1.2 s cold for the largest player. That's the read seen at 25 s in the 10 PM PT window.
+- **What:** `CREATE INDEX CONCURRENTLY idx_panini_sales_edition_sold_cover ON panini_sales (edition_external_id, sold_at DESC) INCLUDE (sku, amount_usd)` (~165 MB est.), recorded by an `IF NOT EXISTS` migration. The old `idx_panini_sales_edition_sold` becomes redundant. Its DROP raises the destructive prompt, so it is left for a human, not done here.
+- **Revert:** `DROP INDEX CONCURRENTLY public.idx_panini_sales_edition_sold_cover;`
+
 ### 2026-12-21 ~10:14 PM PT — /sealed/set/<group id>: one page per set, linked and in the sitemap
 - **DB (applied, 20261222060213):** `get_sealed_board_view` gains `p_group_id bigint DEFAULT NULL` (5-arg dropped and 6-arg created in one transaction; the live app's 5-arg named call resolves to it — verified on the live board after apply). Body otherwise the 20261222054336 body (live md5-verified first). `sealed_sitemap_products` gains `group_id`. Revert: drop the 6-arg function and re-apply 20261222054336; re-apply the view from 20261222041947.
 - **Code:** `lib/sealed/set-page.ts` (reader, cached like the board, failed read never cached) and `app/sealed/set/[groupId]/page.tsx` (every board-type product of the set: market, MSRP where verified, % vs MSRP, 7d/30d; gated like the board; a set with no priced product is 404; a failed read says so). Product pages link the set (name and "Every sealed product in …"). Sitemap segment 12 adds one URL per set. Public through the existing `/<segment>/set/<slug>` proxy rule (pinned in the proxy test). Revert: revert this commit.
