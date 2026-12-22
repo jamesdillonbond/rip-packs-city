@@ -26,6 +26,8 @@ describe("raised wallet read budgets", () => {
     ["/api/wallet/pack-history", () => import("@/app/api/wallet/pack-history/route"), "PACK_HISTORY_READ_BUDGET_MS"],
     // 2026-12-21: same lever, same envelope.
     ["/api/public/insights/tc-report", () => import("@/app/api/public/insights/tc-report/route"), "TC_REPORT_READ_BUDGET_MS"],
+    // 2026-12-21: the public share card's intel overlay (52k-Moment wallet: 1 s warm, 16–30 s cold).
+    ["/api/public/wallet-intel", () => import("@/app/api/public/wallet-intel/route"), "WALLET_INTEL_READ_TIMEOUT_MS"],
   ]
   for (const [route, load, name] of cases) {
     it(`${route}: default < ${name} < min(30 s DB ceiling, maxDuration)`, async () => {

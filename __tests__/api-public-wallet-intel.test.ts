@@ -5,7 +5,8 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 // get_wallet_intel_summary RPC. Pins the pre-DB Flow-address guard (400), the
 // happy path, and the rpc-error → 500 (with the generic client-facing message).
 
-const state: { data: any; error: any; tables: Record<string, { data: any; error: any }>; reads: string[] } = {
+const state: { data: any; error: any; tables: Record<string, { data: any; error: any }>; reads: string[]; delayMs: number } = {
+  delayMs: 0,
   data: null,
   error: null,
   tables: {},
@@ -14,7 +15,8 @@ const state: { data: any; error: any; tables: Record<string, { data: any; error:
 
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
-    rpc: async () => ({ data: state.data, error: state.error }),
+    rpc: () =>
+      new Promise((resolve) => setTimeout(() => resolve({ data: state.data, error: state.error }), state.delayMs)),
     // lib/wallet-indexed.ts existence reads: .from(t).select().eq().limit()
     from: (t: string) => ({
       select: () => ({
@@ -39,6 +41,7 @@ beforeEach(() => {
   state.error = null
   state.tables = { wallet_moments_cache: { data: [{ wallet_address: "x" }], error: null } }
   state.reads = []
+  state.delayMs = 0
 })
 
 describe("GET /api/public/wallet-intel", () => {
@@ -59,6 +62,36 @@ describe("GET /api/public/wallet-intel", () => {
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body).toEqual({ rookie_count: 3, trophy_count: 1, highlights: [], indexed: true })
+  })
+
+  // 2026-12-21: a whale wallet's COLD read runs 16–30 s (1 s warm); the old 8 s default failed every one.
+  it("a 12 s cold whale read answers 200 instead of timing out at the old 8 s bound", async () => {
+    vi.useFakeTimers()
+    try {
+      state.delayMs = 12_000
+      state.data = { ts_moments: 52120, rookie_count: 3, trophy_count: 1, highlights: [] }
+      const p = GET(req(`${BASE}?wallet=0xbd94cade097e50ac`))
+      await vi.advanceTimersByTimeAsync(12_000)
+      const res = await p
+      expect(res.status).toBe(200)
+      expect((await res.json()).ts_moments).toBe(52120)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("a read past the 25 s budget is still bounded (an error, never a hang)", async () => {
+    vi.useFakeTimers()
+    try {
+      state.delayMs = 45_000
+      state.data = { ts_moments: 1, highlights: [] }
+      const p = GET(req(`${BASE}?wallet=0xbd94cade097e50ac`))
+      await vi.advanceTimersByTimeAsync(26_000)
+      const res = await p
+      expect(res.status).toBe(500)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   // #237 (2026-11-08): three states, never two.

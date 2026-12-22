@@ -26,6 +26,15 @@ const supabase: any = createClient(
 // the DB so a malformed param can never reach the RPC.
 const FLOW_ADDR = /^0x[0-9a-fA-F]{16}$/
 
+// ⚠ 2026-12-21: a whale-sized budget, the hero-moment precedent (ledger 12-14). For a 52,120-Moment wallet
+// the RPC is 1.06 s WARM (482k buffer hits, plan fine) but 16–30 s COLD (12k disk reads for the wallet's
+// wmc slice alone = 14.1 s), so the old default 8 s bound failed every cold visit — ~40 timeouts a day,
+// and a failed read leaves the cache cold for the next one. 25 s sits under service_role's 30 s
+// statement_timeout and maxDuration (pinned: wallet-read-budgets-sit-between-the-default-and-the-ceilings),
+// so a genuinely stuck read is still OUR error; the edge cache (s-maxage 300) serves the warmed answer.
+export const WALLET_INTEL_READ_TIMEOUT_MS = 25_000
+export const maxDuration = 60
+
 export async function GET(req: NextRequest) {
   const walletRaw = req.nextUrl.searchParams.get("wallet")
   const wallet = (walletRaw ?? "").trim()
@@ -40,6 +49,7 @@ export async function GET(req: NextRequest) {
     const { data, error } = await boundedRead(
       supabase.rpc("get_wallet_intel_summary", { p_wallet: wallet }),
       "api/public/wallet-intel/get_wallet_intel_summary",
+      WALLET_INTEL_READ_TIMEOUT_MS,
     )
 
     if (error) {
