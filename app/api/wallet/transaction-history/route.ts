@@ -31,6 +31,12 @@ import { requireUser } from "@/lib/auth/supabase-server"
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const sb: any = supabaseAdmin
 
+// 2026-12-21: the 8 s default answered Trevor "taking longer than it should" during an IO spell while the query was
+// still running (boundedRead abandons the wait, not the query). Same lever as /api/wallet/pack-history: 20 s sits
+// at the function's own statement_timeout and under this route's maxDuration.
+export const TRANSACTION_HISTORY_READ_BUDGET_MS = 20_000
+export const maxDuration = 30
+
 const VALID_KINDS = new Set(["packs", "buys", "sells", "pulls"])
 
 export async function GET(req: NextRequest) {
@@ -97,7 +103,7 @@ export async function GET(req: NextRequest) {
       p_limit: limit,
       p_offset: offset,
       p_kind: kind,
-    }), "api/wallet/transaction-history/get_wallet_transaction_history")
+    }), "api/wallet/transaction-history/get_wallet_transaction_history", TRANSACTION_HISTORY_READ_BUDGET_MS)
     if (error) {
       console.error("[wallet/transaction-history]", error.message)
       return apiErrorResponse(error, "api/wallet/transaction-history");

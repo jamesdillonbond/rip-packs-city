@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { act, render, waitFor, cleanup } from "@testing-library/react"
+import { act, render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react"
 import PackHistoryClient from "@/app/dashboard/packs/PackHistoryClient"
 import TransactionHistoryClient from "@/app/dashboard/history/TransactionHistoryClient"
 import { QUIET_REFRESH_MS } from "@/lib/hooks/use-quiet-refresh"
@@ -77,6 +77,21 @@ describe.each(PAGES)("$name refreshes quietly", ({ Page, route, first, second })
   it("shows a new sale without a reload", async () => {
     await mount(() => json(200, second))
     await waitFor(() => expect(document.body.textContent).toMatch(/New Sale/))
+  })
+
+  it("a failed first read offers Try again, and that reads again", async () => {
+    let reads = 0
+    vi.stubGlobal("fetch", vi.fn(async (input: unknown) => {
+      const url = String(input)
+      if (url.includes("saved-wallets")) return json(200, { wallets: [{ wallet_addr: "0xmine", verified_at: "2026-01-01T00:00:00Z" }] })
+      if (url.includes(route)) return ++reads === 1 ? json(503, { error: "read timed out" }) : json(200, first)
+      return json(503, {})
+    }))
+    render(<Page />)
+    await waitFor(() => expect(document.body.textContent).toMatch(/read timed out/))
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    await waitFor(() => expect(document.body.textContent).toMatch(/Old Sale/))
+    expect(document.body.textContent).not.toMatch(/read timed out/)
   })
 
   it("keeps the list, and shows no error, when the re-read fails", async () => {

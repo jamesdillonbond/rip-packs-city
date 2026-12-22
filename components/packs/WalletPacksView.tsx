@@ -566,7 +566,10 @@ export default function WalletPacksView({ collection, wallet: walletProp, wallet
         {loading ? (
           <div style={{ padding: 24, textAlign: "center", fontFamily: mono, fontSize: 12, color: "var(--rpc-text-muted)" }}>Loading packs…</div>
         ) : error ? (
-          <div style={{ padding: 16, fontFamily: mono, fontSize: 12, color: "var(--rpc-danger-text)" }}>{error}</div>
+          <div style={{ padding: 16, fontFamily: mono, fontSize: 12, color: "var(--rpc-danger-text)", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <span role="alert">{error}</span>
+            <button type="button" className="rpc-chip" onClick={() => { void load() }}>Try again</button>
+          </div>
         ) : (!history || history.packs.length === 0) && narrowing ? (
           <div style={{ padding: 26, textAlign: "center", fontFamily: mono, fontSize: 12, color: "var(--rpc-text-muted)", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
             <span>No {PACK_FILTER_LABEL[packFilter].toLowerCase()} packs match these filters.</span>

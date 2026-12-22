@@ -769,7 +769,10 @@ export default function PackHistoryClient() {
             {historyLoading ? (
               <div style={{ padding: 18, fontFamily: monoFont, fontSize: 12, color: "var(--rpc-text-muted)", textAlign: "center" }}>Loading packs…</div>
             ) : historyError ? (
-              <div style={{ padding: 14, fontFamily: monoFont, fontSize: 12, color: "var(--rpc-danger-text)" }}>{historyError}</div>
+              <div style={{ padding: 14, fontFamily: monoFont, fontSize: 12, color: "var(--rpc-danger-text)", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                <span role="alert">{historyError}</span>
+                <button type="button" className="rpc-chip" onClick={() => { void loadHistory() }}>Try again</button>
+              </div>
             ) : (!history || history.packs.length === 0) && narrowing ? (
               <div style={{ padding: 28, textAlign: "center", color: "var(--rpc-text-secondary)", fontFamily: monoFont, fontSize: 12, display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
                 <span>No packs match these filters.</span>
