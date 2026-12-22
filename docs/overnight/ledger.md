@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 6:56 AM PT — 🚀 code — `/api/collection-moments` stops logging every request's RPC params and payload (4,421 info lines in 23 h) (Claude Code cloud, attended: "Keep going")
+- **Why (overnight handoff 12-22, health findings):** two `console.log` lines per request printed the RPC parameters (wallet included) and the first 200 characters of the result. They put 4,421 `[object Object]`-matching info lines into 23 h of Vercel logs and buried real signal in every log search. The `RPC error` log on the failure branch stays.
+- **Shipped:** the two lines are removed; nothing else changes. 15 test files / 312 tests green; the ratchet is at its 150 baseline.
+- **Revert:** `git revert` the commit "collection-moments: drop the per-request debug logs".
+
 ### 2026-12-22 · 6:49 AM PT — 🗄 DB — Pack history "All" reads 72 % fewer blocks: each drop and each list read once, not once per pack (Cowork cloud, attended: Trevor "Yes")
 - **Why:** Trevor's All view (4,337 packs) read ~198,400 blocks, 16.7 s cold. Every row is enriched for `tab_totals`, and each fact was fetched per pack.
 - **Shipped:** migrations `20261222144123` (`get_wallet_pack_history` v44) and `20261222144826` (v45, md5 `88edb054…`). v44: drop facts once per drop, the wallet's own lists once by wallet, held pulls in one pass over the wallet's moment index, no per-pack probes for reconstructed opens. v45: the tab totals' EXISTS against `matched` was a nested loop (3,276 × 5,143 rows), older than v44.
