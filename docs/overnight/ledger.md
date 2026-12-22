@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~10:30 PM PT · Claude Code cloud · 🖥 CI — render smoke gets a value for /sealed/set/[groupId] (main was red)
+
+- **Why:** `Build + render smoke` failed on a8fc5080f and every commit after it: `✗ no PARAM_VALUES entry for: /sealed/set/[groupId]` (the sealed set pages, another session's push ~10:15 PM PT).
+- **What:** `scripts/qa/built-render-smoke.mjs` PATTERN_PARAM_VALUES adds `"/sealed/set/[groupId]": { groupId: "1" }`. `isSealedSetId` takes 1–9 digits, so the probe reaches the reads, which fail in CI. The page must still answer < 500. No app code changed.
+- **Revert:** drop that one entry.
+
 ### 2026-12-21 · ~10:27 PM PT · Claude Code cloud · 🧾 data — Candy: the 2 house-wallet candidates from the 8:33 PM PT monitor reviewed as `collector` (Trevor: "Keep going and doing all you can")
 
 - **Why:** the trust arm `candy_house_wallet_candidates` = 2 (breach at 1, inbox `2026-12-22T0434Z`). It flagged `3k82D7…` (696 cards) and `FQjnja…` (890 cards), both first seen 12-21 1:57 PM PT.
