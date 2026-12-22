@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~10:00 PM PT · Claude cloud chat · 🗄 migrations + 🖥 code — The quiet refresh asks "has anything changed?" before re-reading a list (Trevor: "Keep going")
+
+- **Found in Trevor's Chrome:** the ~9:05 PM refresh worked on `/dashboard/history` (second read at 130 s, 1.3 s) but on `/dashboard/packs` its re-read took 21 s and 503'd during the IO spell. The list stayed up as designed, but re-reading ~72k blocks every 2 minutes was the wrong cost.
+- **DB:** `get_wallet_activity_stamp(wallet)` (`20261222054843`, then `20261222055018` for a 30-day window; service_role only): index-only counts per source. 0.1 s on his wallet, 1.1 s cold on the largest one, disk busy.
+- **Code:** `probe=1` on `/api/wallet/pack-history` and `/api/wallet/transaction-history` (same ownership gate) returns the stamp; `lib/hooks/use-quiet-refresh.ts` reads the list only when it moved, and tries again next tick if that read fails.
+- **Trade-off:** a price or ask change alone no longer refreshes the open list; a reload does.
+- **Revert:** `git revert` the code commit after this ledger commit, then `DROP FUNCTION public.get_wallet_activity_stamp(text);`.
+
 ### 2026-12-21 ~9:44 PM PT — /sealed "Moving (30 days)" takes the listing rule; chip reveal verified
 - **DB (applied, 20261222054336):** `get_sealed_board_view` (live body md5-verified equal to 20261222050540 first): view `change30` keeps only products with a 30-day read and a listing within 1.5× market — its Pokémon top 10 held the XY box ($10,500 vs cheapest listing $30,000), Hidden Fates UPC and Pikachu Sidekick; 1,204 Pokémon products remain. Revert: re-apply the body of 20261222050540.
 - **Code:** the view's blurb and the concierge how_to_read say so. Verified live: at 320 px the game and view chip rows scroll 53 / 41 px so the chosen chip shows in full (at 390 px nothing needs to move). Revert: revert this commit.
