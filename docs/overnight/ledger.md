@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 ~6:31 AM PT — sealed price history reads are index-only (covering index)
+- **DB (applied, 20261222143001):** `sealed_price_snapshots_product_date_cover` on (product_id, snapshot_date DESC) INCLUDE (sub_type, market_usd, low_usd), 49 MB, valid. Why: the overnight pass saw one `/sealed/[id]` history read hit its 8 s bound at 12:05 AM PT; a product's ~140 rows cost ~400 random heap reads cold. Now: Index Only Scan, 151 rows in 15 index buffers + 10 heap fetches, 0.4 ms. Built at 6:30 AM PT, outside the ingest's 1:07–5:57 PM PST window. Revert: `DROP INDEX public.sealed_price_snapshots_product_date_cover;`
+
 ### 2026-12-22 · ~1:20 AM PT · scheduled overnight pass (cloud) · 📋 review only — GREEN, 0 shipped (idle: routed-to-claude-code)
 
 - **Post-ship watch:** job 889 one-pass thin ran 19.8 s at 1:01 AM PT (killed at 120 s the night before) ✅; job 1065 (ex-633) ok at 1:04 AM, its 12 h gap is the move ✅; Panini ingest 1,325/1,325 ok ✅; `/sealed/sets` renders ✅.
