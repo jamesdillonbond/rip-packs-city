@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~7:43 PM PT · Claude cloud thread · 🗄 data + 🧩 edge-fn source — /sealed: every missing launch price resolved or recorded (Trevor: "Figure out any remaining unknowns")
+
+- Migration `20261222034217_audit_20261221_sealed_remaining_unknowns`. Every core product (box / ETB / bundle, last 24 months) on the 5 launched games now has a verified MSRP, a `NO US MSRP` tag, or an `UNVERIFIED <date>: <why>` note — zero blank sources left. Coverage: Pokémon 45/56 (80 %), Lorcana 8/10, Magic 34/35, One Piece 15/15, Riftbound 6/6.
+  - Verified: Marvel: Darkhold Destiny Play $209.70 / Collector $455.88 (PHD WOCD6461 / WOCD6463).
+  - NO US MSRP: FINAL FANTASY (Japanese) products; Prismatic Evolutions Booster Bundle Display (no bundle item on the PHD sheet).
+  - Re-typed: TMNT Collector Booster Display MasterCase → `booster_box_case` (24 displays).
+  - UNVERIFIED with reasons: six Pokémon Center ETBs (pokemoncenter.com refuses automated reads), Prismatic bundle, ME01 / JT second box listings, Dollar General ETB, Mystery Booster Commander, Into the Inkdark displays.
+- `supabase/functions/_shared/tcgcsv-sealed.ts`: `productType` now matches "MasterCase" (pinned in `__tests__/edge-tcgcsv-sealed.test.ts`). ⚠ **NOT DEPLOYED** — `gh` is not authenticated in this sandbox, so `edge-fn-deploy.yml` (function=`ingest-tcgcsv-sealed`) could not be dispatched; until it is, the nightly ingest will re-type that one MasterCase row as a booster box (no MSRP on it, so no price claim changes).
+- Revert: the migration header lists the old values (all NULL; MasterCase `booster_box`); code: `git revert` the commit after this ledger commit.
+
 ### 2026-12-21 · ~7:37 PM PT · Claude cloud thread · 🗄 migration — drop the 4-arg get_sealed_board_view (Trevor: "Keep going")
 
 - Migration `20261222033729_audit_20261221_sealed_board_view_drop_4arg`: the app calls the 5-arg overload since 2c7a5eb (search verified live, signed out); the 4-arg one had no caller. Rechecked after the drop with uncached reads (fresh search terms): the board answers. Revert: re-run `20261222014352`.
