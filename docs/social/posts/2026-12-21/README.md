@@ -1,8 +1,15 @@
 # @RipPacksCity — 2026-12-21: /sealed launch
 
-Drafted ~12:08 PM PT in the Claude thread that launched /sealed. Not yet confirmed posted (add the post link when Trevor shares it).
+Drafted ~12:08 PM PT, revised ~3:55 PM PT after the pre-announce audit. Not yet confirmed posted (add the post link when Trevor shares it).
 
-Image: `sealed-vs-msrp.png`, rendered with `node scripts/social/x-image.mjs --slot sealed --items sealed-items.json` (the top-sales layout). It shows the 10 products furthest above a verified MSRP on the 2026-12-20 price read, at most three per game. TCGplayer has no image for #7, the Riftbound Legacy Vault Bundle (every size answers 403), so its tile shows the name.
+Image: `sealed-vs-msrp.png`, rendered with `node scripts/social/x-image.mjs --slot sealed --items docs/social/posts/2026-12-21/sealed-items.json` (the top-sales layout). It shows the products furthest above a verified MSRP on the 2026-12-21 price read, at most three per game, **released products only**.
+
+Audit changes (2026-12-21 ~3:55 PM PT):
+- Dropped the Riftbound Legacy Vault Bundle (+121%): Legacy releases 2027-01-29, so its "market" is a pre-order price. Replaced with Riftbound Unleashed ($159.19 on $120, +32.7%).
+- Every figure refreshed to the 12-21 read. Fabled ($804.46), EB02 ($652.42) and Final Fantasy CB ($1,695.88 live vs $1,689.87 nightly) checked against TCGplayer's own price API the same afternoon.
+- Subheading now says "max 3 per game" (One Piece's Premium Booster Vol. 2 at +190% is left off by that cap).
+
+Re-check the figures on the day it posts; they move nightly.
 
 Post 1:
 

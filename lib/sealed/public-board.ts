@@ -14,7 +14,7 @@
 import { supabaseAdmin } from "@/lib/supabase"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { SEALED_GAMES, type SealedGame } from "@/lib/sealed/release-alert"
-import { PUBLIC_PRODUCT_TYPES, SEALED_CORE_TYPES, SEALED_LAUNCH_WINDOW_DAYS, launchCoverageByGame, shapeSealedRow, isVerifiedMsrpSource, type SealedCatalogueRow, type SealedLaunchCoverage, type SealedRowMeta, type SealedPublicRow, type SealedPublicBoard } from "@/lib/sealed/public-board-shape"
+import { dropStalePrices, todayPt, PUBLIC_PRODUCT_TYPES, SEALED_CORE_TYPES, SEALED_LAUNCH_WINDOW_DAYS, launchCoverageByGame, shapeSealedRow, isVerifiedMsrpSource, type SealedCatalogueRow, type SealedLaunchCoverage, type SealedRowMeta, type SealedPublicRow, type SealedPublicBoard } from "@/lib/sealed/public-board-shape"
 export { PUBLIC_PRODUCT_TYPES, PRODUCT_TYPE_LABEL, shapeSealedRow, isVerifiedMsrpSource, type SealedPublicRow, type SealedPublicBoard } from "@/lib/sealed/public-board-shape"
 
 /** The switch. Only the exact value "1" turns the public board on. */
@@ -84,14 +84,15 @@ export async function fetchSealedPublicBoard(game: SealedGame, db: any = supabas
     const meta = new Map<string, SealedRowMeta>()
     const ids = kept.map((r) => String(r.product_id)).filter(Boolean)
     if (ids.length) {
-      const m = await db.from("sealed_products").select("id, image_url, msrp_source").in("id", ids)
+      const m = await db.from("sealed_products").select("id, image_url, msrp_source, group_published_on").in("id", ids)
       if (m.error) console.error("[sealed] product meta read", m.error.message)
-      for (const r of (m.data ?? []) as { id: string; image_url: string | null; msrp_source: string | null }[]) {
-        meta.set(r.id, { image_url: r.image_url, msrp_verified: isVerifiedMsrpSource(r.msrp_source) })
+      for (const r of (m.data ?? []) as { id: string; image_url: string | null; msrp_source: string | null; group_published_on?: string | null }[]) {
+        meta.set(r.id, { image_url: r.image_url, msrp_verified: isVerifiedMsrpSource(r.msrp_source), released_on: r.group_published_on ?? null })
       }
     }
-    const rows = kept.map((r) => shapeSealedRow(r, meta)).filter((r): r is SealedPublicRow => r !== null)
-    const pricedOn = rows.reduce<string | null>((m, r) => (r.priced_on && (!m || r.priced_on > m) ? r.priced_on : m), null)
+    const today = todayPt()
+    const shaped = kept.map((r) => shapeSealedRow(r, meta, today)).filter((r): r is SealedPublicRow => r !== null)
+    const { rows, pricedOn } = dropStalePrices(shaped)
     return { ok: true, game, rows, pricedOn }
   } catch (e) {
     console.error("[sealed] board bound", e instanceof Error ? e.message : e)

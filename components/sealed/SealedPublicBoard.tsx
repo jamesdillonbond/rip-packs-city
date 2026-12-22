@@ -112,7 +112,7 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
                 </div>
                 <div style={{ textAlign: "right" }}>
                   <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, color: "var(--rpc-text-primary)" }}>{usd(r.market_usd)}</div>
-                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-secondary)" }}>{r.spread_pct == null ? "no MSRP on file" : `${pct(r.spread_pct)} vs MSRP`}</div>
+                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-secondary)" }}>{r.preorder ? `pre-order${r.released_on ? ` · out ${r.released_on}` : ""}` : r.spread_pct == null ? "no MSRP on file" : `${pct(r.spread_pct)} vs MSRP`}</div>
                 </div>
               </li>
             ))}
@@ -124,7 +124,7 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
       )}
       <p style={{ ...muted, marginTop: 16, fontSize: 11 }}>
         Market prices are TCGplayer&apos;s market price, via TCGCSV, read nightly
-        {board.ok && board.pricedOn ? ` (latest ${board.pricedOn})` : ""}. MSRP is shown only where we hold a sourced launch price.
+        {board.ok && board.pricedOn ? ` (latest ${board.pricedOn})` : ""}. MSRP is shown only where we hold a sourced launch price; a product not yet released shows its pre-order price and no vs-MSRP figure.
         Changes compare with our own earlier nightly reads. Not advice to buy or sell.
       </p>
     </div>

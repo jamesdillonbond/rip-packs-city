@@ -1135,7 +1135,7 @@ async function sealedMain(out, outDir) {
   try {
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2 })
     const pg = await ctx.newPage()
-    const head = { title: "Sealed <em>vs MSRP</em>", sub: `TCGplayer market price${pricedOn ? ` on ${pricedOn}` : ""} vs launch price · the 10 furthest above · USD`, url: "rippackscity.com/sealed" }
+    const head = { title: "Sealed <em>vs MSRP</em>", sub: `TCGplayer market price${pricedOn ? ` on ${pricedOn}` : ""} vs launch price · furthest above, max 3 per game · USD`, url: "rippackscity.com/sealed" }
     await pg.setContent(salesPage({ items, fonts, logo, now: new Date(), head }), { waitUntil: "load" })
     await pg.evaluate(() => document.fonts.ready)
     await pg.evaluate(() => {

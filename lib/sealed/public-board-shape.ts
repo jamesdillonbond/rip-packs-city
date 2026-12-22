@@ -32,6 +32,10 @@ export type SealedPublicRow = {
   spread_pct: number | null
   change_7d_pct: number | null
   change_30d_pct: number | null
+  /** The set's release date (TCGplayer group publish date); null when unknown. */
+  released_on: string | null
+  /** Not yet released: its "market" is a pre-order price, so it carries no vs-MSRP figure (spread_pct null). */
+  preorder: boolean
 }
 
 export type SealedPublicBoard = { ok: true; game: SealedGame; rows: SealedPublicRow[]; pricedOn: string | null } | { ok: false; game: SealedGame }
@@ -81,15 +85,26 @@ export function launchCoverageByGame(rows: readonly SealedCatalogueRow[]): Recor
   return out
 }
 
-export type SealedRowMeta = { image_url: string | null; msrp_verified: boolean }
+export type SealedRowMeta = { image_url: string | null; msrp_verified: boolean; released_on?: string | null }
 
-/** One board row; null without a market price. A product missing from `meta` (its read failed) shows no MSRP — fail closed. */
-export function shapeSealedRow(r: Record<string, unknown>, meta: Map<string, SealedRowMeta>): SealedPublicRow | null {
+/** Today's date in PT (YYYY-MM-DD) — release dates are US calendar dates. */
+export function todayPt(now: Date = new Date()): string {
+  return now.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })
+}
+
+/**
+ * One board row; null without a market price. A product missing from `meta` (its read failed) shows no MSRP — fail closed.
+ * A product whose set releases after `today` is a PRE-ORDER (audit 2026-12-21: "Come In, World" read +82.5% vs MSRP
+ * ten weeks before release): it keeps its price and MSRP but gets no vs-MSRP figure, so it never ranks as "above MSRP".
+ */
+export function shapeSealedRow(r: Record<string, unknown>, meta: Map<string, SealedRowMeta>, today: string = todayPt()): SealedPublicRow | null {
   const market = sealedNum(r.market_usd)
   const id = typeof r.product_id === "string" ? r.product_id : null
   if (market == null || market <= 0 || !id) return null
   const m = meta.get(id)
   const msrp = m?.msrp_verified ? sealedNum(r.msrp_usd) : null
+  const released_on = typeof m?.released_on === "string" && /^\d{4}-\d{2}-\d{2}/.test(m.released_on) ? m.released_on.slice(0, 10) : null
+  const preorder = released_on != null && released_on > today
   return {
     product_id: id,
     game: String(r.game ?? ""),
@@ -101,10 +116,28 @@ export function shapeSealedRow(r: Record<string, unknown>, meta: Map<string, Sea
     msrp_usd: msrp != null && msrp > 0 ? msrp : null,
     market_usd: market,
     priced_on: typeof r.priced_on === "string" ? r.priced_on : null,
-    spread_pct: msrp != null && msrp > 0 ? sealedNum(r.spread_pct) : null,
+    spread_pct: msrp != null && msrp > 0 && !preorder ? sealedNum(r.spread_pct) : null,
     change_7d_pct: sealedNum(r.change_7d_pct),
     change_30d_pct: sealedNum(r.change_30d_pct),
+    released_on,
+    preorder,
   }
+}
+
+/** A price this many days behind the board's newest is no longer shown (the feed stopped quoting it). */
+export const SEALED_MAX_PRICE_LAG_DAYS = 3
+
+/**
+ * Drop rows whose price is more than SEALED_MAX_PRICE_LAG_DAYS older than the newest row's (audit 2026-12-21: rows up to
+ * 11 days old were shown beside a footer reading "latest 2026-12-21"). A row with no date is dropped too. PURE.
+ */
+export function dropStalePrices(rows: SealedPublicRow[], maxLagDays = SEALED_MAX_PRICE_LAG_DAYS): { rows: SealedPublicRow[]; pricedOn: string | null } {
+  const pricedOn = rows.reduce<string | null>((m, r) => (r.priced_on && (!m || r.priced_on > m) ? r.priced_on : m), null)
+  if (!pricedOn) return { rows: [], pricedOn: null }
+  const floor = new Date(`${pricedOn}T00:00:00Z`)
+  floor.setUTCDate(floor.getUTCDate() - maxLagDays)
+  const cut = floor.toISOString().slice(0, 10)
+  return { rows: rows.filter((r) => r.priced_on != null && r.priced_on >= cut), pricedOn }
 }
 
 export type SealedTopRow = { game: SealedGame; row: SealedPublicRow }

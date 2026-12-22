@@ -19,6 +19,7 @@ const row = (name: string, market: number, spread: number | null, c30: number | 
   product_id: name, game: "lorcana", set: "Set", name, product_type: "booster_box", image_url: null,
   tcgplayer_url: `https://www.tcgplayer.com/product/${name}`, msrp_usd: spread == null ? null : 100, market_usd: market,
   priced_on: "2026-12-20", spread_pct: spread, change_7d_pct: null, change_30d_pct: c30,
+  released_on: "2025-01-01", preorder: false,
 })
 
 const LORCANA_ROWS = [row("A", 300, 200, -5), row("B", 90, -10, 12), row("C", 5000, null, 1), row("D", 150, 50, null)]

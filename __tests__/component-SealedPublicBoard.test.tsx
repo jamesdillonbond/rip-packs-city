@@ -10,10 +10,15 @@ import type { SealedPublicRow } from "@/lib/sealed/public-board-shape"
 afterEach(cleanup)
 const row = (o: Partial<SealedPublicRow> = {}): SealedPublicRow => ({
   product_id: "a", game: "pokemon", set: "ME03", name: "Box", product_type: "booster_box", image_url: null, tcgplayer_url: null,
-  msrp_usd: null, market_usd: 100, priced_on: "2026-12-20", spread_pct: null, change_7d_pct: null, change_30d_pct: null, ...o,
+  msrp_usd: null, market_usd: 100, priced_on: "2026-12-20", spread_pct: null, change_7d_pct: null, change_30d_pct: null, released_on: null, preorder: false, ...o,
 })
 
 describe("SealedPublicBoard", () => {
+  it("a pre-order says so instead of a vs-MSRP figure", () => {
+    render(<SealedPublicBoard board={{ ok: true, game: "one_piece", rows: [row({ msrp_usd: 119.76, preorder: true, released_on: "2027-03-05" })], pricedOn: "2026-12-21" }} basePath="/sealed" />)
+    expect(document.body.textContent).toMatch(/pre-order · out 2027-03-05/)
+    expect(document.body.textContent).not.toMatch(/vs MSRP/)
+  })
   it("a failed read says so", () => {
     render(<SealedPublicBoard board={{ ok: false, game: "pokemon" }} basePath="/sealed" />)
     expect(screen.getByTestId("sealed-unavailable")).toBeTruthy()

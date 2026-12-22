@@ -47,6 +47,28 @@ describe("shapeSealedRow", () => {
   })
 })
 
+describe("pre-orders and stale prices (audit 2026-12-21)", () => {
+  const base = { product_id: "p", game: "one_piece", group_name: "OP19", name: "Box", product_type: "booster_box", market_usd: "218.54", msrp_usd: "119.76", spread_pct: "82.5", priced_on: "2026-12-21" }
+  it("a set not yet out keeps its MSRP but gets NO vs-MSRP figure", async () => {
+    const pre = shapeSealedRow(base, new Map([["p", { image_url: null, msrp_verified: true, released_on: "2027-03-05" }]]), "2026-12-21")!
+    expect(pre).toMatchObject({ preorder: true, released_on: "2027-03-05", msrp_usd: 119.76, spread_pct: null })
+    const out = shapeSealedRow(base, new Map([["p", { image_url: null, msrp_verified: true, released_on: "2026-12-21" }]]), "2026-12-21")!
+    expect(out).toMatchObject({ preorder: false, spread_pct: 82.5 })
+    const unknown = shapeSealedRow(base, new Map([["p", { image_url: null, msrp_verified: true }]]), "2026-12-21")!
+    expect(unknown).toMatchObject({ preorder: false, released_on: null })
+    const { topAboveMsrp } = await import("@/lib/sealed/public-board-shape")
+    expect(topAboveMsrp([{ game: "one_piece", rows: [pre] }])).toEqual([])
+  })
+  it("drops a price more than 3 days behind the newest, and an undated one", async () => {
+    const { dropStalePrices } = await import("@/lib/sealed/public-board-shape")
+    const r = (id: string, d: string | null) => ({ ...shapeSealedRow({ ...base, product_id: id }, new Map(), "2026-12-21")!, priced_on: d })
+    const out = dropStalePrices([r("a", "2026-12-21"), r("b", "2026-12-18"), r("c", "2026-12-17"), r("d", "2026-12-10"), r("e", null)])
+    expect(out.pricedOn).toBe("2026-12-21")
+    expect(out.rows.map((x) => x.product_id)).toEqual(["a", "b"])
+    expect(dropStalePrices([])).toEqual({ rows: [], pricedOn: null })
+  })
+})
+
 describe("fetchSealedPublicBoard", () => {
   it("a failed read is ok:false", async () => {
     const db = { rpc: vi.fn(async () => ({ data: null, error: { message: "timeout" } })) }
