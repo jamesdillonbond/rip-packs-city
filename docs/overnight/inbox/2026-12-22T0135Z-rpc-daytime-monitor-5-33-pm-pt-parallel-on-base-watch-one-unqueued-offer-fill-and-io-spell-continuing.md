@@ -17,3 +17,10 @@ Read-only pass, 5:33–5:45 PM PT. Prod serves `91ae96f` (READY); the two docs-o
 - **Symptom observed under saturation — re-measure in a quiet window before acting.** No cause asserted.
 
 Not re-filed (already owned): `ufc-aptos-census` 5/5 (Geomi credit cap), `candy-chain-sales`, `pinnacle-wmc-render-id` Atlas 403s, `ballerz-evm-read` flowscan 403, Atlas 403 info rows, `apply-fmv-haircut` 2:35 PM PT legs skipped (spell).
+
+## Claude Code follow-up (12-21 ~5:55 PM PT) — item 1: queued at 3:37 PM by the misattribution resolver; likely transient by design
+
+- Sale 53119409 (`offer_fill`, base `282:9379`) **now has a queue row**: `topshot_moment_subeditions` `subedition_id` NULL, `queued_at` **3:37:00.268 PM PT**. Job 720 `rpc-topshot-misattrib-atlas-resolver` started 3:37:00.266, and its `pipeline_runs` row says `queued_for_subedition` 5, `open` 184 (128 that morning). That came two minutes after job 70 `rpc-refresh-misattrib-candidates` (3:35 PM) refreshed the candidates. So the resolver queued it.
+- No SQL function and no pg_cron command DELETEs from that table (the `prosrc` and `cron.job.command` greps both found none), so "a queue row was removed" is unlikely. More likely the sale **arrived on the base edition** between the 6:27 AM run (0) and the 12:27 PM run (1). Job 62 `rpc-remap-misattributed-sales` ran at 10:23 AM PT, inside that window. ⚠ **Not proven:** job 62 writes no `pipeline_runs` row, so what it moved is unrecorded.
+- The same blip-and-clear shape appears 12-19 (125 → 12 → 0 → 86 → 0), which fits a lag between a sale reaching a base and the resolver queuing it, not a writer leak.
+- **Prediction:** the 6:27 PM PT run reads `unqueued` 0. If it does, item 1 is transient. If it stays ≥ 1 with the sale still queued, the watch's `NOT EXISTS` is wrong; if the queue row is gone again, something outside SQL deletes rows.
