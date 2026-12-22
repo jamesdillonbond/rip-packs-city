@@ -65,10 +65,18 @@ export function summarizeSealedHistory(points: readonly SealedPoint[], product: 
   const latest = points.length ? points[points.length - 1] : null
   const stale = !latest || latest.d < addDays(today, -SEALED_PRODUCT_STALE_DAYS)
   const preorder = !!product.released_on && product.released_on.slice(0, 10) > today
-  const back = (days: number): number | null => {
+  // A move is measured only against a read inside its window (2026-12-21): the newest read at least `days` old, and no
+  // more than `slack` days older than that. Before, a "7d" could be measured against a read months back. The slack
+  // covers the archive's weekly reads (median and p90 gap 7 days, p99 14).
+  const back = (days: number, slack: number): number | null => {
     if (!latest) return null
     const cut = addDays(latest.d, -days)
-    for (let i = points.length - 1; i >= 0; i--) if (points[i].d <= cut) return points[i].market > 0 ? pct(latest.market, points[i].market) : null
+    const floor = addDays(cut, -slack)
+    for (let i = points.length - 1; i >= 0; i--) {
+      if (points[i].d > cut) continue
+      if (points[i].d < floor) return null
+      return points[i].market > 0 ? pct(latest.market, points[i].market) : null
+    }
     return null
   }
   let high: SealedPoint | null = null
@@ -82,7 +90,7 @@ export function summarizeSealedHistory(points: readonly SealedPoint[], product: 
     stale,
     preorder,
     vs_msrp_pct: latest && !stale && !preorder && product.msrp_usd ? pct(latest.market, product.msrp_usd) : null,
-    change: { d7: back(7), d30: back(30), d90: back(90), d365: back(365) },
+    change: { d7: back(7, 3), d30: back(30, 7), d90: back(90, 14), d365: back(365, 30) },
     high,
     low,
     first: points.length ? points[0].d : null,

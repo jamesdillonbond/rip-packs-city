@@ -66,6 +66,10 @@ describe("pickSealedRows", () => {
   it("moving ranks by the size of the 30-day move and skips products with no read that far back", () => {
     expect(pickSealedRows(rows, "moving").map((r) => r.name)).toEqual(["B", "A", "C"])
   })
+  it("moved_this_week (2026-12-21) keeps 5%+ weekly moves either way, biggest first", () => {
+    const w = [{ ...row("P", 50, null), change_7d_pct: 8 }, { ...row("Q", 50, null), change_7d_pct: -20 }, { ...row("R", 50, null), change_7d_pct: 3 }, row("S", 50, null)]
+    expect(pickSealedRows(w, "moved_this_week").map((r) => r.name)).toEqual(["Q", "P"])
+  })
 })
 
 describe("readSealedForConcierge", () => {

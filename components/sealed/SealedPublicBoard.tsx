@@ -18,6 +18,7 @@ type Sort = SealedSort
 const SORTS: { key: Sort; label: string; blurb: string }[] = [
   { key: "spread", label: "Above MSRP", blurb: "Products with a known MSRP, by how far today's market price sits above it. The rest follow by price." },
   { key: "below", label: "Below MSRP", blurb: "Released products selling under their launch price today, furthest below first. Pre-orders and products with no MSRP on file are left out." },
+  { key: "change7", label: "Moved this week", blurb: "Market price up or down 5% or more against our read 7–10 days ago, biggest move first. Only products with a listing within 1.5× their market price, so one odd sale cannot top the list." },
   { key: "market", label: "Most valuable", blurb: "Highest market price first." },
   { key: "change30", label: "Moving (30 days)", blurb: "Biggest rise in market price over our last 30 days of nightly prices." },
 ]
@@ -35,6 +36,7 @@ export function sortSealedRows(rows: SealedPublicRow[], sort: Sort): SealedPubli
   const out = rows.slice()
   if (sort === "market") out.sort((a, b) => b.market_usd - a.market_usd)
   else if (sort === "below") return out.filter((r) => r.spread_pct != null && r.spread_pct < 0).sort((a, b) => (a.spread_pct as number) - (b.spread_pct as number))
+  else if (sort === "change7") return out.filter((r) => r.change_7d_pct != null && Math.abs(r.change_7d_pct) >= 5).sort((a, b) => Math.abs(b.change_7d_pct as number) - Math.abs(a.change_7d_pct as number) || b.market_usd - a.market_usd)
   else if (sort === "change30") out.sort((a, b) => (b.change_30d_pct ?? -Infinity) - (a.change_30d_pct ?? -Infinity) || b.market_usd - a.market_usd)
   else out.sort((a, b) => (b.spread_pct ?? -Infinity) - (a.spread_pct ?? -Infinity) || b.market_usd - a.market_usd)
   return out
@@ -147,7 +149,7 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
           <p style={{ ...muted, margin: "0 0 12px" }}>{SORTS.find((s) => s.key === sort)?.blurb}</p>
           {shown.length === 0 ? (
             <p data-testid="sealed-none-in-view" style={muted}>
-              {query ? `No ${SEALED_GAME_LABEL[board.game]} product matching “${query}”${type === "all" ? "" : ` (${(PRODUCT_TYPE_LABEL[type] ?? type).toLowerCase()})`}${sort === "below" ? " is selling below its MSRP right now" : " priced at $5 or more in the last two weeks"}.` : sort === "below" ? `No released ${SEALED_GAME_LABEL[board.game]} product with an MSRP on file is selling below it right now${type === "all" ? "" : " in this product type"}.` : `No ${SEALED_GAME_LABEL[board.game]} ${type === "all" ? "product" : (PRODUCT_TYPE_LABEL[type] ?? type).toLowerCase()} priced at $5 or more in the last two weeks.`}
+              {query ? `No ${SEALED_GAME_LABEL[board.game]} product matching “${query}”${type === "all" ? "" : ` (${(PRODUCT_TYPE_LABEL[type] ?? type).toLowerCase()})`}${sort === "below" ? " is selling below its MSRP right now" : sort === "change7" ? " moved 5% or more this week" : " priced at $5 or more in the last two weeks"}.` : sort === "below" ? `No released ${SEALED_GAME_LABEL[board.game]} product with an MSRP on file is selling below it right now${type === "all" ? "" : " in this product type"}.` : sort === "change7" ? `No ${SEALED_GAME_LABEL[board.game]} ${type === "all" ? "product" : (PRODUCT_TYPE_LABEL[type] ?? type).toLowerCase()} moved 5% or more this week.` : `No ${SEALED_GAME_LABEL[board.game]} ${type === "all" ? "product" : (PRODUCT_TYPE_LABEL[type] ?? type).toLowerCase()} priced at $5 or more in the last two weeks.`}
             </p>
           ) : null}
           <ul data-testid="sealed-rows" style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
@@ -185,7 +187,7 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
                 </div>
                 <div style={{ textAlign: "right" }}>
                   <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, color: "var(--rpc-text-primary)" }}>{usd(r.market_usd)}</div>
-                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-secondary)" }}>{r.preorder ? `pre-order${r.released_on ? ` · out ${r.released_on}` : ""}` : r.spread_pct == null ? "no MSRP on file" : `${pct(r.spread_pct)} vs MSRP`}</div>
+                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-secondary)" }}>{sort === "change7" && r.change_7d_pct != null ? `${pct(r.change_7d_pct)} this week` : r.preorder ? `pre-order${r.released_on ? ` · out ${r.released_on}` : ""}` : r.spread_pct == null ? "no MSRP on file" : `${pct(r.spread_pct)} vs MSRP`}</div>
                 </div>
               </li>
             ))}

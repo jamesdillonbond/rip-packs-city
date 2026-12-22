@@ -19,8 +19,8 @@ export const PRODUCT_TYPE_LABEL: Record<string, string> = {
 }
 
 /** The board's views; `?sort=` on /sealed picks one (anything else is the default, "spread"). */
-export type SealedSort = "spread" | "below" | "market" | "change30"
-export const SEALED_SORT_KEYS: readonly SealedSort[] = ["spread", "below", "market", "change30"]
+export type SealedSort = "spread" | "below" | "change7" | "market" | "change30"
+export const SEALED_SORT_KEYS: readonly SealedSort[] = ["spread", "below", "change7", "market", "change30"]
 
 export type SealedPublicRow = {
   product_id: string

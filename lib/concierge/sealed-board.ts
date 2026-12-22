@@ -20,7 +20,7 @@ import { SEALED_GAMES, SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/r
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
 
-export const SEALED_CONCIERGE_LISTS = ["above_msrp", "below_msrp", "most_valuable", "moving"] as const
+export const SEALED_CONCIERGE_LISTS = ["above_msrp", "below_msrp", "most_valuable", "moving", "moved_this_week"] as const
 export type SealedConciergeList = (typeof SEALED_CONCIERGE_LISTS)[number]
 
 /** A game named in free text → its key; null when none is recognisable. PURE. */
@@ -49,11 +49,14 @@ export function pickSealedRows(rows: readonly SealedPublicRow[], list: SealedCon
       return [...rows].sort((a, b) => b.market_usd - a.market_usd)
     case "moving":
       return rows.filter((r) => r.change_30d_pct != null).sort((a, b) => Math.abs(b.change_30d_pct as number) - Math.abs(a.change_30d_pct as number))
+    case "moved_this_week":
+      // The board's "Moved this week" view (2026-12-21): its rows already passed the listing-near-market rule.
+      return rows.filter((r) => r.change_7d_pct != null && Math.abs(r.change_7d_pct) >= 5).sort((a, b) => Math.abs(b.change_7d_pct as number) - Math.abs(a.change_7d_pct as number))
   }
 }
 
 /** The board view that matches each list, so the link opens on the same rows. */
-const LIST_SORT: Record<SealedConciergeList, string | null> = { above_msrp: null, below_msrp: "below", most_valuable: "market", moving: "change30" }
+const LIST_SORT: Record<SealedConciergeList, string | null> = { above_msrp: null, below_msrp: "below", most_valuable: "market", moving: "change30", moved_this_week: "change7" }
 
 function rowOut(r: SealedPublicRow) {
   return {
@@ -75,7 +78,7 @@ function rowOut(r: SealedPublicRow) {
 }
 
 const HOW_TO_READ =
-  "market_usd is TCGplayer's market price (via TCGCSV), read nightly — say 'TCGplayer market price', never RPC FMV. msrp_usd is the launch price, shown only where RPC holds a sourced one; null means none on file, never 'no MSRP'. vs_msrp_pct = market vs that launch price. change_7d_pct / change_30d_pct compare with RPC's own earlier nightly reads; null = no read that far back. msrp_is_store_standard=true means that MSRP is the Pokémon Center's standard $59.99 ETB price, not read for this product — say so if you quote it. preorder=true means the set is not out yet (released_on): its market_usd is a pre-order price — say so, and never call it above or below MSRP. Report facts only — no buy, sell or 'good deal' call. Link the board page (page_url) for the full list, and a product's own page (product_page: its price history) when one product is the subject."
+  "market_usd is TCGplayer's market price (via TCGCSV), read nightly — say 'TCGplayer market price', never RPC FMV. msrp_usd is the launch price, shown only where RPC holds a sourced one; null means none on file, never 'no MSRP'. vs_msrp_pct = market vs that launch price. change_7d_pct / change_30d_pct compare with RPC's own read 7–10 / 30–37 days earlier; null = no read in that window, never 'no change'. The 'moved_this_week' list holds moves of 5%+ either way, only products with a listing within 1.5x their market price (a thin product's market price can jump on one sale). msrp_is_store_standard=true means that MSRP is the Pokémon Center's standard $59.99 ETB price, not read for this product — say so if you quote it. preorder=true means the set is not out yet (released_on): its market_usd is a pre-order price — say so, and never call it above or below MSRP. Report facts only — no buy, sell or 'good deal' call. Link the board page (page_url) for the full list, and a product's own page (product_page: its price history) when one product is the subject."
 
 export async function readSealedForConcierge(
   db: Db,

@@ -92,11 +92,27 @@ describe("SealedPublicBoard", () => {
   })
 })
 
+describe("Moved this week view (server mode)", () => {
+  it("shows each row's weekly move where the other views show vs MSRP, and an empty view says nothing moved", () => {
+    render(<SealedPublicBoard board={{ ok: true, game: "pokemon", rows: [row({ msrp_usd: 100, spread_pct: 12, change_7d_pct: -17.7 })], pricedOn: "2026-12-21", view: "change7", type: null, total: 1, types: [] }} basePath="/sealed" />)
+    expect(screen.getByTestId("sealed-rows").textContent).toContain("−17.7% this week")
+    expect(screen.getByTestId("sealed-rows").textContent).not.toContain("vs MSRP")
+  })
+  it("empty", () => {
+    render(<SealedPublicBoard board={{ ok: true, game: "lorcana", rows: [], pricedOn: null, view: "change7", type: null, total: 0, types: [] }} basePath="/sealed" />)
+    expect(screen.getByTestId("sealed-none-in-view").textContent).toContain("moved 5% or more this week")
+  })
+})
+
 describe("sortSealedRows", () => {
   it("puts MSRP-seeded rows first by spread, the rest by price; 30-day sort puts unknowns last", () => {
     const rows = [row({ product_id: "x", market_usd: 500 }), row({ product_id: "y", spread_pct: 20, msrp_usd: 100 }), row({ product_id: "z", spread_pct: 60, msrp_usd: 50 })]
     expect(sortSealedRows(rows, "spread").map((r) => r.product_id)).toEqual(["z", "y", "x"])
     expect(sortSealedRows(rows, "market").map((r) => r.product_id)).toEqual(["x", "y", "z"])
     expect(sortSealedRows([row({ product_id: "u" }), row({ product_id: "v", change_30d_pct: 5 })], "change30").map((r) => r.product_id)).toEqual(["v", "u"])
+  })
+  it("Moved this week (2026-12-21): biggest move first in either direction; under 5% or unknown is left out", () => {
+    const rows = [row({ product_id: "a", change_7d_pct: 12 }), row({ product_id: "b", change_7d_pct: -30 }), row({ product_id: "c", change_7d_pct: 4.9 }), row({ product_id: "d" })]
+    expect(sortSealedRows(rows, "change7").map((r) => r.product_id)).toEqual(["b", "a"])
   })
 })

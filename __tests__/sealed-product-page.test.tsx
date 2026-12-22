@@ -17,12 +17,19 @@ describe("summarizeSealedHistory", () => {
     expect(s.latest?.market).toBe(200)
     expect(s.change.d7).toBe(11.1)
     expect(s.change.d30).toBe(33.3)
-    expect(s.change.d365).toBe(100)
+    // 2026-12-21: the only read a year back is 2025-01-01, 354 days before the 365-day cut minus its 30-day slack — no figure.
+    expect(s.change.d365).toBeNull()
     expect(s.vs_msrp_pct).toBe(25)
     expect([s.low?.market, s.high?.market, s.first, s.reads]).toEqual([100, 200, "2025-01-01", 4])
     const short = summarizeSealedHistory([pt("2026-12-20", 50), pt("2026-12-21", 60)], { msrp_usd: null, released_on: null }, "2026-12-21")
     expect(short.change).toEqual({ d7: null, d30: null, d90: null, d365: null })
     expect(short.vs_msrp_pct).toBeNull()
+  })
+  it("a move is measured only against a read inside its window, never one months back", () => {
+    const s = summarizeSealedHistory([pt("2026-09-01", 50), pt("2026-12-21", 100)], { msrp_usd: null, released_on: null }, "2026-12-21")
+    expect(s.change).toEqual({ d7: null, d30: null, d90: null, d365: null })
+    const w = summarizeSealedHistory([pt("2025-12-01", 40), pt("2026-09-15", 60), pt("2026-11-14", 80), pt("2026-12-11", 90), pt("2026-12-21", 100)], { msrp_usd: null, released_on: null }, "2026-12-21")
+    expect(w.change).toEqual({ d7: 11.1, d30: 25, d90: 66.7, d365: 150 })
   })
   it("a pre-order or a stale price gets no vs-MSRP figure", () => {
     expect(summarizeSealedHistory(pts, { msrp_usd: 160, released_on: "2027-03-05" }, "2026-12-21")).toMatchObject({ preorder: true, vs_msrp_pct: null })
