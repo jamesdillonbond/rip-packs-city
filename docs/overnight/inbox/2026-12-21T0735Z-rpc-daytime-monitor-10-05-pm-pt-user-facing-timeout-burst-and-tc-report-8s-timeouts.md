@@ -69,7 +69,7 @@ What a real fix needs, together: (a) retirement keyed on the walk's explicit see
 - The other 3 rows since 12-08 are one `ChunkLoadError` for `132zes1hu5f_p.js`, all flagged `automated_by: crawler`. That chunk answers 200 (340 KB) now.
 - **Suggest retiring the watch.** One event in 13 days, with no visitor-visible effect, isn't a lane. Re-open if the beacon records `Na` or `[object Object]` on any path 3+ times in a week.
 
-## Evening (Claude Code, ~7:45 PM PT, 12-21): ready-queue #6 measured; job 633 decision reversed
+## Evening (Claude Code, ~7:40 PM PT, 12-21): ready-queue #6 measured; job 633 decision reversed
 
 - **tc-report, the quiet-window measurement #6 asked for.** Largest Flow wallet (52,120 Moments), 7:39 PM PT, after the afternoon IO spell had ended: **17.7 s cold, then 0.28 s warm** for the identical call. The rookie section (12 ms, 3.9k buffers hit) and the 90-day acquisitions section (0.2 ms) are not the cost, and nothing spills to temp (`temp_blks_written` 0 across 827 service_role calls; mean 1.2 s, max 25.3 s). So the plan is fine and the time is disk reads for an uncached wallet. `wallet_moments_cache` is 84.3 % all-visible (autovacuum 7:12 PM PT), so VACUUM is not the lever either.
 - **Since the 20 s budget went live (11:45 AM PT): 3 timeouts in 8 h** (12:14, 2:47, 4:09 PM PT); the last two fell in the IO spell. The other "8000ms" lines in that group came from deploys older than the budget. **No change made.** A budget near the 30 s cap would only rescue cold reads between 20 and 25 s, and pgss gives no distribution to size that. The real lever is a per-wallet precompute or snapshot of the report for large wallets. That is a design change, so it is not filed as a fix.
