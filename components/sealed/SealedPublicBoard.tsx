@@ -20,7 +20,7 @@ const SORTS: { key: Sort; label: string; blurb: string }[] = [
   { key: "below", label: "Below MSRP", blurb: "Released products selling under their launch price today, furthest below first. Pre-orders and products with no MSRP on file are left out." },
   { key: "change7", label: "Moved this week", blurb: "Market price up or down 5% or more against our read 7–10 days ago, biggest move first. Only products with a listing within 1.5× their market price, so one odd sale cannot top the list." },
   { key: "market", label: "Most valuable", blurb: "Highest market price first." },
-  { key: "change30", label: "Moving (30 days)", blurb: "Biggest rise in market price over our last 30 days of nightly prices." },
+  { key: "change30", label: "Moving (30 days)", blurb: "Biggest rise in market price against our read 30–37 days ago. Only products with a listing within 1.5× their market price, so one odd sale cannot top the list." },
 ]
 
 function usd(v: number | null): string {
