@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~6:49 PM PT · Claude cloud thread · 🖥 code + 🗄 migration + data — /sealed product pages with price history, cached board reads, Prismatic PC ETB MSRP (Trevor: "Do it all")
+
+- **Product pages** `/sealed/<product id>`: market price, MSRP (verified only) and vs MSRP, 7/30/90-day moves, range on record, a server-drawn SVG price chart (x axis is TIME — the history is an archive backfill plus nightly reads, so gaps are shown as gaps, and the page says so), the last 10 reads with lowest listing, and the TCGplayer link. Same gating as the board (switch, launched game, board product type) else 404; a failed read says so. Board rows now open the product page (prefetch off); the concierge returns `product_page`. New `lib/sealed/product-history.ts`, `components/sealed/SealedPriceChart.tsx`, `app/sealed/[id]/page.tsx`. Migration `20261222022413_audit_20261221_sealed_product_history` — `get_sealed_product_history(uuid)`, SECDEF, service_role only.
+- **Caching:** /sealed, the product page's launch check and the OG card read through `unstable_cache` (30 min, tag `sealed-board`). A failed read throws inside the cache, so it is never stored (#33); tested.
+- **Data:** migration `20261222022829_audit_20261221_sealed_msrp_prismatic_pc_etb` — Prismatic Evolutions Pokémon Center ETB $59.99 from its own pokemoncenter.com product page (SKU 100-10019, read in Trevor's Chrome). The other six PC ETBs: the site went blank to the browser after two reads, so not tried further tonight. Revert: `UPDATE sealed_products SET msrp_usd=NULL, msrp_source=NULL WHERE name='Prismatic Evolutions Pokemon Center Elite Trainer Box (Exclusive)'`.
+- Revert (code): `git revert` the code commit after this ledger commit; DB: `DROP FUNCTION public.get_sealed_product_history(uuid);`.
+
 ### 2026-12-21 · ~6:05 PM PT · Claude cloud thread · 🖥 code — /sealed phone layout + per-game canonical (Trevor: "Double check everything and keep pushing this forward")
 
 - Phone sweep (`scripts/qa/mobile-sweep.mjs`, 320 px) on four /sealed views: no overflow, no broken images, but the product links were 17 px tap targets and the wrapped game/view/type chips filled the first screen. Now each chip row scrolls sideways on one line, and the whole product row is the tap target (stretched link).
