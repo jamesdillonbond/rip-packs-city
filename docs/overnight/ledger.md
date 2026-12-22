@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~9:15 PM PT · Claude cloud chat · 🗄 migration + 🖥 code — Transaction history no longer fails during a busy spell; Try again on failed pack / history reads (Trevor: "Keep going")
+
+- **Found by opening the page in Trevor's Chrome (~9:09 PM):** `/dashboard/history` answered "This is taking longer than it should" after 8 s. The function took 33 s, then 20 s: disk waits (~6,000 block reads at 4–5 ms) behind the usual background jobs. Not caused by tonight's changes.
+- **DB:** `20261222051310_audit_20261221_transaction_history_mints_after_paging` — `wallet_chain_mints` is joined after the page of 50 is cut, not once per ledger row (6,254 on his wallet). Eight pages over two wallets were identical old vs new in a rolled-back transaction. Next read after the apply: ~0.9 s, ~50 blocks from disk.
+- **Code:** the route waits 20 s (was the 8 s default; same lever as pack-history) with `maxDuration` 30; `/dashboard/history`, `/dashboard/packs` and the binder's Packs section show **Try again** beside a failed read.
+- **Revert:** `git revert` the code commit after this ledger commit; DB: re-apply the function from `20261222043510` (without its md5 assert).
+
 ### 2026-12-21 ~8:59 PM PT — sealed product card: a price that has not moved draws its line mid-height
 - **Code only:** `sealedOgLine` in `lib/sealed/product-history.ts` (a flat 8,000 Mysterious Treasures box drew along the bottom edge on the live card). Live check of the card: Prismatic Evolutions ETB shows $133.07 / MSRP $49.99 / +166.2%. Revert: revert this commit.
 
