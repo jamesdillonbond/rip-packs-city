@@ -32,7 +32,19 @@ describe("/sealed while off", () => {
     const el = await mod.default({ searchParams: Promise.resolve({ game: "pokemon" }) })
     expect(el).toBeTruthy()
     expect(fetchSpy).toHaveBeenCalledWith("one_piece", { view: "spread", type: null, query: null })
-    expect(JSON.stringify(el)).toContain("\"games\":[\"one_piece\",\"riftbound\"]")
+    // Find the board element's props in the tree (2026-12-21: a next/link in the page made JSON.stringify circular).
+    const findGames = (n: unknown): unknown => {
+      if (!n || typeof n !== "object") return undefined
+      const p = (n as { props?: Record<string, unknown> }).props
+      if (p && Array.isArray(p.games)) return p.games
+      const kids = p?.children
+      for (const k of Array.isArray(kids) ? kids : [kids]) {
+        const g = findGames(k)
+        if (g) return g
+      }
+      return undefined
+    }
+    expect(findGames(el)).toEqual(["one_piece", "riftbound"])
     fetchSpy.mockClear()
     await mod.default({ searchParams: Promise.resolve({ game: "riftbound", sort: "below", type: "booster_box" }) })
     expect(fetchSpy).toHaveBeenCalledWith("riftbound", { view: "below", type: "booster_box", query: null })

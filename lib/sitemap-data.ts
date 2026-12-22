@@ -1152,16 +1152,18 @@ export const SITEMAP_SEGMENT_IDS = [0, 1, 2, 3, 4, ...PANINI_SHARDS.map((s) => s
  * days), kept to the games launched on /sealed. Off (or no game launched, or the launch read failed) → no URLs:
  * those pages answer 404 then. Paged past the 1,000-row clamp on the unique id; a failed page throws (R47).
  */
-async function getSealedSitemapProducts(): Promise<Array<{ id: string; ts: Date | null; set: number | null }>> {
+type SealedSitemap = { launched: string[]; products: Array<{ id: string; ts: Date | null; set: number | null }>; sets: Set<number> }
+
+async function getSealedSitemapProducts(): Promise<SealedSitemap> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) throw new SitemapReadIncomplete('sealed products: supabase env missing, so nothing could be read')
   const { isSealedBoardPublic, fetchSealedLaunchStatus } = await import('@/lib/sealed/public-board')
-  if (!isSealedBoardPublic()) return []
+  if (!isSealedBoardPublic()) return { launched: [], products: [], sets: new Set() }
   const sb = createClient(url, key)
   const status = await fetchSealedLaunchStatus(sb)
   if (!status.ok) throw new SitemapReadIncomplete('sealed launch status could not be read, so the launched games are unknown')
-  if (status.launched.length === 0) return []
+  if (status.launched.length === 0) return { launched: [], products: [], sets: new Set() }
   try {
     const PAGE = 1000
     const out: Array<{ id: string; ts: Date | null; set: number | null }> = []
@@ -1180,7 +1182,20 @@ async function getSealedSitemapProducts(): Promise<Array<{ id: string; ts: Date 
         const g = Number(r.group_id)
         out.push({ id: String(r.id), ts: t && Number.isFinite(t.getTime()) ? t : null, set: Number.isInteger(g) && g > 0 ? g : null })
       }
-      if (rows.length < PAGE) return out
+      if (rows.length < PAGE) {
+        // Sets come from get_sealed_sets — the /sealed/sets index's own list, with the board's stale cut — so the
+        // sitemap never lists a set whose page would be 404 (2026-12-21). One call per launched game; a failure throws.
+        const sets = new Set<number>()
+        for (const game of status.launched) {
+          const { data: sd, error: se } = await sb.rpc('get_sealed_sets', { p_game: game })
+          if (se) throw new SitemapReadIncomplete('get_sealed_sets(' + game + ') failed, so the set list is partial: ' + se.message)
+          for (const r of (Array.isArray(sd) ? sd : []) as Array<{ group_id?: number | string }>) {
+            const g = Number(r.group_id)
+            if (Number.isInteger(g) && g > 0) sets.add(g)
+          }
+        }
+        return { launched: [...status.launched], products: out, sets }
+      }
     }
     throw new SitemapReadIncomplete('sealed_sitemap_products filled every page up to 40000, so there are probably more')
   } catch (err) {
@@ -1310,15 +1325,17 @@ async function buildSitemapSegmentUncapped(id: number): Promise<MetadataRoute.Si
   // ── Segment 12: /sealed/<id> product pages (2026-12-21) ───────────────────
   // lastModified = the product's latest price read: its price history is what changed.
   if (id === SEALED_SEGMENT) {
-    const items = await getSealedSitemapProducts()
-    // One URL per set too (/sealed/set/<group id>, 2026-12-21), lastModified = its newest product read.
+    const { launched, products: items, sets: listedSets } = await getSealedSitemapProducts()
+    // One URL per set too (/sealed/set/<group id>, 2026-12-21), lastModified = its newest product read; only sets the
+    // index lists. Then the set index per launched game (/sealed/sets, its own canonical per game).
     const sets = new Map<number, Date | null>()
     for (const it of items) {
-      if (it.set == null) continue
+      if (it.set == null || !listedSets.has(it.set)) continue
       const prev = sets.get(it.set)
       if (!sets.has(it.set) || (it.ts && (!prev || it.ts > prev))) sets.set(it.set, it.ts ?? prev ?? null)
     }
     return [
+      ...launched.map((g, i) => ({ url: i === 0 ? `${BASE_URL}/sealed/sets` : `${BASE_URL}/sealed/sets?game=${g}`, changeFrequency: 'daily' as const, priority: 0.5 })),
       ...[...sets.entries()].sort((a, b) => a[0] - b[0]).map(([g, ts]) => ({
         url: `${BASE_URL}/sealed/set/${g}`,
         ...(ts ? { lastModified: ts } : {}),

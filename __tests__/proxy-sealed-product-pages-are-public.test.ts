@@ -7,6 +7,7 @@ import { isPublicPath } from "@/proxy"
 describe("isPublicPath — /sealed", () => {
   it("opens the board and a product page by UUID", () => {
     expect(isPublicPath("/sealed", "GET")).toBe(true)
+    expect(isPublicPath("/sealed/sets", "GET")).toBe(true)
     expect(isPublicPath("/sealed/7aaee9a9-c865-43cd-a05f-fcc36822021b", "GET")).toBe(true)
     // /sealed/set/<group id> (2026-12-21) is open through the generic /<segment>/set/<slug> entity rule; the page
     // itself 404s anything that is not a launched set's digits.

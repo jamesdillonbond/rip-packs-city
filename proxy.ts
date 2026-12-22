@@ -585,6 +585,8 @@ export function isPublicPath(pathname: string, method: string): boolean {
   // Listed here so flipping that env var is the ONLY launch step (without it a signed-out visitor
   // would meet the sign-in wall instead of the board).
   if (pathname === "/sealed") return true
+  // /sealed/sets (2026-12-21): the set index; same switch and gating as the board.
+  if (pathname === "/sealed/sets") return true
   // /sealed/<product uuid> (2026-12-21): one product's price history — same switch and gating as the board.
   // EXACT shape (a UUID), so nothing else under /sealed/ is opened by this line.
   if (/^\/sealed\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pathname)) return true

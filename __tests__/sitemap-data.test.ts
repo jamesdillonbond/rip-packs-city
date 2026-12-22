@@ -142,12 +142,15 @@ describe("/sealed product pages (segment 12) — 2026-12-21", () => {
     process.env.SEALED_BOARD_PUBLIC = "1"
     h.t.sealed_products = launchedPokemon()
     h.t.sealed_sitemap_products = ok([...Array.from({ length: 1200 }, (_, i) => ({ id: ID(i + 1), last_priced_on: i === 5 ? "2026-12-21" : "2026-12-20", group_id: i < 10 ? 23821 : 24000 })), { id: "not-a-uuid", last_priced_on: null }])
+    // Only sets get_sealed_sets lists get a URL (24000 is not listed: its page would be 404).
+    h.r.get_sealed_sets = ok([{ group_id: 23821 }])
     const s = await buildSitemapSegment(12)
-    // 2026-12-21: one URL per set first (newest product read as lastModified), then every product page.
+    // 2026-12-21: the set index, then one URL per listed set (newest product read as lastModified), then every product.
     expect(s).toHaveLength(1202)
-    expect(s[0]).toMatchObject({ url: `${BASE}/sealed/set/23821`, changeFrequency: "daily" })
-    expect((s[0].lastModified as Date).toISOString()).toBe("2026-12-21T00:00:00.000Z")
-    expect(s[1].url).toBe(`${BASE}/sealed/set/24000`)
+    expect(s[0]).toMatchObject({ url: `${BASE}/sealed/sets` })
+    expect(s[1]).toMatchObject({ url: `${BASE}/sealed/set/23821`, changeFrequency: "daily" })
+    expect((s[1].lastModified as Date).toISOString()).toBe("2026-12-21T00:00:00.000Z")
+    expect(s.some((e) => e.url === `${BASE}/sealed/set/24000`)).toBe(false)
     expect(s[2]).toMatchObject({ url: `${BASE}/sealed/${ID(1)}`, changeFrequency: "daily" })
     expect((s[2].lastModified as Date).toISOString()).toBe("2026-12-20T00:00:00.000Z")
     expect(h.filters.some((f) => f.table === "sealed_sitemap_products" && f.op === "in" && f.col === "game" && f.val.includes("pokemon"))).toBe(true)
@@ -165,6 +168,10 @@ describe("/sealed product pages (segment 12) — 2026-12-21", () => {
     h.t.sealed_products = launchedPokemon()
     h.t.sealed_sitemap_products = err("timeout")
     await expect(buildSitemapSegment(12)).rejects.toThrow(/sealed_sitemap_products page 0 failed/)
+    h.t.sealed_sitemap_products = ok([{ id: ID(1), last_priced_on: "2026-12-21", group_id: 1 }])
+    h.r.get_sealed_sets = err("timeout")
+    await expect(buildSitemapSegment(12)).rejects.toThrow(/get_sealed_sets\(pokemon\) failed/)
+    delete h.r.get_sealed_sets
   })
 })
 

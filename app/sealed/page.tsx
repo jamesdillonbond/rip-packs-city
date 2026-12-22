@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { notFound } from "next/navigation"
 import { cache } from "react"
 import { OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo"
@@ -67,6 +68,9 @@ export default async function SealedPage(props: { searchParams: Promise<{ game?:
       <p style={{ color: "var(--rpc-text-secondary)", maxWidth: 720, fontSize: 15, lineHeight: 1.5, marginBottom: 18 }}>
         What booster boxes, Elite Trainer Boxes and bundles sell for today, against their launch price where we hold one, and how
         the price has moved over our own nightly reads.
+      </p>
+      <p style={{ margin: "-8px 0 14px" }}>
+        <Link href={game === launched[0] ? "/sealed/sets" : `/sealed/sets?game=${game}`} style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--rpc-text-secondary)", display: "inline-flex", alignItems: "center", minHeight: 44 }}>Browse {SEALED_GAME_LABEL[game]} by set →</Link>
       </p>
       <SealedPublicBoard key={`${game}:${initialSort}:${type ?? "all"}:${query ?? ""}`} board={board} basePath="/sealed" games={launched} initialSort={initialSort} />
     </main>
