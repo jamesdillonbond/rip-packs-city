@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 ~8:40 PM PT — /sealed product pages: "More from this set"
+- **DB (applied):** `get_sealed_set_siblings(uuid)` (20261222043047; SECDEF, service_role only) and its re-order (20261222043110): the set's other board-type products, latest price within 4 days, single products before cases, at most 12. Revert: `DROP FUNCTION public.get_sealed_set_siblings(uuid);` (after the code revert).
+- **Code:** `fetchSealedSetSiblings` in `lib/sealed/product-history.ts` (verified-MSRP only, no % for pre-orders, failed read = `{ok:false}`); `app/sealed/[id]/page.tsx` renders the linked list, or "could not be loaded just now" when the read fails. Tests in sealed-product-page / sealed-product-route-gating. Revert: revert this commit.
+
 ### 2026-12-21 · ~8:36 PM PT · Claude cloud chat · 🗄 migration — Transaction history dates marketplace pack sales and buys by the sale, not the listing (Trevor: "Yes")
 
 - Migration `20261222043510_audit_20261221_transaction_history_pack_sales_by_sold_at`: the four Top Shot / All Day marketplace arms of `get_wallet_transaction_history` read `COALESCE(h.sold_at, h.block_time)`. Follows the ~7:45 PM entry. Applied as a DO block, md5-checked against the committed body.
