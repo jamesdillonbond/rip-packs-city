@@ -513,7 +513,7 @@ const CARDS: Card[] = [
           eyebrow: "Sealed · Nightly",
           title: "Sealed: Market vs MSRP",
           blurb:
-            "Booster boxes, Elite Trainer Boxes and bundles for One Piece, Lorcana, Riftbound and Magic: today's TCGplayer market price against the launch price, and how it has moved over our nightly reads. A launch price shows only where we hold a sourced one.",
+            "Booster boxes, Elite Trainer Boxes and bundles for Pokémon, One Piece, Lorcana, Riftbound and Magic: today's TCGplayer market price against the launch price, and how it has moved over our nightly reads. A launch price shows only where we hold a sourced one.",
           cta: "Open the sealed board",
           available: true,
         },

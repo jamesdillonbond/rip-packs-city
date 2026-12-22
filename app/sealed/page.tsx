@@ -7,8 +7,8 @@ import { SEALED_SORT_KEYS, type SealedSort } from "@/lib/sealed/public-board-sha
 import { fetchSealedLaunchStatus, fetchSealedPublicBoard, isSealedBoardPublic } from "@/lib/sealed/public-board"
 import { SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
 
-// /sealed — physical sealed product (booster boxes, Elite Trainer Boxes, bundles…) for Pokémon,
-// One Piece, Lorcana, Riftbound and Magic: today's market price, the MSRP where we hold one, and
+// /sealed — physical sealed product (booster boxes, Elite Trainer Boxes, bundles…) for each game that meets
+// the launch bar (Pokémon since 2026-12-21 evening, One Piece, Lorcana, Riftbound, Magic): today's market price, the MSRP where we hold one, and
 // how prices have moved. Built 2026-12-20; OFF (404) until SEALED_BOARD_PUBLIC=1, which waits on
 // Trevor's OK to show TCGplayer prices publicly (docs/physical/product-ideas-2026-12-20.md).
 // Even when on, a game is shown only once it clears the launch bar (a verified MSRP on >= 75% of its

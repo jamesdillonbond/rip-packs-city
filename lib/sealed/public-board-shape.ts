@@ -75,8 +75,18 @@ export type SealedLaunchCoverage = { core: number; verified: number; share: numb
 /** A catalogue row: a core product released inside the window (the reader filters type and date). */
 export type SealedCatalogueRow = { game: string; product_type: string; msrp_usd: unknown; msrp_source: unknown }
 
+/**
+ * A product with NO US launch price at all — tagged in the catalogue as msrp_source "NO US MSRP …" (2026-12-21:
+ * UK-only half booster boxes, Costco / Sam's Club bundles, bundle "displays" no distributor sells). It is left out
+ * of the bar's denominator: the bar measures MSRPs we are missing, not ones that do not exist. It is never shown
+ * with an MSRP either (the source does not start with "verified").
+ */
+export function hasNoUsMsrp(source: unknown): boolean {
+  return typeof source === "string" && /^no us msrp\b/i.test(source.trim())
+}
+
 export function sealedLaunchCoverage(rows: readonly SealedCatalogueRow[]): SealedLaunchCoverage {
-  const core = rows.filter((r) => (SEALED_CORE_TYPES as readonly string[]).includes(r.product_type))
+  const core = rows.filter((r) => (SEALED_CORE_TYPES as readonly string[]).includes(r.product_type) && !hasNoUsMsrp(r.msrp_source))
   const verified = core.filter((r) => isVerifiedMsrpSource(r.msrp_source) && (sealedNum(r.msrp_usd) ?? 0) > 0).length
   const share = core.length ? verified / core.length : null
   return { core: core.length, verified, share, meetsBar: share != null && share >= SEALED_LAUNCH_MSRP_SHARE }

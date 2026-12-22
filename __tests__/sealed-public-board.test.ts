@@ -92,6 +92,16 @@ describe("fetchSealedPublicBoard", () => {
 })
 
 describe("the launch bar (75% verified MSRP over the catalogue, per game)", () => {
+  it("leaves products with NO US launch price out of the denominator, and never counts them as verified", async () => {
+    const { sealedLaunchCoverage, hasNoUsMsrp } = await import("@/lib/sealed/public-board-shape")
+    const r = (src: string | null, msrp: number | null = null) => ({ game: "pokemon", product_type: "booster_box", msrp_usd: msrp, msrp_source: src })
+    const rows = [r("verified 2026-12-20: PHD", 161.64), r("verified 2026-12-20: PHD", 161.64), r("verified 2026-12-20: PHD", 161.64), r(null), r("NO US MSRP 2026-12-21: UK half box"), r("no us msrp: club bundle")]
+    expect(sealedLaunchCoverage(rows)).toEqual({ core: 4, verified: 3, share: 0.75, meetsBar: true })
+    expect(hasNoUsMsrp("NO US MSRP 2026-12-21: x")).toBe(true)
+    expect(hasNoUsMsrp("UNVERIFIED: no US MSRP found")).toBe(false)
+    expect(hasNoUsMsrp(null)).toBe(false)
+  })
+
   const row = (game: string, type: string, msrp: number | null, src: string | null) => ({ game, product_type: type, msrp_usd: msrp, msrp_source: src })
 
   it("counts only core products with a VERIFIED source and a positive MSRP", async () => {
