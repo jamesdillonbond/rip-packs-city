@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 ~10:35 PM PT — /sealed/sets: browse a game's sealed product by set
+- **DB (applied):** `get_sealed_sets(p_game)` (20261222062411; SECDEF, service_role only) and its stale-cut follow-up (20261222062427): sets with a board-type product priced $5+ within 3 days of the game's newest read, newest release first (product count, with-MSRP count, top price). Counts equal the board's totals for One Piece 239 / Lorcana 103 / Riftbound 38. Revert: `DROP FUNCTION public.get_sealed_sets(text);` (after the code revert).
+- **Code:** `lib/sealed/sets-index.ts` + `app/sealed/sets/page.tsx` (game tabs, each set linked to /sealed/set/<id>; gated like the board; failed read says so); "Browse <game> by set →" on the board; proxy opens `/sealed/sets` (pinned). Sitemap segment 12 adds the index per launched game and now takes set URLs from get_sealed_sets, so it never lists a set whose page would 404 (a failed call fails the segment). Revert: revert this commit.
+
 ### 2026-12-21 · ~10:38 PM PT · Claude cloud chat · 🧪 test config — `main` green again: the render smoke knows /sealed/set/[groupId]
 
 - `Build + render smoke` was red on `8d30ae4` with "no PARAM_VALUES entry for: /sealed/set/[groupId]" (route added in `a8fc508` by another thread). Added the pattern's value in `scripts/qa/built-render-smoke.mjs`. No product change.
