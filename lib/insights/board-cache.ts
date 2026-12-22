@@ -97,6 +97,7 @@ export type BoardCacheKey =
   | "underpriced-serials"
   | "allday-scarcity"
   | "set-squeeze"
+  | "pinnacle-pack-reality"
 
 /** The hot boards the cron proactively warms. `label` feeds the cron's per-board
  *  telemetry; `key` is the snapshot row + the value each page passes to the cache. */
@@ -171,6 +172,10 @@ export const WARM_BOARDS: { key: BoardCacheKey; label: string; warmEveryMs?: num
   // Every tick. See lib/insights/allday-scarcity-default.ts and lib/insights/set-squeeze-default.ts.
   { key: "allday-scarcity", label: "All Day scarcity" },
   { key: "set-squeeze", label: "Set squeeze" },
+  // 2026-12-21: /insights/pinnacle-pack-reality. board-census named it on two consecutive production deploys (3:49 and
+  // 3:54 PM PT) while get_pinnacle_pack_reality measured 1.9 s that hour (~53k buffers). Every tick, like the other
+  // census boards: the warm keeps the function's pages hot. See lib/insights/pinnacle-pack-reality-default.ts.
+  { key: "pinnacle-pack-reality", label: "Pinnacle pack reality" },
 ]
 
 /**

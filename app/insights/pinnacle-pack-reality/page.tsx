@@ -7,17 +7,19 @@
 // Server-rendered so the rows are crawlable. The read and its shape live in
 // lib/insights/pinnacle-pack-reality-board.ts; a failed read renders the degraded notice, never an
 // empty board, and an unknown value renders "—", never $0. No FMV confidence anywhere (internal only).
+//
+// 2026-12-21: read through the board-cache ladder (board `pinnacle-pack-reality`, warmed every 15 min by
+// /api/cron/refresh-insights-cache): fresh snapshot → live read → last good snapshot under its own age → only
+// then the degraded notice. board-census named this page on two consecutive production deploys that day
+// (lib/insights/pinnacle-pack-reality-default.ts).
 
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import Link from "next/link"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
-import { fetchBoardForPage } from "@/lib/insights/board-page-fetch"
-import {
-  fetchPinnacleReality,
-  valueToPriceRatio,
-  type PinnacleRealityPayload,
-} from "@/lib/insights/pinnacle-pack-reality-board"
+import { readBoardOrLive } from "@/lib/insights/board-cache"
+import { valueToPriceRatio, type PinnacleDropReality } from "@/lib/insights/pinnacle-pack-reality-board"
+import { fetchPinnaclePackRealityDefault } from "@/lib/insights/pinnacle-pack-reality-default"
 import { usdSignFirst } from "@/lib/usd-format"
 
 export const revalidate = 3600
@@ -27,7 +29,7 @@ export const revalidate = 3600
 // build prerender exceeded 8 s under the build's concurrent board reads, and this board has no
 // client refetch — ISR would serve that "couldn't load" for the whole hour (#33). An hourly
 // regeneration runs in the background, so the role's budget (service_role 30 s; Next's prerender
-// limit 60 s) is the right ceiling.
+// limit 60 s) is the right ceiling. It is now the LIVE rung of the ladder (3 s snapshot + 25 s + 3 s).
 const PINNACLE_PACK_REALITY_READ_BUDGET_MS = 25_000
 
 function fmtUsd(v: number | null): string {
@@ -48,9 +50,17 @@ const cell: React.CSSProperties = { padding: "8px 10px", textAlign: "right", whi
 const head: React.CSSProperties = { ...cell, fontWeight: 600, color: "var(--rpc-text-muted)" }
 
 export default async function PinnaclePackRealityPage() {
-  const empty: PinnacleRealityPayload = { since: "", min_opens: 25, drops: [] }
-  const res = await fetchBoardForPage("Pinnacle pack reality", empty, (db) => fetchPinnacleReality(db), PINNACLE_PACK_REALITY_READ_BUDGET_MS)
-  const { drops, min_opens } = res.data
+  const { payload } = await readBoardOrLive(
+    "pinnacle-pack-reality",
+    () => fetchPinnaclePackRealityDefault(),
+    PINNACLE_PACK_REALITY_READ_BUDGET_MS,
+  )
+  // Served only if it was READ: null (or missing, on a timed-out live read with no snapshot) is a failed
+  // read, rendered as the degraded notice and never as an empty board.
+  const read = Array.isArray(payload.drops) ? (payload.drops as PinnacleDropReality[]) : null
+  const ok = read !== null
+  const drops = read ?? []
+  const min_opens = typeof payload.min_opens === "number" ? payload.min_opens : 25
 
   return (
     <div style={{ maxWidth: 1040, margin: "0 auto", padding: "28px 18px 64px", display: "flex", flexDirection: "column", gap: 16 }}>
@@ -68,9 +78,9 @@ export default async function PinnaclePackRealityPage() {
         </p>
       </header>
 
-      <DegradedDataNotice summary={summarizeDegraded([boardStatus("Pinnacle pack reality", res.ok)])} />
+      <DegradedDataNotice summary={summarizeDegraded([boardStatus("Pinnacle pack reality", ok)])} />
 
-      {res.ok && drops.length === 0 ? (
+      {ok && drops.length === 0 ? (
         <p style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--rpc-text-secondary)" }}>
           No drop has {min_opens}+ observed opens since September yet.
         </p>

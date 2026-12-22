@@ -56,6 +56,7 @@ vi.mock("@/lib/insights/squeeze-board", () => ({ fetchSqueezeDefault: ok, fetchA
 vi.mock("@/lib/insights/pack-sniper-default", () => ({ fetchPackSniperDefault: ok }))
 vi.mock("@/lib/insights/autographs-default", () => ({ fetchAutographsDefault: ok }))
 vi.mock("@/lib/insights/parallel-premiums-default", () => ({ fetchParallelPremiumsDefault: ok }))
+vi.mock("@/lib/insights/pinnacle-pack-reality-default", () => ({ fetchPinnaclePackRealityDefault: ok }))
 
 import { POST } from "@/app/api/cron/refresh-insights-cache/route"
 import { freshMsFor, BOARD_CACHE_FRESH_MS, WARM_BOARDS } from "@/lib/insights/board-cache"

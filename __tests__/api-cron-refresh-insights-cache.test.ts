@@ -107,6 +107,10 @@ vi.mock("@/lib/insights/set-squeeze-default", () => ({
   fetchSetSqueezeDefault: vi.fn(async () => ({ payload: { rows: [], fetchedAt: "2026-12-14T00:00:00Z" }, ok: true, rowCount: 0 })),
 }))
 
+// 2026-12-21: board 23, pinnacle-pack-reality (board-census named it on two consecutive production deploys).
+vi.mock("@/lib/insights/pinnacle-pack-reality-default", () => ({
+  fetchPinnaclePackRealityDefault: vi.fn(async () => ({ payload: { since: "2026-09-01", min_opens: 25, drops: [], fetchedAt: "2026-12-21T00:00:00Z" }, ok: true, rowCount: 0 })),
+}))
 vi.mock("@/lib/insights/parallel-premiums-default", () => ({
   fetchParallelPremiumsDefault: vi.fn(async () => ({ payload: { rows: [{ edition_id: "p1" }], fetchedAt: "2026-12-04T00:00:00Z" }, ok: true, rowCount: 1 })),
 }))
@@ -149,8 +153,8 @@ describe("POST /api/cron/refresh-insights-cache", () => {
     const res = await POST(req("Bearer test-token"))
     const body = await res.json()
     // deals + rookies + candy-mlb + panini-squeeze + panini-boards + pack-drops + squeeze + pack-sniper + autographs + parallel-premiums + allday-squeeze + drops + market-cap are ok (written); first-mint ok:false.
-    expect(body.warmed).toBe(21)
-    expect(body.total).toBe(22)
+    expect(body.warmed).toBe(22)
+    expect(body.total).toBe(23)
     // A partial warm is still ok=true (>=1 board warmed) so a single saturated
     // board doesn't read as a red pipeline; the failure is recorded in p_error/extra.
     expect(body.ok).toBe(true)
@@ -170,6 +174,7 @@ describe("POST /api/cron/refresh-insights-cache", () => {
       "panini-boards",
       "panini-squeeze",
       "parallel-premiums",
+      "pinnacle-pack-reality",
       "rookie-edition-board",
       "rookies",
       "serial-premiums",
@@ -180,10 +185,10 @@ describe("POST /api/cron/refresh-insights-cache", () => {
     expect(rec.rpcCalls).toHaveLength(1)
     expect(rec.rpcCalls[0].name).toBe("log_pipeline_run")
     expect(rec.rpcCalls[0].args.p_pipeline).toBe("refresh-insights-cache")
-    expect(rec.rpcCalls[0].args.p_rows_written).toBe(21)
+    expect(rec.rpcCalls[0].args.p_rows_written).toBe(22)
     expect(rec.rpcCalls[0].args.p_ok).toBe(true)
     expect(rec.rpcCalls[0].args.p_error).toContain("first-mint")
-    expect(rec.rpcCalls[0].args.p_extra.warmed).toBe(21)
+    expect(rec.rpcCalls[0].args.p_extra.warmed).toBe(22)
   })
 
   it("GET works the same as POST (both auth-gated)", async () => {
