@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~7:52 PM PT · Claude cloud thread · 🧩 edge-fn deploy — ingest-tcgcsv-sealed with the MasterCase rule (Trevor: "Figure it out")
+
+- Dispatched `edge-fn-deploy.yml` (function=`ingest-tcgcsv-sealed`, ref main @ dc4854c) through `gh api` (the API works through the proxy; only `gh auth status` reports a failure). Run 50965898862: success, including "deployed body equals the repo file" and "verify_jwt is false". The nightly import now keeps the TMNT MasterCase as a case.
+- Pokémon Center: search pages load in Trevor's Chrome, but every product page answers "Access is temporarily restricted" (bot block on his network IP). Stopped; the six PC ETB prices stay UNVERIFIED. Revert: none (no data written).
+
 ### 2026-12-21 · ~7:43 PM PT · Claude cloud thread · 🗄 data + 🧩 edge-fn source — /sealed: every missing launch price resolved or recorded (Trevor: "Figure out any remaining unknowns")
 
 - Migration `20261222034217_audit_20261221_sealed_remaining_unknowns`. Every core product (box / ETB / bundle, last 24 months) on the 5 launched games now has a verified MSRP, a `NO US MSRP` tag, or an `UNVERIFIED <date>: <why>` note — zero blank sources left. Coverage: Pokémon 45/56 (80 %), Lorcana 8/10, Magic 34/35, One Piece 15/15, Riftbound 6/6.
