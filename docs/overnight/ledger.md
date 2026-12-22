@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~10:27 PM PT · Claude Code cloud · 🧾 data — Candy: the 2 house-wallet candidates from the 8:33 PM PT monitor reviewed as `collector` (Trevor: "Keep going and doing all you can")
+
+- **Why:** the trust arm `candy_house_wallet_candidates` = 2 (breach at 1, inbox `2026-12-22T0434Z`). It flagged `3k82D7…` (696 cards) and `FQjnja…` (890 cards), both first seen 12-21 1:57 PM PT.
+- **Evidence:** GHA run 50990012971 (`scripts/candy-wallet-origin-trace.mjs`). 24 of 24 sampled transactions per wallet are Core CreateV2 mints with Candy fee payer `2K9BZn`, 0 signed by the wallet, starting 7:23–7:24 AM PT 12-21, spans of 9 and 12 min. That is the signature of every 12-11 and 12-19 review: a customer's legacy cards minted to their Candy Wallet.
+- **What:** migration `audit_20261221_candy_wallet_reviews_12_21_migration_pair` inserts the two `collector` rows. The next `refresh_candy_house_wallet_candidates()` (job 1005, 7:49 AM PT) retires them, and the arm returns to 0. The wallets keep ranking on the holder boards.
+- **Revert:** `DELETE FROM public.candy_wallet_reviews WHERE wallet_address IN ('3k82D7kHFgS5t2ReKvABmagY8YCWqTaYr2x1MbB3UYGo','FQjnjaci8KKbAVXejJkQpRxGTnG7WGBmRa6HG95Bzaoc');`
+
 ### 2026-12-21 · ~10:15 PM PT · Claude cloud chat · 🗄 migration + 🖥 code — Pack history shows your last list instead of an error when the live read is slow (Trevor: "Keep going")
 
 - **Found in Trevor's Chrome (~10:05 PM):** `/dashboard/packs` rendered only an error. `get_wallet_pack_history` "All" reads ~199k blocks for his wallet and took 27 s in the IO spell, past the 20 s budget.
