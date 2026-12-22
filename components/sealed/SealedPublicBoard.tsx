@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { onTablistKeyDown } from "@/lib/a11y/tablist-keys"
 import Link from "next/link"
 import { SEALED_GAMES, SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
-import { PRODUCT_TYPE_LABEL, type SealedPublicBoard as Board, type SealedPublicRow, type SealedSort } from "@/lib/sealed/public-board-shape"
+import { PRODUCT_TYPE_LABEL, SEALED_DISCLOSURE, type SealedPublicBoard as Board, type SealedPublicRow, type SealedSort } from "@/lib/sealed/public-board-shape"
 
 type Sort = SealedSort
 const SORTS: { key: Sort; label: string; blurb: string }[] = [
@@ -212,7 +212,7 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
       <p style={{ ...muted, marginTop: 16, fontSize: 11 }}>
         Market prices are TCGplayer&apos;s market price, via TCGCSV, read nightly
         {board.ok && board.pricedOn ? ` (latest ${board.pricedOn})` : ""}. MSRP is shown only where we hold a sourced launch price (“store standard” marks a Pokémon Center ETB priced at the $59.99 every Pokémon Center ETB we could read carries, not read for that product); a product not yet released shows its pre-order price and no vs-MSRP figure.
-        Changes compare with our own earlier nightly reads. Not advice to buy or sell.
+        Changes compare with our own earlier nightly reads. Not advice to buy or sell. {SEALED_DISCLOSURE}
       </p>
     </div>
   )

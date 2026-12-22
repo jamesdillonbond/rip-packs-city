@@ -3,7 +3,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { cache } from "react"
 import { OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo"
-import { PRODUCT_TYPE_LABEL } from "@/lib/sealed/public-board-shape"
+import { PRODUCT_TYPE_LABEL, SEALED_DISCLOSURE } from "@/lib/sealed/public-board-shape"
 import { fetchSealedLaunchStatusCached, isSealedBoardPublic } from "@/lib/sealed/public-board"
 import { fetchSealedSetPageCached, isSealedSetId, type SealedSetPage } from "@/lib/sealed/set-page"
 import { sealedBreadcrumbLd } from "@/lib/sealed/product-history"
@@ -130,7 +130,7 @@ export default async function SealedSetRoute(props: { params: Promise<{ groupId:
         ))}
       </ul>
       <p style={{ ...muted, marginTop: 16, fontSize: 11 }}>
-        Market price is TCGplayer&apos;s market price, via TCGCSV. MSRP is shown only where we hold a sourced launch price; a pre-order gets no % vs MSRP. Moves compare with our own read 7–10 and 30–37 days earlier. Not advice to buy or sell.
+        Market price is TCGplayer&apos;s market price, via TCGCSV. MSRP is shown only where we hold a sourced launch price; a pre-order gets no % vs MSRP. Moves compare with our own read 7–10 and 30–37 days earlier. Not advice to buy or sell. {SEALED_DISCLOSURE}
       </p>
     </main>
   )

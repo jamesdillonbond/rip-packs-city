@@ -5,6 +5,7 @@ import { cache } from "react"
 import { OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo"
 import { fetchSealedLaunchStatusCached, isSealedBoardPublic } from "@/lib/sealed/public-board"
 import { fetchSealedSetsCached } from "@/lib/sealed/sets-index"
+import { SEALED_DISCLOSURE } from "@/lib/sealed/public-board-shape"
 import { SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
 
 // /sealed/sets (2026-12-21, Trevor: "Keep going"): every set of a launched game with a priced sealed product, newest
@@ -96,6 +97,7 @@ export default async function SealedSetsRoute(props: { searchParams: Promise<{ g
           </ul>
         </>
       )}
+      <p style={{ ...muted, marginTop: 16, fontSize: 11 }}>Prices are TCGplayer&apos;s market price, via TCGCSV, read nightly. Not advice to buy or sell. {SEALED_DISCLOSURE}</p>
     </main>
   )
 }

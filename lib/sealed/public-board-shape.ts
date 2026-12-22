@@ -195,3 +195,11 @@ export function topAboveMsrp(boards: Array<{ game: SealedGame; rows: readonly Se
   for (const b of boards) for (const row of b.rows) if (row.spread_pct != null && row.spread_pct > 0) all.push({ game: b.game, row })
   return all.sort((a, b) => (b.row.spread_pct as number) - (a.row.spread_pct as number)).slice(0, n)
 }
+
+/**
+ * Conflict-of-interest line for every /sealed page (Trevor, 2026-12-22, approving the 2026-12-13 plan's wording):
+ * the LLC may hold sealed product, and the prices are computed the same way regardless. Keep the wording as approved.
+ */
+export const SEALED_DISCLOSURE =
+  "Rip Packs City LLC sometimes buys and sells sealed product. Our prices and pack values are calculated the same way whether or not we hold a product."
+
