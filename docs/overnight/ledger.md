@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~9:38 PM PT · Claude cloud chat · 🗄 migrations — Transaction history reads the page, not the whole wallet (Trevor: "Keep going")
+
+- The ~9:15 PM fix was not enough: Trevor's page still 503'd at 20 s at ~9:18 PM (IO spell; ~3,000 scattered heap blocks at 4–5 ms).
+- `20261222052812` — the pack-opens arm reads the newest limit + offset and counts the rest from its index (10 pages, totals included, identical old vs new in a rolled-back transaction).
+- `20261222053233` — covering indexes `wallet_chain_history_uncovered_cover` (61 MB) and `moment_acquisitions_wallet_buys_cover` (38 MB, partial), built CONCURRENTLY by one-off pg_cron jobs (unscheduled), then `VACUUM (ANALYZE) wallet_chain_history`.
+- **Measured, same wallet, disk still busy:** 38,643 blocks / 33 s → 12,391 blocks / 2.8 s.
+- `20261222051310`'s committed file had a stray copy of a header and did not parse (DB invariants red on `2b55d9d`); fixed in `dffac16`. Production's body was right throughout.
+- **Watch:** the January Dune load writes `wallet_chain_history`; vacuum it after, or its index-only read goes back to the heap.
+- **Revert:** re-apply the function from `20261222051310` (without its md5 assert); `DROP INDEX CONCURRENTLY` both indexes.
+
 ### 2026-12-21 ~9:35 PM PT — /sealed: the chosen chip scrolls into view on a phone
 - **Code only:** `components/sealed/SealedPublicBoard.tsx` `revealCurrentChip` scrolls each sideways chip row (game, view, type) so its current chip is fully visible — "Moved this week" and Lorcana opened half off-screen at 390 px. Scrolls the row only, never the page. Revert: revert this commit.
 
