@@ -1,0 +1,79 @@
+# Overnight pass — Tue 2026-12-22 (~1:01–1:25 AM PT, scheduled, cloud)
+
+**GREEN (security [] ×4, stalled [] but one info arm explained, trust 43/45 — both breaches owned, 0 client errors 24 h) · 0 shipped · idle: routed-to-claude-code (an attended thread shipped DB + code until ~10:45 PM PT; nothing clearly-safe left outside its files) · oldest routed: `/nba-top-shot/collection` plain-object rejection, 16 nights (watch only)**
+
+Items routed 3+ nights: `/nba-top-shot/collection` plain-object rejection (16, watch), Candy Market cold read (14, trigger-only), plan usage (6, Trevor), Supabase fsync question (5, Trevor), daily wmc prune backlog (6, watch), Top Shot MEDIUM $2–10 band (5, watch), All Day ≥$1 MEDIUM (5, ~12-25). None is broken for users.
+
+> ⚠ Push worked from this cloud session (`git push --dry-run` exit 0). No environment blocker this run.
+
+Mode: genuine overnight run (DB `now()` 1:02 AM PT = shell clock), no FREEZE, push available. Lock steps retired (12-11).
+
+## Post-ship watch (12-21 ships)
+
+| ship | read | verdict |
+|---|---|---|
+| job 889 one-pass thin (`20261221182700`) | 1:01 AM PT 12-22 run: succeeded, **19.8 s** (night run killed at 120 s on 12-21) | ✅ holds |
+| job 633 → 1065 as `cron_heavy` | 1:04 AM PT run ok, 94 s. 12 h gap 1:04 PM → 1:04 AM is the move (new job created after its 7:04 PM slot), not a stall | ✅; the `pack-pulls-id-neighbours` cron_silent info arm is this gap and clears on its own |
+| panini_sales_ingest churn / autovacuum override / covering index | `panini-ingest` 1,325/1,325 ok in 3 h, every Panini lane ok | ✅ |
+| pack history last-good + quiet refresh | 6 error lines in the 10 PM hour (one wallet load, before the 10:15 PM ship); none after | ✅ nothing to attribute |
+| `/sealed/sets` + sitemap segment | 200 in 0.8 s, renders "132 sets, newest release first" with game tabs | ✅ |
+| Candy wallet reviews (2 collectors) | arm still 2 at 1:02 AM; retired by job 1005 at 7:49 AM PT as the ledger says | expected |
+| wallet-intel 8 s → 25 s | see item 1 below | ⚠ partial |
+
+## Health findings
+
+- **Pipelines 24 h:** fail volume is upstream: `atlas-pack-market` 90 ("1 page failed", Atlas Cloudflare 403s), `wallet-backfill-allday` 33 + `multicollection-complete` 37 (atlas 403 custody unread, all 2:14–6:39 PM PT, none since), `pinnacle-wmc-render-id` 10 (Atlas 403). `ufc-aptos-census` 5/5 = known Geomi credit cap. `candy-chain-sales` 40.7 % = known RPC rate limit (inbox 12-21T0135Z). `apply-fmv-haircut` one failure at 2:35 PM PT in the spell (its slot was moved by `a0a0fe6`). `ballerz-evm-read` flowscan 403, `pinnacle-catalog-backfill` Atlas 403.
+- **Statement-timeout rows** in `pipeline_runs`: 55 in 24 h vs 22 the 24 h before — 17 in the 2 PM hour and 10 in the 8 PM hour, i.e. the 12-21 afternoon/evening IO spell (2:14 PM → ~8:45 PM PT). Since 9 PM PT: 2, 0, 0, 0, 0. At 1:02 AM PT 12 of 15 active backends were in IO wait; by 1:05 AM 0 of 2.
+- **Vercel 6 h:** 23 groups, every one a read bound or statement timeout with count 1–4, all between 8:13 PM and 10:05 PM PT (the spell's tail) except one `/sealed/[id]` product-history 8 s bound at 12:05 AM PT. No 5xx cluster.
+- **10 PM PT burst watch (item 7): closed.** 10 PM hour = 6 error lines from one pack-history page load. The evening session already called the third night "one page load, no fixed-time caller".
+- **`[object Object]` search** matches 4,421 lines on `/api/collection-moments` — all `info` debug lines (`RPC result data type: object …`) that log the payload. Not the plain-object rejection; that group is still absent. (The debug line logs every request's payload; noise, a route edit, not filed.)
+- **FMV backtest (R125, 7 d):** Top Shot published ALL 0.944 / 13.6 % vs naive 0.976 / 13.3 %; HIGH 0.900 vs naive 0.947. All Day published ALL 0.889 / 23.1 % vs naive 0.882 / 25.0 %. Item 11's trigger ("published < 0.90 with naive ≥ 0.93") is still not met — HIGH sits on 0.900. Same numbers as the 7:45 PM PT read.
+- **Daily wmc prune:** 12-21 7:54 PM PT run ok, 81,694 rows, 48 wallets, `stopped_early`, candidate wallets 464 → 406.
+
+## Measured tonight (new)
+
+1. **wallet-intel cold read still fails outside the spell.** `/api/public/wallet-intel?wallet=0x4d2c9216f1dca098` at ~1:05 AM PT: **500 at 25.57 s**, then 200 in 2.28 s. Two minutes later the DB had 0 of 2 active backends in IO wait. Vercel: 4 `read exceeded 25000ms` on this route in 23 h (one is this probe). Per inbox `2026-12-22T0126Z` step 3 this is the "500s at 25 s on a quiet minute" branch: the lever is a per-wallet precompute of `get_wallet_intel_summary` (snapshot ladder: serve last-good, refresh in the background), not a larger budget. Route + migration work → Claude Code (queued item 6).
+2. **`topshot-parallel-on-base-watch` ok=false (12:27 PM and 12:27 AM PT) is seeder lag, not the #251 writer.** Both samples are `offer_fill` sales on set 282 bases. `53119409` (ingested 12-18 11:32 PM PT) got its `topshot_moment_subeditions` row at **3:37 PM PT 12-21, ~64 h after ingest** — after which the 6:27 PM tick read `unqueued` 0. `53471933` (ingested 12-19 4:52 PM PT) still has no row at ~56 h. The watch flags any sale older than 3 h without a queue row, while the seeder (job 452, `seed_topshot_parallel_base_targets(60, 4000, 10000)`, 1.9 s a run, 96/96 ok in 48 h) reaches some bases days later. `pending` grows 10,602 → 12,234 in 24 h. The 12-21 12:30 PM `drain-conflated-subeditions` run spent 120 s in each of `seed_held` / `seed_recent` and 110 s in `seed_miskeyed` and seeded 0 (in the spell). Not a price defect yet (the sale sits on base until resolved, the case #251 guards). Queued as item 7 for a session to read the seeder's cursor and decide between seeding `offer_fill` sales at ingest and widening the watch's 3 h grace.
+
+## Inbox dispositions (filings since the 12-21 pass)
+
+| filing | disposition |
+|---|---|
+| `2026-12-21T2238Z` daytime monitor, 2:14 PM IO spell | symptom; spell ended ~8:45 PM–9 PM PT (statement-timeout rows fall to ≤2/h from 9 PM). Distribution read not done tonight (heavy read in a pass with no ship need) — carried in item 1 context |
+| `2026-12-22T0020Z` job 303 deadlocks sized | ✅ closes item 10 (no change; re-open rule in the filing) |
+| `2026-12-22T0126Z` wallet-intel whale recheck | measured: quiet-minute 500 → step 3 branch, queued item 6 |
+| `2026-12-22T0135Z` monitor 5:33 PM, parallel-on-base unqueued 1 | measured: seeder lag (above), queued item 7 |
+| `2026-12-22T0346Z` evening sweep (FMV gap, ipfs race, cold reads) | read; FMV re-read tonight matches; ipfs-media 4 lines in 6 h, no change (comment forbids without a repro) |
+| `2026-12-22T0434Z` monitor 8:33 PM, Candy house-wallet breach | ✅ handled 10:27 PM PT (two `collector` reviews); arm retires at 7:49 AM PT |
+| later `inbox:` commits (`406543e`, `a0a0fe6`) | attended session's own closes; nothing for this pass |
+
+No inbox file was moved or edited.
+
+## Queued for Trevor / Claude Code
+
+1. **[P2, Trevor, 5 nights] Supabase Support question: the storage fsync stalls.** Text in inbox `2026-12-19T0305Z`. The 12-21 2:14 PM → ~8:45 PM spell (6.5 h) is the longest on record this month; worth adding to the question.
+2. **[P2, Trevor, 6 nights] Plan usage.** This run fired on time.
+3. **[watch, 5 nights] Top Shot MEDIUM in the $2–10 band.**
+4. **[watch, 5 nights] All Day ≥ $1 MEDIUM paired −5.3 pts vs naive** (~12-25).
+5. **[watch, 6 nights] Daily wmc prune backlog** — 406 candidate wallets (464 last night).
+6. **[P2, Claude Code, 1 night — NEW] wallet-intel per-wallet precompute** (measured item 1). The 52k-Moment wallet 500s cold at 25.5 s on a quiet minute.
+7. **[P3, Claude Code, 1 night — NEW] parallel-on-base watch trips on seeder lag** (measured item 2). Read the seeder cursor; decide enqueue-at-ingest for `offer_fill` vs the watch's grace window. Do not change the watch first.
+8. **[watch, 2 nights] Top Shot published FMV HIGH ratio 0.900 vs naive 0.947.** Trigger not met.
+9. **[watch, 16 nights] `/nba-top-shot/collection` plain-object rejection.** No error group in 23 h (the token search hits only info lines, above).
+10. **[P3, any session, 14 nights] Candy Market cold read.** Trigger-only; 0 `candy fetch err` in 23 h.
+11. **[P3, Claude Code, 2 nights] `get_wallet_tc_report` cold cost.** 20 s budget shipped 12-21; 1 timeout in 6 h (8:28 PM PT, in the spell). Cold IO 17.7 s / warm 0.28 s per the evening session. Re-read the count tomorrow; close at 0 outside spells.
+
+### Closed tonight
+
+Job 889 thin (19.8 s at 1:01 AM), job 638 → 1062 (closed 12-21), job 984 :02 (moved, job 1063), job 303 deadlocks (sized, no change), 10 PM PT burst (one page load), Flow REST 429s (0 in 6 h per the evening session), Candy house-wallet breach (reviewed).
+
+## Metrics (vs 12-21 1:15 AM PT)
+
+- FMV HIGH+MED: nba 7603 → 7603 (2036 + 5567), panini 30875 → 31086 (+211), nfl 1679 → 1673 (−6), pinnacle 934 → 968 (+34), candy 187 → 185, golazos 9 → 9, ufc 0.
+- Editions: panini 75,049 → 75,400 (+351), candy 21,772 → 21,853 (+81), nba 15,679 → 15,687, nfl 6,190, golazos 575, ufc 625.
+- DB 75,235 → 76,171 MB. unmapped_sales open 1066 → 1065. Sentinel TS-UUID 48 h 0. Client errors 24 h 0.
+- Prod deploy: `f3dc029` READY (`dpl_8CqJmQs7…`); the five docs-only tips after it CANCELED by `ignoreCommand`, as expected.
+
+## Shipped
+
+Nothing. No candidate was clearly-safe and outside the attended thread's files; the two new findings are route/pipeline logic (off-limits unattended).

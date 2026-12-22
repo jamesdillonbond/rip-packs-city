@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · ~1:20 AM PT · scheduled overnight pass (cloud) · 📋 review only — GREEN, 0 shipped (idle: routed-to-claude-code)
+
+- **Post-ship watch:** job 889 one-pass thin ran 19.8 s at 1:01 AM PT (killed at 120 s the night before) ✅; job 1065 (ex-633) ok at 1:04 AM, its 12 h gap is the move ✅; Panini ingest 1,325/1,325 ok ✅; `/sealed/sets` renders ✅.
+- **New, queued:** wallet-intel 52k-Moment wallet 500s cold at 25.5 s on a quiet minute → per-wallet precompute (Claude Code). `topshot-parallel-on-base-watch` trips are seeder lag, not the #251 writer (`53119409` queued ~64 h after ingest; `pending` 12,234).
+- **Closed:** 10 PM PT burst watch (one page load), job 303 deadlocks (sized), item 11 trigger still not met (TS HIGH 0.900 vs naive 0.947).
+- Handoff: `docs/handoff-2026-12-22-overnight-pass.md`. Nothing to revert.
+
 ### 2026-12-21 ~10:35 PM PT — /sealed/sets: browse a game's sealed product by set
 - **DB (applied):** `get_sealed_sets(p_game)` (20261222062411; SECDEF, service_role only) and its stale-cut follow-up (20261222062427): sets with a board-type product priced $5+ within 3 days of the game's newest read, newest release first (product count, with-MSRP count, top price). Counts equal the board's totals for One Piece 239 / Lorcana 103 / Riftbound 38. Revert: `DROP FUNCTION public.get_sealed_sets(text);` (after the code revert).
 - **Code:** `lib/sealed/sets-index.ts` + `app/sealed/sets/page.tsx` (game tabs, each set linked to /sealed/set/<id>; gated like the board; failed read says so); "Browse <game> by set →" on the board; proxy opens `/sealed/sets` (pinned). Sitemap segment 12 adds the index per launched game and now takes set URLs from get_sealed_sets, so it never lists a set whose page would 404 (a failed call fails the segment). Revert: revert this commit.
