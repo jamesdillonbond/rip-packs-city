@@ -12,7 +12,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
-### 2026-12-21 · ~7:52 PM PT · Claude cloud thread · 🧩 edge-fn deploy — ingest-tcgcsv-sealed with the MasterCase rule (Trevor: "Figure it out")
+### 2026-12-21 · ~7:47 PM PT · Claude cloud thread · 🧩 edge-fn deploy — ingest-tcgcsv-sealed with the MasterCase rule (Trevor: "Figure it out")
 
 - Dispatched `edge-fn-deploy.yml` (function=`ingest-tcgcsv-sealed`, ref main @ dc4854c) through `gh api` (the API works through the proxy; only `gh auth status` reports a failure). Run 50965898862: success, including "deployed body equals the repo file" and "verify_jwt is false". The nightly import now keeps the TMNT MasterCase as a case.
 - Pokémon Center: search pages load in Trevor's Chrome, but every product page answers "Access is temporarily restricted" (bot block on his network IP). Stopped; the six PC ETB prices stay UNVERIFIED. Revert: none (no data written).
