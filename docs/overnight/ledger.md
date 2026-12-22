@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 ~8:59 PM PT — sealed product card: a price that has not moved draws its line mid-height
+- **Code only:** `sealedOgLine` in `lib/sealed/product-history.ts` (a flat 8,000 Mysterious Treasures box drew along the bottom edge on the live card). Live check of the card: Prismatic Evolutions ETB shows $133.07 / MSRP $49.99 / +166.2%. Revert: revert this commit.
+
 ### 2026-12-21 · ~9:05 PM PT · Claude cloud chat · 🖥 code — /dashboard/packs and /dashboard/history show a new sale without a reload (Trevor: "Keep going")
 
 - `lib/hooks/use-quiet-refresh.ts`: one shared quiet re-read (every 2 min while visible, and on returning to the tab when the list is 30+ s old; rows stay up, a failed re-read changes nothing, the page's own load always wins). Used by both dashboard pages and the binder's Packs section, whose inline copy from the ~7:45 PM entry it replaces.
