@@ -125,7 +125,42 @@ beforeEach(() => {
 describe("SITEMAP_SEGMENT_IDS", () => {
   it("declares the 5 original children, the four Panini edition shards (2026-10-14) and the BALLERZ segment (2026-12-06)", () => {
     // 2026-12-06 (later the same day): + the MFL item segment. 2026-12-11: + the Sneakerz segment (11).
-    expect(SITEMAP_SEGMENT_IDS).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+    // 2026-12-21: + the /sealed/<id> product pages (12).
+    expect(SITEMAP_SEGMENT_IDS).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+  })
+})
+
+describe("/sealed product pages (segment 12) — 2026-12-21", () => {
+  const ID = (i: number) => `00000000-0000-0000-0000-${String(i).padStart(12, "0")}`
+  const launchedPokemon = () => ok(Array.from({ length: 4 }, () => ({ game: "pokemon", product_type: "booster_box", msrp_usd: 161.64, msrp_source: "verified 2026-12-20: PHD" })))
+  afterEach(() => { delete process.env.SEALED_BOARD_PUBLIC })
+  it("off: no URLs and nothing read", async () => {
+    h.t.sealed_sitemap_products = ok([{ id: ID(1), last_priced_on: "2026-12-21" }])
+    expect(await buildSitemapSegment(12)).toEqual([])
+  })
+  it("on: every launched-game product page, paged past the clamp, with its latest price read as lastModified", async () => {
+    process.env.SEALED_BOARD_PUBLIC = "1"
+    h.t.sealed_products = launchedPokemon()
+    h.t.sealed_sitemap_products = ok([...Array.from({ length: 1200 }, (_, i) => ({ id: ID(i + 1), last_priced_on: "2026-12-21" })), { id: "not-a-uuid", last_priced_on: null }])
+    const s = await buildSitemapSegment(12)
+    expect(s).toHaveLength(1200)
+    expect(s[0]).toMatchObject({ url: `${BASE}/sealed/${ID(1)}`, changeFrequency: "daily" })
+    expect((s[0].lastModified as Date).toISOString()).toBe("2026-12-21T00:00:00.000Z")
+    expect(h.filters.some((f) => f.table === "sealed_sitemap_products" && f.op === "in" && f.col === "game" && f.val.includes("pokemon"))).toBe(true)
+  })
+  it("on, but no game clears the launch bar: no URLs", async () => {
+    process.env.SEALED_BOARD_PUBLIC = "1"
+    h.t.sealed_products = ok([{ game: "pokemon", product_type: "booster_box", msrp_usd: null, msrp_source: null }])
+    h.t.sealed_sitemap_products = ok([{ id: ID(1), last_priced_on: "2026-12-21" }])
+    expect(await buildSitemapSegment(12)).toEqual([])
+  })
+  it("a failed launch read or a failed page REJECTS — never a partial set", async () => {
+    process.env.SEALED_BOARD_PUBLIC = "1"
+    h.t.sealed_products = err("boom")
+    await expect(buildSitemapSegment(12)).rejects.toThrow(/launch status/)
+    h.t.sealed_products = launchedPokemon()
+    h.t.sealed_sitemap_products = err("timeout")
+    await expect(buildSitemapSegment(12)).rejects.toThrow(/sealed_sitemap_products page 0 failed/)
   })
 })
 

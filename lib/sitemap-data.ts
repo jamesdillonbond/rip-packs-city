@@ -1142,7 +1142,51 @@ export const MFL_SEGMENT = 10
 /** BALLERZ Sneakerz pages (/ballerz/item/sneaker/t<template>), ~20,735 URLs (2026-12-11). */
 export const SNEAKERZ_SEGMENT = 11
 
-export const SITEMAP_SEGMENT_IDS = [0, 1, 2, 3, 4, ...PANINI_SHARDS.map((s) => s.segment), BALLERZ_SEGMENT, MFL_SEGMENT, SNEAKERZ_SEGMENT]
+/** /sealed/<id> product pages (2026-12-21): products of the games launched on /sealed, ~2.9k URLs. */
+export const SEALED_SEGMENT = 12
+
+export const SITEMAP_SEGMENT_IDS = [0, 1, 2, 3, 4, ...PANINI_SHARDS.map((s) => s.segment), BALLERZ_SEGMENT, MFL_SEGMENT, SNEAKERZ_SEGMENT, SEALED_SEGMENT]
+
+/**
+ * Sealed product pages worth a URL (view sealed_sitemap_products: board product types, priced $5+ in the last 14
+ * days), kept to the games launched on /sealed. Off (or no game launched, or the launch read failed) → no URLs:
+ * those pages answer 404 then. Paged past the 1,000-row clamp on the unique id; a failed page throws (R47).
+ */
+async function getSealedSitemapProducts(): Promise<Array<{ id: string; ts: Date | null }>> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) throw new SitemapReadIncomplete('sealed products: supabase env missing, so nothing could be read')
+  const { isSealedBoardPublic, fetchSealedLaunchStatus } = await import('@/lib/sealed/public-board')
+  if (!isSealedBoardPublic()) return []
+  const sb = createClient(url, key)
+  const status = await fetchSealedLaunchStatus(sb)
+  if (!status.ok) throw new SitemapReadIncomplete('sealed launch status could not be read, so the launched games are unknown')
+  if (status.launched.length === 0) return []
+  try {
+    const PAGE = 1000
+    const out: Array<{ id: string; ts: Date | null }> = []
+    for (let from = 0; from < 40000; from += PAGE) {
+      const { data, error } = await sb
+        .from('sealed_sitemap_products')
+        .select('id,last_priced_on')
+        .in('game', status.launched)
+        .order('id', { ascending: true })
+        .range(from, from + PAGE - 1)
+      if (error) throw new SitemapReadIncomplete('sealed_sitemap_products page ' + from + ' failed, so the set is partial: ' + error.message)
+      const rows = (data ?? []) as Array<{ id: string; last_priced_on: string | null }>
+      for (const r of rows) {
+        if (!/^[0-9a-f-]{36}$/i.test(String(r.id))) continue
+        const t = r.last_priced_on ? new Date(`${r.last_priced_on}T00:00:00Z`) : null
+        out.push({ id: String(r.id), ts: t && Number.isFinite(t.getTime()) ? t : null })
+      }
+      if (rows.length < PAGE) return out
+    }
+    throw new SitemapReadIncomplete('sealed_sitemap_products filled every page up to 40000, so there are probably more')
+  } catch (err) {
+    if (err instanceof SitemapReadIncomplete) throw err
+    throw new SitemapReadIncomplete('sealed_sitemap_products query threw: ' + (err instanceof Error ? err.message : String(err)))
+  }
+}
 
 /**
  * MFL Players and Clubs worth a URL (view mfl_sitemap_items, 20261206191744): Players with a
@@ -1260,6 +1304,18 @@ async function buildSitemapSegmentUncapped(id: number): Promise<MetadataRoute.Si
     if (!listedCollections().some((c) => c.id === 'ballerz')) return []
     const ids = await getBallerTemplateIds('sneakerz_templates')
     return ids.map((t) => ({ url: `${BASE_URL}/ballerz/item/sneaker/t${t}`, changeFrequency: 'monthly' as const, priority: 0.3 }))
+  }
+
+  // ── Segment 12: /sealed/<id> product pages (2026-12-21) ───────────────────
+  // lastModified = the product's latest price read: its price history is what changed.
+  if (id === SEALED_SEGMENT) {
+    const items = await getSealedSitemapProducts()
+    return items.map((it) => ({
+      url: `${BASE_URL}/sealed/${it.id}`,
+      ...(it.ts ? { lastModified: it.ts } : {}),
+      changeFrequency: 'daily' as const,
+      priority: 0.4,
+    }))
   }
 
   // ── Segment 10: MFL Players and Clubs with a recent sale worth a page ──────
