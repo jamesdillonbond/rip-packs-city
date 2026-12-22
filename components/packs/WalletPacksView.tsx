@@ -13,6 +13,7 @@
 // collections with meaningful pack-ownership data).
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useQuietRefresh } from "@/lib/hooks/use-quiet-refresh"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { getOwnerKey } from "@/lib/owner-key"
@@ -166,10 +167,6 @@ interface History {
   cache?: PackHistoryCacheStamp | null
 }
 
-// Quiet re-read of the pack list: every two minutes while visible, and on returning to the tab
-// when what is on screen is at least 30 s old.
-export const PACKS_REFRESH_MS = 2 * 60 * 1000
-export const PACKS_RETURN_REFRESH_MS = 30 * 1000
 const PAGE_SIZE = 25
 const mono = "var(--font-mono)"
 const display = "var(--font-display)"
@@ -271,8 +268,6 @@ export default function WalletPacksView({ collection, wallet: walletProp, wallet
 
   // Monotonic request id — only the newest load()'s response is applied.
   const reqIdRef = useRef(0)
-  const lastReadAtRef = useRef(0)
-  const loadBusyRef = useRef(false)
 
   const historyUrl = useMemo(
     () =>
@@ -297,7 +292,6 @@ export default function WalletPacksView({ collection, wallet: walletProp, wallet
     // footer, or the wrong filter's rows. Only the newest request applies —
     // same reqIdRef pattern the sibling TeamChecklist loader uses.
     const myReq = ++reqIdRef.current
-    loadBusyRef.current = true
     setLoading(true)
     setError(null)
     setAuthRequired(false)
@@ -333,55 +327,27 @@ export default function WalletPacksView({ collection, wallet: walletProp, wallet
     } finally {
       if (myReq === reqIdRef.current) {
         setLoading(false)
-        loadBusyRef.current = false
-        // hydration-safe: runs only after mount, never during render
-        lastReadAtRef.current = Date.now()
       }
     }
   }, [wallet, historyUrl, packFilter])
 
   useEffect(() => { load() }, [load])
 
-  // ── Quiet refresh (Trevor 2026-12-21: a sold pack only appeared after a reload) ──
-  // Re-reads the page on screen every two minutes while the tab is visible, and on returning to it.
-  // The rows stay up throughout: no loading state, and a failed re-read changes nothing -- the list
-  // already shown is still the last good answer. An interactive load() always wins.
-  const historyRef = useRef<History | null>(null)
-  useEffect(() => { historyRef.current = history }, [history])
-  const quietBusyRef = useRef(false)
-  useEffect(() => {
-    if (!wallet) return
-    const refresh = async () => {
-      const shown = historyRef.current
-      if (document.hidden || loadBusyRef.current || quietBusyRef.current || !shown) return
-      const at = reqIdRef.current
-      quietBusyRef.current = true
-      // hydration-safe: runs only after mount, never during render
-      lastReadAtRef.current = Date.now()
-      try {
-        const r = await fetchJson<History>(historyUrl, { cache: "no-store" })
-        if (at !== reqIdRef.current || !r.ok || !r.json || !Array.isArray(r.json.packs)) return
-        const next = r.json
-        const rows = (h: History) => JSON.stringify([h.packs, h.total_count, h.tab_totals])
-        if (rows(next) === rows(shown)) return
-        setHistory(next)
-        // A pack bought, opened or sold moves the hero figures too.
-        if (next.total_count !== shown.total_count) setSummaryAttempt((n) => n + 1)
-      } finally {
-        quietBusyRef.current = false
-      }
-    }
-    const onVisible = () => {
-      // hydration-safe: runs only after mount, never during render
-      if (!document.hidden && Date.now() - lastReadAtRef.current >= PACKS_RETURN_REFRESH_MS) void refresh()
-    }
-    const id = setInterval(() => { void refresh() }, PACKS_REFRESH_MS)
-    document.addEventListener("visibilitychange", onVisible)
-    return () => {
-      clearInterval(id)
-      document.removeEventListener("visibilitychange", onVisible)
-    }
-  }, [wallet, historyUrl])
+  // A sale shows without a reload (lib/hooks/use-quiet-refresh.ts).
+  useQuietRefresh<History>({
+    url: wallet ? historyUrl : null,
+    shown: history,
+    loading,
+    seq: reqIdRef,
+    onRead: (next, shown) => {
+      if (!Array.isArray(next.packs)) return
+      const rows = (h: History) => JSON.stringify([h.packs, h.total_count, h.tab_totals])
+      if (rows(next) === rows(shown)) return
+      setHistory(next)
+      // A pack bought, opened or sold moves the hero figures too.
+      if (next.total_count !== shown.total_count) setSummaryAttempt((n) => n + 1)
+    },
+  })
 
   // ── Sold tab: what the next owner pulled (Trevor 2026-11-27) ────────────
   // One read per Sold page, for the ids on it. A failed read says so in the column; it never

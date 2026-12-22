@@ -15,6 +15,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import DashboardTabs from "@/components/dashboard/DashboardTabs"
+import { useQuietRefresh } from "@/lib/hooks/use-quiet-refresh"
 import { fmtUsd, relativeTime, truncAddr } from "@/lib/dashboard/format"
 import { currencySuffix } from "@/lib/usd-format"
 import Link from "next/link"
@@ -172,20 +173,27 @@ export default function TransactionHistoryClient() {
   // races the previous wallet's read — whichever answered last won, so "No activity for this filter."
   // could show over a filter with rows, and a Dapper wallet's rows could land under the Candy chip.
   const historySeq = useRef(0)
+  const historyUrl = useMemo(
+    () =>
+      activeWallet
+        ? "/api/wallet/transaction-history?" +
+          new URLSearchParams({
+            wallet: activeWallet,
+            kind: filter,
+            limit: String(PAGE_SIZE),
+            offset: String(page * PAGE_SIZE),
+          }).toString()
+        : null,
+    [activeWallet, filter, page],
+  )
   const loadHistory = useCallback(async () => {
-    if (!activeWallet) return
+    if (!historyUrl) return
     const seq = ++historySeq.current
     const current = () => seq === historySeq.current
     setHistoryLoading(true)
     setHistoryError(null)
     try {
-      const params = new URLSearchParams({
-        wallet: activeWallet,
-        kind: filter,
-        limit: String(PAGE_SIZE),
-        offset: String(page * PAGE_SIZE),
-      })
-      const res = await fetch("/api/wallet/transaction-history?" + params.toString(), { cache: "no-store" })
+      const res = await fetch(historyUrl, { cache: "no-store" })
       const json = await res.json()
       if (!current()) return
       if (!res.ok) {
@@ -200,11 +208,24 @@ export default function TransactionHistoryClient() {
     } finally {
       if (current()) setHistoryLoading(false)
     }
-  }, [activeWallet, filter, page])
+  }, [historyUrl])
 
   useEffect(() => {
     loadHistory()
   }, [loadHistory])
+
+  // A sale shows without a reload (2026-12-21).
+  useQuietRefresh<HistoryResponse>({
+    url: historyUrl,
+    shown: history,
+    loading: historyLoading,
+    seq: historySeq,
+    onRead: (next, shown) => {
+      if (!Array.isArray(next.events)) return
+      const rows = (h: HistoryResponse) => JSON.stringify([h.events, h.total_count])
+      if (rows(next) !== rows(shown)) setHistory(next)
+    },
+  })
 
   // Reset page when filter / wallet changes.
   useEffect(() => {

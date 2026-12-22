@@ -10,6 +10,7 @@
 // pack-lifecycle.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useQuietRefresh } from "@/lib/hooks/use-quiet-refresh"
 import DashboardTabs from "@/components/dashboard/DashboardTabs"
 import InlineWalletSave from "@/components/dashboard/InlineWalletSave"
 import UnclaimedRewardCard from "@/components/profile/UnclaimedRewardCard"
@@ -271,6 +272,7 @@ export default function PackHistoryClient() {
   const [summary, setSummary] = useState<Summary | null>(null)
   const [summaryLoading, setSummaryLoading] = useState(false)
   const [summaryError, setSummaryError] = useState<string | null>(null)
+  const [summaryReload, setSummaryReload] = useState(0) // a quiet refresh found a pack bought, opened or sold
 
   const [history, setHistory] = useState<History | null>(null)
   const [historyLoading, setHistoryLoading] = useState(false)
@@ -345,12 +347,15 @@ export default function PackHistoryClient() {
     }
   }, [walletsReload])
 
+  const summaryWallet = useRef<string | null>(null) // whose summary is on screen
   // ── Load summary when wallet changes ─────────────────────────────────────
   useEffect(() => {
     if (!activeWallet) return
     let cancelled = false
+    // A re-read for a wallet whose summary is on screen keeps it there, and a failed one changes nothing.
+    const quiet = summaryWallet.current === activeWallet
     async function load() {
-      setSummaryLoading(true)
+      if (!quiet) setSummaryLoading(true)
       setSummaryError(null)
       try {
         const res = await fetch("/api/wallet/pack-summary?wallet=" + encodeURIComponent(activeWallet!), {
@@ -359,13 +364,16 @@ export default function PackHistoryClient() {
         const json = await res.json()
         if (cancelled) return
         if (!res.ok) {
+          if (quiet) return
           setSummaryError(json?.error ?? "Failed to load summary")
           setSummary(null)
+          summaryWallet.current = null
         } else {
           setSummary(json as Summary)
+          summaryWallet.current = activeWallet
         }
       } catch (err) {
-        if (!cancelled) setSummaryError(err instanceof Error ? err.message : String(err))
+        if (!cancelled && !quiet) setSummaryError(err instanceof Error ? err.message : String(err))
       } finally {
         if (!cancelled) setSummaryLoading(false)
       }
@@ -374,24 +382,34 @@ export default function PackHistoryClient() {
     return () => {
       cancelled = true
     }
-  }, [activeWallet])
+  }, [activeWallet, summaryReload])
 
   // ── Load history when wallet / filters / page change ─────────────────────
+  // Only the NEWEST request may land (2026-12-21; the same race TransactionHistoryClient fixed 11-14): a filter
+  // change on page 2+ fires two reads, and whichever answered last won.
+  const historySeq = useRef(0)
+  const historyUrl = useMemo(() => {
+    if (!activeWallet || !urlRead) return null
+    const params = new URLSearchParams({
+      wallet: activeWallet,
+      status,
+      limit: String(PAGE_SIZE),
+      offset: String(page * PAGE_SIZE),
+    })
+    if (collection) params.set("collection", collection)
+    for (const [k, v] of Object.entries(packFilterParams(filters))) params.set(k, v)
+    return "/api/wallet/pack-history?" + params.toString()
+  }, [activeWallet, status, collection, page, filters, urlRead])
   const loadHistory = useCallback(async () => {
-    if (!activeWallet || !urlRead) return
+    if (!historyUrl) return
+    const seq = ++historySeq.current
+    const current = () => seq === historySeq.current
     setHistoryLoading(true)
     setHistoryError(null)
     try {
-      const params = new URLSearchParams({
-        wallet: activeWallet,
-        status,
-        limit: String(PAGE_SIZE),
-        offset: String(page * PAGE_SIZE),
-      })
-      if (collection) params.set("collection", collection)
-      for (const [k, v] of Object.entries(packFilterParams(filters))) params.set(k, v)
-      const res = await fetch("/api/wallet/pack-history?" + params.toString(), { cache: "no-store" })
+      const res = await fetch(historyUrl, { cache: "no-store" })
       const json = await res.json()
+      if (!current()) return
       if (!res.ok) {
         setHistoryError(json?.error ?? "Failed to load history")
         setHistory(null)
@@ -401,15 +419,30 @@ export default function PackHistoryClient() {
         if (h.tab_totals?.tiers) setFilterTiers({ key: tierKey, tiers: h.tab_totals.tiers })
       }
     } catch (err) {
-      setHistoryError(err instanceof Error ? err.message : String(err))
+      if (current()) setHistoryError(err instanceof Error ? err.message : String(err))
     } finally {
-      setHistoryLoading(false)
+      if (current()) setHistoryLoading(false)
     }
-  }, [activeWallet, status, collection, page, filters, tierKey, urlRead])
+  }, [historyUrl, tierKey])
 
   useEffect(() => {
     loadHistory()
   }, [loadHistory])
+
+  // A sale shows without a reload (2026-12-21).
+  useQuietRefresh<History>({
+    url: historyUrl,
+    shown: history,
+    loading: historyLoading,
+    seq: historySeq,
+    onRead: (next, shown) => {
+      if (!Array.isArray(next.packs)) return
+      const rows = (h: History) => JSON.stringify([h.packs, h.total_count, h.tab_totals])
+      if (rows(next) === rows(shown)) return
+      setHistory(next)
+      if (next.total_count !== shown.total_count) setSummaryReload((n) => n + 1)
+    },
+  })
 
   // Reset page when filters change.
   useEffect(() => {

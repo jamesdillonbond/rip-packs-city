@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { render, cleanup, waitFor, fireEvent, act } from "@testing-library/react"
-import WalletPacksView, { PACKS_REFRESH_MS } from "@/components/packs/WalletPacksView"
+import WalletPacksView from "@/components/packs/WalletPacksView"
+import { QUIET_REFRESH_MS } from "@/lib/hooks/use-quiet-refresh"
 
 // Drives the collection-scoped Packs body: the wallet-resolution gate (no wallet
 // → CTA, no fetch), the auth-required 401/403 branch (pack P&L is signed-in), the
@@ -584,7 +585,7 @@ describe("WalletPacksView", () => {
     it("shows a new sale without a reload, and never blanks the list while it reads", async () => {
       let release!: (r: Response) => void
       const { view, reads } = await mount(() => new Promise((r) => { release = r }))
-      await act(async () => { vi.advanceTimersByTime(PACKS_REFRESH_MS) })
+      await act(async () => { vi.advanceTimersByTime(QUIET_REFRESH_MS) })
       expect(reads()).toBe(2)
       expect(view.queryByText("Old Sale")).toBeTruthy()
       await act(async () => { release(await res(200, { packs: [sold("2", "New Sale"), sold("1", "Old Sale")], total_count: 2 })) })
@@ -593,7 +594,7 @@ describe("WalletPacksView", () => {
 
     it("a failed re-read keeps the rows and shows no error", async () => {
       const { view, reads } = await mount(() => res(503, { error: "read timed out" }))
-      await act(async () => { vi.advanceTimersByTime(PACKS_REFRESH_MS) })
+      await act(async () => { vi.advanceTimersByTime(QUIET_REFRESH_MS) })
       expect(reads()).toBe(2)
       expect(view.queryByText("Old Sale")).toBeTruthy()
       expect(view.queryByText("read timed out")).toBeNull()
@@ -602,7 +603,7 @@ describe("WalletPacksView", () => {
     it("reads nothing while the tab is hidden, and re-reads on return", async () => {
       const { reads } = await mount(() => res(200, { packs: [sold("1", "Old Sale")], total_count: 1 }))
       visible(true)
-      await act(async () => { vi.advanceTimersByTime(PACKS_REFRESH_MS * 3) })
+      await act(async () => { vi.advanceTimersByTime(QUIET_REFRESH_MS * 3) })
       expect(reads()).toBe(1)
       await act(async () => { visible(false) })
       expect(reads()).toBe(2)
@@ -611,7 +612,7 @@ describe("WalletPacksView", () => {
     it("an unchanged list does not re-read what the buyers pulled", async () => {
       const { reads, outcomes } = await mount(() => res(200, { packs: [sold("1", "Old Sale")], total_count: 1 }))
       await waitFor(() => expect(outcomes).toHaveLength(1))
-      await act(async () => { vi.advanceTimersByTime(PACKS_REFRESH_MS) })
+      await act(async () => { vi.advanceTimersByTime(QUIET_REFRESH_MS) })
       expect(reads()).toBe(2)
       expect(outcomes).toHaveLength(1)
     })
