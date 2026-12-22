@@ -132,6 +132,36 @@ describe("/api/admin/drain-conflated-subeditions", () => {
     }
   })
 
+  // 2026-12-22: on 12-21 the steps ran 2–5× slow (585 s) and the budget guard skipped this trigger,
+  // the queue's ONLY drain: 0 resolutions for 42 h, and the parallel-base seeder stalled behind its
+  // queue cap. Here every RPC takes 115 s of wall clock. Before the reserve, the last seed ended at
+  // ~575 s, too late for the trigger's 25 s + 8 s tail, so it was skipped. It must now run, and
+  // the budget must cost a SEED step instead.
+  it("a slow day skips a seed step, never the on-chain resolver trigger (the queue's only drain)", async () => {
+    process.env.RPC_ADMIN_TOKEN = "secret"
+    process.env.INGEST_SECRET_TOKEN = "ingest"
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://sb.example"
+    let triggered = 0
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (String(url).includes("/functions/v1/backfill-topshot-subeditions")) triggered++
+      return { ok: true, status: 202, json: async () => ({}), text: async () => "" }
+    })
+    const t0 = Date.now()
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => t0 + h.rpcCalls.length * 115_000)
+    try {
+      const res = await POST(adminReq("https://t/api/admin/drain-conflated-subeditions", { authorization: "Bearer secret" }))
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body.skipped_steps.length, "the slow day must actually exercise the budget guard").toBeGreaterThan(0)
+      expect(body.skipped_steps).not.toContain("onchain_resolve_trigger")
+      expect(triggered).toBe(1)
+      expect(body.subedition_backfill_trigger).toBe("202")
+    } finally {
+      clock.mockRestore()
+      delete process.env.NEXT_PUBLIC_SUPABASE_URL
+    }
+  })
+
   it("drains collision knots faster than they arrive (p_limit must beat ~8.3/night)", async () => {
     process.env.RPC_ADMIN_TOKEN = "secret"
     await POST(adminReq("https://t/api/admin/drain-conflated-subeditions", { authorization: "Bearer secret" }))

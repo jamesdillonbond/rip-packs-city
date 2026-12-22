@@ -221,11 +221,19 @@ async function handle(req: NextRequest): Promise<NextResponse> {
   const BUDGET_MS = maxDuration * 1000;
   const TAIL_RESERVE_MS = 8_000;   // completion write + response
   const STEP_WORST_MS = 121_000;   // the functions' own statement_timeout + slack
+  // 2026-12-22: the on-chain resolver trigger is the ONLY drain of the pending subedition queue,
+  // and it runs last. On 12-21 the steps ahead of it ran 2–5× slow (three seeds hit their 120 s
+  // ceiling, 585 s total) and the guard skipped it: 0 resolutions for 42 h, the queue stayed
+  // above seed_topshot_parallel_base_targets' 10,000 cap, so that seeder skipped every tick and
+  // the parallel-on-base watch read ok=false. Every OTHER step now keeps the trigger's own
+  // 25 s back, so a slow day costs a seed step (retried tomorrow), never the drain.
+  const TRIGGER_STEP = "onchain_resolve_trigger";
+  const TRIGGER_RESERVE_MS = 25_000;
   const skippedSteps: string[] = [];
   const elapsedMs = () => Date.now() - startedAt;
-  const budgetFor = (worstMs: number) => elapsedMs() + worstMs + TAIL_RESERVE_MS <= BUDGET_MS;
+  const budgetFor = (worstMs: number, reserveMs = 0) => elapsedMs() + worstMs + reserveMs + TAIL_RESERVE_MS <= BUDGET_MS;
   const step = async (name: string, worstMs: number, fn: () => Promise<void>): Promise<void> => {
-    if (!budgetFor(worstMs)) { skippedSteps.push(name); return; }
+    if (!budgetFor(worstMs, name === TRIGGER_STEP ? 0 : TRIGGER_RESERVE_MS)) { skippedSteps.push(name); return; }
     await fn();
     await mark(name);
   };
@@ -455,7 +463,7 @@ async function handle(req: NextRequest): Promise<NextResponse> {
 
     // 2. Kick the on-chain subedition resolver for the pending queue. Its own 20s
     // abort bounds it, so it needs far less headroom than an RPC step.
-    await step("onchain_resolve_trigger", 25_000, async () => {
+    await step(TRIGGER_STEP, TRIGGER_RESERVE_MS, async () => {
       out.subedition_backfill_trigger = await triggerSubeditionBackfill();
     });
   } catch (err) {
