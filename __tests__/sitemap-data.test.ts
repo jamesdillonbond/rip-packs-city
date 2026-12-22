@@ -141,11 +141,15 @@ describe("/sealed product pages (segment 12) — 2026-12-21", () => {
   it("on: every launched-game product page, paged past the clamp, with its latest price read as lastModified", async () => {
     process.env.SEALED_BOARD_PUBLIC = "1"
     h.t.sealed_products = launchedPokemon()
-    h.t.sealed_sitemap_products = ok([...Array.from({ length: 1200 }, (_, i) => ({ id: ID(i + 1), last_priced_on: "2026-12-21" })), { id: "not-a-uuid", last_priced_on: null }])
+    h.t.sealed_sitemap_products = ok([...Array.from({ length: 1200 }, (_, i) => ({ id: ID(i + 1), last_priced_on: i === 5 ? "2026-12-21" : "2026-12-20", group_id: i < 10 ? 23821 : 24000 })), { id: "not-a-uuid", last_priced_on: null }])
     const s = await buildSitemapSegment(12)
-    expect(s).toHaveLength(1200)
-    expect(s[0]).toMatchObject({ url: `${BASE}/sealed/${ID(1)}`, changeFrequency: "daily" })
+    // 2026-12-21: one URL per set first (newest product read as lastModified), then every product page.
+    expect(s).toHaveLength(1202)
+    expect(s[0]).toMatchObject({ url: `${BASE}/sealed/set/23821`, changeFrequency: "daily" })
     expect((s[0].lastModified as Date).toISOString()).toBe("2026-12-21T00:00:00.000Z")
+    expect(s[1].url).toBe(`${BASE}/sealed/set/24000`)
+    expect(s[2]).toMatchObject({ url: `${BASE}/sealed/${ID(1)}`, changeFrequency: "daily" })
+    expect((s[2].lastModified as Date).toISOString()).toBe("2026-12-20T00:00:00.000Z")
     expect(h.filters.some((f) => f.table === "sealed_sitemap_products" && f.op === "in" && f.col === "game" && f.val.includes("pokemon"))).toBe(true)
   })
   it("on, but no game clears the launch bar: no URLs", async () => {

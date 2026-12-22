@@ -22,6 +22,8 @@ export type SealedProduct = {
   game: string
   name: string
   set: string
+  /** The set's TCGCSV group id (its /sealed/set/<id> page); null when unknown. */
+  set_id?: number | null
   product_type: string
   image_url: string | null
   tcgplayer_url: string | null
@@ -109,7 +111,7 @@ export async function fetchSealedProductPage(id: string, db: any = supabaseAdmin
   try {
     const [prod, hist] = await Promise.all([
       withBoardBudget(
-        Promise.resolve(db.from("sealed_products").select("id, game, name, group_name, product_type, image_url, tcgplayer_url, msrp_usd, msrp_source, group_published_on").eq("id", id).maybeSingle()) as Promise<{ data: unknown; error: { message: string } | null }>,
+        Promise.resolve(db.from("sealed_products").select("id, game, name, group_name, group_id, product_type, image_url, tcgplayer_url, msrp_usd, msrp_source, group_published_on").eq("id", id).maybeSingle()) as Promise<{ data: unknown; error: { message: string } | null }>,
         "sealed_product",
         8_000,
         "sealed/",
@@ -133,6 +135,7 @@ export async function fetchSealedProductPage(id: string, db: any = supabaseAdmin
       game: String(p.game ?? ""),
       name: String(p.name ?? ""),
       set: String(p.group_name ?? ""),
+      set_id: Number.isInteger(Number(p.group_id)) && Number(p.group_id) > 0 ? Number(p.group_id) : null,
       product_type: String(p.product_type ?? "other"),
       image_url: typeof p.image_url === "string" ? p.image_url : null,
       tcgplayer_url: typeof p.tcgplayer_url === "string" ? p.tcgplayer_url : null,

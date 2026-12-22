@@ -95,7 +95,9 @@ export default async function SealedProductRoute(props: { params: Promise<{ id: 
           </div>
           <h1 style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: "clamp(22px, 4vw, 34px)", textTransform: "uppercase", margin: "4px 0 6px", lineHeight: 1.05 }}>{product.name}</h1>
           <div style={muted}>
-            {product.set}
+            {product.set_id ? (
+              <Link href={`/sealed/set/${product.set_id}`} prefetch={false} style={{ color: "var(--rpc-text-secondary)" }}>{product.set}</Link>
+            ) : product.set}
             {product.released_on ? ` · ${s.preorder ? "releases" : "released"} ${product.released_on}` : ""}
           </div>
         </div>
@@ -184,6 +186,9 @@ export default async function SealedProductRoute(props: { params: Promise<{ id: 
                 </li>
               ))}
             </ul>
+            {product.set_id ? (
+              <Link href={`/sealed/set/${product.set_id}`} prefetch={false} style={{ ...muted, color: "var(--rpc-text-secondary)", display: "inline-flex", alignItems: "center", minHeight: 44 }}>Every sealed product in {product.set} →</Link>
+            ) : null}
           </section>
         ) : null
       ) : (

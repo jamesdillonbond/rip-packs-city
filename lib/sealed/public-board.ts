@@ -65,7 +65,7 @@ export function parseSealedGame(raw: string | null | undefined): SealedGame {
   return raw && (SEALED_GAMES as readonly string[]).includes(raw) ? (raw as SealedGame) : "pokemon"
 }
 
-export type SealedBoardRead = { view?: SealedSort; type?: string | null; limit?: number; query?: string | null }
+export type SealedBoardRead = { view?: SealedSort; type?: string | null; limit?: number; query?: string | null; groupId?: number | null }
 
 /**
  * One game's board, read for ONE view (get_sealed_board_view, 2026-12-21). Before, every view was cut from one
@@ -84,7 +84,7 @@ export async function fetchSealedPublicBoard(game: SealedGame, db: any = supabas
   try {
     const [board, typesRes] = await Promise.all([
       withBoardBudget(
-        Promise.resolve(db.rpc("get_sealed_board_view", { p_game: game, p_view: view, p_types: type ? [type] : [...PUBLIC_PRODUCT_TYPES], p_limit: limit, p_query: query ? escapeLike(query) : null })) as Promise<{ data: unknown; error: { message: string } | null }>,
+        Promise.resolve(db.rpc("get_sealed_board_view", { p_game: game, p_view: view, p_types: type ? [type] : [...PUBLIC_PRODUCT_TYPES], p_limit: limit, p_query: query ? escapeLike(query) : null, ...(opts.groupId != null ? { p_group_id: opts.groupId } : {}) })) as Promise<{ data: unknown; error: { message: string } | null }>,
         "sealed_board",
         10_000,
         "sealed/",
