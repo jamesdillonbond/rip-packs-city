@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~4:51 PM PT · Claude cloud session · 🖥 code — /insights/pinnacle-pack-reality shows the age of what it serves; fixes the red unit shard from the ~4:09 PM ladder move (Trevor: "Keep going" / "Don't stop")
+
+- **Why:** CI shard 2/4 went red on `7eeafd8de` and `19494b5c9`: `cached-boards-surface-their-snapshot-age` requires every `readBoardOrLive` board to render a `<FreshnessStamp>`, because the ladder's stale leg serves a snapshot of any age with no notice. The ~4:09 PM entry ran only the tests that NAME the board; this guard is a tree walk keyed on `readBoardOrLive`, so a by-name grep could not find it. The guard is right.
+- **What:** the page renders "Updated <FreshnessStamp>" from the payload's own `fetchedAt` (the snapshot keeps its stamp; never the render clock; none on a failed read). Two cases added to the ladder test (fallback is stamped; failure is not). This time the FULL suite ran before the push: 2,622 files / 31,072 tests green; tsc 0.
+- **Revert:** revert the commit (find it by message "pinnacle-pack-reality shows the age of what it serves"); reverting alone re-reds the guard, so revert together with the ~4:09 PM ladder commit.
+
 ### 2026-12-21 · ~4:28 PM PT · Claude cloud session · 🗄 migration (data) — Sentinel zero-yield WARN cleared: the Dune reveals lane is paused by decision, not stalled (Trevor: "Keep going" / "Don't stop")
 
 - **Why:** the 4:04 PM PT Sentinel WARNed "Zero-Yield Lanes: stage-topshot-acquisitions-dune-reveals (162 runs, last find 12-14)". Every run since 12-16 is ok with `extra.paused = true`: `dune_budget_state.paused` is on because the Analyst cycle is spent and Trevor declined a credit purchase (12-16); resume after Jan 13 4 PM PT. Same shape as the `sales-seller-recovery-dune` suppression.
