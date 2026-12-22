@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 6:39 AM PT — 🗄 DB — wallet-intel: a wallet over 3,000 Top Shot Moments hashes the FMV table once instead of one lookup per Moment (52k wallet ~480k → 58k buffers) (Claude Code cloud, attended: "Keep going")
+- **Why (ready-queue item 6, overnight handoff 12-22):** `/api/public/wallet-intel` 500'd at its 25 s bound for the 52,120-Moment wallet at 1:05 AM PT on a quiet minute. EXPLAIN: 208k of 232k buffers were 52,120 per-row `edition_fmv_current` lookups covering only 1,444 distinct editions.
+- **Shipped:** migrations `20261222143625` (`CREATE OR REPLACE get_wallet_intel_summary`; live body first verified against `20261002152419` by prosrc md5) and `20261222143913` (comment-only re-apply so the file body and live prosrc agree after the guard markers were added; live md5 `642ec6ee…`). A bounded probe counts at most 3,000 of the wallet's rows. At ≥3,000 it sets `enable_nestloop=off` for the statement and restores it afterwards. The migration asserts it is back `on`.
+- **Measured (full function, hit+read):** 390 Moments 7,469 → 7,661 (+2.6 %, the probe); 21,015 Moments 174,539 → 33,813; 52,120 Moments ~480k → 57,903. Equivalence: temp function vs live on 4 wallets (390 / 16k / 21k / 52k): every scalar equal, highlights byte-identical. Live route right after: the 52k wallet 200 in 13.2 s cold, then 1.6 s / 1.3 s; the 21k wallet 200 in 4.3 s.
+- **Watch:** `read exceeded 25000ms` on `/api/public/wallet-intel` should be 0 outside IO spells over 24 h (4 in the 23 h before). Falsifier: one on a quiet minute. Then the per-wallet precompute (inbox `2026-12-22T0126Z` step 3) is still the lever, because the remaining cold cost is the wallet's own `wallet_moments_cache` rows.
+- **Revert:** re-apply the `get_wallet_intel_summary` body from `20261002152419` (CREATE OR REPLACE), then `git revert` the commit "wallet-intel summary: hash the FMV join for large wallets".
+
 ### 2026-12-22 ~6:38 AM PT — sealed set and product pages carry breadcrumb structured data
 - **Code only:** `sealedBreadcrumbLd` in `lib/sealed/product-history.ts` (Sealed › set › product, every item a 200 URL), emitted through `jsonLdScript` on `app/sealed/[id]/page.tsx` and `app/sealed/set/[groupId]/page.tsx`. Tests parse the emitted JSON-LD. Revert: revert this commit.
 
