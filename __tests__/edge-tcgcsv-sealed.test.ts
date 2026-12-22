@@ -10,6 +10,7 @@ import {
   daysSince,
   groupReleaseDate,
   singlesGroupEligible,
+  walkGroupToday,
   priceRow,
   suggestCategoryNames,
   pickTarget,
@@ -271,3 +272,19 @@ describe("singles (2026-12-20)", () => {
     expect([...SINGLES_GAMES]).toEqual(["pokemon"])
   })
 })
+
+describe("walkGroupToday (2026-12-21)", () => {
+  it("recent groups and Sundays always; an older group on a weekday only when it holds a tracked product", () => {
+    expect(walkGroupToday(true, false, false)).toBe(true)
+    expect(walkGroupToday(false, true, false)).toBe(true)
+    expect(walkGroupToday(false, false, true)).toBe(true)
+    expect(walkGroupToday(false, false, false)).toBe(false)
+  })
+  it("the ingest uses it and reads the tracked groups paged, failing loudly", () => {
+    const src = readFileSync(path.join(process.cwd(), "supabase/functions/ingest-tcgcsv-sealed/index.ts"), "utf8")
+    expect(src).toMatch(/walkGroupToday\(recent, isSunday, trackedGroups\.has\(g\.groupId\)\)/)
+    expect(src).not.toMatch(/!recent && !isSunday/)
+    expect(src).toMatch(/read tracked groups/)
+  })
+})
+

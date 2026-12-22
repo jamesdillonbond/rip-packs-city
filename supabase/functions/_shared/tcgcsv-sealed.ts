@@ -287,3 +287,14 @@ export function singlePriceRow(pr: TcgPrice, idBySource: Map<number, string>, pr
   if (row.market_usd == null && row.low_usd == null && row.mid_usd == null) return null
   return row
 }
+
+/**
+ * Whether a group is walked on this snapshot (2026-12-21). Recent groups every night; an older group every night too
+ * when it holds a sealed product RPC already tracks — before, older groups were walked on Sundays only, so every
+ * product from a set over two years old had one price read a week and its "7d" move was weekly by construction.
+ * Sunday still walks every group, which is how a newly listed product in an old set is found.
+ */
+export function walkGroupToday(recent: boolean, isSunday: boolean, tracked: boolean): boolean {
+  return recent || isSunday || tracked
+}
+

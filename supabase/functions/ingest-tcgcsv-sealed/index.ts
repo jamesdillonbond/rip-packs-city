@@ -21,8 +21,8 @@
 // only), keep request rates modest (REQUEST_GAP_MS between calls), send a real UA. A group with
 // no products answers HTTP 404 — that is "empty", not an error.
 //
-// Daily rows only for groups published in the last RECENT_DAYS; older groups are walked on
-// Sundays (UTC) only.
+// Daily rows for groups published in the last RECENT_DAYS and (2026-12-21) for older groups that hold a
+// sealed product already in sealed_products; every other older group is walked on Sundays (UTC) only.
 //
 // Honesty: a failed fetch or write throws and the run logs ok=false (never "no price"); an
 // unknown price stays NULL, never 0 (priceRow); an unmatched category name is reported with
@@ -46,6 +46,7 @@ import {
   singlePriceRow,
   singlesGroupEligible,
   suggestCategoryNames,
+  walkGroupToday,
   type TcgPrice,
   type TcgProduct,
 } from "../_shared/tcgcsv-sealed.ts"
@@ -202,12 +203,31 @@ Deno.serve(async (req) => {
     if (groups.length === 0) throw new Error(`no groups for ${target.game} (category ${target.category_id})`)
     st.groups_total = groups.length
 
+    // Older groups holding a product we track are walked nightly too (walkGroupToday). Paged past the 1,000-row
+    // clamp on the unique id; a failed page throws — a partial set would silently drop groups back to weekly.
+    const trackedGroups = new Set<number>()
+    if (!isSunday) {
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await sb
+          .from("sealed_products")
+          .select("id, group_id")
+          .eq("game", target.game)
+          .order("id")
+          .range(from, from + 999)
+        if (error) throw new Error(`read tracked groups (${target.game}): ${error.message}`)
+        for (const r of data ?? []) if (r.group_id != null) trackedGroups.add(Number(r.group_id))
+        if ((data ?? []).length < 1000) break
+        if (from > 50_000) throw new Error(`tracked groups (${target.game}): over 50,000 products, refusing to page further`)
+      }
+    }
+    extra.tracked_groups = trackedGroups.size
+
     let cursor = Number(st.group_cursor ?? 0)
     cursorBefore = `${target.game}:${cursor}/${groups.length}`
     while (cursor < groups.length && Date.now() - started < TIME_BUDGET_MS) {
       const g = groups[cursor]
       const recent = daysSince(g.publishedOn, Date.now()) <= RECENT_DAYS
-      if (!recent && !isSunday) {
+      if (!walkGroupToday(recent, isSunday, trackedGroups.has(g.groupId))) {
         cursor++
         continue
       }
