@@ -12,11 +12,12 @@ import { useMemo, useState } from "react"
 import { onTablistKeyDown } from "@/lib/a11y/tablist-keys"
 import Link from "next/link"
 import { SEALED_GAMES, SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
-import { PRODUCT_TYPE_LABEL, type SealedPublicBoard as Board, type SealedPublicRow } from "@/lib/sealed/public-board-shape"
+import { PRODUCT_TYPE_LABEL, type SealedPublicBoard as Board, type SealedPublicRow, type SealedSort } from "@/lib/sealed/public-board-shape"
 
-type Sort = "spread" | "market" | "change30"
+type Sort = SealedSort
 const SORTS: { key: Sort; label: string; blurb: string }[] = [
   { key: "spread", label: "Above MSRP", blurb: "Products with a known MSRP, by how far today's market price sits above it. The rest follow by price." },
+  { key: "below", label: "Below MSRP", blurb: "Released products selling under their launch price today, furthest below first. Pre-orders and products with no MSRP on file are left out." },
   { key: "market", label: "Most valuable", blurb: "Highest market price first." },
   { key: "change30", label: "Moving (30 days)", blurb: "Biggest rise in market price over our last 30 days of nightly prices." },
 ]
@@ -33,6 +34,7 @@ function pct(v: number | null): string {
 export function sortSealedRows(rows: SealedPublicRow[], sort: Sort): SealedPublicRow[] {
   const out = rows.slice()
   if (sort === "market") out.sort((a, b) => b.market_usd - a.market_usd)
+  else if (sort === "below") return out.filter((r) => r.spread_pct != null && r.spread_pct < 0).sort((a, b) => (a.spread_pct as number) - (b.spread_pct as number))
   else if (sort === "change30") out.sort((a, b) => (b.change_30d_pct ?? -Infinity) - (a.change_30d_pct ?? -Infinity) || b.market_usd - a.market_usd)
   else out.sort((a, b) => (b.spread_pct ?? -Infinity) - (a.spread_pct ?? -Infinity) || b.market_usd - a.market_usd)
   return out
@@ -41,9 +43,9 @@ export function sortSealedRows(rows: SealedPublicRow[], sort: Sort): SealedPubli
 const INITIAL = 30
 
 /** `basePath` makes the game tabs links (`/sealed?game=…`); `onGame` makes them buttons (the admin preview). */
-export default function SealedPublicBoard({ board, basePath, onGame, games = SEALED_GAMES }: { board: Board; basePath?: string; onGame?: (g: SealedGame) => void; games?: readonly SealedGame[] }) {
+export default function SealedPublicBoard({ board, basePath, onGame, games = SEALED_GAMES, initialSort = "spread" }: { board: Board; basePath?: string; onGame?: (g: SealedGame) => void; games?: readonly SealedGame[]; initialSort?: SealedSort }) {
   const [type, setType] = useState<string>("all")
-  const [sort, setSort] = useState<Sort>("spread")
+  const [sort, setSort] = useState<Sort>(initialSort)
   const [all, setAll] = useState(false)
   const rows = useMemo(() => (board.ok ? board.rows : []), [board])
   const types = useMemo(() => Array.from(new Set(rows.map((r) => r.product_type))), [rows])
@@ -59,7 +61,7 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
               {SEALED_GAME_LABEL[g]}
             </button>
           ) : (
-            <Link key={g} href={`${basePath ?? "/sealed"}?game=${g}`} aria-current={g === board.game ? "page" : undefined} style={chip(g === board.game)}>
+            <Link key={g} href={`${basePath ?? "/sealed"}?game=${g}${sort === "spread" ? "" : `&sort=${sort}`}`} aria-current={g === board.game ? "page" : undefined} style={chip(g === board.game)}>
               {SEALED_GAME_LABEL[g]}
             </Link>
           ),
@@ -88,6 +90,11 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
             ))}
           </div>
           <p style={{ ...muted, margin: "0 0 12px" }}>{SORTS.find((s) => s.key === sort)?.blurb}</p>
+          {shown.length === 0 ? (
+            <p data-testid="sealed-none-in-view" style={muted}>
+              {sort === "below" ? `No released ${SEALED_GAME_LABEL[board.game]} product with an MSRP on file is selling below it right now${type === "all" ? "" : " in this product type"}.` : "No product in this view."}
+            </p>
+          ) : null}
           <ul data-testid="sealed-rows" style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
             {visible.map((r) => (
               <li key={r.product_id} style={{ display: "grid", gridTemplateColumns: "56px minmax(0,1fr) auto", gap: 10, alignItems: "center", background: "var(--rpc-surface)", border: "1px solid var(--rpc-border-subtle)", borderRadius: 8, padding: 8 }}>

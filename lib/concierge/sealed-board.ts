@@ -51,6 +51,9 @@ export function pickSealedRows(rows: readonly SealedPublicRow[], list: SealedCon
   }
 }
 
+/** The board view that matches each list, so the link opens on the same rows. */
+const LIST_SORT: Record<SealedConciergeList, string | null> = { above_msrp: null, below_msrp: "below", most_valuable: "market", moving: "change30" }
+
 function rowOut(r: SealedPublicRow) {
   return {
     product: r.name,
@@ -108,7 +111,7 @@ export async function readSealedForConcierge(
     if (!board.ok) return JSON.stringify({ status: "error", message: `The ${SEALED_GAME_LABEL[g]} sealed board could not be read. Say it is unavailable right now; quote no prices.` })
     out.push({
       game: SEALED_GAME_LABEL[g],
-      page_url: `/sealed?game=${g}`,
+      page_url: `/sealed?game=${g}${LIST_SORT[list] ? `&sort=${LIST_SORT[list]}` : ""}`,
       priced_on: board.pricedOn,
       list,
       rows: pickSealedRows(board.rows, list).slice(0, perGame).map(rowOut),

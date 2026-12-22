@@ -100,7 +100,7 @@ describe("readSealedForConcierge", () => {
     const out = JSON.parse(await readSealedForConcierge({}, { game: "Lorcana", list: "below_msrp", limit: 10 }))
     expect(out.status).toBe("ok")
     expect(out.boards).toHaveLength(1)
-    expect(out.boards[0].page_url).toBe("/sealed?game=lorcana")
+    expect(out.boards[0].page_url).toBe("/sealed?game=lorcana&sort=below")
     expect(out.boards[0].rows.map((r: { product: string }) => r.product)).toEqual(["B"])
     expect(out.how_to_read).toMatch(/TCGplayer market price/)
   })

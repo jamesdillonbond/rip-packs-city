@@ -14,6 +14,23 @@ const row = (o: Partial<SealedPublicRow> = {}): SealedPublicRow => ({
 })
 
 describe("SealedPublicBoard", () => {
+  it("Below MSRP lists only released products under their MSRP, furthest below first", () => {
+    const rows = [
+      row({ product_id: "up", name: "Up", msrp_usd: 100, spread_pct: 40 }),
+      row({ product_id: "d1", name: "DownLittle", msrp_usd: 100, spread_pct: -5 }),
+      row({ product_id: "d2", name: "DownLots", msrp_usd: 100, spread_pct: -25 }),
+      row({ product_id: "pre", name: "Pre", msrp_usd: 100, preorder: true, released_on: "2027-03-05" }),
+      row({ product_id: "none", name: "NoMsrp" }),
+    ]
+    render(<SealedPublicBoard board={{ ok: true, game: "magic", rows, pricedOn: "2026-12-21" }} basePath="/sealed" initialSort="below" />)
+    const names = Array.from(screen.getByTestId("sealed-rows").querySelectorAll("li")).map((li) => li.textContent ?? "")
+    expect(names.map((t) => t.match(/DownLots|DownLittle|Up|Pre|NoMsrp/)?.[0])).toEqual(["DownLots", "DownLittle"])
+    expect(screen.getAllByRole("link").find((a) => a.textContent === "Lorcana")?.getAttribute("href")).toBe("/sealed?game=lorcana&sort=below")
+  })
+  it("Below MSRP with nothing below says so in words, not a blank list", () => {
+    render(<SealedPublicBoard board={{ ok: true, game: "magic", rows: [row({ msrp_usd: 100, spread_pct: 12 })], pricedOn: "2026-12-21" }} basePath="/sealed" initialSort="below" />)
+    expect(screen.getByTestId("sealed-none-in-view").textContent).toMatch(/No released Magic/)
+  })
   it("a pre-order says so instead of a vs-MSRP figure", () => {
     render(<SealedPublicBoard board={{ ok: true, game: "one_piece", rows: [row({ msrp_usd: 119.76, preorder: true, released_on: "2027-03-05" })], pricedOn: "2026-12-21" }} basePath="/sealed" />)
     expect(document.body.textContent).toMatch(/pre-order · out 2027-03-05/)
