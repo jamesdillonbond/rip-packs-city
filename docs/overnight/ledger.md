@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~7:45 PM PT · Claude cloud chat · 🗄 migration + 🖥 code — A sold pack shows at the top of the Sold tab ~2 min after it sells (Trevor: "Why does it take so long for sold packs to show up on my profile?" / "Yes do it all")
+
+- **Why:** Atlas pack sales land in ~1.6 min (p95 2.1, 7 d, 5,532 Top Shot sales), but `block_time` = the LISTING, so the history sorted a new sale under its listing date until the on-chain row arrived (15-min worker: p50 8, p95 15, max 49 min).
+- **DB:** migration `20261222033901_audit_20261221_pack_sales_sold_at` — nullable `sold_at` on `topshot_pack_sales_history` / `allday_pack_sales_history`; `atlas_pack_sales_ingest` fills it and ages the seller's and buyer's `wallet_pack_value_cache` row past 30 min (portfolio total re-reads live; wallets with 1,000+ packs still serve up to 90 min); `get_wallet_pack_history` v43 dates marketplace rows by `COALESCE(sold_at, block_time)`, the on-chain row still winning when both exist. Applied as a DO block, md5-checked against the committed bodies. No history back-filled.
+- **Code:** `components/packs/WalletPacksView.tsx` re-reads its page every 2 min while visible and on returning to the tab; the rows stay up, a failed re-read changes nothing.
+- **Verify next:** Trevor's next sale is first on the Sold tab within ~3 min with today's date. Watch `atlas-pack-sales-ingest` `duration_ms` (0.7–3.8 s around the apply).
+- **Not changed:** `get_wallet_transaction_history` still dates a marketplace pack sale by its listing.
+- **Revert:** `git revert` the code commit after this ledger commit; DB: re-apply `atlas_pack_sales_ingest` from `20261119070000` and `get_wallet_pack_history` from `20261215051649` (each without its md5 assert); the columns can stay.
+
 ### 2026-12-21 · ~7:58 PM PT · Claude cloud thread · 🗄 data + 🖥 code — six Pokémon Center ETBs at the store-standard $59.99, labelled (Trevor: "Do it all")
 
 - Trevor's OK on the offer: migration `20261222035248_audit_20261221_sealed_msrp_pc_etb_standard_price` — Journey Together, Destined Rivals, Mega Lucario, Phantasmal Flames, Ascended Heroes, Delta Reign PC ETBs get $59.99, source `verified (pattern) …` (8 of 8 Pokémon Center ETBs read on the store were $59.99; these six pages are bot-blocked). First launch price on the board not read per product — so it is LABELLED: board row "MSRP $59.99 (store standard)", product page "Pokémon Center standard price" + footnote, concierge `msrp_is_store_standard`. `isStandardMsrpSource` in `lib/sealed/public-board-shape.ts`; tests added.

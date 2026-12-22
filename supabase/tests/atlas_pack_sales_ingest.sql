@@ -3,19 +3,26 @@
 --   * a page holding ANY non-pack row writes NOTHING (Atlas silently ignores unknown fields, so a
 --     dropped `entity` filter returns moments with a 200)
 --   * a sale Studio already holds (same pack_nft_id + listing_resource_id) is skipped, not duplicated
---   * rows map: tx_hash 'atlas:'||uuid, price cents/100, 0x-prefixed lower addresses, block_time = listedAt
+--   * rows map: tx_hash 'atlas:'||uuid, price cents/100, 0x-prefixed lower addresses, block_time = listedAt,
+--     sold_at = completedAt (2026-12-21)
+--   * a new sale ages the seller's and buyer's wallet_pack_value_cache row past 30 min (2026-12-21)
 --   * non-200 / challenge / malformed answers are reported, never raised, never written
 -- Function body below is VERBATIM from
--- supabase/migrations/20261119070000_audit_20261118_atlas_pack_sales_lane_for_topshot_and_allday.sql.
+-- supabase/migrations/20261222033901_audit_20261221_pack_sales_sold_at.sql.
 BEGIN;
 SET LOCAL client_min_messages = warning;
 
 CREATE TABLE public.topshot_pack_sales_history (
   tx_hash text NOT NULL, pack_nft_id text NOT NULL, listing_resource_id text, sale_price_usd numeric,
   purchased boolean, buyer_address text, storefront_address text, custom_id text, dist_id text,
-  nft_status text, block_height bigint, block_time timestamptz, ingested_at timestamptz DEFAULT now(),
+  nft_status text, block_height bigint, block_time timestamptz, sold_at timestamptz, ingested_at timestamptz DEFAULT now(),
   PRIMARY KEY (tx_hash, pack_nft_id));
 CREATE TABLE public.allday_pack_sales_history (LIKE public.topshot_pack_sales_history INCLUDING ALL);
+CREATE TABLE public.wallet_pack_value_cache (wallet_addr text PRIMARY KEY, value jsonb, computed_at timestamptz);
+INSERT INTO public.wallet_pack_value_cache VALUES
+  ('0x1122334455667788', '{"count":3}', now()),                       -- the seller below
+  ('0xaabbccddeeff0011', '{"count":4}', now() - interval '5 hours'),  -- the buyer below, already old
+  ('0x2cad71c44ba127a7', '{"count":5}', now());                       -- seller of the skipped (Studio-held) sale
 
 -- Studio already holds this sale (real tx hash).
 INSERT INTO public.topshot_pack_sales_history (tx_hash, pack_nft_id, listing_resource_id, sale_price_usd, purchased, block_time)
@@ -28,6 +35,7 @@ DECLARE
   v_type text := CASE p_product WHEN 'nba' THEN 'A.0b2a3299cc857e29.PackNFT.NFT'
                                 WHEN 'nfl' THEN 'A.e4cf4bdc1751c65d.PackNFT.NFT' END;
   v_n int; v_bad int; v_sales int; v_ins int := 0; v_min timestamptz;
+  v_wallets text[];
 BEGIN
   IF v_type IS NULL THEN RETURN jsonb_build_object('ok', false, 'kind', 'bad_product'); END IF;
   IF p_status IS DISTINCT FROM 200 OR coalesce(p_timed_out, false) OR NOT pg_input_is_valid(coalesce(p_content, ''), 'jsonb') THEN
@@ -60,7 +68,8 @@ BEGIN
              '0x' || lower(nullif(x->>'buyerAddress', '')) AS buyer_address,
              '0x' || lower(nullif(x->>'sellerAddress', '')) AS storefront_address,
              nullif(nullif(x->'distribution'->>'id', ''), '0') AS dist_id,
-             coalesce((x->>'listedAt')::timestamptz, (x->>'completedAt')::timestamptz) AS block_time
+             coalesce((x->>'listedAt')::timestamptz, (x->>'completedAt')::timestamptz) AS block_time,
+             (x->>'completedAt')::timestamptz AS sold_at
         FROM jsonb_array_elements(j->'transactions') x
        WHERE x->>'purchased' = 'true' AND x->>'completedAt' IS NOT NULL
          AND x->>'uuid' IS NOT NULL AND x->>'nftId' ~ '^[1-9][0-9]{0,19}$'
@@ -68,16 +77,17 @@ BEGIN
     ), ins AS (
       INSERT INTO public.topshot_pack_sales_history
              (tx_hash, pack_nft_id, listing_resource_id, sale_price_usd, purchased, buyer_address,
-              storefront_address, custom_id, dist_id, nft_status, block_height, block_time)
+              storefront_address, custom_id, dist_id, nft_status, block_height, block_time, sold_at)
       SELECT s.tx_hash, s.pack_nft_id, s.listing_resource_id, s.sale_price_usd, true, s.buyer_address,
-             s.storefront_address, NULL, s.dist_id, NULL, NULL, s.block_time
+             s.storefront_address, NULL, s.dist_id, NULL, NULL, s.block_time, s.sold_at
         FROM src s
        WHERE NOT EXISTS (SELECT 1 FROM public.topshot_pack_sales_history h
                           WHERE h.pack_nft_id = s.pack_nft_id
                             AND h.listing_resource_id IS NOT DISTINCT FROM s.listing_resource_id)
       ON CONFLICT (tx_hash, pack_nft_id) DO NOTHING
-      RETURNING 1)
-    SELECT count(*) INTO v_ins FROM ins;
+      RETURNING buyer_address, storefront_address)
+    SELECT count(*), array_agg(DISTINCT storefront_address) || array_agg(DISTINCT buyer_address)
+      INTO v_ins, v_wallets FROM ins;
   ELSE
     WITH src AS (
       SELECT DISTINCT ON (x->>'uuid')
@@ -87,7 +97,8 @@ BEGIN
              '0x' || lower(nullif(x->>'buyerAddress', '')) AS buyer_address,
              '0x' || lower(nullif(x->>'sellerAddress', '')) AS storefront_address,
              nullif(nullif(x->'distribution'->>'id', ''), '0') AS dist_id,
-             coalesce((x->>'listedAt')::timestamptz, (x->>'completedAt')::timestamptz) AS block_time
+             coalesce((x->>'listedAt')::timestamptz, (x->>'completedAt')::timestamptz) AS block_time,
+             (x->>'completedAt')::timestamptz AS sold_at
         FROM jsonb_array_elements(j->'transactions') x
        WHERE x->>'purchased' = 'true' AND x->>'completedAt' IS NOT NULL
          AND x->>'uuid' IS NOT NULL AND x->>'nftId' ~ '^[1-9][0-9]{0,19}$'
@@ -95,16 +106,27 @@ BEGIN
     ), ins AS (
       INSERT INTO public.allday_pack_sales_history
              (tx_hash, pack_nft_id, listing_resource_id, sale_price_usd, purchased, buyer_address,
-              storefront_address, custom_id, dist_id, nft_status, block_height, block_time)
+              storefront_address, custom_id, dist_id, nft_status, block_height, block_time, sold_at)
       SELECT s.tx_hash, s.pack_nft_id, s.listing_resource_id, s.sale_price_usd, true, s.buyer_address,
-             s.storefront_address, NULL, s.dist_id, NULL, NULL, s.block_time
+             s.storefront_address, NULL, s.dist_id, NULL, NULL, s.block_time, s.sold_at
         FROM src s
        WHERE NOT EXISTS (SELECT 1 FROM public.allday_pack_sales_history h
                           WHERE h.pack_nft_id = s.pack_nft_id
                             AND h.listing_resource_id IS NOT DISTINCT FROM s.listing_resource_id)
       ON CONFLICT (tx_hash, pack_nft_id) DO NOTHING
-      RETURNING 1)
-    SELECT count(*) INTO v_ins FROM ins;
+      RETURNING buyer_address, storefront_address)
+    SELECT count(*), array_agg(DISTINCT storefront_address) || array_agg(DISTINCT buyer_address)
+      INTO v_ins, v_wallets FROM ins;
+  END IF;
+
+  -- 2026-12-21: the seller's and buyer's saved sealed-pack value is out of date the moment a sale lands.
+  -- Age the row past the reader's 30-minute freshness (lib/packs/held-pack-total.ts) so its next view reads
+  -- live; never delete it -- it is the fallback when that live read fails. An older row keeps its own age.
+  IF v_ins > 0 THEN
+    UPDATE public.wallet_pack_value_cache c
+       SET computed_at = now() - interval '31 minutes'
+     WHERE c.wallet_addr = ANY (v_wallets)
+       AND c.computed_at > now() - interval '31 minutes';
   END IF;
 
   RETURN jsonb_build_object('ok', true, 'rows', v_n, 'sales', v_sales, 'inserted', v_ins,
@@ -136,9 +158,22 @@ BEGIN
     'row mapping: atlas: key, dollars, 0x-lower addresses, block_time = listedAt');
   PERFORM _assert_eq((SELECT count(*) FROM public.topshot_pack_sales_history WHERE pack_nft_id = '999')::text, '0', 'a non-sale is not written');
 
+  PERFORM _assert_eq((SELECT sold_at::text FROM public.topshot_pack_sales_history WHERE pack_nft_id = '32985351629422'),
+    '2026-11-19 05:41:35.071291+00', 'sold_at = completedAt, the sale, not the listing');
+  PERFORM _assert((SELECT computed_at < now() - interval '30 minutes' AND value->>'count' = '3'
+                     FROM public.wallet_pack_value_cache WHERE wallet_addr = '0x1122334455667788'),
+    'the seller''s saved pack value is aged past its freshness, and kept as the fallback');
+  PERFORM _assert((SELECT computed_at = now() - interval '5 hours' FROM public.wallet_pack_value_cache WHERE wallet_addr = '0xaabbccddeeff0011'),
+    'a row already old keeps its own age (never made younger)');
+  PERFORM _assert((SELECT computed_at = now() FROM public.wallet_pack_value_cache WHERE wallet_addr = '0x2cad71c44ba127a7'),
+    'a sale that was not written ages nobody');
+  UPDATE public.wallet_pack_value_cache SET computed_at = now() WHERE wallet_addr = '0x1122334455667788';
+
   -- re-reading the same page writes nothing more
   r := public.atlas_pack_sales_ingest('nba', 200, page, false);
   PERFORM _assert_eq(r->>'inserted', '0', 're-ingest is idempotent');
+  PERFORM _assert((SELECT computed_at = now() FROM public.wallet_pack_value_cache WHERE wallet_addr = '0x1122334455667788'),
+    're-reading a sale already held does not age the saved value every minute');
 
   -- a page whose filter was dropped: one moment row poisons the whole page
   r := public.atlas_pack_sales_ingest('nba', 200,
@@ -159,6 +194,7 @@ BEGIN
     '{"transactions":[{"uuid":"cccccccc-0000-0000-0000-000000000004","nftId":"777","listingResourceId":"333","nftType":"A.e4cf4bdc1751c65d.PackNFT.NFT","priceCents":"248","purchased":true,"listedAt":"2026-10-26T16:09:16Z","completedAt":"2026-10-26T16:43:30Z","buyerAddress":"ab","sellerAddress":"cd","distribution":{"id":"6367"}}]}', false);
   PERFORM _assert_eq(r->>'inserted', '1', 'nfl writes');
   PERFORM _assert_eq((SELECT count(*) FROM public.allday_pack_sales_history)::text, '1', 'into the All Day table');
+  PERFORM _assert_eq((SELECT sold_at::text FROM public.allday_pack_sales_history), '2026-10-26 16:43:30+00', 'All Day sold_at = completedAt');
   PERFORM _assert_eq((SELECT count(*) FROM public.topshot_pack_sales_history WHERE pack_nft_id = '777')::text, '0', 'not the Top Shot table');
 
   -- failures are reported, never raised, never written

@@ -498,9 +498,10 @@ const PINS = [
   {
     // Added 2026-11-18 (#218). Atlas pack sales (entity ENTITY_PACKNFT) into the Studio-era tables: refuses a page with
     // any non-pack row (Atlas ignores unknown fields), skips a sale Studio already holds, block_time = listedAt.
+    // 2026-12-21: sold_at = completedAt; a new sale ages both wallets' saved pack value.
     fn: "atlas_pack_sales_ingest",
     test: "supabase/tests/atlas_pack_sales_ingest.sql",
-    migration: "supabase/migrations/20261119070000_audit_20261118_atlas_pack_sales_lane_for_topshot_and_allday.sql",
+    migration: "supabase/migrations/20261222033901_audit_20261221_pack_sales_sold_at.sql",
   },
   {
     // Added 2026-10-09. The one pg_net page request + request row, shared by the
@@ -1197,7 +1198,8 @@ const PINS = [
     // the page; tab_totals follow them and gain tab_packs + tiers. Signature changed (old 5-arg overload dropped).
     // v39 (2026-11-26, Trevor "Yes do that"): winners / losers count only packs with a cost above $0.
     // v40 (2026-11-26): p_sort held_desc / held_asc -- opened packs by the pulls still held, at wallet FMV.
-    migration: "supabase/migrations/20261215051649_audit_20261214_pack_history_v42_researched_drop_prices.sql",
+    // v43 (2026-12-21, Trevor: sold packs slow to show): marketplace buys / sales dated by sold_at, not the listing.
+    migration: "supabase/migrations/20261222033901_audit_20261221_pack_sales_sold_at.sql",
   },
   {
     // Added 2026-09-18 with the sibling above: the hero totals (packs_sold,

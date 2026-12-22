@@ -106,7 +106,8 @@ CREATE TABLE public.pack_purchases (
 );
 CREATE TABLE public.topshot_pack_sales_history (
   tx_hash text, pack_nft_id text, sale_price_usd numeric, purchased boolean,
-  buyer_address text, storefront_address text, dist_id text, block_time timestamptz
+  buyer_address text, storefront_address text, dist_id text, block_time timestamptz,
+  sold_at timestamptz  -- v43 (2026-12-21): the sale's own time; block_time is the listing's
 );
 CREATE TABLE public.allday_pack_sales_history (LIKE public.topshot_pack_sales_history);
 CREATE TABLE public.pack_rips (
@@ -318,11 +319,11 @@ BEGIN
     FROM public.pack_purchases WHERE buyer_address = v_wallet
     UNION ALL
     -- (2) Dapper marketplace history (Atlas walker). Buyer-side rows. USD.
-    SELECT pack_nft_id, v_ts, sale_price_usd, 'USD', block_time, storefront_address, false,
+    SELECT pack_nft_id, v_ts, sale_price_usd, 'USD', COALESCE(sold_at, block_time), storefront_address, false,
            'secondary_sale', dist_id, 'marketplace', 2
     FROM public.topshot_pack_sales_history WHERE buyer_address = v_wallet AND purchased
     UNION ALL
-    SELECT pack_nft_id, v_ad, sale_price_usd, 'USD', block_time, storefront_address, false,
+    SELECT pack_nft_id, v_ad, sale_price_usd, 'USD', COALESCE(sold_at, block_time), storefront_address, false,
            'secondary_sale', dist_id, 'marketplace', 2
     FROM public.allday_pack_sales_history WHERE buyer_address = v_wallet AND purchased
     UNION ALL
@@ -351,7 +352,10 @@ BEGIN
            counterparty AS bought_from, is_primary_drop AS bought_primary,
            event_kind AS bought_event_kind, src AS buy_src
     FROM buy_ranked
-    ORDER BY collection_id, pack_nft_id, at DESC, pri
+    -- v43 (2026-12-21): a marketplace row's block_time is the LISTING's; sold_at (Atlas completedAt) is the sale's.
+    -- Atlas stamps completion 2-10 s after the chain seals the same sale, so a marketplace row must be over a
+    -- minute newer to outrank the on-chain one.
+    ORDER BY collection_id, pack_nft_id, at - CASE WHEN pri = 2 THEN interval '1 minute' ELSE interval '0' END DESC, pri
   ),
   buy_dist AS (
     SELECT collection_id, pack_nft_id, MAX(dist_id) AS dist_id
@@ -367,10 +371,10 @@ BEGIN
     FROM public.pack_purchases WHERE seller_address = v_wallet
     UNION ALL
     -- (2) marketplace history: storefront_address is the SELLING wallet.
-    SELECT pack_nft_id, v_ts, sale_price_usd, 'USD', block_time, buyer_address, dist_id, 'marketplace', 2
+    SELECT pack_nft_id, v_ts, sale_price_usd, 'USD', COALESCE(sold_at, block_time), buyer_address, dist_id, 'marketplace', 2
     FROM public.topshot_pack_sales_history WHERE storefront_address = v_wallet AND purchased
     UNION ALL
-    SELECT pack_nft_id, v_ad, sale_price_usd, 'USD', block_time, buyer_address, dist_id, 'marketplace', 2
+    SELECT pack_nft_id, v_ad, sale_price_usd, 'USD', COALESCE(sold_at, block_time), buyer_address, dist_id, 'marketplace', 2
     FROM public.allday_pack_sales_history WHERE storefront_address = v_wallet AND purchased
     UNION ALL
     SELECT pack_nft_id, v_gz, sale_price_usd, 'USD', block_time, buyer_address, dist_id, 'marketplace', 2
@@ -381,7 +385,8 @@ BEGIN
            pack_nft_id, collection_id, price AS sell_price, currency AS sell_currency,
            at AS sold_at, counterparty AS sold_to, src AS sell_src
     FROM sell_src
-    ORDER BY collection_id, pack_nft_id, at DESC, pri
+    -- v43: same rule as latest_buys
+    ORDER BY collection_id, pack_nft_id, at - CASE WHEN pri = 2 THEN interval '1 minute' ELSE interval '0' END DESC, pri
   ),
   sell_dist AS (
     SELECT collection_id, pack_nft_id, MAX(dist_id) AS dist_id
@@ -2821,6 +2826,38 @@ BEGIN
   SELECT p INTO row_ FROM jsonb_array_elements(r->'packs') p WHERE p->>'pack_nft_id' = 'P4203';
   PERFORM _assert(row_->>'buy_usd' IS NULL, 'V42-3 a pack bought on the record never reads the research');
   RAISE NOTICE '✓ V42 researched drop prices, for reconstructed opens only';
+END $$;
+
+-- v43 (2026-12-21): a marketplace sale is dated by when it SOLD, not when it was listed.
+INSERT INTO public.pack_purchases (collection_id, pack_nft_id, buyer_address, seller_address, sale_price, sealed_at, is_primary_drop, event_kind) VALUES
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'P4301', '0xv43w', '0xdapper', NULL, '2026-11-01', true, 'primary_withdraw'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'P4302', '0xv43w', '0xdapper', NULL, '2026-11-01', true, 'primary_withdraw'),
+  -- P4302's sale is on chain too, 6 s before Atlas's completedAt
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'P4302', '0xother', '0xv43w', 16, '2026-12-20 10:00:00+00', false, 'secondary_sale'),
+  -- P4304: a BUY held by both sources
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'P4304', '0xv43w', '0xseller', 9, '2026-12-10 10:00:00+00', false, 'secondary_sale');
+INSERT INTO public.topshot_pack_sales_history (tx_hash, pack_nft_id, sale_price_usd, purchased, buyer_address, storefront_address, dist_id, block_time, sold_at) VALUES
+  -- listed first, sold last, and not on chain yet: the case Trevor saw
+  ('atlas:p4301', 'P4301', 47, true, '0xother', '0xv43w', 'D1', '2026-11-26', '2026-12-21 10:00:00+00'),
+  ('atlas:p4302', 'P4302', 16, true, '0xother', '0xv43w', 'D1', '2026-12-18', '2026-12-20 10:00:06+00'),
+  ('atlas:p4304', 'P4304', 9, true, '0xv43w', '0xseller', 'D1', '2026-12-01', '2026-12-10 10:00:06+00'),
+  -- a row from before the column: still dated by block_time, never dropped
+  ('studio:p4303', 'P4303', 5, true, '0xother', '0xv43w', 'D1', '2026-12-05', NULL);
+
+DO $$
+DECLARE r jsonb; row_ jsonb;
+BEGIN
+  r := public.get_wallet_pack_history('0xv43w', NULL, 'sold_any', 50, 0);
+  PERFORM _assert_eq((SELECT string_agg(p->>'pack_nft_id', ',' ORDER BY o) FROM jsonb_array_elements(r->'packs') WITH ORDINALITY x(p, o)),
+    'P4301,P4302,P4303', 'V43-1 the newest SALE is first, however long ago it was listed');
+  PERFORM _assert(((r->'packs'->0)->>'sold_at')::timestamptz = '2026-12-21 10:00:00+00', 'V43-2 sold_at is the sale time before the chain row lands');
+  PERFORM _assert(((r->'packs'->1)->>'sold_at')::timestamptz = '2026-12-20 10:00:00+00', 'V43-3 the on-chain time wins over a completion stamped seconds later');
+  PERFORM _assert(((r->'packs'->2)->>'sold_at')::timestamptz = '2026-12-05', 'V43-4 a row with no sold_at keeps its block_time');
+  r := public.get_wallet_pack_history('0xv43w', NULL, 'held', 50, 0);
+  SELECT p INTO row_ FROM jsonb_array_elements(r->'packs') p WHERE p->>'pack_nft_id' = 'P4304';
+  PERFORM _assert((row_->>'bought_at')::timestamptz = '2026-12-10 10:00:00+00', 'V43-5 a buy is dated by its sale, not the seller''s listing');
+  PERFORM _assert_eq(jsonb_array_length(r->'packs')::text, '1', 'V43-6 neither sold pack is still listed as sealed');
+  RAISE NOTICE '✓ V43 marketplace sales are dated by the sale';
 END $$;
 
 ROLLBACK;
