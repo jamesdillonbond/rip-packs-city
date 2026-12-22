@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~4:57 PM PT · Claude cloud thread · 🖥 code — /sealed "Below MSRP" view, `?sort=` deep links (Trevor: "Keep going")
+
+- New view tab **Below MSRP**: released products with a verified MSRP selling under it, furthest below first; pre-orders and no-MSRP rows left out; an empty view says so in words (`sealed-none-in-view`). `components/sealed/SealedPublicBoard.tsx`.
+- `/sealed?sort=below|market|change30` opens on that view (canonical stays `/sealed`); game tabs keep the chosen view. `SEALED_SORT_KEYS` / `SealedSort` live in `lib/sealed/public-board-shape.ts` (client-safe, read by the server page).
+- Concierge `page_url` opens the matching view (`below_msrp` → `&sort=below`, `most_valuable` → `market`, `moving` → `change30`).
+- Revert: `git revert` the code commit after this ledger commit.
+
 ### 2026-12-21 · ~4:51 PM PT · Claude cloud session · 🖥 code — /insights/pinnacle-pack-reality shows the age of what it serves; fixes the red unit shard from the ~4:09 PM ladder move (Trevor: "Keep going" / "Don't stop")
 
 - **Why:** CI shard 2/4 went red on `7eeafd8de` and `19494b5c9`: `cached-boards-surface-their-snapshot-age` requires every `readBoardOrLive` board to render a `<FreshnessStamp>`, because the ladder's stale leg serves a snapshot of any age with no notice. The ~4:09 PM entry ran only the tests that NAME the board; this guard is a tree walk keyed on `readBoardOrLive`, so a by-name grep could not find it. The guard is right.
