@@ -3,7 +3,7 @@ import { notFound } from "next/navigation"
 import { cache } from "react"
 import { OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo"
 import SealedPublicBoard from "@/components/sealed/SealedPublicBoard"
-import { SEALED_SORT_KEYS, type SealedSort } from "@/lib/sealed/public-board-shape"
+import { PUBLIC_PRODUCT_TYPES, SEALED_SORT_KEYS, type SealedSort } from "@/lib/sealed/public-board-shape"
 import { fetchSealedLaunchStatus, fetchSealedPublicBoard, isSealedBoardPublic } from "@/lib/sealed/public-board"
 import { SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
 
@@ -45,14 +45,15 @@ export async function generateMetadata(props: { searchParams: Promise<{ game?: s
   }
 }
 
-export default async function SealedPage(props: { searchParams: Promise<{ game?: string; sort?: string }> }) {
+export default async function SealedPage(props: { searchParams: Promise<{ game?: string; sort?: string; type?: string }> }) {
   if (!isSealedBoardPublic()) notFound()
   const sp = await props.searchParams
   const initialSort: SealedSort = (SEALED_SORT_KEYS as readonly string[]).includes(String(sp.sort)) ? (sp.sort as SealedSort) : "spread"
   const picked = await pickGame(sp.game)
   if (!picked) notFound()
   const { game, launched } = picked
-  const board = await fetchSealedPublicBoard(game)
+  const type = (PUBLIC_PRODUCT_TYPES as readonly string[]).includes(String(sp.type)) ? String(sp.type) : null
+  const board = await fetchSealedPublicBoard(game, undefined, { view: initialSort, type })
   return (
     <main style={{ maxWidth: 960, margin: "0 auto", padding: "32px 16px 80px" }}>
       <div className="rpc-label" style={{ color: "var(--rpc-red-text)", letterSpacing: "0.12em", fontSize: 11 }}>SEALED PRODUCT</div>
@@ -63,7 +64,7 @@ export default async function SealedPage(props: { searchParams: Promise<{ game?:
         What booster boxes, Elite Trainer Boxes and bundles sell for today, against their launch price where we hold one, and how
         the price has moved over our own nightly reads.
       </p>
-      <SealedPublicBoard key={`${game}:${initialSort}`} board={board} basePath="/sealed" games={launched} initialSort={initialSort} />
+      <SealedPublicBoard key={`${game}:${initialSort}:${type ?? "all"}`} board={board} basePath="/sealed" games={launched} initialSort={initialSort} />
     </main>
   )
 }

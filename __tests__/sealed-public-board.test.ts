@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest"
-import { isSealedBoardPublic, parseSealedGame, shapeSealedRow, fetchSealedPublicBoard, isVerifiedMsrpSource } from "@/lib/sealed/public-board"
+import { isSealedBoardPublic, parseSealedGame, shapeSealedRow, fetchSealedPublicBoard, isVerifiedMsrpSource, PUBLIC_PRODUCT_TYPES } from "@/lib/sealed/public-board"
 
 // Public sealed board (/sealed, 2026-12-20). OFF unless SEALED_BOARD_PUBLIC is exactly "1"
 // (Trevor's call on public TCGplayer prices). A failed read is ok:false; an unknown MSRP or
@@ -74,20 +74,40 @@ describe("fetchSealedPublicBoard", () => {
     const db = { rpc: vi.fn(async () => ({ data: null, error: { message: "timeout" } })) }
     expect(await fetchSealedPublicBoard("pokemon", db)).toEqual({ ok: false, game: "pokemon" })
   })
-  it("keeps public product types only and survives a failed image read", async () => {
+  it("reads ONE view: passes view, types and limit to the function, and carries its full count and the type chips", async () => {
+    const calls: { fn: string; args: Record<string, unknown> }[] = []
     const db = {
-      rpc: vi.fn(async () => ({ data: [
-        { product_id: "a", game: "pokemon", group_name: "S", name: "Box", product_type: "booster_box", market_usd: 100, priced_on: "2026-12-20" },
-        { product_id: "b", game: "pokemon", group_name: "S", name: "Deck", product_type: "deck", market_usd: 30, priced_on: "2026-12-19" },
-      ], error: null })),
-      from: () => ({ select: () => ({ in: async () => ({ data: null, error: { message: "x" } }) }) }),
+      rpc: vi.fn(async (fn: string, args: Record<string, unknown>) => {
+        calls.push({ fn, args })
+        if (fn === "get_sealed_board_types") return { data: [{ product_type: "etb", n: 40 }, { product_type: "deck", n: 9 }, { product_type: "booster_box", n: 12 }], error: null }
+        return { data: [
+          { product_id: "a", game: "pokemon", group_name: "S", name: "ETB", product_type: "etb", market_usd: 100, msrp_usd: 49.99, msrp_source: "verified 2026-12-20: PHD", spread_pct: 100, released_on: "2025-01-17", image_url: "img", priced_on: "2026-12-21", total_count: 412 },
+          { product_id: "b", game: "pokemon", group_name: "S", name: "ETB2", product_type: "etb", market_usd: 60, msrp_usd: 49.99, msrp_source: "UNVERIFIED x", spread_pct: 20, released_on: "2025-01-17", image_url: null, priced_on: "2026-12-21", total_count: 412 },
+        ], error: null }
+      }),
     }
-    const r = await fetchSealedPublicBoard("pokemon", db)
+    const r = await fetchSealedPublicBoard("pokemon", db, { view: "change30", type: "etb" })
     expect(r.ok).toBe(true)
     if (!r.ok) return
-    expect(r.rows.map((x) => x.name)).toEqual(["Box"])
-    expect(r.rows[0].image_url).toBeNull()
-    expect(r.pricedOn).toBe("2026-12-20")
+    expect(calls.find((c) => c.fn === "get_sealed_board_view")!.args).toEqual({ p_game: "pokemon", p_view: "change30", p_types: ["etb"], p_limit: 200 })
+    expect(r).toMatchObject({ view: "change30", type: "etb", total: 412, pricedOn: "2026-12-21" })
+    expect(r.rows.map((x) => [x.name, x.image_url, x.msrp_usd])).toEqual([["ETB", "img", 49.99], ["ETB2", null, null]])
+    // a deck is not a public type, so it gets no chip; chips follow the public type order
+    expect(r.types).toEqual([{ type: "booster_box", n: 12 }, { type: "etb", n: 40 }])
+  })
+  it("an unknown view or type falls back to the default view over every public type; a failed type read drops only the chips", async () => {
+    const calls: { fn: string; args: Record<string, unknown> }[] = []
+    const db = {
+      rpc: vi.fn(async (fn: string, args: Record<string, unknown>) => {
+        calls.push({ fn, args })
+        if (fn === "get_sealed_board_types") return { data: null, error: { message: "boom" } }
+        return { data: [], error: null }
+      }),
+    }
+    const r = await fetchSealedPublicBoard("magic", db, { view: "nope" as never, type: "deck" })
+    expect(calls.find((c) => c.fn === "get_sealed_board_view")!.args).toMatchObject({ p_view: "spread", p_types: [...PUBLIC_PRODUCT_TYPES] })
+    expect(r).toMatchObject({ ok: true, rows: [], total: 0, type: null })
+    if (r.ok) expect(r.types).toBeUndefined()
   })
 })
 

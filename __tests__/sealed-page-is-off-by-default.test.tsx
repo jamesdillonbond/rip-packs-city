@@ -31,11 +31,14 @@ describe("/sealed while off", () => {
     const mod = await import("@/app/sealed/page")
     const el = await mod.default({ searchParams: Promise.resolve({ game: "pokemon" }) })
     expect(el).toBeTruthy()
-    expect(fetchSpy).toHaveBeenCalledWith("one_piece")
+    expect(fetchSpy).toHaveBeenCalledWith("one_piece", undefined, { view: "spread", type: null })
     expect(JSON.stringify(el)).toContain("\"games\":[\"one_piece\",\"riftbound\"]")
     fetchSpy.mockClear()
-    await mod.default({ searchParams: Promise.resolve({ game: "riftbound" }) })
-    expect(fetchSpy).toHaveBeenCalledWith("riftbound")
+    await mod.default({ searchParams: Promise.resolve({ game: "riftbound", sort: "below", type: "booster_box" }) })
+    expect(fetchSpy).toHaveBeenCalledWith("riftbound", undefined, { view: "below", type: "booster_box" })
+    fetchSpy.mockClear()
+    await mod.default({ searchParams: Promise.resolve({ game: "riftbound", sort: "x", type: "deck" }) })
+    expect(fetchSpy).toHaveBeenCalledWith("riftbound", undefined, { view: "spread", type: null })
   })
   it("when on, 404s if no game clears the bar or the coverage read fails (fail closed)", async () => {
     process.env.SEALED_BOARD_PUBLIC = "1"

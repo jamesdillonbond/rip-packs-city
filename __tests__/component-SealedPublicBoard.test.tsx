@@ -27,6 +27,23 @@ describe("SealedPublicBoard", () => {
     expect(names.map((t) => t.match(/DownLots|DownLittle|Up|Pre|NoMsrp/)?.[0])).toEqual(["DownLots", "DownLittle"])
     expect(screen.getAllByRole("link").find((a) => a.textContent === "Lorcana")?.getAttribute("href")).toBe("/sealed?game=lorcana&sort=below")
   })
+  it("server mode: view and type are links that re-read the board, and a partial view says how many it holds", () => {
+    const rows = [row({ product_id: "a", name: "A", product_type: "etb" }), row({ product_id: "b", name: "B", product_type: "etb" })]
+    render(<SealedPublicBoard board={{ ok: true, game: "pokemon", rows, pricedOn: "2026-12-21", view: "market", type: "etb", total: 412, types: [{ type: "booster_box", n: 3 }, { type: "etb", n: 412 }] }} basePath="/sealed" />)
+    const links = screen.getAllByRole("link")
+    expect(links.find((a) => a.textContent === "Below MSRP")?.getAttribute("href")).toBe("/sealed?game=pokemon&sort=below&type=etb")
+    expect(links.find((a) => a.textContent === "Booster box")?.getAttribute("href")).toBe("/sealed?game=pokemon&sort=market&type=booster_box")
+    expect(links.find((a) => a.textContent === "All")?.getAttribute("href")).toBe("/sealed?game=pokemon&sort=market")
+    expect(links.find((a) => a.textContent === "Most valuable")?.getAttribute("aria-current")).toBe("page")
+    expect(screen.queryByRole("tab")).toBeNull()
+    expect(screen.getByTestId("sealed-partial").textContent).toMatch(/holds 412 products; the first 2/)
+  })
+  it("server mode: an empty view keeps its controls and says what is empty", () => {
+    render(<SealedPublicBoard board={{ ok: true, game: "one_piece", rows: [], pricedOn: null, view: "below", type: null, total: 0, types: [{ type: "booster_box", n: 3 }] }} basePath="/sealed" />)
+    expect(screen.queryByTestId("sealed-empty")).toBeNull()
+    expect(screen.getByTestId("sealed-none-in-view").textContent).toMatch(/No released One Piece/)
+    expect(screen.getAllByRole("link").some((a) => a.textContent === "Above MSRP")).toBe(true)
+  })
   it("Below MSRP with nothing below says so in words, not a blank list", () => {
     render(<SealedPublicBoard board={{ ok: true, game: "magic", rows: [row({ msrp_usd: 100, spread_pct: 12 })], pricedOn: "2026-12-21" }} basePath="/sealed" initialSort="below" />)
     expect(screen.getByTestId("sealed-none-in-view").textContent).toMatch(/No released Magic/)

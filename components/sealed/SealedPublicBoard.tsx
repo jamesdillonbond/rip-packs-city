@@ -44,12 +44,31 @@ const INITIAL = 30
 
 /** `basePath` makes the game tabs links (`/sealed?game=…`); `onGame` makes them buttons (the admin preview). */
 export default function SealedPublicBoard({ board, basePath, onGame, games = SEALED_GAMES, initialSort = "spread" }: { board: Board; basePath?: string; onGame?: (g: SealedGame) => void; games?: readonly SealedGame[]; initialSort?: SealedSort }) {
-  const [type, setType] = useState<string>("all")
-  const [sort, setSort] = useState<Sort>(initialSort)
+  // SERVER mode (the public page): the rows were read for one view and one type, so the view and type
+  // controls are LINKS that re-read the board, and the page can say "first N of M". CLIENT mode (the admin
+  // preview, or a board read without a view) sorts and filters the rows it was handed.
+  const server = !!basePath && board.ok && board.view !== undefined
+  const [typeState, setType] = useState<string>("all")
+  const [sortState, setSort] = useState<Sort>(initialSort)
   const [all, setAll] = useState(false)
+  const type = server && board.ok ? board.type ?? "all" : typeState
+  const sort: Sort = server && board.ok ? (board.view as Sort) : sortState
   const rows = useMemo(() => (board.ok ? board.rows : []), [board])
-  const types = useMemo(() => Array.from(new Set(rows.map((r) => r.product_type))), [rows])
+  const types = useMemo(
+    () => (board.ok && board.types?.length ? board.types.map((t) => t.type) : Array.from(new Set(rows.map((r) => r.product_type)))),
+    [board, rows],
+  )
   const shown = useMemo(() => sortSealedRows(type === "all" ? rows : rows.filter((r) => r.product_type === type), sort), [rows, type, sort])
+  const total = server && board.ok && typeof board.total === "number" ? board.total : null
+  const href = (o: { sort?: Sort; type?: string }) => {
+    const q = new URLSearchParams({ game: board.game })
+    const so = o.sort ?? sort
+    const ty = o.type ?? type
+    if (so !== "spread") q.set("sort", so)
+    if (ty !== "all") q.set("type", ty)
+    return `${basePath ?? "/sealed"}?${q.toString()}`
+  }
+  const emptyGame = rows.length === 0 && (!server || (sort === "spread" && type === "all"))
   const visible = all ? shown : shown.slice(0, INITIAL)
 
   return (
@@ -70,29 +89,51 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
 
       {!board.ok ? (
         <p data-testid="sealed-unavailable" style={muted}>Couldn&apos;t load sealed prices just now. That says nothing about the market — reload to try again.</p>
-      ) : rows.length === 0 ? (
+      ) : emptyGame ? (
         <p data-testid="sealed-empty" style={muted}>No {SEALED_GAME_LABEL[board.game]} product priced at $5 or more in the last two weeks.</p>
       ) : (
         <>
-          <div role="tablist" aria-label="Sort" onKeyDown={onTablistKeyDown} tabIndex={-1} style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
-            {SORTS.map((s) => (
-              <button key={s.key} role="tab" aria-selected={sort === s.key} tabIndex={sort === s.key ? 0 : -1} onClick={() => { setSort(s.key); setAll(false) }} style={chip(sort === s.key)}>
-                {s.label}
-              </button>
-            ))}
-          </div>
-          <div aria-label="Product type" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
-            <button aria-pressed={type === "all"} onClick={() => { setType("all"); setAll(false) }} style={chip(type === "all")}>All</button>
-            {types.map((t) => (
-              <button key={t} aria-pressed={type === t} onClick={() => { setType(t); setAll(false) }} style={chip(type === t)}>
-                {PRODUCT_TYPE_LABEL[t] ?? t}
-              </button>
-            ))}
-          </div>
+          {server ? (
+            <>
+              <nav aria-label="View" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
+                {SORTS.map((s) => (
+                  <Link key={s.key} href={href({ sort: s.key })} aria-current={sort === s.key ? "page" : undefined} style={chip(sort === s.key)}>
+                    {s.label}
+                  </Link>
+                ))}
+              </nav>
+              <nav aria-label="Product type" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+                <Link href={href({ type: "all" })} aria-current={type === "all" ? "page" : undefined} style={chip(type === "all")}>All</Link>
+                {types.map((t) => (
+                  <Link key={t} href={href({ type: t })} aria-current={type === t ? "page" : undefined} style={chip(type === t)}>
+                    {PRODUCT_TYPE_LABEL[t] ?? t}
+                  </Link>
+                ))}
+              </nav>
+            </>
+          ) : (
+            <>
+              <div role="tablist" aria-label="Sort" onKeyDown={onTablistKeyDown} tabIndex={-1} style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
+                {SORTS.map((s) => (
+                  <button key={s.key} role="tab" aria-selected={sort === s.key} tabIndex={sort === s.key ? 0 : -1} onClick={() => { setSort(s.key); setAll(false) }} style={chip(sort === s.key)}>
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+              <div aria-label="Product type" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+                <button aria-pressed={type === "all"} onClick={() => { setType("all"); setAll(false) }} style={chip(type === "all")}>All</button>
+                {types.map((t) => (
+                  <button key={t} aria-pressed={type === t} onClick={() => { setType(t); setAll(false) }} style={chip(type === t)}>
+                    {PRODUCT_TYPE_LABEL[t] ?? t}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           <p style={{ ...muted, margin: "0 0 12px" }}>{SORTS.find((s) => s.key === sort)?.blurb}</p>
           {shown.length === 0 ? (
             <p data-testid="sealed-none-in-view" style={muted}>
-              {sort === "below" ? `No released ${SEALED_GAME_LABEL[board.game]} product with an MSRP on file is selling below it right now${type === "all" ? "" : " in this product type"}.` : "No product in this view."}
+              {sort === "below" ? `No released ${SEALED_GAME_LABEL[board.game]} product with an MSRP on file is selling below it right now${type === "all" ? "" : " in this product type"}.` : `No ${SEALED_GAME_LABEL[board.game]} ${type === "all" ? "product" : (PRODUCT_TYPE_LABEL[type] ?? type).toLowerCase()} priced at $5 or more in the last two weeks.`}
             </p>
           ) : null}
           <ul data-testid="sealed-rows" style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
@@ -126,6 +167,11 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
           </ul>
           {shown.length > INITIAL && !all ? (
             <button onClick={() => setAll(true)} style={{ ...chip(false), marginTop: 10 }}>Show all {shown.length}</button>
+          ) : null}
+          {total != null && total > rows.length ? (
+            <p data-testid="sealed-partial" style={{ ...muted, marginTop: 10 }}>
+              This view holds {total.toLocaleString("en-US")} products; the first {rows.length.toLocaleString("en-US")} are listed. Pick a product type to narrow it.
+            </p>
           ) : null}
         </>
       )}

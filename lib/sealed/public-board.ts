@@ -14,7 +14,7 @@
 import { supabaseAdmin } from "@/lib/supabase"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { SEALED_GAMES, type SealedGame } from "@/lib/sealed/release-alert"
-import { dropStalePrices, todayPt, PUBLIC_PRODUCT_TYPES, SEALED_CORE_TYPES, SEALED_LAUNCH_WINDOW_DAYS, launchCoverageByGame, shapeSealedRow, isVerifiedMsrpSource, type SealedCatalogueRow, type SealedLaunchCoverage, type SealedRowMeta, type SealedPublicRow, type SealedPublicBoard } from "@/lib/sealed/public-board-shape"
+import { SEALED_SORT_KEYS, dropStalePrices, todayPt, PUBLIC_PRODUCT_TYPES, SEALED_CORE_TYPES, SEALED_LAUNCH_WINDOW_DAYS, launchCoverageByGame, shapeSealedRow, isVerifiedMsrpSource, type SealedCatalogueRow, type SealedLaunchCoverage, type SealedRowMeta, type SealedPublicRow, type SealedPublicBoard, type SealedSort, type SealedTypeCount } from "@/lib/sealed/public-board-shape"
 export { PUBLIC_PRODUCT_TYPES, PRODUCT_TYPE_LABEL, shapeSealedRow, isVerifiedMsrpSource, type SealedPublicRow, type SealedPublicBoard } from "@/lib/sealed/public-board-shape"
 
 /** The switch. Only the exact value "1" turns the public board on. */
@@ -64,36 +64,58 @@ export function parseSealedGame(raw: string | null | undefined): SealedGame {
   return raw && (SEALED_GAMES as readonly string[]).includes(raw) ? (raw as SealedGame) : "pokemon"
 }
 
+export type SealedBoardRead = { view?: SealedSort; type?: string | null; limit?: number }
+
+/**
+ * One game's board, read for ONE view (get_sealed_board_view, 2026-12-21). Before, every view was cut from one
+ * 300-row slice (MSRP rows first, then by price), so on Pokémon and Magic no product without an MSRP under
+ * ~$600 reached the page: the type filters, "Moving" and "Most valuable" were silently partial. The function
+ * filters by type, keeps only verified MSRPs, gives a pre-order no vs-MSRP figure, drops prices more than
+ * 3 days behind the game's newest, orders by the view and returns the view's full count.
+ * A failed read is ok:false. A failed TYPE-list read only drops the type chips' counts.
+ */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function fetchSealedPublicBoard(game: SealedGame, db: any = supabaseAdmin): Promise<SealedPublicBoard> {
+export async function fetchSealedPublicBoard(game: SealedGame, db: any = supabaseAdmin, opts: SealedBoardRead = {}): Promise<SealedPublicBoard> {
+  const view: SealedSort = opts.view && (SEALED_SORT_KEYS as readonly string[]).includes(opts.view) ? opts.view : "spread"
+  const type = opts.type && (PUBLIC_PRODUCT_TYPES as readonly string[]).includes(opts.type) ? opts.type : null
+  const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 200), 1), 500)
   try {
-    const board = await withBoardBudget(
-      Promise.resolve(db.rpc("get_sealed_spread_board", { p_game: game, p_min_market: 5, p_limit: 300 })) as Promise<{ data: unknown; error: { message: string } | null }>,
-      "sealed_board",
-      10_000,
-      "sealed/",
-    )
+    const [board, typesRes] = await Promise.all([
+      withBoardBudget(
+        Promise.resolve(db.rpc("get_sealed_board_view", { p_game: game, p_view: view, p_types: type ? [type] : [...PUBLIC_PRODUCT_TYPES], p_limit: limit })) as Promise<{ data: unknown; error: { message: string } | null }>,
+        "sealed_board",
+        10_000,
+        "sealed/",
+      ),
+      Promise.resolve(db.rpc("get_sealed_board_types", { p_game: game })).catch((e: unknown) => ({ data: null, error: { message: e instanceof Error ? e.message : String(e) } })) as Promise<{ data: unknown; error: { message: string } | null }>,
+    ])
     if (board.error) {
       console.error("[sealed] board read", board.error.message)
       return { ok: false, game }
     }
     const raw = (Array.isArray(board.data) ? board.data : []) as Record<string, unknown>[]
-    const kept = raw.filter((r) => (PUBLIC_PRODUCT_TYPES as readonly string[]).includes(String(r.product_type)))
-    // Art and the MSRP's source. A failed read keeps the board but drops the pictures AND every
-    // MSRP (an MSRP is shown only when its source is verified, and that is unknown here).
     const meta = new Map<string, SealedRowMeta>()
-    const ids = kept.map((r) => String(r.product_id)).filter(Boolean)
-    if (ids.length) {
-      const m = await db.from("sealed_products").select("id, image_url, msrp_source, group_published_on").in("id", ids)
-      if (m.error) console.error("[sealed] product meta read", m.error.message)
-      for (const r of (m.data ?? []) as { id: string; image_url: string | null; msrp_source: string | null; group_published_on?: string | null }[]) {
-        meta.set(r.id, { image_url: r.image_url, msrp_verified: isVerifiedMsrpSource(r.msrp_source), released_on: r.group_published_on ?? null })
-      }
+    for (const r of raw) {
+      if (typeof r.product_id !== "string") continue
+      meta.set(r.product_id, {
+        image_url: typeof r.image_url === "string" ? r.image_url : null,
+        msrp_verified: isVerifiedMsrpSource(r.msrp_source),
+        released_on: typeof r.released_on === "string" ? r.released_on : null,
+      })
     }
     const today = todayPt()
-    const shaped = kept.map((r) => shapeSealedRow(r, meta, today)).filter((r): r is SealedPublicRow => r !== null)
+    const shaped = raw.map((r) => shapeSealedRow(r, meta, today)).filter((r): r is SealedPublicRow => r !== null)
     const { rows, pricedOn } = dropStalePrices(shaped)
-    return { ok: true, game, rows, pricedOn }
+    const total = raw.length ? Number(raw[0].total_count) : 0
+    let types: SealedTypeCount[] | undefined
+    if (typesRes.error) console.error("[sealed] board types read", typesRes.error.message)
+    else if (Array.isArray(typesRes.data)) {
+      types = (typesRes.data as { product_type?: unknown; n?: unknown }[])
+        .map((t) => ({ type: String(t.product_type ?? ""), n: Number(t.n) }))
+        .filter((t) => (PUBLIC_PRODUCT_TYPES as readonly string[]).includes(t.type) && Number.isFinite(t.n) && t.n > 0)
+        .sort((a, b) => PUBLIC_PRODUCT_TYPES.indexOf(a.type as (typeof PUBLIC_PRODUCT_TYPES)[number]) - PUBLIC_PRODUCT_TYPES.indexOf(b.type as (typeof PUBLIC_PRODUCT_TYPES)[number]))
+    }
+    return { ok: true, game, rows, pricedOn, view, type, total: Number.isFinite(total) ? total : rows.length, types }
   } catch (e) {
     console.error("[sealed] board bound", e instanceof Error ? e.message : e)
     return { ok: false, game }

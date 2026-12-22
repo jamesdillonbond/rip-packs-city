@@ -42,7 +42,16 @@ export type SealedPublicRow = {
   preorder: boolean
 }
 
-export type SealedPublicBoard = { ok: true; game: SealedGame; rows: SealedPublicRow[]; pricedOn: string | null } | { ok: false; game: SealedGame }
+/** A product type the game has on the board, with how many products (for the type chips). */
+export type SealedTypeCount = { type: string; n: number }
+
+/**
+ * One game's board. `view`, `type` and `total` are set when the rows were read for ONE view (the public page,
+ * 2026-12-21): `total` is how many products that view holds, so the page can say "first N of M".
+ */
+export type SealedPublicBoard =
+  | { ok: true; game: SealedGame; rows: SealedPublicRow[]; pricedOn: string | null; view?: SealedSort; type?: string | null; total?: number; types?: SealedTypeCount[] }
+  | { ok: false; game: SealedGame }
 
 export function sealedNum(v: unknown): number | null {
   if (v === null || v === undefined || v === "") return null

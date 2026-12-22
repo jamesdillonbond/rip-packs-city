@@ -14,6 +14,7 @@
 //   · Prices are TCGplayer's market price via TCGCSV, read nightly — never an RPC FMV, never advice.
 
 import { fetchSealedLaunchStatus, fetchSealedPublicBoard, isSealedBoardPublic, PRODUCT_TYPE_LABEL, type SealedPublicRow } from "@/lib/sealed/public-board"
+import type { SealedSort } from "@/lib/sealed/public-board-shape"
 import { SEALED_GAMES, SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -107,7 +108,7 @@ export async function readSealedForConcierge(
   const perGame = requested ? limit : Math.min(limit, 5)
   const out = []
   for (const g of games) {
-    const board = await fetchSealedPublicBoard(g, db)
+    const board = await fetchSealedPublicBoard(g, db, { view: (LIST_SORT[list] ?? "spread") as SealedSort, limit: 100 })
     if (!board.ok) return JSON.stringify({ status: "error", message: `The ${SEALED_GAME_LABEL[g]} sealed board could not be read. Say it is unavailable right now; quote no prices.` })
     out.push({
       game: SEALED_GAME_LABEL[g],
