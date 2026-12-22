@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 ~9:44 PM PT — /sealed "Moving (30 days)" takes the listing rule; chip reveal verified
+- **DB (applied, 20261222054336):** `get_sealed_board_view` (live body md5-verified equal to 20261222050540 first): view `change30` keeps only products with a 30-day read and a listing within 1.5× market — its Pokémon top 10 held the XY box ($10,500 vs cheapest listing $30,000), Hidden Fates UPC and Pikachu Sidekick; 1,204 Pokémon products remain. Revert: re-apply the body of 20261222050540.
+- **Code:** the view's blurb and the concierge how_to_read say so. Verified live: at 320 px the game and view chip rows scroll 53 / 41 px so the chosen chip shows in full (at 390 px nothing needs to move). Revert: revert this commit.
+
 ### 2026-12-21 · ~9:38 PM PT · Claude cloud chat · 🗄 migrations — Transaction history reads the page, not the whole wallet (Trevor: "Keep going")
 
 - The ~9:15 PM fix was not enough: Trevor's page still 503'd at 20 s at ~9:18 PM (IO spell; ~3,000 scattered heap blocks at 4–5 ms).
