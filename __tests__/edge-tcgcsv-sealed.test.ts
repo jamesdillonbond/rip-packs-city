@@ -64,6 +64,7 @@ describe("isSealed", () => {
 describe("productType", () => {
   it.each([
     ["Scarlet & Violet Booster Box Case", "booster_box_case"],
+    ["Teenage Mutant Ninja Turtles - Collector Booster Display MasterCase", "booster_box_case"],
     ["Pokemon Center Elite Trainer Box", "etb"],
     ["Booster Box", "booster_box"],
     ["Legacy Booster Display", "booster_box"],

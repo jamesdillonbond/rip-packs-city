@@ -81,7 +81,8 @@ export type ProductType = (typeof PRODUCT_TYPES)[number]
 /** Bucket a product by name. Order matters: the first match wins. */
 export function productType(name: string): ProductType {
   const n = name.toLowerCase()
-  if (/\bcase\b(?!\s*file)/.test(n)) return "booster_box_case"
+  // "MasterCase" (24 Collector displays, TMNT 2026-12-21) has no word boundary before "case".
+  if (/\bcase\b(?!\s*file)|mastercase/.test(n)) return "booster_box_case"
   if (/elite trainer box/.test(n)) return "etb"
   // "Extra Booster: East Blue Box", "Premium Foil Booster Pack Box": a box of boosters named without "Booster Box" (2026-12-13).
   if (/booster (box|display)|display box|booster\b.*\bbox\s*$/.test(n)) return "booster_box"
