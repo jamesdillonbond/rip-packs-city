@@ -69,6 +69,19 @@ describe("pre-orders and stale prices (audit 2026-12-21)", () => {
   })
 })
 
+describe("store-standard MSRPs (verified (pattern))", () => {
+  it("are shown, and flagged as standard; a plain verified one is not flagged; neither flag without the MSRP", async () => {
+    const { isStandardMsrpSource } = await import("@/lib/sealed/public-board-shape")
+    expect(isStandardMsrpSource("verified (pattern) 2026-12-21: Pokémon Center standard ETB price $59.99")).toBe(true)
+    expect(isStandardMsrpSource("verified 2026-12-21: PHD sheet")).toBe(false)
+    expect(isVerifiedMsrpSource("verified (pattern) 2026-12-21: x")).toBe(true)
+    const r = { product_id: "p", game: "pokemon", name: "PC ETB", product_type: "etb", market_usd: "300", msrp_usd: "59.99", spread_pct: "400", priced_on: "2026-12-21" }
+    expect(shapeSealedRow(r, new Map([["p", { image_url: null, msrp_verified: true, msrp_standard: true }]]), "2026-12-21")).toMatchObject({ msrp_usd: 59.99, msrp_standard: true })
+    expect(shapeSealedRow(r, new Map([["p", { image_url: null, msrp_verified: true }]]), "2026-12-21")).toMatchObject({ msrp_standard: false })
+    expect(shapeSealedRow({ ...r, msrp_usd: null }, new Map([["p", { image_url: null, msrp_verified: true, msrp_standard: true }]]), "2026-12-21")).toMatchObject({ msrp_standard: false })
+  })
+})
+
 describe("search terms", () => {
   it("are trimmed, capped and escaped for ILIKE", async () => {
     const { cleanSealedQuery, escapeLike } = await import("@/lib/sealed/public-board-shape")

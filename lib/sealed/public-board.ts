@@ -15,7 +15,7 @@ import { unstable_cache } from "next/cache"
 import { supabaseAdmin } from "@/lib/supabase"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { SEALED_GAMES, type SealedGame } from "@/lib/sealed/release-alert"
-import { SEALED_SORT_KEYS, cleanSealedQuery, escapeLike, dropStalePrices, todayPt, PUBLIC_PRODUCT_TYPES, SEALED_CORE_TYPES, SEALED_LAUNCH_WINDOW_DAYS, launchCoverageByGame, shapeSealedRow, isVerifiedMsrpSource, type SealedCatalogueRow, type SealedLaunchCoverage, type SealedRowMeta, type SealedPublicRow, type SealedPublicBoard, type SealedSort, type SealedTypeCount } from "@/lib/sealed/public-board-shape"
+import { SEALED_SORT_KEYS, isStandardMsrpSource, cleanSealedQuery, escapeLike, dropStalePrices, todayPt, PUBLIC_PRODUCT_TYPES, SEALED_CORE_TYPES, SEALED_LAUNCH_WINDOW_DAYS, launchCoverageByGame, shapeSealedRow, isVerifiedMsrpSource, type SealedCatalogueRow, type SealedLaunchCoverage, type SealedRowMeta, type SealedPublicRow, type SealedPublicBoard, type SealedSort, type SealedTypeCount } from "@/lib/sealed/public-board-shape"
 export { PUBLIC_PRODUCT_TYPES, PRODUCT_TYPE_LABEL, shapeSealedRow, isVerifiedMsrpSource, type SealedPublicRow, type SealedPublicBoard } from "@/lib/sealed/public-board-shape"
 
 /** The switch. Only the exact value "1" turns the public board on. */
@@ -102,6 +102,7 @@ export async function fetchSealedPublicBoard(game: SealedGame, db: any = supabas
       meta.set(r.product_id, {
         image_url: typeof r.image_url === "string" ? r.image_url : null,
         msrp_verified: isVerifiedMsrpSource(r.msrp_source),
+        msrp_standard: isStandardMsrpSource(r.msrp_source),
         released_on: typeof r.released_on === "string" ? r.released_on : null,
       })
     }

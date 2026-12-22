@@ -180,7 +180,7 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
                     {PRODUCT_TYPE_LABEL[r.product_type] ?? r.product_type} · {r.set}
                   </div>
                   <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-secondary)" }}>
-                    MSRP {usd(r.msrp_usd)} · 7d {pct(r.change_7d_pct)} · 30d {pct(r.change_30d_pct)}
+                    MSRP {usd(r.msrp_usd)}{r.msrp_standard ? " (store standard)" : ""} · 7d {pct(r.change_7d_pct)} · 30d {pct(r.change_30d_pct)}
                   </div>
                 </div>
                 <div style={{ textAlign: "right" }}>
@@ -202,7 +202,7 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
       )}
       <p style={{ ...muted, marginTop: 16, fontSize: 11 }}>
         Market prices are TCGplayer&apos;s market price, via TCGCSV, read nightly
-        {board.ok && board.pricedOn ? ` (latest ${board.pricedOn})` : ""}. MSRP is shown only where we hold a sourced launch price; a product not yet released shows its pre-order price and no vs-MSRP figure.
+        {board.ok && board.pricedOn ? ` (latest ${board.pricedOn})` : ""}. MSRP is shown only where we hold a sourced launch price (“store standard” marks a Pokémon Center ETB priced at the $59.99 every Pokémon Center ETB we could read carries, not read for that product); a product not yet released shows its pre-order price and no vs-MSRP figure.
         Changes compare with our own earlier nightly reads. Not advice to buy or sell.
       </p>
     </div>

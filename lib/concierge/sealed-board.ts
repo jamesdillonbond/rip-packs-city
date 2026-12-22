@@ -62,6 +62,7 @@ function rowOut(r: SealedPublicRow) {
     type: PRODUCT_TYPE_LABEL[r.product_type as keyof typeof PRODUCT_TYPE_LABEL] ?? r.product_type,
     market_usd: r.market_usd,
     msrp_usd: r.msrp_usd,
+    msrp_is_store_standard: r.msrp_standard === true,
     vs_msrp_pct: r.spread_pct,
     change_7d_pct: r.change_7d_pct,
     change_30d_pct: r.change_30d_pct,
@@ -74,7 +75,7 @@ function rowOut(r: SealedPublicRow) {
 }
 
 const HOW_TO_READ =
-  "market_usd is TCGplayer's market price (via TCGCSV), read nightly — say 'TCGplayer market price', never RPC FMV. msrp_usd is the launch price, shown only where RPC holds a sourced one; null means none on file, never 'no MSRP'. vs_msrp_pct = market vs that launch price. change_7d_pct / change_30d_pct compare with RPC's own earlier nightly reads; null = no read that far back. preorder=true means the set is not out yet (released_on): its market_usd is a pre-order price — say so, and never call it above or below MSRP. Report facts only — no buy, sell or 'good deal' call. Link the board page (page_url) for the full list, and a product's own page (product_page: its price history) when one product is the subject."
+  "market_usd is TCGplayer's market price (via TCGCSV), read nightly — say 'TCGplayer market price', never RPC FMV. msrp_usd is the launch price, shown only where RPC holds a sourced one; null means none on file, never 'no MSRP'. vs_msrp_pct = market vs that launch price. change_7d_pct / change_30d_pct compare with RPC's own earlier nightly reads; null = no read that far back. msrp_is_store_standard=true means that MSRP is the Pokémon Center's standard $59.99 ETB price, not read for this product — say so if you quote it. preorder=true means the set is not out yet (released_on): its market_usd is a pre-order price — say so, and never call it above or below MSRP. Report facts only — no buy, sell or 'good deal' call. Link the board page (page_url) for the full list, and a product's own page (product_page: its price history) when one product is the subject."
 
 export async function readSealedForConcierge(
   db: Db,

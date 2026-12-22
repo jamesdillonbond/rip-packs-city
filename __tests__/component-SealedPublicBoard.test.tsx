@@ -57,6 +57,10 @@ describe("SealedPublicBoard", () => {
     render(<SealedPublicBoard board={{ ok: true, game: "magic", rows: [row({ msrp_usd: 100, spread_pct: 12 })], pricedOn: "2026-12-21" }} basePath="/sealed" initialSort="below" />)
     expect(screen.getByTestId("sealed-none-in-view").textContent).toMatch(/No released Magic/)
   })
+  it("a store-standard MSRP is labelled on its row", () => {
+    render(<SealedPublicBoard board={{ ok: true, game: "pokemon", rows: [row({ msrp_usd: 59.99, spread_pct: 400, msrp_standard: true })], pricedOn: "2026-12-21" }} basePath="/sealed" />)
+    expect(screen.getByTestId("sealed-rows").textContent).toMatch(/MSRP \$59\.99 \(store standard\)/)
+  })
   it("a pre-order says so instead of a vs-MSRP figure", () => {
     render(<SealedPublicBoard board={{ ok: true, game: "one_piece", rows: [row({ msrp_usd: 119.76, preorder: true, released_on: "2027-03-05" })], pricedOn: "2026-12-21" }} basePath="/sealed" />)
     expect(document.body.textContent).toMatch(/pre-order · out 2027-03-05/)

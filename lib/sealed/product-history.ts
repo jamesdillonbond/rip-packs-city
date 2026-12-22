@@ -11,7 +11,7 @@
  */
 import { supabaseAdmin } from "@/lib/supabase"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
-import { isVerifiedMsrpSource, sealedNum, todayPt } from "@/lib/sealed/public-board-shape"
+import { isStandardMsrpSource, isVerifiedMsrpSource, sealedNum, todayPt } from "@/lib/sealed/public-board-shape"
 
 export const SEALED_PRODUCT_STALE_DAYS = 4
 
@@ -26,6 +26,8 @@ export type SealedProduct = {
   image_url: string | null
   tcgplayer_url: string | null
   msrp_usd: number | null
+  /** The MSRP is a store-wide standard price, not read for this product. */
+  msrp_standard: boolean
   released_on: string | null
 }
 
@@ -127,6 +129,7 @@ export async function fetchSealedProductPage(id: string, db: any = supabaseAdmin
       image_url: typeof p.image_url === "string" ? p.image_url : null,
       tcgplayer_url: typeof p.tcgplayer_url === "string" ? p.tcgplayer_url : null,
       msrp_usd: msrp != null && msrp > 0 ? msrp : null,
+      msrp_standard: msrp != null && msrp > 0 && isStandardMsrpSource(p.msrp_source),
       released_on: typeof p.group_published_on === "string" ? p.group_published_on.slice(0, 10) : null,
     }
     const points = ((Array.isArray(hist.data) ? hist.data : []) as Record<string, unknown>[])

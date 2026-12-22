@@ -40,6 +40,8 @@ export type SealedPublicRow = {
   released_on: string | null
   /** Not yet released: its "market" is a pre-order price, so it carries no vs-MSRP figure (spread_pct null). */
   preorder: boolean
+  /** The MSRP is a store-wide standard price, not read for this product (isStandardMsrpSource). */
+  msrp_standard?: boolean
 }
 
 /** A product type the game has on the board, with how many products (for the type chips). */
@@ -120,7 +122,16 @@ export function launchCoverageByGame(rows: readonly SealedCatalogueRow[]): Recor
   return out
 }
 
-export type SealedRowMeta = { image_url: string | null; msrp_verified: boolean; released_on?: string | null }
+export type SealedRowMeta = { image_url: string | null; msrp_verified: boolean; released_on?: string | null; msrp_standard?: boolean }
+
+/**
+ * A launch price taken from a store-wide STANDARD price rather than read for this product (2026-12-21, Trevor's
+ * OK: six Pokémon Center ETBs at the $59.99 every readable Pokémon Center ETB carries). Source "verified (pattern) …".
+ * Shown, but labelled, so a reader can tell it from a per-product read. PURE.
+ */
+export function isStandardMsrpSource(source: unknown): boolean {
+  return typeof source === "string" && /^verified\s*\(pattern\)/i.test(source.trim())
+}
 
 /** Today's date in PT (YYYY-MM-DD) — release dates are US calendar dates. */
 export function todayPt(now: Date = new Date()): string {
@@ -156,6 +167,7 @@ export function shapeSealedRow(r: Record<string, unknown>, meta: Map<string, Sea
     change_30d_pct: sealedNum(r.change_30d_pct),
     released_on,
     preorder,
+    msrp_standard: msrp != null && msrp > 0 && m?.msrp_standard === true,
   }
 }
 

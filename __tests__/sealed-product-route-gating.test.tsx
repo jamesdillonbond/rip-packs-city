@@ -20,7 +20,7 @@ afterEach(() => { delete process.env.SEALED_BOARD_PUBLIC; pageSpy.mockReset(); s
 
 const ok = (game: string, product_type = "booster_box") => ({
   ok: true,
-  product: { id: ID, game, name: "Box", set: "Set", product_type, image_url: null, tcgplayer_url: null, msrp_usd: null, released_on: null },
+  product: { id: ID, game, name: "Box", set: "Set", product_type, image_url: null, tcgplayer_url: null, msrp_usd: null, msrp_standard: false, released_on: null },
   points: [],
   summary: { latest: null, stale: true, preorder: false, vs_msrp_pct: null, change: { d7: null, d30: null, d90: null, d365: null }, high: null, low: null, first: null, reads: 0 },
 })

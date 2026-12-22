@@ -108,7 +108,7 @@ export default async function SealedProductRoute(props: { params: Promise<{ id: 
         <div style={stat}>
           <div style={statLabel}>MSRP</div>
           <div style={statValue}>{product.msrp_usd != null ? usd(product.msrp_usd) : "—"}</div>
-          <div style={{ ...muted, fontSize: 11 }}>{product.msrp_usd == null ? "none on file" : s.preorder ? "not out yet" : s.vs_msrp_pct != null ? `${pct(s.vs_msrp_pct)} vs MSRP` : "price too old to compare"}</div>
+          <div style={{ ...muted, fontSize: 11 }}>{product.msrp_usd == null ? "none on file" : product.msrp_standard ? `Pokémon Center standard price${s.vs_msrp_pct != null ? ` · ${pct(s.vs_msrp_pct)} vs MSRP` : ""}` : s.preorder ? "not out yet" : s.vs_msrp_pct != null ? `${pct(s.vs_msrp_pct)} vs MSRP` : "price too old to compare"}</div>
         </div>
         <div style={stat}>
           <div style={statLabel}>30 days</div>
@@ -165,7 +165,8 @@ export default async function SealedProductRoute(props: { params: Promise<{ id: 
         </a>
       ) : null}
       <p style={{ ...muted, marginTop: 16, fontSize: 11 }}>
-        Market price is TCGplayer&apos;s market price, via TCGCSV. MSRP is shown only where we hold a sourced launch price. Not advice to buy or sell.
+        Market price is TCGplayer&apos;s market price, via TCGCSV. MSRP is shown only where we hold a sourced launch price.
+        {product.msrp_standard ? " This one is the $59.99 every Pokémon Center Elite Trainer Box we could read on the store carries; the store does not serve this product's own page to us, so it was not read for this product." : ""} Not advice to buy or sell.
       </p>
     </main>
   )
