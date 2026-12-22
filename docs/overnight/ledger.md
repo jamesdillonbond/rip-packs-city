@@ -16,11 +16,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **DB (applied):** `get_sealed_sets(p_game)` (20261222062411; SECDEF, service_role only) and its stale-cut follow-up (20261222062427): sets with a board-type product priced $5+ within 3 days of the game's newest read, newest release first (product count, with-MSRP count, top price). Counts equal the board's totals for One Piece 239 / Lorcana 103 / Riftbound 38. Revert: `DROP FUNCTION public.get_sealed_sets(text);` (after the code revert).
 - **Code:** `lib/sealed/sets-index.ts` + `app/sealed/sets/page.tsx` (game tabs, each set linked to /sealed/set/<id>; gated like the board; failed read says so); "Browse <game> by set →" on the board; proxy opens `/sealed/sets` (pinned). Sitemap segment 12 adds the index per launched game and now takes set URLs from get_sealed_sets, so it never lists a set whose page would 404 (a failed call fails the segment). Revert: revert this commit.
 
-### 2026-12-21 · ~10:38 PM PT · Claude cloud chat · 🧪 test config — `main` green again: the render smoke knows /sealed/set/[groupId]
+### 2026-12-21 · ~10:32 PM PT · Claude cloud chat · ✅ verification — Pack history checked live after `8d30ae4`
 
-- `Build + render smoke` was red on `8d30ae4` with "no PARAM_VALUES entry for: /sealed/set/[groupId]" (route added in `a8fc508` by another thread). Added the pattern's value in `scripts/qa/built-render-smoke.mjs`. No product change.
-- **Pack history verified live in Trevor's Chrome after `8d30ae4`:** first load 7.5 s, change check 0.4 s with no list read, a simulated change re-read the list in 5 s with the rows up throughout; a last good copy was saved.
-- **Revert:** `git revert` this commit.
+- In Trevor's Chrome: first load 7.5 s, change check 0.4 s with no list read, a simulated change re-read the list in 5 s with the rows up throughout; a last good copy was saved.
+- `Build + render smoke` was red on `8d30ae4` for `/sealed/set/[groupId]`, a route from another thread, which registered it itself. Nothing shipped here (`ce766a2` is this entry only).
 
 ### 2026-12-21 · ~10:30 PM PT · Claude Code cloud · 🖥 CI — render smoke gets a value for /sealed/set/[groupId] (main was red)
 
