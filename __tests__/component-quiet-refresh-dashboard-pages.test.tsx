@@ -127,3 +127,48 @@ describe.each(PAGES)("$name refreshes quietly", ({ Page, route, first, second })
     expect(document.body.textContent).not.toMatch(/read timed out|Loading history/)
   })
 })
+
+const SUMMARY = {
+  wallet: "0xmine",
+  totals: {
+    packs_purchased: 12, packs_ripped: 7, packs_sold: 3, primary_drops: 5, ripped_value_known_count: 7,
+    secondary_buys: 7, primary_spent_usd: 90, primary_spend_unknown_count: 0,
+    spent_usd: 120, sold_proceeds_usd: 40, ripped_value_usd: 55, net_pl_usd: -25,
+    first_event_at: "2026-12-01T00:00:00Z", last_event_at: "2026-12-21T00:00:00Z",
+  },
+  by_currency: { USD: { spent: 120, proceeds: 40, purchases: 12, sales: 3 } },
+  by_collection: [],
+}
+
+// 2026-12-22: the summary boxes failed on a cold read and stayed failed until a reload, above a list that had loaded.
+describe("/dashboard/packs summary recovers by itself", () => {
+  async function mountSummary(answer: (n: number) => Response) {
+    let reads = 0
+    vi.stubGlobal("fetch", vi.fn(async (input: unknown) => {
+      const url = String(input)
+      if (url.includes("saved-wallets")) return json(200, { wallets: [{ wallet_addr: "0xmine", verified_at: "2026-01-01T00:00:00Z" }] })
+      if (url.includes("probe=1")) return json(200, { stamp: "1" })
+      if (url.includes("pack-summary")) return answer(++reads)
+      if (url.includes("pack-history")) return json(200, { packs: [pack("1", "Old Sale")], total_count: 1 })
+      return json(200, {})
+    }))
+    render(<PackHistoryClient />)
+    await tickUntil(50, () => screen.queryByText(/too slow just now/) !== null)
+    return () => reads
+  }
+  const slow = () => json(503, { error: "too slow just now" })
+  const good = () => json(200, SUMMARY)
+
+  it("reads again after a failure, and the error goes away when that read works", async () => {
+    const reads = await mountSummary((n) => (n === 1 ? slow() : good()))
+    expect(reads()).toBe(1)
+    await tickUntil(5_000, () => reads() === 2 && screen.queryByText(/too slow just now/) === null)
+  })
+
+  it("stops after three retries, leaving the error on screen", async () => {
+    const reads = await mountSummary(slow)
+    for (let i = 0; i < 20; i++) await act(async () => { await vi.advanceTimersByTimeAsync(5_000) })
+    expect(reads()).toBe(4)
+    expect(screen.queryByText(/too slow just now/)).not.toBeNull()
+  })
+})

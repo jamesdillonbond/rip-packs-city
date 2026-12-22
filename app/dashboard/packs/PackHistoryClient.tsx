@@ -384,6 +384,20 @@ export default function PackHistoryClient() {
     }
   }, [activeWallet, summaryReload])
 
+  // 2026-12-22: a failed summary tries again by itself, up to 3 times per wallet. A cold read can outrun its budget;
+  // it leaves the database's cache warm, so the next one usually lands (15 s failed -> under 1 s on Trevor's wallet).
+  const summaryRetries = useRef<{ wallet: string | null; n: number }>({ wallet: null, n: 0 })
+  useEffect(() => {
+    if (!activeWallet || !summaryError) return
+    if (summaryRetries.current.wallet !== activeWallet) summaryRetries.current = { wallet: activeWallet, n: 0 }
+    if (summaryRetries.current.n >= 3) return
+    const t = setTimeout(() => {
+      summaryRetries.current.n += 1
+      setSummaryReload((n) => n + 1)
+    }, 15_000)
+    return () => clearTimeout(t)
+  }, [activeWallet, summaryError])
+
   // ── Load history when wallet / filters / page change ─────────────────────
   // Only the NEWEST request may land (2026-12-21; the same race TransactionHistoryClient fixed 11-14): a filter
   // change on page 2+ fires two reads, and whichever answered last won.

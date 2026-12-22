@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 6:58 AM PT — 🌐 /dashboard/packs — the summary boxes retry by themselves after a failed read (Cowork cloud, attended)
+- **Why:** live check of the Pack history rework, first load on a cold cache: the list showed (saved copy at 8.5 s, then live reads at 1.5 s and 0.8 s), but `/api/wallet/pack-summary` hit its 15 s bound (503) and its error stayed until a reload. The same function read in 0.74 s once warm.
+- **Shipped:** `PackHistoryClient.tsx` re-reads a failed summary after 15 s, at most 3 times per wallet. Two tests (recovers; stops after three).
+- **Next lever:** `get_wallet_pack_summary` itself still reads ~47,000 blocks for his wallet.
+- **Revert:** `git revert` this commit.
+
 ### 2026-12-22 ~6:58 AM PT — /sealed pages carry the RPC LLC conflict-of-interest line (Trevor approved)
 - **Code only:** `SEALED_DISCLOSURE` in `lib/sealed/public-board-shape.ts` — "Rip Packs City LLC sometimes buys and sells sealed product. Our prices and pack values are calculated the same way whether or not we hold a product." (the 2026-12-13 plan's wording, approved by Trevor 12-22) — rendered in the footers of the board, set, product and sets-index pages; `__tests__/sealed-pages-carry-the-disclosure.test.ts` pins wording and use. Revert: revert this commit.
 
