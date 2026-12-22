@@ -17,12 +17,14 @@ AS $function$
   -- Sources indexed by event time count the last 30 days only (a 26,000-pack wallet: all-time counts took 11.8 s cold);
   -- an event ageing out costs one extra re-read. The marketplace tables are indexed by LISTING time, so they count all.
   SELECT concat_ws('.',
+    -- solana-lower: flow-only (superseded by 20261222060020, which keeps a base58 key as given)
     (SELECT count(*) FROM public.pack_purchases p WHERE p.buyer_address = lower(p_wallet) AND p.sealed_at > now() - interval '30 days'),
     (SELECT count(*) FROM public.pack_purchases p WHERE p.seller_address = lower(p_wallet) AND p.sealed_at > now() - interval '30 days'),
     (SELECT count(*) FROM public.topshot_pack_sales_history h WHERE h.storefront_address = lower(p_wallet) AND h.purchased),
     (SELECT count(*) FROM public.topshot_pack_sales_history h WHERE h.buyer_address = lower(p_wallet) AND h.purchased),
     (SELECT count(*) FROM public.allday_pack_sales_history h WHERE h.storefront_address = lower(p_wallet) AND h.purchased),
     (SELECT count(*) FROM public.allday_pack_sales_history h WHERE h.buyer_address = lower(p_wallet) AND h.purchased),
+    -- solana-lower: flow-only (superseded by 20261222060020, which keeps a base58 key as given)
     (SELECT count(*) FROM public.pack_rips r WHERE r.opener_address = lower(p_wallet) AND r.sealed_at > now() - interval '30 days'),
     (SELECT count(*) FROM public.golazos_pack_opens o WHERE o.opener_address = lower(p_wallet) AND o.opened_at > now() - interval '30 days'),
     (SELECT count(*) FROM public.pinnacle_pack_opens o WHERE o.opener_address = lower(p_wallet) AND o.opened_at > now() - interval '30 days'),

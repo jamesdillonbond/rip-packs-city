@@ -15,7 +15,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 ### 2026-12-21 · ~10:00 PM PT · Claude cloud chat · 🗄 migrations + 🖥 code — The quiet refresh asks "has anything changed?" before re-reading a list (Trevor: "Keep going")
 
 - **Found in Trevor's Chrome:** the ~9:05 PM refresh worked on `/dashboard/history` (second read at 130 s, 1.3 s) but on `/dashboard/packs` its re-read took 21 s and 503'd during the IO spell. The list stayed up as designed, but re-reading ~72k blocks every 2 minutes was the wrong cost.
-- **DB:** `get_wallet_activity_stamp(wallet)` (`20261222054843`, then `20261222055018` for a 30-day window; service_role only): index-only counts per source. 0.1 s on his wallet, 1.1 s cold on the largest one, disk busy.
+- **DB:** `get_wallet_activity_stamp(wallet)` (`20261222054843`, `20261222055018` for a 30-day window, `20261222060020` so a Candy address keeps its case; service_role only): index-only counts per source. 0.1 s on his wallet, 1.1 s cold on the largest one, disk busy.
 - **Code:** `probe=1` on `/api/wallet/pack-history` and `/api/wallet/transaction-history` (same ownership gate) returns the stamp; `lib/hooks/use-quiet-refresh.ts` reads the list only when it moved, and tries again next tick if that read fails.
 - **Trade-off:** a price or ask change alone no longer refreshes the open list; a reload does.
 - **Revert:** `git revert` the code commit after this ledger commit, then `DROP FUNCTION public.get_wallet_activity_stamp(text);`.
