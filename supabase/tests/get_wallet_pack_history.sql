@@ -282,6 +282,8 @@ DECLARE
   -- prices a sealed pack.
   v_want_pulls boolean := p_status IS NULL OR p_status IN ('all', 'ripped');
   v_want_held  boolean := p_status IS NULL OR p_status IN ('all', 'held');
+  -- v45: no search, tier or winners / losers filter: every row of the tab matches
+  v_unfiltered boolean := v_search IS NULL AND v_tier IS NULL AND v_outcome IS NULL;
   v_sync jsonb;
   -- Start of this wallet's most recent CLEAN full walk
   -- (pack_wallet_sync.last_clean_sync_at). Every pack that walk returned was
@@ -310,7 +312,29 @@ BEGIN
     INTO v_sync, v_sync_floor
     FROM public.pack_wallet_sync s WHERE s.wallet = v_wallet;
 
-  WITH buy_src AS (
+  WITH
+  -- v44: the lowest listed Top Shot Moment, read once and only when a Trade Ticket pack is reached (it was five scans)
+  ticket_min AS MATERIALIZED (
+    SELECT min(l.price_usd) AS usd FROM public.ts_listings l WHERE l.price_usd > 0
+  ),
+  -- v44: the wallet's own pull lists, each read once by wallet (they sit together on disk) instead of once per pack
+  own_values AS MATERIALIZED (
+    SELECT v.* FROM public.pack_open_pull_values v WHERE v.opener_address = v_wallet
+  ),
+  own_boxes AS MATERIALIZED (
+    SELECT DISTINCT ON (bx.collection_id, bx.pack_nft_id) bx.collection_id, bx.pack_nft_id, bx.box_pack_nft_id
+    FROM public.pack_box_contents bx WHERE bx.opener_address = v_wallet
+    ORDER BY bx.collection_id, bx.pack_nft_id, bx.box_pack_nft_id
+  ),
+  own_pulls AS MATERIALIZED (
+    SELECT pp.collection_id, pp.pack_nft_id, pp.nft_id
+    FROM public.pack_open_pulls pp WHERE v_want_pulls AND pp.opener_address = v_wallet
+  ),
+  own_bursts AS MATERIALIZED (
+    SELECT rr.collection_id, rr.burst_id, rr.nft_ids
+    FROM public.wallet_reconstructed_rips rr WHERE v_want_pulls AND rr.wallet = v_wallet
+  ),
+  buy_src AS (
     -- (1) on-chain, via pack-events-ingest: secondary ListingCompleted rows AND
     --     primary Withdraw/Mint rows (sale_price NULL on chain -> priced at retail below)
     SELECT pack_nft_id, collection_id, sale_price AS price, sale_currency AS currency,
@@ -534,12 +558,13 @@ BEGIN
     LEFT JOIN wallet_rips  wr ON wr.collection_id = d.collection_id AND wr.pack_nft_id = d.pack_nft_id
     LEFT JOIN buy_dist     bd ON bd.collection_id = d.collection_id AND bd.pack_nft_id = d.pack_nft_id
     LEFT JOIN sell_dist    sd ON sd.collection_id = d.collection_id AND sd.pack_nft_id = d.pack_nft_id
-    LEFT JOIN public.pack_nft_identity pi ON pi.collection_id = d.collection_id AND pi.pack_nft_id = d.pack_nft_id
-    LEFT JOIN public.pack_open_pull_values pov
-      ON pov.collection_id = d.collection_id AND pov.pack_nft_id = d.pack_nft_id AND pov.opener_address = v_wallet
+    -- v44 (2026-12-22): a reconstructed open has no pack NFT ('burst:…'), so no per-pack table can hold it: a NULL key
+    -- ends each of these index probes before it reads a block (2,776 of 4,337 rows on Trevor's wallet).
+    LEFT JOIN public.pack_nft_identity pi ON pi.collection_id = d.collection_id AND pi.pack_nft_id = CASE WHEN wr.rip_source IS DISTINCT FROM 'reconstructed' THEN d.pack_nft_id END
+    LEFT JOIN own_values pov ON pov.collection_id = d.collection_id AND pov.pack_nft_id = d.pack_nft_id
     LEFT JOIN LATERAL (
       SELECT h.dist_id FROM public.topshot_pack_sales_history h
-      WHERE d.collection_id = v_ts
+      WHERE d.collection_id = v_ts AND wr.rip_source IS DISTINCT FROM 'reconstructed'
         AND wr.dist_id IS NULL AND bd.dist_id IS NULL AND sd.dist_id IS NULL
         AND h.pack_nft_id = d.pack_nft_id AND h.dist_id IS NOT NULL
       UNION ALL
@@ -554,12 +579,7 @@ BEGIN
         AND h.pack_nft_id = d.pack_nft_id AND h.dist_id IS NOT NULL
       LIMIT 1
     ) hx ON true
-    LEFT JOIN LATERAL (
-      SELECT bx.box_pack_nft_id FROM public.pack_box_contents bx
-      WHERE bx.collection_id = d.collection_id AND bx.pack_nft_id = d.pack_nft_id
-        AND bx.opener_address = v_wallet
-      LIMIT 1
-    ) bxp ON true
+    LEFT JOIN own_boxes bxp ON bxp.collection_id = d.collection_id AND bxp.pack_nft_id = d.pack_nft_id
   ),
   -- 2026-10-11: status is decided by resolved's columns alone, so it is computed
   -- HERE and the rows a status filter will drop never reach enriched's per-row
@@ -596,15 +616,126 @@ BEGIN
       END AS status
     FROM resolved
   ),
+  tab_rows AS MATERIALIZED (
+    SELECT r.* FROM pre_status r
+    WHERE r.from_box IS NOT NULL
+       OR p_status IS NULL
+       OR p_status = 'all'
+       OR (p_status = 'sold_any' AND r.status IN ('flipped', 'sold'))
+       OR r.status = p_status
+  ),
+  -- v44 (2026-12-22): everything that is a fact about the DROP (title, tier, retail, ticket price, reward type,
+  -- start) is worked out once per drop, not once per pack: the metadata is stored out of line, so every pack
+  -- re-read it several times. `reconstructed` is part of the key because v42's researched price is for those only.
+  -- A pack with no drop finds no row here: no price, not a reward.
+  dist_info AS MATERIALIZED (
+    SELECT r.collection_id, r.dist_id, (r.rip_source IS NOT DISTINCT FROM 'reconstructed') AS reconstructed,
+           pd.title, pd.image_url, pd.metadata->>'tier' AS tier, pd.total_sealed, pd.total_opened,
+           rt.retail_usd, rt.ticket_usd, rt.is_reward, rt.is_box_extra, ds.drop_start
+    FROM (SELECT DISTINCT t.collection_id, t.dist_id,
+                 CASE WHEN t.rip_source = 'reconstructed' THEN t.rip_source END AS rip_source
+          FROM tab_rows t WHERE t.dist_id IS NOT NULL) r
+    LEFT JOIN public.pack_distributions pd
+      ON pd.dist_id = r.dist_id AND pd.collection_id = r.collection_id
+    -- 2026-09-26: retail in DOLLARS. Top Shot's pack_distributions.metadata
+    -- carries some prices in UFix64 units (x1e8: 109 dists, 371 primary buys
+    -- read as tens of millions of dollars); pack_retail_usd() normalises by the
+    -- estate's rule (>= 1,000,000 -> /1e8). All Day keeps its drop price in
+    -- allday_pack_supply.pack_price, where 0 is "not known", never "free".
+    LEFT JOIN public.allday_pack_supply aps
+      ON aps.dist_id = CASE WHEN r.collection_id = v_ad THEN r.dist_id END
+    -- v34 (2026-11-24, Trevor "make sure there are no gaps anywhere in this pack information"):
+    -- Dapper's own drop record (atlas_pack_market: retail, start, REWARD type) for the drops
+    -- pack_distributions / allday_pack_supply carry no price or type for (1,055 Top Shot dists
+    -- had no retail, e.g. every Nov-2026 Rookie Debut / Overtime / Tip-Off drop).
+    LEFT JOIN public.atlas_pack_market apm
+      ON apm.dist_id = r.dist_id
+     AND apm.product = CASE r.collection_id WHEN v_ts THEN 'nba' WHEN v_ad THEN 'nfl'
+                            WHEN v_gz THEN 'laliga' WHEN v_pin THEN 'disney' END
+    -- v42 (2026-12-14): a price RPC researched for a Top Shot drop Dapper's records carry none for
+    -- (topshot_dist_retail_research: online sources, or every priced sibling of the same series agreeing).
+    -- Read ONLY for a reconstructed open's estimated drop, whose cost is already labelled an estimate.
+    LEFT JOIN public.topshot_dist_retail_research rr
+      ON r.rip_source = 'reconstructed' AND r.collection_id = v_ts AND rr.dist_id = r.dist_id
+    -- 2026-09-26 (v12): an All Day distribution Dapper types REWARD cost the
+    -- wallet nothing -- $0, a known price. A price of 0 on any other type stays
+    -- unknown (internal holds like "Jan 29 hold" carry 0 too).
+    CROSS JOIN LATERAL (
+      SELECT CASE WHEN r.collection_id = v_ad AND pd.metadata->>'type' = 'REWARD' THEN 0::numeric
+                  WHEN r.collection_id = v_ad THEN COALESCE(NULLIF(aps.pack_price, 0), NULLIF(apm.retail_usd, 0))
+                  -- v34: Atlas's retail where the distribution record has none (never for a Trade Ticket pack)
+                  ELSE COALESCE(public.pack_retail_usd(pd.metadata->>'retail_price_usd', pd.title),
+                                CASE WHEN coalesce(pd.title, apm.title, '') !~* 'trade ticket'
+                                     THEN NULLIF(apm.retail_usd, 0) END,
+                                -- v42: the researched price, last
+                                rr.retail_usd) END AS retail_usd,
+             -- v30: a Top Shot Trade Ticket pack's price is its ticket count (retail_price_usd,
+             -- UFix64-normalised) x the lowest listed Top Shot moment -- Trevor's ticket value.
+             -- The min is uncorrelated (one InitPlan, run only when a ticket pack is reached).
+             CASE WHEN r.collection_id = v_ts AND pd.title ILIKE '%trade ticket%'
+                  THEN round(public.pack_retail_usd(pd.metadata->>'retail_price_usd')
+                             * (SELECT tm.usd FROM ticket_min tm), 2)
+             END AS ticket_usd,
+             coalesce((r.collection_id = v_ts
+                      AND pd.title !~* 'trade ticket'
+                      -- v32: any title naming a Reward (Crafting / Trade-In / Set / Challenge / My Top Fan /
+                      -- Rookie Revelation / Squad Goals ... Reward: 643 dists the v30 list missed), a
+                      -- Chaser pack or an Earnable pack, besides the v30 names. A Fast Break Booster /
+                      -- Roster Booster is SOLD (Top Shot store, $5-$10), so it is never a reward.
+                      -- v32: no retail guard -- a reward pack with a non-zero drop retail is still $0 unless
+                      -- bought on the secondary market (Trevor 6:56 PM PT; withdraws 20261115032000's guard).
+                      AND pd.title ~* '(fast break|\mreward|chaser|earnable|leaderboard|snapshot|favorite team snap)'
+                      AND pd.title !~* 'booster')
+                      -- v34: Top Shot airdrops / redemptions / giveaways, and any drop Dapper types REWARD
+                      OR (r.collection_id = v_ts
+                          AND coalesce(pd.title, apm.title, '') !~* '(trade ticket|booster)'
+                          AND (coalesce(pd.title, apm.title, '') ~* '(airdrop|redemption|giveaway|weighted draw|player''s choice|quest prize|daily prizing)'
+                               OR apm.dist_type = 'REWARD'
+                               -- v42: a drop the research found to be a reward ($0)
+                               OR rr.is_reward))
+                      -- v34: All Day -- a drop with no price that Dapper types REWARD (either record), whose
+                      -- title names a reward / bonus / challenge / airdrop / Playbook / free / makeup / claim /
+                      -- promo / gift pack, or that Atlas lists at $0 retail from 2024 on (Atlas's $0 is wrong
+                      -- for 14 paid 2022 drops, never after). A drop with a known price is never a reward.
+                      OR (r.collection_id = v_ad
+                          AND coalesce(aps.pack_price, 0) = 0
+                          AND coalesce(pd.title, apm.title, '') !~* 'trade-in'
+                          AND (pd.metadata->>'type' = 'REWARD' OR apm.dist_type = 'REWARD'
+                               OR coalesce(pd.title, apm.title, '') ~* '(reward|bonus|challenge|airdrop|playbook|\mfree\M|makeup|giveaway|claim|promo|gift)'
+                               OR (apm.retail_usd = 0 AND apm.start_time >= timestamptz '2024-01-01')))
+                      -- v34: Golazos / Pinnacle -- no price anywhere and a reward / giveaway / fandom title or REWARD type
+                      OR (r.collection_id IN (v_gz, v_pin)
+                          AND coalesce(public.pack_retail_usd(pd.metadata->>'retail_price_usd'), 0) = 0
+                          AND coalesce(apm.retail_usd, 0) = 0
+                          AND (apm.dist_type = 'REWARD'
+                               OR coalesce(pd.title, apm.title, '') ~* '(reward|bonus|challenge|airdrop|\mfree\M|giveaway|fandom|farewell|anniversary|promo|gift)')),
+                      false) AS is_reward,
+             -- v34: a box topper came with a box -- no price of its own, whether or not we hold the box's opening
+             coalesce(pd.title, apm.title, '') ~* 'box topper' AS is_box_extra
+    ) rt
+    -- 2026-09-26 (v12): an All Day drop's start from Dapper's own distribution
+    -- record (allday_drop_windows) where pack_distributions carries none -- 151
+    -- of 3,228 All Day distributions had start_time.
+    LEFT JOIN public.allday_drop_windows adw
+      ON adw.dist_id = CASE WHEN r.collection_id = v_ad THEN r.dist_id END
+    CROSS JOIN LATERAL (
+      SELECT COALESCE(
+               CASE WHEN pg_input_is_valid(pd.metadata->>'start_time', 'timestamptz')
+                    THEN (pd.metadata->>'start_time')::timestamptz END,
+               adw.start_time,
+               -- v34: Atlas's start (it carries placeholder 2122 dates on some Golazos drops)
+               CASE WHEN apm.start_time < now() + interval '1 year' THEN apm.start_time END) AS drop_start
+    ) ds
+  ),
   enriched AS (
     SELECT
       r.*,
-      COALESCE(pd.title, CASE WHEN r.rip_source = 'reconstructed'
+      COALESCE(di.title, CASE WHEN r.rip_source = 'reconstructed'
                               THEN r.collection_name || ' pack (no pack NFT, reconstructed)' END) AS pack_name,
-      pd.image_url          AS pack_image,
-      pd.metadata->>'tier'  AS pack_tier,
-      pd.total_sealed       AS dist_total_sealed,
-      pd.total_opened       AS dist_total_opened,
+      di.image_url          AS pack_image,
+      di.tier               AS pack_tier,
+      di.total_sealed       AS dist_total_sealed,
+      di.total_opened       AS dist_total_opened,
       rt.retail_usd,
       mt.minted_at AS minted_to_wallet_at,
       am.minted_at AS primary_minted_at,
@@ -645,85 +776,15 @@ BEGIN
         WHEN r.buy_price IS NULL THEN NULL
         ELSE r.buy_src
       END AS buy_price_source
-    FROM pre_status r
-    LEFT JOIN public.pack_distributions pd
-      ON pd.dist_id = r.dist_id AND pd.collection_id = r.collection_id
-    -- 2026-09-26: retail in DOLLARS. Top Shot's pack_distributions.metadata
-    -- carries some prices in UFix64 units (x1e8: 109 dists, 371 primary buys
-    -- read as tens of millions of dollars); pack_retail_usd() normalises by the
-    -- estate's rule (>= 1,000,000 -> /1e8). All Day keeps its drop price in
-    -- allday_pack_supply.pack_price, where 0 is "not known", never "free".
-    LEFT JOIN public.allday_pack_supply aps
-      ON r.collection_id = v_ad AND aps.dist_id = r.dist_id
-    -- v34 (2026-11-24, Trevor "make sure there are no gaps anywhere in this pack information"):
-    -- Dapper's own drop record (atlas_pack_market: retail, start, REWARD type) for the drops
-    -- pack_distributions / allday_pack_supply carry no price or type for (1,055 Top Shot dists
-    -- had no retail, e.g. every Nov-2026 Rookie Debut / Overtime / Tip-Off drop).
-    LEFT JOIN public.atlas_pack_market apm
-      ON apm.dist_id = r.dist_id
-     AND apm.product = CASE r.collection_id WHEN v_ts THEN 'nba' WHEN v_ad THEN 'nfl'
-                            WHEN v_gz THEN 'laliga' WHEN v_pin THEN 'disney' END
-    -- v42 (2026-12-14): a price RPC researched for a Top Shot drop Dapper's records carry none for
-    -- (topshot_dist_retail_research: online sources, or every priced sibling of the same series agreeing).
-    -- Read ONLY for a reconstructed open's estimated drop, whose cost is already labelled an estimate.
-    LEFT JOIN public.topshot_dist_retail_research rr
-      ON r.rip_source = 'reconstructed' AND r.collection_id = v_ts AND rr.dist_id = r.dist_id
-    -- 2026-09-26 (v12): an All Day distribution Dapper types REWARD cost the
-    -- wallet nothing -- $0, a known price. A price of 0 on any other type stays
-    -- unknown (internal holds like "Jan 29 hold" carry 0 too).
+    FROM tab_rows r
+    LEFT JOIN dist_info di
+      ON di.collection_id = r.collection_id AND di.dist_id = r.dist_id
+     AND di.reconstructed = (r.rip_source IS NOT DISTINCT FROM 'reconstructed')
     CROSS JOIN LATERAL (
-      SELECT CASE WHEN r.collection_id = v_ad AND pd.metadata->>'type' = 'REWARD' THEN 0::numeric
-                  WHEN r.collection_id = v_ad THEN COALESCE(NULLIF(aps.pack_price, 0), NULLIF(apm.retail_usd, 0))
-                  -- v34: Atlas's retail where the distribution record has none (never for a Trade Ticket pack)
-                  ELSE COALESCE(public.pack_retail_usd(pd.metadata->>'retail_price_usd', pd.title),
-                                CASE WHEN coalesce(pd.title, apm.title, '') !~* 'trade ticket'
-                                     THEN NULLIF(apm.retail_usd, 0) END,
-                                -- v42: the researched price, last
-                                rr.retail_usd) END AS retail_usd,
-             -- v30: a Top Shot Trade Ticket pack's price is its ticket count (retail_price_usd,
-             -- UFix64-normalised) x the lowest listed Top Shot moment -- Trevor's ticket value.
-             -- The min is uncorrelated (one InitPlan, run only when a ticket pack is reached).
-             CASE WHEN r.collection_id = v_ts AND pd.title ILIKE '%trade ticket%'
-                  THEN round(public.pack_retail_usd(pd.metadata->>'retail_price_usd')
-                             * (SELECT min(l.price_usd) FROM public.ts_listings l WHERE l.price_usd > 0), 2)
-             END AS ticket_usd,
-             coalesce((r.collection_id = v_ts
-                      AND pd.title !~* 'trade ticket'
-                      -- v32: any title naming a Reward (Crafting / Trade-In / Set / Challenge / My Top Fan /
-                      -- Rookie Revelation / Squad Goals ... Reward: 643 dists the v30 list missed), a
-                      -- Chaser pack or an Earnable pack, besides the v30 names. A Fast Break Booster /
-                      -- Roster Booster is SOLD (Top Shot store, $5-$10), so it is never a reward.
-                      -- v32: no retail guard -- a reward pack with a non-zero drop retail is still $0 unless
-                      -- bought on the secondary market (Trevor 6:56 PM PT; withdraws 20261115032000's guard).
-                      AND pd.title ~* '(fast break|\mreward|chaser|earnable|leaderboard|snapshot|favorite team snap)'
-                      AND pd.title !~* 'booster')
-                      -- v34: Top Shot airdrops / redemptions / giveaways, and any drop Dapper types REWARD
-                      OR (r.collection_id = v_ts
-                          AND coalesce(pd.title, apm.title, '') !~* '(trade ticket|booster)'
-                          AND (coalesce(pd.title, apm.title, '') ~* '(airdrop|redemption|giveaway|weighted draw|player''s choice|quest prize|daily prizing)'
-                               OR apm.dist_type = 'REWARD'
-                               -- v42: a drop the research found to be a reward ($0)
-                               OR rr.is_reward))
-                      -- v34: All Day -- a drop with no price that Dapper types REWARD (either record), whose
-                      -- title names a reward / bonus / challenge / airdrop / Playbook / free / makeup / claim /
-                      -- promo / gift pack, or that Atlas lists at $0 retail from 2024 on (Atlas's $0 is wrong
-                      -- for 14 paid 2022 drops, never after). A drop with a known price is never a reward.
-                      OR (r.collection_id = v_ad
-                          AND coalesce(aps.pack_price, 0) = 0
-                          AND coalesce(pd.title, apm.title, '') !~* 'trade-in'
-                          AND (pd.metadata->>'type' = 'REWARD' OR apm.dist_type = 'REWARD'
-                               OR coalesce(pd.title, apm.title, '') ~* '(reward|bonus|challenge|airdrop|playbook|\mfree\M|makeup|giveaway|claim|promo|gift)'
-                               OR (apm.retail_usd = 0 AND apm.start_time >= timestamptz '2024-01-01')))
-                      -- v34: Golazos / Pinnacle -- no price anywhere and a reward / giveaway / fandom title or REWARD type
-                      OR (r.collection_id IN (v_gz, v_pin)
-                          AND coalesce(public.pack_retail_usd(pd.metadata->>'retail_price_usd'), 0) = 0
-                          AND coalesce(apm.retail_usd, 0) = 0
-                          AND (apm.dist_type = 'REWARD'
-                               OR coalesce(pd.title, apm.title, '') ~* '(reward|bonus|challenge|airdrop|\mfree\M|giveaway|fandom|farewell|anniversary|promo|gift)')),
-                      false) AS is_reward,
-             -- v34: a box topper came with a box -- no price of its own, whether or not we hold the box's opening
-             coalesce(pd.title, apm.title, '') ~* 'box topper' AS is_box_extra
+      SELECT di.retail_usd, di.ticket_usd,
+             coalesce(di.is_reward, false) AS is_reward, coalesce(di.is_box_extra, false) AS is_box_extra
     ) rt
+    CROSS JOIN LATERAL (SELECT di.drop_start) ds
     -- A pack with no buy row we hold is priced at its drop's retail ONLY when it
     -- was acquired inside that drop's sale window -- from 1 day before the
     -- drop's start_time to 30 days after (the acquisition is Dapper's index
@@ -734,19 +795,6 @@ BEGIN
     -- on record: rewards, not retail) stays NULL, as does any drop with no
     -- start_time. A transfer inside the window would read the same. Never a
     -- reconstructed rip (no distribution).
-    -- 2026-09-26 (v12): an All Day drop's start from Dapper's own distribution
-    -- record (allday_drop_windows) where pack_distributions carries none -- 151
-    -- of 3,228 All Day distributions had start_time.
-    LEFT JOIN public.allday_drop_windows adw
-      ON r.collection_id = v_ad AND adw.dist_id = r.dist_id
-    CROSS JOIN LATERAL (
-      SELECT COALESCE(
-               CASE WHEN pg_input_is_valid(pd.metadata->>'start_time', 'timestamptz')
-                    THEN (pd.metadata->>'start_time')::timestamptz END,
-               adw.start_time,
-               -- v34: Atlas's start (it carries placeholder 2122 dates on some Golazos drops)
-               CASE WHEN apm.start_time < now() + interval '1 year' THEN apm.start_time END) AS drop_start
-    ) ds
     -- 2026-09-26 (v11): ... OR Dapper MINTED the pack into this wallet at the
     -- instant its index says the wallet acquired it (pack_nft_mints, read from
     -- Flow's PackNFT.Minted). A pack minted in never passed through a
@@ -766,9 +814,8 @@ BEGIN
     ) wa
     LEFT JOIN LATERAL (
       SELECT m.minted_at FROM public.pack_nft_mints m
-       WHERE r.collection_id = v_ts
-         AND m.collection_id = r.collection_id AND m.pack_nft_id = r.pack_nft_id
-         AND wa.at IS NOT NULL
+       WHERE m.collection_id = r.collection_id
+         AND m.pack_nft_id = CASE WHEN r.collection_id = v_ts AND wa.at IS NOT NULL THEN r.pack_nft_id END
          AND abs(extract(epoch FROM m.minted_at - wa.at)) <= 2
     ) mt ON true
     -- 2026-09-28 (v15): an All Day pack's mint in Dapper's index
@@ -783,7 +830,7 @@ BEGIN
     -- acquired inside a window their mint precedes.
     LEFT JOIN LATERAL (
       SELECT public.allday_pack_primary_minted_at(r.pack_nft_id, v_wallet, LEAST(r.sold_at, r.ripped_at)) AS minted_at
-       WHERE r.collection_id = v_ad AND NOT r.has_buy
+       WHERE r.collection_id = v_ad AND NOT r.has_buy AND r.rip_source IS DISTINCT FROM 'reconstructed'
     ) am ON true
     CROSS JOIN LATERAL (
       SELECT coalesce(r.dist_id IS NOT NULL
@@ -812,11 +859,6 @@ BEGIN
                           BETWEEN ds.drop_start - interval '1 day' AND ds.drop_start + interval '30 days')
                    OR mt.minted_at IS NOT NULL), false) AS inferable
     ) inf
-    WHERE r.from_box IS NOT NULL
-       OR p_status IS NULL
-       OR p_status = 'all'
-       OR (p_status = 'sold_any' AND r.status IN ('flipped', 'sold'))
-       OR r.status = p_status
   ),
   classified AS (
     SELECT * FROM enriched
@@ -884,8 +926,7 @@ BEGIN
   pull_list AS (
     SELECT f.collection_id, f.pack_nft_id, pp.nft_id
     FROM filtered f
-    JOIN public.pack_open_pulls pp
-      ON pp.collection_id = f.collection_id AND pp.pack_nft_id = f.pack_nft_id AND pp.opener_address = v_wallet
+    JOIN own_pulls pp ON pp.collection_id = f.collection_id AND pp.pack_nft_id = f.pack_nft_id
     WHERE v_want_pulls AND f.status = 'ripped'
     UNION
     SELECT f.collection_id, f.pack_nft_id, a.moment_nft_id
@@ -905,8 +946,7 @@ BEGIN
     UNION
     SELECT f.collection_id, f.pack_nft_id, x.nft_id
     FROM filtered f
-    JOIN public.wallet_reconstructed_rips rr
-      ON rr.wallet = v_wallet AND rr.collection_id = f.collection_id AND rr.burst_id = f.pack_nft_id
+    JOIN own_bursts rr ON rr.collection_id = f.collection_id AND rr.burst_id = f.pack_nft_id
     CROSS JOIN LATERAL unnest(rr.nft_ids) AS x(nft_id)
     WHERE v_want_pulls AND f.status = 'ripped' AND f.rip_source = 'reconstructed'
   ),
@@ -916,6 +956,15 @@ BEGIN
   -- are counted, never summed as $0.
   -- MATERIALIZED: computed once. Inlined, the planner re-ran it per joined row (measured
   -- 2026-11-13 on a 422-pack wallet: +750 ms on a Unopened read, +73 ms materialized).
+  -- v44 (2026-12-22): the wallet's rows for those moments are read in ONE pass over its (wallet, collection, moment)
+  -- index, the ids handed over as a sorted array per collection, instead of one descent per pull (45,155 -> 8,277
+  -- blocks on a 4,337-pack wallet).
+  held_moments AS MATERIALIZED (
+    SELECT w.collection_id, w.moment_id, w.fmv_usd
+    FROM (SELECT pl.collection_id, array_agg(DISTINCT pl.nft_id) AS ids FROM pull_list pl GROUP BY 1) k
+    JOIN public.wallet_moments_cache w
+      ON w.wallet_address = v_wallet AND w.collection_id = k.collection_id AND w.moment_id = ANY (k.ids)
+  ),
   held_pulls AS MATERIALIZED (
     SELECT pl.collection_id, pl.pack_nft_id,
            count(*)::int           AS pulls_listed,
@@ -923,8 +972,10 @@ BEGIN
            count(w.fmv_usd)::int   AS pulls_held_priced,
            sum(w.fmv_usd)          AS held_fmv_sum
     FROM pull_list pl
-    LEFT JOIN public.wallet_moments_cache w
-      ON w.wallet_address = v_wallet AND w.collection_id = pl.collection_id AND w.moment_id = pl.nft_id
+    -- FULL, not LEFT, on purpose: every held_moments row came from pull_list, so the rows are the same, and a FULL
+    -- join cannot run as a nested loop. The planner guesses 1 row here and, as a LEFT join, compared every pull with
+    -- every held moment (12 s).
+    FULL JOIN held_moments w ON w.collection_id = pl.collection_id AND w.moment_id = pl.nft_id
     GROUP BY 1, 2
   ),
   -- v27: a SEALED pack's value, one rule for the row and the tab total: the live floor
@@ -1054,13 +1105,15 @@ BEGIN
        OR (v_outcome = 'down' AND n.buy_usd > 0 AND n.n_sort_pl < 0)
   ),
   -- v38: the tab's metrics follow the filters -- the same held / pull rows, cut to the matched packs.
+  -- v45 (2026-12-22): with no filter on, matched IS the tab, so there is nothing to cut; with one on, a hashed IN. The
+  -- EXISTS it replaces compared every sealed pack with every matched row (3,276 x 5,143: 12 s of CPU on one wallet).
   held_valued_m AS (
     SELECT hv.* FROM held_valued hv
-    WHERE EXISTS (SELECT 1 FROM matched m WHERE m.collection_id = hv.collection_id AND m.pack_nft_id = hv.pack_nft_id)
+    WHERE v_unfiltered OR (hv.collection_id, hv.pack_nft_id) IN (SELECT m.collection_id, m.pack_nft_id FROM matched m)
   ),
   held_pulls_m AS (
     SELECT hp.* FROM held_pulls hp
-    WHERE EXISTS (SELECT 1 FROM matched m WHERE m.collection_id = hp.collection_id AND m.pack_nft_id = hp.pack_nft_id)
+    WHERE v_unfiltered OR (hp.collection_id, hp.pack_nft_id) IN (SELECT m.collection_id, m.pack_nft_id FROM matched m)
   ),
   -- v27: the tab's own metrics over EVERY row of the filter (the page is 25). Every
   -- sum is paired with how many rows it covers; an unknown never counts as 0.

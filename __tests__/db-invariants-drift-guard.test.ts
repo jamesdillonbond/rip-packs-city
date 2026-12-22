@@ -1199,7 +1199,9 @@ const PINS = [
     // v39 (2026-11-26, Trevor "Yes do that"): winners / losers count only packs with a cost above $0.
     // v40 (2026-11-26): p_sort held_desc / held_asc -- opened packs by the pulls still held, at wallet FMV.
     // v43 (2026-12-21, Trevor: sold packs slow to show): marketplace buys / sales dated by sold_at, not the listing.
-    migration: "supabase/migrations/20261222033901_audit_20261221_pack_sales_sold_at.sql",
+    // v44 (2026-12-22, Trevor "Yes" to the Pack history rework): same answer, drop facts and own lists read once each.
+    // v45 (2026-12-22): the tab totals' EXISTS against matched was a nested loop; skipped with no filter, hashed with one.
+    migration: "supabase/migrations/20261222144826_audit_20261222_pack_history_tab_totals_hash_the_matched_rows.sql",
   },
   {
     // Added 2026-09-18 with the sibling above: the hero totals (packs_sold,
