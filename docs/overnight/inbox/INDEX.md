@@ -1,4 +1,4 @@
-# Inbox index — 804 live filings
+# Inbox index — 805 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,8 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-22 — 1 filing
+## 2026-12-22 — 2 filings
 
+- [Claude Code 12-21 5:26 PM PT — wallet-intel whale wallet: the 8 s → 25 s budget shipped, but the 52k-Moment wallet still 500ed at 25.5 s inside the IO spell; re-check after ~8 PM PT, precompute if it fails on a quiet minute](2026-12-22T0126Z-claude-code-wallet-intel-whale-recheck-outside-the-io-spell.md)
 - [Claude Code 12-21 4:20 PM PT — job 303 deadlocks sized: 5 in 7 days (0.5 %), all on wmc inside refresh_wmc_fmv_changed, each rolled back whole and re-run 10 min later; no change, counterparty unrecorded](2026-12-22T0020Z-claude-code-job-303-deadlocks-sized-self-healing-no-change.md)
 
 ## 2026-12-21 — 5 filings
