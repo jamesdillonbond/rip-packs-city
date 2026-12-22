@@ -73,7 +73,7 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
 
   return (
     <div>
-      <nav aria-label="Game" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+      <nav aria-label="Game" style={{ ...chipRow, marginBottom: 10 }}>
         {games.map((g) =>
           onGame ? (
             <button key={g} aria-pressed={g === board.game} onClick={() => onGame(g)} style={chip(g === board.game)}>
@@ -95,14 +95,14 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
         <>
           {server ? (
             <>
-              <nav aria-label="View" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
+              <nav aria-label="View" style={{ ...chipRow, marginBottom: 6 }}>
                 {SORTS.map((s) => (
                   <Link key={s.key} href={href({ sort: s.key })} aria-current={sort === s.key ? "page" : undefined} style={chip(sort === s.key)}>
                     {s.label}
                   </Link>
                 ))}
               </nav>
-              <nav aria-label="Product type" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+              <nav aria-label="Product type" style={{ ...chipRow, marginBottom: 8 }}>
                 <Link href={href({ type: "all" })} aria-current={type === "all" ? "page" : undefined} style={chip(type === "all")}>All</Link>
                 {types.map((t) => (
                   <Link key={t} href={href({ type: t })} aria-current={type === t ? "page" : undefined} style={chip(type === t)}>
@@ -138,7 +138,7 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
           ) : null}
           <ul data-testid="sealed-rows" style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
             {visible.map((r) => (
-              <li key={r.product_id} style={{ display: "grid", gridTemplateColumns: "56px minmax(0,1fr) auto", gap: 10, alignItems: "center", background: "var(--rpc-surface)", border: "1px solid var(--rpc-border-subtle)", borderRadius: 8, padding: 8 }}>
+              <li key={r.product_id} style={{ position: "relative", display: "grid", gridTemplateColumns: "56px minmax(0,1fr) auto", gap: 10, alignItems: "center", background: "var(--rpc-surface)", border: "1px solid var(--rpc-border-subtle)", borderRadius: 8, padding: 8 }}>
                 <div style={{ width: 56, height: 56, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--rpc-black)", borderRadius: 6, overflow: "hidden" }}>
                   {r.image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -148,7 +148,11 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: 14, color: "var(--rpc-text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {r.tcgplayer_url ? (
-                      <a href={r.tcgplayer_url} target="_blank" rel="noopener noreferrer nofollow" style={{ color: "inherit", textDecoration: "none" }}>{r.name}</a>
+                      <a href={r.tcgplayer_url} target="_blank" rel="noopener noreferrer nofollow" style={{ color: "inherit", textDecoration: "none" }}>
+                        {r.name}
+                        {/* the whole row is the tap target (a 17 px name line was too small on a phone) */}
+                        <span aria-hidden="true" style={{ position: "absolute", inset: 0, borderRadius: 8 }} />
+                      </a>
                     ) : r.name}
                   </div>
                   <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -184,10 +188,15 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
   )
 }
 
+/** One scrolling line of chips instead of three wrapped rows: on a 320 px phone the wrapped controls filled the first screen. */
+const chipRow: React.CSSProperties = { display: "flex", flexWrap: "nowrap", gap: 6, overflowX: "auto", WebkitOverflowScrolling: "touch", scrollbarWidth: "thin", paddingBottom: 2 }
+
 const muted: React.CSSProperties = { fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-muted)" }
 
 function chip(active: boolean): React.CSSProperties {
   return {
+    flexShrink: 0,
+    whiteSpace: "nowrap",
     padding: "6px 12px",
     borderRadius: 999,
     border: `1px solid ${active ? "var(--rpc-red)" : "var(--rpc-border)"}`,

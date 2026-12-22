@@ -40,6 +40,15 @@ describe("/sealed while off", () => {
     await mod.default({ searchParams: Promise.resolve({ game: "riftbound", sort: "x", type: "deck" }) })
     expect(fetchSpy).toHaveBeenCalledWith("riftbound", undefined, { view: "spread", type: null })
   })
+  it("each launched game is its own canonical; the default game is /sealed; view and type params are stripped", async () => {
+    process.env.SEALED_BOARD_PUBLIC = "1"
+    statusSpy.mockResolvedValue({ ok: true, launched: ["pokemon", "magic"], byGame: {} })
+    const mod = await import("@/app/sealed/page")
+    const first = await mod.generateMetadata({ searchParams: Promise.resolve({ game: "pokemon" }) })
+    expect(String(first.alternates?.canonical)).toMatch(/\/sealed$/)
+    const magic = await mod.generateMetadata({ searchParams: Promise.resolve({ game: "magic", sort: "below", type: "etb" } as never) })
+    expect(String(magic.alternates?.canonical)).toMatch(/\/sealed\?game=magic$/)
+  })
   it("when on, 404s if no game clears the bar or the coverage read fails (fail closed)", async () => {
     process.env.SEALED_BOARD_PUBLIC = "1"
     const mod = await import("@/app/sealed/page")

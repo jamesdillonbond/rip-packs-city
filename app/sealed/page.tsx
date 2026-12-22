@@ -33,14 +33,17 @@ export async function generateMetadata(props: { searchParams: Promise<{ game?: s
   if (!isSealedBoardPublic()) return { robots: { index: false, follow: false } }
   const picked = await pickGame((await props.searchParams).game)
   if (!picked) return { robots: { index: false, follow: false } }
-  const { game } = picked
+  const { game, launched } = picked
+  // Each game is its own page (its own title and rows), so a non-default game is its own canonical; the view and
+  // type params (?sort=, ?type=) are re-orderings of the same products and stay stripped.
+  const url = game === launched[0] ? `${SITE}/sealed` : `${SITE}/sealed?game=${game}`
   const title = `${SEALED_GAME_LABEL[game]} sealed product prices vs MSRP`
   const description = `Booster boxes, Elite Trainer Boxes and bundles: today's market price, the launch price and how it has moved, read nightly.`
   return {
     title,
     description,
-    alternates: { canonical: `${SITE}/sealed` },
-    openGraph: { ...OG_INHERITED, title, description, url: `${SITE}/sealed`, siteName: "Rip Packs City", type: "website", images: [{ url: `${SITE}/api/og/sealed`, width: 1200, height: 630, alt: "Sealed: market vs MSRP — Rip Packs City" }] },
+    alternates: { canonical: url },
+    openGraph: { ...OG_INHERITED, title, description, url, siteName: "Rip Packs City", type: "website", images: [{ url: `${SITE}/api/og/sealed`, width: 1200, height: 630, alt: "Sealed: market vs MSRP — Rip Packs City" }] },
     twitter: { ...TWITTER_INHERITED, title, description, images: [`${SITE}/api/og/sealed`] },
   }
 }
