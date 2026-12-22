@@ -332,7 +332,6 @@ export async function GET(req: NextRequest) {
       p_tier: tierFilter || null,
     }
     if (collectionId) rpcParams.p_collection_id = collectionId
-    console.log("[collection-moments] calling RPC with:", JSON.stringify(rpcParams))
 
     const pageDb = supabaseAdmin as any
     const { data, error: rpcError } = await (candyProperty
@@ -342,8 +341,6 @@ export async function GET(req: NextRequest) {
           p_tier: tierFilter || null,
         })
       : pageDb.rpc("get_wallet_moments_with_fmv", rpcParams))
-
-    console.log("[collection-moments] RPC result data type:", typeof data, "isArray:", Array.isArray(data), "data:", JSON.stringify(data)?.slice(0, 200))
 
     if (rpcError) {
       console.log("[collection-moments] RPC error:", JSON.stringify(rpcError))
