@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 ~8:44 PM PT — /sealed product page: back link and TCGplayer button are 44 px tap targets
+- **Code only:** `app/sealed/[id]/page.tsx` (the phone sweep measured the back link 14 px and the button 42 px tall; "More from this set" rows already 44). Verified live: sitemap segment 12 serves 2,883 product URLs (8 sampled render 200 signed-out) and "More from this set" renders. Revert: revert this commit.
+
 ### 2026-12-21 ~8:40 PM PT — /sealed product pages: "More from this set"
 - **DB (applied):** `get_sealed_set_siblings(uuid)` (20261222043047; SECDEF, service_role only) and its re-order (20261222043110): the set's other board-type products, latest price within 4 days, single products before cases, at most 12. Revert: `DROP FUNCTION public.get_sealed_set_siblings(uuid);` (after the code revert).
 - **Code:** `fetchSealedSetSiblings` in `lib/sealed/product-history.ts` (verified-MSRP only, no % for pre-orders, failed read = `{ok:false}`); `app/sealed/[id]/page.tsx` renders the linked list, or "could not be loaded just now" when the read fails. Tests in sealed-product-page / sealed-product-route-gating. Revert: revert this commit.
