@@ -6,7 +6,7 @@ import { OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo"
 import SealedPriceChart from "@/components/sealed/SealedPriceChart"
 import { PRODUCT_TYPE_LABEL, PUBLIC_PRODUCT_TYPES } from "@/lib/sealed/public-board-shape"
 import { fetchSealedLaunchStatusCached, isSealedBoardPublic } from "@/lib/sealed/public-board"
-import { fetchSealedProductPage, isSealedProductId, largerImage, type SealedProductPage } from "@/lib/sealed/product-history"
+import { fetchSealedProductPage, fetchSealedSetSiblings, isSealedProductId, largerImage, type SealedProductPage } from "@/lib/sealed/product-history"
 import { SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
 
 // /sealed/<product id> — one sealed product: its TCGplayer market price history (our nightly reads), its launch
@@ -78,6 +78,7 @@ export default async function SealedProductRoute(props: { params: Promise<{ id: 
   const { product, points, summary: s } = r.page
   const latest = s.latest
   const recent = points.slice(-10).reverse()
+  const siblings = await fetchSealedSetSiblings(product.id)
   return (
     <main style={{ maxWidth: 960, margin: "0 auto", padding: "32px 16px 80px" }}>
       <Link href={back} style={{ ...muted, color: "var(--rpc-text-secondary)", textDecoration: "none" }}>← {SEALED_GAME_LABEL[r.game]} sealed</Link>
@@ -158,6 +159,36 @@ export default async function SealedProductRoute(props: { params: Promise<{ id: 
           </tbody>
         </table>
       ) : null}
+
+      {siblings.ok ? (
+        siblings.rows.length ? (
+          <section data-testid="sealed-set-siblings" aria-labelledby="sealed-set-siblings-h" style={{ marginBottom: 18 }}>
+            <h2 id="sealed-set-siblings-h" style={{ fontFamily: "var(--font-display)", fontSize: 18, margin: "0 0 8px", color: "var(--rpc-text-primary)" }}>More from {product.set}</h2>
+            <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+              {siblings.rows.map((o) => (
+                <li key={o.id} style={{ borderTop: "1px solid var(--rpc-border-subtle)" }}>
+                  <Link href={`/sealed/${o.id}`} prefetch={false} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 2px", textDecoration: "none", color: "var(--rpc-text-secondary)", minHeight: 44 }}>
+                    {o.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={o.image_url} alt="" width={36} height={36} loading="lazy" style={{ objectFit: "contain", flexShrink: 0 }} />
+                    ) : null}
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: "block", color: "var(--rpc-text-primary)", fontSize: 13, lineHeight: 1.3 }}>{o.name}</span>
+                      <span style={{ ...muted, fontSize: 11 }}>{PRODUCT_TYPE_LABEL[o.product_type] ?? "Sealed"}{o.msrp_usd != null ? ` · MSRP ${usd(o.msrp_usd)}` : ""}</span>
+                    </span>
+                    <span style={{ textAlign: "right", fontFamily: "var(--font-mono)", fontSize: 13, flexShrink: 0 }}>
+                      <span style={{ display: "block", color: "var(--rpc-text-primary)" }}>{usd(o.market_usd)}</span>
+                      {o.vs_msrp_pct != null ? <span style={{ ...muted, fontSize: 11 }}>{pct(o.vs_msrp_pct)} vs MSRP</span> : null}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null
+      ) : (
+        <p data-testid="sealed-set-siblings-unavailable" style={{ ...muted, marginBottom: 18 }}>The other products in {product.set} could not be loaded just now.</p>
+      )}
 
       {product.tcgplayer_url ? (
         <a href={product.tcgplayer_url} target="_blank" rel="noopener noreferrer nofollow" style={{ display: "inline-block", padding: "10px 16px", borderRadius: 999, border: "1px solid var(--rpc-border)", color: "var(--rpc-text-primary)", fontFamily: "var(--font-mono)", fontSize: 13, textDecoration: "none" }}>

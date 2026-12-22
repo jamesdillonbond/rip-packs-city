@@ -142,3 +142,59 @@ export async function fetchSealedProductPage(id: string, db: any = supabaseAdmin
     return { ok: false, reason: "read_failed" }
   }
 }
+
+export type SealedSibling = {
+  id: string
+  name: string
+  product_type: string
+  image_url: string | null
+  market_usd: number
+  msrp_usd: number | null
+  /** Market vs a verified MSRP; null for a pre-order or with no MSRP on file. */
+  vs_msrp_pct: number | null
+}
+export type SealedSiblings = { ok: true; rows: SealedSibling[] } | { ok: false }
+
+/**
+ * "More from this set" (2026-12-21): the set's other board-type products, latest price each (get_sealed_set_siblings:
+ * single products before cases, at most 12). Same rules as the board — an MSRP only from a verified source, no % for a
+ * pre-order. A failed read is `{ok:false}` so the page can say so; it never turns into "nothing else in this set".
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function fetchSealedSetSiblings(id: string, db: any = supabaseAdmin, today: string = todayPt()): Promise<SealedSiblings> {
+  if (!isSealedProductId(id)) return { ok: true, rows: [] }
+  try {
+    const res = await withBoardBudget(
+      Promise.resolve(db.rpc("get_sealed_set_siblings", { p_product_id: id })) as Promise<{ data: unknown; error: { message: string } | null }>,
+      "sealed_set_siblings",
+      8_000,
+      "sealed/",
+    )
+    if (res.error || !Array.isArray(res.data)) {
+      console.error("[sealed] set siblings read", res.error?.message ?? "not an array")
+      return { ok: false }
+    }
+    const rows: SealedSibling[] = []
+    for (const r of res.data as Record<string, unknown>[]) {
+      const market = sealedNum(r.market_usd)
+      if (!isSealedProductId(String(r.id ?? "")) || market == null || market <= 0) continue
+      const m = isVerifiedMsrpSource(r.msrp_source) ? sealedNum(r.msrp_usd) : null
+      const msrp = m != null && m > 0 ? m : null
+      const released = typeof r.group_published_on === "string" ? r.group_published_on.slice(0, 10) : null
+      const preorder = released != null && released > today
+      rows.push({
+        id: String(r.id),
+        name: String(r.name ?? ""),
+        product_type: String(r.product_type ?? "other"),
+        image_url: typeof r.image_url === "string" ? r.image_url : null,
+        market_usd: market,
+        msrp_usd: msrp,
+        vs_msrp_pct: msrp != null && !preorder ? ((market - msrp) / msrp) * 100 : null,
+      })
+    }
+    return { ok: true, rows }
+  } catch (e) {
+    console.error("[sealed] set siblings bound", e instanceof Error ? e.message : e)
+    return { ok: false }
+  }
+}

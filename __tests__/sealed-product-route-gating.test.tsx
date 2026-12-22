@@ -6,6 +6,7 @@ import { describe, it, expect, vi, afterEach } from "vitest"
 const ID = "11111111-2222-3333-4444-555555555555"
 const pageSpy = vi.fn()
 const statusSpy = vi.fn()
+const siblingsSpy = vi.fn(async () => ({ ok: true, rows: [] }))
 vi.mock("@/lib/sealed/public-board", async (orig) => ({
   ...(await orig<typeof import("@/lib/sealed/public-board")>()),
   fetchSealedLaunchStatusCached: (...a: unknown[]) => statusSpy(...a),
@@ -13,6 +14,7 @@ vi.mock("@/lib/sealed/public-board", async (orig) => ({
 vi.mock("@/lib/sealed/product-history", async (orig) => ({
   ...(await orig<typeof import("@/lib/sealed/product-history")>()),
   fetchSealedProductPage: (...a: unknown[]) => pageSpy(...a),
+  fetchSealedSetSiblings: (...a: unknown[]) => siblingsSpy(...(a as [])),
 }))
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND") } }))
 
@@ -52,5 +54,21 @@ describe("/sealed/<id> gating", () => {
     pageSpy.mockResolvedValue({ ok: false, reason: "read_failed" })
     const { renderToStaticMarkup } = await import("react-dom/server")
     expect(renderToStaticMarkup(await run())).toContain("sealed-product-unavailable")
+  })
+  it("More from this set: links each product, and a failed read SAYS so — never an empty section (2026-12-21)", async () => {
+    process.env.SEALED_BOARD_PUBLIC = "1"
+    statusSpy.mockResolvedValue({ ok: true, launched: ["lorcana"], byGame: {} })
+    pageSpy.mockResolvedValue(ok("lorcana"))
+    const { renderToStaticMarkup } = await import("react-dom/server")
+    const OTHER = "99999999-2222-3333-4444-555555555555"
+    siblingsSpy.mockResolvedValueOnce({ ok: true, rows: [{ id: OTHER, name: "Set Booster Bundle", product_type: "booster_bundle", image_url: null, market_usd: 80, msrp_usd: 49.99, vs_msrp_pct: 60.03 }] } as never)
+    const html = renderToStaticMarkup(await run())
+    expect(html).toContain("sealed-set-siblings")
+    expect(html).toContain(`/sealed/${OTHER}`)
+    expect(html).toContain("+60.0% vs MSRP")
+    siblingsSpy.mockResolvedValueOnce({ ok: false } as never)
+    const failed = renderToStaticMarkup(await run())
+    expect(failed).toContain("sealed-set-siblings-unavailable")
+    expect(failed).not.toContain('data-testid="sealed-set-siblings"')
   })
 })

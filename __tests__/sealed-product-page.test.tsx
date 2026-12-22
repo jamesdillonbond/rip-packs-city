@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { summarizeSealedHistory, fetchSealedProductPage, isSealedProductId, largerImage } from "@/lib/sealed/product-history"
+import { summarizeSealedHistory, fetchSealedProductPage, fetchSealedSetSiblings, isSealedProductId, largerImage } from "@/lib/sealed/product-history"
 import { sealedChartGeometry } from "@/components/sealed/SealedPriceChart"
 
 // /sealed/<id> (2026-12-21): one product's price history. A failed read is read_failed (never an empty chart);
@@ -87,3 +87,25 @@ describe("SealedPriceChart render", () => {
     cleanup()
   })
 })
+
+describe("fetchSealedSetSiblings (2026-12-21)", () => {
+  const rpcDb = (data: unknown, error: unknown = null) => ({ rpc: async () => ({ data, error }) })
+  const row = { id: "99999999-2222-3333-4444-555555555555", name: "Bundle", product_type: "booster_bundle", image_url: null, market_usd: "80", msrp_usd: "49.99", msrp_source: "verified 2026-12-20: PHD", group_published_on: "2025-08-29" }
+  it("a failed read is {ok:false}, never an empty list", async () => {
+    expect(await fetchSealedSetSiblings(ID, rpcDb(null, { message: "boom" }))).toEqual({ ok: false })
+    expect(await fetchSealedSetSiblings(ID, { rpc: async () => { throw new Error("x") } })).toEqual({ ok: false })
+  })
+  it("MSRP only from a verified source; no % for a pre-order; unusable rows dropped", async () => {
+    const r = await fetchSealedSetSiblings(ID, rpcDb([
+      row,
+      { ...row, id: "99999999-2222-3333-4444-555555555556", msrp_source: "UNVERIFIED guess" },
+      { ...row, id: "99999999-2222-3333-4444-555555555557", group_published_on: "2027-01-30" },
+      { ...row, id: "bad", market_usd: "5" },
+      { ...row, id: "99999999-2222-3333-4444-555555555558", market_usd: null },
+    ]), "2026-12-21")
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.rows.map((x) => [x.msrp_usd, x.vs_msrp_pct == null ? null : Number(x.vs_msrp_pct.toFixed(1))])).toEqual([[49.99, 60], [null, null], [49.99, null]])
+  })
+})
+
