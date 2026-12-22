@@ -30,3 +30,10 @@ Run: `rpc-daytime-monitor`, cloud clone at `7aeb32c7` (CI green, production depl
 - **Correlation:** the jump matches the Golazos chain opens lane, which went live at 4:19 PM PT and was moved to every 20 seconds at 4:48 PM PT (ledger). That entry measured 0 throttled for the lane itself. The 429s may belong to another `/v1/events` caller that now shares the per-second budget.
 - **Risk read:** low today (4 of ~8,000), but this is the per-second ceiling on a shared endpoint that other Flow lanes depend on.
 - **Suggested action:** watch, do not revert. Over the next 24 h, attribute 429s by path and caller. Check whether the Golazos lane's 20-second bursts line up with them, and confirm the other `/v1/events` lanes (sales indexers, pack hydrators) have not lost throughput. If 429s grow, stagger the lane's dispatch within the tick rather than slowing it.
+
+## ✅ Item 2 CLOSED 2026-12-21 ~4:14 PM PT (Claude Code cloud) — the volume was the backlog, and it has drained
+
+- `pg_net_request_log` for `rest-mainnet.onflow.org` `/v1/events`, by PT hour: ~7,400 calls/hour from 5 PM to 8 PM PT 12-20, 1,845 at 9 PM, then **~215–230 an hour ever since** (a flat line through 4 PM PT 12-21). That is the Golazos chain-opens lane finishing its ~32.8k-window backlog (ledger 12-20 ~4:20 PM PT priced it at ~14 h at the first cadence), not a standing load.
+- Lane health: job 1058 (`20 seconds`) — 526 of 529 runs succeeded in the last 3 h; `golazos_chain_opens_state.next_lo` is 246 blocks behind `head`, so it is caught up.
+- 429s: **0** of the ~1,300 `/v1/events` calls since 10 AM PT that still have a response row. ⚠ `net._http_response` keeps only ~6 h, so the 4 PM PT 12-20 hour's 4 × 429 can no longer be attributed by path — but the condition that made them plausible (4–5× volume) is gone.
+- No change made. Re-open only if `/v1/events` climbs back above ~1,000/hour or a 429 appears in a window that still has responses.
