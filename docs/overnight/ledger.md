@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~7:37 PM PT · Claude cloud thread · 🗄 migration — drop the 4-arg get_sealed_board_view (Trevor: "Keep going")
+
+- Migration `20261222033729_audit_20261221_sealed_board_view_drop_4arg`: the app calls the 5-arg overload since 2c7a5eb (search verified live, signed out); the 4-arg one had no caller. Rechecked after the drop with uncached reads (fresh search terms): the board answers. Revert: re-run `20261222014352`.
+- Pokémon Center: one more product page (Phantasmal Flames PC ETB, guessed SKU) came back blank in Trevor's Chrome — the site is refusing it again, so the remaining six PC ETB prices wait for another session.
+
 ### 2026-12-21 · ~7:34 PM PT · Claude cloud thread · 🖥 code + 🗄 migration — /sealed search (board + concierge) (Trevor: "Keep going")
 
 - Migration `20261222032419_audit_20261221_sealed_board_view_search` — 5-arg `get_sealed_board_view(…, p_query)`: product or set name contains the term (ILIKE, the app escapes % _ \); the stale cut-off now reads the GAME's newest price, not the filtered set's. SECDEF, service_role only (anon revoked, checked). The old 4-arg overload is KEPT until this push is live; a follow-up migration drops it.
