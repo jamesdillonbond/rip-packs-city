@@ -198,3 +198,18 @@ export async function fetchSealedSetSiblings(id: string, db: any = supabaseAdmin
     return { ok: false }
   }
 }
+
+/** Polyline points for the price line, x by DATE (not by read count), over the last 400 days of reads. */
+export function sealedOgLine(points: ReadonlyArray<{ d: string; market: number }>, w: number, h: number): string | null {
+  const day = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000
+  if (points.length < 2) return null
+  const lastDay = day(points[points.length - 1].d)
+  const pts = points.filter((p) => day(p.d) >= lastDay - 400)
+  if (pts.length < 2) return null
+  const x0 = day(pts[0].d)
+  const x1 = Math.max(lastDay, x0 + 1)
+  const lo = Math.min(...pts.map((p) => p.market))
+  const hi = Math.max(...pts.map((p) => p.market))
+  const span = hi - lo < 1 ? 1 : hi - lo
+  return pts.map((p) => `${(((day(p.d) - x0) / (x1 - x0)) * w).toFixed(1)},${(4 + (1 - (p.market - lo) / span) * (h - 8)).toFixed(1)}`).join(" ")
+}

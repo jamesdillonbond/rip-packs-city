@@ -52,8 +52,8 @@ export async function generateMetadata(props: { params: Promise<{ id: string }> 
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { ...OG_INHERITED, title, description, url, siteName: "Rip Packs City", type: "website", images: [{ url: `${SITE}/api/og/sealed`, width: 1200, height: 630, alt: "Sealed: market vs MSRP — Rip Packs City" }] },
-    twitter: { ...TWITTER_INHERITED, title, description, images: [`${SITE}/api/og/sealed`] },
+    openGraph: { ...OG_INHERITED, title, description, url, siteName: "Rip Packs City", type: "website", images: [{ url: `${SITE}/api/og/sealed?id=${product.id}`, width: 1200, height: 630, alt: `${product.name}: market price vs MSRP — Rip Packs City` }] },
+    twitter: { ...TWITTER_INHERITED, title, description, images: [`${SITE}/api/og/sealed?id=${product.id}`] },
   }
 }
 

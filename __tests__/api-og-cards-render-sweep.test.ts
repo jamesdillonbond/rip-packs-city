@@ -74,6 +74,7 @@ const CARDS: Array<{ path: string; query?: string; params?: Record<string, strin
   { path: "app/api/og/trophy-challenge/[slug]/route", params: { slug: "dame-time" } },
   { path: "app/api/og/pulls/[collection]/[pack]/route", params: { collection: "nba-top-shot", pack: "48378514450849" } },
   { path: "app/api/og/sealed/route" },
+  { path: "app/api/og/sealed/route", query: "?id=11111111-2222-3333-4444-555555555555" },
 
   // Insights board cards (self-fetch their public API)
   { path: "app/api/og/insights/route" },
