@@ -33,3 +33,10 @@ Not re-filed (already owned): `ufc-aptos-census` 5/5 (Geomi credit cap), `candy-
 - Why: `/api/admin/drain-conflated-subeditions` ran 585 s on 12-21 (seeds at their 120 s ceilings) and its budget guard **skipped `onchain_resolve_trigger`**, the only caller of `backfill-topshot-subeditions`.
 - Fix: every other step reserves the trigger's 25 s (test plants the 12-21 timing; red without the reserve).
 - The watch is right and should stay as it is. Close this filing once the 12-22 12:30 PM PT run triggers (`"202"`), a backfill row lands, and pending falls below 10,000.
+
+## ✅ CLOSED 2026-12-22 ~1:02 PM PT (Claude Code cloud): the drain fix worked on its first run
+
+- `drain-conflated-subeditions` 12:30 PM PT: ok, 309 s, `skipped_steps` [] (the 12-21 run took 585 s and skipped the trigger), `subedition_backfill_trigger` "202".
+- `topshot-subedition-backfill` 12:35 PM PT: ok, **20,755 rows written** in 7 s. `topshot_moment_subeditions` pending 12,459 → **0**, last resolution 12:35 PM PT (the previous one was 12 PM PT 12-20).
+- Job 452 at 12:57 PM PT: the seed cursor moved **90:3186 → 90:3264** (first move since 1:57 PM PT 12-20) and 4,000 rows were queued.
+- Steady state to expect: the seeder adds up to 4,000 per run at :31 and :57, so the queue reaches its 10,000 cap within about 1.5 h and waits there for the next 12:30 PM PT drain. That is the design (one drain a day), not a new stall. The watch should trip again only if `last resolution` is more than ~26 h old.
