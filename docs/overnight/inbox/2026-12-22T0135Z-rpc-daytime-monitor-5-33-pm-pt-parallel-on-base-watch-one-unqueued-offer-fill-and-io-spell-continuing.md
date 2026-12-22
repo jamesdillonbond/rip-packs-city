@@ -1,0 +1,19 @@
+# Daytime monitor 12-21 5:33 PM PT — #251 watch tripped on one never-queued offer_fill sale; IO spell still on at 5:34 PM PT (symptom)
+
+Read-only pass, 5:33–5:45 PM PT. Prod serves `91ae96f` (READY); the two docs-only tips after it (`00a0a38`, `72c1192`) were CANCELED by the ignore step, as expected. CI green on all three. Security arrays empty, `detect_stalled_pipelines()` `[]`, trust 44/45 (`public_board_slow_count` breach is already owned, inbox `2026-12-21T1636Z`). 13/13 dashboards: every table, view and function their SQL names exists. Guards not run locally (no node_modules).
+
+## 1. NEW — `topshot-parallel-on-base-watch` ok=false at 12:27 PM PT: `unqueued` 1
+
+- **Source:** `pipeline_runs` row 2026-12-21 12:27 PM PT (jobid 990, `check_topshot_parallel_sales_on_base(7)`); snapshot raises it as `running_but_not_succeeding` (high).
+- **What it says:** one sale on a base that has parallels was never queued for the chain check. `extra.unqueued_sample`: nft `53119409`, base `282:9379`, source `offer_fill`, sold 12-18 11:28 PM PT, ingested 12-18 11:32 PM PT, $1.00, Top Shot. `sample` (unmoved arm) null, `resolved_unmoved` 0, `pending` 11,247.
+- **Odd part:** the 6:27 AM and 12:27 AM PT runs today, inside the same 7-day window, had `unqueued` 0. So the sale was queued (or not yet visible) then, and is unqueued now — a queue row may have been removed or aged out, not a new writer leak. Same shape as the 12-15 12:27 AM PT trip (`unqueued` 30, cleared next tick; ledger line ~1256).
+- **Risk:** low — one $1 sale. Blast radius if it is the #251 writer again: parallel sales priced on Standard editions.
+- **Suggested action:** read the 6:27 PM PT tick. If `unqueued` returns to 0, file as transient. If it stays 1+, find which writer filed `offer_fill` sale 53119409 and why the queue has no row for it (re-queue removal vs never-enqueued). Do not change the watch.
+
+## 2. SYMPTOM — the IO spell from 2:14 PM PT is still on at 5:34 PM PT
+
+- Positive control at 5:34 PM PT: 4 sessions in IO wait against 3 active. Snapshot shows 8 pg_cron `job startup timeout` ticks in 30 min across 8 jobs (latest 5:25 PM PT: jobs `rpc-topshot-rip-pricing-backlog`, `rpc-market-edition-badges-allday`, `rpc-moment-gamelog-drain`), plus statement timeouts on `rpc-pack-rip-backfill-eligible-refresh` (4:14 PM PT) and `rpc-fmv-activity-gap` (3:53 PM PT). Vercel shows user-facing read timeouts through 5:33 PM PT (set/player/team ISR revalidations, `/api/panini-collection` 25 s, wallet-summary, top-movers, pack-detail 5 s).
+- Owned by inbox `2026-12-21T2238Z` (startup timeouts) and `2026-12-22T0126Z` (whale wallet-intel re-check). Adding only that the spell has now lasted 3+ hours.
+- **Symptom observed under saturation — re-measure in a quiet window before acting.** No cause asserted.
+
+Not re-filed (already owned): `ufc-aptos-census` 5/5 (Geomi credit cap), `candy-chain-sales`, `pinnacle-wmc-render-id` Atlas 403s, `ballerz-evm-read` flowscan 403, Atlas 403 info rows, `apply-fmv-haircut` 2:35 PM PT legs skipped (spell).
