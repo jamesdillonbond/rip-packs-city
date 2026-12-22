@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~10:11 PM PT · Claude Code cloud · 🗄 migration — panini_sales gets the moments autovacuum override, so its visibility map recovers once the churn is gone
+
+- **Why:** the ~10:08 PM entry stops ~197k/day no-op rewrites. That also removes the dead rows that were the table's only autovacuum trigger (default 20 % of 1.36 M ≈ 272k). With ~8k inserts/day it would rarely vacuum, so the 34.7 % all-visible heap behind the Panini player read would stay cold.
+- **What:** `ALTER TABLE panini_sales SET (autovacuum_vacuum_scale_factor = 0.02, autovacuum_vacuum_insert_threshold = 5000, autovacuum_vacuum_insert_scale_factor = 0.0)`. These are the `moments` / `moment_acquisitions` values. 87k dead rows already clear the new ~27k threshold, so a throttled autovacuum runs without a manual VACUUM.
+- **Revert:** `ALTER TABLE public.panini_sales RESET (autovacuum_vacuum_scale_factor, autovacuum_vacuum_insert_threshold, autovacuum_vacuum_insert_scale_factor);`
+- **Watch:** `last_autovacuum` on panini_sales within the hour; `relallvisible/relpages` should rise well past 35 %.
+
 ### 2026-12-21 · ~10:08 PM PT · Claude Code cloud · 🗄 migration — panini_sales_ingest rewrites a re-seen sale only when it learns something (Trevor: "Keep going and doing all you can")
 
 - **Why:** at 10:02 PM PT a Panini player-page sales read (`lib/panini/player-sales.ts`) was reading `panini_sales` for 25 s. The ingest's `ON CONFLICT DO UPDATE SET last_seen_at = now(), …` rewrote ~197k of ~205k offered sales a day (pipeline_runs, 24 h). That's 8.83 M updates on 1.36 M rows, 56 % non-HOT, and the heap is only 34.7 % all-visible. Nothing reads `panini_sales.last_seen_at`.
