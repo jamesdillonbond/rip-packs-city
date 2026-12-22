@@ -4,7 +4,7 @@ import { cache } from "react"
 import { OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo"
 import SealedPublicBoard from "@/components/sealed/SealedPublicBoard"
 import { PUBLIC_PRODUCT_TYPES, SEALED_SORT_KEYS, type SealedSort } from "@/lib/sealed/public-board-shape"
-import { fetchSealedLaunchStatus, fetchSealedPublicBoard, isSealedBoardPublic } from "@/lib/sealed/public-board"
+import { fetchSealedLaunchStatusCached, fetchSealedPublicBoardCached, isSealedBoardPublic } from "@/lib/sealed/public-board"
 import { SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
 
 // /sealed — physical sealed product (booster boxes, Elite Trainer Boxes, bundles…) for each game that meets
@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic"
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"
 
-const launchStatus = cache(() => fetchSealedLaunchStatus())
+const launchStatus = cache(() => fetchSealedLaunchStatusCached())
 
 /** The game to show: the requested one if it is launched, else the first launched game; null if none. */
 async function pickGame(raw: string | undefined): Promise<{ game: SealedGame; launched: SealedGame[] } | null> {
@@ -56,7 +56,7 @@ export default async function SealedPage(props: { searchParams: Promise<{ game?:
   if (!picked) notFound()
   const { game, launched } = picked
   const type = (PUBLIC_PRODUCT_TYPES as readonly string[]).includes(String(sp.type)) ? String(sp.type) : null
-  const board = await fetchSealedPublicBoard(game, undefined, { view: initialSort, type })
+  const board = await fetchSealedPublicBoardCached(game, { view: initialSort, type })
   return (
     <main style={{ maxWidth: 960, margin: "0 auto", padding: "32px 16px 80px" }}>
       <div className="rpc-label" style={{ color: "var(--rpc-red-text)", letterSpacing: "0.12em", fontSize: 11 }}>SEALED PRODUCT</div>

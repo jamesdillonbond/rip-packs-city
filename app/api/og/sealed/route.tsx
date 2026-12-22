@@ -12,7 +12,7 @@
 import { ImageResponse } from "next/og"
 import { brandFonts, brandFamilies, OG_CACHE_HEADERS } from "@/lib/og/brand-fonts"
 import { FALLBACK_RED } from "@/lib/og/entity-card"
-import { fetchSealedLaunchStatus, fetchSealedPublicBoard, isSealedBoardPublic, type SealedPublicRow } from "@/lib/sealed/public-board"
+import { fetchSealedLaunchStatusCached, fetchSealedPublicBoardCached, isSealedBoardPublic, type SealedPublicRow } from "@/lib/sealed/public-board"
 import { topAboveMsrp, type SealedTopRow } from "@/lib/sealed/public-board-shape"
 import { SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
 
@@ -30,12 +30,12 @@ function clamp(text: string, max: number): string {
 async function readTop(): Promise<{ games: SealedGame[]; top: SealedTopRow[]; pricedOn: string | null } | null> {
   if (!isSealedBoardPublic()) return null
   try {
-    const status = await fetchSealedLaunchStatus()
+    const status = await fetchSealedLaunchStatusCached()
     if (!status.ok || status.launched.length === 0) return null
     const boards: Array<{ game: SealedGame; rows: SealedPublicRow[] }> = []
     let pricedOn: string | null = null
     for (const g of status.launched) {
-      const b = await fetchSealedPublicBoard(g)
+      const b = await fetchSealedPublicBoardCached(g)
       if (!b.ok) return null
       boards.push({ game: g, rows: b.rows })
       if (b.pricedOn && (!pricedOn || b.pricedOn > pricedOn)) pricedOn = b.pricedOn

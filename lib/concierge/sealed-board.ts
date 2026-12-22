@@ -69,11 +69,12 @@ function rowOut(r: SealedPublicRow) {
     released_on: r.released_on,
     preorder: r.preorder,
     tcgplayer_url: r.tcgplayer_url,
+    product_page: `/sealed/${r.product_id}`,
   }
 }
 
 const HOW_TO_READ =
-  "market_usd is TCGplayer's market price (via TCGCSV), read nightly — say 'TCGplayer market price', never RPC FMV. msrp_usd is the launch price, shown only where RPC holds a sourced one; null means none on file, never 'no MSRP'. vs_msrp_pct = market vs that launch price. change_7d_pct / change_30d_pct compare with RPC's own earlier nightly reads; null = no read that far back. preorder=true means the set is not out yet (released_on): its market_usd is a pre-order price — say so, and never call it above or below MSRP. Report facts only — no buy, sell or 'good deal' call. Link the board page (page_url) for the full list."
+  "market_usd is TCGplayer's market price (via TCGCSV), read nightly — say 'TCGplayer market price', never RPC FMV. msrp_usd is the launch price, shown only where RPC holds a sourced one; null means none on file, never 'no MSRP'. vs_msrp_pct = market vs that launch price. change_7d_pct / change_30d_pct compare with RPC's own earlier nightly reads; null = no read that far back. preorder=true means the set is not out yet (released_on): its market_usd is a pre-order price — say so, and never call it above or below MSRP. Report facts only — no buy, sell or 'good deal' call. Link the board page (page_url) for the full list, and a product's own page (product_page: its price history) when one product is the subject."
 
 export async function readSealedForConcierge(
   db: Db,

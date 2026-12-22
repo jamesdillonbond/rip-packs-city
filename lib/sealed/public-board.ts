@@ -11,6 +11,7 @@
  * Honesty: a failed read is ok:false (the page says so, never "no products"); an unknown MSRP,
  * spread or change is null and renders "—", never 0.
  */
+import { unstable_cache } from "next/cache"
 import { supabaseAdmin } from "@/lib/supabase"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { SEALED_GAMES, type SealedGame } from "@/lib/sealed/release-alert"
@@ -119,5 +120,56 @@ export async function fetchSealedPublicBoard(game: SealedGame, db: any = supabas
   } catch (e) {
     console.error("[sealed] board bound", e instanceof Error ? e.message : e)
     return { ok: false, game }
+  }
+}
+
+/**
+ * Cached reads for the public surfaces (2026-12-21): prices change once a night, so a board view or the launch
+ * status is kept for SEALED_CACHE_SECONDS instead of re-reading on every visit (Pokémon "Moving" is ~0.7 s).
+ * A FAILED read throws inside the cached function, so it is never cached (ISR caching a failure for its whole
+ * window is the #33 class); the caller gets ok:false for that one request.
+ */
+export const SEALED_CACHE_SECONDS = 1800
+
+class SealedReadFailed extends Error {}
+
+const cachedBoard = unstable_cache(
+  async (game: SealedGame, view: SealedSort, type: string | null, limit: number) => {
+    const b = await fetchSealedPublicBoard(game, supabaseAdmin, { view, type, limit })
+    if (!b.ok) throw new SealedReadFailed("board")
+    return b
+  },
+  ["sealed-board-view-v1"],
+  { revalidate: SEALED_CACHE_SECONDS, tags: ["sealed-board"] },
+)
+
+export async function fetchSealedPublicBoardCached(game: SealedGame, opts: SealedBoardRead = {}): Promise<SealedPublicBoard> {
+  const view: SealedSort = opts.view && (SEALED_SORT_KEYS as readonly string[]).includes(opts.view) ? opts.view : "spread"
+  const type = opts.type && (PUBLIC_PRODUCT_TYPES as readonly string[]).includes(opts.type) ? opts.type : null
+  const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 200), 1), 500)
+  try {
+    return await cachedBoard(game, view, type, limit)
+  } catch (e) {
+    if (!(e instanceof SealedReadFailed)) console.error("[sealed] cached board", e instanceof Error ? e.message : e)
+    return { ok: false, game }
+  }
+}
+
+const cachedLaunch = unstable_cache(
+  async () => {
+    const s = await fetchSealedLaunchStatus(supabaseAdmin)
+    if (!s.ok) throw new SealedReadFailed("launch")
+    return s
+  },
+  ["sealed-launch-status-v1"],
+  { revalidate: SEALED_CACHE_SECONDS, tags: ["sealed-board"] },
+)
+
+export async function fetchSealedLaunchStatusCached(): Promise<SealedLaunchStatus> {
+  try {
+    return await cachedLaunch()
+  } catch (e) {
+    if (!(e instanceof SealedReadFailed)) console.error("[sealed] cached launch status", e instanceof Error ? e.message : e)
+    return { ok: false }
   }
 }

@@ -147,10 +147,17 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: 14, color: "var(--rpc-text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {r.tcgplayer_url ? (
-                      <a href={r.tcgplayer_url} target="_blank" rel="noopener noreferrer nofollow" style={{ color: "inherit", textDecoration: "none" }}>
+                    {server ? (
+                      // The product's own page (price history, 2026-12-21). prefetch off: a list of 30+ links to a
+                      // dynamic page must not fire 30 reads on view (the franchise-hub prefetch storm).
+                      <Link href={`/sealed/${r.product_id}`} prefetch={false} style={{ color: "inherit", textDecoration: "none" }}>
                         {r.name}
                         {/* the whole row is the tap target (a 17 px name line was too small on a phone) */}
+                        <span aria-hidden="true" style={{ position: "absolute", inset: 0, borderRadius: 8 }} />
+                      </Link>
+                    ) : r.tcgplayer_url ? (
+                      <a href={r.tcgplayer_url} target="_blank" rel="noopener noreferrer nofollow" style={{ color: "inherit", textDecoration: "none" }}>
+                        {r.name}
                         <span aria-hidden="true" style={{ position: "absolute", inset: 0, borderRadius: 8 }} />
                       </a>
                     ) : r.name}

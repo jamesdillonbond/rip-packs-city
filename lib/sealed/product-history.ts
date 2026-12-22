@@ -1,0 +1,141 @@
+/**
+ * One sealed product's page (/sealed/<id>, 2026-12-21, Trevor: "Do it all"): the product, its launch price where
+ * a VERIFIED one is on file, and its nightly TCGplayer market price history (get_sealed_product_history).
+ *
+ * Honesty:
+ *  · a failed read is ok:false (the page says so) — never an empty chart passed off as "no history";
+ *  · an MSRP shows only when its source is verified; a pre-order (set not out yet) gets no vs-MSRP figure;
+ *  · a price older than SEALED_PRODUCT_STALE_DAYS is shown as "last read <date>", never as today's, and gets no
+ *    vs-MSRP figure either;
+ *  · a change is null when no read exists that far back — never 0.
+ */
+import { supabaseAdmin } from "@/lib/supabase"
+import { withBoardBudget } from "@/lib/insights/board-page-fetch"
+import { isVerifiedMsrpSource, sealedNum, todayPt } from "@/lib/sealed/public-board-shape"
+
+export const SEALED_PRODUCT_STALE_DAYS = 4
+
+export type SealedPoint = { d: string; market: number; low: number | null }
+
+export type SealedProduct = {
+  id: string
+  game: string
+  name: string
+  set: string
+  product_type: string
+  image_url: string | null
+  tcgplayer_url: string | null
+  msrp_usd: number | null
+  released_on: string | null
+}
+
+export type SealedProductSummary = {
+  latest: SealedPoint | null
+  stale: boolean
+  preorder: boolean
+  vs_msrp_pct: number | null
+  change: { d7: number | null; d30: number | null; d90: number | null; d365: number | null }
+  high: SealedPoint | null
+  low: SealedPoint | null
+  first: string | null
+  reads: number
+}
+
+export type SealedProductPage =
+  | { ok: true; product: SealedProduct; points: SealedPoint[]; summary: SealedProductSummary }
+  | { ok: false; reason: "not_found" | "read_failed" }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export function isSealedProductId(v: unknown): v is string {
+  return typeof v === "string" && UUID.test(v)
+}
+
+function addDays(d: string, n: number): string {
+  const t = new Date(`${d}T00:00:00Z`)
+  t.setUTCDate(t.getUTCDate() + n)
+  return t.toISOString().slice(0, 10)
+}
+
+const pct = (a: number, b: number) => Math.round((a / b - 1) * 1000) / 10
+
+/** The summary the page shows. PURE: points are ascending by date. */
+export function summarizeSealedHistory(points: readonly SealedPoint[], product: Pick<SealedProduct, "msrp_usd" | "released_on">, today: string = todayPt()): SealedProductSummary {
+  const latest = points.length ? points[points.length - 1] : null
+  const stale = !latest || latest.d < addDays(today, -SEALED_PRODUCT_STALE_DAYS)
+  const preorder = !!product.released_on && product.released_on.slice(0, 10) > today
+  const back = (days: number): number | null => {
+    if (!latest) return null
+    const cut = addDays(latest.d, -days)
+    for (let i = points.length - 1; i >= 0; i--) if (points[i].d <= cut) return points[i].market > 0 ? pct(latest.market, points[i].market) : null
+    return null
+  }
+  let high: SealedPoint | null = null
+  let low: SealedPoint | null = null
+  for (const p of points) {
+    if (!high || p.market > high.market) high = p
+    if (!low || p.market < low.market) low = p
+  }
+  return {
+    latest,
+    stale,
+    preorder,
+    vs_msrp_pct: latest && !stale && !preorder && product.msrp_usd ? pct(latest.market, product.msrp_usd) : null,
+    change: { d7: back(7), d30: back(30), d90: back(90), d365: back(365) },
+    high,
+    low,
+    first: points.length ? points[0].d : null,
+    reads: points.length,
+  }
+}
+
+/** The 400 px TCGplayer image for a 200 px one (the page shows it larger than the board). */
+export function largerImage(url: string | null): string | null {
+  return url ? url.replace(/_200w\.jpg$/, "_400w.jpg") : null
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function fetchSealedProductPage(id: string, db: any = supabaseAdmin, today: string = todayPt()): Promise<SealedProductPage> {
+  if (!isSealedProductId(id)) return { ok: false, reason: "not_found" }
+  try {
+    const [prod, hist] = await Promise.all([
+      withBoardBudget(
+        Promise.resolve(db.from("sealed_products").select("id, game, name, group_name, product_type, image_url, tcgplayer_url, msrp_usd, msrp_source, group_published_on").eq("id", id).maybeSingle()) as Promise<{ data: unknown; error: { message: string } | null }>,
+        "sealed_product",
+        8_000,
+        "sealed/",
+      ),
+      withBoardBudget(
+        Promise.resolve(db.rpc("get_sealed_product_history", { p_product_id: id })) as Promise<{ data: unknown; error: { message: string } | null }>,
+        "sealed_product_history",
+        8_000,
+        "sealed/",
+      ),
+    ])
+    if (prod.error || hist.error) {
+      console.error("[sealed] product read", prod.error?.message ?? hist.error?.message)
+      return { ok: false, reason: "read_failed" }
+    }
+    const p = prod.data as Record<string, unknown> | null
+    if (!p) return { ok: false, reason: "not_found" }
+    const msrp = isVerifiedMsrpSource(p.msrp_source) ? sealedNum(p.msrp_usd) : null
+    const product: SealedProduct = {
+      id: String(p.id),
+      game: String(p.game ?? ""),
+      name: String(p.name ?? ""),
+      set: String(p.group_name ?? ""),
+      product_type: String(p.product_type ?? "other"),
+      image_url: typeof p.image_url === "string" ? p.image_url : null,
+      tcgplayer_url: typeof p.tcgplayer_url === "string" ? p.tcgplayer_url : null,
+      msrp_usd: msrp != null && msrp > 0 ? msrp : null,
+      released_on: typeof p.group_published_on === "string" ? p.group_published_on.slice(0, 10) : null,
+    }
+    const points = ((Array.isArray(hist.data) ? hist.data : []) as Record<string, unknown>[])
+      .map((r) => ({ d: String(r.snapshot_date ?? "").slice(0, 10), market: sealedNum(r.market_usd) ?? NaN, low: sealedNum(r.low_usd) }))
+      .filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.d) && Number.isFinite(r.market) && r.market > 0)
+      .sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))
+    return { ok: true, product, points, summary: summarizeSealedHistory(points, product, today) }
+  } catch (e) {
+    console.error("[sealed] product bound", e instanceof Error ? e.message : e)
+    return { ok: false, reason: "read_failed" }
+  }
+}

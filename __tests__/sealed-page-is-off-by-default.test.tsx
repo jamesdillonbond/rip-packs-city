@@ -7,8 +7,8 @@ const fetchSpy = vi.fn()
 const statusSpy = vi.fn()
 vi.mock("@/lib/sealed/public-board", async (orig) => ({
   ...(await orig<typeof import("@/lib/sealed/public-board")>()),
-  fetchSealedPublicBoard: (...a: unknown[]) => fetchSpy(...a),
-  fetchSealedLaunchStatus: (...a: unknown[]) => statusSpy(...a),
+  fetchSealedPublicBoardCached: (...a: unknown[]) => fetchSpy(...a),
+  fetchSealedLaunchStatusCached: (...a: unknown[]) => statusSpy(...a),
 }))
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND") } }))
 
@@ -31,14 +31,14 @@ describe("/sealed while off", () => {
     const mod = await import("@/app/sealed/page")
     const el = await mod.default({ searchParams: Promise.resolve({ game: "pokemon" }) })
     expect(el).toBeTruthy()
-    expect(fetchSpy).toHaveBeenCalledWith("one_piece", undefined, { view: "spread", type: null })
+    expect(fetchSpy).toHaveBeenCalledWith("one_piece", { view: "spread", type: null })
     expect(JSON.stringify(el)).toContain("\"games\":[\"one_piece\",\"riftbound\"]")
     fetchSpy.mockClear()
     await mod.default({ searchParams: Promise.resolve({ game: "riftbound", sort: "below", type: "booster_box" }) })
-    expect(fetchSpy).toHaveBeenCalledWith("riftbound", undefined, { view: "below", type: "booster_box" })
+    expect(fetchSpy).toHaveBeenCalledWith("riftbound", { view: "below", type: "booster_box" })
     fetchSpy.mockClear()
     await mod.default({ searchParams: Promise.resolve({ game: "riftbound", sort: "x", type: "deck" }) })
-    expect(fetchSpy).toHaveBeenCalledWith("riftbound", undefined, { view: "spread", type: null })
+    expect(fetchSpy).toHaveBeenCalledWith("riftbound", { view: "spread", type: null })
   })
   it("each launched game is its own canonical; the default game is /sealed; view and type params are stripped", async () => {
     process.env.SEALED_BOARD_PUBLIC = "1"
