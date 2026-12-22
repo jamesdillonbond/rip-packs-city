@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~8:55 PM PT · Claude cloud chat · 🖥 code — concierge made ready for Sonnet 5.6; live model unchanged (Trevor: "Yes do it all")
+
+- After Anthropic's 5.6 release email. `lib/concierge/model.ts`: allow-list + `CONCIERGE_MODEL` env switch, default stays `claude-sonnet-5-5`. Answer cap 2,048 → 3,072. The route now aborts a stalled stream at its own 52 s budget (the SDK timeout ends at the response headers). `stop_reason: refusal` has its own copy and category `concierge_refused`. Widget: dots until the first word, "Still working on it…" after 8 quiet seconds.
+- Defect fixed with it: the widget renders the stream, not `meta.response`, so the "couldn't finish that answer" fallback and the length-limit marker were stored but never shown (an empty bubble).
+- Tests: 382 files / 5,139 pass locally (concierge + repo-wide guards). Next: replay 5.5 medium vs 5.6 medium vs 5.6 low before any switch (docs/reference/concierge.md, 2026-12-21).
+- Revert: `git revert` the code commit after this ledger commit. No DB change.
+
 ### 2026-12-21 ~8:44 PM PT — /sealed product page: back link and TCGplayer button are 44 px tap targets
 - **Code only:** `app/sealed/[id]/page.tsx` (the phone sweep measured the back link 14 px and the button 42 px tall; "More from this set" rows already 44). Verified live: sitemap segment 12 serves 2,883 product URLs (8 sampled render 200 signed-out) and "More from this set" renders. Revert: revert this commit.
 
