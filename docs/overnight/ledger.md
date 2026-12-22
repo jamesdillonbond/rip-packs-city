@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~7:34 PM PT · Claude cloud thread · 🖥 code + 🗄 migration — /sealed search (board + concierge) (Trevor: "Keep going")
+
+- Migration `20261222032419_audit_20261221_sealed_board_view_search` — 5-arg `get_sealed_board_view(…, p_query)`: product or set name contains the term (ILIKE, the app escapes % _ \); the stale cut-off now reads the GAME's newest price, not the filtered set's. SECDEF, service_role only (anon revoked, checked). The old 4-arg overload is KEPT until this push is live; a follow-up migration drops it.
+- /sealed: a plain GET search form (no JS needed; keeps game, view and type), `?q=` on every view/type link, a Clear link, and an empty search says what it searched. Cache key includes the term.
+- Concierge: the sealed board tool takes `product` (words from a set or product name) and passes it through as the same search.
+- Revert: `git revert` the code commit after this ledger commit (the 4-arg function is still there until the follow-up).
+
 ### 2026-12-21 · ~7:10 PM PT · Claude cloud session · 🗄 migration — Job 633 → 1065: pack-pull id-neighbours now runs as cron_heavy (600 s); the ~3:45 PM move was the wrong lever (Trevor: "Keep going")
 
 - **Why:** the ~3:45 PM PT entry's watch failed. The 7:04 PM PT run was killed at 120 s (`statement timeout`), with nothing else running (the only other job > 20 s in that window ran 21 s). So it is not a collision: the run sits near its limit on its own (1:04 PM 57 s; 10:04 AM killed), and a cold cache tips it over. It ran as `postgres`, whose limit is the database default of 120 s; the function's own `SET statement_timeout = 300s` is inert under pg_cron.
