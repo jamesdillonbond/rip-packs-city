@@ -1,0 +1,102 @@
+[
+ {
+  "game": "magic",
+  "title": "Marvel Super Heroes",
+  "sub": "Play booster display",
+  "market_usd": 103.96,
+  "msrp_usd": 209.7,
+  "vs_msrp_pct": -50.4,
+  "priced_on": "2026-12-21",
+  "image_url": "https://tcgplayer-cdn.tcgplayer.com/product/675603_200w.jpg"
+ },
+ {
+  "game": "magic",
+  "title": "TMNT",
+  "sub": "Play booster display",
+  "market_usd": 107.07,
+  "msrp_usd": 209.7,
+  "vs_msrp_pct": -48.9,
+  "priced_on": "2026-12-21",
+  "image_url": "https://tcgplayer-cdn.tcgplayer.com/product/657849_200w.jpg"
+ },
+ {
+  "game": "magic",
+  "title": "Star Trek",
+  "sub": "Play booster display",
+  "market_usd": 107.57,
+  "msrp_usd": 209.7,
+  "vs_msrp_pct": -48.7,
+  "priced_on": "2026-12-21",
+  "image_url": "https://tcgplayer-cdn.tcgplayer.com/product/706138_200w.jpg"
+ },
+ {
+  "game": "magic",
+  "title": "Avatar: TLA",
+  "sub": "Jumpstart booster display",
+  "market_usd": 88.83,
+  "msrp_usd": 167.76,
+  "vs_msrp_pct": -47.0,
+  "priced_on": "2026-12-21",
+  "image_url": "https://tcgplayer-cdn.tcgplayer.com/product/648679_200w.jpg"
+ },
+ {
+  "game": "magic",
+  "title": "Spider-Man",
+  "sub": "Play booster display",
+  "market_usd": 116.43,
+  "msrp_usd": 209.7,
+  "vs_msrp_pct": -44.5,
+  "priced_on": "2026-12-21",
+  "image_url": "https://tcgplayer-cdn.tcgplayer.com/product/621107_200w.jpg"
+ },
+ {
+  "game": "magic",
+  "title": "Aetherdrift",
+  "sub": "Play booster display",
+  "market_usd": 100.9,
+  "msrp_usd": 164.7,
+  "vs_msrp_pct": -38.7,
+  "priced_on": "2026-12-21",
+  "image_url": "https://tcgplayer-cdn.tcgplayer.com/product/604250_200w.jpg"
+ },
+ {
+  "game": "riftbound",
+  "title": "Radiance",
+  "sub": "Booster display",
+  "market_usd": 90.7,
+  "msrp_usd": 120.0,
+  "vs_msrp_pct": -24.4,
+  "priced_on": "2026-12-21",
+  "image_url": "https://tcgplayer-cdn.tcgplayer.com/product/711365_200w.jpg"
+ },
+ {
+  "game": "riftbound",
+  "title": "Vendetta",
+  "sub": "Booster display",
+  "market_usd": 104.29,
+  "msrp_usd": 120.0,
+  "vs_msrp_pct": -13.1,
+  "priced_on": "2026-12-21",
+  "image_url": "https://tcgplayer-cdn.tcgplayer.com/product/693380_200w.jpg"
+ },
+ {
+  "game": "lorcana",
+  "title": "Hyperia City",
+  "sub": "Booster box",
+  "market_usd": 128.1,
+  "msrp_usd": 143.99,
+  "vs_msrp_pct": -11.0,
+  "priced_on": "2026-12-21",
+  "image_url": "https://tcgplayer-cdn.tcgplayer.com/product/706239_200w.jpg"
+ },
+ {
+  "game": "lorcana",
+  "title": "Archazia's Island",
+  "sub": "Booster box",
+  "market_usd": 133.79,
+  "msrp_usd": 143.99,
+  "vs_msrp_pct": -7.1,
+  "priced_on": "2026-12-21",
+  "image_url": "https://tcgplayer-cdn.tcgplayer.com/product/607758_200w.jpg"
+ }
+]

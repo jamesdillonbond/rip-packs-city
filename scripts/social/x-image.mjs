@@ -1113,7 +1113,10 @@ async function bigMain(out, outDir) {
 // Items are passed in, checked by hand against the live board — there is no public sealed JSON API yet:
 //   [{ game, title, sub, market_usd, msrp_usd, vs_msrp_pct, priced_on, image_url }]
 // Rules: only MSRPs whose source is verified (the board's own rule); every item is on the image.
+// --below (2026-12-21 evening): the mirror image, "Sealed below MSRP" (items with vs_msrp_pct < 0),
+// written to sealed-below-msrp.png; --sub overrides the selection line under the title.
 async function sealedMain(out, outDir) {
+  const below = process.argv.includes("--below")
   const file = arg("items")
   if (!file) throw new Error("--slot sealed needs --items <file.json>")
   const rows = JSON.parse(readFileSync(resolve(file), "utf8"))
@@ -1122,7 +1125,7 @@ async function sealedMain(out, outDir) {
   )
   const items = rows.map((r, i) => {
     if (!imgs[i]) out.warnings.push(`no image for #${i + 1} ${r.title}`)
-    return { rank: i + 1, collection: r.game, title: r.title, set: `${r.sub} · MSRP ${usd(r.msrp_usd)}`, price: usd(r.market_usd), note: `+${Math.round(r.vs_msrp_pct)}% vs MSRP`, img: imgs[i] ? String(imgs[i]) : null, padded: false }
+    return { rank: i + 1, collection: r.game, title: r.title, set: `${r.sub} · MSRP ${usd(r.msrp_usd)}`, price: usd(r.market_usd), note: `${r.vs_msrp_pct > 0 ? "+" : r.vs_msrp_pct < 0 ? "−" : ""}${Math.abs(Math.round(r.vs_msrp_pct))}% vs MSRP`, img: imgs[i] ? String(imgs[i]) : null, padded: false }
   })
   out.items = items.map(({ img, ...it }) => it)
   const pricedOn = rows.map((r) => r.priced_on).filter(Boolean).sort().pop()
@@ -1135,7 +1138,10 @@ async function sealedMain(out, outDir) {
   try {
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2 })
     const pg = await ctx.newPage()
-    const head = { title: "Sealed <em>vs MSRP</em>", sub: `TCGplayer market price${pricedOn ? ` on ${pricedOn}` : ""} vs launch price · furthest above, max 3 per game · USD`, url: "rippackscity.com/sealed" }
+    const sel = arg("sub") ?? (below ? "furthest below · USD" : "furthest above, max 3 per game · USD")
+    const head = below
+      ? { title: "Sealed <em>below MSRP</em>", sub: `TCGplayer market price${pricedOn ? ` on ${pricedOn}` : ""} vs launch price · ${sel}`, url: "rippackscity.com/sealed" }
+      : { title: "Sealed <em>vs MSRP</em>", sub: `TCGplayer market price${pricedOn ? ` on ${pricedOn}` : ""} vs launch price · ${sel}`, url: "rippackscity.com/sealed" }
     await pg.setContent(salesPage({ items, fonts, logo, now: new Date(), head }), { waitUntil: "load" })
     await pg.evaluate(() => document.fonts.ready)
     await pg.evaluate(() => {
@@ -1146,7 +1152,7 @@ async function sealedMain(out, outDir) {
     })
     const cut = await pg.evaluate(() => [...document.querySelectorAll(".name, .buyer")].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent))
     if (cut.length) out.warnings.push(`text still cut off: ${cut.join(" | ")}`)
-    const path = join(outDir, "sealed-vs-msrp.png")
+    const path = join(outDir, below ? "sealed-below-msrp.png" : "sealed-vs-msrp.png")
     await pg.screenshot({ path })
     out.images.push(path)
     await ctx.close()
