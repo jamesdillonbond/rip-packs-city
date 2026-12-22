@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 ~9:27 PM PT — sealed ingest: older sets with tracked products are read nightly, not Sundays only
+- **Edge function `ingest-tcgcsv-sealed`** (deployed via edge-fn-deploy.yml): a group over 2 years old is now walked every night when it holds a product in `sealed_products` (`walkGroupToday` in `_shared/tcgcsv-sealed.ts`); other old groups stay Sunday-only (discovery). Before, ~4,700 tracked products from older sets had one read a week, so their 7d moves were weekly by construction. Cost measured: Sunday's full walk was ~750 s of work vs ~165 s on weekdays, in a window of ~30 × 110 s runs; ~+3.7k price rows/night. Watch: `pipeline_runs` `sealed-tcgcsv-ingest` extra.tracked_groups and that each game still finishes inside the 1:07–5:57 PM PST window. Revert: revert this commit and redeploy the function.
+
 ### 2026-12-21 · ~9:20 PM PT · Claude cloud chat · ⏱ scheduled tasks — eight moved off Fable 5.2 (Trevor: "Yes")
 
 - Sonnet 5.6: pending signups watch, weekly health check, dependency digest. Opus 5.6: data quality sweep, weekly health report, flow ecosystem watch, strategy review, memory consolidation. Only the model changed. Detail and what to compare: docs/reference/autonomous-tasks.md, 2026-12-21 note.
