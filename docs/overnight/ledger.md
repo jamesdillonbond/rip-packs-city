@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~3:55 PM PT · Claude cloud thread · 🖥 code + 🗄 data — /sealed pre-announce audit: pre-orders carry no vs-MSRP, stale prices dropped, Riftbound Legacy MSRPs re-sourced (Trevor: "Dig deeper and triple check everything before we go and announce this")
+
+- **Pre-orders:** a product whose set releases after today (PT) keeps its price and MSRP but gets `spread_pct` null and a "pre-order · out <date>" label, so it never ranks "above MSRP" on the page, the OG card or the concierge (was: One Piece "Come In, World" +82.5% and Riftbound Legacy Vault Bundle +120.8%, both 2027 releases). `lib/sealed/public-board-shape.ts` (`shapeSealedRow` today param, `todayPt`), meta read adds `group_published_on`.
+- **Stale prices:** rows priced more than 3 days behind the board's newest are dropped (`dropStalePrices`); 16 rows were showing prices up to 11 days old (none carried an MSRP).
+- **Data:** migration `20261221234204_audit_20261221_sealed_msrp_riftbound_legacy_phd_source` — Legacy display $120 / Vault Bundle $34.99 re-sourced to the PHD distributor sheet (values unchanged). Revert: restore the old `msrp_source` text (riftbound.org UVS note).
+- **Post draft** `docs/social/posts/2026-12-21/`: Legacy Vault Bundle swapped for Riftbound Unleashed, figures refreshed to 12-21, subheading "max 3 per game"; three prices checked against TCGplayer's price API.
+- Revert (code): `git revert` the code commit after this ledger commit.
+
 ### 2026-12-21 · ~3:59 PM PT · Claude cloud session · 🗄 migration — Panini sales-analytics refresh moves off :02, the busiest minute (Trevor: "Keep going" / "Don't stop")
 
 - **What:** migration `20261221235714_audit_20261221_panini_sales_analytics_off_the_busiest_minute`. `rpc-panini-sales-analytics-refresh` `2,32` → `32,56 * * * *`; same name, command and role (cron_heavy). It is job **1063** now (was 984; a cron_heavy job is rescheduled under its own role).
