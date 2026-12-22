@@ -8,7 +8,8 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 // 400s, slug normalization (hyphen↔DB form), the limit clamp, the verify-lookup
 // 500, and the RPC error + thrown-RPC 500 legs.
 
-const state: { user: any; owned: any; rpc: any; rpcParams: any; rpcThrows: boolean; cacheRpc: any; lastGoodRpc: unknown; saves: Array<{ p_result: unknown }>; liveCalls: number } = {
+const state: { user: any; owned: any; rpc: any; rpcParams: any; rpcThrows: boolean; cacheRpc: any; lastGoodRpc: unknown; saves: Array<{ p_result: unknown }>; liveCalls: number; liveDelayMs: number } = {
+  liveDelayMs: 0,
   cacheRpc: null,
   lastGoodRpc: null,
   saves: [],
@@ -35,6 +36,7 @@ vi.mock("@/lib/supabase", () => {
         if (_fn === "get_wallet_pack_history") state.liveCalls++
         state.rpcParams = params
         if (state.rpcThrows) throw new Error("rpc exploded")
+        if (_fn === "get_wallet_pack_history" && state.liveDelayMs) await new Promise((r) => setTimeout(r, state.liveDelayMs))
         return state.rpc
       },
     },
@@ -71,6 +73,7 @@ beforeEach(() => {
   state.lastGoodRpc = null
   state.saves = []
   state.liveCalls = 0
+  state.liveDelayMs = 0
   afterCalls.length = 0
 })
 
@@ -309,6 +312,27 @@ describe("last good copy", () => {
     const body = await res.json()
     expect(body.total_count).toBe(513)
     expect(body.cache).toEqual({ computed_at: "2026-12-22T04:00:00Z", age_seconds: 900, stale: true })
+  })
+  // 2026-12-22: a cold load waited 8 s for the copy, and a read slower than the wait never refreshed it.
+  it("shows after 3 s, and the same live read finishes behind it and is saved", async () => {
+    vi.useFakeTimers()
+    try {
+      verified()
+      state.lastGoodRpc = good
+      state.rpc = { data: { total_count: 514, packs: [] }, error: null }
+      state.liveDelayMs = 12_000
+      const answer = GET(req(list))
+      await vi.advanceTimersByTimeAsync(3_100)
+      expect((await (await answer).json()).cache.stale).toBe(true)
+      expect(state.saves).toHaveLength(0)
+      const behind = Promise.all(afterCalls.splice(0).map((fn) => fn()))
+      await vi.advanceTimersByTimeAsync(10_000)
+      await behind
+      expect(state.saves.map((s) => s.p_result)).toEqual([{ total_count: 514, packs: [] }])
+      expect(state.liveCalls).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
   it("never replaces a live read that worked", async () => {
     verified()

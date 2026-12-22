@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 7:14 AM PT — 🌐 Pack history — on a cold disk the saved copy shows after 3 s, not 8, and the live read finishes behind it (Cowork cloud, attended)
+- **Why:** live re-check after the v44/v45 rework: the first cold load still took 8.7 s, because the route waited 8 s for the live read before using the copy. A live read slower than that wait was thrown away, so the copy was never refreshed by it either.
+- **Shipped:** `PACK_HISTORY_READ_BUDGET_WITH_COPY_MS` 8 s → 3 s; the same live read continues in `after()` (20 s bound) and saves the last-good copy. Warm reads (~1 s) are still served live. Test: copy at 3 s, one live call, late result saved.
+- **Watch:** `live read after the copy` errors in the route log. Falsifier: a plain first page whose copy stays older than a few minutes while someone keeps the page open.
+- **Revert:** `git revert` this commit.
+
 ### 2026-12-22 · 6:58 AM PT — 🌐 /dashboard/packs — the summary boxes retry by themselves after a failed read (Cowork cloud, attended)
 - **Why:** live check of the Pack history rework, first load on a cold cache: the list showed (saved copy at 8.5 s, then live reads at 1.5 s and 0.8 s), but `/api/wallet/pack-summary` hit its 15 s bound (503) and its error stayed until a reload. The same function read in 0.74 s once warm.
 - **Shipped:** `PackHistoryClient.tsx` re-reads a failed summary after 15 s, at most 3 times per wallet. Two tests (recovers; stops after three).

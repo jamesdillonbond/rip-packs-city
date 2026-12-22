@@ -54,7 +54,9 @@ const TIER_RE = /^[a-z0-9][a-z0-9 _-]{0,29}$/
 export const PACK_HISTORY_READ_BUDGET_MS = 20_000
 export const maxDuration = 30
 // 2026-12-21: how long the live read gets when a last good copy of the same tab can stand in for it.
-export const PACK_HISTORY_READ_BUDGET_WITH_COPY_MS = 8_000
+// 2026-12-22: 3 s, was 8. A warm read takes about 1 s, and past that a cold one takes far longer than 8, so waiting
+// only delayed the copy. The live read carries on in after() and saves its result, so the copy is never left behind.
+export const PACK_HISTORY_READ_BUDGET_WITH_COPY_MS = 3_000
 // A heavy wallet's precomputed first page is served when younger than this (refreshed every 2 h).
 export const PACK_HISTORY_CACHE_FRESH_SECONDS = 3 * 60 * 60
 
@@ -231,13 +233,35 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  const saveLastGood = async (result: unknown) => {
+    try {
+      const { error: saveErr } = await sb.rpc("save_wallet_pack_history_last_good", { ...lastGoodArgs, p_result: result })
+      if (saveErr) console.error("[wallet/pack-history] last good save", saveErr.message)
+    } catch (err) {
+      console.error("[wallet/pack-history] last good save threw", err instanceof Error ? err.message : String(err))
+    }
+  }
+
   try {
-    const { data, error } = await boundedRead(sb.rpc("get_wallet_pack_history", rpcArgs),
+    // One promise, awaited twice below: the supabase builder sends a new request on every await.
+    const live = Promise.resolve(sb.rpc("get_wallet_pack_history", rpcArgs))
+    const { data, error } = await boundedRead(live,
       "api/wallet/pack-history/get_wallet_pack_history",
       cached ? PACK_HISTORY_READ_BUDGET_WITH_COPY_MS : PACK_HISTORY_READ_BUDGET_MS)
     if (error) {
       console.error("[wallet/pack-history]", error.message)
       if (cached) {
+        if (plainFirstPage) {
+          after(async () => {
+            try {
+              const late = await boundedRead(live, "api/wallet/pack-history/get_wallet_pack_history (after the copy)", PACK_HISTORY_READ_BUDGET_MS)
+              if (late.error) console.error("[wallet/pack-history] live read after the copy", late.error.message)
+              else if (late.data && typeof late.data === "object") await saveLastGood(late.data)
+            } catch (err) {
+              console.error("[wallet/pack-history] live read after the copy threw", err instanceof Error ? err.message : String(err))
+            }
+          })
+        }
         return NextResponse.json(
           { ...cached.result, cache: { computed_at: cached.computed_at, age_seconds: cached.age_seconds, stale: true } },
           { headers: { "Cache-Control": "no-cache, no-store, must-revalidate" } },
@@ -245,16 +269,7 @@ export async function GET(req: NextRequest) {
       }
       return apiErrorResponse(error, "api/wallet/pack-history");
     }
-    if (plainFirstPage && data && typeof data === "object") {
-      after(async () => {
-        try {
-          const { error: saveErr } = await sb.rpc("save_wallet_pack_history_last_good", { ...lastGoodArgs, p_result: data })
-          if (saveErr) console.error("[wallet/pack-history] last good save", saveErr.message)
-        } catch (err) {
-          console.error("[wallet/pack-history] last good save threw", err instanceof Error ? err.message : String(err))
-        }
-      })
-    }
+    if (plainFirstPage && data && typeof data === "object") after(() => saveLastGood(data))
     return NextResponse.json(data ?? {}, {
       headers: { "Cache-Control": "no-cache, no-store, must-revalidate" },
     })
