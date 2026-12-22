@@ -60,15 +60,18 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
   )
   const shown = useMemo(() => sortSealedRows(type === "all" ? rows : rows.filter((r) => r.product_type === type), sort), [rows, type, sort])
   const total = server && board.ok && typeof board.total === "number" ? board.total : null
-  const href = (o: { sort?: Sort; type?: string }) => {
+  const query = server && board.ok ? board.query ?? null : null
+  const href = (o: { sort?: Sort; type?: string; q?: string | null }) => {
     const q = new URLSearchParams({ game: board.game })
     const so = o.sort ?? sort
     const ty = o.type ?? type
     if (so !== "spread") q.set("sort", so)
     if (ty !== "all") q.set("type", ty)
+    const qq = o.q === undefined ? query : o.q
+    if (qq) q.set("q", qq)
     return `${basePath ?? "/sealed"}?${q.toString()}`
   }
-  const emptyGame = rows.length === 0 && (!server || (sort === "spread" && type === "all"))
+  const emptyGame = rows.length === 0 && (!server || (sort === "spread" && type === "all" && !query))
   const visible = all ? shown : shown.slice(0, INITIAL)
 
   return (
@@ -95,6 +98,17 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
         <>
           {server ? (
             <>
+              {/* A plain GET form: works without JS, keeps the game, view and type. */}
+              <form role="search" action={basePath} method="get" style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+                <input type="hidden" name="game" value={board.game} />
+                {sort !== "spread" ? <input type="hidden" name="sort" value={sort} /> : null}
+                {type !== "all" ? <input type="hidden" name="type" value={type} /> : null}
+                <label htmlFor="sealed-q" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Search {SEALED_GAME_LABEL[board.game]} products</label>
+                <input id="sealed-q" name="q" type="search" defaultValue={query ?? ""} maxLength={60} placeholder={`Search ${SEALED_GAME_LABEL[board.game]} sets and products`}
+                  style={{ flex: 1, minWidth: 0, fontSize: 16, padding: "8px 12px", borderRadius: 999, border: "1px solid var(--rpc-border)", background: "var(--rpc-surface)", color: "var(--rpc-text-primary)", fontFamily: "var(--font-mono)" }} />
+                <button type="submit" style={chip(false)}>Search</button>
+                {query ? <Link href={href({ q: null })} style={chip(false)}>Clear</Link> : null}
+              </form>
               <nav aria-label="View" style={{ ...chipRow, marginBottom: 6 }}>
                 {SORTS.map((s) => (
                   <Link key={s.key} href={href({ sort: s.key })} aria-current={sort === s.key ? "page" : undefined} style={chip(sort === s.key)}>
@@ -133,7 +147,7 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
           <p style={{ ...muted, margin: "0 0 12px" }}>{SORTS.find((s) => s.key === sort)?.blurb}</p>
           {shown.length === 0 ? (
             <p data-testid="sealed-none-in-view" style={muted}>
-              {sort === "below" ? `No released ${SEALED_GAME_LABEL[board.game]} product with an MSRP on file is selling below it right now${type === "all" ? "" : " in this product type"}.` : `No ${SEALED_GAME_LABEL[board.game]} ${type === "all" ? "product" : (PRODUCT_TYPE_LABEL[type] ?? type).toLowerCase()} priced at $5 or more in the last two weeks.`}
+              {query ? `No ${SEALED_GAME_LABEL[board.game]} product matching “${query}”${type === "all" ? "" : ` (${(PRODUCT_TYPE_LABEL[type] ?? type).toLowerCase()})`}${sort === "below" ? " is selling below its MSRP right now" : " priced at $5 or more in the last two weeks"}.` : sort === "below" ? `No released ${SEALED_GAME_LABEL[board.game]} product with an MSRP on file is selling below it right now${type === "all" ? "" : " in this product type"}.` : `No ${SEALED_GAME_LABEL[board.game]} ${type === "all" ? "product" : (PRODUCT_TYPE_LABEL[type] ?? type).toLowerCase()} priced at $5 or more in the last two weeks.`}
             </p>
           ) : null}
           <ul data-testid="sealed-rows" style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>

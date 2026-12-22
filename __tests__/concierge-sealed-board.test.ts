@@ -4,12 +4,13 @@ const state: {
   public: boolean
   status: unknown
   boards: Record<string, unknown>
+  lastOpts?: unknown
 } = { public: true, status: null, boards: {} }
 
 vi.mock("@/lib/sealed/public-board", () => ({
   isSealedBoardPublic: () => state.public,
   fetchSealedLaunchStatus: async () => state.status,
-  fetchSealedPublicBoard: async (game: string) => state.boards[game] ?? { ok: false, game },
+  fetchSealedPublicBoard: async (game: string, _db: unknown, opts: unknown) => { state.lastOpts = opts; return state.boards[game] ?? { ok: false, game } },
   PRODUCT_TYPE_LABEL: { booster_box: "Booster box", etb: "Elite Trainer Box" },
 }))
 
@@ -94,6 +95,11 @@ describe("readSealedForConcierge", () => {
     state.boards.lorcana = { ok: false, game: "lorcana" }
     const out = JSON.parse(await readSealedForConcierge({}, { game: "lorcana", limit: 10 }))
     expect(out.status).toBe("error")
+  })
+
+  it("a product lookup reaches the board read as a cleaned search, on the matching view", async () => {
+    await readSealedForConcierge({}, { game: "Lorcana", list: "most_valuable", limit: 5, query: "  Fabled  booster " })
+    expect(state.lastOpts).toMatchObject({ view: "market", query: "Fabled booster" })
   })
 
   it("returns one game's list with the page link and the reading rules", async () => {

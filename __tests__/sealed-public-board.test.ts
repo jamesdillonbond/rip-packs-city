@@ -69,6 +69,24 @@ describe("pre-orders and stale prices (audit 2026-12-21)", () => {
   })
 })
 
+describe("search terms", () => {
+  it("are trimmed, capped and escaped for ILIKE", async () => {
+    const { cleanSealedQuery, escapeLike } = await import("@/lib/sealed/public-board-shape")
+    expect(cleanSealedQuery("  Prismatic   ETB ")).toBe("Prismatic ETB")
+    expect(cleanSealedQuery("   ")).toBeNull()
+    expect(cleanSealedQuery(["x"])).toBeNull()
+    expect(cleanSealedQuery("x".repeat(80))).toHaveLength(60)
+    expect(escapeLike("100%_a\\b")).toBe("100\\%\\_a\\\\b")
+  })
+  it("reach the function escaped", async () => {
+    const calls: { fn: string; args: Record<string, unknown> }[] = []
+    const db = { rpc: vi.fn(async (fn: string, args: Record<string, unknown>) => { calls.push({ fn, args }); return { data: [], error: null } }) }
+    const r = await fetchSealedPublicBoard("pokemon", db, { query: " 151_ " })
+    expect(calls.find((c) => c.fn === "get_sealed_board_view")!.args.p_query).toBe("151\\_")
+    expect(r).toMatchObject({ ok: true, query: "151_" })
+  })
+})
+
 describe("fetchSealedPublicBoard", () => {
   it("a failed read is ok:false", async () => {
     const db = { rpc: vi.fn(async () => ({ data: null, error: { message: "timeout" } })) }
@@ -89,7 +107,7 @@ describe("fetchSealedPublicBoard", () => {
     const r = await fetchSealedPublicBoard("pokemon", db, { view: "change30", type: "etb" })
     expect(r.ok).toBe(true)
     if (!r.ok) return
-    expect(calls.find((c) => c.fn === "get_sealed_board_view")!.args).toEqual({ p_game: "pokemon", p_view: "change30", p_types: ["etb"], p_limit: 200 })
+    expect(calls.find((c) => c.fn === "get_sealed_board_view")!.args).toEqual({ p_game: "pokemon", p_view: "change30", p_types: ["etb"], p_limit: 200, p_query: null })
     expect(r).toMatchObject({ view: "change30", type: "etb", total: 412, pricedOn: "2026-12-21" })
     expect(r.rows.map((x) => [x.name, x.image_url, x.msrp_usd])).toEqual([["ETB", "img", 49.99], ["ETB2", null, null]])
     // a deck is not a public type, so it gets no chip; chips follow the public type order

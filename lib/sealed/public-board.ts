@@ -15,7 +15,7 @@ import { unstable_cache } from "next/cache"
 import { supabaseAdmin } from "@/lib/supabase"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { SEALED_GAMES, type SealedGame } from "@/lib/sealed/release-alert"
-import { SEALED_SORT_KEYS, dropStalePrices, todayPt, PUBLIC_PRODUCT_TYPES, SEALED_CORE_TYPES, SEALED_LAUNCH_WINDOW_DAYS, launchCoverageByGame, shapeSealedRow, isVerifiedMsrpSource, type SealedCatalogueRow, type SealedLaunchCoverage, type SealedRowMeta, type SealedPublicRow, type SealedPublicBoard, type SealedSort, type SealedTypeCount } from "@/lib/sealed/public-board-shape"
+import { SEALED_SORT_KEYS, cleanSealedQuery, escapeLike, dropStalePrices, todayPt, PUBLIC_PRODUCT_TYPES, SEALED_CORE_TYPES, SEALED_LAUNCH_WINDOW_DAYS, launchCoverageByGame, shapeSealedRow, isVerifiedMsrpSource, type SealedCatalogueRow, type SealedLaunchCoverage, type SealedRowMeta, type SealedPublicRow, type SealedPublicBoard, type SealedSort, type SealedTypeCount } from "@/lib/sealed/public-board-shape"
 export { PUBLIC_PRODUCT_TYPES, PRODUCT_TYPE_LABEL, shapeSealedRow, isVerifiedMsrpSource, type SealedPublicRow, type SealedPublicBoard } from "@/lib/sealed/public-board-shape"
 
 /** The switch. Only the exact value "1" turns the public board on. */
@@ -65,7 +65,7 @@ export function parseSealedGame(raw: string | null | undefined): SealedGame {
   return raw && (SEALED_GAMES as readonly string[]).includes(raw) ? (raw as SealedGame) : "pokemon"
 }
 
-export type SealedBoardRead = { view?: SealedSort; type?: string | null; limit?: number }
+export type SealedBoardRead = { view?: SealedSort; type?: string | null; limit?: number; query?: string | null }
 
 /**
  * One game's board, read for ONE view (get_sealed_board_view, 2026-12-21). Before, every view was cut from one
@@ -80,10 +80,11 @@ export async function fetchSealedPublicBoard(game: SealedGame, db: any = supabas
   const view: SealedSort = opts.view && (SEALED_SORT_KEYS as readonly string[]).includes(opts.view) ? opts.view : "spread"
   const type = opts.type && (PUBLIC_PRODUCT_TYPES as readonly string[]).includes(opts.type) ? opts.type : null
   const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 200), 1), 500)
+  const query = cleanSealedQuery(opts.query)
   try {
     const [board, typesRes] = await Promise.all([
       withBoardBudget(
-        Promise.resolve(db.rpc("get_sealed_board_view", { p_game: game, p_view: view, p_types: type ? [type] : [...PUBLIC_PRODUCT_TYPES], p_limit: limit })) as Promise<{ data: unknown; error: { message: string } | null }>,
+        Promise.resolve(db.rpc("get_sealed_board_view", { p_game: game, p_view: view, p_types: type ? [type] : [...PUBLIC_PRODUCT_TYPES], p_limit: limit, p_query: query ? escapeLike(query) : null })) as Promise<{ data: unknown; error: { message: string } | null }>,
         "sealed_board",
         10_000,
         "sealed/",
@@ -116,7 +117,7 @@ export async function fetchSealedPublicBoard(game: SealedGame, db: any = supabas
         .filter((t) => (PUBLIC_PRODUCT_TYPES as readonly string[]).includes(t.type) && Number.isFinite(t.n) && t.n > 0)
         .sort((a, b) => PUBLIC_PRODUCT_TYPES.indexOf(a.type as (typeof PUBLIC_PRODUCT_TYPES)[number]) - PUBLIC_PRODUCT_TYPES.indexOf(b.type as (typeof PUBLIC_PRODUCT_TYPES)[number]))
     }
-    return { ok: true, game, rows, pricedOn, view, type, total: Number.isFinite(total) ? total : rows.length, types }
+    return { ok: true, game, rows, pricedOn, view, type, total: Number.isFinite(total) ? total : rows.length, types, query }
   } catch (e) {
     console.error("[sealed] board bound", e instanceof Error ? e.message : e)
     return { ok: false, game }
@@ -134,8 +135,8 @@ export const SEALED_CACHE_SECONDS = 1800
 class SealedReadFailed extends Error {}
 
 const cachedBoard = unstable_cache(
-  async (game: SealedGame, view: SealedSort, type: string | null, limit: number) => {
-    const b = await fetchSealedPublicBoard(game, supabaseAdmin, { view, type, limit })
+  async (game: SealedGame, view: SealedSort, type: string | null, limit: number, query: string | null) => {
+    const b = await fetchSealedPublicBoard(game, supabaseAdmin, { view, type, limit, query })
     if (!b.ok) throw new SealedReadFailed("board")
     return b
   },
@@ -148,7 +149,7 @@ export async function fetchSealedPublicBoardCached(game: SealedGame, opts: Seale
   const type = opts.type && (PUBLIC_PRODUCT_TYPES as readonly string[]).includes(opts.type) ? opts.type : null
   const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 200), 1), 500)
   try {
-    return await cachedBoard(game, view, type, limit)
+    return await cachedBoard(game, view, type, limit, cleanSealedQuery(opts.query))
   } catch (e) {
     if (!(e instanceof SealedReadFailed)) console.error("[sealed] cached board", e instanceof Error ? e.message : e)
     return { ok: false, game }

@@ -45,12 +45,24 @@ export type SealedPublicRow = {
 /** A product type the game has on the board, with how many products (for the type chips). */
 export type SealedTypeCount = { type: string; n: number }
 
+/** A board search term: trimmed, at most 60 characters, null when empty. PURE. */
+export function cleanSealedQuery(raw: unknown): string | null {
+  if (typeof raw !== "string") return null
+  const q = raw.replace(/\s+/g, " ").trim().slice(0, 60)
+  return q.length ? q : null
+}
+
+/** The term as an ILIKE fragment: %, _ and \\ are literal (the function wraps it in %…%). PURE. */
+export function escapeLike(q: string): string {
+  return q.replace(/[\\%_]/g, (c) => `\\${c}`)
+}
+
 /**
  * One game's board. `view`, `type` and `total` are set when the rows were read for ONE view (the public page,
  * 2026-12-21): `total` is how many products that view holds, so the page can say "first N of M".
  */
 export type SealedPublicBoard =
-  | { ok: true; game: SealedGame; rows: SealedPublicRow[]; pricedOn: string | null; view?: SealedSort; type?: string | null; total?: number; types?: SealedTypeCount[] }
+  | { ok: true; game: SealedGame; rows: SealedPublicRow[]; pricedOn: string | null; view?: SealedSort; type?: string | null; total?: number; types?: SealedTypeCount[]; query?: string | null }
   | { ok: false; game: SealedGame }
 
 export function sealedNum(v: unknown): number | null {

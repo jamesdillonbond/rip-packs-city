@@ -38,6 +38,15 @@ describe("SealedPublicBoard", () => {
     expect(screen.queryByRole("tab")).toBeNull()
     expect(screen.getByTestId("sealed-partial").textContent).toMatch(/holds 412 products; the first 2/)
   })
+  it("server mode: a search keeps the term in every link, offers Clear, and an empty search says what it searched", () => {
+    render(<SealedPublicBoard board={{ ok: true, game: "pokemon", rows: [], pricedOn: null, view: "market", type: "etb", total: 0, types: [{ type: "etb", n: 4 }], query: "zzz" }} basePath="/sealed" />)
+    const links = screen.getAllByRole("link")
+    expect(links.find((a) => a.textContent === "Below MSRP")?.getAttribute("href")).toBe("/sealed?game=pokemon&sort=below&type=etb&q=zzz")
+    expect(links.find((a) => a.textContent === "Clear")?.getAttribute("href")).toBe("/sealed?game=pokemon&sort=market&type=etb")
+    expect(screen.getByTestId("sealed-none-in-view").textContent).toMatch(/No Pokémon product matching “zzz” \(elite trainer box\)/)
+    expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("zzz")
+    expect(screen.queryByTestId("sealed-empty")).toBeNull()
+  })
   it("server mode: an empty view keeps its controls and says what is empty", () => {
     render(<SealedPublicBoard board={{ ok: true, game: "one_piece", rows: [], pricedOn: null, view: "below", type: null, total: 0, types: [{ type: "booster_box", n: 3 }] }} basePath="/sealed" />)
     expect(screen.queryByTestId("sealed-empty")).toBeNull()
