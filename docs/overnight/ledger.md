@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 ~6:58 AM PT — /sealed pages carry the RPC LLC conflict-of-interest line (Trevor approved)
+- **Code only:** `SEALED_DISCLOSURE` in `lib/sealed/public-board-shape.ts` — "Rip Packs City LLC sometimes buys and sells sealed product. Our prices and pack values are calculated the same way whether or not we hold a product." (the 2026-12-13 plan's wording, approved by Trevor 12-22) — rendered in the footers of the board, set, product and sets-index pages; `__tests__/sealed-pages-carry-the-disclosure.test.ts` pins wording and use. Revert: revert this commit.
+
 ### 2026-12-22 · 6:56 AM PT — 🚀 code — `/api/collection-moments` stops logging every request's RPC params and payload (4,421 info lines in 23 h) (Claude Code cloud, attended: "Keep going")
 - **Why (overnight handoff 12-22, health findings):** two `console.log` lines per request printed the RPC parameters (wallet included) and the first 200 characters of the result. They put 4,421 `[object Object]`-matching info lines into 23 h of Vercel logs and buried real signal in every log search. The `RPC error` log on the failure branch stays.
 - **Shipped:** the two lines are removed; nothing else changes. 15 test files / 312 tests green; the ratchet is at its 150 baseline.
