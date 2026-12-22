@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~5:51 PM PT · Claude cloud thread · 🖥 code + 🗄 migration — /sealed reads each view from the database; filters and "Moving" were silently partial (Trevor: "Keep digging and probing")
+
+- **Defect found:** every /sealed view was cut from ONE 300-row slice (MSRP rows first, then by price). On Pokémon (1,357 products in view) and Magic, nothing without an MSRP under ~$600 reached the page, so the type filters, "Moving (30 days)" and "Most valuable" showed a subset with no sign of it.
+- **Fix:** migration `20261222014352_audit_20261221_sealed_board_view` — `get_sealed_board_view(game, view, types[], limit)` (filters type, verified MSRP only, pre-orders get no vs-MSRP, drops prices >3 days stale, orders by the view, returns `total_count`) + `get_sealed_board_types(game)` for the chips. Both SECDEF, service_role only (anon revoked). ~0.7 s worst case (Pokémon, change30).
+- **Code:** `fetchSealedPublicBoard(game, db, { view, type, limit })`; /sealed takes `?sort=` and `?type=`; on the page the view and type controls are links (server mode), and a view holding more than its 200 listed rows says "This view holds N products; the first 200 are listed". The concierge reads the view matching its list. Admin preview unchanged (client mode, old function).
+- Revert: `git revert` the code commit after this ledger commit (the old function `get_sealed_spread_board` is untouched); DB: `DROP FUNCTION public.get_sealed_board_view(text,text,text[],integer); DROP FUNCTION public.get_sealed_board_types(text);`.
+
 ### 2026-12-21 · ~5:26 PM PT · Claude cloud session · 📝 docs — CORRECTION to the ~5:19 PM wallet-intel entry: the 52k-Moment wallet is NOT yet proven fixed (live check failed during an IO spell)
 
 - Live on `dpl_3FvagpgJUtUfwSBUePgrVGjsAUML` at ~5:24 PM PT: the 52,120-Moment wallet answered **500 at 25.5 s** (the new bound, so the route behaved as designed). A 15,882-Moment wallet answered 200 in 0.5 s. Re-timed in SQL straight after: **> 45 s** (57014), although it ran in 1.06 s warm ~15 min earlier. At that minute **9 of 11 active client backends were waiting on IO** (`DataFileRead`/`DataFileWrite`, longest 2 m 53 s), which is the afternoon IO window. So "16–30 s cold" is a quiet-minute figure; during a spell no bound under the 30 s DB ceiling rescues this wallet.
