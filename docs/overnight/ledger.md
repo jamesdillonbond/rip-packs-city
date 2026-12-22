@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 1:04 PM PT — 🔧 script — `candy-wallet-origin-trace`: a null transaction is a fetch error, not a dropped sample (Claude Code cloud, attended: "Keep going")
+- **Why:** with the listing fixed (control `3k82D7…` read 568 again, from `api.mainnet-beta`; publicnode answered empty), every wallet printed `sampled: 0` with `fetch_errors: 0`. `getTransaction` returning null was dropped by `if (tx)` and never counted, so a trace with no evidence looked clean.
+- **Shipped:** `getTransaction` falls through to the next node on null, and a miss on every node is counted in `fetch_errors`. Read-only script.
+- **Revert:** `git revert` the commit "candy-wallet-origin-trace: a null transaction falls through and counts as a fetch error".
+
 ### 2026-12-22 · 1:01 PM PT — 🔧 script — `candy-wallet-origin-trace` no longer reports an empty node answer as "0 signatures, listing complete" (Claude Code cloud, attended: "Keep going")
 - **Why:** the 8:33 AM PT monitor filing asked for a trace of the two new `candy_house_wallet_candidates`. Both read `signatures:0, listing_complete:true`, and so did the control, `3k82D7…`, which read 568 signatures on 12-21 (GHA runs 51167136223, 51168126663). The script took the first node's empty page as a finished listing and never asked the second node. A wallet the census saw holding cards has at least one signature.
 - **Shipped:** an empty listing falls through to the next public node. Each wallet line now names `listing_rpc` and `empty_on`, and an all-empty result prints `listing_complete:false`. Read-only script; nothing in prod reads it.
