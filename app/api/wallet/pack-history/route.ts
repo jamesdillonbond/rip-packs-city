@@ -53,6 +53,8 @@ const TIER_RE = /^[a-z0-9][a-z0-9 _-]{0,29}$/
 // carry no deadline of their own.
 export const PACK_HISTORY_READ_BUDGET_MS = 20_000
 export const maxDuration = 30
+// 2026-12-21: how long the live read gets when a last good copy of the same tab can stand in for it.
+export const PACK_HISTORY_READ_BUDGET_WITH_COPY_MS = 8_000
 // A heavy wallet's precomputed first page is served when younger than this (refreshed every 2 h).
 export const PACK_HISTORY_CACHE_FRESH_SECONDS = 3 * 60 * 60
 
@@ -213,9 +215,26 @@ export async function GET(req: NextRequest) {
     )
   }
 
+  // 2026-12-21: any wallet's unfiltered first page keeps its last good copy (Trevor's "All" view took 27 s against
+  // the 20 s budget during an IO spell and rendered only an error). It stands in for a slow or failed live read,
+  // labelled with its time and `stale: true`; it is never served in place of a live read that worked.
+  const plainFirstPage = offset === 0 && !searchRaw && !tierRaw && !rpcArgs.p_outcome && (!sortRaw || sortRaw === "recent")
+  const lastGoodArgs = { p_wallet: wallet, p_collection_slug: collectionSlug, p_status: status, p_limit: limit }
+  if (!cached && plainFirstPage) {
+    try {
+      const { data: g, error: gErr } = await boundedRead(sb.rpc("read_wallet_pack_history_last_good", lastGoodArgs),
+        "api/wallet/pack-history/read_wallet_pack_history_last_good", 3_000)
+      if (gErr) console.error("[wallet/pack-history] last good read", gErr.message)
+      else if (g && typeof g === "object" && g.result) cached = g
+    } catch (err) {
+      console.error("[wallet/pack-history] last good read threw", err instanceof Error ? err.message : String(err))
+    }
+  }
+
   try {
     const { data, error } = await boundedRead(sb.rpc("get_wallet_pack_history", rpcArgs),
-      "api/wallet/pack-history/get_wallet_pack_history", PACK_HISTORY_READ_BUDGET_MS)
+      "api/wallet/pack-history/get_wallet_pack_history",
+      cached ? PACK_HISTORY_READ_BUDGET_WITH_COPY_MS : PACK_HISTORY_READ_BUDGET_MS)
     if (error) {
       console.error("[wallet/pack-history]", error.message)
       if (cached) {
@@ -225,6 +244,16 @@ export async function GET(req: NextRequest) {
         )
       }
       return apiErrorResponse(error, "api/wallet/pack-history");
+    }
+    if (plainFirstPage && data && typeof data === "object") {
+      after(async () => {
+        try {
+          const { error: saveErr } = await sb.rpc("save_wallet_pack_history_last_good", { ...lastGoodArgs, p_result: data })
+          if (saveErr) console.error("[wallet/pack-history] last good save", saveErr.message)
+        } catch (err) {
+          console.error("[wallet/pack-history] last good save threw", err instanceof Error ? err.message : String(err))
+        }
+      })
     }
     return NextResponse.json(data ?? {}, {
       headers: { "Cache-Control": "no-cache, no-store, must-revalidate" },

@@ -1000,6 +1000,6 @@ export function packHistoryCacheNote(cache: PackHistoryCacheStamp | null | undef
   if (!Number.isFinite(d.getTime())) return null
   const at = d.toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
   return cache.stale
-    ? `Large pack history · showing the copy from ${at} PT — the live read didn't finish in time`
+    ? `Showing your list from ${at} PT — the live read didn't finish in time. It will update here on its own.`
     : `Large pack history · as of ${at} PT (refreshed every 2 hours)`
 }

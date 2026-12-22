@@ -338,10 +338,11 @@ export default function WalletPacksView({ collection, wallet: walletProp, wallet
     url: wallet ? historyUrl : null,
     shown: history,
     loading,
+    stale: history?.cache?.stale === true,
     seq: reqIdRef,
     onRead: (next, shown) => {
       if (!Array.isArray(next.packs)) return
-      const rows = (h: History) => JSON.stringify([h.packs, h.total_count, h.tab_totals])
+      const rows = (h: History) => JSON.stringify([h.packs, h.total_count, h.tab_totals, h.cache?.computed_at ?? null])
       if (rows(next) === rows(shown)) return
       setHistory(next)
       // A pack bought, opened or sold moves the hero figures too.

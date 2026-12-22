@@ -695,6 +695,6 @@ describe("heavy-wallet cache note (2026-12-14)", () => {
   })
   it("a stale copy served after a failed live read says so", () => {
     expect(packHistoryCacheNote({ computed_at: "2026-12-15T06:23:00Z", age_seconds: 20000, stale: true }))
-      .toBe("Large pack history · showing the copy from Dec 14, 10:23 PM PT — the live read didn't finish in time")
+      .toBe("Showing your list from Dec 14, 10:23 PM PT — the live read didn't finish in time. It will update here on its own.")
   })
 })

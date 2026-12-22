@@ -18,21 +18,25 @@ import { fetchJson } from "@/lib/analytics/fetch-json"
 
 export const QUIET_REFRESH_MS = 2 * 60 * 1000
 export const QUIET_RETURN_REFRESH_MS = 30 * 1000
+/** What is on screen is a stand-in for a live read that did not finish: try the live one again this soon. */
+export const QUIET_STALE_RETRY_MS = 30 * 1000
 
 interface WalletStamp { wallet: string | null; seen: string | null; ready: Promise<void> }
 
-export function useQuietRefresh<T>({ url, shown, loading, seq, onRead }: {
+export function useQuietRefresh<T>({ url, shown, loading, stale = false, seq, onRead }: {
   /** The URL of the read on screen (with a query string); null = nothing to refresh. */
   url: string | null
   /** The answer on screen; null (never read, or the read failed) = nothing to refresh. */
   shown: T | null
   loading: boolean
+  /** The answer on screen is an older copy: re-read it whether or not the wallet's stamp moved. */
+  stale?: boolean
   seq: RefObject<number>
   /** A good re-read. The page decides whether it changed anything. */
   onRead: (next: T, shown: T) => void
 }): void {
-  const latest = useRef({ shown, loading, onRead })
-  useEffect(() => { latest.current = { shown, loading, onRead } })
+  const latest = useRef({ shown, loading, stale, onRead })
+  useEffect(() => { latest.current = { shown, loading, stale, onRead } })
   const lastCheckAt = useRef(0)
   useEffect(() => {
     // hydration-safe: runs only after mount, never during render
@@ -69,7 +73,7 @@ export function useQuietRefresh<T>({ url, shown, loading, seq, onRead }: {
       try {
         await known.ready
         const stamp = await probe()
-        if (stamp == null || stamp === known.seen || cancelled || at !== seq.current) return
+        if (stamp == null || (stamp === known.seen && !latest.current.stale) || cancelled || at !== seq.current) return
         const r = await fetchJson<T>(url, { cache: "no-store" })
         const now = latest.current
         if (cancelled || at !== seq.current || !r.ok || r.json == null || now.shown == null) return
@@ -84,11 +88,13 @@ export function useQuietRefresh<T>({ url, shown, loading, seq, onRead }: {
       if (!document.hidden && Date.now() - lastCheckAt.current >= QUIET_RETURN_REFRESH_MS) void refresh()
     }
     const id = setInterval(() => { void refresh() }, QUIET_REFRESH_MS)
+    const soon = stale ? setTimeout(() => { void refresh() }, QUIET_STALE_RETRY_MS) : undefined
     document.addEventListener("visibilitychange", onVisible)
     return () => {
       cancelled = true
       clearInterval(id)
+      clearTimeout(soon)
       document.removeEventListener("visibilitychange", onVisible)
     }
-  }, [url, seq])
+  }, [url, seq, stale])
 }

@@ -8,8 +8,10 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 // 400s, slug normalization (hyphen↔DB form), the limit clamp, the verify-lookup
 // 500, and the RPC error + thrown-RPC 500 legs.
 
-const state: { user: any; owned: any; rpc: any; rpcParams: any; rpcThrows: boolean; cacheRpc: any; liveCalls: number } = {
+const state: { user: any; owned: any; rpc: any; rpcParams: any; rpcThrows: boolean; cacheRpc: any; lastGoodRpc: unknown; saves: Array<{ p_result: unknown }>; liveCalls: number } = {
   cacheRpc: null,
+  lastGoodRpc: null,
+  saves: [],
   liveCalls: 0,
   user: null,
   owned: { data: [], error: null },
@@ -28,6 +30,8 @@ vi.mock("@/lib/supabase", () => {
       from: () => b,
       rpc: async (_fn: string, params: any) => {
         if (_fn === "read_wallet_pack_history_cache" && state.cacheRpc) return state.cacheRpc
+        if (_fn === "read_wallet_pack_history_last_good") return state.lastGoodRpc ?? { data: null, error: null }
+        if (_fn === "save_wallet_pack_history_last_good") { state.saves.push(params); return { data: null, error: null } }
         if (_fn === "get_wallet_pack_history") state.liveCalls++
         state.rpcParams = params
         if (state.rpcThrows) throw new Error("rpc exploded")
@@ -64,6 +68,8 @@ beforeEach(() => {
   state.rpcParams = null
   state.rpcThrows = false
   state.cacheRpc = null
+  state.lastGoodRpc = null
+  state.saves = []
   state.liveCalls = 0
   afterCalls.length = 0
 })
@@ -188,7 +194,7 @@ describe("GET /api/wallet/pack-history", () => {
     ;((await import("@/lib/supabase")).supabaseAdmin as any).rpc = async (fn: string, params: any) => { rpcNames.push(fn); return origRpc(fn, params) }
     const res = await GET(req("http://x/api/wallet/pack-history?wallet=0xABC"))
     expect(res.status).toBe(200)
-    expect(afterCalls).toHaveLength(1)
+    expect(afterCalls).toHaveLength(2) // the sync, then the last-good save (2026-12-21)
     await afterCalls[0]()
     expect(rpcNames).toContain("request_wallet_pack_sync")
     // 2026-09-26: and the per-pack pull-list walk that prices every rip.
@@ -286,5 +292,47 @@ describe("probe=1", () => {
     const res = await GET(req(url))
     expect(res.status).toBeGreaterThanOrEqual(500)
     expect(await res.json()).not.toHaveProperty("stamp")
+  })
+})
+
+// 2026-12-21: any wallet's last good first page stands in for a slow or failed live read.
+describe("last good copy", () => {
+  const good = { data: { result: { total_count: 513, packs: [] }, computed_at: "2026-12-22T04:00:00Z", age_seconds: 900 }, error: null }
+  const failed = { data: null, error: { message: "canceling statement due to statement timeout", code: "57014" } }
+  const list = "https://t/api/wallet/pack-history?wallet=0xabc&limit=50"
+  it("stands in for a failed live read, labelled stale with its time", async () => {
+    verified()
+    state.lastGoodRpc = good
+    state.rpc = failed
+    const res = await GET(req(list))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.total_count).toBe(513)
+    expect(body.cache).toEqual({ computed_at: "2026-12-22T04:00:00Z", age_seconds: 900, stale: true })
+  })
+  it("never replaces a live read that worked", async () => {
+    verified()
+    state.lastGoodRpc = good
+    state.rpc = { data: { total_count: 1, packs: [] }, error: null }
+    const body = await (await GET(req(list))).json()
+    expect(body.total_count).toBe(1)
+    expect(body.cache).toBeUndefined()
+  })
+  it("is saved from a good plain first page only", async () => {
+    verified()
+    state.rpc = { data: { total_count: 1, packs: [] }, error: null }
+    await GET(req(list))
+    for (const fn of afterCalls.splice(0)) await fn()
+    expect(state.saves).toHaveLength(1)
+    expect(state.saves[0].p_result).toEqual({ total_count: 1, packs: [] })
+    for (const extra of ["&offset=50", "&q=rookie", "&tier=rare", "&outcome=up", "&sort=oldest"]) await GET(req(list + extra))
+    for (const fn of afterCalls.splice(0)) await fn()
+    expect(state.saves).toHaveLength(1)
+  })
+  it("a filtered read that fails is an error, never the unfiltered copy", async () => {
+    verified()
+    state.lastGoodRpc = good
+    state.rpc = failed
+    expect((await GET(req(list + "&q=rookie"))).status).toBeGreaterThanOrEqual(500)
   })
 })

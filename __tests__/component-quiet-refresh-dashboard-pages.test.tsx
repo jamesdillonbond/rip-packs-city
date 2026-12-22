@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { act, render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react"
 import PackHistoryClient from "@/app/dashboard/packs/PackHistoryClient"
 import TransactionHistoryClient from "@/app/dashboard/history/TransactionHistoryClient"
-import { QUIET_REFRESH_MS } from "@/lib/hooks/use-quiet-refresh"
+import { QUIET_REFRESH_MS, QUIET_STALE_RETRY_MS } from "@/lib/hooks/use-quiet-refresh"
 
 // 2026-12-21 (Trevor: sold packs only appeared after a reload). /dashboard/packs and /dashboard/history
 // re-read what they show every two minutes (lib/hooks/use-quiet-refresh.ts). The binder's Packs section is
@@ -35,6 +35,12 @@ const pack = (id: string, name: string) => ({
   latest_event_at: "2026-12-21T20:00:00Z", sold_at: "2026-12-21T20:00:00Z",
 })
 
+// Not waitFor: its own timeout is a faked timer, so advancing the clock inside it ends it.
+async function tickUntil(ms: number, done: () => boolean) {
+  for (let i = 0; i < 10 && !done(); i++) await act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  expect(done()).toBe(true)
+}
+
 const PAGES = [
   {
     name: "/dashboard/history", Page: TransactionHistoryClient, route: "transaction-history",
@@ -50,7 +56,7 @@ const PAGES = [
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/")
-  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setInterval", "clearInterval", "Date"] })
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"] })
 })
 afterEach(() => {
   cleanup()
@@ -71,9 +77,9 @@ describe.each(PAGES)("$name refreshes quietly", ({ Page, route, first, second })
     }))
     render(<Page />)
     await waitFor(() => expect(document.body.textContent).toMatch(/Old Sale/))
+    // A tick that lands while the page is still settling its own load is skipped by design, so keep ticking.
     const before = reads
-    await act(async () => { vi.advanceTimersByTime(QUIET_REFRESH_MS) })
-    await waitFor(() => expect(reads).toBe(before + 1))
+    await tickUntil(QUIET_REFRESH_MS, () => reads > before)
   }
 
   it("shows a new sale without a reload", async () => {
@@ -95,6 +101,24 @@ describe.each(PAGES)("$name refreshes quietly", ({ Page, route, first, second })
     fireEvent.click(screen.getByRole("button", { name: "Try again" }))
     await waitFor(() => expect(document.body.textContent).toMatch(/Old Sale/))
     expect(document.body.textContent).not.toMatch(/read timed out/)
+  })
+
+  it("replaces an older copy with the live list soon, though the wallet has not changed", async () => {
+    let reads = 0
+    const copy = { ...first, cache: { computed_at: "2026-12-21T04:00:00Z", age_seconds: 600, stale: true } }
+    vi.stubGlobal("fetch", vi.fn(async (input: unknown) => {
+      const url = String(input)
+      if (url.includes("saved-wallets")) return json(200, { wallets: [{ wallet_addr: "0xmine", verified_at: "2026-01-01T00:00:00Z" }] })
+      if (url.includes("probe=1")) return json(200, { stamp: "1" })
+      if (url.includes(route)) return ++reads === 1 ? json(200, copy) : json(200, second)
+      return json(503, {})
+    }))
+    render(<Page />)
+    await waitFor(() => expect(document.body.textContent).toMatch(/Old Sale/))
+    if (route !== "pack-history") return // only pack history serves copies
+    expect(document.body.textContent).toMatch(/Showing your list from/)
+    await tickUntil(QUIET_STALE_RETRY_MS, () => /New Sale/.test(document.body.textContent ?? ""))
+    expect(document.body.textContent).not.toMatch(/Showing your list from/)
   })
 
   it("keeps the list, and shows no error, when the re-read fails", async () => {

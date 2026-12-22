@@ -434,10 +434,11 @@ export default function PackHistoryClient() {
     url: historyUrl,
     shown: history,
     loading: historyLoading,
+    stale: history?.cache?.stale === true,
     seq: historySeq,
     onRead: (next, shown) => {
       if (!Array.isArray(next.packs)) return
-      const rows = (h: History) => JSON.stringify([h.packs, h.total_count, h.tab_totals])
+      const rows = (h: History) => JSON.stringify([h.packs, h.total_count, h.tab_totals, h.cache?.computed_at ?? null])
       if (rows(next) === rows(shown)) return
       setHistory(next)
       if (next.total_count !== shown.total_count) setSummaryReload((n) => n + 1)
