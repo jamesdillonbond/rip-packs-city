@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~4:28 PM PT · Claude cloud session · 🗄 migration (data) — Sentinel zero-yield WARN cleared: the Dune reveals lane is paused by decision, not stalled (Trevor: "Keep going" / "Don't stop")
+
+- **Why:** the 4:04 PM PT Sentinel WARNed "Zero-Yield Lanes: stage-topshot-acquisitions-dune-reveals (162 runs, last find 12-14)". Every run since 12-16 is ok with `extra.paused = true`: `dune_budget_state.paused` is on because the Analyst cycle is spent and Trevor declined a credit purchase (12-16); resume after Jan 13 4 PM PT. Same shape as the `sales-seller-recovery-dune` suppression.
+- **What:** migration `20261222002617_audit_20261221_zero_yield_suppress_dune_reveals_paused_cycle` — one `pipeline_zero_yield_suppressions` row with a RE-CHECK CONDITION (remove once `dune_budget_state.paused` is false). Verified after: `check_zero_yield_lanes()` offenders `[]`. The other 4:04 PM warns were the 2:14 PM storage stall (pg_cron failures, tick loss), the known Atlas/flowscan 403 base rate, and `public_board_slow_count=1` = `v_topshot_parallel_premiums` 10.1 s at 12:28 PM (already served from the snapshot ladder).
+- **Revert:** `DELETE FROM public.pipeline_zero_yield_suppressions WHERE pipeline = 'stage-topshot-acquisitions-dune-reveals';`
+
 ### 2026-12-21 · ~4:21 PM PT · Claude cloud session · 🖥 code — All Day sniper feed stops building an FMV map it never reads (Trevor: "Keep going" / "Don't stop")
 
 - **Why:** `/api/sniper-feed` (All Day) built a ~6.2k-edition FMV map — ~7 edition pages then ~13 sequential `get_editions_latest_fmv` chunks — on EVERY request, before anything else. Its only reader is `buildDeal` on the GQL leg, which has been off since 09-28; the live RPC path takes FMV from `get_allday_sniper_deals`. Measured from 22 production requests in 20 h (request-id start → "AD FMV map size" log): **1.5–42 s, median 19.6 s**; at 4:06 PM PT the map took 42 s and the lambda was killed at 45 s. One 500-id chunk measured 4.7 s cold (402 disk reads at ~10 ms). A map failure also named `allday-fmv` on a board that never read the map.
