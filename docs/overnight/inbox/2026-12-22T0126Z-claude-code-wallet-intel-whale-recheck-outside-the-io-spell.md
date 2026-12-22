@@ -30,3 +30,10 @@ Also counted that afternoon: `/api/wallet-summary` has the same warm/cold shape 
 - **Partly resolved:** outside the spell the bound now answers this wallet, cold and warm, in 4 of 5 requests.
 - ⚠ **Unexplained:** request 2 ran with the cache warm from request 1 and still exceeded 25 s. Nothing was still running afterwards (`pg_stat_activity` empty for the function); pgss for the PostgREST form reads mean 640 ms, max 29.9 s over 16,957 calls. Untested candidates: a PostgREST pool wait, or the 5.6k-block temp spill under the API role's `work_mem`.
 - **Next:** watch the `read exceeded 25000ms` count for this route over 24 h (Vercel runtime errors). If it repeats outside the spells, the precompute in "The re-check" step 3 is the lever.
+
+## 12-22 ~6:39 AM PT: the warm half fixed in SQL; the cold half still open
+
+- 1:05 AM PT (overnight pass): **500 at 25.57 s on a quiet minute.** That is the step-3 branch.
+- Root of the WARM cost: 52,120 per-row `edition_fmv_current` lookups for 1,444 editions (208k of 232k buffers). Fixed by `20261222143625`: at ≥ 3,000 Moments, nested loops are off for the statement. Full-function buffers: 52k ~480k → 58k, 21k 175k → 34k, 390 +2.6 %. Output identical (4 wallets).
+- Live right after: 52k wallet **200 in 13.2 s** cold, 1.6 s / 1.3 s warm.
+- Still open: the COLD cost is the wallet's own `wallet_moments_cache` rows (≈12k heap fetches, 11k reads; 5.9 s of IO on a quiet minute). In an IO spell that alone can pass 25 s. If 24 h of Vercel logs show a `read exceeded 25000ms` outside a spell, build the step-3 precompute. Otherwise close this.
