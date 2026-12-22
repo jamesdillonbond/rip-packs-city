@@ -68,6 +68,7 @@ describe("sealedOgLine", () => {
     const line = sealedOgLine([{ d: "2026-12-01", market: 100 }, { d: "2026-12-11", market: 200 }, { d: "2026-12-21", market: 150 }], 640, 150)
     expect(line).toBe("0.0,146.0 320.0,4.0 640.0,75.0")
     expect(sealedOgLine([{ d: "2026-12-21", market: 1 }], 640, 150)).toBeNull()
+    expect(sealedOgLine([{ d: "2026-12-01", market: 18000 }, { d: "2026-12-20", market: 18000 }], 640, 150)).toBe("0.0,75.0 640.0,75.0")
   })
   it("keeps only the last 400 days", () => {
     const line = sealedOgLine([{ d: "2020-01-01", market: 1 }, { d: "2026-12-01", market: 100 }, { d: "2026-12-21", market: 120 }], 640, 150)

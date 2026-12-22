@@ -210,6 +210,7 @@ export function sealedOgLine(points: ReadonlyArray<{ d: string; market: number }
   const x1 = Math.max(lastDay, x0 + 1)
   const lo = Math.min(...pts.map((p) => p.market))
   const hi = Math.max(...pts.map((p) => p.market))
-  const span = hi - lo < 1 ? 1 : hi - lo
-  return pts.map((p) => `${(((day(p.d) - x0) / (x1 - x0)) * w).toFixed(1)},${(4 + (1 - (p.market - lo) / span) * (h - 8)).toFixed(1)}`).join(" ")
+  // A price that has not moved is drawn through the middle, not along the bottom edge.
+  const y = (m: number) => (hi - lo < 0.01 ? h / 2 : 4 + (1 - (m - lo) / (hi - lo)) * (h - 8))
+  return pts.map((p) => `${(((day(p.d) - x0) / (x1 - x0)) * w).toFixed(1)},${y(p.market).toFixed(1)}`).join(" ")
 }
