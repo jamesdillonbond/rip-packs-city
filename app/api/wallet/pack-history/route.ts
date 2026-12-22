@@ -144,6 +144,19 @@ export async function GET(req: NextRequest) {
     )
   }
 
+  // 2026-12-21: `probe=1` answers only "has this wallet's history changed?" for the quiet refresh
+  // (lib/hooks/use-quiet-refresh.ts), so the list is re-read when something moved, not every two minutes.
+  if (url.searchParams.get("probe") === "1") {
+    const { data: stamp, error: stampErr } = await boundedRead(
+      sb.rpc("get_wallet_activity_stamp", { p_wallet: wallet }),
+      "api/wallet/pack-history/get_wallet_activity_stamp",
+    )
+    if (stampErr) return apiErrorResponse(stampErr, "api/wallet/pack-history")
+    return NextResponse.json({ stamp: typeof stamp === "string" ? stamp : null }, {
+      headers: { "Cache-Control": "no-cache, no-store, must-revalidate" },
+    })
+  }
+
   // 2026-09-18: ask Dapper's pack index for this wallet's holdings in the
   // background. request_wallet_pack_sync is a no-op when a sync completed in
   // the last 12 h or one is in flight; otherwise it dispatches page 1 and the

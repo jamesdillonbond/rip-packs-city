@@ -27,9 +27,11 @@ const res = (status: number, body: unknown) =>
 // Route the two parallel fetches by URL so summary/history stay independent.
 // 2026-11-27: the Sold tab also reads /api/wallet/sold-pack-outcomes (what the buyer pulled). It is routed
 // on its own so the history-only counts below keep counting history reads.
-function routeFetch(handlers: { summary: () => Promise<Response>; history: (url: string) => Promise<Response>; soldOutcomes?: (url: string) => Promise<Response> }) {
+function routeFetch(handlers: { summary: () => Promise<Response>; history: (url: string) => Promise<Response>; soldOutcomes?: (url: string) => Promise<Response>; probe?: () => Promise<Response> }) {
+  // The quiet refresh's `probe=1` (2026-12-21) is routed apart too, so history counts stay list reads.
   return vi.fn((url: string) =>
-    url.includes("pack-summary") ? handlers.summary()
+    url.includes("probe=1") ? (handlers.probe ?? (() => res(200, { stamp: "1" })))()
+      : url.includes("pack-summary") ? handlers.summary()
       : url.includes("sold-pack-outcomes") ? (handlers.soldOutcomes ?? (() => res(200, { packs: [] })))(url)
         : handlers.history(url),
   )
@@ -566,27 +568,29 @@ describe("WalletPacksView", () => {
       Reflect.deleteProperty(document, "hidden")
     })
 
-    async function mount(second: () => Promise<Response>) {
+    async function mount(second: () => Promise<Response>, stamps: string[] = ["1", "2"]) {
       ownerKey = "0xowner"
       window.history.replaceState(null, "", "/?packs_view=sold")
       vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setInterval", "clearInterval", "Date"] })
       let reads = 0
+      let probes = 0
       const outcomes: string[] = []
       vi.stubGlobal("fetch", routeFetch({
         summary: () => res(200, summaryBody),
+        probe: () => res(200, { stamp: stamps[Math.min(probes++, stamps.length - 1)] }),
         history: () => (++reads === 1 ? res(200, { packs: [sold("1", "Old Sale")], total_count: 1 }) : second()),
         soldOutcomes: (u) => { outcomes.push(u); return res(200, { packs: [] }) },
       }))
       const view = render(<WalletPacksView collection="nba-top-shot" />)
       await view.findByText("Old Sale")
-      return { view, reads: () => reads, outcomes }
+      return { view, reads: () => reads, probes: () => probes, outcomes }
     }
 
     it("shows a new sale without a reload, and never blanks the list while it reads", async () => {
       let release!: (r: Response) => void
       const { view, reads } = await mount(() => new Promise((r) => { release = r }))
       await act(async () => { vi.advanceTimersByTime(QUIET_REFRESH_MS) })
-      expect(reads()).toBe(2)
+      await waitFor(() => expect(reads()).toBe(2))
       expect(view.queryByText("Old Sale")).toBeTruthy()
       await act(async () => { release(await res(200, { packs: [sold("2", "New Sale"), sold("1", "Old Sale")], total_count: 2 })) })
       expect(await view.findByText("New Sale")).toBeTruthy()
@@ -595,9 +599,24 @@ describe("WalletPacksView", () => {
     it("a failed re-read keeps the rows and shows no error", async () => {
       const { view, reads } = await mount(() => res(503, { error: "read timed out" }))
       await act(async () => { vi.advanceTimersByTime(QUIET_REFRESH_MS) })
-      expect(reads()).toBe(2)
+      await waitFor(() => expect(reads()).toBe(2))
       expect(view.queryByText("Old Sale")).toBeTruthy()
       expect(view.queryByText("read timed out")).toBeNull()
+    })
+
+    it("does not read the list again while the wallet's stamp has not moved", async () => {
+      const { reads, probes } = await mount(() => res(500, {}), ["1", "1"])
+      await act(async () => { vi.advanceTimersByTime(QUIET_REFRESH_MS) })
+      await waitFor(() => expect(probes()).toBe(2))
+      expect(reads()).toBe(1)
+    })
+
+    it("tries the list again next time when the re-read failed", async () => {
+      const { reads } = await mount(() => res(503, {}), ["1", "2", "2"])
+      await act(async () => { vi.advanceTimersByTime(QUIET_REFRESH_MS) })
+      await waitFor(() => expect(reads()).toBe(2))
+      await act(async () => { vi.advanceTimersByTime(QUIET_REFRESH_MS) })
+      await waitFor(() => expect(reads()).toBe(3))
     })
 
     it("reads nothing while the tab is hidden, and re-reads on return", async () => {
@@ -606,14 +625,14 @@ describe("WalletPacksView", () => {
       await act(async () => { vi.advanceTimersByTime(QUIET_REFRESH_MS * 3) })
       expect(reads()).toBe(1)
       await act(async () => { visible(false) })
-      expect(reads()).toBe(2)
+      await waitFor(() => expect(reads()).toBe(2))
     })
 
     it("an unchanged list does not re-read what the buyers pulled", async () => {
       const { reads, outcomes } = await mount(() => res(200, { packs: [sold("1", "Old Sale")], total_count: 1 }))
       await waitFor(() => expect(outcomes).toHaveLength(1))
       await act(async () => { vi.advanceTimersByTime(QUIET_REFRESH_MS) })
-      expect(reads()).toBe(2)
+      await waitFor(() => expect(reads()).toBe(2))
       expect(outcomes).toHaveLength(1)
     })
   })

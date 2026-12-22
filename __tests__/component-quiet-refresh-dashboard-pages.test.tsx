@@ -61,9 +61,11 @@ afterEach(() => {
 describe.each(PAGES)("$name refreshes quietly", ({ Page, route, first, second }) => {
   async function mount(reread: () => Response) {
     let reads = 0
+    let probes = 0
     vi.stubGlobal("fetch", vi.fn(async (input: unknown) => {
       const url = String(input)
       if (url.includes("saved-wallets")) return json(200, { wallets: [{ wallet_addr: "0xmine", verified_at: "2026-01-01T00:00:00Z" }] })
+      if (url.includes("probe=1")) return json(200, { stamp: String(++probes) })
       if (url.includes(route)) return ++reads === 1 ? json(200, first) : reread()
       return json(503, {})
     }))
@@ -71,7 +73,7 @@ describe.each(PAGES)("$name refreshes quietly", ({ Page, route, first, second })
     await waitFor(() => expect(document.body.textContent).toMatch(/Old Sale/))
     const before = reads
     await act(async () => { vi.advanceTimersByTime(QUIET_REFRESH_MS) })
-    expect(reads).toBe(before + 1)
+    await waitFor(() => expect(reads).toBe(before + 1))
   }
 
   it("shows a new sale without a reload", async () => {
@@ -84,6 +86,7 @@ describe.each(PAGES)("$name refreshes quietly", ({ Page, route, first, second })
     vi.stubGlobal("fetch", vi.fn(async (input: unknown) => {
       const url = String(input)
       if (url.includes("saved-wallets")) return json(200, { wallets: [{ wallet_addr: "0xmine", verified_at: "2026-01-01T00:00:00Z" }] })
+      if (url.includes("probe=1")) return json(200, { stamp: "1" })
       if (url.includes(route)) return ++reads === 1 ? json(503, { error: "read timed out" }) : json(200, first)
       return json(503, {})
     }))

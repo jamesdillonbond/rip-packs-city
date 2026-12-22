@@ -262,3 +262,29 @@ describe("heavy-wallet cache (2026-12-14)", () => {
     expect(res.status).toBeGreaterThanOrEqual(500)
   })
 })
+
+// 2026-12-21: the quiet refresh's change check. Same ownership gate as the list; never a false "unchanged".
+describe("probe=1", () => {
+  const url = "https://t/api/wallet/pack-history?wallet=0xabc&probe=1"
+  it("answers the stamp alone, for a wallet on the account", async () => {
+    state.user = { id: "u1" }
+    state.owned = { data: [{ wallet_addr: "0xabc" }], error: null }
+    state.rpc = { data: "1.2.3", error: null }
+    const res = await GET(req(url))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ stamp: "1.2.3" })
+  })
+  it("is refused for a wallet that is not on the account", async () => {
+    state.user = { id: "u1" }
+    state.rpc = { data: "1.2.3", error: null }
+    expect((await GET(req(url))).status).toBe(403)
+  })
+  it("a failed check is an error, not a stamp", async () => {
+    state.user = { id: "u1" }
+    state.owned = { data: [{ wallet_addr: "0xabc" }], error: null }
+    state.rpc = { data: null, error: { message: "canceling statement due to statement timeout", code: "57014" } }
+    const res = await GET(req(url))
+    expect(res.status).toBeGreaterThanOrEqual(500)
+    expect(await res.json()).not.toHaveProperty("stamp")
+  })
+})
