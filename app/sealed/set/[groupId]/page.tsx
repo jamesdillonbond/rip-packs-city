@@ -6,6 +6,8 @@ import { OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo"
 import { PRODUCT_TYPE_LABEL } from "@/lib/sealed/public-board-shape"
 import { fetchSealedLaunchStatusCached, isSealedBoardPublic } from "@/lib/sealed/public-board"
 import { fetchSealedSetPageCached, isSealedSetId, type SealedSetPage } from "@/lib/sealed/set-page"
+import { sealedBreadcrumbLd } from "@/lib/sealed/product-history"
+import { jsonLdScript } from "@/lib/seo/json-ld-script"
 import { SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
 
 // /sealed/set/<TCGCSV group id> (2026-12-21, Trevor: "Keep going"): one set's sealed products — market price, MSRP where
@@ -81,6 +83,7 @@ export default async function SealedSetRoute(props: { params: Promise<{ groupId:
   const preorder = rows.some((x) => x.preorder)
   return (
     <main style={{ maxWidth: 960, margin: "0 auto", padding: "32px 16px 80px" }}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(sealedBreadcrumbLd(SITE, { id: r.page.groupId, name: set })) }} />
       <Link href={back} style={{ ...muted, color: "var(--rpc-text-secondary)", textDecoration: "none", display: "inline-flex", alignItems: "center", minHeight: 44 }}>← {SEALED_GAME_LABEL[r.game]} sealed</Link>
       <div className="rpc-label" style={{ color: "var(--rpc-red-text)", letterSpacing: "0.12em", fontSize: 11, marginTop: 10 }}>{SEALED_GAME_LABEL[r.game].toUpperCase()} · SET</div>
       <h1 style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: "clamp(24px, 4.5vw, 38px)", textTransform: "uppercase", margin: "4px 0 6px", lineHeight: 1.05 }}>{set} sealed prices</h1>

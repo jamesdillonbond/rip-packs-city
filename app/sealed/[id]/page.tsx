@@ -6,7 +6,8 @@ import { OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo"
 import SealedPriceChart from "@/components/sealed/SealedPriceChart"
 import { PRODUCT_TYPE_LABEL, PUBLIC_PRODUCT_TYPES } from "@/lib/sealed/public-board-shape"
 import { fetchSealedLaunchStatusCached, isSealedBoardPublic } from "@/lib/sealed/public-board"
-import { fetchSealedProductPage, fetchSealedSetSiblings, isSealedProductId, largerImage, type SealedProductPage } from "@/lib/sealed/product-history"
+import { fetchSealedProductPage, fetchSealedSetSiblings, isSealedProductId, largerImage, sealedBreadcrumbLd, type SealedProductPage } from "@/lib/sealed/product-history"
+import { jsonLdScript } from "@/lib/seo/json-ld-script"
 import { SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
 
 // /sealed/<product id> — one sealed product: its TCGplayer market price history (our nightly reads), its launch
@@ -81,6 +82,7 @@ export default async function SealedProductRoute(props: { params: Promise<{ id: 
   const siblings = await fetchSealedSetSiblings(product.id)
   return (
     <main style={{ maxWidth: 960, margin: "0 auto", padding: "32px 16px 80px" }}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(sealedBreadcrumbLd(SITE, { id: product.set_id, name: product.set }, { id: product.id, name: product.name })) }} />
       <Link href={back} style={{ ...muted, color: "var(--rpc-text-secondary)", textDecoration: "none", display: "inline-flex", alignItems: "center", minHeight: 44 }}>← {SEALED_GAME_LABEL[r.game]} sealed</Link>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,120px) minmax(0,1fr)", gap: 16, alignItems: "center", margin: "14px 0 18px" }}>
         <div style={{ width: "100%", aspectRatio: "1", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--rpc-black)", borderRadius: 8, overflow: "hidden" }}>

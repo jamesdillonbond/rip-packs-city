@@ -154,6 +154,21 @@ export async function fetchSealedProductPage(id: string, db: any = supabaseAdmin
   }
 }
 
+/**
+ * BreadcrumbList JSON-LD for the /sealed pages (2026-12-22): Sealed › <set> › <product>. Each item names a URL that
+ * answers 200 (the board, the set page, the product page). Serialise with jsonLdScript, never bare JSON.stringify.
+ */
+export function sealedBreadcrumbLd(site: string, set: { id: number | null | undefined; name: string } | null, product?: { id: string; name: string }) {
+  const items: Array<{ name: string; url: string }> = [{ name: "Sealed", url: `${site}/sealed` }]
+  if (set?.id) items.push({ name: set.name, url: `${site}/sealed/set/${set.id}` })
+  if (product) items.push({ name: product.name, url: `${site}/sealed/${product.id}` })
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((it, i) => ({ "@type": "ListItem", position: i + 1, name: it.name, item: it.url })),
+  }
+}
+
 export type SealedSibling = {
   id: string
   name: string

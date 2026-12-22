@@ -53,6 +53,9 @@ describe("/sealed/set/<id> route", () => {
     expect(html).toContain("+458.7% vs MSRP")
     expect(html).toContain("pre-order")
     expect(html.match(/href="\/sealed\/[0-9a-f-]{36}"/g)).toHaveLength(2)
+    // Breadcrumb JSON-LD (2026-12-22): Sealed › Fabled, each a 200 URL.
+    const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1])
+    expect(ld.itemListElement.map((i: { item: string }) => i.item)).toEqual(["https://www.rippackscity.com/sealed", "https://www.rippackscity.com/sealed/set/23821"])
   })
   it("a failed read says so, never an empty list", async () => {
     process.env.SEALED_BOARD_PUBLIC = "1"
