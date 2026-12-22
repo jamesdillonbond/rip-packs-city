@@ -94,6 +94,14 @@ describe("the page on the ladder", () => {
     const html = renderToStaticMarkup(await Page())
     expect(html).toContain("Star Wars Halloween Vol.1")
     expect(html).not.toContain(NOTICE)
+    // The stale leg has no notice, so the snapshot's own age is the only tell: it must be stamped.
+    expect(html).toContain("Updated")
+  })
+
+  it("a failed read carries no freshness stamp", async () => {
+    db.rpc = { data: null, error: { message: "down" } }
+    const html = renderToStaticMarkup(await Page())
+    expect(html).not.toContain("Updated")
   })
 
   it("shows the notice, and never 'no drop', when there is neither a live read nor a snapshot", async () => {

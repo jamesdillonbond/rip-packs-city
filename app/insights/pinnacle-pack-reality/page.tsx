@@ -21,6 +21,7 @@ import { readBoardOrLive } from "@/lib/insights/board-cache"
 import { valueToPriceRatio, type PinnacleDropReality } from "@/lib/insights/pinnacle-pack-reality-board"
 import { fetchPinnaclePackRealityDefault } from "@/lib/insights/pinnacle-pack-reality-default"
 import { usdSignFirst } from "@/lib/usd-format"
+import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
 
 export const revalidate = 3600
 
@@ -61,6 +62,9 @@ export default async function PinnaclePackRealityPage() {
   const ok = read !== null
   const drops = read ?? []
   const min_opens = typeof payload.min_opens === "number" ? payload.min_opens : 25
+  // When the DROPS were read (a snapshot keeps its own stamp), never the render clock: the ladder's stale leg
+  // can serve a snapshot of any age with no notice, so this is how a reader tells an old board from a live one.
+  const fetchedAt = ok ? ((payload.fetchedAt as string | null | undefined) ?? null) : null
 
   return (
     <div style={{ maxWidth: 1040, margin: "0 auto", padding: "28px 18px 64px", display: "flex", flexDirection: "column", gap: 16 }}>
@@ -75,6 +79,11 @@ export default async function PinnaclePackRealityPage() {
           Did the packs pay? For every Disney Pinnacle drop opened since September 2026, the price you paid beside what
           the pins that came out were worth <strong>when opened</strong> and are worth <strong>today</strong> — read
           from every on-chain pack open, priced by RPC&rsquo;s own per-pin FMV.
+          {fetchedAt ? (
+            <>
+              {" "}Updated <FreshnessStamp iso={fetchedAt} />.
+            </>
+          ) : null}
         </p>
       </header>
 
