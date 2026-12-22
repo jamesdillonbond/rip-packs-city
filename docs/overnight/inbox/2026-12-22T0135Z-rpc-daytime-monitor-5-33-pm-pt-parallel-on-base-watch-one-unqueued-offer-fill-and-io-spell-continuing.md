@@ -26,3 +26,10 @@ Not re-filed (already owned): `ufc-aptos-census` 5/5 (Geomi credit cap), `candy-
 - **Prediction:** the 6:27 PM PT run reads `unqueued` 0. If it does, item 1 is transient. If it stays ≥ 1 with the sale still queued, the watch's `NOT EXISTS` is wrong; if the queue row is gone again, something outside SQL deletes rows.
 
 **✅ Item 1 CLOSED (6:29 PM PT):** the 6:27 PM PT run reads `unqueued` 0, `resolved_unmoved` 0, ok, 38 s, which matches the prediction. Transient: the resolver queued the sale and the watch cleared on its next run. Job 62 had no record of what it moved; it now logs each run (`remap-misattributed-sales` + heartbeat, migration `20261222014421`; ledger 5:44 PM PT). The next blip can then be attributed directly.
+
+## 12-22 ~6:50 AM PT: the cause is a stalled drain, not seeder lag (fixed in code, `47666edf6`)
+
+- `topshot_moment_subeditions`: the last resolution was at 12 PM PT 12-20, none in the 42 h since. Pending is **12,459**, above job 452's 10,000 cap. `seed_topshot_parallel_base_targets` therefore returns `queue_full` every tick, and its cursor has been parked at `90:3186` since 1:57 PM PT 12-20. That is why bases go days without a queue row.
+- Why: `/api/admin/drain-conflated-subeditions` ran 585 s on 12-21 (seeds at their 120 s ceilings) and its budget guard **skipped `onchain_resolve_trigger`**, the only caller of `backfill-topshot-subeditions`.
+- Fix: every other step reserves the trigger's 25 s (test plants the 12-21 timing; red without the reserve).
+- The watch is right and should stay as it is. Close this filing once the 12-22 12:30 PM PT run triggers (`"202"`), a backfill row lands, and pending falls below 10,000.
