@@ -8,7 +8,7 @@
  * renders "—"; a spread is shown only against a seeded MSRP. Prices are TCGplayer market
  * prices via TCGCSV, credited on the page.
  */
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { onTablistKeyDown } from "@/lib/a11y/tablist-keys"
 import Link from "next/link"
 import { SEALED_GAMES, SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
@@ -76,8 +76,15 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
   const emptyGame = rows.length === 0 && (!server || (sort === "spread" && type === "all" && !query))
   const visible = all ? shown : shown.slice(0, INITIAL)
 
+  // On a phone the chip rows scroll sideways, and a chosen chip far along a row (Lorcana, "Moved this week") opened
+  // half off-screen. Bring each row's current chip into view, scrolling only the row (never the page).
+  const rootRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    rootRef.current?.querySelectorAll("nav").forEach((nav) => revealCurrentChip(nav))
+  }, [board, sort, type])
+
   return (
-    <div>
+    <div ref={rootRef}>
       <nav aria-label="Game" style={{ ...chipRow, marginBottom: 10 }}>
         {games.map((g) =>
           onGame ? (
@@ -212,6 +219,16 @@ export default function SealedPublicBoard({ board, basePath, onGame, games = SEA
 }
 
 /** One scrolling line of chips instead of three wrapped rows: on a 320 px phone the wrapped controls filled the first screen. */
+/** Scroll a sideways chip row so its aria-current chip is fully visible. Exported for the test. */
+export function revealCurrentChip(nav: Element, margin = 12): void {
+  const cur = nav.querySelector('[aria-current="page"], [aria-pressed="true"]')
+  if (!cur) return
+  const n = nav.getBoundingClientRect()
+  const c = cur.getBoundingClientRect()
+  if (c.right > n.right) nav.scrollLeft += c.right - n.right + margin
+  else if (c.left < n.left) nav.scrollLeft -= n.left - c.left + margin
+}
+
 const chipRow: React.CSSProperties = { display: "flex", flexWrap: "nowrap", gap: 6, overflowX: "auto", WebkitOverflowScrolling: "touch", scrollbarWidth: "thin", paddingBottom: 2 }
 
 const muted: React.CSSProperties = { fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-muted)" }

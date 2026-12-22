@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from "vitest"
 import { render, screen, cleanup, fireEvent } from "@testing-library/react"
-import SealedPublicBoard, { sortSealedRows } from "@/components/sealed/SealedPublicBoard"
+import SealedPublicBoard, { revealCurrentChip, sortSealedRows } from "@/components/sealed/SealedPublicBoard"
 import type { SealedPublicRow } from "@/lib/sealed/public-board-shape"
 
 // The public sealed board body. A failed read says so (never "no products"); an empty game says
@@ -116,3 +116,25 @@ describe("sortSealedRows", () => {
     expect(sortSealedRows(rows, "change7").map((r) => r.product_id)).toEqual(["b", "a"])
   })
 })
+
+describe("revealCurrentChip (2026-12-21)", () => {
+  const nav = (navBox: { left: number; right: number }, chipBox: { left: number; right: number }) => {
+    const el = document.createElement("nav")
+    const a = document.createElement("a")
+    a.setAttribute("aria-current", "page")
+    el.appendChild(a)
+    el.getBoundingClientRect = () => ({ ...navBox }) as DOMRect
+    a.getBoundingClientRect = () => ({ ...chipBox }) as DOMRect
+    el.scrollLeft = 0
+    return el
+  }
+  it("scrolls a chip cut off on the right fully into view, and leaves a visible one alone", () => {
+    const cut = nav({ left: 0, right: 320 }, { left: 280, right: 420 })
+    revealCurrentChip(cut)
+    expect(cut.scrollLeft).toBe(112)
+    const ok = nav({ left: 0, right: 320 }, { left: 10, right: 100 })
+    revealCurrentChip(ok)
+    expect(ok.scrollLeft).toBe(0)
+  })
+})
+
