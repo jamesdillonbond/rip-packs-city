@@ -94,8 +94,15 @@ async function trace(wallet) {
   const rows = []
   for (const s of pick) {
     try {
-      const tx = await rpc("getTransaction", [s.signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 }])
-      if (tx) rows.push(classify(tx, wallet))
+      // A null transaction is a node that would not serve it, not an absent one (the
+      // signature came from a listing): ask the next node, and count a miss on every
+      // node as a fetch error rather than dropping it from the sample (12-22).
+      let tx = null
+      for (const url of RPCS) {
+        tx = await rpc("getTransaction", [s.signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 }], [url])
+        if (tx) break
+      }
+      rows.push(tx ? classify(tx, wallet) : { fetchError: "null transaction on every node" })
     } catch (e) {
       rows.push({ fetchError: e instanceof Error ? e.message.slice(0, 120) : String(e) })
     }
