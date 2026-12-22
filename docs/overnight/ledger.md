@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~10:15 PM PT · Claude cloud chat · 🗄 migration + 🖥 code — Pack history shows your last list instead of an error when the live read is slow (Trevor: "Keep going")
+
+- **Found in Trevor's Chrome (~10:05 PM):** `/dashboard/packs` rendered only an error. `get_wallet_pack_history` "All" reads ~199k blocks for his wallet and took 27 s in the IO spell, past the 20 s budget.
+- **DB:** `20261222061015` — `wallet_pack_history_last_good` (service_role only) and its read / save functions.
+- **Code:** `/api/wallet/pack-history` saves each good unfiltered first page; when a copy exists the live read gets 8 s, and if it is slow or fails the copy is served with `cache.stale: true` and its time. The page says so and retries the live read after 30 s, then every 2 min. A filtered read never gets the copy; with no copy a failure is still an error.
+- Also: the quiet-refresh page test that failed CI on `16461e1` (a tick landing during the page's own load is skipped by design) now ticks until the read happens.
+- **Not fixed:** the read itself is still ~199k blocks. Cutting that needs its own pass on `get_wallet_pack_history`.
+- **Revert:** `git revert` the code commit after this ledger commit; DB: the drops in the migration header.
+
 ### 2026-12-21 · ~10:18 PM PT · Claude Code cloud · 🗄 index — covering index for the Panini player-page sales read
 
 - **Why:** after the 10:12 PM autovacuum (panini_sales 34.7 % → 100 % all-visible), the player read was still a plain Index Scan. It selects `sku, amount_usd`, which `idx_panini_sales_edition_sold` lacks, so it paid one heap fetch per sale: 7,208 rows / ~7,000 buffers / 1.2 s cold for the largest player. That's the read seen at 25 s in the 10 PM PT window.
