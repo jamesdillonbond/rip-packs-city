@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-21 · ~4:21 PM PT · Claude cloud session · 🖥 code — All Day sniper feed stops building an FMV map it never reads (Trevor: "Keep going" / "Don't stop")
+
+- **Why:** `/api/sniper-feed` (All Day) built a ~6.2k-edition FMV map — ~7 edition pages then ~13 sequential `get_editions_latest_fmv` chunks — on EVERY request, before anything else. Its only reader is `buildDeal` on the GQL leg, which has been off since 09-28; the live RPC path takes FMV from `get_allday_sniper_deals`. Measured from 22 production requests in 20 h (request-id start → "AD FMV map size" log): **1.5–42 s, median 19.6 s**; at 4:06 PM PT the map took 42 s and the lambda was killed at 45 s. One 500-id chunk measured 4.7 s cold (402 disk reads at ~10 ms). A map failure also named `allday-fmv` on a board that never read the map.
+- **What:** `app/api/sniper-feed/route.ts` — the pool is fetched first and the map is built only when it returned nodes. Tests: `api-sniper-feed-bounded-reads` + `api-sniper-feed-degraded-sources` map-failure cases re-pinned onto a one-node GQL pool (premise change, not inversion); new case "with the GQL leg off the FMV map is never read" (red against the old route, planted). tsc 0, lint ratchet 150 = baseline, 50 sniper test files / 1,209 tests green.
+- **Revert:** revert the commit (find it by message "All Day sniper feed stops building an FMV map it never reads"). No DB change.
+
 ### 2026-12-21 · ~4:09 PM PT · Claude cloud session · 🖥 code — /insights/pinnacle-pack-reality moves onto the snapshot ladder (Trevor: "Keep going" / "Don't stop")
 
 - **Why:** board-census named this page DEGRADED on two consecutive production deploys (3:49 and 3:54 PM PT, "1 of 1 section could not be loaded", age=0s, both outside any storage stall) — the build prerender's live read lost its 25 s race and ISR would serve the notice for the page's hour (#33). `get_pinnacle_pack_reality()` measured 1.9 s at ~4:00 PM PT (49.6k hit + 3.2k read buffers, 1.7 s of it disk), so the function is not the problem; the unladdered read is.
