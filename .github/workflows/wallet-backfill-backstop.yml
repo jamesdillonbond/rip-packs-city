@@ -90,7 +90,24 @@ jobs:
     # FALSIFIER: if the backstop's kill share does not fall materially at 300s
     # spacing, spacing is not the lever — the 14:38Z hour band dominates and the
     # next lever is moving the schedule, not the stagger.
-    timeout-minutes: 25
+    #
+    # 2026-12-23: 300 s -> 600 s between cohorts, and timeout-minutes 25 -> 45 in the SAME commit
+    # (3 x 600 s of sleeps alone is 30 min). Measured 12-21, 12-22 and 12-23: this backstop is the
+    # LARGEST wallet wave of the day, not a near no-op. Each day one forced wave walks the whole
+    # low-priority herd, 177-178 wallets (41/48/44/44 per cohort, low_priority_skipped 0,
+    # backstop_fresh_skipped ~20), against ~81 on a primary: those wallets were last walked by the
+    # previous day's forced wave, so they are ~24 h old here (past the 12 h freshness window and the
+    # 22 h low-priority gate) and only ~16 h old at the 4:45 AM primary, which skips them. Since the
+    # 12-10 pacing change each cohort's dispatch takes ~9 min (543 s), so at 300 s spacing two
+    # cohorts always overlap: 178 wallet-backfill runs in 24 min on 12-23 (12:07-12:32 PM PT),
+    # ~17,000 backend-seconds across the five wallet-backfill lanes, with 8 statement-timeout kills
+    # at 12:13-12:17 PM and 31 pg_cron jobs that never started at 12:27 and 12:31 PM inside it
+    # (ledger 12-23). At 600 s the cohorts no longer overlap, which halves the peak dispatch rate.
+    # FALSIFIER: the next forced wave that processes 150+ wallets should show its wallet-backfill
+    # runs spread over ~40 min, not ~24, with no statement-timeout cluster inside it. If a cluster
+    # still appears, spacing is not enough and the herd itself has to be split (handoff
+    # 2026-12-23, "Round six").
+    timeout-minutes: 45
     steps:
       # ⭐ REPO-WIDE SCHEDULER HEARTBEAT (2026-12-02). One `gha-schedule-heartbeat`
       # row per run, tagged with the trigger, read by the pg_cron watchdog
@@ -141,5 +158,5 @@ jobs:
             if [ "$STATUS" != "200" ] && [ "$STATUS" != "202" ]; then
               echo "::warning::seed-wallet-refresh cohort=$K returned $STATUS"
             fi
-            if [ "$K" != "3" ]; then sleep 300; fi
+            if [ "$K" != "3" ]; then sleep 600; fi
           done
