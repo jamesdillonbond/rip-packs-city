@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 6:01 PM PT — 🗄 DB — `derive_pinnacle_wmc_drift_slot`: the slot read probes per render; the drift arm writes again (Claude Code cloud, attended: "Keep going")
+- **Finding (alarm `pinnacle-wmc-drift-arm`, medium):** every logged run in 4 days wrote 0 rows. The 5 kills died in the READ (`rows_found` NULL, `left` 0). The 8 "ok" runs had `rows_found = left` at 78–114 s, meaning the read alone outran the 75 s budget and no chunk ever ran. A run that finishes its slot logs nothing, so the only visible runs were the ones doing nothing. **484 Pinnacle wallet rows** were drifted from their catalog (wrong character, set, image or mint count) across the 24 slots.
+- **Cause:** the read was planned as a merge join that fetches **all 135,292 Pinnacle `wallet_moments_cache` rows** (~126k buffers) to keep one slot's ~6.5k. Warm that is 0.43 s; cold, ~126k random reads is the 80–120 s the runs show.
+- **Shipped:** migration `20261223020009_audit_20261222_pinnacle_drift_slot_reads_per_render`. The read starts from the slot's catalog rows and probes each render behind an `OFFSET 0` fence: 7k buffers for slot 2, same rows. Nothing else changes. Guarded on `9568637b…`; live is now `3b480c1a…`, matching the file.
+- **Equivalence:** id sets identical on **all 24 slots** (484 = 484). DB test green, and a mutant read returning nothing turned it red on the healing assertion. 651/651 migration + drift tests.
+- **Verified in prod:** one call at 6:00 PM PT healed slot 2's **19** rows, and slot 2 now reads 0 drifted. The other 23 slots heal on their own UTC hour over the next day.
+- **Revert:** re-apply the body from `20261205224900_audit_20261205_pinnacle_drift_arm_own_job_at_55.sql` (guard on `3b480c1a…`). The 19 healed rows need no revert; they now match the catalog.
+
 ### 2026-12-22 · 5:53 PM PT — 🗄 DATA — ran `topshot_parallel_sales_followup(2, 3)` once by hand at 5:52 PM PT, 49 min ahead of job 884 (Claude Code cloud, attended: "Keep going")
 - **Why:** the watch's HIGH (`topshot-parallel-on-base-watch`, sale `53471933`) would otherwise last until the 12:27 AM PT watch run, because the 6:27 PM PT watch runs before the 6:41 PM PT follow-up. This was the same function and arguments as the cron, just earlier.
 - **Result:** `{ok: true, queued: 226, sales_rekeyed: 0}`, logged as `version` 4. `53471933` now has its queue row (base `282:9702`, queued 5:52 PM PT). This verifies v4 (`20261223014244`) in production.
