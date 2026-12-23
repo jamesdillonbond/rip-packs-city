@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 ~9:33 PM PT — scanner reads PSA slab labels; copy counts on /cards (preview, Trevor's account only)
+- **Code:** `/cards/scan` "PSA slab" mode (on-device OCR → cert number → existing PSA check), `certCandidates` in `lib/physical/psa.ts`, PATCH `/api/physical/claims` (raw quantity 1–999, caller's own rows), − / + on `/cards`. No DB change. Revert: revert this commit.
+
 ### 2026-12-22 · ~9:22 PM PT — 🗄 DB — sealed_price_snapshots: manual VACUUM + insert-vacuum every ~2 days, not ~20 (Claude Code cloud, attended: Trevor "Keep going")
 
 - **What:** `VACUUM (ANALYZE) public.sealed_price_snapshots` (last autovacuum 12-14; relallvisible 10,003/11,457 → 11,502/11,594), then migration `20261223052142` sets `autovacuum_vacuum_insert_scale_factor = 0.02` on the table (~17k inserts vs ~161k at the default; ~8k rows/day). Sealed board pokemon spread 27,733 → 22,911 buffers; the index-only scans had been heap-fetching 13,456 of 13,788 rows.
