@@ -13,7 +13,7 @@
 // already shown is still the last good answer. The page's own load() always wins: `seq` is the
 // page's request counter, and an answer that comes back after it moved is dropped.
 
-import { useEffect, useRef, type RefObject } from "react"
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react"
 import { fetchJson } from "@/lib/analytics/fetch-json"
 
 export const QUIET_REFRESH_MS = 2 * 60 * 1000
@@ -36,7 +36,12 @@ export function useQuietRefresh<T>({ url, shown, loading, stale = false, seq, on
   onRead: (next: T, shown: T) => void
 }): void {
   const latest = useRef({ shown, loading, stale, onRead })
-  useEffect(() => { latest.current = { shown, loading, stale, onRead } })
+  // A LAYOUT effect (2026-12-22): it runs in the same commit that puts the rows on screen. As a passive
+  // useEffect it ran a moment later, so a tick landing in between saw loading=true / shown=null and skipped
+  // that check. In production that only cost one tick; under CI load it reddened main twice in ~11 h
+  // (component-WalletPacksView "quiet refresh", "expected 1 to be 2"), reproduced 2 of 8 runs under
+  // parallel load locally.
+  useLayoutEffect(() => { latest.current = { shown, loading, stale, onRead } })
   const lastCheckAt = useRef(0)
   useEffect(() => {
     // hydration-safe: runs only after mount, never during render
