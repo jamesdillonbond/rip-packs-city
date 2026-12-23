@@ -182,3 +182,11 @@ The 6:39 AM PT warm fix (`20261222143625`) answered the measured case. There hav
 
 - **`pinnacle-wmc-drift-arm` slot 3:** ok, 56 found / 56 written, left 0, 7.0 s. This is the second scheduled run since the fix; 6:55 PM PT read slot 2 at 0, already healed. The full 24-slot check is the 6:20 PM PT 12-23 reminder.
 - **Daily wmc prune (item 5):** ok, 95,404 stale rows deleted across 36 wallets, `stopped_early` at its 120 s budget. **Candidate wallets 406 → 335** (464 two nights ago). The backlog is shrinking about 70 a night, so it should clear in about 5 nights at this rate. Still watch-only.
+
+## ~9:15–9:25 PM PT — sealed board 10 s tail (monitor filing 2026-12-23T0435Z): shipped
+
+- **Cause:** the cost was CPU, not the query shape. `get_sealed_board_view` runs on a generic plan, and there `base`'s join of `latest` back to `prods` became a nested loop that re-scanned the sorted subquery once per product: pokemon spread, 3,001 loops and 3.9M rows discarded, 2.7 s warm with every buffer a hit, 4.6 s cold.
+- **Shipped `20261223051915`:** `latest` now carries the product columns, so there is no join back. Warm time is **94 ms**. It is equivalent to the old body over 26 cases (6,113 rows, 0 differences, order included).
+- **Shipped `20261223052142` / `…052327`:** a manual VACUUM plus `autovacuum_vacuum_insert_scale_factor = 0.02` on `sealed_price_snapshots`. Its last autovacuum was 12-14, and its index-only scans had been heap-fetching 13,456 of 13,788 rows. Buffers fell from 27.7k to 22.9k.
+- **Still open:** a cold call during a storage stall can still go past 10 s (one post-apply cold call read 1,706 blocks in 6.2 s). That cost is the fsync spell (SU-604983), not this function. No precompute was needed; revisit only if the monitor still files the tail outside a spell.
+- **Watch:** on the next filing, check whether the sealed board / launch-status timeouts fall outside an IO spell.
