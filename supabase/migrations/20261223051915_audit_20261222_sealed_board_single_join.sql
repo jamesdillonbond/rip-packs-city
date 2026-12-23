@@ -1,0 +1,87 @@
+-- 2026-12-22 (PT) sealed board: one join instead of two (filed by the daytime monitor, 2026-12-23T0435Z inbox).
+--
+-- The function runs with a GENERIC plan (SQL-language, parameters unknown at plan time). In that plan
+-- `base` joined `latest` back to `prods` with a Nested Loop + Join Filter that re-scanned the sorted
+-- `latest` subquery once per product: pokemon spread = 3,001 loops, 3,949,725 rows removed by the join
+-- filter, 2.7 s warm (every buffer a hit) / 4.6 s cold, against the 10 s read bound the page holds.
+-- `latest` already holds one row per product drawn FROM `prods`, so the join back added nothing:
+-- `latest` now carries the product columns and `base` reads it alone.
+--
+-- Measured (forced generic plan, warm, same 26,056 buffers): 3,508 ms -> 274 ms.
+-- Equivalence: live function vs this body over 26 cases (all 6 games x every view, plus two type filters
+-- and two searches): 6,113 rows, 0 differences in either direction, row ORDER included.
+--
+-- Guard: refuses to run unless the live body is the 20261222060213 one (md5 6524c452...).
+-- Revert: re-apply the CREATE OR REPLACE in 20261222060213_audit_20261221_sealed_board_set_filter.sql.
+
+DO $g$
+BEGIN
+  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid = 'public.get_sealed_board_view(text, text, text[], integer, text, bigint)'::regprocedure)
+     IS DISTINCT FROM '6524c452aa8cc7c6d0391fe464ac64e8' THEN
+    RAISE EXCEPTION 'get_sealed_board_view changed since 20261222060213; re-read the live body before replacing it';
+  END IF;
+END
+$g$;
+
+CREATE OR REPLACE FUNCTION public.get_sealed_board_view(p_game text, p_view text, p_types text[], p_limit integer, p_query text, p_group_id bigint DEFAULT NULL)
+RETURNS TABLE(product_id uuid, game text, group_name text, name text, product_type text, tcgplayer_url text,
+              image_url text, msrp_usd numeric, msrp_source text, released_on date, market_usd numeric,
+              priced_on date, spread_pct numeric, change_7d_pct numeric, change_30d_pct numeric, total_count bigint)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  WITH prods AS (
+    SELECT p.* FROM public.sealed_products p
+     WHERE p.game = p_game AND (p_types IS NULL OR p.product_type = ANY (p_types))
+       AND (p_group_id IS NULL OR p.group_id = p_group_id)
+       AND (NULLIF(btrim(p_query), '') IS NULL
+            OR p.name ILIKE '%' || btrim(p_query) || '%' OR p.group_name ILIKE '%' || btrim(p_query) || '%')
+  ), latest AS (
+    SELECT DISTINCT ON (s.product_id) p.*, s.market_usd, s.low_usd, s.snapshot_date
+      FROM public.sealed_price_snapshots s JOIN prods p ON p.id = s.product_id
+     WHERE s.market_usd IS NOT NULL AND s.snapshot_date >= current_date - 14
+     ORDER BY s.product_id, s.snapshot_date DESC, (s.sub_type = 'Normal') DESC
+  ), newest AS (
+    -- the GAME's newest read, not the filtered set's: a search or type filter must not move the stale cut-off
+    SELECT max(s.snapshot_date) AS d
+      FROM public.sealed_price_snapshots s JOIN public.sealed_products p ON p.id = s.product_id
+     WHERE p.game = p_game AND s.snapshot_date >= current_date - 14 AND s.market_usd IS NOT NULL
+  ), base AS (
+    SELECT p.id, p.game, p.group_name, p.name, p.product_type, p.tcgplayer_url, p.image_url,
+           CASE WHEN p.msrp_source ~* '^verified' AND p.msrp_usd > 0 THEN p.msrp_usd END AS msrp,
+           p.msrp_source, p.group_published_on, p.market_usd, p.low_usd, p.snapshot_date,
+           COALESCE(p.group_published_on > (now() AT TIME ZONE 'America/Los_Angeles')::date, false) AS preorder
+      FROM latest p
+     WHERE p.market_usd >= 5 AND p.snapshot_date >= (SELECT d FROM newest) - 3
+  ), scored AS (
+    SELECT b.*,
+           CASE WHEN b.msrp IS NOT NULL AND NOT b.preorder THEN round((b.market_usd / b.msrp - 1) * 100, 1) END AS spread,
+           (SELECT round((b.market_usd / NULLIF(o.market_usd, 0) - 1) * 100, 1)
+              FROM public.sealed_price_snapshots o
+             WHERE o.product_id = b.id AND o.market_usd IS NOT NULL AND o.snapshot_date BETWEEN b.snapshot_date - 10 AND b.snapshot_date - 7
+             ORDER BY o.snapshot_date DESC, (o.sub_type = 'Normal') DESC LIMIT 1) AS c7,
+           (SELECT round((b.market_usd / NULLIF(o.market_usd, 0) - 1) * 100, 1)
+              FROM public.sealed_price_snapshots o
+             WHERE o.product_id = b.id AND o.market_usd IS NOT NULL AND o.snapshot_date BETWEEN b.snapshot_date - 37 AND b.snapshot_date - 30
+             ORDER BY o.snapshot_date DESC, (o.sub_type = 'Normal') DESC LIMIT 1) AS c30
+      FROM base b
+  ), filtered AS (
+    SELECT * FROM scored
+     WHERE (p_view IS DISTINCT FROM 'below' OR spread < 0)
+       -- 'change7' (Moved this week): a move of 5%+ against a read 7-10 days back, and a listing within 1.5x the market
+       -- price, so a single sale far from any listing (an XY box at $10,500 with the cheapest at $30,000) cannot top it.
+       AND (p_view IS DISTINCT FROM 'change7' OR (abs(c7) >= 5 AND low_usd IS NOT NULL AND low_usd <= 1.5 * market_usd))
+       -- 'change30' takes the same listing rule (2026-12-21): its top rows were one-sale jumps with no listing near them.
+       AND (p_view IS DISTINCT FROM 'change30' OR (c30 IS NOT NULL AND low_usd IS NOT NULL AND low_usd <= 1.5 * market_usd))
+  )
+  SELECT f.id, f.game, f.group_name, f.name, f.product_type, f.tcgplayer_url, f.image_url, f.msrp, f.msrp_source,
+         f.group_published_on, f.market_usd, f.snapshot_date, f.spread, f.c7, f.c30, count(*) OVER ()
+    FROM filtered f
+   ORDER BY
+     CASE WHEN p_view = 'below' THEN f.spread END ASC NULLS LAST,
+     CASE WHEN p_view = 'market' THEN f.market_usd END DESC NULLS LAST,
+     CASE WHEN p_view = 'change30' THEN f.c30 END DESC NULLS LAST,
+     CASE WHEN p_view = 'change7' THEN abs(f.c7) END DESC NULLS LAST,
+     CASE WHEN p_view IS NULL OR p_view NOT IN ('below', 'market', 'change30', 'change7') THEN f.spread END DESC NULLS LAST,
+     f.market_usd DESC, f.id
+   LIMIT LEAST(GREATEST(COALESCE(p_limit, 100), 1), 500);
+$$;
+-- anon-exec: revoked (get_sealed_board_view) — CREATE OR REPLACE keeps the 20261222060213 REVOKE/GRANT; read back after apply: anon false, service_role true.
