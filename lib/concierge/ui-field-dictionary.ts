@@ -143,6 +143,18 @@ export const UI_FIELD_DICTIONARY: readonly UiFieldEntry[] = [
     source: "beta-feedback queue 2026-09-30 + app/api/support-chat/route.ts (badges guidance)",
   },
   {
+    // 2026-12-22 (beta feedback 14298, mxtthxw on the dashboard, 12-16): "how do reward packs for
+    // Trophy Case Challenges work and when do they arrive" had no entry, so the concierge had
+    // nothing to answer from. Facts read from the claim path, not from memory of one drop.
+    id: "trophy-challenge.reward-pack",
+    surface: "Trophy Case Challenge (/trophy-challenges/[slug]) · dashboard Overview and Packs tab · reward drop page (/giveaways/[slug])",
+    field: "Challenge reward pack — who gets one, when it can be claimed, where it is sent (\"Your <challenge> reward pack is waiting\" card, \"Claim your pack\")",
+    aliases: ["reward pack", "reward packs", "challenge reward", "challenge rewards", "trophy case challenge reward", "finisher pack", "claim my pack", "claim your pack", "when do i get my pack", "when do reward packs arrive", "reward pack is waiting", "prize for the challenge", "what do i win"],
+    meaning:
+      "A Trophy Case Challenge that carries a reward gives ONE reward pack to every account that COMPLETED it: all six slots filled before the challenge closed (a case with fewer is not complete). Nothing is sent on its own. After the challenge closes, RPC opens a reward drop for it; the two so far opened the same day (Dame Time) and two days later (Blazers Legends: 3J), so there is no fixed wait and no date to promise unless the challenge page states one. Once the drop is open, the dashboard (Overview and the Packs tab) shows \"Your <challenge> reward pack is waiting\" and the challenge page shows \"Claim your pack\". Both lead to the drop's page under /giveaways/, where the collector signs in with the account that finished and claims. The pack goes to the Top Shot account saved on that RPC account, and its Moments are sent at the moment of the claim (they usually land within seconds). One pack per finisher; an account with no completed entry cannot claim, and the page says so. No card on the dashboard means either the drop is not open yet or that account's case was not complete.",
+    source: "lib/giveaways/challenge-reward.ts (hasCompletedChallenge, openRewardDropForChallenge) + components/profile/UnclaimedRewardCard.tsx + app/trophy-challenges/[slug]/ChallengeBoardClient.tsx (rewardBanner) + app/giveaways/[slug]/GiveawayClient.tsx (claim-eligibility)",
+  },
+  {
     // 2026-11-12 (Trevor: "Rip EV on Boxes and Cases"). A box / case holds PACKS, not Moments.
     id: "pack-detail.box-case-contents",
     surface: "pack detail page of a Top Shot box or case (/[collection]/pack/dist/[distId]) — \"What's inside this box / case\"",

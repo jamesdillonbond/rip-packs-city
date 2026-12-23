@@ -22,7 +22,7 @@
 
 import PaniniScopeBar, { usePaniniScope } from "@/components/collection/PaniniScopeBar"
 import { countByProperty, propertyOfSetId } from "@/lib/panini/scope"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { fetchJson } from "@/lib/analytics/fetch-json"
 import PaniniCoverageNote from "@/components/collection/PaniniCoverageNote"
 import type { PaniniCoverage } from "@/lib/panini/coverage"
@@ -178,7 +178,7 @@ function ProductCard({ p, staleAfterHours }: { p: PaniniPackProduct; staleAfterH
       id={`panini-pack-${p.id}`}
       data-testid={`panini-pack-${p.id}`}
       data-ev-modeled={modeled ? "true" : "false"}
-      style={{ marginTop: 20, padding: "16px 16px 12px", background: "var(--rpc-surface-raised, var(--rpc-surface))", border: "1px solid var(--rpc-border)", borderRadius: 10 }}
+      style={{ marginTop: 20, scrollMarginTop: 72, padding: "16px 16px 12px", background: "var(--rpc-surface-raised, var(--rpc-surface))", border: "1px solid var(--rpc-border)", borderRadius: 10 }}
     >
       <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
         {p.imageUrl ? (
@@ -333,6 +333,37 @@ function sportLabel(key: string): string {
   return key.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
+/**
+ * How many pack cards the tab shows before "Show all N packs" (2026-12-23). The tab rendered every card:
+ * 394 of them on 12-23, 273,152 px on a 390 px phone (411 screens), with the price trail under all of it.
+ * Trevor's 11-28 rule: a long list may not bury what is under it. Each card is a full panel (~700 px on a
+ * phone), so the cap is small and applies at every width.
+ */
+export const PANINI_PACKS_INITIAL = 8
+
+/** The pack id a `#panini-pack-<id>` fragment names; null for any other fragment. */
+export function packIdFromHash(hash: string): string | null {
+  const m = /^#panini-pack-(.+)$/.exec(hash)
+  if (!m) return null
+  try {
+    return decodeURIComponent(m[1])
+  } catch {
+    return m[1]
+  }
+}
+
+/**
+ * The cards to render and how many the cap is holding back. A card the URL fragment names is never held
+ * back: the list opens as far as that card needs, so a link to it lands on it.
+ */
+export function capPackCards<T extends { id: string }>(shown: T[], opts: { open: boolean; hashId: string | null; initial?: number }): { cards: T[]; hidden: number } {
+  const initial = opts.initial ?? PANINI_PACKS_INITIAL
+  if (opts.open || shown.length <= initial) return { cards: shown, hidden: 0 }
+  const at = opts.hashId === null ? -1 : shown.findIndex((p) => p.id === opts.hashId)
+  if (at >= initial) return { cards: shown, hidden: 0 }
+  return { cards: shown.slice(0, initial), hidden: shown.length - initial }
+}
+
 export default function PaniniPackMarket() {
   const [data, setData] = useState<PaniniPackMarketResponse | null>(null)
   const [failed, setFailed] = useState(false)
@@ -341,6 +372,18 @@ export default function PaniniPackMarket() {
   const [sport, setSport] = useState("")
   // 2026-11-26: the league / brand scope shared by every Panini tab (replaces the sport chips when it loads).
   const scope = usePaniniScope()
+  // 2026-12-23: the list is capped (see PANINI_PACKS_INITIAL). `openFor` is the filter the reader opened the
+  // full list under, so changing the sport or scope starts a new, capped list with its own count.
+  const [openFor, setOpenFor] = useState<string | null>(null)
+  // A link to one card (`#panini-pack-<id>`, the Sniper's rows above the list) must reach a card the cap hides.
+  const [hashId, setHashId] = useState<string | null>(null)
+  const listTop = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const read = () => setHashId(packIdFromHash(typeof window === "undefined" ? "" : window.location.hash))
+    read()
+    window.addEventListener("hashchange", read)
+    return () => window.removeEventListener("hashchange", read)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -357,6 +400,15 @@ export default function PaniniPackMarket() {
       cancelled = true
     }
   }, [])
+
+  // The browser's own jump to a fragment happens before the cards exist (they arrive with the fetch), and
+  // cannot reach a card the cap was hiding. Once the named card is rendered, bring it into view.
+  const loaded = data !== null
+  useEffect(() => {
+    if (!loaded || hashId === null) return
+    const el = document.getElementById(`panini-pack-${hashId}`)
+    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "start" })
+  }, [loaded, hashId])
 
   if (failed) {
     return (
@@ -388,6 +440,8 @@ export default function PaniniPackMarket() {
   const shown = data.products.filter(
     (p) => (!sport || sportKey(p.sport) === sport) && (!scoped || propertyOfSetId(scope.index, p.productSetId) === scope.slug),
   )
+  const filterKey = `${sport}|${scoped ? scope.slug : ""}`
+  const capped = capPackCards(shown, { open: openFor === filterKey, hashId })
 
   return (
     <div>
@@ -456,7 +510,31 @@ export default function PaniniPackMarket() {
           ) : null}
           {/* 2026-12-21: the Pack Sniper, folded onto Panini's pack pages (each card below is one). */}
           <PaniniPackSniper products={shown} refreshBehind={data.refresh_behind === true} />
-          {shown.map((p) => <ProductCard key={p.id} p={p} staleAfterHours={data.stale_after_hours} />)}
+          <div ref={listTop} style={{ scrollMarginTop: 72 }} />
+          {capped.cards.map((p) => <ProductCard key={p.id} p={p} staleAfterHours={data.stale_after_hours} />)}
+          {shown.length > PANINI_PACKS_INITIAL ? (
+            <div style={{ margin: "16px 0 0", display: "flex", justifyContent: "center" }}>
+              <button
+                type="button"
+                className="rpc-btn-ghost"
+                data-testid="panini-packs-show-all"
+                aria-expanded={capped.hidden === 0}
+                onClick={() => {
+                  if (capped.hidden > 0) {
+                    setOpenFor(filterKey)
+                    return
+                  }
+                  // Closing also lets go of a card the fragment named, or the list would stay open for it.
+                  setOpenFor(null)
+                  setHashId(null)
+                  const top = listTop.current
+                  if (top && typeof top.scrollIntoView === "function") top.scrollIntoView({ block: "start" })
+                }}
+              >
+                {capped.hidden === 0 ? <>Show fewer &#9652;</> : <>Show all {shown.length} packs &#9662;</>}
+              </button>
+            </div>
+          ) : null}
         </>
       )}
       {data.details_error ? (

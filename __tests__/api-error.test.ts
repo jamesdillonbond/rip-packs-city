@@ -255,3 +255,40 @@ describe("safeApiError — a third-party HTTP 5xx/429 is transient, not internal
     expect(safe.error).toMatch(/database/)
   })
 })
+
+// 2026-12-22: /api/ufc/moment-chain bounds its Aptos indexer call with
+// AbortSignal.timeout(10_000); the bound firing was published as `internal`,
+// non-retryable, at 500 (3 visitors in 24 h).
+describe("safeApiError — our own bound on a third-party fetch firing is transient, not internal", () => {
+  it("classifies the real AbortSignal.timeout rejection as a retryable 503", async () => {
+    // the real thing, not a hand-built look-alike: a signal that has timed out
+    const signal = AbortSignal.timeout(1)
+    await new Promise((r) => setTimeout(r, 15))
+    expect(signal.aborted).toBe(true)
+    const safe = safeApiError(signal.reason)
+    expect(safe.code).toBe("upstream_unavailable")
+    expect(safe.retryable).toBe(true)
+    expect(statusForSafeError(safe)).toBe(503)
+  })
+
+  it("still classifies it when a caller re-threw the message inside its own text", () => {
+    expect(safeApiError(new Error("aptos indexer: The operation was aborted due to timeout")).code).toBe("upstream_unavailable")
+  })
+
+  it("names no cause it cannot know", () => {
+    const safe = safeApiError(Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" }))
+    expect(safe.error).not.toMatch(/database|aptos|abort/i)
+  })
+
+  it.each([
+    ["an abort with no timeout (the visitor left, or a caller cancelled)", Object.assign(new Error("This operation was aborted"), { name: "AbortError" })],
+    ["the bare word timeout in unrelated text", new Error("unexpected timeout value in config")],
+    ["an ordinary TypeError", new TypeError("Cannot read properties of undefined")],
+  ])("CONTROL — %s stays a non-retryable 500", (_label, err) => {
+    const safe = safeApiError(err)
+    expect(safe.code).toBe("internal")
+    expect(safe.retryable).toBe(false)
+    expect(statusForSafeError(safe)).toBe(500)
+  })
+})
+

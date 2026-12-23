@@ -145,3 +145,20 @@ describe("ui field dictionary — boxes, cases and where the simulator lives (20
     expect(hit?.meaning).toMatch(/estimate, not a measurement/)
   })
 })
+
+// 2026-12-22 — beta feedback 14298 (mxtthxw, dashboard): the concierge had no entry for
+// challenge reward packs. The question as asked reaches the entry, ahead of the box / case
+// entry that also matches the word "case".
+describe("ui field dictionary — challenge reward packs (2026-12-22)", () => {
+  it("answers 'how do reward packs for trophy case challenges work and when do they arrive'", () => {
+    const hit = lookupUiField("how do reward packs for trophy case challenges work and when do they arrive?", "dashboard")[0]
+    expect(hit?.id).toBe("trophy-challenge.reward-pack")
+    expect(hit?.meaning).toMatch(/Nothing is sent on its own/)
+    expect(hit?.meaning).toMatch(/all six slots/)
+    // no promised date, and no deadline RPC has not published
+    expect(hit?.meaning).not.toMatch(/within \d+ (hours|days)|deadline/i)
+  })
+  it("a claim question reaches it too", () => {
+    expect(lookupUiField("where do I claim my pack for finishing the challenge", "trophy challenge")[0]?.id).toBe("trophy-challenge.reward-pack")
+  })
+})

@@ -29,6 +29,7 @@ import { paniniEditionUrl } from "@/lib/panini/edition-url"
 import { trackOutboundClick } from "@/lib/track-click"
 import { textIncludes } from "@/lib/filter-match"
 import { PANINI_FMV_SOURCE_NOTE } from "@/lib/panini/fmv-source-note"
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 
 type Num = number | null
 
@@ -259,7 +260,8 @@ export default function PaniniSniper({ data, degraded }: { data: PaniniSniperDat
                     ))}
                   </tr>
                 </thead>
-                <tbody>
+                {/* 2026-12-23: 25 rows on a phone, then "Show all" (the table ran 21,932 px at 390 px wide). */}
+                <ShowMoreRows initial={25} mobileOnly>
                   {shown.map((r) => {
                     const ek = paniniEditionKeyOfSku(r.sku)
                     const ext = paniniEditionUrl(ek)
@@ -325,7 +327,7 @@ export default function PaniniSniper({ data, degraded }: { data: PaniniSniperDat
                       </tr>
                     )
                   })}
-                </tbody>
+                </ShowMoreRows>
               </table>
             </div>
           )}

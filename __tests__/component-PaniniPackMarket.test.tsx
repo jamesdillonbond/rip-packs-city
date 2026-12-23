@@ -6,7 +6,7 @@ vi.mock("@/components/MomentMedia", () => ({
   default: (p: { thumbnailUrl?: string | null }) => <span data-testid="pack-art" data-src={p.thumbnailUrl ?? ""} />,
 }))
 
-import PaniniPackMarket from "@/components/packs/PaniniPackMarket"
+import PaniniPackMarket, { PANINI_PACKS_INITIAL, capPackCards, packIdFromHash } from "@/components/packs/PaniniPackMarket"
 
 const RECENT = new Date(Date.now() - 2 * 3_600_000).toISOString()
 
@@ -368,6 +368,87 @@ describe("PaniniPackMarket — unmodeled products", () => {
     const rows = [...c.querySelectorAll("tbody tr")].map((r) => r.textContent ?? "").filter((t) => t.includes("PT"))
     expect(rows.some((r) => r.includes("2026 Panini NFT Prizm WNBA · FOTL"))).toBe(true)
     expect(rows.some((r) => r.includes("FOTL") && !r.includes("WNBA"))).toBe(true)
+  })
+})
+
+// 2026-12-23 — the tab rendered every pack card: 394 on a 273,152 px phone page, the price trail under
+// all of it (Trevor, 11-28: a long list may not bury what is under it).
+describe("PaniniPackMarket — the card list is capped", () => {
+  const many = (n: number) =>
+    Array.from({ length: n }, (_, i) => product({ id: String(100 + i), packType: "pack", label: "Pack", name: `Pack ${i}`, evModeled: false }))
+  const cardIds = (c: HTMLElement) => [...c.querySelectorAll('section[data-testid^="panini-pack-"]')].map((e) => e.getAttribute("data-testid"))
+
+  afterEach(() => {
+    window.location.hash = ""
+  })
+
+  it("shows the first 8 of 12 cards with a Show all button that names the count, and the price trail still renders", async () => {
+    mockFetch(200, payload({ products: many(12) }))
+    const c = await mount()
+    expect(PANINI_PACKS_INITIAL).toBe(8)
+    expect(cardIds(c)).toHaveLength(8)
+    expect(cardIds(c)[0]).toBe("panini-pack-100")
+    const btn = c.querySelector('[data-testid="panini-packs-show-all"]')!
+    expect(btn.textContent).toContain("Show all 12 packs")
+    expect(btn.getAttribute("aria-expanded")).toBe("false")
+    expect(c.textContent).toContain("Price trail")
+    fireEvent.click(btn)
+    expect(cardIds(c)).toHaveLength(12)
+    expect(btn.textContent).toContain("Show fewer")
+    fireEvent.click(btn)
+    expect(cardIds(c)).toHaveLength(8)
+  })
+
+  it("no button when the list fits (the control)", async () => {
+    mockFetch(200, payload({ products: many(8) }))
+    const c = await mount()
+    expect(cardIds(c)).toHaveLength(8)
+    expect(c.querySelector('[data-testid="panini-packs-show-all"]')).toBeNull()
+  })
+
+  it("a link to a card past the cap opens the list, so the card it names is on the page", async () => {
+    window.location.hash = "#panini-pack-111"
+    mockFetch(200, payload({ products: many(12) }))
+    const c = await mount()
+    await waitFor(() => expect(c.querySelector('[data-testid="panini-pack-111"]')).not.toBeNull())
+    expect(cardIds(c)).toHaveLength(12)
+    // Show fewer lets go of the fragment's card too, instead of leaving the list stuck open.
+    fireEvent.click(c.querySelector('[data-testid="panini-packs-show-all"]')!)
+    expect(cardIds(c)).toHaveLength(8)
+  })
+
+  it("a link to a card inside the cap, or to anything else, leaves the cap alone", async () => {
+    window.location.hash = "#panini-pack-103"
+    mockFetch(200, payload({ products: many(12) }))
+    const c = await mount()
+    expect(cardIds(c)).toHaveLength(8)
+  })
+
+  it("changing the sport filter starts a new capped list with its own count", async () => {
+    const products = [...many(12), ...Array.from({ length: 10 }, (_, i) => product({ id: String(500 + i), packType: "pack", label: "Pack", name: `NFL ${i}`, sport: "FOOTBALL", evModeled: false }))]
+    mockFetch(200, payload({ products }))
+    const c = await mount()
+    fireEvent.click(c.querySelector('[data-testid="panini-packs-show-all"]')!)
+    expect(cardIds(c)).toHaveLength(22)
+    const football = [...c.querySelectorAll('[role="group"] button')].find((b) => (b.textContent ?? "").startsWith("Football"))!
+    fireEvent.click(football)
+    expect(cardIds(c)).toHaveLength(8)
+    expect(c.querySelector('[data-testid="panini-packs-show-all"]')!.textContent).toContain("Show all 10 packs")
+  })
+})
+
+describe("capPackCards / packIdFromHash", () => {
+  const rows = Array.from({ length: 5 }, (_, i) => ({ id: `p${i}` }))
+  it("holds back everything past the cap and counts it", () => {
+    expect(capPackCards(rows, { open: false, hashId: null, initial: 2 })).toEqual({ cards: [{ id: "p0" }, { id: "p1" }], hidden: 3 })
+  })
+  it("an id the list does not hold changes nothing", () => {
+    expect(capPackCards(rows, { open: false, hashId: "nope", initial: 2 }).hidden).toBe(3)
+  })
+  it("reads only a pack-card fragment", () => {
+    expect(packIdFromHash("#panini-pack-PZM-WNBA-FOTL")).toBe("PZM-WNBA-FOTL")
+    expect(packIdFromHash("#offers")).toBeNull()
+    expect(packIdFromHash("")).toBeNull()
   })
 })
 

@@ -29,6 +29,7 @@ import { fetchDropsDefault } from "@/lib/insights/drops-default"
 import { orderDrops, dropStatusLine, dropSizeLabel, dropTags, supplyLabel, type DropsBoard, type DropsBoardItem } from "@/lib/insights/drops-board"
 import { getCollection } from "@/lib/collections"
 import { dropArtSources, pinArtPath } from "@/lib/insights/drop-art"
+import ShowMoreItems from "@/components/ui/ShowMoreItems"
 
 export const revalidate = 900
 
@@ -200,7 +201,11 @@ export default async function DropsPage() {
       {data ? (
         <>
           {live.length ? (
-            <section className="dr-grid">{live.map((d) => <DropCard key={`${d.collection}:${d.dist_id}`} d={d} />)}</section>
+            // 2026-12-23: 12 drops on a phone, then "Show all" (a holiday week's list ran 15,075 px at 390 px wide,
+            // with "Ended this week" under it). Every card is still in the served HTML.
+            <ShowMoreItems as="section" className="dr-grid" initial={12} mobileOnly noun="drops" testId="drops-live">
+              {live.map((d) => <DropCard key={`${d.collection}:${d.dist_id}`} d={d} />)}
+            </ShowMoreItems>
           ) : (
             <p className="dr-empty">No drop is open or scheduled in the next 7 days on the collections we read.</p>
           )}

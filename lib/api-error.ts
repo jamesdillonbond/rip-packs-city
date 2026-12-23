@@ -165,6 +165,32 @@ function isUpstreamTransportFailure(code: string | null, message: string): boole
 const UPSTREAM_HTTP_RETRYABLE = /\b(?:http|failed with) (5\d\d|429)\b/
 
 /**
+ * A `fetch` to a THIRD-PARTY source that our own `AbortSignal.timeout()` cut off.
+ *
+ * 🚨 ADDED 2026-12-22, from a live production cluster. `/api/ufc/moment-chain`
+ * bounds its Aptos indexer call with `AbortSignal.timeout(10_000)`. When the
+ * indexer is slow the fetch rejects with a DOMException named `TimeoutError`
+ * ("The operation was aborted due to timeout"): no SQLSTATE, no node errno, no
+ * `HTTP 5xx` token. It matched nothing above, so three visitors in 24 h were
+ * told a slow upstream was `{ code: "internal", retryable: false }` at **500**
+ * (Vercel: `[api/ufc/moment-chain] code=internal detail=The operation was
+ * aborted due to timeout`). Same defect as the 09-04, 09-18 and 11-28 notes,
+ * through a fourth door.
+ *
+ * ⭐ Matched on the error's NAME, which `AbortSignal.timeout()` sets and nothing
+ * else here produces, and on that one exact sentence for a caller that re-threw
+ * the message inside its own text. ⚠ NOT on `AbortError`: an abort without a
+ * timeout is usually the visitor leaving, or a caller's own cancel, and says
+ * nothing about the upstream. ⚠ And never on the bare word "timeout".
+ */
+const FETCH_TIMEOUT_SENTENCE = "the operation was aborted due to timeout"
+
+function isFetchTimeoutAbort(err: unknown, message: string): boolean {
+  if (err && typeof err === "object" && (err as { name?: unknown }).name === "TimeoutError") return true
+  return message.includes(FETCH_TIMEOUT_SENTENCE)
+}
+
+/**
  * Classify a thrown value into a publishable error.
  *
  * Matches on SQLSTATE first and only falls back to message sniffing, because a
@@ -206,6 +232,17 @@ export function safeApiError(err: unknown, fallback = "Something went wrong."): 
   // After the transport branch: a DB-host gateway page that also carries an
   // HTTP status keeps its existing, more specific classification.
   if (UPSTREAM_HTTP_RETRYABLE.test(message)) {
+    return {
+      error:
+        "A data source we read from isn't answering right now — this is temporary, not an empty result. Try again in a minute.",
+      code: "upstream_unavailable",
+      retryable: true,
+    };
+  }
+
+  // Our own bound on a third-party fetch fired (2026-12-22). Same copy as the
+  // branch above: it names no host and no cause the error did not state.
+  if (isFetchTimeoutAbort(err, message)) {
     return {
       error:
         "A data source we read from isn't answering right now — this is temporary, not an empty result. Try again in a minute.",
