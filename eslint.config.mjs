@@ -50,6 +50,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Card scanner OCR engine (2026-12-22): minified vendored files copied from node_modules into public/ocr/ by
+    // scripts/physical/copy-ocr-assets.mjs before build/dev; git-ignored, never ours to lint.
+    "public/ocr/**",
     // ⚠ ISTANBUL'S HTML REPORT ASSETS, AND LEAVING THEM IN MADE THE RATCHET'S
     // OWN READING DEPEND ON BUILD ARTIFACTS. `npm run test:coverage*` writes
     // vendored files (prettify.js, block-navigation.js, sorter.js) into these

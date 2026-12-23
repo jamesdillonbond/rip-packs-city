@@ -1,0 +1,80 @@
+/**
+ * Card scan — read the printed set code + card number off a trading card (2026-12-22, Trevor: "I really like the
+ * 'scan your cards to claim them into your profile' type of approach").
+ *
+ * The scanner never recognises artwork: every game it covers prints a short identity line, and that line plus the
+ * TCGCSV catalogue is enough to name the card (or a handful of candidates the person taps by picture):
+ *   Pokémon   "SSP EN 122/191"  (older cards print only "122/191" — number-only candidates)   tcg_singles.set_code SSP
+ *   One Piece "OP01-002"        (the number carries its set)
+ *   Lorcana   "158/204 • EN • 1" (the trailing 1 is the set number = TCGCSV abbreviation)
+ *   Riftbound "OGN • 001/298"
+ * The text comes from on-device OCR (the photo never leaves the phone) or from typing; this module only parses it.
+ * Pure — no network.
+ */
+
+export type ScanGame = "pokemon" | "one_piece" | "lorcana" | "riftbound"
+export const SCAN_GAMES: readonly ScanGame[] = ["pokemon", "one_piece", "lorcana", "riftbound"]
+
+export type ScanCandidate = {
+  game: ScanGame | null // null = any game
+  setCode: string | null
+  number: string // as it should match tcg_singles.card_number (normalised by numberKey on both sides)
+  how: "one_piece" | "set_en" | "lorcana" | "set_code" | "special" | "number_only"
+}
+
+/** OCR digit confusions, applied only inside digit positions. */
+function digits(s: string): string {
+  return s.replace(/[Oo]/g, "0").replace(/[Il|!]/g, "1").replace(/[Ss]/g, "5").replace(/[B]/g, "8").replace(/[Z]/g, "2")
+}
+
+/** The normalisation tcg_singles.number_key applies (keep these two in step). */
+export function numberKey(n: string): string {
+  return n.replace(/ /g, "").toLowerCase().replace(/(^|\/|-)0+([0-9])/g, "$1$2")
+}
+
+const D = "[0-9OoIl|!SB]"
+
+/**
+ * Parse OCR or typed text into match candidates, most specific first, de-duplicated. Up to 6.
+ * A game hint drops candidates of other games (number-only ones stay, as that game).
+ */
+export function parseCardText(raw: string, gameHint?: ScanGame | null): ScanCandidate[] {
+  const text = ` ${String(raw ?? "").replace(/[\u2022\u00b7\u2219]/g, "•").replace(/\s+/g, " ").trim()} `
+  const out: ScanCandidate[] = []
+  const push = (c: ScanCandidate) => {
+    if (gameHint && c.game && c.game !== gameHint) return
+    const cc = { ...c, game: c.game ?? gameHint ?? null }
+    if (!out.some((o) => o.game === cc.game && o.setCode === cc.setCode && numberKey(o.number) === numberKey(cc.number))) out.push(cc)
+  }
+
+  // One Piece: OP01-002, ST10-001, EB02-061, PRB01-001, P-001
+  for (const m of text.matchAll(/\b((?:OP|ST|EB|PRB)[0-9OoIl]{2}|P)\s*-\s*([0-9OoIl|]{3})\b/gi)) {
+    const prefix = m[1].toUpperCase().replace(/^(OP|ST|EB|PRB)(.+)$/, (_x, a: string, b: string) => a + digits(b))
+    push({ game: "one_piece", setCode: null, number: `${prefix}-${digits(m[2])}`, how: "one_piece" })
+  }
+  // Lorcana: 158/204 • EN • 1
+  for (const m of text.matchAll(new RegExp(`\\b(${D}{1,3})\\s*/\\s*(${D}{2,3})\\s*[•.\\-]?\\s*EN\\s*[•.\\-]?\\s*(${D}{1,2})\\b`, "g"))) {
+    push({ game: "lorcana", setCode: String(Number(digits(m[3]))), number: `${digits(m[1])}/${digits(m[2])}`, how: "lorcana" })
+  }
+  // Pokémon (modern): SSP EN 122/191
+  for (const m of text.matchAll(new RegExp(`\\b([A-Z]{2,4})\\s*EN\\s*(${D}{1,3})\\s*/\\s*(${D}{2,3})\\b`, "g"))) {
+    push({ game: "pokemon", setCode: m[1], number: `${digits(m[2])}/${digits(m[3])}`, how: "set_en" })
+  }
+  // Pokémon special numbering: TG01/TG30, GG01/GG70, SV001/SV122, RC1/RC32
+  for (const m of text.matchAll(/\b(TG|GG|SV|RC)\s*([0-9OoIl]{1,3})\s*\/\s*(TG|GG|SV|RC)\s*([0-9OoIl]{1,3})\b/gi)) {
+    push({ game: "pokemon", setCode: null, number: `${m[1].toUpperCase()}${digits(m[2])}/${m[3].toUpperCase()}${digits(m[4])}`, how: "special" })
+  }
+  // A set code next to a number with no language mark: Riftbound "OGN • 001/298", or a Pokémon line OCR'd without EN.
+  for (const m of text.matchAll(new RegExp(`\\b([A-Z]{3})\\s*[•.\\-]?\\s*(${D}{1,3})\\s*/\\s*(${D}{2,3})\\b`, "g"))) {
+    if (m[1] === "EN") continue
+    push({ game: null, setCode: m[1], number: `${digits(m[2])}/${digits(m[3])}`, how: "set_code" })
+  }
+  // Number only (older Pokémon, or a set code the OCR missed): 122/191
+  for (const m of text.matchAll(new RegExp(`(?<![A-Za-z0-9])(${D}{1,3})\\s*/\\s*(${D}{2,3})(?![0-9])`, "g"))) {
+    const a = digits(m[1])
+    const b = digits(m[2])
+    if (!/^\d+$/.test(a) || !/^\d+$/.test(b) || Number(b) === 0) continue
+    push({ game: null, setCode: null, number: `${a}/${b}`, how: "number_only" })
+  }
+  return out.slice(0, 6)
+}

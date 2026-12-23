@@ -44,7 +44,7 @@ import {
   SINGLES_GAMES,
   singleFields,
   singlePriceRow,
-  singlesGroupEligible,
+  singlesToday,
   suggestCategoryNames,
   walkGroupToday,
   type TcgPrice,
@@ -62,7 +62,7 @@ const RECENT_DAYS = 730
 const UPSERT_CHUNK = 500
 
 type Category = { game: string; category_name: string; category_id: number | null; enabled: boolean }
-type Group = { groupId: number; name: string; publishedOn?: string | null }
+type Group = { groupId: number; name: string; abbreviation?: string | null; publishedOn?: string | null }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -235,8 +235,8 @@ Deno.serve(async (req) => {
       await sleep(REQUEST_GAP_MS)
       const prodResp = await getJson<{ results: TcgProduct[] }>(`/tcgplayer/${target.category_id}/${g.groupId}/products`)
       const sealed = isSealedGroup(g.name) ? (prodResp?.results ?? []).filter(isSealed) : []
-      // Singles (2026-12-20): only SINGLES_GAMES, only recent groups. Internal (tcg_singles).
-      const singles = SINGLES_GAMES.includes(target.game) && singlesGroupEligible(g.publishedOn, snapshotDate, Date.now(), RECENT_DAYS)
+      // Singles (2026-12-20; every era on Sundays since 12-22, for the card scanner): only SINGLES_GAMES. Internal (tcg_singles).
+      const singles = SINGLES_GAMES.includes(target.game) && singlesToday(g.publishedOn, snapshotDate, Date.now(), RECENT_DAYS, isSunday)
         ? (prodResp?.results ?? []).flatMap((p) => {
             const f = singleFields(p)
             return f ? [{ p, f }] : []
@@ -259,6 +259,7 @@ Deno.serve(async (req) => {
             group_id: g.groupId,
             group_name: g.name,
             group_published_on: groupReleaseDate(g.publishedOn, snapshotDate, Date.now()),
+            set_code: (g.abbreviation ?? "").trim() || null,
             name: p.name,
             card_number: f.card_number,
             rarity: f.rarity,

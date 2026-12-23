@@ -10,6 +10,7 @@ import {
   daysSince,
   groupReleaseDate,
   singlesGroupEligible,
+  singlesToday,
   walkGroupToday,
   priceRow,
   suggestCategoryNames,
@@ -268,8 +269,22 @@ describe("singles (2026-12-20)", () => {
     expect(singlePriceRow({ productId: 99, marketPrice: 3 }, ids, "2026-12-20")).toBeNull()
     expect(singlePriceRow({ productId: 7, marketPrice: 12.5, subTypeName: "" }, ids, "2026-12-20")).toMatchObject({ single_id: "s7", sub_type: "Normal", market_usd: 12.5, low_usd: null, priced_on: "2026-12-20" })
   })
-  it("keeps Pokémon EN singles only, for now", () => {
-    expect([...SINGLES_GAMES]).toEqual(["pokemon"])
+  it("keeps singles for the games the card scanner reads (2026-12-22); Magic held back on volume", () => {
+    expect([...SINGLES_GAMES]).toEqual(["pokemon", "one_piece", "lorcana", "riftbound"])
+    expect(SINGLES_GAMES).not.toContain("magic")
+  })
+  it("singlesToday: recent sets nightly, older dated sets on Sundays, undated catch-alls never", () => {
+    const t = Date.parse("2026-12-22T12:00:00Z")
+    expect(singlesToday("2025-01-17T00:00:00", "2026-12-22", t, 730, false)).toBe(true)
+    expect(singlesToday("2004-08-01T00:00:00", "2026-12-22", t, 730, false)).toBe(false)
+    expect(singlesToday("2004-08-01T00:00:00", "2026-12-22", t, 730, true)).toBe(true)
+    expect(singlesToday("2026-12-22T00:00:00", "2026-12-22", t, 730, true)).toBe(false)
+    expect(singlesToday(null, "2026-12-22", t, 730, true)).toBe(false)
+  })
+  it("the ingest writes the set code printed on the card (group abbreviation)", () => {
+    const src = readFileSync(path.join(process.cwd(), "supabase/functions/ingest-tcgcsv-sealed/index.ts"), "utf8")
+    expect(src).toMatch(/set_code: \(g\.abbreviation \?\? ""\)\.trim\(\) \|\| null/)
+    expect(src).toMatch(/singlesToday\(g\.publishedOn, snapshotDate, Date\.now\(\), RECENT_DAYS, isSunday\)/)
   })
 })
 

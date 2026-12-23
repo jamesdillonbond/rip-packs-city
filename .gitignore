@@ -238,3 +238,6 @@ id_ed25519.*
 
 # Local-only backups of scheduled-task prompts (revert paths cite them by laptop path; may hold credentials)
 .cowork-backups/
+
+# Card scanner OCR engine, copied from node_modules at build (scripts/physical/copy-ocr-assets.mjs)
+/public/ocr/

@@ -20,3 +20,11 @@ export function certCaps(env: Env = process.env): { perUser: number; global: num
   }
   return { perUser: n(env.PHYSICAL_CERT_USER_DAILY, 10), global: n(env.PHYSICAL_CERT_GLOBAL_DAILY, 5) }
 }
+
+/**
+ * Card scanner (2026-12-22): /cards/scan and /api/physical/scan-match are 404 unless PHYSICAL_SCAN=1. Separate from
+ * PHYSICAL_CARDS because the scanner needs no paid key: it matches against the TCGCSV catalogue RPC already keeps.
+ */
+export function physicalScanEnabled(env: Env = process.env): boolean {
+  return env.PHYSICAL_SCAN === "1"
+}

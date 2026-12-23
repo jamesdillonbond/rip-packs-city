@@ -28,6 +28,7 @@ export const STATIC_TOP_LEVEL_SEGMENTS: ReadonlySet<string> = new Set([
   "api",
   "auth",
   "blog",
+  "cards",
   "dashboard",
   "early-access",
   "edition",

@@ -1506,14 +1506,25 @@ export function walletDiscoveryAllowed(pathname: string | undefined): boolean {
 export const MEDIA_PROXY_CSP =
   "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox; frame-ancestors 'none'"
 
+// ── Card scanner (2026-12-22) ─────────────────────────────────────────────────
+// /cards/scan reads the identity line off a card with on-device OCR. That page ALONE gets the three things it needs:
+// the camera (Permissions-Policy camera=(self)), WebAssembly compilation ('wasm-unsafe-eval' — compile only, not JS
+// eval) and a same-origin worker (worker-src 'self' blob:). The engine is served from our own /ocr/ path, so no new
+// host enters any policy. Every other page keeps camera=() and the plain script-src.
+export const CARD_SCAN_PAGE = "/cards/scan"
+export function cardScanPage(pathname: string | undefined): boolean {
+  return pathname === CARD_SCAN_PAGE
+}
+
 function applySecurityHeaders(response: NextResponse, pathname?: string) {
   const wallet = walletDiscoveryAllowed(pathname)
+  const scan = cardScanPage(pathname)
   response.headers.set("X-Frame-Options", "DENY")
   response.headers.set("X-Content-Type-Options", "nosniff")
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin")
   response.headers.set(
     "Permissions-Policy",
-    "camera=(), microphone=(), geolocation=(), payment=()"
+    scan ? "camera=(self), microphone=(), geolocation=(), payment=()" : "camera=(), microphone=(), geolocation=(), payment=()"
   )
   response.headers.set(
     "Strict-Transport-Security",
@@ -1553,6 +1564,7 @@ function applySecurityHeaders(response: NextResponse, pathname?: string) {
       "connect-src 'self' https://*.supabase.co https://public-api.nbatopshot.com https://public-api.nflallday.com https://public-api.laligagolazos.com https://api2.flowty.io https://rest-mainnet.onflow.org https://access-mainnet.onflow.org wss://*.supabase.co" +
         (wallet ? ` ${WALLET_DISCOVERY_HOST} ${WALLETCONNECT_CONNECT} ${FLOW_TX_STATUS_STREAM} ${FLOW_WALLET_API}` : ""),
       ...(wallet ? [`frame-src 'self' ${WALLET_DISCOVERY_HOST} ${WALLETCONNECT_FRAMES}`] : []),
+      ...(scan ? ["worker-src 'self' blob:"] : []),
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -1570,7 +1582,9 @@ function applySecurityHeaders(response: NextResponse, pathname?: string) {
   // way off it is a nonce, which forces every page to render dynamically.
   response.headers.set(
     "Content-Security-Policy",
-    pathname && isMediaProxyPath(pathname) ? MEDIA_PROXY_CSP : policy("script-src 'self' 'unsafe-inline'"),
+    pathname && isMediaProxyPath(pathname)
+      ? MEDIA_PROXY_CSP
+      : policy(scan ? "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'" : "script-src 'self' 'unsafe-inline'"),
   )
   return response
 }

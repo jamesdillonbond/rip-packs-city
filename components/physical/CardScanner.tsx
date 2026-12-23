@@ -1,0 +1,272 @@
+"use client"
+
+// Card scanner (2026-12-22). Three ways in, one way out:
+//   live camera → capture the guide strip → on-device OCR
+//   "Use a photo" (file input, the phone's own camera app) → on-device OCR
+//   typing the line
+// → /api/physical/scan-match → candidate cards to tap. Saving to a profile waits on the holdings decision, and the
+// button says so rather than pretending. The OCR engine (tesseract.js) loads from our own /ocr/ on first use (~7 MB,
+// cached after) and only the recognised TEXT is sent anywhere.
+//
+// States are explicit: idle · loading engine · reading · looking up · results · nothing found · error.
+// A failed lookup says it failed (and why, in the route's own copy); it never shows as "no match".
+
+import { useCallback, useEffect, useRef, useState } from "react"
+import { SCAN_GAMES, type ScanGame } from "@/lib/physical/card-scan"
+
+type Card = {
+  single_id: string
+  game: string
+  set_name: string
+  set_code: string | null
+  name: string
+  card_number: string | null
+  rarity: string | null
+  image_url: string | null
+  tcgplayer_url: string | null
+  market_usd: number | null
+  priced_on: string | null
+  set_match: boolean
+}
+type Lookup =
+  | { state: "idle" }
+  | { state: "busy"; what: string }
+  | { state: "done"; read: string; cards: Card[] }
+  | { state: "error"; message: string }
+
+const GAME_LABEL: Record<ScanGame, string> = { pokemon: "Pokémon", one_piece: "One Piece", lorcana: "Lorcana", riftbound: "Riftbound" }
+const WHITELIST = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-•. "
+/** The guide box: the bottom strip of a card held to fill the frame. */
+const GUIDE = { x: 0.06, y: 0.62, w: 0.88, h: 0.22 }
+
+const mono: React.CSSProperties = { fontFamily: "var(--font-mono)" }
+const muted: React.CSSProperties = { ...mono, fontSize: 12, color: "var(--rpc-text-muted)" }
+const btn = (primary = false): React.CSSProperties => ({
+  ...mono, fontSize: 13, minHeight: 44, padding: "0 16px", borderRadius: 999, cursor: "pointer",
+  border: `1px solid ${primary ? "var(--rpc-red)" : "var(--rpc-border)"}`,
+  background: primary ? "var(--rpc-red-fill)" : "transparent",
+  // brand-exception: white label on the red fill — theme-independent
+  color: primary ? "#fff" : "var(--rpc-text-secondary)",
+})
+
+/** The route's own copy on a failed lookup (400 no card number, 429 capped…), or null when it sent none. */
+async function routeError(res: Response): Promise<string | null> {
+  try {
+    const b = (await res.json()) as { error?: unknown }
+    return typeof b?.error === "string" ? b.error : null
+  } catch {
+    return null
+  }
+}
+
+function usd(v: number | null): string {
+  return v == null ? "—" : `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type OcrWorker = { recognize: (img: any) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown>; setParameters: (p: Record<string, string>) => Promise<unknown> }
+
+/** Grey-scale and enlarge a crop so small print reads better. */
+function prepare(source: CanvasImageSource, sw: number, sh: number, crop: { x: number; y: number; w: number; h: number }): HTMLCanvasElement {
+  const c = document.createElement("canvas")
+  const scale = Math.max(1, Math.min(3, 1600 / Math.max(1, crop.w * sw)))
+  c.width = Math.round(crop.w * sw * scale)
+  c.height = Math.round(crop.h * sh * scale)
+  const ctx = c.getContext("2d")!
+  ctx.filter = "grayscale(1) contrast(1.4)"
+  ctx.drawImage(source, crop.x * sw, crop.y * sh, crop.w * sw, crop.h * sh, 0, 0, c.width, c.height)
+  return c
+}
+
+export default function CardScanner() {
+  const [game, setGame] = useState<ScanGame | null>(null)
+  const [typed, setTyped] = useState("")
+  const [lookup, setLookup] = useState<Lookup>({ state: "idle" })
+  const [picked, setPicked] = useState<string | null>(null)
+  const [camera, setCamera] = useState<"off" | "starting" | "on" | "denied">("off")
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const streamRef = useRef<MediaStream | null>(null)
+  const workerRef = useRef<OcrWorker | null>(null)
+
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop())
+    streamRef.current = null
+    setCamera((c) => (c === "denied" ? c : "off"))
+  }, [])
+
+  useEffect(() => () => {
+    streamRef.current?.getTracks().forEach((t) => t.stop())
+    void workerRef.current?.terminate()
+  }, [])
+
+  const find = useCallback(async (text: string) => {
+    setPicked(null)
+    setLookup({ state: "busy", what: "Looking it up…" })
+    try {
+      const res = await fetch(`/api/physical/scan-match?q=${encodeURIComponent(text)}${game ? `&game=${game}` : ""}`, { cache: "no-store" })
+      if (!res.ok) {
+        setLookup({ state: "error", message: (await routeError(res)) ?? "Card lookup failed. Try again." })
+        return
+      }
+      // A 2xx must carry ok:true and a cards array; anything else is a failed read (the catch below), never "no match".
+      const body = (await res.json()) as { ok?: boolean; cards?: unknown }
+      if (body?.ok !== true || !Array.isArray(body.cards)) throw new Error("unexpected scan-match body")
+      setLookup({ state: "done", read: text, cards: body.cards as Card[] })
+    } catch {
+      setLookup({ state: "error", message: "Card lookup failed — check your connection and try again." })
+    }
+  }, [game])
+
+  const ocr = useCallback(async (canvas: HTMLCanvasElement) => {
+    try {
+      if (!workerRef.current) {
+        setLookup({ state: "busy", what: "Loading the card reader (about 7 MB the first time)…" })
+        const { createWorker } = await import("tesseract.js")
+        const w = (await createWorker("eng", 1, { workerPath: "/ocr/worker.min.js", corePath: "/ocr/", langPath: "/ocr", gzip: true, workerBlobURL: false })) as unknown as OcrWorker
+        await w.setParameters({ tessedit_char_whitelist: WHITELIST })
+        workerRef.current = w
+      }
+      setLookup({ state: "busy", what: "Reading the card…" })
+      const { data } = await workerRef.current.recognize(canvas)
+      const text = data.text.replace(/\s+/g, " ").trim()
+      setTyped(text)
+      if (!text) {
+        setLookup({ state: "error", message: "Couldn't read any text. Hold the card flat, fill the box with the bottom line, and try again — or type it below." })
+        return
+      }
+      await find(text)
+    } catch {
+      setLookup({ state: "error", message: "The card reader couldn't start on this device. You can type the line below instead." })
+    }
+  }, [find])
+
+  const startCamera = useCallback(async () => {
+    setCamera("starting")
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 } }, audio: false })
+      streamRef.current = stream
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream
+        await videoRef.current.play().catch(() => undefined)
+      }
+      setCamera("on")
+    } catch {
+      setCamera("denied")
+    }
+  }, [])
+
+  const capture = useCallback(async () => {
+    const v = videoRef.current
+    if (!v || !v.videoWidth) return
+    await ocr(prepare(v, v.videoWidth, v.videoHeight, GUIDE))
+  }, [ocr])
+
+  const fromPhoto = useCallback(async (file: File | undefined) => {
+    if (!file) return
+    const url = URL.createObjectURL(file)
+    try {
+      const img = new Image()
+      img.src = url
+      await img.decode()
+      // A whole-card photo: read the bottom third, where every covered game prints its line.
+      await ocr(prepare(img, img.naturalWidth, img.naturalHeight, { x: 0, y: 0.66, w: 1, h: 0.34 }))
+    } catch {
+      setLookup({ state: "error", message: "Couldn't open that photo. Try another, or type the line below." })
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }, [ocr])
+
+  const busy = lookup.state === "busy"
+
+  return (
+    <div data-testid="card-scanner">
+      <nav aria-label="Game" style={{ display: "flex", gap: 6, overflowX: "auto", marginBottom: 14, paddingBottom: 2 }}>
+        {[null, ...SCAN_GAMES].map((g) => (
+          <button key={g ?? "any"} type="button" aria-pressed={game === g} onClick={() => setGame(g)} style={{ ...btn(game === g), flexShrink: 0, whiteSpace: "nowrap" }}>
+            {g ? GAME_LABEL[g] : "Any game"}
+          </button>
+        ))}
+      </nav>
+
+      <div style={{ position: "relative", background: "var(--rpc-black)", borderRadius: 10, overflow: "hidden", aspectRatio: "3 / 4", maxHeight: 460, display: camera === "on" ? "block" : "none", marginBottom: 10 }}>
+        <video ref={videoRef} playsInline muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        <div aria-hidden style={{ position: "absolute", left: `${GUIDE.x * 100}%`, top: `${GUIDE.y * 100}%`, width: `${GUIDE.w * 100}%`, height: `${GUIDE.h * 100}%`, border: "2px solid var(--rpc-red)", borderRadius: 6, boxShadow: "0 0 0 9999px rgba(0,0,0,0.35)" }} />
+        <div style={{ position: "absolute", left: 0, right: 0, bottom: 8, textAlign: "center", ...mono, fontSize: 12, color: "#fff" /* brand-exception: caption over live video */ }}>Fit the card&apos;s bottom line in the box</div>
+      </div>
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+        {camera === "on" ? (
+          <>
+            <button type="button" onClick={capture} disabled={busy} style={btn(true)}>Read card</button>
+            <button type="button" onClick={stopCamera} style={btn()}>Stop camera</button>
+          </>
+        ) : (
+          <button type="button" onClick={startCamera} disabled={camera === "starting"} style={btn(true)}>{camera === "starting" ? "Starting camera…" : "Use camera"}</button>
+        )}
+        <label style={{ ...btn(), display: "inline-flex", alignItems: "center" }}>
+          Use a photo
+          <input type="file" accept="image/*" capture="environment" onChange={(e) => void fromPhoto(e.target.files?.[0])} style={{ display: "none" }} />
+        </label>
+      </div>
+      {camera === "denied" ? <p style={{ ...muted, marginBottom: 12 }}>Camera access was blocked. Use a photo or type the line instead.</p> : null}
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (typed.trim()) void find(typed.trim())
+        }}
+        style={{ display: "flex", gap: 8, marginBottom: 16 }}
+      >
+        <label htmlFor="card-line" style={{ position: "absolute", left: -9999 }}>Card line</label>
+        <input id="card-line" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Or type it: SSP EN 122/191" autoCapitalize="characters" style={{ flex: 1, minWidth: 0, minHeight: 44, ...mono, fontSize: 16, padding: "0 12px", borderRadius: 8, border: "1px solid var(--rpc-border)", background: "var(--rpc-surface)", color: "var(--rpc-text-primary)" }} />
+        <button type="submit" disabled={busy || !typed.trim()} style={btn(true)}>Find</button>
+      </form>
+
+      <div aria-live="polite">
+        {lookup.state === "busy" ? <p data-testid="scan-busy" style={muted}>{lookup.what}</p> : null}
+        {lookup.state === "error" ? <p data-testid="scan-error" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>{lookup.message}</p> : null}
+        {lookup.state === "done" && lookup.cards.length === 0 ? (
+          <p data-testid="scan-none" style={muted}>
+            Read &ldquo;{lookup.read}&rdquo;, but no card in our catalogue has that number{game ? ` in ${GAME_LABEL[game]}` : ""}. Check the
+            number, or pick the game above. Older sets are still being added.
+          </p>
+        ) : null}
+        {lookup.state === "done" && lookup.cards.length > 0 ? (
+          <>
+            <p style={{ ...muted, marginBottom: 8 }}>
+              {lookup.cards.length === 1 ? "This card matches." : `${lookup.cards.length} cards carry that number — tap yours.`}
+            </p>
+            <ul data-testid="scan-cards" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
+              {lookup.cards.map((c) => (
+                <li key={c.single_id}>
+                  <button type="button" aria-pressed={picked === c.single_id} onClick={() => setPicked(c.single_id)} style={{ width: "100%", textAlign: "left", padding: 8, borderRadius: 10, cursor: "pointer", background: "var(--rpc-surface)", border: `2px solid ${picked === c.single_id ? "var(--rpc-red)" : "var(--rpc-border-subtle)"}`, color: "var(--rpc-text-secondary)" }}>
+                    <span style={{ display: "flex", justifyContent: "center", background: "var(--rpc-black)", borderRadius: 6, aspectRatio: "5 / 7", overflow: "hidden", marginBottom: 6 }}>
+                      {c.image_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={c.image_url} alt="" loading="lazy" style={{ width: "100%", objectFit: "contain" }} />
+                      ) : null}
+                    </span>
+                    <span style={{ display: "block", color: "var(--rpc-text-primary)", fontSize: 13, lineHeight: 1.25 }}>{c.name}</span>
+                    <span style={{ ...muted, fontSize: 11, display: "block" }}>{c.set_name}{c.card_number ? ` · ${c.card_number}` : ""}{c.rarity ? ` · ${c.rarity}` : ""}</span>
+                    {c.set_match ? <span style={{ ...muted, fontSize: 11, display: "block", color: "var(--rpc-red-text)" }}>Exact set match</span> : null}
+                    <span style={{ ...mono, fontSize: 13, display: "block", marginTop: 4, color: "var(--rpc-text-primary)" }}>{usd(c.market_usd)}</span>
+                    <span style={{ ...muted, fontSize: 10 }}>{c.market_usd != null ? `TCGplayer market${c.priced_on ? ` · ${c.priced_on}` : ""}` : "No market price"}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+              <button type="button" disabled style={{ ...btn(true), opacity: 0.5, cursor: "not-allowed" }}>Add to my profile</button>
+              <span data-testid="scan-claim-soon" style={muted}>Saving cards to your profile is coming soon.</span>
+            </div>
+          </>
+        ) : null}
+      </div>
+      <p style={{ ...muted, fontSize: 11, marginTop: 18 }}>
+        Prices are TCGplayer&apos;s market price for the card in general (via TCGCSV), not a value for your copy — condition
+        and grading change what a card is worth. Not advice to buy or sell.
+      </p>
+    </div>
+  )
+}

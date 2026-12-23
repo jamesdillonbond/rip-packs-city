@@ -145,6 +145,16 @@ export function singlesGroupEligible(publishedOn: string | null | undefined, sna
   return rel != null && daysSince(rel, nowMs) <= days
 }
 
+/**
+ * Whether a group's singles are written on THIS walk (2026-12-22, card scanner): a recent group (singlesGroupEligible)
+ * every night; an older group with a real release date on Sundays only, so the scanner's catalogue covers every era at
+ * a weekly price without writing tens of thousands of old cards every night. Undated catch-all groups stay out.
+ */
+export function singlesToday(publishedOn: string | null | undefined, snapshotDate: string, nowMs: number, days: number, isSunday: boolean): boolean {
+  if (singlesGroupEligible(publishedOn, snapshotDate, nowMs, days)) return true
+  return isSunday && groupReleaseDate(publishedOn, snapshotDate, nowMs) != null
+}
+
 export type SnapshotRow = {
   product_id: string
   snapshot_date: string
@@ -236,8 +246,12 @@ export function pickTarget<C extends { game: string; category_id: number | null 
 // The ingest also keeps the SINGLES of SINGLES_GAMES for recent groups (tcg_singles +
 // tcg_single_prices, migration audit_20261220_tcg_singles_and_set_pack_ev). Internal only.
 
-/** Games whose singles are kept. Pokémon EN first; widen deliberately (volume). */
-export const SINGLES_GAMES: readonly string[] = ["pokemon"]
+/**
+ * Games whose singles are kept. Pokémon EN first; widened 2026-12-22 to One Piece, Lorcana and Riftbound for the card
+ * scanner (each prints a set code + number the scan can match). Magic is held back deliberately: several times the
+ * volume of the others combined.
+ */
+export const SINGLES_GAMES: readonly string[] = ["pokemon", "one_piece", "lorcana", "riftbound"]
 
 export type SingleFields = { card_number: string | null; rarity: string | null }
 

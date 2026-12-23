@@ -151,6 +151,22 @@ describe("proxy() — security headers", () => {
     }
   })
 
+  it("only the card scanner page gets the camera, WebAssembly and a worker (2026-12-22)", async () => {
+    const scan = await proxy(req("/cards/scan"))
+    expect(scan.headers.get("Permissions-Policy")).toContain("camera=(self)")
+    const csp = scan.headers.get("Content-Security-Policy")!
+    expect(csp).toContain("script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'")
+    expect(csp).toContain("worker-src 'self' blob:")
+    expect(csp).not.toContain("'unsafe-eval'")
+    for (const path of ["/", "/cards", "/cards/scan/x", "/sealed", "/api/physical/scan-match"]) {
+      const r = await proxy(req(path))
+      expect(r.headers.get("Permissions-Policy"), path).toContain("camera=()")
+      const c = r.headers.get("Content-Security-Policy")!
+      expect(c, path).not.toContain("wasm-unsafe-eval")
+      expect(c, path).not.toContain("worker-src")
+    }
+  })
+
   it("only the giveaway pages may frame Flow's wallet picker (2026-09-29; claim page 2026-10-03)", async () => {
     const claim = (await proxy(req("/giveaways/fall-drop"))).headers.get("Content-Security-Policy")!
     expect(claim).toContain("frame-src 'self' https://fcl-discovery.onflow.org")
