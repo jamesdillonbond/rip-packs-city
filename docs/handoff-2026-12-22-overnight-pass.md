@@ -205,3 +205,10 @@ Looked for user-facing reads like the sealed board: a high minimum time with ~0 
 - The `wallet_moments_cache` `moment_id`-only `ORDER BY … OFFSET` read (94,863 calls, 2.2 s mean): no code in the tree builds this exact query, and 0 calls in a 4-min window. Likely a retired caller.
 - `upsert_wmc_batch` / `backfill_wmc_metadata_from_editions` lead total time but are the core wallet pipelines, with 0 calls in the same 4-min window. Not touched blind.
 - `pinnacle-wmc-drift-arm` medium: all 5 runs since the 6:21 PM PT fix are ok, 3–7 s, left 0. The 3 failures are from before the fix, and the alarm pools across it.
+
+## ~10:30 PM PT — sealed board follow-ups (nothing shipped)
+
+- **One board timeout after the fix, at 10:07 PM PT.** It was a background ISR revalidation, so visitors kept the stale page. It came during a busy 10:05–10:19 PM PT window: the scheduler's per-minute average ran 11–13 s against the usual 2–4. Sniper, pack-detail and franchise-hub bounded reads also timed out in that window, and it overlaps the other session's temporary catalogue re-walk job.
+- **Tried and REJECTED: inlining `prods` into `latest`,** so the snapshot read could hash-join the way `newest` does. Under the generic plan it made `newest` a per-product nested loop as well: 1,456 → 13,954 buffers, ~31k total versus 22.9k shipped. Do not retry that shape. The remaining cold cost is ~3,001 per-product index probes in `latest`. The next lever, if the tail persists outside IO spells, is the board-MV precompute the monitor filing suggested.
+- **The same plan showed the ingest re-dirtying the visibility map:** 5,194 heap fetches and 1,788 pages dirtied about an hour after the 9:22 PM PT VACUUM. That is the daily snapshot write, and the new 0.02 insert threshold exists to clean up after it. Check `last_autovacuum` on `sealed_price_snapshots` tomorrow: it should move within ~2 days.
+- **`v_rpc_trust_health`:** every arm ok at ~10:30 PM PT.
