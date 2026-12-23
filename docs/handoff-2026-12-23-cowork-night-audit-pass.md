@@ -26,8 +26,10 @@ Ledger: three entries dated 2026-12-23. Checks: 2,640 test files / 31,330 tests,
 - CI, Smoke Tests and E2E DOM Smoke green on the commit; production deploy READY.
 - `/panini-blockchain/packs` at 390 px: 12,790 px with 8 cards and "Show all 394 packs" (was 273,152 px). Opening shows 394, "Show fewer" returns to 8, and a link to a card past the cap opens the list with that card at the top of the screen.
 - `/panini-blockchain/sniper`: 7,008 px (was 27,948). `/insights/drops`: 12,035 px (was 20,678). No console errors on any of them. `/help` serves the reward-pack copy.
-- `pinnacle-nft-resolver` v12 (deployed 1:03 AM): five of five runs 1:06 → 1:26 AM read "Successful" on the cron-job.org history at 20.5–24.0 s (the function's own rows: 19.9–21.0 s, 62–63 Pins named of 70, `not_attempted` 0). The job does not run at :01, so no run was lost to the deploy.
-- Statement-timeout rows since the pass began: 0.
+- `pinnacle-nft-resolver` v12 (deployed 1:03 AM): 13 of 13 runs 1:06 → 2:11 AM read "Successful" on the cron-job.org history at 16.5–25.5 s (the function's own rows: 14.8–24.3 s; 722 Pins named). The lookup budget stopped 4 of the 13 early (`not_attempted` 4, 8, 8, 19); those four are the ones that would have run past the cut. The job does not run at :01, so no run was lost to the deploy.
+- Second push, 2:03 AM PT (`f7edda6`): CI, Smoke Tests and E2E DOM Smoke green; `/admin` and `/admin/feedback` serve `noindex, nofollow` and the title "Admin | Rip Packs City"; the home page still serves `index, follow`.
+- Vercel error lines in the 75 minutes covering both deploys and the three sweeps: 7, all bounded reads on a cold cache or the known ipfs-media race, none on a route this pass changed. One is `sealed_sets read exceeded 10000ms` on `/sealed/sets` at 1:59 AM PT.
+- Statement-timeout rows since the pass began (11:28 PM → 2:12 AM): 1 (`sold-pack-opener-names`, 1:17 AM). Client errors since the first deploy: 0. pg_cron, last 3 hours: 5,593 succeeded, 0 failed.
 
 ## Health (11:30 PM PT 12-22)
 
@@ -75,5 +77,5 @@ Ledger: three entries dated 2026-12-23. Checks: 2,640 test files / 31,330 tests,
 4. **[P3, Trevor, 1 night] Four shipped feedback items have not had their "shipped" note sent** (ids 13591, 12477, 12476, 12218). `/admin/feedback` sends them. Feedback 14298 (reward packs were not explained anywhere) is answered by tonight's help and concierge copy and is still marked new: marking it shipped there emails the collector, so that click is left to Trevor. A separate question: should the weekly email call a first price on a newly listed 1-of-1 a gain?
 5. **[P3, Trevor] One scratch table is still in production:** `public.zz_scratch_candy_split_probe`. A DROP needs his approval.
 6. **[P3, Claude Code] My Teams shows "Checklist count unavailable right now" on most cards the first time a large wallet opens it after the caches go cold** (every deploy). Three views cleared it tonight. The 5 s bound per card half is doing its job; the lever is the read (`get_team_checklist_progress` for a 20k-Moment wallet, 4.7 s cold on 12-10), not the bound.
-7. **[watch] `pinnacle-nft-resolver` v12:** the caller sees 20.5–24.0 s against the 30 s cut. A "Failed (timeout)" on the job's history after 1:06 AM PT 12-23, or `not_attempted` above 0 on most runs, re-opens it.
+7. **[watch] `pinnacle-nft-resolver` v12:** the caller sees 16.5–25.5 s against the 30 s cut (4.5 s spare on the slowest of 13). A "Failed (timeout)" on the job's history after 1:06 AM PT 12-23, or `not_attempted` above 0 on most runs, re-opens it.
 8. **[watch] Carried from the 12-22 overnight handoff, re-read tonight:** wallet-intel `read exceeded 25000ms` 0 in 24 h (holds); `get_wallet_tc_report` timeouts 0 in 24 h (close); `/nba-top-shot/collection` plain-object rejection absent; `candy fetch err` absent; wmc prune candidates 406 → 367 → 335; Top Shot HIGH ratio 0.900; All Day read due ~12-25.
