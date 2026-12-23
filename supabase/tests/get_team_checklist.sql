@@ -23,6 +23,9 @@
 -- rows also carry high_offer_usd since
 -- supabase/migrations/20261003182955_audit_20261003_team_checklist_rows_carry_the_high_offer.sql
 -- (verbatim from that file).
+-- get_team_checklist_progress re-pinned 2026-12-23 (generic arm reads ownership per team edition) to
+-- supabase/migrations/20261223163656_audit_20261223_team_checklist_progress_reads_ownership_per_team_edition.sql
+-- (verbatim from that file).
 -- Both functions' DDL re-pinned 2026-10-27 to
 -- supabase/migrations/20261028022241_audit_20261027_allday_team_checklist_contemporary.sql (series_season reads
 -- collection_series on NFL All Day; every other collection keeps the Top Shot CASE).
@@ -522,13 +525,11 @@ BEGIN
         'scope',p_scope,'by_tier','[]'::jsonb);
     END IF;
 
-    WITH owned_keys AS (
-      SELECT w.edition_key AS ek, COUNT(*)::int AS cnt, bool_or(w.is_locked) AS any_locked
-      FROM wallet_moments_cache w
-      WHERE p_wallet IS NOT NULL AND w.wallet_address = p_wallet AND w.collection_id = p_collection_id
-      GROUP BY w.edition_key
-    ),
-    base AS (
+    -- 2026-12-23: ownership is read PER TEAM EDITION (the LATERAL in `joined`), not as one pass over the
+    -- whole wallet. The whole-wallet pass needed is_locked from the heap for every held row: 44,600 blocks
+    -- for a 20k-Moment wallet on every team card, 9 s cold. The probe uses the
+    -- (wallet_address, collection_id, edition_key) index and touches the heap only for rows held in THIS team.
+    WITH base AS (
       SELECT
         e.external_id AS ext_key,
         e.tier::text AS tier,
@@ -614,7 +615,13 @@ BEGIN
       SELECT s.tier, s.tier_rank, s.fmv_usd, s.floor_usd, s.fmv_confidence,
         CASE WHEN p_wallet IS NULL THEN false ELSE COALESCE(ok.cnt,0) > 0 END AS owned,
         CASE WHEN p_wallet IS NULL THEN false ELSE (COALESCE(ok.cnt,0) > 0 AND COALESCE(ok.any_locked,false)) END AS owned_locked
-      FROM scoped s LEFT JOIN owned_keys ok ON ok.ek = s.ext_key
+      FROM scoped s
+      LEFT JOIN LATERAL (
+        SELECT COUNT(*)::int AS cnt, bool_or(w.is_locked) AS any_locked
+        FROM wallet_moments_cache w
+        WHERE p_wallet IS NOT NULL AND w.wallet_address = p_wallet AND w.collection_id = p_collection_id
+          AND w.edition_key = s.ext_key
+      ) ok ON true
     ),
     agg AS (
       SELECT

@@ -848,8 +848,9 @@ const PINS = [
     fn: "get_team_checklist_progress",
     test: "supabase/tests/get_team_checklist.sql",
     // Re-pointed 2026-11-23: the Pinnacle arm counts a live ask only within 3x FMV.
+    // Re-pointed 2026-12-23: the generic arm reads ownership per team edition (51,201 -> 10,652 blocks).
     migration:
-      "supabase/migrations/20261124015000_audit_20261123_pinnacle_franchise_checklist_cost_caps_asks_at_3x_fmv.sql",
+      "supabase/migrations/20261223163656_audit_20261223_team_checklist_progress_reads_ownership_per_team_edition.sql",
   },
   {
     // Added 2026-10-30 (beta feedback 11691): the PLAYER checklist — the team
