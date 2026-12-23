@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
+import { StrictMode } from "react"
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react"
 
 // 2026-12-22: the two ways in that component-CardScanner.test.tsx leaves out, camera and photo. Both read text on the
@@ -13,13 +14,14 @@ const ocr = vi.hoisted(() => ({
   terminated: 0,
   params: [] as Array<Record<string, string>>,
   read: [] as unknown[],
+  hold: null as Promise<void> | null,
 }))
 vi.mock("tesseract.js", () => ({
   createWorker: async () => {
     if (ocr.startFails) throw new Error("no wasm")
     ocr.created++
     return {
-      setParameters: async (p: Record<string, string>) => { ocr.params.push(p) },
+      setParameters: async (p: Record<string, string>) => { ocr.params.push(p); await ocr.hold },
       recognize: async (img: unknown) => { ocr.read.push(img); return { data: { text: ocr.text } } },
       terminate: async () => { ocr.terminated++ },
     }
@@ -48,7 +50,7 @@ const choosePhoto = (container: HTMLElement, files: File[] = [new File(["x"], "c
   fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files } })
 
 beforeEach(() => {
-  Object.assign(ocr, { text: "SSP EN 122/191", startFails: false, created: 0, terminated: 0, params: [], read: [] })
+  Object.assign(ocr, { text: "SSP EN 122/191", startFails: false, created: 0, terminated: 0, params: [], read: [], hold: null })
   drawImage.mockClear(); stopTrack.mockClear()
   lookups = []
   decodeFails = false
@@ -113,6 +115,24 @@ describe("CardScanner — camera", () => {
     expect(screen.getByRole("button", { name: "Use camera" })).toBeTruthy()
   })
 
+  it("Allow tapped after leaving the page turns the camera straight off", async () => {
+    let allow = (_: unknown) => {}
+    stubCamera(() => new Promise((r) => { allow = r }))
+    const { unmount } = render(<CardScanner />)
+    click("Use camera")
+    unmount()
+    expect(stopTrack).not.toHaveBeenCalled()
+    allow({ getTracks: () => [{ stop: stopTrack }] })
+    await waitFor(() => expect(stopTrack).toHaveBeenCalledTimes(1))
+  })
+
+  it("the camera still works under React's double mount", async () => {
+    render(<StrictMode><CardScanner /></StrictMode>)
+    click("Use camera")
+    await waitFor(() => expect(screen.getByRole("button", { name: "Read card" })).toBeTruthy())
+    expect(stopTrack).not.toHaveBeenCalled()
+  })
+
   it("a blocked camera says so and leaves the other two ways in", async () => {
     stubCamera(async () => { throw new Error("NotAllowedError") })
     render(<CardScanner />)
@@ -170,6 +190,19 @@ describe("CardScanner — reading the text", () => {
     const { container } = render(<CardScanner />)
     choosePhoto(container)
     await waitFor(() => expect(screen.getByTestId("scan-error").textContent).toContain("Couldn't read any text"))
+    expect(lookups).toHaveLength(0)
+  })
+
+  it("a reader that finishes loading after leaving is let go, and reads nothing", async () => {
+    let ready = () => {}
+    ocr.hold = new Promise<void>((r) => { ready = r })
+    const { container, unmount } = render(<CardScanner />)
+    choosePhoto(container)
+    await waitFor(() => expect(ocr.created).toBe(1))
+    unmount()
+    ready()
+    await waitFor(() => expect(ocr.terminated).toBe(1))
+    expect(ocr.read).toHaveLength(0)
     expect(lookups).toHaveLength(0)
   })
 

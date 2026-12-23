@@ -96,10 +96,14 @@ export default function CardScanner() {
     setCamera((c) => (c === "denied" ? c : "off"))
   }, [])
 
-  useEffect(() => () => {
+  // False once the reader has left: a permission prompt or an engine load answered after that must be let go at once,
+  // because the cleanup below has already run and nothing else would ever stop it.
+  const mountedRef = useRef(true)
+  useEffect(() => { mountedRef.current = true; return () => {
+    mountedRef.current = false
     streamRef.current?.getTracks().forEach((t) => t.stop())
     void workerRef.current?.terminate()
-  }, [])
+  } }, [])
 
   const find = useCallback(async (text: string) => {
     setPicked(null)
@@ -126,6 +130,10 @@ export default function CardScanner() {
         const { createWorker } = await import("tesseract.js")
         const w = (await createWorker("eng", 1, { workerPath: "/ocr/worker.min.js", corePath: "/ocr/", langPath: "/ocr", gzip: true, workerBlobURL: false })) as unknown as OcrWorker
         await w.setParameters({ tessedit_char_whitelist: WHITELIST })
+        if (!mountedRef.current) {
+          void w.terminate()
+          return
+        }
         workerRef.current = w
       }
       setLookup({ state: "busy", what: "Reading the card…" })
@@ -146,6 +154,10 @@ export default function CardScanner() {
     setCamera("starting")
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 } }, audio: false })
+      if (!mountedRef.current) {
+        stream.getTracks().forEach((t) => t.stop())
+        return
+      }
       streamRef.current = stream
       if (videoRef.current) {
         videoRef.current.srcObject = stream

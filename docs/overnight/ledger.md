@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 8:37 PM PT — 🔒 card scanner: a camera allowed after leaving the page is turned off at once (Cowork cloud, attended: Trevor "Yes")
+- **Why:** the permission prompt can outlive the page. Allow tapped after leaving stored a live stream after the unmount cleanup had run, so nothing stopped it. The OCR engine had the same gap (a ~7 MB worker left running).
+- **Shipped:** `CardScanner.tsx` `mountedRef`: a late stream is stopped and a late worker terminated. Closes the "seen, not changed" note in the 8 PM hour's coverage entry.
+- **Tests:** three added; the two for this defect fail on the old component. Not tried on a real phone.
+- **Revert:** `git revert` this commit.
+
 ### 2026-12-22 · 8:09 PM PT — 🧪 card scanner camera, photo and OCR paths tested; component coverage gate green again (Cowork cloud, attended: Trevor "Yes")
 - **Why:** `Component coverage — merge` was red on main since `c3cabd3` (functions 89.23 % < 89.3, statements 90.68 % < 90.85). `CardScanner.tsx` arrived 47 % covered: only the typed path had tests.
 - **Shipped:** `__tests__/component-CardScanner-camera-and-photo.test.tsx` (13 tests; no scanner code changed). File 47 % → 99 % statements; full local run 90.9 / 82.57 / 89.4 / 94.25, 6,310 tests pass.
