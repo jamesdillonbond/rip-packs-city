@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · ~9:19 PM PT — 🗄 DB — sealed board: the read joins once, not once per product (Claude Code cloud, attended: Trevor "Keep going")
+
+- **What:** migration `20261223051915_audit_20261222_sealed_board_single_join` rewrites `get_sealed_board_view` so `latest` carries the product columns and `base` no longer joins it back to `prods`. Under the function's generic plan that join was a Nested Loop that re-scanned the sorted subquery 3,001 times (3.9M rows discarded) — pokemon spread 2,732 ms warm → **94 ms** after, same ~27.7k buffers. Cold reads are still storage-bound (one post-apply cold call: 1,706 reads = 6.2 s), so the monitor's 10 s tail inside an fsync spell is not fully closed.
+- **Proof:** live vs new body over 26 cases (6 games × every view + 2 type filters + 2 searches): 6,113 rows, 0 differences either way, order included. md5 guard on the 20261222060213 body; grants read back (anon false, service_role true).
+- **Revert:** re-apply the CREATE OR REPLACE body from `20261222060213_audit_20261221_sealed_board_set_filter.sql` (the guard would need the new md5 `ad47717c…`).
+
 ### 2026-12-22 · 9:15 PM PT — 🧪 tests — "My physical cards" gets its tests; the component coverage gate is green again (Cowork cloud, attended: Trevor "Keep going")
 - **Why:** `4d9b57c` (scan-to-claim preview) added `components/physical/MyPhysicalCards.tsx` with no component test; the merged gate fell to 90.67 % statements (floor 90.85) and 89.16 % functions (floor 89.3), so `main` was red.
 - **Shipped:** `__tests__/component-MyPhysicalCards.test.tsx`: failed read vs empty, unknown price is a dash, unconfirmed slab never "verified", failed save / removal never reads as done. One copy fix: a single priced card read "for all card", now "for this card".
