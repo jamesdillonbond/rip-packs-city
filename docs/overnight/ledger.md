@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 4:44 PM PT — 🗄+🚀 DB+code — Pinnacle sales are named from our own earlier sale of the same NFT before the Atlas lookup (Claude Code cloud, attended: "Keep going")
+- **Why (handoff 2026-12-22 data-quality, item 1):** 603 `pinnacle_sales` rows have no `render_id`. 108 of them have another sale row for the same NFT that does, and all 108 agree on one value. A Pin's NFT cannot change which pin it is. The hourly `pinnacle-wmc-render-id` lookup (mint index, then Atlas) named none of them.
+- **Shipped:** migration `20261223003850_audit_20261222_pinnacle_sales_fill_render_from_siblings` adds `pinnacle_sales_fill_render_from_siblings()`: fill-only, needs sibling agreement, service_role only, 3.3k buffers / 27 ms. `app/api/cron/pinnacle-wmc-render-id/route.ts` calls it before its lookup. A failed fill, or one that returns no count, is recorded as `sales_error` and fails the run, and the lookup still runs. Logged as `extra.sales_from_siblings`. Two new tests (29/29); a planted swallowed-error defect turned one red. `tsc` 0; ratchet at its 150 baseline.
+- ⚠ The applied migration's comment says "~4:46 / ~4:45 PM PT"; the clock read 4:38. The committed file has the corrected times plus a note (comment-only; the function body is unaffected).
+- **Watch:** the next hourly run logs `sales_from_siblings` ≈108 and `render_id IS NULL` falls by about that much. `bridge_pinnacle_sales_editions` (9:41 PM PT) should then fill their editions.
+- **Revert:** `git revert` the commit "pinnacle-wmc-render-id: name sales from sibling sales first", then `DROP FUNCTION public.pinnacle_sales_fill_render_from_siblings();`
+
 ### 2026-12-22 · 4:36 PM PT — 🚀 deps — `postcss-selector-parser` 6.1.5 → 6.1.6 inside `@onflow/fcl-wc` only (Dependabot #45, medium) (Claude Code cloud, attended: "Keep going")
 - **Why:** alert #45 opened today (quadratic selector parsing, fixed in 6.1.6). The only copies are under `@onflow/fcl-wc` → its own `tailwindcss@3.4.19`. Our tailwind 4 does not use it.
 - **Shipped:** a scoped override `"@onflow/fcl-wc": { "postcss-selector-parser": "6.1.6" }`. Lockfile: 6.1.6 replaces 6.1.5, and `cssesc` goes because 6.1.6 no longer depends on it; the same 10 `libc` fields were restored. 6.1.6 was published 11-08, outside `min-release-age`. `npm ci` clean, `tsc` 0. **Watch:** CI `build-render`; #45 closes on the next scan.
