@@ -166,3 +166,14 @@ The 6:39 AM PT warm fix (`20261222143625`) answered the measured case. There hav
 - **Plan usage: CLOSED, stop carrying it.** The 12-18 evening handoff already closed it on its own condition ("thin the fleet only if the limit is hit again"). The daytime monitor has filed every day since 12-19, the latest at 2:35 PM PT today. No `USAGE_LIMIT` appears in any 12-20+ filing.
 - **`apply-fmv-haircut` 2:35 PM PT slot: still open, needs the cron-job.org console (Chrome).** This cloud session has no browser. Today's run was ok in 33 s with 5 rows; 12-21 failed inside the spell (5/9 legs). Suggested slot: ~11:35 AM PT. A Cowork session with Claude in Chrome can do it with the rpc-cron-ops recipe.
 - **es-toolkit HIGH (Dependabot #43):** already fixed at 4:15 PM PT (commit 282a00e41). Listed here only so the night pass does not re-open it.
+
+## Evening sweep (~7:44 PM PT, Claude Code cloud): wallet-intel watch passed; one medium read and not changed
+
+- **wallet-intel watch (6:39 AM PT fix): PASSED.** Vercel shows 0 `read exceeded 25000ms` on `/api/public/wallet-intel` in the 13 h since. That window includes the 4:20–6:00 PM PT slow stretch. The same search over 23 h finds the 1:05 AM PT and 8:59 PM PT 12-21 failures, so the search works. The per-wallet precompute (item 6) is **not needed** while that holds. Re-open it only on a failure at a quiet minute.
+- **`get_wallet_tc_report` (item 11):** 0 timeouts in 23 h. Closed unless it reappears.
+- **`get_pipeline_alerts()`: 0 high / 0 critical.** The 6 mediums are known: Atlas 403s, ballerz flowscan, the drift-arm and parallel-watch 3-day failure rates aging out, and the one below.
+- **`topshot-map-atlas-reconcile` (job 818, daily 6:48 AM PT): medium, NOT changed.** Runs took 102 s (12-20) and 118 s (12-21), then were killed at 300 s at 6:48 AM PT 12-22, inside the morning spell (the 6:59 AM PT 60 s checkpoint sync).
+  - Each run GROUPs all 2.33M `topshot_atlas_market_events` rows (1.7 GB) to find about 2 NFTs a day.
+  - Every find since 12-16 had an event first seen within about a day of the run, and map rows resolved months earlier. So an incremental "recent events only" read would be equivalent.
+  - It was **not shipped**, because it needs a `last_seen_at` index over every nba row. `last_seen_at` is bumped on every re-seen event, so that index would add write cost to each of those updates, to save one ~110 s read a day. A `count(DISTINCT nft_id)` over 3 days without the index is a full scan (killed at 60 s, backend cancelled).
+  - **Re-open if** a quiet-day run passes about 200 s or fails twice outside a spell. Then build the index (concurrently, under 120 s) and keep a weekly full sweep, since a map row can change without its `resolved_at` moving.
