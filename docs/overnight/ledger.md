@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 ~10:53 PM PT — scanner all-era pass done; temp job 1070 removed
+- All four `done`, 0 failed ticks; job 1070 unscheduled (0 left). `tcg_singles`: pokemon 27,861 (back to 1999; 26,940 with a set code — WotC-era sets print none) · one_piece 7,662 · lorcana 3,652 (both back to 2022 launch) · riftbound 1,815. Check: "4/102" now offers Base Set, Shadowless, Celebrations and 30th Celebration Charizards.
+
 ### 2026-12-22 · 10:45 PM PT — 🗄 DB — Collection tab: each page reads the wallet once, not three times (Cowork cloud, attended: Trevor "Keep going")
 - **Why:** `get_wallet_moments_with_fmv` is the most expensive read on that tab (47,031 calls since 08-12, mean 810 ms). Its fast page still read the whole wallet three times: pick the page, fetch the rows, count.
 - **Shipped:** `20261223064442` (md5 `21deb43f…`): one materialized read picks and counts; the page's rows are probed by key. 41,922 → 15,957 blocks for his Top Shot wallet, warm. No new index.
