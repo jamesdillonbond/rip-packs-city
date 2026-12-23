@@ -26,6 +26,13 @@
 // (app/profile/[username]/ProfileClient.tsx), so minting badges for every saved
 // wallet is a product decision, not this fix's.
 
+// 2026-12-23: the weekly run answered in 29.27 s on 12-21 against cron-job.org's 30 s cut, for TWO owners.
+// The work is ~50 small PostgREST calls per owner at ~0.28 s each, run one after another, plus a 200 ms pause
+// per owner; no single read is slow (the heaviest, the Legendary count, is ~2 s cold). The seven achievements
+// of an owner are independent, so they now run together, the per-series probes run together, and owners run
+// OWNER_CONCURRENCY at a time. Every honesty rule is unchanged: each read still checks its error, a failed
+// read still SKIPS its achievement, and any error still makes the response 500.
+
 import { createClient } from '@supabase/supabase-js';
 import {
   anyTier,
@@ -50,6 +57,7 @@ if (!INGEST_SECRET) {
 
 const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
+const OWNER_CONCURRENCY = 3;
 const PAGE = 1000;
 const MAX_PAGES = 100;
 
@@ -90,14 +98,16 @@ async function seriesHeld(wallets: string[]): Promise<Read<number>> {
   const reg = await allRows<{ series_number: number }>('collection_series', 'series_number', (q) => q);
   if (!reg.ok) return reg;
   const series = [...new Set(reg.value.map((r) => r.series_number))];
-  let held = 0;
-  for (const s of series) {
+  // One existence probe per series, all at once (a registry holds a dozen or so series). One failed probe
+  // fails the whole count: a partial "held" is never returned.
+  const probes = await Promise.all(series.map(async (s) => {
     const { data, error } = await supabase.from('wallet_moments_cache').select('id')
       .in('wallet_address', wallets).eq('series_number', s).limit(1);
-    if (error) return { ok: false, error: `wallet_moments_cache series ${s}: ${error.message}` };
-    if ((data ?? []).length > 0) held++;
-  }
-  return { ok: true, value: held };
+    return { s, error, found: (data ?? []).length > 0 };
+  }));
+  const failed = probes.find((p) => p.error != null);
+  if (failed && failed.error) return { ok: false, error: `wallet_moments_cache series ${failed.s}: ${failed.error.message}` };
+  return { ok: true, value: probes.filter((p) => p.found).length };
 }
 
 type Owner = { userId: string | null; wallets: Read<string[]> };
@@ -186,97 +196,114 @@ async function computeForUser(ownerKey: string): Promise<{ computed: number; err
   const owner = await resolveOwner(ownerKey);
   const w = owner.wallets;
   const walletFail = (key: string) => ({ ok: false as const, error: w.ok ? '' : `${key}: ${w.error}` });
+  // Each achievement is its own task: they share nothing but the wallet list read above.
+  const tasks: Array<() => Promise<void>> = [];
 
   // 1. pack_hunter
-  if (!w.ok) await applyAchievement(ownerKey, 'pack_hunter', walletFail('wallets'), errors);
-  else {
-    const c = w.value.length === 0 ? { ok: true as const, value: 0 } : await countOf(
-      supabase.from('moment_acquisitions').select('*', { count: 'exact', head: true })
-        .in('wallet', w.value).eq('acquisition_method', 'pack_pull'),
-    );
-    if (await applyAchievement(ownerKey, 'pack_hunter', c.ok
-      ? { ok: true, tier: highestTier(PACK_HUNTER, c.value), progress: { count: c.value } }
-      : c, errors)) computed++;
-  }
+  tasks.push(async () => {
+    if (!w.ok) await applyAchievement(ownerKey, 'pack_hunter', walletFail('wallets'), errors);
+    else {
+      const c = w.value.length === 0 ? { ok: true as const, value: 0 } : await countOf(
+        supabase.from('moment_acquisitions').select('*', { count: 'exact', head: true })
+          .in('wallet', w.value).eq('acquisition_method', 'pack_pull'),
+      );
+      if (await applyAchievement(ownerKey, 'pack_hunter', c.ok
+        ? { ok: true, tier: highestTier(PACK_HUNTER, c.value), progress: { count: c.value } }
+        : c, errors)) computed++;
+    }
+  });
 
   // 2. diamond_hands — a Legendary held 180+ days
-  if (!w.ok) await applyAchievement(ownerKey, 'diamond_hands', walletFail('wallets'), errors);
-  else {
-    const c = w.value.length === 0 ? { ok: true as const, value: 0 } : await countOf(
-      supabase.from('wallet_moments_cache').select('*', { count: 'exact', head: true })
-        .in('wallet_address', w.value).eq('tier', 'LEGENDARY')
-        .lt('acquired_at', new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString()),
-    );
-    if (await applyAchievement(ownerKey, 'diamond_hands', c.ok
-      ? { ok: true, tier: anyTier(c.value), progress: { count: c.value } }
-      : c, errors)) computed++;
-  }
+  tasks.push(async () => {
+    if (!w.ok) await applyAchievement(ownerKey, 'diamond_hands', walletFail('wallets'), errors);
+    else {
+      const c = w.value.length === 0 ? { ok: true as const, value: 0 } : await countOf(
+        supabase.from('wallet_moments_cache').select('*', { count: 'exact', head: true })
+          .in('wallet_address', w.value).eq('tier', 'LEGENDARY')
+          .lt('acquired_at', new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString()),
+      );
+      if (await applyAchievement(ownerKey, 'diamond_hands', c.ok
+        ? { ok: true, tier: anyTier(c.value), progress: { count: c.value } }
+        : c, errors)) computed++;
+    }
+  });
 
   // 3. serial_sniper — low serials held
-  if (!w.ok) await applyAchievement(ownerKey, 'serial_sniper', walletFail('wallets'), errors);
-  else {
-    const zero = { ok: true as const, value: 0 };
-    const lowSerials = (max: number) => countOf(
-      supabase.from('wallet_moments_cache').select('*', { count: 'exact', head: true })
-        .in('wallet_address', w.value).gt('serial_number', 0).lte('serial_number', max),
-    );
-    const c10 = w.value.length === 0 ? zero : await lowSerials(10);
-    const c100 = w.value.length === 0 ? zero : await lowSerials(100);
-    if (await applyAchievement(ownerKey, 'serial_sniper', c10.ok && c100.ok
-      ? { ok: true, tier: serialSniperTier(c10.value, c100.value), progress: { serial10: c10.value, serial100: c100.value } }
-      : { ok: false, error: (!c10.ok ? c10.error : '') || (!c100.ok ? c100.error : '') }, errors)) computed++;
-  }
+  tasks.push(async () => {
+    if (!w.ok) await applyAchievement(ownerKey, 'serial_sniper', walletFail('wallets'), errors);
+    else {
+      const zero = { ok: true as const, value: 0 };
+      const lowSerials = (max: number) => countOf(
+        supabase.from('wallet_moments_cache').select('*', { count: 'exact', head: true })
+          .in('wallet_address', w.value).gt('serial_number', 0).lte('serial_number', max),
+      );
+      const c10 = w.value.length === 0 ? zero : await lowSerials(10);
+      const c100 = w.value.length === 0 ? zero : await lowSerials(100);
+      if (await applyAchievement(ownerKey, 'serial_sniper', c10.ok && c100.ok
+        ? { ok: true, tier: serialSniperTier(c10.value, c100.value), progress: { serial10: c10.value, serial100: c100.value } }
+        : { ok: false, error: (!c10.ok ? c10.error : '') || (!c100.ok ? c100.error : '') }, errors)) computed++;
+    }
+  });
 
   // 4. trophy_curator — trophy_moments is keyed by user_id. MAIN case only
   // (case_id IS NULL, 2026-11-06): the tiers describe ONE case ("Full trophy
   // case — all 6 slots"); counting every case would award gold to 3 main pins +
   // 3 Dame Time pins — a claim about the main case the data does not make.
-  if (!owner.userId) {
-    await applyAchievement(ownerKey, 'trophy_curator', { ok: false, error: 'owner_key has no single user_id' }, errors);
-  } else {
-    const c = await countOf(
-      supabase.from('trophy_moments').select('*', { count: 'exact', head: true }).eq('user_id', owner.userId).is('case_id', null),
-    );
-    if (await applyAchievement(ownerKey, 'trophy_curator', c.ok
-      ? { ok: true, tier: highestTier(TROPHY_CURATOR, c.value), progress: { count: c.value } }
-      : c, errors)) computed++;
-  }
+  tasks.push(async () => {
+    if (!owner.userId) {
+      await applyAchievement(ownerKey, 'trophy_curator', { ok: false, error: 'owner_key has no single user_id' }, errors);
+    } else {
+      const c = await countOf(
+        supabase.from('trophy_moments').select('*', { count: 'exact', head: true }).eq('user_id', owner.userId).is('case_id', null),
+      );
+      if (await applyAchievement(ownerKey, 'trophy_curator', c.ok
+        ? { ok: true, tier: highestTier(TROPHY_CURATOR, c.value), progress: { count: c.value } }
+        : c, errors)) computed++;
+    }
+  });
 
   // 5. challenge_accepted
-  if (!w.ok) await applyAchievement(ownerKey, 'challenge_accepted', walletFail('wallets'), errors);
-  else {
-    const c = w.value.length === 0 ? { ok: true as const, value: 0 } : await countOf(
-      supabase.from('moment_acquisitions').select('*', { count: 'exact', head: true })
-        .in('wallet', w.value).eq('acquisition_method', 'challenge_reward'),
-    );
-    if (await applyAchievement(ownerKey, 'challenge_accepted', c.ok
-      ? { ok: true, tier: anyTier(c.value), progress: { count: c.value } }
-      : c, errors)) computed++;
-  }
+  tasks.push(async () => {
+    if (!w.ok) await applyAchievement(ownerKey, 'challenge_accepted', walletFail('wallets'), errors);
+    else {
+      const c = w.value.length === 0 ? { ok: true as const, value: 0 } : await countOf(
+        supabase.from('moment_acquisitions').select('*', { count: 'exact', head: true })
+          .in('wallet', w.value).eq('acquisition_method', 'challenge_reward'),
+      );
+      if (await applyAchievement(ownerKey, 'challenge_accepted', c.ok
+        ? { ok: true, tier: anyTier(c.value), progress: { count: c.value } }
+        : c, errors)) computed++;
+    }
+  });
 
   // 6. series_collector — distinct series held. One `limit 1` existence probe per
   // series in the collection_series registry: streaming every held row by id
   // (the first 10-17 shape) hit statement_timeout on a 7k-pack collector.
-  if (!w.ok) await applyAchievement(ownerKey, 'series_collector', walletFail('wallets'), errors);
-  else {
-    const n = w.value.length === 0 ? { ok: true as const, value: 0 } : await seriesHeld(w.value);
-    if (await applyAchievement(ownerKey, 'series_collector', n.ok
-      ? { ok: true, tier: highestTier(SERIES_COLLECTOR, n.value), progress: { count: n.value } }
-      : n, errors)) computed++;
-  }
+  tasks.push(async () => {
+    if (!w.ok) await applyAchievement(ownerKey, 'series_collector', walletFail('wallets'), errors);
+    else {
+      const n = w.value.length === 0 ? { ok: true as const, value: 0 } : await seriesHeld(w.value);
+      if (await applyAchievement(ownerKey, 'series_collector', n.ok
+        ? { ok: true, tier: highestTier(SERIES_COLLECTOR, n.value), progress: { count: n.value } }
+        : n, errors)) computed++;
+    }
+  });
 
   // 7. big_spender — marketplace spend (every row, paged)
-  if (!w.ok) await applyAchievement(ownerKey, 'big_spender', walletFail('wallets'), errors);
-  else {
-    const rows = w.value.length === 0 ? { ok: true as const, value: [] as { buy_price: number }[] }
-      : await allRows<{ buy_price: number }>('moment_acquisitions', 'buy_price',
-        (q) => q.in('wallet', w.value).eq('acquisition_method', 'marketplace').gt('buy_price', 0));
-    const spend = rows.ok ? rows.value.reduce((s, r) => s + Number(r.buy_price), 0) : 0;
-    if (await applyAchievement(ownerKey, 'big_spender', rows.ok
-      ? { ok: true, tier: highestTier(BIG_SPENDER, spend), progress: { amount: Math.round(spend) } }
-      : rows, errors)) computed++;
-  }
+  tasks.push(async () => {
+    if (!w.ok) await applyAchievement(ownerKey, 'big_spender', walletFail('wallets'), errors);
+    else {
+      const rows = w.value.length === 0 ? { ok: true as const, value: [] as { buy_price: number }[] }
+        : await allRows<{ buy_price: number }>('moment_acquisitions', 'buy_price',
+          (q) => q.in('wallet', w.value).eq('acquisition_method', 'marketplace').gt('buy_price', 0));
+      const spend = rows.ok ? rows.value.reduce((s, r) => s + Number(r.buy_price), 0) : 0;
+      if (await applyAchievement(ownerKey, 'big_spender', rows.ok
+        ? { ok: true, tier: highestTier(BIG_SPENDER, spend), progress: { amount: Math.round(spend) } }
+        : rows, errors)) computed++;
+    }
+  });
 
+  await Promise.all(tasks.map((t) => t()));
   return { computed, errors };
 }
 
@@ -306,9 +333,10 @@ Deno.serve(async (req: Request) => {
     }
 
     const results: Record<string, { computed: number; errors: string[] }> = {};
-    for (const key of keys) {
-      results[key] = await computeForUser(key);
-      await new Promise((r) => setTimeout(r, 200));
+    for (let i = 0; i < keys.length; i += OWNER_CONCURRENCY) {
+      const chunk = keys.slice(i, i + OWNER_CONCURRENCY);
+      const done = await Promise.all(chunk.map((key) => computeForUser(key)));
+      chunk.forEach((key, j) => { results[key] = done[j]; });
     }
 
     const totalComputed = Object.values(results).reduce((s, r) => s + r.computed, 0);

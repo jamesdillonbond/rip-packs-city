@@ -84,3 +84,32 @@ describe("the edge function routes every write through decide()", () => {
     expect(read[0]).toMatch(/\.is\('case_id',\s*null\)/)
   })
 })
+
+// 2026-12-23: the weekly run took 29.27 s for two owners against cron-job.org's 30 s cut, because ~50 small
+// reads per owner ran one after another. They now run together. These pins hold the two things that change
+// must not lose: a failed series probe still fails the WHOLE count, and no pause or one-at-a-time owner loop
+// comes back.
+describe("compute-achievements runs its independent reads together (2026-12-23)", () => {
+  const src = stripComments(readFileSync("supabase/functions/compute-achievements/index.ts", "utf8"))
+  it("all seven achievements are tasks awaited together, and each still goes through applyAchievement", () => {
+    expect(src.match(/tasks\.push\(async \(\) => \{/g)).toHaveLength(7)
+    expect(src).toMatch(/await Promise\.all\(tasks\.map\(\(t\) => t\(\)\)\)/)
+    for (const key of ["pack_hunter", "diamond_hands", "serial_sniper", "trophy_curator", "challenge_accepted", "series_collector", "big_spender"]) {
+      expect(src, key).toMatch(new RegExp(`applyAchievement\\(ownerKey, '${key}'`))
+    }
+  })
+  it("a failed series probe fails the count before any probe is counted as held", () => {
+    const body = src.slice(src.indexOf("async function seriesHeld"), src.indexOf("type Owner"))
+    const fail = body.indexOf("probes.find((p) => p.error != null)")
+    const count = body.indexOf("probes.filter((p) => p.found)")
+    expect(fail).toBeGreaterThan(-1)
+    expect(count).toBeGreaterThan(fail)
+    expect(body.slice(fail, count)).toMatch(/return \{ ok: false/)
+  })
+  it("owners run a bounded few at a time with no fixed pause", () => {
+    expect(src).toMatch(/const OWNER_CONCURRENCY = \d+;/)
+    expect(src).toMatch(/i \+= OWNER_CONCURRENCY/)
+    expect(src).not.toMatch(/setTimeout\(r, 200\)/)
+  })
+})
+
