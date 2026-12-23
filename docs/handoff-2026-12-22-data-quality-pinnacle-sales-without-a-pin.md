@@ -29,7 +29,7 @@
 
 **Revert:** 1 and 3 `git revert`; 2 re-apply the previous function body (re-read the live `prosrc` first) and drop the attempt record.
 
-## Status 2026-12-22 ~4:45 PM PT (Claude Code cloud)
+## Status 2026-12-22 ~4:37 PM PT (Claude Code cloud)
 
 - **Item 2 SHIPPED** (migration `20261223002426`, ledger entry of the same time). The queue now advances: `pinnacle_resolver_attempts` records every Pin returned, and each leg skips a Pin attempted in the last 6 h. It is applied to **every** leg, not only sales, because the trade and wmc legs order by the same never-changing `nft_id` and would stall the same way once they get slots. The attempt record is a new table, so `pinnacle_sales.resolution_*` (owned by the buyer resolver) is untouched, as the handoff asked.
 - **First two runs after the change:** 4:26 PM PT wrote 1, 4:31 PM PT wrote **23**, against 0 on every run before it today. `source_counts` still reads `{"sales":100}` while the first pass over the 671 unresolved sales runs (~7 runs); trade/wmc should appear after that.
