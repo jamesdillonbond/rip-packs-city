@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-23 · 1:42 PM PT — 🤖 automation — Candy wallet trace: one more try for a transaction no node served (the parked patch, applied)
+
+**Cowork cloud (Trevor 1:15 PM PT: "Yes do it all", to pushing it once the database was quiet). Held since 12:42 PM under pacing rule 5; pushed after the hour, with 0 failed pg_cron runs since 12:31 PM and no statement-timeout kill since 12:41 PM (read 1:15 PM and again at 1:41 PM: 0 failed runs and 0 kills in the hour).**
+- **`scripts/candy-wallet-origin-trace.mjs`:** a sampled transaction that no public node served is tried once more after a pause; a second miss still counts as a fetch error and is never dropped from the sample. New output field `fetch_retried`. The default sample (24) and the command line are unchanged. Why: on the 19-wallet control 3 wallets had exactly one unreadable transaction of 48, each enough for `candy-wallet-auto-review` to leave a plain collector flagged until its next run.
+- **Tests:** `__tests__/scripts-candy-wallet-origin-trace.test.ts` (4 cases on a stubbed node; 4 planted defects fail it). `npm run preflight` exit 0 at 1:24 PM PT on the applied tree. `docs/patches/2026-12-23-candy-trace-retry/` deleted in the same push.
+- **Revert:** revert the code commit (the trace goes back to one try).
+
 ### 2026-12-23 · 12:50 PM PT — 🤖 automation — Candy auto-review: 19-wallet control (0 false verdicts), 45-minute limit; ⚠ an IO spell 12:10–12:35 PM PT holds the next code push
 
 **Cowork cloud (Trevor 11:29 AM PT: "Yes do it all"). Follow-up to the 11:50 AM entry below, after its controls ran. This push is docs + `.github` only (no build).**

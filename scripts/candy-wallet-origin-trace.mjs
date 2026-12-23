@@ -14,6 +14,8 @@
 
 const RPCS = ["https://solana-rpc.publicnode.com", "https://api.mainnet-beta.solana.com"]
 const SAMPLE = Number(process.env.SAMPLE ?? 24)
+// Pause between transaction reads. An env knob only so the unit test does not wait on real timers.
+const PACE_MS = Number(process.env.TRACE_PACE_MS ?? 250)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 async function rpc(method, params, urls = RPCS) {
@@ -84,6 +86,23 @@ function classify(tx, wallet) {
   }
 }
 
+// One sampled transaction: its classification, or { fetchError } when no node would serve it.
+async function readTx(signature, wallet) {
+  try {
+    // A null transaction is a node that would not serve it, not an absent one (the
+    // signature came from a listing): ask the next node, and count a miss on every
+    // node as a fetch error rather than dropping it from the sample (12-22).
+    let tx = null
+    for (const url of RPCS) {
+      tx = await rpc("getTransaction", [signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 }], [url])
+      if (tx) break
+    }
+    return tx ? classify(tx, wallet) : { fetchError: "null transaction on every node" }
+  } catch (e) {
+    return { fetchError: e instanceof Error ? e.message.slice(0, 120) : String(e) }
+  }
+}
+
 // `sample` is a parameter (2026-12-23) so candy-wallet-auto-review.mjs can read more transactions than a
 // hand trace does; the default is unchanged.
 export async function trace(wallet, sample = SAMPLE) {
@@ -95,20 +114,19 @@ export async function trace(wallet, sample = SAMPLE) {
   for (let i = 0; i < n; i++) pick.push(sigs[Math.floor((i * (sigs.length - 1)) / Math.max(1, n - 1))])
   const rows = []
   for (const s of pick) {
-    try {
-      // A null transaction is a node that would not serve it, not an absent one (the
-      // signature came from a listing): ask the next node, and count a miss on every
-      // node as a fetch error rather than dropping it from the sample (12-22).
-      let tx = null
-      for (const url of RPCS) {
-        tx = await rpc("getTransaction", [s.signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 }], [url])
-        if (tx) break
-      }
-      rows.push(tx ? classify(tx, wallet) : { fetchError: "null transaction on every node" })
-    } catch (e) {
-      rows.push({ fetchError: e instanceof Error ? e.message.slice(0, 120) : String(e) })
-    }
-    await sleep(250)
+    rows.push(await readTx(s.signature, wallet))
+    await sleep(PACE_MS)
+  }
+  // 2026-12-23: one more try, after a pause, for a transaction no node served. Two control runs that day read 48
+  // transactions for each of 19 wallets and 3 wallets came back with exactly one unreadable (47 of 48), which is
+  // enough for candy-wallet-auto-review.mjs to leave a plain collector flagged until its next run. A miss on the
+  // second try is still counted as a fetch error, never dropped from the sample.
+  let retried = 0
+  for (let i = 0; i < rows.length; i++) {
+    if (!rows[i].fetchError) continue
+    await sleep(PACE_MS * 16)
+    retried++
+    rows[i] = await readTx(pick[i].signature, wallet)
   }
   const ok = rows.filter((r) => !r.fetchError)
   const feePayers = {}
@@ -126,6 +144,7 @@ export async function trace(wallet, sample = SAMPLE) {
     span_min: times.length ? Math.round((Math.max(...times) - Math.min(...times)) / 60) : null,
     sampled: ok.length,
     fetch_errors: rows.length - ok.length,
+    fetch_retried: retried,
     create_txs: ok.filter((r) => r.create).length,
     transfer_txs: ok.filter((r) => r.transfer && !r.create).length,
     wallet_signed_txs: ok.filter((r) => r.walletSigned).length,
