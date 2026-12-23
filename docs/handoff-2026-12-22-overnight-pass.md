@@ -94,3 +94,9 @@ Read: the live bodies of `topshot_parallel_sales_followup(2,3)` (job 884, md5 `e
 ## ✅ Item 6 closed 2026-12-22 ~5:20 PM PT (Claude Code cloud)
 
 wallet-intel: 0 `read exceeded 25000ms` since the 6:39 AM PT warm fix (23 h of Vercel logs: 3 hits, all before it). The 52k-Moment wallet answered 200 in 13.4 s cold *inside* the current spell. The precompute is not built. Detail and the reopen rule are in inbox `2026-12-22T0126Z`.
+
+## Item 7: both parts SHIPPED 2026-12-22 ~5:45 PM PT (Claude Code cloud); close after the 6:41 PM PT run
+
+- **(a)** `20261223005628` (v3): queue and re-key each have their own exception block. A re-key timeout no longer discards queued rows. The cost was visible right away: 216 NFTs were queue-eligible inside the 2-day window because the 4:41 PM PT timeout had discarded them.
+- **(b)** `20261223014244` (v4): step 1 also queues sales sold in the watch's 7 days. Measured before shipping, outside the spell: step 1 went from 82k to 113k buffers (+37 %), 4.3 s → 1.8 s warm, 216 → 218 candidates. The watch is unchanged, as this item required.
+- **Verify:** 6:41 PM PT job 884 should read `version` 4 and `queued` ≈218, and `53471933`'s NFT should have a queue row. The **6:27 PM PT watch still flags**: it runs before 6:41, because job 990's `27 2,8,14,20` is UTC, i.e. 6:27 PM / 12:27 AM / 6:27 AM / 12:27 PM PT. The 12:27 AM PT watch should read `unqueued` 0.
