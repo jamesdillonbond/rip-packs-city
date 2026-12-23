@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest"
-import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react"
+import { render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react"
 import MyPhysicalCards from "@/components/physical/MyPhysicalCards"
 
 // 2026-12-22 /cards. Three states, never two: a failed read says it failed and never "No physical cards yet"; an
@@ -21,9 +21,9 @@ const slab = (o: Record<string, unknown> = {}) => ({
 const listOf = (claims: unknown[], o: Record<string, unknown> = {}): Reply => ({ body: { claims, complete: true, total: claims.length, prices_unavailable: false, ...o } })
 
 /** Replies per method, in order; the last one repeats. */
-function serve(replies: { GET: Reply[]; POST?: Reply[]; DELETE?: Reply[] }) {
+function serve(replies: { GET: Reply[]; POST?: Reply[]; DELETE?: Reply[]; PATCH?: Reply[] }) {
   const f = vi.fn(async (_url: string, init?: RequestInit) => {
-    const q = replies[(init?.method ?? "GET") as "GET" | "POST" | "DELETE"]!
+    const q = replies[(init?.method ?? "GET") as "GET" | "POST" | "DELETE" | "PATCH"]!
     const r = q.length > 1 ? q.shift()! : q[0]
     if (r === "offline") throw new TypeError("Failed to fetch")
     return new Response(typeof r.body === "string" ? r.body : JSON.stringify(r.body), { status: r.status ?? 200 })
@@ -66,7 +66,8 @@ describe("MyPhysicalCards — the list", () => {
     const list = await screen.findByTestId("cards-raw")
     expect(screen.getByText("In my collection · 4")).toBeTruthy()
     expect(document.body.textContent).toContain("$7.50 at TCGplayer market for 1 of 2 cards")
-    expect(list.textContent).toContain("Snivy ×3")
+    // Copies show in the − n + counter (2026-12-22 ~9:40 PM PT), no longer as "Snivy ×3" in the name.
+    expect(within(list.children[0] as HTMLElement).getByTestId("raw-qty").textContent).toBe("3")
     expect(list.children[1].textContent).toContain("—No market price")
     expect(list.textContent).not.toContain("$0")
   })
@@ -169,7 +170,7 @@ describe("MyPhysicalCards — removing", () => {
     const f = serve({ GET: [listOf([raw(), slab()]), listOf([slab()])], DELETE: [{ body: { ok: true } }] })
     render(<MyPhysicalCards />)
     const list = await screen.findByTestId("cards-raw")
-    fireEvent.click(list.querySelector("button")!)
+    fireEvent.click(within(list).getByRole("button", { name: "Remove" }))
     await waitFor(() => expect(screen.queryByTestId("cards-raw")).toBeNull())
     const del = f.mock.calls.find((c) => c[1]?.method === "DELETE")!
     expect(JSON.parse(String(del[1]!.body))).toEqual({ id: "r1" })
@@ -187,5 +188,26 @@ describe("MyPhysicalCards — removing", () => {
     expect((await screen.findByTestId("remove-error")).textContent).toBe(copy)
     expect(screen.getByTestId("cards-slabs")).toBeTruthy()
     expect(gets(f)).toBe(1)
+  })
+})
+
+describe("MyPhysicalCards — copy counts", () => {
+  it("+ sends the new count and reads the list again; − is disabled at one", async () => {
+    const f = serve({ GET: [listOf([raw()]), listOf([raw({ quantity: 2 })])], PATCH: [{ body: { id: "r1", quantity: 2 } }] })
+    render(<MyPhysicalCards />)
+    await waitFor(() => expect(screen.getByTestId("raw-qty").textContent).toBe("1"))
+    expect((screen.getByRole("button", { name: "One fewer Snivy" }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole("button", { name: "One more Snivy" }))
+    await waitFor(() => expect(screen.getByTestId("raw-qty").textContent).toBe("2"))
+    const patch = f.mock.calls.find((c) => c[1]?.method === "PATCH")!
+    expect(JSON.parse(String(patch[1]!.body))).toEqual({ id: "r1", quantity: 2 })
+  })
+  it("a count change that failed says so and keeps the old count", async () => {
+    serve({ GET: [listOf([raw({ quantity: 2 })])], PATCH: [{ status: 500, body: {} }] })
+    render(<MyPhysicalCards />)
+    await waitFor(() => expect(screen.getByTestId("raw-qty").textContent).toBe("2"))
+    fireEvent.click(screen.getByRole("button", { name: "One fewer Snivy" }))
+    expect((await screen.findByTestId("remove-error")).textContent).toBe("Couldn't change the count.")
+    expect(screen.getByTestId("raw-qty").textContent).toBe("2")
   })
 })
