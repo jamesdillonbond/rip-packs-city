@@ -37,3 +37,9 @@ Also counted that afternoon: `/api/wallet-summary` has the same warm/cold shape 
 - Root of the WARM cost: 52,120 per-row `edition_fmv_current` lookups for 1,444 editions (208k of 232k buffers). Fixed by `20261222143625`: at ≥ 3,000 Moments, nested loops are off for the statement. Full-function buffers: 52k ~480k → 58k, 21k 175k → 34k, 390 +2.6 %. Output identical (4 wallets).
 - Live right after: 52k wallet **200 in 13.2 s** cold, 1.6 s / 1.3 s warm.
 - Still open: the COLD cost is the wallet's own `wallet_moments_cache` rows (≈12k heap fetches, 11k reads; 5.9 s of IO on a quiet minute). In an IO spell that alone can pass 25 s. If 24 h of Vercel logs show a `read exceeded 25000ms` outside a spell, build the step-3 precompute. Otherwise close this.
+
+## ✅ CLOSED 2026-12-22 ~5:20 PM PT (Claude Code cloud): the precompute is not needed
+
+- **Vercel production runtime logs**, query `get_wallet_intel_summary`, full 23 h Pro retention (12-21 6:18 PM → 12-22 5:18 PM PT): **3** `read exceeded 25000ms`, at 6:30 PM PT 12-21 (this filing's own re-check request 2), 8:59 PM PT 12-21 (in the 12-21 spell), and 1:05 AM PT 12-22 (the quiet-minute probe that led to the fix). There are **0 since the 6:39 AM PT warm fix** (`20261222143625`), ~10.5 h that include the spell running now.
+- **Live probe, inside an IO spell** (9 of 10 active backends in IO wait at 5:19 PM PT), on the same 52k-Moment wallet: **200 in 13.4 s** cold, then **200 in 2.5 s**. Before the warm fix it 500'd at 25.5 s on a quiet minute.
+- So step 3's condition ("a `read exceeded 25000ms` outside a spell") is not met, and the step-3 precompute is not built. **Reopen** if a `read exceeded 25000ms` for this route appears outside a spell, or a cold read inside one passes ~20 s.

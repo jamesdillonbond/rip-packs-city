@@ -90,3 +90,7 @@ Read: the live bodies of `topshot_parallel_sales_followup(2,3)` (job 884, md5 `e
 2. **A second, compounding gap: one exception block for two steps.** Step 1 (queue) and step 2 (re-key) share one `BEGIN … EXCEPTION WHEN query_canceled OR OTHERS`. A timeout in step 2 rolls back step 1's inserts, and the run logs `queued` NULL. That happened **4 times in 3 days** (12-21 2:41 PM and 8:41 PM, 12-22 12:41 PM and 4:41 PM PT), at 120 s each. 9 more runs took 61–115 s.
 3. **Design (not shipped):** (a) give step 1 its own exception block, so a re-key timeout no longer discards queued work; (b) add `OR s.sold_at > now() - interval '7 days'` to step 1's window, so the queue covers what the watch flags. This leaves the watch unchanged, as the item asks. Before (b): **measure step 1's buffers at 2 d vs 7 d** outside a spell. The watch reads the same 7-day set in ~36 s p50 (63 s max), and the follow-up is already at the timeout. If (b) costs too much, put it in its own pg_cron job on a quiet hour rather than in job 884.
 4. **Not done now:** 10 of 11 active client backends were in IO wait at ~4:50 PM PT. This is a new spell; add it to the item 1 Supabase question. A cost probe now would measure the spell, not the query.
+
+## ✅ Item 6 closed 2026-12-22 ~5:20 PM PT (Claude Code cloud)
+
+wallet-intel: 0 `read exceeded 25000ms` since the 6:39 AM PT warm fix (23 h of Vercel logs: 3 hits, all before it). The 52k-Moment wallet answered 200 in 13.4 s cold *inside* the current spell. The precompute is not built. Detail and the reopen rule are in inbox `2026-12-22T0126Z`.
