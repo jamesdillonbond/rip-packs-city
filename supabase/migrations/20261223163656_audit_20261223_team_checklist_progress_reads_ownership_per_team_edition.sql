@@ -18,6 +18,7 @@
 --
 -- APPLIED as an md5-asserted splice of the live body (base 12cc2f186228e098d9f6f973e82f02a4 ->
 -- a5d5480f626ca25ab6531c241d820fe1, checked before and after); the DDL below is that body verbatim.
+-- anon-exec: unchanged (get_team_checklist_progress) — CREATE OR REPLACE keeps the ACL (postgres + service_role); read back after the apply.
 -- REVERT: re-apply the get_team_checklist_progress DDL from
 --   supabase/migrations/20261124015000_audit_20261123_pinnacle_franchise_checklist_cost_caps_asks_at_3x_fmv.sql
 
