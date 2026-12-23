@@ -2340,10 +2340,11 @@ const PINS = [
   },
   // 2026-11-14: parallel sales follow their subedition once the chain answers (Trevor: "Fix it").
   {
-    // 2026-12-22: v3, each step in its own exception block (a re-key timeout no longer drops queued rows).
+    // 2026-12-22: v3, each step in its own exception block (a re-key timeout no longer drops queued rows);
+    // v4, step 1 also queues the watch's 7-day window.
     fn: "topshot_parallel_sales_followup",
     test: "supabase/tests/topshot_parallel_sales_followup.sql",
-    migration: "supabase/migrations/20261223005628_audit_20261222_topshot_parallel_followup_steps_fail_apart.sql",
+    migration: "supabase/migrations/20261223014244_audit_20261222_topshot_parallel_followup_queues_the_watch_window.sql",
   },
   {
     // 2026-11-14 (#251): every writer files a resolved parallel's sale on its subedition at write time.

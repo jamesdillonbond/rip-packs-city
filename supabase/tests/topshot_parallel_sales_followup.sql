@@ -17,7 +17,7 @@
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
 -- (supabase/migrations/20261115011709_audit_20261114_topshot_parallel_sales_stay_on_their_subedition.sql;
--- topshot_parallel_sales_followup since v3: supabase/migrations/20261223005628_audit_20261222_topshot_parallel_followup_steps_fail_apart.sql);
+-- topshot_parallel_sales_followup since v4: supabase/migrations/20261223014244_audit_20261222_topshot_parallel_followup_queues_the_watch_window.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -73,11 +73,14 @@ CREATE OR REPLACE FUNCTION public.topshot_parallel_sales_followup(p_days integer
  SET search_path TO 'public', 'pg_temp'
  SET statement_timeout TO '120s'
 AS $function$
+
 DECLARE
   v_started timestamptz := clock_timestamp();
   v_ts      constant uuid := '95f28a17-224a-4025-96ad-adf8a4c63bfd';
   v_floor   timestamptz := now() - make_interval(days => GREATEST(p_days, 30));
   v_since   timestamptz := now() - make_interval(days => p_days);
+  -- v4: the window of check_topshot_parallel_sales_on_base(7) (job 990), so the queue covers what the watch flags.
+  v_watch   timestamptz := now() - interval '7 days';
   v_queued  integer;
   v_moved   integer;
   v_err     text;
@@ -88,6 +91,9 @@ BEGIN
   -- step-2 timeout (4 of them in 3 days) rolled back step 1's queued rows too, and logged queued NULL.
   BEGIN
     -- 1. QUEUE unmapped NFTs sold OR ingested in the window on a base edition that has parallels.
+    --    v4 (2026-12-22): ALSO any sold in the watch's 7 days. A sale that reached such a base after its
+    --    p_days window (by whichever writer moved it) was flagged by the watch and queued by nothing,
+    --    e.g. 53471933. Measured: +37 % buffers (82k -> 113k), 216 -> 218 candidates.
     WITH par AS MATERIALIZED (
       SELECT DISTINCT split_part(external_id, '::', 1) AS base
         FROM editions
@@ -99,7 +105,7 @@ BEGIN
         JOIN par ON par.base = e.external_id
        WHERE s.collection_id = v_ts
          AND s.sold_at > v_floor
-         AND (s.sold_at > v_since OR s.ingested_at > v_since)
+         AND (s.sold_at > v_since OR s.ingested_at > v_since OR s.sold_at > v_watch)
          AND s.nft_id IS NOT NULL
          AND NOT EXISTS (SELECT 1 FROM topshot_moment_subeditions m WHERE m.nft_id = s.nft_id)
        ORDER BY s.nft_id, s.sold_at DESC
@@ -181,7 +187,7 @@ BEGIN
     v_err IS NULL, v_err, 'nba_top_shot', NULL, NULL,
     jsonb_build_object('queued', v_queued, 'sales_rekeyed', v_moved,
                        'queue_error', v_err_q, 'rekey_error', v_err_r,
-                       'p_days', p_days, 'p_resolved_days', p_resolved_days, 'version', 3));
+                       'p_days', p_days, 'p_resolved_days', p_resolved_days, 'version', 4));
 
   IF v_err IS NOT NULL THEN
     RETURN jsonb_build_object('ok', false, 'error', v_err, 'queued', v_queued, 'sales_rekeyed', v_moved);
@@ -331,6 +337,17 @@ SELECT _assert_eq((SELECT ok || '|' || (extra->>'queue_error') || '|' || coalesc
                   'false|queue: boom on topshot_moment_subeditions|null', 'queue failure is logged as such');
 DROP TRIGGER _boom_queue ON topshot_moment_subeditions;
 SELECT _assert_eq((topshot_parallel_sales_followup(2, 3)->>'sales_rekeyed'), '1', 'with both steps healthy again, f-r re-keys (the skip above was the skip, not a fixture gap)');
+
+-- v4 (2026-12-22): step 1 also queues a sale SOLD in the watch's 7 days, even when it was sold and ingested
+-- before p_days (it reached the base later, by another writer). Older than 7 days still queues nothing.
+INSERT INTO sales (id, sold_at, collection_id, nft_id, edition_id, ingested_at) VALUES
+  ('00000000-0000-0000-0000-000000000041', now() - interval '5 days',  '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'q-week', '00000000-0000-0000-0000-0000000000a0', now() - interval '5 days'),
+  ('00000000-0000-0000-0000-000000000042', now() - interval '10 days', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'q-10d',  '00000000-0000-0000-0000-0000000000a0', now() - interval '10 days');
+SELECT _assert((topshot_parallel_sales_followup(2, 3)->>'ok')::boolean, 'v4 run ok');
+SELECT _assert_eq((SELECT base_external_id || '|' || coalesce(subedition_id::text, 'null') FROM topshot_moment_subeditions WHERE nft_id = 'q-week'),
+                  '281:1|null', 'sold AND ingested 5 days ago, outside p_days but inside the watch''s 7: queued');
+SELECT _assert((SELECT count(*) = 0 FROM topshot_moment_subeditions WHERE nft_id = 'q-10d'), 'sold and ingested 10 days ago: still not queued (outside the 7-day watch window too)');
+SELECT _assert_eq((SELECT extra->>'version' FROM _runs ORDER BY ctid DESC LIMIT 1), '4', 'run logged as version 4');
 
 SELECT '✓ topshot_parallel_sales_followup invariants pass' AS result;
 ROLLBACK;
