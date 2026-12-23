@@ -118,3 +118,19 @@ The 6:39 AM PT warm fix (`20261222143625`) answered the measured case. There hav
 ## Note: the `pinnacle-wmc-render-id` Atlas 403s do not page
 
 72 runs in 3 days, 23 with Atlas chunk errors (`HTTP 403 (Cloudflare challenge)`), 11 of which resolved nothing from Atlas. Atlas still resolved **6,700 of 13,616** render ids in that window, so the leg is worth keeping, and the lane's `ok:false` on a partial Atlas failure is honest. The failure-rate arm caps a named Cloudflare challenge at `medium` (`20261119171500`, `20261119214500`), so it does not page.
+
+## #266 watch read 2026-12-22 ~6:10 PM PT (Claude Code cloud): 11 `[entity-section]` lines in 23 h; one recurring key measured, no change
+
+- **Vercel production, `[entity-section]`, 23 h:** 11 lines.
+  - **8 were background revalidations that failed** (`revalidating cache with key …`); readers got the last-good copy.
+  - **3 degraded a panel to "couldn't load":** All Day `metallic-gold-le-signature-edition` set activity at 6:39 AM PT (the wide-set case already on this watch), Candy `shohei-ohtani` top sales at 5:55 AM PT, and All Day Jaguars team squeeze at 10:05 AM PT.
+- **Recurring key:** Candy `palm-garden-inklings` `get_set_activity` failed revalidation **4 times**, at 8:13 PM, 1:17 AM, 8:19 AM and 12:52 PM PT.
+  - The set has 1,026 editions and **0 sales in the year**, so the panel is empty either way.
+  - It takes the wide-set branch: a 5,000-row heap pass (3.8k buffers) and two counts, then the small-collection literal `EXECUTE` (1.2k).
+  - Each statement also costs about **5.4k buffers just to plan** against partitioned `sales`, which is why a first call reads ~27k buffers / 0.87 s while a warm one takes 53 ms.
+- **Candidate measured, NOT shipped:** sending small collections (year sales < 50k) with more than 1,000 editions straight to the `EXECUTE` would skip that pass.
+  - The population is 4 Candy sets. Top Shot and All Day are capped at 50k; Panini, Golazos and UFC have no set over 1,000 editions.
+  - The output is identical on all 4 (sold_at md5).
+  - Warm cost: 167/149/**8**/53 ms now vs 124/86/**35**/29 ms direct. `2022-leadoff-icons` (906 year sales) gets 4× slower because its window fills from the wide pass.
+  - The gain is tens of ms on 4 sets whose timeouts readers never see, so it is not worth rewriting a pinned 10 kB function.
+- **The lever if this grows:** fewer statements against `sales` per call. Planning is the warm floor, not the rows. Reopen if a `palm-garden`-style key starts degrading a panel instead of only a revalidation.
