@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 8:09 PM PT — 🧪 card scanner camera, photo and OCR paths tested; component coverage gate green again (Cowork cloud, attended: Trevor "Yes")
+- **Why:** `Component coverage — merge` was red on main since `c3cabd3` (functions 89.23 % < 89.3, statements 90.68 % < 90.85). `CardScanner.tsx` arrived 47 % covered: only the typed path had tests.
+- **Shipped:** `__tests__/component-CardScanner-camera-and-photo.test.tsx` (13 tests; no scanner code changed). File 47 % → 99 % statements; full local run 90.9 / 82.57 / 89.4 / 94.25, 6,310 tests pass.
+- **Seen, not changed (for the scanner thread):** leaving the page while the camera permission prompt is open leaves the camera on. `startCamera` stores the stream after the unmount cleanup has already run.
+- **Revert:** `git revert` this commit.
+
 ### 2026-12-22 ~7:52 PM PT — card scanner on for Trevor's account only (his call, 7:45 PM PT)
 - **Vercel env (production):** `PHYSICAL_SCAN=users`, `PHYSICAL_SCAN_USERS=` jamesdillonbond's account id. Revert: delete both vars (scanner back to 404 for everyone) and redeploy.
 - **Code:** `lib/physical/flags.ts` modes off / all ("1") / users (allow-list); `/cards/scan` and `/api/physical/scan-match` answer the same 404 to any account not on the list. Tests in physical-scan-match-route. Revert: revert this commit.
