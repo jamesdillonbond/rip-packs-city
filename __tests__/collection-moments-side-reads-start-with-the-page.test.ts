@@ -57,4 +57,22 @@ describe("GET /api/collection-moments — side reads overlap the page read", () 
     const body = await res.json()
     expect(body.total_fmv).toBe(123.45)
   }, 5000)
+
+  it("totals=0 reads the page alone and says null, never 0, for what it did not read", async () => {
+    const base = makeSupabaseFixture({
+      "rpc:get_wallet_moments_with_fmv": { data: { moments: [], total_count: 930 }, error: null },
+      "rpc:get_wallet_total_fmv": { data: 123.45, error: null },
+    } as never) as Record<string, unknown> & { rpc: (n: string, a?: unknown) => unknown }
+    const issued: string[] = []
+    state.sb = new Proxy(base, {
+      get: (t, prop) => prop !== "rpc" ? t[prop as string] : (name: string, args?: unknown) => { issued.push(name); return t.rpc(name, args) },
+    })
+    const res = await GET(req(`http://x/api/collection-moments?wallet=${WALLET}&page=2&limit=200&totals=0`))
+    expect(res.status).toBe(200)
+    expect(issued).toEqual(["get_wallet_moments_with_fmv"])
+    const body = await res.json()
+    expect(body.total_count).toBe(930)
+    expect(body.total_fmv).toBeNull()
+    expect(body.acquisitionStats).toBeNull()
+  })
 })

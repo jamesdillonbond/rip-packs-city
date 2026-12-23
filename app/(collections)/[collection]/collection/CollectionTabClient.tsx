@@ -257,6 +257,9 @@ function WalletMomentsBody() {
   const [paginatedPage, setPaginatedPage] = useState(1)
   const [paginatedTotal, setPaginatedTotal] = useState(0)
   const [paginatedTotalPages, setPaginatedTotalPages] = useState(0)
+  // Bumped each time page 1 REPLACES the list (search, sort, brand, background reload): the auto-paginate loop of the
+  // old list stops and a new one starts from the new page 1.
+  const [listGeneration, setListGeneration] = useState(0)
   const [walletTotalFmv, setWalletTotalFmv] = useState<number | null>(null)
   const [walletSummary, setWalletSummary] = useState<{
     total_moments?: number
@@ -450,22 +453,6 @@ function WalletMomentsBody() {
     }
   }, [ownerKey, savedWalletsData, activeWallet, prefetch])
 
-  // ── Fetch real total FMV when wallet changes ──────────────────────────────
-  useEffect(function() {
-    if (!activeWallet) return
-    let cancelled = false
-    fetch("/api/collection-moments?wallet=" + encodeURIComponent(activeWallet) + "&limit=1&page=1&collection=" + encodeURIComponent(collectionSlug))
-      .then(function(r) { return r.ok ? r.json() : null })
-      .then(function(json) {
-        if (cancelled || !json) return
-        if (typeof json.total_fmv === "number" && json.total_fmv > 0) {
-          setWalletTotalFmv(json.total_fmv)
-        }
-      })
-      .catch(function() {})
-    return function() { cancelled = true }
-  }, [activeWallet, collectionSlug])
-
   // ── Fetch cost basis when wallet changes ──────────────────────────────────
   //
   // ⚠ THE MAP IS CLEARED ON EVERY WALLET CHANGE, not only when the wallet is
@@ -534,7 +521,7 @@ function WalletMomentsBody() {
           // promise: a failed reload escaped as an unhandled rejection (the
           // beacon's "SyntaxError: failed to parse", 2026-09-26). Page 1 is
           // already on screen, so a failed background reload leaves it there.
-          return fetchPaginatedMoments(activeWallet, 1, serverSortBy, false)
+          return fetchPaginatedMoments(activeWallet, 1, serverSortBy, false, true)
         }
       })
       .catch(function() {})
@@ -769,7 +756,9 @@ function WalletMomentsBody() {
   // @/lib/collection/server-moment (extracted for unit testing). The mapper
   // takes collectionObj?.sport as a param since it was the only closed-over value.
 
-  async function fetchPaginatedMoments(wallet: string, page: number, sort: string, append: boolean) {
+  // `fresh`: the caller KNOWS the list changed (new Moments were just found), so neither the 30 s warm copy nor the
+  // browser's 30 s copy may answer; either one is the list from before the change.
+  async function fetchPaginatedMoments(wallet: string, page: number, sort: string, append: boolean, fresh = false) {
     const params = new URLSearchParams({
       wallet,
       page: String(page),
@@ -787,16 +776,18 @@ function WalletMomentsBody() {
     }
     if (view.rarityFilter !== "all") params.set("tier", view.rarityFilter)
     if (collectionSlug === "candy-mlb" && candyBrandRef.current) params.set("property", candyBrandRef.current)
+    // The wallet's total and acquisition stats come with page 1; a later page would only recompute them.
+    if (append) params.set("totals", "0")
 
     const url = "/api/collection-moments?" + params.toString()
     // Zero-wait when a WarmupContext prewarm is fresh; otherwise fetchOrJoin so an
     // in-flight prewarm is SHARED (one query — no whale-wallet double-load).
     const cachedEntry = warm.read(url)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const json: any = (cachedEntry && Date.now() - cachedEntry.fetchedAt < cachedEntry.ttlMs)
+    const json: any = (!fresh && cachedEntry && Date.now() - cachedEntry.fetchedAt < cachedEntry.ttlMs)
       ? cachedEntry.data
       : await warm.fetchOrJoin(url, async function() {
-          const res = await fetch(url)
+          const res = await (fresh ? fetch(url, { cache: "reload" }) : fetch(url))
           if (!res.ok) {
             const j = await res.json().catch(function() { return {} })
             // `message` is the sentence a reader can act on ("Candy MLB lives on
@@ -881,6 +872,7 @@ function WalletMomentsBody() {
       setRows(function(prev) { return appendUniqueRows(prev, withFmv) })
     } else {
       setRows(withFmv)
+      setListGeneration(function(g) { return g + 1 })
     }
     setPaginatedPage(json.page ?? page)
     setPaginatedTotal(json.total_count ?? 0)
@@ -1067,7 +1059,7 @@ function WalletMomentsBody() {
       // UFC background enrichment is still running — re-fetch in 30s to pick up newly enriched moments.
       if (ufcEnrichPending) {
         setTimeout(function() {
-          fetchPaginatedMoments(trimmed, 1, sort, false).catch(function() {})
+          fetchPaginatedMoments(trimmed, 1, sort, false, true).catch(function() {})
         }, 30000)
       }
       setHasSearched(true)
@@ -1353,29 +1345,28 @@ function WalletMomentsBody() {
   useEffect(function() {
     if (!hasSearched || !activeWallet || paginatedPage >= paginatedTotalPages || loading) return
     let cancelled = false
-    const isMobileNow = typeof window !== "undefined" && window.innerWidth < 768
-    // ⛔ MUST equal the first page's limit (fetchPaginatedMoments: 50). The API
-    // pages by offset ((page-1)*limit) and total_pages was computed at 50, so a
-    // 25 here re-fetched rows 26-50 as "page 2" and never reached the tail
-    // (2026-11-29: doubled Moments on every mobile binder). Phones are capped by
-    // maxRows below, not by a smaller page.
-    const pageLimit = 50
-    const maxRows = isMobileNow ? 150 : Infinity
+    // `paginatedPage` counts 50-row pages (fetchPaginatedMoments, Load More); this loop reads four of them at a time.
+    // 2026-12-22: at 50 a 16,264-Moment wallet took ~326 requests, each re-sorting the whole wallet server-side AND
+    // recomputing its total and stats (~130,000 blocks a request, still running minutes later). The API pages by offset
+    // ((page-1)*limit), so chunks are counted from the top: the first may repeat rows already on screen, and
+    // appendUniqueRows drops them. Phones load everything too, because the filters read only loaded rows.
+    const PAGES_PER_CHUNK = 4
 
     async function autoPaginate() {
       setLoadingMore(true)
       let currentPage = paginatedPage
       while (currentPage < paginatedTotalPages && !cancelled) {
-        if (rows.length >= maxRows) break
         try {
           await new Promise(function(resolve) { setTimeout(resolve, 300) })
           if (cancelled) break
+          const chunk = Math.floor(currentPage / PAGES_PER_CHUNK) + 1
           const params = new URLSearchParams({
             wallet: activeWallet,
-            page: String(currentPage + 1),
-            limit: String(pageLimit),
+            page: String(chunk),
+            limit: String(50 * PAGES_PER_CHUNK),
             sortBy: serverSortBy,
             collection: collectionSlug,
+            totals: "0",
           })
           if (view.playerFilter !== "all") params.set("player", view.playerFilter)
           if (view.seriesFilter !== "all") {
@@ -1394,7 +1385,7 @@ function WalletMomentsBody() {
           const withFmv = await enrichFmv(withBadges)
           if (cancelled) break
           setRows(function(prev) { return appendUniqueRows(prev, withFmv) })
-          currentPage += 1
+          currentPage = Math.min(chunk * PAGES_PER_CHUNK, paginatedTotalPages)
           setPaginatedPage(currentPage)
           enrichOffers(withFmv)
         } catch {
@@ -1422,7 +1413,9 @@ function WalletMomentsBody() {
     autoPaginate()
     return function() { cancelled = true }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasSearched, activeWallet, paginatedTotalPages])
+    // `loading` is a dependency on purpose: a new sort or brand sets it, which stops the old list's loop (it used to run
+    // on and append the OLD order, then report "All N loaded" with rows missing), and clearing it starts the new one.
+  }, [hasSearched, activeWallet, paginatedTotalPages, loading, listGeneration])
 
   async function handleSearch() {
     const raw = input.trim()
@@ -1466,6 +1459,7 @@ function WalletMomentsBody() {
     setCandyBrand(slug)
     if (!activeWallet) return
     setRows([])
+    setPaginatedPage(0)
     setBadgesPartial(false)
     setLoading(true)
     fetchPaginatedMoments(activeWallet, 1, serverSortBy, false)
@@ -1488,6 +1482,7 @@ function WalletMomentsBody() {
       const newServerSort = sortKeyToServerSort(next, newDir)
       setServerSortBy(newServerSort)
       setRows([])
+      setPaginatedPage(0)
       setBadgesPartial(false)
       setLoading(true)
       fetchPaginatedMoments(activeWallet, 1, newServerSort, false)

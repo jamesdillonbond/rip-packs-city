@@ -152,6 +152,8 @@ vi.mock("@/lib/owner-key", async (importOriginal) => ({
 // mock that returns `{ read, write }` never invokes the fetcher, so the saved
 // wallets read is silently never made and a test asserting it fails against
 // correct code. Drive the fetcher for real.
+// What the 30 s in-memory copy holds, by URL. Empty unless a test fills it.
+const warmCopies = vi.hoisted(() => new Map<string, { data: unknown; fetchedAt: number; ttlMs: number }>())
 vi.mock("@/lib/warmup/WarmupContext", async () => {
   const React = await import("react")
   return {
@@ -173,7 +175,7 @@ vi.mock("@/lib/warmup/WarmupContext", async () => {
     },
     usePrefetch: () => (_k: string, fn: () => Promise<unknown>) => { void fn().catch(() => {}) },
     useWarmup: () => ({
-      read: () => null,
+      read: (url: string) => warmCopies.get(url) ?? null,
       write: () => {},
       fetchOrJoin: async (_url: string, fn: () => Promise<unknown>) => fn(),
     }),
@@ -221,6 +223,7 @@ beforeEach(() => {
   savedWallet = null
   savedWalletDelayMs = 0
   ownerKey = ""
+  warmCopies.clear()
   replace.mockClear()
   track.mockClear()
   momentsResponse = () =>
@@ -626,7 +629,7 @@ describe("CollectionTabClient — results and pagination", () => {
     // BEFORE its sleep, so holding time below 300 ms leaves the button
     // permanently disabled and relabelled, and it can never be clicked. The
     // deterministic route is to let auto-paginate run and drive it into a dead
-    // end: its page-2 read returns NO moments, so the loop breaks without
+    // end: its chunk read returns NO moments, so the loop breaks without
     // advancing `paginatedPage`, and Load More is then the only path to page 2.
     vi.useFakeTimers()
     try {
@@ -639,6 +642,7 @@ describe("CollectionTabClient — results and pagination", () => {
       // completion. Measured: that mistake ends at "All 137 moments loaded"
       // with no button at all.
       let pageTwoReads = 0
+      let autoReads = 0
       const payload = (moments: unknown[], page: number) =>
         json(200, { moments, wallet: "0xmine", page, total_count: 137, total_pages: 3 })
       // ⚠ Cast required: getMockImplementation() is typed as a union that
@@ -648,14 +652,16 @@ describe("CollectionTabClient — results and pagination", () => {
       fetchMock.mockImplementation(async (input: unknown, init?: unknown) => {
         const url = String(input)
         if (!url.startsWith("/api/collection-moments")) return realFetch(input, init)
-        const page = Number(new URLSearchParams(url.split("?")[1] ?? "").get("page") ?? "1")
+        const q = new URLSearchParams(url.split("?")[1] ?? "")
+        const page = Number(q.get("page") ?? "1")
+        // Auto-paginate reads in 200-row chunks: hand it nothing, so its loop
+        // breaks without advancing `paginatedPage` and Load More survives.
+        if (q.get("limit") === "200") { autoReads += 1; return payload([], page) }
         if (page === 1) return payload([MOMENT()], 1)
         if (page !== 2) return payload([], page)
+        // The click, and it is the one that must append.
         pageTwoReads += 1
-        // First page-2 read is auto-paginate's: hand it nothing, so its loop
-        // breaks without advancing `paginatedPage` and Load More survives.
-        // The second is the click, and it is the one that must append.
-        return pageTwoReads === 1 ? payload([], 2) : payload([MOMENT({ moment_id: "9002" })], 2)
+        return payload([MOMENT({ moment_id: "9002" })], 2)
       })
 
       render(<CollectionTabClient />)
@@ -664,7 +670,7 @@ describe("CollectionTabClient — results and pagination", () => {
       // Auto-paginate has run and broken on the empty page, so this is the
       // enabled button and not the disabled "loading" relabel.
       const more = screen.getByText(/Load More/)
-      expect(pageTwoReads, "auto-paginate did not take its one attempt").toBe(1)
+      expect(autoReads, "auto-paginate did not take its one attempt").toBe(1)
 
       fireEvent.click(more)
       await settleAll()
@@ -672,7 +678,7 @@ describe("CollectionTabClient — results and pagination", () => {
       // The click is what fetched page 2. Without this the test cannot tell a
       // real Load More from auto-paginate having done the work, which is
       // exactly how it went green while covering nothing.
-      expect(pageTwoReads, "the click never reached handleLoadMore").toBe(2)
+      expect(pageTwoReads, "the click never reached handleLoadMore").toBe(1)
 
       // ⚠ Assert the IDS, not the count. A count-only assertion is satisfied by
       // "page 2 replaced page 1" whenever both pages are the same size, so the
@@ -708,6 +714,92 @@ describe("CollectionTabClient — results and pagination", () => {
     await waitFor(() => {
       const ids = (screen.getByTestId("moment-table").getAttribute("data-ids") ?? "").split(",").filter(Boolean)
       expect(ids.length).toBeGreaterThan(1)
+    })
+  })
+
+  describe("a big wallet loads completely, whatever happens on the way (2026-12-22)", () => {
+    const N = 930
+    const asc = Array.from({ length: N }, (_, i) => String(10_000 + i))
+    /** A server with the real offset paging: ((page-1)*limit), 50-row total_pages at limit 50. */
+    function serveWallet(extra?: (url: string) => Response | null) {
+      const realFetch = fetchMock.getMockImplementation() as (input: unknown, init?: unknown) => Promise<Response>
+      const reads: URLSearchParams[] = []
+      fetchMock.mockImplementation(async (input: unknown, init?: unknown) => {
+        const url = String(input)
+        const other = extra?.(url)
+        if (other) return other
+        if (!url.startsWith("/api/collection-moments")) return realFetch(input, init)
+        const q = new URLSearchParams(url.split("?")[1])
+        reads.push(q)
+        const limit = Number(q.get("limit")), page = Number(q.get("page"))
+        const list = q.get("sortBy") === "fmv_asc" ? [...asc].reverse() : asc
+        return json(200, {
+          moments: list.slice((page - 1) * limit, page * limit).map((id) => MOMENT({ moment_id: id })),
+          wallet: "0xmine", page, total_count: N, total_pages: Math.ceil(N / limit),
+        })
+      })
+      return reads
+    }
+    const shown = () => (screen.getByTestId("moment-table").getAttribute("data-ids") ?? "").split(",").filter(Boolean)
+    /** Advance until the loop has added at least one chunk, and prove it is still mid-load. */
+    async function untilMidLoad() {
+      for (let i = 0; i < 40 && shown().length <= 50; i++) await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+      expect(shown().length).toBeGreaterThan(50)
+      expect(shown().length).toBeLessThan(N)
+    }
+    const pageOneCalls = () => fetchMock.mock.calls.filter((c) => /collection-moments.*limit=50/.test(String(c[0])))
+
+    beforeEach(() => { vi.useFakeTimers(); searchParams = new URLSearchParams("wallet=0xmine") })
+    afterEach(() => { vi.useRealTimers() })
+
+    it("reads the rest 200 at a time, once each, without the wallet-wide totals", async () => {
+      const reads = serveWallet()
+      render(<CollectionTabClient />)
+      await settleAll()
+      expect([...shown()].sort()).toEqual(asc)
+      const rest = reads.filter((q) => q.get("limit") === "200")
+      expect(rest.map((q) => q.get("page"))).toEqual(["1", "2", "3", "4", "5"])
+      expect(rest.every((q) => q.get("totals") === "0")).toBe(true)
+      expect(screen.getByText(`All ${N} moments loaded`)).toBeTruthy()
+    })
+
+    it("a sort picked mid-load stops the old order and still ends with every row", async () => {
+      const reads = serveWallet()
+      render(<CollectionTabClient />)
+      await untilMidLoad()
+      fireEvent.click(screen.getByTestId("toggle-sort"))
+      const before = reads.length
+      await settleAll()
+      expect(new Set(reads.slice(before).map((q) => q.get("sortBy")))).toEqual(new Set(["fmv_asc"]))
+      expect([...shown()].sort()).toEqual(asc)
+    })
+
+    it("a sort picked after everything loaded loads everything again, not the first 50", async () => {
+      serveWallet()
+      render(<CollectionTabClient />)
+      await settleAll()
+      expect(shown().length).toBe(N)
+      fireEvent.click(screen.getByTestId("toggle-sort"))
+      await settleAll()
+      expect([...shown()].sort()).toEqual(asc)
+    })
+
+    it("a background reload of page 1 (new Moments found) does not leave a gap", async () => {
+      let answer: (r: Response) => void = () => {}
+      const reads = serveWallet()
+      const served = fetchMock.getMockImplementation() as (input: unknown, init?: unknown) => Promise<Response>
+      fetchMock.mockImplementation((input: unknown, init?: unknown) =>
+        /^\/api\/cache-refresh.*collection=/.test(String(input)) ? new Promise<Response>((r) => { answer = r }) : served(input, init))
+      render(<CollectionTabClient />)
+      await untilMidLoad()
+      // The list from before the new Moments is still warm; the reload must not be answered from it.
+      const url = String(pageOneCalls()[0][0])
+      warmCopies.set(url, { data: { moments: [], wallet: "0xmine", page: 1, total_count: 0, total_pages: 0 }, fetchedAt: Date.now(), ttlMs: 30_000 })
+      await act(async () => { answer(json(200, { new_stubs_inserted: 2 })) })
+      await settleAll()
+      expect(reads.filter((q) => q.get("limit") === "50").length).toBe(2)
+      expect(pageOneCalls()[1][1]).toEqual({ cache: "reload" })
+      expect([...shown()].sort()).toEqual(asc)
     })
   })
 
@@ -1066,12 +1158,16 @@ describe("CollectionTabClient — enrichment", () => {
     await waitFor(() => expect(screen.getByTestId("moment-table").getAttribute("data-rows")).toBe("1"))
   })
 
-  it("reads the wallet-wide FMV total from its own probe", async () => {
+  it("asks for the wallet-wide total with page 1 only, never with a probe of its own", async () => {
+    // 2026-12-22: a separate limit=1 request used to re-read the total, the stats and a sorted page on every visit.
     searchParams = new URLSearchParams("wallet=0xmine")
     render(<CollectionTabClient />)
     await waitFor(() => {
-      const urls = fetchMock.mock.calls.map((c) => String(c[0]))
-      expect(urls.some((u) => u.includes("limit=1&page=1"))).toBe(true)
+      const urls = fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.startsWith("/api/collection-moments"))
+      expect(urls.length).toBeGreaterThan(1)
+      expect(urls.some((u) => /[?&]limit=1(&|$)/.test(u))).toBe(false)
+      const asking = urls.map((u) => new URLSearchParams(u.split("?")[1])).filter((q) => q.get("totals") !== "0")
+      expect(asking.every((q) => q.get("page") === "1" && q.get("limit") === "50")).toBe(true)
     })
   })
 

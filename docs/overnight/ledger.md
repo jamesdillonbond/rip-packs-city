@@ -12,6 +12,18 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 10:01 PM PT — ⚡ code — Collection tab: a big wallet loads in a quarter of the requests, and always completely (Cowork cloud, attended: Trevor "Keep going")
+- **Found live:** his Top Shot tab (16,264 Moments) was still requesting `/api/collection-moments` every ~1.2 s when the check ended. The auto-load read 50 rows a request (~326 requests); each re-sorted the wallet (~82k blocks) AND recomputed its total and acquisition stats (~25k blocks each). A separate `limit=1` probe repeated all three on every visit.
+- **Speed:** the auto-load reads 200 rows at a time (82 requests) with `totals=0`, a new route parameter that skips the two wallet-wide reads and answers null, never 0. The probe is gone: page 1 already carries the total. About 43M → 6.8M blocks a visit for that wallet, by arithmetic from the measured per-read blocks.
+- **Three defects in the same loop:**
+  - A sort picked mid-load left the old loop running: it appended the OLD order and could report "All N loaded" with rows missing.
+  - A sort picked after loading dropped the list to its first 50 rows and stopped.
+  - The "new Moments found" reload was answered from the 30 s warm / browser copy, so it showed the old list, and it left a gap mid-load. It now reads fresh.
+- **Phones:** the 150-row cap never worked (it read a stale `rows`), so phones already loaded everything. The dead cap is removed, not enforced: the filters read only loaded rows.
+- **Tests:** a server with real offset paging, 930 rows; three planted defects red. `BUDGET` in the client failure-collapse ratchet 59 → 58 (the probe was one).
+- **Watch:** `get_acquisition_stats` and `get_wallet_total_fmv` calls against `get_wallet_moments_with_fmv` in pg_stat_statements: they should now fall well below it.
+- **Revert:** `git revert` this commit (by message).
+
 ### 2026-12-22 ~9:34 PM PT — tests: My physical cards re-pinned to the − n + counter (a9dcd4a had reddened two)
 - a9dcd4a landed alongside another session's new `component-MyPhysicalCards` tests, which pinned "Snivy ×3" and clicked the first button as Remove. Re-pinned (same properties: copies shown, the tapped card removed), and the count-change tests added. Tests only. Revert: revert this commit.
 

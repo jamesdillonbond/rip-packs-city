@@ -197,7 +197,7 @@ const ROOTS = ["app", "components"]
  * snapshots are keyed by user id, so they never rendered) — two fetch sites
  * gone with them. Not a conversion; re-derived from the no-slack assertion.
  */
-const BUDGET = 59
+const BUDGET = 58
 
 /**
  * A failure funnelled into the success-with-nothing value.

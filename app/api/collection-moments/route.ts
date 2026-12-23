@@ -32,6 +32,8 @@ import { cleanScopeSlug } from "@/lib/panini/scope"
  *   player  - filter by player name (optional)
  *   series  - filter by series number (optional)
  *   tier    - filter by tier/rarity (optional)
+ *   totals  - "0" skips the wallet-wide total and acquisition stats (both null in the answer): they are the same on
+ *             every page, so the Collection tab asks for them once, with page 1
  */
 
 const VALID_SORTS = new Set([
@@ -286,7 +288,8 @@ export async function GET(req: NextRequest) {
     const totalFmvRpcParams: Record<string, any> = { p_wallet: wallet }
     if (collectionId) totalFmvRpcParams.p_collection_id = collectionId
 
-    const totalFmvPromise = (supabaseAdmin as any)
+    const wantTotals = sp.get("totals") !== "0"
+    const totalFmvPromise = !wantTotals ? Promise.resolve(null) : (supabaseAdmin as any)
       .rpc("get_wallet_total_fmv", totalFmvRpcParams)
       .then(function (res: any) {
         // ⚠ A failed total is NULL, never 0 — `?? 0` on a failed read is the
@@ -312,7 +315,7 @@ export async function GET(req: NextRequest) {
     // hides the panel rather than publishing a zeroed one.
     const acqParams: Record<string, any> = { p_wallet: wallet }
     if (collectionId) acqParams.p_collection_id = collectionId
-    const acquisitionStatsPromise = (supabaseAdmin as any)
+    const acquisitionStatsPromise = !wantTotals ? Promise.resolve(null) : (supabaseAdmin as any)
       .rpc("get_acquisition_stats", acqParams)
       .then(function (res: any) { return res.error ? null : res.data })
       .catch(function (err: unknown) {
