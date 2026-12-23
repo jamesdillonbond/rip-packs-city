@@ -177,3 +177,8 @@ The 6:39 AM PT warm fix (`20261222143625`) answered the measured case. There hav
   - Every find since 12-16 had an event first seen within about a day of the run, and map rows resolved months earlier. So an incremental "recent events only" read would be equivalent.
   - It was **not shipped**, because it needs a `last_seen_at` index over every nba row. `last_seen_at` is bumped on every re-seen event, so that index would add write cost to each of those updates, to save one ~110 s read a day. A `count(DISTINCT nft_id)` over 3 days without the index is a full scan (killed at 60 s, backend cancelled).
   - **Re-open if** a quiet-day run passes about 200 s or fails twice outside a spell. Then build the index (concurrently, under 120 s) and keep a weekly full sweep, since a map row can change without its `resolved_at` moving.
+
+## 7:54–7:55 PM PT runs (read ~7:58 PM PT)
+
+- **`pinnacle-wmc-drift-arm` slot 3:** ok, 56 found / 56 written, left 0, 7.0 s. This is the second scheduled run since the fix; 6:55 PM PT read slot 2 at 0, already healed. The full 24-slot check is the 6:20 PM PT 12-23 reminder.
+- **Daily wmc prune (item 5):** ok, 95,404 stale rows deleted across 36 wallets, `stopped_early` at its 120 s budget. **Candidate wallets 406 → 335** (464 two nights ago). The backlog is shrinking about 70 a night, so it should clear in about 5 nights at this rate. Still watch-only.
