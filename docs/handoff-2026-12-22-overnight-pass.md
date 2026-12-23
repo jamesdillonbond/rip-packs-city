@@ -145,3 +145,9 @@ The 6:39 AM PT warm fix (`20261222143625`) answered the measured case. There hav
 - **Estate sweep (same class), 3 days of `pipeline_runs`:** of the lanes that report leftover work (`left`, `stopped_early`, `budget_hit`, `wallets_not_reached`), only `pinnacle-wmc-drift-arm` had ok runs with 0 rows written and work left: 8 of 8. No other lane shows the pattern.
 
 - **~6:22 PM PT: the finished-slot path now logs too** (migration `20261223022040`). The loose end above is closed. Every :55 run writes one row (`ok`, `rows_found` = ids read, `rows_written` = rows healed, `left` 0), so a dead job now reads as missing rows instead of silence. The `failure_rate` medium stays up until the pre-fix failures age out of its 3-day window; more ok rows only lower it.
+
+## Item 7 CLOSED ~6:43 PM PT (Claude Code cloud)
+
+- **6:27 PM PT `topshot-parallel-on-base-watch`:** ok, `unqueued` 0, pending 10,427, 47 s. The HIGH `running_but_not_succeeding` row is gone from `get_pipeline_alerts()`. What remains is the 3-day `failure_rate` medium (4/8), which ages out on its own. Do not act on it.
+- **6:41 PM PT `topshot-parallel-sales-followup`, the first scheduled run of v4:** ok in 32 s, 28 queued, no queue or rekey error. The two scheduled runs before it today (12:41 and 4:41 PM PT, v2) were killed at 120 s.
+- **Falsifier for the night pass:** a watch row with `unqueued > 0` whose sample sale was sold inside the last 7 days means a writer still files outside the follow-up's window. Read that sale's `ingested_at` before blaming v4.
