@@ -28,3 +28,10 @@
 **Falsifier:** after 1 and 2, `render_id IS NULL` falls by about 103 on the first run, and `pinnacle-nft-resolver` `extra.source_counts` shows something other than `sales: 100`.
 
 **Revert:** 1 and 3 `git revert`; 2 re-apply the previous function body (re-read the live `prosrc` first) and drop the attempt record.
+
+## Status 2026-12-22 ~4:45 PM PT (Claude Code cloud)
+
+- **Item 2 SHIPPED** (migration `20261223002426`, ledger entry of the same time). The queue now advances: `pinnacle_resolver_attempts` records every Pin returned, and each leg skips a Pin attempted in the last 6 h. It is applied to **every** leg, not only sales, because the trade and wmc legs order by the same never-changing `nft_id` and would stall the same way once they get slots. The attempt record is a new table, so `pinnacle_sales.resolution_*` (owned by the buyer resolver) is untouched, as the handoff asked.
+- **First two runs after the change:** 4:26 PM PT wrote 1, 4:31 PM PT wrote **23**, against 0 on every run before it today. `source_counts` still reads `{"sales":100}` while the first pass over the 671 unresolved sales runs (~7 runs); trade/wmc should appear after that.
+- **Falsifier, partly met:** `source_counts` changes after about 35 minutes, and `render_id IS NULL` falls. Re-read both on the next pass.
+- **Items 1, 3, 4 open.** Item 1 (fill `render_id` from our own earlier sales of the same NFT, 103 of the 596) is route code in `app/api/cron/pinnacle-wmc-render-id/route.ts`. Item 3 (an honest `ok` when 100 are read and 0 resolved) is edge-function code. Item 4 is the chain trace.

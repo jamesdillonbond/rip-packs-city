@@ -28,3 +28,9 @@ Ruled out:
 4. **`_apply_topshot_reconcile_run`.** No `topshot_atlas_reconcile_log` row for this NFT. `topshot_misattrib_onchain_map` has none either (so job 926 did not move it). `topshot_misattrib_atlas_attempts` shows one attempt at 3:52 PM PT today, which is after the fact.
 
 Most likely, still unproven: the sale was first filed on `::16` (the offer-fill writer's path 1 reads `moments.edition_id`), and a writer not listed above moved it to the base after 4:50 PM PT 12-21, when the follow-up's window had closed. `sales` has no `updated_at` and none of the remap functions log a move, so the history cannot be read back. **Suggested next step:** have the parallel→base remaps (and any other writer that sets a sale onto a base with parallels) enqueue the NFT in the same statement, the way the follow-up does. That is "enqueue at the move", which closes the gap whoever the writer is. Leave the one row unqueued until then: it is the only live reproduction.
+
+## ✅ es-toolkit item actioned 2026-12-22 ~4:15 PM PT (Claude Code cloud)
+
+- Shipped as suggested: `"es-toolkit": "1.53.1"` in `overrides` (commit 282a00e41; ledger entry). `npm ls` shows only 1.53.1. `tsc` 0, `next build` 0 locally with CI's placeholder env, and CI on 282a00e41 was 28 success / 3 skipped.
+- ⚠ For the next session doing this: this sandbox's npm drops 10 `libc` fields from the lockfile on any `npm install`. They were restored from the previous lockfile, so the diff is the dependency only. Check `git diff package-lock.json | grep libc` before committing.
+- The same push turned up Dependabot #45 (medium, `postcss-selector-parser` 6.1.5 under `@onflow/fcl-wc`'s own tailwind 3). Fixed the same way with a scoped override (commit 1ad6afb57).
