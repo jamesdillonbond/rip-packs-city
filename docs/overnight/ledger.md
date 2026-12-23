@@ -17,7 +17,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Measured first (5:40 PM PT, outside the spell, step 1's SELECT):** 82k buffers / 4.3 s → 113k / 1.8 s with the arm, 216 → 218 candidates. Side finding: **216 NFTs were queue-eligible inside the 2-day window**. That is the v2 rollback gap (fixed by v3 an hour earlier): the 4:41 PM PT step-2 timeout had discarded them.
 - **Shipped:** migration `20261223014244_audit_20261222_topshot_parallel_followup_queues_the_watch_window` adds `OR s.sold_at > now() - 7 days` to step 1 (`v_watch`) and sets `version` to 4. Nothing else changes; the watch is unchanged. Guarded on v3's `04eb4c84…`; live is now `2213fed4…`, matching the file.
 - **Checks:** 3 new DB assertions (a 5-day-old sale is queued, a 10-day-old one is not, the run logs v4). Green locally; a mutant without the arm turned it red on the 5-day assertion. 651/651 migration + drift tests.
-- **Watch:** the 6:41 PM PT job-884 run should read `version` 4 and `queued` ≈218. The 8:27 PM PT watch run (job 990) should read `unqueued` 0.
+- **Watch:** the 6:41 PM PT job-884 run should read `version` 4 and `queued` ≈218. The watch (job 990, `27 2,8,14,20 * * *` UTC = 6:27 PM / 12:27 AM / 6:27 AM / 12:27 PM PT) still flags at 6:27 PM PT, which runs before the 6:41 follow-up; the 12:27 AM PT run should read `unqueued` 0. (Corrected the same turn: this line first said "8:27 PM PT".)
 - **Revert:** re-apply the body from `20261223005628_…steps_fail_apart.sql` (guard on `2213fed4…`).
 
 ### 2026-12-22 · 5:28 PM PT — 🚀 code — quiet refresh reads its latest state in a layout effect; the WalletPacksView CI flake is gone (Claude Code cloud, attended: "Keep going")
