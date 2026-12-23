@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 6:21 PM PT — 🗄 DB — `derive_pinnacle_wmc_drift_slot` logs a slot it finishes (Claude Code cloud, attended: "Keep going")
+- **Why:** only a kill or a budget stop ever wrote a `pinnacle-wmc-drift-arm` row, so the alarm saw this lane's failures and nothing else. That is how 4 days of runs writing nothing read as "3/9 failed". With the read fixed (6:00 PM entry), most hours now finish, and without a row a working arm and a dead job read the same.
+- **Shipped:** migration `20261223022040_audit_20261222_pinnacle_drift_slot_logs_a_finished_slot`. A finished slot logs `ok` with `rows_found` = ids read, `rows_written` = the UPDATEs' ROW_COUNT, `left` 0. That is one row an hour. Guarded on `3b480c1a…`; live is now `6e592f13…`, matching the file, ACL unchanged.
+- **Tests:** the run-count assertions now count failed runs, and new ones pin the ok rows (6 calls / 1 row written; the healing calls' rows `true|1|1|0` and `true|10|10|0`). A mutant without the log reds them. 651/651 migration + drift tests.
+- **Verified in prod:** a call at 6:21 PM PT logged `ok, found 0, written 0, left 0` in 4.7 s for slot 2, which was healed at 6:00. The 4:55 PM run before the read fix took 95.8 s and left all 10 of its ids.
+- **Revert:** re-apply the body from `20261223020009_audit_20261222_pinnacle_drift_slot_reads_per_render.sql` (guard on `6e592f13…`).
+
 ### 2026-12-22 · 6:01 PM PT — 🗄 DB — `derive_pinnacle_wmc_drift_slot`: the slot read probes per render; the drift arm writes again (Claude Code cloud, attended: "Keep going")
 - **Finding (alarm `pinnacle-wmc-drift-arm`, medium):** every logged run in 4 days wrote 0 rows. The 5 kills died in the READ (`rows_found` NULL, `left` 0). The 8 "ok" runs had `rows_found = left` at 78–114 s, meaning the read alone outran the 75 s budget and no chunk ever ran. A run that finishes its slot logs nothing, so the only visible runs were the ones doing nothing. **484 Pinnacle wallet rows** were drifted from their catalog (wrong character, set, image or mint count) across the 24 slots.
 - **Cause:** the read was planned as a merge join that fetches **all 135,292 Pinnacle `wallet_moments_cache` rows** (~126k buffers) to keep one slot's ~6.5k. Warm that is 0.43 s; cold, ~126k random reads is the 80–120 s the runs show.
