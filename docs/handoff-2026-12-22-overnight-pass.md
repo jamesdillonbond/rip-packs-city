@@ -110,3 +110,11 @@ The 6:39 AM PT warm fix (`20261222143625`) answered the measured case. There hav
 - **What kills it is the server default** (`statement_timeout` 120000 ms from the config file), not the function's own `SET`. A function-level `SET` never arms in the call it is set for; measured and written up in `docs/reference/database.md`.
 - **7 days:** 37 runs, 5 timeouts, all at exactly 120.0 s; p50 50 s; the slowest success was 114.5 s.
 - **Not raised:** since v3 a timeout loses nothing lasting. Step 1's rows commit, and step 2's arm (a) re-tries every NFT resolved in the last 3 days on each 2-hourly run, so a missed re-key lands up to ~36 runs later. A bigger budget would only add write load inside the IO spells, which is when the timeouts happen. **Reopen** if `topshot_parallel_sales_rekey_log` stops gaining rows for a day while `topshot_moment_subeditions` keeps resolving parallels.
+
+## Item 5 re-read 2026-12-22 ~5:58 PM PT: draining, keep as watch
+
+`weekly-wmc-prune` candidate wallets: 521 (12-20 5:54 AM) → 464 → 386 → 406 → **367** (12-22 5:54 AM PT). That is about −40 a day net, with ~50 wallets pruned per run and two runs a day, so it clears in ~9 days unchanged. The 5:54 AM run took **249 s against a 120 s budget**: the budget is checked between wallets, so one large wallet's delete overran it. Rows deleted 195,920, ok. Not a defect; flag it if a run passes ~400 s.
+
+## Note: the `pinnacle-wmc-render-id` Atlas 403s do not page
+
+72 runs in 3 days, 23 with Atlas chunk errors (`HTTP 403 (Cloudflare challenge)`), 11 of which resolved nothing from Atlas. Atlas still resolved **6,700 of 13,616** render ids in that window, so the leg is worth keeping, and the lane's `ok:false` on a partial Atlas failure is honest. The failure-rate arm caps a named Cloudflare challenge at `medium` (`20261119171500`, `20261119214500`), so it does not page.
