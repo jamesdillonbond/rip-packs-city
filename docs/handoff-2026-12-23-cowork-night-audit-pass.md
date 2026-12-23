@@ -2,7 +2,9 @@
 
 Trevor, 11:28 PM PT 12-22: "work autonomously for the next 8 hours … audit of the entire platform … full QA of every feature and user onboarding … fix any issues you encounter … look for cowork specific tasks. Connect to the repo."
 
-**GREEN. 2 ships (one code commit, one edge function), 4 items need Trevor.** Push worked from this cloud session (`add_repo`, push access; `git push --dry-run` exit 0).
+**GREEN. 3 ships (two code commits, one edge function), 5 items need Trevor.** Push worked from this cloud session (`add_repo`, push access; `git push --dry-run` exit 0).
+
+The scheduled 1 AM overnight pass ran during this one, saw the 1:02 AM push, shipped nothing and wrote `docs/handoff-2026-12-23-overnight-pass.md` (health, metrics, the carried queue). Read that for the carried items; this file does not repeat them.
 
 > ⚠ Nothing here is blocked by this session's environment except the two scheduled tasks in item 1 (this session was refused when it tried to create them). Commit and deploy as usual.
 
@@ -15,8 +17,17 @@ Trevor, 11:28 PM PT 12-22: "work autonomously for the next 8 hours … audit of 
 | A third-party read cut off by our own timeout answers 503 "try again", not 500 "internal" | `lib/api-error.ts` | same commit |
 | Concierge and `/help` explain Trophy Case Challenge reward packs (beta feedback 14298) | `lib/concierge/ui-field-dictionary.ts`, `app/help/page.tsx` | same commit |
 | `pinnacle-nft-resolver` v12: batch 70 and a 20 s lookup budget, so it answers inside cron-job.org's 30 s cut | `supabase/functions/pinnacle-nft-resolver/index.ts` | `git revert` its commit, dispatch `edge-fn-deploy.yml` |
+| `/admin` pages carry `noindex, nofollow` and their own title (they were served `index, follow` under the home page's title) | `app/admin/layout.tsx` (new) | delete the file |
 
-Ledger: two entries dated 2026-12-23. Checks: 2,640 test files / 31,330 tests, `tsc` 0, lint ratchet 0, `deno check` + `deno lint` + the Deno harness (129) clean. Planted defects red for each new test.
+Ledger: three entries dated 2026-12-23. Checks: 2,640 test files / 31,330 tests, `tsc` 0, lint ratchet 0, `deno check` + `deno lint` + the Deno harness (129) clean. Planted defects red for each new test.
+
+## Verified after the 1:02 AM PT push (`8bfe64c`)
+
+- CI, Smoke Tests and E2E DOM Smoke green on the commit; production deploy READY.
+- `/panini-blockchain/packs` at 390 px: 12,790 px with 8 cards and "Show all 394 packs" (was 273,152 px). Opening shows 394, "Show fewer" returns to 8, and a link to a card past the cap opens the list with that card at the top of the screen.
+- `/panini-blockchain/sniper`: 7,008 px (was 27,948). `/insights/drops`: 12,035 px (was 20,678). No console errors on any of them. `/help` serves the reward-pack copy.
+- `pinnacle-nft-resolver` v12 (deployed 1:03 AM): five of five runs 1:06 → 1:26 AM read "Successful" on the cron-job.org history at 20.5–24.0 s (the function's own rows: 19.9–21.0 s, 62–63 Pins named of 70, `not_attempted` 0). The job does not run at :01, so no run was lost to the deploy.
+- Statement-timeout rows since the pass began: 0.
 
 ## Health (11:30 PM PT 12-22)
 
@@ -33,10 +44,12 @@ Ledger: two entries dated 2026-12-23. Checks: 2,640 test files / 31,330 tests, `
 ## QA
 
 - **Phone sweep, production, 390 px, 95 pages** (47 entity pages, one random URL of every kind in the sitemap, plus 48 hub, board and new-member pages): 0 errors, 0 non-200, 0 horizontal overflow, 0 console errors, 0 broken images, 0 pages showing error copy.
+- **320 px and desktop (1:46–2:01 AM, after the fixes):** 116 pages at 320 px (hub, legal, blog, every Insights board, every collection's tabs) and the 48 core pages at 1280 px: 0 non-200, 0 horizontal overflow, 0 console errors, 0 broken images. Every "$0" the sweep flagged is a label or a bucket name, not a price.
 - **Page height, 30 list pages at 390 px.** Three were far out of line and are fixed above: Panini Packs 411 screens, Panini Sniper 42, Drops this week 31. Next longest: UFC Sniper 33 screens (100 ask cards; the list is the page, nothing sits under it), MFL overview 24 (14 sections, the longest 2,539 px).
 - **Links:** 220 internal links sampled from 23 hub pages: 215 answer 200; the other 5 are sign-in redirects for member pages linked from `/help`.
 - **SEO, same 95 pages (served HTML):** every indexable page has a self-canonical, title, description, preview image, large Twitter card and exactly one h1. Not indexed on purpose: `/login`, the challenge page, the reward drop page. Sitemap: 13 of 13 segments 200, 188,227 URLs. Titles on edition and pack pages run 80–116 characters (the name leads; the brand suffix is what gets cut). MFL and Ballerz item pages carry no structured data.
 - **Signed in, Trevor's Chrome (his account):** dashboard Overview, Trophy Cases and History load with no console errors and no error copy. Total Assets (21,231) and Portfolio FMV ($67,797) equal the tiles' sums; MFL and Ballerz are shown but not counted, as `docs/strategy/collections/mfl.md` describes.
+- **Signed in, later (1:15–1:25 AM):** Pack history, Trades and My Teams load with no error copy. My Teams, opened three times after the 1:03 AM deploy for Trevor's wallet: 3 of 5 team cards said "Checklist count unavailable right now" on the first view, 1 on the second, 0 on the third. Vercel logged the 5 s bound on `get_team_checklist_progress` and `get_team_detail` (`get_team_detail` took 163 ms when timed alone a minute later). This is the cold-cache case `lib/fan-teams/fetchers.ts` documents from 12-10; in 23 hours of logs the only hits are these two views. Item 6 below.
 - **New-member path, signed out:** home, `/login`, `/help`, `/help/new-to-collecting` render cleanly at 390 px. 14 days: 11 new accounts, 8 saved a wallet, 6 were active after their first day; signed-in weekly actives 28, the same as the week before.
 
 ## Tools
@@ -45,6 +58,7 @@ Ledger: two entries dated 2026-12-23. Checks: 2,640 test files / 31,330 tests, `
 - **Resend:** domain verified; 966 of 3,000 emails this month; the last 100 sends all delivered or opened, no bounce. Security checks: 3 of 8 fail (item 3 below).
 - **Cloudflare:** 18 workers present. **Dune:** 3,999.999 of 4,000 credits used; `dune_budget_state.paused = true`; Dune lanes report ok and idle. **Supabase advisors:** security 12 `function_search_path_mutable` (all the expected COMMIT-ing procedures and inlined SQL helpers, none SECURITY DEFINER, none anon-executable; was 9 on 12-05) and 7 anon-executable SECURITY DEFINER functions (the public trophy and Panini readers). **Vercel security review:** the API answered 403 for this session; not read.
 - **Installed Cowork skills vs `docs/cowork-skills/`:** 8 of 11 identical; `rpc-data`, `rpc-handoff`, `rpc-surface-qa` differ only in frontmatter quoting. No bundle to replace.
+- **Signed-out access:** `/dashboard`, `/api/trades`, `/api/sentinel` redirect to sign-in; `/api/admin/*` answers 401; `/admin` pages serve an empty shell that asks for the admin token. `npm audit` on production dependencies: 0 advisories.
 - **Scheduled tasks:** read; see item 1.
 
 ## Read and left alone
@@ -58,7 +72,8 @@ Ledger: two entries dated 2026-12-23. Checks: 2,640 test files / 31,330 tests, `
 1. **[P2, Trevor, 1 night] Two scheduled checks still have no database access.** `RPC: verify Pinnacle drift-slot fix + sealed snapshot autovacuum (12-23)` (6:20 PM PT 12-23) and `RPC: Ballerz Flow EVM read (12-28)` (10:17 AM PT 12-28) were created without connectors. This session tried to re-create both with connectors, as the 12-22 steer asks, and the create call was refused twice by the session's automatic approval check. Either add Supabase (and Vercel for the second) on each task's page, or tell a Cowork session to re-create them. Backstop: the night pass runs the 12-23 read itself after ~7 PM PT.
 2. **[P3, Trevor, 1 night] cron-job.org `RPC Recalc Ultimate FMV` (10:35 PM PT) duplicates pg_cron job 51 (10:45 PM PT).** Both run the whole recalc and write the same 241 rows ten minutes apart; the cron-job.org run took 28.5 s against the 30 s cut. Job 51 was added 07-11 because the cron-job.org trigger dropped ticks. Disabling the cron-job.org entry removes the duplicate rows and the near-miss; revert is re-enabling it. `RPC Compute Achievements` (weekly, 29.27 s on 12-21) has no second caller: it needs the 202-and-continue pattern before it crosses 30 s (Claude Code).
 3. **[P3, Trevor, 1 night] Resend account:** two-factor sign-in is not required for the team, one member has none, and one member has not signed in for 90 days. Resend → Settings → Team.
-4. **[P3, Trevor, 1 night] Four shipped feedback items have not had their "shipped" note sent** (ids 13591, 12477, 12476, 12218), plus 14298 from tonight once it is marked shipped. `/admin/feedback` sends them. A separate question: should the weekly email call a first price on a newly listed 1-of-1 a gain?
+4. **[P3, Trevor, 1 night] Four shipped feedback items have not had their "shipped" note sent** (ids 13591, 12477, 12476, 12218). `/admin/feedback` sends them. Feedback 14298 (reward packs were not explained anywhere) is answered by tonight's help and concierge copy and is still marked new: marking it shipped there emails the collector, so that click is left to Trevor. A separate question: should the weekly email call a first price on a newly listed 1-of-1 a gain?
 5. **[P3, Trevor] One scratch table is still in production:** `public.zz_scratch_candy_split_probe`. A DROP needs his approval.
-6. **[watch] `pinnacle-nft-resolver` v12:** first runs after the deploy; falsifier in the ledger entry.
-7. **[watch] Carried from the 12-22 overnight handoff, re-read tonight:** wallet-intel `read exceeded 25000ms` 0 in 24 h (holds); `get_wallet_tc_report` timeouts 0 in 24 h (close); `/nba-top-shot/collection` plain-object rejection absent; `candy fetch err` absent; wmc prune candidates 406 → 367 → 335; Top Shot HIGH ratio 0.900; All Day read due ~12-25.
+6. **[P3, Claude Code] My Teams shows "Checklist count unavailable right now" on most cards the first time a large wallet opens it after the caches go cold** (every deploy). Three views cleared it tonight. The 5 s bound per card half is doing its job; the lever is the read (`get_team_checklist_progress` for a 20k-Moment wallet, 4.7 s cold on 12-10), not the bound.
+7. **[watch] `pinnacle-nft-resolver` v12:** the caller sees 20.5–24.0 s against the 30 s cut. A "Failed (timeout)" on the job's history after 1:06 AM PT 12-23, or `not_attempted` above 0 on most runs, re-opens it.
+8. **[watch] Carried from the 12-22 overnight handoff, re-read tonight:** wallet-intel `read exceeded 25000ms` 0 in 24 h (holds); `get_wallet_tc_report` timeouts 0 in 24 h (close); `/nba-top-shot/collection` plain-object rejection absent; `candy fetch err` absent; wmc prune candidates 406 → 367 → 335; Top Shot HIGH ratio 0.900; All Day read due ~12-25.

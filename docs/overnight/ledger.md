@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-23 · 2:05 AM PT — ⚡ code + 📄 docs — `/admin` pages are `noindex, nofollow` (were served `index, follow` under the home page's title); night-audit handoff carries the post-push verification
+
+**Cowork cloud (night audit pass, Trevor 11:28 PM PT 12-22), pushed from `/home/claude/rip-packs-city`.** Found on the signed-out access check: `/admin` and `/admin/feedback` answer 200 with an empty token-gated shell, `<meta name="robots" content="index, follow"/>` and the site's home title. `robots.txt` disallows `/admin/`, which does not match the bare `/admin`. No data is exposed (every `/api/admin/*` answers 401); this is a search-result hygiene fix.
+- **Change:** new `app/admin/layout.tsx` exporting `robots: { index: false, follow: false }` and `title: Admin | Rip Packs City`; it renders `children` only. `__tests__/admin-pages-are-noindex.test.ts` pins the layout and walks all 19 admin pages for a `robots:` export that would replace it. Planted defects red: the layout flipped to `index: true`; a `robots` export added to `app/admin/feedback/page.tsx`.
+- **Checks:** full suite 2,641 files / 31,351 tests, `tsc` 0, lint ratchet 0.
+- **Verification of the 1:02 AM ships (in the handoff):** CI green; Panini Packs 12,790 px at 390 px (was 273,152); `pinnacle-nft-resolver` v12 five of five "Successful" on the cron-job.org history at 20.5–24.0 s; 320 px sweep of 116 pages and a 1280 px sweep of 48: 0 overflow, 0 console errors, 0 non-200.
+- **Falsifier:** `curl -s https://www.rippackscity.com/admin | grep -o '<meta name="robots"[^>]*>'` must read `noindex, nofollow` after the deploy.
+- **Revert:** delete `app/admin/layout.tsx` and the test (`git revert` the code commit that follows this one).
+
 ### 2026-12-23 · 1:20 AM PT — 📄 docs — scheduled overnight pass: GREEN, 0 shipped (collision with the autonomous night audit pushing at 1:02 AM PT)
 - **Health:** `rpc_ops_snapshot` security `[]` ×4, stalled `[]`, trust breaches `[]`; 13 statement-timeout rows in 24 h (55 before); client errors 0; prod `8bfe64c` READY. FMV R125: Top Shot published 0.947 / naive 1.000, HIGH 0.900 vs 0.947 (third night); All Day published 0.889 / naive 0.875.
 - **Closed:** 12-22 queue item 7 (parallel-on-base seeder lag, by followup v3/v4); inbox `2026-12-22T2235Z` (es-toolkit pin).
