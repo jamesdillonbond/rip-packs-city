@@ -20,6 +20,7 @@ function builder(table: string) {
   }
   b.insert = (...args: unknown[]) => { op = "insert"; calls.push({ table, op: "insert", args }); return b }
   b.delete = (...args: unknown[]) => { op = "delete"; calls.push({ table, op: "delete", args }); return b }
+  b.update = (...args: unknown[]) => { op = "update"; calls.push({ table, op: "update", args }); return b }
   b.then = (res: (r: Result) => unknown, rej: (e: unknown) => unknown) => Promise.resolve(take(`${table}:${op}`)).then(res, rej)
   return b
 }
@@ -161,5 +162,25 @@ describe("claims route — GET and DELETE", () => {
     results["physical_card_claims:delete"] = [{ data: [], error: null }]
     expect((await del()).status).toBe(404)
     expect(calls.filter((c) => c.op === "eq").map((c) => c.args)).toEqual([["id", SINGLE], ["user_id", ME]])
+  })
+})
+
+describe("claims route — PATCH quantity", () => {
+  const patch = async (body: unknown) => (await route()).PATCH(new NextRequest("https://www.rippackscity.com/api/physical/claims", { method: "PATCH", body: JSON.stringify(body) }))
+  it("refuses a count outside 1–999 or a fraction before any write", async () => {
+    for (const q of [0, 1000, 1.5, "2"]) expect((await patch({ id: SINGLE, quantity: q })).status).toBe(400)
+    expect(calls.some((c) => c.op === "update")).toBe(false)
+  })
+  it("changes only the caller's own raw row and returns the new count", async () => {
+    results["physical_card_claims:update"] = [{ data: [{ id: SINGLE, quantity: 4 }], error: null }]
+    const r = await patch({ id: SINGLE, quantity: 4 })
+    expect(r.status).toBe(200)
+    expect(await r.json()).toEqual({ id: SINGLE, quantity: 4 })
+    expect(calls.filter((c) => c.op === "eq").map((c) => c.args)).toEqual([["id", SINGLE], ["user_id", ME], ["kind", "raw"]])
+  })
+  it("a slab or someone else's row matches nothing → 404; a failed write is an error", async () => {
+    results["physical_card_claims:update"] = [{ data: [], error: null }, { data: null, error: { message: "boom" } }]
+    expect((await patch({ id: SINGLE, quantity: 2 })).status).toBe(404)
+    expect((await patch({ id: SINGLE, quantity: 2 })).status).toBeGreaterThanOrEqual(500)
   })
 })

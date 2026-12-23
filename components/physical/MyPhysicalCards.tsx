@@ -100,6 +100,20 @@ export default function MyPhysicalCards() {
     }
   }, [load])
 
+  const setQuantity = useCallback(async (id: string, quantity: number) => {
+    setRemoveError(null)
+    try {
+      const res = await fetch("/api/physical/claims", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, quantity }) })
+      if (!res.ok) {
+        setRemoveError(await errorCopy(res, "Couldn't change the count."))
+        return
+      }
+      void load()
+    } catch {
+      setRemoveError("Couldn't change the count — check your connection.")
+    }
+  }, [load])
+
   const raw = list.state === "ok" ? list.claims.filter((c) => c.kind === "raw") : []
   const slabs = list.state === "ok" ? list.claims.filter((c) => c.kind === "graded") : []
   const rawCount = raw.reduce((n, c) => n + c.quantity, 0)
@@ -180,11 +194,16 @@ export default function MyPhysicalCards() {
                     <img src={c.card.image_url} alt="" loading="lazy" style={{ width: "100%", objectFit: "contain" }} />
                   ) : null}
                 </span>
-                <span style={{ display: "block", color: "var(--rpc-text-primary)", fontSize: 13, lineHeight: 1.25 }}>{c.card?.name ?? "Card"}{c.quantity > 1 ? ` ×${c.quantity}` : ""}</span>
+                <span style={{ display: "block", color: "var(--rpc-text-primary)", fontSize: 13, lineHeight: 1.25 }}>{c.card?.name ?? "Card"}</span>
                 <span style={{ ...muted, fontSize: 11, display: "block" }}>{c.card?.set_name}{c.card?.card_number ? ` · ${c.card.card_number}` : ""}</span>
                 <span style={{ ...mono, fontSize: 13, display: "block", marginTop: 4, color: "var(--rpc-text-primary)" }}>{c.market_usd != null ? usd(c.market_usd) : "—"}</span>
                 <span style={{ ...muted, fontSize: 10, display: "block" }}>{c.market_usd != null ? "TCGplayer market" : list.state === "ok" && list.pricesUnavailable ? "Price unavailable" : "No market price"}</span>
-                <button type="button" onClick={() => void remove(c.id)} style={{ ...btn(), minHeight: 32, fontSize: 11, marginTop: 6, padding: "0 10px" }}>Remove</button>
+                <span style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6, flexWrap: "wrap" }}>
+                  <button type="button" aria-label={`One fewer ${c.card?.name ?? "card"}`} disabled={c.quantity <= 1} onClick={() => void setQuantity(c.id, c.quantity - 1)} style={{ ...btn(), minHeight: 32, minWidth: 32, padding: 0, fontSize: 14, opacity: c.quantity <= 1 ? 0.4 : 1 }}>−</button>
+                  <span data-testid="raw-qty" style={{ ...mono, fontSize: 12, color: "var(--rpc-text-primary)" }}>{c.quantity}</span>
+                  <button type="button" aria-label={`One more ${c.card?.name ?? "card"}`} disabled={c.quantity >= 999} onClick={() => void setQuantity(c.id, c.quantity + 1)} style={{ ...btn(), minHeight: 32, minWidth: 32, padding: 0, fontSize: 14 }}>+</button>
+                  <button type="button" onClick={() => void remove(c.id)} style={{ ...btn(), minHeight: 32, fontSize: 11, padding: "0 10px" }}>Remove</button>
+                </span>
               </li>
             ))}
           </ul>

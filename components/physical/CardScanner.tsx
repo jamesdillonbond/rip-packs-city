@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { SCAN_GAMES, type ScanGame } from "@/lib/physical/card-scan"
+import { certCandidates } from "@/lib/physical/psa"
 
 type Card = {
   single_id: string
@@ -36,6 +37,12 @@ type Claim =
   | { state: "busy" }
   | { state: "done"; quantity: number }
   | { state: "error"; message: string }
+type Slab =
+  | { state: "idle" }
+  | { state: "read"; candidates: string[] }
+  | { state: "busy" }
+  | { state: "done"; message: string }
+  | { state: "error"; message: string }
 type Lookup =
   | { state: "idle" }
   | { state: "busy"; what: string }
@@ -46,6 +53,8 @@ const GAME_LABEL: Record<ScanGame, string> = { pokemon: "Pokémon", one_piece: "
 const WHITELIST = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-•. "
 /** The guide box: the bottom strip of a card held to fill the frame. */
 const GUIDE = { x: 0.06, y: 0.62, w: 0.88, h: 0.22 }
+/** Slab mode: the label at the top of a PSA slab held to fill the frame. */
+const GUIDE_SLAB = { x: 0.04, y: 0.05, w: 0.92, h: 0.28 }
 
 const mono: React.CSSProperties = { fontFamily: "var(--font-mono)" }
 const muted: React.CSSProperties = { ...mono, fontSize: 12, color: "var(--rpc-text-muted)" }
@@ -94,6 +103,9 @@ export default function CardScanner() {
   const [via, setVia] = useState<"scan" | "typed">("typed")
   const [claim, setClaim] = useState<Claim>({ state: "idle" })
   const [camera, setCamera] = useState<"off" | "starting" | "on" | "denied">("off")
+  const [mode, setMode] = useState<"card" | "slab">("card")
+  const [cert, setCert] = useState("")
+  const [slab, setSlab] = useState<Slab>({ state: "idle" })
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const workerRef = useRef<OcrWorker | null>(null)
@@ -167,9 +179,21 @@ export default function CardScanner() {
         }
         workerRef.current = w
       }
-      setLookup({ state: "busy", what: "Reading the card…" })
+      setLookup({ state: "busy", what: mode === "slab" ? "Reading the label…" : "Reading the card…" })
       const { data } = await workerRef.current.recognize(canvas)
       const text = data.text.replace(/\s+/g, " ").trim()
+      if (mode === "slab") {
+        // A slab: pull the cert number off the label; PSA itself says what the card and grade are.
+        const found = certCandidates(text)
+        setLookup({ state: "idle" })
+        if (found.length === 0) {
+          setSlab({ state: "error", message: "Couldn't find a cert number on that label. Fill the box with the label and try again — or type the number below." })
+          return
+        }
+        setCert(found[0])
+        setSlab({ state: "read", candidates: found })
+        return
+      }
       setTyped(text)
       if (!text) {
         setLookup({ state: "error", message: "Couldn't read any text. Hold the card flat, fill the box with the bottom line, and try again — or type it below." })
@@ -179,7 +203,24 @@ export default function CardScanner() {
     } catch {
       setLookup({ state: "error", message: "The card reader couldn't start on this device. You can type the line below instead." })
     }
-  }, [find])
+  }, [find, mode])
+
+  const addSlab = useCallback(async (certNumber: string) => {
+    setSlab({ state: "busy" })
+    try {
+      const res = await fetch("/api/physical/claims", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "graded", grader: "psa", certNumber }) })
+      if (!res.ok) {
+        setSlab({ state: "error", message: (await routeError(res)) ?? "Couldn't add that slab. Try again." })
+        return
+      }
+      // A 2xx must carry PSA's grade; anything else is not shown as added.
+      const b = (await res.json()) as { slab?: { grade?: unknown; subject?: unknown } }
+      if (!b?.slab || typeof b.slab.grade !== "string") throw new Error("unexpected slab body")
+      setSlab({ state: "done", message: `PSA confirms ${typeof b.slab.subject === "string" ? b.slab.subject : "the card"}, ${b.slab.grade}. Added.` })
+    } catch {
+      setSlab({ state: "error", message: "Couldn't add that slab — check your connection and try again." })
+    }
+  }, [])
 
   const startCamera = useCallback(async () => {
     setCamera("starting")
@@ -203,8 +244,8 @@ export default function CardScanner() {
   const capture = useCallback(async () => {
     const v = videoRef.current
     if (!v || !v.videoWidth) return
-    await ocr(prepare(v, v.videoWidth, v.videoHeight, GUIDE))
-  }, [ocr])
+    await ocr(prepare(v, v.videoWidth, v.videoHeight, mode === "slab" ? GUIDE_SLAB : GUIDE))
+  }, [ocr, mode])
 
   const fromPhoto = useCallback(async (file: File | undefined) => {
     if (!file) return
@@ -214,36 +255,41 @@ export default function CardScanner() {
       img.src = url
       await img.decode()
       // A whole-card photo: read the bottom third, where every covered game prints its line.
-      await ocr(prepare(img, img.naturalWidth, img.naturalHeight, { x: 0, y: 0.66, w: 1, h: 0.34 }))
+      // A slab photo: read all of it (a label close-up fills the frame); a card photo: the bottom third.
+      await ocr(prepare(img, img.naturalWidth, img.naturalHeight, mode === "slab" ? { x: 0, y: 0, w: 1, h: 1 } : { x: 0, y: 0.66, w: 1, h: 0.34 }))
     } catch {
       setLookup({ state: "error", message: "Couldn't open that photo. Try another, or type the line below." })
     } finally {
       URL.revokeObjectURL(url)
     }
-  }, [ocr])
+  }, [ocr, mode])
 
   const busy = lookup.state === "busy"
 
   return (
     <div data-testid="card-scanner">
-      <nav aria-label="Game" style={{ display: "flex", gap: 6, overflowX: "auto", marginBottom: 14, paddingBottom: 2 }}>
+      <div role="group" aria-label="What are you scanning" style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+        <button type="button" aria-pressed={mode === "card"} onClick={() => { setMode("card"); setSlab({ state: "idle" }) }} style={btn(mode === "card")}>Card</button>
+        <button type="button" aria-pressed={mode === "slab"} onClick={() => { setMode("slab"); setLookup({ state: "idle" }) }} style={btn(mode === "slab")}>PSA slab</button>
+      </div>
+      {mode === "card" ? <nav aria-label="Game" style={{ display: "flex", gap: 6, overflowX: "auto", marginBottom: 14, paddingBottom: 2 }}>
         {[null, ...SCAN_GAMES].map((g) => (
           <button key={g ?? "any"} type="button" aria-pressed={game === g} onClick={() => setGame(g)} style={{ ...btn(game === g), flexShrink: 0, whiteSpace: "nowrap" }}>
             {g ? GAME_LABEL[g] : "Any game"}
           </button>
         ))}
-      </nav>
+      </nav> : <p style={{ ...muted, marginBottom: 12 }}>Point the camera at the slab&apos;s label, or type the cert number. PSA&apos;s own record says which card and grade it is.</p>}
 
       <div style={{ position: "relative", background: "var(--rpc-black)", borderRadius: 10, overflow: "hidden", aspectRatio: "3 / 4", maxHeight: 460, display: camera === "on" ? "block" : "none", marginBottom: 10 }}>
         <video ref={videoRef} playsInline muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-        <div aria-hidden style={{ position: "absolute", left: `${GUIDE.x * 100}%`, top: `${GUIDE.y * 100}%`, width: `${GUIDE.w * 100}%`, height: `${GUIDE.h * 100}%`, border: "2px solid var(--rpc-red)", borderRadius: 6, boxShadow: "0 0 0 9999px rgba(0,0,0,0.35)" }} />
-        <div style={{ position: "absolute", left: 0, right: 0, bottom: 8, textAlign: "center", ...mono, fontSize: 12, color: "#fff" /* brand-exception: caption over live video */ }}>Fit the card&apos;s bottom line in the box</div>
+        <div aria-hidden style={{ position: "absolute", left: `${(mode === "slab" ? GUIDE_SLAB : GUIDE).x * 100}%`, top: `${(mode === "slab" ? GUIDE_SLAB : GUIDE).y * 100}%`, width: `${(mode === "slab" ? GUIDE_SLAB : GUIDE).w * 100}%`, height: `${(mode === "slab" ? GUIDE_SLAB : GUIDE).h * 100}%`, border: "2px solid var(--rpc-red)", borderRadius: 6, boxShadow: "0 0 0 9999px rgba(0,0,0,0.35)" }} />
+        <div style={{ position: "absolute", left: 0, right: 0, bottom: 8, textAlign: "center", ...mono, fontSize: 12, color: "#fff" /* brand-exception: caption over live video */ }}>{mode === "slab" ? "Fit the slab’s label in the box" : "Fit the card’s bottom line in the box"}</div>
       </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
         {camera === "on" ? (
           <>
-            <button type="button" onClick={capture} disabled={busy} style={btn(true)}>Read card</button>
+            <button type="button" onClick={capture} disabled={busy} style={btn(true)}>{mode === "slab" ? "Read label" : "Read card"}</button>
             <button type="button" onClick={stopCamera} style={btn()}>Stop camera</button>
           </>
         ) : (
@@ -256,6 +302,42 @@ export default function CardScanner() {
       </div>
       {camera === "denied" ? <p style={{ ...muted, marginBottom: 12 }}>Camera access was blocked. Use a photo or type the line instead.</p> : null}
 
+      {mode === "slab" ? (
+        <div data-testid="slab-panel" aria-live="polite" style={{ marginBottom: 16 }}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (cert.trim()) void addSlab(cert.trim())
+            }}
+            style={{ display: "flex", gap: 8, marginBottom: 8 }}
+          >
+            <label htmlFor="slab-cert" style={{ position: "absolute", left: -9999 }}>Cert number</label>
+            <input id="slab-cert" inputMode="numeric" autoComplete="off" value={cert} onChange={(e) => setCert(e.target.value)} placeholder="Cert number, e.g. 84704893" style={{ flex: 1, minWidth: 0, minHeight: 44, ...mono, fontSize: 16, padding: "0 12px", borderRadius: 8, border: "1px solid var(--rpc-border)", background: "var(--rpc-surface)", color: "var(--rpc-text-primary)" }} />
+            <button type="submit" disabled={slab.state === "busy" || busy || !cert.trim()} style={btn(true)}>{slab.state === "busy" ? "Checking…" : "Check with PSA"}</button>
+          </form>
+          {lookup.state === "busy" ? <p data-testid="scan-busy" style={muted}>{lookup.what}</p> : null}
+          {lookup.state === "error" ? <p data-testid="scan-error" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>{lookup.message}</p> : null}
+          {slab.state === "read" ? (
+            <p data-testid="slab-read" style={muted}>
+              Read cert {slab.candidates[0]} — check it matches the label, then tap Check with PSA.
+              {slab.candidates.length > 1 ? (
+                <span style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+                  {slab.candidates.map((c) => (
+                    <button key={c} type="button" aria-pressed={cert === c} onClick={() => setCert(c)} style={{ ...btn(cert === c), minHeight: 36, fontSize: 12 }}>{c}</button>
+                  ))}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+          {slab.state === "done" ? (
+            <p data-testid="slab-done" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>
+              {slab.message} <Link href="/cards" style={{ color: "var(--rpc-red-text)" }}>My physical cards</Link>
+            </p>
+          ) : null}
+          {slab.state === "error" ? <p data-testid="slab-error" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>{slab.message}</p> : null}
+        </div>
+      ) : null}
+      {mode === "card" ? <>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -328,6 +410,7 @@ export default function CardScanner() {
           </>
         ) : null}
       </div>
+      </> : null}
       <p style={{ ...muted, fontSize: 11, marginTop: 18 }}>
         Prices are TCGplayer&apos;s market price for the card in general (via TCGCSV), not a value for your copy — condition
         and grading change what a card is worth. Not advice to buy or sell.

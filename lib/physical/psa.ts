@@ -112,3 +112,23 @@ export const PSA_FAILURE_COPY: Record<Exclude<PsaLookup, { ok: true }>["reason"]
   unreadable: { status: 502, error: "PSA answered, but not in a form we could read, so nothing was saved. Try again later." },
   not_configured: { status: 503, error: "Slab checks aren't switched on yet." },
 }
+
+/**
+ * Cert numbers read off a slab label by on-device OCR (2026-12-22). PSA labels print the cert as a plain run of
+ * digits (8–9 today, older slabs 7). OCR swaps look-alikes inside a run (O→0, I/l→1, S→5, B→8, Z→2), so a token is
+ * repaired only when it is mostly digits already. Returns unique candidates, 8–9 digit runs first, else in reading
+ * order; a run of 4 (a year) or 1–3 (a grade) is never a candidate.
+ */
+export function certCandidates(text: string): string[] {
+  const out: string[] = []
+  for (const tok of text.split(/[^0-9A-Za-z]+/)) {
+    if (tok.length < 7 || tok.length > 12) continue
+    const digits = (tok.match(/[0-9]/g) ?? []).length
+    if (digits < tok.length - 2) continue
+    const fixed = tok.replace(/[Oo]/g, "0").replace(/[Il|]/g, "1").replace(/[Ss]/g, "5").replace(/B/g, "8").replace(/[Zz]/g, "2")
+    if (!/^[0-9]{7,12}$/.test(fixed) || out.includes(fixed)) continue
+    out.push(fixed)
+  }
+  const pref = (s: string) => (s.length === 8 || s.length === 9 ? 0 : 1)
+  return out.map((s, i) => ({ s, i })).sort((a, b) => pref(a.s) - pref(b.s) || a.i - b.i).map((x) => x.s)
+}

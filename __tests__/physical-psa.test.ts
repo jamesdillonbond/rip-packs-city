@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest"
-import { lookupPsaCert, normalizeCertNumber, readPsaBody } from "@/lib/physical/psa"
+import { certCandidates, lookupPsaCert, normalizeCertNumber, readPsaBody } from "@/lib/physical/psa"
 
 // PSA cert lookup (2026-12-22). PSA does not publish the record's field names, so the reader FAILS CLOSED: only a body
 // carrying the cert we asked for AND a grade is "verified". Everything else is a named failure the route turns into copy.
@@ -59,5 +59,22 @@ describe("lookupPsaCert", () => {
     expect(((await run(res(429))) as { reason: string }).reason).toBe("unavailable")
     expect(((await run(new Error("net"))) as { reason: string }).reason).toBe("unavailable")
     expect(((await run(new Response("<html>", { status: 200 }))) as { reason: string }).reason).toBe("unreadable")
+  })
+})
+
+describe("certCandidates (slab label OCR)", () => {
+  it("finds the cert on a PSA label and ignores the year and grade", () => {
+    expect(certCandidates("2023 POKEMON SV PROMO #001 PIKACHU GEM MT 10 84704893")).toEqual(["84704893"])
+  })
+  it("repairs look-alikes inside a mostly-digit run", () => {
+    expect(certCandidates("CERT 847O4B93")).toEqual(["84704893"])
+    expect(certCandidates("12345I789")).toEqual(["123451789"])
+  })
+  it("prefers 8–9 digit runs, keeps others after, and drops duplicates", () => {
+    expect(certCandidates("1234567 84704893 84704893")).toEqual(["84704893", "1234567"])
+  })
+  it("a word is never a cert, and nothing found is an empty list", () => {
+    expect(certCandidates("PROFESSIONAL SPORTS AUTHENTICATOR")).toEqual([])
+    expect(certCandidates("")).toEqual([])
   })
 })

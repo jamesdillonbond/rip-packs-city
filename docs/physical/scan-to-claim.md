@@ -82,3 +82,12 @@ grade, one profile per cert; he creates the PSA token himself.
 
 Open: dispute path for a squatted cert (one profile per cert means first claim wins); a slab's link to the
 catalogue card; profile-page display for other collectors (nothing is public yet).
+
+### 2026-12-22 ~9:30 PM PT — slab scanning and copy counts
+
+- **Scan a PSA slab:** `/cards/scan` → "PSA slab". The camera box moves to the label at the top of the slab; the
+  same on-device reader pulls the cert number (`certCandidates` in `lib/physical/psa.ts`: 7–12 digit runs, look-alike
+  letters repaired only inside a mostly-digit run, 8–9 digits first, years and grades never). The user checks the
+  number against the label and taps "Check with PSA" — PSA's record, not our reading, says which card and grade.
+- **Copy counts:** `/cards` raw cards have − / + (PATCH `{ id, quantity }`, 1–999, raw rows of the caller only; a
+  slab is always one card). "Remove" still takes the card off.

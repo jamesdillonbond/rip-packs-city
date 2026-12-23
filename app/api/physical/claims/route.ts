@@ -6,6 +6,7 @@
 //   GET                                         — { claims: [...], complete, total } for the signed-in user
 //   POST { kind: "raw", singleId, via }         — add a scanned/typed card ("In my collection"); a repeat adds 1
 //   POST { kind: "graded", grader: "psa", certNumber } — check the cert with PSA, then save it verified
+//   PATCH { id, quantity }                      — set how many copies of a raw card (1–999)
 //   DELETE { id }                               — remove one of the user's own claims
 //
 // Prices are read from the TCGCSV catalogue at read time and labelled as TCGplayer's market price for the card in
@@ -224,6 +225,33 @@ export async function POST(req: NextRequest) {
   }
 
   return bad('Say what you are adding: kind "raw" or "graded".')
+}
+
+export async function PATCH(req: NextRequest) {
+  const g = await gate()
+  if (g instanceof Response) return g
+  let body: { id?: unknown; quantity?: unknown } = {}
+  try {
+    body = ((await req.json()) ?? {}) as typeof body
+  } catch {
+    /* fall through */
+  }
+  const id = String(body.id ?? "")
+  const quantity = body.quantity
+  if (!UUID.test(id)) return bad("id required")
+  if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < 1 || quantity > 999) return bad("Quantity must be a whole number from 1 to 999. To take a card off, remove it.")
+  // A slab is one card by definition, so only raw rows change count. user_id in the filter: the service role bypasses RLS.
+  const { data, error } = await supabase
+    .from("physical_card_claims")
+    .update({ quantity, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("user_id", g.id)
+    .eq("kind", "raw")
+    .select("id, quantity")
+  if (error) return apiErrorResponse(error, "api/physical/claims/quantity")
+  const row = Array.isArray(data) ? (data[0] as { id: string; quantity: number } | undefined) : undefined
+  if (!row) return NextResponse.json({ error: "Not found" }, { status: 404, headers: NO_STORE })
+  return NextResponse.json({ id: row.id, quantity: row.quantity }, { headers: NO_STORE })
 }
 
 export async function DELETE(req: NextRequest) {
