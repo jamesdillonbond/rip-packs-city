@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 ~9:01 PM PT — scan-to-claim: physical cards save to a profile (preview, Trevor's account only)
+- **DB (applied 7:52–7:54 PM PT):** `physical_card_claims` table (`20261223035250`; RLS on, signed-in read-own only, anon nothing; one profile per PSA cert site-wide; one raw row per user per card) and `add_raw_card_claim()` (`20261223035433`; service_role only; a repeat add +1). Tested on prod with the QA account; test row deleted (8:40 PM PT, Trevor's go-ahead) — table empty. Revert: `DROP FUNCTION public.add_raw_card_claim(uuid,uuid,text); DROP TABLE public.physical_card_claims; DROP FUNCTION public.physical_card_claims_row_cap();`
+- **Code:** `/api/physical/claims` (GET / POST raw or PSA slab / DELETE), `lib/physical/psa.ts` (PSA Public API, fails closed), `/cards` "My physical cards", scanner "Add to my profile" switched on. Same `PHYSICAL_SCAN` switch — unlisted accounts 404. Slab checks stay off until Trevor adds `PSA_API_TOKEN` in Vercel. Revert: revert this commit (the table can stay).
+
 ### 2026-12-22 · 8:37 PM PT — 🔒 card scanner: a camera allowed after leaving the page is turned off at once (Cowork cloud, attended: Trevor "Yes")
 - **Why:** the permission prompt can outlive the page. Allow tapped after leaving stored a live stream after the unmount cleanup had run, so nothing stopped it. The OCR engine had the same gap (a ~7 MB worker left running).
 - **Shipped:** `CardScanner.tsx` `mountedRef`: a late stream is stopped and a late worker terminated. Closes the "seen, not changed" note in the 8 PM hour's coverage entry.
