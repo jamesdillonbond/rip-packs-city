@@ -36,7 +36,7 @@ failure it documents.
 
 ## 2026-12-23 — 1 filing
 
-- [Daytime monitor 12-22 8:33 PM PT — /sealed board (3 visitors) and sealed launch-status on collection pages (2) hit their 10 s bound; tail up to 27 s in pgss, quiet window](2026-12-23T0435Z-rpc-daytime-monitor-8-33-pm-pt-sealed-board-and-launch-status-10s-bound-tail.md)
+- [↪ ITEM 2 RE-MEASURED 12-22 ~11:45 PM PT (no collection page reads it; the log line is a background refresh attributed to another request; no change), item 1 fixed 9:19 PM PT (`20261223051915`) — Daytime monitor 12-22 8:33 PM PT — /sealed board (3 visitors) and sealed launch-status on collection pages (2) hit their 10 s bound; tail up to 27 s in pgss, quiet window](2026-12-23T0435Z-rpc-daytime-monitor-8-33-pm-pt-sealed-board-and-launch-status-10s-bound-tail.md)
 
 ## 2026-12-22 — 7 filings
 

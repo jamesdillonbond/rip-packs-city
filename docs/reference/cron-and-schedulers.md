@@ -3408,3 +3408,20 @@ outcome table (`tcg_singles` counts), not the job's status.** A snapshot-keyed j
 resetting its state row and invoking its OWN command through a temporary pg_cron job built with
 `(select command from cron.job where jobid=N)` (the key never leaves the database) — recipe and the `?all_eras=1`
 opt-in: docs/physical/scan-to-claim.md, 12-22 close-out.
+
+## A fix that makes a lane do real work changes how long it runs: read the CALLER's history after it (2026-12-23)
+
+`pinnacle-nft-resolver` (cron-job.org, every 5 min) took ~8 s a run while its queue re-offered the same 100 unresolvable
+sales. The 12-22 queue fix (6 h back-off) was verified the way its ledger entry asked: `rows_written` went from 0 to ~84 a
+run and `ok` stayed true. What nobody read was the duration: 100 lookups that resolve take 22-34 s, and cron-job.org cuts
+a call at 30 s. **12 of the next 50 executions read "Failed (timeout)" on the console while `pipeline_runs` showed every
+one of them finishing ok** (a run the caller abandoned still completes and logs). Enough of those in a row and
+cron-job.org disables the entry.
+- **After a change that makes an HTTP-triggered lane productive, read `duration_ms` against the caller's cap (30 s on
+  cron-job.org) and open the job's `/history` on the console.** `pipeline_runs` cannot show a client-side timeout.
+- **Sweep for near-misses from the jobs LIST page:** the last-run duration is in the row. On 12-23 three entries were
+  within 4 s of the cut (the resolver, `RPC Compute Achievements` 29.27 s, `RPC Recalc Ultimate FMV` 28.53 s).
+- **The fix was items per call, plus a budget:** batch 100 → 70 and a 20 s lookup budget that stops taking new work and
+  still writes what was resolved (`extra.not_attempted`). A sequential loop with a fixed sleep has a cost per item; size
+  the batch from the slowest measured item (0.34 s), not the mean.
+
