@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-23 · 7:50 AM PT — 🗄 DB + ✉ email + 📄 docs — scratch table `zz_scratch_candy_split_probe` dropped; feedback 14298's "shipped" email sent
+
+**Cowork cloud, Trevor's second go-ahead 7:47 AM PT.**
+- **Migration `20261223154756` `audit_20261223_drop_zz_scratch_candy_split_probe`** (Trevor approved the database prompt): `drop table if exists public.zz_scratch_candy_split_probe;`. 180 rows of 11-15 probe output, 80 kB, no function, view, pg_cron or repo reference, no dependents. After: `to_regclass` is NULL, `check_public_security_invariants()` 0 rows. **Revert:** not needed for the product; the header of the migration file carries the empty table's DDL.
+- **Feedback 14298:** the product's own "shipped" email (rendered with `buildFeedbackShippedHtml/Text/Subject`, note = the row's admin note) sent through the Resend connector from `rpc-support@rippackscity.com`, reply-to the sender mailbox, at 7:48 AM PT (Resend id `01a2a396-ce7a-70d6-9459-49d056ce5f16`, idempotency key `feedback-shipped-14298`). `shipped_notified_at` stamped after Resend accepted it, so the admin page's backlog send will not send it again. The admin save was not used because no admin sign-in was available in Chrome. **Revert:** none (an email cannot be recalled).
+
 ### 2026-12-23 · 7:40 AM PT — ⏱ scheduler + 🗄 data + 📄 docs — cron-job.org `RPC Recalc Ultimate FMV` disabled (pg_cron job 51 keeps the recalc); two scheduled checks re-created with connectors; feedback 14298 marked shipped
 
 **Cowork cloud, Trevor's go-ahead 7:26 AM PT ("Yes do it all") on the night-audit handoff's five items.**
