@@ -113,6 +113,9 @@
       "ws": "8.23.0"
     },
     "deepmerge": "$deepmerge",
-    "es-toolkit": "1.53.1"
+    "es-toolkit": "1.53.1",
+    "@onflow/fcl-wc": {
+      "postcss-selector-parser": "6.1.6"
+    }
   }
 }
