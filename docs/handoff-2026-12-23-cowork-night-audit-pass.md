@@ -2,7 +2,7 @@
 
 Trevor, 11:28 PM PT 12-22: "work autonomously for the next 8 hours … audit of the entire platform … full QA of every feature and user onboarding … fix any issues you encounter … look for cowork specific tasks. Connect to the repo."
 
-**GREEN. 3 ships (two code commits, one edge function), 5 items need Trevor.** Update 7:45 AM PT 12-23: Trevor said "do it all"; items 1, 2, 4 and 5 are done, including the `compute-achievements` half of item 2; item 3 (Resend two-factor) is still his. See "Follow-ups done" near the end. Update 10:45 AM PT 12-23 ("Round four"): the checklist reads, the weekly-email question and the 8:33 AM monitor filing are closed; still Trevor's are item 3 (Resend two-factor) and item 9 (a Candy decision). Push worked from this cloud session (`add_repo`, push access; `git push --dry-run` exit 0).
+**GREEN. 3 ships (two code commits, one edge function), 5 items need Trevor.** Update 7:45 AM PT 12-23: Trevor said "do it all"; items 1, 2, 4 and 5 are done, including the `compute-achievements` half of item 2; item 3 (Resend two-factor) is still his. See "Follow-ups done" near the end. Update 10:45 AM PT 12-23 ("Round four"): the checklist reads, the weekly-email question and the 8:33 AM monitor filing are closed; still Trevor's are items 3 (Resend two-factor), 9 (a Candy decision), 12 (approve two scheduled checks) and 13 (one line in `CLAUDE.md`). Push worked from this cloud session (`add_repo`, push access; `git push --dry-run` exit 0).
 
 The scheduled 1 AM overnight pass ran during this one, saw the 1:02 AM push, shipped nothing and wrote `docs/handoff-2026-12-23-overnight-pass.md` (health, metrics, the carried queue). Read that for the carried items; this file does not repeat them.
 
