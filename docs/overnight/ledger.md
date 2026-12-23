@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 ~10:11 PM PT — scanner catalogue re-walk tonight (Trevor: "Do it all")
+- **DB:** `sealed_ingest_state` for pokemon / one_piece / lorcana / riftbound reset to `running`, cursor 0, for snapshot 2026-12-22, so the 7 PM deploy's code (set codes + three new singles games) walks today's snapshot now instead of tomorrow 1 PM PT. Temporary pg_cron job **1069** `zz-rpc-tcgcsv-rewalk-1222` (*/2) runs jobid 1020's own command (copied in-DB; key never echoed). All writes are upserts on the same keys — same-day rows rewritten, no duplicates. Revert/cleanup: `select cron.unschedule(1069)` (done when all four read `done`).
+
 ### 2026-12-22 · 10:01 PM PT — ⚡ code — Collection tab: a big wallet loads in a quarter of the requests, and always completely (Cowork cloud, attended: Trevor "Keep going")
 - **Found live:** his Top Shot tab (16,264 Moments) was still requesting `/api/collection-moments` every ~1.2 s when the check ended. The auto-load read 50 rows a request (~326 requests); each re-sorted the wallet (~82k blocks) AND recomputed its total and acquisition stats (~25k blocks each). A separate `limit=1` probe repeated all three on every visit.
 - **Speed:** the auto-load reads 200 rows at a time (82 requests) with `totals=0`, a new route parameter that skips the two wallet-wide reads and answers null, never 0. The probe is gone: page 1 already carries the total. About 43M → 6.8M blocks a visit for that wallet, by arithmetic from the measured per-read blocks.
