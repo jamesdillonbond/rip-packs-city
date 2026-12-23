@@ -46,3 +46,13 @@ describe("numberKey mirrors tcg_singles.number_key", () => {
     expect(numberKey(a)).toBe(b)
   })
 })
+
+describe("the build ships the OCR engine (2026-12-22)", () => {
+  it("runs the copy inside `build` and `dev` — not as an npm pre-hook, which Vercel's build skipped", async () => {
+    const { readFileSync } = await import("node:fs")
+    const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { scripts: Record<string, string> }
+    expect(pkg.scripts.build).toMatch(/^node scripts\/physical\/copy-ocr-assets\.mjs && next build$/)
+    expect(pkg.scripts.dev).toMatch(/^node scripts\/physical\/copy-ocr-assets\.mjs && next dev/)
+    expect(pkg.scripts.prebuild).toBeUndefined()
+  })
+})

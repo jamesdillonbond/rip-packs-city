@@ -6,8 +6,8 @@
     "node": "24.x"
   },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/physical/copy-ocr-assets.mjs && next dev",
+    "build": "node scripts/physical/copy-ocr-assets.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "lint:ratchet": "node scripts/run-lint-ratchet.mjs",
@@ -44,9 +44,7 @@
     "preflight": "node scripts/preflight.mjs",
     "hooks:install": "git config core.hooksPath .githooks",
     "ops:ready-queue": "node scripts/report-ready-queue.mjs",
-    "cadence:lint-swaps": "npx --yes tsx@4.20.6 scripts/cadence/lint-trade-swaps.ts",
-    "prebuild": "node scripts/physical/copy-ocr-assets.mjs",
-    "predev": "node scripts/physical/copy-ocr-assets.mjs"
+    "cadence:lint-swaps": "npx --yes tsx@4.20.6 scripts/cadence/lint-trade-swaps.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",

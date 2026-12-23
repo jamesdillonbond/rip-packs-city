@@ -3,7 +3,8 @@
 // Card scanner (2026-12-22): copy the on-device OCR engine into public/ocr/ so the scan page loads it from our own
 // origin (no third-party CDN in its CSP). Only the files a phone can use are copied — the LSTM engine in three CPU
 // variants (the library picks one; a phone downloads ~3.8 MB once) and the compact English model (2.9 MB) — not the
-// ~45 MB the packages ship. public/ocr/ is git-ignored: this runs before `next build` and `next dev`.
+// ~45 MB the packages ship. public/ocr/ is git-ignored: the `build` and `dev` scripts run this first (inline, not as
+// npm pre-hooks — Vercel skipped `prebuild` on 2026-12-22, so the first deploy shipped no engine).
 // Fails loudly if a file is missing, so a build can never ship a scanner that cannot load its engine.
 import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs"
 import path from "node:path"
