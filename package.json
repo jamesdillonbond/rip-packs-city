@@ -112,6 +112,7 @@
     "viem": {
       "ws": "8.23.0"
     },
-    "deepmerge": "$deepmerge"
+    "deepmerge": "$deepmerge",
+    "es-toolkit": "1.53.1"
   }
 }
