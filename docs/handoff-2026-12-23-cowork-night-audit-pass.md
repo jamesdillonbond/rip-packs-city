@@ -143,6 +143,24 @@ Everything this thread still had open is closed or has a named owner and a date.
 - **Shipped:** commits `bb3faa5` (ledger, docs) and `9a3ce10` (code), pushed 2:46 PM PT; production deployment READY for `9a3ce10`; Smoke Tests green. Health before the push: 0 failed pg_cron runs and 0 statement-timeout kills in the hour, last deploy 63 minutes earlier. `topshot-parallel-sales-followup`, one of the two lanes not yet seen after the midday slowdown, ran clean at 2:41 PM PT; `topshot-parallel-on-base-watch` runs next at 6:27 PM PT.
 - **The scheduled read (item 16).** Auto mode blocked creating a one-time scheduled task for 12-24 6:17 PM PT at 2:47 PM PT. ↪ 3:01 PM PT: Trevor approved it and it is created (`trig_014bPJvNCzHfhKgu87ufZ3za`). CI and E2E DOM Smoke finished green on `9a3ce10` at 2:57 PM PT; 0 failed pg_cron runs and 0 statement-timeout kills in the first 12 minutes after the deploy.
 
+## Close-out before the thread is archived — 12-23 ~3:10 PM PT (Trevor: "Keep going… Make sure any scheduled tasks live outside of this thread… updated any relevant documentation and memories")
+
+- **Scheduled tasks: all standalone.** Read back from the task list at 3:08 PM PT: none is bound to the thread (`persist_session` false on each), each has Supabase and Vercel attached and runs without waiting for approval.
+
+  | when (PT) | task | reads | writes to |
+  |---|---|---|---|
+  | 12-23 6:20 PM | `trig_01HWXfFYMwjNZP43pxyo51RG` | Pinnacle drift slots, sealed snapshot autovacuum | `docs/handoff-2026-12-22-overnight-pass.md` |
+  | 12-23 11:20 PM | `trig_018NgNc6YzfBJZ4JxWZ3QkHJ` | the morning's changes (ten checks), the Candy review lane's first run, whether the midday failures repeated | this file |
+  | 12-24 6:17 PM | `trig_014bPJvNCzHfhKgu87ufZ3za` | the first four wallet waves on the split, nobody left behind, timeouts in the two wave hours, backstop spacing | this file; closes item 16 |
+  | 12-28 9:13 AM | `trig_01HJDBbWSqhbyYS1LwSvEhX7` | the weekly email's first run with the change | this file |
+  | 12-28 10:17 AM | `trig_01JKAM3DCcPsvCdeqwJX7zYf` | Ballerz Flow EVM read | `docs/handoff-2026-12-22-overnight-pass.md` |
+
+- **Refused and left, twice:** an earlier read of tonight's 4:45 PM hand-over wave. Auto mode blocked a new one-time task for 5:47 PM PT, and then blocked adding the same read to the 11:20 PM task's prompt. Neither was worked around. Cost: if the split were somehow not live, the first notice is the 12-24 6:17 PM check (which reads tonight's wave too), not tonight. Evidence it is live: production deployment READY on `9a3ce10`, CI, Smoke Tests and E2E DOM Smoke green.
+- **Also not in any task:** `topshot-parallel-on-base-watch`, the last lane killed at midday that had not run again by 3 PM (next run 6:27 PM PT). The 11:20 PM check's hourly failure count covers the hour; the lane's own alarm covers a second failure.
+- **Steer for the scheduled passes:** `docs/overnight/focus.md`, the block dated 2026-12-23 ~3:10 PM PT (the new wave sizes, which task reads what, what not to re-file, what is open).
+- **Monitor filings:** `2026-12-23T1636Z` item 3 and `2026-12-23T0435Z` item 1 (`/sealed`) are settled in the filings themselves; `1636Z` item 2 (two slow board probes) is read by the 11:20 PM check.
+- **What is left, and whose:** item 3 (Resend two-factor, Trevor), item 13 (one line in `CLAUDE.md`, Trevor or Claude Code; exact text in the item), item 16 (a watch with its own task). Items 7 and 8 are watches carried by the nightly pass. Nothing else from this thread is open.
+
 ## Queued for Trevor / Claude Code
 
 1. ✅ **CLOSED 12-23 7:32 AM PT (re-created with connectors; see Follow-ups).** ~~[P2, Trevor, 1 night] Two scheduled checks still have no database access.~~ `RPC: verify Pinnacle drift-slot fix + sealed snapshot autovacuum (12-23)` (6:20 PM PT 12-23) and `RPC: Ballerz Flow EVM read (12-28)` (10:17 AM PT 12-28) were created without connectors. This session tried to re-create both with connectors, as the 12-22 steer asks, and the create call was refused twice by the session's automatic approval check. Either add Supabase (and Vercel for the second) on each task's page, or tell a Cowork session to re-create them. Backstop: the night pass runs the 12-23 read itself after ~7 PM PT.

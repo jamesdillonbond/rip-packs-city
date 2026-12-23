@@ -29,3 +29,7 @@ Run: rpc-daytime-monitor, 12-22 8:33 PM PT. Everything else healthy (trust 44/44
 - **Checked for the one way this could hurt:** a board that never refreshes. `/sealed` at 11:38 PM PT reads "latest 2026-12-22", the newest `sealed_price_snapshots` date for all six games. The page states its price date, so a stale copy would be visible, not silent.
 - **Not done:** no shorter bound, no stored copy. Re-open if `/sealed` shows a price date older than the newest snapshot date for more than a day.
 - **For the next reader of Vercel error groups:** a group's `routes=` on a `revalidating cache with key …` or a bounded-read line names the request during which the line was flushed. Compare the request id's timestamp with the line's before calling a page slow.
+
+## ↳ Item 1 settled — 2026-12-23 ~3:10 PM PT (Cowork cloud, same thread, closing out): background refreshes, not a visitor-facing fault
+
+The `/sealed` board-bound lines are the page's cached board being refreshed in the background (`revalidating cache … sealed-board-view-v1`); the visitor is served the previous board. Three such lines since 9 PM PT 12-22 (10:07 PM, 4:14 AM, 8:14 AM), none tied to a deploy. Detail in the 8:33 AM filing (`2026-12-23T1636Z`, last section) and in `docs/handoff-2026-12-23-cowork-night-audit-pass.md`, "Round six".
