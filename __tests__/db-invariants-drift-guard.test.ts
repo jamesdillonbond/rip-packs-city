@@ -2492,7 +2492,8 @@ const PINS = [
     // the function went LANGUAGE plpgsql + force_custom_plan (the generic plan filtered
     // a 155k-row wallet instead of using the (wallet, collection) index: 30 s timeout).
     // Same 3-tier COALESCE, same fixtures, all three assertions unchanged.
-    migration: "supabase/migrations/20260830025740_audit_20260830_get_wallet_total_fmv_scopes_latest_fmv_to_the_wallet_and_plans_with_its_params.sql",
+    // 2026-12-22: tier 1 reads edition_fmv_current, as get_wallet_summary does.
+    migration: "supabase/migrations/20261223050347_audit_20261222_wallet_total_fmv_reads_the_current_price_table.sql",
   },
   {
     fn: "resolve_wallet_challenge_match",

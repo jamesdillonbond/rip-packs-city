@@ -14,9 +14,9 @@
 -- to the unscoped join would price the c1 moment against the c2 edition too.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20260830025740_audit_20260830_get_wallet_total_fmv_scopes_latest_fmv_to_the_wallet_and_plans_with_its_params.sql
--- — 2026-08-30: LATERAL latest-per-edition instead of a whole-table DISTINCT ON, plpgsql +
--- force_custom_plan; the 3-tier semantics below are unchanged);
+-- (supabase/migrations/20261223050347_audit_20261222_wallet_total_fmv_reads_the_current_price_table.sql
+-- — 2026-12-22: the latest price from edition_fmv_current instead of a per-moment history probe;
+-- the 3-tier semantics below are unchanged);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -27,6 +27,11 @@ CREATE TABLE fmv_snapshots (
   edition_id  uuid,
   fmv_usd     numeric,
   computed_at timestamptz
+);
+-- One row per edition: the newest snapshot (refresh_edition_fmv_current writes it in production).
+CREATE TABLE edition_fmv_current (
+  edition_id  uuid PRIMARY KEY,
+  fmv_usd     numeric
 );
 CREATE TABLE editions (
   id            uuid PRIMARY KEY,
@@ -56,13 +61,9 @@ BEGIN
   SELECT COALESCE(SUM(COALESCE(lf.fmv_usd, sf.fmv_usd, wmc.fmv_usd)), 0)
   FROM wallet_moments_cache wmc
   LEFT JOIN editions e ON e.external_id = wmc.edition_key AND e.collection_id = wmc.collection_id
-  LEFT JOIN LATERAL (
-    SELECT fs.edition_id, fs.fmv_usd
-    FROM fmv_snapshots fs
-    WHERE fs.edition_id = e.id
-    ORDER BY fs.computed_at DESC
-    LIMIT 1
-  ) lf ON true
+  -- 2026-12-22: the latest price comes from edition_fmv_current, as in get_wallet_summary beside it on the page,
+  -- not from the price history once per moment (122,817 -> 25,127 blocks on a 16,000-moment wallet).
+  LEFT JOIN edition_fmv_current lf ON lf.edition_id = e.id
   LEFT JOIN LATERAL (
     SELECT lf2.fmv_usd
     FROM editions uuid_ed
@@ -118,10 +119,19 @@ INSERT INTO wallet_moments_cache VALUES ('w1', '11111111-1111-1111-1111-11111111
 --   another moment in c2     → tier 3 wmc.fmv_usd = 100 (excluded by a c1 filter)
 INSERT INTO wallet_moments_cache VALUES ('w1', '22222222-2222-2222-2222-2222222222c2', 'orphankey2', 100);
 
+INSERT INTO edition_fmv_current
+SELECT DISTINCT ON (edition_id) edition_id, fmv_usd FROM fmv_snapshots ORDER BY edition_id, computed_at DESC;
+-- w2: a WITHDRAWN price (a current row whose price is NULL) keeps the moment's own cached value, and does NOT borrow a
+-- sibling's (30): the edition has a current row, so it is not the legacy no-snapshot case.
+INSERT INTO editions VALUES ('dddddddd-0000-0000-0000-000000000001', '300:400', 'Star', 8, '11111111-1111-1111-1111-1111111111c1');
+INSERT INTO edition_fmv_current VALUES ('dddddddd-0000-0000-0000-000000000001', NULL);
+INSERT INTO wallet_moments_cache VALUES ('w2', '11111111-1111-1111-1111-1111111111c1', '300:400', 7);
+
 -- Unscoped total = 20 + 30 + 3 + 100 = 153 (the cross-collection EC=999 is NOT added).
 SELECT _assert_eq(get_wallet_total_fmv('w1', NULL)::text, '153', 'unscoped 3-tier total; cross-collection decoy excluded');
 -- Scoped to c1 = 20 + 30 + 3 = 53 (drops the c2 moment).
 SELECT _assert_eq(get_wallet_total_fmv('w1', '11111111-1111-1111-1111-1111111111c1')::text, '53', 'collection-scoped total');
+SELECT _assert_eq(get_wallet_total_fmv('w2', NULL)::text, '7', 'a withdrawn price keeps the cached value, never a sibling price');
 -- A wallet with no rows → COALESCE(...,0) = 0, never NULL.
 SELECT _assert_eq(get_wallet_total_fmv('nobody', NULL)::text, '0', 'empty wallet → 0 not NULL');
 

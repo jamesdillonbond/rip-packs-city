@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 9:05 PM PT — 🗄 DB — collection page: the summary tiles and the wallet total read each list once, not once per Moment (Cowork cloud, attended: Trevor "Keep going")
+- **Why:** /api/wallet-summary timed out at 20 s five times 3:38–4:49 PM PT. Vercel's "users=5" was ONE wallet (his): the `read_failed` log lines name it. 66,000 of 89,000 blocks were one `moment_acquisitions` lookup per Moment.
+- **Shipped:** `20261223050145` `get_wallet_summary` (md5 `67545294…`): purchases read as one list per wallet and collection. `20261223050347` `get_wallet_total_fmv` (md5 `0326e725…`): latest price from `edition_fmv_current`, the table the tiles already use, instead of the price history. No new index.
+- **Measured (function blocks, his Top Shot):** summary 89,267 → 27,182; total 122,817 → 25,127.
+- **Equivalence:** one statement, old = new: 24 of 24 and 64 of 64 wallet / collection pairs. Pin extended: a withdrawn price keeps the cached value.
+- **Trade-off:** the total can lag a new price by up to an hour, as the tiles already did.
+- **Looked at, not changed:** `backfill_pack_rip_metadata` (already reduced 10-16 / 11-09; its pgss mean pools months). Disk reads are spread: the largest single statement is 2.9 %. The sealed-board timeouts in the 8:33 PM monitor note are mostly background revalidations that keep serving the old copy (3 of 4 board, 3 of 3 launch).
+- **Watch:** `[api/wallet-summary] read_failed` in the 3:30–7 PM PT window on 12-23. Falsifier: any for this wallet.
+- **Revert:** the Revert line in each migration header.
+
 ### 2026-12-22 ~9:01 PM PT — scan-to-claim: physical cards save to a profile (preview, Trevor's account only)
 - **DB (applied 7:52–7:54 PM PT):** `physical_card_claims` table (`20261223035250`; RLS on, signed-in read-own only, anon nothing; one profile per PSA cert site-wide; one raw row per user per card) and `add_raw_card_claim()` (`20261223035433`; service_role only; a repeat add +1). Tested on prod with the QA account; test row deleted (8:40 PM PT, Trevor's go-ahead) — table empty. Revert: `DROP FUNCTION public.add_raw_card_claim(uuid,uuid,text); DROP TABLE public.physical_card_claims; DROP FUNCTION public.physical_card_claims_row_cap();`
 - **Code:** `/api/physical/claims` (GET / POST raw or PSA slab / DELETE), `lib/physical/psa.ts` (PSA Public API, fails closed), `/cards` "My physical cards", scanner "Add to my profile" switched on. Same `PHYSICAL_SCAN` switch — unlisted accounts 404. Slab checks stay off until Trevor adds `PSA_API_TOKEN` in Vercel. Revert: revert this commit (the table can stay).
