@@ -1,6 +1,5 @@
 "use client"
 
-import { PACK_LISTING_COLLECTIONS } from "@/lib/packs/pack-listing-collections"
 import {
   createContext,
   useCallback,
@@ -11,7 +10,6 @@ import {
 } from "react"
 import { getOwnerKey, onOwnerKeyChange } from "@/lib/owner-key"
 import { getCollection } from "@/lib/collections"
-import { getLastCollection } from "@/lib/active-collection"
 import { signedInOnce } from "@/lib/auth/signed-in-client"
 
 // Background warming layer. Holds an in-memory cache keyed by URL (or
@@ -68,16 +66,19 @@ function isFresh(entry: CacheEntry): boolean {
   return Date.now() - entry.fetchedAt < entry.ttlMs
 }
 
-// Resolve the collection the user is currently viewing: the first path segment
-// when it's a known collection slug (e.g. /nba-top-shot/sniper), else the
-// last-visited collection (localStorage, set by ActiveCollectionSync). Lets the
-// warmer prefetch the ACTIVE collection instead of a hardcoded one.
-function activeCollectionSlug(): string {
-  if (typeof window === "undefined") return "nba-top-shot"
+// The collection in the URL (e.g. /nba-top-shot/sniper), or null on every other page.
+//
+// 2026-12-22: the last-visited collection used to stand in for "no collection in the URL", so /dashboard, /help and
+// every insights board loaded a sniper feed, a Moments page and a wallet search for a page nobody had asked for,
+// beside their own reads (one took 30 s on /dashboard/packs). Those payloads live 30 s, so the guess rarely paid.
+function urlCollectionSlug(): string | null {
+  if (typeof window === "undefined") return null
   const seg = window.location.pathname.split("/").filter(Boolean)[0] ?? ""
-  if (seg && getCollection(seg)) return seg
-  return getLastCollection()
+  return seg && getCollection(seg) ? seg : null
 }
+
+/** Coming back to the tab warms again only after this long; the page's own refresh covers anything shorter. */
+export const REWARM_AFTER_MS = 5 * 60_000
 
 interface SavedWalletsPayload {
   wallets?: Array<{ wallet_addr?: string | null; username?: string | null }>
@@ -87,6 +88,7 @@ export default function WarmupProvider({ children }: { children: React.ReactNode
   const cacheRef = useRef<Map<string, CacheEntry>>(new Map())
   const inflightRef = useRef<Map<string, Promise<AnyData>>>(new Map())
   const subscribersRef = useRef<Map<string, Set<() => void>>>(new Map())
+  const lastWarmRef = useRef(0)
 
   const read = useCallback((key: string): CacheEntry | undefined => {
     return cacheRef.current.get(key)
@@ -174,8 +176,10 @@ export default function WarmupProvider({ children }: { children: React.ReactNode
       if (!key) return
       if (typeof document !== "undefined" && document.hidden) return
       if (shouldSkipNetwork()) return
+      lastWarmRef.current = Date.now()
 
       runWhenIdle(() => {
+        const activeCollection = urlCollectionSlug()
         const savedCacheKey = "saved-wallets:" + key
         const savedUrl = "/api/profile/saved-wallets?ownerKey=" + encodeURIComponent(key)
         const tasks: Promise<unknown>[] = []
@@ -203,6 +207,7 @@ export default function WarmupProvider({ children }: { children: React.ReactNode
                   5 * 60_000,
                 )
               }
+              if (!activeCollection) return
               const wallets = (payload?.wallets ?? []).slice(0, 3)
               for (const w of wallets) {
                 const input = (w.username && w.username.trim()) || (w.wallet_addr && w.wallet_addr.trim()) || ""
@@ -230,10 +235,9 @@ export default function WarmupProvider({ children }: { children: React.ReactNode
               // so there is ONE shared query (no whale-wallet double-load).
               const primaryAddr = ((wallets[0]?.wallet_addr) || "").trim()
               if (primaryAddr) {
-                const coll = activeCollectionSlug()
                 const cmUrl =
                   "/api/collection-moments?wallet=" + encodeURIComponent(primaryAddr) +
-                  "&page=1&limit=50&sortBy=fmv_desc&collection=" + encodeURIComponent(coll)
+                  "&page=1&limit=50&sortBy=fmv_desc&collection=" + encodeURIComponent(activeCollection)
                 prefetch(
                   cmUrl,
                   async () => {
@@ -248,10 +252,11 @@ export default function WarmupProvider({ children }: { children: React.ReactNode
           })(),
         )
 
-        // Warm against the ACTIVE collection (URL → last-visited fallback),
-        // not a hardcoded one, so a user landing on /<collection>/sniper or
-        // /packs gets a warm payload for THAT collection.
-        const activeCollection = activeCollectionSlug()
+        // Everything below belongs to one collection's pages, so it runs only on one of them.
+        if (!activeCollection) {
+          Promise.allSettled(tasks).catch(() => {})
+          return
+        }
 
         // 2. Sniper feed (30 s) — keyed on the same URL the page uses by
         // default (no filters → just sortBy).
@@ -270,28 +275,12 @@ export default function WarmupProvider({ children }: { children: React.ReactNode
           })(),
         )
 
-        // 3. Pack listings (120 s) — keyed to match PackPageClient's
-        // useWarmCache key ("pack-listings:" + collection, no filter suffix at
-        // the default sort/tier). Only for the collections /api/packs serves
-        // (PACK_LISTING_COLLECTIONS, shared with the route — it 400s elsewhere).
-        if (PACK_LISTING_COLLECTIONS.has(activeCollection)) {
-          const packKey = "pack-listings:" + activeCollection
-          tasks.push(
-            (async () => {
-              prefetch(
-                packKey,
-                async () => {
-                  const res = await fetch("/api/packs?collection=" + activeCollection + "&sort=value_ratio_desc&limit=500")
-                  if (!res.ok) throw new Error("packs " + res.status)
-                  return await res.json()
-                },
-                120_000,
-              )
-            })(),
-          )
-        }
+        // ⛔ The pack board is NOT warmed (2026-12-22). This stored ONE page of 500 under the board's own key, and the
+        // Packs page took it as the whole board: "500 of 3,299", sorted and filtered inside those 500. The whole board
+        // is several MB and comes from the CDN in well under a second, so the page reads it itself
+        // (lib/packs/fetch-all-pack-rows.ts).
 
-        // 4. Collection-series (300 s) — the collection page's series-filter
+        // 3. Collection-series (300 s) — the collection page's series-filter
         // dropdown route. Global + edge-cacheable; warming it populates the CDN
         // so the page's own (non-no-store) fetch lands a HIT on cold navigation.
         const seriesKey = "/api/collection-series?collection=" + activeCollection
@@ -314,7 +303,7 @@ export default function WarmupProvider({ children }: { children: React.ReactNode
     }
 
     function onVisibilityChange() {
-      if (document.hidden) return
+      if (document.hidden || Date.now() - lastWarmRef.current < REWARM_AFTER_MS) return
       const k = getOwnerKey()
       if (k) warm(k)
     }

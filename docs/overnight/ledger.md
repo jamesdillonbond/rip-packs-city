@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 7:37 PM PT — 🌐 Packs board showed 500 of 3,299 after a click from another page; background preloads stop competing with the page (Cowork cloud, attended: Trevor "Keep going")
+- **Why:** /dashboard/packs' own reads ran beside five preloads from `WarmupContext` (collection-moments 30 s, packs 13 s, sniper feed 10 s, wallet search 6 s). Following them found a user-visible defect: the warmer put ONE page of 500 packs under the key the Packs page reads as the whole board.
+- **Reproduced live:** /nba-top-shot/sniper → Packs: "500 of 3,299 distributions", one `limit=500` request, "cheapest first" sorted inside those 500. Top Shot and All Day affected; Golazos and Pinnacle boards are under 500.
+- **Shipped (`lib/warmup/WarmupContext.tsx`):** the pack board is no longer preloaded; a collection's data is preloaded only when that collection is in the URL (not guessed from the last visit); returning to the tab preloads again only after 5 min (was every return once its 30 s copy expired).
+- **Tests:** two pins inverted (last-visited fallback; packs warmed), four added.
+- **Confirmed the same day:** the 12-21 sold-pack fix on a real sale — sold 9:14:00 AM PT, recorded 9:15:00, first in his Sold tab.
+- **Watch:** `get_topshot_sniper_deals` calls per day should fall (it is the largest reader in this family). Falsifier: no drop by 12-24.
+- **Revert:** `git revert` this commit.
+
 ### 2026-12-22 · 7:37 PM PT — 🗄 DB — redundant `idx_panini_sales_edition_sold` (118 MB) dropped (Claude Code cloud; Trevor: "Do it all and keep going")
 - **What:** `DROP INDEX CONCURRENTLY public.idx_panini_sales_edition_sold` via execute_sql at ~7:35 PM PT, recorded by the no-op migration `20261223033653_audit_20261222_drop_redundant_idx_panini_sales_edition_sold` (its header says ~7:40; the drop ran ~7:35). The cover index `idx_panini_sales_edition_sold_cover` (12-21 10:18 PM entry) has the same keys plus INCLUDE (sku, amount_usd).
 - **Checked first:** 0 constraints used it. It still took ~80k scans in 21 h (key-only reads that preferred the narrower index) against 1.13M on the cover index. Afterwards a key-only read is an Index Only Scan on the cover index: 13 buffers, 5 ms. Cover index valid.

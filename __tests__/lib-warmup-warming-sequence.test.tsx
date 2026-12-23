@@ -16,8 +16,8 @@ import React from "react"
 // plainly observable without inspecting a single response body:
 //
 //   • Does it fan out at all? (metered / slow connection, hidden tab)
-//   • WHICH collection does it warm? (URL segment, else last-visited)
-//   • Which surfaces exist for that collection? (packs is Top Shot + All Day only)
+//   • WHICH collection does it warm? (the URL's, or none)
+//   • Which surfaces does it leave to their own page? (the pack board)
 //
 // "On a 2g connection the provider issues ZERO requests" is a behavioural claim,
 // not a mock assertion — and it is the one that matters most to a real user,
@@ -27,7 +27,7 @@ import React from "react"
 // The sequence is scheduled through requestIdleCallback, so every test stubs it
 // to run synchronously; that is a scheduler, not the behaviour under test.
 
-import WarmupProvider from "@/lib/warmup/WarmupContext"
+import WarmupProvider, { REWARM_AFTER_MS } from "@/lib/warmup/WarmupContext"
 
 const OWNER_KEY = "0xbd94cade097e50ac"
 
@@ -149,14 +149,18 @@ describe("warming sequence — which collection it warms", () => {
     expect(urls).not.toContain("collection=nba-top-shot")
   })
 
-  it("falls back to the last-visited collection when the path has no collection segment", async () => {
-    // /dashboard, /insights, / — the first segment is not a collection slug, so
-    // the warmer must not hardcode Top Shot and warm the wrong surface.
-    window.localStorage.setItem("rpc_last_collection", "laliga-golazos")
-    await mountAt("/dashboard")
-    const urls = requested().join(" ")
-    expect(urls).toContain("collection=laliga-golazos")
-  })
+  // 2026-12-22 INVERTED: this pinned "falls back to the last-visited collection". That guess loaded the sniper feed,
+  // the packs and a Moments page beside /dashboard/packs' own reads (one took 30 s) for payloads that live 30 s.
+  it.each([["/dashboard"], ["/dashboard/packs"], ["/insights"], ["/"]])(
+    "warms no collection's data on %s, which has no collection in its URL",
+    async (path) => {
+      window.localStorage.setItem("rpc_last_collection", "laliga-golazos")
+      await mountAt(path)
+      await waitFor(() => expect(requested().some((u) => u.includes("/api/profile/saved-wallets"))).toBe(true))
+      await new Promise((r) => setTimeout(r, 20))
+      expect(requested().filter((u) => !/saved-wallets|\/api\/profile\/me|\/api\/auth/.test(u))).toEqual([])
+    },
+  )
 
   it("ignores a first segment that merely looks like a slug", async () => {
     await mountAt("/not-a-collection/whatever")
@@ -166,33 +170,45 @@ describe("warming sequence — which collection it warms", () => {
 })
 
 describe("warming sequence — which surfaces exist for that collection", () => {
-  // 2026-10-18 RE-PINNED: Golazos and Pinnacle moved here from the "does NOT
-  // warm" list — that list claimed /api/packs 400s for them, but the route has
-  // served both since 07-06/07 (lib/packs/pack-listing-collections.ts).
-  it.each([["nba-top-shot"], ["nfl-all-day"], ["laliga-golazos"], ["disney-pinnacle"]])(
-    "warms the packs surface for %s, which has one",
+  // 2026-12-22 INVERTED: this pinned that packs ARE warmed. The warmer stored one page of 500 under the board's own
+  // key, and the Packs page showed "500 of 3,299" as if it were the whole board.
+  it.each([["nba-top-shot"], ["nfl-all-day"], ["laliga-golazos"], ["disney-pinnacle"], ["ufc"]])(
+    "never puts a part of the pack board in the cache for %s",
     async (slug) => {
-      await mountAt(`/${slug}/collection`)
-      expect(requested().join(" ")).toContain(`/api/packs?collection=${slug}`)
-    },
-  )
-
-  // ⚠ UFC's registry slug is "ufc", NOT "ufc-strike" (lib/collections.ts). An
-  // unrecognised segment falls back to the last-visited collection, so the wrong
-  // slug here silently tests Top Shot instead — which is exactly what the
-  // paired positive assertion below catches.
-  it.each([["ufc"]])(
-    "does NOT warm packs for %s — that route 400s there",
-    async (slug) => {
-      // Warming a route that cannot serve this collection spends a request to
-      // cache an error. The skip is the behaviour; assert it by absence.
       await mountAt(`/${slug}/collection`)
       const urls = requested().join(" ")
-      expect(urls).not.toContain("/api/packs?collection=")
+      expect(urls).not.toContain("/api/packs")
       // ...while the collection-wide surfaces are still warmed.
       expect(urls).toContain(`/api/sniper-feed?collection=${slug}`)
     },
   )
+})
+
+describe("warming sequence — coming back to the tab", () => {
+  const back = () => document.dispatchEvent(new Event("visibilitychange"))
+  it("does not warm again within five minutes, and does after", async () => {
+    await mountAt("/ufc/sniper")
+    const feeds = () => requested().filter((u) => u.includes("/api/sniper-feed")).length
+    expect(feeds()).toBe(1)
+    const t0 = Date.now()
+    const now = vi.spyOn(Date, "now")
+    now.mockReturnValue(t0 + REWARM_AFTER_MS - 1_000)
+    back()
+    await Promise.resolve()
+    expect(feeds()).toBe(1)
+    now.mockReturnValue(t0 + REWARM_AFTER_MS + 1_000)
+    back()
+    await waitFor(() => expect(feeds()).toBe(2))
+  })
+
+  it("a tab that was hidden at load warms when it is first shown", async () => {
+    setHidden(true)
+    await mountAt("/ufc/sniper")
+    expect(requested()).toEqual([])
+    setHidden(false)
+    back()
+    await waitFor(() => expect(requested().some((u) => u.includes("/api/sniper-feed"))).toBe(true))
+  })
 })
 
 describe("warming sequence — per-wallet warmups", () => {
