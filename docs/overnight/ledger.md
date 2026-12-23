@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-23 · 8:12 AM PT — ⚡ edge — `compute-achievements` runs its independent reads together (the weekly run took 29.27 s for two owners against the 30 s cut)
+
+**Cowork cloud (Trevor 7:58 AM PT: "Keep going"); closes the open half of the night-audit handoff's item 2.**
+- **Cause, measured:** `profile_achievements` holds 2 owners. Timed in SQL, the larger owner's seven reads total ~2.4 s (the Legendary count is ~2 s cold; the rest are under 300 ms; 10,549 marketplace rows, 11 series). The 29 s was ~50 small PostgREST calls per owner at ~0.28 s each, one after another, plus a 200 ms pause per owner.
+- **Change (`supabase/functions/compute-achievements/index.ts`):** an owner's seven achievements are tasks awaited together; the per-series probes run together; owners run 3 at a time; the pause is gone. Unchanged: every read checks its error, a failed read skips its achievement, one failed series probe fails the whole series count, any error answers 500.
+- **Checks:** `deno check` + `deno lint` clean; Deno harness 129 passed; 74 test files that read edge functions (1,069 tests); 3 new pins in `__tests__/edge-compute-achievements.test.ts` (removing the failed-probe return turned one red); `tsc` 0, lint ratchet 0.
+- **Deploy:** `edge-fn-deploy.yml`, `function=compute-achievements`. **Watch:** the next run (Mon 12-28 7:00 AM PT, or a console test run) answers 200 well under 30 s and `profile_achievements.updated_at` moves for both owners. **Falsifier:** a 500 naming a statement timeout (the reads contending), or a duration over ~15 s.
+- **Revert:** `git revert` the function's commit, push, dispatch the workflow again.
+
 ### 2026-12-23 · 7:50 AM PT — 🗄 DB + ✉ email + 📄 docs — scratch table `zz_scratch_candy_split_probe` dropped; feedback 14298's "shipped" email sent
 
 **Cowork cloud, Trevor's second go-ahead 7:47 AM PT.**
