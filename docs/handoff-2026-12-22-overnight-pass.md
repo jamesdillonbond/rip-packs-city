@@ -190,3 +190,9 @@ The 6:39 AM PT warm fix (`20261222143625`) answered the measured case. There hav
 - **Shipped `20261223052142` / `…052327`:** a manual VACUUM plus `autovacuum_vacuum_insert_scale_factor = 0.02` on `sealed_price_snapshots`. Its last autovacuum was 12-14, and its index-only scans had been heap-fetching 13,456 of 13,788 rows. Buffers fell from 27.7k to 22.9k.
 - **Still open:** a cold call during a storage stall can still go past 10 s (one post-apply cold call read 1,706 blocks in 6.2 s). That cost is the fsync spell (SU-604983), not this function. No precompute was needed; revisit only if the monitor still files the tail outside a spell.
 - **Watch:** on the next filing, check whether the sealed board / launch-status timeouts fall outside an IO spell.
+
+## ~9:30 PM PT — alert board sweep (after the sealed ship)
+
+- **`candy-owner-cards-upstream-403` (high):** known since 12-14 (ledger 10:05 PM PT 12-14). candy.io has challenged every read since 12-13. 29 Solana big spenders are still unnamed, and nothing is written wrong. No action is possible from this egress.
+- **`ballerz-evm-read` (medium, NEW cause):** `evm.flowscan.io` has answered 403 to the 3:37 AM PT run on 12-21 and 12-22 (last ok 12-20, 17 holders). A one-off probe from the DB egress (pg_net, ~9:28 PM PT) got the same Cloudflare "Just a moment" page, so this is a challenge at the explorer for every egress, not a Vercel-IP block. The lane is honest: ok=false, `token_list_complete` 0, nothing retired.
+  - **Decision for a later session:** if it persists past ~12-27, re-read holders from the Flow EVM JSON-RPC instead: `ownerOf` over the 225-token supply, and `eth_getLogs` for the Seaport fills. That is a real rewrite of `lib/flow-items/evm.ts` for a collection that is `is_active=false`, so it was not built tonight.
