@@ -84,12 +84,14 @@ function classify(tx, wallet) {
   }
 }
 
-async function trace(wallet) {
+// `sample` is a parameter (2026-12-23) so candy-wallet-auto-review.mjs can read more transactions than a
+// hand trace does; the default is unchanged.
+export async function trace(wallet, sample = SAMPLE) {
   const { sigs, complete, rpc: rpcUsed, emptyOn } = await allSignatures(wallet)
   const times = sigs.map((s) => s.blockTime).filter(Boolean)
   // Sample evenly across the whole history, oldest included.
   const pick = []
-  const n = Math.min(SAMPLE, sigs.length)
+  const n = Math.min(sample, sigs.length)
   for (let i = 0; i < n; i++) pick.push(sigs[Math.floor((i * (sigs.length - 1)) / Math.max(1, n - 1))])
   const rows = []
   for (const s of pick) {
@@ -132,28 +134,31 @@ async function trace(wallet) {
   }
 }
 
-const wallets = process.argv.slice(2)
-if (wallets.length === 0) {
-  console.error("usage: candy-wallet-origin-trace.mjs <wallet> [...]")
-  process.exit(2)
-}
-const results = []
-for (const w of wallets) {
-  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(w)) { console.error(`not a base58 address: ${w}`); process.exit(2) }
-  try {
-    const r = await trace(w)
-    results.push(r)
-    console.log(JSON.stringify(r))
-  } catch (e) {
-    const r = { wallet: w, error: e instanceof Error ? e.message : String(e) }
-    results.push(r)
-    console.log(JSON.stringify(r))
+// Run only as a script: candy-wallet-auto-review.mjs imports trace() from this file (2026-12-23).
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop())) {
+  const wallets = process.argv.slice(2)
+  if (wallets.length === 0) {
+    console.error("usage: candy-wallet-origin-trace.mjs <wallet> [...]")
+    process.exit(2)
   }
+  const results = []
+  for (const w of wallets) {
+    if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(w)) { console.error(`not a base58 address: ${w}`); process.exit(2) }
+    try {
+      const r = await trace(w)
+      results.push(r)
+      console.log(JSON.stringify(r))
+    } catch (e) {
+      const r = { wallet: w, error: e instanceof Error ? e.message : String(e) }
+      results.push(r)
+      console.log(JSON.stringify(r))
+    }
+  }
+  console.log("\nwallet | sigs | first PT | span min | sampled | CreateV2 | Transfer | wallet signed | top fee payer")
+  for (const r of results) {
+    if (r.error) { console.log(`${r.wallet} | ERROR ${r.error}`); continue }
+    const top = Object.entries(r.fee_payers).sort((a, b) => b[1] - a[1])[0]
+    console.log(`${r.wallet} | ${r.signatures}${r.listing_complete ? "" : "+"} | ${r.first_pt} | ${r.span_min} | ${r.sampled} | ${r.create_txs} | ${r.transfer_txs} | ${r.wallet_signed_txs} | ${top ? `${top[0]} ×${top[1]}` : "-"}`)
+  }
+  if (results.some((r) => r.error)) process.exit(1)
 }
-console.log("\nwallet | sigs | first PT | span min | sampled | CreateV2 | Transfer | wallet signed | top fee payer")
-for (const r of results) {
-  if (r.error) { console.log(`${r.wallet} | ERROR ${r.error}`); continue }
-  const top = Object.entries(r.fee_payers).sort((a, b) => b[1] - a[1])[0]
-  console.log(`${r.wallet} | ${r.signatures}${r.listing_complete ? "" : "+"} | ${r.first_pt} | ${r.span_min} | ${r.sampled} | ${r.create_txs} | ${r.transfer_txs} | ${r.wallet_signed_txs} | ${top ? `${top[0]} ×${top[1]}` : "-"}`)
-}
-if (results.some((r) => r.error)) process.exit(1)

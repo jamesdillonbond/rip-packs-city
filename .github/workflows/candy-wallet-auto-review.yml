@@ -1,0 +1,114 @@
+name: Candy wallet auto-review
+
+# 2026-12-23 (Cowork cloud; Trevor 11:29 AM PT "Yes do it all"). The trust arm
+# `candy_house_wallet_candidates` flags any Candy wallet that gained 500+ census rows in a week with
+# no market activity. Candy's legacy-migration batches trip it every few days (15 wallets in four hand
+# reviews, 12-11 to 12-23), each one the same on-chain finding: Core CreateV2 mints into the wallet,
+# Candy's fee payer, nothing signed by the wallet. scripts/candy-wallet-auto-review.mjs runs that trace
+# for every current candidate and writes a `collector` review ONLY when every condition holds; any
+# other wallet is left flagged for a person, and it never writes a `candy_house` verdict or an
+# exclusion. Public Solana RPCs for the trace; Supabase for the candidate list and the review row.
+#
+# Twice a day, 22 minutes after the detector (pg_cron rpc-candy-house-wallet-candidates, 03:49 and
+# 15:49 UTC = 7:49 AM / 7:49 PM PST), so a batch is reviewed in the run after the one that flags it
+# and the detector's NEXT run retires the row. GitHub may deliver a scheduled run late or not at all:
+# then the candidate simply stays flagged, which is the state before this workflow existed.
+# A scheduled run and a plain manual run behave the same (both write). Controls: give `wallets`
+# (judged, never written) or tick `dry_run`.
+
+on:
+  schedule:
+    - cron: '11-11 4,16 * * *'
+  workflow_dispatch:
+    inputs:
+      wallets:
+        description: "Control run: judge these base58 wallets (space-separated) and write nothing"
+        required: false
+        type: string
+        default: ""
+      dry_run:
+        description: "Judge the current candidates but write nothing"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: candy-wallet-auto-review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    # 12 wallets x (listing + 48 transactions at ~0.6 s) is about 8 min; npm ci about 1.
+    timeout-minutes: 30
+    steps:
+      # ⭐ REPO-WIDE SCHEDULER HEARTBEAT (2026-12-02). One `gha-schedule-heartbeat`
+      # row per run, tagged with the trigger, read by the pg_cron watchdog
+      # `rpc_gha_schedule_watchdog()` (migration audit_20261202_gha_watchdog_reads_
+      # a_repo_wide_heartbeat). GitHub now delivers each scheduled workflow only
+      # ~2x/day, so "is the scheduler delivering" must be sampled across MANY
+      # workflows, not two. Never fails the job. Guard:
+      # __tests__/gha-schedule-watchdog-covers-every-tagged-heartbeat.test.ts
+      - name: Scheduler heartbeat (which trigger delivered this run)
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          WORKFLOW: ${{ github.workflow }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::warning::No Supabase credentials on this runner — no scheduler heartbeat was written."
+            exit 0
+          fi
+          STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ) || STARTED=""
+          WF=$(printf '%s' "${WORKFLOW:-unknown}" | tr -d '"\\') || WF="unknown"
+          # rows_* NULL, not 0: a heartbeat measures nothing.
+          PAYLOAD=$(printf '{"p_pipeline":"gha-schedule-heartbeat","p_started_at":"%s","p_rows_found":null,"p_rows_written":null,"p_rows_skipped":null,"p_ok":true,"p_error":null,"p_collection_slug":null,"p_cursor_before":null,"p_cursor_after":null,"p_extra":{"source":"github-actions","event":"%s","workflow":"%s","run_id":"%s","run_attempt":"%s"}}' "$STARTED" "${EVENT:-unknown}" "$WF" "$RUN_ID" "$RUN_ATTEMPT") || PAYLOAD=""
+          RESP=$(curl -s --max-time 20 -X POST "$SUPABASE_URL/rest/v1/rpc/log_pipeline_run" \
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_KEY" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD" \
+            -w "\n%{http_code}") || RESP=""
+          CODE=$(printf '%s' "$RESP" | tail -1) || CODE=""
+          case "$CODE" in
+            2*) echo "gha-schedule-heartbeat written (HTTP $CODE)" ;;
+            *)  echo "::warning::gha-schedule-heartbeat NOT written (HTTP ${CODE:-none})" ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Review the candidates
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          WALLETS: ${{ inputs.wallets }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ -n "${WALLETS:-}" ]; then
+            if ! printf '%s' "$WALLETS" | grep -Eq '^[1-9A-HJ-NP-Za-km-z ]+$'; then
+              echo "::error::wallets must be base58 addresses separated by spaces"
+              exit 2
+            fi
+            # shellcheck disable=SC2086
+            node scripts/candy-wallet-auto-review.mjs --wallets $WALLETS
+            exit 0
+          fi
+          if [ -z "${NEXT_PUBLIC_SUPABASE_URL:-}" ] || [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "::error::Supabase secrets not configured"; exit 2
+          fi
+          if [ "${DRY_RUN:-false}" = "true" ]; then
+            node scripts/candy-wallet-auto-review.mjs
+          else
+            node scripts/candy-wallet-auto-review.mjs --apply
+          fi
