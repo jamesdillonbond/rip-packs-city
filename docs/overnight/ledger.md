@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 ~10:30 PM PT — ingest-tcgcsv-sealed: `?all_eras=1` opt-in (walk every dated set as on a Sunday) for a one-off scanner catalogue fill
+- **Code + edge deploy:** `walkAllEras = isSunday || ?all_eras=1`, behind the same cron gate; the scheduled job never passes it, so nightly behaviour is unchanged. Deployed via edge-fn-deploy.yml. Revert: revert this commit and redeploy the function.
+
 ### 2026-12-22 · 10:29 PM PT — ⏱ cron-job.org — `RPC Apply FMV Haircut` moved from 2:35 PM to 11:35 AM PT (Cowork cloud, attended: Trevor "Do it")
 - **Change:** job 7593344, `35 22 * * *` → `35 19 * * *` UTC. URL, method, headers and the "notify me when disabled" box untouched. Jobs LIST page reads next execution 12-23 11:35:00 AM.
 - **Why:** the 2:35 PM slot sits in the afternoon IO spell; the run failed 12-19 and 12-21 on upstream timeouts and skipped legs. This closes the 8:37 PM PT steer in `focus.md`, removed.
