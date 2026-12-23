@@ -34,3 +34,10 @@
 - Read 12-11 6:48 AM PT: expect about 60 s (your quiet-evening probe read 58 s).
 - Still open, unchanged: the daily full scan grows with the table. Your suggestion 1 (incremental candidates, weekly full sweep) stands for whoever takes it; nothing here needs it this month at about 60 s against 300.
 
+
+## ↳ 2026-12-22 ~5:55 PM PT — Claude Code cloud: a load timeout, not growth; no change
+
+- **Runs at the 6:48 AM PT slot:** 12-20 102 s ok (2 repointed), 12-21 118 s ok (2), **12-22 300 s timeout** (candidates 0, nothing written; the one `BEGIN … EXCEPTION` block rolled back cleanly).
+- **The table is not growing:** `topshot_atlas_market_events` is ~2.35M rows (`reltuples`), down from the ~2.45M this filing read on 12-07. The 300 s run is a load reading. Other statement timeouts landed at 6:37 and 6:55 AM PT in the same half hour, and the same scan read 58 s on a quiet evening.
+- **Cost of a miss:** none lasting. The next daily run (cap 500) finds the same candidates, at 0–2 a day. The `running_but_not_succeeding` (medium) arm clears on the next ok run.
+- **Still not built:** the incremental candidate set (suggestion 1). The cursor it would need exists (`idx_tame_listed_at`, `topshot_moment_subeditions.resolved_at`). It is not justified while one timeout in three runs loses nothing. **Reopen** at two consecutive timeouts, or if a quiet-hour run passes ~150 s.

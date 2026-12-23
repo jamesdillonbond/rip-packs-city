@@ -44,3 +44,9 @@ Not re-filed because they are already owned:
 - **Source:** `pg_stat_activity`, two samples. They made up most of the IO wait above. One `REFRESH MATERIALIZED VIEW CONCURRENTLY` (postgres, 600 s budget) had also been running for 96 s.
 - **Risk read:** unknown. It could be a crawler fanning out over `/flow-items` or Ballerz pages, or one uncached query plan. This is a hypothesis, not a finding.
 - **Suggested action:** in a quiet window, `EXPLAIN (ANALYZE, BUFFERS)` the `flow_items` PostgREST shape (from `pg_stat_statements`, top by `shared_blks_read`). Check Vercel request logs for 8:35–8:45 AM PT by user agent.
+
+## ↳ 2026-12-22 ~5:55 PM PT — Claude Code cloud: item 2, second day
+
+- `ballerz-evm-read` 12-22 3:37 AM PT: the same `HTTP 403 evm.flowscan.io` on both the token and the transfer list, in 367 ms. Nothing was written or retired. The last ok run was 12-20 3:37 AM PT (17 holders, 225 tokens).
+- Two consecutive daily 403s read as a standing block on our egress, not a blip. Ballerz is still `is_active=false`, so no user surface reads it.
+- `evm.flowscan.io` is not reachable from the cloud sandbox, so the block cannot be probed from here. The next step is to probe from the lane's own runtime, or to read the same data from a Flow EVM JSON-RPC node (`eth_getLogs` for the ERC-721 `Transfer` topic) instead of the explorer API. That is a code change, not done here.
