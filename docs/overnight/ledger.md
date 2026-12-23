@@ -12,6 +12,17 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-23 · 8:50 AM PT — 🗄 DB — `get_team_checklist_progress` reads ownership per team edition: 44,600 → 11,500 blocks a call for a 20k-Moment wallet (My Teams "Checklist count unavailable" after a deploy)
+
+**Cowork cloud (Trevor 8:29 AM PT: "Keep going"); night-audit handoff item 6.**
+- **Measured cause:** `EXPLAIN (ANALYZE, BUFFERS)` on one call for the largest saved Top Shot wallet: 44,596 blocks for the Trail Blazers (30,615 read from disk, **9.1 s** against the page's 5 s bound and the function's own 8 s `statement_timeout`), 43,151 for the Celtics when warm. The generic arm's `owned_keys` grouped EVERY held row of the collection with `bool_or(is_locked)`; no index carries `is_locked`, so each row was a heap fetch, on every team card.
+- **Migration `20261223163656`** (`audit_20261223_team_checklist_progress_reads_ownership_per_team_edition`): `owned_keys` removed from the generic arm; `joined` probes `wallet_moments_cache` once per team edition through `(wallet_address, collection_id, edition_key)`. Pinnacle arms unchanged. Applied as an md5-asserted splice (`12cc2f18…` → `a5d5480f…`, checked before and after); the file carries the body verbatim. `proconfig` and the ACL (postgres, service_role) unchanged; security invariants 0 rows.
+- **Equivalence, on production in a self-aborting transaction** (old vs a renamed copy of the new body): 192 (team, scope, wallet) pairs across Top Shot, All Day, Golazos, Candy and Panini, 90 with owned > 0, **0 differences**.
+- **After, live:** Trail Blazers 11,465 blocks (1,764 read, 0.94 s cold), Celtics 10,421, Pistons 8,433, Jazz 7,859.
+- **Three-file discipline:** pin `supabase/tests/get_team_checklist.sql` re-pinned verbatim (passes on a scratch Postgres; the old pin passes too, as the control) and `db-invariants-drift-guard` repointed. ⚠ **Gap, not new:** that pin exercises only the Pinnacle arms of this function; the generic arm has no fixture test, so the production comparison above is its evidence.
+- **Not changed (same whole-wallet read, measured or likely):** `get_team_series_checklists` (27,351 blocks for the same wallet), `get_team_checklist`, the player pair.
+- **Watch:** no `[my-teams] team card progress bound` line in Vercel on the first view after the next deploy. **Revert:** re-apply the function's DDL from `supabase/migrations/20261124015000_…_pinnacle_franchise_checklist_cost_caps_asks_at_3x_fmv.sql`.
+
 ### 2026-12-23 · 8:12 AM PT — ⚡ edge — `compute-achievements` runs its independent reads together (the weekly run took 29.27 s for two owners against the 30 s cut)
 
 **Cowork cloud (Trevor 7:58 AM PT: "Keep going"); closes the open half of the night-audit handoff's item 2.**
