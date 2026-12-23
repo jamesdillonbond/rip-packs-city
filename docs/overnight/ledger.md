@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 ~10:24 PM PT — scanner catalogue re-walk done; temp job 1069 removed
+- All four games `done` for snapshot 2026-12-22, 0 failed ticks. `tcg_singles` now: pokemon 3,228 · one_piece 3,409 · lorcana 2,023 · riftbound 1,815, every row with a set code (was pokemon only, 0 codes). `match_tcg_card` exact-set hit confirmed for one card per game. Job 1069 unscheduled (0 rows left). Cards older than two years still arrive Sunday 12-27.
+
 ### 2026-12-22 · 10:12 PM PT — ⚡ code — Collection tab follow-up: a re-sort skips the wallet totals; ESLint ratchet green (Cowork cloud, attended: Trevor "Keep going")
 - **Live check of the entry below:** his Top Shot tab loaded all 16,264 Moments in 83 requests over 163 s (was ~326). A sort after that restarted in the new order and kept loading; its page 1 took 10.6 s, so a re-sort now sends `totals=0` too: re-ordering cannot change the total or the stats.
 - **Red CI on `977ebccd` was mine:** a comment between `eslint-disable-next-line` and the dependency array switched the exemption off (`exhaustive-deps` 16 → 17). Moved; back to 16.
