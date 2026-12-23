@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 11:24 PM PT — ⚡ code + 🗄 DB + 📄 docs — clearing a filter reloads the list it narrowed; `wallet_chain_history` vacuums itself; thread closed (claude.ai cloud chat, attended: Trevor "make sure you've updated any relevant documentation … before I archive")
+- **Filter defect:** a list read while a player / series / tier filter was on (any sort with the filter on) held only those rows, so clearing the filter still showed only them. Later pages also re-read the CURRENT filter, so a filter changed mid-list mixed two lists' offsets. The list now remembers the filters it was read with, and reads again when one of those changes. Planted defect red.
+- **DB `20261223072339`:** `autovacuum_vacuum_insert_scale_factor = 0.02` on `wallet_chain_history`. Closes the 12-21 watch "vacuum it after the January Dune load".
+- **Docs:** `database.md` (last section), `architecture-notes.md` (offset pages), `sessions/2026-12.md`.
+- **Open watches, read by the scheduled task "RPC: wallet speed + haircut slot check (12-23)"** at 7:38 PM PT 12-23. Baselines at 11:23 PM PT 12-22 (pgss calls / blocks): page `2369176666366945652` 47,350 / 1,302,531,010; total `9092363928186672745` 46,174 / 2,134,793,106; stats `1005423195462335943` 63,108 / 178,874,599; summary `-7566384675977207439` 9,118 / 407,707,693; sniper (3 statements) 29,269 calls, against 29,170 at 7:38 PM PT.
+- **Revert:** `git revert` this commit (by message); the migration's Revert line.
+
 ### 2026-12-22 ~10:53 PM PT — scanner all-era pass done; temp job 1070 removed
 - All four `done`, 0 failed ticks; job 1070 unscheduled (0 left). `tcg_singles`: pokemon 27,861 (back to 1999; 26,940 with a set code — WotC-era sets print none) · one_piece 7,662 · lorcana 3,652 (both back to 2022 launch) · riftbound 1,815. Check: "4/102" now offers Base Set, Shadowless, Celebrations and 30th Celebration Charizards.
 

@@ -90,6 +90,10 @@ vi.mock("@/components/collection/CollectionFilterBar", () => ({
         onClick={() => (p.dispatchView as (a: unknown) => void)({ type: "SET", field: "playerFilter", value: "Damian Lillard" })}
       />
       <button
+        data-testid="clear-player-filter"
+        onClick={() => (p.dispatchView as (a: unknown) => void)({ type: "SET", field: "playerFilter", value: "all" })}
+      />
+      <button
         data-testid="set-rarity-filter"
         onClick={() => (p.dispatchView as (a: unknown) => void)({ type: "SET", field: "rarityFilter", value: "RARE" })}
       />
@@ -784,6 +788,36 @@ describe("CollectionTabClient — results and pagination", () => {
       fireEvent.click(screen.getByTestId("toggle-sort"))
       await settleAll()
       expect([...shown()].sort()).toEqual(asc)
+    })
+
+    it("clearing a filter the list was READ with reads the whole wallet again", async () => {
+      // Filter to a player, then sort: the sort's read is scoped to him. Clearing the filter used to leave only his rows.
+      const reads = serveWallet()
+      render(<CollectionTabClient />)
+      await settleAll()
+      fireEvent.click(screen.getByTestId("set-player-filter"))
+      fireEvent.click(screen.getByTestId("toggle-sort"))
+      let before = reads.length
+      await settleAll()
+      // Every page of one list carries the same scope, or its offsets count a different list.
+      expect(reads.slice(before - 1).every((q) => q.get("player") === "Damian Lillard")).toBe(true)
+      before = reads.length
+      fireEvent.click(screen.getByTestId("clear-player-filter"))
+      await settleAll()
+      const after = reads.slice(before)
+      expect(after[0]?.get("page")).toBe("1")
+      expect(after.every((q) => !q.has("player"))).toBe(true)
+      expect([...shown()].sort()).toEqual(asc)
+    })
+
+    it("a filter picked on a whole list is applied on screen, without reading the wallet again", async () => {
+      const reads = serveWallet()
+      render(<CollectionTabClient />)
+      await untilMidLoad()
+      fireEvent.click(screen.getByTestId("set-player-filter"))
+      await settleAll()
+      expect(reads.filter((q) => q.get("limit") === "50").length).toBe(1)
+      expect(reads.every((q) => !q.has("player"))).toBe(true)
     })
 
     it("a background reload of page 1 (new Moments found) does not leave a gap", async () => {

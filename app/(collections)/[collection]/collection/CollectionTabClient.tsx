@@ -756,6 +756,22 @@ function WalletMomentsBody() {
   // @/lib/collection/server-moment (extracted for unit testing). The mapper
   // takes collectionObj?.sport as a param since it was the only closed-over value.
 
+  // The filters the server applies to the list (the rest are applied to the loaded rows).
+  const listScopeRef = useRef<Record<string, string>>({})
+  function viewScope(): Record<string, string> {
+    const scope: Record<string, string> = {}
+    if (view.playerFilter !== "all") scope.player = view.playerFilter
+    if (view.seriesFilter !== "all") {
+      // Convert display label back to series number (dynamic collection_series
+      // data first, Top Shot hardcoded-label fallback second).
+      const sn = resolveSeriesParam(view.seriesFilter, collectionSeriesOptions)
+      if (sn) scope.series = sn
+    }
+    if (view.rarityFilter !== "all") scope.tier = view.rarityFilter
+    if (collectionSlug === "candy-mlb" && candyBrandRef.current) scope.property = candyBrandRef.current
+    return scope
+  }
+
   // `fresh`: the caller KNOWS the list changed (new Moments were just found), so neither the 30 s warm copy nor the
   // browser's 30 s copy may answer; either one is the list from before the change.
   async function fetchPaginatedMoments(wallet: string, page: number, sort: string, append: boolean, fresh = false, totals = !append) {
@@ -766,16 +782,10 @@ function WalletMomentsBody() {
       sortBy: sort,
       collection: collectionSlug,
     })
-    // Apply active filters to server query
-    if (view.playerFilter !== "all") params.set("player", view.playerFilter)
-    if (view.seriesFilter !== "all") {
-      // Convert display label back to series number (dynamic collection_series
-      // data first, Top Shot hardcoded-label fallback second).
-      const sn = resolveSeriesParam(view.seriesFilter, collectionSeriesOptions)
-      if (sn) params.set("series", sn)
-    }
-    if (view.rarityFilter !== "all") params.set("tier", view.rarityFilter)
-    if (collectionSlug === "candy-mlb" && candyBrandRef.current) params.set("property", candyBrandRef.current)
+    // A page-1 read sets the list's scope; every later page of that list must use the same one, or its offsets count
+    // a different list.
+    if (!append) listScopeRef.current = viewScope()
+    for (const [k, v] of Object.entries(listScopeRef.current)) params.set(k, v)
     // The wallet's total and acquisition stats come with a search's page 1; a later page or a re-sort would only
     // recompute the same numbers, and an answer without them leaves the ones on screen alone.
     if (!totals) params.set("totals", "0")
@@ -1353,6 +1363,8 @@ function WalletMomentsBody() {
     // appendUniqueRows drops them. Phones load everything too, because the filters read only loaded rows.
     const PAGES_PER_CHUNK = 4
 
+    const scope = listScopeRef.current
+
     async function autoPaginate() {
       setLoadingMore(true)
       let currentPage = paginatedPage
@@ -1369,13 +1381,7 @@ function WalletMomentsBody() {
             collection: collectionSlug,
             totals: "0",
           })
-          if (view.playerFilter !== "all") params.set("player", view.playerFilter)
-          if (view.seriesFilter !== "all") {
-            const sn = resolveSeriesParam(view.seriesFilter, collectionSeriesOptions)
-            if (sn) params.set("series", sn)
-          }
-          if (view.rarityFilter !== "all") params.set("tier", view.rarityFilter)
-          if (collectionSlug === "candy-mlb" && candyBrandRef.current) params.set("property", candyBrandRef.current)
+          for (const [k, v] of Object.entries(scope)) params.set(k, v)
           const res = await fetch("/api/collection-moments?" + params.toString())
           if (!res.ok) break
           const json = await res.json()
@@ -1417,6 +1423,23 @@ function WalletMomentsBody() {
     // on and append the OLD order, then report "All N loaded" with rows missing), and clearing it starts the new one.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasSearched, activeWallet, paginatedTotalPages, loading, listGeneration])
+
+  // 2026-12-22: filters are saved per collection and sent with the first read, so a list opened under a saved "LeBron
+  // James" held only his rows, and clearing the filter still showed only those. When a filter the LIST was read with
+  // changes, read the list again. A list read without one already holds everything and is filtered on screen.
+  useEffect(function() {
+    if (!hasSearched || !activeWallet || loading) return
+    const want = viewScope()
+    if (["player", "series", "tier"].every(function(k) { return !(k in listScopeRef.current) || listScopeRef.current[k] === want[k] })) return
+    setRows([])
+    setPaginatedPage(0)
+    setBadgesPartial(false)
+    setLoading(true)
+    fetchPaginatedMoments(activeWallet, 1, serverSortBy, false, false, false)
+      .catch(function(err) { setError(err instanceof Error ? err.message : "Filter failed") })
+      .finally(function() { setLoading(false) })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.playerFilter, view.seriesFilter, view.rarityFilter, hasSearched, activeWallet, loading])
 
   async function handleSearch() {
     const raw = input.trim()
