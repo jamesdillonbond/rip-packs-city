@@ -33,6 +33,13 @@ describe("CardScanner", () => {
     expect((screen.getByRole("button", { name: "Add to my profile" }) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByTestId("scan-claim-soon")).toBeTruthy()
   })
+  it("a look-alike match says what it read and asks for a picture check", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, cards: [card({ set_match: false, fuzzy: true, matched: { number: "156/152" } })] }), { status: 200 })))
+    render(<CardScanner />)
+    typeAndFind("156/152")
+    await waitFor(() => expect(screen.getByTestId("scan-fuzzy").textContent).toContain("“156/152”"))
+    expect(screen.getByTestId("scan-fuzzy").textContent).toContain("check the picture")
+  })
   it("a clean read with no match says what it read — not an error", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, cards: [] }), { status: 200 })))
     render(<CardScanner />)

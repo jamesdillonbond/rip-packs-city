@@ -27,6 +27,8 @@ type Card = {
   market_usd: number | null
   priced_on: string | null
   set_match: boolean
+  fuzzy?: boolean
+  matched?: { number: string }
 }
 type Lookup =
   | { state: "idle" }
@@ -234,9 +236,15 @@ export default function CardScanner() {
         ) : null}
         {lookup.state === "done" && lookup.cards.length > 0 ? (
           <>
-            <p style={{ ...muted, marginBottom: 8 }}>
-              {lookup.cards.length === 1 ? "This card matches." : `${lookup.cards.length} cards carry that number — tap yours.`}
-            </p>
+            {lookup.cards.some((c) => c.fuzzy) ? (
+              <p data-testid="scan-fuzzy" style={{ ...muted, marginBottom: 8, color: "var(--rpc-text-secondary)" }}>
+                We read &ldquo;{lookup.cards[0].matched?.number}&rdquo;, which matches no card exactly. These are the closest — check the picture is your card.
+              </p>
+            ) : (
+              <p style={{ ...muted, marginBottom: 8 }}>
+                {lookup.cards.length === 1 ? "This card matches." : `${lookup.cards.length} cards carry that number — tap yours.`}
+              </p>
+            )}
             <ul data-testid="scan-cards" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
               {lookup.cards.map((c) => (
                 <li key={c.single_id}>

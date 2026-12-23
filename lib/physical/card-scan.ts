@@ -19,7 +19,7 @@ export type ScanCandidate = {
   game: ScanGame | null // null = any game
   setCode: string | null
   number: string // as it should match tcg_singles.card_number (normalised by numberKey on both sides)
-  how: "one_piece" | "set_en" | "lorcana" | "set_code" | "special" | "number_only"
+  how: "one_piece" | "set_en" | "lorcana" | "set_code" | "special" | "number_only" | "slash_guess"
 }
 
 /** OCR digit confusions, applied only inside digit positions. */
@@ -76,5 +76,37 @@ export function parseCardText(raw: string, gameHint?: ScanGame | null): ScanCand
     if (!/^\d+$/.test(a) || !/^\d+$/.test(b) || Number(b) === 0) continue
     push({ game: null, setCode: null, number: `${a}/${b}`, how: "number_only" })
   }
+  // Last resort: a slash OCR'd as 7 or 1 ("0397182" for "039/182"), only when nothing above found a number.
+  if (out.length === 0) {
+    for (const m of text.matchAll(/(?<![0-9])([0-9]{3})[71]([0-9]{3})(?![0-9])/g)) {
+      push({ game: null, setCode: null, number: `${m[1]}/${m[2]}`, how: "slash_guess" })
+    }
+  }
   return out.slice(0, 6)
+}
+
+/**
+ * Measured 2026-12-22 on real card images: OCR reads the card number right far more often than the set TOTAL
+ * ("156/182" → "156/152", "170/182" → "170/752"). The total is a set size, so when an exact read matches nothing the
+ * route retries the total's look-alike variants (at most two swaps from the confusion pairs below) and the catalogue
+ * keeps only totals that exist. The numerator is never varied: a wrong numerator would be a different card in the
+ * same set, which a picture check could miss. Up to 40 variants, the read itself excluded.
+ */
+const CONFUSABLE: Record<string, string> = { "0": "86", "1": "7", "2": "7", "3": "8", "5": "86", "6": "58", "7": "12", "8": "3560" }
+export function confusableNumbers(number: string, max = 40): string[] {
+  const m = number.match(/^(\d{1,3})\/(\d{2,3})$/)
+  if (!m) return []
+  const [, a, b] = m
+  const out = new Set<string>()
+  const one = (s: string) => {
+    const r: string[] = []
+    for (let i = 0; i < s.length; i++) for (const c of CONFUSABLE[s[i]] ?? "") r.push(s.slice(0, i) + c + s.slice(i + 1))
+    return r
+  }
+  for (const v1 of one(b)) {
+    out.add(`${a}/${v1}`)
+    for (const v2 of one(v1)) if (v2 !== b) out.add(`${a}/${v2}`)
+  }
+  out.delete(number)
+  return [...out].slice(0, max)
 }

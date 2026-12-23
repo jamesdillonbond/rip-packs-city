@@ -52,6 +52,21 @@ describe("scan-match route", () => {
     expect(rpc.mock.calls[0][1]).toEqual({ p_game: "pokemon", p_set_code: "SSP", p_number: "122/191", p_limit: 12 })
     expect(body.cards[0]).toMatchObject({ single_id: "a", market_usd: 1.5, set_match: true })
   })
+  it("no exact match → one retry with the total's look-alikes, flagged fuzzy", async () => {
+    process.env.PHYSICAL_SCAN = "1"
+    bump.mockResolvedValue({ allowed: true })
+    rpc.mockImplementation(async (fn: string) => (fn === "match_tcg_card_any" ? { data: [row({ single_id: "t", card_number: "156/182" })], error: null } : { data: [], error: null }))
+    const body = await (await get("?q=156/152")).json()
+    const anyCall = rpc.mock.calls.find((c) => c[0] === "match_tcg_card_any")!
+    expect(anyCall[1].p_numbers).toContain("156/182")
+    expect(body.cards[0]).toMatchObject({ single_id: "t", fuzzy: true, matched: { number: "156/152" } })
+  })
+  it("a failed retry read is an error status too", async () => {
+    process.env.PHYSICAL_SCAN = "1"
+    bump.mockResolvedValue({ allowed: true })
+    rpc.mockImplementation(async (fn: string) => (fn === "match_tcg_card_any" ? { data: null, error: { message: "boom" } } : { data: [], error: null }))
+    expect((await get("?q=156/152")).status).toBeGreaterThanOrEqual(500)
+  })
   it("a clean read with no match is ok with an empty list and the parsed line echoed", async () => {
     process.env.PHYSICAL_SCAN = "1"
     bump.mockResolvedValue({ allowed: true })

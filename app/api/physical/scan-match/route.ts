@@ -18,7 +18,7 @@ import { apiErrorResponse } from "@/lib/api-error"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { anonIpKey, bumpAnonRates } from "@/lib/abuse/anon-rate"
 import { physicalScanEnabled } from "@/lib/physical/flags"
-import { parseCardText, SCAN_GAMES, type ScanCandidate, type ScanGame } from "@/lib/physical/card-scan"
+import { confusableNumbers, parseCardText, SCAN_GAMES, type ScanCandidate, type ScanGame } from "@/lib/physical/card-scan"
 
 export const dynamic = "force-dynamic"
 const NO_STORE = { "Cache-Control": "no-store" }
@@ -38,6 +38,8 @@ export type ScanCard = {
   priced_on: string | null
   set_match: boolean
   matched: ScanCandidate
+  /** True when the card was found only by varying the read's set total (OCR look-alikes); the page asks for a check. */
+  fuzzy: boolean
 }
 
 const num = (v: unknown): number | null => {
@@ -107,10 +109,54 @@ export async function GET(req: NextRequest) {
         priced_on: typeof r.priced_on === "string" ? r.priced_on.slice(0, 10) : null,
         set_match: r.set_match === true,
         matched: c,
+        fuzzy: false,
       })
     }
     // A set-code hit is the card; stop before number-only candidates bury it under other sets.
     if (cards.some((x) => x.set_match)) break
+  }
+
+  // Second try: nothing matched the read exactly, so vary the set total (see confusableNumbers) for the first
+  // card-number candidate. Results are flagged fuzzy so the page says what it read and asks for a picture check.
+  const base = parsed.find((c) => /^\d{1,3}\/\d{2,3}$/.test(c.number))
+  if (cards.length === 0 && base) {
+    const variants = confusableNumbers(base.number)
+    if (variants.length > 0) {
+      let res: { data: unknown; error: unknown }
+      try {
+        res = await withBoardBudget(
+          Promise.resolve(supabaseAdmin.rpc("match_tcg_card_any", { p_game: base.game, p_numbers: variants, p_limit: 12 })) as Promise<{ data: unknown; error: unknown }>,
+          "physical_scan_match_any",
+          8_000,
+          "physical/",
+        )
+      } catch (e) {
+        return apiErrorResponse(e, "api/physical/scan-match", "Card lookup failed. Try again.")
+      }
+      if (res.error) return apiErrorResponse(res.error, "api/physical/scan-match", "Card lookup failed. Try again.")
+      for (const r of (Array.isArray(res.data) ? res.data : []) as Record<string, unknown>[]) {
+        const id = String(r.single_id ?? "")
+        if (!id || seen.has(id)) continue
+        seen.add(id)
+        cards.push({
+          single_id: id,
+          game: String(r.game ?? ""),
+          set_name: String(r.set_name ?? ""),
+          set_code: typeof r.set_code === "string" ? r.set_code : null,
+          released_on: typeof r.released_on === "string" ? r.released_on.slice(0, 10) : null,
+          name: String(r.name ?? ""),
+          card_number: typeof r.card_number === "string" ? r.card_number : null,
+          rarity: typeof r.rarity === "string" ? r.rarity : null,
+          image_url: typeof r.image_url === "string" ? r.image_url : null,
+          tcgplayer_url: typeof r.tcgplayer_url === "string" ? r.tcgplayer_url : null,
+          market_usd: num(r.market_usd),
+          priced_on: typeof r.priced_on === "string" ? r.priced_on.slice(0, 10) : null,
+          set_match: false,
+          matched: base,
+          fuzzy: true,
+        })
+      }
+    }
   }
   return NextResponse.json({ ok: true, parsed, cards: cards.slice(0, 24) }, { headers: NO_STORE })
 }

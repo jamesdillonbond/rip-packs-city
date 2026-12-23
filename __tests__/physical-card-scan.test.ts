@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { numberKey, parseCardText } from "@/lib/physical/card-scan"
+import { confusableNumbers, numberKey, parseCardText } from "@/lib/physical/card-scan"
 
 // 2026-12-22 card scanner: the printed identity line → match candidates. Examples are the real formats read from
 // TCGCSV that day (Surging Sparks SSP 122/191, Romance Dawn OP01-002, The First Chapter 158/204 set "1", Origins OGN 001/298).
@@ -54,5 +54,20 @@ describe("the build ships the OCR engine (2026-12-22)", () => {
     expect(pkg.scripts.build).toMatch(/^node scripts\/physical\/copy-ocr-assets\.mjs && next build$/)
     expect(pkg.scripts.dev).toMatch(/^node scripts\/physical\/copy-ocr-assets\.mjs && next dev/)
     expect(pkg.scripts.prebuild).toBeUndefined()
+  })
+})
+
+describe("OCR misreads measured on real cards (2026-12-22)", () => {
+  it("the set total's look-alikes include the real total, within two swaps; the numerator is never varied", () => {
+    expect(confusableNumbers("156/152")).toContain("156/182")
+    expect(confusableNumbers("170/752")).toContain("170/182")
+    expect(confusableNumbers("156/152").every((n) => n.startsWith("156/"))).toBe(true)
+    expect(confusableNumbers("156/152")).not.toContain("156/152")
+    expect(confusableNumbers("156/152").length).toBeLessThanOrEqual(40)
+    expect(confusableNumbers("OP01-002")).toEqual([])
+  })
+  it("a slash read as 7 is a last-resort guess, only when nothing else was found", () => {
+    expect(parseCardText("IEE 0397152 M")).toEqual([{ game: null, setCode: null, number: "039/152", how: "slash_guess" }])
+    expect(parseCardText("1234567 and 4/102").every((c) => c.how !== "slash_guess")).toBe(true)
   })
 })
