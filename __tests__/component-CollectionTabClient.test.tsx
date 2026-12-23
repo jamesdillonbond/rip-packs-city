@@ -771,6 +771,8 @@ describe("CollectionTabClient — results and pagination", () => {
       const before = reads.length
       await settleAll()
       expect(new Set(reads.slice(before).map((q) => q.get("sortBy")))).toEqual(new Set(["fmv_asc"]))
+      // Re-ordering cannot change the wallet's total or stats, so none of these reads asks for them.
+      expect(reads.slice(before).every((q) => q.get("totals") === "0")).toBe(true)
       expect([...shown()].sort()).toEqual(asc)
     })
 

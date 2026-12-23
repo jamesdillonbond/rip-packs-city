@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 10:12 PM PT — ⚡ code — Collection tab follow-up: a re-sort skips the wallet totals; ESLint ratchet green (Cowork cloud, attended: Trevor "Keep going")
+- **Live check of the entry below:** his Top Shot tab loaded all 16,264 Moments in 83 requests over 163 s (was ~326). A sort after that restarted in the new order and kept loading; its page 1 took 10.6 s, so a re-sort now sends `totals=0` too: re-ordering cannot change the total or the stats.
+- **Red CI on `977ebccd` was mine:** a comment between `eslint-disable-next-line` and the dependency array switched the exemption off (`exhaustive-deps` 16 → 17). Moved; back to 16.
+- **Revert:** `git revert` this commit (by message).
+
 ### 2026-12-22 ~10:11 PM PT — scanner catalogue re-walk tonight (Trevor: "Do it all")
 - **DB:** `sealed_ingest_state` for pokemon / one_piece / lorcana / riftbound reset to `running`, cursor 0, for snapshot 2026-12-22, so the 7 PM deploy's code (set codes + three new singles games) walks today's snapshot now instead of tomorrow 1 PM PT. Temporary pg_cron job **1069** `zz-rpc-tcgcsv-rewalk-1222` (*/2) runs jobid 1020's own command (copied in-DB; key never echoed). All writes are upserts on the same keys — same-day rows rewritten, no duplicates. Revert/cleanup: `select cron.unschedule(1069)` (done when all four read `done`).
 

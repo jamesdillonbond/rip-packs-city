@@ -758,7 +758,7 @@ function WalletMomentsBody() {
 
   // `fresh`: the caller KNOWS the list changed (new Moments were just found), so neither the 30 s warm copy nor the
   // browser's 30 s copy may answer; either one is the list from before the change.
-  async function fetchPaginatedMoments(wallet: string, page: number, sort: string, append: boolean, fresh = false) {
+  async function fetchPaginatedMoments(wallet: string, page: number, sort: string, append: boolean, fresh = false, totals = !append) {
     const params = new URLSearchParams({
       wallet,
       page: String(page),
@@ -776,8 +776,9 @@ function WalletMomentsBody() {
     }
     if (view.rarityFilter !== "all") params.set("tier", view.rarityFilter)
     if (collectionSlug === "candy-mlb" && candyBrandRef.current) params.set("property", candyBrandRef.current)
-    // The wallet's total and acquisition stats come with page 1; a later page would only recompute them.
-    if (append) params.set("totals", "0")
+    // The wallet's total and acquisition stats come with a search's page 1; a later page or a re-sort would only
+    // recompute the same numbers, and an answer without them leaves the ones on screen alone.
+    if (!totals) params.set("totals", "0")
 
     const url = "/api/collection-moments?" + params.toString()
     // Zero-wait when a WarmupContext prewarm is fresh; otherwise fetchOrJoin so an
@@ -1412,9 +1413,9 @@ function WalletMomentsBody() {
 
     autoPaginate()
     return function() { cancelled = true }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
     // `loading` is a dependency on purpose: a new sort or brand sets it, which stops the old list's loop (it used to run
     // on and append the OLD order, then report "All N loaded" with rows missing), and clearing it starts the new one.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasSearched, activeWallet, paginatedTotalPages, loading, listGeneration])
 
   async function handleSearch() {
@@ -1485,7 +1486,7 @@ function WalletMomentsBody() {
       setPaginatedPage(0)
       setBadgesPartial(false)
       setLoading(true)
-      fetchPaginatedMoments(activeWallet, 1, newServerSort, false)
+      fetchPaginatedMoments(activeWallet, 1, newServerSort, false, false, false)
         .catch(function(err) { setError(err instanceof Error ? err.message : "Sort failed") })
         .finally(function() { setLoading(false) })
     }
