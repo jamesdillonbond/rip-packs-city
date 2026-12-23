@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 ~9:34 PM PT — tests: My physical cards re-pinned to the − n + counter (a9dcd4a had reddened two)
+- a9dcd4a landed alongside another session's new `component-MyPhysicalCards` tests, which pinned "Snivy ×3" and clicked the first button as Remove. Re-pinned (same properties: copies shown, the tapped card removed), and the count-change tests added. Tests only. Revert: revert this commit.
+
 ### 2026-12-22 ~9:33 PM PT — scanner reads PSA slab labels; copy counts on /cards (preview, Trevor's account only)
 - **Code:** `/cards/scan` "PSA slab" mode (on-device OCR → cert number → existing PSA check), `certCandidates` in `lib/physical/psa.ts`, PATCH `/api/physical/claims` (raw quantity 1–999, caller's own rows), − / + on `/cards`. No DB change. Revert: revert this commit.
 
