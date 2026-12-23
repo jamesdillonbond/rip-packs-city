@@ -58,6 +58,11 @@ function profileBioBuilder() {
   return b
 }
 
+// The summary route saves its copy in after(), which needs a request scope the tests do not have.
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/server")>()
+  return { ...actual, after: () => {} }
+})
 vi.mock("@/lib/supabase", () => {
   const makeBuilder = (t: string) => {
     if (t === "profile_bio") return profileBioBuilder()

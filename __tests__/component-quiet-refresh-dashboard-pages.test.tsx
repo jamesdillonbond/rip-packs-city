@@ -165,6 +165,25 @@ describe("/dashboard/packs summary recovers by itself", () => {
     await tickUntil(5_000, () => reads() === 2 && screen.queryByText(/too slow just now/) === null)
   })
 
+  it("a saved copy is labelled, then replaced by the live totals", async () => {
+    let reads = 0
+    const copy = { ...SUMMARY, cache: { computed_at: "2026-12-21T04:00:00Z", age_seconds: 600, stale: true } }
+    vi.stubGlobal("fetch", vi.fn(async (input: unknown) => {
+      const url = String(input)
+      if (url.includes("saved-wallets")) return json(200, { wallets: [{ wallet_addr: "0xmine", verified_at: "2026-01-01T00:00:00Z" }] })
+      if (url.includes("probe=1")) return json(200, { stamp: "1" })
+      if (url.includes("pack-summary")) return ++reads === 1 ? json(200, copy) : good()
+      if (url.includes("pack-history")) return json(200, { packs: [pack("1", "Old Sale")], total_count: 1 })
+      return json(200, {})
+    }))
+    render(<PackHistoryClient />)
+    await tickUntil(50, () => screen.queryByText(/Showing your totals from/) !== null)
+    expect(reads).toBe(1)
+    await tickUntil(5_000, () => reads === 2 && screen.queryByText(/Showing your totals from/) === null)
+    for (let i = 0; i < 8; i++) await act(async () => { await vi.advanceTimersByTimeAsync(5_000) })
+    expect(reads).toBe(2)
+  })
+
   it("stops after three retries, leaving the error on screen", async () => {
     const reads = await mountSummary(slow)
     for (let i = 0; i < 20; i++) await act(async () => { await vi.advanceTimersByTimeAsync(5_000) })

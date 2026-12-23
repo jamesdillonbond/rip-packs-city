@@ -13,7 +13,17 @@ const state = vi.hoisted(() => ({
   rpcResult: { data: { totals: { primary_drops: 2 } }, error: null } as any,
   rpcThrows: false,
   eqCalls: [] as unknown[][],
+  copy: { data: null, error: null } as any,
+  saves: [] as any[],
+  liveCalls: 0,
+  liveDelayMs: 0,
+  after: [] as Array<() => unknown>,
 }))
+
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/server")>()
+  return { ...actual, after: (fn: () => unknown) => { state.after.push(fn) } }
+})
 
 vi.mock("@/lib/supabase", () => {
   const makeBuilder = () => {
@@ -25,7 +35,11 @@ vi.mock("@/lib/supabase", () => {
   }
   const client: any = {
     from: () => makeBuilder(),
-    rpc: async () => {
+    rpc: async (fn: string, args: any) => {
+      if (fn === "read_wallet_pack_summary_last_good") return state.copy
+      if (fn === "save_wallet_pack_summary_last_good") { state.saves.push(args); return { data: null, error: null } }
+      state.liveCalls++
+      if (state.liveDelayMs) await new Promise((r) => setTimeout(r, state.liveDelayMs))
       if (state.rpcThrows) throw new Error("connection reset")
       return state.rpcResult
     },
@@ -53,6 +67,11 @@ beforeEach(() => {
   state.rpcResult = { data: { totals: { primary_drops: 2 } }, error: null }
   state.rpcThrows = false
   state.eqCalls = []
+  state.copy = { data: null, error: null }
+  state.saves = []
+  state.liveCalls = 0
+  state.liveDelayMs = 0
+  state.after = []
 })
 
 describe("wallet/pack-summary — guards + error legs", () => {
@@ -110,5 +129,53 @@ describe("wallet/pack-summary — guards + error legs", () => {
     expect(res.status).toBe(200)
     expect(state.eqCalls).toContainEqual(["wallet_addr", sol])
     expect(state.eqCalls).not.toContainEqual(["wallet_addr", sol.toLowerCase()])
+  })
+})
+
+// 2026-12-22: the boxes above Pack history waited up to 20 s on a cold disk, then showed an error.
+describe("wallet/pack-summary — last good copy", () => {
+  const copy = { data: { result: { totals: { primary_drops: 1 } }, computed_at: "2026-12-22T04:00:00Z", age_seconds: 900 }, error: null }
+
+  it("shows after 3 s, and the same live read finishes behind it and is saved", async () => {
+    vi.useFakeTimers()
+    try {
+      state.copy = copy
+      state.liveDelayMs = 12_000
+      const answer = GET(req(URL_OK))
+      await vi.advanceTimersByTimeAsync(3_100)
+      const body = await (await answer).json()
+      expect(body.totals.primary_drops).toBe(1)
+      expect(body.cache).toEqual({ computed_at: "2026-12-22T04:00:00Z", age_seconds: 900, stale: true })
+      expect(state.saves).toHaveLength(0)
+      const behind = Promise.all(state.after.splice(0).map((fn) => fn()))
+      await vi.advanceTimersByTimeAsync(10_000)
+      await behind
+      expect(state.saves).toEqual([{ p_wallet: "0xabc", p_result: { totals: { primary_drops: 2 } } }])
+      expect(state.liveCalls).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("never replaces a live read that worked, which is saved for next time", async () => {
+    state.copy = copy
+    const body = await (await GET(req(URL_OK))).json()
+    expect(body.totals.primary_drops).toBe(2)
+    expect(body.cache).toBeUndefined()
+    for (const fn of state.after.splice(0)) await fn()
+    expect(state.saves).toHaveLength(1)
+  })
+
+  it("a failed copy read does not stop the live one", async () => {
+    state.copy = { data: null, error: { message: "copy boom" } }
+    expect((await GET(req(URL_OK))).status).toBe(200)
+  })
+
+  it("is not read for a wallet that is not saved on the account", async () => {
+    state.copy = copy
+    state.savedWallets = { data: [], error: null }
+    const res = await GET(req(URL_OK))
+    expect(res.status).toBe(403)
+    expect(await res.json()).not.toHaveProperty("totals")
   })
 })

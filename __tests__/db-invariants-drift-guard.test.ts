@@ -1212,8 +1212,8 @@ const PINS = [
     test: "supabase/tests/get_wallet_pack_summary.sql",
     // 2026-09-28: inferred_primary_* take the same All Day mint rule.
     // 2026-10-10 (#187): a pack out of this wallet's own box is never an inferred buy.
-    migration:
-      "supabase/migrations/20261011022500_audit_20261010_wallet_pack_summary_a_pack_out_of_a_box_is_not_an_inferred_buy.sql",
+    // 2026-12-22 (Trevor "Yes"): same answer, drop facts read once per drop.
+    migration: "supabase/migrations/20261223025100_audit_20261222_wallet_pack_summary_drop_facts_once_and_last_good.sql",
   },
   {
     // Added 2026-09-11 with the arm itself. Pins the RATE detector that exists

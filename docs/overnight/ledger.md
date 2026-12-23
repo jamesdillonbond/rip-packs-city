@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 6:57 PM PT — 🗄🌐 Pack history summary boxes — saved copy after 3 s, and 11–28 % fewer blocks (Cowork cloud, attended: Trevor "Yes")
+- **Why:** after the list was fixed this morning the boxes above it were the slowest part of /dashboard/packs: 7.1 s on a cold load, and one 503 at 15 s.
+- **Shipped:** migration `20261223025100` (`get_wallet_pack_summary` md5 `fef05bb5…`: retail only looked up for primary drops, drop facts once per drop, one scan fewer; new `read_/save_wallet_pack_summary_last_good`, service_role only). `/api/wallet/pack-summary`: with a saved copy the live read gets 3 s, then the copy is served labelled and the same read finishes in `after()` and is saved. `PackHistoryClient`: the copy is labelled with its time and re-read every 15 s, at most 3 times, until live.
+- **Measured (function blocks):** 51,971 → 40,054 (his wallet), 65,357 → 49,440, 114,343 → 82,418, 234,102 → 208,180. The rest is mostly the history's held read (`wallet_held_pack_value`).
+- **Equivalence:** old = new in one REPEATABLE READ transaction on 20 of 20 wallets.
+- **Watch:** `live read after the copy` errors in the route log. Falsifier: totals still labelled as a saved copy after a minute on an open page outside an IO spell.
+- **Revert:** `git revert` this commit, then the migration header's revert.
+
 ### 2026-12-22 · 6:21 PM PT — 🗄 DB — `derive_pinnacle_wmc_drift_slot` logs a slot it finishes (Claude Code cloud, attended: "Keep going")
 - **Why:** only a kill or a budget stop ever wrote a `pinnacle-wmc-drift-arm` row, so the alarm saw this lane's failures and nothing else. That is how 4 days of runs writing nothing read as "3/9 failed". With the read fixed (6:00 PM entry), most hours now finish, and without a row a working arm and a dead job read the same.
 - **Shipped:** migration `20261223022040_audit_20261222_pinnacle_drift_slot_logs_a_finished_slot`. A finished slot logs `ok` with `rows_found` = ids read, `rows_written` = the UPDATEs' ROW_COUNT, `left` 0. That is one row an hour. Guarded on `3b480c1a…`; live is now `6e592f13…`, matching the file, ACL unchanged.

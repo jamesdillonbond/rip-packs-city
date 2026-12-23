@@ -9,7 +9,7 @@
 // { totals, by_currency, by_collection, note, wallet, computed_at }.
 
 import { normalizeAddress } from "@/lib/address"
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
 import { apiErrorResponse } from "@/lib/api-error";
 import { boundedRead } from "@/lib/api/bounded-read";
 import { supabaseAdmin } from "@/lib/supabase"
@@ -28,6 +28,11 @@ const sb: any = supabaseAdmin
 // carry no deadline of their own.
 export const PACK_SUMMARY_READ_BUDGET_MS = 20_000
 export const maxDuration = 30
+// 2026-12-22: how long the live read gets when a last good copy can stand in for it (the pack-history rule: a warm
+// read takes well under a second, and past 3 s a cold one takes far longer, so waiting only delays the copy).
+export const PACK_SUMMARY_READ_BUDGET_WITH_COPY_MS = 3_000
+
+type SummaryCopy = { result: Record<string, unknown>; computed_at: string; age_seconds: number }
 
 export async function GET(req: NextRequest) {
   let user
@@ -72,14 +77,52 @@ export async function GET(req: NextRequest) {
     )
   }
 
+  // The last good summary: it stands in for a slow or failed live read, labelled with its time and `stale: true`,
+  // and never replaces a live read that worked. A failed copy read just leaves the live read its full budget.
+  let copy: SummaryCopy | null = null
   try {
-    const { data, error } = await boundedRead(sb.rpc("get_wallet_pack_summary", {
-      p_wallet: wallet,
-    }), "api/wallet/pack-summary/get_wallet_pack_summary", PACK_SUMMARY_READ_BUDGET_MS)
+    const { data: g, error: gErr } = await boundedRead(sb.rpc("read_wallet_pack_summary_last_good", { p_wallet: wallet }),
+      "api/wallet/pack-summary/read_wallet_pack_summary_last_good", 3_000)
+    if (gErr) console.error("[wallet/pack-summary] last good read", gErr.message)
+    else if (g && typeof g === "object" && g.result) copy = g
+  } catch (err) {
+    console.error("[wallet/pack-summary] last good read threw", err instanceof Error ? err.message : String(err))
+  }
+
+  const saveLastGood = async (result: unknown) => {
+    try {
+      const { error: saveErr } = await sb.rpc("save_wallet_pack_summary_last_good", { p_wallet: wallet, p_result: result })
+      if (saveErr) console.error("[wallet/pack-summary] last good save", saveErr.message)
+    } catch (err) {
+      console.error("[wallet/pack-summary] last good save threw", err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  try {
+    // One promise, awaited twice below: the supabase builder sends a new request on every await.
+    const live = Promise.resolve(sb.rpc("get_wallet_pack_summary", { p_wallet: wallet }))
+    const { data, error } = await boundedRead(live, "api/wallet/pack-summary/get_wallet_pack_summary",
+      copy ? PACK_SUMMARY_READ_BUDGET_WITH_COPY_MS : PACK_SUMMARY_READ_BUDGET_MS)
     if (error) {
       console.error("[wallet/pack-summary]", error.message)
+      if (copy) {
+        after(async () => {
+          try {
+            const late = await boundedRead(live, "api/wallet/pack-summary/get_wallet_pack_summary (after the copy)", PACK_SUMMARY_READ_BUDGET_MS)
+            if (late.error) console.error("[wallet/pack-summary] live read after the copy", late.error.message)
+            else if (late.data && typeof late.data === "object") await saveLastGood(late.data)
+          } catch (err) {
+            console.error("[wallet/pack-summary] live read after the copy threw", err instanceof Error ? err.message : String(err))
+          }
+        })
+        return NextResponse.json(
+          { ...copy.result, cache: { computed_at: copy.computed_at, age_seconds: copy.age_seconds, stale: true } },
+          { headers: { "Cache-Control": "no-cache, no-store, must-revalidate" } },
+        )
+      }
       return apiErrorResponse(error, "api/wallet/pack-summary");
     }
+    if (data && typeof data === "object") after(() => saveLastGood(data))
     return NextResponse.json(data ?? {}, {
       headers: { "Cache-Control": "no-cache, no-store, must-revalidate" },
     })

@@ -99,6 +99,8 @@ interface Summary {
   held?: HeldPackValue
   note?: string
   computed_at?: string
+  /** 2026-12-22: set when a saved copy stands in for a live read that was slow or failed. */
+  cache?: PackHistoryCacheStamp | null
 }
 
 interface HistoryRow {
@@ -384,19 +386,22 @@ export default function PackHistoryClient() {
     }
   }, [activeWallet, summaryReload])
 
-  // 2026-12-22: a failed summary tries again by itself, up to 3 times per wallet. A cold read can outrun its budget;
-  // it leaves the database's cache warm, so the next one usually lands (15 s failed -> under 1 s on Trevor's wallet).
+  // 2026-12-22: a failed summary, or a saved copy standing in for a slow one, is read again by itself, up to 3 times
+  // in a row. A cold read leaves the database's cache warm, so the next one usually lands live.
+  const summaryStale = summary?.cache?.stale === true
   const summaryRetries = useRef<{ wallet: string | null; n: number }>({ wallet: null, n: 0 })
   useEffect(() => {
-    if (!activeWallet || !summaryError) return
+    if (!activeWallet) return
     if (summaryRetries.current.wallet !== activeWallet) summaryRetries.current = { wallet: activeWallet, n: 0 }
+    if (summary && !summaryStale) summaryRetries.current.n = 0
+    if (!summaryError && !summaryStale) return
     if (summaryRetries.current.n >= 3) return
     const t = setTimeout(() => {
       summaryRetries.current.n += 1
       setSummaryReload((n) => n + 1)
     }, 15_000)
     return () => clearTimeout(t)
-  }, [activeWallet, summaryError])
+  }, [activeWallet, summaryError, summary, summaryStale, summaryReload])
 
   // ── Load history when wallet / filters / page change ─────────────────────
   // Only the NEWEST request may land (2026-12-21; the same race TransactionHistoryClient fixed 11-14): a filter
@@ -614,6 +619,11 @@ export default function PackHistoryClient() {
           const { spendKnown, ripKnown, plWithheld } = packCoverage(t)
           return (
           <>
+            {summary.cache?.stale && packHistoryCacheNote(summary.cache, "totals") && (
+              <div data-testid="pack-summary-cache-note" style={{ fontFamily: monoFont, fontSize: 11, color: "var(--rpc-text-muted)" }}>
+                {packHistoryCacheNote(summary.cache, "totals")}
+              </div>
+            )}
             {/* Coverage is computed once in `packCoverage` (module scope, unit
                 tested) because the collection tabs below publish the SAME
                 subtraction and must withhold with these tiles, not after them. */}

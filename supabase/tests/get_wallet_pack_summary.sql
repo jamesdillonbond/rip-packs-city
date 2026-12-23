@@ -216,13 +216,14 @@ BEGIN
   FROM latest l
   LEFT JOIN any_dist ad ON ad.collection_id = l.collection_id AND ad.pack_nft_id = l.pack_nft_id
   LEFT JOIN public.pack_distributions pd_direct
-    ON pd_direct.dist_id = ad.dist_id AND pd_direct.collection_id = l.collection_id
+    -- 2026-12-22: retail is only read for a primary drop; a NULL key ends these four probes for every other buy
+    ON pd_direct.dist_id = CASE WHEN l.is_primary_drop THEN ad.dist_id END AND pd_direct.collection_id = l.collection_id
   LEFT JOIN public.pack_rips pr
-    ON pr.pack_nft_id = l.pack_nft_id AND pr.collection_id = l.collection_id
+    ON pr.pack_nft_id = CASE WHEN l.is_primary_drop THEN l.pack_nft_id END AND pr.collection_id = l.collection_id
   LEFT JOIN public.pack_distributions pd_via_rip
     ON pd_via_rip.dist_id = pr.dist_id AND pd_via_rip.collection_id = l.collection_id
   LEFT JOIN public.allday_pack_supply aps
-    ON l.collection_id = v_ad AND aps.dist_id = COALESCE(ad.dist_id, pr.dist_id);
+    ON aps.dist_id = CASE WHEN l.collection_id = v_ad AND l.is_primary_drop THEN COALESCE(ad.dist_id, pr.dist_id) END;
 
   CREATE TEMP TABLE _wps_sells ON COMMIT DROP AS
   WITH sell_src AS (
@@ -247,21 +248,21 @@ BEGIN
   -- Dapper's list of the moments each pack yielded (pack_open_pull_values, same
   -- opener) first, the open row's own value otherwise. NULL stays NULL.
   CREATE TEMP TABLE _wps_rips ON COMMIT DROP AS
-  SELECT o.collection_id, o.pack_nft_id, o.sealed_at, o.reconstructed, o.dist_id,
+  SELECT o.collection_id, o.pack_nft_id, o.sealed_at, o.reconstructed, o.dist_id, o.moments_pulled,
          COALESCE(pov.pull_value_usd, o.pull_value_usd) AS pull_value_usd
   FROM (
-    SELECT collection_id, pack_nft_id, sealed_at, pull_value_usd, false AS reconstructed, dist_id
+    SELECT collection_id, pack_nft_id, sealed_at, pull_value_usd, false AS reconstructed, dist_id, NULL::int AS moments_pulled
     FROM public.pack_rips WHERE opener_address = v_wallet
     UNION ALL
-    SELECT v_gz, pack_nft_id, opened_at, pull_value_usd, false, dist_id
+    SELECT v_gz, pack_nft_id, opened_at, pull_value_usd, false, dist_id, NULL::int
     FROM public.golazos_pack_opens WHERE opener_address = v_wallet
     UNION ALL
-    SELECT v_pin, pack_nft_id, opened_at, pull_value_usd, false, dist_id
+    SELECT v_pin, pack_nft_id, opened_at, pull_value_usd, false, dist_id, NULL::int
     FROM public.pinnacle_pack_opens WHERE opener_address = v_wallet
     UNION ALL
     -- 2026-09-26: packs opened with no pack NFT, reconstructed from delivery
     -- bursts (wallet_reconstructed_rips); counted, and counted separately.
-    SELECT collection_id, burst_id, opened_at, pull_value_usd, true, NULL::text
+    SELECT collection_id, burst_id, opened_at, pull_value_usd, true, NULL::text, moments_pulled
     FROM public.wallet_reconstructed_rips WHERE wallet = v_wallet
   ) o
   LEFT JOIN public.pack_open_pull_values pov
@@ -301,7 +302,7 @@ BEGIN
   -- rather than an opened pack, and nothing we hold tells them apart (the
   -- drop-pool fit scored 88% for both) -- so the count says it out loud.
   SELECT count(*) INTO v_rips_reconstructed_single
-  FROM public.wallet_reconstructed_rips WHERE wallet = v_wallet AND moments_pulled = 1;
+  FROM _wps_rips WHERE reconstructed AND moments_pulled = 1;
 
   -- 2026-09-26: packs the wallet SOLD or OPENED with no buy row we hold, acquired
   -- inside their drop's sale window (start_time - 1 day .. + 30 days; Dapper's
@@ -312,12 +313,7 @@ BEGIN
   SELECT count(*) FILTER (WHERE x.retail IS NOT NULL), COALESCE(sum(x.retail), 0), count(*) FILTER (WHERE x.retail IS NULL)
     INTO v_inf_count, v_inf_spent, v_inf_unpriced
   FROM (
-    SELECT CASE WHEN k.collection_id = v_ad
-                THEN CASE WHEN pd.metadata->>'type' = 'REWARD' THEN 0::numeric
-                          ELSE (SELECT NULLIF(s2.pack_price, 0) FROM public.allday_pack_supply s2 WHERE s2.dist_id = k.dist_id) END
-                ELSE public.pack_retail_usd(pd.metadata->>'retail_price_usd', pd.title)
-           END AS retail
-    FROM (
+    WITH k AS MATERIALIZED (
       SELECT u.collection_id, u.pack_nft_id, max(u.dist_id) AS dist_id, min(u.at) AS first_at
       FROM (
         SELECT collection_id, pack_nft_id, dist_id, sealed_at AS at FROM _wps_rips WHERE NOT reconstructed
@@ -326,21 +322,32 @@ BEGIN
       ) u
       GROUP BY u.collection_id, u.pack_nft_id
       HAVING max(u.dist_id) IS NOT NULL
-    ) k
-    LEFT JOIN public.pack_distributions pd
-      ON pd.dist_id = k.dist_id AND pd.collection_id = k.collection_id
-    LEFT JOIN public.pack_nft_identity i
-      ON i.collection_id = k.collection_id AND i.pack_nft_id = k.pack_nft_id AND i.owner_address = v_wallet
-    -- v12: All Day drop dates from Dapper's distribution record where
-    -- pack_distributions carries none
-    LEFT JOIN public.allday_drop_windows adw
-      ON k.collection_id = v_ad AND adw.dist_id = k.dist_id
-    CROSS JOIN LATERAL (
-      SELECT COALESCE(
+    ),
+    -- 2026-12-22: a drop's retail and start are worked out once per drop, not once per pack
+    ds AS MATERIALIZED (
+      SELECT kd.collection_id, kd.dist_id,
+             CASE WHEN kd.collection_id = v_ad
+                  THEN CASE WHEN pd.metadata->>'type' = 'REWARD' THEN 0::numeric
+                            ELSE (SELECT NULLIF(s2.pack_price, 0) FROM public.allday_pack_supply s2 WHERE s2.dist_id = kd.dist_id) END
+                  ELSE public.pack_retail_usd(pd.metadata->>'retail_price_usd', pd.title)
+             END AS retail,
+             -- v12: All Day drop dates from Dapper's distribution record where
+             -- pack_distributions carries none
+             COALESCE(
                CASE WHEN pg_input_is_valid(pd.metadata->>'start_time', 'timestamptz')
                     THEN (pd.metadata->>'start_time')::timestamptz END,
                adw.start_time) AS drop_start
-    ) ds
+      FROM (SELECT DISTINCT collection_id, dist_id FROM k) kd
+      LEFT JOIN public.pack_distributions pd
+        ON pd.dist_id = kd.dist_id AND pd.collection_id = kd.collection_id
+      LEFT JOIN public.allday_drop_windows adw
+        ON adw.dist_id = CASE WHEN kd.collection_id = v_ad THEN kd.dist_id END
+    )
+    SELECT ds.retail
+    FROM k
+    JOIN ds ON ds.collection_id = k.collection_id AND ds.dist_id = k.dist_id
+    LEFT JOIN public.pack_nft_identity i
+      ON i.collection_id = k.collection_id AND i.pack_nft_id = k.pack_nft_id AND i.owner_address = v_wallet
     -- 2026-09-28 (v15/v16, the history's rule): with no index date of the
     -- wallet's own (a SOLD pack), an All Day pack's mint in Dapper's index dates
     -- the primary buy when no one else sold it on the marketplace before this

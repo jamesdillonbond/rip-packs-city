@@ -994,12 +994,12 @@ export function collectionPlWithheld(
 /** 2026-12-14 (/api/wallet/pack-history cache): a heavy wallet's first page may be a precomputed copy.
  *  Say so, with its time in PT -- never pass it off as live. `null` for a live read. */
 export interface PackHistoryCacheStamp { computed_at?: string | null; age_seconds?: number | null; stale?: boolean | null }
-export function packHistoryCacheNote(cache: PackHistoryCacheStamp | null | undefined): string | null {
+export function packHistoryCacheNote(cache: PackHistoryCacheStamp | null | undefined, what: "list" | "totals" = "list"): string | null {
   if (!cache || !cache.computed_at) return null
   const d = new Date(cache.computed_at)
   if (!Number.isFinite(d.getTime())) return null
   const at = d.toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
   return cache.stale
-    ? `Showing your list from ${at} PT — the live read didn't finish in time. It will update here on its own.`
+    ? `Showing your ${what} from ${at} PT — the live read didn't finish in time. It will update here on its own.`
     : `Large pack history · as of ${at} PT (refreshed every 2 hours)`
 }
