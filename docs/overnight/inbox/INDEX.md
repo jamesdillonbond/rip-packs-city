@@ -36,7 +36,7 @@ failure it documents.
 
 ## 2026-12-23 — 2 filings
 
-- [Daytime monitor 12-23 8:33 AM PT — new Candy house-wallet candidate HVYyDN… (866 rows), 6:28 AM board probe slow ×2 (symptom), /sealed still past 10 s after the 12-22 fix](2026-12-23T1636Z-rpc-daytime-monitor-8-33-am-pt-new-candy-house-wallet-candidate-and-6-28-board-probe-slow.md)
+- [✅ ITEM 1 RESOLVED 12-23 9:47 AM PT (collector, `20261223174504`); items 2 and 3 ↪ routed to tonight's scheduled check — Daytime monitor 12-23 8:33 AM PT — new Candy house-wallet candidate HVYyDN… (866 rows), 6:28 AM board probe slow ×2 (symptom), /sealed still past 10 s after the 12-22 fix](2026-12-23T1636Z-rpc-daytime-monitor-8-33-am-pt-new-candy-house-wallet-candidate-and-6-28-board-probe-slow.md)
 - [↪ ITEM 2 RE-MEASURED 12-22 ~11:45 PM PT (no collection page reads it; the log line is a background refresh attributed to another request; no change), item 1 fixed 9:19 PM PT (`20261223051915`) — Daytime monitor 12-22 8:33 PM PT — /sealed board (3 visitors) and sealed launch-status on collection pages (2) hit their 10 s bound; tail up to 27 s in pgss, quiet window](2026-12-23T0435Z-rpc-daytime-monitor-8-33-pm-pt-sealed-board-and-launch-status-10s-bound-tail.md)
 
 ## 2026-12-22 — 7 filings
