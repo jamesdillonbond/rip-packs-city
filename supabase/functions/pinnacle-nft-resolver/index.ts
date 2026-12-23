@@ -145,15 +145,18 @@ function extractEditionKey(raw: unknown): string | null {
   return null
 }
 
-async function logPipelineRun(args: { pipeline: string; startedAt: string; rowsFound?: number; rowsWritten?: number; rowsSkipped?: number; ok: boolean; error?: string | null; collectionSlug?: string | null; extra?: Record<string, unknown> }): Promise<void> {
+async function logPipelineRun(args: { pipeline: string; startedAt: string; rowsFound?: number; rowsWritten?: number | null; rowsSkipped?: number; ok: boolean; error?: string | null; collectionSlug?: string | null; extra?: Record<string, unknown> }): Promise<void> {
   try {
     // deno-lint-ignore no-explicit-any
-    await (supabase as any).rpc("log_pipeline_run", {
+    const { error } = await (supabase as any).rpc("log_pipeline_run", {
       p_pipeline: args.pipeline, p_started_at: args.startedAt,
-      p_rows_found: args.rowsFound ?? 0, p_rows_written: args.rowsWritten ?? 0, p_rows_skipped: args.rowsSkipped ?? 0,
+      // rows_written null = unknown (a failed write), never a 0
+      p_rows_found: args.rowsFound ?? 0, p_rows_written: args.rowsWritten === undefined ? 0 : args.rowsWritten, p_rows_skipped: args.rowsSkipped ?? 0,
       p_ok: args.ok, p_error: args.error ?? null, p_collection_slug: args.collectionSlug ?? null,
       p_cursor_before: null, p_cursor_after: null, p_extra: args.extra ?? null,
     })
+    // an rpc { error } is returned, not thrown: read it, or a lost run record is silent
+    if (error) console.log(`[${args.pipeline}] log_pipeline_run err: ${error.message}`)
   } catch (e) { console.log(`[${args.pipeline}] log_pipeline_run err: ${e instanceof Error ? e.message : String(e)}`) }
 }
 
@@ -180,7 +183,7 @@ Deno.serve(async (req: Request) => {
   try {
     const { targets, rawCount, noHint } = await loadBatch(batchSize)
     if (targets.length === 0) {
-      await logPipelineRun({ pipeline: "pinnacle-nft-resolver", startedAt: startedAtIso, ok: true, collectionSlug: "disney-pinnacle", extra: { message: "no unresolved", raw_count: rawCount, no_hint: noHint, elapsed_ms: Date.now() - started, resolver_version: 10 } })
+      await logPipelineRun({ pipeline: "pinnacle-nft-resolver", startedAt: startedAtIso, ok: true, collectionSlug: "disney-pinnacle", extra: { message: "no unresolved", raw_count: rawCount, no_hint: noHint, elapsed_ms: Date.now() - started, resolver_version: 11 } })
       return new Response(JSON.stringify({ ok: true, message: "no unresolved", raw_count: rawCount, no_hint: noHint }), { headers: { "Content-Type": "application/json" } })
     }
     let queried = 0, nullEdition = 0, failed = 0
@@ -209,31 +212,46 @@ Deno.serve(async (req: Request) => {
       else batchResult = data as Record<string, unknown>
     }
     let stubResult: Record<string, unknown> | null = null
+    let stubErrMsg: string | null = null
     try {
       const { data: stub, error: stubErr } = await supabase.rpc("backfill_missing_pinnacle_editions")
-      if (!stubErr) stubResult = stub as Record<string, unknown>
-    } catch {}
+      if (stubErr) stubErrMsg = stubErr.message
+      else stubResult = stub as Record<string, unknown>
+    } catch (e) { stubErrMsg = e instanceof Error ? e.message : String(e) }
     const { data: promoted, error: promoteErr } = await supabase.rpc("backfill_pinnacle_sale_editions")
     const elapsed = Date.now() - started
     const rowsWrittenEffective = typeof batchResult?.inserted === "number" ? (batchResult.inserted as number) + (typeof batchResult.updated === "number" ? (batchResult.updated as number) : 0) : 0
+    // v11 (2026-12-22): ok is DERIVED, not hardcoded. Through v10 every run that reached here logged
+    // ok:true, even with a failed map write (batch_upsert_err), a failed sale promotion (promote_err), a
+    // swallowed stub-edition error, or every lookup throwing. 0 resolved with no error stays ok: the chain
+    // answering "no edition" is an outcome, and the 6 h back-off in pinnacle_get_unresolved_batch_v2
+    // (20261223002426) now stops the same Pins being re-offered every run.
+    const runErrors = [
+      batchErr ? `map write: ${batchErr}` : null,
+      promoteErr ? `promote: ${promoteErr.message}` : null,
+      stubErrMsg ? `stub editions: ${stubErrMsg}` : null,
+      queried > 0 && failed === queried ? `every lookup failed (${failed}/${queried}; first: ${failures[0]?.reason ?? "?"})` : null,
+    ].filter((x): x is string => x != null)
+    const runOk = runErrors.length === 0
+    const runError = runOk ? null : runErrors.join("; ").slice(0, 900)
     await logPipelineRun({
       pipeline: "pinnacle-nft-resolver", startedAt: startedAtIso,
-      rowsFound: queried, rowsWritten: rowsWrittenEffective, rowsSkipped: nullEdition + failed,
-      ok: true, collectionSlug: "disney-pinnacle",
+      rowsFound: queried, rowsWritten: batchErr ? null : rowsWrittenEffective, rowsSkipped: nullEdition + failed,
+      ok: runOk, error: runError, collectionSlug: "disney-pinnacle",
       extra: {
-        resolver_version: 10, resolved_pairs_count: resolvedPairs.length,
+        resolver_version: 11, resolved_pairs_count: resolvedPairs.length,
         batch_upsert_result: batchResult, batch_upsert_err: batchErr,
-        stub_editions_result: stubResult, null_edition: nullEdition,
+        stub_editions_result: stubResult, stub_editions_err: stubErrMsg, null_edition: nullEdition,
         failed, failures: failures.slice(0, 10),
         promoted: promoted ?? null, promote_err: promoteErr ? promoteErr.message : null,
         raw_batch_count: rawCount, no_hint_skipped: noHint, source_counts: sourceCounts,
         elapsed_ms: elapsed, batch_size: batchSize,
       },
     })
-    return new Response(JSON.stringify({ ok: true, queried, resolved: resolvedPairs.length, nullEdition, failed, source_counts: sourceCounts, no_hint_skipped: noHint, batch_upsert: batchResult, stub_editions: stubResult, promoted: promoted ?? null, elapsed }), { headers: { "Content-Type": "application/json" } })
+    return new Response(JSON.stringify({ ok: runOk, error: runError, queried, resolved: resolvedPairs.length, nullEdition, failed, source_counts: sourceCounts, no_hint_skipped: noHint, batch_upsert: batchResult, stub_editions: stubResult, promoted: promoted ?? null, elapsed }), { status: runOk ? 200 : 500, headers: { "Content-Type": "application/json" } })
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    await logPipelineRun({ pipeline: "pinnacle-nft-resolver", startedAt: startedAtIso, ok: false, error: msg, collectionSlug: "disney-pinnacle", extra: { elapsed_ms: Date.now() - started, resolver_version: 10 } })
+    await logPipelineRun({ pipeline: "pinnacle-nft-resolver", startedAt: startedAtIso, ok: false, error: msg, collectionSlug: "disney-pinnacle", extra: { elapsed_ms: Date.now() - started, resolver_version: 11 } })
     return new Response(JSON.stringify({ ok: false, error: msg }), { status: 500, headers: { "Content-Type": "application/json" } })
   }
 })
