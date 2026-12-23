@@ -212,3 +212,13 @@ Looked for user-facing reads like the sealed board: a high minimum time with ~0 
 - **Tried and REJECTED: inlining `prods` into `latest`,** so the snapshot read could hash-join the way `newest` does. Under the generic plan it made `newest` a per-product nested loop as well: 1,456 → 13,954 buffers, ~31k total versus 22.9k shipped. Do not retry that shape. The remaining cold cost is ~3,001 per-product index probes in `latest`. The next lever, if the tail persists outside IO spells, is the board-MV precompute the monitor filing suggested.
 - **The same plan showed the ingest re-dirtying the visibility map:** 5,194 heap fetches and 1,788 pages dirtied about an hour after the 9:22 PM PT VACUUM. That is the daily snapshot write, and the new 0.02 insert threshold exists to clean up after it. Check `last_autovacuum` on `sealed_price_snapshots` tomorrow: it should move within ~2 days.
 - **`v_rpc_trust_health`:** every arm ok at ~10:30 PM PT.
+
+## ~10:45 PM PT — thread close-out: where every follow-up lives
+
+The thread "Autonomous roadmap and issue sweep" is being archived. Nothing waits on it any more:
+- **Pinnacle drift 24-slot check + sealed autovacuum check:** standalone task `RPC: verify Pinnacle drift-slot fix + sealed snapshot autovacuum (12-23)`, 6:20 PM PT 12-23, fresh session. It replaces the reminder that was bound to this thread (deleted).
+- **Ballerz Flow EVM (flowscan Cloudflare 403):** standalone task `RPC: Ballerz Flow EVM read — still blocked by flowscan? (12-28)`, 10:17 AM PT 12-28. If the lane is still blocked, it rewrites the holders read onto Flow EVM JSON-RPC.
+- ⚠ **Both tasks were created without connectors.** This session could not attach any. Trevor must add **Supabase** (and **Vercel** for the Ballerz one) on each task's page, or the runs cannot read the database.
+- **`apply-fmv-haircut` cron-job.org slot move:** a Cowork/Chrome steer in `docs/overnight/focus.md`, unchanged.
+- **Trevor only:** link Supabase ticket SU-604983 from the dashboard link in Support's auto-reply (storage fsync stalls).
+- **Lesson promoted:** the sealed-board generic-plan case and the rejected variant are now in `docs/reference/database.md` (generic-plan section).
