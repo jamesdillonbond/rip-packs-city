@@ -35,3 +35,10 @@
 - **First two runs after the change:** 4:26 PM PT wrote 1, 4:31 PM PT wrote **23**, against 0 on every run before it today. `source_counts` still reads `{"sales":100}` while the first pass over the 671 unresolved sales runs (~7 runs); trade/wmc should appear after that.
 - **Falsifier, partly met:** `source_counts` changes after about 35 minutes, and `render_id IS NULL` falls. Re-read both on the next pass.
 - **Items 1, 3, 4 open.** Item 1 (fill `render_id` from our own earlier sales of the same NFT, 103 of the 596) is route code in `app/api/cron/pinnacle-wmc-render-id/route.ts`. Item 3 (an honest `ok` when 100 are read and 0 resolved) is edge-function code. Item 4 is the chain trace.
+
+## Status 2026-12-22 ~5:18 PM PT (Claude Code cloud)
+
+- **Item 2 falsifier MET.** `source_counts` left `{"sales":100}` at 4:56 PM PT (`sales 98, trade 2`). The first pass over the sales finished at 5:06 PM PT (`sales 7, trade 93`). Since 5:11 PM PT it reads `{"trade":100}`, a leg that **never got a slot** before the back-off. `rows_written` per run: 0 (all day before 4:26) → 1, 23, 31, 44, 44, 34, 39, 37, 60, 88. Sales with no edition: **671 → 486**. `pinnacle_resolver_attempts`: 1,000 rows.
+- **Item 1 SHIPPED** (`20261223003850` + `app/api/cron/pinnacle-wmc-render-id/route.ts`, deploy `761c885d0` READY). The first hourly run with it is 5:37 PM PT; `render_id IS NULL` reads 603 until then.
+- **Item 3 SHIPPED** (resolver v11, commit `6ee786807`, deployed by `edge-fn-deploy.yml` run 51215703870, both post-conditions green). It goes beyond what the item asked. Every completed run had logged `ok: true`, including with a failed map write, a failed promotion, a swallowed stub-edition error, or every lookup throwing. `ok` is now derived, and `rows_written` is NULL when the write failed. "100 read, 0 resolved" alone stays ok on purpose: it is an outcome, and the back-off now stops the repeat that made it a stall. First v11 run: 5:16 PM PT, ok, 88 written.
+- **Item 4 open** (chain trace of the remainder, from `0xab2092d281a9248b`).
