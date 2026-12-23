@@ -15,6 +15,14 @@ const root = process.cwd()
 
 const PINS = [
   {
+    // Added 2026-12-23 (new). How much of a member's weekly change is editions that had NO price a week ago
+    // (the 12-21 email read "+61.2 %" for one first-priced 1-of-1): counted only on a positive record at both
+    // ends of the week, collection-scoped, NULL when a snapshot row is missing.
+    fn: "get_weekly_newly_priced_impact",
+    test: "supabase/tests/get_weekly_newly_priced_impact.sql",
+    migration: "supabase/migrations/20261223175438_audit_20261223_weekly_newly_priced_impact.sql",
+  },
+  {
     // Added 2026-12-05 (new). The Pinnacle wallet-cache drift arm on its own pg_cron job at :55 (jobid 976),
     // moved out of derive_pinnacle_wmc_from_catalog's :37 call after a read-side kill.
     // 2026-12-22: the slot read probes per render (it walked every Pinnacle wallet row and outran its budget cold).

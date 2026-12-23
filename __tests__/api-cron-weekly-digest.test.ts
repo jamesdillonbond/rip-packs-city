@@ -49,6 +49,8 @@ vi.mock("@/lib/supabase", () => {
       if (name === "get_weekly_portfolio_movers") return { data: h.state.movers, error: null }
       // 2026-11-22: the repricing read (lib/emails/weekly-repricing.ts); a test may override it.
       if (name === "get_weekly_repricing_impact") return (h.state as any).repricing ?? { data: { delta_usd: 0, editions: 0, moments: 0 }, error: null }
+      // 2026-12-23: the newly priced read (lib/emails/weekly-newly-priced.ts); a test may override it.
+      if (name === "get_weekly_newly_priced_impact") return (h.state as any).newlyPriced ?? { data: { usd: 0, editions: 0, moments: 0 }, error: null }
       return { data: null, error: null }
     },
   }
@@ -68,6 +70,7 @@ async function load() {
 
 beforeEach(() => {
   ;(h.state as any).repricing = undefined
+  ;(h.state as any).newlyPriced = undefined
   h.state.movers = []
   h.state.emailSub = null
   h.state.alertDup = null
@@ -99,6 +102,27 @@ describe("weekly-digest — dry run (previews, sends nothing)", () => {
     expect(body.recipients[0].email).toBe("a@b.com") // lowercased
     // dry run must not call log_pipeline_run and must not send
     expect(h.state.rpcCalls.filter((c) => c.name === "log_pipeline_run")).toHaveLength(0)
+  })
+
+  // 2026-12-23: the preview carries the newly priced part, and a failed read of it is "incomplete", as live.
+  it("previews the newly priced part of the move", async () => {
+    h.state.movers = [MOVER]
+    ;(h.state as any).newlyPriced = { data: { usd: 6.5, editions: 2, moments: 2 }, error: null }
+    const GET = await load()
+    const res = await GET(adminReq("https://t/api/cron/weekly-digest?dry=1", { authorization: `Bearer ${TOKEN}` }))
+    const body = await res.json()
+    expect(body.would_send).toBe(1)
+    expect(body.recipients[0].newly_priced_usd).toBe(6.5)
+  })
+
+  it("a failed newly priced read is previewed as incomplete, not as a recipient", async () => {
+    h.state.movers = [MOVER]
+    ;(h.state as any).newlyPriced = { data: null, error: { message: "boom" } }
+    const GET = await load()
+    const res = await GET(adminReq("https://t/api/cron/weekly-digest?dry=1", { authorization: `Bearer ${TOKEN}` }))
+    const body = await res.json()
+    expect(body.would_send).toBe(0)
+    expect(body.skipped_incomplete).toBe(1)
   })
 
   it("skips unsubscribed recipients", async () => {

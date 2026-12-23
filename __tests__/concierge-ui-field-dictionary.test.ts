@@ -117,6 +117,14 @@ describe("ui field dictionary — cost basis and the weekly email (2026-11-09)",
     expect(hit?.id).toBe("email.weekly-portfolio-email")
     expect(hit?.meaning).toMatch(/Monday morning/)
   })
+  // 2026-12-23: a collector whose email read "+61 %" for one first-priced 1-of-1 would ask exactly this.
+  it("'why did my weekly email say my portfolio jumped' reaches the entry, which explains the two non-market lines", () => {
+    const hit = lookupUiField("why did my weekly email say my portfolio jumped 61% this week, nothing changed", "email settings")[0]
+    expect(hit?.id).toBe("email.weekly-portfolio-email")
+    expect(hit?.meaning).toMatch(/had no price a week ago/)
+    expect(hit?.meaning).toMatch(/price corrections/)
+    expect(hit?.meaning).toMatch(/subject line carries no %/)
+  })
 })
 
 describe("ui field dictionary — boxes, cases and where the simulator lives (2026-11-12)", () => {

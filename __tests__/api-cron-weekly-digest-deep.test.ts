@@ -83,6 +83,8 @@ vi.mock("@/lib/supabase", () => {
       }
       // 2026-11-22: the repricing read (lib/emails/weekly-repricing.ts); a test may override it.
       if (name === "get_weekly_repricing_impact") return (h.cfg as any).repricing ?? { data: { delta_usd: 0, editions: 0, moments: 0 }, error: null }
+      // 2026-12-23: the newly priced read (lib/emails/weekly-newly-priced.ts); a test may override it.
+      if (name === "get_weekly_newly_priced_impact") return (h.cfg as any).newlyPriced ?? { data: { usd: 0, editions: 0, moments: 0 }, error: null }
       return { data: null, error: null }
     },
   }
@@ -425,6 +427,101 @@ describe("weekly digest — never mails an invented figure (2026-11-03)", () => 
     await h.afterFns[0]()
     expect(fetchMock).not.toHaveBeenCalled()
     expect(digestLog().p_extra.skipped_incomplete).toBe(1)
+  })
+
+  // 2026-12-23: the 12-21 email read "+61.2 %" for a collector whose week was one 1-of-1 gaining its first
+  // price ($3,110.80 of +$3,128.85). The email states that part; a failed read is not "none".
+  it("states how much of the move is editions that had no price a week ago, and the subject drops the % when they dominate", async () => {
+    h.cfg.movers = [mover({ latest_fmv: 8242.02, prior_fmv: 5113.17, delta_usd: 3128.85, delta_pct: 61.19 })]
+    ;(h.cfg as any).newlyPriced = { data: { usd: 3110.8, editions: 1, moments: 1 }, error: null }
+    await call(await load())
+    await h.afterFns[0]()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const body = JSON.parse(String((fetchMock.mock.calls[0] as any[])[1].body))
+    expect(body.text).toContain("Includes about +$3,110.80 from 1 of your editions that had no price a week ago — not market moves.")
+    expect(body.html).toContain("from 1 of your editions that had no price a week ago")
+    expect(body.subject).toBe("Your Rip Packs City portfolio this week")
+    expect(body.subject).not.toContain("61")
+    const call0 = h.rpcCalls.find((c: any) => c.name === "get_weekly_newly_priced_impact")
+    expect(call0?.args).toEqual({ p_owner_key: "u1", p_prior_date: "2026-07-13", p_latest_date: "2026-07-20" })
+  })
+
+  it("newly priced editions can outweigh a week that reads up: +$528 inside a +$312 week still drops the %", async () => {
+    h.cfg.movers = [mover({ latest_fmv: 21082, prior_fmv: 20770.44, delta_usd: 311.56, delta_pct: 1.5 })]
+    ;(h.cfg as any).newlyPriced = { data: { usd: 528.26, editions: 5, moments: 5 }, error: null }
+    await call(await load())
+    await h.afterFns[0]()
+    const body = JSON.parse(String((fetchMock.mock.calls[0] as any[])[1].body))
+    expect(body.subject).toBe("Your Rip Packs City portfolio this week")
+    expect(body.text).toContain("Includes about +$528.26 from 5 of your editions that had no price a week ago")
+  })
+
+  it("a small newly priced share keeps the % subject and still discloses the part", async () => {
+    h.cfg.movers = [mover({ latest_fmv: 8413, prior_fmv: 6660, delta_usd: 1753.31, delta_pct: 26.32 })]
+    ;(h.cfg as any).newlyPriced = { data: { usd: 321, editions: 4, moments: 4 }, error: null }
+    await call(await load())
+    await h.afterFns[0]()
+    const body = JSON.parse(String((fetchMock.mock.calls[0] as any[])[1].body))
+    expect(body.subject).toContain("+26.32%")
+    expect(body.text).toContain("Includes about +$321.00 from 4 of your editions that had no price a week ago")
+  })
+
+  it("nothing newly priced in the window prints no line", async () => {
+    h.cfg.movers = [mover()]
+    await call(await load())
+    await h.afterFns[0]()
+    const body = JSON.parse(String((fetchMock.mock.calls[0] as any[])[1].body))
+    expect(body.text).not.toContain("had no price a week ago")
+    expect(body.html).not.toContain("had no price a week ago")
+  })
+
+  it("a failed newly priced read skips the member (incomplete), never a bare delta", async () => {
+    h.cfg.movers = [mover({ delta_usd: 3128.85, delta_pct: 61.19 })]
+    ;(h.cfg as any).newlyPriced = { data: null, error: { message: "boom" } }
+    await call(await load())
+    await h.afterFns[0]()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(digestLog().p_extra.skipped_incomplete).toBe(1)
+  })
+
+  it("an unreadable newly priced answer (null payload: a snapshot row is missing) skips the member too", async () => {
+    h.cfg.movers = [mover({ delta_usd: 3128.85, delta_pct: 61.19 })]
+    ;(h.cfg as any).newlyPriced = { data: null, error: null }
+    await call(await load())
+    await h.afterFns[0]()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(digestLog().p_extra.skipped_incomplete).toBe(1)
+  })
+
+  // 2026-12-23: the 12-21 run took 289 s of a 300 s wall. A kill there mails some members and writes nothing.
+  it("stops itself at the run budget with ok=false and the count it did not reach, instead of being killed", async () => {
+    h.cfg.movers = [mover(), mover({ user_id: "u2", email: "c@d.com" }), mover({ user_id: "u3", email: "e@f.com" })]
+    h.cfg.emailSubQueue = [withToken, withToken, withToken]
+    // The clock: the run starts at 0, the first member is visited inside the budget, the second check is past it.
+    let calls = 0
+    const spy = vi.spyOn(Date, "now").mockImplementation(() => (calls++ < 3 ? 1_000 : 1_000 + 721_000))
+    try {
+      await call(await load())
+      await h.afterFns[0]()
+    } finally {
+      spy.mockRestore()
+    }
+    const log = digestLog()
+    expect(log.p_ok).toBe(false)
+    expect(String(log.p_error)).toMatch(/stopped at the 720 s run budget with \d of 3 members not reached/)
+    expect(log.p_extra.not_reached).toBeGreaterThanOrEqual(1)
+    expect(log.p_extra.not_reached + (fetchMock.mock.calls.length)).toBeLessThanOrEqual(3)
+    expect(fetchMock.mock.calls.length).toBeLessThan(3) // not everyone was mailed, and the row says so
+  })
+
+  it("a normal run reaches everyone and records not_reached 0", async () => {
+    h.cfg.movers = [mover(), mover({ user_id: "u2", email: "c@d.com" })]
+    h.cfg.emailSubQueue = [withToken, withToken]
+    await call(await load())
+    await h.afterFns[0]()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(digestLog().p_ok).toBe(true)
+    expect(digestLog().p_extra.not_reached).toBe(0)
   })
 
   it("prints the moment count when it was read", async () => {

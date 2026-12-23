@@ -40,9 +40,13 @@ import { buildWeeklyAlertBlock, loadAlertSuggestion, type AlertSuggestion } from
 import { buildWeeklyPacksBlock, loadPackWeek, weeklyHeadline, type PackWeek } from "@/lib/emails/weekly-packs";
 import { buildWeeklyPaniniBlock, loadPaniniWeek, withPanini, type PaniniWeek } from "@/lib/emails/weekly-panini";
 import { loadRepricing, repricingDominates, repricingLine, type Repricing } from "@/lib/emails/weekly-repricing";
+import { loadNewlyPriced, newlyPricedDominates, newlyPricedLine, type NewlyPriced } from "@/lib/emails/weekly-newly-priced";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 300;
+// 2026-12-23: 800 (the Pro ceiling), was 300. The 12-21 run took 289,285 ms for 69 members: 11 s short of a
+// kill that would have mailed the first members, skipped the rest and written no terminal row (11-30 through
+// 12-14 ran 146-156 s). The list grows every week. RUN_BUDGET_MS below stops the loop with an honest row first.
+export const maxDuration = 800;
 
 const PIPELINE_NAME = "weekly-digest";
 const FROM = "rpc-alerts@rippackscity.com";
@@ -54,6 +58,10 @@ const ORIGIN = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com
 const DEFAULT_MIN_ABS_PCT = 0;
 const DEFAULT_DAYS = 7;
 const MAX_RECIPIENTS = 1000; // safety cap per run
+// Stop starting new members at 720 s of the 800 s wall: a maxDuration kill cannot be caught, so the run ends
+// itself with ok=false and the count it did not reach. Members already mailed are claimed for the week, so a
+// second run the same week mails only the rest.
+const RUN_BUDGET_MS = 720_000; // not exported: a route file may only export its handlers and config
 
 type Mover = {
   user_id: string;
@@ -119,7 +127,9 @@ async function alreadySent(ownerKey: string, bucket: string): Promise<boolean | 
 // 2026-11-22: an optional "Sealed packs" block (lib/emails/weekly-packs.ts); null = no block.
 // 2026-11-22: `repricing` = how much of the week's change is OUR price corrections (lib/emails/weekly-repricing.ts).
 // The route only builds an email once that read succeeded; null here = nothing to disclose.
-function buildEmail(m: CompleteMover, unsubscribeUrl: string, now: Date = new Date(), alertSuggestion: AlertSuggestion | null = null, packWeek: PackWeek | null = null, repricing: Repricing | null = null, paniniWeek: PaniniWeek | null = null): { subject: string; html: string; text: string } {
+// 2026-12-23: `newlyPriced` = how much of the change is editions that had NO PRICE a week ago
+// (lib/emails/weekly-newly-priced.ts): the 12-21 email read "+61.2 %" for one first-priced 1-of-1. Same contract.
+function buildEmail(m: CompleteMover, unsubscribeUrl: string, now: Date = new Date(), alertSuggestion: AlertSuggestion | null = null, packWeek: PackWeek | null = null, repricing: Repricing | null = null, paniniWeek: PaniniWeek | null = null, newlyPriced: NewlyPriced | null = null): { subject: string; html: string; text: string } {
   const { html: newsHtml, text: newsText } = buildNewItemsBlock(ORIGIN, now);
   const { html: packsHtml, text: packsText } = buildWeeklyPacksBlock(packWeek);
   const { html: paniniHtml, text: paniniText } = buildWeeklyPaniniBlock(paniniWeek);
@@ -132,12 +142,13 @@ function buildEmail(m: CompleteMover, unsubscribeUrl: string, now: Date = new Da
   const arrow = up ? "▲" : "▼";
   const color = up ? "#16A34A" : "#DC2626";
   const repriced = repricingLine(repricing);
+  const newly = newlyPricedLine(newlyPriced);
   // The change line names its scope when it covers the moments only (no like-for-like pack prior).
   const pctPart = h.deltaPct != null ? ` (${pctLabel(h.deltaPct)})` : "";
   const changeLabel = `${usd(Math.abs(h.deltaUsd))}${pctPart} this week${h.scope === "moments" ? " on your moments" : h.scope === "no_cards" ? " on your moments and packs" : ""}`;
   // When our own repricing is at least half of the move, the subject must not headline it as a market %;
-  // nor when the % covers only part of the headline total.
-  const subject = repricingDominates(repricing, m.delta_usd) || h.scope !== "all" || h.deltaPct == null
+  // nor when editions that had no price a week ago are; nor when the % covers only part of the headline total.
+  const subject = repricingDominates(repricing, m.delta_usd) || newlyPricedDominates(newlyPriced, m.delta_usd) || h.scope !== "all" || h.deltaPct == null
     ? "Your Rip Packs City portfolio this week"
     : `Your Rip Packs City portfolio: ${pctLabel(h.deltaPct)} this week`;
   const dashUrl = emailLink(`${ORIGIN}/dashboard`, "weekly_digest", "dashboard");
@@ -152,6 +163,7 @@ function buildEmail(m: CompleteMover, unsubscribeUrl: string, now: Date = new Da
         ${arrow} ${changeLabel}
       </div>
       ${repriced ? `<div style="font-size:12px;color:rgba(255,255,255,0.75);margin-top:6px">${repriced}</div>` : ""}
+      ${newly ? `<div style="font-size:12px;color:rgba(255,255,255,0.75);margin-top:6px">${newly}</div>` : ""}
       <div style="font-size:11px;color:rgba(255,255,255,0.5);margin-top:6px">${HOLDINGS_NOTE}</div>
       ${momentsLine ? `<div style="font-size:12px;color:rgba(255,255,255,0.5);margin-top:10px">${momentsLine}</div>` : ""}
     </div>
@@ -177,6 +189,7 @@ ${newsHtml}
     `Estimated value: ${usd(h.valueUsd)}`,
     `${up ? "Up" : "Down"} ${changeLabel}`,
     ...(repriced ? [repriced] : []),
+    ...(newly ? [newly] : []),
     HOLDINGS_NOTE,
     ...(momentsLine ? [momentsLine] : []),
     ...packsText,
@@ -270,7 +283,7 @@ async function run(req: NextRequest) {
     try {
       const movers = await loadMovers(minAbsPct, days);
       const seen = new Set<string>();
-      const would: Array<{ email: string; delta_pct: number | null; latest_fmv: number | null; alert_player: string | null; sealed_packs_usd: number | null; panini_usd: number | null; repricing_usd: number | null }> = [];
+      const would: Array<{ email: string; delta_pct: number | null; latest_fmv: number | null; alert_player: string | null; sealed_packs_usd: number | null; panini_usd: number | null; repricing_usd: number | null; newly_priced_usd: number | null }> = [];
       let unsub = 0;
       let dedup = 0;
       let unverified = 0; // dedup read failed: the live run would skip these too
@@ -289,10 +302,13 @@ async function run(req: NextRequest) {
         // A failed repricing read means the email could not say how much of the move is ours: skip, as live does.
         const rp = await loadRepricing(m.user_id, m.prior_date, m.latest_date);
         if (!rp.ok) { incomplete++; continue; }
+        // Same for the newly priced read (2026-12-23): unknown is not "none".
+        const np = await loadNewlyPriced(m.user_id, m.prior_date, m.latest_date);
+        if (!np.ok) { incomplete++; continue; }
         const alertSuggestion = await loadAlertSuggestion(m.user_id);
         const packWeek = await loadPackWeek(m.user_id);
         const paniniWeek = await loadPaniniWeek(m.user_id);
-        would.push({ email, delta_pct: m.delta_pct, latest_fmv: m.latest_fmv, alert_player: alertSuggestion?.player ?? null, sealed_packs_usd: packWeek?.lowAskUsd ?? null, panini_usd: paniniWeek?.usd ?? null, repricing_usd: rp.repricing.deltaUsd });
+        would.push({ email, delta_pct: m.delta_pct, latest_fmv: m.latest_fmv, alert_player: alertSuggestion?.player ?? null, sealed_packs_usd: packWeek?.lowAskUsd ?? null, panini_usd: paniniWeek?.usd ?? null, repricing_usd: rp.repricing.deltaUsd, newly_priced_usd: np.newlyPriced.usd });
       }
       return NextResponse.json({
         ok: true,
@@ -345,7 +361,7 @@ async function run(req: NextRequest) {
     // INVOCATION MARKER FIRST (deep-audit E5, 2026-11-23). A maxDuration kill runs neither the
     // success path nor the catch, and this route's output is MAIL — a killed tick fails by sending
     // nothing, unfalsifiable from outside. Measured 73 h to 11-23: max 141,685 ms of a 300,000 ms
-    // wall (47 %), the tightest margin left on the E5 queue. `<pipeline>-heartbeat` with no terminal
+    // wall (47 %), the tightest margin left on the E5 queue. (12-21: 289,285 ms, 96 %; the wall is 800 s since 12-23.) `<pipeline>-heartbeat` with no terminal
     // row = killed or dropped.
     await writeInvocationHeartbeat({ pipeline: PIPELINE_NAME, startedAtMs: Date.parse(startedAt), extra: { bucket } });
     let ok = true;
@@ -355,14 +371,23 @@ async function run(req: NextRequest) {
     let skipped = 0;
     let guardErrors = 0;
     let incomplete = 0;
+    let notReached = 0;
 
     try {
       const movers = await loadMovers(minAbsPct, days);
       found = movers.length;
       const seen = new Set<string>();
+      let visited = 0;
 
       for (const m of movers) {
         if (sent >= MAX_RECIPIENTS) break;
+        if (Date.now() - startedMs > RUN_BUDGET_MS) {
+          notReached = movers.length - visited;
+          ok = false;
+          errMsg = `${errMsg ? errMsg + "; " : ""}stopped at the ${RUN_BUDGET_MS / 1000} s run budget with ${notReached} of ${movers.length} members not reached`;
+          break;
+        }
+        visited++;
         const email = (m.email as string).toLowerCase();
         if (seen.has(email)) { skipped++; continue; }
         seen.add(email);
@@ -389,13 +414,20 @@ async function run(req: NextRequest) {
 
         // 2026-11-22: how much of the move is our own repricing. A failed read is NOT "none": skip the member
         // (incomplete) rather than mail a bare delta that may be mostly our correction.
-        const rp = await loadRepricing(m.user_id, m.prior_date, m.latest_date);
+        // 2026-12-23: and how much is editions that had no price a week ago. Same rule: a failed read skips.
+        // The five per-member reads are independent, so they run together (they ran one after another, which
+        // is where most of a 289 s run went).
+        const [rp, np, alertSuggestion, packWeek, paniniWeek] = await Promise.all([
+          loadRepricing(m.user_id, m.prior_date, m.latest_date),
+          loadNewlyPriced(m.user_id, m.prior_date, m.latest_date),
+          loadAlertSuggestion(m.user_id),
+          loadPackWeek(m.user_id),
+          loadPaniniWeek(m.user_id),
+        ]);
         if (!rp.ok) { skipped++; incomplete++; continue; }
+        if (!np.ok) { skipped++; incomplete++; continue; }
         const unsubscribeUrl = `${ORIGIN}/api/subscribe/unsubscribe?token=${tok.token}&type=digest`;
-        const alertSuggestion = await loadAlertSuggestion(m.user_id);
-        const packWeek = await loadPackWeek(m.user_id);
-        const paniniWeek = await loadPaniniWeek(m.user_id);
-        const { subject, html, text } = buildEmail(m, unsubscribeUrl, new Date(), alertSuggestion, packWeek, rp.repricing, paniniWeek);
+        const { subject, html, text } = buildEmail(m, unsubscribeUrl, new Date(), alertSuggestion, packWeek, rp.repricing, paniniWeek, np.newlyPriced);
 
         // ⛔ CLAIM BEFORE SEND (2026-11-02): the delivery row used to be written AFTER
         // the send with a failed insert only logged, so overlapping runs — or any run
@@ -403,7 +435,7 @@ async function run(req: NextRequest) {
         // on the unique key); held = another run owns it; a claim error fails closed.
         const claim = await claimEmailDelivery({
           ownerKey: m.user_id, channelUserId: email, alertKind: "weekly_digest", subjectKey: SUBJECT_KEY, bucket: bucket,
-          payload: { latest_fmv: m.latest_fmv, delta_usd: m.delta_usd, delta_pct: m.delta_pct, moment_count: m.moment_count, latest_date: m.latest_date, alert_player: alertSuggestion?.player ?? null, repricing_usd: rp.repricing.deltaUsd },
+          payload: { latest_fmv: m.latest_fmv, delta_usd: m.delta_usd, delta_pct: m.delta_pct, moment_count: m.moment_count, latest_date: m.latest_date, alert_player: alertSuggestion?.player ?? null, repricing_usd: rp.repricing.deltaUsd, newly_priced_usd: np.newlyPriced.usd },
           log: (msg) => console.log(`[${PIPELINE_NAME}] ${msg}`),
         });
         if (claim.state === "held") { skipped++; continue; }
@@ -442,7 +474,7 @@ async function run(req: NextRequest) {
         p_rows_skipped: skipped,
         p_ok: ok,
         p_error: errMsg,
-        p_extra: { sent, skipped, skipped_incomplete: incomplete, guard_errors: guardErrors, bucket, min_abs_pct: minAbsPct, days, duration_ms: Date.now() - startedMs },
+        p_extra: { sent, skipped, skipped_incomplete: incomplete, not_reached: notReached, guard_errors: guardErrors, bucket, min_abs_pct: minAbsPct, days, duration_ms: Date.now() - startedMs },
       });
       if (logError) console.log(`[${PIPELINE_NAME}] log err: ${logError.message}`);
     } catch (logErr) {
