@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 ~7:52 PM PT — card scanner on for Trevor's account only (his call, 7:45 PM PT)
+- **Vercel env (production):** `PHYSICAL_SCAN=users`, `PHYSICAL_SCAN_USERS=` jamesdillonbond's account id. Revert: delete both vars (scanner back to 404 for everyone) and redeploy.
+- **Code:** `lib/physical/flags.ts` modes off / all ("1") / users (allow-list); `/cards/scan` and `/api/physical/scan-match` answer the same 404 to any account not on the list. Tests in physical-scan-match-route. Revert: revert this commit.
+
 ### 2026-12-22 ~7:29 PM PT — card scanner: the build now actually ships the OCR engine; scan-to-claim design doc
 - **Code:** the first deploy (69653cc) shipped no `/ocr/` files — Vercel ran `npm run build` and npm skipped the `prebuild` hook (build log: "> next build" with no copy line; `/ocr/worker.min.js` 404). `build` and `dev` now run `node scripts/physical/copy-ocr-assets.mjs && …` inline; pinned in `__tests__/physical-card-scan.test.ts`. Scanner still OFF (`PHYSICAL_SCAN` unset), so no user saw the gap. Revert: revert this commit.
 - **Docs:** `docs/physical/scan-to-claim.md` — what is built, the three claim kinds (raw self-reported / PSA-verified slab / vaulted), one profile per cert, values never in RPC FMV, Trevor's four open decisions.
