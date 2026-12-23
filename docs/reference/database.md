@@ -3591,3 +3591,15 @@ Each `execute_sql` opens a new connection. The first statement that plans agains
 
 - **Before you quote a per-call buffer count from MCP, warm the backend first:** run an `EXPLAIN` (no ANALYZE) on the same tables, then measure in the SAME call. Or read `Planning: Buffers` separately from the execution line. Compare like with like: before/after in fresh sessions are both inflated the same way. An absolute figure is not production's.
 - So Candy set-page `get_set_activity` timeouts (8 s `statement_timeout`; 9 in 24 h, 6 sets, as of 12-21) are **cold backend + IO spell tails**, not a bad plan. Not fixable by a body change; `plan_cache_mode=force_generic_plan` would avoid replanning but breaks the per-collection partial-index EXECUTE path (see the function's own comment). Left as is.
+
+### A caught `statement_timeout` does not re-arm; a function's own `SET statement_timeout` never arms (measured 2026-12-22)
+
+On scratch PG 16, `pg_sleep(2)` then `pg_sleep(3)`, each in its own `BEGIN … EXCEPTION WHEN query_canceled` block:
+
+| where the 1 s timeout was set | step 1 | step 2 |
+|---|---|---|
+| session (`SET statement_timeout='1s'`, as a role or pg_cron command sets it) | cancelled at 1.0 s | **ran to completion at 4.0 s: unbounded** |
+| only on the function (`… SET statement_timeout TO '1s'`) | **finished (2 s)** | finished (5.0 s total) |
+
+- **Catching the cancel spends the statement's only timer.** Any later step in the same call runs with no bound. A step after a caught cancel must be **skipped** (`IF v_err_q IS NULL`, as in `topshot_parallel_sales_followup` v3/v4), not merely given its own exception block.
+- **The function-level `SET` changes the GUC after the statement's timer was armed, so it bounds nothing in that call.** This is the measured form of the CLAUDE.md rule that it is "INERT on pg_cron". Whatever kills a pg_cron job comes from the job's command or role, never from the function header.
