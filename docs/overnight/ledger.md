@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 4:36 PM PT — 🚀 deps — `postcss-selector-parser` 6.1.5 → 6.1.6 inside `@onflow/fcl-wc` only (Dependabot #45, medium) (Claude Code cloud, attended: "Keep going")
+- **Why:** alert #45 opened today (quadratic selector parsing, fixed in 6.1.6). The only copies are under `@onflow/fcl-wc` → its own `tailwindcss@3.4.19`. Our tailwind 4 does not use it.
+- **Shipped:** a scoped override `"@onflow/fcl-wc": { "postcss-selector-parser": "6.1.6" }`. Lockfile: 6.1.6 replaces 6.1.5, and `cssesc` goes because 6.1.6 no longer depends on it; the same 10 `libc` fields were restored. 6.1.6 was published 11-08, outside `min-release-age`. `npm ci` clean, `tsc` 0. **Watch:** CI `build-render`; #45 closes on the next scan.
+- **Revert:** `git revert` the commit "deps: postcss-selector-parser 6.1.6 under @onflow/fcl-wc (Dependabot #45)".
+
 ### 2026-12-22 · 4:25 PM PT — 🗄 DB — the Pinnacle resolver's queue advances: a Pin attempted in the last 6 h is skipped (Claude Code cloud, attended: "Keep going")
 - **Why (handoff 2026-12-22 data-quality, Pinnacle sales without a pin, item 2):** `pinnacle_get_unresolved_batch_v2` ordered every leg by `nft_id` and recorded nothing, so the same first 100 unresolvable sales were offered on every 5-minute run. 93 of 105 runs today wrote nothing and logged ok:true, and the trade and wmc legs never got a slot.
 - **Shipped:** migration `20261223002426_audit_20261222_pinnacle_resolver_queue_advances` adds `pinnacle_resolver_attempts` (RLS on, service_role only). The function (now VOLATILE) records each Pin it returns and skips any Pin attempted in the last 6 h, on every leg. Leg order, dedup and hint rules are unchanged. The DB test (`supabase/tests/pinnacle_get_unresolved_batch_v2.sql`) gained 7 back-off assertions (20/20 green locally; two planted defects each turned it red), and the drift guard is repointed. Guarded on live md5 `bd31d242…`; live is now `b53f506a…`, matching the file.
