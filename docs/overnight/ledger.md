@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 5:28 PM PT — 🚀 code — quiet refresh reads its latest state in a layout effect; the WalletPacksView CI flake is gone (Claude Code cloud, attended: "Keep going")
+- **Why:** `main` went red twice in ~11 h on `__tests__/component-WalletPacksView.test.tsx` "quiet refresh" ("expected 1 to be 2": `c1be8d707` 6:31 AM PT, a failed re-read; `761c885d0` 4:45 PM PT, stamp unchanged). The cause is a race. `lib/hooks/use-quiet-refresh.ts` copied `{ shown, loading }` into its ref in a passive `useEffect`, which React flushes after the rows are already on screen. A tick in that gap saw `loading: true` / `shown: null` and skipped its check. In production that costs one 2-minute tick; under CI load it fails the test.
+- **Shipped:** the ref update is a `useLayoutEffect`, which runs in the same commit (React 19.2 does not warn about it on the server). One line plus a comment.
+- **Checks (same parallel-load harness, 3 × 8 runs of the "quiet refresh" block):** unfixed **10 of 24** runs red, fixed **0 of 24**. Both the hook's test files are 40/40; `tsc` 0; lint 0 on the file; ratchet at its 150 baseline.
+- **Revert:** `git revert` the commit "quiet refresh: copy latest state in a layout effect (CI flake)".
+
 ### 2026-12-22 · 5:13 PM PT — 🚀 script — the Top Shot listings sweep no longer hides that it is automated; it reads the documented address by name (Cowork cloud, attended: "Try to still do it all")
 - **Why:** a terms review found `scripts/ingest-topshot-active-listings.mjs` launching Chromium with its automation flags removed and a false User-Agent, to pass a Cloudflare bot check. That stops whatever any terms say.
 - **Shipped:** curl to `nbatopshot.com/api/atlas/public` with `RipPacksCity/1.0`, no Origin/Referer, one request a second (~290 targets, ~10 min). A 401, 403 or challenge page is never retried; five in a row stop the sweep, fail the run (`atlas_refused`) and deactivate nothing. Browser and proxy modes removed. The GitHub backstop's probe uses the same address and name.
