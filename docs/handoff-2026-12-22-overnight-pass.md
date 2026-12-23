@@ -196,3 +196,12 @@ The 6:39 AM PT warm fix (`20261222143625`) answered the measured case. There hav
 - **`candy-owner-cards-upstream-403` (high):** known since 12-14 (ledger 10:05 PM PT 12-14). candy.io has challenged every read since 12-13. 29 Solana big spenders are still unnamed, and nothing is written wrong. No action is possible from this egress.
 - **`ballerz-evm-read` (medium, NEW cause):** `evm.flowscan.io` has answered 403 to the 3:37 AM PT run on 12-21 and 12-22 (last ok 12-20, 17 holders). A one-off probe from the DB egress (pg_net, ~9:24 PM PT) got the same Cloudflare "Just a moment" page, so this is a challenge at the explorer for every egress, not a Vercel-IP block. The lane is honest: ok=false, `token_list_complete` 0, nothing retired.
   - **Decision for a later session:** if it persists past ~12-27, re-read holders from the Flow EVM JSON-RPC instead: `ownerOf` over the 225-token supply, and `eth_getLogs` for the Seaport fills. That is a real rewrite of `lib/flow-items/evm.ts` for a collection that is `is_active=false`, so it was not built tonight.
+
+## ~9:55 PM PT — pg_stat_statements sweep for the sealed-board shape (ruled out; nothing shipped)
+
+Looked for user-facing reads like the sealed board: a high minimum time with ~0 % disk reads, which means CPU or a bad plan rather than the storage stalls. pgss was reset 08-12, so its totals are ~4 months of history; re-take a call-count delta before trusting any of them as current.
+- `get_player_top_sales` (2 timeouts at 8:15 PM PT): 181 ms / 8.7k buffers live. Its timeouts share the minute with a sealed-board timeout, so they were an instance stall, not the function.
+- `list_indexable_player_hubs()`: 0.9 s / 226k buffers, all hits. The sitemap pages it with `.range()`, which runs it 3× per build (2,432 rows). About 93 s/day estate-wide, so not worth a change. If it is ever touched, return one array row in place of paging.
+- The `wallet_moments_cache` `moment_id`-only `ORDER BY … OFFSET` read (94,863 calls, 2.2 s mean): no code in the tree builds this exact query, and 0 calls in a 4-min window. Likely a retired caller.
+- `upsert_wmc_batch` / `backfill_wmc_metadata_from_editions` lead total time but are the core wallet pipelines, with 0 calls in the same 4-min window. Not touched blind.
+- `pinnacle-wmc-drift-arm` medium: all 5 runs since the 6:21 PM PT fix are ok, 3–7 s, left 0. The 3 failures are from before the fix, and the alarm pools across it.
