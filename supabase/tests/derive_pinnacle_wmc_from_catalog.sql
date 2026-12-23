@@ -25,7 +25,8 @@
 --     run both through _pin_both() unless they test the split.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261205224900_audit_20261205_pinnacle_drift_arm_own_job_at_55.sql).
+-- (supabase/migrations/20261205224900_audit_20261205_pinnacle_drift_arm_own_job_at_55.sql;
+-- derive_pinnacle_wmc_drift_slot since 2026-12-22: supabase/migrations/20261223020009_audit_20261222_pinnacle_drift_slot_reads_per_render.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 -- Runs inside a rolled-back transaction so it leaves no residue.
 
@@ -194,10 +195,24 @@ BEGIN
   --   ok=false as before. Either way the rest waits for the slot's next hour (24 h), as before. The chunk
   --   UPDATE keeps the full drift predicate, so an id that stopped drifting since the read is not rewritten.
   --   After a caught kill nothing runs but one log_pipeline_run and the RETURN (R118).
+  -- 2026-12-22: the read starts from the SLOT's catalog rows and probes each render's wallet rows by
+  --   idx_wmc_render_id (the OFFSET 0 fence keeps it a per-render probe). The join form above it was planned
+  --   as a merge join that walked EVERY Pinnacle wallet row (135k rows, ~126k buffers) to keep one slot's
+  --   ~6.5k. Warm that is 0.4 s; cold it is 78-114 s, past the 75 s budget, so for days every logged run
+  --   left ALL its ids unwritten (rows_found = left, kept_drift 0) and 484 drifted rows sat unhealed across
+  --   the 24 slots. Per-render: ~7k buffers for slot 2 (1.1 s with 2.2k cold reads). Same ids on all 24
+  --   slots (484 = 484). The 90 s in this function's SET never arms in its own call; the 120 s server
+  --   default is what kills it (docs/reference/database.md).
   BEGIN
     SELECT array_agg(w.id ORDER BY w.id) INTO v_ids
-      FROM wallet_moments_cache w
-      JOIN pinnacle_catalog c ON w.render_id = c.render_id
+      FROM pinnacle_catalog c
+      CROSS JOIN LATERAL (
+        SELECT w0.id, w0.character_name, w0.set_name, w0.image_url, w0.mint_count, w0.player_name
+          FROM wallet_moments_cache w0
+         WHERE w0.render_id = c.render_id
+           AND w0.collection_id = '7dd9dd11-e8b6-45c4-ac99-71331f959714'
+        OFFSET 0
+      ) w
       CROSS JOIN LATERAL (
         SELECT COALESCE(
                  CASE cardinality(a.arr)
@@ -217,8 +232,7 @@ BEGIN
             ) AS arr
           ) a
       ) ch
-     WHERE w.collection_id = '7dd9dd11-e8b6-45c4-ac99-71331f959714'
-       AND c.character_name IS NOT NULL
+     WHERE c.character_name IS NOT NULL
        AND abs(hashtext(c.render_id)) % 24 = v_slot
        AND (
          w.character_name IS DISTINCT FROM c.character_name

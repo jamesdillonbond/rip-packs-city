@@ -17,9 +17,10 @@ const PINS = [
   {
     // Added 2026-12-05 (new). The Pinnacle wallet-cache drift arm on its own pg_cron job at :55 (jobid 976),
     // moved out of derive_pinnacle_wmc_from_catalog's :37 call after a read-side kill.
+    // 2026-12-22: the slot read probes per render (it walked every Pinnacle wallet row and outran its budget cold).
     fn: "derive_pinnacle_wmc_drift_slot",
     test: "supabase/tests/derive_pinnacle_wmc_from_catalog.sql",
-    migration: "supabase/migrations/20261205224900_audit_20261205_pinnacle_drift_arm_own_job_at_55.sql",
+    migration: "supabase/migrations/20261223020009_audit_20261222_pinnacle_drift_slot_reads_per_render.sql",
   },
   {
     // Added 2026-12-05 (new). An OUT regular's projected stats handed to his teammates — 60 %, by minutes share
