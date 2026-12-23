@@ -41,7 +41,7 @@
 --      resolver's. Asserted so nobody "fixes" the asymmetry.
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20260822220000_pinnacle_resolver_ownership_hint_leg.sql).
+-- (supabase/migrations/20261223002426_audit_20261222_pinnacle_resolver_queue_advances.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -57,6 +57,9 @@ CREATE TABLE public.pinnacle_trade_events (
   nft_id text, edition_id text, to_wallet text, traded_at timestamptz
 );
 CREATE TABLE public.pinnacle_nft_map (nft_id text, edition_key text);
+CREATE TABLE public.pinnacle_resolver_attempts (
+  nft_id text PRIMARY KEY, attempts integer NOT NULL, last_attempt_at timestamptz NOT NULL
+);
 CREATE TABLE public.wallet_moments_cache (
   moment_id text, wallet_address text, collection_id uuid
 );
@@ -68,10 +71,14 @@ INSERT INTO public.collections (id, slug) VALUES (:PIN::uuid, 'disney_pinnacle')
 CREATE OR REPLACE FUNCTION public.pinnacle_get_unresolved_batch_v2(p_limit integer DEFAULT 50)
  RETURNS TABLE(nft_id text, source text, hint_address text)
  LANGUAGE sql
- STABLE SECURITY DEFINER
+ VOLATILE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
   WITH
+  recent AS MATERIALIZED (
+    SELECT ra.nft_id FROM pinnacle_resolver_attempts ra
+    WHERE ra.last_attempt_at > now() - interval '6 hours'
+  ),
   sales_targets AS (
     SELECT DISTINCT ON (ps.nft_id)
       ps.nft_id,
@@ -82,6 +89,7 @@ AS $function$
     WHERE ps.edition_id IS NULL
       AND ps.nft_id IS NOT NULL
       AND ps.buyer_address IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM recent r WHERE r.nft_id = ps.nft_id)
     ORDER BY ps.nft_id, ps.sold_at DESC
     LIMIT p_limit
   ),
@@ -97,6 +105,7 @@ AS $function$
       AND ps.nft_id IS NOT NULL
       AND ps.buyer_address IS NULL
       AND o.owner IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM recent r WHERE r.nft_id = ps.nft_id)
       AND NOT EXISTS (SELECT 1 FROM sales_targets st WHERE st.nft_id = ps.nft_id)
     ORDER BY ps.nft_id, ps.sold_at DESC
     LIMIT p_limit
@@ -112,6 +121,7 @@ AS $function$
       AND t.nft_id IS NOT NULL
       AND t.to_wallet IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM pinnacle_nft_map m WHERE m.nft_id = t.nft_id)
+      AND NOT EXISTS (SELECT 1 FROM recent r WHERE r.nft_id = t.nft_id)
       AND NOT EXISTS (SELECT 1 FROM sales_targets st WHERE st.nft_id = t.nft_id)
       AND NOT EXISTS (SELECT 1 FROM sales_owner_targets so WHERE so.nft_id = t.nft_id)
     ORDER BY t.nft_id, t.traded_at DESC
@@ -125,19 +135,32 @@ AS $function$
     FROM wallet_moments_cache wmc
     WHERE wmc.collection_id = (SELECT id FROM collections WHERE slug = 'disney_pinnacle')
       AND NOT EXISTS (SELECT 1 FROM pinnacle_nft_map m WHERE m.nft_id = wmc.moment_id)
+      AND NOT EXISTS (SELECT 1 FROM recent r WHERE r.nft_id = wmc.moment_id)
       AND NOT EXISTS (SELECT 1 FROM sales_targets st WHERE st.nft_id = wmc.moment_id)
       AND NOT EXISTS (SELECT 1 FROM sales_owner_targets so WHERE so.nft_id = wmc.moment_id)
       AND NOT EXISTS (SELECT 1 FROM trade_targets tt WHERE tt.nft_id = wmc.moment_id)
     LIMIT p_limit
+  ),
+  batch AS MATERIALIZED (
+    SELECT b.nft_id, b.source, b.hint_address, row_number() OVER () AS ord
+    FROM (
+      SELECT nft_id, source, hint_address FROM sales_targets
+      UNION ALL
+      SELECT nft_id, source, hint_address FROM sales_owner_targets
+      UNION ALL
+      SELECT nft_id, source, hint_address FROM trade_targets
+      UNION ALL
+      SELECT nft_id, source, hint_address FROM wmc_targets
+      LIMIT p_limit
+    ) b
+  ),
+  attempted AS (
+    INSERT INTO pinnacle_resolver_attempts AS ra (nft_id, attempts, last_attempt_at)
+    SELECT DISTINCT b.nft_id, 1, now() FROM batch b WHERE b.hint_address IS NOT NULL
+    ON CONFLICT (nft_id) DO UPDATE
+      SET attempts = ra.attempts + 1, last_attempt_at = EXCLUDED.last_attempt_at
   )
-  SELECT nft_id, source, hint_address FROM sales_targets
-  UNION ALL
-  SELECT nft_id, source, hint_address FROM sales_owner_targets
-  UNION ALL
-  SELECT nft_id, source, hint_address FROM trade_targets
-  UNION ALL
-  SELECT nft_id, source, hint_address FROM wmc_targets
-  LIMIT p_limit;
+  SELECT nft_id, source, hint_address FROM batch ORDER BY ord;
 $function$;
 -- <<< END verbatim pinnacle_get_unresolved_batch_v2 <<<
 
@@ -159,6 +182,7 @@ INSERT INTO public.wallet_moments_cache (moment_id, wallet_address, collection_i
 -- ── 1. LEG ORDER IS THE PRIORITY ────────────────────────────────────────────
 -- ⚠ THE ASSERTION THIS FILE EXISTS FOR. The outer LIMIT truncates from the
 -- bottom, so order decides who gets a scarce slot. Pricing must outrank trades.
+DELETE FROM public.pinnacle_resolver_attempts;
 SELECT _assert_eq(
   (SELECT string_agg(source, '>' ORDER BY ord)
      FROM (SELECT source, row_number() OVER () ord
@@ -169,6 +193,7 @@ SELECT _assert_eq(
 
 -- The order claim above is only meaningful if the LIMIT actually bites, so prove
 -- truncation drops from the BOTTOM: at p_limit=2 only the two sales legs survive.
+DELETE FROM public.pinnacle_resolver_attempts;
 SELECT _assert_eq(
   (SELECT string_agg(source, ',' ORDER BY source)
      FROM public.pinnacle_get_unresolved_batch_v2(2)),
@@ -176,6 +201,7 @@ SELECT _assert_eq(
   'a tight limit keeps the PRICING legs and drops trade/wmc — truncation is from the bottom'
 );
 
+DELETE FROM public.pinnacle_resolver_attempts;
 SELECT _assert_eq(
   (SELECT count(*)::text FROM public.pinnacle_get_unresolved_batch_v2(1)),
   '1',
@@ -184,12 +210,14 @@ SELECT _assert_eq(
 
 -- ── 2. EVERY HINT IS NON-NULL ───────────────────────────────────────────────
 -- A null hint is a wasted slot: the resolver skips it as `no_hint_skipped`.
+DELETE FROM public.pinnacle_resolver_attempts;
 SELECT _assert_eq(
   (SELECT count(*)::text FROM public.pinnacle_get_unresolved_batch_v2(50) WHERE hint_address IS NULL),
   '0',
   'no candidate is offered without a hint address'
 );
 
+DELETE FROM public.pinnacle_resolver_attempts;
 SELECT _assert_eq(
   (SELECT hint_address FROM public.pinnacle_get_unresolved_batch_v2(50) WHERE nft_id = 's2'),
   '0xOWNER2',
@@ -197,21 +225,25 @@ SELECT _assert_eq(
 );
 
 -- ── 3. WHAT MUST NOT BE OFFERED ─────────────────────────────────────────────
+DELETE FROM public.pinnacle_resolver_attempts;
 SELECT _assert_eq(
   (SELECT count(*)::text FROM public.pinnacle_get_unresolved_batch_v2(50) WHERE nft_id = 's4'),
   '0',
   'an already-resolved sale is never offered'
 );
+DELETE FROM public.pinnacle_resolver_attempts;
 SELECT _assert_eq(
   (SELECT count(*)::text FROM public.pinnacle_get_unresolved_batch_v2(50) WHERE nft_id = 's3'),
   '0',
   'a sale with neither a buyer nor a known owner has no hint and is not offered'
 );
+DELETE FROM public.pinnacle_resolver_attempts;
 SELECT _assert_eq(
   (SELECT count(*)::text FROM public.pinnacle_get_unresolved_batch_v2(50) WHERE nft_id = 't2'),
   '0',
   'a trade whose Pin is already in pinnacle_nft_map is not re-offered — the map is the output'
 );
+DELETE FROM public.pinnacle_resolver_attempts;
 SELECT _assert_eq(
   (SELECT count(*)::text FROM public.pinnacle_get_unresolved_batch_v2(50) WHERE nft_id = 'x1'),
   '0',
@@ -230,11 +262,13 @@ INSERT INTO public.pinnacle_trade_events (nft_id, edition_id, to_wallet, traded_
 INSERT INTO public.wallet_moments_cache (moment_id, wallet_address, collection_id)
   VALUES ('dup', '0xHOLDERD', :PIN::uuid);
 
+DELETE FROM public.pinnacle_resolver_attempts;
 SELECT _assert_eq(
   (SELECT count(*)::text FROM public.pinnacle_get_unresolved_batch_v2(50) WHERE nft_id = 'dup'),
   '1',
   'a Pin appearing in three populations consumes exactly ONE batch slot'
 );
+DELETE FROM public.pinnacle_resolver_attempts;
 SELECT _assert_eq(
   (SELECT source FROM public.pinnacle_get_unresolved_batch_v2(50) WHERE nft_id = 'dup'),
   'sales',
@@ -261,11 +295,13 @@ SELECT _assert_eq(
 -- its own: the higher-priority leg claims the Pin, and the hint that reaches the
 -- resolver is the buyer's, not the owner snapshot's.
 INSERT INTO public.pinnacle_ownership_snapshots (nft_id, owner) VALUES ('s1', '0xOWNER1');
+DELETE FROM public.pinnacle_resolver_attempts;
 SELECT _assert_eq(
   (SELECT count(*)::text FROM public.pinnacle_get_unresolved_batch_v2(50) WHERE nft_id = 's1'),
   '1',
   'a sale with a buyer hint is offered ONCE even when an owner snapshot also exists'
 );
+DELETE FROM public.pinnacle_resolver_attempts;
 SELECT _assert_eq(
   (SELECT hint_address FROM public.pinnacle_get_unresolved_batch_v2(50) WHERE nft_id = 's1'),
   '0xBUYER1',
@@ -274,5 +310,69 @@ SELECT _assert_eq(
 -- The mutation that DOES break this pair is removing the cross-leg dedup, which
 -- section 4 already covers — proved: dropping it reds "consumes exactly ONE
 -- batch slot".)
+
+-- ── 6. THE QUEUE ADVANCES (2026-12-22) ──────────────────────────────────────
+-- ⚠ THE DEFECT THIS SECTION EXISTS FOR. Every leg orders by nft_id, a key that
+-- never changes, and nothing recorded a failed attempt — so the same first
+-- p_limit Pins were offered on every run forever. On 12-22 the resolver read
+-- 100 sales, resolved 0 and logged ok:true on 93 of 105 runs, while 7 of 18
+-- sampled Pins past position 100 resolved at once and were never asked for.
+-- Each call now records the Pins it returns, and a Pin attempted in the last
+-- 6 h is skipped by EVERY leg.
+DELETE FROM public.pinnacle_resolver_attempts;
+-- Separate statements: a data-modifying CTE's writes are not visible to the
+-- rest of the SAME statement, so each call is materialized on its own first.
+CREATE TEMP TABLE _call1 AS SELECT * FROM public.pinnacle_get_unresolved_batch_v2(1);
+CREATE TEMP TABLE _call2 AS SELECT * FROM public.pinnacle_get_unresolved_batch_v2(1);
+SELECT _assert_eq(
+  (SELECT count(*)::text FROM (SELECT nft_id FROM _call1 INTERSECT SELECT nft_id FROM _call2) q)
+    || '/' || (SELECT count(*) FROM _call1) || '/' || (SELECT count(*) FROM _call2),
+  '0/1/1',
+  'two consecutive calls offer DIFFERENT Pins — the head of the queue does not repeat'
+);
+
+DELETE FROM public.pinnacle_resolver_attempts;
+CREATE TEMP TABLE _call3 AS SELECT * FROM public.pinnacle_get_unresolved_batch_v2(50);
+SELECT _assert_eq(
+  (SELECT count(*)::text FROM _call3) || ' of ' || (SELECT count(*) FROM _call3),
+  (SELECT count(*)::text FROM public.pinnacle_resolver_attempts
+    WHERE nft_id IN (SELECT nft_id FROM _call3)) || ' of ' || (SELECT count(*) FROM public.pinnacle_resolver_attempts),
+  'every Pin returned is recorded as attempted — and nothing else is'
+);
+SELECT _assert_eq(
+  (SELECT count(*)::text FROM public.pinnacle_get_unresolved_batch_v2(50)),
+  '0',
+  'immediately after, every candidate is inside its 6 h back-off, so the batch is empty'
+);
+
+UPDATE public.pinnacle_resolver_attempts SET last_attempt_at = now() - interval '7 hours' WHERE nft_id = 't1';
+SELECT _assert_eq(
+  (SELECT string_agg(nft_id, ',') FROM public.pinnacle_get_unresolved_batch_v2(50)),
+  't1',
+  'a Pin whose last attempt is older than 6 h comes back'
+);
+SELECT _assert_eq(
+  (SELECT attempts::text FROM public.pinnacle_resolver_attempts WHERE nft_id = 't1'),
+  '2',
+  'and its attempt count rises, so a Pin that never resolves is visible as such'
+);
+
+-- A recent attempt through ONE leg hides the Pin from all of them: 'dup' is a
+-- sale, a trade and a wmc holding, and must not slip back in through a lower leg.
+DELETE FROM public.pinnacle_resolver_attempts;
+INSERT INTO public.pinnacle_resolver_attempts VALUES ('dup', 1, now());
+SELECT _assert_eq(
+  (SELECT count(*)::text FROM public.pinnacle_get_unresolved_batch_v2(50) WHERE nft_id = 'dup'),
+  '0',
+  'a recently attempted Pin is skipped by every leg, not only the one that offered it'
+);
+DELETE FROM public.pinnacle_resolver_attempts WHERE nft_id <> 'dup';
+SELECT _assert_eq(
+  (SELECT string_agg(source, '>' ORDER BY ord)
+     FROM (SELECT source, row_number() OVER () ord
+             FROM public.pinnacle_get_unresolved_batch_v2(50)) q),
+  'sales>sales_owner>trade>wmc',
+  'and the leg ORDER still holds with the back-off in place'
+);
 
 ROLLBACK;

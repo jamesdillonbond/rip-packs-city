@@ -3307,10 +3307,13 @@ const PINS = [
     // at 7.8% resolved against sales at 68.9%. ⚠ The property most likely to
     // regress silently is leg ORDER: the outer LIMIT truncates from the bottom,
     // so `sales → sales_owner → trades → wmc` is what keeps FMV ahead of trades.
+    // Re-pointed 2026-12-22: the queue now ADVANCES (pinnacle_resolver_attempts,
+    // 6 h back-off on every leg); before it, the first 100 sales by nft_id were
+    // re-offered on every run and resolved 0. VOLATILE now — it writes.
     fn: "pinnacle_get_unresolved_batch_v2",
     test: "supabase/tests/pinnacle_get_unresolved_batch_v2.sql",
     migration:
-      "supabase/migrations/20260822220000_pinnacle_resolver_ownership_hint_leg.sql",
+      "supabase/migrations/20261223002426_audit_20261222_pinnacle_resolver_queue_advances.sql",
   },
   {
     // Added 2026-08-22. Promotes a resolved pinnacle_nft_map entry onto
