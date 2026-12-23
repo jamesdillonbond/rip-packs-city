@@ -168,7 +168,7 @@ export default function MyPhysicalCards() {
             {list.state === "ok" && list.pricesUnavailable
               ? "Prices couldn't be loaded just now."
               : priced.length > 0
-                ? `${usd(pricedTotal)} at TCGplayer market for ${priced.length === raw.length ? "all" : `${priced.length} of ${raw.length}`} card${raw.length === 1 ? "" : "s"} — the card in general, not your copy's condition.`
+                ? `${usd(pricedTotal)} at TCGplayer market for ${raw.length === 1 ? "this card" : priced.length === raw.length ? "all cards" : `${priced.length} of ${raw.length} cards`} — the card in general, not your copy's condition.`
                 : "No TCGplayer market price for these cards yet."}
           </p>
           <ul data-testid="cards-raw" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>

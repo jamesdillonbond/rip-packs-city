@@ -1,0 +1,191 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach } from "vitest"
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react"
+import MyPhysicalCards from "@/components/physical/MyPhysicalCards"
+
+// 2026-12-22 /cards. Three states, never two: a failed read says it failed and never "No physical cards yet"; an
+// unknown price is a dash, never $0; an unconfirmed slab is never called verified; a save or removal that did not
+// land never reads as done.
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+type Reply = { status?: number; body: unknown } | "offline"
+const raw = (o: Record<string, unknown> = {}) => ({
+  id: "r1", kind: "raw", quantity: 1, added_via: "scan", created_at: "2026-12-22T00:00:00Z", slab: null, market_usd: 2.5, priced_on: "2026-12-22",
+  card: { game: "pokemon", name: "Snivy", set_name: "SV: Black Bolt", card_number: "001/086", rarity: "Common", image_url: "https://img.test/a.jpg", tcgplayer_url: null }, ...o,
+})
+const slab = (o: Record<string, unknown> = {}) => ({
+  id: "s1", kind: "graded", quantity: 1, added_via: "cert", created_at: "2026-12-22T00:00:00Z", card: null, market_usd: null, priced_on: null,
+  slab: { grader: "psa", cert_number: "84704893", grade: "GEM MT 10", verified: true, subject: "DAMIAN LILLARD", year: "2012", set_name: "PANINI PRIZM", card_number: "245" }, ...o,
+})
+const listOf = (claims: unknown[], o: Record<string, unknown> = {}): Reply => ({ body: { claims, complete: true, total: claims.length, prices_unavailable: false, ...o } })
+
+/** Replies per method, in order; the last one repeats. */
+function serve(replies: { GET: Reply[]; POST?: Reply[]; DELETE?: Reply[] }) {
+  const f = vi.fn(async (_url: string, init?: RequestInit) => {
+    const q = replies[(init?.method ?? "GET") as "GET" | "POST" | "DELETE"]!
+    const r = q.length > 1 ? q.shift()! : q[0]
+    if (r === "offline") throw new TypeError("Failed to fetch")
+    return new Response(typeof r.body === "string" ? r.body : JSON.stringify(r.body), { status: r.status ?? 200 })
+  })
+  vi.stubGlobal("fetch", f)
+  return f
+}
+const gets = (f: ReturnType<typeof serve>) => f.mock.calls.filter((c) => !c[1]?.method).length
+const addCert = (n: string) => {
+  fireEvent.change(screen.getByLabelText("Cert number"), { target: { value: n } })
+  fireEvent.submit(screen.getByLabelText("Cert number").closest("form")!)
+}
+
+describe("MyPhysicalCards — the list", () => {
+  it("says it is loading, then that a clean empty read is empty", async () => {
+    serve({ GET: [listOf([])] })
+    render(<MyPhysicalCards />)
+    expect(screen.getByTestId("cards-loading")).toBeTruthy()
+    await screen.findByTestId("cards-empty")
+    expect(screen.queryByTestId("cards-loading")).toBeNull()
+    expect(screen.queryByTestId("cards-error")).toBeNull()
+  })
+
+  it.each<[string, Reply, string]>([
+    ["the route's own copy", { status: 503, body: { error: "Cards are unavailable right now." } }, "Cards are unavailable right now."],
+    ["a failure with no copy", { status: 500, body: {} }, "Couldn't load your cards. Try again."],
+    ["a failure that is not JSON", { status: 502, body: "<html>" }, "Couldn't load your cards. Try again."],
+    ["a 200 with no claims list", { body: {} }, "Couldn't load your cards — check your connection and try again."],
+    ["no connection", "offline", "Couldn't load your cards — check your connection and try again."],
+  ])("a failed read never says there are no cards: %s", async (_name, reply, copy) => {
+    serve({ GET: [reply] })
+    render(<MyPhysicalCards />)
+    expect((await screen.findByTestId("cards-error")).textContent).toBe(copy)
+    expect(screen.queryByTestId("cards-empty")).toBeNull()
+  })
+
+  it("totals only the priced cards, counts copies, and shows a dash (never $0) for an unknown price", async () => {
+    serve({ GET: [listOf([raw({ quantity: 3 }), raw({ id: "r2", market_usd: null, card: null })])] })
+    render(<MyPhysicalCards />)
+    const list = await screen.findByTestId("cards-raw")
+    expect(screen.getByText("In my collection · 4")).toBeTruthy()
+    expect(document.body.textContent).toContain("$7.50 at TCGplayer market for 1 of 2 cards")
+    expect(list.textContent).toContain("Snivy ×3")
+    expect(list.children[1].textContent).toContain("—No market price")
+    expect(list.textContent).not.toContain("$0")
+  })
+
+  it("words the total for one card, for all cards and for none priced", async () => {
+    serve({ GET: [listOf([raw()])] })
+    render(<MyPhysicalCards />)
+    await screen.findByTestId("cards-raw")
+    expect(document.body.textContent).toContain("$2.50 at TCGplayer market for this card —")
+    cleanup()
+    serve({ GET: [listOf([raw(), raw({ id: "r2" })])] })
+    render(<MyPhysicalCards />)
+    await screen.findByTestId("cards-raw")
+    expect(document.body.textContent).toContain("$5.00 at TCGplayer market for all cards —")
+    cleanup()
+    serve({ GET: [listOf([raw({ market_usd: null })])] })
+    render(<MyPhysicalCards />)
+    await screen.findByText("No TCGplayer market price for these cards yet.")
+  })
+
+  it("a failed price read says prices could not be loaded, not that the cards have none", async () => {
+    serve({ GET: [listOf([raw({ market_usd: null })], { prices_unavailable: true })] })
+    render(<MyPhysicalCards />)
+    expect((await screen.findByTestId("cards-raw")).textContent).toContain("Price unavailable")
+    expect(screen.getByText("Prices couldn't be loaded just now.")).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/no (tcgplayer )?market price/i)
+  })
+
+  it("calls a slab verified only when PSA confirmed it, and never says it is owned", async () => {
+    const unconfirmed = slab({ id: "s2", slab: { grader: "psa", cert_number: null, grade: "9", verified: false, subject: null, year: null, set_name: null, card_number: null } })
+    serve({ GET: [listOf([slab(), unconfirmed])] })
+    render(<MyPhysicalCards />)
+    const [ok, no] = Array.from((await screen.findByTestId("cards-slabs")).children)
+    expect(ok.textContent).toContain("2012 DAMIAN LILLARD")
+    expect(ok.textContent).toContain("PSA-verified card and grade")
+    expect(ok.querySelector("a")!.getAttribute("href")).toBe("https://www.psacard.com/cert/84704893")
+    expect(no.textContent).toContain("not verified")
+    expect(no.textContent).not.toContain("PSA-verified")
+    expect(no.querySelector("a")).toBeNull()
+    expect(document.body.textContent).not.toMatch(/\bowned\b/i)
+  })
+
+  it("a partial list says it is partial, with the total only when the total is known", async () => {
+    serve({ GET: [listOf([raw()], { complete: false, total: 250 })] })
+    render(<MyPhysicalCards />)
+    await screen.findByText("Showing your newest 1 of 250.")
+    cleanup()
+    serve({ GET: [listOf([raw()], { complete: false, total: null })] })
+    render(<MyPhysicalCards />)
+    await screen.findByText("Showing your newest 1.")
+  })
+})
+
+describe("MyPhysicalCards — adding a PSA slab", () => {
+  it("a blank cert sends nothing", async () => {
+    const f = serve({ GET: [listOf([])] })
+    render(<MyPhysicalCards />)
+    await screen.findByTestId("cards-empty")
+    addCert("   ")
+    expect(f).toHaveBeenCalledTimes(1)
+  })
+
+  it("adds a confirmed slab, clears the box and reads the list again", async () => {
+    const f = serve({ GET: [listOf([]), listOf([slab()])], POST: [{ status: 201, body: { slab: { grade: "GEM MT 10", subject: "DAMIAN LILLARD" } } }] })
+    render(<MyPhysicalCards />)
+    await screen.findByTestId("cards-empty")
+    addCert("84704893")
+    expect((await screen.findByTestId("slab-done")).textContent).toBe("PSA confirms DAMIAN LILLARD, GEM MT 10. Added.")
+    await screen.findByTestId("cards-slabs")
+    expect((screen.getByLabelText("Cert number") as HTMLInputElement).value).toBe("")
+    const post = f.mock.calls.find((c) => c[1]?.method === "POST")!
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ kind: "graded", grader: "psa", certNumber: "84704893" })
+  })
+
+  it("names no subject when PSA sent none", async () => {
+    serve({ GET: [listOf([])], POST: [{ status: 201, body: { slab: { grade: "9" } } }] })
+    render(<MyPhysicalCards />)
+    addCert("1")
+    expect((await screen.findByTestId("slab-done")).textContent).toBe("PSA confirms the card, 9. Added.")
+  })
+
+  it.each<[string, Reply, string]>([
+    ["the route's own copy", { status: 404, body: { error: "PSA has no record of that cert." } }, "PSA has no record of that cert."],
+    ["a 2xx without a grade", { status: 201, body: { slab: {} } }, "Couldn't add that slab — check your connection and try again."],
+    ["no connection", "offline", "Couldn't add that slab — check your connection and try again."],
+  ])("a slab that did not land never reads as added, and keeps the number typed: %s", async (_name, reply, copy) => {
+    const f = serve({ GET: [listOf([])], POST: [reply] })
+    render(<MyPhysicalCards />)
+    await screen.findByTestId("cards-empty")
+    addCert("123")
+    expect((await screen.findByTestId("slab-error")).textContent).toBe(copy)
+    expect(screen.queryByTestId("slab-done")).toBeNull()
+    expect((screen.getByLabelText("Cert number") as HTMLInputElement).value).toBe("123")
+    expect(gets(f)).toBe(1)
+  })
+})
+
+describe("MyPhysicalCards — removing", () => {
+  it("removes the tapped card by its id and reads the list again", async () => {
+    const f = serve({ GET: [listOf([raw(), slab()]), listOf([slab()])], DELETE: [{ body: { ok: true } }] })
+    render(<MyPhysicalCards />)
+    const list = await screen.findByTestId("cards-raw")
+    fireEvent.click(list.querySelector("button")!)
+    await waitFor(() => expect(screen.queryByTestId("cards-raw")).toBeNull())
+    const del = f.mock.calls.find((c) => c[1]?.method === "DELETE")!
+    expect(JSON.parse(String(del[1]!.body))).toEqual({ id: "r1" })
+    expect(screen.getByTestId("cards-slabs")).toBeTruthy()
+  })
+
+  it.each<[string, Reply, string]>([
+    ["refused", { status: 500, body: {} }, "Couldn't remove that card."],
+    ["no connection", "offline", "Couldn't remove that card — check your connection."],
+  ])("a removal that failed says so and keeps the card: %s", async (_name, reply, copy) => {
+    const f = serve({ GET: [listOf([slab()])], DELETE: [reply] })
+    render(<MyPhysicalCards />)
+    const list = await screen.findByTestId("cards-slabs")
+    fireEvent.click(list.querySelector("button")!)
+    expect((await screen.findByTestId("remove-error")).textContent).toBe(copy)
+    expect(screen.getByTestId("cards-slabs")).toBeTruthy()
+    expect(gets(f)).toBe(1)
+  })
+})

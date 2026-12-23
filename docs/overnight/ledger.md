@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 9:15 PM PT — 🧪 tests — "My physical cards" gets its tests; the component coverage gate is green again (Cowork cloud, attended: Trevor "Keep going")
+- **Why:** `4d9b57c` (scan-to-claim preview) added `components/physical/MyPhysicalCards.tsx` with no component test; the merged gate fell to 90.67 % statements (floor 90.85) and 89.16 % functions (floor 89.3), so `main` was red.
+- **Shipped:** `__tests__/component-MyPhysicalCards.test.tsx`: failed read vs empty, unknown price is a dash, unconfirmed slab never "verified", failed save / removal never reads as done. One copy fix: a single priced card read "for all card", now "for this card".
+- **Revert:** `git revert` this commit (by message).
+
 ### 2026-12-22 · 9:05 PM PT — 🗄 DB — collection page: the summary tiles and the wallet total read each list once, not once per Moment (Cowork cloud, attended: Trevor "Keep going")
 - **Why:** /api/wallet-summary timed out at 20 s five times 3:38–4:49 PM PT. Vercel's "users=5" was ONE wallet (his): the `read_failed` log lines name it. 66,000 of 89,000 blocks were one `moment_acquisitions` lookup per Moment.
 - **Shipped:** `20261223050145` `get_wallet_summary` (md5 `67545294…`): purchases read as one list per wallet and collection. `20261223050347` `get_wallet_total_fmv` (md5 `0326e725…`): latest price from `edition_fmv_current`, the table the tiles already use, instead of the price history. No new index.
