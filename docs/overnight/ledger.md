@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 4:19 PM PT — 🚀 deps — `es-toolkit` pinned to 1.53.1 through `overrides` (Dependabot #43, high, GHSA-mc5p-3gj7-h877) (Claude Code cloud, attended: "Keep going")
+- **Why (inbox 2026-12-22T2235Z):** three transitive copies (1.44.0 ×2 under `@walletconnect/*`, which comes in through `@onflow/fcl` / `@onflow/react-sdk`; 1.45.1 under `recharts`) sat below the fixed 1.53.1. Dependabot could not bump them (`security_update_not_possible`). Our code does not import es-toolkit.
+- **Shipped:** `"es-toolkit": "1.53.1"` in `package.json` `overrides`. Lockfile: the two nested copies are gone, the root copy is 1.53.1; 10 `libc` fields that this sandbox's npm dropped were restored, so the diff is es-toolkit only. 1.53.1 was published 10-30, outside the 7-day `min-release-age`. Local: `npm ci` clean, `npm ls` shows only 1.53.1, `tsc` exit 0, `next build` exit 0 with CI's placeholder env. **Watch:** CI `build-render` and Dependabot #43 closing on its next scan.
+- **Revert:** `git revert` the commit "deps: es-toolkit 1.53.1 via overrides (Dependabot #43)".
+
 ### 2026-12-22 · 1:09 PM PT — 🗄 DB — two more Candy legacy-migration wallets reviewed as `collector` (Claude Code cloud, attended: "Keep going")
 - **Why (inbox 2026-12-22T1635Z):** `candy_house_wallet_candidates` stayed at BREACH 2 after the 12-21 pair was retired, now for `6Ay4rd…` (541 rows) and `7BunAx…` (573 rows). Both were first seen in the same 12-21 1:57 PM PT census pass.
 - **Evidence:** GHA run 51169704828 sampled 24 transactions per wallet: every one was a Core CreateV2 mint into the wallet, fee paid by Candy `2K9BZn`, 0 signed by the wallet, within 7:23–7:36 AM PT 12-21. The control in the same run (`3k82D7…`, reviewed 12-21) reproduced its 568 signatures and 24/24 CreateV2. The filing's falsifier (wallet-signed transfers in) is not met.
