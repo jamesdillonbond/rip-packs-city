@@ -151,3 +151,18 @@ The 6:39 AM PT warm fix (`20261222143625`) answered the measured case. There hav
 - **6:27 PM PT `topshot-parallel-on-base-watch`:** ok, `unqueued` 0, pending 10,427, 47 s. The HIGH `running_but_not_succeeding` row is gone from `get_pipeline_alerts()`. What remains is the 3-day `failure_rate` medium (4/8), which ages out on its own. Do not act on it.
 - **6:41 PM PT `topshot-parallel-sales-followup`, the first scheduled run of v4:** ok in 32 s, 28 queued, no queue or rekey error. The two scheduled runs before it today (12:41 and 4:41 PM PT, v2) were killed at 120 s.
 - **Falsifier for the night pass:** a watch row with `unqueued > 0` whose sample sale was sold inside the last 7 days means a writer still files outside the follow-up's window. Read that sale's `ingested_at` before blaming v4.
+
+## The five items waiting on Trevor: four done, one blocked (~7:39 PM PT, Claude Code cloud; Trevor: "Do it all and keep going")
+
+- **`idx_panini_sales_edition_sold` (118 MB): DROPPED** concurrently at ~7:35 PM PT and recorded by `20261223033653` (ledger entry). Afterwards a key-only read uses the cover index as an Index Only Scan, 13 buffers.
+- **`pinnacle_sales_studio_twins_20260928`: already gone since 12-06** (migration `20261206175321`). The waiting-on-Trevor list was stale. ⚠ `schema-truth.md` still names it (ledger flag 2); regenerate that doc.
+- **Supabase SU-604983: follow-up SENT** from Trevor's Gmail at ~7:45 PM PT, in the same thread. Support has not answered beyond the auto-replies; the Pro target is 2–3 business days, i.e. from 12-19 (a Friday) through about 12-23 or 12-24. New stalls cited, all 24 h checkpoint reads (PT):
+  - 2:31 PM 12-21: sync 172.9 s, longest 79.2 s.
+  - 8:46 PM 12-21: 105.9 s, longest 59.9 s.
+  - 6:59 AM 12-22: 60.2 s, longest 37.8 s. This matches the morning spell.
+  - 4:44 PM 12-22: 46.8 s, longest 12.5 s.
+  - Every other checkpoint in that 24 h synced in 0.02–7 s.
+  - Trevor still has to link the ticket to his account using the dashboard link in the auto-reply. Only he can sign in to do that.
+- **Plan usage: CLOSED, stop carrying it.** The 12-18 evening handoff already closed it on its own condition ("thin the fleet only if the limit is hit again"). The daytime monitor has filed every day since 12-19, the latest at 2:35 PM PT today. No `USAGE_LIMIT` appears in any 12-20+ filing.
+- **`apply-fmv-haircut` 2:35 PM PT slot: still open, needs the cron-job.org console (Chrome).** This cloud session has no browser. Today's run was ok in 33 s with 5 rows; 12-21 failed inside the spell (5/9 legs). Suggested slot: ~11:35 AM PT. A Cowork session with Claude in Chrome can do it with the rpc-cron-ops recipe.
+- **es-toolkit HIGH (Dependabot #43):** already fixed at 4:15 PM PT (commit 282a00e41). Listed here only so the night pass does not re-open it.
