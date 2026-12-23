@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-23 · 1:20 AM PT — 📄 docs — scheduled overnight pass: GREEN, 0 shipped (collision with the autonomous night audit pushing at 1:02 AM PT)
+- **Health:** `rpc_ops_snapshot` security `[]` ×4, stalled `[]`, trust breaches `[]`; 13 statement-timeout rows in 24 h (55 before); client errors 0; prod `8bfe64c` READY. FMV R125: Top Shot published 0.947 / naive 1.000, HIGH 0.900 vs 0.947 (third night); All Day published 0.889 / naive 0.875.
+- **Closed:** 12-22 queue item 7 (parallel-on-base seeder lag, by followup v3/v4); inbox `2026-12-22T2235Z` (es-toolkit pin).
+- **Carried:** 10 items + focus item 2 (Cowork: re-create two tasks with connectors). Handoff `docs/handoff-2026-12-23-overnight-pass.md`. **Revert:** none (docs only).
+
 ### 2026-12-23 · 1:02 AM PT — ⚡ edge — `pinnacle-nft-resolver` v12 answers inside cron-job.org's 30 s cut: batch 100 → 70 and a 20 s lookup budget (Cowork cloud, autonomous: Trevor "fix any issues you encounter")
 - **Found on the cron-job.org console (Trevor's Chrome, list + this job's history; titles, status and durations only):** 78 entries, 66 active, the same 12 inactive as 12-03, 0 failed on the last run. But **`RPC Pinnacle NFT Resolver` (7572519): 12 of 50 executions from 8:11 PM 12-22 to 12:46 AM PT read "Failed (timeout)"** at the 30 s client cut. `pipeline_runs` shows every one of them finishing ok in 30–38 s: the console is the only place this shows.
 - **Cause:** the 12-22 4:25 PM PT queue fix works. The lane left the 100 unresolvable sales (about 8 s a run, 0 written) and reached the trade leg, whose lookups resolve: about 84 Pins a run, 22–34 s (7,348 Pins named in 12 h). 100 sequential lookups never fitted under 30 s once they did real work; the file's header only weighed the 300 s function ceiling.
