@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 ~10:42 PM PT — scanner catalogue all-era pass (Trevor: "Yes")
+- **DB:** the four singles games reset to `running`/cursor 0 for snapshot 2026-12-22; temporary pg_cron job **1070** `zz-rpc-tcgcsv-alleras-1222` (*/2) runs jobid 1020's command with `?all_eras=1` added to the one function URL (copied in-DB; key never echoed). Upserts on the same keys only. Cleanup: `select cron.unschedule(1070)` once all four read `done`.
+
 ### 2026-12-22 ~10:30 PM PT — ingest-tcgcsv-sealed: `?all_eras=1` opt-in (walk every dated set as on a Sunday) for a one-off scanner catalogue fill
 - **Code + edge deploy:** `walkAllEras = isSunday || ?all_eras=1`, behind the same cron gate; the scheduled job never passes it, so nightly behaviour is unchanged. Deployed via edge-fn-deploy.yml. Revert: revert this commit and redeploy the function.
 
