@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-23 · 9:47 AM PT — 🗄 DB — the new Candy house-wallet candidate (`HVYyDN…`, 866 rows) is a collector: reviewed, the arm clears at 7:49 PM PT
+
+**Cowork cloud (Trevor 9:03 AM PT: "Keep going and make sure nothing is left unresolved"); inbox `2026-12-23T1636Z` item 1.**
+- **Trace (GHA run 51396317108, `scripts/candy-wallet-origin-trace.mjs`):** 494 signatures, listing complete; 24 of 24 sampled are Core CreateV2 mints into the wallet with Candy fee payer `2K9BZn`, 0 signed by the wallet, 8:46–8:51 AM PT 12-22. Control `3k82D7` in the same run: 568 signatures, 24 of 24 again. The filing's falsifier (transfers in, signed by the wallet) was not met.
+- **Migration `20261223174504`** (`audit_20261223_candy_wallet_review_12_22_batch`): one `collector` row in `candy_wallet_reviews`, guarded against a double review. Job 1014 (7:49 AM and 7:49 PM PT) skips reviewed wallets, so the candidate row and the trust arm clear at tonight's run.
+- ⚠ **Fourth batch in six days** (12-18, 12-21, 12-22, 12-23): Candy's legacy migrations into customer wallets trip the 500-rows-in-7-days rule every time one lands, and each is settled by the same chain read. Not automated here: the verdict decides who appears on holder boards. Worth a decision on a scheduled trace-and-review for exactly this pattern (24 of 24 CreateV2, Candy fee payer, 0 wallet-signed).
+- **Revert:** `DELETE FROM public.candy_wallet_reviews WHERE wallet_address = 'HVYyDNCJnsbBtsnMMsPzufEPuWkaeEddBNpBVmXpAhfY';`
+
 ### 2026-12-23 · 9:40 AM PT — 🗄 DB — the other three checklist reads probe ownership per edition, and the two paged lists get a unique page order ("load more" repeated one edition and skipped another)
 
 **Cowork cloud (Trevor 9:03 AM PT: "Keep going and make sure nothing is left unresolved from this thread"); closes the 8:50 AM entry's "Not changed" list and its test gap.**
