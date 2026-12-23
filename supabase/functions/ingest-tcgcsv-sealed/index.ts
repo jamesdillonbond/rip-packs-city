@@ -147,6 +147,10 @@ Deno.serve(async (req) => {
     if (!Number.isFinite(snapshotAt.getTime())) throw new Error(`unparseable last-updated.txt: ${lastUpdated.slice(0, 40)}`)
     const snapshotDate = snapshotAt.toISOString().slice(0, 10)
     const isSunday = snapshotAt.getUTCDay() === 0
+    // ?all_eras=1 (2026-12-22): walk every dated set as on a Sunday — a one-off catalogue fill for the card scanner.
+    // Same cron gate as every call; the writes are the same upserts, so a second pass only rewrites the day's rows.
+    const walkAllEras = isSunday || new URL(req.url).searchParams.get("all_eras") === "1"
+    extra.all_eras = walkAllEras
     extra.snapshot_date = snapshotDate
 
     // 2. Resolve category ids by exact (case-insensitive) name; report every enabled row we
@@ -206,7 +210,7 @@ Deno.serve(async (req) => {
     // Older groups holding a product we track are walked nightly too (walkGroupToday). Paged past the 1,000-row
     // clamp on the unique id; a failed page throws — a partial set would silently drop groups back to weekly.
     const trackedGroups = new Set<number>()
-    if (!isSunday) {
+    if (!walkAllEras) {
       for (let from = 0; ; from += 1000) {
         const { data, error } = await sb
           .from("sealed_products")
@@ -227,7 +231,7 @@ Deno.serve(async (req) => {
     while (cursor < groups.length && Date.now() - started < TIME_BUDGET_MS) {
       const g = groups[cursor]
       const recent = daysSince(g.publishedOn, Date.now()) <= RECENT_DAYS
-      if (!walkGroupToday(recent, isSunday, trackedGroups.has(g.groupId))) {
+      if (!walkGroupToday(recent, walkAllEras, trackedGroups.has(g.groupId))) {
         cursor++
         continue
       }
@@ -236,7 +240,7 @@ Deno.serve(async (req) => {
       const prodResp = await getJson<{ results: TcgProduct[] }>(`/tcgplayer/${target.category_id}/${g.groupId}/products`)
       const sealed = isSealedGroup(g.name) ? (prodResp?.results ?? []).filter(isSealed) : []
       // Singles (2026-12-20; every era on Sundays since 12-22, for the card scanner): only SINGLES_GAMES. Internal (tcg_singles).
-      const singles = SINGLES_GAMES.includes(target.game) && singlesToday(g.publishedOn, snapshotDate, Date.now(), RECENT_DAYS, isSunday)
+      const singles = SINGLES_GAMES.includes(target.game) && singlesToday(g.publishedOn, snapshotDate, Date.now(), RECENT_DAYS, walkAllEras)
         ? (prodResp?.results ?? []).flatMap((p) => {
             const f = singleFields(p)
             return f ? [{ p, f }] : []

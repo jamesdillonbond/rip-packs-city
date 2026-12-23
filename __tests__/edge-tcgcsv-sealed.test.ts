@@ -284,7 +284,15 @@ describe("singles (2026-12-20)", () => {
   it("the ingest writes the set code printed on the card (group abbreviation)", () => {
     const src = readFileSync(path.join(process.cwd(), "supabase/functions/ingest-tcgcsv-sealed/index.ts"), "utf8")
     expect(src).toMatch(/set_code: \(g\.abbreviation \?\? ""\)\.trim\(\) \|\| null/)
-    expect(src).toMatch(/singlesToday\(g\.publishedOn, snapshotDate, Date\.now\(\), RECENT_DAYS, isSunday\)/)
+    expect(src).toMatch(/singlesToday\(g\.publishedOn, snapshotDate, Date\.now\(\), RECENT_DAYS, walkAllEras\)/)
+  })
+  it("?all_eras=1 widens the walk like a Sunday and nothing else (2026-12-22 one-off catalogue fill)", () => {
+    const src = readFileSync(path.join(process.cwd(), "supabase/functions/ingest-tcgcsv-sealed/index.ts"), "utf8")
+    expect(src).toMatch(/const walkAllEras = isSunday \|\| new URL\(req\.url\)\.searchParams\.get\("all_eras"\) === "1"/)
+    expect(src).toMatch(/walkGroupToday\(recent, walkAllEras, trackedGroups\.has\(g\.groupId\)\)/)
+    // The cron gate still runs before anything reads the param.
+    expect(src.indexOf("cronGate(req")).toBeGreaterThan(-1)
+    expect(src.indexOf("cronGate(req")).toBeLessThan(src.indexOf("all_eras"))
   })
 })
 
@@ -297,8 +305,8 @@ describe("walkGroupToday (2026-12-21)", () => {
   })
   it("the ingest uses it and reads the tracked groups paged, failing loudly", () => {
     const src = readFileSync(path.join(process.cwd(), "supabase/functions/ingest-tcgcsv-sealed/index.ts"), "utf8")
-    expect(src).toMatch(/walkGroupToday\(recent, isSunday, trackedGroups\.has\(g\.groupId\)\)/)
-    expect(src).not.toMatch(/!recent && !isSunday/)
+    expect(src).toMatch(/walkGroupToday\(recent, walkAllEras, trackedGroups\.has\(g\.groupId\)\)/)
+    expect(src).not.toMatch(/!recent && !(isSunday|walkAllEras)/)
     expect(src).toMatch(/read tracked groups/)
   })
 })
