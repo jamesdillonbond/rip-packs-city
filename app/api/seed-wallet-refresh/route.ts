@@ -262,6 +262,11 @@ const SUSPICIOUS_COUNTS = new Set<number>([24, 25, 48, 50, 60, 96, 100, 101, 200
 //   SEED_REFRESH_LOWPRI_MIN            (default 4)  — min priority # = "low"
 //   SEED_REFRESH_LOWPRI_INTERVAL_HOURS (default 24) — 0 disables the gate
 // NaN/garbage env → gate degrades to a no-op (current 6h-for-all behavior).
+// ⚠ 2026-12-23: WHICH low-priority wallets a wave takes is now decided by the
+// HOME WAVE block further down (lowPriorityHomeWaveDue), not by this age test.
+// The age test is what runs when SEED_REFRESH_LOWPRI_HOME_WAVE=0 or the interval
+// is not 24, and "every wave is eligible to pick a wallet up" above is exactly
+// the property that let the backstop take the whole herd.
 const LOW_PRIORITY_MIN = Number(process.env.SEED_REFRESH_LOWPRI_MIN ?? 4)
 const LOW_PRIORITY_INTERVAL_HOURS = Number(
   process.env.SEED_REFRESH_LOWPRI_INTERVAL_HOURS ?? 24
@@ -365,6 +370,123 @@ function lastWalkMs(row: {
 
 function isLowPriority(priority: number | null): boolean {
   return priority != null && priority >= LOW_PRIORITY_MIN
+}
+
+// ── Low-priority HOME WAVE (2026-12-23) ──────────────────────────────────────
+// 🚨 THE AGE GATE ABOVE LETS WHICHEVER WAVE ARRIVES FIRST TAKE THE WHOLE HERD,
+// AND THE WAVE THAT ARRIVED FIRST WAS THE BACKSTOP.
+// Measured 2026-12-23: 191 low-priority wallets against 67 high-priority ones.
+// A low-priority wallet is due once its last walk is ~22 h old, and nothing says
+// WHICH wave may take it. The GHA backstop (?force=1) lands at unpredictable
+// midday times; once it walked the herd at midday, the herd was ~16 h old at the
+// 4:45 AM PT primary (skipped), ~24 h old at the next midday backstop (walked),
+// and never old enough at a primary again. For at least three days the backstop
+// — whose one job is to cover a MISSED primary — was the day's largest wallet
+// wave: 177–178 wallets inside 24 min on 12-21, 12-22 and 12-23, with
+// `low_priority_skipped = 0`, against ~81 on each primary. The 12-23 wave ran
+// 12:07–12:32 PM PT and every failure of that day's midday slowdown falls
+// inside it. Before that the same herd sat on the 4:45 PM PT primary, which is
+// the ~5 PM slowdown measured 12-10 (docs/reference/cron-and-schedulers.md).
+// One wave carrying all of them is the defect in both cases.
+//
+// So each low-priority wallet gets a HOME WAVE: one of the day's two primaries,
+// fixed by a stable hash of its address (the FNV used for saved-wallet cohorts —
+// see cohortOfAddress for why it cannot be random). About half ride the UTC-hour-0
+// primary and half the UTC-hour-12 one; measured 12-23 the hash puts 89 on the
+// first and 100 on the second (two more sit on a truncation count and bypass the
+// gate). The rule is one comparison against the wallet's most
+// recent home ANCHOR (the UTC hour its home primary starts in):
+//
+//   due  ⇔  its last walk is more than LOW_PRIORITY_COVERED_BEFORE_ANCHOR_MS
+//           before that anchor (or it has never been walked).
+//
+//   - On its home primary the anchor is under two hours old, so a wallet walked
+//     yesterday is due and one already walked today is not.
+//   - On the OTHER primary the anchor is ~12 h old. A wallet its home wave
+//     walked is covered. A wallet its home wave MISSED (a dropped cron-job.org
+//     trigger, a killed cohort) is still due, so it is caught 12 h late rather
+//     than 24 h.
+//   - On a FORCED wave the same test applies, with one more condition: the home
+//     anchor must be at least LOW_PRIORITY_FORCED_GRACE_MS old, so a backstop
+//     that lands while the home primary is still dispatching does not race it.
+//     The backstop therefore keeps its job (wallets a primary missed) and stops
+//     taking wallets that are merely next in line.
+//
+// ⚠ WHY THE COVERED WINDOW IS HALF A CADENCE (6 h), NOT ZERO AND NOT A FULL ONE.
+// A walk shortly BEFORE the anchor has to count for the coming cycle, or a
+// wallet a late backstop caught at 3 PM is walked again at 4:45 PM. But a
+// catch-up walk on the other primary lands ~10 h 10 min before the next home
+// anchor, and it must NOT count, or the wallet skips its home wave and waits a
+// further day (the 36 h cycle of 2026-10-30, by another route). 6 h leaves four
+// hours of margin on that side.
+//
+// Kill switch, no code change: SEED_REFRESH_LOWPRI_HOME_WAVE=0 returns to the
+// age gate above. The home wave also stands down whenever
+// SEED_REFRESH_LOWPRI_INTERVAL_HOURS is not 24, because a home wave is a
+// once-a-day cycle by construction and an operator who set another interval
+// asked for the age gate.
+const HOME_WAVE_PERIOD_MS = 24 * 60 * 60 * 1000
+const HOME_WAVE_CADENCE_MS = WAVE_CADENCE_HOURS * 60 * 60 * 1000
+const HOME_WAVE_SLOTS = Math.round(HOME_WAVE_PERIOD_MS / HOME_WAVE_CADENCE_MS)
+const LOW_PRIORITY_COVERED_BEFORE_ANCHOR_MS = HOME_WAVE_CADENCE_MS / 2
+const LOW_PRIORITY_FORCED_GRACE_MS = 3 * 60 * 60 * 1000
+const LOW_PRIORITY_HOME_WAVE =
+  process.env.SEED_REFRESH_LOWPRI_HOME_WAVE !== "0" &&
+  LOW_PRIORITY_INTERVAL_HOURS === 24 &&
+  HOME_WAVE_SLOTS === 2
+
+/** Which of the day's primaries a low-priority wallet rides: 0 = UTC hour 0, 1 = UTC hour 12. */
+export function lowPriorityHomeSlot(address: string): number {
+  // The `+ 1` only chooses WHICH half rides which primary. Measured 12-23 the
+  // hash splits the 189 gated wallets 100 / 89; this puts the 100 on the
+  // UTC-hour-12 primary (4:45 AM PT), when fewer people are on the site.
+  return (cohortOfAddress(address, HOME_WAVE_SLOTS) + 1) % HOME_WAVE_SLOTS
+}
+
+/** Start (epoch ms) of the most recent UTC hour in which `slot`'s primary begins, at or before `nowMs`. */
+export function lastHomeAnchorMs(nowMs: number, slot: number): number {
+  const dayStart = Math.floor(nowMs / HOME_WAVE_PERIOD_MS) * HOME_WAVE_PERIOD_MS
+  const anchor = dayStart + slot * HOME_WAVE_CADENCE_MS
+  return anchor > nowMs ? anchor - HOME_WAVE_PERIOD_MS : anchor
+}
+
+export type LowPriorityHomeWaveVerdict = {
+  due: boolean
+  reason:
+    | "never_walked"
+    | "walk_stamp_in_future"
+    | "home_wave"
+    | "missed_home_wave"
+    | "covered_this_cycle"
+    | "home_wave_in_progress"
+}
+
+/**
+ * Whether a low-priority wallet is walked on THIS wave. Pure: the caller
+ * supplies the clock and the walk stamp (`lastWalkMs`, NaN when never walked).
+ */
+export function lowPriorityHomeWaveDue(opts: {
+  nowMs: number
+  lastWalkMs: number
+  address: string
+  forced: boolean
+}): LowPriorityHomeWaveVerdict {
+  const { nowMs, lastWalkMs: walkMs, address, forced } = opts
+  // Same two escapes as the age gate: an unreadable stamp is a wallet nobody
+  // has walked, and a stamp from the future is not evidence of a walk.
+  if (!Number.isFinite(walkMs)) return { due: true, reason: "never_walked" }
+  if (walkMs > nowMs) return { due: true, reason: "walk_stamp_in_future" }
+  const anchor = lastHomeAnchorMs(nowMs, lowPriorityHomeSlot(address))
+  if (walkMs >= anchor - LOW_PRIORITY_COVERED_BEFORE_ANCHOR_MS) {
+    return { due: false, reason: "covered_this_cycle" }
+  }
+  const sinceAnchorMs = nowMs - anchor
+  if (sinceAnchorMs < LOW_PRIORITY_FORCED_GRACE_MS) {
+    return forced
+      ? { due: false, reason: "home_wave_in_progress" }
+      : { due: true, reason: "home_wave" }
+  }
+  return { due: true, reason: "missed_home_wave" }
 }
 
 // ── Saved-wallet ownership sweep (2026-09-20) ────────────────────────────────
@@ -863,6 +985,12 @@ export async function GET(req: NextRequest) {
     // truncation-signature) and high-priority wallets are never gated.
     const nowMs = Date.now()
     let lowPrioritySkipped = 0
+    // Low-priority wallets this wave DID take, and how many of those it took
+    // because their home wave had missed them. On a forced wave the second
+    // number is the whole of the backstop's low-priority work, so a forced wave
+    // reporting ~178 here is the 12-23 defect back.
+    let lowPriorityDue = 0
+    let lowPriorityCaughtUp = 0
     let backstopFreshSkipped = 0
     const addressRows = cohortRows
       .filter((r) => r.wallet_address != null)
@@ -882,11 +1010,27 @@ export async function GET(req: NextRequest) {
           isLowPriority(row.priority)
         ) {
           // The WALK stamp (see lastWalkMs), never last_refreshed_at.
+          if (LOW_PRIORITY_HOME_WAVE) {
+            const verdict = lowPriorityHomeWaveDue({
+              nowMs,
+              lastWalkMs: lastWalkMs(row),
+              address: row.wallet_address!,
+              forced: forceWave,
+            })
+            if (!verdict.due) {
+              lowPrioritySkipped++
+              return false
+            }
+            lowPriorityDue++
+            if (verdict.reason === "missed_home_wave") lowPriorityCaughtUp++
+            return true
+          }
           const ageMs = nowMs - lastWalkMs(row)
           if (Number.isFinite(ageMs) && ageMs >= 0 && ageMs < LOW_PRIORITY_INTERVAL_MS - LOW_PRIORITY_DUE_TOLERANCE_MS) {
             lowPrioritySkipped++
             return false
           }
+          lowPriorityDue++
         }
         return true
       })
@@ -1070,7 +1214,7 @@ export async function GET(req: NextRequest) {
     console.log(
       `[seed-wallet-refresh] done — cohort=${cohortK}/${cohortN} processed=${
         walletsWithAddress.length + walletsWithoutAddress.length
-      } low_priority_skipped=${lowPrioritySkipped} lowpri_interval_h=${LOW_PRIORITY_INTERVAL_HOURS} backstop_fresh_skipped=${backstopFreshSkipped} backstop_fresh_h=${BACKSTOP_FRESH_HOURS} backfill_fired=${backfillFired} backfill_forced=${backfillForced} username_resolved=${usernameResolved} resolution_failed=${resolutionFailed} errors=${errors.length}`
+      } low_priority_skipped=${lowPrioritySkipped} low_priority_due=${lowPriorityDue} low_priority_caught_up=${lowPriorityCaughtUp} lowpri_mode=${LOW_PRIORITY_HOME_WAVE ? "home_wave" : "age"} lowpri_interval_h=${LOW_PRIORITY_INTERVAL_HOURS} backstop_fresh_skipped=${backstopFreshSkipped} backstop_fresh_h=${BACKSTOP_FRESH_HOURS} backfill_fired=${backfillFired} backfill_forced=${backfillForced} username_resolved=${usernameResolved} resolution_failed=${resolutionFailed} errors=${errors.length}`
     )
 
     // Terminal row, keyed to the INVOCATION start so it pairs with the
@@ -1082,6 +1226,9 @@ export async function GET(req: NextRequest) {
       processed: walletsWithAddress.length + walletsWithoutAddress.length,
       backfill_fired: backfillFired,
       low_priority_skipped: lowPrioritySkipped,
+      low_priority_due: lowPriorityDue,
+      low_priority_caught_up: LOW_PRIORITY_HOME_WAVE ? lowPriorityCaughtUp : null,
+      low_priority_mode: LOW_PRIORITY_HOME_WAVE ? "home_wave" : "age",
       backstop_fresh_skipped: backstopFreshSkipped,
       errors: errors.length,
       ...savedSweepExtra,
