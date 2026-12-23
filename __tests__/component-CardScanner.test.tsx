@@ -4,8 +4,8 @@ import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/re
 import CardScanner from "@/components/physical/CardScanner"
 
 // 2026-12-22 card scanner, typed path (the camera and OCR paths end in the same find()). Three states, never two:
-// a failed lookup says it failed, a clean read with no match says what it read, and matches render to tap — with
-// saving to a profile visibly not available yet.
+// a failed lookup says it failed, a clean read with no match says what it read, and matches render to tap; a picked
+// card saves as a raw claim, and a save that did not land never reads as "Added".
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
@@ -19,8 +19,12 @@ const typeAndFind = (text: string) => {
 }
 
 describe("CardScanner", () => {
-  it("shows the matches with prices and an exact-set badge, and says saving is not available yet", async () => {
-    const f = vi.fn(async () => new Response(JSON.stringify({ ok: true, cards: [card(), card({ single_id: "b", name: "Sewaddle", set_match: false })] }), { status: 200 }))
+  it("shows the matches with prices and an exact-set badge; Add waits for a pick, then saves it as a raw claim", async () => {
+    const f = vi.fn(async (url: string) =>
+      String(url).startsWith("/api/physical/claims")
+        ? new Response(JSON.stringify({ id: "c1", quantity: 2 }), { status: 201 })
+        : new Response(JSON.stringify({ ok: true, cards: [card(), card({ single_id: "b", name: "Sewaddle", set_match: false })] }), { status: 200 }),
+    )
     vi.stubGlobal("fetch", f)
     render(<CardScanner />)
     fireEvent.click(screen.getByRole("button", { name: "Pokémon" }))
@@ -30,8 +34,28 @@ describe("CardScanner", () => {
     expect(screen.getByTestId("scan-cards").textContent).toContain("Exact set match")
     expect(screen.getByTestId("scan-cards").textContent).toContain("$0.11")
     expect(screen.getByText("2 cards carry that number — tap yours.")).toBeTruthy()
-    expect((screen.getByRole("button", { name: "Add to my profile" }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByTestId("scan-claim-soon")).toBeTruthy()
+    const add = screen.getByTestId("scan-claim") as HTMLButtonElement
+    expect(add.disabled).toBe(true)
+    fireEvent.click(screen.getByText("Sewaddle"))
+    expect(add.disabled).toBe(false)
+    fireEvent.click(add)
+    await waitFor(() => expect(screen.getByTestId("scan-claim-done").textContent).toContain("you now have 2"))
+    const post = f.mock.calls.find((c) => String((c as unknown[])[0]) === "/api/physical/claims") as unknown as [string, RequestInit]
+    expect(JSON.parse(String(post[1].body))).toEqual({ kind: "raw", singleId: "b", via: "typed" })
+  })
+  it("a failed or unreadable save is an error, never 'Added'", async () => {
+    let claimRes = () => new Response(JSON.stringify({ error: "That card isn't in our catalogue. Scan or type it again." }), { status: 400 })
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (String(url).startsWith("/api/physical/claims") ? claimRes() : new Response(JSON.stringify({ ok: true, cards: [card()] }), { status: 200 }))))
+    render(<CardScanner />)
+    typeAndFind("BLK EN 001/086")
+    await waitFor(() => expect(screen.getByTestId("scan-cards")).toBeTruthy())
+    fireEvent.click(screen.getByText("Snivy"))
+    fireEvent.click(screen.getByTestId("scan-claim"))
+    await waitFor(() => expect(screen.getByTestId("scan-claim-error").textContent).toContain("isn't in our catalogue"))
+    claimRes = () => new Response(JSON.stringify({ ok: true }), { status: 201 })
+    fireEvent.click(screen.getByTestId("scan-claim"))
+    await waitFor(() => expect(screen.getByTestId("scan-claim-error").textContent).toContain("Couldn't add it"))
+    expect(screen.queryByTestId("scan-claim-done")).toBeNull()
   })
   it("a look-alike match says what it read and asks for a picture check", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, cards: [card({ set_match: false, fuzzy: true, matched: { number: "156/152" } })] }), { status: 200 })))

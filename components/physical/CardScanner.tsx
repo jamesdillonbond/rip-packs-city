@@ -4,14 +4,15 @@
 //   live camera → capture the guide strip → on-device OCR
 //   "Use a photo" (file input, the phone's own camera app) → on-device OCR
 //   typing the line
-// → /api/physical/scan-match → candidate cards to tap. Saving to a profile waits on the holdings decision, and the
-// button says so rather than pretending. The OCR engine (tesseract.js) loads from our own /ocr/ on first use (~7 MB,
+// → /api/physical/scan-match → candidate cards to tap. "Add to my profile" saves the picked card as a
+// self-reported raw claim (/api/physical/claims). The OCR engine (tesseract.js) loads from our own /ocr/ on first use (~7 MB,
 // cached after) and only the recognised TEXT is sent anywhere.
 //
 // States are explicit: idle · loading engine · reading · looking up · results · nothing found · error.
 // A failed lookup says it failed (and why, in the route's own copy); it never shows as "no match".
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import Link from "next/link"
 import { SCAN_GAMES, type ScanGame } from "@/lib/physical/card-scan"
 
 type Card = {
@@ -30,6 +31,11 @@ type Card = {
   fuzzy?: boolean
   matched?: { number: string }
 }
+type Claim =
+  | { state: "idle" }
+  | { state: "busy" }
+  | { state: "done"; quantity: number }
+  | { state: "error"; message: string }
 type Lookup =
   | { state: "idle" }
   | { state: "busy"; what: string }
@@ -85,6 +91,8 @@ export default function CardScanner() {
   const [typed, setTyped] = useState("")
   const [lookup, setLookup] = useState<Lookup>({ state: "idle" })
   const [picked, setPicked] = useState<string | null>(null)
+  const [via, setVia] = useState<"scan" | "typed">("typed")
+  const [claim, setClaim] = useState<Claim>({ state: "idle" })
   const [camera, setCamera] = useState<"off" | "starting" | "on" | "denied">("off")
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
@@ -105,8 +113,10 @@ export default function CardScanner() {
     void workerRef.current?.terminate()
   } }, [])
 
-  const find = useCallback(async (text: string) => {
+  const find = useCallback(async (text: string, from: "scan" | "typed" = "typed") => {
     setPicked(null)
+    setVia(from)
+    setClaim({ state: "idle" })
     setLookup({ state: "busy", what: "Looking it up…" })
     try {
       const res = await fetch(`/api/physical/scan-match?q=${encodeURIComponent(text)}${game ? `&game=${game}` : ""}`, { cache: "no-store" })
@@ -122,6 +132,27 @@ export default function CardScanner() {
       setLookup({ state: "error", message: "Card lookup failed — check your connection and try again." })
     }
   }, [game])
+
+  const addClaim = useCallback(async (singleId: string) => {
+    setClaim({ state: "busy" })
+    try {
+      const res = await fetch("/api/physical/claims", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "raw", singleId, via }),
+      })
+      if (!res.ok) {
+        setClaim({ state: "error", message: (await routeError(res)) ?? "Couldn't add it. Try again." })
+        return
+      }
+      // A 2xx must carry a quantity; anything else did not land as far as we can tell — never "Added".
+      const body = (await res.json()) as { quantity?: unknown }
+      if (typeof body?.quantity !== "number") throw new Error("unexpected claims body")
+      setClaim({ state: "done", quantity: body.quantity })
+    } catch {
+      setClaim({ state: "error", message: "Couldn't add it — check your connection and try again." })
+    }
+  }, [via])
 
   const ocr = useCallback(async (canvas: HTMLCanvasElement) => {
     try {
@@ -144,7 +175,7 @@ export default function CardScanner() {
         setLookup({ state: "error", message: "Couldn't read any text. Hold the card flat, fill the box with the bottom line, and try again — or type it below." })
         return
       }
-      await find(text)
+      await find(text, "scan")
     } catch {
       setLookup({ state: "error", message: "The card reader couldn't start on this device. You can type the line below instead." })
     }
@@ -277,8 +308,22 @@ export default function CardScanner() {
               ))}
             </ul>
             <div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
-              <button type="button" disabled style={{ ...btn(true), opacity: 0.5, cursor: "not-allowed" }}>Add to my profile</button>
-              <span data-testid="scan-claim-soon" style={muted}>Saving cards to your profile is coming soon.</span>
+              <button
+                type="button"
+                data-testid="scan-claim"
+                disabled={!picked || claim.state === "busy"}
+                onClick={() => picked && void addClaim(picked)}
+                style={{ ...btn(true), opacity: picked && claim.state !== "busy" ? 1 : 0.5, cursor: picked ? "pointer" : "not-allowed" }}
+              >
+                {claim.state === "busy" ? "Adding…" : "Add to my profile"}
+              </button>
+              {claim.state === "idle" ? <span style={muted}>{picked ? "Added as “In my collection” — your own record, not verified." : "Tap your card first."}</span> : null}
+              {claim.state === "done" ? (
+                <span data-testid="scan-claim-done" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>
+                  Added{claim.quantity > 1 ? ` — you now have ${claim.quantity}` : ""}. <Link href="/cards" style={{ color: "var(--rpc-red-text)" }}>My physical cards</Link>
+                </span>
+              ) : null}
+              {claim.state === "error" ? <span data-testid="scan-claim-error" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>{claim.message}</span> : null}
             </div>
           </>
         ) : null}

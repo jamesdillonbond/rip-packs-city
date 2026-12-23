@@ -107,3 +107,16 @@ describe("/cards/scan page", () => {
     await expect(mod.default()).resolves.toBeTruthy()
   })
 })
+
+describe("/cards page (my physical cards)", () => {
+  it("follows the same switch: 404 off and for unlisted accounts, renders for a listed one", async () => {
+    vi.doMock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND") } }))
+    const mod = await import("@/app/cards/page")
+    await expect(mod.default()).rejects.toThrow("NEXT_NOT_FOUND")
+    process.env.PHYSICAL_SCAN = "users"
+    process.env.PHYSICAL_SCAN_USERS = "someone-else"
+    await expect(mod.default()).rejects.toThrow("NEXT_NOT_FOUND")
+    process.env.PHYSICAL_SCAN_USERS = "15548e5c-6241-4d15-9e49-1eaed584f2a2"
+    await expect(mod.default()).resolves.toBeTruthy()
+  })
+})

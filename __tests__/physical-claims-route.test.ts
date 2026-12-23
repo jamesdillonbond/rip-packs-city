@@ -1,0 +1,165 @@
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest"
+import { NextRequest } from "next/server"
+
+// /api/physical/claims (2026-12-22). Same switch as the scanner. Raw = self-reported, one row per card (a repeat adds
+// to the count); graded = checked with PSA first, one profile per cert site-wide; a write that did not land is never
+// "added"; a failed price read is "prices unavailable", never $0.
+
+type Result = { data: unknown; error: unknown; count?: number | null }
+const results: Record<string, Result[]> = {}
+const calls: { table: string; op: string; args: unknown[] }[] = []
+const take = (key: string): Result => (results[key]?.shift() ?? { data: [], error: null, count: 0 })
+function builder(table: string) {
+  let op = "select"
+  const b: Record<string, unknown> = {}
+  for (const m of ["select", "eq", "order", "limit", "in", "single"]) {
+    b[m] = (...args: unknown[]) => {
+      calls.push({ table, op: m, args })
+      return b
+    }
+  }
+  b.insert = (...args: unknown[]) => { op = "insert"; calls.push({ table, op: "insert", args }); return b }
+  b.delete = (...args: unknown[]) => { op = "delete"; calls.push({ table, op: "delete", args }); return b }
+  b.then = (res: (r: Result) => unknown, rej: (e: unknown) => unknown) => Promise.resolve(take(`${table}:${op}`)).then(res, rej)
+  return b
+}
+const rpc = vi.fn()
+const bump = vi.fn()
+const psa = vi.fn()
+vi.mock("@/lib/supabase", () => ({ supabaseAdmin: { from: (t: string) => builder(t), rpc: (...a: unknown[]) => rpc(...a) } }))
+vi.mock("@/lib/api/bounded-read", async (orig) => ({ ...(await orig<typeof import("@/lib/api/bounded-read")>()), boundedRead: async (p: PromiseLike<unknown>) => await p }))
+vi.mock("@/lib/abuse/anon-rate", () => ({ bumpAnonRates: (...a: unknown[]) => bump(...a) }))
+vi.mock("@/lib/physical/psa", async (orig) => ({ ...(await orig<typeof import("@/lib/physical/psa")>()), lookupPsaCert: (...a: unknown[]) => psa(...a) }))
+const ME = "15548e5c-6241-4d15-9e49-1eaed584f2a2"
+const me = { id: ME as string | null }
+vi.mock("@/lib/auth/supabase-server", () => ({
+  requireUser: async () => {
+    if (!me.id) throw new Response(JSON.stringify({ error: "Authentication required" }), { status: 401 })
+    return { id: me.id }
+  },
+}))
+
+beforeEach(() => { process.env.PHYSICAL_SCAN = "users"; process.env.PHYSICAL_SCAN_USERS = ME })
+afterEach(() => {
+  delete process.env.PHYSICAL_SCAN; delete process.env.PHYSICAL_SCAN_USERS
+  me.id = ME; rpc.mockReset(); bump.mockReset(); psa.mockReset(); calls.length = 0
+  for (const k of Object.keys(results)) delete results[k]
+})
+const route = () => import("@/app/api/physical/claims/route")
+const post = async (body: unknown) => (await route()).POST(new NextRequest("https://www.rippackscity.com/api/physical/claims", { method: "POST", body: JSON.stringify(body) }))
+const SINGLE = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b"
+
+describe("claims route — switch and account", () => {
+  it("off → 404; not on the preview list → 404; signed out → 401", async () => {
+    delete process.env.PHYSICAL_SCAN
+    expect((await (await route()).GET()).status).toBe(404)
+    process.env.PHYSICAL_SCAN = "users"
+    me.id = "33a80b32-393f-4c14-87eb-b89017e65c5e"
+    expect((await post({ kind: "raw", singleId: SINGLE })).status).toBe(404)
+    me.id = null
+    expect((await (await route()).GET()).status).toBe(401)
+    expect(rpc).not.toHaveBeenCalled()
+  })
+})
+
+describe("claims route — raw", () => {
+  it("a bad id is 400 before any write", async () => {
+    expect((await post({ kind: "raw", singleId: "nope" })).status).toBe(400)
+    expect(rpc).not.toHaveBeenCalled()
+  })
+  it("adds through add_raw_card_claim and returns the count after the add", async () => {
+    rpc.mockResolvedValue({ data: [{ id: "c1", quantity: 3 }], error: null })
+    const r = await post({ kind: "raw", singleId: SINGLE, via: "scan" })
+    expect(r.status).toBe(201)
+    expect(await r.json()).toEqual({ id: "c1", quantity: 3 })
+    expect(rpc).toHaveBeenCalledWith("add_raw_card_claim", { p_user_id: ME, p_tcg_single_id: SINGLE, p_added_via: "scan" })
+  })
+  it("a failed write or one that returns no row is an error, never 'added'", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { message: "boom", code: "XX000" } })
+    expect((await post({ kind: "raw", singleId: SINGLE })).status).toBeGreaterThanOrEqual(500)
+    rpc.mockResolvedValueOnce({ data: [], error: null })
+    const r = await post({ kind: "raw", singleId: SINGLE })
+    expect(r.status).toBeGreaterThanOrEqual(500)
+    expect((await r.json()).quantity).toBeUndefined()
+  })
+  it("a card not in the catalogue (FK) is the caller's 400", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "fk", code: "23503" } })
+    expect((await post({ kind: "raw", singleId: SINGLE })).status).toBe(400)
+  })
+})
+
+describe("claims route — PSA slab", () => {
+  it("a cert already on another profile is 409 and spends no PSA call", async () => {
+    results["physical_card_claims:select"] = [{ data: [{ id: "x", user_id: "someone-else" }], error: null }]
+    const r = await post({ kind: "graded", grader: "psa", certNumber: "84704893" })
+    expect(r.status).toBe(409)
+    expect((await r.json()).error).toMatch(/another collector/)
+    expect(psa).not.toHaveBeenCalled()
+    expect(bump).not.toHaveBeenCalled()
+  })
+  it("PSA not set up → 503 with copy, nothing inserted", async () => {
+    bump.mockResolvedValue({ allowed: true })
+    psa.mockResolvedValue({ ok: false, reason: "not_configured" })
+    const r = await post({ kind: "graded", grader: "psa", certNumber: "84704893" })
+    expect(r.status).toBe(503)
+    expect(calls.some((c) => c.op === "insert")).toBe(false)
+  })
+  it("an unreadable PSA answer saves nothing", async () => {
+    bump.mockResolvedValue({ allowed: true })
+    psa.mockResolvedValue({ ok: false, reason: "unreadable" })
+    expect((await post({ kind: "graded", grader: "psa", certNumber: "84704893" })).status).toBe(502)
+    expect(calls.some((c) => c.op === "insert")).toBe(false)
+  })
+  it("a verified cert is saved with PSA's own record", async () => {
+    bump.mockResolvedValue({ allowed: true })
+    psa.mockResolvedValue({ ok: true, cert: { certNumber: "84704893", grade: "GEM MT 10", year: "1992", brand: "ACES", subject: "NOLAN RYAN", cardNumber: null, category: "BASEBALL CARDS", variety: "3 OF SPADES" } })
+    results["physical_card_claims:insert"] = [{ data: { id: "g1" }, error: null }]
+    const r = await post({ kind: "graded", grader: "psa", certNumber: "PSA 84704893" })
+    expect(r.status).toBe(201)
+    const ins = calls.find((c) => c.op === "insert")!.args[0] as Record<string, unknown>
+    expect(ins).toMatchObject({ user_id: ME, kind: "graded", grader: "psa", cert_number: "84704893", grade: "GEM MT 10", verified_by: "psa", verified_subject: "NOLAN RYAN", verified_set: "ACES · 3 OF SPADES" })
+  })
+  it("a race on the cert (23505) is 409, not a server fault", async () => {
+    bump.mockResolvedValue({ allowed: true })
+    psa.mockResolvedValue({ ok: true, cert: { certNumber: "84704893", grade: "GEM MT 10", year: null, brand: null, subject: null, cardNumber: null, category: null, variety: null } })
+    results["physical_card_claims:insert"] = [{ data: null, error: { code: "23505", message: "dup" } }]
+    expect((await post({ kind: "graded", grader: "psa", certNumber: "84704893" })).status).toBe(409)
+  })
+  it("capped → 429, counter down → 503, both before PSA", async () => {
+    bump.mockResolvedValueOnce({ allowed: false, failed: false })
+    expect((await post({ kind: "graded", grader: "psa", certNumber: "84704893" })).status).toBe(429)
+    bump.mockResolvedValueOnce({ allowed: false, failed: true })
+    expect((await post({ kind: "graded", grader: "psa", certNumber: "84704893" })).status).toBe(503)
+    expect(psa).not.toHaveBeenCalled()
+  })
+})
+
+describe("claims route — GET and DELETE", () => {
+  const claim = { id: "c1", kind: "raw", tcg_single_id: SINGLE, added_via: "scan", quantity: 2, grader: null, cert_number: null, grade: null, verified_by: null, verified_at: null, verified_subject: null, verified_year: null, verified_set: null, verified_card_number: null, created_at: "2026-12-22T00:00:00Z", tcg_singles: { game: "pokemon", name: "Snivy", group_name: "Black Bolt", card_number: "001/086", rarity: "Common", image_url: null, tcgplayer_url: null } }
+  it("prices the raw card Holofoil-first", async () => {
+    results["physical_card_claims:select"] = [{ data: [claim], error: null, count: 1 }]
+    results["tcg_single_prices:select"] = [{ data: [{ single_id: SINGLE, sub_type: "Normal", market_usd: 0.1, priced_on: "2026-12-22" }, { single_id: SINGLE, sub_type: "Holofoil", market_usd: 0.5, priced_on: "2026-12-22" }], error: null }]
+    const b = await (await (await route()).GET()).json()
+    expect(b).toMatchObject({ complete: true, total: 1, prices_unavailable: false })
+    expect(b.claims[0]).toMatchObject({ id: "c1", quantity: 2, market_usd: 0.5, card: { name: "Snivy" } })
+  })
+  it("a failed price read says prices are unavailable — no $0", async () => {
+    results["physical_card_claims:select"] = [{ data: [claim], error: null, count: 1 }]
+    results["tcg_single_prices:select"] = [{ data: null, error: { message: "timeout" } }]
+    const b = await (await (await route()).GET()).json()
+    expect(b.prices_unavailable).toBe(true)
+    expect(b.claims[0].market_usd).toBeNull()
+  })
+  it("a failed list read is an error status, not an empty list", async () => {
+    results["physical_card_claims:select"] = [{ data: null, error: { message: "boom" } }]
+    const r = await (await route()).GET()
+    expect(r.status).toBeGreaterThanOrEqual(500)
+    expect((await r.json()).claims).toBeUndefined()
+  })
+  it("DELETE is scoped to the caller and 404s when nothing of theirs matched", async () => {
+    const del = async () => (await route()).DELETE(new NextRequest("https://www.rippackscity.com/api/physical/claims", { method: "DELETE", body: JSON.stringify({ id: SINGLE }) }))
+    results["physical_card_claims:delete"] = [{ data: [], error: null }]
+    expect((await del()).status).toBe(404)
+    expect(calls.filter((c) => c.op === "eq").map((c) => c.args)).toEqual([["id", SINGLE], ["user_id", ME]])
+  })
+})

@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { physicalScanAllowed, physicalScanEnabled } from "@/lib/physical/flags"
 import { getCurrentUser } from "@/lib/auth/supabase-server"
+import Link from "next/link"
 import CardScanner from "@/components/physical/CardScanner"
 
 // /cards/scan (2026-12-22, Trevor: "I really like the 'scan your cards to claim them into your profile' type of
@@ -31,6 +32,9 @@ export default async function CardScanRoute() {
         Point your camera at the small line at the bottom of a Pokémon, One Piece, Lorcana or Riftbound card — the set
         code and number, like <span style={{ color: "var(--rpc-text-primary)" }}>SSP EN 122/191</span> or{" "}
         <span style={{ color: "var(--rpc-text-primary)" }}>OP01-002</span>. Your phone reads it; the photo never leaves your device.
+      </p>
+      <p style={{ fontFamily: "var(--font-mono)", fontSize: 12, margin: "0 0 16px" }}>
+        <Link href="/cards" style={{ color: "var(--rpc-red-text)" }}>My physical cards</Link>
       </p>
       <CardScanner />
     </main>

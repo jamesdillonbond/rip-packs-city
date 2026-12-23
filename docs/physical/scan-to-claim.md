@@ -54,3 +54,31 @@ Rules proposed for the slab registry (the PSA Set Registry works the same way):
    as an env var — he enters it, Claude never sees it).
 3. **Where it shows:** a Physical tab on the profile, separate from the digital binder.
 4. **Preview:** turn `PHYSICAL_SCAN=1` on so Trevor can try the scanner on his phone before anyone else sees it.
+
+## 2026-12-22 evening — claims are live (preview: Trevor's account only)
+
+Trevor's calls (7:45 PM PT): scanner on for his account only; raw = self-reported, slab = PSA-verified card and
+grade, one profile per cert; he creates the PSA token himself.
+
+- **Switch:** Vercel `PHYSICAL_SCAN=users` + `PHYSICAL_SCAN_USERS=<account ids>` (`1` = every signed-in account,
+  unset = off). One switch for `/cards/scan`, `/cards`, `/api/physical/scan-match`, `/api/physical/claims`; anyone
+  not listed gets the same 404 as "off".
+- **Table:** `physical_card_claims` (migration `20261223035250`). raw rows: one per user per catalogue card,
+  `quantity` counts copies (`add_raw_card_claim`, `20261223035433`, ON CONFLICT +1, cap 999). graded rows: unique
+  `(grader, cert_number)` site-wide — the second profile is refused (tested on prod in a rolled-back block).
+  Signed-in clients may read their own rows; all writes go through the route (service role). No value columns.
+- **Raw add:** "Add to my profile" on the scanner after tapping the card; `added_via` scan or typed.
+- **Slab add:** `/cards` → "Add a PSA slab" → cert number → PSA Public API (`lib/physical/psa.ts`) → saved with
+  PSA's own year / set / subject / number / grade. Checked for an existing claim BEFORE spending a PSA call;
+  30 checks per account and 500 site-wide per day (PSA's limits are unpublished).
+  ⚠ PSA documents the envelope but not the record's field names; the reader expects `PSACert.CertNumber` +
+  `CardGrade` and FAILS CLOSED (nothing saved, "PSA answered, but not in a form we could read"). The first real
+  check confirms the shape — if it reads unreadable, fix `readPsaBody`, not the route.
+- **Env var for the token:** `PSA_API_TOKEN` (production). Without it a slab check answers "Slab checks aren't
+  switched on yet." (503) and nothing is saved. PSA bearer tokens expire; a 401/403/500 from PSA reads
+  "Slab checks are unavailable right now."
+- **Prices on /cards:** TCGplayer market for the card in general (Holofoil, then Normal, then highest), read at
+  view time; a failed price read says "Prices couldn't be loaded", never $0. Slabs carry no price yet.
+
+Open: dispute path for a squatted cert (one profile per cert means first claim wins); a slab's link to the
+catalogue card; profile-page display for other collectors (nothing is public yet).
