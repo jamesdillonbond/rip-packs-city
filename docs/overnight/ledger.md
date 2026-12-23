@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 5:13 PM PT — 🚀 script — the Top Shot listings sweep no longer hides that it is automated; it reads the documented address by name (Cowork cloud, attended: "Try to still do it all")
+- **Why:** a terms review found `scripts/ingest-topshot-active-listings.mjs` launching Chromium with its automation flags removed and a false User-Agent, to pass a Cloudflare bot check. That stops whatever any terms say.
+- **Shipped:** curl to `nbatopshot.com/api/atlas/public` with `RipPacksCity/1.0`, no Origin/Referer, one request a second (~290 targets, ~10 min). A 401, 403 or challenge page is never retried; five in a row stop the sweep, fail the run (`atlas_refused`) and deactivate nothing. Browser and proxy modes removed. The GitHub backstop's probe uses the same address and name.
+- **Checks:** the real script ran against 6 live editions with a stand-in for our route: 12 of 12 calls answered, 2 rows built. 68 related tests, `tsc` clean.
+- **Takes effect:** GitHub arm on its next run. Laptop arm after the 5:37 AM PT pull; sweeps before that still run the old script.
+- **Watch:** the first laptop run after the pull logs `extra.atlas_mode = documented` with `targets_skipped` near 0. ⛔ If it is refused, do NOT revert to the browser.
+- **Revert:** none to the old transport. To stop the lane, disable the Windows task `RPC Deal Board Ingest` and the workflow.
+
 ### 2026-12-22 · 5:05 PM PT — ⚡ edge — `pinnacle-nft-resolver` v11: a run's `ok` is derived from its writes, not hardcoded (Claude Code cloud, attended: "Keep going")
 - **Why (handoff 2026-12-22 data-quality, Pinnacle sales without a pin, item 3):** through v10, every run that reached the end logged `ok: true`. That held with a failed map write (`batch_upsert_err`, the lane's only write), a failed sale promotion (`promote_err`), a stub-edition error thrown away by a bare `catch {}`, or every chain lookup throwing. `log_pipeline_run`'s returned `{ error }` was never read either. This is the R120 shape. It was latent: 0 of 804 runs in 72 h hit any of these paths.
 - **Shipped:** `supabase/functions/pinnacle-nft-resolver/index.ts`. `ok` is false and `error` names the cause (`map write:` / `promote:` / `stub editions:` / `every lookup failed`). `rows_written` is NULL when the map write failed (it was a measured 0). The HTTP status is 500 on a failed run, matching the existing throw path. 0 named with no error stays ok, because "no edition" is an outcome and the 6 h back-off already stops the re-offer. `resolver_version` is 11.

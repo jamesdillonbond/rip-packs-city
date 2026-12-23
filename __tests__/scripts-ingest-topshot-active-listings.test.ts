@@ -4,8 +4,9 @@ import path from "node:path"
 // A plain .mjs script — TS resolves it under allowJs, so no directive is needed.
 // ⚠ An `@ts-expect-error` here is itself a tsc ERROR (TS2578, "unused directive"): green
 // vitest, red typecheck, the repo's most-repeated CI breakage met from a new angle.
-import { buildRow, parseAtlasBoundary, atlasBoundaryBody, dedupeRows, withTimeout, withTargetsRetry } from "../scripts/ingest-topshot-active-listings.mjs"
+import { buildRow, parseAtlasBoundary, atlasBoundaryBody, dedupeRows, splitCurlStatus, withTargetsRetry, ATLAS_URL, ATLAS_HEADERS } from "../scripts/ingest-topshot-active-listings.mjs"
 import { readFileSync } from "node:fs"
+import { stripComments } from "../scripts/lib/strip-comments.mjs"
 
 // `scripts/ingest-topshot-active-listings.mjs` IS the whole of the
 // `topshot-active-listings-ingest` workflow, and it had no test. It is one of only two
@@ -222,23 +223,40 @@ describe("atlasBoundaryBody — the request both transports send", () => {
   })
 })
 
-describe("ATLAS_FETCH_MODE is validated at startup", () => {
-  it("a misspelt mode fails fast with exit 1 rather than silently curling", () => {
-    let status = 0
-    let stderr = ""
-    try {
-      execFileSync(process.execPath, [SCRIPT], {
-        encoding: "utf8",
-        env: { ...process.env, INGEST_SECRET_TOKEN: "x", ATLAS_FETCH_MODE: "brwoser" },
-        timeout: 60_000,
-      })
-    } catch (e) {
-      const err = e as { status?: number; stderr?: string }
-      status = err.status ?? -1
-      stderr = err.stderr ?? ""
+// 2026-12-22: the sweep used to hide that it was automated to pass a Cloudflare check.
+// These pin the property that replaced it: it asks at the documented address, by name.
+describe("the sweep says who it is", () => {
+  const code = stripComments(readFileSync(SCRIPT, "utf8"))
+
+  it("reads the address Top Shot documents for tools", () => {
+    expect(ATLAS_URL.startsWith("https://nbatopshot.com/api/atlas/public/atlas.v1.")).toBe(true)
+  })
+
+  it("names RPC in the User-Agent and claims no other site's Origin or Referer", () => {
+    expect(ATLAS_HEADERS["User-Agent"]).toBe("RipPacksCity/1.0 (+https://www.rippackscity.com)")
+    expect(Object.keys(ATLAS_HEADERS).map((k) => k.toLowerCase()).sort()).toEqual(["connect-protocol-version", "content-type", "user-agent"])
+  })
+
+  it("carries no browser, disguise or proxy in its code", () => {
+    expect(code).toContain("execFileP(\"curl\"")
+    expect(code).not.toMatch(/playwright|chromium|AutomationControlled|enable-automation|Mozilla|PROXY/i)
+  })
+})
+
+describe("a refusal is an answer, a throttle is not", () => {
+  it("marks 401, 403 and a challenge page as refused", () => {
+    for (const [t, st] of [["{}", 401], ["{}", 403], [CHALLENGE_HTML, 403], [CHALLENGE_HTML, null]] as const) {
+      expect((parseAtlasBoundary(t, st) as { refused: boolean }).refused).toBe(true)
     }
-    expect(status).toBe(1)
-    expect(stderr).toMatch(/ATLAS_FETCH_MODE must be curl or browser/)
+  })
+  it("leaves 429, 5xx and a throttle body retryable", () => {
+    for (const [t, st] of [["{}", 429], ["", 502], ["error code: 1015", null]] as const) {
+      expect((parseAtlasBoundary(t, st) as { refused: boolean }).refused).toBe(false)
+    }
+  })
+  it("splits the status curl appends from the body", () => {
+    expect(splitCurlStatus('{"a":"x\\ny"}\n200')).toEqual({ text: '{"a":"x\\ny"}', status: 200 })
+    expect(splitCurlStatus("\n000")).toEqual({ text: "", status: null })
   })
 })
 
@@ -267,24 +285,14 @@ describe("dedupeRows — one row per (edition_id, serial_number) before an upser
 // 2026-09-29: DEADLINE_MS is only checked between targets and page.evaluate had no node-side
 // bound, so one call that never settled would hold the run — and the Windows task's IgnoreNew
 // setting would then skip every later run. Two bounds now exist; both are pinned here.
-describe("a hung browser call cannot hold the run", () => {
-  it("withTimeout rejects a promise that never settles", async () => {
-    const never = new Promise(() => {})
-    await expect(withTimeout(never, 20, "atlas page.evaluate")).rejects.toThrow(/atlas page\.evaluate timed out after 20ms/)
-  })
-
-  it("withTimeout passes a settled value through", async () => {
-    await expect(withTimeout(Promise.resolve(7), 1000, "x")).resolves.toBe(7)
-  })
-
-  it("the browser call is wrapped, and a direct run arms (and clears) a process watchdog", () => {
-    const src = readFileSync(path.join(process.cwd(), "scripts", "ingest-topshot-active-listings.mjs"), "utf8")
-    expect(src).toMatch(/return withTimeout\(page\.evaluate\(/)
+describe("a hung call cannot hold the run", () => {
+  const src = readFileSync(path.join(process.cwd(), "scripts", "ingest-topshot-active-listings.mjs"), "utf8")
+  it("every curl call is bounded, and a direct run arms (and clears) a process watchdog", () => {
+    expect(src).toMatch(/"--connect-timeout", "10", "--max-time", "30"/)
     expect(src).toMatch(/const watchdog = setTimeout\(\(\) => \{[\s\S]{0,400}process\.exit\(1\)/)
     expect(src).toMatch(/\.finally\(\(\) => clearTimeout\(watchdog\)\)/)
   })
 })
-
 
 // 2026-12-12: the targets read hit a statement timeout (500) at 5:13 and 8:13 PM PT and the
 // runner died on the first failure without a pipeline_runs row, so two lost sweeps read as a

@@ -64,6 +64,8 @@ jobs:
   # tail-clustered). A single probe would misclassify a working runner ~1 tick in 10.
   # Requiring >=1 usable 200 of 3 keeps a fully-blocked IP at 0 while making a false
   # skip on a working IP ~1 in 1000.
+  # 2026-12-22: probe and sweep both use the address Top Shot documents for tools, with a
+  # User-Agent that names RPC. The history above describes the older host.
   atlas-reachable:
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -76,7 +78,7 @@ jobs:
           for i in 1 2 3; do
             # bash -e: a fallible command in an ASSIGNMENT aborts the step, so the
             # `|| STATUS=` fallback is load-bearing, not decorative.
-            STATUS=$(curl -s -o /tmp/atlas-probe.json -w "%{http_code}" --max-time 20 -X POST               -H "connect-protocol-version: 1"               -H "content-type: application/json"               -H "Origin: https://dapper.market"               -H "Referer: https://dapper.market/"               -H "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"               --data '{"product":"nba","completed":false,"editionId":"2402","sortByOption":"SERIAL_NUMBER","sortByDirection":"ASC","limit":"1","offset":"0","offers":false}'               https://api.production.atlas.dapperlabs.com/public/atlas.v1.MarketplaceService/SearchMarketplaceTransactions) || STATUS="000"
+            STATUS=$(curl -s -o /tmp/atlas-probe.json -w "%{http_code}" --max-time 20 -X POST               -H "connect-protocol-version: 1"               -H "content-type: application/json"               -H "User-Agent: RipPacksCity/1.0 (+https://www.rippackscity.com)"              --data '{"product":"nba","completed":false,"editionId":"2402","sortByOption":"SERIAL_NUMBER","sortByDirection":"ASC","limit":"1","offset":"0","offers":false}'               https://nbatopshot.com/api/atlas/public/atlas.v1.MarketplaceService/SearchMarketplaceTransactions) || STATUS="000"
             echo "atlas probe $i/3 -> $STATUS"
             if [ "$STATUS" = "200" ]; then OK=$((OK+1)); fi
             sleep 3
