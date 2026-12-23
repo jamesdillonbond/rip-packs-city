@@ -91,3 +91,22 @@ catalogue card; profile-page display for other collectors (nothing is public yet
   number against the label and taps "Check with PSA" — PSA's record, not our reading, says which card and grade.
 - **Copy counts:** `/cards` raw cards have − / + (PATCH `{ id, quantity }`, 1–999, raw rows of the caller only; a
   slab is always one card). "Remove" still takes the card off.
+
+### 2026-12-22 ~11:20 PM PT — catalogue coverage and thread close-out
+
+- **Catalogue (`tcg_singles`) after the two one-off walks:** Pokémon 27,861 (back to 1999-01-09; 26,940 with a set
+  code — the original WotC sets print none, so "4/102" offers every 4/102 and the user taps theirs), One Piece 7,662
+  and Lorcana 3,652 (back to their 2022 launches), Riftbound 1,815 (2025 launch), all with set codes.
+- **How it stays current:** pg_cron 1020 (`ingest-tcgcsv-sealed`, 1–6 PM PT) walks recent sets nightly and every dated
+  set on Sundays (UTC snapshot day). `?all_eras=1` forces the Sunday walk for a one-off fill (cron-gated; the scheduled
+  job never passes it). Recipe used 12-22: reset `sealed_ingest_state` for the singles games to `running`/cursor 0 for
+  the current snapshot; add a temp pg_cron job whose command is jobid 1020's own command copied IN the database, with
+  `?all_eras=1` added to its one function URL by `replace()` (the key never leaves the DB); watch until all read
+  `done`; unschedule. Every write is an upsert, so it is safe to repeat. Auto mode asks before the temp job is created.
+- **Waiting on Trevor:** `PSA_API_TOKEN` (production) in Vercel. The first real slab check confirms PSA's record shape;
+  an "unreadable" answer means fix `readPsaBody` from the real body, never guess.
+- **Follow-up:** scheduled task "RPC: card scanner catalogue + first PSA slab check (12-28)" (Mon Dec 28 10:23 AM PT)
+  checks the catalogue, the token's presence and whether a slab check has worked, and appends here.
+- **Still open (not started):** a dispute path for a squatted cert; linking a slab to its catalogue card; any public
+  display of physical cards on a profile (nothing is public); widening the preview beyond Trevor (`PHYSICAL_SCAN=1`);
+  Magic singles (held back on volume).
