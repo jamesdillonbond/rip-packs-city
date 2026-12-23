@@ -10,8 +10,23 @@ const FLOW_REST = "https://rest-mainnet.onflow.org"
 // 100 ids/run = ~43s of work — well under the 300s function ceiling.
 // Cron-job.org schedule (every 2h → every 30m) is configured separately
 // by Trevor; that lever is not in this file.
-const DEFAULT_BATCH_SIZE = 100
+//
+// 2026-12-23 (v12): THE BINDING LIMIT IS THE CALLER'S, NOT THE FUNCTION'S. cron-job.org cuts every call
+// at 30 s and marks it failed; the 300 s ceiling above never mattered. While the queue re-offered the
+// same 100 unresolvable sales (each answered in ~80 ms) a run took ~8 s. The 12-22 queue fix
+// (pinnacle_get_unresolved_batch_v2, 6 h back-off) reached the trade leg, whose lookups resolve: runs
+// went to 22-34 s, and 12 of the 50 executions from 8:11 PM to 12:46 AM PT read "Failed (timeout)" on
+// the console while every one of them finished here and logged ok. Enough of those in a row and
+// cron-job.org disables the entry. So: a smaller default batch, and a lookup budget that stops taking
+// new Pins in time to write what was resolved and answer inside the cap.
+// A Pin the budget skips was already recorded as attempted by the queue function, so it is offered
+// again after the 6 h back-off: delayed, not lost. `extra.not_attempted` counts them.
+const DEFAULT_BATCH_SIZE = 70
 const INTER_CALL_DELAY_MS = 150
+/** Stop starting lookups after this long; the writes after the loop need the rest of the 30 s. */
+const LOOKUP_BUDGET_MS = 20_000
+/** One lookup may run this far past the budget before it is cut (it then counts as failed). */
+const LOOKUP_GRACE_MS = 3_000
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? Deno.env.get("NEXT_PUBLIC_SUPABASE_URL") ?? ""
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SERVICE_ROLE_KEY") ?? ""
@@ -160,9 +175,9 @@ async function logPipelineRun(args: { pipeline: string; startedAt: string; rowsF
   } catch (e) { console.log(`[${args.pipeline}] log_pipeline_run err: ${e instanceof Error ? e.message : String(e)}`) }
 }
 
-async function resolveOne(nftId: string, owner: string): Promise<string | null> {
+async function resolveOne(nftId: string, owner: string, timeoutMs = 20000): Promise<string | null> {
   const body = { script: btoa(RESOLVE_SCRIPT), arguments: [btoa(JSON.stringify({ type: "UInt64", value: String(nftId) })), btoa(JSON.stringify({ type: "Address", value: owner }))] }
-  const res = await fetch(`${FLOW_REST}/v1/scripts?block_height=sealed`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) })
+  const res = await fetch(`${FLOW_REST}/v1/scripts?block_height=sealed`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) })
   if (!res.ok) {
     const text = await res.text().catch(() => "")
     throw new Error(`script HTTP ${res.status}: ${text.slice(0, 300)}`)
@@ -183,18 +198,22 @@ Deno.serve(async (req: Request) => {
   try {
     const { targets, rawCount, noHint } = await loadBatch(batchSize)
     if (targets.length === 0) {
-      await logPipelineRun({ pipeline: "pinnacle-nft-resolver", startedAt: startedAtIso, ok: true, collectionSlug: "disney-pinnacle", extra: { message: "no unresolved", raw_count: rawCount, no_hint: noHint, elapsed_ms: Date.now() - started, resolver_version: 11 } })
+      await logPipelineRun({ pipeline: "pinnacle-nft-resolver", startedAt: startedAtIso, ok: true, collectionSlug: "disney-pinnacle", extra: { message: "no unresolved", raw_count: rawCount, no_hint: noHint, elapsed_ms: Date.now() - started, resolver_version: 12 } })
       return new Response(JSON.stringify({ ok: true, message: "no unresolved", raw_count: rawCount, no_hint: noHint }), { headers: { "Content-Type": "application/json" } })
     }
     let queried = 0, nullEdition = 0, failed = 0
     const sourceCounts: Record<string, number> = {}
     const failures: Array<{ nft_id: string; reason: string }> = []
     const resolvedPairs: ResolvedPair[] = []
-    for (const t of targets) {
+    let notAttempted = 0
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i]
+      const spent = Date.now() - started
+      if (spent > LOOKUP_BUDGET_MS) { notAttempted = targets.length - i; break }
       queried++
       sourceCounts[t.source] = (sourceCounts[t.source] ?? 0) + 1
       try {
-        const editionKey = await resolveOne(t.nft_id, t.owner)
+        const editionKey = await resolveOne(t.nft_id, t.owner, Math.min(20000, LOOKUP_BUDGET_MS - spent + LOOKUP_GRACE_MS))
         if (editionKey == null) { nullEdition++; continue }
         resolvedPairs.push({ nft_id: t.nft_id, edition_key: editionKey, owner: t.owner })
       } catch (err) {
@@ -239,19 +258,20 @@ Deno.serve(async (req: Request) => {
       rowsFound: queried, rowsWritten: batchErr ? null : rowsWrittenEffective, rowsSkipped: nullEdition + failed,
       ok: runOk, error: runError, collectionSlug: "disney-pinnacle",
       extra: {
-        resolver_version: 11, resolved_pairs_count: resolvedPairs.length,
+        resolver_version: 12, resolved_pairs_count: resolvedPairs.length,
         batch_upsert_result: batchResult, batch_upsert_err: batchErr,
         stub_editions_result: stubResult, stub_editions_err: stubErrMsg, null_edition: nullEdition,
         failed, failures: failures.slice(0, 10),
         promoted: promoted ?? null, promote_err: promoteErr ? promoteErr.message : null,
         raw_batch_count: rawCount, no_hint_skipped: noHint, source_counts: sourceCounts,
         elapsed_ms: elapsed, batch_size: batchSize,
+        not_attempted: notAttempted, lookup_budget_ms: LOOKUP_BUDGET_MS,
       },
     })
-    return new Response(JSON.stringify({ ok: runOk, error: runError, queried, resolved: resolvedPairs.length, nullEdition, failed, source_counts: sourceCounts, no_hint_skipped: noHint, batch_upsert: batchResult, stub_editions: stubResult, promoted: promoted ?? null, elapsed }), { status: runOk ? 200 : 500, headers: { "Content-Type": "application/json" } })
+    return new Response(JSON.stringify({ ok: runOk, error: runError, queried, resolved: resolvedPairs.length, nullEdition, failed, source_counts: sourceCounts, no_hint_skipped: noHint, not_attempted: notAttempted, batch_upsert: batchResult, stub_editions: stubResult, promoted: promoted ?? null, elapsed }), { status: runOk ? 200 : 500, headers: { "Content-Type": "application/json" } })
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    await logPipelineRun({ pipeline: "pinnacle-nft-resolver", startedAt: startedAtIso, ok: false, error: msg, collectionSlug: "disney-pinnacle", extra: { elapsed_ms: Date.now() - started, resolver_version: 11 } })
+    await logPipelineRun({ pipeline: "pinnacle-nft-resolver", startedAt: startedAtIso, ok: false, error: msg, collectionSlug: "disney-pinnacle", extra: { elapsed_ms: Date.now() - started, resolver_version: 12 } })
     return new Response(JSON.stringify({ ok: false, error: msg }), { status: 500, headers: { "Content-Type": "application/json" } })
   }
 })

@@ -134,3 +134,58 @@ describe("pinnacle-nft-resolver — ok is derived from the run's own work", () =
     log.mockRestore()
   }, 10_000)
 })
+
+// ── 2026-12-23 (v12): the run answers inside cron-job.org's 30 s cut ───────────────────
+// 12 of 50 console executions read "Failed (timeout)" on 12-22 evening while every run
+// finished and logged ok: the trade leg's lookups resolve, so 100 of them took 22-34 s.
+// The loop now stops taking new Pins once its lookup budget is spent and still writes
+// what it resolved. The clock is the module's own Date.now, moved by the Flow stub.
+describe("pinnacle-nft-resolver — the lookup budget", () => {
+  const five = [1, 2, 3, 4, 5].map(n => ({ nft_id: String(n), source: "trade", hint_address: `0x000000000000000${n}` }))
+
+  function clocked(msPerLookup: number) {
+    let now = 1_800_000_000_000
+    const spy = vi.spyOn(Date, "now").mockImplementation(() => now)
+    const h = harness({ pinnacle_get_unresolved_batch_v2: { data: five, error: null }, pinnacle_upsert_nft_map_batch: { data: { inserted: 0, updated: 0 }, error: null } }, () => {
+      now += msPerLookup
+      return "edition"
+    })
+    return { ...h, restore: () => spy.mockRestore() }
+  }
+
+  it("stops starting lookups once the budget is spent, writes what it resolved, and counts what it left", async () => {
+    const h = clocked(9_000) // 9 s a lookup: the 4th would start at 27 s
+    try {
+      const res = await h.run()
+      const extra = h.runs[0].p_extra as Record<string, unknown>
+      expect(extra.lookup_budget_ms).toBe(20_000)
+      expect(h.runs[0].p_rows_found).toBe(3) // attempted, not offered
+      expect(extra.not_attempted).toBe(2)
+      expect(extra.resolved_pairs_count).toBe(3) // the three it did resolve still reach the map write
+      expect(h.runs[0].p_ok).toBe(true)
+      expect((await res.json()).not_attempted).toBe(2)
+    } finally {
+      h.restore()
+    }
+  }, 10_000)
+
+  it("a batch that fits the budget attempts every Pin (the control)", async () => {
+    const h = clocked(300)
+    try {
+      await h.run()
+      const extra = h.runs[0].p_extra as Record<string, unknown>
+      expect(h.runs[0].p_rows_found).toBe(5)
+      expect(extra.not_attempted).toBe(0)
+    } finally {
+      h.restore()
+    }
+  }, 10_000)
+
+  it("the default batch leaves room under the 30 s cut at the slowest lookup measured (0.34 s a Pin)", () => {
+    const src = readFileSync(SRC_PATH, "utf8")
+    const batch = Number(/const DEFAULT_BATCH_SIZE = (\d+)/.exec(src)?.[1])
+    expect(batch).toBeGreaterThan(0)
+    expect(batch * 0.34).toBeLessThan(25)
+  })
+})
+
