@@ -16,7 +16,8 @@
 -- moments onto a parallel.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261115011709_audit_20261114_topshot_parallel_sales_stay_on_their_subedition.sql);
+-- (supabase/migrations/20261115011709_audit_20261114_topshot_parallel_sales_stay_on_their_subedition.sql;
+-- topshot_parallel_sales_followup since v3: supabase/migrations/20261223005628_audit_20261222_topshot_parallel_followup_steps_fail_apart.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -80,7 +81,11 @@ DECLARE
   v_queued  integer;
   v_moved   integer;
   v_err     text;
+  v_err_q   text;
+  v_err_r   text;
 BEGIN
+  -- v3 (2026-12-22): each step has its OWN exception block. In v2 one block wrapped both, so a
+  -- step-2 timeout (4 of them in 3 days) rolled back step 1's queued rows too, and logged queued NULL.
   BEGIN
     -- 1. QUEUE unmapped NFTs sold OR ingested in the window on a base edition that has parallels.
     WITH par AS MATERIALIZED (
@@ -105,6 +110,15 @@ BEGIN
       RETURNING 1
     )
     SELECT count(*) INTO v_queued FROM ins;
+  EXCEPTION WHEN query_canceled OR OTHERS THEN
+    v_err_q := 'queue: ' || SQLERRM;
+    v_queued := NULL;
+  END;
+
+  -- Step 2 runs only if step 1 finished: a caught statement_timeout does not re-arm, so after a
+  -- step-1 cancel step 2 would run unbounded (v2 also skipped it, since both shared one block).
+  IF v_err_q IS NULL THEN
+  BEGIN
 
     -- 2. RE-KEY sales of chain-confirmed parallels off their base edition (logged first):
     --    a. every sale of an NFT the chain answered for in the last p_resolved_days;
@@ -153,20 +167,24 @@ BEGIN
     )
     SELECT count(*) INTO v_moved FROM upd;
   EXCEPTION WHEN query_canceled OR OTHERS THEN
-    v_err := SQLERRM;
+    v_err_r := 're-key: ' || SQLERRM;
+    v_moved := NULL;
   END;
+  END IF;
+  v_err := NULLIF(concat_ws('; ', v_err_q, v_err_r), '');
 
   PERFORM log_pipeline_run(
     'topshot-parallel-sales-followup', v_started,
     NULL,
-    CASE WHEN v_err IS NULL THEN v_moved END,
+    v_moved,
     NULL,
     v_err IS NULL, v_err, 'nba_top_shot', NULL, NULL,
-    jsonb_build_object('queued', CASE WHEN v_err IS NULL THEN v_queued END, 'sales_rekeyed', CASE WHEN v_err IS NULL THEN v_moved END,
-                       'p_days', p_days, 'p_resolved_days', p_resolved_days, 'version', 2));
+    jsonb_build_object('queued', v_queued, 'sales_rekeyed', v_moved,
+                       'queue_error', v_err_q, 'rekey_error', v_err_r,
+                       'p_days', p_days, 'p_resolved_days', p_resolved_days, 'version', 3));
 
   IF v_err IS NOT NULL THEN
-    RETURN jsonb_build_object('ok', false, 'error', v_err);
+    RETURN jsonb_build_object('ok', false, 'error', v_err, 'queued', v_queued, 'sales_rekeyed', v_moved);
   END IF;
   RETURN jsonb_build_object('ok', true, 'queued', v_queued, 'sales_rekeyed', v_moved);
 END
@@ -281,6 +299,38 @@ INSERT INTO sales (id, sold_at, collection_id, nft_id, edition_id) VALUES
   ('00000000-0000-0000-0000-000000000028', now(), '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'r-par',  '00000000-0000-0000-0000-0000000000a7'); -- already on ::17: stays
 SELECT _assert_eq((SELECT string_agg(right(id::text, 2) || '=' || right(edition_id::text, 2), ',' ORDER BY id) FROM sales WHERE id::text LIKE '%00000000002_'),
                   '21=a7,22=a0,23=a0,24=a0,25=a0,26=a0,27=a0,28=a7', 'the trigger moves only a chain-confirmed Top Shot parallel off its base');
+
+-- v3 (2026-12-22): each step has its own exception block.
+-- (1) A step-2 (re-key) failure no longer rolls back step 1's queued rows, and each error is named.
+TRUNCATE _runs;
+INSERT INTO sales (id, sold_at, collection_id, nft_id, edition_id, ingested_at) VALUES
+  ('00000000-0000-0000-0000-000000000031', now() - interval '1 hour', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'f-q', '00000000-0000-0000-0000-0000000000a0', now() - interval '1 hour'),
+  ('00000000-0000-0000-0000-000000000032', now() - interval '1 hour', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'f-r', '00000000-0000-0000-0000-0000000000a0', now() - interval '1 hour');
+-- the map row AFTER the sale, so the write-time trigger above leaves f-r on its base for step 2
+INSERT INTO topshot_moment_subeditions (nft_id, base_external_id, subedition_id, resolved_at) VALUES ('f-r', '281:1', 17, now() - interval '1 day');
+CREATE FUNCTION _boom() RETURNS trigger LANGUAGE plpgsql AS $b$ BEGIN RAISE EXCEPTION 'boom on %', TG_TABLE_NAME; END $b$;
+CREATE TRIGGER _boom_rekey BEFORE INSERT ON topshot_parallel_sales_rekey_log FOR EACH ROW EXECUTE FUNCTION _boom();
+SELECT _assert_eq((SELECT (r->>'ok') || '|' || (r->>'queued') || '|' || coalesce(r->>'sales_rekeyed', 'null') FROM (SELECT topshot_parallel_sales_followup(2, 3) AS r) x),
+                  'false|2|null', 're-key failure: the run is not ok, but step 1 still reports what it queued (f-q, and the trigger section''s unmapped "nobody")');
+SELECT _assert((SELECT count(*) = 2 FROM topshot_moment_subeditions WHERE nft_id IN ('f-q', 'nobody') AND subedition_id IS NULL),
+               're-key failure does NOT roll back the queued row (v2 lost it)');
+SELECT _assert_eq((SELECT ok || '|' || coalesce(rows_written::text, 'null') || '|' || (extra->>'queued') || '|' || coalesce(extra->>'queue_error', 'null') || '|' || (extra->>'rekey_error') FROM _runs),
+                  'false|null|2|null|re-key: boom on topshot_parallel_sales_rekey_log', 're-key failure is logged as such, with the queue count kept and rows_written unknown');
+SELECT _assert_eq((SELECT edition_id::text FROM sales WHERE nft_id = 'f-r'), '00000000-0000-0000-0000-0000000000a0', 'the failed re-key moved nothing');
+-- (2) A step-1 (queue) failure skips step 2: a caught statement_timeout does not re-arm, so step 2 must not run unbounded.
+DROP TRIGGER _boom_rekey ON topshot_parallel_sales_rekey_log;
+TRUNCATE _runs;
+INSERT INTO sales (id, sold_at, collection_id, nft_id, edition_id, ingested_at) VALUES
+  ('00000000-0000-0000-0000-000000000033', now() - interval '1 hour', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'f-q2', '00000000-0000-0000-0000-0000000000a0', now() - interval '1 hour');
+CREATE TRIGGER _boom_queue BEFORE INSERT ON topshot_moment_subeditions FOR EACH ROW EXECUTE FUNCTION _boom();
+SELECT _assert_eq((SELECT (r->>'ok') || '|' || coalesce(r->>'queued', 'null') || '|' || coalesce(r->>'sales_rekeyed', 'null') FROM (SELECT topshot_parallel_sales_followup(2, 3) AS r) x),
+                  'false|null|null', 'queue failure: not ok, nothing claimed for either step');
+SELECT _assert_eq((SELECT edition_id::text FROM sales WHERE nft_id = 'f-r'), '00000000-0000-0000-0000-0000000000a0',
+                  'queue failure SKIPS the re-key (f-r is eligible and the re-key log accepts rows again)');
+SELECT _assert_eq((SELECT ok || '|' || (extra->>'queue_error') || '|' || coalesce(extra->>'rekey_error', 'null') FROM _runs),
+                  'false|queue: boom on topshot_moment_subeditions|null', 'queue failure is logged as such');
+DROP TRIGGER _boom_queue ON topshot_moment_subeditions;
+SELECT _assert_eq((topshot_parallel_sales_followup(2, 3)->>'sales_rekeyed'), '1', 'with both steps healthy again, f-r re-keys (the skip above was the skip, not a fixture gap)');
 
 SELECT '✓ topshot_parallel_sales_followup invariants pass' AS result;
 ROLLBACK;
