@@ -15,8 +15,12 @@
 --   5. Pinnacle and an unknown slug answer the EMPTY shapes ([] / total 0), never a
 --      half-built checklist.
 --
+--   6. (2026-12-23) Equal-FMV rows come in ONE order (route_slug), so walking pages never repeats or
+--      skips an edition; ownership is read per edition (same answers as claim 2).
+--
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20261031044056_audit_20261031_player_checklist.sql).
+-- (supabase/migrations/20261223173442_audit_20261223_checklists_read_ownership_per_edition_and_page_by_a_unique_key.sql; before 2026-12-23:
+-- supabase/migrations/20261031044056_audit_20261031_player_checklist.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -87,15 +91,10 @@ BEGIN
   LIMIT 1;
   IF v_player IS NULL THEN RETURN '[]'::jsonb; END IF;
 
-  WITH owned_keys AS (
-    SELECT w.edition_key AS ek, COUNT(*)::int AS cnt, bool_or(w.is_locked) AS any_locked
-    FROM wallet_moments_cache w
-    WHERE p_wallet IS NOT NULL
-      AND w.wallet_address = p_wallet
-      AND w.collection_id = p_collection_id
-    GROUP BY w.edition_key
-  ),
-  base AS (
+  -- 2026-12-23: ownership is read PER EDITION (the LATERAL below), not as one pass over the whole wallet.
+  -- The whole-wallet pass cost a 20k-Moment wallet its full holding on every call; the probe uses the
+  -- (wallet_address, collection_id, edition_key) index and reads only what is held among THESE editions.
+  WITH base AS (
     SELECT
       COALESCE(e.external_id, e.id::text)                AS route_slug,
       e.external_id                                      AS ext_key,
@@ -190,10 +189,18 @@ BEGIN
       CASE WHEN p_wallet IS NULL THEN NULL
            ELSE (COALESCE(ok.cnt, 0) > 0 AND COALESCE(ok.any_locked, false)) END AS owned_locked
     FROM scoped s
-    LEFT JOIN owned_keys ok ON ok.ek = s.ext_key
+    LEFT JOIN LATERAL (
+      SELECT COUNT(*)::int AS cnt, bool_or(w.is_locked) AS any_locked
+      FROM wallet_moments_cache w
+      WHERE p_wallet IS NOT NULL
+        AND w.wallet_address = p_wallet
+        AND w.collection_id = p_collection_id
+        AND w.edition_key = s.ext_key
+    ) ok ON true
     ORDER BY
       CASE WHEN p_wallet IS NULL THEN NULL ELSE (COALESCE(ok.cnt, 0) > 0) END ASC NULLS FIRST,
-      s.fmv_usd DESC NULLS LAST
+      s.fmv_usd DESC NULLS LAST,
+      s.route_slug  -- 2026-12-23: unique tiebreak, so equal-FMV rows keep one order across pages
     LIMIT v_safe_limit OFFSET v_safe_offset
   )
   SELECT COALESCE(jsonb_agg(to_jsonb(ed.*)), '[]'::jsonb) INTO result FROM ed;
@@ -241,13 +248,10 @@ BEGIN
       'scope',p_scope,'by_tier','[]'::jsonb);
   END IF;
 
-  WITH owned_keys AS (
-    SELECT w.edition_key AS ek, COUNT(*)::int AS cnt, bool_or(w.is_locked) AS any_locked
-    FROM wallet_moments_cache w
-    WHERE p_wallet IS NOT NULL AND w.wallet_address = p_wallet AND w.collection_id = p_collection_id
-    GROUP BY w.edition_key
-  ),
-  base AS (
+  -- 2026-12-23: ownership is read PER EDITION (the LATERAL below), not as one pass over the whole wallet.
+  -- The whole-wallet pass cost a 20k-Moment wallet its full holding on every call; the probe uses the
+  -- (wallet_address, collection_id, edition_key) index and reads only what is held among THESE editions.
+  WITH base AS (
     SELECT
       e.external_id AS ext_key,
       e.tier::text AS tier,
@@ -315,7 +319,15 @@ BEGIN
     SELECT s.tier, s.tier_rank, s.fmv_usd, s.floor_usd, s.fmv_confidence,
       CASE WHEN p_wallet IS NULL THEN false ELSE COALESCE(ok.cnt,0) > 0 END AS owned,
       CASE WHEN p_wallet IS NULL THEN false ELSE (COALESCE(ok.cnt,0) > 0 AND COALESCE(ok.any_locked,false)) END AS owned_locked
-    FROM scoped s LEFT JOIN owned_keys ok ON ok.ek = s.ext_key
+    FROM scoped s
+    LEFT JOIN LATERAL (
+      SELECT COUNT(*)::int AS cnt, bool_or(w.is_locked) AS any_locked
+      FROM wallet_moments_cache w
+      WHERE p_wallet IS NOT NULL
+        AND w.wallet_address = p_wallet
+        AND w.collection_id = p_collection_id
+        AND w.edition_key = s.ext_key
+    ) ok ON true
   ),
   agg AS (
     SELECT
@@ -433,6 +445,28 @@ SELECT _assert_eq(
 SELECT _assert_eq(
   (SELECT p->>'total' || '|' || (p->>'cost_to_complete_usd') FROM public.get_player_checklist_progress('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'gary-payton', 'series_2') p),
   '2|40.00', 'series_2 progress counts the same two rows');
+
+-- 6: equal-FMV rows keep one order. Three $7 editions inserted in REVERSE key order; a wallet holds the middle one.
+INSERT INTO public.players (id, collection_id, name) VALUES ('d0000000-0000-4000-8000-000000000003', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'Tie Player');
+INSERT INTO public.editions (id, collection_id, external_id, player_id, player_name, name, set_name, tier, series, circulation_count, thumbnail_url, team_name) VALUES
+  ('f0000000-0000-4000-8000-000000000013', '95f28a17-224a-4025-96ad-adf8a4c63bfd', '9:3', 'd0000000-0000-4000-8000-000000000003', 'Tie Player', 'c', 'Base Set', 'COMMON', 9, 9000, 't', 'Utah Jazz'),
+  ('f0000000-0000-4000-8000-000000000012', '95f28a17-224a-4025-96ad-adf8a4c63bfd', '9:2', 'd0000000-0000-4000-8000-000000000003', 'Tie Player', 'b', 'Base Set', 'COMMON', 9, 9000, 't', 'Utah Jazz'),
+  ('f0000000-0000-4000-8000-000000000011', '95f28a17-224a-4025-96ad-adf8a4c63bfd', '9:1', 'd0000000-0000-4000-8000-000000000003', 'Tie Player', 'a', 'Base Set', 'COMMON', 9, 9000, 't', 'Utah Jazz');
+INSERT INTO public.fmv_snapshots VALUES
+  ('f0000000-0000-4000-8000-000000000011', 7, 'HIGH', now() - interval '1 hour'),
+  ('f0000000-0000-4000-8000-000000000012', 7, 'HIGH', now() - interval '1 hour'),
+  ('f0000000-0000-4000-8000-000000000013', 7, 'HIGH', now() - interval '1 hour');
+INSERT INTO public.wallet_moments_cache VALUES ('0xtie', '95f28a17-224a-4025-96ad-adf8a4c63bfd', '9:2', false);
+SELECT _assert_eq(
+  (SELECT string_agg(e->>'route_slug', ',' ORDER BY ord) FROM jsonb_array_elements(public.get_player_checklist('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'tie-player')) WITH ORDINALITY t(e, ord)),
+  '9:1,9:2,9:3', 'equal-FMV rows list in route_slug order');
+SELECT _assert_eq(
+  (SELECT string_agg(public.get_player_checklist('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'tie-player', 'all_time', NULL, 1, o) -> 0 ->> 'route_slug', ',' ORDER BY o) FROM generate_series(0, 2) o),
+  '9:1,9:2,9:3', 'walking one row a page never repeats or skips an equal-FMV row');
+SELECT _assert_eq(
+  (SELECT string_agg(e->>'route_slug' || ':' || (e->>'owned_count'), ',' ORDER BY ord) FROM jsonb_array_elements(public.get_player_checklist('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'tie-player', 'all_time', '0xtie')) WITH ORDINALITY t(e, ord))
+    || '|' || (public.get_player_checklist_progress('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'tie-player', 'all_time', '0xtie') ->> 'owned'),
+  '9:1:0,9:3:0,9:2:1|1', 'missing rows first in key order, the held one last; progress counts the same one');
 
 -- 5: the empty shapes.
 SELECT _assert_eq(public.get_player_checklist('7dd9dd11-e8b6-45c4-ac99-71331f959714', 'aurora')::text, '[]', 'Pinnacle has no player checklist');

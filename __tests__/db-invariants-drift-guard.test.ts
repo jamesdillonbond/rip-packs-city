@@ -839,10 +839,12 @@ const PINS = [
     // Re-pointed 2026-10-10 (#184): the low_ask arm reads low_ask_confirmed_at.
     // Re-pointed 2026-10-18: series_season gains WHEN 9 THEN 2026 (Series 2026-27, tip-off 10-20).
     // Re-pointed 2026-10-27: on NFL All Day series_season reads collection_series (Contemporary scope).
+    // Re-pointed 2026-12-23: the generic arm reads ownership per team edition and pages by a unique key
+    // (equal-FMV rows had no fixed order: a walk repeated one edition and skipped another); the pin now
+    // exercises the generic arm (claim 6), which it never did.
     fn: "get_team_checklist",
     test: "supabase/tests/get_team_checklist.sql",
-    migration:
-      "supabase/migrations/20261028141531_audit_20261028_allday_play_season_opens_in_march.sql",
+    migration: "supabase/migrations/20261223173442_audit_20261223_checklists_read_ownership_per_edition_and_page_by_a_unique_key.sql",
   },
   {
     fn: "get_team_checklist_progress",
@@ -857,14 +859,16 @@ const PINS = [
     // checklist's generic arm over one person's editions (the get_player_editions
     // person predicate). Pins the namesake exclusion, ownership + lock state,
     // the live-ask-else-FMV cost rule, series scope and the empty shapes.
+    // Re-pointed 2026-12-23: ownership per edition (45,324 -> 3,541 blocks for a 20k-Moment wallet) and a
+    // unique tiebreak on the page order (claim 6).
     fn: "get_player_checklist",
     test: "supabase/tests/get_player_checklist.sql",
-    migration: "supabase/migrations/20261031044056_audit_20261031_player_checklist.sql",
+    migration: "supabase/migrations/20261223173442_audit_20261223_checklists_read_ownership_per_edition_and_page_by_a_unique_key.sql",
   },
   {
     fn: "get_player_checklist_progress",
     test: "supabase/tests/get_player_checklist.sql",
-    migration: "supabase/migrations/20261031044056_audit_20261031_player_checklist.sql",
+    migration: "supabase/migrations/20261223173442_audit_20261223_checklists_read_ownership_per_edition_and_page_by_a_unique_key.sql",
   },
   {
     // Added 2026-09-26. The Pinnacle franchise grid and roster read

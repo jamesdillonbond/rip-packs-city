@@ -29,6 +29,13 @@
 -- Both functions' DDL re-pinned 2026-10-27 to
 -- supabase/migrations/20261028022241_audit_20261027_allday_team_checklist_contemporary.sql (series_season reads
 -- collection_series on NFL All Day; every other collection keeps the Top Shot CASE).
+-- get_team_checklist re-pinned 2026-12-23 (generic arm: ownership per team edition + a unique tiebreak on the
+-- page order) to supabase/migrations/20261223173442_audit_20261223_checklists_read_ownership_per_edition_and_page_by_a_unique_key.sql (verbatim from that file).
+--
+--   6. (2026-12-23) THE GENERIC ARM, which this pin never exercised: a Top Shot team's editions, ownership +
+--      lock state per edition for a wallet (collection-scoped), missing rows first, equal-FMV rows in ONE
+--      order (route_slug) so walking pages never repeats or skips a row, and progress over the same rows
+--      with cost = a connected live ask, else FMV, else nothing.
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -44,6 +51,17 @@ CREATE TABLE public.wallet_moments_cache (
 CREATE TABLE public.pinnacle_editions (
   id text PRIMARY KEY, external_id text, franchise text, character_name text, variant_type text,
   set_name text, series_year int, mint_count int, thumbnail_url text);
+-- Generic-arm relations (claim 6). The same shapes supabase/tests/get_player_checklist.sql builds.
+CREATE TABLE public.editions (id uuid PRIMARY KEY, collection_id uuid, external_id text, player_id uuid, player_name text, name text, set_name text,
+  tier text, series int, circulation_count int, thumbnail_url text, video_url text, team_name text, play_type text, game_date date);
+CREATE TABLE public.fmv_snapshots (edition_id uuid, fmv_usd numeric, confidence text, computed_at timestamptz);
+CREATE TABLE public.allday_edition_floor_ask (edition_id uuid, floor_ask numeric);
+CREATE TABLE public.edition_offers (collection_id uuid, external_id text, low_ask numeric, low_ask_confirmed_at timestamptz, highest_offer numeric, updated_at timestamptz);
+CREATE TABLE public.badge_editions (collection_id uuid, external_id text, low_ask numeric, updated_at timestamptz);
+CREATE TABLE public.collection_series (collection_id uuid, series_number int, season text);
+-- Stub (the real helper adds a franchise's historic labels; not itself pinned here).
+CREATE FUNCTION public.team_franchise_slugs(p_collection_id uuid, p_team_slug text) RETURNS text[]
+ LANGUAGE sql STABLE AS $$ SELECT ARRAY[p_team_slug] $$;
 CREATE FUNCTION public.get_pinnacle_edition_fmv_collapsed(p_id text)
  RETURNS TABLE(fmv_usd numeric, floor_usd numeric, confidence text, computed_at timestamptz)
  LANGUAGE sql STABLE AS $$ SELECT 3::numeric, 2::numeric, 'LOW', now() WHERE p_id IS NOT NULL $$;
@@ -207,15 +225,10 @@ BEGIN
       AND regexp_replace(lower(trim(team_name)), '[^a-z0-9]+', '-', 'g') = ANY (ARRAY(SELECT unnest(public.team_franchise_slugs(p_collection_id, p_team_slug))));  -- 2026-09-25 (batch 62): the whole franchise, historic labels included; ARRAY(SELECT …) is an InitPlan (the helper runs once)
     IF v_team_variants IS NULL THEN RETURN '[]'::jsonb; END IF;
 
-    WITH owned_keys AS (
-      SELECT w.edition_key AS ek, COUNT(*)::int AS cnt, bool_or(w.is_locked) AS any_locked
-      FROM wallet_moments_cache w
-      WHERE p_wallet IS NOT NULL
-        AND w.wallet_address = p_wallet
-        AND w.collection_id = p_collection_id
-      GROUP BY w.edition_key
-    ),
-    base AS (
+    -- 2026-12-23: ownership is read PER EDITION (the LATERAL below), not as one pass over the whole wallet.
+    -- The whole-wallet pass cost a 20k-Moment wallet its full holding on every call; the probe uses the
+    -- (wallet_address, collection_id, edition_key) index and reads only what is held among THESE editions.
+    WITH base AS (
       SELECT
         COALESCE(e.external_id, e.id::text)                AS route_slug,
         e.external_id                                      AS ext_key,
@@ -334,10 +347,18 @@ BEGIN
         CASE WHEN p_wallet IS NULL THEN NULL
              ELSE (COALESCE(ok.cnt, 0) > 0 AND COALESCE(ok.any_locked, false)) END AS owned_locked
       FROM scoped s
-      LEFT JOIN owned_keys ok ON ok.ek = s.ext_key
+      LEFT JOIN LATERAL (
+        SELECT COUNT(*)::int AS cnt, bool_or(w.is_locked) AS any_locked
+        FROM wallet_moments_cache w
+        WHERE p_wallet IS NOT NULL
+          AND w.wallet_address = p_wallet
+          AND w.collection_id = p_collection_id
+          AND w.edition_key = s.ext_key
+      ) ok ON true
       ORDER BY
         CASE WHEN p_wallet IS NULL THEN NULL ELSE (COALESCE(ok.cnt, 0) > 0) END ASC NULLS FIRST,
-        s.fmv_usd DESC NULLS LAST
+        s.fmv_usd DESC NULLS LAST,
+        s.route_slug  -- 2026-12-23: unique tiebreak, so equal-FMV rows keep one order across pages
       LIMIT v_safe_limit OFFSET v_safe_offset
     )
     SELECT COALESCE(jsonb_agg(to_jsonb(ed.*)), '[]'::jsonb) INTO result FROM ed;
@@ -713,6 +734,60 @@ SELECT _assert_eq((public.get_team_checklist(:pin::uuid, 'marvel', 'all_time', :
 SELECT _assert_eq((public.get_team_checklist_progress(:pin::uuid, 'marvel', 'all_time', :w) ->> 'owned'), '1', 'fallback progress owned 1');
 SELECT _assert_eq(public.get_team_checklist(:pin::uuid, 'no-such-franchise', 'all_time', :w, 60, 0)::text, '[]', 'unknown slug -> []');
 SELECT _assert_eq((public.get_team_checklist_progress(:pin::uuid, 'no-such-franchise', 'all_time', :w) ->> 'total'), '0', 'unknown slug -> total 0');
+
+-- ── 6. the generic arm (Top Shot): ownership per edition, one page order, progress over the same rows ──
+\set ts '''95f28a17-224a-4025-96ad-adf8a4c63bfd'''
+INSERT INTO public.editions (id, collection_id, external_id, player_name, name, set_name, tier, series, circulation_count, thumbnail_url, team_name) VALUES
+  -- three COMMONs priced the SAME ($7), inserted in REVERSE key order: only a tiebreak lists them 8:2, 8:3, 8:4
+  ('e6000000-0000-4000-8000-000000000004', :ts, '8:4', 'D', 'd', 'Base Set', 'COMMON', 8, 9000, 't', 'Portland Trail Blazers'),
+  ('e6000000-0000-4000-8000-000000000003', :ts, '8:3', 'C', 'c', 'Base Set', 'COMMON', 8, 9000, 't', 'Portland Trail Blazers'),
+  ('e6000000-0000-4000-8000-000000000002', :ts, '8:2', 'B', 'b', 'Base Set', 'COMMON', 8, 9000, 't', 'Portland Trail Blazers'),
+  -- priced $100 with a connected live ask of $120
+  ('e6000000-0000-4000-8000-000000000001', :ts, '8:1', 'A', 'a', 'Holo Icon', 'LEGENDARY', 8, 99, 't', 'Portland Trail Blazers'),
+  -- never priced, another series
+  ('e6000000-0000-4000-8000-000000000005', :ts, '2:5', 'E', 'e', 'Base Set', 'RARE', 2, 400, 't', 'Portland Trail Blazers'),
+  -- another team: never on this checklist
+  ('e6000000-0000-4000-8000-000000000006', :ts, '8:6', 'F', 'f', 'Base Set', 'COMMON', 8, 9000, 't', 'Los Angeles Lakers'),
+  -- no thumbnail: excluded
+  ('e6000000-0000-4000-8000-000000000007', :ts, '8:7', 'G', 'g', 'Base Set', 'COMMON', 8, 9000, NULL, 'Portland Trail Blazers');
+INSERT INTO public.fmv_snapshots VALUES
+  ('e6000000-0000-4000-8000-000000000001', 100, 'HIGH', now() - interval '1 hour'),
+  ('e6000000-0000-4000-8000-000000000002', 7, 'HIGH', now() - interval '1 hour'),
+  ('e6000000-0000-4000-8000-000000000003', 7, 'HIGH', now() - interval '1 hour'),
+  ('e6000000-0000-4000-8000-000000000004', 7, 'HIGH', now() - interval '1 hour'),
+  ('e6000000-0000-4000-8000-000000000006', 3, 'HIGH', now() - interval '1 hour');
+INSERT INTO public.edition_offers VALUES (:ts, '8:1', 120, now() - interval '1 day', 90, now() - interval '1 day');
+-- the wallet holds 8:4 twice (one locked); the same key in ANOTHER collection must not count
+INSERT INTO public.wallet_moments_cache (wallet_address, collection_id, edition_key, render_id, is_locked) VALUES
+  ('0xgen', :ts, '8:4', NULL, true), ('0xgen', :ts, '8:4', NULL, false),
+  ('0xgen', 'dee28451-5d62-409e-a1ad-a83f763ac070', '8:1', NULL, false);
+
+SELECT _assert_eq(
+  (SELECT string_agg(e->>'route_slug', ',' ORDER BY ord) FROM jsonb_array_elements(public.get_team_checklist(:ts::uuid, 'portland-trail-blazers', 'all_time', NULL, 60, 0)) WITH ORDINALITY t(e, ord)),
+  '8:1,8:2,8:3,8:4,2:5', 'generic arm: the team''s five editions, highest FMV first, EQUAL FMV in route_slug order, unpriced last; never the Lakers row or the thumbnail-less one');
+SELECT _assert_eq(
+  (SELECT string_agg(public.get_team_checklist(:ts::uuid, 'portland-trail-blazers', 'all_time', NULL, 1, o) -> 0 ->> 'route_slug', ',' ORDER BY o) FROM generate_series(0, 4) o),
+  '8:1,8:2,8:3,8:4,2:5', 'walking one row a page never repeats or skips an equal-FMV row');
+SELECT _assert_eq(
+  (SELECT string_agg(e->>'route_slug' || ':' || (e->>'owned') || ':' || (e->>'owned_count') || ':' || (e->>'owned_locked'), ',' ORDER BY ord)
+     FROM jsonb_array_elements(public.get_team_checklist(:ts::uuid, 'portland-trail-blazers', 'all_time', '0xgen', 60, 0)) WITH ORDINALITY t(e, ord)),
+  '8:1:false:0:false,8:2:false:0:false,8:3:false:0:false,2:5:false:0:false,8:4:true:2:true',
+  'generic arm: owned / owned_count / owned_locked per edition, missing first; the All Day 8:1 row does not count');
+SELECT _assert_eq(
+  (SELECT string_agg(COALESCE(e->>'owned', 'null'), ',') FROM jsonb_array_elements(public.get_team_checklist(:ts::uuid, 'portland-trail-blazers', 'all_time', NULL, 60, 0)) e),
+  'null,null,null,null,null', 'generic arm: no wallet -> owned is null, never false');
+SELECT _assert_eq(
+  (SELECT p->>'total' || '|' || (p->>'owned') || '|' || (p->>'locked_owned') || '|' || (p->>'missing_count') || '|' || (p->>'completion_pct') || '|' || (p->>'cost_to_complete_usd') || '|' || (p->>'wallet_cached')
+     FROM public.get_team_checklist_progress(:ts::uuid, 'portland-trail-blazers', 'all_time', '0xgen') p),
+  '5|1|1|4|20.0|134.00|true', 'generic progress: owned + locked counted per edition; cost = ask 120 + FMV 7 + FMV 7 + nothing for the unpriced row');
+SELECT _assert_eq(
+  (SELECT p->>'total' || '|' || (p->>'owned') || '|' || (p->>'cost_to_complete_usd') || '|' || (p->>'wallet_cached')
+     FROM public.get_team_checklist_progress(:ts::uuid, 'portland-trail-blazers', 'all_time', NULL) p),
+  '5|0|141.00|false', 'generic progress with no wallet: nothing owned, cost over all five');
+SELECT _assert_eq(
+  (SELECT string_agg(e->>'route_slug', ',') FROM jsonb_array_elements(public.get_team_checklist(:ts::uuid, 'portland-trail-blazers', 'series_2', '0xgen', 60, 0)) e)
+    || '|' || (public.get_team_checklist_progress(:ts::uuid, 'portland-trail-blazers', 'series_2', '0xgen') ->> 'total'),
+  '2:5|1', 'generic arm: series scope narrows both reads the same way');
 
 SELECT '✓ get_team_checklist + get_team_checklist_progress: all assertions passed' AS result;
 
