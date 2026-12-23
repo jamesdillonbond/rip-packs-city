@@ -42,3 +42,10 @@
 - **Item 1 SHIPPED** (`20261223003850` + `app/api/cron/pinnacle-wmc-render-id/route.ts`, deploy `761c885d0` READY). The first hourly run with it is 5:37 PM PT; `render_id IS NULL` reads 603 until then.
 - **Item 3 SHIPPED** (resolver v11, commit `6ee786807`, deployed by `edge-fn-deploy.yml` run 51215703870, both post-conditions green). It goes beyond what the item asked. Every completed run had logged `ok: true`, including with a failed map write, a failed promotion, a swallowed stub-edition error, or every lookup throwing. `ok` is now derived, and `rows_written` is NULL when the write failed. "100 read, 0 resolved" alone stays ok on purpose: it is an outcome, and the back-off now stops the repeat that made it a stall. First v11 run: 5:16 PM PT, ok, 88 written.
 - **Item 4 open** (chain trace of the remainder, from `0xab2092d281a9248b`).
+
+## Status 2026-12-22 ~5:40 PM PT (Claude Code cloud)
+
+- **Item 1 falsifier MET.** The 5:37 PM PT `pinnacle-wmc-render-id` run logged `sales_from_siblings` **110** (rows for the 108 NFTs measured; some have two unnamed sales). `pinnacle_sales.render_id IS NULL`: **603 → 495**.
+- That run is `ok:false` on `4 atlas chunk errors (atlas GetNFTs HTTP 403 (Cloudflare challenge))`, the Atlas leg of the same lookup. The 4:37 PM PT run before the change failed the same way. This is not the sibling fill (`sales_error` null). Atlas has been the fallback behind the mint index since it began answering 530 on 11-17. It is noted here, not chased.
+- Sales with no edition: 486 (unchanged since 5:16 PM). `bridge_pinnacle_sales_editions` (9:41 PM PT) is the next writer that can fill editions from the new render ids.
+- Remaining: **item 4** (chain trace; Flow REST is not reachable from the cloud sandbox, so it needs GHA or the laptop).
