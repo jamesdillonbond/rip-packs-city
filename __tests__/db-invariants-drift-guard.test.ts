@@ -20,7 +20,7 @@ const PINS = [
     // 2026-12-22: the slot read probes per render (it walked every Pinnacle wallet row and outran its budget cold).
     fn: "derive_pinnacle_wmc_drift_slot",
     test: "supabase/tests/derive_pinnacle_wmc_from_catalog.sql",
-    migration: "supabase/migrations/20261223020009_audit_20261222_pinnacle_drift_slot_reads_per_render.sql",
+    migration: "supabase/migrations/20261223022040_audit_20261222_pinnacle_drift_slot_logs_a_finished_slot.sql",
   },
   {
     // Added 2026-12-05 (new). An OUT regular's projected stats handed to his teammates — 60 %, by minutes share

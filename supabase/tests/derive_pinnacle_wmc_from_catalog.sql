@@ -26,7 +26,8 @@
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
 -- (supabase/migrations/20261205224900_audit_20261205_pinnacle_drift_arm_own_job_at_55.sql;
--- derive_pinnacle_wmc_drift_slot since 2026-12-22: supabase/migrations/20261223020009_audit_20261222_pinnacle_drift_slot_reads_per_render.sql).
+-- derive_pinnacle_wmc_drift_slot since 2026-12-22: supabase/migrations/20261223020009_audit_20261222_pinnacle_drift_slot_reads_per_render.sql;
+-- the finished-slot log since 2026-12-22 evening: supabase/migrations/20261223022040_audit_20261222_pinnacle_drift_slot_logs_a_finished_slot.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 -- Runs inside a rolled-back transaction so it leaves no residue.
 
@@ -316,6 +317,15 @@ BEGIN
     END;
     v_i := v_i + 50;
   END LOOP;
+  -- 2026-12-22 (evening): a slot the arm FINISHES is logged too, ok with what it wrote. Until now only a kill or
+  --   a budget stop wrote a row, so the alarm saw nothing but this lane's failures, and for 4 days every visible
+  --   run was one that wrote nothing (rows_found = left) while no run that worked could be seen. rows_written is
+  --   the UPDATE's own ROW_COUNT, rows_found the ids read (0 on a slot with no drift).
+  PERFORM public.log_pipeline_run('pinnacle-wmc-drift-arm', v_t0, COALESCE(cardinality(v_ids), 0), v_drift, NULL, true,
+                                  NULL, 'disney_pinnacle', NULL, NULL,
+                                  jsonb_build_object('slot', v_slot, 'kept_derived', v_count, 'kept_drift', v_drift,
+                                                     'left', 0,
+                                                     'elapsed_ms', (extract(epoch from clock_timestamp() - v_t0) * 1000)::int));
   RETURN v_drift;
 END;
 $function$;
@@ -400,7 +410,12 @@ SELECT _assert_eq((SELECT count(*) FROM public.wallet_moments_cache WHERE moment
 SELECT _assert_eq(public._pin_both()::text, '0', 'idempotent after the drain');
 
 -- Nothing above was killed, so nothing above may have logged a drift-arm miss.
-SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs), '0', 'a clean call logs no drift-arm run');
+SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs WHERE NOT ok), '0', 'a clean call logs no FAILED drift-arm run');
+-- 2026-12-22 evening: each finished drift call logs one ok row. Six drift calls so far (five through _pin_both, one
+-- direct), and between them they healed one row (d-in).
+SELECT _assert_eq((SELECT count(*)::text || '|' || sum(rows_written)::text || '|' || sum((extra->>'left')::int)::text
+                     FROM public.pipeline_runs WHERE ok AND pipeline = 'pinnacle-wmc-drift-arm'),
+  '6|1|0', 'every finished drift call logs an ok row; together they wrote the one healed row and left nothing');
 
 -- 2026-12-04 — a statement_timeout kill INSIDE the drift arm. Seed first: the in-slot render drifts again
 -- and three new underived rows arrive. Then a trigger makes any update of an ALREADY-DERIVED row slow, which
@@ -425,7 +440,8 @@ SELECT _assert_eq((SELECT count(*)::text FROM public.wallet_moments_cache WHERE 
   '57014 in the drift arm: the rows the underived arm named stay named');
 SELECT _assert_eq((SELECT set_name FROM public.wallet_moments_cache WHERE moment_id = 'd-in'), 'Reef OLD',
   '57014 in the drift arm: the drift arm''s own work is discarded, not half-applied');
-SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs), '1', '57014 in the drift arm: exactly one run is logged');
+SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs WHERE NOT ok), '1', '57014 in the drift arm: exactly one FAILED run is logged');
+SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs WHERE ok), '6', '57014 in the drift arm: the killed call logs no ok row');
 SELECT _assert_eq(
   (SELECT pipeline || '|' || ok::text || '|' || rows_written::text || '|' || collection_slug || '|' || (extra->>'kept_derived') || '|' || (extra->>'slot')
      FROM public.pipeline_runs ORDER BY id DESC LIMIT 1),
@@ -436,7 +452,9 @@ SELECT _assert((SELECT error LIKE '57014:%statement timeout%' FROM public.pipeli
 -- The next call in the hour is not killed: it heals the drift and logs nothing new.
 SELECT _assert_eq(public._pin_both()::text, '1', 'the call after a killed drift arm heals the drift it missed');
 SELECT _assert_eq((SELECT set_name FROM public.wallet_moments_cache WHERE moment_id = 'd-in'), 'Reef NEW', 'the missed drift is healed');
-SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs), '1', 'a clean drift arm logs no failed run');
+SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs WHERE NOT ok), '1', 'a clean drift arm logs no failed run');
+SELECT _assert_eq((SELECT ok::text || '|' || rows_found::text || '|' || rows_written::text || '|' || (extra->>'left') FROM public.pipeline_runs ORDER BY id DESC LIMIT 1),
+  'true|1|1|0', 'the healing call logs an ok row with the one id it read and the one row it wrote');
 
 -- 2026-12-05 — a kill in the SECOND chunk keeps the FIRST. 60 drifted rows on the in-slot render; a trigger
 -- lets the first 50 updates through and sleeps on the 51st, so chunk 1 (50 rows) completes and chunk 2 is killed.
@@ -466,7 +484,9 @@ SELECT _assert_eq(
   'a kill in chunk 2: logged as a failed run with 60 ids read, 50 kept and 10 not reached');
 SELECT _assert_eq(public._pin_both()::text, '10', 'the next call heals the 10 chunk 2 missed');
 SELECT _assert_eq((SELECT count(*)::text FROM public.wallet_moments_cache WHERE moment_id LIKE 'c2-%' AND set_name = 'Reef OLD'), '0', 'all 60 healed');
-SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs), '2', 'a clean chunked call logs no run');
+SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs WHERE NOT ok), '2', 'a clean chunked call logs no failed run');
+SELECT _assert_eq((SELECT ok::text || '|' || rows_found::text || '|' || rows_written::text || '|' || (extra->>'left') FROM public.pipeline_runs ORDER BY id DESC LIMIT 1),
+  'true|10|10|0', 'the call after a chunk-2 kill logs an ok row with the 10 it healed');
 
 -- Any OTHER error in the drift arm still fails the call (only query_canceled is caught).
 CREATE FUNCTION _boom() RETURNS trigger LANGUAGE plpgsql AS $bm$
@@ -484,7 +504,8 @@ EXCEPTION WHEN check_violation THEN
   NULL;
 END $chk$;
 DROP TRIGGER _boom ON public.wallet_moments_cache;
-SELECT _assert_eq((SELECT count(*)::text FROM public.pipeline_runs), '2', 'an uncaught drift-arm error logs no drift-arm run (the caller records it)');
+SELECT _assert_eq((SELECT count(*) FILTER (WHERE NOT ok)::text || '|' || count(*) FILTER (WHERE ok)::text FROM public.pipeline_runs), '2|8',
+  'an uncaught drift-arm error logs no drift-arm run, failed or ok (the caller records it)');
 
 SELECT '✓ derive_pinnacle_wmc_from_catalog: all assertions passed' AS result;
 
