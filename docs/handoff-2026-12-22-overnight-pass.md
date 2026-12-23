@@ -101,17 +101,17 @@ wallet-intel: 0 `read exceeded 25000ms` since the 6:39 AM PT warm fix (23 h of V
 - **(b)** `20261223014244` (v4): step 1 also queues sales sold in the watch's 7 days. Measured before shipping, outside the spell: step 1 went from 82k to 113k buffers (+37 %), 4.3 s → 1.8 s warm, 216 → 218 candidates. The watch is unchanged, as this item required.
 - **Verify:** 6:41 PM PT job 884 should read `version` 4 and `queued` ≈218, and `53471933`'s NFT should have a queue row. The **6:27 PM PT watch still flags**: it runs before 6:41, because job 990's `27 2,8,14,20` is UTC, i.e. 6:27 PM / 12:27 AM / 6:27 AM / 12:27 PM PT. The 12:27 AM PT watch should read `unqueued` 0.
 
-## ✅ Item 6 closed 2026-12-22 ~5:55 PM PT (Claude Code cloud): the precompute is not needed
+## ✅ Item 6 closed 2026-12-22 ~5:47 PM PT (Claude Code cloud): the precompute is not needed
 
 The 6:39 AM PT warm fix (`20261222143625`) answered the measured case. There have been 0 `read exceeded 25000ms` on `get_wallet_intel_summary` since then, and the 52k-Moment wallet returned 200 in 13.4 s cold *inside* the 5:19 PM PT spell, against a 500 at 25.5 s on a quiet minute before. Detail and the reopen rule are in inbox `2026-12-22T0126Z` (CLOSED section).
 
-## Item 7: job 884's 120 s budget left as is (decided ~5:55 PM PT)
+## Item 7: job 884's 120 s budget left as is (decided ~5:47 PM PT)
 
 - **What kills it is the server default** (`statement_timeout` 120000 ms from the config file), not the function's own `SET`. A function-level `SET` never arms in the call it is set for; measured and written up in `docs/reference/database.md`.
 - **7 days:** 37 runs, 5 timeouts, all at exactly 120.0 s; p50 50 s; the slowest success was 114.5 s.
 - **Not raised:** since v3 a timeout loses nothing lasting. Step 1's rows commit, and step 2's arm (a) re-tries every NFT resolved in the last 3 days on each 2-hourly run, so a missed re-key lands up to ~36 runs later. A bigger budget would only add write load inside the IO spells, which is when the timeouts happen. **Reopen** if `topshot_parallel_sales_rekey_log` stops gaining rows for a day while `topshot_moment_subeditions` keeps resolving parallels.
 
-## Item 5 re-read 2026-12-22 ~5:58 PM PT: draining, keep as watch
+## Item 5 re-read 2026-12-22 ~5:49 PM PT: draining, keep as watch
 
 `weekly-wmc-prune` candidate wallets: 521 (12-20 5:54 AM) → 464 → 386 → 406 → **367** (12-22 5:54 AM PT). That is about −40 a day net, with ~50 wallets pruned per run and two runs a day, so it clears in ~9 days unchanged. The 5:54 AM run took **249 s against a 120 s budget**: the budget is checked between wallets, so one large wallet's delete overran it. Rows deleted 195,920, ok. Not a defect; flag it if a run passes ~400 s.
 
@@ -119,7 +119,7 @@ The 6:39 AM PT warm fix (`20261222143625`) answered the measured case. There hav
 
 72 runs in 3 days, 23 with Atlas chunk errors (`HTTP 403 (Cloudflare challenge)`), 11 of which resolved nothing from Atlas. Atlas still resolved **6,700 of 13,616** render ids in that window, so the leg is worth keeping, and the lane's `ok:false` on a partial Atlas failure is honest. The failure-rate arm caps a named Cloudflare challenge at `medium` (`20261119171500`, `20261119214500`), so it does not page.
 
-## #266 watch read 2026-12-22 ~6:10 PM PT (Claude Code cloud): 11 `[entity-section]` lines in 23 h; one recurring key measured, no change
+## #266 watch read 2026-12-22 ~5:51 PM PT (Claude Code cloud): 11 `[entity-section]` lines in 23 h; one recurring key measured, no change
 
 - **Vercel production, `[entity-section]`, 23 h:** 11 lines.
   - **8 were background revalidations that failed** (`revalidating cache with key …`); readers got the last-good copy.
