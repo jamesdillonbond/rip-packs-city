@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 7:37 PM PT — 🗄 DB — redundant `idx_panini_sales_edition_sold` (118 MB) dropped (Claude Code cloud; Trevor: "Do it all and keep going")
+- **What:** `DROP INDEX CONCURRENTLY public.idx_panini_sales_edition_sold` via execute_sql at ~7:35 PM PT, recorded by the no-op migration `20261223033653_audit_20261222_drop_redundant_idx_panini_sales_edition_sold` (its header says ~7:40; the drop ran ~7:35). The cover index `idx_panini_sales_edition_sold_cover` (12-21 10:18 PM entry) has the same keys plus INCLUDE (sku, amount_usd).
+- **Checked first:** 0 constraints used it. It still took ~80k scans in 21 h (key-only reads that preferred the narrower index) against 1.13M on the cover index. Afterwards a key-only read is an Index Only Scan on the cover index: 13 buffers, 5 ms. Cover index valid.
+- **Not needed:** `pinnacle_sales_studio_twins_20260928` was already dropped on 12-06 (ledger 12-06, migration `20261206175321`); my list of items waiting on Trevor was stale.
+- **Revert:** `CREATE INDEX CONCURRENTLY idx_panini_sales_edition_sold ON public.panini_sales USING btree (edition_external_id, sold_at DESC);` via execute_sql.
+
 ### 2026-12-22 ~7:29 PM PT — card scanner: the build now actually ships the OCR engine; scan-to-claim design doc
 - **Code:** the first deploy (69653cc) shipped no `/ocr/` files — Vercel ran `npm run build` and npm skipped the `prebuild` hook (build log: "> next build" with no copy line; `/ocr/worker.min.js` 404). `build` and `dev` now run `node scripts/physical/copy-ocr-assets.mjs && …` inline; pinned in `__tests__/physical-card-scan.test.ts`. Scanner still OFF (`PHYSICAL_SCAN` unset), so no user saw the gap. Revert: revert this commit.
 - **Docs:** `docs/physical/scan-to-claim.md` — what is built, the three claim kinds (raw self-reported / PSA-verified slab / vaulted), one profile per cert, values never in RPC FMV, Trevor's four open decisions.
