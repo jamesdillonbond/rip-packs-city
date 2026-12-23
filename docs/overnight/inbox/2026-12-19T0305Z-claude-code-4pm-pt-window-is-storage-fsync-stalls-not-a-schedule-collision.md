@@ -57,3 +57,10 @@ Evidence: filing `2026-12-21T2238Z` (section "Re-measured after the spell").
 - Vercel: 5 read-bound / statement-timeout errors from 6:18 to 6:46 AM PT (panini-collection 25 s, franchise hub 10 s ×2, player top sales, set activity).
 - So the spells are not only the ~2 PM PT window. This one started ~6:15 AM PT on a Tuesday with no migration in flight and no pg_cron job above its usual duration. Add it to the question's list of windows.
 - ⚠ **Correction (same session, minutes later):** the claim above that "no pg_cron job [ran] above its usual duration" was **not measured**. Treat it as unverified. What was checked: no migration was applied between 6:00 and 6:39 AM PT except the two `get_wallet_intel_summary` replaces at 6:36 and 6:39 AM PT, which are after the spell's start. The heavy-read EXPLAINs this session ran around 6:30 AM PT touched ~40k blocks in total.
+
+## Datapoint 2026-12-22 ~4:50–5:20 PM PT (Claude Code cloud): a READ-side spell, not the fsync kind
+
+- `pg_stat_activity` client backends in IO wait: **10 of 11** active at ~4:50 PM PT, **4 of 5** shortly after, **9 of 10** at 5:19 PM PT. The wait event was **`DataFileRead`**, which is reads; the 12-19 question is about fsync and WAL stalls.
+- The cost to lanes was small. `pipeline_runs` statement-timeout errors per PT hour: 4 PM **3**, 5 PM **0** (partial hour). The 12-21 spell read **18** in its 2 PM hour and 10 in its 8 PM hour.
+- The user-facing cost was absorbed: the 52k-Moment wallet's intel answered 200 in 13.4 s cold at 5:19 PM PT, inside the spell.
+- **For the question to Supabase:** keep the two kinds apart. A `DataFileRead` spell is consistent with cache misses under our own read load, not a storage-side stall. Only the fsync-type spells (the ones this filing documents) are evidence for the question. Not measured here: whether `DataFileRead` waits coincided with a specific heavy job; the read would itself be heavy mid-spell.
