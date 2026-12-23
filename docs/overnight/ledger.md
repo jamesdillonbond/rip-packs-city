@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 5:53 PM PT — 🗄 DATA — ran `topshot_parallel_sales_followup(2, 3)` once by hand at 5:52 PM PT, 49 min ahead of job 884 (Claude Code cloud, attended: "Keep going")
+- **Why:** the watch's HIGH (`topshot-parallel-on-base-watch`, sale `53471933`) would otherwise last until the 12:27 AM PT watch run, because the 6:27 PM PT watch runs before the 6:41 PM PT follow-up. This was the same function and arguments as the cron, just earlier.
+- **Result:** `{ok: true, queued: 226, sales_rekeyed: 0}`, logged as `version` 4. `53471933` now has its queue row (base `282:9702`, queued 5:52 PM PT). This verifies v4 (`20261223014244`) in production.
+- **Revert:** none needed. These are `topshot_moment_subeditions` queue rows with `subedition_id` NULL, the rows the 6:41 PM PT run would have inserted. The chain resolver fills them.
+
 ### 2026-12-22 · 5:43 PM PT — 🗄 DB — `topshot_parallel_sales_followup` v4: the queue covers the parallel-on-base watch's 7-day window (Claude Code cloud, attended: "Keep going")
 - **Why (handoff 2026-12-22 overnight pass, item 7, part b):** step 1 queued only sales sold or ingested within `p_days` (2). The watch (job 990) flags any sale sold in 7 days with no queue row. A sale that reached a base with parallels after its 2-day window, by whichever writer, was flagged and queued by nothing. That is `53471933`, red on the watch for 3 runs. The moving writer is still unknown; this closes the gap whoever it is.
 - **Measured first (5:40 PM PT, outside the spell, step 1's SELECT):** 82k buffers / 4.3 s → 113k / 1.8 s with the arm, 216 → 218 candidates. Side finding: **216 NFTs were queue-eligible inside the 2-day window**. That is the v2 rollback gap (fixed by v3 an hour earlier): the 4:41 PM PT step-2 timeout had discarded them.
