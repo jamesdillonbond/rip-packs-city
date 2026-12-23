@@ -102,7 +102,7 @@ enum tables, partition lists and column inventories below still date from 2026-0
 | Disney Pinnacle | `pinnacle_catalog.fmv_*` (current, render-keyed) + `pinnacle_fmv_history` (history) | engine `pinnacle-2.0.0-render` |
 
 - `pinnacle_fmv_snapshots` **DOES NOT EXIST** (dropped 2026-06-08). A query against it
-  `42P01`-errors. Only the frozen `pinnacle_fmv_snapshots_backup_20260608` survives. Do not
+  `42P01`-errors. The frozen `pinnacle_fmv_snapshots_backup_20260608` survived until the 12-20 archive pass moved it to `archive.dropped_audit_tables` (verified 2026-12-22: absent from `public`, 1 archive row). Do not
   reference `pinnacle_fmv_snapshots` in any query, doc, or skill.
 - `pinnacle_catalog` FMV columns (verified live): `fmv_usd, fmv_wap_usd, fmv_confidence,
   fmv_computed_at, fmv_algo_version, fmv_days_since_sale, fmv_sales_count_7d,
@@ -259,7 +259,7 @@ identical to the table below — zero drift.** ⚠ **Re-read 2026-11-03 (Cowork,
 3. **`collections` is no longer Flow-only** — `candy_mlb` (solana) + `panini_blockchain`
    (ethereum) rows exist. (INFO — consistent with chain-abstraction; tagline rule unchanged.)
 4. **`pinnacle_fmv_snapshots` confirmed still dropped** — only the
-   `pinnacle_fmv_snapshots_backup_20260608` tombstone survives. (Resolved — no action.)
+   `pinnacle_fmv_snapshots_backup_20260608` tombstone survives. (Resolved — no action.) ⚠ Superseded 2026-12-20: that tombstone is now in `archive.dropped_audit_tables`, not `public`.
 5. **No table drift since 2026-06-30** — every table CLAUDE.md names still exists as a base
    table (`analytics_sales` still a view); no dropped/renamed footgun this cycle. Enums
    (`fmv_confidence`, `tier_type`, `chain_type`, `edition_kind`) and the 5 published-collection
@@ -393,7 +393,7 @@ Built for the trophy-case campaign ([ledger](../overnight/ledger.md), 2026-09-27
   - `serial_numbered` on `get_player_top_sales`: `pinnacle_catalog.limited_edition`. Open, Open Event and Starter pins have no serial by design.
   - `listed_count` and `fmv_ask_derived_usd` on `get_set_detail` / `get_player_detail` / `get_team_detail` / `get_series_detail`, plus the `series_detail_rollup` columns. Pinnacle `floor_total_usd` is now LIVE ASKS ONLY; it used to add each unlisted pin's FMV. `fmv_ask_derived_usd` is the ASK_ONLY part of the FMV total (77% catalog-wide on 09-28).
 - ⛔ **`pinnacle_sales` sources are NOT disjoint (2026-09-28, [known-issues #159](known-issues.md)).** The studio-history backfill (`pinnacle_studio_history_v1`) keys rows on the studio feed's tx hash and time, which are not the on-chain sale's. So an id dedupe let 25,793 twins of on-chain sales in, all sold before 2026-06-26.
-  - The twins were removed. Their backup is `pinnacle_sales_studio_twins_20260928` (RLS on, no grants). **Kept for revert until at least 2026-10-29; drop it after that** if nothing has needed it.
+  - The twins were removed. Their backup is `pinnacle_sales_studio_twins_20260928` (RLS on, no grants). **Dropped 2026-12-06** (migration `20261206175321`, Trevor-approved; verified absent 2026-12-22).
   - Of 9 rows left unpaired, **7 are real same-price resales to a different buyer**, correctly kept. **2 were twins** (one wallet bought nft `163827235222471` twice on 06-24 at $2). They were removed 09-29 in migration `20260929160721` after Trevor's go-ahead; the backup now holds 25,795 rows. 0 same-buyer twins remain.
   - The writer now skips any candidate whose NFT has a non-studio sale at the same price within ±2 days **to the same buyer**, comparing addresses normalized without `0x`. The buyer was added 09-29, after those 7 resales showed that NFT + price + time alone drops real sales.
   - ⚠ Any new cross-source sales writer needs the same identity check: NFT, price, buyer and time window.

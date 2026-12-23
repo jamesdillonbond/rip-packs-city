@@ -156,7 +156,7 @@ The 6:39 AM PT warm fix (`20261222143625`) answered the measured case. There hav
 
 - **`idx_panini_sales_edition_sold` (118 MB): DROPPED** concurrently at ~7:35 PM PT and recorded by `20261223033653` (ledger entry). Afterwards a key-only read uses the cover index as an Index Only Scan, 13 buffers.
 - **`pinnacle_sales_studio_twins_20260928`: already gone since 12-06** (migration `20261206175321`). The waiting-on-Trevor list was stale. ⚠ `schema-truth.md` still names it (ledger flag 2); regenerate that doc.
-- **Supabase SU-604983: follow-up SENT** from Trevor's Gmail at ~7:45 PM PT, in the same thread. Support has not answered beyond the auto-replies; the Pro target is 2–3 business days, i.e. from 12-19 (a Friday) through about 12-23 or 12-24. New stalls cited, all 24 h checkpoint reads (PT):
+- **Supabase SU-604983: follow-up SENT** from Trevor's Gmail at ~7:37 PM PT, in the same thread. Support has not answered beyond the auto-replies; the Pro target is 2–3 business days, i.e. from 12-19 (a Friday) through about 12-23 or 12-24. New stalls cited, all 24 h checkpoint reads (PT):
   - 2:31 PM 12-21: sync 172.9 s, longest 79.2 s.
   - 8:46 PM 12-21: 105.9 s, longest 59.9 s.
   - 6:59 AM 12-22: 60.2 s, longest 37.8 s. This matches the morning spell.
