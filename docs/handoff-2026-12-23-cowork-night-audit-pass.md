@@ -19,7 +19,7 @@ The scheduled 1 AM overnight pass ran during this one, saw the 1:02 AM push, shi
 | `pinnacle-nft-resolver` v12: batch 70 and a 20 s lookup budget, so it answers inside cron-job.org's 30 s cut | `supabase/functions/pinnacle-nft-resolver/index.ts` | `git revert` its commit, dispatch `edge-fn-deploy.yml` |
 | `/admin` pages carry `noindex, nofollow` and their own title (they were served `index, follow` under the home page's title) | `app/admin/layout.tsx` (new) | delete the file |
 
-Ledger: three entries dated 2026-12-23. Checks: 2,640 test files / 31,330 tests, `tsc` 0, lint ratchet 0, `deno check` + `deno lint` + the Deno harness (129) clean. Planted defects red for each new test.
+Ledger: three entries dated 2026-12-23. Checks on the final tree: 2,641 test files / 31,351 tests, `tsc` 0, lint ratchet 0, `deno check` + `deno lint` + the Deno harness (129) clean. Planted defects red for each new test.
 
 ## Verified after the 1:02 AM PT push (`8bfe64c`)
 
