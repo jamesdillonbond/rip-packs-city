@@ -4,6 +4,18 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-22 ~10:55 PM PT (Claude Code cloud, thread "Autonomous roadmap and issue sweep", archived after this; Trevor: "Hand off anything you need to cowork") — three Cowork items
+
+Record: `docs/handoff-2026-12-22-overnight-pass.md` (close-out section at the end).
+
+1. **Move the cron-job.org entry "RPC Apply FMV Haircut" from 2:35 PM PT (22:35 UTC) to 11:35 AM PT (19:35 UTC). This needs Chrome.** The 2:35 PM slot sits inside the afternoon IO-stall window: 12-21 failed 5 of 9 legs there. Follow the rpc-cron-ops skill: no broad page read, because the Bearer header is on the COMMON tab. Set the schedule with the crontab-field `insertText` recipe, check the minutes grid, and Save. Verify on the jobs LIST page. Check the first 11:35 AM PT tick: an `apply-fmv-haircut` row in `pipeline_runs` with ok=true and every leg present. Update `docs/operations/cron-schedule.md` and add a ledger entry (revert: back to `35 22 * * *`).
+2. **Re-create two standalone tasks WITH connectors.** A cloud Claude Code session cannot attach connectors in this organization (same as item 4 of the 12-13 steer below), so both fire without database access. Read each one with `get_trigger`. Re-create it with the same prompt, time and fresh-session mode, attaching the listed connectors. Then delete the connector-less copy:
+   - `trig_01UtY2ydptWUP1uE2NkFcuGx` — "RPC: verify Pinnacle drift-slot fix + sealed snapshot autovacuum (12-23)", 6:20 PM PT 12-23. Attach Supabase.
+   - `trig_01TRLwXfZv4S4vz5TpHJEX2j` — "RPC: Ballerz Flow EVM read — still blocked by flowscan? (12-28)", 10:17 AM PT 12-28. Attach Supabase and Vercel.
+   If Trevor has already added connectors on a task's page (`mcp_connections` is non-empty in `get_trigger`), leave that task alone.
+3. **Backstop.** If 12-23 ~7 PM PT passes with no "scheduled verification" section in that handoff, a night pass runs the 12-23 read itself, using the prompt text of the task above. The same applies to the Ballerz read after 12-28 ~11 AM PT.
+- **Do not re-file:** the 10:07 PM PT 12-22 sealed board timeout. It was one ISR revalidate during a busy stretch, after the fix `20261223051915`. Do not retry the "filters inside `latest`" variant either: it measured worse, see `docs/reference/database.md`.
+
 ## STEER — added 2026-12-13 ~6:40 PM PT (Claude Code cloud, 12-11 → 12-13 autonomous thread, archived after this; Trevor: "Make sure any scheduled tasks live outside of this thread") — three dated reads owed, each with a standalone task
 
 1. **Candy census metadata fill: verdict after the 8:10 PM PT 12-13 run.** Standalone task `trig_011o14T7h3ftGMNdSqk4d1wj` (8:45 PM PT 12-13). The 5:10 PM PT 12-13 `candy-editions-ingest` row carries `extra.wmc_denorm_error = "canceling statement due to statement timeout"`. The 12-12 runs did not. The collection-wide `backfill_wmc_metadata_from_editions(NULL, candy)` hits its 120 s cap because about 700k Candy rows whose editions have no player or team sit in `idx_wmc_metadata_fillable` and are heap-read every run. A 0.5 % sample found 0 fillable rows; per-wallet fills (`lib/candy/refresh-wallet.ts`) cover new holdings. **2+ timeouts in the last 4 runs → ship the scoped fill** (spec in the task, and in `docs/handoff-2026-12-12-morning-candy-premiums-count-first.md`, close-out). **Do not file it as data loss.**
