@@ -77,3 +77,7 @@ Job 889 thin (19.8 s at 1:01 AM), job 638 → 1062 (closed 12-21), job 984 :02 (
 ## Shipped
 
 Nothing. No candidate was clearly-safe and outside the attended thread's files; the two new findings are route/pipeline logic (off-limits unattended).
+
+## ✅ Item 11 closed 2026-12-22 ~4:55 PM PT (Claude Code cloud)
+
+`get_wallet_tc_report` timeouts: Vercel production runtime logs, query `get_wallet_tc_report`, over the full 23 h window that Pro retention allows (12-21 5:51 PM → 12-22 4:51 PM PT). There was **1** hit, the 8:28 PM PT 12-21 `RPC_READ_TIMEOUT` (20000 ms) already counted above, inside the 2:14–8:45 PM PT spell. There were **0** outside a spell. This meets the close condition. Reopen if a timeout appears outside an IO spell.
