@@ -22,9 +22,30 @@ export function certCaps(env: Env = process.env): { perUser: number; global: num
 }
 
 /**
- * Card scanner (2026-12-22): /cards/scan and /api/physical/scan-match are 404 unless PHYSICAL_SCAN=1. Separate from
- * PHYSICAL_CARDS because the scanner needs no paid key: it matches against the TCGCSV catalogue RPC already keeps.
+ * Card scanner (2026-12-22): /cards/scan and /api/physical/scan-match are 404 unless PHYSICAL_SCAN is set. Separate
+ * from PHYSICAL_CARDS because the scanner needs no paid key: it matches against the TCGCSV catalogue RPC keeps.
+ *   PHYSICAL_SCAN=1                      everyone signed in
+ *   PHYSICAL_SCAN=users + PHYSICAL_SCAN_USERS=<uuid,uuid>   only those accounts (Trevor's preview, 2026-12-22)
+ *   anything else / unset                 off
  */
+export type PhysicalScanMode = "off" | "all" | "users"
+
+export function physicalScanMode(env: Env = process.env): PhysicalScanMode {
+  if (env.PHYSICAL_SCAN === "1") return "all"
+  if (env.PHYSICAL_SCAN === "users") return "users"
+  return "off"
+}
+
+/** Whether the switch is on at all (the route still checks the account in "users" mode). */
 export function physicalScanEnabled(env: Env = process.env): boolean {
-  return env.PHYSICAL_SCAN === "1"
+  return physicalScanMode(env) !== "off"
+}
+
+/** Whether this signed-in account may use the scanner. A missing account is never allowed in "users" mode. */
+export function physicalScanAllowed(userId: string | null | undefined, env: Env = process.env): boolean {
+  const mode = physicalScanMode(env)
+  if (mode === "all") return !!userId
+  if (mode !== "users" || !userId) return false
+  const allow = (env.PHYSICAL_SCAN_USERS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)
+  return allow.includes(userId.toLowerCase())
 }

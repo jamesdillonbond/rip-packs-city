@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
-import { physicalScanEnabled } from "@/lib/physical/flags"
+import { physicalScanAllowed, physicalScanEnabled } from "@/lib/physical/flags"
+import { getCurrentUser } from "@/lib/auth/supabase-server"
 import CardScanner from "@/components/physical/CardScanner"
 
 // /cards/scan (2026-12-22, Trevor: "I really like the 'scan your cards to claim them into your profile' type of
@@ -15,8 +16,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-export default function CardScanRoute() {
+export default async function CardScanRoute() {
   if (!physicalScanEnabled()) notFound()
+  // In "users" mode only the listed accounts see it; everyone else gets the same 404 as "off".
+  const user = await getCurrentUser()
+  if (!physicalScanAllowed(user?.id)) notFound()
   return (
     <main style={{ maxWidth: 760, margin: "0 auto", padding: "28px 16px 80px" }}>
       <div className="rpc-label" style={{ color: "var(--rpc-red-text)", letterSpacing: "0.12em", fontSize: 11 }}>PHYSICAL CARDS · PREVIEW</div>

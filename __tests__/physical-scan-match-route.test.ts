@@ -9,8 +9,10 @@ const rpc = vi.fn()
 const bump = vi.fn()
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: { rpc: (...a: unknown[]) => rpc(...a) } }))
 vi.mock("@/lib/abuse/anon-rate", () => ({ anonIpKey: () => "1.2.3.4", bumpAnonRates: (...a: unknown[]) => bump(...a) }))
+const me = { id: "15548e5c-6241-4d15-9e49-1eaed584f2a2" as string | null }
+vi.mock("@/lib/auth/supabase-server", () => ({ getCurrentUser: async () => (me.id ? { id: me.id } : null) }))
 
-afterEach(() => { delete process.env.PHYSICAL_SCAN; rpc.mockReset(); bump.mockReset() })
+afterEach(() => { delete process.env.PHYSICAL_SCAN; delete process.env.PHYSICAL_SCAN_USERS; me.id = "15548e5c-6241-4d15-9e49-1eaed584f2a2"; rpc.mockReset(); bump.mockReset() })
 const get = async (qs: string) => (await import("@/app/api/physical/scan-match/route")).GET(new NextRequest(`https://www.rippackscity.com/api/physical/scan-match${qs}`))
 const row = (o: Record<string, unknown>) => ({ single_id: "x", game: "pokemon", set_name: "S", set_code: "SSP", name: "N", card_number: "122/191", market_usd: "1.5", set_match: false, ...o })
 
@@ -77,12 +79,31 @@ describe("scan-match route", () => {
   })
 })
 
+describe("per-account preview (PHYSICAL_SCAN=users, 2026-12-22)", () => {
+  it("the route is 404 for an account not on the list and for no account; open for a listed one", async () => {
+    process.env.PHYSICAL_SCAN = "users"
+    process.env.PHYSICAL_SCAN_USERS = "15548e5c-6241-4d15-9e49-1eaed584f2a2"
+    bump.mockResolvedValue({ allowed: true })
+    rpc.mockResolvedValue({ data: [], error: null })
+    expect((await get("?q=1/86")).status).toBe(200)
+    me.id = "33a80b32-393f-4c14-87eb-b89017e65c5e"
+    expect((await get("?q=1/86")).status).toBe(404)
+    me.id = null
+    expect((await get("?q=1/86")).status).toBe(404)
+  })
+})
+
 describe("/cards/scan page", () => {
-  it("is 404 unless PHYSICAL_SCAN=1", async () => {
+  it("is 404 when off, and in users mode for anyone not listed", async () => {
     vi.doMock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND") } }))
     const mod = await import("@/app/cards/scan/page")
-    expect(() => mod.default()).toThrow("NEXT_NOT_FOUND")
+    await expect(mod.default()).rejects.toThrow("NEXT_NOT_FOUND")
     process.env.PHYSICAL_SCAN = "1"
-    expect(mod.default()).toBeTruthy()
+    await expect(mod.default()).resolves.toBeTruthy()
+    process.env.PHYSICAL_SCAN = "users"
+    process.env.PHYSICAL_SCAN_USERS = "someone-else"
+    await expect(mod.default()).rejects.toThrow("NEXT_NOT_FOUND")
+    process.env.PHYSICAL_SCAN_USERS = " 15548E5C-6241-4D15-9E49-1EAED584F2A2 ,x"
+    await expect(mod.default()).resolves.toBeTruthy()
   })
 })

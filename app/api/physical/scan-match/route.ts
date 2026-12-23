@@ -17,7 +17,8 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { apiErrorResponse } from "@/lib/api-error"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { anonIpKey, bumpAnonRates } from "@/lib/abuse/anon-rate"
-import { physicalScanEnabled } from "@/lib/physical/flags"
+import { physicalScanAllowed, physicalScanEnabled } from "@/lib/physical/flags"
+import { getCurrentUser } from "@/lib/auth/supabase-server"
 import { confusableNumbers, parseCardText, SCAN_GAMES, type ScanCandidate, type ScanGame } from "@/lib/physical/card-scan"
 
 export const dynamic = "force-dynamic"
@@ -49,6 +50,9 @@ const num = (v: unknown): number | null => {
 
 export async function GET(req: NextRequest) {
   if (!physicalScanEnabled()) return NextResponse.json({ error: "Not found" }, { status: 404, headers: NO_STORE })
+  // Same 404 as "off" for an account the switch does not cover (PHYSICAL_SCAN=users).
+  const user = await getCurrentUser()
+  if (!physicalScanAllowed(user?.id)) return NextResponse.json({ error: "Not found" }, { status: 404, headers: NO_STORE })
 
   const q = (req.nextUrl.searchParams.get("q") ?? "").slice(0, 300)
   const gameRaw = req.nextUrl.searchParams.get("game")
