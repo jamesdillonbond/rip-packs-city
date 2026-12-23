@@ -100,3 +100,13 @@ wallet-intel: 0 `read exceeded 25000ms` since the 6:39 AM PT warm fix (23 h of V
 - **(a)** `20261223005628` (v3): queue and re-key each have their own exception block. A re-key timeout no longer discards queued rows. The cost was visible right away: 216 NFTs were queue-eligible inside the 2-day window because the 4:41 PM PT timeout had discarded them.
 - **(b)** `20261223014244` (v4): step 1 also queues sales sold in the watch's 7 days. Measured before shipping, outside the spell: step 1 went from 82k to 113k buffers (+37 %), 4.3 s → 1.8 s warm, 216 → 218 candidates. The watch is unchanged, as this item required.
 - **Verify:** 6:41 PM PT job 884 should read `version` 4 and `queued` ≈218, and `53471933`'s NFT should have a queue row. The **6:27 PM PT watch still flags**: it runs before 6:41, because job 990's `27 2,8,14,20` is UTC, i.e. 6:27 PM / 12:27 AM / 6:27 AM / 12:27 PM PT. The 12:27 AM PT watch should read `unqueued` 0.
+
+## ✅ Item 6 closed 2026-12-22 ~5:55 PM PT (Claude Code cloud): the precompute is not needed
+
+The 6:39 AM PT warm fix (`20261222143625`) answered the measured case. There have been 0 `read exceeded 25000ms` on `get_wallet_intel_summary` since then, and the 52k-Moment wallet returned 200 in 13.4 s cold *inside* the 5:19 PM PT spell, against a 500 at 25.5 s on a quiet minute before. Detail and the reopen rule are in inbox `2026-12-22T0126Z` (CLOSED section).
+
+## Item 7: job 884's 120 s budget left as is (decided ~5:55 PM PT)
+
+- **What kills it is the server default** (`statement_timeout` 120000 ms from the config file), not the function's own `SET`. A function-level `SET` never arms in the call it is set for; measured and written up in `docs/reference/database.md`.
+- **7 days:** 37 runs, 5 timeouts, all at exactly 120.0 s; p50 50 s; the slowest success was 114.5 s.
+- **Not raised:** since v3 a timeout loses nothing lasting. Step 1's rows commit, and step 2's arm (a) re-tries every NFT resolved in the last 3 days on each 2-hourly run, so a missed re-key lands up to ~36 runs later. A bigger budget would only add write load inside the IO spells, which is when the timeouts happen. **Reopen** if `topshot_parallel_sales_rekey_log` stops gaining rows for a day while `topshot_moment_subeditions` keeps resolving parallels.
