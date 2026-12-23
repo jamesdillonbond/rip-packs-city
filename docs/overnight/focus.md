@@ -4,18 +4,6 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
-## STEER — added 2026-12-22 ~8:37 PM PT (Claude Code cloud; Trevor: "Hand it off to cowork") — ONE console change for a Cowork session WITH Claude in Chrome
-
-1. **Move cron-job.org entry `RPC Apply FMV Haircut` from 22:35 UTC (2:35 PM PST) to 19:35 UTC (11:35 AM PST).** That is the cron-job.org UTC grid: hour 19, minute 35. The URL, method and headers stay unchanged.
-   - **Why:** the 2:35 PM PT slot falls inside the daily afternoon IO spell. The run failed 12-19 and 12-21 (12-21: "5/9 legs failed: candy_mlb upstream request timeout …"). It was ok 12-20 (34 s, 6 rows) and 12-22 (33 s, 5 rows). A dry run of the leg in a quiet window took 9.7 s. Evidence: inbox `2026-12-22T0346Z-…`, section "apply-fmv-haircut: the leg is fast, the slot is the problem". No code change is needed.
-   - **How:** follow the `rpc-cron-ops` skill's console recipe exactly. ⛔ No broad page read, no screenshot of the header fields, no `querySelectorAll('input')`: the Bearer value sits on the COMMON tab. Set the crontab field with focus → `select()` → `execCommand('insertText', false, '35 19 * * *')`, check that the minutes grid synced, then Save. **Verify on the jobs LIST page**, which is server truth, that the next execution reads 11:35 AM PT. Keep the "notify me when disabled" box ticked.
-   - **After:**
-     - Update the `RPC Apply FMV Haircut` row in `docs/operations/cron-schedule.md` (19:35 UTC, moved 12-2x, reason above).
-     - Add a ledger entry; revert: set it back to `35 22 * * *`.
-     - Watch the first run at the new slot: `pipeline_runs` where `pipeline like 'apply-fmv-haircut%'`, expecting ok with numeric `rows_written`.
-   - **Before doing it, re-check:** if a later ledger entry already moved it, do nothing.
-2. **If the session has no Chrome extension,** do not work around it. Leave this steer in place and tell Trevor in one line.
-
 ## STEER — added 2026-12-13 ~6:40 PM PT (Claude Code cloud, 12-11 → 12-13 autonomous thread, archived after this; Trevor: "Make sure any scheduled tasks live outside of this thread") — three dated reads owed, each with a standalone task
 
 1. **Candy census metadata fill: verdict after the 8:10 PM PT 12-13 run.** Standalone task `trig_011o14T7h3ftGMNdSqk4d1wj` (8:45 PM PT 12-13). The 5:10 PM PT 12-13 `candy-editions-ingest` row carries `extra.wmc_denorm_error = "canceling statement due to statement timeout"`. The 12-12 runs did not. The collection-wide `backfill_wmc_metadata_from_editions(NULL, candy)` hits its 120 s cap because about 700k Candy rows whose editions have no player or team sit in `idx_wmc_metadata_fillable` and are heap-read every run. A 0.5 % sample found 0 fillable rows; per-wallet fills (`lib/candy/refresh-wallet.ts`) cover new holdings. **2+ timeouts in the last 4 runs → ship the scoped fill** (spec in the task, and in `docs/handoff-2026-12-12-morning-candy-premiums-count-first.md`, close-out). **Do not file it as data loss.**

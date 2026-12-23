@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 10:29 PM PT — ⏱ cron-job.org — `RPC Apply FMV Haircut` moved from 2:35 PM to 11:35 AM PT (Cowork cloud, attended: Trevor "Do it")
+- **Change:** job 7593344, `35 22 * * *` → `35 19 * * *` UTC. URL, method, headers and the "notify me when disabled" box untouched. Jobs LIST page reads next execution 12-23 11:35:00 AM.
+- **Why:** the 2:35 PM slot sits in the afternoon IO spell; the run failed 12-19 and 12-21 on upstream timeouts and skipped legs. This closes the 8:37 PM PT steer in `focus.md`, removed.
+- **Watch:** the 12-23 11:35 AM PT `apply-fmv-haircut` row: `ok=true`, numeric `rows_written`. Falsifier: legs still time out at the new slot over several days, so the slot was not the cause.
+- **Revert:** set the job back to `35 22 * * *`.
+
 ### 2026-12-22 ~10:24 PM PT — scanner catalogue re-walk done; temp job 1069 removed
 - All four games `done` for snapshot 2026-12-22, 0 failed ticks. `tcg_singles` now: pokemon 3,228 · one_piece 3,409 · lorcana 2,023 · riftbound 1,815, every row with a set code (was pokemon only, 0 codes). `match_tcg_card` exact-set hit confirmed for one card per game. Job 1069 unscheduled (0 rows left). Cards older than two years still arrive Sunday 12-27.
 
