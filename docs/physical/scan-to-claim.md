@@ -1,0 +1,56 @@
+# Scan to claim — physical cards on a profile (2026-12-22)
+
+Trevor, 6:47 PM PT: "Keep looking at how we can build physical cards into the product. Also, I really like the 'scan
+your cards to claim them into your profile' type of approach."
+
+## What is built (all OFF unless `PHYSICAL_SCAN=1`)
+
+- **`/cards/scan`** (signed-in only): the camera or "use a photo" reads the identity line printed on the card with
+  on-device OCR (tesseract.js, self-hosted under `/ocr/`, ~7 MB once per phone). **The photo never leaves the phone**; only
+  the recognised text is sent. A typed line works too. Matches show as pictures to tap, with TCGplayer market price.
+  "Add to my profile" is visibly disabled until decision 1 below.
+- **Games:** Pokémon (EN), One Piece, Lorcana, Riftbound. Every one prints a set code + number the scan can match
+  exactly (`SSP EN 122/191`, `OP01-002`, `158/204 • EN • 1`, `OGN • 001/298`). Older Pokémon print the number only, so
+  the scan offers each set that has that number and the person taps the picture. **Magic** is held back on volume
+  (several times the others combined); its card line (`DSK • EN 123`) parses the same way when it is added.
+- **Catalogue:** `tcg_singles` (TCGCSV), now with `set_code` and `number_key`. Recent sets refresh nightly; older sets
+  on Sundays. **The first all-era fill is Sunday 12-27** — until then only the last two years of each game match.
+- **Matcher:** `match_tcg_card` (service_role) behind `/api/physical/scan-match` (per-IP + site-wide caps, bounded
+  read, three honest states). Parser: `lib/physical/card-scan.ts`.
+- **Security:** only `/cards/scan` gets `camera=(self)`, `'wasm-unsafe-eval'` and `worker-src 'self' blob:`; every other
+  page is unchanged (pinned in `__tests__/proxy-dispatch.test.ts`).
+
+## What "claim" can honestly mean
+
+A photo proves someone can see a card, not that they own it. So there are three kinds of claim, and the profile says
+which one each card is:
+
+| Kind | How it gets in | What RPC can stand behind | Label |
+|---|---|---|---|
+| **Raw card** | scan or type | the card's identity (set + number match) | "In my collection" — self-reported |
+| **Graded slab** | the cert number (scan the slab label or type it) | card + grade, read from the grader's own record (PSA's free public API documents cert lookup "to display certification details in your application") | "PSA-verified card and grade" — still not ownership |
+| **Vaulted / tokenized** (Courtyard and similar) | the wallet RPC already reads | real ownership, on chain | "Owned (vaulted)" — later; card identity needs a data partnership |
+
+Rules proposed for the slab registry (the PSA Set Registry works the same way):
+- **One profile per cert.** The first claim holds; a second claimant is told the cert is already on another profile and
+  can ask for a review. No public "this person owns it" claim beyond what the label says.
+- If disputes appear, add an optional proof step: a photo of the slab next to a one-time RPC code, reviewed by an admin.
+  Not built — only if needed.
+
+## Values
+
+- A physical card's value is **never** part of RPC FMV or the digital portfolio total. It sits in its own Physical section.
+- A raw card shows the TCGplayer market price **for the card in general**, dated, with "not a value for your copy".
+- A slab's value at its exact grade comes from the paid-sales rules in `README.md` (backtest gate, ranges, no borrowed
+  grades). Until a sold-price feed is decided, a slab shows identity and grade with no price — never $0.
+- Sports cards: PSA covers sports slabs, so **graded** sports cards can be claimed with no catalogue of our own. **Raw**
+  sports cards need a catalogue (TCGplayer does not carry them) — the HCI/eBay decision in `README.md`.
+
+## Open decisions (Trevor)
+
+1. **Turn on saving:** apply the holdings table (`physical-holdings-draft.sql`, decision 3 in `README.md`) with claim
+   fields (kind raw/graded, how added, verified-by), so "Add to my profile" works.
+2. **PSA cert lookups:** a free PSA account and API token (Trevor registers on psacard.com; the token goes into Vercel
+   as an env var — he enters it, Claude never sees it).
+3. **Where it shows:** a Physical tab on the profile, separate from the digital binder.
+4. **Preview:** turn `PHYSICAL_SCAN=1` on so Trevor can try the scanner on his phone before anyone else sees it.
