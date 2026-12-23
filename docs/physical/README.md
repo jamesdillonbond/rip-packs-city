@@ -2,6 +2,11 @@
 
 Start here before touching anything under `lib/physical/`, `app/api/physical/`, `components/physical/`, `scripts/physical/` or this folder. Every number below is a DATED SAMPLE; re-derive before quoting it.
 
+> **2026-12-22 — scan-to-claim is live for Trevor's account only.** TCG cards (Pokémon, One Piece, Lorcana,
+> Riftbound) are scanned at `/cards/scan` and claimed into `physical_card_claims`; PSA slabs are checked by cert.
+> This needs no paid key (it matches against the TCGCSV catalogue in `tcg_singles`) and is separate from the
+> HCI-keyed prototype below. Current state, decisions and open items: [scan-to-claim.md](scan-to-claim.md).
+
 ## The ask, and what is decided
 
 - **Trevor, 2026-11-21:** consider letting collectors add the paper cards they own (sports RPC already covers, plus Topps Marvel, Pokémon, Magic…), valued as a RANGE by grade or condition.

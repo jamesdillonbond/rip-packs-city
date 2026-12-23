@@ -3397,3 +3397,14 @@ Job 303 `rpc-refresh-wmc-fmv-changed` ran `SELECT refresh_wmc_fmv_changed(30, 20
 ## A time-bounded lane that logs only its stops shows only its failures (2026-12-22)
 
 `derive_pinnacle_wmc_drift_slot` (job 976) logged a row only when a kill or its 75 s budget stopped it. A slot it finished logged nothing. For 4 days its read outran the budget when cold, so every run stopped before its first chunk. The alarm read "3/9 failed", yet the truth was 13 of 13 visible runs wrote nothing, and 484 drifted rows sat unhealed. Two tells: an `ok` row with `rows_found = left` wrote nothing, whatever `ok` says. And a lane whose only rows are stops cannot tell a working job from a dead one, because both are silent. Fixed by `20261223020009` (the read) and `20261223022040` (log every finished run). An estate sweep found no other lane with ok runs, 0 written and work left over 3 days. **Reuse:** when a lane reports leftover work (`left`, `stopped_early`, `budget_hit`), compare it with what it found before reading `ok`, and make the completion path write a row.
+
+## A deploy that changes what a nightly job writes changes nothing until that job's next window (2026-12-22)
+
+The card scanner shipped at ~7 PM PT with code that made `ingest-tcgcsv-sealed` write set codes and three more games'
+singles. The job runs 1–6 PM PT and had already finished the day's snapshot at 2:37 PM PT, so the scanner went live
+with 3 of its 4 games EMPTY and no set codes on the fourth; nothing reported it, because the job was healthy and
+`done`. **Before calling a feature live, read when its feeding job last ran against the deploy time, and read the
+outcome table (`tcg_singles` counts), not the job's status.** A snapshot-keyed job can be re-run for the same day by
+resetting its state row and invoking its OWN command through a temporary pg_cron job built with
+`(select command from cron.job where jobid=N)` (the key never leaves the database) — recipe and the `?all_eras=1`
+opt-in: docs/physical/scan-to-claim.md, 12-22 close-out.
