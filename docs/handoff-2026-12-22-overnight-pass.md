@@ -143,3 +143,5 @@ The 6:39 AM PT warm fix (`20261222143625`) answered the measured case. There hav
 - **For the night pass:** do not read a time-bounded lane's `ok` as work done. Compare `left` with `rows_found` (equal means it wrote nothing), or count the outcome table. The silent completed-slot path is still unlogged; the test pins it, and changing it means re-pinning a dozen run-count assertions. That is a separate, small task if anyone wants the arm visible.
 
 - **Estate sweep (same class), 3 days of `pipeline_runs`:** of the lanes that report leftover work (`left`, `stopped_early`, `budget_hit`, `wallets_not_reached`), only `pinnacle-wmc-drift-arm` had ok runs with 0 rows written and work left: 8 of 8. No other lane shows the pattern.
+
+- **~6:22 PM PT: the finished-slot path now logs too** (migration `20261223022040`). The loose end above is closed. Every :55 run writes one row (`ok`, `rows_found` = ids read, `rows_written` = rows healed, `left` 0), so a dead job now reads as missing rows instead of silence. The `failure_rate` medium stays up until the pre-fix failures age out of its 3-day window; more ok rows only lower it.
