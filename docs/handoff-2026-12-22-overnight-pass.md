@@ -134,3 +134,10 @@ The 6:39 AM PT warm fix (`20261222143625`) answered the measured case. There hav
   - Warm cost: 167/149/**8**/53 ms now vs 124/86/**35**/29 ms direct. `2022-leadoff-icons` (906 year sales) gets 4× slower because its window fills from the wide pass.
   - The gain is tens of ms on 4 sets whose timeouts readers never see, so it is not worth rewriting a pinned 10 kB function.
 - **The lever if this grows:** fewer statements against `sales` per call. Planning is the warm floor, not the rows. Reopen if a `palm-garden`-style key starts degrading a panel instead of only a revalidation.
+
+## `pinnacle-wmc-drift-arm` (medium alarm) FIXED ~6:02 PM PT (Claude Code cloud), migration `20261223020009`
+
+- **The alarm said 3/9 failed; the truth was that 13 of 13 logged runs in 4 days did nothing.** Kills died in the read. The "ok" runs had `rows_found = left`: the read ran past the 75 s budget, so the loop exited before its first chunk. A run that finishes its slot logs nothing, so the visible runs were exactly the empty ones. **484 Pinnacle wallet rows** were drifted from their catalog.
+- **Cause:** a merge join over all 135k Pinnacle wallet rows (~126k buffers) to keep one slot's ~6.5k. It is fast warm and 80–120 s cold. **Fix:** a per-render probe from the slot's catalog rows: 7k buffers, the same ids on all 24 slots.
+- **Verified:** slot 2 went from 19 drifted to 0 in one call at 6:00 PM PT. The rest heal hour by hour. A check is scheduled for 12-23 6:20 PM PT (all 24 slots; expect ~0 of 484).
+- **For the night pass:** do not read a time-bounded lane's `ok` as work done. Compare `left` with `rows_found` (equal means it wrote nothing), or count the outcome table. The silent completed-slot path is still unlogged; the test pins it, and changing it means re-pinning a dozen run-count assertions. That is a separate, small task if anyone wants the arm visible.
