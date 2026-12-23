@@ -42,8 +42,9 @@ concurrency:
 jobs:
   review:
     runs-on: ubuntu-latest
-    # 12 wallets x (listing + 48 transactions at ~0.6 s) is about 8 min; npm ci about 1.
-    timeout-minutes: 30
+    # Measured on the first control run (12-23, run 51423622227): 12 wallets took 1,107 s, about 92 s a wallet
+    # on the public nodes (one answered empty for every listing, the other rate-limits). 12 is the per-run limit.
+    timeout-minutes: 45
     steps:
       # ⭐ REPO-WIDE SCHEDULER HEARTBEAT (2026-12-02). One `gha-schedule-heartbeat`
       # row per run, tagged with the trigger, read by the pg_cron watchdog
