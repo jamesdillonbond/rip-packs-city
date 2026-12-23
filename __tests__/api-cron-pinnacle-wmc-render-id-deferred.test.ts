@@ -138,6 +138,7 @@ beforeEach(() => {
     derive_pinnacle_wmc_from_catalog: async () => ({ data: 1, error: null }),
     pinnacle_sales_unresolved_render_nft_ids: async () => ({ data: [] }),
     pinnacle_sales_set_render_ids: async () => ({ data: 0 }),
+    pinnacle_sales_fill_render_from_siblings: async () => ({ data: 0, error: null }),
   }
   for (const k of Object.keys(atlasFixture)) delete atlasFixture[k]
   atlasMode = "ok"
@@ -192,6 +193,38 @@ describe("/api/cron/pinnacle-wmc-render-id — deferred body", () => {
     expect(p.p_extra.sales_resolved).toBe(1)
     expect(p.p_extra.sales_updated).toBe(3)
     expect(p.p_extra.atlas_errors).toBe(0)
+  })
+
+  it("names sales from our own sibling sales BEFORE the lookup, and reports how many", async () => {
+    const order: string[] = []
+    st.rpcImpl.pinnacle_sales_fill_render_from_siblings = async () => { order.push("siblings"); return { data: 7, error: null } }
+    st.rpcImpl.pinnacle_sales_unresolved_render_nft_ids = async () => { order.push("read"); return { data: [] } }
+    await drive()
+    const p = logParams()
+    expect(order).toEqual(["siblings", "read"])
+    expect(p.p_extra.sales_from_siblings).toBe(7)
+    expect(p.p_extra.sales_error).toBeNull()
+    expect(p.p_ok).toBe(true)
+  })
+
+  it("a sibling fill that errors, or answers no count, fails the run — and the lookup still runs", async () => {
+    let read = 0
+    st.rpcImpl.pinnacle_sales_unresolved_render_nft_ids = async () => { read++; return { data: [] } }
+    st.rpcImpl.pinnacle_sales_fill_render_from_siblings = async () => ({ data: null, error: { message: "lock timeout" } })
+    await drive()
+    let p = logParams()
+    expect(p.p_ok).toBe(false)
+    expect(p.p_extra.sales_error).toBe("sibling fill: lock timeout")
+    expect(p.p_extra.sales_from_siblings).toBeNull()
+    expect(read).toBe(1)
+
+    rpc.mockClear()
+    st.rpcImpl.pinnacle_sales_fill_render_from_siblings = async () => ({ data: null, error: null })
+    await drive()
+    p = logParams()
+    expect(p.p_ok).toBe(false)
+    expect(p.p_extra.sales_error).toBe("sibling fill: rpc returned no row count")
+    expect(read).toBe(2)
   })
 
   it("an Atlas chunk failing (HTTP not-ok) → atlasErrors++ and final ok:false", async () => {

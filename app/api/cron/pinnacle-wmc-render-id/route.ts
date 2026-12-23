@@ -244,6 +244,19 @@ export async function GET(req: NextRequest) {
     let salesFromMintRecords = 0;
     let salesError: string | null = null;
     let salesMintReadError: string | null = null;
+    // 2026-12-22: name a sale from OUR OWN earlier sale of the same NFT first (a Pin's
+    // NFT cannot change which pin it is). 108 of 603 unnamed sales had such a sibling,
+    // all agreeing, and the mint-index / Atlas lookup below named none of them. A
+    // failed fill is recorded and fails the run, but does not stop the lookup.
+    let salesFromSiblings: number | null = null;
+    try {
+      const { data: sib, error: sibErr } = await supabaseAdmin.rpc("pinnacle_sales_fill_render_from_siblings");
+      if (sibErr) salesError = `sibling fill: ${sibErr.message}`;
+      else if (typeof sib !== "number") salesError = "sibling fill: rpc returned no row count";
+      else salesFromSiblings = sib;
+    } catch (e) {
+      salesError = `sibling fill: ${e instanceof Error ? e.message : String(e)}`;
+    }
     try {
       const { data: salesIdsData, error: salesReadErr } = await supabaseAdmin.rpc(
         "pinnacle_sales_unresolved_render_nft_ids",
@@ -263,12 +276,12 @@ export async function GET(req: NextRequest) {
         salesResolved = keys.length;
         if (keys.length > 0) {
           const { data: cnt, error: setErr } = await supabaseAdmin.rpc("pinnacle_sales_set_render_ids", { p_map: map });
-          if (setErr) salesError = `write: ${setErr.message}`;
+          if (setErr) salesError = [salesError, `write: ${setErr.message}`].filter(Boolean).join("; ");
           else salesUpdated = typeof cnt === "number" ? cnt : 0;
         }
       }
     } catch (e) {
-      salesError = salesError ?? (e instanceof Error ? e.message : String(e));
+      salesError = [salesError, e instanceof Error ? e.message : String(e)].filter(Boolean).join("; ");
     }
 
     const stuck = ids.length >= STUCK_BACKLOG && resolved === 0;
@@ -301,6 +314,7 @@ export async function GET(req: NextRequest) {
         derived,
         derive_error: deriveError,
         derive_attempts: deriveAttempts,
+        sales_from_siblings: salesFromSiblings,
         sales_resolved: salesResolved,
         sales_from_mint_records: salesFromMintRecords,
         sales_updated: salesUpdated,
