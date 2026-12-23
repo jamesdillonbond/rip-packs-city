@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · ~9:22 PM PT — 🗄 DB — sealed_price_snapshots: manual VACUUM + insert-vacuum every ~2 days, not ~20 (Claude Code cloud, attended: Trevor "Keep going")
+
+- **What:** `VACUUM (ANALYZE) public.sealed_price_snapshots` (last autovacuum 12-14; relallvisible 10,003/11,457 → 11,502/11,594), then migration `20261223052142` sets `autovacuum_vacuum_insert_scale_factor = 0.02` on the table (~17k inserts vs ~161k at the default; ~8k rows/day). Sealed board pokemon spread 27,733 → 22,911 buffers; the index-only scans had been heap-fetching 13,456 of 13,788 rows.
+- **Revert:** `ALTER TABLE public.sealed_price_snapshots RESET (autovacuum_vacuum_insert_scale_factor);` (the VACUUM needs none).
+
 ### 2026-12-22 · ~9:19 PM PT — 🗄 DB — sealed board: the read joins once, not once per product (Claude Code cloud, attended: Trevor "Keep going")
 
 - **What:** migration `20261223051915_audit_20261222_sealed_board_single_join` rewrites `get_sealed_board_view` so `latest` carries the product columns and `base` no longer joins it back to `prods`. Under the function's generic plan that join was a Nested Loop that re-scanned the sorted subquery 3,001 times (3.9M rows discarded) — pokemon spread 2,732 ms warm → **94 ms** after, same ~27.7k buffers. Cold reads are still storage-bound (one post-apply cold call: 1,706 reads = 6.2 s), so the monitor's 10 s tail inside an fsync spell is not fully closed.
