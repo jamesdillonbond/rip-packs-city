@@ -26,7 +26,7 @@
 --
 -- serial_fmv_estimate is stubbed (separately pinned). The function DDL below is a
 -- VERBATIM copy of the committed migration
--- (supabase/migrations/20261130194500_audit_20261130_wallet_moments_fast_value_page.sql
+-- (supabase/migrations/20261223064442_audit_20261222_wallet_moments_fast_page_reads_the_wallet_once.sql
 -- — LANGUAGE plpgsql + plan_cache_mode=force_custom_plan since 2026-08-30; the SQL body is
 -- byte-identical to the 20260806033000 version, wrapped in RETURN ( ... ));
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts.
@@ -183,12 +183,17 @@ BEGIN
   RETURN (
   WITH
   pin_uuid AS (SELECT '7dd9dd11-e8b6-45c4-ac99-71331f959714'::uuid AS u),
-  fast_page AS (
-    SELECT w.moment_id
+  -- 2026-12-22: ONE read of the wallet picks the page and gives the count.
+  wallet_ids AS MATERIALIZED (
+    SELECT w.moment_id, w.fmv_usd
     FROM wallet_moments_cache w
     WHERE v_fast
       AND w.wallet_address = p_wallet
       AND w.collection_id = p_collection_id
+  ),
+  fast_page AS (
+    SELECT w.moment_id
+    FROM wallet_ids w
     ORDER BY
       CASE WHEN v_asc THEN w.fmv_usd END ASC NULLS LAST,
       CASE WHEN NOT v_asc THEN w.fmv_usd END DESC NULLS LAST,
@@ -243,7 +248,7 @@ BEGIN
     WHERE wmc.wallet_address = p_wallet
       AND wmc.collection_id = p_collection_id
       AND p_collection_id <> (SELECT u FROM pin_uuid)
-      AND (NOT v_fast OR wmc.moment_id IN (SELECT fp.moment_id FROM fast_page fp))
+      AND (NOT v_fast OR wmc.moment_id = ANY (ARRAY(SELECT fp.moment_id FROM fast_page fp)))
   ),
   base_pinnacle AS (
     SELECT
@@ -292,8 +297,7 @@ BEGIN
   -- `filtered` holds only the page, so count the wallet directly.
   total AS (
     SELECT CASE WHEN v_fast
-      THEN (SELECT count(*) FROM wallet_moments_cache w2
-            WHERE w2.wallet_address = p_wallet AND w2.collection_id = p_collection_id)
+      THEN (SELECT count(*) FROM wallet_ids)
       ELSE (SELECT count(*) FROM filtered)
     END AS cnt
   ),

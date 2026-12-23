@@ -1774,7 +1774,7 @@ const PINS = [
     // 139,922 buffers -> 80,986). The SELECT body is byte-identical, wrapped in
     // RETURN ( ... ).
     // Re-pointed 2026-11-30: the fast value page (whale binders price only the page shown).
-    migration: "supabase/migrations/20261130194500_audit_20261130_wallet_moments_fast_value_page.sql",
+    migration: "supabase/migrations/20261223064442_audit_20261222_wallet_moments_fast_page_reads_the_wallet_once.sql",
   },
   {
     fn: "upsert_topshot_marketplace_fmv",

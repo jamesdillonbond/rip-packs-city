@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-22 · 10:45 PM PT — 🗄 DB — Collection tab: each page reads the wallet once, not three times (Cowork cloud, attended: Trevor "Keep going")
+- **Why:** `get_wallet_moments_with_fmv` is the most expensive read on that tab (47,031 calls since 08-12, mean 810 ms). Its fast page still read the whole wallet three times: pick the page, fetch the rows, count.
+- **Shipped:** `20261223064442` (md5 `21deb43f…`): one materialized read picks and counts; the page's rows are probed by key. 41,922 → 15,957 blocks for his Top Shot wallet, warm. No new index.
+- **Equivalence:** whole JSON, one statement: 255 of 255 cases. Pin re-pointed; planted count defect red.
+- **With tonight's request cut (the two Collection tab entries below), arithmetic for one full load of that wallet:** about 43M → 1.4M blocks.
+- **Watch:** mean blocks of `get_wallet_moments_with_fmv` in pg_stat_statements. Falsifier: no drop within a day.
+- **Revert:** the Revert line in the migration header.
+
 ### 2026-12-22 ~10:42 PM PT — scanner catalogue all-era pass (Trevor: "Yes")
 - **DB:** the four singles games reset to `running`/cursor 0 for snapshot 2026-12-22; temporary pg_cron job **1070** `zz-rpc-tcgcsv-alleras-1222` (*/2) runs jobid 1020's command with `?all_eras=1` added to the one function URL (copied in-DB; key never echoed). Upserts on the same keys only. Cleanup: `select cron.unschedule(1070)` once all four read `done`.
 
