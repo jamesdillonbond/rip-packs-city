@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-23 · 7:40 AM PT — ⏱ scheduler + 🗄 data + 📄 docs — cron-job.org `RPC Recalc Ultimate FMV` disabled (pg_cron job 51 keeps the recalc); two scheduled checks re-created with connectors; feedback 14298 marked shipped
+
+**Cowork cloud, Trevor's go-ahead 7:26 AM PT ("Yes do it all") on the night-audit handoff's five items.**
+- **cron-job.org job 7581353 `RPC Recalc Ultimate FMV` → Inactive, 7:36 AM PT** (Claude in Chrome; the enable box and Save only, no broad page read; verified on the jobs list: 13 inactive of 78, 0 failed). It ran the whole recalc at 10:35 PM PT, ten minutes before pg_cron job 51 `rpc-ultimate-fmv-recalc-v1` runs the same `recalc_ultimate_fmv()`; both wrote the same 241 rows, and the console run took 28.53 s against the 30 s cut. Job 51 succeeded 12-19 → 12-22 (24–48 s). **Watch:** 12-23 shows one `ultimate-fmv-recalc-v1` row at 10:45 PM PT and none at 10:35. **Revert:** tick "Enable job" on 7581353 and save.
+- **Scheduled tasks:** `trig_01HWXfFYMwjNZP43pxyo51RG` (Pinnacle drift + sealed autovacuum, 6:20 PM PT 12-23) and `trig_01JKAM3DCcPsvCdeqwJX7zYf` (Ballerz Flow EVM, 10:17 AM PT 12-28) replace `trig_01UtY2ydptWUP1uE2NkFcuGx` and `trig_01TRLwXfZv4S4vz5TpHJEX2j` (deleted), with the same prompts and times and Supabase/Vercel attached. focus.md steer 2 marked done.
+- **`support_conversations` 14298 → `shipped` with a reader-facing admin note, 7:34 AM PT** (plain UPDATE guarded on `feedback_status = 'new'`, 1 row). No email was sent: the admin save is what sends it, and no admin sign-in was available. **Revert:** `update support_conversations set feedback_status = 'new', admin_note = null where id = 14298 and shipped_notified_at is null;`
+- **Not done:** the `zz_scratch_candy_split_probe` DROP timed out at the database's confirmation prompt (table still present); Resend two-factor is a dashboard setting. Both in the handoff.
+- **Correction to the 2:05 AM handoff:** the four shipped-but-not-notified feedback rows have no email on file, so they cannot be notified; nothing was owed there.
+
 ### 2026-12-23 · 2:05 AM PT — ⚡ code + 📄 docs — `/admin` pages are `noindex, nofollow` (were served `index, follow` under the home page's title); night-audit handoff carries the post-push verification
 
 **Cowork cloud (night audit pass, Trevor 11:28 PM PT 12-22), pushed from `/home/claude/rip-packs-city`.** Found on the signed-out access check: `/admin` and `/admin/feedback` answer 200 with an empty token-gated shell, `<meta name="robots" content="index, follow"/>` and the site's home title. `robots.txt` disallows `/admin/`, which does not match the bare `/admin`. No data is exposed (every `/api/admin/*` answers 401); this is a search-result hygiene fix.

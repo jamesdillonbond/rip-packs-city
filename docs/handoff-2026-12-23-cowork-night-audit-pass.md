@@ -2,7 +2,7 @@
 
 Trevor, 11:28 PM PT 12-22: "work autonomously for the next 8 hours … audit of the entire platform … full QA of every feature and user onboarding … fix any issues you encounter … look for cowork specific tasks. Connect to the repo."
 
-**GREEN. 3 ships (two code commits, one edge function), 5 items need Trevor.** Push worked from this cloud session (`add_repo`, push access; `git push --dry-run` exit 0).
+**GREEN. 3 ships (two code commits, one edge function), 5 items need Trevor.** Update 7:45 AM PT 12-23: Trevor said "do it all"; items 1 and 2 are done, 4 is partly done, 3 and 5 are still his. See "Follow-ups done" near the end. Push worked from this cloud session (`add_repo`, push access; `git push --dry-run` exit 0).
 
 The scheduled 1 AM overnight pass ran during this one, saw the 1:02 AM push, shipped nothing and wrote `docs/handoff-2026-12-23-overnight-pass.md` (health, metrics, the carried queue). Read that for the carried items; this file does not repeat them.
 
@@ -68,6 +68,15 @@ Ledger: three entries dated 2026-12-23. Checks on the final tree: 2,641 test fil
 - **Sealed launch-status "10 s bound" on collection pages (inbox `2026-12-23T0435Z`, item 2):** no collection page reads it. The line is a background cache refresh logged against whichever request ran next (62, 111 and 65 ms into that request). Written up in the filing.
 - **A weekly email said "+61%"** for a collector with the same 887 Moments: a 1-of-1 Ultimate he listed at $7,777 gained its first price, $3,110.80 (`ultimate-v1_tiercap`, the designed rule). The number is by design; whether a first price should read as a weekly gain is item 4.
 - **`?tab=packs` / `?tab=history` on `/dashboard`** open Overview (those two are pages, `/dashboard/packs` and `/dashboard/history`). Nothing links to the `?tab=` form.
+
+## Follow-ups done 12-23 7:26–7:45 AM PT (Trevor: "Yes do it all")
+
+- **Item 1, done.** Both scheduled checks re-created with Supabase, Vercel and the other connectors attached: `trig_01HWXfFYMwjNZP43pxyo51RG` (Pinnacle drift + sealed autovacuum, 6:20 PM PT 12-23) and `trig_01JKAM3DCcPsvCdeqwJX7zYf` (Ballerz Flow EVM, 10:17 AM PT 12-28). Same prompts, same times. The two connector-less copies are deleted.
+- **Item 2, done.** cron-job.org `RPC Recalc Ultimate FMV` (job 7581353) disabled at 7:36 AM PT; the jobs list shows it Inactive (13 inactive of 78, 0 failed). pg_cron job 51 keeps the nightly recalc at 10:45 PM PT. First night to check: 12-23, one `ultimate-fmv-recalc-v1` row at 10:45 PM, none at 10:35. `RPC Compute Achievements` is unchanged and still needs the 202 pattern (Claude Code).
+- **Item 3, not done: Resend.** Requiring two-factor sign-in is a team setting in Resend's dashboard; no tool here can change it. Still Trevor's.
+- **Item 4, corrected and partly done.** The four "shipped, never notified" rows (13591, 12477, 12476, 12218) carry no email address, so there is nothing to send: three were relayed by Trevor himself and 12218 came from a session with no email. The earlier line saying `/admin/feedback` sends them was wrong. 12218's admin note is also an internal review note that names a price-confidence tier, so it must not go to a reader as written. **14298 is now marked shipped** with a reader-facing note (7:34 AM PT, plain UPDATE, landed first try). Its "shipped" email has NOT gone: the product sends it from the admin save, and Trevor's Chrome holds no admin sign-in. The row has an email on file, so the admin page's backlog send will deliver it, or a session can send the rendered email through Resend once Trevor confirms the sender.
+- **Item 5, not done: scratch table.** `drop table if exists public.zz_scratch_candy_split_probe;` went to the database's confirmation prompt at 7:35 AM PT and timed out unanswered after 120 s (the same thing happened on 12-13). The table is still there: 180 rows, 80 kB, no function, view, pg_cron or repo reference. Run that one statement from the Supabase SQL editor, or approve the prompt when a session retries; migration name `audit_20261223_drop_zz_scratch_candy_split_probe`, and its file must be committed with the version the apply records.
+- **Watches read at 7:38 AM PT:** `topshot-map-atlas-reconcile` ran ok at 6:48 AM (105 s), so the 12-22 timeout was a single one. `pinnacle-nft-resolver` v12: 73 of 73 runs ok since 1:06 AM, slowest 24.7 s inside the function, 3,471 Pins named, the lookup budget stopped 23 runs early. Statement timeouts in 8 hours: 1. Client errors: 0.
 
 ## Queued for Trevor / Claude Code
 
