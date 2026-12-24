@@ -170,6 +170,26 @@ describe("the Dune census (every holder, not the wallets RPC walked)", () => {
     expect(normalizeCensusRow({ ...ok, entity_kind: "franchise" })).toBeNull()
     expect(normalizeCensusRow({ ...ok, items: null })).toBeNull()
   })
+  it("All Day also returns the top five holders of every edition, ties by lowest serial; no other census changes", () => {
+    const sql = censusSql(CENSUS_CONFIGS.allday)
+    expect(sql).toContain("UNION ALL SELECT DISTINCT ek, 'edition', ek FROM map WHERE kind IN ('player', 'team')")
+    expect(sql).toContain("row_number() OVER (PARTITION BY kind, key ORDER BY items DESC, low_serial ASC NULLS LAST, owner) AS r_e")
+    // the 15-per-metric rule must not apply to editions: that would be up to 45 rows an edition
+    expect(sql).toContain("WHERE (kind = 'edition' AND r_e <= 5) OR (kind <> 'edition' AND (r_i <= 15 OR r_f <= 15 OR (r_s <= 15 AND special_items > 0)))")
+    for (const cfg of Object.values(CENSUS_CONFIGS)) {
+      if (cfg.key !== "allday") expect(censusSql(cfg)).not.toMatch(/'edition'|low_serial/)
+    }
+    const row = { entity_kind: "edition", entity_key: 1577, owner: "0xBD94CADE097E50AC", items: 3, low_serial: 12, holders: 9, entity_items: 40 }
+    expect(normalizeCensusRow(row)).toMatchObject({ entity_kind: "edition", entity_key: "1577", low_serial: 12 })
+    expect(normalizeCensusRow({ ...row, low_serial: null })?.low_serial).toBeNull()
+    expect(normalizeCensusRow({ ...row, entity_kind: "team" })).not.toHaveProperty("low_serial")
+  })
+  it("the All Day edition page reads the census, says how often it is counted, and shows nothing without rows", () => {
+    const src = readFileSync("app/(collections)/[collection]/edition/[slug]/page.tsx", "utf8")
+    expect(src).toContain('"get_allday_edition_top_owners", { p_edition_id: editionId, p_limit: 5 }')
+    expect(src).toContain("(isTopShot || isCandy || isAllDay || isUfcAptosBinder(collection)) && topOwners.length > 0")
+    expect(src).toContain("counted once a month{allDayCensusDay(topOwners[0].as_of)}")
+  })
   it("the route refuses an unknown collection rather than defaulting (no substitution)", () => {
     expect(censusConfigBySlug("candy-mlb")).toBeNull()
     expect(censusConfigBySlug("")).toBeNull()

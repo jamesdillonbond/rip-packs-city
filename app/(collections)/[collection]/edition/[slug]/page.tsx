@@ -381,6 +381,8 @@ interface TopOwnerRow {
   low_serial: number | null
   total_holders: number
   total_moments: number
+  /** All Day: when the monthly on-chain census counted (ISO). */
+  as_of?: string | null
 }
 
 async function fetchTopOwners(editionId: string): Promise<TopOwnerRow[]> {
@@ -398,6 +400,18 @@ async function fetchCandyTopOwners(editionId: string): Promise<TopOwnerRow[]> {
 // feed). UFC's own wallets are left out and a listed Moment counts for its seller; no rows while the census is stale.
 async function fetchUfcTopOwners(editionId: string): Promise<TopOwnerRow[]> {
   return sectionRows<TopOwnerRow>("ufc edition top owners", "get_ufc_edition_top_owners", { p_edition_id: editionId, p_limit: 10 })
+}
+
+// ", last on Jan 18" in Pacific Time, or nothing when the date is missing or unreadable.
+function allDayCensusDay(asOf: string | null | undefined): string {
+  const t = asOf ? Date.parse(asOf) : NaN
+  return Number.isNaN(t) ? "" : `, last on ${new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" })}`
+}
+
+// NFL All Day (2026-12-24): the five biggest holders from the monthly on-chain census of every All Day Moment
+// (lib/dune/top-collector-census.ts, editionTopN). No rows, so no section, until a census has returned editions.
+async function fetchAllDayTopOwners(editionId: string): Promise<TopOwnerRow[]> {
+  return sectionRows<TopOwnerRow>("allday edition top owners", "get_allday_edition_top_owners", { p_edition_id: editionId, p_limit: 5 })
 }
 
 // Resolve owner wallet addresses → @username so the Special Serials owner cell
@@ -1810,7 +1824,7 @@ async function EditionBottomSections({
       ? fetchPackProvenance(detail.id, isAllDay).then((r) => r.data)
       : Promise.resolve(null)
     ).catch(() => null),
-    (isTopShot ? fetchTopOwners(detail.id) : isCandy ? fetchCandyTopOwners(detail.id) : isUfcAptosBinder(collection) ? fetchUfcTopOwners(detail.id) : Promise.resolve([] as TopOwnerRow[])).catch(() => [] as TopOwnerRow[]),
+    (isTopShot ? fetchTopOwners(detail.id) : isCandy ? fetchCandyTopOwners(detail.id) : isUfcAptosBinder(collection) ? fetchUfcTopOwners(detail.id) : isAllDay ? fetchAllDayTopOwners(detail.id) : Promise.resolve([] as TopOwnerRow[])).catch(() => [] as TopOwnerRow[]),
     (isPinnacle ? Promise.resolve([] as RelatedEdition[]) : fetchRelated(detail.id)).catch(() => [] as RelatedEdition[]),
     (isPanini && detail.external_id
       ? fetchPaniniEditionSerials(detail.external_id)
@@ -2091,8 +2105,8 @@ async function EditionBottomSections({
         </Section>
       )}
 
-      {/* ── Top Owners (Top Shot current-season ownership index; Candy and UFC from an on-chain census) ── */}
-      {(isTopShot || isCandy || isUfcAptosBinder(collection)) && topOwners.length > 0 && (
+      {/* ── Top Owners (Top Shot current-season ownership index; Candy, UFC and All Day from an on-chain census) ── */}
+      {(isTopShot || isCandy || isAllDay || isUfcAptosBinder(collection)) && topOwners.length > 0 && (
         <Section title="Top Owners">
           <div className="rpc-mono" style={{ marginTop: -6, marginBottom: 10, fontSize: 11, color: "var(--rpc-text-muted)" }}>
             {/* `total_moments` is how many of this edition's moments RPC has
@@ -2110,6 +2124,8 @@ async function EditionBottomSections({
               ? <>(read from the chain; UFC Strike&rsquo;s own unsold stock is left out, and a listed Moment counts for its seller. Moments still on Flow aren&rsquo;t counted).</>
               : isCandy
               ? <>(every Candy card on chain, from the daily wallet census; Candy&rsquo;s own unsold stock and Magic Eden&rsquo;s listing escrow are left out — a listed card counts for its seller).</>
+              : isAllDay
+              ? <>(every All Day Moment on chain, counted once a month{allDayCensusDay(topOwners[0].as_of)}; Moments sealed in packs and NFL All Day&rsquo;s own accounts are left out).</>
               : <>(indexed holdings, a lower bound; parent + child Dapper wallets combined).</>}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

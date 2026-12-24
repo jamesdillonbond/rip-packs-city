@@ -2933,6 +2933,24 @@ const PINS = [
     migration: "supabase/migrations/20261224171705_audit_20261224_ufc_aptos_reads_from_the_feed.sql",
   },
   {
+    // 2026-12-24 (Trevor, "Yes do it all"): All Day edition owners from the Dune census.
+    fn: "stage_top_collector_census",
+    test: "supabase/tests/allday_edition_top_owners.sql",
+    migration: "supabase/migrations/20261224210431_audit_20261224_allday_edition_owners_from_the_census.sql",
+  },
+  {
+    // 2026-12-24 (Trevor, "Yes do it all"): All Day edition owners from the Dune census.
+    fn: "finalize_top_collector_census",
+    test: "supabase/tests/allday_edition_top_owners.sql",
+    migration: "supabase/migrations/20261224210431_audit_20261224_allday_edition_owners_from_the_census.sql",
+  },
+  {
+    // 2026-12-24 (Trevor, "Yes do it all"): All Day edition owners from the Dune census.
+    fn: "get_allday_edition_top_owners",
+    test: "supabase/tests/allday_edition_top_owners.sql",
+    migration: "supabase/migrations/20261224210431_audit_20261224_allday_edition_owners_from_the_census.sql",
+  },
+  {
     // 2026-12-24 (Trevor, "Do it all"): UFC reads over the Aptos change feed. No wallet address; live listings only.
     fn: "get_ufc_aptos_activity",
     test: "supabase/tests/ufc_aptos_reads.sql",
