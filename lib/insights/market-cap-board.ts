@@ -24,6 +24,7 @@ import { getCollectionByDbSlug, getCollectionByUrlSlug } from "@/lib/collection-
 import { editionHref, setEntityHref } from "@/lib/entity-href"
 import { slugifyName, slugifyPlayerName } from "@/lib/entity-labels"
 import { analyticsSeriesLabel } from "@/lib/series-label"
+import { isExhibitionTeamSlug } from "@/lib/team-denylist"
 import { collectionDisplayName } from "./market-cap-format"
 
 export { fmtCount, fmtUsdCompact } from "@/lib/insights/market-cap-format"
@@ -209,8 +210,12 @@ export function rowHref(r: MarketCapRow, group: MarketCapGroup): string | null {
       return r.edition_external_id ? editionHref(base, r.edition_external_id, r.edition_external_id) : null
     case "player":
       return r.group_label ? playerPagePath(base, slugifyPlayerName(r.group_label)) : null
-    case "team":
-      return r.group_label ? `/${base}/team/${encodeURIComponent(slugifyName(r.group_label))}` : null
+    case "team": {
+      // 2026-12-24: the board ranks the 12 All-Star / exhibition rosters too (they hold real
+      // editions), but the team page 404s them — the row stays, unlinked.
+      const teamSlug = r.group_label ? slugifyName(r.group_label) : ""
+      return teamSlug && !isExhibitionTeamSlug(teamSlug) ? `/${base}/team/${encodeURIComponent(teamSlug)}` : null
+    }
     case "set":
       return setEntityHref(base, r.set_name ?? r.group_label)
     default:

@@ -36,7 +36,14 @@ import { describe, expect, it } from "vitest"
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 
-const ROOTS = ["app", "components"]
+// 2026-12-24: `lib` joined the walk. Two builders there (the Market Cap board's
+// team rows and a team Moment's headline link) sent readers to a roster's 404
+// for as long as this walk stopped at app/ and components/. Builders that do
+// not spell the path `/team/${` at all (lib/search/href.ts builds it from a
+// kind map) are pinned by behaviour in
+// lib-team-link-builders-refuse-exhibition-rosters.test.ts — a text walk is
+// structurally silent about them.
+const ROOTS = ["app", "components", "lib"]
 
 /** Builders that legitimately name a team route without linking a user to it. */
 const SUPPRESSED = new Set<string>([
@@ -44,6 +51,9 @@ const SUPPRESSED = new Set<string>([
   "lib/team-denylist.ts",
   "app/(collections)/[collection]/team/[slug]/page.tsx",
   "app/(collections)/[collection]/team/[slug]/layout.tsx",
+  // The team page's OWN canonical and structured-data URL. Both run after the
+  // page has passed its exhibition 404, and neither is a link a reader follows.
+  "lib/seo.ts",
 ])
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -66,6 +76,10 @@ describe("every team-hub link builder respects the exhibition denylist", () => {
     // If this floor ever fails, the walk stopped seeing the population; fix the
     // walk before trusting the assertion below.
     expect(builders.length).toBeGreaterThanOrEqual(3)
+    // The widened walk reaches lib/: these two are the reason it was widened.
+    const seen = builders.map((f) => f.replace(/\\/g, "/"))
+    expect(seen).toContain("lib/insights/market-cap-board.ts")
+    expect(seen).toContain("lib/entity-href.ts")
   })
 
   it.each(builders)("%s gates its team href on isExhibitionTeamSlug", (file) => {

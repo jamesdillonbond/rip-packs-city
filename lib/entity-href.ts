@@ -1,6 +1,7 @@
 import { isPinnacleUrlSlug } from "@/lib/collection-slug"
 import { slugifyName, slugifyPlayerName } from "@/lib/entity-labels"
 import { paniniProductSetSlug } from "@/lib/panini/set-page-slug"
+import { isExhibitionTeamSlug } from "@/lib/team-denylist"
 
 /**
  * The destination for a Moment's "who" link.
@@ -26,6 +27,8 @@ export function momentSubjectHref(
   const kind = teamMoment ? "team" : collectionUrlSlug === "disney-pinnacle" ? "character" : "player"
   // A team Moment links to its FRANCHISE page, keyed on team_name: All Day's "Denver" is /team/denver-broncos.
   const slug = teamMoment ? slugifyName((teamName as string).trim()) : slugifyPlayerName(playerName)
+  // 2026-12-24: an All-Star roster's own team Moment ("Team LeBron" / "Team LeBron") has no team page.
+  if (teamMoment && isExhibitionTeamSlug(slug)) return null
   return `/${collectionUrlSlug}/${kind}/${encodeURIComponent(slug)}`
 }
 

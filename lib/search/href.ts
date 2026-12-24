@@ -14,6 +14,9 @@
 //
 // Anything whose kind is not one of the four known ones returns null rather
 // than guessing a path, so an added RPC arm cannot silently ship dead links.
+// So does a team row for a roster the team page refuses (the exhibition denylist).
+
+import { isExhibitionTeamSlug } from "@/lib/team-denylist"
 
 /** Row shape returned by the rpc_search_catalog RPC. */
 export interface SearchHit {
@@ -53,6 +56,9 @@ export function buildSearchHref(
     : undefined
   if (!segment) return null
   if (!collectionUrlSlug || !slug) return null
+  // 2026-12-24: the team page 404s the All-Star / exhibition rosters (lib/team-denylist.ts),
+  // so a "Team LeBron" row was a search result that led to PAGE NOT FOUND. No page, no row.
+  if (segment === "team" && isExhibitionTeamSlug(slug)) return null
   // Disney Pinnacle's player pages are CHARACTER pages (2026-10-31).
   if (segment === "player" && collectionUrlSlug === "disney-pinnacle") return `/disney-pinnacle/character/${encodeURIComponent(slug)}`
 
