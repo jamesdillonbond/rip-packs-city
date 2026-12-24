@@ -199,6 +199,34 @@ describe("EditionsGridPaginated", () => {
     expect(screen.getByRole("button", { name: "A → Z" })).toBeTruthy()
   })
 
+  it("A → Z re-orders a list whose tiles all share one subject (a player page), by set then name", () => {
+    // Read live 2026-12-24 on /nba-top-shot/player/tyler-kolek: every tile's subject is the
+    // player, the comparator saw equal strings, and the list under A → Z was the FMV order
+    // it started in. The test above clicked the button and asserted only that it exists.
+    const one = { player_name: "Tyler Kolek" }
+    const { container } = render(
+      <EditionsGridPaginated
+        collectionUrlSlug="nba-top-shot"
+        fetchUrl="/api/x"
+        initial={[
+          tile("e-breakout", { ...one, set_name: "Breakout", name: "3 Pointer", fmv_usd: 30 }),
+          tile("e-clamps", { ...one, set_name: "Clamps", name: "Block", fmv_usd: 20 }),
+          tile("e-base-jump", { ...one, set_name: "Base Set", name: "Jump Shot", fmv_usd: 10 }),
+          tile("e-base-assist", { ...one, set_name: "Base Set", name: "Assist", fmv_usd: 5 }),
+        ]}
+        pageSize={10}
+        showSort
+      />,
+    )
+    const order = () =>
+      Array.from(container.querySelectorAll('a[href*="/edition/"]'))
+        .map((a) => (a.getAttribute("href") ?? "").split("/edition/")[1])
+        .filter((v, i, all) => all.indexOf(v) === i)
+    expect(order()).toEqual(["e-breakout", "e-clamps", "e-base-jump", "e-base-assist"])
+    fireEvent.click(screen.getByRole("button", { name: "A → Z" }))
+    expect(order()).toEqual(["e-base-assist", "e-base-jump", "e-breakout", "e-clamps"])
+  })
+
   // Set B7 (2026-10-10): the sort runs over LOADED rows. With pages left, any order
   // other than the endpoint's own page order is a partial order and must say so.
   it("says a sort covers only the loaded editions while more pages remain (Set B7)", () => {

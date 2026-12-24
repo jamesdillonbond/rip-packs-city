@@ -90,6 +90,37 @@ export function windowRange(window: LoanWindow, now: Date = new Date()): WindowR
   return { startISO: iso(start), endISO: iso(now) }
 }
 
+/**
+ * 2026-12-24: the earliest sale `analytics_sales_summary` reads from `sales`. The
+ * function clamps every read of that table to its own `c_floor` constant (read
+ * live on prod 2026-12-24: '2025-01-01 00:00:00+00'; `analytics_sales_timeseries`
+ * carries the same one, migration 20260920163600) so a wide window does not walk
+ * six years of partitions. `pinnacle_sales` is NOT clamped.
+ *
+ * This is a MIRROR of a database constant, and nothing can diff the two (the
+ * summary's body is in no migration file). If the floor moves or the summary is
+ * rebuilt on a rollup, change or delete this in the same change.
+ */
+export const SALES_SUMMARY_FLOOR_ISO = "2025-01-01T00:00:00.000Z"
+
+/**
+ * True when the comparison period the summary RPC derives for [startISO, endISO)
+ * (the equal-length window ending at startISO) begins before the floor above.
+ *
+ * Why it matters: the RPC clamps that earlier period too, so it counts `sales`
+ * from the floor only and `pinnacle_sales` in full. For WINDOW = 2025 the earlier
+ * period is 2024, which came back as ~1.9k Pinnacle sales against 2.49M, and the
+ * dashboard published "+129,999.7% sale count" (read live 2026-12-24). A period
+ * the function did not read is not a baseline. Callers drop the comparison.
+ */
+export function priorPeriodPredatesSalesFloor(startISO: string | null, endISO: string | null): boolean {
+  if (!startISO || !endISO) return false
+  const start = Date.parse(startISO)
+  const end = Date.parse(endISO)
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return false
+  return start - (end - start) < Date.parse(SALES_SUMMARY_FLOOR_ISO)
+}
+
 export function parseCollections(raw: string | null | undefined): string[] | null {
   if (!raw) return null
   const list = raw

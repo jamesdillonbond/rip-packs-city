@@ -10,7 +10,7 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
-import { parseWindow, windowRange, parseCollections } from "@/lib/analytics/window"
+import { parseWindow, windowRange, parseCollections, priorPeriodPredatesSalesFloor } from "@/lib/analytics/window"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
 import type { SalesSummaryResponse } from "@/lib/analytics-types"
 
@@ -54,7 +54,16 @@ export async function GET(req: NextRequest) {
       `[analytics/sales/summary] ok elapsed=${Date.now() - t0}ms total_sales=${data?.total_sales ?? 0}`
     )
 
-    return NextResponse.json(data, {
+    // 2026-12-24: the RPC never reads `sales` before its floor, so a comparison
+    // period that starts before it is not a baseline (WINDOW = 2025 published
+    // "+129,999.7% sale count" against 2024). Drop the comparison, keep the
+    // period's own figures. null is what the dashboard already draws as no chip.
+    const body =
+      data && typeof data === "object" && priorPeriodPredatesSalesFloor(range.startISO, endISO)
+        ? { ...data, prior_period: null }
+        : data
+
+    return NextResponse.json(body, {
       headers: {
         "Cache-Control": "public, max-age=0, s-maxage=600, stale-while-revalidate=1200",
       },

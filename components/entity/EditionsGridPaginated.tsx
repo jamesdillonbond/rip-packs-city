@@ -350,7 +350,9 @@ export default function EditionsGridPaginated({ collectionUrlSlug, fetchUrl, ini
   const filtersActive = showFilters && isEditionFilterActive(filters)
   const visible = filtersActive ? filterEditions(rows, filters, collectionUrlSlug, ownershipMap, badges.map) : rows
 
-  const sorted = showSort ? [...visible].sort((a, b) => compareEditions(a, b, sortKey, tileSubject)) : visible
+  // A → Z ties (a player page: one subject on every tile) fall to the set, then the moment's name.
+  const alphaTie = (e: EditionTile) => [e.set_name ?? "", e.name ?? ""]
+  const sorted = showSort ? [...visible].sort((a, b) => compareEditions(a, b, sortKey, tileSubject, alphaTie)) : visible
 
   // packMode: pull drop_weight === 0 rows out of the main grid into a collapsed
   // "pulled out" section. Rows with no drop_weight (every non-pack importer)

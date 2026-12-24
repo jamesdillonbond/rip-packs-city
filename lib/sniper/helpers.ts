@@ -329,8 +329,8 @@ export const SNIPER_SORT_WINDOW_NOUN: Record<string, string> = {
   serial_asc: "lowest-serial",
 };
 
-// True when the feed answered with listings and NOT ONE of them is at or below
-// its FMV, under a sort that only reads a window of the book.
+// True when the feed answered with listings and NOT ONE of them is below its
+// FMV, under a sort that only reads a window of the book.
 //
 // Read live 2026-12-24 on All Day: Most Expensive returned the 199 most
 // expensive listings, none below FMV, and the page said THE FLOOR IS QUIET /
@@ -340,14 +340,19 @@ export const SNIPER_SORT_WINDOW_NOUN: Record<string, string> = {
 // from what was read, so this names the window and the sort that reads deals.
 //
 // Keyed on what the SERVER sent, never on the client filters. A 0% row (an
-// ask-priced FMV) is not this case: the Sale-priced FMV gate's own empty state
-// already names it. Best Discount reads the listings furthest below FMV, so an
-// empty answer there IS "nothing is below FMV".
+// ask-priced FMV) is listed AT its FMV, not below it, so it does not make this
+// false. Where the Sale-priced FMV gate alone hides such a row, that gate's
+// empty state comes first in the page's order and names it. Where BOTH
+// default-on gates hide it, neither gate's count does (each is counted with the
+// other still on): read live 2026-12-24 on All Day's Highest FMV, 191 listings,
+// one at 0%, and the page still said THE FLOOR IS QUIET with the first version
+// of this function (`>= 0`). Best Discount reads the listings furthest below
+// FMV, so an empty answer there IS "nothing is below FMV".
 export function sortWindowHoldsNoDeal(deals: Pick<SniperDeal, "discount" | "source">[], sortBy: string): boolean {
   if (sortBy === "discount") return false;
   if (!(sortBy in SNIPER_SORT_WINDOW_NOUN)) return false;
   if (deals.length === 0) return false;
-  return !deals.some((d) => isAsksBoardRow(d) || d.discount >= 0);
+  return !deals.some((d) => isAsksBoardRow(d) || d.discount > 0);
 }
 
 // A row's identity on the board: its React key, its DOM id, the row a Depth

@@ -18,8 +18,12 @@ vi.mock("@/components/analytics/ExploreSection", () => ({ default: () => null })
 vi.mock("@/components/analytics/MarketplaceMix", () => ({ default: () => null }))
 vi.mock("@/components/analytics/BiggestSales", () => ({ default: () => null }))
 vi.mock("@/components/analytics/FilterBar", () => ({
-  default: ({ onWindowChange }: { onWindowChange: (w: string) => void }) => (
-    <button data-testid="win-7" onClick={() => onWindowChange("l7")}>7d</button>
+  default: ({ onWindowChange, subtitle, collections }: { onWindowChange: (w: string) => void; subtitle?: string; collections?: Array<{ key: string; label: string }> }) => (
+    <>
+      <button data-testid="win-7" onClick={() => onWindowChange("l7")}>7d</button>
+      <p data-testid="fb-subtitle">{subtitle}</p>
+      <ul>{(collections ?? []).map((c) => <li key={c.key} data-testid="fb-chip">{c.label}</li>)}</ul>
+    </>
   ),
 }))
 
@@ -75,6 +79,18 @@ describe("SalesDashboard", () => {
     expect(urls.some((u) => u.includes("role=buyer"))).toBe(true)
     expect(urls.some((u) => u.includes("role=seller"))).toBe(true)
     expect(urls.some((u) => u.includes("/sales/top-moves"))).toBe(true)
+  })
+
+  // 2026-12-24, read live: the intro named five collections and the chips under
+  // it offered six (Candy). The sentence is now built from the chip list.
+  it("names every collection it offers a chip for in its intro", async () => {
+    render(<SalesDashboard />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(5))
+    const chips = screen.getAllByTestId("fb-chip").map((el) => el.textContent ?? "")
+    expect(chips.length).toBeGreaterThanOrEqual(6)
+    expect(chips).toContain("Candy")
+    const intro = screen.getByTestId("fb-subtitle").textContent ?? ""
+    for (const label of chips) expect(intro, label).toContain(label)
   })
 
   it("renders '—' KPIs before load, then the computed summary values", async () => {

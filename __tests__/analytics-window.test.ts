@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { parseWindow, windowRange, parseCollections } from "@/lib/analytics/window"
+import { parseWindow, windowRange, parseCollections, priorPeriodPredatesSalesFloor, SALES_SUMMARY_FLOOR_ISO } from "@/lib/analytics/window"
 
 // Shared time-window parser for the analytics loan + sales RPCs. Untrusted
 // query params → validated windows; windowRange takes an injectable `now` so
@@ -65,5 +65,43 @@ describe("parseCollections", () => {
     expect(parseCollections(null)).toBeNull()
     expect(parseCollections("   ")).toBeNull()
     expect(parseCollections(", ,")).toBeNull()
+  })
+})
+
+// 2026-12-24: analytics_sales_summary never reads `sales` before its floor, and
+// it derives the comparison period itself (the equal-length window ending at the
+// start). A comparison period that begins before the floor is one the function
+// did not read.
+describe("priorPeriodPredatesSalesFloor", () => {
+  const now = new Date("2026-12-24T12:00:00.000Z")
+  const of = (w: Parameters<typeof windowRange>[0]) => {
+    const r = windowRange(w, now)
+    return priorPeriodPredatesSalesFloor(r.startISO, r.endISO ?? now.toISOString())
+  }
+
+  it("is true for 2025: the earlier period is 2024, before the floor", () => {
+    expect(of("y2025")).toBe(true)
+  })
+
+  it("is false for 2026: the earlier period is 2025, which starts exactly AT the floor", () => {
+    const r = windowRange("y2026", now)
+    // the boundary itself: 2026 is 365 days, so the earlier period starts 2025-01-01
+    expect(new Date(Date.parse(r.startISO!) - (Date.parse(r.endISO!) - Date.parse(r.startISO!))).toISOString()).toBe(SALES_SUMMARY_FLOOR_ISO)
+    expect(of("y2026")).toBe(false)
+  })
+
+  it("is false for the rolling windows and year-to-date at today's date", () => {
+    for (const w of ["l7", "l30", "l90", "ytd"] as const) expect(of(w), w).toBe(false)
+  })
+
+  it("is false when there is no comparison period at all (an open or empty range)", () => {
+    expect(priorPeriodPredatesSalesFloor(null, now.toISOString())).toBe(false)
+    expect(priorPeriodPredatesSalesFloor("2026-01-01T00:00:00.000Z", null)).toBe(false)
+    expect(priorPeriodPredatesSalesFloor("2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z")).toBe(false)
+    expect(priorPeriodPredatesSalesFloor("not a date", "2026-01-01T00:00:00.000Z")).toBe(false)
+  })
+
+  it("is true one millisecond past the boundary", () => {
+    expect(priorPeriodPredatesSalesFloor("2026-01-01T00:00:00.000Z", "2027-01-01T00:00:00.001Z")).toBe(true)
   })
 })

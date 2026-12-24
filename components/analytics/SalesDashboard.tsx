@@ -52,6 +52,14 @@ const ALL_COLLECTIONS: Array<{ key: string; label: string }> = [
   { key: "candy_mlb", label: "Candy" },
 ]
 
+// 2026-12-24: the intro named five collections while the chips under it offered
+// six (Candy joined 09-20 and the sentence was never told). Built from the chip
+// list, so the two cannot disagree again.
+const SALES_COLLECTIONS_PHRASE = (() => {
+  const names = ALL_COLLECTIONS.map((c) => c.label)
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names.join("")
+})()
+
 interface TimeseriesResponse {
   rows: SalesTimeseriesRow[]
   bucket: "auto" | "day" | "week"
@@ -191,7 +199,7 @@ export default function SalesDashboard({
         title={title ?? "Sales Analytics"}
         subtitle={
           subtitle ??
-          "Live secondary-market activity across NBA Top Shot, NFL All Day, LaLiga Golazos, UFC Strike, and Disney Pinnacle. Data refreshes every 10 minutes."
+          `Live secondary-market activity across ${SALES_COLLECTIONS_PHRASE}. Data refreshes every 10 minutes.`
         }
         collections={isPinned ? [] : ALL_COLLECTIONS}
         activeCollections={activeCollections}

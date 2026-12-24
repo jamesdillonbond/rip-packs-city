@@ -67,7 +67,7 @@ describe("sortWindowHoldsNoDeal", () => {
   const below = { discount: 12, source: "allday" as const }
   const askPriced = { discount: 0, source: "allday" as const }
 
-  it("is true when a windowed sort answered with listings and none is at or below FMV", () => {
+  it("is true when a windowed sort answered with listings and none is below FMV", () => {
     for (const sort of Object.keys(SNIPER_SORT_WINDOW_NOUN)) {
       expect(sortWindowHoldsNoDeal([above, above], sort), sort).toBe(true)
     }
@@ -77,9 +77,17 @@ describe("sortWindowHoldsNoDeal", () => {
     expect(sortWindowHoldsNoDeal([above, above], "discount")).toBe(false)
   })
 
-  it("is false when any row is a deal, or ask-priced (the Sale-priced FMV gate's case)", () => {
+  it("is false when any row is below FMV", () => {
     expect(sortWindowHoldsNoDeal([above, below], "price_desc")).toBe(false)
-    expect(sortWindowHoldsNoDeal([above, askPriced], "price_desc")).toBe(false)
+    expect(sortWindowHoldsNoDeal([askPriced, below], "price_desc")).toBe(false)
+  })
+
+  it("a row listed AT its FMV (0%) is not below it, so the window still holds no deal", () => {
+    // Read live 2026-12-24: All Day's Highest FMV answered 191 listings, one at
+    // exactly 0%. Both default-on gates hid that row, neither gate's count named
+    // it, and with `>= 0` here the page fell through to THE FLOOR IS QUIET.
+    expect(sortWindowHoldsNoDeal([above, askPriced], "fmv_desc")).toBe(true)
+    expect(sortWindowHoldsNoDeal([askPriced], "price_desc")).toBe(true)
   })
 
   it("is false for an empty answer, an unknown sort, and an asks board", () => {

@@ -27,15 +27,22 @@ export interface ComparableEdition {
  *   fmv_desc    → FMV descending (null FMV sorts as 0)
  *   circ_asc    → circulation ascending (null circulation sorts last via 1e12)
  *   series_desc → series number descending (null series sorts as 0)
- *   alpha       → subject A→Z via the caller-supplied subject function
+ *   alpha       → subject A→Z via the caller-supplied subject function, then
+ *                 `tieOf` A→Z where two subjects are the same
  * `subjectOf` is injected (the component passes tileSubject) so this module
  * stays free of any React/component import.
+ *
+ * `tieOf` (2026-12-24): on a player page every tile has the same subject, so
+ * A → Z compared equal strings and the button did nothing (read live on a
+ * Top Shot player page: the list under A → Z was the FMV order it started in).
+ * The component passes the set name and the moment's own name, compared in turn.
  */
 export function compareEditions<T extends ComparableEdition>(
   a: T,
   b: T,
   key: EditionSortKey,
   subjectOf: (e: T) => string,
+  tieOf?: (e: T) => string[],
 ): number {
   const av = a.fmv_usd ?? 0
   const bv = b.fmv_usd ?? 0
@@ -47,7 +54,18 @@ export function compareEditions<T extends ComparableEdition>(
     case "series_desc":
       return (b.series_num ?? 0) - (a.series_num ?? 0)
     case "alpha":
-      return subjectOf(a).localeCompare(subjectOf(b))
+    {
+      const bySubject = subjectOf(a).localeCompare(subjectOf(b))
+      if (bySubject !== 0 || !tieOf) return bySubject
+      // Field by field, never one joined string: a separator has a collation weight of its own.
+      const ta = tieOf(a)
+      const tb = tieOf(b)
+      for (let i = 0; i < Math.max(ta.length, tb.length); i++) {
+        const c = (ta[i] ?? "").localeCompare(tb[i] ?? "")
+        if (c !== 0) return c
+      }
+      return 0
+    }
   }
 }
 

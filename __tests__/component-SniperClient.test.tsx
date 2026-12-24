@@ -1059,6 +1059,73 @@ describe("SniperClient — the populated relative-deals table", () => {
   })
 })
 
+describe("SniperClient — the Golazos tier-median board owns the empty state (2026-12-24)", () => {
+  // Read live 2026-12-24 3:57 AM PT on /laliga-golazos/sniper: the tier-median board listed
+  // "50+ tier-median deals" and, right under it, the generic empty state said THE FLOOR IS
+  // QUIET / "No deals match your filters. Try widening your search." Golazos has no FMV-based
+  // feed (the route answers an empty board by design), so that copy concluded about listings
+  // nothing had read and blamed filters that reach nothing.
+  const quiet = /THE FLOOR IS QUIET/i
+  const widen = /No deals match your filters/i
+  const row = {
+    player_name: "Vinicius Jr", set_name: "Matchday", tier: "RARE", serial_number: 3,
+    ask_price: 12, tier_median: 30, discount_pct: 60, fmv_usd: 30, confidence: "MEDIUM",
+    buy_url: "https://example.test/listing/9",
+  }
+  function mount(rel: () => unknown, bench: () => unknown = () => ({ ok: true, status: 200, json: async () => ({ benchmarks: { RARE: { count: 12, floor: 8, median: 30 } } }) })) {
+    routeCollection = "laliga-golazos"
+    warm = { data: feed({ deals: [], tsCount: 0 }), loading: false, error: null, refresh: vi.fn() }
+    fetchMock.mockImplementation(async (input: unknown) => {
+      const u = String(input)
+      if (u.startsWith("/api/relative-deals")) return rel()
+      if (u.startsWith("/api/tier-pricing-benchmarks")) return bench()
+      return { ok: true, status: 200, json: async () => ({ ids: [] }) }
+    })
+    render(<SniperClient />)
+  }
+
+  it("with tier-median deals listed, nothing says the floor is quiet", async () => {
+    mount(() => ({ ok: true, status: 200, json: async () => ({ deals: [row] }) }))
+    expect(await screen.findByText(/Vinicius Jr/i)).toBeTruthy()
+    expect(screen.queryByText(quiet)).toBeNull()
+    expect(screen.queryByText(widen)).toBeNull()
+  })
+
+  it("a failed tier-median read says it failed and does not conclude the floor is quiet", async () => {
+    mount(() => ({ ok: false, status: 503, json: async () => ({}) }))
+    expect(await screen.findByText(/Couldn't load relative deals/i)).toBeTruthy()
+    expect(screen.queryByText(quiet)).toBeNull()
+    expect(screen.queryByText(widen)).toBeNull()
+  })
+
+  it("an empty tier-median answer keeps the board's own empty copy, once", async () => {
+    mount(() => ({ ok: true, status: 200, json: async () => ({ deals: [] }) }))
+    expect(await screen.findByText(/No relative deals right now/i)).toBeTruthy()
+    expect(screen.queryByText(quiet)).toBeNull()
+    expect(screen.queryByText(widen)).toBeNull()
+  })
+
+  it("while the two reads are in flight the board shows as loading, not as empty", async () => {
+    let release: (v: unknown) => void = () => {}
+    const pending = new Promise((r) => { release = r })
+    mount(() => pending, () => pending)
+    const board = await screen.findByTestId("sniper-relative-board")
+    expect(board.textContent).not.toMatch(/No relative deals right now/i)
+    expect(board.textContent).not.toMatch(/No benchmarks available/i)
+    expect(screen.queryByText(quiet)).toBeNull()
+    release({ ok: true, status: 200, json: async () => ({ deals: [row], benchmarks: { RARE: { count: 12, floor: 8, median: 30 } } }) })
+    expect(await screen.findByText(/Vinicius Jr/i)).toBeTruthy()
+  })
+
+  it("MIRROR: another collection with an empty, healthy feed still reads as a quiet floor", async () => {
+    routeCollection = "nfl-all-day"
+    warm = { data: feed({ deals: [], tsCount: 0 }), loading: false, error: null, refresh: vi.fn() }
+    render(<SniperClient />)
+    expect(await screen.findByText(quiet)).toBeTruthy()
+    expect(screen.queryByTestId("sniper-relative-board")).toBeNull()
+  })
+})
+
 describe("SniperClient — the tier-benchmarks leg reports a failure as a failure (2026-11-03)", () => {
   // A failed benchmarks read used to land as `{}` and print "No benchmarks available." — a failed
   // read published as a fact; and a benchmark with a NULL floor printed "$0.00".
@@ -2560,7 +2627,34 @@ describe("SniperClient — a sort's window with no deal in it is not a quiet flo
     expect(screen.queryByTestId("sniper-sort-by-discount")).toBeNull()
   })
 
-  it("ask-priced rows (0%) are the Sale-priced FMV gate's case, not this one", async () => {
+  it("a 0% row hidden by BOTH default-on gates still gets the window's copy, not a quiet floor", async () => {
+    // Read live 2026-12-24 3:50 AM PT, All Day, Highest FMV: 191 listings, one at
+    // exactly its FMV (LOW confidence, under water after the fee). Each gate's
+    // count is taken with the other gate on, so neither named the row and the
+    // page said THE FLOOR IS QUIET / "Try widening your search".
+    routeCollection = "nfl-all-day"
+    searchParams = new URLSearchParams("sort=fmv_desc")
+    warm = {
+      data: feed({
+        deals: [
+          deal({ flowId: "905", confidence: "LOW", discount: -400, adjustedFmv: 9999, askPrice: 49999 }),
+          deal({
+            flowId: "906", confidence: "LOW", discount: 0, adjustedFmv: 69, askPrice: 69,
+            netOfFees: { feePct: 5, netIfResold: 65.55, netMarginUsd: -3.45, netMarginPct: -5, flipsNegative: true },
+          }),
+        ],
+        tsCount: 2,
+      }),
+      loading: false, error: null, refresh: vi.fn(),
+    }
+    render(<SniperClient />)
+    const copy = await screen.findByTestId("sniper-sort-window-no-deal")
+    expect(copy.textContent).toMatch(/The 2 highest-FMV listings were read and none is listed below FMV/)
+    expect(screen.queryByText("THE FLOOR IS QUIET")).toBeNull()
+    expect(screen.queryByText(/No deals match your filters/)).toBeNull()
+  })
+
+  it("an ask-priced row (0%) hidden by the Sale-priced FMV gate ALONE keeps that gate's copy", async () => {
     routeCollection = "nfl-all-day"
     searchParams = new URLSearchParams("sort=price_desc")
     warm = {

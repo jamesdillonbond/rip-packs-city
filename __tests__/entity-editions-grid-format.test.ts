@@ -55,6 +55,25 @@ describe("compareEditions", () => {
     expect(compareEditions(a, b, "alpha", subjectOf)).toBeGreaterThan(0) // "b-play" > "a-play"
     expect(compareEditions(b, a, "alpha", subjectOf)).toBeLessThan(0)
   })
+  it("alpha falls to tieOf, field by field, when two subjects are the same (a player page)", () => {
+    // Read live 2026-12-24 on a Top Shot player page: every tile's subject is the player, so
+    // A → Z compared equal strings and left the list in the FMV order it started in.
+    type T = Row & { set: string; play: string }
+    const same = () => "Tyler Kolek"
+    const tie = (e: T) => [e.set, e.play]
+    const breakout: T = { route_slug: "1", fmv_usd: 9, circulation_count: 1, set: "Breakout", play: "3 Pointer" }
+    const base: T = { route_slug: "2", fmv_usd: 1, circulation_count: 1, set: "Base Set", play: "Jump Shot" }
+    const baseAssist: T = { route_slug: "3", fmv_usd: 5, circulation_count: 1, set: "Base Set", play: "Assist" }
+    const sorted = [breakout, base, baseAssist].sort((x, y) => compareEditions(x, y, "alpha", same, tie))
+    expect(sorted.map((e) => `${e.set} / ${e.play}`)).toEqual(["Base Set / Assist", "Base Set / Jump Shot", "Breakout / 3 Pointer"])
+    // Without a tie function the old behaviour holds: equal subjects compare equal.
+    expect(compareEditions(breakout, base, "alpha", same)).toBe(0)
+    // A different subject still decides first, whatever the tie says.
+    const other = (e: T) => (e === breakout ? "Aaron" : "Zed")
+    expect(compareEditions(breakout, base, "alpha", other, tie)).toBeLessThan(0)
+    // The tie is not consulted for the other keys.
+    expect(compareEditions(breakout, base, "fmv_desc", same, tie)).toBe(base.fmv_usd! - breakout.fmv_usd!)
+  })
   it("drives a stable array sort for each key", () => {
     const rows: Row[] = [a, b, { route_slug: "c", fmv_usd: 25, circulation_count: 300, series_num: 6 }]
     const keys: EditionSortKey[] = ["fmv_desc", "circ_asc", "series_desc", "alpha"]

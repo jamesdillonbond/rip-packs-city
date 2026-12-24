@@ -1019,6 +1019,13 @@ function SniperMomentsBody() {
   // page said THE FLOOR IS QUIET while Best Discount listed four deals. Say what was read instead
   // (lib/sniper/helpers sortWindowHoldsNoDeal). Not Pinnacle: its board compares asks with recent sales.
   const sortWindowNoDeal = !isPinnacle && !feedDegraded && data != null && sortWindowHoldsNoDeal(data.deals, sortBy);
+  // 2026-12-24: Golazos has no FMV-based feed (nothing is plumbed; the route answers an empty board
+  // by design) and its board is the tier-median one below. Read live: that board listed "50+
+  // tier-median deals" and the generic empty state under it said THE FLOOR IS QUIET / "No deals
+  // match your filters. Try widening your search." about a feed that reads no listings and a
+  // filter that reaches nothing. The tier-median board has its own loading, failed and empty copy,
+  // so it owns this state whenever its own trigger (an empty Golazos feed) holds.
+  const golazosFallbackOwnsEmpty = isGolazos && data != null && data.deals.length === 0;
 
   // ── Empty-sniper diagnostic beacon (beta_feedback_inbox #402) ────────────
   // Fires once per browser session when the empty-state renders, so we can
@@ -1365,15 +1372,15 @@ function SniperMomentsBody() {
         )}
 
         {/* ── Relative-deals fallback for ASK_ONLY collections ─────────────── */}
-        {isGolazos && !loading && relativeDeals !== null && (
-          <div style={{ marginBottom: 24 }}>
+        {isGolazos && !loading && (relativeDeals !== null || golazosFallbackOwnsEmpty) && (
+          <div style={{ marginBottom: 24 }} data-testid="sniper-relative-board">
             <div className="rpc-hud" style={{ marginBottom: 12, borderColor: `${accent}66`, color: accentText(accent), fontSize: "var(--text-sm)", fontFamily: "var(--font-mono)" }}>
               DEALS BASED ON TIER MEDIAN PRICING (LIMITED SALES DATA)
             </div>
             <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 260px", gap: 16 }}>
               <div className="rpc-card" style={{ padding: 12, overflow: "auto" }}>
                 <div className="rpc-label" style={{ marginBottom: 8 }}>RELATIVE DEALS · TIER MEDIAN</div>
-                {relativeLoading ? (
+                {relativeLoading || relativeDeals === null ? (
                   <div className="rpc-skeleton" style={{ width: "100%", height: 80 }} />
                 ) : relativeFailed ? (
                   <p className="rpc-mono" style={{ color: "var(--rpc-text-muted)", fontSize: "var(--text-sm)" }}>
@@ -1460,7 +1467,11 @@ function SniperMomentsBody() {
                 <div className="rpc-label" style={{ marginBottom: 8 }}>TIER BENCHMARKS</div>
                 {benchFailed ? (
                   <p className="rpc-mono" style={{ color: "var(--rpc-text-muted)", fontSize: "var(--text-xs)" }}>Couldn&apos;t load tier benchmarks right now.</p>
-                ) : benchmarks && Object.keys(benchmarks).length > 0 ? (
+                ) : benchmarks === null ? (
+                  // Still being read (the board now shows while its two reads are in flight): a
+                  // read in flight is not "No benchmarks available."
+                  <div className="rpc-skeleton" style={{ width: "100%", height: 60 }} />
+                ) : Object.keys(benchmarks).length > 0 ? (
                   <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: "var(--font-mono)", fontSize: "var(--text-xs)" }}>
                     <thead>
                       <tr style={{ color: "var(--rpc-text-muted)" }}>
@@ -1489,7 +1500,7 @@ function SniperMomentsBody() {
           </div>
         )}
 
-        {!loading && visibleDeals.length === 0 && data && (
+        {!loading && visibleDeals.length === 0 && data && !golazosFallbackOwnsEmpty && (
           <div style={{ padding: "80px 0", display: "flex", flexDirection: "column", alignItems: "center", gap: 12, textAlign: "center" }}>
             <svg width="40" height="40" viewBox="0 0 100 100" style={{ opacity: 0.3 }}>
               <circle cx="50" cy="50" r="46" fill="none" stroke={accent} strokeWidth="4" />
