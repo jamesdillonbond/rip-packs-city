@@ -7,6 +7,7 @@
 **Legend.** ✓ live · ◐ partial (see note) · ✗ gap we could close · — not applicable (the collection has no such thing upstream, or Trevor decided against it; the note says which).
 
 > **2026-12-24:** Candy gained a collection browser (`/candy-mlb/browse`), previous / next and issue / season hops on set pages, and mirrored card art. It is the counterpart of the series pages and of Panini's `/product` index.
+> **2026-12-24:** Panini gained a browse bar on every page and a card-art products gallery (search, league, line, season, sort), and one product narrows Market, Sniper and Packs.
 > **2026-12-11 evening:** Panini also gained New Collectors (`/insights/panini-new-collectors`, the Top Shot New Collectors twin, by month), a per-username "one card away" card on the Sets tab, Set Completion on product pages and a Newest products card on the product index.
 > **2026-12-24:** UFC column re-read (six cells; it was still written as a closed archive). Gaps left: Top Owners, price alerts, Hot Floors ([ufc-strike.md](collections/ufc-strike.md)).
 >
