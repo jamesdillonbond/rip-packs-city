@@ -403,8 +403,9 @@ describe("playerPageMetadata", () => {
 })
 
 describe("Panini music and entertainment lines are not described in sports words (2026-12-24)", () => {
-  // Live that night: "(I Can't Get No) Satisfaction (Player) on Panini Blockchain. Team: The Rolling Stones."
-  // and "The Rolling Stones team on Panini Blockchain. 177 players. … Roster grid and team breakdown."
+  // Read live that night: "The Rolling Stones team on Panini Blockchain. 177 players. … Roster grid and
+  // team breakdown." A subject page called a song "(Player)". (Subject payloads carry no team today, so
+  // the "Band:" / "Franchise:" sentence below is exercised here and nowhere live yet.)
   const SPORTS_WORDS = /\b(Player|players|Team|team|Roster|roster)\b/
 
   it("a music subject takes NO noun (a song is not a player, nor an artist) and names its Band", () => {

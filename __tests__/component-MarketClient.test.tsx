@@ -529,8 +529,14 @@ describe("MarketClient — the Pinnacle empty state", () => {
     try {
       marketResponse = () => json(200, market({ listings: [], pagination: { total: 0, page: 1, limit: 50, hasMore: false } }))
       render(<MarketClient />)
-      await screen.findByText("No pin listings right now")
+      const heading = await screen.findByText("No pin listings right now")
       expect(screen.getByText(/Open Pinnacle Sniper/)).toBeTruthy()
+      // What it says the Sniper holds is what the Sniper holds: pins listed below
+      // their recent sales. A Pinnacle price is held to the pin's lowest live ask
+      // (2026-12-06), so "deals below FMV" named a board that cannot have a row.
+      const card = (heading.parentElement?.textContent ?? "").replace(/\s+/g, " ")
+      expect(card).toMatch(/pins listed below their recent sales/)
+      expect(card).not.toMatch(/FMV/)
     } finally {
       PARAMS.collection = "nba-top-shot"
     }

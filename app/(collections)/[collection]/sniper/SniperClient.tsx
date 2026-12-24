@@ -64,6 +64,9 @@ import {
   sniperStudioOptions,
   sniperHasChasers,
   sortByVerifiedFirst,
+  sniperRowId,
+  sortWindowHoldsNoDeal,
+  SNIPER_SORT_WINDOW_NOUN,
   computeSniperStats,
   trackClick,
   resolveViewUrl,
@@ -666,7 +669,11 @@ function SniperMomentsBody() {
   // ── Task 1: detect sold/delisted deals as data changes ────────────────────
   useEffect(() => {
     if (!data) return;
-    const newIds = new Set(data.deals.map((d) => d.flowId));
+    // Only a row that IS one moment can be reported sold. An edition-floor row has
+    // no moment id (`flowId: ""`); its leaving the feed is the floor moving, and
+    // every such row shared the one id "", so the first of them was the row a
+    // SOLD pill would have named.
+    const newIds = new Set(data.deals.map((d) => d.flowId).filter((id) => id !== ""));
     // 2026-11-14: only a NEW ANSWER TO THE SAME QUERY can show a sale. When the
     // filters change, the rows the new query leaves out were filtered, not sold —
     // diffing across keys printed a red SOLD pill on every one of them.
@@ -773,10 +780,10 @@ function SniperMomentsBody() {
     if (!data?.deals) return;
     const found = data.deals.find((d) => d.momentId === deepLinkMomentId);
     if (found) {
-      setHighlightedId(found.flowId);
+      setHighlightedId(sniperRowId(found));
       setDeepLinkResolved("found");
       requestAnimationFrame(() => {
-        const el = document.getElementById(`sniper-row-${found.flowId}`);
+        const el = document.getElementById(`sniper-row-${sniperRowId(found)}`);
         if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
       });
     } else {
@@ -843,13 +850,13 @@ function SniperMomentsBody() {
     // the panel. Opening row B before row A's reads answered filled B's panel with
     // A's floor and A's "other listings", and A's finish cleared B's spinner.
     const seq = ++depthSeqRef.current;
-    if (expandedFlowId === deal.flowId) {
+    if (expandedFlowId === sniperRowId(deal)) {
       depthSeqRef.current++;
       setExpandedEditionKey(null);
       setExpandedFlowId(null);
       return;
     }
-    setExpandedFlowId(deal.flowId);
+    setExpandedFlowId(sniperRowId(deal));
     setExpandedEditionKey(deal.editionKey);
     setDepthLoading(true);
     setDepthDeals([]);
@@ -914,7 +921,7 @@ function SniperMomentsBody() {
         live.setDepthDeals(
           (json.deals ?? []).filter(
             (d: SniperDeal) =>
-              d.flowId !== deal.flowId &&
+              sniperRowId(d) !== sniperRowId(deal) &&
               `${d.playerName}|${d.setName}|${d.seriesName}|${d.parallelId}` === groupKey
           )
         );
@@ -968,7 +975,7 @@ function SniperMomentsBody() {
   // effect), and always reaches a deep-linked (highlighted) deal.
   const pageKey = `${feedKey}|${search}|${showVerifiedOnly}|${afterFeesOnly}|${ownedFilter}|${boardFilterOpts.team}|${studioFilter}|${chaserOnly}|${ufcCard.active}`;
   const [pageSel, setPageSel] = useState<{ key: string; n: number }>({ key: pageKey, n: SNIPER_PAGE });
-  const highlightedIndex = highlightedId ? visibleDeals.findIndex((d) => d.flowId === highlightedId) : -1;
+  const highlightedIndex = highlightedId ? visibleDeals.findIndex((d) => sniperRowId(d) === highlightedId) : -1;
   const shownCount = Math.max(pageSel.key === pageKey ? pageSel.n : SNIPER_PAGE, highlightedIndex + 1);
   const shownDeals = visibleDeals.slice(0, shownCount);
 
@@ -1007,6 +1014,11 @@ function SniperMomentsBody() {
   // 8,053 live listings and this page said THE FLOOR IS QUIET / "Try widening your search". Say why instead.
   // Keyed on what the SERVER sent (zero deals, no failed source), never on the client filters.
   const pinnacleNoneBelowPrice = isPinnacle && !feedDegraded && data != null && data.deals.length === 0;
+  // 2026-12-24: the feed sorts before it caps, so a price / FMV / recency sort reads a WINDOW of the
+  // book. All Day's Most Expensive returned its 199 most expensive listings, none below FMV, and this
+  // page said THE FLOOR IS QUIET while Best Discount listed four deals. Say what was read instead
+  // (lib/sniper/helpers sortWindowHoldsNoDeal). Not Pinnacle: its board compares asks with recent sales.
+  const sortWindowNoDeal = !isPinnacle && !feedDegraded && data != null && sortWindowHoldsNoDeal(data.deals, sortBy);
 
   // ── Empty-sniper diagnostic beacon (beta_feedback_inbox #402) ────────────
   // Fires once per browser session when the empty-state renders, so we can
@@ -1494,6 +1506,7 @@ function SniperMomentsBody() {
                 ? SNIPER_DEGRADED_EMPTY_HEADING
                 : hiddenByVerifiedGate > 0 ? "NO SALE-PRICED DEALS RIGHT NOW"
                 : hiddenByFeeGate > 0 ? "NOTHING BEATS THE FEE RIGHT NOW"
+                : sortWindowNoDeal ? "NO DEALS AMONG THESE LISTINGS"
                 : pinnacleNoneBelowPrice ? "NO PRICE DROPS RIGHT NOW" : "THE FLOOR IS QUIET"}
             </p>
             {feedDegraded && hiddenByVerifiedGate > 0 && (
@@ -1515,6 +1528,12 @@ function SniperMomentsBody() {
                 below FMV, but once the marketplace fee comes out of a resale at FMV there is nothing
                 left — the discount does not survive the fee. You can still browse them.
               </p>
+            ) : sortWindowNoDeal ? (
+              <p className="rpc-mono" data-testid="sniper-sort-window-no-deal" style={{ color: "var(--rpc-text-muted)", maxWidth: 460, lineHeight: 1.5 }}>
+                The {data.deals.length.toLocaleString("en-US")} {SNIPER_SORT_WINDOW_NOUN[sortBy]} listing{data.deals.length === 1 ? " was" : "s were"} read
+                and none is listed below FMV. This sort reads the top of the book in that order, not every
+                listing. <strong>Best Discount</strong> reads the listings furthest below FMV.
+              </p>
             ) : pinnacleNoneBelowPrice ? (
               <p className="rpc-mono" data-testid="sniper-pinnacle-none-below-price" style={{ color: "var(--rpc-text-muted)", maxWidth: 460, lineHeight: 1.5 }}>
                 No pin is listed 10% or more below the median of its recent sales with these filters. This board
@@ -1532,6 +1551,15 @@ function SniperMomentsBody() {
                 className="rpc-btn-ghost" style={{ marginTop: 8, borderColor: `${accent}66`, color: accentText(accent) }}
               >
                 SHOW ASK-PRICED LISTINGS
+              </button>
+            )}
+            {hiddenByVerifiedGate === 0 && hiddenByFeeGate === 0 && sortWindowNoDeal && (
+              <button
+                onClick={() => setSortBy("discount")}
+                data-testid="sniper-sort-by-discount"
+                className="rpc-btn-ghost" style={{ marginTop: 8, borderColor: `${accent}66`, color: accentText(accent) }}
+              >
+                SORT BY BEST DISCOUNT
               </button>
             )}
             {hiddenByVerifiedGate === 0 && hiddenByFeeGate > 0 && (
@@ -1571,7 +1599,7 @@ function SniperMomentsBody() {
           <div className="flex flex-col gap-2">
             {shownDeals.map((deal) => {
               return (
-                <div key={`m-${deal.source}-${deal.flowId}`} role="presentation" onClick={(e) => { const t = e.target as HTMLElement; if (t.closest("a,button")) return; router.push(dealHref(deal)); }} className="rpc-card p-3 flex flex-col gap-1.5 cursor-pointer">
+                <div key={`m-${deal.source}-${sniperRowId(deal)}-${deal.listingResourceID}`} role="presentation" onClick={(e) => { const t = e.target as HTMLElement; if (t.closest("a,button")) return; router.push(dealHref(deal)); }} className="rpc-card p-3 flex flex-col gap-1.5 cursor-pointer">
                   {/* Row 1: Thumbnail + Player + Tier + Source */}
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5 min-w-0">
@@ -1804,18 +1832,18 @@ function SniperMomentsBody() {
                   );
                 })}
                 {shownDeals.map((deal) => (
-                  <React.Fragment key={`${deal.source}-${deal.flowId}-${deal.listingResourceID}`}>
+                  <React.Fragment key={`${deal.source}-${sniperRowId(deal)}-${deal.listingResourceID}`}>
                   <tr
-                    id={`sniper-row-${deal.flowId}`}
-                    className={`${holoClass(deal.tier)}${deal.flowId === highlightedId ? " ring-2" : ""}${deal.discount >= 40 ? " rpc-hot-deal" : ""}`}
-                    style={{ borderBottom: expandedFlowId === deal.flowId ? "none" : "1px solid var(--rpc-border)", transition: "background var(--transition-fast)", cursor: "pointer", ...(deal.flowId === highlightedId ? { boxShadow: `0 0 0 2px ${accent}80`, background: `${accent}12` } : {}) }}
+                    id={`sniper-row-${sniperRowId(deal)}`}
+                    className={`${holoClass(deal.tier)}${sniperRowId(deal) === highlightedId ? " ring-2" : ""}${deal.discount >= 40 ? " rpc-hot-deal" : ""}`}
+                    style={{ borderBottom: expandedFlowId === sniperRowId(deal) ? "none" : "1px solid var(--rpc-border)", transition: "background var(--transition-fast)", cursor: "pointer", ...(sniperRowId(deal) === highlightedId ? { boxShadow: `0 0 0 2px ${accent}80`, background: `${accent}12` } : {}) }}
                     // Row click is the mouse convenience. The keyboard path is the
                     // "Depth" disclosure button in the Action cell (#196): aria-expanded
                     // is not valid on a table row, and a focusable row nests links.
                     onClick={() => toggleEditionDepth(deal)}
                     onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = "var(--rpc-surface-hover)"; }}
                     // Restore the row's own tint — resetting to transparent wiped the highlighted row's.
-                    onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = deal.flowId === highlightedId ? `${accent}12` : deal.discount >= 40 ? "rgba(224,58,47,0.08)" : "transparent"; }}
+                    onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = sniperRowId(deal) === highlightedId ? `${accent}12` : deal.discount >= 40 ? "rgba(224,58,47,0.08)" : "transparent"; }}
                   >
                     {/* Moment info */}
                     <td style={{ padding: "8px 4px 8px 10px", maxWidth: 360 }}>
@@ -2113,17 +2141,17 @@ function SniperMomentsBody() {
                           type="button"
                           data-testid="sniper-depth-toggle"
                           onClick={() => toggleEditionDepth(deal)}
-                          aria-expanded={expandedFlowId === deal.flowId}
+                          aria-expanded={expandedFlowId === sniperRowId(deal)}
                           aria-label={`${deal.playerName} — show edition depth`}
                           style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "var(--font-mono)", fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)", textDecoration: "underline" }}
                         >
-                          Depth {expandedFlowId === deal.flowId ? "▾" : "›"}
+                          Depth {expandedFlowId === sniperRowId(deal) ? "▾" : "›"}
                         </button>
                       </div>
                     </td>
                   </tr>
                   {/* Task 2: Edition depth panel */}
-                  {expandedFlowId === deal.flowId && (
+                  {expandedFlowId === sniperRowId(deal) && (
                     <tr style={{ borderBottom: "1px solid var(--rpc-border)", background: "var(--rpc-surface)" }}>
                       <td colSpan={8} style={{ padding: "8px 16px" }}>
                         {depthLoading ? (
@@ -2210,8 +2238,8 @@ function SniperMomentsBody() {
                                     edition (known-issues #146), so the count names its scope. */}
                                   {depthDeals.length} OTHER LISTING{depthDeals.length !== 1 ? "S" : ""} IN THE LIVE FEED FOR {deal.playerName} — {deal.setName}
                                 </div>
-                                {[...depthDeals].sort((a, b) => a.askPrice - b.askPrice).map((dd) => (
-                                  <div key={dd.flowId} className="flex items-center gap-4" style={{ fontSize: "var(--text-xs)", fontFamily: "var(--font-mono)", padding: "4px 0" }}>
+                                {[...depthDeals].sort((a, b) => a.askPrice - b.askPrice).map((dd, ddIndex) => (
+                                  <div key={`${sniperRowId(dd, ddIndex)}-${dd.listingResourceID}`} className="flex items-center gap-4" style={{ fontSize: "var(--text-xs)", fontFamily: "var(--font-mono)", padding: "4px 0" }}>
                                     <span style={{ color: "var(--rpc-text-secondary)", minWidth: 60 }}>#{dd.serial}</span>
                                     <span style={{ color: "var(--rpc-text-primary)", fontWeight: 600, minWidth: 70 }}>${fmt(dd.askPrice)}</span>
                                     <span style={{ color: dd.discount >= 15 ? "var(--rpc-success-text)" : "var(--rpc-text-muted)", minWidth: 60 }}>

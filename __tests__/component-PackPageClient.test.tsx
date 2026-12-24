@@ -275,6 +275,19 @@ describe("PackPageClient — filters, quick toggles, sort, price range", () => {
     expect(container.textContent).not.toContain("Sorted cheapest pack first")
   })
 
+  it("names the dollar-margin sort for what it orders by (2026-12-24)", () => {
+    // `pack_ev_dollar_desc` orders by gross EV MINUS the ask. Labelled "Pack EV ($)"
+    // it read as "highest EV first" and led with a $12.91-EV pack over a $179.98 one.
+    warm.packs = { data: { rows: [apiRow()], total: 1 }, loading: false, error: null }
+    const { container } = render(<PackPageClient {...baseProps} />)
+    const option = container.querySelector('select option[value="pack_ev_dollar_desc"]')!
+    expect(option.textContent).toBe("EV margin ($)")
+    const labels = Array.from(container.querySelectorAll("select option")).map((o) => o.textContent)
+    expect(labels).not.toContain("Pack EV ($)")
+    // Each label is used once: two options that read the same cannot be told apart.
+    expect(new Set(labels).size).toBe(labels.length)
+  })
+
   it("selecting a tier chip and typing in the search box exercise the filter controls", () => {
     warm.packs = { data: { rows: [apiRow()], total: 1 }, loading: false, error: null }
     const { getByText, getByPlaceholderText, container } = render(<PackPageClient {...baseProps} />)

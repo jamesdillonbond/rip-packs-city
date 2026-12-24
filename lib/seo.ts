@@ -1431,9 +1431,10 @@ export function playerPageMetadata(
   collectionUrlSlug: string,
   playerSlug: string,
   // The Panini page's label set (lib/panini/label-set.ts). 2026-12-24: on Panini's
-  // music and entertainment lines the description read "(I Can't Get No)
-  // Satisfaction (Player) on Panini Blockchain. Team: The Rolling Stones." A music
-  // subject may be a song, an album or a tour, so it takes no noun at all.
+  // music and entertainment lines the description called a song "(Player)". A music
+  // subject may be a song, an album or a tour, so it takes no noun at all. (The
+  // "Band:" / "Franchise:" sentence is for a payload that carries a team; today's
+  // carries none for these subjects.)
   labelSet?: "sports" | "entertainment" | "music" | null,
 ): Metadata {
   const collectionLabel = ownMeta(COLLECTION_DISPLAY_NAMES, collectionUrlSlug) ?? "Flow"
@@ -1754,11 +1755,12 @@ export function editionJsonLd(
 // `labelSet` (2026-12-24) is the Panini page's label set (lib/panini/label-set.ts).
 // Panini files every card subject under `player_name`, and on its music and
 // entertainment lines that subject is a song, an album, a tour or a character:
-// live on 12-24, 1,962 editions across 312 such "players" published
-// `Person` + `affiliation: { "@type": "SportsTeam", name: "The Rolling Stones" }`
-// (one of them is "(I Can't Get No) Satisfaction"). A music subject is a `Thing`
-// (the registry cannot tell a song from a band member — a NAME is not a PERSON),
-// and neither line carries the sports affiliation. Absent / "sports" = unchanged.
+// on 12-24 the 177 music subjects (one is "(I Can't Get No) Satisfaction") were
+// each published as a `Person`. A music subject is a `Thing` (the registry cannot
+// tell a song from a band member — a NAME is not a PERSON). Neither line may carry
+// the sports affiliation; that guard is DEFENSIVE — get_player_detail returns no
+// `team` for these subjects today (8 of 8 read live), so no page ever printed one.
+// Absent / "sports" = unchanged.
 export function playerJsonLd(
   detail: Payload,
   collectionUrlSlug: string,

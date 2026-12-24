@@ -9,9 +9,11 @@ import { publishedCollections } from "@/lib/collections"
 // holds the franchise.
 //
 // 2026-12-24: Panini is a MIXED catalogue and its page already knows which line
-// a subject is on (lib/panini/label-set.ts → `labelSet`). Live that night, 312
-// music / entertainment "players" (songs, albums, tours, characters) published
-// Person + a SportsTeam affiliation; the builder now takes the label set.
+// a subject is on (lib/panini/label-set.ts → `labelSet`). That night the 177
+// music "players" (songs, albums, tours and four band members) were each a
+// Person; the builder now takes the label set. The affiliation cases below pin a
+// DEFENSIVE guard: the live payload carries no `team` for these subjects, so no
+// page printed a SportsTeam for them — the test supplies one to prove none would.
 //
 // ⚠ Not covered here, and still open: Candy is mixed too (sport lines beside DC,
 // WWE …) and nothing in its player payload says which kind a subject is. That

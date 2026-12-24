@@ -318,6 +318,66 @@ export function countHiddenByFeeGate(
   return withoutGate - withGate;
 }
 
+// What a sort's window is, in words: the feed sorts BEFORE it caps (R127,
+// 2026-10-15), so every sort but Best Discount reads the top of the book IN
+// THAT ORDER, not every listing.
+export const SNIPER_SORT_WINDOW_NOUN: Record<string, string> = {
+  listed_desc: "newest",
+  price_asc: "cheapest",
+  price_desc: "most expensive",
+  fmv_desc: "highest-FMV",
+  serial_asc: "lowest-serial",
+};
+
+// True when the feed answered with listings and NOT ONE of them is at or below
+// its FMV, under a sort that only reads a window of the book.
+//
+// Read live 2026-12-24 on All Day: Most Expensive returned the 199 most
+// expensive listings, none below FMV, and the page said THE FLOOR IS QUIET /
+// "No deals match your filters. Try widening your search." while Best Discount
+// listed four deals. The floor was not quiet and no filter was the reason: the
+// sort had picked a window with no deal in it. An empty state may only conclude
+// from what was read, so this names the window and the sort that reads deals.
+//
+// Keyed on what the SERVER sent, never on the client filters. A 0% row (an
+// ask-priced FMV) is not this case: the Sale-priced FMV gate's own empty state
+// already names it. Best Discount reads the listings furthest below FMV, so an
+// empty answer there IS "nothing is below FMV".
+export function sortWindowHoldsNoDeal(deals: Pick<SniperDeal, "discount" | "source">[], sortBy: string): boolean {
+  if (sortBy === "discount") return false;
+  if (!(sortBy in SNIPER_SORT_WINDOW_NOUN)) return false;
+  if (deals.length === 0) return false;
+  return !deals.some((d) => isAsksBoardRow(d) || d.discount >= 0);
+}
+
+// A row's identity on the board: its React key, its DOM id, the row a Depth
+// panel belongs to and the row a deep link highlights.
+//
+// `flowId` alone is NOT one. Top Shot's edition-floor rows (the bulk of its
+// board: 1,000 of 1,011 rows read live 2026-12-24) carry `flowId: ""` and no
+// listing id, because they describe an edition's lowest ask, not one moment. Every one of them keyed as
+// "topshot--null", so React could not tell them apart: picking Cheapest First
+// or Most Expensive left the table in its old order (rows were patched in
+// place by position, new ones appended), and opening Depth on one row opened
+// it on every floor row with the first row's numbers.
+//
+// A row with a moment id keeps it (so `?highlight=<flowId>` still matches);
+// one without is identified by what it IS: its edition, then its moment/listing
+// fields. `index` is the last resort only — a caller that has it passes it so
+// two rows the feed gave no identity at all still differ.
+export function sniperRowId(
+  d: Pick<SniperDeal, "flowId" | "editionKey" | "momentId" | "source"> & { listingResourceID?: string | null },
+  index?: number,
+): string {
+  const flow = (d.flowId ?? "").trim();
+  if (flow) return flow;
+  const edition = (d.editionKey ?? "").trim() || (d.momentId ?? "").trim();
+  if (edition) return `ed:${d.source ?? ""}:${edition}`;
+  const listing = (d.listingResourceID ?? "").trim();
+  if (listing) return `l:${d.source ?? ""}:${listing}`;
+  return `row:${d.source ?? ""}:${index ?? 0}`;
+}
+
 // Stable demotion of thin/low-confidence deals below verified ones, so real
 // deals lead when the Verified-only toggle is off. Returns a NEW sorted array
 // (Array.prototype.sort is stable, so within each group the input order — the

@@ -2409,3 +2409,166 @@ describe("SniperClient — the sniper-filter-applied beacon counts CHANGES, not 
     })
   })
 })
+
+describe("SniperClient — a row is itself, even with no moment id (2026-12-24)", () => {
+  // ⚠ SHAPED LIKE THE LIVE FEED. Top Shot's edition-floor rows describe an
+  // edition's lowest ask, not one moment: `flowId: ""`, no listing id, and
+  // `momentId` = `editionKey` = "<set>:<play>". Read live 2026-12-24, 1,000 of
+  // 1,011 rows were this shape and every one keyed as "topshot--null". React
+  // could not tell them apart, so on the live page:
+  //   · Cheapest First / Most Expensive left the table in its old order — the
+  //     feed answered sorted and the rows on screen did not move;
+  //   · Depth on one row opened it on every floor row (37 of 38), each showing
+  //     the first row's numbers;
+  //   · 37 of 38 rows shared the DOM id "sniper-row-".
+  const floorRow = (editionKey: string, playerName: string, askPrice: number) =>
+    deal({
+      flowId: "",
+      momentId: editionKey,
+      editionKey,
+      playerName,
+      serial: 0,
+      askPrice,
+      baseFmv: askPrice * 2,
+      adjustedFmv: askPrice * 2,
+      discount: 50,
+      listingResourceID: null,
+    })
+  const A = () => floorRow("282:9603", "Ajay Mitchell", 1)
+  const B = () => floorRow("124:4695", "Nolan Traore", 2)
+  const C = () => floorRow("218:7810", "De'Andre Hunter", 3)
+  const NAMES = ["Ajay Mitchell", "Nolan Traore", "De'Andre Hunter"]
+  const rows = () => Array.from(document.querySelectorAll('tr[id^="sniper-row-"]')) as HTMLElement[]
+
+  it("gives every row its own DOM id", async () => {
+    warm = { data: feed({ deals: [A(), B(), C()], tsCount: 3 }), loading: false, error: null, refresh: vi.fn() }
+    render(<SniperClient />)
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    const ids = rows().map((r) => r.id)
+    expect(new Set(ids).size, `row ids: ${ids.join(", ")}`).toBe(3)
+    expect(ids).not.toContain("sniper-row-")
+  })
+
+  it("shows a new answer in the order the feed gave it (a sort re-orders the table)", async () => {
+    // ⚠ THE FIRST ROW MUST CHANGE KEY, or this proves nothing. While every row in
+    // a position keeps its key, React patches rows in place and a shared key is
+    // harmless; the live defect needs the head of the list to differ between
+    // answers (a moment row first in one sort, a floor row first in the next).
+    // React then matches by key, finds ONE fiber for the shared key, and leaves
+    // the other old rows on screen while appending new ones beside them. A first
+    // draft without the moment row passed against the defect.
+    const M = () => deal({ flowId: "111", playerName: "Damian Lillard", askPrice: 25 })
+    const names = () => rows().map((r) => ["Damian Lillard", ...NAMES].find((n) => (r.textContent ?? "").includes(n)) ?? "?")
+    warm = { data: feed({ deals: [M(), A(), B(), C()], tsCount: 4 }), loading: false, error: null, refresh: vi.fn() }
+    const { rerender } = render(<SniperClient />)
+    await waitFor(() => expect(names()).toEqual(["Damian Lillard", "Ajay Mitchell", "Nolan Traore", "De'Andre Hunter"]))
+
+    // The same four rows, cheapest first — what `sortBy=price_asc` returns.
+    warm = { data: feed({ deals: [A(), B(), C(), M()], tsCount: 4 }), loading: false, error: null, refresh: vi.fn() }
+    rerender(<SniperClient />)
+    await waitFor(() => expect(names()).toEqual(["Ajay Mitchell", "Nolan Traore", "De'Andre Hunter", "Damian Lillard"]))
+    // Rows were moved, not appended beside stale ones.
+    expect(rows()).toHaveLength(4)
+  })
+
+  it("opens Depth on the row that was asked, and on no other", async () => {
+    warm = { data: feed({ deals: [A(), B(), C()], tsCount: 3 }), loading: false, error: null, refresh: vi.fn() }
+    render(<SniperClient />)
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    const toggles = () => Array.from(document.querySelectorAll('[data-testid="sniper-depth-toggle"]')) as HTMLElement[]
+    expect(toggles()).toHaveLength(3)
+
+    fireEvent.click(toggles()[1])
+    await waitFor(() => expect(toggles()[1].getAttribute("aria-expanded")).toBe("true"))
+    expect(toggles().map((t) => t.getAttribute("aria-expanded"))).toEqual(["false", "true", "false"])
+  })
+
+  it("does not report an edition-floor row SOLD when it leaves the answer", async () => {
+    // A SOLD pill is a claim about one moment. A floor row leaving the feed is the
+    // floor moving; and since every floor row shared the id "", the pill would
+    // have named whichever of them came first.
+    warm = { data: feed({ deals: [A(), B(), deal()], tsCount: 3 }), loading: false, error: null, refresh: vi.fn() }
+    const { rerender } = render(<SniperClient />)
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    warm = { data: feed({ deals: [deal()], tsCount: 1 }), loading: false, error: null, refresh: vi.fn() }
+    rerender(<SniperClient />)
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    expect(screen.queryAllByText(/JUST SOLD|^SOLD$/i)).toHaveLength(0)
+  })
+})
+
+describe("SniperClient — a sort's window with no deal in it is not a quiet floor (2026-12-24)", () => {
+  // The feed sorts BEFORE it caps (R127), so every sort but Best Discount reads the
+  // top of the book in that order. Read live on All Day: Most Expensive answered
+  // with its 199 most expensive listings, none below FMV, and the page said THE
+  // FLOOR IS QUIET / "No deals match your filters. Try widening your search."
+  // while Best Discount listed four deals.
+  const aboveFmv = (flowId: string, askPrice: number) =>
+    deal({ flowId, askPrice, baseFmv: askPrice / 2, adjustedFmv: askPrice / 2, discount: -100 })
+  const window3 = () => feed({ deals: [aboveFmv("901", 5000), aboveFmv("902", 900), aboveFmv("903", 400)], tsCount: 3 })
+
+  it("names the window and the sort that reads deals, and does NOT say the floor is quiet", async () => {
+    routeCollection = "nfl-all-day"
+    searchParams = new URLSearchParams("sort=price_desc")
+    warm = { data: window3(), loading: false, error: null, refresh: vi.fn() }
+    render(<SniperClient />)
+    const note = await screen.findByTestId("sniper-sort-window-no-deal")
+    const text = (note.textContent ?? "").replace(/\s+/g, " ")
+    expect(text).toMatch(/The 3 most expensive listings were read and none is listed below FMV/)
+    expect(text).toMatch(/Best Discount/)
+    expect(screen.getByText("NO DEALS AMONG THESE LISTINGS")).toBeTruthy()
+    // The absence of the false claims, not just the presence of the true one.
+    expect(screen.queryByText("THE FLOOR IS QUIET")).toBeNull()
+    expect(screen.queryByText(/No deals match your filters/)).toBeNull()
+  })
+
+  it("its button re-requests the feed sorted by Best Discount", async () => {
+    routeCollection = "nfl-all-day"
+    searchParams = new URLSearchParams("sort=price_desc")
+    warm = { data: window3(), loading: false, error: null, refresh: vi.fn() }
+    render(<SniperClient />)
+    fireEvent.click(await screen.findByTestId("sniper-sort-by-discount"))
+    await waitFor(() => expect(warmKeys[warmKeys.length - 1]).toMatch(/sortBy=discount/))
+  })
+
+  it("Best Discount with nothing below FMV IS a quiet floor — the mirror direction", async () => {
+    routeCollection = "nfl-all-day"
+    searchParams = new URLSearchParams("sort=discount")
+    warm = { data: window3(), loading: false, error: null, refresh: vi.fn() }
+    render(<SniperClient />)
+    await screen.findByText("THE FLOOR IS QUIET")
+    expect(screen.queryByTestId("sniper-sort-window-no-deal")).toBeNull()
+    expect(screen.queryByTestId("sniper-sort-by-discount")).toBeNull()
+  })
+
+  it("an answer with no listings at all keeps the quiet-floor line", async () => {
+    routeCollection = "nfl-all-day"
+    searchParams = new URLSearchParams("sort=price_desc")
+    warm = { data: feed({ deals: [], tsCount: 0 }), loading: false, error: null, refresh: vi.fn() }
+    render(<SniperClient />)
+    await screen.findByText("THE FLOOR IS QUIET")
+    expect(screen.queryByTestId("sniper-sort-window-no-deal")).toBeNull()
+  })
+
+  it("a failed read keeps the failure copy, whatever the sort", async () => {
+    routeCollection = "nfl-all-day"
+    searchParams = new URLSearchParams("sort=price_desc")
+    warm = { data: { ...window3(), sourcesFailed: ["allday-deals-rpc"] }, loading: false, error: null, refresh: vi.fn() }
+    render(<SniperClient />)
+    await waitFor(() => expect(screen.queryByText("THE FLOOR IS QUIET")).toBeNull())
+    expect(screen.queryByTestId("sniper-sort-window-no-deal")).toBeNull()
+    expect(screen.queryByTestId("sniper-sort-by-discount")).toBeNull()
+  })
+
+  it("ask-priced rows (0%) are the Sale-priced FMV gate's case, not this one", async () => {
+    routeCollection = "nfl-all-day"
+    searchParams = new URLSearchParams("sort=price_desc")
+    warm = {
+      data: feed({ deals: [deal({ flowId: "904", confidence: "ASK_ONLY", discount: 0, adjustedFmv: 25, askPrice: 25 })], tsCount: 1 }),
+      loading: false, error: null, refresh: vi.fn(),
+    }
+    render(<SniperClient />)
+    await screen.findByText("NO SALE-PRICED DEALS RIGHT NOW")
+    expect(screen.queryByTestId("sniper-sort-window-no-deal")).toBeNull()
+  })
+})

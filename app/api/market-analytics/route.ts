@@ -155,11 +155,11 @@ export async function GET(req: NextRequest) {
     // must NOT be listed, or "we could not load this" would replace a true
     // "there is none" — the same defect pointed the other way.
     //
-    // ⚠ HALF THE FIX, stated rather than implied. This makes the failure
-    // OBSERVABLE; it does not yet change what the reader sees. The client still
-    // renders an errored panel as an empty one, because its per-panel copy needs
-    // a panel-by-panel reading of which empty states CONCLUDE ("no top sales")
-    // versus merely omit. Filed with the panel list rather than guessed at.
+    // The client reads this list per panel: `panelFailed(md, key)` in
+    // CollectionAnalyticsClient.tsx renders "Couldn't load this panel" for a
+    // key named here and keeps the true empty state for one that is not. (This
+    // comment said "half the fix — the client still renders an errored panel as
+    // an empty one" until 2026-12-24; the client half has since shipped.)
     const degraded: string[] = []
     function panel(key: string, res: { data?: unknown; error?: unknown } | null | undefined): unknown[] {
       const err = res?.error as { message?: string } | null | undefined

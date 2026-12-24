@@ -43,7 +43,11 @@ const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: 'display_price_asc', label: 'Cheapest pack ($)' },
   { key: 'value_ratio_desc', label: 'Value ratio' },
   { key: 'ev_margin_pct_desc', label: 'EV margin %' },
-  { key: 'pack_ev_dollar_desc', label: 'Pack EV ($)' },
+  // 'EV margin ($)', not 'Pack EV ($)': this key orders by packEvDollar, which is
+  // gross EV MINUS the secondary ask. Under the old label the list led with a
+  // $12.91-EV pack while a $179.98-EV pack sat far below (read live 2026-12-24).
+  // The table's ACTUAL EV column header sorts by EV itself.
+  { key: 'pack_ev_dollar_desc', label: 'EV margin ($)' },
   { key: 'grail_premium_desc', label: 'Grail premium (lottery shape)' },
   { key: 'retail_price_asc', label: 'Retail price (low→high)' },
   { key: 'pool_depletion_pct_desc', label: 'Pool depletion (high→low)' },

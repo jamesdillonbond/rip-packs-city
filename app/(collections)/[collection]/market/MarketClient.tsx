@@ -1325,7 +1325,9 @@ function EmptyState({ collectionId, thinVolume, filtersActive = false }: { colle
   // per render with a fresh direct-chain floor_ask), so it normally shows every
   // priced edition. This empty state is the fallback for when no renders carry a
   // maintained floor / the upstream is briefly unavailable — point to Sniper
-  // (serial-level deals below FMV) + the Packs sub-view rather than a bare "no listings".
+  // (pins listed below their recent sales — a Pinnacle price is held to the pin's
+  // lowest live ask, so nothing there is "below FMV"; 2026-12-06) + the Packs
+  // sub-view rather than a bare "no listings".
   // ⚠ With a filter or search on, an empty page says nothing about the market:
   // "No Disney Pinnacle pins are listed" was a false conclusion from a search
   // that simply matched nothing (2026-09-27 live sweep). Say what is true.
@@ -1344,9 +1346,9 @@ function EmptyState({ collectionId, thinVolume, filtersActive = false }: { colle
         <div style={{ fontSize: 32, color: "var(--rpc-text-muted)" }}>✨</div>
         <div className="rpc-heading" style={{ fontSize: 16 }}>No pin listings right now</div>
         <div className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-muted)", maxWidth: 500, lineHeight: 1.7 }}>
-          No Disney Pinnacle pins are listed at the moment. Check the <strong>Sniper</strong> tab for render-keyed
-          deals below FMV and the <strong>Packs</strong> sub-view above for pack EV — or come back shortly as new
-          listings land.
+          No Disney Pinnacle pins are listed at the moment. Check the <strong>Sniper</strong> tab for pins
+          listed below their recent sales and the <strong>Packs</strong> sub-view above for pack EV — or come back
+          shortly as new listings land.
         </div>
         <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
           <Link href={`/${collectionId}/sniper`} className="rpc-chip" style={{ color: "var(--rpc-accent, var(--rpc-red))" }}>
