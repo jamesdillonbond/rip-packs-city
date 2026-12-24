@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 2:28 PM PT — ✨ CODE — NFL All Day: last game week's top lines on the overview, a link from every team page, a false "packs dropping" line removed, and more patience for a cold wallet lookup
+
+- **Overview strip (Trevor, 1:55 PM PT "Keep going"):** three best offensive and three best defensive lines of the latest game week among players who have All Day Moments, each with his cheapest live ask, linking the player and `/insights/allday-big-weeks`. `fetchWeekTopLines` in `lib/insights/nfl-weeks-board.ts`; three small reads (92 buffers for the ranked one). It hides 16 days after the last game, so it leaves by itself in the offseason; a failed read renders nothing.
+- **Team pages:** "<team> players in the last game week" opens the board on that team. The box scores spell Washington WSH, RPC spells it WAS; the board's search now finds either.
+- **False copy fixed:** the All Day overview's About panel said packs were "dropping alongside the NFL season" and headed a paragraph "Intelligence for Every Drop". Issuance ended May 13, 2026.
+- **Wallet lookup:** the first read of a wallet after a quiet spell is 1,400 index pages from disk (4.2 s for 3,823 Moments; the slowest seen was 19 s against a 15 s bound). The bound is 25 s, the route's limit 45 s, and the page says a first look can take up to 25 seconds.
+- **Checks:** tsc, ci:guards, lint ratchet, component coverage and 63 related tests pass. Three pin tests that were red while another session's code push was pending are green on the merged tree.
+- **Revert:** `git revert` "All Day overview: last game week's top lines". No DB change.
+
 ### 2026-12-24 · 2:24 PM PT — 🩹 CODE — the Analytics pack summary no longer answers an error after a quiet hour (my own 1:04 PM flaw, fixed before it bit), and the liquidity panel keeps its answer the same way (Claude Code cloud, evening-audit thread, Trevor "Keep going" 11:08 AM)
 
 - **The flaw.** The 1:04 PM pack summary (entry below) answered 500 when its kept answer was more than an hour old. `unstable_cache` hands a kept value back at once however old it is and refreshes behind the request (read from its source at 1:26 PM), so the first Analytics visitor after any quiet hour would have been told the pack panel failed, and so would every request for the 6 to 20 s until the background read landed. **Nobody hit it:** the kept answer was read at 1:09 PM and other sessions' deploys refreshed it inside the hour; no "kept answer is … old" line exists in the route's logs.
