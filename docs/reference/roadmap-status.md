@@ -247,6 +247,30 @@ Done 10-15 → 10-17 (Claude Code cloud, session_014vWuubmVKLyyyMQAwWzT2W; Trevo
 - ❓ **Needs Trevor:** how the 2026-27 Yearbook / Blue Chip / Squad Goals leaderboards are scored. RPC will not publish its own rank as Top Shot's. The board worth building is "cost to climb into the top N", and it needs the official scoring.
 - **Tracked since 2026-10-19:** `editions.autographed_at` (from Atlas `autographedAt`, swept daily by pg_cron `rpc-autograph-sweep`; 236 Top Shot + 226 All Day signed editions at the census). Partner-athlete status itself is still not stored: Atlas's `activePartnerAthlete` flag marks only 4 players and is not the signer list. Research: [autographs-topshot-allday-2026-10-19.md](../research/autographs-topshot-allday-2026-10-19.md). **Not tracked yet:** Constellations trade-ins burn older-season Rares that the index does not walk (Dune-era sets), so holder counts there lag.
 
+## ⭐ NEW 2026-12-24 — DEMAND RE-READ, PT weeks 12-06 → 12-12 and 12-13 → 12-19 (`scripts/demand-read.sql` unchanged, params 12-06 08:00 → 12-13 08:00 → 12-20 08:00 UTC; Claude Code cloud, autonomous pass, ~1:45 AM PT). Measurement only, nothing changed.
+
+Dated samples. The two columns to its left are the 12-06 block's, by the same script.
+
+| PT week | 11-22 → 11-28 | 11-29 → 12-05 | 12-06 → 12-12 | 12-13 → 12-19 |
+|---|---:|---:|---:|---:|
+| Engaged browsers (script) | 45 | 78 (156 with Meta's agent) | 174 | 114 |
+| External signed-in members | 11 | 12 | 28 | 24 |
+| Signups (minus internal) | 2 | 3 | 9 | 5 |
+| Visits: direct / Google / ChatGPT / X / email | 264 / 18 / 20 / 2 / 4 | 591 / 26 / 17 / 7 / 4 | 495 / 81 / 24 / 18 / 9 | 1,565 / 20 / 23 / 16 / 16 |
+| Concierge human messages (sessions) | 0 (0) | 4 (3) | 8 (7) | 1 (1) |
+| Wallet look-ups (browsers) | | | 48 (19) | 28 (16) |
+| Sign-in clicks, non-bot, all surfaces | | | 15 | 12 |
+| Magic links requested | | | 18 | 15 |
+| Challenge cases created / completed | | | 13 / 12 | 8 / 5 |
+| Crawler-burst visits excluded | | | 366 | 3,189 |
+
+- **Signed-in members roughly doubled and held:** 12 → 28 → 24. The 12-12 → 12-14 Blazers Legends challenge sits across both weeks (13 and 8 cases created).
+- **Read the 12-13 week's "direct" with care.** 1,565 direct visits, 1,498 of them one page, beside 3,189 visits the crawler rule already excluded: the drip is back and part of it is under the rule's thresholds. "Engaged browsers" (114) is the number to carry, not browsers (1,565).
+- **Google: 81 visits in the 12-06 week (77 one-page), 20 in the 12-13 week (all one-page). By PT day it is a five-day dip, not a level change:** 11 to 20 a day from 12-09 through 12-13, then 2, 0, 0, 1, 0 from 12-14 through 12-18, then 7, 8, 7, 12, 18 from 12-19 through 12-23. Landings are mostly edition pages (Panini 27 and Top Shot 13 of the 81), one browser each. Cause not established: 12-18 is the day the fleet went dark, and the `robots.txt` change of 12-13 only disallowed Panini `?username=` pages. It needs the Search Console read (owed since 10-28, #66) before anyone calls it a ranking move; a crawler presenting a Google referrer would look the same in this table.
+- `client_error` events: 7, then 1. First-run tour shown / ended: 9 / 9, then 5 / 4. `sign-in-code`: 15, then 8. `dashboard-wallet-save`: 6, then 3. `new-on-rpc` shown / clicked: 81 / 2, then 62 / 1.
+- Alerts that are active with no linked channel: 0 members (the 11-30 fix holds).
+- **Still owed from the 12-06 block** (outcome fields, not counts, so this script does not answer them): `sign-in-code` outcomes, the `first-run-tour-ended` `at` distribution, `dashboard-wallet-save` outcomes against accounts with no wallet. The 12-23 evening audit read the 30-day sign-up funnel (handoff `docs/handoff-2026-12-23-evening-full-audit.md`, "QA").
+
 ## ⭐ NEW 2026-11-30 — TWO-WEEK ACTIVITY + CONCIERGE REVIEW (PT weeks 11-15..11-22 and 11-22..11-29, `scripts/demand-read.sql` unchanged; Claude Code cloud) and the fixes Trevor approved ("do all except 4-6")
 
 | PT week | 11-15 → 11-22 | **11-22 → 11-29** |
