@@ -18,7 +18,7 @@ import { readFileSync } from "node:fs"
 // footer's half of that contract: the link list must track the flag, in BOTH
 // directions.
 
-import SiteFooter from "@/components/SiteFooter"
+import SiteFooter, { footerCopyrightYear } from "@/components/SiteFooter"
 import { CANDY_MLB_PUBLIC, PANINI_PUBLIC } from "@/lib/launch-flags"
 import { listedCollections, publishedChainsBadge } from "@/lib/collections"
 import { stripComments } from "../scripts/lib/strip-comments.mjs"
@@ -164,5 +164,25 @@ describe("SiteFooter — credits Top Shot as the source of Top Shot data", () =>
     const text = (getByTestId("footer-source-credit").textContent ?? "").replace(/\s+/g, " ")
     expect(text).toMatch(/not affiliated with or endorsed by NBA Top Shot or Dapper Labs/)
     expect(text).toMatch(/estimates are Rip Packs City.s own/)
+  })
+})
+
+// 2026-12-23: the strip said a literal "© 2026", which would have been a year
+// stale on every page from January 1.
+describe("SiteFooter — the copyright year is read from the clock", () => {
+  it("follows the year, and rolls over at midnight Pacific rather than midnight UTC", () => {
+    expect(footerCopyrightYear(new Date("2027-06-01T12:00:00Z"))).toBe("2027")
+    // 7:00 PM PT on Dec 31 2026 is already 2027 in UTC.
+    expect(footerCopyrightYear(new Date("2027-01-01T03:00:00Z"))).toBe("2026")
+    expect(footerCopyrightYear(new Date("2027-01-01T08:00:00Z"))).toBe("2027")
+  })
+
+  it("renders the current year and carries no literal year in source", () => {
+    const { container } = render(<SiteFooter />)
+    const strip = container.querySelector(".rpc-footer-bottom")?.textContent ?? ""
+    expect(strip).toContain(`\u00a9 ${footerCopyrightYear()} RIP PACKS CITY`)
+    const src = stripComments(readFileSync("components/SiteFooter.tsx", "utf8"))
+    expect(src).not.toMatch(/&copy;\s*20\d\d/)
+    expect(src).not.toMatch(/\u00a9\s*20\d\d/)
   })
 })

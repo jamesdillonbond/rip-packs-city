@@ -44,6 +44,11 @@ const FOOTER_LINK_STYLE: React.CSSProperties = {
   lineHeight: 1.9,
 };
 
+/** The copyright year, in Pacific time (the business's zone, not the server's UTC). */
+export function footerCopyrightYear(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", year: "numeric" }).format(now);
+}
+
 export default function SiteFooter() {
   // Public per-collection front doors — derived from the registry so a newly
   // published collection appears automatically.
@@ -223,7 +228,12 @@ export default function SiteFooter() {
           letterSpacing: "0.1em",
         }}
       >
-        <span>&copy; 2026 RIP PACKS CITY</span>
+        {/* 2026-12-23: the year is read at render, in Pacific time. It was the
+            literal 2026, which would have been a year stale on January 1.
+            suppressHydrationWarning: the home page hydrates this footer, and a
+            page cached before midnight would otherwise disagree with the
+            browser for one render. */}
+        <span suppressHydrationWarning>&copy; {footerCopyrightYear()} RIP PACKS CITY</span>
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
           <Link href="/about" style={{ color: "var(--rpc-text-secondary)", textDecoration: "none" }}>ABOUT</Link>
           {/* HELP (2026-10-24): FAQ + the contact email, which until then lived
