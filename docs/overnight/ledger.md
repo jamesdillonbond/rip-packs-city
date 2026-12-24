@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 11:21 AM PT — 🗄 DB + ⚡ code — MFL: squad value by day, promotions and relegations, Clubs and Packs in the sitemap (Claude cloud, attended: Trevor "Do it all", 11:06 AM PT)
+
+- **Applied 11:09 AM PT:** `20261224190922_audit_20261224_mfl_squad_value_daily_and_division_moves` — table `mfl_squad_value_daily` (one row per squad per Pacific day, ~4,400 a day, RLS on), `mfl_squad_values_apply` and `get_mfl_division_moves` (service role only; anon has no EXECUTE).
+- **Code (follows as its own commit):** the daily `mfl-club-catalog` run also records every squad's estimate, priced by the Binder's own function (`lib/flow-items/mfl-squad-value.ts`); "Squad value by day" in the Binder; "Promoted and relegated" in the Clubs section and on Club pages; sitemap segment 10 gains the Clubs, Packs and Sales sections and 70 Pack type pages.
+- **Cost:** the first shape of the squad query took 55 s and 1.25M buffers on production (one index probe per Player); MATERIALIZED lists took 6 s and 8.3k buffers.
+- **Revert:** `git revert` the code commit ("MFL: squad value by day, promotions and relegations"); DB: `DROP FUNCTION public.mfl_squad_values_apply(jsonb, date, timestamptz), public.get_mfl_division_moves(integer, integer); DROP TABLE public.mfl_squad_value_daily;`
+
 ### 2026-12-24 · 11:20 AM PT — 📝 docs + ⚙ SCHEDULED TASK — weekly surface QA may ship a copy-only text fix itself; its prompt knows the Pack Sniper board is retired (Trevor: "Do what you think is best")
 
 - **Rule:** `docs/cowork-skills/rpc-surface-qa/SKILL.md` gains one exception to "no .tsx": a copy-only change (visible text plus the comments and tests pinning it; no logic, props, reads, routes, styles or workers) may ship when `npm run preflight` exits 0, the pinning test is re-pinned and shown red with the old text, and no production deploy landed in the last 30 minutes. An unattended run that cannot find that window leaves a handoff instead. First case: `51ba76b`. `rpc-surface-qa.skill` re-packed (guard: 11 match); the installed skill changes only when the bundle is re-uploaded.

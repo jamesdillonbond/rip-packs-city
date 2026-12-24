@@ -249,15 +249,15 @@ Trevor, 7:47 AM PT: "continuing to build out features, roadmaps, research, and f
 | Prices | ✓ ranges from comparable sales, on purpose | the point price failed its backtest |
 | Pack contents, chances, what came out, returns, resale | ✓ | per type since 12-24 |
 | Search, concierge, dashboard tiles | ✓ | |
-| Sitemap | ◐ | Players and Clubs in; Pack types and the Clubs / Packs sections not yet |
+| Sitemap | ✓ | sections, Pack types, and Players / Clubs with a recent sale |
 | Deals (Sniper twin) | ✗ | listings are read twice a day from Chrome, too slow for a deals page |
 | Price alerts, watchlist | ✗ | would key on rating + position, not an item |
-| Portfolio value by day | ✗ | the squad estimate exists; nothing stores it daily |
+| Portfolio value by day | ✓ | "Squad value by day" in the Binder, from 12-24 |
 | Trophy cases | ✗ | |
 | Trade room | ✗ | |
 | Insights board | ✗ | nearest: rating risers, pack returns, transfer-window volume, all already computed for the overview |
 
-**Best next parity steps, by value for the work:** Pack types and sections in the sitemap (small) · squad estimate by day (the binder's own number, stored daily) · one MFL Insights board from the overview's data · trophy cases.
+**Best next parity steps:** see Next below.
 
 **Database (Trevor approved both 9:55 AM PT).** (a) is LIVE since 9:56 AM PT (`20261224175646`); (b) since 10:23 AM PT (`20261224182350`): (a) season turns recorded and detected in the database, so the price model's age bands count them too, not only the pages; (b) every Club, a promotion / relegation log, Club ownership from the daily census, and per-Pack-type pull ratings and best pulls.
 
@@ -269,7 +269,13 @@ Trevor, 7:47 AM PT: "continuing to build out features, roadmaps, research, and f
 
 **First production run, 12-24 10:57 AM PT:** 11,537 offered and written, 7,981 new to RPC, 0 failed batches, 26.5 s; 19 Clubs in a different division from their last read (all read Nov 28 – Dec 4 PT, so across the Season 19 turn). The census just before it found the holders of 8,290 Clubs. Live at 11:00 AM PT: the Clubs section counts 8,919 founded, division by division equal to the chain; search finds Clubs that never traded and no licences.
 
-**Next, in order:** check the first unattended walk (December 25, 5:47 AM PT) · Pack types and the Clubs / Packs sections in the sitemap · after January 19, promotions and relegations from the change log on Club pages and the Clubs section · refresh the season calendar for Season 20 · squad estimate by day.
+**Second batch, 12-24 (Trevor 11:06 AM PT: "Do it all").** Migration `20261224190922` + code:
+
+- **Sitemap:** the Clubs, Packs and Sales sections and all 70 Pack type pages (segment 10). Clubs with a recent sale were already in; the other Club pages are reachable from the Clubs section but are not submitted (thin until they trade).
+- **Promoted and relegated:** a panel in the Clubs section and a line on each Club's page, from `mfl_club_division_changes` (`get_mfl_division_moves`, 45-day window). Today it holds 6 up and 13 down. ⚠ That is only the Clubs RPC happened to have read before the Season 19 turn and not since, not the whole turn. January 19 is the first turn it will see in full.
+- **Squad value by day** (`mfl_squad_value_daily`): the Binder's squad estimate for every squad RPC has found, once each morning, inside the `mfl-club-catalog` run (after the census and the Player catalog). The price list comes from the Binder's own pricing function (`lib/flow-items/mfl-squad-value.ts`), and SQL only adds up, so the two cannot drift. No day is written from an incomplete price list. Forward only from 12-24: past holdings are not known.
+
+**Next, in order:** check the first unattended run (December 25, 5:47 AM PT: Clubs, Pack types and squad values) · one MFL Insights board from the overview's data · refresh the season calendar for Season 20 and read the January 19 turn in the moves panel · squad value on the dashboard tile once there are two weeks of days · trophy cases.
 
 ## UI flow
 
