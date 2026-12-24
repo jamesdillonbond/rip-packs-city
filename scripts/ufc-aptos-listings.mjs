@@ -27,6 +27,7 @@
 // Revert: remove the workflow step; migration audit_20261116_ufc_aptos_listings drops view + table + cursor column.
 
 import { createClient } from "@supabase/supabase-js"
+import { PROCESSOR_QUERY, indexedHead } from "./lib/ufc-aptos-sale.mjs"
 
 const INDEXER = "https://api.mainnet.aptoslabs.com/v1/graphql"
 const APT = ["https://api.mainnet.aptoslabs.com/v1", "https://archive.mainnet.aptoslabs.com/v1"]
@@ -106,7 +107,7 @@ const cols = await readCollections()
 const editionOf = new Map(cols.map((c) => [c.aptos_collection_id, c.edition_id]))
 const { data: st, error: stErr } = await db.from("ufc_aptos_ingest_state").select("listings_scanned_through_version").eq("id", 1).single()
 if (stErr) throw stErr
-const head = Number((await getJson(`${APT[0]}/`, { headers })).ledger_version)
+const head = indexedHead((await getJson(`${APT[0]}/`, { headers })).ledger_version, (await gql(PROCESSOR_QUERY, {})).processor_status?.[0]?.last_success_version)
 let cursor = Number(st.listings_scanned_through_version ?? START_VERSION)
 const cursorBefore = cursor
 console.log(`mode ${APPLY ? "APPLY" : "dry-run"} · cursor v${cursor} · head v${head} · key ${process.env.APTOS_API_KEY ? "yes" : "no"}`)

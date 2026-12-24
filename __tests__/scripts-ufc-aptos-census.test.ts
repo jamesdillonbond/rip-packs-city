@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { censusRow, passIsTrusted, diffPass, holderCounts, CENSUS_QUERY } from "../scripts/ufc-aptos-census.mjs"
+import { censusRow, passIsTrusted, diffPass, holderCounts, walkQueue, CENSUS_QUERY } from "../scripts/ufc-aptos-census.mjs"
 
 const A = "0x" + "a".repeat(64)
 const B = "0x" + "b".repeat(64)
@@ -98,5 +98,22 @@ describe("wiring", () => {
   it("the workflow runs the census after the supply step it is checked against", () => {
     const wf = readFileSync(join(root, ".github/workflows/ufc-aptos-sales-ingest.yml"), "utf8")
     expect(wf.indexOf("ufc-aptos-census.mjs")).toBeGreaterThan(wf.indexOf("ufc-aptos-supply.mjs"))
+  })
+})
+
+describe("walkQueue", () => {
+  const now = Date.parse("2026-12-24T16:00:00Z")
+  const cols = [
+    { aptos_collection_id: "recent", census_read_at: "2026-12-24T02:00:00+00:00", current_supply: 9 },
+    { aptos_collection_id: "old", census_read_at: "2026-12-20T00:00:00+00:00", current_supply: 1 },
+    { aptos_collection_id: "never-small", census_read_at: null, current_supply: 5 },
+    { aptos_collection_id: "never-big", census_read_at: null, current_supply: 500 },
+  ]
+  it("never-read first (biggest first), then stalest; a recent walk waits its turn", () => {
+    expect(walkQueue(cols, 48, now).map((c: { aptos_collection_id: string }) => c.aptos_collection_id)).toEqual(["never-big", "never-small", "old"])
+  })
+  it("with no minimum age every edition is walked, and the caller's list is left as it was", () => {
+    expect(walkQueue(cols, 0, now)).toHaveLength(4)
+    expect(cols[0].aptos_collection_id).toBe("recent")
   })
 })

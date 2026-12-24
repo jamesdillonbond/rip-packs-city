@@ -2847,6 +2847,24 @@ const PINS = [
     migration: "supabase/migrations/20261117153744_audit_20261117_topshot_stale_cap_skips_premium_serials.sql",
   },
   {
+    // 2026-12-24 (Trevor, "Do it all"): the UFC Aptos change feed. One spelling per Aptos address.
+    fn: "ufc_aptos_addr",
+    test: "supabase/tests/ufc_aptos_feed_apply.sql",
+    migration: "supabase/migrations/20261224165949_audit_20261224_ufc_aptos_change_feed.sql",
+  },
+  {
+    // 2026-12-24 (Trevor, "Do it all"): the UFC Aptos change feed. Events to holders, counts, listings, queue.
+    fn: "ufc_aptos_feed_apply",
+    test: "supabase/tests/ufc_aptos_feed_apply.sql",
+    migration: "supabase/migrations/20261224165949_audit_20261224_ufc_aptos_change_feed.sql",
+  },
+  {
+    // 2026-12-24 (Trevor, "Do it all"): the UFC Aptos change feed. The party that paid is the buyer; a sale waits for its day's close.
+    fn: "ufc_aptos_market_tx_book",
+    test: "supabase/tests/ufc_aptos_feed_apply.sql",
+    migration: "supabase/migrations/20261224165949_audit_20261224_ufc_aptos_change_feed.sql",
+  },
+  {
     // 2026-11-26 (Trevor, "Do it all" — UFC reopened on Aptos): a UFC FMV above the edition's cheapest live single
     // Rarible ask on Aptos is capped at it (_aptoscap). 350 of 438 editions read FMV above the ask; median 1.81x.
     fn: "fmv_snapshots_cap_ufc_to_aptos_ask",

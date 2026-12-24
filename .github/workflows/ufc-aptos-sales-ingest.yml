@@ -13,8 +13,10 @@ name: UFC Strike Aptos sales ingest
 # issuer::mint_for batches that follow them -> ufc_aptos_migration_matches -> ufc_aptos_wallet_links
 # (Flow/Dapper -> Aptos wallet pairs). Old-spork Flow nodes (mainnet26/27, :8070) are tried; if unreachable
 # those batches are skipped and retried next run. Finding: claude/ufc-aptos-wallet-link-finding-2026-11-15.md.
-# Third step (2026-11-16): scripts/ufc-aptos-holdings.mjs refreshes ufc_aptos_holdings (UFC tokens currently owned on
-# Aptos by linked wallets; read via get_ufc_aptos_holdings_for_flow). Plan: claude/ufc-reopen-on-aptos-plan-2026-11-16.md.
+# 2026-12-24: the live path is now the CHANGE FEED in the database (pg_cron rpc-ufc-aptos-feed, every 5 minutes; migration
+# 20261224165949): holders, binders, listings and sales follow every token event. This workflow is the slower second
+# reader of the same facts: sales and listings are re-read and deduped, wallet links and supply live only here, and the
+# holder census is now an AUDIT walk of a few editions a run. The per-wallet holdings step is retired with its script.
 # Step 2b (2026-11-26): scripts/ufc-aptos-identity-link.mjs links saved users' Flow wallets to the Aptos wallets UFC
 # minted their known Moments to (serial + edition carried through the migration) — covers the Aug-Oct 2025 wave
 # without mainnet26 history. Migration audit_20261126_ufc_aptos_identity_link.
@@ -46,7 +48,7 @@ concurrency:
 jobs:
   ingest:
     runs-on: ubuntu-latest
-    # Worst case: ingest 15 + wallet-link mint listing 12 + matching 9 + holdings 5 + listings 5 + traits 11 + supply 1 + census 27 min, plus setup.
+    # Worst case: ingest 15 + wallet-link mint listing 12 + matching 9 + identity 4 + listings 5 + traits 11 + supply 1 + census audit 17 min, plus setup.
     timeout-minutes: 90
     steps:
       # ⭐ REPO-WIDE SCHEDULER HEARTBEAT (2026-12-02). One `gha-schedule-heartbeat`
@@ -155,18 +157,6 @@ jobs:
           flag=""
           if [ "$APPLY" = "true" ]; then flag="--apply"; fi
           node scripts/ufc-aptos-identity-link.mjs $flag --budget-sec 240
-      - name: Aptos holdings for linked wallets
-        if: ${{ !cancelled() }}
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          APTOS_API_KEY: ${{ steps.aptos_key.outputs.use_key != 'false' && secrets.APTOS_API_KEY || '' }}
-          APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
-        run: |
-          set -euo pipefail
-          flag=""
-          if [ "$APPLY" = "true" ]; then flag="--apply"; fi
-          node scripts/ufc-aptos-holdings.mjs $flag --budget-sec 300
       - name: Aptos listings (Rarible asks)
         if: ${{ !cancelled() }}
         env:
@@ -212,11 +202,10 @@ jobs:
           # --budget-sec 0 (2026-12-06): the supply re-read always runs; the per-edition holder reads that spent
           # this budget are now written for every edition by the census step below, from the same pass.
           node scripts/ufc-aptos-supply.mjs $flag --budget-sec 0
-      # 2026-12-06: the full holder census (one row per Moment on Aptos -> ufc_aptos_census). Feeds UFC's Top
-      # Collector Leaderboard (refresh_entity_top_fans, source 'aptos_census') and every edition's holder count.
-      # After the supply step, whose current_supply each pass is checked against. A full pass is ~22 min; a run
-      # that runs out of budget resumes stalest-first next time.
-      - name: Aptos holder census (every Moment and its owner)
+      # AUDIT (2026-12-24): the change feed keeps ufc_aptos_census current; this re-walks the 40 editions walked longest ago
+      # against the chain and corrects them. `upserted` + `removed` in the run's extra = Moments the feed had wrong (a
+      # handful can be the minutes between the two reads). A full walk every run spent the free monthly API credit by 12-15.
+      - name: Aptos holder census (audit walk, 40 editions)
         if: ${{ !cancelled() }}
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
@@ -227,4 +216,4 @@ jobs:
           set -euo pipefail
           flag=""
           if [ "$APPLY" = "true" ]; then flag="--apply"; fi
-          node scripts/ufc-aptos-census.mjs $flag --budget-sec 1500
+          node scripts/ufc-aptos-census.mjs $flag --budget-sec 900 --max-collections 40 --min-age-hours 48

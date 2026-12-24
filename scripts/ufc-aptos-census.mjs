@@ -7,6 +7,8 @@
 // Aptos collections, and the Aptos indexer answers "every token of this collection and its owner" keylessly
 // (~0.2 s per 100 tokens; 526,719 tokens ≈ 5.3k pages). This lane keeps public.ufc_aptos_census = one row per
 // token (owner, serial), and stamps ufc_aptos_collections.census_read_at when a collection was read to its end.
+// 2026-12-24: the database change feed (ufc_aptos_feed_tick, migration 20261224165949) now keeps the table current;
+// this script is its audit, re-walking the stalest editions a few at a time.
 // refresh_entity_top_fans reads it (source 'aptos_census') once ufc_aptos_census_is_complete() is true.
 //
 // Per collection, stalest first inside the time budget:
@@ -34,12 +36,17 @@ const argS = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] 
 const BUDGET_MS = Number(argS("--budget-sec", 2400)) * 1000
 const MAX_COLLECTIONS = Number(argS("--max-collections", 100000))
 // Collections read side by side. Each is its own keyset walk; 3 stays well inside the indexer's rate limit.
-const CONCURRENCY = Math.min(6, Math.max(1, Number(argS("--concurrency", 3))))
+// 2026-12-24: skip editions walked less than this many hours ago. A full pass is ~5,300 reads; one on every delivery
+// (about 1.3 a day) spent the free monthly API credit by 12-15. The census needs each edition once in 4 days.
+const MIN_AGE_H = Math.max(0, Number(argS("--min-age-hours", 0)))
+const CONCURRENCY = Math.min(6, Math.max(1, Number(argS("--concurrency", process.env.APTOS_API_KEY ? 3 : 1))))
 const OUT = argS("--out", null)
 const COLLECTIONS_FILE = argS("--collections-file", null)
 const t0 = Date.now()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const PACE = process.env.APTOS_API_KEY ? 50 : 120
+// Keyless callers get 40,000 compute units per 5 minutes; three walkers at 120 ms had 1,000+ reads refused a run and
+// trusted 0-4 editions (12-21 -> 12-24). One walker at 1.6 s stays under it.
+const PACE = process.env.APTOS_API_KEY ? 50 : 1600
 const headers = { "content-type": "application/json", ...(process.env.APTOS_API_KEY ? { authorization: `Bearer ${process.env.APTOS_API_KEY}` } : {}) }
 
 export const CENSUS_QUERY = `query($c:String!,$a:String!){current_token_datas_v2(where:{collection_id:{_eq:$c},token_data_id:{_gt:$a}},order_by:{token_data_id:asc},limit:100){token_data_id token_properties current_token_ownerships(where:{amount:{_gt:"0"}}){owner_address}}}`
@@ -98,6 +105,15 @@ export function passIsTrusted({ complete, held, supply, ambiguous }) {
   return Math.abs(held - s) <= slack
 }
 
+// Pure: the walk order. Stalest first; never-read collections lead, biggest first, so a short first run still covers
+// the most Moments; editions walked less than minAgeHours ago are left for a later run.
+export function walkQueue(cols, minAgeHours, nowMs) {
+  const cutoff = nowMs - minAgeHours * 3_600_000
+  return cols
+    .filter((c) => !(minAgeHours > 0) || !c.census_read_at || !(Date.parse(c.census_read_at) > cutoff))
+    .sort((a, b) => String(a.census_read_at ?? "").localeCompare(String(b.census_read_at ?? "")) || Number(b.current_supply ?? 0) - Number(a.current_supply ?? 0))
+}
+
 // Pure: what a trusted pass writes. `stored` = Map(token_data_id -> {owner_address, serial_number}).
 export function diffPass(rows, stored) {
   const upserts = []
@@ -149,8 +165,7 @@ async function main() {
     if (data.length >= 1000) throw new Error("ufc_aptos_collections reached the 1000-row read cap: page this read before trusting it")
     cols = data
   }
-  // stalest first; never-read collections lead, biggest first so a short first run still covers the most Moments
-  const queue = [...cols].sort((a, b) => String(a.census_read_at ?? "").localeCompare(String(b.census_read_at ?? "")) || Number(b.current_supply ?? 0) - Number(a.current_supply ?? 0)).slice(0, MAX_COLLECTIONS)
+  const queue = walkQueue(cols, MIN_AGE_H, Date.now()).slice(0, MAX_COLLECTIONS)
   console.log(`mode ${APPLY ? "APPLY" : "dry-run"} · ${cols.length} collections · key ${process.env.APTOS_API_KEY ? "yes" : "no"}`)
 
   const stats = { collections: cols.length, read: 0, trusted: 0, untrusted: 0, tokens_seen: 0, upserted: 0, removed: 0, untrusted_sample: [] }
@@ -198,12 +213,13 @@ async function main() {
   } }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker))
 
-  const summary = { ...stats, remaining: Math.max(0, queue.length - stats.read), seconds: Math.round((Date.now() - t0) / 1000), pages: net.pages, retries: net.retries, gave_up: net.gave_up, avg_page_ms: net.pages + net.retries ? Math.round(net.wait_ms / (net.pages + net.retries)) : null }
+  const summary = { ...stats, due: queue.length, remaining: Math.max(0, queue.length - stats.read), seconds: Math.round((Date.now() - t0) / 1000), pages: net.pages, retries: net.retries, gave_up: net.gave_up, avg_page_ms: net.pages + net.retries ? Math.round(net.wait_ms / (net.pages + net.retries)) : null }
   console.log(JSON.stringify(summary))
   if (OUT) writeFileSync(OUT, JSON.stringify(out))
   if (APPLY) {
     // ok = something was read and most of what was read could be trusted. An untrusted collection keeps its rows.
-    const ok = stats.read > 0 && stats.untrusted <= Math.max(3, Math.ceil(stats.read * 0.05))
+    // Nothing due (every edition walked within --min-age-hours) is a good run, not a failed one.
+    const ok = (stats.read > 0 || queue.length === 0) && stats.untrusted <= Math.max(3, Math.ceil(stats.read * 0.05))
     const { error } = await db.rpc("log_pipeline_run", {
       p_pipeline: "ufc-aptos-census", p_started_at: new Date(t0).toISOString(), p_rows_found: stats.tokens_seen,
       p_rows_written: stats.upserted, p_rows_skipped: stats.untrusted, p_ok: ok,

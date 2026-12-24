@@ -28,13 +28,12 @@
 
 import { createClient } from "@supabase/supabase-js"
 import { unknownPurchaseFns } from "./lib/aptos-marketplace-fns.mjs"
+import { TRADEPORT, RARIBLE, PROCESSOR_QUERY, holdCursorAt, indexedHead, priceFromEvents } from "./lib/ufc-aptos-sale.mjs"
 
 const UFC_COLLECTION_ID = "9b4824a8-736d-4a96-b450-8dcc0c46b023"
 const INDEXER = "https://api.mainnet.aptoslabs.com/v1/graphql"
 const FULLNODE = "https://api.mainnet.aptoslabs.com/v1"
 const ARCHIVE = "https://archive.mainnet.aptoslabs.com/v1"
-const TRADEPORT = "0xe11c12ec495f3989c35e1c6a0af414451223305b579291fc8f3d9d0575a23c26"
-const RARIBLE = "0xe7201624dc99aee9a6d5f6e9bb3cf2061c4facc92e2aa0c05bf9057508deee77"
 const BUY_FNS = [
   `${TRADEPORT}::markets_v2::buy_tokens_v2`,
   `${TRADEPORT}::biddings_v2::accept_collection_bid`,
@@ -118,52 +117,6 @@ async function refreshAptUsd() {
 
 // ── 3. price one sale from its transaction's marketplace event ───────────────────────────────────
 function marketplaceOf(fn) { return fn.startsWith(TRADEPORT) ? "tradeport" : fn.startsWith(RARIBLE) ? "rarible" : null }
-const inner = (v) => (v && typeof v === "object" ? v.inner : v)
-// ⚠ Aptos addresses come in two spellings: the indexer zero-pads to 64 hex digits
-// ("0x0dda0bce…"), event data drops leading zeros ("0xdda0bce…"). Comparing them raw
-// skipped every sale of a token whose address starts with 0x0 — 7 of ~50 in the first dry
-// run (2026-11-15, Claude Code), all "no marketplace event for token" although the
-// BuyEvent was there. Compare normalised; nft_id is still stored as the indexer gives it.
-const addr = (v) => {
-  const s = String(inner(v) ?? "").toLowerCase().replace(/^0x/, "")
-  return s ? "0x" + s.padStart(64, "0") : ""
-}
-
-function priceFromEvents(tx, tokenId) {
-  const p = priceFromMarketEvent(tx, tokenId)
-  if (!p.skip && !p.buyer) {
-    // some events (e.g. Tradeport unlist_and_accept_collection_bid) carry no buyer: use the token's final recipient
-    const hops = (tx.events ?? []).filter((e) => e.type === "0x1::object::Transfer" && addr(e.data?.object) === addr(tokenId))
-    if (hops.length) p.buyer = hops[hops.length - 1].data.to
-  }
-  return p
-}
-
-function priceFromMarketEvent(tx, tokenId) {
-  const tok = addr(tokenId)
-  for (const ev of tx.events ?? []) {
-    const t = ev.type, d = ev.data ?? {}
-    if (!(t.startsWith(TRADEPORT) || t.startsWith(RARIBLE))) continue
-    if (t.endsWith("::bundles::BundleSold")) {
-      if ((d.tokens ?? []).map(addr).includes(tok)) return { skip: "bundle (no per-token price)" }
-      continue
-    }
-    if (t.endsWith("::offers::OfferAccepted")) {
-      const give = (d.give_tokens ?? []).map(addr), want = (d.want_tokens ?? []).map(addr)
-      if (!give.includes(tok) && !want.includes(tok)) continue
-      // APT for exactly this one token, in either direction; anything else is a swap.
-      if (give.length === 1 && give[0] === tok && want.length === 0 && Number(d.want_apt) > 0 && Number(d.give_apt) === 0)
-        return { octas: Number(d.want_apt), buyer: d.proposer, seller: d.counterparty }
-      if (want.length === 1 && want[0] === tok && give.length === 0 && Number(d.give_apt) > 0 && Number(d.want_apt) === 0)
-        return { octas: Number(d.give_apt), buyer: d.counterparty, seller: d.proposer }
-      return { skip: "offer swap (tokens on both sides or multi-token)" }
-    }
-    // Tradeport BuyEvent / Accept*BidEvent, Rarible Sold: one token, one price
-    if (d.price != null && addr(d.token) === tok)
-      return { octas: Number(d.price), buyer: d.buyer ?? d.bid_buyer, seller: d.seller ?? d.bid_seller }
-  }
-  return { skip: "no marketplace event for token" }
-}
 
 // ── main ──────────────────────────────────────────────────────────────────────────────────────────
 const { data: map, error: mapErr } = await db.from("ufc_aptos_collections").select("aptos_collection_id, edition_id").not("edition_id", "is", null)
@@ -177,13 +130,14 @@ console.log(`apt_usd_daily: ${await refreshAptUsd()} new day(s)`)
 const { data: px } = await db.from("apt_usd_daily").select("day, usd")
 const usdOn = new Map((px ?? []).map((r) => [r.day, Number(r.usd)]))
 
-const head = Number((await (await fetchRetry(`${FULLNODE}/`, { headers: aptosHeaders }, "ledger")).json()).ledger_version)
+const ledgerHead = Number((await (await fetchRetry(`${FULLNODE}/`, { headers: aptosHeaders }, "ledger")).json()).ledger_version)
+const head = indexedHead(ledgerHead, (await gql(PROCESSOR_QUERY, {})).processor_status?.[0]?.last_success_version)
 const Q = `query($lo:bigint,$hi:bigint,$off:Int,$f:[String!]){token_activities_v2(where:{transaction_version:{_gte:$lo,_lt:$hi},type:{_eq:"0x1::object::Transfer"},entry_function_id_str:{_in:$f}},limit:100,offset:$off,order_by:[{transaction_version:asc},{event_index:asc}]){transaction_version event_index transaction_timestamp entry_function_id_str token_data_id current_token_data{collection_id token_properties}}}`
 
 const startedAt = new Date().toISOString()
 const cursorBefore = Number(st.scanned_through_version)
 let cursor = cursorBefore
-const stats = { windows: 0, buys: 0, ufc: 0, priced: 0, inserted: 0, skipped: {} }
+const stats = { windows: 0, buys: 0, ufc: 0, priced: 0, inserted: 0, awaiting_close: 0, skipped: {} }
 while (cursor < head && Date.now() - t0 < BUDGET_MS) {
   const hi = Math.min(cursor + WINDOW, head)
   const found = []
@@ -208,6 +162,7 @@ while (cursor < head && Date.now() - t0 < BUDGET_MS) {
   const uniq = [...new Map(found.map((r) => [`${r.transaction_version}:${r.token_data_id}`, r])).values()]
   stats.ufc += uniq.length
   const out = []
+  const waiting = [] // versions of sales whose UTC day has no APT/USD close yet
   const txCache = new Map()
   for (const r of uniq) {
     if (!txCache.has(r.transaction_version)) txCache.set(r.transaction_version, await getTx(r.transaction_version))
@@ -223,7 +178,8 @@ while (cursor < head && Date.now() - t0 < BUDGET_MS) {
     const day = soldAt.toISOString().slice(0, 10)
     const apt = p.octas / OCTAS
     const rate = usdOn.get(day)
-    if (!rate) { stats.skipped["no APT/USD for day"] = (stats.skipped["no APT/USD for day"] ?? 0) + 1; continue }
+    // The day is still open: the sale is kept for the next run, not dropped (2026-12-24, scripts/lib/ufc-aptos-sale.mjs).
+    if (!rate) { waiting.push(Number(r.transaction_version)); continue }
     const serial = Number.parseInt(r.current_token_data?.token_properties?.["Serial Number"] ?? "", 10)
     out.push({
       edition_id: editionOf.get(r.current_token_data.collection_id),
@@ -256,13 +212,15 @@ while (cursor < head && Date.now() - t0 < BUDGET_MS) {
       stats.inserted += fresh.length
     }
   }
-  cursor = hi
+  cursor = holdCursorAt(hi, waiting)
+  stats.awaiting_close = waiting.length
   stats.windows++
   if (APPLY) {
     const { error } = await db.from("ufc_aptos_ingest_state").update({ scanned_through_version: cursor, updated_at: new Date().toISOString() }).eq("id", 1)
     if (error) throw error
   }
-  console.log(`window → v${hi} (${((head - hi) / 1e6).toFixed(0)}M behind head) · ${uniq.length} UFC sale(s)`)
+  console.log(`window → v${cursor} (${((head - cursor) / 1e6).toFixed(0)}M behind head) · ${uniq.length} UFC sale(s)`)
+  if (waiting.length) { console.log(`${waiting.length} sale(s) wait for their day's APT/USD close; the cursor stays at the first`); break }
 }
 // POSITIVE CONTROL (2026-11-20): which marketplace entry functions did the scanned range actually use?
 // `buys: 0` read identically for a quiet market and for a BUY_FNS list the marketplaces had moved past
