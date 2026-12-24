@@ -221,3 +221,32 @@ describe("PaniniProductBody makes no licence claim (Trevor 2026-12-12)", () => {
     }
   })
 })
+
+describe("PaniniProductBody — sideways links and card art (2026-12-24)", () => {
+  const mate = (slug: string, season: string) => ({ slug, name: `${season} Panini NFT Prizm X`, short: "Prizm X", season, line: "Prizm", league: "fifa-world-cup", editions: 5, sets: 1, listed: 1, fmv: null, sales30: 0, volume30: null, cover: null, setIds: [] })
+  const property = { name: "FIFA World Cup", href: "/panini-blockchain/property/fifa-world-cup", subjects: "Players" }
+  it("links the line's other seasons with this one marked, and the league's other products", () => {
+    const c = render(<PaniniProductBody collection="panini-blockchain" collectionLabel="Panini" product={P} packs={PACKS} property={property}
+      neighbours={{ seasons: [mate("wc-22", "2022"), mate(P.slug, "2026")], league: [mate("wc-22", "2022")] }} />).container
+    const seasons = [...c.querySelectorAll('[data-testid="panini-product-seasons"] a')]
+    expect(seasons.map((a) => a.textContent)).toEqual(["2022", "2026"])
+    expect(seasons.map((a) => a.getAttribute("aria-current"))).toEqual([null, "page"])
+    const more = c.querySelector('[data-testid="panini-product-more"]')!
+    expect([...more.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/panini-blockchain/product/wc-22"])
+    expect(more.textContent).not.toContain("$")
+    expect(c.textContent).not.toMatch(/propert/i)
+  })
+  it("no neighbours read: no season row and no shelf, the rest unchanged", () => {
+    const c = render(<PaniniProductBody collection="panini-blockchain" collectionLabel="Panini" product={P} packs={PACKS} property={property} neighbours={null} />).container
+    expect(c.querySelector('[data-testid="panini-product-seasons"]')).toBeNull()
+    expect(c.querySelector('[data-testid="panini-product-more"]')).toBeNull()
+    expect(c.querySelector('[data-testid="panini-product-top-editions"]')!.textContent).toContain("not listed")
+  })
+  it("card tiles use our optimizer on Panini's host, and an unsafe path draws no image", () => {
+    const withArt = { ...P, top_editions: [{ ...P.top_editions[0], thumbnail_url: "pack/1/a.png" }, { ...P.top_editions[1], thumbnail_url: "https://evil.example/x.png" }] }
+    const c = render(<PaniniProductBody collection="panini-blockchain" collectionLabel="Panini" product={withArt} packs={PACKS} />).container
+    const imgs = [...c.querySelectorAll('[data-testid="panini-product-top-editions"] img')]
+    expect(imgs).toHaveLength(1)
+    expect(imgs[0].getAttribute("src")).toBe(`/_next/image?url=${encodeURIComponent("https://assets.paniniamerica.net/catalog/product/pack/1/a.png")}&w=256&q=75`)
+  })
+})

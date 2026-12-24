@@ -84,7 +84,8 @@ const TICKER_ITEMS: Record<string, string[]> = {
   // OpenSea floor", five sports, a "coming soon" analyzer). Panini's published
   // tabs are the WC Prizm plane; every line names a tool that exists.
   "panini-blockchain": [
-    "🃏 PANINI PRIZM WORLD CUP 2026 — every edition RPC has seen listed, priced",
+    // 2026-12-24: led with one product (Prizm World Cup) on every NBA, NFL and Rolling Stones page.
+    "🃏 BROWSE PANINI — World Cup, NBA, NFL, WNBA, racing, WWE, The Rolling Stones and more, by league and product",
     "🃏 MARKET — lowest confirmed ask per edition vs FMV",
     "🃏 SQUEEZE BOARD — which cards are still sealed in packs",
     "🃏 LISTING-BASED COVERAGE — a floor, not a census",

@@ -12,6 +12,7 @@ import { CollectionTicker, CollectionBanner } from "@/components/collection-chro
 import SectionJumpNav from "@/components/ui/SectionJumpNav"
 import { Suspense } from "react"
 import MflNavBar, { MflNavRow } from "@/components/item-collection/MflNavBar"
+import PaniniBrowse from "@/components/panini/PaniniBrowse"
 
 export async function generateMetadata(
   props: { params: Promise<{ collection: string }> }
@@ -84,6 +85,9 @@ export default async function CollectionSegmentLayout(props: any) {
       <CollectionBanner collection={collection} />
       <main className="rpc-main" style={{ maxWidth: 1440, margin: "0 auto", padding: "24px 24px 60px" }}>
           <PageContentAnchor />
+        {/* 2026-12-24: a collection with product pages (Panini: 78 products under 16 leagues and brands) gets one
+            browse bar on every page — where you are, and the way to anywhere else. A registry switch, not a slug. */}
+        {collection.productPages ? <PaniniBrowse collection={collection.id} /> : null}
         {/* Wallet-lookup wedge, mounted ONCE for every tab under
             /[collection]/*. Deliberately here rather than on /overview:
             /overview is only 8.8% of collection_view, while edition/* (51%),

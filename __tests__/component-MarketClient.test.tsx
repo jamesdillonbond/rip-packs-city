@@ -1544,6 +1544,22 @@ describe("MarketClient — a league / brand pick stays in the address on every c
     expect(replace.mock.calls.some((c) => String(c[0]).includes("property=nba"))).toBe(true)
   })
 
+  it("Panini: one product is asked for by slug, without the remembered league, and has a way out", async () => {
+    PARAMS.collection = "panini-blockchain"
+    searchParams = new URLSearchParams("product=2025-26-prizm-basketball")
+    window.localStorage.setItem("rpc:panini-scope", "nba")
+    marketResponse = () => json(200, { ...market(), product: { slug: "2025-26-prizm-basketball", name: "2025-26 Prizm Basketball" } })
+    render(<MarketClient />)
+    const strip = await screen.findByTestId("panini-product-strip")
+    await waitFor(() => expect(strip.textContent).toContain("2025-26 Prizm Basketball"))
+    expect(screen.getByRole("link", { name: "Show every product" }).getAttribute("href")).toBe("/panini-blockchain/market")
+    const asked = vi.mocked(fetch).mock.calls.map((c) => String(c[0])).filter((u) => u.startsWith("/api/market?"))
+    expect(asked.length).toBeGreaterThan(0)
+    for (const u of asked) { expect(u).toContain("product=2025-26-prizm-basketball"); expect(u).not.toContain("property=") }
+    expect(replace.mock.calls.every((c) => String(c[0]).includes("product=2025-26-prizm-basketball"))).toBe(true)
+    expect(screen.queryByTestId("panini-scope-bar")).toBeNull()
+  })
+
   it("no-change control: a collection with no bar never writes a property into its address", async () => {
     window.history.replaceState(null, "", "/?property=dc")
     render(<MarketClient />)

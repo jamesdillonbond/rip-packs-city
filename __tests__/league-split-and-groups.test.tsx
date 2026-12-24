@@ -74,13 +74,18 @@ describe("teams / nations / clans of a league", () => {
     const without = render(<PaniniPropertyBody collection="panini-blockchain" collectionLabel="Panini Blockchain" page={page} />)
     expect(without.queryByTestId("panini-property-groups")).toBeNull()
   })
-  it("the brand-line chips filter the products; a product with no line shows a dash and only under All", () => {
+  it("the brand-line chips filter the products; a product with no line shows only under All", () => {
     const c = render(<PaniniPropertyBody collection="panini-blockchain" collectionLabel="Panini Blockchain" page={page} />)
     const chips = [...c.getByTestId("panini-property-lines").querySelectorAll("button")]
     expect(chips.map((b) => b.textContent)).toEqual(["All · 3", "Donruss Optic · 1", "Prizm · 1"])
-    const rows = () => [...c.getByTestId("panini-property-products").querySelectorAll("tbody tr")].map((r) => r.textContent)
+    const rows = () => [...c.getByTestId("panini-property-products").querySelectorAll("a")].map((r) => r.textContent)
     expect(rows()).toHaveLength(3)
-    expect(rows()[2]).toContain("—")
+    // Re-pinned 2026-12-24: tiles replaced the table. The unlined product is one of the three, and of no line's.
+    const unlined = rows().find((t) => !/Prizm|Optic/.test(t ?? ""))
+    expect(unlined).toBeTruthy()
+    fireEvent.click(chips[1])
+    expect(rows()).toHaveLength(1)
+    expect(rows()[0]).toContain("Optic")
     fireEvent.click(chips[2])
     expect(rows()).toHaveLength(1)
     expect(rows()[0]).toContain("Prizm Basketball")

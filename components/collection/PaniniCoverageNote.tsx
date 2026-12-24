@@ -10,6 +10,9 @@
 // panini_coverage_summary and are ADDED when the read succeeded; a failed read
 // removes the numbers and says so — it never removes the disclosure, and never
 // renders a missing figure as zero.
+//
+// 2026-12-24: the principle is one always-visible line and the detail folds under it (<details>, so every word is
+// still in the page). Unfolded it was a full phone screen between the heading and the cards on every Panini page.
 
 import type { PaniniCoverage } from "@/lib/panini/coverage"
 import { formatCount } from "@/lib/format"
@@ -33,7 +36,12 @@ export default function PaniniCoverageNote({
       <div className="rpc-label" style={{ marginBottom: 6 }}>Coverage — a floor, not a census</div>
       <div className="rpc-mono" style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)", lineHeight: 1.6 }}>
         Panini publishes no full checklist, so RPC sees a card only once it has been{" "}
-        <b>listed for sale on Panini&rsquo;s marketplace</b>. Cards that have never been listed are invisible to us.
+        <b>listed for sale on Panini&rsquo;s marketplace</b>.
+        {failed && !coverage ? <> Coverage figures couldn&rsquo;t be loaded right now.</> : null}
+      </div>
+      <details className="rpc-mono" style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)", lineHeight: 1.6 }}>
+        <summary style={{ cursor: "pointer", minHeight: 28, display: "list-item", paddingTop: 4, color: "var(--rpc-text-secondary)" }}>What that means for these numbers</summary>
+        Cards that have never been listed are invisible to us.
         {coverage ? (
           <>
             {/* The figures below come from panini_coverage_summary, which is 2026 Prizm World Cup ONLY
@@ -60,13 +68,11 @@ export default function PaniniCoverageNote({
               </>
             ) : null}
           </>
-        ) : failed ? (
-          <> Coverage figures couldn&rsquo;t be loaded right now.</>
         ) : null}{" "}
         Other Panini products (NBA, NFL and more) are walked too, but only for cards that are listed or held by a
         collector linked to RPC, so their coverage is thinner than World Cup&rsquo;s and not included in these figures.
         Sale prices are not a complete feed: RPC reads each card&apos;s sale history as it walks that card, so a sale shows up only once its card is re-checked.
-      </div>
+      </details>
     </section>
   )
 }

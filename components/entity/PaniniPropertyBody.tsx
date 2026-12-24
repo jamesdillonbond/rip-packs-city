@@ -17,10 +17,14 @@ import { paniniSubjectIsPlayer } from "@/lib/panini/subjects"
 import { seasonSpan, subjectPlural, type PaniniPropertyGroups, type PaniniPropertyPage } from "@/lib/panini/properties"
 import { groupPlural } from "@/lib/property-words"
 import PaniniPropertyProducts from "@/components/entity/PaniniPropertyProducts"
+import PaniniLeagueStrip, { PaniniScopedTabs, type LeagueStripItem } from "@/components/panini/PaniniLeagueStrip"
+import { PaniniCardTile } from "@/components/panini/PaniniTiles"
+import Shelf from "@/components/ui/Shelf"
 
 const cell: CSSProperties = { padding: "6px 8px", fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-secondary)", borderBottom: "1px solid var(--rpc-border-subtle, var(--rpc-border))" }
 const head: CSSProperties = { ...cell, fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--rpc-text-muted)" }
-const sub: CSSProperties = { marginTop: -6, marginBottom: 10, fontSize: 11, color: "var(--rpc-text-muted)" }
+// marginTop was -6: the long-section fold clips its box, so the first line lost its top half.
+const sub: CSSProperties = { marginTop: 0, marginBottom: 10, fontSize: 11, color: "var(--rpc-text-muted)" }
 
 const editionHref = (collection: string, externalId: string) => `/${collection}/edition/${encodeURIComponent(externalId)}`
 
@@ -45,12 +49,21 @@ export default function PaniniPropertyBody({
   collectionLabel,
   page: p,
   groups = null,
+  leagues = [],
+  covers = {},
+  teamHubs = {},
 }: {
   collection: string
   collectionLabel: string
   page: PaniniPropertyPage
   /** Teams / nations / clubs / clans (optional read; null = unavailable or none — the section is left out). */
   groups?: PaniniPropertyGroups | null
+  /** Every league / brand, for the row of links beside this one (2026-12-24); [] = not read, no row. */
+  leagues?: LeagueStripItem[]
+  /** Product slug → cover art path (2026-12-24); a product without one shows a plain tile. */
+  covers?: Record<string, string | null>
+  /** Team name → its hub (2026-12-24). A name that matches no registered team stays plain text. */
+  teamHubs?: Record<string, string>
 }) {
   const unpriced = p.editions - p.priced_editions
   const seasons = seasonSpan(p)
@@ -60,6 +73,7 @@ export default function PaniniPropertyBody({
   return (
     <div data-testid="panini-property">
       <Breadcrumbs items={[{ name: collectionLabel, href: `/${collection}/overview` }, { name: "Products", href: `/${collection}/product` }, { name: p.name }]} />
+      <PaniniLeagueStrip collection={collection} leagues={leagues} current={p.slug} />
 
       <header style={{ marginTop: 8 }}>
         <div className="rpc-mono" style={{ fontSize: 10, letterSpacing: "0.2em", textTransform: "uppercase", color: "var(--rpc-text-muted)" }}>
@@ -73,6 +87,9 @@ export default function PaniniPropertyBody({
           {fmtCount(p.products.length)} {p.products.length === 1 ? "product" : "products"}
           {seasons ? ` · ${seasons}` : ""} · {fmtCount(p.editions)} cards seen
           {p.computed_at ? ` · updated ${relTime(p.computed_at)}` : ""}
+        </div>
+        <div style={{ marginTop: 12 }}>
+          <PaniniScopedTabs collection={collection} league={p.slug} name={p.name} />
         </div>
       </header>
 
@@ -95,13 +112,9 @@ export default function PaniniPropertyBody({
         {p.newest_sale_at ? ` Newest sale on record: ${relTime(p.newest_sale_at)}.` : ""}
       </div>
 
-      <div style={{ marginTop: 14 }}>
-        <PaniniCoverageNote coverage={null} />
-      </div>
-
       <Section title="Products">
         <div className="rpc-mono" style={sub}>Every {p.name} product RPC has seen a card from, newest season first.</div>
-        <PaniniPropertyProducts collection={collection} products={p.products} />
+        <PaniniPropertyProducts collection={collection} products={p.products} covers={covers} />
       </Section>
 
       {groups && groupTitle ? (
@@ -112,15 +125,23 @@ export default function PaniniPropertyBody({
             {groups.groups_total > groups.groups.length ? ` Top ${fmtCount(groups.groups.length)} of ${fmtCount(groups.groups_total)}.` : ""}
           </div>
           <div data-testid="panini-property-groups" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 10 }}>
-            {groups.groups.map((g) => (
-              <div key={g.name} className="rpc-card" style={{ padding: 12 }}>
-                <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 14, color: "var(--rpc-text-primary)", marginBottom: 6, lineHeight: 1.2 }}>{g.name}</div>
-                <div className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-secondary)" }}>
-                  {fmtCount(g.editions)} card{g.editions === 1 ? "" : "s"} · {g.fmv_total_usd != null ? fmtUsd(g.fmv_total_usd) : "no FMV yet"}
-                  {g.fmv_total_usd != null && g.priced_editions < g.editions ? ` (${fmtCount(g.priced_editions)} priced)` : ""}
-                </div>
-              </div>
-            ))}
+            {groups.groups.map((g) => {
+              const hub = Object.hasOwn(teamHubs, g.name) ? teamHubs[g.name] : null
+              const body = (
+                <>
+                  <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 14, color: "var(--rpc-text-primary)", marginBottom: 6, lineHeight: 1.2 }}>{g.name}{hub ? " →" : ""}</div>
+                  <div className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-secondary)" }}>
+                    {fmtCount(g.editions)} card{g.editions === 1 ? "" : "s"} · {g.fmv_total_usd != null ? fmtUsd(g.fmv_total_usd) : "no FMV yet"}
+                    {g.fmv_total_usd != null && g.priced_editions < g.editions ? ` (${fmtCount(g.priced_editions)} priced)` : ""}
+                  </div>
+                </>
+              )
+              return hub ? (
+                <Link key={g.name} prefetch={false} href={hub} className="rpc-card" style={{ padding: 12, textDecoration: "none", color: "inherit", display: "block" }}>{body}</Link>
+              ) : (
+                <div key={g.name} className="rpc-card" style={{ padding: 12 }}>{body}</div>
+              )
+            })}
           </div>
         </Section>
       ) : null}
@@ -162,30 +183,9 @@ export default function PaniniPropertyBody({
         {p.top_editions.length === 0 ? (
           <div className="rpc-mono" data-testid="panini-property-no-priced" style={{ fontSize: 11, color: "var(--rpc-text-muted)" }}>No {p.name} card is priced yet.</div>
         ) : (
-          <div className="rpc-scroll-x" {...scrollRegion("Most valuable cards")}>
-            <table data-testid="panini-property-top-editions" style={{ borderCollapse: "collapse", width: "100%", minWidth: 480 }}>
-              <thead>
-                <tr>
-                  <th scope="col" style={head}>Card</th>
-                  <th scope="col" style={head}>Parallel</th>
-                  <th scope="col" style={head}>FMV</th>
-                  <th scope="col" style={head}>Ask</th>
-                </tr>
-              </thead>
-              <tbody>
-                {p.top_editions.map((e) => (
-                  <tr key={e.external_id}>
-                    <td style={{ ...cell, color: "var(--rpc-text-primary)" }}>
-                      <Link prefetch={false} href={editionHref(collection, e.external_id)} style={{ color: "inherit" }}>{e.player_name ?? e.external_id}</Link>
-                    </td>
-                    <td style={cell}>{[e.parallel, e.mint_cap ? `/${e.mint_cap}` : null].filter(Boolean).join(" ") || "—"}</td>
-                    <td style={{ ...cell, color: "var(--rpc-text-primary)" }}>{fmtUsd(e.fmv_usd)}</td>
-                    <td style={cell}>{e.low_ask_usd != null ? fmtUsd(e.low_ask_usd) : "not listed"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Shelf label={`Most valuable ${p.name} cards`} testId="panini-property-top-editions">
+            {p.top_editions.map((e) => <PaniniCardTile key={e.external_id} collection={collection} card={e} />)}
+          </Shelf>
         )}
       </Section>
 
@@ -228,8 +228,6 @@ export default function PaniniPropertyBody({
 
       <Section title="More">
         <div className="rpc-mono" style={{ display: "flex", flexWrap: "wrap", gap: 16, fontSize: 12 }}>
-          <Link href={`/${collection}/market`} style={{ color: "var(--rpc-text-primary)" }}>Panini market →</Link>
-          <Link href={`/${collection}/packs`} style={{ color: "var(--rpc-text-primary)" }}>Packs →</Link>
           <Link href="/insights/panini-squeeze" style={{ color: "var(--rpc-text-primary)" }}>Panini boards →</Link>
           {p.team_league ? (
             <Link href="/teams" data-testid="panini-property-teams" style={{ color: "var(--rpc-text-primary)" }}>{p.name} team hubs →</Link>
@@ -238,6 +236,10 @@ export default function PaniniPropertyBody({
           <Link href="/leagues" style={{ color: "var(--rpc-text-primary)" }}>All leagues and brands →</Link>
         </div>
       </Section>
+
+      <div style={{ marginTop: 14 }}>
+        <PaniniCoverageNote coverage={null} />
+      </div>
     </div>
   )
 }

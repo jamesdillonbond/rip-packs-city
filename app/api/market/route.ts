@@ -42,6 +42,8 @@ import { EDITION_MARKET_ARMS, DB_FILTERED_MARKET_COLLECTION_IDS } from "@/lib/ma
 import { loadTopshotFmvGuard, guardTopshotFmv, type FmvGuardMap } from "@/lib/fmv-display-guard"
 import { apiErrorResponse, errorLogDetail } from "@/lib/api-error"
 import { readPaniniCoverage } from "@/lib/panini/coverage"
+import { cleanProductSlug } from "@/lib/panini/catalogue"
+import { readPaniniProduct } from "@/lib/panini/product"
 import { PANINI_BOARD_LIVE, PANINI_BOARD_STORED, PANINI_MARKET_CACHE_CONTROL, paniniStoredBoardIsFresh } from "@/lib/panini/market-board"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { readTopshotListedCounts } from "@/lib/market/topshot-listed-counts"
@@ -1146,6 +1148,21 @@ export async function GET(req: NextRequest) {
     if (list.length === 0) return NextResponse.json({ error: "unknown league or brand", code: "bad_request", retryable: false }, { status: 400 })
     paniniSetIds = list
   }
+  // `?product=<slug>` (2026-12-24) narrows Panini to one product, by the same rules: unknown = 400, failed
+  // lookup = 503. It is narrower than a league, so it wins when both are asked.
+  let paniniProduct: { slug: string; name: string } | null = null
+  const productRaw = (sp.get("product") || "").trim()
+  if (productRaw && collectionId === PANINI_COLLECTION_ID_FOR_DISPATCH) {
+    const slug = cleanProductSlug(productRaw)
+    if (!slug) return NextResponse.json({ error: "unknown product", code: "bad_request", retryable: false }, { status: 400 })
+    const read = await readPaniniProduct(slug, supabaseAdmin)
+    if (!read.ok) return apiErrorResponse(new Error("panini product lookup failed"), "api/market", "The market is unavailable right now.")
+    if (!read.product) return NextResponse.json({ error: "unknown product", code: "bad_request", retryable: false }, { status: 400 })
+    // A product with no set id cannot be narrowed to; the whole board under its name would be a false answer.
+    if (read.product.product_set_ids.length === 0) return apiErrorResponse(new Error("panini product has no set id"), "api/market", "The market is unavailable right now.")
+    paniniSetIds = read.product.product_set_ids
+    paniniProduct = { slug: read.product.slug, name: read.product.name }
+  }
   // Candy's scope (2026-11-26): the same contract — the slug must be one of Candy's publisher_properties
   // rows (an unknown one is a 400; a failed lookup a 503), then the board is read through
   // candy_market_board_for_property.
@@ -1341,7 +1358,7 @@ export async function GET(req: NextRequest) {
     // client still renders the principle.
     const isPanini = collectionId === PANINI_COLLECTION_ID_FOR_DISPATCH
     const paniniCoverage = isPanini ? await readPaniniCoverage(supabaseAdmin, "api/market/panini_coverage") : null
-    const coverageField = isPanini ? { coverage: paniniCoverage?.ok ? paniniCoverage.coverage : null, coverage_failed: !paniniCoverage?.ok } : {}
+    const coverageField = isPanini ? { coverage: paniniCoverage?.ok ? paniniCoverage.coverage : null, coverage_failed: !paniniCoverage?.ok, ...(paniniProduct ? { product: paniniProduct } : {}) } : {}
     // ⛔ PANINI NEVER FALLS THROUGH either — same reason as Candy below:
     // `cached_listings` holds ZERO Panini rows, so a fall-through can only turn a
     // failed read into a confident "no listings".

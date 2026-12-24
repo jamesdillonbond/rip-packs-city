@@ -437,6 +437,27 @@ describe("PaniniPackMarket — the card list is capped", () => {
   })
 })
 
+describe("one Panini product on the Packs tab (?product=, 2026-12-24)", () => {
+  it("keeps only that product's packs; a product with none says so instead of showing the rest", async () => {
+    const { buildCatalogue } = await import("@/lib/panini/catalogue")
+    const { resetCatalogueCache } = await import("@/lib/panini/catalogue-client")
+    const row = (slug: string, id: number) => ({ name: slug, slug, editions: 1, sets: 1, fmv_total_usd: 1, listed_editions: 0, sales_30d: 0, product_set_ids: [id] })
+    const cat = buildCatalogue([row("prizm-world-cup", 2332), row("no-packs-here", 77)], null)
+    const packs = payload({ products: [product({ id: "a", productSetId: 2332 }), product({ id: "b", productSetId: 9 }), product({ id: "c", productSetId: null })] })
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => ({ ok: true, status: 200, json: async () => (String(u).includes("panini-catalogue") ? cat : packs) })))
+    for (const [slug, ids] of [["prizm-world-cup", ["panini-pack-a"]], ["no-packs-here", []]] as const) {
+      resetCatalogueCache()
+      window.history.replaceState(null, "", `/panini-blockchain/packs?product=${slug}`)
+      const c = await mount()
+      await waitFor(() => expect([...c.querySelectorAll('[id^="panini-pack-"]')].map((e) => e.id)).toEqual(ids))
+      expect(c.querySelector('[data-testid="panini-packs-filtered"]')!.textContent).toContain(`Showing ${ids.length} of 3`)
+      if (ids.length === 0) expect(c.textContent).toContain("RPC tracks no pack of this product.")
+      cleanup()
+    }
+    window.history.replaceState(null, "", "/")
+  })
+})
+
 describe("capPackCards / packIdFromHash", () => {
   const rows = Array.from({ length: 5 }, (_, i) => ({ id: `p${i}` }))
   it("holds back everything past the cap and counts it", () => {

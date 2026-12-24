@@ -538,6 +538,10 @@ export default function CollectionOverviewClient({
         )}
       </div>
 
+      {/* 2026-12-24: on Panini the leagues and brands come right after the headline figures. They were the last
+          section on the page, about 3,900 px down on a phone, and they are how a visitor finds a product. */}
+      {isPanini && coverageSlot}
+
       {isPanini && <PaniniCoverageNote coverage={stats?.coverage} failed={stats?.coverage_failed === true || statsUnavailable} />}
 
       {/* UFC Strike: the supply fact behind the "Moments on Aptos" cell. A failed read says so; it never
@@ -966,7 +970,7 @@ export default function CollectionOverviewClient({
         </section>
       )}
 
-      {coverageSlot}
+      {!isPanini && coverageSlot}
 
       {isPanini && (
         <section className="rpc-card" style={{ padding: "16px 20px", position: "relative", overflow: "hidden" }}>

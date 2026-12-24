@@ -7,6 +7,8 @@
 import { readPaniniProductSetCompletion } from "@/lib/insights/panini-set-completion-server"
 import type { Metadata } from "next"
 import { fetchPaniniPropertyBoard, paniniPropertyHref, subjectPlural } from "@/lib/panini/properties"
+import { fetchPaniniCatalogue } from "@/lib/panini/catalogue-read"
+import { productNeighbours } from "@/lib/panini/catalogue"
 import { notFound } from "next/navigation"
 import { getCollectionByUrlSlug } from "@/lib/collection-slug"
 import { getCollection } from "@/lib/collections"
@@ -55,13 +57,15 @@ export default async function PaniniProductPage(props: Props) {
   if (!res.ok) return <PaniniProductUnavailable collection={collection} />
   if (!res.product) notFound()
   const ids = res.product.product_set_ids.length ? res.product.product_set_ids : [res.product.product_set_id]
-  const [packs, topPlayers, marketCap, properties, setCompletion] = await Promise.all([
+  const [packs, topPlayers, marketCap, properties, setCompletion, catalogue] = await Promise.all([
     fetchPaniniProductPacks(ids).catch(() => ({ packs: null, productName: null })),
     readPaniniProductTopPlayers(res.product.slug),
     readPaniniProductMarketCap(res.product.slug),
     fetchPaniniPropertyBoard(),
     // 2026-12-11 evening: "Set Completion" from panini_set_completers (bounded; null = failed, said so).
     readPaniniProductSetCompletion(res.product.name),
+    // 2026-12-24: other seasons and the league's other products; a failed read only leaves those links out.
+    fetchPaniniCatalogue(),
   ])
   // 2026-11-26: the league / brand breadcrumb step; a failed read or an unplaced product simply has none.
   const propertySlug = properties.ok ? properties.board.productProperty[res.product.slug] : undefined
@@ -81,7 +85,7 @@ export default async function PaniniProductPage(props: Props) {
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", padding: "16px 16px 48px" }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
-      <PaniniProductBody collection={collection} collectionLabel={collectionDisplayName(collection)} product={res.product} packs={packs} topPlayers={topPlayers} marketCap={marketCap} property={property} setCompletion={setCompletion} />
+      <PaniniProductBody collection={collection} collectionLabel={collectionDisplayName(collection)} product={res.product} packs={packs} topPlayers={topPlayers} marketCap={marketCap} property={property} setCompletion={setCompletion} neighbours={catalogue ? productNeighbours(catalogue.catalogue.products, res.product.slug) : null} />
     </div>
   )
 }

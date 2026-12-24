@@ -38,7 +38,8 @@ describe("PaniniProductIndex", () => {
     const h2 = [...c.querySelectorAll("h2")].map((h) => h.textContent)
     expect(h2).toEqual(["Basketball", "Soccer", "Other"])
     const soccer = [...c.querySelectorAll("section")].find((s) => s.querySelector("h2")?.textContent === "Soccer")!
-    expect([...soccer.querySelectorAll("tbody a")].map((a) => a.textContent)).toEqual(["Big soccer", "Small soccer"])
+    // 2026-12-24: card-art tiles in place of the table; same order.
+    expect([...soccer.querySelectorAll('a[href*="/product/"]')].map((a) => a.getAttribute("href"))).toEqual(["/panini-blockchain/product/s2", "/panini-blockchain/product/s1"])
     expect(c.querySelector('a[href="/panini-blockchain/product/b1"]')).not.toBeNull()
     expect(c.textContent).not.toMatch(/\b(HIGH|MEDIUM|LOW|ASK_ONLY)\b/)
   })

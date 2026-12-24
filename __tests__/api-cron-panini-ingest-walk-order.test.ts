@@ -41,6 +41,8 @@ const st = vi.hoisted(() => ({
   // default rpc answer (no array), which the route must read as "no hot list", never as a failure.
   hotSold: null as null | unknown,
   hotError: null as null | { message: string },
+  // panini_pack_state.sport — the sport each pack page names (2026-12-24).
+  packSports: { data: [] as unknown[] | null, error: null as null | { message: string } },
 }))
 
 vi.mock("next/server", async (importOriginal) => {
@@ -63,6 +65,10 @@ vi.mock("@/lib/supabase", () => ({
       }
       if (table === "panini_pack_ev_board") {
         const r: any = { select: () => r, eq: () => r, then: (f: any, g: any) => Promise.resolve(st.modeled).then(f, g) }
+        return r
+      }
+      if (table === "panini_pack_state") {
+        const r: any = { select: () => r, not: () => r, order: () => r, limit: () => r, then: (f: any, g: any) => Promise.resolve(st.packSports).then(f, g) }
         return r
       }
       if (table === "panini_products" || table === "panini_pack_pages") {
@@ -108,6 +114,8 @@ beforeEach(async () => {
   st.modeled = { data: [], error: null }
   st.hotSold = null
   st.hotError = null
+  st.packSports = { data: [], error: null }
+  delete process.env.PANINI_DISCOVERY_SPORTS
   delete process.env.PANINI_HOT_WALK
   process.env.INGEST_SECRET_TOKEN = "tok"
   ;({ GET } = await import("@/app/api/cron/panini-ingest/route"))
@@ -182,6 +190,27 @@ describe("GET /api/cron/panini-ingest — multi-product walk scope", () => {
     expect(j.discovery_sports).toContain("Womens Soccer")
     // WWE + Collegiate: marketplace sport tabs whose products had never been discovered (11-22).
     expect(j.discovery_sports).toEqual(expect.arrayContaining(["WWE", "Collegiate"]))
+    // Combat Anthology (drop #1072): 0 cards three days after the drop, found 2026-12-24.
+    expect(j.discovery_sports).toContain("Combat")
+  })
+
+  it("a sport a pack page names joins the scan by itself; known ones are not repeated", async () => {
+    st.packSports = { data: [{ sport: "CRICKET" }, { sport: "WOMENS SOCCER" }, { sport: "COMBAT" }, { sport: "CRICKET" }], error: null }
+    const j = await (await GET(req())).json()
+    expect(j.pack_sports_added).toEqual(["Cricket"])
+    expect(j.discovery_sports.filter((s: string) => /cricket|soccer|combat/i.test(s))).toEqual(["Soccer", "Womens Soccer", "Combat", "Cricket"])
+    expect(j.pack_sports_error).toBeNull()
+  })
+
+  it("a failed pack-sport read keeps the base list and says so; the env override is taken as given", async () => {
+    st.packSports = { data: null, error: { message: "boom" } }
+    const j = await (await GET(req())).json()
+    expect(j.discovery_sports).toContain("Combat")
+    expect(j.pack_sports_added).toEqual([])
+    expect(j.pack_sports_error).toBe("boom")
+    st.packSports = { data: [{ sport: "CRICKET" }], error: null }
+    process.env.PANINI_DISCOVERY_SPORTS = "Soccer"
+    try { expect((await (await GET(req())).json()).discovery_sports).toEqual(["Soccer"]) } finally { delete process.env.PANINI_DISCOVERY_SPORTS }
   })
 
   it("a registry READ FAILURE falls back to WC only and says so — never an empty or widened walk", async () => {

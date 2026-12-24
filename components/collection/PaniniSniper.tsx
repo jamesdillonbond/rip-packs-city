@@ -20,6 +20,7 @@
 //   · RPC is read-only: the only action is a link to the card's Panini marketplace page
 
 import PaniniScopeBar, { usePaniniScope } from "@/components/collection/PaniniScopeBar"
+import { PaniniProductStrip, usePaniniProductScope } from "@/components/panini/PaniniProductScope"
 import { countByProperty, paniniSetIdOf, propertyOfSetId } from "@/lib/panini/scope"
 import { useMemo, useState } from "react"
 import Link from "next/link"
@@ -118,6 +119,8 @@ export default function PaniniSniper({ data, degraded }: { data: PaniniSniperDat
   const [sport, setSport] = useState<string>("")
   // 2026-11-26: the league / brand scope shared by every Panini tab (replaces the sport chips when it loads).
   const scope = usePaniniScope()
+  // 2026-12-24: one product (?product=<slug>); narrower than the league, so it wins.
+  const one = usePaniniProductScope()
 
   const all = data?.deals ?? null
   const scopeCounts = useMemo(() => countByProperty(scope.index, all ?? [], (r) => r.product_set_id ?? paniniSetIdOf(r.sku)), [scope.index, all])
@@ -143,7 +146,8 @@ export default function PaniniSniper({ data, degraded }: { data: PaniniSniperDat
         (!backedOnly || r.deal_basis === BACKED) &&
         (!specialOnly || !!r.special_flag) &&
         (!sport || r.sport === sport) &&
-        (!scope.slug || !scope.index || propertyOfSetId(scope.index, r.product_set_id ?? paniniSetIdOf(r.sku)) === scope.slug) &&
+        (!one.setIds || one.setIds.has(r.product_set_id ?? paniniSetIdOf(r.sku) ?? -1)) &&
+        (one.slug || !scope.slug || !scope.index || propertyOfSetId(scope.index, r.product_set_id ?? paniniSetIdOf(r.sku)) === scope.slug) &&
         (r.discount_pct ?? 0) >= minDiscount &&
         (!q ||
           textIncludes(r.player_name, q) ||
@@ -158,10 +162,10 @@ export default function PaniniSniper({ data, degraded }: { data: PaniniSniperDat
         (b.est_profit_usd ?? -Infinity) - (a.est_profit_usd ?? -Infinity) ||
         a.sku.localeCompare(b.sku),
     )
-  }, [all, backedOnly, specialOnly, minDiscount, query, sport, scope.slug, scope.index])
+  }, [all, backedOnly, specialOnly, minDiscount, query, sport, scope.slug, scope.index, one.slug, one.setIds])
 
   const cov = data?.coverage ?? null
-  const filtering = backedOnly || specialOnly || sport !== "" || (scope.slug !== "" && !!scope.index) || minDiscount !== MIN_DISCOUNTS[0] || query.trim() !== ""
+  const filtering = backedOnly || specialOnly || sport !== "" || (one.slug ? !!one.setIds : scope.slug !== "" && !!scope.index) || minDiscount !== MIN_DISCOUNTS[0] || query.trim() !== ""
 
   return (
     <div style={{ maxWidth: 1180, margin: "0 auto", padding: "16px 16px 40px" }}>
@@ -202,8 +206,9 @@ export default function PaniniSniper({ data, degraded }: { data: PaniniSniperDat
         </div>
       ) : (
         <>
-          {!wcOnly ? <PaniniScopeBar scope={scope} counts={scopeCounts} total={counts.total} /> : null}
-          {sports.length > 1 && !scope.index ? (
+          <PaniniProductStrip collection="panini-blockchain" slug={one.slug} name={one.name} state={one.state} clear={one.clear} />
+          {!wcOnly && !one.slug ? <PaniniScopeBar scope={scope} counts={scopeCounts} total={counts.total} /> : null}
+          {sports.length > 1 && !scope.index && !one.slug ? (
             <div role="group" aria-label="Sport" style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", margin: "8px 0 0" }}>
               <button type="button" aria-pressed={sport === ""} onClick={() => setSport("")} style={chip(sport === "")}>
                 All sports

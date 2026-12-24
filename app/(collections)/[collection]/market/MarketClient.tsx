@@ -18,6 +18,8 @@
 //     Tier / Specific Badges / Special Serials, all URL-persisted
 
 import PaniniScopeBar, { usePaniniScope } from "@/components/collection/PaniniScopeBar"
+import { cleanProductSlug } from "@/lib/panini/catalogue"
+import { PaniniProductStrip } from "@/components/panini/PaniniProductScope"
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -165,6 +167,8 @@ type MarketResponse = {
   // Panini only (published 2026-09-25): the listing-gated coverage disclosure.
   coverage?: PaniniCoverage | null
   coverage_failed?: boolean
+  /** Panini only: the one product the list was narrowed to (?product=). */
+  product?: { slug: string; name: string }
   // Options present across the route's whole fetched window (lib/market/facets.ts).
   facets?: MarketFacets
   // #207: the Player search matched nothing as typed and the route retried it
@@ -445,18 +449,23 @@ function MarketInner() {
   const scopeSource = collectionId === "candy-mlb" ? "candy" : "panini"
   const hasScope = collectionId === "panini-blockchain" || collectionId === "candy-mlb"
   const paniniScope = usePaniniScope(hasScope, scopeSource)
-  const paniniProperty = hasScope && paniniScope.index ? paniniScope.slug : ""
+  // 2026-12-24: one Panini product (?product=<slug>, linked from its page). Read from the address, never
+  // remembered, and narrower than the league, so the league is not sent beside it.
+  const productSlug = collectionId === "panini-blockchain" ? cleanProductSlug(searchParams.get("product")) : ""
+  const paniniProperty = !productSlug && hasScope && paniniScope.index ? paniniScope.slug : ""
   // A changed scope is a new list: back to page 1. Not on mount, and not when the index merely finishes
   // loading for a scope the visitor arrived with (that would discard a deep-linked ?page=).
   const lastPaniniScope = useRef<string | null>(null)
   useEffect(() => {
-    if (lastPaniniScope.current !== null && lastPaniniScope.current !== paniniScope.slug) setPage(1)
-    lastPaniniScope.current = paniniScope.slug
-  }, [paniniScope.slug])
+    const now = `${productSlug}|${paniniScope.slug}`
+    if (lastPaniniScope.current !== null && lastPaniniScope.current !== now) setPage(1)
+    lastPaniniScope.current = now
+  }, [paniniScope.slug, productSlug])
 
   const fetchKey = useMemo(() => {
     const params = new URLSearchParams()
     if (resolvedCollectionUuid) params.set("collectionId", resolvedCollectionUuid)
+    if (productSlug) params.set("product", productSlug)
     if (paniniProperty) params.set("property", paniniProperty)
     if (tiersSel.length > 0) params.set("tier", tiersSel.join(","))
     if (setsSel.length > 0) params.set("set", setsSel.join(","))
@@ -477,7 +486,7 @@ function MarketInner() {
     params.set("page", String(page))
     params.set("limit", "50")
     return params.toString()
-  }, [resolvedCollectionUuid, paniniProperty, tiersSel, setsSel, seriesSel, teamsSel, badgesSel, minPrice, maxPrice, minDiscount, debouncedPlayer, ownedFilter, ownedWallet, effectiveSort, page])
+  }, [resolvedCollectionUuid, productSlug, paniniProperty, tiersSel, setsSel, seriesSel, teamsSel, badgesSel, minPrice, maxPrice, minDiscount, debouncedPlayer, ownedFilter, ownedWallet, effectiveSort, page])
 
   useEffect(() => {
     if (!resolvedCollectionUuid) { setLoading(false); return }
@@ -512,7 +521,8 @@ function MarketInner() {
     if (minDiscount) sp.set("minDiscount", minDiscount)
     if (debouncedPlayer) sp.set("player", debouncedPlayer)
     if (ownedFilter !== "all") sp.set("owned", ownedFilter)
-    if (hasScope) {
+    if (productSlug) sp.set("product", productSlug)
+    else if (hasScope) {
       // Keep the scope in the query (Panini AND Candy — this said Panini only until 11-26, so a Candy pick
       // filtered the list and vanished from the address on the next write). Until the scope index has loaded, keep whatever the visitor arrived
       // with — this effect runs on the first paint and must not strip a deep-linked ?property=.
@@ -529,7 +539,7 @@ function MarketInner() {
     if (view === "grid") sp.set("view", "grid")
     const qs = sp.toString()
     try { router.replace(qs ? `?${qs}` : "?", { scroll: false }) } catch { /* ignore */ }
-  }, [tiersSel, setsSel, seriesSel, teamsSel, badgesSel, minPrice, maxPrice, minDiscount, debouncedPlayer, ownedFilter, effectiveSort, page, view, router, collectionId, hasScope, paniniScope.slug, paniniScope.index])
+  }, [tiersSel, setsSel, seriesSel, teamsSel, badgesSel, minPrice, maxPrice, minDiscount, debouncedPlayer, ownedFilter, effectiveSort, page, view, router, collectionId, hasScope, productSlug, paniniScope.slug, paniniScope.index])
 
   // ── Thin-volume notice — reads /api/ready's per_collection array ─────
   const [healthRow, setHealthRow] = useState<HealthPerCollection | null>(null)
@@ -639,7 +649,14 @@ function MarketInner() {
       {collectionId === "panini-blockchain" && (
         <PaniniCoverageNote coverage={data?.coverage} failed={data?.coverage_failed === true || error != null} />
       )}
-      {hasScope && <PaniniScopeBar scope={paniniScope} />}
+      {productSlug ? (
+        <PaniniProductStrip
+          collection={collectionId}
+          slug={productSlug}
+          name={data?.product?.slug === productSlug ? data.product.name : null}
+          clear={`/${collectionId}/market`}
+        />
+      ) : hasScope ? <PaniniScopeBar scope={paniniScope} /> : null}
 
       {/* ── Alerts front door ── turn a below-FMV listing you're watching into a
           standing alert. Auth-gated (/alerts); anon bounces to login.

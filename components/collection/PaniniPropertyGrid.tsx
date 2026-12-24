@@ -34,7 +34,7 @@ export function PaniniPropertyGridView({ collection, properties }: { collection:
             <h3 style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 14, letterSpacing: "0.10em", textTransform: "uppercase", color: "var(--rpc-text-primary)", margin: "0 0 8px" }}>
               {label}
             </h3>
-            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 10 }}>
+            <ul className="rpc-browse-leagues" style={{ listStyle: "none", margin: 0, padding: 0 }}>
               {list.map((p) => {
                 const seasons = seasonSpan(p)
                 return (
@@ -44,18 +44,20 @@ export function PaniniPropertyGridView({ collection, properties }: { collection:
                       href={paniniPropertyHref(collection, p.slug)}
                       data-testid={`panini-property-${p.slug}`}
                       className="rpc-tap44"
-                      style={{ display: "block", padding: "12px 14px", border: "1px solid var(--rpc-border)", borderRadius: 6, textDecoration: "none", color: "inherit", height: "100%" }}
+                      style={{ display: "block", padding: "10px 12px", border: "1px solid var(--rpc-border)", borderRadius: 6, textDecoration: "none", color: "inherit", height: "100%" }}
                     >
                       <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--rpc-text-primary)" }}>
                         {p.name}
                       </div>
-                      <div className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-muted)", marginTop: 2 }}>
-                        {p.category && p.category !== p.name ? `${p.category} · ` : ""}{seasons ?? "—"}
-                      </div>
-                      <div className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-secondary)", marginTop: 8, lineHeight: 1.7 }}>
-                        {fmtCount(p.products)} {p.products === 1 ? "product" : "products"} · {fmtCount(p.editions)} cards
+                      <div className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-muted)", marginTop: 2, letterSpacing: 0 }}>
+                        {fmtCount(p.products)} {p.products === 1 ? "product" : "products"}
                         <br />
-                        {fmtCount(p.sales_30d)} sales in 30 days{p.sales_30d_volume_usd ? ` · ${fmtUsd(p.sales_30d_volume_usd)}` : ""}
+                        {seasons ?? "—"}
+                      </div>
+                      <div className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-secondary)", marginTop: 6, lineHeight: 1.6, letterSpacing: 0 }}>
+                        {fmtCount(p.editions)} cards
+                        <br />
+                        {p.sales_30d_volume_usd ? `${fmtUsd(p.sales_30d_volume_usd)} sold · 30d` : `${fmtCount(p.sales_30d)} sales · 30d`}
                       </div>
                     </Link>
                   </li>
@@ -66,6 +68,7 @@ export function PaniniPropertyGridView({ collection, properties }: { collection:
         )
       })}
       <div className="rpc-mono" style={{ marginTop: 12, fontSize: 11 }}>
+        <Link prefetch={false} href={`/${collection}/product`} data-testid="panini-property-products-link" style={{ color: "var(--rpc-text-primary)", marginRight: 16 }}>Every product, with card art →</Link>
         <Link prefetch={false} href="/leagues" data-testid="panini-property-all" style={{ color: "var(--rpc-text-secondary)" }}>Every league and brand on Rip Packs City →</Link>
       </div>
     </section>

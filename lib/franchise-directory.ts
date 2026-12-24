@@ -12,8 +12,9 @@
 
 import { supabaseAdmin } from "@/lib/supabase"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
-import { LEAGUES, type League, type TeamMaster } from "@/lib/teams"
+import { LEAGUES, isLeague, type League, type TeamMaster } from "@/lib/teams"
 import type { RpcClient } from "@/lib/franchise-hub"
+import { franchiseHubPath } from "@/lib/franchise-hub-path"
 
 const LEAGUE_TIMEOUT_MS = 4_000
 
@@ -77,4 +78,26 @@ export async function fetchFranchiseDirectory(
     }),
   )
   return { leagues, okLeagues: leagues.filter((l) => l.state === "ok").length }
+}
+
+/**
+ * One league's registered team names → their hub paths, for a list that already names teams (2026-12-24, the Teams
+ * section of a Panini league page). Exact names only: a city-only label ("Los Angeles") names two clubs and matches
+ * neither. {} = unknown league or a failed read — the caller then shows the names unlinked, claiming nothing.
+ */
+export async function fetchTeamHubPaths(league: string, db: RpcClient = supabaseAdmin as unknown as RpcClient): Promise<Record<string, string>> {
+  const key = league.toUpperCase()
+  if (!isLeague(key)) return {}
+  try {
+    const { data, error } = await withBoardBudget(
+      Promise.resolve(db.rpc("get_teams_for_league", { p_league: key })),
+      `team-hub-paths:${key}`,
+      LEAGUE_TIMEOUT_MS,
+      "teams/",
+    )
+    if (error) return {}
+    return Object.fromEntries((asTeams(data, key) ?? []).map((t) => [t.team_name, franchiseHubPath(key, t.slug)]))
+  } catch {
+    return {}
+  }
 }

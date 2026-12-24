@@ -264,6 +264,41 @@ describe("GET /api/market — Panini league / brand scope", () => {
   })
 })
 
+// 2026-12-24: one product (?product=<slug>, linked from its page). Same contract as the league scope.
+describe("GET /api/market — one Panini product", () => {
+  const product = (over: Record<string, unknown> = {}) => ({ product_set_id: 2332, slug: "2025-26-prizm-basketball", name: "2025-26 Prizm Basketball", editions: 9, product_set_ids: [2332], ...over })
+  const url = (slug: string, extra = "") => `https://t/api/market?collectionId=${PANINI}&product=${encodeURIComponent(slug)}${extra}`
+  const rows = () => {
+    const b = board()
+    b.panini_market_board.data[1].external_id = "packcard-2400_4_5_6"
+    return b
+  }
+  it("keeps only that product's cards, names it, and wins over a league asked beside it", async () => {
+    install({ ...rows(), "rpc:get_panini_product_by_slug": { data: product(), error: null }, "rpc:panini_property_set_ids": { data: [2332, 2400], error: null } })
+    const res = await GET(req(url("2025-26-prizm-basketball", "&property=nba")))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.listings.map((l: { playerName: string }) => l.playerName)).toEqual(["Lionel Messi"])
+    expect(body.product).toEqual({ slug: "2025-26-prizm-basketball", name: "2025-26 Prizm Basketball" })
+  })
+  it("an unknown or malformed product is a 400, never the whole board under its name", async () => {
+    install({ ...rows(), "rpc:get_panini_product_by_slug": { data: null, error: null } })
+    for (const slug of ["no-such-product", "a;drop"]) {
+      const res = await GET(req(url(slug)))
+      expect(res.status).toBe(400)
+      expect(await res.json()).not.toHaveProperty("listings")
+    }
+  })
+  it("a failed lookup, or a product with no set id, is an error and never an unscoped board", async () => {
+    for (const answer of [{ data: null, error: { message: "boom", code: "57014" } }, { data: product({ product_set_ids: [] }), error: null }]) {
+      install({ ...rows(), "rpc:get_panini_product_by_slug": answer })
+      const res = await GET(req(url("2025-26-prizm-basketball")))
+      expect(res.status).toBeGreaterThanOrEqual(500)
+      expect(await res.json()).not.toHaveProperty("listings")
+    }
+  })
+})
+
 // 2026-11-26: Candy has the same scope. The slug must be one of Candy's publisher_properties rows; the board
 // is then read through candy_market_board_for_property (the view's own rows for that brand).
 describe("GET /api/market — Candy league / brand scope", () => {

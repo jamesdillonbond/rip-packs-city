@@ -235,7 +235,9 @@ export async function listPaniniProducts(db: any = supabaseAdmin): Promise<Panin
   try {
     const { data, error } = await withQueryDeadline<Record<string, unknown>[]>(
       db.from("panini_product_rollup")
-        .select("name,slug,sport,editions,sets,fmv_total_usd,listed_editions,sales_30d,sales_30d_volume_usd,sales_30d_median_usd,computed_at")
+        // cover_path = the art of the product's highest-FMV card (2026-12-24, the gallery tiles); the whole
+        // top_editions array is never pulled for a list.
+        .select("name,slug,sport,editions,sets,fmv_total_usd,listed_editions,sales_30d,sales_30d_volume_usd,sales_30d_median_usd,computed_at,product_set_ids,cover_path:top_editions->0->>thumbnail_url")
         .order("product_set_id", { ascending: true })
         .range(0, 999),
       "panini/product-index",
@@ -256,6 +258,8 @@ export async function listPaniniProducts(db: any = supabaseAdmin): Promise<Panin
         sales_30d: num(r.sales_30d) ?? 0,
         sales_30d_volume_usd: num(r.sales_30d_volume_usd),
         sales_30d_median_usd: num(r.sales_30d_median_usd),
+        cover_path: typeof r.cover_path === "string" ? r.cover_path : null,
+        product_set_ids: arr<unknown>(r.product_set_ids).map(Number).filter((n) => Number.isSafeInteger(n)),
       }))
   } catch {
     return null

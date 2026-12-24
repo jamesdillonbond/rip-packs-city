@@ -21,6 +21,7 @@
 //     could read as "worthless", or the EV-legs table
 
 import PaniniScopeBar, { usePaniniScope } from "@/components/collection/PaniniScopeBar"
+import { PaniniProductStrip, usePaniniProductScope } from "@/components/panini/PaniniProductScope"
 import { countByProperty, propertyOfSetId } from "@/lib/panini/scope"
 import { useEffect, useRef, useState } from "react"
 import { fetchJson } from "@/lib/analytics/fetch-json"
@@ -372,6 +373,8 @@ export default function PaniniPackMarket() {
   const [sport, setSport] = useState("")
   // 2026-11-26: the league / brand scope shared by every Panini tab (replaces the sport chips when it loads).
   const scope = usePaniniScope()
+  // 2026-12-24: one product (?product=<slug>); narrower than the league, so it wins.
+  const one = usePaniniProductScope()
   // 2026-12-23: the list is capped (see PANINI_PACKS_INITIAL). `openFor` is the filter the reader opened the
   // full list under, so changing the sport or scope starts a new, capped list with its own count.
   const [openFor, setOpenFor] = useState<string | null>(null)
@@ -435,12 +438,12 @@ export default function PaniniPackMarket() {
     if (sp) sportCounts.set(sp, (sportCounts.get(sp) ?? 0) + 1)
   }
   const sports = [...sportCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-  const scoped = scope.slug !== "" && !!scope.index
+  const scoped = !one.slug && scope.slug !== "" && !!scope.index
   const scopeCounts = countByProperty(scope.index, data.products, (p) => p.productSetId)
   const shown = data.products.filter(
-    (p) => (!sport || sportKey(p.sport) === sport) && (!scoped || propertyOfSetId(scope.index, p.productSetId) === scope.slug),
+    (p) => (!sport || sportKey(p.sport) === sport) && (!scoped || propertyOfSetId(scope.index, p.productSetId) === scope.slug) && (!one.setIds || (p.productSetId != null && one.setIds.has(p.productSetId))),
   )
-  const filterKey = `${sport}|${scoped ? scope.slug : ""}`
+  const filterKey = `${sport}|${scoped ? scope.slug : ""}|${one.setIds ? one.slug : ""}`
   const capped = capPackCards(shown, { open: openFor === filterKey, hashId })
 
   return (
@@ -478,8 +481,9 @@ export default function PaniniPackMarket() {
         </div>
       ) : (
         <>
-          <PaniniScopeBar scope={scope} counts={scopeCounts} total={data.products.length} />
-          {sports.length > 1 && !scope.index ? (
+          <PaniniProductStrip collection="panini-blockchain" slug={one.slug} name={one.name} state={one.state} clear={one.clear} />
+          {!one.slug ? <PaniniScopeBar scope={scope} counts={scopeCounts} total={data.products.length} /> : null}
+          {sports.length > 1 && !scope.index && !one.slug ? (
             <div role="group" aria-label="Filter packs by sport" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 16 }}>
               {[["", data.products.length] as [string, number], ...sports].map(([key, n]) => (
                 <button
@@ -500,11 +504,11 @@ export default function PaniniPackMarket() {
               ))}
             </div>
           ) : null}
-          {sport || scoped ? (
+          {sport || scoped || one.setIds ? (
             <div style={{ marginTop: 8 }} data-testid="panini-packs-filtered">
               <Note>
                 Showing {shown.length} of {data.products.length} packs{scoped && scope.name ? ` · ${scope.name}` : ""}.
-                {shown.length === 0 ? " No pack RPC tracks sits under this one right now." : ""}
+                {shown.length === 0 ? (one.setIds ? " RPC tracks no pack of this product." : " No pack RPC tracks sits under this one right now.") : ""}
               </Note>
             </div>
           ) : null}

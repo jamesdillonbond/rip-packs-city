@@ -14,6 +14,8 @@ import { decodeSlugOrNull } from "@/lib/entity-detail-gate"
 import { collectionDisplayName, collectionEntityJsonLd, collectionOgUrl, entityUrl, NOT_FOUND_METADATA, OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 import { fetchPaniniPropertyGroups, fetchPaniniPropertyPage } from "@/lib/panini/properties"
+import { fetchPaniniCatalogue } from "@/lib/panini/catalogue-read"
+import { fetchTeamHubPaths } from "@/lib/franchise-directory"
 import PaniniPropertyBody, { PaniniPropertyUnavailable } from "@/components/entity/PaniniPropertyBody"
 import { fetchCandyPropertyPage } from "@/lib/candy/properties"
 import CandyCollectionBrowser from "@/components/candy/CandyCollectionBrowser"
@@ -106,9 +108,11 @@ export default async function PaniniPropertyPage(props: Props) {
   if (!coll || !reader || slug === null) notFound()
   if (reader === "candy") return <CandyPage collection={collection} slug={slug} />
   // The groups read is an optional section: it runs alongside and its failure leaves the section out.
-  const [res, groups] = await Promise.all([fetchPaniniPropertyPage(slug), fetchPaniniPropertyGroups(slug)])
+  // 2026-12-24: so do the catalogue (sibling leagues, cover art) — without it the page loses links and pictures only.
+  const [res, groups, catalogue] = await Promise.all([fetchPaniniPropertyPage(slug), fetchPaniniPropertyGroups(slug), fetchPaniniCatalogue()])
   if (!res.ok) return <PaniniPropertyUnavailable collection={collection} />
   if (!res.page) notFound()
+  const teamHubs = groups && res.page.team_league ? await fetchTeamHubPaths(res.page.team_league) : {}
   const jsonLd = collectionEntityJsonLd({
     name: `Panini ${res.page.name} cards`,
     url: entityUrl(collection, "property", res.page.slug),
@@ -119,7 +123,15 @@ export default async function PaniniPropertyPage(props: Props) {
   return (
     <div style={shell}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
-      <PaniniPropertyBody collection={collection} collectionLabel={collectionDisplayName(collection)} page={res.page} groups={groups} />
+      <PaniniPropertyBody
+        collection={collection}
+        collectionLabel={collectionDisplayName(collection)}
+        page={res.page}
+        groups={groups}
+        leagues={catalogue?.catalogue.leagues ?? []}
+        covers={Object.fromEntries((catalogue?.catalogue.products ?? []).filter((p) => p.league === slug).map((p) => [p.slug, p.cover]))}
+        teamHubs={teamHubs}
+      />
     </div>
   )
 }

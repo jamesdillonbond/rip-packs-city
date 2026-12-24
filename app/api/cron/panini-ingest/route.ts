@@ -41,6 +41,7 @@ import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat";
 import { toEditionRow, toFmvRow, toFmvRowV11, toFmvRowV12, toFmvRowV13, toFmvRowV131, toFmvRowV14, toFmvRowV142, toPackRow, mergePackRowsById, toSerialRow, latestSalesBySku, isStrictIsoUtc, pskuSetId, unrecognisedSaleKeys } from "@/lib/chains/panini/ingest-normalize";
 import { fetchAllPaged } from "@/lib/supabase-paginate";
 import { parseStall } from "@/lib/chains/panini/stall-report";
+import { discoverySportsWithPacks } from "@/lib/chains/panini/discovery-sports";
 import { paniniRunMode } from "@/lib/chains/panini/run-mode";
 import { editionUpsertBatches } from "@/lib/chains/panini/edition-upsert-batches";
 import { parseProductNameObservations, decideProductNames } from "@/lib/chains/panini/product-names";
@@ -186,10 +187,14 @@ const PANINI_MODELED_PRIORITY_CAP = 150;
 // row. UFC, Hockey and Panini served zero cards that day, so they stay out (each sport costs grid time
 // on every full run). DISCOVERY ONLY like Entertainment: new rows land walk_cards=false. LAST, so a tie
 // keeps a product's earlier sport.
-const PANINI_DISCOVERY_SPORTS = ["Soccer", "Basketball", "Womens Basketball", "Womens Soccer", "Football", "Baseball", "Racing", "Entertainment", "WWE", "Collegiate"];
-function discoverySports(): string[] {
+// "Combat" added 2026-12-24 PT: 2026 Combat Anthology (boxing, wrestling, MMA; drop #1072, Dec 21) had 0 cards in RPC
+// three days after its drop. VERIFIED the same day: ?sport=Combat serves set id 2459 (Mike Tyson, Ric Flair, Tyson Fury).
+// The next new sport adds itself: lib/chains/panini/discovery-sports.ts joins every sport a pack page has named.
+const PANINI_DISCOVERY_SPORTS = ["Soccer", "Basketball", "Womens Basketball", "Womens Soccer", "Football", "Baseball", "Racing", "Entertainment", "WWE", "Collegiate", "Combat"];
+/** The env override is taken as given; otherwise the base list plus the sports pack pages have named. */
+function discoverySports(packSports: readonly unknown[]): { sports: string[]; added: string[] } {
   const env = (process.env.PANINI_DISCOVERY_SPORTS || "").split(",").map((s) => s.trim()).filter(Boolean);
-  return env.length ? env : PANINI_DISCOVERY_SPORTS;
+  return env.length ? { sports: env, added: [] } : discoverySportsWithPacks(PANINI_DISCOVERY_SPORTS, packSports);
 }
 
 type ProductRow = {
@@ -880,7 +885,7 @@ export async function GET(req: NextRequest) {
   // discovery, and which pack pages it opens. Both reads fail SOFT to the historical WC scope —
   // the runner keeps its old behaviour — and say so in *_error, so a registry outage can narrow a
   // walk but never widen one.
-  const [prod, pagesRes, modeledRes, hotRes] = await Promise.all([
+  const [prod, pagesRes, modeledRes, hotRes, packSportRes] = await Promise.all([
     readProducts(),
     (async () => {
       try {
@@ -914,7 +919,18 @@ export async function GET(req: NextRequest) {
         return { ids: (data as unknown[]).filter((x): x is string => typeof x === "string"), error: null as string | null };
       } catch (e) { return { ids: [] as string[], error: (e instanceof Error ? e.message : String(e)) as string | null }; }
     })(),
+    // The sport each pack page names (2026-12-24), newest-captured first. Fails SOFT to the base list and says so.
+    (async () => {
+      try {
+        const { data, error } = await (supabaseAdmin as any).from("panini_pack_state").select("sport").not("sport", "is", null)
+          .order("updated_at", { ascending: false }).order("id", { ascending: true }).limit(1000);
+        if (error) return { sports: [] as unknown[], error: error.message as string | null };
+        return { sports: ((data ?? []) as { sport: unknown }[]).map((r) => r.sport), error: null as string | null };
+      } catch (e) { return { sports: [] as unknown[], error: (e instanceof Error ? e.message : String(e)) as string | null }; }
+    })(),
   ]);
+  if (packSportRes.error) console.error(`[${PIPELINE}] pack-sport read failed, discovery uses the base list: ${packSportRes.error}`);
+  const discovery = discoverySports(packSportRes.sports);
   const admittedIds = prod.error ? [PANINI_LEGACY_SET_ID] : prod.rows.filter((r) => r.walk_cards).map((r) => Number(r.set_id)).sort((a, b) => a - b);
   // BOOTSTRAP (2026-09-30). A newly admitted product has no catalogue rows, so every one of its
   // cards is a fresh grid discovery — and the runner walks fresh discoveries only AFTER the held
@@ -1085,7 +1101,10 @@ export async function GET(req: NextRequest) {
     hot: hotMode,
     hot_available: hotPskus.length,
     hot_error: hotRes.error,
-    discovery_sports: hotMode ? [] : focusMode ? focusSports : discoverySports(),
+    discovery_sports: hotMode ? [] : focusMode ? focusSports : discovery.sports,
+    // Sports on that list only because a pack page named them: a word here is a drop under a sport nobody typed.
+    pack_sports_added: hotMode || focusMode ? [] : discovery.added,
+    pack_sports_error: packSportRes.error,
     // Sports whose grid gets the FULL enumeration budget (discovery of walked products' new
     // editions); every other sport gets a short discovery pass that only has to see its setIds.
     // Soccer always (the WC walk predates the registry); plus the sport each walked product was

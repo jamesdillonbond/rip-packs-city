@@ -23,3 +23,15 @@ describe("PaniniCoverageNote — the count names the catalogue it measures", () 
     expect(t).toMatch(/Other Panini products .* not included in these figures/)
   })
 })
+
+describe("PaniniCoverageNote — folded, never hidden (2026-12-24)", () => {
+  it("the principle and a failed read sit outside the fold; the detail is one tap away", () => {
+    const { container } = render(<PaniniCoverageNote coverage={null} failed />)
+    const fold = container.querySelector("details")!
+    expect(fold.open).toBe(false)
+    const outside = (container.textContent ?? "").replace(fold.textContent ?? "", "")
+    expect(outside).toMatch(/only once it has been/)
+    expect(outside).toMatch(/couldn.t be loaded/)
+    expect(fold.textContent).toMatch(/invisible to us/)
+  })
+})

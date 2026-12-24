@@ -4,7 +4,7 @@
 // `state: "ok"` with no teams, and a platform-wide failure is okLeagues 0.
 
 import { describe, it, expect, vi } from "vitest"
-import { fetchFranchiseDirectory } from "@/lib/franchise-directory"
+import { fetchFranchiseDirectory, fetchTeamHubPaths } from "@/lib/franchise-directory"
 import { LEAGUES } from "@/lib/teams"
 
 const team = (slug: string) => ({ slug, team_name: slug.toUpperCase(), abbreviation: slug.slice(0, 3).toUpperCase(), external_id: null, primary_color: "#000", secondary_color: "#fff", has_moments: true })
@@ -59,5 +59,17 @@ describe("fetchFranchiseDirectory", () => {
     expect(by.NFL.state).toBe("failed")
     expect(by.MLB.state).toBe("ok") // a genuinely empty answer stays a measured absence
     expect(dir.okLeagues).toBe(LEAGUES.length - 2)
+  })
+})
+
+describe("fetchTeamHubPaths (2026-12-24)", () => {
+  const db = (answer: unknown) => ({ rpc: vi.fn(async () => answer) }) as never
+  it("maps exact team names to hubs", async () => {
+    expect(await fetchTeamHubPaths("nba", db({ data: [{ slug: "trail-blazers", team_name: "Portland Trail Blazers" }], error: null }))).toEqual({ "Portland Trail Blazers": "/teams/nba/trail-blazers" })
+  })
+  it("an unknown league, a failed read and a malformed answer link nothing", async () => {
+    expect(await fetchTeamHubPaths("cricket", db({ data: [], error: null }))).toEqual({})
+    expect(await fetchTeamHubPaths("nba", db({ data: null, error: { message: "boom" } }))).toEqual({})
+    expect(await fetchTeamHubPaths("nba", { rpc: vi.fn(async () => { throw new Error("x") }) } as never)).toEqual({})
   })
 })

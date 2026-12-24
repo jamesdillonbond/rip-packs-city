@@ -1345,6 +1345,9 @@ export function isPublicPath(pathname: string, method: string): boolean {
     // 2026-11-26: the league / brand scope index the Panini tabs filter by (catalogue data
     // only: publisher_properties + panini_products.property_slug). GET-only, no session.
     "/api/panini-properties",
+    // 2026-12-24: every league / brand and product for the browse sheet on each Panini page (catalogue data
+    // only: panini_product_rollup + get_panini_property_board). GET-only, no session.
+    "/api/panini-catalogue",
     // 2026-11-26: the same index for Candy's tabs (catalogue data only: get_candy_property_board).
     "/api/candy-properties",
     // 2026-11-26: a Panini username's / Solana wallet's cards by league or brand — the same public holdings

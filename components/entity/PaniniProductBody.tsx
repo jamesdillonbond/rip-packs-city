@@ -24,6 +24,10 @@ import { slugifyPlayerName } from "@/lib/entity-labels"
 import type { PaniniProductPack } from "@/lib/panini/edition-extras"
 import { paniniSportLabel } from "@/lib/panini/sport-label"
 import PaniniPlayerChecklist from "@/components/panini/PaniniPlayerChecklist"
+import { PaniniCardTile, PaniniProductTile } from "@/components/panini/PaniniTiles"
+import Shelf from "@/components/ui/Shelf"
+import { productTabHref, type ProductNeighbours } from "@/lib/panini/catalogue"
+import { paniniProductHref } from "@/lib/panini/product-url"
 
 /** "Players" -> "player"; anything not a plain -s plural reads "player". */
 function singular(plural: string | null | undefined): string {
@@ -33,7 +37,8 @@ function singular(plural: string | null | undefined): string {
 
 const cell: CSSProperties = { padding: "6px 8px", fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-secondary)", borderBottom: "1px solid var(--rpc-border-subtle, var(--rpc-border))" }
 const head: CSSProperties = { ...cell, fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--rpc-text-muted)" }
-const sub: CSSProperties = { marginTop: -6, marginBottom: 10, fontSize: 11, color: "var(--rpc-text-muted)" }
+// marginTop was -6: the long-section fold clips its box, so the first line lost its top half.
+const sub: CSSProperties = { marginTop: 0, marginBottom: 10, fontSize: 11, color: "var(--rpc-text-muted)" }
 
 const editionHref = (collection: string, externalId: string) => `/${collection}/edition/${encodeURIComponent(externalId)}`
 
@@ -62,6 +67,7 @@ export default function PaniniProductBody({
   marketCap,
   property = null,
   setCompletion,
+  neighbours = null,
 }: {
   collection: string
   collectionLabel: string
@@ -75,6 +81,8 @@ export default function PaniniProductBody({
   property?: { name: string; href: string; subjects?: string } | null
   /** Set Completion (2026-12-11 evening); absent = not read (no section); null = the read failed (it says so). */
   setCompletion?: PaniniProductSetCompletion | null
+  /** The same line's other seasons and the league's other products (2026-12-24); null = not read, no links. */
+  neighbours?: ProductNeighbours | null
 }) {
   const unpriced = p.editions - p.priced_editions
   return (
@@ -92,6 +100,24 @@ export default function PaniniProductBody({
           {fmtCount(p.editions)} editions seen · {fmtCount(p.players)} {(property?.subjects ?? "Players").toLowerCase()} · {fmtCount(p.sets)} sets
           {p.computed_at ? ` · updated ${relTime(p.computed_at)}` : ""}
         </div>
+        {neighbours && neighbours.seasons.length >= 2 ? (
+          <nav aria-label="Other seasons of this product" data-testid="panini-product-seasons" className="rpc-pillrow rpc-pillrow--wrap" style={{ marginTop: 12, alignItems: "center" }}>
+            <span className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-muted)" }}>{property?.name ? `${property.name} ` : ""}{neighbours.seasons[0].line}</span>
+            {neighbours.seasons.map((s) => (
+              <Link key={s.slug} prefetch={false} href={paniniProductHref(collection, s.slug)} aria-current={s.slug === p.slug ? "page" : undefined} className="rpc-pill">
+                {s.season}{neighbours.seasons.filter((x) => x.season === s.season).length > 1 ? ` ${s.short}` : ""}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
+        <nav aria-label="This product in other tabs" data-testid="panini-product-actions" className="rpc-pillrow rpc-pillrow--wrap" style={{ marginTop: 12 }}>
+          <Link prefetch={false} href={productTabHref(collection, "market", p.slug)} className="rpc-pill">Cards for sale</Link>
+          <Link prefetch={false} href={productTabHref(collection, "sniper", p.slug)} className="rpc-pill">Deals</Link>
+          <Link prefetch={false} href={productTabHref(collection, "packs", p.slug)} className="rpc-pill">Packs</Link>
+          {p.product_set_ids.length > 0 ? (
+            <Link prefetch={false} href={`/${collection}/sets?product=${p.product_set_ids[0]}`} className="rpc-pill">Track its sets</Link>
+          ) : null}
+        </nav>
       </header>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginTop: 14 }}>
@@ -117,9 +143,17 @@ export default function PaniniProductBody({
         {p.newest_sale_at ? ` Newest sale on record: ${relTime(p.newest_sale_at)}.` : ""}
       </div>
 
-      <div style={{ marginTop: 14 }}>
-        <PaniniCoverageNote coverage={null} />
-      </div>
+      {/* 2026-12-24: first on the page and with the card art (was a text table under Sets and Market Cap). */}
+      <Section title="Most Valuable Editions">
+        <div className="rpc-mono" style={sub}>Highest FMV among the editions RPC has priced.</div>
+        {p.top_editions.length === 0 ? (
+          <div className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-muted)" }}>No edition of this product is priced yet.</div>
+        ) : (
+          <Shelf label="Most valuable editions" testId="panini-product-top-editions">
+            {p.top_editions.map((e) => <PaniniCardTile key={e.external_id} collection={collection} card={e} />)}
+          </Shelf>
+        )}
+      </Section>
 
       <Section title="Sets">
         <div className="rpc-mono" style={sub}>Each set in this product, largest first.</div>
@@ -162,38 +196,6 @@ export default function PaniniProductBody({
       )}
 
       {marketCap && (!marketCap.ok || marketCap.cap) && <PaniniProductMarketCapTile res={marketCap} />}
-
-      <Section title="Most Valuable Editions">
-        <div className="rpc-mono" style={sub}>Highest FMV among the editions RPC has priced.</div>
-        {p.top_editions.length === 0 ? (
-          <div className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-muted)" }}>No edition of this product is priced yet.</div>
-        ) : (
-          <div className="rpc-scroll-x" {...scrollRegion("Most valuable editions")}>
-            <table data-testid="panini-product-top-editions" style={{ borderCollapse: "collapse", width: "100%", minWidth: 480 }}>
-              <thead>
-                <tr>
-                  <th scope="col" style={head}>Card</th>
-                  <th scope="col" style={head}>Parallel</th>
-                  <th scope="col" style={head}>FMV</th>
-                  <th scope="col" style={head}>Ask</th>
-                </tr>
-              </thead>
-              <tbody>
-                {p.top_editions.map((e) => (
-                  <tr key={e.external_id}>
-                    <td style={{ ...cell, color: "var(--rpc-text-primary)" }}>
-                      <Link href={editionHref(collection, e.external_id)} style={{ color: "inherit" }}>{e.player_name ?? e.external_id}</Link>
-                    </td>
-                    <td style={cell}>{[e.parallel, e.mint_cap ? `/${e.mint_cap}` : null].filter(Boolean).join(" ") || "—"}</td>
-                    <td style={{ ...cell, color: "var(--rpc-text-primary)" }}>{fmtUsd(e.fmv_usd)}</td>
-                    <td style={cell}>{e.low_ask_usd != null ? fmtUsd(e.low_ask_usd) : "not listed"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Section>
 
       {/* Top Players (2026-11-23, Panini parity pass 2): the series page's "Top Players in this Series" — per player,
           editions RPC has seen in this product and their FMV total (unpriced editions counted, never summed as $0).
@@ -276,6 +278,21 @@ export default function PaniniProductBody({
         mode="product"
         packs={{ packs: packs.packs, productName: packs.productName ?? p.name, stillInPacks: null, fotlExclusive: false, productSetId: p.product_set_id }}
       />
+
+      {neighbours && neighbours.league.length > 0 && property ? (
+        <Section title={`More ${property.name}`}>
+          <Shelf label={`More ${property.name} products`} testId="panini-product-more">
+            {neighbours.league.map((x) => <PaniniProductTile key={x.slug} collection={collection} product={x} dense />)}
+          </Shelf>
+          <div className="rpc-mono" style={{ marginTop: 8, fontSize: 12 }}>
+            <Link prefetch={false} href={property.href} style={{ color: "var(--rpc-text-primary)" }}>Everything {property.name} →</Link>
+          </div>
+        </Section>
+      ) : null}
+
+      <div style={{ marginTop: 14 }}>
+        <PaniniCoverageNote coverage={null} />
+      </div>
     </div>
   )
 }

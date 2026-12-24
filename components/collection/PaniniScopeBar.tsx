@@ -93,7 +93,7 @@ export function usePaniniScope(enabled: boolean = true, source: ScopeSource = "p
       const url = new URL(window.location.href)
       if (slug) url.searchParams.set(PANINI_SCOPE_PARAM, slug)
       else url.searchParams.delete(PANINI_SCOPE_PARAM)
-      window.history.replaceState(window.history.state, "", url.toString())
+      window.history.replaceState(null, "", url.toString())
     } catch {
       // Storage or history unavailable: the choice is not kept.
     }

@@ -94,8 +94,8 @@ describe("PaniniProductIndex with the board", () => {
   it("groups under Leagues then Entertainment, anchors each group, and puts an unplaced product under Other", () => {
     const c = render(<PaniniProductIndex collection="panini-blockchain" collectionLabel="Panini" rows={rows} board={toPropertyBoard(raw)} />).container
     expect([...c.querySelectorAll('[data-testid="panini-product-index-heading"]')].map((h) => h.textContent)).toEqual(["Leagues", "Entertainment"])
-    expect([...c.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["NBA →", "FIFA World Cup →", "Bad Eggs →", "Other"])
-    expect(c.querySelector("section#nba tbody a")!.getAttribute("href")).toBe("/panini-blockchain/product/b1")
+    expect([...c.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["FIFA World Cup →", "NBA →", "Bad Eggs →", "Other"]) // 30-day dollars, as the overview lists them (12-24)
+    expect(c.querySelector('section#nba a[href*="/product/"]')!.getAttribute("href")).toBe("/panini-blockchain/product/b1")
     expect(c.querySelector('[data-testid="panini-product-index-group-nba"]')!.getAttribute("href")).toBe("/panini-blockchain/property/nba")
     expect(c.querySelector("section#fifa-world-cup")).not.toBeNull()
     const other = [...c.querySelectorAll("section")].find((s) => s.querySelector("h2")?.textContent === "Other")!
@@ -149,6 +149,7 @@ describe("the page per league / brand", () => {
     expect(subjectPlural("character")).toBe("Characters")
     expect(subjectPlural("artist")).toBe("Artists")
     expect(subjectPlural("subject")).toBe("Subjects")
+    expect(subjectPlural("fighter")).toBe("Fighters")
     expect(subjectPlural(null)).toBe("Players")
   })
   it("renders the brand's own words, links products and single subjects, and makes no false sales claim", () => {
@@ -173,5 +174,30 @@ describe("the page per league / brand", () => {
     expect([...c.querySelectorAll("h2")].map((h) => h.textContent)).toContain("Top Players")
     const u = render(<PaniniPropertyUnavailable collection="panini-blockchain" />).container
     expect(u.textContent).toMatch(/does not mean the cards are gone/)
+  })
+})
+
+describe("sideways links on a league page (2026-12-24)", () => {
+  const league = toPropertyPage({ ...rawPage, property: { ...rawPage.property, slug: "nba", name: "NBA", heading: "leagues", category: "Basketball", subject_word: "player", group_word: "team", team_league: "nba" } })!
+  const groups = { group_word: "team", editions_total: 10, editions_named: 9, groups_total: 2, groups: [
+    { name: "Portland Trail Blazers", editions: 5, priced_editions: 5, fmv_total_usd: 10 },
+    { name: "Los Angeles", editions: 4, priced_editions: 4, fmv_total_usd: 9 },
+  ] }
+  it("lists its siblings with itself first and marked, opens each tab filtered, and links only teams that have a hub", () => {
+    const c = render(<PaniniPropertyBody collection="panini-blockchain" collectionLabel="Panini" page={league} groups={groups}
+      leagues={[{ slug: "wnba", name: "WNBA", products: 4, volume30: 9 }, { slug: "nba", name: "NBA", products: 2, volume30: 5 }]}
+      teamHubs={{ "Portland Trail Blazers": "/teams/nba/trail-blazers" }} />).container
+    const strip = [...c.querySelectorAll('[data-testid="panini-league-strip"] a')]
+    expect(strip.map((a) => a.getAttribute("href"))).toEqual(["/panini-blockchain/property/nba", "/panini-blockchain/property/wnba"])
+    expect([...c.querySelectorAll('[data-testid="panini-scoped-tabs"] a')].map((a) => a.getAttribute("href"))).toEqual(["market", "packs", "sets", "sniper"].map((t) => `/panini-blockchain/${t}?property=nba`))
+    const teams = c.querySelector('[data-testid="panini-property-groups"]')!
+    expect([...teams.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/teams/nba/trail-blazers"])
+    expect(teams.textContent).toContain("Los Angeles")
+    expect(c.textContent).not.toMatch(/propert/i)
+  })
+  it("without the catalogue read the page keeps its content and drops only the row", () => {
+    const c = render(<PaniniPropertyBody collection="panini-blockchain" collectionLabel="Panini" page={league} groups={groups} />).container
+    expect(c.querySelector('[data-testid="panini-league-strip"]')).toBeNull()
+    expect(c.querySelectorAll('[data-testid="panini-property-products"] a').length).toBe(2)
   })
 })

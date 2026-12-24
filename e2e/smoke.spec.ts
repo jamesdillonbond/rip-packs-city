@@ -219,6 +219,8 @@ const PAGES: PageCheck[] = [
   // page" for hours behind an HTTP 200 (a read over its deadline, kept by ISR); expectText is the heading
   // only a successful read renders, so that state reds here.
   { path: "/panini-blockchain/property/nba", name: "Panini league page", expectText: /Panini NBA cards/i },
+  // 2026-12-24: the products gallery. "Prizm Basketball" is a tile title, so it shows only when the list was read.
+  { path: "/panini-blockchain/product", name: "Panini products gallery", expectText: /Prizm Basketball/i },
   { path: "/candy-mlb/property/dc", name: "Candy brand page", expectText: /Candy DC cards/i },
   // 2026-10-22: a player hub (not in the sitemap — reached from search and the
   // per-collection player pages). Lillard is the case it was built for: Top
