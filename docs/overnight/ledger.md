@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 9:40 AM PT — 🧹 code — MFL: the Clubs list and the overview load after a quiet spell (Claude cloud, attended; follow-up to 9:13 AM PT)
+
+- **Found on the first live visit:** `/mfl/market?view=clubs` said "Couldn't load MFL's Clubs" and the overview "Couldn't load recent sales"; both worked on the next visit. Clubs are ~3,500 rows scattered over `flow_items`, slow from a cold disk against the 8 s bound, and each server kept its own copy. The overview counted all 175,006 MFL sales to show 15.
+- **Fix:** one good Clubs list in Next's data cache, shared by every server, refreshed behind the visitor after 10 minutes and kept when a refresh fails; a failed read is tried twice and never cached. `readSales({count:false})` on the overview (MFL and BALLERZ).
+- **Checked:** preflight exit 0. Tests pin: two failures are still a failed read, the shared copy equals the direct read, and all 11,537 Clubs fit Next's 2 MB entry.
+- **Docs:** MFL feature-parity table and next steps in `docs/strategy/collections/mfl.md`.
+- **Revert:** `git revert` the code commit ("MFL: the Clubs list and the overview load after a quiet spell").
+
 ### 2026-12-24 · 9:35 AM PT — 🗄 migration + 🖥 code — physical cards: set pages show top cards and pack-hit value; the preview gets printings, CSV import, set checklists and name search (Cowork cloud, attended: Trevor "Yes do it all")
 
 - **Public:** every sealed set page with single cards in the catalogue lists its ten dearest cards. The eight Pokémon sets with a TCGplayer study of 2,000+ packs also show the average value of a pack's hits beside the pack price, each rarity's odds, the study, and what the number leaves out. It is its own read: a failure says so and the sealed prices stand. Checked against `/admin/tcg-sets` on real data: Journey Together $1.19 and $78.74 in both.

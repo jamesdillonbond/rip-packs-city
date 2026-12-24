@@ -237,6 +237,28 @@ Trevor, 7:47 AM PT: "continuing to build out features, roadmaps, research, and f
 - **RPC knows 3,556 of 11,537 Clubs** (it learns one when it trades). MFL's contract answers for every Club with no holder needed (`MFLClub.getClubData`, 500 ids in ~0.9 s). Chain, by division: D1 12 · D2 24 · D3 48 · D4 96 · D5 192 · D6 381 · D7 715 · D8 1,399 · D9 2,189 · D10 3,790 founded, plus 2,618 licences nobody has founded.
 - Pack templates were last read 11-28 (108); no newer template seen in mints. Refresh: `flow-items-backfill.yml`, task `catalog`.
 
+**First live read, 12-24 9:17 AM PT:** pages, titles and canonicals right at 390 and 1280 px, dark and light; an unknown Pack type answers 404 + noindex. **Two reads failed on their first visit and then worked:** the Clubs list (~3,500 scattered rows from a cold disk passed the 8 s bound) and the overview's recent sales (it counted all 175,006 sales to show 15). Fixed the same morning: one good Clubs list is shared by every server and kept when a refresh fails; the overview no longer counts.
+
+**Feature parity with the edition collections (12-24, read from the code; ✓ live · ◐ partial · ✗ gap · — not applicable).** MFL is not a column in [feature-parity-2026-11-09.md](../feature-parity-2026-11-09.md): it has no editions, so half those rows do not apply.
+
+| Surface | MFL | note |
+|---|---|---|
+| Overview, Market, Binder | ✓ | Binder is a live chain read |
+| Browse every item | ✓ Players (421k) · ◐ Clubs (3,552 of 8,846 founded read 12-24) · ✓ Pack types | Clubs need (b) below |
+| Item pages, sales history, share cards | ✓ | Pack type pages use the collection card |
+| Prices | ✓ ranges from comparable sales, on purpose | the point price failed its backtest |
+| Pack contents, chances, returns, resale | ✓ | per-type "what came out" needs (b) |
+| Search, concierge, dashboard tiles | ✓ | |
+| Sitemap | ◐ | Players and Clubs in; Pack types and the Clubs / Packs sections not yet |
+| Deals (Sniper twin) | ✗ | listings are read twice a day from Chrome, too slow for a deals page |
+| Price alerts, watchlist | ✗ | would key on rating + position, not an item |
+| Portfolio value by day | ✗ | the squad estimate exists; nothing stores it daily |
+| Trophy cases | ✗ | |
+| Trade room | ✗ | |
+| Insights board | ✗ | nearest: rating risers, pack returns, transfer-window volume, all already computed for the overview |
+
+**Best next parity steps, by value for the work:** Pack types and sections in the sitemap (small) · squad estimate by day (the binder's own number, stored daily) · one MFL Insights board from the overview's data · trophy cases.
+
 **Held for Trevor** (`docs/pending-sql/20261224-mfl-*.sql`, tested on a scratch Postgres 16, not applied): (a) season turns recorded and detected in the database, so the price model's age bands count them too, not only the pages; (b) every Club, a promotion / relegation log, Club ownership from the daily census, and per-Pack-type pull ratings and best pulls.
 
 **Next, in order:** apply (a) before January 19 so the next turn is caught as it happens · apply (b), then build the Club walker (`?mode=mfl-clubs`) and run it before January 19 so promotions and relegations are logged · Pack type pages gain "what came out" and best pulls from (b) · refresh the season calendar for Season 20.
