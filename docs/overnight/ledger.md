@@ -63,13 +63,14 @@ claude.ai cloud chat (Trevor, 7:47 AM PT: "continuing to build out features, roa
 - **NOT applied:** the Club catalogue and Pack type stats. The connector's confirmation prompt timed out; read afterwards, nothing of it is live. File: `docs/pending-sql/20261224-mfl-club-catalog-and-pack-types.sql` (now skips rewriting unchanged Clubs).
 - **Revert:** re-apply the bodies in `20261212021256`, `20261212024745`, `20261206184050`; `DROP FUNCTION public.get_mfl_player_age(bigint), public.mfl_detect_season_turn(); DROP TABLE public.mfl_season_turns;`
 
-### 2026-12-24 · 9:58 AM PT — 🩹 CI — `main` is red on "Build + render smoke" from the physical-cards push; the fix goes out behind the 10:14 AM build (Cowork cloud, attended)
+### 2026-12-24 · 9:58 AM PT — 🩹 CI — `main` is red on "Build + render smoke" from the physical-cards push; FIXED 10:11 AM PT, CI green (Cowork cloud, attended)
 
 - **Cause, ours:** `dfa7e6731` (9:36 AM) added `/cards/set/[groupId]` with no placeholder in `scripts/qa/built-render-smoke.mjs`. The smoke exits before rendering any page on an unregistered param, so every code commit since reads red (`dfa7e6731`, `248d7d4`, `de39f84b1`). **Nothing is wrong on the live site, and a red there is not your commit's.** `npm run preflight` cannot see it: the smoke needs a built app.
 - **Fix, built and proven:** the placeholder, plus a test in `__tests__/built-render-smoke.test.ts` that walks `app/` and names any page route whose param has none, so preflight catches the next one (planted defect: red, naming the route). The full CI job was run here with CI's own env: `next build` clean, 509 URLs signed out and 93 signed in, no 5xx.
 - **Why not pushed this minute:** `scripts/` and `__tests__/` trigger a production build, and Candy holds the 10:14 AM slot. It follows that push so the two share one cold cache.
 - **Also for the record:** the 9:36 AM push set pacing rule 1 aside (another session's build was 20 minutes old) on Trevor's yes; the timeouts had stopped at 8:43 AM and none has happened since.
-- **Revert:** `git revert` the commit "Render smoke knows the set checklist page".
+- **Landed 10:11 AM PT** as `a5d8478d8`, one minute behind the header-search push (Candy's slot had moved). CI on it is green on every job, "Build + render smoke" included.
+- **Revert:** `git revert` the commit "Render smoke knows the set checklist page; a test names any page route it doesn't".
 
 ### 2026-12-24 · 9:51 AM PT — ✅ DOCS — Pinnacle burns lane caught up; the numbers as read, and one date corrected
 
