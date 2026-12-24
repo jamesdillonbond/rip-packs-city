@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 12:04 PM PT — 🗄️ DB — `ufc_aptos_holdings` dropped; its alarm retired (Cowork cloud; Trevor 11:57 AM PT: "Yes do it all")
+
+- **`20261224200355`, applied 12:03 PM PT:** 321,189 rows, 135 MB, unread since the change feed. Checked first: no function, view, cron command or foreign key named it, and every row's Moment is in `ufc_aptos_census` (0 missing).
+- **Alarm:** `pipeline_cadence_watchlist` still expected `ufc-aptos-holdings`; it would have reported the retired lane as silent on 12-25. Now inactive.
+- **How it landed:** a foreign key to `editions` makes a DROP wait for every reader of `editions`. Two plain tries (3 s, 2 s) and one loop of half-second tries failed while `refresh_wmc_fmv_changed_sliced` ran; the loop took the gap after it. Nothing was blocked longer than 3 s.
+- **Revert:** in the migration header (the rows can be rebuilt from the census).
+
 ### 2026-12-24 · 12:03 PM PT — ⏸ DOCS — the Pinnacle pack code gives up its slot and waits for Trevor's go, saved as a patch
 
 - Replaces the 11:20 AM slot in the two entries below (Pack Reality bundles; official odds and real opens). Seven other pushes landed or were booked between 11:09 and 11:54 AM PT. Patch and steps: `docs/pending-sql/20261224-pinnacle-pack-truth.README.md`.
