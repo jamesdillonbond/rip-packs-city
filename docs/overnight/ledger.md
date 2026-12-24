@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 10:36 AM PT — 🔧 DB live (inert), CODE in the same 11:20 AM PT slot — two Pinnacle pack-page claims were wrong: "Depletion 100 %" on packs not on sale yet, and an EV weighted by mint counts where the issuer published odds
+
+- **Found on** `/disney-pinnacle/pack/dist/9065` (Pixar Daily Chance Pack, $5, on sale from 12-29): "Depletion 100 %", "Actual EV $10.80".
+- **Depletion:** `compute-pinnacle-pack-ev` stored opened = minted − Atlas's availableSupply. That reads 0 for a sold-out pack and for one whose sale has not started. All 700 read as opened; 0 were. From dist 8871 on the count becomes the opens RPC reads from the chain (equal to the minted count on every finished drop checked, 8873 one short). Calendars, Collector Packs and Boxes state no count: opening one writes no pin event.
+- **EV:** the official rules give the pack's contents (23 Digital Displays in 700). By them, on the same prices: Pixar **$8.06**, Princess **$5.72**, against $10.80 and $7.31.
+- **DB:** `20261224182803` (table `pinnacle_pack_official_odds`, 36 rows from section 4d; service_role only). Nothing reads it until the function ships.
+- **Waiting for the slot:** edge function v4, its rules in `_shared/pinnacle-pack-facts.ts` with tests, the page caption. After the deploy the function is run once by hand; its cron is every six hours.
+- **Revert:** redeploy v3, then remove the table.
+
 ### 2026-12-24 · 10:35 AM PT — ✨ CODE + 🗄 DB — Ballerz: stats and traits, a page per team, search, and the Flow EVM feed off a blocked explorer
 
 - **What (Trevor, 7:47 and 7:51 AM PT: features, roadmap, research, parity, and "incorporate Ballerz stats and traits"):** new tabs `/ballerz/traits` and `/ballerz/teams`, a page for each of the 55 teams (`/ballerz/team/<slug>`), Streetball season standings in the contract's own order, catalog filters by look and least rating, look-alikes and Pickup salary on Baller pages, the best Pickup squad and a looks checklist in the binder, header search for Ballerz, Sneakerz and teams, concierge inputs. Detail and research: the 12-24 block of `docs/strategy/collections/ballerz.md`.
