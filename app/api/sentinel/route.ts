@@ -16,6 +16,7 @@ import { summariseWallKills } from "@/lib/sentinel/wall-kills";
 import { summariseProbeCost } from "@/lib/sentinel/probe-cost";
 import { summarisePgNet } from "@/lib/sentinel/pg-net";
 import { summariseCronJobsFailing } from "@/lib/sentinel/cron-job-failing";
+import { summariseCronMissedSlots } from "@/lib/sentinel/cron-missed-slot";
 import { summariseTopShotAskOnlyAtSale } from "@/lib/sentinel/topshot-ask-only-at-sale";
 import { summariseMaintenanceLoad } from "@/lib/sentinel/maintenance-load";
 import { summariseContinuity, CONTINUITY_CHECK_NAME } from "@/lib/sentinel/continuity";
@@ -38,6 +39,7 @@ const PROBE_COST_CHECK_NAME = "Ops Probe Cost";
 const PG_NET_CHECK_NAME = "pg_net Dispatch";
 const MAINTENANCE_CHECK_NAME = "Maintenance Load";
 const CRON_JOB_FAILING_CHECK_NAME = "pg_cron Job Failing Every Run";
+const CRON_MISSED_SLOT_CHECK_NAME = "pg_cron Missed Slot";
 const TOPSHOT_ASK_ONLY_AT_SALE_CHECK_NAME = "Top Shot Sales Against ASK_ONLY (6h)";
 // The Sniper Feed arm's HTTP bound — see the comment at the fetch.
 const SNIPER_FEED_FETCH_MS = 20_000;
@@ -2807,6 +2809,37 @@ async function runSentinelWithin(clock: WallBudgetClock) {
   } catch (e: any) {
     checks.push({
       name: CRON_JOB_FAILING_CHECK_NAME,
+      status: "warn",
+      detail: exceptionDetail(e),
+    });
+  }
+
+  // ── pg_cron MISSED SLOT (2026-12-24) ─────────────────────────────────────
+  // The arm above reads run rows whose latest status is `failed`. A slot pg_cron
+  // never dispatched writes NO row, so it has nothing to read, and the job's own
+  // pipeline_runs row is not written either. check_pgcron_missed_slots() works out
+  // each once-or-twice-a-day job's latest due slot and names the job when its
+  // newest run row is older than that. It keeps a cursor into the run log and
+  // reads only the rows added since the last sweep (the log has one index, on
+  // runid; a week of it by time is 36k buffers). ⚠ It WRITES its own two state
+  // tables, so it is a POST like every rpc here, and calling it twice is harmless.
+  // Argument: lib/sentinel/cron-missed-slot.ts.
+  try {
+    const { data: msData, error: msErr } = await supabase.rpc("check_pgcron_missed_slots");
+    if (msErr) {
+      const sat = isSaturationError(msErr.message);
+      checks.push({
+        name: CRON_MISSED_SLOT_CHECK_NAME,
+        status: "warn",
+        detail: `${sat ? INCONCLUSIVE : ""}Query error: ${errorText(msErr.message)}`,
+      });
+    } else {
+      const verdict = summariseCronMissedSlots(msData);
+      checks.push({ name: CRON_MISSED_SLOT_CHECK_NAME, status: verdict.status, detail: verdict.detail, value: verdict.value });
+    }
+  } catch (e: any) {
+    checks.push({
+      name: CRON_MISSED_SLOT_CHECK_NAME,
       status: "warn",
       detail: exceptionDetail(e),
     });

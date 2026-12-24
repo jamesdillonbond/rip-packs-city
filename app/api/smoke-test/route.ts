@@ -353,6 +353,7 @@ function softIfTransientRpc(
 // shapes (verified against pg_proc 2026-08-25):
 //   check_public_security_invariants     → TABLE(kind, object_name) → JSON array
 //   check_anon_write_surface             → TABLE(...)               → JSON array
+//   check_member_write_surface           → TABLE(...)               → JSON array (added 2026-12-23)
 //   check_secdef_anon_execute_violations → scalar jsonb
 //   check_cursor_stall_threshold_drift   → scalar jsonb
 //   detect_stalled_pipelines             → scalar jsonb
@@ -1434,6 +1435,48 @@ async function runSmokeTests(opts: { liveConcierge?: LiveConciergeLevel } = {}) 
     }, {
       name: "public base tables: no anon-satisfiable write policy",
       endpoint: "rpc:check_anon_write_surface",
+      expected: "zero-violations",
+    }),
+
+    // Member-write SURFACE invariant (2026-12-23). The arm above reads `anon`
+    // only. Five account tables turned out to be writable by any SIGNED-IN
+    // member straight through /rest/v1/<table> (own-row policies on tables the
+    // app writes with the service role alone), and one of them let a member be
+    // recorded as the verified owner of someone else's wallet. Their grants were
+    // made outside a versioned migration, so no file-reading guard could see
+    // them. This reads the catalog: a permissive write policy that applies to
+    // `authenticated` or PUBLIC plus the matching table privilege, outside the
+    // reviewed own-row tables allowlisted inside the RPC, and any TRUNCATE grant
+    // to `anon` or `authenticated`. Must return [].
+    // See migration audit_20261223_check_member_write_surface_and_close_wallet_links.
+    time(async () => {
+      const meta = {
+        name: "public base tables: no member-satisfiable write policy outside the reviewed list",
+        endpoint: "rpc:check_member_write_surface",
+        expected: "zero-violations",
+      };
+      const { data, error } = await rpcRetry(svc, "check_member_write_surface");
+      if (error) {
+        // couldNotRun: the guard never evaluated, so the title must not restate
+        // its assertion. Still hard-fails (these guards must page).
+        return { ...meta, passed: false, couldNotRun: true, detail: `rpc error: ${error.message}`, statusCode: null, bodyExcerpt: null, notes: null };
+      }
+      if (!Array.isArray(data)) return shapeCouldNotRun(meta, data);
+      const violations = data;
+      const passed = violations.length === 0;
+      return {
+        ...meta,
+        passed,
+        detail: passed
+          ? "0 violations — no base table is member-writable outside the reviewed own-row list, and no TRUNCATE grant"
+          : `${violations.length} member-writable: ${violations.map((v: { object_name: string; cmd: string }) => `${v.object_name}:${v.cmd}`).join(", ")}`,
+        statusCode: null,
+        bodyExcerpt: passed ? null : JSON.stringify(violations).slice(0, 500),
+        notes: { violation_count: violations.length },
+      };
+    }, {
+      name: "public base tables: no member-satisfiable write policy outside the reviewed list",
+      endpoint: "rpc:check_member_write_surface",
       expected: "zero-violations",
     }),
 

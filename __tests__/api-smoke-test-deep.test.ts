@@ -271,7 +271,7 @@ afterEach(() => {
 })
 
 describe("GET /api/smoke-test — deep drive of the full battery", () => {
-  it("fully-green run: 56/56 (hard 44/44), rows persisted ok:true, no alert dispatch, bearer injected, concierge probes gated OFF", async () => {
+  it("fully-green run: 57/57 (hard 45/45), rows persisted ok:true, no alert dispatch, bearer injected, concierge probes gated OFF", async () => {
     const spy = install(greenFixtures())
     const { calls } = installSmokeFetch(greenStubs())
 
@@ -293,15 +293,19 @@ describe("GET /api/smoke-test — deep drive of the full battery", () => {
     // did on 2026-07-31: a launch with no watcher fails silently.
     // 2026-09-25: 57 -> 56 (45 -> 44 hard). "pricing page renders" removed —
     // /pricing redirects home (no paid tier is mentioned anywhere until 100 WAU).
-    expect(env.total).toBe(56)
-    expect(env.passed).toBe(56)
+    // 2026-12-23: 56 -> 57 (44 -> 45 hard). Added the member-write surface arm
+    // (check_member_write_surface): five account tables had been writable by any
+    // signed-in member and the anon arm could not see it. Hard by design: a
+    // catalogue read with no transient failure worth softening.
+    expect(env.total).toBe(57)
+    expect(env.passed).toBe(57)
     expect(env.allPassed).toBe(true)
-    expect(env.hardTotal).toBe(44) // 12 checks are soft-flagged in a green run
+    expect(env.hardTotal).toBe(45) // 12 checks are soft-flagged in a green run
     // 2026-09-02: 55 -> 56 (43 -> 44 hard). Added the cron_heavy execute-drift arm:
     // a scheduled job that cannot execute its own function dies in 0.0 s, writes no
     // pipeline_runs row, and is otherwise invisible. Hard by design — it is a
     // catalogue read with no transient failure mode worth softening.
-    expect(env.hardPassed).toBe(44)
+    expect(env.hardPassed).toBe(45)
     expect(env.softFailures).toBe(0)
     expect(env.liveConcierge).toBe(false)
     expect(env.results.every((r) => r.passed)).toBe(true)
@@ -323,7 +327,7 @@ describe("GET /api/smoke-test — deep drive of the full battery", () => {
     // Persistence: one insert of all structured rows, all ok, stamped with ranAt.
     const writes = spy.writes["smoke_test_results"]
     expect(writes).toHaveLength(1)
-    expect(writes[0].rows).toHaveLength(56)
+    expect(writes[0].rows).toHaveLength(57)
     expect(writes[0].rows.every((r) => r.ok === true && r.error === null)).toBe(true)
     expect(writes[0].rows[0].ran_at).toBe(env.ranAt)
 
@@ -645,6 +649,8 @@ describe("GET /api/smoke-test — deep drive of the full battery", () => {
 
   it.each([
     ["object payload, SETOF-shaped guard", "check_public_security_invariants", { violations: [] }, "public base tables: RLS on + no anon write"],
+    ["object payload, member-write guard", "check_member_write_surface", { violations: [] }, "public base tables: no member-satisfiable write policy outside the reviewed list"],
+    ["null payload, member-write guard", "check_member_write_surface", null, "public base tables: no member-satisfiable write policy outside the reviewed list"],
     ["null payload, scalar-jsonb guard", "check_secdef_anon_execute_violations", null, "anon has no EXECUTE on destructive SECDEF functions"],
     ["scalar payload, scalar-jsonb guard", "check_secdef_anon_execute_violations", 0, "anon has no EXECUTE on destructive SECDEF functions"],
   ])(
@@ -898,6 +904,69 @@ describe("GET /api/smoke-test — deep drive of the full battery", () => {
     expect(state.opsAlerts[0]?.text).toContain("rpc:detect_stalled_pipelines.sales-indexers")
   })
 
+  // 2026-12-23: the member-write surface arm. Three states, as everywhere here:
+  // read failed (couldNotRun) / read ok + zero rows (pass) / read ok + rows (fail).
+  const MEMBER_WRITE = "public base tables: no member-satisfiable write policy outside the reviewed list"
+
+  it("member-write surface: a returned row hard-fails, names table and command, and pages", async () => {
+    const f = greenFixtures()
+    f["rpc:check_member_write_surface"] = {
+      data: [
+        { object_name: "wallet_verification_challenges", policyname: "Users can create their own challenges", cmd: "INSERT" },
+        { object_name: "some_table", policyname: "(table grant to authenticated)", cmd: "TRUNCATE" },
+      ],
+      error: null,
+    }
+    install(f)
+    installSmokeFetch(greenStubs())
+
+    const env = await run()
+    const guard = findResult(env, MEMBER_WRITE)
+
+    expect(guard.passed).toBe(false)
+    expect(guard.soft).toBeFalsy()
+    expect(guard.couldNotRun).toBeFalsy()
+    expect(guard.detail).toBe("2 member-writable: wallet_verification_challenges:INSERT, some_table:TRUNCATE")
+    expect(guard.notes).toEqual({ violation_count: 2 })
+    expect(env.allPassed).toBe(false)
+    expect(state.sentryMessages).toEqual([`smoke test failed: ${MEMBER_WRITE}`])
+    expect(state.opsAlerts).toHaveLength(1)
+    expect(state.opsAlerts[0].text).toContain("rpc:check_member_write_surface")
+  })
+
+  it("member-write surface: an rpc error is couldNotRun, never a pass and never the assertion's title", async () => {
+    const f = greenFixtures()
+    f["rpc:check_member_write_surface"] = { data: null, error: { message: "function public.check_member_write_surface() does not exist" } }
+    install(f)
+    installSmokeFetch(greenStubs())
+
+    const env = await run()
+    const guard = findResult(env, MEMBER_WRITE)
+
+    expect(guard.passed).toBe(false)
+    expect(guard.couldNotRun).toBe(true)
+    expect(guard.soft).toBeFalsy()
+    expect(guard.detail).toContain("rpc error:")
+    expect(state.sentryMessages).toContain(`smoke check could not run: ${MEMBER_WRITE}`)
+    expect(state.sentryMessages).not.toContain(`smoke test failed: ${MEMBER_WRITE}`)
+  })
+
+  it("member-write surface: an empty array is an honest pass that says what it covers", async () => {
+    const f = greenFixtures()
+    f["rpc:check_member_write_surface"] = { data: [], error: null }
+    const spy = install(f)
+    installSmokeFetch(greenStubs())
+
+    const env = await run()
+    const guard = findResult(env, MEMBER_WRITE)
+
+    expect(guard.passed).toBe(true)
+    expect(guard.couldNotRun).toBeFalsy()
+    expect(guard.detail).toContain("0 violations")
+    expect(guard.detail).toContain("TRUNCATE")
+    expect(spy.rpcCalls.filter((c) => c.name === "check_member_write_surface")).toHaveLength(1)
+  })
+
   it("RLS regression: an anon insert that SUCCEEDS hard-fails all 4 write-block probes and pages once", async () => {
     state.anonInsertResult = { error: null } // RLS hole: unauthorized write goes through
     install(greenFixtures())
@@ -927,7 +996,7 @@ describe("GET /api/smoke-test — deep drive of the full battery", () => {
   // answer-or-fallback probe — one model call. The three content probes are the
   // multi-iteration tool loops that were most of the Anthropic spend; they run
   // in the FULL battery only (Sundays + manual dispatch).
-  it("?concierge=1 arms ONLY the hard alive probe (57 total), not the three content probes", async () => {
+  it("?concierge=1 arms ONLY the hard alive probe (58 total), not the three content probes", async () => {
     install(greenFixtures())
     installSmokeFetch(greenStubs())
 
@@ -935,7 +1004,7 @@ describe("GET /api/smoke-test — deep drive of the full battery", () => {
 
     expect(env.liveConcierge).toBe(true)
     expect((env as unknown as { liveConciergeLevel: string }).liveConciergeLevel).toBe("alive")
-    expect(env.total).toBe(57) // 56 + the alive probe
+    expect(env.total).toBe(58) // 57 + the alive probe
     const alive = findResult(env, "concierge answers rather than returning a fallback (live)")
     expect(alive.passed).toBe(true)
     expect(alive.soft).toBeFalsy()
@@ -949,7 +1018,7 @@ describe("GET /api/smoke-test — deep drive of the full battery", () => {
     }
   })
 
-  it("?concierge=full arms the 4 live-LLM probes (60 total) and reports liveConcierge in the envelope", async () => {
+  it("?concierge=full arms the 4 live-LLM probes (61 total) and reports liveConcierge in the envelope", async () => {
     install(greenFixtures())
     installSmokeFetch(greenStubs())
 
@@ -957,7 +1026,7 @@ describe("GET /api/smoke-test — deep drive of the full battery", () => {
 
     expect(env.liveConcierge).toBe(true)
     expect((env as unknown as { liveConciergeLevel: string }).liveConciergeLevel).toBe("full")
-    expect(env.total).toBe(60) // 56 + the 4 live-LLM probes
+    expect(env.total).toBe(61) // 57 + the 4 live-LLM probes
     expect(env.allPassed).toBe(true)
     for (const name of [
       "concierge resolves Pinnacle query (collectionId routing)",

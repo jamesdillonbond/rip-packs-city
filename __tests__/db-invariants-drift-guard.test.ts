@@ -15,6 +15,36 @@ const root = process.cwd()
 
 const PINS = [
   {
+    // Added 2026-12-24 (new). The signed-in-member twin of check_anon_write_surface(): zero rows is clean.
+    fn: "check_member_write_surface",
+    test: "supabase/tests/check_member_write_surface.sql",
+    migration: "supabase/migrations/20261224182347_audit_20261223_check_member_write_surface_and_close_wallet_links.sql",
+  },
+  {
+    // Added 2026-12-24 (new). One cron field against one value; NULL means the field was not read.
+    fn: "cron_field_matches",
+    test: "supabase/tests/check_pgcron_missed_slots.sql",
+    migration: "supabase/migrations/20261224182523_audit_20261224_check_pgcron_missed_slots.sql",
+  },
+  {
+    // Added 2026-12-24 (new). Each slow job's latest slot that has come due.
+    fn: "pgcron_latest_due_slots",
+    test: "supabase/tests/check_pgcron_missed_slots.sql",
+    migration: "supabase/migrations/20261224182523_audit_20261224_check_pgcron_missed_slots.sql",
+  },
+  {
+    // Added 2026-12-24 (new). One Sentinel sweep: read the run log by cursor, name a slot with no run row.
+    fn: "pgcron_missed_slots_step",
+    test: "supabase/tests/check_pgcron_missed_slots.sql",
+    migration: "supabase/migrations/20261224182523_audit_20261224_check_pgcron_missed_slots.sql",
+  },
+  {
+    // Added 2026-12-24 (new). The Sentinel's entry point for the missed-slot check.
+    fn: "check_pgcron_missed_slots",
+    test: "supabase/tests/check_pgcron_missed_slots.sql",
+    migration: "supabase/migrations/20261224182523_audit_20261224_check_pgcron_missed_slots.sql",
+  },
+  {
     // Added 2026-12-24 (new). A collection import SETS counts, so the same file twice changes nothing.
     fn: "import_raw_card_claims",
     test: "supabase/tests/import_raw_card_claims.sql",

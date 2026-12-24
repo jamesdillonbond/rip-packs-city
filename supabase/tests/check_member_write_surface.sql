@@ -16,7 +16,7 @@
 -- have seen them. This reads the catalog, which can.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/__MIGRATION__);
+-- (supabase/migrations/20261224182347_audit_20261223_check_member_write_surface_and_close_wallet_links.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts.
 --
 -- Fixtures are real tables with real grants and policies, created and rolled back in

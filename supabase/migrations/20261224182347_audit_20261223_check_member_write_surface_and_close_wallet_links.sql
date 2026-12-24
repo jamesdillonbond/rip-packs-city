@@ -1,32 +1,8 @@
--- ⛔ NOT APPLIED. Queued 2026-12-23 9:12 PM PT by the evening full-audit pass (Claude Code cloud).
---
--- `apply_migration` held this for the operator's confirmation at 9:07 PM PT and nobody was there to answer, so it
--- never reached Postgres (read 9:11 PM: the function is absent, wallet_links still has its 4 policies, no migration
--- of this name is recorded). An unattended session cannot answer that prompt. Nothing below is live.
---
--- TO SHIP IT (an attended session, about 20 minutes):
---   1. Re-read production first: `select * from pg_policies where tablename = 'wallet_links'` must still show the three
---      member write policies named below, the table must still hold 0 rows, and the function body, run as a plain
---      query, must return only wallet_links rows beyond the allowlist. If a thirteenth table has appeared, decide on
---      it before applying: the post-condition refuses the migration unless the check reads zero.
---   2. `apply_migration`, name `audit_20261223_check_member_write_surface_and_close_wallet_links`, with the text
---      below from "SET LOCAL lock_timeout" down (keep the header comment too, re-dated).
---   3. Move this file to `supabase/migrations/<recorded version>_<that name>.sql` and delete it from here.
---   4. Move `20261223-check-member-write-surface.pin.sql` to `supabase/tests/check_member_write_surface.sql`, put the
---      migration's path where it says __MIGRATION__, and register it in PINS in
---      `__tests__/db-invariants-drift-guard.test.ts`.
---   5. `git apply docs/pending-sql/20261223-check-member-write-surface.smoke-arm.patch` (the smoke-test arm and its
---      five tests; totals go 56 -> 57, hard 44 -> 45). Apply the migration BEFORE this reaches production, or the
---      arm reports that the check could not run, which is a hard failure.
---   6. `npm run preflight`, ledger entry, push.
---
--- PROVEN ON A SCRATCH POSTGRES 16 (9:03 to 9:05 PM PT 12-23):
---   · the pin passes, and fails on each of ten planted defects in the function (allowlist filter removed, the OR
---     test removed, the TRUNCATE arm emptied, wallet_links allowlisted, the grant test removed, RESTRICTIVE policies
---     counted, the role filter removed, hard-false counted, the service-role test dropped, ALL not matched for DELETE);
---   · this file applies in one transaction and leaves the check at 0 rows; the REVERT block restores the prior state;
---     with one extra member-writable table planted, the post-condition refuses and everything rolls back;
---   · the smoke arm's tests fail on two planted defects in the arm (always-pass; non-array read as empty).
+-- Applied 2026-12-24 ~10:23 AM PT (Claude Code cloud) on Trevor's go-ahead that morning ("Yes do it all"). Written and
+-- proven 2026-12-23 ~9:10 PM PT; held at apply overnight because an unattended session cannot answer the operator's
+-- confirmation. Production was re-read at 10:22 AM PT 12-24 before applying: the check's body, run as a plain query,
+-- returned only the three wallet_links write policies beyond the allowlist and no TRUNCATE grant; wallet_links held
+-- 0 rows; no file under app/, lib/, components/, scripts/, workers/ or supabase/functions/ names the table.
 --
 -- 2026-12-23 ~9:10 PM PT (Claude Code cloud, evening full-audit pass; Trevor 5:13 PM PT: "audit of the entire
 -- platform … cybersecurity … fix any issues you encounter").

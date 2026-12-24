@@ -14,14 +14,24 @@
 --   7. the slots are worked out AFTER this sweep's own writes (no watched job is ever "unseen");
 --   8. anon and authenticated can execute none of the four and reach neither state table.
 --
--- ⛔ NOT YET IN supabase/tests/: the migration is queued beside this file
--- (docs/pending-sql/20261224-check-pgcron-missed-slots.sql). When it is applied, move this file to
--- supabase/tests/check_pgcron_missed_slots.sql and change the next line to the migration's real path.
--- The DDL below is VERBATIM from that queued migration.
+-- The DDL below is VERBATIM from the committed migration
+-- (supabase/migrations/20261224182523_audit_20261224_check_pgcron_missed_slots.sql);
+-- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts.
 --
 -- Run it:  psql -v ON_ERROR_STOP=1 -q "$DATABASE_URL" -f supabase/tests/_helpers.sql -f <this file>
 
 BEGIN;
+
+-- Vanilla postgres has no `anon` / `authenticated` / `service_role` roles, and the DDL below
+-- revokes from and grants to them: they are created here when absent and rolled back with
+-- everything else. (Found 2026-12-24: without this the file passed only on a database where
+-- an earlier run had left the roles behind.)
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon NOLOGIN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role NOLOGIN; END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS public.pgcron_schedule_seen (
   jobid       bigint PRIMARY KEY,

@@ -102,6 +102,28 @@ function greenFixtures(): Fixtures {
       },
       error: null,
     },
+    // pg_cron missed-slot arm (added 2026-12-24). Healthy fixture: schedules read,
+    // slow jobs recognised, slots due and none missed. ⚠ Supplied EXPLICITLY — the
+    // arm reads an absent or unreadable payload as UNMEASURED (a warning), never as
+    // zero missed slots, so leaving it out turns every ALL CLEAR below into WARN.
+    "rpc:check_pgcron_missed_slots": {
+      data: {
+        as_of: "2026-12-24T18:04:00+00:00",
+        window_hours: 192,
+        active_jobs: 397,
+        unreadable: 0,
+        unreadable_names: [],
+        watched_jobs: 121,
+        unseen: 0,
+        due: 40,
+        missed_count: 0,
+        missed: [],
+        runs_read: 1800,
+        reseeded: false,
+        minutes_since_last_read: 60,
+      },
+      error: null,
+    },
     // Zero-yield arm (added 2026-09-10, #79). Healthy fixture: a real population
     // inspected, nothing fallen to zero. ⚠ It must be supplied EXPLICITLY — the
     // arm treats an unreadable payload and an inspected-nothing answer as
