@@ -81,6 +81,8 @@ describe("rows", () => {
     expect(weekLine(row())).toBe("6 rec, 101 yds, 1 TD")
     expect(weekLine(row({ receptions: null, pass_yds: 340, pass_td: 4, pass_int: 0, rush_yds: 21 }))).toBe("340 pass yds, 4 TD · 21 rush yds")
     expect(weekLine(row({ receptions: null, sacks: 2.5, def_int: 1, def_td: 1, tackles: 1, pass_def: 2 }))).toBe("2.5 sacks · 1 INT · 1 defensive TD · 1 tackle")
+    expect(weekLine(row({ receptions: null, pass_def: 1 }))).toBe("1 pass defended")
+    expect(weekLine(row({ receptions: null, pass_def: 3 }))).toBe("3 passes defended")
     expect(weekLine(row({ receptions: 0, rec_yds: 0, rec_td: 0 }))).toBe("")
   })
 })

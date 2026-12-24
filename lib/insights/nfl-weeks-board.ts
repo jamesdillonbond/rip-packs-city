@@ -223,7 +223,7 @@ export function weekLine(r: WeekRow): string {
   if (n(r.def_int) > 0) p.push(`${r.def_int} INT`)
   if (n(r.def_td) > 0) p.push(`${r.def_td} defensive TD`)
   if (n(r.tackles) > 0 && r.pass_yds == null) p.push(pl(n(r.tackles), "tackle"))
-  if (n(r.pass_def) > 0 && n(r.def_int) === 0) p.push(`${r.pass_def} passes defended`)
+  if (n(r.pass_def) > 0 && n(r.def_int) === 0) p.push(pl(n(r.pass_def), "pass defended", "passes defended"))
   if (n(r.fg_att) > 0) p.push(`${n(r.fg_made)}/${r.fg_att} FG`)
   return p.join(" · ")
 }
