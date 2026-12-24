@@ -1,14 +1,31 @@
 import { describe, it, expect, beforeEach, vi } from "vitest"
 
-// Route integration test for GET /api/analytics/packs/summary. No guards — a
-// thin rpcWithRetry(supabaseAdmin, "analytics_packs_summary") wrapper. Pins the
-// happy pass-through (data returned verbatim) and the rpc-error 500.
+// GET /api/analytics/packs/summary asks the database for EVERY collection once
+// and picks the requested ones out of that answer (lib/analytics/packs-summary.ts).
+// What must stay true:
+//   - the database is never asked for a subset (that is the walk-per-collection
+//     this replaced);
+//   - the picked answer is what the database's own filter would have given:
+//     exact lowercase key match, every collection when none is named, `{}` for a
+//     key it does not answer;
+//   - minutes_since_refresh is derived when the answer is served;
+//   - a failed read is an error, never an empty summary, and is not kept;
+//   - a kept answer past its last day is an error, not an old count.
 
-const rpc: { data: any; error: any; throws?: boolean } = { data: null, error: null }
+const rpc: { data: any; error: any; throws?: boolean; calls: any[] } = {
+  data: null,
+  error: null,
+  calls: [],
+}
+
+vi.mock("next/cache", () => ({
+  unstable_cache: (fn: any) => fn, // run the underlying read, skip the keeping
+}))
 
 vi.mock("@/lib/supabase", () => ({
   supabaseAdmin: {
-    rpc: async () => {
+    rpc: async (name: string, args: any) => {
+      rpc.calls.push({ name, args })
       if (rpc.throws) throw new Error("connection reset")
       return { data: rpc.data, error: rpc.error }
     },
@@ -16,30 +33,132 @@ vi.mock("@/lib/supabase", () => ({
 }))
 
 import { GET } from "@/app/api/analytics/packs/summary/route"
+import { MAX_KEPT_AGE_MS, pickPacksSummary } from "@/lib/analytics/packs-summary"
 
-const req = (url = "https://t/api/analytics/packs/summary") => ({ url }) as any
+const req = (qs = "") => ({ url: `https://t/api/analytics/packs/summary${qs}` }) as any
 
-beforeEach(() => { rpc.data = null; rpc.error = null; rpc.throws = false })
+const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
+
+function all(asOfMinutesAgo = 0) {
+  return {
+    collections: {
+      topshot: { packs_tracked: 3000, sellable_packs: 40, last_refresh: minutesAgo(7), minutes_since_refresh: 1 },
+      allday: { packs_tracked: 900, sellable_packs: 12, last_refresh: minutesAgo(31), minutes_since_refresh: 25 },
+      pinnacle: { packs_tracked: 20, sellable_packs: 9, last_refresh: minutesAgo(3), minutes_since_refresh: 0, ev_grain: "drop" },
+    },
+    as_of: minutesAgo(asOfMinutesAgo),
+    note: "Sellable packs are those priced between $1 and $5,000.",
+  }
+}
+
+beforeEach(() => {
+  rpc.data = null
+  rpc.error = null
+  rpc.throws = false
+  rpc.calls = []
+})
 
 describe("GET /api/analytics/packs/summary", () => {
-  it("returns the rpc payload verbatim", async () => {
-    rpc.data = [{ collection: "nba_top_shot", count: 3 }]
-    const res = await GET(req("https://t/api/analytics/packs/summary?collections=topshot"))
+  it("asks the database for every collection, whatever the request names", async () => {
+    rpc.data = all()
+    await GET(req("?collections=topshot"))
+    await GET(req("?collections=allday,pinnacle"))
+    await GET(req())
+    expect(rpc.calls.length).toBe(3)
+    for (const c of rpc.calls) {
+      expect(c.name).toBe("analytics_packs_summary")
+      expect(c.args).toEqual({ p_collections: null })
+    }
+  })
+
+  it("answers one named collection with that collection only", async () => {
+    rpc.data = all()
+    const res = await GET(req("?collections=topshot"))
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual([{ collection: "nba_top_shot", count: 3 }])
+    const body = await res.json()
+    expect(Object.keys(body.collections)).toEqual(["topshot"])
+    expect(body.collections.topshot.packs_tracked).toBe(3000)
+    expect(body.as_of).toBe(rpc.data.as_of)
+    expect(body.note).toBe(rpc.data.note)
   })
 
-  it("500s on an rpc error", async () => {
-    rpc.error = { message: "db" }
-    const res = await GET(req())
+  it("answers several named collections, and every collection when none is named", async () => {
+    rpc.data = all()
+    const two = await (await GET(req("?collections=allday,pinnacle"))).json()
+    expect(Object.keys(two.collections).sort()).toEqual(["allday", "pinnacle"])
+    const every = await (await GET(req())).json()
+    expect(Object.keys(every.collections).sort()).toEqual(["allday", "pinnacle", "topshot"])
+  })
+
+  it("matches keys the way the database does: case folded by the parser, no long-form or unknown key", async () => {
+    rpc.data = all()
+    const upper = await (await GET(req("?collections=TopShot"))).json()
+    expect(Object.keys(upper.collections)).toEqual(["topshot"])
+    // The function answers `{}` for these (read on production 2026-12-24); so does the pick.
+    for (const k of ["nba_top_shot", "ufc", "top", "topshot2"]) {
+      const res = await GET(req(`?collections=${k}`))
+      expect(res.status).toBe(200)
+      expect((await res.json()).collections).toEqual({})
+    }
+  })
+
+  it("derives minutes_since_refresh when the answer is served, not when it was read", async () => {
+    rpc.data = all()
+    const body = await (await GET(req())).json()
+    // The fixture's stored figures (1, 25, 0) are what a ten-minute-old read would carry.
+    expect(body.collections.topshot.minutes_since_refresh).toBe(7)
+    expect(body.collections.allday.minutes_since_refresh).toBe(31)
+    expect(body.collections.pinnacle.minutes_since_refresh).toBe(3)
+  })
+
+  it("says the age is unknown when a collection carries no readable last_refresh", () => {
+    const picked = pickPacksSummary(
+      { collections: { topshot: { packs_tracked: 1, last_refresh: null, minutes_since_refresh: 4 } }, as_of: minutesAgo(0) },
+      null,
+      Date.now()
+    )
+    expect(picked.collections.topshot.minutes_since_refresh).toBeNull()
+    expect(picked.collections.topshot.packs_tracked).toBe(1)
+  })
+
+  it("a failed read is an error and never an empty summary", async () => {
+    rpc.error = { message: "canceling statement due to statement timeout", code: "57014" }
+    const res = await GET(req("?collections=topshot"))
     expect(res.status).toBe(500)
-    expect((await res.json()).error).toBe("packs_summary_failed")
+    const body = await res.json()
+    expect(body.error).toBe("packs_summary_failed")
+    expect(body.collections).toBeUndefined()
   })
 
-  it("500s when the rpc throws (outer catch path)", async () => {
+  it("a read that throws is an error", async () => {
     rpc.throws = true
     const res = await GET(req())
     expect(res.status).toBe(500)
     expect((await res.json()).error).toBe("packs_summary_failed")
+  })
+
+  it("an answer with no collections object is an error, not a blank dashboard", async () => {
+    for (const bad of [null, [], "ok", { as_of: minutesAgo(0) }, { collections: [] }]) {
+      rpc.data = bad
+      const res = await GET(req())
+      expect(res.status).toBe(500)
+    }
+  })
+
+  it("a read that found no packs is a 200 with no collections, which is a real answer", async () => {
+    rpc.data = { collections: {}, as_of: minutesAgo(0) }
+    const res = await GET(req("?collections=topshot"))
+    expect(res.status).toBe(200)
+    expect((await res.json()).collections).toEqual({})
+  })
+
+  it("a kept answer past its last day is an error; one inside it is served", async () => {
+    const lastDayMin = MAX_KEPT_AGE_MS / 60_000
+    rpc.data = all(lastDayMin - 5)
+    expect((await GET(req())).status).toBe(200)
+    rpc.data = all(lastDayMin + 5)
+    const res = await GET(req())
+    expect(res.status).toBe(500)
+    expect((await res.json()).collections).toBeUndefined()
   })
 })
