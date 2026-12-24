@@ -1607,9 +1607,15 @@ const PINS = [
     migration: "supabase/migrations/20261215214802_audit_20261215_withheld_over_cap_fmv_is_no_data.sql",
   },
   {
+    fn: "ingest_topshot_challenges_atlas_collect",
+    test: "supabase/tests/ingest_topshot_challenges_atlas_collect.sql",
+    migration:
+      "supabase/migrations/20261224182518_audit_20261224_challenge_ingest_keeps_the_reward_ladder_and_step_size.sql",
+  },
+  {
     fn: "expire_ended_challenges",
     test: "supabase/tests/expire_ended_challenges.sql",
-    migration: "supabase/migrations/20260716151708_audit_20260716_expire_ended_challenges.sql",
+    migration: "supabase/migrations/20261224182353_audit_20261224_challenges_price_every_moment_and_name_the_reward_left.sql",
   },
   {
     // Re-pinned 2026-07-31: the pin named the 2026-07-02 14:45 definition while
@@ -2747,19 +2753,19 @@ const PINS = [
     fn: "get_active_challenges",
     test: "supabase/tests/get_active_challenges.sql",
     migration:
-      "supabase/migrations/20261028003726_audit_20261027_challenge_worth_it_never_on_a_partial_cost.sql",
+      "supabase/migrations/20261224182353_audit_20261224_challenges_price_every_moment_and_name_the_reward_left.sql",
   },
   {
     fn: "get_challenge_plan",
     test: "supabase/tests/get_challenge_plan.sql",
     migration:
-      "supabase/migrations/20261028003726_audit_20261027_challenge_worth_it_never_on_a_partial_cost.sql",
+      "supabase/migrations/20261224182353_audit_20261224_challenges_price_every_moment_and_name_the_reward_left.sql",
   },
   {
     fn: "refresh_challenge_costs",
     test: "supabase/tests/refresh_challenge_costs.sql",
     migration:
-      "supabase/migrations/20260927153137_audit_20260927_challenge_reward_median_excludes_topshot_shop.sql",
+      "supabase/migrations/20261224182518_audit_20261224_challenge_ingest_keeps_the_reward_ladder_and_step_size.sql",
   },
   {
     // Points at the 2026-08-01 snapshot, NOT the 2026-07-13 migration whose

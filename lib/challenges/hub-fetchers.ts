@@ -18,6 +18,7 @@
 
 import { supabaseAdmin } from "@/lib/supabase"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
+import { withKnownCostOnly, type ChallengeRow } from "./board"
 
 /**
  * ⚠ Heavier than it looks: `get_active_challenges` prices each challenge's
@@ -27,30 +28,9 @@ import { withBoardBudget } from "@/lib/insights/board-page-fetch"
  */
 export const CHALLENGES_TIMEOUT_MS = 8_000
 
-/**
- * ⚠ camelCase, not snake_case — the RPC returns a JSON payload the page consumes
- * verbatim, so these field names are the RPC's, not a table's. Copied from the
- * page rather than retyped: a "tidied" shape here would compile and render blanks.
- */
-export interface ChallengeRow {
-  challengeId: string
-  slug: string
-  name: string
-  challengeType: string
-  endsAt: string | null
-  rewardKind: string | null
-  rewardLabel: string | null
-  totalRewardAllocation: number | null
-  completedCount: number | null
-  totalRequired: number
-  missingCount: number
-  unresolvedSlots?: number
-  completionPct: number | null
-  costToComplete: number | null
-  rewardValue: number | null
-  netEv: number | null
-  worthIt: boolean | null
-}
+// ⚠ camelCase, not snake_case — the RPC returns a JSON payload the page consumes verbatim, so the field names are
+// the RPC's, not a table's. The shape lives in ./board (no server import) because the client cards read it too.
+export type { ChallengeRow } from "./board"
 
 /**
  * ⚠ `ok` answers *did the READ succeed*, never *are there challenges*. Top Shot
@@ -137,7 +117,7 @@ export async function fetchActiveChallenges(
       console.error("[challenges] unexpected payload shape")
       return { challenges: [], ok: false }
     }
-    return { challenges: (rows ?? []) as ChallengeRow[], ok: true }
+    return { challenges: ((rows ?? []) as ChallengeRow[]).map(withKnownCostOnly), ok: true }
   } catch (e) {
     console.error("[challenges] read bound:", e instanceof Error ? e.message : e)
     return { challenges: [], ok: false }

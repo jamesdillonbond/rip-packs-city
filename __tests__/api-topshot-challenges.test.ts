@@ -43,8 +43,30 @@ beforeEach(() => {
 
 describe("GET /api/topshot/challenges", () => {
   it("400s on a malformed wallet", async () => {
-    const res = await getChallenges(getReq("https://t/api/topshot/challenges?wallet=nope"))
-    expect(res.status).toBe(400)
+    // 2026-12-24: a username is accepted now, so "malformed" is a mistyped address or a string no username can be.
+    for (const bad of ["0x123", "not%20a%20name", "0xbd94cade097e50acff"]) {
+      const res = await getChallenges(getReq(`https://t/api/topshot/challenges?wallet=${bad}`))
+      expect(res.status, bad).toBe(400)
+    }
+    expect(lastRpc).toBeNull()
+  })
+
+  it("a username RPC does not know is 404, and a lookup that failed is 503 — never the no-wallet board", async () => {
+    rpcResult = { data: { found: false }, error: null }
+    const unknown = await getChallenges(getReq("https://t/api/topshot/challenges?wallet=ghost_user"))
+    expect(unknown.status).toBe(404)
+    expect((await unknown.json()).code).toBe("unknown_username")
+    rpcResult = { data: null, error: { message: "timeout" } }
+    const failed = await getChallenges(getReq("https://t/api/topshot/challenges?wallet=ghost_user"))
+    expect(failed.status).toBe(503)
+    expect(lastRpc?.fn).toBe("resolve_topshot_username")
+  })
+
+  it("a known username reads that wallet", async () => {
+    rpcResult = { data: { found: true, wallet_address: "bd94cade097e50ac", challenges: [], activeCount: 0 }, error: null }
+    const res = await getChallenges(getReq("https://t/api/topshot/challenges?wallet=@jamesdillonbond"))
+    expect(res.status).toBe(200)
+    expect(lastRpc).toMatchObject({ fn: "get_active_challenges", args: { p_wallet: "0xbd94cade097e50ac" } })
   })
 
   it("returns the active-challenge board (wallet omitted → p_wallet null)", async () => {

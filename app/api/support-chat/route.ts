@@ -19,6 +19,8 @@ import { PRINTING_PREMIUM_WINDOW_DAYS } from "@/lib/candy/printing-premiums";
 import { brandedOpsHtml } from "@/lib/ops-alert";
 import { closestSeries, parseTeamSeriesChecklists } from "@/lib/entity/team-series-checklists";
 import { fetchChallengeFeed } from "@/lib/challenges/hub-fetchers";
+import { ladderLines, rewardNow, withKnownCostOnly } from "@/lib/challenges/board";
+import { fetchAuctionResults, nameKey, overAskSummary } from "@/lib/insights/trade-in-auction-results";
 import { priceRuleNotes } from "@/lib/fmv-basis";
 import { capKind, capSaleSentence, pickCapSale, type CapSale } from "@/lib/concierge/cap-sale";
 import { isSolanaAddress, normalizeFlowAddress as normalizeFlowAddressForItems } from "@/lib/address";
@@ -778,7 +780,7 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "get_challenges",
-    description: "List the ACTIVE Top Shot Set/Crafting Challenges and whether each is WORTH completing right now. For each challenge returns: reward, deadline, the wallet's completion % and how many required moments it's missing, cost to complete at the current floor, the reward's value (reward-pack EV or reward-moment FMV), and netEv = rewardValue × expected packs per completer − costToComplete (airdrop-adjusted: completing a set also earns a share of the leftover-allocation summer airdrop, so positive = the expected packs cover the completion cost). Ranked by netEv. Use for 'which challenges are worth it?', 'am I close to any challenges?', 'should I complete the [X] challenge?', 'what challenges are live?'. Pass a wallet (0x address or Top Shot username) to personalize progress/cost; omit it for the wallet-agnostic board. Top Shot only. NOTE: challenge definitions are seeded operator-side — if none are loaded yet, the board is empty (say so plainly).",
+    description: "List the ACTIVE Top Shot challenges: what each asks for, its deadline, what the reward is, how many collectors have finished, the cost to finish at today's lowest asks, and — with a wallet — how many Moments that wallet already holds and what the rest cost. Where RPC can value the reward it also returns net_ev_usd (reward value minus cost). Use for 'what challenges are live?', 'what does the Mojo challenge cost?', 'am I close to any challenges?', 'is the Omega still available?', 'which challenges are worth it?'. Pass a wallet (0x address or Top Shot username) to personalize; omit it for the board. Top Shot only. The page /nba-top-shot/challenges lists every Moment each one needs.",
     input_schema: {
       type: "object" as const,
       properties: {
@@ -883,7 +885,7 @@ const TOOLS: Anthropic.Tool[] = [
     input_schema: {
       type: "object" as const,
       properties: {
-        mode: { type: "string", enum: ["pack", "auction"], description: "pack (default) = Top Shot This packs ($10 of ASP per pack); auction = trade-in AUCTION bid values (median rule, RPC estimate)." },
+        mode: { type: "string", enum: ["pack", "auction", "auction_results"], description: "pack (default) = Top Shot This packs ($10 of ASP per pack); auction = trade-in AUCTION bid values (median rule, RPC estimate); auction_results = FINISHED trade-in auctions with the lowest bid that won each ('what did it take to win the last Origins auction'). player scopes auction_results by title." },
         wallet: { type: "string", description: "Flow wallet address (0x + 16 hex) or Top Shot username. Omit for the finder (per-edition board)." },
         player: { type: "string", description: "Finder only: scope the board to one player's editions (ilike, accent-blind). Omit for every player." },
         league: { type: "string", enum: ["nba", "wnba"], description: "Auction board only: WNBA (WNBA Vault Pack auctions take WNBA Moments) or NBA editions. Omit for both." },
@@ -5459,11 +5461,21 @@ async function executeToolInner(
       }
       const { data, error } = await (supabase as any).rpc("get_active_challenges", { p_wallet: wallet });
       if (error) return JSON.stringify({ status: "error", message: safeApiError(error).error });
-      const challenges = ((data?.challenges ?? []) as any[]).map((c) => ({
-        name: c.name, type: c.challengeType, reward: c.rewardLabel, reward_kind: c.rewardKind,
-        ends_at: c.endsAt, completion_pct: c.completionPct, missing: c.missingCount, required: c.totalRequired,
+      const challenges = ((data?.challenges ?? []) as any[]).map((c) => withKnownCostOnly(c)).map((c: any) => ({
+        name: c.name, type: c.challengeType, reward_kind: c.rewardKind,
+        // 2026-12-24: a race reward someone already won is never "the reward"; with no ladder on file it is the TOP
+        // reward and may be gone (reward_note below).
+        ...(() => {
+          const r = rewardNow(c);
+          return Array.isArray(c.rewardTiers) && c.rewardTiers.length > 0
+            ? { reward_for_finishing_now: r?.label ?? null, reward_ladder: ladderLines(c.rewardTiers).map((l) => l.text) }
+            : { top_reward: r?.label ?? null };
+        })(),
+        ends_at: c.endsAt, completion_pct: c.completionPct, missing_steps: c.missingCount, required_steps: c.totalRequired,
+        listed_steps: c.totalSlots ?? null, moments_required: c.momentsRequired ?? null, moments_held: wallet ? c.momentsHeld ?? null : null,
         cost_to_complete_usd: c.costToComplete, reward_value_usd: c.rewardValue, net_ev_usd: c.netEv, worth_it: c.worthIt,
-        completed_by: c.completedCount, allocation: c.totalRewardAllocation,
+        // 0 is what the feed sends before anyone claims, not a count of finishers
+        finished_by: c.completedCount > 0 ? c.completedCount : null, allocation: c.totalRewardAllocation,
       }));
       // 2026-09-25: an empty tracker says nothing about Top Shot unless the
       // challenge INGEST is current — it has failed since 2026-08-29, so the
@@ -5478,10 +5490,12 @@ async function executeToolInner(
             : "RPC tracks no active challenges, and the feed's freshness could not be checked. Say RPC isn't tracking any; make NO claim about whether Top Shot is running challenges.";
       return JSON.stringify({
         status: "ok", wallet, active_count: data?.activeCount ?? 0, challenges,
+        ...(wallet && data?.walletIndexed === false ? { wallet_note: "RPC has no Top Shot Moments on file for this wallet. That is NOT 'holds none': say it has not been read, and quote no progress." } : {}),
+        page: "/nba-top-shot/challenges",
         ...(feed ? { challenge_feed: feed } : {}),
         note: challenges.length === 0
           ? emptyNote
-          : "net_ev_usd = reward_value − cost_to_complete: positive means finishing nets value, negative means the reward is worth less than what you'd spend. Ranked by net_ev.",
+          : "net_ev_usd = reward_value − cost_to_complete: positive means finishing nets value, negative means the reward is worth less than what you'd spend. Ranked by net_ev. cost_to_complete_usd null = RPC cannot price every Moment it asks for: say so, never estimate. top_reward can be limited to the first finishers and may be gone: say to check Top Shot; reward_for_finishing_now is what the next finisher gets. A Moment must be LOCKED to count. The page lists every Moment needed and takes a username or wallet.",
       });
     } catch (err: any) {
       return JSON.stringify({ status: "error", message: safeApiError(err).error });
@@ -6114,6 +6128,21 @@ async function executeToolInner(
     }
     const walletIn = String(toolInput.wallet ?? "").trim();
     const auction = String(toolInput.mode ?? "").toLowerCase() === "auction";
+    // 2026-12-24: finished auctions, the same read as "What winning took" on /insights/trade-in-auctions.
+    if (String(toolInput.mode ?? "").toLowerCase() === "auction_results") {
+      try {
+        const all = await fetchAuctionResults(supabase);
+        const want = nameKey(String(toolInput.player ?? "").trim().slice(0, 60));
+        const rows = want ? all.filter((r) => nameKey(r.title).includes(want)) : all;
+        return JSON.stringify({
+          status: "ok", total: rows.length, results: rows.slice(0, limit), over_ask: overAskSummary(rows),
+          page: "/insights/trade-in-auctions",
+          note: "lowest_winning_usd is the lowest winning bid counted at Top Shot's value for the Moments traded in, NOT cash paid; lowest_winning_tickets is a count of Trade Tickets, never dollars. winners = how many won. prize_low_ask is that Moment's lowest ask TODAY, not when the auction closed; null = unknown or not a single Moment. RPC has recorded auctions since December 2026 only, so total 0 means none on record, not that none ran. State results; never predict what a coming auction will take.",
+        });
+      } catch (err: any) {
+        return JSON.stringify({ status: "error", message: safeApiError(err, "auction results read failed").error });
+      }
+    }
     if (!walletIn && auction) {
       const player = String(toolInput.player ?? "").trim().slice(0, 60);
       const qs = new URLSearchParams({ sort: "ratio", min_bid: "1", limit: String(limit) });

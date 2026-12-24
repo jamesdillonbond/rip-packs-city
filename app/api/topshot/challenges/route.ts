@@ -12,25 +12,24 @@
 // slot model) or operator seeds (POST /api/admin/challenges/upsert). Ranked by netEv desc,
 // then soonest deadline.
 //
-// GET /api/topshot/challenges[?wallet=0x…]   (wallet optional → progress/cost is
+// GET /api/topshot/challenges[?wallet=0x…|username]   (wallet optional → progress/cost is
 //                                             wallet-agnostic when omitted)
 
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
+import { resolveChallengeWallet, walletProblem } from "@/lib/challenges/challenge-wallet"
 
 export const dynamic = "force-dynamic"
 
-const ADDR_RE = /^0x[a-fA-F0-9]{16}$/
-
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
-  const wallet = (searchParams.get("wallet") ?? "").trim()
-
-  if (wallet && !ADDR_RE.test(wallet)) {
-    return NextResponse.json({ error: "wallet must be a 0x + 16 hex Flow address" }, { status: 400 })
-  }
+  // 2026-12-24: a Top Shot username works too (the page has one box for both).
+  const asked = await resolveChallengeWallet(supabaseAdmin as any, searchParams.get("wallet"))
+  const problem = walletProblem(asked)
+  if (problem) return NextResponse.json({ error: problem.error, code: problem.code }, { status: problem.status })
+  const wallet = asked.kind === "wallet" ? asked.wallet : ""
 
   try {
     const { data, error } = await boundedRead((supabaseAdmin as any).rpc("get_active_challenges", {

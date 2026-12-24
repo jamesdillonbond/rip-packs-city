@@ -11,29 +11,29 @@
 // Slots are ranked unfilled-then-cheapest and each pick deep-links to our own edition page
 // (which carries the live "View Listing" out to Top Shot).
 //
-// GET /api/topshot/challenge-plan?challengeId=<uuid>[&wallet=0x…]
+// GET /api/topshot/challenge-plan?challengeId=<uuid>[&wallet=0x…|username]
 
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
+import { resolveChallengeWallet, walletProblem } from "@/lib/challenges/challenge-wallet"
 
 export const dynamic = "force-dynamic"
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const ADDR_RE = /^0x[a-fA-F0-9]{16}$/
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
   const challengeId = (searchParams.get("challengeId") ?? "").trim()
-  const wallet = (searchParams.get("wallet") ?? "").trim()
 
   if (!UUID_RE.test(challengeId)) {
     return NextResponse.json({ error: "challengeId must be a challenge UUID" }, { status: 400 })
   }
-  if (wallet && !ADDR_RE.test(wallet)) {
-    return NextResponse.json({ error: "wallet must be a 0x + 16 hex Flow address" }, { status: 400 })
-  }
+  const asked = await resolveChallengeWallet(supabaseAdmin as any, searchParams.get("wallet"))
+  const problem = walletProblem(asked)
+  if (problem) return NextResponse.json({ error: problem.error, code: problem.code }, { status: problem.status })
+  const wallet = asked.kind === "wallet" ? asked.wallet : ""
 
   try {
     const { data, error } = await boundedRead((supabaseAdmin as any).rpc("get_challenge_plan", {
