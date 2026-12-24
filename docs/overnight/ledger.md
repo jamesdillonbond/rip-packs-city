@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 9:14 AM PT — ⚡ code — MFL: one row through Players, Clubs, Packs and Sales; Clubs and Pack types get pages; ages count the season turn (Claude cloud, attended: Trevor "a smooth UI for navigating all of the MFL collections")
+
+- **What:** a four-cell row in the collection layout on every MFL page but the binder; Market splits into Players, Clubs (new crest grid by division, country, search), Packs (new type grid, plus "Packs MFL sold", "What MFL Packs returned" and "Not pulled yet" moved off the overview) and Sales; new page `/mfl/item/pack-type/{id}` with MFL's own chances per slot; season strip on the overview; binder find + sort; concierge links re-pointed.
+- **Public surface:** `proxy.ts` lets signed-out visitors GET `/mfl/item/pack-type/<number>`, beside the existing rule for MFL item pages. It redirected to `/login` without it.
+- **Wrong ages fixed:** ~4,300 MFL Players showed an age one year too young. All Players age together at a season turn (Dec 7–8), which the 12-21 read had concluded they do not; Player pages now add the turns since each read.
+- **Tables:** `rpc-table--fit` drops the 900 px floor on MFL and BALLERZ tables, which had put ratings and prices off a phone's edge.
+- **DB: nothing applied.** Two migrations were refused by the session's auto-mode check and are parked in `docs/pending-sql/20261224-mfl-*.sql` for Trevor.
+- **Checked:** seven pages at 320, 390 and 1280 px against real data: no page wider than the screen, no page errors, no failed reads. tsc and lint clean, full suite green (2,667 files, 31,876 tests); the preflight run before it caught three guard reds (card image, Pack art host, file size), fixed here. The parked SQL re-tested on a scratch Postgres 16.
+- **Revert:** `git revert` the code commit ("MFL: one row through Players, Clubs, Packs and Sales").
+
 ### 2026-12-24 · 9:01 AM PT — 🗄️ DB + 🧹 CODE (scripts + workflow) — UFC Aptos: a change feed replaces the starved full walks; lost sales and swapped parties fixed (Cowork cloud; Trevor 8:57 AM PT: "Do it all")
 
 - **Feed (migration `20261224165949`, applied 8:59 AM PT):** pg_cron `rpc-ufc-aptos-feed` (`1-56/5`) → `ufc_aptos_feed_tick()`. Reads UFC token events from the keyless Aptos indexer over pg_net and keeps `ufc_aptos_census`, listings and `sales` current. Readers `get_ufc_aptos_holdings_for_flow`, `ufc_aptos_holds_any`, `get_ufc_set_progress` now read the census. Replayed 12-14 → 12-24 locally: 0 of 1,448 owners wrong. Pin: `supabase/tests/ufc_aptos_feed_apply.sql`.
