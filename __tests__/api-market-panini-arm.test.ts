@@ -69,6 +69,18 @@ describe("GET /api/market — Panini arm", () => {
     expect(mbappe.lowConfidenceFmv).toBe(true) // LOW does not
   })
 
+  it("never reads the editions list: a Panini row already carries its key (60 paged reads on a cold instance)", async () => {
+    install(board())
+    const sb = state.sb as { from: (t: string) => unknown }
+    const from = sb.from.bind(sb)
+    const read: string[] = []
+    sb.from = (t: string) => { read.push(t); return from(t) }
+    const body = await (await GET(req(`https://t/api/market?collectionId=${PANINI}`))).json()
+    expect(read).not.toContain("editions")
+    expect(read).toContain("panini_market_board") // the recorder sees the route's reads
+    expect(body.listings.map((l: any) => l.editionKey).sort()).toEqual(["packcard-2332_1_2_3", "packcard-2332_4_5_6"])
+  })
+
   const lowRow = { external_id: "low", player_name: "A", set_name: "S", tier: "RARE", circulation_count: 49, thumbnail_url: "pack/x.png", low_ask_usd: 2, listed_count: 1, ask_confirmed_at: "2026-09-25T20:00:00Z", fmv_usd: 73, confidence: "LOW", discount_pct: 97 }
   const medRow = { external_id: "med", player_name: "B", set_name: "S", tier: "RARE", circulation_count: 49, thumbnail_url: null, low_ask_usd: 80, listed_count: 1, ask_confirmed_at: "2026-09-25T20:00:00Z", fmv_usd: 100, confidence: "MEDIUM", discount_pct: 20 }
 

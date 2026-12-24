@@ -1397,7 +1397,11 @@ export async function GET(req: NextRequest) {
       // downstream code consumes. The DB query is short-circuited.
       const data = modernRows
       const count = modernRows.length
-      const editionLookup = await loadEditionLookup(collectionId)
+      // Panini rows carry their own edition key and no Panini edition has a badge, so the lookup gave them
+      // nothing and cost a cold instance 60 paged reads of `editions` (8-11 s, measured live 2026-12-24).
+      const editionLookup = collectionId === PANINI_COLLECTION_ID_FOR_DISPATCH
+        ? new Map<string, EditionRow>()
+        : await loadEditionLookup(collectionId)
 
       const clamped = (data ?? []).filter((r: any) => {
         const tier = typeof r.tier === "string" ? r.tier.toUpperCase() : null
