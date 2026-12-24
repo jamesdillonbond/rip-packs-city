@@ -31,7 +31,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Pacing:** my last code push was 2:27 PM. This one took no slot of its own (ledger note 2:42 PM): it went behind the 3:14 PM and 3:24 PM code pushes of two other sessions, inside their build window. Statement-timeout kills since 5:13 PM 12-23: 9, none after 11:06 AM (same clock window on the two nights before: 11 and 16). Sentinel 3:04 PM: WARN on two arms, 0 critical.
 - **Revert:** find the commit by message "Marketplace status: read on every call, and a browser asks again after five minutes" and `git revert` it. No database change.
 
-### 2026-12-24 · 3:06 PM PT — ✅ CODE live 2:52 PM PT (`c10da68`) — Candy sealed packs and pull odds read back; one concierge line follows, right behind the 3:20 PM PT push, no slot of its own (Cowork cloud, attended)
+### 2026-12-24 · 3:06 PM PT — ✅ CODE live 2:52 PM PT (`c10da68`) — Candy sealed packs and pull odds read back; the concierge follow-up (`91e4527`) live and answering 3:27 PM PT (Cowork cloud, attended)
 
 - **Read live:** one collector's Packs tab went from 9 sealed packs to **239, from 93 collections** (nearly all DC comics), and says so on the Binder too; phone 390 and desktop 1280, light and dark, no sideways scroll, no console error. Aaron Judge's Base card reads 1 in 10 packs, a Rainbow 1 in 167.
 - **Found by asking:** the concierge answered "no sealed-pack line" for that wallet. The question goes to `check_wallet`, and the line was only on the breakdown tool. Added there, for a wallet with cards and for one that holds packs alone. My question is marked `is_smoke_test` (14689).
