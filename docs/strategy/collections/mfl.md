@@ -244,10 +244,10 @@ Trevor, 7:47 AM PT: "continuing to build out features, roadmaps, research, and f
 | Surface | MFL | note |
 |---|---|---|
 | Overview, Market, Binder | ✓ | Binder is a live chain read |
-| Browse every item | ✓ Players (421k) · ◐ Clubs (3,552 of 8,846 founded read 12-24) · ✓ Pack types | Clubs need (b) below |
+| Browse every item | ✓ Players (421k) · ✓ Clubs (all 11,537, 12-24) · ✓ Pack types | |
 | Item pages, sales history, share cards | ✓ | Pack type pages use the collection card |
 | Prices | ✓ ranges from comparable sales, on purpose | the point price failed its backtest |
-| Pack contents, chances, returns, resale | ✓ | per-type "what came out" needs (b) |
+| Pack contents, chances, what came out, returns, resale | ✓ | per type since 12-24 |
 | Search, concierge, dashboard tiles | ✓ | |
 | Sitemap | ◐ | Players and Clubs in; Pack types and the Clubs / Packs sections not yet |
 | Deals (Sniper twin) | ✗ | listings are read twice a day from Chrome, too slow for a deals page |
@@ -259,11 +259,15 @@ Trevor, 7:47 AM PT: "continuing to build out features, roadmaps, research, and f
 
 **Best next parity steps, by value for the work:** Pack types and sections in the sitemap (small) · squad estimate by day (the binder's own number, stored daily) · one MFL Insights board from the overview's data · trophy cases.
 
-**Database (Trevor approved both 9:55 AM PT).** (a) is LIVE since 9:56 AM PT (`20261224175646`); (b) is NOT, its confirmation prompt timed out (`docs/pending-sql/20261224-mfl-club-catalog-and-pack-types.sql`): (a) season turns recorded and detected in the database, so the price model's age bands count them too, not only the pages; (b) every Club, a promotion / relegation log, Club ownership from the daily census, and per-Pack-type pull ratings and best pulls.
+**Database (Trevor approved both 9:55 AM PT).** (a) is LIVE since 9:56 AM PT (`20261224175646`); (b) since 10:23 AM PT (`20261224182350`): (a) season turns recorded and detected in the database, so the price model's age bands count them too, not only the pages; (b) every Club, a promotion / relegation log, Club ownership from the daily census, and per-Pack-type pull ratings and best pulls.
 
 **Age fit re-run on the turn-aware body, 12-24 10:00 AM PT** (price against same rating + position, youngest band to oldest; before → after): 3.500 → 3.333 · 2.000 → 2.000 · 1.333 → 1.250 · 1.000 → 0.914 · 0.500 → 0.500, over 9,336 sales.
 
-**Next, in order:** apply (b), then build the Club walker (`?mode=mfl-clubs`) and run it before January 19 so promotions and relegations are logged · Pack type pages gain "what came out" and best pulls from (b) · refresh the season calendar for Season 20.
+**Club reader (built 12-24, `lib/flow-items/mfl-clubs.ts`, `?mode=mfl-clubs`, daily 5:47 AM PT, pipeline `mfl-club-catalog`).** Reads every Club from MFL's contract in one ~14 s walk: 11,537 found, equal to the contract's own totalSupply (8,919 founded, 2,618 licences nobody has founded). Founded by division: D1 12 · D2 24 · D3 48 · D4 96 · D5 192 · D6 384 · D7 720 · D8 1,416 · D9 2,208 · D10 3,819 (the earlier probe above missed 73 ids). The same run rebuilds `mfl_pack_type_stats`. The daily squad census now keeps WHICH Clubs a wallet holds, so a Club that never traded has an owner. By hand: `flow-items-backfill.yml`, task `mfl-clubs`.
+
+⚠ **`mfl_club_division_changes` on its FIRST walk compares with reads as old as the Club's last trade**, so those rows span more than one season turn. From the second walk on, a row is one day's change.
+
+**Next, in order:** check the first unattended walk (December 25, 5:47 AM PT) · Pack types and the Clubs / Packs sections in the sitemap · after January 19, promotions and relegations from the change log on Club pages and the Clubs section · refresh the season calendar for Season 20 · squad estimate by day.
 
 ## UI flow
 

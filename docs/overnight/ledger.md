@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 10:39 AM PT — 🗄 DB + ⚡ code — Every MFL Club, and what each Pack type pulled (Claude cloud, attended: Trevor "Yes do it all", then "Yes" at 10:22 AM PT)
+
+- **Applied 10:23 AM PT:** `20261224182350_audit_20261224_mfl_club_catalog_and_pack_types` — tables `mfl_club_division_changes` (promotion / relegation log) and `mfl_pack_type_stats`, `mfl_wallet_holdings.club_ids`, functions `mfl_club_catalog_apply` and `refresh_mfl_pack_type_stats`; replaced `mfl_wallet_holdings_apply` and `get_mfl_club_owner` (a Club that never traded can now have an owner, from the daily census). Live bodies matched their files first; anon has no EXECUTE; RLS on.
+- **Code (follows as its own commit):** `lib/flow-items/mfl-clubs.ts`, `/api/flow-items-indexer?mode=mfl-clubs` (new Vercel cron, daily 5:47 AM PT; new pipeline `mfl-club-catalog`; workflow task `mfl-clubs`); the squad census keeps Club ids; "What came out" and best pulls on Pack type pages; search leaves out the 2,618 licences nobody has founded.
+- **Read against the live chain before shipping:** 11,537 Clubs in 13.7 s, equal to the contract's totalSupply, 0 failed batches. `refresh_mfl_pack_type_stats()` wrote 70 types on production.
+- **Revert:** `git revert` the code commit ("MFL: every Club, and what each Pack type pulled"); DB: the revert line in the migration's header.
+
 ### 2026-12-24 · 10:36 AM PT — 🔧 DB live (inert), CODE in the same 11:20 AM PT slot — two Pinnacle pack-page claims were wrong: "Depletion 100 %" on packs not on sale yet, and an EV weighted by mint counts where the issuer published odds
 
 - **Found on** `/disney-pinnacle/pack/dist/9065` (Pixar Daily Chance Pack, $5, on sale from 12-29): "Depletion 100 %", "Actual EV $10.80".
