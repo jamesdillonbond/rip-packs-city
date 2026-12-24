@@ -12,9 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
-### 2026-12-24 · 10:22 AM PT — ✨ CODE in an 11:50 AM PT slot (reserved) — Top Shot challenges open into the Moments they ask for, with a wallet check; finished trade-in auctions show what winning took
+### 2026-12-24 · 10:22 AM PT — ✨ CODE waiting for a push — Top Shot challenges open into the Moments they ask for, with a wallet check; finished trade-in auctions show what winning took
 
-**Not live yet.** Ready since 8:55 AM; held for the pacing rules (builds from other sessions every few minutes, 3 to 4 statement-timeout kills against 0 on the days before). The patch is `docs/pending-sql/20261224-topshot-challenges.code.patch` (`git apply`, then the preflight); this thread pushes it at 11:50.
+**Not live yet.** Ready since 8:55 AM; held for the pacing rules (builds from other sessions every few minutes, 3 to 4 statement-timeout kills against 0 on the days before). The patch is `docs/pending-sql/20261224-topshot-challenges.code.patch` (`git apply`, then the preflight); it goes live on Trevor's word in its thread, or with any session's next code push (delete the patch file when it does). No slot is reserved.
 
 claude.ai cloud chat (Trevor, 7:47 AM PT: "continuing to build out features, roadmaps, research, and feature parity for NBA Top Shot").
 - **`/nba-top-shot/challenges`.** The page was a table that said "Search a wallet on any challenge" with nothing to search, and the per-step list existed only as an API. Now: one card per challenge, one box for a Top Shot username or 0x address (what that wallet still needs and its cost), and each card opens into the Moments it asks for, cheapest eligible edition first, linked (`components/challenges/ChallengesBoard.tsx`, `lib/challenges/board.ts`). `/api/topshot/challenges` and `/challenge-plan` take a username; unknown username 404, failed lookup 503 (`lib/challenges/challenge-wallet.ts`).
