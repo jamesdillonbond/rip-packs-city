@@ -127,7 +127,16 @@ Not covered, and why:
 
 ### Errors
 
-Seven days of Vercel error groups (50 returned, 925 events; 261 of them the documented image-gateway race). Most of the last 24 hours sit in three clusters: the 12:00 to 12:49 PM PT database stall, the cold reads after each of tonight's deploys, and two of this session's own production comparisons. The recurring ones outside those clusters, with what was done, are listed at the end of this section as they are worked.
+Seven days of Vercel error groups (50 returned, 925 events; 261 of them the documented image-gateway race). Most of the last 24 hours sit in three clusters: the 12:00 to 12:49 PM PT database stall, the cold reads after each of tonight's deploys, and two of this session's own production comparisons. The recurring ones outside those clusters:
+
+| Group (7 days) | Count | What it is | Done tonight |
+|---|---|---|---|
+| Set page "Recent sales" (`get_set_activity`), Candy | 48 | Four sets with 1,000+ editions. The read walked the collection's whole year in the table to find a wide set's sales: 20,319 rows for Palm Garden Inklings, which has none | Keys-first step (see the ledger entry for the migration). Top Shot `holo-icon` (5) and the All-Star Icons sets (8) take another path and are not changed |
+| Pack page reads (`ev_contributors` 31, `pack_lifecycle` 24, `allday_pack_lifecycle` 24, `pack_contents` 6, nine smaller) | about 100 | Per-pack aggregates over `pack_rips`. Already index-only (`idx_pack_rips_dist_agg_v4`, 100% all-visible). About 1,000 to 1,700 calls a day each; 60% of the pages an All Day read touches come from disk (129 of 213 a call since 08-11) because long-tail packs are crawled once | Nothing. A cheaper plan is not available; the lever is a stored per-pack summary. Queued with these numbers |
+| Image optimizer on Pinnacle art (`Cannot find module ... _next/image.js`) | 20 | Known since 10-19 (inbox `2026-10-22T0313Z`); the optimizer gives up on the art route at 7 s. Last seen 12-21 | Nothing; read and left |
+| Image gateway race ("another gateway answered first") | 261 | Documented benign race; the route's own comment says not to ship another fix without a reproduction | Nothing |
+| "schema cache. Retrying." | 16 | The 10 to 20 s after each migration apply. Eleven applies tonight | Batched where possible |
+
 
 ## Health (5:20 → 6:56 PM PT 12-23)
 
