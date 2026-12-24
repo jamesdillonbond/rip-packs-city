@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 1:04 AM PT — 📝 DOCS — nightly pass: GREEN, 0 shipped
+
+- **Read:** security `[]` x4, stalled `[]`, trust breaches `[]`, WHEN-OTHERS blind 0, client errors 0, statement-timeout rows 14 (13 the day before). Prod `a95101f` READY. All Day published FMV ratio 0.867 (naive 0.833), on watch. wmc prune not reached 277.
+- **Idle reason:** another session shipped three changes 11:31 PM–12:37 AM PT; nothing in the SHIP set. Closed: wallet-intel precompute watch (0 timeouts two nights), the connector re-create item (done 12-23). Handoff `docs/handoff-2026-12-24-overnight-pass.md`.
+- **Revert:** docs only; `git revert` this commit.
+
 ### 2026-12-24 · 12:34 AM PT — 🗄 DB — search: a star's name no longer lists his combination cards above his team and set
 
 - **What:** migration `20261224083454` (`audit_20261224_search_catalog_combination_cards_rank_with_cards`), one function, `rpc_search_catalog`, the search behind `/api/search`. A Panini combination card is a `players` row whose name lists several people ("LeBron James | Luka Doncic"; 299 rows, 1 to 4 editions each). It starts with the name typed, so it took the prefix bonus, the player weight and the popularity terms as if it were the person. "lebron" listed eight of them above Team LeBron (26 editions) and The Anthology: LeBron James. Now, when every word typed sits inside one of the card's names, the card ranks with single cards. A search that spans two of the names ("lebron luka") and an exact hit on the whole label are unchanged. Second change in the same file: `c.slug` is the last sort key, because one player in two collections ("Dell Curry") tied on every key and the two rows swapped between calls.
