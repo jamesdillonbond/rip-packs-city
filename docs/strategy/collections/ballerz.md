@@ -96,10 +96,14 @@ Trevor, 7:47 AM PT: "continuing to build out features, roadmaps, research, and f
 
 DB: migration `20261224155321` (`get_ballerz_trait_board`, `get_similar_ballerz`, `get_ballerz_evm_held`, `accessory_list`, the index, the cursor row).
 
+**Second push, same afternoon:**
+9. **Head to head** (`/ballerz/market?kind=versus&a=…&b=…`): ratings, rarity, looks, Shootout rack, Rumble power and Pickup salary side by side, and who wins at H-O-R-S-E and Rumble. H-O-R-S-E is solved exactly for one shot per side: in 2,000 random pairs each side always had a single best shot whatever the other called, so there is one answer. A number shared by several Ballerz opens the main-set one and links the others.
+10. **EVM read through Multicall3.** Item 8's first production run failed with HTTP 429: the node refuses Vercel 676 separate reads that it gives a cloud sandbox. It is 11 requests now, with retries. ⚠ A lane proven from a sandbox is not proven from Vercel: run it once by hand after the deploy.
+
 **Next candidates (12-24):**
 - **Ask the BALLERZ community** (Trevor's to send) whether RPC may show the sim ratings, positions and boosts, with a link back. It would add 15 stats per Baller.
 - Sale history back to the 2021 drop: Dune only; its credits are spent until Jan 13, 4 PM PT, and the pre-2024 wallet history has first call on them.
-- Two Ballerz side by side (ratings, rarity, expected Shootout rack, a simulated H-O-R-S-E or Pickup chance from the contract's own formulas).
+- Head to head, next step: let each side lace a Sneaker, and add the 3-on-3 Pickup chance for two squads.
 - Follow a team or a look: tell a collector when one is listed on OpenSea. Worth building only if asks grow past two.
 - MFL on Flow EVM can reuse `evm-node.ts` if that lane is ever built.
 

@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 2:22 PM PT — ✨ + 🔧 CODE — Ballerz: two Ballerz head to head, and the Flow EVM read asks in 11 requests instead of 676
+
+- **First push read live (1:45 PM PT, `a84a3556e`):** Traits, Teams, a team page, a filtered catalog, a Baller page, header search and a 281-Baller binder all render the right numbers in a browser. Its CI run was red on two shards from `get_special_serial_owners_board` (another session's migration and pin), nothing in this work.
+- **Defect the live check found:** the hand run of `ballerz-evm-read` at 1:51 PM PT failed with HTTP 429. Flow's node serves 676 separate reads to this sandbox and refuses them to Vercel. The token read now goes through Multicall3 (`0xca11…ca11`, deployed on Flow EVM), and a 429 or 5xx is retried after 2, 5, 10 and 20 seconds. Checked against the chain: 11 requests, 225 of 225 tokens, 17 Ballerz and 135 Sneakerz on EVM.
+- **New:** `/ballerz/market?kind=versus` puts two Ballerz side by side with who wins at H-O-R-S-E and Rumble. The chances are computed from the contracts' rules (`lib/flow-items/ballerz-versus.ts`) and match 200,000 simulated games (54.0 % and 40.1 %). A form on every Baller page starts it.
+- **Pushed on Trevor's go (1:43 PM PT: "Yes do it all").** No database change.
+- **Revert:** `git revert` the commit "Ballerz: head to head, and a Flow EVM read the node accepts".
+
 ### 2026-12-24 · 2:24 PM PT — ⏳ CODE at 2:50 PM PT, right behind the 2:45 slot — the card scanner reads cards: new on-device reader, its files get the policy they need, TCGplayer's credit line (Cowork cloud, attended: Trevor "Keep going", 1:25 PM PT)
 
 - **What:** `/ocr/*` gets its own CSP so the reader's worker can start; it never had on the live site, in Chrome or Safari. tesseract.js replaced by two small PP-OCRv3 models (`assets/ocr/`, Apache-2.0) on `onnxruntime-web`; the card-line parser learned the formats real cards print; the camera reads what is under the drawn guide. TCGplayer's prescribed credit on every page that shows its prices.
