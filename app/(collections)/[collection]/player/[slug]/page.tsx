@@ -30,6 +30,7 @@ import { buildPlayerSetCards } from "@/lib/player-page-view"
 import PlayerSeasonStats from "@/components/entity/PlayerSeasonStats"
 import type { SeasonStatsResult } from "@/lib/player-page-season-stats"
 import PlayerRecentGames from "@/components/entity/PlayerRecentGames"
+import { bigWeeksHref } from "@/lib/allday/big-weeks-href"
 import PlayerBio from "@/components/entity/PlayerBio"
 import { PLAYER_BIO_COLLECTIONS, type PlayerBioResult } from "@/lib/player-bio"
 import { RECENT_GAMES_COLLECTIONS, RECENT_GAMES_PERSON_COLLECTIONS, marketCapKey, type RecentGamesResult } from "@/lib/player-recent-games"
@@ -359,7 +360,8 @@ async function RecentGamesSection({ playerId, playerName, slug, collectionSlug }
     p_player_id: RECENT_GAMES_PERSON_COLLECTIONS.has(collectionSlug) ? playerId : null,
     p_limit: 5,
   })
-  return <PlayerRecentGames result={row} ok={ok} playerName={playerName} />
+  const weekBoardHref = collectionSlug === "nfl_all_day" ? (d: string) => bigWeeksHref(d, playerName) : undefined
+  return <PlayerRecentGames result={row} ok={ok} playerName={playerName} weekBoardHref={weekBoardHref} />
 }
 
 // 2026-12-11: UFC's counterpart of Recent Games — the fighter's UFC record, next bout and last fights from

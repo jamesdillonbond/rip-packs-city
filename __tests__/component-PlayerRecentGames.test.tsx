@@ -3,6 +3,7 @@ import { describe, it, expect, afterEach } from "vitest"
 import { readFileSync } from "node:fs"
 import { render, cleanup, screen } from "@testing-library/react"
 
+import { bigWeeksHref } from "@/lib/allday/big-weeks-href"
 import PlayerRecentGames, { gameMoveCell } from "@/components/entity/PlayerRecentGames"
 import type { RecentGame, RecentGamesResult } from "@/lib/player-recent-games"
 
@@ -54,6 +55,18 @@ describe("PlayerRecentGames — four states", () => {
     // 2026-12-05: the feed has no date window, so a retired player stays at zero for good —
     // the empty state must not forecast games ("yet").
     expect(txt).not.toMatch(/\byet\b/)
+  })
+})
+
+describe("PlayerRecentGames — Big Weeks link (NFL All Day, 2026-12-24)", () => {
+  it("opens the week of the last game he PLAYED; absent without the prop", () => {
+    const played = result().games[0]
+    const r = result({ games: [{ ...played, date: "2026-12-20", did_not_play: true }, { ...played, date: "2026-12-13", did_not_play: false }] })
+    const { unmount } = render(<PlayerRecentGames result={r} ok playerName="Ja'Marr Chase" weekBoardHref={(d) => bigWeeksHref(d, "Ja'Marr Chase")} />)
+    expect(screen.getByTestId("recent-games-week-link").getAttribute("href")).toBe("/insights/allday-big-weeks?week=2026-12-13&player=Ja'Marr%20Chase")
+    unmount()
+    render(<PlayerRecentGames result={r} ok playerName="X" />)
+    expect(screen.queryByTestId("recent-games-week-link")).toBeNull()
   })
 })
 

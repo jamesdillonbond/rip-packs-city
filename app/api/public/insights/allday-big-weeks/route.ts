@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
       not_held: notHeld,
       weeks: weeks.map((d) => ({ week: d.week_start, name: nflWeekName(d), first_game: d.first_game, last_game: d.last_game, games: d.games, players: d.players, after_complete: d.after_complete })),
       market: weekMarketTotals(all),
-      demand_lift: "Moment sales in the 48 hours after kickoff ÷ two average days of the 7 before; null with no sale before",
+      demand_lift: "Moment sales in the 48 hours after kickoff ÷ two average days of the 7 before; null with fewer than 5 sales before",
       // the week is read whole, so the count is exact; truncated means the limit cut it
       total_rows: matched.length,
       returned_rows: rows.length,

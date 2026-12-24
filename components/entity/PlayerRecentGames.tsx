@@ -17,6 +17,7 @@
 // supply change when supply is a real share of it, and the footnote says what the
 // numbers cannot: one game is not evidence that performance moved the price.
 
+import Link from "next/link"
 import { Section, SectionUnavailable } from "@/components/entity/_shared"
 import { marketMove, statLine, type RecentGame, type RecentGamesResult } from "@/lib/player-recent-games"
 import { scrollRegion } from "@/lib/a11y/scroll-region"
@@ -51,10 +52,13 @@ export default function PlayerRecentGames({
   result,
   ok,
   playerName,
+  weekBoardHref,
 }: {
   result: RecentGamesResult | null
   ok: boolean
   playerName: string
+  /** NFL All Day: the Big Weeks board opened on the week of this game (2026-12-24). Absent elsewhere. */
+  weekBoardHref?: (gameDate: string) => string
 }) {
   if (!ok) {
     return (
@@ -68,6 +72,7 @@ export default function PlayerRecentGames({
   const games = result.games ?? []
   const leagues = Array.from(new Set(games.map((g) => g.league)))
   const fpLabel = leagues.length === 1 ? FP_LABEL[leagues[0]] ?? (leagues[0] === "mlb" ? null : "RPC soccer index") : "fantasy points"
+  const lastPlayed = games.find((g) => !g.did_not_play) ?? null
   const showFp = games.some((g) => g.fantasy_points != null && !g.did_not_play)
 
   return (
@@ -133,6 +138,11 @@ export default function PlayerRecentGames({
             {showFp && fpLabel ? `FP = ${fpLabel}${result.season_avg_fp != null ? `; season average ${result.season_avg_fp.toFixed(1)}` : ""}. ` : ""}
             Market cap is the day before vs the day after each game; a day’s move mixes price, supply and market noise, so a single game is not evidence that performance moved the price.
           </p>
+          {weekBoardHref && lastPlayed ? (
+            <Link href={weekBoardHref(lastPlayed.date)} prefetch={false} className="rpc-mono" data-testid="recent-games-week-link" style={{ display: "inline-block", marginTop: 8, fontSize: 12, color: "var(--rpc-red-text)", textDecoration: "none" }}>
+              Did his Moments sell after that week&apos;s game? See Big Weeks →
+            </Link>
+          ) : null}
         </>
       )}
     </Section>

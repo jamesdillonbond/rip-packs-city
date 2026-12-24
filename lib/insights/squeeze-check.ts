@@ -47,6 +47,31 @@ export interface SqueezeCheckRead {
   last_scanned_at: string | null
 }
 
+/**
+ * What our last scan of this wallet says about ONE collection, for a caller whose own read found no cached Moments:
+ * "empty" (a trusted scan found none), "not_indexed" (no scan, or the scan and the cache disagree) or "unknown" (the read
+ * failed). Lifted out of readSqueezeCheck unchanged on 2026-12-24 so Big Weeks' roster tells the same states apart.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function readCollectionScanState(db: any, wallet: string, collectionId: string, label: string): Promise<WalletScanState> {
+  const st = await boundedRead(
+    db
+      .from("wallet_backfill_state")
+      .select("last_scanned_at, last_found_count")
+      .eq("wallet_address", wallet)
+      .eq("collection_id", collectionId)
+      .maybeSingle(),
+    `${label}/wallet_backfill_state`,
+  )
+  if (st.error) return { index_state: "unknown", last_scanned_at: null }
+  const row = st.data as { last_scanned_at: string | null; last_found_count: number | null } | null
+  if (!row || !row.last_scanned_at) return { index_state: "not_indexed", last_scanned_at: null }
+  // A scan that FOUND moments the cache does not hold is not "holds nothing" — the cache is behind the scan.
+  // A found=0 record from before the scan-record fix may be a failed walk: not "empty" either.
+  const trusted = Date.parse(row.last_scanned_at) >= Date.parse(SCAN_RECORD_TRUSTED_FROM)
+  return { index_state: row.last_found_count === 0 && trusted ? "empty" : "not_indexed", last_scanned_at: row.last_scanned_at }
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function readSqueezeCheck(db: any, wallet: string, collection: SqueezeCollection, label: string): Promise<SqueezeCheckRead> {
   const rpc = SQUEEZE_CHECK_RPC[collection] // collection is the closed SqueezeCollection union, never raw input
@@ -57,25 +82,8 @@ export async function readSqueezeCheck(db: any, wallet: string, collection: Sque
     return { rpc, error: null, summary: data, index_state: "indexed", last_scanned_at: null }
   }
 
-  const st = await boundedRead(
-    db
-      .from("wallet_backfill_state")
-      .select("last_scanned_at, last_found_count")
-      .eq("wallet_address", wallet)
-      .eq("collection_id", SQUEEZE_SOURCES[collection].collectionId)
-      .maybeSingle(),
-    `${label}/wallet_backfill_state`,
-  )
-  if (st.error) return { rpc, error: null, summary: data ?? null, index_state: "unknown", last_scanned_at: null }
-  const row = st.data as { last_scanned_at: string | null; last_found_count: number | null } | null
-  if (!row || !row.last_scanned_at) {
-    return { rpc, error: null, summary: data ?? null, index_state: "not_indexed", last_scanned_at: null }
-  }
-  // A scan that FOUND moments the cache does not hold is not "holds nothing" — the cache is behind the scan.
-  // A found=0 record from before the scan-record fix may be a failed walk: not "empty" either.
-  const trusted = Date.parse(row.last_scanned_at) >= Date.parse(SCAN_RECORD_TRUSTED_FROM)
-  const state: SqueezeIndexState = row.last_found_count === 0 && trusted ? "empty" : "not_indexed"
-  return { rpc, error: null, summary: data ?? null, index_state: state, last_scanned_at: row.last_scanned_at }
+  const scan = await readCollectionScanState(db, wallet, SQUEEZE_SOURCES[collection].collectionId, label)
+  return { rpc, error: null, summary: data ?? null, ...scan }
 }
 
 export interface WalletScanState {

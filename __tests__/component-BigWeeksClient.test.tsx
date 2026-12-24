@@ -3,10 +3,11 @@ import { describe, it, expect, afterEach, beforeEach, vi } from "vitest"
 import { render, cleanup, screen, fireEvent, waitFor } from "@testing-library/react"
 
 // /insights/allday-big-weeks (2026-12-24). The server week renders first; sorting and search run on it; a week chip
-// refetches. Honesty: no Moment says "No NFL All Day Moment" (never 0 sales); no ask is "—" (never $0); a zero baseline is
-// "new demand"; an open window says "so far"; a failed refetch clears the board and says so; a not-held week says so.
+// refetches. Honesty: no Moment says "No NFL All Day Moment" (never 0 sales); no ask is "—" (never $0); a baseline too thin for a
+// multiple is "few sales"; an open window says "so far"; a failed refetch clears the board and says so; a not-held week says so.
 
 import BigWeeksClient from "@/app/insights/allday-big-weeks/BigWeeksClient"
+vi.mock("@/lib/hooks/useOwnFlowWallet", () => ({ useOwnFlowWallet: () => ({ wallet: null, loading: false }) }))
 import { normalizeWeekRow, type WeekDate, type WeekRow } from "@/lib/insights/nfl-weeks-board"
 
 const row = (o: Record<string, unknown> = {}): WeekRow =>
@@ -60,7 +61,7 @@ describe("BigWeeksClient", () => {
     expect(screen.getByText(/^Week 15/)).toBeTruthy()
     expect(screen.queryByText("$0.00")).toBeNull()
   })
-  it("defense and reaction tabs rank the loaded week without a fetch; no ask is a dash; new demand; so far", () => {
+  it("defense and reaction tabs rank the loaded week without a fetch; no ask is a dash; few sales; so far", () => {
     mount()
     fireEvent.click(screen.getByRole("tab", { name: "Best defense" }))
     const body = screen.getAllByRole("row").slice(1)
@@ -68,7 +69,7 @@ describe("BigWeeksClient", () => {
     expect(body[0].textContent).toContain("2 sacks · 5 tackles")
     expect(body[0].textContent).toContain("—")
     expect(body[0].textContent).toContain("so far")
-    expect(body[0].textContent).toContain("new demand")
+    expect(body[0].textContent).toContain("few sales")
     fireEvent.click(screen.getByRole("tab", { name: "Market reaction" }))
     expect(screen.queryByText("Fernando Mendoza")).toBeNull()
     expect(urls).toEqual([])
@@ -105,9 +106,52 @@ describe("BigWeeksClient", () => {
     answers[`${API}?week=2026-08-20&limit=1500`] = { status: 200, body: { meta: { not_held: true }, rows: [] } }
     window.history.replaceState(null, "", "/insights/allday-big-weeks?week=2026-08-20&sort=defense")
     mount()
-    expect((screen.getByLabelText("Earlier weeks") as HTMLSelectElement).options).toHaveLength(3)
+    expect((screen.getByLabelText("Earlier weeks") as HTMLSelectElement).options).toHaveLength(7)
     await waitFor(() => expect(screen.getByText("RPC holds no box scores for that week.")).toBeTruthy())
     expect(screen.getByRole("tab", { name: "Best defense" }).getAttribute("aria-selected")).toBe("true")
+  })
+  const ROSTER = `${API}/roster?wallet=`
+  const roster = { wallet: "0x00000000000000ab", moments: 12, player_moments: 10, players: [{ espn_id: "e1", moments: 7, editions: 3, fmv_usd: 4 }, { espn_id: "e9", moments: 3, editions: 1, fmv_usd: 1 }] }
+  const lookup = (name: string) => {
+    fireEvent.change(screen.getByLabelText("Your Dapper username or Flow wallet address"), { target: { value: name } })
+    fireEvent.click(screen.getByText("Show my players"))
+  }
+  it("your players: filters to them, says how many you hold, what they scored and what could not be placed", async () => {
+    answers[`${ROSTER}trev`] = { status: 200, body: { index_state: "indexed", meta: { username: "trev" }, roster } }
+    mount()
+    lookup("trev")
+    await waitFor(() => expect(screen.getByText("you hold 7")).toBeTruthy())
+    const line = screen.getByTestId("roster-line").textContent ?? ""
+    expect(line).toContain("trev holds Moments of 2 NFL players; 1 played this week, for 30.5 fantasy points")
+    expect(line).toContain("2 of 12 Moments are team Moments or players the league feed doesn't list")
+    expect(screen.queryByText("Fernando Mendoza")).toBeNull()
+    fireEvent.click(screen.getByText("Show everyone"))
+    expect(screen.getByText("Fernando Mendoza")).toBeTruthy()
+    fireEvent.click(screen.getByText("Clear"))
+    expect(screen.queryByText("you hold 7")).toBeNull()
+  })
+  it("a failed lookup says nothing about the wallet and hides no player; an unknown username says so", async () => {
+    answers[`${ROSTER}trev`] = { status: 503, body: { error: "x" } }
+    answers[`${ROSTER}nobody`] = { status: 404, body: { code: "username_not_found" } }
+    mount()
+    lookup("trev")
+    await waitFor(() => expect(screen.getByTestId("roster-line").textContent).toContain("says nothing about what it holds"))
+    expect(screen.getByText("Josh Allen")).toBeTruthy()
+    lookup("nobody")
+    await waitFor(() => expect(screen.getByTestId("roster-line").textContent).toContain("No Dapper user is named"))
+  })
+  it("a never-scanned wallet is queued, never told it holds nothing; a scanned-empty one is told what the scan found", async () => {
+    const none = { ...roster, moments: 0, player_moments: 0, players: [] }
+    answers[`${ROSTER}0x1`] = { status: 200, body: { index_state: "not_indexed", meta: {}, roster: none } }
+    answers["/api/public/queue-wallet"] = { status: 200, body: { queued: true } }
+    answers[`${ROSTER}0x2`] = { status: 200, body: { index_state: "empty", meta: {}, roster: none } }
+    mount()
+    lookup("0x1")
+    await waitFor(() => expect(screen.getByTestId("roster-line").textContent).toContain("being read now"))
+    expect(screen.getByTestId("roster-line").textContent).not.toMatch(/holds no|found no/)
+    lookup("0x2")
+    await waitFor(() => expect(screen.getByTestId("roster-line").textContent).toContain("last scan of that wallet found no"))
+    expect(urls.filter((u) => u.includes("queue-wallet"))).toHaveLength(1)
   })
   it("a failed server read is a banner and no clock; an empty table says no week is held", () => {
     mount({ initialWeek: null, initialWeeks: [], initialRows: [], initialFailed: true, initialFetchedAt: null })

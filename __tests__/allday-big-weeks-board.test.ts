@@ -26,6 +26,8 @@ import { GET } from "@/app/api/public/insights/allday-big-weeks/route"
 import {
   fetchBigWeeks,
   matchesWeekQuery,
+  parseWeekRoster,
+  rosterWeek,
   nflWeekName,
   normalizeWeekRow,
   parseWeekSort,
@@ -84,9 +86,13 @@ describe("rows", () => {
 })
 
 describe("reaction and order", () => {
-  it("lift is 48 h after ÷ two average days before; null with no baseline or no Moment", () => {
+  it("lift is 48 h after ÷ two average days before; null on a thin baseline or no Moment", () => {
     expect(weekDemandLift({ sales_before_7d: 14, sales_after_48h: 6 })).toBe(1.5)
     expect(weekDemandLift({ sales_before_7d: 0, sales_after_48h: 9 })).toBeNull()
+    // one sale to two is not "7×" (live, 12-24): under 5 sales before there is no multiple
+    expect(weekDemandLift({ sales_before_7d: 1, sales_after_48h: 2 })).toBeNull()
+    expect(weekDemandLift({ sales_before_7d: 4, sales_after_48h: 9 })).toBeNull()
+    expect(weekDemandLift({ sales_before_7d: 5, sales_after_48h: 5 })).toBe(3.5)
     expect(weekDemandLift({ sales_before_7d: null, sales_after_48h: null })).toBeNull()
   })
   it("the week's totals ignore players without Moments and say when a window is open", () => {
@@ -117,6 +123,20 @@ describe("reaction and order", () => {
     expect(matchesWeekQuery(row(), "pittman jr")).toBe(true)
     expect(matchesWeekQuery(row(), "ind")).toBe(true)
     expect(matchesWeekQuery(row({ player_name: "Nick Chubb", allday_name: "Nick Chubb", team_abbr: "HOU" }), "kc")).toBe(false)
+  })
+})
+
+describe("a wallet's players", () => {
+  const body = { wallet: "0xabc", moments: 12, player_moments: 10, players: [{ espn_id: "e1", moments: 7, editions: 3, fmv_usd: 4.5 }, { espn_id: "gone", moments: 3, editions: 1, fmv_usd: null }] }
+  it("counts who played and what they scored; a held player with no line is held, not played", () => {
+    const r = parseWeekRoster(body)!
+    expect(rosterWeek(r, [row(), row({ espn_id: "other", fp_half_ppr: 40 })])).toEqual({ players: 2, played: 1, fantasy: 19.1, bigPlays: 0 })
+  })
+  it("a malformed answer is null (a failed read), never an empty roster", () => {
+    expect(parseWeekRoster(null)).toBeNull()
+    expect(parseWeekRoster({ wallet: "0xabc", moments: 3 })).toBeNull()
+    expect(parseWeekRoster({ ...body, players: [{ espn_id: "e1" }] })).toBeNull()
+    expect(parseWeekRoster({ wallet: "0xabc", moments: 0, player_moments: 0, players: [] })).toMatchObject({ moments: 0, players: [] })
   })
 })
 

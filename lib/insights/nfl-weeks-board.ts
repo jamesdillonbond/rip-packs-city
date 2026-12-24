@@ -176,18 +176,24 @@ export function weekSpan(w: Pick<WeekDate, "first_game" | "last_game" | "week_st
 }
 
 /**
- * Demand lift: sales in the 48 hours after kickoff ÷ two average days of the 7 before. null when there is no baseline
- * (no sale in the 7 days before) or no Moment — a lift from zero is not a number, and the board says "new demand".
+ * The fewest sales in the week before that make a multiple worth printing. All Day is thin: on 12-24 the top line of the
+ * board read "7×" for a player whose Moments went from one sale to two.
+ */
+export const MIN_BASELINE_SALES = 5
+
+/**
+ * Demand lift: sales in the 48 hours after kickoff ÷ two average days of the 7 before. null with no Moment, or with fewer
+ * than MIN_BASELINE_SALES sales before — the counts are still shown, the multiple is not.
  */
 export function weekDemandLift(r: Pick<WeekRow, "sales_before_7d" | "sales_after_48h">): number | null {
   if (r.sales_before_7d == null || r.sales_after_48h == null) return null
-  if (r.sales_before_7d <= 0) return null
+  if (r.sales_before_7d < MIN_BASELINE_SALES) return null
   return Math.round((r.sales_after_48h / ((r.sales_before_7d / 7) * 2)) * 10) / 10
 }
 
 /**
  * The whole week's market, so one player's multiple has something to be read against: sales after kickoff vs what two
- * average days before would have been, over every player who played and has Moments. null when nobody sold before.
+ * average days before would have been, over every player who played and has Moments.
  */
 export function weekMarketTotals(rows: WeekRow[]): { before7d: number; after48h: number; lift: number | null; open: boolean } {
   let before = 0
@@ -363,4 +369,45 @@ export function weekPlayerHref(r: Pick<WeekRow, "allday_name">): string | null {
 
 export function weekEditionHref(externalId: string): string {
   return `/nfl-all-day/edition/${encodeURIComponent(externalId)}`
+}
+
+/** What a wallet holds of the players on the board, keyed by ESPN id (get_allday_wallet_nfl_roster, 20261224). */
+export type WeekRoster = {
+  wallet: string
+  /** Every All Day Moment RPC has indexed for the wallet. */
+  moments: number
+  /** Those whose player is known to the league feed; the rest (team Moments, unmatched players) cannot be placed. */
+  player_moments: number
+  players: Array<{ espn_id: string; moments: number; editions: number; fmv_usd: number | null }>
+}
+
+/** null for anything that is not the function's answer: a malformed body is a failed read, never an empty roster. */
+export function parseWeekRoster(raw: unknown): WeekRoster | null {
+  if (!raw || typeof raw !== "object") return null
+  const o = raw as Record<string, unknown>
+  const moments = num(o.moments)
+  if (typeof o.wallet !== "string" || moments == null || !Array.isArray(o.players)) return null
+  const players: WeekRoster["players"] = []
+  for (const p of o.players as Array<Record<string, unknown>>) {
+    const id = str(p?.espn_id)
+    const n = num(p?.moments)
+    if (!id || n == null) return null
+    players.push({ espn_id: id, moments: n, editions: num(p.editions) ?? 0, fmv_usd: num(p.fmv_usd) })
+  }
+  return { wallet: o.wallet, moments, player_moments: num(o.player_moments) ?? 0, players }
+}
+
+/** The roster read against one week: who of his players played, and what they scored together. */
+export function rosterWeek(roster: WeekRoster, rows: WeekRow[]): { players: number; played: number; fantasy: number; bigPlays: number } {
+  const held = new Set(roster.players.map((p) => p.espn_id))
+  let played = 0
+  let fantasy = 0
+  let bigPlays = 0
+  for (const r of rows) {
+    if (!held.has(r.espn_id)) continue
+    played++
+    fantasy += r.fp_half_ppr ?? 0
+    bigPlays += r.def_big_plays
+  }
+  return { players: roster.players.length, played, fantasy: Math.round(fantasy * 10) / 10, bigPlays }
 }

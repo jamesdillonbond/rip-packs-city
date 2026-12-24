@@ -9,6 +9,7 @@ import CollectionBreakdownCard from "@/components/profile/CollectionBreakdownCar
 import ShareProfileButtons from "@/components/profile/ShareProfileButtons";
 import { pinsToken } from "@/lib/og/card-url";
 import FollowButton from "@/components/profile/FollowButton";
+import FoundingCollectorChip from "@/components/profile/FoundingCollectorChip";
 import TrophySlab, { type TrophySlabData } from "@/components/TrophySlab";
 import PublicTrophyCases from "@/components/profile/PublicTrophyCases";
 import { LEAGUES, type UserFavoriteTeam } from "@/lib/teams";
@@ -532,6 +533,7 @@ export default function ProfileClient(props: {
               </span>
             </div>
           ) : null}
+          {username && <FoundingCollectorChip username={username} />}
           <div style={{ fontSize: 9, fontFamily: monoFont, color: "var(--rpc-text-muted)", letterSpacing: "0.15em" }}>
             {/* ⚠ This said "NBA TOP SHOT COLLECTOR" for everyone, on a
                 five-collection platform — so an All Day or Pinnacle collector's

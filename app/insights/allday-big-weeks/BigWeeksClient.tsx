@@ -9,16 +9,20 @@
 // FACTS only: box-score lines, Moment counts, lowest asks, sale counts. No projections, no FMV, no confidence. A failed
 // read is a banner, never "no players"; a player with no Moment says so, never "0 sales" — and because All Day is a
 // closed catalogue, a rookie who has none is told apart from one whose Moment is merely not listed.
+//
+// "Your players" (2026-12-24): a Dapper username or wallet marks and filters the week to the players it holds.
 
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import Link from "next/link"
 import {
+  MIN_BASELINE_SALES,
   WEEK_SORTS,
   matchesWeekQuery,
   nflWeekName,
   parseWeekDate,
   parseWeekSort,
+  rosterWeek,
   sortWeek,
   weekDemandLift,
   weekEditionHref,
@@ -34,6 +38,8 @@ import {
 import { ALLDAY_ISSUANCE_ENDED_LABEL } from "@/lib/allday-final-supply"
 import { fetchJson } from "@/lib/analytics/fetch-json"
 import { onTablistKeyDown } from "@/lib/a11y/tablist-keys"
+import { useOwnFlowWallet } from "@/lib/hooks/useOwnFlowWallet"
+import { useWeekRoster, type RosterState } from "./useWeekRoster"
 
 function fmtUsd(n: number | null): string {
   if (n == null) return "—"
@@ -54,9 +60,12 @@ function gameOf(r: WeekRow): string {
 const SORT_LABELS: Record<WeekSort, { label: string; blurb: string }> = {
   offense: { label: "Best offense", blurb: "Ranked by fantasy points from the box score (half-PPR scoring)." },
   defense: { label: "Best defense", blurb: "Ranked by sacks, interceptions and defensive touchdowns added together, then by tackles." },
-  lift: { label: "Market reaction", blurb: "Ranked by Moment sales in the 48 hours after kickoff against two average days of the week before." },
+  lift: { label: "Market reaction", blurb: "Ranked by Moment sales in the 48 hours after kickoff against two average days of the week before, for players with at least 5 sales that week." },
   floor: { label: "Cheapest Moment", blurb: "Players with a live NFL All Day listing, cheapest first." },
 }
+
+/** Four weeks as chips (two rows on a phone); the rest of the season is in the picker. */
+const WEEK_CHIPS = 4
 
 type Payload = { rows?: WeekRow[]; meta?: { fetched_at?: string; week?: string | null; not_held?: boolean } }
 
@@ -84,6 +93,10 @@ export default function BigWeeksClient({
   const [loading, setLoading] = useState(false)
   const [loadFailed, setLoadFailed] = useState(initialFailed)
   const ctrlRef = useRef<AbortController | null>(null)
+  const { state: rosterState, read: readRoster, clear: clearRoster } = useWeekRoster()
+  const [mineOnly, setMineOnly] = useState(true)
+  const own = useOwnFlowWallet()
+  const [walletInput, setWalletInput] = useState("")
 
   function loadWeek(w: string) {
     ctrlRef.current?.abort()
@@ -122,7 +135,12 @@ export default function BigWeeksClient({
     const w = parseWeekDate(sp.get("week"))
     const s = sp.get("sort")
     const p = sp.get("player")?.trim() ?? ""
+    const mine = sp.get("wallet")?.trim() ?? ""
     const t = setTimeout(() => {
+      if (mine) {
+        setWalletInput(mine)
+        void readRoster(mine)
+      }
       if (s) setSort(parseWeekSort(s))
       if (p) setPlayer(p)
       if (w && weekStartOf(w) !== initialWeek) {
@@ -135,16 +153,25 @@ export default function BigWeeksClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const shown = useMemo(() => sortWeek(rows.filter((r) => matchesWeekQuery(r, player)), sort), [rows, player, sort])
+  const held = useMemo(
+    () => (rosterState.kind === "ok" ? new Map(rosterState.roster.players.map((x) => [x.espn_id, x.moments])) : null),
+    [rosterState],
+  )
+  const onlyMine = held != null && mineOnly
+  const shown = useMemo(
+    () => sortWeek(rows.filter((r) => matchesWeekQuery(r, player) && (!onlyMine || held?.has(r.espn_id))), sort),
+    [rows, player, sort, onlyMine, held],
+  )
   // On the two ranked-by-play tabs a player who did not play that side of the ball is not "last", he is off the list.
   const listed = useMemo(() => {
     if (player.trim()) return shown
     if (sort === "offense") return shown.filter((r) => (r.fp_half_ppr ?? 0) > 0)
     if (sort === "defense") return shown.filter((r) => r.def_big_plays > 0 || (r.tackles ?? 0) > 0)
-    if (sort === "lift") return shown.filter((r) => (r.sales_after_48h ?? 0) > 0)
+    if (sort === "lift") return shown.filter((r) => weekDemandLift(r) != null)
     return shown.filter((r) => r.floor_ask != null)
   }, [shown, player, sort])
   const totals = useMemo(() => weekMarketTotals(rows), [rows])
+  const mine = useMemo(() => (rosterState.kind === "ok" ? rosterWeek(rosterState.roster, rows) : null), [rosterState, rows])
 
   const current = initialWeeks.find((x) => x.week_start === week) ?? null
 
@@ -166,22 +193,22 @@ export default function BigWeeksClient({
 
       {initialWeeks.length > 0 ? (
         <div role="group" aria-label="Game week" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
-          {initialWeeks.slice(0, 8).map((w) => (
+          {initialWeeks.slice(0, WEEK_CHIPS).map((w) => (
             <button key={w.week_start} type="button" aria-pressed={week === w.week_start} onClick={() => pickWeek(w.week_start)} className="rpc-mono" style={chipBtn(week === w.week_start)}>
               {nflWeekName(w) ?? weekSpan(w)}
               {nflWeekName(w) ? <span style={{ opacity: 0.7 }}> · {weekSpan(w)}</span> : null}
             </button>
           ))}
-          {initialWeeks.length > 8 ? (
+          {initialWeeks.length > WEEK_CHIPS ? (
             <select
               aria-label="Earlier weeks"
-              value={initialWeeks.slice(8).some((w) => w.week_start === week) ? (week ?? "") : ""}
+              value={initialWeeks.slice(WEEK_CHIPS).some((w) => w.week_start === week) ? (week ?? "") : ""}
               onChange={(e) => e.target.value && pickWeek(e.target.value)}
               className="rpc-mono"
               style={{ ...input, width: "auto" }}
             >
               <option value="">Earlier weeks</option>
-              {initialWeeks.slice(8).map((w) => (
+              {initialWeeks.slice(WEEK_CHIPS).map((w) => (
                 <option key={w.week_start} value={w.week_start}>
                   {[nflWeekName(w), weekSpan(w)].filter(Boolean).join(" · ")}
                 </option>
@@ -197,6 +224,44 @@ export default function BigWeeksClient({
           </button>
         ))}
       </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void readRoster(walletInput)
+        }}
+        aria-label="Your players"
+        style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}
+      >
+        <input value={walletInput} onChange={(e) => setWalletInput(e.target.value)} placeholder="Your Dapper username or 0x wallet" aria-label="Your Dapper username or Flow wallet address" className="rpc-mono" style={{ ...input, width: "auto", flex: "1 1 220px" }} />
+        <button type="submit" className="rpc-mono" style={chipBtn(false)} disabled={rosterState.kind === "loading"}>
+          {rosterState.kind === "loading" ? "Reading…" : "Show my players"}
+        </button>
+        {own.wallet && !own.loading && rosterState.kind === "idle" ? (
+          <button
+            type="button"
+            className="rpc-mono"
+            style={chipBtn(false)}
+            onClick={() => {
+              setWalletInput(own.wallet as string)
+              void readRoster(own.wallet as string)
+            }}
+          >
+            Use my wallet
+          </button>
+        ) : null}
+      </form>
+      <RosterLine
+        state={rosterState}
+        mine={mine}
+        weekReady={!loading && !loadFailed && rows.length > 0}
+        mineOnly={mineOnly}
+        setMineOnly={setMineOnly}
+        clear={() => {
+          clearRoster()
+          setWalletInput("")
+        }}
+        retry={(w) => void readRoster(w)}
+      />
       <input value={player} onChange={(e) => setPlayer(e.target.value)} placeholder="Find a player or team (KC)" aria-label="Find a player or team" className="rpc-mono" style={{ ...input, marginBottom: 8 }} />
       <p style={{ fontSize: 12, color: "var(--rpc-text-muted)", margin: "0 0 6px" }}>
         {SORT_LABELS[sort].blurb}
@@ -249,7 +314,12 @@ export default function BigWeeksClient({
                     <td colSpan={5} style={{ ...td, textAlign: "right", color: "var(--rpc-text-muted)" }}>No NFL All Day Moment</td>
                   ) : (
                     <>
-                      <td style={{ ...td, textAlign: "right", color: "var(--rpc-text-secondary)" }}>{r.editions}</td>
+                      <td style={{ ...td, textAlign: "right", color: "var(--rpc-text-secondary)" }}>
+                        {r.editions}
+                        {held?.has(r.espn_id) ? (
+                          <div style={{ fontSize: 10, color: "var(--rpc-text-primary)" }}>you hold {(held.get(r.espn_id) ?? 0).toLocaleString("en-US")}</div>
+                        ) : null}
+                      </td>
                       <td style={{ ...td, textAlign: "right" }}>
                         {r.floor_external_id ? (
                           <Link href={weekEditionHref(r.floor_external_id)} prefetch={false} style={{ color: "var(--rpc-text-primary)", textDecoration: "none" }}>
@@ -265,7 +335,7 @@ export default function BigWeeksClient({
                         {!r.after_complete ? <span style={{ fontSize: 10, color: "var(--rpc-text-muted)" }}> so far</span> : null}
                       </td>
                       <td style={{ ...td, textAlign: "right", color: "var(--rpc-red-text)", fontWeight: 800 }}>
-                        {lift != null ? `${lift}×` : (r.sales_after_48h ?? 0) > 0 ? <span style={{ fontWeight: 600 }}>new demand</span> : "—"}
+                        {lift != null ? `${lift}×` : <span style={{ fontWeight: 400, color: "var(--rpc-text-muted)" }}>few sales</span>}
                       </td>
                     </>
                   )}
@@ -289,7 +359,11 @@ export default function BigWeeksClient({
           <div style={{ textAlign: "center", padding: 40, color: "var(--rpc-text-muted)" }}>No game week with box scores is held yet.</div>
         ) : listed.length === 0 && !loading ? (
           <div style={{ textAlign: "center", padding: 40, color: "var(--rpc-text-muted)" }}>
-            {player.trim() ? `No player or team matching “${player.trim()}” played that week.` : "No players to rank here for that week yet."}
+            {player.trim()
+              ? `No player or team matching “${player.trim()}”${onlyMine ? " among your players" : ""} played that week.`
+              : onlyMine
+                ? "None of your players has a line to rank here that week."
+                : "No players to rank here for that week yet."}
           </div>
         ) : null}
       </div>
@@ -299,8 +373,8 @@ export default function BigWeeksClient({
         Day editions of the player, matched by his league record, not his name. NFL All Day stopped issuing Moments on {ALLDAY_ISSUANCE_ENDED_LABEL}, so
         a player without one is not getting one there. Cheapest = the lowest live listing across those editions now, whichever week is open;
         one Moment at that price is confirmed, the next may cost more. Sold = marketplace sales of his Moments (sell-backs left out) in the
-        7 days before kickoff and the 48 hours after. Reaction = the 48 hours after ÷ two average days before; &ldquo;new demand&rdquo; means sales
-        after with none in the week before. Many of these are a handful of copies: a big multiple on small counts is not a trend.
+        7 days before kickoff and the 48 hours after. Reaction = the 48 hours after ÷ two average days before, printed only with {MIN_BASELINE_SALES} or more
+        sales in the week before; &ldquo;few sales&rdquo; means the counts are too small for a multiple to mean anything.
         Updated hourly{current ? `; ${current.games} ${current.games === 1 ? "game" : "games"}, ${current.players.toLocaleString("en-US")} players that week` : ""}.{" "}
         {fetchedAt ? `Board read ${fmtPt(fetchedAt)}.` : "Board read — (the read did not complete, so there is no data time to show)."}
       </p>
@@ -308,6 +382,74 @@ export default function BigWeeksClient({
   )
 }
 
+function RosterLine({
+  state,
+  mine,
+  weekReady,
+  mineOnly,
+  setMineOnly,
+  clear,
+  retry,
+}: {
+  state: RosterState
+  mine: ReturnType<typeof rosterWeek> | null
+  /** FALSE while the week is loading or failed: "0 of your players played" would be a claim nobody read. */
+  weekReady: boolean
+  mineOnly: boolean
+  setMineOnly: (b: boolean) => void
+  clear: () => void
+  retry: (wallet: string) => void
+}) {
+  const p: CSSProperties = { fontSize: 12, color: "var(--rpc-text-secondary)", margin: "0 0 10px", lineHeight: 1.6 }
+  if (state.kind === "error")
+    return <p data-testid="roster-line" style={p}>Couldn&apos;t read that wallet just now &mdash; this says nothing about what it holds. Try again in a minute.</p>
+  if (state.kind === "not_found")
+    return <p data-testid="roster-line" style={p}>No Dapper user is named &ldquo;{state.input}&rdquo;. Check the spelling, or paste the wallet address.</p>
+  if (state.kind === "none")
+    return (
+      <p data-testid="roster-line" style={p}>
+        {state.indexState === "empty"
+          ? "RPC's last scan of that wallet found no NFL All Day Moments."
+          : state.indexState === "unknown"
+            ? "RPC holds no NFL All Day Moments for that wallet, and couldn't check when it was last scanned."
+            : `RPC hasn't indexed NFL All Day Moments for that wallet yet. ${
+                state.queue === "queued" ? "It's being read now, usually a minute or two." : state.queue === "failed" ? "Indexing couldn't be started just now." : "Starting that now…"
+              }`}{" "}
+        {state.queue !== "idle" ? (
+          <button type="button" className="rpc-mono" style={linkBtn} onClick={() => retry(state.wallet)}>Check again</button>
+        ) : null}
+      </p>
+    )
+  if (state.kind !== "ok" || !mine) return null
+  const { roster, label } = state
+  const unplaced = roster.moments - roster.player_moments
+  return (
+    <p data-testid="roster-line" style={p}>
+      <strong style={{ color: "var(--rpc-text-primary)" }}>{label}</strong> holds Moments of {mine.players.toLocaleString("en-US")} NFL {mine.players === 1 ? "player" : "players"}
+      {weekReady ? (
+        <>
+          ; <strong style={{ color: "var(--rpc-text-primary)" }}>{mine.played.toLocaleString("en-US")}</strong> played this week, for{" "}
+          {mine.fantasy.toLocaleString("en-US")} fantasy points and {fmtNum(mine.bigPlays)} defensive big plays
+        </>
+      ) : null}
+      .{unplaced > 0 ? ` ${unplaced.toLocaleString("en-US")} of ${roster.moments.toLocaleString("en-US")} Moments are team Moments or players the league feed doesn't list.` : ""}{" "}
+      <button type="button" className="rpc-mono" aria-pressed={mineOnly} style={linkBtn} onClick={() => setMineOnly(!mineOnly)}>
+        {mineOnly ? "Show everyone" : "Only my players"}
+      </button>{" "}
+      <button type="button" className="rpc-mono" style={linkBtn} onClick={clear}>Clear</button>
+    </p>
+  )
+}
+
+const linkBtn: CSSProperties = {
+  background: "none",
+  border: "none",
+  padding: "4px 2px",
+  color: "var(--rpc-red-text)",
+  fontSize: 12,
+  cursor: "pointer",
+  textDecoration: "underline",
+}
 const th: CSSProperties = { padding: "8px 10px", fontWeight: 600 }
 const td: CSSProperties = { padding: "10px" }
 const input: CSSProperties = {

@@ -13,6 +13,7 @@
 import { safeApiError } from "@/lib/api-error"
 import { ALLDAY_ISSUANCE_ENDED_LABEL } from "@/lib/allday-final-supply"
 import {
+  MIN_BASELINE_SALES,
   fetchBigWeeks,
   matchesWeekQuery,
   nflWeekName,
@@ -67,7 +68,7 @@ export async function readAllDayBigWeeksForConcierge(
         cheapest_edition: x.floor_external_id ? weekEditionHref(x.floor_external_id) : null,
         sales_7d_before: x.sales_before_7d, sales_48h_after: x.sales_after_48h, after_complete: x.after_complete, demand_lift: weekDemandLift(x),
       })),
-      how_to_read: `Lines are official box-score facts; fantasy_half_ppr is the offensive line scored half-PPR (0 for a defender), defensive_big_plays = sacks + interceptions + defensive touchdowns. allday_moments 0 = no NFL All Day Moment, and none is coming there: issuance ended ${ALLDAY_ISSUANCE_ENDED_LABEL}. cheapest_ask_usd is today's lowest live listing across his editions, whichever week is asked for; null = none listed. demand_lift = sales_48h_after ÷ (sales_7d_before ÷ 7 × 2); null when there was no sale before. Compare it with all_players_market.lift, the same multiple for everyone who played. after_complete false = the 48 hours are not over, so say 'so far'. These are sale COUNTS, often a handful: never call a reaction a price move or a trend.`,
+      how_to_read: `Lines are official box-score facts; fantasy_half_ppr is the offensive line scored half-PPR (0 for a defender), defensive_big_plays = sacks + interceptions + defensive touchdowns. allday_moments 0 = no NFL All Day Moment, and none is coming there: issuance ended ${ALLDAY_ISSUANCE_ENDED_LABEL}. cheapest_ask_usd is today's lowest live listing across his editions, whichever week is asked for; null = none listed. demand_lift = sales_48h_after ÷ (sales_7d_before ÷ 7 × 2); null with fewer than ${MIN_BASELINE_SALES} sales in the week before, because the counts are too small for a multiple — give the counts instead. Compare it with all_players_market.lift, the same multiple for everyone who played. after_complete false = the 48 hours are not over, so say 'so far'. These are sale COUNTS, often a handful: never call a reaction a price move or a trend.`,
     })
   } catch (err) {
     return JSON.stringify({ status: "error", message: safeApiError(err, "Big Weeks could not be loaded").error })
