@@ -2,8 +2,9 @@
  * PSA cert lookup (2026-12-22) — the free PSA Public API, one cert at a time.
  *   GET https://api.psacard.com/publicapi/cert/GetByCertNumber/{cert}   Authorization: bearer <PSA_API_TOKEN>
  *
- * PSA documents the envelope but not the record's field names (its swagger types the body as a bare "object"), so this
- * reads them defensively and FAILS CLOSED: if the body does not carry a cert number equal to the one asked for and a
+ * Field names are PSA's published schema (api.psacard.com/publicapi/swagger.json, PublicPSACert, read 2026-12-24):
+ * CertNumber, CardGrade, GradeDescription, Year, Brand, Subject, CardNumber, Category, Variety. Free accounts get 100
+ * calls a day. The read still FAILS CLOSED: if the body does not carry a cert number equal to the one asked for and a
  * grade, the answer is "unreadable" and the caller saves nothing. A cert we could not read is never shown as verified.
  *
  * Documented envelope (psacard.com/publicapi/documentation):

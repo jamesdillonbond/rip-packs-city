@@ -126,6 +126,14 @@ describe("claims route — PSA slab", () => {
     results["physical_card_claims:insert"] = [{ data: null, error: { code: "23505", message: "dup" } }]
     expect((await post({ kind: "graded", grader: "psa", certNumber: "84704893" })).status).toBe(409)
   })
+  it("the site-wide cap stays under the 100 calls a day PSA's free API answers", async () => {
+    const { PSA_SITE_DAILY } = await route()
+    expect(PSA_SITE_DAILY).toBeLessThan(100)
+    results["physical_card_claims:select"] = [{ data: [], error: null }]
+    bump.mockResolvedValueOnce({ allowed: false, failed: false })
+    await post({ kind: "graded", grader: "psa", certNumber: "84704893" })
+    expect((bump.mock.calls[0][0] as { bucket: string; limit: number }[]).find((c) => c.bucket === "physical_cert_global")?.limit).toBe(PSA_SITE_DAILY)
+  })
   it("capped → 429, counter down → 503, both before PSA", async () => {
     bump.mockResolvedValueOnce({ allowed: false, failed: false })
     expect((await post({ kind: "graded", grader: "psa", certNumber: "84704893" })).status).toBe(429)

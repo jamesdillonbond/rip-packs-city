@@ -26,6 +26,8 @@ export const dynamic = "force-dynamic"
 const NO_STORE = { "Cache-Control": "no-store" }
 /** Newest claims returned per GET; `complete` says when there are more. */
 export const CLAIMS_PAGE = 500
+/** Slab checks a day, all accounts together. Raise only with a paid PSA plan. */
+export const PSA_SITE_DAILY = 90
 /** Per-user cap; the table's row-cap trigger (2,000) is the backstop. */
 export const MAX_CLAIMS = 2000
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -180,10 +182,11 @@ export async function POST(req: NextRequest) {
     const owner = ((existing.data ?? []) as { id: string; user_id: string }[])[0]
     if (owner) return bad(owner.user_id === g.id ? "That slab is already in your profile." : "That slab is already on another collector's profile.", 409)
 
-    // PSA's own limits are unpublished: cap per account and site-wide so a loop can't burn the token.
+    // PSA's free API answers 100 calls a day (psacard.com/publicapi/documentation, read 2026-12-24), so the site-wide cap
+    // stays under that: past it PSA refuses and the collector would read "couldn't reach PSA" instead of the real reason.
     const verdict = await bumpAnonRates([
       { bucket: "physical_cert_user", key: g.id, limit: 30, windowSecs: 86_400 },
-      { bucket: "physical_cert_global", key: "*", limit: 500, windowSecs: 86_400 },
+      { bucket: "physical_cert_global", key: "*", limit: PSA_SITE_DAILY, windowSecs: 86_400 },
     ])
     if (!verdict.allowed) return bad(verdict.failed ? "Slab checks are unavailable right now." : "That's a lot of slab checks today. Try again tomorrow.", verdict.failed ? 503 : 429)
 

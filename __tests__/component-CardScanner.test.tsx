@@ -43,6 +43,25 @@ describe("CardScanner", () => {
     const post = f.mock.calls.find((c) => String((c as unknown[])[0]) === "/api/physical/claims") as unknown as [string, RequestInit]
     expect(JSON.parse(String(post[1].body))).toEqual({ kind: "raw", singleId: "b", via: "typed" })
   })
+  it("typed words with no card number search by name; a cut answer asks for another word (2026-12-24)", async () => {
+    let extra: Record<string, unknown> = { more: true, too_many: false }
+    const f = vi.fn(async (_url: string) => new Response(JSON.stringify({ ok: true, ...extra, cards: [card({ set_match: undefined }), card({ single_id: "b", name: "Servine", set_match: undefined })] }), { status: 200 }))
+    vi.stubGlobal("fetch", f)
+    render(<CardScanner />)
+    typeAndFind("snivy black bolt")
+    await waitFor(() => expect(screen.getByTestId("scan-cards")).toBeTruthy())
+    expect(String(f.mock.calls[0][0])).toBe("/api/physical/search?q=snivy%20black%20bolt")
+    expect(document.body.textContent).toContain("The top 2 matches")
+    extra = { more: true, too_many: true }
+    typeAndFind("snivy")
+    await waitFor(() => expect(document.body.textContent).toContain("That matches a lot of cards."))
+  })
+  it("a name with no match says so in words about a name, not a number", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, cards: [], more: false }), { status: 200 })))
+    render(<CardScanner />)
+    typeAndFind("zzzz")
+    expect((await screen.findByTestId("scan-none")).textContent).toContain("No card in our catalogue matches")
+  })
   it("a failed or unreadable save is an error, never 'Added'", async () => {
     let claimRes = () => new Response(JSON.stringify({ error: "That card isn't in our catalogue. Scan or type it again." }), { status: 400 })
     vi.stubGlobal("fetch", vi.fn(async (url: string) => (String(url).startsWith("/api/physical/claims") ? claimRes() : new Response(JSON.stringify({ ok: true, cards: [card()] }), { status: 200 }))))

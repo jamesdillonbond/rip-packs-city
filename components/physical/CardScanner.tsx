@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { SCAN_GAMES, type ScanGame } from "@/lib/physical/card-scan"
+import { parseCardText, SCAN_GAMES, type ScanGame } from "@/lib/physical/card-scan"
 import { certCandidates } from "@/lib/physical/psa"
 
 type Card = {
@@ -46,7 +46,7 @@ type Slab =
 type Lookup =
   | { state: "idle" }
   | { state: "busy"; what: string }
-  | { state: "done"; read: string; cards: Card[] }
+  | { state: "done"; read: string; cards: Card[]; byName?: boolean; more?: boolean; tooMany?: boolean }
   | { state: "error"; message: string }
 
 const GAME_LABEL: Record<ScanGame, string> = { pokemon: "Pokémon", one_piece: "One Piece", lorcana: "Lorcana", riftbound: "Riftbound" }
@@ -131,15 +131,17 @@ export default function CardScanner() {
     setClaim({ state: "idle" })
     setLookup({ state: "busy", what: "Looking it up…" })
     try {
-      const res = await fetch(`/api/physical/scan-match?q=${encodeURIComponent(text)}${game ? `&game=${game}` : ""}`, { cache: "no-store" })
+      // Typed words with no card number in them are a name ("charizard ex"); a camera read is always a card line.
+      const byName = from === "typed" && parseCardText(text, game).length === 0
+      const res = await fetch(`/api/physical/${byName ? "search" : "scan-match"}?q=${encodeURIComponent(text)}${game ? `&game=${game}` : ""}`, { cache: "no-store" })
       if (!res.ok) {
         setLookup({ state: "error", message: (await routeError(res)) ?? "Card lookup failed. Try again." })
         return
       }
       // A 2xx must carry ok:true and a cards array; anything else is a failed read (the catch below), never "no match".
-      const body = (await res.json()) as { ok?: boolean; cards?: unknown }
+      const body = (await res.json()) as { ok?: boolean; cards?: unknown; more?: unknown; too_many?: unknown }
       if (body?.ok !== true || !Array.isArray(body.cards)) throw new Error("unexpected scan-match body")
-      setLookup({ state: "done", read: text, cards: body.cards as Card[] })
+      setLookup({ state: "done", read: text, cards: body.cards as Card[], byName, more: body.more === true, tooMany: body.too_many === true })
     } catch {
       setLookup({ state: "error", message: "Card lookup failed — check your connection and try again." })
     }
@@ -346,7 +348,7 @@ export default function CardScanner() {
         style={{ display: "flex", gap: 8, marginBottom: 16 }}
       >
         <label htmlFor="card-line" style={{ position: "absolute", left: -9999 }}>Card line</label>
-        <input id="card-line" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Or type it: SSP EN 122/191" autoCapitalize="characters" style={{ flex: 1, minWidth: 0, minHeight: 44, ...mono, fontSize: 16, padding: "0 12px", borderRadius: 8, border: "1px solid var(--rpc-border)", background: "var(--rpc-surface)", color: "var(--rpc-text-primary)" }} />
+        <input id="card-line" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Card name, or SSP EN 122/191" autoCapitalize="off" style={{ flex: 1, minWidth: 0, minHeight: 44, ...mono, fontSize: 16, padding: "0 12px", borderRadius: 8, border: "1px solid var(--rpc-border)", background: "var(--rpc-surface)", color: "var(--rpc-text-primary)" }} />
         <button type="submit" disabled={busy || !typed.trim()} style={btn(true)}>Find</button>
       </form>
 
@@ -355,8 +357,9 @@ export default function CardScanner() {
         {lookup.state === "error" ? <p data-testid="scan-error" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>{lookup.message}</p> : null}
         {lookup.state === "done" && lookup.cards.length === 0 ? (
           <p data-testid="scan-none" style={muted}>
+            {lookup.byName ? <>No card in our catalogue matches &ldquo;{lookup.read}&rdquo;{game ? ` in ${GAME_LABEL[game]}` : ""}. Try fewer words, or the number at the bottom of the card.</> : <>
             Read &ldquo;{lookup.read}&rdquo;, but no card in our catalogue has that number{game ? ` in ${GAME_LABEL[game]}` : ""}. Check the
-            number, or pick the game above. Older sets are still being added.
+            number, or pick the game above.</>}
           </p>
         ) : null}
         {lookup.state === "done" && lookup.cards.length > 0 ? (
@@ -367,7 +370,10 @@ export default function CardScanner() {
               </p>
             ) : (
               <p style={{ ...muted, marginBottom: 8 }}>
-                {lookup.cards.length === 1 ? "This card matches." : `${lookup.cards.length} cards carry that number — tap yours.`}
+                {lookup.cards.length === 1 ? "This card matches."
+                  : lookup.tooMany ? "That matches a lot of cards. Here are some of them — add a word like the set name to find yours."
+                  : lookup.byName ? (lookup.more ? `The top ${lookup.cards.length} matches — tap yours, or add a word like the set name.` : `${lookup.cards.length} cards match — tap yours.`)
+                  : `${lookup.cards.length} cards carry that number — tap yours.`}
               </p>
             )}
             <ul data-testid="scan-cards" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>

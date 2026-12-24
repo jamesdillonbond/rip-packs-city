@@ -7,6 +7,8 @@ import { PRODUCT_TYPE_LABEL, SEALED_DISCLOSURE } from "@/lib/sealed/public-board
 import { fetchSealedLaunchStatusCached, isSealedBoardPublic } from "@/lib/sealed/public-board"
 import { fetchSealedSetPageCached, isSealedSetId, type SealedSetPage } from "@/lib/sealed/set-page"
 import { sealedBreadcrumbLd } from "@/lib/sealed/product-history"
+import { fetchSetSinglesCached } from "@/lib/sealed/set-singles"
+import SetSinglesPanel from "@/components/sealed/SetSinglesPanel"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 import { SEALED_GAME_LABEL, type SealedGame } from "@/lib/sealed/release-alert"
 
@@ -77,6 +79,8 @@ export default async function SealedSetRoute(props: { params: Promise<{ groupId:
     )
   }
   const { set, released_on, board } = r.page
+  // Its own read with its own failure state: the sealed prices never fail with the singles.
+  const singles = await fetchSetSinglesCached(r.page.groupId)
   const rows = board.rows
   const withMsrp = rows.filter((x) => x.spread_pct != null)
   const above = withMsrp.filter((x) => (x.spread_pct as number) > 0).length
@@ -129,6 +133,7 @@ export default async function SealedSetRoute(props: { params: Promise<{ groupId:
           </li>
         ))}
       </ul>
+      <SetSinglesPanel read={singles} set={set} />
       <p style={{ ...muted, marginTop: 16, fontSize: 11 }}>
         Market price is TCGplayer&apos;s market price, via TCGCSV. MSRP is shown only where we hold a sourced launch price; a pre-order gets no % vs MSRP. Moves compare with our own read 7–10 and 30–37 days earlier. Not advice to buy or sell. {SEALED_DISCLOSURE}
       </p>

@@ -14,6 +14,12 @@ vi.mock("@/lib/sealed/set-page", async (orig) => ({
   ...(await orig<typeof import("@/lib/sealed/set-page")>()),
   fetchSealedSetPageCached: (...a: unknown[]) => setSpy(...a),
 }))
+// The set's singles are their own read (2026-12-24); the panel is pinned in sealed-set-singles.test.tsx.
+const singlesSpy = vi.fn(async (): Promise<unknown> => ({ state: "none" }))
+vi.mock("@/lib/sealed/set-singles", async (orig) => ({
+  ...(await orig<typeof import("@/lib/sealed/set-singles")>()),
+  fetchSetSinglesCached: () => singlesSpy(),
+}))
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND") } }))
 
 afterEach(() => { delete process.env.SEALED_BOARD_PUBLIC; statusSpy.mockReset(); setSpy.mockReset() })
@@ -56,6 +62,16 @@ describe("/sealed/set/<id> route", () => {
     // Breadcrumb JSON-LD (2026-12-22): Sealed › Fabled, each a 200 URL.
     const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1])
     expect(ld.itemListElement.map((i: { item: string }) => i.item)).toEqual(["https://www.rippackscity.com/sealed", "https://www.rippackscity.com/sealed/set/23821"])
+  })
+  it("a failed singles read says so and leaves the sealed prices standing", async () => {
+    process.env.SEALED_BOARD_PUBLIC = "1"
+    statusSpy.mockResolvedValue({ ok: true, launched: ["lorcana"], byGame: {} })
+    setSpy.mockResolvedValue(okSet())
+    singlesSpy.mockResolvedValueOnce({ state: "failed" })
+    const { renderToStaticMarkup } = await import("react-dom/server")
+    const html = renderToStaticMarkup(await run())
+    expect(html).toContain("set-singles-unavailable")
+    expect(html).toContain("+458.7% vs MSRP")
   })
   it("a failed read says so, never an empty list", async () => {
     process.env.SEALED_BOARD_PUBLIC = "1"
