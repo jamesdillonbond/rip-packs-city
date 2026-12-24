@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 9:43 AM PT — 🩹 code — sealed set pages: a card that only comes as a reverse holo is priced, not called unpriced (Cowork cloud, attended)
+
+Found reading the live pages seven minutes after the 9:36 AM push. The new "Top cards" list left every reverse holo out, but 21 sets hold cards whose only price is a reverse holo: Ascended Heroes read "295 of 575 cards have a price" (280 come only that way) and Skyridge's list missed a $2,999.99 card. Such a card is now priced at its reverse holo price and the row names the printing. It still never enters the pack-hit average; no rated rarity in the eight studied sets has one, so those numbers do not move. The rest of the 9:36 push read back right on the live site: Journey Together $1.19 against $6.37, Ascended Heroes $3.18 against $10.63, One Piece OP13 with cards and no hit number, Magic with neither, and the preview pages answer signed-out visitors with the login page. Pacing: the 9:36 push went 20 minutes after the previous build on Trevor's yes, with no statement timeout since 8:43 AM; this one corrects a false line on a public page. **Revert:** `git revert` the commit "Sealed set pages price cards that only come as reverse holos". No DB change.
+
 ### 2026-12-24 · 9:40 AM PT — 🧹 code — MFL: the Clubs list and the overview load after a quiet spell (Claude cloud, attended; follow-up to 9:13 AM PT)
 
 - **Found on the first live visit:** `/mfl/market?view=clubs` said "Couldn't load MFL's Clubs" and the overview "Couldn't load recent sales"; both worked on the next visit. Clubs are ~3,500 rows scattered over `flow_items`, slow from a cold disk against the 8 s bound, and each server kept its own copy. The overview counted all 175,006 MFL sales to show 15.
