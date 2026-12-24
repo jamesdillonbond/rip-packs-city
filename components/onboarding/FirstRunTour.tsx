@@ -8,10 +8,17 @@
 // launcher, sniper nav link. Final step dismisses and POSTs the
 // completion stamp.
 //
-// Dismissal:
-//   - "Skip" button on step 1 → POST first_run_completed_at
-//   - "Got it, let me explore" on step 5 → same
-//   - Esc key on any step → same
+// Dismissal (each one POSTs first_run_completed_at, and each is named in the
+// `first-run-tour-ended` event's `via`):
+//   - "Skip" button on the welcome step            → via "skip"
+//   - the last step's button                       → via "finish"
+//   - Esc key on any step                          → via "escape"
+//   - a click outside the popover on an ANCHORED   → via "backdrop"
+//     step (those steps have no other way out)
+//   ⚠ A click outside the WELCOME step does nothing (2026-12-23). It is a
+//     centred modal with its own Skip button, and one stray click on the dimmed
+//     page used to end the tour for good — in the 30 days to 12-23, 8 of 14
+//     tours ended on step 1 and the event could not say how.
 //
 // Anchor lookup uses data-tour-anchor selectors so consumer pages don't
 // need to import this component to participate. If an anchor isn't
@@ -260,12 +267,18 @@ function computePosition(anchorEl: HTMLElement | null, popoverWidth: number, pop
   return { top, left, centered: false }
 }
 
+/** How a tour ended — carried on `first-run-tour-ended` so a stray click is told from a choice. */
+export type TourEndVia = "skip" | "finish" | "escape" | "backdrop"
+
 interface FirstRunTourProps {
   enabled: boolean
   onDismiss: () => void
+  /** True when the member asked for the tour again (/dashboard?tour=1), so the
+   *  events can be kept out of the first-run funnel. */
+  replay?: boolean
 }
 
-export default function FirstRunTour({ enabled, onDismiss }: FirstRunTourProps) {
+export default function FirstRunTour({ enabled, onDismiss, replay = false }: FirstRunTourProps) {
   const [stepIndex, setStepIndex] = useState(0)
   const [pos, setPos] = useState<PopoverPosition>({ top: 0, left: 0, centered: true })
   const [spot, setSpot] = useState<SpotRect | null>(null)
@@ -283,12 +296,12 @@ export default function FirstRunTour({ enabled, onDismiss }: FirstRunTourProps) 
     stepRef.current = stepIndex
   }, [stepIndex])
   useEffect(() => {
-    if (enabled) track("first-run-tour-shown", { steps: STEPS.length })
-  }, [enabled])
+    if (enabled) track("first-run-tour-shown", { steps: STEPS.length, replay })
+  }, [enabled, replay])
 
-  const dismiss = useCallback(async () => {
+  const dismiss = useCallback(async (via: TourEndVia) => {
     const at = stepRef.current
-    track("first-run-tour-ended", { at: at + 1, of: STEPS.length, finished: at === STEPS.length - 1 })
+    track("first-run-tour-ended", { at: at + 1, of: STEPS.length, finished: at === STEPS.length - 1, via, replay })
     onDismiss()
     try {
       await fetch("/api/profile/first-run-tour", {
@@ -300,12 +313,13 @@ export default function FirstRunTour({ enabled, onDismiss }: FirstRunTourProps) 
     try {
       localStorage.setItem("rpc:first-run-completed", "1")
     } catch { /* private mode */ }
-  }, [onDismiss])
+  }, [onDismiss, replay])
+  const dismissByEscape = useCallback(() => { void dismiss("escape") }, [dismiss])
 
   // Modal a11y: focus into the dialog on open, trap Tab, Escape to dismiss, and
   // restore focus on close. The returned ref doubles as the popover measurement
   // ref used by the positioning effect below.
-  const popoverRef = useModalA11y<HTMLDivElement>(enabled, dismiss)
+  const popoverRef = useModalA11y<HTMLDivElement>(enabled, dismissByEscape)
 
   // 2026-11-06 (dashboard tabs): an anchored step's element may sit on a tab
   // that is not showing. Announce the step BEFORE measuring; the dashboard
@@ -379,7 +393,14 @@ export default function FirstRunTour({ enabled, onDismiss }: FirstRunTourProps) 
 
   return (
     <>
-      <div style={spot ? BACKDROP_CLEAR : BACKDROP} aria-hidden onClick={dismiss} />
+      {/* A click outside ends an ANCHORED step (its only other exits are Back and
+          the next button) but never the welcome step — see the header note. */}
+      <div
+        style={spot ? BACKDROP_CLEAR : BACKDROP}
+        aria-hidden
+        data-tour-backdrop
+        onClick={isFirst ? undefined : () => { void dismiss("backdrop") }}
+      />
       {spot && <div style={{ ...SPOTLIGHT, ...spot }} aria-hidden data-tour-spotlight />}
       <div
         ref={popoverRef}
@@ -403,7 +424,7 @@ export default function FirstRunTour({ enabled, onDismiss }: FirstRunTourProps) 
         )}
         <div style={FOOTER}>
           {isFirst ? (
-            <button onClick={dismiss} style={SECONDARY_BTN}>Skip</button>
+            <button onClick={() => { void dismiss("skip") }} style={SECONDARY_BTN}>Skip</button>
           ) : (
             <button onClick={() => setStepIndex(i => Math.max(0, i - 1))} style={SECONDARY_BTN}>
               ← Back
@@ -411,7 +432,7 @@ export default function FirstRunTour({ enabled, onDismiss }: FirstRunTourProps) 
           )}
           <button
             onClick={() => {
-              if (isLast) dismiss()
+              if (isLast) void dismiss("finish")
               else setStepIndex(i => Math.min(STEPS.length - 1, i + 1))
             }}
             style={PRIMARY_BTN}

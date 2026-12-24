@@ -188,7 +188,7 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
   {
     slug: "deals",
     kind: "dataset",
-    name: "Below FMV — Top Shot, All Day + Pinnacle Deals vs Fair Value",
+    name: "Below FMV — Top Shot, All Day, Pinnacle, Candy MLB + Panini Deals vs Fair Value",
     // ⚠ This description once ended "Refreshes continuously." — a liveness claim
     // retired everywhere on 2026-08-29, and structured data is the WORST place
     // for one (machine-read, not merely displayed). The board reports per-row

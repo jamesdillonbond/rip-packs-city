@@ -39,7 +39,8 @@ export async function generateMetadata(props: { searchParams: Promise<{ game?: s
   // type params (?sort=, ?type=) are re-orderings of the same products and stay stripped.
   const url = game === launched[0] ? `${SITE}/sealed` : `${SITE}/sealed?game=${game}`
   const title = `${SEALED_GAME_LABEL[game]} sealed product prices vs MSRP`
-  const description = `Booster boxes, Elite Trainer Boxes and bundles: today's market price, the launch price and how it has moved, read nightly.`
+  // The game is named (2026-12-23): every game's board carried this description word for word.
+  const description = `${SEALED_GAME_LABEL[game]} booster boxes, bundles and other sealed products: today's market price, the launch price and how it has moved, read nightly.`
   return {
     title,
     description,

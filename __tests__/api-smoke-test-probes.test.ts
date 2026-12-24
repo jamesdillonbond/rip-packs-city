@@ -156,8 +156,12 @@ interface Envelope {
   results: SmokeResult[]
 }
 
-async function run(query = ""): Promise<Envelope> {
-  const res = await GET(new Request(`https://smoke.test/api/smoke-test${query}`))
+// The scheduler's bearer, sent by default: since 2026-12-23 the live concierge
+// levels arm only for a caller that presents it (the query alone is not enough).
+const SCHEDULER_BEARER = { authorization: "Bearer test-ingest-secret" }
+
+async function run(query = "", headers: Record<string, string> = SCHEDULER_BEARER): Promise<Envelope> {
+  const res = await GET(new Request(`https://smoke.test/api/smoke-test${query}`, { headers }))
   expect(res.status).toBe(200)
   return (await res.json()) as Envelope
 }
@@ -380,6 +384,38 @@ describe("smoke-test — envelope + crash guards", () => {
     install(greenFixtures())
     installSmokeFetch(greenStubs())
     expect((await run("?concierge=0")).liveConcierge).toBe(false)
+  })
+
+  // 2026-12-23: this route answers any signed-in account, and the live levels spend
+  // real model calls. The query alone must not arm them; the free battery still runs.
+  it("a live level asked for WITHOUT the scheduler's bearer arms nothing and still runs the battery", async () => {
+    for (const headers of [
+      {},
+      { authorization: "Bearer not-the-secret" },
+      { authorization: "test-ingest-secret" },
+      { cookie: "sb-access-token=a-signed-in-member" },
+    ] as Array<Record<string, string>>) {
+      for (const q of ["?concierge=full", "?concierge=1"]) {
+        install(greenFixtures())
+        installSmokeFetch(greenStubs())
+        const env = await run(q, headers)
+        expect(env.liveConcierge).toBe(false)
+        expect((env as unknown as { liveConciergeLevel: string }).liveConciergeLevel).toBe("off")
+        expect(env.hardTotal).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it("Vercel cron's bearer (CRON_SECRET) arms a live level the same as the ingest token", async () => {
+    process.env.CRON_SECRET = "test-cron-secret"
+    try {
+      install(greenFixtures())
+      installSmokeFetch(greenStubs())
+      const env = await run("?concierge=1", { authorization: "Bearer test-cron-secret" })
+      expect(env.liveConcierge).toBe(true)
+    } finally {
+      delete process.env.CRON_SECRET
+    }
   })
 
   // 2026-10-02: the ~09:00-09:24 UTC fallback window is gone. It armed the FULL

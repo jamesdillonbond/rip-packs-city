@@ -14,15 +14,30 @@
 // still written (FirstRunTour's dismiss uses it to cover the moment before
 // the POST lands) but it no longer decides anything here. If the API cannot
 // answer, nothing is shown — a tour is not worth guessing about.
+//
+// REPLAY (2026-12-23): /dashboard?tour=1 shows the tour to a member who has
+// already closed it. Until then nothing in the product could bring it back,
+// though any dismissal (Skip on step 1 included) stamps it done for good. The
+// server is still asked first, so a signed-out visitor is shown nothing.
 
 import { useEffect, useState } from "react"
 import FirstRunTour from "./FirstRunTour"
 
 const DEVICE_FLAG = "rpc:first-run-completed"
 
+/** True when the address asks for the tour again (`?tour=1`). */
+function replayRequested(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).get("tour") === "1"
+  } catch {
+    return false
+  }
+}
+
 export default function FirstRunTourMount() {
   const [shouldShow, setShouldShow] = useState(false)
   const [resolved, setResolved] = useState(false)
+  const [replay, setReplay] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -38,7 +53,11 @@ export default function FirstRunTourMount() {
           return
         }
         const isCompleted = j.completed
-        setShouldShow(!isCompleted)
+        // A replay only counts as one for a member who had already closed the
+        // tour; a first-timer who lands on ?tour=1 is still a first run.
+        const asked = isCompleted && replayRequested()
+        setReplay(asked)
+        setShouldShow(!isCompleted || asked)
         setResolved(true)
         try {
           if (isCompleted) localStorage.setItem(DEVICE_FLAG, "1")
@@ -54,5 +73,21 @@ export default function FirstRunTourMount() {
 
   if (!resolved || !shouldShow) return null
 
-  return <FirstRunTour enabled={true} onDismiss={() => setShouldShow(false)} />
+  return (
+    <FirstRunTour
+      enabled={true}
+      replay={replay}
+      onDismiss={() => {
+        setShouldShow(false)
+        // Drop ?tour=1 so a reload does not start the replay again.
+        if (replay) {
+          try {
+            const url = new URL(window.location.href)
+            url.searchParams.delete("tour")
+            window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash)
+          } catch { /* older engines */ }
+        }
+      }}
+    />
+  )
 }

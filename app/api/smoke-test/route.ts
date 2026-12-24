@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { searchPinnacleDeals } from "@/lib/concierge/pinnacle-router";
 import { sendOpsAlert } from "@/lib/ops-alert";
 import { CANDY_MLB_PUBLIC, PANINI_PUBLIC } from "@/lib/launch-flags";
+import { bearerMatches } from "@/lib/auth/bearer-secret";
 
 // Explicit Vercel Function budget (GHA-triggered; some use after() fire-and-forget).
 export const maxDuration = 300;
@@ -2456,8 +2457,16 @@ async function runSmokeTests(opts: { liveConcierge?: LiveConciergeLevel } = {}) 
 // scheduled GHA run, so the paid probes ran ~twice a day (16 runs of each in 7 d)
 // and were most of the Anthropic spend. The GHA schedule is the one deterministic
 // caller now; the free synthetic graceful-degradation probe still runs per tick.
+//
+// 2026-12-23: the live levels spend real model calls, and this route is reachable by
+// any signed-in account, so the query alone no longer arms them. The caller must
+// also present the scheduler's bearer (the GHA smoke job sends INGEST_SECRET_TOKEN,
+// Vercel cron sends CRON_SECRET). Without it the request still runs the free
+// battery, and the envelope says liveConcierge:false — the GHA job fails on that
+// when it asked for a live level, so a rejected bearer cannot pass as a probe.
 function wantsLiveConcierge(req: Request): LiveConciergeLevel {
   try {
+    if (!bearerMatches(req.headers.get("authorization"), "INGEST_SECRET_TOKEN", "CRON_SECRET")) return "off";
     const q = (new URL(req.url).searchParams.get("concierge") ?? "").toLowerCase();
     if (q === "full") return "full";
     if (q === "1" || q === "true" || q === "live") return "alive";

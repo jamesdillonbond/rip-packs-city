@@ -1336,6 +1336,9 @@ async function buildSitemapSegmentUncapped(id: number): Promise<MetadataRoute.Si
     }
     return [
       ...launched.map((g, i) => ({ url: i === 0 ? `${BASE_URL}/sealed/sets` : `${BASE_URL}/sealed/sets?game=${g}`, changeFrequency: 'daily' as const, priority: 0.5 })),
+      // 2026-12-23: every game after the first is its OWN canonical on the board too (app/sealed/page.tsx names
+      // /sealed?game=<game>), and none was listed — only the first game's board is a static page (/sealed).
+      ...launched.slice(1).map((g) => ({ url: `${BASE_URL}/sealed?game=${g}`, changeFrequency: 'daily' as const, priority: 0.6 })),
       ...[...sets.entries()].sort((a, b) => a[0] - b[0]).map(([g, ts]) => ({
         url: `${BASE_URL}/sealed/set/${g}`,
         ...(ts ? { lastModified: ts } : {}),

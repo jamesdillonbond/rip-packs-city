@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { NextRequest } from "next/server"
 
 // Route integration test for POST /api/backfill-edition-names.
-// Guard: `if (auth !== "Bearer " + INGEST_SECRET_TOKEN) 401`, read at call time,
+// Guard: `bearerMatches(authorization, "INGEST_SECRET_TOKEN")`, read at call time,
 // before any Cadence/FCL query. A missing or wrong header 401s. With the correct
 // bearer, Step 1's editions query is driven to an empty result (chainable stub
 // resolving { data: [], error: null }), so the route short-circuits to its
@@ -60,6 +60,14 @@ describe("POST /api/backfill-edition-names", () => {
 
   it("401s without an authorization header", async () => {
     expect((await POST(req())).status).toBe(401)
+  })
+
+  // 2026-12-23: the old `auth !== "Bearer " + process.env.X` accepted this header
+  // whenever the secret was unset. An unset secret admits nobody.
+  it("with the secret UNSET, the literal header 'Bearer undefined' is refused", async () => {
+    delete process.env.INGEST_SECRET_TOKEN
+    expect((await POST(req("Bearer undefined"))).status).toBe(401)
+    expect((await POST(req("Bearer "))).status).toBe(401)
   })
 
   it("200s with the correct bearer token and no editions to fill", async () => {

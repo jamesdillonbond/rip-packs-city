@@ -42,9 +42,9 @@ export const metadata: Metadata = {
     canonical: `${SITE_URL}/insights/deals`,
   },
   openGraph: {
-    title: "Below FMV — Top Shot, All Day + Pinnacle Deals vs Fair Value",
+    title: "Below FMV — Top Shot, All Day, Pinnacle, Candy MLB + Panini Deals vs Fair Value",
     description:
-      "Top Shot and NFL All Day asks and Disney Pinnacle floors listed below a fair value we can stand behind. What's underpriced right now — the public deals board.",
+      "NBA Top Shot, NFL All Day, Disney Pinnacle, Candy MLB and Panini editions listed below a fair value we can stand behind. What's underpriced right now — the public deals board.",
     url: `${SITE_URL}/insights/deals`,
     siteName: "Rip Packs City",
     images: [
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
         url: `${SITE_URL}/api/og/insights/deals?v=${OG_CARD_VERSION}`,
         width: 1200,
         height: 630,
-        alt: "Below FMV — Top Shot, All Day + Pinnacle Deals vs Fair Value — Rip Packs City",
+        alt: "Below FMV — Top Shot, All Day, Pinnacle, Candy MLB + Panini Deals vs Fair Value — Rip Packs City",
       },
     ],
     locale: "en_US",
@@ -61,9 +61,9 @@ export const metadata: Metadata = {
   twitter: {
     ...TWITTER_INHERITED,
     card: "summary_large_image",
-    title: "Below FMV — Top Shot, All Day + Pinnacle Deals vs Fair Value",
+    title: "Below FMV — Top Shot, All Day, Pinnacle, Candy MLB + Panini Deals vs Fair Value",
     description:
-      "Top Shot and NFL All Day asks and Disney Pinnacle floors listed below a fair value we can stand behind — what's underpriced right now.",
+      "NBA Top Shot, NFL All Day, Disney Pinnacle, Candy MLB and Panini editions listed below a fair value we can stand behind — what's underpriced right now.",
     images: [`${SITE_URL}/api/og/insights/deals?v=${OG_CARD_VERSION}`],
     creator: "@RipPacksCity",
   },

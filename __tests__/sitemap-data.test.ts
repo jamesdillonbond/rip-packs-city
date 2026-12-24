@@ -155,6 +155,21 @@ describe("/sealed product pages (segment 12) — 2026-12-21", () => {
     expect((s[2].lastModified as Date).toISOString()).toBe("2026-12-20T00:00:00.000Z")
     expect(h.filters.some((f) => f.table === "sealed_sitemap_products" && f.op === "in" && f.col === "game" && f.val.includes("pokemon"))).toBe(true)
   })
+  it("a second launched game's board (/sealed?game=<game>, its own canonical) is listed; the first game's is the static /sealed", async () => {
+    process.env.SEALED_BOARD_PUBLIC = "1"
+    const row = (game: string) => ({ game, product_type: "booster_box", msrp_usd: 161.64, msrp_source: "verified 2026-12-20: PHD" })
+    h.t.sealed_products = ok([...Array.from({ length: 4 }, () => row("pokemon")), ...Array.from({ length: 4 }, () => row("lorcana"))])
+    h.t.sealed_sitemap_products = ok([{ id: ID(1), last_priced_on: "2026-12-21", group_id: 1 }])
+    h.r.get_sealed_sets = ok([])
+    const urls = (await buildSitemapSegment(12)).map((e) => e.url)
+    const boards = urls.filter((u) => /\/sealed\?game=/.test(u))
+    expect(boards).toHaveLength(1)
+    // whichever game is first is NOT listed with ?game= (it is /sealed), and the other one is
+    const setsIndexes = urls.filter((u) => u.includes("/sealed/sets"))
+    expect(setsIndexes).toHaveLength(2)
+    const second = setsIndexes.find((u) => u.includes("?game="))!.split("?game=")[1]
+    expect(boards[0]).toBe(`${BASE}/sealed?game=${second}`)
+  })
   it("on, but no game clears the launch bar: no URLs", async () => {
     process.env.SEALED_BOARD_PUBLIC = "1"
     h.t.sealed_products = ok([{ game: "pokemon", product_type: "booster_box", msrp_usd: null, msrp_source: null }])

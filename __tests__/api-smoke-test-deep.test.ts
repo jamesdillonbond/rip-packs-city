@@ -241,8 +241,12 @@ function findResult(env: Envelope, name: string): SmokeResult {
   return r
 }
 
-async function run(query = ""): Promise<Envelope> {
-  const res = await GET(new Request(`https://smoke.test/api/smoke-test${query}`))
+// The scheduler's bearer, sent by default: since 2026-12-23 the live concierge
+// levels arm only for a caller that presents it (the query alone is not enough).
+const SCHEDULER_BEARER = { authorization: "Bearer test-ingest-secret" }
+
+async function run(query = "", headers: Record<string, string> = SCHEDULER_BEARER): Promise<Envelope> {
+  const res = await GET(new Request(`https://smoke.test/api/smoke-test${query}`, { headers }))
   expect(res.status).toBe(200)
   return (await res.json()) as Envelope
 }

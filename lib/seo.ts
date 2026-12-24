@@ -874,6 +874,53 @@ export function unknownCollectionMetadata(page: string, id: string): Metadata {
   return { ...pageMetadata(page, "Flow", id), robots: { index: false, follow: true } }
 }
 
+// ── Two `[collection]` pages that had NO metadata of their own (2026-12-23 SEO audit) ──
+//
+// Neither folder had a layout, so each inherited its parent's whole block and
+// was served `index, follow` under another page's title and canonical:
+//
+//   /nba-top-shot/fast-break          → title "NBA Top Shot Analytics", canonical
+//                                       /nba-top-shot (which itself 308s to /overview)
+//   /<collection>/packs/simulator/<id> → the Packs tab's title, description and
+//                                       canonical, on a page whose content is one pack
+//
+// A canonical that names a page with DIFFERENT content is a hint a crawler is free
+// to ignore, so both were indexable near-duplicates. Neither is a PAGE_META tab on
+// purpose: PAGE_META membership is what the sitemap and the closed-market copy
+// derive from (PUBLIC_TAB_PAGES), and neither page belongs in either.
+
+// The one collection whose Fast Break tab is a real page for a signed-out reader
+// (proxy.ts opens exactly /nba-top-shot/fast-break; every other collection's is a
+// signed-in "Top Shot only" shell).
+const FAST_BREAK_COLLECTION = 'nba-top-shot'
+
+export function fastBreakTabMetadata(collectionId: string): Metadata {
+  const collection = getCollection(collectionId)
+  if (!collection || collection.id !== FAST_BREAK_COLLECTION) {
+    // The shell (or an unknown slug): nothing to index, and no canonical of its
+    // own to claim — `null` clears the collection root's inherited one.
+    return { title: 'Fast Break', robots: { index: false, follow: true }, alternates: { canonical: null } }
+  }
+  const title = `Fast Break Lineup Optimizer — ${collection.label}`
+  const description =
+    `Build a ${collection.label} Fast Break lineup from the Moments you hold, and see how the whole field did each night: lineups entered, the night's target, and the share that cleared it.`
+  const canonical = `${BASE_URL}/${collection.id}/fast-break`
+  const ogImage = `${BASE_URL}/api/og/collection?id=${encodeURIComponent(collection.id)}`
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      ...OG_INHERITED,
+      title: `${title} | Rip Packs City`,
+      description,
+      url: canonical,
+      images: [{ url: ogImage, width: 1200, height: 630, alt: collection.label }],
+    },
+    twitter: { ...TWITTER_INHERITED, title, description, images: [ogImage] },
+  }
+}
+
 // Own-property guard for the collection lookup maps below. All are keyed by the
 // route's `[collection]` segment (collectionId / collectionUrlSlug), which is
 // unvalidated user input — a bare `MAP[key]` read matches inherited
@@ -1689,7 +1736,12 @@ export function playerJsonLd(detail: Payload, collectionUrlSlug: string, slug: s
   const teamSubject = isTeamSubject(collectionUrlSlug, { name, team, team_slug: s(detail, "team_slug"), player_slug: slug })
   const person: LdValue = { "@type": teamSubject ? "SportsTeam" : "Person", "@id": url, url, name }
   if (headshot) person.image = headshot
-  if (team && !teamSubject) person.affiliation = { "@type": "SportsTeam", name: team }
+  // A Pinnacle "team" is a FRANCHISE (a film or a series), and its "player" a
+  // character: live on 2026-12-23, /disney-pinnacle/character/figaro published
+  // `affiliation: { "@type": "SportsTeam", name: "Pinocchio" }`. No affiliation
+  // there — a film is not an organisation the character belongs to either.
+  const entertainment = getCollection(collectionUrlSlug)?.sport === "Entertainment"
+  if (team && !teamSubject && !entertainment) person.affiliation = { "@type": "SportsTeam", name: team }
   return {
     "@context": "https://schema.org",
     "@graph": [

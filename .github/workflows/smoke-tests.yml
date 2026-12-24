@@ -107,7 +107,16 @@ jobs:
           # per-result soft flags). The old inline check read a `failed` key the
           # route never emits, so it passed unconditionally; the gate now fails
           # loudly if any expected key is absent. See scripts/smoke-gate.py.
-          echo "$BODY" | python3 scripts/smoke-gate.py
+          #
+          # 2026-12-23: the route arms a live concierge level only for a caller that
+          # presents the scheduler's bearer. When this run asked for one, the gate
+          # also requires liveConcierge:true, so a rejected bearer reads as a red
+          # run and not as a live probe that passed.
+          if [[ "$URL" == *"concierge="* ]]; then
+            echo "$BODY" | python3 scripts/smoke-gate.py --expect-live
+          else
+            echo "$BODY" | python3 scripts/smoke-gate.py
+          fi
 
   # 2026-12-04: every /insights board's served HTML, read for the "could not be loaded" notice.
   #

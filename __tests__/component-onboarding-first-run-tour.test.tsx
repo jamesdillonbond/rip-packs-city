@@ -185,13 +185,13 @@ describe("FirstRunTour — says how far the member got", () => {
     expect(track).not.toHaveBeenCalled()
     cleanup()
     render(<FirstRunTour enabled onDismiss={() => {}} />)
-    expect(track.mock.calls.filter((c) => c[0] === "first-run-tour-shown")).toEqual([["first-run-tour-shown", { steps: 6 }]])
+    expect(track.mock.calls.filter((c) => c[0] === "first-run-tour-shown")).toEqual([["first-run-tour-shown", { steps: 6, replay: false }]])
   })
 
   it("Skip on the first step ends at 1 of 6, NOT finished", () => {
     const { getByText } = render(<FirstRunTour enabled onDismiss={() => {}} />)
     fireEvent.click(getByText("Skip"))
-    expect(track).toHaveBeenCalledWith("first-run-tour-ended", { at: 1, of: 6, finished: false })
+    expect(track).toHaveBeenCalledWith("first-run-tour-ended", { at: 1, of: 6, finished: false, via: "skip", replay: false })
   })
 
   it("leaving part-way records the step it closed on", async () => {
@@ -200,7 +200,7 @@ describe("FirstRunTour — says how far the member got", () => {
     fireEvent.click(getByText("Got it")) // 2->3
     await waitFor(() => expect(getByText(/Step 3 of 6/i)).toBeTruthy())
     fireEvent.keyDown(document, { key: "Escape" })
-    await waitFor(() => expect(track).toHaveBeenCalledWith("first-run-tour-ended", { at: 3, of: 6, finished: false }))
+    await waitFor(() => expect(track).toHaveBeenCalledWith("first-run-tour-ended", { at: 3, of: 6, finished: false, via: "escape", replay: false }))
   })
 
   it("the last step's button ends at 6 of 6, finished", async () => {
@@ -209,6 +209,91 @@ describe("FirstRunTour — says how far the member got", () => {
     for (let i = 0; i < 4; i++) fireEvent.click(getByText("Got it"))
     await waitFor(() => expect(getByText(/Step 6 of 6/i)).toBeTruthy())
     fireEvent.click(getByText("Got it, let me explore"))
-    expect(track).toHaveBeenCalledWith("first-run-tour-ended", { at: 6, of: 6, finished: true })
+    expect(track).toHaveBeenCalledWith("first-run-tour-ended", { at: 6, of: 6, finished: true, via: "finish", replay: false })
+  })
+})
+
+// 2026-12-23: in the 30 days before, 8 of 14 tours ended on step 1 and the event
+// could not say whether the member pressed Skip, pressed Escape, or clicked the
+// dimmed page by accident — and any of the three closed the tour for good.
+describe("FirstRunTour — a stray click is not a decision", () => {
+  const ended = () => track.mock.calls.filter((c) => c[0] === "first-run-tour-ended")
+  const posts = () => fetchMock.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === "POST")
+
+  it("a click on the page behind the WELCOME step leaves the tour open and stamps nothing", async () => {
+    const onDismiss = vi.fn()
+    const { container, getByText } = render(<FirstRunTour enabled onDismiss={onDismiss} />)
+    fireEvent.click(container.querySelector("[data-tour-backdrop]") as HTMLElement)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(onDismiss).not.toHaveBeenCalled()
+    expect(ended()).toEqual([])
+    expect(posts()).toEqual([])
+    expect(localStorage.getItem("rpc:first-run-completed")).toBeNull()
+    expect(getByText(/Step 1 of 6/i)).toBeTruthy()
+  })
+
+  it("a click outside an anchored step still ends it, and says it was the backdrop", async () => {
+    const onDismiss = vi.fn()
+    const { container, getByText } = render(<FirstRunTour enabled onDismiss={onDismiss} />)
+    fireEvent.click(getByText("Show me around")) // 1->2
+    await waitFor(() => expect(getByText(/Step 2 of 6/i)).toBeTruthy())
+    fireEvent.click(container.querySelector("[data-tour-backdrop]") as HTMLElement)
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+    expect(ended()).toEqual([["first-run-tour-ended", { at: 2, of: 6, finished: false, via: "backdrop", replay: false }]])
+    await waitFor(() => expect(posts().length).toBe(1))
+  })
+
+  it("every way out names itself — Skip, Escape and the last button are told apart", async () => {
+    const a = render(<FirstRunTour enabled onDismiss={() => {}} />)
+    fireEvent.click(a.getByText("Skip"))
+    a.unmount()
+    const b = render(<FirstRunTour enabled onDismiss={() => {}} />)
+    fireEvent.keyDown(document, { key: "Escape" })
+    await waitFor(() => expect(ended().length).toBe(2))
+    b.unmount()
+    expect(ended().map((c) => (c[1] as { via: string }).via)).toEqual(["skip", "escape"])
+  })
+})
+
+// 2026-12-23: nothing in the product could bring the tour back once closed.
+describe("FirstRunTourMount — /dashboard?tour=1 replays a closed tour", () => {
+  const setSearch = (search: string) => window.history.replaceState(null, "", `/dashboard${search}`)
+  afterEach(() => setSearch(""))
+
+  it("shows the tour to a member who already closed it, marks it a replay, and drops the parameter on the way out", async () => {
+    setSearch("?tour=1&tab=settings")
+    fetchMock.mockResolvedValueOnce(await okJson({ completed: true }))
+    const { findByRole, getByText, container } = render(<FirstRunTourMount />)
+    expect(await findByRole("dialog")).toBeTruthy()
+    expect(track).toHaveBeenCalledWith("first-run-tour-shown", { steps: 6, replay: true })
+    fireEvent.click(getByText("Skip"))
+    expect(track).toHaveBeenCalledWith("first-run-tour-ended", { at: 1, of: 6, finished: false, via: "skip", replay: true })
+    await waitFor(() => expect(container.querySelector('[role="dialog"]')).toBeNull())
+    expect(window.location.search).toBe("?tab=settings")
+  })
+
+  it("a first-timer who lands on ?tour=1 is still a first run, not a replay", async () => {
+    setSearch("?tour=1")
+    fetchMock.mockResolvedValueOnce(await okJson({ completed: false }))
+    const { findByRole } = render(<FirstRunTourMount />)
+    expect(await findByRole("dialog")).toBeTruthy()
+    expect(track).toHaveBeenCalledWith("first-run-tour-shown", { steps: 6, replay: false })
+  })
+
+  it("still shows nothing when the API cannot answer, whatever the address says", async () => {
+    setSearch("?tour=1")
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({}) } as Response)
+    const { container } = render(<FirstRunTourMount />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 20))
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it("without the parameter a closed tour stays closed", async () => {
+    fetchMock.mockResolvedValueOnce(await okJson({ completed: true }))
+    const { container } = render(<FirstRunTourMount />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 20))
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
   })
 })

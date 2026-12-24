@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
+import { bearerMatches } from "@/lib/auth/bearer-secret"
 import fcl from "@/lib/chains/flow/flow"
 import * as t from "@onflow/types"
 
@@ -98,8 +99,9 @@ function formatTier(meta: Record<string, string>): string | null {
 // ── Main route handler ──────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
-  const auth = req.headers.get("authorization")
-  if (auth !== "Bearer " + process.env.INGEST_SECRET_TOKEN) {
+  // 2026-12-23: bearerMatches, not `auth !== "Bearer " + env`. With the env var
+  // unset, that comparison accepted the literal header "Bearer undefined".
+  if (!bearerMatches(req.headers.get("authorization"), "INGEST_SECRET_TOKEN")) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 })
   }
 

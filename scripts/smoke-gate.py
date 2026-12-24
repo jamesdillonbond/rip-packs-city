@@ -15,6 +15,7 @@ So this gate is deliberately fail-loud:
   * unparseable body                    -> fail
   * any expected key ABSENT             -> fail (a detached gate must not pass)
   * hardPassed != hardTotal             -> fail
+  * --expect-live and liveConcierge is not true -> fail (the live probe did not run)
   * any non-soft failing result         -> fail
 Soft failures (external dependencies) are printed but do NOT fail the build,
 matching the route's own hard/soft split.
@@ -68,6 +69,19 @@ def main() -> int:
     results = body.get("results")
     if not isinstance(results, list):
         print("::error::smoke-test `results` was not a list")
+        return 1
+
+    # --expect-live (2026-12-23): the caller asked the route for a live concierge
+    # level (?concierge=1 / full). The route arms one only for a caller presenting
+    # the scheduler's bearer; with the bearer rejected it still answers 200 with a
+    # green free battery and liveConcierge:false. That must not pass as "the live
+    # probe ran" — the concierge once died for fourteen days behind a green gate.
+    if "--expect-live" in sys.argv[1:] and body.get("liveConcierge") is not True:
+        print(
+            "::error::a live concierge level was asked for and the route did not arm it "
+            "(liveConcierge=%r) — the bearer was not accepted, so the live probe did NOT run"
+            % (body.get("liveConcierge"),)
+        )
         return 1
 
     hard_passed = body.get("hardPassed")

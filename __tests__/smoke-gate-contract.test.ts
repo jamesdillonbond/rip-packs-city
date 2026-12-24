@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest"
+import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
@@ -74,6 +75,32 @@ describe("smoke-test CI gate contract", () => {
     expect(WORKFLOW_SRC).toContain("actions/checkout")
     // The retired inline check must not come back.
     expect(WORKFLOW_SRC).not.toContain("d.get('failed'")
+  })
+
+  // 2026-12-23: the route arms a live concierge level only for the scheduler's
+  // bearer; without it the answer is 200, a green free battery, liveConcierge:false.
+  // The gate is RUN here, not read: a green body with the live level un-armed must
+  // exit 1 under --expect-live, and the same body must still pass without the flag.
+  it("--expect-live fails a green response whose live level was not armed", () => {
+    const green = {
+      passed: 3, total: 3, allPassed: true, hardPassed: 3, hardTotal: 3, softFailures: 0,
+      results: [{ name: "a", passed: true }],
+    }
+    const gate = (body: object, args: string[]) =>
+      spawnSync("python3", [join(ROOT, "scripts/smoke-gate.py"), ...args], {
+        input: JSON.stringify(body), encoding: "utf8",
+      })
+    const unarmed = gate({ ...green, liveConcierge: false }, ["--expect-live"])
+    expect(unarmed.status).toBe(1)
+    expect(unarmed.stdout).toContain("did NOT run")
+    expect(gate(green, ["--expect-live"]).status).toBe(1) // key absent is not armed
+    expect(gate({ ...green, liveConcierge: true }, ["--expect-live"]).status).toBe(0)
+    expect(gate({ ...green, liveConcierge: false }, []).status).toBe(0)
+  })
+
+  it("the workflow passes --expect-live exactly when it asked the route for a live level", () => {
+    expect(WORKFLOW_SRC).toMatch(/if \[\[ "\$URL" == \*"concierge="\* \]\]; then\s+echo "\$BODY" \| python3 scripts\/smoke-gate\.py --expect-live\s+else\s+echo "\$BODY" \| python3 scripts\/smoke-gate\.py\s+fi/)
+    expect(routeResponseKeys()).toContain("liveConcierge")
   })
 
   it("the route still returns the soft-failure counter the gate reports", () => {
