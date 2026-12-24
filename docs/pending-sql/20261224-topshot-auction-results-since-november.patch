@@ -1,0 +1,26 @@
+diff --git a/app/api/support-chat/route.ts b/app/api/support-chat/route.ts
+index 2c46462e5..bc9895523 100644
+--- a/app/api/support-chat/route.ts
++++ b/app/api/support-chat/route.ts
+@@ -6156,7 +6156,7 @@ async function executeToolInner(
+         return JSON.stringify({
+           status: "ok", total: rows.length, results: rows.slice(0, limit), over_ask: overAskSummary(rows),
+           page: "/insights/trade-in-auctions",
+-          note: "lowest_winning_usd is the lowest winning bid counted at Top Shot's value for the Moments traded in, NOT cash paid; lowest_winning_tickets is a count of Trade Tickets, never dollars. winners = how many won. prize_low_ask is that Moment's lowest ask TODAY, not when the auction closed; null = unknown or not a single Moment. RPC has recorded auctions since December 2026 only, so total 0 means none on record, not that none ran. State results; never predict what a coming auction will take.",
++          note: "lowest_winning_usd is the lowest winning bid counted at Top Shot's value for the Moments traded in, NOT cash paid; lowest_winning_tickets is a count of Trade Tickets, never dollars. winners = how many won. prize_low_ask is that Moment's lowest ask TODAY, not when the auction closed; null = unknown or not a single Moment. RPC has recorded auctions since late November 2026 only, so total 0 means none on record, not that none ran. State results; never predict what a coming auction will take.",
+         });
+       } catch (err: any) {
+         return JSON.stringify({ status: "error", message: safeApiError(err, "auction results read failed").error });
+diff --git a/app/insights/trade-in-auctions/AuctionResultsPanel.tsx b/app/insights/trade-in-auctions/AuctionResultsPanel.tsx
+index 6bc0d0924..ef3dec948 100644
+--- a/app/insights/trade-in-auctions/AuctionResultsPanel.tsx
++++ b/app/insights/trade-in-auctions/AuctionResultsPanel.tsx
+@@ -82,7 +82,7 @@ export default function AuctionResultsPanel({ results }: { results: AuctionResul
+       ) : null}
+       <p style={{ color: "var(--rpc-text-muted)", fontSize: 11, lineHeight: 1.5, margin: "8px 0 0" }}>
+         A Moment bid is counted at Top Shot&apos;s value for the Moments traded in, which is not cash. The ask is today&apos;s,
+-        not the ask when the auction closed. Auctions RPC has recorded since December 2026. Data from NBA Top Shot.
++        not the ask when the auction closed. Auctions RPC has recorded since late November 2026. Data from NBA Top Shot.
+       </p>
+     </section>
+   )
