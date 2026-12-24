@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 9:01 AM PT — 🗄️ DB + 🧹 CODE (scripts + workflow) — UFC Aptos: a change feed replaces the starved full walks; lost sales and swapped parties fixed (Cowork cloud; Trevor 8:57 AM PT: "Do it all")
+
+- **Feed (migration `20261224165949`, applied 8:59 AM PT):** pg_cron `rpc-ufc-aptos-feed` (`1-56/5`) → `ufc_aptos_feed_tick()`. Reads UFC token events from the keyless Aptos indexer over pg_net and keeps `ufc_aptos_census`, listings and `sales` current. Readers `get_ufc_aptos_holdings_for_flow`, `ufc_aptos_holds_any`, `get_ufc_set_progress` now read the census. Replayed 12-14 → 12-24 locally: 0 of 1,448 owners wrong. Pin: `supabase/tests/ufc_aptos_feed_apply.sql`.
+- **Why:** the census failed every run since 12-15 on the spent monthly API credit (574 of 591 editions stale), so UFC market cap read Unknown, the leaderboard froze on 12-19, and binders missed 159,445 Moments.
+- **Lost sales (script):** a sale on the still-open UTC day has no APT/USD close, was skipped, and the cursor passed it: 14 missing, 12-13 → 12-17. The cursor now rests at the first such sale. The feed re-reads that window.
+- **Swapped parties:** Rarible `OfferAccepted` recorded the proposer as seller. Script fixed; the 5 rows repaired by `20261224170132` (guarded: aborts unless exactly 5 match). No FMV effect: UFC has no `buyback_wallets` row.
+- **Workflow:** census step is an audit walk (40 editions, `--min-age-hours 48`); the holdings step and `scripts/ufc-aptos-holdings.mjs` are removed. `ufc_aptos_holdings` stays in place, unread.
+- **Pacing:** pushed inside the hour after another session's 8:54 AM PT deploy, on Trevor's yes.
+- **Revert:** feed: `select cron.unschedule('rpc-ufc-aptos-feed')`, then the reader bodies named in the migration header. Rows: the header of `20261224170132`. Scripts: `git revert` the commit "UFC Aptos sales: keep same-day sales, name the right buyer".
+
 ### 2026-12-24 · 9:08 AM PT — 🔧 CODE — Pinnacle boards, first live read: burn history catches up in under an hour, and three copy fixes
 
 - **Live checks after the 8:55 AM PT push:** the lane's first tick (9:04 AM PT) stored 46 burns for 12-10, the number counted by hand; `/insights/pinnacle-set-locks` answers with and without a wallet at 500 px; `/insights/drops` reads "Draw requests close Tue 9 AM PT" on all six draws; both new e2e smoke rows pass in CI. `dom-smoke` is red on the header search panel only (the 7:26 AM push's open item, not this work).

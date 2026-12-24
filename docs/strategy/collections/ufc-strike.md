@@ -1,5 +1,33 @@
-# UFC Strike — collection roadmap (refreshed 2026-12-11, PT)
+# UFC Strike — collection roadmap (refreshed 2026-12-24, PT)
 > Dated snapshot; every number is a dated sample — re-derive before quoting. Canonical plan: [roadmap-2026-10-17.md](../roadmap-2026-10-17.md). Defects: [known-issues.md](../../reference/known-issues.md) (item text wins over this file).
+
+## 2026-12-24 — the Aptos pipeline: what broke and what replaced it (Cowork cloud)
+
+**Ask (Trevor, 12-24 7:44 AM PT):** "continuing to build out features, roadmaps, research, and feature parity for UFC Strike and build a better Aptos pipeline". Dated samples, 12-24 7:45–8:25 AM PT.
+
+**What was broken**
+- **The holder census has failed every run since 12-15**, when the free monthly Aptos API credit ran out (payment declined 12-16). 574 of 591 editions are past the 4-day limit, so every UFC page reads **Market Cap "Unknown"**, ranks "of 17 fighters", and shows a leaderboard frozen on 12-19.
+- **Binders were short.** `ufc_aptos_holdings` rotates one wallet at a time and is starved: 159,445 Moments the census already places in linked collectors' wallets are missing, and 542 of 2,468 linked wallets have none. Of the 9 saved wallets with a link, 2 show no UFC on Aptos.
+- **The sales script lost sales.** A sale on the still-open UTC day has no APT/USD close, was skipped, and the cursor moved past it: 14 single purchases or accepted offers, 12-13 → 12-17 (Topuria UFC 282, McGregor, Usman, Pimblett, Peña and Evans at 100 APT each).
+- **It swapped buyer and seller** on every accepted Rarible offer (5 of 5 rows).
+
+**Shipped, scripts:** the sales script reads the buyer from where the Moment ended up, holds the cursor at a sale that cannot be priced yet, and never reads past the indexer's own progress marker (also in the listings lane) — `scripts/lib/ufc-aptos-sale.mjs`.
+
+**Shipped, database (Trevor: "Do it all", 8:57 AM PT; applied 8:59 AM PT, migration `20261224165949`):** a change feed. pg_cron `rpc-ufc-aptos-feed`, every 5 minutes, reads only what CHANGED (all of 12-14 → 12-24 took 29 keyless requests in the replay; one census pass takes about 5,300) and keeps holders, binders, set progress, listings and sales current from it. The GitHub workflow stays as the slower second reader; its census step is now a 40-edition audit walk and its per-wallet holdings step is retired. The 5 swapped sales rows are repaired (`20261224170132`).
+
+**The market moved in December.** 27 single-Moment sales on chain since 12-09, after one in October and none in November; 12-23 alone was $242 (Dern and Dvalishvili at 250 APT, McGregor UFC 178 at 200). Plus 3 bundles of 65 Moments. **But two buyers made all 27** (22 and 5), most of them against UFC Strike's own store, so it is not yet a broad market. Migration continues: 530,863 Moments on Aptos, +4,144 since 12-06.
+
+**News:** nothing new from UFC Strike (blog last posted 2025-12-05; Series 3 still unshipped; trading still on Rarible).
+
+### Roadmap (ranked, 12-24)
+
+1. ✅ **Change feed applied** 12-24 8:59 AM PT, and the 5 swapped sales rows repaired.
+2. **Read "where does this Moment live" and Aptos binders from the census** once it is current; the live indexer read stays as the fallback. Removes the anonymous rate-limit errors (production has no Aptos key).
+3. **Aptos Activity on the overview:** sales, new listings and migrations as they happen, from `ufc_aptos_token_events`. No other UFC site shows this.
+4. **Top Owners on UFC edition pages** — a parity gap (Candy has it exact); the census answers it exactly.
+5. **Price alerts on UFC editions** — a parity gap; asks would be minutes old, not half a day.
+6. **Hot Floors: still no.** The reopen bar (≥ 20 sales in 30 days) is met by count, and the count is two people. New bar: ≥ 20 sales in 30 days **from at least 5 buyers**.
+7. **Series 3 / new editions:** unchanged; the supply lane names the first unmapped collection.
 
 ## 2026-12-11 — Fight Card on the overview, fight-day results, the migration woke up (Cowork cloud)
 
