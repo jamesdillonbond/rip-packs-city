@@ -2939,6 +2939,12 @@ const PINS = [
     migration: "supabase/migrations/20261224171705_audit_20261224_ufc_aptos_reads_from_the_feed.sql",
   },
   {
+    // 2026-12-24 (Trevor, "Yes do it all"): a new UFC collection on Aptos becomes an edition, or is held and writes nothing.
+    fn: "add_ufc_aptos_edition",
+    test: "supabase/tests/add_ufc_aptos_edition.sql",
+    migration: "supabase/migrations/20261224202202_audit_20261224_ufc_new_aptos_editions_add_themselves.sql",
+  },
+  {
     // 2026-12-24 (Trevor, "Do it all"): the UFC Aptos change feed. One spelling per Aptos address.
     fn: "ufc_aptos_addr",
     test: "supabase/tests/ufc_aptos_feed_apply.sql",

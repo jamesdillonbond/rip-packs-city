@@ -136,6 +136,11 @@ describe("walkQueue", () => {
   it("never-read first (biggest first), then stalest; a recent walk waits its turn", () => {
     expect(walkQueue(cols, 48, now).map((c: { aptos_collection_id: string }) => c.aptos_collection_id)).toEqual(["never-big", "never-small", "old"])
   })
+  it("the cap limits re-walks only: a new edition is always read, or the whole census counts as incomplete", () => {
+    const ids = (max: number) => walkQueue(cols, 0, now, max).map((c: { aptos_collection_id: string }) => c.aptos_collection_id)
+    expect(ids(1)).toEqual(["never-big", "never-small", "old"])
+    expect(ids(0)).toEqual(["never-big", "never-small"])
+  })
   it("with no minimum age every edition is walked, and the caller's list is left as it was", () => {
     expect(walkQueue(cols, 0, now)).toHaveLength(4)
     expect(cols[0].aptos_collection_id).toBe("recent")

@@ -108,11 +108,14 @@ export function passIsTrusted({ complete, held, supply, ambiguous }) {
 
 // Pure: the walk order. Stalest first; never-read collections lead, biggest first, so a short first run still covers
 // the most Moments; editions walked less than minAgeHours ago are left for a later run.
-export function walkQueue(cols, minAgeHours, nowMs) {
+// `max` limits RE-walks only: an edition never walked (a new one) is always in, because until its Moments are read the
+// whole census counts as incomplete and UFC market cap, Top Owners and the leaderboard stop with it.
+export function walkQueue(cols, minAgeHours, nowMs, max = Infinity) {
   const cutoff = nowMs - minAgeHours * 3_600_000
   return cols
     .filter((c) => !(minAgeHours > 0) || !c.census_read_at || !(Date.parse(c.census_read_at) > cutoff))
     .sort((a, b) => String(a.census_read_at ?? "").localeCompare(String(b.census_read_at ?? "")) || Number(b.current_supply ?? 0) - Number(a.current_supply ?? 0))
+    .filter((c, i, all) => !c.census_read_at || i - all.filter((x) => !x.census_read_at).length < max)
 }
 
 // Pure: what a trusted pass writes. `stored` = Map(token_data_id -> {owner_address, serial_number}).
@@ -177,7 +180,7 @@ async function main() {
     if (data.length >= 1000) throw new Error("ufc_aptos_collections reached the 1000-row read cap: page this read before trusting it")
     cols = data
   }
-  const queue = walkQueue(cols, MIN_AGE_H, Date.now()).slice(0, MAX_COLLECTIONS)
+  const queue = walkQueue(cols, MIN_AGE_H, Date.now(), MAX_COLLECTIONS)
   console.log(`mode ${APPLY ? "APPLY" : "dry-run"} · ${cols.length} collections · key ${process.env.APTOS_API_KEY ? "yes" : "no"}`)
 
   const stats = { collections: cols.length, read: 0, trusted: 0, untrusted: 0, tokens_seen: 0, upserted: 0, removed: 0, untrusted_sample: [] }

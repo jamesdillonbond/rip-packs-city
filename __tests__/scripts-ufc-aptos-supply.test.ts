@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { holderRow, holderQuery, unmappedError, writeWithRetry } from "../scripts/ufc-aptos-supply.mjs"
+import { holderRow, holderQuery, unmappedError, writeWithRetry, addNewEditions } from "../scripts/ufc-aptos-supply.mjs"
 
 const read = (held: unknown, owners: unknown, issuer: unknown) => ({ h: { aggregate: { count: held, owners } }, s: { aggregate: { count: issuer } } })
 
@@ -87,5 +87,31 @@ describe("writeWithRetry", () => {
     const stuck = answers(...Array(9).fill("PGRST002"))
     await expect(writeWithRetry(stuck.write, async () => {})).rejects.toMatchObject({ code: "PGRST002" })
     expect(stuck.calls()).toBe(5)
+  })
+})
+
+// 2026-12-24: a new UFC Strike collection adds itself, or is held with the reason in the run's error.
+describe("addNewEditions", () => {
+  const u = (id: string, uri = "ipfs://" + "b".repeat(59)) => ({ id, name: "FIGHTER | UFC 330 ", supply: 5, max_supply: "50", uri, description: "d" })
+  it("adds what the database accepts and holds the rest, naming why", async () => {
+    const calls: Array<Record<string, unknown>> = []
+    const add = async (a: Record<string, unknown>) => {
+      calls.push(a)
+      if (a.p_collection_id === "ok") return { data: { status: "added", external_id: "X-50" }, error: null }
+      if (a.p_collection_id === "boom") return { data: null, error: { message: "timeout" } }
+      return { data: { status: "held", reason: "tier \"Mythic\" is not one we carry" }, error: null }
+    }
+    const { added, held } = await addNewEditions([u("ok"), u("odd"), u("boom"), u("nouri", "x")], { readMeta: async () => ({ edition_id: 1 }), add })
+    expect(added).toEqual([{ name: "FIGHTER | UFC 330 ", status: "added", external_id: "X-50" }])
+    expect(calls[0]).toMatchObject({ p_collection_id: "ok", p_max_supply: 50, p_current_supply: 5, p_meta: { edition_id: 1 } })
+    expect(held.map((h: { id: string; reason: string }) => [h.id, h.reason])).toEqual([
+      ["odd", 'tier "Mythic" is not one we carry'], ["boom", "write failed: timeout"], ["nouri", "its metadata could not be read"],
+    ])
+    expect(unmappedError(held)).toContain('FIGHTER | UFC 330 (tier "Mythic" is not one we carry)')
+  })
+  it("unreadable metadata writes nothing", async () => {
+    let n = 0
+    const { added, held } = await addNewEditions([u("a")], { readMeta: async () => null, add: async () => { n++; return { data: null, error: null } } })
+    expect([n, added.length, held.length]).toEqual([0, 0, 1])
   })
 })

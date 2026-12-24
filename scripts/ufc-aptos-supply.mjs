@@ -23,6 +23,7 @@
 //        --collections-file ids.json   read the collection ids from a JSON array instead of the database (dry runs).
 // Revert: remove the workflow step; columns via migration 20261206182729.
 
+import { fetchMeta, ipfsCid } from "./ufc-aptos-traits.mjs"
 import { writeFileSync, readFileSync } from "node:fs"
 
 const INDEXER = "https://api.mainnet.aptoslabs.com/v1/graphql"
@@ -76,10 +77,29 @@ export function holderRow(data, supply) {
   return { holders: owners, issuer_held: issuerHeld }
 }
 
+// A collection the crosswalk does not hold is a new edition (2026-12-24). UFC Strike's metadata goes to
+// add_ufc_aptos_edition, which writes it only when nothing is in doubt; anything else comes back held, with the reason,
+// and stays in unmapped_collections. At most `max` a run. A failed call holds that collection, never the run.
+export async function addNewEditions(unmapped, { readMeta, add, max = 40 }) {
+  const added = []
+  const held = []
+  for (const u of unmapped) {
+    if (added.length + held.length >= max) { held.push({ ...u, reason: "next run" }); continue }
+    const cid = ipfsCid(u.uri)
+    const meta = cid ? await readMeta(cid) : null
+    if (!meta) { held.push({ ...u, reason: "its metadata could not be read" }); continue }
+    const { data, error } = await add({ p_collection_id: u.id, p_max_supply: Number(u.max_supply), p_current_supply: Number(u.supply), p_meta: meta, p_description: u.description ?? null })
+    if (error) held.push({ ...u, reason: `write failed: ${error.message}` })
+    else if (data?.status === "added" || data?.status === "pack_insert" || data?.status === "exists") added.push({ name: u.name, ...data })
+    else held.push({ ...u, reason: data?.reason ?? "no answer" })
+  }
+  return { added, held }
+}
+
 // Pure: the pipeline error for issuer collections with no edition mapped, or null when there are none.
 export function unmappedError(unmapped) {
   if (!Array.isArray(unmapped) || unmapped.length === 0) return null
-  const names = unmapped.slice(0, 5).map((u) => String(u?.name ?? u?.id ?? "?").slice(0, 60)).join("; ")
+  const names = unmapped.slice(0, 5).map((u) => `${String(u?.name ?? u?.id ?? "?").trim().slice(0, 60)}${u?.reason ? ` (${u.reason})` : ""}`).join("; ")
   return `${unmapped.length} new UFC Strike collection${unmapped.length === 1 ? "" : "s"} on Aptos not mapped to an edition: ${names}${unmapped.length > 5 ? "; …" : ""}`
 }
 
@@ -123,12 +143,12 @@ async function main() {
   let after = ""
   let supplyComplete = false
   for (let page = 0; page < 40; page++) {
-    const d = await gql(`query($cr:String!,$a:String!){current_collections_v2(where:{creator_address:{_eq:$cr},collection_id:{_gt:$a}},order_by:{collection_id:asc},limit:100){collection_id collection_name current_supply max_supply}}`, { cr: ISSUER, a: after })
+    const d = await gql(`query($cr:String!,$a:String!){current_collections_v2(where:{creator_address:{_eq:$cr},collection_id:{_gt:$a}},order_by:{collection_id:asc},limit:100){collection_id collection_name current_supply max_supply uri description}}`, { cr: ISSUER, a: after })
     if (!d) break
     const rows = d.current_collections_v2
     for (const r of rows) {
       if (known.has(r.collection_id)) supplyOf.set(r.collection_id, r)
-      else stats.unmapped_collections.push({ id: r.collection_id, name: r.collection_name, supply: r.current_supply })
+      else stats.unmapped_collections.push({ id: r.collection_id, name: r.collection_name, supply: r.current_supply, max_supply: r.max_supply, uri: r.uri, description: r.description })
     }
     if (rows.length < 100) { supplyComplete = true; break }
     after = rows[rows.length - 1].collection_id
@@ -149,6 +169,13 @@ async function main() {
     }
   }
 
+  // ── 1b. new editions ──
+  if (APPLY && stats.unmapped_collections.length) {
+    const { added, held } = await addNewEditions(stats.unmapped_collections, { readMeta: fetchMeta, add: (a) => db.rpc("add_ufc_aptos_edition", a) })
+    stats.added_editions = added
+    stats.unmapped_collections = held
+  }
+
   // ── 2. holders, stalest first ──
   const queue = [...cols].sort((a, b) => String(a.holders_read_at ?? "").localeCompare(String(b.holders_read_at ?? "")))
   const Q = holderQuery()
@@ -165,7 +192,7 @@ async function main() {
     }
   }
 
-  const summary = { ...stats, supply_listing_complete: supplyComplete, unmapped_count: stats.unmapped_collections.length, unmapped_collections: stats.unmapped_collections.slice(0, 20), seconds: Math.round((Date.now() - t0) / 1000) }
+  const summary = { ...stats, supply_listing_complete: supplyComplete, unmapped_count: stats.unmapped_collections.length, unmapped_collections: stats.unmapped_collections.slice(0, 20).map(({ id, name, supply, reason }) => ({ id, name, supply, ...(reason ? { reason } : {}) })), seconds: Math.round((Date.now() - t0) / 1000) }
   console.log(JSON.stringify(summary))
   if (OUT) writeFileSync(OUT, JSON.stringify(out))
   if (APPLY) {

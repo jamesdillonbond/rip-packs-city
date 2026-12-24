@@ -87,7 +87,7 @@ async function tokenUri(collectionId) {
 
 // All gateways at once, first real JSON wins. One at a time took ~6 s per edition from a GitHub runner
 // (first live run 12-06: 70 editions in 421 s), because the first gateway throttles and the next is slow.
-async function fetchMeta(cid) {
+export async function fetchMeta(cid) {
   const one = async (g) => {
     const r = await fetch(g + cid, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15_000) })
     if (!r.ok) throw new Error(String(r.status))
