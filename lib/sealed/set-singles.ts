@@ -8,7 +8,9 @@
 // Read straight from the TCGCSV tables (no database function): a set is at most a few hundred cards. The arithmetic is
 // the same as get_tcg_set_overview (/admin/tcg-sets); on Journey Together's 190 cards the two agreed to the cent on
 // 2026-12-24 ($1.19 of hits a pack, $78.74 top card):
-//   - a card's price is its main printing — Holofoil, then Normal, then the highest — never a reverse holo;
+//   - a card's price is its main printing — Holofoil, then Normal, then the highest. A reverse holo price is used only
+//     for a card that has no other price (280 of Ascended Heroes' 575 cards come only that way), and the page names the
+//     printing. Such a card never enters the hit average, which the study measured without reverse holos;
 //   - "(… Ball Pattern)" cards are their own rarity, because they come from their own pack slot;
 //   - the hit value is unknown when any rated rarity has no priced card, never a smaller sum.
 // A price more than 14 days older than the set's newest is dropped: the nightly refresh only writes what TCGplayer still
@@ -71,17 +73,18 @@ export function isPlainBoosterPack(name: string): boolean {
 export function buildSetSingles(rows: SingleRow[], rates: RateRow[], pack: PackRow | null): SetSingles {
   const prices = rows.flatMap((r) => (r.tcg_single_prices ?? []).filter((p) => Number(p.market_usd) > 0 && p.priced_on))
   const newest = prices.reduce<string | null>((a, p) => (a == null || (p.priced_on as string) > a ? (p.priced_on as string) : a), null)
-  const rank = (t: string) => (t === "Holofoil" ? 2 : t === "Normal" ? 1 : 0)
+  const reverse = (t: string) => /^reverse/i.test(t)
+  const rank = (t: string) => (t === "Holofoil" ? 2 : t === "Normal" ? 1 : reverse(t) ? -1 : 0)
   const cards = rows.map((r) => {
     const best = (r.tcg_single_prices ?? [])
-      .filter((p) => Number(p.market_usd) > 0 && p.priced_on && newest && day(p.priced_on) >= day(newest) - STALE_DAYS && !/^reverse/i.test(p.sub_type))
+      .filter((p) => Number(p.market_usd) > 0 && p.priced_on && newest && day(p.priced_on) >= day(newest) - STALE_DAYS)
       .sort((a, b) => rank(b.sub_type) - rank(a.sub_type) || Number(b.market_usd) - Number(a.market_usd))[0]
     return { row: r, rarity: rarityOf(r), usd: best ? Number(best.market_usd) : null, printing: best?.sub_type ?? null }
   })
   const priced = cards.filter((c): c is typeof c & { usd: number } => c.usd != null)
   const rated: (SetRate & { avg: number | null })[] = rates
     .map((r) => {
-      const of = cards.filter((c) => c.rarity === r.rarity)
+      const of = cards.filter((c) => c.rarity === r.rarity && !(c.printing && reverse(c.printing)))
       const vals = of.map((c) => c.usd).filter((x): x is number => x != null)
       const avg = vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null
       return { rarity: r.rarity, per_pack: Number(r.per_pack), cards: of.length, priced: vals.length, avg_usd: avg == null ? null : Math.round(avg * 100) / 100, avg }
@@ -162,7 +165,7 @@ const cached = unstable_cache(
     if (r.state === "failed") throw new SinglesReadFailed("set singles")
     return r
   },
-  ["sealed-set-singles-v1"],
+  ["sealed-set-singles-v2"],
   { revalidate: SEALED_CACHE_SECONDS, tags: ["sealed-board"] },
 )
 

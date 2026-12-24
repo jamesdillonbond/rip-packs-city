@@ -14,10 +14,17 @@ const one = (id: string, rarity: string, prices: [string, number | null, string?
 const rate = (rarity: string, per_pack: number): RateRow => ({ rarity, per_pack, source: "TCGplayer Authentication Center study (tcgplayer.com, article 1b9f)", sample_packs: 8000, source_kind: "company_study" })
 
 describe("buildSetSingles", () => {
-  it("prices the main printing: Holofoil, then Normal, then the highest; never a reverse holo", () => {
+  // Re-pinned 2026-12-24 (was "never a reverse holo"): a card that only comes as a reverse holo was called unpriced,
+  // which hid a $2,999.99 Skyridge card and read "295 of 575 cards have a price" on Ascended Heroes.
+  it("prices the main printing: Holofoil, then Normal, then the highest; a reverse holo only when it is the card's one price", () => {
     const d = buildSetSingles([one("a", "Rare", [["Normal", 1], ["Holofoil", 3], ["Reverse Holofoil", 99]]), one("b", "Rare", [["Unlimited Holofoil", 7], ["1st Edition Holofoil", 9]]), one("c", "Rare", [["Reverse Holofoil", 50]])], [], null)
-    expect(d.top.map((t) => [t.single_id, t.market_usd, t.printing])).toEqual([["b", 9, "1st Edition Holofoil"], ["a", 3, "Holofoil"]])
-    expect([d.cards, d.priced]).toEqual([3, 2])
+    expect(d.top.map((t) => [t.single_id, t.market_usd, t.printing])).toEqual([["c", 50, "Reverse Holofoil"], ["b", 9, "1st Edition Holofoil"], ["a", 3, "Holofoil"]])
+    expect([d.cards, d.priced]).toEqual([3, 3])
+  })
+  it("a reverse-holo-only card never enters the hit average or its card count", () => {
+    const d = buildSetSingles([one("a", "Double Rare", [["Holofoil", 2]]), one("r", "Double Rare", [["Reverse Holofoil", 900]])], [rate("Double Rare", 0.5)], null)
+    expect(d.hit_usd).toBe(1)
+    expect(d.rates[0]).toMatchObject({ cards: 1, priced: 1, avg_usd: 2 })
   })
   it("drops a price 15+ days older than the set's newest and keeps one 14 days older", () => {
     const d = buildSetSingles([one("new", "Rare", [["Holofoil", 1]]), one("ok", "Rare", [["Holofoil", 5, "2026-12-09"]]), one("dead", "Rare", [["Holofoil", 500, "2026-12-08"]])], [], null)
