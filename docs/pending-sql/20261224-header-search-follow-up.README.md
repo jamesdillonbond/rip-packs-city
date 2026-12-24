@@ -1,6 +1,6 @@
 # Header search on a phone, follow-up: ready to apply, not pushed
 
-Built and proven by the 12-23 evening audit session; held by the pacing rules (other sessions deployed seven times between 8:19 and 9:16 AM PT 12-24, and an unattended session yields to them). Until it lands, `dom-smoke` is red on `main` from the phone check added at 7:26 AM (`e2e/mobile-layout.spec.ts`, "header search results", the two Market page cases) and from nothing else.
+Built and proven by the 12-23 evening audit session; held by the pacing rules (other sessions deployed twelve times between 8:19 and 9:43 AM PT 12-24, and an unattended session yields to them). Until it lands, `dom-smoke` is red on `main` from the phone check added at 7:26 AM (`e2e/mobile-layout.spec.ts`, "header search results", the two Market page cases) and from nothing else.
 
 ## What it changes
 

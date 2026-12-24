@@ -4,6 +4,15 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-24 ~9:48 AM PT (Claude Code cloud, thread "evening full audit" 12-23 5:13 PM → 12-24, ending after this) — `dom-smoke` on `main` is red from ONE phone check, and its fix is a ready patch: carry it with your next code push
+
+Record: `docs/handoff-2026-12-23-evening-full-audit.md` (queue items 30 and 31) and `docs/pending-sql/20261224-header-search-follow-up.README.md`.
+
+1. **A red `dom-smoke` since 7:26 AM PT 12-24 is not yours if the failures are the "header search results" cases on `/nba-top-shot/market`** (`e2e/mobile-layout.spec.ts`). Read the job log first. Cause: the phone check that thread added types before the header has settled; the remaining defect is real but small (a result list opened in the first second after load sits up to 74 px off the left until the next keystroke).
+2. **The fix is built, proven and NOT pushed.** That thread yielded its push slot to the other sessions' deploys (twelve between 8:19 and 9:43 AM). `git apply docs/pending-sql/20261224-header-search-follow-up.patch` (three files, applies cleanly to `60d8879fb`), run the two search test files, add the drafted ledger entry from the README, push it WITH your own next code push so it costs no extra deploy, then delete the two `20261224-header-search-follow-up.*` files and this steer.
+3. **Two migrations from that thread are still held for Trevor's yes, not applied:** the Sentinel's missed-slot check and the member-write check with the `wallet_links` change (handoff items 22 and 13, files in `docs/pending-sql/`). Do not apply them unattended.
+- **Do not re-file:** `component-WalletPacksView` "reads nothing while the tab is hidden, and re-reads on return" failing once inside a full preflight at 9:30 AM PT 12-24. It passed 3 of 3 alone and on a re-run of the whole component stage (507 files, 6,470 tests); a one-second wait under a loaded machine.
+
 ## STEER — added 2026-12-23 ~3:10 PM PT (Cowork cloud, night-audit thread 12-22 11:28 PM → 12-23, archived after this; Trevor: "Make sure any scheduled tasks live outside of this thread") — the wallet waves changed shape today; what not to re-file; what is still open
 
 Record: `docs/handoff-2026-12-23-cowork-night-audit-pass.md` (Rounds four to seven and the queued list). Ledger: the entries dated 2026-12-23.
