@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 9:51 AM PT — ✅ DOCS — Pinnacle burns lane caught up; the numbers as read, and one date corrected
+
+- **Caught up at 9:50 AM PT**, four ticks after the first (last tick 54 s, `blocks_behind` 0): **28,346 pins** burned since 12-10 by 158 wallets, 7,862 in the last 24 h, 1,468 editions, 28,329 priced ($38,411 at today's FMV). Every burn has a wallet.
+- **Named sales:** Pinnacle sales since 12-10 with no `render_id` fell **772 → 16**; the lane named 751.
+- **Correction:** the burning resumed **12-16 PT** (1,098 that day), not 12-17 as the earlier entry and the roadmap said; those were UTC days. The page's own days are Pacific and were right.
+- **Revert:** docs only.
+
 ### 2026-12-24 · 9:50 AM PT — 📊 artifact + docs (weekly surface QA): Rewards Console footer stops saying the tables are empty; QA checklist knows the Pack Sniper board is retired; privacy footer suffix handed off (Cowork scheduled task, cloud)
 
 - **Artifact refreshed:** `rpc-rewards-console` (RPC Rewards Console, https://claude.ai/artifact/PCpBNJpZ2N1iXnqv7BxkG1, version 2). The footer said "Tables empty until the program goes live"; `points_ledger` holds 564 rows from 25 users (2026-06-05 → 2026-10-04). It now says every section reads live and raffles stay held until official rules ship. Published bytes `cmp`-equal to `docs/cowork-skills/rpc-rewards-console.html` (wrapper stripped). The other 12 dashboards match their repo sources, and every table, view and function they name exists.

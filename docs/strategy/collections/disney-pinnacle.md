@@ -16,9 +16,9 @@ Trevor, 12-24: "continuing to build out features, roadmaps, research, and featur
 | Winnie the Pooh Gingerbread Vol.1 background: lock 15 designs in one finish | to 1-5 9 AM | a row on the set-locks board |
 
 **Measured.**
-- **Burns are real and large.** Pins are destroyed through a burner: `Pinnacle.Withdraw` + `Pinnacle.NFT.ResourceDestroyed` in one transaction. `OpenEditionNFTBurned` never fires. 27,770 pins since 12-10 (46 that day, then from 12-17 on), 1,467 editions, about 7,700 in the last 24 h by 111 wallets. The chain does not say why.
+- **Burns are real and large.** Pins are destroyed through a burner: `Pinnacle.Withdraw` + `Pinnacle.NFT.ResourceDestroyed` in one transaction. `OpenEditionNFTBurned` never fires. 28,346 pins since 12-10 (46 that day, then every day from 12-16 PT), 1,468 editions, 158 wallets, 7,862 in the 24 h to 9:50 AM PT 12-24. The chain does not say why.
 - **Locks are the issuer's record, not the chain's.** The generic NFTLocker has never held a Pinnacle pin (All Day as positive control). Whose pins are locked is not readable; how many copies of a pin are locked is (`atlas_edition_supply.locked`: 6,925 pins, 461 editions).
-- **Unnamed sales.** 741 sales since 12-10 had no `render_id`, mostly $1 pins bought and burned before the holder walk could name them. The burn event carries the edition, so the burns lane names them (fill-only).
+- **Unnamed sales.** 741 sales since 12-10 had no `render_id`, mostly $1 pins bought and burned before the holder walk could name them. The burn event carries the edition, so the burns lane names them (fill-only): 772 → 16 unnamed once it caught up at 9:50 AM PT.
 
 **Shipped 12-24.** Draw closes and off-feed sales on `/insights/drops`; `/insights/pinnacle-set-locks`; lane `pinnacle-burns` + `/insights/pinnacle-burns`; Limited Release in `pinnacle_market_index_daily`; concierge boards `pinnacle_set_locks` and `pinnacle_burns`.
 
@@ -26,7 +26,7 @@ Trevor, 12-24: "continuing to build out features, roadmaps, research, and featur
 1. **The Forge's offers, once it opens.** What a pin is worth in Prisms against its lowest ask is the "Trade In or Sell?" question Top Shot already has a tool for. *Gate:* Disney Pinnacle publishing Prism values. *Falsifier:* values shown only inside a signed-in app; then no tool, only the burn board.
 2. **Did the holiday packs pay?** LE Packs, Collector Packs, Boxes and Chance Packs open from 12-29. Pack Reality picks up a drop when its opens are priced. *Check 12-30:* each of the nine draws has a row or a stated reason.
 3. **Locked supply on the pin page and the squeeze board.** The issuer's per-pin locked count is a true number and changes how many copies can be listed. It is a lock figure, so it needs Trevor's word against the 09-27 "no lock UI" decision (below).
-4. **Name a still-held unnamed pin from the buyer's wallet.** Proven on three pins; worth a lane only if the unnamed count stays above ~100 after the burns lane catches up.
+4. ~~Name a still-held unnamed pin from the buyer's wallet.~~ Not needed: 16 unnamed sales were left after the burns lane caught up. Reopen above ~100.
 5. **Trivia pin.** Watch the monthly pin's floor once the first window pays out (14 runs); a board only if it trades.
 
 ## 2026-12-06 — full audit and QA pass
