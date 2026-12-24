@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 8:49 AM PT — 📝 docs — X big-sale post archived (Mbappe $15,000; scheduled X draft session)
+- `docs/social/posts/2026-12-24/` (README with the posted link + `rpc-big-1.png`), so later runs can see it was posted. Revert: git rm the folder.
+
 ### 2026-12-24 · 8:46 AM PT — 🧹 code — X draft: Panini buyer kdmaiden tagged as @khyattdesai (Trevor confirmed, scheduled X draft session)
 - `X_HANDLES` in `scripts/social/x-draft.mjs` gains `kdmaiden: "khyattdesai"`; `docs/social/x-calendar.md` lists it under the confirmed handles. Text only — the image keeps the marketplace username. Revert: delete the line in both files.
 
