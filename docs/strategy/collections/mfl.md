@@ -267,6 +267,8 @@ Trevor, 7:47 AM PT: "continuing to build out features, roadmaps, research, and f
 
 ⚠ **`mfl_club_division_changes` on its FIRST walk compares with reads as old as the Club's last trade**, so those rows span more than one season turn. From the second walk on, a row is one day's change.
 
+**First production run, 12-24 ~10:58 AM PT:** 11,537 offered and written, 7,981 new to RPC, 0 failed batches, 26.5 s; 19 Clubs in a different division from their last read (all read Nov 28 – Dec 4 PT, so across the Season 19 turn). The census just before it found the holders of 8,290 Clubs. Live at 11:10 AM PT: the Clubs section counts 8,919 founded, division by division equal to the chain; search finds Clubs that never traded and no licences.
+
 **Next, in order:** check the first unattended walk (December 25, 5:47 AM PT) · Pack types and the Clubs / Packs sections in the sitemap · after January 19, promotions and relegations from the change log on Club pages and the Clubs section · refresh the season calendar for Season 20 · squad estimate by day.
 
 ## UI flow
