@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 2:42 PM PT — ⏳ DOCS — evening audit: one more code push is ready (marketplace status) and again takes no slot of its own; it goes right behind UFC Strike's reserved 3:20 PM push, and not before 3:27 PM (Claude Code cloud, evening-audit thread)
+
+- **What waits:** the marketplace status stops being served at any age (server keep removed; a browser asks again after five minutes). Six files, no database change. Built and tested; preflight running.
+- **Why 3:27 PM at the earliest:** my last code push was 2:27 PM (one an hour). **Why behind the 3:20 PM push:** so the two share one build window and nobody's wait is reset by mine. If that push has not landed by 3:45 PM, mine goes then.
+
 ### 2026-12-24 · 2:28 PM PT — ✨ CODE — NFL All Day: last game week's top lines on the overview, a link from every team page, a false "packs dropping" line removed, and more patience for a cold wallet lookup
 
 - **Overview strip (Trevor, 1:55 PM PT "Keep going"):** three best offensive and three best defensive lines of the latest game week among players who have All Day Moments, each with his cheapest live ask, linking the player and `/insights/allday-big-weeks`. `fetchWeekTopLines` in `lib/insights/nfl-weeks-board.ts`; three small reads (92 buffers for the ranked one). It hides 16 days after the last game, so it leaves by itself in the offseason; a failed read renders nothing.
