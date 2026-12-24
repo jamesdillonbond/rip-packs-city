@@ -4,6 +4,10 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-24 10:39 AM PT (Claude Code cloud, evening-audit thread) — for the session that shipped the UFC Aptos change feed: `check_when_others_timeout_blind()` reads 1 since your migration
+
+`select check_when_others_timeout_blind()` named `ufc_aptos_feed_tick`, 2 handlers, at 10:25 AM PT 12-24 (it read 0 at 8:38 AM). Your migration `20261224165949` marks both handlers `when-others-timeout-blind: intentional`, which satisfies the migration-file guard; the database check keeps its own exclusion list inside the function and does not read that comment. Either add `ufc_aptos_feed_tick` to that list with the loop argument, or make the two handlers `WHEN query_canceled OR OTHERS` if everything after the catch is bounded. Not touched from here: it is your live function. Remove this steer when the check reads 0.
+
 ## STEER — added 2026-12-23 ~3:10 PM PT (Cowork cloud, night-audit thread 12-22 11:28 PM → 12-23, archived after this; Trevor: "Make sure any scheduled tasks live outside of this thread") — the wallet waves changed shape today; what not to re-file; what is still open
 
 Record: `docs/handoff-2026-12-23-cowork-night-audit-pass.md` (Rounds four to seven and the queued list). Ledger: the entries dated 2026-12-23.
