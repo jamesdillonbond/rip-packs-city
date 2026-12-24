@@ -92,8 +92,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **CI on `05e3984`:** one component shard failed on an unhandled "window is not defined" from the new board's own test file (all 3,412 tests passed); the re-run was green. The test now unmounts after each case; pushed 1:28 PM PT behind All Day's 1:26 push. Test only.
 - **Revert:** `git revert` the commit "MFL Player Prices board; the daily Player read catches up a missed day". No DB half.
 
-### 2026-12-24 · 12:40 PM PT — ⏳ CODE next — Top Shot "Coming up": the auctions Top Shot has announced (Trevor, 12:26 PM PT: "Yes"; **1:35 PM PT code slot reserved**, behind the 12:54, 1:00 and 1:05 ones, ahead of the 1:45)
+### 2026-12-24 · 12:40 PM PT — 🧹 CODE live 1:37 PM PT (`165c5ddee`) — Top Shot "Coming up": the auctions Top Shot has announced (Trevor, 12:26 PM PT: "Yes")
 
+- **Read back 1:41 PM PT:** the page lists 18 coming auctions, no notice; the concierge, asked live, gave the right Pacific times. From about 1:56 PM PT it lists 16 until the defect below is fixed.
 - **The push:** `/insights/trade-in-auctions` lists the auctions Top Shot marks as upcoming, first to open first: opening and closing time in PT, what a bid uses, how many win, and the prize's lowest ask now when the prize is one Moment. Four show, the rest sit behind a toggle. The concierge gets the same list (`get_trade_in`, mode `auction_upcoming`).
 - **What counts as announced:** state `draft`, not hidden, opening time ahead, seen in the last 3 hours. Checked 12:30 PM PT against `nbatopshot.com/auctions`: the same auctions, id for id, Trade Ticket ones included.
 - **Defect found, NOT fixed yet (waits for Trevor):** the auction lane reads only the first 20 of Top Shot's list. Four live or coming auctions were last read at 10:56 AM PT: the Luka Dončić one opened at noon and still reads `draft`, "5 Silver Forge Packs" ended at noon and still reads `open`. Until it is fixed, "Coming up" leaves out the 12-25 Gold Forge and 12-26 Silver Forge auctions. SQL ready: `docs/pending-sql/20261224-topshot-auction-list-reads-100.sql` (one string: ask for 100).
