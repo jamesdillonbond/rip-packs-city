@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 1:47 PM PT — ⏳ DOCS — evening audit: one code push is ready and takes no slot of its own; it goes right behind the next reserved code push, UFC Strike's at 2:15 PM (Claude Code cloud, evening-audit thread)
+
+- **What is waiting (preflight exit 0 at 1:42 PM):** Panini racing and WWE pages say Driver / Superstar where they said Player, and a fix to my own 1:04 PM pack summary, which would answer an error to the first Analytics visitor after a quiet hour (not hit so far: other sessions' deploys have refreshed its kept answer inside the hour).
+- **Why not at 2:04 PM,** an hour after my last push: it would land inside the 30 minutes before the 2:15 PM slot reserved below. Pushed within a minute or two of that push instead, the two share one build and one cold cache.
+- **If that push has not landed by 2:30 PM** (the Ballerz code push at 1:46 PM may move it), mine waits and goes right behind the 2:45 PM Pinnacle push the same way; it does not go between the two. If neither has landed by 3:15 PM it goes then.
+- No code, database or schedule change in this entry.
+
 ### 2026-12-24 · 1:35 PM PT — 🗄 DB live, ⏳ CODE next — Pinnacle: what the burning did to the $1 pins, one-of-ones nobody has pulled, and what a Collector Box holds (Trevor, 1:25 PM PT: "Keep going"; **2:45 PM PT code slot reserved**, behind 1:35, 1:45 and 2:15)
 
 - **DB, live 1:28 PM PT:** `20261224212847`, read-only function `get_pinnacle_burn_market()`, service role only, ~210 ms. Test `supabase/tests/get_pinnacle_burn_market.sql`. Nothing reads it until the code lands.
