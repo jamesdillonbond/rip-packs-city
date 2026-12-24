@@ -158,7 +158,7 @@ import { ALLOWED_ORIGINS } from "@/lib/allowed-origins";
 import { lookupUiField } from "@/lib/concierge/ui-field-dictionary";
 import { ownLookup } from "@/lib/safe-lookup";
 import { isAllDaySlug, allDayNotApplicable, readAllDayHotFloorsForConcierge, readAllDayBadgesForConcierge, readAllDaySetCompletionForConcierge, ALLDAY_NEEDS_FLOW_WALLET, isFlowAddress } from "@/lib/concierge/allday-boards";
-import { resolveCandyWallet, CANDY_NEEDS_SOLANA_WALLET, CANDY_COLLECTION_UUID, readCandySetCompletionForConcierge, readCandyPackMarketForConcierge, readCandySpecialSerialsForConcierge, readCandyDealsForConcierge, candyNotApplicable } from "@/lib/concierge/candy-boards";
+import { resolveCandyWallet, CANDY_NEEDS_SOLANA_WALLET, CANDY_COLLECTION_UUID, readCandySetCompletionForConcierge, readCandyPackMarketForConcierge, readCandySealedPacksForConcierge, readCandySpecialSerialsForConcierge, readCandyDealsForConcierge, candyNotApplicable } from "@/lib/concierge/candy-boards";
 import { readPaniniBreakdownForConcierge, readPaniniQuirkySerialsForConcierge, readPaniniSetCompletionForConcierge, readPaniniCollectionForConcierge, readPaniniDealsForConcierge, readPaniniPackMarketForConcierge, readPaniniPremiumsForConcierge, readPaniniTeamForConcierge, readPaniniChecklistToolForConcierge, readPaniniRookiesForConcierge, readPaniniNewestProductsForConcierge,
   readPaniniAutographsForConcierge,
   readPaniniScarcerForConcierge } from "@/lib/concierge/panini-boards";
@@ -3317,11 +3317,14 @@ async function executeToolInner(
           p_limit: typeof toolInput.limit === "number" ? Math.min(Math.max(1, toolInput.limit), 25) : 10,
         });
         if (bdCErr) return JSON.stringify({ status: "error", message: safeApiError(bdCErr).error });
+        // 2026-12-24: sealed packs are not cards, so the breakdown never holds them. A failed read is said.
+        const sealedC = groupByC || playerC || toolInput.team || toolInput.set || toolInput.tier || toolInput.badge ? undefined : await readCandySealedPacksForConcierge(supabase, cw.wallet);
         return JSON.stringify({
           ...bdC,
           collection: "candy-mlb",
           wallet: cw.wallet,
           name_input: cw.via === "sns" ? cw.typed : null,
+          ...(sealedC === undefined ? {} : { sealed_packs: sealedC }),
           note: "Candy MLB (Solana): counts/FMV cover EVERY Candy card this wallet holds in RPC's daily on-chain census (a listed card counts for its seller). The Rainbow colours are LEGENDARY printings of five players. groups[] is ordered by card count.",
         });
       }

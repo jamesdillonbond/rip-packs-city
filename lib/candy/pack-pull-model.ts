@@ -239,7 +239,7 @@ export function perPackLabel(perPack: number): string {
   if (!(perPack > 0)) return "—"
   if (perPack >= 1) return `${perPack.toFixed(1)} a pack`
   const n = 1 / perPack
-  return `1 in ${n >= 10 ? Math.round(n) : n.toFixed(1)} packs`
+  return `1 in ${n >= 10 ? Math.round(n).toLocaleString("en-US") : n.toFixed(1)} packs`
 }
 
 /** One pack's pull value with its market, as the Packs tab, the set page and the concierge read it. */

@@ -41,6 +41,7 @@ vi.mock("@/lib/chains/solana/normalize", () => ({
   CANDY_MLB_UUID: "c1",
   isBurnt: (a: any) => a.kind === "burnt",
   isPack: (a: any) => a.kind === "pack",
+  normalizePack: (a: any) => ({ token_mint: a.id, owner: "DAS-OWNER", name: a.name ?? null, serial_number: null, pack_supply: null }),
   normalizeEdition: (a: any) => ({ external_id: a.ed ?? "k", collection_id: "c1", name: a.ed ?? "k" }),
   normalizeSerial: (a: any) => ({ moment_id: a.id, wallet_address: "DAS-OWNER", collection_id: "c1", edition_key: "k", serial_number: 1, image_url: null }),
 }))
@@ -157,7 +158,7 @@ describe("refreshCandyWallet", () => {
     state.pages = [[
       { id: "a", candy: true },
       { id: "b", candy: true, kind: "burnt" },
-      { id: "c", candy: true, kind: "pack" },
+      { id: "c", candy: true, kind: "pack", grouping: [{ group_key: "collection", group_value: "ASG" }] },
       { id: "d", candy: false },
     ]]
     const r = await refreshCandyWallet(db(), W, { retire: true })
@@ -174,6 +175,23 @@ describe("refreshCandyWallet", () => {
     expect(state.rpcs.find((x) => x.name === "purge_candy_wmc_ghost_rows_for")!.args).toEqual({ p_moment_ids: ["a"] })
     expect(r.retired).toBe(3)
     expect(r.ghosts_purged).toBe(2)
+    // 2026-12-24: the pack is filed under the queried wallet, and a whole read may drop the packs it did not see.
+    const noted = state.rpcs.find((x) => x.name === "candy_note_sealed_packs")!.args
+    expect(noted.p_rows).toEqual([{ token_mint: "c", pack_collection: "ASG", owner: W, name: null, serial_number: null, pack_supply: null }])
+    expect(noted.p_wallet).toBe(W)
+    expect(r.sealed_packs).toBe(1)
+  })
+
+  it("a walk that could not name every asset, or did not finish, never drops a sealed pack", async () => {
+    ;(state as any).rowsUnderWallet = []
+    ;(state as any).hydrateFails = ["u"]
+    state.pages = [[{ id: "u", candy: true, bare: true, realKind: "pack" }, { id: "c", candy: true, kind: "pack", grouping: [{ group_key: "collection", group_value: "ASG" }] }]]
+    await refreshCandyWallet(db(), W, { retire: true })
+    expect(state.rpcs.find((x) => x.name === "candy_note_sealed_packs")!.args.p_wallet).toBeNull()
+    state.rpcs = []
+    state.ownerThrows = true
+    await refreshCandyWallet(db(), W, { retire: true })
+    expect(state.rpcs.map((x) => x.name)).not.toContain("candy_note_sealed_packs")
   })
 
   it("a wallet that holds no Candy cards is a COMPLETE walk that retires its old rows (it sold everything)", async () => {

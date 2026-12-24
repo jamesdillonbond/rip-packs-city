@@ -35,6 +35,8 @@ import { fmtMult, isPremiumShown } from "@/lib/entity-parallel-tier-format"
 import { fetchCandyRarityLabel, nativeRarityChipText } from "@/lib/candy/edition-rarity-label"
 import { fetchCandyMarketHistory, fetchCandyScarcityRow } from "@/lib/candy/edition-market-history"
 import CandyMarketHistory from "@/components/entity/CandyMarketHistory"
+import { candyCardPack } from "@/lib/candy/pack-odds"
+import { perPackLabel } from "@/lib/candy/pack-pull-model"
 import { readEditionOfficialValue, readEditionTradeInBid, tradeInSectionShows } from "@/lib/insights/trade-in-bid-edition"
 import TradeInOfficialValue from "@/components/entity/TradeInOfficialValue"
 import HideAfter from "@/components/ui/HideAfter"
@@ -1866,6 +1868,7 @@ async function EditionBottomSections({
   // H5: only render pack tiles that resolved a real title. Some All Day dist_ids
   // have no matching pack_distributions row, so get_edition_in_packs returns
   // pack_title=NULL and the card would render a bare "Pack" placeholder.
+  const candyPack = collection === "candy-mlb" ? candyCardPack(detail.set_slug, detail.circulation_count) : null
   const namedPacks = packs.filter(p => typeof p.pack_title === "string" && p.pack_title.trim().length > 0)
 
   return (
@@ -2007,6 +2010,38 @@ async function EditionBottomSections({
               </Link>
             ))}
           </div>
+        </Section>
+      )}
+
+      {/* Candy (2026-12-24): the one sealed pack a card comes from, for the packs whose contents Candy published. */}
+      {candyPack && (
+        <Section title="Found in These Packs">
+          <div className="rpc-cp-tiles" data-testid="candy-card-pack">
+            <div className="rpc-cp-tile">
+              <div className="rpc-cp-label">Odds</div>
+              <div className="rpc-cp-value">{perPackLabel(candyPack.perPack)}</div>
+              <div className="rpc-cp-sub">
+                {fmtCount(detail.circulation_count)} copies across {fmtCount(candyPack.packs)} packs
+              </div>
+            </div>
+            <div className="rpc-cp-tile">
+              <div className="rpc-cp-label">Pack</div>
+              <div style={{ marginTop: 4, fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15, lineHeight: 1.25 }}>
+                <Link prefetch={false} href={`/${collection}/set/${candyPack.setSlug}`} style={{ color: "var(--rpc-text-primary)" }}>
+                  {candyPack.name}
+                </Link>
+              </div>
+              <div className="rpc-cp-sub">
+                {candyPack.slots} cards, {fmtUsd(candyPack.priceUsd)} from Candy
+              </div>
+            </div>
+          </div>
+          <p className="rpc-cp-note">
+            Copies minted divided by packs made, so it is the average over every pack, opened or not.{" "}
+            <Link prefetch={false} href={`/${collection}/packs`} style={{ color: "var(--rpc-red-text)" }}>
+              See what sealed packs sell for
+            </Link>
+          </p>
         </Section>
       )}
 

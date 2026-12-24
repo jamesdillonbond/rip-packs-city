@@ -266,9 +266,17 @@ describe("GET /api/candy-pack-market — Magic Eden links", () => {
       state.candy_pack_sales_by_product = { data: [row({}), row({ pack_collection: "base", product_name: "2026 MLB Base Series ICONs", registry_key: "base26", property_slug: "mlb" }), row({ pack_collection: "c3", product_name: null })], error: null }
       state.candy_pack_sales = { data: null, error: null, count: 40 }
       const { json } = await body()
-      expect(json.other_products).toEqual([{ name: "Batman (1940-2011) #181", brandSlug: "dc", salesAll: 12, sales30d: 3, median30dUsd: 19.54, lastSaleAt: "2026-12-05T02:25:37Z", lastSaleUsd: 19.54, asks: null, lowestAskUsd: null, asksCheckedAt: null }])
+      expect(json.other_products).toEqual([{ name: "Batman (1940-2011) #181", brandSlug: "dc", salesAll: 12, sales30d: 3, median30dUsd: 19.54, lastSaleAt: "2026-12-05T02:25:37Z", lastSaleUsd: 19.54, asks: null, lowestAskUsd: null, asksCheckedAt: null, sealed: null }])
       expect(json.other_products_error).toBe(false)
       expect(json.other_products_pending).toBe(40)
+    })
+
+    it("packs still sealed: a counted product carries its count, an uncounted or unread one null, never 0", async () => {
+      state.candy_pack_sales_by_product = { data: [row({}), row({ pack_collection: "c2", product_name: "Other" })], error: null }
+      state.candy_sealed_pack_supply = { data: [{ pack_collection: "c1", sealed: 311 }], error: null }
+      expect((await body()).json.other_products.map((p: any) => p.sealed)).toEqual([311, null])
+      state.candy_sealed_pack_supply = { data: null, error: { message: "boom" } }
+      expect((await body()).json.other_products.map((p: any) => p.sealed)).toEqual([null, null])
     })
 
     it("a failed read is null + the error flag, never an empty list; the Base pack's own figures still answer", async () => {

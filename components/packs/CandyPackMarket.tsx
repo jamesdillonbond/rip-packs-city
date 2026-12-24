@@ -17,6 +17,7 @@ import Link from "next/link"
 import { getOwnerKeyForChain, ownerKeyMatchesChain } from "@/lib/owner-key"
 import MomentMedia from "@/components/MomentMedia"
 import CandyPackSniper from "@/components/packs/CandyPackSniper"
+import CandySealedPacks from "@/components/candy/CandySealedPacks"
 import CandyPackPull from "@/components/candy/CandyPackPull"
 import type { CandyPackPullView } from "@/lib/candy/pack-pull-model"
 import { GOLD_AUCTIONS_READ_ON, GOLD_AUCTIONS_SOURCE, GOLD_LAUNCH_FINAL, GOLD_PACK_AUCTIONS } from "@/lib/candy/gold-pack-auctions"
@@ -63,7 +64,7 @@ interface PackMarketResponse {
   asks_error: boolean
   sales: { serial: number | null; priceUsd: number | null; priceSol: number | null; marketplace: string | null; soldAt: string | null }[] | null
   /** Sealed packs of Candy's other products with recorded sales (2026-12-06). null = the read failed. */
-  other_products?: { name: string; brandSlug: string | null; salesAll: number | null; sales30d: number | null; median30dUsd: number | null; lastSaleAt: string | null; lastSaleUsd: number | null; asks?: number | null; lowestAskUsd?: number | null; asksCheckedAt?: string | null }[] | null
+  other_products?: { name: string; brandSlug: string | null; salesAll: number | null; sales30d: number | null; median30dUsd: number | null; lastSaleAt: string | null; lastSaleUsd: number | null; asks?: number | null; lowestAskUsd?: number | null; asksCheckedAt?: string | null; /** Packs still sealed, any holder; null = not counted (yet). */ sealed?: number | null }[] | null
   other_products_asks_error?: boolean
   /** Recorded pack sales not matched to a product yet; null = that count could not be read. */
   other_products_pending?: number | null
@@ -195,6 +196,8 @@ export default function CandyPackMarket() {
 
   const { product, supply, market, ev } = data
   const soldOut7d = market.sales7d === 0
+  // The column appears once RPC has counted a product's packs (three days after tracking began, 2026-12-24); no count, no column.
+  const showSealed = (data.other_products ?? []).some((p) => p.sealed != null)
 
   return (
     <div>
@@ -426,6 +429,7 @@ export default function CandyPackMarket() {
                     <th scope="col" style={th}>Last sale</th>
                     <th scope="col" style={th}>Median, 30 days</th>
                     <th scope="col" style={th}>Sales recorded</th>
+                    {showSealed ? <th scope="col" style={th}>Still sealed</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -452,6 +456,7 @@ export default function CandyPackMarket() {
                       <td style={td}>{usd(p.lastSaleUsd)} · {ptDate(p.lastSaleAt)}</td>
                       <td style={td}>{p.sales30d ? `${usd(p.median30dUsd)} · ${count(p.sales30d)} sale${p.sales30d === 1 ? "" : "s"}` : "no sale in 30 days"}</td>
                       <td style={td}>{count(p.salesAll)}</td>
+                      {showSealed ? <td style={td}>{p.sealed == null ? "—" : count(p.sealed)}</td> : null}
                     </tr>
                   ))}
                 </tbody>
@@ -510,15 +515,9 @@ export default function CandyPackMarket() {
         {data.owned_error ? (
           <Note>{data.owned_error}</Note>
         ) : data.owned ? (
-          <Note>
-            {data.owned.count === 0
-              ? "This wallet holds no sealed Candy packs."
-              : `This wallet holds ${count(data.owned.count)} sealed pack${data.owned.count === 1 ? "" : "s"}${
-                  data.owned.listed ? ` (${count(data.owned.listed)} listed for sale)` : ""
-                }${
-                  data.owned.serials.length ? `: ${data.owned.serials.slice(0, 30).map((n) => `#${n}`).join(", ")}${data.owned.serials.length > 30 ? "…" : ""}` : ""
-                }.`}
-          </Note>
+          // 2026-12-24: every Candy product. The read above covers the Base Series pack only, so its zero used to say
+          // "holds no sealed Candy packs" to a wallet full of All-Star Game packs.
+          <CandySealedPacks wallet={data.owned.wallet} />
         ) : (
           <Note>Load a Solana wallet on the Binder tab to see your sealed packs here.</Note>
         )}

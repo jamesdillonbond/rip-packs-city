@@ -34,6 +34,7 @@
 
 import { getAssetsByGroupCursor, type DasAsset } from "@/lib/chains/solana/das"
 import { attributeEscrowHeldToSellers } from "@/lib/chains/solana/escrow"
+import { noteSealedPacks, sealedPackRows } from "@/lib/candy/sealed-packs"
 import { CANDY_MLB_UUID, isBurnt, isPack, normalizeEdition, normalizeSerial, serialFromName } from "@/lib/chains/solana/normalize"
 import { editionGroupKey, failureClass, hydrateFromJsonUri, isUnhydrated } from "@/lib/chains/solana/hydrate"
 import { candySetForAsset } from "@/lib/chains/solana/candy-sets"
@@ -204,6 +205,11 @@ export interface CollectionsCensusResult {
   not_attempted: number
   escrow_remapped: number
   ghosts_purged: number | null
+  /** 2026-12-24: sealed packs this run read, the rows written or removed in candy_sealed_packs, and the last failure. */
+  sealed_packs_seen: number
+  sealed_packs_written: number
+  sealed_packs_removed: number
+  sealed_packs_error: string | null
   error: string | null
 }
 
@@ -290,7 +296,7 @@ export async function runCollectionsCensus(
   const out: CollectionsCensusResult = {
     ok: false, collections: [], pages: 0, cards: 0, wmc_inserted: 0, editions_inserted: 0,
     hydrated_fetched: 0, hydrated_reused: 0, unhydrated_skipped: 0, wmc_repointed: 0, wmc_serial_filled: 0, wmc_touched: 0, wmc_touch_errors: 0, listings_repointed: 0, offers_repointed: 0, sales_repointed: 0, split_rechecked: 0, editions_filled: 0, wmc_retired: 0, wmc_noncard_retired: 0, hydrate_fail_reasons: {}, hydrate_fetches: 0, hydrate_unverified_groups: 0, hydrate_rate_limit_retries: 0, hydrate_min_concurrency: null, hydrate_max_gap_ms: 0, unhydrated_sample: [],
-    completed: 0, skipped_fresh: 0, not_attempted: 0, escrow_remapped: 0, ghosts_purged: null, error: null,
+    completed: 0, skipped_fresh: 0, not_attempted: 0, escrow_remapped: 0, ghosts_purged: null, sealed_packs_seen: 0, sealed_packs_written: 0, sealed_packs_removed: 0, sealed_packs_error: null, error: null,
   }
 
   const catalog = await loadCandyCollections(db)
@@ -487,6 +493,14 @@ export async function runCollectionsCensus(
       const nonCardIds = [...ready, ...fetched.hydrated]
         .filter((a) => a.id && (isPack(a) || isBurnt(a)) && ex.rows.has(a.id))
         .map((a) => a.id)
+      // SEALED PACKS (2026-12-24): filed under the wallet the chain names, every product. A failed write is recorded
+      // on the run and never stops the card walk; the next walk writes the same packs again.
+      const packRows = sealedPackRows([...ready, ...fetched.hydrated])
+      const noted = await noteSealedPacks(db, packRows, { gone: items.filter((a) => a.id && isBurnt(a)).map((a) => a.id), seenAt: new Date(now()).toISOString() })
+      out.sealed_packs_seen += packRows.length
+      out.sealed_packs_written += noted.written
+      out.sealed_packs_removed += noted.removed
+      if (noted.error) out.sealed_packs_error = noted.error
       // Editions: insert-only, deduped within the page.
       const eds = new Map<string, Record<string, unknown>>()
       for (const a of cards) {

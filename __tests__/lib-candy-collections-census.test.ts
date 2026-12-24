@@ -56,6 +56,7 @@ vi.mock("@/lib/chains/solana/normalize", async (importOriginal) => ({
   isBurnt: (a: any) => a.kind === "burnt",
   isPack: (a: any) => a.kind === "pack",
   CANDY_MLB_UUID: "c1",
+  normalizePack: (a: any) => ({ token_mint: a.id, owner: a.owner ?? null, name: a.name ?? null, serial_number: null, pack_supply: null }),
   normalizeEdition: (a: any) => ({ external_id: "ed-" + a.ed, collection_id: "c1", player_name: "Seth Brown", team_name: "Athletics", set_name: "2022 Leadoff ICONs", tier: "COMMON", circulation_count: 850, thumbnail_url: a.noThumb ? null : (state as any).thumb }),
   normalizeSerial: (a: any) => ({ moment_id: a.id, wallet_address: a.owner, collection_id: "c1", edition_key: "ed-" + a.ed, serial_number: 1, image_url: null }),
 }))
@@ -297,8 +298,9 @@ describe("runCollectionsCensus", () => {
     expect(last.last_census_clean_walk_started_at).toBe(began)
     // The ghost purge is SCOPED to the moments this run inserted — never the unscoped
     // whole-collection rank that timed out at 120 s on 1.4M rows.
-    expect(state.rpcs).toEqual(["purge_candy_wmc_ghost_rows_for"])
-    expect(new Set(state.rpcArgs[0].p_moment_ids)).toEqual(new Set([...full(1000, "p1-"), ...full(3, "p2-")].map((x) => x.id)))
+    const purge = state.rpcs.filter((n) => n !== "candy_note_sealed_packs")
+    expect(purge).toEqual(["purge_candy_wmc_ghost_rows_for"])
+    expect(new Set(state.rpcArgs[state.rpcs.indexOf(purge[0])].p_moment_ids)).toEqual(new Set([...full(1000, "p1-"), ...full(3, "p2-")].map((x) => x.id)))
     // Holdings are born labelled — never left for a whole-collection denorm.
     expect(state.wmcUpserts[0].rows[0]).toMatchObject({ tier: "COMMON", player_name: "Seth Brown", set_name: "2022 Leadoff ICONs", mint_count: 850, team_name: "Athletics" })
   })
@@ -956,7 +958,7 @@ describe("runCollectionsCensus", () => {
   it("retires the holdings rows of assets the walk SAW as packs or burnt — and only those", async () => {
     state.queue = [{ address: "A", name: "Overdrive", edition_prefix: "c:od", census_page: 1, census_walk_started_at: null }]
     state.pages.A = [[
-      { id: "pk1", owner: "W1", ed: "a", kind: "pack" },
+      { id: "pk1", owner: "W1", ed: "a", kind: "pack", grouping: [{ group_key: "collection", group_value: "A" }] },
       { id: "bt1", owner: "W2", ed: "a", kind: "burnt" },
       { id: "pk2", owner: "W3", ed: "a", kind: "pack" }, // no row held → nothing to retire
       { id: "c1", owner: "W4", ed: "a" },
@@ -973,6 +975,24 @@ describe("runCollectionsCensus", () => {
     expect(r.wmc_noncard_retired).toBe(2)
     expect((state as any).deleted.map((x: any) => x.moment_id).sort()).toEqual(["bt1", "pk1"])
     expect(state.existingWmc.map((x) => x.moment_id)).toEqual(expect.arrayContaining(["c1", "u1"]))
+    // 2026-12-24: the pack is filed under its holder, the burnt one named as gone, the unread one neither.
+    const i = state.rpcs.indexOf("candy_note_sealed_packs")
+    expect(state.rpcArgs[i].p_rows.map((x: any) => [x.token_mint, x.pack_collection, x.owner])).toEqual([["pk1", "A", "W1"]])
+    expect(state.rpcArgs[i].p_gone).toEqual(["bt1"])
+    expect(state.rpcArgs[i].p_wallet).toBeNull()
+    expect(r.sealed_packs_seen).toBe(1)
+    expect(r.sealed_packs_error).toBeNull()
+  })
+  it("a failed sealed-pack write is recorded on the run and does not stop the card walk", async () => {
+    state.queue = [{ address: "A", name: "A", edition_prefix: "c:a", census_page: 1, census_walk_started_at: null }]
+    state.pages.A = [[{ id: "pk1", owner: "W1", ed: "a", kind: "pack", grouping: [{ group_key: "collection", group_value: "A" }] }, { id: "c1", owner: "W4", ed: "a" }]]
+    const d = db()
+    const rpc = d.rpc
+    d.rpc = async (name: string, args: any) => (name === "candy_note_sealed_packs" ? { data: null, error: { message: "lock timeout" } } : rpc(name, args))
+    const r = await runCollectionsCensus(d, { budgetMs: 60_000 })
+    expect(r.sealed_packs_error).toBe("lock timeout")
+    expect(r.sealed_packs_written).toBe(0)
+    expect(r.cards).toBeGreaterThan(0)
   })
 
   // 2026-11-12: 263 historical offers kept 43 emptied #246 editions "referenced" — offers follow their card too.

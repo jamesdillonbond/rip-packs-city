@@ -25,6 +25,7 @@
 //     routes return is dropped here before it reaches the model.
 //   · RPC is read-only: links to the tabs and to Magic Eden; never an offer to buy.
 
+import { toWalletSealedPacks } from "@/lib/candy/wallet-sealed-packs"
 import { isSolanaAddress } from "@/lib/address"
 import { parseSnsName, resolveSnsName } from "@/lib/chains/solana/sns"
 import { resolvePlayerName, singleRetryLabel } from "@/lib/concierge/player-identity"
@@ -232,6 +233,26 @@ export async function readCandyPackMarketForConcierge(base: string, fetchImpl: t
       packs_tab_url: `${base}/${CANDY_URL_SLUG}/packs`,
       note: "RPC is read-only — link the Packs tab; never offer to buy.",
     })
+  } catch {
+    return failed
+  }
+}
+
+// ── A wallet's sealed packs (get_candy_wallet_sealed_packs, 2026-12-24) ─────
+
+/** Every Candy product. Not counted in the wallet's cards or value; the note says so. */
+export async function readCandySealedPacksForConcierge(db: Db, wallet: string): Promise<Record<string, unknown>> {
+  const failed = { status: "error", message: "The sealed-pack read failed. Say the check failed; never say this wallet has no sealed packs." }
+  try {
+    const { data, error } = await db.rpc("get_candy_wallet_sealed_packs", { p_wallet: wallet })
+    const packs = error ? null : toWalletSealedPacks(data)
+    if (!packs) return failed
+    return {
+      status: "ok",
+      packs: packs.packs,
+      products: packs.products.slice(0, 25).map((p) => ({ pack: p.name, held: p.packs, listed_for_sale: p.listed, lowest_confirmed_ask_usd: p.lowestAskUsd, last_sale_usd: p.lastSaleUsd })),
+      note: "Sealed Candy packs RPC has seen in this wallet, separate from its card count and value. 0 means RPC has seen none, not that none exist: a pack that arrived in the last day or two may not show until the wallet is opened on the Binder.",
+    }
   } catch {
     return failed
   }

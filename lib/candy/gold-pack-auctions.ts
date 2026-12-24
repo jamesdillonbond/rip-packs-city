@@ -4,6 +4,9 @@
 // that trades about once a month outside Candy. Copied by hand from Candy's drops page, which lists every closed
 // auction with its winning bid; `GOLD_AUCTIONS_READ_ON` is shown to the reader, so an old list says it is old.
 //
+// By hand ON PURPOSE: candy.io's terms (section 11, effective 2026-11-30) bar bots, scripts and scraping tools without
+// Candy Digital's written permission, so no job may read this page (docs/strategy/collections/candy-mlb.md, 12-24).
+//
 // To extend: read https://drops.candy.io/, add the closed auctions on top, move the date. Only CLOSED auctions with a
 // winning bid belong here; a current bid is not a price.
 //

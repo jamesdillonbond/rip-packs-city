@@ -38,6 +38,7 @@ import WalletFollowButton from "@/components/profile/WalletFollowButton"
 import CollectionRecentSales from "@/components/collection/CollectionRecentSales"
 import { collectionViewStorageKey, legacySharedFilterKey, SCOPED_VIEW_FIELDS, type ViewField } from "@/lib/collection-view-storage"
 import DealWatchCapture from "@/components/DealWatchCapture"
+import CandySealedPacks from "@/components/candy/CandySealedPacks"
 import { LeagueSplitStrip } from "@/components/dashboard/LeagueSplitLine"
 import { useMobile } from "@/components/collection/use-mobile"
 import {
@@ -1936,6 +1937,8 @@ function WalletMomentsBody() {
         {error ? <div role="status" aria-live="polite" className="mb-4 rounded-lg border border-red-800 bg-red-950 p-3 text-red-300 text-sm">{error}</div> : null}
         {/* 2026-11-26: Candy is nine brands — what this wallet holds of each; a chip filters the Binder to it. */}
         {collectionSlug === "candy-mlb" && !error && isValidAddressForChain(activeWallet, "solana") ? <LeagueSplitStrip publisher="candy" owner={activeWallet} collection={collectionSlug} selected={candyBrand} onSelect={pickCandyBrand} /> : null}
+        {/* 2026-12-24: sealed packs are not cards, so the Binder never showed them. Read after the live wallet read, which files them. */}
+        {collectionSlug === "candy-mlb" && hasSearched && !loading && !error && isValidAddressForChain(activeWallet, "solana") ? <CandySealedPacks wallet={activeWallet} quiet /> : null}
         {candyLiveNote && !error ? <div role="status" aria-live="polite" className="mb-4 rounded-lg border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-3 text-sm text-[color:var(--rpc-text-secondary)]" data-testid="candy-live-note">{candyLiveNote}</div> : null}
         {candyOtherNote && !error ? <div role="status" aria-live="polite" className="mb-4 rounded-lg border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-3 text-sm text-[color:var(--rpc-text-secondary)]" data-testid="candy-other-note">{candyOtherNote}</div> : null}
         {chainReadNote && !error ? <div role="status" aria-live="polite" className="mb-4 rounded-lg border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-3 text-sm text-[color:var(--rpc-text-secondary)]" data-testid="binder-chain-read-note">{chainReadNote}</div> : null}

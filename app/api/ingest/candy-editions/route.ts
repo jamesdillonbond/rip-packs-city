@@ -18,6 +18,7 @@ import { failureClass, hydrateFromJsonUri, isUnhydrated } from "@/lib/chains/sol
 import { attributeEscrowHeldToSellers } from "@/lib/chains/solana/escrow"
 import { CANDY_SETS } from "@/lib/chains/solana/candy-sets"
 import { findSeenUnchanged, touchSeenUnchanged } from "@/lib/candy/seen-unchanged"
+import { noteSealedPacks, sealedPackRows } from "@/lib/candy/sealed-packs"
 import {
   CANDY_MLB_SLUG,
   candyDiscoveryReady,
@@ -238,6 +239,8 @@ async function handleIngest(req: NextRequest) {
     // write is non-fatal to the WALK (later chunks and tables still run) but it
     // is not a success — the run row now says so, naming the table.
     const writeErrors: string[] = []
+    let sealedPacksSeen = 0
+    let sealedPacksWritten = 0
     // wmc chunks retried on a row-lock timeout/deadlock, and how many then landed.
     const wmcLockRetry = newLockRetryBudget()
     // DISTINCT catalog counts. editionsWritten/serialsWritten below are
@@ -349,6 +352,14 @@ async function handleIngest(req: NextRequest) {
           }
           return true
         })
+
+        // 2026-12-24: every set's sealed packs, by wallet (candy_sealed_packs). candy_packs below stays the Base
+        // Series pack's own inventory. A failed write is a rejected write on this run, like the others.
+        const sealedRows = sealedPackRows(pageAssets)
+        const noted = await noteSealedPacks(supabaseAdmin, sealedRows, { gone: pageAssets.filter((a) => a.id && isBurnt(a)).map((a) => a.id), seenAt: new Date().toISOString() })
+        sealedPacksSeen += sealedRows.length
+        sealedPacksWritten += noted.written
+        if (noted.error) writeErrors.push(`candy_sealed_packs: ${noted.error}`)
 
         // Sealed-pack inventory. The DAS walk already paid for these assets and
         // used to throw them away, so this is a free feed for candy_pack_market.
@@ -553,6 +564,8 @@ async function handleIngest(req: NextRequest) {
         wmc_lock_recovered: wmcLockRetry.recovered,
         sets: perSet,
         other_set_packs_skipped: otherSetPacksSkipped,
+        sealed_packs_seen: sealedPacksSeen,
+        sealed_packs_written: sealedPacksWritten,
         catalog_link: linkResult,
         catalog_link_error: linkError,
         duration_ms: Date.now() - startedMs,

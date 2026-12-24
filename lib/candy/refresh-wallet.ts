@@ -36,6 +36,7 @@ import { hydrateFromJsonUri, isUnhydrated } from "@/lib/chains/solana/hydrate"
 import { isCandySetAsset, CANDY_COLLECTION_AUTHORITIES } from "@/lib/chains/solana/candy-sets"
 import { loadCandyCollections } from "@/lib/candy/collections"
 import { purgeCandyGhostsFor } from "@/lib/candy/ghost-purge"
+import { noteSealedPacks, sealedPackRows, type SealedPackRow } from "@/lib/candy/sealed-packs"
 
 // 2026-12-09: a 500-row upsert of held cards measured 2.3 s warm and 11.2 s cold (EXPLAIN ANALYZE, rolled
 // back): ~2,000-2,800 random index-page READS per chunk — 22 indexes, 3.5 % HOT updates — so the walk is
@@ -120,6 +121,9 @@ export interface CandyWalletRefreshResult {
    * (/api/candy-set-progress reads it). Null when it was written or not attempted.
    */
   clean_walk_stamp_error: string | null
+  /** 2026-12-24: sealed packs of any Candy product this wallet holds (candy_sealed_packs), and that write's failure. */
+  sealed_packs: number
+  sealed_packs_error: string | null
 }
 
 export async function refreshCandyWallet(
@@ -156,6 +160,8 @@ export async function refreshCandyWallet(
     ghosts_purged: null,
     retire_error: null,
     clean_walk_stamp_error: null,
+    sealed_packs: 0,
+    sealed_packs_error: null,
   }
   // Every catalogued Candy collection (candy_collections), registered with the normalizer
   // before the walk so a wallet's 2021–2025 ICONs, DC, pins… are written, not just counted.
@@ -236,6 +242,7 @@ export async function refreshCandyWallet(
 
   // 1. Owner walk. The next page is requested while this one is written (prefetch); it is only ever
   // requested AFTER the page before it answered, so the one-source-per-walk rule in das.ts still holds.
+  const sealed: SealedPackRow[] = []
   type OwnerPage = Awaited<ReturnType<typeof getAssetsByOwner>>
   let prefetch: { page: number; p: Promise<OwnerPage> } | null = null
   try {
@@ -257,6 +264,7 @@ export async function refreshCandyWallet(
         walkRestarted = true
         r.walk_restarts++
         page = 0
+        sealed.length = 0
         continue
       }
       const items = (res?.items ?? []) as DasAsset[]
@@ -272,8 +280,9 @@ export async function refreshCandyWallet(
         .filter((a) => !isBurnt(a))
       const bare = candyLive.filter((a) => isUnhydrated(a) && a.id)
       const rowless = await keepUnhydrated(bare.map((a) => a.id), now)
-      const cards = [...candyLive.filter((a) => !isUnhydrated(a)), ...(await fetchRowless(bare, rowless))]
-        .filter((a) => !isPack(a))
+      const named = [...candyLive.filter((a) => !isUnhydrated(a)), ...(await fetchRowless(bare, rowless))]
+      sealed.push(...sealedPackRows(named, wallet))
+      const cards = named.filter((a) => !isPack(a))
       for (const a of items) {
         if (isCandySetAsset(a) || isBurnt(a)) continue
         const coll = a.grouping?.find((g) => g.group_key === "collection")?.group_value
@@ -353,6 +362,13 @@ export async function refreshCandyWallet(
     r.escrow_listed_written = await write(escrowRows, "wallet_moments_cache (escrow-listed)")
     r.written += r.escrow_listed_written
   }
+
+  // 2b. Sealed packs (2026-12-24; non-fatal, recorded). Only a walk that read every page and named every asset may
+  // drop the packs it did not see: one unnamed asset could be the missing pack.
+  const wholeWallet = r.walk_error === null && r.unhydrated_unwritten === 0
+  const noted = await noteSealedPacks(db, sealed, { seenAt: new Date().toISOString(), completeWallet: wholeWallet ? wallet : undefined })
+  r.sealed_packs = sealed.length
+  r.sealed_packs_error = noted.error
 
   // 3. Insert-only catalog rows for editions not seen before (non-fatal: the cards are
   // still the wallet's; they would just render unnamed until the census).

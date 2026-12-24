@@ -134,7 +134,7 @@ export async function GET(req: NextRequest) {
   const rawWallet = req.nextUrl.searchParams.get("wallet")?.trim() ?? ""
 
   try {
-    const [marketRes, evRes, asksRes, salesRes, imageRes, productsRes, pendingRes, productAsksRes, pullsRes] = await Promise.all([
+    const [marketRes, evRes, asksRes, salesRes, imageRes, productsRes, pendingRes, productAsksRes, pullsRes, sealedRes] = await Promise.all([
       boundedRead((supabaseAdmin as any).from("candy_pack_market").select("*").limit(1), "candy-pack-market/market"),
       boundedRead(
         (supabaseAdmin as any)
@@ -198,6 +198,11 @@ export async function GET(req: NextRequest) {
       ),
       // Pull value of the packs whose contents Candy published (2026-12-24: All-Star Game, Postseason).
       readCandyPackPulls(),
+      // Packs still sealed per product (2026-12-24): empty until every collection has had time for a full walk.
+      boundedRead(
+        (supabaseAdmin as any).from("candy_sealed_pack_supply").select("pack_collection, sealed").order("pack_collection", { ascending: true }).limit(1000),
+        "candy-pack-market/sealed-supply",
+      ),
     ])
 
     if (marketRes.error) throw marketRes.error
@@ -298,6 +303,9 @@ export async function GET(req: NextRequest) {
       }
     }
     if (productsRes.error) console.error("[candy-pack-market] other-products read failed:", productsRes.error)
+    // A failed or not-yet-ready count leaves every product's `sealed` null: no column, never a 0.
+    if (sealedRes.error) console.error("[candy-pack-market] sealed-supply read failed:", sealedRes.error)
+    const sealedByProduct = new Map(((sealedRes.error ? [] : sealedRes.data ?? []) as Record<string, unknown>[]).map((r) => [r.pack_collection, num(r.sealed)]))
     const otherProducts = otherProductsFailed
       ? null
       : ((productsRes.data ?? []) as Record<string, unknown>[])
@@ -317,6 +325,7 @@ export async function GET(req: NextRequest) {
             asks: judged ? num(judged.asks) : null,
             lowestAskUsd: judged ? num(judged.lowest_ask_usd) : null,
             asksCheckedAt: judged && typeof judged.checked_at === "string" ? judged.checked_at : null,
+            sealed: sealedByProduct.get(r.pack_collection) ?? null,
             }
           })
     // null when the count itself could not be read — never a 0 that says "all attributed".

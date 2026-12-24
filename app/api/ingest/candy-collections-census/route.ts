@@ -95,6 +95,11 @@ async function handle(req: NextRequest) {
     collections_completed: result.completed,
     escrow_remapped: result.escrow_remapped,
     ghosts_purged: result.ghosts_purged,
+    // 2026-12-24: sealed packs of every product (candy_sealed_packs)
+    sealed_packs_seen: result.sealed_packs_seen,
+    sealed_packs_written: result.sealed_packs_written,
+    sealed_packs_removed: result.sealed_packs_removed,
+    sealed_packs_error: result.sealed_packs_error,
     collections: result.collections.slice(0, 40),
     // 2026-12-06: provider calls / refusals, and pages served from the chain instead (lib/chains/solana/das.ts)
     das_source: dasSourceStatsSince(das0),
