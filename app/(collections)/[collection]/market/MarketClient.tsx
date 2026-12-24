@@ -607,7 +607,9 @@ function MarketInner() {
   // Candy's Market is LISTING grain (one row per listed card — it has no Sniper to
   // carry serials), so its count is listings: "50 OF 500+ EDITIONS" claimed 500+
   // of a 125-edition collection (2026-10-26). Every other arm is edition grain.
-  const rowNoun = collectionId === "candy-mlb" ? "LISTING" : "EDITION"
+  // Disney Pinnacle's rows are PINS (one `pinnacle_catalog` row each): "EDITIONS" there named a
+  // grain the collection does not use anywhere else on the site (2026-12-23 sweep).
+  const rowNoun = collectionId === "candy-mlb" ? "LISTING" : collectionId === "disney-pinnacle" ? "PIN" : "EDITION"
   const hasMore = data?.pagination.hasMore ?? false
   const showOwnedColumn = !!ownerKey && editionStats.size > 0
   const showOwnedFilter = !!ownerKey
@@ -665,10 +667,10 @@ function MarketInner() {
       >
         {/* Row 1: tier chips + sort + view toggle */}
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <span className="rpc-label">{getEntityLabels(collectionId).tier}</span>
-          {availableTiers.length === 0 ? (
-            <span className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-muted)" }}>—</span>
-          ) : availableTiers.map(t => {
+          {/* 2026-12-23: a collection with no tier filter (Pinnacle, Candy) printed the label and a
+              dash, "VARIANT —", which read as a control that had failed to load. No options, no label. */}
+          {availableTiers.length === 0 ? null : <span className="rpc-label">{getEntityLabels(collectionId).tier}</span>}
+          {availableTiers.map(t => {
             const on = tiersSel.includes(t)
             const color = TIER_COLORS[t] ?? "var(--rpc-text-muted)"
             return (

@@ -291,6 +291,30 @@ describe("MarketClient — results", () => {
     expect(document.body.textContent).toContain("PAGE 1 / 10+")
   })
 
+  it("Disney Pinnacle's rows are pins: its count says PINS, and it shows no dead Variant control (2026-12-23)", async () => {
+    PARAMS.collection = "disney-pinnacle"
+    try {
+      render(<MarketClient />)
+      await waitFor(() => expect(document.body.textContent).toContain("1 OF 137 PINS"))
+      expect(document.body.textContent).not.toContain("EDITIONS")
+      // Pinnacle has no tier filter. The label used to print beside a dash ("VARIANT —"),
+      // which read as a control that failed to load.
+      const labels = Array.from(document.querySelectorAll("span.rpc-label")).map((e) => e.textContent)
+      expect(labels).not.toContain("Variant")
+      expect(labels).toContain("Sort")
+    } finally {
+      PARAMS.collection = "nba-top-shot"
+    }
+  })
+
+  it("a collection WITH tiers still shows the tier label and its chips", async () => {
+    render(<MarketClient />)
+    await waitFor(() => expect(document.body.textContent).toContain("1 OF 137 EDITIONS"))
+    const labels = Array.from(document.querySelectorAll("span.rpc-label")).map((e) => e.textContent)
+    expect(labels).toContain("Tier")
+    expect(screen.getByRole("button", { name: "LEGENDARY" })).toBeTruthy()
+  })
+
   it("Candy's Market is LISTING grain: its count says LISTINGS, never '500+ EDITIONS' of a 125-edition collection (2026-10-26)", async () => {
     PARAMS.collection = "candy-mlb"
     try {

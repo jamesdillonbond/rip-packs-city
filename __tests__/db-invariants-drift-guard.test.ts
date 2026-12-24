@@ -15,6 +15,14 @@ const root = process.cwd()
 
 const PINS = [
   {
+    // Added 2026-12-23 (new). The hourly price-history writer reads and writes the PARENT tables: buckets land on
+    // both sides of a partition boundary (it named the 2026 partitions, and would have written nothing from the
+    // first hour of 2027 while reporting nothing missing).
+    fn: "populate_price_snapshots_hourly",
+    test: "supabase/tests/populate_price_snapshots_hourly.sql",
+    migration: "supabase/migrations/20261224035138_audit_20261223_four_functions_read_the_parent_table_not_the_2026_partition.sql",
+  },
+  {
     // Added 2026-12-23 (new). The catalogue route's own heal for the mint counts it has just changed: Pinnacle
     // wallet rows follow pinnacle_catalog.total_minted in the same run, row-bounded, and no longer wait up to 24 h
     // for their render's drift slot (2,314 rows behind on 12-23 while Gingerbread Vol.1 was minting).
@@ -788,9 +796,10 @@ const PINS = [
   {
     fn: "get_platform_stats",
     // Re-pointed 2026-10-30: listing_count reads the on-chain book (cached_listings_v2), not the Flowty v1 rows.
+    // Re-pointed 2026-12-23: the 24-hour figures read the `sales` parent, not the 2026 and 2025 partitions by name.
     test: "supabase/tests/pinnacle_readers_use_the_pin_catalog.sql",
     migration:
-      "supabase/migrations/20261030172307_audit_20261030_listing_counts_read_the_onchain_book_not_flowty.sql",
+      "supabase/migrations/20261224035138_audit_20261223_four_functions_read_the_parent_table_not_the_2026_partition.sql",
   },
   {
     fn: "analytics_sets_summary",

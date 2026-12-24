@@ -123,6 +123,9 @@ export default function GlobalSearch() {
   }, []);
 
   const showPanel = open && trimmed.length >= 2;
+  // 2026-12-23 sweep: one character opened nothing at all, so the box looked dead until the
+  // second keystroke. Search still starts at 2 characters; the panel now says so.
+  const tooShort = open && trimmed.length === 1;
 
   const walletHit: Hit | null = useMemo(
     () =>
@@ -276,7 +279,7 @@ export default function GlobalSearch() {
           outline: "none",
         }}
       />
-      {showPanel && (
+      {(showPanel || tooShort) && (
         <div
           style={{
             position: "absolute",
@@ -295,7 +298,7 @@ export default function GlobalSearch() {
             zIndex: 200,
           }}
         >
-          {panel}
+          {tooShort ? <Msg>Type one more character to search.</Msg> : panel}
         </div>
       )}
     </div>

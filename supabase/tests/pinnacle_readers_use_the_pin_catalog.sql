@@ -23,6 +23,11 @@
 --      per_collection (its sales/listings are not in sales/cached_listings, so
 --      every figure would read 0), while collection_count still counts it.
 --
+--   8. (2026-12-23) get_platform_stats' 24-hour volume and sales count read the
+--      `sales` PARENT: a sale on either side of a partition boundary inside the
+--      24 hours is counted, one older than 24 hours is not, and the per-collection
+--      figures agree with the platform total.
+--
 -- The function DDL below is VERBATIM from the committed migrations
 -- (supabase/migrations/20260926215225_audit_20260926_pinnacle_remaining_readers_use_the_pin_catalog.sql
 -- for six of the eight; get_platform_stats from
@@ -30,6 +35,9 @@
 -- the snapshot of the 2026-10-19 Panini splice; get_edition_detail from
 -- supabase/migrations/20261019145210_audit_20261019_pinnacle_legacy_key_live_ask_reads_the_render_floor.sql;
 -- re-pinned 2026-10-19 from 20261012232629 when the legacy-key live_ask moved to the render floor).
+-- Re-pinned 2026-12-23: get_platform_stats from
+-- supabase/migrations/20261224035138_audit_20261223_four_functions_read_the_parent_table_not_the_2026_partition.sql
+-- (it reads the `sales` parent, not one year's partition).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -50,8 +58,17 @@ CREATE TABLE public.fmv_snapshots (edition_id uuid, collection_id uuid, confiden
   fmv_usd numeric, floor_price_usd numeric, asp_usd numeric, sales_count_30d int, days_since_sale int, cross_market_ask numeric,
   algo_version text);
 -- 2026-10-29 (#215): the editions arm says whether an ask-only price was capped at the edition's sales.
-CREATE TABLE public.sales_2026 (id bigserial, collection_id uuid, price_usd numeric, sold_at timestamptz);
-CREATE TABLE public.sales_2025 (id bigserial, collection_id uuid, price_usd numeric, sold_at timestamptz);
+-- 2026-12-23: `sales` is the partitioned PARENT, as in production, split 12 hours before the current hour so
+-- get_platform_stats' 24-hour window straddles a partition boundary on every run (claim 8). The function used
+-- to name the 2026 and 2025 partitions and would have read 0 from the first day of 2027.
+CREATE TABLE public.sales (id bigserial, collection_id uuid, price_usd numeric, sold_at timestamptz NOT NULL) PARTITION BY RANGE (sold_at);
+DO $fixture$
+DECLARE v_split timestamptz := date_trunc('hour', now()) - interval '12 hours';
+BEGIN
+  EXECUTE format('CREATE TABLE public.sales_older PARTITION OF public.sales FOR VALUES FROM (MINVALUE) TO (%L)', v_split);
+  EXECUTE format('CREATE TABLE public.sales_newer PARTITION OF public.sales FOR VALUES FROM (%L) TO (MAXVALUE)', v_split);
+END
+$fixture$;
 CREATE TABLE public.badge_editions (collection_id uuid, low_ask numeric);
 CREATE TABLE public.cached_listings (collection_id uuid);
 CREATE TABLE public.cached_listings_v2 (collection_id uuid, edition_id uuid, completed_at timestamptz, price_usd numeric, expiry_at timestamptz);
@@ -487,7 +504,7 @@ BEGIN
     COALESCE(COUNT(*), 0)::int
   INTO v_volume_24h, v_sales_24h
   FROM (
-    SELECT price_usd FROM sales_2026 WHERE sold_at > NOW()-INTERVAL '24h'
+    SELECT price_usd FROM sales WHERE sold_at > NOW()-INTERVAL '24h'
     UNION ALL
     SELECT sale_price_usd AS price_usd FROM pinnacle_sales WHERE sold_at > NOW()-INTERVAL '24h'
   ) all_sales;
@@ -533,18 +550,14 @@ BEGIN
         CASE WHEN c.id = PINNACLE_UUID
           THEN (SELECT COALESCE(SUM(sale_price_usd),0) FROM pinnacle_sales WHERE sold_at > NOW()-INTERVAL '24h')
           ELSE (SELECT COALESCE(SUM(price_usd),0) FROM (
-            SELECT price_usd FROM sales_2026 WHERE collection_id = c.id AND sold_at > NOW()-INTERVAL '24h'
-            UNION ALL
-            SELECT price_usd FROM sales_2025 WHERE collection_id = c.id AND sold_at > NOW()-INTERVAL '24h'
+            SELECT price_usd FROM sales WHERE collection_id = c.id AND sold_at > NOW()-INTERVAL '24h'
           ) s)
         END,
       'sales_24h',
         CASE WHEN c.id = PINNACLE_UUID
           THEN (SELECT COUNT(*)::int FROM pinnacle_sales WHERE sold_at > NOW()-INTERVAL '24h')
           ELSE (SELECT COUNT(*)::int FROM (
-            SELECT id FROM sales_2026 WHERE collection_id = c.id AND sold_at > NOW()-INTERVAL '24h'
-            UNION ALL
-            SELECT id FROM sales_2025 WHERE collection_id = c.id AND sold_at > NOW()-INTERVAL '24h'
+            SELECT id FROM sales WHERE collection_id = c.id AND sold_at > NOW()-INTERVAL '24h'
           ) s)
         END,
       'listing_count',
@@ -851,6 +864,24 @@ UPDATE public.fmv_snapshots SET algo_version = 'topshot-gql-v1_tiercap_bidfloor'
 SELECT _assert_eq((public.get_edition_detail(:ts::uuid, '5:146') -> 'fmv' ->> 'basis_comparables'), 'true', 'editions arm: _tiercap_bidfloor is still held to comparables');
 UPDATE public.fmv_snapshots SET algo_version = NULL WHERE edition_id = '22222222-2222-2222-2222-222222222222';
 SELECT _assert_eq((public.get_edition_detail(:ts::uuid, '5:146') -> 'fmv' ->> 'basis_offer'), 'false', 'editions arm: a NULL algo_version is not basis_offer (never NULL)');
+
+-- ── 8. platform 24-hour figures read the `sales` parent across a partition boundary (2026-12-23) ──
+-- Top Shot sales: 3 hours ago (newer partition), 20 hours ago (older partition), 30 hours ago (outside 24 h).
+INSERT INTO public.sales (collection_id, price_usd, sold_at) VALUES
+  (:ts::uuid, 11, now() - interval '3 hours'),
+  (:ts::uuid, 22, now() - interval '20 hours'),
+  (:ts::uuid, 44, now() - interval '30 hours');
+SELECT _assert_eq((SELECT count(*)::text FROM public.sales_newer), '1', 'fixture: one sale in the newer partition');
+SELECT _assert_eq((SELECT count(*)::text FROM public.sales_older), '2', 'fixture: two sales in the older partition');
+SELECT _assert_eq((SELECT x->>'sales_24h' FROM jsonb_array_elements(public.get_platform_stats()->'per_collection') x WHERE x->>'slug' = 'nba_top_shot'), '2', 'platform: Top Shot 24 h sales count both sides of the partition boundary, not the 30-hour-old sale');
+SELECT _assert_eq(((SELECT x->>'volume_24h' FROM jsonb_array_elements(public.get_platform_stats()->'per_collection') x WHERE x->>'slug' = 'nba_top_shot'))::numeric::text, '33', 'platform: Top Shot 24 h volume = 11 + 22');
+SELECT _assert_eq((public.get_platform_stats() ->> 'sales_24h'),
+  (2 + (SELECT count(*) FROM public.pinnacle_sales WHERE sold_at > now() - interval '24h'))::text,
+  'platform total 24 h sales = the two Top Shot sales + Pinnacle''s');
+SELECT _assert(
+  (SELECT regexp_replace(prosrc, '--[^\n]*', '', 'g') !~ '_20[0-9][0-9]' FROM pg_proc
+    WHERE proname = 'get_platform_stats' AND pronamespace = 'public'::regnamespace),
+  'get_platform_stats names no year partition');
 
 SELECT '✓ pinnacle readers on the pin catalog: all assertions passed' AS result;
 

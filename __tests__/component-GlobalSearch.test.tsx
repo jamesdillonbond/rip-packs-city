@@ -53,6 +53,19 @@ function type(input: HTMLElement, value: string) {
 }
 
 describe("GlobalSearch", () => {
+  it("one character opens a hint, not a dead box: search starts at 2 characters and the panel says so (2026-12-23)", async () => {
+    const { container } = render(<GlobalSearch />)
+    const input = container.querySelector("input")!
+    type(input, "a")
+    expect(container.textContent).toContain("Type one more character to search.")
+    // The hint is not a result list, and it goes as soon as there is something to search.
+    expect(container.querySelector('[role="listbox"]')).toBeNull()
+    type(input, "")
+    expect(container.textContent).not.toContain("Type one more character")
+    type(input, "ab")
+    expect(container.textContent).not.toContain("Type one more character")
+  })
+
   it("does not query the API for a query under 2 characters", async () => {
     const { container } = render(<GlobalSearch />)
     type(container.querySelector("input")!, "a")
