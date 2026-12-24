@@ -3447,4 +3447,5 @@ cron-job.org disables the entry.
 
 - ⚠ **A threshold on "how many failed" needs the job's PERIOD beside it.** The same 1-of-N reads as noise at N = 576 and as a missed day at N = 2.
 - ⚠ **A manual re-run does not clear it.** `cron.job_run_details` records only what pg_cron dispatched. The warning stands until the next scheduled run succeeds; say that in the detail, or the next reader re-runs the job again.
+- ⭐ **Sized over 30 days (read 12-24 12:31 AM PT):** 86 once-a-day jobs, 2,236 job-days. Days with NO run row: 0. Days where the day's only run failed: 7, across six jobs, none named by any arm at the time. The missed slot is the real failure mode; the silent skip was not observed.
 - ⛔ **A gap-based "this job is late" check false-alarms on an hour-restricted schedule.** Tested the same night: of 367 jobs, the only one later than 1.25 times its usual gap was scheduled `0,1,21,22,23` hours only. A lateness check has to read the cron expression, not the history of gaps.

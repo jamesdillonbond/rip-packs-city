@@ -18,7 +18,7 @@ Measured by fetching 258 pages as a link-preview fetcher (two per page type in t
 - Cold entity cards render in 1.2 s at the median and 3.1 s at the 90th percentile; Candy cards 4.5 to 5.5 s.
 - ~~Pinnacle pin pages use the raw 2880×2880 pin art (about 1.9 MB) as `og:image`.~~ **Shipped 12-11:** `/pinnacle/moment/<render_id>` (2,812 sitemap pages) names the drawn 1200×630 edition card (`pinCardImage` in `lib/seo.ts`; the edition card route resolves a render id as its `slug`). The raw art was square, so every wide preview cut the top and bottom off the pin, and the tags declared it 512×512.
 - `/teams` and `/leagues` use the default card: left as is, they are index pages with no single subject. `/analytics/*` is behind sign-in, so a fetcher never reads its tags (closed, nothing to do). 77 `og:title`s run past 70 characters.
-- Fast Break's canonical and card, when it launches.
+- ~~Fast Break's canonical and card, when it launches.~~ **Shipped 12-23** (`[collection]/fast-break/layout.tsx`, `fastBreakTabMetadata`): `/nba-top-shot/fast-break` has its own title, description and canonical, and names the Top Shot collection card as its preview (read live 12-24 12:33 AM PT). Not used, on purpose: the older dedicated card at `/api/og/fast-break` is reachable only from the parked `/nba/fast-break` route; its footer prints that parked address, and between slates it reads "Nothing qualifying on the slate right now" beside "Total projected: 0.0 FP". Repoint and fix it before any page names it.
 
 ## ⭐ 2026-11-09 night — audit-pass changes
 
