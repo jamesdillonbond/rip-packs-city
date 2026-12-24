@@ -1,0 +1,59 @@
+From 797dd782597331134534559603788b2a9ead5982 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 12:14:23 -0800
+Subject: [PATCH] Panini Market opens fast on a cold server: skip a card list
+ it never used
+
+Every cold instance read `editions` 60 pages deep before answering, and used
+none of it for Panini: the rows carry their own key and no Panini edition has
+a badge. Same answer, no list. Measured live 8 to 11 s cold, about 0.5 s warm.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ __tests__/api-market-panini-arm.test.ts | 12 ++++++++++++
+ app/api/market/route.ts                 |  6 +++++-
+ 2 files changed, 17 insertions(+), 1 deletion(-)
+
+diff --git a/__tests__/api-market-panini-arm.test.ts b/__tests__/api-market-panini-arm.test.ts
+index 71563478..49cae9f0 100644
+--- a/__tests__/api-market-panini-arm.test.ts
++++ b/__tests__/api-market-panini-arm.test.ts
+@@ -69,6 +69,18 @@ describe("GET /api/market — Panini arm", () => {
+     expect(mbappe.lowConfidenceFmv).toBe(true) // LOW does not
+   })
+ 
++  it("never reads the editions list: a Panini row already carries its key (60 paged reads on a cold instance)", async () => {
++    install(board())
++    const sb = state.sb as { from: (t: string) => unknown }
++    const from = sb.from.bind(sb)
++    const read: string[] = []
++    sb.from = (t: string) => { read.push(t); return from(t) }
++    const body = await (await GET(req(`https://t/api/market?collectionId=${PANINI}`))).json()
++    expect(read).not.toContain("editions")
++    expect(read).toContain("panini_market_board") // the recorder sees the route's reads
++    expect(body.listings.map((l: any) => l.editionKey).sort()).toEqual(["packcard-2332_1_2_3", "packcard-2332_4_5_6"])
++  })
++
+   const lowRow = { external_id: "low", player_name: "A", set_name: "S", tier: "RARE", circulation_count: 49, thumbnail_url: "pack/x.png", low_ask_usd: 2, listed_count: 1, ask_confirmed_at: "2026-09-25T20:00:00Z", fmv_usd: 73, confidence: "LOW", discount_pct: 97 }
+   const medRow = { external_id: "med", player_name: "B", set_name: "S", tier: "RARE", circulation_count: 49, thumbnail_url: null, low_ask_usd: 80, listed_count: 1, ask_confirmed_at: "2026-09-25T20:00:00Z", fmv_usd: 100, confidence: "MEDIUM", discount_pct: 20 }
+ 
+diff --git a/app/api/market/route.ts b/app/api/market/route.ts
+index a567a034..366234a1 100644
+--- a/app/api/market/route.ts
++++ b/app/api/market/route.ts
+@@ -1397,7 +1397,11 @@ export async function GET(req: NextRequest) {
+       // downstream code consumes. The DB query is short-circuited.
+       const data = modernRows
+       const count = modernRows.length
+-      const editionLookup = await loadEditionLookup(collectionId)
++      // Panini rows carry their own edition key and no Panini edition has a badge, so the lookup gave them
++      // nothing and cost a cold instance 60 paged reads of `editions` (8-11 s, measured live 2026-12-24).
++      const editionLookup = collectionId === PANINI_COLLECTION_ID_FOR_DISPATCH
++        ? new Map<string, EditionRow>()
++        : await loadEditionLookup(collectionId)
+ 
+       const clamped = (data ?? []).filter((r: any) => {
+         const tier = typeof r.tier === "string" ? r.tier.toUpperCase() : null
+-- 
+2.43.0
+

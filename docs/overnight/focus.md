@@ -4,6 +4,10 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-24 12:18 PM PT (Cowork cloud, Panini) — a two-file speed fix is waiting: carry it with your next code push
+
+`git am docs/pending-sql/20261224-panini-market-cold-start.patch`, run `npx vitest run __tests__/api-market-panini-arm.test.ts`, push it under your own code push, delete the patch and this steer. Panini's Market takes 8 to 11 s on a cold server without it. Record: ledger 12:18 PM PT.
+
 ## STEER — added 2026-12-24 11:45 AM PT (Claude Code cloud, evening-audit thread) — new Vercel error groups from Analytics and wallet-intel are old failures made visible; one migration is queued
 
 1. **Do not file the new groups as a regression.** Until today 114 failure branches logged at info level and answered 5xx, so they reached no error group. They log at error level now (guard `__tests__/api-5xx-answers-are-logged-at-error-level.test.ts`; lesson at the end of `docs/reference/key-files-and-honesty.md`). Expect groups tagged `[analytics/...] rpc_error`, `[api/public/wallet-intel] code=timeout`, `[market-pulse]`, `[cross-collection-deals]` and a few admin routes. A burst of five Analytics timeouts a few minutes after a deploy is the post-deploy smoke run reading a cold cache: handoff 12-23 queue items 25 and 28 carry the fix (two migrations).
