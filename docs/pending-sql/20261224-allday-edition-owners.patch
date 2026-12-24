@@ -1,0 +1,414 @@
+diff --git a/__tests__/db-invariants-drift-guard.test.ts b/__tests__/db-invariants-drift-guard.test.ts
+index afe7781..e9614f5 100644
+--- a/__tests__/db-invariants-drift-guard.test.ts
++++ b/__tests__/db-invariants-drift-guard.test.ts
+@@ -2932,6 +2932,24 @@ const PINS = [
+     test: "supabase/tests/ufc_aptos_reads.sql",
+     migration: "supabase/migrations/20261224171705_audit_20261224_ufc_aptos_reads_from_the_feed.sql",
+   },
++  {
++    // 2026-12-24 (Trevor, "Yes do it all"): All Day edition owners from the Dune census.
++    fn: "stage_top_collector_census",
++    test: "supabase/tests/allday_edition_top_owners.sql",
++    migration: "supabase/migrations/__VERSION___audit_20261224_allday_edition_owners_from_the_census.sql",
++  },
++  {
++    // 2026-12-24 (Trevor, "Yes do it all"): All Day edition owners from the Dune census.
++    fn: "finalize_top_collector_census",
++    test: "supabase/tests/allday_edition_top_owners.sql",
++    migration: "supabase/migrations/__VERSION___audit_20261224_allday_edition_owners_from_the_census.sql",
++  },
++  {
++    // 2026-12-24 (Trevor, "Yes do it all"): All Day edition owners from the Dune census.
++    fn: "get_allday_edition_top_owners",
++    test: "supabase/tests/allday_edition_top_owners.sql",
++    migration: "supabase/migrations/__VERSION___audit_20261224_allday_edition_owners_from_the_census.sql",
++  },
+   {
+     // 2026-12-24 (Trevor, "Do it all"): UFC reads over the Aptos change feed. No wallet address; live listings only.
+     fn: "get_ufc_aptos_activity",
+diff --git a/__tests__/top-fans.test.ts b/__tests__/top-fans.test.ts
+index d027a75..04dc4ad 100644
+--- a/__tests__/top-fans.test.ts
++++ b/__tests__/top-fans.test.ts
+@@ -170,6 +170,26 @@ describe("the Dune census (every holder, not the wallets RPC walked)", () => {
+     expect(normalizeCensusRow({ ...ok, entity_kind: "franchise" })).toBeNull()
+     expect(normalizeCensusRow({ ...ok, items: null })).toBeNull()
+   })
++  it("All Day also returns the top five holders of every edition, ties by lowest serial; no other census changes", () => {
++    const sql = censusSql(CENSUS_CONFIGS.allday)
++    expect(sql).toContain("UNION ALL SELECT DISTINCT ek, 'edition', ek FROM map WHERE kind IN ('player', 'team')")
++    expect(sql).toContain("row_number() OVER (PARTITION BY kind, key ORDER BY items DESC, low_serial ASC NULLS LAST, owner) AS r_e")
++    // the 15-per-metric rule must not apply to editions: that would be up to 45 rows an edition
++    expect(sql).toContain("WHERE (kind = 'edition' AND r_e <= 5) OR (kind <> 'edition' AND (r_i <= 15 OR r_f <= 15 OR (r_s <= 15 AND special_items > 0)))")
++    for (const cfg of Object.values(CENSUS_CONFIGS)) {
++      if (cfg.key !== "allday") expect(censusSql(cfg)).not.toMatch(/'edition'|low_serial/)
++    }
++    const row = { entity_kind: "edition", entity_key: 1577, owner: "0xBD94CADE097E50AC", items: 3, low_serial: 12, holders: 9, entity_items: 40 }
++    expect(normalizeCensusRow(row)).toMatchObject({ entity_kind: "edition", entity_key: "1577", low_serial: 12 })
++    expect(normalizeCensusRow({ ...row, low_serial: null })?.low_serial).toBeNull()
++    expect(normalizeCensusRow({ ...row, entity_kind: "team" })).not.toHaveProperty("low_serial")
++  })
++  it("the All Day edition page reads the census, says how often it is counted, and shows nothing without rows", () => {
++    const src = readFileSync("app/(collections)/[collection]/edition/[slug]/page.tsx", "utf8")
++    expect(src).toContain('"get_allday_edition_top_owners", { p_edition_id: editionId, p_limit: 5 }')
++    expect(src).toContain("(isTopShot || isCandy || isAllDay || isUfcAptosBinder(collection)) && topOwners.length > 0")
++    expect(src).toContain("counted once a month{allDayCensusDay(topOwners[0].as_of)}")
++  })
+   it("the route refuses an unknown collection rather than defaulting (no substitution)", () => {
+     expect(censusConfigBySlug("candy-mlb")).toBeNull()
+     expect(censusConfigBySlug("")).toBeNull()
+diff --git a/app/(collections)/[collection]/edition/[slug]/page.tsx b/app/(collections)/[collection]/edition/[slug]/page.tsx
+index c598f3f..fd55a56 100644
+--- a/app/(collections)/[collection]/edition/[slug]/page.tsx
++++ b/app/(collections)/[collection]/edition/[slug]/page.tsx
+@@ -381,6 +381,8 @@ interface TopOwnerRow {
+   low_serial: number | null
+   total_holders: number
+   total_moments: number
++  /** All Day: when the monthly on-chain census counted (ISO). */
++  as_of?: string | null
+ }
+ 
+ async function fetchTopOwners(editionId: string): Promise<TopOwnerRow[]> {
+@@ -400,6 +402,18 @@ async function fetchUfcTopOwners(editionId: string): Promise<TopOwnerRow[]> {
+   return sectionRows<TopOwnerRow>("ufc edition top owners", "get_ufc_edition_top_owners", { p_edition_id: editionId, p_limit: 10 })
+ }
+ 
++// ", last on Jan 18" in Pacific Time, or nothing when the date is missing or unreadable.
++function allDayCensusDay(asOf: string | null | undefined): string {
++  const t = asOf ? Date.parse(asOf) : NaN
++  return Number.isNaN(t) ? "" : `, last on ${new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" })}`
++}
++
++// NFL All Day (2026-12-24): the five biggest holders from the monthly on-chain census of every All Day Moment
++// (lib/dune/top-collector-census.ts, editionTopN). No rows, so no section, until a census has returned editions.
++async function fetchAllDayTopOwners(editionId: string): Promise<TopOwnerRow[]> {
++  return sectionRows<TopOwnerRow>("allday edition top owners", "get_allday_edition_top_owners", { p_edition_id: editionId, p_limit: 5 })
++}
++
+ // Resolve owner wallet addresses → @username so the Special Serials owner cell
+ // matches the Recent Sales rows (which resolve usernames client-side). The
+ // special-serials section is server-rendered, so we read wallet_usernames here.
+@@ -1810,7 +1824,7 @@ async function EditionBottomSections({
+       ? fetchPackProvenance(detail.id, isAllDay).then((r) => r.data)
+       : Promise.resolve(null)
+     ).catch(() => null),
+-    (isTopShot ? fetchTopOwners(detail.id) : isCandy ? fetchCandyTopOwners(detail.id) : isUfcAptosBinder(collection) ? fetchUfcTopOwners(detail.id) : Promise.resolve([] as TopOwnerRow[])).catch(() => [] as TopOwnerRow[]),
++    (isTopShot ? fetchTopOwners(detail.id) : isCandy ? fetchCandyTopOwners(detail.id) : isUfcAptosBinder(collection) ? fetchUfcTopOwners(detail.id) : isAllDay ? fetchAllDayTopOwners(detail.id) : Promise.resolve([] as TopOwnerRow[])).catch(() => [] as TopOwnerRow[]),
+     (isPinnacle ? Promise.resolve([] as RelatedEdition[]) : fetchRelated(detail.id)).catch(() => [] as RelatedEdition[]),
+     (isPanini && detail.external_id
+       ? fetchPaniniEditionSerials(detail.external_id)
+@@ -2091,8 +2105,8 @@ async function EditionBottomSections({
+         </Section>
+       )}
+ 
+-      {/* ── Top Owners (Top Shot current-season ownership index; Candy and UFC from an on-chain census) ── */}
+-      {(isTopShot || isCandy || isUfcAptosBinder(collection)) && topOwners.length > 0 && (
++      {/* ── Top Owners (Top Shot current-season ownership index; Candy, UFC and All Day from an on-chain census) ── */}
++      {(isTopShot || isCandy || isAllDay || isUfcAptosBinder(collection)) && topOwners.length > 0 && (
+         <Section title="Top Owners">
+           <div className="rpc-mono" style={{ marginTop: -6, marginBottom: 10, fontSize: 11, color: "var(--rpc-text-muted)" }}>
+             {/* `total_moments` is how many of this edition's moments RPC has
+@@ -2110,6 +2124,8 @@ async function EditionBottomSections({
+               ? <>(read from the chain; UFC Strike&rsquo;s own unsold stock is left out, and a listed Moment counts for its seller. Moments still on Flow aren&rsquo;t counted).</>
+               : isCandy
+               ? <>(every Candy card on chain, from the daily wallet census; Candy&rsquo;s own unsold stock and Magic Eden&rsquo;s listing escrow are left out — a listed card counts for its seller).</>
++              : isAllDay
++              ? <>(every All Day Moment on chain, counted once a month{allDayCensusDay(topOwners[0].as_of)}; Moments sealed in packs and NFL All Day&rsquo;s own accounts are left out).</>
+               : <>(indexed holdings, a lower bound; parent + child Dapper wallets combined).</>}
+           </div>
+           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+diff --git a/lib/dune/top-collector-census.ts b/lib/dune/top-collector-census.ts
+index 4892fdf..24b4f5d 100644
+--- a/lib/dune/top-collector-census.ts
++++ b/lib/dune/top-collector-census.ts
+@@ -20,7 +20,8 @@
+ //   2. The saved per-collection Dune query (SQL below, built by censusSql) joins current owners to that
+ //      map and returns, per entity, the top TOP_N owners by count, by FMV and by special serials
+ //      (#1, perfect = serial equals the mint count, jersey match — each NFT counted once), with the
+-//      entity's holder / item totals on every row.
++//      entity's holder / item totals on every row. All Day also returns the top 5 holders of each edition
++//      (editionTopN), which its edition pages show as Top Owners.
+ //   3. The route pages the result into entity_top_fans_census_stage and finalize_top_collector_census
+ //      swaps it in (source 'dune_census'), which is what flips the page from "waiting" to a ranking.
+ //
+@@ -47,6 +48,11 @@ export interface CensusConfig {
+   burnEvents: string[]
+   /** Saved Dune query id (env override TOP_COLLECTOR_CENSUS_QUERY_<KEY>). */
+   queryId: string | null
++  /**
++   * Also return the top N holders of every EDITION (kind 'edition', key = the edition key; ties by lowest serial).
++   * All Day only (2026-12-24): at most ~29,000 more result rows, ~58 credits a census by the 2-per-1,000 calibration.
++   */
++  editionTopN?: number
+ }
+ 
+ export const TOP_N = 15
+@@ -77,6 +83,7 @@ export const CENSUS_CONFIGS: Record<CensusKey, CensusConfig> = {
+     mintIdField: "id",
+     burnEvents: ["MomentNFTBurned"],
+     queryId: "9205183",
++    editionTopN: 5,
+   },
+   golazos: {
+     key: "golazos",
+@@ -155,6 +162,7 @@ export function censusSql(cfg: CensusConfig): string {
+   const topics = [mint, deposit, withdraw, ...burns, `${NFT_STANDARD}.Deposited`, `${NFT_STANDARD}.Withdrawn`]
+   if (cfg.key === "topshot") topics.push(subadd)
+   const isTs = cfg.key === "topshot"
++  const ed = cfg.editionTopN ?? 0
+   const table = `dune.${DUNE_NAMESPACE}.dataset_${mapTableName(cfg)}`
+ 
+   return `-- RPC Top Collector census — ${cfg.contract} (generated by lib/dune/top-collector-census.ts; keep identical)
+@@ -165,7 +173,8 @@ WITH map AS (
+          TRY_CAST(fmv AS double) AS fmv, TRY_CAST(circ AS bigint) AS circ, TRY_CAST(jersey AS bigint) AS jersey
+     FROM ${table}
+ ),
+-ents AS (SELECT ek, kind, key FROM map WHERE kind IN ('player', 'team')),
++ents AS (SELECT ek, kind, key FROM map WHERE kind IN ('player', 'team')${ed ? `
++         UNION ALL SELECT DISTINCT ek, 'edition', ek FROM map WHERE kind IN ('player', 'team')` : ""}),
+ ek_info AS (SELECT ek, max(fmv) AS fmv, max(circ) AS circ, max(jersey) AS jersey FROM map WHERE kind IN ('player', 'team') GROUP BY ek),
+ excl AS (SELECT DISTINCT ${padAddr("key")} AS addr FROM map WHERE kind = 'exclude'),
+ raw AS (
+@@ -217,7 +226,8 @@ per AS (
+          count(*) AS items,
+          count_if(h.serial = 1 OR h.serial = i.circ OR h.serial = i.jersey) AS special_items,
+          sum(i.fmv) AS fmv_usd,
+-         count_if(i.fmv > 0) AS fmv_items
++         count_if(i.fmv > 0) AS fmv_items${ed ? `,
++         min(h.serial) AS low_serial` : ""}
+     FROM held h
+     JOIN ents e ON e.ek = h.ek
+     JOIN ek_info i ON i.ek = h.ek
+@@ -227,16 +237,17 @@ ranked AS (
+   SELECT p.*,
+          row_number() OVER (PARTITION BY kind, key ORDER BY items DESC, fmv_usd DESC NULLS LAST, owner) AS r_i,
+          row_number() OVER (PARTITION BY kind, key ORDER BY fmv_usd DESC NULLS LAST, items DESC, owner) AS r_f,
+-         row_number() OVER (PARTITION BY kind, key ORDER BY special_items DESC, fmv_usd DESC NULLS LAST, owner) AS r_s,
++         row_number() OVER (PARTITION BY kind, key ORDER BY special_items DESC, fmv_usd DESC NULLS LAST, owner) AS r_s,${ed ? `
++         row_number() OVER (PARTITION BY kind, key ORDER BY items DESC, low_serial ASC NULLS LAST, owner) AS r_e,` : ""}
+          count(*) OVER (PARTITION BY kind, key) AS holders,
+          sum(items) OVER (PARTITION BY kind, key) AS entity_items,
+          sum(special_items) OVER (PARTITION BY kind, key) AS entity_special
+     FROM per p
+ )
+ SELECT kind AS entity_kind, key AS entity_key, owner, items, special_items, round(fmv_usd, 2) AS fmv_usd, fmv_items,
+-       holders, entity_items, entity_special
++       holders, entity_items, entity_special${ed ? `, CASE WHEN kind = 'edition' THEN low_serial END AS low_serial` : ""}
+   FROM ranked
+- WHERE r_i <= ${TOP_N} OR r_f <= ${TOP_N} OR (r_s <= ${TOP_N} AND special_items > 0)
++ WHERE ${ed ? `(kind = 'edition' AND r_e <= ${ed}) OR (kind <> 'edition' AND (` : ""}r_i <= ${TOP_N} OR r_f <= ${TOP_N} OR (r_s <= ${TOP_N} AND special_items > 0)${ed ? "))" : ""}
+  ORDER BY entity_kind, entity_key, owner
+ `
+ }
+@@ -252,6 +263,8 @@ export interface CensusRow {
+   holders: number
+   entity_items: number
+   entity_special: number
++  /** Edition rows only: the holder's lowest serial. */
++  low_serial?: number | null
+ }
+ 
+ function n(v: unknown): number | null {
+@@ -266,7 +279,7 @@ export function normalizeCensusRow(raw: Record<string, unknown>): CensusRow | nu
+   const key = raw.entity_key == null ? null : String(raw.entity_key)
+   const owner = padFlowAddress(raw.owner)
+   const items = n(raw.items)
+-  if (!kind || !["player", "team"].includes(kind) || !key || !owner || !/^0x[0-9a-f]{16}$/.test(owner) || items == null) return null
++  if (!kind || !["player", "team", "edition"].includes(kind) || !key || !owner || !/^0x[0-9a-f]{16}$/.test(owner) || items == null) return null
+   return {
+     entity_kind: kind,
+     entity_key: key,
+@@ -278,5 +291,6 @@ export function normalizeCensusRow(raw: Record<string, unknown>): CensusRow | nu
+     holders: n(raw.holders) ?? 0,
+     entity_items: n(raw.entity_items) ?? 0,
+     entity_special: n(raw.entity_special) ?? 0,
++    ...(kind === "edition" ? { low_serial: n(raw.low_serial) } : {}),
+   }
+ }
+diff --git a/supabase/tests/allday_edition_top_owners.sql b/supabase/tests/allday_edition_top_owners.sql
+new file mode 100644
+index 0000000..9b114f6
+--- /dev/null
++++ b/supabase/tests/allday_edition_top_owners.sql
+@@ -0,0 +1,179 @@
++-- DB invariant: NFL All Day edition owners from the Dune census. Migration: see the drift-guard registration
++-- (__tests__/db-invariants-drift-guard.test.ts); the DDL below is a VERBATIM copy. Claims:
++--   E1. edition rows are staged and swapped in beside team and player rows, with their lowest serial;
++--   E2. a short stage is refused and the previous set, editions included, stays;
++--   E3. the reader ranks by count, then lowest serial, returns 5 at most, and carries the census's exact totals and date;
++--   E4. it answers nothing for another collection's edition with the same key, or when the set is not a census.
++-- Runs inside a rolled-back transaction so it leaves no residue.
++
++BEGIN;
++
++CREATE TABLE collections (id uuid, slug text);
++CREATE TABLE editions (id uuid, collection_id uuid, external_id text);
++CREATE TABLE entity_top_fans_census_stage (run_id uuid, collection_id uuid, entity_kind text, entity_key text, owner text, items int NOT NULL,
++  special_items int, fmv_usd numeric, fmv_items int, holders int, entity_items bigint, entity_special bigint, low_serial int,
++  staged_at timestamptz DEFAULT now(), PRIMARY KEY (run_id, entity_kind, entity_key, owner));
++CREATE TABLE entity_top_fans (collection_id uuid, entity_kind text, entity_key text, owner text, items int, special_items int, fmv_usd numeric,
++  fmv_items int, low_serial int, PRIMARY KEY (collection_id, entity_kind, entity_key, owner));
++CREATE TABLE entity_top_fans_totals (collection_id uuid, entity_kind text, entity_key text, holders int, items bigint, special_items bigint);
++CREATE TABLE entity_top_fans_runs (collection_id uuid PRIMARY KEY, refreshed_at timestamptz, source text, items bigint, owners int);
++CREATE FUNCTION queue_top_collector_usernames(uuid) RETURNS int LANGUAGE sql AS 'SELECT 0';
++INSERT INTO collections VALUES ('dee28451-5d62-409e-a1ad-a83f763ac070', 'nfl_all_day'), ('06248cc4-b85f-47cd-af67-1855d14acd75', 'laliga_golazos');
++INSERT INTO editions VALUES ('00000000-0000-0000-0000-000000000001', 'dee28451-5d62-409e-a1ad-a83f763ac070', '77'),
++                            ('00000000-0000-0000-0000-000000000002', '06248cc4-b85f-47cd-af67-1855d14acd75', '77');
++
++-- >>> BEGIN verbatim stage_top_collector_census (keep byte-identical to the migration) >>>
++CREATE OR REPLACE FUNCTION public.stage_top_collector_census(p_run_id uuid, p_collection_id uuid, p_rows jsonb)
++RETURNS integer
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public
++AS $$
++DECLARE
++  v_n integer := 0;
++BEGIN
++  IF p_run_id IS NULL OR p_collection_id IS NULL OR p_rows IS NULL OR jsonb_typeof(p_rows) <> 'array' THEN
++    RAISE EXCEPTION 'stage_top_collector_census: run, collection and a rows array are required';
++  END IF;
++  IF p_collection_id NOT IN (SELECT id FROM collections WHERE slug IN ('nba_top_shot', 'nfl_all_day', 'laliga_golazos', 'disney_pinnacle')) THEN
++    RAISE EXCEPTION 'stage_top_collector_census: no census for collection %', p_collection_id;
++  END IF;
++  INSERT INTO entity_top_fans_census_stage
++    (run_id, collection_id, entity_kind, entity_key, owner, items, special_items, fmv_usd, fmv_items, holders, entity_items, entity_special, low_serial)
++  SELECT p_run_id, p_collection_id, r.entity_kind, r.entity_key, lower(r.owner), r.items,
++         coalesce(r.special_items, 0), r.fmv_usd, coalesce(r.fmv_items, 0),
++         coalesce(r.holders, 0), coalesce(r.entity_items, 0), coalesce(r.entity_special, 0), r.low_serial
++    FROM jsonb_to_recordset(p_rows) AS r(entity_kind text, entity_key text, owner text, items integer, special_items integer,
++                                         fmv_usd numeric, fmv_items integer, holders integer, entity_items bigint, entity_special bigint, low_serial integer)
++   WHERE r.entity_kind IN ('team', 'player', 'edition') AND coalesce(r.entity_key, '') <> '' AND r.owner ~* '^0x[0-9a-f]{16}$' AND r.items IS NOT NULL
++  ON CONFLICT (run_id, entity_kind, entity_key, owner) DO NOTHING;
++  GET DIAGNOSTICS v_n = ROW_COUNT;
++  RETURN v_n;
++END;
++$$;
++-- <<< END verbatim stage_top_collector_census <<<
++
++-- >>> BEGIN verbatim finalize_top_collector_census (keep byte-identical to the migration) >>>
++CREATE OR REPLACE FUNCTION public.finalize_top_collector_census(p_run_id uuid, p_collection_id uuid, p_expected_rows integer)
++RETURNS jsonb
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path = public
++AS $$
++DECLARE
++  v_slug     text;
++  v_staged   integer;
++  v_rows     integer;
++  v_entities integer;
++  v_owners   integer;
++  v_items    bigint;
++  v_queued   integer := NULL;
++  v_qerr     text := NULL;
++BEGIN
++  SELECT slug INTO v_slug FROM collections WHERE id = p_collection_id;
++  IF v_slug IS NULL OR v_slug NOT IN ('nba_top_shot', 'nfl_all_day', 'laliga_golazos', 'disney_pinnacle') THEN
++    RETURN jsonb_build_object('ok', false, 'error', 'no census for this collection');
++  END IF;
++
++  SELECT count(*) INTO v_staged FROM entity_top_fans_census_stage WHERE run_id = p_run_id AND collection_id = p_collection_id;
++  -- A short or empty stage is refused: the previous leaderboard stays (an absent census is not "no fans").
++  IF v_staged = 0 OR p_expected_rows IS NULL OR v_staged <> p_expected_rows THEN
++    DELETE FROM entity_top_fans_census_stage WHERE run_id = p_run_id;
++    RETURN jsonb_build_object('ok', false, 'error', format('stage holds %s rows, expected %s', v_staged, p_expected_rows));
++  END IF;
++
++  DELETE FROM entity_top_fans        WHERE collection_id = p_collection_id;
++  DELETE FROM entity_top_fans_totals WHERE collection_id = p_collection_id;
++
++  INSERT INTO entity_top_fans_totals (collection_id, entity_kind, entity_key, holders, items, special_items)
++  SELECT p_collection_id, s.entity_kind, s.entity_key, max(s.holders), max(s.entity_items),
++         CASE WHEN v_slug = 'disney_pinnacle' THEN NULL ELSE max(s.entity_special) END
++    FROM entity_top_fans_census_stage s
++   WHERE s.run_id = p_run_id
++   GROUP BY s.entity_kind, s.entity_key;
++  GET DIAGNOSTICS v_entities = ROW_COUNT;
++
++  -- Pinnacle has no serial numbers in RPC's model: special serials are NOT TRACKED (NULL), never 0.
++  INSERT INTO entity_top_fans (collection_id, entity_kind, entity_key, owner, items, special_items, fmv_usd, fmv_items, low_serial)
++  SELECT p_collection_id, s.entity_kind, s.entity_key, s.owner, s.items,
++         CASE WHEN v_slug = 'disney_pinnacle' THEN NULL ELSE s.special_items END,
++         round(s.fmv_usd, 2), s.fmv_items, s.low_serial
++    FROM entity_top_fans_census_stage s
++   WHERE s.run_id = p_run_id;
++  GET DIAGNOSTICS v_rows = ROW_COUNT;
++
++  -- runs.items / runs.owners: for a census these describe the LEADERBOARD set (top rows per entity), not the
++  -- whole collection — Dune returns only the ranked rows. Nothing renders them.
++  SELECT count(DISTINCT s.owner), coalesce(sum(s.items), 0) INTO v_owners, v_items
++    FROM entity_top_fans_census_stage s WHERE s.run_id = p_run_id;
++  INSERT INTO entity_top_fans_runs (collection_id, refreshed_at, source, items, owners)
++  VALUES (p_collection_id, now(), 'dune_census', v_items, v_owners)
++  ON CONFLICT (collection_id) DO UPDATE
++    SET refreshed_at = EXCLUDED.refreshed_at, source = EXCLUDED.source, items = EXCLUDED.items, owners = EXCLUDED.owners;
++
++  DELETE FROM entity_top_fans_census_stage WHERE run_id = p_run_id OR staged_at < now() - interval '2 days';
++
++  -- Name the new owners (most were never walked, so no username lane has seen them). A failure here must not
++  -- undo the swap, so it is caught and reported.
++  BEGIN
++    v_queued := public.queue_top_collector_usernames(p_collection_id);
++  EXCEPTION WHEN OTHERS THEN
++    v_qerr := SQLERRM;
++  END;
++
++  RETURN jsonb_build_object('ok', true, 'rows', v_rows, 'entities', v_entities, 'owners', v_owners,
++                            'usernames_queued', v_queued, 'usernames_error', v_qerr);
++END;
++$$;
++-- <<< END verbatim finalize_top_collector_census <<<
++
++-- >>> BEGIN verbatim get_allday_edition_top_owners (keep byte-identical to the migration) >>>
++CREATE OR REPLACE FUNCTION public.get_allday_edition_top_owners(p_edition_id uuid, p_limit integer DEFAULT 5)
++RETURNS TABLE(owner_address text, moment_count integer, low_serial integer, total_holders integer, total_moments integer, as_of timestamptz)
++LANGUAGE sql
++STABLE
++SET search_path = public
++AS $$
++  SELECT f.owner, f.items, f.low_serial, t.holders, t.items::int, r.refreshed_at
++    FROM editions e
++    JOIN entity_top_fans_runs r ON r.collection_id = e.collection_id AND r.source = 'dune_census'
++    JOIN entity_top_fans f ON f.collection_id = e.collection_id AND f.entity_kind = 'edition' AND f.entity_key = e.external_id
++    JOIN entity_top_fans_totals t ON t.collection_id = f.collection_id AND t.entity_kind = 'edition' AND t.entity_key = f.entity_key
++   WHERE e.id = p_edition_id AND e.collection_id = 'dee28451-5d62-409e-a1ad-a83f763ac070'
++   ORDER BY f.items DESC, f.low_serial ASC NULLS LAST, f.owner
++   LIMIT greatest(1, least(coalesce(p_limit, 5), 5))
++$$;
++-- <<< END verbatim get_allday_edition_top_owners <<<
++
++CREATE FUNCTION t_owner(n int) RETURNS text LANGUAGE sql AS $$ SELECT '0x' || lpad(n::text, 16, '0') $$;
++
++-- E1: six holders of edition 77 (one more than the page shows), a team row, and an unknown kind that must not be written.
++SELECT _assert_eq(stage_top_collector_census('10000000-0000-0000-0000-000000000000', 'dee28451-5d62-409e-a1ad-a83f763ac070',
++  (SELECT jsonb_agg(jsonb_build_object('entity_kind','edition','entity_key','77','owner',t_owner(n),'items',i,'low_serial',s,'holders',40,'entity_items',90))
++     FROM (VALUES (1,3,50),(2,9,12),(3,3,7),(4,1,1),(5,2,NULL),(6,1,4)) x(n,i,s))
++  || jsonb_build_array(jsonb_build_object('entity_kind','team','entity_key','x','owner',t_owner(1),'items',5,'holders',9,'entity_items',20),
++                       jsonb_build_object('entity_kind','franchise','entity_key','x','owner',t_owner(1),'items',5)))::text, '7', 'E1 staged');
++SELECT _assert_eq((SELECT finalize_top_collector_census('10000000-0000-0000-0000-000000000000', 'dee28451-5d62-409e-a1ad-a83f763ac070', 7)->>'ok'), 'true', 'E1 finalized');
++SELECT _assert_eq((SELECT count(*)::text || ':' || count(low_serial) FROM entity_top_fans WHERE entity_kind = 'edition'), '6:5', 'E1 low serial kept, NULL stays NULL');
++
++-- E3
++SELECT _assert_eq((SELECT string_agg(right(owner_address, 1) || '=' || moment_count, ',' ORDER BY o) FROM (SELECT *, row_number() OVER () o
++  FROM get_allday_edition_top_owners('00000000-0000-0000-0000-000000000001', 99)) z), '2=9,3=3,1=3,5=2,4=1', 'E3 count, then lowest serial, five at most');
++SELECT _assert_eq((SELECT DISTINCT total_holders || ':' || total_moments || ':' || (as_of IS NOT NULL) FROM get_allday_edition_top_owners('00000000-0000-0000-0000-000000000001')),
++  '40:90:true', 'E3 exact totals and the census date');
++
++-- E2
++SELECT stage_top_collector_census('20000000-0000-0000-0000-000000000000', 'dee28451-5d62-409e-a1ad-a83f763ac070',
++  jsonb_build_array(jsonb_build_object('entity_kind','edition','entity_key','77','owner',t_owner(9),'items',1)));
++SELECT _assert_eq((SELECT finalize_top_collector_census('20000000-0000-0000-0000-000000000000', 'dee28451-5d62-409e-a1ad-a83f763ac070', 2)->>'ok'), 'false', 'E2 short stage refused');
++SELECT _assert_eq((SELECT count(*)::text FROM entity_top_fans WHERE entity_kind = 'edition'), '6', 'E2 previous owners stay');
++
++-- E4
++INSERT INTO entity_top_fans_runs VALUES ('06248cc4-b85f-47cd-af67-1855d14acd75', now(), 'dune_census', 1, 1);
++INSERT INTO entity_top_fans VALUES ('06248cc4-b85f-47cd-af67-1855d14acd75', 'edition', '77', t_owner(1), 5, 0, NULL, 0, 1);
++INSERT INTO entity_top_fans_totals VALUES ('06248cc4-b85f-47cd-af67-1855d14acd75', 'edition', '77', 1, 5, 0);
++SELECT _assert_eq((SELECT count(*)::text FROM get_allday_edition_top_owners('00000000-0000-0000-0000-000000000002')), '0', 'E4 another collection, nothing');
++UPDATE entity_top_fans_runs SET source = 'wallet_moments_cache' WHERE collection_id = 'dee28451-5d62-409e-a1ad-a83f763ac070';
++SELECT _assert_eq((SELECT count(*)::text FROM get_allday_edition_top_owners('00000000-0000-0000-0000-000000000001')), '0', 'E4 not a census, nothing');
++
++ROLLBACK;
