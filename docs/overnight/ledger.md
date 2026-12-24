@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 10:26 AM PT — 🗄 DB — Candy league and brand pages count cards, not sealed packs; the browser's first live read (**11:17 AM PT code slot reserved** for one phone layout fix, beside Pinnacle's 11:20)
+- **Card counts.** `get_candy_property_board()` and `get_candy_property_page()` summed each collection's token count, and a Candy collection holds its sealed packs too: about 43,500 packs read as cards (MLB 970,639 → 943,045, DC 455,303 → 440,570). Both now sum the daily holder census and keep the token count only where the census has not read a collection. `get_candy_collection_index()` names a collection as its cards do (three differed on chain). Migration `20261224182634`; the three stored bodies match the file by md5; the MLB page read takes 239 ms warm.
+- **Live read of the 10:16 AM push (`fc079e53d`):** CI green including the render smoke. Nine pages in a real browser at 390, 320 and 1280 px, both themes: 0 overflow, 0 broken images, no console error; the Postseason art shows. Search answers in 38 ms; Back restores 72 tiles and the opened tile's position. The concierge sends "browse Candy DC comics" to `/candy-mlb/browse?brand=dc`. The first art-mirror run stored every cover (839 files, 47 MB).
+- **Found on a phone, fixed, waiting for the slot:** under a set's previous / next, each link and separator dot sat on its own line.
+- **Revert:** re-apply the first two functions from `20261126201654` and the third from `20261224155052`.
+
 ### 2026-12-24 · 10:22 AM PT — ✨ CODE waiting for a push — Top Shot challenges open into the Moments they ask for, with a wallet check; finished trade-in auctions show what winning took
 
 **Not live yet.** Ready since 8:55 AM; held for the pacing rules (builds from other sessions every few minutes, 3 to 4 statement-timeout kills against 0 on the days before). The patch is `docs/pending-sql/20261224-topshot-challenges.code.patch` (`git apply`, then the preflight); it goes live on Trevor's word in its thread, or with any session's next code push (delete the patch file when it does). No slot is reserved.
