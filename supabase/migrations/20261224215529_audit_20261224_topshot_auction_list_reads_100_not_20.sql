@@ -1,11 +1,11 @@
 -- audit_20261224_topshot_auction_list_reads_100_not_20
--- NOT APPLIED. Waits for Trevor's yes (auto mode refused it 2026-12-24 ~12:28 PM PT). Once applied, move this file to
--- supabase/migrations/<version>_audit_20261224_topshot_auction_list_reads_100_not_20.sql.
 --
--- WHAT IS WRONG: the lane asks ListAuctions with no limit. Top Shot answers 20, newest created first, and says
+-- claude.ai cloud chat, 2026-12-24 (Trevor, 1:55 PM PT: "Yes" to reading 100 auctions instead of 20).
+--
+-- WHAT WAS WRONG: the lane asked ListAuctions with no limit. Top Shot answers 20, newest created first, and says
 --   hasNextPage. When it listed a batch of coming auctions (12-24 ~11 AM PT), four live or coming ones fell off that
 --   page and stopped being refreshed: the Luka Doncic Trade Ticket auction opened at noon and still read 'draft', and
---   "5 Silver Forge Packs" ended at noon and still read 'open', so its result is not stored.
+--   "5 Silver Forge Packs" ended at noon and still read 'open', so its result was not stored.
 -- CHANGE: the list request asks for 100 (measured 12:30 PM PT: limit is honoured; 100 rows, 158 KB, back to 11-20). One
 --   string in the function; everything else stays as it is (premise and result checked).
 -- SIDE EFFECT, wanted: about 45 finished auctions from 11-20 to 12-04 arrive for "What winning took". Their eligible
