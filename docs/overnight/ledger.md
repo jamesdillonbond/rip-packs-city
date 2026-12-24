@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 12:03 PM PT — ⏸ DOCS — the Pinnacle pack code gives up its slot and waits for Trevor's go, saved as a patch
+
+- Replaces the 11:20 AM slot in the two entries below (Pack Reality bundles; official odds and real opens). Seven other pushes landed or were booked between 11:09 and 11:54 AM PT. Patch and steps: `docs/pending-sql/20261224-pinnacle-pack-truth.README.md`.
+- **Wants to be live before Tue 12-29 9 AM PT**, when the packs it corrects go on sale.
+- **Revert:** docs only.
+
 ### 2026-12-24 · 11:41 AM PT — ♿ CODE — a selected Insights filter chip says so to a screen reader; a failure answered 5xx is logged where Vercel groups it (Claude Code cloud, evening-audit thread, Trevor "Keep going" 11:08 AM)
 
 - **Chips.** 22 chip groups on 13 Insights boards showed the chosen value by colour only (All Day Scarcity, Candy MLB, Cross-Collection, First Mint, Market Cap, Market Pulse, Offer Spread, Panini Squeeze, Parallel Premiums, Pinnacle Scarcity, Rookies, Set Completers, Set Squeeze, Squeeze). Each button now carries `aria-pressed` with the same condition that colours it. No visible change. Guard `__tests__/insights-filter-chips-state-their-selection.test.ts` walks `app/insights` and is banned at zero; on the tree before the fix it lists all 22.

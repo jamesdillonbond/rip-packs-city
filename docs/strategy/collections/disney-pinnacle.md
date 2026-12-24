@@ -20,11 +20,13 @@ Trevor, 12-24: "continuing to build out features, roadmaps, research, and featur
 - **Locks are the issuer's record, not the chain's.** The generic NFTLocker has never held a Pinnacle pin (All Day as positive control). Whose pins are locked is not readable; how many copies of a pin are locked is (`atlas_edition_supply.locked`: 6,925 pins, 461 editions).
 - **Unnamed sales.** 741 sales since 12-10 had no `render_id`, mostly $1 pins bought and burned before the holder walk could name them. The burn event carries the edition, so the burns lane names them (fill-only): 772 → 16 unnamed once it caught up at 9:50 AM PT.
 
+- **Did Pin-Mas pay? (12-24, 10:00 AM PT, finale doors not open yet)** Stocking Stuffer $10: $7.93 with its free bonus. Holiday Collection $50: $26.42 over 11 of 12 doors. Pinnacle Reserve $300: $509 over 11 of 12, or $433 without one $2,705 pack.
+
 **Shipped 12-24.** Draw closes and off-feed sales on `/insights/drops`; `/insights/pinnacle-set-locks`; lane `pinnacle-burns` + `/insights/pinnacle-burns`; Limited Release in `pinnacle_market_index_daily`; concierge boards `pinnacle_set_locks` and `pinnacle_burns`.
 
 **Next, in order.**
 1. **The Forge's offers, once it opens.** What a pin is worth in Prisms against its lowest ask is the "Trade In or Sell?" question Top Shot already has a tool for. *Gate:* Disney Pinnacle publishing Prism values. *Falsifier:* values shown only inside a signed-in app; then no tool, only the burn board.
-2. **Did the holiday packs pay?** LE Packs, Collector Packs, Boxes and Chance Packs open from 12-29. Pack Reality picks up a drop when its opens are priced. *Check 12-30:* each of the nine draws has a row or a stated reason.
+2. **Did the holiday packs pay?** Built ahead of the opens (12-24, `20261224180009`): a Collector Pack holds 4 sealed packs and a Collector Box 13, so Pack Reality values them part by part from `pinnacle_pack_bundles`. *Check from 12-30:* LE Packs and Daily Chance Packs appear as drops, Collector Packs and Boxes as bundles, each with a value or "not enough opened yet". A new product that holds packs needs rows in that table, read from its official rules.
 3. **Locked supply on the pin page and the squeeze board.** The issuer's per-pin locked count is a true number and changes how many copies can be listed. It is a lock figure, so it needs Trevor's word against the 09-27 "no lock UI" decision (below).
 4. ~~Name a still-held unnamed pin from the buyer's wallet.~~ Not needed: 16 unnamed sales were left after the burns lane caught up. Reopen above ~100.
 5. **Trivia pin.** Watch the monthly pin's floor once the first window pays out (14 runs); a board only if it trades.
@@ -98,6 +100,8 @@ Read from the registry (`lib/collections.ts`), the shared `[collection]` routes,
 | Set page: mystery-capsule odds and value | — (Top Shot publishes pack odds per pack page) | ✓ (12-06) | `get_pinnacle_capsule_ev` over the issuer's release book; per finish chance, average capsule, cost of one of every design; no value for a release with a packed pool |
 | Pin page: chance per capsule | — | ✓ (12-06) | the issuer's own odds; only for a pin a capsule release sells |
 | Insights: supply burned (Top Shot / All Day squeeze) | ✓ | ✓ (12-24) | `/insights/pinnacle-burns` over `get_pinnacle_burn_board`; burns only, since locks are not attributable |
+| Insights: products that hold packs (Top Shot boxes and cases) | ✓ | ✓ (12-24) | calendars, Collector Packs and Boxes in Pack Reality's `bundles`, from `pinnacle_pack_bundles` |
+| Pin page: copies burned | ✓ (burned count) | ✓ (12-24) | chip at 25+ copies or 5 % of the mint, linking the burns board |
 | Insights: lock-event helper | ✗ | ✓ (12-24) | `/insights/pinnacle-set-locks`; add the next event to `LOCK_EVENTS` (`lib/pinnacle/set-locks-view.ts`) from its official rules |
 | Concierge: capsule odds | — | ✓ (12-06) | `get_insight_board` board `pinnacle_capsules`; never estimates odds for a pin outside a capsule release |
 | Top Sales board | ✓ | ✓ (new) | `v_pinnacle_top_sales` merged server-side; was an accepted filter that always read 0 rows |
